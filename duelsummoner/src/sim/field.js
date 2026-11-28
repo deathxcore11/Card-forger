@@ -130,7 +130,7 @@ export function doFusion(g, id) {
   { const pa = f.monsters[ia], pb = f.monsters[ib], nm = newMonster(id, TIERS[r.tier].startLevel, g.rcos); nm.rm = mergeMods(pa.rm, pb.rm); nm.rar = SUMMON_TIERS[Math.max(SUMMON_TIERS.indexOf(pa.rar || 'common'), SUMMON_TIERS.indexOf(pb.rar || 'common'))]; f.monsters[Math.min(ia, ib)] = nm; } f.monsters[Math.max(ia, ib)] = null;      // takes one zone, frees the other
   if (g.v2 && (g.sumPeak[r.a] < FIELD_RULES.fusionLevel || g.sumPeak[r.b] < FIELD_RULES.fusionLevel)) v2BellUsed(g);
   if (f.firstFusionAt < 0) f.firstFusionAt = g.t;
-  g.fusions++; g.fusionIds.push(id); recompute(g); g.event('banner', FUSIONS[id].name + ' is summoned!'); g.event('summon', id);
+  g.fusions++; g.fusionIds.push(id); recompute(g); g.event('banner', FUSIONS[id].name + ' is summoned!'); g.event('summon', id); g.event('fused', id);
   return true;
 }
 
@@ -280,7 +280,7 @@ function evolve(g, m, before) {
   if (formOf(m.id, m.level) === 2 && !g.fullForms.includes(m.id)) g.fullForms.push(m.id);          // reached its full form (unlock key dsfull:<monster>)
   if (formOf(m.id, m.level) <= before) return;
   addFx(g, { type: 'ring', owner: 2, x: m.x, y: m.y - 1, z: m.z, r: 3.5, dur: 0.6, color: 0xc090ff });
-  g.event('banner', def(m.id).name + ' evolves!'); g.event('summon', m.id);
+  g.event('banner', def(m.id).name + ' evolves!'); g.event('summon', m.id); g.event('evolve', m.id);
 }
 
 // Altar of Tribute: give up a fielded card, free its zone, and the next card placed there starts +2 levels

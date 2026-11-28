@@ -1,13 +1,14 @@
-// The sound engine (the 28 Nov pack: assets/sound/sound-1127/, kept out of git like the models). Web Audio, view only.
-// Buses as in the pack's wiring.md and mix.json: music, sfx (with a compressor), pickup, ui, ambience and riding, each under the master; Settings > Sound sliders set them.
-// Every cue follows mix.json (its bus, priority, voice cap and minimum gap); repeats drift +-6% in pitch; a danger cue ducks the music 4 dB. Buffers load on first use, so a cue the
-// game never plays costs nothing. Music: the map's stems for the time of day, chosen by the pack's music-context.js from the run's modifier level, speed and Flow gear. Without the pack every call is silent.
+// The sound engine (the 28 Nov pack: assets/sound/sound-1127/, kept out of git like the models). Web Audio, view only. Rewritten by the sound thread 28 Nov (same exports as before, plus musicClock and setRoom).
+// Graph: every voice -> its own filter (distance), gain, pan -> its bus; a send to the map's room (one convolver, built in code per map) -> master -> a brick-wall limiter -> speakers.
+// Buses: music (via the duck), sfx (glue compressor), pickup, ui, ambience, riding. Settings > Sound sliders set them. What plays, where and when is decided by sound-director.js and music-context.js.
 const BASE = 'assets/sound/sound-1127/';
 import { plan, contextFor, sting, pitchRate, PITCHED } from './music-context.js';
 const BUSES = ['music', 'sfx', 'pickup', 'ui', 'ambience', 'riding'];
 const SLIDER = { music: 'volMusic', sfx: 'volBattle', pickup: 'volRewards', ui: 'volInterface', ambience: 'volWorld', riding: 'volBattle' };
+const TRIM = { music: -1, sfx: -2.5, pickup: -3, ui: -3, ambience: -3, riding: -3 };       // the bus balance under the sliders (dB)
 const db = d => Math.pow(10, d / 20);
-export const audio = { ok: false, ctx: null, bus: {}, takes: new Map(), cues: {}, bufs: new Map(), loading: new Map(), voices: [], last: new Map(), music: null, amb: null, carve: null, beats: {}, vol: {}, playing: 0, costMs: 0 };
+const MAX_VOICES = 32;
+export const audio = { ok: false, ctx: null, bus: {}, takes: new Map(), cues: {}, bufs: new Map(), loading: new Map(), voices: [], last: new Map(), music: null, amb: null, carve: null, beats: {}, vol: {}, playing: 0, costMs: 0, room: null };
 let unlocked = false;
 // call once at start; it waits for the first press or tap (browsers keep sound off until then)
 export async function initAudio(settings) {
@@ -15,22 +16,33 @@ export async function initAudio(settings) {
     const [man, mix, beats] = await Promise.all(['manifest.json', 'mix.json', 'beats.json'].map(f => fetch(BASE + f, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null))));
     if (!man) return false;
     for (const e of man) { const L = audio.takes.get(e.code) || []; L.push(e.file); audio.takes.set(e.code, L); }
-    audio.cues = (mix && mix.cues) || {}; audio.mix = mix || {}; audio.beats = beats || {}; audio.ok = true;
+    audio.cues = (mix && mix.cues) || {}; audio.codes = (mix && mix.codes) || {}; audio.mix = mix || {}; audio.beats = beats || {}; audio.ok = true;
   } catch (e) { return false; }
-  const go = () => { if (unlocked) return; unlocked = true; build(settings); window.removeEventListener('keydown', go); window.removeEventListener('pointerdown', go); };
-  window.addEventListener('keydown', go); window.addEventListener('pointerdown', go);
+  const go = () => { if (!unlocked) { unlocked = true; build(settings); } if (audio.ctx && audio.ctx.state !== 'running') audio.ctx.resume(); };
+  window.addEventListener('keydown', go); window.addEventListener('pointerdown', go); window.addEventListener('touchend', go);
+  document.addEventListener('visibilitychange', () => { if (!audio.ctx) return; if (document.hidden) audio.ctx.suspend(); else audio.ctx.resume(); });
   return true;
 }
 function build(settings) {
-  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; const ctx = audio.ctx = new AC();
-  const master = audio.bus.master = ctx.createGain(); master.connect(ctx.destination);
-  for (const b of BUSES) { const g = ctx.createGain(); audio.bus[b] = g; if (b === 'sfx') { const c = ctx.createDynamicsCompressor(); c.threshold.value = -14; c.ratio.value = 3; c.attack.value = 0.005; c.release.value = 0.12; g.connect(c); c.connect(master); } else g.connect(master); }
-  audio.bus.ambience.gain.value = db(-3); audio.duck = ctx.createGain(); audio.bus.music.disconnect(); audio.bus.music.connect(audio.duck); audio.duck.connect(master);
-  setVolumes(settings || {});
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; const ctx = audio.ctx = new AC({ latencyHint: 'interactive' });
+  const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -3; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.15; lim.connect(ctx.destination);       // nothing ever clips
+  const master = audio.bus.master = ctx.createGain(); master.connect(lim); audio.limiter = lim;
+  for (const b of BUSES) { const g = ctx.createGain(); audio.bus[b] = g; if (b === 'sfx') { const c = ctx.createDynamicsCompressor(); c.threshold.value = -18; c.knee.value = 6; c.ratio.value = 4; c.attack.value = 0.003; c.release.value = 0.12; g.connect(c); c.connect(master); } else g.connect(master); }
+  audio.duck = ctx.createGain(); audio.bus.music.disconnect(); audio.bus.music.connect(audio.duck); audio.duck.connect(master);
+  audio.verb = ctx.createConvolver(); audio.verbIn = ctx.createGain(); audio.verbOut = ctx.createGain(); audio.verbIn.connect(audio.verb); audio.verb.connect(audio.verbOut); audio.verbOut.connect(master);
+  setRoom(audio.roomWant || { tail: 1.4, pre: 0.015, bright: 0.6, send: 0.16 });
+  setVolumes(Object.keys(audio.vol).length ? audio.vol : settings || {});
+}
+// the map's room, built in code (no file): a stereo decaying tail, pre-delay, brightness. room = sound-director ROOMS[map]
+export function setRoom(room) {
+  audio.roomWant = room; if (!audio.ctx || !room) return; const ctx = audio.ctx, sr = ctx.sampleRate, n = Math.floor(sr * (room.pre + room.tail)), buf = ctx.createBuffer(2, n, sr), p0 = Math.floor(room.pre * sr);
+  for (let ch = 0; ch < 2; ch++) { const d = buf.getChannelData(ch); let lp = 0; const a = 0.15 + 0.8 * room.bright;
+    for (let i = p0; i < n; i++) { const t = (i - p0) / sr, env = Math.exp(-6.9 * t / room.tail) * Math.min(1, t / 0.008), k = a * Math.exp(-t * (1.5 - room.bright)); lp += k * ((Math.random() * 2 - 1) - lp); d[i] = lp * env; } }
+  audio.verb.buffer = buf; audio.verbOut.gain.value = 0.9; audio.room = room;
 }
 // Settings > Sound: 0..100 each
-export function setVolumes(s) { if (!audio.ctx) { audio.vol = s; return; } const v = (k, d) => (s[k] === undefined ? d : s[k]) / 100; audio.bus.master.gain.value = v('volMaster', 80) * 0.85;
-  for (const b of BUSES) audio.bus[b].gain.value = v(SLIDER[b], 70) * (b === 'ambience' ? db(-3) : 1); }
+export function setVolumes(s) { audio.vol = s || {}; if (!audio.ctx) return; const v = (k, d) => (s[k] === undefined ? d : s[k]) / 100; audio.bus.master.gain.value = Math.pow(v('volMaster', 80), 1.6) * 1.1;
+  for (const b of BUSES) audio.bus[b].gain.value = Math.pow(v(SLIDER[b], 70) / 0.7, 1.6) * db(TRIM[b]); }       // sliders are perceptual (power curve), 70 = unity
 function load(file) {
   if (audio.bufs.has(file)) return Promise.resolve(audio.bufs.get(file)); if (audio.loading.has(file)) return audio.loading.get(file);
   const wav = /^(RC_|RS_)/.test(file), url = BASE + (wav ? 'loops-wav/' + file + '.wav' : 'ogg/' + file + '.ogg');
@@ -39,22 +51,36 @@ function load(file) {
 }
 // warm a list of codes (all their takes) so the first play is on time
 export function preload(codes) { if (!audio.ctx) return; for (const c of codes) for (const f of audio.takes.get(c) || []) load(f); }
-// play a cue by code. o: { gain (dB), rate, take (1-based), pan } . Returns false when it was capped or not loaded yet (it loads for next time).
+// play a cue by code. o: { gain dB, rate, take (1-based), pan -1..1, lp Hz (0 = open), wet 0..1 (room send), at (audio time), bus, danger, duck dB, pri }.
+// Returns false when it was capped or not loaded yet (it loads for next time).
 export function play(code, o) {
   if (!audio.ctx || !audio.ok) return false; const t0 = performance.now(); o = o || {};
-  const L = audio.takes.get(code); if (!L || !L.length) return false;
-  const file = o.take ? L[Math.min(L.length, o.take) - 1] : L[Math.floor(Math.random() * L.length)], cue = audio.cues[file] || {}, now = audio.ctx.currentTime;
-  const last = audio.last.get(code) || -1e9; if ((now - last) * 1000 < (cue.minGapMs || 0)) return false;
-  audio.voices = audio.voices.filter(v => v.end > now); const same = audio.voices.filter(v => v.code === code).length; if (same >= (cue.voiceCap || 4)) return false;
-  if (audio.voices.length >= 24) { const low = audio.voices.reduce((a, v) => (!a || v.pri < a.pri ? v : a), null); if (low && low.pri < (cue.priority || 40)) { try { low.src.stop(); } catch (e) { /* already stopped */ } audio.voices.splice(audio.voices.indexOf(low), 1); } else return false; }
-  const buf = audio.bufs.get(file); if (!buf) { load(file); return false; }
-  const src = audio.ctx.createBufferSource(), g = audio.ctx.createGain(); src.buffer = buf; src.playbackRate.value = PITCHED[file] != null && audio.musicKey ? pitchRate(file, audio.musicKey) : (o.rate || 1) * (o.rate ? 1 : 1 + (Math.random() - 0.5) * 0.12);       // a pitched pickup note is moved into the key the band is in; the rest drift a little g.gain.value = db(o.gain || 0);
-  src.connect(g); g.connect(audio.bus[o.bus || cue.bus || 'sfx'] || audio.bus.sfx); src.start(); audio.last.set(code, now);
-  audio.voices.push({ code, src, end: now + buf.duration / src.playbackRate.value, pri: cue.priority || 40 });
-  if (cue.danger || o.danger) duck(4, 0.04, 0.6);
+  const L = audio.takes.get(code); if (!L || !L.length) { (audio.miss || (audio.miss = new Set())).add(code); return false; }
+  const file = o.take ? L[Math.min(L.length, o.take) - 1] : pickTake(code, L), cue = audio.cues[file] || {}, rule = audio.codes[code] || cue, now = audio.ctx.currentTime;
+  const last = audio.last.get(code) ?? -1e9; if ((now - last) * 1000 < (rule.minGapMs || 0)) return false;
+  audio.voices = audio.voices.filter(v => v.end > now); const same = audio.voices.filter(v => v.code === code).length; if (same >= (rule.voiceCap || 4)) return false;
+  const pri = (o.pri ?? rule.priority ?? 40) + (o.gain || 0) * 0.5;       // a quiet, far sound gives way first
+  if (audio.voices.length >= MAX_VOICES) { const low = audio.voices.reduce((a, v) => (!a || v.pri < a.pri ? v : a), null); if (low && low.pri < pri) { try { low.src.stop(); } catch (e) { /* already stopped */ } audio.voices.splice(audio.voices.indexOf(low), 1); } else return false; }
+  const buf = audio.bufs.get(file); if (!buf) { if (!audio.bufs.has(file) && !o._late) { const t = now, take = L.indexOf(file) + 1; load(file).then(b => { if (b && audio.ctx.currentTime - t < 0.3) play(code, { ...o, take, _late: 1 }); }); } return false; }       /* first use: it plays as soon as it has loaded (within 0.3 s), so a summon's first cry is not lost */
+  const ctx = audio.ctx, src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = buf;
+  const pitched = PITCHED[file] != null && audio.musicKey, keyed = pitched ? pitchRate(file, audio.musicKey) : 1;
+  src.playbackRate.value = keyed * (o.rate || 1) * (pitched || o.rate ? 1 : 1 + (Math.random() - 0.5) * 0.08);       // a pitched note is moved into the band's key; the rest drift a little
+  g.gain.value = db(o.gain || 0);
+  let head = src; if (o.lp && o.lp < 15000) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.lp; f.Q.value = 0.5; head.connect(f); head = f; }
+  head.connect(g); let tail = g; if (o.pan && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, o.pan)); g.connect(p); tail = p; }
+  tail.connect(audio.bus[o.bus || cue.bus || 'sfx'] || audio.bus.sfx);
+  const busName = o.bus || cue.bus || 'sfx', wet = o.wet ?? (audio.room ? audio.room.send : 0.15); if (wet > 0.02 && busName !== 'ui' && busName !== 'music') { const s = ctx.createGain(); s.gain.value = wet; tail.connect(s); s.connect(audio.verbIn); }
+  const when = Math.max(now, o.at || 0); src.start(when); audio.last.set(code, when);
+  audio.voices.push({ code, src, end: when + buf.duration / src.playbackRate.value, pri });
+  audio.playing++; if (audio.log) audio.log.push(code);       /* a test can read what played */
+  if (cue.danger || o.danger) duck(4, 0.04, 0.6); if (o.duck) duck(o.duck, 0.05, 1.2);
   audio.costMs += performance.now() - t0; return true;
 }
+// takes: never the same take twice in a row
+function pickTake(code, L) { if (L.length === 1) return L[0]; const prev = audio.lastTake && audio.lastTake[code]; let f; do { f = L[Math.floor(Math.random() * L.length)]; } while (f === prev); (audio.lastTake || (audio.lastTake = {}))[code] = f; return f; }
 function duck(dB, a, r) { const g = audio.duck.gain, n = audio.ctx.currentTime; g.cancelScheduledValues(n); g.setTargetAtTime(db(-dB), n, a / 3); g.setTargetAtTime(1, n + 0.3, r / 3); }
+// the band's clock for the director's grid: { startTime, bpm, rate } or null before music starts
+export function musicClock() { const M = audio.music; return M && audio.ctx ? { startTime: M.lastBar, bpm: M.bpm, rate: M.rate } : null; }
 // ---- the music (the sound pack's music-context.js decides, this plays it). plan() gives a set of files with a gain each, one tempo and a bpm. A new set: every file starts together, on the
 // playing set's next bar line, and the old set fades out over two bars. The same set: gains and tempo move only on bar lines, so a layer never comes in off the beat.
 // st: { scene: 'stage' | 'boss' | 'gate' | 'overtime', map (key or code, e.g. 'MU03'), time, mods 0..4, speed 0..1, gear 1..5, overdrive, bossHp 0..1 }
@@ -90,7 +116,10 @@ async function startSet(P) {
 // ph: 0..1 through the beat, pulse: 1 on the beat falling to 0, bar: which beat of four
 export function beat() { const M = audio.music; let b = performance.now() / 1000 * 100 / 60, bpm = 100; if (M && audio.ctx) { bpm = M.bpm * M.rate; b = Math.max(0, audio.ctx.currentTime - M.lastBar) * bpm / 60; } const ph = ((b % 1) + 1) % 1; return { ph, pulse: Math.exp(-ph * 4.5), bar: ((Math.floor(b) % 4) + 4) % 4, bpm }; }
 export function stopMusic() { const M = audio.music; audio.musicWant = null; if (!M) return; for (const k in M.layers) { try { M.layers[k].s.stop(); } catch (e) { /* stopped */ } } audio.music = null; }
-export async function setAmbience(code) { if (!audio.ctx) return; if (audio.amb && audio.amb.code === code) return; if (audio.amb) { try { audio.amb.s.stop(); } catch (e) { /* stopped */ } } const b = await load(code); if (!b) return; const s = audio.ctx.createBufferSource(); s.buffer = b; s.loop = true; s.connect(audio.bus.ambience); s.start(); audio.amb = { code, s }; }
+// the map's air under everything: fades in over 2 s, the old one out over 2 s
+export async function setAmbience(code) { if (!audio.ctx) return; if (audio.amb && audio.amb.code === code) return; const old = audio.amb; audio.amb = { code, s: null }; const n = audio.ctx.currentTime;
+  if (old && old.s) { old.g.gain.setTargetAtTime(0, n, 0.6); try { old.s.stop(n + 3); } catch (e) { /* stopped */ } }
+  const b = await load(code); if (!b || !audio.amb || audio.amb.code !== code) return; const s = audio.ctx.createBufferSource(), g = audio.ctx.createGain(); s.buffer = b; s.loop = true; g.gain.value = 0; g.gain.setTargetAtTime(1, audio.ctx.currentTime, 0.7); s.connect(g); g.connect(audio.bus.ambience); s.start(); audio.amb = { code, s, g }; }
 // the card's carve hiss: three speed loops of the surface played together, gains by speed s (0..1) as in wiring.md; spray on a hard carve; a launch fades it all
 export async function carve(surface, s, spray, air) {
   if (!audio.ctx) return; const C = audio.carve || (audio.carve = { surface: null, nodes: null, pending: false });

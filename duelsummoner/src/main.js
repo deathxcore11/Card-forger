@@ -3,7 +3,8 @@ import { loadMapModels, blockMerged as blockMergedM, BLOCKS as BLOCKS_M } from '
 import { setDressKit, setDressPalette, setParkKit } from './view/openDressing.js';
 import { setEnemyModels, setBossModel } from './view/actors.js';
 import { THEMES as THEMES_ALL, GYM_KIT } from './data/themes.js';
-import { audio, initAudio, setVolumes, play, musicPlan, musicSting, setAmbience, carve, stopCarve, preload, beat } from './view/audio.js';
+import { audio, initAudio, setVolumes, play, musicPlan, musicSting, setAmbience, carve, stopCarve, preload, beat, musicClock, setRoom } from './view/audio.js';
+import { createDirector } from './view/sound-director.js';
 import { cardDef } from './sim/field.js';
 import { EL as JEL } from './view/juice.js';
 import { themeFor } from './data/themes.js';
@@ -38,7 +39,8 @@ import { buildGrass, detailLevel } from './view/grass.js';
 import { Composite } from './view/composite.js';
 import { OWN as OWN_NS } from './view/ownfx.js';
 const OWN_UNI = OWN_NS.uni;
-import { MONSTERS, FUSIONS } from './data/cards.js';
+import { MONSTERS, FUSIONS, formOf } from './data/cards.js';
+import { buildOf } from './sim/fusion.js';
 import { bodyIds } from './data/basics.js';
 import { RAMP } from './data/fxramp.js';
 import { ownColour } from './view/fxcolour.js';
@@ -218,7 +220,7 @@ const MENU_SEED = +((/[?&]menuseed=(\d+)/.exec(location.search) || [])[1] || 475
 const game = new Game(/[?&]seed=(\d+)/.test(location.search) ? +/[?&]seed=(\d+)/.exec(location.search)[1] : MENU_SEED, { duelist, mode: 'run', world: withProps ? 'regions' : 'none', sample: /[?&]sample=1/.test(location.search), terrain: 'open', roster: !/[?&]roster=0/.test(location.search), theme: BOOT_THEME, card: !/[?&]foot=1/.test(location.search), flow: /[?&]flow=1/.test(location.search) ? 'v1' : 'v2', arch: RUN_ARCH || MENU_ARCH, gym: /[?&]gym=1/.test(location.search) });
 const host = createBrowserHost(canvas);
 const save = loadSave(host);
-initAudio(save.settings).then(ok => { if (ok) { const warm = () => preload(['RD03', 'RD07', 'RD10', 'RD11', 'RD05', 'RD12', 'SF121', 'SF012', 'SF080', 'SF081', 'SF014', 'SF104', 'RD08', 'RD09']); window.addEventListener('pointerdown', warm, { once: true }); window.addEventListener('keydown', warm, { once: true }); } });       // the sound pack (silent without it)
+initAudio(save.settings).then(ok => { if (ok) { const warm = () => preload(['RD03', 'RD07', 'RD10', 'RD11', 'RD05', 'RD12', 'SF012', 'SF013', 'SF080', 'SF081', 'SF014', 'SF104', 'RD08', 'RD09', 'SF041', 'SF037', 'SF046', 'SF048', 'SF054', 'SF056', 'SF038', 'SF020', 'DL01', 'DL03', 'DL04', 'DL05', 'DL06', 'DL07', 'DL08', 'DL10', 'DL11', 'DL13', 'DL14', 'SF026', 'SF030', 'SF031', 'SF032', 'SF033', 'SF034', 'SF035', 'SF036', 'CRJ01', 'CRJ02', 'CRJ03', 'CRJ04', 'CRJ05', 'CRJ06', 'CRE01', 'CRE02', 'CRE03', 'CRE04', 'CRE05', 'CRE06', 'CRE07', 'CRE08', 'BK01', 'GR01', 'GR02', 'BK02', ...[...audio.takes.keys()].filter(k => /^CR_/.test(k))]);       /* every summon voice too (about 400 KB), so a first cry is never lost */ window.addEventListener('pointerdown', warm, { once: true }); window.addEventListener('keydown', warm, { once: true }); } });       // the sound pack (silent without it)
 const fx = new Fx(scene, save.settings);
 const juice = new Juice(scene, (x, z) => heightAt(x, z), n => fx.shake(n));
 const groundLife = new GroundLife(scene); const skyLife = new SkyLife(scene);       // small life on the ground of the open world: tufts, stones, flowers, shards (view only)
@@ -259,6 +261,7 @@ bindSettings();
 
 function lock() { if (canvas.requestPointerLock) { try { canvas.requestPointerLock(); } catch (e) {} } }
 function setMode(m) {
+  if (m !== MODE && m === 'pause' && audio.ok && audio.ctx) play('SF117', { gain: -2 });       /* pause has its own interface sound */
   MODE = m; input.enabled = m === 'play'; clearRing(); document.body.dataset.mode = m; if (m !== 'play') clearBanners(); if (m === 'start' || m === 'dead') sealToast.clear();          // the run HUD hides under the menus (see the data-mode rules in index.html)
   for (const [id, mm] of [['startScreen', 'start'], ['pauseScreen', 'pause'], ['deadScreen', 'dead'], ['offerScreen', 'offer']]) $(id).classList.toggle('on', m === mm);
   if (m !== 'play' && document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
@@ -439,19 +442,25 @@ const KCOL = KIND_LIST.map(k => k.color), PCOL = [0x46e0ff, 0xe0b765, 0xff5a7a, 
 let lastBlockTick = 0;
 const groundY = (x, z) => Math.min(heightAt(x, z), 40);       // the one ground height for marks drawn on the map (view only: sim events carry no y)
 // ---- sound: the game's events to the pack's cues (codes from design/art-book/audio.mjs and the pack's README; the mix rules are in mix.json) ----
-const SND = { ollie: 'RD03', bail: 'RD11', grind: 'RD05', ride: 'RD01', perfectpop: 'RD04', flowup: 'RD09', banked: 'RD08', levelup: 'SF104', elitefall: 'SF041', bossphase: 'SF075', gatefight: 'SF060', gatedown: 'SF076', reaction: 'SF037', stopper: 'SF071', brace: 'SF123', bracebreak: 'SF037', stagger: 'SF046', surge: 'SF137', descent: 'SF094', special: 'SF110', slamdrop: 'RD10', hurt: 'SF014', fusionchest: 'SF127', lootdrop: 'SF127', trophy: 'SF087' };
-const pk = { n: 0, t: 0, coin: 0, ct: 0 };
+// ---- sound: the sound thread's director (src/view/sound-director.js) picks every cue, where it sits, when it lands and how crowds thin; this only feeds it the sim's events ----
+const _sdV = new T.Vector3(), JOBOF = { bite: 'melee', dash: 'melee', bolt: 'ranged', beam: 'ranged', seeker: 'ranged', lob: 'area', drop: 'area', pulse: 'area', cone: 'area', plant: 'guard', mark: 'trick' };
+const MAPKEY = { desert: 'desert', ash: 'ashen', 'ashen-orchard': 'ashen', 'frostbound-archive': 'frost', 'kite-steppe': 'steppe', 'stormglass-flats': 'storm', sporefen: 'fen', 'dawn-causeway': 'dawn', 'starless-vault': 'vault' };
+const SD = createDirector({ play, now: () => (audio.ctx ? audio.ctx.currentTime : 0), clock: musicClock, key: () => audio.musicKey, buildOf,
+  listener: () => { camera.getWorldDirection(_sdV); return { x: ip.x, z: ip.z, rightX: -_sdV.z, rightZ: _sdV.x }; },
+  cryOf: id => { const D = MONSTERS[id] || FUSIONS[id]; if (!D) return null; let B = null; try { B = buildOf(id); } catch (e) { /* not a build */ } const m = game && game.field && (game.field.monsters || []).find(q => q && q.id === id);
+    return { name: D.name, job: JOBOF[B && B.chain[0] ? B.chain[0].d : 'bite'] || 'melee', els: (B && B.els) || D.elements || [], tier: m ? formOf(id, m.level) + 1 : 1, rank: (B && B.rank) || 0, god: !!(D.god || D.tier === 'god'), secret: !!D.secret }; },
+  hp: () => (game && game.p && game.p.maxHp ? game.p.hp / game.p.maxHp : 1) });
 function soundFor(type, a, b, c, data) {
-  if (!audio.ok || !audio.ctx) return; const now = performance.now() / 1000;
-  if (type === 'land') { play(c > 9 ? 'RD10' : 'RD07'); return; }
-  if (type === 'kill') { play('SF121', { gain: -2 }); return; }
-  if (type === 'smash') { play('RD10', { gain: -3 }); return; }
-  if (type === 'hit') { play('SF012', { gain: -6 }); return; }
-  if (type === 'trick' && /flip|Shuvit|Impossible/i.test(data || '')) { play('RD12'); return; }
-  if (type === 'pickup') { if (a === 0) { pk.n = now - pk.t < 0.6 ? pk.n + 1 : 1; pk.t = now; play('SF080', pk.n <= 8 ? { take: pk.n, rate: 1 } : { take: 7 + (pk.n % 2), gain: -4, rate: 1 }); } else if (a === 1) { pk.coin = now - pk.ct < 0.6 ? pk.coin + 1 : 0; pk.ct = now; play('SF081', { rate: Math.pow(2, Math.min(12, pk.coin) / 12) }); } else play('SF082'); return; }       // the XP ladder climbs one note a gem, coins a semitone a coin
-  if (type === 'stage') { play('MP01'); return; }
-  const code = SND[type]; if (code) play(code);
+  if (!audio.ok || !audio.ctx) return;
+  if (type === 'summon' || type === 'evolve' || type === 'fused') { SD.event(type, data); return; }       // these carry the id as their text
+  if (type === 'lootdrop') { SD.event(type, 0, a, b); return; }       // (x, z): the tier is rolled when it opens
+  if (type === 'stage') { const k = MAPKEY[game && game.opts && game.opts.theme] || 'desert'; setRoom(SD.room(k)); SD.event('mapintro', k); return; }
+  SD.event(type, a, b, c, data);
 }
+// interface sounds: a press on any button or card outside play (confirm, back, pick), a quiet tick when keyboard or pad focus moves
+document.addEventListener('click', e => { if (MODE === 'play' || !audio.ok || !audio.ctx) return; const el = e.target.closest && e.target.closest('button, .card, [role=button], .tab, .chip'); if (!el) return; const t = (el.id + ' ' + el.className + ' ' + el.textContent).slice(0, 80);
+  play(el.closest('#offerScreen') && !/redraw|banish|skip|exile|pass/i.test(t) ? 'SF112' : /redraw/i.test(t) ? 'SF113' : /banish|exile/i.test(t) ? 'SF114' : /\b(back|close|resume|cancel|quit)\b/i.test(t) ? 'SF102' : el.disabled || /locked/.test(el.className) ? 'SF103' : 'SF101', { gain: -2 }); }, true);
+document.addEventListener('focusin', e => { if (MODE !== 'play' && audio.ok && audio.ctx && e.target.matches && e.target.matches('button, .card, [tabindex]')) play('SF100', { gain: -6 }); });
 function onEvent(type, a, b, c, data) {
   soundFor(type, a, b, c, data);
   if (actors.rig) { if (type === 'hurt' && !c) actors.rig.overlay('hurt'); else if (type === 'levelup') actors.rig.once('level_up'); else if (type === 'fusionchest') actors.rig.once('fusion'); }      // one-shot poses, played only if the clip exists
@@ -459,20 +468,19 @@ function onEvent(type, a, b, c, data) {
   else if (type === 'bannerdrop') dropBanner(data);
   else if (type === 'banked') { rideBanked(data); schoolDid('banked'); }
   else if (type === 'flowup') { showBanner('FLOW x' + data); if (data >= 2) musicSting('gearUp', data); }
-  else if (type === 'sealcrack') { sealToast.crack(); fx.ring(ip.x, ip.y + 1.2, ip.z, 2.4, 0xb8913f, 0.5); fx.burst(ip.x, ip.y + 1.4, ip.z, 14, 0xd8b86a, 2.6, 3.5, 0.16, 0.6, 5); tone(196, 0.25, 0.05, 'triangle'); }       // a feat broke an Oath seal: the Oath itself is named on the results screen
+  else if (type === 'sealcrack') { sealToast.crack(); fx.ring(ip.x, ip.y + 1.2, ip.z, 2.4, 0xb8913f, 0.5); fx.burst(ip.x, ip.y + 1.4, ip.z, 14, 0xd8b86a, 2.6, 3.5, 0.16, 0.6, 5); }       // a feat broke an Oath seal: the Oath itself is named on the results screen
   else if (type === 'banner') { if (/^This chest costs/.test(data)) tagPulse = performance.now() + 900; else showBanner(keyWords(data, inputMode())); }       // a refused chest pulses its price tag instead of a banner
   else if (type === 'offer') { drawHud(game, true); setMode('offer'); showOffer(game, menu); if (game.mode !== 'classic' && (game.stage || 0) < 2) setTimeout(() => prewarmStage(game.seed, (game.stage || 0) + 1), 60); }       // the next stage is drawn while the player reads the offer
   else if (type === 'levelup') { host.haptic('levelup'); fx.ring(ip.x, ip.y, ip.z, game.big ? 9 : 3.2, 0xffd56a, 0.55); fx.burst(ip.x, ip.y + 1, ip.z, game.big ? 44 : 22, 0xffe08a, game.big ? 5 : 3, 6, 0.22, 0.8, 4); if (game.big) { fx.ring(ip.x, ip.y + 0.1, ip.z, 5, 0xfff2c0, 0.35); fx.shake(0.18); } }       // the level-up nova punches
   else if (type === 'hit') { actors.hitAt(b, c, data); juice.hit(b, heightAt(b, c) + 0.9, c, data >> 1, data & 1); const near = (b - ip.x) * (b - ip.x) + (c - ip.z) * (c - ip.z) < 2.6; fx.number(b, near ? ip.y + 3 : Math.min(heightAt(b, c), 40) + 1.7, c, a, data); }       // a number never sits on the duelist: from an enemy beside him it floats above his head       // at the target's own height, not a fixed 1.7 m
   else if (type === 'relic') { fx.ring(a, game.p.y + 0.3, b, 30, 0xffffff, 0.7); fx.ring(a, game.p.y + 0.3, b, 14, 0xffe08a, 0.5); fx.burst(a, game.p.y + 1.2, b, 40, 0xffe08a, 8, 6, 0.3, 0.8, 5); fx.moment('relic', 'B', { shake: 0.35 }); }
-  else if (type === 'block') { fx.burst(data.x, data.y, data.z, 5, 0xc8d0e0, 2.6, 1.5, 0.1, 0.22, 8); fx.ring(data.x, data.y, data.z, 0.7, 0xc8d0e0, 0.18); if (performance.now() - lastBlockTick > 90) { lastBlockTick = performance.now(); tone(150, 0.06, 0.05, 'square'); } }      // the Warden's shield took a hit: a small grey spark and a dull tick, nothing else
+  else if (type === 'block') { fx.burst(data.x, data.y, data.z, 5, 0xc8d0e0, 2.6, 1.5, 0.1, 0.22, 8); fx.ring(data.x, data.y, data.z, 0.7, 0xc8d0e0, 0.18);  }      // the Warden's shield took a hit: a small grey spark and a dull tick, nothing else
   else if (type === 'ace') { musicSting('elite'); fx.ring(a, b, c, 4, 0xffd23f, 0.5); fx.moment('ace', 'C'); showBanner('An Ace approaches'); }
   else if (type === 'trophy') { fx.ring(a, b, c, 4.5, 0xffe9a0, 0.6); fx.burst(a, b + 1, c, 24, 0xffe9a0, 3, 6, 0.25, 0.9, 6); fx.moment('trophy', 'C'); }
   else if (type === 'kill') { const KB = game.big ? 1.7 : 1; juice.kill(b, groundY(b, c) + 0.5, c, KCOL[a] || 0xc8a070); fx.burst(b, groundY(b, c) + 0.9, c, 4, KCOL[a] || 0xaaaaaa, 3.5 * KB, 4, 0.2, 0.35, 22); /* (fewer, smaller, quicker-falling kill bits: the floating grey squares in the owner's shot) */ if (KB > 1) fx.ring(b, groundY(b, c) + 0.3, c, 1.6, KCOL[a] || 0xaaaaaa, 0.22); if (!actors.corpse(a, b, c)) { actors.pop(a, b, c, ip.x, ip.z); fx.burst(b, groundY(b, c) + 0.3, c, 5, 0xd8c08a, 2.2, 1.2, 0.25, 0.35, 6); } }       // a quick pop, then sand puffs; the XP gem is already dropped by the sim at the same spot
   else if (type === 'lootdrop') { const y = heightAt(a, b); fx.ring(a, y + 0.2, b, 5, 0xffd56a, 0.8); fx.burst(a, y + 1.2, b, 26, 0xffe9a8, 7); }       // a drop lands: a gold ring and a burst where it fell (its beam and its mini-map pin stay until it is taken)
   else if (type === 'elitefall') fx.hitstop(0.02);       // hit-stop scaled by impact (AI v1 feel table): an elite or Ace kill 0.02 s, a slam kill 0.04 s, a boss stagger 0.06 s, all under the stop budget
   else if (type === 'pickup') { fx.burst(ip.x, ip.y + 1.1, ip.z, 3, PCOL[a] || 0xffffff, 1.6, 2.5, 0.14, 0.35, 0); if (a >= 3) { fx.ring(ip.x, ip.y + 0.3, ip.z, 4.5, PCOL[a], 0.4); fx.burst(ip.x, ip.y + 1.2, ip.z, 16, PCOL[a], 4, 5, 0.22, 0.6, 6); if (a === 10) { fx.ring(ip.x, ip.y + 0.3, ip.z, 30, 0xfff2c0, 0.6); fx.shake(0.3); } } }       // a power-up reads at a glance: a ring and a burst in its own colour, a wide flash for the Seal Burst
-  else if (type === 'hop') { if (!fx.rm_) tone(330 * Math.pow(1.07, Math.min(a, 10)), 0.05, 0.035, 'triangle'); }       // a rising tick for every chained slide hop
   else if (type === 'hurt') { if (!c) host.haptic('hurt'); if (!c) fx.shake(b ? 0.55 : 0.28, true); }       // the player's own cost (c is 1) neither flinches nor shakes
   else if (type === 'announce') sigils.push({ x: b, z: c, until: actors.vt + 6.5, next: 0 });
   else if (type === 'landmark') { fx.ring(a, game.p.y + 0.3, b, 12, 0xffe08a, 0.8); fx.burst(a, game.p.y + 1.5, b, 50, 0xffe08a, 7, 6, 0.3, 0.9, 6); fx.shake(0.25); }       // a landmark reached: a golden ring and a fountain of sparks
@@ -602,7 +610,7 @@ function rumbleTick(dt) { if (rumble.t <= 0 || !game.p) return; rumble.t -= dt; 
 // a long jump of the duelist (a debug teleport, a stage change): anything still drawn from the old place to the new one is dropped (sim effects like wakes and bolts, the summons' trail), so no long stretched shape crosses the screen
 const tg = { x: null, z: 0 };
 function teleGuard() { const p = game.p; if (!p) return; if (tg.x !== null && Math.hypot(p.x - tg.x, p.z - tg.z) > 60) { for (const o of game.fx || []) if (o.on) o.on = false; for (const m of (game.field && game.field.monsters) || []) if (m) { m.x = m.px = p.x; m.z = m.pz = p.z; m.y = m.py = p.y + 2; } } tg.x = p.x; tg.z = p.z; }
-function drainEvents() { game.drainEvents(onEvent); }
+function drainEvents() { game.drainEvents(onEvent); if (audio.ok && audio.ctx) SD.frame(); }       // the director gathers a frame's hits and kills, then plays them as a few weighted sounds
 
 const dbg = $('debug'), showDebug = /[?&]debug/.test(location.search);
 dbg.style.display = showDebug ? 'block' : 'none';

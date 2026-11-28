@@ -31,7 +31,7 @@ export function playScene(scene, ticks, records) {
   for (let i = 0; i < ticks; i++) {
     if (scene.at && scene.at[i]) scene.at[i](g);
     g.tick(records(g, i));
-    g.drainEvents((type, a, b, c, data) => { if (type !== 'hit') events.push([i, type, r3(a), r3(b), r3(c), typeof data === 'string' ? data : null]); });
+    g.drainEvents((type, a, b, c, data) => { if (type !== 'hit' && type !== 'fire') events.push([i, type, r3(a), r3(b), r3(c), typeof data === 'string' ? data : null]); });
     const h = stateHash(g); hashes[i * 2] = h.a >>> 0; hashes[i * 2 + 1] = h.b >>> 0;
     if (i % SNAP_EVERY === 0) snaps.push(snapshot(g));
   }

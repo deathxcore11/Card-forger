@@ -1,0 +1,144 @@
+// sound-director.js - Duel Summoner: every game event to the right sound, in context (sound thread, 28 Nov). Pure logic, no Web Audio.
+// It decides WHAT plays, WHERE it sits (pan, distance, filter, room), WHEN (on the band's grid when close to it) and HOW MANY (crowds thin to a punchy layer).
+// audio.js plays what it is told. The game builds one director and sends it the sim's events and a frame tick.
+//
+//   import { createDirector } from './sound-director.js';
+//   const SD = createDirector({ play, now: () => audio.ctx.currentTime, clock: musicClock, key: () => audio.musicKey,
+//                               listener: () => ({ x, z, rightX, rightZ }),        // player (or camera) position and the camera's right vector on the ground
+//                               buildOf, cryOf: id => ({ job, els, tier, rank, god, secret, name }), hp: () => game.p.hp / game.p.maxHp });
+//   onEvent(type, a, b, c, data) -> SD.event(type, a, b, c, data);   'fire' (x, z, slot, id) goes the same way
+//   every frame -> SD.frame();
+// play(code, { gain dB, rate, take, pan -1..1, lp Hz, wet 0..1, at audio time, bus, danger, duck dB, pri })
+import { SOUND_RULES as R, attackSounds, crySounds } from './sound-rules.js';
+import { snapToBeat, pitchRate } from './music-context.js';
+
+export const CRY_BY_NAME = {"Twinflare Tyrant": "CR_FU01", "Astral Strix": "CR_FU02", "Hoarfrost Colossus": "CR_FU03", "Gloam Herald": "CR_FU04", "Bastion Tortoise": "CR_FU05", "Venomire Hydra": "CR_FU06", "Tempest Roc": "CR_FU07", "Cinder Manticore": "CR_FU08", "Hoard Drake": "CR_FU09", "Stormcrown Drake": "CR_GO01", "Thermal Sovereign": "CR_GO02", "Rimelight Seraph": "CR_GO03", "Dune Leviathan": "CR_GO04", "Pyre Hydra": "CR_GO05", "Midas Wyrm": "CR_GO06", "Ember Wyvern": "CR_SM01", "Cinder Hatchling": "CR_SM02", "Rune Newt": "CR_SM03", "Sigil Familiar": "CR_SM04", "Frost Lynx": "CR_SM05", "Rime Sprite": "CR_SM06", "Lantern Firefly": "CR_SM07", "Hollow Shade": "CR_SM08", "Burrow Mole": "CR_SM09", "Pebble Golemling": "CR_SM10", "Bog Toad": "CR_SM11", "Thornback Hedgehog": "CR_SM12", "Gale Ferret": "CR_SM13", "Kite Ray": "CR_SM14", "Smolder Imp": "CR_SM15", "Bone Pup": "CR_SM16", "Coin Crab": "CR_SM17", "Lucky Kit": "CR_SM18", "Eventide Arcanum": "CR_SX01", "The Endless Coil": "CR_SX02"};
+// enemy deaths by kind id: 0 Dust Husk, 1 Husk Runner, 2 Glass Seer, 3 Ram Golem, 4 Sand Bloat, 5 Tomb Scarab, 6 Overtime Hunter
+export const KILL = [
+  { code: 'SF041', rate: 1.0, gain: 0 },     // husk: dry crumble
+  { code: 'SF041', rate: 1.28, gain: -2 },   // runner: smaller, quicker
+  { code: 'SF037', rate: 1.15, gain: -3 },   // seer: glass shatters
+  { code: 'SF046', rate: 0.85, gain: 0 },    // golem: heavy crash
+  { code: 'SF048', rate: 1.0, gain: -1 },    // bloat: pop
+  { code: 'SF054', rate: 1.35, gain: -4 },   // scarab: shell snap
+  { code: 'SF056', rate: 0.9, gain: -2 },    // hunter: wraith flicker out
+];
+// simple events: code, gain, where (p = at the player, xz = args a,b are x,z), danger ducks the music, duck = extra dB under it
+const SIMPLE = {
+  ollie: { code: 'RD03', gain: -2 }, bail: { code: 'RD11' }, grind: { code: 'RD05', gain: -2 }, ride: { code: 'RD01', gain: -4 }, perfectpop: { code: 'RD04' },
+  flowup: { code: 'RD09' }, banked: { code: 'RD08' }, bailed: { code: 'RD11' }, loop: { code: 'RD08', gain: -4, rate: 1.12 }, mantle: { code: 'SF006', gain: -4 },
+  hop: { code: 'SF095', gain: -3 }, crest: { code: 'RD04', gain: -3, rate: 0.92 }, special: { code: 'SF110', gain: -2 }, slamdrop: { code: 'RD10' },
+  levelup: { code: 'SF104', duck: 6, snap: true }, trophy: { code: 'SF087', duck: 4 }, descent: { code: 'SF094', duck: 6 },
+  elitefall: { code: 'SF041', rate: 0.7, gain: 2, xz: 1 }, bossphase: { code: 'SF075', danger: 1 }, gatefight: { code: 'SF060', danger: 1 }, gatedown: { code: 'SF076', danger: 1, duck: 6 },
+  gatewake: { code: 'SF064', danger: 1 }, horde: { code: 'SF060', danger: 1, gain: 1 }, announce: { code: 'SF077', danger: 1, gain: -2 }, tollbell: { code: 'SF063', wet: 0.5 },
+  reaction: { code: 'SF037', xz: 1 }, stopper: { code: 'SF071' }, stagger: { code: 'SF046', gain: -3, xz: 1 }, brace: { code: 'NW03', rate: 0.85, gain: -3, xz: 1 }, bracebreak: { code: 'SF037', xz: 1 },
+  surge: { code: 'SF071', rate: 1.2, gain: -3 }, ward: { code: 'NW03' }, block: { code: 'NW03', gain: -5 }, dodge: { code: 'SF009', gain: -4 },
+  doorrise: { code: 'WP07', xz: 1, wet: 0.4 }, landmark: { code: 'WP08', xz: 1, gain: -3 }, shrineride: { code: 'SF091' }, cardlit: { code: 'SF106', gain: -4 },
+  seal: { code: 'RD13', xz: 1 }, sealcrack: { code: 'SF037', gain: -4 }, answer: { code: 'RD14', gain: -4 }, sparks: { code: 'WP11', gain: -10, xz: 1, gap: 0.25 },
+  sleeperwake: { code: 'SF069', xz: 1 }, shade: { code: 'SF056', gain: -4, xz: 1 }, shades: { code: 'SF056', gain: -2 }, arch: { code: 'WP08', gain: -6, rate: 0.8 },
+  relic: { code: 'NW08' }, obelisk: { code: 'WP06', gain: -4 }, crate: { code: 'SF089', xz: 1 }, offer: { code: 'SF105', bus: 'ui' }, plaza: { code: 'SF062', gain: -6, wet: 0.5 },
+  colosseum: { code: 'SF061', danger: 1 }, flourish: { code: 'RD07', rate: 1.2, gain: -4 }, swipe: { code: 'JB01', gain: -6 }, rolllog: { code: 'WP03', xz: 1 }, stage: { code: 'MP01' },
+};
+const MAP_TITLE = { desert: 'MP01', ashen: 'MP02', frost: 'MP03', steppe: 'MP04', storm: 'MP05', fen: 'MP06', dawn: 'MP07', vault: 'MP08' };
+// one acoustic room per map (audio.js builds the reverb from it): seconds of tail, pre-delay, brightness 0..1, send level
+export const ROOMS = {
+  desert: { tail: 1.1, pre: 0.012, bright: 0.75, send: 0.14 }, ashen: { tail: 1.6, pre: 0.018, bright: 0.45, send: 0.18 },
+  frost: { tail: 2.6, pre: 0.03, bright: 0.9, send: 0.22 }, steppe: { tail: 0.9, pre: 0.01, bright: 0.7, send: 0.12 },
+  storm: { tail: 1.8, pre: 0.02, bright: 0.85, send: 0.18 }, fen: { tail: 1.4, pre: 0.015, bright: 0.35, send: 0.2 },
+  dawn: { tail: 2.0, pre: 0.025, bright: 0.8, send: 0.18 }, vault: { tail: 4.2, pre: 0.045, bright: 0.4, send: 0.3 },
+};
+const lc = s => String(s || '').toLowerCase();
+const cl = (x, a, b) => Math.max(a, Math.min(b, x));
+
+export function createDirector(o) {
+  const play = o.play, now = o.now, clock = o.clock || (() => null), key = o.key || (() => null);
+  const lis = o.listener || (() => ({ x: 0, z: 0, rightX: 1, rightZ: 0 }));
+  const S = { hits: [], kills: [], last: {}, slotT: {}, fireWin: [], heartT: 0, xp: { n: 0, t: -9 }, coin: { n: 0, t: -9 }, map: 'desert', streak: { n: 0, t: -9 } };
+  // where a sound sits: distance falloff, pan from the camera's right, a darker filter and more room the further away
+  function place(x, z, base = 0) {
+    if (x == null || z == null || !isFinite(x)) return { gain: base, pan: 0, wet: ROOMS[S.map].send, d: 0 };
+    const L = lis(), dx = x - L.x, dz = z - L.z, d = Math.hypot(dx, dz);
+    const pan = d < 1 ? 0 : cl(((dx * (L.rightX ?? 1)) + (dz * (L.rightZ ?? 0))) / d, -1, 1) * cl(d / 6, 0, 1) * 0.75;
+    const fall = d <= 7 ? 0 : -18 * Math.log10(d / 7);
+    return { gain: base + Math.max(-30, fall), pan, lp: d > 12 ? cl(16000 * Math.pow(12 / d, 1.3), 900, 16000) : 0, wet: ROOMS[S.map].send + cl(d / 90, 0, 0.3), d };
+  }
+  const gap = (k, s) => { const t = now(); if (t - (S.last[k] ?? -99) < s) return false; S.last[k] = t; return true; };
+  const onGrid = (t, w) => { const c = clock(); if (!c) return t; try { return snapToBeat(t, c, w); } catch (e) { return t; } };
+  const sixteenth = (t, w = 0.045) => { const c = clock(); if (!c) return t; const s = 60 / c.bpm / (c.rate || 1) / 4, n = c.startTime + Math.ceil((t - c.startTime) / s - 1e-6) * s; return n - t <= w ? n : t; };
+  function at(code, P, x = {}) { if (P.gain < -32) return false; return play(code, { pan: P.pan, lp: P.lp, wet: P.wet, ...x, gain: (x.gain || 0) + P.gain }); }
+
+  // a summon attacks: its delivery and element for each layer of its chain, on the band's 16th grid when close to it
+  function fire(x, z, slot, id) {
+    const t = now(); S.fireWin = S.fireWin.filter(v => t - v < 0.25); if (S.fireWin.length >= 6) return;       // at most 6 attack sounds in any quarter second
+    if (t - (S.slotT[slot] ?? -9) < 0.11) return; S.slotT[slot] = t; S.fireWin.push(t);
+    let b = null; try { b = o.buildOf && o.buildOf(id); } catch (e) { b = null; } if (!b || !b.chain || !b.chain.length) { const P = place(x, z, -6); at('JB02', P); return; }
+    const big = b.rank ? R.rateRank[b.rank] || 0.6 : 1, P = place(x, z, -5 - Math.min(4, S.fireWin.length - 1)), start = sixteenth(t);
+    for (const s of attackSounds(b)) if (s.cue) at(s.cue, P, { gain: s.gainDb, rate: big * (s.cue.startsWith('SF') ? 1.15 : 1), at: start + s.t });
+  }
+  // a summon arrives, evolves or fuses: its own cry if it has one, else the job voice with its element textures, sized by form or rank
+  function cry(id, extra = 0, rateMul = 1, t0 = 0) {
+    let m = null; try { m = o.cryOf && o.cryOf(id); } catch (e) { m = null; } if (!m) return;
+    const named = CRY_BY_NAME[m.name], base = now() + t0;
+    if (named) { const rate = m.secret ? R.rateSecret : m.god ? R.rateGod : m.rank ? 1 : R.rateBasic[m.tier || 2] / 1.0; play(named, { gain: extra, rate: rate * rateMul, at: base, wet: ROOMS[S.map].send + 0.1 }); return; }
+    for (const c of crySounds({ job: m.job, els: m.els || [], tier: m.tier, rank: m.rank, god: m.god, secret: m.secret })) if (c.cue) play(c.cue, { gain: c.gainDb + extra, rate: c.rate * rateMul, at: base, wet: ROOMS[S.map].send + 0.1 });
+  }
+  // the XP ladder walks the scale of the music that is playing; coins climb a scale step a coin
+  function ladder(st, n, code, takes) {
+    const t = now(); st.n = t - st.t < 0.6 ? st.n + 1 : 1; st.t = t;
+    if (code === 'SF080') return n <= 8 ? play(code, { take: Math.min(8, st.n), bus: 'pickup' }) : 0;
+    const k = key(), steps = k && k.scale ? k.scale : [0, 2, 4, 5, 7, 9, 11], i = Math.min(st.n - 1, 13), semi = steps[i % steps.length] + 12 * Math.floor(i / steps.length);
+    return play(code, { bus: 'pickup', rate: Math.pow(2, semi / 12), keep: true, take: takes });
+  }
+  function event(type, a, b, c, data) {
+    if (type === 'fire') return fire(a, b, c, data);
+    if (type === 'hit') { S.hits.push({ x: b, z: c, f: data | 0, d: a }); return; }
+    if (type === 'kill') { S.kills.push({ k: a | 0, x: b, z: c }); return; }
+    if (type === 'pickup') {
+      if (a === 0) { S.xp.n = now() - S.xp.t < 0.6 ? S.xp.n + 1 : 1; S.xp.t = now(); const n = S.xp.n; if (n <= 8) play('SF080', { take: n, bus: 'pickup' }); else if (gap('xp', 1 / 6)) play('SF080', { take: 7 + (n % 2), gain: -4, bus: 'pickup' }); return; }
+      if (a === 1) return ladder(S.coin, 0, 'SF081');
+      return play('SF082', { bus: 'pickup' });
+    }
+    if (type === 'land') { const hard = c > 9; play(hard ? 'RD10' : 'RD07', { gain: hard ? 0 : -2, at: onGrid(now(), 0.05) }); if (hard) play('SF008', { gain: -8 }); return; }
+    if (type === 'slam' || type === 'slamland') { const P = place(a, b, -1), r = cl((c || 6) / 10, 0.5, 2); at('RD10', P, { rate: 1.1 / Math.sqrt(r), gain: 2 * Math.log2(r), at: onGrid(now(), 0.05) }); return; }
+    if (type === 'smash') { const P = place(b, c, -2); at(a ? 'WP05' : 'WP04', P); if (gap('smashdust', 0.3)) at('SF089', P, { gain: -8 }); return; }
+    if (type === 'chip') { if (!gap('chip', 0.09)) return; at('WP04', place(a, b, -12 - (S.last.chipN = ((S.last.chipN || 0) + 1) % 3) * 2), { rate: 1.4 }); return; }
+    if (type === 'knock') { at('SF013', place(a, b, -6), { rate: 0.9 }); if (gap('knockwhoosh', 0.15)) at('SF009', place(a, b, -10)); return; }
+    if (type === 'volley') { at('IT03', place(a, b, -4)); return; }
+    if (type === 'hurt') { if (c) return; play('SF014', { gain: 0, pri: 95, danger: 1 }); return; }
+    if (type === 'summon') { if (gap('summon' + a, 0.4)) { play('SF020', { gain: -9 }); cry(a, -2, 1, 0.12); } return; }
+    if (type === 'evolve') { play('BK01', { gain: -2 }); cry(a, 0, 0.9, 0.35); return; }
+    if (type === 'fused') { play('GR02', { gain: -2, duck: 4 }); for (let i = 0; i < 3; i++) play('GR01', { take: 1 + i, gain: -5, at: now() + 0.9 + i * 0.4 }); play('BK02', { at: now() + 2.2 }); cry(a, 1, 1, 2.35); return; }
+    if (type === 'fusionchest' || type === 'lootdrop') { const P = place(b, c, -1); at('CH01', P); at('CH02', P, { take: cl((a | 0) + 1, 1, 4), at: now() + 0.25 }); return; }
+    if (type === 'item' || type === 'boon') { play(['NW06', 'NW07', 'NW08', 'NW09'][cl(a | 0, 0, 3)], { bus: 'pickup' }); return; }
+    if (type === 'trick') { if (/flip|shuvit|impossible|kickflip|heelflip/i.test(data || '')) play('RD12', { gain: -3 }); return; }
+    if (type === 'sound' && a === 3) { play('DL08', { gain: -4 }); return; }      // a trap fires
+    if (type === 'mapintro') { play(MAP_TITLE[a] || 'MP01'); return; }
+    const E = SIMPLE[type]; if (!E) return;
+    if (E.gap && !gap(type, E.gap)) return; if (!gap('ev' + type, 0.06)) return;
+    const P = E.xz && typeof a === 'number' && typeof b === 'number' ? place(a, b, E.gain || 0) : { gain: E.gain || 0, pan: 0, wet: ROOMS[S.map].send };
+    at(E.code, P, { rate: E.rate, danger: E.danger, duck: E.duck, bus: E.bus, wet: E.wet ?? P.wet, pri: E.danger ? 90 : undefined, at: E.snap ? onGrid(now(), 0.06) : undefined });
+  }
+  // once a frame: crowds of hits and kills become a few sounds with weight, nearest first; low life brings the heartbeat
+  function frame() {
+    const t = now();
+    if (S.hits.length) {
+      const H = S.hits.map(h => ({ ...h, P: place(h.x, h.z) })).sort((p, q) => p.P.d - q.P.d), n = H.length, thin = -2.5 * Math.log2(n);
+      const crit = H.find(h => h.f & 1);
+      if (crit && gap('crit', 0.1)) at('SF013', crit.P, { gain: -2 });
+      else if (gap('hit', 0.05)) { at('SF012', H[0].P, { gain: -3 + thin * 0.5 }); if (n > 3) at('SF012', H[Math.floor(n / 2)].P, { gain: -7 + thin, rate: 0.9 }); }
+      if (crit) { const m = crit.f >> 1; for (const [el, bit] of Object.entries({ fire: 1, lightning: 2, ice: 4, poison: 8, wind: 16, earth: 32, light: 64, dark: 128 })) if (m & bit && gap('critel' + el, 0.3)) at(R.elementHit[el], crit.P, { gain: -10, rate: 1.25 }); }
+      S.hits.length = 0;
+    }
+    if (S.kills.length) {
+      const K = S.kills.map(k => ({ ...k, P: place(k.x, k.z) })).sort((p, q) => p.P.d - q.P.d), n = K.length, at0 = onGrid(t, 0.06);
+      S.streak.n = t - S.streak.t < 2 ? S.streak.n + n : n; S.streak.t = t;
+      const kinds = new Set(); for (const k of K) { if (kinds.size >= 2 || kinds.has(k.k)) continue; kinds.add(k.k); const D = KILL[k.k] || KILL[0]; if (gap('kill' + k.k, 0.07)) at(D.code, k.P, { gain: D.gain - 1.5 * Math.log2(n), rate: D.rate, at: at0 }); }
+      if (n >= 4 && gap('multikill', 0.25)) at('SF038', K[0].P, { gain: -9 + Math.min(4, n / 3), rate: 1.1, at: at0 });       // a crowd falling at once: one weighty pop under the crumbles
+      if (S.streak.n >= 25 && gap('streak', 3)) { const k = key(), r = k ? pitchRate('SF080_8', k) : 1; play('SF080', { take: 8, rate: r * 1.5, gain: -6, bus: 'pickup', at: onGrid(t, 0.12) }); S.streak.n = 0; }
+      S.kills.length = 0;
+    }
+    const hp = o.hp ? o.hp() : 1; if (hp > 0 && hp < 0.25 && t - S.heartT > 0.95 - 0.4 * (0.25 - hp) / 0.25) { S.heartT = t; play('SF015', { gain: -6 + 6 * (0.25 - hp) / 0.25, pri: 95 }); }
+  }
+  function room(map) { S.map = ROOMS[map] ? map : 'desert'; return ROOMS[S.map]; }
+  return { event, fire, frame, room, cry, place, state: S };
+}
