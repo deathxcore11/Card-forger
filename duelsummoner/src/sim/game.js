@@ -239,11 +239,12 @@ export class Game {
     for (const c of this.chests) { if (c.open) continue; const dx = c.x - p.x, dz = c.z - p.z, d = dx * dx + dz * dz; if (d < bd) { bd = d; chest = c; } }
     if (chest) {
       this.prompt = '{use}: open the Sealed Chest' + (fusionsReady(this).length ? ' (a Fusion is ready!)' : '');
-      if (cmd && cmd.use && !this.offer) { openChest(this, chest); return; }
+      if (!this.offer && ((cmd && cmd.use) || (this.opts.autoLoot && !(chest.autoAt > this.t)))) { chest.autoAt = this.t + 5; openChest(this, chest); return; }       // loot is ridden through (owner, 28 Nov): passing a drop opens it, no button and no stopping; one left unpicked waits 5 s before it offers again
     }
     if (!chest && prop) {
       this.prompt = prop.text;
-      if (cmd && cmd.use && !this.offer) { useProp(this, prop); return; }
+      const freeDrop = (prop.type === 'cchest' && prop.obj.free) || prop.type === 'stone';
+      if (!this.offer && ((cmd && cmd.use) || (this.opts.autoLoot && freeDrop && !(prop.obj.autoAt > this.t)))) { prop.obj.autoAt = this.t + 5; useProp(this, prop); return; }       // free drops open as you pass; anything with a price still asks
     }
     if (!chest && !prop) for (const s of this.world.shrines) if (!s.done) { const dx2 = p.x - s.x, dz2 = p.z - s.z; if (dx2 * dx2 + dz2 * dz2 < 36) this.prompt = 'Hold the ring: ' + s.charge.toFixed(1) + ' / ' + 5 + ' s' + (s.charge > 0 && dx2 * dx2 + dz2 * dz2 > 20 ? ' (stay inside)' : ''); }
     if (this.mode !== 'classic') { if (!chest && !prop && this.stagePrompt) this.prompt = this.stagePrompt; return; }

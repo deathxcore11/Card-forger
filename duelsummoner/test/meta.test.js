@@ -64,3 +64,8 @@ test('two summons at their cap: the next level-up offers their Fusion first, and
   const ready = fusionsReady(g); assert.ok(ready.length > 0, 'a Fusion is ready');
   g.pendingLevels = 1; openLevelOffer(g); assert.equal(g.offer.type, 'level'); assert.equal(g.offer.cards[0].kind, 'fusion'); assert.equal(g.offer.cards[0].id, ready[0]);
 });
+
+test('loot is ridden through: with autoLoot a sealed drop opens as the duelist passes, with no button; without it the prompt still asks', () => {
+  const I = { f: 0, r: 0, yaw: 0, jump: false, dash: false, slide: false, use: false, hold: false };
+  for (const auto of [false, true]) { const g = new Game(9, { offers: false, autoLoot: auto }); g.god = true; g.spawnAcc = -1e9; g.chests.push({ x: g.p.x + 1, y: g.p.y, z: g.p.z, open: false, kind: 'sealed' }); for (let i = 0; i < 5 && !g.offer; i++) g.step(1 / 60, I); assert.equal(!!g.offer, auto, auto ? 'opened by passing' : 'waits for the button'); }
+});

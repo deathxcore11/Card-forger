@@ -104,7 +104,7 @@ export class Minimap {
     }
     if (g.map && g.map.gate && g.mode !== 'classic' && ex(g.map.gate.x, g.map.gate.z)) { const gx = X(g.map.gate.x), gz = X(g.map.gate.z), r = big ? 7 : 3.5; c.fillStyle = g.gate && g.gate.awake ? '#ff5a3a' : '#c0503a'; c.fillRect(gx - r, gz - r, r * 2, r * 2); c.strokeStyle = '#000'; c.lineWidth = 1; c.strokeRect(gx - r, gz - r, r * 2, r * 2); }
     // no pointer to a gate the fog of war has not shown yet: the red wind near it is the only guidance
-    for (const ch of g.chests) if (ch.guaranteed && !ch.open) {
+    for (const ch of g.chests.concat(((g.world && g.world.cchests) || []).filter(k => k.trophy || k.free))) if (!ch.open) {       // every drop still on the ground is pinned, seen or not (owner, 28 Nov)
       const cx = X(ch.x), cz = X(ch.z), q = big ? 1.7 : 1; c.fillStyle = (Math.floor(performance.now() / 350) % 2) ? '#ffe08a' : '#ff9d2a'; c.beginPath(); c.moveTo(cx, cz - 5 * q); c.lineTo(cx + 4 * q, cz); c.lineTo(cx, cz + 5 * q); c.lineTo(cx - 4 * q, cz); c.closePath(); c.fill(); c.lineWidth = 1; c.strokeStyle = '#000'; c.stroke();
     }
     const px = X(g.p.x), pz = X(g.p.z), fx = -Math.sin(yaw), fz = -Math.cos(yaw), q = big ? 1.8 : 1;

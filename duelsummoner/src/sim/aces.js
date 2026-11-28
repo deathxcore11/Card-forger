@@ -11,7 +11,7 @@ export function aceFell(g, x, y, z) {
   g.acesDown = (g.acesDown || 0) + 1; g.emit('elitefall', x, z); dropPickup(g, PICK_XP, x, y, z, ACES.xp); for (let k = 0; k < ACES.coins; k++) dropPickup(g, PICK_COIN, x + 0.7 * (k - 1), y, z + 0.4);
   if (g.big && g.rl() < POWER.aceChance) { const k = rollRare(g); if (k) dropPickup(g, k, x, y, z + 0.8); }       // a crowned enemy: half the time a rare pickup
   if (g.rl() < trophyChance(g)) {
-    g.world.cchests.push({ x, y, z, open: false, rarity: null, free: true, trophy: true }); g.trophies = (g.trophies || 0) + 1;       // its tier is rolled when it is opened, never before
+    g.world.cchests.push({ x, y, z, open: false, rarity: null, free: true, trophy: true }); g.trophies = (g.trophies || 0) + 1; g.emit('lootdrop', x, z);       // its tier is rolled when it is opened, never before
     g.event('banner', 'An Ace falls: a Trophy Chest drops.'); g.emit('trophy', x, y, z);
   }
 }
