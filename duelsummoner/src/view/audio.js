@@ -2,7 +2,7 @@
 // Graph: every voice -> its own filter (distance), gain, pan -> its bus; a send to the map's room (one convolver, built in code per map) -> master -> a brick-wall limiter -> speakers.
 // Buses: music (via the duck), sfx (glue compressor), pickup, ui, ambience, riding. Settings > Sound sliders set them. What plays, where and when is decided by sound-director.js and music-context.js.
 const BASE = 'assets/sound/sound-1127/';
-import { plan, contextFor, sting, pitchRate, PITCHED } from './music-context.js';
+import { plan, contextFor, sting, pitchRate, PITCHED, TONAL, sfxRate, chordAt } from './music-context.js';
 const BUSES = ['music', 'sfx', 'pickup', 'ui', 'ambience', 'riding'];
 const SLIDER = { music: 'volMusic', sfx: 'volBattle', pickup: 'volRewards', ui: 'volInterface', ambience: 'volWorld', riding: 'volBattle' };
 const TRIM = { music: -1, sfx: -2.5, pickup: -3, ui: -3, ambience: -3, riding: -3 };       // the bus balance under the sliders (dB)
@@ -63,8 +63,10 @@ export function play(code, o) {
   if (audio.voices.length >= MAX_VOICES) { const low = audio.voices.reduce((a, v) => (!a || v.pri < a.pri ? v : a), null); if (low && low.pri < pri) { try { low.src.stop(); } catch (e) { /* already stopped */ } audio.voices.splice(audio.voices.indexOf(low), 1); } else return false; }
   const buf = audio.bufs.get(file); if (!buf) { if (!audio.bufs.has(file) && !o._late) { const t = now, take = L.indexOf(file) + 1; load(file).then(b => { if (b && audio.ctx.currentTime - t < 0.3) play(code, { ...o, take, _late: 1 }); }); } return false; }       /* first use: it plays as soon as it has loaded (within 0.3 s), so a summon's first cry is not lost */
   const ctx = audio.ctx, src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = buf;
-  const pitched = PITCHED[file] != null && audio.musicKey, keyed = pitched ? pitchRate(file, audio.musicKey) : 1;
-  src.playbackRate.value = keyed * (o.rate || 1) * (pitched || o.rate ? 1 : 1 + (Math.random() - 0.5) * 0.08);       // a pitched note is moved into the band's key; the rest drift a little
+  const K = audio.musicKey, pitched = PITCHED[file] != null && K, tonal = !pitched && TONAL[file] != null && K && K.scale, when0 = Math.max(now, o.at || 0);
+  let keyed = 1; if (pitched) keyed = pitchRate(file, K); else if (tonal) { const c = musicClock(); keyed = sfxRate(file, K, c ? chordAt(when0, c, K) : 0); }
+  if ((pitched || tonal) && audio.music) keyed *= audio.music.rate;       // the band's tempo lift also lifts its pitch (playbackRate): tuned effects move with it, so they stay exactly in tune
+  src.playbackRate.value = keyed * (o.rate || 1) * (pitched || tonal || o.rate ? 1 : 1 + (Math.random() - 0.5) * 0.08);       // ladders move into the key, tonal effects onto the chord playing at that moment; the rest drift a little
   g.gain.value = db(o.gain || 0);
   let head = src; if (o.lp && o.lp < 15000) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.lp; f.Q.value = 0.5; head.connect(f); head = f; }
   head.connect(g); let tail = g; if (o.pan && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, o.pan)); g.connect(p); tail = p; }
@@ -101,7 +103,7 @@ export async function musicSting(event, arg) {
   const C = audio.musicCtx, M = audio.music; if (!audio.ctx || !C) return; const last = STUNG[event] || -99; if (audio.ctx.currentTime - last < 6) return; STUNG[event] = audio.ctx.currentTime;   // one sting of a kind at a time
   let S = null; try { S = sting(event, C, arg); } catch (e) { return; } if (!S || !S.file) return;
   const b = await load(S.file); if (!b) return; const now = audio.ctx.currentTime, clock = M ? { startTime: M.lastBar, bpm: M.bpm, rate: M.rate } : { startTime: now, bpm: C.bpm || 100, rate: 1 }; let at = now; try { at = Math.max(now, S.at(now, clock)); } catch (e) { at = now; } if (at - now > 6) at = now;
-  const s = audio.ctx.createBufferSource(); s.buffer = b; s.connect(audio.bus.music); s.start(at);
+  const s = audio.ctx.createBufferSource(); s.buffer = b; s.playbackRate.value = clock.rate || 1; s.connect(audio.bus.music); s.start(at);       // at the band's rate: same key, same tempo
   if (S.musicOut && M) { const out = S.musicOut * 60 / M.bpm; for (const k in M.layers) M.layers[k].g.gain.setTargetAtTime(0, at, out); for (const k in M.layers) M.layers[k].want = 0; }
 }
 async function startSet(P) {

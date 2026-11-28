@@ -5,7 +5,7 @@
 //   import { createDirector } from './sound-director.js';
 //   const SD = createDirector({ play, now: () => audio.ctx.currentTime, clock: musicClock, key: () => audio.musicKey,
 //                               listener: () => ({ x, z, rightX, rightZ }),        // player (or camera) position and the camera's right vector on the ground
-//                               buildOf, cryOf: id => ({ job, els, tier, rank, god, secret, name }), hp: () => game.p.hp / game.p.maxHp });
+//                               buildOf, cryOf: id => ({ job, els, tier, rank, god, secret, name }), hp: () => game.p.hp / game.p.maxHp, drive: () => mods / 4 });
 //   onEvent(type, a, b, c, data) -> SD.event(type, a, b, c, data);   'fire' (x, z, slot, id) goes the same way
 //   every frame -> SD.frame();
 // play(code, { gain dB, rate, take, pan -1..1, lp Hz, wet 0..1, at audio time, bus, danger, duck dB, pri })
@@ -64,7 +64,8 @@ export function createDirector(o) {
   }
   const gap = (k, s) => { const t = now(); if (t - (S.last[k] ?? -99) < s) return false; S.last[k] = t; return true; };
   const onGrid = (t, w) => { const c = clock(); if (!c) return t; try { return snapToBeat(t, c, w); } catch (e) { return t; } };
-  const sixteenth = (t, w = 0.045) => { const c = clock(); if (!c) return t; const s = 60 / c.bpm / (c.rate || 1) / 4, n = c.startTime + Math.ceil((t - c.startTime) / s - 1e-6) * s; return n - t <= w ? n : t; };
+  const drive = o.drive || (() => 0);       // 0..1, the run's modifier level: the higher it is, the tighter attacks lock to the band's grid
+  const sixteenth = (t, w = 0.045 + 0.035 * drive()) => { const c = clock(); if (!c) return t; const s = 60 / c.bpm / (c.rate || 1) / 4, n = c.startTime + Math.ceil((t - c.startTime) / s - 1e-6) * s; return n - t <= w ? n : t; };
   function at(code, P, x = {}) { if (P.gain < -32) return false; return play(code, { pan: P.pan, lp: P.lp, wet: P.wet, ...x, gain: (x.gain || 0) + P.gain }); }
 
   // a summon attacks: its delivery and element for each layer of its chain, on the band's 16th grid when close to it

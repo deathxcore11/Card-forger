@@ -1957,10 +1957,13 @@ export const MENUS = {
 };
 export const PITCHED = {"CH02_1": 72.0, "CH02_2": 76.0, "CH02_3": 80.0, "CH02_4": 84.0, "GR01_1": 72.0, "GR01_2": 74.0, "GR01_3": 76.0, "GR01_4": 78.0, "NW06": 81.0, "NW07": 88.0, "NW08": 88.0, "NW09": 76.0, "RD07_1": 76.0, "RD07_2": 78.0, "RD07_3": 80.0, "RD08": 79.0, "RD09_1": 71.99, "RD09_2": 75.0, "RD09_3": 78.0, "RD09_4": 81.0, "RD14": 86.0, "SF024_1": 88.0, "SF024_2": 89.0, "SF024_3": 90.0, "SF080_1": 71.99, "SF080_2": 73.99, "SF080_3": 76.0, "SF080_4": 79.0, "SF080_5": 81.0, "SF080_6": 84.01, "SF080_7": 86.0, "SF080_8": 88.01, "SF081_1": 84.01, "SF081_2": 86.01, "SF081_3": 88.01, "SF081_4": 90.01, "SF104": 76.0};          // base pitch (midi) of each musical effect file
 export const GEAR_STINGS = {"GU01": {"gear": 2, "hitSeconds": 0.9}, "GU02": {"gear": 3, "hitSeconds": 0.99}, "GU03": {"gear": 4, "hitSeconds": 1.08}, "GU04": {"gear": 5, "hitSeconds": 1.17}, "GU05": {"gear": "overdrive", "hitSeconds": 1.17}, "GD01": {"gear": "drop", "hitSeconds": 0.0}};         // GU01-GU05, GD01 with hitSeconds
+export const TONAL = {"BK04_1": 58.58, "BK04_2": 59.65, "BK08_1": 65.32, "BK08_2": 65.32, "BK12": 60.06, "CH05_2": 91.08, "CH05_3": 71.65, "CH06_1": 91.08, "CH06_2": 91.08, "CH07": 91.08, "DL07_1": 91.08, "DL07_2": 91.08, "DL08_1": 43.04, "IT01_1": 68.36, "IT01_2": 68.36, "IT02_1": 51.97, "IT02_2": 51.97, "IT03": 38.02, "JB04_1": 43.15, "JB04_2": 43.15, "JB05_1": 63.97, "JB05_2": 63.97, "JB06_1": 91.08, "JB06_2": 91.08, "LG02": 72.06, "LG03": 62.02, "LG09": 47.96, "NE05a_1": 60.06, "NE05a_2": 59.86, "NE06a_1": 59.65, "NE06a_2": 59.65, "NE06b_1": 63.97, "NE06b_2": 63.97, "NE07b_1": 53.6, "NE07b_2": 53.6, "NE10a_1": 91.08, "NE10a_2": 91.08, "NW03_2": 54.62, "NW03_3": 53.89, "RD10_1": 91.08, "RD10_2": 91.08, "RV03": 62.02, "RV04": 91.08, "RV06_1": 64.23, "RV06_2": 64.23, "RV10": 62.02, "RV11_1": 91.08, "RV12": 51.84, "RV13": 45.04, "SF031_4": 79.71, "SF034_1": 91.08, "SF034_2": 91.08, "SF034_3": 91.08, "SF035_1": 67.08, "SF035_2": 67.08, "SF035_3": 67.08, "SF045_1": 91.08, "SF045_2": 91.08, "SF046_1": 91.08, "SF046_2": 91.08, "SF052_1": 53.04, "SF052_2": 53.04, "SF059_1": 91.08, "SF059_2": 91.08, "SF061": 91.08, "SF064": 91.08, "SF065": 91.08, "SF066_1": 91.08, "SF066_2": 91.08, "SF068": 68.2, "SF070_1": 91.08, "SF070_2": 91.08, "SF077_1": 77.88, "SF077_2": 77.88, "SF077_3": 77.88, "SF082_1": 57.04, "SF082_2": 57.04, "SF086_1": 72.06, "SF086_2": 72.06, "SF091": 55.08, "SF092_1": 55.23, "SF092_2": 55.23, "SF092_3": 55.23, "SF096_1": 91.08, "SF096_2": 91.08, "SF097_2": 45.04, "SF101_2": 87.72, "SF107": 84.06, "SF108": 72.06, "SF109": 60.06, "SF110": 60.06, "SF112_1": 81.04, "SF112_2": 81.04, "SF117": 45.88, "SF120": 51.34, "BK02": 50.02, "CH03": 60.06, "SF022": 48.06, "WP03_1": 91.08, "WP03_2": 91.08, "WP04_2": 91.08, "WP04_3": 91.08, "WP07": 91.08, "WP08_1": 88.77, "WP08_2": 67.39, "WP12_3": 53.32};              // sound effects with a clear pitch (midi, measured): tuned to the chord the band is playing (sfxRate)
 export const TIME_OF_STAGE = ['morning', 'evening', 'night'];
 export const STEMS = ['A', 'B1', 'B2', 'B3', 'C', 'D', 'E'];
 const GEAR_LIFT = [0, 0, 0.015, 0.03, 0.045, 0.06];   // index = gear 1..5
 const GEAR_FLOOR = [0, 0, 0, 0.5, 0.5, 1.0];          // pulse floor by gear (0 = slow, .5 = mid, 1 = fast)
+const MODS_FLOOR = [0, 0, 0.5, 0.5, 1.0];             // the more you have built, the harder the beat: mods 2 at least the mid pulse, mods 4 the fast one
+const MODS_LIFT = [0, 0, 0.01, 0.02, 0.035];           // and a little faster with every modifier tier, on top of speed and gear
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
 export function contextFor(map, time) {
@@ -1971,15 +1974,15 @@ export function contextFor(map, time) {
 export function contextForStage(map, stageIndex) { return contextFor(map, TIME_OF_STAGE[clamp(stageIndex | 0, 0, 2)]); }
 
 // speed 0..1 -> weights for the slow, mid and fast pulse (equal power, never more than two audible)
-export function pulseWeights(speed, gear = 1, overdrive = false) {
-  const s = overdrive ? 1 : Math.max(clamp(speed, 0, 1), GEAR_FLOOR[clamp(gear | 0, 1, 5)]);
+export function pulseWeights(speed, gear = 1, overdrive = false, mods = 0) {
+  const s = overdrive ? 1 : Math.max(clamp(speed, 0, 1), GEAR_FLOOR[clamp(gear | 0, 1, 5)], MODS_FLOOR[clamp(mods | 0, 0, 4)]);
   const a = clamp(s * 2, 0, 1), b = clamp(s * 2 - 1, 0, 1);
   return s < 0.5 ? [Math.cos(a * Math.PI / 2), Math.sin(a * Math.PI / 2), 0] : [0, Math.cos(b * Math.PI / 2), Math.sin(b * Math.PI / 2)];
 }
 // one tempo for all music files: modifiers and speed lift it a little, gear sets a floor, overdrive goes furthest
 export function tempoRate({ speed = 0, mods = 0, gear = 1, overdrive = false } = {}) {
   if (overdrive) return 1.09;
-  return 1 + Math.max(0.06 * clamp(speed, 0, 1) * Math.min(mods, 3) / 3, GEAR_LIFT[clamp(gear | 0, 1, 5)]);
+  return 1 + Math.min(0.08, Math.max(0.06 * clamp(speed, 0, 1) * Math.min(mods, 3) / 3, GEAR_LIFT[clamp(gear | 0, 1, 5)]) + MODS_LIFT[clamp(mods | 0, 0, 4)]);
 }
 // what is built (mods) decides how many layers; how well you ride (gear) can only add
 export function layerGains({ mods = 0, gear = 1, overdrive = false } = {}) {
@@ -1998,7 +2001,7 @@ export function plan(st) {
     return { set: scene, sync: 'menu', files, rate: 1, bpm: M.bpm, key: M };   // sync 'menu': title, select and shop share key, tempo, length and chords: switch at the SAME loop offset and they meld
   }
   if (scene === 'duel') {
-    const M = MENUS.duel, lg = layerGains({ mods, gear, overdrive }), pw = pulseWeights(speed, gear, overdrive);
+    const M = MENUS.duel, lg = layerGains({ mods, gear, overdrive }), pw = pulseWeights(speed, gear, overdrive, mods);
     const g = { A: 1, B1: lg.pulse * pw[0], B2: lg.pulse * pw[1], B3: lg.pulse * pw[2], C: lg.C, D: lg.D, E: lg.E };
     for (const s of STEMS) files.push({ file: M.prefix + s, gain: g[s] });
     return { set: 'duel', files, rate: tempoRate({ speed, mods, gear, overdrive }), bpm: M.bpm, key: M };
@@ -2013,7 +2016,7 @@ export function plan(st) {
     files.push({ file: ctx.overtime.file, gain: 1 });
     return { set: 'overtime:' + ctx.overtime.file, files, rate: overdrive ? 1.06 : 1, bpm: ctx.overtime.bpm, key: ctx };
   }
-  const lg = layerGains({ mods, gear, overdrive }), pw = pulseWeights(speed, gear, overdrive);
+  const lg = layerGains({ mods, gear, overdrive }), pw = pulseWeights(speed, gear, overdrive, mods);
   const g = { A: 1, B1: lg.pulse * pw[0], B2: lg.pulse * pw[1], B3: lg.pulse * pw[2], C: lg.C, D: lg.D, E: lg.E };
   for (const s of STEMS) files.push({ file: ctx.stage + s, gain: g[s] });
   files.push({ file: ctx.ambience, gain: 1, ambience: true });      // ambience has no tempo; play at -34 dB under the music
@@ -2030,8 +2033,9 @@ export function beatPhase(now, startTime, bpm, rate = 1) { const x = (now - star
 
 // ---- stings. Each returns { file, at(now, clock) } where clock = { startTime, bpm, rate }; at() gives the start time so its hit lands on the grid.
 export function sting(event, ctx, arg) {
-  const land = (hit, grid) => (now, c) => {
-    const t = grid === 'bar' ? nextBar(now + hit, c.startTime, c.bpm, c.rate) : grid === 'beat' ? nextBeat(now + hit, c.startTime, c.bpm, c.rate) : now + hit;
+  // stings play at the band's playbackRate (clock.rate) so they stay in its key and tempo; their hit then comes hit / rate after the start
+  const land = (hit0, grid) => (now, c) => {
+    const hit = hit0 / (c.rate || 1), t = grid === 'bar' ? nextBar(now + hit, c.startTime, c.bpm, c.rate) : grid === 'beat' ? nextBeat(now + hit, c.startTime, c.bpm, c.rate) : now + hit;
     return t - hit;
   };
   switch (event) {
@@ -2039,9 +2043,9 @@ export function sting(event, ctx, arg) {
     case 'overdrive': return { file: 'GU05', at: land(GEAR_STINGS.GU05.hitSeconds, 'bar') };
     case 'gearDrop': return { file: 'GD01', at: land(0, 'beat') };
     case 'fusion': {   // the drop lands on the next downbeat whose chord is home (tonic family), within 2 bars, so the Fusion chord agrees with the band
-      const hit = 8 * 60 / ctx.bpm;
+      const hit0 = 8 * 60 / ctx.bpm;
       return { file: ctx.shots.fusion, at: (now, c) => {
-        const bs = 4 * beatSec(c.bpm, c.rate); let t = nextBar(now + hit, c.startTime, c.bpm, c.rate);
+        const hit = hit0 / (c.rate || 1), bs = 4 * beatSec(c.bpm, c.rate); let t = nextBar(now + hit, c.startTime, c.bpm, c.rate);
         if (ctx.chords) for (let k = 0; k < 3; k++) { const bar = Math.round((t + k * bs - c.startTime) / bs) % ctx.bars; if ([0, 2, 5].includes(ctx.chords[bar * 2])) { t += k * bs; break; } }
         return t - hit; } };
     }
@@ -2073,4 +2077,14 @@ export function pitchRate(file, key) {
 // For effects that do not pitch: quantise their start to the beat when they arrive within 60 ms of it (kills, level up, slams).
 export function snapToBeat(now, clock, windowSec = 0.06) {
   const t = nextBeat(now, clock.startTime, clock.bpm, clock.rate); return t - now <= windowSec ? t : now;
+}
+
+// ---- tonal sound effects follow the harmony: move the cue (at most 3 semitones) onto the nearest note of the chord playing now, else of the scale.
+// deg = chordAt(now, clock, ctx). Hits, chimes, bells, tells and stings then ring with the band instead of against it.
+export function sfxRate(file, key, deg = 0) {
+  const base = TONAL[file]; if (base == null || !key || !key.scale) return 1;
+  const sc = key.scale, n = sc.length, chord = [0, 2, 4].map(k => (key.root + sc[((deg + k) % n + n) % n]) % 12), scale = sc.map(s => (key.root + s) % 12);
+  const from = Math.round(base); let best = null;
+  for (const set of [chord, scale]) { for (let d = 0; d <= 3 && best == null; d++) for (const s of [d, -d]) { const pc = ((from + s) % 12 + 12) % 12; if (set.includes(pc)) { best = from + s; break; } } if (best != null) break; }
+  return Math.pow(2, ((best ?? from) - base) / 12);
 }
