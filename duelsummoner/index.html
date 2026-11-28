@@ -17,13 +17,14 @@
 /* the beat look: the HUD's gold edges breathe with the music (--beat runs 1 on the beat down to 0); a glow only, nothing moves or flashes */
 #rideHud.on, #zones .zone.full, #topright, #topleft { box-shadow: 0 0 calc(4px + 14px * var(--beat, 0)) rgba(255, 210, 63, calc(0.10 + 0.32 * var(--beat, 0))); }
 #rhFlow b { text-shadow: 0 0 calc(4px + 12px * var(--beat, 0)) rgba(255, 210, 63, calc(0.3 + 0.5 * var(--beat, 0))) !important; }
-/* HUD words large enough to read on a PC screen */
-@media (min-width: 1400px) { #topleft, #topright { transform: scale(1.25); } #topleft { transform-origin: top left; } #topright { transform-origin: top right; } }
+/* one HUD size (owner, 28 Nov): every HUD word is sized from --hz, set from the short side of the screen (0.8 on phones, 1 at 820 px, up to 1.8), so nothing jumps at a breakpoint.
+   The ride meter keeps its phone layout and grows with the same rule on bigger screens. */
+#rideHud, #rideHint { zoom: max(1, var(--hz, 1)); }
 @media (max-width: 600px) { #rideHud { gap: 10px; padding: 6px 12px; } #rhFlow { min-width: 70px; } #rhFlow b { font-size: 34px; } #rhRight { min-width: 150px; max-width: 58vw; } #rhCombo { font-size: 14px; } }
 #banner { font-size: clamp(13px, 2vh, 22px) !important; padding: 5px 30px !important; max-height: 2.8em !important; } @media (orientation: landscape) { #banner { top: 58px !important; } body.bossOn #banner { top: 104px !important; } } body.bannerOn #rideHint { display: none !important; } @media (max-width: 600px) { #hint { display: none !important; } }       /* one banner at a time, small, top centre; the ride hint steps aside while it shows */
 #stakes { text-align: right; font-size: 12px; letter-spacing: 0.06em; color: #f3c27a; } #stakes:empty { display: none; } #stakes.hi { color: #ffd23f; } #stakes.max { color: #ff9a3c; }
 #buffs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; } #buffs span { font-size: 11px; padding: 1px 6px; border: 1px solid #f3e6c8; border-radius: 3px; background: #1a1620cc; color: #f3e6c8; letter-spacing: 0.04em; } #buffs:empty { display: none; }
-  :root { --t:clamp(12px, 2.2vh, 44px); --tz:clamp(12px, 2.7vh, 48px); --ink:#f3e3c2; --dim:#b89a6a; --panel:#1b1220; --line:#6b4fa0; --hp:#c8402c; --xp:#8f6bff; --bg:#0d0810; }
+  :root { --t:calc(20px * var(--hz, 1)); --tz:calc(23px * var(--hz, 1)); --ink:#f3e3c2; --dim:#b89a6a; --panel:#1b1220; --line:#6b4fa0; --hp:#c8402c; --xp:#8f6bff; --bg:#0d0810; }
   html, body { margin:0; height:100%; background:var(--bg); color:var(--ink); overflow:hidden;
     font-family: "Courier New", ui-monospace, monospace; -webkit-user-select:none; user-select:none; }
   #stage { position:fixed; inset:0; }
@@ -149,7 +150,7 @@
   /* touch screens under 600 px tall: the stage box is one line (clock, next event) and opens on a tap */
   @media (pointer:coarse) { #topright { pointer-events:auto; z-index:35; padding:3px 8px; } #topright:not(.open) > :not(#clock):not(#nextEvent):not(#stakes) { display:none; } #topright:not(.open) #clock { font-size:calc(var(--t) * 1.3); } #topright.open { box-shadow:0 0 0 2px #ffd23f66; } }
   #buildLabel { background:#1b1220cc; padding:3px 6px; border:1px solid #6b4fa0; color:#f3e3c2; }
-  @media (max-height:600px), (pointer:coarse) { #devbar { left:8px; top:92px; right:auto; bottom:auto; } :root { --tz:clamp(10px, 2.3vh, 48px); } }
+  @media (max-height:600px), (pointer:coarse) { #devbar { left:8px; top:92px; right:auto; bottom:auto; } }
   body[data-mode=dead] #devbar, body[data-mode=offer] #devbar { visibility:hidden; }
   @media (max-width:700px) { #proof { font-size:11px; padding:2px 6px; } }
   #speedlines { position:fixed; inset:0; pointer-events:none; opacity:0; z-index:13; background:repeating-conic-gradient(from 0deg at 50% 50%, rgba(255,255,255,0) 0 5deg, rgba(255,255,255,.16) 5deg 5.7deg); -webkit-mask-image:radial-gradient(ellipse at center, transparent 42%, #000 88%); mask-image:radial-gradient(ellipse at center, transparent 42%, #000 88%); }       /* slide-hop speed lines: only the edges of the screen */
@@ -404,7 +405,7 @@
   #zones .zone:not(.full) { font-size:0; border-style:dashed; background:#1b122066; } #zones .zone:not(.full) b { display:none; } #zones .zone:not(.full)::after { content:'\25C7'; font-size:clamp(14px, 2.4vh, 22px); color:#6b4fa0; } #zones .zone.st:not(.full)::after { content:'\2727'; }
   #prompt { bottom:calc(7.4vh + 88px); } #fusion { bottom:calc(7.4vh + 120px); }       /* both sit above the Flow meter, never on it */ #itemsList { bottom:calc(7.4vh + 20px); }    @media (pointer:coarse) { #zones { width:min(46vw, 560px); } }
   @media (pointer:coarse) and (max-aspect-ratio: 3/4) { #zones { left:8px; transform:none; width:calc(100vw - 190px); } }       /* a tall phone: the slot row sits bottom left and stops short of SLIDE, never under it */
-  @media (orientation:portrait) and (max-width:700px) { :root { --t:clamp(12px, 3.5vw, 17px); --tz:clamp(11px, 3vw, 15px); } #topleft { left:8px; top:8px; padding:4px 6px; } .bar { height:9px; margin:2px 0 4px; } #topright { right:68px; top:8px; padding:3px 8px; } #topright:not(.open) > :not(#clock):not(#nextEvent):not(#stakes) { display:none; } #topright:not(.open) #clock { font-size:calc(var(--tz) * 1.25); } #minimap { right:8px !important; } }       /* a tall phone: smaller HUD text so Health fits its box; the stage clock sits at the top right, left of the pause button, clear of the Health box (the minimap hangs under it) */
+  @media (orientation:portrait) and (max-width:700px) { #topleft { left:8px; top:8px; padding:4px 6px; } .bar { height:9px; margin:2px 0 4px; } #topright { right:68px; top:8px; padding:3px 8px; } #topright:not(.open) > :not(#clock):not(#nextEvent):not(#stakes) { display:none; } #topright:not(.open) #clock { font-size:calc(var(--tz) * 1.25); } #minimap { right:8px !important; } }       /* a tall phone: smaller HUD text so Health fits its box; the stage clock sits at the top right, left of the pause button, clear of the Health box (the minimap hangs under it) */
   /* a tall screen: announcements, the boss name card and the boss bar keep to the width and sit in the clear play area, under the minimap (bottom edge 68px + 17vh) and the Health box, never over a HUD box */
   @media (orientation:portrait) and (max-width:700px) {
     #banner { top:calc(17vh + 76px); font-size:clamp(13px, 4.1vw, 17px); line-height:1.25; padding:5px 18px; width:86vw; max-width:94vw; max-height:none !important; overflow:visible; white-space:normal; letter-spacing:0; box-sizing:border-box; }       /* phones: the banner wraps to its full height, never cut off */
@@ -417,8 +418,8 @@
   @media (pointer:coarse) { #prompt, #fusion { left:8px; right:calc(max(14px, env(safe-area-inset-right)) + min(19vmin, 104px) + min(15vmin, 84px) + 36px); transform:none; width:auto; white-space:normal; text-align:center; } }
   /* ---- UI polish v1 (design/ui-polish-v1.md): one visual language in the run, the menu's serif and sans on dark glass with a thin gold edge; quiet by default ---- */
   .hud, #rideHint, #hint, #prompt { font-family:var(--sans); letter-spacing:.3px; }
-  #topleft, #topright { background:linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.03)), rgba(8,10,15,.55); border:1px solid rgba(232,196,110,.28); border-radius:14px; box-shadow:inset 0 1px 0 rgba(232,196,110,.35), 0 6px 18px #0006; -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); padding:10px 14px; font-size:clamp(12px, 1.6vh, 18px); color:#f1e6c8; }
-  #topleft { width:min(300px, 40vw); } #topleft > div:not(.bar):not(#buffs) { font-size:.82em; letter-spacing:1.2px; color:#e8d7b0; text-transform:uppercase; }
+  #topleft, #topright { background:linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.03)), rgba(8,10,15,.55); border:1px solid rgba(232,196,110,.28); border-radius:14px; box-shadow:inset 0 1px 0 rgba(232,196,110,.35), 0 6px 18px #0006; -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); padding:10px 14px; font-size:calc(var(--t) * 0.9); color:#f1e6c8; }
+  #topleft { width:min(calc(var(--t) * 12.5), 40vw); } #topleft > div:not(.bar):not(#buffs) { font-size:.82em; letter-spacing:1.2px; color:#e8d7b0; text-transform:uppercase; }
   #topleft .bar { height:8px; border-radius:5px; border:0; background:rgba(0,0,0,.45); overflow:hidden; margin:3px 0 7px; } #topleft .bar i { border-radius:5px; }
   #hpbar i { background:linear-gradient(90deg, #ff3b30, #ff7a5a) !important; } #xpbar i { background:linear-gradient(90deg, #2ab8ff, #46e0ff) !important; }
   #topright { min-width:180px; } #topright > div { font-size:.84em; color:#e8d7b0; }
@@ -565,6 +566,10 @@ body:has(#menuScreen.on) #devbar { visibility:hidden; }
 .newSum { --ec:#E8C46E; display:inline-flex; flex-direction:column; align-items:center; gap:2px; width:104px; margin:3px; padding:6px 4px; border-radius:14px; border:1px solid var(--ec); background:radial-gradient(120% 80% at 50% 0%, color-mix(in srgb, var(--ec) 28%, transparent), transparent 72%), rgba(10,12,18,.8); color:#e9edf3; font:600 12px/1.2 var(--sans); box-shadow:0 0 calc(8px + var(--beat, 0) * 12px) color-mix(in srgb, var(--ec) 50%, transparent); animation:flPop .5s cubic-bezier(.2,.9,.3,1.2) backwards; animation-delay:calc(.5s + var(--n, 0) * .12s); vertical-align:top; } .newSum img { width:64px; height:64px; object-fit:contain; }
 /* reduce motion: no movement, no beat (main.js holds --beat at 0), everything simply shown */
 body.rm :is(#startScreen, #menuScreen, #offerScreen, #pauseScreen, #deadScreen), body.rm :is(#startScreen, #menuScreen, #offerScreen, #pauseScreen, #deadScreen) *, body.rm :is(#startScreen, #menuScreen, #offerScreen, #pauseScreen, #deadScreen)::before, body.rm :is(#startScreen, #menuScreen, #offerScreen, #pauseScreen, #deadScreen) *::before, body.rm :is(#startScreen, #menuScreen, #offerScreen, #pauseScreen, #deadScreen) *::after { animation:none !important; }
+/* past 820 px on both sides the minimap and the zone bar grow by the same --hz as the HUD words (at 820 px they are their phone size, so nothing jumps) */
+@media (orientation: portrait) and (max-width: 700px) { #topright:not(.open) #clock { font-size: var(--t) !important; } }
+@media (pointer: coarse) and (orientation: portrait) and (max-width: 480px) { #topleft { width: calc(46vw - 12px) !important; } #topright { right: 64px !important; max-width: calc(54vw - 76px) !important; } }       /* a phone held upright: the clock box sits left of the pause button, never over it */
+@media (min-width: 821px) and (min-height: 821px) { #minimap { width: calc(136px * var(--hz, 1)) !important; height: calc(136px * var(--hz, 1)) !important; } #zones { width: min(94vw, calc(690px * var(--hz, 1))) !important; } #zones .zone { height: calc(62px * var(--hz, 1)) !important; font-size: calc(11px * var(--hz, 1)) !important; } }
 </style>
 </head>
 <body>

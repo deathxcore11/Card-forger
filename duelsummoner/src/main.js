@@ -94,7 +94,7 @@ import { nearestProp } from './sim/world.js';
 import { DIFFICULTY } from './data/stages.js';
 import { KIND_LIST } from './data/enemies.js';
 // one UI scale for every menu and offer screen: the layout is designed for about 1440 x 820 and zoomed up as a whole on bigger screens (never down: phones and foldables keep their own layout)
-{ const fitZ = () => { const z = Math.max(1, Math.min(1.8, window.innerWidth / 1440, window.innerHeight / 820)); document.documentElement.style.setProperty('--z', z.toFixed(3)); }; fitZ(); window.addEventListener('resize', fitZ); }
+{ const fitZ = () => { const z = Math.max(1, Math.min(1.8, window.innerWidth / 1440, window.innerHeight / 820)); document.documentElement.style.setProperty('--z', z.toFixed(3)); document.documentElement.style.setProperty('--hz', Math.max(0.8, Math.min(1.8, Math.min(window.innerWidth, window.innerHeight) / 820)).toFixed(3)); }; fitZ(); window.addEventListener('resize', fitZ); }       // --hz: the HUD's one size, from the short side of the screen
 
 const T = window.THREE, $ = id => document.getElementById(id);
 const canvas = $('view');
