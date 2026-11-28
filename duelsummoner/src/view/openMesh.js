@@ -6,7 +6,7 @@ import { Builder } from './mapMesh.js';
 import { vnoise, groundAt, duneH, blockProf, viewH } from '../gen/open/terrain.js';
 import { addDressing, themeCol, GONE, SMASH } from './openDressing.js';
 import { blocksOn } from './models.js';
-import { Q as WQ, LC as WLC } from '../gen/world/world.js';
+import { Q as WQ, LC as WLC, EDGE as WEDGE } from '../gen/world/world.js';
 import { groundPattern } from './groundfx.js';
 import { detailLevel } from './grass.js';
 const T = window.THREE;
@@ -28,10 +28,10 @@ function streakTex() {
   const tex = new T.CanvasTexture(cv); tex.wrapS = tex.wrapT = T.RepeatWrapping; tex.anisotropy = 4; return tex;
 }
 
-// the far range must stay a readable pale shape: on the upper faces of the mountains (more than about 34 m up) the fog is capped at 60 percent, so they never fade to the colour of the sky; the dunes keep the normal fog
-function mountainFog(mat) {
+// the far range must stay a readable pale shape: on the upper faces of the mountains (more than about 34 m up) the fog is capped (42 percent at 500 m rising to 74 percent at 4 km), so they never fade to the colour of the sky; the dunes keep the normal fog
+export function mountainFog(mat) {
   const prev = mat.onBeforeCompile, key = mat.customProgramCacheKey ? mat.customProgramCacheKey.bind(mat) : () => '';
-  mat.onBeforeCompile = sh => { if (prev) prev(sh); if (!sh.fragmentShader.includes('0.0, 1.00);')) return; sh.fragmentShader = sh.fragmentShader.replace('0.0, 1.00);', '0.0, mix(1.0, 0.6, smoothstep(34.0, 46.0, vWP.y)));'); };
+  mat.onBeforeCompile = sh => { if (prev) prev(sh); if (!sh.fragmentShader.includes('0.0, 1.00);')) return; sh.fragmentShader = sh.fragmentShader.replace('0.0, 1.00);', '0.0, mix(1.0, mix(0.42, 0.74, smoothstep(500.0, 4200.0, fogDepth)), smoothstep(34.0, 46.0, vWP.y)));'); };       // layered: a near range keeps more of its colour than the peaks behind it
   mat.customProgramCacheKey = () => key() + 'mtnfog';
 }
 
@@ -68,18 +68,18 @@ export function buildOpen(map, look) {
   const pieceCaps = (x0, z0) => { const out = []; if (!map.dressCell) return out; const Q2 = 256; for (let qz = Math.floor((z0 - 20) / Q2); qz <= Math.floor((z0 + CHK + 20) / Q2); qz++) for (let qx = Math.floor((x0 - 20) / Q2); qx <= Math.floor((x0 + CHK + 20) / Q2); qx++) { const D = map.dressCell(qx, qz); for (const q of D.kickers || []) out.push(['k', q]); for (const q of D.quarters || []) out.push(['q', q]); } return out; };
   const capAt = (caps, x, z) => { let cap = Infinity; for (const [kind, q] of caps) { if (kind === 'k') { const [kx, ky, kz, ux, uz, len, w, h] = q, dx = x - kx, dz = z - kz, a = dx * ux + dz * uz + len / 2, b = -dx * uz + dz * ux; if (a < -0.2 || a > len + 0.2 || Math.abs(b) > w / 2 + 0.2) continue; cap = Math.min(cap, ky - 0.2 + Math.max(0, Math.floor(Math.min(1, a / len) * h / BQ)) * BQ); }
       else { const [kx, ky, kz, ux, uz, w] = q, dx = x - kx, dz = z - kz, a = dx * ux + dz * uz, b = -dx * uz + dz * ux; if (a < -0.2 || a > 3.4 || Math.abs(b) > w / 2 + 0.2) continue; cap = Math.min(cap, groundAt(map, kx, kz) - 0.2); } } return cap; };
-  const blockGround = (Bd, x0, z0, step, n, W1, V) => {
+  const blockGround = (Bd, x0, z0, step, n, W1, V, skip) => {
     const M = Math.round(CHK / 0.24), c = CHK / M, Hq = new Float32Array(M * M), caps = pieceCaps(x0, z0);
     for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) { const fx = (i + 0.5) * c / step, fz = (j + 0.5) * c / step, ix = Math.min(n - 1, fx | 0), iz = Math.min(n - 1, fz | 0), tx = fx - ix, tz = fz - iz, k = iz * W1 + ix;
-      let h = (V[k] * (1 - tx) + V[k + 1] * tx) * (1 - tz) + (V[k + W1] * (1 - tx) + V[k + W1 + 1] * tx) * tz; if (caps.length) { const cp = capAt(caps, x0 + (i + 0.5) * c, z0 + (j + 0.5) * c); if (h > cp) h = cp; } Hq[j * M + i] = Math.round(h / BQ) * BQ; }
+      let h = (V[k] * (1 - tx) + V[k + 1] * tx) * (1 - tz) + (V[k + W1] * (1 - tx) + V[k + W1 + 1] * tx) * tz; if (caps.length) { const cp = capAt(caps, x0 + (i + 0.5) * c, z0 + (j + 0.5) * c); if (h > cp) h = cp; } Hq[j * M + i] = skip && skip(x0 + (i + 0.5) * c, z0 + (j + 0.5) * c) ? NaN : Math.round(h / BQ) * BQ; }       // (NaN: the mountain face, drawn smooth)
     const UP = [0, 1, 0];
-    for (let j = 0; j < M; j++) for (let i = 0; i < M;) { const h = Hq[j * M + i]; let e = i + 1; while (e < M && e - i < 32 && Hq[j * M + e] === h) e++; const col = sandBlock(x0 + (i + e) / 2 * c, z0 + j * c, 1);
+    for (let j = 0; j < M; j++) for (let i = 0; i < M;) { const h = Hq[j * M + i]; if (h !== h) { i++; continue; } let e = i + 1; while (e < M && e - i < 32 && Hq[j * M + e] === h) e++; const col = sandBlock(x0 + (i + e) / 2 * c, z0 + j * c, 1);
       const o = 0.002; Bd.quadN([x0 + i * c - o, h, z0 + j * c - o], [x0 + e * c + o, h, z0 + j * c - o], [x0 + e * c + o, h, z0 + (j + 1) * c + o], [x0 + i * c - o, h, z0 + (j + 1) * c + o], UP, UP, col); i = e; }       // tops, 2 mm over their edges (no T-junction cracks)
-    for (let i = 0; i < M - 1; i++) for (let j = 0; j < M;) { const a = Hq[j * M + i], b = Hq[j * M + i + 1]; if (a === b) { j++; continue; } let e = j + 1; while (e < M && e - j < 32 && Hq[e * M + i] === a && Hq[e * M + i + 1] === b) e++;
+    for (let i = 0; i < M - 1; i++) for (let j = 0; j < M;) { const a = Hq[j * M + i], b = Hq[j * M + i + 1]; if (a === b || a !== a || b !== b) { j++; continue; } let e = j + 1; while (e < M && e - j < 32 && Hq[e * M + i] === a && Hq[e * M + i + 1] === b) e++;
       const x = x0 + (i + 1) * c, lo = Math.min(a, b), hi = Math.max(a, b); Bd.quadN([x, lo - 0.002, z0 + j * c - 0.002], [x, lo - 0.002, z0 + e * c + 0.002], [x, hi + 0.002, z0 + e * c + 0.002], [x, hi + 0.002, z0 + j * c - 0.002], [a > b ? 1 : -1, 0, 0], UP, sandBlock(x, z0 + j * c, 0.88)); j = e; }       // walls facing x
-    for (let j = 0; j < M - 1; j++) for (let i = 0; i < M;) { const a = Hq[j * M + i], b = Hq[(j + 1) * M + i]; if (a === b) { i++; continue; } let e = i + 1; while (e < M && e - i < 32 && Hq[j * M + e] === a && Hq[(j + 1) * M + e] === b) e++;
+    for (let j = 0; j < M - 1; j++) for (let i = 0; i < M;) { const a = Hq[j * M + i], b = Hq[(j + 1) * M + i]; if (a === b || a !== a || b !== b) { i++; continue; } let e = i + 1; while (e < M && e - i < 32 && Hq[j * M + e] === a && Hq[(j + 1) * M + e] === b) e++;
       const z = z0 + (j + 1) * c, lo = Math.min(a, b), hi = Math.max(a, b); Bd.quadN([x0 + i * c - 0.002, lo - 0.002, z], [x0 + e * c + 0.002, lo - 0.002, z], [x0 + e * c + 0.002, hi + 0.002, z], [x0 + i * c - 0.002, hi + 0.002, z], [0, 0, a > b ? 1 : -1], UP, sandBlock(x0 + i * c, z, 0.88)); i = e; }       // walls facing z
-    { const edge = (len, H, P, out) => { for (let k = 0; k < len;) { const h = H(k); let e = k + 1; while (e < len && e - k < 32 && H(e) === h) e++; const [p0, p1] = P(k, e); Bd.quadN([p0[0], h - 2.4, p0[1]], [p1[0], h - 2.4, p1[1]], [p1[0], h, p1[1]], [p0[0], h, p0[1]], out, UP, sandBlock(p0[0], p0[1], 0.88)); k = e; } };       // the chunk's own edge walls, 2.4 m down: where the next chunk steps lower there is sand, not a dark seam
+    { const edge = (len, H, P, out) => { for (let k = 0; k < len;) { const h = H(k); if (h !== h) { k++; continue; } let e = k + 1; while (e < len && e - k < 32 && H(e) === h) e++; const [p0, p1] = P(k, e); Bd.quadN([p0[0], h - 2.4, p0[1]], [p1[0], h - 2.4, p1[1]], [p1[0], h, p1[1]], [p0[0], h, p0[1]], out, UP, sandBlock(p0[0], p0[1], 0.88)); k = e; } };       // the chunk's own edge walls, 2.4 m down: where the next chunk steps lower there is sand, not a dark seam
       edge(M, k => Hq[k], (k, e) => [[x0 + k * c, z0], [x0 + e * c, z0]], [0, 0, -1]); edge(M, k => Hq[(M - 1) * M + k], (k, e) => [[x0 + k * c, z0 + CHK], [x0 + e * c, z0 + CHK]], [0, 0, 1]);
       edge(M, k => Hq[k * M], (k, e) => [[x0, z0 + k * c], [x0, z0 + e * c]], [-1, 0, 0]); edge(M, k => Hq[k * M + M - 1], (k, e) => [[x0 + CHK, z0 + k * c], [x0 + CHK, z0 + e * c]], [1, 0, 0]); }
   };
@@ -90,8 +90,10 @@ export function buildOpen(map, look) {
     const W2 = n + 3, Vp = new Float32Array(W2 * W2); for (let j = -1; j <= n + 1; j++) for (let i = -1; i <= n + 1; i++) Vp[(j + 1) * W2 + i + 1] = (i >= 0 && i <= n && j >= 0 && j <= n) ? V[j * W1 + i] + sink : gh(x0 + i * step, z0 + j * step);       // one ring of extra heights: the normals come from the grid itself (they used four extra height reads a corner)
     for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const x = x0 + i * step, z = z0 + j * step, gx = (Vp[(j + 1) * W2 + i + 2] - Vp[(j + 1) * W2 + i]) / (2 * step), gz = (Vp[(j + 2) * W2 + i + 1] - Vp[j * W2 + i + 1]) / (2 * step), l = Math.sqrt(gx * gx + 1 + gz * gz), nn = [-gx / l, 1 / l, -gz / l]; NV[j * W1 + i] = nn; CV[j * W1 + i] = colour(x, z, V[j * W1 + i], nn[0], nn[1], nn[2]); }
     const P = (i, j) => [x0 + i * step, V[j * W1 + i], z0 + j * step], tv = (A, B, C) => Bd.triV([P(...A), P(...B), P(...C)], [NV[A[1] * W1 + A[0]], NV[B[1] * W1 + B[0]], NV[C[1] * W1 + C[0]]], [CV[A[1] * W1 + A[0]], CV[B[1] * W1 + B[0]], CV[C[1] * W1 + C[0]]]);
-    if (blocksOn && step <= 2) blockGround(Bd, x0, z0, step, n, W1, V); else       // the block look: 24 cm sand columns over the smooth collision surface (near chunks only)
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = [i, j], b = [i + 1, j], c = [i + 1, j + 1], d = [i, j + 1];
+    const EQ = map.edgeQ, mtn = EQ && blocksOn && step <= 2 && [[0, 0], [CHK, 0], [0, CHK], [CHK, CHK], [CHK / 2, CHK / 2]].some(([a, b]) => EQ(x0 + a, z0 + b) > -40), face = (i, j) => EQ(x0 + i * step, z0 + j * step) > 0 || EQ(x0 + (i + 1) * step, z0 + j * step) > 0 || EQ(x0 + i * step, z0 + (j + 1) * step) > 0 || EQ(x0 + (i + 1) * step, z0 + (j + 1) * step) > 0;
+    if (blocksOn && step <= 2) blockGround(Bd, x0, z0, step, n, W1, V, mtn ? (x, z) => EQ(x, z) > 0.3 : null);       // the block look: 24 cm sand columns over the smooth collision surface (near chunks only); the quarter pipe and the mountain face are smooth rock
+    if (!(blocksOn && step <= 2) || mtn)
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { if (blocksOn && step <= 2 && !face(i, j)) continue; const a = [i, j], b = [i + 1, j], c = [i + 1, j + 1], d = [i, j + 1];
       if (Math.abs(V[j * W1 + i] - V[(j + 1) * W1 + i + 1]) < Math.abs(V[j * W1 + i + 1] - V[(j + 1) * W1 + i])) { tv(a, c, b); tv(a, d, c); } else { tv(a, d, b); tv(b, d, c); }       // the cut follows the smaller height change (wound to face up)
     }
     const sk = (p, q, out) => { if (blocksOn && step <= 2) return; const col = dim(sandColour((p[0] + q[0]) / 2, (p[2] + q[2]) / 2, p[1]), 0.8); Bd.quad(p, q, [q[0], q[1] - 3, q[2]], [p[0], p[1] - 3, p[2]], out, col); };
@@ -119,7 +121,7 @@ export function buildOpen(map, look) {
   let built = 0; const stats = group.userData.stats = { near: 0, far: 0, dress: 0, builtNear: 0 };
   // ---- the big world: chunks and landmarks are made as the camera comes near and dropped behind it
   GONE.clear(); SMASH.fn = (x, z) => { for (const c of bigChunks.values()) if (x >= c.x0 && x < c.x0 + CHK && z >= c.z0 && z < c.z0 + CHK) c.dressDirty = true; };       // a new map starts whole; a smashed prop marks its chunk to be laid again
-  const bigChunks = new Map(), lmMeshes = new Map(), HZ = 0xe8d6b0, FARB = 520, FREEB = 700, LM_ON = 330, LM_MAX = 3600;
+  const bigChunks = new Map(), lmMeshes = new Map(), HZ = 0xe8d6b0, FARB = 520, FREEB = 700, LM_ON = 330, LM_MAX = 1900;       // (landmarks stop short of the horizon range, view/horizon.js, which starts 2 km out)
   const hazeC = look.sky ? look.sky[1] : HZ, tintB = B => ({ quad: (a, b, c, d, nrm, col) => B.quad(a, b, c, d, nrm, mixc(themeCol(col), hazeC, 0.42)), tri: (a, b, c, nrm, col) => B.tri(a, b, c, nrm, mixc(themeCol(col), hazeC, 0.42)) });       // a landmark far off keeps its own flat colours, pulled toward the haze (it is drawn unlit and unfogged, so it never dissolves into the sky)
   const PARK = ['kickers', 'quarters', 'ledges', 'poles'], dressNear = (qx, qz) => { const d = Object.assign({}, map.dressCell(qx, qz)); for (const k of PARK) { d[k] = []; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) d[k] = d[k].concat(map.dressCell(qx + i, qz + j)[k] || []); } return d; };       // a park piece can stand outside the cell that laid it (the kill bowl's quarter pipes): each is drawn by the chunk it stands in
   const subMap = (qx, qz) => { const C = map.cell(qx, qz); return { dress: dressNear(qx, qz), sites: map.sites, blocks: C.blocks, gate: map.gate, spawn: map.spawn, far: {}, viewFn: map.viewFn, dune: map.dune }; };
@@ -165,8 +167,36 @@ export function buildOpen(map, look) {
     }
     built = 0; stats.near = nn; stats.far = nf; stats.dress = nd;
   };
-  ctl.onBeforeRender = (r, sc, cam) => update(cam.position); group.add(ctl); group.userData.update = update;
-  if (BIG) { for (let k = 0; k < 2; k++) bigUpdate({ x: map.spawn.x, z: map.spawn.z }, { far: 400, near: 40, dress: 40, lm: 40 }); group.userData.bigChunks = bigChunks; }
+  // ---- the mountain ring (owner, 28 Nov): near the edge the whole range is drawn, from the foot of the quarter pipe to the back peaks, in 64 m tiles on the chunk grid (16 m cells,
+  // the same heights, colours and haze as the ground), made in 512 m blocks of tiles as the camera comes within 4.5 km and dropped past 6 km. A tile where a ground chunk can stand
+  // hides while that chunk is drawn (within 500 m of the camera), so the fine ground and the ring never overlap; the tiles beyond the chunks are always there, 1.5 m under the true surface.
+  const ringU = { uCamXZ: { value: new T.Vector2(1e7, 1e7) } }, ringBlocks = new Map(); let rmat = null, ringTick = 0;
+  const ringBlock = (bi, bj) => {
+    const EQ = map.edgeQ, B = new Builder(), tc = [], BS = 8 * CHK; let nt = 0;
+    for (let tj = 0; tj < 8; tj++) for (let ti = 0; ti < 8; ti++) {
+      const x0 = bi * BS + ti * CHK, z0 = bj * BS + tj * CHK; let lo = 1e9, hi = -1e9; for (let b = 0; b <= 2; b++) for (let a = 0; a <= 2; a++) { const q = EQ(x0 + a * CHK / 2, z0 + b * CHK / 2); if (q < lo) lo = q; if (q > hi) hi = q; }
+      if (hi < -30 || lo > 960) continue;
+      const cx = x0 + CHK / 2, cz = z0 + CHK / 2, v0 = B.pos.length / 3; grid(B, x0, z0, 16); const v1 = B.pos.length / 3, front = !map.outer(cx, cz);
+      for (let v = v0; v < v1; v++) { B.pos[v * 3 + 1] -= 1.5; tc.push(front ? cx : 1e7, front ? cz : 1e7); } nt++;
+    }
+    if (!nt) return null; const m = B.mesh(false);
+    if (!rmat) { rmat = m.material; rmat.flatShading = false; mountainFog(rmat); const prev = rmat.onBeforeCompile, key = rmat.customProgramCacheKey.bind(rmat);
+      rmat.onBeforeCompile = sh => { prev(sh); sh.uniforms.uCamXZ = ringU.uCamXZ; sh.vertexShader = 'attribute vec2 tc; uniform vec2 uCamXZ;\n' + sh.vertexShader.replace('#include <project_vertex>', 'vec2 tq = max(abs(uCamXZ - tc) - 32.0, 0.0); if (dot(tq, tq) < 250000.0) transformed.y -= 100000.0;\n#include <project_vertex>'); };
+      rmat.customProgramCacheKey = () => key() + 'ring'; rmat.needsUpdate = true; } else { m.material.dispose(); m.material = rmat; }
+    m.geometry.setAttribute('tc', new T.Float32BufferAttribute(tc, 2)); m.geometry.computeBoundingSphere(); m.name = 'edgeRing'; return m;
+  };
+  const ringUpdate = (cam, budget) => {
+    if (!BIG || !map.edgeQ || (ringTick++ % 6)) return; const BS = 8 * CHK, R = 4500, bi0 = Math.floor((cam.x - R) / BS), bi1 = Math.floor((cam.x + R) / BS), bj0 = Math.floor((cam.z - R) / BS), bj1 = Math.floor((cam.z + R) / BS);
+    for (const [k, m] of ringBlocks) { const bi = Math.floor(k / 4096) - 2048, bj = (k % 4096) - 2048, dx = Math.max(0, Math.abs(cam.x - (bi + 0.5) * BS) - BS / 2), dz = Math.max(0, Math.abs(cam.z - (bj + 0.5) * BS) - BS / 2); if (dx * dx + dz * dz > 6000 * 6000) { if (m) { group.remove(m); m.geometry.dispose(); } ringBlocks.delete(k); } }
+    if (map.edgeQ(cam.x, cam.z) < -R - 800) return;       // far from every edge: nothing to make
+    let made = 0; for (let bj = bj0; bj <= bj1 && made < budget; bj++) for (let bi = bi0; bi <= bi1 && made < budget; bi++) { const k = (bi + 2048) * 4096 + (bj + 2048); if (ringBlocks.has(k)) continue;
+      const dx = Math.max(0, Math.abs(cam.x - (bi + 0.5) * BS) - BS / 2), dz = Math.max(0, Math.abs(cam.z - (bj + 0.5) * BS) - BS / 2); if (dx * dx + dz * dz > R * R) continue;
+      const cx = (bi + 0.5) * BS, cz = (bj + 0.5) * BS, q = map.edgeQ(cx, cz); if (q < -420 || q > 1350) { ringBlocks.set(k, null); continue; }       // a block that cannot hold a ring tile
+      const m = ringBlock(bi, bj); ringBlocks.set(k, m); if (m) { group.add(m); made++; } }
+  };
+  group.userData.ring = ringBlocks; group.userData.colour = (x, z, y, nx, ny, nz) => colour(x, z, y, nx, ny, nz);
+  ctl.onBeforeRender = (r, sc, cam) => { ringU.uCamXZ.value.set(cam.position.x, cam.position.z); update(cam.position); ringUpdate(cam.position, 1); }; group.add(ctl); group.userData.update = update;
+  if (BIG) { for (let k = 0; k < 2; k++) bigUpdate({ x: map.spawn.x, z: map.spawn.z }, { far: 400, near: 40, dress: 40, lm: 40 }); group.userData.bigChunks = bigChunks; group.userData.ringNow = (x, z) => { ringTick = 0; ringUpdate({ x, z }, 400); for (let k = 0; k < 2; k++) bigUpdate({ x, z }, { far: 400, near: 40, dress: 40, lm: 40 }); }; /* (debug: a teleported camera gets its ground and ring at once) */ }
   else update({ x: map.spawn.x, z: map.spawn.z });
   group.userData.tris = tris; group.userData.chunks = BIG ? bigChunks.size : chunks.length;
   return group;

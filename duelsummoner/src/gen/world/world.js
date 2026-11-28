@@ -117,14 +117,28 @@ export function makeWorld(seedLo, stageIndex, opts) {
     else if (R.type === 6) h += R.rgH * (1 - sstep(0, 0.2, Math.abs(2 * vnoise(R.P.seed ^ 0x711, x / 900, z / 900) - 1)));
     return h;
   };
+  // the edge of every map (owner, 28 Nov: "uniform mountains the player can't get across"): one unbroken ring 15.6 km out (the 32 km world kept, his tap 28 Nov). At its foot the rideable 12 m quarter pipe (world v3 section 7),
+  // then a sheer face up to a front range 60 to 120 m tall, a second range behind it and the high peaks behind that, 170 to 400 m up. Each map shapes the ring its own way (themes.js edge.form):
+  // stepped strata (mesas, quays, the vault), soft table hills, glass spikes. The sim stands a wall past the top of the quarter pipe, so nothing rides, jumps or grinds over it.
+  const EF = Object.assign({ step: 0, round: 0, spikes: 0, h: 1 }, opts && opts.edgeForm);
+  const wander = (x, z) => 90 * (vnoise(seed ^ 0x401, x / 400, z / 400) - 0.5) + 8 * (vnoise(seed ^ 0x402, x / 32, z / 32) - 0.5) * 2;
+  const edgeQ = (x, z) => r4(x, z) - (EDGE + wander(x, z));       // metres past the foot of the range (negative inside the map)
+  const ridge = (k, x, z, s) => 1 - Math.abs(2 * vnoise(seed ^ k, x / s, z / s) - 1);       // 1 on a crest line, 0 in the valleys between
+  const rise = (u, a, w) => { if (u <= a) return 0; const t = (u - a) / w; if (t >= 1) return 1; const v = 1 - t; return 1 - v * v * v; };       // steep at the foot, rounding over at the crest
   function mount(x, z) {
-    const r = r4(x, z), w = 90 * (vnoise(seed ^ 0x401, x / 400, z / 400) - 0.5) + 8 * (vnoise(seed ^ 0x402, x / 32, z / 32) - 0.5) * 2, q = r - (EDGE + w);
-    if (q <= 0) return 0;
-    const top = 31 + 25 * vnoise(seed ^ 0x403, x / 130, z / 130), rise = 28 + 10 * vnoise(seed ^ 0x404, x / 90, z / 90), u = q >= rise ? 1 : q / rise, su = u * u * (3 - 2 * u);
-    const rid = 1 - Math.abs(2 * vnoise(seed ^ 0x405, x / 26, z / 26) - 1), rid2 = 1 - Math.abs(2 * vnoise(seed ^ 0x407, x / 11, z / 11) - 1);
-    const hm = top * su + 10 * rid * sstep(0.15, 0.9, u) + 3.5 * rid2 * sstep(0.3, 1, u) + 2 * (vnoise(seed ^ 0x406, x / 12, z / 12) - 0.5) * sstep(0.3, 1, u);
-    const bank = q < 11.4 ? 12 - sq(144 - q * q) : 8.25 + (q - 11.4) * 3.2;       // the foot of the range is a rideable bank (world v3 section 7): a 12 m quarter-pipe curve that turns a rider back in, never a dead stop
-    return Math.max(hm, Math.min(bank, hm + 14));
+    const q = edgeQ(x, z); if (q <= 0) return 0;
+    if (q <= 12) return q < 11.4 ? 12 - sq(144 - q * q) : 8.25 + (q - 11.4) * 6.25;       // the quarter pipe: turns a rider back in, never a dead stop
+    return 12 + rangeH(x, z, q - 12);
+  }
+  function rangeH(x, z, u) {       // the range's height over its foot, u metres past the top of the quarter pipe (also drawn as the far horizon range, view/horizon.js)
+    const rd = EF.round, rg = (k, s) => { const r = ridge(k, x, z, s); return rd ? r * (1 - rd) + vnoise(seed ^ k ^ 0x55, x / s, z / s) * rd : r; };
+    const A1 = (62 + 50 * vnoise(seed ^ 0x411, x / 260, z / 260)) * (0.8 + 0.2 * rg(0x421, 70)), A2 = (70 + 80 * vnoise(seed ^ 0x412, x / 420, z / 420)) * (0.6 + 0.4 * rg(0x422, 120)), A3 = (90 + 130 * vnoise(seed ^ 0x413, x / 600, z / 600)) * (0.5 + 0.5 * rg(0x423, 190));
+    let v = A1 * rise(u, 0, 64) + A2 * rise(u, 110, 190) + A3 * rise(u, 320, 300);
+    v += (1 - 0.7 * rd) * (12 * rg(0x431, 36) * sstep(20, 90, u) + 4 * rg(0x432, 13) * sstep(8, 60, u));       // crests and gullies on the faces
+    if (EF.spikes) { const a = ridge(0x441, x, z, 60) * ridge(0x442, x, z, 47), a2 = a * a, a4 = a2 * a2; v += EF.spikes * a4 * a4 * sstep(40, 160, u); }       // glass spires where two crest lines cross
+    v *= EF.h;
+    if (EF.step) { const t = v / EF.step, f = Math.floor(t); v = (f + sstep(0, 0.24, t - f)) * EF.step; }       // strata: a sheer riser at the start of every step, then a level tread
+    return v;
   }
   // the ground before anything is placed on it: the blended regions, the slow global rise and fall, the mountains
   function gymH(u, v, h0) {       // u, v from the gym's centre; h0 the flat floor
@@ -171,7 +185,7 @@ export function makeWorld(seedLo, stageIndex, opts) {
   const TINT = [[0xf3c978, 0], [0xd88a4a, 0.6], [0xf4f0e4, 0.9], [0xb8582c, 0.75], [0xdcc890, 0.6], [0x8c8462, 0.6], [0x7a5236, 0.6]], mixh = (a, b, t) => { const m = sh => Math.round(((a >> sh) & 255) * (1 - t) + ((b >> sh) & 255) * t); return (m(16) << 16) | (m(8) << 8) | m(0); };
   W.tintAt = (x, z) => { const n = near2(x, z), t = sstep(-320, 320, n.db - n.da), A = TINT[n.A.type], B = TINT[n.B.type], c = mixh(B[0], A[0], t), k = B[1] * (1 - t) + A[1] * t, vq = Math.max(n.A.type === 0 ? valleyQ(n.A.P, x, z) * t : 0, startValleyQ(x, z)); if (W.drops) for (const d of W.drops) { const dx = x - d.x, dz = z - d.z; if (dx * dx + dz * dz > 120 * 120) continue; const aa = dx * d.c + dz * d.s, bb = Math.abs(-dx * d.s + dz * d.c); if (aa > -92 && aa < 1.5 && bb < d.w - 2) { const stripe = ((aa % 10) + 10) % 10 < 3.5 ? 1 : 0, edge = aa > -6 ? 1 : 0; return { c: edge ? 0x6a3416 : stripe ? 0x8a4420 : 0xb0602c, k: 0.9 }; } if (aa >= 1.5 && aa < 40 && bb < d.w - 2) return { c: aa < 4 ? 0x5a2c12 : 0xc07838, k: aa < 4 ? 0.95 : 0.7 * (1 - (aa - 4) / 36) + 0.2 }; }       // a great drop's ramp is carved dark stone with a band every 9 m, darkest at the lip: it reads as a launch from 100 m
     return vq > 0.02 ? { c: mixh(c, 0xc87436, Math.min(1, vq * 1.1)), k: k + (0.55 - k) * Math.min(1, vq * 1.2) } : { c, k }; };       // a wave valley's floor is a warmer, darker sand: the line to ride reads at once
-  W.baseH = baseH; W.regionAt = (x, z) => near2(x, z).A; W.mount = mount;
+  W.baseH = baseH; W.regionAt = (x, z) => near2(x, z).A; W.mount = mount; W.edgeQ = edgeQ; W.rangeH = rangeH;
   // names: every region and every landmark has its own, seeded, in our own words (shown when you arrive)
   const RNAMES = [['the Amber Sea', 'the Whispering Dunes', 'the Sea of Cinders', 'the Long Drift', 'the Gilded Swells', 'the Tallow Dunes', 'the Slow Waves'], ['the Anvil Mesas', 'the Red Tables', 'the Broken Altars', 'the Stacks', 'the Kiln Mesas', 'the Hearth Tables'],
     ['the Salt Mirror', 'the Bone Flat', 'the White Pan', 'the Glass Lake', 'the Pale Floor'], ['the Throat Canyons', 'the Split Runs', 'the Knife Gullies', 'the Hollow Cuts'], ['the Field of Fallen Cards', 'the Card Graves', 'the Ashen Deck', 'the Sunken Hand', 'the Discard Pile'],
@@ -272,14 +286,14 @@ export function makeWorld(seedLo, stageIndex, opts) {
   let lastKey = -1, lastF = null;
   const near = (x, z) => { const qx = Math.floor(x / Q), qz = Math.floor(z / Q), key = (qx + 128) * 512 + (qz + 128); if (key !== lastKey) { lastF = W.gather(qx * Q, qz * Q, qx * Q + Q, qz * Q + Q, 40); lastKey = key; } return lastF; };
   W.viewAt = (x, z) => viewOver(x, z, baseH(x, z), near(x, z));
-  W.simAt = (x, z) => r4(x, z) > EDGE + 90 ? WALL : simOver(x, z, baseH(x, z), near(x, z));
+  W.simAt = (x, z) => edgeQ(x, z) > 12.5 ? WALL : simOver(x, z, baseH(x, z), near(x, z));
   W.inside = (x, z) => r4(x, z) < EDGE - 20;
   // 1 m cells i0..i0+n-1, j0..j0+n-1 (world metres, cell centres at +0.5): base height on a 2 m lattice, the same interpolation the first open map used, then the placed things
   W.fillSim = (i0, j0, n, out) => {
     const F = W.gather(i0, j0, i0 + n, j0 + n, 24), m = n / 2 + 2, L = new Float32Array(m * m);
     for (let b = 0; b < m; b++) for (let a = 0; a < m; a++) { const x = i0 - 2 + a * 2 + 0.5, z = j0 - 2 + b * 2 + 0.5; L[b * m + a] = baseH(x, z); }
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-      const x = i0 + i + 0.5, z = j0 + j + 0.5; if (r4(x, z) > EDGE + 90) { out[j * n + i] = WALL; continue; }
+      const x = i0 + i + 0.5, z = j0 + j + 0.5; if (edgeQ(x, z) > 12.5) { out[j * n + i] = WALL; continue; }       // past the top of the quarter pipe the range is a wall to the sim: no line, jump or grind gets over it
       const fa = (x - (i0 - 2 + 0.5)) / 2, fb = (z - (j0 - 2 + 0.5)) / 2, a = Math.floor(fa), b = Math.floor(fb), u = fa - a, v = fb - b;
       const g = (L[b * m + a] * (1 - u) + L[b * m + a + 1] * u) * (1 - v) + (L[(b + 1) * m + a] * (1 - u) + L[(b + 1) * m + a + 1] * u) * v;
       out[j * n + i] = simOver(x, z, g, F);

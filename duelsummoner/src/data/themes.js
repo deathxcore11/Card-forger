@@ -49,6 +49,11 @@ export const THEMES = {
   }
 };
 Object.assign(THEMES, MAP_THEMES);
+// the mountain ring at every map's edge (owner, 28 Nov): one unbroken range on every map, each map giving it its own shape (gen/world/world.js mount): step = strata in metres
+// (sheer risers, level treads), round = soft table hills (0 to 1), spikes = glass spires in metres, h = height scale
+const EDGE_FORMS = { desert: { step: 22 }, ash: { spikes: 60 }, 'ashen-orchard': { step: 9, spikes: 40 }, 'dawn-causeway': { step: 16, h: 0.9 }, 'frostbound-archive': { spikes: 70, h: 1.1 },
+  'kite-steppe': { round: 0.85, step: 28, h: 0.8 }, sporefen: { round: 0.7, h: 0.85 }, 'starless-vault': { step: 34, h: 1.15 }, 'stormglass-flats': { spikes: 120 } };
+for (const id in EDGE_FORMS) if (THEMES[id]) THEMES[id].edge = Object.assign({}, THEMES[id].edge, { form: EDGE_FORMS[id] });
 if (THEMES.sporefen) THEMES.sporefen.water = [0x2f7f86, 0.82]; if (THEMES['dawn-causeway']) THEMES['dawn-causeway'].water = [0xa8e0e8, 0.9];       // the open water of the two water maps: colour and opacity
        // the other seven maps, imported from the roster thread (tools/themes-import.mjs)
 export const MAP_IDS = Object.keys(THEMES);
