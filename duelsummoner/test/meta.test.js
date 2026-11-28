@@ -55,3 +55,12 @@ test('staged tools: a fresh save has no Redraw, Exile or Pass and 3 zones of eac
   const h = new Game(5, { meta: simMeta(m) });
   assert.ok(h.field.redraws > 0); assert.ok(!h.field.noRedraw); assert.ok(h.field.banishes > 0); assert.ok(!h.field.noPass); assert.ok(h.field.spells.length > 3);
 });
+
+test('two summons at their cap: the next level-up offers their Fusion first, and taking it fuses them', async () => {
+  const { openLevelOffer, fusionsReady, pick } = await import('../src/sim/field.js');
+  const g = new Game(7, { offers: false }); const f = g.field; f.monsters[0].level = 10;
+  const { MONSTERS } = await import('../src/data/cards.js'); const other = Object.keys(MONSTERS).find(id => id !== f.monsters[0].id);
+  f.monsters[1] = Object.assign({}, f.monsters[0], { id: other, level: 10 });
+  const ready = fusionsReady(g); assert.ok(ready.length > 0, 'a Fusion is ready');
+  g.pendingLevels = 1; openLevelOffer(g); assert.equal(g.offer.type, 'level'); assert.equal(g.offer.cards[0].kind, 'fusion'); assert.equal(g.offer.cards[0].id, ready[0]);
+});

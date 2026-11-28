@@ -108,8 +108,8 @@ test('locked in: with all four Monster Zones full, offers only upgrade those fou
   for (let k = 0; k < 20; k++) for (const c of buildOffer(g)) if (c.kind === 'monster') assert.equal(c.isNew, false);
 });
 
-test('forms: young at 1, grown at 5, full at 10', () => {
-  assert.deepEqual([1, 4, 5, 9, 10].map(l => formOf('ember-wyvern', l)), [0, 0, 1, 1, 2]);
+test('forms: young at 1, grown at 5, full at 8; level 10 is the cap', () => {
+  assert.deepEqual([1, 4, 5, 7, 8, 10].map(l => formOf('ember-wyvern', l)), [0, 0, 1, 1, 2, 2]);
   assert.equal(MONSTERS['ember-wyvern'].forms.length, 3); assert.equal(FUSIONS['twinflare-tyrant'].forms.length, 3);
   assert.equal(LEVELS.monsterMax, 10);
 });

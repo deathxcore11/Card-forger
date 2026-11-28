@@ -265,6 +265,12 @@ function setMode(m) {
 function begin(mode, sel) {       // a short loading card first: the stage is drawn by the generator (a few hundred ms), so the card must be on screen before that work starts
   const card = loadingScreen; card.classList.add('on'); requestAnimationFrame(() => requestAnimationFrame(() => { try { beginNow(mode, sel); } finally { card.classList.remove('on'); } }));
 }
+// the Fusion show: the world holds for a moment while the new summon's name and its two parents cross the screen (violet is the Fusion colour; no full-screen flash)
+function fuseShow(id) {
+  const el = $('fuseShow'); if (!el) return; const D = cardDef(id) || {}, pr = (D.from || []).map(x => (cardDef(x) || {}).name || x);
+  el.innerHTML = '<i></i><small>FUSION</small><b>' + (D.name || 'Fusion') + '</b>' + (pr.length === 2 ? '<span>' + pr[0] + ' <em>+</em> ' + pr[1] + '</span>' : '');
+  el.classList.remove('fu'); void el.offsetWidth; el.classList.add('fu'); clearTimeout(fuseShow.t); fuseShow.t = setTimeout(() => el.classList.remove('fu'), 1900);
+}
 function beginNow(mode, sel) {
   sealToast.clear();
   sel = sel || {};
@@ -386,7 +392,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && MOD
 const idleRec = emptyRecord(), liveRec = emptyRecord();
 function menu(code) { idleRec.menu = code; game.tick(idleRec); idleRec.menu = 0; afterOfferChange(); }
 function afterOfferChange() {
-  if (game.fusions > lastFusions) { lastFusions = game.fusions; actors.fusionAt = actors.vt; holdT = 1.2; }            // Fusion set piece: the sim waits, as it does for an offer
+  if (game.fusions > lastFusions) { lastFusions = game.fusions; actors.fusionAt = actors.vt; holdT = 1.4; fuseShow(game.fusionIds[game.fusionIds.length - 1]); }            // Fusion set piece: the sim waits, as it does for an offer
   if (game.offer) showOffer(game, menu);                 // redraw / banish / shop buy: same screen, new cards
   else { setMode('play'); lock(); drawHud(game, true); }
 }

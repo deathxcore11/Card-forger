@@ -339,6 +339,7 @@ export class Actors {
     else if (id === 'cinder-hatchling' && A.hatchling) { g = modelGroup(A.hatchling, size, 'max', 0xff7319); g.userData.walk = true; g.userData.puffs = true; }
     else if (id === 'twinflare-tyrant' && A.tyrant) { g = modelGroup(A.tyrant, size, 'max', 0xff7319); g.userData.fly = true; g.userData.glowPeriod = 1.2; g.userData.breath = true; }
     else if (id === 'rune-apprentice') { g = A.apprentice ? modelGroup(A.apprentice, size, 'y') : PLACEHOLDER[id](); modelled = !!A.apprentice; g.userData.walk = true; this._attachStaff(g, !!A.apprentice, size); }
+    else if (!PLACEHOLDER[id]) { const e = new T.Group(); e.userData.pending = true; e.userData.formIdx = form; e.userData.size = size; this.scene.add(e); return e; }       // no body yet (a Fusion whose parents are still loading): wait, never throw
     else { modelled = false; g = PLACEHOLDER[id](); if (id === 'ember-wyvern' || id === 'twinflare-tyrant') g.userData.fly = true; if (id === 'cinder-hatchling') g.userData.walk = true; }
     g.userData.formIdx = form; g.userData.size = size; g.scale.setScalar(modelled ? 1 : size / 1.4);      // placeholder shapes are about 1.4 m tall at scale 1
     this.scene.add(g); return g;

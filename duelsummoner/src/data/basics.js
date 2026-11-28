@@ -19,7 +19,7 @@ const JOB_ANSWER = {
 
 const LEGACY_KIND = { bolt: 'line', beam: 'line', dash: 'line', cone: 'line', lob: 'lob', drop: 'lob', plant: 'lob', pulse: 'lob', mark: 'mark', seeker: 'homing', bite: 'homing' };
 const TYPE = { insect: 'Insect', beast: 'Beast', bird: 'Winged Beast', fish: 'Fish', reptile: 'Reptile', plant: 'Plant', spirit: 'Spirit', construct: 'Construct', dragon: 'Dragon' };
-const SCALE = [0.7, 0.85, 1], FROM = [1, 5, 10];
+const SCALE = [0.7, 0.85, 1], FROM = [1, 5, 8];       // a base summon evolves at level 5 and again at level 8; level 10 is its cap (owner, 28 Nov)
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const taken = new Set(Object.keys(MONSTERS).concat(Object.keys(ALIAS || {}), Object.values(ALIAS || {})));
 export const ROSTER_IDS = [];

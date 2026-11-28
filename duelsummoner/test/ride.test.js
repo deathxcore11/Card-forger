@@ -132,8 +132,8 @@ test('landforms: a canyon half-pipe wall sends the card up (vert) and it comes b
     for (let k = 0; k < 8 && !spot; k++) { const b = k * 0.785, c = Math.cos(b), s = Math.sin(b), h0 = heightAt(x, z), flat = Math.abs(heightAt(x - c * 6, z - s * 6) - h0) < 2; if (flat && heightAt(x + c * 3, z + s * 3) - h0 > 2.8 && heightAt(x + c * 1.2, z + s * 1.2) - h0 > 1.0 && heightAt(x + c * 1.2, z + s * 1.2) - h0 < 3) spot = [x, z, c, s]; } }
   assert.ok(spot, 'a half-pipe wall');
   const [x, z, c, s] = spot; g.p.x = x - c * 8; g.p.z = z - s * 8; g.p.y = heightAt(g.p.x, g.p.z); g.p.grounded = true; g.p.sliding = true; g.p.vx = c * 15; g.p.vz = s * 15; const yaw = Math.atan2(-c, -s);
-  let vert = false, bail = false; for (let i = 0; i < 150; i++) { run(g, 1, { ...I, f: i < 30 ? 1 : 0, yaw }); const r = g.p.ride; if (r && r.vert) vert = true; if (r && r.bailT > 0) bail = true; }
-  assert.ok(vert, 'went vert'); assert.ok(!bail, 'no bail');
+  let vert = false, bail = false, took = 0, back = -1; for (let i = 0; i < 150; i++) { run(g, 1, { ...I, f: i < 30 ? 1 : 0, yaw }); const r = g.p.ride; if (r && r.vert) { vert = true; took = Math.max(took, r.vertKeep || 0); } else if (vert && back < 0 && r && g.p.grounded) back = r.speed; if (r && r.bailT > 0) bail = true; }
+  assert.ok(vert, 'went vert'); assert.ok(!bail, 'no bail'); assert.ok(took > 5 && back >= took * 0.9, 'the speed taken up the wall comes back on the way down (a pipe, not a dead stop): ' + took.toFixed(1) + ' up, ' + back.toFixed(1) + ' back');
   assert.ok(W.landSites(1, sp.x - 6000, sp.z - 6000, sp.x + 6000, sp.z + 6000).length > 0, 'bowls'); assert.ok(W.landSites(2, sp.x - 6000, sp.z - 6000, sp.x + 6000, sp.z + 6000).length > 0, 'step-downs');
 });
 test('ride shrines: a Ring Shrine charges from two laps grinded (tier lifted, rare or better at Flow x3); a Gate Shrine from its five arches threaded; standing on foot still charges at base tier', async () => {

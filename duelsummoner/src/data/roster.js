@@ -31,7 +31,7 @@ export const RARITY = {
 };
 export const ELEMENTS = ['fire', 'lightning', 'ice', 'light', 'dark', 'earth', 'poison', 'wind'];
 export const JOBS = Object.keys(BUDGET.floors);
-export const FORM_LEVELS = [1, 5, 10];
+export const FORM_LEVELS = [1, 5, 8];
 export const RULES = {
   monsterZones: 4,
   stacking: 'same kind adds, different kinds multiply',

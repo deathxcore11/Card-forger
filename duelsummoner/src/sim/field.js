@@ -197,8 +197,14 @@ export function buildOffer(g, minRarity, reroll) {
   return out;
 }
 
+// two summons at their cap: the level-up that follows offers their Fusion, first in the row (owner, 28 Nov); a chest still offers it too
+function withFusion(g, cards) {
+  const ready = fusionsReady(g); if (!ready.length || cards.some(c => c.kind === 'fusion')) return cards;
+  const fc = { id: ready[0], kind: 'fusion', isNew: true, to: 1, rarity: 'epic' };
+  return [fc].concat(cards.slice(0, Math.max(0, OFFER.size - 1)));
+}
 export function openLevelOffer(g) {
-  const cards = buildOffer(g);
+  const cards = withFusion(g, buildOffer(g));
   if (!cards.length) { g.coins += OFFER.passCoins; g.pendingLevels--; g.event('banner', 'Nothing to offer. +' + OFFER.passCoins + ' coins.'); return; }
   g.offer = { type: 'level', cards, leave: false };
   g.event('offer', null);
@@ -297,12 +303,12 @@ export function chooseCard(g, idx) {
 export function redraw(g) {
   const o = g.offer, f = g.field; if (!o || !(o.type === 'level' || o.type === 'chest') || o.itemChest) return false;
   if (o.freeRedraws > 0) o.freeRedraws--;                                 // Deck Box: free Redraws on chests
-  else if (f.redraws > 0) f.redraws--; else return false; o.cards = buildOffer(g, o.floor || (o.type === 'chest' ? OFFER.chestRarityFloor : undefined), true); return o.cards.length > 0;
+  else if (f.redraws > 0) f.redraws--; else return false; o.cards = buildOffer(g, o.floor || (o.type === 'chest' ? OFFER.chestRarityFloor : undefined), true); if (o.type === 'level') o.cards = withFusion(g, o.cards); return o.cards.length > 0;
 }
 export function banish(g, idx) {
   const o = g.offer, f = g.field; if (!o || f.banishes <= 0 || !o.cards[idx] || !(o.type === 'level' || o.type === 'chest') || o.itemChest) return false;
   f.banished.add(o.cards[idx].id); f.banishes--;
-  o.cards = buildOffer(g, o.floor || (o.type === 'chest' ? OFFER.chestRarityFloor : undefined), true); return true;
+  o.cards = buildOffer(g, o.floor || (o.type === 'chest' ? OFFER.chestRarityFloor : undefined), true); if (o.type === 'level') o.cards = withFusion(g, o.cards); return true;
 }
 export function pass(g) {
   const o = g.offer; if (!o || o.type !== 'level' || g.field.noPass) return false;

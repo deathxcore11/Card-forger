@@ -17,7 +17,7 @@ export const MARKS = { duration: 6, bonus: 0.30 };
 
 // Three forms per monster: young (level 1), grown (5), full (10). Each form is its own model; until more art arrives
 // every form reuses the monster's one model at 0.7 / 0.85 / 1.0 scale.
-const forms = id => [{ fromLevel: 1, modelId: id, scale: 0.7 }, { fromLevel: 5, modelId: id, scale: 0.85 }, { fromLevel: 10, modelId: id, scale: 1.0 }];
+const forms = id => [{ fromLevel: 1, modelId: id, scale: 0.7 }, { fromLevel: 5, modelId: id, scale: 0.85 }, { fromLevel: 8, modelId: id, scale: 1.0 }];
 
 // Attack kinds: line (piercing shot), lob (splash), mark, homing, cone. fx = extras gained at levels 3, 6 and 10.
 export const MONSTERS = {
