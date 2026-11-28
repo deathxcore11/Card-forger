@@ -69,10 +69,11 @@ export function recompute(g) {
     if (P.burnDps) { M.burnDps += P.burnDps * n; M.burnDur += P.burnDur * n; }
     if (P.markDur) { M.markDur += P.markDur * n; M.markBonus += P.markBonus * n; }
     if (P.cardRate) { M.cardRate += P.cardRate * n; note('cardRate', SPELLS[s.id].name, P.cardRate * n); }
-    if (P.move) { M.move += P.move * n; M.dash += P.dash * n; note('move', SPELLS[s.id].name, P.move * n); }
+    if (P.move) { M.move += P.move * n; M.dash += P.dash * n; note('move', SPELLS[s.id].name, P.move * n); } else if (P.dash) M.dash += P.dash * n;
+    if (SPELLS[s.id].air) M.airJumps += SPELLS[s.id].air;       // an ability a card gives once, whatever its level
     if (P.reach) { M.reach += P.reach * n; note('reach', SPELLS[s.id].name, P.reach * n); }
     if (P.maxLp) { M.maxLp += P.maxLp * n; note('maxLp', SPELLS[s.id].name, P.maxLp * n); }
-    if (P.pickup) { M.pickup += P.pickup * n; M.xp += P.xp * n; note('pickup', SPELLS[s.id].name, P.pickup * n); note('xp', SPELLS[s.id].name, P.xp * n); }
+    if (P.pickup) { M.pickup += P.pickup * n; note('pickup', SPELLS[s.id].name, P.pickup * n); if (P.xp) { M.xp += P.xp * n; note('xp', SPELLS[s.id].name, P.xp * n); } }
     if (P.burnDps) note('burnDps', SPELLS[s.id].name, P.burnDps * n); if (P.markBonus) note('markBonus', SPELLS[s.id].name, P.markBonus * n);
     if (P.drill) M.drill[P.drill[0]] += P.drill[1] * n;                                  // bracket 2: invest in one kind of source
     if (P.affPerElement) { for (const m of f.monsters) if (m) { const D = MONSTERS[m.id] || FUSIONS[m.id]; if (D) for (const el of D.elements) M.aff[ELEMENTS[el].bit === 1 ? 0 : ELEMENTS[el].bit === 2 ? 1 : ELEMENTS[el].bit === 4 ? 2 : ELEMENTS[el].bit === 8 ? 3 : ELEMENTS[el].bit === 16 ? 4 : ELEMENTS[el].bit === 32 ? 5 : ELEMENTS[el].bit === 64 ? 6 : 7] += P.affPerElement * n; } }       // bracket 3: more for every monster that shares the element

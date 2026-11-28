@@ -61,9 +61,9 @@ export const SPELLS = {
   'elemental-litany': { name: 'Elemental Litany', rarity: 'rare', kind: 'spell', text: '+17% damage in each element for every monster of it you field, per level. The Affinity bracket.', per: { affPerElement: 0.17 } },
   'widening-rite': { name: 'Widening Rite', rarity: 'common', kind: 'spell', text: 'Your area attacks cover 20% more ground per level (up to +100% at level 5, radius x1.41). Shots keep their hit size.', per: { reach: 0.20 } },
   'swift-draw': { name: 'Swift Draw', rarity: 'common', kind: 'spell', text: 'Your card throw is 28% faster per level.', per: { cardRate: 0.28 } },
-  'runners-sash': { name: "Runner's Sash", rarity: 'common', kind: 'spell', text: '+11% move speed and +14% dash distance per level.', per: { move: 0.11, dash: 0.14 } },
+  'runners-sash': { name: "Runner's Sash", rarity: 'common', kind: 'spell', text: 'A second jump in the air. +14% dash distance per level.', per: { dash: 0.14 }, air: 1 },       // an ability, not raw speed: speed belongs to scaling (owner, 28 Nov)
   'heart-of-the-cards': { name: 'Heart of the Cards', rarity: 'common', kind: 'spell', text: '+28 max health and heal 28 now.', per: { maxLp: 28 }, healNow: 28 },
-  'collectors-eye': { name: "Collector's Eye", rarity: 'common', kind: 'spell', text: '+35% pickup range and +14% XP per level.', per: { pickup: 0.35, xp: 0.14 } }
+  'collectors-eye': { name: "Collector's Eye", rarity: 'common', kind: 'spell', text: '+35% pickup range per level.', per: { pickup: 0.35 } }       // XP gain belongs to scaling, not to cards (owner, 28 Nov)
 };
 export const ONE_SHOTS = {
   'second-wind': { name: 'Second Wind', rarity: 'epic', kind: 'oneshot', text: 'Heal to full, once, now.' },
