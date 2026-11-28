@@ -116,6 +116,12 @@
   #offerScreen.banishing .card { cursor:crosshair; outline:2px dashed #ffd23f; outline-offset:-6px; }
   .card.flipslow { animation:flipslow .9s ease-out backwards; } @keyframes flipslow { from { transform:perspective(700px) rotateY(90deg); opacity:.2; } to { transform:none; opacity:1; } }
   #offerCards { display:flex; gap:18px; flex-wrap:wrap; justify-content:center; align-items:stretch; }
+  #offerStage { position:relative; width:min(560px, 92vw); height:clamp(130px, 22vh, 210px); margin:-6px auto 4px; pointer-events:auto; }
+  #offerStage .showcase { display:block; width:100%; height:100%; touch-action:pan-y; cursor:grab; -webkit-mask-image:linear-gradient(#000 82%, transparent); mask-image:linear-gradient(#000 82%, transparent); }
+  #offerStage::after { content:''; position:absolute; left:18%; right:18%; bottom:4%; height:14%; background:radial-gradient(ellipse at 50% 50%, rgba(0,0,0,.45), transparent 70%); z-index:-1; }
+  #offerScreen.staged #offerCards .card { animation:fromStage .52s cubic-bezier(.2,.9,.3,1.12) backwards; animation-delay:calc(.5s + var(--i, 0) * .09s); }
+  @keyframes fromStage { from { opacity:0; transform:translateY(-150px) scale(.3); filter:brightness(1.9); } 55% { opacity:1; } to { opacity:1; transform:none; filter:none; } }
+  body.rm #offerScreen.staged #offerCards .card { animation:none; }
   .card { width:272px; min-height:360px; flex:0 0 272px; box-sizing:border-box; display:flex; flex-direction:column; border:2px solid var(--line); background:var(--panel); padding:16px; text-align:left; font-size:16px; line-height:1.45; }
   #offerPill { margin:6px 0 0; padding:3px 14px; border:1px solid #ffd23f; border-radius:14px; color:#ffd23f; font-size:15px; letter-spacing:2px; }
   .card .rowBtn { margin-top:auto; padding-top:10px; } .card .rowBtn button { font-size:15px; padding:9px 14px; }
