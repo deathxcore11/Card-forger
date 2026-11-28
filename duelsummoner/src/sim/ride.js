@@ -24,6 +24,9 @@ import { splash } from './weapons.js';
 export const RIDE = { mountAt: 10.5, dismountAt: 7, top: 24, push: 6, pushTo: 12.5, friction: 0.55, soft: 2.2, downhill: 10, carve: 2.6, airTurn: 1.0, crouchMax: 0.5, popLo: 2.2, popHi: 4.5,
   snap: 2.4, flipTime: 0.42, spinRate: 9.42, landTol: 0.52, bailT: 0.6, revertWin: 0.28, balDrift: 0.9, balFix: 2.6, sparkR: 2.5, sparkDmg: 7, sparkEvery: 0.2, gravity: 28, kickRun: 0.4, kickTo: 12.5, brake: 16, holdMin: 8.5 };
 // bowls and pipes (owner, 28 Nov): a face costs less speed going up than it gives coming down, a wall is ridden up from a slow roll, and the speed taken up a wall comes back on the way down
+// the grind balance (owner, 28 Nov): a rail is risk and reward. The card sits steady for `calm` seconds, then starts to tip, harder the longer the run; steer against the lean to hold it. The points per second
+// climb with the run, tipping right over is a bail that loses the combo, and JUMP leaves the rail cleanly (no rail takes the card back for `offLock` seconds unless GRIND is pressed).
+export const GRIND = { calm: 1.4, lean: 0.45, leanGrow: 0.13, sway: 0.3, swayGrow: 0.055, fix: 2.2, growCap: 9, assist: 0.55, payGrow: 0.2, payCap: 3, offLock: 1.1, chain: 0.6, hopSide: 5 };
 export const BOWL = { uphill: 0.55, vertFrom: 5, keep: 0.96, pump: 1.06 };
 // controls v2 (owner, 27 Nov, design/controls-v2.md): four face buttons each do one job, the stick picks the trick. By stick direction: up, right, down, left (no direction: the left one).
 export const FLIPS = ['Impossible', 'Heelflip', 'Pop Shuvit', 'Kickflip', 'Double Flip'], GRABS = ['Nosegrab', 'Indy', 'Method', 'Melon'], GRINDS = ['50-50', 'Nosegrind', '5-0', 'Boardslide'];
@@ -83,7 +86,8 @@ function bank(g, r) {
   g.score2 = (g.score2 || 0) + v * F.step; g.emit('slam', p.x, p.z, rad); g.event('banked', v);
 }
 function bail(g, r, why) {
-  if (r.sealRun && Object.keys(r.sealRun).length) { r.sealRun = {}; litOf(g).ver++; } r.combo = newCombo(); r.grind = null;       // a bail puts the lit seal stones out r.manual = false; r.grabbing = false; r.flipT = 0; r.spin = 0; r.bailT = RIDE.bailT; r.speed *= 0.35; r.crouch = 0;
+  if (r.sealRun && Object.keys(r.sealRun).length) { r.sealRun = {}; litOf(g).ver++; } r.combo = newCombo(); r.grind = null; r.grindOwed = null;       // a bail puts the lit seal stones out
+  r.manual = false; r.grabbing = false; r.flipT = 0; r.spin = 0; r.bailT = RIDE.bailT; r.speed *= 0.35; r.crouch = 0;
   const F = flowOf(g); if (F.step > 1) F.step--; F.xp = 0; F.idle = 0; g.emit('bail', g.p.x, g.p.z, 0); g.event('bailed', why || '');
 }
 
@@ -110,6 +114,7 @@ export function rideTick(g, dt, cmd, mx, mz, hasInput) {
   const revertPress = !!cmd.revert && !r.revertWas; r.revertWas = !!cmd.revert; const specialPress = !!cmd.special && !r.specialWas; r.specialWas = !!cmd.special;
   if (r.iT > 0) r.iT -= dt; p.iframeT = r.iT > 0 ? r.iT : 0;       // i-frames from an ollie pop or a Slam Drop landing
   r.clk = (r.clk || 0) + dt; if (r.specialT > 0) r.specialT -= dt;
+  if (r.grindOwed && !r.grind && r.clk - r.grindOff >= GRIND.chain) { addTrick(g, r, r.grindOwed[0], r.grindOwed[1]); r.grindOwed = null; }       // a rail line that ran out: paid once, as one trick, when no next piece took the card
   { const B = F; B.boost = Math.min(1, (B.boost === undefined ? 1 : B.boost) + LAUNCH.boostRefill * dt); if (cmd.dash && cmd.kb && !r.boostWas && B.boost >= LAUNCH.boostCost && !(r.bailT > 0)) { B.boost -= LAUNCH.boostCost; r.speed = Math.min(RIDE.top + 4, r.speed + LAUNCH.boostSpeed); r.boostT = 0.35; g.emit('boost', p.x, p.z, 0); } r.boostWas = !!(cmd.dash && cmd.kb); if (r.boostT > 0) r.boostT -= dt; }
   const fy = cmd.f || 0; let flick = false; if (fy > 0.7) { if (r.dnT !== undefined && r.clk - r.dnT < 0.25 && !r.upHeld) r.flickPend = r.clk; r.upT = r.clk; r.upHeld = true; } else r.upHeld = false; if (fy < -0.7) { if (r.upT !== undefined && r.clk - r.upT < 0.25 && !r.dnHeld) r.flickPend = r.clk; r.dnT = r.clk; r.dnHeld = true; } else r.dnHeld = false;       // Shift: a short card boost from the boost meter, which landed tricks fill
   if (r.flickPend !== undefined) { if (Math.abs(fy) < 0.3) { flick = true; r.flickPend = undefined; } else if (r.clk - r.flickPend > 0.3) r.flickPend = undefined; }       // a flick is let go at once: held back it stays a brake       // up then down quickly, or down then up: a manual
@@ -162,7 +167,7 @@ export function rideTick(g, dt, cmd, mx, mz, hasInput) {
   const sx = cmd.r || 0; if (cmd.spin) r.spin += (cmd.spin > 0 ? 1 : -1) * RIDE.spinRate * (1 + (g.mods.rideSpin || 0)) * dt; else if (sx * sx > 0.36 && !hasForward(cmd)) r.spin += (sx > 0 ? 1 : -1) * RIDE.spinRate * (1 + (g.mods.rideSpin || 0)) * dt;       // the shoulders spin (pad), or the stick left or right
   if (false && usePress && r.specialReady && F.step === 5) { r.specialReady = false; addTrick(g, r, 'Royal Flush', POINTS.special); explode(g, p.x, p.y, p.z, 16, 0, 120, 0xfff2c0, 'Royal Flush'); F.step = 1; F.xp = 0; for (const q of g.field.monsters) if (q) q.cd = 0; g.emit('volley', p.x, p.z, 9); g.emit('special', p.x, p.z, 0); }
   // grind: auto-snap onto a rail while coming down, or with use
-  if ((usePress || grindPress || !(g.opts && g.opts.autoGrind === false)) && trySnap(g, p, r, cmd, usePress || grindPress || p.vy <= 1.5)) return true;       // auto-grind as the card comes down, unless switched off (then GRIND snaps it)
+  if ((usePress || grindPress || (!(g.opts && g.opts.autoGrind === false) && !(r.clk < (r.noSnap || 0)))) && trySnap(g, p, r, cmd, usePress || grindPress || p.vy <= 1.5)) return true;       // auto-grind as the card comes down, unless switched off (then GRIND snaps it)
   if (flick) r.manualArm = r.clk;
   if (usePress || jumpPress || revertPress) r.revertT = RIDE.revertWin;       // a tap of USE or of OLLIE just before touching down: a revert
   else if (r.revertT > 0) r.revertT -= dt;
@@ -319,22 +324,29 @@ function trySnap(g, p, r, cmd, down) {
   }
   if (!best) return false;
   const s = best.s, ux = (s[3] - s[0]) / best.L, uz = (s[5] - s[2]) / best.L, along = p.vx * ux + p.vz * uz, dir = along >= 0 ? 1 : -1;
-  const hs = Math.sqrt(p.vx * p.vx + p.vz * p.vz); r.grind = { s, t: best.t, L: best.L, dir, speed: Math.max(6, Math.abs(along) * 0.6 + hs * 0.4) * (1 + (g.mods.grindSpeed || 0)), time: 0, name: GRINDS[cmd.f > 0.4 ? 1 : cmd.f < -0.4 ? 2 : Math.abs(cmd.r || 0) > 0.4 ? 3 : 0] };
-  if (r.grind.name === 'Nosegrind') r.grind.speed *= CTRL.nosegrindSpeed; r.comboT = CTRL.comboT;       // a new rail refills the combo timer; a Nosegrind is faster
-  r.bal = 0; r.flipT = 0; r.grabbing = false; p.vy = 0; p.grounded = false; g.emit('grind', 1, 0, 0);
+  const hs = Math.sqrt(p.vx * p.vx + p.vz * p.vz); const chain = r.grindOff !== undefined && r.clk - r.grindOff < GRIND.chain;       // the next piece of the same line: the lean and the run carry on
+  if (!chain && r.grindOwed) { addTrick(g, r, r.grindOwed[0], r.grindOwed[1]); r.grindOwed = null; }
+  r.grind = { s, t: best.t, L: best.L, dir, run: chain ? r.grindRun || 0 : 0, speed: Math.max(6, Math.abs(along) * 0.6 + hs * 0.4) * (1 + (g.mods.grindSpeed || 0)), time: chain && r.grindOwed ? r.grindOwed[2] : 0, name: chain && r.grindOwed ? r.grindOwed[0] : GRINDS[cmd.f > 0.4 ? 1 : cmd.f < -0.4 ? 2 : Math.abs(cmd.r || 0) > 0.4 ? 3 : 0] };
+  if (r.grind.name === 'Nosegrind' && !chain) r.grind.speed *= CTRL.nosegrindSpeed; r.comboT = CTRL.comboT;       // a new rail refills the combo timer; a Nosegrind is faster
+  r.grindOwed = null; if (!chain) r.bal = 0; r.flipT = 0; r.grabbing = false; p.vy = 0; p.grounded = false; g.emit('grind', 1, 0, 0);
   if (s[6] === 'card') { const L = litOf(g), key = s[7] + ',' + s[8]; if (!L.cards[key]) { L.cards[key] = [(s[0] + s[3]) / 2, s[1], (s[2] + s[5]) / 2]; L.ver++; addTrick(g, r, 'Lit Card', POINTS.cardLit); g.emit('cardlit', L.cards[key][0], L.cards[key][2], s[1]); } }       // a stone card lights for good the first time it is ground
   return true;
 }
 function grindTick(g, p, r, dt, cmd, jumpPress) {
   const G = r.grind, s = G.s, ux = (s[3] - s[0]) / G.L, uz = (s[5] - s[2]) / G.L, slope = (s[4] - s[1]) / G.L * G.dir;
   G.speed = Math.max(4, Math.min(RIDE.top, G.speed + (-slope * 12 - 0.35) * dt)); G.t += G.dir * G.speed * dt / G.L; G.time += dt;
-  r.comboT = (r.comboT === undefined ? CTRL.comboT : r.comboT) - dt; r.bal = 0;       // no balance bar on a rail: the combo timer; at zero the card hops off the rail with the combo still open
-  const done = G.t <= 0 || G.t >= 1 || r.comboT <= 0, fell = false;
+  r.comboT = CTRL.comboT; G.run = (G.run || 0) + dt; r.grindRun = G.run;       // a rail holds the combo open; the balance is what ends it
+  { const k = Math.min(GRIND.growCap, Math.max(0, G.run - GRIND.calm)), ez = g.opts && g.opts.rideAssist ? GRIND.assist : 1;
+    if (G.run > GRIND.calm) r.bal += (r.bal * (GRIND.lean + GRIND.leanGrow * k) + sin(G.run * 1.9) * (GRIND.sway + GRIND.swayGrow * k)) * ez * dt;
+    r.bal += (cmd.r || 0) * GRIND.fix * dt; }
+  const pay = () => POINTS.grind + POINTS.grindPerSecond * G.time * Math.min(GRIND.payCap, 1 + GRIND.payGrow * G.run);
+  const done = G.t <= 0 || G.t >= 1, fell = r.bal >= 1 || r.bal <= -1;
   const t = Math.max(0, Math.min(1, G.t)); p.x = s[0] + (s[3] - s[0]) * t; p.z = s[2] + (s[5] - s[2]) * t; p.y = s[1] + (s[4] - s[1]) * t + 0.08; p.vx = ux * G.dir * G.speed; p.vz = uz * G.dir * G.speed; r.heading = atan2(p.vx, p.vz); r.speed = G.speed; p.face = r.heading;
   F0(g).grindSec = (F0(g).grindSec || 0) + dt;
   r.sparkT -= dt; if (r.sparkT <= 0) { r.sparkT = RIDE.sparkEvery; sparks(g, p); if (g.field && g.field.duelist === 'mira') { const e = g.en; for (let i = 0; i < e.max; i++) if (e.alive[i] && (e.x[i] - p.x) ** 2 + (e.z[i] - p.z) ** 2 < 36) e.mark[i] = Math.max(e.mark[i], 3); } answerTrick(g, 'grind', p.x, p.y, p.z); } sealTouch(g, p, r);       // seal stones light from a rail too
-  if (fell) { r.grind = null; addTrick(g, r, G.name, POINTS.grind + POINTS.grindPerSecond * G.time); bail(g, r, 'balance'); p.grounded = false; p.vy = 0; return; }
-  if (done || jumpPress) { r.grind = null; addTrick(g, r, G.name, POINTS.grind + POINTS.grindPerSecond * G.time); p.grounded = false; p.vy = jumpPress ? Math.sqrt(2 * RIDE.gravity * RIDE.popLo) : 1.5; r.airT = 0; r.lastLandVy = 0; }
+  if (fell) { r.grind = null; r.noSnap = r.clk + GRIND.offLock; r.bal = 0; bail(g, r, 'balance'); p.grounded = false; p.vy = 0; return; }       // tipped over: the grind's points and the combo are lost
+  if (done || jumpPress) { r.grind = null; if (jumpPress) addTrick(g, r, G.name, pay()); else r.grindOwed = [G.name, pay(), G.time]; p.grounded = false; p.vy = jumpPress ? Math.sqrt(2 * RIDE.gravity * RIDE.popLo) : 1.5; r.airT = 0; r.lastLandVy = 0;
+    if (jumpPress) { r.noSnap = r.clk + GRIND.offLock; r.bal = 0; const sd = (cmd.r || 0) * GRIND.hopSide; p.vx += uz * G.dir * -sd; p.vz += ux * G.dir * sd; } else r.grindOff = r.clk; }       // JUMP: off the rail for good, to the side the stick points
 }
 function sparks(g, p) {
   const ru = g.mods.ruinGrind > 0 && g.map.regionAt && g.map.regionAt(p.x, p.z).type === 4 ? g.mods.ruinGrind : 0, SR = (RIDE.sparkR + ru) * (g.p.ride && g.p.ride.grind && g.p.ride.grind.name === '5-0' ? CTRL.fiveOhSpark : 1), R2 = SR * SR;       // a 5-0 leaves a wide elemental trail       // Ruin Chalk

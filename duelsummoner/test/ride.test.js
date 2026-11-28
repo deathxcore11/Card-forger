@@ -218,3 +218,12 @@ test('park toys and shapes: spines, gaps and quarter pipes exist; a quarter pipe
   const h = mk(); h.world.rollers = [{ x: h.p.x + 2, y: h.p.y, z: h.p.z, ax: 1, az: 0, vx: 0, vz: 0, t: 0, spin: 0 }]; const [fx2, fz2] = flatSpot(h); place(h, h.p.x, h.p.z, 14); run(h, 2, { ...I, f: 1 }); run(h, 30, { ...I, f: 1, jump: true }); for (let i = 0; i < 150; i++) { const L = h.world.rollers[0]; if (L.t <= 0 && L.spin === 0) { L.x = h.p.x + 2; L.z = h.p.z; } run(h, 1, { ...I, f: 1 }); }
   assert.ok(h.world.rollers[0].spin > 0 || flowOf(h).slams === 0, 'the log rolled');
 });
+
+test('grind balance: hands off the card tips over and the combo is lost; steered it holds, pays more the longer it runs, and JUMP leaves the rail for good', async () => {
+  const { GRIND } = await import('../src/sim/ride.js');
+  const on = (g) => { run(g, 1); const p = g.p, r = p.ride; r.on = true; r.speed = 8; r.bailT = 0; p.grounded = false; const y = heightAt(p.x, p.z) + 40; r.grind = { s: [p.x, y, p.z, p.x, y, p.z + 400, 'beam'], t: 0.01, L: 400, dir: 1, speed: 8, time: 0, run: 0, name: '50-50' }; r.bal = 0; return r; };
+  const a = mk(), ra = on(a); let t = 0; while (ra.grind && t < 12) { a.step(STEP, I); t += STEP; }
+  assert.ok(t > GRIND.calm + 1 && t < 8, 'hands off it tips after the calm start, at ' + t.toFixed(1) + ' s'); assert.equal(comboValue(ra.combo), 0, 'the combo is lost'); assert.ok(ra.bailT > 0, 'a bail');
+  const pays = [3, 9].map(secs => { const g = mk(), r = on(g); for (let k = 0; k < secs * 60; k++) g.step(STEP, { ...I, r: Math.max(-1, Math.min(1, -r.bal * 3)) }); assert.ok(r.grind, 'steered against the lean it holds ' + secs + ' s'); g.step(STEP, { ...I, jump: true }); assert.ok(!r.grind, 'JUMP leaves the rail'); assert.ok(r.noSnap > r.clk, 'and no rail takes the card straight back'); return r.combo.pts; });
+  assert.ok(pays[1] > pays[0] * 4, 'three times the time pays more than three times the points: ' + pays.join(' then '));
+});

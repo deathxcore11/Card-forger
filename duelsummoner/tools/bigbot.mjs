@@ -31,7 +31,7 @@ function rider(g, bot, c) {
     const S = bot.search; while (S.i < S.W.length && Math.hypot(S.W[S.i][0] - p.x, S.W[S.i][1] - p.z) < 30) S.i++; if (S.i < S.W.length) { const dx = S.W[S.i][0] - p.x, dz = S.W[S.i][1] - p.z, dl = Math.hypot(dx, dz) || 1; c.yaw = 0; c.f = -dz / dl; c.r = dx / dl; }
   }
   if (bot.doorKnown && g.gate.state === 'closed' && p.grounded && !r.grind) { const dx = g.map.gate.x - p.x, dz = g.map.gate.z - p.z, dl = Math.hypot(dx, dz) || 1; c.yaw = 0; c.f = -dz / dl; c.r = dx / dl; c.jump = false; return; }       // the door is known: no more tricks, ride straight to it       // the door is known: no more tricks, ride straight to it
-  if (r.grind) { c.yaw = 0; c.f = 0; c.r = Math.max(-1, Math.min(1, r.bal * 3)); c.jump = r.grind.time > (build === 'rail' ? 2.5 : 0.8); return; }       // ride the rail, keep the balance, hop off
+  if (r.grind) { c.yaw = 0; c.f = 0; c.r = Math.max(-1, Math.min(1, -r.bal * 3)); c.jump = r.grind.time > (build === 'rail' ? 2.5 : 0.8); return; }       // ride the rail, keep the balance, hop off
   if (p.grounded || r.grind) c.yaw = 0;
   if (p.grounded) {
     bot.air = 0;

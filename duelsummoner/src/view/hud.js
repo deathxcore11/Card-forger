@@ -97,11 +97,11 @@ let rideKey = '', bankT = 0, bankV = 0;
 export function rideBanked(v) { bankV = v; bankT = performance.now(); }
 function drawRide(g) {       // Card Riding: the open combo (tricks, points x distinct tricks), the banked number, the balance bar on a grind or manual, the Flow pips
   const el = $('rideHud'); if (!el) return; const r = g.p && g.p.ride, F = g.rflow, on = !!(g.big && ((r && r.on) || (F && F.step > 1))); el.classList.toggle('on', on); if (!on) return;
-  const c = r && r.combo, names = c ? Object.keys(c.names) : [], pts = c ? Math.round(c.pts) : 0, bal = r && (r.grind || r.manual) ? r.bal : null, age = performance.now() - bankT;
+  const c = r && r.combo, names = c ? Object.keys(c.names) : [], pts = c ? Math.round(c.pts) : 0, bal = r && r.grind ? r.bal : null, age = performance.now() - bankT;
   const k = (c ? c.list.join('|') + pts : '') + '|' + (F ? F.step : 1) + '|' + (bal === null ? 'n' : Math.round(bal * 20)) + '|' + (age < 1200 ? bankV : 0) + '|' + (r && r.grind ? r.grind.name : ''); if (k === rideKey) return; rideKey = k;
   $('rhCombo').innerHTML = c && c.list.length ? c.list.slice(-3).join(' + ') + (r.grind ? ' + <em>' + r.grind.name + '</em>' : '') + '  <em>' + Math.round(pts * Math.max(1, names.length)).toLocaleString() + '</em>' : (r && r.grind ? '<em>' + r.grind.name + '</em>' : '');
   $('rhBank').textContent = age < 1200 && bankV ? '+' + bankV.toLocaleString() : '';
-  const b = $('rhBal'); b.style.visibility = bal === null ? 'hidden' : 'visible'; if (bal !== null) b.firstChild.style.left = (77 + Math.max(-1, Math.min(1, bal)) * 77) + 'px';
+  const b = $('rhBal'); b.style.visibility = bal === null ? 'hidden' : 'visible'; if (bal !== null) b.firstChild.style.left = (50 + Math.max(-1, Math.min(1, bal)) * 50) + '%';
   const sp = $('rhFlow').querySelectorAll('span'), st = F ? F.step : 1; sp.forEach((s, i) => s.classList.toggle('lit', i < st)); $('rhFlow').querySelector('b').textContent = 'x' + st;
 }
 export function drawHud(g, force) {
