@@ -13,6 +13,7 @@ import { CFG } from '../data/config.js';
 import { damageEnemy, addFx } from './combat.js';
 import { fireShot, fireLob, fireHoming, KIND_FIRE } from './weapons.js';
 import { monsterMul } from './ledger.js';
+import { powerOf } from '../data/summonMods.js';
 import { heightAt, moveXZ } from './terrain.js';
 import { takeBuf, freeBuf } from './scratch.js';
 import { sin, cos, atan2 } from './dmath.js';
@@ -60,7 +61,7 @@ export function knock(g, i, dx, dz, speed) { const S = fusionState(g), l = Math.
 function each(g, x, z, r, skip, fn) { const e = g.en, buf = takeBuf(), c = g.grid.query(x, z, r, buf); for (let k = 0; k < c; k++) { const j = buf[k]; if (j === skip || !e.alive[j]) continue; const dx = e.x[j] - x, dz = e.z[j] - z; if (dx * dx + dz * dz < r * r) fn(j, dx, dz); } freeBuf(); }
 function nearestTo(g, x, z, r, skip) { const e = g.en; let best = -1, bd = r * r; each(g, x, z, r, skip, (j, dx, dz) => { const d = dx * dx + dz * dz - (e.mark[j] > 0 ? 9 : 0); if (d < bd) { bd = d; best = j; } }); return best; }
 function eachSpecial(g, x, z, r, fn) { for (const sp of g.sp) if (sp.alive && !sp.dead) { const dx = sp.x - x, dz = sp.z - z, rr = r + (sp.radius || 1); if (dx * dx + dz * dz < rr * rr) fn(sp); } }
-const lvlOf = m => m ? monsterMul(m.id, m.level || 1) / monsterMul(m.id, 1) * (1 + F.levelExtra * ((m.level || 1) - 1)) : 1;       // level growth only: the rank is the build's own multiplier
+const lvlOf = m => m ? monsterMul(m.id, m.level || 1) / monsterMul(m.id, 1) * (1 + F.levelExtra * ((m.level || 1) - 1)) * powerOf(m) : 1;       // level growth only: the rank is the build's own multiplier
 
 // ---- one landed hit from layer k ----
 // ctx: one cast of one layer: lvl (level growth), sc (a share from a link or a form), per (how often each later layer has fired from it)
@@ -122,8 +123,8 @@ function status(g, i, el, B, depth, lvl) {
 // face: the heading to use when there is nothing to aim at (and always, when fixed: a nova spoke, a Volley side shot, the Spiral's turn).
 // Returns false when there is nothing to hit, else { face }.
 export function cast(g, B, k, x, y, z, skip, lvl, m, face, fixed, sc) {
-  const e = g.en, L = B.chain[k], q = L.q, d = L.d, col = COL[L.el], el = bit(L.el), me = k === 0 && !!m, sz = (B.size || 1) * (k ? F.layerReach : 1);
-  const R = (q.range || 10) * sz * (k ? 1 : g.reachK || 1), ctx = { lvl, sc: sc || 1, per: [] }, N = B.chain[k + 1], nl = N ? N.link || 'hit' : null;
+  const e = g.en, L = B.chain[k], q = L.q, d = L.d, col = COL[L.el], el = bit(L.el), me = k === 0 && !!m, RM = g.curRM, sz = (B.size || 1) * (k ? F.layerReach : 1) * (RM && RM.size ? 1 + RM.size : 1);       // RM: the attacking copy's own roll (set round its attack in monsters.js)
+  const R = (q.range || 10) * sz * (k ? 1 : g.reachK || 1) * (RM && RM.reach ? 1 + RM.reach : 1), ctx = { lvl, sc: sc || 1, per: [] }, N = B.chain[k + 1], nl = N ? N.link || 'hit' : null;
   if (face === undefined || face === null) face = atan2(x - g.p.x, z - g.p.z);
   let t = -1; const aim = r => { if (fixed) return -1; t = nearestTo(g, x, z, r, skip); if (t >= 0) face = atan2(e.x[t] - x, e.z[t] - z); return t; };
   const ux = () => sin(face), uz = () => cos(face);

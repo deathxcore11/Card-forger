@@ -7,6 +7,7 @@ import { DIFFICULTY } from '../data/stages.js';
 import { MAPS } from '../data/progress.js';
 import { fusionsReady } from '../sim/field.js';
 import { thumbInto, HAND_BODY } from './thumbs.js';
+import { modLines } from '../data/summonMods.js';
 import { clock } from '../core/util.js';
 const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 let showAll = false, tab = 'actions';
@@ -23,7 +24,7 @@ function monsterTile(m) {
   if (!m) return '<div class="ptile empty">Monster zone<br><small>empty</small></div>';
   const D = MONSTERS[m.id] || FUSIONS[m.id], ready = false;
   const f = formOf(m.id, m.level), art = D.roster && D.forms ? (D.forms[f] || D.forms[0]).modelId : HAND_BODY[m.id] ? HAND_BODY[m.id][Math.min(f, HAND_BODY[m.id].length - 1)] : '';       // the summon's own model at its form, as on the level-up cards
-  return '<div class="ptile mon">' + (art ? '<img class="pmArt" alt="" hidden data-art="' + art + '">' : '') + '<span class="pform">' + ROMAN[formOf(m.id, m.level)] + '</span><b>' + esc(D.name) + '</b><span class="plv">Level ' + m.level + '</span>' + pips(m.level, LEVELS.monsterMax) + (D.from ? '<small>Fusion</small>' : '') + '</div>';
+  return '<div class="ptile mon">' + (art ? '<img class="pmArt" alt="" hidden data-art="' + art + '">' : '') + '<span class="pform">' + ROMAN[formOf(m.id, m.level)] + '</span><b>' + esc(D.name) + '</b><span class="plv">' + (m.rar ? '<i class="rar ' + m.rar + '">' + m.rar + '</i> &middot; ' : '') + 'Level ' + m.level + '</span>' + pips(m.level, LEVELS.monsterMax) + (D.from ? '<small>Fusion</small>' : '') + (m.rm ? '<div class="rolls">' + modLines(m.rm).map(l => '<span class="' + (l.v > 0 ? 'up' : 'dn') + '">' + l.text + '</span>').join('') + '</div>' : '') + '</div>';
 }
 function spellTile(s) {
   if (!s) return '<div class="ptile empty">Spell / Trap<br><small>empty</small></div>';

@@ -1,6 +1,7 @@
 // The field: 4 Monster Zones and 4 shared Spell and Trap Zones, level-up offers, Redraw / Banish / Pass, and Fusion.
 import { v2Build, v2Event, v2Egg, v2MaxHp } from './items3.js';
 import { MONSTERS, FUSIONS, SPELLS, ONE_SHOTS, TRAPS, DUELISTS, OFFER, LEVELS, FIELD_RULES, XP, formOf } from '../data/cards.js';
+import { rollSummon, mergeMods, powerOf, modOf, SUMMON_TIERS } from '../data/summonMods.js';
 import '../data/basics.js';       // the whole roster joins MONSTERS (offered only in a game made with { roster: true })
 import { BOARDS } from '../data/boards.js';
 import { sealSpend } from './seals.js';
@@ -23,7 +24,7 @@ function tableXp(level) { const T = XP.table; if (level <= T.length) return T[le
 export function makeField(duelistId, rng) {
   const D = DUELISTS[duelistId] || DUELISTS.kael;
   const f = { duelist: duelistId, monsters: [null, null, null, null], spells: [null, null, null, null], redraws: OFFER.redraws, banishes: OFFER.banishes, banished: new Set(), picks: 0, firstFusionAt: -1, bonusM: [0, 0, 0, 0], bonusS: [0, 0, 0, 0] };
-  f.monsters[0] = newMonster(D.start, 1, rng);
+  f.monsters[0] = newMonster(D.start, 1, rng); if (rng) { const r = rollSummon(rng, 0, (MONSTERS[D.start] || {}).job); f.monsters[0].rar = r.rarity; f.monsters[0].rm = r.mods; }       // the starter is a rolled copy too
   return f;
 }
 function newMonster(id, level, rng) { return { id, level, cd: 0.1, ang: (rng ? rng() : 0) * 6.28, x: 0, y: 0, z: 0, px: 0, py: 0, pz: 0 }; }
@@ -38,9 +39,10 @@ export function cardDef(id) { return MONSTERS[id] || FUSIONS[id] || SPELLS[id] |
 export function param(m, name) {
   const D = def(m.id), base = D.attack[name] || 0; let v = base;
   for (const lv of Object.keys(D.fx)) if (m.level >= +lv && D.fx[lv][name] !== undefined) v += D.fx[lv][name];
+  if (m.rm) { if (name === 'length' || name === 'range') v *= 1 + modOf(m, 'reach'); else if (name === 'splash' || name === 'ring' || name === 'explodeRadius' || name === 'arc') v *= 1 + modOf(m, 'size'); }       // this copy's own roll (src/data/summonMods.js)
   return v;
 }
-export const damageOf = m => param(m, 'dmg') * monsterMul(m.id, m.level);          // base x level x form x tier (the Ledger, section 8)
+export const damageOf = m => param(m, 'dmg') * monsterMul(m.id, m.level) * powerOf(m);          // base x level x form x tier (the Ledger, section 8)
 
 // ---- derived stats from spells ----
 export function recompute(g) {
@@ -120,7 +122,7 @@ export function doFusion(g, id) {
   const f = g.field, ia = f.monsters.findIndex(m => m && m.id === r.a), ib = f.monsters.findIndex(m => m && m.id === r.b);
   if (ia < 0 || ib < 0) return false;
   { const P = g.sumPeak || (g.sumPeak = {}); for (const m of [f.monsters[ia], f.monsters[ib]]) if (m.level > (P[m.id] || 0)) P[m.id] = m.level; (g.fusedPairs || (g.fusedPairs = [])).push([r.a, r.b]); }       // what the unlock rules need to know of the parents
-  f.monsters[Math.min(ia, ib)] = newMonster(id, TIERS[r.tier].startLevel, g.rcos); f.monsters[Math.max(ia, ib)] = null;      // takes one zone, frees the other
+  { const pa = f.monsters[ia], pb = f.monsters[ib], nm = newMonster(id, TIERS[r.tier].startLevel, g.rcos); nm.rm = mergeMods(pa.rm, pb.rm); nm.rar = SUMMON_TIERS[Math.max(SUMMON_TIERS.indexOf(pa.rar || 'common'), SUMMON_TIERS.indexOf(pb.rar || 'common'))]; f.monsters[Math.min(ia, ib)] = nm; } f.monsters[Math.max(ia, ib)] = null;      // takes one zone, frees the other
   if (f.firstFusionAt < 0) f.firstFusionAt = g.t;
   g.fusions++; g.fusionIds.push(id); recompute(g); g.event('banner', FUSIONS[id].name + ' is summoned!'); g.event('summon', id);
   return true;
@@ -139,7 +141,7 @@ const ORDER = ['common', 'rare', 'epic', 'legendary'];
 export function candidates(g, minRarity) {
   const f = g.field, c = [], free = f.monsters.some(m => !m), freeS = f.spells.some(s => !s);
   const minI = minRarity ? ORDER.indexOf(minRarity) : 0;
-  const push = (id, kind, isNew, to) => { const RB = MONSTERS[id] && MONSTERS[id].roster; if (RB && !(g.opts && g.opts.roster)) return; if (MONSTERS[id] && g.unlockedSummons && !g.unlockedSummons.has(id)) return;       /* a save owns 8 summons at first and unlocks the rest (src/core/summonUnlocks.js) */ if (!RB && g.unlockedCards && (MONSTERS[id] || SPELLS[id] || TRAPS[id] || ONE_SHOTS[id]) && !g.unlockedCards.has(id)) return;       /* the roster's basics are all in the pool of a roster game (their unlock rules are not set yet) */ const d = cardDef(id); if (!f.banished.has(id) && ORDER.indexOf(d.rarity || 'common') >= minI) c.push({ id, kind, isNew, to, rarity: d.rarity || 'common' }); };
+  const push = (id, kind, isNew, to) => { const RB = MONSTERS[id] && MONSTERS[id].roster; if (RB && !(g.opts && g.opts.roster)) return; if (MONSTERS[id] && g.unlockedSummons && !g.unlockedSummons.has(id)) return;       /* a save owns 8 summons at first and unlocks the rest (src/core/summonUnlocks.js) */ if (!RB && g.unlockedCards && (MONSTERS[id] || SPELLS[id] || TRAPS[id] || ONE_SHOTS[id]) && !g.unlockedCards.has(id)) return;       /* the roster's basics are all in the pool of a roster game (their unlock rules are not set yet) */ const d = cardDef(id); if (f.banished.has(id)) return; if (kind === 'monster') { const own = f.monsters.find(x => x && x.id === id); if (isNew) c.push({ id, kind, isNew, to, any: true, rarity: 'common' }); else if (!minI) c.push({ id, kind, isNew, to, rarity: FUSIONS[id] ? d.rarity || 'common' : (own && own.rar) || 'common', roll: own && own.rm }); return; }       /* a base summon has no rarity of its own: a new copy rolls one when it is dealt (below); an upgrade shows the copy on the field */ if (ORDER.indexOf(d.rarity || 'common') >= minI) c.push({ id, kind, isNew, to, rarity: d.rarity || 'common' }); };
   for (const id of Object.keys(MONSTERS)) {
     const m = f.monsters.find(x => x && x.id === id);
     if (m) { if (m.level < monsterMax(id)) push(id, 'monster', false, m.level + 1); }
@@ -184,11 +186,12 @@ export function buildOffer(g, minRarity, reroll) {
   }
   while (out.length < OFFER.size && pool.length) {
     const want = rarityRoll(g);
-    let tier = pool.filter(c => c.rarity === want);
+    let tier = pool.filter(c => c.any || c.rarity === want);
     if (!tier.length) for (let d = 1; d < 4 && !tier.length; d++) tier = pool.filter(c => c.rarity === ORDER[Math.max(0, ORDER.indexOf(want) - d)]) || [];
     if (!tier.length) tier = pool;
     take(tier[Math.floor(g.rl() * tier.length)]);
   }
+  for (const c of out) if (c.any) { const r = rollSummon(g.rl, g.mods.luck, (MONSTERS[c.id] || {}).job, minRarity === 'legendary' ? 'epic' : minRarity); c.rarity = r.rarity; c.roll = r.mods; delete c.any; }       // each new summon dealt is its own copy: rarity from luck, then its modifiers
   for (const c of out) { if (isUp(c)) seen[c.id] = g.offerN; } if (!reroll) g.lastOffered = out.map(c => c.id); else g.lastOffered = out.map(c => c.id);
   const flag = out.some(isUp); if (reroll && H.length) H[H.length - 1] = flag; else H.push(flag); if (H.length > 3) H.shift();
   return out;
@@ -234,7 +237,7 @@ function applyCard(g, c) {
     const m = f.monsters.find(x => x && x.id === c.id);
     if (m) { const before = formOf(m.id, m.level), from = m.level; m.level = c.to; evolve(g, m, before); if (g.v2) v2Event(g, 'tier', { m, from, to: m.level }); } else {
       let i = f.monsters.findIndex((x, k) => !x && f.bonusM[k] > 0); if (i < 0) i = f.monsters.findIndex(x => !x);
-      if (i >= 0) { const start = Math.min(monsterMax(c.id), Math.max(1 + f.bonusM[i], g.v2 ? v2Egg(g) : 1)); f.bonusM[i] = 0; f.monsters[i] = newMonster(c.id, start, g.rcos); g.event('summon', c.id); if (start > 1) g.event('banner', def(c.id).name + ' starts at level ' + start + ' (Tribute).'); }
+      if (i >= 0) { const start = Math.min(monsterMax(c.id), Math.max(1 + f.bonusM[i], g.v2 ? v2Egg(g) : 1)); f.bonusM[i] = 0; f.monsters[i] = newMonster(c.id, start, g.rcos); if (c.roll) { f.monsters[i].rar = c.rarity; f.monsters[i].rm = c.roll; } g.event('summon', c.id); if (start > 1) g.event('banner', def(c.id).name + ' starts at level ' + start + ' (Tribute).'); }
     }
   } else if (c.kind === 'spell' || c.kind === 'trap') {
     const s = f.spells.find(x => x && x.id === c.id);
