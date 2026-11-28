@@ -1,0 +1,1085 @@
+// music-context.js - Duel Summoner contextual music and sound brain (generated 28 Nov by the sound thread; pure data and maths, no audio calls).
+// The game tells it what is happening; it answers which files play, at what gain and rate, which sting to fire and exactly when,
+// and how to pitch the musical effects so they sit in the key of the music that is playing.
+// One rule for the whole game (Randall, 28 Nov): modifiers own speed, XP and scaling; items and boons give abilities only.
+//
+// Usage (sketch):
+//   import * as MC from './music-context.js';
+//   const ctx = MC.contextFor('desert', 'evening');            // map key + time of day (stage 1 morning, 2 evening, 3 night)
+//   const plan = MC.plan({ scene: 'stage', ctx, mods, speed, gear, overdrive, bossHp, menuLevel });
+//   plan.files -> [{ file, gain }]  (start ALL files of plan.set together at a downbeat; afterwards only move gains, on bar lines)
+//   plan.rate  -> playbackRate for every music file (same value on all, keeps them locked)
+//   const s = MC.sting('fusion', ctx);  s.file, s.at(now, clock) -> the audio time to start it so its hit lands on the grid
+//   MC.pitchRate('SF080_3', ctx) -> playbackRate that puts the XP ladder note into the current key
+
+export const CONTEXTS = {
+ "desert": {
+  "code": "MU03",
+  "name": "Open Desert",
+  "element": "earth",
+  "grounds": [
+   "SAND"
+  ],
+  "times": {
+   "morning": {
+    "root": 52,
+    "mode": "bhairav",
+    "scale": [
+     0,
+     1,
+     4,
+     5,
+     7,
+     8,
+     11
+    ],
+    "bpm": 84,
+    "stage": "MU03_morning_",
+    "boss": {
+     "prefix": "MB03_morning_",
+     "bpm": 102,
+     "gate": "The Stone Arbiter",
+     "motif": "arbiter"
+    },
+    "overtime": {
+     "file": "MO03_morning",
+     "bpm": 113
+    },
+    "shots": {
+     "intro": "MI03_morning",
+     "elite": "ML03_morning",
+     "fusion": "MF03_morning",
+     "victory": "MV03_morning",
+     "defeat": "MX03_morning",
+     "descent": "MD03_morning"
+    },
+    "ambience": "AM_DESERT_MORNING"
+   },
+   "evening": {
+    "root": 50,
+    "mode": "phryg",
+    "scale": [
+     0,
+     1,
+     4,
+     5,
+     7,
+     8,
+     10
+    ],
+    "bpm": 96,
+    "stage": "MU03_evening_",
+    "boss": {
+     "prefix": "MB03_evening_",
+     "bpm": 117,
+     "gate": "The Seal Weaver",
+     "motif": "weaver"
+    },
+    "overtime": {
+     "file": "MO03_evening",
+     "bpm": 130
+    },
+    "shots": {
+     "intro": "MI03_evening",
+     "elite": "ML03_evening",
+     "fusion": "MF03_evening",
+     "victory": "MV03_evening",
+     "defeat": "MX03_evening",
+     "descent": "MD03_evening"
+    },
+    "ambience": "AM_DESERT_EVENING"
+   },
+   "night": {
+    "root": 47,
+    "mode": "hmin",
+    "scale": [
+     0,
+     2,
+     3,
+     5,
+     7,
+     8,
+     11
+    ],
+    "bpm": 72,
+    "stage": "MU03_night_",
+    "boss": {
+     "prefix": "MB03_night_",
+     "bpm": 88,
+     "gate": "The Hollow King",
+     "motif": "king"
+    },
+    "overtime": {
+     "file": "MO03_night",
+     "bpm": 97
+    },
+    "shots": {
+     "intro": "MI03_night",
+     "elite": "ML03_night",
+     "fusion": "MF03_night",
+     "victory": "MV03_night",
+     "defeat": "MX03_night",
+     "descent": "MD03_night"
+    },
+    "ambience": "AM_DESERT_NIGHT"
+   }
+  }
+ },
+ "ashen": {
+  "code": "MU04",
+  "name": "Ashen Orchard",
+  "element": "fire",
+  "grounds": [
+   "ASH"
+  ],
+  "times": {
+   "morning": {
+    "root": 47,
+    "mode": "dorian",
+    "scale": [
+     0,
+     2,
+     3,
+     5,
+     7,
+     9,
+     10
+    ],
+    "bpm": 72,
+    "stage": "MU04_morning_",
+    "boss": {
+     "prefix": "MB04_morning_",
+     "bpm": 88,
+     "gate": "The Stone Arbiter",
+     "motif": "arbiter"
+    },
+    "overtime": {
+     "file": "MO04_morning",
+     "bpm": 97
+    },
+    "shots": {
+     "intro": "MI04_morning",
+     "elite": "ML04_morning",
+     "fusion": "MF04_morning",
+     "victory": "MV04_morning",
+     "defeat": "MX04_morning",
+     "descent": "MD04_morning"
+    },
+    "ambience": "AM_ASHEN_MORNING"
+   },
+   "evening": {
+    "root": 45,
+    "mode": "minor",
+    "scale": [
+     0,
+     2,
+     3,
+     5,
+     7,
+     8,
+     10
+    ],
+    "bpm": 80,
+    "stage": "MU04_evening_",
+    "boss": {
+     "prefix": "MB04_evening_",
+     "bpm": 98,
+     "gate": "The Seal Weaver",
+     "motif": "weaver"
+    },
+    "overtime": {
+     "file": "MO04_evening",
+     "bpm": 108
+    },
+    "shots": {
+     "intro": "MI04_evening",
+     "elite": "ML04_evening",
+     "fusion": "MF04_evening",
+     "victory": "MV04_evening",
+     "defeat": "MX04_evening",
+     "descent": "MD04_evening"
+    },
+    "ambience": "AM_ASHEN_EVENING"
+   },
+   "night": {
+    "root": 42,
+    "mode": "phryg",
+    "scale": [
+     0,
+     1,
+     4,
+     5,
+     7,
+     8,
+     10
+    ],
+    "bpm": 62,
+    "stage": "MU04_night_",
+    "boss": {
+     "prefix": "MB04_night_",
+     "bpm": 76,
+     "gate": "The Hollow King",
+     "motif": "king"
+    },
+    "overtime": {
+     "file": "MO04_night",
+     "bpm": 84
+    },
+    "shots": {
+     "intro": "MI04_night",
+     "elite": "ML04_night",
+     "fusion": "MF04_night",
+     "victory": "MV04_night",
+     "defeat": "MX04_night",
+     "descent": "MD04_night"
+    },
+    "ambience": "AM_ASHEN_NIGHT"
+   }
+  }
+ },
+ "frost": {
+  "code": "MU05",
+  "name": "Frostbound Archive",
+  "element": "ice",
+  "grounds": [
+   "ICE",
+   "SNOW"
+  ],
+  "times": {
+   "morning": {
+    "root": 55,
+    "mode": "lydian",
+    "scale": [
+     0,
+     2,
+     4,
+     6,
+     7,
+     9,
+     11
+    ],
+    "bpm": 76,
+    "stage": "MU05_morning_",
+    "boss": {
+     "prefix": "MB05_morning_",
+     "bpm": 93,
+     "gate": "The Stone Arbiter",
+     "motif": "arbiter"
+    },
+    "overtime": {
+     "file": "MO05_morning",
+     "bpm": 103
+    },
+    "shots": {
+     "intro": "MI05_morning",
+     "elite": "ML05_morning",
+     "fusion": "MF05_morning",
+     "victory": "MV05_morning",
+     "defeat": "MX05_morning",
+     "descent": "MD05_morning"
+    },
+    "ambience": "AM_FROST_MORNING"
+   },
+   "evening": {
+    "root": 53,
+    "mode": "dorian",
+    "scale": [
+     0,
+     2,
+     3,
+     5,
+     7,
+     9,
+     10
+    ],
+    "bpm": 88,
+    "stage": "MU05_evening_",
+    "boss": {
+     "prefix": "MB05_evening_",
+     "bpm": 107,
+     "gate": "The Seal Weaver",
+     "motif": "weaver"
+    },
+    "overtime": {
+     "file": "MO05_evening",
+     "bpm": 119
+    },
+    "shots": {
+     "intro": "MI05_evening",
+     "elite": "ML05_evening",
+     "fusion": "MF05_evening",
+     "victory": "MV05_evening",
+     "defeat": "MX05_evening",
+     "descent": "MD05_evening"
+    },
+    "ambience": "AM_FROST_EVENING"
+   },
+   "night": {
+    "root": 50,
+    "mode": "minor",
+    "scale": [
+     0,
+     2,
+     3,
+     5,
+     7,
+     8,
+     10
+    ],
+    "bpm": 66,
+    "stage": "MU05_night_",
+    "boss": {
+     "prefix": "MB05_night_",
+     "bpm": 81,
+     "gate": "The Hollow King",
+     "motif": "king"
+    },
+    "overtime": {
+     "file": "MO05_night",
+     "bpm": 89
+    },
+    "shots": {
+     "intro": "MI05_night",
+     "elite": "ML05_night",
+     "fusion": "MF05_night",
+     "victory": "MV05_night",
+     "defeat": "MX05_night",
+     "descent": "MD05_night"
+    },
+    "ambience": "AM_FROST_NIGHT"
+   }
+  }
+ },
+ "steppe": {
+  "code": "MU20",
+  "name": "Kite Steppe",
+  "element": "wind",
+  "grounds": [
+   "GRASS"
+  ],
+  "times": {
+   "morning": {
+    "root": 52,
+    "mode": "lydian",
+    "scale": [
+     0,
+     2,
+     4,
+     6,
+     7,
+     9,
+     11
+    ],
+    "bpm": 120,
+    "stage": "MU20_morning_",
+    "boss": {
+     "prefix": "MB20_morning_",
+     "bpm": 146,
+     "gate": "The Stone Arbiter",
+     "motif": "arbiter"
+    },
+    "overtime": {
+     "file": "MO20_morning",
+     "bpm": 162
+    },
+    "shots": {
+     "intro": "MI20_morning",
+     "elite": "ML20_morning",
+     "fusion": "MF20_morning",
+     "victory": "MV20_morning",
+     "defeat": "MX20_morning",
+     "descent": "MD20_morning"
+    },
+    "ambience": "AM_STEPPE_MORNING"
+   },
+   "evening": {
+    "root": 50,
+    "mode": "major",
+    "scale": [
+     0,
+     2,
+     4,
+     5,
+     7,
+     9,
+     11
+    ],
+    "bpm": 132,
+    "stage": "MU20_evening_",
+    "boss": {
+     "prefix": "MB20_evening_",
+     "bpm": 161,
+     "gate": "The Seal Weaver",
+     "motif": "weaver"
+    },
+    "overtime": {
+     "file": "MO20_evening",
+     "bpm": 178
+    },
+    "shots": {
+     "intro": "MI20_evening",
+     "elite": "ML20_evening",
+     "fusion": "MF20_evening",
+     "victory": "MV20_evening",
+     "defeat": "MX20_evening",
+     "descent": "MD20_evening"
+    },
+    "ambience": "AM_STEPPE_EVENING"
+   },
+   "night": {
+    "root": 47,
+    "mode": "dorian",
+    "scale": [
+     0,
+     2,
+     3,
+     5,
+     7,
+     9,
+     10
+    ],
+    "bpm": 104,
+    "stage": "MU20_night_",
+    "boss": {
+     "prefix": "MB20_night_",
+     "bpm": 127,
+     "gate": "The Hollow King",
+     "motif": "king"
+    },
+    "overtime": {
+     "file": "MO20_night",
+     "bpm": 140
+    },
+    "shots": {
+     "intro": "MI20_night",
+     "elite": "ML20_night",
+     "fusion": "MF20_night",
+     "victory": "MV20_night",
+     "defeat": "MX20_night",
+     "descent": "MD20_night"
+    },
+    "ambience": "AM_STEPPE_NIGHT"
+   }
+  }
+ },
+ "storm": {
+  "code": "MU21",
+  "name": "Stormglass Flats",
+  "element": "lightning",
+  "grounds": [
+   "GLASS"
+  ],
+  "times": {
+   "morning": {
+    "root": 56,
+    "mode": "dorian",
+    "scale": [
+     0,
+     2,
+     3,
+     5,
+     7,
+     9,
+     10
+    ],
+    "bpm": 118,
+    "stage": "MU21_morning_",
+    "boss": {
+     "prefix": "MB21_morning_",
+     "bpm": 144,
+     "gate": "The Stone Arbiter",
+     "motif": "arbiter"
+    },
+    "overtime": {
+     "file": "MO21_morning",
+     "bpm": 159
+    },
+    "shots": {
+     "intro": "MI21_morning",
+     "elite": "ML21_morning",
+     "fusion": "MF21_morning",
+     "victory": "MV21_morning",
+     "defeat": "MX21_morning",
+     "descent": "MD21_morning"
+    },
+    "ambience": "AM_STORM_MORNING"
+   },
+   "evening": {
+    "root": 54,
+    "mode": "phryg",
+    "scale": [
+     0,
+     1,
+     4,
+     5,
+     7,
+     8,
+     10
+    ],
+    "bpm": 126,
+    "stage": "MU21_evening_",
+    "boss": {
+     "prefix": "MB21_evening_",
+     "bpm": 154,
+     "gate": "The Seal Weaver",
+     "motif": "weaver"
+    },
+    "overtime": {
+     "file": "MO21_evening",
+     "bpm": 170
+    },
+    "shots": {
+     "intro": "MI21_evening",
+     "elite": "ML21_evening",
+     "fusion": "MF21_evening",
+     "victory": "MV21_evening",
+     "defeat": "MX21_evening",
+     "descent": "MD21_evening"
+    },
+    "ambience": "AM_STORM_EVENING"
+   },
+   "night": {
+    "root": 51,
+    "mode": "hmin",
+    "scale": [
+     0,
+     2,
+     3,
+     5,
+     7,
+     8,
+     11
+    ],
+    "bpm": 108,
+    "stage": "MU21_night_",
+    "boss": {
+     "prefix": "MB21_night_",
+     "bpm": 132,
+     "gate": "The Hollow King",
+     "motif": "king"
+    },
+    "overtime": {
+     "file": "MO21_night",
+     "bpm": 146
+    },
+    "shots": {
+     "intro": "MI21_night",
+     "elite": "ML21_night",
+     "fusion": "MF21_night",
+     "victory": "MV21_night",
+     "defeat": "MX21_night",
+     "descent": "MD21_night"
+    },
+    "ambience": "AM_STORM_NIGHT"
+   }
+  }
+ },
+ "fen": {
+  "code": "MU22",
+  "name": "Sporefen",
+  "element": "poison",
+  "grounds": [
+   "MUD",
+   "WATER"
+  ],
+  "times": {
+   "morning": {
+    "root": 49,
+    "mode": "todi",
+    "scale": [
+     0,
+     1,
+     3,
+     6,
+     7,
+     8,
+     11
+    ],
+    "bpm": 78,
+    "stage": "MU22_morning_",
+    "boss": {
+     "prefix": "MB22_morning_",
+     "bpm": 95,
+     "gate": "The Stone Arbiter",
+     "motif": "arbiter"
+    },
+    "overtime": {
+     "file": "MO22_morning",
+     "bpm": 105
+    },
+    "shots": {
+     "intro": "MI22_morning",
+     "elite": "ML22_morning",
+     "fusion": "MF22_morning",
+     "victory": "MV22_morning",
+     "defeat": "MX22_morning",
+     "descent": "MD22_morning"
+    },
+    "ambience": "AM_FEN_MORNING"
+   },
+   "evening": {
+    "root": 47,
+    "mode": "phryg",
+    "scale": [
+     0,
+     1,
+     4,
+     5,
+     7,
+     8,
+     10
+    ],
+    "bpm": 86,
+    "stage": "MU22_evening_",
+    "boss": {
+     "prefix": "MB22_evening_",
+     "bpm": 105,
+     "gate": "The Seal Weaver",
+     "motif": "weaver"
+    },
+    "overtime": {
+     "file": "MO22_evening",
+     "bpm": 116
+    },
+    "shots": {
+     "intro": "MI22_evening",
+     "elite": "ML22_evening",
+     "fusion": "MF22_evening",
+     "victory": "MV22_evening",
+     "defeat": "MX22_evening",
+     "descent": "MD22_evening"
+    },
+    "ambience": "AM_FEN_EVENING"
+   },
+   "night": {
+    "root": 44,
+    "mode": "hmin",
+    "scale": [
+     0,
+     2,
+     3,
+     5,
+     7,
+     8,
+     11
+    ],
+    "bpm": 66,
+    "stage": "MU22_night_",
+    "boss": {
+     "prefix": "MB22_night_",
+     "bpm": 81,
+     "gate": "The Hollow King",
+     "motif": "king"
+    },
+    "overtime": {
+     "file": "MO22_night",
+     "bpm": 89
+    },
+    "shots": {
+     "intro": "MI22_night",
+     "elite": "ML22_night",
+     "fusion": "MF22_night",
+     "victory": "MV22_night",
+     "defeat": "MX22_night",
+     "descent": "MD22_night"
+    },
+    "ambience": "AM_FEN_NIGHT"
+   }
+  }
+ },
+ "dawn": {
+  "code": "MU23",
+  "name": "Dawn Causeway",
+  "element": "light",
+  "grounds": [
+   "MARBLE",
+   "WATER"
+  ],
+  "times": {
+   "morning": {
+    "root": 57,
+    "mode": "major",
+    "scale": [
+     0,
+     2,
+     4,
+     5,
+     7,
+     9,
+     11
+    ],
+    "bpm": 92,
+    "stage": "MU23_morning_",
+    "boss": {
+     "prefix": "MB23_morning_",
+     "bpm": 112,
+     "gate": "The Stone Arbiter",
+     "motif": "arbiter"
+    },
+    "overtime": {
+     "file": "MO23_morning",
+     "bpm": 124
+    },
+    "shots": {
+     "intro": "MI23_morning",
+     "elite": "ML23_morning",
+     "fusion": "MF23_morning",
+     "victory": "MV23_morning",
+     "defeat": "MX23_morning",
+     "descent": "MD23_morning"
+    },
+    "ambience": "AM_DAWN_MORNING"
+   },
+   "evening": {
+    "root": 55,
+    "mode": "lydian",
+    "scale": [
+     0,
+     2,
+     4,
+     6,
+     7,
+     9,
+     11
+    ],
+    "bpm": 100,
+    "stage": "MU23_evening_",
+    "boss": {
+     "prefix": "MB23_evening_",
+     "bpm": 122,
+     "gate": "The Seal Weaver",
+     "motif": "weaver"
+    },
+    "overtime": {
+     "file": "MO23_evening",
+     "bpm": 135
+    },
+    "shots": {
+     "intro": "MI23_evening",
+     "elite": "ML23_evening",
+     "fusion": "MF23_evening",
+     "victory": "MV23_evening",
+     "defeat": "MX23_evening",
+     "descent": "MD23_evening"
+    },
+    "ambience": "AM_DAWN_EVENING"
+   },
+   "night": {
+    "root": 52,
+    "mode": "major",
+    "scale": [
+     0,
+     2,
+     4,
+     5,
+     7,
+     9,
+     11
+    ],
+    "bpm": 80,
+    "stage": "MU23_night_",
+    "boss": {
+     "prefix": "MB23_night_",
+     "bpm": 98,
+     "gate": "The Hollow King",
+     "motif": "king"
+    },
+    "overtime": {
+     "file": "MO23_night",
+     "bpm": 108
+    },
+    "shots": {
+     "intro": "MI23_night",
+     "elite": "ML23_night",
+     "fusion": "MF23_night",
+     "victory": "MV23_night",
+     "defeat": "MX23_night",
+     "descent": "MD23_night"
+    },
+    "ambience": "AM_DAWN_NIGHT"
+   }
+  }
+ },
+ "vault": {
+  "code": "MU24",
+  "name": "Starless Vault",
+  "element": "dark",
+  "grounds": [
+   "STONE"
+  ],
+  "times": {
+   "morning": {
+    "root": 46,
+    "mode": "hmin",
+    "scale": [
+     0,
+     2,
+     3,
+     5,
+     7,
+     8,
+     11
+    ],
+    "bpm": 62,
+    "stage": "MU24_morning_",
+    "boss": {
+     "prefix": "MB24_morning_",
+     "bpm": 76,
+     "gate": "The Stone Arbiter",
+     "motif": "arbiter"
+    },
+    "overtime": {
+     "file": "MO24_morning",
+     "bpm": 84
+    },
+    "shots": {
+     "intro": "MI24_morning",
+     "elite": "ML24_morning",
+     "fusion": "MF24_morning",
+     "victory": "MV24_morning",
+     "defeat": "MX24_morning",
+     "descent": "MD24_morning"
+    },
+    "ambience": "AM_VAULT_MORNING"
+   },
+   "evening": {
+    "root": 44,
+    "mode": "phryg",
+    "scale": [
+     0,
+     1,
+     4,
+     5,
+     7,
+     8,
+     10
+    ],
+    "bpm": 68,
+    "stage": "MU24_evening_",
+    "boss": {
+     "prefix": "MB24_evening_",
+     "bpm": 83,
+     "gate": "The Seal Weaver",
+     "motif": "weaver"
+    },
+    "overtime": {
+     "file": "MO24_evening",
+     "bpm": 92
+    },
+    "shots": {
+     "intro": "MI24_evening",
+     "elite": "ML24_evening",
+     "fusion": "MF24_evening",
+     "victory": "MV24_evening",
+     "defeat": "MX24_evening",
+     "descent": "MD24_evening"
+    },
+    "ambience": "AM_VAULT_EVENING"
+   },
+   "night": {
+    "root": 41,
+    "mode": "minor",
+    "scale": [
+     0,
+     2,
+     3,
+     5,
+     7,
+     8,
+     10
+    ],
+    "bpm": 54,
+    "stage": "MU24_night_",
+    "boss": {
+     "prefix": "MB24_night_",
+     "bpm": 66,
+     "gate": "The Hollow King",
+     "motif": "king"
+    },
+    "overtime": {
+     "file": "MO24_night",
+     "bpm": 73
+    },
+    "shots": {
+     "intro": "MI24_night",
+     "elite": "ML24_night",
+     "fusion": "MF24_night",
+     "victory": "MV24_night",
+     "defeat": "MX24_night",
+     "descent": "MD24_night"
+    },
+    "ambience": "AM_VAULT_NIGHT"
+   }
+  }
+ }
+};
+export const MENUS = {
+ "title": {
+  "prefix": "MU01_menu_",
+  "root": 57,
+  "mode": "dorian",
+  "scale": [
+   0,
+   2,
+   3,
+   5,
+   7,
+   9,
+   10
+  ],
+  "bpm": 84
+ },
+ "select": {
+  "prefix": "MU02_menu_",
+  "root": 62,
+  "mode": "lydian",
+  "scale": [
+   0,
+   2,
+   4,
+   6,
+   7,
+   9,
+   11
+  ],
+  "bpm": 96
+ },
+ "shop": {
+  "prefix": "MU12_menu_",
+  "root": 55,
+  "mode": "major",
+  "scale": [
+   0,
+   2,
+   4,
+   5,
+   7,
+   9,
+   11
+  ],
+  "bpm": 92
+ },
+ "duel": {
+  "prefix": "MU25_duel_",
+  "root": 50,
+  "mode": "dorian",
+  "scale": [
+   0,
+   2,
+   3,
+   5,
+   7,
+   9,
+   10
+  ],
+  "bpm": 118
+ }
+};
+export const PITCHED = {"CH02_1": 72.0, "CH02_2": 76.0, "CH02_3": 80.0, "CH02_4": 84.0, "GR01_1": 72.0, "GR01_2": 74.0, "GR01_3": 76.0, "GR01_4": 78.0, "NW06": 81.0, "NW07": 88.0, "NW08": 88.0, "NW09": 76.0, "RD07_1": 76.0, "RD07_2": 78.0, "RD07_3": 80.0, "RD08": 79.0, "RD09_1": 71.99, "RD09_2": 75.0, "RD09_3": 78.0, "RD09_4": 81.0, "RD14": 86.0, "SF024_1": 88.0, "SF024_2": 89.0, "SF024_3": 90.0, "SF080_1": 71.99, "SF080_2": 73.99, "SF080_3": 76.0, "SF080_4": 79.0, "SF080_5": 81.0, "SF080_6": 84.01, "SF080_7": 86.0, "SF080_8": 88.01, "SF081_1": 84.01, "SF081_2": 86.01, "SF081_3": 88.01, "SF081_4": 90.01, "SF104": 76.0};          // base pitch (midi) of each musical effect file
+export const GEAR_STINGS = {"GU01": {"gear": 2, "hitSeconds": 0.9}, "GU02": {"gear": 3, "hitSeconds": 0.99}, "GU03": {"gear": 4, "hitSeconds": 1.08}, "GU04": {"gear": 5, "hitSeconds": 1.17}, "GU05": {"gear": "overdrive", "hitSeconds": 1.17}, "GD01": {"gear": "drop", "hitSeconds": 0.0}};         // GU01-GU05, GD01 with hitSeconds
+export const TIME_OF_STAGE = ['morning', 'evening', 'night'];
+export const STEMS = ['A', 'B1', 'B2', 'B3', 'C', 'D', 'E'];
+const GEAR_LIFT = [0, 0, 0.015, 0.03, 0.045, 0.06];   // index = gear 1..5
+const GEAR_FLOOR = [0, 0, 0, 0.5, 0.5, 1.0];          // pulse floor by gear (0 = slow, .5 = mid, 1 = fast)
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+
+export function contextFor(map, time) {
+  const m = CONTEXTS[map] || Object.values(CONTEXTS).find(c => c.code === map || c.name === map || c.element === map) || CONTEXTS.desert;
+  const t = m.times[time] || m.times.evening;
+  return { map: m, key: Object.keys(CONTEXTS).find(k => CONTEXTS[k] === m), time: m.times[time] ? time : 'evening', ...t };
+}
+export function contextForStage(map, stageIndex) { return contextFor(map, TIME_OF_STAGE[clamp(stageIndex | 0, 0, 2)]); }
+
+// speed 0..1 -> weights for the slow, mid and fast pulse (equal power, never more than two audible)
+export function pulseWeights(speed, gear = 1, overdrive = false) {
+  const s = overdrive ? 1 : Math.max(clamp(speed, 0, 1), GEAR_FLOOR[clamp(gear | 0, 1, 5)]);
+  const a = clamp(s * 2, 0, 1), b = clamp(s * 2 - 1, 0, 1);
+  return s < 0.5 ? [Math.cos(a * Math.PI / 2), Math.sin(a * Math.PI / 2), 0] : [0, Math.cos(b * Math.PI / 2), Math.sin(b * Math.PI / 2)];
+}
+// one tempo for all music files: modifiers and speed lift it a little, gear sets a floor, overdrive goes furthest
+export function tempoRate({ speed = 0, mods = 0, gear = 1, overdrive = false } = {}) {
+  if (overdrive) return 1.09;
+  return 1 + Math.max(0.06 * clamp(speed, 0, 1) * Math.min(mods, 3) / 3, GEAR_LIFT[clamp(gear | 0, 1, 5)]);
+}
+// what is built (mods) decides how many layers; how well you ride (gear) can only add
+export function layerGains({ mods = 0, gear = 1, overdrive = false } = {}) {
+  const pulse = mods >= 1 || gear >= 2 ? 1 : 0;
+  return { A: 1, pulse, C: mods >= 1 || gear >= 3 ? 1 : 0, D: mods >= 2 || gear >= 4 ? 1 : 0, E: mods >= 3 || gear >= 5 || overdrive ? 1 : 0 };
+}
+
+// The whole music answer for this moment. scene: 'stage' | 'boss' (timed boss) | 'gate' (gate boss) | 'overtime' | 'duel' | 'title' | 'select' | 'shop'
+export function plan(st) {
+  const { scene = 'stage', ctx, mods = 0, speed = 0, gear = 1, overdrive = false, bossHp = 1, menuLevel = 0 } = st;
+  const files = [];
+  if (scene === 'title' || scene === 'select' || scene === 'shop') {      // menuLevel: 0 idle, 1 hover, 2 chosen, 3 confirm or reveal
+    const M = MENUS[scene], L = clamp(menuLevel | 0, 0, 3);
+    const g = { A: 1, B1: L === 0 ? 1 : 0, B2: L >= 1 ? 1 : 0, B3: 0, C: L >= 1 ? 1 : 0, D: L >= 2 ? 1 : 0, E: L >= 3 ? 1 : 0 };
+    for (const s of STEMS) files.push({ file: M.prefix + s, gain: g[s] });
+    return { set: scene, files, rate: 1, bpm: M.bpm, key: M };
+  }
+  if (scene === 'duel') {
+    const M = MENUS.duel, lg = layerGains({ mods, gear, overdrive }), pw = pulseWeights(speed, gear, overdrive);
+    const g = { A: 1, B1: lg.pulse * pw[0], B2: lg.pulse * pw[1], B3: lg.pulse * pw[2], C: lg.C, D: lg.D, E: lg.E };
+    for (const s of STEMS) files.push({ file: M.prefix + s, gain: g[s] });
+    return { set: 'duel', files, rate: tempoRate({ speed, mods, gear, overdrive }), bpm: M.bpm, key: M };
+  }
+  if (scene === 'boss' || scene === 'gate') {
+    const low = bossHp < 0.3;
+    const g = { A: 1, B: 1, C: scene === 'gate' ? 1 : 0, E: low || overdrive ? 1 : 0 };
+    for (const s of ['A', 'B', 'C', 'E']) files.push({ file: ctx.boss.prefix + s, gain: g[s] });
+    return { set: 'boss:' + ctx.boss.prefix, files, rate: 1 + GEAR_LIFT[clamp(gear | 0, 1, 5)] / 2, bpm: ctx.boss.bpm, key: ctx };
+  }
+  if (scene === 'overtime') {
+    files.push({ file: ctx.overtime.file, gain: 1 });
+    return { set: 'overtime:' + ctx.overtime.file, files, rate: overdrive ? 1.06 : 1, bpm: ctx.overtime.bpm, key: ctx };
+  }
+  const lg = layerGains({ mods, gear, overdrive }), pw = pulseWeights(speed, gear, overdrive);
+  const g = { A: 1, B1: lg.pulse * pw[0], B2: lg.pulse * pw[1], B3: lg.pulse * pw[2], C: lg.C, D: lg.D, E: lg.E };
+  for (const s of STEMS) files.push({ file: ctx.stage + s, gain: g[s] });
+  files.push({ file: ctx.ambience, gain: 1, ambience: true });      // ambience has no tempo; play at -34 dB under the music
+  return { set: 'stage:' + ctx.stage, files, rate: tempoRate({ speed, mods, gear, overdrive }), bpm: ctx.bpm, key: ctx };
+}
+// fades: layers in over 1 bar, out over 2 bars, pulse cross-fades over 1 bar; change targets only on a bar line
+export const FADE_BARS = { in: 1, out: 2, pulse: 1, setChange: 1 };
+
+// ---- the clock. startTime = audio time the current set started (its downbeat). rate = current playbackRate.
+export function beatSec(bpm, rate = 1) { return 60 / bpm / rate; }
+export function nextBeat(now, startTime, bpm, rate = 1) { const b = beatSec(bpm, rate); return startTime + Math.ceil((now - startTime) / b - 1e-6) * b; }
+export function nextBar(now, startTime, bpm, rate = 1, beats = 4) { const b = beatSec(bpm, rate) * beats; return startTime + Math.ceil((now - startTime) / b - 1e-6) * b; }
+export function beatPhase(now, startTime, bpm, rate = 1) { const x = (now - startTime) / beatSec(bpm, rate); return x - Math.floor(x); }   // 0..1, for the world to pulse
+
+// ---- stings. Each returns { file, at(now, clock) } where clock = { startTime, bpm, rate }; at() gives the start time so its hit lands on the grid.
+export function sting(event, ctx, arg) {
+  const land = (hit, grid) => (now, c) => {
+    const t = grid === 'bar' ? nextBar(now + hit, c.startTime, c.bpm, c.rate) : grid === 'beat' ? nextBeat(now + hit, c.startTime, c.bpm, c.rate) : now + hit;
+    return t - hit;
+  };
+  switch (event) {
+    case 'gearUp': { const f = ['', '', 'GU01', 'GU02', 'GU03', 'GU04'][clamp(arg | 0, 2, 5)]; return { file: f, at: land(GEAR_STINGS[f].hitSeconds, 'bar') }; }
+    case 'overdrive': return { file: 'GU05', at: land(GEAR_STINGS.GU05.hitSeconds, 'bar') };
+    case 'gearDrop': return { file: 'GD01', at: land(0, 'beat') };
+    case 'fusion': return { file: ctx.shots.fusion, at: land(8 * 60 / ctx.bpm, 'bar') };   // the drop lands on a downbeat
+    case 'elite': return { file: ctx.shots.elite, at: land(0, 'beat') };
+    case 'gateBoss': return { file: ctx.shots.intro, at: land(0, 'bar'), thenSet: 'gate', thenAfter: 16 * 60 / ctx.boss.bpm };   // 4 bars, then the gate boss set starts exactly at its end
+    case 'victory': return { file: ctx.shots.victory, at: land(0, 'beat'), musicOut: 1 };   // fade the set out over 1 beat
+    case 'defeat': return { file: ctx.shots.defeat, at: land(0, 'now'), musicOut: 0.5 };
+    case 'descent': return { file: ctx.shots.descent, at: land(0, 'now') };
+    default: return null;
+  }
+}
+
+// ---- musical effects follow the key. Shift the cue by the smallest move that lands it on a note of the current scale,
+// keeping the ladder's shape (all takes of one cue move by the same base shift, then each note snaps to the scale).
+export function pitchRate(file, key) {
+  const base = PITCHED[file]; if (base == null || !key) return 1;
+  const fam = file.replace(/_\d+$/, ''), first = PITCHED[fam + '_1'] ?? base;
+  let shift = ((key.root - Math.round(first)) % 12 + 12) % 12; if (shift > 6) shift -= 12;   // move the family so its first note is the tonic
+  const target = Math.round(base) + shift, pcs = key.scale.map(s => (key.root + s) % 12);
+  let best = target, bd = 99;
+  for (let d = -2; d <= 2; d++) { const pc = ((target + d) % 12 + 12) % 12; if (pcs.includes(pc) && Math.abs(d) < bd) { bd = Math.abs(d); best = target + d; } }
+  return Math.pow(2, (best - base) / 12);
+}
+// For effects that do not pitch: quantise their start to the beat when they arrive within 60 ms of it (kills, level up, slams).
+export function snapToBeat(now, clock, windowSec = 0.06) {
+  const t = nextBeat(now, clock.startTime, clock.bpm, clock.rate); return t - now <= windowSec ? t : now;
+}

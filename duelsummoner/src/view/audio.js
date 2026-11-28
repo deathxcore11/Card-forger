@@ -1,8 +1,9 @@
 // The sound engine (the 28 Nov pack: assets/sound/sound-1127/, kept out of git like the models). Web Audio, view only.
 // Buses as in the pack's wiring.md and mix.json: music, sfx (with a compressor), pickup, ui, ambience and riding, each under the master; Settings > Sound sliders set them.
 // Every cue follows mix.json (its bus, priority, voice cap and minimum gap); repeats drift +-6% in pitch; a danger cue ducks the music 4 dB. Buffers load on first use, so a cue the
-// game never plays costs nothing. Music: the map's bed for the time of day, layers A to E started together on one clock, faded in by tier. Without the pack every call is silent.
+// game never plays costs nothing. Music: the map's stems for the time of day, chosen by the pack's music-context.js from the run's modifier level, speed and Flow gear. Without the pack every call is silent.
 const BASE = 'assets/sound/sound-1127/';
+import { plan, contextFor } from './music-context.js';
 const BUSES = ['music', 'sfx', 'pickup', 'ui', 'ambience', 'riding'];
 const SLIDER = { music: 'volMusic', sfx: 'volBattle', pickup: 'volRewards', ui: 'volInterface', ambience: 'volWorld', riding: 'volBattle' };
 const db = d => Math.pow(10, d / 20);
@@ -54,18 +55,31 @@ export function play(code, o) {
   audio.costMs += performance.now() - t0; return true;
 }
 function duck(dB, a, r) { const g = audio.duck.gain, n = audio.ctx.currentTime; g.cancelScheduledValues(n); g.setTargetAtTime(db(-dB), n, a / 3); g.setTargetAtTime(1, n + 0.3, r / 3); }
-// a looped bed: layers started together on one clock. code: e.g. 'MU03', time: 'morning'; layers fade by tier (A always, B tier 1, C tier 2, D danger or boss, E climax)
-export async function setMusic(code, time) {
-  if (!audio.ctx) return; const key = code + '_' + time; if (audio.music && audio.music.key === key) return; stopMusic();
-  const M = audio.music = { key, layers: {} }, files = ['A', 'B', 'C', 'D', 'E'].map(l => key + '_' + l), bufs = await Promise.all(files.map(f => load(f)));
-  if (audio.music !== M) return; const at = audio.ctx.currentTime + 0.1; M.t0 = at;
-  files.forEach((f, i) => { const b = bufs[i]; if (!b) return; const s = audio.ctx.createBufferSource(), g = audio.ctx.createGain(); s.buffer = b; s.loop = true; g.gain.value = i === 0 ? 1 : 0; s.connect(g); g.connect(audio.bus.music); s.start(at); M.layers['ABCDE'[i]] = { s, g }; });
+// ---- the music (the sound pack's music-context.js decides, this plays it). plan() gives a set of files with a gain each, one tempo and a bpm. A new set: every file starts together, on the
+// playing set's next bar line, and the old set fades out over two bars. The same set: gains and tempo move only on bar lines, so a layer never comes in off the beat.
+// st: { scene: 'stage' | 'boss' | 'gate' | 'overtime', map (key or code, e.g. 'MU03'), time, mods 0..4, speed 0..1, gear 1..5, overdrive, bossHp 0..1 }
+const BAD_SETS = new Set();
+export function musicPlan(st) {
+  if (!audio.ctx) return; const C = contextFor(st.map, st.time); let P = plan({ ...st, ctx: C }); if (BAD_SETS.has(P.set)) P = plan({ ...st, scene: 'stage', ctx: C });       // a set whose files are not in this build: the stage music carries on
+  const now = audio.ctx.currentTime, M = audio.music;
+  if (!M || M.set !== P.set) { if (audio.musicWant !== P.set) { audio.musicWant = P.set; startSet(P); } return; }
+  while (now >= M.barAt - 0.06) { const at = Math.max(now, M.barAt), bar = 240 / M.bpm / P.rate;       // the bar line: this bar's targets, and the tempo for the bar that starts here
+    for (const f of P.files) { const L = M.layers[f.file]; if (!L || L.want === f.gain) continue; L.g.gain.setTargetAtTime(f.gain, at, bar * (f.gain > L.want ? 0.3 : 0.6)); L.want = f.gain; }
+    if (P.rate !== M.rate) { for (const k in M.layers) M.layers[k].s.playbackRate.setValueAtTime(P.rate, at); M.rate = P.rate; }
+    M.lastBar = M.barAt; M.barAt += bar; }
 }
-// the beat clock of the playing bed (beats.json: bpm and first downbeat), for everything that moves with the music; with no music yet it runs at 100 bpm so the look never freezes.
+async function startSet(P) {
+  const files = P.files.filter(f => !f.ambience), bufs = await Promise.all(files.map(f => load(f.file))); if (audio.musicWant !== P.set) return;
+  if (!bufs.some(Boolean)) { BAD_SETS.add(P.set); audio.musicWant = null; return; }
+  const old = audio.music, now = audio.ctx.currentTime, at = old && old.barAt - now < 4 ? Math.max(now + 0.05, old.barAt) : now + 0.1, M = { key: P.set, set: P.set, layers: {}, bpm: P.bpm, rate: P.rate, t0: at, lastBar: at, barAt: at + 240 / P.bpm / P.rate };
+  files.forEach((f, i) => { const b = bufs[i]; if (!b) return; const s = audio.ctx.createBufferSource(), g = audio.ctx.createGain(); s.buffer = b; s.loop = true; s.playbackRate.value = P.rate; g.gain.value = 0; g.gain.setTargetAtTime(f.gain, at, 0.4); s.connect(g); g.connect(audio.bus.music); s.start(at); M.layers[f.file] = { s, g, want: f.gain }; });
+  if (old) { const out = 2 * 240 / old.bpm / old.rate; for (const k in old.layers) { const L = old.layers[k]; L.g.gain.setTargetAtTime(0, at, out / 3); try { L.s.stop(at + out * 1.5); } catch (e) { /* stopped */ } } }
+  audio.music = M;
+}
+// the beat clock of the playing music, for everything that moves with it; with no music yet it runs at 100 bpm so the look never freezes.
 // ph: 0..1 through the beat, pulse: 1 on the beat falling to 0, bar: which beat of four
-export function beat() { const M = audio.music; let t = performance.now() / 1000, bpm = 100; if (M && audio.ctx && M.t0 !== undefined) { const B = audio.beats[M.key + '_A'] || audio.beats[M.key]; bpm = (B && B.bpm) || 100; t = audio.ctx.currentTime - M.t0 - ((B && B.firstDownbeat) || 0); } if (bpm < 80) bpm *= 2; const b = t * bpm / 60, ph = ((b % 1) + 1) % 1; return { ph, pulse: Math.exp(-ph * 4.5), bar: ((Math.floor(b) % 4) + 4) % 4, bpm }; }
-export function stopMusic() { const M = audio.music; if (!M) return; for (const k in M.layers) { try { M.layers[k].s.stop(); } catch (e) { /* stopped */ } } audio.music = null; }
-export function musicTier(t, danger) { const M = audio.music; if (!M || !audio.ctx) return; const n = audio.ctx.currentTime; const want = { A: 1, B: t >= 1 ? 1 : 0, C: t >= 2 ? 1 : 0, D: danger ? 1 : 0, E: t >= 4 ? 1 : 0 }; for (const k in M.layers) M.layers[k].g.gain.setTargetAtTime(want[k], n, 0.8); }
+export function beat() { const M = audio.music; let b = performance.now() / 1000 * 100 / 60, bpm = 100; if (M && audio.ctx) { bpm = M.bpm * M.rate; b = Math.max(0, audio.ctx.currentTime - M.lastBar) * bpm / 60; } const ph = ((b % 1) + 1) % 1; return { ph, pulse: Math.exp(-ph * 4.5), bar: ((Math.floor(b) % 4) + 4) % 4, bpm }; }
+export function stopMusic() { const M = audio.music; audio.musicWant = null; if (!M) return; for (const k in M.layers) { try { M.layers[k].s.stop(); } catch (e) { /* stopped */ } } audio.music = null; }
 export async function setAmbience(code) { if (!audio.ctx) return; if (audio.amb && audio.amb.code === code) return; if (audio.amb) { try { audio.amb.s.stop(); } catch (e) { /* stopped */ } } const b = await load(code); if (!b) return; const s = audio.ctx.createBufferSource(); s.buffer = b; s.loop = true; s.connect(audio.bus.ambience); s.start(); audio.amb = { code, s }; }
 // the card's carve hiss: three speed loops of the surface played together, gains by speed s (0..1) as in wiring.md; spray on a hard carve; a launch fades it all
 export async function carve(surface, s, spray, air) {
