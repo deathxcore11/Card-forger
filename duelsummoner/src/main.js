@@ -3,7 +3,7 @@ import { loadMapModels, blockMerged as blockMergedM, BLOCKS as BLOCKS_M } from '
 import { setDressKit, setDressPalette, setParkKit } from './view/openDressing.js';
 import { setEnemyModels, setBossModel } from './view/actors.js';
 import { THEMES as THEMES_ALL, GYM_KIT } from './data/themes.js';
-import { audio, initAudio, setVolumes, play, musicPlan, setAmbience, carve, stopCarve, preload, beat } from './view/audio.js';
+import { audio, initAudio, setVolumes, play, musicPlan, musicSting, setAmbience, carve, stopCarve, preload, beat } from './view/audio.js';
 import { cardDef } from './sim/field.js';
 import { EL as JEL } from './view/juice.js';
 import { themeFor } from './data/themes.js';
@@ -269,6 +269,7 @@ function begin(mode, sel) {       // a short loading card first: the stage is dr
 }
 // the Fusion show: the world holds for a moment while the new summon's name and its two parents cross the screen (violet is the Fusion colour; no full-screen flash)
 function fuseShow(id) {
+  musicSting('fusion');
   const el = $('fuseShow'); if (!el) return; const D = cardDef(id) || {}, pr = (D.from || []).map(x => (cardDef(x) || {}).name || x);
   el.innerHTML = '<i></i><small>FUSION</small><b>' + (D.name || 'Fusion') + '</b>' + (pr.length === 2 ? '<span>' + pr[0] + ' <em>+</em> ' + pr[1] + '</span>' : '');
   el.classList.remove('fu'); void el.offsetWidth; el.classList.add('fu'); clearTimeout(fuseShow.t); fuseShow.t = setTimeout(() => el.classList.remove('fu'), 1900);
@@ -403,7 +404,7 @@ function results() {
   let info = { record: { bestTime: 0 }, newBest: false };
   let unlocked = [];
   if (!ended) {                                                          // saved once per run
-    ended = true; const chips = Math.floor(game.starChips() * (DIFF_CHIPS[game.difficulty] || 1));         // Star Chips scale with difficulty (separate from the score multiplier)
+    ended = true; musicSting(game.player && game.player.hp > 0 ? 'victory' : 'defeat'); const chips = Math.floor(game.starChips() * (DIFF_CHIPS[game.difficulty] || 1));         // Star Chips scale with difficulty (separate from the score multiplier)
     info = recordRun(host, save, duelist, { time: game.t, kills: game.kills, level: game.level, bossKilled: game.bossKilled, chips });
     const report = game.results({ runId: 'ds-' + game.seed + '-' + save.runs }); unlocked = applyRun(save.meta, report); lastNewSummons = report.newSummons || []; freshSeals = (report.newSeals || []).slice(); for (const q of unlocked) if (q.reward && q.reward.chips) save.starChips += q.reward.chips; writeSave(host, save);
     // the verifiable replay (seed, difficulty, mode, build, the run-length input tape and the final state hash) rides along with the report
@@ -455,7 +456,7 @@ function onEvent(type, a, b, c, data) {
   if (type === 'bosscard') { const el = $('bosscard'); if (el) { el.textContent = data; el.classList.add('on'); document.body.classList.add('cardon'); clearTimeout(el._t); el._t = setTimeout(() => { el.classList.remove('on'); document.body.classList.remove('cardon'); }, 2500); } }       // the stage boss's name, in the top third, 2.5 s
   else if (type === 'bannerdrop') dropBanner(data);
   else if (type === 'banked') { rideBanked(data); schoolDid('banked'); }
-  else if (type === 'flowup') showBanner('FLOW x' + data);
+  else if (type === 'flowup') { showBanner('FLOW x' + data); if (data >= 2) musicSting('gearUp', data); }
   else if (type === 'sealcrack') { sealToast.crack(); fx.ring(ip.x, ip.y + 1.2, ip.z, 2.4, 0xb8913f, 0.5); fx.burst(ip.x, ip.y + 1.4, ip.z, 14, 0xd8b86a, 2.6, 3.5, 0.16, 0.6, 5); tone(196, 0.25, 0.05, 'triangle'); }       // a feat broke an Oath seal: the Oath itself is named on the results screen
   else if (type === 'banner') { if (/^This chest costs/.test(data)) tagPulse = performance.now() + 900; else showBanner(keyWords(data, inputMode())); }       // a refused chest pulses its price tag instead of a banner
   else if (type === 'offer') { drawHud(game, true); setMode('offer'); showOffer(game, menu); if (game.mode !== 'classic' && (game.stage || 0) < 2) setTimeout(() => prewarmStage(game.seed, (game.stage || 0) + 1), 60); }       // the next stage is drawn while the player reads the offer
@@ -463,7 +464,7 @@ function onEvent(type, a, b, c, data) {
   else if (type === 'hit') { actors.hitAt(b, c, data); juice.hit(b, heightAt(b, c) + 0.9, c, data >> 1, data & 1); const near = (b - ip.x) * (b - ip.x) + (c - ip.z) * (c - ip.z) < 2.6; fx.number(b, near ? ip.y + 3 : Math.min(heightAt(b, c), 40) + 1.7, c, a, data); }       // a number never sits on the duelist: from an enemy beside him it floats above his head       // at the target's own height, not a fixed 1.7 m
   else if (type === 'relic') { fx.ring(a, game.p.y + 0.3, b, 30, 0xffffff, 0.7); fx.ring(a, game.p.y + 0.3, b, 14, 0xffe08a, 0.5); fx.burst(a, game.p.y + 1.2, b, 40, 0xffe08a, 8, 6, 0.3, 0.8, 5); fx.moment('relic', 'B', { shake: 0.35 }); }
   else if (type === 'block') { fx.burst(data.x, data.y, data.z, 5, 0xc8d0e0, 2.6, 1.5, 0.1, 0.22, 8); fx.ring(data.x, data.y, data.z, 0.7, 0xc8d0e0, 0.18); if (performance.now() - lastBlockTick > 90) { lastBlockTick = performance.now(); tone(150, 0.06, 0.05, 'square'); } }      // the Warden's shield took a hit: a small grey spark and a dull tick, nothing else
-  else if (type === 'ace') { fx.ring(a, b, c, 4, 0xffd23f, 0.5); fx.moment('ace', 'C'); showBanner('An Ace approaches'); }
+  else if (type === 'ace') { musicSting('elite'); fx.ring(a, b, c, 4, 0xffd23f, 0.5); fx.moment('ace', 'C'); showBanner('An Ace approaches'); }
   else if (type === 'trophy') { fx.ring(a, b, c, 4.5, 0xffe9a0, 0.6); fx.burst(a, b + 1, c, 24, 0xffe9a0, 3, 6, 0.25, 0.9, 6); fx.moment('trophy', 'C'); }
   else if (type === 'kill') { const KB = game.big ? 1.7 : 1; juice.kill(b, groundY(b, c) + 0.5, c, KCOL[a] || 0xc8a070); fx.burst(b, groundY(b, c) + 0.9, c, 4, KCOL[a] || 0xaaaaaa, 3.5 * KB, 4, 0.2, 0.35, 22); /* (fewer, smaller, quicker-falling kill bits: the floating grey squares in the owner's shot) */ if (KB > 1) fx.ring(b, groundY(b, c) + 0.3, c, 1.6, KCOL[a] || 0xaaaaaa, 0.22); if (!actors.corpse(a, b, c)) { actors.pop(a, b, c, ip.x, ip.z); fx.burst(b, groundY(b, c) + 0.3, c, 5, 0xd8c08a, 2.2, 1.2, 0.25, 0.35, 6); } }       // a quick pop, then sand puffs; the XP gem is already dropped by the sim at the same spot
   else if (type === 'lootdrop') { const y = heightAt(a, b); fx.ring(a, y + 0.2, b, 5, 0xffd56a, 0.8); fx.burst(a, y + 1.2, b, 26, 0xffe9a8, 7); }       // a drop lands: a gold ring and a burst where it fell (its beam and its mini-map pin stay until it is taken)
@@ -485,7 +486,7 @@ function onEvent(type, a, b, c, data) {
   else if (type === 'smash') { smashProp(b, c); groundLife.flatten(b, c, 3.2); const y = groundY(b, c), G0 = curTheme && curTheme.id !== 'desert' && curTheme.ground, cols = a === 3 ? [0xd6b98a, 0x8a5a3a, 0xc9a24a] : G0 ? [G0.tintA, G0.lee, G0.lit] : [0x8f8372, 0x6a4a30, 0xe6dcc4];       /* a broken prop throws blocks in its own map's colours */ for (const h of cols) juice.debris(b, y + 0.4, c, 7, h, 7, 0.44); juice.ring(b, y + 0.12, c, 2.8, null, 0xe8d8b0, 0.4); juice.flash(b, y + 1, c, 0xfff0d0, 3.2, 0.16); if ((b - ip.x) * (b - ip.x) + (c - ip.z) * (c - ip.z) < 200) fx.shake(0.1); }       // a prop smashed: it leaves the map in a burst of its own blocks, a dust ring and a kick
   else if (type === 'chip') { const y = groundY(a, b), G0 = curTheme && curTheme.id !== 'desert' && curTheme.ground, big = (c || 5) >= 4; juice.debris(a, y + 0.6, b, big ? 5 : 3, G0 ? G0.lee : 0x8f8372, 5, 0.26); juice.debris(a, y + 0.6, b, big ? 3 : 2, G0 ? G0.lit : 0xd9b872, 4, 0.2); juice.flash(a, y + 0.9, b, 0xfff0d0, big ? 2.4 : 1.4, 0.14); if (big) juice.ring(a, y + 0.12, b, 1.6, null, G0 ? G0.lit : 0xe8d8b0, 0.25); }       // something hit rock or a prop: chips in the map's own stone colours
   else if (type === 'knock') { actors.throwEnemy(a, b, c); fx.shake(0.08); }       // a small enemy ridden through: thrown up and away in an arc       // a small enemy ridden through: thrown up and away
-  else if (type === 'bail') { fx.shake(0.22); fx.burst(a, groundY(a, b) + 0.3, b, 16, 0xd9b872, 3, 2, 0.3, 0.6, 6); }
+  else if (type === 'bail') { musicSting('gearDrop'); fx.shake(0.22); fx.burst(a, groundY(a, b) + 0.3, b, 16, 0xd9b872, 3, 2, 0.3, 0.6, 6); }
   else if (type === 'ollie') { schoolDid('ollie'); fx.burst(ip.x, ip.y + 0.1, ip.z, 10, 0xe2c48a, 2.4, 1.6, 0.24, 0.45, 6); }
   else if (type === 'ride') { if (a) { fx.burst(ip.x, ip.y + 0.2, ip.z, 14, 0xffe08a, 2.6, 2, 0.22, 0.5, 6); } }
   else if (type === 'crest') { const y0 = groundY(a, b); fx.burst(a, y0 + 0.2, b, 16, 0xe8c890, 3.5, 3, 0.3, 0.6, 7); }       // sand thrown off a crest
@@ -505,7 +506,7 @@ function onEvent(type, a, b, c, data) {
   else if (type === 'doorrise') { rumble.t = 3; rumble.x = a; rumble.z = b; rumble.acc = 0; }
   if (type === 'doorrise') { const y0 = Math.min(heightAt(a, b), 40); fx.moment('gatewake', 'A', { shake: 0.45 }); for (let k = 0; k < 4; k++) fx.burst(a + (k - 1.5) * 3, y0 + 0.5, b, 18, 0xd9b872, 3, 3, 0.3, 1.4, 8); fx.ring(a, y0 + 0.3, b, 10, 0xd9b872, 1.4); }       // sand and a low tremor: no beam, no light
   else if (type === 'gatewake') { fx.moment('gatewake', 'A', { shake: 0.5 }); fx.beam(game.map.gate.x, 4, game.map.gate.z, 0xffe9a0, 6); fx.ring(game.map.gate.x, 4, game.map.gate.z, 8, 0xffe9a0, 1); }
-  else if (type === 'descent') { fx.moment('descent', 'A', { flash: 1, shake: 0.4 }); }
+  else if (type === 'descent') { musicSting('descent'); fx.moment('descent', 'A', { flash: 1, shake: 0.4 }); }
   else if (type === 'stage') { fx.dir.newStage(); fx.moment('stage', 'A', { flash: 0.8 }); }
   else if (type === 'gatedown') { fx.moment('gatedown', 'A', { flash: 0.6, shake: 0.6 }); }
   else if (type === 'bossphase') { fx.moment('bossphase', 'A', { hitstop: 0.06, shake: 0.7, flash: 0.3 }); fx.ring(ip.x, ip.y, ip.z, 8, 0xe8b84a, 0.7); }
