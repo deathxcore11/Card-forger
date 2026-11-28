@@ -93,6 +93,8 @@ import { Ambient } from './view/ambient.js';
 import { nearestProp } from './sim/world.js';
 import { DIFFICULTY } from './data/stages.js';
 import { KIND_LIST } from './data/enemies.js';
+// one UI scale for every menu and offer screen: the layout is designed for about 1440 x 820 and zoomed up as a whole on bigger screens (never down: phones and foldables keep their own layout)
+{ const fitZ = () => { const z = Math.max(1, Math.min(1.8, window.innerWidth / 1440, window.innerHeight / 820)); document.documentElement.style.setProperty('--z', z.toFixed(3)); }; fitZ(); window.addEventListener('resize', fitZ); }
 
 const T = window.THREE, $ = id => document.getElementById(id);
 const canvas = $('view');
@@ -404,7 +406,7 @@ function results() {
   let info = { record: { bestTime: 0 }, newBest: false };
   let unlocked = [];
   if (!ended) {                                                          // saved once per run
-    ended = true; musicSting(game.player && game.player.hp > 0 ? 'victory' : 'defeat'); const chips = Math.floor(game.starChips() * (DIFF_CHIPS[game.difficulty] || 1));         // Star Chips scale with difficulty (separate from the score multiplier)
+    ended = true; if (game.won) musicSting('victory'); else if (game.p.hp <= 0) musicSting('defeat');       // a quit or restart plays no sting const chips = Math.floor(game.starChips() * (DIFF_CHIPS[game.difficulty] || 1));         // Star Chips scale with difficulty (separate from the score multiplier)
     info = recordRun(host, save, duelist, { time: game.t, kills: game.kills, level: game.level, bossKilled: game.bossKilled, chips });
     const report = game.results({ runId: 'ds-' + game.seed + '-' + save.runs }); unlocked = applyRun(save.meta, report); lastNewSummons = report.newSummons || []; freshSeals = (report.newSeals || []).slice(); for (const q of unlocked) if (q.reward && q.reward.chips) save.starChips += q.reward.chips; writeSave(host, save);
     // the verifiable replay (seed, difficulty, mode, build, the run-length input tape and the final state hash) rides along with the report

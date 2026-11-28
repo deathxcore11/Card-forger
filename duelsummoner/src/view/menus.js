@@ -16,6 +16,9 @@ import { startBakedPreview } from './portraits.js';
 import { BASICS, FAMILIES } from '../data/roster.js';
 import { summonMeta, summonOwned, nearestSummons, gameId } from '../core/summonUnlocks.js';
 import { thumbInto, HAND_BODY } from './thumbs.js';
+import { showcaseInto } from './showcase.js';
+const DUELIST_MODELS = new Set(['kael', 'mira', 'vesh', 'oren', 'tessa', 'juno', 'corvin', 'pell', 'ilse', 'rook', 'saba', 'brann']);       // duelists with a block model (the rest show their portrait)
+const artOf = (kind, id) => kind === 'item' ? (ITEMS[id] && ITEMS[id].v2 ? 'it-' + id : '') : kind === 'regalia' ? 'rg-' + id : kind === 'card' && (SPELLS[id] || TRAPS[id] || ONE_SHOTS[id]) ? 'cd-' + id : kind === 'duelist' && DUELIST_MODELS.has(id) ? id : '';
 
 // element colours of the Bestiary cards (violet is the Fusion colour and is used for Fusions only)
 const EL_COL = { fire: '#ff8a4c', lightning: '#ffe14a', ice: '#7fd8ff', light: '#fff2b8', dark: '#8f9bff', earth: '#d9b06a', poison: '#9be35a', wind: '#9ff0d0', fusion: '#b26bff' };
@@ -39,7 +42,7 @@ const STAT_LABEL = { reach: 'Reach', burnDps: 'Burn', burnDur: 'Burn', markDur: 
 export function initMenus(env) {
   const save = env.save, meta = () => save.meta, portraits = env.portraits || {};
   const sel = { duelist: 'kael', map: MAPS[0].id, difficulty: save.settings.difficulty || 'medium', oaths: [] };
-  let preview = null, oathPanel = false, questTab = 'General', libTab = 'Monsters', hideDone = false, note = '', lastKey = '', libSel = '', libEl = '';
+  let preview = null, oathPanel = false, questTab = 'General', libTab = 'Monsters', hideDone = false, note = '', lastKey = '', libSel = '', libEl = '', libForm = '';
   const stopPreview = () => { if (preview) { preview.stop(); preview = null; } };
   const persist = () => env.persist();
   const root = () => $('menuBody');
@@ -126,10 +129,10 @@ export function initMenus(env) {
   // ---------- Card Library ----------
   function libEntries(tab) {
     const mt = meta(), out = [];
-    if (tab === 'Duelists') for (const id of DUELIST_ORDER) out.push({ id, kind: 'duelist', name: DUELIST_INFO[id].name + ', ' + DUELIST_INFO[id].title, open: mt.duelists.includes(id), text: DUELIST_INFO[id].passive, useful: [], toggle: false });
+    if (tab === 'Duelists') for (const id of DUELIST_ORDER) out.push({ id, kind: 'duelist', name: DUELIST_INFO[id].name, sub: DUELIST_INFO[id].title, open: mt.duelists.includes(id), text: DUELIST_INFO[id].passive, useful: [], toggle: false });
     else if (tab === 'Monsters') for (const id of Object.keys(MONSTERS).concat(Object.keys(FUSIONS))) { const D = MONSTERS[id] || FUSIONS[id], fus = !!FUSIONS[id]; out.push({ id, kind: 'card', name: D.name, open: fus || mt.unlockedCards.includes(id), text: D.text, useful: USEFUL_BY_ATTACK[D.attack.kind].concat((D.elements || []).map(e => USEFUL_BY_ELEMENT[e])), toggle: !fus }); }
-    else if (tab === 'Spells/Traps') for (const [set, label] of [[SPELLS, 'Spell'], [TRAPS, 'Trap'], [ONE_SHOTS, 'Spell (acts once)']]) for (const id of Object.keys(set)) out.push({ id, kind: 'card', name: set[id].name + ' (' + label + ')', open: mt.unlockedCards.includes(id), text: set[id].text, useful: Array.from(new Set(Object.keys(set[id].per || {}).map(k => STAT_LABEL[k] || k))), toggle: true });
-    else if (tab === 'Items') for (const id of Object.keys(ITEMS)) out.push({ id, kind: 'item', name: ITEMS[id].name + ' (' + ITEMS[id].rarity + ')', open: !!ITEMS[id].v2 || mt.unlockedItems.includes(id), text: ITEMS[id].text || '', useful: Array.from(new Set(Object.keys(ITEMS[id].mods || {}).map(k => STAT_LABEL[k] || k))), toggle: true });
+    else if (tab === 'Spells/Traps') for (const [set, label] of [[SPELLS, 'Spell'], [TRAPS, 'Trap'], [ONE_SHOTS, 'Spell (acts once)']]) for (const id of Object.keys(set)) out.push({ id, kind: 'card', name: set[id].name, sub: label, open: mt.unlockedCards.includes(id), text: set[id].text, useful: Array.from(new Set(Object.keys(set[id].per || {}).map(k => STAT_LABEL[k] || k))), toggle: true });
+    else if (tab === 'Items') for (const id of Object.keys(ITEMS)) { if (!ITEMS[id].v2) continue; out.push({ id, kind: 'item', name: ITEMS[id].name, sub: ITEMS[id].rarity, open: true, text: ITEMS[id].text || '', useful: Array.from(new Set(Object.keys(ITEMS[id].mods || {}).map(k => STAT_LABEL[k] || k))), toggle: true }); }
     else for (const q of QUESTS.filter(q => q.reward && q.reward.regalia)) out.push({ id: q.reward.regalia, kind: 'regalia', name: q.name, open: mt.regalia.includes(q.reward.regalia), text: 'A hat or trinket for your duelist.', useful: [], toggle: false });
     return out;
   }
@@ -145,16 +148,16 @@ export function initMenus(env) {
       goals = nearestSummons(mt, 6).map(g => ({ line: shortLine(g.line), have: g.have, need: g.need }));
     } else {
       const all = libEntries(libTab); total = all.length;
-      for (const e of all) { if (!e.open) continue; cells.push({ id: e.id, gid: e.id, name: e.name, el: '', sub: libTab === 'Items' ? ITEMS[e.id].rarity : '', art: e.kind === 'item' && ITEMS[e.id].v2 ? 'it-' + e.id : '', img: e.kind === 'duelist' && portraits[e.id] ? portraits[e.id].tile : '', text: e.text, tags: [], forms: [], best: 0, toggle: e.toggle, useful: e.useful }); }
+      for (const e of all) { if (!e.open) continue; cells.push({ id: e.id, gid: e.id, name: e.name, el: '', sub: e.sub || '', art: artOf(e.kind, e.id), img: e.kind === 'duelist' && portraits[e.id] ? portraits[e.id].tile : '', text: e.text, tags: [], forms: [], best: 0, toggle: e.toggle, useful: e.useful }); }
       const seen = new Set(); for (const e of all) { if (e.open) continue; const q = questFor(e.kind, e.id); if (!q || seen.has(q.id || q.name)) continue; seen.add(q.id || q.name); goals.push({ line: q.name + ': ' + q.text, have: questProgress(mt, q), need: q.goal }); }
       goals = goals.sort((a, b) => b.have / b.need - a.have / a.need).slice(0, 6);
     }
     const els = libTab === 'Monsters' ? Array.from(new Set(cells.map(c => c.el))) : []; if (libEl && !els.includes(libEl)) libEl = '';
     const shown = libEl ? cells.filter(c => c.el === libEl) : cells; if (!shown.some(c => c.id === libSel)) libSel = shown[0] ? shown[0].id : '';
     const C = shown.find(c => c.id === libSel), col = c => EL_COL[c.el] || (c.sub && RARITY_COLOUR[c.sub]) || '#E8C46E';
-    const grid = shown.map(c => '<button class="bcell' + (c.id === libSel ? ' sel' : '') + (c.toggle && off.has(c.gid) ? ' off' : '') + '" data-cell="' + c.id + '" style="--ec:' + col(c) + '"><span class="art">' + (c.img ? '<img alt="" src="' + c.img + '">' : c.art ? '<img alt="" hidden data-art="' + c.art + '">' : esc(c.name[0])) + '</span>' + esc(c.name) + (c.el || c.sub ? '<small>' + esc(EL_NAME[c.el] || c.sub) + '</small>' : '') + '</button>').join('');
-    const detail = C ? '<div class="bDetail panel" style="--ec:' + col(C) + '">' + (C.img ? '<img class="big" alt="" src="' + C.img + '">' : C.art ? '<img class="big" alt="" hidden data-art="' + C.art + '">' : '') + '<h3>' + esc(C.name) + '</h3><div class="bTags">' + (C.el ? '<span class="el">' + EL_NAME[C.el] + '</span>' : '') + (C.sub && C.sub !== 'fusion' ? '<span>' + esc(C.sub) + '</span>' : '') + C.tags.map(t => '<span>' + esc(t) + '</span>').join('') + '</div><div>' + (C.text || '') + '</div>' +
-      (C.forms.length ? '<div class="bForms">' + C.forms.map(f => '<div><img alt="" hidden data-art="' + f.art + '">Level ' + f.lv + '</div>').join('') + '</div>' : '') + (C.best ? '<div class="dim">Best level reached: <b>' + C.best + '</b></div>' : '') + (C.useful.length ? '<div class="dim">Useful stats: ' + C.useful.join(', ') + '</div>' : '') +
+    const grid = shown.map(c => '<button class="bcell' + (c.id === libSel ? ' sel' : '') + (c.toggle && off.has(c.gid) ? ' off' : '') + '" data-cell="' + c.id + '" style="--ec:' + col(c) + '"><span class="art">' + (c.art ? '<img alt="" hidden data-art="' + c.art + '">' : c.img ? '<img alt="" src="' + c.img + '">' : '<img alt="" hidden data-art="card">') + '</span>' + esc(c.name) + (c.el || c.sub ? '<small>' + esc(EL_NAME[c.el] || c.sub) + '</small>' : '') + '</button>').join('');
+    const detail = C ? '<div class="bDetail panel" style="--ec:' + col(C) + '">' + (C.art ? '<div class="bShow" data-show="' + C.art + '"></div>' : C.img ? '<img class="big" alt="" src="' + C.img + '">' : '<div class="bShow" data-show="card"></div>') + '<h3>' + esc(C.name) + '</h3><div class="bTags">' + (C.el ? '<span class="el">' + EL_NAME[C.el] + '</span>' : '') + (C.sub && C.sub !== 'fusion' ? '<span>' + esc(C.sub) + '</span>' : '') + C.tags.map(t => '<span>' + esc(t) + '</span>').join('') + '</div><div>' + (C.text || '') + '</div>' +
+      (C.forms.length ? '<div class="bForms">' + C.forms.map(f => '<button class="bForm' + (f.art === libForm ? ' sel' : '') + '" data-form="' + f.art + '"><img alt="" hidden data-art="' + f.art + '">Level ' + f.lv + '</button>').join('') + '</div>' : '') + (C.best ? '<div class="dim">Best level reached: <b>' + C.best + '</b></div>' : '') + (C.useful.length ? '<div class="dim">Useful stats: ' + C.useful.join(', ') + '</div>' : '') +
       (C.toggle && poolOn ? '<label class="chk"><input type="checkbox" data-id="' + C.gid + '"' + (off.has(C.gid) ? '' : ' checked') + '> in offers</label>' : '') + '</div>' : '';
     const goalHtml = goals.length ? '<div class="bGoalsT">' + (libTab === 'Monsters' ? 'NEXT DISCOVERIES' : 'CLOSEST TO UNLOCKING') + '</div><div class="bGoals">' + goals.map(g => '<div class="bGoal"><span class="q">?</span><div class="g"><i class="n">' + g.have + ' / ' + g.need + '</i>' + esc(g.line) + bar(g.have / g.need) + '</div></div>').join('') + '</div>' : '';
     const enabled = mt.unlockedCards.concat(mt.unlockedItems).filter(c => !off.has(c)).length;
@@ -164,8 +167,10 @@ export function initMenus(env) {
       (cells.length ? '<div class="bWrap">' + '<div class="bGrid">' + grid + '</div>' + detail + '</div>' : '<p class="dim">Nothing found here yet.</p>') + goalHtml +
       (note ? '<p><b style="color:#ff9a7a">' + note + '</b></p>' : '') + '<div class="navRow"><button id="libBack" class="small">BACK</button><span class="dim">' + (poolOn ? enabled + ' cards and items are in your offer pool (at least ' + LIBRARY_MIN + ' must stay on).' : 'The Offer Pool Switch (Deck Box) lets you turn cards off before a run.') + '</span></div>', 'lib:' + libTab);
     for (const im of root().querySelectorAll('img[data-art]')) thumbInto(im, im.dataset.art);
+    { const sh = root().querySelector('[data-show]'); if (sh) { const id = C && C.forms.some(f => f.art === libForm) ? libForm : sh.dataset.show; if (!showcaseInto(sh, id, col(C))) { const im = document.createElement('img'); im.className = 'big'; im.alt = ''; im.hidden = true; sh.replaceWith(im); thumbInto(im, sh.dataset.show); } } }       // the big picture is the live model: it turns, moves and breathes with the beat
+    for (const t of root().querySelectorAll('[data-form]')) t.onclick = () => { libForm = t.dataset.form; showLibrary(); };
     for (const t of root().querySelectorAll('[data-tab]')) t.onclick = () => { note = ''; showLibrary(t.dataset.tab); };
-    for (const t of root().querySelectorAll('[data-cell]')) t.onclick = () => { libSel = t.dataset.cell; showLibrary(); };
+    for (const t of root().querySelectorAll('[data-cell]')) t.onclick = () => { libSel = t.dataset.cell; libForm = ''; showLibrary(); };
     for (const t of root().querySelectorAll('[data-el]')) t.onclick = () => { libEl = t.dataset.el; showLibrary(); };
     for (const c of root().querySelectorAll('[data-id]')) c.onchange = () => { const ok = setCardEnabled(mt, c.dataset.id, c.checked); note = ok ? '' : 'At least ' + LIBRARY_MIN + ' must stay in the pool.'; persist(); showLibrary(); };
     $('libBack').onclick = () => { note = ''; showMain(); };
