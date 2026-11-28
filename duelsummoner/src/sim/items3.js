@@ -6,13 +6,16 @@ import { ELEMENTS, elemBits } from '../data/elements.js';
 import { MARKS } from '../data/cards.js';
 import { damageEnemy, addFx, chainFrom } from './combat.js';
 import { splash } from './weapons.js';
-import { def, damageOf, gainLevel } from './field.js';
+import { def, damageOf, gainLevel, itemPool, candidates, monsterMax, addItem } from './field.js';
+import { FUSION as FU } from '../data/fusion.js';
+import { sin, cos } from './dmath.js';
 
 const state = g => g.v2s || (g.v2s = { flintN: 0, flint: 0, sock: 0, crit: 0, coins: 0, crumbT: 0, stillT: 0, bought: 0, aces: 0, slamCd: 0, pauseT: 0, pausing: false, railD: 0, egg: 0, skip: 0, eggSeen: false, whistle: null, whT: 0, raw: 0, busy: false, wax: null });
 // the ids owned, rebuilt whenever the items change (recompute calls this first)
 export function v2Build(g) {
   let o = null; for (const id of (g.items || [])) if (ITEMS[id] && ITEMS[id].v2) (o || (o = {}))[id] = 1;
   g.v2 = o; if (!o) return; const s = state(g);
+  if (o['mirror-card'] && g.field) g.field.redraws = 0;       // Mirror Card: no more redraws
   if (o['hollow-egg'] && !s.eggSeen) { s.eggSeen = true; s.egg = 1; s.skip = 1; }
 }
 const mons = g => g.field.monsters;
@@ -31,6 +34,7 @@ export function v2Rate(g, m) {
   if (V['heart-crumb'] && s.crumbT > 0) r += 0.15;
   if (V['opening-bell'] && g.sc !== undefined && g.sc < 20) r += 0.25;
   if (V['glass-leash']) { if (d2 < 36) r += 0.25; else if (d2 > 196) r -= 0.1; }
+  if (V['storm-jar'] && (def(m.id).elements || []).includes('lightning')) r -= 0.15;
   if (V['riders-covenant']) { const st = g.rflow ? Math.min(5, g.rflow.step) : 1; r += -0.15 + (st - 1) / 4 * 0.75; }
   return Math.max(-0.5, r);
 }
@@ -39,6 +43,7 @@ export function v2Attacked(g, m) {
   const V = g.v2; if (!V) return; const s = g.v2s, p = g.p;
   if (V['flint-chip'] && ++s.flintN >= 8) { s.flintN = 0; s.flint = 1; }
   if (V['blood-ink'] && p.hp > p.maxHp * 0.2) p.hp = Math.max(1, p.hp - 1);
+  if (V['storm-jar'] && s.jar > 0 && !s.jarOut) { const i = nearEnemy(g, m.x, m.z, 30, -1); if (i >= 0) { const e = g.en, n = s.jar, prev = g.curSrc; s.jar = 0; s.jarOut = true; g.curSrc = g.srcIndex(m.id); addFx(g, { type: 'ring', owner: 0, el: 'lightning', x: m.x, y: m.y, z: m.z, r: 1.2, dur: 0.3, color: 0x7fe8ff }); addFx(g, { type: 'bolt', owner: 0, el: 'lightning', x: m.x, y: m.y, z: m.z, x2: e.x[i], y2: e.y[i] + 0.9, z2: e.z[i], dur: 0.3, seed: i + 1, w: 0.12 }); const d = damageOf(m) * 0.6; damageEnemy(g, i, d, { noCrit: true, noChain: true }); if (n > 1 && e.alive[i]) chainFrom(g, i, e.x[i], e.z[i], d * ELEMENTS.lightning.chain.falloff, n - 1); g.curSrc = prev; s.jarOut = false; } }       // Storm Jar: every stored jump goes at once
   if (V['chorus-horn'] && !s.busy) {
     const i = g.nearest(m.x, m.z, 30); if (i < 0) return; const e = g.en, prev = g.curSrc; s.busy = true;
     const a = nearMon(g, m.x, m.z, m), others = []; if (a) { others.push(a); let b = null, bd = 1e18; for (const q of mons(g)) { if (!q || q === m || q === a) continue; const dx = q.x - m.x, dz = q.z - m.z, d = dx * dx + dz * dz; if (d < bd) { bd = d; b = q; } } if (b) others.push(b); }
@@ -89,6 +94,7 @@ export function v2Kill(g, i, cls) {
     if (V['marking-chalk']) { const j = nearEnemy(g, x, z, 6, i, q => e.mark[q] <= 0); if (j >= 0) markOne(g, j); }
     if (V['echo-bell'] && !s.busy && s.raw > 0) { const j = nearEnemy(g, x, z, 14, i, q => e.mark[q] > 0); if (j >= 0) { s.busy = true; const raw = s.raw; addFx(g, { type: 'bolt', owner: 0, el: null, x, y: e.y[i] + 0.9, z, x2: e.x[j], y2: e.y[j] + 0.9, z2: e.z[j], dur: 0.25, seed: j + 1, w: 0.1 }); damageEnemy(g, j, raw, { noCrit: true, noChain: true }); s.busy = false; } }
   }
+  if (V['overgrowth-seed'] && g.fx3 && g.fx3.venom[i] > 0) { const S = g.fx3, j = nearEnemy(g, x, z, 6, i); if (j >= 0) { S.venom[j] = Math.min(255, S.venom[j] + S.venom[i]); S.el[j] |= ELEMENTS.poison.bit; S.elT[j * 8 + 3] = FU.poisonT; if (!S.on[j]) { S.on[j] = 1; S.act.push(j); } addFx(g, { type: 'bolt', owner: 0, el: 'poison', x, y: e.y[i] + 0.6, z, x2: e.x[j], y2: e.y[j] + 0.6, z2: e.z[j], dur: 0.25, seed: j + 1, w: 0.08 }); } }       // Overgrowth Seed: the stacks jump on
   if (e.ace[i]) {
     if (V['trainers-treat'] && cls === 0) { const id = g.srcNames[g.curSrc], m = mons(g).find(q => q && q.id === id); if (m) gainLevel(g, m, 0.5); }
     if (V['elite-bounty'] && ++s.aces % 3 === 0) { g.world.cchests.push({ x, y: e.y[i], z, open: false, rarity: null, free: true, trophy: true }); g.trophies = (g.trophies || 0) + 1; g.event('banner', 'Elite Bounty: a Trophy Chest drops.'); g.emit('trophy', x, e.y[i], z); }
@@ -128,9 +134,36 @@ export const v2Price = g => (g.v2 && g.v2['tithe-bowl'] ? 0.8 : 1);
 export const v2MaxHp = (g, hp) => (g.v2 && g.v2['glass-deck'] ? Math.max(1, Math.ceil(hp * 0.5)) : hp);
 export const v2Hops = g => (g.v2 && g.v2['conductor-rod'] ? 3 : 0);
 
+// Seventh Bell: once a stage, a Fusion may take one parent at level 7
+export const v2Bell = g => !!(g.v2 && g.v2['seventh-bell'] && state(g).bell !== (g.stagesCleared | 0));
+export function v2BellUsed(g) { if (!v2Bell(g)) return; state(g).bell = g.stagesCleared | 0; g.event('banner', 'Seventh Bell: a Fusion three levels early.'); }
+// Mirror Card: an item taken brings a copy of one rarity lower (a common brings none)
+const TIER = ['common', 'rare', 'epic', 'legendary'];
+export function v2Took(g, id) {
+  const s = state(g); if (!g.v2 || !g.v2['mirror-card'] || s.mirroring || !ITEMS[id]) return; const t = TIER.indexOf(ITEMS[id].rarity) - 1; if (t < 0) return;
+  const pool = itemPool(g, TIER[t]).filter(x => x !== id); if (!pool.length) return; const pick = pool[Math.floor(g.rl() * pool.length) % pool.length];
+  s.mirroring = true; addItem(g, pick); s.mirroring = false; g.event('banner', 'Mirror Card: ' + ITEMS[pick].name + ' too.');
+}
+// Card Sharp's Sleeve: one more card on a level-up, always for the lowest creature that can still grow
+export function v2Sleeve(g, cards) {
+  if (!g.v2 || !g.v2['card-sharps-sleeve']) return; let low = null; for (const m of mons(g)) if (m && m.level < monsterMax(m.id) && (!low || m.level < low.level)) low = m; if (!low || cards.some(c => c.id === low.id)) return;
+  const c = candidates(g).find(x => x.id === low.id && !x.isNew && x.kind === 'monster'); if (c) cards.push(Object.assign({}, c, { sleeve: true }));
+}
+// Trap Spring: the creature nearest the duelist strikes everything the Trap caught
+export function v2Trap(g, caught) {
+  const p = g.p, e = g.en, m = nearMon(g, p.x, p.z); if (!m) return; const prev = g.curSrc, el = elemBits(def(m.id).elements), dmg = damageOf(m); g.curSrc = g.srcIndex(m.id);
+  let n = 0; for (const i of caught) { if (!e.alive[i]) continue; if (n++ < 8) addFx(g, { type: 'bolt', owner: 0, el: null, x: m.x, y: m.y, z: m.z, x2: e.x[i], y2: e.y[i] + 0.9, z2: e.z[i], dur: 0.2, seed: i + 1, w: 0.08 }); damageEnemy(g, i, dmg, { elem: el, noChain: true }); }
+  g.curSrc = prev;
+}
+
 export function v2Tick(g, dt) {
   const V = g.v2; if (!V) return; const s = g.v2s, p = g.p;
   if (s.crumbT > 0) s.crumbT -= dt; if (s.slamCd > 0) s.slamCd -= dt;
+  if (V['crown-of-many']) { let L = 1; for (const m of mons(g)) if (m && m.level > L) L = m.level; for (const m of mons(g)) if (m) m.lvShare = Math.min(L, monsterMax(m.id)); }       // Crown of Many: damage at the highest level on the field
+  if (V['stray-card']) {       // Stray Card: every 20 s a loose card circles the duelist; the first enemy it touches is marked
+    if (!s.stray) { s.strayT = (s.strayT || 0) + dt; if (s.strayT >= 20) { s.strayT = 0; s.stray = { a: 0, x: p.x, y: p.y + 1, z: p.z }; } }
+    else { const c = s.stray; c.a += dt * 2.6; c.x = p.x + sin(c.a) * 2.6; c.z = p.z + cos(c.a) * 2.6; c.y = p.y + 1; const i = nearEnemy(g, c.x, c.z, 1.1, -1, j => g.en.mark[j] <= 0); if (i >= 0) { markOne(g, i); addFx(g, { type: 'ring', owner: 2, x: c.x, y: g.en.y[i] + 0.5, z: c.z, r: 1.2, dur: 0.35, color: 0xe0b765 }); s.stray = null; } }
+  }
   if (s.pausing) { s.pauseT -= dt; if (s.pauseT <= 0) { s.pausing = false; for (const m of mons(g)) if (m) m.cd += 1; } }       // Slam Bell: the creatures pause for a second after the volley
   const sp = Math.sqrt(p.vx * p.vx + p.vz * p.vz);
   if (V['rally-flag']) { const was = s.stillT; s.stillT = sp < 0.3 ? s.stillT + dt : 0; if (was < 2 && s.stillT >= 2) addFx(g, { type: 'ring', owner: 2, x: p.x, y: p.y + 0.2, z: p.z, r: 5, dur: 0.5, color: 0xe0b765 }); }

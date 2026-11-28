@@ -10,8 +10,8 @@ const foe = (g, dx, hp) => { spawnEnemy(g, 'husk', { x: g.p.x + dx, z: g.p.z + 1
 const hit = (g, i, src) => { g.curSrc = g.srcIndex(src || 'ember-wyvern'); const h0 = g.en.hp[i]; damageEnemy(g, i, 10, { noCrit: true }); g.curSrc = 0; return h0 - g.en.hp[i]; };
 const mon = g => g.field.monsters.find(Boolean);
 
-test('items v2: 40 coded, each has a name, a line and a price, is single-only, and is open in a game with a save', () => {
-  assert.equal(Object.keys(ITEMS3).length, 40);
+test('items v2: 57 coded, each has a name, a line and a price, is single-only, and is open in a game with a save', () => {
+  assert.equal(Object.keys(ITEMS3).length, 57);
   for (const [id, it] of Object.entries(ITEMS3)) { assert.ok(ITEMS[id].v2 && it.name && it.text && it.price > 0 && it.unique, id); assert.ok(!/\bLP\b|undefined/.test(it.text), id + ': ' + it.text); }
   const g = new Game(1, { mode: 'run', duelist: 'kael', offers: false, terrain: 'open', meta: { mods: {}, cards: [], items: ['sand-sandals'], deck: {} } });
   if (g.unlockedItems) for (const id of Object.keys(ITEMS3)) assert.ok(g.unlockedItems.has(id), id);

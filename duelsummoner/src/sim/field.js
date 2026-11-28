@@ -1,5 +1,5 @@
 // The field: 4 Monster Zones and 4 shared Spell and Trap Zones, level-up offers, Redraw / Banish / Pass, and Fusion.
-import { v2Build, v2Event, v2Egg, v2MaxHp } from './items3.js';
+import { v2Build, v2Event, v2Egg, v2MaxHp, v2Bell, v2BellUsed, v2Took, v2Sleeve } from './items3.js';
 import { MONSTERS, FUSIONS, SPELLS, ONE_SHOTS, TRAPS, DUELISTS, OFFER, LEVELS, FIELD_RULES, XP, formOf } from '../data/cards.js';
 import { rollSummon, mergeMods, powerOf, modOf, SUMMON_TIERS } from '../data/summonMods.js';
 import '../data/basics.js';       // the whole roster joins MONSTERS (offered only in a game made with { roster: true })
@@ -46,7 +46,7 @@ export function param(m, name) {
   if (m.rm) { if (name === 'length' || name === 'range') v *= 1 + modOf(m, 'reach'); else if (name === 'splash' || name === 'ring' || name === 'explodeRadius' || name === 'arc') v *= 1 + modOf(m, 'size'); }       // this copy's own roll (src/data/summonMods.js)
   return v;
 }
-export const damageOf = m => param(m, 'dmg') * monsterMul(m.id, m.level) * powerOf(m);          // base x level x form x tier (the Ledger, section 8)
+export const damageOf = m => param(m, 'dmg') * monsterMul(m.id, m.lvShare || m.level) * powerOf(m);       // lvShare: Crown of Many's shared level (damage only)          // base x level x form x tier (the Ledger, section 8)
 
 // ---- derived stats from spells ----
 export function recompute(g) {
@@ -108,8 +108,8 @@ export function anyFusion(a, b) {
   return id;
 }
 export function fusionsReady(g) {
-  const f = g.field, out = [], FL = FIELD_RULES.fusionLevel, M = f.monsters.filter(m => m && m.level >= FL);
-  const seen = new Set(); for (let i = 0; i < M.length; i++) for (let j = 0; j < M.length; j++) { if (i === j) continue; const pk = [M[i].id, M[j].id].sort().join('|'); if (seen.has(pk)) continue; const id = anyFusion(M[i].id, M[j].id); if (id && !out.includes(id) && !(FUSIONS[id] && !FUSIONS[id].any && FUSIONS[id].from[0] !== M[i].id)) { out.push(id); seen.add(pk); } }       // one Fusion per pair: the summon that has been on the field longest is the Line       // the first is the Line: each order is its own Fusion (a named pair only one way)
+  const f = g.field, out = [], FL = FIELD_RULES.fusionLevel, bell = v2Bell(g), M = f.monsters.filter(m => m && m.level >= (bell ? 7 : FL));       // Seventh Bell: once a stage, one of the pair may be level 7
+  const seen = new Set(); for (let i = 0; i < M.length; i++) for (let j = 0; j < M.length; j++) { if (i === j || (bell && M[i].level < FL && M[j].level < FL)) continue; const pk = [M[i].id, M[j].id].sort().join('|'); if (seen.has(pk)) continue; const id = anyFusion(M[i].id, M[j].id); if (id && !out.includes(id) && !(FUSIONS[id] && !FUSIONS[id].any && FUSIONS[id].from[0] !== M[i].id)) { out.push(id); seen.add(pk); } }       // one Fusion per pair: the summon that has been on the field longest is the Line       // the first is the Line: each order is its own Fusion (a named pair only one way)
   return out.slice(0, 4);
 }
 // the monsters of a Fusion pair you field that are not both at the Fusion level yet, lower first; .relax is set once the higher of the two has reached OFFER.fusionPushAt
@@ -128,6 +128,7 @@ export function doFusion(g, id) {
   if (ia < 0 || ib < 0) return false;
   { const P = g.sumPeak || (g.sumPeak = {}); for (const m of [f.monsters[ia], f.monsters[ib]]) if (m.level > (P[m.id] || 0)) P[m.id] = m.level; (g.fusedPairs || (g.fusedPairs = [])).push([r.a, r.b]); }       // what the unlock rules need to know of the parents
   { const pa = f.monsters[ia], pb = f.monsters[ib], nm = newMonster(id, TIERS[r.tier].startLevel, g.rcos); nm.rm = mergeMods(pa.rm, pb.rm); nm.rar = SUMMON_TIERS[Math.max(SUMMON_TIERS.indexOf(pa.rar || 'common'), SUMMON_TIERS.indexOf(pb.rar || 'common'))]; f.monsters[Math.min(ia, ib)] = nm; } f.monsters[Math.max(ia, ib)] = null;      // takes one zone, frees the other
+  if (g.v2 && (g.sumPeak[r.a] < FIELD_RULES.fusionLevel || g.sumPeak[r.b] < FIELD_RULES.fusionLevel)) v2BellUsed(g);
   if (f.firstFusionAt < 0) f.firstFusionAt = g.t;
   g.fusions++; g.fusionIds.push(id); recompute(g); g.event('banner', FUSIONS[id].name + ' is summoned!'); g.event('summon', id);
   return true;
@@ -209,7 +210,7 @@ function withFusion(g, cards) {
   return [fc].concat(cards.slice(0, Math.max(0, OFFER.size - 1)));
 }
 export function openLevelOffer(g) {
-  const cards = withFusion(g, buildOffer(g));
+  const cards = withFusion(g, buildOffer(g)); if (g.v2) v2Sleeve(g, cards);
   if (!cards.length) { g.coins += OFFER.passCoins; g.pendingLevels--; g.event('banner', 'Nothing to offer. +' + OFFER.passCoins + ' coins.'); return; }
   g.offer = { type: 'level', cards, leave: false };
   g.event('offer', null);
@@ -296,9 +297,9 @@ export function chooseCard(g, idx) {
   const c = o.cards[idx];
   if (o.type === 'shop') {                                           // the Broker: pay Coins, the offer stays open so you can browse
     if (c.sold || g.coins < c.price || (ITEMS[c.id].unique && g.items.includes(c.id))) return false;
-    g.coins -= c.price; sealSpend(g, c.price); c.sold = true; c.stockRef.sold = true; addItem(g, c.id); return true;
+    g.coins -= c.price; sealSpend(g, c.price); c.sold = true; c.stockRef.sold = true; addItem(g, c.id); if (g.v2) v2Took(g, c.id); return true;
   }
-  if (c.kind === 'item') { addItem(g, c.id); if (o.itemChest) { procEvent(g, 'chest'); if (g.v2) v2Event(g, 'chest'); } }
+  if (c.kind === 'item') { addItem(g, c.id); if (g.v2) v2Took(g, c.id); if (o.itemChest) { procEvent(g, 'chest'); if (g.v2) v2Event(g, 'chest'); } }
   else if (c.kind === 'blessing') addBlessing(g, c.id, c.mult);
   else if (c.kind === 'banish') { g.field.banished.add(c.id); g.event('banner', cardDef(c.id).name + ' will no longer be offered.'); }
   else if (c.kind === 'tribute') tributeCard(g, c);

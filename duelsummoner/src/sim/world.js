@@ -230,18 +230,20 @@ function rollTier(g, c) {
   return TIERS[Math.min(3, b + (r < 0.08 ? 2 : r < 0.30 ? 1 : 0))];
 }
 export function openCardChest(g, c) {
-  const price = c.free ? 0 : chestPrice(g);
-  if (g.coins < price) { g.event('banner', 'This chest costs ' + price + ' coins.'); return; }
+  const price = c.free ? 0 : chestPrice(g), lp = price > 0 && g.v2 && g.v2['blood-purse'] ? Math.ceil(g.p.maxHp * 0.15) : 0;       // Blood Purse: a paid chest takes health, never by riding past
+  if (lp && (g.autoOpening || g.p.hp <= lp)) { g.event('banner', g.p.hp <= lp ? 'This chest takes ' + lp + ' health. You have too little.' : 'Press use to pay ' + lp + ' health for this chest.'); return; }
+  if (!lp && g.coins < price) { g.event('banner', 'This chest costs ' + price + ' coins.'); return; }
+  const pay = () => { if (lp) { g.p.hp -= lp; g.bloodPaid = (g.bloodPaid || 0) + lp; } else { g.coins -= price; sealSpend(g, price); } };
   if (g.big) {       // the big desert: a chest holds one item
     const o = itemChestOffer(g, c); if (!o) { g.event('banner', 'Nothing in this chest you could use.'); return; }
-    g.coins -= price; sealSpend(g, price); if (price > 0 && g.v2) v2Event(g, 'bought'); if (!c.free) g.world.opened++; g.chestsOpenedTotal++; g.offer = o; g.event('offer', null); return;
+    pay(); if (price > 0 && g.v2) v2Event(g, 'bought'); if (!c.free) g.world.opened++; g.chestsOpenedTotal++; g.offer = o; g.event('offer', null); return;
   }
   if (!c.rolled) { c.base = c.rarity; c.rolled = rollTier(g, c); }                         // the tier is rolled now, from the seeded loot stream, and never shown before this
   let cards = buildOffer(g, c.rolled), ti = TIERS.indexOf(c.rolled);
   while (!cards.length && ti > 0) { ti--; cards = buildOffer(g, TIERS[ti]); }                 // a legendary roll with nothing legendary left to give steps down to what the chest can really hold
   c.rarity = c.rolled = TIERS[ti];
   if (!cards.length) { g.event('banner', 'Nothing in this chest you could use.'); return; }
-  g.coins -= price; sealSpend(g, price); if (price > 0 && g.v2) v2Event(g, 'bought'); if (!c.free) g.world.opened++; g.chestsOpenedTotal++;
+  pay(); if (price > 0 && g.v2) v2Event(g, 'bought'); if (!c.free) g.world.opened++; g.chestsOpenedTotal++;
   g.offer = { type: 'chest', cards, leave: false, chest: c, floor: c.rarity, reveal: c.rarity, freeRedraws: g.metaMods.chestRedraws || 0 }; g.event('offer', null);
 }
 

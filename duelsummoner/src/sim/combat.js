@@ -41,7 +41,7 @@ export function damageEnemy(g, i, dmg, o) {
   let b3 = 1; if (el) { let sum = 0, cnt = 0; for (let k = 0; k < 8; k++) if (el & (1 << k)) { sum += g.mods.aff[k]; cnt++; } b3 = affinityBracket(sum / cnt); }
   d *= b4 * b1 * b2 * b3 * b8; if (g.v2) d *= v2Hit(g, i, el, cls, dmg);                                                    // brackets 4, 1 (knee), 2, 3 and 8: add within a bracket, multiply across
   let crit = 0;
-  if (!o.noCrit && (g.rc() < FIELD_RULES.critChance + g.mods.crit || (g.v2 && v2Crit(g, i, cls)))) { d *= Math.min(K.critCap, K.critBase + g.mods.critDmg); crit = 1; if (g.procs && g.procs.length) procEvent(g, 'crit', { x: e.x[i], y: e.y[i], z: e.z[i] }); }
+  if (!o.noCrit && (g.rc() < FIELD_RULES.critChance + g.mods.crit || (g.v2 && v2Crit(g, i, cls)))) { d *= Math.min(K.critCap, K.critBase + g.mods.critDmg); crit = 1; g.lastCrit = 1; if (g.procs && g.procs.length) procEvent(g, 'crit', { x: e.x[i], y: e.y[i], z: e.z[i] }); }
   if (BD) { const x1 = b1 - 1, x2 = b2 - 1, x3 = b3 - 1, x4 = b4 - 1, x5 = crit ? K.critBase - 1 : 0, x8 = b8 - 1, tot = x1 + x2 + x3 + x4 + x5 + x8; if (tot > 1e-9) { const sh = d / tot; BD[1] += sh * x1; BD[2] += sh * x2; BD[3] += sh * x3; BD[4] += sh * x4; BD[5] += sh * x5; BD[8] += sh * x8; } }       // where the damage came from, for the end-of-run screen (each bracket's share of the extra damage; no logs, so it stays inside the sim's maths rule)
   g.logDealt(d);
   e.hp[i] -= d; e.flash[i] = 0.07; g.emit('hit', d, e.x[i], e.z[i], crit | (el << 1));       // flags for the view: bit 0 crit, bits 1+ element mask
@@ -70,7 +70,7 @@ function chain(g, from, x, z, dmg, hops) {
     let best = -1, bd = C.radius * C.radius;
     for (let k = 0; k < n; k++) { const j = buf[k]; if (j === from || !e.alive[j]) continue; const dx = e.x[j] - x, dz = e.z[j] - z, d2 = dx * dx + dz * dz; if (d2 < bd) { bd = d2; best = j; } }
     freeBuf();
-    if (best < 0) return;
+    if (best < 0) { if (g.v2 && g.v2['storm-jar'] && !g.v2s.jarOut) g.v2s.jar = Math.min(12, (g.v2s.jar | 0) + (hops || 1) - h); return; }       // Storm Jar: the jumps with nowhere to go are stored
     const bx = e.x[best], by = e.y[best], bz = e.z[best];
     addFx(g, { type: 'bolt', owner: 0, el: 'lightning', x: x, y: y + 0.9, z: z, x2: bx, y2: by + 0.9, z2: bz, dur: 0.3, seed: best + 1, w: 0.12 });       // the link arc: the record carries the source point as well as the target
     addFx(g, { type: 'ring', owner: 0, el: 'lightning', x: bx, y: by + 0.5, z: bz, r: 1.0, dur: 0.2, color: 0x7fe8ff });

@@ -155,7 +155,8 @@ export class Actors {
     if (BLOCKS.toll) { const M = BLOCKS.toll, gg = blockMerged(M, 0), s = 3.7 / M.size.y, F = new T.Matrix4().makeTranslation(0, -1.5, 0).multiply(new T.Matrix4().makeScale(s, s, s)); gg.applyMatrix4(F); const mat = blockSwing(seeActor(basic(0xffffff, { vertexColors: true })), M, 'toll', F, this._swT || (this._swT = { value: 0 })); this.shadeBody.geometry = gg; this.shadeBody.material = mat; this._blockShade = true; }       // the block look: the shade's feet at the bottom of the old cone
     scene.add(this.shadeBody, this.shadeHood, this.shadeEye, this.shadeBell);
     this.marks = instanced(new T.OctahedronGeometry(0.22, 0), basic(0xc090ff), CFG.enemy.max); scene.add(this.marks);
-    this.orbit = instanced(new T.CylinderGeometry(0.17, 0.17, 0.05, 12), basic(0xffd23f), 10); this.orbit.count = 0; scene.add(this.orbit);          // the Coin Rite: ten coins circling the duelist
+    this.orbit = instanced(new T.CylinderGeometry(0.17, 0.17, 0.05, 12), basic(0xffd23f), 10); this.orbit.count = 0; scene.add(this.orbit);
+    { const cg = new T.Group(), face = new T.Mesh(new T.BoxGeometry(0.46, 0.66, 0.03), basic(0xf2e6c4)), rim = new T.Mesh(new T.BoxGeometry(0.52, 0.72, 0.02), basic(0xd9a640)), pip = new T.Mesh(new T.BoxGeometry(0.16, 0.16, 0.04), basic(0xe0b765)); pip.rotation.z = Math.PI / 4; cg.add(rim, face, pip); cg.visible = false; scene.add(cg); this.stray = cg; }          // Stray Card: the loose card that circles the duelist          // the Coin Rite: ten coins circling the duelist
     this.crests = instanced(new T.OctahedronGeometry(0.3, 0), basic(0xffd23f), 24); scene.add(this.crests); this.aceCol = new T.Color(1, 0.86, 0.5);          // the star crest of an Ace monster, and its gold tint
 
     this.cards = instanced(new T.BoxGeometry(0.5, 0.05, 0.7), basic(0xf3e3c2), CFG.card.max + 64);
@@ -665,6 +666,7 @@ export class Actors {
       const e = g.en, cp = cam; for (let i = 0; i < e.max; i++) if (e.alive[i]) { const dx = e.x[i] - cp.x, dz = e.z[i] - cp.z; if (dx * dx + dz * dz < 3600) put(e.x[i], e.z[i], 0.75 + KIND_LIST[e.kind[i]].radius * 1.2, e.y[i]); }
       S.count = ns; S.instanceMatrix.needsUpdate = true; }
     { const O = this.orbit; if (g.frenzyT > 0) { const dd = this.d; O.count = 10; for (let k = 0; k < 10; k++) { const an = this.vt * 3 + k * 0.6283; dd.position.set(px + Math.cos(an) * 1.8, p.y + 1.1 + Math.sin(this.vt * 4 + k) * 0.15, pz + Math.sin(an) * 1.8); dd.rotation.set(Math.PI / 2, 0, an + this.vt * 5); dd.scale.set(1, 1, 1); dd.updateMatrix(); O.setMatrixAt(k, dd.matrix); } O.instanceMatrix.needsUpdate = true; } else O.count = 0; }
+    { const c = g.v2s && g.v2s.stray, S = this.stray; S.visible = !!c; if (c) { S.position.set(c.x, c.y + Math.sin(this.vt * 3) * 0.12, c.z); S.rotation.set(0.25, c.a + Math.PI / 2 + Math.sin(this.vt * 2) * 0.3, Math.sin(this.vt * 2.6) * 0.2); } }
     this.cards.count = nc; this.fire.count = nf; this.lob.count = nl;
     this.cards.instanceMatrix.needsUpdate = this.fire.instanceMatrix.needsUpdate = this.lob.instanceMatrix.needsUpdate = true;
     let nb = 0;

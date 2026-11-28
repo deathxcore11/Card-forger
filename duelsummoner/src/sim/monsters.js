@@ -12,7 +12,8 @@ const SUMMON_AT = { x: 0, y: 0, z: 0, vx: 0, vz: 0 };
 import { fireShot, fireLob, fireHoming, KIND_CARD, KIND_FIRE, splash, AREA_SHARE } from './weapons.js';
 import { damageEnemy, addFx, addTele, explode } from './combat.js';
 import { def, param, damageOf } from './field.js';
-import { v2Rate, v2Attacked } from './items3.js';
+import { v2Rate, v2Attacked, v2Trap } from './items3.js';
+import { prismOf } from './fusion.js';
 import { elemBits } from '../data/elements.js';
 import { fusionAttack, fusionTick, fusionCd as fusionCdOf } from './fusion.js';
 
@@ -107,7 +108,7 @@ function target(g, m, range) {
 }
 
 function attack(g, m, D, A) {
-  const e = g.en, dmg = damageOf(m), flame = elemBits(D.elements);
+  const e = g.en, dmg = damageOf(m), flame = elemBits(D.elements) | (A.kind === 'line' && g.v2 && g.v2['prism-lens'] ? prismOf(g, m) : 0);       // Prism Lens: a fire line carries its neighbours' elements
   switch (A.kind) {
     case 'line': {
       const T = target(g, m, param(m, 'length')); if (!T) return false;
@@ -196,16 +197,17 @@ function fireTrap(g, s) {
   s.cd = T.recharge * pow(T.rechargePerLevel, lv) * (1 - g.mods.trapRecharge); g.trapsFired++; g.emit('sound', 3);
   const dmg = T.dmg * (1 + T.dmgPerLevel * lv), TR = T.radius * g.reachK;
   addFx(g, { type: 'ring', owner: 0, el: s.id === 'gust-ward' ? 'wind' : null, x: p.x, y: p.y, z: p.z, r: TR, dur: 0.5, color: s.id === 'gust-ward' ? 0xa0e0ff : 0xe8c56a });
-  const buf = takeBuf(), c = g.grid.query(p.x, p.z, TR, buf);
+  const buf = takeBuf(), c = g.grid.query(p.x, p.z, TR, buf), caught = g.v2 && g.v2['trap-spring'] ? [] : null;
   for (let k = 0; k < c; k++) {
     const i = buf[k]; if (!e.alive[i]) continue;
     const dx = e.x[i] - p.x, dz = e.z[i] - p.z;
     if (dx * dx + dz * dz > TR * TR) continue;
+    if (caught) caught.push(i);
     if (s.id === 'gust-ward') damageEnemy(g, i, dmg, { noCrit: true, kx: dx, kz: dz, knock: T.knock });
     else { e.root[i] = T.root; damageEnemy(g, i, dmg, { noCrit: true }); }
   }
   freeBuf();
-  g.event('banner', T.name + ' fires!'); g.curSrc = prevSrc;
+  g.event('banner', T.name + ' fires!'); g.curSrc = prevSrc; if (caught && caught.length) v2Trap(g, caught);       // Trap Spring
 }
 export function updateTraps(g, dt) {
   const p = g.p, e = g.en;
