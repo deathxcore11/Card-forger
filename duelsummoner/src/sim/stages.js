@@ -180,7 +180,7 @@ function gateCleared(g, sp) {
   { const n = {}; for (const m of g.field.monsters) { const fam = m && familyOf(m.id); if (fam) n[fam] = (n[fam] || 0) + 1; } for (const k of Object.keys(n)) if (n[k] >= 3) (g.clear3 || (g.clear3 = [])).push(k); }       // a stage cleared with three of one family on the field (an unlock rule)
   g.stageFacts.push({ stage: g.stage + 1, id: S.id, seconds: Math.round(g.sc), kills: g.kills - g.killsAtStage, gateOpenedAt: Math.round(g.gateOpenedAt), early: G.early, toll: G.toll, level: g.level });
   g.en.alive.fill(0);                                           // every enemy crumbles
-  if (g.flow2) { for (const o of g.sp) if (o !== sp) o.alive = false; g.chests.push({ x: sp.x, y: sp.y, z: sp.z, open: false, kind: 'sealed' }); bossFell2(g, sp, last); g.emit('gatedown', g.stage); return; }       // flow v2: a portal and Overtime
+  if (g.flow2) { for (const o of g.sp) if (o !== sp) o.alive = false; g.chests.push({ x: sp.x, y: sp.y, z: sp.z, open: false, kind: 'sealed' }); if (g.opts.roster) { g.chests.push({ x: sp.x - 2.6, y: sp.y, z: sp.z + 1.2, open: false, kind: 'reactor' }); g.emit('lootdrop', sp.x - 2.6, sp.z + 1.2); } bossFell2(g, sp, last); g.emit('gatedown', g.stage); return; }       // flow v2: a portal and Overtime
   if (g.openFlow && !last) { if (!g.horde.on) startHorde(g, 'boss'); else g.horde.t = Math.min(g.horde.t, 0); }       // the end-stage horde rises after a short beat
   for (const o of g.sp) if (o !== sp) o.alive = false;
   const k = g.pick; for (let i = 0; i < k.max; i++) if (k.alive[i]) { k.x[i] = p.x; k.y[i] = p.y; k.z[i] = p.z; }      // every crystal and coin is pulled to the duelist

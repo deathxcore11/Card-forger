@@ -71,6 +71,7 @@ import { Fx } from './view/fx.js';
 import { Juice } from './view/juice.js';
 import { smashProp } from './view/openDressing.js';
 import { initMenus, summonArt } from './view/menus.js';
+import { runSignal, updateSignal } from './view/signal.js';
 import { bakeDuelist } from './view/portraits.js';
 import { initThumbs, thumbInto } from './view/thumbs.js';
 import { BASICS } from './data/roster.js';
@@ -655,7 +656,7 @@ function landmarkTags() {
     if (W.altar && (!W.altar.used || spentFor(W.altar))) add(W.altar, W.altar.used ? 'Altar: used' : 'Altar of Tribute: banish or tribute', W.altar.used ? 'spent' : 'seal', 2.4);
     for (const c of W.cchests || []) if (!c.open) { if (c.trophy || c.free) add(c, c.trophy ? 'Trophy Chest: free, open it' : 'Chest: free', 'free', 1.9); else { const pr = chestPrice(game); add(c, game.coins >= pr ? 'Card Chest: ' + pr + ' coins' : 'Card Chest: ' + pr + ', need ' + (pr - game.coins) + ' more', game.coins >= pr ? 'shop' : 'poor', 1.9); } }       // the price, gold when you can pay it and muted red when you cannot (the tier stays hidden)
   }
-  for (const c of game.chests) if (!c.open) add(c, 'Sealed Chest: free item', 'free', 1.9);
+  for (const c of game.chests) if (!c.open) add(c, c.kind === 'reactor' ? 'Fusion Reactor' : 'Sealed Chest: free item', 'free', 1.9);
   return out;
 }
 let bannerUp = false, tagPulse = 0, hiddenT = 0; const mkV = new T.Vector3(); let mkUntil = 0;
@@ -778,6 +779,7 @@ function frame(now) {
     R.marker.visible = on && MODE === 'play'; if (on) R.marker.position.y = 2.55 + Math.sin(performance.now() / 180) * 0.08;
   }
   ringMarks();
+  { const S = updateSignal(game, Math.min(0.1, dtReal || 0.016), MODE === 'play'), st = document.documentElement.style; st.setProperty('--speed', S.speed.toFixed(2)); st.setProperty('--mods', String(S.mods)); }       // the shared signal: the music, the enemies and the screen all read these two
   { const B = beat(), rm = save.settings.reduceMotion; blitMat.uniforms.uBeat.value = rm ? 0 : B.pulse; blitMat.uniforms.uVibeT.value = (performance.now() / 1000 * 0.03) % 1; document.documentElement.style.setProperty('--beat', rm ? '0' : B.pulse.toFixed(2)); { const U = blitMat.uniforms, on = MODE === 'play' && game.p && save.settings.vision !== false; U.uVis.value += ((on ? (rm ? 0.3 : 0.62) : (MODE !== 'play' && save.settings.vision !== false ? (rm ? 0.12 : 0.26) : 0)) - U.uVis.value) * 0.05; if (!on) U.uRip.value.z = 9999;       /* the menus keep a quiet share of the vision look behind them */ U.uVisT.value = (performance.now() / 1000) % 2000; if (on) U.uRip.value.set(game.p.x, game.p.z, rm ? 9999 : (B.bar + B.ph) / 4 * 86); juice.motes(on ? game.p.x : 0, on ? game.p.y : 0, on ? game.p.z : 0, U.uVisT.value, rm ? 0 : B.pulse, on ? U.uVis.value / 0.62 : 0, camera.position.x, camera.position.y, camera.position.z, MODE === 'play' && !!game.p); const pl = MODE === 'play' && game.p; WT.value = U.uVisT.value; setMist(curTheme, pl ? heightAt(game.p.x, game.p.z) : 0, U.uVisT.value, pl && game.map && game.map.big); if (pl && detailLevel() !== 'low') groundLife.update(game.p.x, game.p.z, dtReal || 0.016); if (pl) skyLife.update(game.p.x, game.p.z, dtReal || 0.016, heightAt); if (pl) { const gy = heightAt(game.p.x, game.p.z); groundTrack(game.p.x, game.p.z, game.p.y - gy < 0.2, dtReal || 0.016); } }       // the vision look: flowing colour over the land, contour light bands, a ripple every four beats, and floating motes
     juice.ledBegin(B.pulse);
     if (MODE === 'play' && game.field) for (const m of game.field.monsters || []) { if (!m) continue; const d = cardDef(m.id), el = d && d.elements && d.elements[0], S = JEL[el]; juice.led(m.x, heightAt(m.x, m.z) + 0.08, m.z, 1.1, S ? S.b : 0xffd56a); } if (MODE === 'play' && game.p) juice.led(game.p.x, heightAt(game.p.x, game.p.z) + 0.08, game.p.z, 1.3, 0x46e0ff); juice.ledEnd(); }       // the beat look: the screen breathes with the beat, and every summon and the card ride a neon ring in their element's colour
@@ -851,7 +853,7 @@ window.__ds = {
   fitHud, minimap, props, game, input, chase, touch, pickAndUse, threads, ambient, toggleMap, mapIsOpen: () => mapOpen, cfg: CFG, camera, scene, actors, assets, prof,
   mode: () => MODE,
   start: begin, begin, results, setMode, menus, fx, onEvent, save,
-  pickDuelist, freeze: v => { frozen = !!v; },
+  pickDuelist, freeze: v => { frozen = !!v; }, signal: runSignal,
   yaw: v => { input.yaw = v; },
   drive: (secs, cmd) => { const c = Object.assign({ f: 0, r: 0, yaw: input.yaw, jump: false, dash: false, slide: false, use: false }, cmd || {}); for (let t = 0; t < secs && !game.over && !game.offer; t += 1 / 60) game.step(1 / 60, c); drainEvents(); if (game.over && MODE === 'play') results(); drawHud(game, true); },
   setFov: v => { save.settings.fov = v; applySettings(); },

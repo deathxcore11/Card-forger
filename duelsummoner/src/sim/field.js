@@ -33,7 +33,11 @@ export const def = id => MONSTERS[id] || FUSIONS[id];
 export const isFused = id => !!FUSIONS[id];
 export const monsterMax = id => (isFused(id) ? LEVELS.fusedMax : LEVELS.monsterMax);
 export const trapOrSpell = id => SPELLS[id] || TRAPS[id];
-export function cardDef(id) { return MONSTERS[id] || FUSIONS[id] || SPELLS[id] || ONE_SHOTS[id] || TRAPS[id]; }
+// the Fusion Reactor (owner, 28 Nov): a rarer drop from bosses and now and then an elite. It offers every Fusion that is ready, a Fusion of a Fusion included (that one only here), and an Overcharge so it is never wasted
+export const REACTOR = { eliteChance: 0.15, overchargeCoins: 60 };
+const REACTOR_CARDS = { overcharge: { name: 'Overcharge', kind: 'oneshot', rarity: 'rare', text: 'Every summon on your field gains a level. With every summon at its cap: ' + 60 + ' coins.' } };
+export const isNested = id => { const F = FUSIONS[id]; return !!(F && F.from && F.from.some(p => FUSIONS[p])); };
+export function cardDef(id) { return MONSTERS[id] || FUSIONS[id] || SPELLS[id] || ONE_SHOTS[id] || TRAPS[id] || REACTOR_CARDS[id]; }
 
 // current value of one attack parameter at the monster's level (base plus level 3/6/8 extras)
 export function param(m, name) {
@@ -98,7 +102,7 @@ export function anyFusion(a, b) {
   const id = 'fx:' + a + '+' + b; if (FUSIONS[id]) return id;
   const A = def(a), B = def(b), w = s => s.replace(/ (Prime|Apex)$/, '').split(' '), name = w(B.name)[0] + ' ' + w(A.name)[w(A.name).length - 1] + suffix[rank];       // the graft's first word, the Line's last word, then Prime or Apex
   const els = []; for (const e of A.elements.concat(B.elements)) if (!els.includes(e) && els.length < 3) els.push(e);
-  FUSIONS[id] = { name, type: A.type, elements: els, flame: els.includes('fire'), from: [a, b], rank, rarity: ['common', 'rare', 'epic', 'legendary', 'legendary'][rank], forms: [{ fromLevel: 1, modelId: id, scale: 0.7 }, { fromLevel: 5, modelId: id, scale: 0.85 }, { fromLevel: 10, modelId: id, scale: 1 }],
+  FUSIONS[id] = { name, type: A.type, elements: els, flame: els.includes('fire'), from: [a, b], rank, rarity: ['common', 'rare', 'epic', 'legendary', 'legendary'][rank], forms: [{ fromLevel: 1, modelId: id, scale: 0.7 }, { fromLevel: 5, modelId: id, scale: 0.85 }, { fromLevel: 8, modelId: id, scale: 1 }],
     text: RANK_NAME[rank] + ' of ' + A.name + ' and ' + B.name + '.', attack: { kind: 'line', dmg: 2.5, cd: 0.9, length: 16, pierce: 1, speed: 32 }, fx: {}, fxText: {}, any: true };
   return id;
 }
@@ -199,7 +203,7 @@ export function buildOffer(g, minRarity, reroll) {
 
 // two summons at their cap: the level-up that follows offers their Fusion, first in the row (owner, 28 Nov); a chest still offers it too
 function withFusion(g, cards) {
-  const ready = fusionsReady(g); if (!ready.length || cards.some(c => c.kind === 'fusion')) return cards;
+  const ready = fusionsReady(g).filter(id => !isNested(id)); if (!ready.length || cards.some(c => c.kind === 'fusion')) return cards;       // a third parent is added at a Reactor, never here
   const fc = { id: ready[0], kind: 'fusion', isNew: true, to: 1, rarity: 'epic' };
   return [fc].concat(cards.slice(0, Math.max(0, OFFER.size - 1)));
 }
@@ -227,6 +231,7 @@ export function itemChestOffer(g, chest) {
   return { type: 'chest', itemChest: true, cards: [{ id, kind: 'item', isNew: true, to: 1, rarity: tier }], leave: false, chest, reveal: tier };
 }
 export function openChest(g, chest) {
+  if (chest.kind === 'reactor') { g.offer = { type: 'reactor', cards: fusionsReady(g).map(id => ({ id, kind: 'fusion', isNew: true, to: 1, rarity: 'epic' })).concat([{ id: 'overcharge', kind: 'overcharge', isNew: true, to: 1, rarity: 'rare' }]), leave: true, chest }; g.event('offer', null); return; }
   const ready = fusionsReady(g);
   if (ready.length) { g.offer = { type: 'fusion', cards: ready.map(id => ({ id, kind: 'fusion', isNew: true, to: 1, rarity: 'epic' })), leave: true, chest }; }
   else if (g.big) { const o = itemChestOffer(g, chest); if (!o) { g.event('banner', 'The chest holds nothing you could use.'); return; } g.offer = o; }
@@ -236,9 +241,10 @@ export function openChest(g, chest) {
 
 function applyCard(g, c) {
   const f = g.field;
-  if (c.kind !== 'fusion' && !g.cardsPicked.includes(c.id)) g.cardsPicked.push(c.id);
+  if (c.kind !== 'fusion' && c.kind !== 'overcharge' && !g.cardsPicked.includes(c.id)) g.cardsPicked.push(c.id);
   const D0 = MONSTERS[c.id] || FUSIONS[c.id]; if (D0 && D0.elements) g.elementsUsed |= elemBits(D0.elements);
   if (c.kind === 'fusion') { doFusion(g, c.id); return; }
+  if (c.kind === 'overcharge') { let n = 0; for (const m of f.monsters) if (m && m.level < monsterMax(m.id)) { const before = formOf(m.id, m.level); m.level++; evolve(g, m, before); n++; } if (!n) g.coins += REACTOR.overchargeCoins; recompute(g); g.event('banner', n ? 'Overcharge: ' + n + ' summon' + (n > 1 ? 's gain' : ' gains') + ' a level.' : 'Overcharge: +' + REACTOR.overchargeCoins + ' coins.'); return; }
   if (c.kind === 'monster') {
     const m = f.monsters.find(x => x && x.id === c.id);
     if (m) { const before = formOf(m.id, m.level), from = m.level; m.level = c.to; evolve(g, m, before); if (g.v2) v2Event(g, 'tier', { m, from, to: m.level }); } else {

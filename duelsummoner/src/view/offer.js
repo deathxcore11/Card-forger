@@ -73,11 +73,12 @@ function describe(c, g) {
   return { D, kind, lv, fx: fx + '<div class="nums">' + statLines(c, g) + '</div>' };
 }
 
-const TITLES = { final: 'THE FINAL ALTAR', altar: 'ALTAR OF TRIBUTE', fusion: 'FUSION', chest: 'CARD CHEST', item: 'WITNESS STONES', shop: 'THE RELIC BROKER', blessing: 'SHRINE OF TRIBUTE' };
+const TITLES = { final: 'THE FINAL ALTAR', altar: 'ALTAR OF TRIBUTE', fusion: 'FUSION', reactor: 'FUSION REACTOR', chest: 'CARD CHEST', item: 'WITNESS STONES', shop: 'THE RELIC BROKER', blessing: 'SHRINE OF TRIBUTE' };
 const SUBS = {
   final: 'The Hollow King is down. Bank the win, or Duel On into endless Overtime.',
   altar: 'Two actions, one use: EXILE an unowned card, or TRIBUTE a card from your field.',
   fusion: 'Both parents are level 10. Choose a Fusion, or leave it for later.',
+  reactor: 'Fuse two summons at level 10, add a third to a Fusion, or Overcharge your field.',
   item: 'A witnessed duel must begin with an offering. Take one item, free.',
   shop: 'Everything here belonged to a winner. So they told me. Stock and prices are fixed for the run.',
   blessing: 'Choose a stat blessing for the rest of the run, or decline and come back to this shrine later.'

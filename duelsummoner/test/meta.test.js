@@ -69,3 +69,12 @@ test('loot is ridden through: with autoLoot a sealed drop opens as the duelist p
   const I = { f: 0, r: 0, yaw: 0, jump: false, dash: false, slide: false, use: false, hold: false };
   for (const auto of [false, true]) { const g = new Game(9, { offers: false, autoLoot: auto }); g.god = true; g.spawnAcc = -1e9; g.chests.push({ x: g.p.x + 1, y: g.p.y, z: g.p.z, open: false, kind: 'sealed' }); for (let i = 0; i < 5 && !g.offer; i++) g.step(1 / 60, I); assert.equal(!!g.offer, auto, auto ? 'opened by passing' : 'waits for the button'); }
 });
+
+test('Fusion Reactor: it offers every ready Fusion and an Overcharge; Overcharge lifts each summon a level; a Fusion of a Fusion is offered only at a Reactor', async () => {
+  const { openChest, chooseCard: pick, fusionsReady, isNested, openLevelOffer } = await import('../src/sim/field.js');
+  const g = new Game(7, { offers: false }); const f = g.field; f.monsters[0].level = 4;
+  const ch = { x: g.p.x, y: g.p.y, z: g.p.z, open: false, kind: 'reactor' }; g.chests.push(ch); openChest(g, ch);
+  assert.equal(g.offer.type, 'reactor'); const oc = g.offer.cards.findIndex(c => c.kind === 'overcharge'); assert.ok(oc >= 0, 'never wasted: Overcharge is always there');
+  pick(g, oc); assert.equal(f.monsters[0].level, 5, 'Overcharge: +1 level');
+  for (const id of fusionsReady(g)) if (isNested(id)) { g.pendingLevels = 1; openLevelOffer(g); assert.ok(!g.offer.cards.some(c => c.id === id), 'no third parent at a level-up'); }
+});

@@ -638,7 +638,8 @@ export class Actors {
 
     // chests
     const chLive = this._chLive || (this._chLive = new Set()); chLive.clear();
-    for (const c of g.chests) { if (c.open) continue; chLive.add(c); let m = this.chests.get(c); if (!m) { m = this._chestMesh(); this.chests.set(c, m); } m.position.set(c.x, c.y + Math.abs(Math.sin(t * 2 + c.x)) * 0.12, c.z); m.userData.seals.forEach((s, i) => { s.rotation.y = t * 2 + i; }); if (Math.random() < dt * 3) fx.spark(c.x + (Math.random() - 0.5) * 1.6, c.y + 1.2 + Math.random(), c.z + (Math.random() - 0.5), 0, 0.6, 0, 0xffe08a, 0.22, 0.5); }
+    for (const c of g.chests) { if (c.open) continue; chLive.add(c); let m = this.chests.get(c); if (!m) { m = this._chestMesh(); if (c.kind === 'reactor') { m.traverse(o => { if (o.material && o.material.color) { o.material = o.material.clone(); o.material.color.setHex(0xb26bff); if (o.material.emissive) o.material.emissive.setHex(0x3a1560); } }); m.scale.multiplyScalar(1.25); m.userData.reactor = true; } this.chests.set(c, m); } if (m.userData.reactor) m.rotation.y = t * 1.2;       // a Fusion Reactor: the chest body in the Fusion violet, larger, turning
+      m.position.set(c.x, c.y + Math.abs(Math.sin(t * 2 + c.x)) * 0.12, c.z); m.userData.seals.forEach((s, i) => { s.rotation.y = t * 2 + i; }); if (Math.random() < dt * 3) fx.spark(c.x + (Math.random() - 0.5) * 1.6, c.y + 1.2 + Math.random(), c.z + (Math.random() - 0.5), 0, 0.6, 0, c.kind === 'reactor' ? 0xb26bff : 0xffe08a, 0.22, 0.5); }
     for (const [c, m] of this.chests) if (!chLive.has(c)) {
       if (c.open) { const q = m.position; fx.beam(q.x, q.y, q.z, 0xffe9a0, 0.9); fx.ring(q.x, q.y, q.z, 3.5, 0xffd56a, 0.5); fx.burst(q.x, q.y + 1, q.z, 26, 0xffd56a, 3, 5, 0.25, 0.9, 6); fx.cards(q.x, q.y + 0.5, q.z, 3); }
       this.scene.remove(m); this.chests.delete(c);
