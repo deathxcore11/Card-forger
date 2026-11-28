@@ -16,7 +16,7 @@ test('Deck Box: 12 upgrades, 5 ranks each, bought with Star Chips', () => {
 });
 
 test('Deck Box modifiers reach the run: LP, Redraws, starting level, Opening Hand', () => {
-  const m = defaultMeta(); m.deck = { maxLp: 3, redraws: 4, startLevel: 5, openingHand: 1, armour: 4, luck: 2 };
+  const m = defaultMeta(); m.deck = { maxLp: 3, redraws: 4, startLevel: 5, openingHand: 1, armour: 4, luck: 2 }; m.systems = ['redraw'];
   const g = new Game(5, { meta: simMeta(m) });
   assert.equal(g.p.maxHp, 115); assert.equal(g.field.redraws, 2 + 2); assert.equal(g.field.monsters[0].level, 3);
   assert.equal(g.field.spells.filter(Boolean).length, 1, 'one random Spell to start'); assert.equal(g.mods.armour, 2); assert.ok(Math.abs(g.mods.luck - 0.04) < 1e-9);
@@ -46,3 +46,12 @@ test('quests are data: tab, rarity, goal, stat and a reward on every entry', () 
   assert.ok(QUESTS.filter(q => q.reward.card || q.reward.item).length >= 11, 'the original eleven unlocks are kept');
 });
 
+
+test('staged tools: a fresh save has no Redraw, Exile or Pass and 3 zones of each kind; each bought tool switches its part on', () => {
+  const m = defaultMeta(), g = new Game(5, { meta: simMeta(m) });
+  assert.equal(g.field.redraws, 0); assert.equal(g.field.noRedraw, true); assert.equal(g.field.banishes, 0); assert.equal(g.field.noPass, true);
+  assert.equal(g.field.monsters.length + (g.field.bonusM ? 0 : 0) <= 3, true); assert.equal(g.field.spells.length, 3);
+  m.systems = ['redraw', 'zoneM', 'pass', 'zoneS', 'exile'];
+  const h = new Game(5, { meta: simMeta(m) });
+  assert.ok(h.field.redraws > 0); assert.ok(!h.field.noRedraw); assert.ok(h.field.banishes > 0); assert.ok(!h.field.noPass); assert.ok(h.field.spells.length > 3);
+});

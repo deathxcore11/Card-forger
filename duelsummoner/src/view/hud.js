@@ -127,6 +127,7 @@ export function drawHud(g, force) {
       const els = D.elements || []; if (els[0]) el.style.borderColor = EL_COL[els[0]] || ''; if (els[1] && els[1] !== els[0]) el.style.boxShadow = 'inset 0 0 0 2px ' + (EL_COL[els[1]] || 'transparent');     // the element colours the border (two elements: the second shows inside it)
       el.innerHTML = '<em class="fm" title="form ' + (formOf(m.id, m.level) + 1) + ' of 3">' + ROMAN[formOf(m.id, m.level)] + '</em><span style="color:#fff3d0;font-weight:bold">' + D.name + '</span><i class="short" style="color:' + (EL_COL[els[0]] || '#fff3d0') + '">' + D.name.split(' ')[0] + '</i>' + pips(m.level, max) + '<b>L' + m.level + '</b>';
     });
+    for (let i = g.field.monsters.length; i < FIELD_RULES.monsterZones; i++) { const el = $('mz' + i); if (el) { el.className = 'zone locked'; el.innerHTML = '&#128274;<b>LOCKED</b>'; } } for (let i = g.field.spells.length; i < FIELD_RULES.spellTrapZones; i++) { const el = $('sz' + i); if (el) { el.className = 'zone st locked'; el.innerHTML = '&#128274;<b>LOCKED</b>'; } }       // a zone the save has not bought yet
     g.field.spells.forEach((s, i) => {
       const el = $('sz' + i); el.className = 'zone st' + (s ? ' full' : '');
       if (!s) { el.innerHTML = 'empty<b>SPELL / TRAP</b>'; return; }

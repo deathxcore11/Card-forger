@@ -91,7 +91,7 @@ export function showOffer(g, act) {
   if (o !== openOffer) { openOffer = o; openedAt = performance.now(); }
   const shop = o.type === 'shop', level = o.type === 'level', cardy = level || o.type === 'chest';
   $('offerTitle').textContent = o.itemChest ? 'CHEST' : TITLES[o.type] ? TITLES[o.type] + (shop ? '  (coins ' + g.coins + ')' : '') : 'LEVEL UP ' + g.level;
-  $('offerSub').textContent = o.itemChest ? 'One item, yours for the rest of the run.' : SUBS[o.type] || 'Pick one. Exile bans a card from offers.';
+  $('offerSub').textContent = o.itemChest ? 'One item, yours for the rest of the run.' : SUBS[o.type] || (g.field.banishes > 0 ? 'Pick one. Exile bans a card from offers.' : 'Pick one.');
   const wrap = $('offerCards'); wrap.innerHTML = '';
   o.cards.forEach((c, i) => {
     const { D, kind, lv, fx } = describe(c, g);
@@ -109,9 +109,9 @@ export function showOffer(g, act) {
   { let pill = $('offerPill'); if (!pill) { pill = document.createElement('div'); pill.id = 'offerPill'; $('offerTitle').after(pill); } const waiting = level ? g.pendingLevels : 0; pill.textContent = waiting > 1 ? waiting + ' level-ups waiting' : ''; pill.style.display = waiting > 1 ? 'inline-block' : 'none'; }
   const btns = $('offerBtns'); btns.innerHTML = '';
   const rds = (o.freeRedraws || 0) + g.field.redraws;       // free redraws from the offer are spent first, so they count here too
-  if (cardy && !o.itemChest) btns.insertAdjacentHTML('beforeend', '<button data-act="redraw"' + (rds > 0 ? '' : ' disabled') + '>REDRAW (' + rds + ')</button>');
+  if (cardy && !o.itemChest && !(g.field.noRedraw && !o.freeRedraws)) btns.insertAdjacentHTML('beforeend', '<button data-act="redraw"' + (rds > 0 ? '' : ' disabled') + '>REDRAW (' + rds + ')</button>');
   if (cardy && !o.itemChest && g.field.banishes > 0) btns.insertAdjacentHTML('beforeend', '<button data-act="banish">EXILE (' + g.field.banishes + ')</button>');       // one shared Banish: press it, then press the card to remove
-  if (level) btns.insertAdjacentHTML('beforeend', '<button data-act="pass">PASS &middot; +' + OFFER.passCoins + ' COINS</button>');
+  if (level && !g.field.noPass) btns.insertAdjacentHTML('beforeend', '<button data-act="pass">PASS &middot; +' + OFFER.passCoins + ' COINS</button>');
   if (o.leave) btns.insertAdjacentHTML('beforeend', '<button data-act="leave">' + (shop ? 'LEAVE THE STALL' : o.type === 'blessing' ? 'DECLINE' : 'LEAVE IT FOR LATER') + '</button>');
   banishMode = false; $('offerScreen').classList.remove('closing', 'banishing');
   $('offerScreen').onclick = e => {

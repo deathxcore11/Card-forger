@@ -11,7 +11,7 @@ import { deviceClass } from '../ui/device.js';
 import { settingsHtml, bindSettingsScreen, tabsFor } from './settings-screen.js';
 import { firstPad } from '../core/padnav.js';
 import { SEALS } from '../data/seals.js';
-import { oathOpen, diffUnlocked, questProgress, questDone, closestQuests, questFor, mapRecord, masteryOf, outfitUnlocked, setCardEnabled } from '../core/meta.js';
+import { oathOpen, diffUnlocked, questProgress, questDone, closestQuests, questFor, mapRecord, masteryOf, outfitUnlocked, setCardEnabled, mapOpen, deckBoxOpen, nextSystem, systemState, systemProgress } from '../core/meta.js';
 import { startBakedPreview } from './portraits.js';
 import { BASICS, FAMILIES } from '../data/roster.js';
 import { summonMeta, summonOwned, nearestSummons, gameId } from '../core/summonUnlocks.js';
@@ -53,9 +53,10 @@ export function initMenus(env) {
     const recs = []; for (const map of MAPS) for (const d of DIFFICULTIES) { const r = mapRecord(meta(), map.id, d, 'run'); if (r.bestScore) recs.push(map.name + ', ' + DIFFICULTY[d].name + ': ' + r.bestScore + (r.bestTime ? ' (' + clockText(r.bestTime) + ')' : '')); }
     const now = new Date(), nextMon = new Date(now); nextMon.setDate(now.getDate() + ((8 - now.getDay()) % 7 || 7)); nextMon.setHours(0, 0, 0, 0); const ms = nextMon - now, dd = Math.floor(ms / 864e5), hh = Math.floor(ms % 864e5 / 36e5);
     const ns = nearestSummons(meta(), 1)[0], sumRow = ns ? '<div class="trk"><b>New summon</b><span>' + ns.have + ' / ' + ns.need + '</span><div class="dim" style="font-size:12px;clear:both">' + esc(shortLine(ns.line)) + '</div>' + bar(ns.frac) + '</div>' : '';
+    const nx = deckBoxOpen(meta()) ? nextSystem(meta()) : null, np = nx ? systemProgress(meta(), nx.id) : null, toolRow = !deckBoxOpen(meta()) ? '<div class="trk"><b>Deck Box</b><span>' + Math.min(1, meta().questsDone.length) + ' / 1</span><div class="dim" style="font-size:12px;clear:both">Finish any quest to open it.</div>' + bar(0) + '</div>' : nx ? '<div class="trk"><b>Next tool: ' + nx.name + '</b><span>' + (systemState(meta(), nx.id) === 'ready' ? 'ready' : np[0] + ' / ' + np[1]) + '</span><div class="dim" style="font-size:12px;clear:both">' + (systemState(meta(), nx.id) === 'ready' ? 'Buy it in the Deck Box for ' + nx.cost + ' Star Chips.' : np[2] + '. ' + nx.text) + '</div>' + bar(np[0] / np[1]) + '</div>' : '';
     $('startScreen').innerHTML = '<div class="flMandala" aria-hidden="true"></div><div class="chipsTop">Star Chips <b>' + save.starChips + '</b></div><h1 class="flTitle" aria-label="Duel Summoner">' + TITLE + '</h1>' + EQ +
-      '<div class="mainRow fl-enter"><div class="mainBtns"><button id="mPlay">PLAY</button><button id="mShop">DECK BOX</button><button id="mLib">BESTIARY</button><button id="mQuests">QUESTS</button><button id="mSettings">SETTINGS</button><button id="mQuick">QUICK DUEL</button></div>' +
-      '<div class="mainMid"></div><div class="mainSide"><div class="panel goals"><h3>NEXT GOALS</h3>' + (tracker || '<p>No quests in progress.</p>') + sumRow + '</div>' +
+      '<div class="mainRow fl-enter"><div class="mainBtns"><button id="mPlay">PLAY</button><button id="mShop"' + (deckBoxOpen(meta()) ? '' : ' disabled title="Finish a quest to open the Deck Box"') + '>' + (deckBoxOpen(meta()) ? 'DECK BOX' : '&#128274; DECK BOX') + '</button><button id="mLib">BESTIARY</button><button id="mQuests">QUESTS</button><button id="mSettings">SETTINGS</button><button id="mQuick">QUICK DUEL</button></div>' +
+      '<div class="mainMid"></div><div class="mainSide"><div class="panel goals"><h3>NEXT GOALS</h3>' + (tracker || '<p>No quests in progress.</p>') + sumRow + toolRow + '</div>' +
       '</div></div>';       // (the weekly leaderboard panel is gone: leaderboards were skipped, 27 Nov)
     $('mPlay').onclick = showDuelists; const gl = document.querySelector('.goals'); if (gl) gl.onclick = () => gl.classList.toggle('open'); $('mLib').onclick = () => showLibrary(); $('mQuests').onclick = () => showQuests(); $('mShop').onclick = () => { $('startScreen').classList.remove('on'); env.showDeckBox(); };
     $('mSettings').onclick = showSettings; $('mQuick').onclick = () => start('quick');
@@ -95,6 +96,7 @@ export function initMenus(env) {
 
   // ---------- map select ----------
   function showMaps() {
+    if (!mapOpen(meta(), sel.map)) sel.map = MAPS[0].id;       // a locked map can never stay picked
     const map = MAPS.find(m => m.id === sel.map) || MAPS[0];
     if (!diffUnlocked(meta(), map.id, sel.difficulty)) { sel.difficulty = 'easy'; save.settings.difficulty = 'easy'; }       // a locked difficulty can never stay picked
     const rows = DIFFICULTIES.map((d, i) => { const r = mapRecord(meta(), map.id, d, 'run'), D = DIFFICULTY[d], open = diffUnlocked(meta(), map.id, d);
@@ -106,10 +108,11 @@ export function initMenus(env) {
       OATHS.map(o => oathOpen(meta(), o.id)
         ? '<label class="oathRow' + (fresh.includes(o.id) ? ' fresh' : '') + '"><input type="checkbox" data-oath="' + o.id + '"' + (sel.oaths.includes(o.id) ? ' checked' : '') + '><b>' + o.name + '</b> ' + o.text + ' <span class="dim">(+' + o.scorePct + '% score, ' + o.reward.chips + ' chips)</span></label>'
         : '<div class="oathRow sealed" data-sealed="' + o.id + '"><span class="waxSeal" aria-hidden="true"></span><span><b>Sealed Oath</b> <span class="riddle">&ldquo;' + esc(SEALS[o.id] ? SEALS[o.id].riddle : 'Its seal is unbroken.') + '&rdquo;</span></span></div>').join('') + '<button class="small" id="oathDone">DONE</button></div>' : '';
-    open('<h2>CHOOSE A MAP</h2><div class="selWrap"><div class="selLeft"><div class="mapList"><button class="portrait sel wide" data-m="' + map.id + '"><b>' + map.name + '</b><small>' + map.blurb + '</small></button><button class="portrait locked wide" disabled><b>???</b><small>More maps later.</small></button></div></div>' +
+    open('<h2>CHOOSE A MAP</h2><div class="selWrap"><div class="selLeft"><div class="mapGrid">' + MAPS.map((m, i) => { const op = mapOpen(meta(), m.id); return '<button class="mapCard' + (m.id === map.id ? ' sel' : '') + (op ? '' : ' locked') + '" data-m="' + m.id + '" style="--n:' + i + ';--ec:' + (op ? EL_COL[m.element] : '#7d8590') + '"' + (op ? '' : ' disabled') + '><small>' + (op ? EL_NAME[m.element] : '&#128274; locked') + '</small>' + (op ? m.name : 'Map ' + (i + 1)) + '<i>' + (op ? '' : 'Clear ' + MAPS[i - 1].name + ' to open') + '</i></button>'; }).join('') + '</div></div>' +
       '<div class="selRight panel"><h3>' + map.name + '</h3><p>' + map.blurb + '</p><div class="dim">Stages: ' + map.stages + '</div><div class="diffs">' + rows + '</div>' +
       '<div class="navRow"><button class="small" id="mapOaths">OATHS' + (sel.oaths.length ? ' (' + sel.oaths.length + ')' : '') + '</button></div>' + oathHtml + '</div></div>' +
       '<div class="navRow"><button id="mapBack" class="small">BACK</button><button id="mapQuick" class="small">QUICK DUEL (1 stage)</button><button id="mapGo">CONFIRM</button></div>', 'maps');
+    for (const b of root().querySelectorAll('.mapCard')) b.onclick = () => { if (mapOpen(meta(), b.dataset.m)) { sel.map = b.dataset.m; showMaps(); } };
     for (const r of root().querySelectorAll('input[name=dif]')) r.onchange = () => { sel.difficulty = r.value; save.settings.difficulty = r.value; persist(); showMaps(); };
     $('mapOaths').onclick = () => { oathPanel = !oathPanel; showMaps(); };
     for (const c of root().querySelectorAll('[data-oath]')) c.onchange = () => { const id = c.dataset.oath; sel.oaths = c.checked ? sel.oaths.concat(id) : sel.oaths.filter(x => x !== id); showMaps(); };
@@ -134,7 +137,7 @@ export function initMenus(env) {
   // What is not found yet is never drawn as a grey slot: a count, and the goals closest to done, say what is left.
   function showLibrary(tab) {
     if (tab) { if (tab !== libTab) { libSel = ''; libEl = ''; } libTab = tab; } const mt = summonMeta(meta()), off = new Set(mt.libraryOff);
-    let cells = [], total = 0, goals = [];
+    let cells = [], total = 0, goals = []; const poolOn = systemState(mt, 'pool') === 'owned';
     if (libTab === 'Monsters') {
       total = BASICS.length;
       for (const b of BASICS) { if (!summonOwned(mt, b.id)) continue; const g = gameId(b.id), D = MONSTERS[g]; cells.push({ id: b.id, gid: g, name: b.name, el: b.element, sub: '', art: summonArt(b, 0), text: (D && D.text) || b.text, tags: [b.job, (FAM[b.family] || {}).core ? '' : (FAM[b.family] || {}).name, b.species].filter(Boolean), forms: b.forms.map((f, i) => ({ lv: f.fromLevel, art: summonArt(b, i) })), best: Math.max(mt.sumBest[b.id] || 0, mt.sumBest[g] || 0), toggle: mt.unlockedCards.includes(g), useful: D ? USEFUL_BY_ATTACK[D.attack.kind].concat((D.elements || []).map(e => USEFUL_BY_ELEMENT[e])) : [] }); }
@@ -152,14 +155,14 @@ export function initMenus(env) {
     const grid = shown.map(c => '<button class="bcell' + (c.id === libSel ? ' sel' : '') + (c.toggle && off.has(c.gid) ? ' off' : '') + '" data-cell="' + c.id + '" style="--ec:' + col(c) + '"><span class="art">' + (c.img ? '<img alt="" src="' + c.img + '">' : c.art ? '<img alt="" hidden data-art="' + c.art + '">' : esc(c.name[0])) + '</span>' + esc(c.name) + (c.el || c.sub ? '<small>' + esc(EL_NAME[c.el] || c.sub) + '</small>' : '') + '</button>').join('');
     const detail = C ? '<div class="bDetail panel" style="--ec:' + col(C) + '">' + (C.img ? '<img class="big" alt="" src="' + C.img + '">' : C.art ? '<img class="big" alt="" hidden data-art="' + C.art + '">' : '') + '<h3>' + esc(C.name) + '</h3><div class="bTags">' + (C.el ? '<span class="el">' + EL_NAME[C.el] + '</span>' : '') + (C.sub && C.sub !== 'fusion' ? '<span>' + esc(C.sub) + '</span>' : '') + C.tags.map(t => '<span>' + esc(t) + '</span>').join('') + '</div><div>' + (C.text || '') + '</div>' +
       (C.forms.length ? '<div class="bForms">' + C.forms.map(f => '<div><img alt="" hidden data-art="' + f.art + '">Level ' + f.lv + '</div>').join('') + '</div>' : '') + (C.best ? '<div class="dim">Best level reached: <b>' + C.best + '</b></div>' : '') + (C.useful.length ? '<div class="dim">Useful stats: ' + C.useful.join(', ') + '</div>' : '') +
-      (C.toggle ? '<label class="chk"><input type="checkbox" data-id="' + C.gid + '"' + (off.has(C.gid) ? '' : ' checked') + '> in offers</label>' : '') + '</div>' : '';
+      (C.toggle && poolOn ? '<label class="chk"><input type="checkbox" data-id="' + C.gid + '"' + (off.has(C.gid) ? '' : ' checked') + '> in offers</label>' : '') + '</div>' : '';
     const goalHtml = goals.length ? '<div class="bGoalsT">' + (libTab === 'Monsters' ? 'NEXT DISCOVERIES' : 'CLOSEST TO UNLOCKING') + '</div><div class="bGoals">' + goals.map(g => '<div class="bGoal"><span class="q">?</span><div class="g"><i class="n">' + g.have + ' / ' + g.need + '</i>' + esc(g.line) + bar(g.have / g.need) + '</div></div>').join('') + '</div>' : '';
     const enabled = mt.unlockedCards.concat(mt.unlockedItems).filter(c => !off.has(c)).length;
     open('<h2>BESTIARY</h2>' + tabs(['Duelists', 'Monsters', 'Spells/Traps', 'Items', 'Regalia'], libTab, 'tab') +
       '<div class="bHead"><span class="bCount"><b>' + cells.length + '</b> / ' + total + ' found</span>' + bar(total ? cells.length / total : 0) + '</div>' +
       (els.length > 1 ? '<div class="bChips"><button class="bChip' + (libEl ? '' : ' sel') + '" data-el="">All</button>' + els.map(e => '<button class="bChip' + (libEl === e ? ' sel' : '') + '" data-el="' + e + '" style="--ec:' + EL_COL[e] + '">' + EL_NAME[e] + '</button>').join('') + '</div>' : '') +
       (cells.length ? '<div class="bWrap">' + '<div class="bGrid">' + grid + '</div>' + detail + '</div>' : '<p class="dim">Nothing found here yet.</p>') + goalHtml +
-      (note ? '<p><b style="color:#ff9a7a">' + note + '</b></p>' : '') + '<div class="navRow"><button id="libBack" class="small">BACK</button><span class="dim">' + enabled + ' cards and items are in your offer pool (at least ' + LIBRARY_MIN + ' must stay on).</span></div>', 'lib:' + libTab);
+      (note ? '<p><b style="color:#ff9a7a">' + note + '</b></p>' : '') + '<div class="navRow"><button id="libBack" class="small">BACK</button><span class="dim">' + (poolOn ? enabled + ' cards and items are in your offer pool (at least ' + LIBRARY_MIN + ' must stay on).' : 'The Offer Pool Switch (Deck Box) lets you turn cards off before a run.') + '</span></div>', 'lib:' + libTab);
     for (const im of root().querySelectorAll('img[data-art]')) thumbInto(im, im.dataset.art);
     for (const t of root().querySelectorAll('[data-tab]')) t.onclick = () => { note = ''; showLibrary(t.dataset.tab); };
     for (const t of root().querySelectorAll('[data-cell]')) t.onclick = () => { libSel = t.dataset.cell; showLibrary(); };

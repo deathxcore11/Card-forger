@@ -22,7 +22,15 @@ export function masteryRank(entry) {
 
 export const MAPS = [
   // the id stays 'ruins' (saves, records, unlocks and leaderboards are keyed by it); only the name and blurb the player sees changed
-  { id: 'ruins', name: 'The Open Desert', blurb: 'Rolling dunes ringed by far mountains, with mesas, dead trees and a sleeping gate. Three stages, each harder than the last.', stages: 3, quickDuel: true }
+  { id: 'ruins', theme: 'desert', element: 'earth', name: 'The Open Desert', blurb: 'Rolling dunes ringed by far mountains, with mesas, dead trees and a sleeping gate. Three stages, each harder than the last.', stages: 3, quickDuel: true },
+  // the other seven, one for each element, each opened by clearing the map before it (the theme is the map's own world in src/data/themes.js)
+  { id: 'ashen-orchard', theme: 'ashen-orchard', element: 'fire', name: 'Ashen Orchard', blurb: 'Burnt groves and ember falls under a red sky.', stages: 3, quickDuel: true },
+  { id: 'frostbound-archive', theme: 'frostbound-archive', element: 'ice', name: 'Frostbound Archive', blurb: 'A library frozen mid-sentence, its shelves locked in ice.', stages: 3, quickDuel: true },
+  { id: 'kite-steppe', theme: 'kite-steppe', element: 'wind', name: 'Kite Steppe', blurb: 'Open grass, long wind and kites that never land.', stages: 3, quickDuel: true },
+  { id: 'stormglass-flats', theme: 'stormglass-flats', element: 'lightning', name: 'Stormglass Flats', blurb: 'Glass plains where every strike leaves a mirror.', stages: 3, quickDuel: true },
+  { id: 'sporefen', theme: 'sporefen', element: 'poison', name: 'Sporefen', blurb: 'A drowned fen of giant caps, drifting spores and still water.', stages: 3, quickDuel: true },
+  { id: 'dawn-causeway', theme: 'dawn-causeway', element: 'light', name: 'Dawn Causeway', blurb: 'White roads over a sea of morning light.', stages: 3, quickDuel: true },
+  { id: 'starless-vault', theme: 'starless-vault', element: 'dark', name: 'Starless Vault', blurb: 'The last door, under a sky with nothing in it.', stages: 3, quickDuel: true }
 ];
 // Star Chip multiplier per difficulty (separate from the score multiplier in data/stages.js)
 export const DIFF_CHIPS = { easy: 1.0, medium: 1.1, hard: 1.2 };

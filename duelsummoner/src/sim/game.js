@@ -87,6 +87,7 @@ export class Game {
     this.wardenKilled = false; this.trapEver = false;
     this.field = makeField(this.duelist, this.rcos); this.fog = makeFog();
     this.field.redraws += this.metaMods.redraws || 0; this.field.banishes += this.metaMods.banishes || 0;
+    { const S = meta && meta.systems, f = this.field; if (S) { if (!S.redraw) { f.redraws = 0; f.noRedraw = true; } if (!S.exile) f.banishes = 0; if (!S.pass) f.noPass = true; if (!S.zoneM) { f.monsters.length = 3; f.bonusM.length = 3; } if (!S.zoneS) { f.spells.length = 3; f.bonusS.length = 3; } } }       // the tools a save has not bought yet (src/data/systems.js): no Redraw, no Exile, no Pass, three zones of each kind
     if (this.metaMods.startLevel) this.field.monsters[0].level = Math.min(10, 1 + this.metaMods.startLevel);
     recompute(this);
     this._openingHand();

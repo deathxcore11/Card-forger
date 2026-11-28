@@ -3,6 +3,7 @@ import { summonMeta, applySummonRun } from './summonUnlocks.js';
 import { DECK_BOX, STARTER, OLD_STARTER } from '../data/meta.js';
 import { START_BOARDS } from '../data/boards.js';
 import { QUESTS } from '../data/quests.js';
+import { SYSTEMS, SYSTEM_BY_ID, DECK_BOX_QUESTS } from '../data/systems.js';
 import { MASTERY, masteryRank, MAPS, DUELIST_INFO, LIBRARY_MIN } from '../data/progress.js';
 
 export function defaultMeta() {
@@ -10,7 +11,7 @@ export function defaultMeta() {
     deck: {}, unlockedCards: STARTER.cards.slice(), unlockedItems: STARTER.items.slice(), unlockedBoons: STARTER.boons.slice(), unlockedPickups: STARTER.pickups.slice(), itemsFound: [], stagesOpen: STARTER.stages, questsDone: [],
     totals: { kills: 0, chests: 0, vases: 0, runs: 0, bossKills: 0, stagesCleared: 0, fusions: 0, godFusions: 0, wardenKills: 0, minutes: 0, doorsFound: 0, deaths: 0, pickups: 0, boons: 0 },
     boards: START_BOARDS.slice(), board: 'plain-back',
-    best: {}, keys: {}, oathCount: {}, mastery: {}, maps: {}, duelists: STARTER.duelists.slice(), outfits: [], regalia: [], libraryOff: [], diffUnlock: {}, oathsOpen: []
+    best: {}, keys: {}, oathCount: {}, mastery: {}, maps: {}, duelists: STARTER.duelists.slice(), outfits: [], regalia: [], libraryOff: [], diffUnlock: {}, oathsOpen: [], systems: [], buys: 0
   };
 }
 export const rankOf = (meta, key) => Math.min(5, meta.deck[key] || 0);
@@ -28,11 +29,12 @@ export function deckMods(meta) {
 // what the sim receives. Cards the player switched off in the Card Library stay out of the offer pool.
 export function simMeta(meta) {
   const off = new Set(meta.libraryOff || []);
-  return { summons: summonMeta(meta).summons.slice(), mods: deckMods(meta), cards: meta.unlockedCards.filter(c => !off.has(c)), items: meta.unlockedItems.filter(c => !off.has(c)), deck: Object.assign({}, meta.deck), boons: (meta.unlockedBoons || STARTER.boons).slice(), pickups: (meta.unlockedPickups || STARTER.pickups).slice(), stagesOpen: meta.stagesOpen || 3 };
+  return { summons: summonMeta(meta).summons.slice(), systems: systemFlags(meta), mods: deckMods(meta), cards: meta.unlockedCards.filter(c => !off.has(c)), items: meta.unlockedItems.filter(c => !off.has(c)), deck: Object.assign({}, meta.deck), boons: (meta.unlockedBoons || STARTER.boons).slice(), pickups: (meta.unlockedPickups || STARTER.pickups).slice(), stagesOpen: meta.stagesOpen || 3 };
 }
 // switching a card off is refused when fewer than LIBRARY_MIN would stay on
 export function setCardEnabled(meta, id, on) {
   const off = new Set(meta.libraryOff || []);
+  if (!on && meta.systems && !meta.systems.includes('pool')) return false;       // switching cards out is a tool that has to be bought first
   if (on) off.delete(id); else {
     const enabled = meta.unlockedCards.concat(meta.unlockedItems).filter(c => !off.has(c));
     if (!enabled.includes(id)) return true;
@@ -45,7 +47,7 @@ export function setCardEnabled(meta, id, on) {
 export function upgradeCost(meta, key) { const r = rankOf(meta, key); return r >= 5 ? null : DECK_BOX[key].cost[r]; }
 export function buyUpgrade(meta, chips, key) {                    // returns the new chip total, or null when it cannot be bought
   const c = upgradeCost(meta, key); if (c === null || chips < c) return null;
-  meta.deck[key] = rankOf(meta, key) + 1; return chips - c;
+  meta.deck[key] = rankOf(meta, key) + 1; meta.buys = (meta.buys || 0) + 1; return chips - c;
 }
 
 // Refunds (menus-spec 8): every rank gives back its full price, so nothing is lost. Each returns the Star Chips to add; the caller adds them.
@@ -60,6 +62,19 @@ export function effectText(key, r) {
   const NAME = { maxLp: 'max LP', move: 'move speed', pickup: 'pickup range', xp: 'XP', coinMult: 'coins', luck: 'luck', armour: 'armour', redraws: 'Redraw', banishes: 'Exile', startLevel: 'starting monster level', chestRedraws: 'chest Redraw', openingHand: 'opening Spell' };
   return Object.keys(tot).map(f => (tot[f] < 1 && tot[f] > 0 ? '+' + Math.round(tot[f] * 100) + '%' : '+' + tot[f]) + ' ' + (NAME[f] || f) + (tot[f] > 1 && /Redraw|Exile|Spell/.test(NAME[f] || '') ? 's' : '')).join(', ') || 'none';
 }
+
+// ---- the staged tools (src/data/systems.js): 'owned', 'ready' (may be bought) or 'locked' ----
+export const deckBoxOpen = meta => (meta.questsDone || []).length >= DECK_BOX_QUESTS || (meta.systems || []).length > 0 || Object.keys(meta.deck || {}).some(k => meta.deck[k] > 0);
+export const systemMet = (meta, S) => S.buys !== undefined ? (meta.buys || 0) >= S.buys : (meta.questsDone || []).length >= S.quests;
+export const systemState = (meta, id) => (meta.systems || []).includes(id) ? 'owned' : systemMet(meta, SYSTEM_BY_ID[id]) ? 'ready' : 'locked';
+export const systemProgress = (meta, id) => { const S = SYSTEM_BY_ID[id]; return S.buys !== undefined ? [Math.min(S.buys, meta.buys || 0), S.buys, 'Deck Box purchases'] : [Math.min(S.quests, (meta.questsDone || []).length), S.quests, 'quests done']; };
+export function buySystem(meta, chips, id) { const S = SYSTEM_BY_ID[id]; if (!S || systemState(meta, id) !== 'ready' || chips < S.cost) return null; (meta.systems || (meta.systems = [])).push(id); meta.buys = (meta.buys || 0) + 1; return chips - S.cost; }
+export const nextSystem = meta => SYSTEMS.find(S => !(meta.systems || []).includes(S.id)) || null;
+export function systemFlags(meta) { const o = {}; for (const S of SYSTEMS) o[S.id] = (meta.systems || []).includes(S.id); return o; }
+// a save from before the staged tools keeps every tool whose milestone it has already passed, free
+export function migrateSystems(meta) { if (meta.systems) return meta; meta.systems = []; meta.buys = meta.buys || Object.keys(meta.deck || {}).reduce((s, k) => s + (meta.deck[k] || 0), 0); for (const S of SYSTEMS) if (systemMet(meta, S)) meta.systems.push(S.id); return meta; }
+// maps open one at a time: the first is open, each next one once the map before it has been cleared in a full run on any difficulty
+export const mapOpen = (meta, id) => { const i = MAPS.findIndex(m => m.id === id); if (i <= 0) return true; const prev = MAPS[i - 1].id; return ((meta.diffUnlock || {})[prev] || []).length > 0 || DIFF_ORDER.some(d => (mapRecord(meta, prev, d, 'run').cleared || []).length > 0); };
 
 // ---- quests ----
 export function statValue(meta, stat) {

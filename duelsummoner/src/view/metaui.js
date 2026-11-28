@@ -3,21 +3,25 @@ import { DECK_BOX, QUESTS } from '../data/meta.js';
 import { MONSTERS, SPELLS, TRAPS, ONE_SHOTS } from '../data/cards.js';
 import { ITEMS } from '../data/items.js';
 import { deckIcon } from '../ui/icons.js';
-import { rankOf, upgradeCost, buyUpgrade, questFor, refundOne, refundKey, refundAll, refundValue, effectText } from '../core/meta.js';
+import { rankOf, upgradeCost, buyUpgrade, questFor, refundOne, refundKey, refundAll, refundValue, effectText, systemState, systemProgress, buySystem } from '../core/meta.js';
+import { SYSTEMS } from '../data/systems.js';
 
 const $ = id => document.getElementById(id);
 
 export function showDeckBox(save, persist, back) {
   const meta = save.meta, keys = Object.keys(DECK_BOX), fmt = n => Number(n).toLocaleString('en-US');
-  const afford = k => { const c = upgradeCost(meta, k); return c !== null && save.starChips >= c; };
+  const NEEDS = { redraws: 'redraw', banishes: 'exile', chestReroll: 'redraw' }, gated = k => NEEDS[k] && systemState(meta, NEEDS[k]) !== 'owned';       // an upgrade to a tool waits for the tool itself
+  const afford = k => { const c = upgradeCost(meta, k); return !gated(k) && c !== null && save.starChips >= c; };
+  // the staged tools: owned, ready to buy, or the milestone still to reach, in the order they open
+  const sysRow = () => '<div class="sysT">TOOLS</div><div class="sysRow">' + SYSTEMS.map((S, i) => { const st = systemState(meta, S.id), [h, n, what] = systemProgress(meta, S.id), can = st === 'ready' && save.starChips >= S.cost; return '<button class="sys ' + st + (can ? ' can' : '') + '" data-sys="' + S.id + '" style="--n:' + i + '"' + (can ? '' : ' disabled') + ' title="' + S.text + '"><b>' + S.name + '</b><small>' + S.text + '</small>' + (st === 'owned' ? '<span class="st own">&#10003; Yours</span>' : st === 'ready' ? '<span class="st' + (can ? ' ok' : '') + '">Buy &middot; ' + fmt(S.cost) + ' chips</span>' : '<span class="st">' + h + ' / ' + n + ' ' + what + '</span><span class="bar2"><i style="width:' + Math.round(h / n * 100) + '%"></i></span>') + '</button>'; }).join('') + '</div>';
   let sel = null, sheet = false, table = false;
   { const cheap = keys.filter(afford).sort((a, b) => upgradeCost(meta, a) - upgradeCost(meta, b))[0]; sel = cheap || keys[0]; }       // opens on the cheapest affordable upgrade, else the first tile
   const pips = (k, big) => { const r = rankOf(meta, k), n = DECK_BOX[k].cost.length; return '<span class="pips' + (big ? ' big' : '') + '">' + Array.from({ length: n }, (_, i) => '<i class="' + (i < r ? 'on' : '') + '"></i>').join('') + '</span>'; };
   const invested = () => refundValue(meta, sel, 'all');
-  const tile = k => { const D = DECK_BOX[k], c = upgradeCost(meta, k); return '<button class="dtile' + (k === sel ? ' sel' : '') + '" data-k="' + k + '"><span class="dico">' + deckIcon(k, 40) + '</span><b>' + D.name + '</b>' + pips(k) + (c === null ? '<span class="cost max">MAX</span>' : '<span class="cost' + (afford(k) ? ' ok' : '') + '">' + fmt(c) + ' chips</span>') + '</button>'; };
+  const tile = k => { const D = DECK_BOX[k], c = upgradeCost(meta, k); return '<button class="dtile' + (k === sel ? ' sel' : '') + '" data-k="' + k + '"><span class="dico">' + deckIcon(k, 40) + '</span><b>' + D.name + '</b>' + pips(k) + (gated(k) ? '<span class="cost">&#128274; needs the tool</span>' : c === null ? '<span class="cost max">MAX</span>' : '<span class="cost' + (afford(k) ? ' ok' : '') + '">' + fmt(c) + ' chips</span>') + '</button>'; };
   const details = () => {
     const D = DECK_BOX[sel], r = rankOf(meta, sel), n = D.cost.length, c = upgradeCost(meta, sel);
-    const buy = c === null ? '<button class="gold" disabled>MAX RANK</button>' : afford(sel) ? '<button class="gold" id="dBuy">Buy rank ' + (r + 1) + ' &middot; ' + fmt(c) + '</button>' : '<button class="gold" disabled>Buy rank ' + (r + 1) + ' &middot; ' + fmt(c) + '</button><div class="dim need">Need ' + fmt(c - save.starChips) + ' more</div>';
+    const buy = gated(sel) ? '<button class="gold" disabled>Buy the tool first (above)</button>' : c === null ? '<button class="gold" disabled>MAX RANK</button>' : afford(sel) ? '<button class="gold" id="dBuy">Buy rank ' + (r + 1) + ' &middot; ' + fmt(c) + '</button>' : '<button class="gold" disabled>Buy rank ' + (r + 1) + ' &middot; ' + fmt(c) + '</button><div class="dim need">Need ' + fmt(c - save.starChips) + ' more</div>';
     let tbl = ''; if (table) tbl = '<table class="rtab"><tr><th>' + deckIcon(sel, 22) + '</th><th>Price</th><th>Total effect</th></tr>' + Array.from({ length: n }, (_, i) => '<tr class="' + (i < r ? 'own' : '') + '"><td>' + (i + 1) + '</td><td>' + fmt(D.cost[i]) + '</td><td>' + effectText(sel, i + 1) + '</td></tr>').join('') + '</table>';
     return '<div class="dico big">' + deckIcon(sel, 84) + '</div><h2>' + D.name + '</h2><div class="rk">Rank ' + r + ' of ' + n + ' ' + pips(sel, true) + '</div><div class="dim">' + D.text + '</div>' +
       '<div class="nn">Now <b>' + effectText(sel, r) + '</b> &rarr; Next <b class="gain">' + (c === null ? 'max' : effectText(sel, r + 1)) + '</b></div>' + buy +
@@ -26,8 +30,9 @@ export function showDeckBox(save, persist, back) {
   const sheetHtml = () => '<div class="rsheet"><div class="panel"><h3>Refund</h3><div class="dim">Nothing is lost: any refund can be bought back.</div>' +
     '<button data-ref="one"' + (rankOf(meta, sel) ? '' : ' disabled') + '>Refund one rank (+' + fmt(refundValue(meta, sel, 'one')) + ')</button><button data-ref="key"' + (rankOf(meta, sel) ? '' : ' disabled') + '>Refund this upgrade (+' + fmt(refundValue(meta, sel, 'key')) + ')</button><button data-ref="all"' + (refundValue(meta, sel, 'all') ? '' : ' disabled') + '>Refund everything (+' + fmt(refundValue(meta, sel, 'all')) + ')</button><button id="dCancel" class="small">Cancel</button></div></div>';
   const render = () => {
-    $('metaBody').innerHTML = '<div class="dbHead"><button id="metaBack" class="small">BACK</button><h1>DECK BOX</h1><div class="dchips">Star Chips <b>' + fmt(save.starChips) + '</b></div></div><div class="dbWrap"><div class="dbGrid">' + keys.map(tile).join('') + '</div><div class="dbDet panel">' + details() + '</div></div>' + (sheet ? sheetHtml() : '');
+    $('metaBody').innerHTML = '<div class="dbHead"><button id="metaBack" class="small">BACK</button><h1>DECK BOX</h1><div class="dchips">Star Chips <b>' + fmt(save.starChips) + '</b></div></div>' + sysRow() + '<div class="dbWrap"><div class="dbGrid">' + keys.map(tile).join('') + '</div><div class="dbDet panel">' + details() + '</div></div>' + (sheet ? sheetHtml() : '');
     const nb = $('metaBody'); for (const t of nb.querySelectorAll('.dtile')) t.onclick = () => { sel = t.dataset.k; render(); };
+    for (const t of nb.querySelectorAll('[data-sys]')) t.onclick = () => { const left = buySystem(meta, save.starChips, t.dataset.sys); if (left !== null) { save.starChips = left; persist(); render(); } };
     if ($('metaBack')) $('metaBack').onclick = () => { $('metaScreen').classList.remove('on'); back(); };
     if ($('dBuy')) $('dBuy').onclick = () => { const left = buyUpgrade(meta, save.starChips, sel); if (left !== null) { save.starChips = left; persist(); render(); } };
     if ($('dRef')) $('dRef').onclick = () => { sheet = true; render(); };
