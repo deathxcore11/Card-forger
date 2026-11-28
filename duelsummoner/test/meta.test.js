@@ -78,3 +78,10 @@ test('Fusion Reactor: it offers every ready Fusion and an Overcharge; Overcharge
   pick(g, oc); assert.equal(f.monsters[0].level, 5, 'Overcharge: +1 level');
   for (const id of fusionsReady(g)) if (isNested(id)) { g.pendingLevels = 1; openLevelOffer(g); assert.ok(!g.offer.cards.some(c => c.id === id), 'no third parent at a level-up'); }
 });
+
+test('item art only: with opts.itemArt (the app) a chest, a shop and the Witness Stones offer only items that have their own model', async () => {
+  const { Game } = await import('../src/sim/game.js'); const { itemPool, artOk } = await import('../src/sim/field.js'); const { ITEMS } = await import('../src/data/items.js');
+  const g = new Game(77, { mode: 'run', duelist: 'kael', offers: false, terrain: 'open', difficulty: 'easy' });
+  assert.ok(itemPool(g, 'common').some(id => !ITEMS[id].v2), 'without the option the old items are still in the pool (tests and tools)');
+  g.opts.itemArt = true; for (const t of ['common', 'rare', 'epic', 'legendary']) { const L = itemPool(g, t); assert.ok(L.length > 0, 'a ' + t + ' item with a model exists'); assert.ok(L.every(id => ITEMS[id].v2 && artOk(g, id)), 'every ' + t + ' item offered has a model'); }
+});

@@ -222,7 +222,9 @@ export function rollItemTier(g, chest) {
   for (const k of TIERS4) { w[k] = I.odds[k] + (I.perClock[k] || 0) * f + (I.perStage[k] || 0) * st; if (k === 'epic' || k === 'legendary') w[k] *= 1 + (g.mods.luck + (g.stakes || 0) / 400) * I.luckGain; if (sealed) w[k] *= I.sealed[k]; }
   let t = 0; for (const k of TIERS4) t += w[k]; let r = g.rl() * t; for (const k of TIERS4) { r -= w[k]; if (r < 0) return k; } return 'common';
 }
-export function itemPool(g, tier) { return Object.keys(ITEMS).filter(id => (g.big || !ITEMS[id].big) && ITEMS[id].rarity === tier && !(ITEMS[id].unique && g.items.includes(id)) && (!g.unlockedItems || g.unlockedItems.has(id))); }
+// the app offers only items that have their own model (opts.itemArt): a chest never shows a card without a picture, and the old plain stat items stay out (owner, 28 Nov)
+export const artOk = (g, id) => !(g.opts && g.opts.itemArt) || !!ITEMS[id].v2;
+export function itemPool(g, tier) { return Object.keys(ITEMS).filter(id => (g.big || !ITEMS[id].big) && artOk(g, id) && ITEMS[id].rarity === tier && !(ITEMS[id].unique && g.items.includes(id)) && (!g.unlockedItems || g.unlockedItems.has(id))); }
 // the offer a chest opens: one item of the rolled tier (a tier with nothing left steps down); null when there is nothing at all
 export function itemChestOffer(g, chest) {
   if (!chest.rolled) chest.rolled = rollItemTier(g, chest);
