@@ -67,6 +67,9 @@ void main() { gl_FragColor = vec4(vC * uLit + vC * vL * 0.9, 1.0);
     if (Math.abs(this.viewH(x + 0.7, z) - this.viewH(x - 0.7, z)) > 0.5 || Math.abs(this.viewH(x, z + 0.7) - this.viewH(x, z - 0.7)) > 0.5) return;       // not on a steep face
     if (Math.abs(this.walkH(x, z) - y) > 0.2 || this.blocked(x, z)) return;       // not on a structure or a park piece, not inside a prop
     let pick = hash(gx, gz, s + 7) * this.tot, K = F.kinds[0]; for (const k of F.kinds) { if (pick < k[0]) { K = k; break; } pick -= k[0]; }
+    if (K[6] === 0 && K[3] >= 1.5) {       // flat stones and slabs lie only in scree beds (about one patch in five), never sprinkled one by one over the open ground (owner, 28 Nov: "random and bad randomly placed stuff")
+      const bed = vn(gx / 9, gz / 9, s + 21) * 0.7 + vn(gx / 3.1, gz / 3.1, s + 23) * 0.3; if (bed < 0.62) return;
+    }
     const hh = K[4] + (K[5] - K[4]) * hash(gx, gz, s + 9) * (0.55 + 0.45 * clump * 1.5), sh = 0.9 + 0.2 * hash(gx, gz, s + 11);
     this.iPos[o3] = x; this.iPos[o3 + 1] = Math.round(y / 0.06) * 0.06 - 0.03; this.iPos[o3 + 2] = z;
     this.iScl[o4] = K[3]; this.iScl[o4 + 1] = hh; this.iScl[o4 + 2] = K[6]; this.iScl[o4 + 3] = hash(gx, gz, s + 13);
