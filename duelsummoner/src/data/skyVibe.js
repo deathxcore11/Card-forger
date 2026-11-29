@@ -5,9 +5,14 @@
 export const SKY_VIBE = {
   // the Four Graves (map design, 29 Nov): the sun rises behind the blank fifth face at az -24 and stops there with a gold halo, sinks back into the same notch at dusk under a turning flame vortex, and at night the bone moon sits where the fifth face should be
   desert: {
-    morning: { sun: { dir: [-24, 13], r: 0.075, halo: 1, c: 0xfff4dc }, vortex: { dir: [0, 62], a: 0x6a5a8a, b: 0xffd0a8, arms: 3, k: 0.3 } },
-    evening: { sun: { dir: [-24, 5], r: 0.09, halo: 1, c: 0xffb070 }, vortex: { dir: [0, 42], a: 0x2a3a9a, b: 0xff7a2a, arms: 3, k: 0.62 }, bursts: { k: 0.45, c: 0xffe2c0 } },
-    night: { vortex: { dir: [0, 34], a: 0x14206e, b: 0x5a7aff, arms: 4, k: 0.78 }, bursts: { k: 1, c: 0xfff0d8 }, moon: { dir: [-24, 25], r: 0.12, l: 0xf4ecd8, s: 0xb0a088, k: 1 } },
+    // kindle (map design desert-look.json v4, 29 Nov): how the four sealers answer the bells. Toll n lights the sealer kindle order[n-1] (the far end first, walking toward the blank face);
+    // mode 'flare' glows then falls back over decay s, 'hold' stays lit until the fifth; eyes and halo are [resting, lit]; on the fifth (the hush) all drop to low, then come back over back s; sun: the black sun's ring, base + step per toll, low in the hush
+    morning: { sun: { dir: [-24, 13], r: 0.075, halo: 1, c: 0xfff4dc, rays: 16 }, vortex: { dir: [0, 62], a: 0x6a5a8a, b: 0xffd0a8, arms: 3, k: 0.3 },
+      kindle: { mode: 'flare', eyes: [0, 0], halo: [0.05, 0.4], decay: 1.4, low: 0, ramp: 0.4, back: 1 } },
+    evening: { sun: { dir: [-24, 11.5], r: 0.115, halo: 1, c: 0x07040a, style: 'blacksun', ring: 0xffdc90, ray: 0xff9a30, rays: 24, ringK: 0.45 }, vortex: { dir: [0, 42], a: 0x2a3a9a, b: 0xff7a2a, arms: 3, k: 0.62 }, bursts: { k: 0.45, c: 0xffe2c0 },
+      kindle: { mode: 'hold', eyes: [0.12, 1], halo: [0.1, 1], low: 0.03, ramp: 0.4, back: 7.5, sun: { base: 0.45, step: 0.13, low: 0.08 } } },       // The black sun: a dark disc with a burning ring behind the blank face
+    night: { vortex: { dir: [0, 34], a: 0x14206e, b: 0x5a7aff, arms: 4, k: 0.78 }, bursts: { k: 1, c: 0xfff0d8 }, moon: { dir: [-24, 25], r: 0.12, l: 0xf4ecd8, s: 0xb0a088, k: 1 },
+      kindle: { mode: 'flare', eyes: [1, 1], halo: [0.45, 1], decay: 2.2, low: 0.06, ramp: 0.25, back: 0.8 } },
   },
   // the kiln country: ember spirals round the low sun, a slow fire-orange galaxy at night over the chimney row, a harvest moon
   'ashen-orchard': {
@@ -62,7 +67,7 @@ export function skyVibeFor(mapId, time, tier) { const m = SKY_VIBE[mapId], v = (
 // Each map's great carved face in its edge mountains (owner: "the face in the mountains"): a head cut into the front range facing the middle of the map, its eyes lit at dusk and night.
 // carved from the range's own rock; eye: the glow in the sockets after dusk; crown: spires on its brow (0 none); beard: a carved beard in bands; h: its height in metres
 export const MOUNTAIN_FACE = {
-  desert: { eye: 0xffb347, crown: [0, 3, 0, 5, 1], beard: [1, 0, 0, 0, 1], h: 430, row: { n: 5, az0: -24, step: 12, blank: 2, kindle: [1, 3, 0, 4] } },       // the Four Graves (map design, 29 Nov): four of the five sealers cut in a row along the ridge, the middle face left blank; the sun rises and sets behind the blank one, their eyes kindle one by one at dusk, amber at night
+  desert: { eye: 0xffb347, crown: [0, 5, 1, 3, 5], beard: [0, 1, 0, 0, 1], h: 430, row: { n: 5, az0: 0, step: 12, blank: 0, kindle: [4, 3, 2, 1] }, halo: { r: 19, y: 15, rays: 16, stone: 0x3a2f66, gold: 0x4a3620, lit: 0xffcf6a } },       // the Four Graves (map design desert-look.json v4, 29 Nov): the blank fifth face at the end of the row (az -24, the sun stands behind it), four sealers beside it, each with a carved sun disc behind the hood; the bells kindle them from the far end toward the blank face
   // row: n heads az0 + (k - middle) * step degrees round the ridge (the sky's own azimuth, so a sun or moon at az0 sits over the middle head); blank: the uncut one; kindle: the order their eyes light
   'ashen-orchard': { eye: 0xff7a2a, crown: 3, beard: 0, h: 680 },       // the Kiln Mother, ember eyes
   'dawn-causeway': { eye: 0xfff0b0, crown: 7, beard: 0, h: 760 },       // the Sunrise Saint, a halo of seven rays
