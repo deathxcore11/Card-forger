@@ -20,6 +20,7 @@
 /* one HUD size (owner, 28 Nov): every HUD word is sized from --hz, set from the short side of the screen (0.8 on phones, 1 at 820 px, up to 1.8), so nothing jumps at a breakpoint.
    The ride meter keeps its phone layout and grows with the same rule on bigger screens. */
 #rideHud, #rideHint { zoom: max(1, var(--hz, 1)); }
+#rhLine { font-style: normal; font-weight: 700; font-size: 15px; color: #ffd23f; letter-spacing: 0.04em; white-space: nowrap; } #rhLine:empty { display: none; }       /* the bowl line step sits in the Flow row, so the panel stays small between tricks */
 @media (max-width: 600px) { #rideHud { gap: 4px 10px; padding: 6px 12px; flex-direction: column-reverse; box-sizing: border-box; max-width: calc(100vw - 16px); } #rhFlow { min-width: 70px; } #rhFlow b { font-size: 34px; } #rhRight { min-width: 0; max-width: calc(100vw - 44px); align-items: center; text-align: center; } #rhCombo { font-size: 14px; } }       /* narrow screens: the trick line stacks over the Flow row, so the two never run off the sides */
 #banner { font-size: clamp(13px, 2vh, 22px) !important; padding: 5px 30px !important; max-height: 2.8em !important; } @media (orientation: landscape) { #banner { top: 58px !important; } body.bossOn #banner { top: 104px !important; } } body.bannerOn #rideHint { display: none !important; } @media (max-width: 600px) { #hint { display: none !important; } }       /* one banner at a time, small, top centre; the ride hint steps aside while it shows */
 #stakes { text-align: right; font-size: 12px; letter-spacing: 0.06em; color: #f3c27a; } #stakes:empty { display: none; } #stakes.hi { color: #ffd23f; } #stakes.max { color: #ff9a3c; }
@@ -455,7 +456,7 @@
   #prompt, #fusion { font-family:var(--sans); font-weight:600; letter-spacing:.02em; background:rgba(24,20,30,.62); border-radius:10px; padding:6px 14px; backdrop-filter:blur(8px); }
   #prompt { border:1px solid rgba(224,183,101,.45); color:#f3e6c8; } #fusion { border:1px solid rgba(178,107,255,.6); color:#e2ccff; }
   #rideHint { font:600 14px var(--sans); background:rgba(24,20,30,.62); border:1px solid rgba(224,183,101,.45); color:#f3e6c8; box-shadow:none; backdrop-filter:blur(8px); }
-  @media (orientation:landscape) and (max-height:520px) { #rideHud { top:6px; bottom:auto !important; transform:translateX(-50%) scale(.72); transform-origin:top center; } #rideHint { top:30%; } }       /* a short wide screen: the Flow meter sits in the top gap, never over the rider */
+  @media (orientation:landscape) and (max-height:520px) { #rideHud { top:6px; bottom:auto !important; transform:translateX(-50%) scale(.72); transform-origin:top center; box-sizing:border-box; max-width:calc((100vw - 580px) / .72); } #rideHud.on { flex-direction:column; gap:2px; } #rideHud #rhFlow small { display:none; } #rideHud #rhRight { min-width:0; max-width:100%; align-items:center; text-align:center; }       /* short landscape: the panel fits between the health and stage boxes */ #rideHint { top:30%; } }       /* a short wide screen: the Flow meter sits in the top gap, never over the rider */
   #devbar { font:600 11px var(--sans); letter-spacing:.06em; }
   #devbar button { background:rgba(24,20,30,.62); border:1px solid rgba(224,183,101,.45); border-radius:8px; color:#f3e6c8; padding:5px 10px; backdrop-filter:blur(8px); }
   #buildLabel { background:none; border:0; color:rgba(243,230,200,.45); padding:0 2px; }
@@ -588,7 +589,7 @@ body.rm :is(#startScreen, #menuScreen, #offerScreen, #pauseScreen, #deadScreen),
   <div id="buffs"></div>
 </div>
 <div id="rideHint"></div>
-<div id="rideHud"><div id="rhFlow"><small>FLOW</small><b>x1</b><div class="segs"><span></span><span></span><span></span><span></span><span></span></div></div><div id="rhRight"><div id="rhCombo"></div><div id="rhBank"></div><div id="rhBal"><i></i></div></div></div>
+<div id="rideHud"><div id="rhFlow"><small>FLOW</small><b>x1</b><div class="segs"><span></span><span></span><span></span><span></span><span></span></div><i id="rhLine"></i></div><div id="rhRight"><div id="rhCombo"></div><div id="rhBank"></div><div id="rhBal"><i></i></div></div></div>
 <div class="hud" id="topright">
   <div id="clock">0:00</div>
   <div id="strip"></div>

@@ -149,6 +149,7 @@ export function updateBolts(g, dt) {
 const MAG = { x: 0, y: 0, z: 0 }, FLY_AFTER = 1.5, MAG_SETTLE = 0.28;
 export function updatePickups(g, dt) {
   const m = g.pick, p = g.p, range = CFG.xp.magnet * (1 + g.mods.pickup) * (g.frenzyT > 0 ? 2 : 1);
+  const r = p.ride, PK = r && r.chain > 0 && g.map && g.map.world && g.map.world.parks, ps = PK && PK.surface(p.x, p.z), BP = ps && ps.kind !== 'skirt' ? ps.P : null, BR = BP ? (BP.R0 + (BP.deck || 0) + 3) * (BP.R0 + (BP.deck || 0) + 3) : 0;       // riding a bowl line, the whole bowl and its deck are in reach: what drops round the park comes in to the rider
   for (let i = 0; i < m.max; i++) {
     if (!m.alive[i]) continue;
     m.age[i] += dt;
@@ -163,7 +164,7 @@ export function updatePickups(g, dt) {
       moveXZ(o, (dx / d * sp - dz / d * sw) * dt, (dz / d * sp + dx / d * sw) * dt, 0.1, 12);   // never climbs a wall taller than 12 m
       m.x[i] = o.x; m.z[i] = o.z;
       const hh = heightAt(o.x, o.z); if (hh < 50) m.y[i] = Math.max(hh, 0) + 0.5;   // keep the old height over a wall cell
-    } else if (m.age[i] > MAG_SETTLE && (m.ht[i] >= 0 || (d < range && Math.abs(p.y - m.y[i]) < 3 + range * 0.3))) {
+    } else if (m.age[i] > MAG_SETTLE && (m.ht[i] >= 0 || (d < range && Math.abs(p.y - m.y[i]) < 3 + range * 0.3) || (BP && (m.x[i] - BP.x) * (m.x[i] - BP.x) + (m.z[i] - BP.z) * (m.z[i] - BP.z) < BR))) {
       // the magnet curve (feedback-feel 3.3): a drop newer than 280 ms ignores the magnet; on entering range it hops 0.6 m over 120 ms, then flies at v = min(32, 6 + 60 t) m/s from the hop, steering
       // toward the duelist at up to 14 rad/s so the path curves; never slower than the duelist's own speed + 6, so it can always catch a fast runner. Walls still stop it (12 m step).
       if (m.ht[i] < 0) { m.ht[i] = 0; m.hd[i] = atan2(dx, dz); }
