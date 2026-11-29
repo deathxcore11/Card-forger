@@ -228,3 +228,11 @@ test('grind balance: hands off the card tips over and the combo is lost; steered
   const pays = [3, 9].map(secs => { const g = mk(), r = on(g); for (let k = 0; k < secs * 60; k++) g.step(STEP, { ...I, r: Math.max(-1, Math.min(1, -r.bal * 3)) }); assert.ok(r.grind, 'steered against the lean it holds ' + secs + ' s'); g.step(STEP, { ...I, jump: true }); assert.ok(!r.grind, 'JUMP leaves the rail'); assert.ok(r.noSnap > r.clk, 'and no rail takes the card straight back'); return r.combo.pts; });
   assert.ok(pays[1] > pays[0] * 4, 'three times the time pays more than three times the points: ' + pays.join(' then '));
 });
+
+test('hover: a card braked nearly still with the stick held back (and the ollie charge held) swings round to the stick and rolls on, never parked', () => {
+  const g = new Game(4711, { mode: 'run', duelist: 'kael', offers: false, terrain: 'open', difficulty: 'easy', tidy: false, card: true }); g.god = true; g.spawnAcc = -1e9;
+  const [x, z] = flatSpot(g); place(g, x, z, 0); run(g, 2, I); const r = g.p.ride; assert.ok(r && r.on, 'on the card');
+  r.heading = 0; r.speed = 0.3; place(g, g.p.x, g.p.z, 0);
+  run(g, 120, Object.assign({}, I, { f: 1, yaw: 0, jump: true }));
+  assert.ok(Math.cos(r.heading) < -0.8, 'faces the stick: heading ' + r.heading.toFixed(2)); assert.ok(r.speed > 3, 'rolling: ' + r.speed.toFixed(2));
+});
