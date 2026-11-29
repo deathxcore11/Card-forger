@@ -68,27 +68,37 @@ export function buildHorizon(map, colour, baseY, seed, theme) {
       list.push({ kind: kinds[k], deg: Math.round(((t % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) * 57.3), h: Math.round(h) });
     }
   }
-  // the great face carved into the front range, between two landmarks, looking at the middle of the map (data/skyVibe.js MOUNTAIN_FACE): a crowned head of stacked blocks, deep sockets, lit eyes after sundown
+  // the great face carved into the front range, between two landmarks, looking at the middle of the map (data/skyVibe.js MOUNTAIN_FACE): a stepped rock massif rising out of the foothills with shoulders
+  // falling away each side, the face cut into its front: a brow over deep dark sockets, a long nose, cheekbones, a set mouth, a beard in bands, a crown of rock spires; its eyes burn after sundown.
+  // Every box is shaded by the way its faces turn (tops lit, sides darker, undersides darkest), so the carving reads from 2 km in flat light.
   const FC = theme && MOUNTAIN_FACE[theme.id];
   if (FC) { let s4 = (seed >>> 0) ^ 0x51ed270b; const rf = () => ((s4 = (Math.imul(s4, 1664525) + 1013904223) >>> 0) / 4294967296); const n0 = Math.max(1, list.length), t = (list.length ? list[0].deg / 57.3 : rf() * Math.PI * 2) + Math.PI / n0 + (rf() - 0.5) * 0.2;
-    const S = FC.h / 27, rr = R0 + 230, fx = -Math.cos(t), fz = -Math.sin(t), rx = -fz, rz = fx, cx = Math.cos(t) * rr, cz = Math.sin(t) * rr, Bf = new Builder(), Be = new Builder(), [lit, mid, dark] = FC.stone;
-    let lo = 1e9; for (let i = -10; i <= 10; i += 2) for (let j = -6; j <= 2; j += 2) { const wx = cx + (rx * i - fx * j) * S, wz = cz + (rz * i - fz * j) * S, ta = Math.atan2(wz, wx), ra = Math.hypot(wx, wz); lo = Math.min(lo, at(Math.round(((ta / (Math.PI * 2)) % 1 + 1) % 1 * NA), Math.round((ra - R0) / DEPTH * NR))); }
-    const y0 = lo - 2 * S, Wp = (u, y, w) => [cx + (rx * u + fx * w) * S, y0 + y * S, cz + (rz * u + fz * w) * S];
-    const box = (B, u0, u1, y1a, y1b, w0, w1, col) => { const c = [Wp(u0, y1a, w0), Wp(u1, y1a, w0), Wp(u1, y1a, w1), Wp(u0, y1a, w1), Wp(u0, y1b, w0), Wp(u1, y1b, w0), Wp(u1, y1b, w1), Wp(u0, y1b, w1)], F = [fx, 0, fz], Rr = [rx, 0, rz];
-      B.quad(c[4], c[5], c[6], c[7], [0, 1, 0], col); B.quad(c[3], c[2], c[6], c[7], F, col); B.quad(c[0], c[3], c[7], c[4], [-Rr[0], 0, -Rr[2]], col); B.quad(c[1], c[2], c[6], c[5], Rr, col); B.quad(c[0], c[1], c[5], c[4], [-F[0], 0, -F[2]], col); };
-    const sh = (k) => { const a = (lit >> 16 & 255) * k, b = (lit >> 8 & 255) * k, c = (lit & 255) * k; return (Math.min(255, a | 0) << 16) | (Math.min(255, b | 0) << 8) | Math.min(255, c | 0); };
-    box(Bf, -10, 10, -2, 22, -8, 0, mid);       // the head cut back into the rock
-    for (let k = 0; k < 6; k++) box(Bf, -9.5 + k * 0.3, 9.5 - k * 0.3, 15 + k * 1.1, 16.1 + k * 1.1, 0, 0.9 - k * 0.1, k & 1 ? sh(0.95) : lit);       // the forehead in courses
-    box(Bf, -8.5, 8.5, 13.6, 15, 0, 2.2, sh(1.02));       // the brow ridge
-    for (const sd of [-1, 1]) { box(Bf, sd < 0 ? -7 : 1.6, sd < 0 ? -1.6 : 7, 10.6, 13.6, 0, 0.35, dark); box(Bf, sd < 0 ? -8.5 : 6.5, sd < 0 ? -6.5 : 8.5, 4.5, 11, 0, 1.4, sh(0.9)); box(Bf, sd < 0 ? -6.5 : 3.6, sd < 0 ? -3.6 : 6.5, 5.6, 9.4, 0, 1.0, sh(0.96));       // the sockets, the cheekbones
-      box(Be, sd < 0 ? -5.6 : 2.6, sd < 0 ? -2.6 : 5.6, 11.4, 12.7, 0.3, 0.6, FC.eye); }       // the eyes
-    box(Bf, -1.4, 1.4, 6, 13.6, 0, 2.2, lit); box(Bf, -2.2, 2.2, 5.2, 7, 0, 3.2, sh(0.94));       // the nose
-    box(Bf, -5, 5, 4.4, 5.2, 0, 1.6, sh(0.92)); box(Bf, -4.2, 4.2, 3.2, 4.4, 0, 0.3, dark); box(Bf, -5.5, 5.5, 2.2, 3.2, 0, 1.4, sh(0.88));       // the lips and the mouth
-    if (FC.beard) for (let k = 0; k < 5; k++) box(Bf, -5 + k * 0.6, 5 - k * 0.6, -2 - k * 1.6, 2.4 - k * 1.6, 0, 1.5 - k * 0.15, k & 1 ? mid : sh(0.9));       // the beard in carved bands, its foot in the foothills
-    for (let k = 0; k < (FC.crown || 0); k++) { const u = -8 + k * 16 / Math.max(1, FC.crown - 1), hh = k === (FC.crown >> 1) ? 9 : 6; for (let j = 0; j < 4; j++) box(Bf, u - 1.6 + j * 0.35, u + 1.6 - j * 0.35, 22 + j * hh / 4, 22 + (j + 1) * hh / 4, -2.5, 0.2 - j * 0.2, j & 1 ? mid : lit); }       // the crown's spikes
-    box(Bf, -10.5, 10.5, 21, 23, -3, 0.8, sh(0.85));       // the crown's band
-    const fm = new T.MeshLambertMaterial({ vertexColors: true }); groundLit(fm, 1); farHaze(fm, baseY - 10); const face = new T.Mesh(Bf.mesh(false).geometry, fm); face.frustumCulled = false; group.add(face);
-    const lit2 = night || dusk; const em = new T.MeshBasicMaterial({ vertexColors: true, fog: false }); const eyes = new T.Mesh(Be.mesh(false).geometry, lit2 ? em : fm); eyes.frustumCulled = false; group.add(eyes);
+    const S = FC.h / 27, rr = R0 + 320, fx = -Math.cos(t), fz = -Math.sin(t), rx = -fz, rz = fx, cx = Math.cos(t) * rr, cz = Math.sin(t) * rr, Bf = new Builder(), Be = new Builder();
+    let lo = 1e9; for (let i = -24; i <= 24; i += 3) for (let j = -16; j <= 2; j += 3) { const wx = cx + (rx * i + fx * j) * S, wz = cz + (rz * i + fz * j) * S, ta = Math.atan2(wz, wx), ra = Math.hypot(wx, wz); lo = Math.min(lo, at(Math.round(((ta / (Math.PI * 2)) % 1 + 1) % 1 * NA), Math.max(0, Math.round((ra - R0) / DEPTH * NR)))); }
+    const hz = (theme && theme.now && theme.now.sky && theme.now.sky[1]) || 0xe8d6b0, lit2 = night || dusk, rock = colour(cx, cz, 220, fx * 0.6, 0.8, fz * 0.6);
+    const mixC = (c, h2, t2) => { const m = sft => Math.round(((c >> sft) & 255) * (1 - t2) + ((h2 >> sft) & 255) * t2); return (m(16) << 16) | (m(8) << 8) | m(0); }, kC = (c, k) => { const m = sft => Math.min(255, Math.round(((c >> sft) & 255) * k)); return (m(16) << 16) | (m(8) << 8) | m(0); };
+    const lit = kC(rock, 1.16), mid = rock, dark = kC(rock, 0.42);       // the carving is the range's own rock: lit faces, the rock, the shadow in the cuts
+    const y0 = lo - 3 * S, Wp = (u, y, w) => [cx + (rx * u + fx * w) * S, y0 + y * S, cz + (rz * u + fz * w) * S];
+    const box = (B, u0, u1, ya, yb, w0, w1, col0, glow) => { const col = glow ? col0 : mixC(kC(col0, night ? 0.34 : dusk ? 0.78 : 1), night ? 0x1c2448 : hz, night ? 0.3 : 0.3), c = [Wp(u0, ya, w0), Wp(u1, ya, w0), Wp(u1, ya, w1), Wp(u0, ya, w1), Wp(u0, yb, w0), Wp(u1, yb, w0), Wp(u1, yb, w1), Wp(u0, yb, w1)], F = [fx, 0, fz], Rr = [rx, 0, rz], k = glow ? [1, 1, 1, 1, 1] : [1.12, 1.0, 0.74, 0.74, 0.55];
+      B.quad(c[4], c[5], c[6], c[7], [0, 1, 0], kC(col, k[0])); B.quad(c[3], c[2], c[6], c[7], F, kC(col, k[1])); B.quad(c[0], c[3], c[7], c[4], [-Rr[0], 0, -Rr[2]], kC(col, k[2])); B.quad(c[1], c[2], c[6], c[5], Rr, kC(col, k[3])); B.quad(c[0], c[1], c[5], c[4], [-F[0], 0, -F[2]], kC(col, k[4])); B.quad(c[0], c[1], c[2], c[3], [0, -1, 0], kC(col, 0.45)); };
+    // the massif: stepped strata, widest at the foot, the shoulders falling away to both sides in ledges
+    for (let i = 0; i < 10; i++) { const hw = 24 - i * 2 + rf() * 3, du = (rf() - 0.5) * 3, top = 2 + i * 2.9 + rf() * 2, col = kC(rock, 0.92 + rf() * 0.14); box(Bf, du - hw, du + hw, -3, top, -22 + rf() * 4, -1.6 - rf() * 1.4, col); }       // the massif: rough strata of the range's own rock, each a little off the last
+    for (const sd of [-1, 1]) for (let i = 0; i < 7; i++) { const a = 11 + i * 2.4 + rf() * 1.5, wdt = 2 + rf() * 2.5, top = 28 - i * 3.4 + rf() * 5; box(Bf, sd < 0 ? -a - wdt : a, sd < 0 ? -a : a + wdt, -3, top, -10 - rf() * 6, -0.6 - rf() * 2.4, kC(rock, 0.9 + rf() * 0.2)); }       // crags and spires falling away down both shoulders
+    box(Bf, -10, 10, -2, 22, -3, -0.4, kC(rock, 1.06));       // the face plane, dressed smoother than the rock round it
+    for (let k = 0; k < 4; k++) box(Bf, -9.5 + k * 0.4, 9.5 - k * 0.4, 16 + k * 1.4, 17.4 + k * 1.4, -0.4, 0.5 - k * 0.15, k & 1 ? kC(lit, 0.93) : lit);       // the forehead in courses
+    box(Bf, -9, 9, 13.8, 15.6, -0.4, 2.6, lit);       // the brow: a heavy lit shelf
+    box(Bf, -8.6, 8.6, 12.9, 13.8, -0.4, 2.2, kC(dark, 0.8));       // its shadow line
+    for (const sd of [-1, 1]) { const a0 = sd < 0 ? -7.2 : 1.6, a1 = sd < 0 ? -1.6 : 7.2;
+      box(Bf, a0, a1, 10.2, 12.9, -0.4, 0.05, kC(dark, 0.55));       // the deep sockets
+      box(Be, a0 + 1.0, a1 - 1.0, 11.0, 12.2, 0.05, 0.4, lit2 ? FC.eye : kC(dark, 0.4), lit2);       // the eyes: dark stone by day, burning after sundown
+      box(Bf, sd < 0 ? -8.8 : 4.4, sd < 0 ? -4.4 : 8.8, 7.6, 10.2, -0.4, 1.5, lit); box(Bf, sd < 0 ? -8.6 : 4.0, sd < 0 ? -4.0 : 8.6, 5.0, 7.6, -0.4, 0.7, kC(mid, 0.82)); }       // the cheekbones and the hollows under them
+    box(Bf, -1.5, 1.5, 6.4, 13.8, -0.4, 2.6, lit); box(Bf, -2.4, 2.4, 5.4, 7.0, -0.4, 3.6, kC(lit, 0.97)); box(Bf, -2.0, -0.6, 5.0, 5.6, 2.0, 3.0, kC(dark, 0.5)); box(Bf, 0.6, 2.0, 5.0, 5.6, 2.0, 3.0, kC(dark, 0.5));       // the nose and its nostrils
+    box(Bf, -5.5, 5.5, 4.2, 5.0, -0.4, 1.6, lit); box(Bf, -5, 5, 3.3, 4.2, -0.4, 0.1, kC(dark, 0.5)); box(Bf, -5.8, 5.8, 2.2, 3.3, -0.4, 1.4, kC(lit, 0.9));       // the lips and the shut mouth
+    if (FC.beard) for (let k = 0; k < 6; k++) box(Bf, -6.2 + k * 0.7, 6.2 - k * 0.7, -3 - k * 1.5, 2.2 - k * 1.5, -0.4, 1.6 - k * 0.12, k & 1 ? kC(mid, 0.85) : lit);       // the beard in bands, its foot in the foothills
+    for (let k = 0; k < (FC.crown || 0); k++) { const u = -8 + k * 16 / Math.max(1, FC.crown - 1), hh = k === (FC.crown >> 1) ? 12 : 8; for (let j = 0; j < 5; j++) box(Bf, u - 1.8 + j * 0.34, u + 1.8 - j * 0.34, 22.6 + j * hh / 5, 22.6 + (j + 1) * hh / 5, -2.6, 0.1 - j * 0.25, j & 1 ? mid : lit); }       // the crown: rock spires
+    box(Bf, -10.6, 10.6, 21.4, 23, -3.2, 0.9, kC(lit, 1.04)); box(Bf, -10.2, 10.2, 21.0, 21.4, -3, 0.7, kC(dark, 0.7));       // the crown's band and its shadow
+    const fm = new T.MeshBasicMaterial({ vertexColors: true, fog: false }); const face = new T.Mesh(Bf.mesh(false).geometry, fm); face.frustumCulled = false; group.add(face);
+    const em = new T.MeshBasicMaterial({ vertexColors: true, fog: false }); const eyes = new T.Mesh(Be.mesh(false).geometry, lit2 ? em : fm); eyes.frustumCulled = false; group.add(eyes);
     list.push({ kind: 'face', deg: Math.round(((t % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) * 57.3), h: FC.h }); }
   group.userData.list = list; group.userData.follow = cam => { group.position.x = cam.x; group.position.z = cam.z; const still = document.body.classList.contains('rm'); if (!still) { FT.value = performance.now() / 1000; if (group.userData.mist) group.userData.mist.offset.x = FT.value * 0.0016; }       /* (reduce motion: the falls, the glow and the mist hold still) */ const q = map.edgeQ ? map.edgeQ(cam.x, cam.z) : -1e9, t = Math.max(0, Math.min(1, (q + 4200) / 800)), k = t * t * (3 - 2 * t); group.position.y = -700 * k; group.visible = k < 1; };       // within about 4 km of the real ring (drawn by view/openMesh.js) the horizon range sinks away below the land, so near the edge only the real mountains stand
   return group;

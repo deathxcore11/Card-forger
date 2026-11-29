@@ -17,6 +17,7 @@ export const KINDS = ['deck', 'lip', 'wall', 'floor'];
 // what a column of a place is made of (the view paints each by the map's palette)
 export const MAT = { pave: 1, pave2: 2, step: 3, stone: 4, ledge: 5, pool: 6, chan: 7, sand: 8, soil: 9, terr: 10 };
 // the places each map builds (owner's plan doc): the desert's three first
+import { PARK_FILES } from '../../data/parks/index.js';
 export const PLACE_SETS = { dunes: ['baths', 'aqueduct', 'temple'] };
 export const PLACE_NAMES = { baths: 'The Drained Baths', aqueduct: 'The Aqueduct Run', temple: 'The Temple Steps' };
 const smax = (a, b, k) => { const h = Math.max(0, Math.min(1, 0.5 + 0.5 * (a - b) / k)); return b + (a - b) * h + k * h * (1 - h); };       // a smooth union of pool lobes: no sharp inside corner where two circles meet
@@ -224,9 +225,23 @@ function temple(K, rn, o) {
   return { A, B };
 }
 const BUILD = { baths, aqueduct, temple };
+// parks given as data: each op by name, in the order it applies (deck, then banks and quarters, then pools and channels, then ledges and dressing)
+const DATA = {}, MAP_KINDS = {};
+export function registerPlaces(mapId, specs) { MAP_KINDS[mapId] = []; for (const sp of specs || []) { DATA[sp.id] = sp; PLACE_NAMES[sp.id] = sp.name || sp.id; MAP_KINDS[mapId].push(sp.id); } }
+for (const k of Object.keys(PARK_FILES)) registerPlaces(k, PARK_FILES[k]);
+// the kinds of place a map deals: its parks from data, else its built-in places by landform
+export const placesFor = (mapId, landform) => (MAP_KINDS[mapId] && MAP_KINDS[mapId].length ? MAP_KINDS[mapId] : PLACE_SETS[landform] || null);
+function fromData(K, sp, o) {
+  for (const op of sp.ops || []) { const n = op[0], a = op.slice(1);
+    if (n === 'stairSet') stairSet(K, ...a); else if (n === 'ledgeLine') ledgeLine(K, ...a); else if (n === 'planter') planter(K, ...a); else if (n === 'ringRail') ringRail(K, ...a);
+    else if (n === 'kit') { const sh = o.shapeOf && o.shapeOf(a[0]); if (sh) K.kit(a[0], sh, a[1], a[2], a[3] | 0, a[4] || 0); }
+    else if (typeof K[n] === 'function' && n !== 'm') K[n](...a); }
+  for (const m of sp.mesh || []) K.m(m); for (const l of sp.lines || []) K.lines.push(l);
+  return { A: sp.A, B: sp.B };
+}
 // a place of a kind, laid in its own frame (the caller sets x, z, its quarter turn and its deck level)
 export function makePlace(kind, rn, o) {
-  const K = kitOf(), dims = BUILD[kind](K, rn, o || {}), P = { type: 'place', kind, name: PLACE_NAMES[kind] || kind, A: dims.A, B: dims.B, blend: 26, deck: 0, parts: K.parts, mesh: K.mesh, rails: K.rails, solids: K.solids, lines: K.lines };
+  const K = kitOf(), dims = DATA[kind] ? fromData(K, DATA[kind], o || {}) : BUILD[kind](K, rn, o || {}), P = { type: 'place', kind, name: PLACE_NAMES[kind] || kind, A: dims.A, B: dims.B, blend: 26, deck: 0, parts: K.parts, mesh: K.mesh, rails: K.rails, solids: K.solids, lines: K.lines };
   P.R0 = Math.sqrt(P.A * P.A + P.B * P.B); P.R = P.R0 + P.blend; P.D = 4.5; P.tier = 'place';
   P.nbu = Math.ceil((2 * P.A + 2) / 8); P.nbv = Math.ceil((2 * P.B + 2) / 8); P.bins = []; for (let i = 0; i < P.nbu * P.nbv; i++) P.bins.push([]);
   P.parts.forEach((p, idx) => { const i0 = Math.max(0, Math.floor((p.u0 + P.A + 1) / 8)), i1 = Math.min(P.nbu - 1, Math.floor((p.u1 + P.A + 1) / 8)), j0 = Math.max(0, Math.floor((p.v0 + P.B + 1) / 8)), j1 = Math.min(P.nbv - 1, Math.floor((p.v1 + P.B + 1) / 8)); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) P.bins[j * P.nbu + i].push(idx); });

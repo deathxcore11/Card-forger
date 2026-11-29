@@ -25,7 +25,7 @@ export function makeParks(o) {
   const deckOf = (bx, bz) => { const key = keyOf(bx, bz); let D = decks.get(key); if (D) return D; const rn = rngOf(hsh(seed, bx, bz, 0x9A4B)), idx = [0, 1, 2, 3, 4, 5, 6, 7, 8]; D = [null, null, null, null, null, null, null, null, null];
     for (let i = 8; i > 0; i--) { const j = (rn() * (i + 1)) | 0, t = idx[i]; idx[i] = idx[j]; idx[j] = t; }
     for (let k = 0; k < 3; k++) { let roll = rn(), type = ROOM_TYPES[0][0]; for (const [n, w] of ROOM_TYPES) { if (roll < w) { type = n; break; } roll -= w; } D[idx[k]] = type; }
-    if (o.places) { const sh = (rn() * 3) | 0; D.kinds = [null, null, null, null, null, null, null, null, null]; for (let k = 0; k < 3; k++) D.kinds[idx[k]] = o.places[(k + sh) % o.places.length]; }       // a map with built places: each block of nine cells holds one of each of its places
+    if (o.places) { const pool = o.places.slice(); D.kinds = [null, null, null, null, null, null, null, null, null]; for (let k = 0; k < 3; k++) { const j = (rn() * pool.length) | 0; D.kinds[idx[k]] = pool[j]; if (pool.length > 1) pool.splice(j, 1); } }       // a map with built places: each block of nine cells holds one of each of its places
     decks.set(key, D); return D; };
   const typeOf = (qx, qz) => deckOf(Math.floor(qx / 3), Math.floor(qz / 3))[mod3(qz) * 3 + mod3(qx)];
   const kindOf = (qx, qz) => { const D = deckOf(Math.floor(qx / 3), Math.floor(qz / 3)); return D.kinds ? D.kinds[mod3(qz) * 3 + mod3(qx)] : null; };
