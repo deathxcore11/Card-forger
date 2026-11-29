@@ -6,7 +6,7 @@
 // 1 m cells: stairs, ledges and walls stay crisp in the blocks, and the card meets them where they are drawn.
 // Heights come in three modes: BASE is the smooth shape the 2 m ground lattice and the far ground carry (no ledges, walls or columns), SIM is the exact shape of every 1 m cell
 // (walls and columns solid, stairs a ramp), VIEW is the exact shape of every 25 cm column (stairs stepped; walls, columns and the kit model are meshes drawn over it).
-// Pure from (seed, cell). No Math.sin or cos (cosA and sinA are the sim's own series); Math.sqrt is exact on every machine.
+// Pure from (seed, cell). No Math.sin, cos or sqrt (cosA and sinA are the sim's own series, sqrt a bit-trick Newton root).
 import { sstep, cosA, sinA } from '../open/terrain.js';
 
 export const LIP_C = 0.4694716, LIP_S = 0.8829476;       // cos and sin of 62 degrees: every transition (a pool wall, the channel, a quarter) is one arc from its floor up to a 62 degree lip, as the bowls were
@@ -18,6 +18,9 @@ export const KINDS = ['deck', 'lip', 'wall', 'floor'];
 export const MAT = { pave: 1, pave2: 2, step: 3, stone: 4, ledge: 5, pool: 6, chan: 7, sand: 8, soil: 9, terr: 10 };
 // the places each map builds (owner's plan doc): the desert's three first
 import { PARK_FILES } from '../../data/parks/index.js';
+// square root from + - * / and a bit-trick start only (gen is pure: the same bits on every machine; the same as gen/world/world.js)
+const F64 = new Float64Array(1), I32 = new Int32Array(F64.buffer);
+const sqrt = v => { if (!(v > 0)) return 0; F64[0] = v; I32[1] = (I32[1] >> 1) + 0x1FF80000; let x = F64[0]; x = 0.5 * (x + v / x); x = 0.5 * (x + v / x); x = 0.5 * (x + v / x); return 0.5 * (x + v / x); };
 export const PLACE_SETS = { dunes: ['baths', 'aqueduct', 'temple'] };
 export const PLACE_NAMES = { baths: 'The Drained Baths', aqueduct: 'The Aqueduct Run', temple: 'The Temple Steps' };
 const smax = (a, b, k) => { const h = Math.max(0, Math.min(1, 0.5 + 0.5 * (a - b) / k)); return b + (a - b) * h + k * h * (1 - h); };       // a smooth union of pool lobes: no sharp inside corner where two circles meet
@@ -37,7 +40,7 @@ function kitOf() {
     // a quarter pipe: one arc from y0 rising toward +ax (dir) to a 62 degree lip H higher; its run along the axis is fixed by H
     quarter: (u0, v0, u1, v1, ax, dir, y0, H) => { const Rr = H / (1 - LIP_C), w = Rr * LIP_S, lo = ax === 0 ? (dir > 0 ? u0 : u1 - w) : (dir > 0 ? v0 : v1 - w); return ax === 0 ? R(T_QUARTER, lo, v0, lo + w, v1, { ax, dir, y0, H, R: Rr, w, mat: MAT.stone }) : R(T_QUARTER, u0, lo, u1, lo + w, { ax, dir, y0, H, R: Rr, w, mat: MAT.stone }); },
     // a pool: lobes [cu, cv, r] in a smooth union, its lip at y0, ds deep at the shallow point and dd at the deep point
-    pool: (C, y0, ds, dd, a, b, k) => { let u0 = 1e9, v0 = 1e9, u1 = -1e9, v1 = -1e9; for (const c of C) { u0 = Math.min(u0, c[0] - c[2]); v0 = Math.min(v0, c[1] - c[2]); u1 = Math.max(u1, c[0] + c[2]); v1 = Math.max(v1, c[1] + c[2]); }
+    pool: (C, y0, ds, dd, a, b, k) => { let u0 = 1e9, v0 = 1e9, u1 = -1e9, v1 = -1e9; for (const c of C) { u0 = Math.min(u0, c[0] - c[2] - (c[3] || 0)); v0 = Math.min(v0, c[1] - c[2] - (c[4] || 0)); u1 = Math.max(u1, c[0] + c[2] + (c[3] || 0)); v1 = Math.max(v1, c[1] + c[2] + (c[4] || 0)); }
       const du = b[0] - a[0], dv = b[1] - a[1]; return R(T_POOL, u0, v0, u1, v1, { C, y0, ds, dd, au: a[0], av: a[1], du, dv, il2: 1 / Math.max(1e-6, du * du + dv * dv), k: k || 3.5, mat: MAT.pool }); },
     // a channel (an aqueduct): along ax from a0 to a1, centred on c across, B from the middle to each lip, wall thick, D deep; F: [[a, floor], ...]; notch: a gap in one wall {s, a0, a1}
     chan: (ax, a0, a1, c, B, wall, D, F, notch) => { const Rr = D / (1 - LIP_C), w = Rr * LIP_S; return ax === 0 ? R(T_CHAN, a0, c - B - wall, a1, c + B + wall, { ax, a0, a1, c, B, wall, D, Ra: Rr, w, F, notch: notch || null, mat: MAT.chan, matTop: MAT.stone }) : R(T_CHAN, c - B - wall, a0, c + B + wall, a1, { ax, a0, a1, c, B, wall, D, Ra: Rr, w, F, notch: notch || null, mat: MAT.chan, matTop: MAT.stone }); },
@@ -58,7 +61,9 @@ function kitOf() {
 const along = (p, u, v) => (p.ax === 0 ? (p.dir > 0 ? (u - p.u0) / (p.u1 - p.u0) : (p.u1 - u) / (p.u1 - p.u0)) : (p.dir > 0 ? (v - p.v0) / (p.v1 - p.v0) : (p.v1 - v) / (p.v1 - p.v0)));
 const across = (p, u, v) => (p.ax === 0 ? Math.min(v - p.v0, p.v1 - v) : Math.min(u - p.u0, p.u1 - u));
 const chanF = (F, a) => { if (a <= F[0][0]) return F[0][1]; for (let i = 1; i < F.length; i++) if (a <= F[i][0]) { const t = (a - F[i - 1][0]) / (F[i][0] - F[i - 1][0]); return F[i - 1][1] + (F[i][1] - F[i - 1][1]) * t; } return F[F.length - 1][1]; };
-export const poolDepthAt = (p, u, v) => { let sd = -1e9; for (const C of p.C) { const du = u - C[0], dv = v - C[1]; sd = smax(sd, C[2] - Math.sqrt(du * du + dv * dv), p.k); } return sd; };
+// how far inside one lobe a point is: a circle [cu, cv, r], or a rounded rectangle [cu, cv, r, hu, hv] (straight sides hu and hv from its middle, corners of radius r)
+const lobeSd = (C, u, v) => { if (C.length < 5) { const du = u - C[0], dv = v - C[1]; return C[2] - sqrt(du * du + dv * dv); } const qx = (u < C[0] ? C[0] - u : u - C[0]) - C[3], qy = (v < C[1] ? C[1] - v : v - C[1]) - C[4], ox = qx > 0 ? qx : 0, oy = qy > 0 ? qy : 0, mx = qx > qy ? qx : qy; return C[2] - (sqrt(ox * ox + oy * oy) + (mx < 0 ? mx : 0)); };
+export const poolDepthAt = (p, u, v) => { let sd = -1e9; for (const C of p.C) sd = smax(sd, lobeSd(C, u, v), p.k); return sd; };
 // a kit model's own shape (src/data/shapes) under the card: the same grid and blend the world's structures use
 const shGrid = sh => { if (sh.g) return sh.g; const bin = typeof atob === 'function' ? Uint8Array.from(atob(sh.rle), c => c.charCodeAt(0)) : Uint8Array.from(Buffer.from(sh.rle, 'base64')), g = new Float32Array(sh.w * sh.d); let o = 0; for (let i = 0; i < bin.length; i += 2) { const v = bin[i + 1] / 4; for (let n = bin[i]; n > 0; n--) g[o++] = v; } return (sh.g = g); };
 const shCell = (sh, G, i, j) => (i < 0 || j < 0 || i >= sh.w || j >= sh.d ? 0 : G[j * sh.w + i]);
@@ -80,14 +85,14 @@ export function evalLocal(P, u, v, mode) {
         case T_DISC: { const du = u - p.cu, dv = v - p.cv; if (du * du + dv * dv < p.r2) { h = p.y; mat = p.mat; zone = Z_DECK; part = p; } break; }
         case T_STAIRS: { const f = along(p, u, v); if (mode === MODE_VIEW) { const s = Math.min(p.n - 1, Math.floor(f * p.n)); h = p.y0 + (s + 1) * p.rise; k = s; } else h = p.y0 + f * (p.y1 - p.y0); mat = p.mat; zone = Z_DECK; part = p; break; }       // the sim rides the line of the nosings, the view draws the steps
         case T_BANK: { const f = along(p, u, v); let y = p.y0 + f * (p.y1 - p.y0); if (p.taper) { const e = across(p, u, v); if (e < p.taper) y = p.y0 + (y - p.y0) * sstep(0, p.taper, e); } if (!p.add || y > h) { h = y; mat = p.mat; zone = Z_DECK; part = p; } break; }
-        case T_QUARTER: { const s = Math.max(0, Math.min(p.w, along(p, u, v) * p.w)); h = p.y0 + p.R - Math.sqrt(p.R * p.R - s * s); mat = p.mat; d = p.w - s; w = p.w; zone = d < 0.7 ? Z_LIP : Z_WALL; part = p; break; }
-        case T_POOL: { let sd = -1e9; for (const C of p.C) { const du = u - C[0], dv = v - C[1]; sd = smax(sd, C[2] - Math.sqrt(du * du + dv * dv), p.k); } if (sd <= 0) break;
+        case T_QUARTER: { const s = Math.max(0, Math.min(p.w, along(p, u, v) * p.w)); h = p.y0 + p.R - sqrt(p.R * p.R - s * s); mat = p.mat; d = p.w - s; w = p.w; zone = d < 0.7 ? Z_LIP : Z_WALL; part = p; break; }
+        case T_POOL: { let sd = -1e9; for (const C of p.C) sd = smax(sd, lobeSd(C, u, v), p.k); if (sd <= 0) break;
           let t = ((u - p.au) * p.du + (v - p.av) * p.dv) * p.il2; t = t < 0 ? 0 : t > 1 ? 1 : t; t = t * t * (3 - 2 * t);
-          const D = p.ds + (p.dd - p.ds) * t, Ra = D / (1 - LIP_C), ww = Ra * LIP_S, q = ww - sd, y = q <= 0 ? p.y0 - D : p.y0 - D + Ra - Math.sqrt(Ra * Ra - q * q);
+          const D = p.ds + (p.dd - p.ds) * t, Ra = D / (1 - LIP_C), ww = Ra * LIP_S, q = ww - sd, y = q <= 0 ? p.y0 - D : p.y0 - D + Ra - sqrt(Ra * Ra - q * q);
           if (y < h) { h = y; mat = p.mat; d = sd; w = ww; zone = sd < 0.7 ? Z_LIP : sd < ww ? Z_WALL : Z_FLOOR; part = p; } break; }       // a hip: where two pools cross, the lower wall wins, so a ridge stands between them below the deck
         case T_CHAN: { const a = p.ax === 0 ? u : v, x = (p.ax === 0 ? v : u) - p.c, ax2 = x < 0 ? -x : x, F = chanF(p.F, a), N = p.notch;
           if (N && (x < 0 ? -1 : 1) === N.s && a > N.a0 && a < N.a1 && ax2 > p.B - p.w) { h = F; mat = p.mat; zone = Z_DECK; d = -1; part = p; break; }       // the spillway: the floor runs straight out through the gap in the wall
-          if (ax2 <= p.B) { const t = p.B - ax2, q = p.w - t; h = q <= 0 ? F : F + p.Ra - Math.sqrt(p.Ra * p.Ra - q * q); mat = p.mat; d = t; w = p.w; zone = t < 0.7 ? Z_LIP : t < p.w ? Z_WALL : Z_FLOOR; part = p; }
+          if (ax2 <= p.B) { const t = p.B - ax2, q = p.w - t; h = q <= 0 ? F : F + p.Ra - sqrt(p.Ra * p.Ra - q * q); mat = p.mat; d = t; w = p.w; zone = t < 0.7 ? Z_LIP : t < p.w ? Z_WALL : Z_FLOOR; part = p; }
           else { h = F + p.D; mat = p.matTop; zone = Z_DECK; d = -1; part = p; } break; }
         case T_LEDGE: if (mode !== MODE_BASE && p.y > h) { h = p.y; mat = p.mat; zone = Z_DECK; part = p; } break;
         case T_WALL: if (mode === MODE_SIM && p.y > h) { h = p.y; mat = p.mat; zone = Z_DECK; part = p; } break;
@@ -102,7 +107,7 @@ export const toWorld = (P, u, v) => [P.x + u * P.c - v * P.s, P.z + u * P.s + v 
 // the ground with a place laid in it (BASE: the smooth shape), its edge blended into the land over P.blend; the ground just outside takes the height of the place's own edge (a temple's top terrace runs back into the hill)
 export function placeH(P, x, z, h) {
   const dx = x - P.x, dz = z - P.z, u = dx * P.c + dz * P.s, v = -dx * P.s + dz * P.c, ou = (u < 0 ? -u : u) - P.A, ov = (v < 0 ? -v : v) - P.B; if (ou > P.blend || ov > P.blend) return h;
-  const eu = ou > 0 ? ou : 0, ev = ov > 0 ? ov : 0, e = Math.sqrt(eu * eu + ev * ev); if (e >= P.blend) return h;
+  const eu = ou > 0 ? ou : 0, ev = ov > 0 ? ov : 0, e = sqrt(eu * eu + ev * ev); if (e >= P.blend) return h;
   const y = evalLocal(P, Math.max(-P.A, Math.min(P.A, u)), Math.max(-P.B, Math.min(P.B, v)), MODE_BASE).h, m = e > 0 ? 1 - sstep(0, P.blend, e) : 1;
   return h + (P.hc + y - h) * m;
 }
@@ -112,7 +117,7 @@ export const lastEval = () => OUT;
 // what the ground of a place is at a point, in the shape the ride sim reads from a park: 'deck', 'lip', 'wall', 'floor', or 'skirt' just outside
 export function placeSurface(P, x, z) {
   const dx = x - P.x, dz = z - P.z, u = dx * P.c + dz * P.s, v = -dx * P.s + dz * P.c, ou = (u < 0 ? -u : u) - P.A, ov = (v < 0 ? -v : v) - P.B;
-  if (ou > 0 || ov > 0) { const eu = ou > 0 ? ou : 0, ev = ov > 0 ? ov : 0, e = Math.sqrt(eu * eu + ev * ev); return e > 6 ? null : { P, kind: 'skirt', k: 1 - e / 6 }; }
+  if (ou > 0 || ov > 0) { const eu = ou > 0 ? ou : 0, ev = ov > 0 ? ov : 0, e = sqrt(eu * eu + ev * ev); return e > 6 ? null : { P, kind: 'skirt', k: 1 - e / 6 }; }
   const o = evalLocal(P, u, v, MODE_SIM); return { P, kind: KINDS[o.zone], k: 1, d: o.zone === Z_DECK ? -1 : o.d, n: 0, mat: o.mat };
 }
 
@@ -124,10 +129,10 @@ export function placePieces(P) {
   const pools = P.parts.filter(p => p.t === T_POOL);
   for (const p of pools) {       // a pool's rim: traced round from the middle of its lobes; where it runs inside another pool (a hip) it has no lip
     let cu = 0, cv = 0, ws = 0; for (const C of p.C) { const q = C[2] * C[2]; cu += C[0] * q; cv += C[1] * q; ws += q; } cu /= ws; cv /= ws;
-    let per = 0; for (const C of p.C) per += TAU * C[2]; const N = Math.max(40, Math.round(per / p.C.length / 1.6)), pts = [];
-    for (let i = 0; i < N; i++) { const a = i * TAU / N, du = cosA(a), dv = sinA(a); let lo = 0, hi = 80; for (let it = 0; it < 26; it++) { const m = (lo + hi) / 2; if (poolDepthAt(p, cu + du * m, cv + dv * m) > 0) lo = m; else hi = m; } pts.push([cu + du * lo, cv + dv * lo]); }
+    let per = 0; for (const C of p.C) per += TAU * C[2] + (C.length > 4 ? 4 * (C[3] + C[4]) : 0); const N = Math.max(40, Math.round(per / p.C.length / 1.6)), pts = [];
+    for (let i = 0; i < N; i++) { const a = i * TAU / N, du = cosA(a), dv = sinA(a); let lo = 0, hi = 160; for (let it = 0; it < 28; it++) { const m = (lo + hi) / 2; if (poolDepthAt(p, cu + du * m, cv + dv * m) > 0) lo = m; else hi = m; } pts.push([cu + du * lo, cv + dv * lo]); }
     for (let i = 0; i < N; i++) { const A = pts[i], B = pts[(i + 1) % N], mu = (A[0] + B[0]) / 2, mv = (A[1] + B[1]) / 2; if (pools.some(q => q !== p && poolDepthAt(q, mu, mv) > -0.4)) continue;
-      const e = 0.3, gu = poolDepthAt(p, mu + e, mv) - poolDepthAt(p, mu - e, mv), gv = poolDepthAt(p, mu, mv + e) - poolDepthAt(p, mu, mv - e), gl = Math.sqrt(gu * gu + gv * gv) || 1, ou = -gu / gl, ov = -gv / gl, len = Math.sqrt((B[0] - A[0]) * (B[0] - A[0]) + (B[1] - A[1]) * (B[1] - A[1]));
+      const e = 0.3, gu = poolDepthAt(p, mu + e, mv) - poolDepthAt(p, mu - e, mv), gv = poolDepthAt(p, mu, mv + e) - poolDepthAt(p, mu, mv - e), gl = sqrt(gu * gu + gv * gv) || 1, ou = -gu / gl, ov = -gv / gl, len = sqrt((B[0] - A[0]) * (B[0] - A[0]) + (B[1] - A[1]) * (B[1] - A[1]));
       const a = W(A[0], A[1]), b = W(B[0], B[1]), y = r2(P.hc + p.y0 + 0.3); coping.push([r2(a[0]), y, r2(a[1]), r2(b[0]), y, r2(b[1])]); lipLine(mu, mv, ou, ov, len); } }
   for (const p of P.parts) if (p.t === T_CHAN) {       // an aqueduct's two lips, broken where the spillway cuts the wall
     const n = Math.max(4, Math.round((p.a1 - p.a0) / 2.2)), at = (a, x) => (p.ax === 0 ? [a, x] : [x, a]);
@@ -230,7 +235,7 @@ const DATA = {}, MAP_KINDS = {};
 export function registerPlaces(mapId, specs) { MAP_KINDS[mapId] = []; for (const sp of specs || []) { DATA[sp.id] = sp; PLACE_NAMES[sp.id] = sp.name || sp.id; MAP_KINDS[mapId].push(sp.id); } }
 for (const k of Object.keys(PARK_FILES)) registerPlaces(k, PARK_FILES[k]);
 // the kinds of place a map deals: its parks from data, else its built-in places by landform
-export const placesFor = (mapId, landform) => (MAP_KINDS[mapId] && MAP_KINDS[mapId].length ? MAP_KINDS[mapId] : PLACE_SETS[landform] || null);
+export const placesFor = (mapId, landform) => { const a = MAP_KINDS[mapId] || [], b = PLACE_SETS[landform] || []; return a.length || b.length ? [...a, ...b] : null; };       // the map's parks from data and the built-in places for its landform
 function fromData(K, sp, o) {
   for (const op of sp.ops || []) { const n = op[0], a = op.slice(1);
     if (n === 'stairSet') stairSet(K, ...a); else if (n === 'ledgeLine') ledgeLine(K, ...a); else if (n === 'planter') planter(K, ...a); else if (n === 'ringRail') ringRail(K, ...a);
@@ -242,7 +247,7 @@ function fromData(K, sp, o) {
 // a place of a kind, laid in its own frame (the caller sets x, z, its quarter turn and its deck level)
 export function makePlace(kind, rn, o) {
   const K = kitOf(), dims = DATA[kind] ? fromData(K, DATA[kind], o || {}) : BUILD[kind](K, rn, o || {}), P = { type: 'place', kind, name: PLACE_NAMES[kind] || kind, A: dims.A, B: dims.B, blend: 26, deck: 0, parts: K.parts, mesh: K.mesh, rails: K.rails, solids: K.solids, lines: K.lines };
-  P.R0 = Math.sqrt(P.A * P.A + P.B * P.B); P.R = P.R0 + P.blend; P.D = 4.5; P.tier = 'place';
+  P.R0 = sqrt(P.A * P.A + P.B * P.B); P.R = P.R0 + P.blend; P.D = 4.5; P.tier = 'place';
   P.nbu = Math.ceil((2 * P.A + 2) / 8); P.nbv = Math.ceil((2 * P.B + 2) / 8); P.bins = []; for (let i = 0; i < P.nbu * P.nbv; i++) P.bins.push([]);
   P.parts.forEach((p, idx) => { const i0 = Math.max(0, Math.floor((p.u0 + P.A + 1) / 8)), i1 = Math.min(P.nbu - 1, Math.floor((p.u1 + P.A + 1) / 8)), j0 = Math.max(0, Math.floor((p.v0 + P.B + 1) / 8)), j1 = Math.min(P.nbv - 1, Math.floor((p.v1 + P.B + 1) / 8)); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) P.bins[j * P.nbu + i].push(idx); });
   return P;

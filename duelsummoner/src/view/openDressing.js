@@ -248,7 +248,9 @@ const NATURAL = /boulder|palm|tree|skull|ribs|pine|shards|mushroom|mangrove|reed
 let KNAT = null, KMADE = null, SKIP = null;
 export function setDressKit(list, sites) { KIT = list && list.length ? list : null; KNAT = KIT ? KIT.filter(k => !k.id || NATURAL.test(k.id)) : null; KMADE = KIT ? KIT.filter(k => k.id && !NATURAL.test(k.id)) : null; if (KNAT && !KNAT.length) KNAT = KIT; SITES = sites && sites.length ? sites : null; }
 let SITES = null;
-export const kitGeo = id => { for (const L of [SITES, KIT]) if (L) for (const k of L) if (k && k.id === id) return k.geo; return null; };       // a loaded kit model's merged geometry by id (a skate place stands the map's structure in it)
+let PLACEKIT = null;
+export function setPlaceKit(list) { PLACEKIT = list && list.length ? list : null; }       // the models a map's skate parks are dressed with (src/data/parks)
+export const kitGeo = id => { for (const L of [PLACEKIT, SITES, KIT]) if (L) for (const k of L) if (k && k.id === id) return k.geo; return null; };       // a loaded kit model's merged geometry by id (a skate place stands the map's structure in it)
 // the map's riding pieces (the baked park kit, p-quarter, p-kicker-card, p-ledge, p-rail): each is stretched onto the sim's own piece (its length, width and height), so what you see is what you ride
 let PARK = null;
 export function setParkKit(geos) { PARK = null; if (!geos) return; const out = {};

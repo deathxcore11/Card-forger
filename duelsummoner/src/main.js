@@ -1,6 +1,8 @@
 // Duel Summoner, browser entry. Wires the simulation to the view and the UI modes: start, play, pause, offer, results.
 import { loadMapModels, blockMerged as blockMergedM, BLOCKS as BLOCKS_M } from './view/models.js';
-import { setDressKit, setDressPalette, setParkKit } from './view/openDressing.js';
+import { setDressKit, setDressPalette, setParkKit, setPlaceKit } from './view/openDressing.js';
+import { PARK_FILES } from './data/parks/index.js';
+const placeKitIds = id => { const out = new Set(); for (const sp of PARK_FILES[id] || []) { for (const m of sp.mesh || []) if (m.k === 'kit' && m.id) out.add(m.id); for (const op of sp.ops || []) if (op[0] === 'kit') out.add(op[1]); } return [...out]; };
 import { setEnemyModels, setBossModel } from './view/actors.js';
 import { THEMES as THEMES_ALL, GYM_KIT } from './data/themes.js';
 import { audio, initAudio, setVolumes, play, musicPlan, musicSting, setAmbience, carve, stopCarve, preload, beat, musicClock, setRoom, loopStart, soundsNow, musicAccents, light } from './view/audio.js';
@@ -168,8 +170,9 @@ const BOOT_THEME = (() => { const q = (/[?&](?:map|theme)=([a-z-]+)/.exec(locati
 let ENEMY_PRE = '';       // the map's model prefix when it has its own enemy bodies
 { const tid = BOOT_THEME, TH = THEMES_ALL[tid]; if (TH && TH.dressing && TH.dressing.kit) { const pre = TH.kitPrefix !== undefined ? TH.kitPrefix : (TH.setpieces[0] || '').split('-')[0], id = s => (pre ? pre + '-' + s : s), en = pre ? ['swarm', 'rusher', 'flyer', 'shooter', 'charger', 'exploder', 'controller', 'shielded', 'support', 'trickster'].flatMap(j => ['e-' + pre + '-' + j, 'n-' + pre + '-' + j]).concat([1, 2, 3, 4].map(n => 'b-' + pre + '-' + n)) : [], park = ['quarter', 'kicker-card', 'ledge', 'rail'].map(k => id('p-' + k));
   const GYM = /[?&]gym=1/.test(location.search) && TH.id === 'desert';
-  await loadMapModels([...TH.dressing.kit, ...TH.far, ...(TH.farRange ? [TH.farRange] : []), ...TH.setpieces, ...en, ...park, ...(GYM ? GYM_KIT : [])]); const pg = k => (BLOCKS_M[k] ? blockMergedM(BLOCKS_M[k]) : null);
-  setParkKit({ quarter: pg(park[0]), kicker: pg(park[1]), ledge: pg(park[2]), rail: pg(park[3]) }); setDressKit(TH.dressing.kit.filter(k => BLOCKS_M[k]).map(k => ({ id: k, geo: blockMergedM(BLOCKS_M[k]) })), (GYM ? GYM_KIT : [TH.central, ...TH.setpieces.filter(k => k !== TH.central)]).map(k => (BLOCKS_M[k] ? { id: k, geo: blockMergedM(BLOCKS_M[k]) } : null)));
+  const PKIT = placeKitIds(TH.id);       // the models the map's skate parks stand in them (src/data/parks): palms, columns, walls, stone cards, statues
+  await loadMapModels([...PKIT, ...TH.dressing.kit, ...TH.far, ...(TH.farRange ? [TH.farRange] : []), ...TH.setpieces, ...en, ...park, ...(GYM ? GYM_KIT : [])]); const pg = k => (BLOCKS_M[k] ? blockMergedM(BLOCKS_M[k]) : null);
+  setParkKit({ quarter: pg(park[0]), kicker: pg(park[1]), ledge: pg(park[2]), rail: pg(park[3]) }); setPlaceKit(PKIT.filter(k => BLOCKS_M[k]).map(k => ({ id: k, geo: blockMergedM(BLOCKS_M[k]) }))); setDressKit(TH.dressing.kit.filter(k => BLOCKS_M[k]).map(k => ({ id: k, geo: blockMergedM(BLOCKS_M[k]) })), (GYM ? GYM_KIT : [TH.central, ...TH.setpieces.filter(k => k !== TH.central)]).map(k => (BLOCKS_M[k] ? { id: k, geo: blockMergedM(BLOCKS_M[k]) } : null)));
   if (TH.id !== 'desert') setDressPalette(TH.ground); if (pre) { setEnemyModels(pre, k => !!BLOCKS_M[k]); ENEMY_PRE = pre; } } }       // a map's own kits (structures, far silhouettes, dressing, park pieces, enemies) from the baked models, before the first chunk is built; the desert is the default map
 assets.puff = await loadPuffTexture('assets/models/puff.png.b64');                // falls back to a drawn puff if the file is missing
 

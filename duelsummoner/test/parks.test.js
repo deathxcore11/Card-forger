@@ -7,11 +7,11 @@ import { heightAt, streamTo } from '../src/sim/terrain.js';
 import { lineMul } from '../src/sim/ride.js';
 
 const SEEDS = [3, 21, 77, 5, 99], d2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-const worlds = new Map(), world = s => { if (!worlds.has(s)) worlds.set(s, makeWorld(s, 0, {})); return worlds.get(s); };
+const worlds = new Map(), world = s => { if (!worlds.has(s)) worlds.set(s, makeWorld(s, 0, { places: false })); return worlds.get(s); };       // the older bowl and half pipe rooms (places: false): the ride rules are checked on them; the desert's skate places have their own tests below
 const rooms = W => { const out = W.parks.forced.slice(); for (let j = -6; j < 6; j++) for (let i = -6; i < 6; i++) { const P = W.parks.roomOf(i, j); if (P) out.push(P); } return out; };
 
 test('the same seed lays the same parks, and two seeds lay different ones', () => {
-  const a = makeWorld(3, 0, {}), b = makeWorld(3, 0, {}), c = world(21), sig = W => rooms(W).map(P => [P.id, P.x, P.z, P.kind, P.tier, P.R0, P.D, P.hc].join(',')).join(';');
+  const a = makeWorld(3, 0, { places: false }), b = makeWorld(3, 0, { places: false }), c = world(21), sig = W => rooms(W).map(P => [P.id, P.x, P.z, P.kind, P.tier, P.R0, P.D, P.hc].join(',')).join(';');
   assert.equal(sig(a), sig(b)); assert.notEqual(sig(a), sig(c));
 });
 
@@ -37,7 +37,7 @@ test('a bowl is a flat floor at its depth, a wall that steepens to the lip, a le
 });
 
 test('parks never change the ground outside their own footprint, and landmarks sit where they sat without parks', () => {
-  const A = world(3), B = makeWorld(3, 0, { parks: false }); let same = 0, n = 0;
+  const A = world(3), B = makeWorld(3, 0, { parks: false, places: false }); let same = 0, n = 0;
   for (let i = 0; i < 400; i++) { const x = ((i * 7919) % 4000) - 2000, z = ((i * 104729) % 4000) - 2000; if (A.parks.near(x, z, 4).length) continue; n++; if (Math.abs(A.baseH(x, z) - B.baseH(x, z)) < 1e-9) same++; }
   assert.ok(n > 200); assert.equal(same, n);
 });
@@ -45,7 +45,7 @@ test('parks never change the ground outside their own footprint, and landmarks s
 // the bowl rule in the ride: a card that rolls at a park wall is carried to the lip, aired above it, and comes back down; each clean landing banks at once and is one more link of the bowl line
 const wrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 function ride(seed, k, v, secs, flips = true) {
-  const g = new Game(seed, { mode: 'run', duelist: 'kael', offers: false, terrain: 'open', difficulty: 'easy', card: true }); g.god = true; g.spawnAcc = -1e9;
+  const g = new Game(seed, { mode: 'run', duelist: 'kael', offers: false, terrain: 'open', difficulty: 'easy', card: true, places: false }); g.god = true; g.spawnAcc = -1e9;
   const W = g.map.world, P = W.parks.forced[0], p = g.p, a = k * Math.PI / 8, ex = Math.cos(a), ez = Math.sin(a), R = P.R0 + 3, x = P.x + ex * R, z = P.z + ez * R;
   streamTo(x, z, 120, 6); p.x = x; p.z = z; p.y = heightAt(x, z); p.grounded = true; p.vx = -ex * v; p.vz = -ez * v; g.step(1 / 60, { f: 1, r: 0, yaw: Math.atan2(ex, ez) }); const r = p.ride; r.heading = Math.atan2(-ex, -ez); r.speed = v; r.on = true;
   const out = { g, P, airs: 0, links: 0, lineSecs: 0, best: 0, top: -9, banks: [], bails: 0, minSpeed: 99, lineEnds: 0 }; let was = false, flipAt = -1;
@@ -86,4 +86,12 @@ test('the open land is ground, groves and built places (owner, 28 Nov 9:57 PM ET
     for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { const D = W.dressCell(Math.floor(sp.x / Q) + i, Math.floor(sp.z / Q) + j), inKB = q => KB && Math.hypot(q[0] - KB.x, q[2] - KB.z) < KB.out + 40;
       for (const k of ['kickers', 'ledges', 'poles', 'quarters']) assert.equal(D[k].filter(q => !inKB(q)).length, 0, 'seed ' + s + ' ' + k); assert.equal(D.logs.length, 0); assert.equal((D.camps || []).length, 0); assert.equal(D.parkPots.length, 0); }
     assert.equal(W.climbOf(Math.floor(sp.x / Q) + 3, Math.floor(sp.z / Q)), null); }
+});
+
+// the skate places (owner, 29 Nov 10:30 AM ET): built places from the map's own buildings replace the bare bowls on the desert
+test('every desert seed has a start place ahead of the spawn, clear of the kill bowl and every block, and the grid deals all three places', () => {
+  for (const s of SEEDS) { const W = makeWorld(s, 0, {}), P = W.parks.forced[0]; assert.ok(P && P.type === 'place', 'seed ' + s + ' start place');
+    const d = d2(P, W.spawn); assert.ok(d > 40 && d < 260, 'seed ' + s + ' start place ' + d.toFixed(0) + ' m out'); if (W.killBowl) assert.ok(d2(P, W.killBowl) > W.killBowl.out + P.R0, 'clear of the kill bowl');
+    const qx = Math.floor(P.x / Q), qz = Math.floor(P.z / Q); for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) for (const B of W.cell(qx + i, qz + j).blocks || []) assert.ok(Math.hypot(B.cx - P.x, B.cz - P.z) > P.R0 + 4, 'no block inside the place');
+    const kinds = new Set(); for (let j = -9; j < 9; j++) for (let i = -9; i < 9; i++) { const R = W.parks.roomOf(i, j); if (R && R.type === 'place') kinds.add(R.kind); } for (const k of ['aqueduct', 'baths', 'temple']) assert.ok(kinds.has(k), 'seed ' + s + ' deals ' + k); }
 });

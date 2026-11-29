@@ -11,7 +11,7 @@ const fr = (x, m) => { const t = x / m; return t - Math.floor(t); };
 export const PAL = {
   desert: { pave: [0xc8b594, 0xc2ae8c, 0xcdbb9a], joint: 0xb5a17f, pave2: [0xcdb993, 0xc6b18b, 0xd2bf9c], terr: [0xc7b089, 0xc0a881, 0xcdb791], step: [0xd5c39f, 0xc9b692], stone: [0xcfa874, 0xc49c68, 0xd8b480], stoneDk: 0x9a7650, stoneHi: 0xe2c494,
     ledge: [0x87705a, 0x7b6550], pool: 0xb4d2c8, poolFloor: [0xa7c9c0, 0x9dc1b8], poolLine: 0x86aea4, band: 0x2f7d7c, bandHi: 0x3e9590, chan: [0xc8a473, 0xbf9b69], chanDk: 0x9c7c54, sand: 0xc4a06a, soil: 0x6e5034, gold: 0xe0b24e, goldDk: 0xb88a32,
-    arch: 0x5e4129, archRim: 0xe0c08c, iron: 0x5b4c40, urn: 0xb4643c, urnDk: 0x8c4a2c, statue: [0xdcc09a, 0xcdb08a], fire: 0xff9a3a, fireHi: 0xffd27a },
+    arch: 0x5e4129, archRim: 0xe0c08c, iron: 0x5b4c40, urn: 0xb4643c, urnDk: 0x8c4a2c, statue: [0xdcc09a, 0xcdb08a], fire: 0xff9a3a, fireHi: 0xffd27a, water: 0x2f8f9a, waterHi: 0x7fd0d0 },
 };
 let pal = PAL.desert;
 export function setPlacePalette(id) { pal = PAL[id] || PAL.desert; }
@@ -84,6 +84,7 @@ export function buildPlaceMesh(P, B) {
     case 'hand': hand(m); break;
     case 'palm': { const w = W(m.u, m.y, m.v); B.plain = was; palmClump(B, w[0], w[1], w[2], m.s || 1, false, Math.floor(w[0] * 131 + w[2] * 71)); B.plain = true; break; }
     case 'statue': statue(m.u, m.v, m.y, m.face); break;
+    case 'water': { for (let u = m.u0; u < m.u1 - 0.01; u += 2) for (let v = m.v0; v < m.v1 - 0.01; v += 2) { const u1 = Math.min(m.u1, u + 2), v1 = Math.min(m.v1, v + 2), k = hash(Math.round(u * 3) + 1, Math.round(v * 3) + 7); quad([u, m.y, v], [u1, m.y, v], [u1, m.y, v1], [u, m.y, v1], [0, 1, 0], k > 0.8 ? pal.waterHi : k > 0.4 ? pal.water : dim(pal.water, 0.94)); } break; }       // a still pond: a flat sheet in 2 m tiles of two blues, a few glints
     case 'pier': { coursed(0, m.v - 1, -1, m.u - 1, m.u + 1, m.y - 0.2, m.h); coursed(0, m.v + 1, 1, m.u - 1, m.u + 1, m.y - 0.2, m.h); coursed(1, m.u - 1, -1, m.v - 1, m.v + 1, m.y - 0.2, m.h); coursed(1, m.u + 1, 1, m.v - 1, m.v + 1, m.y - 0.2, m.h); box(m.u - 1, m.v - 1, m.u + 1, m.v + 1, m.h - 0.02, m.h, pal.stoneHi, pal.stoneHi, 16); break; }
     case 'obelisk': { box(m.u - 1.2, m.v - 1.2, m.u + 1.2, m.v + 1.2, m.y - 0.2, m.y + 0.8, pal.stoneDk); for (let i = 0; i < 6; i++) { const w0 = 0.95 - i * 0.07, y0 = m.y + 0.8 + i * (m.h - 2) / 6; box(m.u - w0, m.v - w0, m.u + w0, m.v + w0, y0, y0 + (m.h - 2) / 6, pal.stone[i % 2 ? 0 : 2]); } box(m.u - 0.5, m.v - 0.5, m.u + 0.5, m.v + 0.5, m.y + m.h - 1.2, m.y + m.h, pal.gold, pal.goldDk); break; }
     case 'brazier': { box(m.u - 0.5, m.v - 0.5, m.u + 0.5, m.v + 0.5, m.y, m.y + 1.4, pal.stoneDk); box(m.u - 0.85, m.v - 0.85, m.u + 0.85, m.v + 0.85, m.y + 1.4, m.y + 1.9, pal.goldDk, pal.iron); box(m.u - 0.5, m.v - 0.5, m.u + 0.5, m.v + 0.5, m.y + 1.9, m.y + 2.3, pal.fire, pal.fire); box(m.u - 0.25, m.v - 0.25, m.u + 0.25, m.v + 0.25, m.y + 2.3, m.y + 2.7, pal.fireHi, pal.fireHi); break; }

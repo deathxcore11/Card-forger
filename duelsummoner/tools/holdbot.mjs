@@ -7,7 +7,7 @@ import { heightAt, streamTo } from '../src/sim/terrain.js';
 const args = process.argv.slice(2), ai = args.indexOf('--assist'), K = ai >= 0 ? +args[ai + 1] : 1.4, seeds = args.filter((a, i) => /^\d+$/.test(a) && (ai < 0 || i !== ai + 1)).map(Number);
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 function run(seed, pick, ang, V) {
-  const g = new Game(seed, { mode: 'run', duelist: 'kael', offers: false, terrain: 'open', difficulty: 'easy', card: true }); g.god = true; g.spawnAcc = -1e9;
+  const g = new Game(seed, { mode: 'run', duelist: 'kael', offers: false, terrain: 'open', difficulty: 'easy', card: true, places: false }); g.god = true; /* (the bowl and half pipe rooms: the maps with skate places are ridden by their own checks) */ g.spawnAcc = -1e9;
   const PK = g.map.world.parks, p = g.p; let P = null, x, z, hx, hz;
   if (pick === 'bowl') { P = PK.forced[0]; const ex = Math.cos(ang), ez = Math.sin(ang), R = P.R0 + 3; x = P.x + ex * R; z = P.z + ez * R; hx = -ex; hz = -ez; }
   else { const sp = g.map.world.spawn, L = []; for (let j = -6; j < 6; j++) for (let i = -6; i < 6; i++) { const q = PK.roomOf(i, j); if (q && q.type === 'halfpipe') L.push(q); } L.sort((a, b) => Math.hypot(a.x - sp.x, a.z - sp.z) - Math.hypot(b.x - sp.x, b.z - sp.z)); P = L[0]; if (!P) return null;

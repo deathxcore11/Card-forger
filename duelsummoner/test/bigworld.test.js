@@ -39,6 +39,7 @@ test('big world: regions of every character exist, walkable ground is one connec
     for (let d = 0; d < 6; d++) { const a = d * 1.0471975 + 0.3, dx = Math.cos(a), dz = Math.sin(a); let last = 0, gap = 0;
       for (let t = 0; t <= 3000; t += 10) { const x = W.spawn.x + dx * t, z = W.spawn.z + dz * t; let near = false;
         for (let j = -1; j <= 1 && !near; j++) for (let i = -1; i <= 1 && !near; i++) { const C = W.cell(Math.floor(x / Q) + i, Math.floor(z / Q) + j); for (const p of [...C.pockets, ...C.extras]) if (Math.hypot(p.x - x, p.z - z) < 90) { near = true; break; } }
+        if (!near && W.parks && W.parks.near(x, z, 90).length) near = true;       // a skate place is somewhere to go too (owner, 29 Nov 10:30 AM ET: the places replace the bare bowls)
         if (near) last = t; gap = Math.max(gap, t - last); }
       assert.ok(gap <= 540, seed + ' drive ' + d + ' gap ' + gap + ' m'); }
   }
@@ -100,7 +101,8 @@ test('big world pickups: each does its one job', () => {
   // lodestar: every crystal on the field is on its way
   const g2 = mkBig(); for (let i = 0; i < 5; i++) dropPickup(g2, PICK.XP, g2.p.x + 30 + i * 3, g2.p.y, g2.p.z, 1); collectPowerup(g2, PICK.LODE, 1); let flying = 0; for (let i = 0; i < g2.pick.max; i++) if (g2.pick.alive[i] && g2.pick.kind[i] === PICK.XP && g2.pick.far[i]) flying++; assert.equal(flying, 5);
   // wind step doubles the speed, stopped sand freezes the enemies, seal burst clears the near ones
-  const a = mkBig(), b = mkBig(); const run = (gg, s) => { const x0 = gg.p.x, z0 = gg.p.z; for (let i = 0; i < s * 60; i++) gg.step(STEP, Object.assign({}, IDLE, { f: 1, yaw: 0 })); return Math.hypot(gg.p.x - x0, gg.p.z - z0); };
+  const a = mkBig(), b = mkBig(); let wy = 0, wb = 1e9; for (let k = 0; k < 8; k++) { const yw = k * Math.PI / 4, dx = -Math.sin(yw), dz = -Math.cos(yw); let worst = 0; for (let t = 2; t <= 60; t += 2) worst = Math.max(worst, Math.abs(heightAt(a.p.x + dx * t, a.p.z + dz * t) - heightAt(a.p.x + dx * (t - 2), a.p.z + dz * (t - 2)))); if (worst < wb) { wb = worst; wy = yw; } }       // (the flattest way out of the start, so a hill does not stop both walkers)
+  const run = (gg, s) => { const x0 = gg.p.x, z0 = gg.p.z; for (let i = 0; i < s * 60; i++) gg.step(STEP, Object.assign({}, IDLE, { f: 1, yaw: wy })); return Math.hypot(gg.p.x - x0, gg.p.z - z0); };
   a.god = b.god = true; a.spawnAcc = b.spawnAcc = -1e9; collectPowerup(b, PICK.WIND, 1); const da = run(a, 3), db = run(b, 3); assert.ok(db > da * 1.6, 'wind step ' + da.toFixed(1) + ' vs ' + db.toFixed(1));
   const s = mkBig(); s.god = true; s.spawnAcc = -1e9; for (let i = 0; i < 12; i++) spawnEnemyAt(s, s.p.x + 8 + i, s.p.z); collectPowerup(s, PICK.STOP, 1); const xs = Array.from(s.en.x.slice(0, 12)), was = Array.from(s.en.alive.slice(0, 12)); for (let i = 0; i < 120; i++) s.step(STEP, IDLE); let held = 0; for (let i = 0; i < 12; i++) if (was[i] && s.en.alive[i]) { assert.ok(Math.abs(s.en.x[i] - xs[i]) < 0.8, 'frozen ' + (s.en.x[i] - xs[i])); held++; } assert.ok(held >= 4, 'some stood and were checked: ' + held);
   const z = mkBig(); z.god = true; z.spawnAcc = -1e9; for (let i = 0; i < 12; i++) spawnEnemyAt(z, z.p.x + 8 + i, z.p.z); const k0 = z.kills; collectPowerup(z, PICK.BURST, 1); assert.ok(z.kills >= k0 + 10, 'seal burst cleared ' + (z.kills - k0));

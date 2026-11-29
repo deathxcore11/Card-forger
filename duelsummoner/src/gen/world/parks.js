@@ -35,8 +35,8 @@ export function makeParks(o) {
   const shapeOf = o.shapeOf;
   function buildPlace(kind, qx, qz) {
     const x0 = qx * Q, z0 = qz * Q; if (r4(x0 + Q / 2, z0 + Q / 2) > EDGE - 500) return null;
-    const rn = rngOf(hsh(seed, qx, qz, 0x9A5C)), P = makePlace(kind, rn, { shapeOf }), span = Q - 2 * (P.R + 2); let best = null, bs = 1e9;
-    for (let t = 0; t < 10; t++) { const x = x0 + P.R + 2 + rn() * Math.max(0, span), z = z0 + P.R + 2 + rn() * Math.max(0, span); if (o.blocked(x, z, P.R)) continue; const s = roughRect(P, x, z); if (s < bs) { bs = s; best = [x, z]; } }
+    const rn = rngOf(hsh(seed, qx, qz, 0x9A5C)), P = makePlace(kind, rn, { shapeOf }), M = Math.max(P.A, P.B) + P.blend + 2, span = Q - 2 * M; let best = null, bs = 1e9;       // (a place turns in quarter turns, so its square footprint and blend stay inside its own cell)
+    for (let t = 0; t < 10; t++) { const x = x0 + M + rn() * Math.max(0, span), z = z0 + M + rn() * Math.max(0, span); if (o.blocked(x, z, P.R)) continue; const s = roughRect(P, x, z); if (s < bs) { bs = s; best = [x, z]; } }
     if (!best || bs > 16) return null;
     setPlace(P, best[0], best[1], (rn() * 4) | 0, 0); P.hc = Math.round(levelRect(P, P.x, P.z) / 0.06) * 0.06; P.id = 'p' + qx + '_' + qz; P.qx = qx; P.qz = qz; return P;
   }

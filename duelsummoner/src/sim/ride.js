@@ -266,10 +266,10 @@ export function shrineRide(g, p, r, dt) {
     }
   }
 }
-// a trunk, a cactus or a stone card passed within a hand of the card at speed: Close Call (once per thing)
+// a trunk, a cactus or a stone card passed within a hand of the card at speed: Close Call (once per thing for 4 s, and at most one a second, so pressing on two blockers side by side never farms it)
 function closeCall(g, p, r) {
-  const C = g.colliders; if (!C || !C.grid) return; const i0 = Math.floor((p.x - 3) / C.CELL), i1 = Math.floor((p.x + 3) / C.CELL), j0 = Math.floor((p.z - 3) / C.CELL), j1 = Math.floor((p.z + 3) / C.CELL);
-  for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const a = C.grid.get(i * 4096 + j); if (!a) continue; for (const c of a) { if (c === r.ccLast || p.y > c.top) continue; const dx = p.x - c.x, dz = p.z - c.z, d = Math.sqrt(dx * dx + dz * dz) - c.r - CFG.player.radius; if (d < 0.9) { r.ccLast = c; addTrick(g, r, 'Close Call', POINTS.closeCall); return; } } }
+  const C = g.colliders; if (!C || !C.grid) return; if (g.t - (r.ccT || -9) < 1) return; const seen = r.ccSeen || (r.ccSeen = new Map()); const i0 = Math.floor((p.x - 3) / C.CELL), i1 = Math.floor((p.x + 3) / C.CELL), j0 = Math.floor((p.z - 3) / C.CELL), j1 = Math.floor((p.z + 3) / C.CELL);
+  for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const a = C.grid.get(i * 4096 + j); if (!a) continue; for (const c of a) { if (c === r.ccLast || p.y > c.top || g.t - (seen.get(c) ?? -9) < 4) continue; const dx = p.x - c.x, dz = p.z - c.z, d = Math.sqrt(dx * dx + dz * dz) - c.r - CFG.player.radius; if (d < 0.9) { r.ccLast = c; r.ccT = g.t; if (seen.size > 64) seen.clear(); seen.set(c, g.t); addTrick(g, r, 'Close Call', POINTS.closeCall); return; } } }
 }
 // a set's stones stay lit for 15 s from the first, through landings; a bail puts them out
 // a seal stone lights as the card passes over it (within 2 m, on the ground or in the air); light all five of one set inside one combo and the set opens a free chest
