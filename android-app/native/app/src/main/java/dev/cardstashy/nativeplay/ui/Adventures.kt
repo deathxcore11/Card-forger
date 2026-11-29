@@ -120,7 +120,9 @@ object LostMemories : AdventureGame {
     override val style = "Card duelling roguelite"
     override val blurb = "Meld cards and descend the pyramid, one duel at a time."
     override val accent = 0xFFD9A441L
-    override val art: String? = null
+    // The game's own title painting, from the pack the app carries (none without it, and then the game is not ready either).
+    override val art = "file:///android_asset/lm/art/key-title.webp"
+    override val artFocus = .2f
     @Volatile override var ready = false
     override fun launch(host: AdventureHost) = host.lostMemories()
 }

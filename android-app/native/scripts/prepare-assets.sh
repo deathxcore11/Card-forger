@@ -63,6 +63,22 @@ LM_WEB=${LM_WEB:-/mnt/project-files/lost-memories/web}
 if [ -f "$LM_WEB/index.html" ]; then
   mkdir -p "$A/lm" && cp -r "$LM_WEB"/. "$A/lm/"
   find "$A/lm" -name '*.mp3' -delete   # the page plays .ogg first; the web view decodes it
+  # The page carries the web preview's ONE SCREEN / TWO SCREENS switch (a separate script tagged lostmemories.preview.dual). The
+  # app decides the screens itself, so the switch is taken out of the app's copy; the game's own code is untouched.
+  python3 - "$A/lm/index.html" <<'PY'
+import re, sys
+p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+t, n = re.subn(r"<script>\(function\(\)\{var K='lostmemories\.preview\.dual'.*?</script>", "", s, count=1, flags=re.S)
+if n: open(p, 'w', encoding='utf-8').write(t)
+PY
+  # The art pack (art/c/pack-*.wasm) is PNG bytes the page slices by offset and checks by size. The project Library stamps image
+  # files with provenance data, which grows the pack and leaves every logo, portrait and table blank (phone test 29 Nov), so a
+  # clean gzip copy sits beside the web folder and wins; the build stops if the pack still does not match the page.
+  read -r PACK PSIZE < <(grep -oE '"pack":\{"file":"[^"]+","size":[0-9]+' "$A/lm/index.html" | sed -E 's/.*"file":"([^"]+)","size":([0-9]+)/\1 \2/')
+  if [ -n "${PACK:-}" ]; then
+    [ -f "$LM_WEB/../$PACK.gz" ] && gunzip -c "$LM_WEB/../$PACK.gz" > "$A/lm/art/c/$PACK"
+    [ "$(stat -c %s "$A/lm/art/c/$PACK")" = "$PSIZE" ] || { echo "Lost Memories art pack $PACK is not the page's $PSIZE bytes" >&2; exit 1; }
+  fi
 fi
 # The site's own random deck builder for QuickJS (Lobby > Random, play/RandomBuild.kt), bundled from the web modules with the
 # esbuild pinned in scripts/js-tools. Until 5 Nov this step was missing, so no APK carried it and Random always stopped.

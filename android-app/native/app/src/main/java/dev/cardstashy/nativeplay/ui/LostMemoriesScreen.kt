@@ -16,17 +16,23 @@ import androidx.compose.ui.viewinterop.AndroidView
 
 /**
  * Lost Memories, the real game in the app (Randall 29 Nov: put the game in as it is, no rewrite). It runs from the app's own pack
- * ([LostMemoriesPack]), offline, in a web view that fills the screen. The system Back sends the page its own Back (Escape); two Backs
- * within 1.5 seconds leave to Adventures.
+ * ([LostMemoriesPack]), offline, in a web view that fills the screen. Back closes what the page has open; with nothing open, a
+ * second Back within 1.5 seconds leaves to Adventures (the game saves as it goes).
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun LostMemoriesScreen(onLeave: () -> Unit) {
     val web = remember { mutableStateOf<WebView?>(null) }
     val lastBack = remember { longArrayOf(0L) }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     BackHandler {
+        val w = web.value ?: return@BackHandler onLeave()
         val now = android.os.SystemClock.uptimeMillis()
-        if (now - lastBack[0] < 1500L) onLeave() else { lastBack[0] = now; web.value?.let(LostMemoriesPack::escape) ?: onLeave() }
+        if (now - lastBack[0] < 1500L) return@BackHandler onLeave()
+        w.evaluateJavascript(LostMemoriesPack.BACK_JS) { r ->
+            if (r?.contains("none") == true) { lastBack[0] = android.os.SystemClock.uptimeMillis()
+                android.widget.Toast.makeText(ctx, "Back again to leave Lost Memories", android.widget.Toast.LENGTH_SHORT).show() }
+        }
     }
     Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)) {
         AndroidView(factory = { ctx ->

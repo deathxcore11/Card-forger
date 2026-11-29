@@ -36,10 +36,13 @@ object LostMemoriesPack {
     /** True when this build carries the game (a build made without the art has no assets/lm). */
     fun packed(context: Context) = runCatching { context.assets.open(ROOT + "index.html").close() }.isSuccess
 
-    /** Escape, down then up, to the web view (the page's own Back). */
-    fun escape(view: android.view.View) {
-        val now = android.os.SystemClock.uptimeMillis()
-        view.dispatchKeyEvent(android.view.KeyEvent(now, now, android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_ESCAPE, 0))
-        view.dispatchKeyEvent(android.view.KeyEvent(now, now, android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_ESCAPE, 0))
-    }
+    /**
+     * The phone's Back inside the game. On one screen the page has no Back key of its own (Escape is a pad key only in its two-screen
+     * mode), so Back presses the page's own close or back plaque when one shows: a card or rule being read, the Codex, a tab, a
+     * sub-screen's Back. The answer is "closed", or "none" when nothing was open (the caller then asks for a second Back to leave).
+     */
+    const val BACK_JS = """(function(){var v=function(b){return b&&!b.disabled&&b.offsetParent!==null&&b.getClientRects().length>0};
+var s=['[data-a="closeinspect"]','[data-a="cxclose"]','[data-a="closeov"]','[data-a="tab:"]','[data-a="home"]'];
+for(var i=0;i<s.length;i++){var l=document.querySelectorAll(s[i]);for(var j=l.length-1;j>=0;j--)if(v(l[j])){l[j].click();return 'closed'}}
+return 'none'})()"""
 }
