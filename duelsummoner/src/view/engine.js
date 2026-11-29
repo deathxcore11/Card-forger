@@ -24,15 +24,24 @@ export const E = {
   skyM: { value: new T.Color(0x4fc6d8) }, cldL: { value: new T.Color(0xffffff) }, cldS: { value: new T.Color(0x8fc0da) }, disc: { value: new T.Color(0xfff3b8) }, cover: { value: 0.55 }, sunOn: { value: 1 }, dither: { value: 1 },
   skyT: { value: new T.Color(0x8fb2cc) }, skyH: { value: new T.Color(0xe8d6b0) }, skyG: { value: new T.Color(0xd9c29a) },
   pl: { value: new T.Vector3() }, tintC: { value: new T.Color(0, 0, 0) }, tintA: { value: 0 }, flameC: { value: new T.Color(0, 0, 0) }, skyMode: { value: 0 }, mist: { value: new T.Color(0x7fae9c) }, glow: { value: new T.Color(0x4f7f88) }, star: { value: new T.Color(0xe8eef8) }, moonL: { value: new T.Color(0xe4eaf2) }, moonD: { value: new T.Color(0x04060b) }, ash: { value: new T.Color(0x9c9078) },
-  sunD: { value: new T.Vector3(0.5, 0.8, 0.3).normalize() }, sunK: { value: new T.Color(0xffe2b0) }
+  sunD: { value: new T.Vector3(0.5, 0.8, 0.3).normalize() }, sunK: { value: new T.Color(0xffe2b0) },
+  vxK: { value: 0 }, vxA: { value: new T.Color() }, vxB: { value: new T.Color() }, vxD: { value: new T.Vector3(0, 1, 0) }, vxArms: { value: 3 }, vxT: { value: 0 },       // the map's sky set piece (data/skyVibe.js): the vortex, the starbursts, the great moon
+  buK: { value: 0 }, buC: { value: new T.Color() }, mfK: { value: 0 }, mfD: { value: new T.Vector3(0, 1, 0) }, mfR: { value: 0.1 }, mfL: { value: new T.Color() }, mfS: { value: new T.Color() }
 };
+const dirOf = (v, a) => (a === 'sun' ? v.copy(E.sunD.value) : v.set(Math.cos(a[1] * Math.PI / 180) * Math.cos(a[0] * Math.PI / 180), Math.sin(a[1] * Math.PI / 180), Math.cos(a[1] * Math.PI / 180) * Math.sin(a[0] * Math.PI / 180)));
+let vibeWas = null;
+function setVibe(v) { if (v === vibeWas) return; vibeWas = v; const x = v && v.vortex, b = v && v.bursts, m = v && v.moon;
+  E.vxK.value = x ? x.k : 0; if (x) { E.vxA.value.setHex(x.a); E.vxB.value.setHex(x.b); E.vxArms.value = x.arms || 3; dirOf(E.vxD.value, x.dir); }
+  E.buK.value = b ? b.k : 0; if (b) E.buC.value.setHex(b.c);
+  E.mfK.value = m ? m.k : 0; if (m) { E.mfR.value = m.r; E.mfL.value.setHex(m.l); E.mfS.value.setHex(m.s); dirOf(E.mfD.value, m.dir); } }
 let gustT = 0;
 export function setSkyTint(hex, flameHex, a) { E.tintC.value.setHex(hex || 0); E.flameC.value.setHex(flameHex || 0); E.tintA.value = a || 0; }       // Tier 5: the dome tints toward the lead element and its lowest quarter runs a stepped flame band
 export function updateEngine(dt, look) {
   if (E.hold) return;       // the lab and the pixel tests freeze the world's clock (wind, sway, flicker) so two frames of a frozen sim are pixel-identical
   E.T.value += dt; gustT += dt;
   E.wind.value.z = 0.35 + 0.35 * (0.5 + 0.5 * Math.sin(gustT * 0.31)) + 0.2 * (0.5 + 0.5 * Math.sin(gustT * 0.83 + 1.7));       // a slow overall strength; the travelling fronts come from the noise field in gust()
-  if (look) { const d = look.dome; E.skyT.value.setHex(d.top); E.skyM.value.setHex(d.mid); E.skyH.value.setHex(d.hor); E.skyG.value.setHex(d.gnd); E.cldL.value.setHex(d.cldL); E.cldS.value.setHex(d.cldS); E.cover.value = d.cover; E.sunOn.value = d.sun ? 1 : 0; E.skyMode.value = d.mode || 0; if (d.mist) E.mist.value.setHex(d.mist); if (d.glow) E.glow.value.setHex(d.glow); }
+  if (look) { const d = look.dome; E.skyT.value.setHex(d.top); E.skyM.value.setHex(d.mid); E.skyH.value.setHex(d.hor); E.skyG.value.setHex(d.gnd); E.cldL.value.setHex(d.cldL); E.cldS.value.setHex(d.cldS); E.cover.value = d.cover; E.sunOn.value = d.sun ? 1 : 0; E.skyMode.value = d.mode || 0; if (d.mist) E.mist.value.setHex(d.mist); if (d.glow) E.glow.value.setHex(d.glow); setVibe(look.vibe || null); if (look.vibe && look.vibe.vortex && look.vibe.vortex.dir === 'sun') E.vxD.value.copy(E.sunD.value); }
+  if (!(typeof document !== 'undefined' && document.body && document.body.classList.contains('rm'))) E.vxT.value += dt;       // the sky's slow turn and twinkle hold still with reduce motion
 }
 // GLSL shared by the engine shaders. N() reads the noise at a normalised coordinate; gust() is the ONE wind field (grass, trees, water, particles); skyBase() is the banded sky gradient the dome, the fog and the water agree on;
 // bayer() is the one 4x4 ordered-dither threshold (sky, fog and haze only: amendment 1).
@@ -129,12 +138,14 @@ export function groundLit(mat, cap = 1, sand = null) {
 // ---- the sky dome (engine plan step 2): a banded gradient in direction space (bands 12 with the dither, so a band edge is an ordered-dither pattern), a sun disc with a stepped glow, and clouds from the one noise texture
 // (two cover levels, a lit and a shade colour, scrolling with the wind, fading toward the horizon). The dither is allowed on sky only (amendment 1). Stage 2 and 3 have no sun and no clouds.
 export function makeSky() {
-  const u = Object.assign({ uTintC: E.tintC, uTintA: E.tintA, uFlameC: E.flameC, uMode: E.skyMode, uMist: E.mist, uGlow: E.glow, uStar: E.star, uMoonL: E.moonL, uMoonD: E.moonD, uAsh: E.ash, uCover: E.cover, uSunOn: E.sunOn, uDither: E.dither, uSkyM: E.skyM, uCldL: E.cldL, uCldS: E.cldS, uDisc: E.disc }, engineUniforms());
+  const u = Object.assign({ uTintC: E.tintC, uTintA: E.tintA, uFlameC: E.flameC, uMode: E.skyMode, uMist: E.mist, uGlow: E.glow, uStar: E.star, uMoonL: E.moonL, uMoonD: E.moonD, uAsh: E.ash, uCover: E.cover, uSunOn: E.sunOn, uDither: E.dither, uSkyM: E.skyM, uCldL: E.cldL, uCldS: E.cldS, uDisc: E.disc, uVxK: E.vxK, uVxA: E.vxA, uVxB: E.vxB, uVxD: E.vxD, uVxArms: E.vxArms, uVxT: E.vxT, uBuK: E.buK, uBuC: E.buC, uMfK: E.mfK, uMfD: E.mfD, uMfR: E.mfR, uMfL: E.mfL, uMfS: E.mfS }, engineUniforms());
   const mat = new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, depthTest: true, depthFunc: T.LessEqualDepth, fog: false, uniforms: u,
     vertexShader: 'varying vec3 vD; void main() { vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position.z = gl_Position.w; }',
     fragmentShader: GLSL + `
     uniform vec3 uTintC; uniform float uTintA; uniform vec3 uFlameC; uniform float uMode; uniform vec3 uMist; uniform vec3 uGlow; uniform vec3 uStar; uniform vec3 uMoonL; uniform vec3 uMoonD; uniform vec3 uAsh;
     uniform float uCover; uniform float uSunOn; uniform float uDither; uniform vec3 uSkyM; uniform vec3 uCldL; uniform vec3 uCldS; uniform vec3 uDisc; varying vec3 vD;
+    uniform float uVxK; uniform vec3 uVxA; uniform vec3 uVxB; uniform vec3 uVxD; uniform float uVxArms; uniform float uVxT; uniform float uBuK; uniform vec3 uBuC; uniform float uMfK; uniform vec3 uMfD; uniform float uMfR; uniform vec3 uMfL; uniform vec3 uMfS;
+    vec2 gno(vec3 d, vec3 ax) { vec3 ex = normalize(cross(ax, vec3(0.0, 1.0, 0.0)) + vec3(1e-4, 0.0, 0.0)), ey = cross(ex, ax); float ca = max(dot(d, ax), 1e-3); return vec2(dot(d, ex), dot(d, ey)) / ca; }
     void main() {
       vec3 d = normalize(vD); float th = bayer() - 0.5;
       float k = floor(sqrt(max(d.y, 0.0)) * 64.0 + 0.5 + th * uDither * 0.5) / 64.0;       // UI polish 18: a smooth sky (64 fine steps, a light dither), no visible bands
@@ -156,14 +167,40 @@ export function makeSky() {
         float gs = max(dot(d, normalize(vec3(-0.6, 0.14, -0.5))), 0.0);
         c += uGlow * (floor(pow(gs, 14.0) * 4.0 + 0.5 + th * uDither) / 4.0) * 0.5;
       }
-      if (uMode > 1.5 && d.y > 0.0) {
+      if (uVxK > 0.0 && d.y > -0.02 && dot(d, uVxD) > 0.05) {       // the vortex: banded spiral arms turning slowly round a bright core, noise-broken, fading out toward the horizon
+        vec2 q = gno(d, uVxD); float r = length(q), ph = atan(q.y, q.x), sw = ph * uVxArms + log(r + 0.03) * 6.0 - uVxT * 0.06, arm = 0.5 + 0.5 * sin(sw), nn = N(q * 0.45 + vec2(uVxT * 0.002, 0.0)).r;
+        float fall = smoothstep(1.7, 0.1, r), v = clamp(arm * 0.8 + nn * 0.45 - 0.3, 0.0, 1.0) * fall; v = floor(v * 4.0 + 0.5 + th * uDither * 0.8) / 4.0;
+        vec3 vc = mix(uVxA, uVxB, smoothstep(0.35, 0.95, arm * fall + nn * 0.25));
+        c = mix(c, vc, v * uVxK * smoothstep(0.0, 0.14, d.y)); c += uVxB * (floor(smoothstep(0.22, 0.0, r) * 4.0 + 0.5) / 4.0) * 0.55 * uVxK;
+        float sr = hsh(floor(q * 90.0) + 17.0); if (sr > 0.985 && arm > 0.55) c = mix(c, vec3(1.0), 0.7 * fall * uVxK);
+      }
+      if (uBuK > 0.0 && d.y > 0.04) {       // starbursts: one in a few sky cells, a bright core with long cross rays and short diagonal ones, twinkling slowly
+        float el = asin(clamp(d.y, -1.0, 1.0)); vec2 g = vec2(atan(d.z, d.x) * cos(el), el) * 7.0, ci = floor(g), cf = fract(g) - 0.5; float h = hsh(ci * 3.0 + vec2(13.0, 7.0));
+        if (h > 0.7) { vec2 o = vec2(hsh(ci + vec2(5.0, 1.0)), hsh(ci + vec2(9.0, 3.0))) - 0.5, p = cf - o * 0.5; float w = (h - 0.7) / 0.3, tw = 0.65 + 0.35 * sin(uVxT * (0.35 + h * 0.5) + h * 40.0);
+          vec2 pd = vec2(p.x + p.y, p.x - p.y) * 0.7071; float L = 0.07 + 0.15 * w;
+          float b = smoothstep(0.05, 0.0, length(p)) * 1.4 + 0.85 * max(smoothstep(0.016, 0.0, abs(p.y)) * smoothstep(L, 0.0, abs(p.x)), smoothstep(0.016, 0.0, abs(p.x)) * smoothstep(L, 0.0, abs(p.y))) + 0.5 * max(smoothstep(0.01, 0.0, abs(pd.y)) * smoothstep(L * 0.45, 0.0, abs(pd.x)), smoothstep(0.01, 0.0, abs(pd.x)) * smoothstep(L * 0.45, 0.0, abs(pd.y)));
+          c = mix(c, uBuC, clamp(b * (0.45 + 0.55 * w) * tw * uBuK * smoothstep(0.04, 0.2, d.y), 0.0, 1.0)); }
+      }
+      float mfOn = 0.0;
+      if (uMfK > 0.0 && dot(d, uMfD) > 0.5) {       // the great moon with a sleeping face: craters, a shaded limb, closed eyes with lashes, brows, a small smile, soft cheeks; a halo round it
+        vec2 m = gno(d, uMfD) / uMfR; float r = length(m);
+        if (r < 1.0) { mfOn = 1.0; vec3 mc = uMfL; float cr = N(m * 0.22 + 0.37).r, cr2 = N(m * 0.5 + 0.11).a; mc = mix(mc, uMfS, step(0.68, cr) * 0.45 + step(0.74, cr2) * 0.25);
+          mc = mix(mc, uMfS, smoothstep(0.55, 1.0, length(m - vec2(-0.25, 0.3))) * 0.7);
+          float ln = 0.0; for (int i = 0; i < 2; i++) { vec2 e = vec2(i == 0 ? -0.33 : 0.33, 0.1), de = m - e; float ar = abs(length(de) - 0.17); if (ar < 0.03 && de.y < -0.02) ln = 1.0; if (de.y < -0.1 && abs(abs(de.x) - 0.12) < 0.02 && length(de) < 0.27 && length(de) > 0.17) ln = 1.0;
+            vec2 db = m - vec2(e.x, e.y + 0.08); if (abs(length(db) - 0.24) < 0.022 && db.y > 0.17) ln = 1.0; if (length(m - vec2(e.x * 1.25, -0.16)) < 0.13) mc = mix(mc, vec3(1.0, 0.62, 0.62), 0.28); }
+          vec2 ds = m - vec2(0.0, 0.02); if (abs(length(ds) - 0.36) < 0.026 && ds.y < -0.27 && abs(ds.x) < 0.2) ln = 1.0;
+          if (length(m - vec2(0.04, -0.06)) < 0.075) mc = mix(mc, uMfS, 0.35);
+          mc = mix(mc, uMfS * 0.45, ln); c = mix(c, mc, uMfK); }
+        else c += uMfL * (floor(smoothstep(1.9, 1.0, r) * 4.0 + 0.5 + th * uDither) / 4.0) * 0.22 * uMfK;
+      }
+      if (uMode > 1.5 && d.y > 0.0 && mfOn < 0.5) {
         vec2 sc = floor(vec2(atan(d.z, d.x) * 573.0, asin(clamp(d.y, -1.0, 1.0)) * 573.0));
         vec2 so = floor(sc / 64.0).yx * vec2(23.0, 37.0);
         float h1 = hsh(sc + so), h2 = hsh(sc + so + vec2(11.0, 29.0)), h3 = hsh(sc + so + vec2(41.0, 7.0)), h4 = hsh(sc.yx + so);
         if (h1 > 0.93 && h2 > 0.93 && h3 > 0.93) { float tw = h4 > 0.5 ? 0.65 + 0.35 * sin(uT * (0.5 + h4) + h1 * 40.0) : 1.0; c = mix(c, uStar, (0.55 + 0.45 * h3) * tw * smoothstep(0.02, 0.2, d.y)); }
         vec3 ed = normalize(vec3(-0.85, 0.5, -0.25)), ex = normalize(cross(ed, vec3(0.0, 1.0, 0.0))), ey = cross(ed, ex);
         float a = acos(clamp(dot(d, ed), -1.0, 1.0)), R = 0.075;
-        if (a < R + 0.05) {
+        if (a < R + 0.05 && uMfK <= 0.0) {
           float phi = atan(dot(d, ey), dot(d, ex)) / 6.2832 * 28.0, fi = floor(phi), fr = phi - fi, len = 0.012 + 0.03 * hsh(vec2(fi + 3.0, 5.0)) * hsh(vec2(fi * 0.5 + 9.0, 2.0));
           if (a < R - 0.004) c = uMoonD;
           if (abs(a - R) < 0.0042) c = uMoonL;

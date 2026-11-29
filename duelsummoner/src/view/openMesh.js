@@ -9,6 +9,8 @@ import { blocksOn } from './models.js';
 import { Q as WQ, LC as WLC, EDGE as WEDGE } from '../gen/world/world.js';
 import { groundPattern } from './groundfx.js';
 import { detailLevel } from './grass.js';
+import { placeExact, lastEval, MODE_VIEW } from '../gen/world/places.js';
+import { placePaint, buildPlaceMesh } from './placeView.js';
 const T = window.THREE;
 const mixc = (a, b, t) => { const m = s => Math.round(((a >> s) & 255) * (1 - t) + ((b >> s) & 255) * t); return (m(16) << 16) | (m(8) << 8) | m(0); };
 const dim = (c, k) => ((Math.min(255, Math.round(((c >> 16) & 255) * k)) << 16) | (Math.min(255, Math.round(((c >> 8) & 255) * k)) << 8) | Math.min(255, Math.round((c & 255) * k)));
@@ -42,13 +44,15 @@ export function buildOpen(map, look) {
   const gh = (x, z) => viewH(map, x, z);
   const GY = map.world && map.world.gym, plaza = (x, z) => (GY && (x - GY.x) * (x - GY.x) + (z - GY.z) * (z - GY.z) < GY.r * GY.r ? (((Math.floor(x / 4) + Math.floor(z / 4)) & 1) ? 0xb9a88c : 0xae9c80) : 0);       // the ride gym's floor: pale stone paving in 4 m slabs
   // park rooms (owner, 28 Nov): a bowl is built of the map's own stone, so it reads as a made place in the sand: pale slabs on the deck with a kerb, a dark lip, a banded wall in courses, a pale floor with rings round a centre stone
-  const PK = map.world && map.world.parks, PCOL = { floor: 0xdcc394, ring: 0xc4a570, wall: 0xb58957, wall2: 0xa67a4a, lip: 0x4e3626, deck: 0xe6d2a8, deck2: 0xd9c296, kerb: 0x9b7448 }; let chunkParks = [];
+  const PK = map.world && map.world.parks, PCOL = { floor: 0xdcc394, ring: 0xc4a570, wall: 0xb58957, wall2: 0xa67a4a, lip: 0x4e3626, deck: 0xe6d2a8, deck2: 0xd9c296, kerb: 0x9b7448 }; let chunkParks = [], chunkPlaces = [];
   const parkPaint = (x, z, y) => { if (!chunkParks.length) return 0; let hit = false; for (const Q of chunkParks) { const dx = x - Q.x, dz = z - Q.z, R = Q.R0 + Q.deck + 1; if (dx * dx + dz * dz < R * R) { hit = true; break; } } if (!hit) return 0; const ps = PK.surface(x, z); if (!ps || ps.kind === 'skirt') return 0; const P = ps.P;
     if (ps.kind === 'lip') return PCOL.lip; if (ps.kind === 'deck') return ps.d < -P.deck + 0.5 ? PCOL.kerb : ((Math.floor(x / 2.4) + Math.floor(z / 2.4)) & 1) ? PCOL.deck : PCOL.deck2;
     if (ps.kind === 'wall') return (Math.floor((y - P.hc + 40) / 0.48) & 1) ? PCOL.wall : PCOL.wall2;
     if (P.type === 'halfpipe') { const u = (x - P.x) * P.c + (z - P.z) * P.s, m = ((u % 4.8) + 4.8) % 4.8; return m < 0.3 ? PCOL.ring : Math.abs(u) < 0.6 ? PCOL.lip : PCOL.floor; }       // a half pipe's floor: joints across it every 4.8 m and a dark centre slab
     const r = Math.sqrt((x - P.x) * (x - P.x) + (z - P.z) * (z - P.z)); return r < 1.4 ? PCOL.lip : r < 1.9 ? PCOL.ring : (r % 3.6) < 0.3 ? PCOL.ring : PCOL.floor; };
+  const placeCol = (x, z) => { for (const P of chunkPlaces) { const e = placeExact(P, x, z, MODE_VIEW); if (e === e) return placePaint(P, x, z, lastEval()); } return 0; };       // a skate place's own stone, tile and sand (view/placeView.js)
   const sandColour = (cx, cz, cy, nx, ny, nz) => {
+    if (chunkPlaces.length) { const pc = placeCol(cx, cz); if (pc) return pc; }
     if (blocksOn && plaza(cx, cz)) return plaza(cx, cz);
     if (chunkParks.length) { const pc = parkPaint(cx, cz, cy); if (pc) return pc; }
     if (blocksOn) return OWN_G ? ownBlock(cx, cz) : dim(0xc09c66, 0.97 + 0.06 * vnoise(91, cx / 90, cz / 90));       // the block look: one sand tone with a slow soft drift
@@ -77,10 +81,11 @@ export function buildOpen(map, look) {
   const capAt = (caps, x, z) => { let cap = Infinity; for (const [kind, q] of caps) { if (kind === 'k') { const [kx, ky, kz, ux, uz, len, w, h] = q, dx = x - kx, dz = z - kz, a = dx * ux + dz * uz + len / 2, b = -dx * uz + dz * ux; if (a < -0.2 || a > len + 0.2 || Math.abs(b) > w / 2 + 0.2) continue; cap = Math.min(cap, ky - 0.2 + Math.max(0, Math.floor(Math.min(1, a / len) * h / BQ)) * BQ); }
       else { const [kx, ky, kz, ux, uz, w] = q, dx = x - kx, dz = z - kz, a = dx * ux + dz * uz, b = -dx * uz + dz * ux; if (a < -0.2 || a > 3.4 || Math.abs(b) > w / 2 + 0.2) continue; cap = Math.min(cap, groundAt(map, kx, kz) - 0.2); } } return cap; };
   const blockGround = (Bd, x0, z0, step, n, W1, V, skip) => {
-    const M = Math.round(CHK / 0.24), c = CHK / M, Hq = new Float32Array(M * M), caps = pieceCaps(x0, z0);
-    const PC = chunkParks.length ? new Int32Array(M * M) : null, pcol = (i, j, k) => (PC && PC[j * M + i] ? dim(PC[j * M + i], k) : 0);       // the park stone under each column (0: sand)
+    const M = Math.round(CHK / 0.25), c = CHK / M, Hq = new Float32Array(M * M), caps = pieceCaps(x0, z0);
+    const PC = chunkParks.length || chunkPlaces.length ? new Int32Array(M * M) : null, pcol = (i, j, k) => (PC && PC[j * M + i] ? dim(PC[j * M + i], k) : 0);       // the park stone under each column (0: sand)
     for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) { const fx = (i + 0.5) * c / step, fz = (j + 0.5) * c / step, ix = Math.min(n - 1, fx | 0), iz = Math.min(n - 1, fz | 0), tx = fx - ix, tz = fz - iz, k = iz * W1 + ix;
-      let h = (V[k] * (1 - tx) + V[k + 1] * tx) * (1 - tz) + (V[k + W1] * (1 - tx) + V[k + W1 + 1] * tx) * tz; if (caps.length) { const cp = capAt(caps, x0 + (i + 0.5) * c, z0 + (j + 0.5) * c); if (h > cp) h = cp; } Hq[j * M + i] = skip && skip(x0 + (i + 0.5) * c, z0 + (j + 0.5) * c) ? NaN : Math.round(h / BQ) * BQ; if (PC) PC[j * M + i] = parkPaint(x0 + (i + 0.5) * c, z0 + (j + 0.5) * c, h); }       // (NaN: the mountain face, drawn smooth)
+      let h = (V[k] * (1 - tx) + V[k + 1] * tx) * (1 - tz) + (V[k + W1] * (1 - tx) + V[k + W1 + 1] * tx) * tz; if (caps.length) { const cp = capAt(caps, x0 + (i + 0.5) * c, z0 + (j + 0.5) * c); if (h > cp) h = cp; } let pc = -1; if (chunkPlaces.length) { const X = x0 + (i + 0.5) * c, Z = z0 + (j + 0.5) * c; for (const P of chunkPlaces) { const e = placeExact(P, X, Z, MODE_VIEW); if (e === e) { h = e; pc = placePaint(P, X, Z, lastEval()); break; } } }       // inside a skate place each column is the place's exact shape: its steps, ledges, pools, the aqueduct
+      Hq[j * M + i] = skip && skip(x0 + (i + 0.5) * c, z0 + (j + 0.5) * c) ? NaN : Math.round(h / BQ) * BQ; if (PC) PC[j * M + i] = pc >= 0 ? pc : parkPaint(x0 + (i + 0.5) * c, z0 + (j + 0.5) * c, h); }       // (NaN: the mountain face, drawn smooth)
     const UP = [0, 1, 0];
     for (let j = 0; j < M; j++) for (let i = 0; i < M;) { const h = Hq[j * M + i]; if (h !== h) { i++; continue; } let e = i + 1; while (e < M && e - i < 32 && Hq[j * M + e] === h && (!PC || PC[j * M + e] === PC[j * M + i])) e++; const col = pcol(i, j, 1) || sandBlock(x0 + (i + e) / 2 * c, z0 + j * c, 1);
       const o = 0.002; Bd.quadN([x0 + i * c - o, h, z0 + j * c - o], [x0 + e * c + o, h, z0 + j * c - o], [x0 + e * c + o, h, z0 + (j + 1) * c + o], [x0 + i * c - o, h, z0 + (j + 1) * c + o], UP, UP, col); i = e; }       // tops, 2 mm over their edges (no T-junction cracks)
@@ -94,7 +99,7 @@ export function buildOpen(map, look) {
   };
   // one chunk's ground at a cell size, with a 3 m skirt all round
   const grid = (Bd, x0, z0, step) => {
-    chunkParks = PK ? PK.inRect(x0 - 4, z0 - 4, x0 + CHK + 4, z0 + CHK + 4) : [];
+    chunkParks = PK ? PK.inRect(x0 - 4, z0 - 4, x0 + CHK + 4, z0 + CHK + 4).filter(P => P.type !== 'place') : []; chunkPlaces = PK && PK.placesIn ? PK.placesIn(x0 - 1, z0 - 1, x0 + CHK + 1, z0 + CHK + 1) : [];
     const n = Math.round(CHK / step), W1 = n + 1, V = new Float32Array(W1 * W1), sink = blocksOn && step > 2 ? 0.08 : 0; for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) V[j * W1 + i] = gh(x0 + i * step, z0 + j * step) - sink;       // (block look: the far smooth ground 8 cm under the block tops)
     const NV = new Array(W1 * W1), CV = new Array(W1 * W1), E = 3;       // a normal from the slope over 6 m and a colour at every corner: the ground is lit and tinted smoothly, never per facet
     const W2 = n + 3, Vp = new Float32Array(W2 * W2); for (let j = -1; j <= n + 1; j++) for (let i = -1; i <= n + 1; i++) Vp[(j + 1) * W2 + i + 1] = (i >= 0 && i <= n && j >= 0 && j <= n) ? V[j * W1 + i] + sink : gh(x0 + i * step, z0 + j * step);       // one ring of extra heights: the normals come from the grid itself (they used four extra height reads a corner)
@@ -131,7 +136,7 @@ export function buildOpen(map, look) {
   let built = 0; const stats = group.userData.stats = { near: 0, far: 0, dress: 0, builtNear: 0 };
   // ---- the big world: chunks and landmarks are made as the camera comes near and dropped behind it
   GONE.clear(); SMASH.fn = (x, z) => { for (const c of bigChunks.values()) if (x >= c.x0 && x < c.x0 + CHK && z >= c.z0 && z < c.z0 + CHK) c.dressDirty = true; };       // a new map starts whole; a smashed prop marks its chunk to be laid again
-  const bigChunks = new Map(), lmMeshes = new Map(), HZ = 0xe8d6b0, FARB = 520, FREEB = 700, LM_ON = 330, LM_MAX = 1900;       // (landmarks stop short of the horizon range, view/horizon.js, which starts 2 km out)
+  const placeMeshes = new Map(), bigChunks = new Map(), lmMeshes = new Map(), HZ = 0xe8d6b0, FARB = 520, FREEB = 700, LM_ON = 330, LM_MAX = 1900;       // (landmarks stop short of the horizon range, view/horizon.js, which starts 2 km out)
   const hazeC = look.sky ? look.sky[1] : HZ, tintB = B => ({ quad: (a, b, c, d, nrm, col) => B.quad(a, b, c, d, nrm, mixc(themeCol(col), hazeC, 0.42)), tri: (a, b, c, nrm, col) => B.tri(a, b, c, nrm, mixc(themeCol(col), hazeC, 0.42)) });       // a landmark far off keeps its own flat colours, pulled toward the haze (it is drawn unlit and unfogged, so it never dissolves into the sky)
   const PARK = ['kickers', 'quarters', 'ledges', 'poles'], dressNear = (qx, qz) => { const d = Object.assign({}, map.dressCell(qx, qz)); for (const k of PARK) { d[k] = []; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) d[k] = d[k].concat(map.dressCell(qx + i, qz + j)[k] || []); } return d; };       // a park piece can stand outside the cell that laid it (the kill bowl's quarter pipes): each is drawn by the chunk it stands in
   const subMap = (qx, qz) => { const C = map.cell(qx, qz); return { dress: dressNear(qx, qz), sites: map.sites, blocks: C.blocks, gate: map.gate, spawn: map.spawn, far: {}, viewFn: map.viewFn, dune: map.dune }; };
@@ -154,6 +159,9 @@ export function buildOpen(map, look) {
       if (c.dress) c.dress.visible = c.dress.visible ? d < DRESS_OFF : d < DRESS_ON;
       if (c.nearOn) stats.near++; else if (c.far.visible) stats.far++; if (c.dress && c.dress.visible) stats.dress++;
     }
+    // the skate places: one mesh each for what stands up in it (walls, columns, rails, palms, the structure model), made as the camera comes within 540 m of its walls and dropped past 660 m
+    if (PK && PK.placesIn) { let pm = budget.dress > 0 || budget.far > 0 ? 1 : 0; for (const P of PK.placesIn(cam.x - 760, cam.z - 760, cam.x + 760, cam.z + 760)) { if (placeMeshes.has(P.id + '@' + P.x)) continue; const d = Math.max(0, Math.hypot(cam.x - P.x, cam.z - P.z) - P.R0); if (d > 540 || pm <= 0) continue; pm--; const Bd = new Builder(); buildPlaceMesh(P, Bd); const m = Bd.pos.length ? dmesh(Bd) : null; if (m) { m.geometry.computeBoundingSphere(); group.add(m); tris += Bd.pos.length / 9 | 0; } placeMeshes.set(P.id + '@' + P.x, { P, m }); }
+      for (const [k, e] of placeMeshes) { if (Math.max(0, Math.hypot(cam.x - e.P.x, cam.z - e.P.z) - e.P.R0) > 660) { if (e.m) { group.remove(e.m); e.m.geometry.dispose(); } placeMeshes.delete(k); } } }
     // the landmarks: tall blocks that stand out of the haze, drawn tinted toward the horizon colour (no fog) once they are too far for their chunk
     const l0x = Math.floor((cam.x - LM_MAX) / WLC), l1x = Math.floor((cam.x + LM_MAX) / WLC), l0z = Math.floor((cam.z - LM_MAX) / WLC), l1z = Math.floor((cam.z + LM_MAX) / WLC);
     for (let j = l0z; j <= l1z; j++) for (let i = l0x; i <= l1x; i++) { const b = map.landmark(i, j); if (!b) continue; const key = (i + 64) * 256 + (j + 64); let m = lmMeshes.get(key); const d = Math.hypot(b.cx - cam.x, b.cz - cam.z);

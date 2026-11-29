@@ -79,7 +79,7 @@ function palmTree(D, x, y, z, s, lean, la, r) {
   for (let k = 0; k < 3; k++) { const a = r() * 6.283, nx = T[0] + Math.cos(a) * 0.38 * s, nz = T[2] + Math.sin(a) * 0.38 * s; frustum(D, nx, T[1] - 0.55 * s, nz, 0.17 * s, 0.17 * s, 0.15 * s, 0.15 * s, 0.32 * s, a, 0x6b4a2a, 0x7d5833); }       // nuts
   const nf = 11 + ((r() * 3) | 0), a0 = r() * 6.283; for (let k = 0; k < nf; k++) { const a = a0 + k / nf * 6.283 + (r() - 0.5) * 0.35, up = k % 3 === 0; frond(D, T[0], T[1] + 0.35 * s, T[2], a, (up ? 3.6 : 4.4 + r() * 1.2) * s, (up ? 1.6 : 0.9) * s, (up ? 1.2 : 2.6 + r() * 0.9) * s, 0.7 * s, false); }       // a third arch high, the rest spread and droop
   for (let k = 0; k < 4; k++) { const a = a0 + 0.4 + k * 1.57 + (r() - 0.5) * 0.5; frond(D, T[0], T[1] - 0.15 * s, T[2], a, 2.2 * s, 0.1, 2.6 * s, 0.42 * s, true); } }       // the dry skirt hanging under the crown
-function palmClump(D, x, y, z, s, many, seed) {
+export function palmClump(D, x, y, z, s, many, seed) {
   const r = rng(seed), m = many ? 2 + ((r() * 3) | 0) : 1 + (r() < 0.35 ? 1 : 0), a0 = r() * 6.283;
   frustum(D, x, y - 0.5, z, 1.1 * s, 1.1 * s, 0.7 * s, 0.7 * s, 0.75, a0, 0x9a7a52, 0xb08e60);       // the root mound
   for (let i = 0; i < m; i++) { const la = a0 + i / m * 6.283 + (r() - 0.5) * 0.6, d = m > 1 ? 0.55 * s : 0, sc = s * (i ? 0.78 + r() * 0.2 : 1); palmTree(D, x + Math.cos(la) * d, y, z + Math.sin(la) * d, sc, m > 1 ? 0.12 + r() * 0.12 : 0.06 + r() * 0.08, la, r); } }
@@ -248,6 +248,7 @@ const NATURAL = /boulder|palm|tree|skull|ribs|pine|shards|mushroom|mangrove|reed
 let KNAT = null, KMADE = null, SKIP = null;
 export function setDressKit(list, sites) { KIT = list && list.length ? list : null; KNAT = KIT ? KIT.filter(k => !k.id || NATURAL.test(k.id)) : null; KMADE = KIT ? KIT.filter(k => k.id && !NATURAL.test(k.id)) : null; if (KNAT && !KNAT.length) KNAT = KIT; SITES = sites && sites.length ? sites : null; }
 let SITES = null;
+export const kitGeo = id => { for (const L of [SITES, KIT]) if (L) for (const k of L) if (k && k.id === id) return k.geo; return null; };       // a loaded kit model's merged geometry by id (a skate place stands the map's structure in it)
 // the map's riding pieces (the baked park kit, p-quarter, p-kicker-card, p-ledge, p-rail): each is stretched onto the sim's own piece (its length, width and height), so what you see is what you ride
 let PARK = null;
 export function setParkKit(geos) { PARK = null; if (!geos) return; const out = {};

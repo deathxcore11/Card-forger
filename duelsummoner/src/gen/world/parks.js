@@ -4,6 +4,7 @@
 // Built so far: the bowl room and the half pipe room. Until a type has its own builder its card is laid as one of those two riding rooms (owner, 28 Nov 9:57 PM ET: the parks are the game, so they must be everywhere).
 // Everything is pure from (seed, cell), so the same seed gives the same parks whatever was loaded first. No Math.sqrt, sin or cos here: the sim's heights must be the same bits on every machine.
 import { sstep, rngOf, cosA, sinA } from '../open/terrain.js';
+import { makePlace, setPlace, placeH, placeSurface, placePieces, rotToward } from './places.js';
 const TAU = 6.283185307179586;
 export const ROOM_TYPES = [['bowl', 0.16], ['halfpipe', 0.16], ['grind', 0.14], ['vendor', 0.1], ['shrine', 0.1], ['chest', 0.1], ['wager', 0.06], ['rival', 0.06], ['reactor', 0.04], ['arena', 0.04], ['secret', 0.04]];
 export const ROOMS_BUILT = { bowl: 1, halfpipe: 1 };
@@ -24,8 +25,21 @@ export function makeParks(o) {
   const deckOf = (bx, bz) => { const key = keyOf(bx, bz); let D = decks.get(key); if (D) return D; const rn = rngOf(hsh(seed, bx, bz, 0x9A4B)), idx = [0, 1, 2, 3, 4, 5, 6, 7, 8]; D = [null, null, null, null, null, null, null, null, null];
     for (let i = 8; i > 0; i--) { const j = (rn() * (i + 1)) | 0, t = idx[i]; idx[i] = idx[j]; idx[j] = t; }
     for (let k = 0; k < 3; k++) { let roll = rn(), type = ROOM_TYPES[0][0]; for (const [n, w] of ROOM_TYPES) { if (roll < w) { type = n; break; } roll -= w; } D[idx[k]] = type; }
+    if (o.places) { const sh = (rn() * 3) | 0; D.kinds = [null, null, null, null, null, null, null, null, null]; for (let k = 0; k < 3; k++) D.kinds[idx[k]] = o.places[(k + sh) % o.places.length]; }       // a map with built places: each block of nine cells holds one of each of its places
     decks.set(key, D); return D; };
   const typeOf = (qx, qz) => deckOf(Math.floor(qx / 3), Math.floor(qz / 3))[mod3(qz) * 3 + mod3(qx)];
+  const kindOf = (qx, qz) => { const D = deckOf(Math.floor(qx / 3), Math.floor(qz / 3)); return D.kinds ? D.kinds[mod3(qz) * 3 + mod3(qx)] : null; };
+  // a place's deck level: the mean of the land over its whole floor (a 5 x 5 grid), so it is sunk into a rise as much as it stands over a dip
+  const levelRect = (P, x, z) => { let s = 0, n = 0; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { const u = P.A * i / 2.2, v = P.B * j / 2.2; s += pre(x + u * P.c - v * P.s, z + u * P.s + v * P.c); n++; } return s / n; };
+  const roughRect = (P, x, z) => { let lo = 1e9, hi = -1e9; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { const h = pre(x + P.A * i / 2.2, z + P.B * j / 2.2); if (h < lo) lo = h; if (h > hi) hi = h; } return hi - lo; };
+  const shapeOf = o.shapeOf;
+  function buildPlace(kind, qx, qz) {
+    const x0 = qx * Q, z0 = qz * Q; if (r4(x0 + Q / 2, z0 + Q / 2) > EDGE - 500) return null;
+    const rn = rngOf(hsh(seed, qx, qz, 0x9A5C)), P = makePlace(kind, rn, { shapeOf }), span = Q - 2 * (P.R + 2); let best = null, bs = 1e9;
+    for (let t = 0; t < 10; t++) { const x = x0 + P.R + 2 + rn() * Math.max(0, span), z = z0 + P.R + 2 + rn() * Math.max(0, span); if (o.blocked(x, z, P.R)) continue; const s = roughRect(P, x, z); if (s < bs) { bs = s; best = [x, z]; } }
+    if (!best || bs > 16) return null;
+    setPlace(P, best[0], best[1], (rn() * 4) | 0, 0); P.hc = Math.round(levelRect(P, P.x, P.z) / 0.06) * 0.06; P.id = 'p' + qx + '_' + qz; P.qx = qx; P.qz = qz; return P;
+  }
   // the level a park's deck sits at: the mean of the ground round its rim, so it is sunk into a rise as much as it stands over a dip
   const levelAt = (x, z, r) => { let s = pre(x, z), n = 1; for (let a = 0; a < 12; a++) { const t = a * TAU / 12; s += pre(x + cosA(t) * r, z + sinA(t) * r); n++; } return s / n; };
   const roughAt = (x, z, r) => { let lo = pre(x, z), hi = lo; for (const f of [0.5, 1]) for (let a = 0; a < 10; a++) { const t = a * TAU / 10, h = pre(x + cosA(t) * r * f, z + sinA(t) * r * f); if (h < lo) lo = h; if (h > hi) hi = h; } return hi - lo; };
@@ -47,7 +61,7 @@ export function makeParks(o) {
     P.id = 'p' + qx + '_' + qz; P.qx = qx; P.qz = qz; return place(P, best[0], best[1], rn() * TAU);
   }
   const roomOf = (qx, qz) => { const key = keyOf(qx, qz); let P = rooms.get(key); if (P !== undefined) return P; rooms.set(key, null);       // (null while it is being built: nothing the build reads can see a half-made park)
-    const type = typeOf(qx, qz), t2 = !type ? null : ROOMS_BUILT[type] ? type : (hsh(seed, qx, qz, 0x9A4F) & 1) ? 'halfpipe' : 'bowl'; P = t2 ? build(t2, qx, qz) : null; rooms.set(key, P); return P; };
+    const type = typeOf(qx, qz), kind = o.places && type ? kindOf(qx, qz) : null, t2 = !type ? null : ROOMS_BUILT[type] ? type : (hsh(seed, qx, qz, 0x9A4F) & 1) ? 'halfpipe' : 'bowl'; P = kind ? buildPlace(kind, qx, qz) : t2 ? build(t2, qx, qz) : null; rooms.set(key, P); return P; };
   const live = P => P && !(o.dead && o.dead(P));
   // how far the door nearest this direction opens the wall here: 1 in the middle of a door, 0 away from one
   const doorK = (P, c, s, rho) => { let n = 0; for (const [dc, ds] of P.doors) { const cd = c * dc + s * ds; if (cd <= 0.3) continue; const k = 1 - sstep(P.doorW, P.doorW + 1.6, rho * sq(Math.max(0, 2 * (1 - cd)))); if (k > n) n = k; } return n; };
@@ -63,7 +77,7 @@ export function makeParks(o) {
     return h + (P.hc + y - h) * m;
   }
   function bowlH(P, x, z, h) {
-    const dx = x - P.x, dz = z - P.z; if (dx * dx + dz * dz >= P.R * P.R) return h; if (P.type === 'halfpipe') return pipeH(P, x, z, h);
+    const dx = x - P.x, dz = z - P.z; if (dx * dx + dz * dz >= P.R * P.R) return h; if (P.type === 'place') return placeH(P, x, z, h); if (P.type === 'halfpipe') return pipeH(P, x, z, h);
     const L = local(P, x, z), d = L[0], t = P.w - d; let y = -P.D;       // t: metres out from the edge of the flat floor
     if (t > 0) { const wall = t >= P.w ? 0 : -P.D + P.Ra - sq(P.Ra * P.Ra - t * t), n = doorK(P, L[2], L[3], L[1]);
       if (n > 0) { const len = P.D / DOOR_SLOPE, k = t >= len ? 1 : t / len, ramp = -P.D * (1 - k * k * (3 - 2 * k)); y = wall + (ramp - wall) * n; } else y = wall; }       // a door: the wall gives way to a gentle ramp that runs out through the deck
@@ -86,13 +100,18 @@ export function makeParks(o) {
     inRect(x0, z0, x1, z1) { const out = []; for (const P of forced) if (live(P) && P.x + P.R > x0 && P.x - P.R < x1 && P.z + P.R > z0 && P.z - P.R < z1) out.push(P);
       for (let j = Math.floor(z0 / Q); j <= Math.floor(z1 / Q); j++) for (let i = Math.floor(x0 / Q); i <= Math.floor(x1 / Q); i++) { const P = roomOf(i, j); if (live(P) && P.x + P.R > x0 && P.x - P.R < x1 && P.z + P.R > z0 && P.z - P.R < z1) out.push(P); } return out; },
     // points that stand for a park's ground when other things look for room (the middle, a ring half way out, a ring at the edge)
+    // every place that touches a rectangle
+    placesIn(x0, z0, x1, z1) { return api.inRect(x0, z0, x1, z1).filter(P => P.type === 'place'); },
+    // the start place (world.js picks the spot): its open front turned toward the start
+    forcePlace(kind, x, z, sx, sz) { const P = makePlace(kind, rngOf(hsh(seed, 1, 7, 0x9A5D)), { shapeOf }); setPlace(P, x, z, rotToward(sx - x, sz - z), 0); P.hc = Math.round(levelRect(P, P.x, P.z) / 0.06) * 0.06; P.id = 'pstart'; P.start = true; forced.push(P); return P; },
+    placeFor(kind) { return makePlace(kind, rngOf(hsh(seed, 1, 7, 0x9A5D)), { shapeOf }); }, roughRect: (P, x, z) => roughRect(P, x, z),
     keeps(P) { if (P.keep) return P.keep; const K = [{ x: P.x, z: P.z, park: P.id }]; for (const [f, n] of [[0.5, 6], [0.95, 12]]) for (let a = 0; a < n; a++) { const t = a * TAU / n; K.push({ x: P.x + cosA(t) * P.R * f, z: P.z + sinA(t) * P.R * f, park: P.id }); } return (P.keep = K); },
     // a start park: the same bowl room, put where the start can see it (world.js picks the spot once the start is known)
     force(x, z, yaw, tier, rnSeed) { const P = bowlShape(rngOf(hsh(seed, rnSeed | 0, 7, 0x9A4D)), tier || 'easy'); P.id = 'pstart'; P.start = true; place(P, x, z, yaw); forced.push(P); return P; },
     shapeFor(tier, rnSeed) { return bowlShape(rngOf(hsh(seed, rnSeed | 0, 7, 0x9A4D)), tier || 'easy'); },
     roughAt,
     // the pieces a bowl carries for the sim and the view: the grind lip round the rim (it stops at each door) and the lines where a rider coming up the wall goes vert
-    pieces(P) { if (P.pieces) return P.pieces; if (P.type === 'halfpipe') return (P.pieces = pipePieces(P)); const N = Math.max(28, Math.round(TAU * P.R0 / 2.2)), V = [], coping = [], quarters = [];
+    pieces(P) { if (P.pieces) return P.pieces; if (P.type === 'place') return placePieces(P); if (P.type === 'halfpipe') return (P.pieces = pipePieces(P)); const N = Math.max(28, Math.round(TAU * P.R0 / 2.2)), V = [], coping = [], quarters = [];
       for (let k = 0; k < N; k++) { const a = k * TAU / N, c = cosA(a), s = sinA(a), rho = P.R0 * outline(P.kind, c, s), ox = c * P.c - s * P.s, oz = c * P.s + s * P.c; V.push({ x: P.x + ox * rho, z: P.z + oz * rho, ox, oz, rho, door: doorK(P, c, s, rho) > 0.5 }); }
       for (let k = 0; k < N; k++) { const A = V[k], B = V[(k + 1) % N]; if (A.door || B.door) continue; const y = Math.round((P.hc + 0.3) * 100) / 100, r2 = v => Math.round(v * 100) / 100;
         coping.push([r2(A.x), y, r2(A.z), r2(B.x), y, r2(B.z)]);
@@ -100,7 +119,7 @@ export function makeParks(o) {
         quarters.push([r2(mx - ux / ul * 0.3), r2(P.hc), r2(mz - uz / ul * 0.3), r2(ux / ul), r2(uz / ul), r2(len + 0.8), 'park']); }
       return (P.pieces = { coping, quarters, doors: P.doors.map(([dc, ds]) => { const rho = P.R0 * outline(P.kind, dc, ds), ox = dc * P.c - ds * P.s, oz = dc * P.s + ds * P.c; return { x: P.x + ox * rho, z: P.z + oz * rho, ux: ox, uz: oz }; }) }); },
     // what the ground is made of at a point of a park: 'floor', 'wall', 'lip', 'deck', or null outside (a wall also says n, how far a door opens it there)
-    surface(x, z) { for (const P of near(x, z, 0)) { if (P.type === 'halfpipe') { const L = plocal(P, x, z), dW = L[0], dE = L[1], d = dW < dE ? dW : dE; if (d < -P.deck - 6) continue; if (d < -P.deck) return { P, kind: 'skirt', k: 1 - (-d - P.deck) / 6 }; if (d < 0) return { P, kind: 'deck', k: 1, d };
+    surface(x, z) { for (const P of near(x, z, 0)) { if (P.type === 'place') { const ps = placeSurface(P, x, z); if (ps) return ps; continue; } if (P.type === 'halfpipe') { const L = plocal(P, x, z), dW = L[0], dE = L[1], d = dW < dE ? dW : dE; if (d < -P.deck - 6) continue; if (d < -P.deck) return { P, kind: 'skirt', k: 1 - (-d - P.deck) / 6 }; if (d < 0) return { P, kind: 'deck', k: 1, d };
         const n = dE < P.ramp * 0.6 ? 1 : 0; if (dW < 0.7 && !n) return { P, kind: 'lip', k: 1, d: dW }; return { P, kind: dW > P.w && dE > P.ramp ? 'floor' : 'wall', k: 1, d: dW < dE ? dW : dE, n, u: L[2], v: L[3] }; }
       const L = local(P, x, z), d = L[0]; if (d < -P.deck - 6) continue; if (d < -P.deck) return { P, kind: 'skirt', k: 1 - (-d - P.deck) / 6 }; if (d < 0) return { P, kind: 'deck', k: 1, d }; const n = d < 0.7 ? doorK(P, L[2], L[3], L[1]) : 0; if (d < 0.7 && n < 0.3) return { P, kind: 'lip', k: 1, d }; return { P, kind: d > P.w ? 'floor' : 'wall', k: 1, d, n }; } return null; },
   };

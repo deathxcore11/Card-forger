@@ -1,0 +1,96 @@
+// How a skate place looks (gen/world/places.js): the paint of every 25 cm ground column of its floor, pools, stairs and ledges, and one mesh per place for what stands up out of it:
+// the walls in courses with blind arches, the columns and their lintels, handrails, the gold grind edges, statues, palms, urns, the aqueduct's arcade, the map's structure model.
+// All of it in the place's own frame (u, v, height over the deck), turned into the world by the place's quarter turn, so a box stays a box on the block grid.
+import { MAT, Z_LIP, Z_WALL, Z_FLOOR } from '../gen/world/places.js';
+import { palmClump, kitGeo } from './openDressing.js';
+const mixc = (a, b, t) => { const m = s => Math.round(((a >> s) & 255) * (1 - t) + ((b >> s) & 255) * t); return (m(16) << 16) | (m(8) << 8) | m(0); };
+const dim = (c, k) => ((Math.min(255, Math.round(((c >> 16) & 255) * k)) << 16) | (Math.min(255, Math.round(((c >> 8) & 255) * k)) << 8) | Math.min(255, Math.round((c & 255) * k)));
+const hash = (a, b) => { let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+const fr = (x, m) => { const t = x / m; return t - Math.floor(t); };
+// the desert's stone (owner's palette: warm sandstone and limestone, faded tile in the drained pools, gold on every grind edge)
+export const PAL = {
+  desert: { pave: [0xc8b594, 0xc2ae8c, 0xcdbb9a], joint: 0xb5a17f, pave2: [0xcdb993, 0xc6b18b, 0xd2bf9c], terr: [0xc7b089, 0xc0a881, 0xcdb791], step: [0xd5c39f, 0xc9b692], stone: [0xcfa874, 0xc49c68, 0xd8b480], stoneDk: 0x9a7650, stoneHi: 0xe2c494,
+    ledge: [0x87705a, 0x7b6550], pool: 0xb4d2c8, poolFloor: [0xa7c9c0, 0x9dc1b8], poolLine: 0x86aea4, band: 0x2f7d7c, bandHi: 0x3e9590, chan: [0xc8a473, 0xbf9b69], chanDk: 0x9c7c54, sand: 0xc4a06a, soil: 0x6e5034, gold: 0xe0b24e, goldDk: 0xb88a32,
+    arch: 0x5e4129, archRim: 0xe0c08c, iron: 0x5b4c40, urn: 0xb4643c, urnDk: 0x8c4a2c, statue: [0xdcc09a, 0xcdb08a], fire: 0xff9a3a, fireHi: 0xffd27a },
+};
+let pal = PAL.desert;
+export function setPlacePalette(id) { pal = PAL[id] || PAL.desert; }
+// the colour of one ground column of a place (o: the place's own reading of that point, h its height over the deck)
+const vn = (x, z, S) => { const gx = x / S, gz = z / S, i = Math.floor(gx), j = Math.floor(gz), tx = gx - i, tz = gz - j, sx = tx * tx * (3 - 2 * tx), sz = tz * tz * (3 - 2 * tz), a = hash(i, j), b = hash(i + 1, j), cc = hash(i, j + 1), d = hash(i + 1, j + 1); return (a * (1 - sx) + b * sx) * (1 - sz) + (cc * (1 - sx) + d * sx) * sz; };       // smooth value noise
+export function placePaint(P, x, z, o) {
+  const p = o.part;
+  if (o.h < 0.3 && o.zone !== Z_WALL && o.zone !== Z_FLOOR && o.mat !== MAT.pool && o.mat !== MAT.chan) {       // the desert has blown in over the place's edges: sand lies on the paving in tongues, thickest at the rim, never a hard line
+    const dx = x - P.x, dz = z - P.z, u = dx * P.c + dz * P.s, v = -dx * P.s + dz * P.c, e = Math.min(P.A - Math.abs(u), P.B - Math.abs(v)), n = vn(x, z, 5) * 0.7 + vn(x, z, 1.7) * 0.3, reach = 0.6 + 4.2 * n * n;
+    if (e < reach) return dim(pal.sand, 0.96 + 0.06 * hash(Math.floor(x / 0.75), Math.floor(z / 0.75)) + (e > reach - 0.6 ? 0.05 : 0));
+  }
+  switch (o.mat) {
+    case MAT.pave: case MAT.pave2: case MAT.terr: { const T = o.mat === MAT.pave ? pal.pave : o.mat === MAT.pave2 ? pal.pave2 : pal.terr, S = o.mat === MAT.terr ? 3 : 2, row = Math.floor(z / S), off = o.mat === MAT.pave2 && (row & 1) ? S / 2 : 0;
+      if (fr(x + off, S) < 0.125 || fr(z, S) < 0.125) return pal.joint; return T[(hash(Math.floor((x + off) / S), row) * T.length) | 0]; }       // slabs with a joint between each, a few tones laid at random
+    case MAT.step: return pal.step[o.k & 1];
+    case MAT.stone: { const row = Math.floor((o.h + 40) / 0.6); return pal.stone[(hash(Math.floor((x + (row & 1) * 0.6) / 1.2), Math.floor(z / 1.2) + row * 7) * 3) | 0]; }
+    case MAT.ledge: return pal.ledge[(hash(Math.floor(x / 1.5), Math.floor(z / 1.5)) * 2) | 0];
+    case MAT.pool: { if (o.zone === Z_LIP) return pal.band; const below = p ? p.y0 - o.h : 9; if (o.zone === Z_WALL) return below < 0.55 ? (below < 0.25 ? pal.bandHi : pal.band) : pal.pool;
+      if (fr(x, 2) < 0.125 || fr(z, 2) < 0.125) return pal.poolLine; return pal.poolFloor[(hash(Math.floor(x / 2), Math.floor(z / 2)) * 2) | 0]; }       // a drained bath: a teal tile band under the coping, faded tile walls, a tiled floor
+    case MAT.chan: { if (o.zone === Z_FLOOR) return Math.abs(o.d - o.w) < 0.4 ? pal.chanDk : pal.chan[0]; if (o.zone === Z_WALL && o.w - o.d < 1.2) return pal.chanDk; return pal.chan[(hash(Math.floor(x / 1.2), Math.floor(z / 1.2)) * 2) | 0]; }       // the channel: worn stone, a water stain low on its walls
+    case MAT.sand: return dim(pal.sand, 0.97 + 0.06 * hash(Math.floor(x / 0.75), Math.floor(z / 0.75)));
+    case MAT.soil: return pal.soil;
+  }
+  return pal.pave[0];
+}
+
+// ---- the mesh of what stands up in a place
+export function buildPlaceMesh(P, B) {
+  const c = P.c, s = P.s, W = (u, y, v) => [P.x + u * c - v * s, P.hc + y, P.z + u * s + v * c], N = (nu, ny, nv) => [nu * c - nv * s, ny, nu * s + nv * c];
+  const was = B.plain; B.plain = true;
+  const quad = (a, b, cc, d, n, col) => B.quad(W(...a), W(...b), W(...cc), W(...d), N(...n), col);
+  // an upright box in the place's frame; faces: which sides to draw (bit 1 -u, 2 +u, 4 -v, 8 +v, 16 top)
+  const box = (u0, v0, u1, v1, y0, y1, top, side, faces) => { const f = faces === undefined ? 31 : faces, sd = side === undefined ? dim(top, 0.86) : side;
+    if (f & 16) quad([u0, y1, v0], [u1, y1, v0], [u1, y1, v1], [u0, y1, v1], [0, 1, 0], top);
+    if (f & 1) quad([u0, y0, v0], [u0, y0, v1], [u0, y1, v1], [u0, y1, v0], [-1, 0, 0], sd); if (f & 2) quad([u1, y0, v0], [u1, y0, v1], [u1, y1, v1], [u1, y1, v0], [1, 0, 0], sd);
+    if (f & 4) quad([u0, y0, v0], [u1, y0, v0], [u1, y1, v0], [u0, y1, v0], [0, 0, -1], sd); if (f & 8) quad([u0, y0, v1], [u1, y0, v1], [u1, y1, v1], [u0, y1, v1], [0, 0, 1], sd); };
+  // a face of dressed stone in courses: blocks 1.2 m long and 0.6 m high, every other course set over by half a block, each block its own tone (ax: the face runs along u (0) or v (1); at: its plane; n: its outward side)
+  const coursed = (ax, at, n, a0, a1, y0, y1) => { for (let y = y0, row = 0; y < y1 - 0.01; y += 0.6, row++) { const ya = y, yb = Math.min(y1, y + 0.6), off = (row & 1) * 0.6; for (let a = a0 - off; a < a1 - 0.01; a += 1.2) { const s0 = Math.max(a0, a), s1 = Math.min(a1, a + 1.2), col = dim(pal.stone[(hash(Math.round(a * 10) + 7 * row, Math.round(at * 10)) * 3) | 0], 0.88 + 0.06 * hash(row, Math.round(a * 3)));
+      if (ax === 0) quad([s0, ya, at], [s1, ya, at], [s1, yb, at], [s0, yb, at], [0, 0, n], col); else quad([at, ya, s0], [at, ya, s1], [at, yb, s1], [at, yb, s0], [n, 0, 0], col); } } };
+  // a blind arch on a face: a dark recess (a rectangle under a stepped half round) in a pale ring, set a hair proud of the face
+  const arch = (ax, at, n, a, y0, w, h) => { const e = at + n * 0.03, e2 = at + n * 0.05, r = w / 2, spring = y0 + h - r, put = (s0, s1, ya, yb, col, ee) => (ax === 0 ? quad([s0, ya, ee], [s1, ya, ee], [s1, yb, ee], [s0, yb, ee], [0, 0, n], col) : quad([ee, ya, s0], [ee, ya, s1], [ee, yb, s1], [ee, yb, s0], [n, 0, 0], col));
+    put(a - r - 0.3, a + r + 0.3, y0, spring, pal.archRim, e); for (let k = 0; k < 6; k++) { const t0 = k / 6, t1 = (k + 1) / 6, hw = Math.sqrt(Math.max(0, 1 - t0 * t0)) * r; put(a - hw - 0.3, a + hw + 0.3, spring + t0 * r, spring + t1 * r + 0.3, pal.archRim, e); }
+    put(a - r, a + r, y0, spring, pal.arch, e2); for (let k = 0; k < 6; k++) { const t0 = k / 6, t1 = (k + 1) / 6, hw = Math.sqrt(Math.max(0, 1 - t1 * t1)) * r; put(a - hw, a + hw, spring + t0 * r, spring + t1 * r, pal.arch, e2); } };
+  const wall = (m) => { const { u0, v0, u1, v1, y0, y1 } = m, top = y1 - 0.45;
+    coursed(0, v0, -1, u0, u1, y0 - 0.2, top); coursed(0, v1, 1, u0, u1, y0 - 0.2, top); coursed(1, u0, -1, v0, v1, y0 - 0.2, top); coursed(1, u1, 1, v0, v1, y0 - 0.2, top);
+    box(u0 - 0.15, v0 - 0.15, u1 + 0.15, v1 + 0.15, top, y1, pal.stoneHi, dim(pal.stoneHi, 0.84));       // the cornice, a little proud
+    box(u0 - 0.08, v0 - 0.08, u1 + 0.08, v1 + 0.08, y0 - 0.2, y0 + 0.45, pal.stoneDk, dim(pal.stoneDk, 0.9), 15);       // a dark plinth course at the foot
+    if (m.arches && y1 - y0 > 5) { const long = u1 - u0 >= v1 - v0, L = long ? u1 - u0 : v1 - v0, n = Math.max(1, Math.floor(L / 8)), a0 = long ? u0 : v0;
+      for (let i = 0; i < n; i++) { const a = a0 + (i + 0.5) * L / n; if (long) arch(0, m.face < 0 ? v0 : v1, m.face < 0 ? -1 : 1, a, y0 + 0.45, 3.4, Math.min(4.6, y1 - y0 - 1.6)); else arch(1, m.face < 0 ? u0 : u1, m.face < 0 ? -1 : 1, a, y0 + 0.45, 3.4, Math.min(4.6, y1 - y0 - 1.6)); } } };
+  // a column: a square base, a shaft of drums (a cross of two boxes, so it reads round in blocks), a capital; a broken one ends in a ragged drum
+  const column = (u, v, y, h, broken) => { box(u - 0.95, v - 0.95, u + 0.95, v + 0.95, y - 0.2, y + 0.45, pal.stoneHi); const top = broken ? y + h : y + h - 0.55;
+    for (let d = y + 0.45, i = 0; d < top - 0.01; d += 1.1, i++) { const e = Math.min(top, d + 1.1), col = pal.stone[i % 3]; box(u - 0.7, v - 0.5, u + 0.7, v + 0.5, d, e, col, dim(col, 0.85)); box(u - 0.5, v - 0.7, u + 0.5, v + 0.7, d, e, col, dim(col, 0.8)); }
+    if (!broken) { box(u - 1.0, v - 1.0, u + 1.0, v + 1.0, top, top + 0.55, pal.stoneHi); box(u - 0.8, v - 0.8, u + 0.8, v + 0.8, top - 0.15, top, pal.stone[2]); }
+    else { box(u - 0.35, v - 0.5, u + 0.4, v + 0.2, top, top + 0.45, pal.stone[1]); box(u - 0.6, v - 0.1, u - 0.1, v + 0.6, top, top + 0.25, pal.stone[0]); } };
+  const edge = (a, b) => { const du = b[0] - a[0], dv = b[2] - a[2], L = Math.sqrt(du * du + dv * dv) || 1, pu = -dv / L * 0.09, pv = du / L * 0.09; quad([a[0] - pu, a[1] + 0.025, a[2] - pv], [b[0] - pu, b[1] + 0.025, b[2] - pv], [b[0] + pu, b[1] + 0.025, b[2] + pv], [a[0] + pu, a[1] + 0.025, a[2] + pv], [0, 1, 0], pal.gold); };       // the gold strip on every grind line (the game's sign for a rail)
+  const bar = (a, b, w, hgt, top, side) => { const du = b[0] - a[0], dv = b[2] - a[2], L = Math.sqrt(du * du + dv * dv) || 1, pu = -dv / L * w, pv = du / L * w, A = [a[0] - pu, a[2] - pv], Bq = [b[0] - pu, b[2] - pv], C = [b[0] + pu, b[2] + pv], D = [a[0] + pu, a[2] + pv];
+    quad([A[0], a[1], A[1]], [Bq[0], b[1], Bq[1]], [C[0], b[1], C[1]], [D[0], a[1], D[1]], [0, 1, 0], top); quad([A[0], a[1] - hgt, A[1]], [Bq[0], b[1] - hgt, Bq[1]], [Bq[0], b[1], Bq[1]], [A[0], a[1], A[1]], [-pu, 0, -pv], side); quad([D[0], a[1] - hgt, D[1]], [C[0], b[1] - hgt, C[1]], [C[0], b[1], C[1]], [D[0], a[1], D[1]], [pu, 0, pv], side); };
+  const hand = (m) => { const a = m.a, b = m.b, du = b[0] - a[0], dv = b[2] - a[2], L = Math.sqrt(du * du + dv * dv), n = Math.max(2, Math.round(L / 1.6)); bar(a, b, 0.09, 0.14, pal.gold, pal.iron);       // a handrail: a gold-topped rail on iron posts down the stairs
+    for (let i = 0; i <= n; i++) { const t = i / n, pu = a[0] + du * t, pv = a[2] + dv * t, ty = a[1] + (b[1] - a[1]) * t, fy = m.foot[0] + (m.foot[1] - m.foot[0]) * t; box(pu - 0.07, pv - 0.07, pu + 0.07, pv + 0.07, fy - 0.35, ty - 0.12, pal.iron); } };
+  const statue = (u, v, y, face) => { const st = pal.statue, f = face & 1 ? [0, 1] : [1, 0];       // a duelist in stone holding a card up: legs and robe, body, head, one arm raised with a gold-edged card
+    box(u - 0.6, v - 0.45, u + 0.6, v + 0.45, y, y + 1.6, st[0], st[1]); box(u - 0.5, v - 0.38, u + 0.5, v + 0.38, y + 1.6, y + 2.6, st[0], st[1]); box(u - 0.27, v - 0.27, u + 0.27, v + 0.27, y + 2.6, y + 3.15, st[0], st[1]);
+    box(u + 0.45 * f[0] - 0.15, v + 0.45 * f[1] - 0.15, u + 0.45 * f[0] + 0.15, v + 0.45 * f[1] + 0.15, y + 2.1, y + 3.5, st[1]); box(u + 0.45 * f[0] - 0.3, v + 0.45 * f[1] - 0.3, u + 0.45 * f[0] + 0.3, v + 0.45 * f[1] + 0.3, y + 3.5, y + 4.2, pal.gold, pal.goldDk); box(u - 0.62 * f[0] - 0.14, v - 0.62 * f[1] - 0.14, u - 0.62 * f[0] + 0.14, v - 0.62 * f[1] + 0.14, y + 1.4, y + 2.5, st[1]); };
+  for (const m of P.mesh) switch (m.k) {
+    case 'wall': wall(m); break;
+    case 'col': column(m.u, m.v, m.y, m.h, m.broken); break;
+    case 'lintel': box(m.u0, m.v - 0.8, m.u1, m.v + 0.8, m.y, m.y + 0.8, pal.stoneHi, pal.stone[1]); break;
+    case 'drum': { const col = pal.stone[0]; box(m.u - 1, m.v - 0.45, m.u + 1, m.v + 0.45, m.y - 0.1, m.y + 0.9, col, dim(col, 0.85)); box(m.u - 1, m.v - 0.32, m.u + 1, m.v + 0.32, m.y - 0.1, m.y + 0.95, col); break; }       // a fallen drum lying on its side
+    case 'urn': { box(m.u - 0.3, m.v - 0.3, m.u + 0.3, m.v + 0.3, m.y, m.y + 0.2, pal.urnDk); box(m.u - 0.42, m.v - 0.42, m.u + 0.42, m.v + 0.42, m.y + 0.2, m.y + 1.0, pal.urn, pal.urnDk); box(m.u - 0.2, m.v - 0.2, m.u + 0.2, m.v + 0.2, m.y + 1.0, m.y + 1.35, pal.urn); box(m.u - 0.3, m.v - 0.3, m.u + 0.3, m.v + 0.3, m.y + 1.35, m.y + 1.5, pal.urnDk); break; }
+    case 'edge': edge(m.a, m.b); break;
+    case 'hand': hand(m); break;
+    case 'palm': { const w = W(m.u, m.y, m.v); B.plain = was; palmClump(B, w[0], w[1], w[2], m.s || 1, false, Math.floor(w[0] * 131 + w[2] * 71)); B.plain = true; break; }
+    case 'statue': statue(m.u, m.v, m.y, m.face); break;
+    case 'pier': { coursed(0, m.v - 1, -1, m.u - 1, m.u + 1, m.y - 0.2, m.h); coursed(0, m.v + 1, 1, m.u - 1, m.u + 1, m.y - 0.2, m.h); coursed(1, m.u - 1, -1, m.v - 1, m.v + 1, m.y - 0.2, m.h); coursed(1, m.u + 1, 1, m.v - 1, m.v + 1, m.y - 0.2, m.h); box(m.u - 1, m.v - 1, m.u + 1, m.v + 1, m.h - 0.02, m.h, pal.stoneHi, pal.stoneHi, 16); break; }
+    case 'obelisk': { box(m.u - 1.2, m.v - 1.2, m.u + 1.2, m.v + 1.2, m.y - 0.2, m.y + 0.8, pal.stoneDk); for (let i = 0; i < 6; i++) { const w0 = 0.95 - i * 0.07, y0 = m.y + 0.8 + i * (m.h - 2) / 6; box(m.u - w0, m.v - w0, m.u + w0, m.v + w0, y0, y0 + (m.h - 2) / 6, pal.stone[i % 2 ? 0 : 2]); } box(m.u - 0.5, m.v - 0.5, m.u + 0.5, m.v + 0.5, m.y + m.h - 1.2, m.y + m.h, pal.gold, pal.goldDk); break; }
+    case 'brazier': { box(m.u - 0.5, m.v - 0.5, m.u + 0.5, m.v + 0.5, m.y, m.y + 1.4, pal.stoneDk); box(m.u - 0.85, m.v - 0.85, m.u + 0.85, m.v + 0.85, m.y + 1.4, m.y + 1.9, pal.goldDk, pal.iron); box(m.u - 0.5, m.v - 0.5, m.u + 0.5, m.v + 0.5, m.y + 1.9, m.y + 2.3, pal.fire, pal.fire); box(m.u - 0.25, m.v - 0.25, m.u + 0.25, m.v + 0.25, m.y + 2.3, m.y + 2.7, pal.fireHi, pal.fireHi); break; }
+    case 'aqueduct': { const F = m.F, Fa = a => { if (a <= F[0][0]) return F[0][1]; for (let i = 1; i < F.length; i++) if (a <= F[i][0]) return F[i - 1][1] + (F[i][1] - F[i - 1][1]) * (a - F[i - 1][0]) / (F[i][0] - F[i - 1][0]); return F[F.length - 1][1]; };       // the arcade on both outer faces: a pier every 6 m, a blind arch between, sand drifted into each arch's foot; a string course under the parapet
+      for (const sd of [-1, 1]) { const at = m.c + sd * (m.B + m.wall); for (let a = m.a0 + 3; a + 3 <= m.a1; a += 6) { const L = Math.min(Fa(a - 3), Fa(a + 3)) + m.D; if (L < 4.6) continue; arch(0, at, sd, a, 1.0, 3.6, Math.min(5.2, L - 1.4) - 1.0); }
+        for (let a = m.a0; a < m.a1; a += 3) { const L0 = Fa(a) + m.D, L1 = Fa(Math.min(m.a1, a + 3)) + m.D, y0 = Math.min(L0, L1) - 1.0; if (y0 < 1.5) continue; quad([a, y0, at + sd * 0.06], [a + 3, y0, at + sd * 0.06], [a + 3, y0 + 0.3, at + sd * 0.06], [a, y0 + 0.3, at + sd * 0.06], [0, 0, sd], pal.stoneHi); } } break; }
+    case 'kit': { const g = kitGeo(m.id); if (!g) break; const kr = m.kr & 3, KC = [1, 0, -1, 0][kr], KS = [0, 1, 0, -1][kr], cosF = KC * c - KS * s, sinF = -KS * c - KC * s, w = W(m.u, m.y, m.v); B.plain = was; B.addModel(g, w[0], w[1] - 0.25, w[2], Math.atan2(sinF, cosF), 1); B.plain = true; break; }
+  }
+  B.plain = was;
+}

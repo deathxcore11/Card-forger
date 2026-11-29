@@ -6,6 +6,7 @@
 import { Builder } from './mapMesh.js';
 import { BLOCKS, blockMerged } from './models.js';
 import { groundLit } from './engine.js';
+import { MOUNTAIN_FACE } from '../data/skyVibe.js';
 const T = window.THREE;
 // the haze on the far range: the whole height of it reads as one solid hazed shape (never thinning to the sky at its foot), a little paler low down where the air is thicker
 function farHaze(mat, base, glow) {
@@ -61,11 +62,34 @@ export function buildHorizon(map, colour, baseY, seed, theme) {
     const mat = new T.MeshLambertMaterial({ vertexColors: true }); groundLit(mat, 1); farHaze(mat, baseY - 10); const a0 = rnd() * Math.PI * 2, n = kinds.length, sz = new T.Vector3();
     for (let k = 0; k < n; k++) {
       const t = a0 + k * (Math.PI * 2 / n) + (rnd() - 0.5) * 0.4, rr = R0 + 420 + rnd() * 300, x = Math.cos(t) * rr, z = Math.sin(t) * rr, geo = blockMerged(BLOCKS[kinds[k]]).clone(); geo.computeBoundingBox();
-      const bb = geo.boundingBox; bb.getSize(sz); const h = 220 + rnd() * 100, sc = h / Math.max(1, sz.y), ai = Math.round(t / (Math.PI * 2) * NA), ri = Math.round((rr - R0) / DEPTH * NR); let lo = 1e9; for (let da = -2; da <= 2; da++) for (let dr = -1; dr <= 1; dr++) lo = Math.min(lo, at(ai + da, ri + dr));
-      const o = new T.Mesh(geo, mat); o.scale.setScalar(sc); o.position.set(x, lo - bb.min.y * sc - h * 0.25, z); o.rotation.y = Math.atan2(-x, -z); o.frustumCulled = false; group.add(o);       // faces the middle; nearly a fifth of it in the rock
+      const bb = geo.boundingBox; bb.getSize(sz); const h = 220 + rnd() * 100, sc = h / Math.max(1, sz.y), ai = Math.round(t / (Math.PI * 2) * NA), ri = Math.round((rr - R0) / DEPTH * NR); let lo = 1e9; void ai; void ri;
+      { const yw = Math.atan2(-x, -z), cy = Math.cos(yw), sy = Math.sin(yw); for (let i = 0; i <= 6; i++) for (let j = 0; j <= 6; j++) { const lx = (bb.min.x + (bb.max.x - bb.min.x) * i / 6) * sc, lz = (bb.min.z + (bb.max.z - bb.min.z) * j / 6) * sc, wx = x + lx * cy + lz * sy, wz = z - lx * sy + lz * cy, ta = Math.atan2(wz, wx), ra = Math.hypot(wx, wz); lo = Math.min(lo, at(Math.round(((ta / (Math.PI * 2)) % 1 + 1) % 1 * NA), Math.floor((ra - R0) / DEPTH * NR)), at(Math.round(((ta / (Math.PI * 2)) % 1 + 1) % 1 * NA), Math.ceil((ra - R0) / DEPTH * NR))); } }       // the lowest ground under the whole of its footprint (every leg and corner, not just its middle), so no part of it stands over a valley in the air
+      const o = new T.Mesh(geo, mat); o.scale.setScalar(sc); o.position.set(x, lo - bb.min.y * sc - h * 0.3, z); o.rotation.y = Math.atan2(-x, -z); o.frustumCulled = false; group.add(o);       // faces the middle; nearly a fifth of it in the rock
       list.push({ kind: kinds[k], deg: Math.round(((t % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) * 57.3), h: Math.round(h) });
     }
   }
+  // the great face carved into the front range, between two landmarks, looking at the middle of the map (data/skyVibe.js MOUNTAIN_FACE): a crowned head of stacked blocks, deep sockets, lit eyes after sundown
+  const FC = theme && MOUNTAIN_FACE[theme.id];
+  if (FC) { let s4 = (seed >>> 0) ^ 0x51ed270b; const rf = () => ((s4 = (Math.imul(s4, 1664525) + 1013904223) >>> 0) / 4294967296); const n0 = Math.max(1, list.length), t = (list.length ? list[0].deg / 57.3 : rf() * Math.PI * 2) + Math.PI / n0 + (rf() - 0.5) * 0.2;
+    const S = FC.h / 27, rr = R0 + 230, fx = -Math.cos(t), fz = -Math.sin(t), rx = -fz, rz = fx, cx = Math.cos(t) * rr, cz = Math.sin(t) * rr, Bf = new Builder(), Be = new Builder(), [lit, mid, dark] = FC.stone;
+    let lo = 1e9; for (let i = -10; i <= 10; i += 2) for (let j = -6; j <= 2; j += 2) { const wx = cx + (rx * i - fx * j) * S, wz = cz + (rz * i - fz * j) * S, ta = Math.atan2(wz, wx), ra = Math.hypot(wx, wz); lo = Math.min(lo, at(Math.round(((ta / (Math.PI * 2)) % 1 + 1) % 1 * NA), Math.round((ra - R0) / DEPTH * NR))); }
+    const y0 = lo - 2 * S, Wp = (u, y, w) => [cx + (rx * u + fx * w) * S, y0 + y * S, cz + (rz * u + fz * w) * S];
+    const box = (B, u0, u1, y1a, y1b, w0, w1, col) => { const c = [Wp(u0, y1a, w0), Wp(u1, y1a, w0), Wp(u1, y1a, w1), Wp(u0, y1a, w1), Wp(u0, y1b, w0), Wp(u1, y1b, w0), Wp(u1, y1b, w1), Wp(u0, y1b, w1)], F = [fx, 0, fz], Rr = [rx, 0, rz];
+      B.quad(c[4], c[5], c[6], c[7], [0, 1, 0], col); B.quad(c[3], c[2], c[6], c[7], F, col); B.quad(c[0], c[3], c[7], c[4], [-Rr[0], 0, -Rr[2]], col); B.quad(c[1], c[2], c[6], c[5], Rr, col); B.quad(c[0], c[1], c[5], c[4], [-F[0], 0, -F[2]], col); };
+    const sh = (k) => { const a = (lit >> 16 & 255) * k, b = (lit >> 8 & 255) * k, c = (lit & 255) * k; return (Math.min(255, a | 0) << 16) | (Math.min(255, b | 0) << 8) | Math.min(255, c | 0); };
+    box(Bf, -10, 10, -2, 22, -8, 0, mid);       // the head cut back into the rock
+    for (let k = 0; k < 6; k++) box(Bf, -9.5 + k * 0.3, 9.5 - k * 0.3, 15 + k * 1.1, 16.1 + k * 1.1, 0, 0.9 - k * 0.1, k & 1 ? sh(0.95) : lit);       // the forehead in courses
+    box(Bf, -8.5, 8.5, 13.6, 15, 0, 2.2, sh(1.02));       // the brow ridge
+    for (const sd of [-1, 1]) { box(Bf, sd < 0 ? -7 : 1.6, sd < 0 ? -1.6 : 7, 10.6, 13.6, 0, 0.35, dark); box(Bf, sd < 0 ? -8.5 : 6.5, sd < 0 ? -6.5 : 8.5, 4.5, 11, 0, 1.4, sh(0.9)); box(Bf, sd < 0 ? -6.5 : 3.6, sd < 0 ? -3.6 : 6.5, 5.6, 9.4, 0, 1.0, sh(0.96));       // the sockets, the cheekbones
+      box(Be, sd < 0 ? -5.6 : 2.6, sd < 0 ? -2.6 : 5.6, 11.4, 12.7, 0.3, 0.6, FC.eye); }       // the eyes
+    box(Bf, -1.4, 1.4, 6, 13.6, 0, 2.2, lit); box(Bf, -2.2, 2.2, 5.2, 7, 0, 3.2, sh(0.94));       // the nose
+    box(Bf, -5, 5, 4.4, 5.2, 0, 1.6, sh(0.92)); box(Bf, -4.2, 4.2, 3.2, 4.4, 0, 0.3, dark); box(Bf, -5.5, 5.5, 2.2, 3.2, 0, 1.4, sh(0.88));       // the lips and the mouth
+    if (FC.beard) for (let k = 0; k < 5; k++) box(Bf, -5 + k * 0.6, 5 - k * 0.6, -2 - k * 1.6, 2.4 - k * 1.6, 0, 1.5 - k * 0.15, k & 1 ? mid : sh(0.9));       // the beard in carved bands, its foot in the foothills
+    for (let k = 0; k < (FC.crown || 0); k++) { const u = -8 + k * 16 / Math.max(1, FC.crown - 1), hh = k === (FC.crown >> 1) ? 9 : 6; for (let j = 0; j < 4; j++) box(Bf, u - 1.6 + j * 0.35, u + 1.6 - j * 0.35, 22 + j * hh / 4, 22 + (j + 1) * hh / 4, -2.5, 0.2 - j * 0.2, j & 1 ? mid : lit); }       // the crown's spikes
+    box(Bf, -10.5, 10.5, 21, 23, -3, 0.8, sh(0.85));       // the crown's band
+    const fm = new T.MeshLambertMaterial({ vertexColors: true }); groundLit(fm, 1); farHaze(fm, baseY - 10); const face = new T.Mesh(Bf.mesh(false).geometry, fm); face.frustumCulled = false; group.add(face);
+    const lit2 = night || dusk; const em = new T.MeshBasicMaterial({ vertexColors: true, fog: false }); const eyes = new T.Mesh(Be.mesh(false).geometry, lit2 ? em : fm); eyes.frustumCulled = false; group.add(eyes);
+    list.push({ kind: 'face', deg: Math.round(((t % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) * 57.3), h: FC.h }); }
   group.userData.list = list; group.userData.follow = cam => { group.position.x = cam.x; group.position.z = cam.z; const still = document.body.classList.contains('rm'); if (!still) { FT.value = performance.now() / 1000; if (group.userData.mist) group.userData.mist.offset.x = FT.value * 0.0016; }       /* (reduce motion: the falls, the glow and the mist hold still) */ const q = map.edgeQ ? map.edgeQ(cam.x, cam.z) : -1e9, t = Math.max(0, Math.min(1, (q + 4200) / 800)), k = t * t * (3 - 2 * t); group.position.y = -700 * k; group.visible = k < 1; };       // within about 4 km of the real ring (drawn by view/openMesh.js) the horizon range sinks away below the land, so near the edge only the real mountains stand
   return group;
 }

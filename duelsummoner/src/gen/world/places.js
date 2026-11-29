@@ -1,0 +1,238 @@
+// Skate places (owner, 29 Nov 2026, with three skating clips: "look at skating environments and how the skater reacts and uses its environments ... clever for each map so it's not
+// a bunch of AI slop around the map, mixed, matched and random"). A place is one built spot 90 to 130 m across, a building of the map's own stone whose parts are the skate pieces:
+// a drained pool with a shallow and a deep end, an aqueduct's channel, stairs with handrails, ledges, sand banks against walls, quarter pipes at a wall's foot, terraces and their drops.
+// Lines run piece to piece and read from the way in. Plan: Library doc "Duel Summoner skate places, map by map".
+// Every place is laid square to the world (turned by whole quarter turns, its middle on a whole metre), so its straight edges fall on the block look's 25 cm columns and the sim's
+// 1 m cells: stairs, ledges and walls stay crisp in the blocks, and the card meets them where they are drawn.
+// Heights come in three modes: BASE is the smooth shape the 2 m ground lattice and the far ground carry (no ledges, walls or columns), SIM is the exact shape of every 1 m cell
+// (walls and columns solid, stairs a ramp), VIEW is the exact shape of every 25 cm column (stairs stepped; walls, columns and the kit model are meshes drawn over it).
+// Pure from (seed, cell). No Math.sin or cos (cosA and sinA are the sim's own series); Math.sqrt is exact on every machine.
+import { sstep, cosA, sinA } from '../open/terrain.js';
+
+export const LIP_C = 0.4694716, LIP_S = 0.8829476;       // cos and sin of 62 degrees: every transition (a pool wall, the channel, a quarter) is one arc from its floor up to a 62 degree lip, as the bowls were
+const TAU = 6.283185307179586, R4 = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+const T_FLAT = 1, T_DISC = 2, T_STAIRS = 3, T_BANK = 4, T_QUARTER = 5, T_POOL = 6, T_CHAN = 7, T_LEDGE = 8, T_WALL = 9, T_RING = 10, T_DRIFT = 11, T_KIT = 12;
+export const Z_DECK = 0, Z_LIP = 1, Z_WALL = 2, Z_FLOOR = 3, MODE_BASE = 0, MODE_SIM = 1, MODE_VIEW = 2;
+export const KINDS = ['deck', 'lip', 'wall', 'floor'];
+// what a column of a place is made of (the view paints each by the map's palette)
+export const MAT = { pave: 1, pave2: 2, step: 3, stone: 4, ledge: 5, pool: 6, chan: 7, sand: 8, soil: 9, terr: 10 };
+// the places each map builds (owner's plan doc): the desert's three first
+export const PLACE_SETS = { dunes: ['baths', 'aqueduct', 'temple'] };
+export const PLACE_NAMES = { baths: 'The Drained Baths', aqueduct: 'The Aqueduct Run', temple: 'The Temple Steps' };
+const smax = (a, b, k) => { const h = Math.max(0, Math.min(1, 0.5 + 0.5 * (a - b) / k)); return b + (a - b) * h + k * h * (1 - h); };       // a smooth union of pool lobes: no sharp inside corner where two circles meet
+
+// ---- the piece kit: every part is laid in the place's own frame (u along, v across, heights over the deck)
+function kitOf() {
+  const parts = [], mesh = [], rails = [], solids = [], lines = [];
+  const R = (t, u0, v0, u1, v1, o) => { const p = Object.assign({ t, u0: Math.min(u0, u1), v0: Math.min(v0, v1), u1: Math.max(u0, u1), v1: Math.max(v0, v1) }, o); parts.push(p); return p; };
+  const K = {
+    parts, mesh, rails, solids, lines,
+    flat: (u0, v0, u1, v1, y, mat) => R(T_FLAT, u0, v0, u1, v1, { y, mat: mat || MAT.pave }),
+    disc: (cu, cv, r, y, mat) => R(T_DISC, cu - r, cv - r, cu + r, cv + r, { cu, cv, r2: r * r, y, mat: mat || MAT.pave }),
+    // stairs: ax 0 runs along u, 1 along v; dir +1 climbs toward +ax. n steps from y0 to y1 (each riser a whole number of 6 cm blocks)
+    stairs: (u0, v0, u1, v1, ax, dir, y0, y1, n) => R(T_STAIRS, u0, v0, u1, v1, { ax, dir, y0, y1, n, rise: (y1 - y0) / n, mat: MAT.step }),
+    // a bank: a straight slope; taper (m) rounds its two ends down to y0 (a sand drift); add: it only ever raises the ground (a cheek wall on a stair)
+    bank: (u0, v0, u1, v1, ax, dir, y0, y1, o) => R(T_BANK, u0, v0, u1, v1, Object.assign({ ax, dir, y0, y1, taper: 0, add: false, mat: MAT.stone }, o)),
+    // a quarter pipe: one arc from y0 rising toward +ax (dir) to a 62 degree lip H higher; its run along the axis is fixed by H
+    quarter: (u0, v0, u1, v1, ax, dir, y0, H) => { const Rr = H / (1 - LIP_C), w = Rr * LIP_S, lo = ax === 0 ? (dir > 0 ? u0 : u1 - w) : (dir > 0 ? v0 : v1 - w); return ax === 0 ? R(T_QUARTER, lo, v0, lo + w, v1, { ax, dir, y0, H, R: Rr, w, mat: MAT.stone }) : R(T_QUARTER, u0, lo, u1, lo + w, { ax, dir, y0, H, R: Rr, w, mat: MAT.stone }); },
+    // a pool: lobes [cu, cv, r] in a smooth union, its lip at y0, ds deep at the shallow point and dd at the deep point
+    pool: (C, y0, ds, dd, a, b, k) => { let u0 = 1e9, v0 = 1e9, u1 = -1e9, v1 = -1e9; for (const c of C) { u0 = Math.min(u0, c[0] - c[2]); v0 = Math.min(v0, c[1] - c[2]); u1 = Math.max(u1, c[0] + c[2]); v1 = Math.max(v1, c[1] + c[2]); }
+      const du = b[0] - a[0], dv = b[1] - a[1]; return R(T_POOL, u0, v0, u1, v1, { C, y0, ds, dd, au: a[0], av: a[1], du, dv, il2: 1 / Math.max(1e-6, du * du + dv * dv), k: k || 3.5, mat: MAT.pool }); },
+    // a channel (an aqueduct): along ax from a0 to a1, centred on c across, B from the middle to each lip, wall thick, D deep; F: [[a, floor], ...]; notch: a gap in one wall {s, a0, a1}
+    chan: (ax, a0, a1, c, B, wall, D, F, notch) => { const Rr = D / (1 - LIP_C), w = Rr * LIP_S; return ax === 0 ? R(T_CHAN, a0, c - B - wall, a1, c + B + wall, { ax, a0, a1, c, B, wall, D, Ra: Rr, w, F, notch: notch || null, mat: MAT.chan, matTop: MAT.stone }) : R(T_CHAN, c - B - wall, a0, c + B + wall, a1, { ax, a0, a1, c, B, wall, D, Ra: Rr, w, F, notch: notch || null, mat: MAT.chan, matTop: MAT.stone }); },
+    ledge: (u0, v0, u1, v1, y, mat) => R(T_LEDGE, u0, v0, u1, v1, { y, mat: mat || MAT.ledge }),
+    wall: (u0, v0, u1, v1, y) => R(T_WALL, u0, v0, u1, v1, { y, mat: MAT.stone }),
+    ring: (cu, cv, ri, ro, y, box) => { const b = box || [cu - ro, cv - ro, cu + ro, cv + ro]; return R(T_RING, b[0], b[1], b[2], b[3], { cu, cv, ri2: ri * ri, ro2: ro * ro, y, mat: MAT.stone }); },
+    drift: (cu, cv, ru, rv, y0, H) => R(T_DRIFT, cu - ru, cv - rv, cu + ru, cv + rv, { cu, cv, ru, rv, y0, H, mat: MAT.sand }),
+    kit: (id, sh, cu, cv, kr, y) => { const [kc, ks] = R4[kr & 3], u0 = cu + Math.min(...[[sh.x0, sh.z0], [sh.x0 + sh.w, sh.z0], [sh.x0, sh.z0 + sh.d], [sh.x0 + sh.w, sh.z0 + sh.d]].map(([px, pz]) => px * kc - pz * ks)), u1 = cu + Math.max(...[[sh.x0, sh.z0], [sh.x0 + sh.w, sh.z0], [sh.x0, sh.z0 + sh.d], [sh.x0 + sh.w, sh.z0 + sh.d]].map(([px, pz]) => px * kc - pz * ks)),
+      v0 = cv + Math.min(...[[sh.x0, sh.z0], [sh.x0 + sh.w, sh.z0], [sh.x0, sh.z0 + sh.d], [sh.x0 + sh.w, sh.z0 + sh.d]].map(([px, pz]) => px * ks + pz * kc)), v1 = cv + Math.max(...[[sh.x0, sh.z0], [sh.x0 + sh.w, sh.z0], [sh.x0, sh.z0 + sh.d], [sh.x0 + sh.w, sh.z0 + sh.d]].map(([px, pz]) => px * ks + pz * kc));
+      mesh.push({ k: 'kit', id, u: cu, v: cv, kr, y }); return R(T_KIT, u0, v0, u1, v1, { id, sh, cu, cv, kc, ks, y }); },
+    // grind lines in the place's frame: [u, y, v] to [u, y, v]
+    rail: (a, b, type) => rails.push({ a, b, type: type || 'rail' }),
+    solid: (u, v, y, r, h) => solids.push({ u, v, y, r, h }),
+    m: o => mesh.push(o),
+  };
+  return K;
+}
+const along = (p, u, v) => (p.ax === 0 ? (p.dir > 0 ? (u - p.u0) / (p.u1 - p.u0) : (p.u1 - u) / (p.u1 - p.u0)) : (p.dir > 0 ? (v - p.v0) / (p.v1 - p.v0) : (p.v1 - v) / (p.v1 - p.v0)));
+const across = (p, u, v) => (p.ax === 0 ? Math.min(v - p.v0, p.v1 - v) : Math.min(u - p.u0, p.u1 - u));
+const chanF = (F, a) => { if (a <= F[0][0]) return F[0][1]; for (let i = 1; i < F.length; i++) if (a <= F[i][0]) { const t = (a - F[i - 1][0]) / (F[i][0] - F[i - 1][0]); return F[i - 1][1] + (F[i][1] - F[i - 1][1]) * t; } return F[F.length - 1][1]; };
+export const poolDepthAt = (p, u, v) => { let sd = -1e9; for (const C of p.C) { const du = u - C[0], dv = v - C[1]; sd = smax(sd, C[2] - Math.sqrt(du * du + dv * dv), p.k); } return sd; };
+// a kit model's own shape (src/data/shapes) under the card: the same grid and blend the world's structures use
+const shGrid = sh => { if (sh.g) return sh.g; const bin = typeof atob === 'function' ? Uint8Array.from(atob(sh.rle), c => c.charCodeAt(0)) : Uint8Array.from(Buffer.from(sh.rle, 'base64')), g = new Float32Array(sh.w * sh.d); let o = 0; for (let i = 0; i < bin.length; i += 2) { const v = bin[i + 1] / 4; for (let n = bin[i]; n > 0; n--) g[o++] = v; } return (sh.g = g); };
+const shCell = (sh, G, i, j) => (i < 0 || j < 0 || i >= sh.w || j >= sh.d ? 0 : G[j * sh.w + i]);
+function kitH(p, u, v) {
+  const du = u - p.cu, dv = v - p.cv, px = du * p.kc + dv * p.ks, pz = -du * p.ks + dv * p.kc, sh = p.sh, lx = px - sh.x0 - 0.5, lz = pz - sh.z0 - 0.5, i = Math.floor(lx), j = Math.floor(lz), G = shGrid(sh);
+  const a = shCell(sh, G, i, j), b = shCell(sh, G, i + 1, j), c = shCell(sh, G, i, j + 1), d = shCell(sh, G, i + 1, j + 1), lo = Math.min(a, b, c, d), hi = Math.max(a, b, c, d); if (hi === 0) return -1e9;
+  const fu = lx - i, fv = lz - j, h = hi - lo > 1.6 ? shCell(sh, G, fu < 0.5 ? i : i + 1, fv < 0.5 ? j : j + 1) : (a * (1 - fu) + b * fu) * (1 - fv) + (c * (1 - fu) + d * fu) * fv; return h > 0 ? p.y - 0.25 + h : -1e9;
+}
+
+// ---- one point of a place, in its own frame: the height over the deck and what it is
+const OUT = { h: 0, mat: 0, zone: 0, d: 0, w: 0, part: null, k: 0 };
+export function evalLocal(P, u, v, mode) {
+  let h = 0, mat = MAT.pave, zone = Z_DECK, d = 0, w = 0, part = null, k = 0;
+  const bi = Math.floor((u + P.A + 1) / 8), bj = Math.floor((v + P.B + 1) / 8);
+  if (bi >= 0 && bj >= 0 && bi < P.nbu && bj < P.nbv) { const L = P.bins[bj * P.nbu + bi];
+    for (let n = 0; n < L.length; n++) { const p = P.parts[L[n]]; if (u < p.u0 || u > p.u1 || v < p.v0 || v > p.v1) continue;
+      switch (p.t) {
+        case T_FLAT: h = p.y; mat = p.mat; zone = Z_DECK; part = p; break;
+        case T_DISC: { const du = u - p.cu, dv = v - p.cv; if (du * du + dv * dv < p.r2) { h = p.y; mat = p.mat; zone = Z_DECK; part = p; } break; }
+        case T_STAIRS: { const f = along(p, u, v); if (mode === MODE_VIEW) { const s = Math.min(p.n - 1, Math.floor(f * p.n)); h = p.y0 + (s + 1) * p.rise; k = s; } else h = p.y0 + f * (p.y1 - p.y0); mat = p.mat; zone = Z_DECK; part = p; break; }       // the sim rides the line of the nosings, the view draws the steps
+        case T_BANK: { const f = along(p, u, v); let y = p.y0 + f * (p.y1 - p.y0); if (p.taper) { const e = across(p, u, v); if (e < p.taper) y = p.y0 + (y - p.y0) * sstep(0, p.taper, e); } if (!p.add || y > h) { h = y; mat = p.mat; zone = Z_DECK; part = p; } break; }
+        case T_QUARTER: { const s = Math.max(0, Math.min(p.w, along(p, u, v) * p.w)); h = p.y0 + p.R - Math.sqrt(p.R * p.R - s * s); mat = p.mat; d = p.w - s; w = p.w; zone = d < 0.7 ? Z_LIP : Z_WALL; part = p; break; }
+        case T_POOL: { let sd = -1e9; for (const C of p.C) { const du = u - C[0], dv = v - C[1]; sd = smax(sd, C[2] - Math.sqrt(du * du + dv * dv), p.k); } if (sd <= 0) break;
+          let t = ((u - p.au) * p.du + (v - p.av) * p.dv) * p.il2; t = t < 0 ? 0 : t > 1 ? 1 : t; t = t * t * (3 - 2 * t);
+          const D = p.ds + (p.dd - p.ds) * t, Ra = D / (1 - LIP_C), ww = Ra * LIP_S, q = ww - sd, y = q <= 0 ? p.y0 - D : p.y0 - D + Ra - Math.sqrt(Ra * Ra - q * q);
+          if (y < h) { h = y; mat = p.mat; d = sd; w = ww; zone = sd < 0.7 ? Z_LIP : sd < ww ? Z_WALL : Z_FLOOR; part = p; } break; }       // a hip: where two pools cross, the lower wall wins, so a ridge stands between them below the deck
+        case T_CHAN: { const a = p.ax === 0 ? u : v, x = (p.ax === 0 ? v : u) - p.c, ax2 = x < 0 ? -x : x, F = chanF(p.F, a), N = p.notch;
+          if (N && (x < 0 ? -1 : 1) === N.s && a > N.a0 && a < N.a1 && ax2 > p.B - p.w) { h = F; mat = p.mat; zone = Z_DECK; d = -1; part = p; break; }       // the spillway: the floor runs straight out through the gap in the wall
+          if (ax2 <= p.B) { const t = p.B - ax2, q = p.w - t; h = q <= 0 ? F : F + p.Ra - Math.sqrt(p.Ra * p.Ra - q * q); mat = p.mat; d = t; w = p.w; zone = t < 0.7 ? Z_LIP : t < p.w ? Z_WALL : Z_FLOOR; part = p; }
+          else { h = F + p.D; mat = p.matTop; zone = Z_DECK; d = -1; part = p; } break; }
+        case T_LEDGE: if (mode !== MODE_BASE && p.y > h) { h = p.y; mat = p.mat; zone = Z_DECK; part = p; } break;
+        case T_WALL: if (mode === MODE_SIM && p.y > h) { h = p.y; mat = p.mat; zone = Z_DECK; part = p; } break;
+        case T_RING: if (mode !== MODE_BASE) { const du = u - p.cu, dv = v - p.cv, r2 = du * du + dv * dv; if (r2 >= p.ri2 && r2 <= p.ro2 && p.y > h) { h = p.y; mat = p.mat; zone = Z_DECK; part = p; } } break;
+        case T_DRIFT: { const a = (u - p.cu) / p.ru, b = (v - p.cv) / p.rv, e = 1 - a * a - b * b; if (e > 0) { const y = p.y0 + p.H * sstep(0, 1, e * 1.6); if (y > h) { h = y; mat = p.mat; zone = Z_DECK; part = p; } } break; }
+        case T_KIT: if (mode === MODE_SIM) { const y = kitH(p, u, v); if (y > h) { h = y; zone = Z_DECK; part = p; } } break;
+      } } }
+  OUT.h = h; OUT.mat = mat; OUT.zone = zone; OUT.d = d; OUT.w = w; OUT.part = part; OUT.k = k; return OUT;
+}
+export const toLocal = (P, x, z) => { const dx = x - P.x, dz = z - P.z; return [dx * P.c + dz * P.s, -dx * P.s + dz * P.c]; };
+export const toWorld = (P, u, v) => [P.x + u * P.c - v * P.s, P.z + u * P.s + v * P.c];
+// the ground with a place laid in it (BASE: the smooth shape), its edge blended into the land over P.blend; the ground just outside takes the height of the place's own edge (a temple's top terrace runs back into the hill)
+export function placeH(P, x, z, h) {
+  const dx = x - P.x, dz = z - P.z, u = dx * P.c + dz * P.s, v = -dx * P.s + dz * P.c, ou = (u < 0 ? -u : u) - P.A, ov = (v < 0 ? -v : v) - P.B; if (ou > P.blend || ov > P.blend) return h;
+  const eu = ou > 0 ? ou : 0, ev = ov > 0 ? ov : 0, e = Math.sqrt(eu * eu + ev * ev); if (e >= P.blend) return h;
+  const y = evalLocal(P, Math.max(-P.A, Math.min(P.A, u)), Math.max(-P.B, Math.min(P.B, v)), MODE_BASE).h, m = e > 0 ? 1 - sstep(0, P.blend, e) : 1;
+  return h + (P.hc + y - h) * m;
+}
+// the exact height of a 1 m cell (SIM) or a 25 cm column (VIEW) inside the place's walls, NaN outside them
+export function placeExact(P, x, z, mode) { const dx = x - P.x, dz = z - P.z, u = dx * P.c + dz * P.s, v = -dx * P.s + dz * P.c; if (u < -P.A || u > P.A || v < -P.B || v > P.B) return NaN; return P.hc + evalLocal(P, u, v, mode).h; }
+export const lastEval = () => OUT;
+// what the ground of a place is at a point, in the shape the ride sim reads from a park: 'deck', 'lip', 'wall', 'floor', or 'skirt' just outside
+export function placeSurface(P, x, z) {
+  const dx = x - P.x, dz = z - P.z, u = dx * P.c + dz * P.s, v = -dx * P.s + dz * P.c, ou = (u < 0 ? -u : u) - P.A, ov = (v < 0 ? -v : v) - P.B;
+  if (ou > 0 || ov > 0) { const eu = ou > 0 ? ou : 0, ev = ov > 0 ? ov : 0, e = Math.sqrt(eu * eu + ev * ev); return e > 6 ? null : { P, kind: 'skirt', k: 1 - e / 6 }; }
+  const o = evalLocal(P, u, v, MODE_SIM); return { P, kind: KINDS[o.zone], k: 1, d: o.zone === Z_DECK ? -1 : o.d, n: 0, mat: o.mat };
+}
+
+// ---- the pieces a place gives the sim and the view, in world metres: grind lips (coping), the vert lines of its transitions ('park' quarters), its other grind lines, its solid props
+export function placePieces(P) {
+  if (P.pieces) return P.pieces;
+  const coping = [], quarters = [], rails = [], solids = [], r2 = v => Math.round(v * 100) / 100, W = (u, v) => toWorld(P, u, v), Wd = (du, dv) => [du * P.c - dv * P.s, du * P.s + dv * P.c];
+  const lipLine = (mu, mv, ou, ov, len) => { const p = W(mu - ou * 0.3, mv - ov * 0.3), o = Wd(ou, ov); quarters.push([r2(p[0]), r2(P.hc), r2(p[1]), r2(o[0]), r2(o[1]), r2(len + 0.8), 'park']); };
+  const pools = P.parts.filter(p => p.t === T_POOL);
+  for (const p of pools) {       // a pool's rim: traced round from the middle of its lobes; where it runs inside another pool (a hip) it has no lip
+    let cu = 0, cv = 0, ws = 0; for (const C of p.C) { const q = C[2] * C[2]; cu += C[0] * q; cv += C[1] * q; ws += q; } cu /= ws; cv /= ws;
+    let per = 0; for (const C of p.C) per += TAU * C[2]; const N = Math.max(40, Math.round(per / p.C.length / 1.6)), pts = [];
+    for (let i = 0; i < N; i++) { const a = i * TAU / N, du = cosA(a), dv = sinA(a); let lo = 0, hi = 80; for (let it = 0; it < 26; it++) { const m = (lo + hi) / 2; if (poolDepthAt(p, cu + du * m, cv + dv * m) > 0) lo = m; else hi = m; } pts.push([cu + du * lo, cv + dv * lo]); }
+    for (let i = 0; i < N; i++) { const A = pts[i], B = pts[(i + 1) % N], mu = (A[0] + B[0]) / 2, mv = (A[1] + B[1]) / 2; if (pools.some(q => q !== p && poolDepthAt(q, mu, mv) > -0.4)) continue;
+      const e = 0.3, gu = poolDepthAt(p, mu + e, mv) - poolDepthAt(p, mu - e, mv), gv = poolDepthAt(p, mu, mv + e) - poolDepthAt(p, mu, mv - e), gl = Math.sqrt(gu * gu + gv * gv) || 1, ou = -gu / gl, ov = -gv / gl, len = Math.sqrt((B[0] - A[0]) * (B[0] - A[0]) + (B[1] - A[1]) * (B[1] - A[1]));
+      const a = W(A[0], A[1]), b = W(B[0], B[1]), y = r2(P.hc + p.y0 + 0.3); coping.push([r2(a[0]), y, r2(a[1]), r2(b[0]), y, r2(b[1])]); lipLine(mu, mv, ou, ov, len); } }
+  for (const p of P.parts) if (p.t === T_CHAN) {       // an aqueduct's two lips, broken where the spillway cuts the wall
+    const n = Math.max(4, Math.round((p.a1 - p.a0) / 2.2)), at = (a, x) => (p.ax === 0 ? [a, x] : [x, a]);
+    for (const sd of [1, -1]) for (let i = 0; i < n; i++) { const a0 = p.a0 + (p.a1 - p.a0) * i / n, a1 = p.a0 + (p.a1 - p.a0) * (i + 1) / n, N = p.notch; if (N && N.s === sd && a1 > N.a0 && a0 < N.a1) continue;
+      const L0 = chanF(p.F, a0) + p.D, L1 = chanF(p.F, a1) + p.D, A = at(a0, p.c + sd * p.B), B = at(a1, p.c + sd * p.B), wa = W(A[0], A[1]), wb = W(B[0], B[1]), M = at((a0 + a1) / 2, p.c + sd * p.B), o = p.ax === 0 ? [0, sd] : [sd, 0];
+      coping.push([r2(wa[0]), r2(P.hc + L0 + 0.3), r2(wa[1]), r2(wb[0]), r2(P.hc + L1 + 0.3), r2(wb[1])]); if (Math.min(L0, L1) - chanF(p.F, (a0 + a1) / 2) > 2.4) lipLine(M[0], M[1], o[0], o[1], a1 - a0); } }
+  for (const p of P.parts) if (p.t === T_QUARTER) {       // a quarter's lip: the vert line along its top
+    const lenA = p.ax === 0 ? p.v1 - p.v0 : p.u1 - p.u0, n = Math.max(1, Math.round(lenA / 2.2)), top = p.ax === 0 ? (p.dir > 0 ? p.u1 : p.u0) : (p.dir > 0 ? p.v1 : p.v0);
+    for (let i = 0; i < n; i++) { const s = (p.ax === 0 ? p.v0 : p.u0) + lenA * (i + 0.5) / n; if (p.ax === 0) lipLine(top, s, p.dir, 0, lenA / n); else lipLine(s, top, 0, p.dir, lenA / n); } }
+  for (const R of P.rails) { const a = W(R.a[0], R.a[2]), b = W(R.b[0], R.b[2]), row = [r2(a[0]), r2(P.hc + R.a[1]), r2(a[1]), r2(b[0]), r2(P.hc + R.b[1]), r2(b[1])]; if (R.type === 'coping') coping.push(row); else rails.push(row.concat([R.type])); }
+  for (const S of P.solids) { const a = W(S.u, S.v); solids.push([r2(a[0]), r2(P.hc + S.y), r2(a[1]), S.r, S.h]); }
+  return (P.pieces = { coping, quarters, rails, solids, doors: [] });
+}
+// a round run of coping (a planter's rim, a cistern's parapet) from angle a0 to a1, as short pieces the grind follows round
+function ringRail(K, cu, cv, r, y, a0, a1, n) { for (let i = 0; i < n; i++) { const t0 = a0 + (a1 - a0) * i / n, t1 = a0 + (a1 - a0) * (i + 1) / n; K.rail([cu + cosA(t0) * r, y, cv + sinA(t0) * r], [cu + cosA(t1) * r, y, cv + sinA(t1) * r], 'coping'); } }
+// a stair set with its handrails and cheek walls (sloped ledges): the set climbs along ax toward dir from y0 to y1 over [a0, a1], spanning [b0, b1] across
+function stairSet(K, ax, dir, a0, a1, b0, b1, y0, y1, n, rails, cheeks) {
+  const P = (a, b) => (ax === 0 ? [a, b] : [b, a]), lo = dir > 0 ? a0 : a1, hi = dir > 0 ? a1 : a0, rise = (y1 - y0) / n, [su0, sv0] = P(a0, b0), [su1, sv1] = P(a1, b1);
+  K.stairs(su0, sv0, su1, sv1, ax, dir, y0, y1, n);
+  for (const b of rails || []) { const A = P(lo, b), B = P(hi, b); K.rail([A[0], y0 + rise + 0.9, A[1]], [B[0], y1 + 0.9, B[1]], 'rail'); K.m({ k: 'hand', a: [A[0], y0 + rise + 0.9, A[1]], b: [B[0], y1 + 0.9, B[1]], foot: [y0 + rise, y1] }); }
+  if (cheeks) for (const side of [-1, 1]) { const bb = side < 0 ? b0 - 1 : b1, [cu0, cv0] = P(a0, bb), [cu1, cv1] = P(a1, bb + 1); K.bank(cu0, cv0, cu1, cv1, ax, dir, y0 + 0.6, y1 + 0.6, { add: true, mat: MAT.ledge }); const A = P(lo, bb + 0.5), B = P(hi, bb + 0.5); K.rail([A[0], y0 + 0.6, A[1]], [B[0], y1 + 0.6, B[1]], 'ledge'); K.m({ k: 'edge', a: [A[0], y0 + 0.6, A[1]], b: [B[0], y1 + 0.6, B[1]] }); }
+}
+// a ledge with its grind line down the middle of its top and the gold edge the view draws there
+function ledgeLine(K, u0, v0, u1, v1, y, mat) { K.ledge(u0, v0, u1, v1, y, mat); const long = (u1 - u0) >= (v1 - v0), A = long ? [u0 + 0.2, y, (v0 + v1) / 2] : [(u0 + u1) / 2, y, v0 + 0.2], B = long ? [u1 - 0.2, y, (v0 + v1) / 2] : [(u0 + u1) / 2, y, v1 - 0.2]; K.rail(A, B, 'ledge'); K.m({ k: 'edge', a: A, b: B }); }
+// a round planter: a stone ring (a ledge round), soil, a palm, its rim a grind line all the way round
+function planter(K, cu, cv, r, y0, palm) { K.disc(cu, cv, r - 0.75, y0 + 0.36, MAT.soil); K.ring(cu, cv, r - 0.75, r, y0 + 0.6); ringRail(K, cu, cv, r - 0.37, y0 + 0.6, 0, TAU, 16); if (palm) { K.m({ k: 'palm', u: cu, v: cv, y: y0 + 0.36, s: palm }); K.solid(cu, cv, y0, 0.45, 9); } }
+
+// ---- the desert's three places (owner's plan doc). u runs along a place, v across it; -v is the open front
+function baths(K, rn) {
+  const A = 58, B = 46, Y = 1.2;
+  // the colonnade: a raised floor along the back with a 40 m grind edge on its front, stairs down at each end
+  K.flat(-56, 18, -6, 42, Y, MAT.pave2);
+  stairSet(K, 0, -1, -6, -2, 26, 38, 0, Y, 4, [32], true);       // down toward the pools at its right end: one handrail down the middle, a cheek ledge each side
+  stairSet(K, 1, 1, 14, 18, -56, -46, 0, Y, 4, [-51], false);       // and down to the front at its left end
+  K.rail([-46, Y, 18.2], [-6.2, Y, 18.2], 'ledge'); K.m({ k: 'edge', a: [-46, Y, 18.15], b: [-6.15, Y, 18.15] }); K.rail([-6.2, Y, 18.2], [-6.2, Y, 25.6], 'ledge'); K.m({ k: 'edge', a: [-6.15, Y, 18.15], b: [-6.15, Y, 25.8] });
+  const cols = [-52, -45, -38, -31, -24, -17, -10];       // the stoa: seven columns along the front of the raised floor, a shaded walk behind them to the back wall, one lintel run over all of them
+  for (const cu of cols) { K.wall(cu - 1, 23, cu + 1, 25, Y + 6.6); K.m({ k: 'col', u: cu, v: 24, y: Y, h: 6, broken: false }); }
+  K.m({ k: 'lintel', u0: -53, u1: -9, v: 24, y: Y + 6 });
+  for (const [cu, cv] of [[-55, 34], [-55, 22], [-24, 41]]) { K.m({ k: 'urn', u: cu, v: cv, y: Y }); K.solid(cu, cv, Y, 0.5, 1.5); }
+  // the bath house walls: the back wall (a doorway out at its middle), the side walls stepping down where they broke
+  K.wall(-58, 42, 0, 44, 7.2); K.wall(6, 42, 58, 44, 7.2); K.m({ k: 'wall', u0: -58, v0: 42, u1: 0, v1: 44, y0: 0, y1: 7.2, face: -1, arches: 1 }); K.m({ k: 'wall', u0: 6, v0: 42, u1: 58, v1: 44, y0: 0, y1: 7.2, face: -1, arches: 1 });
+  for (const [v0, v1, h] of [[-6, 8, 2.4], [8, 24, 4.2], [24, 42, 6]]) { K.wall(-58, v0, -56, v1, h); K.m({ k: 'wall', u0: -58, v0, u1: -56, v1, y0: 0, y1: h, face: 0 }); }
+  for (const [v0, v1, h] of [[4, 12, 2.4], [12, 22, 4.8], [30, 42, 6]]) { K.wall(56, v0, 58, v1, h); K.m({ k: 'wall', u0: 56, v0, u1: 58, v1, y0: 0, y1: h, face: 0 }); }
+  // a drift of sand blown against the back wall: a bank to carve up and wall ride the wall above it
+  K.bank(10, 34, 54, 42, 1, 1, 0, 2.4, { taper: 7, mat: MAT.sand });
+  // the plunge pool (a kidney, 2.4 m at its shallow end, 4.5 m at its deep end by the colonnade) and the round warm pool, crossing it at a hip
+  K.pool([[-28, 3, 10.5], [-14, 0, 9], [-1, 2, 7.5]], 0, 2.4, 4.5, [3, 2], [-32, 3], 4);
+  K.pool([[12.5, 3, 8.5]], 0, 3, 3, [12.5, 3], [12.6, 3]);
+  // the front court: open floor for the fights, a statue on a plinth, planters, a long bench, the stubs of the old front wall
+  ledgeLine(K, -24, -21, -6, -20, 0.6); ledgeLine(K, 6, -33, 22, -32, 0.6);
+  K.ledge(28, -22, 32, -18, 1.2, MAT.stone); for (const [a, b] of [[[28.2, -21.8], [31.8, -21.8]], [[31.8, -21.8], [31.8, -18.2]], [[31.8, -18.2], [28.2, -18.2]], [[28.2, -18.2], [28.2, -21.8]]]) { K.rail([a[0], 1.2, a[1]], [b[0], 1.2, b[1]], 'ledge'); K.m({ k: 'edge', a: [a[0], 1.2, a[1]], b: [b[0], 1.2, b[1]] }); }
+  K.m({ k: 'statue', u: 30, v: -20, y: 1.2, face: 3 }); K.solid(30, -20, 1.2, 0.8, 4.2);
+  planter(K, -36, -28, 3, 0, 1.1); planter(K, -2, -34, 3, 0, 1); planter(K, 44, -6, 3, 0, 1.2);
+  for (const [u0, u1] of [[-56, -40], [-28, -12], [12, 26], [40, 56]]) ledgeLine(K, u0, -45, u1, -44, 0.9, MAT.stone);
+  K.lines.push({ name: 'Plunge Line', text: 'Drop in at the deep end, carve over the hip into the warm pool, air out to the deck' }, { name: 'Colonnade Line', text: 'Grind the colonnade ledge, ollie the stairs, wall ride the back wall over the drift' });
+  return { A, B };
+}
+function aqueduct(K, rn) {
+  const A = 64, B = 40, c = 14, Bc = 6, wall = 1, D = 3, F = [[-60, 0], [-38, 3], [38, 3], [60, 0]], na = -4 + Math.round((rn() - 0.5) * 20);       // the spillway's place along the run moves with the seed
+  K.chan(0, -60, 60, c, Bc, wall, D, F, { s: -1, a0: na, a1: na + 8 });
+  K.bank(na, -3, na + 8, c - Bc - wall, 1, 1, 0, 3, { mat: MAT.chan });       // the spillway chute: from the channel floor down to the cistern's lip
+  for (const s of [-1, 1]) { const u0 = s < 0 ? na - 1 : na + 8, u1 = u0 + 1; K.bank(u0, -3, u1, c - Bc - wall, 1, 1, 0.6, 3.6, { add: true, mat: MAT.stone }); K.rail([u0 + 0.5, 0.6, -2.8], [u0 + 0.5, 3.6, c - Bc - wall - 0.2], 'ledge'); K.m({ k: 'edge', a: [u0 + 0.5, 0.6, -2.8], b: [u0 + 0.5, 3.6, c - Bc - wall - 0.2] }); }
+  const cu = na + 4, cv = -14;
+  K.pool([[cu, cv, 10]], 0, 3.5, 3.5, [cu, cv], [cu, cv + 0.1]);       // the cistern
+  K.ring(cu, cv, 11, 12, 0.9, [cu - 12, cv - 12, cu + 12, cv - 4]); ringRail(K, cu, cv, 11.5, 0.9, 3.6, 5.82, 14);       // its parapet round the far side, a grind line
+  K.bank(-30, c + Bc + wall, 24, c + Bc + wall + 7, 1, -1, 0, 2.4, { taper: 6, mat: MAT.sand });       // sand drifted against the north face
+  K.drift(-56, c - Bc - wall - 6, 9, 5, 0, 1.6); K.drift(56, c + Bc + wall + 5, 8, 5, 0, 1.4);
+  ledgeLine(K, -44, -10, -28, -9, 0.66, MAT.stone);       // the old water trough
+  ledgeLine(K, 22, -8, 40, -7, 0.9, MAT.stone);       // a stub of a fallen wall
+  for (const [pu, pv, h] of [[30, -20, 4.8], [37, -26, 3], [44, -32, 1.8]]) { K.wall(pu - 1, pv - 1, pu + 1, pv + 1, h); K.m({ k: 'pier', u: pu, v: pv, y: 0, h }); if (h < 2) { K.rail([pu - 0.8, h, pv], [pu + 0.8, h, pv], 'ledge'); } }       // the piers of a fallen branch of the aqueduct, stepping down into the sand
+  for (const [pu, pv, s] of [[cu - 15, cv - 8, 1.1], [cu + 14, cv - 6, 1], [cu - 11, cv - 16, 1.2], [cu + 18, cv + 4, 0.9]]) { K.m({ k: 'palm', u: pu, v: pv, y: 0, s }); K.solid(pu, pv, 0, 0.45, 9); }
+  K.m({ k: 'aqueduct', ax: 0, a0: -60, a1: 60, c, B: Bc, wall, D, F });
+  K.lines.push({ name: 'Aqueduct Run', text: 'Up the ramp into the channel, ride it wall to wall, grind both lips' }, { name: 'Spillway Drop', text: 'Out through the spillway, down the chute, drop into the cistern' });
+  return { A, B };
+}
+function temple(K, rn, o) {
+  const A = 52, B = 62, Y1 = 2.4, Y2 = 4.8, Y3 = 7.2, W = 46;
+  K.flat(-W, -34, W, -10, Y1, MAT.terr); K.flat(-W, -10, W, 14, Y2, MAT.terr); K.flat(-W, 14, W, B, Y3, MAT.terr);
+  for (const [v, y0, y1] of [[-34, 0, Y1], [-10, Y1, Y2], [14, Y2, Y3]]) {       // each riser: grand stairs in the middle (handrails and cheek ledges), banks up both flanks, a grind edge along the drop between
+    stairSet(K, 1, 1, v - 6, v, -8, 8, y0, y1, 8, [-3.5, 3.5], true);
+    for (const s of [-1, 1]) { const u0 = s < 0 ? -W : 36, u1 = s < 0 ? -36 : W; K.bank(u0, v - 8, u1, v, 1, 1, y0, y1, { mat: MAT.stone }); K.rail([s < 0 ? -35.8 : 9.2, y1, v + 0.2], [s < 0 ? -9.2 : 35.8, y1, v + 0.2], 'ledge'); K.m({ k: 'edge', a: [s < 0 ? -35.8 : 9.2, y1, v + 0.15], b: [s < 0 ? -9.2 : 35.8, y1, v + 0.15] }); }
+  }
+  for (const s of [-1, 1]) { K.rail([s * (W - 0.2), Y3, 14.5], [s * (W - 0.2), Y3, B - 4.5], 'ledge'); K.m({ k: 'edge', a: [s * (W - 0.15), Y3, 14.5], b: [s * (W - 0.15), Y3, B - 4.5] }); }       // the top terrace's long side edges
+  // the sanctum: the Duelists' Tomb on the top terrace, a high wall behind each side court with quarter pipes along its foot
+  const sh = o.shapeOf && o.shapeOf('k-duelists-tomb'); if (sh) K.kit('k-duelists-tomb', sh, 0, 45, 2, Y3);
+  for (const s of [-1, 1]) { const u0 = s < 0 ? -W : 22, u1 = s < 0 ? -22 : W; K.quarter(u0, 54, u1, 58, 1, 1, Y3, 2.4); K.wall(u0, 58, u1, B, Y3 + 6); K.m({ k: 'wall', u0, v0: 58, u1, v1: B, y0: Y3, y1: Y3 + 6, face: -1, arches: 1 }); K.wall(s < 0 ? -W : W - 2, 40, s < 0 ? -W + 2 : W, 58, Y3 + 4); K.m({ k: 'wall', u0: s < 0 ? -W : W - 2, v0: 40, u1: s < 0 ? -W + 2 : W, v1: 58, y0: Y3, y1: Y3 + 4, face: 0 }); }
+  // the terraces' own pieces: long planter ledges on the first, statues on the second, braziers by the top stairs
+  for (const s of [-1, 1]) { ledgeLine(K, s < 0 ? -30 : 18, -23, s < 0 ? -18 : 30, -22, Y1 + 0.6, MAT.stone); K.ledge(s * 26 - 1.5, 0.5, s * 26 + 1.5, 3.5, Y2 + 1.2, MAT.stone); K.m({ k: 'statue', u: s * 26, v: 2, y: Y2 + 1.2, face: 3 }); K.solid(s * 26, 2, Y2 + 1.2, 0.8, 4.2);
+    for (const [a, b] of [[[-1.3, 0.7], [1.3, 0.7]], [[1.3, 0.7], [1.3, 3.3]], [[1.3, 3.3], [-1.3, 3.3]], [[-1.3, 3.3], [-1.3, 0.7]]]) { K.rail([s * 26 + a[0], Y2 + 1.2, a[1]], [s * 26 + b[0], Y2 + 1.2, b[1]], 'ledge'); K.m({ k: 'edge', a: [s * 26 + a[0], Y2 + 1.2, a[1]], b: [s * 26 + b[0], Y2 + 1.2, b[1]] }); }
+    K.m({ k: 'brazier', u: s * 11, v: 17, y: Y3 }); K.solid(s * 11, 17, Y3, 0.6, 2.2); }
+  // the court below: two palms in planters, two obelisks at the way in, benches
+  planter(K, -30, -50, 3.2, 0, 1.2); planter(K, 30, -50, 3.2, 0, 1.1);
+  for (const s of [-1, 1]) { K.wall(s * 12 - 1, -59, s * 12 + 1, -57, 9); K.m({ k: 'obelisk', u: s * 12, v: -58, y: 0, h: 9 }); ledgeLine(K, s < 0 ? -26 : 14, -43, s < 0 ? -14 : 26, -42, 0.6); }
+  K.lines.push({ name: 'Pilgrim Rails', text: 'Grind the handrails down all three stair sets' }, { name: 'Sanctum Line', text: 'Up a flank bank, carve the sanctum quarters, ride the top terrace edge' });
+  return { A, B };
+}
+const BUILD = { baths, aqueduct, temple };
+// a place of a kind, laid in its own frame (the caller sets x, z, its quarter turn and its deck level)
+export function makePlace(kind, rn, o) {
+  const K = kitOf(), dims = BUILD[kind](K, rn, o || {}), P = { type: 'place', kind, name: PLACE_NAMES[kind] || kind, A: dims.A, B: dims.B, blend: 26, deck: 0, parts: K.parts, mesh: K.mesh, rails: K.rails, solids: K.solids, lines: K.lines };
+  P.R0 = Math.sqrt(P.A * P.A + P.B * P.B); P.R = P.R0 + P.blend; P.D = 4.5; P.tier = 'place';
+  P.nbu = Math.ceil((2 * P.A + 2) / 8); P.nbv = Math.ceil((2 * P.B + 2) / 8); P.bins = []; for (let i = 0; i < P.nbu * P.nbv; i++) P.bins.push([]);
+  P.parts.forEach((p, idx) => { const i0 = Math.max(0, Math.floor((p.u0 + P.A + 1) / 8)), i1 = Math.min(P.nbu - 1, Math.floor((p.u1 + P.A + 1) / 8)), j0 = Math.max(0, Math.floor((p.v0 + P.B + 1) / 8)), j1 = Math.min(P.nbv - 1, Math.floor((p.v1 + P.B + 1) / 8)); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) P.bins[j * P.nbu + i].push(idx); });
+  return P;
+}
+// lay a place: its middle on whole metres, a quarter turn, its deck level snapped to whole 6 cm blocks
+export function setPlace(P, x, z, rot, hc) { P.x = Math.round(x); P.z = Math.round(z); P.rot = rot & 3; P.c = R4[P.rot][0]; P.s = R4[P.rot][1]; P.yaw = P.rot * TAU / 4; P.hc = Math.round(hc / 0.06) * 0.06; return P; }
+// the quarter turn that points a place's open front (-v) most nearly toward (dx, dz)
+export function rotToward(dx, dz) { let best = 0, bd = -1e9; for (let r = 0; r < 4; r++) { const [c, s] = R4[r], d = s * dx - c * dz; if (d > bd) { bd = d; best = r; } } return best; }
