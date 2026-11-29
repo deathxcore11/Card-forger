@@ -53,6 +53,7 @@ import { ChaseCamera } from './view/camera.js';
 import { Minimap, setMinimapTheme } from './view/minimap.js';
 import { buildDoor } from './view/doorview.js';
 import { POWERUPS } from './data/powerups.js';
+import { makeProofCard } from './view/proofcard.js';
 import { FLIPS, makeRide } from './sim/ride.js';
 import { shrineCourse } from './gen/world/world.js';
 import { drawHud, showFlash, showBanner, dropBanner, clearBanners, drawStatPanel, inputMode, rideBanked } from './view/hud.js';
@@ -222,7 +223,8 @@ let duelist = 'kael';
 const withProps = /[?&]props/.test(location.search);       // map objects are placed by the coming map generator; ?props shows the region-placed test set
 const RUN_OPEN = !/[?&]terrain=classic/.test(location.search), RUN_ARCH = (/[?&]arch=([a-f])/.exec(location.search) || [])[1];
 const MENU_SEED = +((/[?&]menuseed=(\d+)/.exec(location.search) || [])[1] || 47514), MENU_ARCH = (/[?&]menuarch=([a-f])/.exec(location.search) || [])[1] || 'f';       // the menu backdrop is always the open desert, from a fixed seed with a good view; runs follow the terrain option as before
-const game = new Game(/[?&]seed=(\d+)/.test(location.search) ? +/[?&]seed=(\d+)/.exec(location.search)[1] : MENU_SEED, { duelist, mode: 'run', world: withProps ? 'regions' : 'none', sample: /[?&]sample=1/.test(location.search), terrain: 'open', roster: !/[?&]roster=0/.test(location.search), theme: BOOT_THEME, card: !/[?&]foot=1/.test(location.search), flow: /[?&]flow=1/.test(location.search) ? 'v1' : 'v2', arch: RUN_ARCH || MENU_ARCH, gym: /[?&]gym=1/.test(location.search), plan: !/[?&]plan=0/.test(location.search) });       /* the hand-built map where one exists (src/data/plans); ?plan=0 for the seeded rooms */
+const PROOF = /[?&]proof=1/.test(location.search) || /^#proof\b/.test(location.hash);       /* the speed rules test on the bell court (src/view/proofcard.js); #proof on the hosted copy */
+const game = new Game(/[?&]seed=(\d+)/.test(location.search) ? +/[?&]seed=(\d+)/.exec(location.search)[1] : MENU_SEED, { duelist, mode: 'run', world: withProps ? 'regions' : 'none', sample: /[?&]sample=1/.test(location.search), terrain: 'open', roster: !/[?&]roster=0/.test(location.search), theme: BOOT_THEME, card: !/[?&]foot=1/.test(location.search), flow: /[?&]flow=1/.test(location.search) ? 'v1' : 'v2', arch: RUN_ARCH || MENU_ARCH, gym: /[?&]gym=1/.test(location.search), plan: !/[?&]plan=0/.test(location.search), feel3: PROOF || /[?&]feel3=1/.test(location.search) });       /* the hand-built map where one exists (src/data/plans); ?plan=0 for the seeded rooms */
 const host = createBrowserHost(canvas);
 const save = loadSave(host);
 initAudio(save.settings).then(ok => { if (ok) { const warm = () => preload(['RD03', 'RD07', 'RD10', 'RD11', 'RD05', 'RD12', 'SF012', 'SF013', 'SF080', 'SF081', 'SF014', 'SF104', 'RD08', 'RD09', 'SF041', 'SF037', 'SF046', 'SF048', 'SF054', 'SF056', 'SF038', 'SF020', 'DL01', 'DL03', 'DL04', 'DL05', 'DL06', 'DL07', 'DL08', 'DL10', 'DL11', 'DL13', 'DL14', 'SF026', 'SF030', 'SF031', 'SF032', 'SF033', 'SF034', 'SF035', 'SF036', 'CRJ01', 'CRJ02', 'CRJ03', 'CRJ04', 'CRJ05', 'CRJ06', 'CRE01', 'CRE02', 'CRE03', 'CRE04', 'CRE05', 'CRE06', 'CRE07', 'CRE08', 'BK01', 'GR01', 'GR02', 'BK02', ...[...audio.takes.keys()].filter(k => /^CR_/.test(k))]);       /* every summon voice too (about 400 KB), so a first cry is never lost */ window.addEventListener('pointerdown', warm, { once: true }); window.addEventListener('keydown', warm, { once: true }); } });       // the sound pack (silent without it)
@@ -316,6 +318,8 @@ const menus = initMenus({ save, portraits, freshSeals: () => freshSeals, persist
 $('restartBtn').addEventListener('click', () => begin(game.opts.mode, { duelist, difficulty: game.opts.difficulty, oaths: game.opts.oaths, map: game.opts.map }));
 $('menuBtn').addEventListener('click', () => { setMode('start'); menus.showMain(); });
 document.body.dataset.mode = MODE; menus.showMain();
+const proofCard = PROOF ? makeProofCard(game, { renderSize: () => renderer.internalSize ? renderer.internalSize.x + 'x' + renderer.internalSize.y : '' }) : null;
+if (proofCard) proofCard.go.addEventListener('click', () => { const b = proofCard.state.build(), on = proofCard.state.rules(); beginNow('run', {}); game.god = true; game.opts.offers = false; game.pendingLevels = 0; proofCard.setRules(on); proofCard.applyBuild(b); });       /* the test: no level-up panels and no death, so the ride is all there is */
 { let rs = null; try { if (typeof window.name === 'string' && window.name.indexOf('ds-start:') === 0) { rs = JSON.parse(window.name.slice(9)); window.name = ''; } } catch (e) { rs = null; } if (rs && rs.sel) setTimeout(() => begin(rs.mode, rs.sel), 0); }       // a map picked on the last page: its world is loaded now, so the run starts
        // the run HUD is hidden under the menus from the first frame
 $('endBtn').addEventListener('click', () => { game.endRun(); results(); });
@@ -843,6 +847,7 @@ function frame(now) {
   renderer.info.autoReset = false; renderer.info.reset(); drawFrame();       // calls and triangles are summed over every pass of the frame, so a later post pass is counted too
   prof.view = a1 - a0; prof.render = performance.now() - a1;
 
+  if (proofCard) proofCard.update(dtReal);
   if (perf.lastNow) { frameMs.push(now - perf.lastNow); while (frameMs.length > 120) frameMs.shift(); }
   if (proofOn && now - proofT >= 250) { proofT = now; proofEl.textContent = proofLine(); }
   fpsFrames++; if (now - fpsT >= 500) {
