@@ -822,7 +822,7 @@ class MatchController(private val scope: CoroutineScope, val input: String, priv
             Log.i(TAG, "reveal acknowledged for you: ${p.method} \"${p.message.take(160)}\" options=${p.options.map { it.label }}")
             autoJob = scope.launch(Dispatchers.Main) {
                 val first = p.options.firstOrNull()
-                revealBeat(Beat(Beat.Kind.ACTION, "CPU reveals", first?.cardId, first?.label, p.options.drop(1).joinToString(", ") { it.label }.ifBlank { null }, durationMs = ACTION_MS), ACTION_MS) {
+                revealBeat(Beat(Beat.Kind.ACTION, "CPU reveals", first?.cardId, first?.label?.let(dev.cardstashy.nativeplay.engine.EngineText::dropIds), p.options.drop(1).joinToString(", ") { dev.cardstashy.nativeplay.engine.EngineText.dropIds(it.label) }.ifBlank { null }, durationMs = ACTION_MS), ACTION_MS) {
                     if (latest?.prompt?.id == p.id) { autoAnswering = true; try { reply(p.id, indexes = emptyList()) } finally { autoAnswering = false } }
                 }
             }

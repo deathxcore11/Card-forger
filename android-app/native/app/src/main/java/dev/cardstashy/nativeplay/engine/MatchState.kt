@@ -22,6 +22,12 @@ data class Card(
     /** 0.4.60 Z7: a commander's casts from the command zone and the tax Forge charges for the next one (ForgeHttpBridge.card:
      *  "commanderCasts", "commanderTax", sent only for a commander with an owner). Never worked out by the app. */
     val commanderCasts: Int? = null, val commanderTax: Int? = null,
+    /**
+     * Randall 28 Nov ("Warped Quantum Riddler (102)" as the CPU's commander, grey art, "Remembered:" on the card): an object Forge
+     * makes in the command zone to carry a rule (a warp, "X's Effect"), not a card from a deck. [name] is then the card it came
+     * from (its picture), [type] says what it is ("Warp effect"). Never a commander; the table shows it as an effect.
+     */
+    val effect: Boolean = false,
 ) {
     val isLand get() = type.contains("Land")
     val isCreature get() = type.contains("Creature")
@@ -174,7 +180,8 @@ data class MatchState(
          * inside. The player sees the card it came from, "The Naked Time", which also finds its picture.
          */
         private val EFFECT = Regex("^(.+?)\\s*\\(\\d+\\)'s Effect$")
-        fun plainName(name: String): String = EFFECT.find(name.trim())?.groupValues?.get(1)?.trim() ?: name
+        /** Also any other engine id in a name ("Warped Quantum Riddler (102)" reads "Warped Quantum Riddler"): no card name holds one. */
+        fun plainName(name: String): String = EFFECT.find(name.trim())?.groupValues?.get(1)?.trim() ?: EngineText.dropIds(name).trim()
 
         fun parse(json: String): MatchState? {
             val o = JsonParser.parseString(json).asJsonObject
@@ -271,12 +278,19 @@ data class MatchState(
 
         private fun nums(o: JsonObject?) = o?.entrySet()?.mapNotNull { (k, v) -> if (v.isJsonPrimitive && v.asJsonPrimitive.isNumber) k to v.asInt else null }?.toMap() ?: emptyMap()
 
-        fun parseCard(c: JsonObject) = Card(
-            id = c.int("id") ?: 0, zone = c.str("zone") ?: "", owner = c.int("owner") ?: -1, controller = c.int("controller") ?: -1,
+        fun parseCard(c: JsonObject): Card {
+            val rawName = c.str("name") ?: ""; val rawText = (c.str("text") ?: "").replace("\r", ""); val rawType = c.str("type") ?: ""
+            val zone = c.str("zone") ?: ""
+            // An effect Forge keeps in the command zone: shown as the card it came from, with only its rule (EngineText).
+            val effect = zone == "Command" && c.bool("commander") != true && EngineText.isEffect(rawName, rawType, rawText)
+            val from = if (effect) EngineText.effectSource(rawName, rawText) else null
+            return Card(
+            id = c.int("id") ?: 0, zone = zone, owner = c.int("owner") ?: -1, controller = c.int("controller") ?: -1,
             hidden = c.bool("hidden") != false,
             // A token is never a deck row: its name stays as Forge sends it.
-            name = plainName(c.str("name") ?: "").let { if (c.bool("hidden") == false && c.bool("token") != true) shownName(it) else shownIn(it) }, type = c.str("type") ?: "", manaCost = c.str("manaCost")?.takeIf { it != "no cost" } ?: "",
-            text = tidy((c.str("text") ?: "").replace("\r", "")), power = c.int("power"), toughness = c.int("toughness"),
+            name = (from ?: plainName(rawName)).let { if (c.bool("hidden") == false && c.bool("token") != true) shownName(it) else shownIn(it) },
+            type = if (effect) EngineText.effectType(rawName) else rawType, manaCost = if (effect) "" else c.str("manaCost")?.takeIf { it != "no cost" } ?: "",
+            text = tidy(if (effect) EngineText.effectRules(rawText) else EngineText.rules(rawText)), power = c.int("power"), toughness = c.int("toughness"),
             tapped = c.bool("tapped") == true, attacking = c.bool("attacking") == true, blocking = c.bool("blocking") == true,
             damage = c.int("damage") ?: 0, summoningSick = c.bool("summoningSick") == true, token = c.bool("token") == true,
             counters = c.obj("counters")?.entrySet()?.mapNotNull { (k, v) -> if (v.isJsonPrimitive && v.asJsonPrimitive.isNumber) k to v.asInt else null }?.toMap() ?: emptyMap(),
@@ -288,7 +302,8 @@ data class MatchState(
             mustAttack = c.bool("mustAttack") == true,
             commanderCasts = c.int("commanderCasts")?.takeIf { it >= 0 }, commanderTax = c.int("commanderTax")?.takeIf { it >= 0 },
             attackTarget = c.obj("attackTarget")?.let { t -> val k = t.str("kind"); val i = t.int("id"); if (k != null && i != null) Ref(k, i, null) else null },
-        )
+            effect = effect,
+        ) }
 
         private fun parsePrompt(p: JsonObject): Prompt {
             val assign = p.obj("assign")

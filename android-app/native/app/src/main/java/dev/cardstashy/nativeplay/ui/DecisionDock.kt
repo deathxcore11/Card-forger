@@ -167,7 +167,7 @@ fun DecisionDock(st: MatchState, live: Boolean, intents: TableIntents, onInspect
             p.method in AMOUNT_METHODS && amountSpec(p) != null -> AssignDialog(ctx)                                 // :318-341
             p.method in setOf("confirm", "showConfirmDialog") -> SideDock(ctx) { ConfirmChoice(ctx) }                // :342-346
             p.method == "showInputDialog" -> SideDock(ctx) { InputDialog(ctx) }                                      // :346-353
-            p.acknowledgeOnly && p.method == "getChoices" -> SideDock(ctx) { Reveal(ctx) }                           // :354-359
+            p.acknowledgeOnly && p.method == "getChoices" -> Reveal(ctx)                           // :354-359
             p.method in OPTION_METHODS && hostedOrder -> OrderDialog(ctx, draft)                                     // :363-382
             // Living table F4: on one screen a planeswalker's abilities open from the card as plates (Match effects off: the list as before).
             walker != null -> WalkerChooser(ctx, walker) { TitledDock(ctx, choiceTitle(p, st).ifEmpty { "Your choice" }) { ChoiceList(ctx, draft) } }
@@ -484,11 +484,17 @@ private fun DockButton(text: String, enabled: Boolean, d: DockU, modifier: Modif
     }
 }
 
-/** The dock's column at the bottom right (the phone dock: right 8, bottom 8, 168 wide; children 5 apart, bottom-aligned). */
+/**
+ * The dock's column at the bottom right (the phone dock: right 8, bottom 8, 168 wide inside; children 5 apart, bottom-aligned).
+ * Randall 28 Nov: its words and buttons floated straight on the table (over the stack's "Your trigger" and the hand). It stands in
+ * the search picker's frame now, like every other question, so it reads as one panel wherever it lands.
+ */
 @Composable
 private fun SideDock(ctx: DockCtx, content: @Composable () -> Unit) = with(ctx.d) {
+    val shape = RoundedCornerShape(14.du)
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.align(Alignment.BottomEnd).dockFocus(ctx).padding(end = 8.du, bottom = 8.du).width(168.du).heightIn(max = ctx.H - 16.du).verticalScroll(rememberScrollState()),
+        Column(Modifier.align(Alignment.BottomEnd).dockFocus(ctx).padding(end = 8.du, bottom = 8.du).width(188.du).heightIn(max = ctx.H - 16.du)
+            .dockFrame(this@with, shape, 40f, 14f).verticalScroll(rememberScrollState()).padding(10.du),
             verticalArrangement = Arrangement.spacedBy(5.du), horizontalAlignment = Alignment.Start) { content() }
     }
 }
@@ -589,6 +595,9 @@ private fun OptionalCosts(ctx: DockCtx, draft: MutableList<Int>) = with(ctx.d) {
 @Composable
 private fun ConfirmChoice(ctx: DockCtx) = with(ctx.d) {
     val p = ctx.p
+    // Randall 28 Nov audit: a yes/no stood as two bare buttons, its question nowhere on screen. Forge's own question leads it now.
+    val ask = plainText(p.rawMessage.ifEmpty { p.message }.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: "")
+    if (ask.isNotEmpty()) Text(MatchState.tidy(cpuName(ask)), style = ts(13f, 17.5f, FontWeight.SemiBold, Color(0xFFF4EDDD)))
     // The card a yes/no question names, when it says one (forge-native-card: min(132 px, 52 %) wide, 4 px above, 10 px below).
     promptNamedCard(p, ctx.st.message)?.let { name ->
         val w = minOf(132f, 168f * .52f)
@@ -599,8 +608,8 @@ private fun ConfirmChoice(ctx: DockCtx) = with(ctx.d) {
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.du)) {
         // Two equal answers, no gold one: the ring starts on the first, and X stays unset.
-        DockButton(p.options.getOrNull(0)?.label ?: "Confirm", !ctx.busy, this@with, Modifier.weight(1f).padFirst(ctx)) { ctx.intents.reply(p.id, true, null, null) }
-        DockButton(p.options.getOrNull(1)?.label ?: "Decline", !ctx.busy, this@with, Modifier.weight(1f)) { ctx.intents.reply(p.id, false, null, null) }
+        DockButton(p.options.getOrNull(0)?.label?.let(::plainText) ?: "Confirm", !ctx.busy, this@with, Modifier.weight(1f).padFirst(ctx)) { ctx.intents.reply(p.id, true, null, null) }
+        DockButton(p.options.getOrNull(1)?.label?.let(::plainText) ?: "Decline", !ctx.busy, this@with, Modifier.weight(1f)) { ctx.intents.reply(p.id, false, null, null) }
     }
 }
 
@@ -614,17 +623,17 @@ private fun InputDialog(ctx: DockCtx) = with(ctx.d) {
     val field = Modifier.fillMaxWidth().heightIn(min = 44.du).clip(RoundedCornerShape(6.du)).background(Color(0x851F232B))
         .border(1.dp, Color(0x31EDC980), RoundedCornerShape(6.du))
     Column {
-        Text(p.message.ifBlank { if (p.options.isNotEmpty()) "Choose one" else if (p.numeric) "Choose a number" else "" }, style = ts(12.5f, 17.5f, FontWeight.SemiBold, Color(0xFF9AA2B1)))
+        Text(MatchState.tidy(cpuName(plainText(p.message))).ifBlank { if (p.options.isNotEmpty()) "Choose one" else if (p.numeric) "Choose a number" else "" }, style = ts(12.5f, 17.5f, FontWeight.SemiBold, Color(0xFF9AA2B1)))
         Spacer(Modifier.height(6.du))
         if (p.options.isNotEmpty()) {
             // <select>: "Select an offered value", then each option.
             Box(field.padFirst(ctx).tap(!ctx.busy) { open = true }.padding(start = 8.du, end = 12.du, top = 8.du, bottom = 8.du), contentAlignment = Alignment.CenterStart) {
                 // <select>: 14 px semibold, the arrow 10 px in from the right edge.
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.du)) {
-                    Text(p.options.firstOrNull { it.valueText == value && value.isNotEmpty() }?.label ?: "Choose one", style = ts(14f, 18.2f, FontWeight.SemiBold), modifier = Modifier.weight(1f))
+                    Text(p.options.firstOrNull { it.valueText == value && value.isNotEmpty() }?.label?.let(::plainText) ?: "Choose one", style = ts(14f, 18.2f, FontWeight.SemiBold), modifier = Modifier.weight(1f))
                     Text("\u25BC", style = ts(9f, 12f, color = Color(0xFFEDF0E8)))
                 }
-                if (open) RuleMenu(null, p.options.map { o -> RuleRow(o.label, on = value.isNotEmpty() && o.valueText == value) { value = o.valueText ?: o.label } }) { open = false }
+                if (open) RuleMenu(null, p.options.map { o -> RuleRow(plainText(o.label), on = value.isNotEmpty() && o.valueText == value) { value = o.valueText ?: o.label } }) { open = false }
             }
         } else {
             BasicTextField(value, { v -> value = v.take(200) }, enabled = !ctx.busy, singleLine = true, textStyle = ts(12f, 15.6f),
@@ -792,24 +801,80 @@ private fun NameTileView(t: NameTile, on: Boolean, enabled: Boolean, d: DockU, s
 // ---- A reveal (native-panel.mjs:354-359) ----
 
 @OptIn(ExperimentalLayoutApi::class)
+/**
+ * A look at cards that asks nothing of you ("Looking at cards in your library", a reveal). Randall 28 Nov (Eclipsed Kithkin): it
+ * was four loose names in gold over the hand, its OK on the hand, its line under the stack's "Your trigger". It is one framed panel
+ * now, like the search picker: the card doing it on top, Forge's line under it, each card whole, and OK. It still moves on by itself
+ * (a look, not a question), with time to read each card ([lookMs]); a touch on it holds it until OK.
+ */
 @Composable
 private fun Reveal(ctx: DockCtx) = with(ctx.d) {
-    val p = ctx.p
-    // A short look, like Arena's: it moves on by itself after 3.2 s.
-    LaunchedEffect(ctx.st.revision, p.id) { delay(3200); if (ctx.live) ctx.intents.reply(p.id, null, emptyList(), null) }
-    val label = MatchState.tidy(cpuName(plainText(p.rawMessage.ifEmpty { p.message }.ifEmpty { "Revealed" }.split("\n")[0])))
-    Text(label.uppercase(), style = ts(12f, 15.6f, FontWeight.SemiBold, Color(0xFFCDBF9F), spacing = .48f), modifier = Modifier.padding(end = 8.du, bottom = 6.du))
-    FlowRow(Modifier.padding(end = 8.du, bottom = 8.du), horizontalArrangement = Arrangement.spacedBy(6.du), verticalArrangement = Arrangement.spacedBy(6.du)) {
-        for (o in p.options) Pop { Text(plainText(o.label), style = ts(17f, 21.25f, FontWeight.Bold, Color(0xFFF2D18E), Spectral)) }
+    val p = ctx.p; val st = ctx.st
+    var held by remember(p.id) { mutableStateOf(false) }
+    val total = lookMs(p.options.size)
+    val left = remember(p.id) { Animatable(1f) }
+    LaunchedEffect(st.revision, p.id, held) {
+        if (held) return@LaunchedEffect
+        if (!Motion.still) left.animateTo(0f, tween(((left.value * total).toInt()).coerceAtLeast(1), easing = androidx.compose.animation.core.LinearEasing))
+        else delay((left.value * total).toLong())
+        if (ctx.live) ctx.intents.reply(p.id, null, emptyList(), null)
     }
-    val shape = RoundedCornerShape(999.dp)
-    PadScreen(PadActs(x = if (!ctx.busy) PadAct("OK") { ctx.intents.reply(p.id, null, emptyList(), null) } else null))
-    Box(Modifier.boxShadow(Color(0x3DC99A4B), 22.du, 8.du, radius = 24.du).height(48.du).clip(shape)
-        .background(Brush.verticalGradient(listOf(Color(0xFFF2D18E), Color(0xFFC99A4B)))).border(1.dp, Color(0xFFF6DFA8), shape)
-        .padFirst(ctx).tap(!ctx.busy) { ctx.intents.reply(p.id, null, emptyList(), null) }.padding(horizontal = 22.du), contentAlignment = Alignment.Center) {
-        Text("OK", style = ts(16f, 19.2f, FontWeight.Bold, Color(0xFF1B1408)))
+    val look = lookWords(p, st)
+    val ok = { ctx.intents.reply(p.id, null, emptyList(), null) }
+    PadScreen(PadActs(x = if (!ctx.busy) PadAct("OK") { ok() } else null))
+    Box(Modifier.fillMaxSize().background(Color(0x8C05060A)).pointerInput(p.id) { detectTapGestures { held = true } }) {
+        val shape = RoundedCornerShape(18.du)
+        val panelW = minOf(760.du, ctx.W - 16.du)
+        Column(Modifier.align(Alignment.Center).dockFocus(ctx).width(panelW).heightIn(max = ctx.H - 16.du)
+            .dockFrame(this@with, shape, 90f, 26f).pointerInput(p.id) { detectTapGestures { held = true } }
+            .padding(horizontal = 16.du, vertical = 10.du), verticalArrangement = Arrangement.spacedBy(6.du)) {
+            Text(look.title, style = ts(14f, 16.1f, FontWeight.Bold, TITLE_INK, Type.Cinzel, .28f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (look.line.isNotEmpty()) Text(look.line, style = ts(13f, 17.5f, color = Color(0xFFF4EDDD)))
+            BoxWithConstraints(Modifier.fillMaxWidth().weight(1f, fill = false)) {
+                val n = p.options.size.coerceAtLeast(1)
+                val gap = 12.du
+                // Each card whole: as wide as the row allows (at most 150 du), never taller than the room left for it.
+                val byWidth = (maxWidth - gap * (n - 1)) / n
+                val byHeight = (ctx.H - 150.du) * (488f / 680f)
+                val cardW = minOf(150.du, byWidth, byHeight).coerceAtLeast(64.du)
+                val cardH = cardW * (680f / 488f)
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 4.du),
+                    horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally)) {
+                    for (o in p.options) {
+                        val name = lookName(o)
+                        Box(Modifier.size(cardW, cardH).anchorRect("look${o.index}").boxShadow(Color(0xAA000000), 18.du, 8.du, radius = 8.du)
+                            .clip(RoundedCornerShape(8.du)).background(Color(0xFF141418)).semantics { contentDescription = name }) {
+                            Pop { CardImage(name, Modifier.fillMaxSize(), contentScale = ContentScale.Fit, fallback = { NoArt(name, this@with, Modifier.fillMaxSize()) }) }
+                        }
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 4.du), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.du)) {
+                // How long until it moves on; gone once a touch holds it.
+                Box(Modifier.weight(1f).height(3.du).clip(RoundedCornerShape(2.du)).background(if (held) Color.Transparent else Color(0x1FFFFFFF))) {
+                    if (!held) Box(Modifier.fillMaxWidth(left.value).height(3.du).background(Brush.horizontalGradient(listOf(Color(0xFFF7DA97), Color(0xFFE8B95B)))))
+                }
+                DockButton("OK", !ctx.busy, this@with, Modifier.widthIn(min = 112.du).padFirst(ctx), look = Look.SEARCH_GOLD, weight = FontWeight.Bold) { ok() }
+            }
+        }
     }
 }
+
+/** A look's title and line: the card doing it ("Eclipsed Kithkin") over Forge's words ("Looking at cards in your library"). */
+internal data class LookWords(val title: String, val line: String)
+
+internal fun lookWords(p: Prompt, st: MatchState): LookWords {
+    val said = MatchState.tidy(cpuName(plainText(p.rawMessage.ifEmpty { p.message }.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: "")))
+    val source = searchSource(st)
+    val line = said.ifEmpty { if (p.options.size == 1) "Revealed" else "Revealed cards" }
+    return if (source.isNotEmpty()) LookWords(source, line) else LookWords(line, "")
+}
+
+/** The option's card name, ids off ("Keeper of the Quiet Hour (231)" reads "Keeper of the Quiet Hour"). */
+internal fun lookName(o: PromptOption): String = plainText(o.cardName ?: o.label)
+
+/** How long a look stays before it moves on: 2.4 s, and 0.9 s more for each card (at most 9 s). */
+internal fun lookMs(cards: Int): Int = (2400 + 900 * cards.coerceAtLeast(1)).coerceAtMost(9000)
 
 /** forge-emote-pop: from opacity 0, scale .8 (.22 s); none with reduced motion. */
 @Composable
@@ -832,11 +897,11 @@ private fun ChoiceList(ctx: DockCtx, draft: MutableList<Int>) = with(ctx.d) {
     DockLine(MatchState.tidy(cpuName(ask.ifEmpty { if (p.max == 1) "Choose one" else "Choose up to ${p.max}" })), this)
     val firstOn = p.options.firstOrNull { it.described }?.index
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.du)) {
-        for (o in p.options) DockButton(o.label, !ctx.busy && o.described, this@with, Modifier.fillMaxWidth().then(if (o.index == firstOn) Modifier.padFirst(ctx) else Modifier).semantics { selected = o.index in draft },
+        for (o in p.options) DockButton(plainText(o.label), !ctx.busy && o.described, this@with, Modifier.fillMaxWidth().then(if (o.index == firstOn) Modifier.padFirst(ctx) else Modifier).semantics { selected = o.index in draft },
             look = if (o.index in draft) Look.PRESSED else Look.PLAIN, align = TextAlign.Start) { select(p, draft, o.index) }
     }
     if (p.options.any { !it.described }) Diagnostic("Some native options have no safe presentation. Those options remain disabled.", this)
-    DockLine(if (draft.isNotEmpty()) "Selected: ${draft.joinToString(" · ") { i -> p.options.firstOrNull { it.index == i }?.label ?: "" }}" else "Nothing selected", this, Color(0xFFDFC58E))
+    DockLine(if (draft.isNotEmpty()) "Selected: ${draft.joinToString(" · ") { i -> p.options.firstOrNull { it.index == i }?.label?.let(::plainText) ?: "" }}" else "Nothing selected", this, Color(0xFFDFC58E))
     DockButton(confirmLabel, confirmOn, this, if (firstOn == null) Modifier.padFirst(ctx) else Modifier, look = if (draft.isNotEmpty() || p.min > 0) Look.SEARCH_GOLD else Look.PLAIN, weight = FontWeight.Bold, ring = CountAt.RIGHT) { ctx.intents.reply(p.id, null, draft.toList(), null) }
     DockButton("Clear selection", !ctx.busy, this) { draft.clear() }
     if (modeBackOutOffered(p, ctx.st)) DockButton("Cancel", !ctx.busy, this) {

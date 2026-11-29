@@ -89,7 +89,7 @@ object StackRead {
     fun words(s: StackItem): String {
         val src = s.source
         val ability = s.ability || src == null || src.zone != "Stack"
-        return if (ability) s.text.substringAfter(" — ", s.text).trim() else src?.text?.trim().orEmpty().ifEmpty { s.text.trim() }
+        return dev.cardstashy.nativeplay.engine.EngineText.dropIds(if (ability) s.text.substringAfter(" — ", s.text).trim() else src?.text?.trim().orEmpty().ifEmpty { s.text.trim() })
     }
 
     /** A card the item is about (a target, or a card Forge's note named), with where it is now. */

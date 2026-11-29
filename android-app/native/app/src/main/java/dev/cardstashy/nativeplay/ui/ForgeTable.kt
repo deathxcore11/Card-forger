@@ -382,7 +382,7 @@ internal fun bigBoard(w: Dp, h: Dp) = w >= 600.dp && h >= 480.dp
 internal fun chromeU(w: Dp, h: Dp) = ZoneLayout.scale(w.value, h.value)
 
 /** A seat's commander for its portrait's inspect, always named as that seat's card (CardInspect reads "CPU" or "You" from its controller). */
-internal fun commanderOf(p: Player): Card? = p.command.firstOrNull()?.let { if (it.controller < 0) it.copy(controller = p.id) else it }
+internal fun commanderOf(p: Player): Card? = p.command.firstOrNull { !it.effect }?.let { if (it.controller < 0) it.copy(controller = p.id) else it }
 
 /** Records this element's box in root space under [key] when a table [Anchors] is provided (tests read the boxes to prove nothing overlaps). */
 @Composable
@@ -2764,6 +2764,7 @@ private fun Crest(sh: CommanderMarks.Shield?, owner: Int, modifier: Modifier, d:
         lineTo(s.width, s.height * .6f); quadraticTo(s.width, s.height * .86f, s.width / 2, s.height)
         quadraticTo(0f, s.height * .86f, 0f, s.height * .6f); lineTo(0f, r); quadraticTo(0f, 0f, r, 0f); close()
     }
+    if (sh.effect) { EffectChip(sh, owner, modifier, d, onInspect); return@with }
     Box(modifier.size(58.du, 70.du), contentAlignment = Alignment.Center) {
         Box(Modifier.size(46.du, 60.du).drawBehind { drawCircle((if (playable) Ice else Gold).copy(alpha = .18f), radius = size.width * .7f) }
             // The playable ring (ice, solid) round the shield while the commander can be cast now.
@@ -2786,6 +2787,32 @@ private fun Crest(sh: CommanderMarks.Shield?, owner: Int, modifier: Modifier, d:
                 Text("IN PLAY", style = sans((9f * maxOf(1f, u)).sp, FontWeight.ExtraBold, Color(0xFF62E39A)).copy(letterSpacing = .04.em), maxLines = 1, softWrap = false)
             }
         } else anchors?.rects?.remove("cmdinplay$owner")
+    }
+}
+
+/**
+ * Randall 28 Nov: an effect Forge keeps in the command zone (a warped Quantum Riddler) stood in the commander's shield with a grey
+ * face and "(102)" in its name. It is drawn as what it is: the art of the card it came from on a small card-shaped chip (not a shield),
+ * a dark "WARP" / "EFFECT" tag over its foot and "+N" when there are more. A tap opens it (its card and its one rule).
+ */
+@Composable
+private fun EffectChip(sh: CommanderMarks.Shield, owner: Int, modifier: Modifier, d: Du, onInspect: (Card) -> Unit) = with(d) {
+    val c = sh.card
+    val label = CommanderMarks.effectLabel(c)
+    val shape = RoundedCornerShape(7.du)
+    Box(modifier.size(58.du, 70.du).anchorRect("effect$owner"), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(46.du, 60.du).clip(shape).background(Color(0xFF141418)).border(1.5.dp, Color(0x99D6AD64), shape)
+            .clickable { onInspect(c) }
+            .semantics { contentDescription = "${c.name}, ${c.type.lowercase()}" + if (sh.more > 0) ", and ${sh.more} more" else ""; role = Role.Button }) {
+            CardImage(c.name, Modifier.fillMaxSize(), crop = true)
+        }
+        Box(Modifier.align(Alignment.BottomCenter).offset(y = (-6).du).clip(RoundedCornerShape(999.dp)).background(Color(0xE60B0D12))
+            .border(1.dp, Color(0x80D6AD64), RoundedCornerShape(999.dp)).padding(horizontal = 5.du, vertical = 1.du)) {
+            Text(label, style = sans((9f * maxOf(1f, u)).sp, FontWeight.ExtraBold, Color(0xFFE8C36F)).copy(letterSpacing = .04.em), maxLines = 1, softWrap = false)
+        }
+        if (sh.more > 0) Box(Modifier.align(Alignment.TopStart).offset(x = 2.du, y = 1.du).heightIn(min = 18.du).widthIn(min = 22.du)
+            .clip(RoundedCornerShape(999.dp)).background(Color(0xFFE3C070)).border(1.dp, Color(0xFF1B1405), RoundedCornerShape(999.dp)).padding(horizontal = 5.du),
+            contentAlignment = Alignment.Center) { Text("+${sh.more}", style = sans((11f * maxOf(1f, u)).sp, FontWeight.ExtraBold, Color(0xFF1B1405)), maxLines = 1, softWrap = false) }
     }
 }
 
@@ -3049,8 +3076,11 @@ internal fun StackCard(st: MatchState, s: StackItem, n: Int, modifier: Modifier,
             if (!ability && src != null) CardImage(src.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             else Column(Modifier.fillMaxSize().padding(4.du)) {
                 Text((name ?: "Ability"), style = TextStyle(fontFamily = Type.Cinzel, fontWeight = FontWeight.Bold, fontSize = sp(9.5f), color = Color(0xFFF3E7C6)), maxLines = if (small) 1 else 2, overflow = TextOverflow.Ellipsis)
-                // The source's art when there is a source card; no empty frame without one.
-                if (src != null) Box(Modifier.padding(top = 3.du).fillMaxWidth().height(52.du).clip(RoundedCornerShape(3.du))) { CardImage(src.name, Modifier.fillMaxSize(), crop = true) }
+                val words = dev.cardstashy.nativeplay.engine.EngineText.dropIds(if (chapter != null) SagaMarks.chapterWords(s.text) else s.text.substringAfter(" — ", s.text))
+                // The source's art when there is a source card; no empty frame without one. Randall 28 Nov (Eclipsed Kithkin): a long
+                // ability was cut ("put it into you…") under a full-height picture, so the picture gives its room to the words.
+                val artH = stackArtHeight(words.length)
+                if (src != null && artH > 0f) Box(Modifier.padding(top = 3.du).fillMaxWidth().height(artH.du).clip(RoundedCornerShape(3.du))) { CardImage(src.name, Modifier.fillMaxSize(), crop = true) }
                 // A TRIGGER SHOWS ITSELF: an item Forge put up as a trigger says "Trigger" in the caster's colour (gold you, coral CPU).
                 // Mobile table M1: a trigger's card is labelled ABILITY (it said "Trigger").
                 if (chapter != null) Unit
@@ -3059,7 +3089,7 @@ internal fun StackCard(st: MatchState, s: StackItem, n: Int, modifier: Modifier,
                     style = sans(sp(9f), FontWeight.SemiBold, Color(0xFFD8C9A6)).copy(fontStyle = FontStyle.Italic), modifier = Modifier.padding(top = 3.du))
                 Box(Modifier.padding(top = 3.du).fillMaxWidth().height(1.dp).background(rim.copy(alpha = .5f)))
                 // X13: the ability's words wrap over as many lines as the card has room for, stepping the size down before cutting ("shares a cr…").
-                androidx.compose.foundation.text.BasicText(if (chapter != null) SagaMarks.chapterWords(s.text) else s.text.substringAfter(" — ", s.text), style = sans(sp(8.5f), FontWeight.Normal, Color(0xFFEEE6D4)),
+                androidx.compose.foundation.text.BasicText(words, style = sans(sp(8.5f), FontWeight.Normal, Color(0xFFEEE6D4)),
                     modifier = Modifier.weight(1f).padding(top = 3.du, bottom = if (chapter != null) 20.du else 0.dp),
                     overflow = TextOverflow.Ellipsis, autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = sp(6.5f), maxFontSize = sp(8.5f), stepSize = sp(.25f)))
             }
@@ -3073,6 +3103,9 @@ internal fun StackCard(st: MatchState, s: StackItem, n: Int, modifier: Modifier,
             .border(2.dp, Color(0xFFFFF3CF), RoundedCornerShape(999.dp)).padding(horizontal = 5.du)) { Text("×$n", style = sans(sp(11f), FontWeight.Bold, Color(0xFF2A1D05))) }
     }
 }
+
+/** The stack card's picture height (du) for an ability of [chars] letters: full under 90, half under 150, none past it (the words come first). */
+internal fun stackArtHeight(chars: Int): Float = when { chars <= 90 -> 52f; chars <= 150 -> 30f; else -> 0f }
 
 /** The source's name Forge leads a stack entry's text with ("Soul Warden — Whenever…"), or null. */
 internal fun stackSourceName(text: String): String? = text.substringBefore(" \u2014 ", "").trim().takeIf { it.isNotEmpty() && it.length <= 60 }
@@ -3860,8 +3893,9 @@ internal fun askLine(st: MatchState): String? {
         if (ask.isEmpty()) ask = if (input == "InputSelectTargets") "Choose a target" else "Choose a card on the table"
         ask = if (oneTarget(st) && !Pad.connected.value) ask.replace(Regex("^(Select|Choose) (a )?targets? for", RegexOption.IGNORE_CASE), "Tap a target for") else ask.replace(Regex("^Select\\b"), "Choose")
         // Mobile table M1: a target question always starts with the card that asks it, never a bare "Select target creature".
-        asker(st)?.let { a -> return askerLine(a, if (stackOnly) ask else a.pick.ifEmpty { ask }.replace(Regex("^Select\\b"), "Choose")) }
-        return ask
+        // Never Forge's object ids ("Choose a target for Goblin Guide (45)").
+        asker(st)?.let { a -> return dev.cardstashy.nativeplay.engine.EngineText.dropIds(askerLine(a, if (stackOnly) ask else a.pick.ifEmpty { ask }.replace(Regex("^Select\\b"), "Choose"))) }
+        return dev.cardstashy.nativeplay.engine.EngineText.dropIds(ask)
     }
     // A payment your mana can't finish says so above the hand; Cancel is the way out.
     // Gaps list 2: your own trigger's optional payment with no mana is declined for you, so the line says that, not "Not enough mana".

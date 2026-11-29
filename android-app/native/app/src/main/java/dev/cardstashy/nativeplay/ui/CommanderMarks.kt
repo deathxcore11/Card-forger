@@ -11,7 +11,9 @@ import dev.cardstashy.nativeplay.engine.Player
 internal object CommanderMarks {
     /** The commander's shield beside its player's square: the card, Forge's tax for the next cast (null: none to show) and
      *  whether the commander is on the battlefield now ("In play"). */
-    data class Shield(val card: Card, val tax: Int?, val inPlay: Boolean)
+    data class Shield(val card: Card, val tax: Int?, val inPlay: Boolean,
+        /** No commander: [card] is the newest effect Forge keeps in the command zone (a warp), [more] the others; drawn as an effect chip, not a shield. */
+        val effect: Boolean = false, val more: Int = 0)
 
     /** Losing threshold for damage from one commander (rule 903.10a); the line reads "N/21". */
     const val LETHAL = 21
@@ -24,8 +26,10 @@ internal object CommanderMarks {
         val c = p.command.firstOrNull { it.commander }
             ?: players.asSequence().flatMap { it.battlefield }.firstOrNull { it.commander && it.owner == p.id }
             ?: (p.graveyard + p.exile).firstOrNull { it.commander && it.owner == p.id }
-            ?: p.command.firstOrNull()
-            ?: return null
+            // An effect Forge keeps there (a warp, "X's Effect") is never a commander (Randall 28 Nov: a warped Quantum Riddler
+            // stood as the CPU's commander in a 60-card match): with no commander the newest effect shows as an effect chip.
+            ?: p.command.firstOrNull { !it.effect }
+            ?: return effects(p).takeIf { it.isNotEmpty() }?.let { e -> Shield(e.last(), null, false, effect = true, more = e.size - 1) }
         return Shield(c, c.commanderTax?.takeIf { it > 0 }, c.zone == "Battlefield")
     }
 
@@ -53,6 +57,12 @@ internal object CommanderMarks {
         val head = name.substringBefore(',').trim().ifEmpty { "Cmdr" }
         return if (head.length <= max) head else head.take(max - 1).trimEnd() + "\u2026"
     }
+
+    /** The effects Forge keeps in [p]'s command zone (a warp, "X's Effect"), newest last; shown as one chip when [p] has no shield. */
+    fun effects(p: Player): List<Card> = p.command.filter { it.effect }
+
+    /** The chip's label: "WARP" for a warp, else "EFFECT". */
+    fun effectLabel(c: Card): String = if (c.type.startsWith("Warp")) "WARP" else "EFFECT"
 
     /** The crown on a battlefield tile: the card is a commander (Forge's flag) and on the battlefield. */
     fun crowned(c: Card): Boolean = c.commander && c.zone == "Battlefield"

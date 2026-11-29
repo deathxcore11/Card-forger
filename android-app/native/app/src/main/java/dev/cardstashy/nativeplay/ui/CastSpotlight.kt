@@ -388,7 +388,7 @@ fun CardInspect(card: Card, viewer: Int?, start: PadAct? = null,
     near: Rect? = null,
     onClose: () -> Unit) {
     val yours = viewer == null || card.controller == viewer
-    val where = when (card.zone) { "Battlefield" -> "On the battlefield"; "Hand" -> "In hand"; "Graveyard" -> "In the graveyard"; "Exile" -> "In exile"; "Stack" -> "On the stack"; "Command" -> "In the command zone"; else -> card.zone }
+    val where = if (card.effect) card.type.ifEmpty { "Effect" } else when (card.zone) { "Battlefield" -> "On the battlefield"; "Hand" -> "In hand"; "Graveyard" -> "In the graveyard"; "Exile" -> "In exile"; "Stack" -> "On the stack"; "Command" -> "In the command zone"; else -> card.zone }
     val state = buildList {
         if (card.attacking) add("Attacking"); if (card.blocking) add("Blocking")
         if (card.tapped && card.zone == "Battlefield") add("Tapped")
@@ -396,7 +396,9 @@ fun CardInspect(card: Card, viewer: Int?, start: PadAct? = null,
         if (card.damage > 0) add("${card.damage} damage")
         card.counters.forEach { (k, v) -> if (v > 0) add("$v ${k.lowercase().replace('_', ' ').replace("p1p1", "+1/+1").replace("m1m1", "\u22121/\u22121")} counter" + if (v > 1) "s" else "") }
     }.joinToString(" \u00B7 ")
-    val s = remember(card) { Spotlight(card, if (yours) "You" else "CPU", where, emptyList(), 0, yours, note = state) }
+    // An effect's rule is written for its owner ("You may cast Quantum Riddler."): on the CPU's it reads "The CPU may …".
+    val shown = if (card.effect && !yours) card.copy(text = card.text.replace(Regex("^You (may|can)\\b"), "The CPU $1")) else card
+    val s = remember(shown) { Spotlight(shown, if (yours) "You" else "CPU", where, emptyList(), 0, yours, note = state) }
     val tile = near?.takeIf { !beside && card.zone == "Battlefield" && it.width > 0f && it.height > 0f }
     val enter = remember(card) { Animatable(if (Motion.still) 1f else 0f) }
     LaunchedEffect(card) { enter.animateTo(1f, tween(if (tile != null) InspectNear.ENTER_MS else 200, easing = FastOutSlowInEasing)) }
