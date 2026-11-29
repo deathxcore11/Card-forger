@@ -24,7 +24,7 @@ function chamfer(D, nu, nv) {
   for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { let d = D[j * nu + i]; if (i) d = Math.min(d, D[j * nu + i - 1] + 1); if (j) { d = Math.min(d, D[(j - 1) * nu + i] + 1); if (i) d = Math.min(d, D[(j - 1) * nu + i - 1] + R2); if (i < nu - 1) d = Math.min(d, D[(j - 1) * nu + i + 1] + R2); } D[j * nu + i] = d; }
   for (let j = nv - 1; j >= 0; j--) for (let i = nu - 1; i >= 0; i--) { let d = D[j * nu + i]; if (i < nu - 1) d = Math.min(d, D[j * nu + i + 1] + 1); if (j < nv - 1) { d = Math.min(d, D[(j + 1) * nu + i] + 1); if (i < nu - 1) d = Math.min(d, D[(j + 1) * nu + i + 1] + R2); if (i) d = Math.min(d, D[(j + 1) * nu + i - 1] + R2); } D[j * nu + i] = d; }
 }
-const FLATS = new Set([MAT.pave, MAT.pave2, MAT.terr, MAT.sand]);
+const FLATS = new Set([MAT.pave, MAT.terr, MAT.sand]);       /* pave2 (mat 2) at ground is laid paving that keeps its edge: a road, a court (map thread, 29 Nov); it counts as something a rider uses */
 // a place's open paving fades the farther it lies from anything a rider uses (a pool, stairs, a ledge, a bank), so an apron follows the shape it serves instead of ending in a square corner
 function sandGrid(P) {
   const nu = Math.ceil(P.A * 2) + 1, nv = Math.ceil(P.B * 2) + 1, D = new Float32Array(nu * nv), F = new Float32Array(nu * nv), BIG = 40;
@@ -39,7 +39,7 @@ const sandAt = (G, P, u, v) => { const fu = Math.max(0, Math.min(G.nu - 1.001, u
 export function placePaint(P, x, z, o) {
   if (!P._sand) { const keep = { h: o.h, mat: o.mat, zone: o.zone, d: o.d, w: o.w, part: o.part, k: o.k }; P._sand = sandGrid(P); Object.assign(o, keep); }       // (evalLocal shares its answer object with the caller, so the caller's reading is put back)
   const p = o.part;
-  if (o.h < 0.3 && o.zone !== Z_WALL && o.zone !== Z_FLOOR && o.mat !== MAT.pool && o.mat !== MAT.chan && o.mat !== MAT.sand) {       // the desert has blown in over every edge where paving meets sand: tongues and drifts, thickest at the edge, never a hard line
+  if (o.h < 0.3 && o.zone !== Z_WALL && o.zone !== Z_FLOOR && o.mat !== MAT.pool && o.mat !== MAT.chan && o.mat !== MAT.sand && o.mat !== MAT.pave2) {       // the desert has blown in over every edge where paving meets sand: tongues and drifts, thickest at the edge, never a hard line
     const dx = x - P.x, dz = z - P.z, u = dx * P.c + dz * P.s, v = -dx * P.s + dz * P.c, e = sandAt(P._sand, P, u, v), n = vn(x, z, 5) * 0.7 + vn(x, z, 1.7) * 0.3, reach = 0.8 + 5.2 * n * n;
     if (e < reach) return 0;       // 0: the land's own sand, so a drift is the same sand as the dunes round the place
     if (e < reach + 3.5) { const t = 1 - (e - reach) / 3.5, c = placePaintBase(P, x, z, o); return mixc(c, landSand(x, z), 0.6 * t * t * (0.6 + 0.4 * vn(x, z, 1.1))); }       // a dusting of sand beyond the drift, fading in over 3.5 m
