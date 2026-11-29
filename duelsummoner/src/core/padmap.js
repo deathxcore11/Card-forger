@@ -48,3 +48,6 @@ export const marksFor = (id, glyphs) => BY_GLYPHS[glyphs] || padFamily(id);
 export const faceLabel = (family, pos) => (FACE[family] || FACE.xbox)[pos];
 // the mark of one face button for the pad in hand, in the browser (window.__dsPadId and window.__dsGlyphs are set by the view)
 export const faceNow = pos => { const w = typeof window !== 'undefined' ? window : {}; return faceLabel(marksFor(w.__dsPadId, w.__dsGlyphs), pos); };
+// the shoulder and trigger names each family prints on its pad
+export const SHOULDER = { ps: { L1: 'L1', R1: 'R1', L2: 'L2', R2: 'R2' }, xbox: { L1: 'LB', R1: 'RB', L2: 'LT', R2: 'RT' }, nin: { L1: 'L', R1: 'R', L2: 'ZL', R2: 'ZR' }, plain: { L1: 'L1', R1: 'R1', L2: 'L2', R2: 'R2' } };
+export const shoulderNow = k => { const w = typeof window !== 'undefined' ? window : {}; return (SHOULDER[marksFor(w.__dsPadId, w.__dsGlyphs)] || SHOULDER.xbox)[k]; };

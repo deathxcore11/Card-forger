@@ -307,6 +307,45 @@
   @media (max-height:460px) { #startScreen .mainRow { grid-template-columns:minmax(180px, 26vw) minmax(0, 1fr) minmax(200px, 30vw); } #startScreen .goals { cursor:pointer; } #startScreen .goals:not(.open) .trk:nth-of-type(n+2) { display:none; } #startScreen .goals:not(.open)::after { content:'tap for more'; color:#9AA3AE; font-size:11px; } #startScreen .goals h3 { margin:0 0 4px; } }
   @media (max-width:640px) { #startScreen .mainRow { grid-template-columns:1fr; } #startScreen .mainMid { display:none; } }
   body[data-mode=start] #devbar, body[data-mode=pause] #devbar { left:auto !important; top:auto !important; right:8px !important; bottom:4px !important; }
+  /* Options (src/view/settings-screen.js optionsHtml): three tabs, one glass panel of rows and a side panel, the pad's hints at the foot. Sized to the height so it fits a 412 px tall phone in landscape. */
+  body[data-menu=settings] #menuBody { width:min(1180px, 96vw); }
+  .opts { --os:clamp(11px, 1.9vh + .35vw, 16px); display:grid; grid-template-rows:auto minmax(0, 1fr) auto; gap:calc(var(--os) * .9); height:min(calc(100vh - 40px), 760px); font-size:var(--os); color:#f3e3c2; }
+  .opts .ohead { display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+  .opts h2 { margin:0; font-family:var(--serif); font-weight:600; letter-spacing:.35em; color:var(--gold2); font-size:calc(var(--os) * 2); text-shadow:0 2px 14px #000c; }
+  .opts .otabs { display:flex; align-items:center; gap:6px; margin-left:auto; }
+  #menuScreen .opts .otab { margin:0; padding:calc(var(--os) * .55) calc(var(--os) * 1.2); font-size:calc(var(--os) * .9); letter-spacing:.12em; text-transform:uppercase; border-radius:12px; }
+  #menuScreen .opts .otab.sel { color:#10131a; background:linear-gradient(180deg, var(--gold2), var(--gold)); border-color:var(--gold); }
+  #menuScreen .opts .obump { margin:0; padding:4px 7px; font-size:calc(var(--os) * .72); letter-spacing:0; color:#f3e3c2; background:rgba(0,0,0,.45); border:1px solid var(--edge); border-radius:7px; }
+  .opts .obody { display:grid; grid-template-columns:minmax(0, 1.55fr) minmax(0, 1fr); gap:calc(var(--os) * 1.1); min-height:0; }
+  .opts .opanel { background:linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.035)), rgba(8,10,15,.62); border:1px solid var(--edge); border-radius:20px; box-shadow:inset 0 1px 0 rgba(232,196,110,.35); padding:calc(var(--os) * .7); min-height:0; overflow-y:auto; -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); }
+  .opts .orows { display:flex; flex-direction:column; gap:2px; }
+  .opts .orow { display:grid; grid-template-columns:minmax(0, 1fr) auto; align-items:center; gap:12px; padding:calc(var(--os) * .45) calc(var(--os) * .8); border-radius:12px; border:1px solid transparent; cursor:default; outline:none; }
+  .opts .orow:hover { background:rgba(255,255,255,.04); }
+  .opts .orow.padfocus, .opts .orow:focus-visible { background:rgba(232,196,110,.1); border-color:var(--gold); box-shadow:0 0 0 2px rgba(232,196,110,.25); }
+  .opts .ol b { display:block; font-weight:600; font-size:calc(var(--os) * 1.02); color:#f3e3c2; }
+  .opts .ol small { display:block; color:#a89a86; font-size:calc(var(--os) * .78); margin-top:1px; }
+  .opts .oseg { display:inline-flex; border:1px solid rgba(232,196,110,.55); border-radius:11px; overflow:hidden; }
+  .opts .oseg span { padding:calc(var(--os) * .38) calc(var(--os) * .72); font-size:calc(var(--os) * .84); color:var(--gold2); white-space:nowrap; cursor:pointer; user-select:none; }
+  .opts .oseg span.on { color:#10131a; background:linear-gradient(180deg, var(--gold2), var(--gold)); font-weight:600; }
+  .opts .osl { display:inline-flex; align-items:center; gap:10px; }
+  .opts .osl input[type=range] { -webkit-appearance:none; appearance:none; width:calc(var(--os) * 10); height:6px; border-radius:6px; margin:0; background:linear-gradient(90deg, var(--gold) 0 var(--f, 50%), rgba(255,255,255,.14) var(--f, 50%) 100%); cursor:pointer; }
+  .opts .osl input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:calc(var(--os) * 1.15); height:calc(var(--os) * 1.15); border-radius:50%; background:var(--gold2); box-shadow:0 0 0 4px rgba(232,196,110,.25); border:0; }
+  .opts .osl input[type=range]::-moz-range-thumb { width:calc(var(--os) * 1.15); height:calc(var(--os) * 1.15); border-radius:50%; background:var(--gold2); box-shadow:0 0 0 4px rgba(232,196,110,.25); border:0; }
+  .opts .ov { width:2.4em; text-align:right; font-variant-numeric:tabular-nums; color:var(--gold2); font-size:calc(var(--os) * .9); }
+  .opts .oside { display:flex; flex-direction:column; gap:calc(var(--os) * .5); }
+  .opts .oside h3 { margin:2px 4px 0; font-family:var(--serif); font-weight:600; color:var(--gold2); letter-spacing:.15em; font-size:calc(var(--os) * 1.05); }
+  .opts .oside p { margin:0 4px; color:#a89a86; font-size:calc(var(--os) * .82); line-height:1.45; }
+  .opts .omap { display:grid; grid-template-columns:auto 1fr; gap:calc(var(--os) * .38) 10px; margin:2px 4px 0; align-items:center; font-size:calc(var(--os) * .84); }
+  .opts .omap em { font-style:normal; color:#a89a86; font-size:.92em; }
+  .opts .og { display:inline-grid; place-items:center; min-width:calc(var(--os) * 1.6); height:calc(var(--os) * 1.6); padding:0 5px; border-radius:999px; font:700 calc(var(--os) * .78)/1 var(--sans); font-style:normal; color:#10131a; background:var(--gold2); justify-self:start; }
+  .opts .og.sh { background:rgba(255,255,255,.12); color:#f3e3c2; border:1px solid var(--edge); border-radius:7px; }
+  #menuScreen .opts .oreset { margin:auto 0 0; align-self:flex-start; padding:calc(var(--os) * .45) calc(var(--os) * .9); font-size:calc(var(--os) * .76); color:#a89a86; background:transparent; border:1px solid var(--edge); border-radius:11px; letter-spacing:.06em; }
+  .opts .ofoot { display:flex; align-items:center; justify-content:flex-end; gap:calc(var(--os) * 1.4); color:#a89a86; font-size:calc(var(--os) * .84); }
+  .opts .ofoot span { display:inline-flex; align-items:center; gap:6px; }
+  #menuScreen .opts #setBack { margin:0; display:inline-flex; align-items:center; gap:8px; padding:calc(var(--os) * .45) calc(var(--os) * 1.1); font-size:calc(var(--os) * .84); }
+  @media (max-height:460px) { .opts { height:calc(100vh - 16px); } .opts .ol small { display:none; } }
+  body[data-menu=settings] #menuScreen { padding-top:12px; padding-bottom:8px; }
+  body[data-mode=pause]:has(#menuScreen.on) #rideHud, body:has(#menuScreen.on) #pfCard { visibility:hidden; }       /* Options over the pause menu: the ride meter and the test card stay behind it */
   /* duelist select: the live duelist on the left, the panels on the right */
   body[data-cam=left] #menuScreen { align-items:flex-end; padding-right:3vw; } body[data-cam=left] #menuBody { width:min(760px, 56vw); } body[data-cam=left] #menuScreen .selWrap { flex-direction:column; flex-wrap:nowrap; } body[data-cam=left] #menuScreen .selLeft, body[data-cam=left] #menuScreen .selRight { min-width:0; flex:none; }
   /* a long card never pushes TAKE off: the text scrolls inside the card and the buttons stay at its foot */
@@ -631,7 +670,7 @@ body.rm :is(#startScreen, #menuScreen, #offerScreen, #pauseScreen, #deadScreen),
     <div class="mat panel" id="pmMat"><div id="pmHeader"></div><div id="pmMonsters" class="pmRow m"></div><div id="pmSpells" class="pmRow s"></div><div id="pmItems"></div></div>
     <div class="ledger panel">
       <div class="tabs" id="pmTabs"><button class="tab sel" data-pt="actions">Actions</button><button class="tab" data-pt="stats">Stats</button><button class="tab" data-pt="rites">Rites</button></div>
-      <div id="pmActions"><button id="resumeBtn" class="goldbtn">RESUME</button><button id="pmSettings">Settings</button><button id="pmMap">Map</button><button id="pmRestart" data-hold="1">Restart (hold)</button><button id="endBtn" data-hold="1" class="dangerBtn">End run (hold)</button></div>
+      <div id="pmActions"><button id="resumeBtn" class="goldbtn">RESUME</button><button id="pmSettings">Options</button><button id="pmMap">Map</button><button id="pmRestart" data-hold="1">Restart (hold)</button><button id="endBtn" data-hold="1" class="dangerBtn">End run (hold)</button></div>
       <div id="pmStats" style="display:none"></div><div id="pmRites" style="display:none"></div>
     </div>
   </div>

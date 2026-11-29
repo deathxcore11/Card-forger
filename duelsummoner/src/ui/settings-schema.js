@@ -57,8 +57,8 @@ export const ROWS = [
   R('keyBindings', 'controls', 'Key bindings', 'action', null, { phone: null, thor: null, portal: null, pc: null }, { section: 'kbm', show: c => c.cls === 'pc' || !!c.keyboard }),
   R('resetControls', 'controls', 'Reset controls', 'danger', null, all(null), { section: 'reset' }),
   // ---- Sound ----
-  sld('volMaster', 'sound', 'Master', 0, 100, 5, all(80)), sld('volMusic', 'sound', 'Music', 0, 100, 5, all(70)), sld('volBattle', 'sound', 'Battle', 0, 100, 5, all(80)),
-  sld('volRewards', 'sound', 'Rewards', 0, 100, 5, all(50)), sld('volInterface', 'sound', 'Interface', 0, 100, 5, all(60)), sld('volWorld', 'sound', 'World', 0, 100, 5, all(60)),
+  sld('volMaster', 'sound', 'Master', 0, 100, 5, all(80)), sld('volMusic', 'sound', 'Music', 0, 100, 5, all(70)), sld('volBattle', 'sound', 'Battle', 0, 100, 5, all(70)),
+  sld('volRewards', 'sound', 'Rewards', 0, 100, 5, all(70)), sld('volInterface', 'sound', 'Interface', 0, 100, 5, all(70)), sld('volWorld', 'sound', 'World', 0, 100, 5, all(70)),       // 70 is what src/view/audio.js plays when a slider was never moved (unity), so the screen shows the level you hear
   // ---- Access ----
   seg('textSize', 'access', 'Text size', ['standard', 'large', 'largest'], all('standard')),
   sw('reduceMotion', 'access', 'Reduce motion', all(false)),

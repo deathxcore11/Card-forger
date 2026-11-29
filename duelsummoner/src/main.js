@@ -93,7 +93,7 @@ import { boardUrl, sendAndFollow } from './core/board.js';
 import { TouchControls } from './core/touch.js';
 import { updateSee, SEE } from './view/seethrough.js';
 import { tone } from './view/reveal.js';
-import { PadEdges, firstPad, move as padMove, press as padPressEl, adjust as padAdjust, back as padBack, hasBack as padHasBack, clearRing, ringEl } from './core/padnav.js';
+import { PadEdges, firstPad, move as padMove, press as padPressEl, adjust as padAdjust, back as padBack, hasBack as padHasBack, topRoot as padTopRoot, clearRing, ringEl } from './core/padnav.js';
 import { decideBack } from './core/backguard.js';
 import { loadRig } from './view/rig.js';
 import { BRACKET_NAMES } from './sim/ledger.js';
@@ -394,7 +394,7 @@ window.addEventListener('popstate', () => {
   const now = performance.now() / 1000, mainMenu = MODE === 'start' && document.body.dataset.menu === 'main';
   { const p = firstPad(); if (p && p.buttons && p.buttons.some(b => b && b.pressed)) padSeen = now; }       /* read the pad at the Back itself too, so a slow frame never misses it */
   const canStepBack = MODE === 'offer' ? !!(game.offer && game.offer.leave) : !mainMenu && (mapOpen || padHasBack());
-  const d = decideBack({ mode: MODE, now, padSeen, canStepBack, armedAt: backArmed });
+  const overPause = MODE === 'pause' && $('menuScreen').classList.contains('on'), d = decideBack({ mode: overPause ? 'menu' : MODE, now, padSeen, canStepBack: canStepBack || overPause, armedAt: backArmed });
   if (d === 'leave') { try { history.back(); } catch (e) { /* nowhere to go */ } return; }
   pushGuard(); backArmed = d === 'arm' ? now : null;
   if (d === 'pause') { if (mapOpen) toggleMap(false); else setMode('pause'); }
@@ -415,7 +415,8 @@ function padPress(n) {
     if (n === 'x') { offerKey(game, 'KeyR', menu); return; } if (n === 'y') { offerKey(game, 'KeyP', menu); return; } if (n === 'b') { offerKey(game, 'KeyL', menu); return; }
     if (offerGuard()) return;                                                         // nothing is taken in the first 0.3 s
   }
-  if (MODE === 'pause' && (n === 'start' || n === 'b')) { $('resumeBtn').click(); return; }
+  if (MODE === 'pause' && (n === 'start' || n === 'b') && !$('menuScreen').classList.contains('on')) { $('resumeBtn').click(); return; }       /* B on the pause menu resumes; on Options opened from it, B steps back to the pause menu */
+  if (n === 'lb' || n === 'rb' || n === 'y') { const r = padTopRoot(), el = r && r.querySelector('[data-pad-' + n + ']'); if (el) { el.click(); return; } }       /* a screen names its own shoulder and Y actions (Options: tabs and Defaults) */
   if (n === 'b') { padBack(); return; }
   if (n === 'a') { if (!ringEl()) padMove('down'); else padPressEl(); return; }
   if (n === 'left' || n === 'right') { if (padAdjust(n)) return; }

@@ -41,3 +41,53 @@ export function bindSettingsScreen(root, save, ctx, redraw, onChange) {
   for (const s of root.querySelectorAll('select[data-row]')) { const r = rowOf(s.dataset.row); s.onchange = () => { const raw = s.value, v = isNaN(+raw) ? raw : +raw; setVal(save, r, ctx.cls, v); onChange(r.id); }; }
   for (const i of root.querySelectorAll('input[type=range][data-row]')) { const r = rowOf(i.dataset.row); i.oninput = () => { const lab = root.querySelector('[data-val="' + r.id + '"]'); if (lab) lab.textContent = i.value; setVal(save, r, ctx.cls, +i.value); onChange(r.id, true); }; i.onchange = () => onChange(r.id); }
 }
+
+// ---- the Options screen the player sees (src/ui/options.js): Controls, Sound and Visual, only rows the game reads ----
+import { OPT_TABS, OPT_TAB_LABEL, optionsFor, getOpt, setOpt, stepOpt, pressOpt, resetTab, OPT_BY_ID } from '../ui/options.js';
+import { faceNow, shoulderNow } from '../core/padmap.js';
+const g = (t, cls) => '<i class="og' + (cls ? ' ' + cls : '') + '">' + esc(t) + '</i>';
+function optRowHtml(o, v, ctx) {
+  let c;
+  if (o.kind === 'slider') { const f = (v - o.lo) / (o.hi - o.lo) * 100;
+    c = '<span class="osl"><input type="range" tabindex="-1" data-opt="' + o.id + '" min="' + o.lo + '" max="' + o.hi + '" step="' + o.step + '" value="' + v + '" style="--f:' + f.toFixed(1) + '%"><b class="ov">' + v + '</b></span>'; }
+  else c = '<span class="oseg">' + o.choices.map((x, i) => '<span role="radio" aria-checked="' + (String(x) === String(v)) + '" data-optv="' + esc(x) + '"' + (String(x) === String(v) ? ' class="on"' : '') + '>' + esc(o.labels[i]) + '</span>').join('') + '</span>';
+  return '<div class="orow" data-optrow="' + o.id + '" data-padfocus tabindex="0"><span class="ol"><b>' + esc(o.label) + '</b><small>' + esc(o.help(ctx)) + '</small></span>' + c + '</div>';
+}
+function sideHtml(tab, ctx) {
+  if (tab === 'controls') {
+    if (ctx.input === 'pad') { const F = faceNow, S = shoulderNow;
+      return '<h3>On the card</h3><p>The top button acts when something near you answers it. Otherwise it grinds.</p><div class="omap">' +
+        g(F(0)) + '<span>Ollie <em>(hold to load the pop)</em></span>' + g(F(2)) + '<span>Flip</span>' + g(F(1)) + '<span>Grab <em>(down + grab in the air: Slam Drop)</em></span>' +
+        g(F(3)) + '<span>Grind, or Use near a door, chest, shrine or person</span>' + g(S('L1') + ' ' + S('R1'), 'sh') + '<span>Spin <em>(both together: the special)</em></span>' +
+        g(S('L2'), 'sh') + '<span>Revert and manual</span>' + g(S('R2'), 'sh') + '<span>Boost</span>' + g('Start', 'sh') + '<span>Pause</span></div>'; }
+    if (ctx.input === 'touch') return '<h3>Touch</h3><p>The stick sits under your left thumb. Drag anywhere else to look. The buttons on the right change with what is near you: GRIND by a rail, USE by a door, a chest or a person.</p>';
+    return '<h3>Keyboard and mouse</h3><div class="omap">' + g('WASD', 'sh') + '<span>Ride</span>' + g('Mouse', 'sh') + '<span>Look</span>' + g('Space', 'sh') + '<span>Ollie</span>' +
+      g('J', 'sh') + '<span>Flip <em>(or left click)</em></span>' + g('K', 'sh') + '<span>Grab <em>(or right click)</em></span>' + g('F', 'sh') + '<span>Grind</span>' + g('E', 'sh') + '<span>Use</span>' +
+      g('Q E', 'sh') + '<span>Spin</span>' + g('Ctrl', 'sh') + '<span>Revert and manual</span>' + g('Shift', 'sh') + '<span>Boost</span>' + g('X', 'sh') + '<span>The special</span>' + g('Esc', 'sh') + '<span>Pause</span></div>';
+  }
+  if (tab === 'sound') return '<h3>Sound</h3><p>The music is the heart of the game. Hits and grinds are played in time with it, so Music and Effects each have their own slider.</p>';
+  return '<h3>Visual</h3><p>Changes show at once on the world behind this panel.</p><p>Reduce motion also softens the beat pulse and the big impact frames.</p>';
+}
+export function optionsHtml(save, tab, ctx) {
+  const s = save.settings, rows = optionsFor(tab, ctx).map((o, k) => optRowHtml(o, getOpt(s, o.id, ctx), ctx).replace('<div class="orow"', k ? '<div class="orow"' : '<div class="orow" data-padstart')).join(''), i = OPT_TABS.indexOf(tab), pad = ctx.input === 'pad';
+  const prev = OPT_TABS[(i + OPT_TABS.length - 1) % OPT_TABS.length], next = OPT_TABS[(i + 1) % OPT_TABS.length];
+  return '<div class="opts"><div class="ohead"><h2>OPTIONS</h2><div class="otabs">' + (pad ? '<button class="obump" data-nopad data-pad-lb data-otab="' + prev + '" tabindex="-1">' + esc(shoulderNow('L1')) + '</button>' : '<span hidden data-pad-lb data-otab="' + prev + '"></span>') +
+    OPT_TABS.map(t => '<button class="otab' + (t === tab ? ' sel' : '') + '" data-otab="' + t + '">' + OPT_TAB_LABEL[t] + '</button>').join('') +
+    (pad ? '<button class="obump" data-nopad data-pad-rb data-otab="' + next + '" tabindex="-1">' + esc(shoulderNow('R1')) + '</button>' : '<span hidden data-pad-rb data-otab="' + next + '"></span>') + '</div></div>' +
+    '<div class="obody"><div class="opanel orows">' + rows + '</div><div class="opanel oside">' + sideHtml(tab, ctx) + '<button class="oreset" data-pad-y>Reset ' + OPT_TAB_LABEL[tab].toLowerCase() + ' to defaults</button></div></div>' +
+    '<div class="ofoot">' + (pad ? '<span>' + g('◀ ▶') + ' Change</span><span>' + g(faceNow(0)) + ' Next</span><span>' + g(faceNow(3)) + ' Defaults</span>' : '') + '<button id="setBack" class="small" data-back>' + (pad ? g(faceNow(1)) + ' ' : '') + 'BACK</button></div></div>';
+}
+// wires the drawn Options. onChange(id, dragging) applies the change live; redraw() draws the screen again.
+export function bindOptions(root, save, ctx, redraw, onChange, onTab) {
+  const s = save.settings;
+  for (const t of root.querySelectorAll('[data-otab]')) t.onclick = () => onTab(t.dataset.otab);
+  for (const r of root.querySelectorAll('[data-optrow]')) {
+    const id = r.dataset.optrow, o = OPT_BY_ID[id];
+    r._step = dir => { stepOpt(s, id, ctx, dir); onChange(id); redraw(); };
+    r.onclick = e => { if (e.target !== r) return; pressOpt(s, id, ctx); onChange(id); redraw(); };       /* A on the row (the pad ring clicks the row itself); a tap on a choice is handled below */
+    for (const c of r.querySelectorAll('[data-optv]')) c.onclick = () => { const raw = c.dataset.optv, v = o.choices.find(x => String(x) === raw); setOpt(s, id, ctx, v); onChange(id); redraw(); };
+    const inp = r.querySelector('input[type=range]');
+    if (inp) { inp.oninput = () => { const v = +inp.value; setOpt(s, id, ctx, v); inp.style.setProperty('--f', ((v - o.lo) / (o.hi - o.lo) * 100).toFixed(1) + '%'); const b = r.querySelector('.ov'); if (b) b.textContent = v; onChange(id, true); }; inp.onchange = () => onChange(id); }
+  }
+  const rs = root.querySelector('[data-pad-y]'); if (rs) rs.onclick = () => { resetTab(s, ctx.tab, ctx); onChange('reset'); redraw(); };
+}

@@ -8,8 +8,9 @@ import { MONSTERS, FUSIONS, SPELLS, TRAPS, ONE_SHOTS, DUELISTS } from '../data/c
 import { ITEMS } from '../data/items.js';
 import { boardUrl, fetchBoard } from '../core/board.js';
 import { deviceClass } from '../ui/device.js';
-import { settingsHtml, bindSettingsScreen, tabsFor } from './settings-screen.js';
-import { firstPad } from '../core/padnav.js';
+import { settingsHtml, bindSettingsScreen, tabsFor, optionsHtml, bindOptions } from './settings-screen.js';
+import { firstPad, ringEl, setRing } from '../core/padnav.js';
+import { OPT_TABS } from '../ui/options.js';
 import { SEALS } from '../data/seals.js';
 import { oathOpen, diffUnlocked, questProgress, questDone, closestQuests, questFor, mapRecord, masteryOf, outfitUnlocked, setCardEnabled, mapOpen, deckBoxOpen, nextSystem, systemState, systemProgress } from '../core/meta.js';
 import { startBakedPreview } from './portraits.js';
@@ -58,7 +59,7 @@ export function initMenus(env) {
     const ns = nearestSummons(meta(), 1)[0], sumRow = ns ? '<div class="trk"><b>New summon</b><span>' + ns.have + ' / ' + ns.need + '</span><div class="dim" style="font-size:12px;clear:both">' + esc(shortLine(ns.line)) + '</div>' + bar(ns.frac) + '</div>' : '';
     const nx = deckBoxOpen(meta()) ? nextSystem(meta()) : null, np = nx ? systemProgress(meta(), nx.id) : null, toolRow = !deckBoxOpen(meta()) ? '<div class="trk"><b>Deck Box</b><span>' + Math.min(1, meta().questsDone.length) + ' / 1</span><div class="dim" style="font-size:12px;clear:both">Finish any quest to open it.</div>' + bar(0) + '</div>' : nx ? '<div class="trk"><b>Next tool: ' + nx.name + '</b><span>' + (systemState(meta(), nx.id) === 'ready' ? 'ready' : np[0] + ' / ' + np[1]) + '</span><div class="dim" style="font-size:12px;clear:both">' + (systemState(meta(), nx.id) === 'ready' ? 'Buy it in the Deck Box for ' + nx.cost + ' Star Chips.' : np[2] + '. ' + nx.text) + '</div>' + bar(np[0] / np[1]) + '</div>' : '';
     $('startScreen').innerHTML = '<div class="flMandala" aria-hidden="true"></div><div class="chipsTop">Star Chips <b>' + save.starChips + '</b></div><h1 class="flTitle" aria-label="Duel Summoner">' + TITLE + '</h1>' + EQ +
-      '<div class="mainRow fl-enter"><div class="mainBtns"><button id="mPlay">PLAY</button><button id="mShop"' + (deckBoxOpen(meta()) ? '' : ' disabled title="Finish a quest to open the Deck Box"') + '>' + (deckBoxOpen(meta()) ? 'DECK BOX' : '&#128274; DECK BOX') + '</button><button id="mLib">BESTIARY</button><button id="mQuests">QUESTS</button><button id="mSettings">SETTINGS</button><button id="mQuick">QUICK DUEL</button></div>' +
+      '<div class="mainRow fl-enter"><div class="mainBtns"><button id="mPlay">PLAY</button><button id="mShop"' + (deckBoxOpen(meta()) ? '' : ' disabled title="Finish a quest to open the Deck Box"') + '>' + (deckBoxOpen(meta()) ? 'DECK BOX' : '&#128274; DECK BOX') + '</button><button id="mLib">BESTIARY</button><button id="mQuests">QUESTS</button><button id="mSettings">OPTIONS</button><button id="mQuick">QUICK DUEL</button></div>' +
       '<div class="mainMid"></div><div class="mainSide"><div class="panel goals"><h3>NEXT GOALS</h3>' + (tracker || '<p>No quests in progress.</p>') + sumRow + toolRow + '</div>' +
       '</div></div>';       // (the weekly leaderboard panel is gone: leaderboards were skipped, 27 Nov)
     $('mPlay').onclick = showDuelists; const gl = document.querySelector('.goals'); if (gl) gl.onclick = () => gl.classList.toggle('open'); $('mLib').onclick = () => showLibrary(); $('mQuests').onclick = () => showQuests(); $('mShop').onclick = () => { $('startScreen').classList.remove('on'); env.showDeckBox(); };
@@ -190,10 +191,22 @@ export function initMenus(env) {
   }
 
   // ---------- Settings ----------
-  let setTab = 'game', setOpts = {};
+  let setTab = 'controls', setOpts = {};
   function showSettings(tab, opts) { document.body.dataset.menu = 'settings';
     if (typeof tab === 'string') setTab = tab; if (opts) setOpts = opts; else if (typeof tab !== 'string') setOpts = {};
     const cls = deviceClass(), ctx = { cls, pad: !!firstPad(), dual: true, gyro: false, keyboard: false, signedIn: false, inRun: !!setOpts.inRun, version: (document.getElementById('buildLabel') || {}).textContent || '' };
+    if (!/[?&]dev=1/.test(location.search)) {       // the player's Options: Controls, Sound and Visual (src/ui/options.js); ?dev=1 keeps the full spec screen below
+      if (!OPT_TABS.includes(setTab)) setTab = 'controls';
+      const inp = document.body.dataset.input, octx = Object.assign(ctx, { tab: setTab, input: inp === 'pad' || ctx.pad && inp !== 'keys' ? 'pad' : cls === 'phone' || cls === 'portal' || inp === 'touch' ? 'touch' : 'keys' });
+      const rg = ringEl(), keep = rg && rg.dataset && rg.dataset.optrow ? '[data-optrow="' + rg.dataset.optrow + '"]' : rg && rg.dataset && rg.dataset.otab && rg.classList.contains('otab') ? '.otab[data-otab="' + rg.dataset.otab + '"]' : null;
+      open(optionsHtml(save, setTab, octx), 'settings');
+      const draw = () => showSettings(setTab, setOpts), live = (id, dragging) => { if (!dragging) persist(); env.bindSettings(); };
+      bindOptions(root(), save, octx, draw, live, t => { setTab = t; showSettings(t, setOpts); });
+      if (rg) { const el = (keep && root().querySelector(keep)) || root().querySelector('[data-optrow]'); if (el) setRing(el); }       /* the pad ring stays on its row through a redraw, and lands on the first row of a new tab */
+      $('setBack').onclick = setOpts.back ? () => { const b = setOpts.back; setOpts = {}; b(); } : showMain;
+      return;
+    }
+    if (OPT_TABS.includes(setTab) && setTab !== 'controls' && setTab !== 'sound') setTab = 'game';
     { const tl = tabsFor(save, ctx); if (!tl.includes(setTab)) setTab = tl[0] || 'game'; }
     open(settingsHtml(save, setTab, ctx), 'settings');
     const draw = () => showSettings(setTab, setOpts), live = (id, dragging) => { if (!dragging) persist(); env.bindSettings(); };

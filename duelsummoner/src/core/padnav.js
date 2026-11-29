@@ -42,18 +42,18 @@ let cur = null;
 const visible = el => { const r = el.getBoundingClientRect(); if (r.width < 4 || r.height < 4) return false; const s = getComputedStyle(el); return s.visibility !== 'hidden' && s.display !== 'none' && s.opacity !== '0'; };
 export function topRoot() {
   const map = document.getElementById('mapOverlay'); if (map && map.style.display === 'flex') return map;
-  const offer = document.getElementById('offerScreen'), screens = [...document.querySelectorAll('.screen.on')];
+  const offer = document.getElementById('offerScreen'), screens = [...document.querySelectorAll('.screen.on')].filter(el => getComputedStyle(el).display !== 'none');       /* the pause screen stays 'on' but hidden while Options sits over it */
   if (offer && offer.classList.contains('on')) return offer;
   return screens.length ? screens[screens.length - 1] : null;
 }
-export function candidates(root) { return [...root.querySelectorAll(SEL)].filter(visible); }
+export function candidates(root) { return [...root.querySelectorAll(SEL)].filter(el => !el.hasAttribute('data-nopad') && !(el.parentElement && el.parentElement.closest('[data-optrow]')) && visible(el)); }       /* an Options row is one stop: its slider and choices are changed by left and right, not visited */
 export function clearRing() { if (cur) cur.classList.remove('padfocus'); cur = null; document.body.classList.remove('padring'); }
 export function setRing(el) { if (cur && cur !== el) cur.classList.remove('padfocus'); cur = el; if (el) { el.classList.add('padfocus'); document.body.classList.add('padring'); try { el.focus({ preventScroll: true }); el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) { /* optional */ } } }
 export function ringEl() { return cur; }
 // move the ring one step in a direction; with no ring yet, land on the first button in reading order
 export function move(dir) {
   const root = topRoot(); if (!root) return null; const list = candidates(root); if (!list.length) return null;
-  if (!cur || !list.includes(cur)) { list.sort((a, b) => { const A = a.getBoundingClientRect(), B = b.getBoundingClientRect(); return Math.abs(A.top - B.top) > 8 ? A.top - B.top : A.left - B.left; }); setRing(list[0]); return cur; }
+  if (!cur || !list.includes(cur)) { const st = root.querySelector('[data-padstart]'); if (st && list.includes(st)) { setRing(st); return cur; } list.sort((a, b) => { const A = a.getBoundingClientRect(), B = b.getBoundingClientRect(); return Math.abs(A.top - B.top) > 8 ? A.top - B.top : A.left - B.left; }); setRing(list[0]); return cur; }
   const c = cur.getBoundingClientRect(), cx = c.left + c.width / 2, cy = c.top + c.height / 2; let best = null, bs = 1e18;
   for (const el of list) {
     if (el === cur) continue; const r = el.getBoundingClientRect(), dx = r.left + r.width / 2 - cx, dy = r.top + r.height / 2 - cy;
@@ -71,6 +71,7 @@ export function move(dir) {
 export function press() { if (typeof document !== 'undefined') document.body.dataset.input = 'pad'; if (cur && document.body.contains(cur) && visible(cur)) { const el = cur; if (el.tagName === 'INPUT' && el.type === 'range') return false; el.click(); return true; } return false; }
 export function adjust(dir) {
   const el = cur; if (!el || !document.body.contains(el)) return false;
+  if (el._step && el.dataset.optrow) { const id = el.dataset.optrow; el._step(dir === 'right' ? 1 : -1); const again = document.querySelector('[data-optrow="' + id + '"]'); if (again) setRing(again); return true; }       /* an Options row: step its value, and keep the ring on the redrawn row */
   if (el.tagName === 'INPUT' && el.type === 'range') { const st = +el.step || 1, v = +el.value + (dir === 'right' ? st : -st); el.value = Math.max(+el.min, Math.min(+el.max, v)); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); return true; }
   if (el.tagName === 'SELECT') { const i = Math.max(0, Math.min(el.options.length - 1, el.selectedIndex + (dir === 'right' ? 1 : -1))); if (i !== el.selectedIndex) { el.selectedIndex = i; el.dispatchEvent(new Event('change', { bubbles: true })); } return true; }
   return false;
