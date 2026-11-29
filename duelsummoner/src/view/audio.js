@@ -183,10 +183,11 @@ export function musicAccents() {
   return out;
 }
 const LT = { v: 0, peakAt: -9, t: 0 };
+const BIG = new Set(['SF038', 'SF104', 'RD10', 'BK02', 'GR02', 'CH02', 'SF087', 'RV03', 'RV14']);       // a crowd falling, level up, slam, Fusion, loot, trophy, rival call and win
 export function light(mods = 0, fx = null) {
   const a = musicAccents(), now = audio.ctx ? audio.ctx.currentTime : performance.now() / 1000;
   let want = Math.max(a.phrase * 0.9, mods >= 1 ? a.kick * 0.75 : 0, mods >= 2 ? a.back * 0.45 : 0, mods >= 3 ? a.tune * 0.35 : 0);
-  if (fx) for (const s of fx) if (s.group === 'kill' || s.group === 'hit' || s.group === 'boss' || s.danger) want = Math.max(want, s.strength * (s.danger ? 0.9 : 0.6));
+  if (fx) for (const s of fx) if (BIG.has(s.code) || s.group === 'boss' || s.danger) want = Math.max(want, Math.max(0.5, s.strength) * (s.danger ? 0.9 : 0.7));       // only the big moments light the world; plain hits and kills do not, or it never goes dark
   const dt = Math.max(0, now - LT.t); LT.t = now; LT.v *= Math.exp(-dt / 0.15);
   if (want > LT.v + 0.08) { if (now - LT.peakAt >= 1 / 3) { LT.v = want; LT.peakAt = now; } else LT.v = Math.max(LT.v, Math.min(want, LT.v + 0.05)); }       // a new flash at most 3 times a second
   return Math.min(1, LT.v);
