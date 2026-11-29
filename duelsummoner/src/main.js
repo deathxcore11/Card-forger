@@ -93,7 +93,8 @@ import { boardUrl, sendAndFollow } from './core/board.js';
 import { TouchControls } from './core/touch.js';
 import { updateSee, SEE } from './view/seethrough.js';
 import { tone } from './view/reveal.js';
-import { PadEdges, firstPad, move as padMove, press as padPressEl, adjust as padAdjust, back as padBack, clearRing, ringEl } from './core/padnav.js';
+import { PadEdges, firstPad, move as padMove, press as padPressEl, adjust as padAdjust, back as padBack, hasBack as padHasBack, clearRing, ringEl } from './core/padnav.js';
+import { decideBack } from './core/backguard.js';
 import { loadRig } from './view/rig.js';
 import { BRACKET_NAMES } from './sim/ledger.js';
 import { loadCreature } from './view/creature.js';
@@ -253,6 +254,7 @@ syncMap();
 
 let touch = null, autoWalk = null, mapOpen = false;                                        // tap-to-use: walk to a far chest, then open it
 const sealToast = sealToasts(showBanner);
+const GUARD = { ds: 'guard' };       /* the Back guard's history entry (see popstate below) */
 let pendingUse = false, MODE = 'start', last = 0, frozen = false, holdT = 0, lastFusions = 0;
 
 // settings: reduce motion turns off shake, hit-stop, flashes, the boss zoom and the follow lag
@@ -301,7 +303,7 @@ function fuseShow(id) {
 function beginNow(mode, sel) {
   sealToast.clear();
   sel = sel || {};
-  { const M = MAPS_ALL.find(m => m.id === (sel.map || 'ruins')), want = (M && M.theme) || 'desert'; if (sel.map && want !== BOOT_THEME && !sel.resumed) { try { window.name = 'ds-start:' + JSON.stringify({ mode: typeof mode === 'string' ? mode : 'run', sel: Object.assign({}, sel, { resumed: true }) }); } catch (e) { /* no window name */ } writeSave(host, save); const s = location.search.replace(/[?&](map|theme|gym)=[^&]*/g, '').replace(/^&/, '?'); try { history.replaceState(null, '', location.pathname + s + '#' + want); } catch (e) { location.hash = want; } loadingScreen.classList.add('on'); location.reload(); return; } }       // another map's world (its structures, enemies and ground) is loaded when the page starts, so picking it restarts the page on that map and the run begins as soon as it is up
+  { const M = MAPS_ALL.find(m => m.id === (sel.map || 'ruins')), want = (M && M.theme) || 'desert'; if (sel.map && want !== BOOT_THEME && !sel.resumed) { try { window.name = 'ds-start:' + JSON.stringify({ mode: typeof mode === 'string' ? mode : 'run', sel: Object.assign({}, sel, { resumed: true }) }); } catch (e) { /* no window name */ } writeSave(host, save); const s = location.search.replace(/[?&](map|theme|gym)=[^&]*/g, '').replace(/^&/, '?'); try { history.replaceState(GUARD, '', location.pathname + s + '#' + want); } catch (e) { location.hash = want; } loadingScreen.classList.add('on'); location.reload(); return; } }       // another map's world (its structures, enemies and ground) is loaded when the page starts, so picking it restarts the page on that map and the run begins as soon as it is up
   if (sel.duelist) pickDuelist(sel.duelist);
   game.opts.terrain = RUN_OPEN ? 'open' : undefined; game.opts.arch = RUN_ARCH;       // a run builds its own map; only the menu backdrop is always the open desert
   game.opts.mode = typeof mode === 'string' ? mode : 'run'; game.opts.world = 'regions'; game.opts.autoLoot = true; game.opts.itemArt = true; game.opts.difficulty = sel.difficulty || save.settings.difficulty; game.opts.oaths = sel.oaths || []; game.opts.map = sel.map || 'ruins';
@@ -375,12 +377,31 @@ for (const ev of ['keydown', 'mousedown']) window.addEventListener(ev, () => { i
 function padFrame(now) {
   const pad = firstPad(), names = padEdges.poll(pad, now / 1000);
   if (names.includes('y') && pad && pad.buttons && pad.buttons[8] && pad.buttons[8].pressed) { toggleProof(); if (mapOpen) toggleMap(false); return; }       // hold Select and press Y
+  if (pad && pad.buttons && pad.buttons.some(b => b && b.pressed)) padSeen = now / 1000;       /* the Back guard: a Back that comes with a pad press is the pad's own */
   if (pad && padEdges.any(pad)) { if (touch) touch.padUsed(); if (document.body.dataset.input !== 'pad') document.body.dataset.input = 'pad'; if (window.__dsPadId !== pad.id) window.__dsPadId = pad.id; }       /* prompts follow the pad in hand, live */
   if (!names.length) return;
   const rv = document.getElementById('reveal');
   if (rv) { if (names.includes('a') || names.includes('b') || names.includes('start')) rv.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })); return; }       // A skips the chest reveal (once you have seen it)
   for (const n of names) padPress(n);
 }
+// The Back guard (src/core/backguard.js): one history entry of the game's own sits on top, so a system Back (and the Back Android makes from
+// a controller's B) lands here and does what fits the screen. It never ends a run; only a second Back on the main menu leaves.
+let padSeen = -1e9, backArmed = null, backTip = null;
+function pushGuard() { try { if (!(history.state && history.state.ds === 'guard')) history.pushState(GUARD, ''); } catch (e) { /* no history */ } }
+function backHint(text) { if (!backTip) { backTip = document.createElement('div'); backTip.id = 'backTip'; backTip.setAttribute('role', 'status'); document.body.appendChild(backTip); } backTip.textContent = text; backTip.classList.add('on'); clearTimeout(backTip._t); backTip._t = setTimeout(() => backTip.classList.remove('on'), 2400); }
+pushGuard();
+window.addEventListener('popstate', () => {
+  const now = performance.now() / 1000, mainMenu = MODE === 'start' && document.body.dataset.menu === 'main';
+  { const p = firstPad(); if (p && p.buttons && p.buttons.some(b => b && b.pressed)) padSeen = now; }       /* read the pad at the Back itself too, so a slow frame never misses it */
+  const canStepBack = MODE === 'offer' ? !!(game.offer && game.offer.leave) : !mainMenu && (mapOpen || padHasBack());
+  const d = decideBack({ mode: MODE, now, padSeen, canStepBack, armedAt: backArmed });
+  if (d === 'leave') { try { history.back(); } catch (e) { /* nowhere to go */ } return; }
+  pushGuard(); backArmed = d === 'arm' ? now : null;
+  if (d === 'pause') { if (mapOpen) toggleMap(false); else setMode('pause'); }
+  else if (d === 'resume') $('resumeBtn').click();
+  else if (d === 'menu') { if (mapOpen) toggleMap(false); else if (MODE === 'offer') offerKey(game, 'KeyL', menu); else padBack(); }
+  else if (d === 'arm') backHint('Press Back again to leave the game');
+});
 function padPress(n) {
   if (mapOpen) { if (n === 'select' || n === 'b') toggleMap(false); else if (n === 'start') { toggleMap(false); setMode('pause'); } else if (n === 'lb' || n === 'rb') { const T = ['map', 'build', 'stats']; qlTab(T[(T.indexOf(qlCur) + (n === 'rb' ? 1 : 2)) % 3]); } return; }
   if (MODE === 'play') {

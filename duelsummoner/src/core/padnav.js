@@ -76,8 +76,7 @@ export function adjust(dir) {
   return false;
 }
 // B: the screen's own back control, if it has one
-export function back() {
-  const root = topRoot(); if (!root) return false;
-  const el = root.querySelector('[data-back]') || candidates(root).find(b => /^(back|close|resume|leave|cancel|done|continue)\b/i.test(b.textContent.trim()));
-  if (el) { el.click(); return true; } return false;
-}
+function backEl() { const root = topRoot(); if (!root) return null;
+  return root.querySelector('[data-back]') || candidates(root).find(b => /^(back|close|resume|leave|cancel|done|continue)\b/i.test(b.textContent.trim())) || null; }
+export function back() { const el = backEl(); if (el) { el.click(); return true; } return false; }
+export const hasBack = () => !!backEl();
