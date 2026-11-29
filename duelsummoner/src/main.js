@@ -54,6 +54,7 @@ import { Minimap, setMinimapTheme } from './view/minimap.js';
 import { buildDoor } from './view/doorview.js';
 import { POWERUPS } from './data/powerups.js';
 import { makeProofCard } from './view/proofcard.js';
+import { encodeTempo, BEAT } from './sim/beat.js';
 import { FLIPS, makeRide } from './sim/ride.js';
 import { shrineCourse } from './gen/world/world.js';
 import { drawHud, showFlash, showBanner, dropBanner, clearBanners, drawStatPanel, inputMode, rideBanked } from './view/hud.js';
@@ -223,8 +224,17 @@ let duelist = 'kael';
 const withProps = /[?&]props/.test(location.search);       // map objects are placed by the coming map generator; ?props shows the region-placed test set
 const RUN_OPEN = !/[?&]terrain=classic/.test(location.search), RUN_ARCH = (/[?&]arch=([a-f])/.exec(location.search) || [])[1];
 const MENU_SEED = +((/[?&]menuseed=(\d+)/.exec(location.search) || [])[1] || 47514), MENU_ARCH = (/[?&]menuarch=([a-f])/.exec(location.search) || [])[1] || 'f';       // the menu backdrop is always the open desert, from a fixed seed with a good view; runs follow the terrain option as before
+// The band's clock to the sim's beat clock: a tempo record when the effective bpm changes (a new set, a rate step on a phrase line) or the sim drifts more
+// than 12 ms from the band (resume after a pause, the audio clock against the frame clock). At most one every 0.25 s. View only reads; the sim takes it as input.
+let tempoAt = 0;
+function bandTempo() { const mc = musicClock(); if (!mc || !audio.ctx || !mc.bpm) return 0; const now = performance.now(); if (now - tempoAt < 250) return 0;
+  const k = game.oaths && game.oaths.hasty ? 1.25 : 1, bpm = mc.bpm * (mc.rate || 1), bpmSim = bpm / k, beatSec = 60 / bpm, x = (audio.ctx.currentTime + 0.05 - mc.startTime) / beatSec, ph = x - Math.floor(x);       /* the sim runs 50 ms ahead of the band, so an on-grid shot reaches the sound director before its sixteenth (sound thread, 29 Nov) */
+  if (mc.startTime > audio.ctx.currentTime) return 0;       /* a planned set whose first downbeat has not come: keep the band that is sounding */
+  const B = game.beat; let send = !B || Math.abs(B.bpm - bpmSim) > 0.01;
+  if (!send) { const sp = B.pos / BEAT.sub, d = (ph - (sp - Math.floor(sp)) + 1.5) % 1 - 0.5; send = Math.abs(d * beatSec) > 0.012; }
+  if (!send) return 0; tempoAt = now; return encodeTempo(bpmSim, ph); }
 const PROOF = /[?&]proof=1/.test(location.search) || /^#proof\b/.test(location.hash);       /* the speed rules test on the bell court (src/view/proofcard.js); #proof on the hosted copy */
-const game = new Game(/[?&]seed=(\d+)/.test(location.search) ? +/[?&]seed=(\d+)/.exec(location.search)[1] : MENU_SEED, { duelist, mode: 'run', world: withProps ? 'regions' : 'none', sample: /[?&]sample=1/.test(location.search), terrain: 'open', roster: !/[?&]roster=0/.test(location.search), theme: BOOT_THEME, card: !/[?&]foot=1/.test(location.search), flow: /[?&]flow=1/.test(location.search) ? 'v1' : 'v2', arch: RUN_ARCH || MENU_ARCH, gym: /[?&]gym=1/.test(location.search), plan: !/[?&]plan=0/.test(location.search), feel3: PROOF || /[?&]feel3=1/.test(location.search) });       /* the hand-built map where one exists (src/data/plans); ?plan=0 for the seeded rooms */
+const game = new Game(/[?&]seed=(\d+)/.test(location.search) ? +/[?&]seed=(\d+)/.exec(location.search)[1] : MENU_SEED, { duelist, mode: 'run', world: withProps ? 'regions' : 'none', sample: /[?&]sample=1/.test(location.search), terrain: 'open', roster: !/[?&]roster=0/.test(location.search), theme: BOOT_THEME, card: !/[?&]foot=1/.test(location.search), flow: /[?&]flow=1/.test(location.search) ? 'v1' : 'v2', arch: RUN_ARCH || MENU_ARCH, gym: /[?&]gym=1/.test(location.search), plan: !/[?&]plan=0/.test(location.search), feel3: PROOF || /[?&]feel3=1/.test(location.search), beat: /[?&]beat=1/.test(location.search) });       /* the hand-built map where one exists (src/data/plans); ?plan=0 for the seeded rooms */
 const host = createBrowserHost(canvas);
 const save = loadSave(host);
 initAudio(save.settings).then(ok => { if (ok) { const warm = () => preload(['RD03', 'RD07', 'RD10', 'RD11', 'RD05', 'RD12', 'SF012', 'SF013', 'SF080', 'SF081', 'SF014', 'SF104', 'RD08', 'RD09', 'SF041', 'SF037', 'SF046', 'SF048', 'SF054', 'SF056', 'SF038', 'SF020', 'DL01', 'DL03', 'DL04', 'DL05', 'DL06', 'DL07', 'DL08', 'DL10', 'DL11', 'DL13', 'DL14', 'SF026', 'SF030', 'SF031', 'SF032', 'SF033', 'SF034', 'SF035', 'SF036', 'CRJ01', 'CRJ02', 'CRJ03', 'CRJ04', 'CRJ05', 'CRJ06', 'CRE01', 'CRE02', 'CRE03', 'CRE04', 'CRE05', 'CRE06', 'CRE07', 'CRE08', 'BK01', 'GR01', 'GR02', 'BK02', ...[...audio.takes.keys()].filter(k => /^CR_/.test(k))]);       /* every summon voice too (about 400 KB), so a first cry is never lost */ window.addEventListener('pointerdown', warm, { once: true }); window.addEventListener('keydown', warm, { once: true }); } });       // the sound pack (silent without it)
@@ -766,6 +776,7 @@ function frame(now) {
         else if (d < autoWalk.stop) { cmd.use = true; autoWalk = null; }
         else { const fx = -sy, fz = -cy, rx = -fz, rz = fx; cmd.f = (dx * fx + dz * fz) / d; cmd.r = (dx * rx + dz * rz) / d; }
       }
+      if (game.opts.beat && !cmd.menu) { const tc = bandTempo(); if (tc) cmd.menu = tc; }       /* the band's tempo and phase into the sim as input (src/sim/beat.js) */
       if (cmd.use) pendingUse = true; cmd.use = pendingUse; const t0 = game.tickN;
       alpha = game.fixed(dtReal, quantise(cmd, liveRec)); if (game.tickN !== t0) pendingUse = false;
     }

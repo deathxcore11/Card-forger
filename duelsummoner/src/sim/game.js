@@ -42,6 +42,7 @@ import { procEvent } from './procs.js';
 import '../data/feel.js';
 import { spawnEnemy as spawnE, enemyCount as countE } from './enemies.js';
 import { sin as sinG, cos as cosG } from './dmath.js';
+import { isTempo, applyTempo, beatTick } from './beat.js';
 // the ride gym (?gym=1): no stage clock, no offers; 40 husks kept round the duelist, 25 to 60 m out, inside the arena
 function gymTick(g, dt) { g.opts.offers = false; const G = g.map && g.map.world && g.map.world.gym; if (!G) return; for (let k = 0; k < 2 && countE(g.en) < 40; k++) { const a = g.rsp() * 6.283185307179586, d = 25 + g.rsp() * 35, x = g.p.x + sinG(a) * d, z = g.p.z + cosG(a) * d, dx = x - G.x, dz = z - G.z; if (dx * dx + dz * dz < G.r * G.r) spawnE(g, 'husk', { x, z }); } }       // the feel table writes its numbers into the sim at load
 const BUILD_VERSION_REPLAY = BUILD_VERSION;
@@ -140,6 +141,7 @@ export class Game {
   tick(rec) {
     this._record(rec);
     if (this.tape) this.tape.push([rec.mx, rec.mz, rec.yaw, rec.buttons, rec.menu]);
+    if (rec.menu && isTempo(rec.menu)) { applyTempo(this, rec.menu); rec.menu = 0; }       /* the band's tempo and phase (src/sim/beat.js), not a menu choice */
     if (this.offer) { this._menu(rec.menu); return; }
     if (this.over) return;
     decode(rec, this._cmd); this._tick(STEP, this._cmd);
@@ -204,6 +206,7 @@ export class Game {
     if (mapKey() !== this.map.key) { loadMap(this.map); this.syncGrid(); this.flow.rebuild(); }                   // the terrain is one global: reload if another game changed it
     this._snap();
     this.t += dt; this.tickN++;
+    if (this.opts.beat) beatTick(this, dt);
     if (this.mode !== 'classic' && this.desc) { descentTick(this, dt); return; }                 // the Descent: the world waits
     if (this.map.big) this.grid.center(this.p.x, this.p.z); this.grid.rebuild(e.max, e.x, e.z, e.alive);
     if (this.map.big) streamWorld(this);

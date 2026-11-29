@@ -1,4 +1,5 @@
 import { OATH_BY_ID } from '../data/progress.js';
+import { onGrid } from './beat.js';
 import { K } from '../data/tuning.js';
 import { CAP, capReady, capTake } from './caps.js';
 import { takeBuf, freeBuf } from './scratch.js';
@@ -71,10 +72,11 @@ export function updateMonsters(g, dt) {
     { const sr = param(m, 'ring'); if (sr > 0) { m.ringT = (m.ringT === undefined ? RING_EVERY : m.ringT) - dt; if (m.ringT <= 0 && g.nearest(m.x, m.z, sr * g.reachK) >= 0) { m.ringT = RING_EVERY; g.curSrc = g.srcIndex(m.id); splash(g, m.x, heightAt(m.x, m.z), m.z, sr, damageOf(m) * AREA_SHARE, elemBits(def(m.id).elements)); g.curSrc = 0; } else if (m.ringT <= 0) m.ringT = 0; } }       // the Seal Ring: a pulse around the Sigil Familiar every RING_EVERY s once an enemy is inside it (level 3 and up)
     m.cd -= dt; if (m.lunge > 0) m.lunge -= dt;
     if (m.cd > 0) continue;
+    const onBeat = !!g.opts.beat; if (onBeat && !onGrid(g)) continue;       /* on the beat: a ready summon waits for the next sixteenth, and the wait is paid back below */
     const D = def(m.id), A = D.attack, cd = A.cd / (1 + g.mods.monsterRate) / (1 + ((m.rm && m.rm.tempo) || 0)) / (g.v2 ? 1 + v2Rate(g, m) : 1) / (g.rflow ? 1 + 0.05 * (g.rflow.step - 1) : 1) * (g.p.ride && g.p.ride.on && g.p.ride.speed > 12 ? 1.4 : 1);       // Flow fuels the summons: +5% attack rate a Flow step; while the card goes fast they spend part of their time keeping up (attacks 1.4x apart)
     g.curSrc = g.srcIndex(m.id); g.curRM = m.rm || null;
-    if (g.fusionRule === 3 && (D.from || D.roster)) { if (fusionAttack(g, m)) { m.cd = cd * fusionCdOf(m) / A.cd; dart(g, m); if (g.v2) v2Attacked(g, m); g.emit('fire', m.x, m.z, k, m.id); } else m.cd = 0; }       // a Fusion fires by the layered rule, at its Line's rate
-    else if (attack(g, m, D, A)) { m.cd = cd; dart(g, m); if (g.v2) v2Attacked(g, m); g.emit('fire', m.x, m.z, k, m.id); } else m.cd = 0;       /* 'fire' tells the view (sound) a summon attacked: slot k, its id */
+    if (g.fusionRule === 3 && (D.from || D.roster)) { if (fusionAttack(g, m)) { m.cd = onBeat ? Math.max(0, cd * fusionCdOf(m) / A.cd + m.cd) : cd * fusionCdOf(m) / A.cd; dart(g, m); if (g.v2) v2Attacked(g, m); g.emit('fire', m.x, m.z, k, m.id); } else m.cd = 0; }       // a Fusion fires by the layered rule, at its Line's rate
+    else if (attack(g, m, D, A)) { m.cd = onBeat ? Math.max(0, cd + m.cd) : cd; dart(g, m); if (g.v2) v2Attacked(g, m); g.emit('fire', m.x, m.z, k, m.id); } else m.cd = 0;       /* 'fire' tells the view (sound) a summon attacked: slot k, its id */
     g.curSrc = 0; g.curRM = null;
   }
   // the duelist's own card throw
