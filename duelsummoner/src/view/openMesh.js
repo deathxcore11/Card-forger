@@ -46,6 +46,7 @@ export function buildOpen(map, look) {
   const parkPaint = (x, z, y) => { if (!chunkParks.length) return 0; let hit = false; for (const Q of chunkParks) { const dx = x - Q.x, dz = z - Q.z, R = Q.R0 + Q.deck + 1; if (dx * dx + dz * dz < R * R) { hit = true; break; } } if (!hit) return 0; const ps = PK.surface(x, z); if (!ps || ps.kind === 'skirt') return 0; const P = ps.P;
     if (ps.kind === 'lip') return PCOL.lip; if (ps.kind === 'deck') return ps.d < -P.deck + 0.5 ? PCOL.kerb : ((Math.floor(x / 2.4) + Math.floor(z / 2.4)) & 1) ? PCOL.deck : PCOL.deck2;
     if (ps.kind === 'wall') return (Math.floor((y - P.hc + 40) / 0.48) & 1) ? PCOL.wall : PCOL.wall2;
+    if (P.type === 'halfpipe') { const u = (x - P.x) * P.c + (z - P.z) * P.s, m = ((u % 4.8) + 4.8) % 4.8; return m < 0.3 ? PCOL.ring : Math.abs(u) < 0.6 ? PCOL.lip : PCOL.floor; }       // a half pipe's floor: joints across it every 4.8 m and a dark centre slab
     const r = Math.sqrt((x - P.x) * (x - P.x) + (z - P.z) * (z - P.z)); return r < 1.4 ? PCOL.lip : r < 1.9 ? PCOL.ring : (r % 3.6) < 0.3 ? PCOL.ring : PCOL.floor; };
   const sandColour = (cx, cz, cy, nx, ny, nz) => {
     if (blocksOn && plaza(cx, cz)) return plaza(cx, cz);

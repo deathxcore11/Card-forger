@@ -134,7 +134,7 @@ export class OwnEffects {
     const quad = new T.PlaneGeometry(2, 2); quad.rotateX(-Math.PI / 2);
     const dome = new T.SphereGeometry(1, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2);       // a dome: the upper half of a sphere
     const cyl = new T.CylinderGeometry(1, 1, 1, 56, 1, true); cyl.translate(0, 0.5, 0);
-    this.A = mk('area', quad, MAXA); this.V = mk('vol', dome, MAXV); this.W = mk('wall', cyl, 16); this.C = mk('card', quad, 24); this.recs = [];
+    this.A = mk('area', quad, MAXA); this.V = mk('vol', dome, MAXV); this.W = mk('wall', cyl, 16); this.C = mk('card', quad, 48); this.recs = [];
   }
   setSpellEffects(name) { this.setting = SPELL_FX[name] ? name : 'auto'; }
   begin() { this.A.n = 0; this.V.n = 0; this.W.n = 0; this.C.n = 0; this.recs.length = 0; this.dropped = 0; }

@@ -15,23 +15,23 @@ test('the same seed lays the same parks, and two seeds lay different ones', () =
   assert.equal(sig(a), sig(b)); assert.notEqual(sig(a), sig(c));
 });
 
-test('every seed has a start park: an easy bowl 100 to 220 m from the spawn, clear of the first kill bowl and of every block', () => {
-  for (const s of SEEDS) { const W = world(s), P = W.parks.forced[0] || rooms(W).find(q => d2(q, W.spawn) < 260); assert.ok(P, 'seed ' + s + ' has a park by the start');
-    const d = d2(P, W.spawn); assert.ok(d > 60 && d < 260, 'seed ' + s + ' start park ' + d.toFixed(0) + ' m out');
+test('every seed has a start park: an easy bowl ahead of the spawn (owner, 28 Nov 9:57 PM ET), at most 220 m out, clear of the first kill bowl and of every block', () => {
+  for (const s of SEEDS) { const W = world(s), P = W.parks.forced[0]; assert.ok(P, 'seed ' + s + ' has a start park'); assert.equal(P.type, 'bowl');
+    const d = d2(P, W.spawn), fx = -Math.sin(W.startYaw), fz = -Math.cos(W.startYaw); assert.ok(((P.x - W.spawn.x) * fx + (P.z - W.spawn.z) * fz) / d > 0.6, 'seed ' + s + ': in the opening view'); assert.ok(d > P.R && d < 230, 'seed ' + s + ' start park ' + d.toFixed(0) + ' m out');
     if (W.killBowl) assert.ok(d2(P, W.killBowl) > W.killBowl.out + P.R0, 'clear of the kill bowl');
     const qx = Math.floor(P.x / Q), qz = Math.floor(P.z / Q); for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) for (const B of W.cell(qx + i, qz + j).blocks || []) assert.ok(Math.hypot(B.cx - P.x, B.cz - P.z) > P.R0 + 4, 'no block inside the bowl'); }
 });
 
-test('the room grid deals parks to about a third of the cells and only lays the types that are built', () => {
+test('the room grid deals parks to about a third of the cells; until a type has its own builder its card is a bowl or a half pipe', () => {
   const W = world(3); let cards = 0, cells = 0; for (let j = -12; j < 12; j++) for (let i = -12; i < 12; i++) { cells++; if (W.parks.typeOf(i, j)) cards++; }
-  assert.ok(cards / cells > 0.25 && cards / cells < 0.4, cards + ' of ' + cells); for (const P of rooms(W)) assert.equal(P.type || 'bowl', 'bowl');
+  assert.ok(cards / cells > 0.25 && cards / cells < 0.4, cards + ' of ' + cells); const T = { bowl: 0, halfpipe: 0 }; for (const P of rooms(W)) T[P.type]++; assert.ok(T.bowl > 5 && T.halfpipe > 5, JSON.stringify(T));
 });
 
-test('a bowl is a flat floor at its depth, a wall that steepens to the lip, a level deck, doors you can ride out of, and a lip to grind', () => {
-  for (const s of SEEDS) for (const P of rooms(world(s)).slice(0, 3)) { const W = world(s), pc = W.parks.pieces(P), h = (x, z) => W.baseH(x, z) - P.hc;
+test('a bowl is a flat floor at its depth, a wall that steepens to the lip, a level deck, no doors (you drop in and air out), and a lip to grind all the way round', () => {
+  for (const s of SEEDS) for (const P of rooms(world(s)).filter(q => q.type === 'bowl').slice(0, 3)) { const W = world(s), pc = W.parks.pieces(P), h = (x, z) => W.baseH(x, z) - P.hc;
     assert.ok(Math.abs(h(P.x, P.z) + P.D) < 0.05, 'floor at the depth');
     assert.ok(pc.coping.length >= 6 && pc.quarters.length === pc.coping.length, 'a lip round the rim: ' + pc.coping.length);
-    assert.ok(pc.doors.length >= 2 && pc.doors.length <= 3);
+    assert.equal(pc.doors.length, 0, 'a bowl has no doors: you drop in and air out');
     for (const q of pc.coping) { const mx = (q[0] + q[3]) / 2, mz = (q[2] + q[5]) / 2, ox = mx - P.x, oz = mz - P.z, l = Math.hypot(ox, oz); assert.ok(Math.abs(h(mx + ox / l * 1.5, mz + oz / l * 1.5)) < 0.6, 'the deck is level behind the lip'); assert.ok(h(mx - ox / l * 1.2, mz - oz / l * 1.2) < -0.5, 'the wall drops inside the lip'); }
     for (const d of pc.doors) { let worst = 0, prev = h(d.x + d.ux * 3, d.z + d.uz * 3); for (let t = 2; t >= -P.D / 0.3 - 2; t -= 1) { const y = h(d.x + d.ux * t, d.z + d.uz * t); worst = Math.max(worst, Math.abs(y - prev)); prev = y; } assert.ok(worst < 0.75, 'a door ramp is rideable (' + worst.toFixed(2) + ' m a metre)'); } }
 });
@@ -69,4 +69,21 @@ test('the bowl rule: the same trick every air holds the pay, varied tricks cap a
   const g = new Game(3, { mode: 'run', duelist: 'kael', offers: false, terrain: 'open', difficulty: 'easy', card: true }); g.god = true; g.spawnAcc = -1e9; for (let i = 0; i < 30; i++) g.step(1 / 60, { f: 1, r: 0, yaw: 0 });
   const r = g.p.ride; r.chain = 4; r.chainT = 3.5; let t = 0, air = 0; while (r.chain > 0 && t < 900) { g.step(1 / 60, { f: 0, r: 0, yaw: 0 }); t++; if (!g.p.grounded) air++; } t -= air;       // (the timer only runs on the ground)
   assert.ok(t > 180 && t < 260, 'the line ended after ' + (t / 60).toFixed(2) + ' s');
+});
+
+test('a half pipe is a flat floor between two walls that rise to a lip with coping, its ends ramp up to the deck, and a rider holding only forward rides it back and forth', async () => {
+  for (const s of SEEDS) { const W = world(s), L = rooms(W).filter(q => q.type === 'halfpipe'); assert.ok(L.length, 'seed ' + s + ' has a half pipe');
+    for (const P of L.slice(0, 2)) { const h = (u, v) => W.baseH(P.x + u * P.c - v * P.s, P.z + u * P.s + v * P.c) - P.hc, pc = W.parks.pieces(P);
+      assert.ok(Math.abs(h(0, 0) + P.D) < 0.05, 'floor at the depth'); for (const sd of [1, -1]) { assert.ok(Math.abs(h(0, sd * (P.B + 1.5))) < 0.3, 'deck level behind the lip'); assert.ok(h(0, sd * (P.B - 1.2)) < -0.5 && h(0, sd * (P.B - 1.2)) > h(0, sd * (P.B - 3)), 'the wall steepens to the lip'); }
+      let worst = 0, prev = h(-P.A - 2, 0); for (let u = -P.A - 1; u <= P.A + 2; u += 1) { const y = h(u, 0); worst = Math.max(worst, Math.abs(y - prev)); prev = y; } assert.ok(worst < 0.75, 'the end ramps are rideable: ' + worst.toFixed(2));
+      assert.ok(pc.coping.length >= 8 && pc.quarters.length === pc.coping.length && pc.doors.length === 2); } }
+  const { execFileSync } = await import('node:child_process'), out = execFileSync('node', ['tools/holdbot.mjs', '21', '3'], { encoding: 'utf8' });
+  assert.match(out, /failed 0/, out);
+});
+
+test('the open land is ground, groves and built places (owner, 28 Nov 9:57 PM ET): no loose kicker, ledge, rail, quarter pipe, beam, plateau or camp outside the parks, the kill bowl and the gym', () => {
+  for (const s of SEEDS) { const W = world(s), sp = W.spawn, KB = W.killBowl; assert.equal(W.school.length, 0); assert.equal(W.wonder, null);
+    for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { const D = W.dressCell(Math.floor(sp.x / Q) + i, Math.floor(sp.z / Q) + j), inKB = q => KB && Math.hypot(q[0] - KB.x, q[2] - KB.z) < KB.out + 40;
+      for (const k of ['kickers', 'ledges', 'poles', 'quarters']) assert.equal(D[k].filter(q => !inKB(q)).length, 0, 'seed ' + s + ' ' + k); assert.equal(D.logs.length, 0); assert.equal((D.camps || []).length, 0); assert.equal(D.parkPots.length, 0); }
+    assert.equal(W.climbOf(Math.floor(sp.x / Q) + 3, Math.floor(sp.z / Q)), null); }
 });

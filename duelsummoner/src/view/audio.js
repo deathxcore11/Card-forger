@@ -5,18 +5,18 @@ const BASE = 'assets/sound/sound-1127/';
 import { plan, contextFor, sting, pitchRate, PITCHED, TONAL, sfxRate, chordAt } from './music-context.js';
 const BUSES = ['music', 'sfx', 'pickup', 'ui', 'ambience', 'riding'];
 const SLIDER = { music: 'volMusic', sfx: 'volBattle', pickup: 'volRewards', ui: 'volInterface', ambience: 'volWorld', riding: 'volBattle' };
-const TRIM = { music: -1, sfx: -2.5, pickup: -3, ui: -3, ambience: -3, riding: -3 };       // the bus balance under the sliders (dB)
+const TRIM = { music: -5, sfx: -2.5, pickup: -3, ui: -3, ambience: -3, riding: -3 };       // the bus balance under the sliders (dB)
 const db = d => Math.pow(10, d / 20);
 const MAX_VOICES = 32;
-export const audio = { ok: false, ctx: null, bus: {}, takes: new Map(), cues: {}, bufs: new Map(), loading: new Map(), voices: [], last: new Map(), music: null, amb: null, carve: null, beats: {}, vol: {}, playing: 0, costMs: 0, room: null };
+export const audio = { sounding: [], grp: new Map(), acc: {}, ok: false, ctx: null, bus: {}, takes: new Map(), cues: {}, bufs: new Map(), loading: new Map(), voices: [], last: new Map(), music: null, amb: null, carve: null, beats: {}, vol: {}, playing: 0, costMs: 0, room: null };
 let unlocked = false;
 // call once at start; it waits for the first press or tap (browsers keep sound off until then)
 export async function initAudio(settings) {
   try {
-    const [man, mix, beats] = await Promise.all(['manifest.json', 'mix.json', 'beats.json'].map(f => fetch(BASE + f, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null))));
+    const [man, mix, beats, acc] = await Promise.all(['manifest.json', 'mix.json', 'beats.json', 'accents.json'].map(f => fetch(BASE + f, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null))));
     if (!man) return false;
-    for (const e of man) { const L = audio.takes.get(e.code) || []; L.push(e.file); audio.takes.set(e.code, L); }
-    audio.cues = (mix && mix.cues) || {}; audio.codes = (mix && mix.codes) || {}; audio.mix = mix || {}; audio.beats = beats || {}; audio.ok = true;
+    for (const e of man) { const L = audio.takes.get(e.code) || []; L.push(e.file); audio.takes.set(e.code, L); audio.grp.set(e.code, e.group); }
+    audio.cues = (mix && mix.cues) || {}; audio.codes = (mix && mix.codes) || {}; audio.mix = mix || {}; audio.beats = beats || {}; audio.acc = acc || {}; audio.ok = true;
   } catch (e) { return false; }
   const go = () => { if (!unlocked) { unlocked = true; build(settings); } if (audio.ctx && audio.ctx.state !== 'running') audio.ctx.resume(); };
   window.addEventListener('keydown', go); window.addEventListener('pointerdown', go); window.addEventListener('touchend', go);
@@ -64,17 +64,20 @@ export function play(code, o) {
   const buf = audio.bufs.get(file); if (!buf) { if (!audio.bufs.has(file) && !o._late) { const t = now, take = L.indexOf(file) + 1; load(file).then(b => { if (b && audio.ctx.currentTime - t < 0.3) play(code, { ...o, take, _late: 1 }); }); } return false; }       /* first use: it plays as soon as it has loaded (within 0.3 s), so a summon's first cry is not lost */
   const ctx = audio.ctx, src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = buf;
   const K = audio.musicKey, pitched = PITCHED[file] != null && K, tonal = !pitched && TONAL[file] != null && K && K.scale, when0 = Math.max(now, o.at || 0);
-  let keyed = 1; if (pitched) keyed = pitchRate(file, K); else if (tonal) { const c = musicClock(); keyed = sfxRate(file, K, c ? chordAt(when0, c, K) : 0); }
+  let keyed = 1, pre = o.rate || 1;
+  if (pitched) { keyed = pitchRate(file, K); if (pre !== 1) { keyed = snapScale(PITCHED[file] + 12 * Math.log2(keyed * pre), K, PITCHED[file]); pre = 1; } }       // a ladder note pushed up or down for feel still lands on a note of the key
+  else if (tonal) { const c = musicClock(); keyed = sfxRate(file, K, c ? chordAt(when0, c, K) : 0, pre); pre = 1; }       // size and feel first, then onto the chord playing at that moment
   if ((pitched || tonal) && audio.music) keyed *= audio.music.rate;       // the band's tempo lift also lifts its pitch (playbackRate): tuned effects move with it, so they stay exactly in tune
-  src.playbackRate.value = keyed * (o.rate || 1) * (pitched || tonal || o.rate ? 1 : 1 + (Math.random() - 0.5) * 0.08);       // ladders move into the key, tonal effects onto the chord playing at that moment; the rest drift a little
+  src.playbackRate.value = keyed * pre * (pitched || tonal || o.rate ? 1 : 1 + (Math.random() - 0.5) * 0.08);       // the untuned rest drift a little
   g.gain.value = db(o.gain || 0);
   let head = src; if (o.lp && o.lp < 15000) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.lp; f.Q.value = 0.5; head.connect(f); head = f; }
   head.connect(g); let tail = g; if (o.pan && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, o.pan)); g.connect(p); tail = p; }
   tail.connect(audio.bus[o.bus || cue.bus || 'sfx'] || audio.bus.sfx);
   const busName = o.bus || cue.bus || 'sfx', wet = o.wet ?? (audio.room ? audio.room.send : 0.15); if (wet > 0.02 && busName !== 'ui' && busName !== 'music') { const s = ctx.createGain(); s.gain.value = wet; tail.connect(s); s.connect(audio.verbIn); }
   const when = Math.max(now, o.at || 0); src.start(when); audio.last.set(code, when);
-  audio.voices.push({ code, src, end: when + buf.duration / src.playbackRate.value, pri });
   audio.playing++; if (audio.log) audio.log.push(code);       /* a test can read what played */
+  audio.sounding.push({ code, file, at: when, rate: src.playbackRate.value, gain: o.gain || 0, pan: o.pan || 0, bus: busName, danger: !!(cue.danger || o.danger) }); if (audio.sounding.length > 96) audio.sounding.splice(0, 32);
+  audio.voices.push({ code, src, end: when + buf.duration / src.playbackRate.value, pri });
   if (cue.danger || o.danger) duck(4, 0.04, 0.6); if (o.duck) duck(o.duck, 0.05, 1.2);
   audio.costMs += performance.now() - t0; return true;
 }
@@ -99,7 +102,7 @@ export function musicClock() { const M = audio.music; return M && audio.ctx ? { 
 // st: { scene: 'stage' | 'boss' | 'gate' | 'overtime', map (key or code, e.g. 'MU03'), time, mods 0..4, speed 0..1, gear 1..5, overdrive, bossHp 0..1 }
 const BAD_SETS = new Set();
 export function musicPlan(st) {
-  if (!audio.ctx) return; const C = contextFor(st.map, st.time); let P = plan({ ...st, ctx: C }); if (BAD_SETS.has(P.set)) P = plan({ ...st, scene: 'stage', ctx: C });       // a set whose files are not in this build: the stage music carries on
+  if (!audio.ctx) return; const C = contextFor(st.map, st.time), bar = audio.music ? audio.music.bars || 0 : 0; let P = plan({ ...st, ctx: C, bar }); if (BAD_SETS.has(P.set)) P = plan({ ...st, scene: 'stage', ctx: C, bar });       // a set whose files are not in this build: the stage music carries on
   audio.musicKey = P.key || null; audio.musicCtx = C;
   const now = audio.ctx.currentTime, M = audio.music;
   if (!M || M.set !== P.set) { if (audio.musicWant !== P.set) { audio.musicWant = P.set; startSet(P); } return; }
@@ -143,3 +146,53 @@ export async function carve(surface, s, spray, air) {
   if (C.nodes[3]) C.nodes[3].g.gain.setTargetAtTime(air ? 0 : spray * 0.8 * 0.6, n, 0.05);
 }
 export function stopCarve() { const C = audio.carve; if (!C || !C.nodes || !audio.ctx) return; for (const N of C.nodes) if (N) N.g.gain.setTargetAtTime(0, audio.ctx.currentTime, 0.1); }
+
+// ---- the look follows what you hear (29 Nov). Three calls for the renderer, once a frame each:
+// soundsNow(): the effects whose sound actually starts this frame [{ code, group, strength 0..1, pan, danger }]. Effects snapped to the music grid start later than
+//   their game event (up to a 16th), so flashes fired from here land on the same frame as the sound.
+// musicAccents(): how hard the music is hitting right now, per kind, 0..1 falling fast after each hit: { kick, back, tune, chord, phrase, next: seconds to the next kick }.
+//   Read from accents.json (where every calm stem's kick, backbeat, tune notes and chord rolls fall), weighted by how loud each stem plays now, so a muted layer lights nothing.
+// light(mods): one 0..1 value for rim, sky and backlight: phrase lines always, kick from mods 1, backbeat from 2, tune from 3, plus big effect hits.
+//   It rises on a hit and falls in about 0.15 s, and at most 3 new peaks a second (the comfort rule): a hit closer than 1/3 s to the last only holds the light up.
+const LOOK = { combat: 'hit', block: 'hit', delivery: 'hit', enemy: 'kill', newenemy: 'kill', boss: 'boss', summon: 'summon', creature: 'summon', cryrule: 'summon', family: 'summon', pickup: 'reward', chest: 'reward', legend: 'reward', ride: 'ride', move: 'ride', park: 'ride', rival: 'rival', world: 'world', ui: 'ui' };
+const GROUP = c => LOOK[audio.grp.get(c)] || 'other';       // one look per family of sound
+let SEEN = 0;
+export function soundsNow() {
+  if (!audio.ctx) return []; const now = audio.ctx.currentTime, out = [];
+  for (const s of audio.sounding) if (s.at > SEEN && s.at <= now + 0.008) out.push({ code: s.code, group: GROUP(s.code), strength: Math.max(0, Math.min(1, db(s.gain) * (s.danger ? 1.2 : 1))), pan: s.pan, danger: s.danger });
+  SEEN = now + 0.008; return out;
+}
+const TAU = { k: 0.13, s: 0.1, n: 0.2, c: 0.3 };
+function lastHit(list, pos, L) {       // the latest accent at or before pos (in beats, looping), as [beatsAgo, strength]
+  if (!list || !list.length) return null; let lo = 0, hi = list.length - 1, j = -1;
+  while (lo <= hi) { const m = (lo + hi) >> 1; if (list[m][0] <= pos + 1e-6) { j = m; lo = m + 1; } else hi = m - 1; }
+  if (j < 0) { const e = list[list.length - 1]; return [pos + L - e[0], e[1], list[0][0] - pos]; }
+  const nx = j + 1 < list.length ? list[j + 1][0] - pos : list[0][0] + L - pos; return [pos - list[j][0], list[j][1], nx];
+}
+export function musicAccents() {
+  const M = audio.music, out = { kick: 0, back: 0, tune: 0, chord: 0, phrase: 0, next: 9 }; if (!M || !audio.ctx) return out;
+  const now = audio.ctx.currentTime, bps = M.bpm * M.rate / 60, beats = Math.max(0, (M.bars - 1) * 4 + (now - M.lastBar) * bps);
+  const ph = beats % 16; out.phrase = Math.exp(-(ph / bps) / 0.4) * (beats > 0.01 ? 1 : 0);       // every 4 bars
+  for (const f in M.layers) {
+    const A = audio.acc[f]; if (!A) continue; const g = Math.min(1, M.layers[f].g.gain.value / 0.8); if (g < 0.05) continue; const pos = beats % A.loopBeats;
+    for (const [k, name] of [['k', 'kick'], ['s', 'back'], ['n', 'tune'], ['c', 'chord']]) {
+      const h = lastHit(A[k], pos, A.loopBeats); if (!h) continue; const v = g * h[1] * Math.exp(-(h[0] / bps) / TAU[k]); if (v > out[name]) out[name] = v;
+      if (k === 'k' && h[2] / bps < out.next) out.next = h[2] / bps;
+    }
+  }
+  return out;
+}
+const LT = { v: 0, peakAt: -9, t: 0 };
+export function light(mods = 0, fx = null) {
+  const a = musicAccents(), now = audio.ctx ? audio.ctx.currentTime : performance.now() / 1000;
+  let want = Math.max(a.phrase * 0.9, mods >= 1 ? a.kick * 0.75 : 0, mods >= 2 ? a.back * 0.45 : 0, mods >= 3 ? a.tune * 0.35 : 0);
+  if (fx) for (const s of fx) if (s.group === 'kill' || s.group === 'hit' || s.group === 'boss' || s.danger) want = Math.max(want, s.strength * (s.danger ? 0.9 : 0.6));
+  const dt = Math.max(0, now - LT.t); LT.t = now; LT.v *= Math.exp(-dt / 0.15);
+  if (want > LT.v + 0.08) { if (now - LT.peakAt >= 1 / 3) { LT.v = want; LT.peakAt = now; } else LT.v = Math.max(LT.v, Math.min(want, LT.v + 0.05)); }       // a new flash at most 3 times a second
+  return Math.min(1, LT.v);
+}
+function snapScale(midi, K, base) {       // the nearest note of the key to a pitch, as a playbackRate from base
+  if (!K || !K.scale) return Math.pow(2, (midi - base) / 12); const pcs = K.scale.map(s => (K.root + s) % 12), m = Math.round(midi); let best = m;
+  for (let d = 0; d <= 2; d++) { if (pcs.includes(((m + d) % 12 + 12) % 12)) { best = m + d; break; } if (pcs.includes(((m - d) % 12 + 12) % 12)) { best = m - d; break; } }
+  return Math.pow(2, (best - base) / 12);
+}

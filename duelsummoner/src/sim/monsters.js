@@ -63,18 +63,18 @@ export function updateMonsters(g, dt) {
     // fixed slots beside the duelist, relative to the camera yaw (right, left, then wider and a step back): a summon never sits on the camera line over the duelist, and none overlap each other
     const cy = g.camYaw || 0, fx0 = -sin(cy), fz0 = -cos(cy), rx0 = -fz0, rz0 = fx0, rid = p.ride && p.ride.on, side = (k % 2 ? -1 : 1) * (k < 2 ? (rid ? 3.4 : 2.7) : (rid ? 4.4 : 3.6)), ahead = rid ? (k < 2 ? -0.8 : -2) : (k < 2 ? 0.8 : -0.6);       // on the card the summons fly wider and a little behind, never over the rider's head
     const tx = p.x + rx0 * side + fx0 * ahead, tz = p.z + rz0 * side + fz0 * ahead, ty = p.y + (rid ? 2.8 : 2.2) + sin(g.t * 3 + k) * 0.2;
-    if (!m.init) { m.x = tx; m.y = ty; m.z = tz; m.px = tx; m.py = ty; m.pz = tz; m.init = true; }
-    const kk = Math.min(1, dt * 6); m.x += (tx - m.x) * kk; m.y += (ty - m.y) * kk; m.z += (tz - m.z) * kk;
+    if (!m.init) { m.x = tx; m.y = ty; m.z = tz; m.px = tx; m.py = ty; m.pz = tz; m.vx = 0; m.vz = 0; m.init = true; }
+    sortie(g, m, k, tx, ty, tz, dt);
     if (g.colliders) { const o = SUMMON_AT; o.x = m.x; o.z = m.z; o.y = Math.max(0, heightAt(m.x, m.z)) + 0.5; resolveColliders(g.colliders, o, 0.7); m.x = o.x; m.z = o.z; }
     if (g.world) propPush(g, m);       // a summon is pushed out of trunks and boulders as a body on the ground, whatever height it hovers at
-    { const lx = m.x - tx, ly = m.y - ty, lz = m.z - tz, l2 = lx * lx + ly * ly + lz * lz, LEASH = 9; if (l2 > LEASH * LEASH) { const l = Math.sqrt(l2), s = LEASH / l; if (l > 40) { m.x = tx; m.y = ty; m.z = tz; m.px = tx; m.py = ty; m.pz = tz; } else { m.x = tx + lx * s; m.y = ty + ly * s; m.z = tz + lz * s; } } }       // the leash: a summon is never more than 9 m from its duelist, and after a teleport (stage change, gate) it simply arrives with them
+    { const lx = m.x - tx, ly = m.y - ty, lz = m.z - tz, l2 = lx * lx + ly * ly + lz * lz, LEASH = 18; if (l2 > LEASH * LEASH) { const l = Math.sqrt(l2), s = LEASH / l; if (l > 40) { m.x = tx; m.y = ty; m.z = tz; m.px = tx; m.py = ty; m.pz = tz; } else { m.x = tx + lx * s; m.y = ty + ly * s; m.z = tz + lz * s; } } }       // the leash: a summon is never more than 18 m from its slot (it flies out to fight, see sortie), and after a teleport (stage change, gate) it simply arrives with them
     { const sr = param(m, 'ring'); if (sr > 0) { m.ringT = (m.ringT === undefined ? RING_EVERY : m.ringT) - dt; if (m.ringT <= 0 && g.nearest(m.x, m.z, sr * g.reachK) >= 0) { m.ringT = RING_EVERY; g.curSrc = g.srcIndex(m.id); splash(g, m.x, heightAt(m.x, m.z), m.z, sr, damageOf(m) * AREA_SHARE, elemBits(def(m.id).elements)); g.curSrc = 0; } else if (m.ringT <= 0) m.ringT = 0; } }       // the Seal Ring: a pulse around the Sigil Familiar every RING_EVERY s once an enemy is inside it (level 3 and up)
     m.cd -= dt; if (m.lunge > 0) m.lunge -= dt;
     if (m.cd > 0) continue;
     const D = def(m.id), A = D.attack, cd = A.cd / (1 + g.mods.monsterRate) / (1 + ((m.rm && m.rm.tempo) || 0)) / (g.v2 ? 1 + v2Rate(g, m) : 1) / (g.rflow ? 1 + 0.05 * (g.rflow.step - 1) : 1) * (g.p.ride && g.p.ride.on && g.p.ride.speed > 12 ? 1.4 : 1);       // Flow fuels the summons: +5% attack rate a Flow step; while the card goes fast they spend part of their time keeping up (attacks 1.4x apart)
     g.curSrc = g.srcIndex(m.id); g.curRM = m.rm || null;
-    if (g.fusionRule === 3 && (D.from || D.roster)) { if (fusionAttack(g, m)) { m.cd = cd * fusionCdOf(m) / A.cd; if (g.v2) v2Attacked(g, m); g.emit('fire', m.x, m.z, k, m.id); } else m.cd = 0; }       // a Fusion fires by the layered rule, at its Line's rate
-    else if (attack(g, m, D, A)) { m.cd = cd; if (g.v2) v2Attacked(g, m); g.emit('fire', m.x, m.z, k, m.id); } else m.cd = 0;       /* 'fire' tells the view (sound) a summon attacked: slot k, its id */
+    if (g.fusionRule === 3 && (D.from || D.roster)) { if (fusionAttack(g, m)) { m.cd = cd * fusionCdOf(m) / A.cd; dart(g, m); if (g.v2) v2Attacked(g, m); g.emit('fire', m.x, m.z, k, m.id); } else m.cd = 0; }       // a Fusion fires by the layered rule, at its Line's rate
+    else if (attack(g, m, D, A)) { m.cd = cd; dart(g, m); if (g.v2) v2Attacked(g, m); g.emit('fire', m.x, m.z, k, m.id); } else m.cd = 0;       /* 'fire' tells the view (sound) a summon attacked: slot k, its id */
     g.curSrc = 0; g.curRM = null;
   }
   // the duelist's own card throw
@@ -93,6 +93,23 @@ export function updateMonsters(g, dt) {
     g.curSrc = 0;
   }
 }
+
+// ---- a summon in the fight (owner, 28 Nov: "the summons dont move"): it flies out to the part of the horde on its own side of the duelist, holds off at the reach of its attack, circles the target, darts in when it strikes
+// and comes back to its slot when nothing is near. It never goes further than ENGAGE from the duelist (less while the card is fast, so it keeps up), and its flight is steered, not snapped, so it swoops.
+export const SORTIE = { engage: 20, engageFast: 9, fastAt: 14, gain: 4, turn: 5, top: 17, dart: 7, idleR: 0.7 };
+function sortie(g, m, k, tx, ty, tz, dt) {
+  const p = g.p, e = g.en, rid = p.ride && p.ride.on, fast = rid && p.ride.speed > SORTIE.fastAt, eng = fast ? SORTIE.engageFast : SORTIE.engage, sx = tx - p.x, sz = tz - p.z;
+  let gx = tx + cos(g.t * 0.9 + k * 1.7) * SORTIE.idleR, gz = tz + sin(g.t * 1.1 + k * 2.3) * SORTIE.idleR, gy = ty, ff = 1; m.tgt = -1;
+  const i = e && g.nearest ? g.nearest(p.x + sx * 1.6, p.z + sz * 1.6, eng) : -1;
+  if (i >= 0) { const ex = e.x[i], ez = e.z[i], dx = m.x - ex, dz = m.z - ez, d = Math.sqrt(dx * dx + dz * dz) || 1, so = standOff(m), a = 0.9 * sin(g.t * 0.8 + k * 2.1), c = cos(a), s = sin(a), ux = (dx * c + dz * s) / d, uz = (dz * c - dx * s) / d;
+    gx = ex + ux * so; gz = ez + uz * so; gy = Math.max(ty - 0.6, (e.y[i] || p.y) + 2.0 + sin(g.t * 2.6 + k) * 0.35); ff = 0.4; m.tgt = i;
+    const ox = gx - p.x, oz = gz - p.z, o = Math.sqrt(ox * ox + oz * oz); if (o > eng) { gx = p.x + ox / o * eng; gz = p.z + oz / o * eng; } }
+  let vx = (gx - m.x) * SORTIE.gain + p.vx * ff, vz = (gz - m.z) * SORTIE.gain + p.vz * ff; const top = SORTIE.top + (rid ? p.ride.speed : 0), v = Math.sqrt(vx * vx + vz * vz); if (v > top) { vx *= top / v; vz *= top / v; }
+  const kt = Math.min(1, dt * SORTIE.turn); m.vx += (vx - m.vx) * kt; m.vz += (vz - m.vz) * kt; m.x += m.vx * dt; m.z += m.vz * dt; m.y += (gy - m.y) * Math.min(1, dt * 4);
+}
+// how far from its target a summon holds: about 0.4 of its attack's reach, between 2.2 and 7 m (a breath or a claw goes close, a lobber stays back)
+function standOff(m) { const D = def(m.id), A = D && D.attack, r = A ? (param(m, 'range') || param(m, 'length') || A.range || 0) : 0, ring = param(m, 'ring'), so = r > 0 ? Math.max(2.2, Math.min(7, r * 0.4)) : 2.6; return ring > 0 ? Math.min(so, Math.max(2, ring * 0.5)) : so; }       // a summon with a ring round it (the Seal Ring) holds inside half its ring
+function dart(g, m) { if (!(m.tgt >= 0) || !g.en.alive[m.tgt]) return; const dx = g.en.x[m.tgt] - m.x, dz = g.en.z[m.tgt] - m.z, d = Math.sqrt(dx * dx + dz * dz) || 1; m.vx += dx / d * SORTIE.dart; m.vz += dz / d * SORTIE.dart; }       // a strike throws the summon a step at its target
 
 export function nearestSpecial(g, x, z, range) {
   let best = null, bd = range * range;

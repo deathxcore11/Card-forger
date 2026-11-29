@@ -6,7 +6,8 @@ import { RIDE, comboValue, flowOf } from '../src/sim/ride.js';
 import { railsNear } from '../src/sim/rails.js';
 import { spawnEnemy } from '../src/sim/enemies.js';
 const STEP = 1 / 60, I = { f: 0, r: 0, yaw: 0, jump: false, dash: false, slide: false, use: false, hold: false };
-const mk = () => { const g = new Game(4711, { mode: 'run', duelist: 'kael', offers: false, terrain: 'open', difficulty: 'easy' }); g.god = true; g.spawnAcc = -1e9; g.rideKicks = 1; return g; };
+// tidy: false keeps the old open-land pieces (beams, the ride school, the wonder line, park lines), so the mechanics they use stay tested; the default open land has none (test/parks.test.js)
+const mk = () => { const g = new Game(4711, { mode: 'run', duelist: 'kael', offers: false, terrain: 'open', difficulty: 'easy', tidy: false }); g.god = true; g.spawnAcc = -1e9; g.rideKicks = 1; return g; };
 const run = (g, n, cmd) => { for (let i = 0; i < n; i++) g.step(STEP, typeof cmd === 'function' ? cmd(i) : cmd || I); };
 // find flat ground near the start to ride on
 function flatSpot(g, skip = 0) { for (let r = 30; r < 600; r += 7) for (let a = 0; a < 6.28; a += 0.3) { const x = g.p.x + Math.cos(a) * r, z = g.p.z + Math.sin(a) * r, h = heightAt(x, z); let ok = h < 50 && railsNear(g, x, z - 15, 22).length === 0; for (let k = 1; k <= 30 && ok; k++) if (Math.abs(heightAt(x, z - k) - h) > 0.25 * k / 10 + 0.15) ok = false; if (ok && skip-- <= 0) return [x, z]; } return [g.p.x, g.p.z]; }
@@ -120,7 +121,7 @@ test('controls v2: each trick fires from its button and stick direction; manual 
 });
 test('the wonder: every seed has a long ride line with five seal stones; lighting all five in one combo opens an epic chest', async () => {
   const { sealSet } = await import('../src/sim/rails.js'); let n = 0;
-  for (let s = 0; s < 12; s++) { const g = new Game(2000 + s * 53, { mode: 'run', duelist: 'kael', offers: false, terrain: 'open', difficulty: 'easy' }); const w = g.map.world.wonder; if (w && w.beams.length >= 5 && sealSet(g, -1).length === 5) n++; }
+  for (let s = 0; s < 12; s++) { const g = new Game(2000 + s * 53, { mode: 'run', duelist: 'kael', offers: false, terrain: 'open', difficulty: 'easy', tidy: false }); const w = g.map.world.wonder; if (w && w.beams.length >= 5 && sealSet(g, -1).length === 5) n++; }
   assert.equal(n, 12, 'seeds with a whole wonder: ' + n);
   const g = mk(); g.god = true; const stones = sealSet(g, -1), n0 = g.world.cchests.length; place(g, stones[0][0], stones[0][2], 12); run(g, 2, { ...I, f: 1 }); g.p.ride.on = true; g.p.ride.combo.pts = 1;
   for (const s of stones) { g.p.x = s[0]; g.p.z = s[2]; g.p.y = s[1] + 2; g.p.grounded = false; g.p.vy = 4; g.p.ride.on = true; g.p.ride.speed = 3; g.p.ride.grind = null; run(g, 1); }

@@ -527,6 +527,7 @@ export class Actors {
 
     // monsters on the field
     const live = this._live || (this._live = new Set()); live.clear();
+    const tuneHit = (this.tune || 0) > 0.55 && (this._tuneWas || 0) <= 0.55; this._tuneWas = this.tune || 0;       // a note of the tune: each summon sheds a few sparks of its element, so they sing with the melody (main.js sets tune from musicAccents)
     g.field.monsters.forEach((m, k) => {
       if (!m) return; live.add(m);
       let mesh = this.monsters.get(m); const form = formOf(m.id, m.level);
@@ -541,15 +542,16 @@ export class Actors {
       else y += 0;
       mesh.position.set(x, y, z);
       const tgt = g.faceOf[m.id];
-      const wantFace = tgt !== undefined && t - (g.faceT || 0) < 3 ? tgt : Math.atan2(p.x - x, p.z - z) + Math.PI;
+      const mv = Math.hypot(m.vx || 0, m.vz || 0), wantFace = tgt !== undefined && t - (g.faceT || 0) < 0.6 ? tgt : m.tgt >= 0 && g.en.alive[m.tgt] && mv < 6 ? Math.atan2(g.en.x[m.tgt] - x, g.en.z[m.tgt] - z) : mv > 1.5 ? Math.atan2(m.vx, m.vz) : Math.atan2(p.x - x, p.z - z) + Math.PI;       // it looks where it flies, at its target while it circles it, and out from the duelist at rest
       mesh.rotation.y = turnLerp(mesh.rotation.y, wantFace, 0.2);
       if (ud.crit) {                                                        // a rigged creature plays its own clips: arrive when summoned, attack when its cooldown restarts, else it hovers
         let trig = null; if (!ud.arrived && this.vt >= ud.born) { ud.arrived = true; trig = 'arrive'; }
         if (m.cd > (m._lastCdV || 0) + 0.2) trig = 'attack';
         ud.crit.update('fly', dt, trig);
       }
-      if (ud.fly) { mesh.rotation.z = Math.sin(t * 5 + k) * 0.18; mesh.rotation.x = Math.sin(t * 3.3 + k) * 0.08; mesh.position.y += Math.sin(t * 4 + k) * 0.08; }
+      if (ud.fly) { const hv = mv > 1.5 ? Math.atan2(m.vx, m.vz) : (ud.hv || 0), tr = dt > 0 ? Math.atan2(Math.sin(hv - (ud.hv || 0)), Math.cos(hv - (ud.hv || 0))) / dt : 0; ud.hv = hv; ud.bank = (ud.bank || 0) + (Math.max(-0.55, Math.min(0.55, -tr * 0.12)) - (ud.bank || 0)) * Math.min(1, dt * 6); mesh.rotation.z = Math.sin(t * 5 + k) * 0.18 * (fx.rm_ ? 0.5 : 1) + ud.bank; mesh.rotation.x = Math.sin(t * 3.3 + k) * 0.08 + Math.min(0.3, mv * 0.018); mesh.position.y += Math.sin(t * 4 + k) * 0.08; }       // a flyer banks into its turns and dips its nose as it speeds up
       if (ud.walk) mesh.rotation.z = Math.sin(t * 7 + k) * 0.06;
+      if (tuneHit) { const D = MONSTERS[m.id] || FUSIONS[m.id], el = D && D.elements && D.elements[0], hx = el && RAMP[el] ? ownColour(el) : 0xf3e3c2, sz = (mesh.userData.size || 1.4); for (let q = 0; q < 4; q++) { const an = q * 1.5708 + t; fx.spark(x + Math.cos(an) * sz * 0.5, y + sz * (0.4 + 0.2 * q), z + Math.sin(an) * sz * 0.5, Math.cos(an) * 0.8, 1.2, Math.sin(an) * 0.8, hx, 0.22, 0.45); } }
       if (m.cd > (m._lastCdV || 0) + 0.2) { m._atkAt = t; if (ud.breath) this._breath(mesh, m, g); }
       m._lastCdV = m.cd;
       if (ud.glow) { const per = ud.glowPeriod || 1.6, lo = ud.glowPeriod ? 0.6 : 0.7, atk = t - (m._atkAt || -9) < 0.3 ? 0.5 : 0; ud.glow.material.color.setRGB(1, 0.45, 0.1).multiplyScalar(Math.min(1.5, lo + (1 - lo) * (0.5 + 0.5 * Math.sin(t * Math.PI * 2 / per)) + atk)); }
@@ -738,7 +740,7 @@ export class Actors {
       if (!o.on) continue;
       if (o.type === 'bolt') { if (this.ribbon.see(o) && o.el === 'lightning') this._arcAt(g, o.x2, o.z2); continue; }
       const f = Math.min(1, o.t / o.dur), fade = 1 - f;
-      if (o.type === 'wake') { if (this.ownCtx) this.own.card((o.ax + o.bx) / 2, o.y, (o.az + o.bz) / 2, o.r, o.hw, 0xff8a30, 0, 0, Math.atan2(o.dz, o.dx)); continue; }       // the Ember Wake: the sim's rectangle itself (half length r, half width hw), lit from the Wyvern to the line's end
+      if (o.type === 'wake') { if (this.ownCtx) { const n = Math.max(1, Math.min(10, Math.ceil(o.r / 1.5))), yw = Math.atan2(o.dz, o.dx); for (let q = 0; q < n; q++) { const u = (q + 0.5) / n, cx = o.ax + (o.bx - o.ax) * u, cz = o.az + (o.bz - o.az) * u; this.own.card(cx, heightGround(cx, cz) + 0.06, cz, o.r / n * 1.08, o.hw, 0xff8a30, 0, 0, yw); } } continue; }       // the Ember Wake laid on the land in short pieces, each at the ground under it, so a long line over dunes never floats as a beam (the sim's rectangle is the same)       // the Ember Wake: the sim's rectangle itself (half length r, half width hw), lit from the Wyvern to the line's end
       if (o.vr) { d.rotation.set(0, 0, 0); d.position.set(o.x, o.y + 0.15, o.z); const r = Math.min(o.r, o.vr) * (0.35 + 0.65 * f); d.scale.set(r, 1, r); d.updateMatrix(); this.fxRing.setMatrixAt(nr, d.matrix); this.fxRing.setColorAt(nr, col.setHex(0xffd56a).multiplyScalar(0.4 + 0.6 * fade)); nr++; continue; }       // the landing slam: one thin gold ring, at most 6 m, 0.4 s
       if (o.owner === 0 && this.ownCtx) { if (!this.own.hideAll) { if (tier > 0) this._tierFx(o, tier); if (this.tier5 && o.r >= 8) this._tier5(o, rch); else this._grow(o, stier, rch); } if (o.type === 'ring') this.own.area(o.x, o.y + 0.15, o.z, o.r * (0.35 + 0.65 * f), this._ownHex(o), false, 0, 1, 0, 0.4 + 0.6 * fade); else this.own.area(o.x, o.y + 0.15, o.z, o.r, this._ownHex(o), true, o.dx, o.dz, o.arc / 2, 0.3 + 0.7 * fade); continue; }
       if (o.type === 'ring') {

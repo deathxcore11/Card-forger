@@ -1957,7 +1957,7 @@ export const MENUS = {
 };
 export const PITCHED = {"CH02_1": 72.0, "CH02_2": 76.0, "CH02_3": 80.0, "CH02_4": 84.0, "GR01_1": 72.0, "GR01_2": 74.0, "GR01_3": 76.0, "GR01_4": 78.0, "NW06": 81.0, "NW07": 88.0, "NW08": 88.0, "NW09": 76.0, "RD07_1": 76.0, "RD07_2": 78.0, "RD07_3": 80.0, "RD08": 79.0, "RD09_1": 71.99, "RD09_2": 75.0, "RD09_3": 78.0, "RD09_4": 81.0, "RD14": 86.0, "SF024_1": 88.0, "SF024_2": 89.0, "SF024_3": 90.0, "SF080_1": 71.99, "SF080_2": 73.99, "SF080_3": 76.0, "SF080_4": 79.0, "SF080_5": 81.0, "SF080_6": 84.01, "SF080_7": 86.0, "SF080_8": 88.01, "SF081_1": 84.01, "SF081_2": 86.01, "SF081_3": 88.01, "SF081_4": 90.01, "SF104": 76.0};          // base pitch (midi) of each musical effect file
 export const GEAR_STINGS = {"GU01": {"gear": 2, "hitSeconds": 0.9}, "GU02": {"gear": 3, "hitSeconds": 0.99}, "GU03": {"gear": 4, "hitSeconds": 1.08}, "GU04": {"gear": 5, "hitSeconds": 1.17}, "GU05": {"gear": "overdrive", "hitSeconds": 1.17}, "GD01": {"gear": "drop", "hitSeconds": 0.0}};         // GU01-GU05, GD01 with hitSeconds
-export const TONAL = {"BK04_1": 58.58, "BK04_2": 59.65, "BK08_1": 65.32, "BK08_2": 65.32, "BK12": 60.06, "CH05_2": 91.08, "CH05_3": 71.65, "CH06_1": 91.08, "CH06_2": 91.08, "CH07": 91.08, "DL07_1": 91.08, "DL07_2": 91.08, "DL08_1": 43.04, "IT01_1": 68.36, "IT01_2": 68.36, "IT02_1": 51.97, "IT02_2": 51.97, "IT03": 38.02, "JB04_1": 43.15, "JB04_2": 43.15, "JB05_1": 63.97, "JB05_2": 63.97, "JB06_1": 91.08, "JB06_2": 91.08, "LG02": 72.06, "LG03": 62.02, "LG09": 47.96, "NE05a_1": 60.06, "NE05a_2": 59.86, "NE06a_1": 59.65, "NE06a_2": 59.65, "NE06b_1": 63.97, "NE06b_2": 63.97, "NE07b_1": 53.6, "NE07b_2": 53.6, "NE10a_1": 91.08, "NE10a_2": 91.08, "NW03_2": 54.62, "NW03_3": 53.89, "RD10_1": 91.08, "RD10_2": 91.08, "RV03": 62.02, "RV04": 91.08, "RV06_1": 64.23, "RV06_2": 64.23, "RV10": 62.02, "RV11_1": 91.08, "RV12": 51.84, "RV13": 45.04, "SF031_4": 79.71, "SF034_1": 91.08, "SF034_2": 91.08, "SF034_3": 91.08, "SF035_1": 67.08, "SF035_2": 67.08, "SF035_3": 67.08, "SF045_1": 91.08, "SF045_2": 91.08, "SF046_1": 91.08, "SF046_2": 91.08, "SF052_1": 53.04, "SF052_2": 53.04, "SF059_1": 91.08, "SF059_2": 91.08, "SF061": 91.08, "SF064": 91.08, "SF065": 91.08, "SF066_1": 91.08, "SF066_2": 91.08, "SF068": 68.2, "SF070_1": 91.08, "SF070_2": 91.08, "SF077_1": 77.88, "SF077_2": 77.88, "SF077_3": 77.88, "SF082_1": 57.04, "SF082_2": 57.04, "SF086_1": 72.06, "SF086_2": 72.06, "SF091": 55.08, "SF092_1": 55.23, "SF092_2": 55.23, "SF092_3": 55.23, "SF096_1": 91.08, "SF096_2": 91.08, "SF097_2": 45.04, "SF101_2": 87.72, "SF107": 84.06, "SF108": 72.06, "SF109": 60.06, "SF110": 60.06, "SF112_1": 81.04, "SF112_2": 81.04, "SF117": 45.88, "SF120": 51.34, "BK02": 50.02, "CH03": 60.06, "SF022": 48.06, "WP03_1": 91.08, "WP03_2": 91.08, "WP04_2": 91.08, "WP04_3": 91.08, "WP07": 91.08, "WP08_1": 88.77, "WP08_2": 67.39, "WP12_3": 53.32};              // sound effects with a clear pitch (midi, measured): tuned to the chord the band is playing (sfxRate)
+export const TONAL = {"BK04_1": 58.58, "BK04_2": 59.65, "BK08_1": 65.32, "BK08_2": 65.32, "BK12": 60.06, "CH05_3": 71.65, "DL08_1": 43.04, "IT01_1": 68.36, "IT01_2": 68.36, "IT02_1": 51.97, "IT02_2": 51.97, "IT03": 38.02, "JB04_1": 43.15, "JB04_2": 43.15, "JB05_1": 63.97, "JB05_2": 63.97, "LG02": 72.06, "LG03": 62.02, "LG09": 47.96, "NE05a_1": 60.06, "NE05a_2": 59.86, "NE06a_1": 59.65, "NE06a_2": 59.65, "NE06b_1": 63.97, "NE06b_2": 63.97, "NE07b_1": 53.6, "NE07b_2": 53.6, "NW03_2": 54.62, "NW03_3": 53.89, "RV03": 62.02, "RV06_1": 64.23, "RV06_2": 64.23, "RV10": 62.02, "RV12": 51.84, "RV13": 45.04, "SF031_4": 79.71, "SF035_1": 67.08, "SF035_2": 67.08, "SF035_3": 67.08, "SF052_1": 53.04, "SF052_2": 53.04, "SF068": 68.2, "SF077_1": 77.88, "SF077_2": 77.88, "SF077_3": 77.88, "SF082_1": 57.04, "SF082_2": 57.04, "SF086_1": 72.06, "SF086_2": 72.06, "SF091": 55.08, "SF092_1": 55.23, "SF092_2": 55.23, "SF092_3": 55.23, "SF097_2": 45.04, "SF101_2": 87.72, "SF107": 84.06, "SF108": 72.06, "SF109": 60.06, "SF110": 60.06, "SF112_1": 81.04, "SF112_2": 81.04, "SF117": 45.88, "SF120": 51.34, "BK02": 50.02, "CH03": 60.06, "SF022": 48.06, "WP08_1": 88.77, "WP08_2": 67.39, "WP12_3": 53.32, "CRE07_1": 79.08, "CRE07_2": 79.08, "CRE08_1": 45.57, "CRJ01_1": 49.56, "CRJ01_2": 50.67, "CR_FU02_1": 76.77, "CR_FU04": 50.02, "CR_GO03": 59.25, "CR_SM02_2": 90.48, "CR_SM04_1": 76.77, "CR_SM04_2": 77.32, "CR_SM06_2": 84.06, "CR_SM07_1": 79.71, "CR_SM07_2": 80.36, "CR_SM08_1": 60.9, "CR_SM08_2": 60.9, "CR_SM16_2": 76.77, "CR_SX02": 60.69, "SF013_2": 87.72, "MP04": 54.92, "MP07": 60.06, "MP08": 46.86, "LP_METAL_1": 60.69, "LP_METAL_3": 47.45, "LP_WOOD_1": 46.96, "LP_WOOD_2": 46.86, "LP_WOOD_3": 46.96, "LP_GLASS_1": 74.25, "LD_GLASS_1": 74.25, "LP_GLASS_2": 59.65, "LP_GLASS_3": 65.32, "LP_ICE_1": 49.68, "LP_ICE_2": 54.17, "LP_ICE_3": 68.7, "LP_CHAIN_3": 70.48, "LP_GOLD_1": 81.04, "LD_GOLD_1": 74.73, "LP_GOLD_2": 81.04, "LD_GOLD_2": 75.21, "LP_GOLD_3": 81.04, "LD_GOLD_3": 75.21};              // sound effects with a clear pitch (midi, measured): tuned to the chord the band is playing (sfxRate)
 export const TIME_OF_STAGE = ['morning', 'evening', 'night'];
 export const STEMS = ['A', 'B1', 'B2', 'B3', 'C', 'D', 'E'];
 const GEAR_LIFT = [0, 0, 0.015, 0.03, 0.045, 0.06];   // index = gear 1..5 (boss sets only, half of it)
@@ -2019,11 +2019,18 @@ export function plan(st) {
     return { set: 'overtime:' + ctx.overtime.file, files, rate: overdrive ? SEMI : 1, bpm: ctx.overtime.bpm, key: ctx };
   }
   // park (0..3: medals won in the park you are in) and duel (a rival duel out in the world) add layers made on the same chords and loop, so they lock in
-  const park = clamp(st.park | 0, 0, 3), duel = !!st.duel;
-  const lg = layerGains({ mods: duel ? Math.max(mods, 3) : mods, gear, overdrive }), pw = pulseWeights(duel ? Math.max(speed, 0.5) : speed, gear, overdrive, mods);
-  const g = { A: 1, B1: lg.pulse * pw[0], B2: lg.pulse * pw[1], B3: lg.pulse * pw[2], C: lg.C, D: lg.D, E: lg.E };
+  // LESS IS MORE (Randall 28 Nov night: "too much"): never more than the bed, ONE drum feel and ONE tune at a time, and the tune rests every other phrase.
+  // st.bar = bars played in this set (audio.js passes it). A phrase is 16 bars. Melody and counter take turns; the climax only when the run is at its peak.
+  const park = clamp(st.park | 0, 0, 3), duel = !!st.duel, M = duel ? Math.max(mods, 3) : mods, ph = Math.floor((st.bar | 0) / 16) % 4;
+  const pw = pulseWeights(duel ? Math.max(speed, 0.5) : speed, gear, overdrive, mods), pk = pw.indexOf(Math.max(...pw));
+  const hot = M >= 4 || overdrive || gear >= 5;
+  const tune = M < 1 && gear < 3 ? null : hot ? (ph % 2 === 0 ? 'E' : 'C') : [ 'C', null, M >= 2 ? 'D' : 'C', null ][ph];
+  const drums = M >= 1 || gear >= 2;
+  const g = { A: 1, B1: 0, B2: 0, B3: 0, C: 0, D: 0, E: 0 };
+  if (drums && !duel) g[['B1', 'B2', 'B3'][pk]] = 0.8;
+  if (tune) g[tune] = 0.8;
   for (const s of STEMS) files.push({ file: ctx.stage + s, gain: g[s] });
-  for (const [s, on] of [['P1', park >= 1], ['P2', park >= 2], ['P3', park >= 3], ['DU', duel]]) files.push({ file: ctx.stage + s, gain: on ? 1 : 0, extra: true });
+  for (const [s, v] of [['P1', park >= 1 ? 0.6 : 0], ['P2', 0], ['P3', 0], ['DU', duel ? 0.8 : 0]]) files.push({ file: ctx.stage + s, gain: v, extra: true });
   files.push({ file: ctx.ambience, gain: 1, ambience: true });      // ambience has no tempo; play at -34 dB under the music
   return { set: 'stage:' + ctx.stage, files, rate: tempoRate({ speed, mods: duel ? Math.max(mods, 3) : mods, gear, overdrive }), bpm: ctx.bpm, key: ctx };       // a duel lifts the key too
 }
@@ -2086,10 +2093,11 @@ export function snapToBeat(now, clock, windowSec = 0.06) {
 
 // ---- tonal sound effects follow the harmony: move the cue (at most 3 semitones) onto the nearest note of the chord playing now, else of the scale.
 // deg = chordAt(now, clock, ctx). Hits, chimes, bells, tells and stings then ring with the band instead of against it.
-export function sfxRate(file, key, deg = 0) {
-  const base = TONAL[file]; if (base == null || !key || !key.scale) return 1;
+// pre: the rate the caller wants for size or feel (a big creature lower, a crit higher); the result already holds it and lands the heard pitch on the chord.
+export function sfxRate(file, key, deg = 0, pre = 1) {
+  const raw = TONAL[file]; if (raw == null || !key || !key.scale) return pre; const base = raw + 12 * Math.log2(pre || 1);
   const sc = key.scale, n = sc.length, chord = [0, 2, 4].map(k => (key.root + sc[((deg + k) % n + n) % n]) % 12), scale = sc.map(s => (key.root + s) % 12);
   const from = Math.round(base); let best = null;
   for (const set of [chord, scale]) { for (let d = 0; d <= 3 && best == null; d++) for (const s of [d, -d]) { const pc = ((from + s) % 12 + 12) % 12; if (set.includes(pc)) { best = from + s; break; } } if (best != null) break; }
-  return Math.pow(2, ((best ?? from) - base) / 12);
+  return (pre || 1) * Math.pow(2, ((best ?? from) - base) / 12);
 }

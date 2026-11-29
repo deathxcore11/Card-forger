@@ -53,6 +53,9 @@ const dir8 = (cmd) => { const f = cmd.f || 0, s = cmd.r || 0; if (f * f + s * s 
 const dir4 = (cmd) => { const f = cmd.f || 0, s = cmd.r || 0; if (f * f + s * s < 0.16) return 0; return Math.abs(f) >= Math.abs(s) ? (f > 0 ? 0 : 2) : (s > 0 ? 1 : 3); };
 const dirN = cmd => { const f = cmd.f || 0, s = cmd.r || 0; return f * f + s * s < 0.16 ? -1 : dir4(cmd); };
 const wrapA = a => { while (a > 3.141592653589793) a -= 6.283185307179586; while (a < -3.141592653589793) a += 6.283185307179586; return a; };
+// the stick after a vert or a wallie (owner, 28 Nov: "the half pipes dont work"): the card turns round at the lip but the camera is still facing the wall, so a stick held forward would steer it straight back out.
+// Until the ride camera has swung round, a stick still held the way it was is read turned by what the card turned and the camera has not: holding forward keeps riding forward, back and forth across a bowl or a half pipe. A stick moved to aim somewhere else is read as it is.
+function flipStick(g, r, h0) { const dh = wrapA(r.heading - h0); if (!r.stickOn) { r.stickOn = true; r.stickRot = dh; r.stickYaw0 = g.camYaw || 0; r.stickRef = h0; } else r.stickRot += dh; r.stickIdle = 0; r.stickT = 3; }       // stickRot is left unwrapped: two flips that add to a full turn still need the camera to come round
 
 const F0 = g => flowOf(g);
 export function flowOf(g) { return g.rflow || (g.rflow = { step: 1, xp: 0, idle: 0, best: 0, slams: 0, banked: 0 }); }
@@ -99,6 +102,9 @@ function bail(g, r, why) {
 export function rideTick(g, dt, cmd, mx, mz, hasInput) {
   if (g.opts && g.opts.noRide) return false;       // a walker (the bots' control group)
   const p = g.p, r = p.ride || (p.ride = makeRide()), F = flowOf(g);
+  r.jumpHeld = !!cmd.jump;       // (the jump held as the card meets a park lip is a Transfer out, see pop)
+  if (r.stickOn) { r.stickIdle = hasInput ? 0 : (r.stickIdle || 0) + dt; r.stickT -= dt; const cd = wrapA((g.camYaw || 0) - r.stickYaw0), e = wrapA(r.stickRot - cd); if (!r.on || cmd.camHand || r.stickIdle > 0.4 || r.stickT <= 0 || Math.abs(e) < 0.2) r.stickOn = false; else if (hasInput && Math.abs(wrapA(atan2(mx, mz) - r.stickRef - cd)) < 1.3) { const c = cos(e), s = sin(e), nx = mx * c + mz * s; mz = mz * c - mx * s; mx = nx; } }       // see flipStick: only the stick still held the way it was (forward into the wall), never while the player turns the camera by hand (then the stick goes where the camera looks)
+  if (hasInput && r.on && !r.stickOn && !cmd.camHand) { const cf = (g.camYaw || 0) + 3.141592653589793; if (Math.abs(wrapA(atan2(mx, mz) - cf)) < 0.5 && Math.abs(wrapA(r.heading - cf)) < 1.2) { const PK = g.map && g.map.world && g.map.world.parks, ps = PK && PK.surface(p.x, p.z); if (ps && ps.kind !== 'skirt') { mx = sin(r.heading); mz = cos(r.heading); } } }       // in a park, a stick held forward while the ride camera trails the card means straight on, not toward where the lagging camera looks (else every crossing drifts and the line rolls out of the end of a half pipe)
   if (r.on) shrineRide(g, p, r, dt); rollersTick(g, dt);
   if (F.step > 1) { F.idle += dt; if (F.idle > FLOW.idle + (g.mods.flowHold || 0)) { F.step--; F.idle = 0; F.xp = 0; g.event('flowdown', F.step); } }
   const hs = Math.sqrt(p.vx * p.vx + p.vz * p.vz);
@@ -141,7 +147,7 @@ export function rideTick(g, dt, cmd, mx, mz, hasInput) {
     const ax = sin(r.heading), az = cos(r.heading), dh = heightAt(p.x + ax * 1.2, p.z + az * 1.2) - heightAt(p.x, p.z), slope = dh > 0.9 ? 0 : dh / 1.2;
     let acc = -slope * RIDE.downhill * (slope > 0 ? BOWL.uphill : 1) * (cmd.jump && slope < 0 ? LAUNCH.tuck : 1) - RIDE.friction;       // a tuck (crouching) down a face adds a little speed       // pump: crouching down the back of a roller or into a dip gains more
     // a wall steeper than about 40 degrees ahead at speed (a half-pipe, a bowl wall): the card goes up it and comes back down facing the other way (vert air)
-    if (dh / 1.2 > 0.85 && dh < 3 && r.speed > BOWL.vertFrom && !r.manual && !r.pw && heightAt(p.x + ax * 3, p.z + az * 3) - heightAt(p.x, p.z) > 2.7) { p.vy = Math.min(12, Math.max(7, r.speed * 0.6)); p.grounded = false; r.airT = 0; r.vert = true; r.vertKeep = r.speed; r.vertN = r.combo.n + 1; r.vertG = 1.5; r.heading += 3.141592653589793; r.speed *= 0.18; r.lastLandVy = 0; addTrick(g, r, 'Vert', POINTS.vert); g.emit('ollie', 2, 0, 0); if (g.mods.canyonVert > 0 && g.map.regionAt && g.map.regionAt(p.x, p.z).type === 3) { p.hp = Math.min(p.maxHp, p.hp + 3 * g.mods.canyonVert); F.idle = Math.max(-g.mods.canyonVert, F.idle - g.mods.canyonVert); } return true; }       // Canyon Spur if (slope > 0.12 && g.map.regionAt && g.map.regionAt(p.x, p.z).type === 0) acc -= RIDE.soft;
+    if (dh / 1.2 > 0.85 && dh < 3 && r.speed > BOWL.vertFrom && !r.manual && !r.pw && heightAt(p.x + ax * 3, p.z + az * 3) - heightAt(p.x, p.z) > 2.7) { p.vy = Math.min(12, Math.max(7, r.speed * 0.6)); p.grounded = false; r.airT = 0; r.vert = true; r.vertKeep = r.speed; r.vertN = r.combo.n + 1; r.vertG = 1.5; r.heading += 3.141592653589793; flipStick(g, r, r.heading - 3.141592653589793); r.speed *= 0.18; r.lastLandVy = 0; addTrick(g, r, 'Vert', POINTS.vert); g.emit('ollie', 2, 0, 0); if (g.mods.canyonVert > 0 && g.map.regionAt && g.map.regionAt(p.x, p.z).type === 3) { p.hp = Math.min(p.maxHp, p.hp + 3 * g.mods.canyonVert); F.idle = Math.max(-g.mods.canyonVert, F.idle - g.mods.canyonVert); } return true; }       // Canyon Spur if (slope > 0.12 && g.map.regionAt && g.map.regionAt(p.x, p.z).type === 0) acc -= RIDE.soft;
     const wk = g.windT > 0 ? 2 : 1, fwd = hasInput && (mx * ax + mz * az) > 0.5; if (RIDE.pushMax !== undefined) { if (!back && r.speed < RIDE.pushTo * wk) acc += RIDE.push * wk; if (fwd && r.speed < RIDE.pushMax * wk) acc += RIDE.push * wk; } else if (fwd && r.speed < RIDE.pushTo * wk) acc += RIDE.push * wk;
     const top = RIDE.top * (1 + g.mods.move * 0.5); r.speed = Math.max(fwd ? Math.min(r.speed, RIDE.holdMin) : 0, Math.min(top, r.speed + acc * dt)); if (fwd && r.speed < RIDE.holdMin) r.speed = Math.min(RIDE.holdMin, r.speed + RIDE.push * 2 * dt);       // the stick held forward kicks along: a dune climb never drops the rider below 8.5 m/s
     if (revertPress && !r.manual && comboValue(r.combo) > 0) { r.manual = true; r.manualFlick = false; r.bal = 0; r.manualT = 0; r.comboT = CTRL.comboT; }       // the manual button on the ground, with a combo open: a manual
@@ -203,7 +209,7 @@ function step(g, p, r, dt) {
     if (!square) {       // glancing: along the wall, most of the speed kept; in the air at speed it is a wall ride
       const tx = nx ? 0 : ax, tz = nz ? 0 : az, tl = Math.sqrt(tx * tx + tz * tz) || 1; r.heading = atan2(tx / tl, tz / tl); r.speed *= RIDE.deflectKeep;
       if (!p.grounded && r.speed >= RIDE.wallMin && !r.wall && heightAt(p.x - (nx || 0) * 0.9 + nx * 0, p.z) >= -1e9) { r.wall = { t: RIDE.wallT, nx, nz }; p.vy = Math.max(p.vy, 0); addTrick(g, r, 'Wall Ride', POINTS.wallRide || 220); g.emit('ollie', 2, 0, 0); }
-    } else if (p.grounded && r.speed > 10 && !(r.wallieT > g.t)) { r.wallieT = g.t + 1; p.grounded = false; p.vy = 6; r.airT = 0; r.lastLandVy = 0; r.speed *= 0.75; r.heading += Math.PI; addTrick(g, r, 'Wallie', 150); g.emit('ollie', 2, 0, 0); }       // head-on on the ground: the card pops back off the wall (never a dead stop)
+    } else if (p.grounded && r.speed > 10 && !(r.wallieT > g.t)) { r.wallieT = g.t + 1; p.grounded = false; p.vy = 6; r.airT = 0; r.lastLandVy = 0; r.speed *= 0.75; r.heading += Math.PI; flipStick(g, r, r.heading - Math.PI); addTrick(g, r, 'Wallie', 150); g.emit('ollie', 2, 0, 0); }       // head-on on the ground: the card pops back off the wall (never a dead stop)
     else if (!p.grounded && r.speed > 10) bail(g, r, 'wall');
     else { r.speed = Math.max(4, r.speed * 0.5); r.heading += Math.PI * 0.5; }       // slow and square: turn along it, keep rolling
   }
@@ -405,9 +411,10 @@ function park2(g, p, r, hx, hz) {
   return pop(g, p, r, ux, uz, true);
 }
 function pop(g, p, r, ux, uz, park) {
+  if (park && r.jumpHeld) { p.vy = 7.5; p.grounded = false; r.airT = 0; r.crouch = 0; r.speed = Math.max(8, r.speed * 0.7); r.lastLandVy = 0; addTrick(g, r, 'Transfer', POINTS.lip); g.emit('ollie', 2, 0, 0); return true; }       // the jump held at the lip: the card airs out over the coping onto the deck, the way out of a bowl (and onward)
   const hx = sin(r.heading), hz = cos(r.heading);
   p.vy = park ? Math.min(13, Math.max(9, r.speed * 0.62)) : Math.min(12, Math.max(7, r.speed * 0.6)); p.grounded = false; r.airT = 0; r.vert = true; r.vertKeep = r.speed; r.vertN = r.combo.n + 1; r.vertG = 1.5;
-  const hn = hx * ux + hz * uz; if (park && hn < 0.85) r.heading = atan2(hx - 2 * hn * ux, hz - 2 * hn * uz); else r.heading += 3.141592653589793;       // a park lip air taken near square comes straight back down the same line (the back-and-forth of a bowl); a glancing one comes off the wall the way a ball would, on along the bowl
+  const hn = hx * ux + hz * uz, h0 = r.heading; if (park && hn < 0.85) r.heading = atan2(hx - 2 * hn * ux, hz - 2 * hn * uz); else r.heading += 3.141592653589793; flipStick(g, r, h0);       // a park lip air taken near square comes straight back down the same line (the back-and-forth of a bowl); a glancing one comes off the wall the way a ball would, on along the bowl
   r.speed *= park ? 0.14 : 0.2; r.lastLandVy = 0; r.vertPark = park; if (park) r.rvy = 0;
   if (park) { const c = r.combo; c.pts += POINTS.lip; c.n++; c.list.push('Lip Air'); if (c.list.length > 6) c.list.shift(); r.comboT = CTRL.comboT; g.event('trick', 'Lip Air'); } else addTrick(g, r, 'Quarter', POINTS.vert);       // a park wall's own lift: a few points and a line in the list, never a trick of its own (it does not multiply the combo)
   g.emit('ollie', 2, 0, 0); if (park) g.emit('lipair', p.x, p.z, r.vertKeep); return true;
