@@ -24,7 +24,7 @@ export const FEEL = {
     push: 18,             // m/s with the stick held forward
     top: 30,              // m/s downhill
     turnLow: 4.2,         // rad/s carve at low speed (8 m/s and under)
-    turnHigh: 1.5,        // rad/s carve at top speed: a wide arc
+    turnHigh: 1.9,        // rad/s carve at top speed: a wide arc (29 Nov: 1.5 felt like a barge at speed)
     headOn: 60,           // degrees: a wall met more square than this bails; a glancing one deflects
     deflectKeep: 0.85,    // speed kept off a glancing wall
     crouchMax: 0.35,      // s of crouch for the highest ollie

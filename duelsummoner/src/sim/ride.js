@@ -142,7 +142,7 @@ export function rideTick(g, dt, cmd, mx, mz, hasInput) {
     // pulling the stick back brakes (no carve): below 7 m/s the duelist steps off and runs
     if (r.chain > 0) { r.chainT -= dt; if (r.chainT <= 0) endLine(g, r); }       // the bowl line runs out on the ground
     if (r.vertG > 0) r.vertG -= dt; const back = !r.manual && !(r.vertG > 0) && hasInput && (mx * sin(r.heading) + mz * cos(r.heading)) < -0.5;       // for 1.5 s after a vert the stick behind is not a brake: the card carves round instead
-    if (hasInput && !back) { const want = atan2(mx, mz), d = wrapA(want - r.heading), sk = Math.max(0, Math.min(1, (r.speed - 8) / 22)), lim = (RIDE.turnLow !== undefined ? RIDE.turnLow + (RIDE.turnHigh - RIDE.turnLow) * sk : RIDE.carve) * dt; r.heading += d > lim ? lim : d < -lim ? -lim : d; }
+    if (hasInput && !back) { const want = atan2(mx, mz), d = wrapA(want - r.heading), sk = Math.max(0, Math.min(1, (r.speed - 8) / 22)), lim = (RIDE.turnLow !== undefined ? RIDE.turnLow + (RIDE.turnHigh - RIDE.turnLow) * sk : RIDE.carve) * dt; const ease = Math.abs(d) * Math.min(1, 10 * dt), st = Math.min(lim, ease); r.heading += d > 0 ? st : -st; }       // a carve eases into the line the stick asks for (a capped rate that settles, never a robotic stop)
     if (back) r.speed = Math.max(0, r.speed - RIDE.brake * dt);
     const ax = sin(r.heading), az = cos(r.heading), dh = heightAt(p.x + ax * 1.2, p.z + az * 1.2) - heightAt(p.x, p.z), slope = dh > 0.9 ? 0 : dh / 1.2;
     let acc = -slope * RIDE.downhill * (slope > 0 ? BOWL.uphill : 1) * (cmd.jump && slope < 0 ? LAUNCH.tuck : 1) - RIDE.friction;       // a tuck (crouching) down a face adds a little speed       // pump: crouching down the back of a roller or into a dip gains more
