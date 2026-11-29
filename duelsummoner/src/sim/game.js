@@ -43,6 +43,7 @@ import '../data/feel.js';
 import { spawnEnemy as spawnE, enemyCount as countE } from './enemies.js';
 import { sin as sinG, cos as cosG } from './dmath.js';
 import { isTempo, applyTempo, beatTick } from './beat.js';
+import { storyNear, readStory } from './story.js';
 // the ride gym (?gym=1): no stage clock, no offers; 40 husks kept round the duelist, 25 to 60 m out, inside the arena
 function gymTick(g, dt) { g.opts.offers = false; const G = g.map && g.map.world && g.map.world.gym; if (!G) return; for (let k = 0; k < 2 && countE(g.en) < 40; k++) { const a = g.rsp() * 6.283185307179586, d = 25 + g.rsp() * 35, x = g.p.x + sinG(a) * d, z = g.p.z + cosG(a) * d, dx = x - G.x, dz = z - G.z; if (dx * dx + dz * dz < G.r * G.r) spawnE(g, 'husk', { x, z }); } }       // the feel table writes its numbers into the sim at load
 const BUILD_VERSION_REPLAY = BUILD_VERSION;
@@ -249,6 +250,7 @@ export class Game {
       const freeDrop = (prop.type === 'cchest' && prop.obj.free) || prop.type === 'stone';
       if (!this.offer && ((cmd && cmd.use) || (this.opts.autoLoot && freeDrop && !(prop.obj.autoAt > this.t)))) { prop.obj.autoAt = this.t + 5; useProp(this, prop); return; }       // free drops open as you pass; anything with a price still asks
     }
+    if (!chest && !prop) { const st = storyNear(this); if (st) { this.prompt = '{use}: read'; if (cmd && cmd.use && !this.offer) readStory(this, st); return; } }       /* a story site's mark: the action button reads its line (src/sim/story.js) */
     if (!chest && !prop) for (const s of this.world.shrines) if (!s.done) { const dx2 = p.x - s.x, dz2 = p.z - s.z; if (dx2 * dx2 + dz2 * dz2 < 36) this.prompt = 'Hold the ring: ' + s.charge.toFixed(1) + ' / ' + 5 + ' s' + (s.charge > 0 && dx2 * dx2 + dz2 * dz2 > 20 ? ' (stay inside)' : ''); }
     if (this.mode !== 'classic') { if (!chest && !prop && this.stagePrompt) this.prompt = this.stagePrompt; return; }
     const G = RUN.gate, dx = p.x - G.x, dz = p.z - G.z;
