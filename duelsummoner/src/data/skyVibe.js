@@ -3,10 +3,11 @@
 // bursts: big four-point starburst stars that twinkle slowly (k: strength, c: colour); moon: a great moon with a sleeping face (dir, r: radius in radians, l, s: lit and shade colours, k)
 // Colours: deep blue, indigo, teal, gold and fire orange; the summon violet (b26bff) is never used in a sky. Nothing strobes; with reduce motion the spirals and twinkles hold still.
 export const SKY_VIBE = {
+  // the Four Graves (map design, 29 Nov): the sun rises behind the blank fifth face at az -24 and stops there with a gold halo, sinks back into the same notch at dusk under a turning flame vortex, and at night the bone moon sits where the fifth face should be
   desert: {
-    morning: { moon: { dir: [200, 34], r: 0.05, l: 0xf2eef0, s: 0xc8c0cc, k: 0.55 } },
-    evening: { vortex: { dir: 'sun', a: 0xe0602e, b: 0xffd27a, arms: 3, k: 0.7 }, moon: { dir: [215, 30], r: 0.06, l: 0xffe8d0, s: 0xd09a90, k: 0.8 } },
-    night: { vortex: { dir: [40, 48], a: 0x16246e, b: 0x5a86ff, arms: 4, k: 0.75 }, bursts: { k: 1, c: 0xe2ecff }, moon: { dir: [210, 26], r: 0.12, l: 0xdfe2f4, s: 0x8c92bc, k: 1 } },
+    morning: { sun: { dir: [-24, 13], r: 0.075, halo: 1, c: 0xfff4dc }, vortex: { dir: [0, 62], a: 0x6a5a8a, b: 0xffd0a8, arms: 3, k: 0.3 } },
+    evening: { sun: { dir: [-24, 5], r: 0.09, halo: 1, c: 0xffb070 }, vortex: { dir: [0, 42], a: 0x2a3a9a, b: 0xff7a2a, arms: 3, k: 0.62 }, bursts: { k: 0.45, c: 0xffe2c0 } },
+    night: { vortex: { dir: [0, 34], a: 0x14206e, b: 0x5a7aff, arms: 4, k: 0.78 }, bursts: { k: 1, c: 0xfff0d8 }, moon: { dir: [-24, 25], r: 0.12, l: 0xf4ecd8, s: 0xb0a088, k: 1 } },
   },
   // the kiln country: ember spirals round the low sun, a slow fire-orange galaxy at night over the chimney row, a harvest moon
   'ashen-orchard': {
@@ -51,11 +52,18 @@ export const SKY_VIBE = {
     night: { vortex: { dir: [200, 46], a: 0x0a1a4a, b: 0x9ae0ff, arms: 5, k: 0.85 }, bursts: { k: 1, c: 0xeaf6ff }, moon: { dir: [20, 26], r: 0.1, l: 0xe4ecff, s: 0x8a98c0, k: 1 } },
   },
 };
-export function skyVibeFor(mapId, time) { const m = SKY_VIBE[mapId]; return (m && m[time]) || null; }
+// The same sky harder (map design, 29 Nov: Easy is the three times as shown): Medium turns the vortex faster and sits it lower; Hard lower and faster still, and a wall of storm walks along the horizon all run.
+// speed: how fast the spiral turns (1 as shown); drop: degrees lower in the sky; storm: the horizon band thickened into a moving wall (c colour, a opacity, h metres tall, v drift speed)
+export const SKY_TIERS = {
+  desert: { medium: { speed: 1.4, drop: 8 }, hard: { speed: 1.9, drop: 14, storm: { c: 0xd89a68, a: 0.82, h: 170, v: 5 } } },
+};
+export function skyVibeFor(mapId, time, tier) { const m = SKY_VIBE[mapId], v = (m && m[time]) || null, T = SKY_TIERS[mapId] && SKY_TIERS[mapId][tier]; if (!T) return v;
+  const o = Object.assign({}, v || {}); if (o.vortex) o.vortex = Object.assign({}, o.vortex, { speed: T.speed || 1, dir: Array.isArray(o.vortex.dir) ? [o.vortex.dir[0], Math.max(12, o.vortex.dir[1] - (T.drop || 0))] : o.vortex.dir }); if (T.storm) o.storm = T.storm; return o; }
 // Each map's great carved face in its edge mountains (owner: "the face in the mountains"): a head cut into the front range facing the middle of the map, its eyes lit at dusk and night.
 // carved from the range's own rock; eye: the glow in the sockets after dusk; crown: spires on its brow (0 none); beard: a carved beard in bands; h: its height in metres
 export const MOUNTAIN_FACE = {
-  desert: { eye: 0xffa23a, crown: 5, beard: 1, h: 720 },       // the Duelist King, crowned and bearded, eyes like lamps
+  desert: { eye: 0xffb347, crown: [0, 3, 0, 5, 1], beard: [1, 0, 0, 0, 1], h: 430, row: { n: 5, az0: -24, step: 12, blank: 2, kindle: [1, 3, 0, 4] } },       // the Four Graves (map design, 29 Nov): four of the five sealers cut in a row along the ridge, the middle face left blank; the sun rises and sets behind the blank one, their eyes kindle one by one at dusk, amber at night
+  // row: n heads az0 + (k - middle) * step degrees round the ridge (the sky's own azimuth, so a sun or moon at az0 sits over the middle head); blank: the uncut one; kindle: the order their eyes light
   'ashen-orchard': { eye: 0xff7a2a, crown: 3, beard: 0, h: 680 },       // the Kiln Mother, ember eyes
   'dawn-causeway': { eye: 0xfff0b0, crown: 7, beard: 0, h: 760 },       // the Sunrise Saint, a halo of seven rays
   'frostbound-archive': { eye: 0x9af0ff, crown: 0, beard: 1, h: 700 },       // the Frozen Archivist, long ice beard

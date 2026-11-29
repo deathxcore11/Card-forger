@@ -26,11 +26,14 @@ export const E = {
   pl: { value: new T.Vector3() }, tintC: { value: new T.Color(0, 0, 0) }, tintA: { value: 0 }, flameC: { value: new T.Color(0, 0, 0) }, skyMode: { value: 0 }, mist: { value: new T.Color(0x7fae9c) }, glow: { value: new T.Color(0x4f7f88) }, star: { value: new T.Color(0xe8eef8) }, moonL: { value: new T.Color(0xe4eaf2) }, moonD: { value: new T.Color(0x04060b) }, ash: { value: new T.Color(0x9c9078) },
   sunD: { value: new T.Vector3(0.5, 0.8, 0.3).normalize() }, sunK: { value: new T.Color(0xffe2b0) },
   vxK: { value: 0 }, vxA: { value: new T.Color() }, vxB: { value: new T.Color() }, vxD: { value: new T.Vector3(0, 1, 0) }, vxArms: { value: 3 }, vxT: { value: 0 },       // the map's sky set piece (data/skyVibe.js): the vortex, the starbursts, the great moon
+  sunR: { value: 0.9985 }, sunH: { value: 0 },       // the sun disc's size (cos of its radius) and the halo round it (data/skyVibe.js sun)
   buK: { value: 0 }, buC: { value: new T.Color() }, mfK: { value: 0 }, mfD: { value: new T.Vector3(0, 1, 0) }, mfR: { value: 0.1 }, mfL: { value: new T.Color() }, mfS: { value: new T.Color() }
 };
 const dirOf = (v, a) => (a === 'sun' ? v.copy(E.sunD.value) : v.set(Math.cos(a[1] * Math.PI / 180) * Math.cos(a[0] * Math.PI / 180), Math.sin(a[1] * Math.PI / 180), Math.cos(a[1] * Math.PI / 180) * Math.sin(a[0] * Math.PI / 180)));
 let vibeWas = null;
-function setVibe(v) { if (v === vibeWas) return; vibeWas = v; const x = v && v.vortex, b = v && v.bursts, m = v && v.moon;
+const SUN0 = new T.Vector3(0.5, 0.8, 0.3).normalize();
+function setVibe(v) { if (v === vibeWas) return; vibeWas = v; const x = v && v.vortex, b = v && v.bursts, m = v && v.moon, su = v && v.sun;
+  if (su) { dirOf(E.sunD.value, su.dir); E.sunR.value = Math.cos(su.r || 0.055); E.sunH.value = su.halo || 0; if (su.c) E.disc.value.setHex(su.c); } else { E.sunD.value.copy(SUN0); E.sunR.value = 0.9985; E.sunH.value = 0; E.disc.value.setHex(0xfff3b8); }       /* a map's own sun: where it stands in the sky (the desert's rises and sets behind the blank fifth face), how big, its halo */
   E.vxK.value = x ? x.k : 0; if (x) { E.vxA.value.setHex(x.a); E.vxB.value.setHex(x.b); E.vxArms.value = x.arms || 3; dirOf(E.vxD.value, x.dir); }
   E.buK.value = b ? b.k : 0; if (b) E.buC.value.setHex(b.c);
   E.mfK.value = m ? m.k : 0; if (m) { E.mfR.value = m.r; E.mfL.value.setHex(m.l); E.mfS.value.setHex(m.s); dirOf(E.mfD.value, m.dir); } }
@@ -41,7 +44,7 @@ export function updateEngine(dt, look) {
   E.T.value += dt; gustT += dt;
   E.wind.value.z = 0.35 + 0.35 * (0.5 + 0.5 * Math.sin(gustT * 0.31)) + 0.2 * (0.5 + 0.5 * Math.sin(gustT * 0.83 + 1.7));       // a slow overall strength; the travelling fronts come from the noise field in gust()
   if (look) { const d = look.dome; E.skyT.value.setHex(d.top); E.skyM.value.setHex(d.mid); E.skyH.value.setHex(d.hor); E.skyG.value.setHex(d.gnd); E.cldL.value.setHex(d.cldL); E.cldS.value.setHex(d.cldS); E.cover.value = d.cover; E.sunOn.value = d.sun ? 1 : 0; E.skyMode.value = d.mode || 0; if (d.mist) E.mist.value.setHex(d.mist); if (d.glow) E.glow.value.setHex(d.glow); setVibe(look.vibe || null); if (look.vibe && look.vibe.vortex && look.vibe.vortex.dir === 'sun') E.vxD.value.copy(E.sunD.value); }
-  if (!(typeof document !== 'undefined' && document.body && document.body.classList.contains('rm'))) E.vxT.value += dt;       // the sky's slow turn and twinkle hold still with reduce motion
+  if (!(typeof document !== 'undefined' && document.body && document.body.classList.contains('rm'))) E.vxT.value += dt * ((vibeWas && vibeWas.vortex && vibeWas.vortex.speed) || 1);       // the sky's slow turn and twinkle hold still with reduce motion
 }
 // GLSL shared by the engine shaders. N() reads the noise at a normalised coordinate; gust() is the ONE wind field (grass, trees, water, particles); skyBase() is the banded sky gradient the dome, the fog and the water agree on;
 // bayer() is the one 4x4 ordered-dither threshold (sky, fog and haze only: amendment 1).
@@ -138,12 +141,12 @@ export function groundLit(mat, cap = 1, sand = null) {
 // ---- the sky dome (engine plan step 2): a banded gradient in direction space (bands 12 with the dither, so a band edge is an ordered-dither pattern), a sun disc with a stepped glow, and clouds from the one noise texture
 // (two cover levels, a lit and a shade colour, scrolling with the wind, fading toward the horizon). The dither is allowed on sky only (amendment 1). Stage 2 and 3 have no sun and no clouds.
 export function makeSky() {
-  const u = Object.assign({ uTintC: E.tintC, uTintA: E.tintA, uFlameC: E.flameC, uMode: E.skyMode, uMist: E.mist, uGlow: E.glow, uStar: E.star, uMoonL: E.moonL, uMoonD: E.moonD, uAsh: E.ash, uCover: E.cover, uSunOn: E.sunOn, uDither: E.dither, uSkyM: E.skyM, uCldL: E.cldL, uCldS: E.cldS, uDisc: E.disc, uVxK: E.vxK, uVxA: E.vxA, uVxB: E.vxB, uVxD: E.vxD, uVxArms: E.vxArms, uVxT: E.vxT, uBuK: E.buK, uBuC: E.buC, uMfK: E.mfK, uMfD: E.mfD, uMfR: E.mfR, uMfL: E.mfL, uMfS: E.mfS }, engineUniforms());
+  const u = Object.assign({ uTintC: E.tintC, uTintA: E.tintA, uFlameC: E.flameC, uMode: E.skyMode, uMist: E.mist, uGlow: E.glow, uStar: E.star, uMoonL: E.moonL, uMoonD: E.moonD, uAsh: E.ash, uCover: E.cover, uSunOn: E.sunOn, uDither: E.dither, uSkyM: E.skyM, uCldL: E.cldL, uCldS: E.cldS, uDisc: E.disc, uSunR: E.sunR, uSunH: E.sunH, uVxK: E.vxK, uVxA: E.vxA, uVxB: E.vxB, uVxD: E.vxD, uVxArms: E.vxArms, uVxT: E.vxT, uBuK: E.buK, uBuC: E.buC, uMfK: E.mfK, uMfD: E.mfD, uMfR: E.mfR, uMfL: E.mfL, uMfS: E.mfS }, engineUniforms());
   const mat = new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, depthTest: true, depthFunc: T.LessEqualDepth, fog: false, uniforms: u,
     vertexShader: 'varying vec3 vD; void main() { vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position.z = gl_Position.w; }',
     fragmentShader: GLSL + `
     uniform vec3 uTintC; uniform float uTintA; uniform vec3 uFlameC; uniform float uMode; uniform vec3 uMist; uniform vec3 uGlow; uniform vec3 uStar; uniform vec3 uMoonL; uniform vec3 uMoonD; uniform vec3 uAsh;
-    uniform float uCover; uniform float uSunOn; uniform float uDither; uniform vec3 uSkyM; uniform vec3 uCldL; uniform vec3 uCldS; uniform vec3 uDisc; varying vec3 vD;
+    uniform float uCover; uniform float uSunOn; uniform float uDither; uniform vec3 uSkyM; uniform vec3 uCldL; uniform vec3 uCldS; uniform vec3 uDisc; uniform float uSunR; uniform float uSunH; varying vec3 vD;
     uniform float uVxK; uniform vec3 uVxA; uniform vec3 uVxB; uniform vec3 uVxD; uniform float uVxArms; uniform float uVxT; uniform float uBuK; uniform vec3 uBuC; uniform float uMfK; uniform vec3 uMfD; uniform float uMfR; uniform vec3 uMfL; uniform vec3 uMfS;
     vec2 gno(vec3 d, vec3 ax) { vec3 ex = normalize(cross(ax, vec3(0.0, 1.0, 0.0)) + vec3(1e-4, 0.0, 0.0)), ey = cross(ex, ax); float ca = max(dot(d, ax), 1e-3); return vec2(dot(d, ex), dot(d, ey)) / ca; }
     void main() {
@@ -151,7 +154,7 @@ export function makeSky() {
       float k = floor(sqrt(max(d.y, 0.0)) * 64.0 + 0.5 + th * uDither * 0.5) / 64.0;       // UI polish 18: a smooth sky (64 fine steps, a light dither), no visible bands
       vec3 c = k < 0.4 ? mix(uSkyH, uSkyM, k / 0.4) : mix(uSkyM, uSkyT, (k - 0.4) / 0.6);
       float s = max(dot(d, uSunD), 0.0);
-      if (uSunOn > 0.5) { c += uSunK * (floor(pow(s, 6.0) * 4.0 + 0.5 + th * uDither) / 4.0) * 0.22 * (1.0 - 0.5 * k); c = mix(c, uDisc, step(0.9985, s)); }
+      if (uSunOn > 0.5) { c += uSunK * (floor(pow(s, 6.0) * 4.0 + 0.5 + th * uDither) / 4.0) * 0.22 * (1.0 - 0.5 * k); float sr = acos(clamp(uSunR, -1.0, 1.0)), sa = acos(clamp(s, -1.0, 1.0)); c += uDisc * uSunH * (floor(smoothstep(sr * 3.2, sr * 1.05, sa) * 5.0 + 0.5 + th * uDither) / 5.0) * 0.55; c = mix(c, uDisc, step(uSunR, s)); }       // the disc, and a stepped halo round it when the map asks for one
       if (uCover > 0.02 && d.y > 0.02) {
         vec2 p = d.xz / (d.y + 0.22) * 1.6 + uWind.xy * uT * 0.004;
         float n = N(p * 0.07).r * 0.62 + N(p * 0.19 + 3.0).a * 0.38, cv = floor(smoothstep(1.0 - uCover, 1.0 - uCover + 0.22, n) * 3.0 + 0.5 + th * uDither * 0.8) / 3.0;

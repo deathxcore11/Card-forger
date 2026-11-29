@@ -18,12 +18,13 @@ export const THEMES = {
       night: { swarm: ['Grave Husk', 'Sand Wraith'], elite: ['Lantern Scorpion'] }, roles: { 'Sand Skitter': 'interceptor', 'Sand Wraith': 'blocker', 'Glass Scorpion': 'shooter' } },
     music: 'MU03', ambience: 'AM_DESERT', sting: 'MP01',
     times: {
-      morning: { sun: { color: 0xffd9a0, k: 0.72, elev: 0.35 }, hemi: [0xffe9c8, 0x8a6a8a, 0.78], sky: [0x8fb2cc, 0xf1d8a8, 0xe3c494], fog: [90, 300],
-        dome: { top: 0x7c9db4, mid: 0xb6c8c4, hor: 0xf1d8a8, gnd: 0xe8d6b0, cldL: 0xfff2dc, cldS: 0xc2a6b0, cover: 0.45, sun: true, shade: 0.2 }, actor: null, groundTint: null },
-      evening: { sun: { color: 0xff9a5a, k: 0.62, elev: 0.12 }, hemi: [0xffb08a, 0x6a4a78, 0.7], sky: [0x5a4a78, 0xf09a6a, 0xd88058], fog: [80, 280],
-        dome: { top: 0x4a3f70, mid: 0xb0607a, hor: 0xf4a070, gnd: 0xd88058, cldL: 0xffc08a, cldS: 0x8a4a6a, cover: 0.5, sun: true, shade: 0.3 }, actor: { lift: [0.30, 0.18, 0.16], key: [0.22, 0.12, 0.14] }, groundTint: [0xf09a6a, 0.22] },
-      night: { sun: { color: 0x9ab4ff, k: 0.38, elev: 0.5 }, hemi: [0x6a78b0, 0x1a1430, 0.62], sky: [0x0c1428, 0x2a3a66, 0x141a30], fog: [60, 240],
-        dome: { top: 0x0a1226, mid: 0x18264a, hor: 0x34487a, gnd: 0x0a0e1c, cldL: 0x2a3a5a, cldS: 0x101a30, cover: 0.15, sun: false, shade: 0, mode: 2 }, actor: { lift: [0.16, 0.20, 0.34], key: [0.10, 0.14, 0.28] }, groundTint: [0x3a4a8a, 0.55],
+      // the Four Graves look (map design, 29 Nov, park-design/place-mockups-1129/v4/desert-look.json): a peach dawn that stops behind the blank fifth face, a long burning dusk, a bone moon over the graves
+      morning: { sun: { color: 0xffe2b8, k: 0.74, elev: 0.35 }, hemi: [0xffd9c4, 0x7a5a6a, 0.8], sky: [0x8a90c8, 0xffc6a2, 0xe8c49a], fog: [90, 300], eyes: 0,
+        dome: { top: 0x4a56b8, mid: 0x9c8ab0, hor: 0xffb08e, gnd: 0xe8d0b0, cldL: 0xfff2dc, cldS: 0xc0a2b8, cover: 0.35, sun: true, shade: 0.2 }, actor: null, groundTint: null },
+      evening: { sun: { color: 0xff8a5a, k: 0.62, elev: 0.12 }, hemi: [0xff9a86, 0x4a2a4a, 0.72], sky: [0x3a2a70, 0xff8a5a, 0xd87a58], fog: [80, 280], eyes: 0.6,
+        dome: { top: 0x161a58, mid: 0x8a3a44, hor: 0xff6a3a, gnd: 0xd8805a, cldL: 0xffb070, cldS: 0x5a2a5a, cover: 0.4, sun: true, shade: 0.3 }, actor: { lift: [0.30, 0.18, 0.16], key: [0.22, 0.12, 0.14] }, groundTint: [0xf08a5a, 0.24] },
+      night: { sun: { color: 0xe4e8ff, k: 0.38, elev: 0.5 }, hemi: [0x6670d8, 0x2a1830, 0.64], sky: [0x0b0f3a, 0x3a2a6a, 0x141a30], fog: [60, 240], eyes: 1,
+        dome: { top: 0x0b0f3a, mid: 0x1c1c52, hor: 0x3a2a6a, gnd: 0x0a0e1c, cldL: 0x2a3a5a, cldS: 0x101a30, cover: 0.12, sun: false, shade: 0, mode: 2 }, actor: { lift: [0.16, 0.20, 0.34], key: [0.10, 0.14, 0.28] }, groundTint: [0x3a4a8a, 0.55],
         swap: { swarm: 'night' } }
     }
   },
