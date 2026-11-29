@@ -54,6 +54,7 @@ import { Minimap, setMinimapTheme } from './view/minimap.js';
 import { buildDoor } from './view/doorview.js';
 import { POWERUPS } from './data/powerups.js';
 import { makeProofCard } from './view/proofcard.js';
+import { faceNow } from './core/padmap.js';
 import { encodeTempo, BEAT } from './sim/beat.js';
 import { FLIPS, makeRide } from './sim/ride.js';
 import { shrineCourse } from './gen/world/world.js';
@@ -260,7 +261,7 @@ function applySettings() {
   const s = save.settings; document.body.classList.toggle('rm', !!s.reduceMotion); chase.lag = !s.reduceMotion;
   { const fr = s.frameRate !== undefined ? s.frameRate : defaultFor('frameRate', deviceClass()); fpsCap = [30, 60, 90, 120].includes(+fr) ? +fr : 0; }       /* Settings > Frame rate; 'match' (the PC default) runs at the display's own rate: 120 or 144 Hz screens are never held at 60 */ for (const el of document.querySelectorAll('.setFps')) el.value = fpsCap;
   fovSetting = Math.max(80, Math.min(115, +s.fov || 100)); fitFov(); for (const el of document.querySelectorAll('.setFov')) el.value = fovSetting; for (const el of document.querySelectorAll('.setFovV')) el.textContent = fovSetting;
-  { const cls = deviceClass(), V = (id, d) => { const v = s[id]; if (v !== undefined) return v; const dv = defaultFor(id, cls); return dv === null || dv === undefined ? d : dv; }; fx.dmgMode = V('damageNumbers', 'all'); fx.gentle = !!s.reduceMotion || (new URLSearchParams(location.search).get('moments') || V('bigMoments', 'full')) !== 'full'; /* Big moments: Full by default; Reduce motion forces Gentle */ window.__dsMarker = V('duelistMarker', true) !== false; input.mult = { pad: V('lookSpeed', 5) / 5, drag: V('dragLook', 5) / 5, mouse: V('mouseLook', 5) / 5 }; const il = V('invertLook', 'none'); input.inv = { pad: { x: il === 'horizontal' || il === 'both', y: il === 'vertical' || il === 'both' }, drag: { x: il === 'horizontal' || il === 'both', y: il === 'vertical' || il === 'both' }, mouse: { x: false, y: !!V('invertMouse', false) } }; window.__dsVib = V('vibration', 70) / 100; window.__dsRideLayout = V('rideLayout', 'classic'); window.__dsRideHelpers = V('rideHelpers', 'on') !== 'off'; window.__dsRideCam = ({ off: 0, gentle: 1.4, strong: 3 })[V('camAssist', 'gentle')] || 0;       /* Camera assist: on the card the camera eases round behind the heading */ }
+  { const cls = deviceClass(), V = (id, d) => { const v = s[id]; if (v !== undefined) return v; const dv = defaultFor(id, cls); return dv === null || dv === undefined ? d : dv; }; window.__dsGlyphs = V('glyphs', 'auto'); fx.dmgMode = V('damageNumbers', 'all'); fx.gentle = !!s.reduceMotion || (new URLSearchParams(location.search).get('moments') || V('bigMoments', 'full')) !== 'full'; /* Big moments: Full by default; Reduce motion forces Gentle */ window.__dsMarker = V('duelistMarker', true) !== false; input.mult = { pad: V('lookSpeed', 5) / 5, drag: V('dragLook', 5) / 5, mouse: V('mouseLook', 5) / 5 }; const il = V('invertLook', 'none'); input.inv = { pad: { x: il === 'horizontal' || il === 'both', y: il === 'vertical' || il === 'both' }, drag: { x: il === 'horizontal' || il === 'both', y: il === 'vertical' || il === 'both' }, mouse: { x: false, y: !!V('invertMouse', false) } }; window.__dsVib = V('vibration', 70) / 100; window.__dsRideLayout = V('rideLayout', 'classic'); window.__dsRideHelpers = V('rideHelpers', 'on') !== 'off'; window.__dsRideCam = ({ off: 0, gentle: 1.4, strong: 3 })[V('camAssist', 'gentle')] || 0;       /* Camera assist: on the card the camera eases round behind the heading */ }
   window.__dsDetail = s.detail === 'low' || s.detail === 'medium' || s.detail === 'high' ? s.detail : null; composite.on = detailLevel() !== 'low' && !/[?&]composite=0/.test(location.search); for (const el of document.querySelectorAll('.setDetail button')) el.classList.toggle('on', el.dataset.v === detailLevel());       // Detail: Low drops the composite pass and the blade grass; it applies live to the composite and to the next stage's grass
   for (const el of document.querySelectorAll('.setRM')) el.checked = !!s.reduceMotion;
   for (const el of document.querySelectorAll('.setShake')) { el.value = s.shake; el.disabled = !!s.reduceMotion; }
@@ -370,10 +371,11 @@ function proofLine() {
 let proofT = 0, proofTouch = 0;
 window.addEventListener('touchstart', e => { if (e.touches.length === 3) { toggleProof(); proofTouch = performance.now(); } }, { passive: true });
 window.addEventListener('keydown', e => { if (e.key === 'F9') { e.preventDefault(); toggleProof(); } });
+for (const ev of ['keydown', 'mousedown']) window.addEventListener(ev, () => { if (document.body.dataset.input === 'pad') document.body.dataset.input = 'keys'; }, { passive: true });       /* back to key prompts the moment the keyboard or mouse is used */
 function padFrame(now) {
   const pad = firstPad(), names = padEdges.poll(pad, now / 1000);
   if (names.includes('y') && pad && pad.buttons && pad.buttons[8] && pad.buttons[8].pressed) { toggleProof(); if (mapOpen) toggleMap(false); return; }       // hold Select and press Y
-  if (pad && padEdges.any(pad) && touch) touch.padUsed();
+  if (pad && padEdges.any(pad)) { if (touch) touch.padUsed(); if (document.body.dataset.input !== 'pad') document.body.dataset.input = 'pad'; if (window.__dsPadId !== pad.id) window.__dsPadId = pad.id; }       /* prompts follow the pad in hand, live */
   if (!names.length) return;
   const rv = document.getElementById('reveal');
   if (rv) { if (names.includes('a') || names.includes('b') || names.includes('start')) rv.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })); return; }       // A skips the chest reveal (once you have seen it)
@@ -601,13 +603,14 @@ window.addEventListener('keydown', e => { if (e.code === 'Enter') skipIntro(); }
 // ride school (the first runs on the big desert): five short chips, each cleared by doing it, about 20 s in all; the beam line just ahead and right of the spawn is there for the grind
 const SCHOOL = [['ollie', k => 'Hold ' + k.jump + ', let go: ollie'], ['flip', k => 'In the air: ' + k.dash + ' flips the card'], ['banked', () => 'Land straight: bank it and slam'], ['grind', k => 'Ollie onto the bowl\'s lip to grind (' + k.use + ' snaps onto it)']];
 const SCHOOL_KEYS = { keys: { slide: 'C', jump: 'SPACE', dash: 'J', use: 'F' }, pad: { slide: 'RB', jump: 'A', dash: 'B', use: 'X' }, classic: { slide: 'RB', jump: 'A', dash: 'X', use: 'Y' }, touch: { slide: 'SLIDE', jump: 'OLLIE', dash: 'FLIP', use: 'GRIND' } };
+const padSchoolKeys = () => ({ slide: faceNow(1), jump: faceNow(0), dash: faceNow(2), use: faceNow(3) });       /* the skate layout, in the marks of the pad in hand (src/core/padmap.js) */
 const school = () => save.meta.rideSchool || (save.meta.rideSchool = { step: 0, grind: false });       // ride-school progress lives in the save: a fresh save starts the school again
 function schoolDid(what) { const S = school(); if (S.step >= SCHOOL.length || SCHOOL[S.step][0] !== what) return; S.step++; writeSave(host, save); if (S.step === SCHOOL.length) showBanner('Ride school done. Chain tricks, keep Flow up.'); }
 // the school beams glint gold until the first grind ever
 let glintT = 0;
 function schoolGlint(dt) { const S = game.big && !school().grind && game.map && game.map.world && game.map.world.school; if (!S || MODE !== 'play') return; glintT -= dt; if (glintT > 0) return; glintT = 0.5; for (const s of S) { const t0 = Math.random(), x = s[0] + (s[2] - s[0]) * t0, z = s[1] + (s[3] - s[1]) * t0, y = groundY(x, z) + 0.75; fx.burst(x, y, z, 9, 0xffe08a, 1.6, 2.2, 0.3, 0.7, 4); fx.ring((s[0] + s[2]) / 2, y - 0.5, (s[1] + s[3]) / 2, 2.6, 0xffd56a, 0.35); } }
 const bowlHint = { t: 0, shown: 0, was: false };       // a bowl has no doors (owner, 28 Nov 9:57 PM ET): the first times you ride one, a hint says how to air out of it
-function rideHint(riding) { schoolGlint(1 / 60); rumbleTick(1 / 60); const el = document.getElementById('rideHint'); if (!el) return; if (riding) schoolDid('ride'); const im = inputMode(), k = im === 'pad' && window.__dsRideLayout !== 'onfoot' ? SCHOOL_KEYS.classic : SCHOOL_KEYS[im] || SCHOOL_KEYS.keys;
+function rideHint(riding) { schoolGlint(1 / 60); rumbleTick(1 / 60); const el = document.getElementById('rideHint'); if (!el) return; if (riding) schoolDid('ride'); const im = inputMode(), k = im === 'pad' && window.__dsRideLayout !== 'onfoot' ? padSchoolKeys() : SCHOOL_KEYS[im] || SCHOOL_KEYS.keys;
   const PK = game.big && game.map && game.map.world && game.map.world.parks, ps = riding && PK ? PK.surface(game.p.x, game.p.z) : null, inBowl = !!ps && ps.P.type !== 'halfpipe' && ps.kind !== 'skirt' && ps.kind !== 'deck'; bowlHint.t = inBowl ? bowlHint.t + 1 / 60 : 0; const bh = inBowl && bowlHint.shown < 3 && bowlHint.t > 6 && bowlHint.t < 14; if (bh && !bowlHint.was) bowlHint.shown++; bowlHint.was = bh;
   const sch = school().step < SCHOOL.length && game.big && MODE === 'play' && game.t > 0.5, on = sch || (bh && MODE === 'play'); if (el.classList.contains('on') !== on) el.classList.toggle('on', on); if (on) { const txt = sch ? SCHOOL[school().step][1](k) : 'Hold ' + k.jump + ' as you reach the lip to air out of the bowl'; if (el.textContent !== txt) el.textContent = txt; } }
 // on the card, once the look has been left alone for 0.5 s the camera eases round behind the card's heading (Settings: Camera assist; Gentle by default on phones, Off on handhelds and PC)
@@ -780,7 +783,7 @@ function frame(now) {
       if (cmd.use) pendingUse = true; cmd.use = pendingUse; const t0 = game.tickN;
       alpha = game.fixed(dtReal, quantise(cmd, liveRec)); if (game.tickN !== t0) pendingUse = false;
     }
-    bossIntro(); { const riding = !!(game.p && game.p.ride && game.p.ride.on); window.__dsRiding = riding; window.__dsBig = !!game.big; touch.setRiding && touch.setRiding(riding); touch.setSpecial && touch.setSpecial(riding && !!(game.rflow && game.rflow.meter >= 1)); touch.setUseVisible((riding || !!game.prompt) && !game.offer); rideHint(riding); }
+    bossIntro(); { const riding = !!(game.p && game.p.ride && game.p.ride.on); window.__dsRiding = riding; window.__dsActionNear = /\{use\}/.test(game.prompt || ''); window.__dsBig = !!game.big; touch.setRiding && touch.setRiding(riding); touch.setSpecial && touch.setSpecial(riding && !!(game.rflow && game.rflow.meter >= 1)); touch.setUseVisible((riding || !!game.prompt) && !game.offer); rideHint(riding); }
     prof.sim = performance.now() - s0; stepMs += prof.sim;
     drainEvents();
     if (game.offer && MODE === 'play') { drawHud(game, true); setMode('offer'); showOffer(game, menu); }       // safety net: the sim is waiting on an offer the screen never opened (its event was lost), so open it from the state

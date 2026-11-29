@@ -10,5 +10,5 @@ test('no key names in strings in src/sim', () => {
 });
 test('the view words the button for the input in use', () => {
   assert.equal(keyWords('{use}: open the Sealed Chest', 'keys'), 'E: open the Sealed Chest'); assert.equal(keyWords('{use}: open the Sealed Chest', 'touch'), 'Tap: open the Sealed Chest');
-  assert.equal(keyWords('Hold {use} at the gate', 'pad'), 'Hold X at the gate');
+  assert.equal(keyWords('Hold {use} at the gate', 'pad'), 'Hold Y at the gate');       /* the action button is the top face (29 Nov controller map); Y on a pad of unknown make */
 });

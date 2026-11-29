@@ -29,10 +29,12 @@ export class PadEdges {
 export const LOOK_PER_SEC = 840;
 export function padLook(rx, ry, dt) { const k = LOOK_PER_SEC * Math.min(0.1, Math.max(0, dt)); return [rx * k, ry * k]; }
 
-export function firstPad() {
-  const pads = typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : [];
-  for (const p of pads) if (p && p.connected) return p; return null;
-}
+// The pad in hand: the one that last had a button down or a stick pushed (the Thor's own controls and a Bluetooth pad can both be connected); before any input, the first one.
+let activeIx = -1;
+export function pickPad(pads) { let first = null, act = null;
+  for (const p of pads || []) { if (!p || !p.connected) continue; if (!first) first = p; const live = (p.buttons || []).some(b => b && (b.pressed || (b.value || 0) > 0.5)) || (p.axes || []).slice(0, 4).some(v => Math.abs(v || 0) > 0.5); if (live && p.index !== activeIx) act = p; else if (p.index === activeIx && !act) act = p; }
+  if (act) activeIx = act.index; return act || first; }
+export function firstPad() { return pickPad(typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : []); }
 
 // ---- focus ring over the buttons of the top screen (browser only) ----
 const SEL = 'button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), a[href], [data-padfocus]';

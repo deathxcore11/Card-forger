@@ -3,7 +3,8 @@
 //   host.input.command()   -> { f, r, yaw, jump, dash, slide, use } for this frame (the sim quantises it)
 //   host.save.load()/write(obj), host.reportRun(results), host.haptic(kind), host.exit(), host.quality
 import { Input } from './input.js';
-import { padLook } from './padnav.js';
+import { padLook, firstPad } from './padnav.js';
+import { padToCommand, DEAD } from './padmap.js';
 
 export function createBrowserHost(canvas) {
   const KEY = 'duelsummoner.save';
@@ -12,25 +13,22 @@ export function createBrowserHost(canvas) {
     set(text) { try { localStorage.setItem(KEY, text); return true; } catch (e) { return false; } }
   };
   const input = new Input(canvas);
+  const dead = v => (Math.abs(v) < DEAD ? 0 : v);
 
-  // Gamepad: left stick moves, right stick looks, A jump, B dash, right bumper slide, X use (Y too: grind on the card). On the card: left bumper and right trigger spin.
-  const dead = v => (Math.abs(v) < 0.18 ? 0 : v);
-  let prevUse = false;                                       // X is an edge for Use (one press, one try) and a hold for shrines and gates
+  // Gamepad: the skate layout on the card and a context action button (src/core/padmap.js); right stick looks at the same turn per second at any frame rate.
+  const padCtx = { riding: false, layout: 'skate', actionNear: false, was: {} };
   function padCommand(cmd, dt) {
-    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-    for (const p of pads) {
-      if (!p || !p.connected) continue;
-      const lx = dead(p.axes[0] || 0), ly = dead(p.axes[1] || 0), rx = dead(p.axes[2] || 0), ry = dead(p.axes[3] || 0);
-      if (lx || ly) { cmd.r = lx; cmd.f = -ly; }
+    const p = firstPad();       /* the pad in hand, when two are connected */
+    if (p) {
+      const rx = dead(p.axes[2] || 0), ry = dead(p.axes[3] || 0);
       if (rx || ry) { const l = padLook(rx, ry, dt === undefined ? 1 / 60 : dt); input.look(l[0], l[1], 'pad'); }      // turn per second, not per frame
-      const b = i => !!(p.buttons[i] && p.buttons[i].pressed);
-      if (typeof window !== 'undefined' && window.__dsRiding && window.__dsRideLayout !== 'onfoot') {       // on the card, the classic layout: A ollie, X flip, B grab, Y grind, L1 and R1 spin, R2 revert
-        cmd.jump = cmd.jump || b(0); cmd.dash = cmd.dash || b(2); cmd.slide = cmd.slide || b(1); cmd.spin = (b(5) ? 1 : 0) - (b(4) ? 1 : 0) || cmd.spin; cmd.revert = cmd.revert || b(7); const y = b(3); cmd.use = cmd.use || (y && !prevUse); cmd.hold = cmd.hold || y; prevUse = y;
-      } else { cmd.jump = cmd.jump || b(0); cmd.dash = cmd.dash || b(1); cmd.slide = cmd.slide || b(5); cmd.spin = (b(7) ? 1 : 0) - (b(4) ? 1 : 0) || cmd.spin; const x = b(2) || b(3); cmd.use = cmd.use || (x && !prevUse); cmd.hold = cmd.hold || x; prevUse = x; }
+      const w = typeof window !== 'undefined' ? window : {}; padCtx.riding = !!w.__dsRiding; padCtx.layout = w.__dsRideLayout || 'skate'; padCtx.actionNear = !!w.__dsActionNear;
+      if (w.__dsPadId !== p.id) w.__dsPadId = p.id;
+      padToCommand(p, cmd, padCtx);
       cmd.yaw = input.yaw;
       return cmd;
     }
-    prevUse = false;
+    padCtx.was = {};
     return cmd;
   }
 
