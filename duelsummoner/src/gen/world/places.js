@@ -231,8 +231,10 @@ function temple(K, rn, o) {
 }
 const BUILD = { baths, aqueduct, temple };
 // parks given as data: each op by name, in the order it applies (deck, then banks and quarters, then pools and channels, then ledges and dressing)
-const DATA = {}, MAP_KINDS = {};
-export function registerPlaces(mapId, specs) { MAP_KINDS[mapId] = []; for (const sp of specs || []) { DATA[sp.id] = sp; PLACE_NAMES[sp.id] = sp.name || sp.id; MAP_KINDS[mapId].push(sp.id); } }
+const DATA = {}, MAP_KINDS = {}, MAP_ROOMS = {};
+export function registerPlaces(mapId, specs) { MAP_KINDS[mapId] = []; MAP_ROOMS[mapId] = {}; for (const sp of specs || []) { DATA[sp.id] = sp; PLACE_NAMES[sp.id] = sp.name || sp.id; if (sp.room) (MAP_ROOMS[mapId][sp.room] = MAP_ROOMS[mapId][sp.room] || []).push(sp.id); else MAP_KINDS[mapId].push(sp.id); } }
+export const roomsFor = mapId => { const R = MAP_ROOMS[mapId]; return R && Object.keys(R).length ? R : null; };       // a map's rooms by type: { rival: [ids], ... }
+export const placeSpec = id => DATA[id] || null;
 for (const k of Object.keys(PARK_FILES)) registerPlaces(k, PARK_FILES[k]);
 // the kinds of place a map deals: its parks from data, else its built-in places by landform
 export const placesFor = (mapId, landform) => { const a = MAP_KINDS[mapId] || [], b = PLACE_SETS[landform] || []; return a.length || b.length ? [...a, ...b] : null; };       // the map's parks from data and the built-in places for its landform

@@ -61,7 +61,7 @@ export function makeParks(o) {
     P.id = 'p' + qx + '_' + qz; P.qx = qx; P.qz = qz; return place(P, best[0], best[1], rn() * TAU);
   }
   const roomOf = (qx, qz) => { const key = keyOf(qx, qz); let P = rooms.get(key); if (P !== undefined) return P; rooms.set(key, null);       // (null while it is being built: nothing the build reads can see a half-made park)
-    const type = typeOf(qx, qz), kind = o.places && type ? kindOf(qx, qz) : null, t2 = !type ? null : ROOMS_BUILT[type] ? type : (hsh(seed, qx, qz, 0x9A4F) & 1) ? 'halfpipe' : 'bowl'; P = kind ? buildPlace(kind, qx, qz) : t2 ? build(t2, qx, qz) : null; rooms.set(key, P); return P; };
+    const type = typeOf(qx, qz), RL = o.rooms && type && o.rooms[type], kind = RL ? RL[(hsh(seed, qx, qz, 0x9A51) >>> 0) % RL.length] : o.places && type ? kindOf(qx, qz) : null, t2 = !type ? null : ROOMS_BUILT[type] ? type : (hsh(seed, qx, qz, 0x9A4F) & 1) ? 'halfpipe' : 'bowl'; P = kind ? buildPlace(kind, qx, qz) : t2 ? build(t2, qx, qz) : null; if (P && RL) P.room = type; rooms.set(key, P); return P; };       /* a map with its own rooms (a rival ring...) deals one of them to each cell of that type */
   const live = P => P && !(o.dead && o.dead(P));
   // how far the door nearest this direction opens the wall here: 1 in the middle of a door, 0 away from one
   const doorK = (P, c, s, rho) => { let n = 0; for (const [dc, ds] of P.doors) { const cd = c * dc + s * ds; if (cd <= 0.3) continue; const k = 1 - sstep(P.doorW, P.doorW + 1.6, rho * sq(Math.max(0, 2 * (1 - cd)))); if (k > n) n = k; } return n; };

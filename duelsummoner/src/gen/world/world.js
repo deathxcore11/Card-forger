@@ -5,7 +5,7 @@
 // The sim reads the heights as 1 m cells (fillSim, in 64 m chunks), the view as the plain ground without the box of a mesa (viewH): the same split the first open desert made.
 import { vnoise, duneH, blockProf as prof, qOf, bankOf, reachOf, block, sstep, rngOf, cosA, sinA, cbrt, MAX_DROP } from '../open/terrain.js';
 import { makeParks } from './parks.js';
-import { placesFor, placeExact, MODE_SIM } from './places.js';
+import { placesFor, roomsFor, placeExact, MODE_SIM } from './places.js';
 const TAU = 6.283185307179586;
 // a boon shrine's riding course (plan section 10), pure from its place: a Ring Shrine has a stone ring rail round the altar (16 pieces at 6.2 m), a Gate Shrine a line of five arches leading in
 export function shrineCourse(x, z) { const k = ((Math.floor(x * 7 + z * 13) % 1000) + 1000) % 1000, kind = ['ring', 'gate', 'bowl', 'spire', 'pipe'][k % 5], a = k / 1000 * 6.283185307179586, ux = cosA(a), uz = sinA(a), ring = [], arches = [], marks = [];
@@ -41,7 +41,7 @@ export function makeWorld(seedLo, stageIndex, opts) {
   // park rooms (src/gen/world/parks.js): the desert first; the other maps get theirs with their own pieces. A park keeps clear of the landmarks and the great drops, and gives way to the kill bowl.
   let noParks = 0;       // while a landmark is being set the ground is read without parks, so landmarks never depend on parks (parks depend on landmarks)
   const PL = opts && opts.places === false ? null : placesFor(opts && opts.mapId, W.landform);       // (places: false keeps the older bowl and half pipe rooms, for the ride-rule tests)       // the map's places: its parks from data (src/data/parks), else the built-in ones for its landform
-  const parks = (W.landform === 'dunes' || PL) && !W.gym && !(opts && opts.parks === false) ? makeParks({ seed, Q, EDGE, hsh, sq, r4, pre: (x, z) => baseH2(x, z), places: PL, shapeOf: id => (opts && opts.shapeById && opts.shapeById[id]) || null,
+  const parks = (W.landform === 'dunes' || PL) && !W.gym && !(opts && opts.parks === false) ? makeParks({ seed, Q, EDGE, hsh, sq, r4, pre: (x, z) => baseH2(x, z), places: PL, rooms: PL ? roomsFor(opts && opts.mapId) : null, shapeOf: id => (opts && opts.shapeById && opts.shapeById[id]) || null,
     blocked: (x, z, r) => lmNear(x - r, z - r, x + r, z + r).length > 0 || W.drops.some(d => dist(d.x, d.z, x, z) < 160 + r),
     dead: P => (!!W.killBowl && dist(P.x, P.z, W.killBowl.x, W.killBowl.z) < W.killBowl.out + P.R + 6) || (!P.start && !!W.parks && W.parks.forced.some(F => dist(P.x, P.z, F.x, F.z) < F.R + P.R + 10)) }) : null;
   W.parks = parks;
