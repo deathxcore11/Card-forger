@@ -8,10 +8,13 @@
 //                               loop: loopStart,                                     // from audio.js, for grinds
 //                               buildOf, cryOf: id => ({ job, els, tier, rank, god, secret, name }), hp: () => game.p.hp / game.p.maxHp, drive: () => mods / 4 });
 //   onEvent(type, a, b, c, data) -> SD.event(type, a, b, c, data);   'fire' (x, z, slot, id) goes the same way
+//   A map's story (29 Nov, the Open Desert first): pass herald: () => ({ x, z }) or null (the Grave Herald while he is on the field: he rings the map's bell),
+//   and send 'shrinering' (part 0..7, on, speed), 'fivepass' (x, z, missing 0..4), 'brazier' (x, z, on), 'wardenstep' / 'wardenslam' (x, z),
+//   'idolcall' (which 0 or 1, x, z), 'idolhurt' (which), and with a world duel 'rivalcall' / 'rivalfuse' / 'rivalraise' with the rival's id as data.
 //   every frame -> SD.frame();
 // play(code, { gain dB, rate, take, pan -1..1, lp Hz, wet 0..1, at audio time, bus, danger, duck dB, pri })
 import { SOUND_RULES as R, attackSounds, crySounds } from './sound-rules.js';
-import { snapToBeat, pitchRate, chordAt, nextBeat } from './music-context.js';
+import { snapToBeat, pitchRate, chordAt, nextBeat, nextBar, storyTimes } from './music-context.js';
 
 export const CRY_BY_NAME = {"Twinflare Tyrant": "CR_FU01", "Astral Strix": "CR_FU02", "Hoarfrost Colossus": "CR_FU03", "Gloam Herald": "CR_FU04", "Bastion Tortoise": "CR_FU05", "Venomire Hydra": "CR_FU06", "Tempest Roc": "CR_FU07", "Cinder Manticore": "CR_FU08", "Hoard Drake": "CR_FU09", "Stormcrown Drake": "CR_GO01", "Thermal Sovereign": "CR_GO02", "Rimelight Seraph": "CR_GO03", "Dune Leviathan": "CR_GO04", "Pyre Hydra": "CR_GO05", "Midas Wyrm": "CR_GO06", "Ember Wyvern": "CR_SM01", "Cinder Hatchling": "CR_SM02", "Rune Newt": "CR_SM03", "Sigil Familiar": "CR_SM04", "Frost Lynx": "CR_SM05", "Rime Sprite": "CR_SM06", "Lantern Firefly": "CR_SM07", "Hollow Shade": "CR_SM08", "Burrow Mole": "CR_SM09", "Pebble Golemling": "CR_SM10", "Bog Toad": "CR_SM11", "Thornback Hedgehog": "CR_SM12", "Gale Ferret": "CR_SM13", "Kite Ray": "CR_SM14", "Smolder Imp": "CR_SM15", "Bone Pup": "CR_SM16", "Coin Crab": "CR_SM17", "Lucky Kit": "CR_SM18", "Eventide Arcanum": "CR_SX01", "The Endless Coil": "CR_SX02"};
 // enemy deaths by kind id: 0 Dust Husk, 1 Husk Runner, 2 Glass Seer, 3 Ram Golem, 4 Sand Bloat, 5 Tomb Scarab, 6 Overtime Hunter
@@ -117,6 +120,71 @@ export function createDirector(o) {
     if (!grinds[k]) { for (const g of Object.keys(grinds)) if (g.startsWith(id + ':')) { grinds[g].h && grinds[g].h.stop(); delete grinds[g]; } grinds[k] = { h: o.loop ? o.loop('GL_' + M, { rate, gain }) : null, m }; }
     else if (grinds[k].h) { grinds[k].h.set(rate, gain); grinds[k].m = m; }
   }
+  // ---- a map's story in sound. ctx.story (music-context.js) says where the map's bell rings and where the fifth, the silence, falls. The desert's cast:
+  // the Grave Herald carries the bell (the music's bell turns out to have been him), the Stone Arbiter's first footstep is the fifth, the Seal Shrine sings,
+  // every set of five plays four tones and a rest, the one lit brazier is heard from far off, and the elites and rivals each have a sound of their own.
+  const TOLL_BASE = 50;       // NT_TOLL is the music's own church bell, recorded on D3
+  const storyCtx = () => { const k = key(); return k && k.story ? k : null; };
+  function toll(t, P, g = 0) { const K = storyCtx(), c = clock(); if (!K) return false; return play('NT_TOLL', { at: t, rate: Math.pow(2, (K.story.bellMidi - TOLL_BASE) / 12) * (c ? c.rate || 1 : 1), gain: (P ? P.gain : -2) + g, pan: P ? P.pan : 0, lp: P ? P.lp : 0, wet: (P ? P.wet : ROOMS[S.map].send) + 0.15, pri: 85, bus: 'sfx' }); }       // the Herald is a threat: his bell rides the battle slider
+  const reach = (x, z, base) => { const P = place(x, z, base); if (P.d > 7) P.gain = base - 11 * Math.log10(P.d / 7); return P; };       // a sound that carries a long way
+  function storyEvent(type, a, b, c, data) {
+    const K = storyCtx(), cl0 = clock(), beatS = cl0 ? 60 / cl0.bpm / (cl0.rate || 1) : 0.6;
+    switch (type) {
+      case 'announce': if (K && S.map === 'desert' && data === 'elite' && typeof b === 'number') toll(grid(1).t0, reach(b, c, -6)); return false;       // (i, x, z, role): the Grave Herald's bell from where he will walk in; the generic warning still plays
+      case 'gatefight': {
+        if (!K || S.map !== 'desert') return false;
+        const tb = cl0 ? nextBar(now() + 0.05, cl0.startTime, cl0.bpm, cl0.rate) : now() + 0.1, tf = tb + 4 * beatS;      // the bell four times on the beats of the next bar ...
+        for (let i = 0; i < 4; i++) toll(tb + i * beatS, null, i === 3 ? 1 : 0);
+        play('SF066', { at: tf, rate: 0.55, gain: 4, pri: 99, hush: beatS, holdSet: true }); play('RD10', { at: tf, rate: 0.5, gain: 1, pri: 98 }); play('WP04', { at: tf + 0.03, rate: 0.7, gain: -2, pri: 97 });       // ... and on the fifth beat, where the silence should be, its first footstep; the boss music starts after it
+        return true;
+      }
+      case 'shrinering': {       // the Seal Shrine's gold ring: one note in key, a scale step higher for each part of the ring you hold
+        const k = cl(a | 0, 0, 7), on = b !== false && b !== 0, Kk = key(), sc = Kk && Kk.scale ? Kk.scale : [0, 2, 3, 5, 7, 8, 10];
+        if (!on) { if (S.ring) { S.ring.h && S.ring.h.stop(0.25); S.ring = null; } return true; }
+        const m = near(Kk ? Kk.root : 50, 62) + sc[k % sc.length] + 12 * Math.floor(k / sc.length), rate = Math.pow(2, (m - 60) / 12) * (cl0 ? cl0.rate || 1 : 1), gain = -9 + 5 * cl(typeof c === 'number' ? c : 0.5, 0, 1);
+        if (!S.ring) S.ring = { h: o.loop ? o.loop('GL_GOLD', { rate, gain }) : null, k: -1 }; else if (S.ring.h) S.ring.h.set(rate, gain);
+        if (S.ring.k !== k) { S.ring.k = k; note('NT_CHOIR', m, grid(2).t0, -8); }       // each new part sings its step, on the band's 8th
+        return true;
+      }
+      case 'fivepass': {         // a set of five with one missing (obelisks, columns, card groups): four tones and a rest as you ride past it, so the missing one is heard as well as seen
+        if (!gap('five', 2.5)) return true; const P = place(a, b, -3), G = grid(2), miss = cl(c | 0, 0, 4), ch = chord(), X = ch.ext;
+        for (let i = 0; i < 5; i++) if (i !== miss) note('NT_BELL', near(X[0], 72) + (X[i % 3] - X[0]) + 12 * Math.floor(i / 3), G.t0 + i * G.step, P.gain - 3, { pan: P.pan });
+        return true;
+      }
+      case 'brazier': {          // the one lit brazier: its fire carries a long way, so you can find it by ear
+        if (b === false || c === false || c === 0) { if (S.brazier) { S.brazier.h && S.brazier.h.stop(0.5); S.brazier = null; } return true; }
+        if (!S.brazier && o.loop) S.brazier = { x: a, z: b, h: o.loop('WP_BRAZIER', { gain: -40, pan: 0.001, bus: 'sfx' }) }; else if (S.brazier) { S.brazier.x = a; S.brazier.z = b; }
+        return true;
+      }
+      case 'wardenstep': {       // the Sealed Warden: slow, heavy steps that walk on the band's beats
+        if (!gap('wstep', 0.45)) return true; const P = place(a, b, 0), G = grid(1), T = G.t0 - now() < 0.2 ? G.t0 : lock(now());
+        at('SF002', P, { rate: 0.5, gain: 3, at: T }); at('RD10', P, { rate: 0.42, gain: -9, at: T }); return true;
+      }
+      case 'wardenslam': { const P = place(a, b, 2), G = grid(1), T = G.t0 - now() < 0.18 ? G.t0 : lock(now()); at('SF066', P, { at: T, danger: 1, pri: 95 }); at('SF062', P, { at: T, gain: -10, rate: 0.7 }); return true; }       // the shield slam on the beat when the beat is close
+      case 'idolcall': {         // the Twin Jackal Idols: two voices, teal high and crimson low; one calls, the other answers two beats later. When one is hurt they swap
+        if (!gap('idol', 1.4)) return true; const w = (cl(a | 0, 0, 1) ^ (S.idolSwap ? 1 : 0)), P = place(b, c, 0), G = grid(1);
+        at('SF067', P, { rate: w ? 0.84 : 1.26, at: G.t0 }); at('SF067', P, { rate: w ? 1.26 : 0.84, gain: -3, at: G.t0 + 2 * G.step }); return true;
+      }
+      case 'idolhurt': S.idolSwap = !S.idolSwap; return true;
+      case 'rivalcall': {        // a rival's own sound under the call: Brann the Golem Smith strikes an anvil, heavy and slow; Pell the Card Sharp shuffles and flips a coin
+        const id = lc(data); if (id === 'brann') { const t0 = grid(1 / 4).t0; for (let i = 0; i < 2; i++) play('SF092', { at: t0 + i * 2 * beatS, rate: 0.7, gain: -2 }); }
+        else if (id === 'pell') { const G = grid(4); for (let i = 0; i < 6; i++) play('SF105', { at: G.t0 + i * G.step, gain: -8 + i, rate: 1 + i * 0.03 }); play('SF081', { at: G.t0 + 8 * G.step, rate: 1.2, gain: -2, bus: 'pickup' }); }
+        return false;            // the generic rival call plays too
+      }
+      case 'rivalfuse': case 'rivalraise': {     // Brann fuses (a forge swell), Pell raises the stakes (a riser): each ends exactly on a bar line
+        const r = type === 'rivalfuse' ? 1.0 : 1.4, dur = 4 / r, end = cl0 ? nextBar(now() + dur, cl0.startTime, cl0.bpm, cl0.rate) : now() + dur, st = Math.max(now(), end - dur);
+        play('SF074', { at: st, rate: r, gain: -4 }); if (type === 'rivalfuse') { for (let i = 0; i < 3; i++) play('SF092', { at: end + i * beatS / 2, rate: 0.62, gain: -1 - i }); note('NT_BRASS', near(chord().ext[0], 48), end, -4); } else play('SF081', { at: end, rate: 1.3, gain: -1, bus: 'pickup' });
+        return true;
+      }
+    }
+    return false;
+  }
+  function storyFrame(t) {
+    const K = storyCtx();
+    const H = K && o.herald ? o.herald() : null;       // the Grave Herald on the field: the map's bell rings from him, on the music's bell beats (audio.js mutes the music's own bell)
+    if (H && clock()) { const ST = storyTimes(t, clock(), K, 0); for (const tb of ST.bells) if (tb - t < 0.25 && tb > (S.heraldLast || 0) + 0.05) { S.heraldLast = tb; toll(tb, reach(H.x, H.z, 2)); } }
+    if (S.brazier && S.brazier.h) { const P = reach(S.brazier.x, S.brazier.z, -8); S.brazier.h.set(null, Math.max(-42, P.gain)); S.brazier.h.pan && S.brazier.h.pan(P.pan); }
+  }
   function parkEvent(type, a, b, c, data) {
     const ch = chord(), X = ch.ext, up = (i, R) => near(X[0], R) + (X[i % 3] - X[0]) + 12 * Math.floor(i / 3);       // chord tones rising from the root, in a register
     switch (type) {
@@ -144,6 +212,7 @@ export function createDirector(o) {
     return false;
   }
   function event(type, a, b, c, data) {
+    if (storyEvent(type, a, b, c, data)) return;
     if (parkEvent(type, a, b, c, data)) return;
     if (type === 'fire') return fire(a, b, c, data);
     if (type === 'hit') { S.hits.push({ x: b, z: c, f: data | 0, d: a }); return; }
@@ -175,7 +244,7 @@ export function createDirector(o) {
   }
   // once a frame: crowds of hits and kills become a few sounds with weight, nearest first; low life brings the heartbeat
   function frame() {
-    const t = now();
+    const t = now(); storyFrame(t);
     for (const k in grinds) { const ch = chord(), m = near(ch.ext[0], 60); if (m !== grinds[k].m && grinds[k].h) { const c = clock(); grinds[k].h.set(Math.pow(2, (m - 60) / 12) * (c ? c.rate || 1 : 1)); grinds[k].m = m; } }       // a grind follows the chord root
     if (S.hits.length) {
       const H = S.hits.map(h => ({ ...h, P: place(h.x, h.z) })).sort((p, q) => p.P.d - q.P.d), n = H.length, thin = -2.5 * Math.log2(n);

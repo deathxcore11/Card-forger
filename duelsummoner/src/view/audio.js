@@ -27,7 +27,7 @@ function build(settings) {
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; const ctx = audio.ctx = new AC({ latencyHint: 'interactive' });
   const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -3; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.15; lim.connect(ctx.destination);       // nothing ever clips
   const master = audio.bus.master = ctx.createGain(); master.connect(lim); audio.limiter = lim;
-  for (const b of BUSES) { const g = ctx.createGain(); audio.bus[b] = g; if (b === 'sfx') { const c = ctx.createDynamicsCompressor(); c.threshold.value = -18; c.knee.value = 6; c.ratio.value = 4; c.attack.value = 0.003; c.release.value = 0.12; g.connect(c); c.connect(master); } else g.connect(master); }
+  for (const b of BUSES) { const g = ctx.createGain(); audio.bus[b] = g; if (b === 'sfx') { const c = ctx.createDynamicsCompressor(); c.threshold.value = -18; c.knee.value = 6; c.ratio.value = 4; c.attack.value = 0.003; c.release.value = 0.12; g.connect(c); c.connect(master); } else if (b === 'ambience' || b === 'riding') { const br = ctx.createGain(); g.connect(br); br.connect(master); (audio.breath || (audio.breath = [])).push(br); } else g.connect(master); }       // wind and the board pass a breath gain (see breathe)
   audio.duck = ctx.createGain(); audio.bus.music.disconnect(); audio.bus.music.connect(audio.duck); audio.duck.connect(master);
   audio.verb = ctx.createConvolver(); audio.verbIn = ctx.createGain(); audio.verbOut = ctx.createGain(); audio.verbIn.connect(audio.verb); audio.verb.connect(audio.verbOut); audio.verbOut.connect(master);
   setRoom(audio.roomWant || { tail: 1.4, pre: 0.015, bright: 0.6, send: 0.16 });
@@ -57,7 +57,7 @@ export function play(code, o) {
   if (!audio.ctx || !audio.ok) return false; const t0 = performance.now(); o = o || {};
   const L = audio.takes.get(code); if (!L || !L.length) { (audio.miss || (audio.miss = new Set())).add(code); return false; }
   const file = o.take ? L[Math.min(L.length, o.take) - 1] : pickTake(code, L), cue = audio.cues[file] || {}, rule = audio.codes[code] || cue, now = audio.ctx.currentTime;
-  const last = audio.last.get(code) ?? -1e9; if ((now - last) * 1000 < (rule.minGapMs || 0)) return false;
+  const last = audio.last.get(code) ?? -1e9; if (Math.abs(Math.max(now, o.at || 0) - last) * 1000 < (rule.minGapMs || 0)) return false;       // the gap is between start times, so notes scheduled ahead (a figure of the same sample) all play
   audio.voices = audio.voices.filter(v => v.end > now); const same = audio.voices.filter(v => v.code === code).length; if (same >= (rule.voiceCap || 4)) return false;
   const pri = (o.pri ?? rule.priority ?? 40) + (o.gain || 0) * 0.5;       // a quiet, far sound gives way first
   if (audio.voices.length >= MAX_VOICES) { const low = audio.voices.reduce((a, v) => (!a || v.pri < a.pri ? v : a), null); if (low && low.pri < pri) { try { low.src.stop(); } catch (e) { /* already stopped */ } audio.voices.splice(audio.voices.indexOf(low), 1); } else return false; }
@@ -69,7 +69,8 @@ export function play(code, o) {
   else if (tonal) { const c = musicClock(); keyed = sfxRate(file, K, c ? chordAt(when0, c, K) : 0, pre); pre = 1; }       // size and feel first, then onto the chord playing at that moment
   if ((pitched || tonal) && audio.music) keyed *= audio.music.rate;       // the band's tempo lift also lifts its pitch (playbackRate): tuned effects move with it, so they stay exactly in tune
   src.playbackRate.value = keyed * pre * (pitched || tonal || o.rate ? 1 : 1 + (Math.random() - 0.5) * 0.08);       // the untuned rest drift a little
-  g.gain.value = db(o.gain || 0);
+  const hushed = !o.hush && (o.pri ?? 0) < 95 && !(cue.danger || o.danger) && (o.bus || cue.bus || 'sfx') !== 'ui' && (audio.quiet || []).some(([q0, q1]) => when0 >= q0 && when0 < q1);
+  g.gain.value = db((o.gain || 0) - (hushed ? 4 : 0));       // a sound that starts inside a story silence plays 4 dB lower, so the silence is heard in a fight too (danger, UI and the moment's own sound stay)
   let head = src; if (o.lp && o.lp < 15000) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.lp; f.Q.value = 0.5; head.connect(f); head = f; }
   head.connect(g); let tail = g; if (o.pan && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, o.pan)); g.connect(p); tail = p; }
   tail.connect(audio.bus[o.bus || cue.bus || 'sfx'] || audio.bus.sfx);
@@ -79,6 +80,7 @@ export function play(code, o) {
   audio.sounding.push({ code, file, at: when, rate: src.playbackRate.value, gain: o.gain || 0, pan: o.pan || 0, bus: busName, danger: !!(cue.danger || o.danger) }); if (audio.sounding.length > 96) audio.sounding.splice(0, 32);
   audio.voices.push({ code, src, end: when + buf.duration / src.playbackRate.value, pri });
   if (cue.danger || o.danger) duck(4, 0.04, 0.6); if (o.duck) duck(o.duck, 0.05, 1.2);
+  if (o.hush) { hush(when, when + o.hush); if (o.holdSet) { audio.holdUntil = when + o.hush; const B = audio.musicCtx && audio.musicCtx.boss; if (B) for (const s of ['A', 'B', 'C', 'E']) load(B.prefix + s); } }       // hush: the band stops for this sound (s); holdSet: a new set (a boss) waits and starts right after it
   audio.costMs += performance.now() - t0; return true;
 }
 // a looping effect you steer while it plays (grinds): h.set(rate, gainDb, at) moves it, h.stop() fades it out. o: { gain dB, rate, pan, wet, bus }
@@ -86,9 +88,10 @@ export function loopStart(code, o = {}) {
   if (!audio.ctx || !audio.ok) return null; const L = audio.takes.get(code); if (!L || !L.length) return null; const ctx = audio.ctx;
   const h = { rate: o.rate || 1, gain: o.gain || 0, dead: false, src: null, g: null,
     set(rate, gainDb, at) { if (rate != null) this.rate = rate; if (gainDb != null) this.gain = gainDb; if (!this.src) return; const t = Math.max(ctx.currentTime, at || 0); this.src.playbackRate.setTargetAtTime(this.rate, t, 0.015); this.g.gain.setTargetAtTime(db(this.gain), t, 0.03); },
+    pan(v) { if (this.p) this.p.pan.setTargetAtTime(Math.max(-1, Math.min(1, v || 0)), ctx.currentTime, 0.06); },       // a loop placed in the world (the director moves it)
     stop(fade = 0.08) { this.dead = true; if (!this.src) return; const t = ctx.currentTime; this.g.gain.setTargetAtTime(0, t, fade / 3); try { this.src.stop(t + fade * 2); } catch (e) { /* stopped */ } } };
   load(L[0]).then(buf => { if (!buf || h.dead) return; const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = buf; src.loop = true; src.playbackRate.value = h.rate; g.gain.value = 0; g.gain.setTargetAtTime(db(h.gain), ctx.currentTime, 0.02);
-    src.connect(g); let tail = g; if (o.pan && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = o.pan; g.connect(p); tail = p; } tail.connect(audio.bus[o.bus || 'riding'] || audio.bus.sfx);
+    src.connect(g); let tail = g; if (o.pan && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = o.pan; g.connect(p); tail = p; h.p = p; } tail.connect(audio.bus[o.bus || 'riding'] || audio.bus.sfx);
     const s = ctx.createGain(); s.gain.value = o.wet ?? (audio.room ? audio.room.send : 0.15); tail.connect(s); s.connect(audio.verbIn); src.start(); h.src = src; h.g = g; });
   return h;
 }
@@ -96,19 +99,26 @@ export function loopStart(code, o = {}) {
 function pickTake(code, L) { if (L.length === 1) return L[0]; const prev = audio.lastTake && audio.lastTake[code]; let f; do { f = L[Math.floor(Math.random() * L.length)]; } while (f === prev); (audio.lastTake || (audio.lastTake = {}))[code] = f; return f; }
 function duck(dB, a, r) { const g = audio.duck.gain, n = audio.ctx.currentTime; g.cancelScheduledValues(n); g.setTargetAtTime(db(-dB), n, a / 3); g.setTargetAtTime(1, n + 0.3, r / 3); }
 // the band's clock for the director's grid: { startTime, bpm, rate } or null before music starts
-export function musicClock() { const M = audio.music; return M && audio.ctx ? { startTime: M.lastBar, bpm: M.bpm, rate: M.rate } : null; }
+export function musicClock() { const M = audio.music; return M && audio.ctx ? { startTime: M.lastBar, bpm: M.bpm, rate: M.rate, bar: (M.bars || 1) - 1 } : null; }       // bar: bars played in this set before the current one
 // ---- the music (the sound pack's music-context.js decides, this plays it). plan() gives a set of files with a gain each, one tempo and a bpm. A new set: every file starts together, on the
 // playing set's next bar line, and the old set fades out over two bars. The same set: gains and tempo move only on bar lines, so a layer never comes in off the beat.
 // st: { scene: 'stage' | 'boss' | 'gate' | 'overtime', map (key or code, e.g. 'MU03'), time, mods 0..4, speed 0..1, gear 1..5, overdrive, bossHp 0..1 }
 const BAD_SETS = new Set();
 export function musicPlan(st) {
   if (!audio.ctx) return; const C = contextFor(st.map, st.time), bar = audio.music ? audio.music.bars || 0 : 0; let P = plan({ ...st, ctx: C, bar }); if (BAD_SETS.has(P.set)) P = plan({ ...st, scene: 'stage', ctx: C, bar });       // a set whose files are not in this build: the stage music carries on
-  audio.musicKey = P.key || null; audio.musicCtx = C;
-  const now = audio.ctx.currentTime, M = audio.music;
-  if (!M || M.set !== P.set) { if (audio.musicWant !== P.set) { audio.musicWant = P.set; startSet(P); } return; }
+  audio.musicKey = P.key || null; audio.musicCtx = C; audio.musicGate = P.gate || null;
+  const now = audio.ctx.currentTime, M = audio.music, hold = audio.holdUntil && now < audio.holdUntil - 0.1;       // a story moment holds the set change (the Arbiter's footstep first)
+  if ((!M || M.set !== P.set) && !hold) { if (audio.musicWant !== P.set) { audio.musicWant = P.set; startSet(P); } return; }
+  if (!M) return;
+  for (const f of P.files) if (f.now) { const L = M.layers[f.file]; if (L && f.gain < L.want) { L.g.gain.setTargetAtTime(f.gain, now, 0.03); L.want = f.gain; } }       // a layer that must go quiet at once (the music's bell, when the Grave Herald takes it)
   while (now >= M.barAt - 0.06) { const at = Math.max(now, M.barAt), bar = 240 / M.bpm / M.rate;       // the bar line: this bar's targets, and the tempo for the bar that starts here
     for (const f of P.files) { const L = M.layers[f.file]; if (!L || L.want === f.gain) continue; L.g.gain.setTargetAtTime(f.gain, at, bar * (f.gain > L.want ? 0.3 : 0.6)); L.want = f.gain; }
     if (P.rate !== M.rate && M.bars % 4 === 0) { for (const k in M.layers) M.layers[k].s.playbackRate.setValueAtTime(P.rate, at); M.rate = P.rate; }       // a key change up (or back) only on a 4-bar phrase line
+    const S = C && C.story;
+    if (S && M.set.startsWith('stage:') && (M.bars + 1) % (C.bars || 16) === S.fifth[0]) {       // a map's story: the fifth, scheduled a bar ahead so it lands exactly
+      const b = 60 / M.bpm / M.rate, a = at + 240 / M.bpm / M.rate + S.fifth[1] * b;
+      if (P.gate && M.gate) hush(a, a + P.gate.beats * b);       // Hard: the whole band stops for a bar
+      else if (S.stopBeats) breathe(a, a + S.stopBeats * b); }      // the stop written into the music (the desert's night): the world dips with it
     M.lastBar = M.barAt; M.barAt += 240 / M.bpm / M.rate; M.bars = (M.bars || 0) + 1; }
 }
 // a one-shot of the music (gear up, gear drop, Fusion, an elite, victory, defeat, the descent): the module says which file and when, so the hit lands on the band's beat or bar
@@ -121,12 +131,29 @@ export async function musicSting(event, arg) {
   if (S.musicOut && M) { const out = S.musicOut * 60 / M.bpm; for (const k in M.layers) M.layers[k].g.gain.setTargetAtTime(0, at, out); for (const k in M.layers) M.layers[k].want = 0; }
 }
 async function startSet(P) {
-  const files = P.files.filter(f => !f.ambience), bufs = await Promise.all(files.map(f => load(f.file))); if (audio.musicWant !== P.set) return;
+  const hold0 = audio.holdUntil || 0, files = P.files.filter(f => !f.ambience), bufs = await Promise.all(files.map(f => load(f.file))); if (audio.musicWant !== P.set) return;
   if (!bufs.some(Boolean)) { BAD_SETS.add(P.set); audio.musicWant = null; return; }
-  const old = audio.music, now = audio.ctx.currentTime, at = old && old.barAt - now < 4 ? Math.max(now + 0.05, old.barAt) : now + 0.1, M = { key: P.set, set: P.set, layers: {}, bpm: P.bpm, rate: P.rate, t0: at, lastBar: at, barAt: at + 240 / P.bpm / P.rate, bars: 1 };
-  files.forEach((f, i) => { const b = bufs[i]; if (!b) return; const s = audio.ctx.createBufferSource(), g = audio.ctx.createGain(); s.buffer = b; s.loop = true; s.playbackRate.value = P.rate; g.gain.value = 0; g.gain.setTargetAtTime(f.gain, at, 0.4); s.connect(g); g.connect(audio.bus.music); s.start(at); M.layers[f.file] = { s, g, want: f.gain }; });
+  const old = audio.music, now = audio.ctx.currentTime, held = hold0 && hold0 > now - 0.6 ? hold0 : 0; audio.holdUntil = 0;       // a held change starts right after the story moment (even if its files were still loading)
+  const at = held ? Math.max(now + 0.02, held) : old && old.barAt - now < 4 ? Math.max(now + 0.05, old.barAt) : now + 0.1, M = { key: P.set, set: P.set, layers: {}, bpm: P.bpm, rate: P.rate, t0: at, lastBar: at, barAt: at + 240 / P.bpm / P.rate, bars: 1, gate: audio.ctx.createGain(), hushes: [] };
+  M.gate.connect(audio.bus.music);       // every layer of a set passes one gate, so a story stop silences the whole band at once (stings pass it by)
+  audio.music = M; for (const [a, b] of audio.hushQ || []) if (b > at) hush(a, b, true);       // a stop already called holds for the new set too
+  files.forEach((f, i) => { const b = bufs[i]; if (!b) return; const s = audio.ctx.createBufferSource(), g = audio.ctx.createGain(); s.buffer = b; s.loop = true; s.playbackRate.value = P.rate; g.gain.value = 0; g.gain.setTargetAtTime(f.gain, at, 0.4); s.connect(g); g.connect(M.gate); s.start(at); M.layers[f.file] = { s, g, want: f.gain }; });
   if (old) { const out = 2 * 240 / old.bpm / old.rate; for (const k in old.layers) { const L = old.layers[k]; L.g.gain.setTargetAtTime(0, at, out / 3); try { L.s.stop(at + out * 1.5); } catch (e) { /* stopped */ } } }
   audio.music = M;
+}
+// the whole band falls silent from t0 to t1 (audio times): in 12 ms, back over 40 ms ending on t1, so the next downbeat lands whole. Stings and effects carry on.
+export function hush(t0, t1, again = false) {
+  if (!again) { (audio.hushQ || (audio.hushQ = [])).push([t0, t1]); if (audio.hushQ.length > 8) audio.hushQ.shift(); breathe(t0, t1); }
+  const M = audio.music; if (!M || !M.gate || !audio.ctx || t1 <= t0) return; const G = M.gate.gain, a = Math.max(audio.ctx.currentTime, t0 - 0.012);
+  G.setValueAtTime(1, a); G.linearRampToValueAtTime(0.003, a + 0.012); G.setValueAtTime(0.003, Math.max(a + 0.013, t1 - 0.04)); G.linearRampToValueAtTime(1, t1);
+  M.hushes.push([t0, t1]); if (M.hushes.length > 8) M.hushes.shift();
+}
+// the world holds its breath with the band: in a story silence the wind and the board's own sound dip 6 dB and effects that start inside it play 4 dB lower,
+// so the silence is heard even in a fight. Danger, UI and the moment's own sound (the Arbiter's footstep) stay at full.
+function breathe(t0, t1) {
+  if (!audio.ctx || t1 <= t0) return; (audio.quiet || (audio.quiet = [])).push([t0, t1]); if (audio.quiet.length > 8) audio.quiet.shift();
+  if (!audio.breath) return; const a = Math.max(audio.ctx.currentTime, t0 - 0.02);
+  for (const B of audio.breath) { const g = B.gain; g.setValueAtTime(1, a); g.linearRampToValueAtTime(0.5, a + 0.04); g.setValueAtTime(0.5, Math.max(a + 0.041, t1 - 0.05)); g.linearRampToValueAtTime(1, t1 + 0.15); }
 }
 // the beat clock of the playing music, for everything that moves with it; with no music yet it runs at 100 bpm so the look never freezes.
 // ph: 0..1 through the beat, pulse: 1 on the beat falling to 0, bar: which beat of four
@@ -170,9 +197,17 @@ function lastHit(list, pos, L) {       // the latest accent at or before pos (in
   const nx = j + 1 < list.length ? list[j + 1][0] - pos : list[0][0] + L - pos; return [pos - list[j][0], list[j][1], nx];
 }
 export function musicAccents() {
-  const M = audio.music, out = { kick: 0, back: 0, tune: 0, chord: 0, phrase: 0, next: 9 }; if (!M || !audio.ctx) return out;
+  const M = audio.music, out = { kick: 0, back: 0, tune: 0, chord: 0, phrase: 0, next: 9, bell: 0, hush: 0 }; if (!M || !audio.ctx) return out;
   const now = audio.ctx.currentTime, bps = M.bpm * M.rate / 60, beats = Math.max(0, (M.bars - 1) * 4 + (now - M.lastBar) * bps);
   const ph = beats % 16; out.phrase = Math.exp(-(ph / bps) / 0.4) * (beats > 0.01 ? 1 : 0);       // every 4 bars
+  const S = audio.musicCtx && audio.musicCtx.story;
+  if (S && M.set.startsWith('stage:')) {       // the map's story: bell (the four sealers' eyes can kindle on it, even while the Herald holds it) and hush (the fifth: the world holds its breath)
+    const LB = (audio.musicCtx.bars || 16) * 4, pos = beats % LB; let ago = 99;
+    for (const [b, q] of S.bells) { let d = pos - (b * 4 + q); if (d < 0) d += LB; if (d < ago) ago = d; }
+    out.bell = Math.exp(-(ago / bps) / 0.5); const f = S.fifth[0] * 4 + S.fifth[1], hb = audio.musicGate ? audio.musicGate.beats : S.stopBeats;
+    if (pos >= f && pos < f + hb) out.hush = 1;
+  }
+  for (const [a, b] of M.hushes || []) if (now >= a && now < b) out.hush = 1;
   for (const f in M.layers) {
     const A = audio.acc[f]; if (!A) continue; const g = Math.min(1, M.layers[f].g.gain.value / 0.8); if (g < 0.05) continue; const pos = beats % A.loopBeats;
     for (const [k, name] of [['k', 'kick'], ['s', 'back'], ['n', 'tune'], ['c', 'chord']]) {
@@ -186,7 +221,7 @@ const LT = { v: 0, peakAt: -9, t: 0 };
 const BIG = new Set(['SF038', 'SF104', 'RD10', 'BK02', 'GR02', 'CH02', 'SF087', 'RV03', 'RV14']);       // a crowd falling, level up, slam, Fusion, loot, trophy, rival call and win
 export function light(mods = 0, fx = null) {
   const a = musicAccents(), now = audio.ctx ? audio.ctx.currentTime : performance.now() / 1000;
-  let want = Math.max(a.phrase * 0.9, mods >= 1 ? a.kick * 0.75 : 0, mods >= 2 ? a.back * 0.45 : 0, mods >= 3 ? a.tune * 0.35 : 0);
+  let want = Math.max(a.phrase * 0.9, mods >= 1 ? a.kick * 0.75 : 0, mods >= 2 ? a.back * 0.45 : 0, mods >= 3 ? a.tune * 0.35 : 0, a.bell * 0.6) * (a.hush ? 0.2 : 1);       // in the fifth's silence the light falls away too
   if (fx) for (const s of fx) if (BIG.has(s.code) || s.group === 'boss' || s.danger) want = Math.max(want, Math.max(0.5, s.strength) * (s.danger ? 0.9 : 0.7));       // only the big moments light the world; plain hits and kills do not, or it never goes dark
   const dt = Math.max(0, now - LT.t); LT.t = now; LT.v *= Math.exp(-dt / 0.15);
   if (want > LT.v + 0.08) { if (now - LT.peakAt >= 1 / 3) { LT.v = want; LT.peakAt = now; } else LT.v = Math.max(LT.v, Math.min(want, LT.v + 0.05)); }       // a new flash at most 3 times a second

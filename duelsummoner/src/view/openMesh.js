@@ -10,7 +10,7 @@ import { Q as WQ, LC as WLC, EDGE as WEDGE } from '../gen/world/world.js';
 import { groundPattern } from './groundfx.js';
 import { detailLevel } from './grass.js';
 import { placeExact, lastEval, MODE_VIEW } from '../gen/world/places.js';
-import { placePaint, buildPlaceMesh } from './placeView.js';
+import { placePaint, buildPlaceMesh, setPlaceSand } from './placeView.js';
 const T = window.THREE;
 const mixc = (a, b, t) => { const m = s => Math.round(((a >> s) & 255) * (1 - t) + ((b >> s) & 255) * t); return (m(16) << 16) | (m(8) << 8) | m(0); };
 const dim = (c, k) => ((Math.min(255, Math.round(((c >> 16) & 255) * k)) << 16) | (Math.min(255, Math.round(((c >> 8) & 255) * k)) << 8) | Math.min(255, Math.round((c & 255) * k)));
@@ -77,6 +77,7 @@ export function buildOpen(map, look) {
   // equal walls along an edge. Under a park piece's ramp the columns are kept below its treads. The sim walks and rides the smooth unsnapped surface (unchanged).
   const SAND_B = 0xc09c66, BQ = 0.06;
   const sandBlock = (x, z, k) => plaza(x, z) ? dim(plaza(x, z), k) : (OWN_G ? dim(ownBlock(x, z), k) : dim(SAND_B, (0.97 + 0.06 * vnoise(91, x / 90, z / 90)) * k));
+  setPlaceSand((x, z) => (OWN_G ? ownBlock(x, z) : dim(SAND_B, 0.97 + 0.06 * vnoise(91, x / 90, z / 90))));
   const pieceCaps = (x0, z0) => { const out = []; if (!map.dressCell) return out; const Q2 = 256; for (let qz = Math.floor((z0 - 20) / Q2); qz <= Math.floor((z0 + CHK + 20) / Q2); qz++) for (let qx = Math.floor((x0 - 20) / Q2); qx <= Math.floor((x0 + CHK + 20) / Q2); qx++) { const D = map.dressCell(qx, qz); for (const q of D.kickers || []) out.push(['k', q]); for (const q of D.quarters || []) out.push(['q', q]); } return out; };
   const capAt = (caps, x, z) => { let cap = Infinity; for (const [kind, q] of caps) { if (kind === 'k') { const [kx, ky, kz, ux, uz, len, w, h] = q, dx = x - kx, dz = z - kz, a = dx * ux + dz * uz + len / 2, b = -dx * uz + dz * ux; if (a < -0.2 || a > len + 0.2 || Math.abs(b) > w / 2 + 0.2) continue; cap = Math.min(cap, ky - 0.2 + Math.max(0, Math.floor(Math.min(1, a / len) * h / BQ)) * BQ); }
       else { const [kx, ky, kz, ux, uz, w] = q, dx = x - kx, dz = z - kz, a = dx * ux + dz * uz, b = -dx * uz + dz * ux; if (a < -0.2 || a > 3.4 || Math.abs(b) > w / 2 + 0.2) continue; cap = Math.min(cap, groundAt(map, kx, kz) - 0.2); } } return cap; };
@@ -165,12 +166,15 @@ export function buildOpen(map, look) {
     // the landmarks: tall blocks that stand out of the haze, drawn tinted toward the horizon colour (no fog) once they are too far for their chunk
     const l0x = Math.floor((cam.x - LM_MAX) / WLC), l1x = Math.floor((cam.x + LM_MAX) / WLC), l0z = Math.floor((cam.z - LM_MAX) / WLC), l1z = Math.floor((cam.z + LM_MAX) / WLC);
     for (let j = l0z; j <= l1z; j++) for (let i = l0x; i <= l1x; i++) { const b = map.landmark(i, j); if (!b) continue; const key = (i + 64) * 256 + (j + 64); let m = lmMeshes.get(key); const d = Math.hypot(b.cx - cam.x, b.cz - cam.z);
-      if (!m && d < LM_MAX && budget.lm > 0 && map.inside(b.cx, b.cz)) { budget.lm--; const D = new Builder(); addDressing(tintB(D), { dress: {}, blocks: [b], gate: { x: 1e9, z: 1e9 }, spawn: map.spawn, far: {}, viewFn: map.viewFn, dune: map.dune }, (x, z) => Math.abs(x) < 1e7); const tm = D.mesh(false, undefined); tm.material.dispose(); m = new T.Mesh(tm.geometry, lmMat()); m.geometry.computeBoundingSphere(); group.add(m); lmMeshes.set(key, m); }
+      if (!m && d < LM_MAX && budget.lm > 0 && map.inside(b.cx, b.cz)) { budget.lm--; const D = new Builder(); addDressing(tintB(D), { dress: {}, blocks: [b], gate: { x: 1e9, z: 1e9 }, spawn: map.spawn, far: {}, viewFn: map.viewFn, dune: map.dune }, (x, z) => Math.abs(x) < 1e7); const tm = D.mesh(false, undefined); tm.material.dispose(); tm.geometry.computeBoundingBox(); const bb = tm.geometry.boundingBox; m = new T.Mesh(tm.geometry, lmMat(bb.min.y, bb.max.y - bb.min.y)); m.geometry.computeBoundingSphere(); group.add(m); lmMeshes.set(key, m); }
       if (m) m.visible = d > LM_ON && d < LM_MAX + 200; }
-    for (const [k, m] of lmMeshes) { const i = Math.floor(k / 256) - 64, j = (k % 256) - 64, b = map.landmark(i, j); if (b && Math.hypot(b.cx - cam.x, b.cz - cam.z) > LM_MAX + 600) { group.remove(m); m.geometry.dispose(); lmMeshes.delete(k); } }
+    for (const [k, m] of lmMeshes) { const i = Math.floor(k / 256) - 64, j = (k % 256) - 64, b = map.landmark(i, j); if (b && Math.hypot(b.cx - cam.x, b.cz - cam.z) > LM_MAX + 600) { group.remove(m); m.geometry.dispose(); m.material.dispose(); lmMeshes.delete(k); } }
     built = 0;
   };
-  let lmM = null; const lmMat = () => lmM || (lmM = new T.MeshBasicMaterial({ vertexColors: true, fog: false }));
+  // a far landmark rises out of the haze: its foot is the fog colour, its upper part keeps its tint, so it stands on the haze band instead of hanging in it
+  const lmMat = (y0, h) => { const m = new T.MeshBasicMaterial({ vertexColors: true, fog: true }); m.onBeforeCompile = sh => { sh.uniforms.uY0 = { value: y0 }; sh.uniforms.uH = { value: Math.max(1, h) };
+    sh.vertexShader = 'varying float vWY;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWY = (modelMatrix * vec4(transformed, 1.0)).y;');
+    sh.fragmentShader = 'uniform float uY0; uniform float uH; varying float vWY;\n' + sh.fragmentShader.replace('#include <fog_fragment>', '#ifdef USE_FOG\n float lt = smoothstep(0.08, 0.75, (vWY - uY0) / uH);\n gl_FragColor.rgb = mix(fogColor, gl_FragColor.rgb, lt * lt * 0.9);\n#endif'); }; return m; };
   const update = cam => {
     if (BIG) { const f = (this_frame = (this_frame + 1) % 3); bigUpdate(cam, f === 0 ? { far: 2, near: 1, dress: 0, lm: 1 } : f === 1 ? { far: 0, near: 0, dress: 1, lm: 0 } : { far: 2, near: 0, dress: 0, lm: 1 }); return; }       // spread over frames: a fine ground chunk, a chunk of dressing and a few far chunks never land on the same frame (each costs a few ms)
     let nn = 0, nf = 0, nd = 0;

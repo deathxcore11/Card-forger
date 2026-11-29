@@ -83,7 +83,7 @@ export function buildHorizon(map, colour, baseY, seed, theme) {
     const mixC = (c, h2, t2) => { const m = sft => Math.round(((c >> sft) & 255) * (1 - t2) + ((h2 >> sft) & 255) * t2); return (m(16) << 16) | (m(8) << 8) | m(0); }, kC = (c, k) => { const m = sft => Math.min(255, Math.round(((c >> sft) & 255) * k)); return (m(16) << 16) | (m(8) << 8) | m(0); };
     const pick = (v, i) => (Array.isArray(v) ? v[i % v.length] : v) || 0, Bf = new Builder(), Be = new Builder(), Bd = new Builder();
     // one carved head at angle t, S metres a unit; blank: the smooth uncarved stone of a face never cut; lamp: its eyes burn now
-    const carve = (t, S, idx, blank, lamp) => {
+    const carve = (t, S, idx, blank, lamp, eyeB) => {
       const rr = R0 + 320, fx = -Math.cos(t), fz = -Math.sin(t), rx = -fz, rz = fx, cx = Math.cos(t) * rr, cz = Math.sin(t) * rr;
       let lo = 1e9; for (let i = -24; i <= 24; i += 3) for (let j = -16; j <= 2; j += 3) { const wx = cx + (rx * i + fx * j) * S, wz = cz + (rz * i + fz * j) * S, ta = Math.atan2(wz, wx), ra = Math.hypot(wx, wz); lo = Math.min(lo, at(Math.round(((ta / (Math.PI * 2)) % 1 + 1) % 1 * NA), Math.max(0, Math.round((ra - R0) / DEPTH * NR)))); }
       const rock = colour(cx, cz, 220, fx * 0.6, 0.8, fz * 0.6), lit = kC(rock, 1.16), mid = rock, dark = kC(rock, 0.42);       // the carving is the range's own rock: lit faces, the rock, the shadow in the cuts
@@ -101,7 +101,7 @@ export function buildHorizon(map, colour, baseY, seed, theme) {
       box(Bf, -8.6, 8.6, 12.9, 13.8, -0.4, 2.2, kC(dark, 0.8));       // its shadow line
       for (const sd of [-1, 1]) { const a0 = sd < 0 ? -7.2 : 1.6, a1 = sd < 0 ? -1.6 : 7.2;
         box(Bf, a0, a1, 10.2, 12.9, -0.4, 0.05, kC(dark, 0.55));       // the deep sockets
-        box(lamp ? Be : Bd, a0 + 1.0, a1 - 1.0, 11.0, 12.2, 0.05, 0.4, lamp ? FC.eye : kC(dark, 0.4), lamp);       // the eyes: dark stone by day, burning after sundown
+        box(eyeB ? eyeB : lamp ? Be : Bd, a0 + 1.0, a1 - 1.0, 11.0, 12.2, 0.05, 0.4, eyeB || lamp ? FC.eye : kC(dark, 0.4), eyeB || lamp);       // the eyes: dark stone by day, burning after sundown (in a row each face's eyes are their own mesh, so the bells can kindle them one by one)
         box(Bf, sd < 0 ? -8.8 : 4.4, sd < 0 ? -4.4 : 8.8, 7.6, 10.2, -0.4, 1.5, lit); box(Bf, sd < 0 ? -8.6 : 4.0, sd < 0 ? -4.0 : 8.6, 5.0, 7.6, -0.4, 0.7, kC(mid, 0.82)); }       // the cheekbones and the hollows under them
       box(Bf, -1.5, 1.5, 6.4, 13.8, -0.4, 2.6, lit); box(Bf, -2.4, 2.4, 5.4, 7.0, -0.4, 3.6, kC(lit, 0.97)); box(Bf, -2.0, -0.6, 5.0, 5.6, 2.0, 3.0, kC(dark, 0.5)); box(Bf, 0.6, 2.0, 5.0, 5.6, 2.0, 3.0, kC(dark, 0.5));       // the nose and its nostrils
       box(Bf, -5.5, 5.5, 4.2, 5.0, -0.4, 1.6, lit); box(Bf, -5, 5, 3.3, 4.2, -0.4, 0.1, kC(dark, 0.5)); box(Bf, -5.8, 5.8, 2.2, 3.3, -0.4, 1.4, kC(lit, 0.9));       // the lips and the shut mouth
@@ -112,8 +112,18 @@ export function buildHorizon(map, colour, baseY, seed, theme) {
     const deg = t => Math.round(((t % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) * 57.3);
     if (FC.row) {       // a row of heads along one stretch of the ridge (the desert: four sealers and the fifth face left blank, the sun rising and setting behind the blank one)
       const R = FC.row, n = R.n || 5, mid0 = (n - 1) / 2, lamps = Math.round(eyesK * (n - (R.blank !== undefined ? 1 : 0)) + 0.01); let lit3 = 0;
-      for (let k = 0; k < n; k++) { const t = (R.az0 + (k - mid0) * R.step) * Math.PI / 180, blank = k === R.blank, order = R.kindle ? R.kindle.indexOf(k) : k, lamp = !blank && order >= 0 && order < lamps; if (lamp) lit3++; carve(t, FC.h / 27, k, blank, lamp); list.push({ kind: blank ? 'blank face' : 'face', deg: deg(t), h: FC.h }); }
-      void lit3; }
+      const EB = [];
+      for (let k = 0; k < n; k++) { const t = (R.az0 + (k - mid0) * R.step) * Math.PI / 180, blank = k === R.blank, order = R.kindle ? R.kindle.indexOf(k) : k, lamp = !blank && order >= 0 && order < lamps, eb = !blank && order >= 0 ? new Builder() : null; if (lamp) lit3++; if (eb) EB.push({ B: eb, order, base: lamp ? 1 : 0.12 }); carve(t, FC.h / 27, k, blank, lamp, eb); list.push({ kind: blank ? 'blank face' : 'face', deg: deg(t), h: FC.h }); }
+      void lit3; EB.sort((a, b) => a.order - b.order);
+      const eyeM = EB.map(e => { const m = new T.MeshBasicMaterial({ vertexColors: true, fog: false }); m.color.setScalar(e.base); const me = new T.Mesh(e.B.mesh(false).geometry, m); me.frustumCulled = false; group.add(me); return { m, base: e.base }; });
+      // the bells: each one kindles the next face's eyes in the kindle order, so all four burn by the fourth; on the hush (the fifth that never comes) they go dark, then fall back to the hour's own light
+      const BS = { n: 0, was: 0, last: -99, hushed: false };
+      group.userData.bell = (bell, hush, now, still) => {
+        if (bell > 0.8 && BS.was <= 0.8) { BS.n = Math.min(eyeM.length, BS.n + 1); BS.last = now; } BS.was = bell;
+        if (hush) BS.hushed = true; else if (BS.hushed) { BS.hushed = false; BS.n = 0; }
+        if (now - BS.last > 12) BS.n = 0;
+        for (let k = 0; k < eyeM.length; k++) { const on = k < BS.n, flare = on && k === BS.n - 1 && !still ? 0.5 * bell : 0, v = hush ? 0.05 : on ? Math.max(1.15, eyeM[k].base) + flare : eyeM[k].base; eyeM[k].m.color.setScalar(v); } };
+    }
     else { const n0 = Math.max(1, list.length), t = (list.length ? list[0].deg / 57.3 : rf() * Math.PI * 2) + Math.PI / n0 + (rf() - 0.5) * 0.2; carve(t, FC.h / 27, 0, false, eyesK > 0); list.push({ kind: 'face', deg: deg(t), h: FC.h }); }
     const fm = new T.MeshBasicMaterial({ vertexColors: true, fog: false }); for (const B of [Bf, Bd]) { const face = new T.Mesh(B.mesh(false).geometry, fm); face.frustumCulled = false; group.add(face); }
     const em = new T.MeshBasicMaterial({ vertexColors: true, fog: false }); const eyes = new T.Mesh(Be.mesh(false).geometry, em); eyes.frustumCulled = false; group.add(eyes); }

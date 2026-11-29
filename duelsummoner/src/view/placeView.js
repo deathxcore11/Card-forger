@@ -1,7 +1,7 @@
 // How a skate place looks (gen/world/places.js): the paint of every 25 cm ground column of its floor, pools, stairs and ledges, and one mesh per place for what stands up out of it:
 // the walls in courses with blind arches, the columns and their lintels, handrails, the gold grind edges, statues, palms, urns, the aqueduct's arcade, the map's structure model.
 // All of it in the place's own frame (u, v, height over the deck), turned into the world by the place's quarter turn, so a box stays a box on the block grid.
-import { MAT, Z_LIP, Z_WALL, Z_FLOOR } from '../gen/world/places.js';
+import { MAT, Z_LIP, Z_WALL, Z_FLOOR, Z_DECK, MODE_VIEW, evalLocal } from '../gen/world/places.js';
 import { palmClump, kitGeo } from './openDressing.js';
 const mixc = (a, b, t) => { const m = s => Math.round(((a >> s) & 255) * (1 - t) + ((b >> s) & 255) * t); return (m(16) << 16) | (m(8) << 8) | m(0); };
 const dim = (c, k) => ((Math.min(255, Math.round(((c >> 16) & 255) * k)) << 16) | (Math.min(255, Math.round(((c >> 8) & 255) * k)) << 8) | Math.min(255, Math.round((c & 255) * k)));
@@ -13,16 +13,42 @@ export const PAL = {
     ledge: [0x87705a, 0x7b6550], pool: 0xb4d2c8, poolFloor: [0xa7c9c0, 0x9dc1b8], poolLine: 0x86aea4, band: 0x2f7d7c, bandHi: 0x3e9590, chan: [0xc8a473, 0xbf9b69], chanDk: 0x9c7c54, sand: 0xc4a06a, soil: 0x6e5034, gold: 0xe0b24e, goldDk: 0xb88a32,
     arch: 0x5e4129, archRim: 0xe0c08c, iron: 0x5b4c40, urn: 0xb4643c, urnDk: 0x8c4a2c, statue: [0xdcc09a, 0xcdb08a], fire: 0xff9a3a, fireHi: 0xffd27a, water: 0x2f8f9a, waterHi: 0x7fd0d0 },
 };
-let pal = PAL.desert;
+let pal = PAL.desert, landSand = () => pal.sand;
+export function setPlaceSand(f) { landSand = f || (() => pal.sand); }       // the land's own sand colour at a point (view/openMesh.js), so drifts and dust match the dunes
 export function setPlacePalette(id) { pal = PAL[id] || PAL.desert; }
 // the colour of one ground column of a place (o: the place's own reading of that point, h its height over the deck)
 const vn = (x, z, S) => { const gx = x / S, gz = z / S, i = Math.floor(gx), j = Math.floor(gz), tx = gx - i, tz = gz - j, sx = tx * tx * (3 - 2 * tx), sz = tz * tz * (3 - 2 * tz), a = hash(i, j), b = hash(i + 1, j), cc = hash(i, j + 1), d = hash(i + 1, j + 1); return (a * (1 - sx) + b * sx) * (1 - sz) + (cc * (1 - sx) + d * sx) * sz; };       // smooth value noise
+// how far each metre of a place's deck lies from open sand (its own sand pad or the land past its edge), worked out once per place: 1 m cells, a two pass chamfer
+function chamfer(D, nu, nv) {
+  const R2 = 1.4142;
+  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { let d = D[j * nu + i]; if (i) d = Math.min(d, D[j * nu + i - 1] + 1); if (j) { d = Math.min(d, D[(j - 1) * nu + i] + 1); if (i) d = Math.min(d, D[(j - 1) * nu + i - 1] + R2); if (i < nu - 1) d = Math.min(d, D[(j - 1) * nu + i + 1] + R2); } D[j * nu + i] = d; }
+  for (let j = nv - 1; j >= 0; j--) for (let i = nu - 1; i >= 0; i--) { let d = D[j * nu + i]; if (i < nu - 1) d = Math.min(d, D[j * nu + i + 1] + 1); if (j < nv - 1) { d = Math.min(d, D[(j + 1) * nu + i] + 1); if (i < nu - 1) d = Math.min(d, D[(j + 1) * nu + i + 1] + R2); if (i) d = Math.min(d, D[(j + 1) * nu + i - 1] + R2); } D[j * nu + i] = d; }
+}
+const FLATS = new Set([MAT.pave, MAT.pave2, MAT.terr, MAT.sand]);
+// a place's open paving fades the farther it lies from anything a rider uses (a pool, stairs, a ledge, a bank), so an apron follows the shape it serves instead of ending in a square corner
+function sandGrid(P) {
+  const nu = Math.ceil(P.A * 2) + 1, nv = Math.ceil(P.B * 2) + 1, D = new Float32Array(nu * nv), F = new Float32Array(nu * nv), BIG = 40;
+  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const u = i - P.A, v = j - P.B, e = Math.min(P.A - Math.abs(u), P.B - Math.abs(v)), q = evalLocal(P, u, v, MODE_VIEW), k = j * nu + i;
+    D[k] = q.mat === MAT.sand && q.zone === Z_DECK ? 0 : Math.min(BIG, Math.max(0, e)); F[k] = q.zone !== Z_DECK || !FLATS.has(q.mat) || Math.abs(q.h) > 0.3 ? 0 : BIG; }
+  chamfer(D, nu, nv); chamfer(F, nu, nv);
+  for (let k = 0; k < D.length; k++) D[k] = Math.max(0, D[k] - Math.max(0, F[k] - 5) * 0.7);
+  return { D, nu, nv };
+}
+const sandAt = (G, P, u, v) => { const fu = Math.max(0, Math.min(G.nu - 1.001, u + P.A)), fv = Math.max(0, Math.min(G.nv - 1.001, v + P.B)), i = Math.floor(fu), j = Math.floor(fv), tu = fu - i, tv = fv - j, D = G.D, k = j * G.nu + i;
+  return (D[k] * (1 - tu) + D[k + 1] * tu) * (1 - tv) + (D[k + G.nu] * (1 - tu) + D[k + G.nu + 1] * tu) * tv; };
 export function placePaint(P, x, z, o) {
+  if (!P._sand) { const keep = { h: o.h, mat: o.mat, zone: o.zone, d: o.d, w: o.w, part: o.part, k: o.k }; P._sand = sandGrid(P); Object.assign(o, keep); }       // (evalLocal shares its answer object with the caller, so the caller's reading is put back)
   const p = o.part;
-  if (o.h < 0.3 && o.zone !== Z_WALL && o.zone !== Z_FLOOR && o.mat !== MAT.pool && o.mat !== MAT.chan) {       // the desert has blown in over the place's edges: sand lies on the paving in tongues, thickest at the rim, never a hard line
-    const dx = x - P.x, dz = z - P.z, u = dx * P.c + dz * P.s, v = -dx * P.s + dz * P.c, e = Math.min(P.A - Math.abs(u), P.B - Math.abs(v)), n = vn(x, z, 5) * 0.7 + vn(x, z, 1.7) * 0.3, reach = 0.6 + 4.2 * n * n;
-    if (e < reach) return dim(pal.sand, 0.96 + 0.06 * hash(Math.floor(x / 0.75), Math.floor(z / 0.75)) + (e > reach - 0.6 ? 0.05 : 0));
+  if (o.h < 0.3 && o.zone !== Z_WALL && o.zone !== Z_FLOOR && o.mat !== MAT.pool && o.mat !== MAT.chan && o.mat !== MAT.sand) {       // the desert has blown in over every edge where paving meets sand: tongues and drifts, thickest at the edge, never a hard line
+    const dx = x - P.x, dz = z - P.z, u = dx * P.c + dz * P.s, v = -dx * P.s + dz * P.c, e = sandAt(P._sand, P, u, v), n = vn(x, z, 5) * 0.7 + vn(x, z, 1.7) * 0.3, reach = 0.8 + 5.2 * n * n;
+    if (e < reach) return 0;       // 0: the land's own sand, so a drift is the same sand as the dunes round the place
+    if (e < reach + 3.5) { const t = 1 - (e - reach) / 3.5, c = placePaintBase(P, x, z, o); return mixc(c, landSand(x, z), 0.6 * t * t * (0.6 + 0.4 * vn(x, z, 1.1))); }       // a dusting of sand beyond the drift, fading in over 3.5 m
   }
+  if (o.mat === MAT.sand && o.zone === Z_DECK) return 0;       // a place's sand pad is the land's sand, never a square of another tone
+  const c = placePaintBase(P, x, z, o); return o.mat === MAT.pave || o.mat === MAT.pave2 || o.mat === MAT.terr || o.mat === MAT.step ? mixc(c, landSand(x, z), 0.16 + 0.14 * vn(x, z, 3.3)) : c;       // old paving holds a film of the desert's dust, more in some hollows than others
+}
+function placePaintBase(P, x, z, o) {
+  const p = o.part;
   switch (o.mat) {
     case MAT.pave: case MAT.pave2: case MAT.terr: { const T = o.mat === MAT.pave ? pal.pave : o.mat === MAT.pave2 ? pal.pave2 : pal.terr, S = o.mat === MAT.terr ? 3 : 2, row = Math.floor(z / S), off = o.mat === MAT.pave2 && (row & 1) ? S / 2 : 0;
       if (fr(x + off, S) < 0.125 || fr(z, S) < 0.125) return pal.joint; return T[(hash(Math.floor((x + off) / S), row) * T.length) | 0]; }       // slabs with a joint between each, a few tones laid at random

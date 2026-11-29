@@ -11,6 +11,9 @@
 //   plan.rate  -> playbackRate for every music file (same value on all, keeps them locked)
 //   const s = MC.sting('fusion', ctx);  s.file, s.at(now, clock) -> the audio time to start it so its hit lands on the grid
 //   MC.pitchRate('SF080_3', ctx) -> playbackRate that puts the XP ladder note into the current key
+//   A map with a story in sound (the Open Desert first, 29 Nov) has ctx.story: where its bell rings in the loop, where the fifth falls (the silence), its bell
+//   stem and its Medium and Hard layers. plan() then also takes difficulty ('easy' | 'medium' | 'hard') and herald (true while the Grave Herald is on the field:
+//   the music's bell goes quiet and the director rings his instead). MC.storyTimes(now, clock, ctx) gives the next bell and fifth times.
 
 export const CONTEXTS = {
  "desert": {
@@ -88,7 +91,40 @@ export const CONTEXTS = {
      0,
      0
     ],
-    "bars": 16
+    "bars": 16,
+    "story": {
+     "bells": [
+      [
+       4,
+       0
+      ],
+      [
+       6,
+       0
+      ],
+      [
+       8,
+       0
+      ],
+      [
+       10,
+       0
+      ]
+     ],
+     "fifth": [
+      12,
+      0
+     ],
+     "stopBeats": 0,
+     "hardStopBeats": 4,
+     "bellStem": "BL",
+     "bellMidi": 52,
+     "tiers": {
+      "medium": "T1",
+      "hard": "T2"
+     },
+     "drums0": false
+    }
    },
    "evening": {
     "root": 50,
@@ -157,7 +193,40 @@ export const CONTEXTS = {
      0,
      0
     ],
-    "bars": 16
+    "bars": 16,
+    "story": {
+     "bells": [
+      [
+       8,
+       0
+      ],
+      [
+       9,
+       0
+      ],
+      [
+       10,
+       0
+      ],
+      [
+       11,
+       0
+      ]
+     ],
+     "fifth": [
+      12,
+      0
+     ],
+     "stopBeats": 0,
+     "hardStopBeats": 4,
+     "bellStem": "BL",
+     "bellMidi": 50,
+     "tiers": {
+      "medium": "T1",
+      "hard": "T2"
+     },
+     "drums0": false
+    }
    },
    "night": {
     "root": 47,
@@ -226,7 +295,40 @@ export const CONTEXTS = {
      0,
      0
     ],
-    "bars": 16
+    "bars": 16,
+    "story": {
+     "bells": [
+      [
+       11,
+       0
+      ],
+      [
+       11,
+       1
+      ],
+      [
+       11,
+       2
+      ],
+      [
+       11,
+       3
+      ]
+     ],
+     "fifth": [
+      12,
+      0
+     ],
+     "stopBeats": 1,
+     "hardStopBeats": 4,
+     "bellStem": "BL",
+     "bellMidi": 47,
+     "tiers": {
+      "medium": "T1",
+      "hard": "T2"
+     },
+     "drums0": true
+    }
    }
   }
  },
@@ -1993,6 +2095,7 @@ export function layerGains({ mods = 0, gear = 1, overdrive = false } = {}) {
 }
 
 // The whole music answer for this moment. st.park 0..3 and st.duel add the park and world-duel layers on a stage. scene: 'stage' | 'boss' (timed boss) | 'gate' (gate boss) | 'overtime' | 'duel' | 'title' | 'select' | 'shop'
+export const TIER = { easy: 0, medium: 1, hard: 2 };       // the game's difficulty; Medium is its base tuning
 export function plan(st) {
   const { scene = 'stage', ctx, mods = 0, speed = 0, gear = 1, overdrive = false, bossHp = 1, menuLevel = 0 } = st;
   const files = [];
@@ -2026,14 +2129,33 @@ export function plan(st) {
   const pw = pulseWeights(duel ? Math.max(speed, 0.5) : speed, gear, overdrive, mods), pk = pw.indexOf(Math.max(...pw));
   const hot = M >= 4 || overdrive || gear >= 5;
   const tune = M < 1 && gear < 3 ? null : hot ? (ph % 2 === 0 ? 'E' : 'C') : [ 'C', null, M >= 2 ? 'D' : 'C', null ][ph];
-  const drums = M >= 1 || gear >= 2;
+  const S = ctx.story, tier = typeof st.difficulty === 'number' ? clamp(st.difficulty | 0, 0, 2) : TIER[st.difficulty] ?? 1;
+  const drums = M >= 1 || gear >= 2 || !!(S && S.drums0);       // a map's night can bring its beat from the start (the desert's 'driving beat')
   const g = { A: 1, B1: 0, B2: 0, B3: 0, C: 0, D: 0, E: 0 };
   if (drums && !duel) g[['B1', 'B2', 'B3'][pk]] = 0.8;
   if (tune) g[tune] = 0.8;
   for (const s of STEMS) files.push({ file: ctx.stage + s, gain: g[s] });
   for (const [s, v] of [['P1', park >= 1 ? 0.6 : 0], ['P2', 0], ['P3', 0], ['DU', duel ? 0.8 : 0]]) files.push({ file: ctx.stage + s, gain: v, extra: true });
+  let gate = null;
+  if (S) {       // the map's story: its bell (handed to the Grave Herald while he walks the field), Medium's layer and Hard's layer, and Hard's whole bar of silence
+    if (S.bellStem) files.push({ file: ctx.stage + S.bellStem, gain: st.herald ? 0 : 1, extra: true, now: true });       // now: it goes quiet at once when the Herald takes the bell (back on a bar line)
+    if (S.tiers) for (const [lv, s] of [[1, S.tiers.medium], [2, S.tiers.hard]]) if (s) files.push({ file: ctx.stage + s, gain: tier >= lv ? 0.8 : 0, extra: true });
+    if (tier >= 2 && S.hardStopBeats) gate = { bar: S.fifth[0], beat: S.fifth[1], beats: S.hardStopBeats, loopBars: ctx.bars || 16 };
+  }
   files.push({ file: ctx.ambience, gain: 1, ambience: true });      // ambience has no tempo; play at -34 dB under the music
-  return { set: 'stage:' + ctx.stage, files, rate: tempoRate({ speed, mods: duel ? Math.max(mods, 3) : mods, gear, overdrive }), bpm: ctx.bpm, key: ctx };       // a duel lifts the key too
+  return { set: 'stage:' + ctx.stage, files, rate: tempoRate({ speed, mods: duel ? Math.max(mods, 3) : mods, gear, overdrive }), bpm: ctx.bpm, key: ctx, gate };       // a duel lifts the key too
+}
+// the map's story in sound, as audio times: the next bells and the next fifth (the silence after the fourth bell). clock = musicClock() (startTime = the current
+// bar's downbeat, bar = bars played in this set). Give the Grave Herald's own bell the bell times, and the Stone Arbiter's first footstep the fifth.
+export function storyTimes(now, c, ctx, loops = 1) {
+  const S = ctx && ctx.story; if (!S || !c) return { bells: [], fifth: null, beat: 0 };
+  const beat = 60 / c.bpm / (c.rate || 1), LB = (ctx.bars || 16) * 4, idx = ((c.bar | 0) % (ctx.bars || 16)) * 4, t0 = c.startTime - idx * beat;      // t0: this loop's start
+  const bells = []; let fifth = null;
+  for (let k = 0; k <= loops; k++) {
+    for (const [b, q] of S.bells) { const t = t0 + (k * LB + b * 4 + q) * beat; if (t > now) bells.push(t); }
+    const f = t0 + (k * LB + S.fifth[0] * 4 + S.fifth[1]) * beat; if (f > now && fifth === null) fifth = f;
+  }
+  return { bells, fifth, beat };
 }
 // fades: layers in over 1 bar, out over 2 bars, pulse cross-fades over 1 bar; change targets only on a bar line
 export const FADE_BARS = { in: 1, out: 2, pulse: 1, setChange: 1 };

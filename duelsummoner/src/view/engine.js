@@ -131,6 +131,7 @@ export function groundLit(mat, cap = 1, sand = null) {
   float quiet = 0.3 + 0.7 * smoothstep(1.5, 4.5, length(wxz - uPl.xz)); float luma = dot(gl_FragColor.rgb, vec3(0.299, 0.587, 0.114));
   for (int si = 0; si < 6; si++) { if (si >= uStainN) break; float sd = length(wxz - uStainA[si].xy) / uStainA[si].z + (N(wxz * 0.35).g - 0.5) * 0.14; if (sd < 1.0 && !inTele(wxz)) { float cd = N(wxz * 0.09).g, crack = smoothstep(0.80, 0.93, cd), pls = 0.5 + 0.5 * sin(uT * 1.1 + floor(wxz.x * 0.09) * 1.7 + floor(wxz.y * 0.09) * 2.3); vec3 plate = uStainC[si] * (0.45 + 0.7 * luma), ck = min(uStainK[si] * (1.0 + 0.35 * pls), vec3(1.0)); gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(plate, ck, crack), (0.3 + 0.5 * crack) * quiet * uStainA[si].w); } }
   float fd = smoothstep(fogNear, fogFar, fogDepth) * mix(1.3, 0.8, clamp(vWP.y / 30.0, 0.0, 1.0));
+  fd = max(fd, smoothstep(fogFar, fogFar * 1.15, fogDepth));
   fd = clamp(floor(fd * 8.0 + bayer()) / 8.0, 0.0, ${cap.toFixed(2)}); gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, fd); }
 #endif`);
   };
