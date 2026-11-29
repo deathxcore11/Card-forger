@@ -50,7 +50,7 @@ export function initMenus(env) {
   const tabs = (names, cur, attr) => '<div class="tabs">' + names.map(n => '<button class="tab' + (n === cur ? ' sel' : '') + '" data-' + attr + '="' + n + '">' + n + '</button>').join('') + '</div>';
 
   // ---------- main menu ----------
-  function showMain() {
+  function showMain() { document.body.dataset.menu = 'main';
     stopPreview(); document.body.dataset.cam = 'center'; $('menuScreen').classList.remove('on'); $('startScreen').classList.add('on'); lastKey = '';
     const tracker = closestQuests(meta(), 12).filter((x, i, A) => A.findIndex(y => y.q.name.replace(/ rank \d+$/, '') === x.q.name.replace(/ rank \d+$/, '')) === i).slice(0, 3).map(({ q, frac }) => '<div class="trk"><b>' + q.name + '</b><span>' + questProgress(meta(), q) + ' / ' + q.goal + '</span>' + bar(frac) + '</div>').join('');
     const recs = []; for (const map of MAPS) for (const d of DIFFICULTIES) { const r = mapRecord(meta(), map.id, d, 'run'); if (r.bestScore) recs.push(map.name + ', ' + DIFFICULTY[d].name + ': ' + r.bestScore + (r.bestTime ? ' (' + clockText(r.bestTime) + ')' : '')); }
@@ -77,7 +77,7 @@ export function initMenus(env) {
   }
 
   // ---------- duelist select ----------
-  function showDuelists() {
+  function showDuelists() { document.body.dataset.menu = 'select';
     const unlocked = id => meta().duelists.includes(id) && !DUELIST_INFO[id].locked || meta().duelists.includes(id);
     if (!unlocked(sel.duelist)) sel.duelist = 'kael';
     const grid = DUELIST_ORDER.map(id => { const D = DUELIST_INFO[id], open = unlocked(id); return '<button class="portrait' + (id === sel.duelist ? ' sel' : '') + (open ? '' : ' locked') + '" data-d="' + id + '"><span class="face" style="' + (open ? 'background:#' + D.color.toString(16).padStart(6, '0') : '') + '">' + (open ? (portraits[id] ? '<img class="faceImg" alt="" src="' + portraits[id].tile + '">' : '<img class="faceImg" alt="" hidden data-art="' + id + '"><b>' + initial(id) + '</b>') : '?') + '</span><small>' + (open ? D.name : '???') + '</small></button>'; }).join('');
@@ -98,7 +98,7 @@ export function initMenus(env) {
   }
 
   // ---------- map select ----------
-  function showMaps() {
+  function showMaps() { document.body.dataset.menu = 'select';
     if (!mapOpen(meta(), sel.map)) sel.map = MAPS[0].id;       // a locked map can never stay picked
     const map = MAPS.find(m => m.id === sel.map) || MAPS[0];
     if (!diffUnlocked(meta(), map.id, sel.difficulty)) { sel.difficulty = 'easy'; save.settings.difficulty = 'easy'; }       // a locked difficulty can never stay picked
@@ -138,7 +138,7 @@ export function initMenus(env) {
   }
   // The Bestiary: only what this save has found, each a card with its own model picture and element colour; a click shows it large with its forms.
   // What is not found yet is never drawn as a grey slot: a count, and the goals closest to done, say what is left.
-  function showLibrary(tab) {
+  function showLibrary(tab) { document.body.dataset.menu = 'library';
     if (tab) { if (tab !== libTab) { libSel = ''; libEl = ''; } libTab = tab; } const mt = summonMeta(meta()), off = new Set(mt.libraryOff);
     let cells = [], total = 0, goals = []; const poolOn = systemState(mt, 'pool') === 'owned';
     if (libTab === 'Monsters') {
@@ -177,7 +177,7 @@ export function initMenus(env) {
   }
 
   // ---------- Quests ----------
-  function showQuests(tab) {
+  function showQuests(tab) { document.body.dataset.menu = 'quests';
     if (tab) questTab = tab; const mt = meta();
     let list = QUESTS.filter(q => q.tab === questTab).map(q => ({ q, done: questDone(mt, q), frac: questProgress(mt, q) / q.goal }));
     list.sort((a, b) => (a.done - b.done) || (b.frac - a.frac));
@@ -191,7 +191,7 @@ export function initMenus(env) {
 
   // ---------- Settings ----------
   let setTab = 'game', setOpts = {};
-  function showSettings(tab, opts) {
+  function showSettings(tab, opts) { document.body.dataset.menu = 'settings';
     if (typeof tab === 'string') setTab = tab; if (opts) setOpts = opts; else if (typeof tab !== 'string') setOpts = {};
     const cls = deviceClass(), ctx = { cls, pad: !!firstPad(), dual: true, gyro: false, keyboard: false, signedIn: false, inRun: !!setOpts.inRun, version: (document.getElementById('buildLabel') || {}).textContent || '' };
     { const tl = tabsFor(save, ctx); if (!tl.includes(setTab)) setTab = tl[0] || 'game'; }

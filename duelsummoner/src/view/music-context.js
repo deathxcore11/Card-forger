@@ -1998,7 +1998,8 @@ export function plan(st) {
   const files = [];
   if (scene === 'title' || scene === 'select' || scene === 'shop') {      // menuLevel: 0 idle, 1 hover, 2 chosen, 3 confirm or reveal
     const M = MENUS[scene], L = clamp(menuLevel | 0, 0, 3);
-    const g = { A: 1, B1: L === 0 ? 1 : 0, B2: L >= 1 ? 1 : 0, B3: 0, C: L >= 1 ? 1 : 0, D: L >= 2 ? 1 : 0, E: L >= 3 ? 1 : 0 };
+    const ph = Math.floor((st.bar | 0) / 16) % 2;       // calm menus (29 Nov): the bed always, the tune on every other 16-bar phrase, a soft pulse only once you touch something
+    const g = { A: 1, B1: L >= 1 && L < 3 ? 0.6 : 0, B2: L >= 3 ? 0.7 : 0, B3: 0, C: ph === 0 || L >= 2 ? 0.8 : 0, D: L === 2 ? 0.6 : 0, E: L >= 3 ? 0.7 : 0 };
     for (const s of STEMS) files.push({ file: M.prefix + s, gain: g[s] });
     return { set: scene, sync: 'menu', files, rate: 1, bpm: M.bpm, key: M };   // sync 'menu': title, select and shop share key, tempo, length and chords: switch at the SAME loop offset and they meld
   }

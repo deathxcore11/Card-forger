@@ -263,6 +263,7 @@ bindSettings();
 function lock() { if (canvas.requestPointerLock) { try { canvas.requestPointerLock(); } catch (e) {} } }
 function setMode(m) {
   if (m !== MODE && m === 'pause' && audio.ok && audio.ctx) play('SF117', { gain: -2 });       /* pause has its own interface sound */
+  if (m === 'dead' && MODE !== 'dead') menuMus.deadAt = performance.now();       // the run's end sting plays alone for 4 s before the menu bed comes back
   MODE = m; input.enabled = m === 'play'; clearRing(); document.body.dataset.mode = m; if (m !== 'play') clearBanners(); if (m === 'start' || m === 'dead') sealToast.clear();          // the run HUD hides under the menus (see the data-mode rules in index.html)
   for (const [id, mm] of [['startScreen', 'start'], ['pauseScreen', 'pause'], ['deadScreen', 'dead'], ['offerScreen', 'offer']]) $(id).classList.toggle('on', m === mm);
   if (m !== 'play' && document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
@@ -307,7 +308,7 @@ let freshSeals = [];
 initThumbs(renderer);
 const portraits = {}; for (const id of Object.keys(actors.rigs)) { const b = bakeDuelist(renderer, actors.rigs[id]); if (b) portraits[id] = b; }       // real-model pictures for the duelist screen, taken once
 const menus = initMenus({ save, portraits, freshSeals: () => freshSeals, persist: () => writeSave(host, save), begin, bindSettings: () => { bindSettings(); },
-  showDeckBox: () => showDeckBox(save, () => writeSave(host, save), () => menus.showMain()) });
+  showDeckBox: () => { document.body.dataset.menu = 'shop'; showDeckBox(save, () => writeSave(host, save), () => menus.showMain()); } });
 $('restartBtn').addEventListener('click', () => begin(game.opts.mode, { duelist, difficulty: game.opts.difficulty, oaths: game.opts.oaths, map: game.opts.map }));
 $('menuBtn').addEventListener('click', () => { setMode('start'); menus.showMain(); });
 document.body.dataset.mode = MODE; menus.showMain();
@@ -604,8 +605,15 @@ const CARVE = { desert: 'sand', ash: 'ash', 'ashen-orchard': 'ash', 'frostbound-
 const carveSurface = th => (th && CARVE[th.id]) || 'sand';
 // a themed map's grass takes its ground colours (charred on the ash, frosted on the snow); the desert keeps its own
 function grassTheme(th) { return curTheme && curTheme.id !== 'desert' ? Object.assign({}, th, { bladeCols: [curTheme.ground.lee, curTheme.ground.tintA], grass: [curTheme.ground.tintA, curTheme.ground.lit] }) : th; }
+// the menu music (owner, 29 Nov: "make sure menu music and main menu music is working"): on the start screens the title, select and shop pieces play (one key and tempo, so a switch melds on the same loop offset);
+// hovering a button lifts it one layer, a chosen duelist or map one more. A run's pause and offer screens keep the stage music; the results screen goes back to the title piece.
+const menuMus = { hover: 0, pick: 0, deadAt: -1e9 };
+document.addEventListener('pointerover', e => { menuMus.hover = e.target && e.target.closest && e.target.closest('button:not(:disabled), .card, .qcard, .slot') ? 1 : 0; });
+document.addEventListener('focusin', e => { if (e.target && e.target.tagName === 'BUTTON') menuMus.hover = 1; });
+function menuMusic() { if (!audio.ctx || !audio.ok || (MODE !== 'start' && MODE !== 'dead') || (MODE === 'dead' && performance.now() - menuMus.deadAt < 4000)) return; const m = document.body.dataset.menu, scene = MODE === 'dead' ? 'title' : m === 'shop' ? 'shop' : m === 'select' ? 'select' : 'title';
+  musicPlan({ scene, map: (curTheme && curTheme.music) || 'MU03', time: (curTheme && curTheme.time) || 'morning', menuLevel: MODE === 'dead' ? 0 : Math.min(3, menuMus.hover + (scene === 'select' && document.querySelector('#startScreen .picked, #startScreen .on.card') ? 1 : 0)) }); }
 function rideJuice(dt) {
-  if (audio.ctx && MODE !== 'play') parkQuiet();
+  menuMusic(); if (audio.ctx && MODE !== 'play') parkQuiet();
   if (audio.ctx && game.p && MODE === 'play') { if (curTheme) setAmbience(curTheme.ambience + '_' + curTheme.time.toUpperCase()); const r0 = game.p.ride; if (r0 && r0.on) carve(carveSurface(curTheme), Math.min(1, r0.speed / 30), r0.pslide ? 1 : 0, !game.p.grounded); else stopCarve(); if (curTheme) { let alive = 0; const en = game.en; if (en && en.alive) for (let i = 0; i < en.max; i++) if (en.alive[i]) alive++; const heat = alive >= 60 ? 3 : alive >= 25 ? 2 : game.t > 12 ? 1 : 0, sp = game.sp || [], gate = sp.find(q => q.alive && q.role === 'gate'), boss = gate || sp.find(q => q.alive && (q.role === 'bossA' || q.role === 'bossB'));
       musicPlan({ scene: gate ? 'gate' : boss ? 'boss' : game.overtimeSeconds && game.overtimeSeconds() > 0 ? 'overtime' : 'stage', map: curTheme.music, time: curTheme.time, mods: Math.max(heat, runSignal.mods), speed: runSignal.speed, gear: game.rflow ? game.rflow.step : 1, overdrive: false, park: parkJuice(), bossHp: boss && boss.maxHp ? boss.hp / boss.maxHp : 1 }); } }       // the music grows with the fight, not only with Flow: the full band plays in a horde (owner, 27 Nov: "not even music")       // the card's hiss and the music's tier
   const r = game.p && game.p.ride, p = game.p; if (!r || MODE !== 'play') return;
@@ -818,8 +826,8 @@ function frame(now) {
     actors.tune = A && !rm ? A.tune : 0; if (on && window.__ds && window.__ds.litLog) window.__ds.litLog.push([+audio.ctx.currentTime.toFixed(3), +LV.toFixed(2), FX.map(f => f.group).join(','), A ? +A.kick.toFixed(2) : 0, A ? +A.tune.toFixed(2) : 0]); }       // __ds.litLog: a test reads the light and the sounds frame by frame
   { const B = beat(), rm = save.settings.reduceMotion; blitMat.uniforms.uBeat.value = rm ? 0 : B.pulse; blitMat.uniforms.uVibeT.value = (performance.now() / 1000 * 0.03) % 1; document.documentElement.style.setProperty('--beat', rm ? '0' : B.pulse.toFixed(2)); { const U = blitMat.uniforms, on = MODE === 'play' && game.p && save.settings.vision !== false; U.uVis.value += ((on ? (rm ? 0.3 : 0.62) : (MODE !== 'play' && save.settings.vision !== false ? (rm ? 0.12 : 0.26) : 0)) - U.uVis.value) * 0.05; if (!on) U.uRip.value.z = 9999;       /* the menus keep a quiet share of the vision look behind them */ U.uVisT.value = (performance.now() / 1000) % 2000; if (on) U.uRip.value.set(game.p.x, game.p.z, rm ? 9999 : (B.bar + B.ph) / 4 * 86); juice.motes(on ? game.p.x : 0, on ? game.p.y : 0, on ? game.p.z : 0, U.uVisT.value, rm ? 0 : B.pulse, on ? U.uVis.value / 0.62 : 0, camera.position.x, camera.position.y, camera.position.z, MODE === 'play' && !!game.p); const pl = MODE === 'play' && game.p; WT.value = U.uVisT.value; setMist(curTheme, pl ? heightAt(game.p.x, game.p.z) : 0, U.uVisT.value, pl && game.map && game.map.big); if (pl && detailLevel() !== 'low') groundLife.update(game.p.x, game.p.z, dtReal || 0.016); if (pl) skyLife.update(game.p.x, game.p.z, dtReal || 0.016, heightAt); if (pl) { const gy = heightAt(game.p.x, game.p.z); groundTrack(game.p.x, game.p.z, game.p.y - gy < 0.2, dtReal || 0.016); { const PK = game.map && game.map.world && game.map.world.parks; setGroundParks(PK ? PK.near(camera.position.x, camera.position.z, 260).sort((p1, p2) => ((p1.x - camera.position.x) ** 2 + (p1.z - camera.position.z) ** 2) - ((p2.x - camera.position.x) ** 2 + (p2.z - camera.position.z) ** 2)) : []); } } }       // the vision look: flowing colour over the land, contour light bands, a ripple every four beats, and floating motes
     juice.ledBegin(B.pulse);
-    if (MODE === 'play' && game.field) for (const m of game.field.monsters || []) { if (!m) continue; const d = cardDef(m.id), el = d && d.elements && d.elements[0], S = JEL[el]; juice.led(m.x, heightAt(m.x, m.z) + 0.08, m.z, 1.1, S ? S.b : 0xffd56a); } if (MODE === 'play' && game.p) juice.led(game.p.x, heightAt(game.p.x, game.p.z) + 0.08, game.p.z, 1.3, 0x46e0ff); juice.ledEnd(); }       // the beat look: the screen breathes with the beat, and every summon and the card ride a neon ring in their element's colour
-  for (const o of game.fx || []) if (o.on) juice.rec(o); juice.amount = save.settings.reduceMotion ? 0.4 : 1; juice.update(Math.min(0.05, dtReal || 0.016));
+    if (MODE === 'play' && game.p) juice.led(game.p.x, heightAt(game.p.x, game.p.z) + 0.08, game.p.z, 1.3, 0x46e0ff); juice.ledEnd(); }       // the beat look: the screen breathes with the beat, and every summon and the card ride a neon ring in their element's colour
+  juice.focus = game.p; for (const o of game.fx || []) if (o.on) juice.rec(o); juice.amount = save.settings.reduceMotion ? 0.4 : 1; juice.update(Math.min(0.05, dtReal || 0.016));
   fx.update(dtReal, camera);
   props.cam = camera.position; props.update(game);
   syncDoor(); sandDust(); drawTags(); minimap.draw(game, input.yaw); if (mapOpen) minimap.drawFull($('fullmap'), game, input.yaw);

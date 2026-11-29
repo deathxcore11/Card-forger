@@ -42,7 +42,8 @@ function frame(now) {
   if (cur) {
     const age = calm ? 9 : t - cur.t0, base = cur.base, top = base ? base.bg.h : 0; cur.pivot.rotation.y = base ? spin * 0.25 - 0.35 : spin;
     if (base) { animateBlocks(base.id, base.bg, calm ? 0 : t, { open: age > 0.3 }); pr = Math.max(0.8, base.bg.r * 1.1); hh = top; }
-    if (cur.rise) { const r = cur.rise, u = ease((age - 0.4) / 0.8); r.g.visible = age > 0.35; r.g.position.y = top * 0.55 + u * (top * 0.5 + 0.15) + (calm ? 0 : 0.05 * Math.sin(t * 2)); r.g.scale.setScalar(Math.max(0.05, u)); r.g.rotation.y = spin * 2 - cur.pivot.rotation.y; animateBlocks(r.id, r.bg, calm ? 0 : t); if (base) hh = Math.max(hh, r.g.position.y + r.bg.h); else { hh = r.bg.h; pr = r.bg.r; r.g.position.y = calm ? 0 : 0.04 * Math.sin(t * 1.6); r.g.scale.setScalar(1); r.g.visible = true; r.g.rotation.y = 0; } }
+    if (base && age > 0.32 && cur.lidTop === undefined) { base.bg.root.updateMatrixWorld(true); cur.lidTop = new T.Box3().setFromObject(base.bg.root).max.y - cur.pivot.position.y; }       // the open chest's full height, lid included (owner, 29 Nov: the item sank into the lid)
+    if (cur.rise) { const r = cur.rise, u = ease((age - 0.4) / 0.8), rest = base ? Math.max(top * 1.05 + 0.15, (cur.lidTop || top * 1.5) + 0.14) : 0; r.g.visible = age > 0.35; r.g.position.y = top * 0.55 + u * (rest - top * 0.55) + (calm ? 0 : 0.05 * Math.sin(t * 2)); /* it rises out of the chest and comes to rest clear of the open lid */ r.g.scale.setScalar(Math.max(0.05, u)); r.g.rotation.y = spin * 2 - cur.pivot.rotation.y; animateBlocks(r.id, r.bg, calm ? 0 : t); if (base) hh = Math.max(hh, r.g.position.y + r.bg.h); else { hh = r.bg.h; pr = r.bg.r; r.g.position.y = calm ? 0 : 0.04 * Math.sin(t * 1.6); r.g.scale.setScalar(1); r.g.visible = true; r.g.rotation.y = 0; } }
     if (cur.orbit.length) { const n = cur.orbit.length, R0 = Math.max(0.9, pr * 0.95); cur.orbit.forEach((o, i) => { const u = ease((age - 0.3 - i * 0.12) / 0.7), a = spin * 0.9 + i * 6.2832 / n; o.g.visible = age > 0.25 + i * 0.12; o.g.scale.setScalar(Math.max(0.05, u)); o.g.position.set(Math.sin(a) * R0 * u, top * 0.75 + 0.25 + (calm ? 0 : 0.08 * Math.sin(t * 2 + i * 2)), Math.cos(a) * R0 * u); o.g.rotation.y = -a + spin; animateBlocks(o.id, o.bg, calm ? 0 : t); hh = Math.max(hh, o.g.position.y + o.bg.h); }); pr = Math.max(pr, R0 + 0.35); }
   }
   const rad = Math.max(pr * 1.05, hh * 0.62), d = rad / 0.249 * 1.08;       // 0.249 = tan(14 deg), half the field of view
@@ -65,7 +66,7 @@ export function stageInto(slot, spec, colour) {
       const pivot = new T.Group(), mk = (id, tall, wide) => { if (!BLOCKS[id]) return null; const bg = blockGroup(BLOCKS[id]); fit(bg, tall, wide); const g = new T.Group(); g.add(bg.root); pivot.add(g); return { id, bg, g }; };
       const C = { key, pivot, t0: performance.now() / 1000, base: null, rise: null, orbit: [] };
       if (spec.solo) { C.rise = mk(spec.solo, 1.5, 1.9); }
-      else { C.base = spec.base ? mk(spec.base, 1.15, 1.6) : null; if (spec.rise) C.rise = mk(spec.rise, 0.85, 1.0); for (const id of spec.orbit || []) { const o = mk(id, 0.6, 0.7); if (o) C.orbit.push(o); } }
+      else { C.base = spec.base ? mk(spec.base, 1.15, 1.6) : null; if (spec.rise) C.rise = mk(spec.rise, 0.95, 1.1); for (const id of spec.orbit || []) { const o = mk(id, 0.6, 0.7); if (o) C.orbit.push(o); } }
       pivot.position.y = 0.08; S.add(pivot); cur = C; spin = -0.5;
     });
   }

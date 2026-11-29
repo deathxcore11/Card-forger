@@ -38,10 +38,20 @@ export function spawnRate(t) {
 }
 
 // Pick a spot 22 to 30 m from the duelist on standable ground. Returns false if none found.
+// is the spot (x, h, z) out of the rider's sight behind the land? The eye is 2.6 m over the card, the target the top of a body 1.2 m tall; eight samples along the line
+function hiddenFromRider(p, x, h, z) {
+  const ey = p.y + 2.6, ty = h + 1.2, dx = x - p.x, dz = z - p.z;
+  for (let k = 1; k <= 8; k++) { const f = k / 9.5, gh = heightAt(p.x + dx * f, p.z + dz * f); if (gh > ey + (ty - ey) * f + 0.3) return true; }
+  return false;
+}
 function ringSpot(g, out) {
   const S = CFG.spawn, p = g.p;
   g.spawnAhead = false;
-  { const r = p.ride; if (g.big && r && r.on && r.speed > 10 && g.rsp() < AHEAD.share) for (let k = 0; k < 6; k++) { const a = r.heading + (g.rsp() - 0.5) * AHEAD.cone, d = AHEAD.min + g.rsp() * (AHEAD.max - AHEAD.min), x = p.x + sin(a) * d, z = p.z + cos(a) * d, h = heightAt(x, z); if (h >= 38) continue; out.x = x; out.z = z; out.y = h; g.spawnAhead = true; return true; } }       // AI v1: a rider rides INTO the horde: most spawns come up out of the haze ahead, in a 60 degree cone
+  { const r = p.ride; if (g.big && r && r.on && r.speed > 10 && g.rsp() < AHEAD.share) { let fx = 0, fz = 0, fh = 0, have = false;
+    for (let k = 0; k < 6; k++) { const a = r.heading + (g.rsp() - 0.5) * AHEAD.cone, d = AHEAD.min + g.rsp() * (AHEAD.max - AHEAD.min), x = p.x + sin(a) * d, z = p.z + cos(a) * d, h = heightAt(x, z); if (h >= 38) continue;
+      if (!have) { fx = x; fz = z; fh = h; have = true; }
+      if (hiddenFromRider(p, x, h, z)) { out.x = x; out.z = z; out.y = h; g.spawnAhead = true; return true; } }       // owner, 29 Nov: enemies popping up on open sand in plain sight looked broken. A spot behind a dune crest is taken first, so the horde comes over the rise
+    if (have) { out.x = fx; out.z = fz; out.y = fh; g.spawnAhead = true; return true; } } }       // no hidden spot in the cone: the first open one, where the view raises the enemy out of the sand       // AI v1: a rider rides INTO the horde: most spawns come up out of the haze ahead, in a 60 degree cone
   for (let k = 0; k < S.tries; k++) {
     let a = g.rsp() * Math.PI * 2, d = S.min + g.rsp() * (S.max - S.min);
     if (g.big) { const cy = g.camYaw || 0, fx = -sin(cy), fz = -cos(cy); if (cos(a) * fx + sin(a) * fz > 0.26) a += Math.PI; }       // the big desert: never in front of the camera (75 degrees either side of where it looks); a new enemy comes in from the sides or behind and closes in

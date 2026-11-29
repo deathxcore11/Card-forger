@@ -2,9 +2,9 @@
 // Placeholder names, jokes and numbers: the final text and look wait for the menu mock.
 
 export const DUELIST_INFO = {
-  kael: { name: 'Kael', title: 'Ember Tamer', joke: 'Has never once been told to calm down, and it shows.', passive: 'Ante Up: the more coins he holds, the harder he hits (planned: the Ledger passive).',
+  kael: { name: 'Kael', title: 'Ember Tamer', joke: 'Has never once been told to calm down, and it shows.', passive: 'Ante Up: the more coins he holds, the harder he hits.',
           start: 'ember-wyvern', color: 0x3c2a66, outfits: [{ id: 'kael-1', name: 'Cinder Coat', killsNeeded: 15000 }, { id: 'kael-2', name: 'Ashen Mantle', quest: 'mastery-kael-5' }] },
-  mira: { name: 'Mira', title: 'Rune Scribe', joke: 'Annotates everything, including the enemies.', passive: 'Graveyard Toll: every kill quickens her monsters (planned: the Ledger passive).',
+  mira: { name: 'Mira', title: 'Rune Scribe', joke: 'Annotates everything, including the enemies.', passive: 'Graveyard Toll: every kill quickens her monsters.',
           start: 'rune-apprentice', color: 0x1f6a6a, outfits: [{ id: 'mira-1', name: 'Margin Robes', killsNeeded: 15000 }, { id: 'mira-2', name: 'Inked Cloak', quest: 'mastery-mira-5' }] },
   vesh: { name: 'Vesh', title: 'Hollow Hand', locked: true, quest: 'duelist-vesh', joke: '???', passive: 'Hollow Hand: hits harder the lower his health (planned).', start: null, color: 0x552233, outfits: [] },
   oren: { name: 'Oren', title: 'Page Binder', locked: true, quest: 'duelist-oren', joke: '???', passive: 'Bound Pages: Spell and Trap levels sharpen his luck (planned).', start: null, color: 0x4a5a2a, outfits: [] }

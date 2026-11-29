@@ -296,9 +296,10 @@ export class Actors {
     if (s < 2 || !(o.r >= 2)) return;
     const el = o.el || 'fire', L = RAMP[el] || RAMP.fire, oc = ownColour(el), ground = el === 'dark' ? [L[0], L[1]] : el === 'ice' ? [L[2], L[0]] : [L[3], oc];
     const prev = this._growSeen.get(o); this._growSeen.set(o, o.t);
-    if (prev === undefined || o.t < prev) { const M = this._marks; M.push({ x: o.x, z: o.z, r: Math.min(o.r, STCAP[s]) * STK[s], hex: ground[0], hexK: ground[1], t: 0 }); if (M.length > 6) M.shift(); }
+    const F = this._fp, mine = !!F && (o.x - F.x) * (o.x - F.x) + (o.z - F.z) * (o.z - F.z) < 9;       // no ground mark under the rider: the landing flourishes all centre on the card
+    if (!mine && (prev === undefined || o.t < prev)) { const M = this._marks; M.push({ x: o.x, z: o.z, r: Math.min(o.r, STCAP[s]) * STK[s], hex: ground[0], hexK: ground[1], t: 0 }); if (M.length > 6) M.shift(); }
     this._lead = this._lead || el;
-    if (s >= 3 && o.type !== 'fan') this.own.wall(o.x, o.y, o.z, o.r, s >= 4 ? (24 + 40 * Math.min(1, rch / 1.5)) / 3 : 1.4, oc, 1, ELEMENTS.indexOf(el));
+    if (s >= 3 && o.type !== 'fan' && !mine) this.own.wall(o.x, o.y, o.z, o.r, s >= 4 ? (24 + 40 * Math.min(1, rch / 1.5)) / 3 : 1.4, oc, 1, ELEMENTS.indexOf(el));
     if (s >= 4) this._skyLight = true;
   }
   // Tier 5 (spec 1.4): every large own area is stamped into the stain map and gets a hollow giant at its TRUE rule radius, 16 m tall at Reach +0% up to 40 m at +150%, its top rising and falling slowly at 0.5 Hz; the footprint is never enlarged
@@ -597,10 +598,10 @@ export class Actors {
     this.lastEn = e; let nearN = 0; this._dustBudget = 4; const counts = this._counts || (this._counts = this.kinds.map(() => 0)); counts.fill(0); for (const kk of this.kinds) { kk.fxNow = false; kk.cs = 0; kk.fs = 0; } const mc = this._mc || (this._mc = { n: 0 }); mc.n = 0; let cc = 0;
     for (let i = 0; i < e.max; i++) {
       if (!e.alive[i]) { this._wasSwarm[i] = 0; continue; }
-      if (!this._wasSwarm[i]) { this._wasSwarm[i] = 1; this.spawnAge[i] = 0; if (this._dustBudget > 0) { this._dustBudget--; fx.burst(e.x[i], e.y[i] + 0.1, e.z[i], 3, 0xb09a6a, 1.5, 1.5, 0.2, 0.45, 5); } }
-      this.spawnAge[i] += dt; const sage = this.spawnAge[i], rise = sage < 0.35 ? 1 - sage / 0.35 : 0;
+      if (!this._wasSwarm[i]) { this._wasSwarm[i] = 1; this.spawnAge[i] = 0; if (this._dustBudget > 0) { this._dustBudget--; const fd = (e.x[i] - px) * (e.x[i] - px) + (e.z[i] - pz) * (e.z[i] - pz) > 1600; fx.burst(e.x[i], e.y[i] + 0.15, e.z[i], fd ? 9 : 6, 0xc9a874, fd ? 2.6 : 1.8, fd ? 4.5 : 2.6, fd ? 0.55 : 0.28, 0.8, 5); } }       // the sand bursts where it climbs out: a taller, chunkier plume far away so the eye reads it as a spawn, not a pop
+      this.spawnAge[i] += dt; const sage = this.spawnAge[i], rise = sage < 0.8 ? 1 - (sage / 0.8) * (2 - sage / 0.8) : 0;       // owner, 29 Nov: the 0.35 s rise read as things popping in. It now climbs out of the sand over 0.8 s, easing out
       const x = pl(e.px[i], e.x[i], a), y = pl(e.py[i], e.y[i], a), z = pl(e.pz[i], e.z[i], a);
-      let ki = e.kind[i]; { const k0 = this.kinds[ki]; if (k0.farIdx !== undefined && (x - px) * (x - px) + (z - pz) * (z - pz) > 900) ki = k0.farIdx; }       // block look: the half-detail copy beyond 30 m
+      let ki = e.kind[i]; { const k0 = this.kinds[ki]; if (k0.farIdx !== undefined) { const fs = this._farSt || (this._farSt = new Uint8Array(e.max)), d2 = (x - px) * (x - px) + (z - pz) * (z - pz); if (sage < 0.02) fs[i] = d2 > 1024 ? 1 : 0; else if (d2 > 1225) fs[i] = 1; else if (d2 < 841) fs[i] = 0; if (fs[i]) ki = k0.farIdx; } }       // block look: the half-detail copy beyond about 32 m, with a 29 to 35 m band so a body walking along the line never flickers between the two
       const k = this.kinds[ki], K = k.K, n = counts[ki];
       { const ddx = x - px, ddz = z - pz; if (ddx * ddx + ddz * ddz < 20) nearN++; }
       if (blocked(x, y + 0.9, z, 2.4, 3 + (K.radius || 0.5) * 4 * (e.size[i] || 1))) continue;
@@ -609,7 +610,7 @@ export class Actors {
       if (K.id === 4 && e.st[i] === 1) pulse = 1 + 0.25 * Math.sin(t * 30);                        // Sand Bloat swelling before it bursts
       const face = turnLerp(e.pface[i], e.face[i], a);
       const grow = 1 - rise * 0.6;
-      d.position.set(x, y + (K.id === 3 ? 0.7 : K.id === 2 ? 1.2 : 0.85) + bob - rise * 1.1, z); d.rotation.set(hit && !fx.rm_ ? 0.32 : 0, face, 0);
+      d.position.set(x, y + (K.id === 3 ? 0.7 : K.id === 2 ? 1.2 : 0.85) + bob - rise * 1.7, z); d.rotation.set(hit && !fx.rm_ ? 0.32 : 0, face, 0);
       const mgs = e.size[i];                                                    // merged past the cap: bigger, up to 1.5x
       d.scale.set(sc[0] * pulse * grow * mgs * (hit ? 1.2 : 1), sc[1] * pulse * grow * mgs * (hit ? 0.85 : 1), sc[2] * pulse * grow * mgs * (hit ? 1.2 : 1)); d.updateMatrix();
       k.body.setMatrixAt(n, d.matrix); k.body.setColorAt(n, hit ? this._flashCol(i, e.ace[i] ? this.aceCol : k.base, k.boost) : (e.ace[i] ? this.aceCol : k.base)); if (hit) k.cs += (n + 1) * (7 + this.hitRow[i] + 3); else { this.hitRow[i] = -1; if (e.ace[i]) k.cs += (n + 1) * 3; }
@@ -662,9 +663,9 @@ export class Actors {
     }
     this.bolts.count = nh; this.bolts.instanceMatrix.needsUpdate = true; this.lobGlow.count = ngl; this.fireGlow.count = ngf; this.lobGlow.instanceMatrix.needsUpdate = this.fireGlow.instanceMatrix.needsUpdate = true;
     { const S = this.shadow, dd = this.d; let ns = 0;       // contact shadows follow the ground under everything that walks
-      const put = (x, z, r, y) => { if (ns >= S.instanceMatrix.count) return; const gy = heightGround(x, z), up = y === undefined ? 0 : Math.max(0, y - gy); dd.position.set(x, gy + 0.07, z); dd.rotation.set(0, 0, 0); dd.scale.setScalar(r * Math.max(0.3, 1 / (1 + up * 0.4))); dd.updateMatrix(); S.setMatrixAt(ns++, dd.matrix); };      // a shadow under everything, smaller (so lighter) the higher it is
+      const put = (x, z, r, y) => { if (ns >= S.instanceMatrix.count) return; const gy = heightGround(x, z), up = y === undefined ? 0 : Math.max(0, y - gy); dd.position.set(x, gy + 0.07, z); dd.rotation.set(0, 0, 0); dd.scale.setScalar(r * Math.max(0.16, 1 / (1 + up * up * 0.35))); dd.updateMatrix(); S.setMatrixAt(ns++, dd.matrix); };      // a shadow under everything, smaller (so lighter) the higher it is
       if (this.rig && !(g.over && !g.won)) put(px, pz, 0.95);
-      for (const m of g.field.monsters) if (m) { const me = this.monsters.get(m); if (me && me.visible && !me.userData.crit) put(me.position.x, me.position.z, 0.85 * (me.userData.size || 1), me.userData.fly ? me.position.y - 0.5 : undefined); }
+      for (const m of g.field.monsters) if (m) { const me = this.monsters.get(m); if (me && me.visible && !me.userData.crit) put(me.position.x, me.position.z, 0.85 * (me.userData.size || 1), me.position.y - 0.3); }       // every summon hovers beside the card (2.8 m up): its shadow shrinks to a small soft spot instead of a dark hole on the sand
       const e = g.en, cp = cam; for (let i = 0; i < e.max; i++) if (e.alive[i]) { const dx = e.x[i] - cp.x, dz = e.z[i] - cp.z; if (dx * dx + dz * dz < 3600) put(e.x[i], e.z[i], 0.75 + KIND_LIST[e.kind[i]].radius * 1.2, e.y[i]); }
       S.count = ns; S.instanceMatrix.needsUpdate = true; }
     { const O = this.orbit; if (g.frenzyT > 0) { const dd = this.d; O.count = 10; for (let k = 0; k < 10; k++) { const an = this.vt * 3 + k * 0.6283; dd.position.set(px + Math.cos(an) * 1.8, p.y + 1.1 + Math.sin(this.vt * 4 + k) * 0.15, pz + Math.sin(an) * 1.8); dd.rotation.set(Math.PI / 2, 0, an + this.vt * 5); dd.scale.set(1, 1, 1); dd.updateMatrix(); O.setMatrixAt(k, dd.matrix); } O.instanceMatrix.needsUpdate = true; } else O.count = 0; }
@@ -735,14 +736,14 @@ export class Actors {
     }    this.teleLine.count = nl; this.teleDisc.count = nd; this.teleRing.count = nr2; this.teleRing.instanceMatrix.needsUpdate = true; this.teleRing.instanceColor.needsUpdate = true;
     for (const mm of [this.teleLine, this.teleDisc]) { mm.instanceMatrix.needsUpdate = true; mm.instanceColor.needsUpdate = true; }
     // effects: expanding rings and fading fans
-    let nr = 0; this._stains.length = 0; this._lead = null; this.own.begin(); const rch = g.mods.reach || 0, tier = rch >= 1.0 ? 2 : rch >= 0.5 ? 1 : 0, stier = this.tier5 ? 5 : rch >= 1.0 ? 4 : rch >= 0.7 ? 3 : rch >= 0.3 ? 2 : 1; this.own.tier = tier; this._skyLight = false;       // stier: the five screen tiers, from Reach (Tier 5 is the Overtime one)
+    let nr = 0; this._stains.length = 0; this._lead = null; this.own.begin(); this._fp = g.p; const rch = g.mods.reach || 0, tier = rch >= 1.0 ? 2 : rch >= 0.5 ? 1 : 0, stier = this.tier5 ? 5 : rch >= 1.0 ? 4 : rch >= 0.7 ? 3 : rch >= 0.3 ? 2 : 1; this.own.tier = tier; this._skyLight = false;       // stier: the five screen tiers, from Reach (Tier 5 is the Overtime one)
     for (const o of g.fx) {
       if (!o.on) continue;
       if (o.type === 'bolt') { if (this.ribbon.see(o) && o.el === 'lightning') this._arcAt(g, o.x2, o.z2); continue; }
       const f = Math.min(1, o.t / o.dur), fade = 1 - f;
       if (o.type === 'wake') { if (this.ownCtx) { const ha = heightGround(o.ax, o.az), hb = heightGround(o.bx, o.bz), hm = heightGround((o.ax + o.bx) / 2, (o.az + o.bz) / 2), flat = Math.abs(ha - hb) < 0.35 && Math.abs(hm - (ha + hb) / 2) < 0.35, n = flat ? 1 : Math.max(2, Math.min(10, Math.ceil(o.r / 1.5))), yw = Math.atan2(o.dz, o.dx); for (let q = 0; q < n; q++) { const u = (q + 0.5) / n, cx = o.ax + (o.bx - o.ax) * u, cz = o.az + (o.bz - o.az) * u; this.own.card(cx, (flat ? Math.max(ha, hb, hm) : heightGround(cx, cz)) + 0.06, cz, o.r / n * (n > 1 ? 1.08 : 1), o.hw, 0xff8a30, fade, 0, yw); } } continue; }       // the Ember Wake laid on the land in short pieces, each at the ground under it, so a long line over dunes never floats as a beam (the sim's rectangle is the same)       // the Ember Wake: the sim's rectangle itself (half length r, half width hw), lit from the Wyvern to the line's end
       if (o.vr) { d.rotation.set(0, 0, 0); d.position.set(o.x, o.y + 0.15, o.z); const r = Math.min(o.r, o.vr) * (0.35 + 0.65 * f); d.scale.set(r, 1, r); d.updateMatrix(); this.fxRing.setMatrixAt(nr, d.matrix); this.fxRing.setColorAt(nr, col.setHex(0xffd56a).multiplyScalar(0.4 + 0.6 * fade)); nr++; continue; }       // the landing slam: one thin gold ring, at most 6 m, 0.4 s
-      if (o.owner === 0 && this.ownCtx) { if (!this.own.hideAll) { if (tier > 0) this._tierFx(o, tier); if (this.tier5 && o.r >= 8) this._tier5(o, rch); else this._grow(o, stier, rch); } if (o.type === 'ring') this.own.area(o.x, o.y + 0.15, o.z, o.r * (0.35 + 0.65 * f), this._ownHex(o), false, 0, 1, 0, 0.4 + 0.6 * fade); else this.own.area(o.x, o.y + 0.15, o.z, o.r, this._ownHex(o), true, o.dx, o.dz, o.arc / 2, 0.3 + 0.7 * fade); continue; }
+      if (o.owner === 0 && this.ownCtx) { if (!this.own.hideAll) { if (tier > 0) this._tierFx(o, tier); if (this.tier5 && o.r >= 8) this._tier5(o, rch); else this._grow(o, stier, rch); } if (o.type === 'ring') { const F = this._fp; if (!(F && (o.x - F.x) * (o.x - F.x) + (o.z - F.z) * (o.z - F.z) < 9)) this.own.area(o.x, o.y + 0.15, o.z, o.r * (0.35 + 0.65 * f), this._ownHex(o), false, 0, 1, 0, 0.4 + 0.6 * fade); } else this.own.area(o.x, o.y + 0.15, o.z, o.r, this._ownHex(o), true, o.dx, o.dz, o.arc / 2, 0.3 + 0.7 * fade); continue; }
       if (o.type === 'ring') {
         d.rotation.set(0, 0, 0); d.position.set(o.x, o.y + 0.15, o.z); const r = o.r * (0.35 + 0.65 * f); d.scale.set(r, 1, r); d.updateMatrix();
         this.fxRing.setMatrixAt(nr, d.matrix); this.fxRing.setColorAt(nr, col.setHex(o.color).multiplyScalar(0.4 + 0.6 * fade)); nr++;
