@@ -5,7 +5,8 @@
 // The sim reads the heights as 1 m cells (fillSim, in 64 m chunks), the view as the plain ground without the box of a mesa (viewH): the same split the first open desert made.
 import { vnoise, duneH, blockProf as prof, qOf, bankOf, reachOf, block, sstep, rngOf, cosA, sinA, cbrt, MAX_DROP } from '../open/terrain.js';
 import { makeParks } from './parks.js';
-import { placesFor, roomsFor, placeExact, MODE_SIM } from './places.js';
+import { placesFor, roomsFor, placeExact, MODE_SIM, placeSpec } from './places.js';
+import { PLANS } from '../../data/plans/index.js';
 const TAU = 6.283185307179586;
 // a boon shrine's riding course (plan section 10), pure from its place: a Ring Shrine has a stone ring rail round the altar (16 pieces at 6.2 m), a Gate Shrine a line of five arches leading in
 export function shrineCourse(x, z) { const k = ((Math.floor(x * 7 + z * 13) % 1000) + 1000) % 1000, kind = ['ring', 'gate', 'bowl', 'spire', 'pipe'][k % 5], a = k / 1000 * 6.283185307179586, ux = cosA(a), uz = sinA(a), ring = [], arches = [], marks = [];
@@ -38,15 +39,27 @@ export function makeWorld(seedLo, stageIndex, opts) {
   const W = { seed, wind, stage: stageIndex, regionNames: REGION, extra: [], tidy: !(opts && opts.tidy === false) };       // tidy (owner, 28 Nov 9:57 PM ET: "still random set dressings and things to skate on"): no loose riding pieces or made props on the open land, see dressCell
   if (opts && opts.gym) W.gym = { x: 0, z: 0, r: 110, edge: 150 };
   W.landform = (opts && opts.landform) || 'dunes';       // the map theme's landform style (src/data/themes.js): dunes, terraces, ... (themes-v1)       // the ride gym (?gym=1): a flat 200 m arena round (0, 0) with set pieces, see gymH and the gym dressing
+  // a hand-built map (owner, 29 Nov 2:47 PM ET: "Hand-built map, seeded run"; src/data/plans): its rooms stand where the plan puts them at their own levels, its designed ground is the land inside the core
+  // and fades to the seeded dunes over the 256 m outside it; the seed then picks only what is alive. No seeded drops, start valley, landmarks or loose blocks inside it.
+  const PLAN = opts && opts.plan && PLANS[opts.mapId] ? PLANS[opts.mapId] : null; W.plan = PLAN;
+  const PLAN_Y = 11;       /* the plan's levels sit on the seeded land's base level (its 0 is our 11 m), so the fade at its edge stays gentle */
+  let PL_H = null; const planGrid = () => { if (PL_H) return PL_H; const s = PLAN.land.h, B = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/', T = new Int16Array(128); for (let i = 0; i < 64; i++) T[B.charCodeAt(i)] = i;
+    const n = PLAN.land.n[0] * PLAN.land.n[1], u8 = new Uint8Array(n * 2); let o = 0; for (let i = 0; i + 3 < s.length && o < u8.length; i += 4) { const v = (T[s.charCodeAt(i)] << 18) | (T[s.charCodeAt(i + 1)] << 12) | (T[s.charCodeAt(i + 2)] << 6) | T[s.charCodeAt(i + 3)]; u8[o++] = (v >> 16) & 255; if (o < u8.length && s[i + 2] !== '=') u8[o++] = (v >> 8) & 255; if (o < u8.length && s[i + 3] !== '=') u8[o++] = v & 255; }
+    PL_H = new Float64Array(n); for (let k = 0; k < n; k++) { const v = u8[2 * k] | (u8[2 * k + 1] << 8); PL_H[k] = (v > 32767 ? v - 65536 : v) / 100; } return PL_H; };
+  const cr = (a, b, c, d, t) => b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));       /* Catmull-Rom: smooth between the 8 m samples, through every one */
+  const planLand = (x, z) => { const G = planGrid(), L = PLAN.land, nx = L.n[0], nz = L.n[1], fx = (x - L.x0) / L.step, fz = (z - L.z0) / L.step, i = Math.floor(fx), j = Math.floor(fz), tx = fx - i, tz = fz - j, at = (a, b) => G[Math.min(nz - 1, Math.max(0, b)) * nx + Math.min(nx - 1, Math.max(0, a))];
+    const row = b => cr(at(i - 1, b), at(i, b), at(i + 1, b), at(i + 2, b), tx); return PLAN_Y + cr(row(j - 1), row(j), row(j + 1), row(j + 2), tz); };
+  const planOut = (x, z) => (x < 0 ? -x : x) > (z < 0 ? -z : z) ? (x < 0 ? -x : x) - PLAN.core : (z < 0 ? -z : z) - PLAN.core;       /* metres outside the core square (negative inside) */
+  W.planLand = PLAN ? planLand : null; W.planOut = PLAN ? planOut : null;
   // park rooms (src/gen/world/parks.js): the desert first; the other maps get theirs with their own pieces. A park keeps clear of the landmarks and the great drops, and gives way to the kill bowl.
   let noParks = 0;       // while a landmark is being set the ground is read without parks, so landmarks never depend on parks (parks depend on landmarks)
   const PL = opts && opts.places === false ? null : placesFor(opts && opts.mapId, W.landform);       // (places: false keeps the older bowl and half pipe rooms, for the ride-rule tests)       // the map's places: its parks from data (src/data/parks), else the built-in ones for its landform
-  const parks = (W.landform === 'dunes' || PL) && !W.gym && !(opts && opts.parks === false) ? makeParks({ seed, Q, EDGE, hsh, sq, r4, pre: (x, z) => baseH2(x, z), places: PL, rooms: PL ? roomsFor(opts && opts.mapId) : null, shapeOf: id => (opts && opts.shapeById && opts.shapeById[id]) || null,
+  const parks = (W.landform === 'dunes' || PL) && !W.gym && !(opts && opts.parks === false) ? makeParks({ seed, Q, EDGE, hsh, sq, r4, pre: (x, z) => baseH2(x, z), places: PL, rooms: PL ? roomsFor(opts && opts.mapId) : null, shapeOf: id => (opts && opts.shapeById && opts.shapeById[id]) || null, fixed: PLAN ? PLAN.places.map(q => ({ id: q[0], kind: q[1], x: q[2], z: q[3], rot: q[4], y: q[5] + PLAN_Y })) : null,
     blocked: (x, z, r) => lmNear(x - r, z - r, x + r, z + r).length > 0 || W.drops.some(d => dist(d.x, d.z, x, z) < 160 + r),
     dead: P => (!!W.killBowl && dist(P.x, P.z, W.killBowl.x, W.killBowl.z) < W.killBowl.out + P.R + 6) || (!P.start && !!W.parks && W.parks.forced.some(F => dist(P.x, P.z, F.x, F.z) < F.R + P.R + 10)) }) : null;
   W.parks = parks;
   // great drops (plan section 9): two per map, 450 to 800 m from the middle where the start is, from the seed alone. Each: a long approach rising to a 10 to 14 m shelf, a 45% cliff, then a long landing slope down to the land
-  W.drops = []; { const dr = rngOf(seed ^ 0xD80B); for (let k = 0; k < 2; k++) { const a = dr() * TAU, r = 450 + dr() * 350, H = 10 + dr() * 4, e = a + (dr() - 0.5) * 0.8; W.drops.push({ x: cosA(a) * r, z: sinA(a) * r, c: cosA(e), s: sinA(e), H, w: 34 + dr() * 14 }); } }
+  W.drops = []; if (!PLAN) { const dr = rngOf(seed ^ 0xD80B); for (let k = 0; k < 2; k++) { const a = dr() * TAU, r = 450 + dr() * 350, H = 10 + dr() * 4, e = a + (dr() - 0.5) * 0.8; W.drops.push({ x: cosA(a) * r, z: sinA(a) * r, c: cosA(e), s: sinA(e), H, w: 34 + dr() * 14 }); } }
   // the drop's land is its own: inside its footprint the dunes are smoothed to the level at its foot, so the shelf, the cliff and the landing slope are what you ride
   const dropAt = (x, z, h0) => { for (const d of W.drops) { const dx = x - d.x, dz = z - d.z; if (dx * dx + dz * dz > 150 * 150) continue; const a = dx * d.c + dz * d.s, b = Math.abs(-dx * d.s + dz * d.c); if (b > d.w + 16 || a < -110 || a > 100) continue;
     if (d.ref === undefined) d.ref = base0(d.x + d.c * 30, d.z + d.s * 30);
@@ -55,7 +68,7 @@ export function makeWorld(seedLo, stageIndex, opts) {
   W.dropH = (x, z) => dropAt(x, z, 0);
   // the start valley: one wave valley through the middle of the map, where the start is, whatever the land there, so every run opens with a line to ride (it fades out 700 m away)
   { const sr = rngOf(seed ^ 0x5A11), a = sr() * TAU; W.sv = { c: cosA(a), s: sinA(a), off: (sr() - 0.5) * 0 }; }
-  const startValleyQ = (x, z) => { const S = W.sv, u = x * S.c + z * S.s; if (u > 700 || u < -700) return 0; const v = -x * S.s + z * S.c + 22 * sinA(u / 90) - S.off, d = Math.abs(v) / 36; if (d >= 1) return 0; const q = 1 - d * d; return q * q * (1 - sstep(450, 700, Math.abs(u))); };
+  const startValleyQ = (x, z) => { if (PLAN) return 0; const S = W.sv, u = x * S.c + z * S.s; if (u > 700 || u < -700) return 0; const v = -x * S.s + z * S.c + 22 * sinA(u / 90) - S.off, d = Math.abs(v) / 36; if (d >= 1) return 0; const q = 1 - d * d; return q * q * (1 - sstep(450, 700, Math.abs(u))); };
   W.startValleyQ = startValleyQ;
   // ---- regions
   const regs = new Map();
@@ -182,7 +195,8 @@ export function makeWorld(seedLo, stageIndex, opts) {
     if (W.landform === 'terraces') { const q = h / 5, f = Math.floor(q), t = q - f; return (f + sstep(0.82, 1, t)) * 5 + 0.6 * (vnoise(seed ^ 0x7e, x / 40, z / 40) - 0.5); }
     return h;
   }
-  function baseH1(x, z) {
+  function baseH1(x, z) { if (!PLAN) return baseH1s(x, z); const e = planOut(x, z); if (e <= 0) return planLand(x, z); if (e >= PLAN.fade) return baseH1s(x, z); const k = sstep(0, PLAN.fade, e); return planLand(x, z) * (1 - k) + baseH1s(x, z) * k; }
+  function baseH1s(x, z) {
     const n = near2(x, z), t = sstep(-320, 320, n.db - n.da); let h = regH(n.A, x, z) * t; if (t < 0.999) h += regH(n.B, x, z) * (1 - t);
     if (FORM) return soft0(11 + FORM.k * (h + roll(x, z)) + FORM.f(x, z) + mount(x, z));
     return dropAt(x, z, mapForm(x, z, soft0(h + 11 + 5 * vnoise(seed ^ 0x31, x / 2600, z / 2600) + mount(x, z) - 8 * startValleyQ(x, z) + roll(x, z))));
@@ -197,7 +211,8 @@ export function makeWorld(seedLo, stageIndex, opts) {
     return vq > 0.02 ? { c: mixh(c, 0xc87436, Math.min(1, vq * 1.1)), k: k + (0.55 - k) * Math.min(1, vq * 1.2) } : { c, k }; };       // a wave valley's floor is a warmer, darker sand: the line to ride reads at once
   // a park's ground is worked stone: a pale floor, a darker wall, a dark band under the grind lip, a paved deck that fades into the sand
   const PTINT = { floor: 0xcfae7e, wall: 0xa67c52, lip: 0x64432a, deck: 0xdcc296 };
-  W.tintAt = (x, z) => { const ps = parks && parks.surface(x, z); if (!ps) return tint0(x, z); if (ps.kind !== 'skirt') return { c: PTINT[ps.kind], k: 0.92 }; const b = tint0(x, z); return { c: mixh(b.c, PTINT.deck, ps.k), k: b.k + (0.92 - b.k) * ps.k }; };
+  const tintP = PLAN ? (x, z) => { const e = planOut(x, z); if (e >= PLAN.fade) return tint0(x, z); const k = e <= 0 ? 0 : sstep(0, PLAN.fade, e), b = tint0(x, z); return { c: mixh(TINT[0][0], b.c, k), k: b.k * k }; } : tint0;       /* the hand-built map draws its own regions: no seeded region colours or wave-valley stripes inside it, fading back in over the 256 m outside */
+  W.tintAt = (x, z) => { const ps = parks && parks.surface(x, z); if (!ps) return tintP(x, z); if (ps.kind !== 'skirt') return { c: PTINT[ps.kind], k: 0.92 }; const b = tintP(x, z); return { c: mixh(b.c, PTINT.deck, ps.k), k: b.k + (0.92 - b.k) * ps.k }; };
   W.baseH = baseH; W.regionAt = (x, z) => near2(x, z).A; W.mount = mount; W.edgeQ = edgeQ; W.rangeH = rangeH;
   // names: every region and every landmark has its own, seeded, in our own words (shown when you arrive)
   const RNAMES = [['the Amber Sea', 'the Whispering Dunes', 'the Sea of Cinders', 'the Long Drift', 'the Gilded Swells', 'the Tallow Dunes', 'the Slow Waves'], ['the Anvil Mesas', 'the Red Tables', 'the Broken Altars', 'the Stacks', 'the Kiln Mesas', 'the Hearth Tables'],
@@ -217,6 +232,7 @@ export function makeWorld(seedLo, stageIndex, opts) {
   const lms = new Map();
   function landmark(lx, lz) {
     const k = (lx + 64) * 256 + (lz + 64); if (lms.has(k)) return lms.get(k); if (W.landform !== 'dunes') { lms.set(k, null); return null; }       // mesas and spires are the desert's landmarks; other maps are marked by their own structures
+    if (PLAN && planOut((lx + 0.5) * LC, (lz + 0.5) * LC) < PLAN.fade + LC * 0.5) { lms.set(k, null); return null; }       /* the hand-built map is marked by its own rooms and faces, no seeded landmark stands in it or its fade */
     noParks++; const rn = rngOf(hsh(seed, lx, lz, 0x1A4D)), kind = (rn() * 2) | 0; let best = null, bd = 1e9;       // (the giant flat card is gone: it read as a blank wall) let best = null, bd = 1e9;
     for (let t = 0; t < 24; t++) {
       const x = (lx + 0.12 + 0.76 * rn()) * LC, z = (lz + 0.12 + 0.76 * rn()) * LC; if (r4(x, z) > EDGE - 500) continue;
@@ -230,6 +246,7 @@ export function makeWorld(seedLo, stageIndex, opts) {
   // ---- cells
   const cells = new Map();
   function cell(qx, qz) { const C = cell0(qx, qz);
+    if (PLAN && !C.planDone) { C.planDone = true; if (planOut(C.x0 + Q / 2, C.z0 + Q / 2) < PLAN.fade) { C.blocks = []; C.ring = null; } }       /* inside the hand-built map: no seeded mesas, ruin blocks or boss rings; its pockets stay, off the rooms */
     if (parks && C.parkN !== parks.forced.length + (W.killBowl ? 100 : 1)) { C.parkN = parks.forced.length + (W.killBowl ? 100 : 1);       // a park's ground is its own: nothing else placed in the cell stands on it (checked again when the start park or the kill bowl arrives)
       for (const P of parks.inRect(C.x0, C.z0, C.x0 + Q, C.z0 + Q)) { const out = (x, z, r) => dist(x, z, P.x, P.z) > P.R + (r || 0); C.blocks = C.blocks.filter(b => b.landmark || out(b.cx, b.cz, reachOf(b) + 6)); C.pockets = C.pockets.filter(q => out(q.x, q.z, 4)); C.extras = C.extras.filter(q => out(q.x, q.z, 4)); C.pads = C.pads.filter(q => out(q.x, q.z, q.rOut)); if (C.ring && !out(C.ring.x, C.ring.z, 20)) C.ring = null; if (C.pocket && !C.pockets.includes(C.pocket)) C.pocket = null; } }
     if (W.killBowl && !C.bowlDone) { C.bowlDone = true; const B = W.killBowl, out = (x, z, r) => dist(x, z, B.x, B.z) > B.out + 10 + (r || 0); C.blocks = C.blocks.filter(b => out(b.cx, b.cz, reachOf(b))); C.pockets = C.pockets.filter(q => out(q.x, q.z)); C.extras = C.extras.filter(q => out(q.x, q.z)); if (C.ring && !out(C.ring.x, C.ring.z)) C.ring = null; }
@@ -438,6 +455,8 @@ export function makeWorld(seedLo, stageIndex, opts) {
   const rs = rngOf(seed ^ 0x5EED5);
   let sp = null;
   const wetAt = (x, z) => { if (W.waterY === undefined) return false; if (baseH(x, z) < W.waterY + 0.8) return true; for (let a = 0; a < 8; a++) if (baseH(x + cosA(a * TAU / 8) * 10, z + sinA(a * TAU / 8) * 10) < W.waterY + 0.5) return true; return false; };       // the start never stands in or at the edge of water
+  let planFace = null; if (PLAN && parks) { const S0 = PLAN.starts[0], P = S0 && parks.byId[S0.at]; if (P) { const o = 8, uv = { '-v': [0, -(P.B + o)], '+v': [0, P.B + o], '-u': [-(P.A + o), 0], '+u': [P.A + o, 0] }[S0.side] || [0, -(P.B + o)];
+    sp = [P.x + uv[0] * P.c - uv[1] * P.s, P.z + uv[0] * P.s + uv[1] * P.c]; planFace = [P.x - sp[0], P.z - sp[1]]; } }       /* the plan's first start: just outside the named gate, facing into the room (the bell court's south gate, looking north up the Grave Road) */
   for (let t = 0; t < 4000 && !sp; t++) {
     const r = 40 + (t / 4000) * 700, a = rs() * TAU, x = cosA(a) * r, z = sinA(a) * r, o = gather9(x, z);
     if (t < 3000) { const S = W.sv, u = x * S.c + z * S.s, v = Math.abs(-x * S.s + z * S.c + 22 * sinA(u / 90) - S.off); if (v < 14 || v > 48) continue; }       // the start sits beside the start valley, so its line is in sight within 60 m
@@ -450,14 +469,15 @@ export function makeWorld(seedLo, stageIndex, opts) {
   if (W.gym) sp = [W.gym.x, W.gym.z - 45];
   W.spawn = { x: r2(sp[0]), z: r2(sp[1]) }; W.addPad(sp[0], sp[1], 3, 9);
   // the free chest a short way from the start
-  let fc = null; { const o = gather9(sp[0], sp[1]); for (let r = 14; r <= 30 && !fc; r += 2) for (let a2 = 0; a2 < 16 && !fc; a2++) { const x = sp[0] + cosA(a2 * TAU / 16) * r, z = sp[1] + sinA(a2 * TAU / 16) * r; if (spread(x, z, 3) < 0.9 && !o.blocks.some(b => dist(b.cx, b.cz, x, z) < reachOf(b) + 3) && !o.pockets.some(p => dist(p.x, p.z, x, z) < 14)) fc = { type: 'cchest', x, z, free: true }; } }
+  let fc = null; { const o = gather9(sp[0], sp[1]); for (let r = 14; r <= 30 && !fc; r += 2) for (let a2 = 0; a2 < 16 && !fc; a2++) { const x = sp[0] + cosA(a2 * TAU / 16) * r, z = sp[1] + sinA(a2 * TAU / 16) * r; if (spread(x, z, 3) < 0.9 && !(PLAN && parks && parks.near(x, z, 4).length) && !o.blocks.some(b => dist(b.cx, b.cz, x, z) < reachOf(b) + 3) && !o.pockets.some(p => dist(p.x, p.z, x, z) < 14)) fc = { type: 'cchest', x, z, free: true }; } }
   if (W.gym) fc = { type: 'cchest', x: W.gym.x + 14, z: W.gym.z - 52, free: true };       // the gym: the reward stands on open floor near the start
   if (fc) { W.addPad(fc.x, fc.z, 3, 8); } W.freeChest = fc;
   // the start is generous: a Witness Stone 35 to 60 m out and a second free chest 60 to 100 m out, on flat ground clear of everything, so the first item comes inside the first minute
-  W.startExtras = []; { const o = gather9(sp[0], sp[1]); for (const [type, lo, hi] of [['stone', 35, 60], ['cchest', 60, 100]]) { let site = null; for (let t = 0; t < 400 && !site; t++) { const r = lo + rs() * (hi - lo), a = rs() * TAU, x = sp[0] + cosA(a) * r, z = sp[1] + sinA(a) * r; if (spread(x, z, 3) > 0.9 || o.blocks.some(b => dist(b.cx, b.cz, x, z) < reachOf(b) + 4) || o.pockets.some(p => dist(p.x, p.z, x, z) < 16) || o.rings.some(q => dist(q.x, q.z, x, z) < 30) || (fc && dist(fc.x, fc.z, x, z) < 12) || W.startExtras.some(q => dist(q.x, q.z, x, z) < 14)) continue; site = { type, x, z, free: true }; } if (site) { W.addPad(site.x, site.z, 3, 8); W.startExtras.push(site); } } }
+  W.startExtras = []; { const o = gather9(sp[0], sp[1]); for (const [type, lo, hi] of [['stone', 35, 60], ['cchest', 60, 100]]) { let site = null; for (let t = 0; t < 400 && !site; t++) { const r = lo + rs() * (hi - lo), a = rs() * TAU, x = sp[0] + cosA(a) * r, z = sp[1] + sinA(a) * r; if (spread(x, z, 3) > 0.9 || (PLAN && parks && parks.near(x, z, 4).length) || o.blocks.some(b => dist(b.cx, b.cz, x, z) < reachOf(b) + 4) || o.pockets.some(p => dist(p.x, p.z, x, z) < 16) || o.rings.some(q => dist(q.x, q.z, x, z) < 30) || (fc && dist(fc.x, fc.z, x, z) < 12) || W.startExtras.some(q => dist(q.x, q.z, x, z) < 14)) continue; site = { type, x, z, free: true }; } if (site) { W.addPad(site.x, site.z, 3, 8); W.startExtras.push(site); } } }
   // the first landmark or mesa the start looks at
   { let bd = 1e9, bt = null; const o = gather9(sp[0], sp[1]); for (const b of o.blocks) { const d = dist(b.cx, b.cz, sp[0], sp[1]); if (b.h >= 7 && d >= 50 && d < bd) { bd = d; bt = b; } } for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const b = landmark(Math.floor(sp[0] / LC) + i, Math.floor(sp[1] / LC) + j); if (b) { const d = dist(b.cx, b.cz, sp[0], sp[1]); if (d >= 80 && d < 900 && d < bd * 3) { bd = Math.min(bd, d); bt = b; } } } { let by = 0, bdot = -9; const dx = bt ? bt.cx - sp[0] : 0, dz = bt ? bt.cz - sp[1] : 0, dl = sq(dx * dx + dz * dz) || 1; for (let k = 0; k < 48; k++) { const a = k * TAU / 48, fx = -sinA(a), fz = -cosA(a); let vq = 0; for (let d = 18; d <= 60; d += 6) { const q = W.valleyAt(sp[0] + fx * d, sp[1] + fz * d); if (q > vq) vq = q; } const dot = (bt ? (fx * dx + fz * dz) / dl : 0) + 1.5 * vq; if (dot > bdot) { bdot = dot; by = a; } } W.startYaw = r2(by); } W.startLandmark = bt; }
   if (W.gym) W.startYaw = r2(3.141592653589793);
+  else if (planFace) { const dl = sq(planFace[0] * planFace[0] + planFace[1] * planFace[1]) || 1; let best = 0, bd = -2; for (let k = 0; k < 96; k++) { const a = k * TAU / 96, d = (-sinA(a) * planFace[0] - cosA(a) * planFace[1]) / dl; if (d > bd) { bd = d; best = a; } } W.startYaw = r2(best); }       /* no kill bowl on a hand-built map: its arena is one of its own rooms */
   else { const ba = W.startYaw + 1.7, fx = -sinA(ba), fz = -cosA(ba); W.killBowl = { x: r2(W.spawn.x + fx * 200), z: r2(W.spawn.z + fz * 200), floor: 55, r: 72, out: 92, bank: 7 }; }       // the kill bowl, 200 m out to the side of the start view (clear of the wonder line ahead)       // the gym: facing north up the arena
   // ride school: a straight line of three beams just ahead of the spawn and 3.5 m to the right, along the start view, for the first ollie and grind (the tutorial points at it)
   // (the opening view looks toward the landmark and a wave valley in sight within 110 m, the valley weighted more)
@@ -471,19 +491,19 @@ export function makeWorld(seedLo, stageIndex, opts) {
       if (best.length > beams.length) beams = best;       // the longest run of beams with no gap wider than an ollie (about 10 m)
       if (beams.length >= 5 && !W.tidy) { const seals = []; for (let s = 0; s < 5; s++) { const b = beams[s], side = (s % 2 ? 1 : -1) * 2.0, cx = (b[0] + b[2]) / 2 - fz * side, cz = (b[1] + b[3]) / 2 + fx * side; seals.push([cx, cz]); } W.wonder = { beams, seals, yaw: r2(yw) }; } } }
   // the start park (owner, 28 Nov): a bowl room in sight of the start, so the first minute shows what a park is. Not laid when the seed already dealt a park within 260 m.
-  if (parks && PL) { const kinds = PL, k0 = hsh(seed, 3, 5, 0x9A5E) % kinds.length, KB = W.killBowl; let best = null, bs = 1e9, kind = null;       // the start place (owner, 29 Nov): one of the map's built places, its open front toward the start, its near edge about 45 m out in the opening view
+  if (parks && PL && !PLAN) { const kinds = PL, k0 = hsh(seed, 3, 5, 0x9A5E) % kinds.length, KB = W.killBowl; let best = null, bs = 1e9, kind = null;       // the start place (owner, 29 Nov): one of the map's built places, its open front toward the start, its near edge about 45 m out in the opening view
    for (let pass = 0; pass < 2 * kinds.length && !best; pass++) { kind = kinds[(k0 + (pass >> 1)) % kinds.length]; const S = parks.placeFor(kind), lim = pass & 1 ? 26 : 16;       // the seed's kind first; where its ground is too rough everywhere, a rougher limit, then the next kind
     for (let k = 0; k < 16; k++) for (const d of [S.B + 45, S.B + 55, S.B + 70, S.B + 90, S.B + 115, S.B + 140, S.B + 170]) { const da = k * TAU / 16, a = W.startYaw + da, x = sp[0] - sinA(a) * d, z = sp[1] - cosA(a) * d; if (r4(x, z) > EDGE - 500) continue; const o = gather9(x, z);
       if (o.blocks.some(b => dist(b.cx, b.cz, x, z) < reachOf(b) + S.R0 + 4) || W.extra.some(q => dist(q.x, q.z, x, z) < S.R0 + q.rOut) || (KB && dist(KB.x, KB.z, x, z) < KB.out + S.R0 + 10) || W.drops.some(q => dist(q.x, q.z, x, z) < 160 + S.R0) || (W.wonder && W.wonder.beams.some(q => dist(q[0], q[1], x, z) < S.R0 + 4 || dist(q[2], q[3], x, z) < S.R0 + 4)) || (W.school || []).some(q => dist(q[0], q[1], x, z) < S.R0 + 4)) continue;
       const rough = parks.roughRect(S, x, z); if (rough >= lim) continue; const score = rough + d * 0.04 + (1 - cosA(da)) * 6; if (score < bs) { bs = score; best = [x, z]; } } }
     if (best) { parks.forcePlace(kind, best[0], best[1], sp[0], sp[1]); lastKey = -1; } }
-  else if (parks) { const S = parks.shapeFor('easy', 1), KB = W.killBowl; let best = null, bs = 1e9;       // (always: a room of the grid that lies where the start park goes gives way to it)
+  else if (parks && !PLAN) { const S = parks.shapeFor('easy', 1), KB = W.killBowl; let best = null, bs = 1e9;       // (always: a room of the grid that lies where the start park goes gives way to it)
     for (let k = 0; k < 16; k++) for (const d of [S.R + 6, S.R + 14, S.R + 24, 90, 105, 120, 140, 160, 180, 200]) { const da = k * TAU / 16, a = W.startYaw + da, x = sp[0] - sinA(a) * d, z = sp[1] - cosA(a) * d; if (r4(x, z) > EDGE - 500 || startValleyQ(x, z) > 0.05) continue; const o = gather9(x, z);
       if (o.blocks.some(b => dist(b.cx, b.cz, x, z) < reachOf(b) + S.R + 4) || W.extra.some(q => dist(q.x, q.z, x, z) < S.R + q.rOut) || (KB && dist(KB.x, KB.z, x, z) < KB.out + S.R + 10) || W.drops.some(q => dist(q.x, q.z, x, z) < 160 + S.R) || (W.wonder && W.wonder.beams.some(q => dist(q[0], q[1], x, z) < S.R + 4 || dist(q[2], q[3], x, z) < S.R + 4))) continue;
       const rough = parks.roughAt(x, z, S.R0 + S.deck); if (rough >= 9) continue; const score = rough + d * 0.04 + (1 - cosA(da)) * 4; if (score < bs) { bs = score; best = [x, z]; } }       // the start park sits right ahead in the opening view, its rim about 30 m off (owner, 28 Nov: the bowl, the horde and the summons are the game, so the first thing you see is the bowl); a calmer spot further on or to the side if that one fights the ground
     if (best) { parks.force(best[0], best[1], (hsh(seed, 1, 2, 0x9A4E) % 628) / 100, 'easy', 1); lastKey = -1; } }
   // the three sleepers (the elite and the two mini bosses): on flat sand 220, 420 and 650 m from the start
-  W.sleepers = []; { const o0 = gather9(sp[0], sp[1]); void o0; for (const [role, r0] of [['elite', 230], ['bossA', 430], ['bossB', 650]]) { let site = null; for (let t = 0; t < 600 && !site; t++) { const r = r0 + (rs() - 0.5) * 80, a = rs() * TAU, x = sp[0] + cosA(a) * r, z = sp[1] + sinA(a) * r; if (r4(x, z) > EDGE - 400) continue; const o = gather9(x, z); if (spread(x, z, 5) > 1.3 || slope(x, z) > 0.25 || o.blocks.some(b => dist(b.cx, b.cz, x, z) < reachOf(b) + 14) || o.pockets.some(p => dist(p.x, p.z, x, z) < 22) || o.rings.some(q => dist(q.x, q.z, x, z) < 24) || W.sleepers.some(q => dist(q.x, q.z, x, z) < 120)) continue; site = { role, x: r2(x), z: r2(z) }; } if (site) { W.sleepers.push(site); W.addPad(site.x, site.z, 4, 8); } } }
+  W.sleepers = []; { const o0 = gather9(sp[0], sp[1]); void o0; for (const [role, r0] of [['elite', 230], ['bossA', 430], ['bossB', 650]]) { let site = null; for (let t = 0; t < 600 && !site; t++) { const r = r0 + (rs() - 0.5) * 80, a = rs() * TAU, x = sp[0] + cosA(a) * r, z = sp[1] + sinA(a) * r; if (r4(x, z) > EDGE - 400) continue; if (PLAN && parks && parks.near(x, z, 12).length) continue; const o = gather9(x, z); if (spread(x, z, 5) > 1.3 || slope(x, z) > 0.25 || o.blocks.some(b => dist(b.cx, b.cz, x, z) < reachOf(b) + 14) || o.pockets.some(p => dist(p.x, p.z, x, z) < 22) || o.rings.some(q => dist(q.x, q.z, x, z) < 24) || W.sleepers.some(q => dist(q.x, q.z, x, z) < 120)) continue; site = { role, x: r2(x), z: r2(z) }; } if (site) { W.sleepers.push(site); W.addPad(site.x, site.z, 4, 8); } } }
   // the map's structures (themes-v1 setpieces): site 0 is the central one about 150 m out, the rest in a widening spiral, each on a flat pad with a soft skirt; the view stands the kit model on it
   W.sites = []; { const n = (opts && opts.setpieces) | 0, nk = Math.max(n, (opts && opts.kits) | 0), order = [], SH = (opts && opts.shapes) || []; for (let k = 0; k < nk - 1; k++) order.push(k); for (let k = order.length - 1; k > 0; k--) { const j = (rs() * (k + 1)) | 0, t0 = order[k]; order[k] = order[j]; order[j] = t0; }       // which kit stands at each site: the central one first, the rest shuffled by seed
  for (let i = 0; i < n; i++) { if (W.gym) { const L = GYM_LAY[i], sh0 = SH[i] || null; if (!L || !sh0) continue; const st = { i, k: i, x: W.gym.x + L[0], z: W.gym.z + L[1], yaw: L[2], R: sh0.r, c: cosA(L[2]), s: sinA(L[2]), sh: sh0 }; W.sites.push(st); st.y = r2(W.addPad(st.x, st.z, sh0.r + 1, sh0.r + 6).hc); continue; }       // the ride gym: the park pieces at their set places

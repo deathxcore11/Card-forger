@@ -60,7 +60,9 @@ export function makeParks(o) {
     if (!best || bs > 9) return null;       // every spot is taken or too rough: this cell stays wild
     P.id = 'p' + qx + '_' + qz; P.qx = qx; P.qz = qz; return place(P, best[0], best[1], rn() * TAU);
   }
-  const roomOf = (qx, qz) => { const key = keyOf(qx, qz); let P = rooms.get(key); if (P !== undefined) return P; rooms.set(key, null);       // (null while it is being built: nothing the build reads can see a half-made park)
+  // a hand-built map (o.fixed, from src/data/plans): every room stands where the plan puts it, at its own level; no other cell holds one
+  const byId = {}; if (o.fixed) for (const F of o.fixed) { const P = makePlace(F.id, rngOf(hsh(seed, 3, 9, 0x9A60)), { shapeOf }); setPlace(P, F.x, F.z, F.rot, F.y); P.id = F.id; P.plan = F.kind; P.qx = Math.floor(F.x / Q); P.qz = Math.floor(F.z / Q); const rt = { camp: 'vendor', den: 'chest', rival: 'rival' }[F.kind]; if (rt) P.room = rt; rooms.set(keyOf(P.qx, P.qz), P); byId[F.id] = P; }
+  const roomOf = (qx, qz) => { const key = keyOf(qx, qz); let P = rooms.get(key); if (P !== undefined) return P; if (o.fixed) { rooms.set(key, null); return null; } rooms.set(key, null);       // (null while it is being built: nothing the build reads can see a half-made park)
     const type = typeOf(qx, qz), RL = o.rooms && type && o.rooms[type], kind = RL ? RL[(hsh(seed, qx, qz, 0x9A51) >>> 0) % RL.length] : o.places && type ? kindOf(qx, qz) : null, t2 = !type ? null : ROOMS_BUILT[type] ? type : (hsh(seed, qx, qz, 0x9A4F) & 1) ? 'halfpipe' : 'bowl'; P = kind ? buildPlace(kind, qx, qz) : t2 ? build(t2, qx, qz) : null; if (P && RL) P.room = type; rooms.set(key, P); return P; };       /* a map with its own rooms (a rival ring...) deals one of them to each cell of that type */
   const live = P => P && !(o.dead && o.dead(P));
   // how far the door nearest this direction opens the wall here: 1 in the middle of a door, 0 away from one
@@ -93,7 +95,7 @@ export function makeParks(o) {
     const doors = [1, -1].map(sd => { const e = at(P.A * sd, 0); return { x: e[0], z: e[1], ux: P.c * sd, uz: P.s * sd }; });
     return { coping, quarters, doors }; }
   const api = {
-    forced, roomOf: (qx, qz) => { const P = roomOf(qx, qz); return live(P) ? P : null; }, typeOf, near,
+    forced, byId, fixed: !!o.fixed, roomOf: (qx, qz) => { const P = roomOf(qx, qz); return live(P) ? P : null; }, typeOf, near,
     // the ground with the parks cut into it
     h(x, z, h) { for (const P of forced) if (live(P)) h = bowlH(P, x, z, h); const P = roomOf(Math.floor(x / Q), Math.floor(z / Q)); return live(P) ? bowlH(P, x, z, h) : h; },
     // every park that touches a rectangle (a room stays inside its own cell; a forced park can lie across cells)

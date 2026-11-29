@@ -116,7 +116,7 @@ export function validate(ctx, m, A, st) {
     const T = tellOf(e.type); const top = e.lmTop ?? T.top; if (e.plinth) plinths++;
     let n = visCount(m, spSamples, e.x, e.z, e.y, top, T.range);
     const need = MAJOR[e.type] ? 3 : 1;
-    if (!n && need === 1 && m.macro.regions[e.region]?.role !== 'spine' && visCount(m, appr, e.x, e.z, e.y, top, T.range)) n = 1; // seen from the branch's approach point if (need === 3) { needs3++; if (n >= 3) seen3++; }
+    if (!n && need === 1 && m.macro.regions[e.region]?.role !== 'spine' && visCount(m, appr, e.x, e.z, e.y, top, T.range)) n = 1; /* seen from the branch's approach point */ if (need === 3) { needs3++; if (n >= 3) seen3++; }
     if (n >= 1) seen1++; if (n < need) blind.push({ type: e.type, x: e.x, z: e.z, seen: n, need });
   }
   if (blind.length) fails.blind = blind;
