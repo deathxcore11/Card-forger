@@ -241,6 +241,7 @@ class MainActivity : ComponentActivity() {
      */
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
         dev.cardstashy.nativeplay.ui.MenuIdle.input(android.os.SystemClock.uptimeMillis())
+        if (dev.cardstashy.nativeplay.ui.LmPad.key(event)) return true // Lost Memories open: the pad plays the game (ui/LmPad.kt)
         if (event.isFromSource(android.view.InputDevice.SOURCE_GAMEPAD)) dev.cardstashy.nativeplay.ui.Pad.used()
         if (event.action == android.view.KeyEvent.ACTION_DOWN && (event.isFromSource(android.view.InputDevice.SOURCE_GAMEPAD) || event.isFromSource(android.view.InputDevice.SOURCE_DPAD)))
             dev.cardstashy.nativeplay.ui.PadPrompts.lastPress = android.os.SystemClock.uptimeMillis()
@@ -284,6 +285,7 @@ class MainActivity : ComponentActivity() {
     private var dpadEntered = 0
     override fun dispatchGenericMotionEvent(ev: android.view.MotionEvent): Boolean {
         dev.cardstashy.nativeplay.ui.MenuIdle.input(android.os.SystemClock.uptimeMillis())
+        if (dev.cardstashy.nativeplay.ui.LmPad.motion(ev)) return true
         if (ev.isFromSource(android.view.InputDevice.SOURCE_JOYSTICK) && ev.action == android.view.MotionEvent.ACTION_MOVE) {
             dev.cardstashy.nativeplay.ui.Pad.used()
             // The d-pad on many handhelds (the AYN Portal among them) arrives as a hat, not keys: one ring step per press. Taking the

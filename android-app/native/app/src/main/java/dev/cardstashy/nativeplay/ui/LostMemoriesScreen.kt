@@ -34,6 +34,14 @@ fun LostMemoriesScreen(onLeave: () -> Unit) {
                 android.widget.Toast.makeText(ctx, "Back again to leave Lost Memories", android.widget.Toast.LENGTH_SHORT).show() }
         }
     }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        LmPad.onEmptyBack = {
+            val now = android.os.SystemClock.uptimeMillis()
+            if (now - lastBack[0] < 1500L) onLeave()
+            else { lastBack[0] = now; android.widget.Toast.makeText(ctx, "B again to leave Lost Memories", android.widget.Toast.LENGTH_SHORT).show() }
+        }
+        onDispose { LmPad.close() }
+    }
     Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)) {
         AndroidView(factory = { ctx ->
             WebView(ctx).apply {
@@ -41,6 +49,7 @@ fun LostMemoriesScreen(onLeave: () -> Unit) {
                 settings.javaScriptEnabled = true; settings.domStorageEnabled = true
                 settings.mediaPlaybackRequiresUserGesture = false
                 settings.allowFileAccess = false; settings.allowContentAccess = false
+                settings.userAgentString = settings.userAgentString + " CardStashyLM" // the page then leaves the pad to the app (LmPad)
                 isHorizontalScrollBarEnabled = false; isVerticalScrollBarEnabled = false; overScrollMode = android.view.View.OVER_SCROLL_NEVER
                 webViewClient = object : WebViewClient() {
                     override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest) = LostMemoriesPack.serve(ctx, request.url)
@@ -49,8 +58,9 @@ fun LostMemoriesScreen(onLeave: () -> Unit) {
                 }
                 loadUrl(LostMemoriesPack.PAGE)
                 web.value = this
+                LmPad.web = this
                 requestFocus()
             }
-        }, modifier = Modifier.fillMaxSize(), onRelease = { it.destroy() })
+        }, modifier = Modifier.fillMaxSize(), onRelease = { LmPad.close(); it.destroy() })
     }
 }
