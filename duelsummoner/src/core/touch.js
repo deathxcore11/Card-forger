@@ -91,6 +91,8 @@ export class TouchControls {
   // on the card the buttons say what they do there: OLLIE, FLIP, GRAB and GRIND (Use)
   setRiding(on) { if (this._riding === on) return; this._riding = on; const L = on ? { jump: 'OLLIE', dash: 'FLIP', slide: 'GRAB', use: 'GRIND' } : { jump: 'JUMP', dash: 'DASH', slide: 'SLIDE', use: 'USE' }; for (const k in L) if (this.btns[k]) this.btns[k].el.textContent = L[k]; if (this.btns.revert) this.btns.revert.el.style.display = on ? 'flex' : 'none'; if (!on) this.setSpecial(false); }
   setSpecial(v) { const b = this.btns.special; if (b && (b.el.style.display !== 'none') !== v) b.el.style.display = v ? 'flex' : 'none'; }
+  // on the card the same button grinds, and says USE while something near answers it (the pad's top face does the same: src/core/padmap.js)
+  setActionNear(v) { const b = this.btns.use; if (!b || !this._riding) return; const t = v ? 'USE' : 'GRIND'; if (b.el.textContent !== t) b.el.textContent = t; }
   // the Use button only appears when the game has something to use
   setUseVisible(v) { const b = this.btns.use; if (b && (b.el.style.display !== 'none') !== v) b.el.style.display = v ? 'flex' : 'none'; }
 }
