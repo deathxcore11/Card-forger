@@ -25,3 +25,12 @@ test('plan: the run starts outside the bell court south gate facing north up the
   for (let j = -2; j <= 1; j++) for (let i = -2; i <= 1; i++) assert.equal(W.landmark(i, j), null, 'no landmark ' + i + ',' + j);
   for (const q of g.map.sleepers) assert.equal(W.parks.near(q.x, q.z, 10).length, 0, q.role + ' sleeps off the rooms');
 });
+
+test('plan: a place on a cell corner is felt in all four quarters (29 Nov: only the quarter holding its centre had stairs, columns and rails)', () => {
+  const W = mk(5).map.world, PK = W.parks;
+  for (const [id] of PLANS.desert.places) { const P = PK.byId[id];
+    for (const [u, v] of [[-P.A * 0.5, -P.B * 0.5], [P.A * 0.5, -P.B * 0.5], [-P.A * 0.5, P.B * 0.5], [P.A * 0.5, P.B * 0.5]]) { const x = P.x + u * P.c - v * P.s, z = P.z + u * P.s + v * P.c;
+      assert.ok(PK.near(x, z, 0).includes(P), id + ' near at ' + u + ',' + v); assert.ok(PK.inRect(x - 1, z - 1, x + 1, z + 1).includes(P), id + ' inRect at ' + u + ',' + v); } }
+  const P = PK.byId['desert-the-heralds-court'], at = (u, v) => [P.x + u * P.c - v * P.s, P.z + u * P.s + v * P.c];       /* the west deck (flat -56..-50, -34..14, 2.1 m up), in the quarter west and south of the centre: */
+  for (const v of [-30, -20, 10]) { const w = at(-53, v), y = PK.h(w[0], w[1], 0); assert.ok(Math.abs(y - (P.hc + 2.1)) < 0.2, 'the west deck at v ' + v + ' stands 2.1 m up: ' + y + ' vs ' + P.hc); }
+});

@@ -61,7 +61,8 @@ export function makeParks(o) {
     P.id = 'p' + qx + '_' + qz; P.qx = qx; P.qz = qz; return place(P, best[0], best[1], rn() * TAU);
   }
   // a hand-built map (o.fixed, from src/data/plans): every room stands where the plan puts it, at its own level; no other cell holds one
-  const byId = {}; if (o.fixed) for (const F of o.fixed) { const P = makePlace(F.id, rngOf(hsh(seed, 3, 9, 0x9A60)), { shapeOf }); setPlace(P, F.x, F.z, F.rot, F.y); P.id = F.id; P.plan = F.kind; P.qx = Math.floor(F.x / Q); P.qz = Math.floor(F.z / Q); const rt = { camp: 'vendor', den: 'chest', rival: 'rival' }[F.kind]; if (rt) P.room = rt; rooms.set(keyOf(P.qx, P.qz), P); byId[F.id] = P; }
+  const byId = {}, fcell = new Map(), NONE = []; if (o.fixed) for (const F of o.fixed) { const P = makePlace(F.id, rngOf(hsh(seed, 3, 9, 0x9A60)), { shapeOf }); setPlace(P, F.x, F.z, F.rot, F.y); P.id = F.id; P.plan = F.kind; P.qx = Math.floor(F.x / Q); P.qz = Math.floor(F.z / Q); const rt = { camp: 'vendor', den: 'chest', rival: 'rival' }[F.kind]; if (rt) P.room = rt; rooms.set(keyOf(P.qx, P.qz), P); byId[F.id] = P;
+    for (let j = Math.floor((P.z - P.R) / Q); j <= Math.floor((P.z + P.R) / Q); j++) for (let i = Math.floor((P.x - P.R) / Q); i <= Math.floor((P.x + P.R) / Q); i++) { const k = keyOf(i, j), L = fcell.get(k); if (L) L.push(P); else fcell.set(k, [P]); } }       /* a planned place sits on a cell corner, so it is listed in every cell it reaches (29 Nov: only its own quarter was felt) */
   const roomOf = (qx, qz) => { const key = keyOf(qx, qz); let P = rooms.get(key); if (P !== undefined) return P; if (o.fixed) { rooms.set(key, null); return null; } rooms.set(key, null);       // (null while it is being built: nothing the build reads can see a half-made park)
     const type = typeOf(qx, qz), RL = o.rooms && type && o.rooms[type], kind = RL ? RL[(hsh(seed, qx, qz, 0x9A51) >>> 0) % RL.length] : o.places && type ? kindOf(qx, qz) : null, t2 = !type ? null : ROOMS_BUILT[type] ? type : (hsh(seed, qx, qz, 0x9A4F) & 1) ? 'halfpipe' : 'bowl'; P = kind ? buildPlace(kind, qx, qz) : t2 ? build(t2, qx, qz) : null; if (P && RL) P.room = type; rooms.set(key, P); return P; };       /* a map with its own rooms (a rival ring...) deals one of them to each cell of that type */
   const live = P => P && !(o.dead && o.dead(P));
@@ -87,7 +88,7 @@ export function makeParks(o) {
     return h + (P.hc + y - h) * m;
   }
   const near = (x, z, pad) => { const out = [], m = pad || 0; for (const P of forced) if (live(P) && (x - P.x) * (x - P.x) + (z - P.z) * (z - P.z) < (P.R + m) * (P.R + m)) out.push(P);
-    for (let j = Math.floor((z - m) / Q); j <= Math.floor((z + m) / Q); j++) for (let i = Math.floor((x - m) / Q); i <= Math.floor((x + m) / Q); i++) { const P = roomOf(i, j); if (live(P) && (x - P.x) * (x - P.x) + (z - P.z) * (z - P.z) < (P.R + m) * (P.R + m)) out.push(P); } return out; };
+    for (let j = Math.floor((z - m) / Q); j <= Math.floor((z + m) / Q); j++) for (let i = Math.floor((x - m) / Q); i <= Math.floor((x + m) / Q); i++) { if (o.fixed) { for (const P of fcell.get(keyOf(i, j)) || NONE) if (live(P) && out.indexOf(P) < 0 && (x - P.x) * (x - P.x) + (z - P.z) * (z - P.z) < (P.R + m) * (P.R + m)) out.push(P); continue; } const P = roomOf(i, j); if (live(P) && (x - P.x) * (x - P.x) + (z - P.z) * (z - P.z) < (P.R + m) * (P.R + m)) out.push(P); } return out; };
   // a half pipe's grind lips and vert lines: along both long rims, between the end ramps; its two ends are its doors
   function pipePieces(P) { const coping = [], quarters = [], r2 = v => Math.round(v * 100) / 100, y = Math.round((P.hc + 0.3) * 100) / 100, u0 = -P.A + P.ramp * 0.6, u1 = P.A - P.ramp * 0.6, n = Math.max(4, Math.round((u1 - u0) / 2.2)), at = (u, v) => [P.x + u * P.c - v * P.s, P.z + u * P.s + v * P.c];
     for (const sd of [1, -1]) { const ox = -P.s * sd, oz = P.c * sd; for (let k = 0; k < n; k++) { const ua = u0 + (u1 - u0) * k / n, ub = u0 + (u1 - u0) * (k + 1) / n, a = at(ua, P.B * sd), b = at(ub, P.B * sd), m = at((ua + ub) / 2, (P.B - 0.3) * sd);
@@ -97,10 +98,10 @@ export function makeParks(o) {
   const api = {
     forced, byId, fixed: !!o.fixed, roomOf: (qx, qz) => { const P = roomOf(qx, qz); return live(P) ? P : null; }, typeOf, near,
     // the ground with the parks cut into it
-    h(x, z, h) { for (const P of forced) if (live(P)) h = bowlH(P, x, z, h); const P = roomOf(Math.floor(x / Q), Math.floor(z / Q)); return live(P) ? bowlH(P, x, z, h) : h; },
-    // every park that touches a rectangle (a room stays inside its own cell; a forced park can lie across cells)
+    h(x, z, h) { for (const P of forced) if (live(P)) h = bowlH(P, x, z, h); if (o.fixed) { for (const P of fcell.get(keyOf(Math.floor(x / Q), Math.floor(z / Q))) || NONE) if (live(P)) h = bowlH(P, x, z, h); return h; } const P = roomOf(Math.floor(x / Q), Math.floor(z / Q)); return live(P) ? bowlH(P, x, z, h) : h; },
+    // every park that touches a rectangle (a dealt room stays inside its own cell; a forced or planned place can lie across cells)
     inRect(x0, z0, x1, z1) { const out = []; for (const P of forced) if (live(P) && P.x + P.R > x0 && P.x - P.R < x1 && P.z + P.R > z0 && P.z - P.R < z1) out.push(P);
-      for (let j = Math.floor(z0 / Q); j <= Math.floor(z1 / Q); j++) for (let i = Math.floor(x0 / Q); i <= Math.floor(x1 / Q); i++) { const P = roomOf(i, j); if (live(P) && P.x + P.R > x0 && P.x - P.R < x1 && P.z + P.R > z0 && P.z - P.R < z1) out.push(P); } return out; },
+      for (let j = Math.floor(z0 / Q); j <= Math.floor(z1 / Q); j++) for (let i = Math.floor(x0 / Q); i <= Math.floor(x1 / Q); i++) { if (o.fixed) { for (const P of fcell.get(keyOf(i, j)) || NONE) if (live(P) && out.indexOf(P) < 0 && P.x + P.R > x0 && P.x - P.R < x1 && P.z + P.R > z0 && P.z - P.R < z1) out.push(P); continue; } const P = roomOf(i, j); if (live(P) && P.x + P.R > x0 && P.x - P.R < x1 && P.z + P.R > z0 && P.z - P.R < z1) out.push(P); } return out; },
     // points that stand for a park's ground when other things look for room (the middle, a ring half way out, a ring at the edge)
     // every place that touches a rectangle
     placesIn(x0, z0, x1, z1) { return api.inRect(x0, z0, x1, z1).filter(P => P.type === 'place'); },
