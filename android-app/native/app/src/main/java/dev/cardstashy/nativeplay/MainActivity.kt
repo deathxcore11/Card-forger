@@ -134,6 +134,8 @@ private sealed interface Screen {
     data class Shop(val tab: String = "sets", val set: String? = null) : Screen
     /** The Adventures hub: the games that plug into the registry (ui/Adventures.kt). */
     data object Adventures : Screen
+    /** Lost Memories: the real game, run from the app's own pack (ui/LostMemoriesScreen.kt). */
+    data object LostMemories : Screen
     /** A Play page not yet native: the site's own, in the web view (Planeswalk stays here for good). */
     data class Web(val url: String, val press: String? = null) : Screen
     data class Match(val pick: Pick) : Screen
@@ -155,6 +157,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        dev.cardstashy.nativeplay.ui.LostMemories.ready = dev.cardstashy.nativeplay.ui.LostMemoriesPack.packed(this) // the hub opens the game only in a build that carries it
         dev.cardstashy.nativeplay.play.PlayRules.warm(this)
         // First, so a stall anywhere in start-up is caught too (the 0.3.2 freeze hit 2 s after launch).
         // Silent: a stall or crash report uploads itself; nothing shows on screen (test strip and frame watch off since 0.3.8).
@@ -562,7 +565,11 @@ private fun App(activity: MainActivity) {
         }
         Screen.Adventures -> {
             LaunchedEffect(Unit) { activity.inGame(false) }
-            dev.cardstashy.nativeplay.ui.AdventuresRoute(onBack = { back() }, host = dev.cardstashy.nativeplay.ui.AdventureHost(web = { go(Screen.Web(it)) }))
+            dev.cardstashy.nativeplay.ui.AdventuresRoute(onBack = { back() }, host = dev.cardstashy.nativeplay.ui.AdventureHost(web = { go(Screen.Web(it)) }, lostMemories = { go(Screen.LostMemories) }))
+        }
+        Screen.LostMemories -> {
+            LaunchedEffect(Unit) { activity.inGame(true) }
+            dev.cardstashy.nativeplay.ui.LostMemoriesScreen(onLeave = { back() })
         }
         is Screen.Story -> {
             LaunchedEffect(Unit) { activity.inGame(false) }
@@ -738,7 +745,7 @@ private fun presenceWhere(s: Screen): dev.cardstashy.nativeplay.play.Presence.Wh
     is Screen.Shop -> dev.cardstashy.nativeplay.play.Presence.Where("play", if (s.tab == "packs") "packs" else "shop")
     is Screen.Achievements -> dev.cardstashy.nativeplay.play.Presence.Where("play", "deeds")
     is Screen.Story -> dev.cardstashy.nativeplay.play.Presence.Where("play", "story")
-    Screen.Adventures -> dev.cardstashy.nativeplay.play.Presence.Where("play", "home")
+    Screen.Adventures, Screen.LostMemories -> dev.cardstashy.nativeplay.play.Presence.Where("play", "home")
     else -> dev.cardstashy.nativeplay.play.Presence.Where("app")
 }
 

@@ -56,6 +56,14 @@ node "$HERE/scripts/export-audio-loops.mjs" "$REPO" "$A/audio-loops.json"
 node "$HERE/scripts/export-card-data.mjs" "$REPO" "$A/card-data.json"
 # The Jurassic World emblem foil's one measured shape (FoilMaps.mtgCard, the site's mtg-foil.js emblemPixels).
 mkdir -p "$A/finishes" && cp "$REPO/assets/finishes/mtg-emblem-rex.png" "$A/finishes/"
+# Lost Memories, the real game as built for the web (page, console-art pack, card sheets, fonts, sound), answered from the app at its own
+# address (ui/LostMemoriesPack.kt). The art is never in the repository: it comes from the project's files. A build without it has no game
+# and the hub shows Lost Memories as coming soon. LM_WEB overrides the folder.
+LM_WEB=${LM_WEB:-/mnt/project-files/lost-memories/web}
+if [ -f "$LM_WEB/index.html" ]; then
+  mkdir -p "$A/lm" && cp -r "$LM_WEB"/. "$A/lm/"
+  find "$A/lm" -name '*.mp3' -delete   # the page plays .ogg first; the web view decodes it
+fi
 # The site's own random deck builder for QuickJS (Lobby > Random, play/RandomBuild.kt), bundled from the web modules with the
 # esbuild pinned in scripts/js-tools. Until 5 Nov this step was missing, so no APK carried it and Random always stopped.
 (cd "$HERE/scripts/js-tools" && npm ci --no-audit --no-fund --silent) && mkdir -p "$HERE/build"

@@ -11,7 +11,7 @@ package dev.cardstashy.nativeplay.ui
  */
 
 /** What the hub lets a game call on the app when it launches. Add a field here when a native game needs one (a screen route). */
-class AdventureHost(val web: (String) -> Unit)
+class AdventureHost(val web: (String) -> Unit, val lostMemories: () -> Unit = {})
 
 /** A game's own achievements: [earned] of [total], and the one it is closest to, in words. */
 class AdventureProgress(val earned: Int, val total: Int, val next: String? = null) {
@@ -113,5 +113,15 @@ private class Soon(override val id: String, override val name: String, override 
     override fun launch(host: AdventureHost) {}
 }
 
-private val LostMemories: AdventureGame = Soon("lost-memories", "Lost Memories", "Card duelling roguelite", "Meld cards and descend the pyramid, one duel at a time.", 0xFFD9A441L)
+/** Lost Memories: the real game, run from the app's own pack. Ready only in a build that carries the pack ([ready] is set at launch by the app). */
+object LostMemories : AdventureGame {
+    override val id = "lost-memories"
+    override val name = "Lost Memories"
+    override val style = "Card duelling roguelite"
+    override val blurb = "Meld cards and descend the pyramid, one duel at a time."
+    override val accent = 0xFFD9A441L
+    override val art: String? = null
+    @Volatile override var ready = false
+    override fun launch(host: AdventureHost) = host.lostMemories()
+}
 private val DuelSummoner: AdventureGame = Soon("duel-summoner", "Duel Summoner", "Summoner survival run", "Run, jump and survive the swarm with summoned monsters. Eight minutes a run.", 0xFF3FA89AL)
