@@ -39,7 +39,9 @@ FEEL.ash = FEEL['ashen-orchard'];
 export const feelFor = th => (th && FEEL[th.id]) || FEEL.desert;
 
 // ---- the ground pattern (uniforms shared by every ground chunk; a new stage only changes the values)
-const GU = { uGA: { value: new T.Color() }, uGB: { value: new T.Color() }, uGC: { value: new T.Color() }, uGG: { value: new T.Color() }, uGP: { value: new T.Vector4(14, 0.6, 6, 0.7) }, uGQ: { value: new T.Vector4(0.1, 0.5, 0, 0.5) }, uGR: { value: new T.Vector4(3, 2, 0, 1) }, uTrk: { value: Array.from({ length: 32 }, () => new T.Vector3(0, 0, 0)) } };
+const GU = { uGA: { value: new T.Color() }, uGB: { value: new T.Color() }, uGC: { value: new T.Color() }, uGG: { value: new T.Color() }, uGP: { value: new T.Vector4(14, 0.6, 6, 0.7) }, uGQ: { value: new T.Vector4(0.1, 0.5, 0, 0.5) }, uGR: { value: new T.Vector4(3, 2, 0, 1) }, uTrk: { value: Array.from({ length: 32 }, () => new T.Vector3(0, 0, 0)) }, uPark: { value: Array.from({ length: 4 }, () => new T.Vector3(0, 0, 0)) } };
+// park rooms: built stone, so the sand's patches and cracks stop at a park's edge (the four parks nearest the camera: x, z, the radius of the deck)
+export function setGroundParks(list) { const A = GU.uPark.value; for (let i = 0; i < 4; i++) { const P = list[i]; if (P) A[i].set(P.x, P.z, P.R0 + P.deck + 1.2); else A[i].set(0, 0, 0); } }
 // the card leaves a track on the ground it rides: the last 32 points (one every 1.1 m), each fading over about ten seconds
 let trkI = 0, trkX = 1e9, trkZ = 1e9;
 export function groundTrack(x, z, grounded, dt) { const A = GU.uTrk.value, k = Math.max(0, 1 - dt * 0.11); for (const q of A) q.z *= k; if (!grounded) { trkX = 1e9; return; } const dx = x - trkX, dz = z - trkZ; if (dx * dx + dz * dz < 1.2) return; trkX = x; trkZ = z; trkI = (trkI + 1) % 32; A[trkI].set(x, z, 1); }
@@ -55,7 +57,7 @@ export function groundPattern(mat, lite) {       // lite (Low detail): no cracks
   const prev = mat.onBeforeCompile, key = mat.customProgramCacheKey ? mat.customProgramCacheKey.bind(mat) : () => '';
   mat.onBeforeCompile = sh => {
     if (prev) prev(sh); if (!sh.fragmentShader.includes('#include <color_fragment>') || !sh.fragmentShader.includes('varying vec3 vWP;')) return; Object.assign(sh.uniforms, GU);
-    sh.fragmentShader = sh.fragmentShader.replace('varying vec3 vWP;', `varying vec3 vWP; uniform vec3 uGA; uniform vec3 uGB; uniform vec3 uGC; uniform vec3 uGG; uniform vec4 uGP; uniform vec4 uGQ; uniform vec4 uGR; uniform vec3 uTrk[32];
+    sh.fragmentShader = sh.fragmentShader.replace('varying vec3 vWP;', `varying vec3 vWP; uniform vec3 uGA; uniform vec3 uGB; uniform vec3 uGC; uniform vec3 uGG; uniform vec4 uGP; uniform vec4 uGQ; uniform vec4 uGR; uniform vec3 uTrk[32]; uniform vec3 uPark[4];
 ` + (lite ? '#define GP_LITE\n' : '') + `float gh21(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(gh21(i), gh21(i + vec2(1.0, 0.0)), f.x), mix(gh21(i + vec2(0.0, 1.0)), gh21(i + vec2(1.0, 1.0)), f.x), f.y); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -65,6 +67,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   float nA = gvn(cp / uGP.x) * 0.7 + gvn(cp / (uGP.x * 0.31) + 17.0) * 0.3 + (h - 0.5) * 0.05 * nearK;
   float nB = gvn(cp / uGP.z + 41.0) * 0.7 + gvn(cp / (uGP.z * 0.37) + 7.0) * 0.3 + (h - 0.5) * 0.05 * nearK;
   float inA = step(uGP.y, nA), inA2 = step(uGP.y + 0.035, nA), inB = step(uGP.w, nB) * (1.0 - inA), inB2 = step(uGP.w + 0.03, nB) * (1.0 - inA);
+  float pk = 0.0; for (int pi = 0; pi < 4; pi++) { vec3 q = uPark[pi]; if (q.z > 0.0) pk = max(pk, 1.0 - step(q.z, length(cp - q.xy))); } inA *= 1.0 - pk; inA2 *= 1.0 - pk; inB *= 1.0 - pk; inB2 *= 1.0 - pk;       // a park room is built stone: no sand patches or cracks on it
   vec3 g = diffuseColor.rgb;
   g = mix(g, uGA * 1.12, inA * 0.6 * flt); g = mix(g, uGA, inA2 * 0.8 * flt);                 // a patch has a paler rim one step wide, so it reads as a layer set into the ground
   g = mix(g, uGB * 0.93, inB * 0.55 * flt); g = mix(g, uGB, inB2 * 0.75 * flt);
@@ -72,7 +75,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
 #ifndef GP_LITE
   if (uGQ.y > 0.0 || (uGQ.z > 0.0 && uGR.y < 0.5)) { vec2 q = cp / uGR.x, qi = floor(q), qf = fract(q); float d1 = 9.0, d2 = 9.0;
     for (int yy = -1; yy <= 1; yy++) for (int xx = -1; xx <= 1; xx++) { vec2 o = vec2(float(xx), float(yy)), r = o + vec2(gh21(qi + o), gh21(qi + o + 57.0)) - qf; float d = dot(r, r); if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; }
-    crack = (1.0 - step(0.2 / uGR.x, sqrt(d2) - sqrt(d1))) * mix(1.0, inA, uGR.w) * flt * midK; g = mix(g, uGC, crack * uGQ.y); }
+    crack = (1.0 - step(0.2 / uGR.x, sqrt(d2) - sqrt(d1))) * mix(1.0, inA, uGR.w) * flt * midK * (1.0 - pk); g = mix(g, uGC, crack * uGQ.y); }
 #endif
   g *= 1.0 + (h - 0.5) * 2.0 * uGQ.x * nearK; g *= 1.0 - 0.16 * step(0.975, h) * nearK + 0.14 * step(h, 0.02) * nearK;       // speckle, and a rare darker or paler block
   if (flt < 0.5) g *= 0.95 + 0.1 * gh21(vec2(floor(vWP.y / 0.24), 3.0)) * nearK;                // step sides show their layers

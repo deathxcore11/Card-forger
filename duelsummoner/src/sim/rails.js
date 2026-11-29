@@ -16,7 +16,8 @@ function cellRails(m, qx, qz) {
   for (const q of D.rings || []) { const n = q.length; let cx = 0, cz = 0; for (const p of q) { cx += p[0] / n; cz += p[2] / n; } for (let i = 0; i < n; i++) { const a = q[i], b = q[(i + 1) % n]; out.push([a[0], a[1], a[2], b[0], b[1], b[2], 'ring', cx, cz]); } }       // a Ring Shrine's rail remembers its shrine's centre
   for (const q of D.ledges || []) out.push([q[0], q[1] + q[6], q[2], q[3], q[4] + q[6], q[5], 'ledge']);       // a ledge's top edge
   for (const q of D.poles || []) out.push([q[0], q[1], q[2], q[3], q[4], q[5], 'pole']);       // a banner pole
-  out.kickers = (D.kickers || []).slice(); out.quarters = (D.quarters || []).slice();
+  for (const q of D.coping || []) out.push([q[0], q[1], q[2], q[3], q[4], q[5], 'coping']);       // a park bowl's grind lip
+  out.kickers = (D.kickers || []).slice(); out.quarters = (D.quarters || []).concat(D.pquarters || []);       // (a bowl's vert lines ride like quarter pipes; the view draws only the carved ones)
   out.seals = (D.seals || []).filter(q => q[3] !== -2); out.pipes = (D.pipes || []).slice();
   return out;
 }

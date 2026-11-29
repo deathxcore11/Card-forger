@@ -27,7 +27,7 @@ export const RIDE = { mountAt: 10.5, dismountAt: 7, top: 24, push: 6, pushTo: 12
 // the grind balance (owner, 28 Nov): a rail is risk and reward. The card sits steady for `calm` seconds, then starts to tip, harder the longer the run; steer against the lean to hold it. The points per second
 // climb with the run, tipping right over is a bail that loses the combo, and JUMP leaves the rail cleanly (no rail takes the card back for `offLock` seconds unless GRIND is pressed).
 export const GRIND = { calm: 1.4, lean: 0.45, leanGrow: 0.13, sway: 0.3, swayGrow: 0.055, fix: 2.2, growCap: 9, assist: 0.55, payGrow: 0.2, payCap: 3, offLock: 1.1, chain: 0.6, hopSide: 5 };
-export const BOWL = { uphill: 0.55, vertFrom: 5, keep: 0.96, pump: 1.06 };
+export const BOWL = { uphill: 0.55, vertFrom: 5, keep: 0.96, pump: 1.06, lineT: 3.5, chainStep: 0.15, chainMax: 10 };       // the bowl line: each clean landing in a park bowl banks at once (slam, Flow) and is one link; links must follow within lineT seconds (the biggest bowl is 46 m lip to lip, 3.3 s at cruise); a link whose trick differs from the link before it raises the pay by chainStep, up to chainMax steps (x2.5), and a repeat holds it; a bail or the timer ends the line
 // controls v2 (owner, 27 Nov, design/controls-v2.md): four face buttons each do one job, the stick picks the trick. By stick direction: up, right, down, left (no direction: the left one).
 export const FLIPS = ['Impossible', 'Heelflip', 'Pop Shuvit', 'Kickflip', 'Double Flip'], GRABS = ['Nosegrab', 'Indy', 'Method', 'Melon'], GRINDS = ['50-50', 'Nosegrind', '5-0', 'Boardslide'];
 export const FLIP_POSE = [2, 4, 8, 0];       // the pose each flip uses (src/view/trickpose.js): an impossible pitches, a heelflip rolls back, a shuvit spins the card flat, a kickflip rolls
@@ -35,13 +35,16 @@ export const SPECIALS = { flip: 'Deck Shuffle', grab: 'Tableflip', grind: 'Seal 
 // carve, charge, launch (world v3 section 7): the numbers are in src/data/feel.js (FEEL.launch) and copied here by applyFeel
 export const LAUNCH = { startSpeed: 12, holdSpeed: 4, chargeT: 0.6, perfectT: 0.15, perfectK: 1.25, perfectPts: 250, carryK: 0.09, carryFrom: 12, tuck: 1.25, flatLandKeep: 0.9, boostSpeed: 7, boostCost: 0.34, boostRefill: 0.08, boostPerPoint: 1 / 3000 };
 export const CTRL = { comboT: 2.5, iframes: 0.25, slamDropVy: -32, slamClear: 9, wallplantH: 1.6, wallplantSpeed: 4, powerslideTurn: 7, fallMul: 1.6, hang: 0.45, hangVy: 2, hangAfter: 0.45, powerslideBrake: 10, nosegrindSpeed: 1.25, fiveOhSpark: 1.8 };
-export const POINTS = { flip: 300, grab: 200, grabPerSecond: 420, spin180: 260, grind: 120, grindPerSecond: 160, manualPerSecond: 90, revert: 180, special: 3000, bigAir: 100, vert: 250, loop: 800, smash: 150, crest: 150, closeCall: 120, cardLit: 400, seal: 250, sealSet: 2500 };
+export const POINTS = { flip: 300, grab: 200, grabPerSecond: 420, spin180: 260, grind: 120, grindPerSecond: 160, manualPerSecond: 90, revert: 180, special: 3000, bigAir: 100, vert: 250, lip: 60, loop: 800, smash: 150, crest: 150, closeCall: 120, cardLit: 400, seal: 250, sealSet: 2500 };
 export const FLOW = { need: [0, 1800, 4200, 7500, 12000], idle: 10, dmgPerStep: 0.05, gainPerStep: 0.3, stakesPerStep: 5, slamR: [4, 14], slamDiv: 22, slamCapPerStep: 45 };
 
 export const makeRide = () => ({ on: false, heading: 0, speed: 0, crouch: 0, jumpWas: false, dashWas: false, useWas: false, flipT: 0, flipName: '', flipK: 0, grabbing: false, grabT: 0, grabName: '', spin: 0, airT: 0,
   grind: null, manual: false, bal: 0, bailT: 0, combo: newCombo(), lastLandVy: 0, revertT: 0, sparkT: 0, rvy: 0, specialReady: false });
 const newCombo = () => ({ pts: 0, names: {}, n: 0, list: [], seals: {} });
 export const comboValue = c => Math.round(c.pts * Math.max(1, Object.keys(c.names).length));
+export const lineMul = r => 1 + BOWL.chainStep * Math.min(BOWL.chainMax, Math.max(0, (r.chainUp || 0) - 1));
+const endLine = (g, r) => { if (r.chain > 0) g.event('lineend', r.chain); r.chain = 0; r.chainUp = 0; r.chainSig = ''; };
+const AUTO = { 'Lip Air': 1, 'Big Air': 1, 'Crest Launch': 1, Vert: 1, Quarter: 1 };       // what the ground does for the rider: these never count as the trick of a link
 function addTrick(g, r, name, base) {
   const c = r.combo, k = c.names[name] || 0; let v = base; for (let i = 0; i < k; i++) v *= 0.75;
   c.names[name] = k + 1; c.pts += v; c.n++; c.list.push(name); if (c.list.length > 6) c.list.shift(); r.comboT = CTRL.comboT; g.event('trick', name);       // every new trick refills the 2.5 s combo timer
@@ -64,7 +67,7 @@ function specialTick(g, r, F, flipP, grabP, grindP, specialP) {
   addTrick(g, r, SPECIALS[key], (POINTS.flip + POINTS.grab) * (typeof RIDE.specialMul === 'number' ? RIDE.specialMul : 3)); r.combo.special = true; r.specialName = SPECIALS[key]; r.specialT = 0.9; F.meter = 0; r.dirT = null; g.emit('special', g.p.x, g.p.z, 0); return true;
 }
 function bank(g, r) {
-  const special = !!r.combo.special, v = comboValue(r.combo), F = flowOf(g); r.combo = newCombo(); if (v <= 0) return;
+  const special = !!r.combo.special, v = Math.round(comboValue(r.combo) * lineMul(r)), F = flowOf(g); r.combo = newCombo(); if (v <= 0) return;
   F.meter = Math.min(1, (F.meter || 0) + v * (RIDE.meterPerPoint || 1 / 2500)); r.bankSpecial = special;
   F.idle = 0; F.xp += v; F.banked += v; if (v > F.best) F.best = v;
   while (F.step < 5 && F.xp >= FLOW.need[F.step]) { F.xp -= FLOW.need[F.step]; F.step++; g.event('flowup', F.step); }
@@ -86,6 +89,7 @@ function bank(g, r) {
   g.score2 = (g.score2 || 0) + v * F.step; g.emit('slam', p.x, p.z, rad); g.event('banked', v);
 }
 function bail(g, r, why) {
+  endLine(g, r); r.vertPark = false;
   if (r.sealRun && Object.keys(r.sealRun).length) { r.sealRun = {}; litOf(g).ver++; } r.combo = newCombo(); r.grind = null; r.grindOwed = null;       // a bail puts the lit seal stones out
   r.manual = false; r.grabbing = false; r.flipT = 0; r.spin = 0; r.bailT = RIDE.bailT; r.speed *= 0.35; r.crouch = 0;
   const F = flowOf(g); if (F.step > 1) F.step--; F.xp = 0; F.idle = 0; g.emit('bail', g.p.x, g.p.z, 0); g.event('bailed', why || '');
@@ -130,13 +134,14 @@ export function rideTick(g, dt, cmd, mx, mz, hasInput) {
   if (p.grounded) {
     // carve toward the stick; slope, sand and pushing
     // pulling the stick back brakes (no carve): below 7 m/s the duelist steps off and runs
+    if (r.chain > 0) { r.chainT -= dt; if (r.chainT <= 0) endLine(g, r); }       // the bowl line runs out on the ground
     if (r.vertG > 0) r.vertG -= dt; const back = !r.manual && !(r.vertG > 0) && hasInput && (mx * sin(r.heading) + mz * cos(r.heading)) < -0.5;       // for 1.5 s after a vert the stick behind is not a brake: the card carves round instead
     if (hasInput && !back) { const want = atan2(mx, mz), d = wrapA(want - r.heading), sk = Math.max(0, Math.min(1, (r.speed - 8) / 22)), lim = (RIDE.turnLow !== undefined ? RIDE.turnLow + (RIDE.turnHigh - RIDE.turnLow) * sk : RIDE.carve) * dt; r.heading += d > lim ? lim : d < -lim ? -lim : d; }
     if (back) r.speed = Math.max(0, r.speed - RIDE.brake * dt);
     const ax = sin(r.heading), az = cos(r.heading), dh = heightAt(p.x + ax * 1.2, p.z + az * 1.2) - heightAt(p.x, p.z), slope = dh > 0.9 ? 0 : dh / 1.2;
     let acc = -slope * RIDE.downhill * (slope > 0 ? BOWL.uphill : 1) * (cmd.jump && slope < 0 ? LAUNCH.tuck : 1) - RIDE.friction;       // a tuck (crouching) down a face adds a little speed       // pump: crouching down the back of a roller or into a dip gains more
     // a wall steeper than about 40 degrees ahead at speed (a half-pipe, a bowl wall): the card goes up it and comes back down facing the other way (vert air)
-    if (dh / 1.2 > 0.85 && dh < 3 && r.speed > BOWL.vertFrom && !r.manual && heightAt(p.x + ax * 3, p.z + az * 3) - heightAt(p.x, p.z) > 2.7) { p.vy = Math.min(12, Math.max(7, r.speed * 0.6)); p.grounded = false; r.airT = 0; r.vert = true; r.vertKeep = r.speed; r.vertN = r.combo.n + 1; r.vertG = 1.5; r.heading += 3.141592653589793; r.speed *= 0.18; r.lastLandVy = 0; addTrick(g, r, 'Vert', POINTS.vert); g.emit('ollie', 2, 0, 0); if (g.mods.canyonVert > 0 && g.map.regionAt && g.map.regionAt(p.x, p.z).type === 3) { p.hp = Math.min(p.maxHp, p.hp + 3 * g.mods.canyonVert); F.idle = Math.max(-g.mods.canyonVert, F.idle - g.mods.canyonVert); } return true; }       // Canyon Spur if (slope > 0.12 && g.map.regionAt && g.map.regionAt(p.x, p.z).type === 0) acc -= RIDE.soft;
+    if (dh / 1.2 > 0.85 && dh < 3 && r.speed > BOWL.vertFrom && !r.manual && !r.pw && heightAt(p.x + ax * 3, p.z + az * 3) - heightAt(p.x, p.z) > 2.7) { p.vy = Math.min(12, Math.max(7, r.speed * 0.6)); p.grounded = false; r.airT = 0; r.vert = true; r.vertKeep = r.speed; r.vertN = r.combo.n + 1; r.vertG = 1.5; r.heading += 3.141592653589793; r.speed *= 0.18; r.lastLandVy = 0; addTrick(g, r, 'Vert', POINTS.vert); g.emit('ollie', 2, 0, 0); if (g.mods.canyonVert > 0 && g.map.regionAt && g.map.regionAt(p.x, p.z).type === 3) { p.hp = Math.min(p.maxHp, p.hp + 3 * g.mods.canyonVert); F.idle = Math.max(-g.mods.canyonVert, F.idle - g.mods.canyonVert); } return true; }       // Canyon Spur if (slope > 0.12 && g.map.regionAt && g.map.regionAt(p.x, p.z).type === 0) acc -= RIDE.soft;
     const wk = g.windT > 0 ? 2 : 1, fwd = hasInput && (mx * ax + mz * az) > 0.5; if (RIDE.pushMax !== undefined) { if (!back && r.speed < RIDE.pushTo * wk) acc += RIDE.push * wk; if (fwd && r.speed < RIDE.pushMax * wk) acc += RIDE.push * wk; } else if (fwd && r.speed < RIDE.pushTo * wk) acc += RIDE.push * wk;
     const top = RIDE.top * (1 + g.mods.move * 0.5); r.speed = Math.max(fwd ? Math.min(r.speed, RIDE.holdMin) : 0, Math.min(top, r.speed + acc * dt)); if (fwd && r.speed < RIDE.holdMin) r.speed = Math.min(RIDE.holdMin, r.speed + RIDE.push * 2 * dt);       // the stick held forward kicks along: a dune climb never drops the rider below 8.5 m/s
     if (revertPress && !r.manual && comboValue(r.combo) > 0) { r.manual = true; r.manualFlick = false; r.bal = 0; r.manualT = 0; r.comboT = CTRL.comboT; }       // the manual button on the ground, with a combo open: a manual
@@ -146,7 +151,7 @@ export function rideTick(g, dt, cmd, mx, mz, hasInput) {
     if (cmd.jump) r.crouch = Math.min(LAUNCH.chargeT, r.crouch + dt);       // the crouch charge builds over 0.6 s and holds
     if (jumpRel && r.crouch > 0) { const lip = lipAhead(g, p, r), perfect = lip >= 0 && lip <= LAUNCH.perfectT, carry = slope > 0.04 ? Math.max(0, r.speed - LAUNCH.carryFrom) * LAUNCH.carryK * Math.min(1, slope * 4) : 0;       // a pop just before a lip or a crest: a Perfect Pop; the speed carried up a face adds height
       const h = ((RIDE.popLo + (RIDE.popHi - RIDE.popLo) * Math.min(1, r.crouch / LAUNCH.chargeT)) * (perfect ? LAUNCH.perfectK : 1) + carry) * (1 + (g.mods.ridePop || 0)); r.lastPop = { h, speed: r.speed, perfect, carry }; if (perfect) { addTrick(g, r, 'Perfect Pop', LAUNCH.perfectPts); g.emit('perfectpop', p.x, p.z, 0); } p.vy = Math.sqrt(2 * RIDE.gravity * h * (1 + g.mods.jumpH)); p.grounded = false; r.crouch = 0; r.airT = 0; r.iT = CTRL.iframes; p.iframeT = r.iT; g.emit('ollie', h, 0, 0); }
-    step(g, p, r, dt); if (p.grounded) groundFollow(g, p, r, dt); if (p.grounded && (kickerTick(g, p, r) || quarterTick(g, p, r))) return true;
+    step(g, p, r, dt); if (p.grounded) groundFollow(g, p, r, dt); if (p.grounded && (kickerTick(g, p, r) || quarterTick(g, p, r))) return true; if (!p.grounded && r.pw && !r.vert && !r.grind && p.vy > 0 && quarterTick(g, p, r, true)) return true;       // thrown off the top of a park wall a step short of its lip: that is the lip air too
     if (p.grounded && !r.manual && !(hasInput && (mx * sin(r.heading) + mz * cos(r.heading)) > -0.3) && !cmd.jump && !(r.vertG > 0) && r.speed < RIDE.dismountAt) { bank(g, r); dismount(g, p, r); }       // only a stop, the brake or a bail takes the rider off: never while pushing forward or charging an ollie
     return true;
   }
@@ -192,7 +197,7 @@ export function lipAhead(g, p, r) {
 const hasForward = cmd => Math.abs(cmd.f || 0) > 0.6;
 function step(g, p, r, dt) {
   const ax = sin(r.heading), az = cos(r.heading); p.vx = ax * r.speed; p.vz = az * r.speed; p.face = r.heading;
-  const blocked = moveXZ(p, p.vx * dt, p.vz * dt, CFG.player.radius, p.grounded ? 1.0 : CFG.player.stepUp);
+  const blocked = moveXZ(p, p.vx * dt, p.vz * dt, CFG.player.radius, (r.pw = parkWall(g, p)) ? 3.2 : p.grounded ? 1.0 : CFG.player.stepUp);       // a park bowl's wall is ground to ride, never a wall to hit
   if (blocked && RIDE.headOn !== undefined) {
     const nx = blocked & 1 ? (ax > 0 ? -1 : 1) : 0, nz = blocked & 2 ? (az > 0 ? -1 : 1) : 0, into = -(ax * nx + az * nz) / (Math.sqrt(nx * nx + nz * nz) || 1), square = (blocked & 3) === 3 || into > sin(RIDE.headOn * 0.017453292519943295);
     if (!square) {       // glancing: along the wall, most of the speed kept; in the air at speed it is a wall ride
@@ -274,7 +279,8 @@ export function litOf(g) { return g.rideLit || (g.rideLit = { cards: {}, sealsDo
 export function litSeals(g) { const L = litOf(g), r = g.p.ride, out = []; for (const sid in L.sealsDone) for (const s of sealSet(g, +sid)) out.push([s[0], s[1], s[2], 1]); if (r && r.sealRun) for (const sid in r.sealRun) { const E = r.sealRun[sid]; if (L.sealsDone[sid] || g.t - E.t > 15) continue; for (const k of E.k) { const [x, z] = k.split(',').map(Number); const s = sealSet(g, +sid).find(q => q[0] === x && q[2] === z); if (s) out.push([s[0], s[1], s[2], 0]); } } return out; }
 function groundFollow(g, p, r, dt) {
   const lift = kickerLift(g, p, r), h = heightAt(p.x, p.z) + lift, prev = p.y;       // on a kicker's face the ground is the ramp (so the card climbs it instead of being thrown off its foot)
-  if (lift > 0) { r.rvy = 0; p.y = h; return; }       // on the face: climb it; the lip throws the card (kickerTick), never a crest halfway up
+  if (lift > 0) { r.rvy = 0; p.y = h; return; }
+  if (r.landSnap) { r.landSnap = false; r.rvy = 0; if (h >= prev - 0.35) { p.y = h; return; } }       // the first step after a landing: settling onto the ground is not a climb (it used to count as one, and threw the card off the next downslope)       // on the face: climb it; the lip throws the card (kickerTick), never a crest halfway up
   if (h >= prev - 0.35) { const rvy = (h - prev) / Math.max(dt, 1e-4), sx = sin(r.heading), sz = cos(r.heading), ahead = (heightAt(p.x + sx * 0.8, p.z + sz * 0.8) - h) / 0.8 * r.speed;
     if (r.rvy > 4 && ahead < r.rvy * 0.35 && rvy > 0) { p.y = h; p.grounded = false; p.vy = r.rvy * 0.95; r.airT = 0; r.lastLandVy = 0; if (r.rvy > 3 && r.speed > 13) { addTrick(g, r, 'Crest Launch', POINTS.crest); g.emit('crest', p.x, p.z, 0); } r.rvy = 0; return; }       // the lip of a ramp or a crest: the climb carries the card into the air
     r.rvy = Math.min(rvy, r.speed * 0.6); p.y = h; return; }       // the climb rate, capped at a 31-degree ramp: a step in the ground is not a launcher
@@ -283,8 +289,8 @@ function groundFollow(g, p, r, dt) {
   if (r.rvy > 3 && r.speed > 13) { p.vy *= 1.15; addTrick(g, r, 'Crest Launch', POINTS.crest); g.emit('crest', p.x, p.z, 0); }       // a dune crest taken fast throws the card up a little more, and counts
 }
 function land(g, p, r, cmd) {
-  p.grounded = true; const vy = r.lastLandVy || p.vy; p.vy = 0;
-  const bigAir = r.airT > (RIDE.bigAirT || 1.1); if (bigAir) addTrick(g, r, 'Big Air', POINTS.bigAir * r.airT);
+  p.grounded = true; r.landSnap = true; r.rvy = 0; const vy = r.lastLandVy || p.vy; p.vy = 0; const hop = r.chain > 0 && !r.vert && r.airT < 0.45 && r.combo.n === 0;       // a short hop off a bowl wall or a roller is not the end of a bowl line
+  const bigAir = !r.vertPark && r.airT > (RIDE.bigAirT || 1.1); if (bigAir) addTrick(g, r, 'Big Air', POINTS.bigAir * r.airT);       // (a park lip air is as long as the wall makes it: not a Big Air)
   const halves = Math.round(Math.abs(r.spin) / 3.141592653589793), rem = Math.abs(Math.abs(r.spin) - halves * 3.141592653589793);
   if (halves > 0) addTrick(g, r, (halves * 180) + ' Spin', POINTS.spin180 * halves);
   // landing assist (touch, on by default; only at Flow x1 and x2): a wider landing angle, a flip nearly done counts, a grab still held is let go on touchdown
@@ -305,6 +311,9 @@ function land(g, p, r, cmd) {
     r.speed *= down > 0.15 && mis < 20 ? 1.03 : mis < 35 ? 0.85 : 0.7; if (r.vertBack > r.speed) r.speed = r.vertBack; r.vertBack = 0; }       // along a downslope: all the speed and a little more; under 35 degrees off: 85%; worse: 70%, never a bail       // a landing on a downslope, along it, keeps all its speed
   F0(g).boost = Math.min(1, (F0(g).boost || 0) + comboValue(r.combo) * LAUNCH.boostPerPoint);       // landed tricks fill the boost
   { const e = g.en, tricked = Object.keys(r.combo.names).length > 0; if (tricked) for (let i = 0; i < e.max; i++) { if (!e.alive[i] || SMALL[e.kind[i]]) continue; const dx = e.x[i] - p.x, dz = e.z[i] - p.z; if (dx * dx + dz * dz < 9) { e.brace[i] = 0; e.root[i] = 0; damageEnemy(g, i, 60, { kx: dx, kz: dz, knock: 4 }); addTrick(g, r, 'Brace Break', 300); g.emit('bracebreak', e.x[i], e.z[i], 0); g.emit('knock', e.x[i], e.z[i], r.heading); } } }       // a trick landed on a big body breaks its brace and throws it
+  if (hop) { g.emit('land', p.x, p.z, -vy); return; }
+  // the bowl line (owner, 28 Nov: back and forth in a bowl pulling tricks while the horde comes): a clean landing back down a park wall, or anywhere in the park while a line is going, is one more link
+  if (r.vertPark || (r.chain > 0 && inBowl(g, p))) { const sig = r.combo.list.filter(n => !AUTO[n]).join('+'); r.vertPark = false; r.chain = (r.chain || 0) + 1; if (sig && sig !== r.chainSig) r.chainUp = (r.chainUp || 0) + 1; if (sig) r.chainSig = sig; else r.combo = newCombo();       /* an air with no trick of the rider's own keeps the line alive and pays nothing */ r.chainT = BOWL.lineT; g.emit('parkland', p.x, p.z, -vy); g.event('line', r.chain); } else endLine(g, r);
   bank(g, r); answerTrick(g, 'land', p.x, p.y, p.z); g.emit('land', p.x, p.z, -vy);
 }
 function manualTick(g, p, r, dt, cmd, jumpPress) {
@@ -320,6 +329,7 @@ function trySnap(g, p, r, cmd, down) {
   for (const s of rails) {
     const dx = s[3] - s[0], dz = s[5] - s[2], L2 = dx * dx + dz * dz; if (L2 < 0.25) continue; let t = ((p.x - s[0]) * dx + (p.z - s[2]) * dz) / L2; if (t < 0.02 || t > 0.98) continue;
     const qx = s[0] + dx * t, qz = s[2] + dz * t, qy = s[1] + (s[4] - s[1]) * t, d2 = (qx - p.x) * (qx - p.x) + (qz - p.z) * (qz - p.z), dy = p.y - qy;
+    if (s[6] === 'coping' && !cmd.grind && !cmd.use) { const hs0 = Math.sqrt(p.vx * p.vx + p.vz * p.vz), al = Math.abs(p.vx * dx + p.vz * dz) / Math.sqrt(L2); if (r.vert || al < 0.7 * hs0) continue; }       // a bowl's lip takes the card by itself only when it is travelling along the lip; dropping in, rolling out or coming down from a vert air crosses it (GRIND held always takes it)
     if (dy < (down ? -0.8 : 0.15) || dy > (down ? 2.4 : 1.4) || d2 >= bd || (!down && d2 > 2.6)) continue; bd = d2; best = { s, t, L: Math.sqrt(L2) };       // still rising: it takes the rail once the card is just over its top (jump near a rail and it grinds, no pixel aim)
   }
   if (!best) return false;
@@ -376,10 +386,12 @@ function kickerTick(g, p, r) {
   return false;
 }
 // a quarter pipe cut into a hill face: riding up the face (uphill, within 4 m of its line) into the carved lip sends the card vert, back down facing out
-function quarterTick(g, p, r) {
-  if (r.speed < 9) return false; const hx = sin(r.heading), hz = cos(r.heading);
-  for (const q of quartersNear(g, p.x, p.z, 6)) { const [x, y, z, ux, uz, w] = q, dx = p.x - x, dz = p.z - z, along = Math.abs(-dx * uz + dz * ux), into = dx * ux + dz * uz; if (along > w / 2 || into < -1.5 || into > 1.5 || hx * ux + hz * uz < 0.5) continue;
-    p.vy = Math.min(12, Math.max(7, r.speed * 0.6)); p.grounded = false; r.airT = 0; r.vert = true; r.vertKeep = r.speed; r.vertN = r.combo.n + 1; r.vertG = 1.5; r.heading += 3.141592653589793; r.speed *= 0.2; r.lastLandVy = 0; addTrick(g, r, 'Quarter', POINTS.vert); g.emit('ollie', 2, 0, 0); return true; }
+const inBowl = (g, p) => { const PK = g.map && g.map.world && g.map.world.parks, ps = PK && PK.surface(p.x, p.z); return !!ps && ps.kind !== 'skirt'; };       // any clean landing inside the bowl keeps an open bowl line going (a hip, a transfer, an ollie on the floor)
+const parkWall = (g, p) => { for (const q of quartersNear(g, p.x, p.z, 8)) if (q[6] === 'park') return true; return false; };       // inside a park bowl the wall is ridden to its lip (the lip line sends the card up), never popped half way
+function quarterTick(g, p, r, loose) {
+  if (r.speed < BOWL.vertFrom) return false; const hx = sin(r.heading), hz = cos(r.heading);
+  for (const q of quartersNear(g, p.x, p.z, 6)) { const [x, y, z, ux, uz, w] = q, dx = p.x - x, dz = p.z - z, along = Math.abs(-dx * uz + dz * ux), into = dx * ux + dz * uz; const park = q[6] === 'park'; if (along > w / 2 || into < (park ? (loose ? -2 : -0.4) : -1.5) || (loose && !park) || into > 1.5 || hx * ux + hz * uz < 0.5 || (!park && r.speed < 9)) continue;       // a carved quarter pipe needs 9 m/s; a park bowl's wall takes the card up from a slow roll (the bowl rule)
+    p.vy = park ? Math.min(13, Math.max(9, r.speed * 0.62)) : Math.min(12, Math.max(7, r.speed * 0.6)); p.grounded = false; r.airT = 0; r.vert = true; r.vertKeep = r.speed; r.vertN = r.combo.n + 1; r.vertG = 1.5; r.heading += 3.141592653589793; r.speed *= park ? 0.14 : 0.2; r.lastLandVy = 0; r.vertPark = park; if (park) r.rvy = 0; if (park) { const c = r.combo; c.pts += POINTS.lip; c.n++; c.list.push('Lip Air'); if (c.list.length > 6) c.list.shift(); r.comboT = CTRL.comboT; g.event('trick', 'Lip Air'); } else addTrick(g, r, 'Quarter', POINTS.vert);       /* a park wall's own lift: a few points and a line in the list, never a trick of its own (it does not multiply the combo) */ g.emit('ollie', 2, 0, 0); if (park) g.emit('lipair', p.x, p.z, r.vertKeep); return true; }
   return false;
 }
 function dismount(g, p, r) { if (g.opts && g.opts.card) { r.speed = Math.max(r.speed, LAUNCH.holdSpeed); return; }       // always on the card: a stop or a bail never takes the rider off

@@ -78,6 +78,17 @@ export function play(code, o) {
   if (cue.danger || o.danger) duck(4, 0.04, 0.6); if (o.duck) duck(o.duck, 0.05, 1.2);
   audio.costMs += performance.now() - t0; return true;
 }
+// a looping effect you steer while it plays (grinds): h.set(rate, gainDb, at) moves it, h.stop() fades it out. o: { gain dB, rate, pan, wet, bus }
+export function loopStart(code, o = {}) {
+  if (!audio.ctx || !audio.ok) return null; const L = audio.takes.get(code); if (!L || !L.length) return null; const ctx = audio.ctx;
+  const h = { rate: o.rate || 1, gain: o.gain || 0, dead: false, src: null, g: null,
+    set(rate, gainDb, at) { if (rate != null) this.rate = rate; if (gainDb != null) this.gain = gainDb; if (!this.src) return; const t = Math.max(ctx.currentTime, at || 0); this.src.playbackRate.setTargetAtTime(this.rate, t, 0.015); this.g.gain.setTargetAtTime(db(this.gain), t, 0.03); },
+    stop(fade = 0.08) { this.dead = true; if (!this.src) return; const t = ctx.currentTime; this.g.gain.setTargetAtTime(0, t, fade / 3); try { this.src.stop(t + fade * 2); } catch (e) { /* stopped */ } } };
+  load(L[0]).then(buf => { if (!buf || h.dead) return; const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = buf; src.loop = true; src.playbackRate.value = h.rate; g.gain.value = 0; g.gain.setTargetAtTime(db(h.gain), ctx.currentTime, 0.02);
+    src.connect(g); let tail = g; if (o.pan && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = o.pan; g.connect(p); tail = p; } tail.connect(audio.bus[o.bus || 'riding'] || audio.bus.sfx);
+    const s = ctx.createGain(); s.gain.value = o.wet ?? (audio.room ? audio.room.send : 0.15); tail.connect(s); s.connect(audio.verbIn); src.start(); h.src = src; h.g = g; });
+  return h;
+}
 // takes: never the same take twice in a row
 function pickTake(code, L) { if (L.length === 1) return L[0]; const prev = audio.lastTake && audio.lastTake[code]; let f; do { f = L[Math.floor(Math.random() * L.length)]; } while (f === prev); (audio.lastTake || (audio.lastTake = {}))[code] = f; return f; }
 function duck(dB, a, r) { const g = audio.duck.gain, n = audio.ctx.currentTime; g.cancelScheduledValues(n); g.setTargetAtTime(db(-dB), n, a / 3); g.setTargetAtTime(1, n + 0.3, r / 3); }
@@ -92,10 +103,10 @@ export function musicPlan(st) {
   audio.musicKey = P.key || null; audio.musicCtx = C;
   const now = audio.ctx.currentTime, M = audio.music;
   if (!M || M.set !== P.set) { if (audio.musicWant !== P.set) { audio.musicWant = P.set; startSet(P); } return; }
-  while (now >= M.barAt - 0.06) { const at = Math.max(now, M.barAt), bar = 240 / M.bpm / P.rate;       // the bar line: this bar's targets, and the tempo for the bar that starts here
+  while (now >= M.barAt - 0.06) { const at = Math.max(now, M.barAt), bar = 240 / M.bpm / M.rate;       // the bar line: this bar's targets, and the tempo for the bar that starts here
     for (const f of P.files) { const L = M.layers[f.file]; if (!L || L.want === f.gain) continue; L.g.gain.setTargetAtTime(f.gain, at, bar * (f.gain > L.want ? 0.3 : 0.6)); L.want = f.gain; }
-    if (P.rate !== M.rate) { for (const k in M.layers) M.layers[k].s.playbackRate.setValueAtTime(P.rate, at); M.rate = P.rate; }
-    M.lastBar = M.barAt; M.barAt += bar; }
+    if (P.rate !== M.rate && M.bars % 4 === 0) { for (const k in M.layers) M.layers[k].s.playbackRate.setValueAtTime(P.rate, at); M.rate = P.rate; }       // a key change up (or back) only on a 4-bar phrase line
+    M.lastBar = M.barAt; M.barAt += 240 / M.bpm / M.rate; M.bars = (M.bars || 0) + 1; }
 }
 // a one-shot of the music (gear up, gear drop, Fusion, an elite, victory, defeat, the descent): the module says which file and when, so the hit lands on the band's beat or bar
 const STUNG = {};
@@ -109,7 +120,7 @@ export async function musicSting(event, arg) {
 async function startSet(P) {
   const files = P.files.filter(f => !f.ambience), bufs = await Promise.all(files.map(f => load(f.file))); if (audio.musicWant !== P.set) return;
   if (!bufs.some(Boolean)) { BAD_SETS.add(P.set); audio.musicWant = null; return; }
-  const old = audio.music, now = audio.ctx.currentTime, at = old && old.barAt - now < 4 ? Math.max(now + 0.05, old.barAt) : now + 0.1, M = { key: P.set, set: P.set, layers: {}, bpm: P.bpm, rate: P.rate, t0: at, lastBar: at, barAt: at + 240 / P.bpm / P.rate };
+  const old = audio.music, now = audio.ctx.currentTime, at = old && old.barAt - now < 4 ? Math.max(now + 0.05, old.barAt) : now + 0.1, M = { key: P.set, set: P.set, layers: {}, bpm: P.bpm, rate: P.rate, t0: at, lastBar: at, barAt: at + 240 / P.bpm / P.rate, bars: 1 };
   files.forEach((f, i) => { const b = bufs[i]; if (!b) return; const s = audio.ctx.createBufferSource(), g = audio.ctx.createGain(); s.buffer = b; s.loop = true; s.playbackRate.value = P.rate; g.gain.value = 0; g.gain.setTargetAtTime(f.gain, at, 0.4); s.connect(g); g.connect(audio.bus.music); s.start(at); M.layers[f.file] = { s, g, want: f.gain }; });
   if (old) { const out = 2 * 240 / old.bpm / old.rate; for (const k in old.layers) { const L = old.layers[k]; L.g.gain.setTargetAtTime(0, at, out / 3); try { L.s.stop(at + out * 1.5); } catch (e) { /* stopped */ } } }
   audio.music = M;

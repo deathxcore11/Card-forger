@@ -4,6 +4,7 @@
 // Everything placed lives in 256 m cells (one pocket of things to do, mesas and ruin blocks, sometimes a boss ring), and a landmark (tall mesa, spire, giant half-sunk card) in each 1100 m cell so a place can be seen from far off.
 // The sim reads the heights as 1 m cells (fillSim, in 64 m chunks), the view as the plain ground without the box of a mesa (viewH): the same split the first open desert made.
 import { vnoise, duneH, blockProf as prof, qOf, bankOf, reachOf, block, sstep, rngOf, cosA, sinA, cbrt, MAX_DROP } from '../open/terrain.js';
+import { makeParks } from './parks.js';
 const TAU = 6.283185307179586;
 // a boon shrine's riding course (plan section 10), pure from its place: a Ring Shrine has a stone ring rail round the altar (16 pieces at 6.2 m), a Gate Shrine a line of five arches leading in
 export function shrineCourse(x, z) { const k = ((Math.floor(x * 7 + z * 13) % 1000) + 1000) % 1000, kind = ['ring', 'gate', 'bowl', 'spire', 'pipe'][k % 5], a = k / 1000 * 6.283185307179586, ux = cosA(a), uz = sinA(a), ring = [], arches = [], marks = [];
@@ -36,6 +37,12 @@ export function makeWorld(seedLo, stageIndex, opts) {
   const W = { seed, wind, stage: stageIndex, regionNames: REGION, extra: [] };
   if (opts && opts.gym) W.gym = { x: 0, z: 0, r: 110, edge: 150 };
   W.landform = (opts && opts.landform) || 'dunes';       // the map theme's landform style (src/data/themes.js): dunes, terraces, ... (themes-v1)       // the ride gym (?gym=1): a flat 200 m arena round (0, 0) with set pieces, see gymH and the gym dressing
+  // park rooms (src/gen/world/parks.js): the desert first; the other maps get theirs with their own pieces. A park keeps clear of the landmarks and the great drops, and gives way to the kill bowl.
+  let noParks = 0;       // while a landmark is being set the ground is read without parks, so landmarks never depend on parks (parks depend on landmarks)
+  const parks = W.landform === 'dunes' && !W.gym && !(opts && opts.parks === false) ? makeParks({ seed, Q, EDGE, hsh, sq, r4, pre: (x, z) => baseH2(x, z),
+    blocked: (x, z, r) => lmNear(x - r, z - r, x + r, z + r).length > 0 || W.drops.some(d => dist(d.x, d.z, x, z) < 160 + r),
+    dead: P => !!W.killBowl && dist(P.x, P.z, W.killBowl.x, W.killBowl.z) < W.killBowl.out + P.R + 6 }) : null;
+  W.parks = parks;
   // great drops (plan section 9): two per map, 450 to 800 m from the middle where the start is, from the seed alone. Each: a long approach rising to a 10 to 14 m shelf, a 45% cliff, then a long landing slope down to the land
   W.drops = []; { const dr = rngOf(seed ^ 0xD80B); for (let k = 0; k < 2; k++) { const a = dr() * TAU, r = 450 + dr() * 350, H = 10 + dr() * 4, e = a + (dr() - 0.5) * 0.8; W.drops.push({ x: cosA(a) * r, z: sinA(a) * r, c: cosA(e), s: sinA(e), H, w: 34 + dr() * 14 }); } }
   // the drop's land is its own: inside its footprint the dunes are smoothed to the level at its foot, so the shelf, the cliff and the landing slope are what you ride
@@ -150,11 +157,11 @@ export function makeWorld(seedLo, stageIndex, opts) {
   function bowlH(x, z, h) { const B = W.killBowl; if (!B) return h; const dx = x - B.x, dz = z - B.z, d2 = dx * dx + dz * dz; if (d2 > B.out * B.out) return h; const d = sq(d2), hf = B.h0 === undefined ? (B.h0 = baseH1(B.x, B.z) - 3) : B.h0;
     if (d <= B.floor) return hf; const rim = hf + B.bank * sstep(B.floor, B.r, d); return d <= B.r ? rim : rim * (1 - sstep(B.r, B.out, d)) + h * sstep(B.r, B.out, d); }
   // a climb: three square plateaus stepping up (2.5, 4.5 and 6.5 m, sheer sides) with a chest on the top one: a spot to reach by ollies and wall rides
-  function climbOf(qx, qz) { if (!W.spawn) return null; const k = hsh(seed, qx, qz, 0xC11B); if (k % 3 !== 0) return null; const r = rngOf(k), x = qx * Q + 50 + r() * (Q - 100), z = qz * Q + 50 + r() * (Q - 100); if (dist(x, z, W.spawn.x, W.spawn.z) < 340) return null; return { x: r2(x), z: r2(z) }; }       // (none near the start: the start, the ride school and the wonder line keep their ground)
+  function climbOf(qx, qz) { if (!W.spawn) return null; const k = hsh(seed, qx, qz, 0xC11B); if (k % 3 !== 0) return null; const r = rngOf(k), x = qx * Q + 50 + r() * (Q - 100), z = qz * Q + 50 + r() * (Q - 100); if (dist(x, z, W.spawn.x, W.spawn.z) < 340) return null; if (parks && parks.near(x, z, 26).length) return null; return { x: r2(x), z: r2(z) }; }       // (none near the start: the start, the ride school and the wonder line keep their ground)
   const CLIMB = [[0, 0, 2.5], [10, 4, 4.5], [5, 14, 6.5]];
   function climbH(x, z, h) { if (W.gym) return h; const c = climbOf(Math.floor(x / Q), Math.floor(z / Q)); if (!c) return h; let up = 0; for (const [ox, oz, hh] of CLIMB) if (Math.abs(x - c.x - ox) <= 4 && Math.abs(z - c.z - oz) <= 4) up = Math.max(up, hh); return up ? Math.max(h, (c.h0 === undefined ? (c.h0 = baseH1(c.x, c.z)) : c.h0) + up) : h; }
   W.climbOf = climbOf;       // (a climb's chest is a pocket marked climb: reached by ollies and wall rides, not on foot)
-  function baseH(x, z) { const h = climbH(x, z, bowlH(x, z, baseH2(x, z))); return h; }
+  function baseH(x, z) { const g0 = baseH2(x, z); return climbH(x, z, bowlH(x, z, parks && !noParks ? parks.h(x, z, g0) : g0)); }
   function baseH2(x, z) { const h = baseH1(x, z); if (!W.gym) return h; const G = W.gym, u = x - G.x, v = z - G.z, d = sq(u * u + v * v); if (d >= G.edge) return h; const h0 = G.h0 === undefined ? (G.h0 = baseH1(G.x, G.z)) : G.h0, k = sstep(G.r, G.edge, d); return gymH(u, v, h0) * (1 - k) + h * k; }
   // a map's landform over the shared ground (themes-v1): terraces are 5 m steps, flat treads ending in a steep 5 m drop (a launch going down, a wall to ride going up)
   // a map's own land (themes-v1 seed rules): the shared dunes are damped by k and the map's shape is laid over a level 11 m base. Water maps carry a water level; their bed lies 35 cm under it, so the card skims the surface.
@@ -183,8 +190,11 @@ export function makeWorld(seedLo, stageIndex, opts) {
   function base0(x, z) { const n = near2(x, z), t = sstep(-320, 320, n.db - n.da); let h = regH(n.A, x, z) * t; if (t < 0.999) h += regH(n.B, x, z) * (1 - t); return soft0(h + 11 + 5 * vnoise(seed ^ 0x31, x / 2600, z / 2600) + mount(x, z) - 8 * startValleyQ(x, z) + roll(x, z)); }
   // the colour a region gives the sand (view only): [colour, strength] per type, blended across the same 640 m band as the heights
   const TINT = [[0xf3c978, 0], [0xd88a4a, 0.6], [0xf4f0e4, 0.9], [0xb8582c, 0.75], [0xdcc890, 0.6], [0x8c8462, 0.6], [0x7a5236, 0.6]], mixh = (a, b, t) => { const m = sh => Math.round(((a >> sh) & 255) * (1 - t) + ((b >> sh) & 255) * t); return (m(16) << 16) | (m(8) << 8) | m(0); };
-  W.tintAt = (x, z) => { const n = near2(x, z), t = sstep(-320, 320, n.db - n.da), A = TINT[n.A.type], B = TINT[n.B.type], c = mixh(B[0], A[0], t), k = B[1] * (1 - t) + A[1] * t, vq = Math.max(n.A.type === 0 ? valleyQ(n.A.P, x, z) * t : 0, startValleyQ(x, z)); if (W.drops) for (const d of W.drops) { const dx = x - d.x, dz = z - d.z; if (dx * dx + dz * dz > 120 * 120) continue; const aa = dx * d.c + dz * d.s, bb = Math.abs(-dx * d.s + dz * d.c); if (aa > -92 && aa < 1.5 && bb < d.w - 2) { const stripe = ((aa % 10) + 10) % 10 < 3.5 ? 1 : 0, edge = aa > -6 ? 1 : 0; return { c: edge ? 0x6a3416 : stripe ? 0x8a4420 : 0xb0602c, k: 0.9 }; } if (aa >= 1.5 && aa < 40 && bb < d.w - 2) return { c: aa < 4 ? 0x5a2c12 : 0xc07838, k: aa < 4 ? 0.95 : 0.7 * (1 - (aa - 4) / 36) + 0.2 }; }       // a great drop's ramp is carved dark stone with a band every 9 m, darkest at the lip: it reads as a launch from 100 m
+  const tint0 = (x, z) => { const n = near2(x, z), t = sstep(-320, 320, n.db - n.da), A = TINT[n.A.type], B = TINT[n.B.type], c = mixh(B[0], A[0], t), k = B[1] * (1 - t) + A[1] * t, vq = Math.max(n.A.type === 0 ? valleyQ(n.A.P, x, z) * t : 0, startValleyQ(x, z)); if (W.drops) for (const d of W.drops) { const dx = x - d.x, dz = z - d.z; if (dx * dx + dz * dz > 120 * 120) continue; const aa = dx * d.c + dz * d.s, bb = Math.abs(-dx * d.s + dz * d.c); if (aa > -92 && aa < 1.5 && bb < d.w - 2) { const stripe = ((aa % 10) + 10) % 10 < 3.5 ? 1 : 0, edge = aa > -6 ? 1 : 0; return { c: edge ? 0x6a3416 : stripe ? 0x8a4420 : 0xb0602c, k: 0.9 }; } if (aa >= 1.5 && aa < 40 && bb < d.w - 2) return { c: aa < 4 ? 0x5a2c12 : 0xc07838, k: aa < 4 ? 0.95 : 0.7 * (1 - (aa - 4) / 36) + 0.2 }; }       // a great drop's ramp is carved dark stone with a band every 9 m, darkest at the lip: it reads as a launch from 100 m
     return vq > 0.02 ? { c: mixh(c, 0xc87436, Math.min(1, vq * 1.1)), k: k + (0.55 - k) * Math.min(1, vq * 1.2) } : { c, k }; };       // a wave valley's floor is a warmer, darker sand: the line to ride reads at once
+  // a park's ground is worked stone: a pale floor, a darker wall, a dark band under the grind lip, a paved deck that fades into the sand
+  const PTINT = { floor: 0xcfae7e, wall: 0xa67c52, lip: 0x64432a, deck: 0xdcc296 };
+  W.tintAt = (x, z) => { const ps = parks && parks.surface(x, z); if (!ps) return tint0(x, z); if (ps.kind !== 'skirt') return { c: PTINT[ps.kind], k: 0.92 }; const b = tint0(x, z); return { c: mixh(b.c, PTINT.deck, ps.k), k: b.k + (0.92 - b.k) * ps.k }; };
   W.baseH = baseH; W.regionAt = (x, z) => near2(x, z).A; W.mount = mount; W.edgeQ = edgeQ; W.rangeH = rangeH;
   // names: every region and every landmark has its own, seeded, in our own words (shown when you arrive)
   const RNAMES = [['the Amber Sea', 'the Whispering Dunes', 'the Sea of Cinders', 'the Long Drift', 'the Gilded Swells', 'the Tallow Dunes', 'the Slow Waves'], ['the Anvil Mesas', 'the Red Tables', 'the Broken Altars', 'the Stacks', 'the Kiln Mesas', 'the Hearth Tables'],
@@ -204,19 +214,22 @@ export function makeWorld(seedLo, stageIndex, opts) {
   const lms = new Map();
   function landmark(lx, lz) {
     const k = (lx + 64) * 256 + (lz + 64); if (lms.has(k)) return lms.get(k); if (W.landform !== 'dunes') { lms.set(k, null); return null; }       // mesas and spires are the desert's landmarks; other maps are marked by their own structures
-    const rn = rngOf(hsh(seed, lx, lz, 0x1A4D)), kind = (rn() * 2) | 0; let best = null, bd = 1e9;       // (the giant flat card is gone: it read as a blank wall) let best = null, bd = 1e9;
+    noParks++; const rn = rngOf(hsh(seed, lx, lz, 0x1A4D)), kind = (rn() * 2) | 0; let best = null, bd = 1e9;       // (the giant flat card is gone: it read as a blank wall) let best = null, bd = 1e9;
     for (let t = 0; t < 24; t++) {
       const x = (lx + 0.12 + 0.76 * rn()) * LC, z = (lz + 0.12 + 0.76 * rn()) * LC; if (r4(x, z) > EDGE - 500) continue;
       const b = kind === 0 ? block(rn, x, z, 26 + rn() * 14, 22 + rn() * 12, 34 + rn() * 20, 5, rn() < 0.5 ? 2 : 1) : kind === 1 ? block(rn, x, z, 7 + rn() * 3, 7 + rn() * 3, 55 + rn() * 25, 3.4, rn() < 0.5 ? 2 : 1) : block(rn, x, z, 30 + rn() * 10, 3.5, 36 + rn() * 14, 3, rn() < 0.5 ? 2 : 1);
       const d = drop(b); if (d < bd) { bd = d; best = b; } if (d <= 3) break;
     }
     if (best) { setT(best); best.landmark = true; best.kind = kind; }
-    lms.set(k, best); return best;
+    noParks--; lms.set(k, best); return best;
   }
   W.landmark = landmark;
   // ---- cells
   const cells = new Map();
-  function cell(qx, qz) { const C = cell0(qx, qz); if (W.killBowl && !C.bowlDone) { C.bowlDone = true; const B = W.killBowl, out = (x, z, r) => dist(x, z, B.x, B.z) > B.out + 10 + (r || 0); C.blocks = C.blocks.filter(b => out(b.cx, b.cz, reachOf(b))); C.pockets = C.pockets.filter(q => out(q.x, q.z)); C.extras = C.extras.filter(q => out(q.x, q.z)); if (C.ring && !out(C.ring.x, C.ring.z)) C.ring = null; }
+  function cell(qx, qz) { const C = cell0(qx, qz);
+    if (parks && C.parkN !== parks.forced.length + (W.killBowl ? 100 : 1)) { C.parkN = parks.forced.length + (W.killBowl ? 100 : 1);       // a park's ground is its own: nothing else placed in the cell stands on it (checked again when the start park or the kill bowl arrives)
+      for (const P of parks.inRect(C.x0, C.z0, C.x0 + Q, C.z0 + Q)) { const out = (x, z, r) => dist(x, z, P.x, P.z) > P.R + (r || 0); C.blocks = C.blocks.filter(b => b.landmark || out(b.cx, b.cz, reachOf(b) + 6)); C.pockets = C.pockets.filter(q => out(q.x, q.z, 4)); C.extras = C.extras.filter(q => out(q.x, q.z, 4)); C.pads = C.pads.filter(q => out(q.x, q.z, q.rOut)); if (C.ring && !out(C.ring.x, C.ring.z, 20)) C.ring = null; if (C.pocket && !C.pockets.includes(C.pocket)) C.pocket = null; } }
+    if (W.killBowl && !C.bowlDone) { C.bowlDone = true; const B = W.killBowl, out = (x, z, r) => dist(x, z, B.x, B.z) > B.out + 10 + (r || 0); C.blocks = C.blocks.filter(b => out(b.cx, b.cz, reachOf(b))); C.pockets = C.pockets.filter(q => out(q.x, q.z)); C.extras = C.extras.filter(q => out(q.x, q.z)); if (C.ring && !out(C.ring.x, C.ring.z)) C.ring = null; }
     if (!C.climbDone) { C.climbDone = true; const c = climbOf(qx, qz); if (c && (!W.killBowl || dist(c.x, c.z, W.killBowl.x, W.killBowl.z) > W.killBowl.out + 20)) { C.blocks = C.blocks.filter(b => dist(b.cx, b.cz, c.x + 5, c.z + 7) > reachOf(b) + 14); C.pockets.push({ type: 'cchest', x: c.x + 5, z: c.z + 14, climb: true }); } } if (W.gym && !C.gymDone) { C.gymDone = true; const G = W.gym, out = (x, z, r) => dist(x, z, G.x, G.z) > G.edge + 20 + (r || 0); C.blocks = C.blocks.filter(b => out(b.cx, b.cz, reachOf(b))); C.pockets = C.pockets.filter(q => out(q.x, q.z)); C.extras = C.extras.filter(q => out(q.x, q.z)); if (C.ring && !out(C.ring.x, C.ring.z)) C.ring = null; } return C; }
   function cell0(qx, qz) {
     const key = (qx + 128) * 512 + (qz + 128); let C = cells.get(key); if (C) return C;
@@ -224,7 +237,8 @@ export function makeWorld(seedLo, stageIndex, opts) {
     if (r4(cxm, czm) > EDGE - 300) return C;
     C.type = near2(cxm, czm).A.type; const rn = rngOf(hsh(seed, qx, qz, 0xCE11)), T = C.type, fixed = [];
     for (let j = Math.floor(z0 / LC) - 1; j <= Math.floor((z0 + Q) / LC) + 1; j++) for (let i = Math.floor(x0 / LC) - 1; i <= Math.floor((x0 + Q) / LC) + 1; i++) { const b = landmark(i, j); if (b && b.cx >= x0 && b.cx < x0 + Q && b.cz >= z0 && b.cz < z0 + Q) { C.blocks.push(b); fixed.push(b); } else if (b) fixed.push(b); }
-    const clear = (x, z, d) => fixed.every(b => dist(b.cx, b.cz, x, z) >= reachOf(b) + d) && C.blocks.every(b => dist(b.cx, b.cz, x, z) >= reachOf(b) + d);
+    const PK = parks ? parks.roomOf(qx, qz) : null;       // this cell's park room, if the seed dealt it one: pockets, rings and blocks are laid round it
+    const clear = (x, z, d) => (!PK || dist(x, z, PK.x, PK.z) >= PK.R + d) && fixed.every(b => dist(b.cx, b.cz, x, z) >= reachOf(b) + d) && C.blocks.every(b => dist(b.cx, b.cz, x, z) >= reachOf(b) + d);
     // the pocket: one thing to do near the middle of the cell, on the flattest of ten tries, so the next one is never more than about 40 s away
     let best = null, bs = 1e9; for (let t = 0; t < 10; t++) { const x = cxm + (rn() - 0.5) * 140, z = czm + (rn() - 0.5) * 140; if (!clear(x, z, 26)) continue; const s = spread(x, z, 6) + 1.6 * (1 - W.valleyAt(x, z)); if (s < bs) { bs = s; best = [x, z]; } }       // the flattest try, and a valley floor first: following a valley finds things
     if (best) {
@@ -246,7 +260,7 @@ export function makeWorld(seedLo, stageIndex, opts) {
       const [lo, hi, pr] = COUNTS[T][kind]; let n = rn() < pr ? lo + ((rn() * (hi - lo + 1)) | 0) : (lo > 0 ? lo : 0); if (kind === 2 && T === 4) n = lo + ((rn() * (hi - lo + 1)) | 0); if (W.landform !== 'dunes') n = 0;       // mesas, walls and ruin blocks are the desert's; other maps have their own structures
       for (let t = 0; t < 60 && n > 0; t++) {
         const probe = mk(rn, kind, 0, 0), m = reachOf(probe) + 4; if (m * 2 > Q - 30) continue;
-        const x = x0 + m + rn() * (Q - 2 * m), z = z0 + m + rn() * (Q - 2 * m); if (C.pockets.some(q => dist(x, z, q.x, q.z) < reachOf(probe) + 14)) continue; if (C.ring && dist(x, z, C.ring.x, C.ring.z) < reachOf(probe) + 30) continue;
+        const x = x0 + m + rn() * (Q - 2 * m), z = z0 + m + rn() * (Q - 2 * m); if (C.pockets.some(q => dist(x, z, q.x, q.z) < reachOf(probe) + 14)) continue; if (PK && dist(x, z, PK.x, PK.z) < PK.R + reachOf(probe) + 8) continue; if (C.ring && dist(x, z, C.ring.x, C.ring.z) < reachOf(probe) + 30) continue;
         const gap = kind === 2 ? 40 : 55; if (placed.some(p => dist(p.cx, p.cz, x, z) < gap + Math.max(p.rx, p.rz))) continue;
         const b = block(rn, x, z, probe.rx, probe.rz, probe.h, probe.cw, probe.tone); b.door = probe.door; if (drop(b) > MAX_DROP) continue; setT(b); C.blocks.push(b); placed.push(b); n--;
       }
@@ -303,8 +317,10 @@ export function makeWorld(seedLo, stageIndex, opts) {
   const dcache = new Map();
   W.dressCell = (qx, qz) => {
     const key = (qx + 128) * 512 + (qz + 128); let D = dcache.get(key); if (D) return D;
-    D = { cacti: [], dead: [], logs: [], pots: [], heads: [], stalls: [], solid: [], cards: [], cracks: [], seals: [], rings: [], arches: [], pipes: [], spires: [], lips: [], rspires: [], bones: [], kickers: [], ledges: [], poles: [], parkPots: [], grooves: [], rollLogs: [], quarters: [] }; dcache.set(key, D); const C = cell(qx, qz); if (!C.type && r4(C.x0 + Q / 2, C.z0 + Q / 2) > EDGE - 300) return D;
+    D = { cacti: [], dead: [], logs: [], pots: [], heads: [], stalls: [], solid: [], cards: [], cracks: [], seals: [], rings: [], arches: [], pipes: [], spires: [], lips: [], rspires: [], bones: [], kickers: [], ledges: [], poles: [], parkPots: [], grooves: [], rollLogs: [], quarters: [], coping: [], pquarters: [], parkRooms: [] }; dcache.set(key, D); const C = cell(qx, qz); if (!C.type && r4(C.x0 + Q / 2, C.z0 + Q / 2) > EDGE - 300) return D;
     const rn = rngOf(hsh(seed, qx, qz, 0xD7E55)), T = C.type, F = W.gather(C.x0, C.z0, C.x0 + Q, C.z0 + Q, 40), keep = [];
+    if (parks) for (const P of parks.inRect(C.x0 - 80, C.z0 - 80, C.x0 + Q + 80, C.z0 + Q + 80)) { keep.push([P.x, P.z, P.R - 5]); const PC = parks.pieces(P), mine = q => Math.floor(q[0] / Q) === qx && Math.floor(q[2] / Q) === qz;       // a park room: nothing is dressed onto it, and its grind lip and vert lines join this cell's pieces
+      for (const q of PC.coping) if (mine(q)) D.coping.push(q); for (const q of PC.quarters) if (mine(q)) D.pquarters.push(q); if (Math.floor(P.x / Q) === qx && Math.floor(P.z / Q) === qz) D.parkRooms.push({ id: P.id, type: P.type, tier: P.tier, kind: P.kind, x: P.x, z: P.z, y: r2(P.hc), R0: r2(P.R0), D: r2(P.D), doors: PC.doors.map(d => [r2(d.x), r2(d.z), r2(d.ux), r2(d.uz)]) }); }
     for (const q of C.pockets) keep.push([q.x, q.z, q.type === 'broker' ? 12 : 7]); if (C.ring) keep.push([C.ring.x, C.ring.z, 18]); for (const e of C.extras) keep.push([e.x, e.z, 5]); for (const p of W.extra) keep.push([p.x, p.z, Math.max(p.rOut, 10)]);
     const wb = W.wonder ? W.wonder.beams.filter(s => Math.floor((s[0] + s[2]) / 2 / Q) === qx && Math.floor((s[1] + s[3]) / 2 / Q) === qz) : [], ws = W.wonder ? W.wonder.seals.filter(s => Math.floor(s[0] / Q) === qx && Math.floor(s[1] / Q) === qz) : [];
     if (W.wonder) { for (const s of W.wonder.beams) for (let k = 0; k <= 4; k++) keep.push([s[0] + (s[2] - s[0]) * k / 4, s[1] + (s[3] - s[1]) * k / 4, 2.5]); for (const s of W.wonder.seals) keep.push([s[0], s[1], 2]); }
@@ -314,7 +330,7 @@ export function makeWorld(seedLo, stageIndex, opts) {
     const mul = { cactus: [0.12, 0.8, 0.05, 0.9, 0.5, 0.2, 0.4][T], dead: [0.05, 0.5, 0.15, 0.4, 0.6, 7.0, 0.3][T], logs: [0.6, 0.8, 0.25, 0.7, 1.6, 1.2, 0.5][T] };       // region faces: the dune sea stands empty but for beams, the dead forest is the most crowded with trunks
     const free = (x, z, pad) => { for (const k of keep) { const r = k[2] + (pad || 0); if ((x - k[0]) * (x - k[0]) + (z - k[1]) * (z - k[1]) < r * r) return false; } for (const b of F.blocks) if (dist(b.cx, b.cz, x, z) < reachOf(b) + 1 + (pad || 0)) return false; return true; };
     const gy = (x, z) => viewOver(x, z, baseH(x, z), F), slp = (x, z) => { const e = 1.2; return sq(((gy(x + e, z) - gy(x - e, z)) ** 2 + (gy(x, z + e) - gy(x, z - e)) ** 2) / (4 * e * e)); };
-    for (const s of W.landSites(3, C.x0, C.z0, C.x0 + Q - 0.01, C.z0 + Q - 0.01)) if (Math.floor(s.x / Q) === qx && Math.floor(s.z / Q) === qz && spread(s.x, s.z, 6) < 1.6 && (!W.spawn || dist(s.x, s.z, W.spawn.x, W.spawn.z) > 150)) { D.pipes.push([r2(s.x), r2(gy(s.x, s.z)), r2(s.z), r2(s.ux), r2(s.uz), r2(s.R)]); }
+    for (const s of W.landSites(3, C.x0, C.z0, C.x0 + Q - 0.01, C.z0 + Q - 0.01)) if (Math.floor(s.x / Q) === qx && Math.floor(s.z / Q) === qz && spread(s.x, s.z, 6) < 1.6 && (!W.spawn || dist(s.x, s.z, W.spawn.x, W.spawn.z) > 150) && !(parks && parks.near(s.x, s.z, 12).length)) { D.pipes.push([r2(s.x), r2(gy(s.x, s.z)), r2(s.z), r2(s.ux), r2(s.uz), r2(s.R)]); }
     for (const d of W.drops) if (Math.floor(d.x / Q) === qx && Math.floor(d.z / Q) === qz) { const px = -d.s, pz = d.c, w = d.w - 3, ax = d.x + px * w, az = d.z + pz * w, bx = d.x - px * w, bz = d.z - pz * w; D.lips.push([r2(ax), r2(gy(ax, az)), r2(az), r2(bx), r2(gy(bx, bz)), r2(bz), r2(d.c), r2(d.s)]); }
     for (const cs of courses) { for (const m of cs.marks) D.seals.push([r2(m[0]), r2(gy(m[0], m[1])), r2(m[1]), -2]); if (cs.spire) { D.spires.push([r2(cs.spire.x), r2(gy(cs.spire.x, cs.spire.z)), r2(cs.spire.z), cs.spire.h, cs.spire.top]); D.solid.push([r2(cs.spire.x), r2(gy(cs.spire.x, cs.spire.z)), r2(cs.spire.z), 0.32, cs.spire.top]); } if (cs.pipe) D.pipes.push([r2(cs.pipe.x), r2(gy(cs.pipe.x, cs.pipe.z)), r2(cs.pipe.z), r2(cs.pipe.ux), r2(cs.pipe.uz), cs.pipe.R]);
       if (cs.ring.length) D.rings.push(cs.ring.map(q => [r2(q[0]), r2(gy(q[0], q[1]) + 0.9), r2(q[1])])); for (const a of cs.arches) { const px = -a.uz * 2.1, pz = a.ux * 2.1; D.arches.push([r2(a.x), r2(gy(a.x, a.z)), r2(a.z), r2(a.ux), r2(a.uz)]); for (const s of [1, -1]) D.solid.push([r2(a.x + px * s), r2(gy(a.x + px * s, a.z + pz * s)), r2(a.z + pz * s), 0.45, 3.6]); } }
@@ -408,7 +424,7 @@ export function makeWorld(seedLo, stageIndex, opts) {
   };
   W.cellOf = (x, z) => cell(Math.floor(x / Q), Math.floor(z / Q));
   // ---- the start: on a slope with a wide view, a pad under the feet, a free chest beside it, the first mesa or landmark in front
-  const gather9 = (x, z) => { const o = { blocks: [], pockets: [], rings: [] }; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { const C = cell(Math.floor(x / Q) + i, Math.floor(z / Q) + j); for (const b of C.blocks) o.blocks.push(b); for (const q of C.pockets) o.pockets.push(q); if (C.ring) o.rings.push(C.ring); for (const e of C.extras) o.pockets.push(e); } return o; };
+  const gather9 = (x, z) => { const o = { blocks: [], pockets: [], rings: [] }; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { const C = cell(Math.floor(x / Q) + i, Math.floor(z / Q) + j); for (const b of C.blocks) o.blocks.push(b); for (const q of C.pockets) o.pockets.push(q); if (C.ring) o.rings.push(C.ring); for (const e of C.extras) o.pockets.push(e); } if (parks) for (const P of parks.inRect(x - 640, z - 640, x + 640, z + 640)) for (const k of parks.keeps(P)) { o.rings.push(k); o.pockets.push(k); } return o; };
   W.gather9 = gather9;
   const relief = (x, z, r) => { let lo = 1e9, hi = -1e9; for (const f of [r, r * 0.6]) for (let a = 0; a < 12; a++) { const t = a * TAU / 12, h = baseH(x + cosA(t) * f, z + sinA(t) * f); if (h < lo) lo = h; if (h > hi) hi = h; } return hi - lo; };
   const rs = rngOf(seed ^ 0x5EED5);
@@ -446,6 +462,12 @@ export function makeWorld(seedLo, stageIndex, opts) {
       while (best.length < 8 && beams.length < 8 && d + 9 < Math.min(lim, 260)) { const ax = sp[0] + fx * d, az = sp[1] + fz * d, bx = ax + fx * 9, bz = az + fz * 9, o = gather9((ax + bx) / 2, (az + bz) / 2); if (spread((ax + bx) / 2, (az + bz) / 2, 4) > 2.2 || o.blocks.some(b => dist(b.cx, b.cz, (ax + bx) / 2, (az + bz) / 2) < reachOf(b) + 6) || o.pockets.some(p => dist(p.x, p.z, (ax + bx) / 2, (az + bz) / 2) < 10)) { d += 3; continue; } if (d - last > 22 && beams.length) { if (beams.length > best.length) best = beams; beams = []; } beams.push([ax, az, bx, bz]); last = d; d += 13; }
       if (best.length > beams.length) beams = best;       // the longest run of beams with no gap wider than an ollie (about 10 m)
       if (beams.length >= 5) { const seals = []; for (let s = 0; s < 5; s++) { const b = beams[s], side = (s % 2 ? 1 : -1) * 2.0, cx = (b[0] + b[2]) / 2 - fz * side, cz = (b[1] + b[3]) / 2 + fx * side; seals.push([cx, cz]); } W.wonder = { beams, seals, yaw: r2(yw) }; } } }
+  // the start park (owner, 28 Nov): a bowl room in sight of the start, so the first minute shows what a park is. Not laid when the seed already dealt a park within 260 m.
+  if (parks && !parks.near(sp[0], sp[1], 260).length) { const S = parks.shapeFor('easy', 1), KB = W.killBowl; let best = null, bs = 1e9;
+    for (let k = 0; k < 16; k++) for (const d of [120, 140, 105, 160, 180, 200]) { const da = k * TAU / 16, a = W.startYaw + da, x = sp[0] - sinA(a) * d, z = sp[1] - cosA(a) * d; if (r4(x, z) > EDGE - 500 || startValleyQ(x, z) > 0.05) continue; const o = gather9(x, z);
+      if (o.blocks.some(b => dist(b.cx, b.cz, x, z) < reachOf(b) + S.R + 4) || W.extra.some(q => dist(q.x, q.z, x, z) < S.R + q.rOut) || (KB && dist(KB.x, KB.z, x, z) < KB.out + S.R + 10) || W.drops.some(q => dist(q.x, q.z, x, z) < 160 + S.R) || (W.wonder && W.wonder.beams.some(q => dist(q[0], q[1], x, z) < S.R + 4 || dist(q[2], q[3], x, z) < S.R + 4))) continue;
+      const rough = parks.roughAt(x, z, S.R0 + S.deck); if (rough >= 9) continue; const score = rough + d * 0.02 + (cosA(da) < -0.3 ? 3 : 0); if (score < bs) { bs = score; best = [x, z]; } }       // the calmest spot, nearer first, and not behind the start view if a spot ahead or beside will do
+    if (best) { parks.force(best[0], best[1], (hsh(seed, 1, 2, 0x9A4E) % 628) / 100, 'easy', 1); lastKey = -1; } }
   // the three sleepers (the elite and the two mini bosses): on flat sand 220, 420 and 650 m from the start
   W.sleepers = []; { const o0 = gather9(sp[0], sp[1]); void o0; for (const [role, r0] of [['elite', 230], ['bossA', 430], ['bossB', 650]]) { let site = null; for (let t = 0; t < 600 && !site; t++) { const r = r0 + (rs() - 0.5) * 80, a = rs() * TAU, x = sp[0] + cosA(a) * r, z = sp[1] + sinA(a) * r; if (r4(x, z) > EDGE - 400) continue; const o = gather9(x, z); if (spread(x, z, 5) > 1.3 || slope(x, z) > 0.25 || o.blocks.some(b => dist(b.cx, b.cz, x, z) < reachOf(b) + 14) || o.pockets.some(p => dist(p.x, p.z, x, z) < 22) || o.rings.some(q => dist(q.x, q.z, x, z) < 24) || W.sleepers.some(q => dist(q.x, q.z, x, z) < 120)) continue; site = { role, x: r2(x), z: r2(z) }; } if (site) { W.sleepers.push(site); W.addPad(site.x, site.z, 4, 8); } } }
   // the map's structures (themes-v1 setpieces): site 0 is the central one about 150 m out, the rest in a widening spiral, each on a flat pad with a soft skirt; the view stands the kit model on it

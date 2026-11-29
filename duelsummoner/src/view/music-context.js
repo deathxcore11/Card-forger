@@ -1960,10 +1960,9 @@ export const GEAR_STINGS = {"GU01": {"gear": 2, "hitSeconds": 0.9}, "GU02": {"ge
 export const TONAL = {"BK04_1": 58.58, "BK04_2": 59.65, "BK08_1": 65.32, "BK08_2": 65.32, "BK12": 60.06, "CH05_2": 91.08, "CH05_3": 71.65, "CH06_1": 91.08, "CH06_2": 91.08, "CH07": 91.08, "DL07_1": 91.08, "DL07_2": 91.08, "DL08_1": 43.04, "IT01_1": 68.36, "IT01_2": 68.36, "IT02_1": 51.97, "IT02_2": 51.97, "IT03": 38.02, "JB04_1": 43.15, "JB04_2": 43.15, "JB05_1": 63.97, "JB05_2": 63.97, "JB06_1": 91.08, "JB06_2": 91.08, "LG02": 72.06, "LG03": 62.02, "LG09": 47.96, "NE05a_1": 60.06, "NE05a_2": 59.86, "NE06a_1": 59.65, "NE06a_2": 59.65, "NE06b_1": 63.97, "NE06b_2": 63.97, "NE07b_1": 53.6, "NE07b_2": 53.6, "NE10a_1": 91.08, "NE10a_2": 91.08, "NW03_2": 54.62, "NW03_3": 53.89, "RD10_1": 91.08, "RD10_2": 91.08, "RV03": 62.02, "RV04": 91.08, "RV06_1": 64.23, "RV06_2": 64.23, "RV10": 62.02, "RV11_1": 91.08, "RV12": 51.84, "RV13": 45.04, "SF031_4": 79.71, "SF034_1": 91.08, "SF034_2": 91.08, "SF034_3": 91.08, "SF035_1": 67.08, "SF035_2": 67.08, "SF035_3": 67.08, "SF045_1": 91.08, "SF045_2": 91.08, "SF046_1": 91.08, "SF046_2": 91.08, "SF052_1": 53.04, "SF052_2": 53.04, "SF059_1": 91.08, "SF059_2": 91.08, "SF061": 91.08, "SF064": 91.08, "SF065": 91.08, "SF066_1": 91.08, "SF066_2": 91.08, "SF068": 68.2, "SF070_1": 91.08, "SF070_2": 91.08, "SF077_1": 77.88, "SF077_2": 77.88, "SF077_3": 77.88, "SF082_1": 57.04, "SF082_2": 57.04, "SF086_1": 72.06, "SF086_2": 72.06, "SF091": 55.08, "SF092_1": 55.23, "SF092_2": 55.23, "SF092_3": 55.23, "SF096_1": 91.08, "SF096_2": 91.08, "SF097_2": 45.04, "SF101_2": 87.72, "SF107": 84.06, "SF108": 72.06, "SF109": 60.06, "SF110": 60.06, "SF112_1": 81.04, "SF112_2": 81.04, "SF117": 45.88, "SF120": 51.34, "BK02": 50.02, "CH03": 60.06, "SF022": 48.06, "WP03_1": 91.08, "WP03_2": 91.08, "WP04_2": 91.08, "WP04_3": 91.08, "WP07": 91.08, "WP08_1": 88.77, "WP08_2": 67.39, "WP12_3": 53.32};              // sound effects with a clear pitch (midi, measured): tuned to the chord the band is playing (sfxRate)
 export const TIME_OF_STAGE = ['morning', 'evening', 'night'];
 export const STEMS = ['A', 'B1', 'B2', 'B3', 'C', 'D', 'E'];
-const GEAR_LIFT = [0, 0, 0.015, 0.03, 0.045, 0.06];   // index = gear 1..5
+const GEAR_LIFT = [0, 0, 0.015, 0.03, 0.045, 0.06];   // index = gear 1..5 (boss sets only, half of it)
 const GEAR_FLOOR = [0, 0, 0, 0.5, 0.5, 1.0];          // pulse floor by gear (0 = slow, .5 = mid, 1 = fast)
 const MODS_FLOOR = [0, 0, 0.5, 0.5, 1.0];             // the more you have built, the harder the beat: mods 2 at least the mid pulse, mods 4 the fast one
-const MODS_LIFT = [0, 0, 0.01, 0.02, 0.035];           // and a little faster with every modifier tier, on top of speed and gear
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
 export function contextFor(map, time) {
@@ -1980,9 +1979,12 @@ export function pulseWeights(speed, gear = 1, overdrive = false, mods = 0) {
   return s < 0.5 ? [Math.cos(a * Math.PI / 2), Math.sin(a * Math.PI / 2), 0] : [0, Math.cos(b * Math.PI / 2), Math.sin(b * Math.PI / 2)];
 }
 // one tempo for all music files: modifiers and speed lift it a little, gear sets a floor, overdrive goes furthest
-export function tempoRate({ speed = 0, mods = 0, gear = 1, overdrive = false } = {}) {
-  if (overdrive) return 1.09;
-  return 1 + Math.min(0.08, Math.max(0.06 * clamp(speed, 0, 1) * Math.min(mods, 3) / 3, GEAR_LIFT[clamp(gear | 0, 1, 5)]) + MODS_LIFT[clamp(mods | 0, 0, 4)]);
+// The lift is a key change, not a drift: the band steps up exactly one semitone (a little faster too) when the run is hot (mods 3+, or Flow x4+), two in overdrive.
+// Whole semitones keep every stem, sting and tuned effect in a real key; audio.js applies a new rate only on a 4-bar phrase line. Speed never moves the tempo (it moves the pulse).
+export const SEMI = Math.pow(2, 1 / 12);
+export function tempoRate({ mods = 0, gear = 1, overdrive = false } = {}) {
+  if (overdrive) return SEMI * SEMI;
+  return (mods | 0) >= 3 || (gear | 0) >= 4 ? SEMI : 1;
 }
 // what is built (mods) decides how many layers; how well you ride (gear) can only add
 export function layerGains({ mods = 0, gear = 1, overdrive = false } = {}) {
@@ -1990,7 +1992,7 @@ export function layerGains({ mods = 0, gear = 1, overdrive = false } = {}) {
   return { A: 1, pulse, C: mods >= 1 || gear >= 3 ? 1 : 0, D: mods >= 2 || gear >= 4 ? 1 : 0, E: mods >= 3 || gear >= 5 || overdrive ? 1 : 0 };
 }
 
-// The whole music answer for this moment. scene: 'stage' | 'boss' (timed boss) | 'gate' (gate boss) | 'overtime' | 'duel' | 'title' | 'select' | 'shop'
+// The whole music answer for this moment. st.park 0..3 and st.duel add the park and world-duel layers on a stage. scene: 'stage' | 'boss' (timed boss) | 'gate' (gate boss) | 'overtime' | 'duel' | 'title' | 'select' | 'shop'
 export function plan(st) {
   const { scene = 'stage', ctx, mods = 0, speed = 0, gear = 1, overdrive = false, bossHp = 1, menuLevel = 0 } = st;
   const files = [];
@@ -2010,17 +2012,20 @@ export function plan(st) {
     const low = bossHp < 0.3;
     const g = { A: 1, B: 1, C: scene === 'gate' ? 1 : 0, E: low || overdrive ? 1 : 0 };
     for (const s of ['A', 'B', 'C', 'E']) files.push({ file: ctx.boss.prefix + s, gain: g[s] });
-    return { set: 'boss:' + ctx.boss.prefix, files, rate: 1 + GEAR_LIFT[clamp(gear | 0, 1, 5)] / 2, bpm: ctx.boss.bpm, key: ctx };
+    return { set: 'boss:' + ctx.boss.prefix, files, rate: (gear | 0) >= 4 || overdrive ? SEMI : 1, bpm: ctx.boss.bpm, key: ctx };
   }
   if (scene === 'overtime') {
     files.push({ file: ctx.overtime.file, gain: 1 });
-    return { set: 'overtime:' + ctx.overtime.file, files, rate: overdrive ? 1.06 : 1, bpm: ctx.overtime.bpm, key: ctx };
+    return { set: 'overtime:' + ctx.overtime.file, files, rate: overdrive ? SEMI : 1, bpm: ctx.overtime.bpm, key: ctx };
   }
-  const lg = layerGains({ mods, gear, overdrive }), pw = pulseWeights(speed, gear, overdrive, mods);
+  // park (0..3: medals won in the park you are in) and duel (a rival duel out in the world) add layers made on the same chords and loop, so they lock in
+  const park = clamp(st.park | 0, 0, 3), duel = !!st.duel;
+  const lg = layerGains({ mods: duel ? Math.max(mods, 3) : mods, gear, overdrive }), pw = pulseWeights(duel ? Math.max(speed, 0.5) : speed, gear, overdrive, mods);
   const g = { A: 1, B1: lg.pulse * pw[0], B2: lg.pulse * pw[1], B3: lg.pulse * pw[2], C: lg.C, D: lg.D, E: lg.E };
   for (const s of STEMS) files.push({ file: ctx.stage + s, gain: g[s] });
+  for (const [s, on] of [['P1', park >= 1], ['P2', park >= 2], ['P3', park >= 3], ['DU', duel]]) files.push({ file: ctx.stage + s, gain: on ? 1 : 0, extra: true });
   files.push({ file: ctx.ambience, gain: 1, ambience: true });      // ambience has no tempo; play at -34 dB under the music
-  return { set: 'stage:' + ctx.stage, files, rate: tempoRate({ speed, mods, gear, overdrive }), bpm: ctx.bpm, key: ctx };
+  return { set: 'stage:' + ctx.stage, files, rate: tempoRate({ speed, mods: duel ? Math.max(mods, 3) : mods, gear, overdrive }), bpm: ctx.bpm, key: ctx };       // a duel lifts the key too
 }
 // fades: layers in over 1 bar, out over 2 bars, pulse cross-fades over 1 bar; change targets only on a bar line
 export const FADE_BARS = { in: 1, out: 2, pulse: 1, setChange: 1 };

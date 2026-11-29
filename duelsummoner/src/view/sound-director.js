@@ -5,12 +5,13 @@
 //   import { createDirector } from './sound-director.js';
 //   const SD = createDirector({ play, now: () => audio.ctx.currentTime, clock: musicClock, key: () => audio.musicKey,
 //                               listener: () => ({ x, z, rightX, rightZ }),        // player (or camera) position and the camera's right vector on the ground
+//                               loop: loopStart,                                     // from audio.js, for grinds
 //                               buildOf, cryOf: id => ({ job, els, tier, rank, god, secret, name }), hp: () => game.p.hp / game.p.maxHp, drive: () => mods / 4 });
 //   onEvent(type, a, b, c, data) -> SD.event(type, a, b, c, data);   'fire' (x, z, slot, id) goes the same way
 //   every frame -> SD.frame();
 // play(code, { gain dB, rate, take, pan -1..1, lp Hz, wet 0..1, at audio time, bus, danger, duck dB, pri })
 import { SOUND_RULES as R, attackSounds, crySounds } from './sound-rules.js';
-import { snapToBeat, pitchRate } from './music-context.js';
+import { snapToBeat, pitchRate, chordAt, nextBeat } from './music-context.js';
 
 export const CRY_BY_NAME = {"Twinflare Tyrant": "CR_FU01", "Astral Strix": "CR_FU02", "Hoarfrost Colossus": "CR_FU03", "Gloam Herald": "CR_FU04", "Bastion Tortoise": "CR_FU05", "Venomire Hydra": "CR_FU06", "Tempest Roc": "CR_FU07", "Cinder Manticore": "CR_FU08", "Hoard Drake": "CR_FU09", "Stormcrown Drake": "CR_GO01", "Thermal Sovereign": "CR_GO02", "Rimelight Seraph": "CR_GO03", "Dune Leviathan": "CR_GO04", "Pyre Hydra": "CR_GO05", "Midas Wyrm": "CR_GO06", "Ember Wyvern": "CR_SM01", "Cinder Hatchling": "CR_SM02", "Rune Newt": "CR_SM03", "Sigil Familiar": "CR_SM04", "Frost Lynx": "CR_SM05", "Rime Sprite": "CR_SM06", "Lantern Firefly": "CR_SM07", "Hollow Shade": "CR_SM08", "Burrow Mole": "CR_SM09", "Pebble Golemling": "CR_SM10", "Bog Toad": "CR_SM11", "Thornback Hedgehog": "CR_SM12", "Gale Ferret": "CR_SM13", "Kite Ray": "CR_SM14", "Smolder Imp": "CR_SM15", "Bone Pup": "CR_SM16", "Coin Crab": "CR_SM17", "Lucky Kit": "CR_SM18", "Eventide Arcanum": "CR_SX01", "The Endless Coil": "CR_SX02"};
 // enemy deaths by kind id: 0 Dust Husk, 1 Husk Runner, 2 Glass Seer, 3 Ram Golem, 4 Sand Bloat, 5 Tomb Scarab, 6 Overtime Hunter
@@ -32,7 +33,7 @@ const SIMPLE = {
   elitefall: { code: 'SF041', rate: 0.7, gain: 2, xz: 1 }, bossphase: { code: 'SF075', danger: 1 }, gatefight: { code: 'SF060', danger: 1 }, gatedown: { code: 'SF076', danger: 1, duck: 6 },
   gatewake: { code: 'SF064', danger: 1 }, horde: { code: 'SF060', danger: 1, gain: 1 }, announce: { code: 'SF077', danger: 1, gain: -2 }, tollbell: { code: 'SF063', wet: 0.5 },
   reaction: { code: 'SF037', xz: 1 }, stopper: { code: 'SF071' }, stagger: { code: 'SF046', gain: -3, xz: 1 }, brace: { code: 'NW03', rate: 0.85, gain: -3, xz: 1 }, bracebreak: { code: 'SF037', xz: 1 },
-  surge: { code: 'SF071', rate: 1.2, gain: -3 }, ward: { code: 'NW03' }, block: { code: 'NW03', gain: -5 }, dodge: { code: 'SF009', gain: -4 },
+  surge: { code: 'SF071', rate: 1.2, gain: -3 }, ward: { code: 'NW03' }, block: { code: 'NW03', gain: -5 }, dodge: { code: 'SF009', gain: -6, gap: 0.3 },
   doorrise: { code: 'WP07', xz: 1, wet: 0.4 }, landmark: { code: 'WP08', xz: 1, gain: -3 }, shrineride: { code: 'SF091' }, cardlit: { code: 'SF106', gain: -4 },
   seal: { code: 'RD13', xz: 1 }, sealcrack: { code: 'SF037', gain: -4 }, answer: { code: 'RD14', gain: -4 }, sparks: { code: 'WP11', gain: -10, xz: 1, gap: 0.25 },
   sleeperwake: { code: 'SF069', xz: 1 }, shade: { code: 'SF056', gain: -4, xz: 1 }, shades: { code: 'SF056', gain: -2 }, arch: { code: 'WP08', gain: -6, rate: 0.8 },
@@ -49,6 +50,12 @@ export const ROOMS = {
 };
 const lc = s => String(s || '').toLowerCase();
 const cl = (x, a, b) => Math.max(a, Math.min(b, x));
+
+// note samples the park moments are played with (recorded, one note each): base midi of each
+export const NOTE_BASE = { NT_BELL: 72, NT_GLOCK: 79, NT_HARP: 67, NT_CHOIR: 60, NT_BRASS: 60, NT_TIMP: 45, NT_PLUCK: 60, NT_KALIMBA: 72 };
+const MAT = { stone: 'STONE', concrete: 'STONE', marble: 'STONE', rock: 'STONE', metal: 'METAL', steel: 'METAL', iron: 'METAL', rail: 'METAL', wood: 'WOOD', timber: 'WOOD', glass: 'GLASS', crystal: 'GLASS',
+  ice: 'ICE', snow: 'ICE', chain: 'CHAIN', plank: 'PLANK', board: 'PLANK', gold: 'GOLD', 'gold kerb': 'GOLD', kerb: 'STONE', sand: 'STONE', mud: 'PLANK', grass: 'PLANK', ash: 'STONE', water: 'ICE' };
+const mat = m => MAT[String(m || '').toLowerCase()] || (String(m || '').toUpperCase() in { STONE: 1, METAL: 1, WOOD: 1, GLASS: 1, ICE: 1, CHAIN: 1, PLANK: 1, GOLD: 1 } ? String(m).toUpperCase() : 'STONE');
 
 export function createDirector(o) {
   const play = o.play, now = o.now, clock = o.clock || (() => null), key = o.key || (() => null);
@@ -70,11 +77,12 @@ export function createDirector(o) {
 
   // a summon attacks: its delivery and element for each layer of its chain, on the band's 16th grid when close to it
   function fire(x, z, slot, id) {
-    const t = now(); S.fireWin = S.fireWin.filter(v => t - v < 0.25); if (S.fireWin.length >= 6) return;       // at most 6 attack sounds in any quarter second
-    if (t - (S.slotT[slot] ?? -9) < 0.11) return; S.slotT[slot] = t; S.fireWin.push(t);
+    const t = now(); S.fireWin = S.fireWin.filter(v => t - v < 0.25); if (S.fireWin.length >= 3) return;       // at most 3 attack sounds in any quarter second: a build reads as a rhythm, not a wall
+    if (t - (S.slotT[slot] ?? -9) < 0.2) return; S.slotT[slot] = t; S.fireWin.push(t);
     let b = null; try { b = o.buildOf && o.buildOf(id); } catch (e) { b = null; } if (!b || !b.chain || !b.chain.length) { const P = place(x, z, -6); at('JB02', P); return; }
     const big = b.rank ? R.rateRank[b.rank] || 0.6 : 1, P = place(x, z, -5 - Math.min(4, S.fireWin.length - 1)), start = sixteenth(t);
-    for (const s of attackSounds(b)) if (s.cue) at(s.cue, P, { gain: s.gainDb, rate: big * (s.cue.startsWith('SF') ? 1.15 : 1), at: start + s.t });
+    const EL = new Set(Object.values(R.elementHit)), elOk = gap('el' + slot, 0.5);       // the element colour of a summon's attack at most twice a second, so its rhythm stays clear
+    for (const s of attackSounds(b)) if (s.cue && (!EL.has(s.cue) || elOk)) at(s.cue, P, { gain: s.gainDb - (EL.has(s.cue) ? 3 : 0), rate: big * (s.cue.startsWith('SF') ? 1.15 : 1), at: start + s.t });
   }
   // a summon arrives, evolves or fuses: its own cry if it has one, else the job voice with its element textures, sized by form or rank
   function cry(id, extra = 0, rateMul = 1, t0 = 0) {
@@ -90,7 +98,49 @@ export function createDirector(o) {
     const k = key(), steps = k && k.scale ? k.scale : [0, 2, 4, 5, 7, 9, 11], i = Math.min(st.n - 1, 13), semi = steps[i % steps.length] + 12 * Math.floor(i / steps.length);
     return play(code, { bus: 'pickup', rate: Math.pow(2, semi / 12), keep: true, take: takes });
   }
+  // ---- park and world-duel moments: built from single recorded notes, chosen from the chord the band is playing, placed on its grid
+  const K0 = { root: 50, scale: [0, 2, 3, 5, 7, 9, 10] };
+  function chord() { const K = key() && key().scale ? key() : K0, c = clock(), deg = c ? chordAt(now(), c, K) : 0, sc = K.scale, n = sc.length;
+    const tone = j => K.root + sc[((deg + j) % n + n) % n] + 12 * Math.floor((deg + j) / n); return { K, c, ext: [0, 2, 4, 7, 9, 11, 14].map(tone) }; }
+  const near = (m, reg) => { while (m < reg - 6) m += 12; while (m > reg + 6) m -= 12; return m; };
+  function grid(div = 4, t = now()) { const c = clock(); if (!c) return { t0: t + 0.02, step: 0.125 }; const s = 60 / c.bpm / (c.rate || 1) / div, n = c.startTime + Math.ceil((t + 0.01 - c.startTime) / s) * s; return { t0: n, step: s }; }
+  function note(code, midi, at_, gain = 0, x = {}) { const c = clock(); return play(code, { rate: Math.pow(2, (midi - NOTE_BASE[code]) / 12) * (c ? c.rate || 1 : 1), at: at_, gain, bus: x.bus || 'pickup', wet: ROOMS[S.map].send + 0.12, pan: x.pan, duck: x.duck }); }
+  const grinds = {};
+  function grind(material, on, speed = 0.5, id = 0) {
+    const M = mat(material), k = id + ':' + M;
+    if (!on) { for (const g of Object.keys(grinds)) if (g.startsWith(id + ':')) { grinds[g].h && grinds[g].h.stop(); delete grinds[g]; } return; }
+    const ch = chord(), m = near(ch.ext[0], 60), c = clock(), rate = Math.pow(2, (m - 60) / 12) * (c ? c.rate || 1 : 1), gain = -10 + 6 * cl(speed, 0, 1);
+    if (!grinds[k]) { for (const g of Object.keys(grinds)) if (g.startsWith(id + ':')) { grinds[g].h && grinds[g].h.stop(); delete grinds[g]; } grinds[k] = { h: o.loop ? o.loop('GL_' + M, { rate, gain }) : null, m }; }
+    else if (grinds[k].h) { grinds[k].h.set(rate, gain); grinds[k].m = m; }
+  }
+  function parkEvent(type, a, b, c, data) {
+    const ch = chord(), X = ch.ext, up = (i, R) => near(X[0], R) + (X[i % 3] - X[0]) + 12 * Math.floor(i / 3);       // chord tones rising from the root, in a register
+    switch (type) {
+      case 'parkenter': { const G = grid(4); for (let i = 0; i < 4; i++) note('NT_HARP', up(i, 67), G.t0 + i * G.step, -6); note('NT_CHOIR', up(0, 60), G.t0, -14); return true; }
+      case 'goalstart': { const G = grid(2); note('NT_BELL', up(2, 72), G.t0, -6); note('NT_BELL', up(0, 72) + 12, G.t0 + G.step, -4); return true; }
+      case 'goaltick': { const G = grid(1), n = cl(a | 0, 1, 5); play('NT_TICK', { at: G.t0, gain: -8 + (n <= 2 ? 3 : 0), bus: 'ui' }); if (n <= 3) note('NT_GLOCK', up(4 - n, 79), G.t0, -10); return true; }
+      case 'medal': { const tier = cl(a | 0, 1, 3), G = grid(4), n = [0, 3, 5, 7][tier];
+        for (let i = 0; i < n; i++) note('NT_BELL', up(i, 72), G.t0 + i * G.step, -4 + i * 0.3, { duck: i === 0 ? 3 : 0 });
+        if (tier >= 2) for (let i = 0; i < 3; i++) note('NT_GLOCK', up(i, 79) + 12, G.t0 + (n + i) * G.step, -9);
+        if (tier >= 3) { for (let i = 0; i < 3; i++) note('NT_CHOIR', up(i, 62), G.t0 + n * G.step, -10); note('NT_BRASS', up(0, 60), G.t0 + n * G.step, -6); note('NT_TIMP', up(0, 45), G.t0 + n * G.step, -4); }
+        return true; }
+      case 'goalfail': { const G = grid(2); note('NT_HARP', up(2, 67), G.t0, -10); note('NT_HARP', up(0, 67), G.t0 + G.step, -11); note('NT_TIMP', up(0, 45), G.t0 + G.step, -12); return true; }
+      case 'letter': { const G = grid(4); note('NT_GLOCK', up(cl(a | 0, 0, 4), 79), G.t0, -6); return true; }
+      case 'gapclear': { const G = grid(4); note('NT_HARP', up(2, 67), G.t0, -7); note('NT_HARP', up(0, 67) + 12, G.t0 + G.step, -6); play('RD08', { gain: -8, at: G.t0 }); return true; }
+      case 'hiddengap': { const G = grid(2); for (let i = 0; i < 3; i++) note('NT_CHOIR', up(i, 62), G.t0, -9, { duck: i === 0 ? 4 : 0 }); for (let i = 0; i < 7; i++) note('NT_GLOCK', up(i, 79), G.t0 + i * G.step / 2, -10 + i * 0.5); return true; }
+      case 'vendorwake': play('SF097', { gain: -4, ...place(a, b) }); return true;
+      case 'rivalseen': { const P = place(typeof a === 'number' ? a : null, b, -4); at('RV01', P); return true; }
+      case 'rivalcall': { const G = grid(1); play('RV03', { at: G.t0, danger: 1 }); note('NT_BRASS', up(0, 60), G.t0, -6); note('NT_BRASS', up(2, 60), G.t0 + G.step / 2, -7); note('NT_TIMP', up(0, 45), G.t0, -6); return true; }
+      case 'duelwin': { const G = grid(4); play('RV14', { at: G.t0, gain: -2 }); for (let i = 0; i < 5; i++) note('NT_BRASS', up(i, 60), G.t0 + i * G.step, -6); for (let i = 0; i < 3; i++) note('NT_BELL', up(i, 72) + 12, G.t0 + 5 * G.step, -6); note('NT_TIMP', up(0, 45), G.t0 + 5 * G.step, -3); return true; }
+      case 'duellose': { const G = grid(2); play('RV13', { at: G.t0, gain: -2 }); note('NT_TIMP', up(0, 45), G.t0, -4); note('NT_HARP', up(2, 67), G.t0 + G.step, -10); note('NT_HARP', up(0, 67), G.t0 + 2 * G.step, -11); return true; }
+      case 'liptrick': { at('LP_' + mat(a), place(b, c, -3), { at: onGrid(now(), 0.05) }); return true; }
+      case 'parkland': { const v = typeof b === 'number' ? b : 8; play('LD_' + mat(a), { gain: -9 + Math.min(8, v / 2), at: onGrid(now(), 0.05) }); return true; }
+      case 'grindloop': grind(a, b !== false && b !== 0, typeof c === 'number' ? c : 0.5, data || 0); return true;
+    }
+    return false;
+  }
   function event(type, a, b, c, data) {
+    if (parkEvent(type, a, b, c, data)) return;
     if (type === 'fire') return fire(a, b, c, data);
     if (type === 'hit') { S.hits.push({ x: b, z: c, f: data | 0, d: a }); return; }
     if (type === 'kill') { S.kills.push({ k: a | 0, x: b, z: c }); return; }
@@ -122,18 +172,19 @@ export function createDirector(o) {
   // once a frame: crowds of hits and kills become a few sounds with weight, nearest first; low life brings the heartbeat
   function frame() {
     const t = now();
+    for (const k in grinds) { const ch = chord(), m = near(ch.ext[0], 60); if (m !== grinds[k].m && grinds[k].h) { const c = clock(); grinds[k].h.set(Math.pow(2, (m - 60) / 12) * (c ? c.rate || 1 : 1)); grinds[k].m = m; } }       // a grind follows the chord root
     if (S.hits.length) {
       const H = S.hits.map(h => ({ ...h, P: place(h.x, h.z) })).sort((p, q) => p.P.d - q.P.d), n = H.length, thin = -2.5 * Math.log2(n);
       const crit = H.find(h => h.f & 1);
-      if (crit && gap('crit', 0.1)) at('SF013', crit.P, { gain: -2 });
-      else if (gap('hit', 0.05)) { at('SF012', H[0].P, { gain: -3 + thin * 0.5 }); if (n > 3) at('SF012', H[Math.floor(n / 2)].P, { gain: -7 + thin, rate: 0.9 }); }
+      if (crit && gap('crit', 0.16)) at('SF013', crit.P, { gain: -2 });
+      else if (gap('hit', 0.14)) { at('SF012', H[0].P, { gain: -3 + thin * 0.5 }); if (n > 3) at('SF012', H[Math.floor(n / 2)].P, { gain: -7 + thin, rate: 0.9 }); }
       if (crit) { const m = crit.f >> 1; for (const [el, bit] of Object.entries({ fire: 1, lightning: 2, ice: 4, poison: 8, wind: 16, earth: 32, light: 64, dark: 128 })) if (m & bit && gap('critel' + el, 0.3)) at(R.elementHit[el], crit.P, { gain: -10, rate: 1.25 }); }
       S.hits.length = 0;
     }
     if (S.kills.length) {
       const K = S.kills.map(k => ({ ...k, P: place(k.x, k.z) })).sort((p, q) => p.P.d - q.P.d), n = K.length, at0 = onGrid(t, 0.06);
       S.streak.n = t - S.streak.t < 2 ? S.streak.n + n : n; S.streak.t = t;
-      const kinds = new Set(); for (const k of K) { if (kinds.size >= 2 || kinds.has(k.k)) continue; kinds.add(k.k); const D = KILL[k.k] || KILL[0]; if (gap('kill' + k.k, 0.07)) at(D.code, k.P, { gain: D.gain - 1.5 * Math.log2(n), rate: D.rate, at: at0 }); }
+      const kinds = new Set(); for (const k of K) { if (kinds.size >= 2 || kinds.has(k.k)) continue; kinds.add(k.k); const D = KILL[k.k] || KILL[0]; if (gap('kill' + k.k, 0.12) && gap('killany', 0.07)) at(D.code, k.P, { gain: D.gain - 1.5 * Math.log2(n), rate: D.rate, at: at0 }); }
       if (n >= 4 && gap('multikill', 0.25)) at('SF038', K[0].P, { gain: -9 + Math.min(4, n / 3), rate: 1.1, at: at0 });       // a crowd falling at once: one weighty pop under the crumbles
       if (S.streak.n >= 25 && gap('streak', 3)) { const k = key(), r = k ? pitchRate('SF080_8', k) : 1; play('SF080', { take: 8, rate: r * 1.5, gain: -6, bus: 'pickup', at: onGrid(t, 0.12) }); S.streak.n = 0; }
       S.kills.length = 0;
@@ -141,5 +192,5 @@ export function createDirector(o) {
     const hp = o.hp ? o.hp() : 1; if (hp > 0 && hp < 0.25 && t - S.heartT > 0.95 - 0.4 * (0.25 - hp) / 0.25) { S.heartT = t; play('SF015', { gain: -6 + 6 * (0.25 - hp) / 0.25, pri: 95 }); }
   }
   function room(map) { S.map = ROOMS[map] ? map : 'desert'; return ROOMS[S.map]; }
-  return { event, fire, frame, room, cry, place, state: S };
+  return { event, fire, frame, room, cry, place, grind, state: S };
 }

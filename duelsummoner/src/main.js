@@ -3,13 +3,13 @@ import { loadMapModels, blockMerged as blockMergedM, BLOCKS as BLOCKS_M } from '
 import { setDressKit, setDressPalette, setParkKit } from './view/openDressing.js';
 import { setEnemyModels, setBossModel } from './view/actors.js';
 import { THEMES as THEMES_ALL, GYM_KIT } from './data/themes.js';
-import { audio, initAudio, setVolumes, play, musicPlan, musicSting, setAmbience, carve, stopCarve, preload, beat, musicClock, setRoom } from './view/audio.js';
+import { audio, initAudio, setVolumes, play, musicPlan, musicSting, setAmbience, carve, stopCarve, preload, beat, musicClock, setRoom, loopStart } from './view/audio.js';
 import { createDirector } from './view/sound-director.js';
 import { cardDef } from './sim/field.js';
 import { EL as JEL } from './view/juice.js';
 import { themeFor } from './data/themes.js';
 import { setGroundTheme } from './view/openMesh.js';
-import { setGroundFeel, setMist, MIST, MIST_GLSL, feelFor, waterFeel, WT, groundTrack, clearTracks } from './view/groundfx.js';
+import { setGroundFeel, setMist, MIST, MIST_GLSL, feelFor, waterFeel, WT, groundTrack, clearTracks, setGroundParks } from './view/groundfx.js';
 import { GroundLife, SkyLife } from './view/groundlife.js';
 import { buildHorizon } from './view/horizon.js';
 import { loadFusionBodies } from './view/chimera.js';
@@ -449,13 +449,28 @@ const SD = createDirector({ play, now: () => (audio.ctx ? audio.ctx.currentTime 
   listener: () => { camera.getWorldDirection(_sdV); return { x: ip.x, z: ip.z, rightX: -_sdV.z, rightZ: _sdV.x }; },
   cryOf: id => { const D = MONSTERS[id] || FUSIONS[id]; if (!D) return null; let B = null; try { B = buildOf(id); } catch (e) { /* not a build */ } const m = game && game.field && (game.field.monsters || []).find(q => q && q.id === id);
     return { name: D.name, job: JOBOF[B && B.chain[0] ? B.chain[0].d : 'bite'] || 'melee', els: (B && B.els) || D.elements || [], tier: m ? formOf(id, m.level) + 1 : 1, rank: (B && B.rank) || 0, god: !!(D.god || D.tier === 'god'), secret: !!D.secret }; },
-  hp: () => (game && game.p && game.p.maxHp ? game.p.hp / game.p.maxHp : 1), drive: () => (runSignal.mods || 0) / 4 });
+  hp: () => (game && game.p && game.p.maxHp ? game.p.hp / game.p.maxHp : 1), drive: () => (runSignal.mods || 0) / 4, loop: loopStart });
 function soundFor(type, a, b, c, data) {
   if (!audio.ok || !audio.ctx) return;
   if (type === 'summon' || type === 'evolve' || type === 'fused') { SD.event(type, data); return; }       // these carry the id as their text
   if (type === 'lootdrop') { SD.event(type, 0, a, b); return; }       // (x, z): the tier is rolled when it opens
   if (type === 'stage') { const k = MAPKEY[game && game.opts && game.opts.theme] || 'desert'; setRoom(SD.room(k)); SD.event('mapintro', k); return; }
+  if (type === 'lipair') { SD.event('liptrick', parkMat(), a, b); return; }       // a park bowl's lip: the hit of what the lip is made of
+  if (type === 'parkland') { SD.event('parkland', parkMat(), c); return; }
   SD.event(type, a, b, c, data);
+}
+// ---- park rooms: what the map's parks are built of (the sound of a lip, a landing and a grind), the park the rider is in, and how far the bowl line has grown (the music's park layers follow it)
+const PARKMAT = { desert: 'stone', ash: 'wood', 'ashen-orchard': 'wood', 'frostbound-archive': 'ice', 'kite-steppe': 'plank', 'stormglass-flats': 'glass', sporefen: 'wood', 'dawn-causeway': 'gold', 'starless-vault': 'metal' };
+const parkMat = () => (curTheme && PARKMAT[curTheme.id]) || 'stone';
+const parkNow = { id: null, level: 0, grind: false, seen: {} };
+function parkQuiet() { if (parkNow.grind) { parkNow.grind = false; SD.event('grindloop', parkMat(), false, 0, 1); } }       // out of play (a pause, an offer, the end of a run): the lip's grind loop stops
+function parkJuice() {
+  const W = game && game.map && game.map.world, PK = W && W.parks, p = game.p, r = p && p.ride; if (!PK || !p) { parkNow.id = null; parkNow.level = 0; return 0; }
+  const near = PK.near(p.x, p.z, 0), d2 = q => (p.x - q.x) * (p.x - q.x) + (p.z - q.z) * (p.z - q.z), P = near.find(q => d2(q) < (q.R0 + q.deck + (q.id === parkNow.id ? 8 : 0)) * (q.R0 + q.deck + (q.id === parkNow.id ? 8 : 0))) || null, id = P ? P.id : null;       // (8 m further out to leave than to enter, so the edge never flickers)
+  if (id !== parkNow.id) { parkNow.id = id; const now = performance.now(); if (id && !(parkNow.seen[id] > now - 20000)) SD.event('parkenter'); if (id) parkNow.seen[id] = now; }
+  const n = r && r.chain ? r.chain : 0; parkNow.level = id ? (n >= 7 ? 3 : n >= 3 ? 2 : 1) : 0;       // in a park the groove comes in; a bowl line of 3 links adds the chords, 7 the hook (medals take this over when park goals land)
+  const gr = !!(r && r.grind && r.grind.s), on = gr && r.grind.s[6] === 'coping'; if (on !== parkNow.grind) { parkNow.grind = on; SD.event('grindloop', parkMat(), on, r ? Math.min(1, r.speed / 30) : 0.5, 1); } else if (on) SD.event('grindloop', parkMat(), true, Math.min(1, r.speed / 30), 1);
+  return parkNow.level;
 }
 // interface sounds: a press on any button or card outside play (confirm, back, pick), a quiet tick when keyboard or pad focus moves
 document.addEventListener('click', e => { if (MODE === 'play' || !audio.ok || !audio.ctx) return; const el = e.target.closest && e.target.closest('button, .card, [role=button], .tab, .chip'); if (!el) return; const t = (el.id + ' ' + el.className + ' ' + el.textContent).slice(0, 80);
@@ -586,8 +601,9 @@ const carveSurface = th => (th && CARVE[th.id]) || 'sand';
 // a themed map's grass takes its ground colours (charred on the ash, frosted on the snow); the desert keeps its own
 function grassTheme(th) { return curTheme && curTheme.id !== 'desert' ? Object.assign({}, th, { bladeCols: [curTheme.ground.lee, curTheme.ground.tintA], grass: [curTheme.ground.tintA, curTheme.ground.lit] }) : th; }
 function rideJuice(dt) {
+  if (audio.ctx && MODE !== 'play') parkQuiet();
   if (audio.ctx && game.p && MODE === 'play') { if (curTheme) setAmbience(curTheme.ambience + '_' + curTheme.time.toUpperCase()); const r0 = game.p.ride; if (r0 && r0.on) carve(carveSurface(curTheme), Math.min(1, r0.speed / 30), r0.pslide ? 1 : 0, !game.p.grounded); else stopCarve(); if (curTheme) { let alive = 0; const en = game.en; if (en && en.alive) for (let i = 0; i < en.max; i++) if (en.alive[i]) alive++; const heat = alive >= 60 ? 3 : alive >= 25 ? 2 : game.t > 12 ? 1 : 0, sp = game.sp || [], gate = sp.find(q => q.alive && q.role === 'gate'), boss = gate || sp.find(q => q.alive && (q.role === 'bossA' || q.role === 'bossB'));
-      musicPlan({ scene: gate ? 'gate' : boss ? 'boss' : game.overtimeSeconds && game.overtimeSeconds() > 0 ? 'overtime' : 'stage', map: curTheme.music, time: curTheme.time, mods: Math.max(heat, runSignal.mods), speed: runSignal.speed, gear: game.rflow ? game.rflow.step : 1, overdrive: false, bossHp: boss && boss.maxHp ? boss.hp / boss.maxHp : 1 }); } }       // the music grows with the fight, not only with Flow: the full band plays in a horde (owner, 27 Nov: "not even music")       // the card's hiss and the music's tier
+      musicPlan({ scene: gate ? 'gate' : boss ? 'boss' : game.overtimeSeconds && game.overtimeSeconds() > 0 ? 'overtime' : 'stage', map: curTheme.music, time: curTheme.time, mods: Math.max(heat, runSignal.mods), speed: runSignal.speed, gear: game.rflow ? game.rflow.step : 1, overdrive: false, park: parkJuice(), bossHp: boss && boss.maxHp ? boss.hp / boss.maxHp : 1 }); } }       // the music grows with the fight, not only with Flow: the full band plays in a horde (owner, 27 Nov: "not even music")       // the card's hiss and the music's tier
   const r = game.p && game.p.ride, p = game.p; if (!r || MODE !== 'play') return;
   if (curTheme && Math.random() < dt * 30) { const W = curTheme.wind, a = Math.random() * 6.283, d = 4 + Math.random() * 14, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d, y0 = groundY(x, z); if (W.drift === 'embers') fx.spark(x, y0 + 0.3 + Math.random() * 3, z, (Math.random() - 0.5) * 1.5, 1.2 + Math.random() * 1.5, (Math.random() - 0.5) * 1.5, Math.random() < 0.5 ? 0xff7a2a : 0xffc060, 0.07, 1.6); else fx.spark(x, y0 + 0.12, z, 3 * W.strength, 0.05, 1.5 * W.strength, curTheme.now.groundTint && curTheme.time === 'night' ? 0x8a9ad0 : 0xf2d9a8, 0.06, 0.9); }       // what the wind carries over the ground (the theme's drift): sand streams, or rising embers
   let turn = 0; if (r.on && rj.h !== null) { let d = r.heading - rj.h; d = Math.atan2(Math.sin(d), Math.cos(d)); turn = d / Math.max(dt, 1e-3); } rj.h = r.on ? r.heading : null;
@@ -793,7 +809,7 @@ function frame(now) {
   }
   ringMarks();
   { const S = updateSignal(game, Math.min(0.1, dtReal || 0.016), MODE === 'play'), st = document.documentElement.style; st.setProperty('--speed', S.speed.toFixed(2)); st.setProperty('--mods', String(S.mods)); }       // the shared signal: the music, the enemies and the screen all read these two
-  { const B = beat(), rm = save.settings.reduceMotion; blitMat.uniforms.uBeat.value = rm ? 0 : B.pulse; blitMat.uniforms.uVibeT.value = (performance.now() / 1000 * 0.03) % 1; document.documentElement.style.setProperty('--beat', rm ? '0' : B.pulse.toFixed(2)); { const U = blitMat.uniforms, on = MODE === 'play' && game.p && save.settings.vision !== false; U.uVis.value += ((on ? (rm ? 0.3 : 0.62) : (MODE !== 'play' && save.settings.vision !== false ? (rm ? 0.12 : 0.26) : 0)) - U.uVis.value) * 0.05; if (!on) U.uRip.value.z = 9999;       /* the menus keep a quiet share of the vision look behind them */ U.uVisT.value = (performance.now() / 1000) % 2000; if (on) U.uRip.value.set(game.p.x, game.p.z, rm ? 9999 : (B.bar + B.ph) / 4 * 86); juice.motes(on ? game.p.x : 0, on ? game.p.y : 0, on ? game.p.z : 0, U.uVisT.value, rm ? 0 : B.pulse, on ? U.uVis.value / 0.62 : 0, camera.position.x, camera.position.y, camera.position.z, MODE === 'play' && !!game.p); const pl = MODE === 'play' && game.p; WT.value = U.uVisT.value; setMist(curTheme, pl ? heightAt(game.p.x, game.p.z) : 0, U.uVisT.value, pl && game.map && game.map.big); if (pl && detailLevel() !== 'low') groundLife.update(game.p.x, game.p.z, dtReal || 0.016); if (pl) skyLife.update(game.p.x, game.p.z, dtReal || 0.016, heightAt); if (pl) { const gy = heightAt(game.p.x, game.p.z); groundTrack(game.p.x, game.p.z, game.p.y - gy < 0.2, dtReal || 0.016); } }       // the vision look: flowing colour over the land, contour light bands, a ripple every four beats, and floating motes
+  { const B = beat(), rm = save.settings.reduceMotion; blitMat.uniforms.uBeat.value = rm ? 0 : B.pulse; blitMat.uniforms.uVibeT.value = (performance.now() / 1000 * 0.03) % 1; document.documentElement.style.setProperty('--beat', rm ? '0' : B.pulse.toFixed(2)); { const U = blitMat.uniforms, on = MODE === 'play' && game.p && save.settings.vision !== false; U.uVis.value += ((on ? (rm ? 0.3 : 0.62) : (MODE !== 'play' && save.settings.vision !== false ? (rm ? 0.12 : 0.26) : 0)) - U.uVis.value) * 0.05; if (!on) U.uRip.value.z = 9999;       /* the menus keep a quiet share of the vision look behind them */ U.uVisT.value = (performance.now() / 1000) % 2000; if (on) U.uRip.value.set(game.p.x, game.p.z, rm ? 9999 : (B.bar + B.ph) / 4 * 86); juice.motes(on ? game.p.x : 0, on ? game.p.y : 0, on ? game.p.z : 0, U.uVisT.value, rm ? 0 : B.pulse, on ? U.uVis.value / 0.62 : 0, camera.position.x, camera.position.y, camera.position.z, MODE === 'play' && !!game.p); const pl = MODE === 'play' && game.p; WT.value = U.uVisT.value; setMist(curTheme, pl ? heightAt(game.p.x, game.p.z) : 0, U.uVisT.value, pl && game.map && game.map.big); if (pl && detailLevel() !== 'low') groundLife.update(game.p.x, game.p.z, dtReal || 0.016); if (pl) skyLife.update(game.p.x, game.p.z, dtReal || 0.016, heightAt); if (pl) { const gy = heightAt(game.p.x, game.p.z); groundTrack(game.p.x, game.p.z, game.p.y - gy < 0.2, dtReal || 0.016); { const PK = game.map && game.map.world && game.map.world.parks; setGroundParks(PK ? PK.near(camera.position.x, camera.position.z, 260).sort((p1, p2) => ((p1.x - camera.position.x) ** 2 + (p1.z - camera.position.z) ** 2) - ((p2.x - camera.position.x) ** 2 + (p2.z - camera.position.z) ** 2)) : []); } } }       // the vision look: flowing colour over the land, contour light bands, a ripple every four beats, and floating motes
     juice.ledBegin(B.pulse);
     if (MODE === 'play' && game.field) for (const m of game.field.monsters || []) { if (!m) continue; const d = cardDef(m.id), el = d && d.elements && d.elements[0], S = JEL[el]; juice.led(m.x, heightAt(m.x, m.z) + 0.08, m.z, 1.1, S ? S.b : 0xffd56a); } if (MODE === 'play' && game.p) juice.led(game.p.x, heightAt(game.p.x, game.p.z) + 0.08, game.p.z, 1.3, 0x46e0ff); juice.ledEnd(); }       // the beat look: the screen breathes with the beat, and every summon and the card ride a neon ring in their element's colour
   for (const o of game.fx || []) if (o.on) juice.rec(o); juice.amount = save.settings.reduceMotion ? 0.4 : 1; juice.update(Math.min(0.05, dtReal || 0.016));

@@ -60,6 +60,7 @@ void main() { gl_FragColor = vec4(vC * uLit + vC * vL * 0.9, 1.0);
     const clump = vn(gx / 7, gz / 7, s + 3) * 0.65 + vn(gx / 2.3, gz / 2.3, s + 5) * 0.35, chance = F.d * Math.max(0, Math.min(1.6, (clump - 0.3) * 3.2));       // life gathers in drifts with bare ground between
     if (hash(gx, gz, s) >= chance) return;
     const x = Math.round(((gx + 0.15 + 0.7 * hash(gx, gz, s + 1)) * CELL) / 0.24) * 0.24 + 0.12, z = Math.round(((gz + 0.15 + 0.7 * hash(gx, gz, s + 2)) * CELL) / 0.24) * 0.24 + 0.12, y = this.viewH(x, z);
+    { const PK = this.map.world && this.map.world.parks, ps = PK && PK.surface(x, z); if (ps && ps.kind !== 'skirt') return; }       // nothing grows on a park room's stone
     if (this.map.waterY !== undefined && y < this.map.waterY + 0.06) {       // open water: now and then something floats (a pad, a leaf, a pale bloom), flat on the surface
       const W = F.float; if (!W || hash(gx, gz, s + 17) > W[0] * Math.min(1.5, clump * 2) || y > this.map.waterY - 0.25) return; const sh = 0.9 + 0.2 * hash(gx, gz, s + 11), a = W[1], b = W[2];
       this.iPos[o3] = x; this.iPos[o3 + 1] = this.map.waterY + 0.01; this.iPos[o3 + 2] = z; this.iScl[o4] = W[3] * (0.7 + 0.6 * hash(gx, gz, s + 9)); this.iScl[o4 + 1] = W[4]; this.iScl[o4 + 2] = 0; this.iScl[o4 + 3] = hash(gx, gz, s + 13);
