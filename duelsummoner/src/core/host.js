@@ -4,6 +4,7 @@
 //   host.save.load()/write(obj), host.reportRun(results), host.haptic(kind), host.exit(), host.quality
 import { Input } from './input.js';
 import { padLook, firstPad } from './padnav.js';
+import { appExit } from './appbridge.js';
 import { padToCommand, DEAD } from './padmap.js';
 
 export function createBrowserHost(canvas) {
@@ -46,7 +47,7 @@ export function createBrowserHost(canvas) {
     },
     reportRun(results) { try { if (typeof window !== 'undefined' && window.dsReportRun) window.dsReportRun(results); } catch (e) { /* the host may not care */ } },
     haptic(kind) { try { const k = typeof window !== 'undefined' && window.__dsVib !== undefined ? window.__dsVib : 0.7; if (k > 0 && navigator.vibrate) { const s = v => Math.max(5, Math.round(v * k / 0.7)); navigator.vibrate(kind === 'hurt' ? s(40) : kind === 'levelup' ? [s(20), 30, s(20)] : s(15)); } } catch (e) { /* optional */ } },
-    exit() { try { history.back(); } catch (e) { /* optional */ } },
+    exit() { if (appExit()) return; try { history.back(); } catch (e) { /* optional */ } },
     quality: { renderScale: 2, maxEnemies: 300, particles: true }
   };
 }

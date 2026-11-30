@@ -17,6 +17,7 @@ const CSS = `
 #tc .tcpause{right:max(10px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));width:48px;height:48px;border-radius:12px;font-size:22px}
 `;
 
+import { allPads } from './appbridge.js';
 export class TouchControls {
   // host: { yawLook(dx,dy), onTap(x,y), onPause() }; get(): the live Input object whose .touch this fills
   constructor(input, hooks) {
@@ -31,7 +32,7 @@ export class TouchControls {
     window.addEventListener('gamepaddisconnected', () => this._refresh());
     if (typeof matchMedia === 'function' && matchMedia('(pointer:coarse)').matches) this._seen();
   }
-  _padPresent() { const pads = navigator.getGamepads ? navigator.getGamepads() : []; for (const p of pads) if (p && p.connected) return true; return false; }
+  _padPresent() { for (const p of allPads()) if (p && p.connected) return true; return false; }       /* the app's bridged pad counts too */
   _seen() { this.lastTouch = performance.now(); this.touchDevice = true; document.body.classList.add('touch'); this._refresh(); }
   // the overlay stays on beside the pad: a handheld with a built-in pad and a touch screen shows both
   padUsed() { this.lastPad = performance.now(); this.lastTouch = 0; this._refresh(); }

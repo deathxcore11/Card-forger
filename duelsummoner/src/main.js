@@ -8,6 +8,7 @@ import { THEMES as THEMES_ALL, GYM_KIT } from './data/themes.js';
 import { audio, initAudio, setVolumes, play, musicPlan, musicSting, setAmbience, carve, stopCarve, preload, beat, musicClock, setRoom, loopStart, soundsNow, musicAccents, light } from './view/audio.js';
 import { createDirector, warmFor } from './view/sound-director.js';
 import { loadBoards, shadeBoards } from './view/boards.js';
+import { installBridge } from './core/appbridge.js';
 import { cardDef } from './sim/field.js';
 import { EL as JEL } from './view/juice.js';
 import { themeFor } from './data/themes.js';
@@ -399,18 +400,21 @@ let padSeen = -1e9, backArmed = null, backTip = null;
 function pushGuard() { try { if (!(history.state && history.state.ds === 'guard')) history.pushState(GUARD, ''); } catch (e) { /* no history */ } }
 function backHint(text) { if (!backTip) { backTip = document.createElement('div'); backTip.id = 'backTip'; backTip.setAttribute('role', 'status'); document.body.appendChild(backTip); } backTip.textContent = text; backTip.classList.add('on'); clearTimeout(backTip._t); backTip._t = setTimeout(() => backTip.classList.remove('on'), 2400); }
 pushGuard();
-window.addEventListener('popstate', () => {
+function systemBack(viaHistory) {
   const now = performance.now() / 1000, mainMenu = MODE === 'start' && document.body.dataset.menu === 'main';
   { const p = firstPad(); if (p && p.buttons && p.buttons.some(b => b && b.pressed)) padSeen = now; }       /* read the pad at the Back itself too, so a slow frame never misses it */
   const canStepBack = MODE === 'offer' ? !!(game.offer && game.offer.leave) : !mainMenu && (mapOpen || padHasBack());
   const overPause = MODE === 'pause' && $('menuScreen').classList.contains('on'), d = decideBack({ mode: overPause ? 'menu' : MODE, now, padSeen, canStepBack: canStepBack || overPause, armedAt: backArmed });
-  if (d === 'leave') { try { history.back(); } catch (e) { /* nowhere to go */ } return; }
-  pushGuard(); backArmed = d === 'arm' ? now : null;
+  if (d === 'leave') { if (viaHistory) { try { history.back(); } catch (e) { /* nowhere to go */ } } return d; }
+  if (viaHistory) pushGuard(); backArmed = d === 'arm' ? now : null;
   if (d === 'pause') { if (mapOpen) toggleMap(false); else setMode('pause'); }
   else if (d === 'resume') $('resumeBtn').click();
   else if (d === 'menu') { if (mapOpen) toggleMap(false); else if (MODE === 'offer') offerKey(game, 'KeyL', menu); else padBack(); }
   else if (d === 'arm') backHint('Press Back again to leave the game');
-});
+  return d;
+}
+window.addEventListener('popstate', () => { systemBack(true); });
+installBridge(() => systemBack(false));       /* inside the app the system Back comes as window.DS_BACK() instead (src/core/appbridge.js) */
 function padPress(n) {
   if (mapOpen) { if (n === 'select' || n === 'b') toggleMap(false); else if (n === 'start') { toggleMap(false); setMode('pause'); } else if (n === 'lb' || n === 'rb') { const T = ['map', 'build', 'stats']; qlTab(T[(T.indexOf(qlCur) + (n === 'rb' ? 1 : 2)) % 3]); } return; }
   if (MODE === 'play') {
@@ -426,8 +430,9 @@ function padPress(n) {
   }
   if (MODE === 'pause' && (n === 'start' || n === 'b') && !$('menuScreen').classList.contains('on')) { $('resumeBtn').click(); return; }       /* B on the pause menu resumes; on Options opened from it, B steps back to the pause menu */
   if (n === 'lb' || n === 'rb' || n === 'y') { const r = padTopRoot(), el = r && r.querySelector('[data-pad-' + n + ']'); if (el) { el.click(); return; } }       /* a screen names its own shoulder and Y actions (Options: tabs and Defaults) */
+  if (n === 'start' && MODE === 'start') { const r = padTopRoot(), el = r && (r.querySelector('[data-pad-start]:not([disabled])') || r.querySelector('.navRow button:not(.small):not([disabled]), #mPlay:not([disabled]), #pfGo:not([disabled])')); if (el) { el.click(); return; } }       /* Start takes a menu's main button (Next, Play) from anywhere on the screen */
   if (n === 'b') { padBack(); return; }
-  if (n === 'a') { if (!ringEl()) padMove('down'); else padPressEl(); return; }
+  if (n === 'a') { if (!ringEl()) padMove('down'); else if (!padPressEl()) padMove('down'); return; }       /* a ring left on a screen that has gone is put on the new screen, not lost */
   if (n === 'left' || n === 'right') { if (padAdjust(n)) return; }
   if (n === 'up' || n === 'down' || n === 'left' || n === 'right') padMove(n);
 }

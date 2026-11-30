@@ -1,6 +1,7 @@
 // Gamepad for menus and every game mode: edge-triggered buttons with a repeat on the directions, and a gold focus ring that moves over
 // the visible, enabled buttons of whatever screen is on top. The pure part (PadEdges, padLook) has no DOM, so it is unit-tested.
 // Standard mapping: A 0, B 1, X 2, Y 3, LB 4, RB 5, Select 8, Start 9, d-pad 12 to 15, left stick axes 0 and 1.
+import { allPads } from './appbridge.js';
 export const REPEAT_FIRST = 0.35, REPEAT = 0.18;            // seconds: the first repeat waits a little longer so one tap never steps twice
 const NAMES = { 0: 'a', 1: 'b', 2: 'x', 3: 'y', 4: 'lb', 5: 'rb', 8: 'select', 9: 'start', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
 const DIRS = { up: 1, down: 1, left: 1, right: 1 };
@@ -34,7 +35,7 @@ let activeIx = -1;
 export function pickPad(pads) { let first = null, act = null;
   for (const p of pads || []) { if (!p || !p.connected) continue; if (!first) first = p; const live = (p.buttons || []).some(b => b && (b.pressed || (b.value || 0) > 0.5)) || (p.axes || []).slice(0, 4).some(v => Math.abs(v || 0) > 0.5); if (live && p.index !== activeIx) act = p; else if (p.index === activeIx && !act) act = p; }
   if (act) activeIx = act.index; return act || first; }
-export function firstPad() { return pickPad(typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : []); }
+export function firstPad() { return pickPad(allPads()); }       /* the WebView's pads plus the app's bridged one (src/core/appbridge.js) */
 
 // ---- focus ring over the buttons of the top screen (browser only) ----
 const SEL = 'button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), a[href], [data-padfocus]';
@@ -59,8 +60,11 @@ export function move(dir) {
     if (el === cur) continue; const r = el.getBoundingClientRect(), dx = r.left + r.width / 2 - cx, dy = r.top + r.height / 2 - cy;
     const along = dir === 'left' ? -dx : dir === 'right' ? dx : dir === 'up' ? -dy : dy, across = dir === 'left' || dir === 'right' ? Math.abs(dy) : Math.abs(dx);
     if (along < 4 || across > along * 2.5 + c.height) continue;
-    const s = along + across * 2; if (s < bs) { bs = s; best = el; }
+    const lane = across < (dir === 'left' || dir === 'right' ? c.height : c.width) * 0.6;       /* a control in the same row (or column) always beats one that is only nearer */
+    const s = along + across * 2 + (lane ? 0 : 1e5); if (s < bs) { bs = s; best = el; }
   }
+  if (best && bs >= 1e5) best = null;       /* nothing in line: fall through to the nearest by distance below */
+  if (!best) { bs = 1e18; for (const el of list) { if (el === cur) continue; const r = el.getBoundingClientRect(), dx = r.left + r.width / 2 - cx, dy = r.top + r.height / 2 - cy, along = dir === 'left' ? -dx : dir === 'right' ? dx : dir === 'up' ? -dy : dy, across = dir === 'left' || dir === 'right' ? Math.abs(dy) : Math.abs(dx); if (along < 4 || across > along * 2.5 + c.height) continue; const s = along + across * 2; if (s < bs) { bs = s; best = el; } } }
   if (!best) {                                                                    // nothing straight that way: step through reading order
     const sorted = list.slice().sort((a, b) => { const A = a.getBoundingClientRect(), B = b.getBoundingClientRect(); return Math.abs(A.top - B.top) > 8 ? A.top - B.top : A.left - B.left; });
     const i = sorted.indexOf(cur), n = dir === 'down' || dir === 'right' ? i + 1 : i - 1; if (n >= 0 && n < sorted.length) best = sorted[n];
