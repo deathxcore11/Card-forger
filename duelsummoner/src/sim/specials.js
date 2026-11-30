@@ -179,7 +179,7 @@ export function updateSpecials(g, dt) {
     if (!t.on) continue;
     t.life -= dt; if (t.life <= 0) { t.on = false; continue; }
     const T = SPECIALS.pharaoh.traps, dx = p.x - t.x, dz = p.z - t.z;
-    if (dx * dx + dz * dz < T.stepRadius * T.stepRadius && Math.abs(p.y - t.y) < 1.5) { t.on = false; explode(g, t.x, t.y, t.z, T.burstRadius, T.dmg * g.dmgMul, 0, 0xb050ff, 'a Pharaoh trap card'); }
+    if (dx * dx + dz * dz < T.stepRadius * T.stepRadius && Math.abs(p.y - t.y) < 1.5) { t.on = false; explode(g, t.x, t.y, t.z, T.burstRadius, T.dmg * g.dmgMul, 0, 0xb050ff, 'a Pharaoh face-down card'); }
   }
 }
 
@@ -188,7 +188,7 @@ function updatePharaoh(g, sp, dt, dx, dz, d) {
   const frac = sp.hp / sp.maxHp, phase = frac > S.phase2 ? 1 : frac > S.phase3 ? 2 : 3;
   if (phase !== b.phase) {
     b.phase = phase; g.emit('bossphase', phase);
-    g.event('banner', phase === 2 ? 'Phase two: face-down traps cover the floor.' : 'Phase three: the sand rises.');
+    g.event('banner', phase === 2 ? 'Phase two: face-down cards cover the floor.' : 'Phase three: the sand rises.');
     addFx(g, { type: 'ring', owner: 1, x: sp.x, y: sp.y, z: sp.z, r: 12, dur: 0.8, color: 0xe8c56a });
   }
   if (sp.st === 1) {                                               // blade windup: marked arc
