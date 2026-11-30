@@ -80,6 +80,12 @@ PY
     [ "$(stat -c %s "$A/lm/art/c/$PACK")" = "$PSIZE" ] || { echo "Lost Memories art pack $PACK is not the page's $PSIZE bytes" >&2; exit 1; }
   fi
 fi
+# Duel Summoner, the real web game as its builder finished it (page, code, models, boards, the sounds it plays), answered from the
+# app at its own address (ui/DuelSummonerPack.kt). Like Lost Memories it comes from the project's files, never the repository; a
+# build without it shows Duel Summoner as coming soon. DS_WEB overrides the folder.
+DS_WEB=${DS_WEB:-/mnt/project-files/duel-summoner/app-web}
+rm -rf "$A/ds"
+if [ -f "$DS_WEB/index.html" ]; then mkdir -p "$A/ds" && cp -r "$DS_WEB"/. "$A/ds/"; echo "duel summoner bundled: $(du -sh "$A/ds" | cut -f1)"; fi
 # The site's own random deck builder for QuickJS (Lobby > Random, play/RandomBuild.kt), bundled from the web modules with the
 # esbuild pinned in scripts/js-tools. Until 5 Nov this step was missing, so no APK carried it and Random always stopped.
 (cd "$HERE/scripts/js-tools" && npm ci --no-audit --no-fund --silent) && mkdir -p "$HERE/build"

@@ -136,6 +136,8 @@ private sealed interface Screen {
     data object Adventures : Screen
     /** Lost Memories: the real game, run from the app's own pack (ui/LostMemoriesScreen.kt). */
     data object LostMemories : Screen
+    /** Duel Summoner: the real web game, run from the app's own pack (ui/DuelSummonerScreen.kt). */
+    data object DuelSummoner : Screen
     /** A Play page not yet native: the site's own, in the web view (Planeswalk stays here for good). */
     data class Web(val url: String, val press: String? = null) : Screen
     data class Match(val pick: Pick) : Screen
@@ -158,6 +160,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         dev.cardstashy.nativeplay.ui.LostMemories.ready = dev.cardstashy.nativeplay.ui.LostMemoriesPack.packed(this) // the hub opens the game only in a build that carries it
+        dev.cardstashy.nativeplay.ui.DuelSummoner.ready = dev.cardstashy.nativeplay.ui.DuelSummonerPack.packed(this)
+        dev.cardstashy.nativeplay.ui.DuelSummoner.hub = dev.cardstashy.nativeplay.ui.DuelSummonerPack.hasHub(this)
         dev.cardstashy.nativeplay.play.PlayRules.warm(this)
         // First, so a stall anywhere in start-up is caught too (the 0.3.2 freeze hit 2 s after launch).
         // Silent: a stall or crash report uploads itself; nothing shows on screen (test strip and frame watch off since 0.3.8).
@@ -241,7 +245,7 @@ class MainActivity : ComponentActivity() {
      */
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
         dev.cardstashy.nativeplay.ui.MenuIdle.input(android.os.SystemClock.uptimeMillis())
-        if (dev.cardstashy.nativeplay.ui.LmPad.key(event)) return true // Lost Memories open: the pad plays the game (ui/LmPad.kt)
+        if (dev.cardstashy.nativeplay.ui.LmPad.key(event) || dev.cardstashy.nativeplay.ui.DsPad.key(event)) return true // Lost Memories open: the pad plays the game (ui/LmPad.kt)
         if (event.isFromSource(android.view.InputDevice.SOURCE_GAMEPAD)) dev.cardstashy.nativeplay.ui.Pad.used()
         if (event.action == android.view.KeyEvent.ACTION_DOWN && (event.isFromSource(android.view.InputDevice.SOURCE_GAMEPAD) || event.isFromSource(android.view.InputDevice.SOURCE_DPAD)))
             dev.cardstashy.nativeplay.ui.PadPrompts.lastPress = android.os.SystemClock.uptimeMillis()
@@ -285,7 +289,7 @@ class MainActivity : ComponentActivity() {
     private var dpadEntered = 0
     override fun dispatchGenericMotionEvent(ev: android.view.MotionEvent): Boolean {
         dev.cardstashy.nativeplay.ui.MenuIdle.input(android.os.SystemClock.uptimeMillis())
-        if (dev.cardstashy.nativeplay.ui.LmPad.motion(ev)) return true
+        if (dev.cardstashy.nativeplay.ui.LmPad.motion(ev) || dev.cardstashy.nativeplay.ui.DsPad.motion(ev)) return true
         if (ev.isFromSource(android.view.InputDevice.SOURCE_JOYSTICK) && ev.action == android.view.MotionEvent.ACTION_MOVE) {
             dev.cardstashy.nativeplay.ui.Pad.used()
             // The d-pad on many handhelds (the AYN Portal among them) arrives as a hat, not keys: one ring step per press. Taking the
@@ -567,11 +571,15 @@ private fun App(activity: MainActivity) {
         }
         Screen.Adventures -> {
             LaunchedEffect(Unit) { activity.inGame(false) }
-            dev.cardstashy.nativeplay.ui.AdventuresRoute(onBack = { back() }, host = dev.cardstashy.nativeplay.ui.AdventureHost(web = { go(Screen.Web(it)) }, lostMemories = { go(Screen.LostMemories) }))
+            dev.cardstashy.nativeplay.ui.AdventuresRoute(onBack = { back() }, host = dev.cardstashy.nativeplay.ui.AdventureHost(web = { go(Screen.Web(it)) }, lostMemories = { go(Screen.LostMemories) }, duelSummoner = { go(Screen.DuelSummoner) }))
         }
         Screen.LostMemories -> {
             LaunchedEffect(Unit) { activity.inGame(true) }
             dev.cardstashy.nativeplay.ui.LostMemoriesScreen(onLeave = { back() })
+        }
+        Screen.DuelSummoner -> {
+            LaunchedEffect(Unit) { activity.inGame(true) }
+            dev.cardstashy.nativeplay.ui.DuelSummonerScreen(onLeave = { back() })
         }
         is Screen.Story -> {
             LaunchedEffect(Unit) { activity.inGame(false) }
@@ -747,7 +755,7 @@ private fun presenceWhere(s: Screen): dev.cardstashy.nativeplay.play.Presence.Wh
     is Screen.Shop -> dev.cardstashy.nativeplay.play.Presence.Where("play", if (s.tab == "packs") "packs" else "shop")
     is Screen.Achievements -> dev.cardstashy.nativeplay.play.Presence.Where("play", "deeds")
     is Screen.Story -> dev.cardstashy.nativeplay.play.Presence.Where("play", "story")
-    Screen.Adventures, Screen.LostMemories -> dev.cardstashy.nativeplay.play.Presence.Where("play", "home")
+    Screen.Adventures, Screen.LostMemories, Screen.DuelSummoner -> dev.cardstashy.nativeplay.play.Presence.Where("play", "home")
     else -> dev.cardstashy.nativeplay.play.Presence.Where("app")
 }
 

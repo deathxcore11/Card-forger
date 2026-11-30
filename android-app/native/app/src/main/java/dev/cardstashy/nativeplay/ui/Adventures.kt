@@ -11,7 +11,7 @@ package dev.cardstashy.nativeplay.ui
  */
 
 /** What the hub lets a game call on the app when it launches. Add a field here when a native game needs one (a screen route). */
-class AdventureHost(val web: (String) -> Unit, val lostMemories: () -> Unit = {})
+class AdventureHost(val web: (String) -> Unit, val lostMemories: () -> Unit = {}, val duelSummoner: () -> Unit = {})
 
 /** A game's own achievements: [earned] of [total], and the one it is closest to, in words. */
 class AdventureProgress(val earned: Int, val total: Int, val next: String? = null) {
@@ -126,4 +126,16 @@ object LostMemories : AdventureGame {
     @Volatile override var ready = false
     override fun launch(host: AdventureHost) = host.lostMemories()
 }
-private val DuelSummoner: AdventureGame = Soon("duel-summoner", "Duel Summoner", "Summoner survival run", "Run, jump and survive the swarm with summoned monsters. Eight minutes a run.", 0xFF3FA89AL)
+/** Duel Summoner: the real web game, run from the app's own pack. Ready only in a build that carries it ([ready] and [hub] are set at launch). */
+object DuelSummoner : AdventureGame {
+    override val id = "duel-summoner"
+    override val name = "Duel Summoner"
+    override val style = "Summoner survival run"
+    override val blurb = "Run, jump and survive the swarm with summoned monsters. Eight minutes a run."
+    override val accent = 0xFF3FA89AL
+    @Volatile var hub = false
+    override val art get() = if (hub) "file:///android_asset/ds/hub.webp" else null
+    override val artFocus = 0f
+    @Volatile override var ready = false
+    override fun launch(host: AdventureHost) = host.duelSummoner()
+}
