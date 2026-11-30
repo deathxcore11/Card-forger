@@ -64,6 +64,11 @@ const cl = (x, a, b) => Math.max(a, Math.min(b, x));
 
 // note samples the park moments are played with (recorded, one note each): base midi of each
 export const NOTE_BASE = { NT_BELL: 72, NT_GLOCK: 79, NT_HARP: 67, NT_CHOIR: 60, NT_BRASS: 60, NT_TIMP: 45, NT_PLUCK: 60, NT_KALIMBA: 72 };
+// the Epic boards' landing shimmers (CALL-38, Randall 29 Nov: "one quiet shimmer on Epics"): EP_<character>_<k>, every pitched part an octave of C6, so it tunes to any chord tone
+export const EPIC_BASE = 84;
+export const COURT = ['doorwright', 'lookingsky', 'tallyman', 'choir', 'kinginyellow'];       // every board of a Court god is Epic
+export const EPIC_ECHO = { EP_DOORWRIGHT_9: [1, -6], EP_KINGINYELLOW_7: [1, -8] };       // the Knocker: something knocks back a beat later; the Lake: your reflection a beat behind you (beats, dB)
+export const epicCode = boardId => { const m = /^([a-z]+)-(\d+)$/.exec(String(boardId || '').toLowerCase()); return m && (+m[2] === 10 || COURT.includes(m[1])) ? 'EP_' + m[1].toUpperCase() + '_' + m[2] : null; };
 const MAT = { stone: 'STONE', concrete: 'STONE', marble: 'STONE', rock: 'STONE', metal: 'METAL', steel: 'METAL', iron: 'METAL', rail: 'METAL', wood: 'WOOD', timber: 'WOOD', glass: 'GLASS', crystal: 'GLASS',
   ice: 'ICE', snow: 'ICE', chain: 'CHAIN', plank: 'PLANK', board: 'PLANK', gold: 'GOLD', 'gold kerb': 'GOLD', kerb: 'STONE', sand: 'STONE', mud: 'PLANK', grass: 'PLANK', ash: 'STONE', water: 'ICE' };
 const mat = m => MAT[String(m || '').toLowerCase()] || (String(m || '').toUpperCase() in { STONE: 1, METAL: 1, WOOD: 1, GLASS: 1, ICE: 1, CHAIN: 1, PLANK: 1, GOLD: 1 } ? String(m).toUpperCase() : 'STONE');
@@ -76,7 +81,7 @@ export const warmFor = (materials = []) => [...WARM, ...[].concat(materials).fla
 export function createDirector(o) {
   const play = o.play, now = o.now, clock = o.clock || (() => null), key = o.key || (() => null);
   const lis = o.listener || (() => ({ x: 0, z: 0, rightX: 1, rightZ: 0 }));
-  const S = { hits: [], kills: [], landing: [], last: {}, slotT: {}, fireWin: [], heartT: 0, xp: { n: 0, t: -9 }, coin: { n: 0, t: -9 }, map: 'desert', streak: { n: 0, t: -9 }, braz: {} };
+  const S = { epic: null, epicT: -99, climb: null, hits: [], kills: [], landing: [], last: {}, slotT: {}, fireWin: [], heartT: 0, xp: { n: 0, t: -9 }, coin: { n: 0, t: -9 }, map: 'desert', streak: { n: 0, t: -9 }, braz: {} };
   // where a sound sits: distance falloff, pan from the camera's right, a darker filter and more room the further away
   function place(x, z, base = 0) {
     if (x == null || z == null || !isFinite(x) || !isFinite(z)) return { gain: base, pan: 0, wet: ROOMS[S.map].send, d: 0 };       // (a NaN never reaches a gain)
@@ -142,7 +147,7 @@ export function createDirector(o) {
     const tone = j => K.root + sc[((deg + j) % n + n) % n] + 12 * Math.floor((deg + j) / n); return { K, c, ext: [0, 2, 4, 7, 9, 11, 14].map(tone) }; }
   const near = (m, reg) => { while (m < reg - 6) m += 12; while (m > reg + 6) m -= 12; return m; };
   function grid(div = 4, t = now()) { const c = clockAt(t + 0.01); if (!c) return { t0: t + 0.02, step: 0.125 }; const s = 60 / c.bpm / (c.rate || 1) / div, n = c.startTime + Math.ceil((t + 0.01 - c.startTime) / s) * s; return { t0: n, step: s }; }
-  function note(code, midi, at_, gain = 0, x = {}) { return play(code, { rate: Math.pow(2, (midi - NOTE_BASE[code]) / 12) * rateAt(at_ ?? now()), at: at_, gain, bus: x.bus || 'pickup', wet: x.wet ?? ROOMS[S.map].send + 0.12, pan: x.pan, duck: x.duck, pri: x.pri, hush: x.hush, holdSet: x.holdSet }); }
+  function note(code, midi, at_, gain = 0, x = {}) { return play(code, { rate: Math.pow(2, (midi - (NOTE_BASE[code] ?? (code.startsWith('EP_') ? EPIC_BASE : 60))) / 12) * rateAt(at_ ?? now()), at: at_, gain, bus: x.bus || 'pickup', wet: x.wet ?? ROOMS[S.map].send + 0.12, pan: x.pan, duck: x.duck, pri: x.pri, hush: x.hush, holdSet: x.holdSet }); }
   const grinds = {};
   function grind(material, on, speed = 0.5, id = 0) {
     const M = mat(material), k = id + ':' + M;
@@ -411,6 +416,10 @@ export function createDirector(o) {
     if (v) at('IT03', place(v.a, v.b, -4), { at: slot(T + gstep() * 0.9), bus: 'pickup' });       // every summon strikes with the landing: their chorus, a step after the slam
     else if (bk && !lined) chime(slot(T + 1e-3), 0);       // a bank outside a line: the chime, retuned to the chord, a step after the slam
     if (bk) RS.own = [];       // the combo's tricks are spent
+    if (S.epic && (ld || pk || sl)) {       // an Epic board: one quiet shimmer on the band's next free step after the body, tuned to the chord's root (else its fifth, else its third), at most once a bar
+      const T2 = slot(T + gstep() * 0.9), cE = clockAt(T2), bar = cE ? 240 / cE.bpm / (cE.rate || 1) : 2;
+      if (T2 - S.epicT >= bar * 0.98) { const H = harm(T2), q = [H.P[0], H.P[2], H.P[1]].find(p => !H.rub(p)); if (q != null) { RS.taken.push(T2); S.epicT = T2; const m = near(q + 72, EPIC_BASE), X = { pri: 5, wet: ROOMS[S.map].send + 0.2 }, ec = EPIC_ECHO[S.epic]; note(S.epic, m, T2, -16, X); if (ec) note(S.epic, m, T2 + ec[0] * bar / 4, -16 + ec[1], { ...X, wet: X.wet + 0.15 }); } }
+    }
   }
   function event(type, a, b, c, data) {
     rideMark(type);
@@ -483,5 +492,51 @@ export function createDirector(o) {
     S.hits.length = 0; S.kills.length = 0; S.landing = []; RS.q.length = 0; RS.end = null;       // the bowl line goes on after an offer or a pause (its ladder keeps climbing); a new line or 'lineend' resets it
   }
   function room(map) { quiet(); RS.line = null; for (const k in S.braz) delete S.braz[k]; S.quietOn = false; S.idolSwap = false; S.idolHurt = -1; S.map = ROOMS[map] ? map : 'desert'; delete S.last.eclipse; S.ecl = S.eclOn = null; return ROOMS[S.map]; }       // a new stage: a new arena (its loops start again, no brazier is lit yet) and its own eclipse
-  return { event, fire, frame, room, quiet, cry, place, grind, eclipse: eclipseNow, state: S, ride: RS };
+  // ---- the UI kit's sounds (screens thread, 29 Nov 8:30 PM ET; bible 17-screens SCR-10, SCR-15): the game routes ui.on('sfx', e => SD.ui(e.name, e.arg)).
+  // Every pitched note is a tone of the chord the band is playing (the menus have their own band); the rhythmic ones snap to the band's step when one is
+  // within 40 ms (the kit fires its beat moments a frame after the beat, so they sound at once); the reward climb only ever goes up, one chord tone a step,
+  // each step bigger (more layers, louder), and the reveal is a chord sized by the rarity, the top one biggest with a second burst a beat later.
+  const RANK = { common: 0, plain: 0, uncommon: 1, bright: 1, rare: 2, gilded: 2, epic: 3, radiant: 3, legendary: 4, mythic: 4 };
+  const rankOf = a => (typeof a === 'number' || /^\d+$/.test(String(a)) ? cl(+a | 0, 0, 4) : (RANK[String(a || '').toLowerCase()] ?? 0));
+  function ui(name, arg) {
+    const t = now(), T = lock(t, HIT), H = harm(T), X = chord(T).ext, up = (i, R) => near(X[0], R) + (X[i % 3] - X[0]) + 12 * Math.floor(i / 3), G = grid(4, T), s = G.step, U = { bus: 'ui' };
+    const tone = q => H.P.includes(((q % 12) + 12) % 12), above = (m, gap) => { let q = m + gap; while (q < m + 14 && !tone(q)) q++; return q; };
+    switch (name) {
+      case 'move': return play('NT_TICK', { gain: -18, bus: 'ui' });
+      case 'tick': return play('NT_TICK', { gain: -13, rate: 1.25, bus: 'ui' });
+      case 'ok': return play('SF101', { gain: -6, bus: 'ui' });
+      case 'back': return play('SF102', { gain: -7, bus: 'ui' });
+      case 'no': return play('SF103', { gain: -6, bus: 'ui' });
+      case 'tab': play('SF100', { gain: -10, bus: 'ui' }); return note('NT_KALIMBA', up(2, 79), t, -13, U);
+      case 'flip': return play('SF106', { gain: -6, at: T, bus: 'ui' });
+      case 'chest-open': S.climb = null; return play('CH01', { gain: -4, at: T, bus: 'ui' });
+      case 'mouth-shut': note('NT_TIMP', up(0, 45), T, -8, U); return note('NT_CHOIR', up(0, 55), T, -16, U);       // the lids meet: a low root (arg, the mouth's id, picks its own sound once those exist)
+      case 'mouth-open': note('NT_HARP', up(0, 67), T, -10, U); note('NT_HARP', up(2, 67), T + s, -11, U); return note('NT_CHOIR', up(0, 60), T, -15, U);
+      case 'tally': { const n = Math.max(1, arg | 0); play('NT_TICK', { at: T, gain: -10, bus: 'ui' }); return note('NT_BELL', up(Math.min(n - 1, 7), 67), T, -9, U); }       // one line a beat, one chord tone higher each line
+      case 'rarity': {       // one step of the climb: arg the step (0 = it starts) or the rarity's name
+        const i = rankOf(arg), first = arg === 0 || arg === '0' || S.climb == null, m = first ? up(0, 67) : above(S.climb, i >= 3 ? 3 : 1); S.climb = m;
+        note('NT_BELL', m, T, -11 + 1.5 * i, U); play('CH02', { take: cl(i + 1, 1, 4), gain: -10 + i, at: T, bus: 'ui' });
+        if (i >= 1) note('NT_GLOCK', m + 12, T, -17 + 2 * i, U);
+        if (i >= 2) { note('NT_HARP', m - 12, T, -11 + i, U); note('NT_CHOIR', near(X[0], 60), T, -18 + 1.5 * i, U); }
+        if (i >= 3) { note('NT_BRASS', near(X[0], 55), T, -14 + 1.5 * i, U); note('NT_TIMP', near(X[0], 45), T, -12 + 1.5 * i, U); }
+        return true; }
+      case 'reveal': {       // the burst: a chord sized by the rarity (arg its name, or the climb's last step)
+        const r = rankOf(arg); S.climb = null; play('SF10' + (7 + r), { gain: -5 + r * 0.5, at: T, bus: 'ui', duck: r >= 3 ? 4 : 0 });
+        note('NT_HARP', up(0, 60), T, -8, U); note('NT_HARP', up(2, 60), T, -9, U); if (r >= 1) note('NT_HARP', up(1, 60), T, -9, U);
+        if (r >= 2) for (let i = 0; i < 3; i++) note('NT_BELL', up(i, 72), T, -10 + r, U);
+        if (r >= 3) { for (let i = 0; i < 3; i++) note('NT_CHOIR', up(i, 62), T, -11, U); note('NT_BRASS', up(0, 55), T, -6, U); note('NT_TIMP', up(0, 45), T, -4, U); }
+        if (r >= 4) { for (let i = 0; i < 7; i++) note('NT_GLOCK', up(i, 79), T + i * s / 2, -10 + i * 0.4, U); const G1 = grid(1, T + 0.05); note('NT_BELL', up(0, 72) + 12, G1.t0, -6, U); note('NT_TIMP', up(0, 45), G1.t0, -6, U); note('NT_BRASS', up(2, 60), G1.t0, -8, U); }       // the top step bursts again a beat later
+        return true; }
+      case 'take': { const r = rankOf(arg); play('SF112', { gain: -6, at: T, bus: 'ui' }); for (let i = 0; i <= r; i++) note('NT_HARP', up(i, 72), T + i * s / 2, -9 + i * 0.5, U); return true; }
+      case 'levelup': play('SF104', { gain: -2, at: T, duck: 6, bus: 'ui' }); return note('NT_TIMP', up(0, 45), T, -6, U);
+      case 'toast': { const r = rankOf(arg); note('NT_GLOCK', up(r, 79), T, -13 + r, U); if (r >= 3) note('NT_GLOCK', up(r + 2, 79), T + s, -12 + r, U); return true; }
+      case 'banner': { const tn = String(arg || 'gold'); if (/gold|win|slam/.test(tn)) { note('NT_BRASS', up(0, 60), T, -8, U); note('NT_TIMP', up(0, 45), T, -8, U); } else if (/rose|ember|danger|red/.test(tn)) { note('NT_TIMP', up(0, 45), T, -6, U); note('NT_CHOIR', up(0, 55), T, -12, U); } else note('NT_BELL', up(2, 72), T, -9, U); return true; }
+      case 'grow': { play('BK01', { gain: -4, at: T, bus: 'ui' }); const n = 3 + cl(arg | 0, 0, 2); for (let i = 0; i < n; i++) note('NT_HARP', up(i, 67), T + i * s, -8 + i * 0.4, U); return true; }
+      case 'won': { for (let i = 0; i < 5; i++) note('NT_BELL', up(i, 72), T + i * s, -5 + i * 0.3, { ...U, duck: i === 0 ? 4 : 0 }); for (let i = 0; i < 3; i++) note('NT_CHOIR', up(i, 62), T + 5 * s, -9, U); note('NT_BRASS', up(0, 55), T + 5 * s, -5, U); note('NT_TIMP', up(0, 45), T + 5 * s, -4, U); return true; }
+      default: return false;
+    }
+  }
+  // the board the player rides (its id from the boards data, 'wend-10'): an Epic board (k 10, or any board of a Court god) gets its landing shimmer, EP_WEND_10; any other board, none
+  function board(id) { S.epic = epicCode(id); S.epicT = -99; if (S.epic && o.preload) o.preload([S.epic]); return S.epic; }
+  return { event, fire, frame, room, quiet, cry, place, grind, board, ui, eclipse: eclipseNow, state: S, ride: RS };
 }

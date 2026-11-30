@@ -25,6 +25,7 @@ import { BLOCKS, blockGroup, blockMerged, animateBlocks, blockSwing } from './mo
 import { fusedBody } from './chimera.js';
 import { makeRidePose, applyRidePose } from './ridepose.js';
 import { trickPose } from './trickpose.js';
+import { boardSpec, makeBoard } from './boards.js';
 // the block look (?blocks=1): which block model draws which game actor (index.json ids). An actor with no entry, or whose file is missing, keeps its current look.
 export const BLK_ENEMY = { 0: 'husk', 1: 'runner', 2: 'seer', 3: 'ram', 4: 'bloat', 5: 'scarab', 6: 'hunter' };
 // a map theme casts its own enemies over the sim kinds (husk the swarm, runner the rusher, seer the shooter, golem the charger, bloat the exploder, scarab the flyer, hunter the pack): set before the actors are built
@@ -464,8 +465,13 @@ export class Actors {
     if (this._bRide && this._bRide.id !== rid) { this.scene.remove(this._bRide.root); this._bRide = null; }
     if (!this._bCard) { this._bCard = blockGroup(BLOCKS.card); const c = this._bCard.root, m = BLOCKS.card; c.scale.setScalar(2.0 / m.size.z); c.position.y = 0.02; for (const ch of G.children) ch.visible = false; G.add(c); }
     if (!this._bRide) { this._bRide = blockGroup(BLOCKS[rid]); this._bRide.id = rid; this.scene.add(this._bRide.root); }       // the card scaled to the board's 2 m length; the rider is the duelist's ride model, or its on-foot one
+    { const want = boardSpec(g.duelist, window.__dsBoardId), wid = want ? want.id : null;       /* the rider's board (src/view/boards.js) in place of the card, when the board engine is loaded */
+      if (this._board3 && this._board3.id !== wid) { G.remove(this._board3.root); try { this._board3.dispose(); } catch (e) { /* gone */ } this._board3 = null; this._bCard.root.visible = true; }
+      if (!this._board3 && want) { const b = makeBoard(want, 2.0); if (b) { b.root.position.y = 0.02; G.add(b.root); this._bCard.root.visible = false; this._board3 = b; if (this.onBoard) this.onBoard(b.id); } }
+      const B3 = this._board3; if (B3 && rd) { const fl = g.rflow ? (Math.min(5, g.rflow.step || 1) - 1) / 4 : 0, F = g.rflow, ch = F && F.boost !== undefined ? F.boost : 0;
+        if (this._landK === 1 && !this._b3Landed) B3.land(this.vt); this._b3Landed = this._landK === 1; B3.update(this.vt, window.__dsBeat || this.vt * 2, fl, ch, window.__dsCalm ? 1 : 0); } }
     const on = G.visible && !!rd, Rr = this._bRide.root; Rr.visible = on; this._bRideOn = on; if (!on) return;
-    const P = this._pose || trickPose(rd), top = 0.02 + BLOCKS.card.size.y * this._bCard.root.scale.y, cr = 1 - 0.22 * (P.crouch || 0); Rr.position.set(G.position.x, G.position.y - P.lift + top + P.bodyLift, G.position.z); Rr.rotation.order = 'YXZ'; { const tr = this._lastBH === undefined ? 0 : (rd.heading - this._lastBH) / Math.max(this._dt || 0.016, 0.004); this._lastBH = rd.heading; const want = Math.max(-0.35, Math.min(0.35, -tr * 0.09)); this._lean = (this._lean || 0) + (want - (this._lean || 0)) * Math.min(1, (this._dt || 0.016) * 9); }       // lean into a carve, up to 20 degrees, eased over about 0.12 s
+    const P = this._pose || trickPose(rd), top = this._board3 ? 0.02 + 2.02 * this._board3.root.scale.y : 0.02 + BLOCKS.card.size.y * this._bCard.root.scale.y, cr = 1 - 0.22 * (P.crouch || 0); Rr.position.set(G.position.x, G.position.y - P.lift + top + P.bodyLift, G.position.z); Rr.rotation.order = 'YXZ'; { const tr = this._lastBH === undefined ? 0 : (rd.heading - this._lastBH) / Math.max(this._dt || 0.016, 0.004); this._lastBH = rd.heading; const want = Math.max(-0.35, Math.min(0.35, -tr * 0.09)); this._lean = (this._lean || 0) + (want - (this._lean || 0)) * Math.min(1, (this._dt || 0.016) * 9); }       // lean into a carve, up to 20 degrees, eased over about 0.12 s
     const sway = rd.grind || rd.manual || rd.flipT > 0 || rd.grabbing ? 0 : Math.sin(this.vt * 1.7) * 0.035, comp = (this._landK || 0) * 0.18 + Math.min(1, (rd.crouch || 0) / 0.6) * 0.14; Rr.position.y -= comp; Rr.scale.y = 1 - comp * 0.6; Rr.rotation.set(P.bodyPitch + comp * 0.5, rd.heading + rd.spin + P.bodyYaw, P.bodyRoll + (this._lean || 0) + sway);       // idle sway on the card, a crouch while the ollie charges, the knees giving on a landing Rr.scale.set(1, cr, 1);       // the rider stays upright over the card (the card flips under him) and takes the trick's body pose
     animateBlocks(this._bRide.id, this._bRide, g.t); for (const n in P.parts) { const pg = this._bRide.p[n]; if (pg) for (const ax in P.parts[n]) pg.rotation[ax] = P.parts[n][ax]; }
   }

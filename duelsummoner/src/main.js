@@ -7,6 +7,7 @@ import { setEnemyModels, setBossModel } from './view/actors.js';
 import { THEMES as THEMES_ALL, GYM_KIT } from './data/themes.js';
 import { audio, initAudio, setVolumes, play, musicPlan, musicSting, setAmbience, carve, stopCarve, preload, beat, musicClock, setRoom, loopStart, soundsNow, musicAccents, light } from './view/audio.js';
 import { createDirector, warmFor } from './view/sound-director.js';
+import { loadBoards, shadeBoards } from './view/boards.js';
 import { cardDef } from './sim/field.js';
 import { EL as JEL } from './view/juice.js';
 import { themeFor } from './data/themes.js';
@@ -244,6 +245,12 @@ const fx = new Fx(scene, save.settings);
 const juice = new Juice(scene, (x, z) => heightAt(x, z), n => fx.shake(n)); juice.cam = camera;
 const groundLife = new GroundLife(scene); const skyLife = new SkyLife(scene);       // small life on the ground of the open world: tufts, stones, flowers, shards (view only)
 const actors = new Actors(scene, assets, fx); actors.ownCtx = { camera, renderer };
+// the approved boards (Bible DUEL-10, DUEL-21, DUEL-22): the rider stands on the character's own board in place of the ride card once the board
+// engine has loaded (src/view/boards.js); ?board=3 (k) or ?board=kael-10 (id) picks one to look at, else the character's Common starter (no board picker yet)
+{ const q = new URLSearchParams(location.search).get('board'); window.__dsBoardId = q ? (/^\d+$/.test(q) ? +q : q) : null; }
+loadBoards().then(ok => { if (ok) shadeBoards(scene); });
+let _bBar = 0, _bLast = 0;       /* the beat as one running count (bars x 4 + beat + phase) for the board's face */
+function boardBeat() { const b = beat(); if (b.bar < _bLast) _bBar++; _bLast = b.bar; return _bBar * 4 + b.bar + b.ph; }
 const ambient = new Ambient(scene, assets.butterflyPrep);
 const threads = new LeyThreads(scene, 6);                               // crimson ribbons toward the Gate
 const props = new Props(scene);
@@ -315,7 +322,8 @@ function beginNow(mode, sel) {
   for (const m of actors.specials.values()) scene.remove(m); actors.specials.clear();
   for (const m of actors.chests.values()) scene.remove(m); actors.chests.clear();
   drawHud(game, true); setMode('play'); lock();
-  { const k = MAPKEY[game.opts.theme] || 'desert'; setRoom(SD.room(k)); introWant = k; }       // stage 1's room and map intro (the sim's 'stage' event comes from stage 2 on); the intro goes out once the stage music is planned, on the next beat of the music you hear (see rideJuice)
+  { const k = MAPKEY[game.opts.theme] || 'desert'; setRoom(SD.room(k)); introWant = k; }
+  SD.board(actors._board3 ? actors._board3.id : null);       /* the shimmer is set again on every run start and restart */       // stage 1's room and map intro (the sim's 'stage' event comes from stage 2 on); the intro goes out once the stage music is planned, on the next beat of the music you hear (see rideJuice)
   const blind = !!game.oaths.blind; for (const id of ['minimap', 'boss', 'plate']) $(id).style.visibility = blind ? 'hidden' : '';      // Blind Oath
 }
 function pickDuelist(id) { duelist = id; }
@@ -496,7 +504,8 @@ const SD = createDirector({ play, now: () => (audio.ctx ? audio.ctx.currentTime 
   listener: () => { camera.getWorldDirection(_sdV); return { x: ip.x, z: ip.z, rightX: -_sdV.z, rightZ: _sdV.x }; },
   cryOf: id => { const D = MONSTERS[id] || FUSIONS[id]; if (!D) return null; let B = null; try { B = buildOf(id); } catch (e) { /* not a build */ } const m = game && game.field && (game.field.monsters || []).find(q => q && q.id === id);
     return { name: D.name, job: JOBOF[B && B.chain[0] ? B.chain[0].d : 'bite'] || 'melee', els: (B && B.els) || D.elements || [], tier: m ? formOf(id, m.level) + 1 : 1, rank: (B && B.rank) || 0, god: !!(D.god || D.tier === 'god'), secret: !!D.secret }; },
-  hp: () => (game && game.p && game.p.maxHp ? game.p.hp / game.p.maxHp : 1), drive: () => (runSignal.mods || 0) / 4, loop: loopStart });
+  hp: () => (game && game.p && game.p.maxHp ? game.p.hp / game.p.maxHp : 1), drive: () => (runSignal.mods || 0) / 4, loop: loopStart, preload });
+actors.onBoard = id => SD.board(id);       /* an Epic board's landing shimmer (CALL-38) follows the board the rider stands on */
 function soundFor(type, a, b, c, data) {
   if (!audio.ok || !audio.ctx) return;
   if (type === 'summon' || type === 'evolve' || type === 'fused') { SD.event(type, data); return; }       // these carry the id as their text
@@ -864,6 +873,7 @@ function frame(now) {
   if (waterMesh) { waterMesh.userData.update(camera.position); ripT -= dtReal || 0.016; if (ripT <= 0) { const sp = Math.hypot(game.p.vx, game.p.vz); for (const q of poolSpots(game.map)) if (Math.hypot(ip.x - q.x, ip.z - q.z) < q.r + 0.3 && sp > 1) { ripple(ip.x, ip.z, Math.min(1, 0.4 + sp / 14)); ripT = 0.28; } } }       // the duelist's steps in a pool make ripples
   const lpf = game.p.hp / game.p.maxHp, low = MODE === 'play' && !game.over && (lowShown ? lpf <= 0.33 : lpf <= 0.30);       if (low !== lowShown) { lowShown = low; $('lowhp').classList.toggle('on', low); }       // on at 30% of max LP or less, off again above 33%
   head.x = ip.x; head.y = ip.y + 1.5; head.z = ip.z;
+  window.__dsBeat = boardBeat(); window.__dsCalm = !!save.settings.reduceMotion;
   actors.update(game, alpha, camera.position, head, dtReal);
   if (actors.rig && actors.rig.marker) {      // the duelist marker (Auto): a white chevron over the head once the head has been out of sight for 0.5 s; it bobs
     const R = actors.rig; hiddenT = tagBlocked(head) ? hiddenT + (dtReal || 0.016) : 0; const on = hiddenT > 0.5 || window.__ds.markerAlways === true;
@@ -946,7 +956,7 @@ window.__ds = {
   measure: kind => { const A = actors; if (kind === 'duelist') return measureObject(A.rig.group); if (kind === 'summon') { const g = A.monsters.values().next().value; return g ? measureObject(g) : { n: 0 }; } if (String(kind).startsWith('enemy')) return measureObject(null, A.kinds[+String(kind).slice(6) || 0].body); return { n: 0 }; },
   renderer, get water() { return waterMesh; }, blitNow: drawFrame, paletteStrength: v => { blitMat.uniforms.strength.value = v; }, rigSil: () => actors.rig.see.sil, rigExtras: () => actors.rig.see.extras, rigMeshCount: () => { let n = 0, x = 0; if (actors.rig) actors.rig.group.traverse(o => { if (o.isMesh) { if (o.userData.extra) x++; else n++; } }); return { bodies: n, extras: x }; },
   fitHud, minimap, props, game, input, chase, touch, pickAndUse, threads, ambient, toggleMap, mapIsOpen: () => mapOpen, cfg: CFG, camera, scene, actors, assets, prof,
-  mode: () => MODE,
+  mode: () => MODE, SD,
   start: begin, begin, results, setMode, menus, fx, onEvent, save,
   pickDuelist, freeze: v => { frozen = !!v; }, signal: runSignal, audio,
   yaw: v => { input.yaw = v; },
