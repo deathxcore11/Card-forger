@@ -5,5 +5,6 @@ import desertRival from './desert-rival.js';
 import desertVendor from './desert-vendor.js';
 import desertChest from './desert-chest.js';
 import desertSecret from './desert-secret.js';
+import desertSpecial from './desert-special.js';
 // a spec with room: '<type>' is a room of that type (a rival ring, a rest camp...), dealt only to the grid's cells of that type
-export const PARK_FILES = { desert: [...desert, ...desertRival, ...desertVendor, ...desertChest, ...desertSecret] };
+export const PARK_FILES = { desert: [...desert, ...desertRival, ...desertVendor, ...desertChest, ...desertSecret, ...desertSpecial] };

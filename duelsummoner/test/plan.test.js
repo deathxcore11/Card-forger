@@ -6,7 +6,7 @@ import { PLANS } from '../src/data/plans/index.js';
 const mk = seed => new Game(seed, { duelist: 'kael', mode: 'run', world: 'regions', terrain: 'open', card: true, offers: false, difficulty: 'easy', plan: true });
 
 test('plan: every room of the desert plan stands where the plan puts it, at its own level, the same for every seed', () => {
-  const D = PLANS.desert; assert.equal(D.places.length, 100);
+  const D = PLANS.desert; assert.equal(D.places.length, 108); assert.equal(D.places.filter(q => q[1] === 'special').length, 8, 'the 8 special rooms (30 Nov)');
   for (const seed of [5, 11]) { const W = mk(seed).map.world; assert.ok(W.plan, 'the plan is loaded');
     for (const [id, , x, z, rot, y] of D.places) { const P = W.parks.byId[id]; assert.ok(P, id + ' placed'); assert.equal(P.x, Math.round(x)); assert.equal(P.z, Math.round(z)); assert.equal(P.rot, rot); assert.ok(Math.abs(P.hc - (y + 11)) < 0.04, id + ' level ' + P.hc + ' vs ' + (y + 11)); } }
 });
