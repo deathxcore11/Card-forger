@@ -12,7 +12,7 @@ import { settingsHtml, bindSettingsScreen, tabsFor, optionsHtml, bindOptions } f
 import { firstPad, ringEl, setRing } from '../core/padnav.js';
 import { OPT_TABS } from '../ui/options.js';
 import { SEALS } from '../data/seals.js';
-import { oathOpen, diffUnlocked, questProgress, questDone, closestQuests, questFor, mapRecord, masteryOf, outfitUnlocked, setCardEnabled, mapOpen, deckBoxOpen, hasSystem, nextSystem, systemState, systemProgress } from '../core/meta.js';
+import { oathOpen, diffUnlocked, questProgress, questDone, closestQuests, questFor, mapRecord, masteryOf, outfitUnlocked, setCardEnabled, mapOpen, deckBoxOpen, hasSystem, nextSystem, systemState } from '../core/meta.js';
 import { startBakedPreview } from './portraits.js';
 import { BASICS, FAMILIES } from '../data/roster.js';
 import { summonMeta, summonOwned, nearestSummons, gameId } from '../core/summonUnlocks.js';
