@@ -47,13 +47,27 @@ test('quests are data: tab, rarity, goal, stat and a reward on every entry', () 
 });
 
 
-test('staged tools: a fresh save has no Redraw, Exile or Pass and 3 zones of each kind; each bought tool switches its part on', () => {
+test('a bare save: one Monster Zone, one Spell Zone, no Fusion, Redraw, Exile or Pass; each bought feature switches its part on', () => {
   const m = defaultMeta(), g = new Game(5, { meta: simMeta(m) });
   assert.equal(g.field.redraws, 0); assert.equal(g.field.noRedraw, true); assert.equal(g.field.banishes, 0); assert.equal(g.field.noPass, true);
-  assert.equal(g.field.monsters.length + (g.field.bonusM ? 0 : 0) <= 3, true); assert.equal(g.field.spells.length, 3);
-  m.systems = ['redraw', 'zoneM', 'pass', 'zoneS', 'exile'];
+  assert.equal(g.field.monsters.length, 1); assert.equal(g.field.spells.length, 1); assert.equal(g.field.noFusion, true);
+  m.systems = ['mz2', 'mz3'];
+  assert.equal(new Game(5, { meta: simMeta(m) }).field.monsters.length, 3);
+  m.systems = ['mz2', 'mz3', 'mz4', 'sz2', 'sz3', 'sz4', 'redraw', 'pass', 'exile', 'fusion'];
   const h = new Game(5, { meta: simMeta(m) });
-  assert.ok(h.field.redraws > 0); assert.ok(!h.field.noRedraw); assert.ok(h.field.banishes > 0); assert.ok(!h.field.noPass); assert.ok(h.field.spells.length > 3);
+  assert.ok(h.field.redraws > 0); assert.ok(!h.field.noRedraw); assert.ok(h.field.banishes > 0); assert.ok(!h.field.noPass); assert.ok(!h.field.noFusion);
+  assert.equal(h.field.monsters.length, 4); assert.equal(h.field.spells.length, 4);
+});
+
+test('the Deck Box: a feature is bought once in gold, a zone needs the one before it, and the roster starts at 8', async () => {
+  const { buySystem, systemState, hasSystem, rosterSize } = await import('../src/core/meta.js');
+  const m = defaultMeta();
+  assert.equal(rosterSize(m), 8); assert.equal(systemState(m, 'mz3'), 'locked'); assert.equal(systemState(m, 'mz2'), 'ready');
+  assert.equal(buySystem(m, 10, 'mz2'), null, 'too poor');
+  assert.equal(buySystem(m, 1000, 'mz3'), null, 'needs the second zone first');
+  assert.equal(buySystem(m, 1000, 'mz2'), 950); assert.ok(hasSystem(m, 'mz2')); assert.equal(systemState(m, 'mz2'), 'owned');
+  assert.equal(buySystem(m, 1000, 'mz2'), null, 'bought once');
+  assert.equal(buySystem(m, 1000, 'r9'), 850); assert.equal(rosterSize(m), 9);
 });
 
 test('two summons at their cap: the next level-up offers their Fusion first, and taking it fuses them', async () => {

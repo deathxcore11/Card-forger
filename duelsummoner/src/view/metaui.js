@@ -1,10 +1,10 @@
-// Deck Box (spend Star Chips) and Card Library (what is unlocked, and the quest that opens the rest). Plain placeholder screens.
+// Deck Box (spend gold) and Card Library (what is unlocked, and the quest that opens the rest). Plain placeholder screens.
 import { DECK_BOX, QUESTS } from '../data/meta.js';
 import { MONSTERS, SPELLS, TRAPS, ONE_SHOTS } from '../data/cards.js';
 import { ITEMS } from '../data/items.js';
 import { deckIcon } from '../ui/icons.js';
-import { rankOf, upgradeCost, buyUpgrade, questFor, refundOne, refundKey, refundAll, refundValue, effectText, systemState, systemProgress, buySystem } from '../core/meta.js';
-import { SYSTEMS } from '../data/systems.js';
+import { rankOf, upgradeCost, buyUpgrade, questFor, refundOne, refundKey, refundAll, refundValue, effectText, systemState, systemNeeds, buySystem } from '../core/meta.js';
+import { SYSTEMS, SHELVES } from '../data/systems.js';
 
 const $ = id => document.getElementById(id);
 
@@ -12,8 +12,13 @@ export function showDeckBox(save, persist, back) {
   const meta = save.meta, keys = Object.keys(DECK_BOX), fmt = n => Number(n).toLocaleString('en-US');
   const NEEDS = { redraws: 'redraw', banishes: 'exile', chestReroll: 'redraw' }, gated = k => NEEDS[k] && systemState(meta, NEEDS[k]) !== 'owned';       // an upgrade to a tool waits for the tool itself
   const afford = k => { const c = upgradeCost(meta, k); return !gated(k) && c !== null && save.starChips >= c; };
-  // the staged tools: owned, ready to buy, or the milestone still to reach, in the order they open
-  const sysRow = () => '<div class="sysT">TOOLS</div><div class="sysRow">' + SYSTEMS.map((S, i) => { const st = systemState(meta, S.id), [h, n, what] = systemProgress(meta, S.id), can = st === 'ready' && save.starChips >= S.cost; return '<button class="sys ' + st + (can ? ' can' : '') + '" data-sys="' + S.id + '" style="--n:' + i + '"' + (can ? '' : ' disabled') + ' title="' + S.text + '"><b>' + S.name + '</b><small>' + S.text + '</small>' + (st === 'owned' ? '<span class="st own">&#10003; Yours</span>' : st === 'ready' ? '<span class="st' + (can ? ' ok' : '') + '">Buy &middot; ' + fmt(S.cost) + ' chips</span>' : '<span class="st">' + h + ' / ' + n + ' ' + what + '</span><span class="bar2"><i style="width:' + Math.round(h / n * 100) + '%"></i></span>') + '</button>'; }).join('') + '</div>';
+  // the shelves (src/data/systems.js): what the Deck Box sells besides upgrades, in gold. Only what is not yours yet is a tile; what is yours is one line. The roster shows its next slot only.
+  const sysTile = (S, i) => { const st = systemState(meta, S.id), can = st === 'ready' && save.starChips >= S.cost, need = st === 'locked' ? systemNeeds(meta, S.id) : [];
+    return '<button class="sys ' + st + (can ? ' can' : '') + '" data-sys="' + S.id + '" style="--n:' + i + '"' + (can ? '' : ' disabled') + ' title="' + S.text + '"><b>' + S.name + '</b><small>' + S.text + '</small>' +
+      (st === 'ready' ? '<span class="st' + (can ? ' ok' : '') + '">Buy &middot; ' + fmt(S.cost) + ' gold</span>' : '<span class="st">' + fmt(S.cost) + ' gold, after ' + need.join(' and ') + '</span>') + '</button>'; };
+  const sysRow = () => SHELVES.map(sh => { const all = SYSTEMS.filter(S => S.shelf === sh.id), mine = all.filter(S => systemState(meta, S.id) === 'owned'), left = all.filter(S => systemState(meta, S.id) !== 'owned'), show = sh.id === 'roster' ? left.slice(0, 1) : left;
+    if (!left.length && !mine.length) return '';
+    return '<div class="sysT">' + sh.name.toUpperCase() + ' <span class="dim">' + mine.length + ' of ' + all.length + ' yours</span></div>' + (show.length ? '<div class="sysRow">' + show.map(sysTile).join('') + '</div>' : '') + (mine.length && sh.id !== 'roster' ? '<div class="dim" style="font-size:12px;margin:-6px 0 10px">Yours: ' + mine.map(S => S.name).join(', ') + '</div>' : ''); }).join('') + '<div class="sysT">UPGRADES</div>';
   let sel = null, sheet = false, table = false;
   { const cheap = keys.filter(afford).sort((a, b) => upgradeCost(meta, a) - upgradeCost(meta, b))[0]; sel = cheap || keys[0]; }       // opens on the cheapest affordable upgrade, else the first tile
   const pips = (k, big) => { const r = rankOf(meta, k), n = DECK_BOX[k].cost.length; return '<span class="pips' + (big ? ' big' : '') + '">' + Array.from({ length: n }, (_, i) => '<i class="' + (i < r ? 'on' : '') + '"></i>').join('') + '</span>'; };
@@ -30,7 +35,7 @@ export function showDeckBox(save, persist, back) {
   const sheetHtml = () => '<div class="rsheet"><div class="panel"><h3>Refund</h3><div class="dim">Nothing is lost: any refund can be bought back.</div>' +
     '<button data-ref="one"' + (rankOf(meta, sel) ? '' : ' disabled') + '>Refund one rank (+' + fmt(refundValue(meta, sel, 'one')) + ')</button><button data-ref="key"' + (rankOf(meta, sel) ? '' : ' disabled') + '>Refund this upgrade (+' + fmt(refundValue(meta, sel, 'key')) + ')</button><button data-ref="all"' + (refundValue(meta, sel, 'all') ? '' : ' disabled') + '>Refund everything (+' + fmt(refundValue(meta, sel, 'all')) + ')</button><button id="dCancel" class="small">Cancel</button></div></div>';
   const render = () => {
-    $('metaBody').innerHTML = '<div class="dbHead"><button id="metaBack" class="small">BACK</button><h1>DECK BOX</h1><div class="dchips">Star Chips <b>' + fmt(save.starChips) + '</b></div></div>' + sysRow() + '<div class="dbWrap"><div class="dbGrid">' + keys.map(tile).join('') + '</div><div class="dbDet panel">' + details() + '</div></div>' + (sheet ? sheetHtml() : '');
+    $('metaBody').innerHTML = '<div class="dbHead"><button id="metaBack" class="small">BACK</button><h1>DECK BOX</h1><div class="dchips">Gold <b>' + fmt(save.starChips) + '</b></div></div>' + sysRow() + '<div class="dbWrap"><div class="dbGrid">' + keys.map(tile).join('') + '</div><div class="dbDet panel">' + details() + '</div></div>' + (sheet ? sheetHtml() : '');
     const nb = $('metaBody'); for (const t of nb.querySelectorAll('.dtile')) t.onclick = () => { sel = t.dataset.k; render(); };
     for (const t of nb.querySelectorAll('[data-sys]')) t.onclick = () => { const left = buySystem(meta, save.starChips, t.dataset.sys); if (left !== null) { save.starChips = left; persist(); render(); } };
     if ($('metaBack')) $('metaBack').onclick = () => { $('metaScreen').classList.remove('on'); back(); };

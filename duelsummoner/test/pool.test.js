@@ -7,10 +7,10 @@ import { Game } from '../src/sim/game.js';
 import { candidates } from '../src/sim/field.js';
 import { ROSTER_IDS } from '../src/data/basics.js';
 
-test('the pool is 8 to 14 summons, four on the field', () => {
-  assert.deepEqual([POOL.min, POOL.max, FIELD_RULES.monsterZones], [8, 14, 4]);
+test('the pool is 8 to 16 summons, four on the field', () => {
+  assert.deepEqual([POOL.min, POOL.max, FIELD_RULES.monsterZones], [8, 16, 4]);
   const ids = ROSTER_IDS;
-  assert.equal(poolOk(ids.slice(0, 7)), false); assert.equal(poolOk(ids.slice(0, 8)), true); assert.equal(poolOk(ids.slice(0, 14)), true); assert.equal(poolOk(ids.slice(0, 15)), false);
+  assert.equal(poolOk(ids.slice(0, 7)), false); assert.equal(poolOk(ids.slice(0, 8)), true); assert.equal(poolOk(ids.slice(0, 16)), true); assert.equal(poolOk(ids.slice(0, 17)), false);
 });
 test('a run with a pool deals no new summon from outside it', () => {
   const free = ROSTER_IDS.filter(id => MONSTERS[id]), pool = free.slice(0, 8);

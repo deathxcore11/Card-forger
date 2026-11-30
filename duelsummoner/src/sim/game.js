@@ -86,12 +86,12 @@ export class Game {
     this.mods = { reach: 0, burnDps: 0, burnDur: 0, markDur: 0, markBonus: 0, cardRate: 0, move: 0, dash: 0, maxLp: 0, pickup: 0, xp: 0, markExplode: null, monsterRate: 0 };
     const meta = this.opts.meta || null;                                    // permanent progress, handed in by the browser (pure data)
     this.metaMods = meta ? meta.mods : {};
-    this.unlockedCards = meta ? new Set(meta.cards) : null; this.unlockedSummons = meta && meta.summons ? new Set(meta.summons) : null; this.pool = poolOk(this.opts.pool) ? new Set(this.opts.pool) : null;       /* the summons switched on for this run (LOAD-02, 8 to 14); none given, or a wrong count, deals from every unlocked summon as before */ this.unlockedItems = meta ? new Set(meta.items) : null; if (this.unlockedItems) for (const k of Object.keys(ITEMS3)) this.unlockedItems.add(k);       // the new-design items have no unlock rule yet: open in every game
+    this.unlockedCards = meta ? new Set(meta.cards) : null; this.unlockedSummons = meta && meta.summons ? new Set(meta.roster ? meta.summons.slice(0, meta.roster) : meta.summons) : null;       /* the roster: 8 summons on a new save, up to 16 once bought; with no picker yet, the first ones owned */ this.pool = poolOk(this.opts.pool) ? new Set(this.opts.pool) : null;       /* the summons switched on for this run (LOAD-02, 8 to 14); none given, or a wrong count, deals from every unlocked summon as before */ this.unlockedItems = meta ? new Set(meta.items) : null; if (this.unlockedItems) for (const k of Object.keys(ITEMS3)) this.unlockedItems.add(k);       // the new-design items have no unlock rule yet: open in every game
     this.unlockedBoons = meta && meta.boons ? new Set(meta.boons) : null; this.unlockedPickups = meta && meta.pickups ? new Set(meta.pickups) : null;
     this.wardenKilled = false; this.trapEver = false;
     this.field = makeField(this.duelist, this.rcos); this.fog = makeFog();
     this.field.redraws += this.metaMods.redraws || 0; this.field.banishes += this.metaMods.banishes || 0;
-    { const S = meta && meta.systems, f = this.field; if (S) { if (!S.redraw) { f.redraws = 0; f.noRedraw = true; } if (!S.exile) f.banishes = 0; if (!S.pass) f.noPass = true; if (!S.zoneM) { f.monsters.length = 3; f.bonusM.length = 3; } if (!S.zoneS) { f.spells.length = 3; f.bonusS.length = 3; } } }       // the tools a save has not bought yet (src/data/systems.js): no Redraw, no Exile, no Pass, three zones of each kind
+    { const S = meta && meta.systems, f = this.field; if (S) { if (!S.redraw) { f.redraws = 0; f.noRedraw = true; } if (!S.exile) f.banishes = 0; if (!S.pass) f.noPass = true; const nM = 1 + (S.mz2 ? 1 : 0) + (S.mz3 ? 1 : 0) + (S.mz4 ? 1 : 0), nS = 1 + (S.sz2 ? 1 : 0) + (S.sz3 ? 1 : 0) + (S.sz4 ? 1 : 0); f.monsters.length = nM; f.bonusM.length = nM; f.spells.length = nS; f.bonusS.length = nS; if (!S.fusion || nM < 2) f.noFusion = true; } }       /* what a save has not bought yet in the Deck Box (src/data/systems.js): a new save has one Monster Zone, one Spell Zone, and no Redraw, Exile, Pass or Fusion */
     if (this.metaMods.startLevel) this.field.monsters[0].level = Math.min(10, 1 + this.metaMods.startLevel);
     recompute(this);
     this._openingHand();
@@ -257,7 +257,7 @@ export class Game {
     if (this.mode !== 'classic') { if (!chest && !prop && this.stagePrompt) this.prompt = this.stagePrompt; return; }
     const G = RUN.gate, dx = p.x - G.x, dz = p.z - G.z;
     if (this.boss.state === 'idle' && this.t >= G.earliest && dx * dx + dz * dz < G.radius * G.radius) {
-      if (!chest && !prop) this.prompt = '{use}: enter the Royal Gate (early, bonus Star Chips)';
+      if (!chest && !prop) this.prompt = '{use}: enter the Royal Gate (early, bonus gold)';
       if (cmd && cmd.use && !this.offer) startBoss(this, true);
     }
   }

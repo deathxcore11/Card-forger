@@ -3,7 +3,7 @@ import { summonMeta, applySummonRun } from './summonUnlocks.js';
 import { DECK_BOX, STARTER, OLD_STARTER } from '../data/meta.js';
 import { START_BOARDS } from '../data/boards.js';
 import { QUESTS } from '../data/quests.js';
-import { SYSTEMS, SYSTEM_BY_ID, DECK_BOX_QUESTS } from '../data/systems.js';
+import { SYSTEMS, SYSTEM_BY_ID, ROSTER_START, LEGACY_FREE, LEGACY_MAP } from '../data/systems.js';
 import { MASTERY, masteryRank, MAPS, DUELIST_INFO, LIBRARY_MIN } from '../data/progress.js';
 
 export function defaultMeta() {
@@ -11,7 +11,7 @@ export function defaultMeta() {
     deck: {}, unlockedCards: STARTER.cards.slice(), unlockedItems: STARTER.items.slice(), unlockedBoons: STARTER.boons.slice(), unlockedPickups: STARTER.pickups.slice(), itemsFound: [], stagesOpen: STARTER.stages, questsDone: [],
     totals: { kills: 0, chests: 0, vases: 0, runs: 0, bossKills: 0, stagesCleared: 0, fusions: 0, godFusions: 0, wardenKills: 0, minutes: 0, doorsFound: 0, deaths: 0, pickups: 0, boons: 0 },
     boards: START_BOARDS.slice(), board: 'plain-back',
-    best: {}, keys: {}, oathCount: {}, mastery: {}, maps: {}, duelists: STARTER.duelists.slice(), outfits: [], regalia: [], libraryOff: [], diffUnlock: {}, oathsOpen: [], systems: [], buys: 0
+    best: {}, keys: {}, oathCount: {}, mastery: {}, maps: {}, duelists: STARTER.duelists.slice(), outfits: [], regalia: [], libraryOff: [], diffUnlock: {}, oathsOpen: [], systems: [], shelf: 1, buys: 0
   };
 }
 export const rankOf = (meta, key) => Math.min(5, meta.deck[key] || 0);
@@ -29,7 +29,7 @@ export function deckMods(meta) {
 // what the sim receives. Cards the player switched off in the Card Library stay out of the offer pool.
 export function simMeta(meta) {
   const off = new Set(meta.libraryOff || []);
-  return { summons: summonMeta(meta).summons.slice(), systems: systemFlags(meta), mods: deckMods(meta), cards: meta.unlockedCards.filter(c => !off.has(c)), items: meta.unlockedItems.filter(c => !off.has(c)), deck: Object.assign({}, meta.deck), boons: (meta.unlockedBoons || STARTER.boons).slice(), pickups: (meta.unlockedPickups || STARTER.pickups).slice(), stagesOpen: meta.stagesOpen || 3 };
+  return { summons: summonMeta(meta).summons.slice(), roster: rosterSize(meta), systems: systemFlags(meta), mods: deckMods(meta), cards: meta.unlockedCards.filter(c => !off.has(c)), items: meta.unlockedItems.filter(c => !off.has(c)), deck: Object.assign({}, meta.deck), boons: (meta.unlockedBoons || STARTER.boons).slice(), pickups: (meta.unlockedPickups || STARTER.pickups).slice(), stagesOpen: meta.stagesOpen || 3 };
 }
 // switching a card off is refused when fewer than LIBRARY_MIN would stay on
 export function setCardEnabled(meta, id, on) {
@@ -63,16 +63,25 @@ export function effectText(key, r) {
   return Object.keys(tot).map(f => (tot[f] < 1 && tot[f] > 0 ? '+' + Math.round(tot[f] * 100) + '%' : '+' + tot[f]) + ' ' + (NAME[f] || f) + (tot[f] > 1 && /Redraw|Exile|Spell/.test(NAME[f] || '') ? 's' : '')).join(', ') || 'none';
 }
 
-// ---- the staged tools (src/data/systems.js): 'owned', 'ready' (may be bought) or 'locked' ----
-export const deckBoxOpen = meta => (meta.questsDone || []).length >= DECK_BOX_QUESTS || (meta.systems || []).length > 0 || Object.keys(meta.deck || {}).some(k => meta.deck[k] > 0);
-export const systemMet = (meta, S) => S.buys !== undefined ? (meta.buys || 0) >= S.buys : (meta.questsDone || []).length >= S.quests;
-export const systemState = (meta, id) => (meta.systems || []).includes(id) ? 'owned' : systemMet(meta, SYSTEM_BY_ID[id]) ? 'ready' : 'locked';
-export const systemProgress = (meta, id) => { const S = SYSTEM_BY_ID[id]; return S.buys !== undefined ? [Math.min(S.buys, meta.buys || 0), S.buys, 'Deck Box purchases'] : [Math.min(S.quests, (meta.questsDone || []).length), S.quests, 'quests done']; };
-export function buySystem(meta, chips, id) { const S = SYSTEM_BY_ID[id]; if (!S || systemState(meta, id) !== 'ready' || chips < S.cost) return null; (meta.systems || (meta.systems = [])).push(id); meta.buys = (meta.buys || 0) + 1; return chips - S.cost; }
-export const nextSystem = meta => SYSTEMS.find(S => !(meta.systems || []).includes(S.id)) || null;
-export function systemFlags(meta) { const o = {}; for (const S of SYSTEMS) o[S.id] = (meta.systems || []).includes(S.id); return o; }
-// a save from before the staged tools keeps every tool whose milestone it has already passed, free
-export function migrateSystems(meta) { if (meta.systems) return meta; meta.systems = []; meta.buys = meta.buys || Object.keys(meta.deck || {}).reduce((s, k) => s + (meta.deck[k] || 0), 0); for (const S of SYSTEMS) if (systemMet(meta, S)) meta.systems.push(S.id); return meta; }
+// ---- the shelves (src/data/systems.js): 'owned', 'ready' (every feature it needs is owned, so it may be bought) or 'locked' ----
+export const deckBoxOpen = () => true;       /* the Deck Box is on the menu of a new save */
+export const hasSystem = (meta, id) => (meta.systems || []).includes(id);
+export const systemMet = (meta, S) => S.needs.every(n => hasSystem(meta, n));
+export const systemState = (meta, id) => hasSystem(meta, id) ? 'owned' : systemMet(meta, SYSTEM_BY_ID[id]) ? 'ready' : 'locked';
+export const systemNeeds = (meta, id) => SYSTEM_BY_ID[id].needs.filter(n => !hasSystem(meta, n)).map(n => SYSTEM_BY_ID[n].name);
+export function buySystem(meta, gold, id) { const S = SYSTEM_BY_ID[id]; if (!S || systemState(meta, id) !== 'ready' || gold < S.cost) return null; (meta.systems || (meta.systems = [])).push(id); meta.buys = (meta.buys || 0) + 1; return gold - S.cost; }
+export const nextSystem = meta => SYSTEMS.find(S => !hasSystem(meta, S.id) && systemMet(meta, S)) || null;
+export function systemFlags(meta) { const o = {}; for (const S of SYSTEMS) o[S.id] = hasSystem(meta, S.id); return o; }
+// how many Monster Zones, Spell Zones and roster slots a save has bought
+export const zonesOf = (meta, kind) => 1 + [2, 3, 4].filter(n => hasSystem(meta, (kind === 'monster' ? 'mz' : 'sz') + n)).length;
+export const rosterSize = meta => ROSTER_START + SYSTEMS.filter(S => S.shelf === 'roster' && hasSystem(meta, S.id)).length;
+// a save from before the shelves keeps every feature the old build gave every player, plus the old staged tools it had bought
+export function migrateSystems(meta) {
+  const had = Array.isArray(meta.systems) ? meta.systems.slice() : [], out = [];
+  for (const id of LEGACY_FREE) out.push(id);
+  for (const id of had) { const to = LEGACY_MAP[id] || id; if (SYSTEM_BY_ID[to] && !out.includes(to)) out.push(to); }
+  meta.systems = out; meta.shelf = 1; return meta;
+}
 // maps open one at a time: the first is open, each next one once the map before it has been cleared in a full run on any difficulty
 export const mapOpen = (meta, id) => { const i = MAPS.findIndex(m => m.id === id); if (i <= 0) return true; const prev = MAPS[i - 1].id; return ((meta.diffUnlock || {})[prev] || []).length > 0 || DIFF_ORDER.some(d => (mapRecord(meta, prev, d, 'run').cleared || []).length > 0); };
 

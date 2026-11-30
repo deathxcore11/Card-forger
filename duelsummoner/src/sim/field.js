@@ -108,6 +108,7 @@ export function anyFusion(a, b) {
   return id;
 }
 export function fusionsReady(g) {
+  if (g.field.noFusion) return [];       /* Fusion is bought in the Deck Box, and needs two Monster Zones */
   const f = g.field, out = [], FL = FIELD_RULES.fusionLevel, bell = v2Bell(g), M = f.monsters.filter(m => m && m.level >= (bell ? 7 : FL));       // Seventh Bell: once a stage, one of the pair may be level 7
   const seen = new Set(); for (let i = 0; i < M.length; i++) for (let j = 0; j < M.length; j++) { if (i === j || (bell && M[i].level < FL && M[j].level < FL)) continue; const pk = [M[i].id, M[j].id].sort().join('|'); if (seen.has(pk)) continue; const id = anyFusion(M[i].id, M[j].id); if (id && !out.includes(id) && !(FUSIONS[id] && !FUSIONS[id].any && FUSIONS[id].from[0] !== M[i].id)) { out.push(id); seen.add(pk); } }       // one Fusion per pair: the summon that has been on the field longest is the Line       // the first is the Line: each order is its own Fusion (a named pair only one way)
   return out.slice(0, 4);

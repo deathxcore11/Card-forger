@@ -21,7 +21,7 @@ function withDefaults(s) {                                           // older sa
   if (!(s.meta && s.meta.oathsOpen)) { out.meta.oathsOpen = undefined; migrateSeals(out.meta); }       // a save from before the seals: Oaths already kept stay open, the rest are sealed
   if (!(s.meta && s.meta.diffUnlock)) { out.meta.diffUnlock = undefined; migrateDiffUnlock(out.meta); }       // a save from before the unlock order
   const had = s.meta || {}, hadLadder = !!had.stagesOpen;
-  if (!had.systems) { out.meta.systems = undefined; if ((had.totals || {}).runs > 0 || (had.questsDone || []).length > 0) migrateSystems(out.meta); else out.meta.systems = []; }       // a save from before the staged tools keeps the ones it has earned
+  if (!had.shelf) { out.meta.systems = had.systems; if ((had.totals || {}).runs > 0 || (had.questsDone || []).length > 0 || (had.systems || []).length > 0) migrateSystems(out.meta); else { out.meta.systems = []; out.meta.shelf = 1; } }       // a save from before the staged tools keeps the ones it has earned
   if (!hadLadder) { out.meta.stagesOpen = undefined; out.meta.unlockedItems = (had.unlockedItems || []).slice(); out.meta.unlockedCards = (had.unlockedCards || []).slice(); out.meta.duelists = (had.duelists || ['kael']).slice(); migrateLadder(out.meta); }       // a save from before the ladder keeps what it had
   if (hadLadder || !((had.totals || {}).runs > 0 || (had.questsDone || []).length > 0)) { for (const c of STARTER.cards) if (!out.meta.unlockedCards.includes(c)) out.meta.unlockedCards.push(c); for (const c of STARTER.items) if (!out.meta.unlockedItems.includes(c)) out.meta.unlockedItems.push(c); }       // a fresh or current save gains the starter lists; an old one keeps exactly what it had
   return out;
