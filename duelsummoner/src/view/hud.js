@@ -130,9 +130,9 @@ export function drawHud(g, force) {
     for (let i = g.field.monsters.length; i < FIELD_RULES.monsterZones; i++) { const el = $('mz' + i); if (el) { el.className = 'zone locked'; el.innerHTML = '&#128274;<b>LOCKED</b>'; } } for (let i = g.field.spells.length; i < FIELD_RULES.spellTrapZones; i++) { const el = $('sz' + i); if (el) { el.className = 'zone st locked'; el.innerHTML = '&#128274;<b>LOCKED</b>'; } }       // a zone the save has not bought yet
     g.field.spells.forEach((s, i) => {
       const el = $('sz' + i); el.className = 'zone st' + (s ? ' full' : '');
-      if (!s) { el.innerHTML = 'empty<b>SPELL / TRAP</b>'; return; }
+      if (!s) { el.innerHTML = 'empty<b>SPELL</b>'; return; }
       const D = SPELLS[s.id] || TRAPS[s.id];
-      el.innerHTML = '<span style="color:#fff3d0;font-weight:bold">' + D.name + '</span><b>' + (TRAPS[s.id] ? 'TRAP ' + (s.cd > 0 ? 'recharging' : 'set') : 'SPELL') + '  L' + s.level + ' of 5</b>';
+      el.innerHTML = '<span style="color:#fff3d0;font-weight:bold">' + D.name + '</span><b>' + (TRAPS[s.id] ? 'SPELL ' + (s.cd > 0 ? 'recharging' : 'ready') : 'SPELL') + '  L' + s.level + ' of 5</b>';
     });
   }
   // the text lines below change at most a few times a second: refresh them four times a second, not every frame

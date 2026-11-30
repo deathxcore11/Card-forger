@@ -27,9 +27,9 @@ function monsterTile(m) {
   return '<div class="ptile mon">' + (art ? '<img class="pmArt" alt="" hidden data-art="' + art + '">' : '') + '<span class="pform">' + ROMAN[formOf(m.id, m.level)] + '</span><b>' + esc(D.name) + '</b><span class="plv">' + (m.rar ? '<i class="rar ' + m.rar + '">' + m.rar + '</i> &middot; ' : '') + 'Level ' + m.level + '</span>' + pips(m.level, LEVELS.monsterMax) + (D.from ? '<small>Fusion</small>' : '') + (m.rm ? '<div class="rolls">' + modLines(m.rm).map(l => '<span class="' + (l.v > 0 ? 'up' : 'dn') + '">' + l.text + '</span>').join('') + '</div>' : '') + '</div>';
 }
 function spellTile(s) {
-  if (!s) return '<div class="ptile empty">Spell / Trap<br><small>empty</small></div>';
-  const D = SPELLS[s.id] || TRAPS[s.id], trap = !!TRAPS[s.id];
-  return '<div class="ptile st"><b>' + esc(D.name) + '</b><span class="plv">' + (trap ? 'Trap' : 'Spell') + ' &middot; Level ' + s.level + '</span>' + pips(s.level, 5) + '</div>';
+  if (!s) return '<div class="ptile empty">Spell<br><small>empty</small></div>';
+  const D = SPELLS[s.id] || TRAPS[s.id];
+  return '<div class="ptile st"><b>' + esc(D.name) + '</b><span class="plv">' + 'Spell' + ' &middot; Level ' + s.level + '</span>' + pips(s.level, 5) + '</div>';
 }
 export function pauseMat(g) {
   const cnt = {}; for (const id of g.items) cnt[id] = (cnt[id] || 0) + 1;

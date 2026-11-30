@@ -4651,7 +4651,7 @@ export const PLAN = {
    "family": "song",
    "rarity": "rare",
    "job": "Support",
-   "text": "Strums: your Traps trigger twice",
+   "text": "Strums: your Spells that go off trigger twice",
    "partner": "aria-swan",
    "into": "swan-song",
    "model": ""
@@ -6844,7 +6844,7 @@ export const PLAN = {
     "wind"
    ],
    "family": "song",
-   "text": "Doubled Traps in stopped time",
+   "text": "Spells that go off doubled in stopped time",
    "model": ""
   }
  ],
@@ -7943,8 +7943,8 @@ export const PLAN = {
   {
    "id": "card-storm",
    "name": "Card Storm",
-   "push": "Spells and Traps: faster, doubled, chained",
-   "capstone": "A Trap that fires re-arms once"
+   "push": "Spells: faster, doubled, chained",
+   "capstone": "A Spell that goes off re-arms once"
   },
   {
    "id": "reaction",

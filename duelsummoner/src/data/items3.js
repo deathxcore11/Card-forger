@@ -58,6 +58,6 @@ export const ITEMS3 = {
   "prism-lens": { name: "Prism Lens", rarity: 'rare', price: 60, fam: 'v2', v2: true, unique: true, text: "A beam carries the element of every summon beside its owner.", mods: {} },
   "reaction-flask": { name: "Reaction Flask", rarity: 'rare', price: 60, fam: 'v2', v2: true, unique: true, text: "The first reaction on each enemy goes off twice.", mods: {} },
   "card-sharps-sleeve": { name: "Card Sharp's Sleeve", rarity: 'rare', price: 60, fam: 'v2', v2: true, unique: true, text: "Level-up offers show one more card, and it is always for your lowest creature.", mods: {} },
-  "trap-spring": { name: "Trap Spring", rarity: 'rare', price: 60, fam: 'v2', v2: true, unique: true, text: "When a Trap goes off, the nearest creature strikes everything the Trap caught.", mods: {} },
+  "trap-spring": { name: "Spell Spring", rarity: 'rare', price: 60, fam: 'v2', v2: true, unique: true, text: "When a Spell goes off, the nearest creature strikes everything it caught.", mods: {} },
   "stray-card": { name: "Stray Card", rarity: 'common', price: 30, fam: 'v2', v2: true, unique: true, text: "Every 20 seconds a loose card circles you. The first enemy to touch it is marked.", mods: {} }
 };

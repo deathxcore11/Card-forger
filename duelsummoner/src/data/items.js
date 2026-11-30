@@ -6,7 +6,7 @@ export const ITEMS = {
   'worn-duel-glove':   { name: 'Worn Duel Glove', rarity: 'common', price: 30, text: 'Card throw 15% faster.', mods: { cardRate: 0.15 } },
   'surveyors-lens':    { name: "Surveyor's Lens", rarity: 'common', price: 30, text: 'Your area attacks cover 10% more ground. Stacks, up to +150% with every source.', mods: { reach: 0.10 } },
   'sand-sandals':      { name: 'Sand Sandals', rarity: 'common', price: 30, text: '+6% move speed.', mods: { move: 0.06 } },
-  'cracked-hourglass': { name: 'Cracked Hourglass', rarity: 'common', price: 30, text: 'Trap recharge 10% shorter.', mods: { trapRecharge: 0.10 } },
+  'cracked-hourglass': { name: 'Cracked Hourglass', rarity: 'common', price: 30, text: 'Spells that go off recharge 10% sooner.', mods: { trapRecharge: 0.10 } },
   'scarab-charm':      { name: 'Scarab Charm', rarity: 'common', price: 30, text: '+15% coins.', mods: { coinMult: 0.15 } },
   'clay-heart':        { name: 'Clay Heart', rarity: 'common', price: 30, text: '+15 max health.', mods: { maxLp: 15 } },
   'lucky-coin':        { name: 'Lucky Coin', rarity: 'common', price: 30, text: '+5% luck: better rarities in offers.', mods: { luck: 0.05 } },

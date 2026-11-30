@@ -46,7 +46,7 @@ export function showLibrary(save, back) {
   const meta = save.meta, entries = [];
   for (const id of Object.keys(MONSTERS)) entries.push({ id, name: MONSTERS[id].name, kind: MONSTERS[id].type + ' monster', card: true });
   for (const id of Object.keys(SPELLS)) entries.push({ id, name: SPELLS[id].name, kind: 'Spell', card: true });
-  for (const id of Object.keys(TRAPS)) entries.push({ id, name: TRAPS[id].name, kind: 'Trap', card: true });
+  for (const id of Object.keys(TRAPS)) entries.push({ id, name: TRAPS[id].name, kind: 'Spell', card: true });
   for (const id of Object.keys(ONE_SHOTS)) entries.push({ id, name: ONE_SHOTS[id].name, kind: 'Spell (acts once)', card: true });
   for (const id of Object.keys(ITEMS)) entries.push({ id, name: ITEMS[id].name, kind: 'Item, ' + ITEMS[id].rarity, card: false });
   const rows = entries.map(e => {

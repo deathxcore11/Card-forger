@@ -10,7 +10,7 @@ export const STAT_INFO = [
   { id: STAT.KEEN, label: 'Keen (crit chance)', mod: 'crit', unit: 'pct' },
   { id: STAT.TEMPO, label: 'Tempo (monster rate)', mod: 'monsterRate', unit: 'pct', ceiling: 'up to x3' },
   { id: STAT.DRAW, label: 'Draw (card throw rate)', mod: 'cardRate', unit: 'pct', ceiling: 'up to x3' },
-  { id: STAT.REWIND, label: 'Rewind (trap cooldown)', mod: 'trapRecharge', unit: 'pct' },
+  { id: STAT.REWIND, label: 'Rewind (Spell recharge)', mod: 'trapRecharge', unit: 'pct' },
   { id: STAT.LP, label: 'Max LP', mod: 'maxLp', unit: 'flat' },
   { id: STAT.GUARD, label: 'Guard (armour)', mod: 'armour', unit: 'flat' },
   { id: STAT.REGEN, label: 'Renewal (LP a second)', mod: 'regen', unit: 'lps' },

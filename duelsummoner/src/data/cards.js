@@ -12,6 +12,9 @@ export const OFFER = {
   fusionPushAt: 3,                                                   // once one partner of a Fusion pair you field is this level, the pair's upgrades are offered in every offer (not 2 of 3), the lower partner first
   guaranteeMonsterUpgrade: true                                       // every offer holds at least one upgrade for a monster you already field
 };
+// the run's pool (Bible LOAD-02, the owner 29 Nov 8:48 PM ET: "8 is the minimume and 14 is the top"): the summons switched on for a run, four on the field at a time
+export const POOL = { min: 8, max: 14 };
+export function poolOk(ids) { const n = new Set(ids || []).size; return n >= POOL.min && n <= POOL.max; }
 export const FIELD_RULES = { monsterZones: 4, spellTrapZones: 4, fusionLevel: 10, critChance: 0.05, playerCardDamage: 2, playerCardCooldown: 0.8 };
 export const MARKS = { duration: 6, bonus: 0.30 };
 

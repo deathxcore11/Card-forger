@@ -10,7 +10,7 @@
 import { OATHS } from './progress.js';
 import { ladderQuests } from './quests2.js';
 
-export const QUEST_TABS = ['Duelists', 'Monsters', 'Spells/Traps', 'Items', 'Riding', 'General', 'Oaths', 'Mastery', 'Regalia'];
+export const QUEST_TABS = ['Duelists', 'Monsters', 'Spells', 'Items', 'Riding', 'General', 'Oaths', 'Mastery', 'Regalia'];
 export const RARITIES = ['Plain', 'Bright', 'Gilded', 'Radiant', 'Mythic'];
 export const RARITY_COLOUR = { Plain: '#8a8f99', Bright: '#5fb0e8', Gilded: '#e8b84a', Radiant: '#e87fc8', Mythic: '#ff7a3a' };
 
@@ -27,7 +27,7 @@ const core = [
   q('chests10', 'Items', 'Collector', 'Open 10 chests in total.', 'Plain', 'total.chests', 10, { item: 'traders-seal' }),
   q('vases40', 'Items', 'Clay Breaker', 'Break 40 vases in total.', 'Plain', 'total.vases', 40, { item: 'graveyard-bell' }),
   q('overtime2', 'General', 'Overtime', 'Survive 2:00 of Overtime.', 'Gilded', 'best.overtimeSeconds', 120, { item: 'paper-talisman' }),
-  q('noTrap', 'Spells/Traps', 'Bare Hands', 'Defeat a gate boss with no Trap set.', 'Radiant', 'best.bareBossKill', 1, { item: 'burning-deck' }),
+  q('noTrap', 'Spells', 'Bare Hands', 'Defeat a gate boss with neither Gust Ward nor Pit of Seals set.', 'Radiant', 'best.bareBossKill', 1, { item: 'burning-deck' }),
   q('runs5', 'General', 'Regular', 'Finish 5 runs.', 'Plain', 'total.runs', 5, { item: 'jar-of-avarice' }),
   // more, to fill the tabs (placeholder rewards)
   q('stage1', 'General', 'First Descent', 'Clear a stage.', 'Plain', 'total.stagesCleared', 1, { card: 'toll-of-ash' }),
@@ -39,7 +39,7 @@ const core = [
   q('fullapp', 'Monsters', 'Scribbles Made Real', 'Take a Rune Apprentice to level 10.', 'Plain', 'key.dsfull:rune-apprentice', 1, { chips: 20 }),
   q('tyrant', 'Monsters', 'Twinflare', 'Summon a Twinflare Tyrant.', 'Bright', 'key.dsfu:twinflare-tyrant', 1, { chips: 40 }),
   q('magus', 'Monsters', 'Astral', 'Summon an Astral Magus.', 'Bright', 'key.dsfu:astral-magus', 1, { chips: 40 }),
-  q('trapset', 'Spells/Traps', 'Set and Forget', 'Set a Trap in a run.', 'Plain', 'best.trapsSet', 1, { chips: 15 }),
+  q('trapset', 'Spells', 'Set and Forget', 'Set Gust Ward or Pit of Seals in a run.', 'Plain', 'best.trapsSet', 1, { chips: 15 }),
   q('godfuse', 'Monsters', 'Beyond Fusion', 'Make a God Fusion.', 'Mythic', 'total.godFusions', 1, { chips: 400 }),
   q('duelist-vesh', 'Duelists', 'A Hollow Welcome', 'Clear a stage on Hard.', 'Gilded', 'best.hardStages', 1, { duelist: 'vesh' }),
   q('duelist-oren', 'Duelists', 'Bound to Win', 'Clear all three stages on Medium.', 'Gilded', 'best.mediumFull', 1, { duelist: 'oren' }),
