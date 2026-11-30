@@ -367,8 +367,9 @@ export class Actors {
 
   _specialMesh(sp) {
     const g = new T.Group(), r = sp.radius;
-    const bid = sp.kind === 'idol' && sp.twin && sp.x > sp.twin.x ? 'jackalC' : BLK_SPECIAL[sp.kind];
-    if (bid && BLOCKS[bid]) g.add(this._blk(bid, sp.kind === 'pharaoh' ? 5.8 : sp.kind === 'idol' ? 2.4 : 3.4, 'y', true));       // the block look
+    const own = sp.id && BLOCKS['b-ds-' + sp.id] ? 'b-ds-' + sp.id : null;       /* a boss's own model (b-ds-<id>, the missing-models batch of 30 Nov); the engine's shared block when it has none */
+    const bid = own || (sp.kind === 'idol' && sp.twin && sp.x > sp.twin.x ? 'jackalC' : BLK_SPECIAL[sp.kind]);
+    if (bid && BLOCKS[bid]) g.add(this._blk(bid, SCALE.engineRef[sp.kind] || 3.9, 'y', true));       // the block look, built at the engine's reference height (data/scale.js) so the scale below makes the model exactly the boss's size in the sim (it was 5.8, 2.4 and 3.4 against refs of 5.9, 2.3 and 3.9: the warden drew 13% short of its hit size)
     else if (sp.kind === 'warden') {
       const body = new T.Mesh(new T.BoxGeometry(1.8, 2.6, 1.4), lambert(BC.warden.body)); body.position.y = 1.3;
       const head = new T.Mesh(new T.BoxGeometry(0.9, 0.8, 0.9), lambert(BC.warden.head)); head.position.y = 3.0;
