@@ -16,7 +16,7 @@ import { def, param, damageOf } from './field.js';
 import { v2Rate, v2Attacked, v2Trap } from './items3.js';
 import { prismOf } from './fusion.js';
 import { elemBits } from '../data/elements.js';
-import { fusionAttack, fusionTick, fusionCd as fusionCdOf } from './fusion.js';
+import { openCast, fusionAttack, fusionTick, fusionCd as fusionCdOf } from './fusion.js';
 
 const pick = [];
 
@@ -76,8 +76,8 @@ export function updateMonsters(g, dt) {
     const D = def(m.id), A = D.attack, cd = A.cd / (1 + g.mods.monsterRate) / (1 + ((m.rm && m.rm.tempo) || 0)) / (g.v2 ? 1 + v2Rate(g, m) : 1) / (g.rflow ? 1 + 0.05 * (g.rflow.step - 1) : 1) * (g.p.ride && g.p.ride.on && g.p.ride.speed > 12 ? 1.4 : 1);       // Flow fuels the summons: +5% attack rate a Flow step; while the card goes fast they spend part of their time keeping up (attacks 1.4x apart)
     g.curSrc = g.srcIndex(m.id); g.curRM = m.rm || null;
     if (g.fusionRule === 3 && (D.from || D.roster)) { if (fusionAttack(g, m)) { m.cd = onBeat ? Math.max(0, cd * fusionCdOf(m) / A.cd + m.cd) : cd * fusionCdOf(m) / A.cd; dart(g, m); if (g.v2) v2Attacked(g, m); g.emit('fire', m.x, m.z, k, m.id); } else m.cd = 0; }       // a Fusion fires by the layered rule, at its Line's rate
-    else if (attack(g, m, D, A)) { m.cd = onBeat ? Math.max(0, cd + m.cd) : cd; dart(g, m); if (g.v2) v2Attacked(g, m); g.emit('fire', m.x, m.z, k, m.id); } else m.cd = 0;       /* 'fire' tells the view (sound) a summon attacked: slot k, its id */
-    g.curSrc = 0; g.curRM = null;
+    else if ((D.joins && g.fusionRule === 3 && (g.curChain = openCast(g, m)), attack(g, m, D, A))) { m.cd = onBeat ? Math.max(0, cd + m.cd) : cd; dart(g, m); if (g.v2) v2Attacked(g, m); g.emit('fire', m.x, m.z, k, m.id); } else m.cd = 0;       /* 'fire' tells the view (sound) a summon attacked: slot k, its id */
+    g.curSrc = 0; g.curRM = null; if (D.joins) g.curChain = -1;
   }
   // the duelist's own card throw
   g.cardT -= dt;

@@ -183,6 +183,8 @@ export function cast(g, B, k, x, y, z, skip, lvl, m, face, fixed, sc) {
 }
 // Prism Lens: the elements of the summons beside this one in the Monster Zones
 export function prismOf(g, m) { const M = g.field.monsters, i = M.indexOf(m); let b = 0; for (const q of [M[i - 1], M[i + 1]]) if (q) for (const el of (buildOf(q.id).els || [])) b |= bit(el); return b; }
+// one of the four hand-made starters attacks by its own card (its wake, burst, ring and marks are kept); its hits still join the rule: they apply the element's status and can react (Bible ELEM-16)
+export function openCast(g, m) { const B = buildFor(g, m.id); return S0(g, { lvl: lvlOf(m), sc: 1, per: [], lp: 0, shard: 0, B }); }
 function S0(g, H) { const S = fusionState(g), h = S.ci; S.casts[h] = H; S.ci = (S.ci + 1) % 256; return h; }
 
 // ---- a summon that is a Fusion attacks by the rule, with its forms. Returns false when it found nothing to hit (it tries again next tick).

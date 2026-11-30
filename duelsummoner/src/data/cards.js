@@ -41,6 +41,8 @@ export const MONSTERS = {
     attack: { kind: 'homing', dmg: 3, cd: 0.5, speed: 22, range: 26 },
     fx: { 3: { dmg: 1, ring: 5 }, 6: { speed: 6 }, 10: { dmg: 2, ring: 1 } }, fxText: { 3: '+1 damage, a 5 m lightning ring every 4 s', 6: 'faster bolt', 10: '+2 damage, the ring grows to 6 m' } }
 };
+// the four the game began with keep their own attack and level effects, and their hits join the element rule (Bible ELEM-16)
+for (const id of ['ember-wyvern', 'cinder-hatchling', 'rune-apprentice', 'sigil-familiar']) MONSTERS[id].joins = true;
 export const FUSIONS = {
   'twinflare-tyrant': { name: 'Twinflare Tyrant', type: 'Dragon', elements: ['fire'], flame: true, from: ['ember-wyvern', 'cinder-hatchling'], forms: forms('twinflare-tyrant'),
     text: '60 degree cone, 14 m, about 11 damage a hit at level 1. Starts stronger than a level 10 basic.',
