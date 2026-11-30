@@ -131,7 +131,7 @@ object DuelSummoner : AdventureGame {
     override val id = "duel-summoner"
     override val name = "Duel Summoner"
     override val style = "Summoner survival run"
-    override val blurb = "Run, jump and survive the swarm with summoned monsters. Eight minutes a run."
+    override val blurb = "Ride a flying card through a ruined desert, summon and fuse monsters, and outlast the swarm."
     override val accent = 0xFF3FA89AL
     @Volatile var hub = false
     override val art get() = if (hub) "file:///android_asset/ds/hub.webp" else null

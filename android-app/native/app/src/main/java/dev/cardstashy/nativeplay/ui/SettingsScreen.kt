@@ -696,7 +696,8 @@ private fun ConsoleNote(text: String, foot: Boolean = false) =
 /** This build's notes: short, plain, what a player would notice. */
 internal const val NEWEST_NOTES = 5
 internal val WHATS_NEW = listOf(
-    "Lost Memories" to "Lost Memories is in Adventures: the card duelling roguelite, the real game, played right in the app with no internet needed. Its saves stay on this phone.",
+    "Duel Summoner" to "Duel Summoner is in Adventures: ride a flying card through a ruined desert, summon and fuse monsters, and outlast the swarm. Best with a controller; no internet needed. This is an early test build of the game.",
+    "Lost Memories" to "Lost Memories is in Adventures: the card duelling roguelite, the real game, played right in the app with no internet needed. Its cards are now its own set, Asterhold, and it plays fully on a controller, with button marks for Xbox, PlayStation and Nintendo pads. Its saves stay on this phone.",
     "Settings" to "Settings are six sections, one thing each: Gameplay, Sound, Display, Account, Data and Help. New: Music volume and Effects volume. In a match, the menu holds the settings you reach for mid-game.",
     "Star Trek" to "The match engine is the newest Forge, so Elim Garak, Georgiou, Kai Winn and the other new cards play. A card that asks you to name a card gives you a box to type it.",
     "Match sounds" to "Quieter clock: no sound when a timer starts, only the last 5 seconds tick softly, and the phase tick plays only on your own combat and second main.",
