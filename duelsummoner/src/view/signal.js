@@ -13,8 +13,9 @@ export function modStack(g) {
   for (const m of f.monsters || []) if (m) n += Object.keys(m.rm || {}).length + (m.level >= 10 ? 1 : 0);
   return n + (g.items ? g.items.length : 0) + 2 * (g.fusions || 0);
 }
-export function updateSignal(g, dt, playing) {
-  const S = runSignal, p = g && g.p, r = p && p.ride;
+export function updateSignal(g, dt, playing, hold = false) {
+  const S = runSignal; if (!playing && hold) return S;       // an offer or a pause holds the whole signal: closing one never drops the key or the drum feel the run had; the menus fall to 0
+  const p = g && g.p, r = p && p.ride;
   const v = playing && p ? (r && r.on ? r.speed : Math.sqrt((p.vx || 0) * (p.vx || 0) + (p.vz || 0) * (p.vz || 0))) : 0;
   S.raw = Math.max(0, Math.min(1, v / RIDE.top));
   S.speed += (S.raw - S.speed) * Math.min(1, dt / 1.5);

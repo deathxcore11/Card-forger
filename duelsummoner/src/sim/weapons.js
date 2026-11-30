@@ -87,7 +87,7 @@ export function updateShots(g, dt) {
       }
     }
     s.x[i] += s.vx[i] * dt; s.y[i] += s.vy[i] * dt; s.z[i] += s.vz[i] * dt;
-    if (s.life[i] <= 0 || s.y[i] < heightAt(s.x[i], s.z[i])) { if (s.life[i] > 0 && g.big) g.emit('chip', s.x[i], s.z[i], 3); s.alive[i] = 0; endBurst(g, s, i); continue; }       // a shot that ends on rock or a wall knocks chips off it
+    if (s.life[i] <= 0 || s.y[i] < heightAt(s.x[i], s.z[i])) { if (s.life[i] > 0 && g.big) g.emit('chip', s.x[i], s.z[i], 3, g.map.regionAt ? g.map.regionAt(s.x[i], s.z[i]).type : -1); s.alive[i] = 0; endBurst(g, s, i); continue; }       // a shot that ends on rock or a wall knocks chips off it
     if (kind !== KIND_HOMING && g.colliders && g.colliders.big) { const c = solidAt(g.colliders, s.x[i], s.z[i], 0.25); if (c && s.y[i] < c.top + 0.2) {       // a standing prop is in the way: a breakable one is smashed and takes one pierce (or the shot), anything else stops the shot
       if (c.brk) smashProps(g, c.x, c.z, 0.2); else g.emit('chip', s.x[i], s.z[i], 5);
       if (c.brk && s.pierce[i] > 0) s.pierce[i]--; else { s.alive[i] = 0; endBurst(g, s, i); continue; } } }
@@ -183,8 +183,8 @@ export function updatePickups(g, dt) {
       if (m.kind[i] === PICK_XP) g.addXp(m.val[i]);
       else if (m.kind[i] === PICK_COIN) { g.coinFrac += (m.val[i] || 1) * (1 + g.mods.coinMult) * (g.rflow ? 1 + (g.rflow.step - 1) * 0.3 : 1); const w = Math.floor(g.coinFrac); g.coins += w; g.coinsGained = (g.coinsGained || 0) + w; g.coinFrac -= w; if (g.v2) v2Event(g, 'coin', w); }
       else if (m.kind[i] === PICK_HEART) { if (!(g.v2 && v2Event(g, 'heart'))) p.hp = Math.min(p.maxHp, p.hp + (g.big ? POWER.heal * (1 + g.mods.heartMul) : RUN.heartHeal)); }
-      if (g.procs && g.procs.length && m.kind[i] >= 2) procEvent(g, 'pickup');
-      else if (m.kind[i] >= 3) { collectPowerup(g, m.kind[i], m.val[i]); if (g.procs && g.procs.length) procEvent(g, 'pickup'); }
+      if (m.kind[i] >= 3) collectPowerup(g, m.kind[i], m.val[i]);       // a power-up is always collected (it was skipped once the duelist owned a proc item, though its sound played)
+      if (m.kind[i] >= 2 && g.procs && g.procs.length) procEvent(g, 'pickup');
     }
   }
 }

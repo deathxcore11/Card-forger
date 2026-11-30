@@ -13,7 +13,7 @@ export const SOUND_RULES = {
   rateRank: { 1:0.7, 2:0.62, 3:0.55, 4:0.48 },
   rateGod: 0.45, rateSecret: 0.4,
   // rider overlays at -8 dB after the element sound; null = delivery + element already read
-  rider: { heal:'SF082', shield:'NW03', steal_coin:'SF058', mark:'CH05', burst_later:'SF071', reflect:'NW04', net:'NW05', copy:'CH05' },
+  rider: { heal:'SF082', shield:'NW03', steal_coin:'SF058', mark:'CH05', burst_later:'SF038', reflect:'NW04', net:'NW05', copy:'CH05' },
   // links: what the NEXT layer fires from. A short soft tick marks a chained layer so you hear the chain.
   link: { hit:null, end:null, trail:null, kill:'CH06', nova:'DL10', echo:'CH05' },
   fusion: { assemble:'GR02', graftBeat:'GR01', finish:'BK02', mutation:'CH08', evolve:'BK01', chimera:'NW01', infusion:'NW02' },

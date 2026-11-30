@@ -43,9 +43,9 @@ export function v2Attacked(g, m) {
   const V = g.v2; if (!V) return; const s = g.v2s, p = g.p;
   if (V['flint-chip'] && ++s.flintN >= 8) { s.flintN = 0; s.flint = 1; }
   if (V['blood-ink'] && p.hp > p.maxHp * 0.2) p.hp = Math.max(1, p.hp - 1);
-  if (V['storm-jar'] && s.jar > 0 && !s.jarOut) { const i = nearEnemy(g, m.x, m.z, 30, -1); if (i >= 0) { const e = g.en, n = s.jar, prev = g.curSrc; s.jar = 0; s.jarOut = true; g.curSrc = g.srcIndex(m.id); addFx(g, { type: 'ring', owner: 0, el: 'lightning', x: m.x, y: m.y, z: m.z, r: 1.2, dur: 0.3, color: 0x7fe8ff }); addFx(g, { type: 'bolt', owner: 0, el: 'lightning', x: m.x, y: m.y, z: m.z, x2: e.x[i], y2: e.y[i] + 0.9, z2: e.z[i], dur: 0.3, seed: i + 1, w: 0.12 }); const d = damageOf(m) * 0.6; damageEnemy(g, i, d, { noCrit: true, noChain: true }); if (n > 1 && e.alive[i]) chainFrom(g, i, e.x[i], e.z[i], d * ELEMENTS.lightning.chain.falloff, n - 1); g.curSrc = prev; s.jarOut = false; } }       // Storm Jar: every stored jump goes at once
+  if (V['storm-jar'] && s.jar > 0 && !s.jarOut) { const i = nearEnemy(g, m.x, m.z, 30, -1); if (i >= 0) { const e = g.en, n = s.jar, prev = g.curSrc; s.jar = 0; s.jarOut = true; g.event('itemfx', 'storm-jar'); g.curSrc = g.srcIndex(m.id); addFx(g, { type: 'ring', owner: 0, el: 'lightning', x: m.x, y: m.y, z: m.z, r: 1.2, dur: 0.3, color: 0x7fe8ff }); addFx(g, { type: 'bolt', owner: 0, el: 'lightning', x: m.x, y: m.y, z: m.z, x2: e.x[i], y2: e.y[i] + 0.9, z2: e.z[i], dur: 0.3, seed: i + 1, w: 0.12 }); const d = damageOf(m) * 0.6; damageEnemy(g, i, d, { noCrit: true, noChain: true }); if (n > 1 && e.alive[i]) chainFrom(g, i, e.x[i], e.z[i], d * ELEMENTS.lightning.chain.falloff, n - 1); g.curSrc = prev; s.jarOut = false; } }       // Storm Jar: every stored jump goes at once
   if (V['chorus-horn'] && !s.busy) {
-    const i = g.nearest(m.x, m.z, 30); if (i < 0) return; const e = g.en, prev = g.curSrc; s.busy = true;
+    const i = g.nearest(m.x, m.z, 30); if (i < 0) return; const e = g.en, prev = g.curSrc; s.busy = true; g.event('itemfx', 'chorus-horn');
     const a = nearMon(g, m.x, m.z, m), others = []; if (a) { others.push(a); let b = null, bd = 1e18; for (const q of mons(g)) { if (!q || q === m || q === a) continue; const dx = q.x - m.x, dz = q.z - m.z, d = dx * dx + dz * dz; if (d < bd) { bd = d; b = q; } } if (b) others.push(b); }
     for (const q of others) { if (!e.alive[i]) break; g.curSrc = g.srcIndex(q.id); addFx(g, { type: 'bolt', owner: 0, el: null, x: q.x, y: q.y, z: q.z, x2: e.x[i], y2: e.y[i] + 0.9, z2: e.z[i], dur: 0.2, seed: i + 1, w: 0.08 }); damageEnemy(g, i, damageOf(q) * 0.4, { noChain: true, elem: elemBits(def(q.id).elements) }); }
     g.curSrc = prev; s.busy = false;
@@ -109,7 +109,7 @@ export function v2Event(g, on, a) {
       if (V['shell-fragment']) { for (let i = 0; i < e.max; i++) { if (!e.alive[i]) continue; const dx = e.x[i] - p.x, dz = e.z[i] - p.z, d2 = dx * dx + dz * dz; if (d2 < 9 && d2 > 1e-6) { const d = Math.sqrt(d2); e.x[i] += dx / d * 2; e.z[i] += dz / d * 2; } } addFx(g, { type: 'ring', owner: 2, x: p.x, y: p.y + 0.3, z: p.z, r: 3, dur: 0.3, color: 0xe0b765 }); }
       break;
     case 'dash': if (V['static-sock']) s.sock = 1; break;
-    case 'chest': if (V['chest-bell']) allNow(g); break;
+    case 'chest': if (V['chest-bell']) { allNow(g); g.event('itemfx', 'chest-bell'); } break;
     case 'vase': if (V['vase-dust'] && a) { const i = nearEnemy(g, a.x, a.z, 30, -1); if (i >= 0) markOne(g, i); } break;
     case 'heart': if (V['heart-crumb']) s.crumbT = 4; if (V['heart-locket'] && p.hp >= p.maxHp - 0.01) { g.wardHits = Math.min(6, (g.wardHits | 0) + 1); return true; } break;
     case 'coin': if (V['lucky-tooth']) { s.coins += a; while (s.coins >= 50) { s.coins -= 50; s.crit++; } } break;
@@ -122,7 +122,7 @@ export function v2Event(g, on, a) {
     }
     case 'trick':
       if (a === 'land' && V['landing-pad']) { const m = nearMon(g, p.x, p.z); if (m) m.cd = 0; }
-      if (a === 'air' && V['slam-bell'] && s.slamCd <= 0) { allNow(g); s.slamCd = 12; s.pauseT = 0.3; s.pausing = true; g.event('banner', 'Slam Bell: every creature fires.'); }
+      if (a === 'air' && V['slam-bell'] && s.slamCd <= 0) { allNow(g); g.event('itemfx', 'slam-bell'); s.slamCd = 12; s.pauseT = 0.3; s.pausing = true; g.event('banner', 'Slam Bell: every creature fires.'); }
       break;
   }
   return false;

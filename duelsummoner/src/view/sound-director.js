@@ -1,5 +1,5 @@
-// sound-director.js - Duel Summoner: every game event to the right sound, in context (sound thread, 28 Nov). Pure logic, no Web Audio.
-// It decides WHAT plays, WHERE it sits (pan, distance, filter, room), WHEN (on the band's grid when close to it) and HOW MANY (crowds thin to a punchy layer).
+// sound-director.js - Duel Summoner: every game event to the right sound, in context (sound thread, 28-29 Nov). Pure logic, no Web Audio.
+// It decides WHAT plays, WHERE it sits (pan, distance, filter, room), WHEN (on the band's grid, as close as each kind of sound can wait: see lock) and HOW MANY (crowds thin to a punchy layer).
 // audio.js plays what it is told. The game builds one director and sends it the sim's events and a frame tick.
 //
 //   import { createDirector } from './sound-director.js';
@@ -10,11 +10,12 @@
 //   onEvent(type, a, b, c, data) -> SD.event(type, a, b, c, data);   'fire' (x, z, slot, id) goes the same way
 //   A map's story (29 Nov, the Open Desert first): pass herald: () => ({ x, z }) or null (the Grave Herald while he is on the field: he rings the map's bell),
 //   and send 'shrinering' (part 0..7, on, speed), 'fivepass' (x, z, missing 0..4), 'brazier' (x, z, on), 'wardenstep' / 'wardenslam' (x, z),
-//   'idolcall' (which 0 or 1, x, z), 'idolhurt' (which), and with a world duel 'rivalcall' / 'rivalfuse' / 'rivalraise' with the rival's id as data.
-//   every frame -> SD.frame();
-// play(code, { gain dB, rate, take, pan -1..1, lp Hz, wet 0..1, at audio time, bus, danger, duck dB, pri })
+//   'idolcall' (which 0 or 1, x, z), 'idolhurt' (which), with a world duel 'rivalcall' / 'rivalfuse' / 'rivalraise' with the rival's id as data,
+//   and from the look 'eclipse' (once a stage, at the look's moment; the director takes the band's next fifth and SD.eclipse() says when).
+//   every frame -> SD.frame();   out of play (pause, offer, end of a run) -> SD.quiet();
+// play(code, { gain dB, rate, take, pan -1..1, lp Hz, wet 0..1, at audio time, bus, danger, duck dB, pri, dip dB, hush s, holdSet, muteBell })
 import { SOUND_RULES as R, attackSounds, crySounds } from './sound-rules.js';
-import { snapToBeat, pitchRate, chordAt, nextBeat, nextBar, storyTimes } from './music-context.js';
+import { pitchRate, chordAt, nextBar, storyTimes, PITCHED } from './music-context.js';
 
 export const CRY_BY_NAME = {"Twinflare Tyrant": "CR_FU01", "Astral Strix": "CR_FU02", "Hoarfrost Colossus": "CR_FU03", "Gloam Herald": "CR_FU04", "Bastion Tortoise": "CR_FU05", "Venomire Hydra": "CR_FU06", "Tempest Roc": "CR_FU07", "Cinder Manticore": "CR_FU08", "Hoard Drake": "CR_FU09", "Stormcrown Drake": "CR_GO01", "Thermal Sovereign": "CR_GO02", "Rimelight Seraph": "CR_GO03", "Dune Leviathan": "CR_GO04", "Pyre Hydra": "CR_GO05", "Midas Wyrm": "CR_GO06", "Ember Wyvern": "CR_SM01", "Cinder Hatchling": "CR_SM02", "Rune Newt": "CR_SM03", "Sigil Familiar": "CR_SM04", "Frost Lynx": "CR_SM05", "Rime Sprite": "CR_SM06", "Lantern Firefly": "CR_SM07", "Hollow Shade": "CR_SM08", "Burrow Mole": "CR_SM09", "Pebble Golemling": "CR_SM10", "Bog Toad": "CR_SM11", "Thornback Hedgehog": "CR_SM12", "Gale Ferret": "CR_SM13", "Kite Ray": "CR_SM14", "Smolder Imp": "CR_SM15", "Bone Pup": "CR_SM16", "Coin Crab": "CR_SM17", "Lucky Kit": "CR_SM18", "Eventide Arcanum": "CR_SX01", "The Endless Coil": "CR_SX02"};
 // enemy deaths by kind id: 0 Dust Husk, 1 Husk Runner, 2 Glass Seer, 3 Ram Golem, 4 Sand Bloat, 5 Tomb Scarab, 6 Overtime Hunter
@@ -27,23 +28,29 @@ export const KILL = [
   { code: 'SF054', rate: 1.35, gain: -4 },   // scarab: shell snap
   { code: 'SF056', rate: 0.9, gain: -2 },    // hunter: wraith flicker out
 ];
-// simple events: code, gain, where (p = at the player, xz = args a,b are x,z), danger ducks the music, duck = extra dB under it
+// simple events: code, gain, where (p = at the player, xz = args a,b are x,z), danger ducks the music, duck = extra dB under it, safe = a big sound of the player's own (never a danger tell);
+// when: now = at once (the rider's own input, a hit on the rider), hit = what the card hits (waits at most 40 ms), fight = the summons' fight, else on the band's grid (see lock)
 const SIMPLE = {
-  ollie: { code: 'RD03', gain: -2, now: 1 }, bail: { code: 'RD11', now: 1 }, grind: { code: 'RD05', gain: -2 }, ride: { code: 'RD01', gain: -4 }, perfectpop: { code: 'RD04' },
-  flowup: { code: 'RD09' }, banked: { code: 'RD08' }, bailed: { code: 'RD11', now: 1 }, loop: { code: 'RD08', gain: -4, rate: 1.12 }, mantle: { code: 'SF006', gain: -4, now: 1 },
-  hop: { code: 'SF095', gain: -3, now: 1 }, crest: { code: 'RD04', gain: -3, rate: 0.92 }, special: { code: 'SF110', gain: -2 }, slamdrop: { code: 'RD10' },
-  levelup: { code: 'SF104', duck: 6, snap: true }, trophy: { code: 'SF087', duck: 4 }, descent: { code: 'SF094', duck: 6 },
-  elitefall: { code: 'SF041', rate: 0.7, gain: 2, xz: 1 }, bossphase: { code: 'SF075', danger: 1 }, gatefight: { code: 'SF060', danger: 1 }, gatedown: { code: 'SF076', danger: 1, duck: 6 },
+  ollie: { code: 'RD03', gain: -2, now: 1 }, bail: { code: 'RD11', now: 1 }, grind: { code: 'RD05', gain: -2, hit: 1 }, ride: { code: 'RD01', gain: -4, now: 1 }, boost: { code: 'SF009', gain: -5, rate: 0.88, now: 1 },
+  mantle: { code: 'SF006', gain: -4, now: 1 },       // (perfectpop, flowup, flowdown, banked, bailed, loop, line, lineend, trick and answer: the ride music below; land, slam, slamland, parkland, flourish and volley: one landing)
+  hop: { code: 'SF095', gain: -3, now: 1 }, crest: { code: 'RD04', gain: -3, rate: 0.92, hit: 1 }, special: { code: 'SF110', gain: -2, now: 1 }, slamdrop: { code: 'RD10', hit: 1 },
+  levelup: { code: 'SF104', duck: 6 }, trophy: { code: 'SF087', duck: 4 }, descent: { code: 'SF094', duck: 6 },
+  elitefall: { code: 'SF041', rate: 0.7, gain: 2, xz: 1, fight: 1 }, bossphase: { code: 'SF075', danger: 1 }, gatefight: { code: 'SF060', danger: 1 }, gatedown: { code: 'SF076', danger: 1, duck: 6 },
   gatewake: { code: 'SF064', danger: 1 }, horde: { code: 'SF060', danger: 1, gain: 1 }, announce: { code: 'SF077', danger: 1, gain: -2 }, tollbell: { code: 'SF063', wet: 0.5 },
-  reaction: { code: 'SF037', xz: 1 }, stopper: { code: 'SF071' }, stagger: { code: 'SF046', gain: -3, xz: 1 }, brace: { code: 'NW03', rate: 0.85, gain: -3, xz: 1 }, bracebreak: { code: 'SF037', xz: 1 },
-  surge: { code: 'SF071', rate: 1.2, gain: -3 }, ward: { code: 'NW03' }, block: { code: 'NW03', gain: -5 }, dodge: { code: 'SF009', gain: -6, gap: 0.3, now: 1 },
+  reaction: { code: 'SF037', xz: 1, fight: 1 }, stopper: { code: 'SF071', rate: 0.9, gain: -2, safe: 1 }, stagger: { code: 'SF046', gain: -3, xz: 1, now: 1 }, brace: { code: 'NW03', rate: 0.85, gain: -3, xz: 1, fight: 1 }, bracebreak: { code: 'SF037', xz: 1, hit: 1 },
+  surge: { code: 'SF071', rate: 1.2, gain: -3, danger: 1 }, ward: { code: 'NW03', now: 1 }, block: { code: 'NW03', gain: -5, fight: 1 }, dodge: { code: 'SF009', gain: -6, gap: 0.3, now: 1 },
   doorrise: { code: 'WP07', xz: 1, wet: 0.4 }, landmark: { code: 'WP08', xz: 1, gain: -3 }, shrineride: { code: 'SF091' }, cardlit: { code: 'SF106', gain: -4 },
-  seal: { code: 'RD13', xz: 1 }, sealcrack: { code: 'SF037', gain: -4 }, answer: { code: 'RD14', gain: -4 }, sparks: { code: 'WP11', gain: -10, xz: 1, gap: 0.25 },
-  sleeperwake: { code: 'SF069', xz: 1 }, shade: { code: 'SF056', gain: -4, xz: 1 }, shades: { code: 'SF056', gain: -2 }, arch: { code: 'WP08', gain: -6, rate: 0.8 },
+  seal: { code: 'RD13', xz: 1 }, sealcrack: { code: 'SF037', gain: -4 }, sparks: { code: 'WP11', gain: -10, xz: 1, gap: 0.25, hit: 1 },
+  sleeperwake: { code: 'SF069', xz: 1 }, shade: { code: 'SF056', gain: -4, xz: 1, fight: 1 }, shades: { code: 'SF056', gain: -2 }, arch: { code: 'WP08', gain: -6, rate: 0.8 },
   relic: { code: 'NW08' }, obelisk: { code: 'WP06', gain: -4 }, crate: { code: 'SF089', xz: 1 }, offer: { code: 'SF105', bus: 'ui' }, plaza: { code: 'SF062', gain: -6, wet: 0.5 },
-  colosseum: { code: 'SF061', danger: 1 }, flourish: { code: 'RD07', rate: 1.2, gain: -4 }, swipe: { code: 'JB01', gain: -6 }, rolllog: { code: 'WP03', xz: 1 }, stage: { code: 'MP01' },
+  colosseum: { code: 'SF061', danger: 1 }, swipe: { code: 'JB01', gain: -6, fight: 1 }, rolllog: { code: 'WP03', xz: 1, hit: 1 }, stage: { code: 'MP01' },
 };
 const MAP_TITLE = { desert: 'MP01', ashen: 'MP02', frost: 'MP03', steppe: 'MP04', storm: 'MP05', fen: 'MP06', dawn: 'MP07', vault: 'MP08' };
+// power-ups by pickup kind (sim data/powerups.js): 2 heart, 3 great heart, 4 purse, 5 lode (magnet), 6 stop (hourglass), 7 wind, 9 ward, 10 burst (seal bomb), 11 rumour; 8 drum is a timpani note
+const PU = { 3: 'SF082', 4: 'SF081', 5: 'SF083', 6: 'SF085', 7: 'SF009', 9: 'NW03', 10: 'SF084', 11: 'SF115' };
+const SMASH = { tree: 'WP02', rock: 'WP04', bone: 'WP04', mesa: 'WP05', pillar: 'WP05' };       // a smashed prop by kind (the builder may send it as data); a camp piece (brk 3) is a crate
+const ITEMCUE = { 'slam-bell': 'IT01', 'chest-bell': 'IT02', 'chorus-horn': 'IT03', 'loop-seal': 'IT04', 'storm-jar': 'IT05', 'frost-mirror': 'IT06' };       // an item acting: itemfx or procfx with data = the item's id (data/items3.js)
+const LEGEND = { 'graftwrights-needle': 'LG01', 'razor-deck': 'LG02', 'seventh-bell': 'LG04', 'spectrum-seal': 'LG05', 'riders-covenant': 'LG06', 'loop-seal': 'LG08', 'chorus-horn': 'LG12' };       // a legendary taken (item with rarity 3, data = its id): its own fanfare
 // one acoustic room per map (audio.js builds the reverb from it): seconds of tail, pre-delay, brightness 0..1, send level
 export const ROOMS = {
   desert: { tail: 1.1, pre: 0.012, bright: 0.75, send: 0.14 }, ashen: { tail: 1.6, pre: 0.018, bright: 0.45, send: 0.18 },
@@ -52,6 +59,7 @@ export const ROOMS = {
   dawn: { tail: 2.0, pre: 0.025, bright: 0.8, send: 0.18 }, vault: { tail: 4.2, pre: 0.045, bright: 0.4, send: 0.3 },
 };
 const lc = s => String(s || '').toLowerCase();
+const iid = s => lc(s).replace(/['\u2019]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');       // an item's id from its id or its name ('Slam Bell' -> 'slam-bell', "Graftwright's Needle" -> 'graftwrights-needle')
 const cl = (x, a, b) => Math.max(a, Math.min(b, x));
 
 // note samples the park moments are played with (recorded, one note each): base midi of each
@@ -60,36 +68,59 @@ const MAT = { stone: 'STONE', concrete: 'STONE', marble: 'STONE', rock: 'STONE',
   ice: 'ICE', snow: 'ICE', chain: 'CHAIN', plank: 'PLANK', board: 'PLANK', gold: 'GOLD', 'gold kerb': 'GOLD', kerb: 'STONE', sand: 'STONE', mud: 'PLANK', grass: 'PLANK', ash: 'STONE', water: 'ICE' };
 const mat = m => MAT[String(m || '').toLowerCase()] || (String(m || '').toUpperCase() in { STONE: 1, METAL: 1, WOOD: 1, GLASS: 1, ICE: 1, CHAIN: 1, PLANK: 1, GOLD: 1 } ? String(m).toUpperCase() : 'STONE');
 
+// the codes the director plays in a usual run that main.js's warm-up list did not have (a code not decoded yet loses its first play): warm them with the old list,
+// plus warmFor(materials) for the park materials of the map being played (about 1.8 MiB each). The story's own sounds warm themselves (audio.js musicPlan).
+export const WARM = ['SF008', 'WP02', 'WP04', 'WP05', 'SF089', 'IT01', 'IT02', 'IT03', 'IT04', 'IT05', 'IT06', 'SF105', 'RD04', 'RD14', 'SF071', 'SF082', 'SF087', 'SF077', 'NW03', 'SF009', 'CH01', 'CH02', 'CH03', 'WP11', 'SF106', 'NW06', 'NW07', 'NW08', 'NW09', 'SF015',
+  'NT_BELL', 'NT_GLOCK', 'NT_HARP', 'NT_CHOIR', 'NT_BRASS', 'NT_TIMP', 'NT_PLUCK', 'NT_KALIMBA', 'NT_TICK'];
+export const warmFor = (materials = []) => [...WARM, ...[].concat(materials).flatMap(m => ['LD_', 'LP_', 'GL_'].map(p => p + mat(m)))];
 export function createDirector(o) {
   const play = o.play, now = o.now, clock = o.clock || (() => null), key = o.key || (() => null);
   const lis = o.listener || (() => ({ x: 0, z: 0, rightX: 1, rightZ: 0 }));
-  const S = { hits: [], kills: [], last: {}, slotT: {}, fireWin: [], heartT: 0, xp: { n: 0, t: -9 }, coin: { n: 0, t: -9 }, map: 'desert', streak: { n: 0, t: -9 } };
+  const S = { hits: [], kills: [], landing: [], last: {}, slotT: {}, fireWin: [], heartT: 0, xp: { n: 0, t: -9 }, coin: { n: 0, t: -9 }, map: 'desert', streak: { n: 0, t: -9 }, braz: {} };
   // where a sound sits: distance falloff, pan from the camera's right, a darker filter and more room the further away
   function place(x, z, base = 0) {
-    if (x == null || z == null || !isFinite(x)) return { gain: base, pan: 0, wet: ROOMS[S.map].send, d: 0 };
+    if (x == null || z == null || !isFinite(x) || !isFinite(z)) return { gain: base, pan: 0, wet: ROOMS[S.map].send, d: 0 };       // (a NaN never reaches a gain)
     const L = lis(), dx = x - L.x, dz = z - L.z, d = Math.hypot(dx, dz);
     const pan = d < 1 ? 0 : cl(((dx * (L.rightX ?? 1)) + (dz * (L.rightZ ?? 0))) / d, -1, 1) * cl(d / 6, 0, 1) * 0.75;
     const fall = d <= 7 ? 0 : -18 * Math.log10(d / 7);
     return { gain: base + Math.max(-30, fall), pan, lp: d > 12 ? cl(16000 * Math.pow(12 / d, 1.3), 900, 16000) : 0, wet: ROOMS[S.map].send + cl(d / 90, 0, 0.3), d };
   }
   const gap = (k, s) => { const t = now(); if (t - (S.last[k] ?? -99) < s) return false; S.last[k] = t; return true; };
-  const onGrid = (t, w) => { const c = clock(); if (!c) return t; try { return snapToBeat(t, c, w); } catch (e) { return t; } };
-  const drive = o.drive || (() => 0);       // 0..1, the run's modifier level: the higher it is, the tighter attacks lock to the band's grid
-  const sixteenth = (t, w = 0.045 + 0.035 * drive()) => { const c = clock(); if (!c) return t; const s = 60 / c.bpm / (c.rate || 1) / 4, n = c.startTime + Math.ceil((t - c.startTime) / s - 1e-6) * s; return n - t <= w ? n : t; };
-  // lock: every sound the game makes lands on the band's grid. The grid is the 16th, halved until a step is at most 0.14 s, so at slow tempos a sound waits
-  // at most about a 32nd (the wait is the price of being in time; the look fires from soundsNow, so sight and sound still land together).
-  const gstep = () => { const c = clock(); if (!c) return 0; let s = 60 / c.bpm / (c.rate || 1) / 4; while (s > 0.14) s /= 2; return s; };
-  const lock = (t, after = 0) => { const c = clock(), s = gstep(); if (!c || !s) return t; let n = c.startTime + Math.ceil((t - c.startTime) / s - 0.02) * s; if (n < t - 0.003) n += s; return Math.max(n, after); };
+  const drive = o.drive || (() => 0);       // 0..1, the run's modifier level: the higher it is, the tighter the fight locks to the band's grid
+  // lock(t, w): the band's grid. The grid is the 16th, halved until a step is at most 0.14 s. A sound moves to the next grid point when that is at most w away,
+  // else it plays now; one that comes up to 10 ms after a grid point is on it and plays at once. w = Infinity always waits for the grid.
+  // How long each kind of sound may wait (timing feel, 29 Nov): the look fires on the sim event (hit flashes, numbers, rings, camera punch), so a wait is heard late.
+  //   the rider's own inputs, danger tells and hurt: never (no lock)
+  //   what the card itself hits (landings, slams, park lips, rails, bodies ridden through): at most 40 ms
+  //   the summons' fight (attacks, hits, kills, chips): at most 80 ms at mods 0, growing to the whole step at mods 4, so the fight locks into the band as the run builds
+  //   rewards and big moments, the XP and coin runs, the ride music: always on the grid
+  const EPS = 0.01, HIT = 0.04, fightW = () => 0.08 + 0.06 * cl(drive(), 0, 1);
+  // the band sounding at audio time T: a new set planned ahead (the clock's then, audio.js) counts from its own first downbeat, at its own tempo, rate and key
+  const clockAt = (T, c = clock()) => {       // the band that will be sounding at audio time T: a planned set from its first downbeat, a key step from its line
+    if (c && c.then && T >= c.then.at - 1e-4) return { startTime: c.then.at, bpm: c.then.bpm, rate: c.then.rate, bar: 0, next: c.then.at + 240 / c.then.bpm / (c.then.rate || 1), nextRate: c.then.rate, set: c.then.set, key: c.then.key };
+    if (c && c.next != null && c.next > now() && c.nextRate && Math.abs(c.nextRate - (c.rate || 1)) > 1e-6 && T >= c.next - 1e-4) return { ...c, startTime: c.next, rate: c.nextRate, bar: (c.bar | 0) + 1, next: c.next + 240 / c.bpm / c.nextRate, nextRate: c.nextRate, then: undefined };
+    return c; };
+  const keyAt = T => { const c = clockAt(T); return c && c.key !== undefined ? c.key : key(); };
+  const gstep = (c = clock()) => { if (!c) return 0; let s = 60 / c.bpm / (c.rate || 1) / 4; while (s > 0.14) s /= 2; return s; };
+  const gridPt = (t, s, c) => c.startTime + Math.ceil((t - c.startTime) / s - 1e-9) * s;       // the first grid point at or after t
+  const lock = (t, w = Infinity) => { const c = clockAt(t), s = gstep(c); if (!c || !s) return t; const n = gridPt(t - EPS, s, c); return n <= t || n - t > w ? t : n; };
+  const onLine = t => { const c = clockAt(t), s = gstep(c); if (!c || !s) return t; const n = gridPt(t - EPS, s, c); return n <= t ? n : t; };       // the grid point a sound played at once belongs to (up to 10 ms back): a run steps on from it, so its later notes land on the grid
+  const waitFor = (x, z) => place(x, z).d < 8 ? HIT : fightW();       // at the card (within 8 m) it is the card's own hit; further off it is the fight
+  // a chain's later layers step on the grid, one step a layer (they were 0.12 s apart, off the grid at most tempos); the flams (+0.05 rider, +0.07 twin) stay with their layer
+  const layerAt = (start, t) => { const s = gstep(), i = Math.floor(t / 0.12 + 1e-6), f = t - i * 0.12; return (i && s ? lock(start + (i - 0.5) * s) : start + i * 0.12) + f; };
+  const runStep = () => { let s = gstep(); while (s && s < 0.1) s *= 2; return s; };       // a run of pickups steps at most 10 notes a second (the 16th at 96 bpm, not its 32nd)
+  // the band's rate at audio time t: a planned set's own rate from its first downbeat, and a key change due on the next bar line from that line (so a note scheduled past it is pitched with the band)
+  const rateAt = (t, c = clock()) => (c && c.then && t >= c.then.at - 1e-4 ? c.then.rate || 1 : c ? ((c.next != null && c.next > now() && t >= c.next - 0.002 ? c.nextRate : c.rate) || 1) : 1);
   function at(code, P, x = {}) { if (P.gain < -32) return false; return play(code, { pan: P.pan, lp: P.lp, wet: P.wet, ...x, gain: (x.gain || 0) + P.gain }); }
 
-  // a summon attacks: its delivery and element for each layer of its chain, on the band's 16th grid when close to it
+  // a summon attacks: its delivery and element for each layer of its chain, on the band's grid when it is near (see lock)
   function fire(x, z, slot, id) {
     const t = now(); S.fireWin = S.fireWin.filter(v => t - v < 0.25); if (S.fireWin.length >= 2) return;       // at most 3 attack sounds in any quarter second: a build reads as a rhythm, not a wall
     if (t - (S.slotT[slot] ?? -9) < 0.2) return; S.slotT[slot] = t; S.fireWin.push(t);
-    let b = null; try { b = o.buildOf && o.buildOf(id); } catch (e) { b = null; } if (!b || !b.chain || !b.chain.length) { const P = place(x, z, -6); at('JB02', P); return; }
-    const big = b.rank ? R.rateRank[b.rank] || 0.6 : 1, P = place(x, z, -5 - Math.min(4, S.fireWin.length - 1)), start = lock(t);
+    let b = null; try { b = o.buildOf && o.buildOf(id); } catch (e) { b = null; } if (!b || !b.chain || !b.chain.length) { const P = place(x, z, -6); at('JB02', P, { at: lock(t, fightW()) }); return; }
+    const big = b.rank ? R.rateRank[b.rank] || 0.6 : 1, P = place(x, z, -5 - Math.min(4, S.fireWin.length - 1)), start = lock(t, fightW());
     const EL = new Set(Object.values(R.elementHit)), elOk = gap('el' + slot, 0.5);       // the element colour of a summon's attack at most twice a second, so its rhythm stays clear
-    for (const s of attackSounds(b)) if (s.cue && (!EL.has(s.cue) || elOk)) at(s.cue, P, { gain: s.gainDb - (EL.has(s.cue) ? 3 : 0), rate: big * (s.cue.startsWith('SF') ? 1.15 : 1), at: start + s.t });
+    for (const s of attackSounds(b)) if (s.cue && (!EL.has(s.cue) || elOk)) at(s.cue, P, { gain: s.gainDb - (EL.has(s.cue) ? 3 : 0), rate: big * (s.cue.startsWith('SF') ? 1.15 : 1), at: layerAt(start, s.t) });
   }
   // a summon arrives, evolves or fuses: its own cry if it has one, else the job voice with its element textures, sized by form or rank
   function cry(id, extra = 0, rateMul = 1, t0 = 0) {
@@ -98,20 +129,20 @@ export function createDirector(o) {
     if (named) { const rate = m.secret ? R.rateSecret : m.god ? R.rateGod : m.rank ? 1 : R.rateBasic[m.tier || 2] / 1.0; play(named, { gain: extra, rate: rate * rateMul, at: base, wet: ROOMS[S.map].send + 0.1 }); return; }
     for (const c of crySounds({ job: m.job, els: m.els || [], tier: m.tier, rank: m.rank, god: m.god, secret: m.secret })) if (c.cue) play(c.cue, { gain: c.gainDb + extra, rate: c.rate * rateMul, at: base, wet: ROOMS[S.map].send + 0.1 });
   }
-  // the XP ladder walks the scale of the music that is playing; coins climb a scale step a coin
+  // the XP ladder walks the scale of the music that is playing; coins climb a scale step a coin, one grid step at least apart
   function ladder(st, n, code, takes) {
     const t = now(); st.n = t - st.t < 0.6 ? st.n + 1 : 1; st.t = t;
-    if (code === 'SF080') return n <= 8 ? play(code, { take: Math.min(8, st.n), bus: 'pickup' }) : 0;
-    const k = key(), steps = k && k.scale ? k.scale : [0, 2, 4, 5, 7, 9, 11], i = Math.min(st.n - 1, 13), semi = steps[i % steps.length] + 12 * Math.floor(i / steps.length);
-    const T = lock(t, (S.coinAt || 0) + gstep() * 0.98); if (T - t > 0.35) return 0; S.coinAt = T; return play(code, { bus: 'pickup', rate: Math.pow(2, semi / 12), keep: true, take: takes, at: T });
+    if (st.n > 8 && !gap('coinrun', 0.25)) return 0;       // after an octave of coins, at most 4 more a second
+    const T = lock(Math.max(t, (S.coinAt || 0) + runStep())); if (T - t > 0.35) return 0;
+    const k = keyAt(T), steps = k && k.scale ? k.scale : [0, 2, 4, 5, 7, 9, 11], i = Math.min(st.n - 1, 13), semi = steps[i % steps.length] + 12 * Math.floor(i / steps.length); S.coinAt = onLine(T); return play(code, { bus: 'pickup', rate: Math.pow(2, semi / 12), keep: true, take: takes, at: T });
   }
   // ---- park and world-duel moments: built from single recorded notes, chosen from the chord the band is playing, placed on its grid
   const K0 = { root: 50, scale: [0, 2, 3, 5, 7, 9, 10] };
-  function chord() { const K = key() && key().scale ? key() : K0, c = clock(), deg = c ? chordAt(now(), c, K) : 0, sc = K.scale, n = sc.length;
+  function chord(T = now()) { const kT = keyAt(T), K = kT && kT.scale ? kT : K0, c = clockAt(T), deg = c ? chordAt(T, c, K) : 0, sc = K.scale, n = sc.length;
     const tone = j => K.root + sc[((deg + j) % n + n) % n] + 12 * Math.floor((deg + j) / n); return { K, c, ext: [0, 2, 4, 7, 9, 11, 14].map(tone) }; }
   const near = (m, reg) => { while (m < reg - 6) m += 12; while (m > reg + 6) m -= 12; return m; };
-  function grid(div = 4, t = now()) { const c = clock(); if (!c) return { t0: t + 0.02, step: 0.125 }; const s = 60 / c.bpm / (c.rate || 1) / div, n = c.startTime + Math.ceil((t + 0.01 - c.startTime) / s) * s; return { t0: n, step: s }; }
-  function note(code, midi, at_, gain = 0, x = {}) { const c = clock(); return play(code, { rate: Math.pow(2, (midi - NOTE_BASE[code]) / 12) * (c ? c.rate || 1 : 1), at: at_, gain, bus: x.bus || 'pickup', wet: ROOMS[S.map].send + 0.12, pan: x.pan, duck: x.duck }); }
+  function grid(div = 4, t = now()) { const c = clockAt(t + 0.01); if (!c) return { t0: t + 0.02, step: 0.125 }; const s = 60 / c.bpm / (c.rate || 1) / div, n = c.startTime + Math.ceil((t + 0.01 - c.startTime) / s) * s; return { t0: n, step: s }; }
+  function note(code, midi, at_, gain = 0, x = {}) { return play(code, { rate: Math.pow(2, (midi - NOTE_BASE[code]) / 12) * rateAt(at_ ?? now()), at: at_, gain, bus: x.bus || 'pickup', wet: x.wet ?? ROOMS[S.map].send + 0.12, pan: x.pan, duck: x.duck, pri: x.pri, hush: x.hush, holdSet: x.holdSet }); }
   const grinds = {};
   function grind(material, on, speed = 0.5, id = 0) {
     const M = mat(material), k = id + ':' + M;
@@ -122,68 +153,103 @@ export function createDirector(o) {
   }
   // ---- a map's story in sound. ctx.story (music-context.js) says where the map's bell rings and where the fifth, the silence, falls. The desert's cast:
   // the Grave Herald carries the bell (the music's bell turns out to have been him), the Stone Arbiter's first footstep is the fifth, the Seal Shrine sings,
-  // every set of five plays four tones and a rest, the one lit brazier is heard from far off, and the elites and rivals each have a sound of their own.
+  // every set of five plays four tones and a rest, the lit braziers are heard from far off, the evening's eclipse is a whole bar of silence with a low choir going in,
+  // and the elites and rivals each have a sound of their own.
   const TOLL_BASE = 50;       // NT_TOLL is the music's own church bell, recorded on D3
-  const storyCtx = () => { const k = key(); return k && k.story ? k : null; };
-  function toll(t, P, g = 0) { const K = storyCtx(), c = clock(); if (!K) return false; return play('NT_TOLL', { at: t, rate: Math.pow(2, (K.story.bellMidi - TOLL_BASE) / 12) * (c ? c.rate || 1 : 1), gain: (P ? P.gain : -2) + g, pan: P ? P.pan : 0, lp: P ? P.lp : 0, wet: (P ? P.wet : ROOMS[S.map].send) + 0.15, pri: 85, bus: 'sfx' }); }       // the Herald is a threat: his bell rides the battle slider
+  const storyCtx = (t = now()) => { const k = keyAt(t); return k && k.story ? k : null; };       // the story of the band sounding at t: through a change of time of day the old stage's bell rings at its own pitch until the new one's downbeat
+  function toll(t, P, g = 0, mute = false, c = clock()) { const K = storyCtx(t); if (!K) return false; return play('NT_TOLL', { at: t, rate: Math.pow(2, (K.story.bellMidi - TOLL_BASE) / 12) * rateAt(t, c), gain: (P ? P.gain : -2) + g, pan: P ? P.pan : 0, lp: P ? P.lp : 0, wet: (P ? P.wet : ROOMS[S.map].send) + 0.15, pri: 85, bus: 'sfx', muteBell: mute }); }       // the Herald is a threat: his bell rides the battle slider
   const reach = (x, z, base) => { const P = place(x, z, base); if (P.d > 7) P.gain = base - 11 * Math.log10(P.d / 7); return P; };       // a sound that carries a long way
   function storyEvent(type, a, b, c, data) {
     const K = storyCtx(), cl0 = clock(), beatS = cl0 ? 60 / cl0.bpm / (cl0.rate || 1) : 0.6;
     switch (type) {
-      case 'announce': if (K && S.map === 'desert' && data === 'elite' && typeof b === 'number') toll(grid(1).t0, reach(b, c, -6)); return false;       // (i, x, z, role): the Grave Herald's bell from where he will walk in; the generic warning still plays
+      case 'announce': if (K && S.map === 'desert' && data === 'elite' && /_morning_$/.test(K.stage || '') && typeof b === 'number') toll(grid(1).t0, reach(b, c, -6)); return false;       // (i, x, z, role): the Grave Herald's bell from where he will walk in; the generic warning still plays
       case 'gatefight': {
         if (!K || S.map !== 'desert') return false;
-        const tb = cl0 ? nextBar(now() + 0.05, cl0.startTime, cl0.bpm, cl0.rate) : now() + 0.1, tf = tb + 4 * beatS;      // the bell four times on the beats of the next bar ...
-        for (let i = 0; i < 4; i++) toll(tb + i * beatS, null, i === 3 ? 1 : 0);
-        play('SF066', { at: tf, rate: 0.55, gain: 4, pri: 99, hush: beatS, holdSet: true }); play('RD10', { at: tf, rate: 0.5, gain: 1, pri: 98 }); play('WP04', { at: tf + 0.03, rate: 0.7, gain: -2, pri: 97 });       // ... and on the fifth beat, where the silence should be, its first footstep; the boss music starts after it
+        const tb = cl0 ? nextBar(now() + 0.05, cl0.startTime, cl0.bpm, cl0.rate) : now() + 0.1, tf = tb + 4 * beatS;      // the bell four times on the beats of the next bar (the music's own bell leaves that bar to him) ...
+        const c1 = cl0 && { ...cl0, next: null };       // the footstep's hold keeps the band's rate through this bar (a key step set for its line is called off), so the tolls stay at it
+        for (let i = 0; i < 4; i++) toll(tb + i * beatS, null, i === 3 ? 1 : 0, i === 0, c1);
+        play('SF066', { at: tf, rate: 0.55, gain: 4, pri: 99, hush: beatS, holdSet: true, force: true }); play('RD10', { at: tf, rate: 0.5, gain: 1, pri: 98, force: true }); play('WP04', { at: tf + 0.03, rate: 0.7, gain: -2, pri: 97, bus: 'sfx', force: true });       // ... and on the fifth beat, where the silence should be, its first footstep; the boss music starts after it
+        return true;
+      }
+      case 'eclipse': {          // the evening's eclipse (the look sends it once a stage, at its own moment: desert-look.json says the first fifth after 9:00, so send it at 9:00): the band's first fifth
+        // from then (within one loop) is a whole bar of silence on every difficulty, the stars come out, and a low choir (the key's root and fifth, an octave under the bell) swells in
+        // through the last beats before it, holds in the silence and leads on into the Twin Jackal Idols. Black sun, near silence: the choir is the only voice, the world dips with the band.
+        // The game reads the director's clock, never its own numbers: SD.eclipse() says how far off the silence is and how long it lasts (see eclipseNow).
+        const cE = cl0 && cl0.then ? (String(cl0.then.set || '').startsWith('stage:') ? clockAt(cl0.then.at, cl0) : null) : cl0;       // a set planned ahead: the stage music coming back (a boss died) takes it on its own fifth; a boss or Overtime on the way takes none
+        if (!K || !cE || !String(cE.set || 'stage:').startsWith('stage:') || !gap('eclipse', 60)) return true; const ST = storyTimes(now() + 0.6, cE, K, 1);
+        if (ST.fifth != null) S.ecl = { f: ST.fifth, set: cE.set, bt: ST.beat || beatS, tries: 0 };       // waits in storyFrame until the fifth is near: the band's clock can move (a key lift) and a boss can come first
         return true;
       }
       case 'shrinering': {       // the Seal Shrine's gold ring: one note in key, a scale step higher for each part of the ring you hold
-        const k = cl(a | 0, 0, 7), on = b !== false && b !== 0, Kk = key(), sc = Kk && Kk.scale ? Kk.scale : [0, 2, 3, 5, 7, 8, 10];
+        const k = cl(a | 0, 0, 7), on = b !== false && b !== 0, Kk = keyAt(now()), sc = Kk && Kk.scale ? Kk.scale : [0, 2, 3, 5, 7, 8, 10];
         if (!on) { if (S.ring) { S.ring.h && S.ring.h.stop(0.25); S.ring = null; } return true; }
         const m = near(Kk ? Kk.root : 50, 62) + sc[k % sc.length] + 12 * Math.floor(k / sc.length), rate = Math.pow(2, (m - 60) / 12) * (cl0 ? cl0.rate || 1 : 1), gain = -9 + 5 * cl(typeof c === 'number' ? c : 0.5, 0, 1);
         if (!S.ring) S.ring = { h: o.loop ? o.loop('GL_GOLD', { rate, gain }) : null, k: -1 }; else if (S.ring.h) S.ring.h.set(rate, gain);
-        if (S.ring.k !== k) { S.ring.k = k; note('NT_CHOIR', m, grid(2).t0, -8); }       // each new part sings its step, on the band's 8th
+        if (S.ring.k !== k) { S.ring.k = k; const G = grid(2); note('NT_CHOIR', m, G.t0, -8); }       // each new part sings its step, on the band's 8th
         return true;
       }
       case 'fivepass': {         // a set of five with one missing (obelisks, columns, card groups): four tones and a rest as you ride past it, so the missing one is heard as well as seen
-        if (!gap('five', 2.5)) return true; const P = place(a, b, -3), G = grid(2), miss = cl(c | 0, 0, 4), ch = chord(), X = ch.ext;
-        for (let i = 0; i < 5; i++) if (i !== miss) note('NT_BELL', near(X[0], 72) + (X[i % 3] - X[0]) + 12 * Math.floor(i / 3), G.t0 + i * G.step, P.gain - 3, { pan: P.pan });
+        if (!gap('five', 2.5)) return true; const P = place(a, b, -3), G = grid(1), st = G.step > 0.24 ? G.step / 2 : G.step, miss = cl(c | 0, 0, 4), X = chord(G.t0).ext;       // from a beat, so even a missing first one is heard as a rest
+        for (let i = 0; i < 5; i++) if (i !== miss) note('NT_BELL', near(X[0], 72) + (X[i % 3] - X[0]) + 12 * Math.floor(i / 3), G.t0 + i * st, P.gain - 3, { pan: P.pan });
         return true;
       }
-      case 'brazier': {          // the one lit brazier: its fire carries a long way, so you can find it by ear
-        if (b === false || c === false || c === 0) { if (S.brazier) { S.brazier.h && S.brazier.h.stop(0.5); S.brazier = null; } return true; }
-        if (!S.brazier && o.loop) S.brazier = { x: a, z: b, h: o.loop('WP_BRAZIER', { gain: -40, pan: 0.001, bus: 'sfx' }) }; else if (S.brazier) { S.brazier.x = a; S.brazier.z = b; }
+      case 'brazier': {          // the lit braziers: their fire carries a long way, so you can find one by ear (the loop sits at the nearest lit one)
+        const off = b === false || c === false || c === 0, B = S.braz;
+        if (off) { if (typeof a === 'number' && typeof b === 'number') delete B[Math.round(a) + ',' + Math.round(b)]; else for (const k in B) delete B[k]; }
+        else if (typeof a === 'number' && typeof b === 'number') B[Math.round(a) + ',' + Math.round(b)] = { x: a, z: b };
+        if (!Object.keys(B).length) { if (S.brazier) { S.brazier.h && S.brazier.h.stop(0.5); S.brazier = null; } return true; }
+        if (!S.brazier && o.loop) S.brazier = { h: o.loop('WP_BRAZIER', { gain: -40, pan: 0.001, bus: 'sfx' }) };
         return true;
       }
       case 'wardenstep': {       // the Sealed Warden: slow, heavy steps that walk on the band's beats
-        if (!gap('wstep', 0.45)) return true; const P = place(a, b, 0), G = grid(1), T = G.t0 - now() < 0.2 ? G.t0 : lock(now());
+        if (!gap('wstep', 0.45)) return true; const P = place(a, b, 0), G = grid(1), T = G.t0 - now() < 0.2 ? G.t0 : lock(now(), HIT);
         at('SF002', P, { rate: 0.5, gain: 3, at: T }); at('RD10', P, { rate: 0.42, gain: -9, at: T }); return true;
       }
-      case 'wardenslam': { const P = place(a, b, 2), G = grid(1), T = G.t0 - now() < 0.18 ? G.t0 : lock(now()); at('SF066', P, { at: T, danger: 1, pri: 95 }); at('SF062', P, { at: T, gain: -10, rate: 0.7 }); return true; }       // the shield slam on the beat when the beat is close
+      case 'wardenslam': { const P = place(a, b, 2), G = grid(1), T = G.t0 - now() < 0.18 ? G.t0 : lock(now(), HIT); at('SF066', P, { at: T, danger: 1, pri: 95 }); at('SF062', P, { at: T, gain: -10, rate: 0.7 }); return true; }       // the shield slam on the beat when the beat is close
       case 'idolcall': {         // the Twin Jackal Idols: two voices, teal high and crimson low; one calls, the other answers two beats later. When one is hurt they swap
+        if (now() - (S.last.idol ?? -99) > 20) { S.idolSwap = false; S.idolHurt = -1; }       // a new fight starts as they were made
         if (!gap('idol', 1.4)) return true; const w = (cl(a | 0, 0, 1) ^ (S.idolSwap ? 1 : 0)), P = place(b, c, 0), G = grid(1);
         at('SF067', P, { rate: w ? 0.84 : 1.26, at: G.t0 }); at('SF067', P, { rate: w ? 1.26 : 0.84, gain: -3, at: G.t0 + 2 * G.step }); return true;
       }
-      case 'idolhurt': S.idolSwap = !S.idolSwap; return true;
+      case 'idolhurt': { const w = cl(a | 0, 0, 1); if (S.idolHurt !== w) { S.idolHurt = w; S.idolSwap = !S.idolSwap; } return true; }       // (which): the other one being hurt swaps them; the same one again changes nothing
       case 'rivalcall': {        // a rival's own sound under the call: Brann the Golem Smith strikes an anvil, heavy and slow; Pell the Card Sharp shuffles and flips a coin
         const id = lc(data); if (id === 'brann') { const t0 = grid(1 / 4).t0; for (let i = 0; i < 2; i++) play('SF092', { at: t0 + i * 2 * beatS, rate: 0.7, gain: -2 }); }
         else if (id === 'pell') { const G = grid(4); for (let i = 0; i < 6; i++) play('SF105', { at: G.t0 + i * G.step, gain: -8 + i, rate: 1 + i * 0.03 }); play('SF081', { at: G.t0 + 8 * G.step, rate: 1.2, gain: -2, bus: 'pickup' }); }
         return false;            // the generic rival call plays too
       }
       case 'rivalfuse': case 'rivalraise': {     // Brann fuses (a forge swell), Pell raises the stakes (a riser): each ends exactly on a bar line
-        const r = type === 'rivalfuse' ? 1.0 : 1.4, dur = 4 / r, end = cl0 ? nextBar(now() + dur, cl0.startTime, cl0.bpm, cl0.rate) : now() + dur, st = Math.max(now(), end - dur);
-        play('SF074', { at: st, rate: r, gain: -4 }); if (type === 'rivalfuse') { for (let i = 0; i < 3; i++) play('SF092', { at: end + i * beatS / 2, rate: 0.62, gain: -1 - i }); note('NT_BRASS', near(chord().ext[0], 48), end, -4); } else play('SF081', { at: end, rate: 1.3, gain: -1, bus: 'pickup' });
+        const r = type === 'rivalfuse' ? 1.0 : 1.4, dur = 4 / r, ce = clockAt(now() + dur, cl0), end = ce ? nextBar(now() + dur, ce.startTime, ce.bpm, ce.rate) : now() + dur, st = Math.max(now(), end - dur);
+        const cA = clockAt(end + 1e-3, cl0), bA = cA ? 60 / cA.bpm / (cA.rate || 1) : beatS;       // the anvils step on the band that plays from the end (a key step or a new set can start on that line)
+        play('SF074', { at: st, rate: r, gain: -4 }); if (type === 'rivalfuse') { for (let i = 0; i < 3; i++) play('SF092', { at: end + i * bA / 2, rate: 0.62, gain: -1 - i }); note('NT_BRASS', near(chord(end).ext[0], 48), end, -4); } else play('SF081', { at: end, rate: 1.3, gain: -1, bus: 'pickup' });
         return true;
       }
     }
     return false;
   }
+  // the eclipse, once its fifth is near (about 4.5 s, so a boss called from then on waits for the silence's end): the choir going in, the bar's stop and the swell after it
+  function eclipseFrame(t, K) {
+    const E = S.ecl, c0 = clock(); if (!E) return; const c = c0 && clockAt(E.f, c0); if (!K || !c || c.set !== E.set || (c0.then && c0.then.set !== E.set)) { S.ecl = null; return; }       // the band at the fifth: the stage music changed first, or another set is planned (a boss): under a boss's music the sky goes dark alone
+    const ST = storyTimes(t + 0.6, c, K, 1), f = ST.fifth, bt = ST.beat || E.bt; if (f == null) return;       // the same lead as the event: a fifth closer than 0.6 s is left for the next loop's
+    if (f > E.f + 2 * bt && t + 0.6 >= E.f) { if (++E.tries > 1) { S.ecl = null; return; } }       // its fifth went by unheard (a pause or an offer): the next loop's fifth takes it, once
+    E.f = f; E.bt = bt; if (S.quietOn || f - t > 4.5) return;
+    S.ecl = null; S.eclOn = { f, bt };
+    const root = near(K.root, 50), q = { bus: 'music', wet: 0.42, pri: 95 }, t1 = t + 0.01;
+    if (f - 2 * bt > t1) note('NT_CHOIR', root + 7, f - 2 * bt, -24, q); if (f - bt > t1) note('NT_CHOIR', root, f - bt, -20, q);       // going in: the fifth, falling to the root (the choir's notes stay within a tenth of where they were sung)
+    note('NT_CHOIR', root, f, -15, { ...q, hush: 4 * bt, holdSet: true }); note('NT_CHOIR', root + 7, f, -17, q);       // the silence: root and fifth held through the bar (the root's note carries the bar's stop, and a boss arriving now comes in after it, out of the swell)
+    note('NT_CHOIR', root, f + 4 * bt, -14, q); note('NT_CHOIR', root + 7, f + 4 * bt, -16, q); note('NT_CHOIR', root + 12, f + 4 * bt, -19, q);       // the band breathes back in under the swell, which carries on toward the Idols
+  }
+  // for the look: { in, len, sure } in seconds (in: until the silence starts, negative while it lasts; sure: its notes are already set), or null when no eclipse is coming
+  function eclipseNow() {
+    const t = now(), E = S.eclOn || S.ecl; if (!E) return null; const len = 4 * E.bt;
+    if (t > E.f + len) { if (E === S.eclOn) S.eclOn = null; return null; }
+    return { in: E.f - t, len, sure: E === S.eclOn };
+  }
   function storyFrame(t) {
-    const K = storyCtx();
+    const K = storyCtx(); if (S.ecl) eclipseFrame(t, K);
     const H = K && o.herald ? o.herald() : null;       // the Grave Herald on the field: the map's bell rings from him, on the music's bell beats (audio.js mutes the music's own bell)
     if (H && clock()) { const ST = storyTimes(t, clock(), K, 0); for (const tb of ST.bells) if (tb - t < 0.25 && tb > (S.heraldLast || 0) + 0.05) { S.heraldLast = tb; toll(tb, reach(H.x, H.z, 2)); } }
-    if (S.brazier && S.brazier.h) { const P = reach(S.brazier.x, S.brazier.z, -8); S.brazier.h.set(null, Math.max(-42, P.gain)); S.brazier.h.pan && S.brazier.h.pan(P.pan); }
+    if (S.brazier && S.brazier.h) { let best = null, bd = 1e9; for (const k in S.braz) { const q = S.braz[k], P = reach(q.x, q.z, -8); if (P.d < bd) { bd = P.d; best = P; } }
+      if (best) { S.brazier.h.set(null, Math.max(-42, best.gain)); S.brazier.h.pan && S.brazier.h.pan(best.pan); } }
   }
   function parkEvent(type, a, b, c, data) {
     const ch = chord(), X = ch.ext, up = (i, R) => near(X[0], R) + (X[i % 3] - X[0]) + 12 * Math.floor(i / 3);       // chord tones rising from the root, in a register
@@ -202,71 +268,220 @@ export function createDirector(o) {
       case 'hiddengap': { const G = grid(2); for (let i = 0; i < 3; i++) note('NT_CHOIR', up(i, 62), G.t0, -9, { duck: i === 0 ? 4 : 0 }); for (let i = 0; i < 7; i++) note('NT_GLOCK', up(i, 79), G.t0 + i * G.step / 2, -10 + i * 0.5); return true; }
       case 'vendorwake': play('SF097', { gain: -4, ...place(a, b), at: grid(4).t0 }); return true;
       case 'rivalseen': { const P = place(typeof a === 'number' ? a : null, b, -4); at('RV01', P); return true; }
-      case 'rivalcall': { const G = grid(1); play('RV03', { at: G.t0, danger: 1 }); note('NT_BRASS', up(0, 60), G.t0, -6); note('NT_BRASS', up(2, 60), G.t0 + G.step / 2, -7); note('NT_TIMP', up(0, 45), G.t0, -6); return true; }
+      case 'rivalcall': { const G = grid(1); play('RV03', { danger: 1 }); note('NT_BRASS', up(0, 60), G.t0, -6); note('NT_BRASS', up(2, 60), G.t0 + G.step / 2, -7); note('NT_TIMP', up(0, 45), G.t0, -6); return true; }       // the call is a danger tell and plays at once; the band answers on the next beat
       case 'duelwin': { const G = grid(4); play('RV14', { at: G.t0, gain: -2 }); for (let i = 0; i < 5; i++) note('NT_BRASS', up(i, 60), G.t0 + i * G.step, -6); for (let i = 0; i < 3; i++) note('NT_BELL', up(i, 72) + 12, G.t0 + 5 * G.step, -6); note('NT_TIMP', up(0, 45), G.t0 + 5 * G.step, -3); return true; }
       case 'duellose': { const G = grid(2); play('RV13', { at: G.t0, gain: -2 }); note('NT_TIMP', up(0, 45), G.t0, -4); note('NT_HARP', up(2, 67), G.t0 + G.step, -10); note('NT_HARP', up(0, 67), G.t0 + 2 * G.step, -11); return true; }
-      case 'liptrick': { at('LP_' + mat(a), place(b, c, -3), { at: lock(now()) }); return true; }
-      case 'parkland': { const v = typeof b === 'number' ? b : 8; play('LD_' + mat(a), { gain: -9 + Math.min(8, v / 2), at: lock(now()) }); return true; }
+      case 'liptrick': { at('LP_' + mat(a), place(b, c, -3), { at: lock(now(), HIT) }); return true; }
       case 'grindloop': grind(a, b !== false && b !== 0, typeof c === 'number' ? c : 0.5, data || 0); return true;
     }
     return false;
   }
+  // ---- riding, in music (fun pass, 29 Nov). What the rider does is answered by ONE note (two or three for the big moments), taken from the chord the band plays at the instant
+  // the note sounds (chordAt at that time, not at the event), on the band's grid, never two ride notes on one step. Roles: PLUCK a flip, HARP a grab and a lost line, KALIMBA the
+  // bowl line's ladder, GLOCK a glint (a perfect pop, a close call), BELL the ladder's top and a line's cadence. The bodies stay (pop, whoosh, one landing, slam).
+  const AIR = { Impossible: 'NT_PLUCK', Heelflip: 'NT_PLUCK', 'Pop Shuvit': 'NT_PLUCK', Kickflip: 'NT_PLUCK', 'Double Flip': 'NT_PLUCK', Nosegrab: 'NT_HARP', Indy: 'NT_HARP', Method: 'NT_HARP', Melon: 'NT_HARP' };
+  const FLIP = /flip|shuvit|impossible/i;
+  const AUTO = { 'Lip Air': 1, 'Big Air': 1, 'Crest Launch': 1, Vert: 1, Quarter: 1 };       // what the ground does for the rider (sim ride.js AUTO): never a link's own trick
+  const RG = { rung: -9, echo: -9, tick: -15, top: -12, pluck: -16, harp: -14, glint: -15, close: -17, cad: -10, bell: -12, sigh: -12 };       // dB on the pickup bus (the park moments sit at -4 to -10)
+  const RS = { f: 0, air: { n: 0, last: null }, q: [], own: [], last: [], rep: 0, sig: '', est: 0, line: null, flow: 1, flowWas: 1, dropF: -1, landF: -1, lineF: -1, parkF: -1, bailF: -1, end: null, ans: -1, n: 0, taken: [] };
+  const pcOf = m => ((Math.round(m) % 12) + 12) % 12;
+  function harm(T) {       // the chord at audio time T: its pitch classes P (root, third, fifth), the key's S, and which notes are safe: a chord tone, or a key note a semitone from none of them
+    const kT = keyAt(T), K = kT && kT.scale ? kT : K0, c = clockAt(T), deg = c ? chordAt(T, c, K) : 0, sc = K.scale, n = sc.length, P = [0, 2, 4].map(j => (K.root + sc[(deg + j) % n]) % 12), S2 = sc.map(s => (K.root + s) % 12);
+    const rub = q => P.some(p => { const d = ((q - p) % 12 + 12) % 12; return d === 1 || d === 11; });
+    return { K, P, S: S2, rub, tone: q => P.includes(q), safe: q => P.includes(q) || (S2.includes(q) && !rub(q)) };
+  }
+  const above = (m, ok) => { for (let x = Math.round(m) + 1; x <= m + 12; x++) if (ok(pcOf(x))) return x; return Math.round(m) + 12; };
+  const below = (m, ok) => { for (let x = Math.round(m) - 1; x >= m - 12; x--) if (ok(pcOf(x))) return x; return Math.round(m) - 12; };
+  const atOrBelow = (m, ok) => (ok(pcOf(m)) ? Math.round(m) : below(m, ok));
+  function slot(t = now()) { const t1 = Math.max(t, now() + 0.008), pt = x => { const c = clockAt(x), s = gstep(c); return { T: gridPt(x, s, c), s }; }; if (!gstep(clockAt(t1))) return t1; RS.taken = RS.taken.filter(x => x > now() - 0.5); let g = pt(t1); for (let k = 0; k < 8 && RS.taken.some(x => Math.abs(x - g.T) < g.s * 0.5); k++) g = pt(g.T + g.s * 0.5); return g.T; }       // the band's next grid step (always ahead of the audio clock) no other ride note has taken
+  function rn(code, m, T, gain) { RS.taken.push(T); RS.n++; return note(code, m, T, gain); }
+  // the bowl line (sim ride.js: a clean landing back down a park wall is a link; a link whose trick differs from the link before raises the pay a step, 10 steps at most; a repeat
+  // holds it; an air with no trick of the rider's own keeps the line and pays nothing). The KALIMBA climbs to the next safe note above its highest rung for each step won, holds
+  // on a repeat (1.5 dB softer for each repeat in a row, down to -6: the line loses interest), ticks on an empty air; from mods 3 each rung has a soft echo a dotted 8th later
+  // (only when it still fits the chord then). At the big multipliers (steps 4, 7 and 10, and every step won at the top) the rung resolves: it climbs to the key's home note
+  // (the chord's root when the chord does not hold it) and a BELL rings with it; the first time the top is reached a bell also rings home an octave up.
+  function lineLink(n, up, upTop) {
+    const T = slot(), H = harm(T); if (n <= 1 || !RS.line) RS.line = { up: 0, m: null, peak: null, top: false };
+    const L = RS.line, won = up > L.up, own = RS.own.length > 0 || won, top = up >= upTop, big = won && L.m != null && (top || (up >= 4 && (up - 1) % 3 === 0)); L.up = Math.max(L.up, up); RS.lineF = RS.f; RS.last = RS.own; RS.own = [];
+    if (!own) { play('NT_TICKLO', { at: T, gain: RG.tick, bus: 'pickup' }); RS.taken.push(T); RS.n++; return; }       // the line lives, nothing won
+    RS.rep = won || L.m == null ? 0 : RS.rep + 1; const g = RG.rung - Math.min(6, 1.5 * RS.rep);
+    let m;
+    if (L.m == null) { m = near(H.P[0], 64); if (m < 60) m += 12; }       // the first rung: the chord's root, in the kalimba's low octave (60 to 70)
+    else if (won) { const home = pcOf(H.K.root), ok = big ? (H.tone(home) ? q => q === home : q => q === H.P[0]) : H.safe; m = above(L.peak, ok); if (m > 91) m = atOrBelow(L.peak, ok); }       // a step won: strictly above the highest rung (at the ceiling it holds); a big one lands home
+    else m = atOrBelow(L.m, H.safe);       // a repeat: the same note, or the nearest safe one under it (never up: nothing was won)
+    L.m = m; L.peak = Math.max(L.peak ?? m, m);
+    rn('NT_KALIMBA', m, T, g);
+    if (drive() >= 0.75 && gstep()) { const cT = clockAt(T), Te = T + 3 * 60 / cT.bpm / (cT.rate || 1) / 4; if (harm(Te).safe(pcOf(m)) && !RS.taken.some(x => Math.abs(x - Te) < 0.02)) rn('NT_KALIMBA', m, Te, g + RG.echo); }       // the hot run's line sings back
+    if (big) rn('NT_BELL', m, T, RG.top);
+    if (top) { const G = grid(2, T);
+      if (!L.top) { L.top = true; const T2 = G.t0, H2 = harm(T2), home = pcOf(H2.K.root); rn('NT_BELL', H2.tone(home) ? above(m, q => q === home) : above(m, H2.tone), T2, RG.top + 1); } }       // the top: home an octave up when the chord holds it
+  }
+  // a line that ended clean (the timer, or a landing out of the bowl): 5 then 1 of the key, the 1 on the next half bar (within about 2.6 s) whose chord holds it, else on that chord's root
+  function cadence(n) {
+    const c = clock(), G = grid(2), kG = keyAt(G.t0), K = kG && kG.scale ? kG : K0, home = pcOf(K.root); let T1 = G.t0 + G.step;
+    const half = x => { const cx = clockAt(x), hf = 120 / cx.bpm / (cx.rate || 1); return cx.startTime + Math.ceil((x - cx.startTime) / hf - 1e-6) * hf; };       // the first half bar at or after x
+    if (c) { let h = half(now() + 1.5 * G.step); T1 = h; for (let k = 0; k < 3 && h - now() < 2.6; k++, h = half(h + 1e-3)) if (harm(h).tone(home)) { T1 = h; break; } }
+    const cT = clockAt(T1 - 1e-3), H1 = harm(T1), one = near(H1.tone(home) ? home : H1.P[0], 70), T0 = cT ? T1 - 30 / cT.bpm / (cT.rate || 1) : T1 - G.step, five = atOrBelow(one - 5, harm(T0).safe);       // the five an eighth before the one, on the band sounding then
+    rn('NT_HARP', five, T0, RG.cad - 1.5); rn('NT_HARP', one, T1, RG.cad); if (n >= 6) rn('NT_BELL', near(pcOf(one), 74), T1, RG.bell + Math.min(3, (n - 6) * 0.6));
+  }
+  // a bail that broke a line of 2 or more, when no Flow step was lost (the gear-drop sting speaks then): a soft falling minor third from where the ladder stood, both notes chord
+  // tones (every triad holds one: the fifth to the third of a major chord, the third to the root of a minor one); if the chord changes under the second note and has none, silence
+  function sigh(L) {
+    const T = slot(), H = harm(T), T2 = T + grid(2, T).step, H2 = harm(T2), from = L && L.m != null ? near(L.m, 70) : near(H.P[2], 70);
+    let m1 = null; for (const ok of [H2.tone, H2.safe]) for (let x = Math.round(from); m1 == null && x > from - 12; x--) if (H.tone(pcOf(x)) && ok(pcOf(x - 3))) m1 = x;
+    if (m1 == null) return; rn('NT_HARP', m1, T, RG.sigh); rn('NT_HARP', m1 - 3, T2, RG.sigh - 1.5);
+  }
+  // a trick of the rider's own in the air: its family's instrument, the chord's root and then the next safe note up for each new trick in that air (3 an air at most)
+  function airNote(name) {
+    const code = AIR[name]; if (!code || RS.air.n >= 3) return; const T = slot(), H = harm(T), m = RS.air.last == null ? near(H.P[0], code === 'NT_PLUCK' ? 60 : 64) : above(RS.air.last, H.safe);
+    const fade = RS.last.includes(name) ? Math.min(6, 1.5 * (RS.rep + 1)) : 0;       // the same trick as the last link: as soft as that repeat will be
+    RS.air.n++; RS.air.last = m; rn(code, m, T, (code === 'NT_PLUCK' ? RG.pluck : RG.harp) - fade);
+  }
+  // a glint: a short high glockenspiel note of the chord (the fifth for a perfect pop, the third for a close call)
+  function glint(i, gain) { const T = slot(), H = harm(T); rn('NT_GLOCK', near(H.P[i], 86), T, gain); }
+  // RD08, the combo-bank chime, is a recorded C major triad (C5 G5 C6 E6, E6 the loudest). audio.js lifts its G to the tonic, which leaves a partial out of the key in 17 of 24 stage
+  // keys and a semitone rub on the chord in 74% of half bars. Here it moves instead onto a major triad of the key with no rub on the chord sounding then (the chord itself when it is
+  // major), within a tritone of where it was recorded; if none fits (18% of chords), a bell on the chord's root plays the bank instead.
+  function chime(T, gain, lift = 0) {
+    const H = harm(T), kT = keyAt(T); RS.taken.push(T); if (!kT || !kT.scale) return play('RD08', { gain, at: T, rate: Math.pow(2, lift / 12) });
+    let best = null, bs = -99;
+    for (let t = lift - 6; t <= lift + 6; t++) { const r = ((t % 12) + 12) % 12, tri = [r, (r + 4) % 12, (r + 7) % 12]; if (!tri.every(q => H.S.includes(q)) || tri.some(q => !H.P.includes(q) && H.rub(q))) continue;
+      const sc = 10 * tri.filter(q => H.P.includes(q)).length - Math.abs(t - lift); if (sc > bs) { bs = sc; best = t; } }
+    if (best == null) return note('NT_BELL', near(H.P[0], 76), T, gain - 3);
+    return play('RD08', { gain, at: T, rate: Math.pow(2, best / 12) / (pitchRate('RD08', H.K) || 1) });       // audio.js then keeps this pitch (its G is a key note) and adds the band's lift
+  }
+  // RD14, the summons answering a landed trick, is a recorded open fifth (G5 D6): set on the chord sounding then (its root and fifth; on a diminished chord its third and the
+  // fifth above that when it is a safe key note, else not at all), on the step after the rider's own note, so the rider calls and the summons answer (at most once in half a second)
+  function answer(T) {
+    const H = harm(T), kT = keyAt(T); if (!kT || !kT.scale) return play('RD14', { gain: -4, at: T });
+    let r = H.P[0]; if ((H.P[2] - H.P[0] + 12) % 12 !== 7) { if (H.safe((H.P[1] + 7) % 12)) r = H.P[1]; else return false; }
+    RS.taken.push(T); return play('RD14', { gain: -4, at: T, rate: Math.pow(2, (near(r, 79) - 79) / 12) / (pitchRate('RD14', H.K) || 1) });       // its G on r, its D on r's fifth (a key note, which audio.js keeps)
+  }
+  // Flow up: RD09's own take for the step (they rise), set on the chord: x2 the root, x3 its third, x4 its fifth, x5 the root an octave up
+  function flowUp(step) {
+    const k = cl(step - 2, 0, 3), file = 'RD09_' + (k + 1), base = PITCHED[file], T = slot(), H = harm(T), r = near(H.P[0], 72), m = r + ((H.P[k % 3] - H.P[0] + 12) % 12) + 12 * Math.floor(k / 3);
+    RS.taken.push(T); RS.n++; play('RD09', { take: k + 1, at: T, rate: base == null || !keyAt(T) ? 1 : Math.pow(2, (m - base) / 12) / (pitchRate(file, H.K) || 1) });
+  }
+  // the marks every ride event leaves for this frame (the events of one sim step come in one drain: a landing's tricks, park landing, line, flourish, slam, bank, land)
+  function rideMark(type) {
+    if (type === 'land' || type === 'parkland' || type === 'line' || type === 'bail' || type === 'bailed') { RS.landF = RS.f; RS.air = { n: 0, last: null }; }
+    if (type === 'parkland') RS.parkF = RS.f; if (type === 'bail' || type === 'bailed') RS.bailF = RS.f;
+    if (type === 'ollie' || type === 'lipair' || type === 'grind') RS.air = { n: 0, last: null };
+  }
+  function rideEvent(type, a, b, c, data) {
+    switch (type) {
+      case 'trick': { const nm = String(data || ''); if (!AUTO[nm]) RS.own.push(nm);
+        if (FLIP.test(nm)) play('RD12', { gain: -3 });       // the flip's whoosh at once (the rider's own move); its note waits for the grid
+        if (AIR[nm]) RS.q.push(nm); else if (nm === 'Close Call' && gap('closecall', 0.6)) glint(1, RG.close);
+        return true; }
+      case 'perfectpop': play('RD04', { gain: -3 }); glint(2, RG.glint); return true;       // the pop's chime with the pop (the rider's own move), its glint on the grid
+      case 'dodge': if (gap('dodgeglint', 2)) glint(1, RG.close); return false;       // a hit slipped by on i-frames: a glint (at most one in 2 s), and the dash whoosh below
+      case 'line': { const n = a || (data | 0); let up = b | 0;       // main.js: SD.event('line', links, r.chainUp, BOWL.chainMax + 1); sent as the sim's g.event, the links come in data and the director counts the steps
+        if (!a) { const sig = RS.own.join('+'); if (sig && sig !== RS.sig) RS.est++; if (sig) RS.sig = sig; up = RS.est; }
+        lineLink(n, up, c || 11); return true; }
+      case 'lineend': RS.end = { n: a || (data | 0), f: RS.f, L: RS.line }; RS.line = null; RS.est = 0; RS.sig = ''; return true;
+      case 'bailed': return true;       // (the bail's RD11 is played by 'bail')
+      case 'answer': RS.ans = RS.f; return true;       // played in rideFrame, after the rider's own note
+      case 'loop': chime(slot(), -4, 2); return true;
+      case 'flowup': RS.flow = data | 0 || RS.flow + 1; flowUp(RS.flow); return true;
+      case 'flowdown': RS.flow = data | 0 || Math.max(1, RS.flow - 1); RS.dropF = RS.f; return true;       // (main.js plays the gear-drop sting for it)
+    }
+    return false;
+  }
+  function rideFrame() {
+    if (RS.q.length) { if (RS.landF !== RS.f) airNote(RS.q[0]); RS.q.length = 0; }       // a trick that came with a landing is the landing's: the ladder answers it
+    if (RS.bailF === RS.f) { if (RS.dropF === RS.f) RS.told = true; RS.flowWas = RS.dropF === RS.f || (!RS.told && RS.flow > 1) ? 2 : 1; if (!RS.told && RS.dropF !== RS.f && RS.flow > 1) RS.flow--; RS.own = []; }       // told: this sim sends 'flowdown' with a bail that drops a step; until one has, a bail above x1 counts as a drop (an older sim never sends it)       // a bail lost a Flow step only when the sim says so ('flowdown' in the same step), so a reset run is never read as a drop
+    if (RS.ans === RS.f && gap('answer', 0.5)) answer(slot());
+    const E = RS.end; if (E && E.f === RS.f) { if (RS.bailF === RS.f) { if (E.n >= 2 && RS.flowWas <= 1) sigh(E.L); } else if (E.n >= 3) cadence(E.n); RS.end = null; }
+    RS.f++;
+  }
+  // ---- one landing, one body (29 Nov). A landing sends up to seven events in one sim step (parkland, line or lineend, flowup, flourish per summon, slamland, volley, slam,
+  // banked, answer, land); they are gathered here and played as the body (a park landing's material, the slam sized by the combo, else the landing itself) and ONE reward:
+  // in a bowl line the ladder note is the bank, a clean line end its cadence, else the summons' chorus (volley), else the bank chime. The slam's echo comes on its own later.
+  function landFrame(t) {
+    const L = S.landing; if (!L.length) return; S.landing = [];
+    const one = k => L.find(e => e.type === k), T = lock(t, HIT);
+    let sl = null; for (const e of L) if (e.type === 'slam' && (!sl || (e.c || 0) > (sl.c || 0))) sl = e;
+    const pk = one('parkland'), ld = one('land'), cr = L.find(e => e.type === 'slamland' && e.c === 2);
+    if (pk) { const v = typeof pk.b === 'number' ? pk.b : 8; play('LD_' + mat(pk.a), { gain: -9 + Math.min(8, v / 2), at: T }); }       // back down a park wall: the hit of what the park is made of
+    if (sl) { const P = place(sl.a, sl.b, -1), r = cl((sl.c || 6) / 10, 0.5, 2); at('RD10', P, { rate: 1.1 / Math.sqrt(r), gain: 2 * Math.log2(r) - (pk ? 3 : 0), at: T }); }       // the bank's slam, bigger with the combo
+    else if (ld && !pk) { const hard = ld.c > 15; play(hard ? 'RD10' : 'RD07', { gain: hard ? 0 : -2, at: T }); if (hard) play('SF008', { gain: -8, at: T }); }       // a plain landing; only a big drop (15 m/s, the top quarter of falls) is heavy
+    if (cr) at('SF037', place(cr.a, cr.b, -4), { rate: 0.7, gain: -6, at: slot(T + gstep() * 0.9) });       // a star crack in the stone: the ground splits a step after the slam
+    const lined = RS.lineF === RS.f || (RS.end && RS.end.f === RS.f && RS.end.n >= 3 && RS.bailF !== RS.f), v = one('volley'), bk = one('banked');
+    if (v) at('IT03', place(v.a, v.b, -4), { at: slot(T + gstep() * 0.9), bus: 'pickup' });       // every summon strikes with the landing: their chorus, a step after the slam
+    else if (bk && !lined) chime(slot(T + 1e-3), 0);       // a bank outside a line: the chime, retuned to the chord, a step after the slam
+    if (bk) RS.own = [];       // the combo's tricks are spent
+  }
   function event(type, a, b, c, data) {
+    rideMark(type);
     if (storyEvent(type, a, b, c, data)) return;
     if (parkEvent(type, a, b, c, data)) return;
+    if (rideEvent(type, a, b, c, data)) return;
+    if (type === 'land' || type === 'slam' || type === 'slamland' || type === 'parkland' || type === 'volley' || type === 'flourish' || type === 'banked') { S.landing.push({ type, a, b, c, data }); return; }       // one landing, one body: gathered and played in frame()
     if (type === 'fire') return fire(a, b, c, data);
     if (type === 'hit') { S.hits.push({ x: b, z: c, f: data | 0, d: a }); return; }
     if (type === 'kill') { S.kills.push({ k: a | 0, x: b, z: c }); return; }
     if (type === 'pickup') {
-      if (a === 0) { S.xp.n = now() - S.xp.t < 0.6 ? S.xp.n + 1 : 1; S.xp.t = now(); const n = S.xp.n; const T = lock(now(), (S.xpAt || 0) + gstep() * 0.98); if (T - now() > 0.35) return; S.xpAt = T; if (n <= 8) play('SF080', { take: n, bus: 'pickup', at: T }); else if (gap('xp', 1 / 6)) play('SF080', { take: 7 + (n % 2), gain: -4, bus: 'pickup', at: T }); return; }       // a stream of gems plays as a run on the grid
+      if (a === 0) { S.xp.n = now() - S.xp.t < 0.6 ? S.xp.n + 1 : 1; S.xp.t = now(); const n = S.xp.n; if (n > 8 && !gap('xp', 1 / 6)) return; const T = lock(Math.max(now(), (S.xpAt || 0) + runStep())); if (T - now() > 0.35) return; S.xpAt = onLine(T); play('SF080', n <= 8 ? { take: n, bus: 'pickup', at: T } : { take: 7 + (n % 2), gain: -4, bus: 'pickup', at: T }); return; }       // a stream of gems plays as a run on the grid
       if (a === 1) return ladder(S.coin, 0, 'SF081');
-      return play('SF082', { bus: 'pickup', at: lock(now()) });
+      if (a === 8) { const T = grid(1).t0; note('NT_TIMP', near(chord(T).ext[0], 45), T, -4); return; }       // the drum ('your blows land harder'): a timpani root on the beat
+      return play(PU[a] || 'SF082', { bus: 'pickup', rate: a === 3 ? 0.84 : 1, at: lock(now()) });
     }
-    if (type === 'land') { const hard = c > 9; play(hard ? 'RD10' : 'RD07', { gain: hard ? 0 : -2, at: lock(now()) }); if (hard) play('SF008', { gain: -8, at: lock(now()) }); return; }
-    if (type === 'slam' || type === 'slamland') { const P = place(a, b, -1), r = cl((c || 6) / 10, 0.5, 2); at('RD10', P, { rate: 1.1 / Math.sqrt(r), gain: 2 * Math.log2(r), at: lock(now()) }); return; }
-    if (type === 'smash') { const P = place(b, c, -2), T = lock(now()); at(a ? 'WP05' : 'WP04', P, { at: T }); if (gap('smashdust', 0.3)) at('SF089', P, { gain: -8, at: T }); return; }
-    if (type === 'chip') { if (!gap('chip', 0.09)) return; at('WP04', place(a, b, -12 - (S.last.chipN = ((S.last.chipN || 0) + 1) % 3) * 2), { rate: 1.4, at: lock(now()) }); return; }
-    if (type === 'knock') { const T = lock(now()); at('SF013', place(a, b, -6), { rate: 0.9, at: T }); if (gap('knockwhoosh', 0.15)) at('SF009', place(a, b, -10), { at: T }); return; }
-    if (type === 'volley') { at('IT03', place(a, b, -4), { at: lock(now()) }); return; }
-    if (type === 'hurt') { if (c) return; play('SF014', { gain: 0, pri: 95, danger: 1 }); return; }
+    if (type === 'smash') { const P = place(b, c, -2), T = lock(now(), waitFor(b, c)); at(a === 3 ? 'SF089' : SMASH[lc(data)] || 'WP04', P, { at: T }); return; }       // (kind, x, z): a camp piece breaks like a crate, a natural prop by what it is
+    if (type === 'chip') { if (c === 3 && S.map === 'desert' && (data === 0 || data === 5)) return; if (!gap('chip', 0.09)) return; at('WP04', place(a, b, -12 - (S.last.chipN = ((S.last.chipN || 0) + 1) % 3) * 2), { rate: 1.4, at: lock(now(), fightW()) }); return; }       // a shot that ends in the dunes' sand or the dead forest's dust is no rock: no crumble (the sim sends the ground's region with a ground hit)
+    if (type === 'knock') { const T = lock(now(), waitFor(a, b)); at('SF013', place(a, b, -6), { rate: 0.9, at: T }); if (gap('knockwhoosh', 0.15)) at('SF009', place(a, b, -10), { at: T }); return; }
+    if (type === 'hurt') { if (c) return; play('SF014', { gain: 0, pri: 95, danger: 1, bus: 'danger', dip: gap('hurtdip', 0.8) ? 6 : 0 }); return; }       // its own bus, and every other effect dips 6 dB under it for a quarter second (at most once in 0.8 s, so a hail of hits cannot pump the mix)
     if (type === 'summon') { if (gap('summon' + a, 0.4)) { const T = lock(now()); play('SF020', { gain: -9, at: T }); cry(a, -2, 1, grid(4, T + 0.1).t0 - now()); } return; }       // the throw on the grid, the cry on the band's next 16th
     if (type === 'evolve') { const G = grid(2); play('BK01', { gain: -2, at: G.t0 }); cry(a, 0, 0.9, G.t0 + 2 * G.step - now()); return; }
-    if (type === 'fused') { play('GR02', { gain: -2, duck: 4 }); const G = grid(1, now() + 0.8), st = G.step > 0.5 ? G.step / 2 : G.step; for (let i = 0; i < 3; i++) play('GR01', { take: 1 + i, gain: -5, at: G.t0 + i * st }); play('BK02', { at: G.t0 + 3 * st }); cry(a, 1, 1, G.t0 + 3 * st + 0.02 - now()); return; }       // the three graft beats walk the band's beats
+    if (type === 'fused') { play('GR02', { gain: -2, duck: 4, at: lock(now()) }); const G = grid(1, now() + 0.8), st = G.step > 0.5 ? G.step / 2 : G.step; for (let i = 0; i < 3; i++) play('GR01', { take: 1 + i, gain: -5, at: G.t0 + i * st }); play('BK02', { at: G.t0 + 3 * st }); cry(a, 1, 1, G.t0 + 3 * st + 0.02 - now()); return; }       // the three graft beats walk the band's beats
     if (type === 'fusionchest' || type === 'lootdrop') { const P = place(b, c, -1); at('CH01', P, { at: lock(now()) }); at('CH02', P, { take: cl((a | 0) + 1, 1, 4), at: grid(4, now() + 0.2).t0 }); return; }
-    if (type === 'item' || type === 'boon') { play(['NW06', 'NW07', 'NW08', 'NW09'][cl(a | 0, 0, 3)], { bus: 'pickup', at: grid(4).t0 }); return; }
-    if (type === 'trick') { if (/flip|shuvit|impossible|kickflip|heelflip/i.test(data || '')) play('RD12', { gain: -3, at: lock(now()) }); return; }
-    if (type === 'sound' && a === 3) { play('DL08', { gain: -4 }); return; }      // a trap fires
-    if (type === 'mapintro') { play(MAP_TITLE[a] || 'MP01'); return; }
+    if (type === 'item' || type === 'boon') { const L = (a | 0) >= 3 && LEGEND[iid(data)]; play(L || ['NW06', 'NW07', 'NW08', 'NW09'][cl(a | 0, 0, 3)], { bus: 'pickup', at: grid(L ? 1 : 4).t0 }); return; }
+    if (type === 'itemfx' || type === 'procfx') { const id = iid(data), c = ITEMCUE[id]; if (c) { if (gap('item:' + id, 1)) play(c, { gain: -4, bus: 'sfx', at: lock(now(), fightW()) }); } else if (gap('procfx', 0.25)) { const G = grid(4); note('NT_GLOCK', near(chord(G.t0).ext[0], 79), G.t0, -10); } return; }       // an item at work: its own sound (at most once a second each), any other a glint on the chord
+    if (type === 'sound' && a === 3) { play('DL08', { gain: -4, at: lock(now(), fightW()) }); return; }      // a trap fires
+    if (type === 'mapintro') { const c = clock(); if (!c || !/^(title|select|shop)$/.test(c.set || '')) return; play(MAP_TITLE[a] || 'MP01', { at: grid(1).t0 }); return; }       // the title sounds over the menu music's last beat (audio.js leaves it one); a restart from pause, over the stage band itself, has no title sound
     const E = SIMPLE[type]; if (!E) return;
     if (E.gap && !gap(type, E.gap)) return; if (!gap('ev' + type, 0.06)) return;
     const P = E.xz && typeof a === 'number' && typeof b === 'number' ? place(a, b, E.gain || 0) : { gain: E.gain || 0, pan: 0, wet: ROOMS[S.map].send };
-    at(E.code, P, { rate: E.rate, danger: E.danger, duck: E.duck, bus: E.bus, wet: E.wet ?? P.wet, pri: E.danger ? 90 : undefined, at: E.danger || E.now || E.bus === 'ui' ? undefined : lock(now()) });       // all but danger tells and the rider's own moves land on the grid
+    at(E.code, P, { rate: E.rate, danger: E.safe ? 0 : E.danger, duck: E.duck, bus: E.bus || (E.safe ? 'sfx' : undefined), wet: E.wet ?? P.wet, pri: E.danger ? 90 : E.safe ? 80 : undefined, at: E.danger || E.now || E.bus === 'ui' ? undefined : lock(now(), E.hit ? HIT : E.fight ? fightW() : Infinity) });       // danger tells and the rider's own inputs at once; the rest by kind (see lock)
   }
-  // once a frame: crowds of hits and kills become a few sounds with weight, nearest first; low life brings the heartbeat
+  // once a frame: crowds of hits and kills become a few sounds with weight, nearest first; one landing; low life brings the heartbeat; the ride music's notes of this frame
   function frame() {
     const t = now(); storyFrame(t);
     for (const k in grinds) { const ch = chord(), m = near(ch.ext[0], 60); if (m !== grinds[k].m && grinds[k].h) { const c = clock(); grinds[k].h.set(Math.pow(2, (m - 60) / 12) * (c ? c.rate || 1 : 1)); grinds[k].m = m; } }       // a grind follows the chord root
     if (S.hits.length) {
       const H = S.hits.map(h => ({ ...h, P: place(h.x, h.z) })).sort((p, q) => p.P.d - q.P.d), n = H.length, thin = -2.5 * Math.log2(n);
       const crit = H.find(h => h.f & 1);
-      const T = lock(t);       // hits land on the band's grid
+      const T = lock(t, fightW());       // hits land on the band's grid when it is near (see lock)
       if (crit && gap('crit', 0.16)) at('SF013', crit.P, { gain: -2, at: T });
-      else if (gap('hit', 0.14)) { at('SF012', H[0].P, { gain: -3 + thin * 0.5, at: T }); if (n > 3) at('SF012', H[Math.floor(n / 2)].P, { gain: -7 + thin, rate: 0.9, at: T }); }
+      else if (gap('hit', 0.14)) at('SF012', H[0].P, { gain: -3 + thin * 0.5, at: T });
       if (crit) { const m = crit.f >> 1; for (const [el, bit] of Object.entries({ fire: 1, lightning: 2, ice: 4, poison: 8, wind: 16, earth: 32, light: 64, dark: 128 })) if (m & bit && gap('critel' + el, 0.3)) at(R.elementHit[el], crit.P, { gain: -10, rate: 1.25, at: T }); }
       S.hits.length = 0;
     }
     if (S.kills.length) {
-      const K = S.kills.map(k => ({ ...k, P: place(k.x, k.z) })).sort((p, q) => p.P.d - q.P.d), n = K.length, at0 = lock(t);
+      const K = S.kills.map(k => ({ ...k, P: place(k.x, k.z) })).sort((p, q) => p.P.d - q.P.d), n = K.length, at0 = lock(t, fightW());
       S.streak.n = t - S.streak.t < 2 ? S.streak.n + n : n; S.streak.t = t;
       const kinds = new Set(); for (const k of K) { if (kinds.size >= 2 || kinds.has(k.k)) continue; kinds.add(k.k); const D = KILL[k.k] || KILL[0]; if (gap('kill' + k.k, 0.12) && gap('killany', 0.07)) at(D.code, k.P, { gain: D.gain - 1.5 * Math.log2(n), rate: D.rate, at: at0 }); }
       if (n >= 4 && gap('multikill', 0.25)) at('SF038', K[0].P, { gain: -9 + Math.min(4, n / 3), rate: 1.1, at: at0 });       // a crowd falling at once: one weighty pop under the crumbles
-      if (S.streak.n >= 25 && gap('streak', 3)) { const k = key(), r = k ? pitchRate('SF080_8', k) : 1; play('SF080', { take: 8, rate: 1.5, gain: -6, bus: 'pickup', at: onGrid(t, 0.12) }); S.streak.n = 0; }
+      if (S.streak.n >= 25 && gap('streak', 3)) { play('SF080', { take: 8, rate: 1.5, gain: -6, bus: 'pickup', at: lock(t) }); S.streak.n = 0; }       // a streak: the top gem a fifth up (audio.js keeps it in key), on the grid
       S.kills.length = 0;
     }
+    landFrame(t);
     const hp = o.hp ? o.hp() : 1; if (hp > 0 && hp < 0.25 && t >= S.heartT) {       // the heartbeat beats with the band: every 2, 1 or half a beat, whichever is nearest the pace low life wants
       const want = 0.95 - 0.4 * (0.25 - hp) / 0.25, c = clock(), b = c ? 60 / c.bpm / (c.rate || 1) : want, n = [2, 1, 0.5].reduce((p, q) => Math.abs(q * b - want) < Math.abs(p * b - want) ? q : p), G = c ? grid(1 / n) : { t0: t + 0.02 };
       play('SF015', { gain: -6 + 6 * (0.25 - hp) / 0.25, pri: 95, at: G.t0 }); S.heartT = G.t0 + n * b - 0.05; }
+    rideFrame();
   }
-  function room(map) { S.map = ROOMS[map] ? map : 'desert'; return ROOMS[S.map]; }
-  return { event, fire, frame, room, cry, place, grind, state: S };
+  // out of play (a pause, an offer, the end of a run, a new map): every loop the director holds stops (grinds, the shrine's ring, the braziers)
+  // pause, an offer screen, the end of a run: quiet() stops what loops (grinds, the shrine ring, the braziers' fire) and drops what waits; quiet(false) as play resumes
+  // brings the lit braziers back (a grind or the ring starts again with its next event). Calling either every frame is fine: SD.quiet(MODE !== 'play').
+  function quiet(on = true) {
+    if (!on) { if (S.quietOn) { S.quietOn = false; if (Object.keys(S.braz).length && !S.brazier && o.loop) S.brazier = { h: o.loop('WP_BRAZIER', { gain: -40, pan: 0.001, bus: 'sfx' }) }; } return; }
+    if (S.quietOn) return; S.quietOn = true;
+    for (const g of Object.keys(grinds)) { grinds[g].h && grinds[g].h.stop(); delete grinds[g]; }
+    if (S.ring) { S.ring.h && S.ring.h.stop(0.25); S.ring = null; }
+    if (S.brazier) { S.brazier.h && S.brazier.h.stop(0.5); S.brazier = null; }
+    S.hits.length = 0; S.kills.length = 0; S.landing = []; RS.q.length = 0; RS.end = null;       // the bowl line goes on after an offer or a pause (its ladder keeps climbing); a new line or 'lineend' resets it
+  }
+  function room(map) { quiet(); RS.line = null; for (const k in S.braz) delete S.braz[k]; S.quietOn = false; S.idolSwap = false; S.idolHurt = -1; S.map = ROOMS[map] ? map : 'desert'; delete S.last.eclipse; S.ecl = S.eclOn = null; return ROOMS[S.map]; }       // a new stage: a new arena (its loops start again, no brazier is lit yet) and its own eclipse
+  return { event, fire, frame, room, quiet, cry, place, grind, eclipse: eclipseNow, state: S, ride: RS };
 }

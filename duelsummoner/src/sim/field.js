@@ -299,6 +299,7 @@ export function chooseCard(g, idx) {
     if (c.sold || g.coins < c.price || (ITEMS[c.id].unique && g.items.includes(c.id))) return false;
     g.coins -= c.price; sealSpend(g, c.price); c.sold = true; c.stockRef.sold = true; addItem(g, c.id); if (g.v2) v2Took(g, c.id); return true;
   }
+  if (c.kind === 'item' || c.kind === 'blessing') g.emit(c.kind === 'item' ? 'item' : 'boon', ({ common: 0, rare: 1, epic: 2, legendary: 3 })[c.rarity || (ITEMS[c.id] || {}).rarity] | 0, 0, 0, c.id);       // the pick's sound: its rarity (a legendary item plays its own fanfare)
   if (c.kind === 'item') { addItem(g, c.id); if (g.v2) v2Took(g, c.id); if (o.itemChest) { procEvent(g, 'chest'); if (g.v2) v2Event(g, 'chest'); } }
   else if (c.kind === 'blessing') addBlessing(g, c.id, c.mult);
   else if (c.kind === 'banish') { g.field.banished.add(c.id); g.event('banner', cardDef(c.id).name + ' will no longer be offered.'); }

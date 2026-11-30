@@ -63,17 +63,19 @@ export class Game {
     this.evCap = EV_START; this.evType = new Array(EV_START).fill(''); this.evData = new Array(EV_START).fill(null); this.evA = new Float64Array(EV_START); this.evB = new Float64Array(EV_START); this.evC = new Float64Array(EV_START); this.evT = new Float64Array(EV_START); this.evHead = 0; this.evTail = 0; this.evDropped = 0;
     this._cmd = {}; this._rec = emptyRecord(); this.tape = null; this.map = CLASSIC_MAP;
     this.reset(seed, opts.duelist);
+    this._own = new Set(Object.keys(this));       // the fields a new Game has; reset() clears every other one (made on first use during a run)
   }
 
   syncGrid() { if (this.grid.half !== MAP.half) this.grid = new SpatialGrid(2, MAP.half, CFG.enemy.max); }       // the open desert is bigger than the old maps
 
   reset(seed = this.seed, duelist) {
+    { const own = this._own; if (own) for (const k of Object.keys(this)) if (k !== '_own' && !own.has(k)) this[k] = undefined; }       // a reused Game plays like a new one: the surge clock, banked combos, landmarks found and offer pacing start again (undefined, not delete, keeps the object fast)
     this.seed = seed; this.streams = makeStreams(seed); this.rsp = () => this.streams.spawn.next(); this.rl = () => this.streams.loot.next(); this.rc = () => this.streams.combat.next(); this.rcos = () => this.streams.cosmetic.next(); this.duelist = duelist || this.duelist || 'kael';
     this.oathList = (this.opts.oaths || []).filter(id => OATH_BY_ID[id]); this.oaths = {}; for (const id of this.oathList) this.oaths[id] = true; sealInit(this);      // Oaths: run rules sworn before the run
     this.t = 0; this.kills = 0; this.xp = 0; this.level = 1; this.xpCur = 0; this.xpNeed = xpNeeded(1); this.pendingLevels = 0; this.coins = 0;
     this.over = false; this.ended = false; this.killedBy = null; this.damageBy = {}; this.lastSrc = null; this.won = false; this.otStep = -1; this.otAcc = 0; this.god = false; this.bossKilled = false; this.elitesKilled = 0; this.fusions = 0; this.winAt = 0;
     this.grace = 0; this.flash = 0; this.spawned = 0; this.spawnAcc = 0; this.hitsTaken = 0; this.alpha = 1; this.acc = 0;
-    this.cardT = 0.3; this.flowT = 0; this.ringT = 0; this.golemT = 0; this.storm = null; this.offer = null; this.prompt = '';
+    this.cardT = 0.3; this.flowT = 0; this.ringT = 0; this.golemT = 0; this.storm = null; this.offer = null; this.prompt = ''; this.rflow = null;       // a new run starts at Flow x1 (flowOf builds it again), as its replay does
     this.dmgMul = 1; this.hpMul = 1; this.speedMul = 1; this.cfgHp = CFG.player.hp;
     this.flags = { warden: false, idols: false };
     this.items = []; this.blessings = []; this.blessingMult = []; this.vasesBroken = 0; this.talismanCd = 0; this.coinFrac = 0; this.frenzyT = 0; this.windT = 0; this.drumT = 0; this.stopT = 0; this.wardHits = 0;

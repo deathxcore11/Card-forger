@@ -2125,8 +2125,9 @@ export function plan(st) {
   // park (0..3: medals won in the park you are in) and duel (a rival duel out in the world) add layers made on the same chords and loop, so they lock in
   // LESS IS MORE (Randall 28 Nov night: "too much"): never more than the bed, ONE drum feel and ONE tune at a time, and the tune rests every other phrase.
   // st.bar = bars played in this set (audio.js passes it). A phrase is 16 bars. Melody and counter take turns; the climax only when the run is at its peak.
-  const park = clamp(st.park | 0, 0, 3), duel = !!st.duel, M = duel ? Math.max(mods, 3) : mods, ph = Math.floor((st.bar | 0) / 16) % 4;
-  const pw = pulseWeights(duel ? Math.max(speed, 0.5) : speed, gear, overdrive, mods), pk = pw.indexOf(Math.max(...pw));
+  // st.heat (0..3, how big the crowd is) brings layers like mods does, but only the build (mods), Flow and a duel change the key: a crowd that comes and goes never moves the key
+  const park = clamp(st.park | 0, 0, 3), duel = !!st.duel, Mk = duel ? Math.max(mods, 3) : mods, M = Math.max(Mk, clamp(st.heat | 0, 0, 3)), ph = Math.floor((st.bar | 0) / 16) % 4;
+  const pw = pulseWeights(duel ? Math.max(speed, 0.5) : speed, gear, overdrive, Math.max(mods, st.heat | 0)), pk = pw.indexOf(Math.max(...pw));
   const hot = M >= 4 || overdrive || gear >= 5;
   const tune = M < 1 && gear < 3 ? null : hot ? (ph % 2 === 0 ? 'E' : 'C') : [ 'C', null, M >= 2 ? 'D' : 'C', null ][ph];
   const S = ctx.story, tier = typeof st.difficulty === 'number' ? clamp(st.difficulty | 0, 0, 2) : TIER[st.difficulty] ?? 1;
@@ -2143,7 +2144,7 @@ export function plan(st) {
     if (tier >= 2 && S.hardStopBeats) gate = { bar: S.fifth[0], beat: S.fifth[1], beats: S.hardStopBeats, loopBars: ctx.bars || 16 };
   }
   files.push({ file: ctx.ambience, gain: 1, ambience: true });      // ambience has no tempo; play at -34 dB under the music
-  return { set: 'stage:' + ctx.stage, files, rate: tempoRate({ speed, mods: duel ? Math.max(mods, 3) : mods, gear, overdrive }), bpm: ctx.bpm, key: ctx, gate };       // a duel lifts the key too
+  return { set: 'stage:' + ctx.stage, files, rate: tempoRate({ speed, mods: Mk, gear, overdrive }), bpm: ctx.bpm, key: ctx, gate };       // a duel lifts the key too
 }
 // the map's story in sound, as audio times: the next bells and the next fifth (the silence after the fourth bell). clock = musicClock() (startTime = the current
 // bar's downbeat, bar = bars played in this set). Give the Grave Herald's own bell the bell times, and the Stone Arbiter's first footstep the fifth.
@@ -2166,7 +2167,8 @@ export function nextBeat(now, startTime, bpm, rate = 1) { const b = beatSec(bpm,
 export function nextBar(now, startTime, bpm, rate = 1, beats = 4) { const b = beatSec(bpm, rate) * beats; return startTime + Math.ceil((now - startTime) / b - 1e-6) * b; }
 export function beatPhase(now, startTime, bpm, rate = 1) { const x = (now - startTime) / beatSec(bpm, rate); return x - Math.floor(x); }   // 0..1, for the world to pulse
 
-// ---- stings. Each returns { file, at(now, clock) } where clock = { startTime, bpm, rate }; at() gives the start time so its hit lands on the grid.
+// ---- stings. Each returns { file, at(now, clock), hit } where clock = { startTime, bpm, rate }; at() gives the start time so its hit lands on the grid; hit: seconds from its start to its hit at rate 1
+// (audio.js uses it to land the hit on a set planned ahead, or on a key change, at the rate the band has then).
 export function sting(event, ctx, arg) {
   // stings play at the band's playbackRate (clock.rate) so they stay in its key and tempo; their hit then comes hit / rate after the start
   const land = (hit0, grid) => (now, c) => {
@@ -2174,21 +2176,21 @@ export function sting(event, ctx, arg) {
     return t - hit;
   };
   switch (event) {
-    case 'gearUp': { const f = ['', '', 'GU01', 'GU02', 'GU03', 'GU04'][clamp(arg | 0, 2, 5)]; return { file: f, at: land(GEAR_STINGS[f].hitSeconds, 'bar') }; }
-    case 'overdrive': return { file: 'GU05', at: land(GEAR_STINGS.GU05.hitSeconds, 'bar') };
-    case 'gearDrop': return { file: 'GD01', at: land(0, 'beat') };
+    case 'gearUp': { const f = ['', '', 'GU01', 'GU02', 'GU03', 'GU04'][clamp(arg | 0, 2, 5)]; return { file: f, hit: GEAR_STINGS[f].hitSeconds, at: land(GEAR_STINGS[f].hitSeconds, 'bar') }; }
+    case 'overdrive': return { file: 'GU05', hit: GEAR_STINGS.GU05.hitSeconds, at: land(GEAR_STINGS.GU05.hitSeconds, 'bar') };
+    case 'gearDrop': return { file: 'GD01', hit: 0, at: land(0, 'beat') };
     case 'fusion': {   // the drop lands on the next downbeat whose chord is home (tonic family), within 2 bars, so the Fusion chord agrees with the band
       const hit0 = 8 * 60 / ctx.bpm;
-      return { file: ctx.shots.fusion, at: (now, c) => {
+      return { file: ctx.shots.fusion, hit: hit0, at: (now, c) => {
         const hit = hit0 / (c.rate || 1), bs = 4 * beatSec(c.bpm, c.rate); let t = nextBar(now + hit, c.startTime, c.bpm, c.rate);
-        if (ctx.chords) for (let k = 0; k < 3; k++) { const bar = Math.round((t + k * bs - c.startTime) / bs) % ctx.bars; if ([0, 2, 5].includes(ctx.chords[bar * 2])) { t += k * bs; break; } }
+        if (ctx.chords) for (let k = 0; k < 3; k++) { const bar = (Math.round((t + k * bs - c.startTime) / bs) + (c.bar | 0)) % ctx.bars; if ([0, 2, 5].includes(ctx.chords[bar * 2])) { t += k * bs; break; } }       // c.bar: the loop's own bar (bars since the set began)
         return t - hit; } };
     }
-    case 'elite': return { file: ctx.shots.elite, at: land(0, 'beat') };
-    case 'gateBoss': return { file: ctx.shots.intro, at: land(0, 'bar'), thenSet: 'gate', thenAfter: 16 * 60 / ctx.boss.bpm };   // 4 bars, then the gate boss set starts exactly at its end
-    case 'victory': return { file: ctx.shots.victory, at: land(0, 'beat'), musicOut: 1 };   // fade the set out over 1 beat
-    case 'defeat': return { file: ctx.shots.defeat, at: land(0, 'now'), musicOut: 0.5 };
-    case 'descent': return { file: ctx.shots.descent, at: land(0, 'now') };
+    case 'elite': return { file: ctx.shots.elite, hit: 0, at: land(0, 'beat') };
+    case 'gateBoss': return { file: ctx.shots.intro, hit: 0, at: land(0, 'bar'), thenSet: 'gate', thenAfter: 16 * 60 / ctx.boss.bpm };   // 4 bars, then the gate boss set starts exactly at its end
+    case 'victory': return { file: ctx.shots.victory, hit: 0, at: land(0, 'beat'), musicOut: 1 };   // fade the set out over 1 beat
+    case 'defeat': return { file: ctx.shots.defeat, hit: 0, at: land(0, 'now'), musicOut: 0.5 };
+    case 'descent': return { file: ctx.shots.descent, hit: 0, at: land(0, 'now') };
     default: return null;
   }
 }
@@ -2196,7 +2198,7 @@ export function sting(event, ctx, arg) {
 // the chord (scale degree) the band is playing at audio time now, from the harmonised plan (2 chords per bar)
 export function chordAt(now, clock, ctx) {
   if (!ctx.chords) return 0; const half = 2 * beatSec(clock.bpm, clock.rate);
-  const u = Math.floor((now - clock.startTime) / half + 1e-6); return ctx.chords[((u % ctx.chords.length) + ctx.chords.length) % ctx.chords.length];
+  const u = 2 * (clock.bar | 0) + Math.floor((now - clock.startTime) / half + 1e-6); return ctx.chords[((u % ctx.chords.length) + ctx.chords.length) % ctx.chords.length];       // clock.bar: bars since the set began at startTime (musicClock); without it every bar read as bar 1
 }
 // ---- musical effects follow the key. Shift the cue by the smallest move that lands it on a note of the current scale,
 // keeping the ladder's shape (all takes of one cue move by the same base shift, then each note snaps to the scale).
