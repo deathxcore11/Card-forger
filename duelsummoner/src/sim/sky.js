@@ -27,6 +27,7 @@ import { startGodFight } from './court-fight.js';
 import { emptyWorld } from './world.js';
 import { startShades, addShade } from './stages.js';
 import { newCombo } from './ride.js';
+import { bossGold } from './econ.js';
 
 export const SKY = { deck: 24, void: -60, catchBelow: 7, mouthR: 4, sealR: 5, sealHold: 0.8, openSec: 10, sealK: 0.1, shadesAt: 300, bossHp: 1.6, gateR: 4, cardR: 3,
   wave: { every: 30, first: 12, grow: 1.15, hp: 1.22, eliteFrom: 4, pieceEvery: 5, ring: [5, 11] }, shadeAt: 360, shadeEvery: 20, fallAt: 600, fallEvery: 15, sectors: 8, endAt: 720 };
@@ -125,7 +126,7 @@ function fightTick(g, S, dt) {
   if ((g.gateDown && g.gateDown === B) || godWon || !B.alive) { g.gateDown = null; skyWon(g, S); }
 }
 function skyWon(g, S) {
-  S.state = 'won'; S.wonAt = g.t; g.won = true; g.bossKilled = true; g.roleKills.gate++;
+  S.state = 'won'; S.wonAt = g.t; g.won = true; g.bossKilled = true; bossGold(g, true); g.roleKills.gate++;
   g.en.alive.fill(0); g.shades = []; g.shadeOn = false; for (const o of g.sp) o.alive = false;
   g.event('banner', 'The great boss falls. The run is won. Hold {use} on the gate in the middle to wake the Last Hand, or ride onto your card to go home.'); g.emit('gatedown', 9);
 }

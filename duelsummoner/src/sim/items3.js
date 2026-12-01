@@ -2,6 +2,7 @@
 // The sim calls in at a few points: v2Rate (a summon's attack rate), v2Attacked (a summon attacked), v2Hit / v2Crit / v2After (a hit on an enemy), v2Kill, v2Event (hurt, dash, chest, vase,
 // heart, coin, bought, tier, trick) and v2Tick. Numbers are the design's first guesses (design/items-v2.js) and are not balanced.
 import { ITEMS } from '../data/items.js';
+import { payGold } from './econ.js';
 import { ELEMENTS, elemBits } from '../data/elements.js';
 import { MARKS } from '../data/cards.js';
 import { damageEnemy, addFx, chainFrom } from './combat.js';
@@ -90,7 +91,7 @@ export function v2Burn(g, i, dur, dps) {
 export function v2Kill(g, i, cls) {
   const V = g.v2; if (!V) return; const s = g.v2s, e = g.en, x = e.x[i], z = e.z[i], marked = e.mark[i] > 0;
   if (marked) {
-    if (V['bounty-tag']) { g.coins += 2; g.coinsGained = (g.coinsGained || 0) + 2; }
+    if (V['bounty-tag']) { if (g.big) payGold(g, 'places', 2); else { g.coins += 2; g.coinsGained = (g.coinsGained || 0) + 2; } }
     if (V['marking-chalk']) { const j = nearEnemy(g, x, z, 6, i, q => e.mark[q] <= 0); if (j >= 0) markOne(g, j); }
     if (V['echo-bell'] && !s.busy && s.raw > 0) { const j = nearEnemy(g, x, z, 14, i, q => e.mark[q] > 0); if (j >= 0) { s.busy = true; const raw = s.raw; addFx(g, { type: 'bolt', owner: 0, el: null, x, y: e.y[i] + 0.9, z, x2: e.x[j], y2: e.y[j] + 0.9, z2: e.z[j], dur: 0.25, seed: j + 1, w: 0.1 }); damageEnemy(g, j, raw, { noCrit: true, noChain: true }); s.busy = false; } }
   }

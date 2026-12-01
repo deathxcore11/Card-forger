@@ -13,6 +13,7 @@ test('a secret area on the desert wakes its boss in its own body, and the win is
   const meta = defaultMeta(), g = new Game(5, { mode: 'run', difficulty: 'medium', duelist: 'kael', offers: false, terrain: 'open', plan: true, theme: 'desert', flow: 'v2', meta: simMeta(meta) });
   run(g, 2);
   for (const A of SECRET_AREAS) { const s = secretSpot(A); assert.ok(s && s.y < 38 && Math.abs(heightAt(s.x + 1, s.z) - s.y) < 0.4, A.id + ' has a standable hidden spot'); }
+  g.t = Math.max(g.t, 60);       // a run pays nothing inside its first minute (the economy): read the gold past it
   const A = SECRET_AREAS[0], s = secretSpot(A), gold0 = g.starChips();
   g.p.x = s.x + 20; g.p.z = s.z; g.p.y = heightAt(g.p.x, g.p.z); run(g, 2); assert.ok(!g.sp.some(o => o.kind === 'secret'), 'nothing wakes away from the spot');
   g.p.x = s.x; g.p.z = s.z; g.p.y = s.y; run(g, 2);

@@ -11,7 +11,8 @@ import { heightAt, moveXZ } from './terrain.js';
 import { atan2, cos, sin } from './dmath.js';
 import { resolveColliders } from './colliders.js';
 import { smashProps } from './smash.js';
-import { explode, damageEnemy } from './combat.js';
+import { explode, damageEnemy, dropPickup, PICK_COIN } from './combat.js';
+import { ECON } from '../data/economy.js';
 import { aiHit } from './enemies.js';
 import { breakVasesNear, rideShrineDone } from './world.js';
 import { shrineCourse } from '../gen/world/world.js';
@@ -78,6 +79,7 @@ function bank(g, r) {
   const special = !!r.combo.special, v = Math.round(comboValue(r.combo) * lineMul(r)), F = flowOf(g); r.combo = newCombo(); if (v <= 0) return;
   F.meter = Math.min(1, (F.meter || 0) + v * (RIDE.meterPerPoint || 1 / 2500)); r.bankSpecial = special;
   F.idle = 0; F.xp += v; F.banked += v; if (v > F.best) F.best = v;
+  if (g.big && v >= ECON.linePoints) { const p = g.p, h = r.heading || 0; g.coinShare = 'lines'; dropPickup(g, PICK_COIN, p.x + sin(h) * 4, p.y, p.z + cos(h) * 4, Math.floor(v / ECON.linePoints)); g.coinShare = null; }       // a landed line throws its gold ahead of the card
   while (F.step < 5 && F.xp >= FLOW.need[F.step]) { F.xp -= FLOW.need[F.step]; F.step++; g.event('flowup', F.step); }
   if (F.step === 5) F.xp = Math.min(F.xp, FLOW.need[4]);
   r.specialReady = F.step === 5;

@@ -15,6 +15,8 @@ import { RECIPES, TIERS, ELEMENTS } from '../data/elements.js';
 import { elderOf } from '../data/roster.js';
 import { ITEMS, BLESSINGS, ITEM_CAPS } from '../data/items.js';
 import { addLineTake, nextRank, rankLabel, lineSays } from '../data/boonlines.js';
+import { payGold } from './econ.js';
+const passGold = (g, n) => { if (g.big) payGold(g, 'places', n); else g.coins += n; };       // the big desert: gold from the act's places share
 import { ENCOUNTERS } from '../data/encounters.js';
 import { elemBits } from '../data/elements.js';
 const E_ALTAR = ENCOUNTERS.altar;
@@ -226,7 +228,7 @@ function withFusion(g, cards) {
 }
 export function openLevelOffer(g) {
   const cards = withFusion(g, buildOffer(g)); if (g.v2) v2Sleeve(g, cards);
-  if (!cards.length) { g.coins += OFFER.passCoins; g.pendingLevels--; g.event('banner', 'Nothing to offer. +' + OFFER.passCoins + ' coins.'); return; }
+  if (!cards.length) { passGold(g, OFFER.passCoins); g.pendingLevels--; g.event('banner', 'Nothing to offer. +' + OFFER.passCoins + ' coins.'); return; }
   g.offer = { type: 'level', cards, leave: false };
   g.event('offer', null);
 }
@@ -341,7 +343,7 @@ export function banish(g, idx) {
 }
 export function pass(g) {
   const o = g.offer; if (!o || o.type !== 'level' || g.field.noPass) return false;
-  g.coins += OFFER.passCoins; g.pendingLevels--; g.offer = null; g.event('offer-closed', null); return true;
+  passGold(g, OFFER.passCoins); g.pendingLevels--; g.offer = null; g.event('offer-closed', null); return true;
 }
 export function leaveChest(g) { const o = g.offer; if (!o || !o.leave) return false; if (o.type === 'blessing' && o.source) { o.source.done = false; o.source.charge = 0; o.source.idle = 0; } g.offer = null;       // declining a shrine keeps it, with the same three blessings, for later
    g.event('offer-closed', null); return true; }

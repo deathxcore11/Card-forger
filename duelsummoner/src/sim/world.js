@@ -12,6 +12,7 @@ import { heightAt } from './terrain.js';
 import { dropPickup, addFx, killEnemy, PICK_COIN, PICK_XP, PICK_HEART } from './combat.js';
 import { buildOffer, candidates, itemChestOffer, artOk, lineHeld } from './field.js';
 import { nextRank, rankLabel, lineSays } from '../data/boonlines.js';
+import { payGold } from './econ.js';
 import { powerTick, rollPickup } from './powerups.js';
 import { wager, stakesOf } from './stakes.js';
 import { discoverTick } from './discover.js';
@@ -117,6 +118,7 @@ function pickStock(g) {
 }
 export const shopPrice = (g, base) => Math.max(1, Math.round(base * (1 - g.mods.shopDiscount)));
 export function chestPrice(g) {
+  if (g.big) return 0;       // gold is never spent in a run: a chest is won by reaching it (GOAL-15)
   const C = E.cardChests, n = g.world.opened + 1;
   if (g.mods.freeChestEvery && n % g.mods.freeChestEvery === 0) return 0;
   let price = C.basePrice; for (let k = 0; k < g.world.opened; k++) { price += (C.step + C.stepGrowth * k) * (g.diff.priceMul || 1); if (price > C.cap) { price = C.cap; break; } }          // a plain loop: the same on every machine
@@ -129,8 +131,8 @@ export function breakVase(g, v) {
   const D = E.vases.drops, d = v.banded ? E.vases.banded : D;
   addFx(g, { type: 'ring', owner: 2, x: v.x, y: v.y, z: v.z, r: 1.2, dur: 0.3, color: v.banded ? 0xe8c56a : 0xc9965a });
   const coins = D.coins[0] + Math.floor(g.rl() * (D.coins[1] - D.coins[0] + 1));
-  for (let i = 0; i < coins; i++) dropPickup(g, PICK_COIN, v.x + (g.rl() - 0.5), v.y, v.z + (g.rl() - 0.5));
-  dropPickup(g, PICK_XP, v.x, v.y, v.z, v.banded ? d.xp : 1);
+  g.coinShare = 'places'; for (let i = 0; i < coins; i++) dropPickup(g, PICK_COIN, v.x + (g.rl() - 0.5), v.y, v.z + (g.rl() - 0.5));
+  g.coinShare = null; dropPickup(g, PICK_XP, v.x, v.y, v.z, v.banded ? d.xp : 1);
   if (g.big) { const k = rollPickup(g, v.banded); if (k) dropPickup(g, k, v.x, v.y, v.z + 0.6); }       // the big desert: 85 in 100 nothing, 12 a common pickup, 3 a rare one; a banded vase always one
   else if (g.rl() < (v.banded ? d.heartChance : D.heartChance)) dropPickup(g, PICK_HEART, v.x, v.y, v.z + 0.6);
   g.vasesBroken++; if (g.big && g.procs && g.procs.length) procEvent(g, 'vase', { x: v.x, y: v.y, z: v.z }); if (g.v2) v2Event(g, 'vase', v);
@@ -267,7 +269,7 @@ export function nearestProp(g) {
 export function useProp(g, hit) {
   if (hit.type === 'cchest') openCardChest(g, hit.obj);
   else if (hit.type === 'stone') openStone(g, hit.obj);
-  else if (hit.type === 'wager') { if (wager(g, hit.obj)) { const o = itemChestOffer(g, { free: true, kind: 'sealed' }); if (o) { g.offer = o; g.event('offer', null); } else g.coins += 60; } }
+  else if (hit.type === 'wager') { if (wager(g, hit.obj)) { const o = itemChestOffer(g, { free: true, kind: 'sealed' }); if (o) { g.offer = o; g.event('offer', null); } else if (g.big) payGold(g, 'places', 60); else g.coins += 60; } }
   else if (hit.type === 'broker') openShop(g);
   else if (hit.type === 'altar') openAltar(g, hit.obj);
 }

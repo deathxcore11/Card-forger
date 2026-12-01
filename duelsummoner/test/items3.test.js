@@ -27,7 +27,7 @@ test('items v2 damage: Glass Deck doubles and halves max health, Deep Purse, Tit
   let g = mk(); let i = foe(g, 3); const base = hit(g, i); const hp0 = g.p.maxHp;
   addItem(g, 'glass-deck'); assert.ok(Math.abs(hit(g, i) - base * 2) < 2e-3); assert.equal(g.p.maxHp, Math.ceil(hp0 / 2));
   g = mk(); i = foe(g, 3); addItem(g, 'deep-purse'); g.coins = 260; assert.ok(Math.abs(hit(g, i) - base * 1.10) < 2e-3);
-  g = mk(); i = foe(g, 3); g.world.opened = 3; const p0 = chestPrice(g); addItem(g, 'tithe-bowl'); assert.equal(chestPrice(g), Math.max(1, Math.round(p0 * 0.8))); v2Event(g, 'bought'); v2Event(g, 'bought'); assert.ok(Math.abs(hit(g, i) - base * 1.04) < 2e-3);
+  g = mk(); i = foe(g, 3); g.world.opened = 3; addItem(g, 'tithe-bowl'); assert.equal(chestPrice(g), 0, 'nothing is bought in a run on the big desert'); v2Event(g, 'bought'); v2Event(g, 'bought'); assert.ok(Math.abs(hit(g, i) - base * 1.04) < 2e-3);
   g = mk(); i = foe(g, 3); addItem(g, 'heart-of-the-horde'); g.kills = 300; assert.ok(Math.abs(hit(g, i) - base * 1.03 / 1.015) < 2e-3);
   g = mk(); i = foe(g, 3); addItem(g, 'kindling-pouch'); g.en.burn[i] = 2; assert.ok(Math.abs(hit(g, i) - base * 1.15) < 2e-3);
   g = mk(); i = foe(g, 3); addItem(g, 'blood-ink'); assert.ok(Math.abs(hit(g, i) - base * 1.3) < 2e-3); const h = g.p.hp; v2Attacked(g, mon(g)); assert.equal(g.p.hp, h - 1); g.p.hp = g.p.maxHp * 0.1; assert.ok(Math.abs(hit(g, i) - base) < 2e-3); v2Attacked(g, mon(g)); assert.equal(g.p.hp, g.p.maxHp * 0.1);

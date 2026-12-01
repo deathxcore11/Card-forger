@@ -6,6 +6,7 @@ import { ITEMS } from '../data/items.js';
 import { explode, dropPickup } from './combat.js';
 import { collectPowerup, rollRare } from './powerups.js';
 import { PICK } from '../data/powerups.js';
+import { payGold } from './econ.js';
 
 // the list of live procs, rebuilt when the items change (recompute calls this)
 export function buildProcs(g) {
@@ -22,7 +23,8 @@ function fire(g, pr, at) {
   if (f.heal) p.hp = Math.min(p.maxHp, p.hp + f.heal * n);
   if (f.healPct) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * f.healPct * n);
   if (f.ward) g.wardHits = Math.min(6, (g.wardHits | 0) + f.ward * n);
-  if (f.coins) { g.coinFrac += f.coins * n; const w = Math.floor(g.coinFrac); g.coins += w; g.coinsGained = (g.coinsGained | 0) + w; g.coinFrac -= w; }
+  if (f.coins && g.big) { g.goldFrac = (g.goldFrac || 0) + f.coins * n; const w = Math.floor(g.goldFrac); g.goldFrac -= w; if (w) payGold(g, 'places', w); }
+  else if (f.coins) { g.coinFrac += f.coins * n; const w = Math.floor(g.coinFrac); g.coins += w; g.coinsGained = (g.coinsGained | 0) + w; g.coinFrac -= w; }
   if (f.xp) g.addXp(f.xp * n);
   if (f.haste) addTimed(g, 'haste', f.haste.amt * n, f.haste.t);
   if (f.might) addTimed(g, 'might', f.might.amt * n, f.might.t);

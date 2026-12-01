@@ -1,4 +1,5 @@
 // The rules of a run. No drawing, no DOM: the view reads this state, tests and the run simulator drive it directly.
+import { runGold } from './econ.js';
 import { v2Event, v2SkipLevel } from './items3.js';
 import { ITEMS3 } from '../data/items3.js';
 import { CFG } from '../data/config.js';
@@ -332,6 +333,7 @@ export class Game {
   endRun() { if (!this.over) { this.over = true; this.ended = true; this.endAt = this.callN; } }
 
   starChips() {
+    if (this.big) return runGold(this);       // the big desert: gold picked up, the wage, the fountains (src/sim/econ.js)
     const S = RUN.starChips;
     return Math.floor(this.kills / S.perKills) + S.perElite * (this.elitesKilled - (this.bossKilled ? 1 : 0)) + (this.bossKilled ? S.boss : 0) + (this.mode === 'classic' && this.boss.early && this.bossKilled ? RUN.gate.earlyStarChips : 0) + (this.swiftChips || 0) + (this.secretGold || 0);       // a secret boss beaten: gold banked at the run's end (sim/secret.js)
   }

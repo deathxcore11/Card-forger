@@ -2,6 +2,7 @@
 // a burst of XP, a handful of coins and a rare pickup at your feet, and its name. Landmarks are seen from kilometres away, so this is the reason to walk to the thing on the horizon.
 import { dropPickup } from './combat.js';
 import { rollRare } from './powerups.js';
+import { payGold } from './econ.js';
 export const DISCOVER = { landmarkR: 40, xp: 18, xpPerLevel: 2, coins: 25, every: 30 };
 export function discoverTick(g) {
   const m = g.map; if (!m || !m.big || (g.tickN % DISCOVER.every) !== 0) return; const p = g.p;
@@ -10,7 +11,7 @@ export function discoverTick(g) {
   for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
     const lx = lx0 + i, lz = lz0 + j, b = m.landmark(lx, lz); if (!b) continue; const key = lx * 4096 + lz; if (found.has(key)) continue;
     const R = Math.max(b.rx, b.rz) + DISCOVER.landmarkR; if ((b.cx - p.x) * (b.cx - p.x) + (b.cz - p.z) * (b.cz - p.z) > R * R) continue;
-    found.add(key); g.addXp(DISCOVER.xp + DISCOVER.xpPerLevel * g.level); g.coins += DISCOVER.coins; const k = rollRare(g); if (k) dropPickup(g, k, p.x, p.y, p.z + 1.2);
+    found.add(key); g.addXp(DISCOVER.xp + DISCOVER.xpPerLevel * g.level); if (g.big) payGold(g, 'places', DISCOVER.coins); else g.coins += DISCOVER.coins; const k = rollRare(g); if (k) dropPickup(g, k, p.x, p.y, p.z + 1.2);
     g.event('bannerdrop', 'You reached ' + m.landmarkLabel(b, lx, lz)); g.emit('landmark', p.x, p.z, 0);
   }
 }

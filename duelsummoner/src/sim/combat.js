@@ -18,6 +18,8 @@ import { takeBuf, freeBuf } from './scratch.js';
 import { sourceBracket, affinityBracket, overtimeBracket, sourceClass } from './ledger.js';
 import { v2Hit, v2Crit, v2After, v2Kill, v2Burn, v2Hops } from './items3.js';
 import { ruleHit, ruleDeath } from './desert.js';
+import { takeGold } from './econ.js';
+import { ECON } from '../data/economy.js';
 
 export const PICK_XP = 0, PICK_COIN = 1, PICK_HEART = 2;
 const tmp = { x: 0, y: 0, z: 0 };
@@ -92,7 +94,8 @@ export function killEnemy(g, i) {
   const mg = e.mrg[i];                                                        // enemies merged into this one: their rewards are summed
   dropPickup(g, PICK_XP, x, y, z, 1 + mg);
   for (let k = 0; k <= mg; k++) {
-    if (g.rl() < RUN.coinChance * (g.diff.coin || 1) * (g.big ? 1 + (g.stakes || 0) / 300 : 1) || g.frenzyT > 0) dropPickup(g, PICK_COIN, x + 0.6, y, z, (g.t < RUN.coinEarly.until ? RUN.coinEarly.mult : 1) * (g.frenzyT > 0 ? 2 : 1));      // the Coin Rite: every kill pays a coin, worth double       // the quiet first minutes pay a coin worth a few, so the first paid chest opens before 2:00
+    if (g.big) { if (g.rl() < ECON.killChance || g.frenzyT > 0) dropPickup(g, PICK_COIN, x + 0.6, y, z, ECON.killMaxDrop); }       // the big desert: gold from the act's kills pot, as much as it has dealt out (src/sim/econ.js)
+    else if (g.rl() < RUN.coinChance * (g.diff.coin || 1) || g.frenzyT > 0) dropPickup(g, PICK_COIN, x + 0.6, y, z, (g.t < RUN.coinEarly.until ? RUN.coinEarly.mult : 1) * (g.frenzyT > 0 ? 2 : 1));      // the Coin Rite: every kill pays a coin, worth double       // the quiet first minutes pay a coin worth a few, so the first paid chest opens before 2:00
     if (g.rl() < RUN.heartChance) dropPickup(g, PICK_HEART, x - 0.6, y, z);
   }
   if (g.big && g.rl() < POWER.enemyChance) { const k = rollRare(g); if (k) dropPickup(g, k, x, y, z - 0.6); }       // the big desert: now and then a rare pickup from an ordinary kill
@@ -103,6 +106,7 @@ export function killEnemy(g, i) {
 }
 
 export function dropPickup(g, kind, x, y, z, val) {
+  if (kind === PICK_COIN && g.big) { val = takeGold(g, g.coinShare || 'kills', val || 1); if (!val) return; }       // every coin on the big desert is gold from the act's pot: kills unless a place or a line throws it
   const m = g.pick; val = val || 1; const far = kind === PICK_XP && g.srcNames[g.curSrc] !== 'card-throw' ? 1 : 0;
   if (kind === PICK_XP) for (let i = 0; i < m.max; i++) if (m.alive[i] && m.kind[i] === PICK_XP && (m.x[i] - x) ** 2 + (m.z[i] - z) ** 2 < 1.44) { m.val[i] += val; if (far) m.far[i] = 1; return; }       // gems dropped within 1.2 m merge into one
   for (let i = 0; i < m.max; i++) if (!m.alive[i]) { m.alive[i] = 1; m.kind[i] = kind; m.x[i] = x; m.y[i] = y + 0.5; m.z[i] = z; m.val[i] = val; m.age[i] = 0; m.far[i] = far; m.ht[i] = -1; return; }
