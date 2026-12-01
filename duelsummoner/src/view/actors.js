@@ -510,6 +510,7 @@ export class Actors {
     const dt = this._dt || 0.016, steer = Math.max(-1, Math.min(1, -(this._lean || 0) / 0.35));
     const ctx = { beat: window.__dsBeat === undefined ? this.vt * 1.4 : window.__dsBeat, bpm: window.__dsBpm || 84, reduce: !!window.__dsCalm, speed: Math.min(1, (rd.speed || 0) / 26), turn: steer, RIDE: { flipTime: RIDE.flipTime, bailT: RIDE.bailT }, hurt: g.p.maxHp ? Math.max(0, 1 - g.p.hp / g.p.maxHp) : 0 };
     { const PKc = g.map && g.map.world && g.map.world.parks, psc = PKc && PKc.surface && g.p.grounded ? PKc.surface(g.p.x, g.p.z) : null; Object.assign(ctx, rideCtx(this._rctx || (this._rctx = {}), g.p, rd, dt, heightAt, psc && psc.arc)); }       // what the body feels of the ride: the press of a transition, the slope, the spin, the time to the landing
+    ctx.brake = rd.brake || 0; ctx.stopped = !!rd.stopped; ctx.push = rd.push || 0;       // the brake leaned into, stood still, one push stroke (the sim's)
     let mode = B.rig ? poseRider(B.rig, rd, g.p, this.vt, dt, this._mem || (this._mem = {}), g.duelist, ctx) : null;
     if (!B.rig && !B.oneBoard) { B.oneBoard = true; for (const n of ['card', 'trail']) if (B.p[n]) B.p[n].visible = false; const r0 = B.p.root && B.p.root.userData.rest; if (B.p.card && B.p.legs && r0) r0.pos.y -= B.p.legs.position.y; }       // a model with no cast: its own card and trail are hidden all the same (the game draws the one board) and its soles are put on the board
     if (!mode) { restParts(B.p); animateBlocks(B.id, B, g.t); }

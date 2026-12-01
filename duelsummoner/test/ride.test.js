@@ -229,10 +229,13 @@ test('grind balance: hands off the card tips over and the combo is lost; steered
   assert.ok(pays[1] > pays[0] * 4, 'three times the time pays more than three times the points: ' + pays.join(' then '));
 });
 
-test('hover: a card braked nearly still with the stick held back (and the ollie charge held) swings round to the stick and rolls on, never parked', () => {
+// (1 Dec: the true stop. This test used to hold that a stick held back swung the card round, a kick turn, so it was never parked. The rule now: the stick back is the brake, to a stop that stays, facing the same way; to turn round the stick is let go and pushed again.)
+test('hover: a card braked still with the stick held back (and the ollie charge held) stays stopped facing the way it was; the stick let go and pushed back again swings it round on the spot and it rolls on', () => {
   const g = new Game(4711, { mode: 'run', duelist: 'kael', offers: false, terrain: 'open', difficulty: 'easy', tidy: false, card: true }); g.god = true; g.spawnAcc = -1e9;
   const [x, z] = flatSpot(g); place(g, x, z, 0); run(g, 2, I); const r = g.p.ride; assert.ok(r && r.on, 'on the card');
   r.heading = 0; r.speed = 0.3; place(g, g.p.x, g.p.z, 0);
   run(g, 120, Object.assign({}, I, { f: 1, yaw: 0, jump: true }));
+  assert.ok(r.on && r.speed === 0, 'stopped, on the card: ' + r.speed.toFixed(2)); assert.ok(Math.cos(r.heading) > 0.99, 'no kick turn: heading ' + r.heading.toFixed(2));
+  run(g, 3, Object.assign({}, I, { f: 0, yaw: 0 })); run(g, 90, Object.assign({}, I, { f: 1, yaw: 0 }));
   assert.ok(Math.cos(r.heading) < -0.8, 'faces the stick: heading ' + r.heading.toFixed(2)); assert.ok(r.speed > 3, 'rolling: ' + r.speed.toFixed(2));
 });
