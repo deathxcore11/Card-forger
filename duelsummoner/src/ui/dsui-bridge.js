@@ -10,7 +10,7 @@ import { OATHS, MAPS } from '../data/progress.js';
 import { mapOpen, diffUnlocked, oathOpen, DIFF_ORDER } from '../core/meta.js';
 import { defaultFor } from './settings-schema.js';
 import { deviceClass } from './device.js';
-import { thumbInto, HAND_BODY } from '../view/thumbs.js';
+import { thumbInto, boardThumbInto, HAND_BODY } from '../view/thumbs.js';
 import { formOf } from '../data/cards.js';
 import { rosterOf } from '../data/roster.js';
 import { duelistOpen } from '../core/court.js';
@@ -38,7 +38,13 @@ export function mountKit(env) {
     id = String(id || ''); if (cache.has(id)) return cache.get(id) || BLANK;
     let url = null;
     if (id.startsWith('d2-')) { const p = env.portraits && env.portraits[id.slice(3)]; url = p && p.tile || null; }       // the two skinned rigs have their own head-and-shoulders tile
-    if (!url && !id.startsWith('board:') && !/^mouth/.test(id)) {       // every other look is a baked model: drawn once from its file (d2-, sx-, cg- and the rest)
+    if (id.startsWith('board:')) {       // a board: the boards engine's own board, drawn once (src/view/thumbs.js boardThumbInto)
+      const probe = { hidden: true, set src(u) { cache.set(id, u); if (ui) for (const im of ui.el.querySelectorAll('img[data-art="' + id + '"]')) im.src = u; } };
+      try { boardThumbInto(probe, id.slice(6)); } catch (e) { /* no such board */ }
+      if (cache.has(id)) return cache.get(id);
+      return BLANK;       // drawn when the engine has loaded: the probe fills every <img> that asks for it
+    }
+    if (!url && !/^mouth/.test(id)) {       // every other look is a baked model: drawn once from its file (d2-, sx-, cg- and the rest)
       const probe = { hidden: true, set src(u) { cache.set(id, u); if (ui) for (const im of ui.el.querySelectorAll('img[data-art="' + id + '"]')) im.src = u; } };
       try { thumbInto(probe, id); } catch (e) { /* no such model */ }
       if (cache.has(id)) return cache.get(id);

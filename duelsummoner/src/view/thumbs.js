@@ -1,6 +1,7 @@
 // Pictures of the baked voxel models for the cards of an offer (an item's own model, a summon's body). View only.
 // A model is fetched when first asked for, drawn once with the game's renderer into a small target from a three-quarter view, and kept as a data URL.
 import { BLOCKS, loadMapModels, blockMerged, blockMats } from './models.js';
+import { loadBoards, boardSpec } from './boards.js';
 const T = window.THREE, SIZE = 192, cache = new Map(), waiting = new Map();
 let R = null, rt = null, S = null, cam = null, buf = null, cv = null;
 export function initThumbs(renderer) { R = renderer; }
@@ -22,6 +23,31 @@ export function thumbInto(el, id) {
   if (cache.has(id)) return;       // known missing
   let L = waiting.get(id); if (L) { L.push(el); return; } L = [el]; waiting.set(id, L);
   loadMapModels([id]).then(() => { let url = null; try { url = draw(id); } catch (e) { console.warn('thumb', id, e.message); } cache.set(id, url); waiting.delete(id); if (url) for (const q of L) { q.src = url; q.hidden = false; } });
+}
+// A board's picture (the Wardrobe, the Deck Box, a board toast): the boards engine's own board for id ('wend-3'), drawn once from above its near side, without its trail
+const BW_ = 288, BH_ = 160; let brt = null, bS = null, bcam = null, bbuf = null, bcv = null;
+function drawBoard(spec) {
+  if (!R || !spec) return null; const api = window.BOARDS.make(spec, { shadow: false });
+  if (!brt) { brt = new T.WebGLRenderTarget(BW_, BH_); bS = new T.Scene(); bS.add(new T.HemisphereLight(0xfff3d6, 0x5a4a78, 0.8)); const sun = new T.DirectionalLight(0xffe2b0, 0.6); sun.position.set(-2, 5, 3); bS.add(sun); bcam = new T.PerspectiveCamera(30, BW_ / BH_, 0.1, 2000); bbuf = new Uint8Array(BW_ * BH_ * 4); bcv = document.createElement('canvas'); bcv.width = BW_; bcv.height = BH_; }
+  const g = api.g; for (const o of [api.trail, api.land, api.halo]) if (o && o.parent) o.parent.remove(o);       // the board alone: no trail, landing ring or glow sprite
+  if (api.update) api.update(0, 0, 0, 0, 1);
+  bS.add(g); g.updateMatrixWorld(true); const bb = new T.Box3().setFromObject(api.face || g); bb.min.y = Math.min(bb.min.y, 0); const c = bb.getCenter(new T.Vector3()), sz = bb.getSize(new T.Vector3());       // the face's box: the land ring's plane is wider than the board
+  const t = Math.tan(15 * Math.PI / 180), d = Math.max(sz.x / (2 * t * bcam.aspect), (sz.z * 0.8 + sz.y) / (2 * t)) * 1.12;
+  bcam.position.set(c.x, c.y + d * 0.78, c.z + d * 0.63); bcam.lookAt(c); bcam.updateProjectionMatrix();
+  const prevT = R.getRenderTarget(), prevC = R.getClearColor(new T.Color()), prevA = R.getClearAlpha();
+  try { R.setRenderTarget(brt); R.setClearColor(0x000000, 0); R.clear(); R.render(bS, bcam); R.readRenderTargetPixels(brt, 0, 0, BW_, BH_, bbuf); }
+  finally { R.setRenderTarget(prevT); R.setClearColor(prevC, prevA); bS.remove(g); try { api.dispose(); } catch (e) { /* already gone */ } }
+  const ctx = bcv.getContext('2d'), img = ctx.createImageData(BW_, BH_);
+  for (let y = 0; y < BH_; y++) img.data.set(bbuf.subarray((BH_ - 1 - y) * BW_ * 4, (BH_ - y) * BW_ * 4), y * BW_ * 4);
+  ctx.putImageData(img, 0, 0); return bcv.toDataURL('image/png');
+}
+// the picture of board `id` ('<duelist>-<k>') into `el`, once the boards engine is there; nothing when the engine or the board is missing
+export function boardThumbInto(el, id) {
+  const key = 'board:' + id; if (!R || !id) return; const have = cache.get(key); if (have) { el.src = have; el.hidden = false; return; }
+  if (cache.has(key)) return;
+  let L = waiting.get(key); if (L) { L.push(el); return; } L = [el]; waiting.set(key, L);
+  loadBoards().then(ok => { let url = null; if (ok) try { const ch = String(id).replace(/-\d+$/, ''), sp = boardSpec(ch, id); url = sp && sp.id === id ? drawBoard(sp) : null; } catch (e) { console.warn('board thumb', id, e.message); }
+    cache.set(key, url); waiting.delete(key); if (url) for (const q of L) { q.src = url; q.hidden = false; } });
 }
 // the bodies of the six hand-made summons (the same table the field uses)
 export const HAND_BODY = { 'ember-wyvern': ['wyv1', 'wyv2', 'wyv3'], 'cinder-hatchling': ['hat1', 'hat2', 'hat3'], 'sigil-familiar': ['familiar'], 'twinflare-tyrant': ['tyrant'], 'rune-apprentice': ['newt'], 'astral-magus': ['strix'] };
