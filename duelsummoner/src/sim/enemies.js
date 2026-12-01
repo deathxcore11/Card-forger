@@ -129,7 +129,7 @@ export function updateEnemies(g, dt) {
   if (g.lobs) for (let k = g.lobs.length - 1; k >= 0; k--) { const L = g.lobs[k]; L.t -= dt; if (L.t <= 0) { g.lobs.splice(k, 1); g.explodeAt(L.x, L.y, L.z, L.r, L.dmg, 0, L.src); } }       // the Sling Husk's stones land on their marks
   for (let i = 0; i < e.max; i++) {
     if (!e.alive[i]) continue;
-    const K = KIND_LIST[e.kind[i]], kid = actOf(K);       // kid: the engine it plays (a desert codex enemy plays one of the first kinds' engines, K.as)
+    const K = KIND_LIST[e.kind[i]], kid = actOf(K), kid0 = K.id;       // kid: the engine it plays (a desert codex enemy plays one of the first kinds' engines, K.as)
     o.x = e.x[i]; o.y = e.y[i]; o.z = e.z[i]; o.vy = e.vy[i]; o.dx = e.dx[i]; o.dz = e.dz[i];
 
     if (e.mark[i] > 0) e.mark[i] -= dt;
@@ -167,6 +167,7 @@ export function updateEnemies(g, dt) {
           e.stT[i] -= dt;
           if (e.stT[i] <= 0) { if (K.rule === 'lob') (g.lobs || (g.lobs = [])).push({ x: e.lx[i], y: heightAt(e.lx[i], e.lz[i]), z: e.lz[i], t: K.lob.flight, r: K.lob.radius, dmg: S.dmg * mul, src: K.name });       // a stone lobbed onto the mark drawn when it began to whirl
             else g.fireBolt(o.x, o.y + 1.0, o.z, e.ax[i] * S.speed, e.az[i] * S.speed, S.life, S.dmg * mul, S.radius, K.as ? K.name : 'Glass Seer bolt', K.rule === 'net' ? 1 : K.rule === 'pierce' ? 2 : 0);
+            if (K.desert) g.emit('foe', o.x, o.z, kid0, 'act');
             e.st[i] = 0; e.stT[i] = S.every; }
           break;
         }
@@ -176,7 +177,7 @@ export function updateEnemies(g, dt) {
         else if (d < S.keepMin) walk(g, o, -dx / d, -dz / d, spd, dt, K.radius, E.stepUp);
         if (e.stT[i] <= 0 && d < S.range && (g.aimPrev | 0) + aimNew < TOKENS.ranged && lineClear(o.x, o.z, p.x, p.z, o.y)) { aimNew++;       // at most TOKENS.ranged shooters aiming at once
           { const tl = Math.min(K2.leadCap, S.telegraph + d / S.speed), lx = dx + p.vx * tl, lz = dz + p.vz * tl, ll = Math.sqrt(lx * lx + lz * lz) || 1; e.ax[i] = lx / ll; e.az[i] = lz / ll; }       // the bolt leads the duelist's real velocity
-          e.st[i] = 1; e.stT[i] = S.telegraph;
+          e.st[i] = 1; e.stT[i] = S.telegraph; if (K.desert) g.emit('foe', o.x, o.z, kid0, 'tell');
           if (K.rule === 'lob') { const tl = S.telegraph + K.lob.flight; e.lx[i] = p.x + p.vx * tl * 0.5; e.lz[i] = p.z + p.vz * tl * 0.5; addTele(g.tele, { type: 1, x: e.lx[i], y: heightAt(e.lx[i], e.lz[i]), z: e.lz[i], r: K.lob.radius, dur: tl, color: 0xff7a20 }); }       // the landing mark, from the whirl to the landing
           else addTele(g.tele, { type: 0, x: o.x, y: o.y, z: o.z, dx: e.ax[i], dz: e.az[i], len: S.speed * S.life, w: S.width, dur: S.telegraph });
         }
@@ -186,8 +187,8 @@ export function updateEnemies(g, dt) {
         const R = K.rush;
         if (e.st[i] === 1) {                                        // marked lane: leave it within 1 s
           e.stT[i] -= dt;
-          if (K.hops) { const H = K.hops, n = Math.min(H.n, Math.floor((H.n * H.every - e.stT[i]) / H.every) + 1); if (n > e.xS[i] && e.stT[i] > 0.05) { e.xS[i] = n; o.vy = H.up; g.emit('growl', o.x, o.z, n); } }       // Stone Beast: three counted hops in the lane, the charge on the third
-          if (e.stT[i] <= 0) { e.st[i] = 2; e.stT[i] = R.duration; e.atk[i] = 0; }
+          if (K.hops) { const H = K.hops, n = Math.min(H.n, Math.floor((H.n * H.every - e.stT[i]) / H.every) + 1); if (n > e.xS[i] && e.stT[i] > 0.05) { e.xS[i] = n; o.vy = H.up; g.emit('foe', o.x, o.z, kid0, 'hop' + n); } }       // Stone Beast: three counted hops in the lane, the charge on the third
+          if (e.stT[i] <= 0) { e.st[i] = 2; e.stT[i] = R.duration; e.atk[i] = 0; if (K.desert) g.emit('foe', o.x, o.z, kid0, 'act'); }
           break;
         }
         if (e.st[i] === 2) {
@@ -202,7 +203,7 @@ export function updateEnemies(g, dt) {
         steerVec(g, o, p.x, p.y, p.z, sv);
         if (!(sv.direct && d < K.reach * 0.8)) walk(g, o, sv.x, sv.z, spd, dt, K.radius, E.stepUp);
         if (e.stT[i] <= 0 && d < R.trigger && Math.abs(p.y - o.y) < 1.5 && lineClear(o.x, o.z, p.x, p.z, o.y)) {
-          const tg = K.hops ? K.hops.n * K.hops.every : R.telegraph; e.ax[i] = dx / d; e.az[i] = dz / d; e.st[i] = 1; e.stT[i] = tg; e.xS[i] = 0;
+          const tg = K.hops ? K.hops.n * K.hops.every : R.telegraph; e.ax[i] = dx / d; e.az[i] = dz / d; e.st[i] = 1; e.stT[i] = tg; e.xS[i] = 0; if (K.desert) g.emit('foe', o.x, o.z, kid0, 'tell');
           addTele(g.tele, { type: 0, x: o.x, y: o.y, z: o.z, dx: e.ax[i], dz: e.az[i], len: R.speed * R.duration, w: R.width, dur: tg });
         }
         break;
@@ -213,15 +214,15 @@ export function updateEnemies(g, dt) {
         if (e.st[i] === 1) {                                        // fuse lit: blast circle is shown on the ground
           e.stT[i] -= dt;
           if (aimed) { const tx = e.lx[i] - o.x, tz = e.lz[i] - o.z, tl = Math.sqrt(tx * tx + tz * tz); if (tl > 0.02) { const st = Math.min(tl, tl * dt / Math.max(e.stT[i], dt)); o.x += tx / tl * st; o.z += tz / tl * st; } o.y = heightAt(o.x, o.z) + (RL === 'dive' ? K.hover * Math.max(0, e.stT[i] / B.fuse) : 0); o.vy = 0; }
-          if (e.stT[i] <= 0) { e.alive[i] = 0; g.explodeAt(o.x, o.y, o.z, B.radius, B.dmg * mul, B.dmg, K.as ? K.name : 'Sand Bloat');
-            if (RL === 'hold') { const hx = p.x - o.x, hz = p.z - o.z; if (hx * hx + hz * hz < B.radius * B.radius && Math.abs(p.y - o.y) < 2) { p.heldT = K.hold; p.heldX = p.x; p.heldZ = p.z; g.emit('held', p.x, p.z); } } }       // caught: held 1.5 s
+          if (e.stT[i] <= 0) { e.alive[i] = 0; if (K.desert) g.emit('foe', o.x, o.z, kid0, 'act'); g.explodeAt(o.x, o.y, o.z, B.radius, B.dmg * mul, B.dmg, K.as ? K.name : 'Sand Bloat');
+            if (RL === 'hold') { const hx = p.x - o.x, hz = p.z - o.z; if (hx * hx + hz * hz < B.radius * B.radius && Math.abs(p.y - o.y) < 2) { p.heldT = K.hold; p.heldX = p.x; p.heldZ = p.z; g.emit('foe', p.x, p.z, kid0, 'hold'); } } }       // caught: held 1.5 s
           break;
         }
         steerVec(g, o, p.x, p.y, p.z, sv);
         walk(g, o, sv.x, sv.z, spd, dt, K.radius, E.stepUp);
         if (RL === 'dive') { o.y = heightAt(o.x, o.z) + K.hover; o.vy = 0; }       // over the pack
         if (d < B.trigger && Math.abs(p.y - (RL === 'dive' ? o.y - K.hover : o.y)) < (RL === 'burrow' ? 0.8 : 2)) {       // a Dune Burrower cannot come up under a duelist standing on rock
-          e.st[i] = 1; e.stT[i] = B.fuse; if (aimed) { e.lx[i] = p.x; e.lz[i] = p.z; }
+          e.st[i] = 1; e.stT[i] = B.fuse; if (aimed) { e.lx[i] = p.x; e.lz[i] = p.z; } if (K.desert) g.emit('foe', o.x, o.z, kid0, RL === 'burrow' ? 'up' : 'tell');       // the tell (sound: foe(x, z, kind id, what)); a Dune Burrower's is its surfacing
           addTele(g.tele, { type: 1, x: aimed ? p.x : o.x, y: aimed ? p.y : o.y, z: aimed ? p.z : o.z, r: B.radius, dur: B.fuse, color: RL === 'hold' ? 0x3a2448 : 0xff7a20 });       // the Abyss Hand's mark is the dark circle under your feet
         }
         break;

@@ -551,8 +551,7 @@ actors.onBoard = id => SD.board(id);       /* an Epic board's landing shimmer (C
 function soundFor(type, a, b, c, data) {
   if (!audio.ok || !audio.ctx) return;
   if (type === 'summon' || type === 'evolve' || type === 'fused') { SD.event(type, data); return; }
-  if (type === 'godmeet') { SD.event('mouth-open', 'mouth-' + data + '-n'); return; }       // a god rises from its mouth: the mouth's open (the shared one until the pack has the Court's)
-  if (type === 'courtgate' || type === 'godcall') { SD.event('mouth-shut', 'mouth-court'); return; }       // these carry the id as their text
+  if (type === 'godmeet' || type === 'courtgate' || type === 'godcall' || type === 'secretwake' || type === 'foe') { SD.event(type, a, b, c, data); return; }       // the Court, a secret boss waking and the desert enemies' tells go straight to the director with their numbers and their id (the sound thread's ask, 1 Dec)
   if (type === 'lootdrop') { SD.event(type, 0, a, b); return; }       // (x, z): the tier is rolled when it opens
   if (type === 'stage') { const k = MAPKEY[game && game.opts && game.opts.theme] || 'desert'; setRoom(SD.room(k)); SD.event('mapintro', k); return; }
   if (type === 'lipair') { SD.event('liptrick', parkMat(), a, b); return; }       // a park bowl's lip: the hit of what the lip is made of

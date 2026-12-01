@@ -56,7 +56,7 @@ export function wakeSecret(g, A, s) {
   const S = g.stageSpec, base = S && S.gate ? S.gate.hp * (S.mult || 1) * ((g.diff && g.diff.boss) || 1) : 2000, hp = Math.round(base * SECRET.hpK);
   const a = g.rsp() * 6.283185307, sp = body('secret', A.name, s.x + cos(a) * 8, s.z + sin(a) * 8, hp, SECRET.size, SECRET.radius);
   sp.role = 'secret'; sp.id = A.id; sp.look = 'b-ds-' + A.id; sp.secret = A.id; sp.del = A.d; sp.k2 = 0; sp.cd = 2;
-  g.sp.push(sp); g.event('bosscard', A.name); g.event('banner', A.area + '. ' + A.name + ' wakes.'); g.emit('gatefight', 9);
+  g.sp.push(sp); g.event('bosscard', A.name); g.event('banner', A.area + '. ' + A.name + ' wakes.'); g.emit('secretwake', s.x, s.z, 0, A.id);
   addFx(g, { type: 'ring', owner: 1, x: sp.x, y: sp.y, z: sp.z, r: 8, dur: 1, color: 0xe8c56a });
   return sp;
 }

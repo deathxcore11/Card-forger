@@ -30,7 +30,7 @@ export function courtArm(g, x, z) {
   const god = g.opts && g.opts.court; if (!COURT_GODS.includes(god) || g.court) return false;
   const a = g.rsp() * 6.283185307, gx = x + cos(a) * COURT.gateOut, gz = z + sin(a) * COURT.gateOut;
   g.court = { god, state: 'gate', x: gx, z: gz, y: heightAt(gx, gz), act: 0 };
-  g.event('banner', 'A mouth opens flat in the ground. ' + GOD_NAMES[god] + ' waits beyond it.'); g.emit('courtgate', gx, gz);
+  g.event('banner', 'A mouth opens flat in the ground. ' + GOD_NAMES[god] + ' waits beyond it.'); g.emit('courtgate', gx, gz, 0, god);
   return true;
 }
 export function courtTick(g) {
@@ -51,7 +51,7 @@ export function startGodFight(g) {
   const a = atan2(g.p.x - C.x, g.p.z - C.z), sp = body('god', GOD_NAMES[C.god], C.x - sin(a) * 4, C.z - cos(a) * 4, hp, COURT.size, COURT.radius);
   sp.role = 'gate'; sp.id = 'god-' + C.god; sp.god = C.god; sp.look = 'd2-' + C.god; sp.face = a;
   g.sp.push(sp); C.sp = sp;
-  g.event('bosscard', GOD_NAMES[C.god]); g.event('banner', GOD_NAMES[C.god] + ' rises from the mouth.'); g.emit('gatefight', 9); g.emit('godmeet', 0, sp.x, sp.z, C.god);
+  g.event('bosscard', GOD_NAMES[C.god]); g.event('banner', GOD_NAMES[C.god] + ' rises from the mouth.'); g.emit('gatefight', 9, 0, 0, C.god); g.emit('godmeet', 0, sp.x, sp.z, C.god);
   deal(g, sp, 0);
   return true;
 }
