@@ -1,5 +1,5 @@
 // The Court in a run (Bible DUEL-36, DUEL-37, RUN-27): a god is met after the night's boss falls on Hard, once every map has been cleared on Hard.
-// The sky arena is not built yet, so the reading taken here is the simplest one: the mouth laid flat opens on the ground where the night's boss fell, and the god is fought there.
+// On Hard the god is met in the sky arena in the great boss's place (sim/sky.js enterSky), sealed like it; courtArm (a mouth laid flat where the last boss fell) is left for a run that carries a god off Hard.
 // A god opens by dealing its starting God summon and calls its other three, one an act (four acts, at 100, 75, 50 and 25 percent of its life). Each summon it deals stands beside it
 // and its attack is the god's attack for that act: a bolt, line or mark summon fires a fan of bolts, a lob, pulse or plant summon drops a marked ring where the rider is.
 // The god's death is a win banked in the run report (godBeaten); the save's beatGod (core/court.js) records it and opens its Court God summons.
