@@ -1,5 +1,6 @@
 // Chase camera: 7 m behind, 3 m above, over the right shoulder. Yaw is free, pitch is limited,
 // it pulls in when terrain is behind it and never goes under the floor.
+// hard (set by the game inside a skate place): a wall behind the rider is a wall, pulled in from at once, never a dune crest to ease over (the eye was inside a ramp's wall for a frame at its lip).
 import { CFG } from '../data/config.js';
 import { heightAt, camGround } from '../sim/terrain.js';
 import { clamp } from '../core/util.js';
@@ -29,8 +30,8 @@ export class ChaseCamera {
     const mvx = (p.x - this.lx) / Math.max(dt, 1e-3), mvz = (p.z - this.lz) / Math.max(dt, 1e-3), mv = Math.hypot(mvx, mvz); this.lx = p.x; this.lz = p.z;
     { const la = this.lookAhead || 0, k0 = mv > 0.5 && mv < 60 ? la * Math.min(1, mv / 14) / mv : 0, kk = Math.min(1, dt * 3); this.lax = (this.lax || 0) + (mvx * k0 - (this.lax || 0)) * kk; this.laz = (this.laz || 0) + (mvz * k0 - (this.laz || 0)) * kk; }       // the feel table: the view looks ahead along the travel, up to lookAhead m at cruise speed      // fast play pulls the camera back by up to a quarter so the whole map reads
     this.spd += ((1 + 0.25 * clamp((Math.min(mv, 60) - 9) / 9, 0, 1)) - this.spd) * Math.min(1, dt * 1.5);
-    const a0 = BASE + clamp(pitch, C.pitchMin, C.pitchMax) + 0.2 * clamp((this.zoom - 1) / Math.max(0.01, (this.zoomCap || 1.78) - 1), 0, 1), aFloor = Math.max(a0, 0), lookUp = (aFloor - a0) * 8;      // the arm never goes below the pivot: looking up tilts the look target instead, so the camera cannot sink under a ledge
-    const sc = this.zoom * this.spd * this.fovK;
+    const a0 = BASE + clamp(pitch, C.pitchMin, C.pitchMax) + 0.45 * (this.pipe || 0) + 0.2 * clamp((this.zoom - 1) / Math.max(0.01, (this.zoomCap || 1.78) - 1), 0, 1), aFloor = Math.max(a0, 0), lookUp = (aFloor - a0) * 8;      // the arm never goes below the pivot: looking up tilts the look target instead, so the camera cannot sink under a ledge
+    const sc = this.zoom * this.spd * this.fovK * (1 - 0.3 * Math.min(1, this.pipe || 0));       // (pipe, set by the game while the card is in a ramp: the arm comes in by up to 30% and swings up, so the view sits close over the rider's shoulder and, over a lip, looks down into the ramp)
     if (!this.ready) { this.py = p.y; this.sx = p.x; this.sz = p.z; this.ready = true; this.swing = 0; this.ys = 0; this.ysSide = 0; this.ysT = 0; this.rise = 0; this.pb = false; this.pbT = 0; }
     // gentle horizontal follow lag (about 55 ms); a jump of more than 3 m is a teleport and snaps
     if (!this.lag || Math.abs(p.x - this.sx) > 3 || Math.abs(p.z - this.sz) > 3) { this.sx = p.x; this.sz = p.z; this.ready0 = false; this.rise = 0; this.py = p.y; }       // a teleport resyncs the height limiter too
@@ -78,13 +79,13 @@ export class ChaseCamera {
     } else { this.swing = Math.max(0, this.swing - dt * 0.5); }
     const armLen = m.len; if (free < 1) free = Math.max(C.minDist / armLen, free - C.margin / armLen);   // keep clear of the wall only when one is in the way
     if (free < 1) this.lastTerr = m.terrainOnly;
-    if (free < 1 && m.terrainOnly && !OLD()) free = Math.max(free, 0.6);       // a dune crest behind the duelist never pulls the camera closer than 60% of its distance: the camera rises over the crest instead (below)
+    if (free < 1 && m.terrainOnly && !(OLD() || this.hard)) free = Math.max(free, 0.6);       // a dune crest behind the duelist never pulls the camera closer than 60% of its distance: the camera rises over the crest instead (below)
     if (free < this.t) {                                           // pull in: about 0.06 s when the eye is in the clear, at once when it is already inside something
       const cur = this.t, cx0 = px + (this.lastTx - px) * cur, cy0 = py + (this.lastTy - py) * cur, cz0 = pz + (this.lastTz - pz) * cur;
-      if (this.lastTx === undefined || ((solidAt(cx0, cy0, cz0) || hitProp(this.cols, cx0, cy0, cz0)) && !(m.terrainOnly && !OLD() && !hitProp(this.cols, cx0, cy0, cz0)))) this.t = free;       // inside a wall or a prop: at once; inside a dune crest: eased (the eye is held above the ground by the floor below) else this.t += (free - this.t) * Math.min(1, dt / (m.terrainOnly && !OLD() ? 0.5 : 0.06));       // 0.3 s over a dune crest, 0.06 s against a wall or a prop
-    } else this.t = Math.min(free, this.t + dt * (this.lastTerr && !OLD() ? 1.4 : 2.5));               // ease back out over about 0.7 s after a crest, 0.4 s after a wall
+      if (this.lastTx === undefined || ((solidAt(cx0, cy0, cz0) || hitProp(this.cols, cx0, cy0, cz0)) && !(m.terrainOnly && !(OLD() || this.hard) && !hitProp(this.cols, cx0, cy0, cz0)))) this.t = free;       // inside a wall or a prop: at once; inside a dune crest: eased (the eye is held above the ground by the floor below) else this.t += (free - this.t) * Math.min(1, dt / (m.terrainOnly && !(OLD() || this.hard) ? 0.5 : 0.06));       // 0.3 s over a dune crest, 0.06 s against a wall or a prop
+    } else this.t = Math.min(free, this.t + dt * (this.lastTerr && !(OLD() || this.hard) ? 1.4 : 2.5));               // ease back out over about 0.7 s after a crest, 0.4 s after a wall
     this.lastTx = m.tx; this.lastTy = m.ty; this.lastTz = m.tz;
-    { const q = this.t, qx = px + (m.tx - px) * q, qy = py + (m.ty - py) * q, qz = pz + (m.tz - pz) * q; if (q > free && (hitProp(this.cols, qx, qy, qz) || (solidAt(qx, qy, qz) && !(m.terrainOnly && !OLD())))) this.t = free; }       // the smoothed pull-in never carries the eye into a wall or the ground: then it goes straight to the free point
+    { const q = this.t, qx = px + (m.tx - px) * q, qy = py + (m.ty - py) * q, qz = pz + (m.tz - pz) * q; if (q > free && (hitProp(this.cols, qx, qy, qz) || (solidAt(qx, qy, qz) && !(m.terrainOnly && !(OLD() || this.hard))))) this.t = free; }       // the smoothed pull-in never carries the eye into a wall or the ground: then it goes straight to the free point
     const t = this.t < free ? this.t : Math.max(free, Math.min(this.t, free + (this.t - free))), tx = m.tx, ty = m.ty, tz = m.tz;
     let x = px + (tx - px) * t, y = py + (ty - py) * t, z = pz + (tz - pz) * t;
     // pinned against something tall at the minimum distance: rise over it, looking down at the duelist. The rise is smoothed to at most 6 m a second (0.1 m a frame), never a 1 m jump

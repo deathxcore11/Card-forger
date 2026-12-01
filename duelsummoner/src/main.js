@@ -187,6 +187,7 @@ await loadFusionBodies();       // the lab's fused-body engine in the block runt
 let bodyT = 0; const bodyAsked = new Set();
 // the map this page was started on: ?map=<theme> in the address, else #<theme> (the map pick screen restarts the page on another map this way), else the desert
 const TEST = parseTestDrop(location.search, location.hash);       // the test drop (?test=<place id>, #test=<place id>): the hand-built desert with the rider at that place's first gate (src/sim/testdrop.js)
+if (TEST && TEST.id === 'test-park') { document.body.classList.add('ride-only'); const st = document.createElement('style'); st.textContent = 'body.ride-only #dsui .kcoins, body.ride-only #dsui [data-part="hand"], body.ride-only #dsui [data-part="items"], body.ride-only #dsui [data-part="spells"] { display: none !important; }'; document.head.appendChild(st); }       // the test park is for the ride alone: no summon card, no zones, no coins or defeated count on its HUD (nothing in it can be summoned, bought or fought)
 if (TEST && window.__dsTestRoom) { TEST.room = useTestRoom(window.__dsTestRoom); if (!TEST.room) console.warn('test drop: __dsTestRoom has no id the desert knows', window.__dsTestRoom && window.__dsTestRoom.id); }       // a room given as json takes the place of the room of the same id
 const BOOT_THEME = (() => { const q = (/[?&](?:map|theme)=([a-z-]+)/.exec(location.search) || [])[1], h = (location.hash || '').slice(1); return q && THEMES_ALL[q] ? q : THEMES_ALL[h] ? h : 'desert'; })();
 let ENEMY_PRE = '';       // the map's model prefix when it has its own enemy bodies
@@ -747,6 +748,13 @@ function rideJuice(dt) {
   camera.position.y -= pk; if (Math.abs(rj.roll) > 1e-4) camera.rotateZ(rj.roll);
   if (hard) { rj.sprayT -= dt; if (rj.sprayT <= 0) { rj.sprayT = 0.04; const bx = p.x - Math.sin(r.heading) * 0.9, bz = p.z - Math.cos(r.heading) * 0.9, side = turn > 0 ? -1 : 1, sx = Math.cos(r.heading) * side, sz = -Math.sin(r.heading) * side; for (let k = 0; k < 3; k++) fx.spark(bx, p.y + 0.15, bz, sx * (4 + Math.random() * 4) - Math.sin(r.heading) * 2, 2 + Math.random() * 3, sz * (4 + Math.random() * 4) - Math.cos(r.heading) * 2, 0xe3bf7e, 0.16, 0.5); } }
 }
+// in a ramp ridden along its arcs the view comes in close over the shoulder; over the lip it lifts higher and looks down into the ramp, and settles back behind the rider on the way down (eased both ways, about a third of a second)
+const pcam = { t: 0, k: 0 };
+function pipeCam(dt) {
+  const p = game.p, r = p && p.ride, on = !!(r && r.on && MODE === 'play'), air = on && !p.grounded && r.vert && r.vertPark && r.vertTan > 0, wall = on && p.grounded && !!r.arc;
+  if (air || wall) pcam.t = 1.2; else pcam.t -= dt; const to = air ? 1.5 : pcam.t > 0 ? 0.8 : 0; pcam.k += (to - pcam.k) * Math.min(1, dt * (to > pcam.k ? 3.5 : 2)); if (pcam.k < 1e-3) pcam.k = 0;
+  chase.pipe = document.body.classList.contains('rm') ? 0 : pcam.k; chase.hard = on && !!r.pw;
+}
 function rideCam(dt) {
   const r = game.p && game.p.ride, k = window.__dsRideCam === undefined ? 1.4 : window.__dsRideCam; if (rcam.yaw !== null && Math.abs(input.yaw - rcam.yaw) > 1e-5) rcam.idle = 0; else rcam.idle += dt;
   if (r && r.on && k > 0 && rcam.idle > 0.5 && MODE === 'play') { let d = (r.heading + Math.PI) - input.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); input.yaw += d * Math.min(1, dt * (r.vert && r.vertPark && chase.lag ? Math.max(k, 3) : k)); }       // in a park's lip air the camera comes round behind the card while it hangs (not with Reduce motion)
@@ -909,7 +917,7 @@ function frame(now) {
 
   if (MODE === 'play') { const dv = new T.Vector3(ip.x, ip.y + 1, ip.z).project(camera); window.__dealFrom = { x: (dv.x + 1) / 2 * innerWidth, y: (1 - dv.y) / 2 * innerHeight }; }       // where the level-up cards fan out from
   devTick(now); bars.tick(dtReal || 0.016, game, document.body.classList.contains('rm'), performance.now());
-  chase.cols = game.colliders; chase.fovK = fovK; chase.lagT = FEEL.cam.lag; chase.lookAhead = game.p.ride && game.p.ride.on ? FEEL.cam.lookAhead : 0; sky.position.copy(camera.position); if (gateSeal) gateSeal.userData.update(camera.position, performance.now() / 1000); teleGuard(); rideCam(dtReal || 0.016); chase.update(ip, input.yaw, input.pitch, dtReal || 0.016); rideJuice(dtReal || 0.016); braceTick();
+  chase.cols = game.colliders; chase.fovK = fovK; chase.lagT = FEEL.cam.lag; chase.lookAhead = game.p.ride && game.p.ride.on ? FEEL.cam.lookAhead : 0; sky.position.copy(camera.position); if (gateSeal) gateSeal.userData.update(camera.position, performance.now() / 1000); teleGuard(); rideCam(dtReal || 0.016); pipeCam(dtReal || 0.016); chase.update(ip, input.yaw, input.pitch, dtReal || 0.016); rideJuice(dtReal || 0.016); braceTick();
   // the menu camera: lower and almost level, so the horizon sits about 47% down and the dunes, the mesa and the gate beam show behind the panels, while Kael stays where he was on screen
   if (MODE === 'start' && game.p && !(game.p.ride && game.p.ride.on)) { game.p.ride = Object.assign(makeRide(), { on: true, heading: game.p.face || 0, speed: 0 }); game.p.grounded = true; }       // the menu: the duelist stands on the hovering card (the ride pose's idle sway), never on foot
   if (MODE === 'start' && !(window.__ds && window.__ds.camHold)) { const tc = performance.now() / 1000, ac = (menuLandmark() ? Math.atan2(game.map.spawn.x - menuLandmark().x, game.map.spawn.z - menuLandmark().z) : 0.7) + Math.sin(tc * 0.08) * 0.5, pc = game.p; camera.position.set(pc.x + Math.sin(ac) * 7.2, pc.y + 1.35 + Math.sin(tc * 0.3) * 0.12, pc.z + Math.cos(ac) * 7.2); const sh = innerWidth > innerHeight * 1.25 ? (document.body.dataset.cam === 'left' ? -3.4 : 0) : 0; camera.lookAt(pc.x - Math.cos(ac) * sh, camera.position.y + 0.42, pc.z + Math.sin(ac) * sh); }       // the Camp: a slow orbit around the duelist while a menu is up (view only)

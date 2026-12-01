@@ -40,10 +40,11 @@ function kitOf() {
     // a quarter pipe: one arc from y0 rising toward +ax (dir) to a 62 degree lip H higher; its run along the axis is fixed by H
     // (o.R with o.lip [cos, sin]: a transition of that radius up to a lip of that angle, so a mini ramp stops at 50 degrees and a vert ramp runs to 85; its height then follows from the two)
     quarter: (u0, v0, u1, v1, ax, dir, y0, H0, o) => { const lc = o && o.lip ? o.lip[0] : LIP_C, ls = o && o.lip ? o.lip[1] : LIP_S, Rr = o && o.R ? o.R : H0 / (1 - lc), H = Rr * (1 - lc), w = Rr * ls, lo = ax === 0 ? (dir > 0 ? u0 : u1 - w) : (dir > 0 ? v0 : v1 - w), ex = o && o.R, a0 = ax === 0 ? u0 : v0, a1 = ax === 0 ? u1 : v1, q0 = ex ? (dir > 0 ? a1 - w : a0) : lo, q1 = ex ? (dir > 0 ? a1 : a0 + w) : lo + w;       // (given a radius, the lip is the edge handed in, to the bit: two quarters back to back share their crest with no slot)
-      return ax === 0 ? R(T_QUARTER, q0, v0, q1, v1, { ax, dir, y0, H, R: Rr, w, mat: (o && o.mat) || MAT.stone, edge: (o && o.edge) || 0 }) : R(T_QUARTER, u0, q0, u1, q1, { ax, dir, y0, H, R: Rr, w, mat: (o && o.mat) || MAT.stone, edge: (o && o.edge) || 0 }); },
+      return ax === 0 ? R(T_QUARTER, q0, v0, q1, v1, { ax, dir, y0, H, R: Rr, w, mat: (o && o.mat) || MAT.stone, edge: (o && o.edge) || 0, arc: (o && o.arc) || 0, ext: (o && o.ext) || 0 }) : R(T_QUARTER, u0, q0, u1, q1, { ax, dir, y0, H, R: Rr, w, mat: (o && o.mat) || MAT.stone, edge: (o && o.edge) || 0, arc: (o && o.arc) || 0, ext: (o && o.ext) || 0 }); },
+    // (o.arc: the card rides this transition along its arc, at its own speed over the curve, so a lip at 90 degrees is climbed to the top and left straight up; o.ext: a straight vertical section of that many metres between the top of the arc and the coping, the deck behind it that much higher)
     // a pool: lobes [cu, cv, r] in a smooth union, its lip at y0, ds deep at the shallow point and dd at the deep point
-    pool: (C, y0, ds, dd, a, b, k, lip) => { let u0 = 1e9, v0 = 1e9, u1 = -1e9, v1 = -1e9; for (const c of C) { u0 = Math.min(u0, c[0] - c[2] - (c[3] || 0)); v0 = Math.min(v0, c[1] - c[2] - (c[4] || 0)); u1 = Math.max(u1, c[0] + c[2] + (c[3] || 0)); v1 = Math.max(v1, c[1] + c[2] + (c[4] || 0)); }
-      const du = b[0] - a[0], dv = b[1] - a[1]; return R(T_POOL, u0, v0, u1, v1, { C, y0, ds, dd, au: a[0], av: a[1], du, dv, il2: 1 / Math.max(1e-6, du * du + dv * dv), k: k || 3.5, lc: lip ? lip[0] : LIP_C, ls: lip ? lip[1] : LIP_S, mat: MAT.pool }); },       // (lip [cos, sin]: the angle its walls reach at the coping, 62 degrees when not given)
+    pool: (C, y0, ds, dd, a, b, k, lip, arc) => { let u0 = 1e9, v0 = 1e9, u1 = -1e9, v1 = -1e9; for (const c of C) { u0 = Math.min(u0, c[0] - c[2] - (c[3] || 0)); v0 = Math.min(v0, c[1] - c[2] - (c[4] || 0)); u1 = Math.max(u1, c[0] + c[2] + (c[3] || 0)); v1 = Math.max(v1, c[1] + c[2] + (c[4] || 0)); }
+      const du = b[0] - a[0], dv = b[1] - a[1]; return R(T_POOL, u0, v0, u1, v1, { C, y0, ds, dd, au: a[0], av: a[1], du, dv, il2: 1 / Math.max(1e-6, du * du + dv * dv), k: k || 3.5, lc: lip ? lip[0] : LIP_C, ls: lip ? lip[1] : LIP_S, arc: arc || 0, mat: MAT.pool }); },       // (lip [cos, sin]: the angle its walls reach at the coping, 62 degrees when not given; arc: its walls are ridden along their arcs, as a quarter's)
     // a channel (an aqueduct): along ax from a0 to a1, centred on c across, B from the middle to each lip, wall thick, D deep; F: [[a, floor], ...]; notch: a gap in one wall {s, a0, a1}
     chan: (ax, a0, a1, c, B, wall, D, F, notch) => { const Rr = D / (1 - LIP_C), w = Rr * LIP_S; return ax === 0 ? R(T_CHAN, a0, c - B - wall, a1, c + B + wall, { ax, a0, a1, c, B, wall, D, Ra: Rr, w, F, notch: notch || null, mat: MAT.chan, matTop: MAT.stone }) : R(T_CHAN, c - B - wall, a0, c + B + wall, a1, { ax, a0, a1, c, B, wall, D, Ra: Rr, w, F, notch: notch || null, mat: MAT.chan, matTop: MAT.stone }); },
     ledge: (u0, v0, u1, v1, y, mat) => R(T_LEDGE, u0, v0, u1, v1, { y, mat: mat || MAT.ledge }),
@@ -82,7 +83,7 @@ function kitH(p, u, v) {
 }
 
 // ---- one point of a place, in its own frame: the height over the deck and what it is
-const OUT = { h: 0, mat: 0, zone: 0, d: 0, w: 0, part: null, k: 0 };
+const OUT = { h: 0, mat: 0, zone: 0, d: 0, w: 0, part: null, k: 0, pools: 0 };
 export function evalLocal(P, u, v, mode) {
   let h = 0, mat = MAT.pave, zone = Z_DECK, d = 0, w = 0, part = null, k = 0, inPools = 0;
   const bi = Math.floor((u + P.A + 1) / 8), bj = Math.floor((v + P.B + 1) / 8);
@@ -111,7 +112,7 @@ export function evalLocal(P, u, v, mode) {
         case T_KIT: if (mode === MODE_SIM) { const y = kitH(p, u, v); if (y > h) { h = y; zone = Z_DECK; part = p; } } break;
       } } }
   if (inPools > 1 && zone === Z_LIP) zone = Z_WALL;       // a hip (the ridge where two pools cross) is ridden over like any wall: only a rim that meets the deck is a lip that throws the card back
-  OUT.h = h; OUT.mat = mat; OUT.zone = zone; OUT.d = d; OUT.w = w; OUT.part = part; OUT.k = k; return OUT;
+  OUT.h = h; OUT.mat = mat; OUT.zone = zone; OUT.d = d; OUT.w = w; OUT.part = part; OUT.k = k; OUT.pools = inPools; return OUT;
 }
 export const toLocal = (P, x, z) => { const dx = x - P.x, dz = z - P.z; return [dx * P.c + dz * P.s, -dx * P.s + dz * P.c]; };
 export const toWorld = (P, u, v) => [P.x + u * P.c - v * P.s, P.z + u * P.s + v * P.c];
@@ -133,7 +134,11 @@ export function placeSmoothAt(P, x, z) { const e = placeExact(P, x, z, MODE_SIM)
 export function placeSurface(P, x, z) {
   const dx = x - P.x, dz = z - P.z, u = dx * P.c + dz * P.s, v = -dx * P.s + dz * P.c, ou = (u < 0 ? -u : u) - P.A, ov = (v < 0 ? -v : v) - P.B;
   if (ou > 0 || ov > 0) { const eu = ou > 0 ? ou : 0, ev = ov > 0 ? ov : 0, e = sqrt(eu * eu + ev * ev); return e > 6 ? null : { P, kind: 'skirt', k: 1 - e / 6 }; }
-  const o = evalLocal(P, u, v, MODE_SIM); return { P, kind: KINDS[o.zone], k: 1, d: o.zone === Z_DECK ? -1 : o.d, n: 0, mat: o.mat };
+  const o = evalLocal(P, u, v, MODE_SIM), q = o.part, out = { P, kind: KINDS[o.zone], k: 1, d: o.zone === Z_DECK ? -1 : o.d, n: 0, mat: o.mat };
+  if (q && q.t === T_QUARTER && q.arc) { const t = (q.w - o.d) / q.R, du = q.ax === 0 ? q.dir : 0, dv = q.ax === 0 ? 0 : q.dir; out.arc = { R: q.R, cos: sqrt(t < 1 ? 1 - t * t : 0), ux: du * P.c - dv * P.s, uz: du * P.s + dv * P.c, top: P.hc + q.y0 + q.H + q.ext, vert: q.w > q.R * 0.985 }; }       // a transition ridden along its arc: the cosine of the wall's angle here, the way up it, the height of its coping, whether its lip is vertical
+  if (q && q.t === T_POOL && q.arc && o.zone !== Z_FLOOR && o.d < o.w) { const sd0 = o.d, ww = o.w, hip = o.pools > 1, Ra = ww / q.ls, t = (ww - sd0) / Ra, e = 0.3, gu = poolDepthAt(q, u + e, v) - poolDepthAt(q, u - e, v), gv = poolDepthAt(q, u, v + e) - poolDepthAt(q, u, v - e), gl = sqrt(gu * gu + gv * gv) || 1, du = -gu / gl, dv = -gv / gl;
+    out.arc = { R: Ra, cos: sqrt(t < 1 ? 1 - t * t : 0), ux: du * P.c - dv * P.s, uz: du * P.s + dv * P.c, top: P.hc + q.y0, vert: q.ls > 0.985, hip }; }       // a pool's wall ridden along its arc: the way up it is straight out from the pool (hip: the ridge where two pools cross is ridden over, it has no lip)
+  return out;
 }
 
 // ---- the pieces a place gives the sim and the view, in world metres: grind lips (coping), the vert lines of its transitions ('park' quarters), its other grind lines, its solid props
@@ -277,7 +282,7 @@ function rideScale(K, A, B) {
   const R = sizeRules(CRUISE), P = K.parts, hit = (q, u0, v0, u1, v1) => q.u0 < u1 - 0.01 && q.u1 > u0 + 0.01 && q.v0 < v1 - 0.01 && q.v1 > v0 + 0.01;
   P.forEach((p, i) => {
     if (p.t === T_BANK && !p.add && !p.ease && (p.y1 > p.y0 ? p.y1 - p.y0 : p.y0 - p.y1) >= 0.9) { p.ease = 2; return; }
-    if (p.t === T_QUARTER && p.w < R.transRun - 0.05) {
+    if (p.t === T_QUARTER && !p.arc && p.w < R.transRun - 0.05) {
       const want = R.transRun - p.w, out = p.dir > 0 ? -1 : 1, foot = p.ax === 0 ? (p.dir > 0 ? p.u0 : p.u1) : (p.dir > 0 ? p.v0 : p.v1), lim = (p.ax === 0 ? A : B) - 1; let e = want;
       if (out * (foot + out * e) > lim) e = lim - out * foot;       // the room's edge
       const box = len => { const a = foot + out * len, lo = a < foot ? a : foot, hi = a < foot ? foot : a; return p.ax === 0 ? [lo, p.v0, hi, p.v1] : [p.u0, lo, p.u1, hi]; };
@@ -309,6 +314,8 @@ export function rotToward(dx, dz) { let best = 0, bd = -1e9; for (let r = 0; r <
 
 // ---- sizes (owner, 1 Dec 2026: "the ramps are small and feel bad"). A piece is big enough when the card, at its own cruise speed, is ON it long enough to feel it: the rules are seconds at cruise turned
 // into metres, so they move with the feel table (src/data/feel.js), never with a guess. sizeRules(cruise) gives the minimums, placeSizes(P) measures every skate piece of a place, sizeFaults lists what is under.
+// a transition's kind by its geometry alone (never by its place's name): its lip at 70 degrees or steeper is vert (the card is locked to it over the lip), under 60 degrees a bank (never locked), between them a plain transition
+export const lipTag = lipCos => (lipCos <= 0.3421 ? 'vert' : lipCos > 0.5 ? 'bank' : 'transition');
 export const sizeRules = cruise => ({
   cruise,
   transRun: 0.4 * cruise,       // a transition (a quarter, a bowl or channel wall): 0.4 s on the curve, so 5.6 m of run at 14 m/s (a 62 degree lip 3.4 m up); under it the wall is a bump, hit and gone in a blink
@@ -329,14 +336,15 @@ function railRuns(rails) {
     out.push({ type: r.type, len, y }); }
   return out;
 }
+const arcAng = t => { let lo = 0, hi = 1.5707963267948966; for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (sinA(m) < t) lo = m; else hi = m; } return lo; };       // the angle whose sine is t (0 to 90 degrees)
 export function placeSizes(P) {
   const out = [], f1 = v => Math.round(v * 10) / 10;
   for (const p of P.parts) {
-    if (p.t === T_QUARTER) out.push({ kind: 'quarter', H: f1(p.H), R: f1(p.R), run: f1(p.w), lipCos: Math.round((p.R - p.H) / p.R * 1000) / 1000, wide: f1(p.ax === 0 ? p.v1 - p.v0 : p.u1 - p.u0) });
+    if (p.t === T_QUARTER) out.push({ kind: 'quarter', tag: lipTag((p.R - p.H) / p.R), H: f1(p.H), R: f1(p.R), run: f1(p.arc ? p.R * arcAng(p.w / p.R) : p.w) /* (ridden along its arc: the length of the curve) */, arc: p.arc, ext: p.ext, lipCos: Math.round((p.R - p.H) / p.R * 1000) / 1000, wide: f1(p.ax === 0 ? p.v1 - p.v0 : p.u1 - p.u0) });
     else if (p.t === T_BANK && !p.add) { const run = p.ax === 0 ? p.u1 - p.u0 : p.v1 - p.v0, H = p.y1 > p.y0 ? p.y1 - p.y0 : p.y0 - p.y1; out.push({ kind: 'bank', H: f1(H), run: f1(run), wide: f1(p.ax === 0 ? p.v1 - p.v0 : p.u1 - p.u0) }); }
     else if (p.t === T_MOUND) out.push({ kind: 'mound', H: p.H, run: Math.min(...p.runs.filter(r => r > 0)), top: [f1(p.cu1 - p.cu0), f1(p.cv1 - p.cv0)] });
     else if (p.t === T_POOL) { let rMax = 0; for (const C of p.C) { const r = C[2] + (C.length > 4 ? Math.min(C[3], C[4]) : 0); if (r > rMax) rMax = r; } const D = Math.max(p.ds, p.dd), runD = D * p.ls / (1 - p.lc), runS = Math.min(p.ds, p.dd) * p.ls / (1 - p.lc);
-      out.push({ kind: 'pool', depth: [Math.min(p.ds, p.dd), D], run: f1(runS), span: f1(Math.max(p.u1 - p.u0, p.v1 - p.v0)), floor: f1(2 * rMax - 2 * runD) }); }
+      out.push({ kind: 'pool', tag: lipTag(p.lc), arc: p.arc, depth: [Math.min(p.ds, p.dd), D], run: f1(runS), span: f1(Math.max(p.u1 - p.u0, p.v1 - p.v0)), floor: f1(2 * rMax - 2 * runD) }); }
     else if (p.t === T_CHAN) out.push({ kind: 'chan', depth: p.D, run: f1(p.w), len: f1(p.a1 - p.a0), floor: f1(2 * p.B - 2 * p.w) });
     else if (p.t === T_STAIRS) out.push({ kind: 'stairs', H: f1(p.y1 - p.y0), run: f1(p.ax === 0 ? p.u1 - p.u0 : p.v1 - p.v0), wide: f1(p.ax === 0 ? p.v1 - p.v0 : p.u1 - p.u0), n: p.n });
   }

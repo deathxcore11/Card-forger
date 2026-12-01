@@ -107,6 +107,8 @@ export function buildPlaceMesh(P, B) {
     case 'drum': { const col = pal.stone[0]; box(m.u - 1, m.v - 0.45, m.u + 1, m.v + 0.45, m.y - 0.1, m.y + 0.9, col, dim(col, 0.85)); box(m.u - 1, m.v - 0.32, m.u + 1, m.v + 0.32, m.y - 0.1, m.y + 0.95, col); break; }       // a fallen drum lying on its side
     case 'urn': { box(m.u - 0.3, m.v - 0.3, m.u + 0.3, m.v + 0.3, m.y, m.y + 0.2, pal.urnDk); box(m.u - 0.42, m.v - 0.42, m.u + 0.42, m.v + 0.42, m.y + 0.2, m.y + 1.0, pal.urn, pal.urnDk); box(m.u - 0.2, m.v - 0.2, m.u + 0.2, m.v + 0.2, m.y + 1.0, m.y + 1.35, pal.urn); box(m.u - 0.3, m.v - 0.3, m.u + 0.3, m.v + 0.3, m.y + 1.35, m.y + 1.5, pal.urnDk); break; }
     case 'edge': edge(m.a, m.b); break;
+    case 'cope': { const along = Math.abs(m.b[0] - m.a[0]) >= Math.abs(m.b[2] - m.a[2]), y = m.a[1], r = 0.13, q = 0.09, lo = along ? Math.min(m.a[0], m.b[0]) : Math.min(m.a[2], m.b[2]), hi = along ? Math.max(m.a[0], m.b[0]) : Math.max(m.a[2], m.b[2]), c = along ? m.a[2] : m.a[0], bx = (h, w, top, side) => (along ? box(lo, c - w, hi, c + w, y - h, y + h, top, side) : box(c - w, lo, c + w, hi, y - h, y + h, top, side));       // a ramp's coping: a round steel bar (three boxes that read round in blocks), its middle on the lip's edge, so it stands proud of the deck and of the wall
+      bx(q, r, pal.goldDk || pal.gold, pal.iron); bx(r, q, pal.gold, pal.goldDk || pal.iron); bx(0.115, 0.115, pal.gold, pal.goldDk || pal.iron); break; }
     case 'hand': hand(m); break;
     case 'palm': { const w = W(m.u, m.y, m.v); B.plain = was; palmClump(B, w[0], w[1], w[2], m.s || 1, false, Math.floor(w[0] * 131 + w[2] * 71)); B.plain = true; break; }
     case 'statue': statue(m.u, m.v, m.y, m.face); break;

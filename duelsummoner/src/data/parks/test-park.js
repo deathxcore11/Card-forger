@@ -12,7 +12,10 @@
 const r2 = v => Math.round(v * 100) / 100, D2R = Math.PI / 180;
 // a transition: radius R, the angle of its wall at the coping. Its height is R (1 - cos), its run R sin.
 const TR = (R, deg) => ({ R, lip: [Math.cos(deg * D2R), Math.sin(deg * D2R)], H: r2(R * (1 - Math.cos(deg * D2R))), w: r2(R * Math.sin(deg * D2R)), deg });
-const VERT = TR(7.5, 85), HALF = TR(6.5, 78), MINI = TR(8, 48), BOWL = [Math.cos(72 * D2R), Math.sin(72 * D2R)];       // the vert ramp (6.85 m high), the half pipe (5.15 m), the mini ramp and spine (2.65 m, no vert); the bowl's walls reach 72 degrees
+export const RIDER = 2.4;       // the rider from the soles to the top of the hat, in metres (measured on the ride model in the page)
+// a ramp by proportion: so many riders high, its arc to an angle, so much straight vertical wall over the arc (ext), its flat a multiple of its height
+const PR = (riders, deg, ext, flatK) => { const H = r2(riders * RIDER), R = r2((H - ext) / (1 - Math.cos(deg * D2R))); return { R, lip: deg === 90 ? [0, 1] : [Math.cos(deg * D2R), Math.sin(deg * D2R)], H, w: deg === 90 ? R : r2(R * Math.sin(deg * D2R)), deg, ext, arc: 1, flat: r2(flatK * H), riders }; };
+const MINI = PR(1.5, 70, 0, 1.4), HALF = PR(2.5, 88, 0, 1.1), VERT = PR(3.125, 90, 0.6, 1), BIG = Object.assign(TR(6.5, 78), { arc: 1, ext: 0 }), BOWL = [Math.cos(85 * D2R), Math.sin(85 * D2R)];       // the bowl's walls are the half pipe's: one arc to 85 degrees, 1.75 to 2.3 riders deep, ridden along the arc
 const ops = [], mesh = [];
 const op = (...a) => ops.push(a);
 const cope = (u0, v0, u1, v1, y) => { op('rail', [u0, y, v0], [u1, y, v1], 'coping'); mesh.push({ k: 'edge', a: [u0, y, v0], b: [u1, y, v1] }); };       // a lip's coping: a grind line with its gold edge
@@ -26,23 +29,32 @@ op('mound', -18, -92, 18, -78, 0, 5, [26, 26, 12, 24]);
 op('mound', -9, -30, 9, -16, 0, 2.4, [12, 12, 12, 12]);
 bar([5, 0.9, -42], [5, 3.3, -30], 0, 2.4); bar([5, 3.3, -30], [5, 3.3, -16], 2.4, 2.4); bar([5, 3.3, -16], [5, 0.9, -4], 2.4, 0);
 op('flat', -44, 8, 60, 88, 0, 1);       // the bowl's deck
-op('pool', [[-14, 58, 22], [10, 50, 19]], 0, 4.2, 5.6, [22, 46], [-18, 60], 4, BOWL);       // the bowl: a kidney 65 m long, 4.2 m at its shallow east end, 5.6 m at its deep west end
-op('pool', [[36, 30, 18]], 0, 4.2, 4.2, [36, 30], [36.1, 30], 3.5, BOWL);       // the round shallow bowl, crossing the kidney at a hip
-// ---- the west lane, three real ramps in a row, each: flat bottom, one arc of constant radius, coping, a level deck behind it, open ends. North to south:
-// the vert ramp (radius 7.5 m to 85 degrees, 6.85 m high, 15 m of flat bottom), the half pipe (radius 6.5 m to 78 degrees, 5.15 m high, 13 m of flat), the mini ramp with a spine in its middle (radius 8 m to 48 degrees, 2.65 m high)
+op('pool', [[-14, 58, 22], [10, 50, 19]], 0, 4.2, 5.6, [22, 46], [-18, 60], 4, BOWL, 1);       // the bowl: a kidney 65 m long, 4.2 m at its shallow east end, 5.6 m at its deep west end
+op('pool', [[36, 30, 18]], 0, 4.2, 4.2, [36, 30], [36.1, 30], 3.5, BOWL, 1);       // the round shallow bowl, crossing the kidney at a hip
+// ---- the west lane: four ramps in a row, each a flat bottom, one arc of constant radius each side, a round coping proud of the lip, a level deck behind it and open ends. Their proportions are those of
+// built ramps, sized in rider heights (RIDER, 2.4 m from the soles to the top of the hat) and not in metres off a plan. South to north:
+//   the mini ramp with a spine in its middle: 1.5 riders high (3.6 m), its arc to 70 degrees (radius 5.47 m), its flat 1.4 heights (5.04 m)
+//   the half pipe: 2.5 riders high (6 m), its arc to 88 degrees (radius 6.22 m), its flat 1.1 heights (6.6 m)
+//   the vert ramp: 3.1 riders high (7.5 m): an arc of 6.9 m to 90 degrees and 0.6 m of straight vertical wall over it, its flat 1 height (7.5 m)
+//   the big half pipe (the long one kept to ride against the others: radius 6.5 m to 78 degrees, 5.15 m high, 13 m of flat)
+// The three new ones are ridden along their arcs (arc: 1): the card keeps its speed over the curve, so a wall is climbed in the time its arc takes (0.48, 0.68 and 0.77 s at cruise) and the lip lets it go straight up.
 op('flat', -116, -70, -68, 101, 0, 6);       // (the lane is tiled like the bowl: pale flat bottoms and transitions with the teal band under each coping, so a ramp reads against the sand)
+const W0 = -107, W1 = -77, DECK = 4;       // the new ramps are 30 m wide: wider than they are long between the copings, as a built half pipe is
+const quarter = (T, u0, v0, u1, v1, dir) => op('quarter', u0, v0, u1, v1, 1, dir, 0, 0, T.arc ? { R: T.R, lip: T.lip, mat: 6, edge: 0.75, arc: 1, ext: T.ext } : { R: T.R, lip: T.lip, mat: 6, edge: 0.75 });
+const lipBar = (T, u0, u1, v) => { if (!T.arc) return cope(u0 + 0.4, v, u1 - 0.4, v, T.H + 0.08); op('rail', [u0 + 0.3, T.H + 0.16, v], [u1 - 0.3, T.H + 0.16, v], 'coping'); mesh.push({ k: 'cope', a: [u0, T.H + 0.03, v], b: [u1, T.H + 0.03, v] }); };       // a new ramp's coping: a round bar standing 13 cm over the deck and as far out over the wall
 const ramp = (T, vTop, flat, deck, u0, u1) => {       // two facing quarters from vTop southward: deck, transition, flat, transition, deck. Returns the v of its south end
   const a = vTop - deck, b = a - T.w, c = b - flat, d = c - T.w;
-  op('flat', u0, a, u1, vTop, T.H, 2); op('quarter', u0, b, u1, a, 1, 1, 0, 0, { R: T.R, lip: T.lip, mat: 6, edge: 0.75 }); cope(u0 + 0.4, a, u1 - 0.4, a, T.H + 0.08);
-  op('quarter', u0, d, u1, c, 1, -1, 0, 0, { R: T.R, lip: T.lip, mat: 6, edge: 0.75 }); op('flat', u0, d - deck, u1, d, T.H, 2); cope(u0 + 0.4, d, u1 - 0.4, d, T.H + 0.08); return d - deck; };
-// the three share their decks: a rounded bank 6 m long steps each deck down to the next ramp's, so an air out of one rolls across and drops into the next (no slot between two back walls)
-const vertEnd = ramp(VERT, 101, 15, 6, -116, -68); op('bank', -116, vertEnd - 6, -68, vertEnd, 1, 1, HALF.H, VERT.H, { ease: 1, mat: 4 });
-const halfEnd = ramp(HALF, vertEnd - 6, 13, 6, -116, -68); op('bank', -116, halfEnd - 6, -68, halfEnd, 1, 1, MINI.H, HALF.H, { ease: 1, mat: 4 });
-{ const top = halfEnd - 6, T = MINI, deck = 5, a = top - deck, b = a - T.w, sp = b - 14 - T.w, c = sp - T.w - 14, d = c - T.w;       // the mini ramp: quarter, 14 m of flat, the spine (two transitions back to back, one coping), 14 m of flat, quarter
-  op('flat', -116, a, -68, top, T.H, 2); op('quarter', -116, b, -68, a, 1, 1, 0, 0, { R: T.R, lip: T.lip, mat: 6, edge: 0.75 }); cope(-115.6, a, -68.4, a, T.H + 0.08);
-  op('quarter', -110, sp, -74, sp + T.w, 1, -1, 0, 0, { R: T.R, lip: T.lip, mat: 6, edge: 0.75 }); op('quarter', -110, sp - T.w, -74, sp, 1, 1, 0, 0, { R: T.R, lip: T.lip, mat: 6, edge: 0.75 }); cope(-109.6, sp, -74.4, sp, T.H + 0.08);
-  op('quarter', -116, d, -68, c, 1, -1, 0, 0, { R: T.R, lip: T.lip, mat: 6, edge: 0.75 }); op('flat', -116, d - deck, -68, d, T.H, 2); cope(-115.6, d, -68.4, d, T.H + 0.08);
-  op('bank', -116, d - deck - 7, -68, d - deck, 1, 1, 0, T.H, { ease: 1, mat: 4 }); }       // a bank up the back of the mini ramp's south deck: from the start side the lane is rolled into over its deck, not met as a wall
+  op('flat', u0, a, u1, vTop, T.H, 2); quarter(T, u0, b, u1, a, 1); lipBar(T, u0, u1, a);
+  quarter(T, u0, d, u1, c, -1); op('flat', u0, d - deck, u1, d, T.H, 2); lipBar(T, u0, u1, d); return r2(d - deck); };
+// the decks are joined: a rounded bank 6 m long steps each deck to the next ramp's, so an air out of one rolls across and drops into the next (no slot between two back walls)
+const bigEnd = ramp(BIG, 101, 13, 6, -116, -68); op('bank', W0, bigEnd - 6, W1, bigEnd, 1, 1, VERT.H, BIG.H, { ease: 1, mat: 4 });
+const vertEnd = ramp(VERT, r2(bigEnd - 6), VERT.flat, DECK, W0, W1); op('bank', W0, vertEnd - 6, W1, vertEnd, 1, 1, HALF.H, VERT.H, { ease: 1, mat: 4 });
+const halfEnd = ramp(HALF, r2(vertEnd - 6), HALF.flat, DECK, W0, W1); op('bank', W0, halfEnd - 6, W1, halfEnd, 1, 1, MINI.H, HALF.H, { ease: 1, mat: 4 });
+{ const top = r2(halfEnd - 6), T = MINI, deck = DECK, a = top - deck, b = a - T.w, sp = r2(b - T.flat - T.w), c = sp - T.w - T.flat, d = c - T.w, S0 = W0 + 5, S1 = W1 - 5;       // the mini ramp: quarter, flat, the spine (two transitions back to back, one coping), flat, quarter
+  op('flat', W0, a, W1, top, T.H, 2); quarter(T, W0, b, W1, a, 1); lipBar(T, W0, W1, a);
+  quarter(T, S0, sp, S1, sp + T.w, -1); quarter(T, S0, sp - T.w, S1, sp, 1); lipBar(T, S0, S1, sp);
+  quarter(T, W0, d, W1, c, -1); op('flat', W0, d - deck, W1, d, T.H, 2); lipBar(T, W0, W1, d);
+  op('bank', W0, d - deck - 7, W1, d - deck, 1, 1, 0, T.H, { ease: 1, mat: 4 }); }       // a bank up the back of the mini ramp's south deck: from the start side the lane is rolled into over its deck, not met as a wall
 // ---- the east lane, ridden north to south: the terrace (a bank up its west side), the stairs with their down rail, the manual pad, the long ledge, the flat rail, the bank to ledge, the curved rail home
 op('mound', 74, 58, 114, 96, 0, 3.6, [18, 0, 18, 0], { ease: 2 });       // (banked on its west and south sides: no sheer face toward the bowl)
 op('stairSet', 1, 1, 40, 58, 78, 92, 0, 3.6, 12, [85], true);       // 12 steps, 3.6 m down over 18 m: a gap to clear at speed, a 18 m rail to grind
@@ -59,5 +71,5 @@ export default {
   id: 'test-park', name: 'The Test Park', map: 'test', A, B, ops, mesh,
   gates: [{ side: '-v', u: 0, v: -92, w: 16 },       /* (the drop point: on the start deck) */ { side: '+v', u: 0, v: B, w: 16 }, { side: '-u', u: -A, v: 0, w: 16 }, { side: '+u', u: A, v: 0, w: 16 }],
   lines: [{ name: 'The Middle', text: 'Roll in, over the pyramid or along its rail, drop into the bowl, carve it over the hip, air out' }, { name: 'The Loop', text: 'Up the terrace, down the stairs or their rail, manual the pad, the long ledge, the flat rail, round the curved rail and up the bank home' }],
-  sizes: { VERT, HALF, MINI }
+  sizes: { VERT, HALF, MINI, BIG, RIDER }
 };
