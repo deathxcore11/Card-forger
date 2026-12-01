@@ -169,11 +169,12 @@ const tabsRow = (ui, names, on, style) => `<div class="tabs" style="${style}" da
 function mapBlock(S) { const pins = [['#ff8a4c', 30, 34], ['#5ef2ff', 62, 28], ['#e9c46a', 72, 58], ['#ff5fae', 40, 18], ['#9ff2c8', 48, 62]];
   return `<section class="cb map"><div class="mmap"><div class="ring"></div><div class="grid"></div>${pins.map(([c, x, y]) => `<span class="pin" style="--lc:${c};left:${x}%;top:${y}%"></span>`).join('')}<span class="me" style="left:52%;top:50%"></span>
    <div class="cap abs" style="left:3q;top:2.4q">${D().maps[mapIx(S.map)].name} · ${TIMES[S.act || 0]}</div><div class="num abs cy" style="left:3q;bottom:2.4q;font-size:2q">◆ <span data-t="lead">${esc(S.lead)}</span></div></div></section>`; }
+const moreZones = (n, what) => n >= 4 ? '' : `<div class="brow mut" data-more><span class="num gold" style="width:2.6q;font-size:1.7q;flex:none">+</span><span>${4 - n} more ${what}${4 - n > 1 ? 's' : ''} · bought in the Deck Box</span></div>`;       /* the game's own line (not the kit's): a save with fewer than four zones says where the rest come from */
 function buildBlock(S, ui) { const z = zones(S);
   const mz = monsterZones(S), sz = spellZones(S);
   return cb('Summon zones · ' + z.filter(Boolean).length + ' of ' + mz, z.slice(0, mz).map((h, i) => { const n = `<span class="num gold" style="width:2.6q;font-size:1.7q;flex:none">${ZN[i]}</span>`; if (!h) return `<div class="brow mut">${n}<span>Open zone</span></div>`;
-      return `<div class="brow">${n}${ui.img(hArt(h), '')}<span class="bn"><span>${esc(h.n)}${h.fus ? ' <span class="vi">· Fusion</span>' : h.main ? ' <span class="mut">· main</span>' : ''}</span><small>${RN[h.r || 'c']} roll · ${h.lv >= 10 ? 'ready to fuse' : h.lv >= 8 ? 'last form' : h.lv >= 5 ? 'second form' : 'first form'}</small></span><span class="num ${h.lv >= 10 ? 'gold' : ''}">L${h.lv}</span></div>`; }).join('')) +
-  cb('Spell Zones · ' + spells(S).filter(Boolean).length + ' of ' + sz, Array.from({ length: sz }, (_, i) => spellRow(S, ui, i)).join('')) +
+      return `<div class="brow">${n}${ui.img(hArt(h), '')}<span class="bn"><span>${esc(h.n)}${h.fus ? ' <span class="vi">· Fusion</span>' : h.main ? ' <span class="mut">· main</span>' : ''}</span><small>${RN[h.r || 'c']} roll · ${h.lv >= 10 ? 'ready to fuse' : h.lv >= 8 ? 'last form' : h.lv >= 5 ? 'second form' : 'first form'}</small></span><span class="num ${h.lv >= 10 ? 'gold' : ''}">L${h.lv}</span></div>`; }).join('') + moreZones(mz, 'Monster Zone')) +
+  cb('Spell Zones · ' + spells(S).filter(Boolean).length + ' of ' + sz, Array.from({ length: sz }, (_, i) => spellRow(S, ui, i)).join('') + moreZones(sz, 'Spell Zone')) +
   cb('Items ' + S.items.length + ' of 6', `<div style="display:flex;gap:1q;flex-wrap:wrap">${S.items.map(id => ui.img(id, 'width:6.4q;height:6.4q;background:#1b1229')).join('')}</div>`); }
 
 /* ====================================================================== HOME */
@@ -324,14 +325,14 @@ ledger('stakes', 'Stakes', 'More enemies, and more of everything they drop', S =
 
 /* Options: the three tabs and rows Randall approved (UI-09). Every row is one the game reads. */
 const OPT = [
-  ['Controls', [['camSpeed', 'Camera speed', 'slider', 'How fast the camera turns, for the input you are using now.'], ['invert', 'Invert camera', ['Off', 'On'], 'Flips up and down on the camera.'], ['follow', 'Camera follow', ['Off', 'Smooth', 'Tight'], 'How closely the camera swings behind the card.'], ['vibe', 'Vibration', ['Off', 'On'], 'Controller rumble. Pads only.'], ['icons', 'Button icons', ['Automatic', 'Letters', 'Shapes', 'Positions'], 'Which marks the prompts show. Automatic follows the pad in your hand.'], ['assist', 'Riding assist', ['Off', 'On'], 'Touch only: the card steers a little toward rails and ramps.']]],
+  ['Controls', [['camSpeed', 'Camera speed', 'slider', 'How fast the camera turns, for the input you are using now.'], ['invert', 'Invert camera', ['Off', 'On'], 'Flips up and down on the camera.'], ['follow', 'Camera follow', ['Off', 'Smooth', 'Tight'], 'How closely the camera swings behind the card.'], ['vibe', 'Vibration', ['Off', 'On'], 'Controller rumble. Pads only.'], ['icons', 'Button icons', ['Automatic', 'Letters', 'Shapes', 'Positions'], 'Which marks the prompts show. Automatic follows the pad in your hand.'], ['assist', 'Riding assist', ['Off', 'On'], 'Touch only: the card steers a little toward rails and ramps.'], ['tHand', 'Touch hand', ['Right', 'Left'], 'Touch only: which thumb holds the buttons. Left swaps the two sides.'], ['tSize', 'Touch buttons', ['Small', 'Medium', 'Large'], 'Touch only: how big the buttons are.'], ['tStick', 'Touch stick', ['Floating', 'Fixed'], 'Touch only: floating puts the stick where your thumb lands. Fixed keeps it in the corner.']]],
   ['Sound', [['vMaster', 'Master', 'slider', 'Everything.'], ['vMusic', 'Music', 'slider', 'The band.'], ['vFx', 'Effects', 'slider', 'Battle, riding, the world and rewards together.'], ['vMenu', 'Menus', 'slider', 'Clicks, cards and the mouth.']]],
   ['Visual', [['gfx', 'Graphics', ['Low', 'Medium', 'High'], 'How much the world draws.'], ['fps', 'Frame rate', ['30', '60', '120'], '120 where the screen allows it.'], ['fov', 'Field of view', 'slider', 'How wide the camera sees.'], ['shake', 'Screen shake', ['Off', 'Low', 'Full'], 'How hard big hits move the camera.'], ['dmg', 'Damage numbers', ['Off', 'On'], 'The numbers over enemies.'], ['marker', 'Player marker', ['Off', 'On'], 'A ring under your card in a crowd.'], ['reduce', 'Reduce motion', ['Off', 'On'], 'Calms pulses, flashes and screen changes.']]]
 ];
 DSUI.define('options', { name: 'Options', group: 'Home', kind: 'menu', sky: skyMenu,
   stage(S, ui) { return `${head('', 'Options')}${tabsRow(ui, OPT.map(o => o[0]), S.oTab || 0, 'left:6q;top:15q')}
     <div class="rq" style="left:6q;top:23q;width:104q;bottom:11q"></div><div class="abs" data-part="rows" style="left:8q;top:25q;width:100q"></div>
-    <div class="rq" style="left:112q;right:6q;top:19q;bottom:12q" data-in></div><div class="abs" style="left:116q;right:9q;top:23q" data-in><div class="cap" style="margin-bottom:1.6q">On the card</div>${[['A', 'Ollie (hold to load the pop)'], ['X', 'Flip'], ['B', 'Grab'], ['Y', 'Action when something answers, or Grind'], ['LB', 'Spin left'], ['RB', 'Spin right'], ['LT', 'Revert and manual'], ['RT', 'Boost'], ['MENU', 'Pause'], ['VIEW', 'Map and build']].map(([b, t]) => `<div style="margin-bottom:1.3q;font-size:2.2q">${ui.g(b)}${t}</div>`).join('')}</div>
+    <div class="rq" style="left:112q;right:6q;top:19q;bottom:12q" data-in></div><div class="abs" style="left:116q;right:9q;top:23q" data-in><div class="cap" style="margin-bottom:1.6q">${ui.pad === 'touch' ? 'On the card · touch' : 'On the card'}</div>${ui.pad === 'touch' ? [['Left thumb', 'Steer, anywhere on the left. Sideways in the air spins.'], ['Right thumb', 'Drag the empty right side to look around.'], ['OLLIE', 'Hold to load the pop.'], ['FLIP', 'Flips the card.'], ['GRAB', 'Grab. Down and grab in the air is the Slam Drop.'], ['GRIND', 'Reads USE when something near answers it.'], ['BOOST', 'Spends the charge.'], ['SPECIAL', 'Shows only when it is ready.'], ['Tap a card', 'Peek at a summon or Spell in a run.']].map(([b, t]) => `<div style="margin-bottom:1.3q;font-size:2.2q"><span class="gold num" style="display:inline-block;min-width:13q;font-size:1.8q;letter-spacing:.08em">${b}</span>${t}</div>`).join('') : [['A', 'Ollie (hold to load the pop)'], ['X', 'Flip'], ['B', 'Grab'], ['Y', 'Action when something answers, or Grind'], ['LB', 'Spin left'], ['RB', 'Spin right'], ['LT', 'Revert and manual'], ['RT', 'Boost'], ['MENU', 'Pause'], ['VIEW', 'Map and build']].map(([b, t]) => `<div style="margin-bottom:1.3q;font-size:2.2q">${ui.g(b)}${t}</div>`).join('')}</div>
     ${foot(ui, [ui.P('Y', 'Reset tab'), ui.P('B', 'Back')], true)}`; },
   parts: { rows(S) { const rows = OPT[S.oTab || 0][1]; return rows.map(([k, n, kind], i) => { const v = S.opt[k];
       return `<div class="row" data-f ${i === 0 ? 'data-first' : ''} data-id="o${k}" data-adj="${k}" data-set="${J({ oSel: i })}" data-act="step:${k}"><span>${n}</span>${kind === 'slider' ? `<span class="sl"><i><b style="width:${v}%"></b></i>${v}</span>` : `<span class="ch">${kind[v]}</span>`}</div>`; }).join(''); } },
@@ -474,7 +475,7 @@ const WORD = 'FIFTH', WORD_LINE = 'Four came. The plot is still open.';
 const HUDPARTS = {
   hand(S, ui) { const p = fusePair(S); return Array.from({ length: monsterZones(S) }, (_, i) => zoneHTML(S, ui, i)).join('') + (p ? `<div class="zlink" style="left:${ZX(p[0]) + 6}q;width:${ZX(p[1]) - ZX(p[0])}q"><b>Fuse</b></div>` : ''); },
   spells(S, ui) { return Array.from({ length: spellZones(S) }, (_, i) => spellHTML(S, ui, i)).join(''); },
-  items(S, ui) { return S.items.map(id => ui.img(id, 'width:5.2q;height:5.2q;background:rgba(20,13,32,.75);border-radius:.6q')).join(''); } };
+  items(S, ui) { return S.items.map((id, i) => `<span data-item="${i}" style="display:block">${ui.img(id, 'width:5.2q;height:5.2q;background:rgba(20,13,32,.75);border-radius:.6q')}</span>`).join(''); } };
 function hudEdge(S, ui, mini, noKit) {
   const bells = [0, 1, 2, 3].map(i => `<b class="bell" data-on="toll${i}"></b>`).join('') + '<b class="bell fifth" title="the silent fifth"></b>';
   const comp = [['#ff8a4c', 30], ['#5ef2ff', 48], ['#e9c46a', 63], ['#ff5fae', 80], ['#9ff2c8', 20]].map(([c, x]) => `<b style="position:absolute;left:${x}%;top:.5q;width:1.5q;height:1.5q;transform:rotate(45deg);background:${c};box-shadow:0 0 .8q ${c}"></b>`).join('');
@@ -505,11 +506,11 @@ function hudStage(S, ui, bare) { const d = duelist(S.duelist);
     <div class="abs sh combo plate" data-on="comboOff:off" style="left:50%;bottom:6q;padding:1q 6q;transform:translateX(-50%);text-align:center"><div class="cap ro" style="font-size:1.6q" data-t="comboTricks">${esc(S.comboTricks)}</div><div class="num chroma" style="font-size:4.2q"><span data-t="comboScore">${S.comboScore}</span> <span class="cy">×<span data-t="comboMult">${S.comboMult}</span></span></div></div>`; }
 DSUI.define('hud', { name: 'In-run HUD', group: 'The run', kind: 'world', world: () => 'court', sky: skyNow, star: true, parts: HUDPARTS,
   warm: S => [DSUI.screens.meet.mouth(S)],
-  edge: (S, ui) => hudEdge(S, ui, false), stage: (S, ui) => hudStage(S, ui),
+  edge: (S, ui) => hudEdge(S, ui, false) + DSUI.touchHTML(S, ui), stage: (S, ui) => hudStage(S, ui),
   comp: (S, ui) => mapBlock(S) + buildBlock(S, ui),
   keys: { MENU(ui) { ui.show('pause'); }, Y(ui) { ui.show('chest'); }, X(ui) { DSUI.levelUp(ui); } }, back(ui) { ui.show('pause'); },
   /* a run starts with the main creature in zone I (LOAD-06): it is summoned in as the stage opens */
-  enter(ui) { const S = ui.state; if (S._fresh) { S._fresh = false; ui.after(520, () => DSUI.life.summon(ui, null, 0)); } } });
+  enter(ui) { const S = ui.state; DSUI.touchBind(ui); if (S._fresh) { S._fresh = false; ui.after(520, () => DSUI.life.summon(ui, null, 0)); } } });
 
 /* ---------- the climb: how every reward opens. It starts at the lowest rarity and steps up to its own, one beat a step,
    and every step is louder: more light, more rays, more blocks, more shake, a higher note (sfx 'rarity', arg = the step).
@@ -853,7 +854,7 @@ DSUI.define('moments', { name: 'Every pop in a run', group: 'The run', kind: 'wo
   acts: { m(ui, id) { DSUI.moment(ui, id); } }, keys: { MENU(ui) { ui.show('pause'); } }, back(ui) { ui.show('hud', { push: false }); } });
 
 /* ====================================================================== demo state, and a small run so the HUD can be played with */
-DSUI.optDefaults = () => ({ camSpeed: 50, invert: 0, follow: 1, vibe: 1, icons: 0, assist: 1, vMaster: 70, vMusic: 70, vFx: 70, vMenu: 70, gfx: 2, fps: 2, fov: 50, shake: 2, dmg: 1, marker: 1, reduce: 0 });
+DSUI.optDefaults = () => ({ camSpeed: 50, invert: 0, follow: 1, vibe: 1, icons: 0, assist: 1, tHand: 0, tSize: 1, tStick: 0, vMaster: 70, vMusic: 70, vFx: 70, vMenu: 70, gfx: 2, fps: 2, fov: 50, shake: 2, dmg: 1, marker: 1, reduce: 0 });
 /* a run in the middle, for the kit: 'all' is deep into one, 'new' is a first run a few minutes in */
 DSUI.demoRun = save => (save === 'all'
   ? { hand: [{ n: 'Dust Lark', lv: 8, r: 'r', main: true }, { n: 'Ember Wyvern', lv: 10, r: 'e' }, { n: 'Cinder Hatchling', lv: 9, r: 'u' }, null], spells: [{ id: 'cd-pack-drill', lv: 7, tot: 67.2 }, { id: 'cd-swift-draw', lv: 3, tot: 20.4 }, { id: 'cd-widening-rite', lv: 12, tot: 108.8 }, null], items: ['it-tailwind-feather', 'it-overgrowth-seed', 'it-storm-jar', 'it-seventh-bell'] }
@@ -877,6 +878,7 @@ const AUTO = ['area', 'slevel', 'drop-c', 'spellup', 'letter', 'drop-r', 'stakes
 DSUI.demoTick = (ui, dt, beats) => { if (ui.cur !== 'hud' && ui.cur !== 'moments') return; const S = ui.state, auto = ui.cur === 'hud'; S._t = Math.max(0, (S._t || 501) - dt); S._c = (S._c || 0) + dt;
   const t = Math.ceil(S._t), p = { clock: Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0') };
   p.kills = S.kills + (Math.random() < dt * 6 ? 1 : 0); p.runGold = S.runGold + (Math.random() < dt * 1.5 ? 1 : 0);
+  p.boost = Math.min(1, (S.boost || 0) + dt * .1); p.specialOn = (S._c % 23) > 15;
   const ph = S._c % 11; p.comboOff = ph > 7 || !!S.grindOn; if (ph < 7) { p.comboTricks = TRICKS[Math.floor(S._c / 11) % TRICKS.length]; p.comboMult = 1 + Math.floor(ph / 1.6); p.comboScore = Math.round(ph * ph * 310 * p.comboMult / 4).toLocaleString('en-US'); }
   /* the demo's stand-in for the fight: each summon's attack bar fills, the card kicks, a number flies */
   const zz = zones(S); for (let i = 0; i < 4; i++) { const h = zz[i]; if (!h) { p['sc' + i] = 0; continue; }
@@ -891,4 +893,67 @@ DSUI.demoTick = (ui, dt, beats) => { if (ui.cur !== 'hud' && ui.cur !== 'moments
   if (auto) { p.xpPct = Math.min(100, S.xpPct + dt * 3.2); S._m = (S._m || 0) + dt; if (S._m > 5.2) { S._m = 0; S._mi = (S._mi || 0) + 1; ui.set(p); let a = AUTO[S._mi % AUTO.length]; for (let k = 0; k < AUTO.length && !momentOk(S, MOMENTS.find(x => x.id === a)); k++) { S._mi++; a = AUTO[S._mi % AUTO.length]; } DSUI.moment(ui, a); return; } }
   ui.set(p); if (auto && S.xpPct >= 100) DSUI.levelUp(ui); };
 { const o = DSUI.order; o.splice(o.indexOf('moments'), 1); o.splice(o.indexOf('hud') + 1, 0, 'moments'); o.splice(o.indexOf('chest'), 1); o.splice(o.indexOf('levelup'), 0, 'chest'); }
+/* ====================================================================== TOUCH CONTROLS (RIDE-20, PROPOSED)
+   For a phone, a Fold or a tablet with no controller: the layer lies over the run (the HUD) and shows only while ui.pad is 'touch', so a controller, a keyboard or a mouse
+   hides it at once. It sits in the HUD's edge layer, so it holds the real corners of the screen on a 20:9 phone and the whole lower half of a Fold.
+   Layout is the one decided in ch. 3: left thumb steers anywhere (a floating stick), right thumb drags to look, an Ollie button, Flip and Grab, one Action button
+   (GRIND, or USE when something answers it, RIDE-17) and Boost. Special lights up when it is ready. Tapping a summon or Spell card peeks at it.
+   What it tells the game, all through ui.on('touch', fn):   {k:'move', x, y, mag}  -1..1 each, 0 on release     {k:'look', dx, dy}  in q units, per move
+     {k:'btn', id, down}  id is ollie, flip, grab, action, boost, special, spinl, spinr or revert (every action a pad has, RIDE-20)     {k:'fuse', a, b}  the Fuse link was tapped     {k:'peek', kind, i, open}  a summon zone (z), Spell Zone (s) or item (i) was tapped
+   and the same live, to poll each frame: DSUI.touchState = {move:{x,y,mag}, down:{ollie,flip,grab,action,boost,special}}.
+   Settings (Options, Controls, touch only): S.opt.tHand 0 right / 1 left, tSize 0 small / 1 medium / 2 large, tStick 0 floating / 1 fixed. */
+const TB = [ /* id, label, mark, size in q, then the distance of its centre from the edge and the bottom in q: right-handed, and left-handed (raised over the summon cards, which stay bottom left) */
+  ['ollie', 'OLLIE', 'A', 13.4, 14, 29, 14, 41], ['flip', 'FLIP', 'X', 10.6, 31.5, 22.5, 31.5, 34.5], ['grab', 'GRAB', 'B', 10.6, 27, 43, 27, 55], ['action', 'GRIND', 'Y', 10.6, 9.6, 47.6, 9.6, 59.6], ['boost', 'BOOST', 'RT', 9.6, 6.6, 63.4, 26, 69],
+  ['spinl', '↺', 'LB', 7.4, 18, 62, 12.5, 72], ['spinr', '↻', 'RB', 7.4, 27, 66, 40, 69], ['revert', 'REV', 'LT', 7.4, 38.4, 44, 40.6, 52]];
+DSUI.touchState = { move: { x: 0, y: 0, mag: 0 }, down: { ollie: 0, flip: 0, grab: 0, action: 0, boost: 0, special: 0, spinl: 0, spinr: 0, revert: 0 } };
+const tcPref = S => ({ hand: (S.opt || {}).tHand | 0, size: ((S.opt || {}).tSize == null ? 1 : (S.opt || {}).tSize) | 0, stick: (S.opt || {}).tStick | 0 });
+function touchHTML(S, ui) { const pf = tcPref(S);
+  return `<div class="tc${pf.hand ? ' lefty' : ''} sz${pf.size}${pf.stick ? ' fixed' : ''}" data-tc>
+    <div class="tc-z mv" data-tz="move"></div><div class="tc-z lk" data-tz="look"></div>
+    <div class="tc-stick"><i class="tc-base"></i><i class="tc-knob"></i><span class="tc-hint">STEER</span></div>
+    <div class="tc-look cap">LOOK · DRAG</div>
+    ${TB.map(([id, lab, mk, sz, r, b, lr, lb]) => `<div class="tb ${id}" data-tb="${id}" style="--sz:${sz}q;--r:${r}q;--b:${b}q;--lr:${lr}q;--lb:${lb}q"><i class="tbr"></i><b class="tbl">${id === 'action' ? esc(S.tAct || lab) : lab}</b>${id === 'boost' ? '<em class="tbc"><u data-sx="boost"></u></em>' : ''}</div>`).join('')}
+    <div class="tb special" data-tb="special" style="--sz:8q;--r:6.6q;--b:76q;--lr:8q;--lb:80q" data-on="specialOn:on"><i class="tbr"></i><b class="tbl">SPECIAL</b></div>
+    <div class="tc-peek" data-peek></div></div>`; }
+DSUI.touchHTML = touchHTML;
+/* the card that a tap on a zone opens: it names the thing, says its level and its one line, and closes by itself */
+function peekHTML(S, ui, kind, i) {
+  if (kind === 'z') { const h = zones(S)[i]; if (!h) return i >= monsterZones(S) ? `<div class="cap">Zone ${ZN[i]} · locked</div><div class="pk-t">The Deck Box opens it.</div>` : `<div class="cap">Zone ${ZN[i]} · open</div><div class="pk-t">The next summon a level-up deals lands here.</div>`;
+    const s = summon(h.n) || {}; return `<div class="cap" style="color:${EL[hEl(h)] || '#fff'}">Zone ${ZN[i]} · ${esc(hEl(h))} · ${h.main ? 'main' : h.fus ? 'Fusion' : 'summon'}</div><div class="pk-n">${esc(h.n)} <span class="num gold">L${h.lv}</span></div><div class="pk-t">${esc(h.t || s.t || '')}</div><div class="pk-p">${Array.from({ length: 10 }, (_, k) => `<b class="${k < h.lv ? 'on' : ''}"></b>`).join('')}</div>`; }
+  if (kind === 'i') { const it = D().items.find(x => x.id === (S.items || [])[i]); return it ? `<div class="cap">Item</div><div class="pk-n">${esc(it.n)}</div><div class="pk-t">${esc(it.t || '')}</div>` : ''; }
+  const t = spells(S)[i]; if (!t) return `<div class="cap">Spell Zone ${ZN[i]} · ${i >= spellZones(S) ? 'locked' : 'open'}</div><div class="pk-t">${i >= spellZones(S) ? 'The Deck Box opens it.' : 'The next Spell a level-up deals lands here.'}</div>`;
+  const c = spellOf(t.id); return `<div class="cap">Spell Zone ${ZN[i]}</div><div class="pk-n">${esc(c.n)} <span class="num gold">L${t.lv}</span></div><div class="pk-t">${esc(spellStat(t.id))} ${spellAmt(t.id, spellTot(t))} for every summon.</div>`; }
+DSUI.touchBind = ui => { const root = ui.el.querySelector('[data-tc]'); if (!root || root._b) return; root._b = 1;
+  if (!ui.state.tAct) ui.state.tAct = 'GRIND';
+  const T = DSUI.touchState, S0 = () => ui.state, stk = root.querySelector('.tc-stick'), knob = root.querySelector('.tc-knob'), hint = root.querySelector('.tc-hint');
+  const R = () => ui.q || 8, ptr = {}; let peekT = 0;
+  const rel = (e) => { const b = root.getBoundingClientRect(); const x = e.clientX - b.left, y = e.clientY - b.top, flip = root.classList.contains('lefty'); return { x: flip ? b.width - x : x, y, b }; };
+  const setMove = (x, y) => { const m = Math.min(1, Math.hypot(x, y)); T.move.x = m ? x / Math.max(1, Math.hypot(x, y)) * m : 0; T.move.y = m ? y / Math.max(1, Math.hypot(x, y)) * m : 0; T.move.mag = m; ui.emit('touch', { k: 'move', x: T.move.x, y: T.move.y, mag: m }); };
+  const btn = (id, d) => { if (T.down[id] === (d ? 1 : 0)) return; if (id === 'boost' && d && S0().boost > .05) ui.after(0, () => ui.set({ boost: 0 })); T.down[id] = d ? 1 : 0; ui.emit('touch', { k: 'btn', id, down: !!d }); if (d) ui.emit('sfx', { name: 'tick' }); };
+  const closePeek = () => { const p = root.querySelector('.tc-peek'); p.classList.remove('on'); ui.emit('touch', { k: 'peek', open: false }); };
+  const openPeek = (kind, i, node) => { const p = root.querySelector('.tc-peek'), nb = node.getBoundingClientRect(), rb = root.getBoundingClientRect(); p.innerHTML = DSUI.Q(peekHTML(S0(), ui, kind, i)); p.style.left = Math.max(R() * 2, Math.min(rb.width - R() * 38, nb.left - rb.left - R() * 3)) + 'px'; p.style.bottom = (rb.bottom - nb.top + R() * 1.6) + 'px'; p.classList.add('on'); ui.emit('touch', { k: 'peek', kind, i, open: true }); ui.emit('sfx', { name: 'tick' }); clearTimeout(peekT); peekT = setTimeout(closePeek, 3200); };
+  ui.el.addEventListener('pointerdown', e => { if (ui.pad !== 'touch' || ui.cur !== 'hud') return; const tgt = e.target, tb = tgt.closest && tgt.closest('[data-tb]');
+    if (tb && root.contains(tb)) { const id = tb.dataset.tb; ptr[e.pointerId] = { t: 'b', id }; tb.classList.add('down'); btn(id, 1); try { tb.setPointerCapture(e.pointerId); } catch (x) {} e.preventDefault(); return; }
+    const z = tgt.closest && tgt.closest('[data-tz]'); if (!z || !root.contains(z)) return; e.preventDefault();
+    /* a card under the thumb: a quick tap opens it, a drag turns into the stick or the look, so the cards never steal the thumb that rides */
+    const under = (ui.el.getRootNode().elementsFromPoint ? ui.el.getRootNode().elementsFromPoint(e.clientX, e.clientY) : []).find(n => n.matches && n.matches('[data-zone],[data-spell],[data-item],.zlink'));
+    if (under) { ptr[e.pointerId] = { t: 'tap', node: under, x: e.clientX, y: e.clientY, at: performance.now(), z }; try { z.setPointerCapture(e.pointerId); } catch (x) {} return; }
+    closePeek(); startZ(e, z);
+    return;
+  });
+  const startZ = (e, z) => { const p0 = ptr[e.pointerId];
+    if (z.dataset.tz === 'move') { const r = rel(e), fixed = root.classList.contains('fixed'), a = fixed ? { x: R() * 24, y: r.b.height - R() * 41 } : { x: Math.max(R() * 12, Math.min(r.b.width * .5 - R() * 4, r.x)), y: Math.max(R() * 26, Math.min(r.b.height - R() * 14, r.y)) };
+      ptr[e.pointerId] = { t: 'm', ax: a.x, ay: a.y }; stk.style.setProperty('--sx', a.x + 'px'); stk.style.setProperty('--sy', a.y + 'px'); stk.classList.add('on'); knob.style.transform = ''; try { z.setPointerCapture(e.pointerId); } catch (x) {} if (fixed) { const dx = r.x - a.x, dy = r.y - a.y, m = Math.hypot(dx, dy) / (R() * 9); setMove(dx / (R() * 9), dy / (R() * 9)); knob.style.transform = `translate(${dx / Math.max(1, m)}px,${dy / Math.max(1, m)}px)`; } }
+    else { ptr[e.pointerId] = { t: 'l', x: e.clientX, y: e.clientY }; root.classList.add('looking'); try { z.setPointerCapture(e.pointerId); } catch (x) {} } };
+  ui.el.addEventListener('pointermove', e => { let p = ptr[e.pointerId]; if (!p) return;
+    if (p.t === 'tap') { if (Math.hypot(e.clientX - p.x, e.clientY - p.y) < R() * 1.6) return; const z = p.z; delete ptr[e.pointerId]; closePeek(); startZ({ pointerId: e.pointerId, clientX: p.x, clientY: p.y }, z); p = ptr[e.pointerId]; if (!p) return; }
+    if (p.t === 'm') { const r = rel(e), dx = r.x - p.ax, dy = r.y - p.ay, rad = R() * 9, m = Math.hypot(dx, dy), k = m > rad ? rad / m : 1; knob.style.transform = `translate(${dx * k}px,${dy * k}px)`; setMove(dx / rad, dy / rad); }
+    else if (p.t === 'l') { const flip = root.classList.contains('lefty') ? -1 : 1; ui.emit('touch', { k: 'look', dx: flip * (e.clientX - p.x) / R(), dy: (e.clientY - p.y) / R() }); p.x = e.clientX; p.y = e.clientY; } });
+  const up = e => { const p = ptr[e.pointerId]; if (!p) return; delete ptr[e.pointerId];
+    if (p.t === 'tap') { const zn = p.node; if (e.type === 'pointerup') { if (zn.classList.contains('zlink')) { const q = fusePair(S0()); if (q) { ui.emit('touch', { k: 'fuse', a: q[0], b: q[1] }); DSUI.life.fuse(ui, q[0], q[1]); } } else if (zn.dataset.zone != null) openPeek('z', +zn.dataset.zone, zn); else if (zn.dataset.item != null) openPeek('i', +zn.dataset.item, zn); else openPeek('s', +zn.dataset.spell, zn); } return; }
+    if (p.t === 'b') { btn(p.id, 0); const n = root.querySelector(`[data-tb="${p.id}"]`); if (n) n.classList.remove('down'); }
+    else if (p.t === 'm') { setMove(0, 0); stk.classList.remove('on'); knob.style.transform = ''; } else if (p.t === 'l') root.classList.remove('looking'); };
+  ui.el.addEventListener('pointerup', up); ui.el.addEventListener('pointercancel', up); };
+DSUI.touchUse = (ui, label) => { ui.state.tAct = label ? 'USE' : 'GRIND'; const t = ui.el.querySelector('.tb.action .tbl'); if (t) t.textContent = ui.state.tAct; const n = ui.el.querySelector('.tb.action'); if (n) n.classList.toggle('use', !!label); };
+
 })(typeof globalThis !== 'undefined' ? globalThis : window);

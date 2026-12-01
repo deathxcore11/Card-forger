@@ -160,6 +160,8 @@ function mount(el, opts) {
     const q = ui.role === 'companion' ? H / 77 : Math.min(W / 177.78, H / 100);
     el.style.setProperty('--q', q.toFixed(3) + 'px'); ui.q = q;
     const stack = ui.role !== 'companion' && H / q >= 128;
+    /* the panel under the stage on a Fold has a lot of room and was drawn at the stage's own small size: it reads at 1.5 times on a stacked screen */
+    el.style.setProperty('--qc', (q * (stack ? 1.5 : 1)).toFixed(3) + 'px');
     el.classList.toggle('fit-stack', stack); el.classList.toggle('fit-single', !stack); ui.stack_ = stack;
     D.comp.classList.toggle('drawer', ui.role !== 'companion' && !ui.companions.length && !(stack && kindOf() !== 'world'));
     el.classList.toggle('has-drawer', D.comp.classList.contains('drawer'));
@@ -275,8 +277,8 @@ function mount(el, opts) {
        The face shows only if its picture is ready; if not, the plain lids close and the picture is warm for next time. */
     const mid = o.mouth || (SCREENS[id].mouth ? SCREENS[id].mouth(ui.state, ui) : null), src = mid && opts.art ? ui.art(mid) : '', face = !!src && src.length > 200;
     D.maw.dataset.art = face ? mid : ''; if (face) D.maw.src = src; D.lids.classList.toggle('face', face);
-    D.lids.classList.remove('opening'); D.lids.classList.add('shut'); ui.emit('sfx', { name: 'mouth-shut', arg: mid || undefined });
-    setTimeout(() => { if (dead) return; go(); D.lids.classList.add('opening'); D.lids.classList.remove('shut'); ui.emit('sfx', { name: 'mouth-open', arg: mid || undefined }); }, face ? 640 : 210);
+    D.lids.classList.remove('opening'); D.lids.classList.add('shut'); ui.emit('sfx', { name: 'mouth-shut', arg: face ? mid : undefined });
+    setTimeout(() => { if (dead) return; go(); D.lids.classList.add('opening'); D.lids.classList.remove('shut'); ui.emit('sfx', { name: 'mouth-open', arg: face ? mid : undefined }); }, face ? 640 : 210);
     return ui; };
   ui.back = () => { const def = SCREENS[ui.cur]; if (D.comp.classList.contains('open')) { D.comp.classList.remove('open'); return; }
     if (def && typeof def.back === 'function') return def.back(ui);
