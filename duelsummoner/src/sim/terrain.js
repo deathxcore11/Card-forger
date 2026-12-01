@@ -9,7 +9,7 @@ export { primHeight, WALL };
 let HALF = 200, N = 400, grid, SLX, SLZ, PB, LO, HI, SL;
 function alloc(h) { HALF = h; N = h * 2; MAP.half = h; grid = new Float32Array(N * N); SLX = new Float32Array(N * N); SLZ = new Float32Array(N * N); PB = new Float32Array(N * N); LO = new Float32Array(N * N); HI = new Float32Array(N * N); SL = { x: SLX, z: SLZ, pb: PB, lo: LO, hi: HI }; }
 alloc(MAP.half);
-let currentKey = '', farGround = null;
+let currentKey = '', farGround = null, SKY = null;
 // The big streamed world: the heights live in a ring of 64 m chunks (16 x 16 of them, 1 m cells) filled from the generator on demand. A chunk that is not there is built the moment something asks for it, so every answer is the same whatever was loaded before.
 let ST = null, ring = null, rmask = null, tagX = null, tagZ = null, verOf = null, loadCount = 0; const RN = 1024, RM = 1023, tmpC = new Float32Array(64 * 64), tmpM = new Int32Array(64 * 64);
 function stLoad(ci, cj) {
@@ -29,6 +29,7 @@ export function streamTo(x, z, max, rad) {
 
 // Loads a map's primitives into the collision grid. The live terrain is one global: the sim checks mapKey() each tick and reloads if needed.
 export function loadMap(map) {
+  SKY = null;
   if (map.big) { ST = map; ring = new Float32Array(RN * RN); rmask = map.exactAt ? new Int32Array(RN * RN) : null; tagX = new Int32Array(256).fill(0x7fffffff); tagZ = new Int32Array(256).fill(0x7fffffff); verOf = new Int32Array(256); loadCount = 0; MAP.half = map.half || 420; farGround = null; currentKey = map.key; return; }
   ST = null; rmask = null;
   const want = map.half || 200; if (want !== HALF) alloc(want);
@@ -41,7 +42,11 @@ export const mapKey = () => currentKey;
 export function camGround(x, z) { const h = heightAt(x, z); return h >= 50 && farGround ? farGround(x, z) : h; }
 loadMap({ key: 'classic', prims: PRIMS });
 
+// the sky arena (sim/sky.js): while it is set, it is the only ground; the land below is never reached. Setting or clearing it marks every streamed chunk stale, so the flow field re-reads its tiles
+export function setSky(fn) { SKY = fn || null; if (tagX) { tagX.fill(0x7fffffff); tagZ.fill(0x7fffffff); } }
+export const skyOn = () => !!SKY;
 export function heightAt(x, z) {
+  if (SKY) return SKY(x, z);
   if (ST) { const i = Math.floor(x), j = Math.floor(z), ci = i >> 6, cj = j >> 6, s = ((cj & 15) << 4) | (ci & 15); if (tagX[s] !== ci || tagZ[s] !== cj) stLoad(ci, cj); const k = (j & RM) * RN + (i & RM); if (rmask && rmask[k]) { const e = ST.exactAt(rmask[k], x, z); if (e === e) return e; } return ring[k]; }       // a skate place's smooth ground (a pool wall, a quarter, a bank) at the exact point, so the card rides the wall the view draws
   const i = Math.floor(x + HALF), j = Math.floor(z + HALF);
   if (i < 0 || j < 0 || i >= N || j >= N) return WALL;

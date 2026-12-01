@@ -258,6 +258,8 @@ export function makePlace(kind, rn, o) {
   P.parts.forEach((p, idx) => { const i0 = Math.max(0, Math.floor((p.u0 + P.A + 1) / 8)), i1 = Math.min(P.nbu - 1, Math.floor((p.u1 + P.A + 1) / 8)), j0 = Math.max(0, Math.floor((p.v0 + P.B + 1) / 8)), j1 = Math.min(P.nbv - 1, Math.floor((p.v1 + P.B + 1) / 8)); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) P.bins[j * P.nbu + i].push(idx); });
   return P;
 }
+// a place from a spec that is not on any map's list (the sky arena, data/parks/desert-sky.js): the same pieces, laid by the caller
+export function makePlaceFrom(sp, o) { DATA[sp.id] = DATA[sp.id] || sp; PLACE_NAMES[sp.id] = sp.name || sp.id; return makePlace(sp.id, () => 0.5, o); }
 // lay a place: its middle on whole metres, a quarter turn, its deck level snapped to whole 6 cm blocks
 export function setPlace(P, x, z, rot, hc) { P.x = Math.round(x); P.z = Math.round(z); P.rot = rot & 3; P.c = R4[P.rot][0]; P.s = R4[P.rot][1]; P.yaw = P.rot * TAU / 4; P.hc = Math.round(hc / 0.06) * 0.06; return P; }
 // the quarter turn that points a place's open front (-v) most nearly toward (dx, dz)

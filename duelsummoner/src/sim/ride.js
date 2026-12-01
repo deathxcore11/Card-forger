@@ -45,7 +45,7 @@ export const FLOW = { need: [0, 1800, 4200, 7500, 12000], idle: 10, dmgPerStep: 
 
 export const makeRide = () => ({ on: false, heading: 0, speed: 0, crouch: 0, jumpWas: false, dashWas: false, useWas: false, flipT: 0, flipName: '', flipK: 0, grabbing: false, grabT: 0, grabName: '', spin: 0, airT: 0,
   grind: null, manual: false, bal: 0, bailT: 0, combo: newCombo(), lastLandVy: 0, revertT: 0, sparkT: 0, rvy: 0, specialReady: false });
-const newCombo = () => ({ pts: 0, names: {}, n: 0, list: [], seals: {} });
+export const newCombo = () => ({ pts: 0, names: {}, n: 0, list: [], seals: {} });
 export const comboValue = c => Math.round(c.pts * Math.max(1, Object.keys(c.names).length));
 export const lineMul = r => 1 + BOWL.chainStep * Math.min(BOWL.chainMax, Math.max(0, (r.chainUp || 0) - 1));
 const endLine = (g, r) => { if (r.chain > 0) g.event('lineend', r.chain); r.chain = 0; r.chainUp = 0; r.chainSig = ''; };

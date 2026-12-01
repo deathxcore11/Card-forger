@@ -2,6 +2,7 @@
 // Built per 256 m cell from the same seeded dressing and blocks the view draws (so what you see is what you can grind), cached for the run.
 import { cos, sin } from './dmath.js';
 import { cbrt } from '../gen/open/terrain.js';
+import { skyUp, skyRails } from './sky.js';
 const Q = 256, SPILL = 96;       // a park line can run past the edge of the cell that made it: look that far into the neighbours too
 function cellRails(m, qx, qz) {
   const out = [], D = m.dressCell(qx, qz), C = m.cell(qx, qz);
@@ -22,7 +23,7 @@ function cellRails(m, qx, qz) {
   out.seals = (D.seals || []).filter(q => q[3] !== -2); out.pipes = (D.pipes || []).slice();
   return out;
 }
-function cellOf(g, m, qx, qz) { const cache = g.railCache && g.railCache.key === m.key ? g.railCache : (g.railCache = { key: m.key, cells: new Map() }), k = (qx + 128) * 512 + (qz + 128); let L = cache.cells.get(k); if (!L) { L = cellRails(m, qx, qz); cache.cells.set(k, L); } return L; }
+function cellOf(g, m, qx, qz) { if (skyUp(g)) return skyRails(g, qx, qz); /* the sky arena: its own lines, none of the land */ const cache = g.railCache && g.railCache.key === m.key ? g.railCache : (g.railCache = { key: m.key, cells: new Map() }), k = (qx + 128) * 512 + (qz + 128); let L = cache.cells.get(k); if (!L) { L = cellRails(m, qx, qz); cache.cells.set(k, L); } return L; }
 // the seal stones [x, y, z, setId] within r of (x, z)
 export function sealsNear(g, x, z, r) {
   const m = g.map; if (!m || !m.big) return []; const out = [];

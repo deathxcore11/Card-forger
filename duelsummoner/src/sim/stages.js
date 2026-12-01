@@ -31,6 +31,7 @@ import { THEMES, kitOrder, GYM_KIT } from '../data/themes.js';
 import { MAP_SHAPES } from '../data/shapes/index.js';
 import { KINDS } from '../data/enemies.js';
 import { courtArm, courtTick } from './court-fight.js';
+import { skyFor, skyArm, skyTick } from './sky.js';
 
 const spot = { x: 0, y: 0, z: 0 };
 const clockText = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
@@ -89,6 +90,7 @@ export function updateStages(g, dt) {
   if (g.flow2 && g.ot2) ot2Tick(g, dt);       // flow v2: Overtime after the stage boss
   shadesTick(g, dt); surgeTick(g);
 
+  if (g.sky && skyTick(g, dt)) return;       // Hard: the last Mouth, the sky arena and the Last Hand (sim/sky.js)
   if (g.gateDown) { const sp = g.gateDown; g.gateDown = null; gateCleared(g, sp); return; }
   if (g.circle) { circleTick(g, dt); if (g.openFlow) spawner(g, dt, false, false); return; }       // the horde keeps rising while the gateway stands open
   if (g.altar) { altarTick(g); if (g.court) courtTick(g); return; }
@@ -188,7 +190,8 @@ function gateCleared(g, sp) {
   const k = g.pick; for (let i = 0; i < k.max; i++) if (k.alive[i]) { k.x[i] = p.x; k.y[i] = p.y; k.z[i] = p.z; }      // every crystal and coin is pulled to the duelist
   g.chests.push({ x: sp.x, y: sp.y, z: sp.z, open: false, kind: 'sealed' });
   const spot = goodSpot(g, sp, last ? sp.x : sp.x + 8, last ? sp.z + 6 : sp.z);
-  if (last) {
+  if (last && skyFor(g)) { skyArm(g, spot.x, spot.z); g.event('banner', S.gate.name + ' falls.'); }       // Hard: the great boss waits in the sky (RUN-27)
+  else if (last) {
     g.won = true; g.bossKilled = true; g.altar = { x: spot.x, z: spot.z, used: false }; courtArm(g, spot.x, spot.z);
     g.event('banner', S.gate.name + ' falls. VICTORY. The Final Altar rises.');
   } else {
@@ -249,14 +252,14 @@ export function finalChoice(g, i) {
 }
 
 // ---- Toll Shades ----
-function addShade(g, cap, twin) {
+export function addShade(g, cap, twin) {
   if (!twin && g.v2 && g.v2['sealed-hourglass']) addShade(g, cap + 1, true);       // Sealed Hourglass: the Toll Shades come in pairs
   const SH = RUNSPEC.shades; if (g.shades.length >= cap) return;
   const a = g.rsp() * 6.283185307179586, d = SH.spawnMin + g.rsp() * (SH.spawnMax - SH.spawnMin), p = g.p, x = p.x + cos(a) * d, z = p.z + sin(a) * d;
   g.shades.push({ x, y: p.y, z, px: x, py: p.y, pz: z, face: 0, cd: 1.0, born: g.t });                  // a short grace so the rise can be seen
   g.emit('shade', x, z);
 }
-function startShades(g) {
+export function startShades(g) {
   const SH = RUNSPEC.shades; g.shadeOn = true; g.shadeAge = 0; g.shadeNextAdd = SH.addEverySeconds;
   for (let k = 0; k < SH.start; k++) addShade(g, SH.max);
   g.event('banner', 'The Toll Shades rise. Nothing can hurt them. Run.'); g.emit('shades', g.stage + 1);
@@ -466,6 +469,7 @@ function startHunt(g) {
 function bossFell2(g, sp, last) {
   const S = g.stageSpec;
   g.ot2 = { t: 0, shades: false, endless: last };
+  if (last && skyFor(g)) { g.ot2 = null; skyArm(g, sp.x, sp.z); return; }       // Hard: the last Mouth and the sky arena (sim/sky.js), not endless Overtime here
   if (last) { g.won = true; g.bossKilled = true; courtArm(g, sp.x, sp.z); g.event('banner', S.gate.name + ' falls. Endless Overtime: stay alive, the score keeps climbing.'); return; }
   const at = { x: 0, y: 0, z: 0 }; if (!openSpot(g, sp.x, sp.z, OT2.portalMin, OT2.portalMax, 17, at)) { at.x = sp.x + OT2.portalMin; at.z = sp.z; }
   g.circle = { x: at.x, z: at.z, t: 1e9, portal: true };

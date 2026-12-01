@@ -173,7 +173,7 @@ export class Game {
   score() {
     const S = SCORE, R = this.roleKills;
     const sum = this.kills * S.kill + R.elite * S.elite + R.bossA * S.bossA + R.bossB * S.bossB + R.gate * S.gate + R.other * S.other + this.stagesCleared * S.stage +
-      Math.floor(this.overtimeSeconds()) * S.overtimeSec + this.fusions * S.fusion + this.godFusions * S.god + this.secretFusions * S.secret + Math.floor((this.score2 || 0) / 10);       // banked ride combos x their Flow step
+      Math.floor(this.overtimeSeconds()) * S.overtimeSec + this.fusions * S.fusion + this.godFusions * S.god + this.secretFusions * S.secret + Math.floor((this.score2 || 0) / 10) + (this.lastHand ? this.lastHand.n * S.stage : 0);       // the Last Hand: every wave counts like a stage       // banked ride combos x their Flow step
     let pct = Math.round(this.diff.score * 100); for (const id of this.oathList) pct += OATH_BY_ID[id].scorePct;     // each Oath adds to the score multiplier
     return Math.floor(sum * pct / 100 * (this.big ? 1 + (this.stakes || 0) / 200 : 1));
   }
@@ -212,7 +212,7 @@ export class Game {
     if (this.opts.beat) beatTick(this, dt);
     if (this.mode !== 'classic' && this.desc) { descentTick(this, dt); return; }                 // the Descent: the world waits
     if (this.map.big) this.grid.center(this.p.x, this.p.z); this.grid.rebuild(e.max, e.x, e.z, e.alive);
-    if (this.map.big) streamWorld(this);
+    if (this.map.big && !(this.sky && this.sky.rails)) streamWorld(this);       // (the sky arena: the land below is not streamed)
     this.flowT -= dt;
     if (this.flowT <= 0 || !this.flow.valid) { this.flow.update(this.p.x, this.p.z); this.flowT = CFG.path.refresh; }
     updatePlayer(this, dt, cmd);
@@ -327,12 +327,12 @@ export class Game {
   runStats() { return { time: this.t, kills: this.kills, level: this.level, fusions: this.fusions, bossKilled: this.bossKilled, wardenKilled: this.wardenKilled, overtime: this.overtimeSeconds(), trapSet: this.trapEver, chests: this.world.opened, vases: this.vasesBroken }; }
 
   results(ctx) { return runResults(this, ctx); }
-  overtimeSeconds() { return this.mode !== 'classic' ? (this.duelOn ? this.otT : this.ot2 ? this.ot2.t : 0) : Math.max(0, this.t - RUN.overtime.from); }
+  overtimeSeconds() { return this.lastHand ? this.lastHand.t : this.mode !== 'classic' ? (this.duelOn ? this.otT : this.ot2 ? this.ot2.t : 0) : Math.max(0, this.t - RUN.overtime.from); }
   endRun() { if (!this.over) { this.over = true; this.ended = true; this.endAt = this.callN; } }
 
   starChips() {
     const S = RUN.starChips;
-    return Math.floor(this.kills / S.perKills) + S.perElite * (this.elitesKilled - (this.bossKilled ? 1 : 0)) + (this.bossKilled ? S.boss : 0) + (this.mode === 'classic' && this.boss.early && this.bossKilled ? RUN.gate.earlyStarChips : 0) + (this.swiftChips || 0);
+    return Math.floor(this.kills / S.perKills) + S.perElite * (this.elitesKilled - (this.bossKilled ? 1 : 0)) + (this.bossKilled ? S.boss : 0) + (this.mode === 'classic' && this.boss.early && this.bossKilled ? RUN.gate.earlyStarChips : 0) + (this.swiftChips || 0) + (this.secretGold || 0);       // a secret boss beaten: gold banked at the run's end (sim/secret.js)
   }
 }
 
