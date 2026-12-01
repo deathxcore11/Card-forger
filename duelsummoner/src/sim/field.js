@@ -12,6 +12,7 @@ import { STAT_BY_MOD } from '../data/stats.js';
 import { buildProcs, procEvent } from './procs.js';
 import { K } from '../data/tuning.js';
 import { RECIPES, TIERS, ELEMENTS } from '../data/elements.js';
+import { elderOf } from '../data/roster.js';
 import { ITEMS, BLESSINGS, ITEM_CAPS } from '../data/items.js';
 import { ENCOUNTERS } from '../data/encounters.js';
 import { elemBits } from '../data/elements.js';
@@ -100,6 +101,8 @@ export const rankOf = id => { const D = FUSIONS[id]; return D ? (D.rank || 1) : 
 const RANK_NAME = ['', 'Fusion', 'Greater Fusion', 'Super Fusion', 'Epic Fusion'], suffix = ['', '', '', ' Prime', ' Apex'];
 export function anyFusion(a, b) {
   const named = RECIPES.find(r => (r.a === a && r.b === b) || (r.a === b && r.b === a)); if (named) return named.result;
+  { const E = elderOf(a, b); if (E) { const id = 'es:' + E.id; if (!FUSIONS[id]) { const A = def(a), B = def(b), at = Object.assign({}, A.attack || B.attack || { kind: 'line', dmg: 2.5, cd: 0.9, length: 16, pierce: 1, speed: 32 }); if (at.dmg) at.dmg *= 2.5;       // an Elder Secret: two Court God summons of different gods (roster.js ELDER_SECRETS), above the Secrets; its hit is the God rule's 2.5x of the Line (FUS-10), its own move not yet coded
+        FUSIONS[id] = { name: E.name, type: A.type, elements: [...new Set(A.elements.concat(B.elements))].slice(0, 3), from: [a, b], rank: 4, elder: true, rarity: 'legendary', forms: [{ fromLevel: 1, modelId: E.modelId, scale: 1 }], text: 'An Elder Secret: ' + A.name + ' and ' + B.name + ', fused across two gods.', attack: at, fx: {}, fxText: {}, any: true }; } return id; } }
   const rank = Math.max(rankOf(a), rankOf(b)) + 1; if (rank > 4 || a === b) return null;
   const id = 'fx:' + a + '+' + b; if (FUSIONS[id]) return id;
   const A = def(a), B = def(b), w = s => s.replace(/ (Prime|Apex)$/, '').split(' '), name = w(B.name)[0] + ' ' + w(A.name)[w(A.name).length - 1] + suffix[rank];       // the graft's first word, the Line's last word, then Prime or Apex

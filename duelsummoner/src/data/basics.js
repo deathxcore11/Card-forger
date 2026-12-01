@@ -2,7 +2,7 @@
 // Its attack is its own row of the attack table (src/data/attacks.gen.js), fired by the layered attack engine as a one-layer build (src/sim/fusion.js);
 // its three forms are its three baked bodies (assets/models/maps/<id>1..3, or the older block bodies of the first eighteen).
 // A game takes them into its offers only when it is made with { roster: true } (the app does; the older tests keep the four-card pool).
-import { MONSTERS } from './cards.js';
+import { MONSTERS, FUSIONS } from './cards.js';
 import { BASICS, ALIAS } from './roster.js';
 import { ATTACK_ROWS } from './attacks.gen.js';
 import { ANSWERS } from './answers.js';
@@ -32,4 +32,5 @@ for (const b of BASICS) {
   ANSWERS[b.id] = [JOB_ANSWER[b.job] || JOB_ANSWER.Melee]; ROSTER_IDS.push(b.id);
 }
 // the body files a summon needs (its three forms), for the view to fetch before it draws it
-export const bodyIds = id => { const D = MONSTERS[id]; return D && D.roster ? D.forms.filter(f => f.baked).map(f => f.modelId) : []; };
+export const bodyIds = id => { const D = MONSTERS[id]; if (!D && FUSIONS[id] && FUSIONS[id].elder) return FUSIONS[id].forms.map(f => f.modelId);       /* an Elder Secret's baked body (es-*) */
+  return D && D.roster ? D.forms.filter(f => f.baked).map(f => f.modelId) : []; };

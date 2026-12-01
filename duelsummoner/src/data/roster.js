@@ -4,6 +4,7 @@
 // Stats come from one point budget (forms 100 / 160 / 250, Chimera 350, Fusion 550, God 1,200, Secret 2,600) spread over six dials with job floors and rarity caps:
 // rarity sets how often and how strange, never how strong. No number here is tuned. An effect the sim does not have yet is marked built: false; nothing beyond the plans' text is invented.
 import { PLAN } from './roster-plan.gen.js';
+import { COURT_SUMMONS } from './court.gen.js';
 import { NEW_MODEL_IDS } from './models-new.gen.js';
 import { MONSTERS, FUSIONS, DUELISTS } from './cards.js';
 
@@ -91,7 +92,19 @@ export function statsOf(id, form = 0) {
   return { points: f.points, dials, ...unitsOf(dials) };
 }
 export function chimeraStats(a, b) { const A = rosterOf(a), B = rosterOf(b); if (!A || !B) return null; const pts = BUDGET.chimera[0]; return { points: pts, attacks: [A, B].map(e => ({ id: e.id, attackMul: RULES.chimera.attackMul, ...unitsOf(dialsOf(pts / 2, e.job, e.rarity, false)) })) }; }
-export function fusionOf(a, b) { const A = rosterOf(a), B = rosterOf(b); if (!A || !B) return null; const has = e => e.parents.length === 2 && e.parents.includes(A.id) && e.parents.includes(B.id); return FUSION_LIST.find(has) || GODS.find(has) || SECRETS.find(has) || null; }
+// The Elder Secrets (Bible DUEL-37, DUEL-43, names proposed): they sit above the Secrets and the Gods. Any Court God summon fused with one of a different god
+// makes that pair's Elder Secret, ten in all, one for each pair. The Whole Seal (FUS-11) is the only five-way: the five starting Court God summons fused in turn.
+// Models: es-<slug> (gen23.js). Never bought (UNLOCK table, ch. 9): won by making them.
+const ES_PAIRS = [['The Window That Looks Back', 'doorwright', 'lookingsky'], ['The Ledger Door', 'doorwright', 'tallyman'], ['The Drowned Threshold', 'doorwright', 'choir'], ['The Yellow Door', 'doorwright', 'kinginyellow'],
+  ['The Counted Stars', 'lookingsky', 'tallyman'], ['The Singing Sky', 'lookingsky', 'choir'], ['The Mask of the Sky', 'lookingsky', 'kinginyellow'], ['The Counting Bell', 'tallyman', 'choir'], ['The Unwritten Act', 'tallyman', 'kinginyellow'], ['The Drowned Play', 'choir', 'kinginyellow']];
+const esSlug = n => n.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+const godSummon = id => COURT_SUMMONS.find(s => s.id === id);
+export const ELDER_SECRETS = ES_PAIRS.map(([name, a, b]) => ({ id: esSlug(name), kind: 'elder', name, gods: [a, b], elements: [...new Set(COURT_SUMMONS.filter(s => s.god === a || s.god === b).map(s => s.element))], modelId: 'es-' + esSlug(name), above: 'secret' }));
+export const WHOLE_SEAL = { id: 'the-whole-seal', kind: 'elder', name: 'The Whole Seal', gods: ['doorwright', 'lookingsky', 'tallyman', 'choir', 'kinginyellow'], parents: COURT_SUMMONS.filter(s => s.starting).map(s => s.id), modelId: 'es-the-whole-seal', above: 'elder', fiveWay: true };
+export function elderOf(a, b) { const A = godSummon(a), B = godSummon(b); if (!A || !B || A.god === B.god) return null; return ELDER_SECRETS.find(e => e.gods.includes(A.god) && e.gods.includes(B.god)) || null; }
+// the Whole Seal: the fused-in-turn list holds all five starting Court God summons
+export const wholeSealOf = ids => (WHOLE_SEAL.parents.every(p => (ids || []).includes(p)) ? WHOLE_SEAL : null);
+export function fusionOf(a, b) { { const E = elderOf(a, b); if (E) return E; } const A = rosterOf(a), B = rosterOf(b); if (!A || !B) return null; const has = e => e.parents.length === 2 && e.parents.includes(A.id) && e.parents.includes(B.id); return FUSION_LIST.find(has) || GODS.find(has) || SECRETS.find(has) || null; }
 export function chimeraOf(a, b) {
   const A = rosterOf(a), B = rosterOf(b); if (!A || !B || A.kind !== 'basic' || B.kind !== 'basic' || A.id === B.id || A.partner === B.id) return null;
   const [p, q] = [A, B].sort((x, y) => (x.id < y.id ? -1 : 1));
