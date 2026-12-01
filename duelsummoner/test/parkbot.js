@@ -24,14 +24,14 @@ export function makeBot(g, P, heightAt, script) {
     // the pad's camera: swings round behind the card
     if (r && r.on) { const want = r.heading + Math.PI, d = wrap(want - B.yaw), lim = 2.2 * dt; B.yaw += d > lim ? lim : d < -lim ? -lim : d; }
     // log
-    const sp = r ? r.speed : 0; if (sp < c.vmin) c.vmin = sp; if (sp > c.vmax) c.vmax = sp;
+    let landed = false; const sp = r ? r.speed : 0; if (sp < c.vmin) c.vmin = sp; if (sp > c.vmax) c.vmax = sp;
     const F = { air: !p.grounded, grind: !!(r && r.grind), manual: !!(r && r.manual), wall: !!(r && r.wall), bail: !!(r && r.bailT > 0), vert: !!(r && r.vert) };
-    if (F.air && !B.flags.air) B.airT0 = B.t; if (!F.air && B.flags.air && B.t - B.airT0 > 0.15) c.air.push(+(B.t - B.airT0).toFixed(2));
+    if (F.air && !B.flags.air) B.airT0 = B.t; if (!F.air && B.flags.air && B.t - B.airT0 > 0.15) { c.air.push(+(B.t - B.airT0).toFixed(2)); if (S.land && B.t - B.airT0 > 0.4) landed = true; }
     if (F.air) c.hi = Math.max(c.hi, p.y - heightAt(p.x, p.z));
     for (const k of ['grind', 'manual', 'wall', 'bail']) if (F[k] && !B.flags[k]) { c.ev.push(k + '@' + B.t.toFixed(1)); if (k === 'bail') c.bails++; }
     if (r && r.combo && r.combo.n !== B.lastN) { if (r.combo.n > (B.lastN || 0) && r.combo.list.length) c.ev.push(r.combo.list[r.combo.list.length - 1]); B.lastN = r.combo.n; }
     B.flags = F; B.t += dt; B.st += dt;
-    if (S.wait !== undefined && B.st >= S.wait) close('time'); else if (B.st >= (S.max || 14)) close('TIMEOUT at u ' + u.toFixed(0) + ' v ' + v.toFixed(0));
+    if (landed) close('landed'); else if (S.wait !== undefined && B.st >= S.wait) close('time'); else if (B.st >= (S.max || 14)) close('TIMEOUT at u ' + u.toFixed(0) + ' v ' + v.toFixed(0));
     return cmd;
   };
   return B;
@@ -44,7 +44,7 @@ export const LINES = {
   middle: [
     { name: 'deck: roll in', to: [0, -70], max: 6 },
     { name: 'roll-in to flat', to: [0, -50], max: 6 },
-    { name: 'pyramid up (ollie off top)', to: [0, -24], max: 6, cmd: (B, p, r, u, v) => ({ jump: v > -36 && v < -28 }), air: { flip: 1 } },
+    { name: 'pyramid up (ollie off top)', to: [0, -18], max: 6, cmd: (B, p, r, u, v) => ({ jump: v > -30 && v < -22 }), air: { flip: 1 } },
     { name: 'pyramid down, flat', to: [0, 8], max: 6 },
     { name: 'drop into bowl', to: [2, 40], max: 6 },
     { name: 'bowl: deep west wall air', to: [-60, 60], wait: 4.2, air: { grab: 1 } },
@@ -54,8 +54,8 @@ export const LINES = {
     { name: 'bowl: east wall air', to: [70, 30], wait: 2.6, air: { flip: 1 } },
     { name: 'bowl: transfer out south', to: [36, -4], max: 10, reach: 5, cmd: (B, p, r, u, v) => ({ jump: true }) },
     { name: 'home: south past the planter', to: [46, -66], max: 10 },
-    { name: 'home: up the east bank', to: [10, -92], max: 10 },
-    { name: 'deck turn north', to: [0, -84], max: 6, reach: 3 },
+    { name: 'home: up the east bank', to: [10, -85], max: 10 },
+    { name: 'deck turn north', to: [0, -80], max: 6, reach: 3 },
   ],
   east: [
     { name: 'roll in', to: [8, -52], max: 8 },
@@ -70,34 +70,43 @@ export const LINES = {
     { name: 'line up the curved rail', to: [85, -44], max: 8, reach: 2.5 },
     { name: 'to curved rail', to: [84.4, -58], max: 8, reach: 2.5 },
     { name: 'grind curved rail', to: [62, -84], max: 10, reach: 6, cmd: (B, p, r, u, v) => ({ jump: B.st > 0.05 && B.st < 0.3, grind: B.st > 0.35 && !r.grind }) },
-    { name: 'home: up the east bank', to: [10, -92], max: 10 },
-    { name: 'deck turn north', to: [0, -84], max: 6, reach: 3 },
+    { name: 'home: up the east bank', to: [10, -85], max: 10 },
+    { name: 'deck turn north', to: [0, -80], max: 6, reach: 3 },
   ],
   west: [
     { name: 'roll in', to: [-6, -52], max: 8 },
-    { name: 'to west lane', to: [-92, -30], max: 12 },
-    { name: 'south quarter air', to: [-92, -70], wait: 3.2, air: { grab: 1 } },
-    { name: 'spine: transfer over', to: [-92, 8], max: 10, cmd: (B, p, r, u, v) => ({ jump: v > -20 && v < -11 }), air: { flip: 1 } },
-    { name: 'mid quarter air', to: [-92, 50], wait: 2.6, air: { spin: 1, spinTo: 0.34 } },
-    { name: 'back to spine: lip air', to: [-92, -30], wait: 3.4, air: { grab: 1 } },
-    { name: 'out east, round to the pipe', to: [-58, 10], max: 10 },
-    { name: 'north past the deck', to: [-58, 50], max: 10 },
-    { name: 'into the pipe', to: [-90, 62], max: 10 },
-    { name: 'pipe: north wall air', to: [-90, 110], wait: 3.4, air: { flip: 1 } },
-    { name: 'pipe: revert, manual across, south air', to: [-90, 20], wait: 4.6, cmd: (B, p, r, u, v) => ({ revert: (p.grounded && v < 78 && v > 54 && r.heading && Math.cos(r.heading) < 0) || (!p.grounded && p.vy < -3) }) },
-    { name: 'pipe: north again', to: [-90, 110], wait: 4, air: { grab: 1 } },
-    { name: 'pipe: out east', to: [-56, 64], max: 10 },
+    { name: 'to the mini ramp', to: [-60, -8], max: 12 },
+    { name: 'into the mini ramp', to: [-88, -9], max: 8, reach: 4 },
+    { name: 'mini: north wall air', to: [-92, 30], wait: 2.4, land: 1, air: { grab: 1 } },
+    { name: 'mini: over the spine', to: [-92, -36], max: 8, reach: 4, cmd: (B, p, r, u, v) => ({ jump: v < -13 && v > -22 }) },
+    { name: 'mini: south wall air', to: [-92, -80], wait: 2.6, land: 1, air: { flip: 1 } },
+    { name: 'mini: back over the spine', to: [-92, -8], max: 8, reach: 4, cmd: (B, p, r, u, v) => ({ jump: v > -30 && v < -21 }) },
+    { name: 'mini: air out to the deck', to: [-92, 9], max: 6, reach: 3, cmd: () => ({ jump: true }) },
+    { name: 'across the decks, drop into the half pipe', to: [-92, 32], max: 8, reach: 4 },
+    { name: 'half: north wall air', to: [-92, 70], wait: 2.4, land: 1, air: { grab: 1 } },
+    { name: 'half: south wall air', to: [-92, -10], wait: 2.6, land: 1, air: { flip: 1 } },
+    { name: 'half: north wall air 2', to: [-92, 70], wait: 2.6, land: 1, air: { spin: 1, spinTo: 0.34 } },
+    { name: 'half: south wall air 2', to: [-92, -10], wait: 2.6, land: 1, air: { grab: 1 } },
+    { name: 'half: grind the north coping', to: [-76, 53], wait: 3.4, cmd: (B, p, r, u, v) => ({ grind: v > 42 && !r.grind }), air: { steer: 1 } },
+    { name: 'half: back to the middle', to: [-90, 29], max: 8, reach: 5 },
+    { name: 'half: air out north to the deck', to: [-92, 51], max: 8, reach: 3, cmd: () => ({ jump: true }) },
+    { name: 'up to the vert deck, drop in', to: [-92, 74], max: 8, reach: 4 },
+    { name: 'vert: north wall air', to: [-92, 120], wait: 2.6, land: 1, air: { grab: 1 } },
+    { name: 'vert: south wall air', to: [-92, 30], wait: 2.8, land: 1, air: { flip: 1 } },
+    { name: 'vert: north wall air 2', to: [-92, 120], wait: 2.8, land: 1, air: { grab: 1 } },
+    { name: 'vert: south wall air 2', to: [-92, 30], wait: 2.8, land: 1 },
+    { name: 'vert: out the open east side', to: [-56, 80], max: 10 },
     { name: 'home south', to: [-56, 0], max: 14 },
-    { name: 'home south 2', to: [-54, -74], max: 14 },
-    { name: 'home: bank foot', to: [-44, -92], max: 14, reach: 4 },
-    { name: 'home: up the west bank', to: [-10, -92], max: 10 },
-    { name: 'deck turn north', to: [0, -84], max: 6, reach: 3 },
+    { name: 'home south 2', to: [-54, -70], max: 14 },
+    { name: 'home: bank foot', to: [-46, -85], max: 14, reach: 4 },
+    { name: 'home: up the west bank', to: [-10, -85], max: 10 },
+    { name: 'deck turn north', to: [0, -80], max: 6, reach: 3 },
   ],
   // one line through the whole park for the film: roll-in, pyramid, the bowl (deep wall air, carve, hip, shallow wall air), out east, terrace, stairs and down rail, revert to manual on the pad, the wall ride, the curved rail home
   clip: [
     { name: 'deck: roll in', to: [0, -70], max: 6 },
     { name: 'roll-in to flat', to: [0, -50], max: 6 },
-    { name: 'pyramid: ollie, flip', to: [0, -24], max: 6, cmd: (B, p, r, u, v) => ({ jump: v > -36 && v < -28 }), air: { flip: 1 } },
+    { name: 'pyramid: ollie, flip', to: [0, -18], max: 6, cmd: (B, p, r, u, v) => ({ jump: v > -30 && v < -22 }), air: { flip: 1 } },
     { name: 'flat', to: [0, 8], max: 6 },
     { name: 'drop into bowl', to: [2, 40], max: 6 },
     { name: 'bowl: deep wall air, grab', to: [-60, 60], wait: 4.2, air: { grab: 1 } },
@@ -114,8 +123,8 @@ export const LINES = {
     { name: 'wall ride', to: [125, -40], wait: 3, cmd: (B, p, r, u, v) => ({ jump: u > 107 && u < 110 && p.grounded }) },
     { name: 'off the wall', to: [100, -56], max: 8, reach: 4 },
     { name: 'home along the south side', to: [62, -88], max: 10 },
-    { name: 'home: up the east bank', to: [10, -92], max: 10 },
-    { name: 'deck turn north', to: [0, -84], max: 6, reach: 3 },
+    { name: 'home: up the east bank', to: [10, -85], max: 10 },
+    { name: 'deck turn north', to: [0, -80], max: 6, reach: 3 },
   ],
   wall: [
     { name: 'roll in', to: [6, -52], max: 8 },
@@ -132,6 +141,6 @@ export const LINES = {
     { name: 'wall ride', to: [116, -20], wait: 3.2, cmd: (B, p, r, u, v) => ({ jump: u > 108.5 && p.grounded }) },
     { name: 'wall: off south', to: [100, -50], max: 8 },
     { name: 'home', to: [62, -88], max: 14 },
-    { name: 'home: up the east bank', to: [10, -92], max: 10 },
+    { name: 'home: up the east bank', to: [10, -85], max: 10 },
   ],
 };

@@ -38,10 +38,12 @@ function kitOf() {
     // a bank: a straight slope; taper (m) rounds its two ends down to y0 (a sand drift); add: it only ever raises the ground (a cheek wall on a stair)
     bank: (u0, v0, u1, v1, ax, dir, y0, y1, o) => R(T_BANK, u0, v0, u1, v1, Object.assign({ ax, dir, y0, y1, taper: 0, add: false, mat: MAT.stone }, o)),
     // a quarter pipe: one arc from y0 rising toward +ax (dir) to a 62 degree lip H higher; its run along the axis is fixed by H
-    quarter: (u0, v0, u1, v1, ax, dir, y0, H) => { const Rr = H / (1 - LIP_C), w = Rr * LIP_S, lo = ax === 0 ? (dir > 0 ? u0 : u1 - w) : (dir > 0 ? v0 : v1 - w); return ax === 0 ? R(T_QUARTER, lo, v0, lo + w, v1, { ax, dir, y0, H, R: Rr, w, mat: MAT.stone }) : R(T_QUARTER, u0, lo, u1, lo + w, { ax, dir, y0, H, R: Rr, w, mat: MAT.stone }); },
+    // (o.R with o.lip [cos, sin]: a transition of that radius up to a lip of that angle, so a mini ramp stops at 50 degrees and a vert ramp runs to 85; its height then follows from the two)
+    quarter: (u0, v0, u1, v1, ax, dir, y0, H0, o) => { const lc = o && o.lip ? o.lip[0] : LIP_C, ls = o && o.lip ? o.lip[1] : LIP_S, Rr = o && o.R ? o.R : H0 / (1 - lc), H = Rr * (1 - lc), w = Rr * ls, lo = ax === 0 ? (dir > 0 ? u0 : u1 - w) : (dir > 0 ? v0 : v1 - w), ex = o && o.R, a0 = ax === 0 ? u0 : v0, a1 = ax === 0 ? u1 : v1, q0 = ex ? (dir > 0 ? a1 - w : a0) : lo, q1 = ex ? (dir > 0 ? a1 : a0 + w) : lo + w;       // (given a radius, the lip is the edge handed in, to the bit: two quarters back to back share their crest with no slot)
+      return ax === 0 ? R(T_QUARTER, q0, v0, q1, v1, { ax, dir, y0, H, R: Rr, w, mat: (o && o.mat) || MAT.stone, edge: (o && o.edge) || 0 }) : R(T_QUARTER, u0, q0, u1, q1, { ax, dir, y0, H, R: Rr, w, mat: (o && o.mat) || MAT.stone, edge: (o && o.edge) || 0 }); },
     // a pool: lobes [cu, cv, r] in a smooth union, its lip at y0, ds deep at the shallow point and dd at the deep point
-    pool: (C, y0, ds, dd, a, b, k) => { let u0 = 1e9, v0 = 1e9, u1 = -1e9, v1 = -1e9; for (const c of C) { u0 = Math.min(u0, c[0] - c[2] - (c[3] || 0)); v0 = Math.min(v0, c[1] - c[2] - (c[4] || 0)); u1 = Math.max(u1, c[0] + c[2] + (c[3] || 0)); v1 = Math.max(v1, c[1] + c[2] + (c[4] || 0)); }
-      const du = b[0] - a[0], dv = b[1] - a[1]; return R(T_POOL, u0, v0, u1, v1, { C, y0, ds, dd, au: a[0], av: a[1], du, dv, il2: 1 / Math.max(1e-6, du * du + dv * dv), k: k || 3.5, mat: MAT.pool }); },
+    pool: (C, y0, ds, dd, a, b, k, lip) => { let u0 = 1e9, v0 = 1e9, u1 = -1e9, v1 = -1e9; for (const c of C) { u0 = Math.min(u0, c[0] - c[2] - (c[3] || 0)); v0 = Math.min(v0, c[1] - c[2] - (c[4] || 0)); u1 = Math.max(u1, c[0] + c[2] + (c[3] || 0)); v1 = Math.max(v1, c[1] + c[2] + (c[4] || 0)); }
+      const du = b[0] - a[0], dv = b[1] - a[1]; return R(T_POOL, u0, v0, u1, v1, { C, y0, ds, dd, au: a[0], av: a[1], du, dv, il2: 1 / Math.max(1e-6, du * du + dv * dv), k: k || 3.5, lc: lip ? lip[0] : LIP_C, ls: lip ? lip[1] : LIP_S, mat: MAT.pool }); },       // (lip [cos, sin]: the angle its walls reach at the coping, 62 degrees when not given)
     // a channel (an aqueduct): along ax from a0 to a1, centred on c across, B from the middle to each lip, wall thick, D deep; F: [[a, floor], ...]; notch: a gap in one wall {s, a0, a1}
     chan: (ax, a0, a1, c, B, wall, D, F, notch) => { const Rr = D / (1 - LIP_C), w = Rr * LIP_S; return ax === 0 ? R(T_CHAN, a0, c - B - wall, a1, c + B + wall, { ax, a0, a1, c, B, wall, D, Ra: Rr, w, F, notch: notch || null, mat: MAT.chan, matTop: MAT.stone }) : R(T_CHAN, c - B - wall, a0, c + B + wall, a1, { ax, a0, a1, c, B, wall, D, Ra: Rr, w, F, notch: notch || null, mat: MAT.chan, matTop: MAT.stone }); },
     ledge: (u0, v0, u1, v1, y, mat) => R(T_LEDGE, u0, v0, u1, v1, { y, mat: mat || MAT.ledge }),
@@ -91,10 +93,10 @@ export function evalLocal(P, u, v, mode) {
         case T_DISC: { const du = u - p.cu, dv = v - p.cv; if (du * du + dv * dv < p.r2) { h = p.y; mat = p.mat; zone = Z_DECK; part = p; } break; }
         case T_STAIRS: { const f = along(p, u, v); if (mode === MODE_VIEW) { const s = Math.min(p.n - 1, Math.floor(f * p.n)); h = p.y0 + (s + 1) * p.rise; k = s; } else h = p.y0 + f * (p.y1 - p.y0); mat = p.mat; zone = Z_DECK; part = p; break; }       // the sim rides the line of the nosings, the view draws the steps
         case T_BANK: { let f = along(p, u, v); if (p.ease) f = bankEase(p.ease, f); let y = p.y0 + f * (p.y1 - p.y0); if (p.taper) { const e = across(p, u, v); if (e < p.taper) y = p.y0 + (y - p.y0) * sstep(0, p.taper, e); } if (!p.add || y > h) { h = y; mat = p.mat; zone = Z_DECK; part = p; } break; }
-        case T_QUARTER: { const s = Math.max(0, Math.min(p.w, along(p, u, v) * p.w)); h = p.y0 + p.R - sqrt(p.R * p.R - s * s); mat = p.mat; d = p.w - s; w = p.w; zone = d < 0.7 ? Z_LIP : Z_WALL; part = p; break; }
+        case T_QUARTER: { const s = Math.max(0, Math.min(p.w, along(p, u, v) * p.w)); h = p.y0 + p.R - sqrt(p.R * p.R - s * s); mat = p.edge && (p.ax === 0 ? (v - p.v0 < p.edge || p.v1 - v < p.edge) : (u - p.u0 < p.edge || p.u1 - u < p.edge)) ? MAT.stone : p.mat;       /* (edge: a stone side panel at each open end, so the cut of the curve reads) */ d = p.w - s; w = p.w; zone = d < 0.7 ? Z_LIP : Z_WALL; part = p; break; }
         case T_POOL: { let sd = -1e9; for (const C of p.C) sd = smax(sd, lobeSd(C, u, v), p.k); if (sd <= 0) break; inPools++;
           let t = ((u - p.au) * p.du + (v - p.av) * p.dv) * p.il2; t = t < 0 ? 0 : t > 1 ? 1 : t; t = t * t * (3 - 2 * t);
-          const D = p.ds + (p.dd - p.ds) * t, Ra = D / (1 - LIP_C), ww = Ra * LIP_S, q = ww - sd, y = q <= 0 ? p.y0 - D : p.y0 - D + Ra - sqrt(Ra * Ra - q * q);
+          const D = p.ds + (p.dd - p.ds) * t, Ra = D / (1 - p.lc), ww = Ra * p.ls, q = ww - sd, y = q <= 0 ? p.y0 - D : p.y0 - D + Ra - sqrt(Ra * Ra - q * q);
           if (y < h) { h = y; mat = p.mat; d = sd; w = ww; zone = sd < 0.7 ? Z_LIP : sd < ww ? Z_WALL : Z_FLOOR; part = p; } break; }       // a hip: where two pools cross, the lower wall wins, so a ridge stands between them below the deck
         case T_CHAN: { const a = p.ax === 0 ? u : v, x = (p.ax === 0 ? v : u) - p.c, ax2 = x < 0 ? -x : x, F = chanF(p.F, a), N = p.notch;
           if (N && (x < 0 ? -1 : 1) === N.s && a > N.a0 && a < N.a1 && ax2 > p.B - p.w) { h = F; mat = p.mat; zone = Z_DECK; d = -1; part = p; break; }       // the spillway: the floor runs straight out through the gap in the wall
@@ -263,9 +265,36 @@ function fromData(K, sp, o) {
   for (const m of sp.mesh || []) K.m(m); for (const l of sp.lines || []) K.lines.push(l);
   return { A: sp.A, B: sp.B };
 }
+// ---- the ride-size rule, applied when a room given as data is built (owner, 1 Dec 2026: "the ramps are small"; the design thread owns the rooms' own json, so the fix is a rule here, not an edit there).
+// CRUISE is the card's cruise speed (src/data/feel.js ride.cruise; test/test-park.test.js holds the two equal). A room's pieces keep their place, their lips and their heights; what grows is the part the card rides:
+//   a quarter under 0.4 s of run: its foot is pushed out along the floor it stands on, so the same lip is reached by a longer, rounder arc (never across another piece, a prop, a step in the floor or the room's edge)
+//   a bowl under that: dug deeper where its smallest lobe leaves 5 m of flat floor (a bowl with stairs, ledges or floors built into it is left as designed)
+//   a bank 0.9 m or more high: its foot is rounded into the floor (no kink where the slope starts)
+// What the rule cannot reach is listed by sizeFaults: those rooms need the design thread.
+export const CRUISE = 14;
+export const RIDE_RULE = { on: true };       // (off: every room as its json has it, for a before and after)
+function rideScale(K, A, B) {
+  const R = sizeRules(CRUISE), P = K.parts, hit = (q, u0, v0, u1, v1) => q.u0 < u1 - 0.01 && q.u1 > u0 + 0.01 && q.v0 < v1 - 0.01 && q.v1 > v0 + 0.01;
+  P.forEach((p, i) => {
+    if (p.t === T_BANK && !p.add && !p.ease && (p.y1 > p.y0 ? p.y1 - p.y0 : p.y0 - p.y1) >= 0.9) { p.ease = 2; return; }
+    if (p.t === T_QUARTER && p.w < R.transRun - 0.05) {
+      const want = R.transRun - p.w, out = p.dir > 0 ? -1 : 1, foot = p.ax === 0 ? (p.dir > 0 ? p.u0 : p.u1) : (p.dir > 0 ? p.v0 : p.v1), lim = (p.ax === 0 ? A : B) - 1; let e = want;
+      if (out * (foot + out * e) > lim) e = lim - out * foot;       // the room's edge
+      const box = len => { const a = foot + out * len, lo = a < foot ? a : foot, hi = a < foot ? foot : a; return p.ax === 0 ? [lo, p.v0, hi, p.v1] : [p.u0, lo, p.u1, hi]; };
+      const near = q => { const g = p.ax === 0 ? (out > 0 ? q.u0 - foot : foot - q.u1) : (out > 0 ? q.v0 - foot : foot - q.v1); return g < 0 ? 0 : g; };       // how far out from the foot a thing starts
+      if (e > 0) { const b = box(e); P.forEach((q, j) => { if (q === p || !hit(q, b[0], b[1], b[2], b[3])) return; if (q.t === T_FLAT && j < i && q.y > p.y0 - 0.01 && q.y < p.y0 + 0.01 && q.u0 <= b[0] + 0.01 && q.u1 >= b[2] - 0.01 && q.v0 <= b[1] + 0.01 && q.v1 >= b[3] - 0.01) return; if (q.t === T_FLAT && j < i && !(q.y > p.y0 - 0.01 && q.y < p.y0 + 0.01) && q.u0 <= -A + 0.01 && q.u1 >= A - 0.01) return;       /* (the room's own first floor lies under everything) */ const g = near(q); if (g < e) e = g; });
+        for (const S of K.solids) { const su = S.u, sv = S.v, r = S.r + 0.6; if (su + r > b[0] && su - r < b[2] && sv + r > b[1] && sv - r < b[3]) { const g = (p.ax === 0 ? (out > 0 ? su - r - foot : foot - su - r) : (out > 0 ? sv - r - foot : foot - sv - r)); if (g < e) e = g < 0 ? 0 : g; } } }
+      if (e > 0.25) { const w = p.w + e; p.R = (w * w + p.H * p.H) / (2 * p.H); p.w = w; if (p.ax === 0) { if (out < 0) p.u0 -= e; else p.u1 += e; } else { if (out < 0) p.v0 -= e; else p.v1 += e; } p.grown = e; }
+      return; }
+    if (p.t === T_POOL) { const D = p.ds < p.dd ? p.ds : p.dd, need = R.transRun * (1 - p.lc) / p.ls; if (D >= need - 0.02) return;
+      let rMin = 1e9; for (const C of p.C) { const r = C[2] + (C.length > 4 ? Math.min(C[3], C[4]) : 0); if (r < rMin) rMin = r; }
+      if (P.some(q => q !== p && q.t !== T_POOL && hit(q, p.u0, p.v0, p.u1, p.v1) && ((q.y !== undefined && q.y < p.y0 - 0.1) || (q.y0 !== undefined && q.y0 < p.y0 - 0.1 && q.t !== T_CHAN)))) return;       // something is built into this bowl at its own depth
+      const can = (rMin - 2.5) * (1 - p.lc) / p.ls, to = need < can ? need : can; if (to > D + 0.05) { const up = Math.round(to / 0.06) * 0.06; p.grown = up - D; if (p.ds < up) p.ds = up; if (p.dd < up) p.dd = up; } }
+  });
+}
 // a place of a kind, laid in its own frame (the caller sets x, z, its quarter turn and its deck level)
 export function makePlace(kind, rn, o) {
-  const K = kitOf(), dims = DATA[kind] ? fromData(K, DATA[kind], o || {}) : BUILD[kind](K, rn, o || {}), P = { type: 'place', kind, name: PLACE_NAMES[kind] || kind, A: dims.A, B: dims.B, blend: 26, deck: 0, parts: K.parts, mesh: K.mesh, rails: K.rails, solids: K.solids, lines: K.lines };
+  const K = kitOf(), dims = DATA[kind] ? fromData(K, DATA[kind], o || {}) : BUILD[kind](K, rn, o || {}); if (DATA[kind] && RIDE_RULE.on && !(o && o.asDesigned)) rideScale(K, dims.A, dims.B); const P = { type: 'place', kind, name: PLACE_NAMES[kind] || kind, A: dims.A, B: dims.B, blend: 26, deck: 0, parts: K.parts, mesh: K.mesh, rails: K.rails, solids: K.solids, lines: K.lines };
   P.R0 = sqrt(P.A * P.A + P.B * P.B); P.R = P.R0 + P.blend; P.D = 4.5; P.tier = 'place';
   P.nbu = Math.ceil((2 * P.A + 2) / 8); P.nbv = Math.ceil((2 * P.B + 2) / 8); P.bins = []; for (let i = 0; i < P.nbu * P.nbv; i++) P.bins.push([]);
   P.parts.forEach((p, idx) => { const i0 = Math.max(0, Math.floor((p.u0 + P.A + 1) / 8)), i1 = Math.min(P.nbu - 1, Math.floor((p.u1 + P.A + 1) / 8)), j0 = Math.max(0, Math.floor((p.v0 + P.B + 1) / 8)), j1 = Math.min(P.nbv - 1, Math.floor((p.v1 + P.B + 1) / 8)); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) P.bins[j * P.nbu + i].push(idx); });
@@ -303,10 +332,10 @@ function railRuns(rails) {
 export function placeSizes(P) {
   const out = [], f1 = v => Math.round(v * 10) / 10;
   for (const p of P.parts) {
-    if (p.t === T_QUARTER) out.push({ kind: 'quarter', H: p.H, R: f1(p.R), run: f1(p.w), wide: f1(p.ax === 0 ? p.v1 - p.v0 : p.u1 - p.u0) });
+    if (p.t === T_QUARTER) out.push({ kind: 'quarter', H: f1(p.H), R: f1(p.R), run: f1(p.w), lipCos: Math.round((p.R - p.H) / p.R * 1000) / 1000, wide: f1(p.ax === 0 ? p.v1 - p.v0 : p.u1 - p.u0) });
     else if (p.t === T_BANK && !p.add) { const run = p.ax === 0 ? p.u1 - p.u0 : p.v1 - p.v0, H = p.y1 > p.y0 ? p.y1 - p.y0 : p.y0 - p.y1; out.push({ kind: 'bank', H: f1(H), run: f1(run), wide: f1(p.ax === 0 ? p.v1 - p.v0 : p.u1 - p.u0) }); }
     else if (p.t === T_MOUND) out.push({ kind: 'mound', H: p.H, run: Math.min(...p.runs.filter(r => r > 0)), top: [f1(p.cu1 - p.cu0), f1(p.cv1 - p.cv0)] });
-    else if (p.t === T_POOL) { let rMax = 0; for (const C of p.C) { const r = C[2] + (C.length > 4 ? Math.min(C[3], C[4]) : 0); if (r > rMax) rMax = r; } const D = Math.max(p.ds, p.dd), runD = D * LIP_S / (1 - LIP_C), runS = Math.min(p.ds, p.dd) * LIP_S / (1 - LIP_C);
+    else if (p.t === T_POOL) { let rMax = 0; for (const C of p.C) { const r = C[2] + (C.length > 4 ? Math.min(C[3], C[4]) : 0); if (r > rMax) rMax = r; } const D = Math.max(p.ds, p.dd), runD = D * p.ls / (1 - p.lc), runS = Math.min(p.ds, p.dd) * p.ls / (1 - p.lc);
       out.push({ kind: 'pool', depth: [Math.min(p.ds, p.dd), D], run: f1(runS), span: f1(Math.max(p.u1 - p.u0, p.v1 - p.v0)), floor: f1(2 * rMax - 2 * runD) }); }
     else if (p.t === T_CHAN) out.push({ kind: 'chan', depth: p.D, run: f1(p.w), len: f1(p.a1 - p.a0), floor: f1(2 * p.B - 2 * p.w) });
     else if (p.t === T_STAIRS) out.push({ kind: 'stairs', H: f1(p.y1 - p.y0), run: f1(p.ax === 0 ? p.u1 - p.u0 : p.v1 - p.v0), wide: f1(p.ax === 0 ? p.v1 - p.v0 : p.u1 - p.u0), n: p.n });

@@ -1,14 +1,18 @@
 // The test park (owner, 1 Dec 2026): one park for the feel of the ride and nothing else, opened by ?test=test-park. No enemies, no summons, no clock. Nothing in it is new art: it is the desert's own
 // stone, paving, pools, stairs, rails, ledges, walls and palms (the ops of gen/world/places.js), arranged as a designed skate park on flat sand.
-// Every size comes from the card's own speeds (src/data/feel.js: cruise 14 m/s, pushing 18, crouched 26; gravity 28):
-//   a transition is ridden for 0.6 s or more at cruise, so its run is 8.3 m or more: one arc of 9.4 m radius to a 62 degree lip 5 m up (the spine and the bowl's shallow end: 3.6 m, 6 m of run)
+// Every size comes from the card's own speeds (src/data/feel.js: cruise 14 m/s, pushing 18, crouched 26; gravity 28). A speed v climbs v2 / 2g: 3.5 m at cruise, 5.8 m pushing, 12 m crouched.
+//   the mini ramp and its spine are 2.65 m high (cruise carries over the coping), the half pipe 5.15 m (a push does), the vert ramp 6.85 m (dropped into from its deck, or pumped)
+//   a transition is one arc of constant radius from a flat bottom to its coping, ridden for 0.4 s or more at cruise (5.6 m of run or more); the flat bottom is 2 radii long
+//   off a lip the card leaves at 9 m/s at cruise and 13 m/s at speed: 1.45 to 3 m over the coping, 0.65 to 0.95 s in the air
 //   between two pieces there is 1.5 to 3 s of flat at cruise to land and line up: 20 to 40 m
-//   a rail or a ledge is a second or more of grind at cruise: 16 m or more (the long ledge 50 m, the curved rail 35 m)
-//   a bowl is carved, not crossed: 40 m and more from lip to lip, its floor flat for 20 m between the walls
-// Three lanes run south to north from the start deck and every one comes back to it: the middle (roll-in, pyramid with its rail, the bowl), the west (the half pipe, the spine),
+//   a rail or a ledge is a second or more of grind at cruise: 16 m or more (the long ledge 52 m, the curved rail 35 m)
+//   a bowl is carved, not crossed: 36 to 65 m from lip to lip, its floor flat for 24 m and more between the walls, its walls one arc to 72 degrees
+// Three lanes run south to north from the start deck and every one comes back to it: the middle (roll-in, pyramid with its rail, the bowl), the west (the mini ramp with its spine, the half pipe, the vert ramp),
 // the east (terrace, stairs and down rail, manual pad, long ledge, flat rail, bank to ledge, the wall, the curved rail home). u is east, v is north; the way in is the south side.
-const LIP_C = 0.4694716, LIP_S = 0.8829476, run = H => H * LIP_S / (1 - LIP_C), r2 = v => Math.round(v * 100) / 100;
-const H = 5, W5 = r2(run(H)), HS = 3.6, WS = r2(run(HS));       // the big transition (8.32 m of run) and the spine's (5.99 m)
+const r2 = v => Math.round(v * 100) / 100, D2R = Math.PI / 180;
+// a transition: radius R, the angle of its wall at the coping. Its height is R (1 - cos), its run R sin.
+const TR = (R, deg) => ({ R, lip: [Math.cos(deg * D2R), Math.sin(deg * D2R)], H: r2(R * (1 - Math.cos(deg * D2R))), w: r2(R * Math.sin(deg * D2R)), deg });
+const VERT = TR(7.5, 85), HALF = TR(6.5, 78), MINI = TR(8, 48), BOWL = [Math.cos(72 * D2R), Math.sin(72 * D2R)];       // the vert ramp (6.85 m high), the half pipe (5.15 m), the mini ramp and spine (2.65 m, no vert); the bowl's walls reach 72 degrees
 const ops = [], mesh = [];
 const op = (...a) => ops.push(a);
 const cope = (u0, v0, u1, v1, y) => { op('rail', [u0, y, v0], [u1, y, v1], 'coping'); mesh.push({ k: 'edge', a: [u0, y, v0], b: [u1, y, v1] }); };       // a lip's coping: a grind line with its gold edge
@@ -17,20 +21,28 @@ const wall = (u0, v0, u1, v1, y1, face) => { op('wall', u0, v0, u1, v1, y1); mes
 const A = 124, B = 104;
 op('flat', -A, -B, A, B, 0, 8);       // the sand the park stands on
 // ---- the start: a deck 5 m up, a roll-in north, a bank home on each side (one mound: its skirts meet in hips)
-op('mound', -18, -B, 18, -82, 0, H, [26, 26, 0, 24]);
+op('mound', -18, -92, 18, -78, 0, 5, [26, 26, 12, 24]);
 // ---- the middle lane: the pyramid (a funbox: level top, four rounded banks) with a rail up, over and down it, then the bowl
-op('mound', -9, -36, 9, -22, 0, 2.4, [12, 12, 12, 12]);
-bar([5, 0.9, -48], [5, 3.3, -36], 0, 2.4); bar([5, 3.3, -36], [5, 3.3, -22], 2.4, 2.4); bar([5, 3.3, -22], [5, 0.9, -10], 2.4, 0);
+op('mound', -9, -30, 9, -16, 0, 2.4, [12, 12, 12, 12]);
+bar([5, 0.9, -42], [5, 3.3, -30], 0, 2.4); bar([5, 3.3, -30], [5, 3.3, -16], 2.4, 2.4); bar([5, 3.3, -16], [5, 0.9, -4], 2.4, 0);
 op('flat', -44, 8, 60, 88, 0, 1);       // the bowl's deck
-op('pool', [[-14, 58, 22], [10, 50, 19]], 0, 3.6, 5.6, [22, 46], [-18, 60], 4);       // the bowl: a kidney 55 m long, 3.6 m at its shallow east end, 5.6 m at its deep west end
-op('pool', [[36, 30, 18]], 0, 3.6, 3.6, [36, 30], [36.1, 30]);       // the round shallow bowl, crossing the kidney at a hip
-// ---- the west lane: the half pipe (two facing 5 m quarters, 38 m of flat for a manual), a deck, then quarter, spine, quarter
-op('flat', -116, -56, -68, 96, 0, 1);
-op('quarter', -116, 96 - 8 - W5, -68, 96 - 8, 1, 1, 0, H); op('flat', -116, 96 - 8, -68, 96, H, 2); cope(-115.6, 96 - 8, -68.4, 96 - 8, H + 0.05);
-op('quarter', -116, 40, -68, 40 + W5, 1, -1, 0, H); op('flat', -116, 30, -68, 40, H, 2); cope(-115.6, 40, -68.4, 40, H + 0.05);
-op('quarter', -116, 30 - W5, -68, 30, 1, 1, 0, H); cope(-115.6, 30, -68.4, 30, H + 0.05);
-op('quarter', -110, -12 - WS, -74, -12, 1, 1, 0, HS); op('quarter', -110, -12, -74, -12 + WS, 1, -1, 0, HS); cope(-109.6, -12, -74.4, -12, HS + 0.05);       // the spine: two transitions back to back, 36 m wide, room to pass at both ends
-op('quarter', -116, -48, -68, -48 + W5, 1, -1, 0, H); op('flat', -116, -56, -68, -48, H, 2); cope(-115.6, -48, -68.4, -48, H + 0.05);
+op('pool', [[-14, 58, 22], [10, 50, 19]], 0, 4.2, 5.6, [22, 46], [-18, 60], 4, BOWL);       // the bowl: a kidney 65 m long, 4.2 m at its shallow east end, 5.6 m at its deep west end
+op('pool', [[36, 30, 18]], 0, 4.2, 4.2, [36, 30], [36.1, 30], 3.5, BOWL);       // the round shallow bowl, crossing the kidney at a hip
+// ---- the west lane, three real ramps in a row, each: flat bottom, one arc of constant radius, coping, a level deck behind it, open ends. North to south:
+// the vert ramp (radius 7.5 m to 85 degrees, 6.85 m high, 15 m of flat bottom), the half pipe (radius 6.5 m to 78 degrees, 5.15 m high, 13 m of flat), the mini ramp with a spine in its middle (radius 8 m to 48 degrees, 2.65 m high)
+op('flat', -116, -70, -68, 101, 0, 6);       // (the lane is tiled like the bowl: pale flat bottoms and transitions with the teal band under each coping, so a ramp reads against the sand)
+const ramp = (T, vTop, flat, deck, u0, u1) => {       // two facing quarters from vTop southward: deck, transition, flat, transition, deck. Returns the v of its south end
+  const a = vTop - deck, b = a - T.w, c = b - flat, d = c - T.w;
+  op('flat', u0, a, u1, vTop, T.H, 2); op('quarter', u0, b, u1, a, 1, 1, 0, 0, { R: T.R, lip: T.lip, mat: 6, edge: 0.75 }); cope(u0 + 0.4, a, u1 - 0.4, a, T.H + 0.08);
+  op('quarter', u0, d, u1, c, 1, -1, 0, 0, { R: T.R, lip: T.lip, mat: 6, edge: 0.75 }); op('flat', u0, d - deck, u1, d, T.H, 2); cope(u0 + 0.4, d, u1 - 0.4, d, T.H + 0.08); return d - deck; };
+// the three share their decks: a rounded bank 6 m long steps each deck down to the next ramp's, so an air out of one rolls across and drops into the next (no slot between two back walls)
+const vertEnd = ramp(VERT, 101, 15, 6, -116, -68); op('bank', -116, vertEnd - 6, -68, vertEnd, 1, 1, HALF.H, VERT.H, { ease: 1, mat: 4 });
+const halfEnd = ramp(HALF, vertEnd - 6, 13, 6, -116, -68); op('bank', -116, halfEnd - 6, -68, halfEnd, 1, 1, MINI.H, HALF.H, { ease: 1, mat: 4 });
+{ const top = halfEnd - 6, T = MINI, deck = 5, a = top - deck, b = a - T.w, sp = b - 14 - T.w, c = sp - T.w - 14, d = c - T.w;       // the mini ramp: quarter, 14 m of flat, the spine (two transitions back to back, one coping), 14 m of flat, quarter
+  op('flat', -116, a, -68, top, T.H, 2); op('quarter', -116, b, -68, a, 1, 1, 0, 0, { R: T.R, lip: T.lip, mat: 6, edge: 0.75 }); cope(-115.6, a, -68.4, a, T.H + 0.08);
+  op('quarter', -110, sp, -74, sp + T.w, 1, -1, 0, 0, { R: T.R, lip: T.lip, mat: 6, edge: 0.75 }); op('quarter', -110, sp - T.w, -74, sp, 1, 1, 0, 0, { R: T.R, lip: T.lip, mat: 6, edge: 0.75 }); cope(-109.6, sp, -74.4, sp, T.H + 0.08);
+  op('quarter', -116, d, -68, c, 1, -1, 0, 0, { R: T.R, lip: T.lip, mat: 6, edge: 0.75 }); op('flat', -116, d - deck, -68, d, T.H, 2); cope(-115.6, d, -68.4, d, T.H + 0.08);
+  op('bank', -116, d - deck - 7, -68, d - deck, 1, 1, 0, T.H, { ease: 1, mat: 4 }); }       // a bank up the back of the mini ramp's south deck: from the start side the lane is rolled into over its deck, not met as a wall
 // ---- the east lane, ridden north to south: the terrace (a bank up its west side), the stairs with their down rail, the manual pad, the long ledge, the flat rail, the bank to ledge, the curved rail home
 op('mound', 74, 58, 114, 96, 0, 3.6, [18, 0, 18, 0], { ease: 2 });       // (banked on its west and south sides: no sheer face toward the bowl)
 op('stairSet', 1, 1, 40, 58, 78, 92, 0, 3.6, 12, [85], true);       // 12 steps, 3.6 m down over 18 m: a gap to clear at speed, a 18 m rail to grind
@@ -45,7 +57,7 @@ for (const [u, v, s] of [[-34, -52, 1.2], [34, -52, 1.1], [-22, 97, 1.2], [22, 9
 for (const u of [-34, 34]) { op('kit', 'w-king-statue', u, 97, 0, 0); mesh.push({ k: 'kit', id: 'w-king-statue', u, v: 97, kr: 0, y: 0 }); }       // two kings of the desert's own kit stand watch at the north side, off every line
 export default {
   id: 'test-park', name: 'The Test Park', map: 'test', A, B, ops, mesh,
-  gates: [{ side: '-v', u: 0, v: -B, w: 16 }, { side: '+v', u: 0, v: B, w: 16 }, { side: '-u', u: -A, v: 0, w: 16 }, { side: '+u', u: A, v: 0, w: 16 }],
+  gates: [{ side: '-v', u: 0, v: -92, w: 16 },       /* (the drop point: on the start deck) */ { side: '+v', u: 0, v: B, w: 16 }, { side: '-u', u: -A, v: 0, w: 16 }, { side: '+u', u: A, v: 0, w: 16 }],
   lines: [{ name: 'The Middle', text: 'Roll in, over the pyramid or along its rail, drop into the bowl, carve it over the hip, air out' }, { name: 'The Loop', text: 'Up the terrace, down the stairs or their rail, manual the pad, the long ledge, the flat rail, round the curved rail and up the bank home' }],
-  sizes: { H, run: W5, spineH: HS, spineRun: WS }
+  sizes: { VERT, HALF, MINI }
 };

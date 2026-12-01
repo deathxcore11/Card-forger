@@ -12,7 +12,7 @@ test('a data park registers for its map and builds its ground', () => {
   registerPlaces('testmap', [spec]);
   assert.deepEqual(placesFor('testmap', 'dunes'), ['t-bowl-yard', 'baths', 'aqueduct', 'temple']); assert.deepEqual(placesFor('testmap', 'terraces'), ['t-bowl-yard']);
   assert.deepEqual(placesFor('no-such-map', 'dunes'), ['baths', 'aqueduct', 'temple']);
-  const P = makePlace('t-bowl-yard', () => 0.5, {}); setPlace(P, 0, 0, 0, 0);
+  const P = makePlace('t-bowl-yard', () => 0.5, { asDesigned: true }); setPlace(P, 0, 0, 0, 0);
   assert.equal(P.A, 40); assert.equal(P.lines.length, 2);
   const deep = evalLocal(P, -10, 0, MODE_SIM).h; assert.ok(deep < -4.3 && deep > -4.7, 'deep end ' + deep);
   const shallow = evalLocal(P, 8, 2, MODE_SIM).h; assert.ok(shallow < -2.3 && shallow > -2.7, 'shallow end ' + shallow);

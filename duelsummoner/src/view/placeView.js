@@ -55,7 +55,7 @@ function placePaintBase(P, x, z, o) {
     case MAT.step: return pal.step[o.k & 1];
     case MAT.stone: { const row = Math.floor((o.h + 40) / 0.6); return pal.stone[(hash(Math.floor((x + (row & 1) * 0.6) / 1.2), Math.floor(z / 1.2) + row * 7) * 3) | 0]; }
     case MAT.ledge: return pal.ledge[(hash(Math.floor(x / 1.5), Math.floor(z / 1.5)) * 2) | 0];
-    case MAT.pool: { if (o.zone === Z_LIP) return pal.band; const below = p ? p.y0 - o.h : 9; if (o.zone === Z_WALL) return below < 0.55 ? (below < 0.25 ? pal.bandHi : pal.band) : pal.pool;
+    case MAT.pool: { if (o.zone === Z_LIP) return pal.band; const below = p ? (p.R && p.H ? p.y0 + p.H : p.y0) - o.h : 9;       /* (a tiled quarter pipe: its coping is its top) */ if (o.zone === Z_WALL) return below < 0.55 ? (below < 0.25 ? pal.bandHi : pal.band) : pal.pool;
       if (fr(x, 2) < 0.125 || fr(z, 2) < 0.125) return pal.poolLine; return pal.poolFloor[(hash(Math.floor(x / 2), Math.floor(z / 2)) * 2) | 0]; }       // a drained bath: a teal tile band under the coping, faded tile walls, a tiled floor
     case MAT.chan: { if (o.zone === Z_FLOOR) return Math.abs(o.d - o.w) < 0.4 ? pal.chanDk : pal.chan[0]; if (o.zone === Z_WALL && o.w - o.d < 1.2) return pal.chanDk; return pal.chan[(hash(Math.floor(x / 1.2), Math.floor(z / 1.2)) * 2) | 0]; }       // the channel: worn stone, a water stain low on its walls
     case MAT.sand: return dim(pal.sand, 0.97 + 0.06 * hash(Math.floor(x / 0.75), Math.floor(z / 0.75)));
