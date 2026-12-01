@@ -13,7 +13,7 @@ export function defaultMeta() {
     deck: {}, unlockedCards: STARTER.cards.slice(), unlockedItems: STARTER.items.slice(), unlockedBoons: STARTER.boons.slice(), unlockedPickups: STARTER.pickups.slice(), itemsFound: [], stagesOpen: STARTER.stages, questsDone: [],
     totals: { kills: 0, chests: 0, vases: 0, runs: 0, bossKills: 0, stagesCleared: 0, fusions: 0, godFusions: 0, wardenKills: 0, minutes: 0, doorsFound: 0, deaths: 0, pickups: 0, boons: 0 },
     boards: START_BOARDS.slice(), board: 'plain-back',
-    best: {}, keys: {}, oathCount: {}, mastery: {}, maps: {}, duelists: STARTER.duelists.slice(), outfits: [], regalia: [], libraryOff: [], diffUnlock: {}, oathsOpen: [], systems: [], shelf: 1, buys: 0
+    best: {}, keys: {}, oathCount: {}, mastery: {}, maps: {}, duelists: STARTER.duelists.slice(), outfits: [], regalia: [], libraryOff: [], diffUnlock: {}, oathsOpen: [], systems: [], shelf: 1, buys: 0, starters: 2
   };
 }
 export const rankOf = (meta, key) => Math.min(5, meta.deck[key] || 0);
@@ -142,6 +142,15 @@ export function migrateDiffUnlock(meta) {
   return meta;
 }
 
+// Only Wend and Senna are free. Until 1 Dec every save held Kael as its default duelist; he is won like the rest now, so a save from before gives him
+// back unless a feat it has done awards him. Nothing else is touched: every duelist a feat awarded, and everything bought (suits, boards, the Deck Box), stays.
+export function migrateStarters(meta) {
+  if (meta.starters >= 2) return meta;
+  const won = new Set(QUESTS.filter(q => q.reward && q.reward.duelist && (meta.questsDone || []).includes(q.id)).map(q => q.reward.duelist));
+  meta.duelists = (meta.duelists || []).filter(d => d !== 'kael' || won.has('kael'));
+  for (const d of STARTER.duelists) if (!meta.duelists.includes(d)) meta.duelists.push(d);
+  meta.starters = 2; return meta;
+}
 // a save from before the unlock ladder (it has runs, items or quests done): keep every card, item, boon, duelist and stage it already had, and open the three stages. A fresh save starts small.
 export function migrateLadder(meta) {
   if (meta.stagesOpen) return meta; const T = meta.totals || {}, old = (T.runs || 0) > 0 || (meta.unlockedItems || []).length > OLD_STARTER.items.length || (meta.questsDone || []).length > 0;

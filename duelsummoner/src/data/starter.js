@@ -5,7 +5,7 @@ export const STARTER = {
   items: ['worn-duel-glove', 'sand-sandals', 'cracked-hourglass', 'scarab-charm', 'clay-heart', 'lucky-coin', 'whetstone-tablet', 'travelling-cloak', 'lodestone', 'bandaged-hand', 'bronze-scale', 'dueling-boots', 'leather-vest', 'keen-eye', 'brass-ring'],
   boons: ['might', 'swiftness', 'vigor', 'guard'],
   pickups: [2, 3, 4, 5, 7, 9],
-  duelists: ['kael'],
+  duelists: ['wend', 'senna'],       // the two free duelists (DUEL-13, DUEL-35); Kael and every other duelist are won on their maps
   stages: 1
 };
 // what a save from before the unlock ladder already owns (kept whole when it is migrated)

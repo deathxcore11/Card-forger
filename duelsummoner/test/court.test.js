@@ -13,7 +13,7 @@ test('the Court is in the data: 20 Court God summons, 34 secret summons, ten ski
   assert.equal(riderModel('senna', 99), 'd2-senna'); assert.equal(MONSTERS['sx-senna-dawn-wren'].forms.length, 3); assert.equal(MONSTERS[STARTER_SUMMON.choir].forms[0].modelId, 'cg-choir-drowned-bell');
 });
 test('starters are free; a god opens when beaten and bought', () => {
-  const m = defaultMeta(); assert.ok(duelistOpen(m, 'wend') && duelistOpen(m, 'senna') && duelistOpen(m, 'kael')); assert.ok(!duelistOpen(m, 'choir'));
+  const m = defaultMeta(); assert.ok(duelistOpen(m, 'wend') && duelistOpen(m, 'senna')); assert.ok(!duelistOpen(m, 'kael'), 'Kael is won, not free'); assert.ok(!duelistOpen(m, 'choir'));
   assert.equal(buyGod(m, 'choir', 99999), -1);       // not beaten
   assert.deepEqual(beatGod(m, 'choir', 'easy'), ['cg-choir-drowned-bell']); assert.equal(buyGod(m, 'choir', 100), -1); assert.equal(buyGod(m, 'choir', 20000), 5000); assert.ok(duelistOpen(m, 'choir'));
   assert.equal(beatGod(m, 'choir', 'hard').length, 3); assert.equal(simMeta(m).court.length, 4);

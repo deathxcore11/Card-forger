@@ -148,8 +148,8 @@ import { loadSave, freshSave as freshSave4, SAVE_VERSION as SV } from '../src/co
 import { QUESTS } from '../src/data/quests.js';
 import { STARTER } from '../src/data/starter.js';
 
-test('unlock ladder: a fresh save starts small (1 duelist, 12 cards, 15 items, 4 boons, 6 pickups, Easy, stage 1), and the first ten runs unlock something almost every time', () => {
-  const m = defaultMeta(); assert.deepEqual([m.duelists.length, m.unlockedCards.length, m.unlockedItems.length, m.unlockedBoons.length, m.unlockedPickups.length, m.stagesOpen], [1, 12, 15, 4, 6, 1]); assert.equal(m.diffUnlock.ruins, undefined);
+test('unlock ladder: a fresh save starts small (the 2 free duelists, 12 cards, 15 items, 4 boons, 6 pickups, Easy, stage 1), and the first ten runs unlock something almost every time', () => {
+  const m = defaultMeta(); assert.deepEqual([m.duelists.length, m.unlockedCards.length, m.unlockedItems.length, m.unlockedBoons.length, m.unlockedPickups.length, m.stagesOpen], [2, 12, 15, 4, 6, 1]); assert.deepEqual(m.duelists, ['wend', 'senna']);       /* the two free duelists */ assert.equal(m.diffUnlock.ruins, undefined);
   const sm = simMeta(m); assert.deepEqual([sm.boons.length, sm.pickups.length, sm.stagesOpen], [4, 6, 1]);
   const total = ITEMS_COUNT(); assert.equal(total, 179);
   // ten short runs: about 1.5 minutes, 80 kills, a few vases and chests, some pickups, a boon now and then, never a win
@@ -172,11 +172,11 @@ test('unlock ladder: a save from before the ladder keeps everything it owned (ca
   const old = { v: 3, starChips: 40, runs: 9, records: {}, settings: {}, meta: { unlockedCards: ['ember-wyvern', 'kindling-rite', 'deep-marks'], unlockedItems: ['worn-duel-glove', 'hunters-mark', 'traders-seal'], duelists: ['kael', 'mira', 'vesh'], totals: { runs: 9, kills: 2000, chests: 30, vases: 90, bossKills: 2, stagesCleared: 3 }, questsDone: ['husks500'], maps: {}, deck: {}, oathCount: {} } };
   const host = { save: { load: () => old, write: () => true } }, s = loadSave(host);
   assert.equal(s.v, SV); for (const c of old.meta.unlockedCards) assert.ok(s.meta.unlockedCards.includes(c), c); for (const c of old.meta.unlockedItems) assert.ok(s.meta.unlockedItems.includes(c), c);
-  assert.ok(s.meta.duelists.includes('vesh') && s.meta.duelists.includes('mira') && s.meta.duelists.includes('kael')); assert.equal(s.meta.stagesOpen, 3);
+  assert.ok(s.meta.duelists.includes('vesh') && s.meta.duelists.includes('mira') && !s.meta.duelists.includes('kael'));       /* Kael was only the default: he is won now (1 Dec) */ assert.equal(s.meta.stagesOpen, 3);
   for (const b of ['might', 'swiftness', 'vigor', 'haste', 'guard', 'plenty', 'renewal']) assert.ok(s.meta.unlockedBoons.includes(b), b);
   assert.equal(s.meta.unlockedItems.length, 3, 'an old save is not handed the new starter items it did not choose'); assert.equal(s.meta.totals.runs, 9);
   const young = { v: 3, starChips: 0, runs: 0, records: {}, settings: {}, meta: { unlockedCards: ['ember-wyvern'], unlockedItems: ['worn-duel-glove'], duelists: ['kael', 'mira'], totals: { runs: 0 }, questsDone: [], maps: {}, deck: {}, oathCount: {} } };
-  const y = loadSave({ save: { load: () => young, write: () => true } }); assert.equal(y.meta.stagesOpen, 1); assert.deepEqual(y.meta.duelists, ['kael']); assert.equal(y.meta.unlockedItems.length, 15);
+  const y = loadSave({ save: { load: () => young, write: () => true } }); assert.equal(y.meta.stagesOpen, 1); assert.deepEqual(y.meta.duelists, ['wend', 'senna']); assert.equal(y.meta.unlockedItems.length, 15);
   const f = loadSave({ save: { load: () => null, write: () => true } }); assert.equal(f.meta.stagesOpen, 1);
 });
 

@@ -42,7 +42,7 @@ const STAT_LABEL = { reach: 'Reach', burnDps: 'Burn', burnDur: 'Burn', markDur: 
 
 export function initMenus(env) {
   const save = env.save, meta = () => save.meta, portraits = env.portraits || {};
-  const sel = { duelist: 'kael', map: MAPS[0].id, difficulty: save.settings.difficulty || 'medium', oaths: [] };
+  const sel = { duelist: 'wend', map: MAPS[0].id, difficulty: save.settings.difficulty || 'medium', oaths: [] };
   let preview = null, oathPanel = false, questTab = 'General', libTab = 'Monsters', hideDone = false, note = '', lastKey = '', libSel = '', libEl = '', libForm = '';
   const stopPreview = () => { if (preview) { preview.stop(); preview = null; } };
   const persist = () => env.persist();
@@ -82,7 +82,7 @@ export function initMenus(env) {
   // ---------- duelist select ----------
   function showDuelists() { document.body.dataset.menu = 'select';
     const unlocked = id => meta().duelists.includes(id) && !DUELIST_INFO[id].locked || meta().duelists.includes(id);
-    if (!unlocked(sel.duelist)) sel.duelist = 'kael';
+    if (!DUELIST_INFO[sel.duelist] || !unlocked(sel.duelist)) sel.duelist = 'kael';       // this old screen only knows its own four
     const grid = DUELIST_ORDER.map(id => { const D = DUELIST_INFO[id], open = unlocked(id); return '<button class="portrait' + (id === sel.duelist ? ' sel' : '') + (open ? '' : ' locked') + '" data-d="' + id + '"><span class="face" style="' + (open ? 'background:#' + D.color.toString(16).padStart(6, '0') : '') + '">' + (open ? (portraits[id] ? '<img class="faceImg" alt="" src="' + portraits[id].tile + '">' : '<img class="faceImg" alt="" hidden data-art="' + id + '"><b>' + initial(id) + '</b>') : '?') + '</span><small>' + (open ? D.name : '???') + '</small></button>'; }).join('');
     const D = DUELIST_INFO[sel.duelist], mst = masteryOf(meta(), sel.duelist), m = meta().mastery[sel.duelist] || { runs: 0, kills: 0 };
     const outfits = D.outfits.map(o => '<span class="slot' + (outfitUnlocked(meta(), sel.duelist, o) ? ' on' : '') + '" title="' + o.name + '">' + (outfitUnlocked(meta(), sel.duelist, o) ? o.name[0] : '&#128274;') + '</span>').join('') + '<span class="slot" title="locked">&#128274;</span>';

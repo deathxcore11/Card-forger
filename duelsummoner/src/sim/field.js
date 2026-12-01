@@ -154,8 +154,8 @@ function rarityRoll(g) {
 const ORDER = ['common', 'rare', 'epic', 'legendary'];
 
 // every card the duelist can be offered right now
-export function candidates(g, minRarity) {
-  const f = g.field, c = [], free = f.monsters.some(m => !m), freeS = f.spells.some(s => !s);
+export function candidates(g, minRarity, open) {
+  const f = g.field, c = [], free = !!open || f.monsters.some(m => !m), freeS = !!open || f.spells.some(s => !s);       /* open: as if a zone of each kind were free (the swap cards of a full field, swapCards below) */
   const minI = minRarity ? ORDER.indexOf(minRarity) : 0;
   const push = (id, kind, isNew, to) => { if (MONSTERS[id] && MONSTERS[id].god && !courtPush(g, f, c, id, isNew, to)) return; const RB = MONSTERS[id] && MONSTERS[id].roster; if (RB && !(g.opts && g.opts.roster)) return; if (MONSTERS[id] && g.unlockedSummons && !g.unlockedSummons.has(id)) return; if (MONSTERS[id] && isNew && g.pool && !g.pool.has(id)) return;       /* only the run's chosen pool deals new summons (LOAD-02); one already on the field still levels and fuses */       /* a save owns 8 summons at first and unlocks the rest (src/core/summonUnlocks.js) */ if (!RB && g.unlockedCards && (MONSTERS[id] || SPELLS[id] || TRAPS[id] || ONE_SHOTS[id]) && !g.unlockedCards.has(id)) return;       /* the roster's basics are all in the pool of a roster game (their unlock rules are not set yet) */ const d = cardDef(id); if (f.banished.has(id)) return; if (kind === 'monster') { const own = f.monsters.find(x => x && x.id === id); if (isNew) c.push({ id, kind, isNew, to, any: true, rarity: 'common' }); else if (!minI) c.push({ id, kind, isNew, to, rarity: FUSIONS[id] ? d.rarity || 'common' : (own && own.rar) || 'common', roll: own && own.rm }); return; }       /* a base summon has no rarity of its own: a new copy rolls one when it is dealt (below); an upgrade shows the copy on the field */ if (ORDER.indexOf(d.rarity || 'common') >= minI) c.push({ id, kind, isNew, to, rarity: d.rarity || 'common' }); };
   for (const id of Object.keys(MONSTERS)) {
@@ -215,9 +215,27 @@ export function buildOffer(g, minRarity, reroll) {
     if (!tier.length) tier = pool;
     take(tier[Math.floor(g.rl() * tier.length)]);
   }
+  if (out.length < OFFER.size && !minRarity) { const sw = swapCards(g, out); while (out.length < OFFER.size && sw.length) out.push(sw.splice(Math.floor(g.rl() * sw.length), 1)[0]); }       // a level-up deals three: a full field is topped up with swap cards
   for (const c of out) if (c.any) { const r = rollSummon(g.rl, g.mods.luck, (MONSTERS[c.id] || {}).job, minRarity === 'legendary' ? 'epic' : minRarity); c.rarity = r.rarity; c.roll = r.mods; delete c.any; }       // each new summon dealt is its own copy: rarity from luck, then its modifiers
   for (const c of out) { if (isUp(c)) seen[c.id] = g.offerN; } if (!reroll) g.lastOffered = out.map(c => c.id); else g.lastOffered = out.map(c => c.id);
   const flag = out.some(isUp); if (reroll && H.length) H[H.length - 1] = flag; else H.push(flag); if (H.length > 3) H.shift();
+  return out;
+}
+
+// Swap cards: with every zone of a kind full, a level-up used to deal only the levels of what is held (one summon and one Spell on a new save: the same
+// two cards every time, then one, then none). The hand is topped up to three with cards of the run's pool that are not on the field: taking one puts it
+// in the zone of the lowest-level card of its kind, which leaves the field. The duelist's main summon and a Fusion are never swapped out, so with one
+// Monster Zone the other summons wait for a second zone (bought in the Deck Box).
+export function swapCards(g, have) {
+  const f = g.field, D = DUELISTS[f.duelist] || {}, held = new Set((have || []).map(c => c.id)), out = [];
+  const lowest = (slots, ok) => { let b = -1; slots.forEach((x, i) => { if (x && ok(x) && (b < 0 || x.level < slots[b].level)) b = i; }); return b; };
+  const zs = f.spells.some(x => !x) ? -1 : lowest(f.spells, () => true), zm = f.monsters.some(x => !x) ? -1 : lowest(f.monsters, m => m.id !== D.start && !FUSIONS[m.id]);
+  if (zs < 0 && zm < 0) return out;
+  for (const c of candidates(g, null, true)) {
+    if (!c.isNew || held.has(c.id)) continue;
+    if (c.kind === 'spell' && zs >= 0 && !f.spells.some(x => x && x.id === c.id)) out.push(Object.assign(c, { to: 1, swap: zs, swapFor: f.spells[zs].id }));
+    else if (c.kind === 'monster' && zm >= 0 && !f.monsters.some(x => x && x.id === c.id)) out.push(Object.assign(c, { to: 1, swap: zm, swapFor: f.monsters[zm].id }));
+  }
   return out;
 }
 
@@ -271,12 +289,14 @@ function applyCard(g, c) {
     const m = f.monsters.find(x => x && x.id === c.id);
     if (m) { const before = formOf(m.id, m.level), from = m.level; m.level = c.to; evolve(g, m, before); if (g.v2) v2Event(g, 'tier', { m, from, to: m.level }); } else {
       let i = f.monsters.findIndex((x, k) => !x && f.bonusM[k] > 0); if (i < 0) i = f.monsters.findIndex(x => !x);
+      if (i < 0 && c.swap >= 0 && f.monsters[c.swap] && f.monsters[c.swap].id === c.swapFor) { i = c.swap; f.monsters[i] = null; }       // a swap card: the summon it names leaves its zone
       if (i >= 0) { const start = Math.min(monsterMax(c.id), Math.max(1 + f.bonusM[i], g.v2 ? v2Egg(g) : 1)); f.bonusM[i] = 0; f.monsters[i] = newMonster(c.id, start, g.rcos); if (c.roll) { f.monsters[i].rar = c.rarity; f.monsters[i].rm = c.roll; } g.event('summon', c.id); if (start > 1) g.event('banner', def(c.id).name + ' starts at level ' + start + ' (Tribute).'); }
     }
   } else if (c.kind === 'spell' || c.kind === 'trap') {
     const s = f.spells.find(x => x && x.id === c.id);
     if (s) s.level = c.to; else {
       let i = f.spells.findIndex((x, k) => !x && f.bonusS[k] > 0); if (i < 0) i = f.spells.findIndex(x => !x);
+      if (i < 0 && c.swap >= 0 && f.spells[c.swap] && f.spells[c.swap].id === c.swapFor) { i = c.swap; f.spells[i] = null; }       // a swap card: the Spell it names leaves its zone
       if (i >= 0 && TRAPS[c.id]) { g.trapEver = true; g.trapsSet++; }
       if (i >= 0) { const start = Math.min(LEVELS.spellMax, 1 + f.bonusS[i]); f.bonusS[i] = 0; f.spells[i] = { id: c.id, level: start, cd: 0, rootFx: 0 }; }
     }
