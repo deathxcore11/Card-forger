@@ -186,3 +186,18 @@ test('a spine transfer: the transfer input in the air over the spine carries the
   let upV = 0, over = false, ev = ''; for (let n = 0; n < 300; n++) { if (p.grounded) upV = r.speed; const was = p.grounded; g.step(DT, { f: 0, r: 0, yaw: r.heading + Math.PI, revert: !p.grounded && p.vy > 0 && r.vert }); g.drainEvents((ty, a, b, c, d) => { if (ty === 'trick') ev += d + ' '; }); if (!was && p.grounded) { over = vOf(g, P) > crest + 0.5; break; } }
   assert.ok(over && r.speed >= upV * 0.9 && /Transfer/.test(ev), 'over the spine: ' + over + ', ' + upV.toFixed(1) + ' m/s up, ' + r.speed.toFixed(1) + ' m/s down the far side (' + ev + ')');
 });
+
+// No slope may trap the rider (found riding the park: an air out of a pipe at 26 m/s, a roll north over the next deck, and the card stuck on the lip of the next pipe showing 26 m/s and going nowhere: the drop in
+// put it back on the top of the wall every tick). The sweep: along the west lane, from a start every 3 m, north and south, at the cruise, the push and the crouch's top speed, hands off; over any half second
+// on the ground with the card showing more than 5 m/s it has moved at least half of what that speed covers.
+test('the west lane swept at 14, 18 and 26 m/s, both ways, across every deck edge, bank and lip: the card always moves at the speed it shows', () => {
+  const g = mk(), P = parkOf(g), p = g.p, r = p.ride, bad = []; let runs = 0, wins = 0;
+  for (const u of [-92, -99]) for (const s of [14, 18, 26]) for (const dir of [1, -1]) for (let v0 = -58; v0 <= 103; v0 += 3) {
+    put(g, P, u, v0, dir > 0 ? Math.atan2(-P.s, P.c) : Math.atan2(P.s, -P.c), s); Object.assign(r, { vert: false, grind: null, wall: null, manual: false, halt: false, vertG: 0, vertOut: undefined, climbTop: undefined, bailT: 0, crouch: 0 }); runs++;
+    const H = []; let worst = null;
+    for (let t = 0; t < 60 * 4; t++) { g.step(DT, { f: 0, r: 0, yaw: r.heading + Math.PI }); H.push([p.x, p.y, p.z, r.speed, p.grounded && !r.grind && !(r.bailT > 0)]);
+      if (H.length > 30) { const a = H[H.length - 31]; let ok = true, vs = 0, lo = 99; for (let k = H.length - 31; k < H.length; k++) { ok = ok && H[k][4]; vs += H[k][3]; if (H[k][3] < lo) lo = H[k][3]; }
+        if (ok && lo > 5) { wins++; const d = Math.hypot(p.x - a[0], p.y - a[1], p.z - a[2]), want = 0.5 * (vs / 31) * 0.5; if (d < want && (!worst || d / want < worst[0])) { const [lu, lv] = [(p.x - P.x) * P.c + (p.z - P.z) * P.s, -(p.x - P.x) * P.s + (p.z - P.z) * P.c]; worst = [d / want, 'from v ' + v0 + (dir > 0 ? ' north' : ' south') + ' at ' + s + ' (u ' + u + '): at u ' + lu.toFixed(1) + ' v ' + lv.toFixed(2) + ' y ' + (p.y - P.hc).toFixed(2) + ' it moved ' + d.toFixed(2) + ' m in 0.5 s showing ' + (vs / 31).toFixed(1) + ' m/s']; } } } }
+    if (worst) bad.push(worst[1]); }
+  assert.ok(runs > 600 && wins > 20000, runs + ' runs, ' + wins + ' half seconds checked'); assert.deepEqual(bad.slice(0, 12), [], bad.length + ' of ' + runs + ' runs had the card showing a speed it was not moving at');
+});
