@@ -9,6 +9,7 @@ import { testDrop } from './testdrop.js';
 import { jumpToStage } from './stages.js';
 import { loadMap } from './terrain.js';
 import { atan2, sin, cos } from './dmath.js';
+import { TIMES } from '../data/themes.js';
 
 export const CUSTOM_ID = 'custom';
 const PI = 3.141592653589793, D2R = PI / 180, r2 = v => Math.round(v * 100) / 100;
@@ -48,7 +49,7 @@ function startOf(spec) {
   return { u: 0, v: 0, face: 90, from: 'middle' };
 }
 
-// Load a park into the running game g. rec: the room record; o: { sandbox = true, start: { u, v, y, face }, mechanics = false }.
+// Load a park into the running game g. rec: the room record; o: { sandbox = true, start: { u, v, y, face }, mechanics = false, time = 'morning' }.
 // Returns { ok, faults, place, drop, start } or { ok: false, faults } (the game is left as it was). Never throws on a bad record.
 export function loadParkInto(g, rec, o) {
   o = o || {}; const B = buildPark(rec); if (!B.ok) return { ok: false, faults: B.faults };
@@ -58,12 +59,12 @@ export function loadParkInto(g, rec, o) {
   if (keep && (Math.abs(keep.u) > rec.A - 1 || Math.abs(keep.v) > rec.B - 1)) keep = null;
   install(B.spec); builds++;
   g.opts.test = Object.assign({}, g.opts.test || {}, { id: CUSTOM_ID, husks: 0, sandbox: o.sandbox !== false, mechanics: !!o.mechanics }); g.opts.plan = true; g.opts.offers = false;
-  if (g.stages && g.mode !== 'classic') { g.stage = 0; jumpToStage(g, 0); }
+  if (g.stages && g.mode !== 'classic') { const ti = Math.max(0, TIMES.indexOf(o.time)); g.stage = ti; jumpToStage(g, ti); }       // o.time: morning (the default), evening or night
   if (g.map) { g.map.key = g.map.hash = g.map.key.split('|park')[0] + '|park' + builds; loadMap(g.map); }       // a new key: the terrain and the view are built again even on the same seed
   if (g.en && g.en.alive) g.en.alive.fill(0); for (const s of g.sp || []) s.alive = false;       // nothing left over from before
   if (o.sandbox !== false && g.field) { const M = g.field.monsters; for (let i = 0; i < M.length; i++) M[i] = null; }
   const P = customPlace(g); if (!P) return { ok: false, faults: B.faults.concat([{ level: 'error', code: 'record', text: 'the park was built but is not in the world' }]) };
-  P.marks = B.spec.marks; P.props = B.spec.props; P.parkId = rec.id || null; P.area = B.spec.area; P.liquids = B.spec.liquids || null;
+  P.marks = B.spec.marks; P.props = B.spec.props; P.parkId = rec.id || null; P.area = B.spec.area; P.liquids = B.spec.liquids || null; P.liquidGrid = B.spec.liquidGrid || null; P.dangers = B.spec.dangers || [];       // looks only (src/view/liquidView.js draws them; no damage)
   const st = S ? { u: S.u, v: S.v, face: S.face !== undefined ? S.face : 90, from: 'given' } : keep ? Object.assign({ from: 'kept' }, keep) : startOf(B.spec);
   g.tdropMap = g.map; g.tdrop = st ? Object.assign(dropAt(P, st.u, st.v, st.face), { name: P.name }) : null;
   if (!g.tdrop) g.tdropMap = null;       // the first gate (testDrop's own drop point)

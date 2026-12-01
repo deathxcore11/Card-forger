@@ -140,7 +140,7 @@ test('the editor\'s words: a trader mark, prop scale written as s, a kit prop dr
   assert.equal(me.rot, 30, 'scenery stands at its own angle: ' + sc); assert.ok(!B2.faults.some(f => /nearest quarter turn/.test(f.text)), 'no snap warning for look-only scenery');
 });
 
-test('ground: the editor\'s grid is laid as the floor (bilinear, as the editor reads it), checked, and steep cells warned; liquids are said, not dropped', () => {
+test('ground: the editor\'s grid is laid as the floor (bilinear, as the editor reads it), checked, and steep cells warned; liquids are carried and drawn', () => {
   const nu = 41, h = new Array(nu * nu).fill(0); for (let j = 0; j < nu; j++) for (let i = 0; i < nu; i++) h[j * nu + i] = i >= 30 ? 2 : 0;
   const B = buildPark(lot({ ground: { step: 2, nu, nv: nu, h } })); assert.ok(B.ok, JSON.stringify(errs(B.faults))); assert.equal(B.spec.ops[0][0], 'ground', 'the ground takes the first floor op\'s place');
   const P = makePlaceFrom(Object.assign({}, B.spec, { id: '_groundcheck' }), {});
@@ -151,7 +151,7 @@ test('ground: the editor\'s grid is laid as the floor (bilinear, as the editor r
   assert.ok(st.faults.some(f => f.code === 'ground-steep' && f.level === 'warn'), 'over 60 degrees between two points');
   assert.equal(buildPark(lot({ ground: { step: 2, nu, nv: nu, h: h.slice(1) } })).ok, false, 'h the wrong length'); assert.equal(buildPark(lot({ ground: { step: 2, nu, nv: nu, h: h.map(() => NaN) } })).ok, false);
   assert.ok(buildPark(lot({ ground: { step: 4, nu: 21, nv: 21, h: new Array(441).fill(1) } })).faults.some(f => f.code === 'ground' && /editor's grid for this park is 41 x 41 at step 2/.test(f.text)));
-  const lq = buildPark(lot({ liquids: [{ k: 'lava', level: 0, cells: [[0, 0, 5]] }], liquidGrid: { step: 2, nu, nv: nu } })); assert.ok(lq.ok); assert.ok(lq.faults.some(f => f.code === 'not-yet' && /liquid/.test(f.text))); assert.equal(lq.spec.liquids.length, 1);
+  const lq = buildPark(lot({ liquids: [{ k: 'lava', level: 0, cells: [[0, 0, 5]] }], liquidGrid: { step: 2, nu, nv: nu } })); assert.ok(lq.ok); assert.ok(!lq.faults.some(f => f.code === 'not-yet' && /liquid/.test(f.text)), 'liquids are drawn now'); assert.equal(lq.spec.liquids.length, 1); assert.deepEqual(lq.spec.liquidGrid, { step: 2, nu, nv: nu });
 });
 
 test('gates and starts: a blocked gate, a gate off its edge and a start inside a wall are faults', () => {

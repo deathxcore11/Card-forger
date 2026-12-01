@@ -10,6 +10,8 @@ import { makePlaceFrom, placeSpec, sizeFaults, sizeRules, CRUISE, PART_T, MAT, p
 import { MAP_SHAPES } from '../data/shapes/index.js';
 import { PARK_MODELS } from '../data/parkModels.gen.js';
 import { resolveStyle, isStyle, styleKeys } from '../gen/world/parkstyle.js';
+import { checkLiquids } from '../gen/world/liquids.js';
+import { PLAYER_BUILD } from '../core/devgate.js';
 
 export const FORMAT_V = 1;
 const r2 = v => Math.round(v * 100) / 100, TAU = 6.283185307179586, D2R = Math.PI / 180;
@@ -64,9 +66,12 @@ export const MARK_KINDS = ['spawn', 'start', 'gate', 'vendor', 'trader', 'brazie
   'bossarrive', 'enemyzone', 'checkpoint', 'trigger', 'boon', 'letter', 'altar', 'boss', 'elite', 'gap', 'secret'];
 
 // ---------- models ----------
-export function parkModels() {
-  return Object.keys(PARK_MODELS).map(id => { const m = PARK_MODELS[id], o = { id, name: m.name, cat: m.cat, w: m.w, d: m.d, h: m.h, kinds: m.kinds.slice(), ride: m.ride ? JSON.parse(JSON.stringify(m.ride)) : null, art: m.art, breakable: !!m.breakable };
-    if (m.danger) o.danger = m.danger; if (m.knock) o.knock = true; if (m.stack) o.stack = m.stack; return o; });
+// a model only the level editor shows (its mark pins, pin-*, editorOnly): never drawn in a run and never listed in a player build
+export const isEditorOnly = (id, M) => (typeof id === 'string' && /^pin-/.test(id)) || !!(M && M.editorOnly);
+export function parkModels(o) {
+  const player = o && o.player !== undefined ? !!o.player : PLAYER_BUILD;
+  return Object.keys(PARK_MODELS).filter(id => !(player && isEditorOnly(id, PARK_MODELS[id]))).map(id => { const m = PARK_MODELS[id], o = { id, name: m.name, cat: m.cat, w: m.w, d: m.d, h: m.h, kinds: m.kinds.slice(), ride: m.ride ? JSON.parse(JSON.stringify(m.ride)) : null, art: m.art, breakable: !!m.breakable };
+    if (m.danger) o.danger = m.danger; if (m.knock) o.knock = true; if (m.stack) o.stack = m.stack; if (isEditorOnly(id, m)) o.editorOnly = true; return o; });
 }
 export const modelOf = id => PARK_MODELS[id] || null;
 export const RIDE_KINDS = ['top', 'top2', 'top3', 'box', 'ledge', 'ledge2', 'ledge3', 'wall', 'wall2', 'bank', 'roller', 'pool', 'rail', 'pyramid', 'steps', 'shape'];
@@ -108,9 +113,9 @@ export function propOps(pr, M) {
   else { const me = { k: 'kit', id: pr.id, u: r2(pr.u), v: r2(pr.v), kr, y, s }; if (offQ && !ridden && !M.danger) me.rot = r2(rot); out.mesh.push(me); }
   if (typeof pr.look === 'string' && pr.look && pr.look !== pr.id) out.warn.push('look "' + pr.look + '" is not drawn by the game yet: the base model is shown');
   if (typeof pr.tint === 'string' && pr.tint && pr.tint !== 'none') out.warn.push('tint "' + pr.tint + '" is not laid on props by the game yet: drawn untinted');
-  if (M.danger) { const r = rect(-M.w / 2, -M.d / 2, M.w / 2, M.d / 2); add(['ledge', ...r, r2(y + 0.02), MAT.sand], { surf: M.danger }); }       // a danger tile: its look only (the hazard comes later)
+  if (M.danger) { const r = rect(-M.w / 2, -M.d / 2, M.w / 2, M.d / 2); add(['ledge', ...r, r2(y + 0.02), MAT.sand], { surf: M.danger }); out.danger = { id: pr.id, danger: M.danger, u: r2(pr.u), v: r2(pr.v), u0: r[0], v0: r[1], u1: r[2], v1: r[3], y: r2(y + 0.02), art: art }; }       // a danger tile: its look only (the hazard comes later); with no baked art its surface is drawn in its liquid's look (src/gen/world/liquids.js)
   else if (!ridden && !kits && art && M.h * s >= 2.2 && !/arch|grass|scrub|shards|banner|lantern/.test(pr.id)) add(['solid', r2(pr.u), r2(pr.v), y, r2(Math.max(0.3, Math.min(2.5, Math.min(M.w, M.d) * s * 0.3))), r2(M.h * s)]);       // a tall model with no ride blocks: a round solid at its middle, so what is seen is hit
-  if (!art) out.warn.push('has no art baked into the game yet: ' + (ridden ? 'its ride blocks are drawn as stone' : 'not shown and not solid'));
+  if (!art) out.warn.push('has no art baked into the game yet: ' + (M.danger ? 'its tile is drawn in the ' + M.danger + ' look' : ridden ? 'its ride blocks are drawn as stone' : 'not shown and not solid'));
   return out;
 }
 
@@ -301,7 +306,7 @@ export function buildPark(rec, opts) {
   m0.forEach((m, i) => { const o = meshFault(m, i, rec.A, rec.B, mpush); if (o) mesh.push(JSON.parse(JSON.stringify(o))); });
   rec.ops.forEach((op, i) => { if (Array.isArray(op) && (op[0] === '$m' || op[0] === 'm')) { const o = meshFault(op[1], 'in op ' + i, rec.A, rec.B, mpush); if (o) mesh.push(JSON.parse(JSON.stringify(o))); } });
   // what the game does not use yet: said, not dropped in silence
-  if (Array.isArray(rec.liquids) && rec.liquids.length) warn('not-yet', rec.liquids.length + ' liquid areas (liquids): drawn by the level editor only, the game does not draw them yet (looks only, no damage); carried on the place');
+  const LQ = checkLiquids(rec, err, warn);       // liquids: drawn by the game (src/view/liquidView.js), looks only, no damage
   if (Array.isArray(rec.places) && rec.places.some(q => q && Array.isArray(q.ops) && q.ops.length)) warn('not-yet', 'places[] carry their own ops: those are not ridden. An area record lays its places into ops (node tools/area-records.mjs writes it so)');
   // gates
   const gates = []; (rec.gates || []).forEach((g, i) => { if (!g || !['-u', '+u', '-v', '+v'].includes(g.side) || !isNum(g.u) || !isNum(g.v)) { err('gate', 'gate ' + i + ' is not { side: -u|+u|-v|+v, u, v, w }', { gate: i }); return; } if (Math.abs(g.u) > rec.A + 0.01 || Math.abs(g.v) > rec.B + 0.01) err('outside', 'gate ' + i + ' at [' + g.u + ', ' + g.v + '] is outside the park', { gate: i, at: [g.u, g.v] }); gates.push({ side: g.side, u: g.u, v: g.v, w: isNum(g.w) && g.w > 0 ? g.w : 16 }); });
@@ -311,10 +316,11 @@ export function buildPark(rec, opts) {
     if (isNum(m.u) && isNum(m.v) && (Math.abs(m.u) > rec.A + 0.01 || Math.abs(m.v) > rec.B + 0.01)) err('outside', 'mark ' + i + ' ' + m.k + ' at [' + m.u + ', ' + m.v + '] is outside the park', { mark: i, at: [m.u, m.v] }); });
   if ((rec.marks || []).length > LIMIT.marks) err('record', 'over ' + LIMIT.marks + ' marks');
   // props: models placed by id, their ride blocks as ops
-  const props = []; if ((rec.props || []).length > LIMIT.props) err('record', 'over ' + LIMIT.props + ' props');
+  const props = [], dangers = []; if ((rec.props || []).length > LIMIT.props) err('record', 'over ' + LIMIT.props + ' props');
   (rec.props || []).forEach((pr, i) => {
     const at = { prop: i }, M = pr && modelOf(pr.id);
     if (!pr || typeof pr !== 'object') { err('prop', 'prop ' + i + ' is not an object', at); return; }
+    if (pr && isEditorOnly(pr.id, M)) { warn('prop', 'prop ' + i + ' ' + pr.id + ': an editor pin, never placed in a run (dropped)', at); return; }
     if (!M) { err('model', 'prop ' + i + ': unknown model id "' + pr.id + '" (list().parkModels lists them)', at); return; }
     if (!isNum(pr.u) || !isNum(pr.v)) { err('prop', 'prop ' + i + ' ' + pr.id + ': u and v must be numbers', at); return; }
     for (const c of ['y', 'rot', 'scale', 's']) if (pr[c] !== undefined && pr[c] !== null && !isNum(pr[c])) { err('prop', 'prop ' + i + ' ' + pr.id + ': ' + c + ' is not a number', at); return; }
@@ -331,10 +337,10 @@ export function buildPark(rec, opts) {
   const P0 = buildPlace(base, true);
   for (const q of props) { const pr = q.pr; if (!isNum(pr.y)) { pr.y = P0 ? r2(evalAt(P0, pr.u, pr.v)) : 0; } const R = propOps(pr, q.M); for (const w of R.warn) warn('prop', 'prop ' + q.i + ' ' + pr.id + ': ' + w, { prop: q.i, at: [pr.u, pr.v] });
     R.ops.forEach((o, j) => { if (R.style[j]) { const S = resolveStyle(R.style[j], mapId); if (S.mat !== undefined || S.tintC !== undefined) style[ops.length] = S; } origin.push({ prop: q.i }); ops.push(o); });
-    for (const m of R.mesh) mesh.push(m); }
+    for (const m of R.mesh) mesh.push(m); if (R.danger) dangers.push(Object.assign({ prop: q.i }, R.danger)); }
   const spec = { id: rec.id || 'park', name: rec.name || 'A park', parkMap: mapId, A: rec.A, B: rec.B, ops, mesh, gates, lines: Array.isArray(rec.lines) ? JSON.parse(JSON.stringify(rec.lines)) : [], sizes: rec.sizes || null,
     marks: JSON.parse(JSON.stringify(rec.marks || [])), props: props.map(q => q.pr), area: rec.area !== undefined ? JSON.parse(JSON.stringify(rec.area)) : undefined, _style: style, _origin: origin };
-  if (G) spec.ground = G; if (Array.isArray(rec.liquids) && rec.liquids.length) { spec.liquids = JSON.parse(JSON.stringify(rec.liquids)); spec.liquidGrid = rec.liquidGrid ? JSON.parse(JSON.stringify(rec.liquidGrid)) : null; }
+  if (G) spec.ground = G; if (LQ) { spec.liquids = LQ.liquids; spec.liquidGrid = LQ.grid; } spec.dangers = dangers;
   // what the sim cannot ride: crossings (as designed), then the ride-size rule's leftovers (as the game builds it: warnings, the park still rides)
   const P1 = buildPlace(Object.assign({}, spec, { id: '_parkcheck' }), true);
   if (P1) { overlaps(P1, (c, t, x) => { const o = x.op !== undefined ? origin[x.op] : null; err(c, t, Object.assign({}, x, o && o.prop !== undefined ? { prop: o.prop, op: undefined } : o ? { op: o.op } : {})); });

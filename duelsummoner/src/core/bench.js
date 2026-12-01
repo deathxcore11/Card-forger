@@ -38,6 +38,7 @@ import { spawnEnemy } from '../sim/enemies.js';
 import { spawnSpecial } from '../sim/specials.js';
 import { loadParkInto, ensureCustom, CUSTOM_ID, riderInPark, customPlace, inCustom } from '../sim/parkload.js';
 import { parkOps, parkModels, parkStyle, validatePark, MARK_KINDS, FORMAT_V } from '../sim/parkformat.js';
+import { liquidSummary } from '../gen/world/liquids.js';
 import { testDrop } from '../sim/testdrop.js';
 import { toLocal } from '../gen/world/places.js';
 import { jumpToStage } from '../sim/stages.js';
@@ -274,7 +275,7 @@ export function bootBench(env) {
   const parent = () => (typeof window !== 'undefined' && window.parent && window.parent !== window ? window.parent : null);
   const tell = (msg, to, origin) => { const t = to || parent(); if (!t) return; const o = origin && origin !== 'null' ? origin : PARENT_ORIGIN || '*'; try { t.postMessage(msg, o); } catch (e) { warn('bench: the park message could not be sent: ' + (e && e.message)); } };
   async function loadParkNow(rec, o) {
-    o = Object.assign({ sandbox: true, mechanics: false }, o || {});
+    o = Object.assign({ sandbox: true, mechanics: false }, S && S.time ? { time: S.time } : {}, o || {});       // time: the setup's time word (time=night in the address) unless the call gives its own
     if (typeof rec === 'string') { try { rec = JSON.parse(rec); } catch (e) { return { ok: false, faults: [{ level: 'error', code: 'record', text: 'the park is not JSON: ' + e.message }] }; } }
     const pre = validatePark(rec); if (pre.some(f => f.level === 'error')) return { ok: false, faults: pre };
     if (env.propLooks && rec.props && rec.props.length) { const ids = [...new Set(rec.props.map(p => p && p.id).filter(Boolean))]; try { await Promise.race([env.propLooks(ids), new Promise(r => setTimeout(r, 6000))]); } catch (e) { warn('bench: the props\' models could not be loaded: ' + (e && e.message)); } }
@@ -317,7 +318,7 @@ export function bootBench(env) {
     for (const e of PARK_Q.splice(0)) parkMsg(e);
     if (CUSTOM) tell({ type: 'ds-park-ready', format: FORMAT_V });
   }
-  const parkState = () => { const P = customPlace(g); if (!P || !inCustom(g)) return null; return Object.assign({}, park || {}, { place: CUSTOM_ID, marks: P.marks || [], props: (P.props || []).length, rider: riderInPark(g) }); };
+  const parkState = () => { const P = customPlace(g); if (!P || !inCustom(g)) return null; return Object.assign({}, park || {}, { place: CUSTOM_ID, marks: P.marks || [], props: (P.props || []).length, dangers: (P.dangers || []).map(d => ({ id: d.id, danger: d.danger, u: d.u, v: d.v, prop: d.prop })), liquids: liquidSummary(P.liquids), rider: riderInPark(g) }); };
 
   // ---- the save ----
   const persist = () => env.writeSave(env.host, env.save);

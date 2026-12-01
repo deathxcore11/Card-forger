@@ -5,6 +5,7 @@ import { writeFileSync } from 'node:fs';
 import { parkOps, parkModels, parkStyle, MARK_KINDS, FORMAT_V, RIDE_KINDS, NOT_YET, MESH_KINDS } from '../src/sim/parkformat.js';
 import { sizeRules, CRUISE, MAT } from '../src/gen/world/places.js';
 import { execSync } from 'node:child_process';
+import { EDITOR_LIQUIDS } from '../src/gen/world/liquids.js';
 
 const out = process.argv[2]; if (!out) { console.error('usage: node tools/park-format-doc.mjs <out.md>'); process.exit(1); }
 let head = '', branch = ''; try { const cwd = new URL('..', import.meta.url).pathname; head = execSync('git rev-parse --short HEAD', { cwd }).toString().trim(); branch = execSync('git rev-parse --abbrev-ref HEAD', { cwd }).toString().trim(); } catch (e) { head = head || '?'; branch = branch || '?'; }
@@ -44,7 +45,7 @@ L.push('| `props` | models placed by id (section 4) | id, numbers, inside the pa
 L.push('| `marks` | `[{ k, u, v, y, ... }]` carried untouched (section 6) | kind known, u/v/y/r/face numbers, inside the park |');
 L.push('| `area` | anything (the area\'s own data); carried to the place untouched | none |');
 L.push('| `ground` | `{ step, nu, nv, h }`: the terrain brush\'s height grid, metres **over the park ground** (not world heights), from the south-west corner (-A, -B), `h[j * nu + i]` at (-A + i * step, -B + j * step), bilinear between points (the editor\'s E.dh). The editor\'s grid: step 4 when A or B is over 160 m, else 2; nu = round(2A / step) + 1. The game lays it as the park\'s floor: it takes the place of the first op when that is the floor over the whole park (its height and surface), else lies under op 0; any later op lies over it, so the ground never shows under a placed piece | every height a number from -60 to 150 and nu x nv of them (error); a grid that is not the editor\'s own size or reaches past the park, u0/v0 off the corner, a cell steeper than 60 degrees (warnings) |');
-L.push('| `liquids`, `liquidGrid` | the liquid brush (`[{ k, level, cells: [[i, j, run]] }]` on `{ step, nu, nv }`): looks only, drawn by the editor | carried on the place; a `not-yet` warning says the game does not draw them yet |');
+L.push('| `liquids`, `liquidGrid` | the liquid brush, **looks only** (no damage, no slowdown): `[{ k, level, cells: [[i, j, run], ...] }]` on `{ step, nu, nv }`. k: ' + EDITOR_LIQUIDS.map(k => '`' + k + '`').join(', ') + '. Point (i, j) is (-A + i * step, -B + j * step), the ground brush\'s grid from the south-west corner; `[i, j, run]` paints points i to i + run - 1 of row j (the editor\'s run-length rows). `level`: metres over the park ground. Each point stands for the square of side step round it; the game draws a flat surface at the level in 0.5 m blocks over those squares, only where the ground under a block is below the level (a dug hollow fills by itself), one merged mesh per park (src/gen/world/liquids.js, src/view/liquidView.js) | `liquid` errors: a liquid not an object, level not a number from -60 to 150, cells not a list of whole-number [i, j, run], liquidGrid not { step, nu, nv }, over 400000 cells. Warnings: an unknown kind (not drawn), runs past the grid (cut), no liquidGrid (the editor\'s grid for the park is used) |');
 L.push('| `places` | an area record\'s index of the places laid into its ops: `{ id, name, kind, u, v, y, A, B, ref, opRange: [first, end) }` | a place that still carries its own `ops` (an area file from before this) is a `not-yet` warning: those ops are not ridden |');
 L.push('| `y0`, `square`, `cx`, `cz`, `edges` | an area record\'s world height of its ground level 0, its 512 m square, its centre in world metres, its neighbours | carried, not read |');
 L.push('');
@@ -72,7 +73,7 @@ L.push('props: [{ id, u, v, y?, rot?, scale? (or s), breaks?, look?, tint?, on? 
 L.push('```');
 L.push('- `id`: a model of `list().parkModels` (table below). `u`, `v`: where its foot centre stands. `y`: metres over the park ground; left out, it stands on whatever the park\'s ops make there. `rot`: section 1. `scale`: 0.25 to 4 (ride blocks scale with it; a model that rides its own shape rides at scale 1).');
 L.push('- `s` is the level editor\'s name for `scale` and reads the same (0.25 to 4; `scale` wins when both are given). A model that rides its own shape is drawn once, at its scale (the `kit` op\'s own `s`).');
-L.push('- `rot`: scenery with nothing to ride (no ride blocks, no shape, no danger) stands at its own angle; a prop that rides stands at the nearest quarter turn (warning). `look` (a look id) and `tint` are carried and said in a `prop` warning: the game draws the base model, untinted, for now. `on` is carried.');
+L.push('- `rot`: scenery with nothing to ride (no ride blocks, no shape, no danger) stands at its own angle; a prop that rides stands at the nearest quarter turn (warning). `look` (a look id) and `tint` are carried and said in a `prop` warning: the game draws the base model, untinted, for now (the looks palette, DS_LOOKS, is not in the game\'s assets yet). An editor pin (`pin-*`, editorOnly) is dropped with a `prop` warning: never placed, drawn or listed in a player build. `on` is carried.');
 L.push('- `breaks: { drop, score, regrow }`: kept only on a model with `breakable: true` (else dropped with a warning). Carried on the place; no break logic yet.');
 L.push('- How a prop rides (src/sim/parkformat.js propOps): its ride blocks (model frame, metres, origin its foot centre, +z front) become ops:');
 L.push('  - `top`, `top2`, `top3`, `box` [x0,z0,x1,z1,h]: a raised block to land on (`ledge` op, at least 1 m thick)');
@@ -86,7 +87,7 @@ L.push('  - `pyramid` [halfBase, h]: four bank faces meeting at a small top (`mo
 L.push('  - `steps` [[half, h], ...]: stacked square blocks, lowest first (`ledge` each); a tier with half 0 (a curved tier) is not ridden yet (warning)');
 L.push('  - a model with a ride height grid (`kinds: [\'shape\']`): rides its own shape (`kit` op)');
 L.push('  - no ride blocks: the look only; a tall model with art (2.2 m or more, not an arch, grass or banner) is a round solid at its middle');
-L.push('  - a danger tile (`danger` set): its look (a thin tinted tile) only; the hazard comes later');
+L.push('  - a danger tile (`danger` set): its look only (a thin tinted tile; with no baked art its surface is drawn in its liquid\'s look with a red edge: quicksand, embers as lava, tar, scarab nest); its tag is carried (`__dsBench.state().park.dangers`); the hazard comes later');
 L.push('  - a model without art baked into the game yet (`art: false`): its ride blocks are drawn as stone; with no ride blocks it is neither shown nor solid (warning)');
 L.push('- Ride kinds the loader knows: ' + RIDE_KINDS.map(k => '`' + k + '`').join(', ') + '. Blocks given in words only (pp-camp-fire\'s seats, pp-arena-tiers\' curved tiers) are warned and not ridden.');
 L.push('');
@@ -113,14 +114,15 @@ L.push('');
 L.push('## 7. Loading, sandbox, the messages');
 L.push('### From a script');
 L.push('```');
-L.push('await __dsBench.loadPark(rec, { sandbox: true, start: { u, v, y, face }, mechanics: false })');
+L.push('await __dsBench.loadPark(rec, { sandbox: true, start: { u, v, y, face }, mechanics: false, time: \'morning\' })');
 L.push('  -> { ok: true, faults, start: { u, v, face, from } } or { ok: false, faults }');
 L.push('__dsBench.exitPark()            -> the exit message (also posted to the parent)');
 L.push('__dsBench.validatePark(rec)     -> faults');
-L.push('__dsBench.state().park          -> { id, name, map, A, B, sandbox, mechanics, start, faults, builds, place: \'custom\', marks, props, rider: { u, v, y, face } }');
+L.push('__dsBench.state().park          -> { id, name, map, A, B, sandbox, mechanics, start, faults, builds, place: \'custom\', marks, props, dangers: [{ id, danger, u, v, prop }], liquids: [{ k, level, runs, cells }], rider: { u, v, y, face } }');
 L.push('```');
 L.push('- The park becomes the place `custom` of a test world of its own (the test park\'s: level sand, the park in the middle). The run is rebuilt in place: no page load. Loading again while riding rebuilds in place and keeps the rider where it is (when it is still inside the new park) unless `start` is given.');
 L.push('- `start`: where the rider drops, facing `face`. Left out (first load): a `start`/`spawn` mark, else the first gate (4 m inside, facing in), else the middle facing north. `y` is read from the ground there.');
+L.push('- `time`: `morning` (the default), `evening` or `night`, the light the park is ridden in; the address word time= is used when the call gives none.');
 L.push('- `sandbox` (default true): the test drop\'s run (no stage clock, no offers, no enemies), no summons, Special endless (the special=inf rule), every trick open (tricks have no locks; the bench\'s test profile opens everything). The HUD is the bare ride HUD.');
 L.push('- `mechanics` (default false): carried in the run\'s options; marks have no logic yet either way.');
 L.push('- Refused (`ok: false`) when the record has any fault of level `error`; the ride stays as it was.');
@@ -148,17 +150,17 @@ for (const [c, l, w] of [['record', 'error', 'not an object; A or B missing, NaN
   ['outside', 'error', 'a position argument, a point, a gate, a mark or a prop\'s footprint outside -A..A, -B..B. A built part that reaches past the edge (a pool round a point near it) is a warning: it is cut at the edge'],
   ['overlap', 'error', 'pieces crossed where the card cannot ride them, over 1 m2: a quarter or a sweep\'s wall through a quarter, a sweep, stairs or a channel; a wall in a quarter, a sweep, a bowl or a channel; a shape model in a quarter or a sweep. (Stairs, a model or an island\'s quarters built into a bowl are designed that way and pass.)'],
   ['size', 'warn', 'a piece under the ride-size rules (sizeFaults with sizeRules at cruise ' + CRUISE + ' m/s: transition run ' + R.transRun + ' m, lip ' + R.lipWide + ' m wide, bowl span ' + R.bowlSpan + ' m and floor ' + R.bowlFloor + ' m, bank run ' + R.bankRun + ' m and width ' + R.bankWide + ' m, stairs run ' + R.stairRun + ' m, rail ' + R.rail + ' m), measured after the game\'s own ride rule has grown what it can'],
-  ['model', 'error', 'a prop whose id is not in parkModels'], ['prop', 'error', 'a prop that is not an object, has no numeric u/v, a bad y/rot/scale/s, or scale or s outside 0.25 to 4. Warnings: ride blocks it cannot ride, a rot off the quarter turns on a prop that rides, look or tint not drawn yet, scale and s differ, no art in the game, breaks on a model that does not break'],
+  ['model', 'error', 'a prop whose id is not in parkModels'], ['prop', 'error', 'a prop that is not an object, has no numeric u/v, a bad y/rot/scale/s, or scale or s outside 0.25 to 4. Warnings: ride blocks it cannot ride, a rot off the quarter turns on a prop that rides, look or tint not drawn yet, an editor pin dropped, scale and s differ, no art in the game, breaks on a model that does not break'],
   ['mesh', 'error', 'a mesh entry the view cannot draw: not an object, no k, a field it reads missing or not a number, a point not [u, y, v], foot or F malformed, a position outside the park. An unknown kind is a warning (not drawn)'],
   ['ground', 'error', 'ground not { step, nu, nv, h }, h not nu x nv numbers from -60 to 150. Warnings: not the editor\'s grid size, reaching past the park, u0/v0 off the corner'], ['ground-steep', 'warn', 'two neighbouring ground points more than 60 degrees apart'],
-  ['not-yet', 'warn', 'liquids (drawn by the editor only), places that still carry their own ops (not ridden)'],
+  ['liquid', 'error / warn', 'see liquids in section 2'], ['not-yet', 'warn', 'places that still carry their own ops (not ridden)'],
   ['gate-side', 'warn', 'a gate more than 1.5 m off the edge its side names'], ['gate-blocked', 'error / warn', 'the drop point (4 m in) of the gate the rider is dropped at is in a wall, a post or a block over 1 m high: error; anything like that within 8 m of any gate\'s mouth: warning'],
   ['start-blocked', 'error', 'a start or spawn mark inside a wall, a post or a block over 1 m above the mark'],
   ['mark-kind', 'error', 'a mark with no k or an unknown kind'], ['mark-arg', 'error', 'a mark\'s u, v, y, r or face given and not a number'], ['gate', 'error', 'a gate that is not { side, u, v, w }'],
   ['style', 'warn', 'an unknown surf, tint or trim word, violet, a map with no palette'], ['start', 'error', '(loadPark) start not { u, v, face } in numbers, or outside the park'], ['crash', 'error', '(loadPark) anything that threw while loading; the text is the error']]) L.push('| `' + c + '` | ' + l + ' | ' + w + ' |');
 L.push('');
 L.push('## 9. Not done yet');
-L.push('- Liquids are not drawn by the game (carried). Prop `look` and `tint` are not drawn (carried). An area\'s turned places are not laid in (none are turned in the desert plan).');
+L.push('- Liquids and danger tiles are looks only: no damage, no slowdown, no fall (until falls are animated). Prop `look` and `tint` are not drawn (carried): the looks palette (DS_LOOKS) is not in the game\'s assets. An area\'s turned places are not laid in (none are turned in the desert plan).');
 L.push('- The sweep has no end panels on an open path (the cut end of the wall shows as it is), and its `o.wall` is not yet laid round the sky arena (data/parks/desert-sky.js builds its own bowl). Marks have no logic (boon zones, letters, bosses, gaps). Breaks, knock and the hazards are carried, not run. Trim is carried, not drawn.');
 L.push('- Prop art: the models made on 1 Dec (pp-*) are not baked into the game\'s assets yet, so in the game their ride blocks show as plain stone and props without ride blocks are not shown.');
 writeFileSync(out, L.join('\n') + '\n'); console.log('wrote ' + out + ' (' + L.length + ' lines)');

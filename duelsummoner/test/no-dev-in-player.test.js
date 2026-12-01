@@ -55,3 +55,12 @@ test('the app marks make a player build', () => {
 });
 
 test('the packaged app has the player flag on', { skip: !process.env.DS_PLAYER_BUILD }, () => { assert.equal(PLAYER, true); });
+
+// Editor pins (pin-*, models marked editorOnly) are the level editor's own marks: a player build never lists them (list().parkModels) and the park loader never places or draws one.
+test('editor-only models are never listed or placed in a player build', async () => {
+  const { parkModels, buildPark, isEditorOnly } = await import('../src/sim/parkformat.js');
+  assert.ok(!parkModels({ player: true }).some(m => isEditorOnly(m.id, m)), 'list().parkModels in a player build');
+  if (PLAYER) assert.ok(!parkModels().some(m => isEditorOnly(m.id, m)), 'with the player flag on, the default list too');
+  const B = buildPark({ id: 'pins', A: 20, B: 20, ops: [['flat', -20, -20, 20, 20, 0, 8]], gates: [{ side: '-v', u: 0, v: -20, w: 16 }], props: [{ id: 'pin-start', u: 0, v: 0 }, { id: 'pin-portal', u: 5, v: 5 }] });
+  assert.ok(B.ok); assert.deepEqual(B.spec.props, []); assert.ok(!B.spec.mesh.some(m => isEditorOnly(m.id)) && !B.spec.ops.some(o => o[0] === 'kit' && isEditorOnly(o[1])));
+});

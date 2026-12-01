@@ -11,6 +11,7 @@ import { groundPattern } from './groundfx.js';
 import { detailLevel } from './grass.js';
 import { placeExact, lastEval, MODE_VIEW } from '../gen/world/places.js';
 import { placePaint, buildPlaceMesh, setPlaceSand } from './placeView.js';
+import { buildLiquidMesh } from './liquidView.js';
 const T = window.THREE;
 const mixc = (a, b, t) => { const m = s => Math.round(((a >> s) & 255) * (1 - t) + ((b >> s) & 255) * t); return (m(16) << 16) | (m(8) << 8) | m(0); };
 const dim = (c, k) => ((Math.min(255, Math.round(((c >> 16) & 255) * k)) << 16) | (Math.min(255, Math.round(((c >> 8) & 255) * k)) << 8) | Math.min(255, Math.round((c & 255) * k)));
@@ -161,8 +162,8 @@ export function buildOpen(map, look) {
       if (c.nearOn) stats.near++; else if (c.far.visible) stats.far++; if (c.dress && c.dress.visible) stats.dress++;
     }
     // the skate places: one mesh each for what stands up in it (walls, columns, rails, palms, the structure model), made as the camera comes within 540 m of its walls and dropped past 660 m
-    if (PK && PK.placesIn) { let pm = budget.dress > 0 || budget.far > 0 ? 1 : 0; for (const P of PK.placesIn(cam.x - 760, cam.z - 760, cam.x + 760, cam.z + 760)) { if (placeMeshes.has(P.id + '@' + P.x)) continue; const d = Math.max(0, Math.hypot(cam.x - P.x, cam.z - P.z) - P.R0); if (d > 540 || pm <= 0) continue; pm--; const Bd = new Builder(); buildPlaceMesh(P, Bd); const m = Bd.pos.length ? dmesh(Bd) : null; if (m) { m.geometry.computeBoundingSphere(); group.add(m); tris += Bd.pos.length / 9 | 0; } placeMeshes.set(P.id + '@' + P.x, { P, m }); }
-      for (const [k, e] of placeMeshes) { if (Math.max(0, Math.hypot(cam.x - e.P.x, cam.z - e.P.z) - e.P.R0) > 660) { if (e.m) { group.remove(e.m); e.m.geometry.dispose(); } placeMeshes.delete(k); } } }
+    if (PK && PK.placesIn) { let pm = budget.dress > 0 || budget.far > 0 ? 1 : 0; for (const P of PK.placesIn(cam.x - 760, cam.z - 760, cam.x + 760, cam.z + 760)) { if (placeMeshes.has(P.id + '@' + P.x)) continue; const d = Math.max(0, Math.hypot(cam.x - P.x, cam.z - P.z) - P.R0); if (d > 540 || pm <= 0) continue; pm--; const Bd = new Builder(); buildPlaceMesh(P, Bd); const m = Bd.pos.length ? dmesh(Bd) : null; if (m) { m.geometry.computeBoundingSphere(); group.add(m); tris += Bd.pos.length / 9 | 0; } const lq = buildLiquidMesh(P); if (lq) group.add(lq); placeMeshes.set(P.id + '@' + P.x, { P, m, lq }); }       // (lq: its liquids and danger surfaces, one mesh, view/liquidView.js)
+      for (const [k, e] of placeMeshes) { if (Math.max(0, Math.hypot(cam.x - e.P.x, cam.z - e.P.z) - e.P.R0) > 660) { if (e.m) { group.remove(e.m); e.m.geometry.dispose(); } if (e.lq) { group.remove(e.lq); e.lq.geometry.dispose(); } placeMeshes.delete(k); } } }
     // the landmarks: tall blocks that stand out of the haze, drawn tinted toward the horizon colour (no fog) once they are too far for their chunk
     const l0x = Math.floor((cam.x - LM_MAX) / WLC), l1x = Math.floor((cam.x + LM_MAX) / WLC), l0z = Math.floor((cam.z - LM_MAX) / WLC), l1z = Math.floor((cam.z + LM_MAX) / WLC);
     for (let j = l0z; j <= l1z; j++) for (let i = l0x; i <= l1x; i++) { const b = map.landmark(i, j); if (!b) continue; const key = (i + 64) * 256 + (j + 64); let m = lmMeshes.get(key); const d = Math.hypot(b.cx - cam.x, b.cz - cam.z);
