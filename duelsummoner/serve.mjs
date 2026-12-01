@@ -8,7 +8,9 @@ import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ogg': 'audio/ogg', '.ewv3': 'application/octet-stream' };
+// dev only: files under /assets/ come first from an overlay folder of new files (same layout as the frozen assets); ASSETS_ADD overrides the default place
+const overlay = process.env.ASSETS_ADD || '/mnt/project-files/duel-summoner/app-web-next/assets-add';
 const port = Number(process.env.PORT || 8765);
 
 http.createServer(async (req, res) => {
@@ -19,7 +21,9 @@ http.createServer(async (req, res) => {
   const file = normalize(join(root, p));
   if (!file.startsWith(root) || file.includes('_orig') || /[\\/]\.git[\\/]/.test(file)) { res.writeHead(403); return res.end('no'); }
   try {
-    const body = await readFile(file);
+    let body = null;
+    if (p.startsWith('/assets/') && !p.includes('..')) { try { body = await readFile(join(overlay, p.slice('/assets/'.length))); } catch { body = null; } }
+    if (!body) body = await readFile(file);
     res.writeHead(200, { 'Content-Type': types[extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
     res.end(body);
   } catch { res.writeHead(404); res.end('not found'); }
