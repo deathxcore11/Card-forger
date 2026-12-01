@@ -319,7 +319,11 @@ function bindSettings() {
 bindSettings();
 
 function lock() { if (canvas.requestPointerLock) { try { canvas.requestPointerLock(); } catch (e) {} } }
+// the build in hand: when a COMMIT.txt sits beside the page, its short hash shows as one small quiet line in the bottom left corner while the game is paused, or always with ?debug=1 (no file: nothing)
+fetch('./COMMIT.txt', { cache: 'no-store' }).then(r => (r.ok ? r.text() : '')).then(t => { const m = /^\s*([0-9a-f]{7,40})\b/i.exec(t || ''); if (!m) return; const el = document.createElement('div'); el.textContent = m[1].slice(0, 7);
+  el.style.cssText = 'position:fixed;left:6px;bottom:4px;z-index:60;font:10px/1 monospace;color:#fff;opacity:.45;pointer-events:none;text-shadow:0 1px 2px #000;display:' + (/[?&#]debug=1/.test(location.search + location.hash) ? 'block' : 'none'); document.body.appendChild(el); window.__dsBuildEl = el; }).catch(() => {});
 function setMode(m) {
+  if (window.__dsBuildEl && !/[?&#]debug=1/.test(location.search + location.hash)) window.__dsBuildEl.style.display = m === 'pause' ? 'block' : 'none';
   if (m !== MODE && m === 'pause' && audio.ok && audio.ctx) play('SF117', { gain: -2 });       /* pause has its own interface sound */
   if (m === 'dead' && MODE !== 'dead') menuMus.deadAt = performance.now();       // the run's end sting plays alone for 4 s before the menu bed comes back
   MODE = m; input.enabled = m === 'play'; clearRing(); document.body.dataset.mode = m; if (m !== 'play') clearBanners(); if (m === 'start' || m === 'dead') sealToast.clear();          // the run HUD hides under the menus (see the data-mode rules in index.html)
