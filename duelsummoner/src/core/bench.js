@@ -144,6 +144,10 @@ export function unlockAllMeta(meta) {
 // What the address asked for, read once. Null in a player build and when no bench word is there.
 const ASK = !PLAYER_BUILD && benchAsked(devParam) ? parseSetup(devParam) : null;
 export const benchProfile = () => (ASK ? (ASK.profile === 'player' ? 'player' : 'test') : null);
+if (ASK && typeof document !== 'undefined') {       // a bench visit: in play the old menu screens are never drawn, whatever class they were left with (the kit's own screens are held by the bridge, src/ui/dsui-bridge.js)
+  const st = document.createElement('style'); st.textContent = 'html.ds-bench body[data-mode="play"] #startScreen, html.ds-bench body[data-mode="play"] #menuScreen, html.ds-bench body[data-mode="play"] #metaScreen { display: none !important; }';
+  document.head.appendChild(st); document.documentElement.classList.add('ds-bench');
+}
 if (ASK && ASK.go && typeof document !== 'undefined') {       // go=1: the title and the menus are never drawn; the loading card stands until the run is up
   const st = document.createElement('style'); st.textContent = 'html.ds-drop #startScreen, html.ds-drop #menuScreen, html.ds-drop #metaScreen, html.ds-drop #dsui, html.ds-drop #reveal { display: none !important; } html.ds-drop #loadingScreen { display: flex !important; opacity: 1 !important; visibility: visible !important; }';
   document.head.appendChild(st); document.documentElement.classList.add('ds-drop');
@@ -222,9 +226,9 @@ export function bootBench(env) {
     sel.duelist = S.rider || firstFree(); if (env.riderOk && !env.riderOk(sel.duelist)) { warn('bench: the rider "' + sel.duelist + '" has no body in this build, ' + STARTER.duelists[0] + ' rides'); sel.duelist = STARTER.duelists[0]; }
     { const M = (env.maps || MAPS).find(m => m.theme === (S.map || 'desert')); sel.map = M ? M.id : MAPS[0].id; }
     sel.difficulty = S.diff || (profile === 'player' && env.save.settings.difficulty) || 'easy';
+    if (typeof document !== 'undefined') for (const id of ['startScreen', 'menuScreen', 'metaScreen']) { const el = document.getElementById(id); if (el) el.classList.remove('on'); }       // a menu page of the old screens that was open is put away, as its own Start button does
     env.begin('run', sel);
-    let tries = 0; const done = () => { if (env.mode() !== 'play') return setTimeout(done, 50);
-      { const k = env.kit && env.kit(); if (k && k.ui && k.ui.cur !== 'hud' && tries++ < 100) { k.mode('play', g); return setTimeout(done, 100); } }       /* the kit's title was still coming in when the run began: its HUD is asked for again until it stands */
+    const done = () => { if (env.mode() !== 'play') return setTimeout(done, 50);
       if (S.board !== undefined && typeof window !== 'undefined') window.__dsBoardId = /^\d+$/.test(S.board) ? +S.board : S.board; if (dropped && env.input) { env.input.yaw = dropped.yaw; env.input.pitch = 0; if (env.chase) env.chase.reset(); } if (typeof document !== 'undefined') document.documentElement.classList.remove('ds-drop'); };
     setTimeout(done, 0); return true;
   }

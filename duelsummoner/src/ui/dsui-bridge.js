@@ -159,7 +159,7 @@ export function mountKit(env) {
       if (!g || !g.field) return; const fresh = lastG !== g; lastG = g; setZones(g); fromRun(g);
       const h = hudState(g); if (fresh || ui.cur !== 'hud') { prevHand = h.hand; prevSpells = h.spells; lastHand = h.hk; lastSpells = h.sk; }
       Object.assign(S, values(g), { act: 0 }); S.items = (S.items || []).slice(); if (fresh) S._fresh = true;
-      setHud(true); if (ui.cur !== 'hud') ui.show('hud', { instant: true, push: false });
+      setHud(true); if (ui.cur !== 'hud') ui.show('hud', { instant: true, push: false }); else ui.stay();       /* a menu page still on its way in is dropped: the run has the HUD */
     },
     frame(g) {
       if (!hudOn || ui.cur !== 'hud' || !g.field) return;
@@ -221,6 +221,9 @@ export function mountKit(env) {
   // ---- showing and hiding
   let on = false;
   const setOn = v => { on = v; body.classList.toggle('kit-on', v); if (v) { try { ui.el.focus({ preventScroll: true }); } catch (e) { /* no focus */ } } };
+  // The one rule of the run: while the kit is not in front (on is false: the game is in play under its HUD) the kit draws its HUD and no other screen.
+  // Every door of the bridge sets on before it shows a screen, so only a stray ask is refused here: a controller button read by the kit on the HUD, a menu page still on its way in when the run began.
+  { const show0 = ui.show; ui.show = (id, o) => (!on && id !== 'hud' ? ui : show0(id, o)); }
   const showTitle = () => { fromSave(); env.leaveLegacy(); setOn(true); ui.show('title', { instant: !ui.cur, push: false }); return true; };
   const startRun = () => {       // the kit's Ride: begin the run the player picked
     const duelist = duelistOpen(meta(), S.duelist) ? S.duelist : COURT_STARTERS[0], map = gameMapId(S.map), difficulty = DIFFS[S.diff] || 'easy';
@@ -284,7 +287,7 @@ export function mountKit(env) {
       else if (m === 'offer') { setOn(false); setHud(false); }
       else setHud(false);
     },
-    frame: g => run.frame(g),
+    frame(g) { if (on) setOn(false); if (!hudOn || ui.cur !== 'hud') run.show(g); run.frame(g); },       // called every frame of play: whatever came before, play has the HUD in front and no menu (checked here, not hoped for)
     bossCard() { if (!hudOn) return false; ui.set({ bossCard: false }); requestAnimationFrame(() => ui.set({ bossCard: true })); clearTimeout(cardT); cardT = setTimeout(() => ui.set({ bossCard: false }), 2500); return true; },       // the stage boss's name slams on the kit's boss bar
     wants: g => !!offerScreenFor(g.offer, id => !!itemArt(id)),
     offer: g => run.offer(g),

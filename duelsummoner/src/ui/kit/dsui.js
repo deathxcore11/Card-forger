@@ -268,7 +268,8 @@ function mount(el, opts) {
   ui.pop = (html, hold) => { const n = document.createElement('div'); n.className = 'pop'; n.innerHTML = Q(html); D.mid.innerHTML = ''; D.mid.appendChild(n); setTimeout(() => { n.classList.add('out'); setTimeout(() => n.remove(), 420); }, hold || ui.beatMs() * 6); return n; };
 
   /* ----- moving between screens: the mouth closes and opens */
-  ui.show = (id, o) => { o = o || {}; if (!SCREENS[id]) return ui; const from = ui.cur;
+  let showN = 0;       /* the count of screen changes asked for: a change still closing its lids is dropped when a newer one was asked for meanwhile */
+  ui.show = (id, o) => { o = o || {}; if (!SCREENS[id]) return ui; const from = ui.cur, my = ++showN;
     const go = () => { if (o.push !== false && from && !o.replace) ui.stack.push(from); timers.forEach(clearTimeout); timers = []; beatQ = []; el.classList.remove('hype'); D.mid.innerHTML = ''; clearTimeout(bannerT); D.banner.classList.remove('on'); if ((SCREENS[id].kind || 'menu') !== 'world') D.toasts.innerHTML = ''; ui.cur = id; render(); ui.emit('nav', { from, to: id }); if (o.then) o.then(ui); };
     /* a pause-kind screen lies over the world: it comes and goes with the veil, not through the mouth */
     const kf = from && SCREENS[from] ? SCREENS[from].kind || 'menu' : '', kt = SCREENS[id].kind || 'menu', soft = (kt === 'pause' && kf !== 'menu') || (kf === 'pause' && kt === 'world');
@@ -278,8 +279,10 @@ function mount(el, opts) {
     const mid = o.mouth || (SCREENS[id].mouth ? SCREENS[id].mouth(ui.state, ui) : null), src = mid && opts.art ? ui.art(mid) : '', face = !!src && src.length > 200;
     D.maw.dataset.art = face ? mid : ''; if (face) D.maw.src = src; D.lids.classList.toggle('face', face);
     D.lids.classList.remove('opening'); D.lids.classList.add('shut'); ui.emit('sfx', { name: 'mouth-shut', arg: face ? mid : undefined });
-    setTimeout(() => { if (dead) return; go(); D.lids.classList.add('opening'); D.lids.classList.remove('shut'); ui.emit('sfx', { name: 'mouth-open', arg: face ? mid : undefined }); }, face ? 640 : 210);
+    setTimeout(() => { if (dead) return; if (my !== showN) { if (!D.lids.classList.contains('opening')) { D.lids.classList.add('opening'); D.lids.classList.remove('shut'); } return; } go(); D.lids.classList.add('opening'); D.lids.classList.remove('shut'); ui.emit('sfx', { name: 'mouth-open', arg: face ? mid : undefined }); }, face ? 640 : 210);
     return ui; };
+  /* drop a screen change that is still closing its lids: the screen that is up stays */
+  ui.stay = () => { showN++; if (D.lids.classList.contains('shut')) { D.lids.classList.add('opening'); D.lids.classList.remove('shut'); } return ui; };
   ui.back = () => { const def = SCREENS[ui.cur]; if (D.comp.classList.contains('open')) { D.comp.classList.remove('open'); return; }
     if (def && typeof def.back === 'function') return def.back(ui);
     const to = (def && def.back) || ui.stack.pop(); if (to) { ui.emit('sfx', { name: 'back' }); ui.show(to, { push: false }); } else ui.emit('act', { screen: ui.cur, name: 'leave' }); };
