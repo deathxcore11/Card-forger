@@ -95,7 +95,7 @@ export function killEnemy(g, i) {
   }
   if (g.big && g.rl() < POWER.enemyChance) { const k = rollRare(g); if (k) dropPickup(g, k, x, y, z - 0.6); }       // the big desert: now and then a rare pickup from an ordinary kill
   if (e.ace[i]) aceFell(g, x, y, z);                                          // a star-crested Ace: extra reward and a chance of a Trophy Chest
-  if (kind === KINDS.bloat) explode(g, x, y, z, kind.blast.radius, kind.blast.dmg * g.dmgMul, kind.blast.dmg, 0xff9030, 'Sand Bloat');
+  if (kind === KINDS.bloat || kind.boom) explode(g, x, y, z, kind.blast.radius, kind.blast.dmg * g.dmgMul, kind.blast.dmg, 0xff9030, kind.boom ? kind.name : 'Sand Bloat');
   if (e.mark[i] > 0 && g.mods.markExplode && g.markDepth < K.explodeDepth && capTake(g, CAP.MARK_EXPLODE)) { g.markDepth++; explode(g, x, y, z, g.mods.markExplode.radius, 0, g.mods.markExplode.dmg, 0xb070ff); g.markDepth--; }       // victims of a mark blast do not blast again (depth), and the bucket holds a tick's worth (K.explodeBudget)
 }
 

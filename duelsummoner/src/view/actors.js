@@ -29,6 +29,8 @@ import { boardSpec, makeBoard } from './boards.js';
 import { riderParts } from './motion.js';
 // the block look (?blocks=1): which block model draws which game actor (index.json ids). An actor with no entry, or whose file is missing, keeps its current look.
 export const BLK_ENEMY = { 0: 'husk', 1: 'runner', 2: 'seer', 3: 'ram', 4: 'bloat', 5: 'scarab', 6: 'hunter' };
+for (const K of KIND_LIST) if (K.model) BLK_ENEMY[K.id] = K.model;       // the desert's codex enemies wear their own baked bodies (e-ds-*)
+const kindLift = K => (K.model ? 0 : K.id === 3 ? 0.7 : K.id === 2 ? 1.2 : 0.85);       // a codex enemy's body is fitted with its feet at its origin
 // a map theme casts its own enemies over the sim kinds (husk the swarm, runner the rusher, seer the shooter, golem the charger, bloat the exploder, scarab the flyer, hunter the pack): set before the actors are built
 export function setEnemyModels(prefix, have, night) { const job = { 0: 'swarm', 1: 'rusher', 2: 'shooter', 3: 'charger', 4: 'exploder', 5: 'flyer', 6: 'shielded' }; let ch = false; for (const k in job) { const d = 'e-' + prefix + '-' + job[k], n = 'n-' + prefix + '-' + job[k], id = night && have(n) ? n : d; if (have(id) && BLK_ENEMY[k] !== id) { BLK_ENEMY[k] = id; ch = true; } } return ch; }       // a map's own enemy bodies; at night the map's night creatures take over the jobs they have a body for. True when a body changed.
 export function setBossModel(id, have) { if (have(id)) { BLK_SPECIAL.pharaoh = id; return true; } return false; }       // the stage boss wears the map's own boss body
@@ -138,7 +140,7 @@ export class Actors {
 
     // the swarm: one instanced mesh per kind (+ eyes for the ground swarmers)
     const fitBlock = (bg, ref) => { ref.computeBoundingBox(); bg.computeBoundingBox(); const a = ref.boundingBox, b = bg.boundingBox, s = (a.max.y - a.min.y) / (b.max.y - b.min.y), F = new T.Matrix4().makeRotationY(Math.PI).multiply(new T.Matrix4().makeTranslation((a.min.x + a.max.x) / 2, a.min.y, (a.min.z + a.max.z) / 2)).multiply(new T.Matrix4().makeScale(s, s, s)).multiply(new T.Matrix4().makeTranslation(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2)); bg.applyMatrix4(F); bg.userData.fit = F; return bg; };       // the block model's height and foot matched to the old creature's, facing the same way
-    const blockGeo = (id, lv) => { const k = BLK_ENEMY[id], cg0 = creatureGeometry(id); return k && BLOCKS[k] ? fitBlock(blockMerged(BLOCKS[k], lv), cg0 || new T.BoxGeometry(1, 1.25, 1)) : null; };
+    const blockGeo = (id, lv) => { const k = BLK_ENEMY[id], cg0 = creatureGeometry(id); return k && BLOCKS[k] ? fitBlock(blockMerged(BLOCKS[k], lv), cg0 || (KIND_LIST[id].model ? new T.BoxGeometry(1, 1.25, 1).translate(0, 0.625, 0) : new T.BoxGeometry(1, 1.25, 1))) : null; };
     const kindOf = (K, far) => {
       const bgeo = blockGeo(K.id, far ? 1 : 0), cg = bgeo ? null : creatureGeometry(K.id), geo = bgeo || cg || (K.id === 3 ? new T.BoxGeometry(1.1, 1.1, 1.1) : K.id === 4 ? new T.IcosahedronGeometry(0.8, 0) : new T.OctahedronGeometry(0.75, 0));
       geo.computeBoundingBox(); const bb = geo.boundingBox, mat = lambert(0xffffff, cg || bgeo ? { vertexColors: true, side: T.DoubleSide } : null, 0.3); if (cg) creatureLit(mat); statusLit(mat, bb.min.y, bb.max.y); if (bgeo) blockSwing(mat, BLOCKS[BLK_ENEMY[K.id]], BLK_ENEMY[K.id], bgeo.userData.fit, this._swT || (this._swT = { value: 0 }));       // a block enemy swings its parts in the shader
@@ -172,10 +174,10 @@ export class Actors {
     // kinds 0 to 2: crystal, coin, heart. 3 to 11 are the big desert's pickups, each its own shape in its own colour: great heart (a big gem), purse (a sack), lodestar (a tetrahedron), stopped sand (an hourglass post), wind step (a ring), war drum (a drum), ward (a plate), seal burst (a many-sided stone), rumour shard (a tall shard)
     const rum = new T.OctahedronGeometry(0.3, 0); rum.scale(1, 1.8, 1);
     const pkBlk = (id, ref) => { const M = BLOCKS[id]; if (!M) return ref; ref.computeBoundingBox(); const g = blockMerged(M, 0), h = ref.boundingBox.max.y - ref.boundingBox.min.y, s = Math.max(h, 0.5) / M.size.y; g.translate(-(M.min[0] + M.max[0]) / 2, -(M.min[1] + M.max[1]) / 2, -(M.min[2] + M.max[2]) / 2); g.scale(s, s, s); g.userData.block = true; return g; };       // the block look: centred like the old shapes
-    this.pk = [pkBlk('gem', gemGeometry()), pkBlk('coin', new T.CylinderGeometry(0.3, 0.3, 0.08, 10)), pkBlk('heart', new T.OctahedronGeometry(0.34, 0)), pkBlk('power', new T.OctahedronGeometry(0.55, 0)), new T.SphereGeometry(0.34, 8, 6), new T.TetrahedronGeometry(0.44), new T.CylinderGeometry(0.2, 0.3, 0.55, 6), new T.TorusGeometry(0.26, 0.08, 6, 12), new T.CylinderGeometry(0.32, 0.32, 0.34, 10), new T.BoxGeometry(0.46, 0.58, 0.14), new T.DodecahedronGeometry(0.34), rum].map((geo, i) => (i >= 4 ? pkBlk('power', geo) : geo)).map((geo, i) => {
+    this.pk = [pkBlk('gem', gemGeometry()), pkBlk('coin', new T.CylinderGeometry(0.3, 0.3, 0.08, 10)), pkBlk('heart', new T.OctahedronGeometry(0.34, 0)), pkBlk('power', new T.OctahedronGeometry(0.55, 0)), new T.SphereGeometry(0.34, 8, 6), new T.TetrahedronGeometry(0.44), new T.CylinderGeometry(0.2, 0.3, 0.55, 6), new T.TorusGeometry(0.26, 0.08, 6, 12), new T.CylinderGeometry(0.32, 0.32, 0.34, 10), new T.BoxGeometry(0.46, 0.58, 0.14), new T.DodecahedronGeometry(0.34), rum].map((geo, i) => { const pm = i >= 2 && POWERUPS[i] && POWERUPS[i].model; if (pm && BLOCKS[pm]) { const b = pkBlk(pm, geo); b.userData.own = true; return b; } return i >= 4 ? pkBlk('power', geo) : geo; }).map((geo, i) => {       // a pickup wears its own pk- model when it loaded (untinted); else the shared power stone in its colour
       const m = i === 0 ? instanced(geo, lambert(0xffffff, { vertexColors: true, emissive: 0x1a5f73 }), CFG.xp.max) : instanced(geo, basic(i < 3 ? [PICKUP_COLORS.xp, PICKUP_COLORS.coin, PICKUP_COLORS.heart][i] : POWERUPS[i].color), i < 3 ? CFG.xp.max : 64);
       if (i === 0) m.instanceColor = new T.InstancedBufferAttribute(new Float32Array(CFG.xp.max * 3), 3);
-      if (i === 1 && !geo.userData.block) geo.rotateX(Math.PI / 2); if (i >= 1 && geo.userData.block) { m.material = basic(i < 3 ? 0xffffff : POWERUPS[i].color, { vertexColors: true }); } scene.add(m); return m;
+      if (i === 1 && !geo.userData.block) geo.rotateX(Math.PI / 2); if (i >= 1 && geo.userData.block) { m.material = basic(i < 3 || geo.userData.own ? 0xffffff : POWERUPS[i].color, { vertexColors: true }); } scene.add(m); return m;
     });
     this.btrap = instanced(new T.BoxGeometry(1.2, 0.06, 1.7), basic(0x9a7432), 8);       // a face-down trap card: a dull gold card back (it was a violet square) scene.add(this.btrap);
 
@@ -223,7 +225,7 @@ export class Actors {
       c.vy -= 24 * dt; c.x += c.vx * dt; c.z += c.vz * dt; c.oy += c.vy * dt; const gy = heightGround(c.x, c.z) - c.y; if (c.oy < gy) { c.oy = gy; if (c.vy < 0) { c.vy *= -0.4; c.vx *= 0.6; c.vz *= 0.6; if (!c.hit) { c.hit = true; this.fx.burst(c.x, c.y + c.oy + 0.2, c.z, 4, 0xd8c08a, 2.2, 1.2, 0.25, 0.35, 6); } } }
       const k = this.kinds[c.kind], K = k.K, idx = counts[c.kind]; if (idx >= CFG.enemy.max) continue;
       const sc = K.id === 5 ? SC_SCARAB : K.scale, mg = c.size, f = c.t < 0.06 ? 1 + 0.15 * c.t / 0.06 : c.t < 0.62 ? 1.15 : 1.15 * (1 - (c.t - 0.62) / 0.18);
-      d.position.set(c.x, c.y + c.oy + (K.id === 3 ? 0.7 : K.id === 2 ? 1.2 : 0.85), c.z); d.rotation.set(c.rx * c.t, c.face, c.rz * c.t); d.scale.set(sc[0] * mg * f, sc[1] * mg * f, sc[2] * mg * f); d.updateMatrix();
+      d.position.set(c.x, c.y + c.oy + kindLift(K), c.z); d.rotation.set(c.rx * c.t, c.face, c.rz * c.t); d.scale.set(sc[0] * mg * f, sc[1] * mg * f, sc[2] * mg * f); d.updateMatrix();
       k.body.setMatrixAt(idx, d.matrix); k.body.setColorAt(idx, k.base);
       const o3 = idx * 4, fa = k.fxArr; fa[o3] = 0; fa[o3 + 1] = 0; fa[o3 + 2] = c.seed; fa[o3 + 3] = 0; k.fs += (idx + 1) * 3; k.cs += (idx + 1) * 5; k.fxNow = true;
       if (k.eye) { d.position.set(c.x, c.y + 1.05, c.z); d.scale.set(0.001, 0.001, 0.001); d.updateMatrix(); k.eye.setMatrixAt(idx, d.matrix); }
@@ -236,7 +238,7 @@ export class Actors {
       const c = P[n], dur = c.type === 7 ? 0.5 : 0.267; c.t += dt; if (c.t >= dur) { P.splice(n, 1); continue; }       // lightning: the ink silhouette holds 4 frames (67 ms), then cracks into 4 falling shards over 200 ms
       const k = this.kinds[c.kind], K = k.K, idx = counts[c.kind]; if (idx >= CFG.enemy.max) continue;
       const sc = K.id === 5 ? SC_SCARAB : K.scale, mg = c.size;
-      d.position.set(c.x, c.y + (K.id === 3 ? 0.7 : K.id === 2 ? 1.2 : 0.85), c.z); d.rotation.set(0, c.face, 0); d.scale.set(sc[0] * mg, sc[1] * mg, sc[2] * mg); d.updateMatrix();
+      d.position.set(c.x, c.y + kindLift(K), c.z); d.rotation.set(0, c.face, 0); d.scale.set(sc[0] * mg, sc[1] * mg, sc[2] * mg); d.updateMatrix();
       k.body.setMatrixAt(idx, d.matrix); k.body.setColorAt(idx, k.base);
       const step = c.type === 7 ? Math.floor(c.t / dur * 6) / 6 : (c.t < 0.067 ? 0 : 1), o3 = idx * 4, fa = k.fxArr;
       if (c.type === 8 && step === 1 && !c.cracked) { c.cracked = true; this.fx.burstEl(c.x, c.y + 0.9, c.z, 4, 2, 2.2, 1.2, 0.8, 0.22, 20); }
@@ -619,7 +621,7 @@ export class Actors {
       if (K.id === 4 && e.st[i] === 1) pulse = 1 + 0.25 * Math.sin(t * 30);                        // Sand Bloat swelling before it bursts
       const face = turnLerp(e.pface[i], e.face[i], a);
       const grow = 1 - rise * 0.6;
-      d.position.set(x, y + (K.id === 3 ? 0.7 : K.id === 2 ? 1.2 : 0.85) + bob - rise * 1.7, z); d.rotation.set(hit && !fx.rm_ ? 0.32 : 0, face, 0);
+      d.position.set(x, y + kindLift(K) + bob - rise * 1.7, z); d.rotation.set(hit && !fx.rm_ ? 0.32 : 0, face, 0);
       const mgs = e.size[i];                                                    // merged past the cap: bigger, up to 1.5x
       d.scale.set(sc[0] * pulse * grow * mgs * (hit ? 1.2 : 1), sc[1] * pulse * grow * mgs * (hit ? 0.85 : 1), sc[2] * pulse * grow * mgs * (hit ? 1.2 : 1)); d.updateMatrix();
       k.body.setMatrixAt(n, d.matrix); k.body.setColorAt(n, hit ? this._flashCol(i, e.ace[i] ? this.aceCol : k.base, k.boost) : (e.ace[i] ? this.aceCol : k.base)); if (hit) k.cs += (n + 1) * (7 + this.hitRow[i] + 3); else { this.hitRow[i] = -1; if (e.ace[i]) k.cs += (n + 1) * 3; }

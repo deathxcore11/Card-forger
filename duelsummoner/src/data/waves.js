@@ -14,7 +14,16 @@ export const RUN = {
     { from: 150, chance: { scarab: 0.1, runner: 0.24, seer: 0.06, bloat: 0.06 } },
     { from: 300, chance: { scarab: 0.12, runner: 0.22, seer: 0.06, bloat: 0.08 } }
   ],
-  caps: { seer: 4, bloat: 6, golem: 3 },                                      // most of each kind alive at once
+  caps: { seer: 4, bloat: 6, golem: 3 },
+  // the desert's codex enemies (data/enemies.js DESERT_KINDS): the Bible names them but places none in the waves, so on the desert map each spawn first
+  // rolls this table by wave time (chosen by the builder, 1 Dec: early the simple ones, later the shooters, controllers and supports); a miss falls to the mix above
+  desertMix: [
+    { from: 40,  chance: { spearHusk: 0.05, coinThief: 0.02 } },
+    { from: 90,  chance: { spearHusk: 0.05, coinThief: 0.02, bowman: 0.03, slingHusk: 0.03, urnSplitter: 0.03 } },
+    { from: 150, chance: { spearHusk: 0.05, coinThief: 0.02, bowman: 0.03, slingHusk: 0.03, urnSplitter: 0.03, bombBeetle: 0.03, shieldHusk: 0.03, burrower: 0.02, netThrower: 0.02, abyssHand: 0.02 } },
+    { from: 220, chance: { spearHusk: 0.05, coinThief: 0.02, bowman: 0.03, slingHusk: 0.03, urnSplitter: 0.03, bombBeetle: 0.03, shieldHusk: 0.03, burrower: 0.02, netThrower: 0.02, abyssHand: 0.02, stoneBeast: 0.02, censer: 0.02, totem: 0.015, mirrorShard: 0.02, ballista: 0.01 } }
+  ],
+  desertCaps: { bowman: 3, slingHusk: 3, netThrower: 2, ballista: 1, stoneBeast: 2, censer: 2, totem: 2, abyssHand: 3, burrower: 3, mirrorShard: 3, shieldHusk: 4 },                                      // most of each kind alive at once
   golem: { from: 180, every: 20 },                                           // one Ram Golem every 20 s from 3:00
   elites: { warden: 240, idols: 360 },
   ring: { from: 420, every: 30, count: 40, radius: 24 },                     // the Last Audience: 40 Husks in a ring

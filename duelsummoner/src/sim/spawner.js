@@ -12,6 +12,8 @@ export function mixFor(t) {
 }
 function aliveOf(g, kind) { const id = KIND_ID[kind], e = g.en; let n = 0; for (let i = 0; i < e.max; i++) if (e.alive[i] && e.kind[i] === id) n++; return n; }
 export function pickKind(g, t) {
+  if (g.opts && g.opts.theme === 'desert' && RUN.desertMix) { let row = null; for (const q of RUN.desertMix) if (t >= q.from) row = q.chance;       // the desert's own codex enemies first
+    if (row) { let r = g.rsp(); for (const k in row) { if (r < row[k]) { if (!(RUN.desertCaps[k] && aliveOf(g, k) >= RUN.desertCaps[k])) return k; break; } r -= row[k]; } } }
   const c = mixFor(t); let r = g.rsp();
   for (const k of ['scarab', 'seer', 'bloat', 'runner']) { const p = c[k]; if (!p) continue; if (r < p) return RUN.caps[k] && aliveOf(g, k) >= RUN.caps[k] ? 'husk' : k; r -= p; }
   return 'husk';

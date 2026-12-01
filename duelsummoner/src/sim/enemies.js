@@ -12,6 +12,7 @@ import { ACES } from '../data/stages.js';
 
 import { K as K2 } from '../data/tuning.js';
 const HUNTER = KINDS.hunter.id, HUSK = KINDS.husk.id, RUNNER = KINDS.runner.id, SEER = KINDS.seer.id, GOLEM = KINDS.golem.id, BLOAT = KINDS.bloat.id, SCARAB = KINDS.scarab.id;
+const actOf = K => (K.as ? KINDS[K.as].id : K.id);
 export const KIND_ID = Object.fromEntries(Object.keys(KINDS).map(k => [k, KINDS[k].id]));
 
 export function makeEnemies(max) {
@@ -95,7 +96,7 @@ export function spawnEnemy(g, kindName, at) {
   if (at) { const h = heightAt(at.x, at.z); if (h >= 50) return false; spot.x = at.x; spot.z = at.z; spot.y = h; }
   else if (!ringSpot(g, spot)) return false;
   put(g, slot, spot.x, spot.y, spot.z, K.id);
-  e.alive[slot] = 1; e.kind[slot] = K.id; e.st[slot] = 0; e.stT[slot] = K.id === SEER ? 1.2 : K.id === GOLEM ? 2 : 0;
+  e.alive[slot] = 1; e.kind[slot] = K.id; e.st[slot] = 0; e.stT[slot] = actOf(K) === SEER ? 1.2 : actOf(K) === GOLEM ? 2 : 0;
   const ot = K === KINDS.hunter ? Math.max(0, g.otStep || 0) : 0, O = RUN.overtime;
   e.mrg[slot] = 0; e.size[slot] = 1; e.ace[slot] = 0; e.slow[slot] = 0; e.fresh[slot] = 1; e.wind[slot] = 0; e.icpt[slot] = (!at && g.spawnAhead) || K.id === RUNNER || (g.roleOf && g.roleOf[K.id] === 'interceptor') ? 1 : 0; e.brace[slot] = 0; g.spawnAhead = false; g.lastSlot = slot;
   e.hp[slot] = K.hp * g.hpMul * pow(O.hpGrowth, ot); e.atk[slot] = 0.4; e.flash[slot] = 0; e.mark[slot] = 0; e.burn[slot] = 0; e.root[slot] = 0;
@@ -122,7 +123,7 @@ export function updateEnemies(g, dt) {
   const e = g.en, p = g.p, E = CFG.enemy, mul = g.dmgMul; let burnSum = 0;       // burn is summed over the tick and logged once, under its own source
   for (let i = 0; i < e.max; i++) {
     if (!e.alive[i]) continue;
-    const K = KIND_LIST[e.kind[i]], kid = e.kind[i];
+    const K = KIND_LIST[e.kind[i]], kid = actOf(K);       // kid: the engine it plays (a desert codex enemy plays one of the first kinds' engines, K.as)
     o.x = e.x[i]; o.y = e.y[i]; o.z = e.z[i]; o.vy = e.vy[i]; o.dx = e.dx[i]; o.dz = e.dz[i];
 
     if (e.mark[i] > 0) e.mark[i] -= dt;
@@ -158,7 +159,7 @@ export function updateEnemies(g, dt) {
         const S = K.shot;
         if (e.st[i] === 1) { aimN++;                               // telegraph: stand still, then fire along the locked line
           e.stT[i] -= dt;
-          if (e.stT[i] <= 0) { g.fireBolt(o.x, o.y + 1.0, o.z, e.ax[i] * S.speed, e.az[i] * S.speed, S.life, S.dmg * mul, S.radius, 'Glass Seer bolt'); e.st[i] = 0; e.stT[i] = S.every; }
+          if (e.stT[i] <= 0) { g.fireBolt(o.x, o.y + 1.0, o.z, e.ax[i] * S.speed, e.az[i] * S.speed, S.life, S.dmg * mul, S.radius, K.as ? K.name : 'Glass Seer bolt'); e.st[i] = 0; e.stT[i] = S.every; }
           break;
         }
         e.stT[i] -= dt;
@@ -183,7 +184,7 @@ export function updateEnemies(g, dt) {
           e.stT[i] -= dt;
           o.dx = e.ax[i]; o.dz = e.az[i];
           const b = walk(g, o, e.ax[i], e.az[i], R.speed, dt, K.radius, E.stepUp); o.dx = e.ax[i]; o.dz = e.az[i];
-          if (e.atk[i] <= 0 && d < K.reach + 0.5 && Math.abs(p.y - o.y) < E.vReach) { e.atk[i] = 5; g.hurtPlayer(R.dmg * mul, true, 'Ram Golem rush'); }   // 5 s marker: one hit per rush
+          if (e.atk[i] <= 0 && d < K.reach + 0.5 && Math.abs(p.y - o.y) < E.vReach) { e.atk[i] = 5; g.hurtPlayer(R.dmg * mul, true, K.as ? K.name : 'Ram Golem rush'); }   // 5 s marker: one hit per rush
           if (e.stT[i] <= 0 || b) { e.st[i] = 0; e.stT[i] = R.cooldown; }
           break;
         }
@@ -200,7 +201,7 @@ export function updateEnemies(g, dt) {
         const B = K.blast;
         if (e.st[i] === 1) {                                        // fuse lit: blast circle is shown on the ground
           e.stT[i] -= dt;
-          if (e.stT[i] <= 0) { e.alive[i] = 0; g.explodeAt(o.x, o.y, o.z, B.radius, B.dmg * mul, B.dmg, 'Sand Bloat'); }
+          if (e.stT[i] <= 0) { e.alive[i] = 0; g.explodeAt(o.x, o.y, o.z, B.radius, B.dmg * mul, B.dmg, K.as ? K.name : 'Sand Bloat'); }
           break;
         }
         steerVec(g, o, p.x, p.y, p.z, sv);
