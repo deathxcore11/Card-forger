@@ -25,6 +25,8 @@ import { CFG } from './data/config.js';
 if (/[?&]thor=1/.test(location.search) && window.top === window) location.replace('thor.html' + location.search.replace(/([?&])thor=1&?/, '$1').replace(/[?&]$/, ''));       // ?thor=1: the AYN Thor's two screens at their real sizes, the game on top and the ride panel below (thor.html)
 import { K } from './data/tuning.js';
 import { Game } from './sim/game.js';
+import { parseTestDrop, useTestRoom, testDrop } from './sim/testdrop.js';
+import { testResetButton } from './view/testbutton.js';
 import { Input } from './core/input.js';
 import { clock } from './core/util.js';
 import { buildMapMesh } from './view/mapMesh.js';
@@ -183,10 +185,12 @@ await loadBlocks([...KIND_LIST.filter(K => K.model).map(K => K.model), 'b-ds-arb
 await loadFusionBodies();       // the lab's fused-body engine in the block runtime (a Fusion is drawn as one fused body of its parents); without it, the old models
 let bodyT = 0; const bodyAsked = new Set();
 // the map this page was started on: ?map=<theme> in the address, else #<theme> (the map pick screen restarts the page on another map this way), else the desert
+const TEST = parseTestDrop(location.search, location.hash);       // the test drop (?test=<place id>, #test=<place id>): the hand-built desert with the rider at that place's first gate (src/sim/testdrop.js)
+if (TEST && window.__dsTestRoom) { TEST.room = useTestRoom(window.__dsTestRoom); if (!TEST.room) console.warn('test drop: __dsTestRoom has no id the desert knows', window.__dsTestRoom && window.__dsTestRoom.id); }       // a room given as json takes the place of the room of the same id
 const BOOT_THEME = (() => { const q = (/[?&](?:map|theme)=([a-z-]+)/.exec(location.search) || [])[1], h = (location.hash || '').slice(1); return q && THEMES_ALL[q] ? q : THEMES_ALL[h] ? h : 'desert'; })();
 let ENEMY_PRE = '';       // the map's model prefix when it has its own enemy bodies
 { const tid = BOOT_THEME, TH = THEMES_ALL[tid]; if (TH && TH.dressing && TH.dressing.kit) { const pre = TH.kitPrefix !== undefined ? TH.kitPrefix : (TH.setpieces[0] || '').split('-')[0], id = s => (pre ? pre + '-' + s : s), en = pre ? ['swarm', 'rusher', 'flyer', 'shooter', 'charger', 'exploder', 'controller', 'shielded', 'support', 'trickster'].flatMap(j => ['e-' + pre + '-' + j, 'n-' + pre + '-' + j]).concat([1, 2, 3, 4].map(n => 'b-' + pre + '-' + n)) : [], park = ['quarter', 'kicker-card', 'ledge', 'rail'].map(k => id('p-' + k));
-  const GYM = /[?&]gym=1/.test(location.search) && TH.id === 'desert';
+  const GYM = !TEST && /[?&]gym=1/.test(location.search) && TH.id === 'desert';
   const PKIT = placeKitIds(TH.id);       // the models the map's skate parks stand in them (src/data/parks): palms, columns, walls, stone cards, statues
   await loadMapModels([...PKIT, ...TH.dressing.kit, ...TH.far, ...(TH.farRange ? [TH.farRange] : []), ...TH.setpieces, ...en, ...park, ...(GYM ? GYM_KIT : [])]); const pg = k => (BLOCKS_M[k] ? blockMergedM(BLOCKS_M[k]) : null);
   setParkKit({ quarter: pg(park[0]), kicker: pg(park[1]), ledge: pg(park[2]), rail: pg(park[3]) }); setPlaceKit(PKIT.filter(k => BLOCKS_M[k]).map(k => ({ id: k, geo: blockMergedM(BLOCKS_M[k]) }))); setDressKit(TH.dressing.kit.filter(k => BLOCKS_M[k]).map(k => ({ id: k, geo: blockMergedM(BLOCKS_M[k]) })), (GYM ? GYM_KIT : [TH.central, ...TH.setpieces.filter(k => k !== TH.central)]).map(k => (BLOCKS_M[k] ? { id: k, geo: blockMergedM(BLOCKS_M[k]) } : null)));
@@ -258,7 +262,10 @@ function bandTempo() { const mc = musicClock(); if (!mc || !audio.ctx || !mc.bpm
   if (!send) { const sp = B.pos / BEAT.sub, d = (ph - (sp - Math.floor(sp)) + 1.5) % 1 - 0.5; send = Math.abs(d * beatSec) > 0.012; }
   if (!send) return 0; tempoAt = now; return encodeTempo(bpmSim, ph); }
 const PROOF = /[?&]proof=1/.test(location.search) || /^#proof\b/.test(location.hash);       /* the speed rules test on the bell court (src/view/proofcard.js); #proof on the hosted copy */
-const game = new Game(/[?&]seed=(\d+)/.test(location.search) ? +/[?&]seed=(\d+)/.exec(location.search)[1] : MENU_SEED, { duelist, mode: 'run', world: withProps ? 'regions' : 'none', sample: /[?&]sample=1/.test(location.search), terrain: 'open', roster: !/[?&]roster=0/.test(location.search), theme: BOOT_THEME, card: !/[?&]foot=1/.test(location.search), flow: /[?&]flow=1/.test(location.search) ? 'v1' : 'v2', arch: RUN_ARCH || MENU_ARCH, gym: /[?&]gym=1/.test(location.search), plan: !/[?&]plan=0/.test(location.search), feel3: PROOF || /[?&]feel3=1/.test(location.search), beat: /[?&]beat=1/.test(location.search) });       /* the hand-built map where one exists (src/data/plans); ?plan=0 for the seeded rooms */
+const game = new Game(/[?&]seed=(\d+)/.test(location.search) ? +/[?&]seed=(\d+)/.exec(location.search)[1] : MENU_SEED, { duelist, mode: 'run', world: withProps ? 'regions' : 'none', sample: /[?&]sample=1/.test(location.search), terrain: 'open', roster: !/[?&]roster=0/.test(location.search), theme: BOOT_THEME, card: !/[?&]foot=1/.test(location.search), flow: /[?&]flow=1/.test(location.search) ? 'v1' : 'v2', arch: RUN_ARCH || MENU_ARCH, gym: !TEST && /[?&]gym=1/.test(location.search), test: TEST, plan: !!TEST || !/[?&]plan=0/.test(location.search), feel3: PROOF || /[?&]feel3=1/.test(location.search), beat: /[?&]beat=1/.test(location.search) });       /* the hand-built map where one exists (src/data/plans); ?plan=0 for the seeded rooms */
+// the test drop: every new run starts at the drop point; T, the pad's Select (View) or the on-screen button puts the rider back there at once
+function testReset() { if (!TEST || MODE !== 'play') return; const d = testDrop(game); if (d) { input.yaw = d.yaw; input.pitch = 0; chase.reset(); } }
+if (TEST) { const r0 = game.reset.bind(game), btn = testResetButton(testReset); game.reset = (...a) => { r0(...a); if (!testDrop(game)) { btn.textContent = 'NO PLACE ' + TEST.id; console.warn('test drop: the plan has no place ' + TEST.id); } }; window.addEventListener('keydown', e => { if (e.code === 'KeyT' && !e.repeat) testReset(); }); }
 const host = createBrowserHost(canvas);
 const save = loadSave(host);
 initAudio(save.settings).then(ok => { if (ok) { const warm = () => preload(['RD03', 'RD07', 'RD10', 'RD11', 'RD05', 'RD12', 'SF012', 'SF013', 'SF080', 'SF081', 'SF014', 'SF104', 'RD08', 'RD09', 'SF041', 'SF037', 'SF046', 'SF048', 'SF054', 'SF056', 'SF038', 'SF020', 'DL01', 'DL03', 'DL04', 'DL05', 'DL06', 'DL07', 'DL08', 'DL10', 'DL11', 'DL13', 'DL14', 'SF026', 'SF030', 'SF031', 'SF032', 'SF033', 'SF034', 'SF035', 'SF036', 'CRJ01', 'CRJ02', 'CRJ03', 'CRJ04', 'CRJ05', 'CRJ06', 'CRE01', 'CRE02', 'CRE03', 'CRE04', 'CRE05', 'CRE06', 'CRE07', 'CRE08', 'BK01', 'GR01', 'GR02', 'BK02', ...warmFor(PARKMAT[game.opts.theme] || 'stone'), ...[...audio.takes.keys()].filter(k => /^CR_/.test(k))]);       /* every summon voice too (about 400 KB), so a first cry is never lost */ window.addEventListener('pointerdown', warm, { once: true }); window.addEventListener('keydown', warm, { once: true }); } });       // the sound pack (silent without it)
@@ -443,6 +450,7 @@ function systemBack(viaHistory) {
 window.addEventListener('popstate', () => { systemBack(true); });
 installBridge(() => systemBack(false));       /* inside the app the system Back comes as window.DS_BACK() instead (src/core/appbridge.js) */
 function padPress(n) {
+  if (TEST && MODE === 'play' && n === 'select') { testReset(); return; }       // a test drop: Select (View) puts the rider back at the drop point
   if (kit && kit.on && inAppPad()) { kit.press(n); return; }       // inside the app the kit cannot read the pad itself; in a browser it does
   if (MODE === 'offer' && kit && kit.on) return;       // the kit reads the pad itself in a browser
   if (mapOpen) { if (n === 'select' || n === 'b') toggleMap(false); else if (n === 'start') { toggleMap(false); setMode('pause'); } else if (n === 'lb' || n === 'rb') { const T = ['map', 'build', 'stats']; qlTab(T[(T.indexOf(qlCur) + (n === 'rb' ? 1 : 2)) % 3]); } return; }
