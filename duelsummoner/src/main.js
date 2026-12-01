@@ -2,7 +2,10 @@
 import { loadMapModels, blockMerged as blockMergedM, BLOCKS as BLOCKS_M } from './view/models.js';
 import { setDressKit, setDressPalette, setParkKit, setPlaceKit } from './view/openDressing.js';
 import { PARK_FILES } from './data/parks/index.js';
-const placeKitIds = id => { const out = new Set(); for (const sp of PARK_FILES[id] || []) { for (const m of sp.mesh || []) if (m.k === 'kit' && m.id) out.add(m.id); for (const op of sp.ops || []) if (op[0] === 'kit') out.add(op[1]); } return [...out]; };
+import SKY_SPEC from './data/parks/desert-sky.js';
+import { skyArm, enterSky } from './sim/sky.js';
+import { buildSkyArena, LAND_DROP } from './view/skyview.js';
+const placeKitIds = id => { const out = new Set(); if (id === 'desert') for (const sp of [SKY_SPEC]) { for (const m of sp.mesh || []) if (m.k === 'kit' && m.id) out.add(m.id); for (const op of sp.ops || []) if (op[0] === 'kit') out.add(op[1]); }       /* the sky arena's pieces too */ for (const sp of PARK_FILES[id] || []) { for (const m of sp.mesh || []) if (m.k === 'kit' && m.id) out.add(m.id); for (const op of sp.ops || []) if (op[0] === 'kit') out.add(op[1]); } return [...out]; };
 import { setEnemyModels, setBossModel } from './view/actors.js';
 import { THEMES as THEMES_ALL, GYM_KIT } from './data/themes.js';
 import { audio, initAudio, setVolumes, play, musicPlan, musicSting, setAmbience, carve, stopCarve, preload, beat, musicClock, setRoom, loopStart, soundsNow, musicAccents, light } from './view/audio.js';
@@ -209,6 +212,15 @@ function syncDoor() {       // the big desert's door: built when it rises, lifte
   const d = game.door, key = d && d.state === 'risen' ? game.map.key + '|' + d.x + '|' + d.z : '';
   if (key !== doorKey) { if (doorMesh) { scene.remove(doorMesh); doorMesh.traverse(o => { if (o.geometry) o.geometry.dispose(); }); doorMesh = null; } doorKey = key; if (key) { doorMesh = buildDoor(game.map, d.x, d.z, game.p.x, game.p.z); scene.add(doorMesh); } }
   if (doorMesh) doorMesh.userData.rise(d.t);
+}
+// the sky arena (sim/sky.js): built once the run is let out onto it; while it is up the land is drawn LAND_DROP below, and its small ground life is hidden
+let skyMesh = null, skyKey = '';
+function syncSky() {
+  const S = game.sky, up = !!(S && S.P && S.state !== 'mouth'), key = up ? game.map.key + '|' + S.cx + '|' + S.cz + '|' + (S.fallen ? S.fallen.size : 0) : '';
+  if (key !== skyKey) { if (skyMesh) { scene.remove(skyMesh); skyMesh.traverse(o => { if (o.geometry) o.geometry.dispose(); }); skyMesh = null; } skyKey = key; if (up) { skyMesh = buildSkyArena(S); scene.add(skyMesh); } }
+  const dy = up ? -LAND_DROP : 0;
+  for (const m of [mapMesh, sceneryGroup, grassMesh, waterMesh, seaMesh, gateSeal, doorMesh, farSil && farSil.group]) if (m) m.position.y = m === seaMesh ? (game.map.waterY || 0) + dy : dy;
+  if (up) groundLife.mesh.visible = false;
 }
 let startYawDue = false;       // a new run turns the camera to the start view even when its map is the one already built (the menu backdrop with the same seed)
 let farSil = null, farKey = null, curTheme = null;
@@ -652,6 +664,11 @@ function ringMarks() {
       if (d < 60 && d > 5) for (let k = 0; k < 2; k++) { const a = Math.random() * 6.283, r = 2 + Math.random() * 6, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r; fx.spark(x, p.y + 0.6 + Math.random() * 1.6, z, dx / d * 18, 0.2, dz / d * 18, 0xff5a40, 0.08, 0.45); } }
     if (game.circle && now >= (ringMarks.c || 0)) { ringMarks.c = now + 0.5; fx.ring(game.circle.x, groundY(game.circle.x, game.circle.z) + 0.1, game.circle.z, 3.5, 0xc9a3ff, 0.7); }
     { const C = game.court; if (C && C.state === 'gate' && now >= (ringMarks.g || 0)) { ringMarks.g = now + 0.3; const y = groundY(C.x, C.z) + 0.08; fx.ring(C.x, y, C.z, 4, 0xe8c56a, 0.7); fx.ring(C.x, y + 0.04, C.z, 2.6, 0xb080ff, 0.6); fx.ring(C.x, y + 0.08, C.z, 1.2, 0xfff0b0, 0.5); } }       // the mouth laid flat (RUN-32): rings on the ground where the Court opens
+    { const S = game.sky; if (S && now >= (ringMarks.s || 0)) { ringMarks.s = now + 0.3;       // the sky arena's marks: the last Mouth on the land, then the seal rings, the gate in the middle and the card at the rim
+      if (S.state === 'mouth') { const y = groundY(S.x, S.z) + 0.08; fx.ring(S.x, y, S.z, 4, 0xe8c56a, 0.8); fx.ring(S.x, y + 1.4, S.z, 3, 0x9ad0ff, 0.6); fx.ring(S.x, y + 2.8, S.z, 2, 0xffffff, 0.5); }
+      else { if (S.state === 'fight' && S.open <= 0) for (const q of S.seals) if (!q.done) fx.ring(q.x, q.y + 0.1, q.z, 5, 0x9ad0ff, 0.7);
+        if (S.state === 'won' || S.state === 'waves') { const y = groundY(S.gate.x, S.gate.z) + 0.1; fx.ring(S.gate.x, y, S.gate.z, 4, S.state === 'waves' ? 0xff4a3a : 0xe8c56a, 0.7); fx.ring(S.gate.x, y + 2, S.gate.z, 2.6, 0xb080ff, 0.5); }
+        if (S.state === 'won') fx.ring(S.card.x, groundY(S.card.x, S.card.z) + 0.1, S.card.z, 3, 0xfff0b0, 0.8); } } }
     if (game.altar && !game.altar.used && now >= (ringMarks.a || 0)) { ringMarks.a = now + 0.5; fx.ring(game.altar.x, groundY(game.altar.x, game.altar.z) + 0.1, game.altar.z, 3.5, 0xffd56a, 0.7); }
   }
 }
@@ -923,7 +940,7 @@ function frame(now) {
   juice.focus = game.p; for (const o of game.fx || []) if (o.on) juice.rec(o); juice.amount = save.settings.reduceMotion ? 0.4 : 1; juice.update(Math.min(0.05, dtReal || 0.016));
   fx.update(dtReal, camera);
   props.cam = camera.position; props.update(game);
-  syncDoor(); sandDust(); drawTags(); minimap.draw(game, input.yaw); if (mapOpen) minimap.drawFull($('fullmap'), game, input.yaw);
+  syncDoor(); syncSky(); sandDust(); drawTags(); minimap.draw(game, input.yaw); if (mapOpen) minimap.drawFull($('fullmap'), game, input.yaw);
   showFlash(game);
   const a1 = performance.now();
   trimUploads();
@@ -989,7 +1006,8 @@ window.__ds = {
   measure: kind => { const A = actors; if (kind === 'duelist') return measureObject(A.rig.group); if (kind === 'summon') { const g = A.monsters.values().next().value; return g ? measureObject(g) : { n: 0 }; } if (String(kind).startsWith('enemy')) return measureObject(null, A.kinds[+String(kind).slice(6) || 0].body); return { n: 0 }; },
   renderer, get water() { return waterMesh; }, blitNow: drawFrame, paletteStrength: v => { blitMat.uniforms.strength.value = v; }, rigSil: () => actors.rig.see.sil, rigExtras: () => actors.rig.see.extras, rigMeshCount: () => { let n = 0, x = 0; if (actors.rig) actors.rig.group.traverse(o => { if (o.isMesh) { if (o.userData.extra) x++; else n++; } }); return { bodies: n, extras: x }; },
   kit: () => kit,       // the UI kit's bridge (test hook)
-  courtNow: god => { game.opts.court = god; loadMapModels(godDeck(god)); const a = game.p.yaw || 0; courtArm(game, game.p.x + Math.sin(a) * 6, game.p.z + Math.cos(a) * 6); return startGodFight(game); },       // test hook: meet a god here and now
+  courtNow: god => { game.opts.court = god; loadMapModels(godDeck(god)); skyArm(game, game.p.x, game.p.z); return enterSky(game); },       // test hook: meet a god in the sky arena here and now
+  skyNow: () => { skyArm(game, game.p.x, game.p.z); return enterSky(game); },       // test hook: up to the sky arena from here
   fitHud, minimap, props, game, input, chase, touch, pickAndUse, threads, ambient, toggleMap, mapIsOpen: () => mapOpen, cfg: CFG, camera, scene, actors, assets, prof,
   mode: () => MODE, SD,
   start: begin, begin, results, setMode, menus, fx, onEvent, save,
