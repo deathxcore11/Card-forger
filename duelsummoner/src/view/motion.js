@@ -41,7 +41,8 @@ export function poseRider(R, rd, p, t, dt, mem, cast, ctx) {
   try {
     // every ride state, tricks too, is the cast's (flips, grabs, grinds, manual, wall, revert, land, bail, specials: DSMotion.game.choose), so one system blends the whole rider
     const P = M.game.pose(motionRide(rd, cast, mem), p, t, ctx);
-    if (P.body) { delete P.body.lift; delete P.body.board; }       // the card under the rider is the game's own (its height, flips and bank are the sim's): a pose never lifts the rider off it or turns a card of its own
+    if (P.body) { delete P.body.lift; delete P.body.board; }
+    if (P.body && P.body.rider && !rd.flipName) delete P.body.rider.py;       // the feet stay on the card: they leave it (a third of a metre at most) only while the card flips under them, never in a plain ollie or in the air       // the card under the rider is the game's own (its height, flips and bank are the sim's): a pose never lifts the rider off it or turns a card of its own
     M.game.applyPose(R, P, dt, Object.assign({ time: t }, ctx)); return 'cast';
   } catch (e) { return null; }
 }

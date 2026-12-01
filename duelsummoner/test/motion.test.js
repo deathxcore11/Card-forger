@@ -63,3 +63,18 @@ test('a rider model in metres: the moves are scaled by its voxel, its own card a
     const y = A.p.torso.position.y + A.p.torso.parent.position.y + R.rider.position.y + R.demo.position.y; lo = Math.min(lo, y); hi = Math.max(hi, y); }
   assert.ok(lo > 0.3 && hi < 1.0, 'the torso stays between 0.3 m and 1 m over the soles through a held crouch (it was driven about 1.5 m down): ' + lo.toFixed(2) + ' to ' + hi.toFixed(2));
 });
+
+// 1 Dec, the owner's second recording: "animation on ollie is goofy, dude jumps off the board". The feet are measured against the board top (the rig's origin)
+// through a charge, a pop, the air, a flip, a grab and the landing, with the sim's fields as the ride writes them.
+test('the feet stay on the card: on it exactly in a charge, an ollie, the air, a grab and a landing, and never more than 0.4 m over it while the card flips', () => {
+  withRuntime(); const U = 0.06, A = wendModel(); for (const n in A.p) { A.p[n].position.multiplyScalar(U); if (A.p[n].userData.rest) A.p[n].userData.rest.pos.multiplyScalar(U); A.p[n].visible = true; } A.unit = U;
+  const R = makeRiderRig(A, 'wend'), mem = {}, rd = { on: true, speed: 14, heading: 0, spin: 0, crouch: 0, airT: 0 }, pl = { grounded: true, vy: 0 };
+  const feet = () => { let y = A.p.legs.position.y, o = A.p.legs.parent; while (o) { y += o.position.y; o = o.parent; } return y; }; let flipMax = 0, flipFrames = 0;
+  for (let f = 0; f < 110; f++) { const t = f / 30;
+    rd.crouch = f >= 10 && f < 22 ? (f - 10) / 30 : 0;
+    if ((f >= 22 && f < 50) || (f >= 70 && f < 95)) { const k = f >= 70 ? f - 70 : f - 22; pl.grounded = false; pl.vy = 9 - k * 0.65; rd.airT = k / 30; } else { if (!pl.grounded) rd.lastLandVy = pl.vy; pl.grounded = true; pl.vy = 0; rd.airT = 0; }
+    const flip = f >= 28 && f < 40; rd.flipT = flip ? 0.42 - (f - 28) / 30 : 0; rd.flipName = flip ? 'Card Flip' : ''; rd.flipDir = 0; rd.grabbing = f >= 76 && f < 88; rd.grabName = rd.grabbing ? 'Indy' : '';
+    assert.equal(poseRider(R, rd, pl, t, 1 / 30, mem, 'wend', { beat: t * 1.4, bpm: 84, speed: 0.5, turn: 0, RIDE: { flipTime: 0.42, bailT: 0.6 } }), 'cast');
+    const y = feet(); if (flip) { flipFrames++; flipMax = Math.max(flipMax, y); assert.ok(y > -0.02 && y < 0.4, 'frame ' + f + ' (flip): the feet are ' + y.toFixed(2) + ' m over the card'); } else assert.ok(Math.abs(y) < 0.02, 'frame ' + f + ': the feet are ' + y.toFixed(2) + ' m off the card (air ' + !pl.grounded + ', grab ' + rd.grabbing + ')'); }
+  assert.ok(flipFrames === 12, 'the flip was played'); assert.equal(A.p.card.visible, false, 'the model\'s own card stays hidden through every move');
+});

@@ -473,7 +473,7 @@ export class Actors {
     if (!BLOCKS[rid] || !BLOCKS.card) return;       // a model that is not there (not loaded yet, or missing): nothing to draw, and never an error every frame
     if (this._bRide && this._bRide.id !== rid) { this.scene.remove(this._bRide.root); this._bRide = null; }
     if (!this._bCard) { this._bCard = blockGroup(BLOCKS.card); const c = this._bCard.root, m = BLOCKS.card; c.scale.setScalar(2.0 / m.size.z); c.position.y = 0.02; for (const ch of G.children) ch.visible = false; G.add(c); }
-    if (!this._bRide) { this._bRide = blockGroup(BLOCKS[rid]); this._bRide.id = rid; this.scene.add(this._bRide.root); }       // the card scaled to the board's 2 m length; the rider is the duelist's ride model, or its on-foot one
+    if (!this._bRide) { this._bRide = blockGroup(BLOCKS[rid]); this._bRide.id = rid; this.scene.add(this._bRide.root); for (const n of ['card', 'trail']) if (this._bRide.p[n]) this._bRide.p[n].visible = false; }       // the model's own card and trail are never drawn here: the game draws the one board       // the card scaled to the board's 2 m length; the rider is the duelist's ride model, or its on-foot one
     { const want = boardSpec(g.duelist, window.__dsBoardId), wid = want ? want.id : null;       /* the rider's board (src/view/boards.js) in place of the card, when the board engine is loaded */
       if (this._board3 && this._board3.id !== wid) { G.remove(this._board3.root); try { this._board3.dispose(); } catch (e) { /* gone */ } this._board3 = null; this._bCard.root.visible = true; }
       if (!this._board3 && want) { const b = makeBoard(want, 2.0); if (b) { b.root.position.y = 0.02; G.add(b.root); this._bCard.root.visible = false; this._board3 = b; if (this.onBoard) this.onBoard(b.id); } }
