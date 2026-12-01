@@ -34,6 +34,7 @@ test('the rider cruising: twenty seconds of frames never wind a part round, and 
   for (let f = 0; f < 1200; f++) { const t = f / 60, ctx = { beat: t * bpm / 60, bpm, turn: Math.sin(t) * 0.5, speed: 9, RIDE: { flipTime: 0.42, bailT: 0.6 } };
     assert.equal(poseRider(R, rd, pl, t, 1 / 60, mem, 'wend', ctx), 'cast');
     for (const n of ['armL', 'armR', 'head', 'torso', 'legs']) for (const ax of ['x', 'y', 'z']) worst = Math.max(worst, Math.abs(A.p[n].rotation[ax])); }
+  assert.equal(R.lift.position.y, 0, 'the rider is never lifted off the game\'s card'); assert.equal(R.lift.rotation.x, 0); assert.equal(R.board.rotation.x, 0);
   assert.ok(worst < 1.6, 'no part turns past a quarter turn while cruising (worst ' + worst.toFixed(2) + ' rad; the old code reached whole turns within seconds)');
   // the same instant on a fresh rig that only ever saw the last second: the pose does not depend on the frames before it
   const A2 = wendModel(), R2 = makeRiderRig(A2, 'wend'), mem2 = {}; for (let f = 1140; f < 1200; f++) { const t = f / 60; poseRider(R2, rd, pl, t, 1 / 60, mem2, 'wend', { beat: t * bpm / 60, bpm, turn: Math.sin(t) * 0.5, speed: 9, RIDE: { flipTime: 0.42, bailT: 0.6 } }); }

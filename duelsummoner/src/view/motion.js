@@ -37,7 +37,9 @@ export function poseRider(R, rd, p, t, dt, mem, cast, ctx) {
   const M = window.DSMotion;
   try {
     if (tricking(rd)) { M.apply(R, {}, dt, Object.assign({ time: t }, ctx)); return 'rest'; }
-    M.game.applyPose(R, M.game.pose(motionRide(rd, cast, mem), p, t, ctx), dt, Object.assign({ time: t }, ctx)); return 'cast';
+    const P = M.game.pose(motionRide(rd, cast, mem), p, t, ctx);
+    if (P.body) { delete P.body.lift; delete P.body.board; }       // the card under the rider is the game's own (its height, flips and bank are the sim's): a pose never lifts the rider off it or turns a card of its own
+    M.game.applyPose(R, P, dt, Object.assign({ time: t }, ctx)); return 'cast';
   } catch (e) { return null; }
 }
 // a one-shot the sim does not hold as a state (hit_light, hit_heavy, summon_in): it starts on its own grid line and plays once
