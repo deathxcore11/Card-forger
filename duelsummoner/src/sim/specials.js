@@ -32,7 +32,7 @@ export function spawnIdols(g) {
   const S = SPECIALS.idol, a = make('idol', 'Twin Jackal Idol', S, 0, 0, 0), b = make('idol', 'Twin Jackal Idol', S, 0, 0, 0);
   if (!spotNear(g, spot)) { spot.x = g.p.x + 25; spot.z = g.p.z; spot.y = heightAt(spot.x, spot.z); }
   for (const [s, off] of [[a, -1.2], [b, 1.2]]) { s.x = s.px = spot.x + off; s.z = s.pz = spot.z; s.y = s.py = heightAt(s.x, s.z); s.hp = s.maxHp = S.hp * g.hpMul; }
-  a.twin = b; b.twin = a; g.sp.push(a, b); g.event('banner', 'The Twin Jackal Idols hunt you. Fell both within 10 seconds.');
+  a.twin = b; b.twin = a; b.guard = true; a.hurt0 = a.hp; g.sp.push(a, b); g.event('banner', 'The Twin Jackal Idols hunt you. Fell both within 10 seconds.');
 }
 // A timed stage event (elite or timed boss) at a spot chosen when it was announced. engine decides which existing fight plays it.
 // a sleeper wakes when the duelist comes within 18 m or when it is hit; its health is set from the stage clock at that moment
@@ -46,7 +46,7 @@ export function spawnSpecial(g, ev, at, quiet) {
   if (ev.engine === 'idols') {
     const S = SPECIALS.idol, a = make('idol', ev.name, S, 0, 0, 0), b = make('idol', ev.name, S, 0, 0, 0);
     for (const [s, off] of [[a, -1.2], [b, 1.2]]) { s.x = s.px = at.x + off; s.z = s.pz = at.z; s.y = s.py = heightAt(s.x, s.z); s.hp = s.maxHp = S.hp * hpm; tag(s); }
-    a.twin = b; b.twin = a; g.sp.push(a, b); if (!quiet) g.event('banner', ev.name + ' hunt you. Fell both within 10 seconds.');
+    a.twin = b; b.twin = a; b.guard = true; a.hurt0 = a.hp; g.sp.push(a, b); if (!quiet) g.event('banner', ev.name + ' hunt you. Fell both within 10 seconds.');
   } else {
     const S = SPECIALS.warden, sp = make('warden', ev.name, S, at.x, at.y, at.z); sp.hp = sp.maxHp = S.hp * hpm; tag(sp);
     g.sp.push(sp); if (!quiet) g.event('banner', ev.name + ' approaches.' + (ev.role === 'elite' ? '' : ' Hit it from behind.'));
@@ -77,6 +77,7 @@ export function damageSpecial(g, sp, dmg, fromX, fromZ, o) {
   let d = dmg * b4m * mightBracket(g.mods.dmgMult + (g.drumT > 0 ? 0.5 : 0) + (g.buf ? g.buf.might : 0)) * targetBracket(g.mods.bossDmg) * (cls >= 0 ? sourceBracket(g.mods.drill[cls]) : 1) * b3 * (g.otStep > 0 ? overtimeBracket(g.otStep) : 1);
   let crit = 0;
   if (!o.noCrit && g.rc() < FIELD_RULES.critChance + g.mods.crit) { d *= Math.min(K.critCap, K.critBase + g.mods.critDmg); crit = 1; }
+  if (sp.kind === 'idol' && sp.guard && sp.twin && sp.twin.alive && !sp.twin.dead) { d *= SPECIALS.idol.guardTake; g.event('block', { x: sp.x, y: sp.y + 1.5, z: sp.z }); }       // the guarding twin turns most of a hit: strike the one that attacks
   g.logDealt(d); g.emit('hit', d, sp.x, sp.z, crit | ((o.elem || 0) << 1));
   if (el & ELEMENTS.fire.bit) { sp.burn = ELEMENTS.fire.burn.dur + g.mods.burnDur; sp.burnDps = ELEMENTS.fire.burn.dps + g.mods.burnDps; }
   sp.hp -= d; sp.flash = 0.12;
@@ -158,10 +159,17 @@ export function updateSpecials(g, dt) {
       const S = SPECIALS.idol;
       if (sp.dead) {                                               // fallen: the revive timer counts down over the body
         sp.reviveT -= dt;
-        if (sp.reviveT <= 0) { sp.dead = false; sp.hp = sp.maxHp * S.reviveHpFraction; g.event('banner', 'An idol rises again.'); }
+        if (sp.reviveT <= 0) { sp.dead = false; sp.hp = sp.maxHp * S.reviveHpFraction; sp.hurt0 = sp.hp; g.event('banner', 'An idol rises again.'); }
         continue;
       }
       const I = g.mode !== 'classic' && g.diff ? g.diff.idol : null, spd = I ? I.speed : S.speed, bite = I ? I.bite : S.bite;      // difficulty table: bite and speed
+      const tw = sp.twin;
+      if (tw && (tw.dead || !tw.alive)) sp.guard = false;       // alone: it attacks
+      else if (tw && !sp.guard && sp.hurt0 - sp.hp >= sp.maxHp * S.swapAt) { sp.guard = true; tw.guard = false; tw.hurt0 = tw.hp; g.event('banner', 'The idols swap: the other one attacks.'); g.emit('idolswap', tw.x, tw.z); }       // hurt: they swap
+      if (sp.guard && tw) {       // the guard keeps between the duelist and its twin, and does not bite
+        load(sp); const gx = tw.x + (p.x - tw.x) * 0.35, gz = tw.z + (p.z - tw.z) * 0.35, ux = gx - sp.x, uz = gz - sp.z, ul = Math.sqrt(ux * ux + uz * uz);
+        if (ul > 0.6) walk(g, o, ux / ul, uz / ul, spd * 0.8, dt, Math.min(sp.radius, SCALE.walkRadiusCap), CFG.enemy.stepUp); settle(o, dt); store(sp); sp.face = atan2(dx, dz); continue;
+      }
       chase(g, sp, spd, dt); sp.face = atan2(dx, dz);
       sp.atk -= dt;
       if (d < S.reach * kr && Math.abs(p.y - sp.y) < CFG.enemy.vReach && sp.atk <= 0 && g.grace <= 0 && !isDashing(p)) { sp.atk = CFG.enemy.attackCd; g.hurtPlayer(bite * mul, false, 'Twin Jackal Idol'); }

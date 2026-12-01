@@ -132,8 +132,8 @@ export class Game {
     const name = this.srcNames[this.curSrc], m = Math.floor(this.mode !== 'classic' ? (this.scTotal + this.sc) / 60 : this.t / 60);
     const a = this.dealtLog[name] || (this.dealtLog[name] = []); a[m] = (a[m] || 0) + d;
   }
-  fireBolt(x, y, z, vx, vz, life, dmg, r, src) {
-    for (const b of this.eb) if (!b.on) { Object.assign(b, { on: true, x, y, z, vx, vz, life, dmg, r, px: x, pz: z, src: src || 'Glass Seer bolt' }); return; }
+  fireBolt(x, y, z, vx, vz, life, dmg, r, src, kind) {       // kind: 1 a net (sim/desert.js), 2 a ballista bolt that no cover stops
+    for (const b of this.eb) if (!b.on) { Object.assign(b, { on: true, x, y, z, vx, vz, life, dmg, r, px: x, pz: z, src: src || 'Glass Seer bolt', kind: kind || 0 }); return; }
   }
   explodeAt(x, y, z, r, pDmg, eDmg, src) { explode(this, x, y, z, r, pDmg, eDmg, undefined, src); }
   damageSpecial(sp, dmg, fx, fz, o) { return damageSpecial(this, sp, dmg, fx, fz, o); }
@@ -216,6 +216,7 @@ export class Game {
     this.flowT -= dt;
     if (this.flowT <= 0 || !this.flow.valid) { this.flow.update(this.p.x, this.p.z); this.flowT = CFG.path.refresh; }
     updatePlayer(this, dt, cmd);
+    { const p = this.p; if (p.heldT > 0) { p.heldT -= dt; p.x = p.heldX; p.z = p.heldZ; p.vx = p.vz = 0; if (p.ride) p.ride.speed = 0; } if (p.netT > 0) p.netT -= dt; }       // the Abyss Hand's hold; a net on foot
     if (this.p.hp > this.p.maxHp) this.p.hp = this.p.maxHp;
 
     if (this.opts.gym) gymTick(this, dt); else if (this.mode === 'classic') updateSpawner(this, dt); else updateStages(this, dt);       // the ride gym has no stage clock: 40 husks that come back

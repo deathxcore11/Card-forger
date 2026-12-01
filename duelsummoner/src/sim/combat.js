@@ -17,6 +17,7 @@ import { CAP, capTake } from './caps.js';
 import { takeBuf, freeBuf } from './scratch.js';
 import { sourceBracket, affinityBracket, overtimeBracket, sourceClass } from './ledger.js';
 import { v2Hit, v2Crit, v2After, v2Kill, v2Burn, v2Hops } from './items3.js';
+import { ruleHit, ruleDeath } from './desert.js';
 
 export const PICK_XP = 0, PICK_COIN = 1, PICK_HEART = 2;
 const tmp = { x: 0, y: 0, z: 0 };
@@ -34,6 +35,7 @@ export function tickPool(list, dt) { for (let i = 0; i < list.length; i++) { con
 export function damageEnemy(g, i, dmg, o) {
   const e = g.en; if (!e.alive[i]) return false;
   o = o || {};
+  if (g.totemN || KIND_LIST[e.kind[i]].rule) { dmg = ruleHit(g, i, dmg, o); if (!(dmg > 0)) return false; }       // the desert rules: a shield, a mirror, the sand, a totem (sim/desert.js)
   let d = dmg;
   const el = o.elem || (o.flame ? ELEMENTS.fire.bit : 0), BD = g.bracketDmg, b4 = e.mark[i] > 0 ? targetBracket(MARKS.bonus + g.mods.markBonus) : 1, b1 = mightBracket(g.mods.dmgMult + (g.drumT > 0 ? 0.5 : 0) + (g.buf ? g.buf.might : 0)) * (g.rflow ? 1 + (g.rflow.step - 1) * 0.05 : 1);
   let cls = g.srcClassOf[g.curSrc]; if (cls === undefined) cls = g.srcClassOf[g.curSrc] = sourceClass(g.srcNames[g.curSrc]);
@@ -43,7 +45,7 @@ export function damageEnemy(g, i, dmg, o) {
   let crit = 0;
   if (!o.noCrit && (g.rc() < FIELD_RULES.critChance + g.mods.crit || (g.v2 && v2Crit(g, i, cls)))) { d *= Math.min(K.critCap, K.critBase + g.mods.critDmg); crit = 1; g.lastCrit = 1; if (g.procs && g.procs.length) procEvent(g, 'crit', { x: e.x[i], y: e.y[i], z: e.z[i] }); }
   if (BD) { const x1 = b1 - 1, x2 = b2 - 1, x3 = b3 - 1, x4 = b4 - 1, x5 = crit ? K.critBase - 1 : 0, x8 = b8 - 1, tot = x1 + x2 + x3 + x4 + x5 + x8; if (tot > 1e-9) { const sh = d / tot; BD[1] += sh * x1; BD[2] += sh * x2; BD[3] += sh * x3; BD[4] += sh * x4; BD[5] += sh * x5; BD[8] += sh * x8; } }       // where the damage came from, for the end-of-run screen (each bracket's share of the extra damage; no logs, so it stays inside the sim's maths rule)
-  g.logDealt(d);
+  g.logDealt(d); if (el) { const T = g.elTally || (g.elTally = new Float64Array(8)); T[31 - Math.clz32(el & -el)] += d; }       // which element has dealt the most this run (a Totem Carrier resists it)
   e.hp[i] -= d; e.flash[i] = 0.07; g.emit('hit', d, e.x[i], e.z[i], crit | (el << 1));       // flags for the view: bit 0 crit, bits 1+ element mask
   if (el & ELEMENTS.fire.bit) v2Burn(g, i, ELEMENTS.fire.burn.dur + g.mods.burnDur, ELEMENTS.fire.burn.dps + g.mods.burnDps);
   const fresh = e.fresh[i]; e.fresh[i] = 0;
@@ -96,6 +98,7 @@ export function killEnemy(g, i) {
   if (g.big && g.rl() < POWER.enemyChance) { const k = rollRare(g); if (k) dropPickup(g, k, x, y, z - 0.6); }       // the big desert: now and then a rare pickup from an ordinary kill
   if (e.ace[i]) aceFell(g, x, y, z);                                          // a star-crested Ace: extra reward and a chance of a Trophy Chest
   if (kind === KINDS.bloat || kind.boom) explode(g, x, y, z, kind.blast.radius, kind.blast.dmg * g.dmgMul, kind.blast.dmg, 0xff9030, kind.boom ? kind.name : 'Sand Bloat');
+  if (kind.rule) ruleDeath(g, i, kind, x, y, z);
   if (e.mark[i] > 0 && g.mods.markExplode && g.markDepth < K.explodeDepth && capTake(g, CAP.MARK_EXPLODE)) { g.markDepth++; explode(g, x, y, z, g.mods.markExplode.radius, 0, g.mods.markExplode.dmg, 0xb070ff); g.markDepth--; }       // victims of a mark blast do not blast again (depth), and the bucket holds a tick's worth (K.explodeBudget)
 }
 

@@ -96,6 +96,7 @@ function bank(g, r) {
   if (g.field && g.field.monsters && (r.bankSpecial || (v >= 600 && !((r.volleyT || -9) > g.t - 6)))) { r.volleyT = g.t; g.chorusN = (g.chorusN || 0) + 1; let n = 0; for (const m of g.field.monsters) if (m) { m.cd = Math.min(m.cd, 0); n++; } if (n) g.emit('volley', p.x, p.z, v); }       // the chorus strike: a combo of 600 or more (two or three tricks), at most every 6 s
   g.score2 = (g.score2 || 0) + v * F.step; g.emit('slam', p.x, p.z, rad); g.event('banked', v);
 }
+export function knockOff(g) { const r = g.p.ride; if (!r || !r.on || r.bailT > 0) return false; bail(g, r, 'netted'); return true; }       // the Net Thrower's net: a rider on the card is knocked off; one already bailing is not
 function bail(g, r, why) {
   endLine(g, r); r.vertPark = false;
   if (r.sealRun && Object.keys(r.sealRun).length) { r.sealRun = {}; litOf(g).ver++; } r.combo = newCombo(); r.grind = null; r.grindOwed = null;       // a bail puts the lit seal stones out

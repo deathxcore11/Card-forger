@@ -81,7 +81,7 @@ function hit(g, B, k, i, ctx, sc) {
   const frozen = V && V['frost-mirror'] && (S.el[i] & bit('ice')) && e.root[i] > 0.6;
   if (V && V['tailwind-feather'] && !ctx.knot) ctx.knot = [x0, z0];       // Tailwind Feather: this cast's wind pulls toward its first hit
   g.lastCrit = 0;
-  damageEnemy(g, i, layerDamage(g, B, k, i, ctx, sc), { elem: bit(L.el) | (prevEl ? bit(prevEl) : 0) | (k === 0 ? ctx.xel | 0 : 0), noChain: k > 0 }); g.curChain = c;
+  g.hitFrom = ctx; damageEnemy(g, i, layerDamage(g, B, k, i, ctx, sc), { elem: bit(L.el) | (prevEl ? bit(prevEl) : 0) | (k === 0 ? ctx.xel | 0 : 0), noChain: k > 0 }); g.hitFrom = null; g.curChain = c;
   const crit = g.lastCrit, dead = !e.alive[i];
   if (dead) { clear(S, i); if (S.fling < 6) { S.fling++; g.emit('knock', x0, z0, atan2(x0 - g.p.x, z0 - g.p.z)); } }       // a kill by a layer throws the body up and away (at most six a second, so a crowd never turns to confetti)
   else { status(g, i, L.el, B, 0, ctx.lvl, ctx.knot); if (prevEl && e.alive[i]) { status(g, i, prevEl, B, 1, ctx.lvl, ctx.knot); S.elT[i * 8 + EI[prevEl]] *= 0.5; } }
@@ -141,7 +141,7 @@ function status(g, i, el, B, depth, lvl, knot) {
 // Returns false when there is nothing to hit, else { face }.
 export function cast(g, B, k, x, y, z, skip, lvl, m, face, fixed, sc) {
   const e = g.en, L = B.chain[k], q = L.q, d = L.d, col = COL[L.el], el = bit(L.el), me = k === 0 && !!m, RM = g.curRM, sz = (B.size || 1) * (k ? F.layerReach : 1) * (RM && RM.size ? 1 + RM.size : 1);       // RM: the attacking copy's own roll (set round its attack in monsters.js)
-  const R = (q.range || 10) * sz * (k ? 1 : g.reachK || 1) * (RM && RM.reach ? 1 + RM.reach : 1), ctx = { lvl, sc: sc || 1, per: [], lp: (g.castTag & 1) || 0, shard: (g.castTag & 2) ? 1 : 0, xel: k === 0 && m && d === 'beam' && g.v2 && g.v2['prism-lens'] ? prismOf(g, m) : 0 }, N = B.chain[k + 1], nl = N ? N.link || 'hit' : null;
+  const R = (q.range || 10) * sz * (k ? 1 : g.reachK || 1) * (RM && RM.reach ? 1 + RM.reach : 1), ctx = { lvl, sc: sc || 1, per: [], lp: (g.castTag & 1) || 0, shard: (g.castTag & 2) ? 1 : 0, xel: k === 0 && m && d === 'beam' && g.v2 && g.v2['prism-lens'] ? prismOf(g, m) : 0, sx: x, sz: z, d }, N = B.chain[k + 1], nl = N ? N.link || 'hit' : null;
   if (face === undefined || face === null) face = atan2(x - g.p.x, z - g.p.z);
   let t = -1; const aim = r => { if (fixed) return -1; t = nearestTo(g, x, z, r, skip); if (t >= 0) face = atan2(e.x[t] - x, e.z[t] - z); return t; };
   const ux = () => sin(face), uz = () => cos(face);

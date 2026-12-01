@@ -62,7 +62,7 @@ function buildStageMapV2(seedLo, stageIndex) {
     heights[k] = m.h0[i] / 100;                                  // solid cells (pillars, slabs) are as tall as their top; pits are below zero
   }
   const A = m.arena, encounters = [];
-  for (const e of st.encounters) { const t = TYPE[e.type]; if (t) encounters.push(e.type === 'start_chest' ? { type: t, x: wc(e.x), z: wc(e.z), y: r2(e.y / 100), free: true } : { type: t, x: wc(e.x), z: wc(e.z), y: r2(e.y / 100) }); }
+  for (const e of st.encounters) { const t = TYPE[e.type]; if (t) encounters.push(e.type === 'start_chest' ? { type: t, x: wc(e.x), z: wc(e.z), y: r2(e.y / 100), free: true } : { type: t, x: wc(e.x), z: wc(e.z), y: r2(e.y / 100), mimic: e.type === 'wrapped_mimic' }); }
   for (const v of st.vases) encounters.push({ type: 'vase', x: wc(v.x), z: wc(v.z), y: r2(v.y / 100), banded: !!v.brass });
   const bossRings = st.rings.map(c => ({ x: wc(c % N), z: wc((c / N) | 0), r: 14, y: r2(m.h0[c] / 100) }));
   // the start comfort: one free Card Chest in reach of the spawn. The nearest placed chest within 70 m of the spawn becomes the free one; if none is that close, a chest is added on level ground 14 to 30 m from the spawn (the generator's own cells, found in a fixed scan order)

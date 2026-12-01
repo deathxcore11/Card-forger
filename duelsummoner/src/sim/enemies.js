@@ -9,6 +9,7 @@ import { addTele, killEnemy } from './combat.js';
 import { isDashing } from './player.js';
 import { MAP } from '../data/map.js';
 import { ACES } from '../data/stages.js';
+import { ruleSpawn, rulePre, rulePost, turnSlow } from './desert.js';
 
 import { K as K2 } from '../data/tuning.js';
 const HUNTER = KINDS.hunter.id, HUSK = KINDS.husk.id, RUNNER = KINDS.runner.id, SEER = KINDS.seer.id, GOLEM = KINDS.golem.id, BLOAT = KINDS.bloat.id, SCARAB = KINDS.scarab.id;
@@ -26,7 +27,9 @@ export function makeEnemies(max) {
     ace: new Uint8Array(max),                                   // 1 = an Ace monster (star crest, big, tough, may drop a Trophy Chest)
     wind: f(),                                                  // AI v1: a melee wind-up in progress (seconds left); it holds one of the attack tokens
     icpt: new Uint8Array(max),                                  // AI v1: an interceptor (it runs to where the rider will be, not where it is)
-    brace: f()                                                  // AI v1: a line blocker's brace (seconds of tell left, then -1 while braced)
+    brace: f(),                                                 // AI v1: a line blocker's brace (seconds of tell left, then -1 while braced)
+    mhp: f(),                                                   // its full health (a heal stops there; a split halves it)
+    xS: new Uint8Array(max), xT: f(), gen: new Uint8Array(max), loot: f(), lx: f(), lz: f()       // the desert rules (sim/desert.js): a state, a timer, a split's generation, stolen coins, a locked landing spot
   };
 }
 export function enemyCount(e) { let c = 0; for (let i = 0; i < e.max; i++) c += e.alive[i]; return c; }
@@ -80,7 +83,7 @@ export function mergeEnemy(g, kindName) {
   for (let i = 0; i < e.max; i++) if (e.alive[i] && e.kind[i] === K.id && !e.ace[i]) { const dx = e.x[i] - spot.x, dz = e.z[i] - spot.z, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = i; } }
   if (best < 0) return false;
   const ot = K === KINDS.hunter ? Math.max(0, g.otStep || 0) : 0;
-  e.hp[best] += K.hp * g.hpMul * pow(RUN.overtime.hpGrowth, ot);
+  e.hp[best] += K.hp * g.hpMul * pow(RUN.overtime.hpGrowth, ot); e.mhp[best] = Math.max(e.mhp[best], e.hp[best]);
   if (e.mrg[best] < 255) e.mrg[best]++;
   e.size[best] = 1 + Math.min(0.5, 0.05 * e.mrg[best]);
   g.merged = (g.merged || 0) + 1;
@@ -100,6 +103,7 @@ export function spawnEnemy(g, kindName, at) {
   const ot = K === KINDS.hunter ? Math.max(0, g.otStep || 0) : 0, O = RUN.overtime;
   e.mrg[slot] = 0; e.size[slot] = 1; e.ace[slot] = 0; e.slow[slot] = 0; e.fresh[slot] = 1; e.wind[slot] = 0; e.icpt[slot] = (!at && g.spawnAhead) || K.id === RUNNER || (g.roleOf && g.roleOf[K.id] === 'interceptor') ? 1 : 0; e.brace[slot] = 0; g.spawnAhead = false; g.lastSlot = slot;
   e.hp[slot] = K.hp * g.hpMul * pow(O.hpGrowth, ot); e.atk[slot] = 0.4; e.flash[slot] = 0; e.mark[slot] = 0; e.burn[slot] = 0; e.root[slot] = 0;
+  e.mhp[slot] = e.hp[slot]; e.xS[slot] = 0; e.xT[slot] = 0; e.gen[slot] = 0; e.loot[slot] = 0; if (K.rule) ruleSpawn(g, slot, K);
   e.spd[slot] = K.speed * (1 + (g.rsp() * 2 - 1) * CFG.enemy.speedJitter) * g.speedMul * Math.min(O.speedCap, pow(O.speedGrowth, ot));
   e.dx[slot] = 0; e.dz[slot] = 0; e.face[slot] = e.pface[slot] = 0;
   g.spawned++;
@@ -109,7 +113,7 @@ export function spawnEnemy(g, kindName, at) {
 // an Ace: an ordinary enemy of the kind asked for, made big and tough and marked for the crest
 export function spawnAce(g, kindName) {
   if (!spawnEnemy(g, kindName)) return false;
-  const e = g.en, i = g.lastSlot; e.ace[i] = 1; e.hp[i] *= ACES.hpMul; e.size[i] = ACES.sizeMul; e.spd[i] *= ACES.speedMul; g.emit('ace', e.x[i], e.y[i], e.z[i]); return true;
+  const e = g.en, i = g.lastSlot; e.ace[i] = 1; e.hp[i] *= ACES.hpMul; e.mhp[i] = e.hp[i]; e.size[i] = ACES.sizeMul; e.spd[i] *= ACES.speedMul; g.emit('ace', e.x[i], e.y[i], e.z[i]); return true;
 }
 
 const o = { x: 0, y: 0, z: 0, vy: 0, dx: 0, dz: 0 }, sv = { x: 0, z: 0, d: 0, direct: true };
@@ -121,6 +125,8 @@ export function aiHit(g, x, z) { const p = g.p, A = g.aiStats || (g.aiStats = { 
 export function updateEnemies(g, dt) {
   if (g.stopT > 0) return; let windN = 0, windNew = 0, aimN = 0, aimNew = 0;       // Stopped Sand: every ordinary enemy stands still and cannot hurt
   const e = g.en, p = g.p, E = CFG.enemy, mul = g.dmgMul; let burnSum = 0;       // burn is summed over the tick and logged once, under its own source
+  g.totemN = 0;       // the Totem Carriers' auras, gathered again this tick (sim/desert.js)
+  if (g.lobs) for (let k = g.lobs.length - 1; k >= 0; k--) { const L = g.lobs[k]; L.t -= dt; if (L.t <= 0) { g.lobs.splice(k, 1); g.explodeAt(L.x, L.y, L.z, L.r, L.dmg, 0, L.src); } }       // the Sling Husk's stones land on their marks
   for (let i = 0; i < e.max; i++) {
     if (!e.alive[i]) continue;
     const K = KIND_LIST[e.kind[i]], kid = actOf(K);       // kid: the engine it plays (a desert codex enemy plays one of the first kinds' engines, K.as)
@@ -143,7 +149,7 @@ export function updateEnemies(g, dt) {
     if (kid === HUNTER && !rooted) { const fl = Math.min(K2.hunterBurst * CFG.player.speed * (1 + g.mods.move), Math.sqrt(p.vx * p.vx + p.vz * p.vz) * K2.chaseLead); if (fl > spd) spd = fl; }       // an Overtime hunter bursts to the duelist's real speed (up to 1.7x run speed)
     let touching = false;
 
-    switch (kid) {
+    if (!(K.rule && rulePre(g, i, K, o, dt, spd, dx, dz, d))) switch (kid) {
       case SCARAB: {                                                // flyer: ignores walls and height
         const k = Math.min(1, dt * 10);
         e.dx[i] += (dx / d - e.dx[i]) * k; e.dz[i] += (dz / d - e.dz[i]) * k;
@@ -159,7 +165,9 @@ export function updateEnemies(g, dt) {
         const S = K.shot;
         if (e.st[i] === 1) { aimN++;                               // telegraph: stand still, then fire along the locked line
           e.stT[i] -= dt;
-          if (e.stT[i] <= 0) { g.fireBolt(o.x, o.y + 1.0, o.z, e.ax[i] * S.speed, e.az[i] * S.speed, S.life, S.dmg * mul, S.radius, K.as ? K.name : 'Glass Seer bolt'); e.st[i] = 0; e.stT[i] = S.every; }
+          if (e.stT[i] <= 0) { if (K.rule === 'lob') (g.lobs || (g.lobs = [])).push({ x: e.lx[i], y: heightAt(e.lx[i], e.lz[i]), z: e.lz[i], t: K.lob.flight, r: K.lob.radius, dmg: S.dmg * mul, src: K.name });       // a stone lobbed onto the mark drawn when it began to whirl
+            else g.fireBolt(o.x, o.y + 1.0, o.z, e.ax[i] * S.speed, e.az[i] * S.speed, S.life, S.dmg * mul, S.radius, K.as ? K.name : 'Glass Seer bolt', K.rule === 'net' ? 1 : K.rule === 'pierce' ? 2 : 0);
+            e.st[i] = 0; e.stT[i] = S.every; }
           break;
         }
         e.stT[i] -= dt;
@@ -169,7 +177,8 @@ export function updateEnemies(g, dt) {
         if (e.stT[i] <= 0 && d < S.range && (g.aimPrev | 0) + aimNew < TOKENS.ranged && lineClear(o.x, o.z, p.x, p.z, o.y)) { aimNew++;       // at most TOKENS.ranged shooters aiming at once
           { const tl = Math.min(K2.leadCap, S.telegraph + d / S.speed), lx = dx + p.vx * tl, lz = dz + p.vz * tl, ll = Math.sqrt(lx * lx + lz * lz) || 1; e.ax[i] = lx / ll; e.az[i] = lz / ll; }       // the bolt leads the duelist's real velocity
           e.st[i] = 1; e.stT[i] = S.telegraph;
-          addTele(g.tele, { type: 0, x: o.x, y: o.y, z: o.z, dx: e.ax[i], dz: e.az[i], len: S.speed * S.life, w: S.width, dur: S.telegraph });
+          if (K.rule === 'lob') { const tl = S.telegraph + K.lob.flight; e.lx[i] = p.x + p.vx * tl * 0.5; e.lz[i] = p.z + p.vz * tl * 0.5; addTele(g.tele, { type: 1, x: e.lx[i], y: heightAt(e.lx[i], e.lz[i]), z: e.lz[i], r: K.lob.radius, dur: tl, color: 0xff7a20 }); }       // the landing mark, from the whirl to the landing
+          else addTele(g.tele, { type: 0, x: o.x, y: o.y, z: o.z, dx: e.ax[i], dz: e.az[i], len: S.speed * S.life, w: S.width, dur: S.telegraph });
         }
         break;
       }
@@ -177,6 +186,7 @@ export function updateEnemies(g, dt) {
         const R = K.rush;
         if (e.st[i] === 1) {                                        // marked lane: leave it within 1 s
           e.stT[i] -= dt;
+          if (K.hops) { const H = K.hops, n = Math.min(H.n, Math.floor((H.n * H.every - e.stT[i]) / H.every) + 1); if (n > e.xS[i] && e.stT[i] > 0.05) { e.xS[i] = n; o.vy = H.up; g.emit('growl', o.x, o.z, n); } }       // Stone Beast: three counted hops in the lane, the charge on the third
           if (e.stT[i] <= 0) { e.st[i] = 2; e.stT[i] = R.duration; e.atk[i] = 0; }
           break;
         }
@@ -192,23 +202,27 @@ export function updateEnemies(g, dt) {
         steerVec(g, o, p.x, p.y, p.z, sv);
         if (!(sv.direct && d < K.reach * 0.8)) walk(g, o, sv.x, sv.z, spd, dt, K.radius, E.stepUp);
         if (e.stT[i] <= 0 && d < R.trigger && Math.abs(p.y - o.y) < 1.5 && lineClear(o.x, o.z, p.x, p.z, o.y)) {
-          e.ax[i] = dx / d; e.az[i] = dz / d; e.st[i] = 1; e.stT[i] = R.telegraph;
-          addTele(g.tele, { type: 0, x: o.x, y: o.y, z: o.z, dx: e.ax[i], dz: e.az[i], len: R.speed * R.duration, w: R.width, dur: R.telegraph });
+          const tg = K.hops ? K.hops.n * K.hops.every : R.telegraph; e.ax[i] = dx / d; e.az[i] = dz / d; e.st[i] = 1; e.stT[i] = tg; e.xS[i] = 0;
+          addTele(g.tele, { type: 0, x: o.x, y: o.y, z: o.z, dx: e.ax[i], dz: e.az[i], len: R.speed * R.duration, w: R.width, dur: tg });
         }
         break;
       }
       case BLOAT: {
         const B = K.blast;
+        const RL = K.rule, aimed = RL === 'dive' || RL === 'hold';       // Bomb Beetle dives, Abyss Hand rises: onto the spot the duelist stood on when the mark appeared
         if (e.st[i] === 1) {                                        // fuse lit: blast circle is shown on the ground
           e.stT[i] -= dt;
-          if (e.stT[i] <= 0) { e.alive[i] = 0; g.explodeAt(o.x, o.y, o.z, B.radius, B.dmg * mul, B.dmg, K.as ? K.name : 'Sand Bloat'); }
+          if (aimed) { const tx = e.lx[i] - o.x, tz = e.lz[i] - o.z, tl = Math.sqrt(tx * tx + tz * tz); if (tl > 0.02) { const st = Math.min(tl, tl * dt / Math.max(e.stT[i], dt)); o.x += tx / tl * st; o.z += tz / tl * st; } o.y = heightAt(o.x, o.z) + (RL === 'dive' ? K.hover * Math.max(0, e.stT[i] / B.fuse) : 0); o.vy = 0; }
+          if (e.stT[i] <= 0) { e.alive[i] = 0; g.explodeAt(o.x, o.y, o.z, B.radius, B.dmg * mul, B.dmg, K.as ? K.name : 'Sand Bloat');
+            if (RL === 'hold') { const hx = p.x - o.x, hz = p.z - o.z; if (hx * hx + hz * hz < B.radius * B.radius && Math.abs(p.y - o.y) < 2) { p.heldT = K.hold; p.heldX = p.x; p.heldZ = p.z; g.emit('held', p.x, p.z); } } }       // caught: held 1.5 s
           break;
         }
         steerVec(g, o, p.x, p.y, p.z, sv);
         walk(g, o, sv.x, sv.z, spd, dt, K.radius, E.stepUp);
-        if (d < B.trigger && Math.abs(p.y - o.y) < 2) {
-          e.st[i] = 1; e.stT[i] = B.fuse;
-          addTele(g.tele, { type: 1, x: o.x, y: o.y, z: o.z, r: B.radius, dur: B.fuse, color: 0xff7a20 });
+        if (RL === 'dive') { o.y = heightAt(o.x, o.z) + K.hover; o.vy = 0; }       // over the pack
+        if (d < B.trigger && Math.abs(p.y - (RL === 'dive' ? o.y - K.hover : o.y)) < (RL === 'burrow' ? 0.8 : 2)) {       // a Dune Burrower cannot come up under a duelist standing on rock
+          e.st[i] = 1; e.stT[i] = B.fuse; if (aimed) { e.lx[i] = p.x; e.lz[i] = p.z; }
+          addTele(g.tele, { type: 1, x: aimed ? p.x : o.x, y: aimed ? p.y : o.y, z: aimed ? p.z : o.z, r: B.radius, dur: B.fuse, color: RL === 'hold' ? 0x3a2448 : 0xff7a20 });       // the Abyss Hand's mark is the dark circle under your feet
         }
         break;
       }
@@ -221,7 +235,7 @@ export function updateEnemies(g, dt) {
     }
 
     // keep the pack from stacking: push away from close neighbours (swarm only; flyers pass over)
-    if (kid !== SCARAB) {
+    if (kid !== SCARAB && K.rule !== 'dive') {
       const nc = g.grid.query(o.x, o.z, E.separation, g.nearBuf2);
       let px = 0, pz = 0;
       for (let n = 0; n < nc; n++) {
@@ -234,7 +248,8 @@ export function updateEnemies(g, dt) {
     }
     e.x[i] = o.x; e.y[i] = o.y; e.z[i] = o.z; e.vy[i] = o.vy;
     if (kid !== GOLEM || e.st[i] !== 2) { e.dx[i] = o.dx; e.dz[i] = o.dz; }
-    if (e.st[i] !== 1 || kid === SEER || kid === GOLEM) e.face[i] = kid === GOLEM && e.st[i] === 2 ? atan2(e.ax[i], e.az[i]) : atan2(dx, dz);
+    if (e.st[i] !== 1 || kid === SEER || kid === GOLEM) { const f1 = kid === GOLEM && e.st[i] === 2 ? atan2(e.ax[i], e.az[i]) : atan2(dx, dz); e.face[i] = K.shield ? turnSlow(K, e.face[i], f1, dt) : f1; }
+    if (K.rule) { rulePost(g, i, K, dt); if (!e.alive[i]) continue; }
 
     // touch damage: 0.9 s per enemy, plus the 0.25 s shared grace
     e.atk[i] -= dt; if (e.atk[i] < -1) e.atk[i] = -1;

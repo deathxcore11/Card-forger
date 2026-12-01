@@ -8,6 +8,7 @@ import { collectPowerup } from './powerups.js';
 import { procEvent } from './procs.js';
 import { POWER, POWERUPS } from '../data/powerups.js';
 import { breakVasesNear } from './world.js';
+import { netHit } from './desert.js';
 import { sin, cos, atan2 } from './dmath.js';
 import { solidAt } from './colliders.js';
 import { smashProps } from './smash.js';
@@ -101,7 +102,7 @@ export function updateShots(g, dt) {
       if (hx * hx + hz * hz < hr * hr && Math.abs(e.y[j] + 0.9 - s.y[i]) < 1.5) {
         let seen = false; for (let h = 0; h < s.nHit[i]; h++) if (s.hits[i * MAXHITS + h] === j) { seen = true; break; }
         if (seen) continue;
-        damageEnemy(g, j, s.dmg[i], { elem: s.flame[i], kx: s.vx[i], kz: s.vz[i] });
+        damageEnemy(g, j, s.dmg[i], { elem: s.flame[i], kx: s.vx[i], kz: s.vz[i], shot: 1 });
         if (s.nHit[i] < MAXHITS) s.hits[i * MAXHITS + s.nHit[i]++] = j;
         if (s.pierce[i] > 0) s.pierce[i]--; else dead = true;
       }
@@ -139,9 +140,9 @@ export function updateBolts(g, dt) {
     b.px = b.x; b.pz = b.z;
     b.life -= dt; b.x += b.vx * dt; b.z += b.vz * dt;
     if (b.life <= 0 || heightAt(b.x, b.z) > b.y + 0.4) { b.on = false; continue; }
-    if (g.colliders && g.colliders.big) { const c = solidAt(g.colliders, b.x, b.z, 0.2); if (c && b.y < c.top + 0.2) { b.on = false; g.emit('chip', b.x, b.z, 4); continue; } }       // a standing prop is cover: an enemy bolt stops on it
+    if (b.kind !== 2 && g.colliders && g.colliders.big) { const c = solidAt(g.colliders, b.x, b.z, 0.2); if (c && b.y < c.top + 0.2) { b.on = false; g.emit('chip', b.x, b.z, 4); continue; } }       // a standing prop is cover: an enemy bolt stops on it
     const dx = p.x - b.x, dz = p.z - b.z;
-    if (dx * dx + dz * dz < b.r * b.r && Math.abs(p.y + 0.9 - b.y) < 1.4) { b.on = false; if (g.aiHitFn) g.aiHitFn(g, b.x - b.vx * 0.5, b.z - b.vz * 0.5); g.hurtPlayer(b.dmg, true, b.src); }       // (the AI check counts where a shot came from)
+    if (dx * dx + dz * dz < b.r * b.r && Math.abs(p.y + 0.9 - b.y) < (b.kind === 1 ? 1.0 : 1.4)) { if (b.kind === 1 && !netHit(g, b)) continue; b.on = false; if (g.aiHitFn) g.aiHitFn(g, b.x - b.vx * 0.5, b.z - b.vz * 0.5); g.hurtPlayer(b.dmg, true, b.src); }       // (the AI check counts where a shot came from)
   }
 }
 

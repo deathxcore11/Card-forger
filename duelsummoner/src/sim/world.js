@@ -1,5 +1,6 @@
 // The map's life: breakable vases, Witness Stones, the Relic Broker, Shrines of Tribute and Card Chests, placed each run from
 // authored regions (data/encounters.js). Every spot is standable, flat, spaced out and has at least three ways off it.
+import { mimicOut, mimicsNear } from './desert.js';
 import { v2Event, v2Price, v2Tick } from './items3.js';
 import { ENCOUNTERS as E } from '../data/encounters.js';
 import { shrineCourse } from '../gen/world/world.js';
@@ -65,7 +66,7 @@ export function placeObject(g, type, s) {
   if (type === 'broker') { if (g.oaths && g.oaths.pauper) return null; W.broker = { x: s.x, y: s.y, z: s.z, stock: pickStock(g) }; return W.broker; }
   if (type === 'shrine') { W.shrines.push(newShrine(g, s)); return W.shrines[W.shrines.length - 1]; }
   if (type === 'altar') { W.altar = { x: s.x, y: s.y, z: s.z, used: false }; return W.altar; }
-  if (type === 'cchest') { W.cchests.push({ x: s.x, y: s.y, z: s.z, open: false, free: !!s.free, rarity: s.rarity || E.cardChests.rarityByOrder[W.cchests.length] || 'common' }); return W.cchests[W.cchests.length - 1]; }
+  if (type === 'cchest') { W.cchests.push({ x: s.x, y: s.y, z: s.z, open: false, free: !!s.free, rarity: s.rarity || E.cardChests.rarityByOrder[W.cchests.length] || 'common' }); if (s.mimic) { W.cchests[W.cchests.length - 1].mimic = true; W.mimics = true; } return W.cchests[W.cchests.length - 1]; }
   throw new Error('unknown placeable ' + type);
 }
 
@@ -134,6 +135,7 @@ export function breakVase(g, v) {
   g.vasesBroken++; if (g.big && g.procs && g.procs.length) procEvent(g, 'vase', { x: v.x, y: v.y, z: v.z }); if (g.v2) v2Event(g, 'vase', v);
 }
 export function breakVasesNear(g, x, z, r) {
+  mimicsNear(g, x, z, r);       // a hit on a Wrapped Mimic's chest brings it out before it can bite
   let n = 0; for (const v of g.world.vases) if (v.alive) { const dx = v.x - x, dz = v.z - z; if (dx * dx + dz * dz < r * r) { breakVase(g, v); n++; } }
   return n;
 }
@@ -230,6 +232,7 @@ function rollTier(g, c) {
   return TIERS[Math.min(3, b + (r < 0.08 ? 2 : r < 0.30 ? 1 : 0))];
 }
 export function openCardChest(g, c) {
+  if (c.mimic) { mimicOut(g, c, true); return; }       // a Wrapped Mimic bites the opener
   const price = c.free ? 0 : chestPrice(g), lp = price > 0 && g.v2 && g.v2['blood-purse'] ? Math.ceil(g.p.maxHp * 0.15) : 0;       // Blood Purse: a paid chest takes health, never by riding past
   if (lp && (g.autoOpening || g.p.hp <= lp)) { g.event('banner', g.p.hp <= lp ? 'This chest takes ' + lp + ' health. You have too little.' : 'Press use to pay ' + lp + ' health for this chest.'); return; }
   if (!lp && g.coins < price) { g.event('banner', 'This chest costs ' + price + ' coins.'); return; }

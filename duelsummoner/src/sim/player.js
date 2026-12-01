@@ -32,7 +32,7 @@ export function updatePlayer(g, dt, cmd) {
   if (g.oaths.still) cmd.dash = false;                                   // Still Oath: no dash
   g.camYaw = cmd.yaw; const fx = -sin(cmd.yaw), fz = -cos(cmd.yaw), rx = -fz, rz = fx;
   let mx = fx * cmd.f + rx * cmd.r, mz = fz * cmd.f + rz * cmd.r;
-  const ml = Math.sqrt(mx * mx + mz * mz), hasInput = ml > 0.001; let speed = C.speed * (1 + g.mods.move) * (g.windT > 0 ? 2 : 1) * (1 + (g.buf ? g.buf.haste : 0));
+  const ml = Math.sqrt(mx * mx + mz * mz), hasInput = ml > 0.001; let speed = C.speed * (1 + g.mods.move) * (g.windT > 0 ? 2 : 1) * (1 + (g.buf ? g.buf.haste : 0)) * (p.netT > 0 ? 0.5 : 1);       // netted on foot: half speed
   if (hasInput) { mx /= ml; mz /= ml; p.face = atan2(mx, mz); if (g.big) speed *= laneFactor(g, mx, mz); }
 
   p.dashCd = Math.max(0, p.dashCd - dt);
