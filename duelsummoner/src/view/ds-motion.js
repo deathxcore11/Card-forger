@@ -258,16 +258,18 @@ const M = G.DSMotion, { lib, poses, merge, osc, TAU, PI } = M;
 const d = S => ({ A: .55 + .8 * S.w, H: .75 + .6 * S.float, F: .55 + .8 * S.flair, B: .4 + .9 * S.bounce, L: .6 + .8 * S.lean, T: .5 + .8 * S.tuck,
   catchE: S.snap > .65 ? 'b' : S.snap < .35 ? 's' : 'o', popE: S.snap > .5 ? 'o' : 'q', heavy: S.w > .65, light: S.w < .35, sp: S.spin || 1 });
 const armsOut = (S, k) => { const D = d(S), a = (S.arms === 'tight' ? .12 : S.arms === 'none' ? 0 : .26) * D.F * (k == null ? 1 : k); return { 'armL.rz': a, 'armR.rz': -a }; };
+// where the eyes go (the owner's reference ride, 1 Dec): a skater looks along the line of travel over the front shoulder, never sideways at the camera; the chest opens a little the same way
+const look = (S, k, down) => { const s = S.stance || 1, o = { 'head.ry': { k: [[0, .8 * k * s]] }, 'torso.ry': { k: [[0, .15 * k * s]] } }; if (down) o['head.rx'] = { k: [[0, down]] }; return o; };
 // the hover every ride clip shares: the card floats on a slow swell, the rider breathes on the beat
 const hover = (S, beats, amp) => { const D = d(S); amp = amp == null ? 1 : amp; return {
   'lift.py': osc(.7 * (.6 + S.float) * amp, beats / 4 < 1 ? 1 : beats / 4, 0),
   'lift.rx': osc(.025 * amp, Math.max(1, beats / 4), .25), 'lift.rz': osc(.018 * amp, Math.max(1, beats / 2), .1),
-  'rider.crouch': { k: [[0, .12 + .08 * S.w]], o: [[-.1 * D.B * amp, beats, 0, 2]] },        // knees give on every beat
+  'rider.crouch': { k: [[0, .1 + .06 * S.w]], o: [[-.06 * D.B * amp, beats, 0, 2]] },        // stood up and relaxed (the owner's reference ride: low only when loading a pop, pumping or landing); the knees give a little on every beat
   'head.rx': osc(-.05 * D.B * amp, beats, .12, 2), 'torso.rx': { k: [[0, .05]], o: [[-.025 * D.B * amp, beats, .06, 2]] } }; };
 
 // ================= presence
 lib('idle', 'Idle', 'Idle on the card', S => { const D = d(S); return { len: 4, loop: true, q: 'bar', mood: true,
-  tr: merge(hover(S, 4), { 'head.ry': osc(.16, 1, 0), 'armL.rz': { k: [[0, armsOut(S)['armL.rz']]], o: [[.04, 2, 0]] }, 'armR.rz': { k: [[0, armsOut(S)['armR.rz']]], o: [[.04, 2, .25]] },
+  tr: merge(look(S, .6), hover(S, 4), { 'head.ry': osc(.16, 1, 0), 'armL.rz': { k: [[0, armsOut(S)['armL.rz']]], o: [[.04, 2, 0]] }, 'armR.rz': { k: [[0, armsOut(S)['armR.rz']]], o: [[.04, 2, .25]] },
     'torso.ry': osc(.05, 1, .2) }), note: 'Breathes on every beat. The card floats on a slow swell.' }; });
 lib('look_back', 'Idle', 'Look back at the horde', S => ({ len: 2, q: 'beat', add: true,
   tr: poses([[0, {}], [.25, { 'head.ry': -1.1 * S.stance, 'torso.ry': -.35, 'upper.ry': -.1 }, 'o'], [.7, { 'head.ry': -1.05, 'torso.ry': -.3 }], [1, {}, 's']]),
@@ -278,16 +280,16 @@ lib('hurt_idle', 'Idle', 'Idle, low on life', S => { const D = d(S); return { le
 
 // ================= riding
 lib('cruise', 'Ride', 'Cruise', S => { const D = d(S); return { len: 2, loop: true, q: 'beat', mood: true,
-  tr: merge(hover(S, 2), { 'torso.rx': { k: [[0, .1 + .06 * S.w]], o: [[-.03 * D.B, 2, .05, 2]] }, ...armsOut(S, 1.1), 'armL.rx': osc(-.06, 1, 0), 'armR.rx': osc(.06, 1, 0), 'fx.trail': .5 }),
-  note: 'The everyday ride. Knees pump on each beat, the arms keep balance.' }; });
+  tr: merge(look(S, 1), hover(S, 2), { 'torso.rx': { k: [[0, .07 + .05 * S.w]], o: [[-.025 * D.B, 2, .05, 2]] }, ...armsOut(S, .55), 'armL.rx': osc(-.05, 1, 0), 'armR.rx': osc(.05, 1, 0), 'fx.trail': .5 }),
+  note: 'The everyday ride. Stood up and easy, eyes down the line ahead, the arms hanging loose for balance.' }; });
 const carve = (side) => S => { const D = d(S), s = side; return { len: 2, loop: true, q: 'beat', mood: true,
   tr: merge(hover(S, 2, .7), { 'lift.rx': { k: [[0, .3 * D.L * s]] }, 'upper.rx': { k: [[0, .16 * D.L * s]] }, 'torso.rz': { k: [[0, -.06 * s]] }, 'rider.crouch': { k: [[0, .35 + .15 * S.w]], o: [[-.08 * D.B, 2, 0, 2]] },
-    'armL.rz': { k: [[0, (.35 + (s > 0 ? -.15 : .2)) * D.F]] }, 'armR.rz': { k: [[0, -(.35 + (s > 0 ? .25 : -.1)) * D.F]] }, 'head.ry': { k: [[0, .25 * s]] }, 'fx.trail': .7 }),
+    'armL.rz': { k: [[0, (.35 + (s > 0 ? -.15 : .2)) * D.F]] }, 'armR.rz': { k: [[0, -(.35 + (s > 0 ? .25 : -.1)) * D.F]] }, 'head.ry': { k: [[0, .8 * (S.stance || 1) + .3 * s]] }, 'torso.ry': { k: [[0, .15 * (S.stance || 1) + .1 * s]] }, 'fx.trail': .7 }),
   note: s > 0 ? 'Leaning onto the toes, the card banked into the turn.' : 'Leaning back onto the heels.' }; };
 lib('carve_toe', 'Ride', 'Carve, toe side', carve(1));
 lib('carve_heel', 'Ride', 'Carve, heel side', carve(-1));
 lib('pump', 'Ride', 'Pump (bowls and ramps)', S => { const D = d(S); return { len: 2, loop: true, q: 'beat',
-  tr: merge(hover(S, 2, .4), { 'rider.crouch': { k: [[0, .2], [.25, .75, 'x'], [.5, .2, 'x'], [.75, .75, 'x'], [1, .2, 'x']] }, 'torso.rx': { k: [[0, .1], [.25, .35], [.5, .1], [.75, .35], [1, .1]] },
+  tr: merge(look(S, 1), hover(S, 2, .4), { 'rider.crouch': { k: [[0, .2], [.25, .75, 'x'], [.5, .2, 'x'], [.75, .75, 'x'], [1, .2, 'x']] }, 'torso.rx': { k: [[0, .1], [.25, .35], [.5, .1], [.75, .35], [1, .1]] },
     'armL.rz': { k: [[0, .5 * D.F], [.25, .2], [.5, .5 * D.F], [.75, .2], [1, .5 * D.F]] }, 'armR.rz': { k: [[0, -.5 * D.F], [.25, -.2], [.5, -.5 * D.F], [.75, -.2], [1, -.5 * D.F]] } }),
   note: 'Crouch into the curve, stand up out of it: two pumps a bar.' }; });
 lib('boost', 'Ride', 'Boost', S => { const D = d(S); return { len: 1, q: 'now', unit: 'beat',
@@ -295,7 +297,7 @@ lib('boost', 'Ride', 'Boost', S => { const D = d(S); return { len: 1, q: 'now', 
     [.45, { 'rider.crouch': .5, 'torso.rx': .35, 'armL.rx': .5, 'armR.rx': .6, 'board.rz': .08, 'demo.px': 6, 'fx.trail': 2, 'fx.glow': 1 }, 'o'], [1, { 'demo.px': 10, 'fx.trail': .8 }, 's']]),
   ev: [[.18, 'pop', 'boost']], note: 'Down low, arms swept back, the trail flares as the charge goes.' }; });
 lib('tuck', 'Ride', 'Top speed tuck', S => { const D = d(S); return { len: 2, loop: true, q: 'beat',
-  tr: { 'rider.crouch': { k: [[0, .75 * D.T]], o: [[.03, 8, 0]] }, 'torso.rx': .5, 'head.rx': -.25, 'armL.rx': .7, 'armR.rx': .8, 'armL.rz': .05, 'armR.rz': -.05, 'lift.rz': osc(.012, 8, 0), 'lift.py': osc(.3, 1, 0), 'fx.trail': 1.6 },
+  tr: { 'rider.crouch': { k: [[0, .75 * D.T]], o: [[.03, 8, 0]] }, 'torso.rx': .5, 'head.rx': -.25, 'head.ry': .6 * (S.stance || 1), 'armL.rx': .7, 'armR.rx': .8, 'armL.rz': .05, 'armR.rz': -.05, 'lift.rz': osc(.012, 8, 0), 'lift.py': osc(.3, 1, 0), 'fx.trail': 1.6 },
   note: 'Folded small, a fine shake from the speed.' }; });
 lib('powerslide', 'Ride', 'Powerslide', S => { const D = d(S); return { len: 2, q: 'now', hold: [.3, .7],
   tr: poses([[0, {}], [.3, { 'board.ry': -1.15, 'upper.ry': .7, 'lift.rx': -.38 * D.L, 'rider.crouch': .7, 'torso.rx': -.15, 'armL.rz': .9 * D.F, 'armR.rz': -.5, 'head.ry': .4 }, 'o'],
@@ -307,18 +309,18 @@ lib('ollie_load', 'Air', 'Ollie, loading the pop', S => { const D = d(S); return
   tr: { 'rider.crouch': { k: [[0, .9 * D.A]], o: [[.04, 4, 0]] }, 'torso.rx': .35, 'armL.rz': .1, 'armR.rz': -.1, 'armL.rx': .3, 'armR.rx': .4, 'board.rz': -.04, 'fx.glow': .4 },
   note: 'Held low and shaking a little, ready to spring.' }; });
 lib('ollie', 'Air', 'Ollie', S => { const D = d(S); return { len: 1.5, unit: 'sim', q: 'now',
-  tr: poses([[0, { 'rider.crouch': .8 * D.A, 'torso.rx': .35 }], [.12, { 'rider.crouch': -.2, 'rider.py': 1.5, 'board.rz': .5, 'torso.rx': .1, ...armsOut(S, 2.4), 'demo.py': 4 }, D.popE],
+  tr: merge(poses([[0, { 'rider.crouch': .8 * D.A, 'torso.rx': .35 }], [.12, { 'rider.crouch': -.2, 'rider.py': 1.5, 'board.rz': .5, 'torso.rx': .1, ...armsOut(S, 2.4), 'demo.py': 4 }, D.popE],
     [.32, { 'rider.py': 3.5 * D.H, 'rider.crouch': .45 * D.T, 'board.rz': -.06, 'board.py': 2.2 * D.H, ...armsOut(S, 2), 'demo.py': 16 * D.H }, 'o'],
     [.6, { 'rider.py': 2.5 * D.H, 'rider.crouch': .3, 'board.py': 1.6 * D.H, ...armsOut(S, 1.8), 'demo.py': 18 * D.H }, 's'],
-    [.88, { 'rider.crouch': .6 * D.A, 'torso.rx': .25, ...armsOut(S, 1.2), 'demo.py': 2 }, 'i'], [1, {}, D.catchE]]),
+    [.88, { 'rider.crouch': .6 * D.A, 'torso.rx': .25, ...armsOut(S, 1.2), 'demo.py': 2 }, 'i'], [1, {}, D.catchE]]), look(S, .8), { 'head.rx': [[0, .2], [.12, .32, 'o'], [.5, .15, 's'], [.85, .3, 'i'], [1, .2]] }),
   ev: [[.12, 'pop'], [.88, 'land']], note: 'The tail snaps, the card rises to the feet, knees come up, and the landing gives.' }; });
 lib('air', 'Air', 'In the air', S => { const D = d(S); return { len: 2, loop: true, q: 'now',
-  tr: { 'rider.crouch': { k: [[0, .3 * D.T]], o: [[.06, 1, 0]] }, 'rider.py': { k: [[0, 1.2]], o: [[.5, 1, .25]] }, 'board.py': { k: [[0, .8]] }, 'armL.rz': { k: [[0, .55 * D.F]], o: [[.08, 1, 0]] }, 'armR.rz': { k: [[0, -.55 * D.F]], o: [[.08, 1, .5]] },
-    'board.rz': osc(.05, 1, .1), 'head.rx': -.1, 'lift.py': osc(.4, 1, 0), 'demo.py': { k: [[0, 18]], o: [[2, 1, 0]] } },
-  note: 'Hanging: knees soft, arms floating, the card under the feet.' }; });
+  tr: { ...look(S, .8), 'rider.crouch': { k: [[0, .45 * D.T]], o: [[.06, 1, 0]] }, 'rider.py': { k: [[0, 1.2]], o: [[.5, 1, .25]] }, 'board.py': { k: [[0, .8]] }, 'armL.rz': { k: [[0, .55 * D.F]], o: [[.08, 1, 0]] }, 'armR.rz': { k: [[0, -.55 * D.F]], o: [[.08, 1, .5]] },
+    'board.rz': osc(.05, 1, .1), 'head.rx': .28, 'lift.py': osc(.4, 1, 0), 'demo.py': { k: [[0, 18]], o: [[2, 1, 0]] } },
+  note: 'Hanging: knees tucked up, arms floating, eyes down on where the card will land.' }; });
 const land = heavy => S => { const D = d(S), k = heavy ? 1.6 : 1, deep = Math.min(1.1, .95 * D.A * k); return { len: heavy ? 1.5 : 1, unit: 'beat', q: 'now',
-  tr: poses([[0, { 'demo.py': heavy ? 8 : 3 }], [.12, { 'rider.crouch': deep, 'torso.rx': .4 * k, 'head.rx': .2, ...armsOut(S, heavy ? .4 : .8), 'armL.rx': -.2, 'armR.rx': .2, 'board.rx': .05 * k, 'board.rz': -.06 * k, 'lift.py': -1.6 * k, 'fx.glow': heavy ? 1 : .3 }, 'i'],
-    [.45, { 'rider.crouch': .25 * k, 'torso.rx': .12, 'lift.py': .5, ...armsOut(S, 1.2) }, 'o'], [1, {}, 'e']]),
+  tr: merge(poses([[0, { 'demo.py': heavy ? 8 : 3 }], [.12, { 'rider.crouch': deep, 'torso.rx': .4 * k, 'head.rx': .2, ...armsOut(S, heavy ? .4 : .8), 'armL.rx': -.2, 'armR.rx': .2, 'board.rx': .05 * k, 'board.rz': -.06 * k, 'lift.py': -1.6 * k, 'fx.glow': heavy ? 1 : .3 }, 'i'],
+    [.45, { 'rider.crouch': .25 * k, 'torso.rx': .12, 'lift.py': .5, ...armsOut(S, 1.2) }, 'o'], [1, {}, 'e']]), { 'head.ry': { k: [[0, .75 * (S.stance || 1)]] }, 'torso.ry': { k: [[0, .12 * (S.stance || 1)]] } }),
   ev: [[.12, 'land', heavy ? 'heavy' : 'light']], note: heavy ? 'A big landing: the knees take it all, the ground rings.' : 'Feet absorb it, a small bounce back.' }; };
 lib('land', 'Air', 'Land', land(false));
 lib('land_heavy', 'Air', 'Land, heavy', land(true));
@@ -349,7 +351,7 @@ const flip = (axis, turns, o) => S => { const D = d(S); o = o || {}; const rot =
     tr: merge(poses([[0, { 'rider.crouch': .7 * D.A, 'torso.rx': .3 }], [.1, { 'rider.py': 2, 'rider.crouch': -.1, ...armsOut(S, o.arms || 2.2), 'demo.py': 5 }, D.popE],
       [.42, { 'rider.py': 5.5 * D.H * lift, 'rider.crouch': .55 * D.T, 'board.py': 1.6 * D.H * lift, 'torso.rx': .2, 'head.rx': .35, ...armsOut(S, o.arms || 2.8), 'armL.rx': o.ax || 0, 'armR.rx': -(o.ax || 0), 'demo.py': 18 * D.H }, 'o'],
       [.72, { 'rider.py': 3 * D.H, 'rider.crouch': .5, 'board.py': 1.2, ...armsOut(S, 1.8), 'demo.py': 14 * D.H }, 's'],
-      [.86, { 'rider.crouch': .7 * D.A, 'torso.rx': .3, ...armsOut(S, 1.1), 'demo.py': 2 }, 'i'], [1, {}, D.catchE]]), spinT),
+      [.86, { 'rider.crouch': .7 * D.A, 'torso.rx': .3, ...armsOut(S, 1.1), 'demo.py': 2 }, 'i'], [1, {}, D.catchE]]), spinT, { 'head.ry': { k: [[0, .5 * (S.stance || 1)]] } }),
     ev: [[.1, 'pop'], [.12, 'trick', o.name], [.86, 'land']], note: o.note }; };
 lib('kickflip', 'Flips', 'Kickflip', flip('rx', 1, { dir: -1, name: 'Kickflip', note: 'Flicked off the toe edge: the card turns once along its length and is caught by both feet.' }));
 lib('heelflip', 'Flips', 'Heelflip', flip('rx', 1, { dir: 1, ax: -.6, arms: 1.6, name: 'Heelflip', note: 'Kicked off the heel: the card turns the other way, arms forward.' }));
@@ -515,8 +517,8 @@ M.cast('wend', {
   style: { w: .45, snap: .45, float: .6, flair: .55, bounce: .45, lean: .7, tuck: .5, arms: 'wide', spin: 1, el: 'Starter' },
   clips: {
     idle: S => ({ len: 4, loop: true, q: 'bar', mood: true, name: 'Idle on the card',
-      tr: { 'lift.py': osc(.8, 1, 0), 'lift.rx': osc(.03, 1, .25), 'rider.crouch': { k: [[0, .18]], o: [[-.08, 4, 0, 2]] }, 'upper.ry': osc(.06, 1, .1),
-        'head.ry': { k: [[0, .1]], o: [[.22, 1, 0]] }, 'head.rx': osc(-.05, 4, .15, 2), 'torso.rx': { k: [[0, .06]], o: [[-.02, 4, .08, 2]] },
+      tr: { 'lift.py': osc(.8, 1, 0), 'lift.rx': osc(.03, 1, .25), 'rider.crouch': { k: [[0, .08]], o: [[-.05, 4, 0, 2]] }, 'upper.ry': osc(.06, 1, .1),
+        'head.ry': { k: [[0, .5]], o: [[.18, 1, 0]] }, 'head.rx': osc(-.05, 4, .15, 2), 'torso.rx': { k: [[0, .06]], o: [[-.02, 4, .08, 2]] },
         'armL.rz': { k: [[0, .2]], o: [[.04, 2, 0]] }, 'armR.rz': { k: [[0, -.12]], o: [[.03, 2, .3]] }, 'armR.rx': .25,
         'scarf.rz': osc(.16, 2, .2), 'scarf.ry': osc(.14, 1, 0), 'cape.rz': osc(.07, 1, .5), 'cape.rx': osc(.05, 2, .1) },
       note: 'Weight on the back foot, one hand resting by the sash, the veil turning slowly to the horizon. The knees give on every beat.' }),
@@ -6146,7 +6148,7 @@ function choose(id, rd, p, t, ctx) {
   if (ctx.turn > .35) return Object.assign(loopT('carve_toe'), { xf: .18 });
   if (ctx.turn < -.35) return Object.assign(loopT('carve_heel'), { xf: .18 });
   if (ctx.hurt > .7) return Object.assign(loopT('hurt_idle'), { xf: .25 });
-  if ((rd.speed || 0) > .15) return Object.assign(loopT('cruise'), { xf: .2 });
+  if (!ctx.stopped && (rd.speed || 0) > .15) return Object.assign(loopT('cruise'), { xf: .2 });       // ctx.stopped: stood still on the card, the idle eases in over 0.3 s
   return Object.assign(loopT('idle'), { xf: .3 });
 }
 function mem(rd, id) { const m = rd.motion || (rd.motion = {}); if (!m.drv || m.id !== id) { m.drv = M.driver(id); m.id = id; m.last = null; m.lastT = 0; } return m; }
@@ -6163,10 +6165,33 @@ function pose(rd, p, t, ctx) {
   else if (m.last !== ch0.c && ch0.c.ev) for (const e of ch0.c.ev) if (e[0] <= ch0.t && e[0] < .05) ev.push([e[1], e[2]]);
   m.last = ch0.c; m.lastT = ch0.t;
   for (const s of m.drv.mem.shots) { const u = (b - s.start) / (s.c.len || 1), u0 = s.u == null ? -1 : s.u; if (u >= 0) for (const e of M.events(s.c, u0, Math.min(1, u))) ev.push([e[1], e[2]]); s.u = u; }
-  const out = split(ch); out.ev = ev; out.clip = ch0.c.id;
+  const out = split(ch); out.ev = ev; out.clip = ch0.c.id; ramp(out, p, ctx, rd);
   // the game keeps its own card and drops body.board, so the rider is lifted only by how far it clears the card in the clip (rider.py minus board.py), never more (the owner, 1 Dec: "on ollie the dude jumps off the board")
   if (ctx.gameCard !== false && out.body.rider && out.body.rider.py != null) out.body.rider.py = M.cl(out.body.rider.py - ((out.body.board && out.body.board.py) || 0), 0, ctx.flipClear == null ? 2 : ctx.flipClear);       // at most 2 blocks: just room for the card to turn under the feet
   return out;
+}
+// the ramp layer (the owner's reference ride, 1 Dec): added on top of whatever move plays, from what the surface is doing. Every input is optional.
+//   ctx.press    (normal force / weight) - 1, -1..1: + compress at the bottom of a transition, - extend cresting a lip
+//   ctx.slope    surface pitch along travel, rad: + climbing a wall, - dropping in
+//   ctx.spinRate rad/s of the card's turn: the shoulders and the eyes lead it, the hips follow
+//   ctx.tLand    seconds to touchdown in the air: the eyes find the landing and the knees get ready
+//   ctx.charge   0..1 the pop being held (else rd.crouch / 0.6): sink low and stay there, chest over the knees
+//   ctx.push     0..1 envelope of one push stroke (about 0.5 s): dip, lean onto the front foot, the back arm swings back. The feet never leave the card.
+//   ctx.brake    0..1 stick held back: lean back toward the tail, knees bent, front arm forward
+function ramp(out, p, ctx, rd) {
+  const B = out.body, P = out.parts, add = (o, n, a, v) => { if (!v) return; const q = o[n] || (o[n] = {}); q[a] = (q[a] || 0) + v; };
+  const k = ctx.reduce ? .6 : 1, pr = M.cl(ctx.press || 0, -1, 1) * k, sl = ctx.slope || 0, up = Math.max(0, pr), dn = Math.max(0, -pr);
+  if (pr) { add(B, 'rider', 'crouch', .5 * up - .22 * dn); add(P, 'torso', 'rx', .18 * up - .05 * dn); add(P, 'armL', 'rz', .25 * up + .1 * dn); add(P, 'armR', 'rz', -.25 * up - .1 * dn); add(P, 'head', 'rx', .08 * up); }
+  if (sl > 0) { const top = M.cl((sl - .9) / .5, 0, 1); add(P, 'head', 'rx', .3 * top); add(P, 'head', 'ry', -.25 * top); add(B, 'upper', 'rx', .08 * top); }       // high on the wall the eyes come back down into the pipe
+  else if (sl < 0) add(P, 'head', 'rx', .25 * M.cl(-sl / .8, 0, 1));       // dropping in: eyes down the ramp
+  if (ctx.spinRate) { const r = ctx.spinRate * k; add(B, 'upper', 'ry', M.cl(r * .07, -.45, .45)); add(P, 'head', 'ry', M.cl(r * .1, -.5, .5)); }
+  const ch = M.cl(ctx.charge != null ? ctx.charge : rd && rd.crouch ? rd.crouch / .6 : 0, 0, 1) * (p.grounded ? 1 : 0);
+  if (ch) { add(B, 'rider', 'crouch', .65 * ch); add(P, 'torso', 'rx', .28 * ch); add(P, 'head', 'rx', -.06 * ch); add(P, 'armL', 'rz', -.08 * ch); add(P, 'armR', 'rz', .08 * ch); add(P, 'armL', 'rx', .2 * ch); add(P, 'armR', 'rx', .25 * ch); }
+  const pu = M.cl(ctx.push || 0, 0, 1) * k;
+  if (pu) { add(B, 'rider', 'crouch', .2 * pu); add(P, 'torso', 'rx', .16 * pu); add(B, 'upper', 'rz', -.1 * pu); add(P, 'armR', 'rz', -.22 * pu); add(P, 'armR', 'rx', -.2 * pu); add(P, 'armL', 'rz', .1 * pu); }
+  const bk = M.cl(ctx.brake || 0, 0, 1) * k;
+  if (bk) { add(B, 'upper', 'rz', .22 * bk); add(B, 'rider', 'crouch', .25 * bk); add(P, 'armL', 'rz', .35 * bk); add(P, 'armR', 'rz', -.1 * bk); add(P, 'head', 'rx', .05 * bk); }
+  if (!p.grounded && ctx.tLand != null && ctx.tLand < .4) { const w = 1 - M.cl(ctx.tLand / .4, 0, 1); add(P, 'head', 'rx', .25 * w); add(B, 'rider', 'crouch', .15 * w); add(P, 'armL', 'rz', .12 * w); add(P, 'armR', 'rz', -.12 * w); }
 }
 // start a one-shot that is not a ride state (summon_in, taunt, a hit, victory ...). It waits for its own grid line.
 function play(rd, clipId, ctx) { const m = mem(rd, rd.cast || 'wend'); m.drv.shot(clipId, (ctx && ctx.beat) || 0, { now: ctx && ctx.now }); }
@@ -6184,5 +6209,5 @@ function creaturePose(cr, t, ctx) {
 // for a Three.js game that wraps its models with DSMotion.rig: put a pose on the rig (the same apply the Bible tool uses)
 function applyPose(R, P, dt, ctx) { const ch = {}; for (const n in P.body) for (const a in P.body[n]) ch[n + '.' + a] = P.body[n][a];
   for (const n in P.parts) for (const a in P.parts[n]) ch[n + '.' + a] = P.parts[n][a]; for (const a in P.fx) ch['fx.' + a] = P.fx[a]; M.apply(R, ch, dt, ctx); }
-M.game = { pose, play, creaturePose, applyPose, choose, split, FLIP, GRAB, GRIND, SPECIAL };
+M.game = { pose, ramp, play, creaturePose, applyPose, choose, split, FLIP, GRAB, GRIND, SPECIAL };
 })(typeof window !== 'undefined' ? window : globalThis);
