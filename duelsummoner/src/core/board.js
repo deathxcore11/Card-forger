@@ -1,16 +1,17 @@
 // Leaderboard client. The service address is never built in: it comes from ?board=<url> or the saved setting boardUrl, so with neither
 // the game plays offline exactly as before. The stand-in player id (x-ds-user) is replaced by the Supabase token in the live build.
+import { devParam } from './devgate.js';
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* optional */ } }
 };
 export function boardUrl(settings) {
-  let q = null; try { q = new URLSearchParams(location.search).get('board'); } catch (e) { /* no page */ }
+  let q = devParam('board'); if (q && !/^https?:/.test(q)) q = null;       /* ?board=<id> is the board to ride (dev); only an address is a service */
   const u = q || (settings && settings.boardUrl) || null; return u ? String(u).replace(/\/+$/, '') : null;
 }
 export function playerId() { let id = store.get('duelsummoner.boardId'); if (!id) { id = 'p' + Math.random().toString(36).slice(2, 12); store.set('duelsummoner.boardId', id); } return id; }
 export function playerName() {
-  let q = null; try { q = new URLSearchParams(location.search).get('name'); } catch (e) { /* no page */ }
+  const q = devParam('name');
   if (q) store.set('duelsummoner.boardName', q.slice(0, 24)); return store.get('duelsummoner.boardName') || 'Duelist';
 }
 const hdr = () => ({ 'content-type': 'application/json', 'x-ds-user': playerId() });

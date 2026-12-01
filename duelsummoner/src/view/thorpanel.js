@@ -6,7 +6,7 @@ import { BOARDS } from '../data/boards.js';
 import { MONSTERS, FUSIONS } from '../data/cards.js';
 import { railsNear, kickersNear } from '../sim/rails.js';
 const $ = id => document.getElementById(id), hex = c => '#' + c.toString(16).padStart(6, '0');
-const top = () => { try { const f = window.parent.document.getElementById('top'); return f && f.contentWindow && f.contentWindow.__ds; } catch (e) { return null; } };
+const top = () => { try { const f = window.parent.document.getElementById('top'); return f && f.contentWindow && f.contentWindow.DSPanelLink; } catch (e) { return null; } };
 const comboValue = c => Math.round(c.pts * Math.max(1, Object.keys(c.names).length));
 const ART = { fire: 'linear-gradient(160deg, #ff9a3c, #7a2a14)', lightning: 'linear-gradient(160deg, #d9f4ff, #3a5a7a)' };
 const ON = { grind: 'Grind', flip: 'Flip', grab: 'Grab', spin: 'Spin', land: 'Land', air: 'Big air', manual: 'Manual', seal: 'Seal' };

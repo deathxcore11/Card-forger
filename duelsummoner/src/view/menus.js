@@ -1,5 +1,6 @@
 // The menu screens: main menu, duelist select, map select with Oaths, Card Library, Quests, Settings. Plain placeholder styling; everything
 // shown comes from data (src/data/progress.js, quests.js, cards.js, items.js) and the saved progress (src/core/meta.js).
+import { devOn } from '../core/devgate.js';
 import { DUELIST_INFO, DUELIST_ORDER, MASTERY, MAPS, DIFF_CHIPS, OATHS, OATH_BY_ID, masteryRank, USEFUL_BY_ATTACK, USEFUL_BY_ELEMENT, LIBRARY_MIN } from '../data/progress.js';
 import { BOARDS, START_BOARDS } from '../data/boards.js';
 import { QUESTS, QUEST_TABS, RARITY_COLOUR } from '../data/quests.js';
@@ -197,7 +198,7 @@ export function initMenus(env) {
   function showSettings(tab, opts) { document.body.dataset.menu = 'settings';
     if (typeof tab === 'string') setTab = tab; if (opts) setOpts = opts; else if (typeof tab !== 'string') setOpts = {};
     const cls = deviceClass(), ctx = { cls, pad: !!firstPad(), dual: true, gyro: false, keyboard: false, signedIn: false, inRun: !!setOpts.inRun, version: (document.getElementById('buildLabel') || {}).textContent || '' };
-    if (!/[?&]dev=1/.test(location.search)) {       // the player's Options: Controls, Sound and Visual (src/ui/options.js); ?dev=1 keeps the full spec screen below
+    if (!devOn('dev')) {       // the player's Options: Controls, Sound and Visual (src/ui/options.js); ?dev=1 keeps the full spec screen below
       if (!OPT_TABS.includes(setTab)) setTab = 'controls';
       const inp = document.body.dataset.input, octx = Object.assign(ctx, { tab: setTab, input: inp === 'pad' || ctx.pad && inp !== 'keys' ? 'pad' : cls === 'phone' || cls === 'portal' || inp === 'touch' ? 'touch' : 'keys' });
       const rg = ringEl(), keep = rg && rg.dataset && rg.dataset.optrow ? '[data-optrow="' + rg.dataset.optrow + '"]' : rg && rg.dataset && rg.dataset.otab && rg.classList.contains('otab') ? '.otab[data-otab="' + rg.dataset.otab + '"]' : null;

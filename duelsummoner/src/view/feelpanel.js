@@ -1,8 +1,9 @@
 // The feel sliders (?debug): every number in src/data/feel.js on a slider, applied live (applyFeel), with a button that copies the table as text.
 // In the ride gym (?gym=1) the keyboard's keys sit behind a small KEYS tag (H), shown only while the keyboard is the input in hand.
+import { devQuery } from '../core/devgate.js';
 import { FEEL, applyFeel } from '../data/feel.js';
 export function feelPanel() {
-  const q = location.search;
+  const q = devQuery();
   if (/[?&]gym=1/.test(q)) {       // the keyboard's keys, behind a small KEYS tag at the left edge (H opens and closes it). Closed at first; put away while a controller or the touch buttons are in hand
     const st = document.createElement('style');
     st.textContent = '#gymKeys{position:fixed;left:calc(16px + env(safe-area-inset-left, 0px));top:calc(112px + env(safe-area-inset-top, 0px));z-index:35;min-height:26px;padding:0 10px;border-radius:8px;background:rgba(20,13,32,.7);border:1px solid rgba(224,183,101,.55);color:#e0b765;font:700 10px/1 Inter,system-ui,sans-serif;letter-spacing:.12em;cursor:pointer}' +

@@ -4,6 +4,7 @@
 // keeps the same patch while it is in view. Which cells grow grass, and how thick, comes from a density map baked once per stage from the generator (meadow noise, never on the road, pools, the start, the gate, boss rings,
 // encounters or the arena, never on a slope). Each slot is a patch of up to 24 blades; thin on bare sand, full in the meadows. Beyond 18 m patches thin out at random (a dither, not a fade) and are gone by 28 m.
 // Blades are 0.16 to 0.44 m tall (nothing hides a pickup, a warning ring or an enemy's feet), widen with distance so none is thinner than a game pixel, lean with the one gust field, and part round the duelist.
+import { devParam } from '../core/devgate.js';
 const T = window.THREE;
 import { MAP } from '../data/map.js';
 import { heightAt } from '../sim/terrain.js';
@@ -11,7 +12,7 @@ import { bakeTufts, grassRadius } from '../gen/tufts.js';
 import { GLSL, engineUniforms, E, MASK } from './engine.js';
 
 const BLADES = 7, CHUNK = 32;
-export function detailLevel() { const q = new URLSearchParams(location.search).get('detail'); if (q === 'low' || q === 'medium' || q === 'high') return q; const sv = typeof window !== 'undefined' && window.__dsDetail; if (sv === 'low' || sv === 'medium' || sv === 'high') return sv; const touch = ('ontouchstart' in window) || (navigator.maxTouchPoints || 0) > 0 || (typeof matchMedia === 'function' && matchMedia('(pointer:coarse)').matches); return touch ? 'medium' : 'high'; }       // touch devices default to Medium; ?detail=high overrides
+export function detailLevel() { const q = devParam('detail'); if (q === 'low' || q === 'medium' || q === 'high') return q; const sv = typeof window !== 'undefined' && window.__dsDetail; if (sv === 'low' || sv === 'medium' || sv === 'high') return sv; const touch = ('ontouchstart' in window) || (navigator.maxTouchPoints || 0) > 0 || (typeof matchMedia === 'function' && matchMedia('(pointer:coarse)').matches); return touch ? 'medium' : 'high'; }       // touch devices default to Medium; ?detail=high overrides
 
 // Grass tufts (see gen/tufts.js for where they may stand): the whole stage is baked once into world-space instances and cut into 32 m chunks, so three culls the chunks off screen and nothing is uploaded while playing.
 // A tuft is a handful of single-triangle blades. The vertex shader scales a tuft to nothing over the last 20% of the draw radius (a scale fade, never a pop) and the radius reaches past the fog start.

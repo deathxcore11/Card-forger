@@ -1,5 +1,6 @@
 // Loader for the owner's baked low-poly models (EWV1 / EWV2: flat colour per face, no texture). Everything is optional:
 // if a file is missing the game keeps its placeholder shape. Files live in assets/models/ and are kept out of the public repo.
+import { devOn } from '../core/devgate.js';
 const T = window.THREE;
 
 function b64ToBytes(text) {
@@ -151,7 +152,7 @@ export function animateBlocks(id, bg, t, state) { if (bg.model.version >= 2) { a
 
 // the block models, loaded once behind ?blocks=1 (files in assets/models/blocks/, kept out of the repo). A missing file is skipped and the current look stays.
 export const BLOCKS = {};
-export const blocksOn = typeof location !== 'undefined' && !/[?&]blocks=0/.test(location.search);
+export const blocksOn = typeof location !== 'undefined' && !devOn('blocks', '0');
 // the map kits (structures, far silhouettes, dressing, enemies), baked by the asset tool and listed in assets/models/maps/index.json; loaded by id for the map being played, in every look
 export async function loadMapModels(ids) {
   await Promise.all(ids.filter(id => !BLOCKS[id]).map(async id => { try { const r = await fetch('assets/models/maps/' + id + '.ewv3'); if (!r.ok) return; BLOCKS[id] = decodeEwv3(new Uint8Array(await r.arrayBuffer())); } catch (e) { console.warn('map model', id, e.message); } }));

@@ -2,7 +2,8 @@
 // A rider's cast pose is put on the whole rider (its body and its own parts) while it is cruising; the trick poses stay with view/trickpose.js.
 // Every frame starts from the model's rest pose: nothing a pose wrote the frame before is left on a part.
 // ?motion=0 turns it off.
-export const motionOn = () => typeof window !== 'undefined' && !!(window.DSMotion && window.DSMotion.game) && !/[?&]motion=0/.test(window.location.search);
+import { devOn } from '../core/devgate.js';
+export const motionOn = () => typeof window !== 'undefined' && !!(window.DSMotion && window.DSMotion.game) && !devOn('motion', '0');
 export const hasCast = id => !!(motionOn() && window.DSMotion.CAST && window.DSMotion.CAST[id]);
 // the ride state is the sim's: never write to it. A view copy reads through to it and keeps the motion memory of its own.
 export const motionRide = (rd, cast, mem) => { const v = Object.create(rd); v.cast = cast; v.motion = mem; return v; };

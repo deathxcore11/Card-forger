@@ -1,11 +1,12 @@
 // The Settings screen drawn from the schema (src/ui/settings-schema.js): six tabs, the rows of the current device class, each row's control by kind. Values live in save.settings; the four legacy keys keep their old names (shake, fpsCap) so the game reads them unchanged.
+import { devOn } from '../core/devgate.js';
 import { TABS, visibleRows, defaultFor, ROW_BY_ID } from '../ui/settings-schema.js';
 const LEGACY = { camShake: 'shake', frameRate: 'fpsCap' };
 const TAB_LABEL = { game: 'Game', display: 'Display', controls: 'Controls', sound: 'Sound', access: 'Access', account: 'Account' };
 const SECTION_LABEL = { all: null, controller: 'Controller', touch: 'Touch', kbm: 'Keyboard and mouse', reset: null };
 // Rows the game reads today. Only these show to players; a row appears when it is connected. ?dev=1 (or window.__showAllRows) shows every row, marked, so the rest can be built against the real screen.
 export const WIRED = new Set(['fov', 'camShake', 'detail', 'reduceMotion', 'frameRate', 'damageNumbers', 'lookSpeed', 'dragLook', 'mouseLook', 'invertLook', 'invertMouse', 'vibration', 'bigMoments', 'duelistMarker', 'camAssist', 'rideLayout', 'rideHelpers', 'volMaster', 'volMusic', 'volBattle', 'volRewards', 'volInterface', 'volWorld']);
-const showAll = () => (typeof window !== 'undefined' && (window.__showAllRows || /[?&]dev=1/.test(window.location.search)));
+const showAll = () => (typeof window !== 'undefined' && (window.__showAllRows || devOn('dev')));
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const CHOICE = { near: 'Near', standard: 'Standard', far: 'Far', off: 'Off', gentle: 'Gentle', strong: 'Strong', big: 'Big hits', all: 'All', balanced: 'Balanced', nearest: 'Nearest', strongest: 'Strongest', small: 'Small', medium: 'Medium', large: 'Large',
   turns: 'Turns with camera', north: 'North up', battery: 'Battery', performance: 'Performance', match: 'Match screen', auto: 'Auto', low: 'Low', high: 'High', quicklook: 'In Quick Look', always: 'Always', hold: 'Hold', toggle: 'Toggle', letters: 'Letters', shapes: 'Shapes',
