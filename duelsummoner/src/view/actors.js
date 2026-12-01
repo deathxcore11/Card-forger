@@ -30,6 +30,7 @@ import { trickPose } from './trickpose.js';
 import { boardSpec, makeBoard } from './boards.js';
 import { makeRiderRig, poseRider, riderShot, restParts } from './motion.js';
 import { RIDE } from '../sim/ride.js';
+import { rideCtx } from './ridectx.js';
 // the block look (?blocks=1): which block model draws which game actor (index.json ids). An actor with no entry, or whose file is missing, keeps its current look.
 export const BLK_ENEMY = { 0: 'husk', 1: 'runner', 2: 'seer', 3: 'ram', 4: 'bloat', 5: 'scarab', 6: 'hunter' };
 for (const K of KIND_LIST) if (K.model) BLK_ENEMY[K.id] = K.model;       // the desert's codex enemies wear their own baked bodies (e-ds-*)
@@ -460,15 +461,34 @@ export class Actors {
     const G = this.boardG; G.visible = !!rd && !(g.over && !g.won); if (!rd) { this._blockRide(g, G, null); return; }
     { const bid = (g.opts && g.opts.board) || 'plain-back'; if (bid !== this._bId && BOARDS[bid]) { this._bId = bid; this._bEdge.material.color.setHex(BOARDS[bid].edge); this._bFace.material.color.setHex(BOARDS[bid].face); } }       // the chosen card back's colours       // (not this.player.visible: the rig hides the stand-in player mesh every frame)
     this._hover = (p.grounded ? 0.38 : 0.3) + 0.05 * Math.sin(this.vt * 2.4); if (p.grounded && !this._wasG && rd.airT === 0) this._landK = 1; this._wasG = p.grounded; if (this._landK > 0) this._landK = Math.max(0, this._landK - (dt || 0.016) / 0.18);       // a flying card: it hovers 0.3 to 0.45 m over the sand with a soft bob; a landing compresses the rider
-    const yaw = rd.heading + rd.spin; G.position.set(px, py + 0.02 + this._hover, pz); G.rotation.order = 'YXZ'; G.rotation.y = yaw;
+    const yaw = rd.heading + rd.spin; G.position.set(px, py, pz); G.rotation.order = 'YXZ'; G.rotation.y = yaw;
     const P = this._pose = trickPose(rd);
     { const S = this._cardS || (this._cardS = { roll: 0, pitch: 0, yaw: 0, lift: 0 }), k = Math.min(1, (dt || 0.016) / 0.07);       // the card's held tilts (a grab, a grind, a manual, a wall) ease in and out over about a tenth of a second; a flip or a special turns at its own speed and ends level
       if (rd.flipT > 0 || rd.specialT > 0) { S.roll = S.pitch = S.yaw = 0; S.lift = P.lift; } else { S.roll += (P.roll - S.roll) * k; S.pitch += (P.pitch - S.pitch) * k; S.yaw += (P.yaw - S.yaw) * k; S.lift += (P.lift - S.lift) * k; P.roll = S.roll; P.pitch = S.pitch; P.yaw = S.yaw; P.lift = S.lift; } }
-    G.rotation.y = yaw + P.yaw; G.rotation.x = P.pitch - (rd.loop ? rd.loopTh || 0 : 0); G.rotation.z = P.roll; G.position.y += P.lift;       // the trick poses (view/trickpose.js): the card turns under the duelist on its own axes for each trick
+    const Tt = this._surfTilt(g, p, rd, px, py, pz, yaw + P.yaw, dt || 0.016);       // the card and the rider stand square to the ground under them: a bank, a transition, a vertical wall
+    G.rotation.y = yaw + P.yaw; G.rotation.x = P.pitch + Tt.x - (rd.loop ? rd.loopTh || 0 : 0); G.rotation.z = P.roll + Tt.z; { const off = 0.02 + this._hover + P.lift; G.position.x += Tt.nx * off; G.position.y += Tt.ny * off; G.position.z += Tt.nz * off; }       // the trick poses (view/trickpose.js): the card turns under the duelist on its own axes for each trick
     if (P.trail) for (let k = 0; k < 3; k++) this.fx.spark(px + (Math.random() - 0.5) * 1.2, py + 0.4 + Math.random() * 1.2, pz + (Math.random() - 0.5) * 1.2, 0, 0.5, 0, Math.random() < 0.5 ? 0xffd56a : 0xfff2c0, 0.22, 0.5);       // a special: the gold card trail
     this._blockRide(g, G, rd);
     if (rd.speed > 13 && !rd.grind && Math.random() < 0.6) { const tx = px - Math.sin(yaw) * 1.05, tz = pz - Math.cos(yaw) * 1.05; this.fx.spark(tx, py + 0.12, tz, 0, 0.1, 0, 0xffd56a, 0.12, 0.22); }       // a thin short gold streak at speed (about a quarter of the old stream, no spread)
     if (rd.grind && Math.random() < 0.45) for (let k = 0; k < 1; k++) this.fx.spark(px + (Math.random() - 0.5) * 0.6, py + 0.1, pz + (Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 4, 1.5 + Math.random() * 2.5, (Math.random() - 0.5) * 4, Math.random() < 0.5 ? 0xffd56a : 0xfff2c0, 0.32, 0.45);
+  }
+  // The ground's tilt under the card, as the pitch and roll that stand a thing with this yaw square to it, and the ground's normal (the card hovers and the rider stands along it, not along the world's up).
+  // On an arc (a quarter ridden along its curve) the wall's angle comes from the arc itself, to vertical; elsewhere from the ground 0.6 m either side, to 60 degrees. In the air the tilt eases level, but over a
+  // park lip it holds the wall's angle, nose down the wall, so the card leaves a vertical lip and comes back to it without turning in space. Eased over 0.08 s: it never snaps.
+  _surfTilt(g, p, rd, x, y, z, yaw, dt) {
+    const S = this._tilt || (this._tilt = { gx: 0, gz: 0, x: 0, z: 0, nx: 0, ny: 1, nz: 0 }); let gx = 0, gz = 0;
+    const PK = g.map && g.map.world && g.map.world.parks, ps = PK && PK.surface ? PK.surface(p.x, p.z) : null, A = ps && ps.arc;
+    if (rd.grind || rd.loop || rd.wall) { gx = 0; gz = 0; }
+    else if (!p.grounded) { if (rd.vert && rd.vertPark && rd.vertTan > 0) { gx = -Math.sin(rd.heading) * rd.vertTan; gz = -Math.cos(rd.heading) * rd.vertTan; } }       // (the card's heading over the lip is back down the wall: the wall rises behind it)
+    else if (A) { const c = Math.max(0.03, A.cos), t = Math.sqrt(1 - c * c) / c; gx = A.ux * t; gz = A.uz * t; }
+    else { const e = 0.6, h = heightAt, dx = (h(p.x + e, p.z) - h(p.x - e, p.z)) / (2 * e), dz = (h(p.x, p.z + e) - h(p.x, p.z - e)) / (2 * e), m = Math.hypot(dx, dz), k = m > 1.73 ? 1.73 / m : 1; if (m < 3) { gx = dx * k; gz = dz * k; } }       // (a step or a wall's foot is not a slope)
+    // ease the angle, not the slope (a slope runs to infinity at a vertical wall): the direction and the angle of the lean each follow
+    const a1 = Math.atan(Math.hypot(gx, gz)), a0 = Math.hypot(S.gx, S.gz), k = Math.min(1, dt / 0.08), d1 = a1 > 1e-4 ? [gx, gz].map(v => v / Math.hypot(gx, gz)) : [0, 0]; S.gx += (d1[0] * a1 - S.gx) * k; S.gz += (d1[1] * a1 - S.gz) * k; void a0;
+    const a = Math.hypot(S.gx, S.gz), ux = a > 1e-5 ? S.gx / a : 0, uz = a > 1e-5 ? S.gz / a : 0, sn = Math.sin(a), cs = Math.cos(a);       // the ground's normal leans away from the way up
+    S.nx = -ux * sn; S.ny = cs; S.nz = -uz * sn;
+    const fx = Math.sin(yaw), fz = Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw), nf = S.nx * fx + S.nz * fz, nr = S.nx * rx + S.nz * rz;       // the normal in the card's own frame: forward, right
+    S.z = Math.asin(Math.max(-1, Math.min(1, -nr))); S.x = Math.atan2(nf, S.ny);       // YXZ: a roll about the card's long axis, then a pitch, puts its up on the normal
+    return S;
   }
   // the block look (?blocks=1): Kael riding and the ride card as block models. The card replaces the board's own pieces; the rider follows the board, and the skinned rig is hidden while riding.
   _blockRide(g, G, rd) {
@@ -483,19 +503,21 @@ export class Actors {
       const B3 = this._board3; if (B3 && rd) { const fl = g.rflow ? (Math.min(5, g.rflow.step || 1) - 1) / 4 : 0, F = g.rflow, ch = F && F.boost !== undefined ? F.boost : 0;
         if (this._landK === 1 && !this._b3Landed) B3.land(this.vt); this._b3Landed = this._landK === 1; B3.update(this.vt, window.__dsBeat || this.vt * 2, fl, ch, window.__dsCalm ? 1 : 0); } }
     const on = G.visible && !!rd, Rr = this._bRide.root; Rr.visible = on; this._bRideOn = on; if (!on) return;
-    const B0cast = this._riderMode === 'cast', P = this._pose || trickPose(rd), top = this._board3 ? 0.02 + 2.02 * this._board3.root.scale.y : 0.02 + BLOCKS.card.size.y * this._bCard.root.scale.y, cr = 1 - 0.22 * (P.crouch || 0); if (B0cast) { G.position.y -= P.lift; P.lift = 0; }       /* with a cast pose the card is where the rider is: it never drops away under a flip or rises through the shins in a grab */ Rr.position.set(G.position.x, G.position.y - P.lift + top + (B0cast ? 0 : P.bodyLift), G.position.z); Rr.rotation.order = 'YXZ'; { const tr = this._lastBH === undefined ? 0 : (rd.heading - this._lastBH) / Math.max(this._dt || 0.016, 0.004); this._lastBH = rd.heading; const want = Math.max(-0.35, Math.min(0.35, -tr * 0.09)); this._lean = (this._lean || 0) + (want - (this._lean || 0)) * Math.min(1, (this._dt || 0.016) * 9); }       // lean into a carve, up to 20 degrees, eased over about 0.12 s
+    const B0cast = this._riderMode === 'cast', P = this._pose || trickPose(rd), top = this._board3 ? 0.02 + 2.02 * this._board3.root.scale.y : 0.02 + BLOCKS.card.size.y * this._bCard.root.scale.y, cr = 1 - 0.22 * (P.crouch || 0); if (B0cast) { G.position.y -= P.lift; P.lift = 0; }       /* with a cast pose the card is where the rider is: it never drops away under a flip or rises through the shins in a grab */ { const Tt = this._tilt || { nx: 0, ny: 1, nz: 0 }, off = -P.lift + top + (B0cast ? 0 : P.bodyLift); Rr.position.set(G.position.x + Tt.nx * off, G.position.y + Tt.ny * off, G.position.z + Tt.nz * off); }       /* (the rider stands on the card along the ground's normal) */ Rr.rotation.order = 'YXZ'; { const tr = this._lastBH === undefined ? 0 : (rd.heading - this._lastBH) / Math.max(this._dt || 0.016, 0.004); this._lastBH = rd.heading; const want = Math.max(-0.35, Math.min(0.35, -tr * 0.09)); this._lean = (this._lean || 0) + (want - (this._lean || 0)) * Math.min(1, (this._dt || 0.016) * 9); }       // lean into a carve, up to 20 degrees, eased over about 0.12 s
     // The rider's pose, one owner a frame. Every part starts from rest. Cruising, a duelist with a cast in the animation runtime plays that cast's pose for the
     // ride state on the music's beat (view/motion.js); in a trick, and for a model with no cast, the game's own trick pose is written on the rest pose.
     const B = this._bRide; if (B.rig === undefined) B.rig = makeRiderRig({ root: B.p.root, p: B.p, idle: t => animateBlocks(B.id, B, t), unit: B.model.voxel || 0.06 }, g.duelist);
     const dt = this._dt || 0.016, steer = Math.max(-1, Math.min(1, -(this._lean || 0) / 0.35));
     const ctx = { beat: window.__dsBeat === undefined ? this.vt * 1.4 : window.__dsBeat, bpm: window.__dsBpm || 84, reduce: !!window.__dsCalm, speed: Math.min(1, (rd.speed || 0) / 26), turn: steer, RIDE: { flipTime: RIDE.flipTime, bailT: RIDE.bailT }, hurt: g.p.maxHp ? Math.max(0, 1 - g.p.hp / g.p.maxHp) : 0 };
+    { const PKc = g.map && g.map.world && g.map.world.parks, psc = PKc && PKc.surface && g.p.grounded ? PKc.surface(g.p.x, g.p.z) : null; Object.assign(ctx, rideCtx(this._rctx || (this._rctx = {}), g.p, rd, dt, heightAt, psc && psc.arc)); }       // what the body feels of the ride: the press of a transition, the slope, the spin, the time to the landing
     let mode = B.rig ? poseRider(B.rig, rd, g.p, this.vt, dt, this._mem || (this._mem = {}), g.duelist, ctx) : null;
     if (!B.rig && !B.oneBoard) { B.oneBoard = true; for (const n of ['card', 'trail']) if (B.p[n]) B.p[n].visible = false; const r0 = B.p.root && B.p.root.userData.rest; if (B.p.card && B.p.legs && r0) r0.pos.y -= B.p.legs.position.y; }       // a model with no cast: its own card and trail are hidden all the same (the game draws the one board) and its soles are put on the board
     if (!mode) { restParts(B.p); animateBlocks(B.id, B, g.t); }
     this._riderMode = mode || 'old';
     const cast = mode === 'cast', sway = cast || rd.grind || rd.manual || rd.flipT > 0 || rd.grabbing ? 0 : Math.sin(this.vt * 1.7) * 0.035, comp = cast ? 0 : (this._landK || 0) * 0.18 + Math.min(1, (rd.crouch || 0) / 0.6) * 0.14;       // the cast has its own landing and ollie crouch
     Rr.scale.y = 1 - comp * 0.9;       /* squashed from the feet, which stay on the card (the root is at the soles) */
-    Rr.rotation.set(cast ? 0 : P.bodyPitch + comp * 0.5, rd.heading + rd.spin + (cast ? 0 : P.bodyYaw), cast ? 0 : P.bodyRoll + (this._lean || 0) + sway);       // a cast pose holds the whole body (its own crouch, lean and trick poses); the card's flips stay the game's (P.roll, P.pitch, P.yaw, P.lift). With no cast pose: the knees give on a landing, the idle sway, the crouch while the ollie charges and the lean into a carve
+    { const yr = rd.heading + rd.spin + (cast ? 0 : P.bodyYaw), Tt = this._tilt, fx = Math.sin(yr), fz = Math.cos(yr), nf = Tt ? Tt.nx * fx + Tt.nz * fz : 0, nr = Tt ? Tt.nx * fz - Tt.nz * fx : 0, tx = Tt ? Math.atan2(nf, Tt.ny) : 0, tz = Tt ? Math.asin(Math.max(-1, Math.min(1, -nr))) : 0;       // the ground's tilt for the rider's own yaw, with the pose's lean on top
+      Rr.rotation.set(tx + (cast ? 0 : P.bodyPitch + comp * 0.5), yr, tz + (cast ? 0 : P.bodyRoll + (this._lean || 0) + sway)); }       // a cast pose holds the whole body (its own crouch, lean and trick poses); the card's flips stay the game's (P.roll, P.pitch, P.yaw, P.lift). With no cast pose: the knees give on a landing, the idle sway, the crouch while the ollie charges and the lean into a carve
     if (!cast) for (const n in P.parts) { const pg = B.p[n]; if (pg) for (const ax in P.parts[n]) pg.rotation[ax] = P.parts[n][ax]; }
   }
   // a one-shot on the rider (the hit when hurt): it plays once from its own beat, over the cruise
