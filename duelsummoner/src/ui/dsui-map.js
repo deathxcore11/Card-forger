@@ -91,8 +91,70 @@ export function handFromField(monsters, dress) {
   (monsters || []).slice(0, 4).forEach((m, i) => { if (!m) return; const d = dress(m); out[i] = { n: d.name, lv: Math.max(1, Math.min(10, m.level | 0 || 1)), r: rarCode(m.rar), main: i === 0 && !d.fus, fus: !!d.fus, id: d.art || '', el: d.el || 'dark' }; });
   return out;
 }
+// the kit draws these Spells (its ids are 'cd-' plus the game's id) and counts each in its own unit; the step is what one level adds, in the game's numbers
+export const SPELL_KIT_STEP = { 'toll-of-ash': 10, 'deep-marks': 14, 'pack-drill': 21, 'elemental-litany': 17, 'widening-rite': 20, 'swift-draw': 28, 'heart-of-the-cards': 28 };
+export const spellKitId = id => (SPELL_KIT_STEP[id] ? 'cd-' + id : null);
+export const spellKitTotal = (id, level) => (SPELL_KIT_STEP[id] || 0) * Math.max(1, level | 0);
+// spells the kit has no picture or unit for stay out of its zones (the old text line names them); the rest keep their order
 export function spellsFromField(spells, dress) {
-  const out = [null, null, null, null];
-  (spells || []).slice(0, 4).forEach((s, i) => { if (!s) return; const d = dress(s); out[i] = { id: d.id, lv: Math.max(1, s.level | 0 || 1), tot: d.tot }; });
+  const out = [null, null, null, null]; let n = 0;
+  for (const s of spells || []) { if (!s || n > 3) continue; const d = dress(s); if (!d || !d.id) continue; out[n++] = { id: d.id, lv: Math.max(1, s.level | 0 || 1), tot: d.tot }; }
   return out;
 }
+export const dressSpellForKit = s => { const id = spellKitId(s.id); return id ? { id, tot: spellKitTotal(s.id, s.level) } : null; };
+
+// ---- the run HUD: values for ui.set, and what changed in the zones since the last frame ----
+export function hudValues(g, text) {
+  const p = g.p, mx = Math.max(1, p.maxHp || 1), hp = Math.max(0, Math.ceil(p.hp));
+  return { lp: hp, lpMax: Math.round(p.maxHp), lpPct: Math.round(Math.min(100, hp / mx * 100)), low: hp / mx < 0.3, level: g.level | 0, xpPct: g.xpNeed > 0 ? Math.round(Math.min(100, g.xpCur / g.xpNeed * 100)) : 0,
+    clock: text.clock, area: text.area, runGold: g.coins | 0, kills: g.kills | 0, stakes: Math.round(g.stakes || 0) / 100 };
+}
+// prev and next are four-place hands from handFromField. Ops: summon (a zone fills), level (n levels in a zone), fuse (a zone becomes a Fusion while another empties), set (anything else: redraw the zones)
+export function handOps(prev, next) {
+  const ops = [], used = new Set();
+  for (let i = 0; i < 4; i++) { const a = prev[i], b = next[i]; if (!(a && b && a.n !== b.n && b.fus)) continue;
+    const j = [0, 1, 2, 3].find(k => k !== i && !used.has(k) && prev[k] && !next[k]); if (j === undefined) continue;
+    used.add(i); used.add(j); ops.push({ op: 'fuse', a: Math.min(i, j), b: Math.max(i, j), entry: b }); }
+  for (let i = 0; i < 4; i++) { if (used.has(i)) continue; const a = prev[i], b = next[i];
+    if (!a && b) ops.push({ op: 'summon', i, entry: b });
+    else if (a && b && a.n === b.n && b.lv > a.lv) ops.push({ op: 'level', i, n: b.lv - a.lv, entry: b });
+    else if (a && b && (a.n !== b.n || b.lv < a.lv || a.id !== b.id)) ops.push({ op: 'set', i });
+    else if (a && !b) ops.push({ op: 'set', i }); }
+  return ops;
+}
+export function spellOps(prev, next) {
+  const ops = [];
+  for (let i = 0; i < 4; i++) { const a = prev[i], b = next[i];
+    if (b && (!a || a.id !== b.id)) ops.push({ op: 'spell', id: b.id, fresh: true, tot: b.tot, lv: b.lv });
+    else if (b && b.lv > a.lv) ops.push({ op: 'spell', id: b.id, step: (b.tot || 0) - (a.tot || 0), lv: b.lv });
+    else if (!b && a) ops.push({ op: 'set', i }); }
+  return ops;
+}
+export const handKey = h => h.map(m => (m ? m.n + ':' + m.lv + ':' + m.id : '-')).join('|');
+export const spellKey = h => h.map(m => (m ? m.id + ':' + m.lv : '-')).join('|');
+
+// ---- level-up, shrine and chest offers: which ones the kit shows, and the cards it is given ----
+const LADDER = ['c', 'u', 'r', 'e', 'm'], ROLL = { common: 'c', uncommon: 'u', rare: 'r', epic: 'e', legendary: 'm', mythic: 'm' };
+export const rollCode = r => ROLL[String(r || 'common').toLowerCase()] || 'c';
+const ZN = ['I', 'II', 'III', 'IV'];
+const oneSentence = s => { s = String(s || '').replace(/<[^>]*>/g, ''); const m = /^(.*?[.!?])(\s|$)/.exec(s); return m ? m[1] : s; };
+// 'levelup', 'shrine', 'chest', or null when the old screen keeps the offer (shops, stones, the Broker, altars, card chests)
+export function offerScreenFor(o, hasItem) {
+  if (!o) return null;
+  if (o.type === 'level') return 'levelup';
+  if (o.type === 'blessing') return 'shrine';
+  if (o.type === 'chest' && o.itemChest && o.cards && o.cards.length === 1 && o.cards[0].kind === 'item' && hasItem && hasItem(o.cards[0].id)) return 'chest';
+  return null;
+}
+// look(c) gives {name, text, art, el, zone} for a card of the game's offer; zone is the index of the zone it touches or -1
+export function offerCardsFromGame(o, look, elColour) {
+  return (o.cards || []).map(c => {
+    const d = look(c) || {}, r = rollCode(c.rarity), lad = LADDER.slice(0, LADDER.indexOf(r) + 1), z = d.zone >= 0 ? ZN[d.zone] : '';
+    const spell = c.kind === 'spell' || c.kind === 'trap' || c.kind === 'oneshot';
+    const line = c.kind === 'blessing' ? 'Blessing' : c.kind === 'fusion' ? 'Fusion' : c.kind === 'monster' ? (c.isNew ? 'New summon' + (z ? ' · takes zone ' + z : '') : 'Summon' + (z ? ' · zone ' + z : '') + ' · L' + Math.max(1, (c.to | 0) - 1) + ' → L' + (c.to | 0))
+      : spell ? (c.isNew ? 'Spell · new' : 'Spell') + (z ? ' · zone ' + z : '') + (c.to > 1 ? ' · L' + (c.to - 1) + ' → L' + c.to : '') : c.kind === 'item' ? 'Item' : String(c.kind || '');
+    return { id: d.art || '', n: d.name || String(c.id), line, t: oneSentence(d.text), r, lad: c.kind === 'blessing' ? [] : lad, elc: (elColour && elColour(d.el)) || (c.kind === 'blessing' ? '#ffd27a' : '#e9c46a'), what: 'pick' };
+  });
+}
+// the chest's kind for the kit: 0 Card Chest, 1 Sealed Chest, 2 Trophy Chest
+export const chestKindOf = ch => (ch && ch.trophy ? 2 : ch && (ch.kind === 'sealed' || ch.guaranteed) ? 1 : 0);

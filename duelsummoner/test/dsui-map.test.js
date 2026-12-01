@@ -41,3 +41,41 @@ test('lore: line 2 opens after ten summoning runs, line 3 at level 10', () => {
   const M = loreFromSave({ sumRuns: { a: 4 }, sumBest: { a: 9 } }, names);
   assert.equal(M.summoned['Rune Newt'], 4); assert.ok(!M.maxed['Rune Newt']);
 });
+
+// ---- the run HUD and the offers
+import { handOps, spellOps, spellsFromField, dressSpellForKit, offerScreenFor, offerCardsFromGame, chestKindOf, hudValues, spellKitId } from '../src/ui/dsui-map.js';
+const mon = (n, lv, extra) => Object.assign({ n, lv, r: 'c', id: n + lv, main: false, fus: false, el: 'fire' }, extra);
+test('handOps: a filled zone is a summon, a higher level is levels', () => {
+  const a = [mon('A', 1), null, null, null], b = [mon('A', 3), mon('B', 1), null, null];
+  assert.deepEqual(handOps(a, b).map(o => [o.op, o.i, o.n]), [['level', 0, 2], ['summon', 1, undefined]]);
+  assert.deepEqual(handOps(a, a), []);
+});
+test('handOps: two zones that become a Fusion are one fuse, not a summon and a clear', () => {
+  const a = [mon('A', 10), mon('B', 10), null, null], b = [mon('F', 1, { fus: true }), null, null, null];
+  const ops = handOps(a, b); assert.equal(ops.length, 1); assert.deepEqual([ops[0].op, ops[0].a, ops[0].b], ['fuse', 0, 1]);
+});
+test('spells: only the Spells the kit draws keep a zone, in order, with the game totals', () => {
+  const out = spellsFromField([{ id: 'kindling-rite', level: 2 }, { id: 'pack-drill', level: 3 }], dressSpellForKit);
+  assert.equal(out[0].id, 'cd-pack-drill'); assert.equal(out[0].tot, 63); assert.equal(out[1], null); assert.equal(spellKitId('runners-sash'), null);
+});
+test('spellOps: a new Spell is set, a higher level carries its step', () => {
+  const a = [{ id: 'cd-pack-drill', lv: 1, tot: 21 }, null, null, null], b = [{ id: 'cd-pack-drill', lv: 2, tot: 42 }, { id: 'cd-swift-draw', lv: 1, tot: 28 }, null, null];
+  const ops = spellOps(a, b); assert.equal(ops[0].step, 21); assert.equal(ops[1].fresh, true);
+});
+test('offers: the kit takes level-ups, shrines and item chests only', () => {
+  assert.equal(offerScreenFor({ type: 'level', cards: [] }), 'levelup'); assert.equal(offerScreenFor({ type: 'blessing', cards: [] }), 'shrine');
+  assert.equal(offerScreenFor({ type: 'shop', cards: [] }), null);
+  const ch = { type: 'chest', itemChest: true, cards: [{ kind: 'item', id: 'x' }] };
+  assert.equal(offerScreenFor(ch, id => id === 'x'), 'chest'); assert.equal(offerScreenFor(ch, () => false), null); assert.equal(offerScreenFor({ type: 'chest', cards: [{ kind: 'item', id: 'x' }] }, () => true), null);
+});
+test('offerCardsFromGame: zone, levels and the rarity ladder', () => {
+  const o = { cards: [{ kind: 'monster', id: 'm1', rarity: 'rare', to: 5 }, { kind: 'monster', id: 'm2', rarity: 'common', isNew: true, to: 1 }, { kind: 'blessing', id: 'might', rarity: 'rare' }] };
+  const c = offerCardsFromGame(o, x => ({ name: 'N' + x.id, text: 'One. Two.', art: 'a', zone: x.id === 'm1' ? 1 : 3 }));
+  assert.equal(c[0].line, 'Summon · zone II · L4 → L5'); assert.deepEqual(c[0].lad, ['c', 'u', 'r']); assert.equal(c[0].t, 'One.');
+  assert.equal(c[1].line, 'New summon · takes zone IV'); assert.equal(c[2].line, 'Blessing'); assert.deepEqual(c[2].lad, []);
+});
+test('chestKindOf and hudValues', () => {
+  assert.equal(chestKindOf({ trophy: true }), 2); assert.equal(chestKindOf({ kind: 'sealed' }), 1); assert.equal(chestKindOf({}), 0);
+  const v = hudValues({ p: { hp: 20.2, maxHp: 100 }, level: 3, xpCur: 5, xpNeed: 20, coins: 7, kills: 2, stakes: 150 }, { clock: '1:00', area: 'X' });
+  assert.deepEqual([v.lp, v.lpPct, v.low, v.xpPct, v.stakes], [21, 21, true, 25, 1.5]);
+});
