@@ -5,6 +5,7 @@ import { arenaSealSpots } from '../sim/world.js';
 import { BOARDS } from '../data/boards.js';
 import { litSeals } from '../sim/ride.js';
 import { KIND_LIST, BOSS_COLORS as BC } from '../data/enemies.js';
+import { ELEMENT_COLOR } from '../sim/desert.js';
 import { MONSTERS, FUSIONS, formOf } from '../data/cards.js';
 import { detailLevel } from './grass.js';
 import { MAP } from '../data/map.js';
@@ -374,7 +375,7 @@ export class Actors {
 
   _specialMesh(sp) {
     const g = new T.Group(), r = sp.radius;
-    const own = sp.look && BLOCKS[sp.look] ? sp.look : sp.id && BLOCKS['b-ds-' + sp.id] ? 'b-ds-' + sp.id : null;       /* a Court god and the summon it deals wear their baked looks (sp.look) */       /* a boss's own model (b-ds-<id>, the missing-models batch of 30 Nov); the engine's shared block when it has none */
+    const own = sp.look && BLOCKS[sp.look] ? sp.look : sp.id && BLOCKS['b-ds-' + sp.id] ? 'b-ds-' + sp.id : sp.kind === 'idol' && sp.twin && sp.x <= sp.twin.x && BLOCKS['b-ds-jackals'] ? 'b-ds-jackals' : null;       // the Twin Jackal Idols: the teal one wears b-ds-jackals, its crimson twin jackalC       /* a Court god and the summon it deals wear their baked looks (sp.look) */       /* a boss's own model (b-ds-<id>, the missing-models batch of 30 Nov); the engine's shared block when it has none */
     const bid = own || (sp.kind === 'idol' && sp.twin && sp.x > sp.twin.x ? 'jackalC' : BLK_SPECIAL[sp.kind]);
     if (bid && BLOCKS[bid]) g.add(this._blk(bid, SCALE.engineRef[sp.kind] || 3.9, 'y', true));       // the block look, built at the engine's reference height (data/scale.js) so the scale below makes the model exactly the boss's size in the sim (it was 5.8, 2.4 and 3.4 against refs of 5.9, 2.3 and 3.9: the warden drew 13% short of its hit size)
     else if (sp.kind === 'warden') {
@@ -624,10 +625,16 @@ export class Actors {
       if (K.id === 4 && e.st[i] === 1) pulse = 1 + 0.25 * Math.sin(t * 30);                        // Sand Bloat swelling before it bursts
       const face = turnLerp(e.pface[i], e.face[i], a);
       const grow = 1 - rise * 0.6;
-      d.position.set(x, y + kindLift(K) + bob - rise * 1.7, z); d.rotation.set(hit && !fx.rm_ ? 0.32 : 0, face, 0);
+      let sunk = 0; if (K.rule) {       // the desert rules' tells (sim/desert.js)
+        if (K.rule === 'burrow' && e.st[i] !== 1) { sunk = K.scale[1] * 1.25 * 0.8; if (Math.random() < dt * 10) fx.burst(x, y + 0.1, z, 2, 0xc9a874, 1.4, 1.2, 0.2, 0.45, 5); }       // a moving ripple in the sand
+        else if (K.rule === 'heal' && !(e.burn[i] > 0) && Math.random() < dt * 8) fx.burst(x, y + 1.8, z, 1, 0x6fd08a, 0.4, 0.9, 0.32, 1.0, -0.4);       // green smoke trail
+        else if (K.rule === 'thief' && e.loot[i] > 0 && Math.random() < dt * 12) fx.burst(x, y + 0.3, z, 1, 0xffd23f, 0.5, 0.6, 0.14, 0.6, 4);       // a gold trail behind what it stole
+      }
+      d.position.set(x, y + kindLift(K) + bob - rise * 1.7 - sunk, z); d.rotation.set(hit && !fx.rm_ ? 0.32 : 0, face, 0);
       const mgs = e.size[i];                                                    // merged past the cap: bigger, up to 1.5x
       d.scale.set(sc[0] * pulse * grow * mgs * (hit ? 1.2 : 1), sc[1] * pulse * grow * mgs * (hit ? 0.85 : 1), sc[2] * pulse * grow * mgs * (hit ? 1.2 : 1)); d.updateMatrix();
       k.body.setMatrixAt(n, d.matrix); k.body.setColorAt(n, hit ? this._flashCol(i, e.ace[i] ? this.aceCol : k.base, k.boost) : (e.ace[i] ? this.aceCol : k.base)); if (hit) k.cs += (n + 1) * (7 + this.hitRow[i] + 3); else { this.hitRow[i] = -1; if (e.ace[i]) k.cs += (n + 1) * 3; }
+      if (K.rule === 'resist' && !hit && e.xS[i]) { const tc = this._tc || (this._tc = new T.Color()); tc.setHex(ELEMENT_COLOR[e.xS[i] - 1]); k.body.setColorAt(n, tc); k.cs += (n + 1) * (11 + e.xS[i]); }       // the totem glows its element
       { const bn = e.burn[i]; let bf = 0; if (bn > 0) { if (this.burnMax[i] < bn) this.burnMax[i] = bn; const bm = this.burnMax[i]; bf = Math.max(0.02, Math.min(1, (bm - bn) / 0.4 + 0.02, bn / (0.35 * bm))); } else this.burnMax[i] = 0;
         let ar = 0; if (this.arcT[i] > 0) { this.arcT[i] -= dt; ar = 1; } const fa = k.fxArr, o3 = n * 4, lc = this.labStatus[i]; fa[o3] = bf; fa[o3 + 1] = ar; fa[o3 + 2] = (i * 0.6180339) % 1; fa[o3 + 3] = lc; k.fs += (n + 1) * (bf * 13 + ar * 7 + lc * 3); if (bf > 0 || ar > 0 || lc > 0) k.fxNow = true; }
       if (k.eye) {

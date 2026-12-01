@@ -117,8 +117,8 @@ export class Props {
   }
   _syncChests(world, t) {
     const sets = [null, null]; for (const m of this.chestMeshes) if (m.userData.set !== undefined) sets[m.userData.set] = m;
-    world.cchests.forEach((c, ci) => { const open = !!c.open; if (open === this.chestOpen[ci]) return; this.chestOpen[ci] = open; for (const [which, st, n, when] of this.chestRange[ci]) { const m = sets[which]; if (!m) continue; const a = m.geometry.attributes.aHide, hv = when === 'c' ? (open ? 1 : 0) : when === 'o' ? (open ? 0 : 1) : 0; for (let i = 0; i < n; i++) a.array[st + i] = hv; a.needsUpdate = true; } });
-    for (const m of this.chestMeshes) if (m.userData.bc) animateBlocks(m.userData.bc.id, m.userData.bc.bg, t, { open: !!m.userData.bc.c.open });
+    world.cchests.forEach((c, ci) => { const open = !!c.open; if (open === this.chestOpen[ci]) return; this.chestOpen[ci] = open; for (const [which, st, n, when] of this.chestRange[ci]) { const m = sets[which]; if (!m) continue; const a = m.geometry.attributes.aHide, hv = c.gone ? 1 : when === 'c' ? (open ? 1 : 0) : when === 'o' ? (open ? 0 : 1) : 0; for (let i = 0; i < n; i++) a.array[st + i] = hv; a.needsUpdate = true; } });
+    for (const m of this.chestMeshes) if (m.userData.bc) { const c = m.userData.bc.c; animateBlocks(m.userData.bc.id, m.userData.bc.bg, t, { open: !!c.open }); m.visible = !c.gone; if (c.mimic && !c.open) m.scale.y = m.scale.x * (1 + 0.06 * Math.max(0, Math.sin(t * 2.2))); }       // a Wrapped Mimic's chest breathes; once it is out, the chest is gone
     for (const m of this.chestMeshes) if (m.userData.c) { m.visible = !m.userData.c.open; m.material.opacity = (0.3 + 0.12 * Math.sin(t * 3)) * (this.cam ? Math.max(0.1, Math.min(1, (Math.hypot(this.cam.x - m.position.x, this.cam.z - m.position.z) - 3) / 12)) : 1); }
   }
 
