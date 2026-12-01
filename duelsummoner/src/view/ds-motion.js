@@ -6180,7 +6180,9 @@ function pose(rd, p, t, ctx) {
 //   ctx.brake    0..1 stick held back: lean back toward the tail, knees bent, front arm forward
 function ramp(out, p, ctx, rd) {
   const B = out.body, P = out.parts, add = (o, n, a, v) => { if (!v) return; const q = o[n] || (o[n] = {}); q[a] = (q[a] || 0) + v; };
-  const k = ctx.reduce ? .6 : 1, pr = M.cl(ctx.press || 0, -1, 1) * k, sl = ctx.slope || 0, up = Math.max(0, pr), dn = Math.max(0, -pr);
+  const k = ctx.reduce ? .6 : 1, sl = ctx.slope || 0, hi = M.cl((Math.abs(sl) - .35) / .6, 0, 1);       // hi: how far up the wall (0 at the bottom of the curve, 1 from about 55 degrees)
+  // the squeeze is felt at the bottom of the curve and eases off up the wall, where he stands tall into the lip; in the air nothing presses (the air move holds the body)
+  const pr = p.grounded ? M.cl(ctx.press || 0, -1, 1) * k : 0, up = Math.max(0, pr) * (1 - .85 * hi), dn = Math.max(0, -pr) + (p.grounded && sl > 0 ? .6 * hi * k : 0);
   if (pr) { add(B, 'rider', 'crouch', .5 * up - .22 * dn); add(P, 'torso', 'rx', .18 * up - .05 * dn); add(P, 'armL', 'rz', .25 * up + .1 * dn); add(P, 'armR', 'rz', -.25 * up - .1 * dn); add(P, 'head', 'rx', .08 * up); }
   if (sl > 0) { const top = M.cl((sl - .9) / .5, 0, 1); add(P, 'head', 'rx', .3 * top); add(P, 'head', 'ry', -.25 * top); add(B, 'upper', 'rx', .08 * top); }       // high on the wall the eyes come back down into the pipe
   else if (sl < 0) add(P, 'head', 'rx', .25 * M.cl(-sl / .8, 0, 1));       // dropping in: eyes down the ramp
@@ -6192,6 +6194,7 @@ function ramp(out, p, ctx, rd) {
   const bk = M.cl(ctx.brake || 0, 0, 1) * k;
   if (bk) { add(B, 'upper', 'rz', .22 * bk); add(B, 'rider', 'crouch', .25 * bk); add(P, 'armL', 'rz', .35 * bk); add(P, 'armR', 'rz', -.1 * bk); add(P, 'head', 'rx', .05 * bk); }
   if (!p.grounded && ctx.tLand != null && ctx.tLand < .4) { const w = 1 - M.cl(ctx.tLand / .4, 0, 1); add(P, 'head', 'rx', .25 * w); add(B, 'rider', 'crouch', .15 * w); add(P, 'armL', 'rz', .12 * w); add(P, 'armR', 'rz', -.12 * w); }
+  if (B.rider && B.rider.crouch != null) B.rider.crouch = M.cl(B.rider.crouch, -.3, 1);       // a held pop on top of a deep squeeze never folds him past a full crouch
 }
 // start a one-shot that is not a ride state (summon_in, taunt, a hit, victory ...). It waits for its own grid line.
 function play(rd, clipId, ctx) { const m = mem(rd, rd.cast || 'wend'); m.drv.shot(clipId, (ctx && ctx.beat) || 0, { now: ctx && ctx.now }); }
