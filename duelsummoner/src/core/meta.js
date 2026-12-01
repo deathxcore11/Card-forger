@@ -1,4 +1,5 @@
 // Meta rules (pure, testable): Deck Box ranks to run modifiers, quest progress and rewards, mastery, map records, unlock sets, buying upgrades.
+import { earnDuelist } from './duelists.js';
 import { courtMeta, beatGod } from './court.js';
 import { summonMeta, applySummonRun } from './summonUnlocks.js';
 import { DECK_BOX, STARTER, OLD_STARTER } from '../data/meta.js';
@@ -164,6 +165,7 @@ export function applyRun(meta, r) {
   const d = defaultMeta(); for (const k of Object.keys(d)) if (meta[k] === undefined) meta[k] = d[k];           // saves from older builds gain the new fields
   r.newSummons = applySummonRun(meta, r);
   for (const id of r.secretsBeaten || []) { const S = meta.secrets || (meta.secrets = {}); if (!S[id] || DIFF_ORDER.indexOf(r.difficulty) > DIFF_ORDER.indexOf(S[id])) S[id] = r.difficulty || 'easy'; }       // a secret boss beaten: on the save, at its best difficulty (sim/secret.js)
+  { const nd = [], ns = []; for (const id of r.duelsWon || []) { const w = earnDuelist(meta, id, r.difficulty || 'easy'); if (w.duelist) nd.push(w.duelist); ns.push(...w.summons); } r.newDuelists = nd; r.newSecretSummons = ns; }       // duelists beaten in the run are earned (their use is then bought), a secret duelist's four summons with it (core/duelists.js)
   if (r.godBeaten) r.newCourt = beatGod(meta, r.godBeaten, r.difficulty);       // a god beaten in the run: meta.court records it, and its Court God summons are won (DUEL-37)       // the summons this run unlocked, for the results screen
   const T = meta.totals, B = meta.best, mx = (k, v) => { if ((v || 0) > (B[k] || 0)) B[k] = v || 0; };
   const win = r.result === 'win' || (r.stagesCleared || 0) > 0 && r.result === 'win';
