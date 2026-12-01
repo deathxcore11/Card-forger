@@ -10,7 +10,7 @@ import { setEnemyModels, setBossModel } from './view/actors.js';
 import { THEMES as THEMES_ALL, GYM_KIT } from './data/themes.js';
 import { audio, initAudio, setVolumes, play, musicPlan, musicSting, setAmbience, carve, stopCarve, preload, beat, musicClock, setRoom, loopStart, soundsNow, musicAccents, light } from './view/audio.js';
 import { createDirector, warmFor, MOUTH_WARM } from './view/sound-director.js';
-import { loadBoards, shadeBoards } from './view/boards.js';
+import { loadBoards, shadeBoards, boardsOf } from './view/boards.js';
 import { installBridge } from './core/appbridge.js';
 import { cardDef } from './sim/field.js';
 import { EL as JEL } from './view/juice.js';
@@ -23,6 +23,7 @@ import { buildHorizon } from './view/horizon.js';
 import { loadFusionBodies } from './view/chimera.js';
 import { CFG } from './data/config.js';
 import { devParam, devQuery, devGlobal, exposeDev, pageWord, pageSearch, pageHash } from './core/devgate.js';
+import { benchHost, bootBench } from './core/bench.js';
 const DQ = devQuery();       // the dev words of the address ('' in a player build): every ?word test below reads this, never the address itself
 if (pageWord('thor') === '1' && window.top === window) location.replace('thor.html' + pageSearch().replace(/([?&])thor=1&?/, '$1').replace(/[?&]$/, ''));       // ?thor=1: the AYN Thor's two screens at their real sizes, the game on top and the ride panel below (thor.html)
 import { K } from './data/tuning.js';
@@ -85,7 +86,7 @@ import { RideFx } from './view/ridefx.js';
 import { spawnEnemy } from './sim/enemies.js';
 import { Props } from './view/props.js';
 import { quantise, emptyRecord } from './sim/input.js';
-import { loadSave, recordRun, writeSave } from './core/save.js';
+import { loadSave, recordRun, writeSave, freshSave } from './core/save.js';
 import { createBrowserHost } from './core/host.js';
 import { simMeta, applyRun, unseal, diffUnlocked, mapRecord } from './core/meta.js';
 import { showDeckBox, showLibrary } from './view/metaui.js';
@@ -272,7 +273,7 @@ const game = new Game(/[?&]seed=(\d+)/.test(DQ) ? +/[?&]seed=(\d+)/.exec(DQ)[1] 
 // the test drop: every new run starts at the drop point; T, the pad's Select (View) or the on-screen button puts the rider back there at once
 function testReset() { if (!TEST || MODE !== 'play') return; const d = testDrop(game); if (d) { input.yaw = d.yaw; input.pitch = 0; chase.reset(); } }
 if (TEST) { const r0 = game.reset.bind(game), btn = testResetButton(testReset); game.reset = (...a) => { r0(...a); if (!testDrop(game)) { btn.textContent = 'NO PLACE ' + TEST.id; console.warn('test drop: the plan has no place ' + TEST.id); } }; window.addEventListener('keydown', e => { if (e.code === 'KeyT' && !e.repeat) testReset(); }); }
-const host = createBrowserHost(canvas);
+const host = benchHost(createBrowserHost(canvas));       // a bench visit (src/core/bench.js) plays on a save in memory unless profile=player
 const save = loadSave(host);
 initAudio(save.settings).then(ok => { if (ok) { const warm = () => preload(['RD03', 'RD07', 'RD10', 'RD11', 'RD05', 'RD12', 'SF012', 'SF013', 'SF080', 'SF081', 'SF014', 'SF104', 'RD08', 'RD09', 'SF041', 'SF037', 'SF046', 'SF048', 'SF054', 'SF056', 'SF038', 'SF020', 'DL01', 'DL03', 'DL04', 'DL05', 'DL06', 'DL07', 'DL08', 'DL10', 'DL11', 'DL13', 'DL14', 'SF026', 'SF030', 'SF031', 'SF032', 'SF033', 'SF034', 'SF035', 'SF036', 'CRJ01', 'CRJ02', 'CRJ03', 'CRJ04', 'CRJ05', 'CRJ06', 'CRE01', 'CRE02', 'CRE03', 'CRE04', 'CRE05', 'CRE06', 'CRE07', 'CRE08', 'BK01', 'GR01', 'GR02', 'BK02', ...MOUTH_WARM /* every summoner's mouth, warm with the menus */, ...warmFor(PARKMAT[game.opts.theme] || 'stone'), ...[...audio.takes.keys()].filter(k => /^CR_/.test(k))]);       /* every summon voice too (about 400 KB), so a first cry is never lost */ window.addEventListener('pointerdown', warm, { once: true }); window.addEventListener('keydown', warm, { once: true }); } });       // the sound pack (silent without it)
 const fx = new Fx(scene, save.settings);
@@ -1056,6 +1057,7 @@ const DS_HOOKS = {
   perfRead: () => ({ frames: perf.frames, ms: performance.now() - perf.t0, worstFrameMs: perf.worst }),
   renderRead: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles })       // test hook: draw calls and triangles of the last frame (all passes)
 };
+bootBench({ game, host, save, begin, menus, maps: MAPS_ALL, input, chase, mode: () => MODE, kit: () => kit, trick: TRICKTEST, writeSave, simMeta, fresh: freshSave, boardsOf, riderOk: id => !!(BLOCKS_M[id] || actors.rigs[id]), afterSave: () => { applySettings(); if (kit && MODE === 'start') kit.showTitle(); } });       // the straight drop and window.__dsBench (dev only)
 exposeDev('__ds', DS_HOOKS);       // the test hooks: never on the page in a player build (src/core/devgate.js)
 window.DSPanelLink = { game, toggleMap: v => toggleMap(v) };       // what the second screen's panel reads (src/view/thorpanel.js): the running game and the map toggle, nothing else
 if (/[?&]fxlab\b/.test(DQ)) import('./view/fxlab.js').then(m => m.startLab(DS_HOOKS));

@@ -9,9 +9,12 @@ import { padToCommand, DEAD } from './padmap.js';
 
 export function createBrowserHost(canvas) {
   const KEY = 'duelsummoner.save';
+  // the save is one text under one key of the page's own storage. Where the page may not use storage (a frame of another site with storage blocked, a private window),
+  // the save lives in memory for this visit: said once on the console, and save.backed() is false.
+  const mem = { on: false, text: null }, lost = e => { if (!mem.on) { mem.on = true; try { console.warn('save: this page cannot use its storage (' + ((e && e.name) || 'blocked') + '); progress is kept in memory for this visit only'); } catch (e2) { /* no console */ } } };
   const storage = {
-    get() { try { return localStorage.getItem(KEY); } catch (e) { return null; } },
-    set(text) { try { localStorage.setItem(KEY, text); return true; } catch (e) { return false; } }
+    get() { if (mem.on) return mem.text; try { return localStorage.getItem(KEY); } catch (e) { lost(e); return mem.text; } },
+    set(text) { if (mem.on) { mem.text = text; return false; } try { localStorage.setItem(KEY, text); return true; } catch (e) { if (e && /quota/i.test(e.name || '')) return false; lost(e); mem.text = text; return false; } }
   };
   const input = new Input(canvas);
   const dead = v => (Math.abs(v) < DEAD ? 0 : v);
@@ -43,7 +46,8 @@ export function createBrowserHost(canvas) {
     },
     save: {
       load() { const t = storage.get(); if (!t) return null; try { return JSON.parse(t); } catch (e) { return null; } },
-      write(obj) { return storage.set(JSON.stringify(obj)); }
+      write(obj) { return storage.set(JSON.stringify(obj)); },
+      backed() { if (!mem.on) { try { localStorage.getItem(KEY); } catch (e) { lost(e); } } return !mem.on; }, key: KEY
     },
     reportRun(results) { try { if (typeof window !== 'undefined' && window.dsReportRun) window.dsReportRun(results); } catch (e) { /* the host may not care */ } },
     haptic(kind) { try { const k = typeof window !== 'undefined' && window.__dsVib !== undefined ? window.__dsVib : 0.7; if (k > 0 && navigator.vibrate) { const s = v => Math.max(5, Math.round(v * k / 0.7)); navigator.vibrate(kind === 'hurt' ? s(40) : kind === 'levelup' ? [s(20), 30, s(20)] : s(15)); } } catch (e) { /* optional */ } },
