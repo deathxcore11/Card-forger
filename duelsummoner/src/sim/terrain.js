@@ -11,10 +11,10 @@ function alloc(h) { HALF = h; N = h * 2; MAP.half = h; grid = new Float32Array(N
 alloc(MAP.half);
 let currentKey = '', farGround = null;
 // The big streamed world: the heights live in a ring of 64 m chunks (16 x 16 of them, 1 m cells) filled from the generator on demand. A chunk that is not there is built the moment something asks for it, so every answer is the same whatever was loaded before.
-let ST = null, ring = null, tagX = null, tagZ = null, verOf = null, loadCount = 0; const RN = 1024, RM = 1023, tmpC = new Float32Array(64 * 64);
+let ST = null, ring = null, rmask = null, tagX = null, tagZ = null, verOf = null, loadCount = 0; const RN = 1024, RM = 1023, tmpC = new Float32Array(64 * 64), tmpM = new Int32Array(64 * 64);
 function stLoad(ci, cj) {
-  const s = ((cj & 15) << 4) | (ci & 15); ST.fillSim(ci * 64, cj * 64, 64, tmpC);
-  for (let j = 0; j < 64; j++) { const b = ((cj * 64 + j) & RM) * RN; for (let i = 0; i < 64; i++) ring[b + ((ci * 64 + i) & RM)] = tmpC[j * 64 + i]; }
+  const s = ((cj & 15) << 4) | (ci & 15); if (rmask) tmpM.fill(0); ST.fillSim(ci * 64, cj * 64, 64, tmpC, rmask ? tmpM : undefined);
+  for (let j = 0; j < 64; j++) { const b = ((cj * 64 + j) & RM) * RN; for (let i = 0; i < 64; i++) { ring[b + ((ci * 64 + i) & RM)] = tmpC[j * 64 + i]; if (rmask) rmask[b + ((ci * 64 + i) & RM)] = tmpM[j * 64 + i]; } }
   tagX[s] = ci; tagZ[s] = cj; verOf[s] = ++loadCount;
 }
 export const isStreamed = () => !!ST;
@@ -29,8 +29,8 @@ export function streamTo(x, z, max, rad) {
 
 // Loads a map's primitives into the collision grid. The live terrain is one global: the sim checks mapKey() each tick and reloads if needed.
 export function loadMap(map) {
-  if (map.big) { ST = map; ring = new Float32Array(RN * RN); tagX = new Int32Array(256).fill(0x7fffffff); tagZ = new Int32Array(256).fill(0x7fffffff); verOf = new Int32Array(256); loadCount = 0; MAP.half = map.half || 420; farGround = null; currentKey = map.key; return; }
-  ST = null;
+  if (map.big) { ST = map; ring = new Float32Array(RN * RN); rmask = map.exactAt ? new Int32Array(RN * RN) : null; tagX = new Int32Array(256).fill(0x7fffffff); tagZ = new Int32Array(256).fill(0x7fffffff); verOf = new Int32Array(256); loadCount = 0; MAP.half = map.half || 420; farGround = null; currentKey = map.key; return; }
+  ST = null; rmask = null;
   const want = map.half || 200; if (want !== HALF) alloc(want);
   farGround = map.open ? (x, z) => groundAt(map, x, z) : null;       // the open desert carries on past its boundary line: the camera (view only) reads the sand drawn there, the sim still sees wall
   if (map.heights) { grid.set(map.heights); SLX.fill(0); SLZ.fill(0); PB.fill(0); LO.fill(0); HI.fill(0); currentKey = map.key; return; }       // a designed (v2) map is already a heightfield: 1 m cells, no ramp slopes inside a cell
@@ -42,7 +42,7 @@ export function camGround(x, z) { const h = heightAt(x, z); return h >= 50 && fa
 loadMap({ key: 'classic', prims: PRIMS });
 
 export function heightAt(x, z) {
-  if (ST) { const i = Math.floor(x), j = Math.floor(z), ci = i >> 6, cj = j >> 6, s = ((cj & 15) << 4) | (ci & 15); if (tagX[s] !== ci || tagZ[s] !== cj) stLoad(ci, cj); return ring[(j & RM) * RN + (i & RM)]; }
+  if (ST) { const i = Math.floor(x), j = Math.floor(z), ci = i >> 6, cj = j >> 6, s = ((cj & 15) << 4) | (ci & 15); if (tagX[s] !== ci || tagZ[s] !== cj) stLoad(ci, cj); const k = (j & RM) * RN + (i & RM); if (rmask && rmask[k]) { const e = ST.exactAt(rmask[k], x, z); if (e === e) return e; } return ring[k]; }       // a skate place's smooth ground (a pool wall, a quarter, a bank) at the exact point, so the card rides the wall the view draws
   const i = Math.floor(x + HALF), j = Math.floor(z + HALF);
   if (i < 0 || j < 0 || i >= N || j >= N) return WALL;
   const k = j * N + i, h = grid[k], sx = SLX[k], sz = SLZ[k];

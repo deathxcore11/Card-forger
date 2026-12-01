@@ -162,6 +162,7 @@ export function rideTick(g, dt, cmd, mx, mz, hasInput) {
     if (cmd.jump) r.crouch = Math.min(LAUNCH.chargeT, r.crouch + dt);       // the crouch charge builds over 0.6 s and holds
     if (jumpRel && r.crouch > 0) { const lip = lipAhead(g, p, r), perfect = lip >= 0 && lip <= LAUNCH.perfectT, carry = slope > 0.04 ? Math.max(0, r.speed - LAUNCH.carryFrom) * LAUNCH.carryK * Math.min(1, slope * 4) : 0;       // a pop just before a lip or a crest: a Perfect Pop; the speed carried up a face adds height
       const h = ((RIDE.popLo + (RIDE.popHi - RIDE.popLo) * Math.min(1, r.crouch / LAUNCH.chargeT)) * (perfect ? LAUNCH.perfectK : 1) + carry) * (1 + (g.mods.ridePop || 0)); r.lastPop = { h, speed: r.speed, perfect, carry }; if (perfect) { addTrick(g, r, 'Perfect Pop', LAUNCH.perfectPts); g.emit('perfectpop', p.x, p.z, 0); } p.vy = Math.sqrt(2 * RIDE.gravity * h * (1 + g.mods.jumpH)); p.grounded = false; r.crouch = 0; r.airT = 0; r.iT = CTRL.iframes; p.iframeT = r.iT; g.emit('ollie', h, 0, 0); }
+    if (cmd.jump && !r.pw && climbOut(g, p, r)) return true;       // the jump held against a wall in a skate place: the card airs up onto its top (no pit in a place ever keeps the rider)
     step(g, p, r, dt); if (p.grounded) groundFollow(g, p, r, dt); if (p.grounded && (kickerTick(g, p, r) || quarterTick(g, p, r))) return true; if (!p.grounded && r.pw && !r.vert && !r.grind && p.vy > 0 && quarterTick(g, p, r, true)) return true;       // thrown off the top of a park wall a step short of its lip: that is the lip air too
     if (p.grounded && !r.manual && !(hasInput && (mx * sin(r.heading) + mz * cos(r.heading)) > -0.3) && !cmd.jump && !(r.vertG > 0) && r.speed < RIDE.dismountAt) { bank(g, r); dismount(g, p, r); }       // only a stop, the brake or a bail takes the rider off: never while pushing forward or charging an ollie
     return true;
@@ -194,7 +195,7 @@ export function rideTick(g, dt, cmd, mx, mz, hasInput) {
     if (jumpPress && W.t < RIDE.wallT - 0.05) { r.wall = null; p.vy = Math.sqrt(2 * RIDE.gravity * RIDE.popHi * CTRL.wallplantH); r.speed += CTRL.wallplantSpeed; r.heading = atan2(sin(r.heading) + W.nx * 0.8, cos(r.heading) + W.nz * 0.8); r.airT = 0; r.iT = CTRL.iframes; addTrick(g, r, 'Wallplant', (POINTS.wallRide || 220) * 1.5); g.emit('ollie', 3, 0, 0); }       // ollie off a wall: a Wallplant, big height and speed
     else if (W.t <= 0 || !wallThere) r.wall = null;
     else { step(g, p, r, dt); p.vy = -RIDE.wallSink; p.y += p.vy * dt; const h0 = heightAt(p.x, p.z); if (p.y <= h0) { p.y = h0; r.wall = null; land(g, p, r, cmd); } return true; } }
-  step(g, p, r, dt);
+  if (!(r.climbTop !== undefined && climbHold(p, r))) step(g, p, r, dt);
   const Gk = RIDE.gravity * (p.vy < 0 ? (r.slamDrop ? 1 : CTRL.fallMul) : 1) * (r.airT > CTRL.hangAfter && p.vy < CTRL.hangVy && p.vy > -CTRL.hangVy ? CTRL.hang : 1);       // a heavier arc: falls faster than it rises; a short hang at the top of big air only
   const h = heightAt(p.x, p.z); p.y += p.vy * dt - 0.5 * Gk * dt * dt; p.vy -= Gk * dt;
   if (p.y <= h) { p.y = h; land(g, p, r, cmd); }
@@ -302,7 +303,7 @@ function groundFollow(g, p, r, dt) {
   p.grounded = false; p.vy = Math.max(0, r.rvy) * 0.9; r.airT = 0;
   if (r.rvy > 3 && r.speed > 13) { p.vy *= 1.15; addTrick(g, r, 'Crest Launch', POINTS.crest); g.emit('crest', p.x, p.z, 0); }       // a dune crest taken fast throws the card up a little more, and counts
 }
-function land(g, p, r, cmd) {
+function land(g, p, r, cmd) { r.climbTop = undefined;
   if (r.dive) { r.speed = Math.max(r.speed, r.dive.keep); r.dive = null; } r.airJ = 0; if (F3(g)) { const v = fifthTick(g, p, r, true); if (v) addTrick(g, r, 'The Fifth', v); }
   p.grounded = true; r.landSnap = true; r.rvy = 0; const vy = r.lastLandVy || p.vy; p.vy = 0; const hop = r.chain > 0 && !r.vert && r.airT < 0.45 && r.combo.n === 0;       // a short hop off a bowl wall or a roller is not the end of a bowl line
   const bigAir = !r.vertPark && r.airT > (RIDE.bigAirT || 1.1); if (bigAir) addTrick(g, r, 'Big Air', POINTS.bigAir * r.airT);       // (a park lip air is as long as the wall makes it: not a Big Air)
@@ -428,7 +429,7 @@ function park2(g, p, r, hx, hz) {
   return pop(g, p, r, ux, uz, true);
 }
 function pop(g, p, r, ux, uz, park) {
-  if (park && r.jumpHeld) { p.vy = 7.5; p.grounded = false; r.airT = 0; r.crouch = 0; r.speed = Math.max(8, r.speed * 0.7); r.lastLandVy = 0; addTrick(g, r, 'Transfer', POINTS.lip); g.emit('ollie', 2, 0, 0); return true; }       // the jump held at the lip: the card airs out over the coping onto the deck, the way out of a bowl (and onward)
+  if (park && r.jumpHeld) { p.vy = 7.5; p.grounded = false; r.airT = 0; r.crouch = 0; r.speed = Math.max(8, r.speed * 0.7); r.lastLandVy = 0; r.noSnap = r.clk + CLIMB.noSnap; addTrick(g, r, 'Transfer', POINTS.lip); g.emit('ollie', 2, 0, 0); return true; }       // the jump held at the lip: the card airs out over the coping onto the deck, the way out of a bowl (and onward)
   const hx = sin(r.heading), hz = cos(r.heading);
   p.vy = park ? Math.min(13, Math.max(9, r.speed * 0.62)) : Math.min(12, Math.max(7, r.speed * 0.6)); p.grounded = false; r.airT = 0; r.vert = true; r.vertKeep = r.speed; r.vertN = r.combo.n + 1; r.vertG = 1.5;
   const hn = hx * ux + hz * uz, h0 = r.heading; if (park && hn < 0.85) r.heading = atan2(hx - 2 * hn * ux, hz - 2 * hn * uz); else r.heading += 3.141592653589793; flipStick(g, r, h0);       // a park lip air taken near square comes straight back down the same line (the back-and-forth of a bowl); a glancing one comes off the wall the way a ball would, on along the bowl
@@ -436,5 +437,17 @@ function pop(g, p, r, ux, uz, park) {
   if (park) { const c = r.combo; c.pts += POINTS.lip; c.n++; c.list.push('Lip Air'); if (c.list.length > 6) c.list.shift(); r.comboT = CTRL.comboT; g.event('trick', 'Lip Air'); } else addTrick(g, r, 'Quarter', POINTS.vert);       // a park wall's own lift: a few points and a line in the list, never a trick of its own (it does not multiply the combo)
   g.emit('ollie', 2, 0, 0); if (park) g.emit('lipair', p.x, p.z, r.vertKeep); return true;
 }
+// the way out of any hole in a skate place (owner's rule: no slope ever traps the rider): rolling at a wall too tall to float over (more than 1.4 m, up to CLIMB.max) with the jump held,
+// the card airs straight up and over onto its top, the same Transfer that takes it out over a bowl's coping. While it rises below the top it does not move on (it would only meet the wall);
+// for noSnap seconds no coping or rail catches it, so a Transfer out of a bowl is never caught by the coping it just cleared and dropped back in.
+export const CLIMB = { min: 1.4, max: 7, look: 2.4, over: 0.9, noSnap: 0.9 };
+function climbOut(g, p, r) {
+  const PK = g.map && g.map.world && g.map.world.parks, ps = PK && PK.surface(p.x, p.z); if (!ps || ps.kind === 'skirt') return false;
+  const ax = sin(r.heading), az = cos(r.heading); let top = -1e9; for (let d = 0.6; d <= CLIMB.look + 1e-6; d += 0.3) { const y = heightAt(p.x + ax * d, p.z + az * d); if (y > top) top = y; }
+  const rise = top - p.y; if (!(rise > CLIMB.min && rise <= CLIMB.max)) return false;
+  p.vy = Math.sqrt(2 * RIDE.gravity * (rise + CLIMB.over)); p.grounded = false; r.airT = 0; r.crouch = 0; r.lastLandVy = 0; r.climbTop = top; r.speed = Math.max(6, Math.min(r.speed, 9)); r.noSnap = r.clk + CLIMB.noSnap;
+  addTrick(g, r, 'Transfer', POINTS.lip); g.emit('ollie', 2, 0, 0); return true;
+}
+function climbHold(p, r) { if (p.vy > 0 && p.y < r.climbTop + 0.2) return true; r.climbTop = undefined; return false; }
 function dismount(g, p, r) { if (g.opts && g.opts.card) { r.speed = Math.max(r.speed, LAUNCH.holdSpeed); return; }       // always on the card: a stop or a bail never takes the rider off
  r.on = false; r.runT = 0; r.slideWas = true; r.grind = null; r.manual = false; const ax = sin(r.heading), az = cos(r.heading); p.vx = ax * r.speed; p.vz = az * r.speed; g.emit('ride', 0, 0, 0); }

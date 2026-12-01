@@ -1,6 +1,7 @@
 // The plain placeholder HUD (the real look is awaiting approval). Text and bar widths only change when values change.
 import { RAMP } from '../data/fxramp.js';
 import { keyWords } from '../ui/prompts.js';
+import { spellKitId } from '../ui/dsui-map.js';
 export const inputMode = () => document.body.classList.contains('touch') ? 'touch' : document.body.dataset.input === 'pad' ? 'pad' : 'keys';
 import { CFG } from '../data/config.js';
 import { clock } from '../core/util.js';
@@ -26,7 +27,7 @@ const EL_COL = { fire: '#' + RAMP.fire[1].toString(16), lightning: '#' + RAMP.li
 const pips = (n, max) => '<i class="pips">' + Array.from({ length: max }, (_, k) => '<u' + (k < n ? ' class="on"' : '') + '></u>').join('') + '</i>';
 const stars = (n, max) => '*'.repeat(n) + '.'.repeat(Math.max(0, max - n));
 
-function runClock(g) {
+export function runClock(g) {
   if (g.opts && g.opts.gym) return 'RIDE GYM';       // the gym has no clock
   if (g.duelOn) return 'DUEL ON +' + clock(g.otT);
   return (g.stages.length > 1 ? 'STAGE ' + (g.stage + 1) + '  ' : '') + clock(Math.max(0, g.stageSpec.clock - g.sc));
@@ -150,7 +151,10 @@ export function drawHud(g, force) {
   if (g.mode !== 'classic') { $('nextEvent').textContent = ''; const rh = g.opts && g.opts.gym ? '' : riteLines(g); if ($('rite').innerHTML !== rh) $('rite').innerHTML = rh; } else $('nextEvent').textContent = nextEvent(g);
   const cnt = {}; for (const id of g.items) cnt[id] = (cnt[id] || 0) + 1;
   const items = Object.keys(cnt).map(id => ITEMS[id].name + (cnt[id] > 1 ? ' x' + cnt[id] : '')).concat(g.blessings.map(id => BLESSINGS[id].name.replace('Blessing of ', '') + '+'));
-  $('itemsList').textContent = items.length ? 'Items  ·  ' + items.join('  ·  ') : '';
+  if (document.body.classList.contains('kit-hud')) {       // the kit draws the items and Spells it has pictures for; the line keeps what it cannot
+    const rest = Object.keys(cnt).filter(id => !(ITEMS[id] && ITEMS[id].v2)).map(id => ITEMS[id].name + (cnt[id] > 1 ? ' x' + cnt[id] : '')).concat(g.blessings.map(id => BLESSINGS[id].name.replace('Blessing of ', '') + '+'), g.field.spells.filter(sp => sp && !spellKitId(sp.id)).map(sp => (SPELLS[sp.id] || TRAPS[sp.id]).name + ' L' + sp.level));
+    $('itemsList').textContent = rest.length ? rest.join('  ·  ') : '';
+  } else   $('itemsList').textContent = items.length ? 'Items  ·  ' + items.join('  ·  ') : '';
   if (g.mode !== 'classic') { $('stats').textContent = ''; return; }
   const idol = g.sp.filter(s => s.kind === 'idol' && s.alive);
   const st = [];

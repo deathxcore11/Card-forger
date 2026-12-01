@@ -5,7 +5,7 @@
 // The sim reads the heights as 1 m cells (fillSim, in 64 m chunks), the view as the plain ground without the box of a mesa (viewH): the same split the first open desert made.
 import { vnoise, duneH, blockProf as prof, qOf, bankOf, reachOf, block, sstep, rngOf, cosA, sinA, cbrt, MAX_DROP } from '../open/terrain.js';
 import { makeParks } from './parks.js';
-import { placesFor, roomsFor, placeExact, MODE_SIM, placeSpec } from './places.js';
+import { placesFor, roomsFor, placeExact, placeSmoothAt, MODE_SIM, placeSpec } from './places.js';
 import { PLANS } from '../../data/plans/index.js';
 const TAU = 6.283185307179586;
 // a boon shrine's riding course (plan section 10), pure from its place: a Ring Shrine has a stone ring rail round the altar (16 pieces at 6.2 m), a Gate Shrine a line of five arches leading in
@@ -323,14 +323,17 @@ export function makeWorld(seedLo, stageIndex, opts) {
   W.simAt = (x, z) => edgeQ(x, z) > 12.5 ? WALL : simOver(x, z, baseH(x, z), near(x, z));
   W.inside = (x, z) => r4(x, z) < EDGE - 20;
   // 1 m cells i0..i0+n-1, j0..j0+n-1 (world metres, cell centres at +0.5): base height on a 2 m lattice, the same interpolation the first open map used, then the placed things
-  W.fillSim = (i0, j0, n, out) => {
+  // the places whose smooth ground the sim reads exactly (sim/terrain.js heightAt): a cell of the fill's mask holds the place's number here, plus one (0: the cell's own height is the ground)
+  const exactPlaces = []; W.exactAt = (m, x, z) => placeExact(exactPlaces[m - 1], x, z, MODE_SIM);
+  const exactMark = (x, z, F) => { for (const P of F.places) { const e = placeExact(P, x, z, MODE_SIM); if (e !== e) continue; for (const [a, b] of [[0, 0], [-0.49, -0.49], [0.49, -0.49], [-0.49, 0.49], [0.49, 0.49]]) if (placeSmoothAt(P, x + a, z + b)) return P.exactN || (P.exactN = exactPlaces.push(P)); return 0; } return 0; };       // a cell any part of which is a smooth part
+  W.fillSim = (i0, j0, n, out, mask) => {
     const F = W.gather(i0, j0, i0 + n, j0 + n, 24), m = n / 2 + 2, L = new Float32Array(m * m);
     for (let b = 0; b < m; b++) for (let a = 0; a < m; a++) { const x = i0 - 2 + a * 2 + 0.5, z = j0 - 2 + b * 2 + 0.5; L[b * m + a] = baseH(x, z); }
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-      const x = i0 + i + 0.5, z = j0 + j + 0.5; if (edgeQ(x, z) > 12.5) { out[j * n + i] = WALL; continue; }       // past the top of the quarter pipe the range is a wall to the sim: no line, jump or grind gets over it
+      const x = i0 + i + 0.5, z = j0 + j + 0.5; if (edgeQ(x, z) > 12.5) { out[j * n + i] = WALL; if (mask) mask[j * n + i] = 0; continue; }       // past the top of the quarter pipe the range is a wall to the sim: no line, jump or grind gets over it
       const fa = (x - (i0 - 2 + 0.5)) / 2, fb = (z - (j0 - 2 + 0.5)) / 2, a = Math.floor(fa), b = Math.floor(fb), u = fa - a, v = fb - b;
       const g = (L[b * m + a] * (1 - u) + L[b * m + a + 1] * u) * (1 - v) + (L[(b + 1) * m + a] * (1 - u) + L[(b + 1) * m + a + 1] * u) * v;
-      out[j * n + i] = simOver(x, z, g, F);
+      out[j * n + i] = simOver(x, z, g, F); if (mask) mask[j * n + i] = F.places.length ? exactMark(x, z, F) : 0;
     }
   };
   // ---- dressing per cell: cacti, dead trees, logs, clay pots and carved heads, thicker or thinner by region, kept off the pockets, rings, blocks and the start

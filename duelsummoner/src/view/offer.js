@@ -140,7 +140,7 @@ export function offerKey(g, code, act) {                // keyboard: 1 to 4 take
 
 
 // the card's own voxel model as its picture: an item's model, a summon's body at the form the card gives (in the corner of a level-up card)
-const artOf = (c, D) => c.kind === 'blessing' ? 'bl-' + c.id : c.kind === 'overcharge' ? 'cd-overcharge' : c.kind === 'item' && ITEMS[c.id] && ITEMS[c.id].v2 ? 'it-' + c.id : (c.kind === 'spell' || c.kind === 'trap' || c.kind === 'oneshot') ? 'cd-' + c.id : (c.kind === 'monster' || c.kind === 'fusion') && D ? (D.roster && D.forms ? (D.forms[formOf(c.id, c.to || 1)] || D.forms[0]).modelId : HAND_BODY[c.id] ? HAND_BODY[c.id][Math.min(formOf(c.id, c.to || 1), HAND_BODY[c.id].length - 1)] : null) : null;
+export const artOf = (c, D) => c.kind === 'blessing' ? 'bl-' + c.id : c.kind === 'overcharge' ? 'cd-overcharge' : c.kind === 'item' && ITEMS[c.id] && ITEMS[c.id].v2 ? 'it-' + c.id : (c.kind === 'spell' || c.kind === 'trap' || c.kind === 'oneshot') ? 'cd-' + c.id : (c.kind === 'monster' || c.kind === 'fusion') && D ? (D.roster && D.forms ? (D.forms[formOf(c.id, c.to || 1)] || D.forms[0]).modelId : HAND_BODY[c.id] ? HAND_BODY[c.id][Math.min(formOf(c.id, c.to || 1), HAND_BODY[c.id].length - 1)] : null) : null;
 // The source of every offer stands in the scene above the cards, live: the chest opens and its item rises out, the offered items circle the Witness Stones
 // or the Broker, the Fusions circle the seal stone. Level-ups have none (their cards fly out of the duelist). A short landscape screen keeps the room for the cards.
 const RIM = { common: '#E8C46E', rare: '#6FC3FF', epic: '#C08BFF', legendary: '#E8B95B' };

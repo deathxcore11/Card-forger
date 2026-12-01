@@ -78,6 +78,7 @@ import { createBrowserHost } from './core/host.js';
 import { simMeta, applyRun, unseal, diffUnlocked } from './core/meta.js';
 import { showDeckBox, showLibrary } from './view/metaui.js';
 import { mountKit } from './ui/dsui-bridge.js';
+import { takeCode, MENU_REDRAW, MENU_PASS, MENU_LEAVE, MENU_BANISH } from './sim/input.js';
 import { QUESTS } from './data/meta.js';
 import { Fx } from './view/fx.js';
 import { Juice } from './view/juice.js';
@@ -296,7 +297,7 @@ function setMode(m) {
   if (m !== MODE && m === 'pause' && audio.ok && audio.ctx) play('SF117', { gain: -2 });       /* pause has its own interface sound */
   if (m === 'dead' && MODE !== 'dead') menuMus.deadAt = performance.now();       // the run's end sting plays alone for 4 s before the menu bed comes back
   MODE = m; input.enabled = m === 'play'; clearRing(); document.body.dataset.mode = m; if (m !== 'play') clearBanners(); if (m === 'start' || m === 'dead') sealToast.clear();          // the run HUD hides under the menus (see the data-mode rules in index.html)
-  for (const [id, mm] of [['startScreen', 'start'], ['pauseScreen', 'pause'], ['deadScreen', 'dead'], ['offerScreen', 'offer']]) $(id).classList.toggle('on', m === mm);
+  for (const [id, mm] of [['startScreen', 'start'], ['pauseScreen', 'pause'], ['deadScreen', 'dead'], ['offerScreen', 'offer']]) $(id).classList.toggle('on', m === mm && !(mm === 'offer' && kit && kit.wants(game)));
   if (m !== 'play' && document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
   $('hint').textContent = m === 'play' && !document.pointerLockElement && !(touch && touch.isTouch) && !firstPad() ? 'Click the map to look around' : ''; if (touch) touch.setEnabled(m === 'play');
   if (m === 'pause') renderPause(game);
@@ -372,7 +373,7 @@ let statsOpen = false;
 window.addEventListener('keydown', e => { if (e.code === 'Tab' && (MODE === 'play' || MODE === 'pause')) { e.preventDefault(); statsOpen = !statsOpen; drawStatPanel(game, statsOpen); } });
 window.addEventListener('keydown', e => {
   if (e.code === 'Escape' && MODE === 'play' && !document.pointerLockElement) setMode('pause');
-  if (MODE === 'offer' && !e.repeat) offerKey(game, e.code, menu);
+  if (MODE === 'offer' && !e.repeat && !(kit && kit.on)) offerKey(game, e.code, menu);       // the kit's own offer screens read the keys themselves
 });
 // Pad in every mode: Start pauses and resumes, Select opens the map, B backs out, d-pad and stick move the gold ring, A presses, X redraws and Y passes in an offer.
 const inAppPad = () => / CardStashyDS/.test(navigator.userAgent || '');
@@ -423,6 +424,7 @@ window.addEventListener('popstate', () => { systemBack(true); });
 installBridge(() => systemBack(false));       /* inside the app the system Back comes as window.DS_BACK() instead (src/core/appbridge.js) */
 function padPress(n) {
   if (kit && kit.on && inAppPad()) { kit.press(n); return; }       // inside the app the kit cannot read the pad itself; in a browser it does
+  if (MODE === 'offer' && kit && kit.on) return;       // the kit reads the pad itself in a browser
   if (mapOpen) { if (n === 'select' || n === 'b') toggleMap(false); else if (n === 'start') { toggleMap(false); setMode('pause'); } else if (n === 'lb' || n === 'rb') { const T = ['map', 'build', 'stats']; qlTab(T[(T.indexOf(qlCur) + (n === 'rb' ? 1 : 2)) % 3]); } return; }
   if (MODE === 'play') {
     if (mapOpen) { if (n === 'select' || n === 'b') toggleMap(false); else if (n === 'start') { toggleMap(false); setMode('pause'); } else if (n === 'lb' || n === 'rb') { const T = ['map', 'build', 'stats']; qlTab(T[(T.indexOf(qlCur) + (n === 'rb' ? 1 : 2)) % 3]); } return; }
@@ -463,10 +465,11 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && MOD
 
 // Menu choices enter the sim as input on a tick, like movement does.
 const idleRec = emptyRecord(), liveRec = emptyRecord();
+const showOfferX = () => { if (!(kit && kit.offer(game))) showOffer(game, menu); };       // the kit takes level-ups, shrines and item chests; the old screen keeps the rest
 function menu(code) { idleRec.menu = code; game.tick(idleRec); idleRec.menu = 0; afterOfferChange(); }
 function afterOfferChange() {
   if (game.fusions > lastFusions) { lastFusions = game.fusions; actors.fusionAt = actors.vt; holdT = 1.4; fuseShow(game.fusionIds[game.fusionIds.length - 1]); }            // Fusion set piece: the sim waits, as it does for an offer
-  if (game.offer) showOffer(game, menu);                 // redraw / banish / shop buy: same screen, new cards
+  if (game.offer) showOfferX();                 // redraw / banish / shop buy: same screen, new cards
   else { setMode('play'); lock(); drawHud(game, true); }
 }
 let ended = false, lastNewSummons = [];
@@ -518,7 +521,7 @@ const SD = createDirector({ play, now: () => (audio.ctx ? audio.ctx.currentTime 
   cryOf: id => { const D = MONSTERS[id] || FUSIONS[id]; if (!D) return null; let B = null; try { B = buildOf(id); } catch (e) { /* not a build */ } const m = game && game.field && (game.field.monsters || []).find(q => q && q.id === id);
     return { name: D.name, job: JOBOF[B && B.chain[0] ? B.chain[0].d : 'bite'] || 'melee', els: (B && B.els) || D.elements || [], tier: m ? formOf(id, m.level) + 1 : 1, rank: (B && B.rank) || 0, god: !!(D.god || D.tier === 'god'), secret: !!D.secret }; },
   hp: () => (game && game.p && game.p.maxHp ? game.p.hp / game.p.maxHp : 1), drive: () => (runSignal.mods || 0) / 4, loop: loopStart, preload, has: code => audio.takes.has(code) });
-kit = mountKit({ save, portraits, sel: () => menus.sel, persist: () => writeSave(host, save), begin, applySettings: () => { bindSettings(); },
+kit = mountKit({ offerOpen: () => MODE === 'offer' && !!game.offer, offerAct: (name, i) => menu(name === 'take' ? takeCode(i) : name === 'banish' ? MENU_BANISH + 1 + i : name === 'redraw' ? MENU_REDRAW : name === 'pass' ? MENU_PASS : MENU_LEAVE), save, portraits, sel: () => menus.sel, persist: () => writeSave(host, save), begin, applySettings: () => { bindSettings(); },
   audio: () => audio, musicClock, sfx: (name, arg, step) => SD.ui(name, arg, step),
   resume: () => $('resumeBtn').click(), endRun: () => { game.endRun(); results(); }, toMenu: () => { setMode('start'); menus.showMain(); },
   leaveLegacy: () => { $('menuScreen').classList.remove('on'); $('metaScreen').classList.remove('on'); $('startScreen').classList.remove('on'); },
@@ -561,7 +564,7 @@ function onEvent(type, a, b, c, data) {
   else if (type === 'flowup') { showBanner('FLOW x' + data); if (data >= 2) musicSting('gearUp', data); }
   else if (type === 'sealcrack') { sealToast.crack(); fx.ring(ip.x, ip.y + 1.2, ip.z, 2.4, 0xb8913f, 0.5); fx.burst(ip.x, ip.y + 1.4, ip.z, 14, 0xd8b86a, 2.6, 3.5, 0.16, 0.6, 5); }       // a feat broke an Oath seal: the Oath itself is named on the results screen
   else if (type === 'banner') { if (/^This chest costs/.test(data)) tagPulse = performance.now() + 900; else showBanner(keyWords(data, inputMode())); }       // a refused chest pulses its price tag instead of a banner
-  else if (type === 'offer') { drawHud(game, true); setMode('offer'); showOffer(game, menu); if (game.mode !== 'classic' && (game.stage || 0) < 2) setTimeout(() => prewarmStage(game.seed, (game.stage || 0) + 1), 60); }       // the next stage is drawn while the player reads the offer
+  else if (type === 'offer') { drawHud(game, true); setMode('offer'); showOfferX(); if (game.mode !== 'classic' && (game.stage || 0) < 2) setTimeout(() => prewarmStage(game.seed, (game.stage || 0) + 1), 60); }       // the next stage is drawn while the player reads the offer
   else if (type === 'levelup') { host.haptic('levelup'); fx.ring(ip.x, ip.y, ip.z, game.big ? 9 : 3.2, 0xffd56a, 0.55); fx.burst(ip.x, ip.y + 1, ip.z, game.big ? 44 : 22, 0xffe08a, game.big ? 5 : 3, 6, 0.22, 0.8, 4); if (game.big) { fx.ring(ip.x, ip.y + 0.1, ip.z, 5, 0xfff2c0, 0.35); fx.shake(0.18); } }       // the level-up nova punches
   else if (type === 'hit') { actors.hitAt(b, c, data); juice.hit(b, heightAt(b, c) + 0.9, c, data >> 1, data & 1); const near = (b - ip.x) * (b - ip.x) + (c - ip.z) * (c - ip.z) < 2.6; fx.number(b, near ? ip.y + 3 : Math.min(heightAt(b, c), 40) + 1.7, c, a, data); }       // a number never sits on the duelist: from an enemy beside him it floats above his head       // at the target's own height, not a fixed 1.7 m
   else if (type === 'relic') { fx.ring(a, game.p.y + 0.3, b, 30, 0xffffff, 0.7); fx.ring(a, game.p.y + 0.3, b, 14, 0xffe08a, 0.5); fx.burst(a, game.p.y + 1.2, b, 40, 0xffe08a, 8, 6, 0.3, 0.8, 5); fx.moment('relic', 'B', { shake: 0.35 }); }
@@ -840,9 +843,9 @@ function frame(now) {
     bossIntro(); { const riding = !!(game.p && game.p.ride && game.p.ride.on); window.__dsRiding = riding; window.__dsActionNear = /\{use\}/.test(game.prompt || ''); window.__dsBig = !!game.big; touch.setRiding && touch.setRiding(riding); touch.setSpecial && touch.setSpecial(riding && !!(game.rflow && game.rflow.meter >= 1)); touch.setUseVisible((riding || !!game.prompt) && !game.offer); touch.setActionNear && touch.setActionNear(window.__dsActionNear); rideHint(riding); }
     prof.sim = performance.now() - s0; stepMs += prof.sim;
     drainEvents();
-    if (game.offer && MODE === 'play') { drawHud(game, true); setMode('offer'); showOffer(game, menu); }       // safety net: the sim is waiting on an offer the screen never opened (its event was lost), so open it from the state
+    if (game.offer && MODE === 'play') { drawHud(game, true); setMode('offer'); showOfferX(); }       // safety net: the sim is waiting on an offer the screen never opened (its event was lost), so open it from the state
     if (game.over && MODE === 'play') results();
-    if (MODE === 'play') { drawHud(game, false); if (statsOpen) drawStatPanel(game, true); }
+    if (MODE === 'play') { drawHud(game, false); if (kit) kit.frame(game); if (statsOpen) drawStatPanel(game, true); }
   }
   const a0 = performance.now(), p = game.p;
   ip.x = p.px + (p.x - p.px) * alpha; ip.y = p.py + (p.y - p.py) * alpha; ip.z = p.pz + (p.z - p.pz) * alpha;

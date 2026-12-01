@@ -1,6 +1,10 @@
 // The UI kit (src/ui/kit, global DSUI) mounted over the game: the main menu, duelist and map select, the Deck Box, Options, the pause screen and the results.
 // The kit keeps its own state; this file fills it from the save and the run, and turns its 'act' events into the game's own actions.
-import { loreFromSave, kitStateFromSave, applyKitToSave, priceTable, optFromSettings, applyOpt, handFromField, spellsFromField } from './dsui-map.js';
+import { loreFromSave, kitStateFromSave, applyKitToSave, priceTable, optFromSettings, applyOpt, handFromField, spellsFromField, dressSpellForKit, hudValues, handOps, spellOps, handKey, spellKey, offerScreenFor, offerCardsFromGame, chestKindOf } from './dsui-map.js';
+import { ITEMS, BLESSINGS } from '../data/items.js';
+import { cardDef } from '../sim/field.js';
+import { artOf } from '../view/offer.js';
+import { runClock } from '../view/hud.js';
 import { MONSTERS, FUSIONS, SPELLS, TRAPS } from '../data/cards.js';
 import { OATHS, MAPS } from '../data/progress.js';
 import { mapOpen, diffUnlocked, oathOpen, DIFF_ORDER } from '../core/meta.js';
@@ -70,14 +74,104 @@ export function mountKit(env) {
   // ---- the run's own numbers, for the pause screen and results
   const dressMon = m => { const D = MONSTERS[m.id] || FUSIONS[m.id] || {}, f = formOf(m.id, m.level), art = D.roster && D.forms ? (D.forms[f] || D.forms[0]).modelId : HAND_BODY[m.id] ? HAND_BODY[m.id][Math.min(f, HAND_BODY[m.id].length - 1)] : '';
     return { name: D.name || m.id, art, fus: !!D.from, el: EL_OF[(D.elements || [])[0]] || 'dark' }; };
-  const dressSpell = s => ({ id: s.id, tot: undefined });
+  const dressSpell = dressSpellForKit;
+  const itemArt = id => (ITEMS[id] && ITEMS[id].v2 ? 'it-' + id : null);
   function fromRun(g) {
     S.hand = handFromField(g.field.monsters, dressMon); S.spells = spellsFromField(g.field.spells, dressSpell);
-    const items = {}; for (const id of g.items || []) items[id] = 1; S.items = Object.keys(items).slice(0, 6);
+    const items = {}; for (const id of g.items || []) if (itemArt(id)) items[itemArt(id)] = 1; S.items = Object.keys(items).slice(0, 6);
     Object.assign(S, { kills: g.kills | 0, level: g.level | 0, runGold: g.coins | 0, stakes: Math.round(g.stakes || 0) / 100 });
     const t = Math.floor(g.sc || g.t || 0); S.clock = Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
     const m = MAPS.find(x => x.id === (g.opts && g.opts.map)); if (m) S.map = kitMapId(m.id);
   }
+
+
+  // ---- the run HUD: the kit's life, XP, clock, zones, Spells and items over the world, driven from the sim each frame (only what changed)
+  const hudBody = document.body;
+  const setHud = v => { hudBody.classList.toggle('kit-hud', v); host.inert = !!v; if (!v) hudOn = false; else hudOn = true; };
+  let hudOn = false;
+  const parts = DSUI.screens.hud.parts, noop = () => {};
+  const runEdge = (St, u) => `<div class="lowv" data-on="low:on"></div><div class="abs sh" style="left:3q;top:3q;width:38q">
+     <div style="display:flex;justify-content:space-between;align-items:baseline" class="num"><span class="em" style="font-size:1.9q;letter-spacing:.16em">LIFE</span><span style="font-size:2.7q"><span data-t="lp">${St.lp}</span><span class="mut" style="font-size:1.8q"> / <span data-t="lpMax">${St.lpMax}</span></span></span></div>
+     <div class="bar"><b data-w="lpPct" style="width:${St.lpPct}%"></b></div>
+     <div style="display:flex;gap:1q;align-items:center;margin-top:.9q"><span class="num gold" style="font-size:1.9q">LV <span data-t="level">${St.level}</span></span><div class="bar xp" style="flex:1;height:.9q"><b data-w="xpPct" style="width:${St.xpPct}%"></b></div></div>
+     <div class="cap" style="margin-top:1q;font-size:1.5q;color:var(--fg)" data-t="area">${St.area || ''}</div></div>
+   <div class="abs sh plate" style="left:50%;top:0;padding-top:2q;transform:translateX(-50%);text-align:center;width:40q"><div class="num" style="font-size:5q;line-height:1" data-t="clock">${St.clock}</div></div>
+   <div class="abs sh num" style="right:3q;top:3q;text-align:right"><div style="font-size:2.7q" class="gold"><span data-t="runGold">${St.runGold}</span> coins</div><div style="font-size:2q"><span data-t="kills">${St.kills}</span> defeated</div>${St.stakes > 0 ? `<div style="font-size:1.8q" class="ro">Stakes ×<span data-t="stakes">${St.stakes}</span></div>` : ''}</div>
+   <div class="abs" data-part="hand" style="left:0;bottom:0;width:76q;height:24q"></div>
+   <div class="abs" style="right:3q;bottom:2.4q;display:flex;flex-direction:column;align-items:flex-end;gap:1q"><div style="display:flex;gap:.6q" data-part="items"></div><div style="display:flex;gap:.8q" data-part="spells"></div></div>`;
+  // the same id the pause screen and the offers return to: in a run it is the game's HUD, with no keys of its own (the sim reads the controls)
+  DSUI.define('hud', { name: 'In-run HUD', group: 'The run', kind: 'world', over: true, parts, edge: runEdge, stage: () => '', keys: {}, back: noop });
+  let prevHand = null, prevSpells = null, lastHand = '', lastSpells = '', lastG = null, resync = 0;
+  const hudState = g => {
+    const hand = handFromField(g.field.monsters, dressMon), spells = spellsFromField(g.field.spells, dressSpell);
+    return { hand, spells, hk: handKey(hand), sk: spellKey(spells) };
+  };
+  const setZones = g => {       // the zones the save owns, from the field (the kit counts them by what was bought)
+    const U = S.unl || (S.unl = {}); ['mz2', 'mz3', 'mz4'].forEach((k, i) => { U[k] = g.field.monsters.length > i + 1; }); ['sz2', 'sz3', 'sz4'].forEach((k, i) => { U[k] = g.field.spells.length > i + 1; });
+  };
+  const values = g => hudValues(g, { clock: runClock(g), area: (g.stageSpec && g.stageSpec.name) || '' });
+  const run = {
+    show(g) {
+      if (!g || !g.field) return; const fresh = lastG !== g; lastG = g; setZones(g); fromRun(g);
+      const h = hudState(g); if (fresh || ui.cur !== 'hud') { prevHand = h.hand; prevSpells = h.spells; lastHand = h.hk; lastSpells = h.sk; }
+      Object.assign(S, values(g), { act: 0 }); S.items = (S.items || []).slice(); if (fresh) S._fresh = true;
+      setHud(true); if (ui.cur !== 'hud') ui.show('hud', { instant: true, push: false });
+    },
+    frame(g) {
+      if (!hudOn || ui.cur !== 'hud' || !g.field) return;
+      ui.set(values(g));
+      const h = hudState(g);
+      if (h.hk !== lastHand) {
+        const ops = handOps(prevHand, h.hand); S.hand = prevHand.map(m => (m ? Object.assign({}, m) : null)); let anim = false;
+        for (const o of ops) {
+          if (o.op === 'summon') { DSUI.life.summon(ui, Object.assign({}, o.entry), o.i); anim = true; }
+          else if (o.op === 'level') { for (let k = 0; k < o.n; k++) { const before = S.hand[o.i] && S.hand[o.i].lv; DSUI.life.level(ui, o.i, { r: o.entry.r, quiet: k < o.n - 1 }); if (S.hand[o.i] && S.hand[o.i].lv === before) break; }
+            if (S.hand[o.i]) { S.hand[o.i].id = o.entry.id; const z = ui.el.querySelector('[data-part="hand"] [data-zone="' + o.i + '"] img'); if (z && o.entry.id) { z.dataset.art = o.entry.id; z.src = ui.art(o.entry.id); } } anim = true; }
+          else if (o.op === 'fuse') { DSUI.life.fuse(ui, o.a, o.b, { n: o.entry.n, id: o.entry.id, el: o.entry.el }); anim = true; }
+        }
+        prevHand = h.hand; lastHand = h.hk;
+        if (!anim) { S.hand = h.hand; ui.refresh('hand'); }
+        else { clearTimeout(resync); resync = setTimeout(() => { if (ui.cur === 'hud' && handKey(handFromField(g.field.monsters, dressMon)) === lastHand) { S.hand = prevHand.map(m => (m ? Object.assign({}, m) : null)); ui.refresh('hand'); } }, 2400); }
+      }
+      if (h.sk !== lastSpells) {
+        const ops = spellOps(prevSpells, h.spells); let anim = false; if (!S.spells) S.spells = [null, null, null, null];
+        S.spells = prevSpells.map(m => (m ? Object.assign({}, m) : null));
+        for (const o of ops) if (o.op === 'spell') { DSUI.life.spell(ui, o.id, o.fresh ? { step: o.tot, quiet: false } : { step: o.step }); anim = true; }
+        prevSpells = h.spells; lastSpells = h.sk; S.spells = h.spells.map(m => (m ? Object.assign({}, m) : null)); if (!anim) ui.refresh('spells');
+      }
+      const it = []; for (const id of g.items || []) { const a = itemArt(id); if (a && !it.includes(a)) it.push(a); }
+      if (it.slice(0, 6).join() !== (S.items || []).join()) { S.items = it.slice(0, 6); ui.refresh('items'); }
+    },
+    // an offer the kit shows: a level-up, a shrine, an item chest. Returns false when the old screen keeps it
+    offer(g) {
+      const o = g.offer, scr = offerScreenFor(o, id => !!itemArt(id)); if (!scr) return false;
+      fromRun(g); S.level = g.level | 0; setHud(false);
+      const rds = (o.freeRedraws || 0) + g.field.redraws, ban = g.field.banishes | 0, card = o.type === 'level' || o.type === 'chest';
+      const U = S.unl || (S.unl = {}); U.redraw = card && !(g.field.noRedraw && !o.freeRedraws); U.exile = card && ban > 0; U.pass = o.type === 'level' && !g.field.noPass; S.redraws = rds; S.exiles = ban; banish = false;
+      if (scr === 'chest') { S.chest = { kind: chestKindOf(o.chest), item: 'it-' + o.cards[0].id }; S.chestRedraws = 0; S.offer = null; }
+      else { const look = c => { const D = c.kind === 'blessing' ? BLESSINGS[c.id] : c.kind === 'item' ? ITEMS[c.id] : c.kind === 'monster' || c.kind === 'fusion' ? cardDef(c.id) : SPELLS[c.id] || TRAPS[c.id] || cardDef(c.id) || {};
+          const zi = c.kind === 'monster' || c.kind === 'fusion' ? g.field.monsters.findIndex(m => m && m.id === c.id) : g.field.spells.findIndex(m => m && m.id === c.id);
+          return { name: D && D.name, text: D && D.text, art: artOf(c, c.kind === 'monster' || c.kind === 'fusion' ? D : null) || '', el: ((D && D.elements) || [])[0], zone: zi }; };
+        S.offer = { kind: scr === 'shrine' ? 'shrine' : 'level', cards: offerCardsFromGame(o, look, el => EL_COLOUR[el]) }; S.chest = null; }
+      S.ofSeed = (S.ofSeed || 0) + 1; S.ofSel = 1;
+      setOn(true); ui.show(scr, { instant: !ui.cur, push: false }); return true;
+    }
+  };
+  let banish = false; const EL_COLOUR = { fire: '#ff8a40', lightning: '#ffe060', ice: '#8fd8f0', poison: '#8ad048', wind: '#bfeee0', earth: '#c09050', light: '#fff0b0', dark: '#b080ff', water: '#5aa0ff' };
+  // the kit's picks go back to the game's own offer codes, after the kit's take animation has played (the sim waits meanwhile)
+  const later = (fn, ms) => setTimeout(() => { if (env.offerOpen && env.offerOpen()) fn(); }, ms);
+  ui.on('act', e => {
+    if (e.screen === 'levelup' || e.screen === 'shrine') {
+      if (e.name === 'taken') { const i = +e.arg, b = banish; banish = false; later(() => env.offerAct(b ? 'banish' : 'take', i), 560); }
+      else if (e.name === 'pass') env.offerAct('pass'); else if (e.name === 'leave') env.offerAct('leave'); else if (e.name === 'redraw') env.offerAct('redraw');
+    } else if (e.screen === 'chest' && e.name === 'taken') later(() => env.offerAct('take', 0), 100);
+  });
+  // Redraw (Y) and Exile (X) ask the game; the kit's own versions only shuffled a sample
+  for (const id of ['levelup', 'shrine']) { const sc = DSUI.screens[id], keys = sc.keys = Object.assign({}, sc.keys);
+    keys.Y = u => { if (id !== 'levelup' || !own.tool(S, 'redraw') || S.redraws < 1) return u.emit('sfx', { name: 'no' }); u.emit('act', { screen: id, name: 'redraw' }); };
+    keys.X = u => { if (id !== 'levelup' || !own.tool(S, 'exile') || S.exiles < 1) return u.emit('sfx', { name: 'no' }); banish = !banish; u.toast({ color: '#ff8a4c', cap: 'Exile', title: banish ? 'Pick a card to send away' : 'Exile off' }); };
+    if (id === 'shrine') { const back = sc.back; sc.back = u => { u.emit('act', { screen: 'shrine', name: 'leave' }); back(u); }; } }
+  { const sc = DSUI.screens.chest, back = sc.back; sc.back = u => { const w = u.el.querySelector('.rvw'); if (w && w.classList.contains('ph-1')) return back(u); u.emit('sfx', { name: 'no' }); }; }       // an item chest cannot be left
 
   // ---- showing and hiding
   let on = false;
@@ -116,11 +210,17 @@ export function mountKit(env) {
     ui, get on() { return on; },
     showTitle,
     mode(m, g) {
+      if (m !== 'play' && m !== 'offer') setHud(false);
       if (m === 'start') { if (!on) showTitle(); else if (!ui.cur) ui.show('title', { instant: true }); }
       else if (m === 'pause') { fromRun(g); setOn(true); ui.show('pause', { push: false, instant: true }); }
       else if (m === 'dead') { fromRun(g); setOn(true); }
-      else if (m === 'play' || m === 'offer') setOn(false);
+      else if (m === 'play') { setOn(false); run.show(g); }
+      else if (m === 'offer') { setOn(false); setHud(false); }
+      else setHud(false);
     },
+    frame: g => run.frame(g),
+    wants: g => !!offerScreenFor(g.offer, id => !!itemArt(id)),
+    offer: g => run.offer(g),
     results(g, info) {       // the run is over: the kit's tally banks what the run picked up
       fromRun(g); S.won = !!g.bossKilled; S.gold = Math.max(0, save.starChips - info.chips); S.runGold = info.chips; S.kills = g.kills | 0;
       setOn(true); ui.show('results', { push: false, instant: true });
