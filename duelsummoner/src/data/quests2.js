@@ -47,7 +47,7 @@ export function ladderQuests(skip) {
   skip = skip || new Set();
   const targets = [];
   for (const id of ordered('common', skip)) targets.push(['item', id, 'Plain']);
-  for (const id of Object.keys(BLESSINGS)) if (BLESSINGS[id].big && !BLESSINGS[id].ride && !STARTER.boons.includes(id)) targets.push(['boon', id, 'Plain']);
+  for (const id of Object.keys(BLESSINGS)) if (BLESSINGS[id].big && !BLESSINGS[id].ride && !BLESSINGS[id].line && !STARTER.boons.includes(id)) targets.push(['boon', id, 'Plain']);
   for (const k of Object.keys(POWERUPS)) if (!STARTER.pickups.includes(+k)) targets.push(['pickup', +k, 'Bright']);
   for (const id of ordered('rare', skip)) if (!isRideItem(id)) targets.push(['item', id, 'Bright']);
   for (const id of ordered('epic', skip)) targets.push(['item', id, 'Gilded']);

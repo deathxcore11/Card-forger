@@ -68,4 +68,7 @@ Object.assign(BLESSINGS, {
   rails:      { big: true, ride: true, name: 'Boon of Rails', text: 'Grinds run 8% faster.', fmt: m => 'Grinds run ' + r1(8 * m) + '% faster.', mods: { grindSpeed: 0.08 } },
   tempo:      { big: true, name: 'Boon of Tempo', text: 'Card throw 6% faster.', fmt: m => 'Card throw ' + r1(6 * m) + '% faster.', mods: { cardRate: 0.06 } }
 });
+// the 14 boon lines (src/data/boonlines.js): taken again for the next rank, then the capstone
+import { lineBlessings } from './boonlines.js';
+Object.assign(BLESSINGS, lineBlessings());
 for (const k of Object.keys(ITEMS)) if (ITEMS[k].mods && ITEMS[k].mods.stakes) ITEMS[k].risk = true;       // the items that trade Stakes for power

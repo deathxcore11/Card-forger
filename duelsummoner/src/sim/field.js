@@ -14,6 +14,7 @@ import { K } from '../data/tuning.js';
 import { RECIPES, TIERS, ELEMENTS } from '../data/elements.js';
 import { elderOf } from '../data/roster.js';
 import { ITEMS, BLESSINGS, ITEM_CAPS } from '../data/items.js';
+import { addLineTake, nextRank, rankLabel, lineSays } from '../data/boonlines.js';
 import { ENCOUNTERS } from '../data/encounters.js';
 import { elemBits } from '../data/elements.js';
 const E_ALTAR = ENCOUNTERS.altar;
@@ -64,7 +65,8 @@ export function recompute(g) {
   const note = (key, name, v) => { if (v && STAT_BY_MOD[key]) (src[key] || (src[key] = [])).push([name, v]); };
   if (g.metaMods) for (const k of Object.keys(g.metaMods)) note(k, 'Deck Box', g.metaMods[k]);
   for (const id of (g.items || [])) { addMods(ITEMS[id].mods); for (const k of Object.keys(ITEMS[id].mods)) note(k, ITEMS[id].name, ITEMS[id].mods[k]); }
-  (g.blessings || []).forEach((id, i) => { const m = (g.blessingMult && g.blessingMult[i]) || 1; addMods(BLESSINGS[id].mods, m); for (const k of Object.keys(BLESSINGS[id].mods)) note(k, BLESSINGS[id].name, WHOLE[k] ? Math.round(BLESSINGS[id].mods[k] * m) : BLESSINGS[id].mods[k] * m); });
+  const lineN = {};
+  (g.blessings || []).forEach((id, i) => { const m = (g.blessingMult && g.blessingMult[i]) || 1; if (BLESSINGS[id].line) { lineN[id] = (lineN[id] | 0) + 1; addLineTake(M, id, lineN[id], m); return; } addMods(BLESSINGS[id].mods, m); for (const k of Object.keys(BLESSINGS[id].mods)) note(k, BLESSINGS[id].name, WHOLE[k] ? Math.round(BLESSINGS[id].mods[k] * m) : BLESSINGS[id].mods[k] * m); });
   for (const s of f.spells) {
     if (!s || !SPELLS[s.id]) continue;
     const P = SPELLS[s.id].per, n = s.level;
@@ -303,7 +305,10 @@ export function tributeCard(g, c) {
   recompute(g); g.event('banner', cardDef(c.id).name + ' is given up. The next card in that zone starts +' + E_ALTAR.tributeBonus + ' levels.');
 }
 export function addItem(g, id) { if (ITEMS[id].unique && g.items.includes(id)) return false; g.items.push(id); recompute(g); g.event('banner', ITEMS[id].name + ': ' + ITEMS[id].text); return true; }
-export function addBlessing(g, id, mult) { mult = mult || 1; g.blessings.push(id); (g.blessingMult || (g.blessingMult = [])).push(mult); recompute(g); if (BLESSINGS[id].heal) g.p.hp = Math.min(g.p.maxHp, g.p.hp + Math.round(BLESSINGS[id].heal * mult)); g.event('banner', BLESSINGS[id].name + '. ' + (BLESSINGS[id].fmt ? BLESSINGS[id].fmt(mult) : BLESSINGS[id].text)); }
+export const lineHeld = (g, id) => (g.blessings || []).reduce((n, b) => n + (b === id ? 1 : 0), 0);       // takes of one boon line so far this run
+export function addBlessing(g, id, mult) { mult = mult || 1;
+  if (BLESSINGS[id].line) { const rank = nextRank(lineHeld(g, id)); if (!rank) return; g.blessings.push(id); (g.blessingMult || (g.blessingMult = [])).push(mult); recompute(g); g.event('banner', rankLabel(id, rank) + '. ' + lineSays(id, rank, mult)); return; }
+  g.blessings.push(id); (g.blessingMult || (g.blessingMult = [])).push(mult); recompute(g); if (BLESSINGS[id].heal) g.p.hp = Math.min(g.p.maxHp, g.p.hp + Math.round(BLESSINGS[id].heal * mult)); g.event('banner', BLESSINGS[id].name + '. ' + (BLESSINGS[id].fmt ? BLESSINGS[id].fmt(mult) : BLESSINGS[id].text)); }
 
 export function chooseCard(g, idx) {
   const o = g.offer; if (!o || !o.cards[idx]) return false;

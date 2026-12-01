@@ -122,9 +122,9 @@ import { ITEMS as ALL_ITEMS, BLESSINGS as ALL_BOONS, ITEM_CAPS } from '../src/da
 import { addItem } from '../src/sim/field.js';
 import { procEvent, procTick } from '../src/sim/procs.js';
 
-test('big world catalog: 179 items (66 common, 56 rare (3 land items), 40 epic, 17 legendary; 57 of them the coded new-design items), 22 boons (16 and 6 ride boons), every item reads and works', () => {
+test('big world catalog: 179 items (66 common, 56 rare (3 land items), 40 epic, 17 legendary; 57 of them the coded new-design items), 22 boons (16 and 6 ride boons) and the 14 boon lines, every item reads and works', () => {
   const c = { common: 0, rare: 0, epic: 0, legendary: 0 }; for (const it of Object.values(ALL_ITEMS)) c[it.rarity]++;
-  assert.deepEqual(c, { common: 66, rare: 56, epic: 40, legendary: 17 }); assert.equal(Object.keys(ALL_BOONS).length, 22); assert.equal(Object.values(ALL_BOONS).filter(b => b.ride).length, 6);
+  assert.deepEqual(c, { common: 66, rare: 56, epic: 40, legendary: 17 }); assert.equal(Object.keys(ALL_BOONS).length, 22 + 14); assert.equal(Object.values(ALL_BOONS).filter(b => b.line).length, 14); assert.equal(Object.values(ALL_BOONS).filter(b => b.ride).length, 6);
   for (const [id, it] of Object.entries(ALL_ITEMS)) { assert.ok(it.name && it.text && it.fam && it.price > 0, id); assert.ok(!/undefined|NaN/.test(it.text), id + ': ' + it.text); if (it.rarity === 'legendary') assert.ok(it.unique, id + ' single only'); }
   for (const id of Object.keys(ALL_BOONS)) { const b = ALL_BOONS[id]; assert.ok(b.name && b.text && b.fmt(1) && b.mods, id); }
   const g = mkBig(); g.god = true; g.spawnAcc = -1e9;
@@ -165,7 +165,7 @@ test('unlock ladder: clearing stage 1 opens stage 2 and the next difficulty; the
   const granted = {}; for (const q of QUESTS) for (const k of ['item', 'boon', 'pickup']) if (q.reward && q.reward[k] !== undefined) { const key = k + ':' + q.reward[k]; granted[key] = (granted[key] || 0) + 1; }
   for (const [k, n] of Object.entries(granted)) assert.equal(n, 1, k + ' has one quest');
   for (const id of Object.keys(ALL_ITEMS)) if (!STARTER.items.includes(id) && !ALL_ITEMS[id].v2) assert.equal(granted['item:' + id], 1, id + ' can be unlocked');       // the new-design items are open in every game until their unlock rules are set
-  for (const id of Object.keys(ALL_BOONS)) if (ALL_BOONS[id].big && !STARTER.boons.includes(id)) assert.equal(granted['boon:' + id], 1, id + ' can be unlocked');
+  for (const id of Object.keys(ALL_BOONS)) if (ALL_BOONS[id].big && !ALL_BOONS[id].line && !STARTER.boons.includes(id)) assert.equal(granted['boon:' + id], 1, id + ' can be unlocked');
 });
 
 test('unlock ladder: a save from before the ladder keeps everything it owned (cards, items, duelists, boons) and opens all stages; a fresh older save gets the small start', () => {

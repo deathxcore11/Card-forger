@@ -151,9 +151,9 @@ export function offerCardsFromGame(o, look, elColour) {
   return (o.cards || []).map(c => {
     const d = look(c) || {}, r = rollCode(c.rarity), lad = LADDER.slice(0, LADDER.indexOf(r) + 1), z = d.zone >= 0 ? ZN[d.zone] : '';
     const spell = c.kind === 'spell' || c.kind === 'trap' || c.kind === 'oneshot';
-    const line = c.kind === 'blessing' ? 'Blessing' : c.kind === 'fusion' ? 'Fusion' : c.kind === 'monster' ? (c.isNew ? 'New summon' + (z ? ' · takes zone ' + z : '') : 'Summon' + (z ? ' · zone ' + z : '') + ' · L' + Math.max(1, (c.to | 0) - 1) + ' → L' + (c.to | 0))
+    const line = c.kind === 'blessing' ? (c.lineLabel || 'Blessing') : c.kind === 'fusion' ? 'Fusion' : c.kind === 'monster' ? (c.isNew ? 'New summon' + (z ? ' · takes zone ' + z : '') : 'Summon' + (z ? ' · zone ' + z : '') + ' · L' + Math.max(1, (c.to | 0) - 1) + ' → L' + (c.to | 0))
       : spell ? (c.isNew ? 'Spell · new' : 'Spell') + (z ? ' · zone ' + z : '') + (c.to > 1 ? ' · L' + (c.to - 1) + ' → L' + c.to : '') : c.kind === 'item' ? 'Item' : String(c.kind || '');
-    return { id: d.art || '', n: d.name || String(c.id), line, t: oneSentence(d.text), r, lad: c.kind === 'blessing' ? [] : lad, elc: (elColour && elColour(d.el)) || (c.kind === 'blessing' ? '#ffd27a' : '#e9c46a'), what: 'pick' };
+    return { id: d.art || '', n: d.name || String(c.id), line, t: oneSentence(c.text || d.text), r, lad: c.kind === 'blessing' ? [] : lad, elc: (elColour && elColour(d.el)) || (c.kind === 'blessing' ? '#ffd27a' : '#e9c46a'), what: 'pick' };
   });
 }
 // the chest's kind for the kit: 0 Card Chest, 1 Sealed Chest, 2 Trophy Chest

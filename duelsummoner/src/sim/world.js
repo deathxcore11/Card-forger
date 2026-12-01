@@ -10,7 +10,8 @@ import { K } from '../data/tuning.js';
 import { ITEMS, BLESSINGS } from '../data/items.js';
 import { heightAt } from './terrain.js';
 import { dropPickup, addFx, killEnemy, PICK_COIN, PICK_XP, PICK_HEART } from './combat.js';
-import { buildOffer, candidates, itemChestOffer, artOk } from './field.js';
+import { buildOffer, candidates, itemChestOffer, artOk, lineHeld } from './field.js';
+import { nextRank, rankLabel, lineSays } from '../data/boonlines.js';
 import { powerTick, rollPickup } from './powerups.js';
 import { wager, stakesOf } from './stakes.js';
 import { discoverTick } from './discover.js';
@@ -182,7 +183,7 @@ export function updateWorld(g, dt) {
 function itemCards(g, ids) { return ids.map(id => ({ id, kind: 'item', isNew: true, to: 1, rarity: ITEMS[id].rarity })); }
 // a shrine rolls its three blessings and their rarities when it is placed (seeded), so the circle can show the best one and a declined shrine offers the same three again
 function newShrine(g, s) {
-  const R = E.shrines.rarity, ids = Object.keys(BLESSINGS).filter(k => (g.big || !BLESSINGS[k].big) && (!g.unlockedBoons || g.unlockedBoons.has(k))), pick = [];
+  const R = E.shrines.rarity, ids = Object.keys(BLESSINGS).filter(k => (g.big || !BLESSINGS[k].big) && (BLESSINGS[k].line || !g.unlockedBoons || g.unlockedBoons.has(k))), pick = [];       // the boon lines are open from the first run (their feats are not built)
   // the big desert: a boon's tier grows richer with the stage clock and the stage, like a chest's
   const f = g.big && g.stageSpec ? Math.min(1, g.sc / g.stageSpec.clock) : 0, st = g.big ? g.stage | 0 : 0, W = {}; for (const k of R.order) W[k] = R.weights[k] + (k === 'common' ? -30 * f : k === 'rare' ? 6 * f : k === 'epic' ? 10 * f + 4 * st : k === 'legendary' ? 3 * f + 1.5 * st : 0);
   const tot = R.order.reduce((a, k) => a + W[k], 0);
@@ -199,7 +200,9 @@ export function rideShrineDone(g, s, minRar, bump, how) {
   g.event('banner', how + ': the shrine answers your riding.'); g.emit('shrineride', s.x, s.z, O.indexOf(s.best)); openBlessing(g, s);
 }
 function openBlessing(g, shrine) {
-  g.offer = { type: 'blessing', cards: shrine.cards.map(c => ({ ...c })), leave: true, source: shrine };
+  const cards = []; for (const c of shrine.cards) { if (!BLESSINGS[c.id].line) { cards.push({ ...c }); continue; } const rank = nextRank(lineHeld(g, c.id)); if (rank) cards.push({ ...c, rank, lineLabel: rankLabel(c.id, rank), text: lineSays(c.id, rank, c.mult) }); }       // a line card shows the rank it gives; a finished line is not dealt
+  if (!cards.length) { g.event('banner', 'Every line this ring holds is finished.'); return; }
+  g.offer = { type: 'blessing', cards, leave: true, source: shrine };
   g.event('offer', null);
 }
 function openStone(g, stone) {
