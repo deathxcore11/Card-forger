@@ -47,3 +47,15 @@ test('in a trick the cast is silent: every part is back at rest for the trick po
   for (const n of ['armL', 'armR', 'head', 'torso', 'legs']) for (const ax of ['x', 'y', 'z']) assert.equal(A.p[n].rotation[ax], 0, n + '.' + ax + ' is at rest');
   A.p.armL.rotation.z = 2; A.p.armL.position.y += 3; restParts(A.p); assert.equal(A.p.armL.rotation.z, 0); assert.equal(A.p.armL.position.y, A.p.armL.userData.rest.pos.y);
 });
+
+// 1 Dec, the owner on the test park: "animations bad and crazy and 2 boards". The moves are written in blocks and the game's models are in metres (one block
+// is the model's voxel, 0.06 m), so a crouch dropped the body about 1.5 m and every bob was 16 times too big; and the model's own card was drawn over the game's board.
+test('a rider model in metres: the moves are scaled by its voxel, its own card and trail are hidden, and the soles sit at the rig origin (the board top)', () => {
+  withRuntime(); const U = 0.06, A = wendModel(); for (const n in A.p) { A.p[n].position.multiplyScalar(U); if (A.p[n].userData.rest) A.p[n].userData.rest.pos.multiplyScalar(U); A.p[n].visible = true; } A.unit = U;
+  const R = makeRiderRig(A, 'wend'); assert.ok(R); assert.equal(A.p.card.visible, false, 'the model\'s own card is hidden: the game draws the one board'); assert.ok(Math.abs(R.feetY - 2 * U) < 1e-9, 'the feet are at the legs pivot, in metres');
+  assert.ok(Math.abs(R.demo.position.y + R.feetY) < 1e-9, 'the model is lowered by its feet height, so the soles are at the rig origin');
+  const rd = { on: true, speed: 14, heading: 0, spin: 0, crouch: 0.6, airT: 0 }, pl = { grounded: true, vy: 0 }, mem = {}; let lo = 1e9, hi = -1e9;
+  for (let f = 0; f < 600; f++) { const t = f / 60; poseRider(R, rd, pl, t, 1 / 60, mem, 'wend', { beat: t * 84 / 60, bpm: 84, speed: 0.5, turn: 0, RIDE: { flipTime: 0.42, bailT: 0.6 } });
+    const y = A.p.torso.position.y + A.p.torso.parent.position.y + R.rider.position.y + R.demo.position.y; lo = Math.min(lo, y); hi = Math.max(hi, y); }
+  assert.ok(lo > 0.3 && hi < 1.0, 'the torso stays between 0.3 m and 1 m over the soles through a held crouch (it was driven about 1.5 m down): ' + lo.toFixed(2) + ' to ' + hi.toFixed(2));
+});

@@ -78,6 +78,7 @@ import { showOffer, offerKey, offerGuard } from './view/offer.js';
 import { loadModel, loadPuffTexture, loadBlocks, blocksOn } from './view/models.js';
 import { FEEL } from './data/feel.js';
 import { feelPanel } from './view/feelpanel.js';
+import { RideFx } from './view/ridefx.js';
 import { spawnEnemy } from './sim/enemies.js';
 import { Props } from './view/props.js';
 import { quantise, emptyRecord } from './sim/input.js';
@@ -270,6 +271,7 @@ const host = createBrowserHost(canvas);
 const save = loadSave(host);
 initAudio(save.settings).then(ok => { if (ok) { const warm = () => preload(['RD03', 'RD07', 'RD10', 'RD11', 'RD05', 'RD12', 'SF012', 'SF013', 'SF080', 'SF081', 'SF014', 'SF104', 'RD08', 'RD09', 'SF041', 'SF037', 'SF046', 'SF048', 'SF054', 'SF056', 'SF038', 'SF020', 'DL01', 'DL03', 'DL04', 'DL05', 'DL06', 'DL07', 'DL08', 'DL10', 'DL11', 'DL13', 'DL14', 'SF026', 'SF030', 'SF031', 'SF032', 'SF033', 'SF034', 'SF035', 'SF036', 'CRJ01', 'CRJ02', 'CRJ03', 'CRJ04', 'CRJ05', 'CRJ06', 'CRE01', 'CRE02', 'CRE03', 'CRE04', 'CRE05', 'CRE06', 'CRE07', 'CRE08', 'BK01', 'GR01', 'GR02', 'BK02', ...MOUTH_WARM /* every summoner's mouth, warm with the menus */, ...warmFor(PARKMAT[game.opts.theme] || 'stone'), ...[...audio.takes.keys()].filter(k => /^CR_/.test(k))]);       /* every summon voice too (about 400 KB), so a first cry is never lost */ window.addEventListener('pointerdown', warm, { once: true }); window.addEventListener('keydown', warm, { once: true }); } });       // the sound pack (silent without it)
 const fx = new Fx(scene, save.settings);
+const rideFx = new RideFx(scene, fx, window.THREE);       // the ride's feedback: the landing kind, the crouch charge glow, the slide sprays, the wall and boost pop bursts (view/ridefx.js)
 const juice = new Juice(scene, (x, z) => heightAt(x, z), n => fx.shake(n)); juice.cam = camera;
 const groundLife = new GroundLife(scene); const skyLife = new SkyLife(scene);       // small life on the ground of the open world: tufts, stones, flowers, shards (view only)
 const actors = new Actors(scene, assets, fx); actors.ownCtx = { camera, renderer };
@@ -586,6 +588,7 @@ document.addEventListener('click', e => { if (MODE === 'play' || !audio.ok || !a
 document.addEventListener('focusin', e => { if (MODE !== 'play' && audio.ok && audio.ctx && e.target.matches && e.target.matches('button, .card, [tabindex]')) play('SF100', { gain: -6 }); });
 function onEvent(type, a, b, c, data) {
   soundFor(type, a, b, c, data);
+  rideFx.event(type, a, b, c, data, game.p);
   if (type === 'hurt' && !c) actors.riderShot(b ? 'hit_heavy' : 'hit_light');       // the rider's flinch, once, on the hit itself
   if (actors.rig) { if (type === 'hurt' && !c) actors.rig.overlay('hurt'); else if (type === 'levelup') actors.rig.once('level_up'); else if (type === 'fusionchest') actors.rig.once('fusion'); }      // one-shot poses, played only if the clip exists
   if (type === 'bosscard') { const el = $('bosscard'); if (kit && kit.bossCard()) { /* the kit's boss bar slams the name */ } else if (el) { el.textContent = data; el.classList.add('on'); document.body.classList.add('cardon'); clearTimeout(el._t); el._t = setTimeout(() => { el.classList.remove('on'); document.body.classList.remove('cardon'); }, 2500); } }       // the stage boss's name, in the top third, 2.5 s
@@ -757,7 +760,7 @@ const tg = { x: null, z: 0 };
 function teleGuard() { const p = game.p; if (!p) return; if (tg.x !== null && Math.hypot(p.x - tg.x, p.z - tg.z) > 60) { for (const o of game.fx || []) if (o.on) o.on = false; for (const m of (game.field && game.field.monsters) || []) if (m) { m.x = m.px = p.x; m.z = m.pz = p.z; m.y = m.py = p.y + 2; } } tg.x = p.x; tg.z = p.z; }
 function drainEvents() { game.drainEvents(onEvent); if (audio.ok && audio.ctx) SD.frame(); }       // the director gathers a frame's hits and kills, then plays them as a few weighted sounds
 
-const dbg = $('debug'), showDebug = /[?&]debug/.test(location.search);
+const dbg = $('debug'), showDebug = /[?&]fps=1/.test(location.search);       // the frame rate line: only with ?fps=1 (it used to come with ?debug and lay over the HUD)
 dbg.style.display = showDebug ? 'block' : 'none';
 { const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '0 0 1000 560'); svg.setAttribute('preserveAspectRatio', 'none'); let sd = 7; const rr = () => { sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0; return sd / 4294967296; };
   const add = (tag, at) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); svg.appendChild(e); return e; };
@@ -952,6 +955,7 @@ function frame(now) {
     juice.ledBegin(B.pulse);
     if (MODE === 'play' && game.p) juice.led(game.p.x, heightAt(game.p.x, game.p.z) + 0.08, game.p.z, 1.3, 0x46e0ff); juice.ledEnd(); }       // the beat look: the screen breathes with the beat, and every summon and the card ride a neon ring in their element's colour
   juice.focus = game.p; for (const o of game.fx || []) if (o.on) juice.rec(o); juice.amount = save.settings.reduceMotion ? 0.4 : 1; juice.update(Math.min(0.05, dtReal || 0.016));
+  rideFx.frame(game, Math.min(0.1, dtReal || 0.016));
   fx.update(dtReal, camera);
   props.cam = camera.position; props.update(game);
   syncDoor(); syncSky(); sandDust(); drawTags(); minimap.draw(game, input.yaw); if (mapOpen) minimap.drawFull($('fullmap'), game, input.yaw);

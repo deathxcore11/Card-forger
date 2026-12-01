@@ -20,7 +20,7 @@ export function trickPose(rd) {
     else if (d === 0 || d === 4) P.roll = e * TAU * (d === 4 ? -1 : 1);       // Card Flip / Heel Card: about the long axis
     else if (d === 2 || d === 6) P.pitch = e * TAU * (d === 6 ? -1 : 1);       // Deal Flip / Fan Flip: about the short axis
     else { P.roll = e * TAU * (d < 4 ? 1 : -1); P.yaw = e * Math.PI * (d === 1 || d === 5 ? 1 : -1); }       // the diagonals: a flip with a half spin of the card
-    P.lift = -0.15 * Math.sin(k * Math.PI); P.bodyLift = 0.45 * Math.sin(k * Math.PI); P.crouch = 0.5;
+    P.lift = -0.15 * Math.sin(k * Math.PI); P.bodyLift = 0.22 * Math.sin(k * Math.PI); P.crouch = 0.5;
     set('armL', 'z', 1.9); set('armR', 'z', -1.9); set('legs', 'x', 0.45); return P; }
   // grabs: the card is pulled up to the hand that holds it
   if (rd.grabbing) { const n = rd.grabName; P.lift = 0.35; P.crouch = 0.7;
@@ -39,6 +39,7 @@ export function trickPose(rd) {
   // manual: nose up, leaning back, arms out for balance
   if (rd.manual) { P.pitch = -0.35; P.bodyPitch = -0.25 + Math.max(-1, Math.min(1, rd.bal || 0)) * 0.2; set('armL', 'z', 1.6); set('armR', 'z', -1.6); return P; }
   if (rd.wall) { P.roll = 0.7 * (rd.wall.nx || rd.wall.nz || 1); P.bodyRoll = 0.4; set('armL', 'z', 1.4); return P; }       // a wall ride: the card on its edge against the face
+  if (rd.stumbleT > 0) { const k = 1 - rd.stumbleT / 0.35, s = Math.sin(k * Math.PI); P.bodyPitch = 0.3 * s; P.bodyRoll = 0.2 * Math.sin(k * Math.PI * 3) * (1 - k); P.roll = 0.12 * Math.sin(k * Math.PI * 3) * (1 - k); P.crouch = 0.6 * s; set('armL', 'z', 1.5 * s); set('armR', 'z', -1.5 * s); return P; }       // a sloppy landing: the rider pitches over the nose and catches it, arms out, the card rocking once
   if (rd.crouch > 0) P.crouch = Math.min(1, rd.crouch / 0.35);
   return P;
 }

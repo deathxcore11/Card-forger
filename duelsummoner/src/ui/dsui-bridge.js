@@ -17,6 +17,7 @@ import { duelistOpen } from '../core/court.js';
 import { COURT_STARTERS } from '../data/court.js';
 import { GOD_NAMES, GOD_PRICE } from '../data/court.js';
 import { suitOwned, boardOwned, suitEarned, suitPrice, buySuit, buyBoard, wear, worn, earnedBoards, wardrobeMeta, boardPrice } from '../core/wardrobe.js';
+import { inApp } from '../core/appbridge.js';
 
 const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 const KIT_MAP = { ruins: 'open-desert' }, GAME_MAP = { 'open-desert': 'ruins' };       // the kit calls the first map by its name; every other id is the same
@@ -57,6 +58,7 @@ export function mountKit(env) {
   const clock = () => { const A = env.audio(), mc = env.musicClock(); if (!mc || !A.ctx) return null; return { bpm: mc.bpm, beats: (mc.bar || 0) * 4 + (A.ctx.currentTime - mc.startTime) * mc.bpm / 60 }; };
 
   ui = DSUI.mount(host, { shadow: true, game: true, art, clock, state: {} });
+  if (inApp()) ui.setPad('touch');       // in the app the touch layer is up from the first frame (the app names a pad kind at boot even with no controller); a real pad press puts it away, the next touch brings it back
   DSUI.setSave(ui, 'new');
   const S = ui.state;
 

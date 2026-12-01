@@ -25,3 +25,14 @@ test('DS_BACK answers stay or leave, and never throws into the app', () => {
   installBridge(() => { throw new Error('x'); }); assert.equal(window.DS_BACK(), 'stay');
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'); assert.match(main, /installBridge\(\(\) => systemBack\(false\)\)/);
 });
+
+// 1 Dec, the owner's desk: a USB microphone that shows up as a HID "gamepad" was named as the controller, hid the touch layer and could steer.
+test('a device that is no controller (a microphone or headset shown as a gamepad) is never a pad', async () => {
+  const { realPad } = await import('../src/core/appbridge.js'); const btn = n => Array.from({ length: n }, () => ({ pressed: false, value: 0 }));
+  assert.equal(realPad({ id: 'USB microphone', connected: true, mapping: '', buttons: btn(3), axes: [] }), false);
+  assert.equal(realPad({ id: 'Headset', connected: true, mapping: '', buttons: btn(11), axes: [0, 0] }), false);
+  assert.equal(realPad({ id: 'Xbox', connected: true, mapping: 'standard', buttons: btn(17), axes: [0, 0, 0, 0] }), true);
+  assert.equal(realPad({ id: 'Old pad', connected: true, mapping: '', buttons: btn(12), axes: [0, 0, 0, 0] }), true);
+  const nav = Object.getOwnPropertyDescriptor(globalThis, 'navigator'); Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { userAgent: 'desktop', getGamepads: () => [{ id: 'USB microphone', index: 0, connected: true, mapping: '', buttons: [{ pressed: true, value: 1 }, { pressed: false, value: 0 }], axes: [] }] } });
+  try { assert.equal(allPads().filter(p => p !== bridgePad).length, 0, 'the microphone is not among the pads the game reads, even with its button held'); } finally { if (nav) Object.defineProperty(globalThis, 'navigator', nav); else delete globalThis.navigator; }
+});

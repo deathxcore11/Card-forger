@@ -28,10 +28,13 @@ export function padAxesBridge(lx, ly, rx, ry, lt, rt) {
 // the pads the game reads: the WebView's own, then the bridged one once the app has sent anything
 // the button marks follow the pad's maker, which the app sets as window.DS_PAD.kind ('xbox' | 'ps' | 'nin'); padmap's padFamily reads the id
 const KIND_ID = { xbox: 'Xbox controller via CardStashy (STANDARD GAMEPAD)', ps: 'PlayStation DualSense via CardStashy (STANDARD GAMEPAD)', nin: 'Nintendo Pro Controller via CardStashy (STANDARD GAMEPAD)' };
+// A real controller: the standard mapping, or at least two sticks and a full face of buttons. A USB microphone, a headset or a keyboard that shows up as a
+// "gamepad" with a few buttons and no sticks is not one: it never hides the touch layer, never names itself as the controller and never steers.
+export const realPad = p => !!p && p.connected !== false && (p.buttons || []).length >= 10 && (p.axes || []).length >= 4 && (p.mapping === 'standard' || (p.buttons || []).length >= 12);
 export function allPads() {
   if (typeof window !== 'undefined' && window.DS_PAD && KIND_ID[window.DS_PAD.kind]) bridgePad.id = KIND_ID[window.DS_PAD.kind];
   if (inApp()) return bridgePad.connected ? [bridgePad] : [];       /* inside the app only the bridge counts, so no press is read twice */
-  const own = typeof navigator !== 'undefined' && navigator.getGamepads ? Array.from(navigator.getGamepads() || []) : [];
+  const own = typeof navigator !== 'undefined' && navigator.getGamepads ? Array.from(navigator.getGamepads() || []).filter(realPad) : [];
   return bridgePad.connected ? own.concat([bridgePad]) : own;
 }
 export function installBridge(onBack) {

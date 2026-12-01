@@ -92,7 +92,7 @@ function nextGrid(b, q) { const s = q === '16' ? .25 : q === 'beat' ? 1 : q === 
 function rig(sp, opt) {
   opt = opt || {}; const T = G.THREE; const root = sp.g, kids = root.children.slice();
   const lift = new T.Group(); lift.name = 'lift';
-  const hasCard = !!sp.p.card, cardY = hasCard ? sp.p.card.position.y : 0, feetY = opt.feetY == null ? 2 : opt.feetY;
+  const hasCard = !!sp.p.card, cardY = hasCard ? sp.p.card.position.y : 0, U = opt.unit || 1, feetY = opt.feetY == null ? 2 * U : opt.feetY;       // opt.unit: the model's size of one block (a game model in metres passes its voxel, 0.06); every move is written in blocks
   const board = new T.Group(); board.name = 'board'; board.position.set(0, hasCard ? cardY : 0, 0);
   const rider = new T.Group(); rider.name = 'rider'; rider.position.set(0, hasCard ? feetY : 0, 0);
   const demo = new T.Group(); demo.name = 'demo';
@@ -105,15 +105,15 @@ function rig(sp, opt) {
     if (name === 'card') { k.position.y -= board.position.y; board.add(k); }
     else if (name === 'trail') { lift.add(k); }                    // the trail streams behind the ride, it does not flip with the card
     else if (k.isSprite || k.isMesh) { lift.add(k); }
-    else if (name === 'pet' && k.position.y < feetY + 3 && hasCard) { lift.add(k); }      // a pet that sits on the card rides with the card's bob, not the flips
+    else if (name === 'pet' && k.position.y < feetY + 3 * U && hasCard) { lift.add(k); }      // a pet that sits on the card rides with the card's bob, not the flips
     else if (low.has(name) || !hasCard) { k.position.y -= rider.position.y; rider.add(k); }
     else { k.position.y -= rider.position.y; upper.add(k); }
   }
-  const tor = sp.p.torso, legLen = tor ? Math.max(4, tor.position.y + rider.position.y - feetY) : 12;
+  const tor = sp.p.torso, legLen = tor ? Math.max(4 * U, tor.position.y + rider.position.y - feetY) : 12 * U;
   for (const n in sp.p) if (n !== 'root') { const o = sp.p[n]; parts[n] = { o, p: o.position.clone(), r: o.rotation.clone(), s: o.scale.clone() }; }
   const base = { lift: { o: lift }, board: { o: board }, rider: { o: rider }, upper: { o: upper }, demo: { o: demo }, root: { o: root } };   // root too: some makers' idles add to it every frame
   for (const n in base) { const b = base[n]; b.p = b.o.position.clone(); b.r = b.o.rotation.clone(); b.s = b.o.scale.clone(); parts[n] = b; }
-  const R = { sp, root, lift, board, rider, upper, demo, parts, hasCard, legLen, feetY, anim: opt.anim ? sp.anim : null, names: Object.keys(sp.p).filter(n => n !== 'root'),
+  const R = { sp, root, lift, board, rider, upper, demo, parts, hasCard, legLen, feetY, u: U, anim: opt.anim ? sp.anim : null, names: Object.keys(sp.p).filter(n => n !== 'root'),
     halos: [], fol: {}, vel: { rx: 0, rz: 0, py: 0, px: 0 }, last: null };
   root.traverse(o => { if (o.isSprite) R.halos.push({ o, s: o.scale.x, op: o.material.opacity }); });
   if (opt.noSpin) { R.noSpin = {}; for (const n of opt.noSpin) R.noSpin[n] = 1; }
@@ -129,7 +129,7 @@ function apply(R, ch, dt, ctx) {
   for (const c in ch) {
     const d = c.indexOf('.'), n = c.slice(0, d), ax = c.slice(d + 1), q = R.parts[n]; if (!q) continue; const v = ch[c]; if (!v) continue;
     const A = AXES[ax];
-    if (A) { if (A[0] === 'r') q.o.rotation[A[1]] += v; else q.o.position[A[1]] += v; }
+    if (A) { if (A[0] === 'r') q.o.rotation[A[1]] += v; else q.o.position[A[1]] += v * (R.u || 1); }
     else if (ax === 's') q.o.scale.multiplyScalar(1 + v);
     else if (ax === 'sx') q.o.scale.x *= 1 + v; else if (ax === 'sy') q.o.scale.y *= 1 + v; else if (ax === 'sz') q.o.scale.z *= 1 + v;
   }
@@ -167,12 +167,12 @@ function follow(R, ch, dt, ctx) {
       o.rotation.y += -f * (.18 + .22 * Math.max(0, Math.sin(ph))) * live * calm; o.rotation.z += f * (.08 * Math.sin(ph) - up * .4) * live * calm; }
     const still = R.noSpin && R.noSpin[n];                     // a cast can say a part must not turn on its own (style.noSpin): a fan of doors or a key in a hand would turn edge-on
     if (F.spin && !still) o.rotation.y += F.spin * (ctx.time || 0);
-    if (F.hop) o.position.y += Math.max(0, Math.sin(ph * .5)) * F.hop * 1.6 * calm + Math.max(0, -V.py * .02);
-    if (F.bob) { o.position.y += Math.sin(ph * .5) * F.bob * calm; if (!still) o.rotation.y += .3 * (ctx.time || 0); }
+    if (F.hop) o.position.y += (Math.max(0, Math.sin(ph * .5)) * F.hop * 1.6 * calm + Math.max(0, -V.py * .02)) * (R.u || 1);
+    if (F.bob) { o.position.y += Math.sin(ph * .5) * F.bob * calm * (R.u || 1); if (!still) o.rotation.y += .3 * (ctx.time || 0); }
     if (F.pend) o.rotation.z += F.pend * Math.sin(ph * .5) * calm - V.rz * .02;
-    if (F.drift) { o.position.y += Math.sin(ph * .25) * F.drift * calm; o.position.z += Math.sin(ph * .125 + 1) * F.drift * calm; o.rotation.z += -spd * .2; }
+    if (F.drift) { o.position.y += Math.sin(ph * .25) * F.drift * calm * (R.u || 1); o.position.z += Math.sin(ph * .125 + 1) * F.drift * calm * (R.u || 1); o.rotation.z += -spd * .2; }
     if (F.lagPose) { const L = R.lagBuf || (R.lagBuf = []); L.push([ch['rider.py'] || 0, ch['rider.rx'] || 0, ch['rider.rz'] || 0]); if (L.length > 9) L.shift();
-      const a = L[0]; o.position.y += a[0]; o.rotation.x += a[1]; o.rotation.z += a[2] + .03 * Math.sin(ph + 2); }
+      const a = L[0]; o.position.y += a[0] * (R.u || 1); o.rotation.x += a[1]; o.rotation.z += a[2] + .03 * Math.sin(ph + 2); }
   }
 }
 // glow on the beat: halos swell on the downbeat, at most three swings a second, never a flash (comfort rules), dimmed by fx.dim

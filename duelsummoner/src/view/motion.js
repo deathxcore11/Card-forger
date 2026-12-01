@@ -21,12 +21,15 @@ export function riderParts(rd, p, t, mem, cast, has, ctx) {
 // a model's +z to the way of travel, so the rig's inner group is turned a quarter (STANCE) and the model's +x leads. The outer group keeps the game's own frame,
 // so the trick poses' body pitch and roll mean what they always did.
 export const STANCE = -Math.PI / 2;
-// model: { root (the group whose children are the parts), p (parts by name), idle(t) }. Returns the rig, or null when the runtime or the cast is missing.
+// model: { root (the group whose children are the parts), p (parts by name), idle(t), unit (metres in one block: the model file's voxel, 0.06) }. Every move is written in blocks; unit scales them. Returns the rig, or null when the runtime or the cast is missing.
 export function makeRiderRig(model, cast) {
   if (!hasCast(cast) || !window.DSMotion.rig) return null;
   try {
-    const st = window.DSMotion.CAST[cast].style || {}, R = window.DSMotion.rig({ g: model.root, p: model.p, anim: (p, t) => model.idle(t) }, { anim: true, noSpin: st.noSpin, feetY: model.p.card ? undefined : 0 });
+    const st = window.DSMotion.CAST[cast].style || {}, U = model.unit || 1, R = window.DSMotion.rig({ g: model.root, p: model.p, anim: (p, t) => model.idle(t) }, { anim: true, unit: U, noSpin: st.noSpin, feetY: model.p.card ? (model.p.legs ? model.p.legs.position.y : 2 * U) : 0 });
     R.parts.demo.r.y = STANCE; R.demo.rotation.y = STANCE;
+    // the model's own card and trail: the game draws the rider's board and its trail, so the model's are hidden (two boards otherwise), and the feet are put on the game's board
+    for (const n of ['card', 'trail']) if (model.p[n]) model.p[n].visible = false;
+    if (model.p.card) { R.parts.demo.p.y = -R.feetY; R.demo.position.y = -R.feetY; }
     for (const n in model.p) { const o = model.p[n]; if (o.userData && o.userData.rest) o.userData.rest.pos.copy(o.position); }       // the parts moved under the rig's groups: the model's own idle reads its rest places from here
     return R;
   } catch (e) { return null; }

@@ -3,6 +3,7 @@
 // spin, boost. Nothing here touches the sim, and nothing here draws: there is one touch layer, the kit's (the game's old overlay, src/core/touch.js, is retired).
 //   event(e)   one of the kit's 'touch' events: { k: 'move', x, y } (-1..1, 0 on release), { k: 'look', dx, dy } (pixels), { k: 'btn', id, down }
 //   poll(st)   the kit's live state (DSUI.touchState), read each frame so a release the page never heard (a screen change under a held thumb) still lets go
+import { inApp } from './appbridge.js';
 export const BTN = { ollie: 'jump', flip: 'dash', grab: 'slide', action: 'use', revert: 'revert', special: 'special', boost: 'boost' };
 const DEAD = 0.12;
 export class KitTouch {
@@ -15,6 +16,7 @@ export class KitTouch {
       window.addEventListener('touchstart', () => this._seen(), { passive: true, capture: true });
       window.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') this._seen(); }, true);
       if (typeof matchMedia === 'function' && matchMedia('(pointer:coarse)').matches) this._seen();
+      if (inApp()) this._seen();       // inside the app the screen is a touch screen whatever the pointer query or the app's pad kind says: the thumbs are the input until a real controller button or stick event arrives
     }
   }
   get isTouch() { return !!this.touchDevice; }

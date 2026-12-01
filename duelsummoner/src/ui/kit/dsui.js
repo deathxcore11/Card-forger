@@ -320,7 +320,7 @@ function mount(el, opts) {
   const PB = { 0: 'A', 1: 'B', 2: 'X', 3: 'Y', 4: 'LB', 5: 'RB', 6: 'LT', 7: 'RT', 8: 'VIEW', 9: 'MENU', 12: 'UP', 13: 'DOWN', 14: 'LEFT', 15: 'RIGHT' };
   const held = {}; let rep = { k: null, t: 0 };
   function pollPads(now) { if (ui.role !== 'primary' || !navigator.getGamepads) return; let pads; try { pads = navigator.getGamepads(); } catch (e) { return; }
-    for (const p of pads) { if (!p || !p.connected) continue;
+    for (const p of pads) { if (!p || !p.connected || (p.buttons || []).length < 10 || (p.axes || []).length < 4 || (p.mapping !== 'standard' && p.buttons.length < 12)) continue;       /* a real controller only: a microphone or headset that shows up as a pad is not one */
       const dirs = { UP: p.axes[1] < -.55, DOWN: p.axes[1] > .55, LEFT: p.axes[0] < -.55, RIGHT: p.axes[0] > .55 };
       for (const i in PB) { const b = p.buttons[i], k = PB[i], on = !!(b && b.pressed) || !!dirs[k], id = p.index + ':' + k;
         if (on && !held[id]) { held[id] = now; setPad(padFamily(p.id)); ui.press(k); rep = { k: id, t: now + 380 }; }
