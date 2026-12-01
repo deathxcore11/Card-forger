@@ -6163,7 +6163,10 @@ function pose(rd, p, t, ctx) {
   else if (m.last !== ch0.c && ch0.c.ev) for (const e of ch0.c.ev) if (e[0] <= ch0.t && e[0] < .05) ev.push([e[1], e[2]]);
   m.last = ch0.c; m.lastT = ch0.t;
   for (const s of m.drv.mem.shots) { const u = (b - s.start) / (s.c.len || 1), u0 = s.u == null ? -1 : s.u; if (u >= 0) for (const e of M.events(s.c, u0, Math.min(1, u))) ev.push([e[1], e[2]]); s.u = u; }
-  const out = split(ch); out.ev = ev; out.clip = ch0.c.id; return out;
+  const out = split(ch); out.ev = ev; out.clip = ch0.c.id;
+  // the game keeps its own card and drops body.board, so the rider is lifted only by how far it clears the card in the clip (rider.py minus board.py), never more (the owner, 1 Dec: "on ollie the dude jumps off the board")
+  if (ctx.gameCard !== false && out.body.rider && out.body.rider.py != null) out.body.rider.py = M.cl(out.body.rider.py - ((out.body.board && out.body.board.py) || 0), 0, ctx.flipClear == null ? 2 : ctx.flipClear);       // at most 2 blocks: just room for the card to turn under the feet
+  return out;
 }
 // start a one-shot that is not a ride state (summon_in, taunt, a hit, victory ...). It waits for its own grid line.
 function play(rd, clipId, ctx) { const m = mem(rd, rd.cast || 'wend'); m.drv.shot(clipId, (ctx && ctx.beat) || 0, { now: ctx && ctx.now }); }
