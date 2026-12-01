@@ -742,7 +742,7 @@ function rideJuice(dt) {
   const hard = r.on && p.grounded && (Math.abs(turn) > 1.6 && r.speed > 10 || r.pslide), wantRoll = hard ? Math.max(-0.05, Math.min(0.05, -turn * 0.02)) : 0; rj.roll += (wantRoll - rj.roll) * Math.min(1, dt * 6);
   const down = r.on && p.grounded && r.speed > 18 && p.vy <= 0.01 ? 1 : 0; rj.pull += (down - rj.pull) * Math.min(1, dt * 1.5);
   if (rj.punch > 0) rj.punch = Math.max(0, rj.punch - dt);
-  const pk = rj.punch > 0 ? Math.sin(Math.PI * (1 - rj.punch / 0.12)) * 0.15 : 0;
+  const pk = rj.punch > 0 ? Math.sin(Math.PI * Math.max(0, 1 - rj.punch / 0.12)) * 0.15 : 0;       /* (a punch set longer than 0.12 s waits, it no longer starts with the camera thrown up 13 cm) */
   if (rj.pull > 0.01) { const fx0 = camera.position.x - p.x, fz0 = camera.position.z - p.z, l = Math.hypot(fx0, fz0) || 1; camera.position.x += fx0 / l * 1.6 * rj.pull; camera.position.z += fz0 / l * 1.6 * rj.pull; camera.position.y += 0.5 * rj.pull; }
   camera.position.y -= pk; if (Math.abs(rj.roll) > 1e-4) camera.rotateZ(rj.roll);
   if (hard) { rj.sprayT -= dt; if (rj.sprayT <= 0) { rj.sprayT = 0.04; const bx = p.x - Math.sin(r.heading) * 0.9, bz = p.z - Math.cos(r.heading) * 0.9, side = turn > 0 ? -1 : 1, sx = Math.cos(r.heading) * side, sz = -Math.sin(r.heading) * side; for (let k = 0; k < 3; k++) fx.spark(bx, p.y + 0.15, bz, sx * (4 + Math.random() * 4) - Math.sin(r.heading) * 2, 2 + Math.random() * 3, sz * (4 + Math.random() * 4) - Math.cos(r.heading) * 2, 0xe3bf7e, 0.16, 0.5); } }

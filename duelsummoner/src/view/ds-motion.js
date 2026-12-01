@@ -225,11 +225,13 @@ function driver(id, opt) {
   // base: the looping or sim-driven clip and its t (0..1); sec: seconds, for crossfades
   D.pose = (base, t, sec, ctx) => {
     const M = D.mem, ch = {}; ctx = ctx || {}; const bl = 60 / (ctx.bpm || 90);
-    if (!M.cur || M.cur.c !== base.c) { M.prev = M.cur; M.cur = { c: base.c, t0: sec }; M.xfLen = base.xf == null ? (base.c && base.c.xf) || .12 : base.xf; }
-    if (M.prev && M.prevT != null && sec - M.cur.t0 < M.xfLen) { sample(M.prev.c, M.prevT, ch, 1, ctx); }
-    const w = M.prev && M.xfLen > 0 ? cl((sec - M.cur.t0) / M.xfLen, 0, 1) : 1, k = EASE.s(w);
-    if (base.c) { if (k < 1) { const tmp = sample(base.c, t, {}, 1, ctx); for (const c in tmp) ch[c] = lerp(ch[c] || 0, tmp[c], k); for (const c in ch) if (!(c in tmp)) ch[c] *= 1 - k; } else sample(base.c, t, ch, 1, ctx); }
-    M.prevT = t; if (w >= 1) M.prev = null;
+    // a change of move blends from the pose actually shown last frame (not from the old move resampled), so a change in the middle of another blend never jumps
+    if (!M.cur || M.cur.c !== base.c) { M.from = M.out ? Object.assign({}, M.out) : null; M.cur = { c: base.c, t0: sec }; M.xfLen = base.xf == null ? (base.c && base.c.xf) || .12 : base.xf; }
+    const w = M.from && M.xfLen > 0 ? cl((sec - M.cur.t0) / M.xfLen, 0, 1) : 1, k = EASE.s(w);
+    if (base.c) sample(base.c, t, ch, 1, ctx);
+    if (k < 1) { for (const c in ch) if (c.indexOf('demo.')) ch[c] = lerp(c in M.from ? M.from[c] : 0, ch[c], k); for (const c in M.from) if (!(c in ch) && c.indexOf('demo.')) ch[c] = M.from[c] * (1 - k); }
+    else M.from = null;
+    M.out = Object.assign({}, ch);
     const b = ctx.beat || 0;
     M.shots = M.shots.filter(s => { const L = s.c.len || 1, u = (b - s.start) / L; if (u > 1) { return false; } if (u < 0) return true;
       const inW = Math.min(1, u / Math.max(.02, (s.c.fi == null ? .12 : s.c.fi))), outW = Math.min(1, (1 - u) / Math.max(.02, (s.c.fo == null ? .15 : s.c.fo))), ww = s.w * EASE.s(Math.min(inW, outW));
@@ -5958,7 +5960,7 @@ function summonSet(parts, F, info) {
   const pl = plan(parts), fly = pl === 'fly' || pl === 'swim', a = F.amp, r = F.rate, C = {};
   const bob = fly ? 2.2 + F.lift : 1;
   const breathe = { 'rider.py': { k: [[0, fly ? 4 + F.lift : 0]], o: [[-bob * a, 4, 0, 2]] }, 'rider.sy': osc(.035 * a, 4, .05, 2), 'rider.rz': osc(.03 * a, 1, .2) };
-  const headL = each(parts, 'head', () => ({ rx: osc(-.08 * a, 4, .12, 2), ry: { k: [[0, 0]], o: [[.25 * a, 1, 0], [F.jit * 2, 16, 0]] } }));
+  const headL = each(parts, 'head', () => ({ rx: osc(-.08 * a, 4, .12, 2), ry: { k: [[0, 0]], o: [[.25 * a, 1, 0]] } }));       // no fast jitter on the head (the owner, 1 Dec: "a shaky head looks odd"); an element's snap is in its body moves, not a shiver
   const tailL = each(parts, 'tail', (n, s) => ({ ry: osc(.35 * a, 2, s * .25 + .1), rx: osc(.1, 4, .2) }));
   const wingL = each(parts, 'wing', (n, s) => ({ rz: osc(s * .28 * a, Math.round(8 * r), 0) }));
   const finL = each(parts, 'fin', (n, s) => ({ rz: osc(s * .3 * a, 4, 0) }));
@@ -6124,13 +6126,13 @@ function choose(id, rd, p, t, ctx) {
   if (rd.bailT > 0) return { c: c('bail'), t: M.cl(1 - rd.bailT / bailT, 0, 1), xf: .05 };
   if (rd.specialName) { const C = M.CAST[id], sig = C && C.clips && C.clips.signature, own = sig && M.clip(id, 'signature');
     const k = own && (own.name || '').indexOf(rd.specialName) === 0 ? 'signature' : SPECIAL[rd.specialName] || 'signature', cl = c(k);
-    if (cl) return { c: cl, t: M.cl((rd.specialT || 0) / (cl.len * bl), 0, 1), xf: .06 }; }
+    if (cl) return { c: cl, t: M.cl(1 - (rd.specialT || 0) / (RIDE.specialT || .9), 0, 1), xf: .06 }; }       // the sim counts specialT down from 0.9 s
   if (rd.grind && rd.grind.name) { const k = GRIND[rd.grind.name] || 'grind_5050'; return Object.assign(loopT(k), { xf: .08, bal: rd.bal }); }
   if (rd.wall) return Object.assign(loopT('wall_ride'), { xf: .1 });
   if (!p.grounded) {
     if (rd.flipName && FLIP[rd.flipName]) return { c: c(FLIP[rd.flipName]), t: M.cl(rd.flipK == null ? 0 : rd.flipK, 0, 1), xf: .04 };
     if (rd.grabbing && GRAB[rd.grabName]) { const cl = c(GRAB[rd.grabName]); return { c: cl, t: M.heldT(cl, rd.grabT || 0, true, null, bl), xf: .06 }; }
-    if (rd.revertT > 0) return { c: c('revert'), t: M.cl(1 - rd.revertT / .3, 0, 1), xf: .05 };
+    if (rd.revertT > 0) return { c: c('revert'), t: M.cl(1 - rd.revertT / (RIDE.revertWin || .28), 0, 1), xf: .05 };
     if ((rd.airT || 0) < .22 && p.vy > 0) return { c: c('ollie'), t: M.cl((rd.airT || 0) / .22, 0, 1) * .6 + .2, xf: .04 };
     if (ctx.slam) return { c: c('slam_drop'), t: M.cl((rd.airT || 0) % 1, 0, 1), xf: .04 };
     return Object.assign(loopT('air'), { xf: .1 });
@@ -6150,9 +6152,10 @@ function choose(id, rd, p, t, ctx) {
 function mem(rd, id) { const m = rd.motion || (rd.motion = {}); if (!m.drv || m.id !== id) { m.drv = M.driver(id); m.id = id; m.last = null; m.lastT = 0; } return m; }
 function pose(rd, p, t, ctx) {
   ctx = ctx || {}; const id = rd.cast || 'wend', m = mem(rd, id), b = ctx.beat || 0;
-  if (m.wasAir && p.grounded) { m.landB = b; m.landHeavy = (rd.lastLandVy || 0) < -(ctx.heavyVy || 60); }
+  if (m.wasAir && p.grounded) { m.landB = b; m.landHeavy = (rd.lastLandVy || 0) < -(ctx.heavyVy || 16); }       // m/s: an ollie lands at about -10, a big drop at -20 or more
   m.wasAir = !p.grounded;
   const ch0 = choose(id, rd, p, t, ctx); if (!ch0.c) ch0.c = M.clip(id, 'idle');
+  ch0.xf = Math.max(ch0.xf || 0, ctx.xfMin == null ? .09 : ctx.xfMin);       // every change of move blends over at least 90 ms from the pose last shown (the owner, 1 Dec: "make it smooth between actions")
   const sctx = { beat: b, bpm: ctx.bpm || 90, reduce: !!ctx.reduce, amp: ctx.mood === 'm' ? 1.12 : ctx.mood === 'n' ? .85 : 1, bal: ch0.bal == null ? 0 : ch0.bal };
   const ch = m.drv.pose(ch0, ch0.t, t, sctx);
   // events crossed this frame on the main clip, and on the one-shots the driver is playing

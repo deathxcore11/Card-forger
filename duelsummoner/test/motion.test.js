@@ -40,11 +40,15 @@ test('the rider cruising: twenty seconds of frames never wind a part round, and 
   const A2 = wendModel(), R2 = makeRiderRig(A2, 'wend'), mem2 = {}; for (let f = 1140; f < 1200; f++) { const t = f / 60; poseRider(R2, rd, pl, t, 1 / 60, mem2, 'wend', { beat: t * bpm / 60, bpm, turn: Math.sin(t) * 0.5, speed: 9, RIDE: { flipTime: 0.42, bailT: 0.6 } }); }
   for (const n of ['armL', 'armR', 'head']) for (const ax of ['x', 'y', 'z']) assert.ok(Math.abs(A.p[n].rotation[ax] - A2.p[n].rotation[ax]) < 0.12, n + '.' + ax + ' after 20 s matches a rig that started a second ago');
 });
-test('in a trick the cast is silent: every part is back at rest for the trick pose to own', () => {
-  withRuntime(); const A = wendModel(), R = makeRiderRig(A, 'wend'), mem = {}, pl = { grounded: true, vy: 0 };
-  for (let f = 0; f < 120; f++) poseRider(R, { on: true, speed: 9 }, pl, f / 60, 1 / 60, mem, 'wend', { beat: f / 60 * 1.4, bpm: 84 });
-  assert.equal(poseRider(R, { on: true, speed: 9, flipName: 'Kickflip', flipT: 0.3, flipK: 0.3 }, { grounded: false, vy: 3 }, 2, 1 / 60, mem, 'wend', { beat: 2.8, bpm: 84 }), 'rest');
-  for (const n of ['armL', 'armR', 'head', 'torso', 'legs']) for (const ax of ['x', 'y', 'z']) assert.equal(A.p[n].rotation[ax], 0, n + '.' + ax + ' is at rest');
+// 1 Dec, the owner on the gym: "kinda janky ... make it smooth between actions": a trick cut from the cast's pose to the game's own trick pose in one frame.
+// Now the cast poses the rider in every ride state and the runtime blends each change of move from the pose last shown.
+test('a trick is the cast\'s too, and the change into it is blended: no part turns more than 0.6 rad in one frame of a flip started from a cruise', () => {
+  withRuntime(); const A = wendModel(), R = makeRiderRig(A, 'wend'), mem = {}, pl = { grounded: true, vy: 0 }, ctx = f => ({ beat: f / 60 * 1.4, bpm: 84, speed: 0.4, RIDE: { flipTime: 0.42, bailT: 0.6 } });
+  for (let f = 0; f < 120; f++) poseRider(R, { on: true, speed: 9 }, pl, f / 60, 1 / 60, mem, 'wend', ctx(f));
+  const names = ['armL', 'armR', 'head', 'torso', 'legs'], snap = () => names.map(n => [A.p[n].rotation.x, A.p[n].rotation.y, A.p[n].rotation.z]); let last = snap(), worst = 0, moved = 0;
+  for (let f = 120; f < 146; f++) { const k = (f - 120) / 60; assert.equal(poseRider(R, { on: true, speed: 9, flipName: 'Card Flip', flipDir: 0, flipT: Math.max(0.001, 0.42 - k), airT: k }, { grounded: false, vy: 3 }, f / 60, 1 / 60, mem, 'wend', ctx(f)), 'cast', 'the cast poses the trick');
+    const now = snap(); now.forEach((r, i) => r.forEach((v, a) => { const d = Math.abs(v - last[i][a]); worst = Math.max(worst, d); moved = Math.max(moved, Math.abs(v)); })); last = now; }
+  assert.ok(moved > 0.2, 'the flip has a pose of its own (' + moved.toFixed(2) + ' rad)'); assert.ok(worst < 0.6, 'the largest turn of a part in one frame is ' + worst.toFixed(2) + ' rad');
   A.p.armL.rotation.z = 2; A.p.armL.position.y += 3; restParts(A.p); assert.equal(A.p.armL.rotation.z, 0); assert.equal(A.p.armL.position.y, A.p.armL.userData.rest.pos.y);
 });
 
