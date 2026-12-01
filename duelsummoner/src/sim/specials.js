@@ -17,6 +17,7 @@ import { isDashing } from './player.js';
 import { spawnEnemy, spotNear } from './enemies.js';
 import { updateGod, godDeath } from './court-fight.js';
 import { updateSecret, secretDeath } from './secret.js';
+import { updateDuel, duelDeath } from './duel.js';
 
 const sv = { x: 0, z: 0, d: 0, direct: true }, spot = { x: 0, y: 0, z: 0 };
 const DEG = Math.PI / 180;
@@ -79,6 +80,7 @@ export function damageSpecial(g, sp, dmg, fromX, fromZ, o) {
   let crit = 0;
   if (!o.noCrit && g.rc() < FIELD_RULES.critChance + g.mods.crit) { d *= Math.min(K.critCap, K.critBase + g.mods.critDmg); crit = 1; }
   if (sp.kind === 'idol' && sp.guard && sp.twin && sp.twin.alive && !sp.twin.dead) { d *= SPECIALS.idol.guardTake; g.event('block', { x: sp.x, y: sp.y + 1.5, z: sp.z }); }       // the guarding twin turns most of a hit: strike the one that attacks
+  if (sp.guardK !== undefined) d *= sp.guardK;       // a duelist takes a quarter less for each of its living summons (sim/duel.js, Guard)
   if (sp.sealK !== undefined) d *= sp.sealK;       // a sealed boss in the sky arena takes a tenth (sim/sky.js, BOSS-05)
   g.logDealt(d); g.emit('hit', d, sp.x, sp.z, crit | ((o.elem || 0) << 1));
   if (el & ELEMENTS.fire.bit) { sp.burn = ELEMENTS.fire.burn.dur + g.mods.burnDur; sp.burnDps = ELEMENTS.fire.burn.dps + g.mods.burnDps; }
@@ -99,6 +101,7 @@ function dropChest(g, x, y, z, sp) {
 function onDeath(g, sp) {
   if (sp.kind === 'god' || sp.kind === 'godling') { godDeath(g, sp); return; }
   if (sp.kind === 'secret') { secretDeath(g, sp); return; }
+  if (sp.kind === 'duelist' || sp.kind === 'dsummon') { duelDeath(g, sp); return; }
   if (sp.kind === 'warden') { sp.alive = false; credit(g, sp); if (!sp.role || sp.id === 'warden') g.wardenKilled = true; g.elitesKilled++; dropChest(g, sp.x, sp.y, sp.z, sp); g.event('banner', sp.role ? sp.name + ' falls.' : 'The Sealed Warden falls.'); if (sp.role === 'bossB') g.bDown = true; }
   else if (sp.kind === 'idol') {
     const tw = sp.twin;
@@ -179,6 +182,7 @@ export function updateSpecials(g, dt) {
     } else if (sp.kind === 'pharaoh') updatePharaoh(g, sp, dt, dx, dz, d);
     else if (sp.kind === 'god' || sp.kind === 'godling') updateGod(g, sp, dt);
     else if (sp.kind === 'secret') updateSecret(g, sp, dt);
+    else if (sp.kind === 'duelist' || sp.kind === 'dsummon') updateDuel(g, sp, dt);
   }
   // sand closes in during the last phase
   if (g.boss.state === 'active' && g.boss.phase === 3) {

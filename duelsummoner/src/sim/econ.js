@@ -26,7 +26,7 @@ export function bossGold(g, sky) { g.bossGold = (g.bossGold || 0) + Math.round((
 // the tally: picked up, the wage, the fountains, a secret's gold; nothing inside the first minute
 export function runGold(g) {
   if ((g.t || 0) < ECON.firstMinute) return 0;
-  return (g.coinsGained | 0) + ECON.wage * Math.floor(g.t / 60) + (g.bossGold | 0) + (g.secretGold | 0);
+  return (g.coinsGained | 0) + ECON.wage * Math.floor(g.t / 60) + (g.bossGold | 0) + (g.secretGold | 0) + (g.duelGold | 0);       // duelGold: the first win over a duelist (sim/duel.js)
 }
 // the most a run can pay, from the same numbers: every share of each act the mode plays, its bosses (and the sky boss on
 // Hard), the wage for the mode's minutes, top Stakes and the gold bonuses at their ceiling
