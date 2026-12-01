@@ -6,6 +6,7 @@ import { BOARDS } from '../data/boards.js';
 import { litSeals } from '../sim/ride.js';
 import { KIND_LIST, BOSS_COLORS as BC } from '../data/enemies.js';
 import { MONSTERS, FUSIONS, formOf } from '../data/cards.js';
+import { detailLevel } from './grass.js';
 import { MAP } from '../data/map.js';
 import { SCALE, summonSize } from '../data/scale.js';
 import { DuelistRig } from './rig.js';
@@ -338,7 +339,7 @@ export class Actors {
     let modelled = true;
     if (!summonReady(id)) { const e = new T.Group(); e.userData.pending = true; e.userData.formIdx = form; e.userData.size = size; this.scene.add(e); return e; }       // its body is still on the way (a few frames): nothing is drawn rather than a stand-in
     let bk = blkSummon(id, form);
-    { const F = FUSIONS[id]; if (F && F.from) { const P = F.from.map(p => { if (FUSIONS[p]) { const q = BLOCKS['fx_' + p]; return q && q.rtId; } const k9 = bodyOf(p); return k9 && BLOCKS[k9] ? k9 : null; }); if (P[0] && P[1]) { const k = 'fx_' + id, M = BLOCKS[k] || fusedBody(P[0], P[1], 7); if (M) { BLOCKS[k] = M; bk = k; } } } }       // a Fusion: one fused body of its two parents' full forms (the lab's v7 body rule)
+    { const F = FUSIONS[id]; if (F && F.from && !F.elder) { const P = F.from.map(p => { if (FUSIONS[p]) { const q = BLOCKS['fx_' + p]; return q && q.rtId; } const k9 = bodyOf(p); return k9 && BLOCKS[k9] ? k9 : null; }); if (P[0] && P[1]) { const k = 'fx_' + id, M = BLOCKS[k] || fusedBody(P[0], P[1], 7); if (M) { BLOCKS[k] = M; bk = k; } } } }       // a Fusion: one fused body of its two parents' full forms (the lab's v7 body rule)
     if (bk) { g = this._blk(bk, size, 'max', true); if (id === 'ember-wyvern' || id === 'twinflare-tyrant' || id === 'sigil-familiar') g.userData.fly = true; if (id === 'cinder-hatchling' || id === 'rune-apprentice') g.userData.walk = true; }       // the block look: the summon in its own form
     else if (id === 'ember-wyvern' && form === 0 && A.wyvernPrep) { const cr = makeCreature(A.wyvernPrep, size); cr.root.rotation.y = Math.PI; g = cr.group; g.userData.crit = cr; modelled = true; }          // rigged and animated: wings beat, tail sways
     else if (id === 'ember-wyvern' && A.wyvern) { g = modelGroup(A.wyvern, size, 'max'); g.userData.fly = true; }
@@ -347,6 +348,8 @@ export class Actors {
     else if (id === 'rune-apprentice') { g = A.apprentice ? modelGroup(A.apprentice, size, 'y') : PLACEHOLDER[id](); modelled = !!A.apprentice; g.userData.walk = true; this._attachStaff(g, !!A.apprentice, size); }
     else if (!PLACEHOLDER[id]) { const e = new T.Group(); e.userData.pending = true; e.userData.formIdx = form; e.userData.size = size; this.scene.add(e); return e; }       // no body yet (a Fusion whose parents are still loading): wait, never throw
     else { modelled = false; g = PLACEHOLDER[id](); if (id === 'ember-wyvern' || id === 'twinflare-tyrant') g.userData.fly = true; if (id === 'cinder-hatchling') g.userData.walk = true; }
+    { const F = FUSIONS[id], dl = detailLevel(); if (F && !F.elder && F.rank && g.userData.blk && dl !== 'low') { const dk = 'rd-' + ((F.elements || [])[0] || 'light') + '-' + (dl === 'medium' ? Math.min(F.rank, 3) : F.rank);       // FUS-09 rank dress, in the element of its first layer: none on low detail, and medium caps an Epic at the Super kit (an Epic kit is about 1,700 quads)
+      if (BLOCKS[dk]) { const bb = new T.Box3().setFromObject(g), dr = this._blk(dk, Math.max(0.5, bb.max.y - bb.min.y), 'y'); if (dr) { dr.position.y = bb.min.y; g.add(dr); g.userData.dress = dk; } } } }
     g.userData.formIdx = form; g.userData.size = size; g.scale.setScalar(modelled ? 1 : size / 1.4);      // placeholder shapes are about 1.4 m tall at scale 1
     this.scene.add(g); return g;
   }
