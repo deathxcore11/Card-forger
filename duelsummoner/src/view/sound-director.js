@@ -67,7 +67,7 @@ export const NOTE_BASE = { NT_BELL: 72, NT_GLOCK: 79, NT_HARP: 67, NT_CHOIR: 60,
 // the Epic boards' landing shimmers (CALL-38: one quiet shimmer on Epics): EP_<character>_<k>, every pitched part an octave of C6, so it tunes to any chord tone
 export const EPIC_BASE = 84;
 export const MOUTH_BASE = 48, MOUTH_PRE = 0.03;       // the menu mouths MO_<ID>_SHUT / _OPEN: rendered on C3 with only C and G ringing, the hit 30 ms into the file
-export const MOUTHS = ["brann", "pell", "nemesh", "wend", "sorrel", "kael", "ashmaw", "ilse", "rook", "hush", "juno", "straw", "tether", "mira", "hale", "thrum", "tessa", "quill", "mossmere", "oren", "saba", "matins", "vesh", "corvin", "gloam"];
+export const MOUTHS = ["brann", "pell", "nemesh", "wend", "sorrel", "kael", "ashmaw", "ilse", "rook", "hush", "juno", "straw", "tether", "mira", "hale", "thrum", "tessa", "quill", "mossmere", "oren", "saba", "matins", "vesh", "corvin", "gloam", "senna", "doorwright", "lookingsky", "tallyman", "choir", "kinginyellow"];       // the 25 duelists, then Senna and the five Court gods (1 Dec): the four gods' files ring on C alone, the King's and Senna's on C and G
 export const MOUTH_WARM = MOUTHS.flatMap(d => ['SHUT', 'OPEN'].map(p => 'MO_' + d.toUpperCase() + '_' + p));       // preload with the menus
 export const mouthCode = (arg, part) => { const m = /^(?:mouth-)?([a-z]+)(?:-(?:m|e|n|in|drop))*$/.exec(String(arg || '').toLowerCase()); return m && MOUTHS.includes(m[1]) ? 'MO_' + m[1].toUpperCase() + '_' + part : null; };
 export const COURT = ['doorwright', 'lookingsky', 'tallyman', 'choir', 'kinginyellow'];       // every board of a Court god is Epic
@@ -426,8 +426,129 @@ export function createDirector(o) {
       if (T2 - S.epicT >= bar * 0.98) { const H = harm(T2), q = [H.P[0], H.P[2], H.P[1]].find(p => !H.rub(p)); if (q != null) { RS.taken.push(T2); S.epicT = T2; const m = near(q + 72, EPIC_BASE), X = { pri: 5, wet: ROOMS[S.map].send + 0.2 }, ec = EPIC_ECHO[S.epic]; note(S.epic, m, T2, -16, X); if (ec) note(S.epic, m, T2 + ec[0] * bar / 4, -16 + ec[1], { ...X, wet: X.wet + 0.15 }); } }
     }
   }
+  // ---- the Court, the sky arena (the Fifth Seat and the Last Hand), the desert's secret bosses and its codex enemies (1 Dec; events agreed with the game thread).
+  // Every pitched note is a chord tone of the band at its own time, on the band's grid. A Court god never sounds the key's fifth degree (the Court keeps it for
+  // the King, bible inbox 20261130-0220-sound-senna-court); the King sounds it alone. Danger tells play at once and in place; rewards wait for the grid.
+  const GOD = {       // each god's figure: fig in chord tones (0 root, 1 third, 2 the chord's fifth, 3 the octave), 'up' the key step over the root, 'five' the key's fifth; st its step in 16ths
+    doorwright: { v: 'NT_BRASS', R: 48, fig: [0, 0, 'up', 0], st: 2, g: -5 },       // the knocker: 1, 1, the creak a step up, 1 (a tuba)
+    lookingsky: { v: 'NT_GLOCK', R: 76, fig: [0, 1, 3, 4], st: 4, g: -9 },       // the eye opening in wide leaps up, then nothing
+    tallyman: { v: 'NT_KALIMBA', R: 72, fig: [0, 0, 0, 0], st: 2, g: -8, tick: 1 },       // four even strokes, the fifth's place a rest
+    choir: { v: 'NT_CHOIR', R: 50, fig: [0, 0, 0, 0], st: 4, g: -7 },       // four root tolls, the fifth slot silent
+    kinginyellow: { v: 'NT_BRASS', R: 43, fig: ['five'], st: 0, g: -4 },       // nearly nothing: one tone, his fifth
+  };
+  const godOf = s => { const m = /(doorwright|lookingsky|tallyman|choir|kinginyellow)/.exec(lc(s)); return m ? m[1] : null; };
+  const kfifth = T => { const K = keyAt(T); return K && K.scale ? (K.root + 7) % 12 : null; };
+  const ctone = (i, R, T) => { const Y = chord(T).ext; return near(Y[0], R) + (Y[i % 3] - Y[0]) + 12 * Math.floor(i / 3); };       // chord tone i of the chord at T, from R up
+  // a Court note: a chord tone that is never the key's fifth (it moves on to the next chord tone), the King's 'five' the key's fifth itself
+  function courtNote(d, R, T, god) {
+    const K = keyAt(T), kf = kfifth(T);
+    if (d === 'five') return K && K.scale ? near(K.root + 7, R) : ctone(2, R, T);
+    if (d === 'up') { const H = harm(T); return above(courtNote(0, R, T, god), q => H.safe(q) && (god === 'kinginyellow' || q !== kf)); }       // the creak: the next note up that sits safely on the chord, never the fifth
+    let m = ctone(d, R, T); if (god !== 'kinginyellow' && pcOf(m) === kf) m = ctone(d + 1, R, T);
+    return m;
+  }
+  function godFigure(god, t0, P = null, g = 0, n = 99) {       // the god's own figure from t0 (a grid point), each note on its own chord
+    const F = GOD[god]; if (!F) return false; const st = (grid(4, t0 - 0.011).step) * (F.st || 4);
+    F.fig.slice(0, n).forEach((d, i) => { let T = t0 + i * st, m;
+      if (d === 'five') { const b = grid(1, T - 0.011).step; let k = 0; while (k < 8 && kfifth(T + k * b) != null && !harm(T + k * b).safe(kfifth(T + k * b))) k++; if (k < 8) { T += k * b; m = courtNote('five', F.R, T, god); } else m = courtNote(0, F.R, T, 'court'); }       // the King's fifth waits (up to 8 beats) for a beat whose chord holds it safely
+      else m = courtNote(d, F.R, T, god); note(F.v, m, T, F.g + g + (P ? P.gain : 0), { pan: P ? P.pan : 0, bus: 'sfx', hush: 0 });
+      if (F.tick) play('NT_TICK', { at: T, gain: -14 + g, bus: 'sfx', pan: P ? P.pan : 0 }); });
+    return true;
+  }
+  const lowRoot = (T, R = 45) => near(chord(T).ext[0], R);
+  function barAt(t) {       // the next bar line after t of the band that will be sounding then (a planned set counts from its own first downbeat), and that band's beat
+    const c = clockAt(t); if (!c) return { tb: t + 0.1, beat: 0.6 }; let tb = nextBar(t, c.startTime, c.bpm, c.rate);
+    const c2 = clockAt(tb); if (c2 && c2 !== c && c2.startTime >= t && c2.startTime < tb) tb = c2.startTime; const cb = clockAt(tb) || c;
+    return { tb, beat: 60 / cb.bpm / (cb.rate || 1) };
+  }
+  // the desert's codex enemies: foe(x, z, kind id 7..22, what). tell and act by kind; the rest by what (data/enemies.js DESERT_KINDS)
+  const FOE = { 7: ['NE01a', 'NE01b'], 8: ['SF057', 'SF044'], 9: ['NE02a', 'NE02b'], 10: ['NE03a', 'NE03b'], 11: [null, 'SF045'], 12: ['NE04a', 'NE04b'], 13: ['SF059', 'SF036'],
+    14: ['NE05a', 'NE05b'], 15: ['NE06a', 'NE06b'], 16: ['NE07a', 'NE07b'], 17: ['NE08a', 'NE08b'], 18: ['NE09a', 'NE09b'], 19: ['SF058', 'SF058'], 20: ['NE10a', 'NE10b'], 21: ['NE11a', 'NE11b'], 22: ['SF054', 'SF054'] };
+  const CRE = ['CRE01', 'CRE03', 'CRE02', 'CRE04', 'CRE05', 'CRE06', 'CRE07', 'CRE08'];       // by element bit index: fire, lightning, ice, poison, wind, earth, light, dark
+  function foe(x, z, kind, what) {
+    const k = kind | 0, w = lc(what), F = FOE[k]; if (!F) return true;
+    const t = now(), P = place(x, z, 0); if (P.gain < -26) return true;       // far off: the swarm's tells are for what can reach you
+    const wk = w.split(':')[0], must = wk === 'net' || wk === 'hold' || wk === 'hop3', calm = wk === 'act' || wk === 'pulse' || wk === 'under';       // what has caught the rider, and the hop to dodge, always sound
+    if (!must) { const wn = calm ? 'foeCalm' : 'foeWin'; S[wn] = (S[wn] || []).filter(v => t - v < 0.3); if (S[wn].length >= 3) return true;       // a crowd reads as the nearest few, never a wall (tells and the fight counted apart)
+      if (!gap('foe' + k + w, w === 'pulse' ? 2 : 0.25)) return true; S[wn].push(t); }
+    const tell = { danger: 1, pri: 88, bus: 'danger' }, fight = { at: lock(t, fightW()) };
+    switch (wk) {
+      case 'tell': if (F[0]) at(F[0], { ...P, gain: P.gain - 2 }, tell); return true;
+      case 'act': at(F[1], { ...P, gain: P.gain - 3 }, fight); return true;
+      case 'hop1': case 'hop2': case 'hop3': { const h = +w[3]; at('CRJ01', { ...P, gain: P.gain - 6 + h }, { ...tell, rate: 0.55 + 0.08 * h }); if (h === 3) at('SF046', { ...P, gain: P.gain - 8 }, { ...tell, rate: 1.3 }); return true; }       // the Stone Beast counts its hops, a growl each, higher and louder; the third is the one to dodge
+      case 'pulse': if (F[0]) at(F[0], { ...P, gain: P.gain - 14 }, { at: lock(t, fightW()) }); return true;       // the Censer's smoke heals: a quiet breath, at most every 2 s
+      case 'glow': { const b = cl(+w.split(':')[1] | 0, 0, 7); at('NE07a', { ...P, gain: P.gain - 6 }, { at: grid(4).t0 }); at(CRE[b], { ...P, gain: P.gain - 10 }, { at: grid(4).t0 }); return true; }       // the Totem glows its element: its hum with that element's colour
+      case 'flash': at('NE09a', { ...P, gain: P.gain - 4 }, tell); return true;
+      case 'turn': at('NE09b', { ...P, gain: P.gain - 3 }, fight); at('NW04', { ...P, gain: P.gain - 8 }, fight); return true;       // a shot turned back: the mirror's ring and a beam reflect
+      case 'lift': at('SF033', { ...P, gain: P.gain - 6 }, { rate: 1.2, ...fight }); at('NE08b', { ...P, gain: P.gain - 6 }, fight); return true;       // Gust lifts the Shield Husk off its feet
+      case 'crack': at('NE11a', { ...P, gain: P.gain - 4 }, tell); return true;
+      case 'under': at('NE10a', { ...P, gain: P.gain - 8 }, { at: lock(t, fightW()) }); return true;       // it sinks: the ripple's hiss, quiet (safe in the sand)
+      case 'up': at('NE10b', { ...P, gain: P.gain - 2 }, tell); at('WP04', { ...P, gain: P.gain - 9 }, tell); return true;       // it surfaces: the moment to hit it
+      case 'out': at('CH01', { ...P, gain: P.gain - 4 }, tell); at('SF054', { ...P, gain: P.gain - 1 }, { ...tell, rate: 0.8 }); return true;       // the chest rattles and comes out
+      case 'bite': at('SF054', { ...P, gain: P.gain + 1 }, { ...tell, rate: 0.7 }); return true;
+      case 'net': play('NW05', { gain: -2, pri: 92, bus: 'danger' }); return true;       // the net reaches the rider: on the rider, at once
+      case 'hold': play('SF051', { gain: -4, rate: 0.7, pri: 92, bus: 'danger' }); play('SF059', { gain: -8, rate: 0.85, pri: 90, bus: 'danger' }); return true;       // the Abyss Hand closes on the rider
+    }
+    return true;
+  }
+  function worldEvent(type, a, b, c, data) {
+    const t = now();
+    switch (type) {
+      // the Court: courtgate (x, z, 0, god) the flat mouth forms; gatefight (9, 0, 0, god) and godmeet (0, x, z, god) the god rises; bossphase (act) its next act;
+      // godcall (i, x, z, summon id) a God summon dealt; gatedown (9) with a god on the field: it falls
+      case 'courtgate': { const god = godOf(data) || S.godPending; if (god) S.godPending = god; const code = god ? 'MO_' + god.toUpperCase() + '_SHUT' : null, P = reach(a, b, -2);
+        if (code && has(code)) mouth(code, t, { bus: 'sfx', gain: P.gain - 2, pan: P.pan, lp: P.lp, wet: P.wet + 0.15 }); else if (god) godFigure(god, grid(1, t + 0.05).t0, P, -4, 1); else ui('mouth-shut', 'court'); return true; }       // the flat mouth forms where the boss fell: its lips meet, heard from far off (a pack without the god's file: the first note of its figure, never the shared sound, which may land on the fifth). The god is remembered for its meeting, never as a god on the field
+      case 'gatefight': { const god = godOf(data); if (!god) { S.god = null; S.godAct = 0; return false; } S.god = god; S.godAct = 1; S.godPending = null; play('SF064', { gain: -2, danger: 1, pri: 90 }); return true; }       // the god's fight: the gate wakes (the Arbiter's bell story is the desert's own boss only)
+      case 'godmeet': { const god = godOf(data) || S.godPending || S.god; if (!god) return false; S.god = god; S.godAct = S.godAct || 1; S.godPending = null; const code = 'MO_' + god.toUpperCase() + '_OPEN', P = place(b, c, 0);
+        if (has(code)) mouth(code, t, { bus: 'sfx', gain: P.gain, pan: P.pan, wet: P.wet + 0.15, duck: 4 }); else play('SF065', { gain: P.gain - 4, pan: P.pan, wet: P.wet + 0.15 });       // (no file: the gate's stone opening, unpitched)
+        const G = grid(1, t + 0.25); godFigure(god, G.t0, P, -2); return true; }       // the god's own mouth opens, then its figure on the next beat
+      case 'bossphase': { if (!S.god) return false; const god = S.god, act = cl(a | 0, 2, 5); S.godAct = act; const { tb, beat } = barAt(t + 0.05), gk = god === 'kinginyellow' ? 'kinginyellow' : 'court';
+        play('SF075', { gain: -6 + act, danger: 1, pri: 90 }); note('NT_TIMP', courtNote(0, 45, tb, gk), tb, -6 + act, { bus: 'sfx', duck: 3 });       // the god roars now; on the next bar the timpani on the chord's root (a Court god: never on the key's fifth), louder each act
+        const ch = courtNote(0, 50, tb, gk); note('NT_CHOIR', ch, tb, -14 + act, { bus: 'sfx' }); note('NT_CHOIR', ch + 12, tb, -16 + act, { bus: 'sfx' });       // and a low choir on it and its octave
+        if (god === 'kinginyellow') { const kf = kfifth(tb); note('NT_BRASS', kf == null || harm(tb).safe(kf) ? courtNote('five', 43, tb, 'kinginyellow') : courtNote(0, 43, tb, 'court'), tb, -9 + act, { bus: 'sfx' }); }       // the King: his fifth held under it, when the chord holds it safely
+        S.godNext = tb + beat; return true; }
+      case 'godcall': { const god = S.god; if (!god || !gap('godcall', 0.5)) return !!god; const P = place(b, c, -2), G = grid(1, t + 0.05), t0 = Math.max(G.t0, S.godNext && S.godNext > t ? S.godNext : 0);
+        at('SF105', P, { at: lock(t, HIT), gain: -4 }); if ((a | 0) > 0) godFigure(god, t0, P, 0); S.godNext = 0; return true; }       // (the first, i 0, is the god's own arrival: its figure already played on the meeting)       // the card dealt now; the god's figure on its own instrument from the next free beat (after an act's bar)
+      case 'gatedown': { if (!S.god || !(S.godAct > 0)) return t - (S.godFell ?? -99) < 1;       // (a second gatedown for the same fall, as the sky arena sends: already played)
+        const god = S.god; S.god = null; S.godAct = 0; S.godFell = t; play('SF076', { duck: 6, pri: 95 }); let { tb } = barAt(t + 0.4);
+        if (god === 'kinginyellow') { const m = courtNote(0, 50, tb, 'court'); note('NT_CHOIR', m, tb, -9, { bus: 'sfx' }); note('NT_CHOIR', m + 12, tb, -11, { bus: 'sfx' }); }       // the King falls: his fifth lets go, only a chord tone that is not it is left
+        else { let x = tb, ok = false; for (let i = 0; i < 3 && !ok; i++) { const H = harm(x), r = pcOf(H.K.root); if (H.tone(r) && H.tone((r + 7) % 12)) { tb = x; ok = true; } else x = barAt(x + 0.01).tb; }       // a god falls: the fifth the Court kept comes back, on the first bar (of the next three) whose chord holds the key's root and fifth
+          if (ok) { const K = harm(tb).K, r = near(K.root, 50); for (const [m, g] of [[r, -9], [r + 7, -10], [r + 12, -12]]) note('NT_CHOIR', m, tb, g, { bus: 'sfx' }); note('NT_BELL', near(K.root + 7, 72), tb, -10, { bus: 'sfx' }); }
+          else { const c0 = ctone(0, 50, tb); note('NT_CHOIR', c0, tb, -9, { bus: 'sfx' }); note('NT_CHOIR', ctone(2, 50, tb), tb, -10, { bus: 'sfx' }); note('NT_CHOIR', c0 + 12, tb, -12, { bus: 'sfx' }); note('NT_BELL', ctone(0, 72, tb), tb, -10, { bus: 'sfx' }); } }       // (no such bar near: the chord the band plays, sung and rung)
+        return true; }
+      // the desert's secret bosses: secretwake (x, z, 0, id)
+      case 'secretwake': { const id = lc(data), P = reach(a, b, 0), G = grid(1, t + 0.05), st = G.step; if (!gap('secret' + id, 5)) return true;
+        play('SF064', { gain: -6, danger: 1, pri: 88 });
+        if (id === 'unsealed') { for (let i = 0; i < 4; i++) note('NT_BELL', ctone(i, 72, G.t0 + i * st), G.t0 + i * st, P.gain - 6, { pan: P.pan, bus: 'sfx' }); at('SF075', P, { at: G.t0 + 4 * st, rate: 0.8, gain: 1, pri: 95 }); }       // four sealers' tones; it wakes in the fifth's slot
+        else if (id === 'sleeping-ace') { play('SF015', { at: G.t0, gain: -6 }); play('SF015', { at: G.t0 + st, gain: -3 }); at('SF070', P, { at: G.t0 + 2 * st }); note('NT_BRASS', ctone(0, 55, G.t0 + 2 * st), G.t0 + 2 * st, -6, { bus: 'sfx' }); note('NT_BRASS', ctone(1, 55, G.t0 + 2 * st), G.t0 + 2 * st, -8, { bus: 'sfx' }); }       // two heartbeats, then the Ace turns over
+        else if (id === 'starless-dealer') { const G4 = grid(4, t + 0.05); for (let i = 0; i < 4; i++) at('SF105', P, { at: G4.t0 + i * G4.step, gain: -6 + i, rate: 1 + 0.03 * i }); for (let i = 0; i < 4; i++) { const T = G4.t0 + (4 + 2 * i) * G4.step; note('NT_GLOCK', ctone(3 - i, 79, T), T, -9 - i, { pan: P.pan, bus: 'sfx' }); } }       // the deal, then the stars go out one by one, falling
+        else if (id === 'first-summon') { play('SF020', { gain: -3 }); const G4 = grid(4, G.t0 - 0.011); for (let i = 0; i < 5; i++) { const T = G.t0 + i * G4.step; note('NT_HARP', ctone(i, 67, T), T, -8 + i * 0.4, { bus: 'sfx' }); } note('NT_CHOIR', ctone(0, 60, G.t0), G.t0, -12, { bus: 'sfx' }); note('NT_CHOIR', ctone(1, 60, G.t0), G.t0, -13, { bus: 'sfx' }); }       // the very first summon's throw, and its chord rising
+        else at('SF075', P, { at: G.t0 });
+        return true; }
+      // the sky arena: skymouth (x, z) the last Mouth opens; skyenter (x, z) the Fifth Seat; skyseal (0, x, z) a seal breaks, (1) it seals again; skycatch (x, z);
+      // lasthand (0) the gate wakes; skywave (n) on a bar line; skyfall (sections gone)
+      case 'skymouth': { const P = reach(a, b, 0); at('SF065', P, { gain: -2, wet: P.wet + 0.2 }); const G = grid(1, t + 0.1); note('NT_CHOIR', ctone(0, 60, G.t0), G.t0, P.gain - 12, { pan: P.pan, bus: 'sfx' }); note('NT_HARP', ctone(0, 67, G.t0), G.t0, P.gain - 9, { pan: P.pan, bus: 'sfx' }); note('NT_HARP', ctone(1, 67, G.t0 + G.step / 2), G.t0 + G.step / 2, P.gain - 10, { pan: P.pan, bus: 'sfx' }); return true; }       // heard from anywhere: the last Mouth opening
+      case 'skyenter': { play('SF033', { gain: -6, rate: 0.7, wet: 0.4 }); const { tb, beat } = barAt(t + 0.05);
+        for (let i = 0; i < 3; i++) note('NT_BELL', ctone(i, 72, tb + i * beat), tb + i * beat, -7 + i, { bus: 'sfx', wet: 0.45 }); note('NT_CHOIR', ctone(0, 55, tb), tb, -12, { bus: 'sfx', wet: 0.45 }); note('NT_TIMP', lowRoot(tb), tb, -8, { bus: 'sfx' }); return true; }       // up into the wind, and the bells of the Fifth Seat climb on the bar
+      case 'skyseal': { if ((a | 0) === 1) { const G = grid(2); play('SF051', { gain: -4, at: G.t0 }); note('NT_HARP', ctone(2, 67, G.t0), G.t0, -9, { bus: 'sfx' }); note('NT_HARP', ctone(0, 67, G.t0 + G.step), G.t0 + G.step, -10, { bus: 'sfx' }); note('NT_TIMP', lowRoot(G.t0 + G.step), G.t0 + G.step, -9, { bus: 'sfx' }); return true; }       // it seals again: a latch and two falling notes
+        const P = place(b, c, 0), G = grid(4); at('SF037', P, { at: lock(t, HIT) }); for (let i = 0; i < 4; i++) note('NT_GLOCK', ctone(i, 79, G.t0 + i * G.step), G.t0 + i * G.step, -8 + i * 0.5, { bus: 'sfx' }); note('NT_BRASS', ctone(0, 60, G.t0 + 4 * G.step), G.t0 + 4 * G.step, -5, { bus: 'sfx', duck: 3 }); return true; }       // a seal breaks: glass, a rising run, the brass on the open
+      case 'skycatch': { play('SF106', { gain: -4, rate: 0.9 }); const G = grid(4); note('NT_HARP', ctone(1, 72, G.t0), G.t0, -11, { bus: 'sfx' }); return true; }       // a card catches the rider: no shame, a flip and one soft note
+      case 'lasthand': { play('SF064', { gain: 0, danger: 1, pri: 92 }); const { tb } = barAt(t + 0.05); note('NT_TIMP', lowRoot(tb), tb, -4, { bus: 'sfx', duck: 4 }); note('NT_CHOIR', ctone(0, 48, tb), tb, -10, { bus: 'sfx' }); note('NT_CHOIR', ctone(0, 48, tb) + 12, tb, -12, { bus: 'sfx' }); return true; }
+      case 'skywave': { const n = Math.max(1, a | 0), T = grid(4, t - 0.011).t0,       /* the sim sends it on its bar line: the band's 16th at or just after it */ big = n % 5 === 0, g = Math.min(4, n * 0.4);
+        note('NT_TIMP', lowRoot(T), T, -6 + g, { bus: 'sfx' }); note('NT_BRASS', ctone(0, 55, T), T, -9 + g, { bus: 'sfx' }); note('NT_BRASS', ctone(1, 55, T), T, -11 + g, { bus: 'sfx' });       // each wave on its bar line: timpani and a brass stab, growing
+        if (n === 1 || big) play('SF060', { gain: big ? 0 : -3, danger: 1, pri: 90 }); if (big) play('SF075', { gain: -4, rate: 0.85, at: T }); return true; }       // the first, and every fifth (three of the great boss's pieces): the horn
+      case 'skyfall': { const k = cl(a | 0, 1, 8); play('SF073', { gain: -4 + k * 0.4, rate: 1 - 0.02 * k, danger: 1, pri: 89 }); const G = grid(1, t + 0.05); note('NT_TIMP', lowRoot(G.t0, 40), G.t0, -6 + k * 0.3, { bus: 'sfx' }); return true; }       // the rim falls away: a collapse, and the timpani lower and heavier
+      case 'foe': return foe(a, b, c, data);
+      case 'growl': return foe(a, b, 11, 'hop' + cl(c | 0, 1, 3));       // the Stone Beast's hops, as data/enemies.js sends them (x, z, n)
+      case 'held': return foe(a, b, 13, 'hold');       // the Abyss Hand has the rider (x, z)
+      case 'steal': { const P = place(a, b, 0); if (P.gain < -26 || !gap('steal', 0.3)) return true; at('SF058', P, { at: lock(t, fightW()) }); return true; }       // the Coin Thief grabs a coin
+      case 'split': { const P = place(a, b, 0); if (P.gain < -26 || !gap('split', 0.2)) return true; const T = lock(t, fightW()); at('NE11b', P, { at: T }); at('SF088', P, { at: T, gain: -4, rate: 0.85 }); return true; }       // the urn splits in two
+    }
+    return false;
+  }
   function event(type, a, b, c, data) {
     rideMark(type);
+    if (worldEvent(type, a, b, c, data)) return;
     if (storyEvent(type, a, b, c, data)) return;
     if (parkEvent(type, a, b, c, data)) return;
     if (rideEvent(type, a, b, c, data)) return;
@@ -496,7 +617,7 @@ export function createDirector(o) {
     if (S.brazier) { S.brazier.h && S.brazier.h.stop(0.5); S.brazier = null; }
     S.hits.length = 0; S.kills.length = 0; S.landing = []; RS.q.length = 0; RS.end = null;       // the bowl line goes on after an offer or a pause (its ladder keeps climbing); a new line or 'lineend' resets it
   }
-  function room(map) { quiet(); RS.line = null; for (const k in S.braz) delete S.braz[k]; S.quietOn = false; S.idolSwap = false; S.idolHurt = -1; S.map = ROOMS[map] ? map : 'desert'; delete S.last.eclipse; S.ecl = S.eclOn = null; return ROOMS[S.map]; }       // a new stage: a new arena (its loops start again, no brazier is lit yet) and its own eclipse
+  function room(map) { quiet(); RS.line = null; for (const k in S.braz) delete S.braz[k]; S.quietOn = false; S.idolSwap = false; S.idolHurt = -1; S.map = ROOMS[map] ? map : 'desert'; S.god = null; S.godAct = 0; S.godNext = 0; S.godPending = null; S.godFell = -99; delete S.last.eclipse; S.ecl = S.eclOn = null; return ROOMS[S.map]; }       // a new stage: a new arena (its loops start again, no brazier is lit yet) and its own eclipse
   // ---- the UI kit's sounds (screens thread, 29 Nov 8:30 PM ET; bible 17-screens SCR-10, SCR-15): the game routes ui.on('sfx', e => SD.ui(e.name, e.arg)).
   // Every pitched note is a tone of the chord the band is playing (the menus have their own band); the rhythmic ones snap to the band's step when one is
   // within 40 ms (the kit fires its beat moments a frame after the beat, so they sound at once); the reward climb only ever goes up, one chord tone a step,
@@ -566,15 +687,16 @@ export function createDirector(o) {
   // a menu mouth: its hit (MOUTH_PRE into the file, at the file's own rate) is what locks to the band's grid, and the chord and the band's rate are the ones at
   // the hit. C goes to the first chord tone whose fifth sits safely in the key (no semitone rub with the chord), else whose fifth is in the key, else the root,
   // folded to between a tritone under C3 and a fourth over it.
-  function mouth(code, t) {
-    const tune = Th => { const H = harm(Th), P = [H.P[0], H.P[1], H.P[2]], q = P.find(p => H.safe((p + 7) % 12)) ?? P.find(p => H.S.includes((p + 7) % 12)) ?? P[0];
+  function mouth(code, t, X = null) {       // X: an in-world mouth (a Court god's, placed in the arena) overrides the menu's bus, level and room
+    const conly = /^MO_(DOORWRIGHT|LOOKINGSKY|TALLYMAN|CHOIR)_/.test(code);       // four Court gods' files ring on C alone: C goes to any chord tone that is not the key's fifth
+    const tune = Th => { const H = harm(Th), P = [H.P[0], H.P[1], H.P[2]], kf = conly ? kfifth(Th) : null, q = conly ? P.find(p => p !== kf) ?? P[0] : P.find(p => H.safe((p + 7) % 12)) ?? P.find(p => H.S.includes((p + 7) % 12)) ?? P[0];
       let m = near(q + MOUTH_BASE, MOUTH_BASE); if (m - MOUTH_BASE > 5) m -= 12; return Math.pow(2, (m - MOUTH_BASE) / 12) * rateAt(Th); };
     for (let x = t + 0.015; x < t + 0.09; ) {       // the grid points just ahead: the first one the hit can reach with its own lead and no more than HIT to wait
       const c = clockAt(x), st = gstep(c); if (!c || !st) break; const g = gridPt(x, st, c), r = tune(g), lead = g - (t + MOUTH_PRE / r);
-      if (lead >= -1e-9 && lead <= HIT + 1e-9) return play(code, { rate: r, at: Math.max(t, g - MOUTH_PRE / r), gain: -4, bus: 'ui', wet: 0.15 });
+      if (lead >= -1e-9 && lead <= HIT + 1e-9) return play(code, { rate: r, at: Math.max(t, g - MOUTH_PRE / r), gain: -4, bus: 'ui', wet: 0.15, ...X });
       x = g + 1e-4; }
     let r = tune(t + MOUTH_PRE); r = tune(t + MOUTH_PRE / r);       // off the grid (no band, or none near): at once, tuned to the chord at the hit
-    return play(code, { rate: r, at: t, gain: -4, bus: 'ui', wet: 0.15 });
+    return play(code, { rate: r, at: t, gain: -4, bus: 'ui', wet: 0.15, ...X });
   }
   // the board the player rides (its id from the boards data, 'wend-10'): an Epic board (k 10, or any board of a Court god) gets its landing shimmer, EP_WEND_10; any other board, none
   function board(id) { S.epic = epicCode(id); S.epicT = -99; if (S.epic && o.preload) o.preload([S.epic]); return S.epic; }

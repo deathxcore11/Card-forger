@@ -14,7 +14,7 @@ const WIND = 16, RANGED = { bolt: 1, beam: 1, seeker: 1 };
 const COL = [0xf08040, 0xffe060, 0x8fd8f0, 0x8ad048, 0xbfeee0, 0xc09050, 0xfff0b0, 0x8a5ac0];       // by element bit index: the summons' own element colours (sim/fusion.js)
 export const ELEMENT_COLOR = COL;
 
-// The tells, for the sound (the sound thread's ask, 1 Dec): foe(x, z, kind id 7..22, what), what = tell | act | hop1..3 | pulse | glow:<element bit> | flash | turn | lift | crack | under | up | out | bite | net | hold.
+// The tells, for the sound (the sound thread's ask, 1 Dec): foe(x, z, kind id 7..22, what), what = tell | act | hop1..3 | pulse | glow:<element bit 0..7> | flash | turn | lift | crack | under | up | out | bite | net | hold.
 // tell and act are the engine's wind-up and its strike (sim/enemies.js); the rest are the codex moves here. The Coin Thief's steal and the Urn Splitter's split keep their own events.
 const foe = (g, i, what) => g.emit('foe', g.en.x[i], g.en.z[i], g.en.kind[i], what);
 
@@ -22,7 +22,7 @@ const foe = (g, i, what) => g.emit('foe', g.en.x[i], g.en.z[i], g.en.kind[i], wh
 export function ruleSpawn(g, i, K) {
   const e = g.en;
   if (K.rule === 'resist') {       // the totem takes the element that has dealt the most this run, so the answer is the duelist's other one
-    const T = g.elTally; let best = 0; if (T) for (let k = 1; k < 8; k++) if (T[k] > T[best]) best = k; e.xS[i] = best + 1; foe(g, i, 'glow:' + (1 << best));       // the totem glows that element (its bit)
+    const T = g.elTally; let best = 0; if (T) for (let k = 1; k < 8; k++) if (T[k] > T[best]) best = k; e.xS[i] = best + 1; foe(g, i, 'glow:' + best);       // the totem glows that element (its bit, 0 to 7)
   } else if (K.rule === 'mirror') e.xT[i] = g.rsp() * K.mirror.period;       // the shards do not all turn at once
   else if (K.rule === 'burrow') foe(g, i, 'under');       // it goes under the sand: the ripple
 }

@@ -41,7 +41,7 @@ test('desert tells: each codex enemy says what it is doing as foe(x, z, kind id,
   { const g = mk(); put(g, 'abyssHand', 4, 0); log(g); steps(g, 150); const W = whats(log(g), 'abyssHand'); assert.deepEqual(W.slice(0, 3), ['tell', 'act', 'hold']); }
   { const g = mk(), i = put(g, 'burrower', 1.5, 0); const L0 = log(g); assert.deepEqual(whats(L0, 'burrower'), ['under']); steps(g, 120); const W = whats(log(g), 'burrower'); assert.deepEqual(W.slice(0, 2), ['up', 'act']); assert.ok(i >= 0); }
   // the codex moves
-  { const g = mk(); g.elTally = [0, 0, 9, 0, 0, 0, 0, 0]; put(g, 'totem', 20, 0); assert.deepEqual(whats(log(g), 'totem'), ['glow:4']); }
+  { const g = mk(); g.elTally = [0, 0, 9, 0, 0, 0, 0, 0]; put(g, 'totem', 20, 0); assert.deepEqual(whats(log(g), 'totem'), ['glow:2']); }
   { const g = mk(), c = put(g, 'censer', 20, 0); log(g); steps(g, 90); assert.ok(whats(log(g), 'censer').includes('pulse')); g.en.burn[c] = 30; g.en.burnDps[c] = 0; log(g); steps(g, 90); assert.ok(!whats(log(g), 'censer').includes('pulse'), 'no smoke while it burns'); }
   { const g = mk(), e = g.en, i = put(g, 'shieldHusk', 20, 0); log(g); damageEnemy(g, i, 1, { knock: 3, noCrit: true }); assert.deepEqual(whats(log(g), 'shieldHusk'), ['lift']); assert.ok(e.xT[i] > 0); }
   { const g = mk(), e = g.en, i = put(g, 'mirrorShard', 20, 0), M = KINDS.mirrorShard.mirror; log(g); steps(g, Math.ceil(M.period * 60) + 2); assert.equal(whats(log(g), 'mirrorShard').filter(w => w === 'flash').length, 1, 'one flash a turn');
@@ -53,7 +53,8 @@ test('desert tells: each codex enemy says what it is doing as foe(x, z, kind id,
   { const g = mk(), i = put(g, 'coinThief', 20, 0); assert.ok(i >= 0); assert.ok(/g\.emit\('steal'/.test(readFileSync(new URL('../src/sim/desert.js', import.meta.url), 'utf8')), 'steal keeps its own event'); }
   for (const g0 of [mk()]) { put(g0, 'husk', 6, 0); log(g0); steps(g0, 200); assert.ok(!log(g0).some(e => e.type === 'foe'), 'only the desert kinds (7 to 22) speak'); }
 });
-test('main.js hands godmeet, courtgate, godcall, secretwake and foe straight to the sound director', () => {
-  const src = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), m = /if \(type === 'godmeet'[^\n]*SD\.event\(type, a, b, c, data\)/.exec(src);
-  assert.ok(m); for (const t of ['godmeet', 'courtgate', 'godcall', 'secretwake', 'foe']) assert.ok(m[0].includes("'" + t + "'"), t);
+test('main.js hands godmeet, courtgate, godcall, secretwake and foe to the sound director unchanged, and warms every mouth with the menus', () => {
+  const src = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), a = src.indexOf('function soundFor('), b = src.indexOf('\n}', a), fn = src.slice(a, b);
+  for (const t of ['godmeet', 'courtgate', 'godcall', 'secretwake', 'foe']) assert.ok(!fn.includes("'" + t + "'"), t + ' has no route of its own');
+  assert.ok(/\n  SD\.event\(type, a, b, c, data\);\s*$/.test(fn), 'what has no route goes to the director as it is'); assert.ok(/\.\.\.MOUTH_WARM/.test(src));
 });
