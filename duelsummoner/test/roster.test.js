@@ -22,3 +22,13 @@ test('roster: a run draws 28 basics, the duelist\'s home family plus ten pairs, 
   const p = runPool(21, 'kael'); assert.equal(p.length, 28); assert.equal(new Set(p).size, 28); assert.deepEqual(p, runPool(21, 'kael')); assert.notDeepEqual(p, runPool(22, 'kael'));
   const home = rosterOf(MONSTERS['ember-wyvern'] ? 'ember-wyvern' : p[0]).family; assert.equal(p.filter(id => rosterOf(id).family === home).length >= 8, true);
 });
+
+import { newModelFor } from '../src/data/roster.js';
+test('a new body wins only when its file was baked', () => {
+  const have = new Set(['hm-lynx-1', 'fx-x', 'god-y']);
+  assert.equal(newModelFor('basic', 'lynx', have), 'hm-lynx-1');
+  assert.equal(newModelFor('basic', 'toad', have), '');
+  assert.equal(newModelFor('fusion', 'x', have), 'fx-x');
+  assert.equal(newModelFor('god', 'y', have), 'god-y');
+  assert.equal(newModelFor('secret', 'y', have), '');
+});

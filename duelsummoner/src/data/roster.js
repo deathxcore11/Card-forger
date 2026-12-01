@@ -4,6 +4,7 @@
 // Stats come from one point budget (forms 100 / 160 / 250, Chimera 350, Fusion 550, God 1,200, Secret 2,600) spread over six dials with job floors and rarity caps:
 // rarity sets how often and how strange, never how strong. No number here is tuned. An effect the sim does not have yet is marked built: false; nothing beyond the plans' text is invented.
 import { PLAN } from './roster-plan.gen.js';
+import { NEW_MODEL_IDS } from './models-new.gen.js';
 import { MONSTERS, FUSIONS, DUELISTS } from './cards.js';
 
 // ---- the point budget (the one table every stat comes from; bots read it to check balance) ----
@@ -69,7 +70,9 @@ const STAND_IN = {}; for (const b of PLAN.basics) if (b.model && !STAND_IN[b.ele
 const modelFor = (e, i) => { const f = formsOf(e.model); return f.length ? f[Math.min(i, f.length - 1)] : ''; };
 const effectOf = (e, kind) => { const g = LEGACY[e.id]; return g ? { kind: 'legacy', gameId: g, built: true } : { kind: kind === 'basic' ? 'job:' + e.job : kind, text: e.text || '', built: false }; };
 const famById = Object.fromEntries(PLAN.families.map(f => [f.id, f]));
-const mk = (e, kind, budget) => { const fam = famById[e.family], trait = !!(fam && fam.trait), job = e.job || 'Trick', rar = e.rarity || 'epic';
+// a body by the new naming (hm-<id>-1..3 for basics, fx-/god-/sec-<id> for the rest) wins when its file was baked; else the plan's own model name stays
+export const newModelFor = (kind, id, have = NEW_MODEL_IDS) => { const p = kind === 'basic' ? 'hm-' + id + '-1' : { fusion: 'fx-', god: 'god-', secret: 'sec-' }[kind] + id; return have.has(p) ? p : ''; };
+const mk = (e0, kind, budget) => { const e = newModelFor(kind, e0.id) ? { ...e0, model: newModelFor(kind, e0.id) } : e0; const fam = famById[e.family], trait = !!(fam && fam.trait), job = e.job || 'Trick', rar = e.rarity || 'epic';
   return { ...e, kind, job, rarity: rar, parents: e.parents && e.parents.length ? e.parents : (LEGACY_PARENTS[e.id] || e.parents || []), familyTrait: fam ? fam.trait : '',
     forms: budget.map((pts, i) => ({ fromLevel: kind === 'basic' || kind === 'fusion' ? FORM_LEVELS[i] : (kind === 'god' ? 10 : 1), points: pts, model: modelFor(e, i) })),
     standIn: !e.model, standInModel: e.model ? '' : (STAND_IN[e.element || (e.elements || [])[0]] || ''), bodyFamily: bodyFamily(e.name + ' ' + (e.species || '')), trick: '', effect: effectOf(e, kind) }; };
