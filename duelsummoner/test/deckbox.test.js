@@ -3,7 +3,7 @@ import { defaultMeta, upgradeCost, buyUpgrade, refundOne, refundKey, refundAll, 
 import { DECK_BOX } from '../src/data/meta.js';
 // Deck Box: every rank refunds in full, buy then refund returns the exact balance, and the Now / Next text comes from the data.
 test('buy then refund returns the exact balance, at every scope', () => {
-  const m = defaultMeta(); let chips = 20000; const start = chips;
+  const m = defaultMeta(); let chips = 40000; const start = chips;
   for (const k of Object.keys(DECK_BOX)) for (let i = 0; i < 5; i++) { const left = buyUpgrade(m, chips, k); assert.ok(left !== null); chips = left; }
   assert.equal(chips, start - Object.keys(DECK_BOX).reduce((s, k) => s + DECK_BOX[k].cost.reduce((a, v) => a + v, 0), 0));
   assert.equal(refundValue(m, 'maxLp', 'one'), DECK_BOX.maxLp.cost[4]); assert.equal(refundValue(m, 'maxLp', 'key'), DECK_BOX.maxLp.cost.reduce((a, v) => a + v, 0));

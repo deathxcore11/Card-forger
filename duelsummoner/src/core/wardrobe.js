@@ -10,6 +10,9 @@
 import { MAPS } from '../data/progress.js';
 const DIFFS = ['easy', 'medium', 'hard'];
 export const SUIT_PRICE = { common: 300, uncommon: 1000, rare: 3000, epic: 10000 };
+// boards (ECON-08): 150 Common, 500 Uncommon, 1,500 Rare, 5,000 Epic; every board of a god is Epic; the first board comes with the character
+export const BOARD_PRICE = { C: 150, U: 500, R: 1500, E: 5000 };
+export const boardPrice = (d, k) => (k === 0 ? 0 : d.group === 'god' ? BOARD_PRICE.E : BOARD_PRICE[(d.boards[k] || {}).r] || BOARD_PRICE.C);
 export function wardrobeMeta(meta) { const w = meta.wardrobe || (meta.wardrobe = {}); if (!w.wear) w.wear = {}; if (!w.suits) w.suits = []; if (!w.boards) w.boards = []; return w; }
 const rec = (meta, map, d) => (meta.maps || {})[map + ':' + d] || { cleared: [] };
 const clearedBy = (meta, map, who, diffs = DIFFS) => diffs.some(d => { const c = rec(meta, map, d).cleared || []; return who ? c.includes(who) : c.length > 0; });

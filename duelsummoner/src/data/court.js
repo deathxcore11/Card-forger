@@ -7,7 +7,7 @@ import { COURT_GODS, COURT_STARTERS, COURT_SKINS, COURT_SUMMONS, SECRET_SUMMONS 
 export { COURT_GODS, COURT_STARTERS, COURT_SKINS, COURT_SUMMONS, SECRET_SUMMONS };
 
 export const GOD_NAMES = { doorwright: 'The Doorwright', lookingsky: 'The Looking Sky', tallyman: 'The Tallyman', choir: 'The Choir Below', kinginyellow: 'The King in Yellow' };
-export const GOD_PRICE = 15000;       // gold, to play a beaten god (ECON-16, proposed: a stand-in until the owner settles it; the kit shows the same number)
+export const GOD_PRICE = 15000;       // gold, to play a beaten god (ECON-08 and ECON-16, chapter 18; the kit's Court rows take this number)
 export const COURT_NEW_IDS = ['wend', 'senna', ...COURT_GODS];
 
 // one delivery per summon: a word in its text, else its job's usual

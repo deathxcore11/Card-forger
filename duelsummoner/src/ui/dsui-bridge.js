@@ -14,8 +14,8 @@ import { thumbInto, boardThumbInto, HAND_BODY } from '../view/thumbs.js';
 import { formOf } from '../data/cards.js';
 import { rosterOf } from '../data/roster.js';
 import { duelistOpen } from '../core/court.js';
-import { GOD_NAMES } from '../data/court.js';
-import { suitOwned, boardOwned, suitEarned, suitPrice, buySuit, buyBoard, wear, worn, earnedBoards, wardrobeMeta } from '../core/wardrobe.js';
+import { GOD_NAMES, GOD_PRICE } from '../data/court.js';
+import { suitOwned, boardOwned, suitEarned, suitPrice, buySuit, buyBoard, wear, worn, earnedBoards, wardrobeMeta, boardPrice } from '../core/wardrobe.js';
 
 const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 const KIT_MAP = { ruins: 'open-desert' }, GAME_MAP = { 'open-desert': 'ruins' };       // the kit calls the first map by its name; every other id is the same
@@ -26,9 +26,10 @@ const EL_OF = { fire: 'fire', lightning: 'lightning', ice: 'ice', earth: 'earth'
 export function mountKit(env) {
   const DSUI = window.DSUI; if (!DSUI) return null;
   const save = env.save, meta = () => save.meta, host = document.getElementById('dsui'), body = document.body;
-  // the game's own prices replace the kit's stand-ins; rows the game does not sell are taken off the shelves
+  // the game's own prices (chapter 18) are the kit's: features, upgrades, boards and the Court; rows the game does not sell are taken off the shelves
   { const P = priceTable(), keep = new Set(Object.keys(P.sys)); const U = DSUI.unlocks;
-    for (let i = U.length - 1; i >= 0; i--) { const u = U[i]; if (/^(beat|god)-/.test(u.id)) continue; if (keep.has(u.id)) u.cost = P.sys[u.id]; else U.splice(i, 1); }
+    for (const d of DSUI.data.duelists || []) (d.boards || []).forEach((b, k) => { b.coins = boardPrice(d, k); });
+    for (let i = U.length - 1; i >= 0; i--) { const u = U[i]; if (/^god-/.test(u.id)) { u.cost = GOD_PRICE; continue; } if (/^beat-/.test(u.id)) continue; if (keep.has(u.id)) u.cost = P.sys[u.id]; else U.splice(i, 1); }
     DSUI.data.deck.forEach((u, i) => { if (P.deck[i]) u.costs = P.deck[i]; });
     for (const u of U) if (u.need) u.need = u.need.filter(n => keep.has(n) || /^(beat|god)-/.test(n)); }
 

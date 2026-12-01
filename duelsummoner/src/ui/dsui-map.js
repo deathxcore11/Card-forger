@@ -45,7 +45,7 @@ export function applyKitToSave(save, S) {
   const g = Math.max(0, Math.floor(+S.gold || 0)); if (Number.isFinite(g) && g !== save.starChips) { save.starChips = g; changed = true; }
   return changed;
 }
-// the kit's own prices become the game's prices (the kit's are stand-ins)
+// the game's prices (the Bible's chapter 18) are the ones the kit shows
 export function priceTable() {
   const sys = {}; for (const s of SYSTEMS) sys[s.id] = s.cost;
   return { sys, deck: UPGRADE_KEYS.map(k => DECK_BOX[k].cost.slice()) };

@@ -11,7 +11,7 @@ test('Deck Box: 12 upgrades, 5 ranks each, bought with Star Chips', () => {
   const m = defaultMeta(); assert.equal(upgradeCost(m, 'maxLp'), 20);
   assert.equal(buyUpgrade(m, 10, 'maxLp'), null, 'not enough chips');
   assert.equal(buyUpgrade(m, 100, 'maxLp'), 80); assert.equal(rankOf(m, 'maxLp'), 1);
-  for (let i = 0; i < 4; i++) buyUpgrade(m, 1000, 'maxLp'); assert.equal(rankOf(m, 'maxLp'), 5); assert.equal(upgradeCost(m, 'maxLp'), null, 'max rank');
+  for (let i = 0; i < 4; i++) buyUpgrade(m, 3000, 'maxLp'); assert.equal(rankOf(m, 'maxLp'), 5); assert.equal(upgradeCost(m, 'maxLp'), null, 'max rank');
   assert.equal(deckMods(m).maxLp, 25);
 });
 

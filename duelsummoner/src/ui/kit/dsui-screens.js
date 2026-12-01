@@ -59,7 +59,7 @@ function loreHTML(S, name, found) { const L = D().lore, e = L && L.lines[slug(na
   const rows = [e.line1, e.line2, e.line3].map((t, i) => (on[i] && t ? `<div class="lore"><span class="cap">${tag[i]}</span>${esc(t)}</div>` : '')).join(''); return rows ? `<div class="loreb">${rows}</div>` : ''; }
 /* What the Deck Box sells besides upgrades (his words, 29 Nov 9:21 and 9:34 PM ET; UNLOCK-05, ECON-02, ECON-07, all PROPOSED): it unlocks the features of the game.
    A row is {sh: shelf, id, n, t, cost, need: [ids]}. S.unl = {id: true} is what the save has bought; the game sets the same key.
-   THE PRICES IN THIS ONE TABLE ARE STAND-INS from the Bible's draft: the game's own come from the Bible once the economy is tested. Nothing else in the kit knows a price. */
+   The prices in this one table are the Bible's chapter 18 (ECON-07, ECON-08); the game sets its own over them when it mounts the kit. Nothing else in the kit knows a price. */
 const slugN = n => String(n).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');       /* a Deck Box row's or an Oath's name as its model id (db-max-lp, oa-glass) */
 const SHELF = ['The menu', 'The hand', 'The roster', 'The world', 'Upgrades', 'Unlocks'];
 const UNL = [
@@ -90,7 +90,7 @@ const UNL = [
   { sh: 3, id: 'natives', n: 'The map lends', t: 'Up to four natives of the map join your roster for the run.', cost: 800 },
   { sh: 3, id: 'echo', n: "The boss's echo", t: 'Fight a boss you have beaten again, at the Arena.', cost: 1000 },
   { sh: 3, id: 'ring', n: 'The Gilded Ring', t: 'Opens the Gilded Ring in the world.', cost: 1500 }])
-  /* the Court (DUEL-36, ECON-16): a god is played once it is beaten AND its use is bought. beat-<god> is set by the game when the god falls (it is not for sale, sh -1); god-<id> is the shelf row. 15,000 is the stand-in for E:goduse */
+  /* the Court (DUEL-36, ECON-16): a god is played once it is beaten AND its use is bought. beat-<god> is set by the game when the god falls (it is not for sale, sh -1); god-<id> is the shelf row. 15,000 is the use of a god (ECON-08) */
   .concat([['doorwright', 'The Doorwright'], ['lookingsky', 'The Looking Sky'], ['tallyman', 'The Tallyman'], ['choir', 'The Choir Below'], ['kinginyellow', 'The King in Yellow']].reduce((a, [id, n]) => a.concat([{ sh: -1, id: 'beat-' + id, n: n + ' beaten', t: '', cost: 0 }, { sh: 3, id: 'god-' + id, n: 'Ride ' + n.replace(/^The /, 'the '), t: 'A god of the Court. Beat it first. It starts a run with its own God summon.', cost: 15000, need: ['beat-' + id], god: id }]), []));
 const unl = id => UNL.find(u => u.id === id);
 const allUnl = () => UNL.reduce((o, x) => { o[x.id] = true; return o; }, {});
