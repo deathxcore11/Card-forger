@@ -2,7 +2,6 @@
 // Registers the duelists, Dawn Wren (Senna's main), the 20 Court God summons and the 34 secret summons as playable cards. The names, elements, jobs and texts are the Library's;
 // the attack NUMBERS are the job's own template (the same one the roster's basics get), not tuned: the Bible's numbers for these are still open.
 import { MONSTERS, DUELISTS } from './cards.js';
-import { ATTACK_ROWS } from './attacks.gen.js';
 import { ANSWERS } from './answers.js';
 import { COURT_GODS, COURT_STARTERS, COURT_SKINS, COURT_SUMMONS, SECRET_SUMMONS } from './court.gen.js';
 export { COURT_GODS, COURT_STARTERS, COURT_SKINS, COURT_SUMMONS, SECRET_SUMMONS };
@@ -23,9 +22,10 @@ const ANSWER = { Melee: { on: 'land', cd: 1.2, gen: 'burst', text: 'A clean land
   Guard: { on: 'grab', cd: 2, gen: 'mend', text: 'Each grab mends you a little.' }, Support: { on: 'manual', cd: 0.9, gen: 'drill', text: 'Each second of a manual: your monsters strike again sooner.' } };
 const SCALE = [0.7, 0.85, 1], FROM = [1, 5, 8], TYPE = { Melee: 'Beast', Ranged: 'Winged Beast', Area: 'Spirit', Trick: 'Spirit', Support: 'Spirit', Guard: 'Construct' };
 const KIND = { bolt: 'line', beam: 'line', dash: 'line', lob: 'lob', plant: 'lob', pulse: 'lob', mark: 'mark', seeker: 'homing' };
+export const COURT_ROWS = {};       // their attack rows, beside the roster's 320 (the fusion loader reads both)
 function add(id, name, el, job, rarity, text, models, extra) {
   const d = deliveryOf(job, text), mul = rarity === 'court' ? 1.3 : 1.15, b = BASE[d], row = { d, ...b, dmg: +(b.dmg * mul).toFixed(2), el, riders: [], from: 'court', forms: models };
-  ATTACK_ROWS[id] = row;
+  COURT_ROWS[id] = row;
   const forms = FROM.map((lv, i) => ({ fromLevel: lv, modelId: models[Math.min(i, models.length - 1)], scale: SCALE[i], baked: true }));
   MONSTERS[id] = { name, type: TYPE[job] || 'Spirit', elements: [el], rarity: rarity === 'court' ? 'epic' : rarity, partner: null, roster: true, court: true, job, forms,
     text: text.replace(/\.$/, '') + '.', attack: { kind: KIND[d], dmg: row.dmg, cd: row.cd, range: row.range || 20, speed: row.speed || 26, length: row.range || 20, pierce: row.pierce || 0, splash: row.splash || 3, flight: row.flight || 0.7, marks: row.marks || 3 }, fx: {}, fxText: {}, ...extra };

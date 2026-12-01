@@ -78,4 +78,5 @@ export const LAB_KEY = { 'twinflare-tyrant': 'tyrant', 'astral-magus': 'strix' }
 // A creature's kit is, in order: the table above (the playable four and the lab's own creatures), then its row in the 320 imported rows (tools/attacks-import.mjs), by game id or roster id.
 import { ATTACK_ROWS } from './attacks.gen.js';
 import { ALIAS } from './roster.js';
-export const kitOf = id => KITS[id] || ATTACK_ROWS[id] || ATTACK_ROWS[ALIAS[id]] || null;
+import { COURT_ROWS } from './court.js';
+export const kitOf = id => KITS[id] || ATTACK_ROWS[id] || COURT_ROWS[id] || ATTACK_ROWS[ALIAS[id]] || null;
