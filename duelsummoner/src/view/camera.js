@@ -93,10 +93,11 @@ export class ChaseCamera {
     { const h = Math.hypot(x - px, z - pz), room = py + 1.73 * h - y; if (need > room) need = Math.max(0, room); }       // the rise never makes the view steeper than about 60 degrees: past that the camera stays where it is and the porthole and the silhouette show the duelist
     const dr = need - this.rise; this.rise += Math.sign(dr) * Math.min(Math.abs(dr), dt * 5); y += this.rise;
     if (this.cy === undefined || this.cy !== this.cy || !this.ready0) { this.cy = y; this.ready0 = true; }
-    else { const lim = dt * 5; this.cy += Math.max(-lim, Math.min(lim, y - this.cy)); }       // the eye's height changes by at most 6 m a second (0.1 m a frame), whatever pulled it
+    else { const lim = dt * (5 + 20 * Math.min(1, this.pipe || 0)); this.cy += Math.max(-lim, Math.min(lim, y - this.cy)); }       /* (in a ramp the card rises and falls at 12 to 16 m/s: the eye keeps up with it, or the rider leaves the top of the view going up and the bottom coming down) */       // the eye's height changes by at most 6 m a second (0.1 m a frame), whatever pulled it
     y = this.cy; const floor = Math.max(camGround(x, z) + C.floorGap, C.floorGap); const D0 = this.dbg || (this.dbg = {}); D0.floorHit = y < floor; D0.need = need; D0.t = this.t; D0.free = free; D0.ys = this.ys; D0.pb = this.pb; D0.swing = this.swing; D0.rise = this.rise; D0.floor = floor; D0.yb = y; if (y < floor) { y = floor; this.cy = y; }       // never under the ground, even if that is faster
     this.camera.position.set(x, y, z);
-    let ly = py + 0.2 + lookUp; this.camera.lookAt(px + fx * 6, ly, pz + fz * 6);        // aim past the duelist so the shoulder offset reads
+    const la = 6 * (1 - 0.8 * Math.min(1, this.pipe || 0));       // (in a ramp the aim comes in to the rider: 6 m ahead of a card on a vertical wall is the deck behind the lip, and the rider fell out of the bottom of the view)
+    let ly = py + 0.2 + lookUp; this.camera.lookAt(px + fx * la, ly, pz + fz * la);        // aim past the duelist so the shoulder offset reads
     // safe area: the duelist's feet stay above the hotbar (the bottom quarter of the screen) however steeply the camera looks down or however close the spring pulls it in
     const dx = this.sx - x, dy = this.py - y, dz = this.sz - z, dist = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1, th = Math.tan(this.camera.fov * Math.PI / 360);
     for (let k = 0; k < 8; k++) {
@@ -104,7 +105,7 @@ export class ChaseCamera {
       const cx = v[0] * this.sx + v[4] * fy + v[8] * this.sz + v[12], cy = v[1] * this.sx + v[5] * fy + v[9] * this.sz + v[13], cz = v[2] * this.sx + v[6] * fy + v[10] * this.sz + v[14];
       if (cz > -0.1) break; const ndc = cy / (-cz * th);
       if (ndc >= -0.32) break;
-      ly -= (-0.32 - ndc) * dist * th; this.camera.lookAt(px + fx * 6, ly, pz + fz * 6);
+      ly -= (-0.32 - ndc) * dist * th; this.camera.lookAt(px + fx * la, ly, pz + fz * la);
     }
     {   // pitch smoothing: what the player asked for passes straight through; the part the blockers add (the pitch of the actual eye minus the pitch of the unblocked eye) goes through a
         // critically damped spring (omega 16) with its rate limited to 50 degrees a second, so a pull-in never snaps the view
