@@ -567,7 +567,7 @@ document.addEventListener('focusin', e => { if (MODE !== 'play' && audio.ok && a
 function onEvent(type, a, b, c, data) {
   soundFor(type, a, b, c, data);
   if (actors.rig) { if (type === 'hurt' && !c) actors.rig.overlay('hurt'); else if (type === 'levelup') actors.rig.once('level_up'); else if (type === 'fusionchest') actors.rig.once('fusion'); }      // one-shot poses, played only if the clip exists
-  if (type === 'bosscard') { const el = $('bosscard'); if (el) { el.textContent = data; el.classList.add('on'); document.body.classList.add('cardon'); clearTimeout(el._t); el._t = setTimeout(() => { el.classList.remove('on'); document.body.classList.remove('cardon'); }, 2500); } }       // the stage boss's name, in the top third, 2.5 s
+  if (type === 'bosscard') { const el = $('bosscard'); if (kit && kit.bossCard()) { /* the kit's boss bar slams the name */ } else if (el) { el.textContent = data; el.classList.add('on'); document.body.classList.add('cardon'); clearTimeout(el._t); el._t = setTimeout(() => { el.classList.remove('on'); document.body.classList.remove('cardon'); }, 2500); } }       // the stage boss's name, in the top third, 2.5 s
   else if (type === 'bannerdrop') dropBanner(data);
   else if (type === 'banked') { rideBanked(data); schoolDid('banked'); }
   else if (type === 'flowup') { showBanner('FLOW x' + data); if (data >= 2) musicSting('gearUp', data); }

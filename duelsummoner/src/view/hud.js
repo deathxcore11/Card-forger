@@ -1,4 +1,4 @@
-// The plain placeholder HUD (the real look is awaiting approval). Text and bar widths only change when values change.
+// The old HUD; under the UI kit's run HUD it keeps only what the kit has no piece for. Text and bar widths only change when values change.
 import { RAMP } from '../data/fxramp.js';
 import { keyWords } from '../ui/prompts.js';
 import { spellKitId } from '../ui/dsui-map.js';
@@ -105,6 +105,23 @@ function drawRide(g) {       // Card Riding: the open combo (tricks, points x di
   const b = $('rhBal'); b.style.visibility = bal === null ? 'hidden' : 'visible'; if (bal !== null) b.firstChild.style.left = (50 + Math.max(-1, Math.min(1, bal)) * 50) + '%';
   const sp = $('rhFlow').querySelectorAll('span'), st = F ? F.step : 1; sp.forEach((s, i) => s.classList.toggle('lit', i < st)); $('rhFlow').querySelector('b').textContent = 'x' + st;
 }
+// The UI kit's run HUD draws the boss bar and the ride meter from these (src/ui/dsui-bridge.js); the old #boss and #rideHud stay for the page without the kit
+export function bossKit(g) {
+  const b = bossOf(g); if (!b || (g.oaths && g.oaths.blind)) return { bossOn: false };       // the Blind Oath hides the bar
+  return { bossOn: true, bossName: b.name, bossPct: Math.max(0, Math.round(b.hp / Math.max(1, b.maxHp) * 1000) / 10), bossCap: b.god ? 'The Court · a god' : b.kind === 'pharaoh' ? 'The great boss' : b.role === 'gate' ? 'The gate boss' : b.role === 'bossB' ? 'The twins' : 'Boss' };
+}
+export function rideKit(g) {
+  const r = g.p && g.p.ride, F = g.rflow, on = !!(g.big && ((r && r.on) || (F && F.step > 1))); if (!on) return { rideOff: true };
+  const c = r && r.combo, names = c ? Object.keys(c.names) : [], pts = c ? Math.round(c.pts) : 0, bal = r && r.grind ? r.bal : null, age = performance.now() - bankT, ch = r && r.chain > 0 && r.chainUp > 1 ? r.chainUp : 0, st = F ? F.step : 1;
+  const o = { rideOff: false, flowX: '×' + st, rideTricks: c && c.list.length ? c.list.slice(-3).join(' + ') + (r.grind ? ' + ' + r.grind.name : '') : (r && r.grind ? r.grind.name : ''),
+    rideScore: c && c.list.length ? Math.round(pts * Math.max(1, names.length)).toLocaleString() : '', rideBank: age < 1200 && bankV ? '+' + bankV.toLocaleString() : '',
+    rideLine: ch ? 'Line ×' + (1 + 0.15 * Math.min(10, ch - 1)).toFixed(2) : '', balOn: bal !== null, balPct: bal === null ? 50 : Math.round(50 + Math.max(-1, Math.min(1, bal)) * 50) };
+  for (let i = 0; i < 5; i++) o['fp' + i] = i < st;
+  return o;
+}
+let kitBanner = null;
+export function setKitBanner(fn) { kitBanner = fn; }       // the kit's own banner takes the game's banners while the kit's run HUD shows
+const kitBan = () => kitBanner && document.body.classList.contains('kit-hud');
 export function drawHud(g, force) {
   drawBuffs(g); drawStakes(g); drawRide(g);
   if (!zonesBuilt) buildZones();
@@ -189,10 +206,10 @@ const bq = [], BANNER_MAX = 2; let bShowing = null, bTimer = 0, bCount = 0;
 const bKind = t => String(t).replace(/[0-9]+/g, '#');
 function bannerNext() {
   const b = $('banner'); clearTimeout(bTimer); clearInterval(bCount);
-  if (!bq.length) { bShowing = null; b.classList.remove('on'); document.body.classList.remove('bannerOn'); return; }
-  const it = bq.shift(); bShowing = it; const cd = /in (\d+) seconds?/.exec(it.text); let left = cd ? +cd[1] : 0;
-  const paint = () => { b.textContent = cd ? it.text.replace(/in \d+ seconds?/, 'in ' + left + (left === 1 ? ' second' : ' seconds')) : it.text; };
-  paint(); b.classList.add('on'); document.body.classList.add('bannerOn');
+  if (!bq.length) { bShowing = null; b.classList.remove('on'); document.body.classList.remove('bannerOn'); if (kitBanner) kitBanner(null); return; }
+  const it = bq.shift(); bShowing = it; const cd = /in (\d+) seconds?/.exec(it.text); let left = cd ? +cd[1] : 0, upd = false;
+  const paint = () => { const t = cd ? it.text.replace(/in \d+ seconds?/, 'in ' + left + (left === 1 ? ' second' : ' seconds')) : it.text; b.textContent = t; if (kitBan()) kitBanner(t, upd); upd = true; };
+  paint(); if (!kitBan()) b.classList.add('on'); document.body.classList.add('bannerOn');
   if (cd) bCount = setInterval(() => { if (left > 1) { left--; paint(); } }, 1000);
   bTimer = setTimeout(bannerNext, cd ? (left + 1) * 1000 : (bq.length ? 1200 : 2400));
 }
@@ -204,7 +221,7 @@ export function showBanner(text) {
   if (!bShowing) bannerNext();
 }
 export function dropBanner(start) { for (let i = bq.length - 1; i >= 0; i--) if (bq[i].text.startsWith(start)) bq.splice(i, 1); if (bShowing && bShowing.text.startsWith(start)) bannerNext(); }       // a banner that has stopped being true leaves at once
-export function clearBanners() { bq.length = 0; bShowing = null; clearTimeout(bTimer); clearInterval(bCount); $('banner').classList.remove('on'); document.body.classList.remove('bannerOn'); }
+export function clearBanners() { bq.length = 0; bShowing = null; clearTimeout(bTimer); clearInterval(bCount); $('banner').classList.remove('on'); document.body.classList.remove('bannerOn'); if (kitBanner) kitBanner(null); }
 let flashShown = -1, flashEl = null, flashPrev = 0, flashStart = -1e9;
 export function showFlash(g) {
   // one short edge vignette per hit, and a new one starts at most every 350 ms (three a second): hits inside that window hold the level instead of retriggering

@@ -4,7 +4,7 @@ import { recordsFromSave, loreFromSave, kitStateFromSave, applyKitToSave, priceT
 import { ITEMS, BLESSINGS } from '../data/items.js';
 import { cardDef } from '../sim/field.js';
 import { artOf } from '../view/offer.js';
-import { runClock } from '../view/hud.js';
+import { runClock, bossKit, rideKit, setKitBanner } from '../view/hud.js';
 import { MONSTERS, FUSIONS, SPELLS, TRAPS } from '../data/cards.js';
 import { OATHS, MAPS } from '../data/progress.js';
 import { mapOpen, diffUnlocked, oathOpen, DIFF_ORDER } from '../core/meta.js';
@@ -111,6 +111,12 @@ export function mountKit(env) {
      <div class="cap" style="margin-top:1q;font-size:1.5q;color:var(--fg)" data-t="area">${St.area || ''}</div></div>
    <div class="abs sh plate" style="left:50%;top:0;padding-top:2q;transform:translateX(-50%);text-align:center;width:40q"><div class="num" style="font-size:5q;line-height:1" data-t="clock">${St.clock}</div></div>
    <div class="abs sh num" style="right:3q;top:3q;text-align:right"><div style="font-size:2.7q" class="gold"><span data-t="runGold">${St.runGold}</span> coins</div><div style="font-size:2q"><span data-t="kills">${St.kills}</span> defeated</div>${St.stakes > 0 ? `<div style="font-size:1.8q" class="ro">Stakes ×<span data-t="stakes">${St.stakes}</span></div>` : ''}</div>
+   <div class="abs sh kboss" data-on="bossOn:on" style="left:50%;top:9q;width:64q;transform:translateX(-50%);text-align:center"><div class="cap ro" style="font-size:1.4q" data-t="bossCap">${St.bossCap || ''}</div><div class="disp chroma kbn" data-on="bossCard:slam" style="font-size:3q;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" data-t="bossName">${St.bossName || ''}</div><div class="bar boss" style="height:1.6q;margin-top:.5q"><b data-w="bossPct" style="width:${St.bossPct || 0}%"></b></div></div>
+   <div class="abs sh combo plate kride" data-on="rideOff:off" style="left:50%;bottom:2.4q;width:30q;padding:1q 2q;transform:translateX(-50%);text-align:center">
+     <div class="grind kbal" data-on="balOn:on"><div class="cap cy" style="text-align:center;font-size:1.3q;margin-bottom:.6q">Balance</div><div style="position:relative"><div class="trk"></div><div class="ndl" data-w="balPct" style="left:0;width:50%"></div></div></div>
+     <div style="display:flex;align-items:center;justify-content:center;gap:1.2q"><span class="cap cy" style="font-size:1.5q">Flow</span><span class="num chroma" style="font-size:3.4q;line-height:1" data-t="flowX">×1</span><span style="display:flex;gap:.5q">${[0, 1, 2, 3, 4].map(i => `<i class="fpip" data-on="fp${i}:on"></i>`).join('')}</span><span class="cap gold" style="font-size:1.4q" data-t="rideLine"></span></div>
+     <div class="cap ro" style="font-size:1.6q;margin-top:.5q;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" data-t="rideTricks"></div>
+     <div class="num" style="font-size:2.6q;line-height:1.1"><span data-t="rideScore"></span> <span class="gold" data-t="rideBank"></span></div></div>
    <div class="abs" data-part="hand" style="left:0;bottom:0;width:76q;height:24q"></div>
    <div class="abs" style="right:3q;bottom:2.4q;display:flex;flex-direction:column;align-items:flex-end;gap:1q"><div style="display:flex;gap:.6q" data-part="items"></div><div style="display:flex;gap:.8q" data-part="spells"></div></div>`;
   // the same id the pause screen and the offers return to: in a run it is the game's HUD, with no keys of its own (the sim reads the controls)
@@ -123,7 +129,24 @@ export function mountKit(env) {
   const setZones = g => {       // the zones the save owns, from the field (the kit counts them by what was bought)
     const U = S.unl || (S.unl = {}); ['mz2', 'mz3', 'mz4'].forEach((k, i) => { U[k] = g.field.monsters.length > i + 1; }); ['sz2', 'sz3', 'sz4'].forEach((k, i) => { U[k] = g.field.spells.length > i + 1; });
   };
-  const values = g => hudValues(g, { clock: runClock(g), area: (g.stageSpec && g.stageSpec.name) || '' });
+  const values = g => Object.assign(hudValues(g, { clock: runClock(g), area: (g.stageSpec && g.stageSpec.name) || '' }), bossKit(g), rideKit(g));
+  // the pieces the kit's own HUD has no style for (the boss bar's slam, the ride meter's Flow pips, a game banner's long line), in the kit's tokens and q units
+  { const css = document.createElement('style'), q = n => `calc(var(--q)*${n})`;
+    css.textContent = `.kboss{opacity:0;transition:opacity .3s}.kboss.on{opacity:1}.kbn.slam{animation:dsui-slam .42s cubic-bezier(.2,1.5,.3,1) both;color:var(--ember)}
+      .kride{background:radial-gradient(ellipse at 50% 55%,rgba(9,6,15,.7),rgba(9,6,15,.35) 60%,transparent 80%)}.kride .kbal{position:relative;left:auto;top:auto;width:${q(22)};margin:0 auto ${q(1.4)};height:0;overflow:visible}.kride .kbal.on{height:auto}
+      .fpip{display:block;width:${q(2.2)};height:${q(1.2)};transform:skewX(-20deg);background:rgba(9,6,15,.85);box-shadow:inset 0 0 0 ${q(.15)} var(--line);transition:background .2s}.fpip.on{background:var(--cyan);box-shadow:0 0 ${q(1)} var(--cyan)}
+      .banner.game .bt{font-size:${q(3)};max-width:${q(120)};margin:0 auto;line-height:1.15}.banner.game .orn{width:${q(30)}}`;
+    (ui.el.getRootNode() || document.head).appendChild(css); }
+  let kb = null, kbKind = '';
+  setKitBanner((t, upd) => {       // the game's banners on the kit's own banner: one at a time, the game's queue keeps the timing
+    if (t == null) { if (kb) kb.classList.remove('on'); kb = null; kbKind = ''; return; }
+    if (!hudOn || ui.cur !== 'hud') return;
+    const kind = String(t).replace(/[0-9]+/g, '#');       // the same banner again, or the same words with new numbers: the line changes, the banner does not start over
+    if ((upd || kind === kbKind) && kb && kb.classList.contains('on')) { const n = kb.querySelector('.bt'); if (n && n.textContent !== t) n.textContent = t; return; }
+    kbKind = kind;
+    quiet = true; try { kb = ui.banner({ title: t, tone: /boss|hunt|horde|wake|rises|gate|time is up/i.test(t) ? 'ember' : /flow/i.test(t) ? 'cyan' : 'gold', hold: 60000 }); } finally { quiet = false; } kb.classList.add('game');       // the game's banners kept their own sounds: the kit's banner sting is for the kit's moments
+  });
+  let cardT = 0, quiet = false;
   const run = {
     show(g) {
       if (!g || !g.field) return; const fresh = lastG !== g; lastG = g; setZones(g); fromRun(g);
@@ -216,7 +239,7 @@ export function mountKit(env) {
     A.board = (u, k) => { k = +k; const d = dOf(S.duelist); if (!d) return; if (!boardOwned(meta(), d, k)) return nope(u, boardEarnedText(d, k));
       wear(meta(), d, 'board', k); Object.assign(S, wardrobeState()); env.persist(); u.refresh(); };
     const boardEarnedText = (d, k) => (S.earned || []).some(e => e.d === d.id && e.k === k) ? 'Earned: buy it in the Deck Box' : 'Not earned yet'; }
-  ui.on('sfx', e => { if (env.sfx) env.sfx(e.name, e.arg, e.step); });
+  ui.on('sfx', e => { if (env.sfx && !quiet) env.sfx(e.name, e.arg, e.step); });
   const title = DSUI.screens.title, kitDoor = title.acts.door;
   title.acts.door = (u, id) => {
     if (doors[id] && own.has(S, id)) { sync(); setOn(false); doors[id](); return; }
@@ -249,6 +272,7 @@ export function mountKit(env) {
       else setHud(false);
     },
     frame: g => run.frame(g),
+    bossCard() { if (!hudOn) return false; ui.set({ bossCard: false }); requestAnimationFrame(() => ui.set({ bossCard: true })); clearTimeout(cardT); cardT = setTimeout(() => ui.set({ bossCard: false }), 2500); return true; },       // the stage boss's name slams on the kit's boss bar
     wants: g => !!offerScreenFor(g.offer, id => !!itemArt(id)),
     offer: g => run.offer(g),
     results(g, info) {       // the run is over: the kit's tally banks what the run picked up
