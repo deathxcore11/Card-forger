@@ -38,6 +38,8 @@ import java.util.concurrent.TimeUnit
  * Android always asks the player to confirm; the first time it also asks them to allow installs from CardStashy.
  */
 object Updater {
+    /** The package the site's releases are built as (app/build.gradle applicationId). */
+    private const val RELEASE_PACKAGE = "com.cardstashy.app.nativetest"
     private const val RELEASE = "https://cardstashy.com/api/releases/current"
     private const val SITE = "https://cardstashy.com"
     private const val CHECK_EVERY = 6 * 3600_000L
@@ -97,6 +99,9 @@ object Updater {
     /** On launch and when the app comes back (at most every 6 h unless [force]); quiet when offline. */
     fun check(ctx: Context, force: Boolean = false) {
         val app = ctx.applicationContext
+        // A side-by-side test copy (its package has a suffix, like .lmtest) is not the app the site's updates are for:
+        // offering them there only ends in "That file is a different app" (Randall, 1 Dec).
+        if (app.packageName != RELEASE_PACKAGE) return
         val p = prefs(app); val now = System.currentTimeMillis()
         // A download this build already is (the installer has used it) goes at launch, offline too, not at the next check.
         if (ui == null && download?.isActive != true) scope.launch { runCatching { val have = installed(app); sweep(app, have.versionName ?: "") } }
