@@ -26,6 +26,7 @@ import { fusedBody } from './chimera.js';
 import { makeRidePose, applyRidePose } from './ridepose.js';
 import { trickPose } from './trickpose.js';
 import { boardSpec, makeBoard } from './boards.js';
+import { riderParts } from './motion.js';
 // the block look (?blocks=1): which block model draws which game actor (index.json ids). An actor with no entry, or whose file is missing, keeps its current look.
 export const BLK_ENEMY = { 0: 'husk', 1: 'runner', 2: 'seer', 3: 'ram', 4: 'bloat', 5: 'scarab', 6: 'hunter' };
 // a map theme casts its own enemies over the sim kinds (husk the swarm, runner the rusher, seer the shooter, golem the charger, bloat the exploder, scarab the flyer, hunter the pack): set before the actors are built
@@ -474,6 +475,7 @@ export class Actors {
     const P = this._pose || trickPose(rd), top = this._board3 ? 0.02 + 2.02 * this._board3.root.scale.y : 0.02 + BLOCKS.card.size.y * this._bCard.root.scale.y, cr = 1 - 0.22 * (P.crouch || 0); Rr.position.set(G.position.x, G.position.y - P.lift + top + P.bodyLift, G.position.z); Rr.rotation.order = 'YXZ'; { const tr = this._lastBH === undefined ? 0 : (rd.heading - this._lastBH) / Math.max(this._dt || 0.016, 0.004); this._lastBH = rd.heading; const want = Math.max(-0.35, Math.min(0.35, -tr * 0.09)); this._lean = (this._lean || 0) + (want - (this._lean || 0)) * Math.min(1, (this._dt || 0.016) * 9); }       // lean into a carve, up to 20 degrees, eased over about 0.12 s
     const sway = rd.grind || rd.manual || rd.flipT > 0 || rd.grabbing ? 0 : Math.sin(this.vt * 1.7) * 0.035, comp = (this._landK || 0) * 0.18 + Math.min(1, (rd.crouch || 0) / 0.6) * 0.14; Rr.position.y -= comp; Rr.scale.y = 1 - comp * 0.6; Rr.rotation.set(P.bodyPitch + comp * 0.5, rd.heading + rd.spin + P.bodyYaw, P.bodyRoll + (this._lean || 0) + sway);       // idle sway on the card, a crouch while the ollie charges, the knees giving on a landing Rr.scale.set(1, cr, 1);       // the rider stays upright over the card (the card flips under him) and takes the trick's body pose
     animateBlocks(this._bRide.id, this._bRide, g.t); for (const n in P.parts) { const pg = this._bRide.p[n]; if (pg) for (const ax in P.parts[n]) pg.rotation[ax] = P.parts[n][ax]; }
+    { const bp = this._bRide.p, mp = riderParts(rd, g.p, this.vt, this._mem || (this._mem = {}), g.duelist, n => !!bp[n], { beat: window.__dsBeat || this.vt * 1.5, bpm: 90, reduce: !!window.__dsCalm }); if (mp) for (const n in mp) for (const ax in mp[n]) bp[n].rotation[ax] += mp[n][ax]; }       // the cast's own pose on the duelist's parts while cruising (view/motion.js, ds-motion.js)
   }
   _rideRig(R, rd, p, dt) {
     const yaw = rd.heading + rd.spin; R.group.rotation.y = yaw + R.yaw;
