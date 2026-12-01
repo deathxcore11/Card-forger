@@ -1,5 +1,5 @@
 // Meta rules (pure, testable): Deck Box ranks to run modifiers, quest progress and rewards, mastery, map records, unlock sets, buying upgrades.
-import { courtMeta } from './court.js';
+import { courtMeta, beatGod } from './court.js';
 import { summonMeta, applySummonRun } from './summonUnlocks.js';
 import { DECK_BOX, STARTER, OLD_STARTER } from '../data/meta.js';
 import { START_BOARDS } from '../data/boards.js';
@@ -162,7 +162,8 @@ export const mapRecord = (meta, map, difficulty, mode) => meta.maps[mapKey(map, 
 // results: the flat run report from the sim (src/sim/results.js). Returns the quests completed by this run.
 export function applyRun(meta, r) {
   const d = defaultMeta(); for (const k of Object.keys(d)) if (meta[k] === undefined) meta[k] = d[k];           // saves from older builds gain the new fields
-  r.newSummons = applySummonRun(meta, r);       // the summons this run unlocked, for the results screen
+  r.newSummons = applySummonRun(meta, r);
+  if (r.godBeaten) r.newCourt = beatGod(meta, r.godBeaten, r.difficulty);       // a god beaten in the run: meta.court records it, and its Court God summons are won (DUEL-37)       // the summons this run unlocked, for the results screen
   const T = meta.totals, B = meta.best, mx = (k, v) => { if ((v || 0) > (B[k] || 0)) B[k] = v || 0; };
   const win = r.result === 'win' || (r.stagesCleared || 0) > 0 && r.result === 'win';
   if (r.big) {       // the big desert's own counters and the unlock ladder

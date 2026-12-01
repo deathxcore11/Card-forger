@@ -30,6 +30,7 @@ import { mixFor, pickKind } from './spawner.js';
 import { THEMES, kitOrder, GYM_KIT } from '../data/themes.js';
 import { MAP_SHAPES } from '../data/shapes/index.js';
 import { KINDS } from '../data/enemies.js';
+import { courtArm, courtTick } from './court-fight.js';
 
 const spot = { x: 0, y: 0, z: 0 };
 const clockText = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
@@ -90,7 +91,8 @@ export function updateStages(g, dt) {
 
   if (g.gateDown) { const sp = g.gateDown; g.gateDown = null; gateCleared(g, sp); return; }
   if (g.circle) { circleTick(g, dt); if (g.openFlow) spawner(g, dt, false, false); return; }       // the horde keeps rising while the gateway stands open
-  if (g.altar) { altarTick(g); return; }
+  if (g.altar) { altarTick(g); if (g.court) courtTick(g); return; }
+  if (g.court) courtTick(g);       // flow v2's endless Overtime after the last boss: the mouth to the Court stands open in it
 
   if (g.openFlow) { if (g.flow2) flow2Tick(g, dt); else openTick(g, dt); fusionGuard(g, dt); spawner(g, dt, G.state === 'fight', false); return; }
   // timeline: announce 5 s ahead on a chosen boss ring, then spawn there
@@ -187,7 +189,7 @@ function gateCleared(g, sp) {
   g.chests.push({ x: sp.x, y: sp.y, z: sp.z, open: false, kind: 'sealed' });
   const spot = goodSpot(g, sp, last ? sp.x : sp.x + 8, last ? sp.z + 6 : sp.z);
   if (last) {
-    g.won = true; g.bossKilled = true; g.altar = { x: spot.x, z: spot.z, used: false };
+    g.won = true; g.bossKilled = true; g.altar = { x: spot.x, z: spot.z, used: false }; courtArm(g, spot.x, spot.z);
     g.event('banner', S.gate.name + ' falls. VICTORY. The Final Altar rises.');
   } else {
     g.circle = { x: spot.x, z: spot.z, t: g.openFlow ? 1e9 : RUNSPEC.circleSeconds };
@@ -464,7 +466,7 @@ function startHunt(g) {
 function bossFell2(g, sp, last) {
   const S = g.stageSpec;
   g.ot2 = { t: 0, shades: false, endless: last };
-  if (last) { g.won = true; g.bossKilled = true; g.event('banner', S.gate.name + ' falls. Endless Overtime: stay alive, the score keeps climbing.'); return; }
+  if (last) { g.won = true; g.bossKilled = true; courtArm(g, sp.x, sp.z); g.event('banner', S.gate.name + ' falls. Endless Overtime: stay alive, the score keeps climbing.'); return; }
   const at = { x: 0, y: 0, z: 0 }; if (!openSpot(g, sp.x, sp.z, OT2.portalMin, OT2.portalMax, 17, at)) { at.x = sp.x + OT2.portalMin; at.z = sp.z; }
   g.circle = { x: at.x, z: at.z, t: 1e9, portal: true };
   g.event('banner', S.gate.name + ' falls. A portal opens ' + Math.round(Math.sqrt((at.x - g.p.x) * (at.x - g.p.x) + (at.z - g.p.z) * (at.z - g.p.z))) + ' m away. Overtime: the longer you stay, the more it pays.');

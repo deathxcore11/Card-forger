@@ -149,7 +149,7 @@ const ORDER = ['common', 'rare', 'epic', 'legendary'];
 export function candidates(g, minRarity) {
   const f = g.field, c = [], free = f.monsters.some(m => !m), freeS = f.spells.some(s => !s);
   const minI = minRarity ? ORDER.indexOf(minRarity) : 0;
-  const push = (id, kind, isNew, to) => { const RB = MONSTERS[id] && MONSTERS[id].roster; if (RB && !(g.opts && g.opts.roster)) return; if (MONSTERS[id] && g.unlockedSummons && !g.unlockedSummons.has(id)) return; if (MONSTERS[id] && isNew && g.pool && !g.pool.has(id)) return;       /* only the run's chosen pool deals new summons (LOAD-02); one already on the field still levels and fuses */       /* a save owns 8 summons at first and unlocks the rest (src/core/summonUnlocks.js) */ if (!RB && g.unlockedCards && (MONSTERS[id] || SPELLS[id] || TRAPS[id] || ONE_SHOTS[id]) && !g.unlockedCards.has(id)) return;       /* the roster's basics are all in the pool of a roster game (their unlock rules are not set yet) */ const d = cardDef(id); if (f.banished.has(id)) return; if (kind === 'monster') { const own = f.monsters.find(x => x && x.id === id); if (isNew) c.push({ id, kind, isNew, to, any: true, rarity: 'common' }); else if (!minI) c.push({ id, kind, isNew, to, rarity: FUSIONS[id] ? d.rarity || 'common' : (own && own.rar) || 'common', roll: own && own.rm }); return; }       /* a base summon has no rarity of its own: a new copy rolls one when it is dealt (below); an upgrade shows the copy on the field */ if (ORDER.indexOf(d.rarity || 'common') >= minI) c.push({ id, kind, isNew, to, rarity: d.rarity || 'common' }); };
+  const push = (id, kind, isNew, to) => { if (MONSTERS[id] && MONSTERS[id].god && !courtPush(g, f, c, id, isNew, to)) return; const RB = MONSTERS[id] && MONSTERS[id].roster; if (RB && !(g.opts && g.opts.roster)) return; if (MONSTERS[id] && g.unlockedSummons && !g.unlockedSummons.has(id)) return; if (MONSTERS[id] && isNew && g.pool && !g.pool.has(id)) return;       /* only the run's chosen pool deals new summons (LOAD-02); one already on the field still levels and fuses */       /* a save owns 8 summons at first and unlocks the rest (src/core/summonUnlocks.js) */ if (!RB && g.unlockedCards && (MONSTERS[id] || SPELLS[id] || TRAPS[id] || ONE_SHOTS[id]) && !g.unlockedCards.has(id)) return;       /* the roster's basics are all in the pool of a roster game (their unlock rules are not set yet) */ const d = cardDef(id); if (f.banished.has(id)) return; if (kind === 'monster') { const own = f.monsters.find(x => x && x.id === id); if (isNew) c.push({ id, kind, isNew, to, any: true, rarity: 'common' }); else if (!minI) c.push({ id, kind, isNew, to, rarity: FUSIONS[id] ? d.rarity || 'common' : (own && own.rar) || 'common', roll: own && own.rm }); return; }       /* a base summon has no rarity of its own: a new copy rolls one when it is dealt (below); an upgrade shows the copy on the field */ if (ORDER.indexOf(d.rarity || 'common') >= minI) c.push({ id, kind, isNew, to, rarity: d.rarity || 'common' }); };
   for (const id of Object.keys(MONSTERS)) {
     const m = f.monsters.find(x => x && x.id === id);
     if (m) { if (m.level < monsterMax(id)) push(id, 'monster', false, m.level + 1); }
@@ -168,6 +168,14 @@ export function candidates(g, minRarity) {
   return c;
 }
 
+// a Court God summon (DUEL-37): dealt only once its god is beaten (opts.meta.court lists the ones won), and very rarely; one already on the field levels as any summon. Returns false when the caller is done with it
+export const COURT_DRAW = 0.03;
+function courtPush(g, f, c, id, isNew, to) {
+  const won = g.opts && g.opts.meta && g.opts.meta.court, own = f.monsters.find(x => x && x.id === id);
+  if (own || !isNew) { if (own && !f.banished.has(id)) c.push({ id, kind: 'monster', isNew: false, to, rarity: own.rar || 'common', roll: own.rm }); return false; }
+  if (!won || !won.includes(id) || f.banished.has(id) || g.rl() >= COURT_DRAW) return false;
+  c.push({ id, kind: 'monster', isNew: true, to, any: true, rarity: 'common' }); return false;
+}
 function bonusFree(slots, bonus) { const i = slots.findIndex((x, k) => !x && bonus[k] > 0); return i >= 0 ? bonus[i] : 0; }
 // Offer rules: an owned monster's upgrade is in at most one of the three slots, and in at most 2 of any 3 consecutive offers
 // (a Redraw or Banish rebuilds the current offer and is exempt, so spending one is how you ask for more).

@@ -46,7 +46,9 @@ import { OWN as OWN_NS } from './view/ownfx.js';
 const OWN_UNI = OWN_NS.uni;
 import { MONSTERS, FUSIONS, formOf } from './data/cards.js';
 import { buildOf } from './sim/fusion.js';
-import { COURT_NEW_IDS, riderModel } from './data/court.js';
+import { COURT_NEW_IDS, COURT_GODS, riderModel } from './data/court.js';
+import { courtArm, startGodFight, godDeck, godToMeet, courtOpenFor } from './sim/court-fight.js';
+import { courtMeta } from './core/court.js';
 import { bodyIds } from './data/basics.js';
 import { RAMP } from './data/fxramp.js';
 import { ownColour } from './view/fxcolour.js';
@@ -75,7 +77,7 @@ import { Props } from './view/props.js';
 import { quantise, emptyRecord } from './sim/input.js';
 import { loadSave, recordRun, writeSave } from './core/save.js';
 import { createBrowserHost } from './core/host.js';
-import { simMeta, applyRun, unseal, diffUnlocked } from './core/meta.js';
+import { simMeta, applyRun, unseal, diffUnlocked, mapRecord } from './core/meta.js';
 import { showDeckBox, showLibrary } from './view/metaui.js';
 import { mountKit } from './ui/dsui-bridge.js';
 import { takeCode, MENU_REDRAW, MENU_PASS, MENU_LEAVE, MENU_BANISH } from './sim/input.js';
@@ -324,6 +326,9 @@ function beginNow(mode, sel) {
   game.opts.rideAssist = inputMode() === 'touch' && window.__dsRideHelpers !== false; game.opts.autoGrind = !(inputMode() === 'touch' && window.__dsRideHelpers === false);       // Riding helpers (touch): landing assist and auto-grind, each off with the setting
   { const owned = save.meta.boards || ['plain-back', 'sun-back', 'tide-back']; game.opts.board = owned.includes(save.meta.board) ? save.meta.board : 'plain-back'; }       // the card back you ride       // Card Riding landing assist: on for touch (Flow x1 and x2 only)
   if (!diffUnlocked(save.meta, game.opts.map, game.opts.difficulty)) { game.opts.difficulty = 'easy'; if (save.settings.difficulty !== 'easy' && !diffUnlocked(save.meta, game.opts.map, save.settings.difficulty)) save.settings.difficulty = 'easy'; }       // a locked difficulty can never be the one played (debug starts and old saves included)
+  { const q = (/[?&]court=([a-z]+)/.exec(location.search) || [])[1], open = courtOpenFor(MAPS_ALL.map(m => m.id), id => (mapRecord(save.meta, id, 'hard', 'run').cleared || []).length > 0);       // the Court: met after the night's boss on Hard once every map is cleared on Hard (?court=<god> to meet one in any run)
+    game.opts.court = COURT_GODS.includes(q) ? q : game.opts.difficulty === 'hard' && open ? godToMeet(courtMeta(save.meta).beaten, Date.now() & 0xffff) : null;
+    if (game.opts.court) loadMapModels(godDeck(game.opts.court)); }       // its four Court God summons, loaded long before the fight
   ended = false; plateIdol = false; sigils.length = 0; lastFusions = 0; holdT = 0; seenSp.clear(); fx.push = 0; capBurstDone = false; tb.on = false; tb.fired = false; fx.dir.newRun(); fx.stopB.log.length = 0; fx.stopB.last = -1e9; fx.stopLog.length = 0; game.opts.meta = simMeta(save.meta); bars.reset(); game.reset(/[?&]seed=(\d+)/.test(location.search) ? +/[?&]seed=(\d+)/.exec(location.search)[1] : Date.now() & 0xffff, duelist); game.acc = 0; input.yaw = 0; input.pitch = 0; startYawDue = true; chase.reset(); input.keys = {};
   for (const m of actors.monsters.values()) scene.remove(m); actors.monsters.clear();
   for (const m of actors.specials.values()) scene.remove(m); actors.specials.clear();
@@ -530,7 +535,9 @@ if (kit && MODE === 'start') kit.showTitle();
 actors.onBoard = id => SD.board(id);       /* an Epic board's landing shimmer (CALL-38) follows the board the rider stands on */
 function soundFor(type, a, b, c, data) {
   if (!audio.ok || !audio.ctx) return;
-  if (type === 'summon' || type === 'evolve' || type === 'fused') { SD.event(type, data); return; }       // these carry the id as their text
+  if (type === 'summon' || type === 'evolve' || type === 'fused') { SD.event(type, data); return; }
+  if (type === 'godmeet') { SD.event('mouth-open', 'mouth-' + data + '-n'); return; }       // a god rises from its mouth: the mouth's open (the shared one until the pack has the Court's)
+  if (type === 'courtgate' || type === 'godcall') { SD.event('mouth-shut', 'mouth-court'); return; }       // these carry the id as their text
   if (type === 'lootdrop') { SD.event(type, 0, a, b); return; }       // (x, z): the tier is rolled when it opens
   if (type === 'stage') { const k = MAPKEY[game && game.opts && game.opts.theme] || 'desert'; setRoom(SD.room(k)); SD.event('mapintro', k); return; }
   if (type === 'lipair') { SD.event('liptrick', parkMat(), a, b); return; }       // a park bowl's lip: the hit of what the lip is made of
@@ -641,6 +648,7 @@ function ringMarks() {
       if (now >= (ringMarks.p || 0)) { ringMarks.p = now + 0.25; const y = groundY(c.x, c.z); fx.ring(c.x, y + 0.2, c.z, 4.5, 0xff4a3a, 0.6); fx.ring(c.x, y + 1.6, c.z, 3, 0xffb0a0, 0.5); fx.ring(c.x, y + 3.2, c.z, 2.2, 0xff4a3a, 0.5); fx.burst(c.x, y + 1.2, c.z, 6, 0xff5040, 3, 3, 0.25, 0.8, -1); }
       if (d < 60 && d > 5) for (let k = 0; k < 2; k++) { const a = Math.random() * 6.283, r = 2 + Math.random() * 6, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r; fx.spark(x, p.y + 0.6 + Math.random() * 1.6, z, dx / d * 18, 0.2, dz / d * 18, 0xff5a40, 0.08, 0.45); } }
     if (game.circle && now >= (ringMarks.c || 0)) { ringMarks.c = now + 0.5; fx.ring(game.circle.x, groundY(game.circle.x, game.circle.z) + 0.1, game.circle.z, 3.5, 0xc9a3ff, 0.7); }
+    { const C = game.court; if (C && C.state === 'gate' && now >= (ringMarks.g || 0)) { ringMarks.g = now + 0.3; const y = groundY(C.x, C.z) + 0.08; fx.ring(C.x, y, C.z, 4, 0xe8c56a, 0.7); fx.ring(C.x, y + 0.04, C.z, 2.6, 0xb080ff, 0.6); fx.ring(C.x, y + 0.08, C.z, 1.2, 0xfff0b0, 0.5); } }       // the mouth laid flat (RUN-32): rings on the ground where the Court opens
     if (game.altar && !game.altar.used && now >= (ringMarks.a || 0)) { ringMarks.a = now + 0.5; fx.ring(game.altar.x, groundY(game.altar.x, game.altar.z) + 0.1, game.altar.z, 3.5, 0xffd56a, 0.7); }
   }
 }
@@ -977,6 +985,7 @@ window.__ds = {
   summonPos: () => { const g = actors.monsters.values().next().value; return g ? { x: g.position.x, y: g.position.y, z: g.position.z } : null; },
   measure: kind => { const A = actors; if (kind === 'duelist') return measureObject(A.rig.group); if (kind === 'summon') { const g = A.monsters.values().next().value; return g ? measureObject(g) : { n: 0 }; } if (String(kind).startsWith('enemy')) return measureObject(null, A.kinds[+String(kind).slice(6) || 0].body); return { n: 0 }; },
   renderer, get water() { return waterMesh; }, blitNow: drawFrame, paletteStrength: v => { blitMat.uniforms.strength.value = v; }, rigSil: () => actors.rig.see.sil, rigExtras: () => actors.rig.see.extras, rigMeshCount: () => { let n = 0, x = 0; if (actors.rig) actors.rig.group.traverse(o => { if (o.isMesh) { if (o.userData.extra) x++; else n++; } }); return { bodies: n, extras: x }; },
+  courtNow: god => { game.opts.court = god; loadMapModels(godDeck(god)); const a = game.p.yaw || 0; courtArm(game, game.p.x + Math.sin(a) * 6, game.p.z + Math.cos(a) * 6); return startGodFight(game); },       // test hook: meet a god here and now
   fitHud, minimap, props, game, input, chase, touch, pickAndUse, threads, ambient, toggleMap, mapIsOpen: () => mapOpen, cfg: CFG, camera, scene, actors, assets, prof,
   mode: () => MODE, SD,
   start: begin, begin, results, setMode, menus, fx, onEvent, save,

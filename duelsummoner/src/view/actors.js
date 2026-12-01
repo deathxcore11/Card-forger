@@ -369,7 +369,7 @@ export class Actors {
 
   _specialMesh(sp) {
     const g = new T.Group(), r = sp.radius;
-    const own = sp.id && BLOCKS['b-ds-' + sp.id] ? 'b-ds-' + sp.id : null;       /* a boss's own model (b-ds-<id>, the missing-models batch of 30 Nov); the engine's shared block when it has none */
+    const own = sp.look && BLOCKS[sp.look] ? sp.look : sp.id && BLOCKS['b-ds-' + sp.id] ? 'b-ds-' + sp.id : null;       /* a Court god and the summon it deals wear their baked looks (sp.look) */       /* a boss's own model (b-ds-<id>, the missing-models batch of 30 Nov); the engine's shared block when it has none */
     const bid = own || (sp.kind === 'idol' && sp.twin && sp.x > sp.twin.x ? 'jackalC' : BLK_SPECIAL[sp.kind]);
     if (bid && BLOCKS[bid]) g.add(this._blk(bid, SCALE.engineRef[sp.kind] || 3.9, 'y', true));       // the block look, built at the engine's reference height (data/scale.js) so the scale below makes the model exactly the boss's size in the sim (it was 5.8, 2.4 and 3.4 against refs of 5.9, 2.3 and 3.9: the warden drew 13% short of its hit size)
     else if (sp.kind === 'warden') {
@@ -640,7 +640,8 @@ export class Actors {
     const spLive = this._spLive || (this._spLive = new Set()); spLive.clear();
     for (const sp of g.sp) {
       if (!sp.alive) continue; spLive.add(sp);
-      let mesh = this.specials.get(sp); if (!mesh) { mesh = this._specialMesh(sp); mesh.traverse(o => { if (o.material && !o.material._seeActor) { o.material._seeActor = true; seeActor(o.material); } }); this.specials.set(sp, mesh); mesh.userData.born = this.vt; fx.ring(sp.x, sp.y, sp.z, 5, 0xe8b84a, 0.7); fx.burst(sp.x, sp.y + 1, sp.z, 24, 0xe8b84a, 4, 6, 0.3, 0.8, 6); fx.moment('special', 'B', { shake: 0.25 }); }
+      let mesh = this.specials.get(sp); if (!mesh && sp.look && !BLOCKS[sp.look]) continue;       /* a Court look still loading: nothing is drawn until it is there, never a stand-in */
+      if (!mesh) { mesh = this._specialMesh(sp); mesh.traverse(o => { if (o.material && !o.material._seeActor) { o.material._seeActor = true; seeActor(o.material); } }); this.specials.set(sp, mesh); mesh.userData.born = this.vt; fx.ring(sp.x, sp.y, sp.z, 5, 0xe8b84a, 0.7); fx.burst(sp.x, sp.y + 1, sp.z, 24, 0xe8b84a, 4, 6, 0.3, 0.8, 6); fx.moment('special', 'B', { shake: 0.25 }); }
       mesh.scale.setScalar((0.3 + 0.7 * this._pop((this.vt - mesh.userData.born) / 0.6)) * mesh.userData.base);
       const x = pl(sp.px, sp.x, a), y = pl(sp.py, sp.y, a), z = pl(sp.pz, sp.z, a);
       mesh.position.set(x, y, z); mesh.rotation.y = turnLerp(sp.pface, sp.face, a);
