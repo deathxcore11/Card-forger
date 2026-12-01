@@ -62,7 +62,7 @@ export const BOSS_CODEX = {
   heir: { name: 'The Hollow Heir', job: 'Fights as a second duelist with its own summons' },
   unsealed: { name: 'The Unsealed One', job: 'A sealed giant in five pieces; each piece you free fights beside it', secret: 'Under the seal stones: the open fifth plot of the Four Graves' },
   'sleeping-ace': { name: 'The Sleeping Ace', job: 'Wakes one bone at a time and copies the last summon that hit it', secret: 'Buried bones: dig among the bones of the Great Spine' },
-  'starless-dealer': { name: 'Starless Dealer', job: 'Deals three cards face down; you pick one, it plays the other two', secret: 'Star gate: the Dealer\'s Gap, holding no coins' },
+  'starless-dealer': { name: 'Starless Dealer', job: 'Deals three cards face down; you pick one, it plays the other two', secret: 'Star gate: win the wager of the Dealer\'s Gap twice in one run' },
   'first-summon': { name: 'The First Summon', job: 'A chimera of the fusions you have made most', secret: 'Mirage oasis: the Spire Oasis, at night' }
 };
 // the boss stand-ins' colours, from the enemy palette only (dust, grave, bone): gold, XP cyan, violet and danger red are never an enemy colour

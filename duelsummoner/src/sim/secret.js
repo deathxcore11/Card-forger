@@ -3,7 +3,7 @@
 // a faint ring of dust shows within a few metres of it. Riding onto it, when its one ask is met, wakes its secret boss beside it, in its own baked body.
 //   Under the seal stones: the open fifth plot of The Four Graves (the five sealers kept a piece each; the desert has four of their graves) -> the Unsealed One
 //   Buried bones: the bones of The Great Spine, dug for a bar (hold {use}) -> the Sleeping Ace (it lost one duel and lay down here)
-//   Star gate: The Dealer's Gap, entered holding no coins -> the Starless Dealer
+//   Star gate: The Dealer's Gap, its wager won twice in one run (win, ride out, come back, win again; a loss between does not reset it) -> the Starless Dealer, on the second win (proposed rule, 1 Dec)
 //   Mirage oasis: The Spire Oasis, at night -> the First Summon
 // Simplest readings where the Bible is open: each wakes once a run, on any difficulty; each fights on the shared boss engine (sim/court-fight.js: bolt fans
 // and marked rings, by its delivery), not yet its own codex rule; a win is recorded on the save (meta.secrets) and pays gold banked between runs, never an
@@ -14,12 +14,13 @@ import { heightAt } from './terrain.js';
 import { cos, sin } from './dmath.js';
 import { body, hover, attack, ringTick } from './court-fight.js';
 import { addFx } from './combat.js';
+import { gapTick, gapSpots } from './gap.js';
 
-export const SECRET = { r: 3, wake: 60, show: 12, dig: 2, hpK: 1.2, size: 7, radius: 2, keep: 11, speed: 4.5, cd: 2.4, gold: 150, goldAgain: 25 };
+export const SECRET = { r: 3, wake: 60, show: 12, dig: 2, hpK: 1.2, size: 7, radius: 2, keep: 11, speed: 4.5, cd: 2.4, gold: 150, goldAgain: 25, gapWins: 2 };
 export const SECRET_AREAS = [
   { id: 'unsealed', name: 'The Unsealed One', area: 'Under the seal stones', place: 'desert-secret-02', dir: [-0.62, 0.62], ask: 'enter', d: ['lob', 'mark'] },
   { id: 'sleeping-ace', name: 'The Sleeping Ace', area: 'Buried bones', place: 'desert-the-great-spine', dir: [0.55, -0.55], ask: 'dig', d: ['bolt', 'pulse'] },
-  { id: 'starless-dealer', name: 'Starless Dealer', area: 'Star gate', place: 'desert-special-04', dir: [0.62, 0.62], ask: 'nocoins', d: ['mark', 'mark', 'lob'] },
+  { id: 'starless-dealer', name: 'Starless Dealer', area: 'Star gate', place: 'desert-special-04', dir: [0.62, 0.62], ask: 'wintwice', d: ['mark', 'mark', 'lob'] },
   { id: 'first-summon', name: 'The First Summon', area: 'Mirage oasis', place: 'desert-vendor-12', dir: [-0.6, -0.6], ask: 'night', d: ['bolt', 'lob', 'mark'] }
 ];
 const SPEC = {}; for (const s of PARK_FILES.desert || []) SPEC[s.id] = s;
@@ -35,7 +36,6 @@ export function secretSpot(A) {
 }
 const onDesert = g => !!(g.big && g.map && g.map.big && g.opts && g.opts.plan && (g.opts.theme || 'desert') === 'desert' && g.mode === 'run');
 function askMet(g, A, s, dt) {
-  if (A.ask === 'nocoins') return (g.coins | 0) === 0;
   if (A.ask === 'night') return g.stage >= 2;
   if (A.ask === 'dig') { const c = g._cmd; s.dig = c && (c.use || c.hold) ? (s.dig || 0) + dt : 0; g.stagePrompt = 'Hold {use}: dig'; return s.dig >= SECRET.dig; }
   return true;
@@ -43,8 +43,10 @@ function askMet(g, A, s, dt) {
 export function secretTick(g, dt) {
   if (!onDesert(g) || (g.sky && g.sky.state !== 'mouth')) return;
   const T = g.secrets || (g.secrets = { at: {}, woke: {}, won: [] }), p = g.p;
+  gapTick(g);
   for (const A of SECRET_AREAS) {
     if (T.woke[A.id]) continue;
+    if (A.ask === 'wintwice') { if (g.gap && g.gap.wins >= SECRET.gapWins) wakeSecret(g, A, secretSpot(A) || gapSpots().prize); continue; }       // the Dealer comes on the second win, wherever the rider stands
     const q = PLACE[A.place]; if (!q) continue; const dx0 = p.x - q[2], dz0 = p.z - q[3]; if (dx0 * dx0 + dz0 * dz0 > 300 * 300) continue;
     let s = T.at[A.id]; if (s === undefined) s = T.at[A.id] = secretSpot(A); if (!s) continue;
     const dx = p.x - s.x, dz = p.z - s.z, d2 = dx * dx + dz * dz; if (d2 > SECRET.r * SECRET.r || Math.abs(p.y - s.y) > 3) { s.dig = 0; continue; }
