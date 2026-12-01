@@ -52,6 +52,7 @@ export function initMenus(env) {
 
   // ---------- main menu ----------
   function showMain() { document.body.dataset.menu = 'main';
+    if (env.kitMain && env.kitMain()) return;       // the UI kit draws the main menu
     stopPreview(); document.body.dataset.cam = 'center'; $('menuScreen').classList.remove('on'); $('startScreen').classList.add('on'); lastKey = '';
     const tracker = closestQuests(meta(), 12).filter((x, i, A) => A.findIndex(y => y.q.name.replace(/ rank \d+$/, '') === x.q.name.replace(/ rank \d+$/, '')) === i).slice(0, 3).map(({ q, frac }) => '<div class="trk"><b>' + q.name + '</b><span>' + questProgress(meta(), q) + ' / ' + q.goal + '</span>' + bar(frac) + '</div>').join('');
     const recs = []; for (const map of MAPS) for (const d of DIFFICULTIES) { const r = mapRecord(meta(), map.id, d, 'run'); if (r.bestScore) recs.push(map.name + ', ' + DIFFICULTY[d].name + ': ' + r.bestScore + (r.bestTime ? ' (' + clockText(r.bestTime) + ')' : '')); }

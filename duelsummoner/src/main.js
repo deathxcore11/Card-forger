@@ -76,6 +76,7 @@ import { loadSave, recordRun, writeSave } from './core/save.js';
 import { createBrowserHost } from './core/host.js';
 import { simMeta, applyRun, unseal, diffUnlocked } from './core/meta.js';
 import { showDeckBox, showLibrary } from './view/metaui.js';
+import { mountKit } from './ui/dsui-bridge.js';
 import { QUESTS } from './data/meta.js';
 import { Fx } from './view/fx.js';
 import { Juice } from './view/juice.js';
@@ -263,6 +264,7 @@ syncMap();
 let touch = null, autoWalk = null, mapOpen = false;                                        // tap-to-use: walk to a far chest, then open it
 const sealToast = sealToasts(showBanner);
 const GUARD = { ds: 'guard' };       /* the Back guard's history entry (see popstate below) */
+let kit = null;       // the UI kit over the page (src/ui/dsui-bridge.js), mounted once the sound director exists
 let pendingUse = false, MODE = 'start', last = 0, frozen = false, holdT = 0, lastFusions = 0;
 
 // settings: reduce motion turns off shake, hit-stop, flashes, the boss zoom and the follow lag
@@ -296,6 +298,7 @@ function setMode(m) {
   if (m !== 'play' && document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
   $('hint').textContent = m === 'play' && !document.pointerLockElement && !(touch && touch.isTouch) && !firstPad() ? 'Click the map to look around' : ''; if (touch) touch.setEnabled(m === 'play');
   if (m === 'pause') renderPause(game);
+  if (kit) kit.mode(m, game);
   last = 0;
 }
 function begin(mode, sel) {       // a short loading card first: the stage is drawn by the generator (a few hundred ms), so the card must be on screen before that work starts
@@ -336,7 +339,7 @@ function menuLandmark() {       // what the menu camera looks toward: the neares
 let freshSeals = [];
 initThumbs(renderer);
 const portraits = {}; for (const id of Object.keys(actors.rigs)) { const b = bakeDuelist(renderer, actors.rigs[id]); if (b) portraits[id] = b; }       // real-model pictures for the duelist screen, taken once
-const menus = initMenus({ save, portraits, freshSeals: () => freshSeals, persist: () => writeSave(host, save), begin, bindSettings: () => { bindSettings(); },
+const menus = initMenus({ kitMain: () => (kit ? kit.showTitle() : false), save, portraits, freshSeals: () => freshSeals, persist: () => writeSave(host, save), begin, bindSettings: () => { bindSettings(); },
   showDeckBox: () => { document.body.dataset.menu = 'shop'; showDeckBox(save, () => writeSave(host, save), () => menus.showMain()); } });
 $('restartBtn').addEventListener('click', () => begin(game.opts.mode, { duelist, difficulty: game.opts.difficulty, oaths: game.opts.oaths, map: game.opts.map }));
 $('menuBtn').addEventListener('click', () => { setMode('start'); menus.showMain(); });
@@ -370,6 +373,7 @@ window.addEventListener('keydown', e => {
   if (MODE === 'offer' && !e.repeat) offerKey(game, e.code, menu);
 });
 // Pad in every mode: Start pauses and resumes, Select opens the map, B backs out, d-pad and stick move the gold ring, A presses, X redraws and Y passes in an offer.
+const inAppPad = () => / CardStashyDS/.test(navigator.userAgent || '');
 const padEdges = new PadEdges(); let fitN = 0;
 // the proof overlay (engine plan 0a): enemies on screen, frames a second (median over 2 s), draw calls, triangles, internal size, WebGL version and the download size. View only; hidden by default.
 let proofOn = false; const proofEl = $('proof'), frameMs = [], dl = { mb: null };
@@ -416,6 +420,7 @@ function systemBack(viaHistory) {
 window.addEventListener('popstate', () => { systemBack(true); });
 installBridge(() => systemBack(false));       /* inside the app the system Back comes as window.DS_BACK() instead (src/core/appbridge.js) */
 function padPress(n) {
+  if (kit && kit.on && inAppPad()) { kit.press(n); return; }       // inside the app the kit cannot read the pad itself; in a browser it does
   if (mapOpen) { if (n === 'select' || n === 'b') toggleMap(false); else if (n === 'start') { toggleMap(false); setMode('pause'); } else if (n === 'lb' || n === 'rb') { const T = ['map', 'build', 'stats']; qlTab(T[(T.indexOf(qlCur) + (n === 'rb' ? 1 : 2)) % 3]); } return; }
   if (MODE === 'play') {
     if (mapOpen) { if (n === 'select' || n === 'b') toggleMap(false); else if (n === 'start') { toggleMap(false); setMode('pause'); } else if (n === 'lb' || n === 'rb') { const T = ['map', 'build', 'stats']; qlTab(T[(T.indexOf(qlCur) + (n === 'rb' ? 1 : 2)) % 3]); } return; }
@@ -489,6 +494,7 @@ function results() {
   { const rows = Object.entries(game.dealtLog).map(([k, a]) => [k, a.reduce((s, v) => s + (v || 0), 0)]).filter(r => r[1] > 0).sort((a, b) => b[1] - a[1]), tot = rows.reduce((s, r) => s + r[1], 0);      // a bar for every source with its share of all the damage you dealt
     $('dShare').innerHTML = tot > 0 ? '<div class="dim" style="margin:6px 0 2px">Damage dealt, by source</div>' + rows.slice(0, 7).map(r => { const p = Math.round(r[1] / tot * 100); return '<div style="display:grid;grid-template-columns:38% 1fr 3.2em;gap:6px;align-items:center;margin:2px 0"><span style="overflow:hidden;white-space:nowrap;text-transform:capitalize">' + r[0].replace(/-/g, ' ') + '</span><span style="background:#2a2036;height:0.9em;display:block"><i style="display:block;height:100%;width:' + Math.max(2, p) + '%;background:#ffd23f"></i></span><span style="text-align:right">' + p + '%</span></div>'; }).join('') : ''; }
   drawHud(game, true); setMode('dead');
+  if (kit) kit.results(game, { chips: Math.floor(game.starChips() * (DIFF_CHIPS[game.difficulty] || 1)) });
 }
 // count-ups on the results screen (instant with reduce motion)
 function countUp(id, to) {
@@ -510,6 +516,12 @@ const SD = createDirector({ play, now: () => (audio.ctx ? audio.ctx.currentTime 
   cryOf: id => { const D = MONSTERS[id] || FUSIONS[id]; if (!D) return null; let B = null; try { B = buildOf(id); } catch (e) { /* not a build */ } const m = game && game.field && (game.field.monsters || []).find(q => q && q.id === id);
     return { name: D.name, job: JOBOF[B && B.chain[0] ? B.chain[0].d : 'bite'] || 'melee', els: (B && B.els) || D.elements || [], tier: m ? formOf(id, m.level) + 1 : 1, rank: (B && B.rank) || 0, god: !!(D.god || D.tier === 'god'), secret: !!D.secret }; },
   hp: () => (game && game.p && game.p.maxHp ? game.p.hp / game.p.maxHp : 1), drive: () => (runSignal.mods || 0) / 4, loop: loopStart, preload, has: code => audio.takes.has(code) });
+kit = mountKit({ save, portraits, sel: () => menus.sel, persist: () => writeSave(host, save), begin, applySettings: () => { bindSettings(); },
+  audio: () => audio, musicClock, sfx: (name, arg, step) => SD.ui(name, arg, step),
+  resume: () => $('resumeBtn').click(), endRun: () => { game.endRun(); results(); }, toMenu: () => { setMode('start'); menus.showMain(); },
+  leaveLegacy: () => { $('menuScreen').classList.remove('on'); $('metaScreen').classList.remove('on'); $('startScreen').classList.remove('on'); },
+  legacy: (w, tab) => { if (w === 'quests') menus.showQuests(); else menus.showLibrary(tab); } });
+if (kit && MODE === 'start') kit.showTitle();
 actors.onBoard = id => SD.board(id);       /* an Epic board's landing shimmer (CALL-38) follows the board the rider stands on */
 function soundFor(type, a, b, c, data) {
   if (!audio.ok || !audio.ctx) return;
