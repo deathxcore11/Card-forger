@@ -1,7 +1,7 @@
 // How a skate place looks (gen/world/places.js): the paint of every 25 cm ground column of its floor, pools, stairs and ledges, and one mesh per place for what stands up out of it:
 // the walls in courses with blind arches, the columns and their lintels, handrails, the gold grind edges, statues, palms, urns, the aqueduct's arcade, the map's structure model.
 // All of it in the place's own frame (u, v, height over the deck), turned into the world by the place's quarter turn, so a box stays a box on the block grid.
-import { MAT, Z_LIP, Z_WALL, Z_FLOOR, Z_DECK, MODE_VIEW, evalLocal } from '../gen/world/places.js';
+import { MAT, Z_LIP, Z_WALL, Z_FLOOR, Z_DECK, MODE_VIEW, evalLocal, PART_T } from '../gen/world/places.js';
 import { palmClump, kitGeo } from './openDressing.js';
 const mixc = (a, b, t) => { const m = s => Math.round(((a >> s) & 255) * (1 - t) + ((b >> s) & 255) * t); return (m(16) << 16) | (m(8) << 8) | m(0); };
 const dim = (c, k) => ((Math.min(255, Math.round(((c >> 16) & 255) * k)) << 16) | (Math.min(255, Math.round(((c >> 8) & 255) * k)) << 8) | Math.min(255, Math.round((c & 255) * k)));
@@ -37,7 +37,7 @@ function sandGrid(P) {
 const sandAt = (G, P, u, v) => { const fu = Math.max(0, Math.min(G.nu - 1.001, u + P.A)), fv = Math.max(0, Math.min(G.nv - 1.001, v + P.B)), i = Math.floor(fu), j = Math.floor(fv), tu = fu - i, tv = fv - j, D = G.D, k = j * G.nu + i;
   return (D[k] * (1 - tu) + D[k + 1] * tu) * (1 - tv) + (D[k + G.nu] * (1 - tu) + D[k + G.nu + 1] * tu) * tv; };
 export function placePaint(P, x, z, o) {
-  if (!P._sand) { const keep = { h: o.h, mat: o.mat, zone: o.zone, d: o.d, w: o.w, part: o.part, k: o.k }; P._sand = sandGrid(P); Object.assign(o, keep); }       // (evalLocal shares its answer object with the caller, so the caller's reading is put back)
+  if (!P._sand) { const keep = { h: o.h, mat: o.mat, zone: o.zone, d: o.d, w: o.w, part: o.part, k: o.k, top: o.top }; P._sand = sandGrid(P); Object.assign(o, keep); }       // (evalLocal shares its answer object with the caller, so the caller's reading is put back)
   const p = o.part;
   if (p && p.tintC !== undefined) return mixc(placePaintBase(P, x, z, o), p.tintC, p.tintK);       // a park op's tint or danger look (gen/world/parkstyle.js): laid over the surface's own paint, no sand blown over it
   if (o.h < 0.3 && o.zone !== Z_WALL && o.zone !== Z_FLOOR && o.mat !== MAT.pool && o.mat !== MAT.chan && o.mat !== MAT.sand && o.mat !== MAT.pave2) {       // the desert has blown in over every edge where paving meets sand: tongues and drifts, thickest at the edge, never a hard line
@@ -56,7 +56,7 @@ function placePaintBase(P, x, z, o) {
     case MAT.step: return pal.step[o.k & 1];
     case MAT.stone: { const row = Math.floor((o.h + 40) / 0.6); return pal.stone[(hash(Math.floor((x + (row & 1) * 0.6) / 1.2), Math.floor(z / 1.2) + row * 7) * 3) | 0]; }
     case MAT.ledge: return pal.ledge[(hash(Math.floor(x / 1.5), Math.floor(z / 1.5)) * 2) | 0];
-    case MAT.pool: { if (o.zone === Z_LIP) return pal.band; const below = p ? (p.R && p.H ? p.y0 + p.H : p.y0) - o.h : 9;       /* (a tiled quarter pipe: its coping is its top) */ if (o.zone === Z_WALL) return below < 0.55 ? (below < 0.25 ? pal.bandHi : pal.band) : pal.pool;
+    case MAT.pool: { if (o.zone === Z_LIP) return pal.band; const below = p ? (o.top === o.top ? o.top : p.R && p.H ? p.y0 + p.H : p.y0) - o.h : 9;       /* (a sweep gives its own lip height at the point: o.top) */       /* (a tiled quarter pipe: its coping is its top) */ if (o.zone === Z_WALL) return below < 0.55 ? (below < 0.25 ? pal.bandHi : pal.band) : pal.pool;
       if (fr(x, 2) < 0.125 || fr(z, 2) < 0.125) return pal.poolLine; return pal.poolFloor[(hash(Math.floor(x / 2), Math.floor(z / 2)) * 2) | 0]; }       // a drained bath: a teal tile band under the coping, faded tile walls, a tiled floor
     case MAT.chan: { if (o.zone === Z_FLOOR) return Math.abs(o.d - o.w) < 0.4 ? pal.chanDk : pal.chan[0]; if (o.zone === Z_WALL && o.w - o.d < 1.2) return pal.chanDk; return pal.chan[(hash(Math.floor(x / 1.2), Math.floor(z / 1.2)) * 2) | 0]; }       // the channel: worn stone, a water stain low on its walls
     case MAT.sand: return dim(pal.sand, 0.97 + 0.06 * hash(Math.floor(x / 0.75), Math.floor(z / 0.75)));
@@ -122,5 +122,8 @@ export function buildPlaceMesh(P, B) {
         for (let a = m.a0; a < m.a1; a += 3) { const L0 = Fa(a) + m.D, L1 = Fa(Math.min(m.a1, a + 3)) + m.D, y0 = Math.min(L0, L1) - 1.0; if (y0 < 1.5) continue; quad([a, y0, at + sd * 0.06], [a + 3, y0, at + sd * 0.06], [a + 3, y0 + 0.3, at + sd * 0.06], [a, y0 + 0.3, at + sd * 0.06], [0, 0, sd], pal.stoneHi); } } break; }
     case 'kit': { const g = kitGeo(m.id); if (!g) break; const kr = m.kr & 3, ra = Number.isFinite(m.rot) ? m.rot * Math.PI / 180 : null, KC = ra === null ? [1, 0, -1, 0][kr] : Math.cos(ra), KS = ra === null ? [0, 1, 0, -1][kr] : Math.sin(ra), cosF = KC * c - KS * s, sinF = -KS * c - KC * s, w = W(m.u, m.y, m.v); B.plain = was; B.addModel(g, w[0], w[1] - 0.25, w[2], Math.atan2(sinF, cosF), m.s || 1);       /* (m.s: a park prop's scale) */ B.plain = true; break; }
   }
+  // a sweep's coping: a round gold bar along every piece of its curve (each piece a hair longer, so the bends close)
+  for (const p of P.parts) if (p.t === PART_T.sweep) for (const k of p.sw.cope) { const du = k.b[0] - k.a[0], dv = k.b[2] - k.a[2], L = Math.sqrt(du * du + dv * dv) || 1, eu = du / L * 0.06, ev = dv / L * 0.06, A = [k.a[0] - eu, k.a[1] + 0.16, k.a[2] - ev], Bq = [k.b[0] + eu, k.b[1] + 0.16, k.b[2] + ev];
+    bar(A, Bq, 0.13, 0.26, pal.gold, pal.goldDk || pal.iron); bar([A[0], A[1] + 0.03, A[2]], [Bq[0], Bq[1] + 0.03, Bq[2]], 0.08, 0.05, pal.gold, pal.gold); }
   B.plain = was;
 }

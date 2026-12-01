@@ -18,7 +18,7 @@ const errs = f => f.filter(x => x.level === 'error');
 test('the op list: every kind places.js builds, each argument with a unit, its range and default; the record shape the editor sends', () => {
   const L = parkOps(), kinds = L.map(o => o.kind);
   for (const k of ['flat', 'mound', 'bank', 'quarter', 'pool', 'wall', 'rail', 'railLine', 'railArc', 'ledgeLine', 'stairSet', 'planter', 'kit', 'chan', 'disc', 'drift', 'ring', 'ringRail', 'solid', 'ledge', 'stairs']) assert.ok(kinds.includes(k), k);
-  assert.ok(!kinds.includes('sweep'), 'the sweep is not in this loadPark yet');
+  assert.ok(kinds.includes('sweep') && kinds.includes('roller'), 'the sweep and the roller are ops now');
   const q = L.find(o => o.kind === 'quarter'); assert.deepEqual(q.args.map(a => a.name), ['u0', 'v0', 'u1', 'v1', 'ax', 'dir', 'y0', 'H', 'o']); assert.equal(q.args[0].unit, 'm'); assert.equal(q.args[0].range, '-A..A'); assert.ok(q.args[8].optional && q.args[8].keys.lip);
   const f = L.find(o => o.kind === 'flat'); assert.equal(f.args[5].def, MAT.pave); assert.equal(f.args[4].min, -30);
   for (const o of L) for (const a of o.args) assert.ok(a.name && a.type, o.kind + ' ' + JSON.stringify(a));
@@ -29,7 +29,7 @@ test('validatePark: the studio parks and the test park have no errors; a bad rec
   const bad = lot({ ops: [['flat', -40, -40, 40, 40, 0, 8], ['blob', 1], ['sweep', []], ['flat', 0, 0, NaN, 5, 0, 1], ['flat', 0, 0, 90, 5, 0, 1], ['quarter', -5, 0, 5, 6, 2, 1, 0, 3], ['ledge', 0, 0, 2, 2, 1, 'x']],
     props: [{ id: 'no-such-model', u: 0, v: 0 }, { id: 'pp-crate', u: 0, v: 'a' }, { id: 'pp-bench', u: 39.5, v: 0 }], marks: [{ k: 'nonsense', u: 0, v: 0 }, { k: 'boon', u: 99, v: 0 }] });
   const F = validatePark(bad), has = (code, re) => F.some(f => f.code === code && f.level === 'error' && re.test(f.text));
-  assert.ok(has('op-kind', /op 1 .*unknown op kind "blob"/), 'unknown op kind'); assert.ok(has('op-kind', /sweep.*not in this loadPark/), 'the sweep is named');
+  assert.ok(has('op-kind', /op 1 .*unknown op kind "blob"/), 'unknown op kind'); assert.ok(has('op-arg', /op 2 sweep: pts is not a list of 2 to 400 points/), 'an empty sweep path');
   assert.ok(has('op-arg', /op 3 flat: u1 is NaN/), 'NaN'); assert.ok(has('outside', /op 4 flat: u1 90 is outside/), 'outside A'); assert.ok(has('op-arg', /op 5 quarter: ax is 2/), 'a bad axis'); assert.ok(has('op-arg', /op 6 ledge: mat/), 'a bad material');
   assert.ok(has('model', /unknown model id "no-such-model"/), 'unknown model'); assert.ok(has('prop', /prop 1 pp-crate: u and v/), 'a prop with no place'); assert.ok(has('outside', /prop 2 pp-bench .* reaches outside/), 'a prop over the edge');
   assert.ok(has('mark-kind', /unknown kind "nonsense"/), 'unknown mark kind'); assert.ok(has('outside', /mark 1 boon/), 'a mark outside');

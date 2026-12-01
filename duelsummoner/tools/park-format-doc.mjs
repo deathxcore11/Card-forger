@@ -7,13 +7,13 @@ import { sizeRules, CRUISE, MAT } from '../src/gen/world/places.js';
 import { execSync } from 'node:child_process';
 
 const out = process.argv[2]; if (!out) { console.error('usage: node tools/park-format-doc.mjs <out.md>'); process.exit(1); }
-let head = ''; try { head = execSync('git rev-parse --short HEAD', { cwd: new URL('..', import.meta.url).pathname }).toString().trim(); } catch (e) { head = '?'; }
+let head = '', branch = ''; try { const cwd = new URL('..', import.meta.url).pathname; head = execSync('git rev-parse --short HEAD', { cwd }).toString().trim(); branch = execSync('git rev-parse --abbrev-ref HEAD', { cwd }).toString().trim(); } catch (e) { head = head || '?'; branch = branch || '?'; }
 const S = parkStyle('desert'), R0 = sizeRules(CRUISE), R = Object.fromEntries(Object.entries(R0).map(([k, v]) => [k, typeof v === 'number' ? Math.round(v * 100) / 100 : v])), cell = v => String(v === undefined ? '' : v).replace(/\|/g, '/');
 const argText = a => { let t = '`' + a.name + '`'; const bits = [a.type + (a.unit ? ' (' + a.unit + ')' : '')]; if (a.range) bits.push(a.range); if (a.min !== undefined || a.max !== undefined) bits.push((a.min !== undefined ? a.min : '') + ' to ' + (a.max !== undefined ? a.max : '')); if (a.of && !Array.isArray(a.of)) bits.push('MAT number'); else if (a.of) bits.push(a.of.join(' or ')); if (a.def !== undefined) bits.push('default ' + JSON.stringify(a.def)); if (a.optional) bits.push('optional'); if (a.note) bits.push(a.note); if (a.keys) bits.push('keys: ' + Object.entries(a.keys).map(([k, v]) => k + ' = ' + v).join('; ')); return t + ': ' + bits.join(', '); };
 const L = [];
 L.push('# Park format (builder, 1 Dec 2026). Dev only: the Level builder\'s "Ride it"');
 L.push('');
-L.push('Made by `node tools/park-format-doc.mjs` from the game\'s own lists (`__dsBench.list()`: parkOps, parkModels, parkStyle, parkMarks) at game commit ' + head + ' (branch park-load). Format version ' + FORMAT_V + '. Code: `src/sim/parkformat.js` (format, checks, props), `src/sim/parkload.js` (loading into the run), `src/core/bench.js` (loadPark, exitPark, the messages), `src/gen/world/parkstyle.js` (style words).');
+L.push('Made by `node tools/park-format-doc.mjs` from the game\'s own lists (`__dsBench.list()`: parkOps, parkModels, parkStyle, parkMarks) at game commit ' + head + ' (branch ' + branch + '). Format version ' + FORMAT_V + '. Code: `src/sim/parkformat.js` (format, checks, props), `src/sim/parkload.js` (loading into the run), `src/core/bench.js` (loadPark, exitPark, the messages), `src/gen/world/parkstyle.js` (style words).');
 L.push('');
 L.push('Everything here is behind the dev gate (src/core/devgate.js): in a player build `test=custom` opens nothing and `window.__dsBench` does not exist (test/no-dev-in-player.test.js).');
 L.push('');
@@ -51,10 +51,20 @@ L.push('');
 L.push('Also accepted and ignored by the loader: `role`, `by`, `forGame`, `forGameNote`, `forGameAt`, `editor` (the editor\'s own fields), `note`, `face`, `v`.');
 L.push('');
 L.push('## 3. Op kinds (from `list().parkOps`)');
-L.push('Argument types: `u`/`v` a position inside the park (-A..A, -B..B), `y` a height (-30 to 60), `len` a length, `int` a whole number, `axis` 0 (along u) or 1 (along v), `dir` -1 or 1, `mat` a MAT number (' + Object.entries(MAT).map(([k, v]) => k + ' ' + v).join(', ') + '), `pt` [u, y, v], `uv` [u, v], `cs` [cos, sin] of an angle, `lobes` a list of [cu, cv, r] or [cu, cv, r, hu, hv], `list` numbers or lists of numbers, `opts` an object, `flag` 0/1/true/false, `rad` radians, `id` a model id.');
+L.push('Argument types: `u`/`v` a position inside the park (-A..A, -B..B), `y` a height (-30 to 60), `len` a length, `int` a whole number, `axis` 0 (along u) or 1 (along v), `dir` -1 or 1, `mat` a MAT number (' + Object.entries(MAT).map(([k, v]) => k + ' ' + v).join(', ') + '), `pt` [u, y, v], `uv` [u, v], `cs` [cos, sin] of an angle, `lobes` a list of [cu, cv, r] or [cu, cv, r, hu, hv], `list` numbers or lists of numbers, `opts` an object, `flag` 0/1/true/false, `rad` radians, `deg` degrees (counter-clockwise from +u), `path` a list of points [u, v], [u, v, h], [u, v, h, r] or { u, v, h, r }, `type` one word of a set, `id` a model id.');
 L.push('');
 for (const o of parkOps()) { L.push('### `' + o.kind + '`: ' + o.note); L.push('`[\'' + o.kind + '\', ' + o.args.map(a => a.name + (a.optional ? '?' : '')).join(', ') + ']`'); L.push(''); for (const a of o.args) L.push('- ' + cell(argText(a))); L.push(''); }
-L.push('Not in this loadPark yet (the editor greys them): ' + Object.entries(NOT_YET).map(([k, v]) => '`' + k + '` (' + v + ')').join('; ') + '. A record with one is refused with `op-kind`.');
+if (Object.keys(NOT_YET).length) L.push('Not in this loadPark yet (the editor greys them): ' + Object.entries(NOT_YET).map(([k, v]) => '`' + k + '` (' + v + ')').join('; ') + '. A record with one is refused with `op-kind`.');
+L.push('### The sweep, in more words');
+L.push('- `pts` is the **coping line**. The wall faces `side`: `inner` is the inside of a closed loop (or of an open path\'s overall bend), `outer` the other side, `left`/`right` as drawn (start to end). The deck lies behind the coping at the lip height, `deck` metres wide.');
+L.push('- Every point of the wall is the quarter\'s own arc (the same profile as `quarter` in the sim and the view) at its distance from the coping curve: a loop has **no seam** (its pieces are one cycle, heights wrap round, the coping is one grind line), and the coping is one curve: each corner is rounded by a fillet.');
+L.push('- Corners: a point\'s `r` (else `o.r`, else the run + 2 m where the floor is the inside of the bend, 2 m where it is the outside) is **raised to the run + 1 m where the floor is the inside of the bend**, so the foot of the wall is a curve and the floor never creases (a `sweep` warning says so when an `r` given was raised). A fillet\'s tangent never reaches past half of the shorter side beside it; when that keeps a fillet under the run, a `sweep` warning names the corner (the floor creases there).');
+L.push('- Open ends within 2 m of each other are welded into one point (their middle) and the path becomes a closed loop (a `sweep` warning). A path that doubles straight back on itself is an `op-arg` error. Walls that meet across their own floor (a loop too small for its run) are a `sweep` warning.');
+L.push('- Heights: `H` everywhere, or each point\'s own `h`, straight between points along the path. With `R` the arc radius is fixed and the lip angle follows from the height (a height over R is cut to R: a 90 degree lip); with `R` 0 the radius follows from the height and `lip`.');
+L.push('- Riding: as a quarter built with `arc` (the default `o.arc` 1): ridden along its arc, a vert line on every piece of the coping (the vert lock and the lip rules: the crouch held goes up and back in; only the stick forward with it airs out), the coping a grind line all the way along.');
+L.push('- `o.wall`: an invisible wall over the coping, from 0.35 to 1.2 m behind it, `true` 30 m high (or a height, 1 to 60 m). The sim only (the view draws nothing): a rider airing out or thrown at it is turned back in off it (60% of the speed kept, no crash, no wall ride); the coping still grinds. For a sky arena ringed by pipes.');
+L.push('### The roller, in more words');
+L.push('- `n` humps from (`u`, `v`) along `face`, each `run` long and `H` high, `gap` of flat floor between, `wide` across. Each hump is one wave (H (1 - cos(2 pi x / run)) / 2): zero slope at its feet, so humps meet with no seam and the bend is continuous where they meet. Its two sides are rounded down over `o.taper` m. It only ever raises the ground (like `drift`).');
 L.push('');
 L.push('## 4. Props');
 L.push('```');
@@ -132,10 +142,11 @@ L.push('');
 L.push('| code | level | when |');
 L.push('|---|---|---|');
 for (const [c, l, w] of [['record', 'error', 'not an object; A or B missing, NaN or outside 8 to 400; ops not a list; mesh, gates, lines, props, marks, liquids or places not lists; over the limits (6000 ops, 2000 props, 2000 marks, 20000 mesh entries)'],
-  ['op-kind', 'error', 'an op is not [kind, ...]; an unknown kind; sweep or roller (not in this loadPark yet). An op `$m` is a warning (moved to mesh)'],
-  ['op-arg', 'error', 'a missing argument, NaN, not a number, out of its range, a bad axis/dir/MAT/flag/type, a bad point, lobe list or lip [cos, sin]; a quarter with no height and no radius. Extra arguments: a warning'],
+  ['op-kind', 'error', 'an op is not [kind, ...]; an unknown kind. An op `$m` is a warning (moved to mesh)'],
+  ['op-arg', 'error', 'a missing argument, NaN, not a number, out of its range, a bad axis/dir/MAT/flag/type, a bad point, lobe list, path or lip [cos, sin]; a quarter with no height and no radius; a sweep loop of under 3 points, a path doubling back, a bad o.wall, o.arc, o.r or o.mat. Extra arguments: a warning'],
+  ['sweep', 'warn', 'what the sweep changes to ride: its ends welded into a loop, a corner radius raised over the run, a corner too tight for its run (the floor creases there), walls meeting across its floor, R given with lip (lip not used), a height over R (cut)'],
   ['outside', 'error', 'a position argument, a point, a gate, a mark or a prop\'s footprint outside -A..A, -B..B. A built part that reaches past the edge (a pool round a point near it) is a warning: it is cut at the edge'],
-  ['overlap', 'error', 'pieces crossed where the card cannot ride them, over 1 m2: a quarter through a quarter, stairs or a channel; a wall in a quarter, a bowl or a channel; a shape model in a quarter. (Stairs, a model or an island\'s quarters built into a bowl are designed that way and pass.)'],
+  ['overlap', 'error', 'pieces crossed where the card cannot ride them, over 1 m2: a quarter or a sweep\'s wall through a quarter, a sweep, stairs or a channel; a wall in a quarter, a sweep, a bowl or a channel; a shape model in a quarter or a sweep. (Stairs, a model or an island\'s quarters built into a bowl are designed that way and pass.)'],
   ['size', 'warn', 'a piece under the ride-size rules (sizeFaults with sizeRules at cruise ' + CRUISE + ' m/s: transition run ' + R.transRun + ' m, lip ' + R.lipWide + ' m wide, bowl span ' + R.bowlSpan + ' m and floor ' + R.bowlFloor + ' m, bank run ' + R.bankRun + ' m and width ' + R.bankWide + ' m, stairs run ' + R.stairRun + ' m, rail ' + R.rail + ' m), measured after the game\'s own ride rule has grown what it can'],
   ['model', 'error', 'a prop whose id is not in parkModels'], ['prop', 'error', 'a prop that is not an object, has no numeric u/v, a bad y/rot/scale/s, or scale or s outside 0.25 to 4. Warnings: ride blocks it cannot ride, a rot off the quarter turns on a prop that rides, look or tint not drawn yet, scale and s differ, no art in the game, breaks on a model that does not break'],
   ['mesh', 'error', 'a mesh entry the view cannot draw: not an object, no k, a field it reads missing or not a number, a point not [u, y, v], foot or F malformed, a position outside the park. An unknown kind is a warning (not drawn)'],
@@ -148,6 +159,6 @@ for (const [c, l, w] of [['record', 'error', 'not an object; A or B missing, NaN
 L.push('');
 L.push('## 9. Not done yet');
 L.push('- Liquids are not drawn by the game (carried). Prop `look` and `tint` are not drawn (carried). An area\'s turned places are not laid in (none are turned in the desert plan).');
-L.push('- The sweep op and the roller op (refused by name). Marks have no logic (boon zones, letters, bosses, gaps). Breaks, knock and the hazards are carried, not run. Trim is carried, not drawn.');
+L.push('- The sweep has no end panels on an open path (the cut end of the wall shows as it is), and its `o.wall` is not yet laid round the sky arena (data/parks/desert-sky.js builds its own bowl). Marks have no logic (boon zones, letters, bosses, gaps). Breaks, knock and the hazards are carried, not run. Trim is carried, not drawn.');
 L.push('- Prop art: the models made on 1 Dec (pp-*) are not baked into the game\'s assets yet, so in the game their ride blocks show as plain stone and props without ride blocks are not shown.');
 writeFileSync(out, L.join('\n') + '\n'); console.log('wrote ' + out + ' (' + L.length + ' lines)');

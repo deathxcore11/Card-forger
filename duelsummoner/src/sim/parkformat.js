@@ -6,7 +6,7 @@
 //   validatePark(rec)    the faults of a record: [{ level: 'error' | 'warn', code, text, op?, prop?, mark?, at?: [u, v] }]; a park with an error is not built
 //   buildPark(rec)       the place spec the game builds (props turned into ops by their ride blocks, styles resolved per map, the ground grid laid as the floor) and the faults
 //   moveOp(op, du, dv, dy), moveMesh(m, du, dv, dy)   an op or a mesh entry moved (not turned) in the park frame: how an area lays its places into its own ops (src/gen/world/areas.js)
-import { makePlaceFrom, placeSpec, sizeFaults, sizeRules, CRUISE, PART_T, MAT, poolDepthAt, evalLocal, MODE_SIM } from '../gen/world/places.js';
+import { makePlaceFrom, placeSpec, sizeFaults, sizeRules, CRUISE, PART_T, MAT, poolDepthAt, evalLocal, MODE_SIM, sweepBuild, sweepBandAt } from '../gen/world/places.js';
 import { MAP_SHAPES } from '../data/shapes/index.js';
 import { PARK_MODELS } from '../data/parkModels.gen.js';
 import { resolveStyle, isStyle, styleKeys } from '../gen/world/parkstyle.js';
@@ -42,9 +42,19 @@ const OPS = {
   ringRail: { args: [A('cu', 'u'), A('cv', 'v'), A('r', 'len', { min: 0.3, max: 200 }), A('y', 'y'), A('a0', 'rad'), A('a1', 'rad'), A('n', 'int', { min: 1, max: 256 })], note: 'a round run of coping' },
   railLine: { args: [...RECT.map((a, i) => Object.assign({}, a, { n: ['u0', 'v0', 'u1', 'v1'][i], note: i < 2 ? 'start' : 'end' })), A('y', 'y', { note: 'rail top' }), A('y0', 'y', { opt: 1, def: 0, note: 'floor under it' })], note: 'a standing rail on feet' },
   railArc: { args: [A('cu', 'u'), A('cv', 'v'), A('r', 'len', { min: 1, max: 200 }), A('y', 'y'), A('a0', 'rad'), A('a1', 'rad'), A('n', 'int', { min: 1, max: 256 }), A('y0', 'y', { opt: 1, def: 0 })], note: 'a curved standing rail' },
+  sweep: { args: [A('pts', 'path', { note: 'the coping line: [[u, v], [u, v, h], [u, v, h, r] or { u, v, h, r }, ...], 2 to ' + 400 + ' points; h the lip height there (0.3 to 12, H when not given), r the corner radius there (0 to 200; raised to the run + 1 m where the floor is the inside of the bend, cut to half the shorter side)' }),
+    A('closed', 'flag', { opt: 1, def: 0, note: 'a closed loop (ends within 2 m are welded into one point either way)' }), A('y0', 'y', { def: 0, note: 'floor at its foot' }), A('H', 'len', { min: 0.3, max: 12, note: 'lip height (a point\'s h overrides; heights between points run straight along the path)' }),
+    A('R', 'len', { opt: 1, def: 0, min: 0, max: 60, note: 'arc radius; 0: from H and the lip angle. Given, the lip angle follows from H (H over R is cut to R: a 90 degree lip)' }), A('lip', 'cs', { opt: 1, note: '[cos, sin] of the lip angle when R is 0 (62 degrees when not given; 70 or more is vert)' }),
+    A('deck', 'len', { opt: 1, def: 3, min: 0, max: 20, note: 'deck width behind the coping, at the lip height' }), A('side', 'type', { opt: 1, def: 'inner', of: ['inner', 'outer', 'left', 'right'], note: 'the side the wall faces: inner (the inside of a loop, or of an open path\'s bend), outer, or left / right of the path as drawn' }),
+    A('o', 'opts', { opt: 1, keys: { mat: 'mat (the wall)', matTop: 'mat (the deck)', arc: 'flag: ridden along its arc (default 1)', wall: 'flag or len 1 to 60: an invisible wall over the coping (true: 30 m), to the sim only; a rider airing out is turned back in, the coping still grinds', r: 'len: corner radius where a point gives none' } })],
+    note: 'a quarter pipe laid along a path (open, or a closed loop with no seam): the same arc as a quarter at every point, one coping grind line along its whole lip' },
+  roller: { args: [A('u', 'u', { note: 'start of the row (the foot of its first hump), middle across' }), A('v', 'v'), A('face', 'deg', { def: 0, note: 'the way the row runs, degrees counter-clockwise from +u' }), A('n', 'int', { min: 1, max: 40, note: 'humps' }),
+    A('run', 'len', { min: 1, max: 40, note: 'each hump\'s length along the row' }), A('H', 'len', { min: 0.1, max: 8, note: 'hump height' }), A('gap', 'len', { opt: 1, def: 0, min: 0, max: 60, note: 'flat floor between humps' }), A('wide', 'len', { opt: 1, def: 8, min: 1, max: 80, note: 'width across' }),
+    A('y0', 'y', { opt: 1, def: 0, note: 'floor' }), A('o', 'opts', { opt: 1, keys: { mat: 'mat (default stone)', taper: 'len: its sides rounded down over this many metres (default 2, at most half the width)' } })],
+    note: 'a row of rounded humps to pump through: each one smooth wave, humps meeting with no seam; it only ever raises the ground' },
 };
-const UNIT = { u: 'm', v: 'm', y: 'm', len: 'm', rad: 'rad', pt: 'm', uv: 'm', lobes: 'm' };
-export const NOT_YET = { sweep: 'the sweep (a quarter laid along a path) is not in this loadPark yet', roller: 'the roller op is not in this loadPark yet (a prop roller block rides as a drift)' };
+const UNIT = { u: 'm', v: 'm', y: 'm', len: 'm', rad: 'rad', pt: 'm', uv: 'm', lobes: 'm', path: 'm', deg: 'deg' };
+export const NOT_YET = {};       // op kinds named but not built yet (none: the sweep and the roller came on 1 Dec)
 export function parkOps() {
   return Object.keys(OPS).map(kind => ({ kind, note: OPS[kind].note, args: OPS[kind].args.map(a => { const o = { name: a.n, type: a.t, unit: UNIT[a.t] || '' }; if (a.t === 'y') { o.min = -30; o.max = 60; } if (a.min !== undefined) o.min = a.min; if (a.max !== undefined) o.max = a.max; if (a.t === 'u' || a.t === 'v') o.range = a.t === 'u' ? '-A..A' : '-B..B'; if (a.def !== undefined) o.def = a.def; if (a.opt) o.optional = true; if (a.of) o.of = a.of.slice(); if (a.keys) o.keys = Object.assign({}, a.keys); if (a.t === 'axis') o.of = [0, 1]; if (a.t === 'dir') o.of = [-1, 1]; if (a.t === 'mat') o.of = Object.assign({}, MAT); if (a.note) o.note = a.note; return o; }) }));
 }
@@ -125,14 +135,20 @@ function argFault(a, v, rec, push) {
     case 'cs': if (!Array.isArray(v) || v.length !== 2 || !v.every(isNum) || Math.abs(v[0] * v[0] + v[1] * v[1] - 1) > 0.02 || v[1] <= 0) bad('is not [cos, sin] of an angle from 0 to 180 degrees'); return;
     case 'lobes': if (!Array.isArray(v) || !v.length || !v.every(c => Array.isArray(c) && (c.length === 3 || c.length === 5) && c.every(isNum) && c[2] > 0)) bad('is not [[cu, cv, r] or [cu, cv, r, hu, hv], ...]'); return;
     case 'list': if (!Array.isArray(v) || !v.every(x => isNum(x) || (Array.isArray(x) && x.every(isNum)))) bad('is not a list of numbers'); return;
+    case 'deg': if (!isNum(v)) bad(Number.isNaN(v) ? 'is NaN' : 'is not a number'); return;
+    case 'path': { if (!Array.isArray(v) || v.length < 2 || v.length > 400) return bad('is not a list of 2 to 400 points'); let out = 0;
+      for (let i = 0; i < v.length; i++) { const q = v[i], P = Array.isArray(q) ? q : q && typeof q === 'object' ? [q.u, q.v, q.h, q.r] : null; if (!P || P.length < 2 || P.length > 4 || !isNum(P[0]) || !isNum(P[1])) return bad('point ' + i + ' is not [u, v], [u, v, h], [u, v, h, r] or { u, v, h, r }');
+        if (P[2] !== undefined && P[2] !== null && (!isNum(P[2]) || P[2] < 0.3 || P[2] > 12)) return bad('point ' + i + ': h ' + P[2] + ' is not a height from 0.3 to 12');
+        if (P[3] !== undefined && P[3] !== null && (!isNum(P[3]) || P[3] < 0 || P[3] > 200)) return bad('point ' + i + ': r ' + P[3] + ' is not a radius from 0 to 200');
+        if (!out && (Math.abs(P[0]) > A0 + 0.01 || Math.abs(P[1]) > B0 + 0.01)) { out = 1; push('outside', a.n + ' point ' + i + ' [' + P[0] + ', ' + P[1] + '] is outside the park'); } } return; }
     case 'opts': if (typeof v !== 'object' || Array.isArray(v)) bad('is not an object'); else for (const [k, x] of Object.entries(v)) if (typeof x === 'number' && !Number.isFinite(x)) bad('.' + k + ' is NaN'); return;
   }
 }
 // the parts the sim cannot ride where they cross (a transition through another, a wall or a model in one): [a kind, b kind]
 // (stairs, a model or an island's quarters built into a bowl or a channel are designed that way and ride: not listed)
-const T = PART_T, CROSS = [[T.quarter, T.quarter], [T.quarter, T.stairs], [T.quarter, T.chan], [T.wall, T.quarter], [T.wall, T.pool], [T.wall, T.chan], [T.kit, T.quarter]];
+const T = PART_T, CROSS = [[T.quarter, T.quarter], [T.quarter, T.stairs], [T.quarter, T.chan], [T.wall, T.quarter], [T.wall, T.pool], [T.wall, T.chan], [T.kit, T.quarter], [T.sweep, T.sweep], [T.sweep, T.quarter], [T.sweep, T.stairs], [T.sweep, T.chan], [T.wall, T.sweep], [T.kit, T.sweep]];
 const T_NAME = Object.fromEntries(Object.entries(PART_T).map(([k, v]) => [v, k]));
-const claims = (p, u, v) => u > p.u0 + 0.05 && u < p.u1 - 0.05 && v > p.v0 + 0.05 && v < p.v1 - 0.05 && (p.t !== T.pool || poolDepthAt(p, u, v) > 0.05);
+const claims = (p, u, v) => u > p.u0 + 0.05 && u < p.u1 - 0.05 && v > p.v0 + 0.05 && v < p.v1 - 0.05 && (p.t !== T.pool || poolDepthAt(p, u, v) > 0.05) && (p.t !== T.sweep || sweepBandAt(p, u, v));       // (a sweep claims its wall, not the floor its loop rings)
 function overlaps(P, push) {
   const parts = P.parts, n = parts.length, seen = new Set();
   for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
@@ -199,7 +215,8 @@ export function moveOp(op, du, dv, dy) {
     if (x === undefined || x === null) { if (d.t === 'y' && dy && j === a.length) a[j] = r2((d.def || 0) + dy); return; }       // a height left out (its default) still moves up with the place
     if (d.t === 'u') a[j] = r2(x + du); else if (d.t === 'v') a[j] = r2(x + dv); else if (d.t === 'y') a[j] = r2(x + dy);
     else if (d.t === 'pt') a[j] = [r2(x[0] + du), r2(x[1] + dy), r2(x[2] + dv)]; else if (d.t === 'uv') a[j] = [r2(x[0] + du), r2(x[1] + dv)];
-    else if (d.t === 'lobes') a[j] = x.map(c => [r2(c[0] + du), r2(c[1] + dv), ...c.slice(2)]); });
+    else if (d.t === 'lobes') a[j] = x.map(c => [r2(c[0] + du), r2(c[1] + dv), ...c.slice(2)]);
+    else if (d.t === 'path') a[j] = x.map(c => (Array.isArray(c) ? [r2(c[0] + du), r2(c[1] + dv), ...c.slice(2)] : Object.assign({}, c, { u: r2(c.u + du), v: r2(c.v + dv) }))); });       // (a sweep point's h is a height over its own floor: it does not move up)
   const al = ax => (ax === 0 ? du : dv), ac = ax => (ax === 0 ? dv : du);
   if (k === 'chan') { const ax = a[0]; a[1] = r2(a[1] + al(ax)); a[2] = r2(a[2] + al(ax)); a[3] = r2(a[3] + ac(ax)); if (Array.isArray(a[7])) a[7] = a[7].map(q => [r2(q[0] + al(ax)), r2(q[1] + dy)]); if (a[8] && typeof a[8] === 'object') { if (isNum(a[8].a0)) a[8].a0 = r2(a[8].a0 + al(ax)); if (isNum(a[8].a1)) a[8].a1 = r2(a[8].a1 + al(ax)); } }
   if (k === 'stairSet') { const ax = a[0]; a[2] = r2(a[2] + al(ax)); a[3] = r2(a[3] + al(ax)); a[4] = r2(a[4] + ac(ax)); a[5] = r2(a[5] + ac(ax)); if (Array.isArray(a[9])) a[9] = a[9].map(b => r2(b + ac(ax))); }
@@ -223,7 +240,7 @@ function blockAt(P, u, v, y0) {
   if (Math.abs(u) > P.A || Math.abs(v) > P.B) return null;
   for (const q of P.solids || []) if (Math.hypot(u - q.u, v - q.v) < q.r + 0.3 && q.y + q.h > y0 + 1) return 'a post';
   const e = evalLocal(P, u, v, MODE_SIM), p = e.part; if (!p) return null;
-  if (p.t === T.wall) return 'a wall'; if ((p.t === T.ledge || p.t === T.ring || p.t === T.kit) && e.h > y0 + 1) return 'a ' + T_NAME[p.t] + ' ' + r2(e.h - y0) + ' m high';
+  if (p.t === T.wall) return 'a wall'; if (p.t === T.sweep && e.fence) return 'a sweep\'s invisible wall'; if ((p.t === T.ledge || p.t === T.ring || p.t === T.kit) && e.h > y0 + 1) return 'a ' + T_NAME[p.t] + ' ' + r2(e.h - y0) + ' m high';
   return null;
 }
 function dropChecks(P, spec, err, warn) {
@@ -274,6 +291,8 @@ export function buildPark(rec, opts) {
     const n0 = faults.length; S.args.forEach((d, j) => argFault(d, a[j], RB, push));
     if (k === 'quarter' && a[8] && a[8].lip !== undefined) argFault(A('o.lip', 'cs'), a[8].lip, RB, push);
     if (k === 'quarter' && !(a[7] >= 0.3) && !(a[8] && a[8].R > 0)) push('op-arg', 'H under 0.3 with no o.R: the quarter has no height');
+    if (k === 'sweep' && !faults.slice(n0).some(f => f.level === 'error')) { a = sweepArgs(a, i, push, (c, t, x) => warn(c, 'op ' + i + ' sweep: ' + t, Object.assign({}, at, x || {}))); }
+    if (k === 'roller' && a[9] && typeof a[9] === 'object') { if (a[9].mat !== undefined) argFault(A('o.mat', 'mat'), a[9].mat, RB, push); if (a[9].taper !== undefined) argFault(A('o.taper', 'len', { min: 0, max: 40 }), a[9].taper, RB, push); }
     if (faults.length > n0 && faults.slice(n0).some(f => f.level === 'error')) return;
     if (st) { const R = resolveStyle(st, mapId); for (const w of R.warn) warn('style', 'op ' + i + ': ' + w, at); if (R.mat !== undefined || R.tintC !== undefined || R.trim) style[ops.length] = R; }
     origin.push({ op: i }); ops.push(G && i === 0 && isBase(op) ? groundOp(a[4], a[5]) : [k, ...a]);
@@ -328,6 +347,23 @@ export function buildPark(rec, opts) {
 }
 export const validatePark = (rec, opts) => buildPark(rec, opts).faults;
 
+// a sweep's arguments checked past their types, its points written as arrays; what the builder changes to make it ride (a corner rounded more, a weld) is said as a warning
+function sweepArgs(a, i, push, warn) {
+  a = a.slice(); a[0] = a[0].map(q => { const P = Array.isArray(q) ? q.slice() : [q.u, q.v, q.h, q.r]; while (P.length > 2 && (P[P.length - 1] === undefined || P[P.length - 1] === null)) P.pop(); if (P.length === 4 && (P[2] === undefined || P[2] === null)) P[2] = 0; return P; });       // (h 0: the op's H)
+  const closed = a[1] === 1 || a[1] === true, H = a[3], R = a[4] > 0 ? a[4] : 0, o = a[8] && typeof a[8] === 'object' ? a[8] : {};
+  if (closed && a[0].length < 3) push('op-arg', 'a closed loop needs 3 points or more');
+  if (a[4] !== undefined && a[4] !== null && a[4] > 0 && a[4] < 1) push('op-arg', 'R ' + a[4] + ' is under 1 (0 takes it from H and the lip)');
+  if (R && a[5]) warn('sweep', 'R is given, so the lip angle follows from the height: lip is not used');
+  if (R && (H > R || a[0].some(q => q[2] > R))) warn('sweep', 'a height over R ' + R + ' is cut to R (a 90 degree lip)');
+  if (o.wall !== undefined && !(o.wall === true || o.wall === false || o.wall === 0 || o.wall === 1 || (isNum(o.wall) && o.wall >= 1 && o.wall <= 60))) push('op-arg', 'o.wall is not true, false or a height from 1 to 60 m');
+  if (o.arc !== undefined && !(o.arc === 0 || o.arc === 1 || o.arc === true || o.arc === false)) push('op-arg', 'o.arc is not 0, 1, true or false');
+  for (const key of ['mat', 'matTop']) if (o[key] !== undefined && !Object.values(MAT).includes(o[key])) push('op-arg', 'o.' + key + ' is ' + JSON.stringify(o[key]) + ', not a MAT number');
+  if (o.r !== undefined && !(isNum(o.r) && o.r >= 0 && o.r <= 200)) push('op-arg', 'o.r is not a radius from 0 to 200');
+  const S = sweepBuild(a[0], closed, a[2] || 0, H, { R, lip: a[5], deck: a[6], side: a[7], wall: o.wall, r: o.r });
+  if (S.snapped) warn('sweep', 'its ends, ' + r2(S.snapped) + ' m apart, are welded into one point: a closed loop', { at: [r2(a[0][0][0]), r2(a[0][0][1])] });
+  for (const f of S.faults) { if (f.code === 'reverse') push('op-arg', f.text); else warn('sweep', f.text, f.at ? { at: f.at } : f.i !== undefined && a[0][f.i] ? { at: [r2(a[0][f.i][0]), r2(a[0][f.i][1])] } : null); }
+  return a;
+}
 // a place built from a spec under a scratch id (never on any map's list); null when it cannot be built
 function buildPlace(sp, asDesigned) {
   try { const live = placeSpec(sp.id); if (live) { for (const k of Object.keys(live)) delete live[k]; Object.assign(live, sp); }
