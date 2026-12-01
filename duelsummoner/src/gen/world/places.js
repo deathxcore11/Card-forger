@@ -114,9 +114,9 @@ export function placeH(P, x, z, h) {
 // the exact height of a 1 m cell (SIM) or a 25 cm column (VIEW) inside the place's walls, NaN outside them
 export function placeExact(P, x, z, mode) { const dx = x - P.x, dz = z - P.z, u = dx * P.c + dz * P.s, v = -dx * P.s + dz * P.c; if (u < -P.A || u > P.A || v < -P.B || v > P.B) return NaN; return P.hc + evalLocal(P, u, v, mode).h; }
 export const lastEval = () => OUT;
-// the parts whose ground is a smooth surface (a ramp, a bank, a transition, a drift): the sim reads these at the exact point, not at the middle of its 1 m cell, so the card rides the
+// the parts whose ground is a smooth surface (a ramp, a bank, a transition, a drift, a sunk model's slopes): the sim reads these at the exact point, not at the middle of its 1 m cell, so the card rides the
 // wall the view draws (a 62 degree lip rises almost 1 m across one cell: read at the cell's middle the card sank into the drawn wall on one side and floated on the other)
-const SMOOTH = { [T_STAIRS]: 1, [T_BANK]: 1, [T_QUARTER]: 1, [T_POOL]: 1, [T_CHAN]: 1, [T_DRIFT]: 1 };
+const SMOOTH = { [T_STAIRS]: 1, [T_BANK]: 1, [T_QUARTER]: 1, [T_POOL]: 1, [T_CHAN]: 1, [T_DRIFT]: 1, [T_KIT]: 1 };       // (a kit model's own shape blends between its 1 m cells too)
 export function placeSmoothAt(P, x, z) { const e = placeExact(P, x, z, MODE_SIM); return e === e && !!OUT.part && SMOOTH[OUT.part.t] === 1; }
 // what the ground of a place is at a point, in the shape the ride sim reads from a park: 'deck', 'lip', 'wall', 'floor', or 'skirt' just outside
 export function placeSurface(P, x, z) {
