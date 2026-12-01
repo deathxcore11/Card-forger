@@ -40,3 +40,16 @@ test('from a stop the stick forward pushes off to 8.5 m/s within 1.5 s, in push 
   // the stick held back all the while never turns the card round
   const C = mk(14), bc = { f: -1, r: 0, yaw: C.h0 + Math.PI }; for (let i = 0; i < 400; i++) C.g.step(DT, bc); assert.ok(C.r.speed === 0 && Math.abs(wrap(C.r.heading - C.h0)) < 0.02);
 });
+
+// (fault found riding the test park: after a wall the card faces back along the pipe and a stick still held the way that was forward read as stick back, the brake; with the true stop that parked the rider mid-pump)
+test('a stick held in one world direction through 6 walls of a half pipe pump never brakes the card', async () => {
+  const { placeSpec } = await import('../src/gen/world/places.js');
+  for (const dir of [0, Math.PI]) for (const jump of [false, true]) {       // the stick held up the pipe, or down it; with the crouch and without (with it the stick forward at a lip airs out: then the walls are counted up to there)
+    const { g, p, r, h0 } = mk(14), sp = placeSpec('test-park'), T = sp.sizes.HALF, two = sp.ops.filter(o => o[0] === 'quarter' && o[9].R === T.R).sort((a, b) => a[2] - b[2]), mid = (two[0][4] + two[1][2]) / 2, P = g.map.world.parks.byId['test-park'];
+    const x = P.x - 92 * P.c - mid * P.s, z = P.z - 92 * P.s + mid * P.c; streamTo(x, z, 8, 1); p.x = x; p.z = z; p.y = heightAt(x, z); r.heading = h0; r.speed = 14;
+    let walls = 0, wasG = true, low = 99, halted = 0, out = false;
+    for (let t = 0; t < 60 * 20 && walls < 7 && !out; t++) { g.step(DT, { f: walls > 0 || dir === 0 ? 1 : 0, r: 0, yaw: h0 + Math.PI + dir, jump });       /* (the stick down the pipe is held from the first wall on: on the open flat before any wall it is the brake, as anywhere) */ if (wasG && !p.grounded) walls++; wasG = p.grounded; const v = (p.x - P.x) * -P.s + (p.z - P.z) * P.c; if (p.grounded && (v > two[1][4] + 0.5 || v < two[0][2] - 0.5)) out = true;
+      if (p.grounded) { if (!out) low = Math.min(low, r.speed); if (r.halt || r.brake > 0.05) halted++; } }
+    assert.ok(out ? jump : walls >= 6, 'dir ' + dir.toFixed(1) + ' crouch ' + jump + ': ' + walls + ' walls' + (out ? ', then aired out' : '')); assert.equal(halted, 0, 'dir ' + dir.toFixed(1) + ' crouch ' + jump + ': never braking'); assert.ok(low > 8, 'dir ' + dir.toFixed(1) + ' crouch ' + jump + ': slowest ' + low.toFixed(1) + ' m/s');
+  }
+});
