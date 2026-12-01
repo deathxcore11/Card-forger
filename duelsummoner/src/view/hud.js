@@ -98,7 +98,7 @@ let rideKey = '', bankT = 0, bankV = 0;
 export function rideBanked(v) { bankV = v; bankT = performance.now(); }
 function drawRide(g) {       // Card Riding: the open combo (tricks, points x distinct tricks), the banked number, the balance bar on a grind or manual, the Flow pips
   const el = $('rideHud'); if (!el) return; const r = g.p && g.p.ride, F = g.rflow, on = !!(g.big && ((r && r.on) || (F && F.step > 1))); el.classList.toggle('on', on); if (!on) return;
-  const c = r && r.combo, names = c ? Object.keys(c.names) : [], pts = c ? Math.round(c.pts) : 0, bal = r && r.grind ? r.bal : null, age = performance.now() - bankT, ch = r && r.chain > 0 && r.chainUp > 1 ? r.chainUp : 0;       // ch: links in a park bowl line (each pays more than the last)
+  const c = r && r.combo, names = c ? Object.keys(c.names) : [], pts = c ? Math.round(c.pts) : 0, bal = r && (r.grind || r.manual) ? r.bal : null, age = performance.now() - bankT, ch = r && r.chain > 0 && r.chainUp > 1 ? r.chainUp : 0;       // ch: links in a park bowl line (each pays more than the last)
   const k = (c ? c.list.join('|') + pts : '') + '|' + (F ? F.step : 1) + '|' + (bal === null ? 'n' : Math.round(bal * 20)) + '|' + (age < 1200 ? bankV : 0) + '|' + (r && r.grind ? r.grind.name : '') + '|' + ch; if (k === rideKey) return; rideKey = k;
   $('rhCombo').innerHTML = c && c.list.length ? c.list.slice(-3).join(' + ') + (r.grind ? ' + <em>' + r.grind.name + '</em>' : '') + '  <em>' + Math.round(pts * Math.max(1, names.length)).toLocaleString() + '</em>' : (r && r.grind ? '<em>' + r.grind.name + '</em>' : '');
   $('rhBank').textContent = age < 1200 && bankV ? '+' + bankV.toLocaleString() : ''; const ln = $('rhLine'); if (ln) ln.textContent = ch ? 'LINE x' + (1 + 0.15 * Math.min(10, ch - 1)).toFixed(2) : '';       // the bowl line step: a small tag in the Flow row
@@ -112,7 +112,7 @@ export function bossKit(g) {
 }
 export function rideKit(g) {
   const r = g.p && g.p.ride, F = g.rflow, on = !!(g.big && ((r && r.on) || (F && F.step > 1))); if (!on) return { rideOff: true };
-  const c = r && r.combo, names = c ? Object.keys(c.names) : [], pts = c ? Math.round(c.pts) : 0, bal = r && r.grind ? r.bal : null, age = performance.now() - bankT, ch = r && r.chain > 0 && r.chainUp > 1 ? r.chainUp : 0, st = F ? F.step : 1;
+  const c = r && r.combo, names = c ? Object.keys(c.names) : [], pts = c ? Math.round(c.pts) : 0, bal = r && (r.grind || r.manual) ? r.bal : null, age = performance.now() - bankT, ch = r && r.chain > 0 && r.chainUp > 1 ? r.chainUp : 0, st = F ? F.step : 1;
   const o = { rideOff: false, flowX: '×' + st, rideTricks: c && c.list.length ? c.list.slice(-3).join(' + ') + (r.grind ? ' + ' + r.grind.name : '') : (r && r.grind ? r.grind.name : ''),
     rideScore: c && c.list.length ? Math.round(pts * Math.max(1, names.length)).toLocaleString() : '', rideBank: age < 1200 && bankV ? '+' + bankV.toLocaleString() : '',
     rideLine: ch ? 'Line ×' + (1 + 0.15 * Math.min(10, ch - 1)).toFixed(2) : '', balOn: bal !== null, balPct: bal === null ? 50 : Math.round(50 + Math.max(-1, Math.min(1, bal)) * 50) };
