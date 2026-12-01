@@ -1,3 +1,5 @@
 // Hand-built maps (owner, 29 Nov 2:47 PM ET): a map listed here is one fixed world; the run seed picks only what is alive in it. A map not listed keeps its seeded rooms.
 import desert from './desert.js';
 export const PLANS = { desert };
+// A test place's own world (?test=<id>): the place alone at the middle of level sand, the seeded dunes and the mountain ring far off. land.flat: the designed ground is one level.
+export const TEST_PLANS = { 'test-park': { map: 'test', cell: 256, core: 384, fade: 320, places: [['test-park', 'park', 0, 0, 0, 0]], reserved: [], roads: [], trails: [], rollers: [], great: [], starts: [{ name: 'The test park', at: 'test-park', side: '-v' }], land: { flat: 0 } } };

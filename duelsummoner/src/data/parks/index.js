@@ -6,5 +6,7 @@ import desertVendor from './desert-vendor.js';
 import desertChest from './desert-chest.js';
 import desertSecret from './desert-secret.js';
 import desertSpecial from './desert-special.js';
+import testPark from './test-park.js';
 // a spec with room: '<type>' is a room of that type (a rival ring, a rest camp...), dealt only to the grid's cells of that type
-export const PARK_FILES = { desert: [...desert, ...desertRival, ...desertVendor, ...desertChest, ...desertSecret, ...desertSpecial] };
+export const PARK_FILES = { desert: [...desert, ...desertRival, ...desertVendor, ...desertChest, ...desertSecret, ...desertSpecial],
+  test: [testPark] };       // (test: the feel park of ?test=test-park, on no map's list; src/data/plans/index.js gives it a plan of its own)
