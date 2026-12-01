@@ -158,3 +158,26 @@ export function offerCardsFromGame(o, look, elColour) {
 }
 // the chest's kind for the kit: 0 Card Chest, 1 Sealed Chest, 2 Trophy Chest
 export const chestKindOf = ch => (ch && ch.trophy ? 2 : ch && (ch.kind === 'sealed' || ch.guaranteed) ? 1 : 0);
+
+// ---- Records (the kit's Records page) from the save: only what the game tracks. maps: the kit's map list ({id, name}); gameId turns a kit map id into the game's ----
+const MODE_N = ['Easy', 'Medium', 'Hard'], MODE_K = ['easy', 'medium', 'hard'];
+const num = v => Math.round(v || 0).toLocaleString('en-US'), clockOf = s => Math.floor((s || 0) / 60) + ':' + String(Math.floor((s || 0) % 60)).padStart(2, '0');
+export function recordsFromSave(save, maps, gameId, isOpen, godNames) {
+  const meta = save.meta || {}, M = meta.maps || {}, rows = [];
+  maps.forEach((m, i) => {
+    const id = gameId(m.id), recs = MODE_K.map(d => M[id + ':' + d] || null), won = recs.map(r => !!r && ((r.cleared || []).length > 0 || (r.bestTime || 0) > 0)), top = won.lastIndexOf(true);
+    if (!isOpen(i)) { rows.push({ off: true, n: '? ? ?', v: 'sealed', sub: i > 0 ? 'Clear ' + maps[i - 1].name + ' to break its seal.' : 'Sealed.', more: [['Best run', 'none yet']] }); return; }
+    const run = k => { const r = recs[k]; return r && (r.bestScore || r.bestTime) ? num(r.bestScore) + (won[k] && r.bestTime ? ' · ' + clockOf(r.bestTime) : '') : 'not ridden'; };
+    const ridden = MODE_K.map((_, k) => k).filter(k => recs[k] && recs[k].bestScore);
+    rows.push({ n: m.name, v: top >= 0 ? MODE_N[top] : 'not cleared', sub: ridden.length ? 'Best run, by mode: ' + ridden.map(k => MODE_N[k][0] + ' ' + num(recs[k].bestScore)).join(' · ') : 'Not ridden yet.',
+      more: MODE_K.map((_, k) => ['Best run · ' + MODE_N[k], run(k)]).concat([['Cleared by', Array.from(new Set(recs.flatMap(r => (r && r.cleared) || []))).length + ' duelists']]) });
+  });
+  const C = (meta.court || {}).beaten || {}, gods = Object.keys(godNames), nb = gods.filter(g => C[g]).length;
+  rows.push({ n: 'The Court', v: nb + ' of ' + gods.length, sub: nb ? 'Gods beaten: ' + gods.filter(g => C[g]).map(g => godNames[g]).join(', ') : 'No god met yet.', more: gods.map(g => [godNames[g], C[g] ? 'beaten on ' + MODE_N[MODE_K.indexOf(C[g])] : 'not beaten']) });
+  const B = meta.best || {}; rows.push({ n: 'Your bests', v: num(B.combo), sub: 'Best combo ' + num(B.combo) + ' · longest run ' + clockOf(B.timeSurvived) + ' · level ' + (B.level || 0), more: [['Best combo', num(B.combo)], ['Longest run', clockOf(B.timeSurvived)], ['Highest level', String(B.level || 0)], ['Most stages in a run', String(B.stagesCleared || 0)], ['Longest Overtime', clockOf(B.overtimeSeconds)]] });
+  const L = meta.recent || [], w = L.filter(r => r.won).length;
+  rows.push({ n: 'The last ' + Math.max(1, L.length) + ' runs', v: L.length ? w + ' won' : 'none yet', sub: L.length ? w + ' won · ' + (L.length - w) + ' fell · longest ' + clockOf(Math.max(...L.map(r => r.seconds))) : 'Ride a run to start the list.', more: [['Runs shown', String(L.length)], ['Won', String(w)], ['Fell', String(L.length - w)], ['Longest', clockOf(Math.max(0, ...L.map(r => r.seconds)))], ['Best score', num(Math.max(0, ...L.map(r => r.score)))]] });
+  const T = meta.totals || {};
+  const side = [['Runs', num(T.runs)], ['Gold banked in all', num(T.gold)], ['Fusions made', num(T.fusions)], ['God Fusions', num(T.godFusions)], ['Defeated', num(T.kills)], ['Bosses felled', num(T.bossKills)], ['Stages cleared', num(T.stagesCleared)], ['Chests opened', num(T.chests)]];
+  return { rows, side };
+}

@@ -462,7 +462,7 @@ export class Actors {
   }
   // the block look (?blocks=1): Kael riding and the ride card as block models. The card replaces the board's own pieces; the rider follows the board, and the skinned rig is hidden while riding.
   _blockRide(g, G, rd) {
-    const rid = BLOCKS[g.duelist + 'Ride'] ? g.duelist + 'Ride' : g.duelist; if (!BLOCKS[rid] || !BLOCKS.card) return;
+    const lk = window.__dsLook, rid = lk && lk.startsWith('d2-' + g.duelist + '-') && BLOCKS[lk] ? lk : BLOCKS[g.duelist + 'Ride'] ? g.duelist + 'Ride' : g.duelist;       // the skin worn (the Wardrobe), once its model is loaded if (!BLOCKS[rid] || !BLOCKS.card) return;
     if (this._bRide && this._bRide.id !== rid) { this.scene.remove(this._bRide.root); this._bRide = null; }
     if (!this._bCard) { this._bCard = blockGroup(BLOCKS.card); const c = this._bCard.root, m = BLOCKS.card; c.scale.setScalar(2.0 / m.size.z); c.position.y = 0.02; for (const ch of G.children) ch.visible = false; G.add(c); }
     if (!this._bRide) { this._bRide = blockGroup(BLOCKS[rid]); this._bRide.id = rid; this.scene.add(this._bRide.root); }       // the card scaled to the board's 2 m length; the rider is the duelist's ride model, or its on-foot one

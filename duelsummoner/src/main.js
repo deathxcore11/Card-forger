@@ -49,6 +49,7 @@ import { buildOf } from './sim/fusion.js';
 import { COURT_NEW_IDS, COURT_GODS, riderModel } from './data/court.js';
 import { courtArm, startGodFight, godDeck, godToMeet, courtOpenFor } from './sim/court-fight.js';
 import { courtMeta } from './core/court.js';
+import { worn } from './core/wardrobe.js';
 import { bodyIds } from './data/basics.js';
 import { RAMP } from './data/fxramp.js';
 import { ownColour } from './view/fxcolour.js';
@@ -321,6 +322,7 @@ function beginNow(mode, sel) {
   sel = sel || {};
   { const M = MAPS_ALL.find(m => m.id === (sel.map || 'ruins')), want = (M && M.theme) || 'desert'; if (sel.map && want !== BOOT_THEME && !sel.resumed) { try { window.name = 'ds-start:' + JSON.stringify({ mode: typeof mode === 'string' ? mode : 'run', sel: Object.assign({}, sel, { resumed: true }) }); } catch (e) { /* no window name */ } writeSave(host, save); const s = location.search.replace(/[?&](map|theme|gym)=[^&]*/g, '').replace(/^&/, '?'); try { history.replaceState(GUARD, '', location.pathname + s + '#' + want); } catch (e) { location.hash = want; } loadingScreen.classList.add('on'); location.reload(); return; } }       // another map's world (its structures, enemies and ground) is loaded when the page starts, so picking it restarts the page on that map and the run begins as soon as it is up
   if (sel.duelist) pickDuelist(sel.duelist);
+  { const W = worn(save.meta, duelist), look = W.suit > 0 ? 'd2-' + duelist + '-' + W.suit : null; window.__dsBoardId = duelist + '-' + (W.board + 1); window.__dsLook = look; if (look) loadMapModels([look]); }       // the Wardrobe: the skin and the board this character wears
   game.opts.terrain = RUN_OPEN ? 'open' : undefined; game.opts.arch = RUN_ARCH;       // a run builds its own map; only the menu backdrop is always the open desert
   game.opts.mode = typeof mode === 'string' ? mode : 'run'; game.opts.world = 'regions'; game.opts.autoLoot = true; game.opts.itemArt = true; game.opts.difficulty = sel.difficulty || save.settings.difficulty; game.opts.oaths = sel.oaths || []; game.opts.map = sel.map || 'ruins';
   game.opts.rideAssist = inputMode() === 'touch' && window.__dsRideHelpers !== false; game.opts.autoGrind = !(inputMode() === 'touch' && window.__dsRideHelpers === false);       // Riding helpers (touch): landing assist and auto-grind, each off with the setting

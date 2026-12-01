@@ -1,6 +1,6 @@
 // The UI kit (src/ui/kit, global DSUI) mounted over the game: the main menu, duelist and map select, the Deck Box, Options, the pause screen and the results.
 // The kit keeps its own state; this file fills it from the save and the run, and turns its 'act' events into the game's own actions.
-import { loreFromSave, kitStateFromSave, applyKitToSave, priceTable, optFromSettings, applyOpt, handFromField, spellsFromField, dressSpellForKit, hudValues, handOps, spellOps, handKey, spellKey, offerScreenFor, offerCardsFromGame, chestKindOf } from './dsui-map.js';
+import { recordsFromSave, loreFromSave, kitStateFromSave, applyKitToSave, priceTable, optFromSettings, applyOpt, handFromField, spellsFromField, dressSpellForKit, hudValues, handOps, spellOps, handKey, spellKey, offerScreenFor, offerCardsFromGame, chestKindOf } from './dsui-map.js';
 import { ITEMS, BLESSINGS } from '../data/items.js';
 import { cardDef } from '../sim/field.js';
 import { artOf } from '../view/offer.js';
@@ -14,6 +14,8 @@ import { thumbInto, HAND_BODY } from '../view/thumbs.js';
 import { formOf } from '../data/cards.js';
 import { rosterOf } from '../data/roster.js';
 import { duelistOpen } from '../core/court.js';
+import { GOD_NAMES } from '../data/court.js';
+import { suitOwned, boardOwned, suitEarned, suitPrice, buySuit, buyBoard, wear, worn, earnedBoards, wardrobeMeta } from '../core/wardrobe.js';
 
 const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 const KIT_MAP = { ruins: 'open-desert' }, GAME_MAP = { 'open-desert': 'ruins' };       // the kit calls the first map by its name; every other id is the same
@@ -55,19 +57,25 @@ export function mountKit(env) {
   own.map = (s, i) => { const m = DSUI.data.maps[i]; return !!m && mapOpen(meta(), gameMapId(m.id)); };
   own.diff = (s, i) => diffUnlocked(meta(), gameMapId(s.map), DIFFS[i] || 'easy');
   const known = own.known; own.known = (s, d) => duelistOpen(meta(), d.id) || known(s, d);
+  own.suit = (s, d, i) => suitOwned(meta(), d, i); own.board = (s, d, k) => boardOwned(meta(), d, k);       // the Wardrobe: what the save owns (src/core/wardrobe.js)
+  const dOf = id => DSUI.data.duelists.find(x => x.id === id);
+  const wardrobeState = () => { const m = meta(), suit = {}, board = {}, bought = {}; for (const d of DSUI.data.duelists) { const w = worn(m, d.id); suit[d.id] = w.suit; board[d.id] = w.board; for (let k = 1; k < d.boards.length; k++) if (boardOwned(m, d, k)) bought['board:' + d.id + ':' + k] = true; }
+    return { suit, board, bought, earned: earnedBoards(m, DSUI.data.duelists) }; };
 
   function fromSave() {
     const k = kitStateFromSave(save); Object.assign(S, { gold: k.gold, unl: k.unl, ranks: k.ranks, earned: [], bought: {}, fresh: S.fresh || {}, runGold: 0 }); Object.assign(S, DSUI.charges(S));
     S.opt = optFromSettings(save.settings, id => defaultFor(id, deviceClass()));
     const d = env.sel(); S.duelist = S.dSelId = duelistOpen(meta(), d.duelist) ? d.duelist : meta().duelists[0] || 'kael'; S.map = kitMapId(d.map); S.diff = Math.max(0, DIFFS.indexOf(d.difficulty)); if (!own.diff(S, S.diff)) S.diff = 0;
-    S.oaths = [];
+    S.oaths = []; Object.assign(S, wardrobeState());
     Object.assign(S, loreFromSave(meta(), id => { const m = MONSTERS[id] || FUSIONS[id], r = rosterOf(id); return [m && m.name, r && r.name]; }));       // Bestiary lore: line 1 on meeting, 2 after ten summons, 3 at level 10
   }
   fromSave();
   let synced = '';
   const sync = () => {       // what the kit bought or set goes into the save
-    const was = JSON.stringify([save.starChips, meta().systems, meta().deck]);
-    const changed = applyKitToSave(save, S); if (changed && JSON.stringify([save.starChips, meta().systems, meta().deck]) !== was) { env.persist(); }
+    const key = () => JSON.stringify([save.starChips, meta().systems, meta().deck, wardrobeMeta(meta())]), was = key();
+    let changed = applyKitToSave(save, S);
+    for (const id of Object.keys(S.bought || {})) { const m = /^board:([a-z0-9]+):(\d+)$/.exec(id), d = m && dOf(m[1]); if (d && buyBoard(meta(), d, +m[2])) changed = true; }       // an earned board bought on the Deck Box's shelf
+    if (changed && key() !== was) { env.persist(); }
     synced = was;
   };
 
@@ -185,12 +193,28 @@ export function mountKit(env) {
   DSUI.startRun = () => startRun();
 
   const doors = { bestiary: () => env.legacy('library'), pool: () => env.legacy('library', 'Loadout'), quests: () => env.legacy('quests') };
-  const soon = { records: 'Records', looks: 'The Wardrobe' };       // doors the kit has a page for, but the page holds sample numbers; the game has no real one yet
+  // ---- Records: the kit's page, filled from the save (src/ui/dsui-map.js recordsFromSave)
+  const records = () => recordsFromSave(save, DSUI.data.maps, gameMapId, i => own.map(S, i), GOD_NAMES);
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  if (DSUI.ledger) DSUI.ledger('records', 'Records', 'Your bests, on one page', () => records().rows,
+    () => `<section class="cb"><div class="cap" style="margin-bottom:1q">All your rides</div>${records().side.map(([a, b]) => `<div class="tl"><span>${esc(a)}</span><span class="num">${esc(b)}</span></div>`).join('')}</section>`);
+  // ---- the Wardrobe: wearing is saved; an earned skin is bought here with gold, an earned board on the Deck Box's shelf
+  { const L = DSUI.screens.looks, A = L.acts = Object.assign({}, L.acts), nope = (u, title) => { u.emit('sfx', { name: 'no' }); if (title) u.toast({ color: '#ff8a4c', cap: 'Wardrobe', title }); };
+    A.suit = (u, i) => { i = +i; const d = dOf(S.duelist); if (!d) return;
+      if (!suitOwned(meta(), d, i)) {
+        if (i === d.suits.length - 1) return nope(u, 'Own every other skin and all ten boards first');
+        if (!suitEarned(meta(), d, i)) return nope(u, 'Win ' + i + ' run' + (i > 1 ? 's' : '') + ' as ' + d.name + ' to earn it');
+        const left = buySuit(meta(), d, i, save.starChips); if (left < 0) return nope(u, (suitPrice(d, i) - save.starChips) + ' gold short');
+        save.starChips = left; S.gold = left; u.emit('sfx', { name: 'buy', arg: 'unl' }); u.toast({ color: '#e9c46a', cap: 'Bought', title: d.suits[i].n }); }
+      wear(meta(), d, 'suit', i); Object.assign(S, wardrobeState()); env.persist(); u.refresh(); };
+    A.board = (u, k) => { k = +k; const d = dOf(S.duelist); if (!d) return; if (!boardOwned(meta(), d, k)) return nope(u, boardEarnedText(d, k));
+      wear(meta(), d, 'board', k); Object.assign(S, wardrobeState()); env.persist(); u.refresh(); };
+    const boardEarnedText = (d, k) => (S.earned || []).some(e => e.d === d.id && e.k === k) ? 'Earned: buy it in the Deck Box' : 'Not earned yet'; }
   ui.on('sfx', e => { if (env.sfx) env.sfx(e.name, e.arg, e.step); });
   const title = DSUI.screens.title, kitDoor = title.acts.door;
   title.acts.door = (u, id) => {
     if (doors[id] && own.has(S, id)) { sync(); setOn(false); doors[id](); return; }
-    if (soon[id]) { u.emit('sfx', { name: 'no' }); u.toast({ color: '#ff8a4c', cap: soon[id], title: 'Not in this build yet' }); return; }
+    if (id === 'wardrobe' || id === 'records') fromSave();       // the pages read the save as it is now
     kitDoor(u, id);
   };
   DSUI.screens.pause.back = () => { setOn(false); env.resume(); };

@@ -45,7 +45,7 @@ export function recordRun(host, save, duelist, run) {
   const newBest = run.time > r.bestTime;
   r.bestTime = Math.max(r.bestTime, run.time); r.mostKills = Math.max(r.mostKills, run.kills); r.highestLevel = Math.max(r.highestLevel, run.level);
   r.runs++; if (run.bossKilled) { r.bossKills++; save.bossKills++; }
-  save.records[duelist] = r; save.runs++; save.starChips += run.chips || 0;
+  save.records[duelist] = r; save.runs++; save.starChips += run.chips || 0; { const T = save.meta && save.meta.totals; if (T) T.gold = (T.gold || 0) + (run.chips || 0); }       // gold banked in all, for Records
   writeSave(host, save);
   return { record: r, newBest };
 }

@@ -180,7 +180,8 @@ export function applyRun(meta, r) {
   for (const k of r.keys || []) meta.keys[k] = (meta.keys[k] || 0) + 1;
   for (const o of r.oathsKept || []) meta.oathCount[o] = (meta.oathCount[o] || 0) + 1;
   unseal(meta, r.oathsKept); r.newSeals = unseal(meta, r.sealsCracked);       // keeping an Oath also proves it; r.newSeals lists the seals this run broke, for the results screen
-  if (r.duelist) { const m = meta.mastery[r.duelist] || (meta.mastery[r.duelist] = { runs: 0, kills: 0 }); m.runs += 1; m.kills += r.kills || 0; }
+  if (r.duelist) { const m = meta.mastery[r.duelist] || (meta.mastery[r.duelist] = { runs: 0, kills: 0 }); m.runs += 1; m.kills += r.kills || 0; if (win) m.wins = (m.wins || 0) + 1; if (r.ride && (r.ride.bestCombo || 0) > (m.combo || 0)) m.combo = r.ride.bestCombo; }       // wins and best combo per character: the Wardrobe's skins and boards read them
+  { const L = meta.recent || (meta.recent = []); L.unshift({ map: r.map || 'ruins', difficulty: r.difficulty || 'easy', duelist: r.duelist || '', won: !!win, score: Math.round(r.score || 0), seconds: Math.round(r.timeSurvived || 0), god: r.godBeaten || null }); if (L.length > 20) L.length = 20; }       // the last 20 runs, for Records
   if (r.map) {
     const rec = meta.maps[mapKey(r.map, r.difficulty, r.mode)] || (meta.maps[mapKey(r.map, r.difficulty, r.mode)] = { bestScore: 0, bestTime: 0, cleared: [] });
     if ((r.score || 0) > rec.bestScore) rec.bestScore = r.score;

@@ -297,6 +297,7 @@ DSUI.charges = S => { const rk = n => (S.ranks || {})[D().deck.findIndex(u => u.
   return { redraws: own.has(S, 'redraw') ? 2 + (a >= 2) + (a >= 4) : 0, exiles: own.has(S, 'exile') ? 1 + (b >= 3) + (b >= 5) : 0, chestRedraws: (c >= 1) + (c >= 4) }; };
 
 /* Records and Stakes: two plain ledgers behind their doors. What they hold is PROPOSED here until the Bible says (Records: no rule yet. Stakes: RUN-21). */
+DSUI.ledger = (...a) => ledger(...a);       /* the game fills Records from the save (src/ui/dsui-bridge.js) */
 function ledger(id, name, cap, rows, side) {
   DSUI.define(id, { name, group: 'Home', kind: 'menu', sky: skyMenu, back: backOr('title'),
     stage(S, ui) { const L = rows(S), sel = Math.min(L.length - 1, S[id + 'Sel'] || 0);
