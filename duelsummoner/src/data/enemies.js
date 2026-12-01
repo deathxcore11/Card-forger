@@ -49,7 +49,7 @@ export const DESERT_KINDS = {
 };
 Object.assign(KINDS, DESERT_KINDS);
 // the bosses' codex lines (what it does: its job; Bible ch. 8). The timed and gate bosses are in data/stages.js and wear b-ds-<id>; the four secret bosses
-// sit in secret areas the game does not have yet, so they are listed here and not spawned.
+// wake in the desert's secret areas (sim/secret.js), and `secret` says how each is found.
 export const BOSS_CODEX = {
   jackals: { name: 'Twin Jackal Idols', job: 'One guards while the other attacks; kill both within 10 seconds' },
   arbiter: { name: 'The Stone Arbiter', job: 'Resists whatever dealt most of your damage this run' },
@@ -60,10 +60,10 @@ export const BOSS_CODEX = {
   executioner: { name: 'Royal Executioner', job: 'One huge overhead blow', tell: 'A full second wind-up', answer: 'Punish the long recovery' },
   masks: { name: 'Court of Three Masks', job: 'Three masks, each immune to all but one element, trading places' },
   heir: { name: 'The Hollow Heir', job: 'Fights as a second duelist with its own summons' },
-  unsealed: { name: 'The Unsealed One', job: 'A sealed giant in five pieces; each piece you free fights beside it', secret: 'Under the seal stones: break all five seals in one run' },
-  'sleeping-ace': { name: 'The Sleeping Ace', job: 'Wakes one bone at a time and copies the last summon that hit it', secret: 'Buried bones: dig out all three bone piles in one run' },
-  'starless-dealer': { name: 'Starless Dealer', job: 'Deals three cards face down; you pick one, it plays the other two', secret: 'Star gate: enter holding no coins' },
-  'first-summon': { name: 'The First Summon', job: 'A chimera of the fusions you have made most', secret: 'Mirage oasis: make 100 different fusions, then drink at the hidden pool' }
+  unsealed: { name: 'The Unsealed One', job: 'A sealed giant in five pieces; each piece you free fights beside it', secret: 'Under the seal stones: the open fifth plot of the Four Graves' },
+  'sleeping-ace': { name: 'The Sleeping Ace', job: 'Wakes one bone at a time and copies the last summon that hit it', secret: 'Buried bones: dig among the bones of the Great Spine' },
+  'starless-dealer': { name: 'Starless Dealer', job: 'Deals three cards face down; you pick one, it plays the other two', secret: 'Star gate: the Dealer\'s Gap, holding no coins' },
+  'first-summon': { name: 'The First Summon', job: 'A chimera of the fusions you have made most', secret: 'Mirage oasis: the Spire Oasis, at night' }
 };
 // the boss stand-ins' colours, from the enemy palette only (dust, grave, bone): gold, XP cyan, violet and danger red are never an enemy colour
 export const BOSS_COLORS = { warden: { body: 0x4a5260, head: 0x9a8a70, shield: 0x7a8290 }, idol: { body: 0x6e604c, ear: 0x2a3038 }, pharaoh: { robe: 0x2a3038, head: 0x9a8a70, crown: 0x4a5260, blade: 0x7a8290 } };

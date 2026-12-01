@@ -39,7 +39,7 @@ export function courtTick(g) {
   g.stagePrompt = 'Ride into the mouth to meet ' + GOD_NAMES[C.god] + '.';
   if (dx * dx + dz * dz < COURT.gateR * COURT.gateR) startGodFight(g);
 }
-function body(kind, name, x, z, hp, size, radius) {
+export function body(kind, name, x, z, hp, size, radius) {
   const y = heightAt(x, z);
   return { size, k: 1, kr: 1, kind, name, alive: true, dead: false, x, y, z, px: x, py: y, pz: z, pface: 0, vy: 0, dx: 0, dz: 0, face: 0, hp, maxHp: hp, radius, st: 0, stT: 0, cd: 1.5, atk: 0.5, flash: 0, twin: null, reviveT: 0, aux: 0, mark: 0, burn: 0, burnDps: 0 };
 }
@@ -72,18 +72,18 @@ function bolts(g, sp, n, spread, dmg) {
     Object.assign(b, { on: true, x: sp.x, y: sp.y + 1.6, z: sp.z, px: sp.x, pz: sp.z, vx: sin(a) * v, vz: cos(a) * v, life: 2.6, dmg, r: 0.9, src: sp.name });
   }
 }
-function attack(g, sp, d, dmgK) {
+export function attack(g, sp, d, dmgK) {
   const P = SPECIALS.pharaoh.blade.dmg * g.dmgMul;
   if (isRing(d)) { const p = g.p; sp.ring = { x: p.x, z: p.z, y: p.y, t: COURT.ringT, dmg: P * COURT.ring * dmgK }; addTele(g.tele, { type: 1, x: p.x, y: p.y, z: p.z, r: COURT.ringR, dur: COURT.ringT }); }
   else bolts(g, sp, d === 'mark' ? 5 : d === 'dash' || d === 'beam' ? 1 : 3, d === 'mark' ? 0.35 : 0.22, P * COURT.bolt * dmgK);
 }
-function ringTick(g, sp, dt) {
+export function ringTick(g, sp, dt) {
   const R = sp.ring; if (!R) return; R.t -= dt; if (R.t > 0) return; sp.ring = null;
   const dx = g.p.x - R.x, dz = g.p.z - R.z;
   if (dx * dx + dz * dz < COURT.ringR * COURT.ringR && Math.abs(g.p.y - R.y) < 2.5) g.hurtPlayer(R.dmg, true, sp.name);
   addFx(g, { type: 'ring', owner: 1, x: R.x, y: R.y, z: R.z, r: COURT.ringR, dur: 0.45, color: 0xb050ff });
 }
-function hover(g, sp, dt, keep, spd) {
+export function hover(g, sp, dt, keep, spd) {
   const dx = g.p.x - sp.x, dz = g.p.z - sp.z, d = Math.sqrt(dx * dx + dz * dz) || 1, want = d - keep, st = Math.max(-spd, Math.min(spd, want)) * dt;
   sp.x += dx / d * st; sp.z += dz / d * st; const h = heightAt(sp.x, sp.z); if (h < 50) sp.y = h; sp.face = atan2(dx, dz);
 }

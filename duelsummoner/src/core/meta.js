@@ -30,7 +30,7 @@ export function deckMods(meta) {
 // what the sim receives. Cards the player switched off in the Card Library stay out of the offer pool.
 export function simMeta(meta) {
   const off = new Set(meta.libraryOff || []);
-  return { court: courtMeta(meta).summons.slice(), summons: summonMeta(meta).summons.slice(), roster: rosterSize(meta), systems: systemFlags(meta), mods: deckMods(meta), cards: meta.unlockedCards.filter(c => !off.has(c)), items: meta.unlockedItems.filter(c => !off.has(c)), deck: Object.assign({}, meta.deck), boons: (meta.unlockedBoons || STARTER.boons).slice(), pickups: (meta.unlockedPickups || STARTER.pickups).slice(), stagesOpen: meta.stagesOpen || 3 };
+  return { court: courtMeta(meta).summons.slice(), summons: summonMeta(meta).summons.slice(), roster: rosterSize(meta), systems: systemFlags(meta), mods: deckMods(meta), cards: meta.unlockedCards.filter(c => !off.has(c)), items: meta.unlockedItems.filter(c => !off.has(c)), deck: Object.assign({}, meta.deck), boons: (meta.unlockedBoons || STARTER.boons).slice(), pickups: (meta.unlockedPickups || STARTER.pickups).slice(), stagesOpen: meta.stagesOpen || 3, secrets: Object.keys(meta.secrets || {}) };
 }
 // switching a card off is refused when fewer than LIBRARY_MIN would stay on
 export function setCardEnabled(meta, id, on) {
@@ -163,6 +163,7 @@ export const mapRecord = (meta, map, difficulty, mode) => meta.maps[mapKey(map, 
 export function applyRun(meta, r) {
   const d = defaultMeta(); for (const k of Object.keys(d)) if (meta[k] === undefined) meta[k] = d[k];           // saves from older builds gain the new fields
   r.newSummons = applySummonRun(meta, r);
+  for (const id of r.secretsBeaten || []) { const S = meta.secrets || (meta.secrets = {}); if (!S[id] || DIFF_ORDER.indexOf(r.difficulty) > DIFF_ORDER.indexOf(S[id])) S[id] = r.difficulty || 'easy'; }       // a secret boss beaten: on the save, at its best difficulty (sim/secret.js)
   if (r.godBeaten) r.newCourt = beatGod(meta, r.godBeaten, r.difficulty);       // a god beaten in the run: meta.court records it, and its Court God summons are won (DUEL-37)       // the summons this run unlocked, for the results screen
   const T = meta.totals, B = meta.best, mx = (k, v) => { if ((v || 0) > (B[k] || 0)) B[k] = v || 0; };
   const win = r.result === 'win' || (r.stagesCleared || 0) > 0 && r.result === 'win';

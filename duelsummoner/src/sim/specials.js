@@ -16,6 +16,7 @@ import { addTele, addFx, explode, dropPickup, PICK_XP } from './combat.js';
 import { isDashing } from './player.js';
 import { spawnEnemy, spotNear } from './enemies.js';
 import { updateGod, godDeath } from './court-fight.js';
+import { updateSecret, secretDeath } from './secret.js';
 
 const sv = { x: 0, z: 0, d: 0, direct: true }, spot = { x: 0, y: 0, z: 0 };
 const DEG = Math.PI / 180;
@@ -97,6 +98,7 @@ function dropChest(g, x, y, z, sp) {
 
 function onDeath(g, sp) {
   if (sp.kind === 'god' || sp.kind === 'godling') { godDeath(g, sp); return; }
+  if (sp.kind === 'secret') { secretDeath(g, sp); return; }
   if (sp.kind === 'warden') { sp.alive = false; credit(g, sp); if (!sp.role || sp.id === 'warden') g.wardenKilled = true; g.elitesKilled++; dropChest(g, sp.x, sp.y, sp.z, sp); g.event('banner', sp.role ? sp.name + ' falls.' : 'The Sealed Warden falls.'); if (sp.role === 'bossB') g.bDown = true; }
   else if (sp.kind === 'idol') {
     const tw = sp.twin;
@@ -176,6 +178,7 @@ export function updateSpecials(g, dt) {
       if (d < S.reach * kr && Math.abs(p.y - sp.y) < CFG.enemy.vReach && sp.atk <= 0 && g.grace <= 0 && !isDashing(p)) { sp.atk = CFG.enemy.attackCd; g.hurtPlayer(bite * mul, false, 'Twin Jackal Idol'); }
     } else if (sp.kind === 'pharaoh') updatePharaoh(g, sp, dt, dx, dz, d);
     else if (sp.kind === 'god' || sp.kind === 'godling') updateGod(g, sp, dt);
+    else if (sp.kind === 'secret') updateSecret(g, sp, dt);
   }
   // sand closes in during the last phase
   if (g.boss.state === 'active' && g.boss.phase === 3) {

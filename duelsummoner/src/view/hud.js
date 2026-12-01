@@ -51,7 +51,7 @@ function drawStrip(g) {                                                    // el
 }
 // The Rite: three objective lines that appear in sequence and tick. They replace the next-event text as the main goal; the strip above stays.
 // the boss bar shows for the final boss, the gate boss and the timed bosses, with the name on it
-const bossOf = g => g.sp.find(s => s.alive && !s.dead && !s.asleep && (s.kind === 'pharaoh' || s.role === 'gate' || s.role === 'bossA' || s.role === 'bossB'));
+const bossOf = g => g.sp.find(s => s.alive && !s.dead && !s.asleep && (s.kind === 'pharaoh' || s.kind === 'secret' || s.role === 'gate' || s.role === 'bossA' || s.role === 'bossB'));
 const sentence = s => s.replace(/ The ([A-Z])/g, (m, c) => ' the ' + c);       // 'Fell The Stone Arbiter' reads 'Fell the Stone Arbiter'
 function riteLines(g) {
   if (g.flow2) { const st = g.gate.state, S0 = g.stageSpec, ot = g.ot2, L2 = [[st !== 'closed', 'Survive the clock'], [st === 'done', 'Fell ' + S0.gate.name]]; if (st === 'done') L2.push([!!g.desc, ot && ot.endless ? 'Endless Overtime: stay alive' : 'Find the portal (follow the red wind)']); return L2.map(l => '<div style="color:' + (l[0] ? '#8fd89a' : '#f3e6c8') + '">' + (l[0] ? '<span class="tick">✓</span>' : '<span class="tick">•</span>') + sentence(l[1]) + '</div>').join(''); }
@@ -108,7 +108,7 @@ function drawRide(g) {       // Card Riding: the open combo (tricks, points x di
 // The UI kit's run HUD draws the boss bar and the ride meter from these (src/ui/dsui-bridge.js); the old #boss and #rideHud stay for the page without the kit
 export function bossKit(g) {
   const b = bossOf(g); if (!b || (g.oaths && g.oaths.blind)) return { bossOn: false };       // the Blind Oath hides the bar
-  return { bossOn: true, bossName: b.name, bossPct: Math.max(0, Math.round(b.hp / Math.max(1, b.maxHp) * 1000) / 10), bossCap: b.god ? 'The Court · a god' : b.kind === 'pharaoh' ? 'The great boss' : b.role === 'gate' ? 'The gate boss' : b.role === 'bossB' ? 'The twins' : 'Boss' };
+  return { bossOn: true, bossName: b.name, bossPct: Math.max(0, Math.round(b.hp / Math.max(1, b.maxHp) * 1000) / 10), bossCap: b.god ? 'The Court · a god' : b.kind === 'secret' ? 'A secret boss' : b.kind === 'pharaoh' ? 'The great boss' : b.role === 'gate' ? 'The gate boss' : b.role === 'bossB' ? 'The twins' : 'Boss' };
 }
 export function rideKit(g) {
   const r = g.p && g.p.ride, F = g.rflow, on = !!(g.big && ((r && r.on) || (F && F.step > 1))); if (!on) return { rideOff: true };

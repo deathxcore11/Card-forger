@@ -23,7 +23,7 @@ export const SCALE = {
     arbiter: { h: M(6.7) }, weaver: { h: M(8.3) }, king: { h: M(10) }
   },
   // height of the stand-in meshes at scale 1 (so a bigger boss is the same shape scaled up) and the share of height used as hit radius
-  engineRef: { warden: 3.9, idol: 2.3, pharaoh: 5.9, god: 4.5, godling: 4 },       // god and godling: a Court god and the summon it deals, drawn from their baked looks (sim/court-fight.js)
+  engineRef: { warden: 3.9, idol: 2.3, pharaoh: 5.9, god: 4.5, godling: 4, secret: 4.5 },       // god and godling: a Court god and the summon it deals, drawn from their baked looks (sim/court-fight.js)
   hitShare: 0.28,
   walkRadiusCap: 2.2,        // terrain collision radius never exceeds this, so a big boss still fits the arena
   rangeCap: 1.6,             // slams, reach and blades grow with size, up to this factor
