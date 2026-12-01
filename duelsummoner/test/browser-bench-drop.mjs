@@ -28,9 +28,9 @@ const REAL = 'Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0
 const LOOK = `(() => { const shown = e => { if (!e) return false; const s = getComputedStyle(e), r = e.getBoundingClientRect(); return s.display !== 'none' && s.visibility !== 'hidden' && r.width > 0 && r.height > 0; }, $ = id => document.getElementById(id), kit = $('dsui'),
   has = q => !!kit && shown(kit) && [...kit.querySelectorAll(q)].some(shown), D = window.__ds, k = D && D.kit && D.kit();
   return { mode: document.body.dataset.mode, kitOn: document.body.classList.contains('kit-on'), kitHud: document.body.classList.contains('kit-hud'), cur: k && k.ui ? k.ui.cur : null,
-    titleRows: !!kit && shown(kit) && !!kit.querySelector('.menu .mi'), legacy: ['startScreen', 'menuScreen', 'metaScreen'].filter(id => shown($(id)) && $(id).classList.contains('on')), pauseScreen: shown($('pauseScreen')) && $('pauseScreen').classList.contains('on'),
+    titleRows: !!kit && shown(kit) && !!k && k.ui.cur === 'title', legacy: ['startScreen', 'menuScreen', 'metaScreen'].filter(id => shown($(id)) && $(id).classList.contains('on')), pauseScreen: shown($('pauseScreen')) && $('pauseScreen').classList.contains('on'),
     hudHand: !!kit && shown(kit) && document.body.classList.contains('kit-hud') && !!k && k.ui.cur === 'hud', loading: shown($('loadingScreen')) && $('loadingScreen').classList.contains('on'), bench: typeof window.__dsBench, state: window.__dsBench ? (s => ({ place: s.dropped, rider: s.rider, hand: s.hand.map(h => h.id + '@' + h.level), enemies: s.enemyCount, rules: s.rules }))(window.__dsBench.state()) : null }; })()`;
-const inPlayClean = L => L.mode === 'play' && !L.kitOn && L.kitHud && !L.titleRows && !L.legacy.length && L.hudHand && (L.cur === null || L.cur === 'hud');
+const inPlayClean = L => L.mode === 'play' && !L.kitOn && L.kitHud && !L.titleRows && !L.legacy.length && L.hudHand && L.cur === 'hud';
 
 const results = [], fails = [];
 // one browser for each scene, and a scene whose browser died (a software browser on a shared machine runs out of memory now and then) is run again, up to three times
@@ -39,7 +39,7 @@ async function once(name, { query, pad, top, steps, expect = inPlayClean, ua, li
   const browser = await chromium.launch(); let died = false; browser.on('disconnected', () => { died = true; });
   const ctx = await browser.newContext({ viewport: { width: 960, height: 540 }, ...(ua ? { userAgent: ua } : {}) }); if (pad) await ctx.addInitScript(fakePad(pad));
   if (lids) await ctx.addInitScript(`{ const st = window.setTimeout; window.setTimeout = function (f, d, ...a) { return st.call(window, f, d === 210 || d === 640 ? ${lids} : d, ...a); }; }`);       // the kit's screen change (its lids close for 210 or 640 ms) made to land this late: on a real machine the run begins inside that time, in this slow browser it would not
-  await ctx.addInitScript(`window.__seen = []; setInterval(() => { try { const b = document.body; if (b && b.dataset.mode === 'play' && (b.classList.contains('kit-on') || (document.querySelector('#dsui .menu .mi') && getComputedStyle(document.getElementById('dsui')).display !== 'none'))) window.__seen.push(Math.round(performance.now())); } catch (e) {} }, 50);`);       // every 50 ms: was a menu on the screen while the game was in play?
+  await ctx.addInitScript(`window.__seen = []; setInterval(() => { try { const b = document.body; if (b && b.dataset.mode === 'play' && (b.classList.contains('kit-on') || (window.__ds && window.__ds.kit && window.__ds.kit() && window.__ds.kit().ui.cur !== 'hud' && getComputedStyle(document.getElementById('dsui')).display !== 'none'))) window.__seen.push(Math.round(performance.now())); } catch (e) {} }, 50);`);       // every 50 ms: was a menu on the screen while the game was in play?
   const page = await ctx.newPage(), errs = []; page.on('pageerror', e => { if (!/Pointer Lock|pointer lock/.test(String(e))) errs.push(String(e).slice(0, 200)); });
   const url = 'http://127.0.0.1:' + port + '/index.html' + query; let F;
   if (top || process.env.TOP) { await page.goto(url, { waitUntil: 'load', timeout: 180000 }); F = page.mainFrame(); }
