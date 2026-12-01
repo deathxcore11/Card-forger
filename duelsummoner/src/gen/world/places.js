@@ -14,6 +14,7 @@ const TAU = 6.283185307179586, R4 = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 const T_FLAT = 1, T_DISC = 2, T_STAIRS = 3, T_BANK = 4, T_QUARTER = 5, T_POOL = 6, T_CHAN = 7, T_LEDGE = 8, T_WALL = 9, T_RING = 10, T_DRIFT = 11, T_KIT = 12, T_MOUND = 13;
 export const Z_DECK = 0, Z_LIP = 1, Z_WALL = 2, Z_FLOOR = 3, MODE_BASE = 0, MODE_SIM = 1, MODE_VIEW = 2;
 export const KINDS = ['deck', 'lip', 'wall', 'floor'];
+export const PART_T = { flat: T_FLAT, disc: T_DISC, stairs: T_STAIRS, bank: T_BANK, quarter: T_QUARTER, pool: T_POOL, chan: T_CHAN, ledge: T_LEDGE, wall: T_WALL, ring: T_RING, drift: T_DRIFT, kit: T_KIT, mound: T_MOUND };       // the kind number of each part (the park checker, src/sim/parkformat.js)
 // what a column of a place is made of (the view paints each by the map's palette)
 export const MAT = { pave: 1, pave2: 2, step: 3, stone: 4, ledge: 5, pool: 6, chan: 7, sand: 8, soil: 9, terr: 10 };
 // the places each map builds (owner's plan doc): the desert's three first
@@ -263,10 +264,14 @@ for (const k of Object.keys(PARK_FILES)) registerPlaces(k, PARK_FILES[k]);
 // the kinds of place a map deals: its parks from data, else its built-in places by landform
 export const placesFor = (mapId, landform) => { const a = MAP_KINDS[mapId] || [], b = PLACE_SETS[landform] || []; return a.length || b.length ? [...a, ...b] : null; };       // the map's parks from data and the built-in places for its landform
 function fromData(K, sp, o) {
-  for (const op of sp.ops || []) { const n = op[0], a = op.slice(1);
+  const ST = sp._style || null;       // a park given as data (src/sim/parkformat.js): each op's resolved style by op index, laid on the parts that op made ({ mat, tintC, tintK, trim, danger })
+  (sp.ops || []).forEach((op, i) => { const n = op[0], a = op.slice(1), p0 = K.parts.length, r0 = K.rails.length;
     if (n === 'stairSet') stairSet(K, ...a); else if (n === 'ledgeLine') ledgeLine(K, ...a); else if (n === 'planter') planter(K, ...a); else if (n === 'ringRail') ringRail(K, ...a); else if (n === 'railLine') railLine(K, ...a); else if (n === 'railArc') railArc(K, ...a);
     else if (n === 'kit') { const sh = o.shapeOf && o.shapeOf(a[0]); if (sh) K.kit(a[0], sh, a[1], a[2], a[3] | 0, a[4] || 0); }
-    else if (typeof K[n] === 'function' && n !== 'm') K[n](...a); }
+    else if (typeof K[n] === 'function' && n !== 'm') K[n](...a);
+    if (!ST) return; const S = ST[i];
+    for (let j = p0; j < K.parts.length; j++) { const p = K.parts[j]; p.op = i; if (!S) continue; if (S.mat !== undefined) { p.mat = S.mat; if (p.matTop !== undefined) p.matTop = S.mat; } if (S.tintC !== undefined) { p.tintC = S.tintC; p.tintK = S.tintK; } if (S.trim) p.trim = S.trim; if (S.danger) p.danger = S.danger; }
+    for (let j = r0; j < K.rails.length; j++) { K.rails[j].op = i; if (S && S.trim) K.rails[j].trim = S.trim; } });
   for (const m of sp.mesh || []) K.m(m); for (const l of sp.lines || []) K.lines.push(l);
   return { A: sp.A, B: sp.B };
 }

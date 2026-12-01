@@ -39,6 +39,7 @@ const sandAt = (G, P, u, v) => { const fu = Math.max(0, Math.min(G.nu - 1.001, u
 export function placePaint(P, x, z, o) {
   if (!P._sand) { const keep = { h: o.h, mat: o.mat, zone: o.zone, d: o.d, w: o.w, part: o.part, k: o.k }; P._sand = sandGrid(P); Object.assign(o, keep); }       // (evalLocal shares its answer object with the caller, so the caller's reading is put back)
   const p = o.part;
+  if (p && p.tintC !== undefined) return mixc(placePaintBase(P, x, z, o), p.tintC, p.tintK);       // a park op's tint or danger look (gen/world/parkstyle.js): laid over the surface's own paint, no sand blown over it
   if (o.h < 0.3 && o.zone !== Z_WALL && o.zone !== Z_FLOOR && o.mat !== MAT.pool && o.mat !== MAT.chan && o.mat !== MAT.sand && o.mat !== MAT.pave2) {       // the desert has blown in over every edge where paving meets sand: tongues and drifts, thickest at the edge, never a hard line
     const dx = x - P.x, dz = z - P.z, u = dx * P.c + dz * P.s, v = -dx * P.s + dz * P.c, e = sandAt(P._sand, P, u, v), n = vn(x, z, 5) * 0.7 + vn(x, z, 1.7) * 0.3, reach = 0.8 + 5.2 * n * n;
     if (e < reach) return 0;       // 0: the land's own sand, so a drift is the same sand as the dunes round the place
@@ -119,7 +120,7 @@ export function buildPlaceMesh(P, B) {
     case 'aqueduct': { const F = m.F, Fa = a => { if (a <= F[0][0]) return F[0][1]; for (let i = 1; i < F.length; i++) if (a <= F[i][0]) return F[i - 1][1] + (F[i][1] - F[i - 1][1]) * (a - F[i - 1][0]) / (F[i][0] - F[i - 1][0]); return F[F.length - 1][1]; };       // the arcade on both outer faces: a pier every 6 m, a blind arch between, sand drifted into each arch's foot; a string course under the parapet
       for (const sd of [-1, 1]) { const at = m.c + sd * (m.B + m.wall); for (let a = m.a0 + 3; a + 3 <= m.a1; a += 6) { const L = Math.min(Fa(a - 3), Fa(a + 3)) + m.D; if (L < 4.6) continue; arch(0, at, sd, a, 1.0, 3.6, Math.min(5.2, L - 1.4) - 1.0); }
         for (let a = m.a0; a < m.a1; a += 3) { const L0 = Fa(a) + m.D, L1 = Fa(Math.min(m.a1, a + 3)) + m.D, y0 = Math.min(L0, L1) - 1.0; if (y0 < 1.5) continue; quad([a, y0, at + sd * 0.06], [a + 3, y0, at + sd * 0.06], [a + 3, y0 + 0.3, at + sd * 0.06], [a, y0 + 0.3, at + sd * 0.06], [0, 0, sd], pal.stoneHi); } } break; }
-    case 'kit': { const g = kitGeo(m.id); if (!g) break; const kr = m.kr & 3, KC = [1, 0, -1, 0][kr], KS = [0, 1, 0, -1][kr], cosF = KC * c - KS * s, sinF = -KS * c - KC * s, w = W(m.u, m.y, m.v); B.plain = was; B.addModel(g, w[0], w[1] - 0.25, w[2], Math.atan2(sinF, cosF), 1); B.plain = true; break; }
+    case 'kit': { const g = kitGeo(m.id); if (!g) break; const kr = m.kr & 3, KC = [1, 0, -1, 0][kr], KS = [0, 1, 0, -1][kr], cosF = KC * c - KS * s, sinF = -KS * c - KC * s, w = W(m.u, m.y, m.v); B.plain = was; B.addModel(g, w[0], w[1] - 0.25, w[2], Math.atan2(sinF, cosF), m.s || 1);       /* (m.s: a park prop's scale) */ B.plain = true; break; }
   }
   B.plain = was;
 }
