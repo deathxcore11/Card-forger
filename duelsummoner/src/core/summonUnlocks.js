@@ -45,6 +45,7 @@ export const summonOwned = (meta, id) => summonMeta(meta).summons.includes(gameI
 export function applySummonRun(meta, r) {
   summonMeta(meta);
   for (const [id, lv] of r.summonPeaks || []) if (lv > (meta.sumBest[id] || 0)) meta.sumBest[id] = lv;
+  if (!meta.sumRuns) meta.sumRuns = {}; for (const [id] of r.summonPeaks || []) meta.sumRuns[id] = (meta.sumRuns[id] || 0) + 1;       // runs it was summoned in: the count the Bestiary's second lore line reads (ten of them)
   for (const [a, b] of r.fusedPairs || []) { const A = B[ALIAS[a] || a], Bb = B[ALIAS[b] || b]; if (A) meta.fuseEl[A.element] = 1; if (Bb) meta.fuseEl[Bb.element] = 1; if (A && Bb && A.family === Bb.family) meta.fuseFam[A.family] = 1; }
   for (const f of r.clear3 || []) meta.clear3[f] = 1;
   const fresh = [];

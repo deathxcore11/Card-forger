@@ -7,6 +7,14 @@ import { hasSystem } from '../core/meta.js';
 export const UPGRADE_KEYS = Object.keys(DECK_BOX);       // the kit's twelve upgrades stand in the same order, so a rank is stored by position
 export const SYSTEM_IDS = SYSTEMS.map(s => s.id);
 
+// ---- lore: the kit opens line 2 at ten summons and line 3 at level 10, by display name ----
+// summoned = runs a creature was summoned in (meta.sumRuns), maxed = it reached level 10 (meta.sumBest). Keyed by the game's name and by the roster's older name.
+export function loreFromSave(meta, names) {
+  const summoned = {}, maxed = {}, nm = id => [names(id)].flat().filter(Boolean);
+  for (const id of new Set([...Object.keys(meta.sumRuns || {}), ...Object.keys(meta.sumBest || {})])) for (const n of nm(id)) { summoned[n] = Math.max(summoned[n] || 0, (meta.sumRuns || {})[id] || 0); if (((meta.sumBest || {})[id] || 0) >= 10) maxed[n] = true; }
+  return { summoned, maxed };
+}
+
 // ---- gold, unlocks, ranks ----
 export function kitStateFromSave(save) {
   const meta = save.meta, unl = {}, ranks = {};

@@ -1,6 +1,6 @@
 // The UI kit (src/ui/kit, global DSUI) mounted over the game: the main menu, duelist and map select, the Deck Box, Options, the pause screen and the results.
 // The kit keeps its own state; this file fills it from the save and the run, and turns its 'act' events into the game's own actions.
-import { kitStateFromSave, applyKitToSave, priceTable, optFromSettings, applyOpt, handFromField, spellsFromField } from './dsui-map.js';
+import { loreFromSave, kitStateFromSave, applyKitToSave, priceTable, optFromSettings, applyOpt, handFromField, spellsFromField } from './dsui-map.js';
 import { MONSTERS, FUSIONS, SPELLS, TRAPS } from '../data/cards.js';
 import { OATHS, MAPS } from '../data/progress.js';
 import { mapOpen, diffUnlocked, oathOpen, DIFF_ORDER } from '../core/meta.js';
@@ -8,6 +8,7 @@ import { defaultFor } from './settings-schema.js';
 import { deviceClass } from './device.js';
 import { thumbInto, HAND_BODY } from '../view/thumbs.js';
 import { formOf } from '../data/cards.js';
+import { rosterOf } from '../data/roster.js';
 
 const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 const KIT_MAP = { ruins: 'open-desert' }, GAME_MAP = { 'open-desert': 'ruins' };       // the kit calls the first map by its name; every other id is the same
@@ -55,6 +56,7 @@ export function mountKit(env) {
     S.opt = optFromSettings(save.settings, id => defaultFor(id, deviceClass()));
     const d = env.sel(); S.duelist = S.dSelId = meta().duelists.includes(d.duelist) ? d.duelist : meta().duelists[0] || 'kael'; S.map = kitMapId(d.map); S.diff = Math.max(0, DIFFS.indexOf(d.difficulty)); if (!own.diff(S, S.diff)) S.diff = 0;
     S.oaths = [];
+    Object.assign(S, loreFromSave(meta(), id => { const m = MONSTERS[id] || FUSIONS[id], r = rosterOf(id); return [m && m.name, r && r.name]; }));       // Bestiary lore: line 1 on meeting, 2 after ten summons, 3 at level 10
   }
   fromSave();
   let synced = '';

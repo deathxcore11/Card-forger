@@ -32,3 +32,12 @@ test('a field becomes the kit zones', () => {
   const h = handFromField([{ id: 'a', level: 3, rar: 'rare' }, null], m => ({ name: 'A', art: 'x', el: 'fire' }));
   assert.equal(h[0].lv, 3); assert.equal(h[0].r, 'r'); assert.equal(h[0].main, true); assert.equal(h[1], null); assert.equal(h.length, 4);
 });
+
+import { loreFromSave } from '../src/ui/dsui-map.js';
+test('lore: line 2 opens after ten summoning runs, line 3 at level 10', () => {
+  const names = id => [{ a: 'Rune Newt' }[id], { a: 'Rune Apprentice' }[id]];
+  const L = loreFromSave({ sumRuns: { a: 10 }, sumBest: { a: 10, b: 3 } }, names);
+  assert.equal(L.summoned['Rune Newt'], 10); assert.equal(L.summoned['Rune Apprentice'], 10); assert.equal(L.maxed['Rune Newt'], true);
+  const M = loreFromSave({ sumRuns: { a: 4 }, sumBest: { a: 9 } }, names);
+  assert.equal(M.summoned['Rune Newt'], 4); assert.ok(!M.maxed['Rune Newt']);
+});
