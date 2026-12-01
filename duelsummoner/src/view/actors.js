@@ -28,7 +28,8 @@ import { fusedBody } from './chimera.js';
 import { makeRidePose, applyRidePose } from './ridepose.js';
 import { trickPose } from './trickpose.js';
 import { boardSpec, makeBoard } from './boards.js';
-import { riderParts } from './motion.js';
+import { makeRiderRig, poseRider, riderShot, restParts } from './motion.js';
+import { RIDE } from '../sim/ride.js';
 // the block look (?blocks=1): which block model draws which game actor (index.json ids). An actor with no entry, or whose file is missing, keeps its current look.
 export const BLK_ENEMY = { 0: 'husk', 1: 'runner', 2: 'seer', 3: 'ram', 4: 'bloat', 5: 'scarab', 6: 'hunter' };
 for (const K of KIND_LIST) if (K.model) BLK_ENEMY[K.id] = K.model;       // the desert's codex enemies wear their own baked bodies (e-ds-*)
@@ -468,7 +469,8 @@ export class Actors {
   }
   // the block look (?blocks=1): Kael riding and the ride card as block models. The card replaces the board's own pieces; the rider follows the board, and the skinned rig is hidden while riding.
   _blockRide(g, G, rd) {
-    const lk = window.__dsLook, rid = lk && lk.startsWith('d2-' + g.duelist + '-') && BLOCKS[lk] ? lk : BLOCKS[g.duelist + 'Ride'] ? g.duelist + 'Ride' : g.duelist;       // the skin worn (the Wardrobe), once its model is loaded if (!BLOCKS[rid] || !BLOCKS.card) return;
+    const lk = window.__dsLook, rid = lk && lk.startsWith('d2-' + g.duelist + '-') && BLOCKS[lk] ? lk : BLOCKS[g.duelist + 'Ride'] ? g.duelist + 'Ride' : g.duelist;       // the skin worn (the Wardrobe), once its model is loaded
+    if (!BLOCKS[rid] || !BLOCKS.card) return;       // a model that is not there (not loaded yet, or missing): nothing to draw, and never an error every frame
     if (this._bRide && this._bRide.id !== rid) { this.scene.remove(this._bRide.root); this._bRide = null; }
     if (!this._bCard) { this._bCard = blockGroup(BLOCKS.card); const c = this._bCard.root, m = BLOCKS.card; c.scale.setScalar(2.0 / m.size.z); c.position.y = 0.02; for (const ch of G.children) ch.visible = false; G.add(c); }
     if (!this._bRide) { this._bRide = blockGroup(BLOCKS[rid]); this._bRide.id = rid; this.scene.add(this._bRide.root); }       // the card scaled to the board's 2 m length; the rider is the duelist's ride model, or its on-foot one
@@ -479,10 +481,19 @@ export class Actors {
         if (this._landK === 1 && !this._b3Landed) B3.land(this.vt); this._b3Landed = this._landK === 1; B3.update(this.vt, window.__dsBeat || this.vt * 2, fl, ch, window.__dsCalm ? 1 : 0); } }
     const on = G.visible && !!rd, Rr = this._bRide.root; Rr.visible = on; this._bRideOn = on; if (!on) return;
     const P = this._pose || trickPose(rd), top = this._board3 ? 0.02 + 2.02 * this._board3.root.scale.y : 0.02 + BLOCKS.card.size.y * this._bCard.root.scale.y, cr = 1 - 0.22 * (P.crouch || 0); Rr.position.set(G.position.x, G.position.y - P.lift + top + P.bodyLift, G.position.z); Rr.rotation.order = 'YXZ'; { const tr = this._lastBH === undefined ? 0 : (rd.heading - this._lastBH) / Math.max(this._dt || 0.016, 0.004); this._lastBH = rd.heading; const want = Math.max(-0.35, Math.min(0.35, -tr * 0.09)); this._lean = (this._lean || 0) + (want - (this._lean || 0)) * Math.min(1, (this._dt || 0.016) * 9); }       // lean into a carve, up to 20 degrees, eased over about 0.12 s
-    const sway = rd.grind || rd.manual || rd.flipT > 0 || rd.grabbing ? 0 : Math.sin(this.vt * 1.7) * 0.035, comp = (this._landK || 0) * 0.18 + Math.min(1, (rd.crouch || 0) / 0.6) * 0.14; Rr.position.y -= comp; Rr.scale.y = 1 - comp * 0.6; Rr.rotation.set(P.bodyPitch + comp * 0.5, rd.heading + rd.spin + P.bodyYaw, P.bodyRoll + (this._lean || 0) + sway);       // idle sway on the card, a crouch while the ollie charges, the knees giving on a landing Rr.scale.set(1, cr, 1);       // the rider stays upright over the card (the card flips under him) and takes the trick's body pose
-    animateBlocks(this._bRide.id, this._bRide, g.t); for (const n in P.parts) { const pg = this._bRide.p[n]; if (pg) for (const ax in P.parts[n]) pg.rotation[ax] = P.parts[n][ax]; }
-    { const bp = this._bRide.p, mp = riderParts(rd, g.p, this.vt, this._mem || (this._mem = {}), g.duelist, n => !!bp[n], { beat: window.__dsBeat || this.vt * 1.5, bpm: 90, reduce: !!window.__dsCalm }); if (mp) for (const n in mp) for (const ax in mp[n]) bp[n].rotation[ax] += mp[n][ax]; }       // the cast's own pose on the duelist's parts while cruising (view/motion.js, ds-motion.js)
+    // The rider's pose, one owner a frame. Every part starts from rest. Cruising, a duelist with a cast in the animation runtime plays that cast's pose for the
+    // ride state on the music's beat (view/motion.js); in a trick, and for a model with no cast, the game's own trick pose is written on the rest pose.
+    const B = this._bRide; if (B.rig === undefined) B.rig = makeRiderRig({ root: B.p.root, p: B.p, idle: t => animateBlocks(B.id, B, t) }, g.duelist);
+    const dt = this._dt || 0.016, steer = Math.max(-1, Math.min(1, -(this._lean || 0) / 0.35));
+    const ctx = { beat: window.__dsBeat === undefined ? this.vt * 1.4 : window.__dsBeat, bpm: window.__dsBpm || 84, reduce: !!window.__dsCalm, speed: rd.speed || 0, turn: steer, RIDE: { flipTime: RIDE.flipTime, bailT: RIDE.bailT }, hurt: g.p.maxHp ? Math.max(0, 1 - g.p.hp / g.p.maxHp) : 0 };
+    let mode = B.rig ? poseRider(B.rig, rd, g.p, this.vt, dt, this._mem || (this._mem = {}), g.duelist, ctx) : null;
+    if (!mode) { restParts(B.p); animateBlocks(B.id, B, g.t); }
+    this._riderMode = mode || 'old';
+    const cast = mode === 'cast', sway = cast || rd.grind || rd.manual || rd.flipT > 0 || rd.grabbing ? 0 : Math.sin(this.vt * 1.7) * 0.035, comp = (this._landK || 0) * 0.18 + (cast ? 0 : Math.min(1, (rd.crouch || 0) / 0.6) * 0.14); Rr.position.y -= comp; Rr.scale.y = 1 - comp * 0.6; Rr.rotation.set(P.bodyPitch + comp * 0.5, rd.heading + rd.spin + P.bodyYaw, P.bodyRoll + (cast ? 0 : (this._lean || 0) + sway));       // the knees give on a landing; with no cast pose: the idle sway, the crouch while the ollie charges and the lean into a carve (a cast pose holds its own)
+    if (!cast) for (const n in P.parts) { const pg = B.p[n]; if (pg) for (const ax in P.parts[n]) pg.rotation[ax] = P.parts[n][ax]; }
   }
+  // a one-shot on the rider (the hit when hurt): it plays once from its own beat, over the cruise
+  riderShot(clip) { const g = this._g, rd = g && g.p && g.p.ride; if (!rd || !this._bRideOn) return false; return riderShot(rd, this._mem || (this._mem = {}), g.duelist, clip, { beat: window.__dsBeat || 0 }); }
   _rideRig(R, rd, p, dt) {
     const yaw = rd.heading + rd.spin; R.group.rotation.y = yaw + R.yaw;
     const want = Math.max(-0.35, Math.min(0.35, ((this._lastH === undefined ? rd.heading : this._lastH) - rd.heading) / Math.max(dt, 0.004) * 0.06)); this._lastH = rd.heading; this._carve = (this._carve || 0) + (want - (this._carve || 0)) * Math.min(1, dt * 8); R.group.rotation.z = this._carve;
@@ -490,7 +501,7 @@ export class Actors {
     R.group.position.y += 0.22 + (this._hover || 0); R.group.rotation.x = rd.loop ? -(rd.loopTh || 0) : rd.manual ? -0.18 : rd.grabbing ? 0.2 : 0;
   }
   update(g, a, cam, head, dt) {
-    this._dt = dt;
+    this._dt = dt; this._g = g;
     dt = dt || 0.016; this.vt += dt;
     const d = this.d, p = g.p, e = g.en, t = g.t, fx = this.fx;
     if (this.fusionAt !== undefined && this.vt - this.fusionAt > 1.8) { this.fusionAt = undefined; }

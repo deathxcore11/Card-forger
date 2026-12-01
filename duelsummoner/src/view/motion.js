@@ -1,5 +1,6 @@
 // The animation runtime (src/view/ds-motion.js, window.DSMotion) seen from the actors: pure helpers, no Three.js state.
-// A rider's cast pose is read for the duelist's own parts (arms, head, cape ...) while the rider is cruising; the trick poses stay with view/trickpose.js.
+// A rider's cast pose is put on the whole rider (its body and its own parts) while it is cruising; the trick poses stay with view/trickpose.js.
+// Every frame starts from the model's rest pose: nothing a pose wrote the frame before is left on a part.
 // ?motion=0 turns it off.
 export const motionOn = () => typeof window !== 'undefined' && !!(window.DSMotion && window.DSMotion.game) && !/[?&]motion=0/.test(window.location.search);
 export const hasCast = id => !!(motionOn() && window.DSMotion.CAST && window.DSMotion.CAST[id]);
@@ -14,3 +15,32 @@ export function riderParts(rd, p, t, mem, cast, has, ctx) {
   if (!hasCast(cast) || tricking(rd)) return null;
   try { return partRotations(window.DSMotion.game.pose(motionRide(rd, cast, mem), p, t, ctx || {}), has); } catch (e) { return null; }
 }
+
+// ---- the rider on the rig (one per ride model) ----
+// The duelist models are built for a sideways stance: the card long on the model's x, travel along its +x, the rider facing its +z. The game's heading turns
+// a model's +z to the way of travel, so the rig's inner group is turned a quarter (STANCE) and the model's +x leads. The outer group keeps the game's own frame,
+// so the trick poses' body pitch and roll mean what they always did.
+export const STANCE = -Math.PI / 2;
+// model: { root (the group whose children are the parts), p (parts by name), idle(t) }. Returns the rig, or null when the runtime or the cast is missing.
+export function makeRiderRig(model, cast) {
+  if (!hasCast(cast) || !window.DSMotion.rig) return null;
+  try {
+    const st = window.DSMotion.CAST[cast].style || {}, R = window.DSMotion.rig({ g: model.root, p: model.p, anim: (p, t) => model.idle(t) }, { anim: true, noSpin: st.noSpin, feetY: model.p.card ? undefined : 0 });
+    R.parts.demo.r.y = STANCE; R.demo.rotation.y = STANCE;
+    for (const n in model.p) { const o = model.p[n]; if (o.userData && o.userData.rest) o.userData.rest.pos.copy(o.position); }       // the parts moved under the rig's groups: the model's own idle reads its rest places from here
+    return R;
+  } catch (e) { return null; }
+}
+// one frame. Cruising: the cast's pose for the ride state (idle sway, push, carve, air, landing), on the music's beat. In a trick: the rest pose with the model's
+// own idle, for the game's trick pose to be written on top. Returns 'cast', 'rest', or null when it failed (the caller keeps the old path).
+export function poseRider(R, rd, p, t, dt, mem, cast, ctx) {
+  const M = window.DSMotion;
+  try {
+    if (tricking(rd)) { M.apply(R, {}, dt, Object.assign({ time: t }, ctx)); return 'rest'; }
+    M.game.applyPose(R, M.game.pose(motionRide(rd, cast, mem), p, t, ctx), dt, Object.assign({ time: t }, ctx)); return 'cast';
+  } catch (e) { return null; }
+}
+// a one-shot the sim does not hold as a state (hit_light, hit_heavy, summon_in): it starts on its own grid line and plays once
+export function riderShot(rd, mem, cast, clip, ctx) { if (!hasCast(cast)) return false; try { window.DSMotion.game.play(motionRide(rd, cast, mem), clip, ctx || {}); return true; } catch (e) { return false; } }
+// put every part of a block model back to its rest place, turn and size (a model with no rig): rest is { pos, scale } saved when the model was built, and a part is built unturned
+export function restParts(parts) { for (const n in parts) { const o = parts[n], r = o.userData && o.userData.rest; if (!r) continue; o.position.copy(r.pos); o.scale.copy(r.scale); o.rotation.set(0, 0, 0); } }

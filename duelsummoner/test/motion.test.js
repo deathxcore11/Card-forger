@@ -10,3 +10,39 @@ test('a trick keeps the game poses; the view copy never writes to the ride state
   const rd = { speed: 3 }, v = motionRide(rd, 'kael', {}); v.motion.x = 1; v.cast = 'kael';
   assert.equal(v.speed, 3); assert.equal(rd.cast, undefined); assert.equal(rd.motion, undefined);
 });
+
+// ---- the owner's 1 Dec play: the rider's moves were "crazy and random". The cast's part turns were added every frame onto parts nothing put back,
+// so the arms wound round; the body half of each move was dropped; the model stood a quarter turn off its stance; the beat was not the music's.
+import { readFileSync } from 'node:fs';
+import { makeRiderRig, poseRider, restParts, STANCE } from '../src/view/motion.js';
+class V { constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; } clone() { return new V(this.x, this.y, this.z); } copy(o) { this.x = o.x; this.y = o.y; this.z = o.z; return this; } set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; } multiplyScalar(s) { this.x *= s; this.y *= s; this.z *= s; return this; } }
+class Grp { constructor() { this.children = []; this.position = new V(); this.rotation = new V(); this.scale = new V(1, 1, 1); this.userData = {}; this.name = ''; } add(k) { if (k.parent) k.parent.remove(k); k.parent = this; this.children.push(k); } remove(k) { const i = this.children.indexOf(k); if (i >= 0) this.children.splice(i, 1); k.parent = null; } traverse(f) { f(this); for (const k of this.children) k.traverse(f); } }
+function wendModel() {       // the parts of the starter's ride model, at about its pivots (blocks)
+  const root = new Grp(), p = { root }, at = { card: [0, 1, 0], legs: [0, 2, 0], torso: [0, 14, 0], armL: [5, 22, 0], armR: [-5, 22, 0], head: [0, 26, 0], scarf: [0, 24, -2], cape: [0, 22, -3] };
+  for (const n in at) { const g = new Grp(); g.name = n; g.position.set(...at[n]); g.userData.rest = { pos: g.position.clone(), scale: g.scale.clone() }; root.add(g); p[n] = g; }
+  root.userData.rest = { pos: root.position.clone(), scale: root.scale.clone() }; return { root, p, idle: () => {} };
+}
+function withRuntime() {
+  globalThis.window = globalThis; globalThis.location = globalThis.location || { search: '' }; globalThis.THREE = { Group: Grp };
+  if (!globalThis.DSMotion) (0, eval)(readFileSync(new URL('../src/view/ds-motion.js', import.meta.url), 'utf8'));
+  return globalThis.DSMotion;
+}
+test('the rider cruising: twenty seconds of frames never wind a part round, and the pose is the same whatever came before', () => {
+  const M = withRuntime(); assert.ok(M && M.CAST && M.CAST.wend, 'the starter has a cast in the animation runtime');
+  const A = wendModel(), R = makeRiderRig(A, 'wend'); assert.ok(R, 'the rider is rigged'); assert.equal(R.demo.rotation.y, STANCE, 'the model is turned to its sideways stance inside the game frame');
+  const rd = { on: true, speed: 9, heading: 0, spin: 0, airT: 0, combo: 0 }, pl = { grounded: true, vy: 0, charge: 0 }, mem = {}, bpm = 84; let worst = 0;
+  for (let f = 0; f < 1200; f++) { const t = f / 60, ctx = { beat: t * bpm / 60, bpm, turn: Math.sin(t) * 0.5, speed: 9, RIDE: { flipTime: 0.42, bailT: 0.6 } };
+    assert.equal(poseRider(R, rd, pl, t, 1 / 60, mem, 'wend', ctx), 'cast');
+    for (const n of ['armL', 'armR', 'head', 'torso', 'legs']) for (const ax of ['x', 'y', 'z']) worst = Math.max(worst, Math.abs(A.p[n].rotation[ax])); }
+  assert.ok(worst < 1.6, 'no part turns past a quarter turn while cruising (worst ' + worst.toFixed(2) + ' rad; the old code reached whole turns within seconds)');
+  // the same instant on a fresh rig that only ever saw the last second: the pose does not depend on the frames before it
+  const A2 = wendModel(), R2 = makeRiderRig(A2, 'wend'), mem2 = {}; for (let f = 1140; f < 1200; f++) { const t = f / 60; poseRider(R2, rd, pl, t, 1 / 60, mem2, 'wend', { beat: t * bpm / 60, bpm, turn: Math.sin(t) * 0.5, speed: 9, RIDE: { flipTime: 0.42, bailT: 0.6 } }); }
+  for (const n of ['armL', 'armR', 'head']) for (const ax of ['x', 'y', 'z']) assert.ok(Math.abs(A.p[n].rotation[ax] - A2.p[n].rotation[ax]) < 0.12, n + '.' + ax + ' after 20 s matches a rig that started a second ago');
+});
+test('in a trick the cast is silent: every part is back at rest for the trick pose to own', () => {
+  withRuntime(); const A = wendModel(), R = makeRiderRig(A, 'wend'), mem = {}, pl = { grounded: true, vy: 0 };
+  for (let f = 0; f < 120; f++) poseRider(R, { on: true, speed: 9 }, pl, f / 60, 1 / 60, mem, 'wend', { beat: f / 60 * 1.4, bpm: 84 });
+  assert.equal(poseRider(R, { on: true, speed: 9, flipName: 'Kickflip', flipT: 0.3, flipK: 0.3 }, { grounded: false, vy: 3 }, 2, 1 / 60, mem, 'wend', { beat: 2.8, bpm: 84 }), 'rest');
+  for (const n of ['armL', 'armR', 'head', 'torso', 'legs']) for (const ax of ['x', 'y', 'z']) assert.equal(A.p[n].rotation[ax], 0, n + '.' + ax + ' is at rest');
+  A.p.armL.rotation.z = 2; A.p.armL.position.y += 3; restParts(A.p); assert.equal(A.p.armL.rotation.z, 0); assert.equal(A.p.armL.position.y, A.p.armL.userData.rest.pos.y);
+});
