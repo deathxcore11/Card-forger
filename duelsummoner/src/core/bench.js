@@ -8,7 +8,7 @@
 //   profile=test (default)    a fresh save with everything open, kept in memory only: the real save is never read or written
 //   profile=player            the real save, as the app plays it; the words above change this visit only and are never written to it
 //   test=custom               a park from the level editor: the page waits for { type: 'ds-park', park, opts } by postMessage from its parent frame and answers
-//                             { type: 'ds-park-ok' | 'ds-park-error', faults }; it says { type: 'ds-park-ready' } once it listens. Holding Select + RT (or the ` key) sends { type: 'ds-park-exit', cam, rider }.
+//                             { type: 'ds-park-ok' | 'ds-park-error', faults }; it says { type: 'ds-park-ready' } once it listens. Only window.parent (from its own origin when known) may send. Holding Select + RT (or the ` key) sends { type: 'ds-park-exit', cam, rider }.
 // window.__dsBench drives the same things from a script (list() and state() say what can be asked for and what is there).
 // loadPark(rec, { sandbox, start, mechanics }) and exitPark() are the same from a script (format: builder-notes/park-format-1201.md, src/sim/parkformat.js).
 // The pure part (parseSetup, cleanSetup, encodeSetup, decodeSetup) has no page and no game in it; test/bench.test.js reads it in node.
@@ -154,7 +154,16 @@ const ASK = !PLAYER_BUILD && (benchAsked(devParam) || CUSTOM) ? parseSetup(devPa
 if (ASK && CUSTOM) { ASK.go = true; ensureCustom(); }
 // the park messages that come before the game is up wait here (the level editor may send as soon as the frame loads)
 const PARK_Q = []; let parkMsg = null;
-if (CUSTOM && typeof window !== 'undefined') window.addEventListener('message', e => { const d = e && e.data; if (!d || d.type !== 'ds-park') return; if (parkMsg) parkMsg(e); else PARK_Q.push(e); });
+// only the frame that holds the game (the level editor) may load a park: the message must come from window.parent, and from the parent's own origin when the page can tell it
+const parentWin = () => (typeof window !== 'undefined' && window.parent && window.parent !== window ? window.parent : null);
+function parentOrigin() {
+  try { const ao = typeof location !== 'undefined' && location.ancestorOrigins; if (ao && ao.length && ao[0] && ao[0] !== 'null') return ao[0]; } catch (e) { /* none */ }
+  try { if (typeof document !== 'undefined' && document.referrer) { const o = new URL(document.referrer).origin; if (o && o !== 'null') return o; } } catch (e) { /* none */ }
+  return null;       // (a file page or no referrer: only the window check applies)
+}
+const PARENT_ORIGIN = typeof window !== 'undefined' ? parentOrigin() : null;
+export const parkMsgOk = (e, par, origin) => !!(e && par && e.source === par && (!origin || e.origin === origin));
+if (CUSTOM && typeof window !== 'undefined') window.addEventListener('message', e => { const d = e && e.data; if (!d || d.type !== 'ds-park') return; if (!parkMsgOk(e, parentWin(), PARENT_ORIGIN)) { console.warn('bench: a ds-park message from a window that is not this page\'s parent was refused'); return; } if (parkMsg) parkMsg(e); else PARK_Q.push(e); });
 export const benchProfile = () => (ASK ? (ASK.profile === 'player' ? 'player' : 'test') : null);
 if (ASK && ASK.go && typeof document !== 'undefined') {       // go=1: the title and the menus are never drawn; the loading card stands until the run is up
   const st = document.createElement('style'); st.textContent = 'html.ds-drop #startScreen, html.ds-drop #menuScreen, html.ds-drop #metaScreen, html.ds-drop #dsui, html.ds-drop #reveal { display: none !important; } html.ds-drop #loadingScreen { display: flex !important; opacity: 1 !important; visibility: visible !important; }';
@@ -259,7 +268,7 @@ export function bootBench(env) {
   let park = null, parkChain = Promise.resolve(), exitArm = true, keyHeld = 0, selT = -1, selRT = false;
   const wait = (ok, ms) => new Promise(res => { const t0 = Date.now(), f = () => (ok() ? res(true) : Date.now() - t0 > ms ? res(false) : setTimeout(f, 50)); f(); });
   const parent = () => (typeof window !== 'undefined' && window.parent && window.parent !== window ? window.parent : null);
-  const tell = (msg, to, origin) => { const t = to || parent(); if (!t) return; try { t.postMessage(msg, origin && origin !== 'null' ? origin : '*'); } catch (e) { warn('bench: the park message could not be sent: ' + (e && e.message)); } };
+  const tell = (msg, to, origin) => { const t = to || parent(); if (!t) return; const o = origin && origin !== 'null' ? origin : PARENT_ORIGIN || '*'; try { t.postMessage(msg, o); } catch (e) { warn('bench: the park message could not be sent: ' + (e && e.message)); } };
   async function loadParkNow(rec, o) {
     o = Object.assign({ sandbox: true, mechanics: false }, o || {});
     if (typeof rec === 'string') { try { rec = JSON.parse(rec); } catch (e) { return { ok: false, faults: [{ level: 'error', code: 'record', text: 'the park is not JSON: ' + e.message }] }; } }
@@ -267,7 +276,8 @@ export function bootBench(env) {
     if (env.propLooks && rec.props && rec.props.length) { const ids = [...new Set(rec.props.map(p => p && p.id).filter(Boolean))]; try { await Promise.race([env.propLooks(ids), new Promise(r => setTimeout(r, 6000))]); } catch (e) { warn('bench: the props\' models could not be loaded: ' + (e && e.message)); } }
     if (env.mode() !== 'play' && env.mode() !== 'pause') { g.opts.test = Object.assign({}, g.opts.test || {}, { id: CUSTOM_ID, husks: 0, sandbox: o.sandbox !== false }); ensureCustom(); if (!armed || (env.mode() === 'start' && Date.now() - startAt > 4000)) start(); if (!(await wait(() => env.mode() === 'play', 30000))) return { ok: false, faults: pre.concat([{ level: 'error', code: 'record', text: 'the run did not start' }]) }; }
     const r = loadParkInto(g, rec, o); if (!r.ok) return { ok: false, faults: r.faults };
-    if (o.sandbox !== false) setRule({ specialInf: true });
+    setRule({ specialInf: o.sandbox !== false ? true : !!(S && S.rules && S.rules.specialInf) });       // sandbox: endless Special; otherwise the build's own rule (a sandbox load before does not stick)
+    if (env.mode() === 'pause' && env.resume) env.resume();       // back from the editor (the exit hold let the pointer go, which pauses): the new park rides at once
     if (r.drop && env.input) { env.input.yaw = r.drop.yaw; env.input.pitch = 0; if (env.chase) env.chase.reset(); }
     if (typeof document !== 'undefined') { document.body.classList.add('ride-only'); document.documentElement.classList.remove('ds-drop'); }
     park = { id: rec.id || null, name: rec.name || null, map: rec.map || null, A: rec.A, B: rec.B, sandbox: o.sandbox !== false, mechanics: !!o.mechanics, start: r.start, faults: r.faults, at: Date.now(), builds: (park ? park.builds : 0) + 1 };
@@ -299,7 +309,7 @@ export function bootBench(env) {
     const loop = t => { try { parkPadTick(t / 1000); } catch (e) { /* the pad went away */ } requestAnimationFrame(loop); }; requestAnimationFrame(loop);
     window.addEventListener('keydown', e => { if (e.code === 'Backquote' && inCustom(g)) { e.preventDefault(); if (!e.repeat && !keyHeld) keyHeld = performance.now() / 1000; } });
     window.addEventListener('keyup', e => { if (e.code === 'Backquote') { keyHeld = 0; exitArm = true; } });
-    parkMsg = e => { const d = e.data || {}; loadPark(d.park, d.opts).then(r => tell({ type: r.ok ? 'ds-park-ok' : 'ds-park-error', id: d.park && d.park.id, faults: r.faults || [], start: r.start || null }, e.source || parent(), e.origin)); };
+    parkMsg = e => { const d = e.data || {}; loadPark(d.park, d.opts).then(r => tell({ type: r.ok ? 'ds-park-ok' : 'ds-park-error', id: d.park && d.park.id, faults: r.faults || [], start: r.start || null }, parent(), e.origin)); };       // (the listener let only the parent through)
     for (const e of PARK_Q.splice(0)) parkMsg(e);
     if (CUSTOM) tell({ type: 'ds-park-ready', format: FORMAT_V });
   }

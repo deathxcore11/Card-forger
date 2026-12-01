@@ -2,7 +2,8 @@
 // styles resolved per map, and a small record loaded into a running game in node (rebuilt in place, the rider at the start, a second load keeps the rider, a bad record leaves it as it was).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildPark, validatePark, parkOps, parkModels, propOps, modelOf, MARK_KINDS } from '../src/sim/parkformat.js';
+import { buildPark, validatePark, parkOps, parkModels, propOps, modelOf, MARK_KINDS, moveOp, moveMesh } from '../src/sim/parkformat.js';
+import { MAP_SHAPES } from '../src/data/shapes/index.js';
 import { resolveStyle, styleKeys } from '../src/gen/world/parkstyle.js';
 import { loadParkInto, ensureCustom, riderInPark, customPlace, CUSTOM_ID } from '../src/sim/parkload.js';
 import { PARK_FILES } from '../src/data/parks/index.js';
@@ -109,4 +110,70 @@ test('loadPark in a running game (node): built in place, the rider at the start,
   const key1 = g.map.key, bad = loadParkInto(g, { A: 'x' }, {}); assert.equal(bad.ok, false); assert.ok(errs(bad.faults).length); assert.equal(g.map.key, key1, 'a refused park leaves the ride as it was');
   assert.equal(loadParkInto(g, rec, { start: { u: 999, v: 0 } }).ok, false, 'a start outside the park is refused');
   const gate = loadParkInto(g, Object.assign({}, rec, { marks: [] }), { start: null }); assert.ok(gate.ok);
+});
+
+// ---- faults found on the park-load branch (each test uses the input that broke)
+test('mesh entries are checked: a null entry or a cope with no points is refused with a fault, not built (the view threw on them)', () => {
+  for (const m of [null, { k: 'cope', a: null, b: null }, { k: 'wall', u0: 0 }, { k: 'water', u0: -1e9, v0: 0, u1: 1e9, v1: 1, y: 0 }, { k: 'hand', a: [0, 1, 0], b: [1, 1, 0] }]) {
+    const B = buildPark(lot({ mesh: [m] })); assert.equal(B.ok, false, JSON.stringify(m)); assert.ok(errs(B.faults).some(f => f.code === 'mesh'), JSON.stringify(B.faults));
+  }
+  const op = buildPark(lot({ ops: [['flat', -40, -40, 40, 40, 0, 8], ['$m', { k: 'edge', a: [0, 1, 0], b: null }]] })); assert.equal(op.ok, false, 'a mesh entry given in ops is checked too');
+  const unk = buildPark(lot({ mesh: [{ k: 'banner', u: 0, v: 0 }] })); assert.ok(unk.ok); assert.ok(unk.faults.some(f => f.code === 'mesh' && f.level === 'warn'), 'an unknown look kind: a warning, not drawn'); assert.equal(unk.spec.mesh.length, 0);
+  const good = buildPark(lot({ mesh: [{ k: 'cope', a: [0, 1, 0], b: [4, 1, 0] }, { k: 'kit', id: 'pp-crate', u: 0, v: 0 }] })); assert.ok(good.ok, JSON.stringify(errs(good.faults))); assert.equal(good.spec.mesh[1].y, 0, 'a kit look with no y stands at 0');
+  const P = makePlaceFrom(Object.assign({}, good.spec, { id: '_meshcheck' }), {}); assert.ok(P.mesh.every(m => m && typeof m.k === 'string'));
+});
+
+test('the editor\'s words: a trader mark, prop scale written as s, a kit prop drawn once at its scale, look and tint said, scenery at any angle', () => {
+  assert.ok(MARK_KINDS.includes('trader'));
+  assert.deepEqual(errs(validatePark({ A: 40, B: 40, ops: [['flat', -40, -40, 40, 40, 0, 8]], marks: [{ k: 'trader', who: 'x', u: 0, v: 0, y: 0, on: 'floor', face: 90 }] })), []);
+  const opOf = p => buildPark(lot({ props: [p] })).spec.ops.find(o => o[0] === 'ledge');
+  assert.deepEqual(opOf({ id: 'pp-awning', u: 0, v: 0, y: 0, rot: 0, s: 2 }), opOf({ id: 'pp-awning', u: 0, v: 0, y: 0, rot: 0, scale: 2 }), 's and scale are the same');
+  assert.equal(opOf({ id: 'pp-awning', u: 0, v: 0, y: 0, rot: 0, s: 2 })[5], 5.7);
+  assert.equal(buildPark(lot({ props: [{ id: 'pp-awning', u: 0, v: 0, s: 9 }] })).ok, false, 's out of range is refused like scale');
+  const kb = buildPark({ A: 60, B: 60, ops: [['flat', -60, -60, 60, 60, 0, 8]], props: [{ id: 'k-card-lighthouse', u: 0, v: 0, y: 0, rot: 0, scale: 2 }] }); assert.ok(kb.ok, JSON.stringify(errs(kb.faults)));
+  const KP = makePlaceFrom(Object.assign({}, kb.spec, { id: '_kitcheck' }), { shapeOf: id => MAP_SHAPES.desert[id] || null }), kits = KP.mesh.filter(m => m.k === 'kit' && m.id === 'k-card-lighthouse');
+  assert.equal(kits.length, 1, 'one look: ' + JSON.stringify(kits)); assert.equal(kits[0].s, 2);
+  const lt = buildPark(lot({ props: [{ id: 'pp-awning', u: 0, v: 0, y: 0, rot: 45, look: 'pp-awning-look2', tint: 'ember' }] }));
+  assert.ok(lt.faults.some(f => /look "pp-awning-look2"/.test(f.text))); assert.ok(lt.faults.some(f => /tint "ember"/.test(f.text)));
+  const sc = modelOf('pp-banner') ? 'pp-banner' : parkModels().find(m => !m.ride && m.art && !m.danger && !m.kinds.includes('shape')).id;
+  const B2 = buildPark(lot({ props: [{ id: sc, u: 0, v: 0, rot: 30 }] })); assert.ok(B2.ok); const me = B2.spec.mesh.find(m => m.k === 'kit');
+  assert.equal(me.rot, 30, 'scenery stands at its own angle: ' + sc); assert.ok(!B2.faults.some(f => /nearest quarter turn/.test(f.text)), 'no snap warning for look-only scenery');
+});
+
+test('ground: the editor\'s grid is laid as the floor (bilinear, as the editor reads it), checked, and steep cells warned; liquids are said, not dropped', () => {
+  const nu = 41, h = new Array(nu * nu).fill(0); for (let j = 0; j < nu; j++) for (let i = 0; i < nu; i++) h[j * nu + i] = i >= 30 ? 2 : 0;
+  const B = buildPark(lot({ ground: { step: 2, nu, nv: nu, h } })); assert.ok(B.ok, JSON.stringify(errs(B.faults))); assert.equal(B.spec.ops[0][0], 'ground', 'the ground takes the first floor op\'s place');
+  const P = makePlaceFrom(Object.assign({}, B.spec, { id: '_groundcheck' }), {});
+  assert.ok(Math.abs(ev(P, 30, 0, MODE_SIM).h - 2) < 1e-6); assert.ok(Math.abs(ev(P, 0, 0, MODE_SIM).h) < 1e-6); assert.ok(Math.abs(ev(P, 19, 0, MODE_SIM).h - 1) < 1e-6, 'bilinear between points');
+  const on = buildPark(lot({ ops: [['flat', -40, -40, 40, 40, 0, 8], ['flat', 25, -5, 35, 5, 0.5, 2]], ground: { step: 2, nu, nv: nu, h } })), P2 = makePlaceFrom(Object.assign({}, on.spec, { id: '_groundcheck2' }), {});
+  assert.ok(Math.abs(ev(P2, 30, 0, MODE_SIM).h - 0.5) < 1e-6, 'never under a placed piece');
+  assert.ok(B.faults.every(f => f.code !== 'ground-steep')); const st = buildPark(lot({ ground: { step: 2, nu, nv: nu, h: h.map((x, k) => (k % nu === 20 ? 9 : 0)) } }));
+  assert.ok(st.faults.some(f => f.code === 'ground-steep' && f.level === 'warn'), 'over 60 degrees between two points');
+  assert.equal(buildPark(lot({ ground: { step: 2, nu, nv: nu, h: h.slice(1) } })).ok, false, 'h the wrong length'); assert.equal(buildPark(lot({ ground: { step: 2, nu, nv: nu, h: h.map(() => NaN) } })).ok, false);
+  assert.ok(buildPark(lot({ ground: { step: 4, nu: 21, nv: 21, h: new Array(441).fill(1) } })).faults.some(f => f.code === 'ground' && /editor's grid for this park is 41 x 41 at step 2/.test(f.text)));
+  const lq = buildPark(lot({ liquids: [{ k: 'lava', level: 0, cells: [[0, 0, 5]] }], liquidGrid: { step: 2, nu, nv: nu } })); assert.ok(lq.ok); assert.ok(lq.faults.some(f => f.code === 'not-yet' && /liquid/.test(f.text))); assert.equal(lq.spec.liquids.length, 1);
+});
+
+test('gates and starts: a blocked gate, a gate off its edge and a start inside a wall are faults', () => {
+  const wall = validatePark(lot({ ops: [['flat', -40, -40, 40, 40, 0, 8], ['wall', -20, -40, 20, -37, 6]] }));
+  assert.ok(wall.some(f => f.code === 'gate-blocked'), JSON.stringify(wall));
+  const side = validatePark(lot({ gates: [{ side: '+u', u: 0, v: -40, w: 16 }] })); assert.ok(side.some(f => f.code === 'gate-side'), JSON.stringify(side));
+  const inWall = validatePark(lot({ ops: [['flat', -40, -40, 40, 40, 0, 8], ['wall', -5, -5, 5, 5, 6]], marks: [{ k: 'start', u: 0, v: 0, face: 90 }] }));
+  assert.ok(errs(inWall).some(f => f.code === 'start-blocked'), JSON.stringify(inWall));
+  const drop = validatePark(lot({ ops: [['flat', -40, -40, 40, 40, 0, 8], ['wall', -10, -38, 10, -34, 6]] })); assert.ok(errs(drop).some(f => f.code === 'gate-blocked'), 'the drop point itself in a wall: ' + JSON.stringify(drop));
+  assert.deepEqual(validatePark(lot()).filter(f => /^gate|^start/.test(f.code)), [], 'a clear lot');
+});
+
+test('a start mark\'s face is degrees, always (1 to 6 too)', () => {
+  ensureCustom();
+  for (const f of [3, 5, 273]) { const g = mk({ plan: true, test: { id: 'test-park', husks: 0 } }); run(g, 1, I); const r = loadParkInto(g, lot({ marks: [{ k: 'start', u: 0, v: -30, face: f }] }), {}); assert.ok(r.ok); assert.equal(r.start.face, f); assert.ok(Math.abs(riderInPark(g).face - f) < 0.5 || Math.abs(riderInPark(g).face - f) > 359.5, f + ' -> ' + riderInPark(g).face); }
+});
+
+test('moveOp: every op kind moved by du, dv, dy builds the same ground, moved', () => {
+  const rec = { A: 60, B: 60, ops: [['flat', -20, -20, 20, 20, 1, 2], ['chan', 0, -15, 15, 5, 3, 1, 2, [[-15, 0], [15, 1]]], ['stairSet', 1, 1, -18, -10, -15, -9, 1, 3, 4, [-14, -10], 1], ['railLine', -5, 10, 5, 10, 1.5], ['ring', 10, 10, 2, 3, 1.2, [10, 10, 14, 14]], ['pool', [[-10, 10, 4]], 1, 1, 2, [-12, 10], [-8, 10]]] };
+  const B0 = buildPark(rec); assert.ok(B0.ok, JSON.stringify(errs(B0.faults)));
+  const moved = Object.assign({}, rec, { ops: rec.ops.map(o => moveOp(o, 7, -5, 2)) }), B1 = buildPark(moved); assert.ok(B1.ok, JSON.stringify(errs(B1.faults)));
+  const P0 = makePlaceFrom(Object.assign({}, B0.spec, { id: '_mv0' }), { asDesigned: true }), P1 = makePlaceFrom(Object.assign({}, B1.spec, { id: '_mv1' }), { asDesigned: true });
+  for (let u = -25; u <= 25; u += 1.5) for (let v = -25; v <= 25; v += 1.5) assert.ok(Math.abs(ev(P1, u + 7, v - 5, MODE_SIM).h - ev(P0, u, v, MODE_SIM).h - 2) < 1e-6 || Math.abs(ev(P0, u, v, MODE_SIM).h) < 1e-9 && Math.abs(ev(P1, u + 7, v - 5, MODE_SIM).h) < 1e-9, u + ',' + v);
+  assert.equal(P0.rails.length, P1.rails.length); assert.deepEqual(moveMesh({ k: 'hand', a: [0, 1, 0], b: [1, 1, 0], foot: [0, 0] }, 1, 2, 3), { k: 'hand', a: [1, 4, 2], b: [2, 4, 2], foot: [3, 3] });
 });

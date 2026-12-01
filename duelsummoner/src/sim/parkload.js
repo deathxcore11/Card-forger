@@ -43,7 +43,7 @@ export function riderInPark(g) {
 // the start the record asks for, when the caller gives none: a start mark (spawn or start), else the first gate (4 m in, facing in), else the middle facing north
 function startOf(spec) {
   const m = (spec.marks || []).find(k => k && (k.k === 'start' || k.k === 'spawn') && Number.isFinite(k.u) && Number.isFinite(k.v));
-  if (m) return { u: m.u, v: m.v, face: Number.isFinite(m.face) ? (Math.abs(m.face) <= 2 * PI + 1e-6 ? m.face / D2R : m.face) : 90, from: 'mark' };       // (a room's own marks give face in radians)
+  if (m) return { u: m.u, v: m.v, face: Number.isFinite(m.face) ? ((m.face % 360) + 360) % 360 : 90, from: 'mark' };       // face in degrees, as the format says (the game's own rooms keep radians in src/data/parks: an area record turns them into degrees)
   if (spec.gates && spec.gates.length) return null;
   return { u: 0, v: 0, face: 90, from: 'middle' };
 }
@@ -63,7 +63,7 @@ export function loadParkInto(g, rec, o) {
   if (g.en && g.en.alive) g.en.alive.fill(0); for (const s of g.sp || []) s.alive = false;       // nothing left over from before
   if (o.sandbox !== false && g.field) { const M = g.field.monsters; for (let i = 0; i < M.length; i++) M[i] = null; }
   const P = customPlace(g); if (!P) return { ok: false, faults: B.faults.concat([{ level: 'error', code: 'record', text: 'the park was built but is not in the world' }]) };
-  P.marks = B.spec.marks; P.props = B.spec.props; P.parkId = rec.id || null; P.area = B.spec.area;
+  P.marks = B.spec.marks; P.props = B.spec.props; P.parkId = rec.id || null; P.area = B.spec.area; P.liquids = B.spec.liquids || null;
   const st = S ? { u: S.u, v: S.v, face: S.face !== undefined ? S.face : 90, from: 'given' } : keep ? Object.assign({ from: 'kept' }, keep) : startOf(B.spec);
   g.tdropMap = g.map; g.tdrop = st ? Object.assign(dropAt(P, st.u, st.v, st.face), { name: P.name }) : null;
   if (!g.tdrop) g.tdropMap = null;       // the first gate (testDrop's own drop point)
