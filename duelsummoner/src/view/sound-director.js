@@ -64,8 +64,12 @@ const cl = (x, a, b) => Math.max(a, Math.min(b, x));
 
 // note samples the park moments are played with (recorded, one note each): base midi of each
 export const NOTE_BASE = { NT_BELL: 72, NT_GLOCK: 79, NT_HARP: 67, NT_CHOIR: 60, NT_BRASS: 60, NT_TIMP: 45, NT_PLUCK: 60, NT_KALIMBA: 72 };
-// the Epic boards' landing shimmers (CALL-38, Randall 29 Nov: "one quiet shimmer on Epics"): EP_<character>_<k>, every pitched part an octave of C6, so it tunes to any chord tone
+// the Epic boards' landing shimmers (CALL-38: one quiet shimmer on Epics): EP_<character>_<k>, every pitched part an octave of C6, so it tunes to any chord tone
 export const EPIC_BASE = 84;
+export const MOUTH_BASE = 48, MOUTH_PRE = 0.03;       // the menu mouths MO_<ID>_SHUT / _OPEN: rendered on C3 with only C and G ringing, the hit 30 ms into the file
+export const MOUTHS = ["brann", "pell", "nemesh", "wend", "sorrel", "kael", "ashmaw", "ilse", "rook", "hush", "juno", "straw", "tether", "mira", "hale", "thrum", "tessa", "quill", "mossmere", "oren", "saba", "matins", "vesh", "corvin", "gloam"];
+export const MOUTH_WARM = MOUTHS.flatMap(d => ['SHUT', 'OPEN'].map(p => 'MO_' + d.toUpperCase() + '_' + p));       // preload with the menus
+export const mouthCode = (arg, part) => { const m = /^(?:mouth-)?([a-z]+)(?:-(?:m|e|n|in|drop))*$/.exec(String(arg || '').toLowerCase()); return m && MOUTHS.includes(m[1]) ? 'MO_' + m[1].toUpperCase() + '_' + part : null; };
 export const COURT = ['doorwright', 'lookingsky', 'tallyman', 'choir', 'kinginyellow'];       // every board of a Court god is Epic
 export const EPIC_ECHO = { EP_DOORWRIGHT_9: [1, -6], EP_KINGINYELLOW_7: [1, -8] };       // the Knocker: something knocks back a beat later; the Lake: your reflection a beat behind you (beats, dB)
 export const epicCode = boardId => { const m = /^([a-z]+)-(\d+)$/.exec(String(boardId || '').toLowerCase()); return m && (+m[2] === 10 || COURT.includes(m[1])) ? 'EP_' + m[1].toUpperCase() + '_' + m[2] : null; };
@@ -79,6 +83,7 @@ export const WARM = ['SF008', 'WP02', 'WP04', 'WP05', 'SF089', 'IT01', 'IT02', '
   'NT_BELL', 'NT_GLOCK', 'NT_HARP', 'NT_CHOIR', 'NT_BRASS', 'NT_TIMP', 'NT_PLUCK', 'NT_KALIMBA', 'NT_TICK'];
 export const warmFor = (materials = []) => [...WARM, ...[].concat(materials).flatMap(m => ['LD_', 'LP_', 'GL_'].map(p => p + mat(m)))];
 export function createDirector(o) {
+  const has = o.has || (() => true);       // has(code): the pack holds that code (audio.takes.has); without it every code is taken to exist
   const play = o.play, now = o.now, clock = o.clock || (() => null), key = o.key || (() => null);
   const lis = o.listener || (() => ({ x: 0, z: 0, rightX: 1, rightZ: 0 }));
   const S = { epic: null, epicT: -99, climb: null, hits: [], kills: [], landing: [], last: {}, slotT: {}, fireWin: [], heartT: 0, xp: { n: 0, t: -9 }, coin: { n: 0, t: -9 }, map: 'desert', streak: { n: 0, t: -9 }, braz: {} };
@@ -147,7 +152,7 @@ export function createDirector(o) {
     const tone = j => K.root + sc[((deg + j) % n + n) % n] + 12 * Math.floor((deg + j) / n); return { K, c, ext: [0, 2, 4, 7, 9, 11, 14].map(tone) }; }
   const near = (m, reg) => { while (m < reg - 6) m += 12; while (m > reg + 6) m -= 12; return m; };
   function grid(div = 4, t = now()) { const c = clockAt(t + 0.01); if (!c) return { t0: t + 0.02, step: 0.125 }; const s = 60 / c.bpm / (c.rate || 1) / div, n = c.startTime + Math.ceil((t + 0.01 - c.startTime) / s) * s; return { t0: n, step: s }; }
-  function note(code, midi, at_, gain = 0, x = {}) { return play(code, { rate: Math.pow(2, (midi - (NOTE_BASE[code] ?? (code.startsWith('EP_') ? EPIC_BASE : 60))) / 12) * rateAt(at_ ?? now()), at: at_, gain, bus: x.bus || 'pickup', wet: x.wet ?? ROOMS[S.map].send + 0.12, pan: x.pan, duck: x.duck, pri: x.pri, hush: x.hush, holdSet: x.holdSet }); }
+  function note(code, midi, at_, gain = 0, x = {}) { return play(code, { rate: Math.pow(2, (midi - (NOTE_BASE[code] ?? (code.startsWith('EP_') ? EPIC_BASE : code.startsWith('MO_') ? MOUTH_BASE : 60))) / 12) * rateAt(at_ ?? now()), at: at_, gain, bus: x.bus || 'pickup', wet: x.wet ?? ROOMS[S.map].send + 0.12, pan: x.pan, duck: x.duck, pri: x.pri, hush: x.hush, holdSet: x.holdSet }); }
   const grinds = {};
   function grind(material, on, speed = 0.5, id = 0) {
     const M = mat(material), k = id + ':' + M;
@@ -496,10 +501,12 @@ export function createDirector(o) {
   // Every pitched note is a tone of the chord the band is playing (the menus have their own band); the rhythmic ones snap to the band's step when one is
   // within 40 ms (the kit fires its beat moments a frame after the beat, so they sound at once); the reward climb only ever goes up, one chord tone a step,
   // each step bigger (more layers, louder), and the reveal is a chord sized by the rarity, the top one biggest with a second burst a beat later.
-  const RANK = { common: 0, plain: 0, uncommon: 1, bright: 1, rare: 2, gilded: 2, epic: 3, radiant: 3, legendary: 4, mythic: 4 };
-  const rankOf = a => (typeof a === 'number' || /^\d+$/.test(String(a)) ? cl(+a | 0, 0, 4) : (RANK[String(a || '').toLowerCase()] ?? 0));
-  function ui(name, arg) {
-    const t = now(), T = lock(t, HIT), H = harm(T), X = chord(T).ext, up = (i, R) => near(X[0], R) + (X[i % 3] - X[0]) + 12 * Math.floor(i / 3), G = grid(4, T), s = G.step, U = { bus: 'ui' };
+  const RANK = { common: 0, plain: 0, uncommon: 1, bright: 1, rare: 2, gilded: 2, epic: 3, radiant: 3, legendary: 4, mythic: 5 };       // the kit's ladder (v1.1): common, uncommon, rare, epic, legendary, mythic
+  const rankOf = a => (typeof a === 'number' || /^\d+$/.test(String(a)) ? cl(+a | 0, 0, 5) : (RANK[String(a || '').toLowerCase()] ?? 0));
+  function ui(name, arg, step) {       // step: the kit's step number where there is one (the climb's step, a Spell's level)
+    const t = now(), T = lock(t, HIT), H = harm(T), X = chord(T).ext, up = (i, R, tt = T) => { const Y = tt === T ? X : chord(tt).ext; return near(Y[0], R) + (Y[i % 3] - Y[0]) + 12 * Math.floor(i / 3); },       // a chord tone of the chord sounding at tt (a later note takes its own chord)
+      nt = (c, m, at_, g, x) => { while (m > 96) m -= 12; return note(c, m, at_, g, x); },       // nothing above C7: a high step folds down an octave
+      G = grid(4, T), s = G.step, U = { bus: 'ui' };
     const tone = q => H.P.includes(((q % 12) + 12) % 12), above = (m, gap) => { let q = m + gap; while (q < m + 14 && !tone(q)) q++; return q; };
     switch (name) {
       case 'move': return play('NT_TICK', { gain: -18, bus: 'ui' });
@@ -507,34 +514,67 @@ export function createDirector(o) {
       case 'ok': return play('SF101', { gain: -6, bus: 'ui' });
       case 'back': return play('SF102', { gain: -7, bus: 'ui' });
       case 'no': return play('SF103', { gain: -6, bus: 'ui' });
-      case 'tab': play('SF100', { gain: -10, bus: 'ui' }); return note('NT_KALIMBA', up(2, 79), t, -13, U);
+      case 'tab': play('SF100', { gain: -10, bus: 'ui' }); return nt('NT_KALIMBA', up(2, 79, t), t, -13, U);
       case 'flip': return play('SF106', { gain: -6, at: T, bus: 'ui' });
       case 'chest-open': S.climb = null; return play('CH01', { gain: -4, at: T, bus: 'ui' });
-      case 'mouth-shut': note('NT_TIMP', up(0, 45), T, -8, U); return note('NT_CHOIR', up(0, 55), T, -16, U);       // the lids meet: a low root (arg, the mouth's id, picks its own sound once those exist)
-      case 'mouth-open': note('NT_HARP', up(0, 67), T, -10, U); note('NT_HARP', up(2, 67), T + s, -11, U); return note('NT_CHOIR', up(0, 60), T, -15, U);
-      case 'tally': { const n = Math.max(1, arg | 0); play('NT_TICK', { at: T, gain: -10, bus: 'ui' }); return note('NT_BELL', up(Math.min(n - 1, 7), 67), T, -9, U); }       // one line a beat, one chord tone higher each line
+      case 'mouth-shut': case 'mouth-open': {       // arg, the mouth's id ('wend', 'mouth-wend-m'): that duelist's own shut or open (if the pack has it, o.has); any other id, the shared sound
+        const shut = name === 'mouth-shut', code = mouthCode(arg, shut ? 'SHUT' : 'OPEN');
+        if (code && has(code)) return mouth(code, t);
+        if (shut) { nt('NT_TIMP', up(0, 45), T, -8, U); return nt('NT_CHOIR', up(0, 55), T, -16, U); }       // the lids meet: a low root
+        nt('NT_HARP', up(0, 67), T, -10, U); nt('NT_HARP', up(2, 67, T + s), T + s, -11, U); return nt('NT_CHOIR', up(0, 60), T, -15, U); }
+      case 'tally': { const n = Math.max(1, arg | 0); play('NT_TICK', { at: T, gain: -10, bus: 'ui' }); return nt('NT_BELL', up(Math.min(n - 1, 7), 67), T, -9, U); }       // one line a beat, one chord tone higher each line
       case 'rarity': {       // one step of the climb: arg the step (0 = it starts) or the rarity's name
-        const i = rankOf(arg), first = arg === 0 || arg === '0' || S.climb == null, m = first ? up(0, 67) : above(S.climb, i >= 3 ? 3 : 1); S.climb = m;
-        note('NT_BELL', m, T, -11 + 1.5 * i, U); play('CH02', { take: cl(i + 1, 1, 4), gain: -10 + i, at: T, bus: 'ui' });
-        if (i >= 1) note('NT_GLOCK', m + 12, T, -17 + 2 * i, U);
-        if (i >= 2) { note('NT_HARP', m - 12, T, -11 + i, U); note('NT_CHOIR', near(X[0], 60), T, -18 + 1.5 * i, U); }
-        if (i >= 3) { note('NT_BRASS', near(X[0], 55), T, -14 + 1.5 * i, U); note('NT_TIMP', near(X[0], 45), T, -12 + 1.5 * i, U); }
+        const i = rankOf(arg), first = step === 0 || step === '0' || arg === 0 || arg === '0' || S.climb == null, m = first ? up(0, 67) : above(S.climb, i >= 3 ? 3 : 1); S.climb = m;
+        nt('NT_BELL', m, T, -11 + 1.5 * i, U); play('CH02', { take: cl(i + 1, 1, 4), gain: -10 + Math.min(i, 4), at: T, bus: 'ui' });
+        if (i >= 1) nt('NT_GLOCK', m + 12, T, -17 + 2 * i, U);
+        if (i >= 2) { nt('NT_HARP', m - 12, T, -11 + i, U); nt('NT_CHOIR', near(X[0], 60), T, -18 + 1.5 * i, U); }
+        if (i >= 3) { nt('NT_BRASS', near(X[0], 55), T, -14 + 1.5 * i, U); nt('NT_TIMP', near(X[0], 45), T, -12 + 1.5 * i, U); }
+        if (i >= 5) { nt('NT_CHOIR', up(1, 62), T, -12, U); nt('NT_GLOCK', m + 24, T, -10, U); }       // mythic, the top of the ladder
         return true; }
       case 'reveal': {       // the burst: a chord sized by the rarity (arg its name, or the climb's last step)
-        const r = rankOf(arg); S.climb = null; play('SF10' + (7 + r), { gain: -5 + r * 0.5, at: T, bus: 'ui', duck: r >= 3 ? 4 : 0 });
-        note('NT_HARP', up(0, 60), T, -8, U); note('NT_HARP', up(2, 60), T, -9, U); if (r >= 1) note('NT_HARP', up(1, 60), T, -9, U);
-        if (r >= 2) for (let i = 0; i < 3; i++) note('NT_BELL', up(i, 72), T, -10 + r, U);
-        if (r >= 3) { for (let i = 0; i < 3; i++) note('NT_CHOIR', up(i, 62), T, -11, U); note('NT_BRASS', up(0, 55), T, -6, U); note('NT_TIMP', up(0, 45), T, -4, U); }
-        if (r >= 4) { for (let i = 0; i < 7; i++) note('NT_GLOCK', up(i, 79), T + i * s / 2, -10 + i * 0.4, U); const G1 = grid(1, T + 0.05); note('NT_BELL', up(0, 72) + 12, G1.t0, -6, U); note('NT_TIMP', up(0, 45), G1.t0, -6, U); note('NT_BRASS', up(2, 60), G1.t0, -8, U); }       // the top step bursts again a beat later
+        const r = rankOf(arg); S.climb = null; play('SF' + (107 + Math.min(r, 4)), { gain: -5 + Math.min(r, 4) * 0.5, at: T, bus: 'ui', duck: r >= 3 ? 4 : 0 });
+        nt('NT_HARP', up(0, 60), T, -8, U); nt('NT_HARP', up(2, 60), T, -9, U); if (r >= 1) nt('NT_HARP', up(1, 60), T, -9, U);
+        if (r >= 2) for (let i = 0; i < 3; i++) nt('NT_BELL', up(i, 72), T, -10 + r, U);
+        if (r >= 3) { for (let i = 0; i < 3; i++) nt('NT_CHOIR', up(i, 62), T, -11, U); nt('NT_BRASS', up(0, 55), T, -6, U); nt('NT_TIMP', up(0, 45), T, -4, U); }
+        if (r >= 4) { for (let i = 0; i < 7; i++) nt('NT_GLOCK', up(i, 79, T + i * s / 2), T + i * s / 2, -10 + i * 0.4, U); const G1 = grid(1, T + 0.05); nt('NT_BELL', up(0, 72, G1.t0) + 12, G1.t0, -6, U); nt('NT_TIMP', up(0, 45, G1.t0), G1.t0, -6, U); nt('NT_BRASS', up(2, 60, G1.t0), G1.t0, -8, U); }       // the top steps burst again a beat later
+        if (r >= 5) { const G2 = grid(1, T + 0.05); for (let i = 0; i < 3; i++) nt('NT_CHOIR', up(i, 67, G2.t0), G2.t0, -9, U); nt('NT_GLOCK', up(0, 79, G2.t0) + 12, G2.t0, -8, U); nt('NT_GLOCK', up(2, 79, G2.t0 + s) + 12, G2.t0 + s, -9, U); }       // mythic: a choir over the second burst
         return true; }
-      case 'take': { const r = rankOf(arg); play('SF112', { gain: -6, at: T, bus: 'ui' }); for (let i = 0; i <= r; i++) note('NT_HARP', up(i, 72), T + i * s / 2, -9 + i * 0.5, U); return true; }
-      case 'levelup': play('SF104', { gain: -2, at: T, duck: 6, bus: 'ui' }); return note('NT_TIMP', up(0, 45), T, -6, U);
-      case 'toast': { const r = rankOf(arg); note('NT_GLOCK', up(r, 79), T, -13 + r, U); if (r >= 3) note('NT_GLOCK', up(r + 2, 79), T + s, -12 + r, U); return true; }
-      case 'banner': { const tn = String(arg || 'gold'); if (/gold|win|slam/.test(tn)) { note('NT_BRASS', up(0, 60), T, -8, U); note('NT_TIMP', up(0, 45), T, -8, U); } else if (/rose|ember|danger|red/.test(tn)) { note('NT_TIMP', up(0, 45), T, -6, U); note('NT_CHOIR', up(0, 55), T, -12, U); } else note('NT_BELL', up(2, 72), T, -9, U); return true; }
-      case 'grow': { play('BK01', { gain: -4, at: T, bus: 'ui' }); const n = 3 + cl(arg | 0, 0, 2); for (let i = 0; i < n; i++) note('NT_HARP', up(i, 67), T + i * s, -8 + i * 0.4, U); return true; }
-      case 'won': { for (let i = 0; i < 5; i++) note('NT_BELL', up(i, 72), T + i * s, -5 + i * 0.3, { ...U, duck: i === 0 ? 4 : 0 }); for (let i = 0; i < 3; i++) note('NT_CHOIR', up(i, 62), T + 5 * s, -9, U); note('NT_BRASS', up(0, 55), T + 5 * s, -5, U); note('NT_TIMP', up(0, 45), T + 5 * s, -4, U); return true; }
+      case 'take': { const r = rankOf(arg); play('SF112', { gain: -6, at: T, bus: 'ui' }); for (let i = 0; i <= r; i++) nt('NT_HARP', up(i, 72, T + i * s / 2), T + i * s / 2, -9 + i * 0.5, U); return true; }
+      case 'levelup': play('SF104', { gain: -2, at: T, duck: 6, bus: 'ui' }); return nt('NT_TIMP', up(0, 45), T, -6, U);
+      case 'toast': { const r = rankOf(arg); nt('NT_GLOCK', up(r, 79), T, -13 + r, U); if (r >= 3) nt('NT_GLOCK', up(r + 2, 79, T + s), T + s, -12 + r, U); return true; }
+      case 'banner': { const tn = String(arg || 'gold'); if (/gold|win|slam/.test(tn)) { nt('NT_BRASS', up(0, 60), T, -8, U); nt('NT_TIMP', up(0, 45), T, -8, U); } else if (/rose|ember|danger|red/.test(tn)) { nt('NT_TIMP', up(0, 45), T, -6, U); nt('NT_CHOIR', up(0, 55), T, -12, U); } else nt('NT_BELL', up(2, 72), T, -9, U); return true; }
+      case 'grow': { play('BK01', { gain: -4, at: T, bus: 'ui' }); const n = 3 + cl(arg | 0, 0, 2); for (let i = 0; i < n; i++) nt('NT_HARP', up(i, 67, T + i * s), T + i * s, -8 + i * 0.4, U); return true; }
+      case 'won': { for (let i = 0; i < 5; i++) nt('NT_BELL', up(i, 72, T + i * s), T + i * s, -5 + i * 0.3, { ...U, duck: i === 0 ? 4 : 0 }); for (let i = 0; i < 3; i++) nt('NT_CHOIR', up(i, 62, T + 5 * s), T + 5 * s, -9, U); nt('NT_BRASS', up(0, 55, T + 5 * s), T + 5 * s, -5, U); nt('NT_TIMP', up(0, 45, T + 5 * s), T + 5 * s, -4, U); return true; }
+      // the HUD's own moments (kit v1.1). The sim's 'summon' and 'fused' events already play the throw and the Fusion: these are quiet chord tones on top, never a second throw
+      case 'summon': { const r = rankOf(arg); nt('NT_HARP', up(0, 67), T, -12, U); nt('NT_HARP', up(2, 67, T + s / 2), T + s / 2, -13, U); if (r >= 2) nt('NT_GLOCK', up(r, 79, T + s), T + s, -15 + r, U); if (r >= 4) nt('NT_BELL', up(0, 72, T + s), T + s, -12, U); return true; }
+      case 'summon-level': { const lv = cl(arg | 0, 2, 9); play('NT_TICK', { at: T, gain: -14, bus: 'ui' }); return nt('NT_KALIMBA', up(lv - 2, 72), T, -12, U); }       // one chord tone higher a level
+      case 'max': { for (let i = 0; i < 3; i++) nt('NT_BELL', up(i, 72, T + i * s), T + i * s, -9 + i * 0.4, U); nt('NT_GLOCK', up(3, 79, T + 3 * s), T + 3 * s, -10, U); return nt('NT_TIMP', up(0, 45), T, -10, U); }       // the crown: a rising chord, then its top
+      case 'fuse-ready': { if (T - (S.last.fuseReady ?? -9) < 1) return true; S.last.fuseReady = T; nt('NT_GLOCK', up(2, 79), T, -16, U); return nt('NT_GLOCK', up(4, 79, T + s), T + s, -16, U); }       // a soft call, at most once a second
+      case 'fuse': { nt('NT_HARP', up(0, 60), T, -10, U); nt('NT_HARP', up(4, 60), T, -10, U); const G1 = grid(1, T + 0.05); for (let i = 0; i < 3; i++) nt('NT_CHOIR', up(i, 62, G1.t0), G1.t0, -13, U); return nt('NT_TIMP', up(0, 45, G1.t0), G1.t0, -11, U); }       // two parts sound, then meet in one chord on the next beat
+      case 'spell': { const r = rankOf(arg), st = cl(step | 0, 0, 5); if (!st) { nt('NT_PLUCK', up(0, 72), T, -11, U); return nt('NT_GLOCK', up(2, 79, T + s), T + s, -14 + r * 0.5, U); }       // set: a pluck and its answer
+        nt('NT_PLUCK', up(st, 72), T, -11, U); if (r >= 3) nt('NT_GLOCK', up(st + 2, 79), T, -14, U); return true; }       // levels: one chord tone higher a level
+      // the Deck Box and the main menu (kit 1.1): a buy and a bought door are the big moments
+      case 'buy': { const big = /unl|door/.test(String(arg || '')); for (let i = 0; i < 4; i++) nt('NT_HARP', up(i, 67, T + i * s / 2), T + i * s / 2, -9 + i * 0.5, U); nt('NT_GLOCK', up(3, 79, T + 2 * s), T + 2 * s, -10, U); nt('NT_TIMP', up(0, 45), T, -9, U);
+        if (big) { nt('NT_BRASS', up(0, 55, T + 2 * s), T + 2 * s, -8, U); nt('NT_BELL', up(2, 72, T + 2 * s), T + 2 * s, -9, U); } return true; }       // a chord run up to a glint; an unlock or a door adds brass and a bell
+      case 'door': { nt('NT_TIMP', up(0, 45), T, -4, { ...U, duck: 4 }); nt('NT_BRASS', up(0, 55), T, -6, U); const G1 = grid(1, T + 0.05);
+        for (let i = 0; i < 3; i++) nt('NT_CHOIR', up(i, 62, G1.t0), G1.t0, -9, U); nt('NT_BELL', up(0, 72, G1.t0) + 12, G1.t0, -7, U); nt('NT_GLOCK', up(2, 79, G1.t0 + s), G1.t0 + s, -10, U); return true; }       // the door lands on the beat; its chord opens on the next one
+      case 'goal': { const k = cl(arg | 0, 0, 3), V = ['NT_KALIMBA', 'NT_BRASS', 'NT_BRASS', 'NT_BELL'][k], R = [72, 60, 60, 72][k];
+        nt(V, up(2, R) - 12, T, -8, U); nt(V, up(0, R, T + 2 * s), T + 2 * s, -6, U); if (k === 1 || k === 2) nt('NT_TIMP', up(0, 45, T + 2 * s), T + 2 * s, -7, U); if (k >= 2) nt('NT_BELL', up(0, 72, T + 2 * s) + 12, T + 2 * s, -10, U); return true; }       // a five-to-one: the chord's fifth falls home
       default: return false;
     }
+  }
+  // a menu mouth: its hit (MOUTH_PRE into the file, at the file's own rate) is what locks to the band's grid, and the chord and the band's rate are the ones at
+  // the hit. C goes to the first chord tone whose fifth sits safely in the key (no semitone rub with the chord), else whose fifth is in the key, else the root,
+  // folded to between a tritone under C3 and a fourth over it.
+  function mouth(code, t) {
+    const tune = Th => { const H = harm(Th), P = [H.P[0], H.P[1], H.P[2]], q = P.find(p => H.safe((p + 7) % 12)) ?? P.find(p => H.S.includes((p + 7) % 12)) ?? P[0];
+      let m = near(q + MOUTH_BASE, MOUTH_BASE); if (m - MOUTH_BASE > 5) m -= 12; return Math.pow(2, (m - MOUTH_BASE) / 12) * rateAt(Th); };
+    for (let x = t + 0.015; x < t + 0.09; ) {       // the grid points just ahead: the first one the hit can reach with its own lead and no more than HIT to wait
+      const c = clockAt(x), st = gstep(c); if (!c || !st) break; const g = gridPt(x, st, c), r = tune(g), lead = g - (t + MOUTH_PRE / r);
+      if (lead >= -1e-9 && lead <= HIT + 1e-9) return play(code, { rate: r, at: Math.max(t, g - MOUTH_PRE / r), gain: -4, bus: 'ui', wet: 0.15 });
+      x = g + 1e-4; }
+    let r = tune(t + MOUTH_PRE); r = tune(t + MOUTH_PRE / r);       // off the grid (no band, or none near): at once, tuned to the chord at the hit
+    return play(code, { rate: r, at: t, gain: -4, bus: 'ui', wet: 0.15 });
   }
   // the board the player rides (its id from the boards data, 'wend-10'): an Epic board (k 10, or any board of a Court god) gets its landing shimmer, EP_WEND_10; any other board, none
   function board(id) { S.epic = epicCode(id); S.epicT = -99; if (S.epic && o.preload) o.preload([S.epic]); return S.epic; }
