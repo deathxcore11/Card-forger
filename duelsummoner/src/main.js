@@ -67,7 +67,8 @@ import { POWERUPS } from './data/powerups.js';
 import { makeProofCard } from './view/proofcard.js';
 import { faceNow } from './core/padmap.js';
 import { encodeTempo, BEAT } from './sim/beat.js';
-import { FLIPS, makeRide, BOWL } from './sim/ride.js';
+import { FLIPS, makeRide, BOWL, flowOf } from './sim/ride.js';
+import { parseTrickTest, mountTrickLine } from './view/tricktest.js';
 import { shrineCourse } from './gen/world/world.js';
 import { drawHud, showFlash, showBanner, dropBanner, clearBanners, drawStatPanel, inputMode, rideBanked } from './view/hud.js';
 import { keyWords } from './ui/prompts.js';
@@ -186,6 +187,7 @@ await loadBlocks([...KIND_LIST.filter(K => K.model).map(K => K.model), 'b-ds-arb
 await loadFusionBodies();       // the lab's fused-body engine in the block runtime (a Fusion is drawn as one fused body of its parents); without it, the old models
 let bodyT = 0; const bodyAsked = new Set();
 // the map this page was started on: ?map=<theme> in the address, else #<theme> (the map pick screen restarts the page on another map this way), else the desert
+const TRICKTEST = parseTrickTest(location.search, location.hash); if (TRICKTEST.trick) TRICKTEST.line = mountTrickLine(document, TRICKTEST.trick, typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches);       // ?trick=<id>, ?special=inf (src/view/tricktest.js): from the address only
 const TEST = parseTestDrop(location.search, location.hash);       // the test drop (?test=<place id>, #test=<place id>): the hand-built desert with the rider at that place's first gate (src/sim/testdrop.js)
 if (TEST && TEST.id === 'test-park') { document.body.classList.add('ride-only'); const st = document.createElement('style'); st.textContent = 'body.ride-only #dsui .kcoins, body.ride-only #dsui [data-part="hand"], body.ride-only #dsui [data-part="items"], body.ride-only #dsui [data-part="spells"] { display: none !important; }'; document.head.appendChild(st); }       // the test park is for the ride alone: no summon card, no zones, no coins or defeated count on its HUD (nothing in it can be summoned, bought or fought)
 if (TEST && window.__dsTestRoom) { TEST.room = useTestRoom(window.__dsTestRoom); if (!TEST.room) console.warn('test drop: __dsTestRoom has no id the desert knows', window.__dsTestRoom && window.__dsTestRoom.id); }       // a room given as json takes the place of the room of the same id
@@ -638,7 +640,7 @@ function onEvent(type, a, b, c, data) {
   else if (type === 'loop') { const y0 = groundY(a, b); fx.burst(a, y0 + (c || 5) * 2, b, 24, 0xfff2c0, 5, 3, 0.3, 0.8, 6); }       // round the full pipe
   else if (type === 'flourish') { const y0 = groundY(a, b), el = (c || 0) % 10, fm = Math.floor((c || 0) / 10) % 10, fu = (c || 0) >= 100, col = el === 1 ? 0xff8a30 : el === 2 ? 0x7fe8ff : 0xffd56a, col2 = el === 1 ? 0xffd56a : el === 2 ? 0xeafcff : 0xfff2c0; fx.burst(a, y0 + 0.6, b, 10 + fm * 8 + (fu ? 20 : 0), col, 3 + fm * 1.5 + (fu ? 3 : 0), 4 + fm, 0.28, 0.6, 7); }       // a summon's element on the slam: fire embers or lightning sparks, bigger with its form, a double ring for a Fusion
   else if (type === 'volley') { const y0 = groundY(a, b), k = Math.min(1, Math.max(0, ((c || 600) - 600) / 4000)); if (k > 0.3) { fx.ring(a, y0 + 0.4, b, 6 + 10 * k, 0xffd56a, 0.5 + 0.3 * k); for (let q = 0; q < 2; q++) fx.burst(a, y0 + 2, b, 20 + Math.round(30 * k), q ? 0xffd56a : 0xfff2c0, 4 + 6 * k, 6, 0.32, 0.8, 8); fx.shake(0.15 + 0.35 * k); } }       // a small combo: a quick ring; a big one fills the screen       // the summons all strike with the landing
-  else if (type === 'trick') { if (FLIPS.includes(data)) schoolDid('flip'); }
+  else if (type === 'trick') { if (FLIPS.includes(data)) schoolDid('flip'); if (TRICKTEST.line) TRICKTEST.line.hit(data); }
   else if (type === 'cardlit') { const y0 = (c || groundY(a, b)); fx.burst(a, y0, b, 26, 0xffd56a, 5, 6, 0.3, 0.7, 7); }       // a stone card lights for good
   else if (type === 'seal') { const y0 = groundY(a, b); fx.burst(a, y0 + 1, b, 10 + (c || 1) * 4, 0xffe08a, 3, 4, 0.24, 0.5, 6); }       // a seal stone lit (the ring grows with each stone of the set)
   else if (type === 'sealset') { const y0 = groundY(a, b); fx.ring(a, y0 + 0.2, b, 7, 0xfff2c0, 0.7); fx.ring(a, y0 + 0.3, b, 4, 0xffd56a, 0.5); for (let k = 0; k < 3; k++) fx.burst(a, y0 + 1, b, 30, k ? 0xffd56a : 0xfff2c0, 6, 8 + k * 2, 0.36, 0.9, 9); fx.shake(0.35); }       // the whole set: the chest rises
@@ -894,6 +896,7 @@ function frame(now) {
       }
       if (game.opts.beat && !cmd.menu) { const tc = bandTempo(); if (tc) cmd.menu = tc; }       /* the band's tempo and phase into the sim as input (src/sim/beat.js) */
       if (cmd.use) pendingUse = true; cmd.use = pendingUse; const t0 = game.tickN;
+      if (TRICKTEST.special) flowOf(game).meter = 1;       /* ?special=inf: the Special meter stays full */
       alpha = game.fixed(dtReal, quantise(cmd, liveRec)); if (game.tickN !== t0) pendingUse = false;
     }
     bossIntro(); { const riding = !!(game.p && game.p.ride && game.p.ride.on); window.__dsRiding = riding; window.__dsActionNear = /\{use\}/.test(game.prompt || ''); window.__dsBig = !!game.big; touch.poll(window.DSUI && window.DSUI.touchState); touchFit(); if (kit && kit.touchFeed) kit.touchFeed({ boost: game.rflow && game.rflow.boost !== undefined ? game.rflow.boost : 1, special: riding && !!(game.rflow && game.rflow.meter >= 1), use: window.__dsActionNear }); rideHint(riding); }
