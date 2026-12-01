@@ -34,7 +34,7 @@ export class RideFx {
     const p = g.p, rd = p && p.ride && p.ride.on ? p.ride : null, G = this.glow, C = this.core; this.t += dt;
     if (!rd || (g.over && !g.won)) { G.visible = C.visible = false; this.list = null; this.rev = false; this.air = 0; return; }
     if (!p.grounded && !rd.grind) this.air += dt;
-    const hx = Math.sin(rd.heading), hz = Math.cos(rd.heading), y = (gy === undefined ? p.y : gy) + 0.07;
+    const hx = Math.sin(rd.heading), hz = Math.cos(rd.heading), y = (gy === undefined ? p.y : gy) + 0.16;       /* over the ground marks, under the card (which hovers at 0.3 m and more) */
     // the crouch charge
     const ch = p.grounded && rd.crouch > 0 ? Math.max(0, Math.min(1, rd.charge || 0)) : 0; this.ch = (this.ch || 0) + (ch - (this.ch || 0)) * Math.min(1, dt * (ch > (this.ch || 0) ? 14 : 9)); const k = this.ch;
     if (k > 0.02) { const beat = k > 0.97 && !this.calm ? 0.08 * Math.sin(this.t * 14) : 0, R = 0.9 + 1.0 * k + beat; G.visible = C.visible = true; G.position.set(p.x, y, p.z); C.position.set(p.x, y + 0.01, p.z); G.scale.setScalar(R); C.scale.setScalar(0.6 + 0.9 * k);
