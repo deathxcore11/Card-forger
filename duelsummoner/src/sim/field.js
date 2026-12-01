@@ -2,7 +2,8 @@
 import { v2Build, v2Event, v2Egg, v2MaxHp, v2Bell, v2BellUsed, v2Took, v2Sleeve } from './items3.js';
 import { MONSTERS, FUSIONS, SPELLS, ONE_SHOTS, TRAPS, DUELISTS, OFFER, LEVELS, FIELD_RULES, XP, formOf } from '../data/cards.js';
 import { rollSummon, mergeMods, powerOf, modOf, SUMMON_TIERS } from '../data/summonMods.js';
-import '../data/basics.js';       // the whole roster joins MONSTERS (offered only in a game made with { roster: true })
+import '../data/basics.js';
+import '../data/court.js';       // the Court's summons and Wend, Senna and the five gods join MONSTERS and DUELISTS (the Court's summons are owned only once won)       // the whole roster joins MONSTERS (offered only in a game made with { roster: true })
 import { BOARDS } from '../data/boards.js';
 import { sealSpend } from './seals.js';
 import { addFx } from './combat.js';

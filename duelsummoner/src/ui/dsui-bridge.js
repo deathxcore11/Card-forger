@@ -9,6 +9,7 @@ import { deviceClass } from './device.js';
 import { thumbInto, HAND_BODY } from '../view/thumbs.js';
 import { formOf } from '../data/cards.js';
 import { rosterOf } from '../data/roster.js';
+import { duelistOpen } from '../core/court.js';
 
 const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 const KIT_MAP = { ruins: 'open-desert' }, GAME_MAP = { 'open-desert': 'ruins' };       // the kit calls the first map by its name; every other id is the same
@@ -21,17 +22,17 @@ export function mountKit(env) {
   const save = env.save, meta = () => save.meta, host = document.getElementById('dsui'), body = document.body;
   // the game's own prices replace the kit's stand-ins; rows the game does not sell are taken off the shelves
   { const P = priceTable(), keep = new Set(Object.keys(P.sys)); const U = DSUI.unlocks;
-    for (let i = U.length - 1; i >= 0; i--) { const u = U[i]; if (u.sh < 0 && /^beat-/.test(u.id)) continue; if (keep.has(u.id)) u.cost = P.sys[u.id]; else U.splice(i, 1); }
+    for (let i = U.length - 1; i >= 0; i--) { const u = U[i]; if (/^(beat|god)-/.test(u.id)) continue; if (keep.has(u.id)) u.cost = P.sys[u.id]; else U.splice(i, 1); }
     DSUI.data.deck.forEach((u, i) => { if (P.deck[i]) u.costs = P.deck[i]; });
-    for (const u of U) if (u.need) u.need = u.need.filter(n => keep.has(n) || /^beat-/.test(n)); }
+    for (const u of U) if (u.need) u.need = u.need.filter(n => keep.has(n) || /^(beat|god)-/.test(n)); }
 
   // ---- pictures: the game's own renders, taken once and kept
   const cache = new Map(); let ui = null;
   const art = id => {
     id = String(id || ''); if (cache.has(id)) return cache.get(id) || BLANK;
     let url = null;
-    if (id.startsWith('d2-')) { const p = env.portraits && env.portraits[id.slice(3)]; url = p && p.tile || null; }
-    else if (!id.startsWith('board:') && !/^mouth/.test(id)) {
+    if (id.startsWith('d2-')) { const p = env.portraits && env.portraits[id.slice(3)]; url = p && p.tile || null; }       // the two skinned rigs have their own head-and-shoulders tile
+    if (!url && !id.startsWith('board:') && !/^mouth/.test(id)) {       // every other look is a baked model: drawn once from its file (d2-, sx-, cg- and the rest)
       const probe = { hidden: true, set src(u) { cache.set(id, u); if (ui) for (const im of ui.el.querySelectorAll('img[data-art="' + id + '"]')) im.src = u; } };
       try { thumbInto(probe, id); } catch (e) { /* no such model */ }
       if (cache.has(id)) return cache.get(id);
@@ -46,15 +47,15 @@ export function mountKit(env) {
 
   // ---- what the player may pick comes from the save
   const own = DSUI.own, DIFFS = DIFF_ORDER;
-  own.duelist = (s, d) => meta().duelists.includes(d.id);
+  own.duelist = (s, d) => duelistOpen(meta(), d.id);
   own.map = (s, i) => { const m = DSUI.data.maps[i]; return !!m && mapOpen(meta(), gameMapId(m.id)); };
   own.diff = (s, i) => diffUnlocked(meta(), gameMapId(s.map), DIFFS[i] || 'easy');
-  const known = own.known; own.known = (s, d) => meta().duelists.includes(d.id) || known(s, d);
+  const known = own.known; own.known = (s, d) => duelistOpen(meta(), d.id) || known(s, d);
 
   function fromSave() {
     const k = kitStateFromSave(save); Object.assign(S, { gold: k.gold, unl: k.unl, ranks: k.ranks, earned: [], bought: {}, fresh: S.fresh || {}, runGold: 0 }); Object.assign(S, DSUI.charges(S));
     S.opt = optFromSettings(save.settings, id => defaultFor(id, deviceClass()));
-    const d = env.sel(); S.duelist = S.dSelId = meta().duelists.includes(d.duelist) ? d.duelist : meta().duelists[0] || 'kael'; S.map = kitMapId(d.map); S.diff = Math.max(0, DIFFS.indexOf(d.difficulty)); if (!own.diff(S, S.diff)) S.diff = 0;
+    const d = env.sel(); S.duelist = S.dSelId = duelistOpen(meta(), d.duelist) ? d.duelist : meta().duelists[0] || 'kael'; S.map = kitMapId(d.map); S.diff = Math.max(0, DIFFS.indexOf(d.difficulty)); if (!own.diff(S, S.diff)) S.diff = 0;
     S.oaths = [];
     Object.assign(S, loreFromSave(meta(), id => { const m = MONSTERS[id] || FUSIONS[id], r = rosterOf(id); return [m && m.name, r && r.name]; }));       // Bestiary lore: line 1 on meeting, 2 after ten summons, 3 at level 10
   }
@@ -83,7 +84,7 @@ export function mountKit(env) {
   const setOn = v => { on = v; body.classList.toggle('kit-on', v); if (v) { try { ui.el.focus({ preventScroll: true }); } catch (e) { /* no focus */ } } };
   const showTitle = () => { fromSave(); env.leaveLegacy(); setOn(true); ui.show('title', { instant: !ui.cur, push: false }); return true; };
   const startRun = () => {       // the kit's Ride: begin the run the player picked
-    const duelist = meta().duelists.includes(S.duelist) ? S.duelist : meta().duelists[0], map = gameMapId(S.map), difficulty = DIFFS[S.diff] || 'easy';
+    const duelist = duelistOpen(meta(), S.duelist) ? S.duelist : meta().duelists[0], map = gameMapId(S.map), difficulty = DIFFS[S.diff] || 'easy';
     const oaths = (S.oaths || []).map(i => (typeof i === 'number' ? OATHS[i] : OATHS.find(o => o.id === i))).filter(o => o && oathOpen(meta(), o.id)).map(o => o.id);
     setOn(false); env.begin('run', { duelist, difficulty, oaths, map });
   };

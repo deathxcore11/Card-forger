@@ -1,4 +1,5 @@
 // Meta rules (pure, testable): Deck Box ranks to run modifiers, quest progress and rewards, mastery, map records, unlock sets, buying upgrades.
+import { courtMeta } from './court.js';
 import { summonMeta, applySummonRun } from './summonUnlocks.js';
 import { DECK_BOX, STARTER, OLD_STARTER } from '../data/meta.js';
 import { START_BOARDS } from '../data/boards.js';
@@ -29,7 +30,7 @@ export function deckMods(meta) {
 // what the sim receives. Cards the player switched off in the Card Library stay out of the offer pool.
 export function simMeta(meta) {
   const off = new Set(meta.libraryOff || []);
-  return { summons: summonMeta(meta).summons.slice(), roster: rosterSize(meta), systems: systemFlags(meta), mods: deckMods(meta), cards: meta.unlockedCards.filter(c => !off.has(c)), items: meta.unlockedItems.filter(c => !off.has(c)), deck: Object.assign({}, meta.deck), boons: (meta.unlockedBoons || STARTER.boons).slice(), pickups: (meta.unlockedPickups || STARTER.pickups).slice(), stagesOpen: meta.stagesOpen || 3 };
+  return { court: courtMeta(meta).summons.slice(), summons: summonMeta(meta).summons.slice(), roster: rosterSize(meta), systems: systemFlags(meta), mods: deckMods(meta), cards: meta.unlockedCards.filter(c => !off.has(c)), items: meta.unlockedItems.filter(c => !off.has(c)), deck: Object.assign({}, meta.deck), boons: (meta.unlockedBoons || STARTER.boons).slice(), pickups: (meta.unlockedPickups || STARTER.pickups).slice(), stagesOpen: meta.stagesOpen || 3 };
 }
 // switching a card off is refused when fewer than LIBRARY_MIN would stay on
 export function setCardEnabled(meta, id, on) {

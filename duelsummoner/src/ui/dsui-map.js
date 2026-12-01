@@ -3,6 +3,8 @@
 import { DECK_BOX } from '../data/meta.js';
 import { SYSTEMS, SYSTEM_BY_ID } from '../data/systems.js';
 import { hasSystem } from '../core/meta.js';
+import { courtMeta } from '../core/court.js';
+import { COURT_GODS } from '../data/court.js';
 
 export const UPGRADE_KEYS = Object.keys(DECK_BOX);       // the kit's twelve upgrades stand in the same order, so a rank is stored by position
 export const SYSTEM_IDS = SYSTEMS.map(s => s.id);
@@ -19,6 +21,7 @@ export function loreFromSave(meta, names) {
 export function kitStateFromSave(save) {
   const meta = save.meta, unl = {}, ranks = {};
   for (const id of SYSTEM_IDS) if (hasSystem(meta, id)) unl[id] = true;
+  const court = courtMeta(meta); for (const g of COURT_GODS) { if (court.beaten[g]) unl['beat-' + g] = true; if (court.bought[g]) unl['god-' + g] = true; }       // a god beaten, and its use bought, as the kit's rows
   UPGRADE_KEYS.forEach((k, i) => { const r = Math.min(5, (meta.deck && meta.deck[k]) || 0); if (r > 0) ranks[i] = r; });
   return { gold: Math.max(0, Math.floor(save.starChips || 0)), unl, ranks };
 }
@@ -36,6 +39,7 @@ export function applyKitToSave(save, S) {
     }
     if (!again) break;
   }
+  { const court = courtMeta(meta); for (const g of COURT_GODS) if (S.unl && S.unl['god-' + g] && court.beaten[g] && !court.bought[g]) { court.bought[g] = true; changed = true; } }       // only a beaten god can be bought; the gold is taken below
   if (!meta.deck) meta.deck = {};
   UPGRADE_KEYS.forEach((k, i) => { const r = Math.max(0, Math.min(5, Math.floor((S.ranks && S.ranks[i]) || 0))); if ((meta.deck[k] || 0) !== r) { meta.deck[k] = r; changed = true; } });
   const g = Math.max(0, Math.floor(+S.gold || 0)); if (Number.isFinite(g) && g !== save.starChips) { save.starChips = g; changed = true; }
