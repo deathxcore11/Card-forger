@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { Game } from '../src/sim/game.js';
 import { jumpToStage, FLOW2 } from '../src/sim/stages.js';
 const I = { f: 0, r: 0, yaw: 0, jump: false, dash: false, slide: false, use: false, hold: false };
-const mk = () => { const g = new Game(21, { mode: 'run', duelist: 'kael', offers: false, terrain: 'open', difficulty: 'easy', flow: 'v2' }); g.god = true; return g; };
+const mk = () => { const g = new Game(21, { mode: 'run', duelist: 'kael', offers: false, terrain: 'open', difficulty: 'easy', flow: 'v2', acts: 3 }); g.god = true; return g; };
 const run = (g, s) => { for (let k = 0; k < s * 60; k++) g.step(1 / 60, I); };
 const boss = g => g.sp.find(s => s.alive && s.role === 'gate');
 

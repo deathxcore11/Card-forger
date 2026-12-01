@@ -75,7 +75,7 @@ export const SCENES = [
   },
   {
     // the same transition on Easy and a Stage 3 gate fight on Hard: the scene name carries the difficulty
-    name: 'stage-transition-easy', seed: 33, duelist: 'kael', ticks: 2000, opts: { mode: 'run', difficulty: 'easy' },
+    name: 'stage-transition-easy', seed: 33, duelist: 'kael', ticks: 2000, opts: { mode: 'run', difficulty: 'easy', acts: 3 },       // acts: 3, since Easy alone is now one act with no transition (RUN-23): the scene keeps Easy's numbers over a Descent
     setup(g) { g.god = true; g.evState.fill(2); g.sc = 359.5; g.field.monsters[0].level = 6; },
     at: { 5: g => atGate(g), 400: g => { const b = g.sp.find(s => s.role === 'gate'); if (b) g.damageSpecial(b, 1e9, 0, 0, { noCrit: true, area: true }); } }
   },

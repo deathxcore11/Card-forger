@@ -10,7 +10,7 @@ import { killEnemy } from '../src/sim/combat.js';
 
 const idle = { f: 0, r: 0, yaw: 0, jump: false, dash: false, slide: false, use: false };
 const run = (g, s, cmd = idle) => { for (let t = 0; t < s && !g.over && !g.offer; t += 1 / 60) g.step(1 / 60, cmd); };
-const mk = (o) => { const g = new Game(3, Object.assign({ mode: 'run', duelist: 'kael', offers: false }, o || {})); g.spawnAcc = -1e9; g.golemT = 1e9; g.cardT = 1e9; g.evState.fill(2); return g; };
+const mk = (o) => { const g = new Game(3, Object.assign({ mode: 'run', duelist: 'kael', offers: false, acts: 3 }, o || {})); g.spawnAcc = -1e9; g.golemT = 1e9; g.cardT = 1e9; g.evState.fill(2); return g; };
 const SH = RUNSPEC.shades;
 
 test('the numbers live in data and match the design', () => {

@@ -180,10 +180,10 @@ test('unlock ladder: a save from before the ladder keeps everything it owned (ca
   const f = loadSave({ save: { load: () => null, write: () => true } }); assert.equal(f.meta.stagesOpen, 1);
 });
 
-test('unlock ladder: a run on a save that has only stage 1 open is one stage long; with the stages open it is three', () => {
+test('unlock ladder: the difficulty sets the acts whatever the old stage ladder of the save says; a fresh save is dealt its small pools', () => {
   const one = new Game(4711, { mode: 'run', duelist: 'kael', offers: false, terrain: 'open', difficulty: 'easy', meta: simMeta(defaultMeta()) }); assert.equal(one.stages.length, 1);
-  const m = defaultMeta(); m.stagesOpen = 3; const three = new Game(4711, { mode: 'run', duelist: 'kael', offers: false, terrain: 'open', difficulty: 'easy', meta: simMeta(m) }); assert.equal(three.stages.length, 3);
-  const none = new Game(4711, { mode: 'run', duelist: 'kael', offers: false, terrain: 'open', difficulty: 'easy' }); assert.equal(none.stages.length, 3);
+  const m = defaultMeta(); m.stagesOpen = 3; const still = new Game(4711, { mode: 'run', duelist: 'kael', offers: false, terrain: 'open', difficulty: 'easy', meta: simMeta(m) }); assert.equal(still.stages.length, 1);
+  const none = new Game(4711, { mode: 'run', duelist: 'kael', offers: false, terrain: 'open', difficulty: 'hard', meta: simMeta(defaultMeta()) }); assert.equal(none.stages.length, 3);
   assert.ok(one.unlockedBoons.size === 4 && one.unlockedPickups.size === 6 && one.unlockedCards.size === 12);
 });
 

@@ -2,7 +2,7 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 import { Game } from '../src/sim/game.js'; import { loadStageMap } from '../src/sim/stages.js'; import { heightAt } from '../src/sim/terrain.js';
 import { bakeTufts, tuftOk, SLOPE_NEAR, grassRadius } from '../src/gen/tufts.js';
 // Grass on foot (the device report: tufts floating on cliff faces): every tuft stands on flat open ground, its base is the ground height, and the pattern is the same every time.
-const mk = (seed, stage) => { const g = new Game(seed, { mode: 'run', duelist: 'kael', offers: false }); g.stage = stage; loadStageMap(g, stage); return g; };
+const mk = (seed, stage) => { const g = new Game(seed, { mode: 'run', duelist: 'kael', offers: false, acts: 3 }); g.stage = stage; loadStageMap(g, stage); return g; };
 test('tufts: base on the ground, no slope over the limit, never on a wall, never near a ledge, stable', () => {
   for (const [seed, stage] of [[1, 0], [2, 1], [3, 2]]) {
     const g = mk(seed, stage), a = bakeTufts(g.map, null, heightAt, 190), b = bakeTufts(g.map, null, heightAt, 190);

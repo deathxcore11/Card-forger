@@ -10,7 +10,7 @@ import { verifyReplay, nodeDeflate } from '../tools/verify.mjs';
 import { newBot, botRecord } from '../tools/bot.mjs';
 
 const idle = { mx: 0, mz: 0, yaw: 0, buttons: 0, menu: 0 };
-const mk = (oaths, mode = 'run') => new Game(4, { mode, oaths, offers: false, duelist: 'kael' });
+const mk = (oaths, mode = 'run') => new Game(4, { mode, oaths, offers: false, duelist: 'kael', acts: 3 });
 
 test('eight Oaths, each its own quest with a reward', () => {
   assert.equal(OATHS.length, 8); for (const o of OATHS) { assert.ok(QUESTS.some(q => q.id === 'oath-' + o.id && q.reward.chips > 0), o.id); }

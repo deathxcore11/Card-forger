@@ -80,7 +80,11 @@ export const STAGES = [
 // Quick Duel: one Stage 1 map on an 8:00 clock, the Stage 1 timeline, the Stone Arbiter as gate boss, no Overtime.
 export const QUICK = Object.assign({}, STAGES[0], { id: 'quick', name: 'Quick Duel', clock: 480, gateWake: 420, waves: { offset: 0, scale: 1 } });
 
-export const stagesFor = (mode, big) => (mode === 'quick' ? [QUICK] : big ? STAGES_BIG : STAGES);
+// Difficulty sets the acts of a run (Bible GAME-05, RUN-23): Easy is the morning, Medium adds the evening, Hard adds the night (and then the sky arena, sim/sky.js).
+// It holds in every run flow. acts (opts.acts) is a hook for tools and tests that need a set count of stages whatever the difficulty.
+export const ACTS = { easy: 1, medium: 2, hard: 3 };
+export const actsFor = difficulty => ACTS[difficulty] || ACTS.medium;
+export const stagesFor = (mode, big, difficulty, acts) => { if (mode === 'quick') return [QUICK]; const L = big ? STAGES_BIG : STAGES, n = acts > 0 ? acts : difficulty ? actsFor(difficulty) : L.length; return L.slice(0, Math.max(1, Math.min(L.length, n))); };
 
 
 

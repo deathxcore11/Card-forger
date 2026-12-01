@@ -28,7 +28,7 @@ const RIDE_METRICS = [
 ];
 const isRideItem = id => !!(ITEMS[id] && ITEMS[id].mods && (ITEMS[id].mods.duneAir || ITEMS[id].mods.canyonVert || ITEMS[id].mods.ruinGrind));
 const LEGEND = [
-  ['best.stagesCleared', 3, 'Beyond the Desert II', 'Clear all three stages in one run.'], ['best.hardStages', 1, 'Hard Door', 'Clear a stage on Hard.'], ['best.mediumFull', 1, 'Middle Road', 'Clear all three stages on Medium.'],
+  ['best.stagesCleared', 3, 'Beyond the Desert II', 'Clear all three stages in one run.'], ['best.hardStages', 1, 'Hard Door', 'Clear a stage on Hard.'], ['best.mediumFull', 1, 'Middle Road', 'Clear both acts on Medium.'],
   ['best.level', 40, 'Overflowing', 'Reach level 40 in one run.'], ['best.timeSurvived', 2000, 'The Long Dark', 'Survive 33 minutes in one run.'], ['total.doorsFound', 50, 'Doorkeeper', 'Find and wake 50 doors.'],
   ['total.bossKills', 25, 'Giant Slayer', 'Defeat 25 bosses.'], ['total.godFusions', 1, 'Beyond Fusion II', 'Make a God Fusion.'], ['best.hardStages', 3, 'Hard Road', 'Clear all three stages on Hard.'], ['mastery.any', 5, 'Master Duelist', 'Reach mastery rank 5 with any duelist.']
 ];

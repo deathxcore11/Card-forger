@@ -42,7 +42,7 @@ const core = [
   q('trapset', 'Spells', 'Set and Forget', 'Set Gust Ward or Pit of Seals in a run.', 'Plain', 'best.trapsSet', 1, { chips: 15 }),
   q('godfuse', 'Monsters', 'Beyond Fusion', 'Make a God Fusion.', 'Mythic', 'total.godFusions', 1, { chips: 400 }),
   q('duelist-vesh', 'Duelists', 'A Hollow Welcome', 'Clear a stage on Hard.', 'Gilded', 'best.hardStages', 1, { duelist: 'vesh' }),
-  q('duelist-oren', 'Duelists', 'Bound to Win', 'Clear all three stages on Medium.', 'Gilded', 'best.mediumFull', 1, { duelist: 'oren' }),
+  q('duelist-oren', 'Duelists', 'Bound to Win', 'Clear both acts on Medium.', 'Gilded', 'best.mediumFull', 1, { duelist: 'oren' }),
   q('duelist-mira', 'Duelists', 'Runes Aplenty', 'Use Kael to finish 3 runs.', 'Plain', 'key.dsdu:kael', 3, { duelist: 'mira' })
 ];
 // every Oath is its own quest: keep it once (finish a run with it sworn and every stage cleared)
