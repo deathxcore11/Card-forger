@@ -9,7 +9,8 @@
 //   top      ACTION when something answers it (open, talk, enter, buy; hold for gates and shrines), else grind
 //   L1 / R1  spin left / right; both at once: the special
 //   L2       revert and manual                 top or left  ACTION
-//   R2       boost (spends the charge)
+//   R2       boost (spends the charge) on the ground; in the air the revert, at a park lip the Transfer (the sim reads it: src/sim/ride.js)
+//   d-pad    steers and picks trick directions when the stick is at rest
 //   R3       the special
 //   left stick ride, right stick camera, Start pause, Select map (src/core/padnav.js). Triggers count from half pressure.
 export const DEAD = 0.18, TRIG = 0.5;
@@ -20,6 +21,7 @@ export function padToCommand(p, cmd, ctx) {
   const btn = i => { const b = p.buttons && p.buttons[i]; return !!b && (b.pressed || (b.value || 0) >= TRIG); };
   const lx = dead((p.axes && p.axes[0]) || 0), ly = dead((p.axes && p.axes[1]) || 0);
   if (lx || ly) { cmd.r = lx; cmd.f = -ly; }
+  else if (ctx.riding && ctx.layout !== 'onfoot') { const dx = (btn(BTN.RIGHT_D) ? 1 : 0) - (btn(BTN.LEFT_D) ? 1 : 0), dy = (btn(BTN.UP) ? 1 : 0) - (btn(BTN.DOWN) ? 1 : 0); if (dx || dy) { const k = dx && dy ? 0.7071 : 1; cmd.r = dx * k; cmd.f = dy * k; } }       /* on the card the d-pad steers and picks trick directions like the stick */
   const was = ctx.was || (ctx.was = {});
   if (ctx.riding && ctx.layout !== 'onfoot') {
     const top = btn(BTN.TOP), act = top && !!ctx.actionNear, l1 = btn(BTN.L1), r1 = btn(BTN.R1), both = l1 && r1;

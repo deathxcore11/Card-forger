@@ -34,10 +34,14 @@ export const FEEL = {
     wallMin: 10,          // m/s to ride a wall
     wallT: 1.2,           // s a wall ride lasts at most
     wallSink: 1.2,        // m/s the card slides down a wall while riding it
-    gravity: 28
+    gravity: 28,
+    crouchPush: 9,        // m/s2 added while crouched (the jump held)
+    crouchTo: 26          // m/s the crouch runs up to on the flat: the true top without a slope
   },
   trick: {
-    landTol: 30,          // degrees off straight that still lands
+    landTol: 60,          // degrees between the nose and the travel that still lands clean (the card snaps straight)
+    sloppyTol: 80,        // up to here a sloppy landing: a stumble, some speed and half the combo lost; past it, side on, a bail
+    sloppyKeep: 0.8,      // speed kept through a sloppy landing
     bailT: 0.6,           // s a bail lasts
     repeat: 0.75,         // each repeat of the same trick in one combo is worth this much of the last
     flip: 300, grab: 200, grabPerSecond: 420, spin180: 260, grind: 120, grindPerSecond: 160, manualPerSecond: 90, revert: 180, wallRide: 220,
@@ -64,7 +68,7 @@ export function applyFeel() {
   const F = FEEL.foot, R = FEEL.ride, T = FEEL.trick, P = CFG.player; Object.assign(LAUNCH, FEEL.launch);
   P.speed = F.top; P.groundAccel = 3 / F.accelT; P.groundStop = 3 / F.stopT; P.airAccel = P.groundAccel * F.air; P.coyote = F.coyote; P.jumpBuffer = F.buffer; P.jumpHeight = F.jumpH;
   P.hop = { win: F.hopWindow, gain: F.hopGain, cap: F.hopCap };       // (the tuning table K is frozen, so the hop chain reads these from the player settings)
-  Object.assign(RIDE, { pushTo: R.cruise, pushMax: R.push, top: R.top, crouchMax: R.crouchMax, popLo: R.ollieLo, popHi: R.ollieHi, snap: R.magnet, gravity: R.gravity, landTol: T.landTol * Math.PI / 180, bailT: T.bailT,
+  Object.assign(RIDE, { pushTo: R.cruise, pushMax: R.push, top: R.top, crouchMax: R.crouchMax, popLo: R.ollieLo, popHi: R.ollieHi, snap: R.magnet, gravity: R.gravity, landTol: T.landTol * Math.PI / 180, sloppyTol: T.sloppyTol * Math.PI / 180, sloppyKeep: T.sloppyKeep, crouchPush: R.crouchPush, crouchTo: R.crouchTo, bailT: T.bailT,
     turnLow: R.turnLow, turnHigh: R.turnHigh, headOn: R.headOn, deflectKeep: R.deflectKeep, wallMin: R.wallMin, wallT: R.wallT, wallSink: R.wallSink, repeat: T.repeat, specialMul: T.specialMul, meterPerPoint: T.meterPerPoint, bigAirT: T.bigAirT, knock: { points: FEEL.hit.trickKill, hop: 5.5 } });
   Object.assign(POINTS, { flip: T.flip, grab: T.grab, grabPerSecond: T.grabPerSecond, spin180: T.spin180, grind: T.grind, grindPerSecond: T.grindPerSecond, manualPerSecond: T.manualPerSecond, revert: T.revert, wallRide: T.wallRide });
 }
