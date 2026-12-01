@@ -31,9 +31,10 @@ export class Input {
     const f = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0), r = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0);
     return {
       f: t && t.f ? t.f : f, r: t && t.r ? t.r : r,                                // touch stick is analogue; keys are -1, 0, 1
-      yaw: this.yaw, jump: !!k.Space || !!(t && t.jump), dash: !!(k.ShiftLeft || k.ShiftRight) || !!(t && t.dash),
+      yaw: this.yaw, jump: !!k.Space || !!(t && t.jump), dash: !!(k.ShiftLeft || k.ShiftRight) || !!(t && (t.dash || t.boost)),       // the touch Boost button is the dash with the boost mark (kb), the sim's own boost input
+      
       slide: !!((!window.__dsRiding && (k.ControlLeft || k.ControlRight)) || k.KeyC) || !!(t && t.slide), use, hold: !!k.KeyE || !!(t && t.use),       // on the card Ctrl is the manual button, not slide
-      flip: !!k.KeyJ || !!this.mouseL || !!(t && t.flip), grab: !!k.KeyK || !!this.mouseR || !!(t && t.grab), grind: !!k.KeyL || !!k.KeyF || !!(t && t.grind), spin: (k.KeyE ? 1 : 0) - (k.KeyQ ? 1 : 0), revert: !!(k.ControlLeft || k.ControlRight) || !!(t && t.revert), special: !!k.KeyX || !!(t && t.special),       // controls v2: left click or J flip, right click or K grab, F or L grind, Ctrl held manual and revert, X (or the touch button) the special kb: !(t && (t.f || t.r || t.jump || t.dash || t.slide || t.use))       // the feel pass keys
+      flip: !!k.KeyJ || !!this.mouseL || !!(t && t.flip), grab: !!k.KeyK || !!this.mouseR || !!(t && t.grab), grind: !!k.KeyL || !!k.KeyF || !!(t && t.grind), spin: ((k.KeyE ? 1 : 0) - (k.KeyQ ? 1 : 0)) || (t && t.spin) || 0, kb: !!(t && t.boost), revert: !!(k.ControlLeft || k.ControlRight) || !!(t && t.revert), special: !!k.KeyX || !!(t && t.special),       // controls v2: left click or J flip, right click or K grab, F or L grind, Ctrl held manual and revert, X (or the touch button) the special kb: !(t && (t.f || t.r || t.jump || t.dash || t.slide || t.use))       // the feel pass keys
     };
   }
 }
