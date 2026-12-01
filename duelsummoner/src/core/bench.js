@@ -7,7 +7,10 @@
 //   setup=DS1.<base64url json>   one word that carries all of it; the separate words win over its fields
 //   profile=test (default)    a fresh save with everything open, kept in memory only: the real save is never read or written
 //   profile=player            the real save, as the app plays it; the words above change this visit only and are never written to it
+//   test=custom               a park from the level editor: the page waits for { type: 'ds-park', park, opts } by postMessage from its parent frame and answers
+//                             { type: 'ds-park-ok' | 'ds-park-error', faults }; it says { type: 'ds-park-ready' } once it listens. Only window.parent (from its own origin when known) may send. Holding Select + RT (or the ` key) sends { type: 'ds-park-exit', cam, rider }.
 // window.__dsBench drives the same things from a script (list() and state() say what can be asked for and what is there).
+// loadPark(rec, { sandbox, start, mechanics }) and exitPark() are the same from a script (format: builder-notes/park-format-1201.md, src/sim/parkformat.js).
 // The pure part (parseSetup, cleanSetup, encodeSetup, decodeSetup) has no page and no game in it; test/bench.test.js reads it in node.
 // Nothing here changes a feel number: slow= scales the real time handed to the fixed step, god= is the sim's own flag.
 import { DEV, PLAYER_BUILD, devParam, exposeDev } from './devgate.js';
@@ -33,6 +36,10 @@ import { reachable } from '../sim/stream.js';
 import { makeRide } from '../sim/ride.js';
 import { spawnEnemy } from '../sim/enemies.js';
 import { spawnSpecial } from '../sim/specials.js';
+import { loadParkInto, ensureCustom, CUSTOM_ID, riderInPark, customPlace, inCustom } from '../sim/parkload.js';
+import { parkOps, parkModels, parkStyle, validatePark, MARK_KINDS, FORMAT_V } from '../sim/parkformat.js';
+import { testDrop } from '../sim/testdrop.js';
+import { toLocal } from '../gen/world/places.js';
 import { jumpToStage } from '../sim/stages.js';
 const X = { monsterMax, recompute, anyFusion, addItem, addBlessing, rollSummon, placeSpec, dropPoint, streamTo, heightAt, reachable, makeRide, spawnEnemy, spawnSpecial, jumpToStage };
 
@@ -142,7 +149,21 @@ export function unlockAllMeta(meta) {
 
 // ---------- the page side ----------
 // What the address asked for, read once. Null in a player build and when no bench word is there.
-const ASK = !PLAYER_BUILD && benchAsked(devParam) ? parseSetup(devParam) : null;
+const CUSTOM = !PLAYER_BUILD && devParam('test') === CUSTOM_ID;       // test=custom: a park sent by the Level builder (implies go=1)
+const ASK = !PLAYER_BUILD && (benchAsked(devParam) || CUSTOM) ? parseSetup(devParam) : null;
+if (ASK && CUSTOM) { ASK.go = true; ensureCustom(); }
+// the park messages that come before the game is up wait here (the level editor may send as soon as the frame loads)
+const PARK_Q = []; let parkMsg = null;
+// only the frame that holds the game (the level editor) may load a park: the message must come from window.parent, and from the parent's own origin when the page can tell it
+const parentWin = () => (typeof window !== 'undefined' && window.parent && window.parent !== window ? window.parent : null);
+function parentOrigin() {
+  try { const ao = typeof location !== 'undefined' && location.ancestorOrigins; if (ao && ao.length && ao[0] && ao[0] !== 'null') return ao[0]; } catch (e) { /* none */ }
+  try { if (typeof document !== 'undefined' && document.referrer) { const o = new URL(document.referrer).origin; if (o && o !== 'null') return o; } } catch (e) { /* none */ }
+  return null;       // (a file page or no referrer: only the window check applies)
+}
+const PARENT_ORIGIN = typeof window !== 'undefined' ? parentOrigin() : null;
+export const parkMsgOk = (e, par, origin) => !!(e && par && e.source === par && (!origin || e.origin === origin));
+if (CUSTOM && typeof window !== 'undefined') window.addEventListener('message', e => { const d = e && e.data; if (!d || d.type !== 'ds-park') return; if (!parkMsgOk(e, parentWin(), PARENT_ORIGIN)) { console.warn('bench: a ds-park message from a window that is not this page\'s parent was refused'); return; } if (parkMsg) parkMsg(e); else PARK_Q.push(e); });
 export const benchProfile = () => (ASK ? (ASK.profile === 'player' ? 'player' : 'test') : null);
 if (ASK && typeof document !== 'undefined') {       // a bench visit: in play the old menu screens are never drawn, whatever class they were left with (the kit's own screens are held by the bridge, src/ui/dsui-bridge.js)
   const st = document.createElement('style'); st.textContent = 'html.ds-bench body[data-mode="play"] #startScreen, html.ds-bench body[data-mode="play"] #menuScreen, html.ds-bench body[data-mode="play"] #metaScreen { display: none !important; }';
@@ -221,8 +242,9 @@ export function bootBench(env) {
   }
   { const r0 = g.reset.bind(g); g.reset = (...a) => { if (!armed) return r0(...a); if (S.diff) g.opts.difficulty = S.diff; if (S.seed !== undefined) a[0] = S.seed; r0(...a); try { applyBuild(); } catch (e) { console.warn('bench: the build could not be applied', e); } }; }
   const firstFree = () => (env.menus && env.menus.sel && profile === 'player' ? env.menus.sel.duelist : STARTER.duelists[0]);
+  let startAt = 0;
   function start() {
-    armed = true; const sel = Object.assign({}, (env.menus && env.menus.sel) || {}, { oaths: [], resumed: true });
+    armed = true; startAt = Date.now(); const sel = Object.assign({}, (env.menus && env.menus.sel) || {}, { oaths: [], resumed: true });
     sel.duelist = S.rider || firstFree(); if (env.riderOk && !env.riderOk(sel.duelist)) { warn('bench: the rider "' + sel.duelist + '" has no body in this build, ' + STARTER.duelists[0] + ' rides'); sel.duelist = STARTER.duelists[0]; }
     { const M = (env.maps || MAPS).find(m => m.theme === (S.map || 'desert')); sel.map = M ? M.id : MAPS[0].id; }
     sel.difficulty = S.diff || (profile === 'player' && env.save.settings.difficulty) || 'easy';
@@ -241,13 +263,65 @@ export function bootBench(env) {
       rider: g.duelist, board: typeof window !== 'undefined' ? window.__dsBoardId : null, difficulty: g.difficulty, time: TIMES[Math.min(2, g.stage || 0)],
       hand: f.monsters.filter(Boolean).map(m => ({ id: m.id, name: (D(m.id) || {}).name || m.id, level: m.level, fused: !!FUSIONS[m.id], from: FUSIONS[m.id] ? FUSIONS[m.id].from : undefined })), zones: f.monsters.length,
       items: g.items.slice(), boons: g.blessings.slice(), spells: f.spells.filter(Boolean).map(s => ({ id: s.id, level: s.level })), gold: g.coins, hp: g.p.hp, maxHp: g.p.maxHp,
-      clock: { t: +g.t.toFixed(2), stage: g.stage || 0, stageClock: +(g.sc || 0).toFixed(2), frozen: rules.clockFreeze }, enemies: en, enemyCount: total, bosses: g.sp.filter(s => s.alive).map(s => s.id || s.kind), rules: Object.assign({}, rules), seed: g.seed, setup: S }; };
+      clock: { t: +g.t.toFixed(2), stage: g.stage || 0, stageClock: +(g.sc || 0).toFixed(2), frozen: rules.clockFreeze }, enemies: en, enemyCount: total, bosses: g.sp.filter(s => s.alive).map(s => s.id || s.kind), rules: Object.assign({}, rules), seed: g.seed, setup: S, park: parkState() }; };
   const list = () => { const boards = []; if (env.boardsOf) for (const id of T.riders) if (!env.riderOk || env.riderOk(id)) for (const b of env.boardsOf(id) || []) boards.push(b.id);
-    return { places: T.places.slice(), testPlaces: T.testPlaces.slice(), maps: T.maps.slice(), riders: T.riders.filter(id => !env.riderOk || env.riderOk(id)), boards, cardBacks: T.boards.slice(), summons: T.summons.slice(), fusions: T.fusions.concat(Object.keys(FUSIONS).filter(id => !T.fusions.includes(id))), items: T.items.slice(), boons: T.boons.slice(), spells: T.spells.slice(), enemies: T.enemies.slice(), bosses: T.bosses.slice(), arena: [], mega: [], times: T.times.slice(), diffs: T.diffs.slice() }; };
+    return { places: T.places.slice(), testPlaces: T.testPlaces.slice(), maps: T.maps.slice(), riders: T.riders.filter(id => !env.riderOk || env.riderOk(id)), boards, cardBacks: T.boards.slice(), summons: T.summons.slice(), fusions: T.fusions.concat(Object.keys(FUSIONS).filter(id => !T.fusions.includes(id))), items: T.items.slice(), boons: T.boons.slice(), spells: T.spells.slice(), enemies: T.enemies.slice(), bosses: T.bosses.slice(), arena: [], mega: [], times: T.times.slice(), diffs: T.diffs.slice(),
+      parkFormat: FORMAT_V, parkOps: parkOps(), parkModels: parkModels(), parkStyle: parkStyle('desert'), parkMarks: MARK_KINDS.slice() }; };
+
+  // ---- a park from the Level builder (src/sim/parkload.js): loaded into this run, ridden, and back to the editor ----
+  let park = null, parkChain = Promise.resolve(), exitArm = true, keyHeld = 0, selT = -1, selRT = false;
+  const wait = (ok, ms) => new Promise(res => { const t0 = Date.now(), f = () => (ok() ? res(true) : Date.now() - t0 > ms ? res(false) : setTimeout(f, 50)); f(); });
+  const parent = () => (typeof window !== 'undefined' && window.parent && window.parent !== window ? window.parent : null);
+  const tell = (msg, to, origin) => { const t = to || parent(); if (!t) return; const o = origin && origin !== 'null' ? origin : PARENT_ORIGIN || '*'; try { t.postMessage(msg, o); } catch (e) { warn('bench: the park message could not be sent: ' + (e && e.message)); } };
+  async function loadParkNow(rec, o) {
+    o = Object.assign({ sandbox: true, mechanics: false }, o || {});
+    if (typeof rec === 'string') { try { rec = JSON.parse(rec); } catch (e) { return { ok: false, faults: [{ level: 'error', code: 'record', text: 'the park is not JSON: ' + e.message }] }; } }
+    const pre = validatePark(rec); if (pre.some(f => f.level === 'error')) return { ok: false, faults: pre };
+    if (env.propLooks && rec.props && rec.props.length) { const ids = [...new Set(rec.props.map(p => p && p.id).filter(Boolean))]; try { await Promise.race([env.propLooks(ids), new Promise(r => setTimeout(r, 6000))]); } catch (e) { warn('bench: the props\' models could not be loaded: ' + (e && e.message)); } }
+    if (env.mode() !== 'play' && env.mode() !== 'pause') { g.opts.test = Object.assign({}, g.opts.test || {}, { id: CUSTOM_ID, husks: 0, sandbox: o.sandbox !== false }); ensureCustom(); if (!armed || (env.mode() === 'start' && Date.now() - startAt > 4000)) start(); if (!(await wait(() => env.mode() === 'play', 30000))) return { ok: false, faults: pre.concat([{ level: 'error', code: 'record', text: 'the run did not start' }]) }; }
+    const r = loadParkInto(g, rec, o); if (!r.ok) return { ok: false, faults: r.faults };
+    setRule({ specialInf: o.sandbox !== false ? true : !!(S && S.rules && S.rules.specialInf) });       // sandbox: endless Special; otherwise the build's own rule (a sandbox load before does not stick)
+    if (env.mode() === 'pause' && env.resume) env.resume();       // back from the editor (the exit hold let the pointer go, which pauses): the new park rides at once
+    if (r.drop && env.input) { env.input.yaw = r.drop.yaw; env.input.pitch = 0; if (env.chase) env.chase.reset(); }
+    if (typeof document !== 'undefined') { document.body.classList.add('ride-only'); document.documentElement.classList.remove('ds-drop'); }
+    park = { id: rec.id || null, name: rec.name || null, map: rec.map || null, A: rec.A, B: rec.B, sandbox: o.sandbox !== false, mechanics: !!o.mechanics, start: r.start, faults: r.faults, at: Date.now(), builds: (park ? park.builds : 0) + 1 };
+    return { ok: true, faults: r.faults, start: r.start };
+  }
+  const loadPark = (rec, o) => (parkChain = parkChain.then(() => loadParkNow(rec, o)).catch(e => ({ ok: false, faults: [{ level: 'error', code: 'crash', text: String(e && e.stack || e).slice(0, 400) }] })));
+  // where the camera and the rider are, in the park's frame (metres, u east, v north, y over the park's ground; face in degrees counter-clockwise from +u, fov in degrees)
+  function exitInfo() {
+    const P = customPlace(g), c = env.camera; let cam = null;
+    if (P && c && c.position && c.matrixWorld) { c.updateMatrixWorld && c.updateMatrixWorld(); const e = c.matrixWorld.elements, fx = -e[8], fy = -e[9], fz = -e[10], at = (x, y, z) => { const [u, v] = toLocal(P, x, z); return { u: +u.toFixed(2), v: +v.toFixed(2), y: +(y - P.hc).toFixed(2) }; };
+      cam = { pos: at(c.position.x, c.position.y, c.position.z), target: at(c.position.x + fx * 20, c.position.y + fy * 20, c.position.z + fz * 20), fov: +(c.fov || 0).toFixed(1) }; }
+    return { type: 'ds-park-exit', id: park ? park.id : null, cam, rider: riderInPark(g) };
+  }
+  const exitPark = () => { const m = exitInfo(); tell(m); try { if (typeof document !== 'undefined' && document.exitPointerLock) document.exitPointerLock(); } catch (e) { /* no lock */ } return m; };
+  // the way back: Select + RT held (or the ` key) for 0.6 s; a Select tap alone puts the rider back at the start
+  const HOLD = 0.6;
+  function parkPadTick(now) {
+    if (typeof navigator !== 'undefined' && navigator.getGamepads && inCustom(g) && env.mode() === 'play') {
+      let pad = null; for (const q of navigator.getGamepads() || []) if (q && q.connected !== false && q.buttons && q.buttons.length > 8) { pad = q; break; }
+      const sel = !!(pad && pad.buttons[8] && pad.buttons[8].pressed), rt = !!(pad && pad.buttons[7] && (pad.buttons[7].pressed || pad.buttons[7].value > 0.5));
+      if (sel && selT < 0) { selT = now; selRT = false; } if (sel && rt) selRT = true;
+      if (!sel && selT >= 0) { if (!selRT && now - selT < 0.5) { const d = testDrop(g); if (d && env.input) { env.input.yaw = d.yaw; env.input.pitch = 0; if (env.chase) env.chase.reset(); } } selT = -1; }
+      if (sel && rt) { if (!(parkPadTick.t0 >= 0)) parkPadTick.t0 = now; } else parkPadTick.t0 = -1; const held = parkPadTick.t0 >= 0 ? now - parkPadTick.t0 : 0;       // real time held (a slow frame still counts)
+      const keyed = keyHeld > 0 && now - keyHeld >= HOLD;
+      if ((held >= HOLD || keyed) && exitArm) { exitArm = false; exitPark(); } else if (!(sel && rt) && !keyHeld) exitArm = true;
+    } else parkPadTick.t0 = -1;
+  }
+  if (typeof window !== 'undefined' && typeof requestAnimationFrame === 'function') {
+    const loop = t => { try { parkPadTick(t / 1000); } catch (e) { /* the pad went away */ } requestAnimationFrame(loop); }; requestAnimationFrame(loop);
+    window.addEventListener('keydown', e => { if (e.code === 'Backquote' && inCustom(g)) { e.preventDefault(); if (!e.repeat && !keyHeld) keyHeld = performance.now() / 1000; } });
+    window.addEventListener('keyup', e => { if (e.code === 'Backquote') { keyHeld = 0; exitArm = true; } });
+    parkMsg = e => { const d = e.data || {}; loadPark(d.park, d.opts).then(r => tell({ type: r.ok ? 'ds-park-ok' : 'ds-park-error', id: d.park && d.park.id, faults: r.faults || [], start: r.start || null }, parent(), e.origin)); };       // (the listener let only the parent through)
+    for (const e of PARK_Q.splice(0)) parkMsg(e);
+    if (CUSTOM) tell({ type: 'ds-park-ready', format: FORMAT_V });
+  }
+  const parkState = () => { const P = customPlace(g); if (!P || !inCustom(g)) return null; return Object.assign({}, park || {}, { place: CUSTOM_ID, marks: P.marks || [], props: (P.props || []).length, rider: riderInPark(g) }); };
 
   // ---- the save ----
   const persist = () => env.writeSave(env.host, env.save);
-  const api = { loadBuild, spawn, giveSummon, fuse, setHand, giveItem, giveBoon, giveSpell, setRule, goPlace, reset: () => start(), list, state,
+  const api = { loadBuild, spawn, giveSummon, fuse, setHand, giveItem, giveBoon, giveSpell, setRule, goPlace, reset: () => start(), list, state, loadPark, exitPark, validatePark,
     encode: s => encodeSetup(s || S), decode: decodeSetup, setup: () => S,
     save: () => env.save,
     unlockAll() { unlockAllMeta(env.save.meta); g.opts.meta = env.simMeta ? env.simMeta(env.save.meta) : g.opts.meta; persist(); if (env.afterSave) env.afterSave(); return { profile, written: profile === 'player' && state().saveBacked }; },       // under profile=test the store is memory, so nothing real is written

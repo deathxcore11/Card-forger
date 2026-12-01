@@ -191,8 +191,10 @@ await loadFusionBodies();       // the lab's fused-body engine in the block runt
 let bodyT = 0; const bodyAsked = new Set();
 // the map this page was started on: ?map=<theme> in the address, else #<theme> (the map pick screen restarts the page on another map this way), else the desert
 const TRICKTEST = parseTrickTest(DQ, ''); if (TRICKTEST.trick) TRICKTEST.line = mountTrickLine(document, TRICKTEST.trick, typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches);       // ?trick=<id>, ?special=inf (src/view/tricktest.js): from the address only
+let placeKitIds_ = [];       // the models skate places are dressed with now (a park loaded by the bench adds its props' models)
 const TEST = parseTestDrop(DQ, '');       // the test drop (?test=<place id>, #test=<place id>): the hand-built desert with the rider at that place's first gate (src/sim/testdrop.js)
-if (TEST && TEST.id === 'test-park') { document.body.classList.add('ride-only');       // the test park is for the ride alone: no summon card, no zones, no coins or defeated count on its HUD (nothing in it can be summoned, bought or fought)
+if (TEST && (TEST.id === 'test-park' || TEST.id === 'custom')) { document.body.classList.add('ride-only');       // (custom: a park from the Level builder, src/core/bench.js loadPark)
+        // the test park is for the ride alone: no summon card, no zones, no coins or defeated count on its HUD (nothing in it can be summoned, bought or fought)
   const css = '[data-part="hand"],[data-part="items"],[data-part="spells"],.kcoins,div:has(> [data-t="runGold"]),div:has(> [data-t="kills"]){display:none !important}';       // the HUD is a sealed mount (a shadow root): the rule goes inside it, and is put back after a remount empties the root
   const put = () => { const h = document.getElementById('dsui'), sr = h && h.shadowRoot; if (sr && !sr.querySelector('style[data-ride-only]')) { const st = document.createElement('style'); st.setAttribute('data-ride-only', ''); st.textContent = css; sr.appendChild(st); } };
   put(); setInterval(put, 500); }
@@ -203,7 +205,7 @@ let ENEMY_PRE = '';       // the map's model prefix when it has its own enemy bo
   const GYM = !TEST && /[?&]gym=1/.test(DQ) && TH.id === 'desert';
   const PKIT = placeKitIds(TH.id);       // the models the map's skate parks stand in them (src/data/parks): palms, columns, walls, stone cards, statues
   await loadMapModels([...PKIT, ...TH.dressing.kit, ...TH.far, ...(TH.farRange ? [TH.farRange] : []), ...TH.setpieces, ...en, ...park, ...(GYM ? GYM_KIT : [])]); const pg = k => (BLOCKS_M[k] ? blockMergedM(BLOCKS_M[k]) : null);
-  setParkKit({ quarter: pg(park[0]), kicker: pg(park[1]), ledge: pg(park[2]), rail: pg(park[3]) }); setPlaceKit(PKIT.filter(k => BLOCKS_M[k]).map(k => ({ id: k, geo: blockMergedM(BLOCKS_M[k]) }))); setDressKit(TH.dressing.kit.filter(k => BLOCKS_M[k]).map(k => ({ id: k, geo: blockMergedM(BLOCKS_M[k]) })), (GYM ? GYM_KIT : [TH.central, ...TH.setpieces.filter(k => k !== TH.central)]).map(k => (BLOCKS_M[k] ? { id: k, geo: blockMergedM(BLOCKS_M[k]) } : null)));
+  setParkKit({ quarter: pg(park[0]), kicker: pg(park[1]), ledge: pg(park[2]), rail: pg(park[3]) }); placeKitIds_ = PKIT.slice(); setPlaceKit(PKIT.filter(k => BLOCKS_M[k]).map(k => ({ id: k, geo: blockMergedM(BLOCKS_M[k]) }))); setDressKit(TH.dressing.kit.filter(k => BLOCKS_M[k]).map(k => ({ id: k, geo: blockMergedM(BLOCKS_M[k]) })), (GYM ? GYM_KIT : [TH.central, ...TH.setpieces.filter(k => k !== TH.central)]).map(k => (BLOCKS_M[k] ? { id: k, geo: blockMergedM(BLOCKS_M[k]) } : null)));
   if (TH.id !== 'desert') setDressPalette(TH.ground); if (pre) { setEnemyModels(pre, k => !!BLOCKS_M[k]); ENEMY_PRE = pre; } } }       // a map's own kits (structures, far silhouettes, dressing, park pieces, enemies) from the baked models, before the first chunk is built; the desert is the default map
 assets.puff = await loadPuffTexture('assets/models/puff.png.b64');                // falls back to a drawn puff if the file is missing
 
@@ -284,7 +286,7 @@ const rideFx = new RideFx(scene, fx, window.THREE);       // the ride's feedback
 const juice = new Juice(scene, (x, z) => heightAt(x, z), n => fx.shake(n)); juice.cam = camera;
 const groundLife = new GroundLife(scene); const skyLife = new SkyLife(scene);       // small life on the ground of the open world: tufts, stones, flowers, shards (view only)
 const actors = new Actors(scene, assets, fx); actors.ownCtx = { camera, renderer };
-// the approved boards (Bible DUEL-10, DUEL-21, DUEL-22): the rider stands on the character's own board in place of the ride card once the board
+// the approved boards (level editor DUEL-10, DUEL-21, DUEL-22): the rider stands on the character's own board in place of the ride card once the board
 // engine has loaded (src/view/boards.js); ?board=3 (k) or ?board=kael-10 (id) picks one to look at, else the character's Common starter (no board picker yet)
 { const q = devParam('board'); window.__dsBoardId = q ? (/^\d+$/.test(q) ? +q : q) : null; }
 loadBoards().then(ok => { if (ok) shadeBoards(scene); });
@@ -465,6 +467,7 @@ function systemBack(viaHistory) {
 window.addEventListener('popstate', () => { systemBack(true); });
 installBridge(() => systemBack(false));       /* inside the app the system Back comes as window.DS_BACK() instead (src/core/appbridge.js) */
 function padPress(n) {
+  if (MODE === 'play' && n === 'select' && game.opts.test && game.opts.test.id === 'custom') return;       // a park from the Level builder: Select + RT goes back to the editor, a Select tap alone resets (src/core/bench.js reads the pad)
   if (TEST && MODE === 'play' && n === 'select') { testReset(); return; }       // a test drop: Select (View) puts the rider back at the drop point
   if (kit && kit.on && inAppPad()) { kit.press(n); return; }       // inside the app the kit cannot read the pad itself; in a browser it does
   if (MODE === 'offer' && kit && kit.on) return;       // the kit reads the pad itself in a browser
@@ -1060,7 +1063,7 @@ const DS_HOOKS = {
   perfRead: () => ({ frames: perf.frames, ms: performance.now() - perf.t0, worstFrameMs: perf.worst }),
   renderRead: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles })       // test hook: draw calls and triangles of the last frame (all passes)
 };
-bootBench({ game, host, save, begin, menus, maps: MAPS_ALL, input, chase, mode: () => MODE, kit: () => kit, trick: TRICKTEST, writeSave, simMeta, fresh: freshSave, boardsOf, riderOk: id => !!(BLOCKS_M[id] || actors.rigs[id]), afterSave: () => { applySettings(); if (kit && MODE === 'start') kit.showTitle(); } });       // the straight drop and window.__dsBench (dev only)
+bootBench({ game, host, save, begin, menus, maps: MAPS_ALL, input, chase, camera, mode: () => MODE, resume: () => { if (MODE === 'pause') $('resumeBtn').click(); }, propLooks: async ids => { const want = ids.filter(id => !BLOCKS_M[id]); if (want.length) await loadMapModels(want); for (const id of ids) if (!placeKitIds_.includes(id)) placeKitIds_.push(id); setPlaceKit(placeKitIds_.filter(k => BLOCKS_M[k]).map(k => ({ id: k, geo: blockMergedM(BLOCKS_M[k]) }))); return ids.filter(id => !!BLOCKS_M[id]); }, kit: () => kit, trick: TRICKTEST, writeSave, simMeta, fresh: freshSave, boardsOf, riderOk: id => !!(BLOCKS_M[id] || actors.rigs[id]), afterSave: () => { applySettings(); if (kit && MODE === 'start') kit.showTitle(); } });       // the straight drop and window.__dsBench (dev only)
 exposeDev('__ds', DS_HOOKS);       // the test hooks: never on the page in a player build (src/core/devgate.js)
 window.DSPanelLink = { game, toggleMap: v => toggleMap(v) };       // what the second screen's panel reads (src/view/thorpanel.js): the running game and the map toggle, nothing else
 if (/[?&]fxlab\b/.test(DQ)) import('./view/fxlab.js').then(m => m.startLab(DS_HOOKS));

@@ -11,9 +11,10 @@ import { sstep, cosA, sinA } from '../open/terrain.js';
 
 export const LIP_C = 0.4694716, LIP_S = 0.8829476;       // cos and sin of 62 degrees: every transition (a pool wall, the channel, a quarter) is one arc from its floor up to a 62 degree lip, as the bowls were
 const TAU = 6.283185307179586, R4 = [[1, 0], [0, 1], [-1, 0], [0, -1]];
-const T_FLAT = 1, T_DISC = 2, T_STAIRS = 3, T_BANK = 4, T_QUARTER = 5, T_POOL = 6, T_CHAN = 7, T_LEDGE = 8, T_WALL = 9, T_RING = 10, T_DRIFT = 11, T_KIT = 12, T_MOUND = 13;
+const T_FLAT = 1, T_DISC = 2, T_STAIRS = 3, T_BANK = 4, T_QUARTER = 5, T_POOL = 6, T_CHAN = 7, T_LEDGE = 8, T_WALL = 9, T_RING = 10, T_DRIFT = 11, T_KIT = 12, T_MOUND = 13, T_GROUND = 14;
 export const Z_DECK = 0, Z_LIP = 1, Z_WALL = 2, Z_FLOOR = 3, MODE_BASE = 0, MODE_SIM = 1, MODE_VIEW = 2;
 export const KINDS = ['deck', 'lip', 'wall', 'floor'];
+export const PART_T = { flat: T_FLAT, disc: T_DISC, stairs: T_STAIRS, bank: T_BANK, quarter: T_QUARTER, pool: T_POOL, chan: T_CHAN, ledge: T_LEDGE, wall: T_WALL, ring: T_RING, drift: T_DRIFT, kit: T_KIT, mound: T_MOUND, ground: T_GROUND };       // the kind number of each part (the park checker, src/sim/parkformat.js)
 // what a column of a place is made of (the view paints each by the map's palette)
 export const MAT = { pave: 1, pave2: 2, step: 3, stone: 4, ledge: 5, pool: 6, chan: 7, sand: 8, soil: 9, terr: 10 };
 // the places each map builds (owner's plan doc): the desert's three first
@@ -32,6 +33,8 @@ function kitOf() {
   const K = {
     parts, mesh, rails, solids, lines,
     flat: (u0, v0, u1, v1, y, mat) => R(T_FLAT, u0, v0, u1, v1, { y, mat: mat || MAT.pave }),
+    // a height grid laid as the floor (a park's ground: { step, nu, nv, h } from its south-west corner u0, v0, h row-major), y added; bilinear between its points, 0 past its last row
+    ground: (u0, v0, step, nu, nv, h, y, mat) => R(T_GROUND, u0, v0, u0 + (nu - 1) * step, v0 + (nv - 1) * step, { gu: u0, gv: v0, step, nu, nv, h, y: y || 0, mat: mat || MAT.sand }),
     disc: (cu, cv, r, y, mat) => R(T_DISC, cu - r, cv - r, cu + r, cv + r, { cu, cv, r2: r * r, y, mat: mat || MAT.pave }),
     // stairs: ax 0 runs along u, 1 along v; dir +1 climbs toward +ax. n steps from y0 to y1 (each riser a whole number of 6 cm blocks)
     stairs: (u0, v0, u1, v1, ax, dir, y0, y1, n) => R(T_STAIRS, u0, v0, u1, v1, { ax, dir, y0, y1, n, rise: (y1 - y0) / n, mat: MAT.step }),
@@ -54,9 +57,9 @@ function kitOf() {
     // a mound: a level top (u0..v1) H over y0 with a sloped skirt on each side, runs [west, east, south, north] in metres (0: a sheer face); the skirts meet in hips, so a start deck with its roll-in and
     // side banks, a pyramid or a funbox is one piece with no inside corner to be caught in. It only ever raises the ground. o.ease as a bank's (default 1: foot and crest both rounded)
     mound: (u0, v0, u1, v1, y0, H, runs, o) => R(T_MOUND, u0 - runs[0], v0 - runs[2], u1 + runs[1], v1 + runs[3], Object.assign({ cu0: u0, cv0: v0, cu1: u1, cv1: v1, y0, H, runs, ease: 1, mat: MAT.stone, matTop: MAT.pave2 }, o)),
-    kit: (id, sh, cu, cv, kr, y) => { const [kc, ks] = R4[kr & 3], u0 = cu + Math.min(...[[sh.x0, sh.z0], [sh.x0 + sh.w, sh.z0], [sh.x0, sh.z0 + sh.d], [sh.x0 + sh.w, sh.z0 + sh.d]].map(([px, pz]) => px * kc - pz * ks)), u1 = cu + Math.max(...[[sh.x0, sh.z0], [sh.x0 + sh.w, sh.z0], [sh.x0, sh.z0 + sh.d], [sh.x0 + sh.w, sh.z0 + sh.d]].map(([px, pz]) => px * kc - pz * ks)),
+    kit: (id, sh, cu, cv, kr, y, s) => { const [kc, ks] = R4[kr & 3], u0 = cu + Math.min(...[[sh.x0, sh.z0], [sh.x0 + sh.w, sh.z0], [sh.x0, sh.z0 + sh.d], [sh.x0 + sh.w, sh.z0 + sh.d]].map(([px, pz]) => px * kc - pz * ks)), u1 = cu + Math.max(...[[sh.x0, sh.z0], [sh.x0 + sh.w, sh.z0], [sh.x0, sh.z0 + sh.d], [sh.x0 + sh.w, sh.z0 + sh.d]].map(([px, pz]) => px * kc - pz * ks)),
       v0 = cv + Math.min(...[[sh.x0, sh.z0], [sh.x0 + sh.w, sh.z0], [sh.x0, sh.z0 + sh.d], [sh.x0 + sh.w, sh.z0 + sh.d]].map(([px, pz]) => px * ks + pz * kc)), v1 = cv + Math.max(...[[sh.x0, sh.z0], [sh.x0 + sh.w, sh.z0], [sh.x0, sh.z0 + sh.d], [sh.x0 + sh.w, sh.z0 + sh.d]].map(([px, pz]) => px * ks + pz * kc));
-      mesh.push({ k: 'kit', id, u: cu, v: cv, kr, y }); return R(T_KIT, u0, v0, u1, v1, { id, sh, cu, cv, kc, ks, y }); },
+      const me = { k: 'kit', id, u: cu, v: cv, kr, y }; if (s > 0 && s !== 1) me.s = s; mesh.push(me); return R(T_KIT, u0, v0, u1, v1, { id, sh, cu, cv, kc, ks, y }); },
     // grind lines in the place's frame: [u, y, v] to [u, y, v]
     rail: (a, b, type) => rails.push({ a, b, type: type || 'rail' }),
     solid: (u, v, y, r, h) => solids.push({ u, v, y, r, h }),
@@ -82,6 +85,9 @@ function kitH(p, u, v) {
   const fu = lx - i, fv = lz - j, h = hi - lo > 1.6 ? shCell(sh, G, fu < 0.5 ? i : i + 1, fv < 0.5 ? j : j + 1) : (a * (1 - fu) + b * fu) * (1 - fv) + (c * (1 - fu) + d * fu) * fv; return h > 0 ? p.y - 0.25 + h : -1e9;
 }
 
+// a ground grid's height at (u, v): bilinear between its points (the level editor's own E.dh), 0 outside it
+function groundGrid(p, u, v) { const fx = (u - p.gu) / p.step, fz = (v - p.gv) / p.step, i = Math.floor(fx), j = Math.floor(fz); if (i < 0 || j < 0 || i >= p.nu - 1 || j >= p.nv - 1) return 0;
+  const tx = fx - i, tz = fz - j, H = p.h, n = p.nu, a = H[j * n + i], b = H[j * n + i + 1], c = H[(j + 1) * n + i], d = H[(j + 1) * n + i + 1]; return (a * (1 - tx) + b * tx) * (1 - tz) + (c * (1 - tx) + d * tx) * tz; }
 // ---- one point of a place, in its own frame: the height over the deck and what it is
 const OUT = { h: 0, mat: 0, zone: 0, d: 0, w: 0, part: null, k: 0, pools: 0 };
 export function evalLocal(P, u, v, mode) {
@@ -91,6 +97,7 @@ export function evalLocal(P, u, v, mode) {
     for (let n = 0; n < L.length; n++) { const p = P.parts[L[n]]; if (u < p.u0 || u > p.u1 || v < p.v0 || v > p.v1) continue;
       switch (p.t) {
         case T_FLAT: h = p.y; mat = p.mat; zone = Z_DECK; part = p; break;
+        case T_GROUND: h = p.y + groundGrid(p, u, v); mat = p.mat; zone = Z_DECK; part = p; break;
         case T_DISC: { const du = u - p.cu, dv = v - p.cv; if (du * du + dv * dv < p.r2) { h = p.y; mat = p.mat; zone = Z_DECK; part = p; } break; }
         case T_STAIRS: { const f = along(p, u, v); if (mode === MODE_VIEW) { const s = Math.min(p.n - 1, Math.floor(f * p.n)); h = p.y0 + (s + 1) * p.rise; k = s; } else h = p.y0 + f * (p.y1 - p.y0); mat = p.mat; zone = Z_DECK; part = p; break; }       // the sim rides the line of the nosings, the view draws the steps
         case T_BANK: { let f = along(p, u, v); if (p.ease) f = bankEase(p.ease, f); let y = p.y0 + f * (p.y1 - p.y0); if (p.taper) { const e = across(p, u, v); if (e < p.taper) y = p.y0 + (y - p.y0) * sstep(0, p.taper, e); } if (!p.add || y > h) { h = y; mat = p.mat; zone = Z_DECK; part = p; } break; }
@@ -128,7 +135,7 @@ export function placeExact(P, x, z, mode) { const dx = x - P.x, dz = z - P.z, u 
 export const lastEval = () => OUT;
 // the parts whose ground is a smooth surface (a ramp, a bank, a transition, a drift, a sunk model's slopes): the sim reads these at the exact point, not at the middle of its 1 m cell, so the card rides the
 // wall the view draws (a 62 degree lip rises almost 1 m across one cell: read at the cell's middle the card sank into the drawn wall on one side and floated on the other)
-const SMOOTH = { [T_STAIRS]: 1, [T_BANK]: 1, [T_QUARTER]: 1, [T_POOL]: 1, [T_CHAN]: 1, [T_DRIFT]: 1, [T_KIT]: 1, [T_MOUND]: 1 };       // (a kit model's own shape blends between its 1 m cells too)
+const SMOOTH = { [T_GROUND]: 1, [T_STAIRS]: 1, [T_BANK]: 1, [T_QUARTER]: 1, [T_POOL]: 1, [T_CHAN]: 1, [T_DRIFT]: 1, [T_KIT]: 1, [T_MOUND]: 1 };       // (a kit model's own shape blends between its 1 m cells too)
 export function placeSmoothAt(P, x, z) { const e = placeExact(P, x, z, MODE_SIM); return e === e && !!OUT.part && SMOOTH[OUT.part.t] === 1; }
 // what the ground of a place is at a point, in the shape the ride sim reads from a park: 'deck', 'lip', 'wall', 'floor', or 'skirt' just outside
 export function placeSurface(P, x, z) {
@@ -263,10 +270,14 @@ for (const k of Object.keys(PARK_FILES)) registerPlaces(k, PARK_FILES[k]);
 // the kinds of place a map deals: its parks from data, else its built-in places by landform
 export const placesFor = (mapId, landform) => { const a = MAP_KINDS[mapId] || [], b = PLACE_SETS[landform] || []; return a.length || b.length ? [...a, ...b] : null; };       // the map's parks from data and the built-in places for its landform
 function fromData(K, sp, o) {
-  for (const op of sp.ops || []) { const n = op[0], a = op.slice(1);
+  const ST = sp._style || null;       // a park given as data (src/sim/parkformat.js): each op's resolved style by op index, laid on the parts that op made ({ mat, tintC, tintK, trim, danger })
+  (sp.ops || []).forEach((op, i) => { const n = op[0], a = op.slice(1), p0 = K.parts.length, r0 = K.rails.length;
     if (n === 'stairSet') stairSet(K, ...a); else if (n === 'ledgeLine') ledgeLine(K, ...a); else if (n === 'planter') planter(K, ...a); else if (n === 'ringRail') ringRail(K, ...a); else if (n === 'railLine') railLine(K, ...a); else if (n === 'railArc') railArc(K, ...a);
-    else if (n === 'kit') { const sh = o.shapeOf && o.shapeOf(a[0]); if (sh) K.kit(a[0], sh, a[1], a[2], a[3] | 0, a[4] || 0); }
-    else if (typeof K[n] === 'function' && n !== 'm') K[n](...a); }
+    else if (n === 'kit') { const sh = o.shapeOf && o.shapeOf(a[0]); if (sh) K.kit(a[0], sh, a[1], a[2], a[3] | 0, a[4] || 0, a[5]); }
+    else if (typeof K[n] === 'function' && n !== 'm') K[n](...a);
+    if (!ST) return; const S = ST[i];
+    for (let j = p0; j < K.parts.length; j++) { const p = K.parts[j]; p.op = i; if (!S) continue; if (S.mat !== undefined) { p.mat = S.mat; if (p.matTop !== undefined) p.matTop = S.mat; } if (S.tintC !== undefined) { p.tintC = S.tintC; p.tintK = S.tintK; } if (S.trim) p.trim = S.trim; if (S.danger) p.danger = S.danger; }
+    for (let j = r0; j < K.rails.length; j++) { K.rails[j].op = i; if (S && S.trim) K.rails[j].trim = S.trim; } });
   for (const m of sp.mesh || []) K.m(m); for (const l of sp.lines || []) K.lines.push(l);
   return { A: sp.A, B: sp.B };
 }
