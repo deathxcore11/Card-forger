@@ -62,6 +62,9 @@ export const OPT_ROWS = {
   follow: [(s, d) => pick(s.camAssist !== undefined ? s.camAssist : d('camAssist'), FOLLOW, 0), (s, k) => { s.camAssist = FOLLOW[k] || 'off'; }],
   vibe: [(s, d) => ((s.vibration !== undefined ? s.vibration : d('vibration')) > 0 ? 1 : 0), (s, k) => { s.vibration = k ? 70 : 0; }],
   icons: [(s, d) => pick(s.glyphs !== undefined ? s.glyphs : d('glyphs'), GLYPH, 0), (s, k) => { s.glyphs = GLYPH[k] || 'auto'; }],
+  tHand: [(s) => (s.touchHand === 'left' ? 1 : 0), (s, k) => { s.touchHand = k ? 'left' : 'right'; }],       // the kit's touch layer (RIDE-20): which thumb has the buttons, their size, and a stick that floats or stays put
+  tSize: [(s, d) => { const v = s.touchSize !== undefined ? s.touchSize : d('touchSize'); return v === 'small' ? 0 : v === 'large' ? 2 : 1; }, (s, k) => { s.touchSize = ['small', 'medium', 'large'][k] || 'medium'; }],
+  tStick: [(s) => (s.touchStick === 'fixed' ? 1 : 0), (s, k) => { s.touchStick = k ? 'fixed' : 'floating'; }],
   assist: [(s, d) => ((s.rideHelpers !== undefined ? s.rideHelpers : d('rideHelpers')) === 'off' ? 0 : 1), (s, k) => { s.rideHelpers = k ? 'on' : 'off'; }],
   vMaster: [(s, d) => (s.volMaster !== undefined ? s.volMaster : d('volMaster')), (s, k) => { s.volMaster = k; }],
   vMusic: [(s, d) => (s.volMusic !== undefined ? s.volMusic : d('volMusic')), (s, k) => { s.volMusic = k; }],
@@ -153,7 +156,8 @@ export function offerCardsFromGame(o, look, elColour) {
     const spell = c.kind === 'spell' || c.kind === 'trap' || c.kind === 'oneshot';
     const line = c.kind === 'blessing' ? (c.lineLabel || 'Blessing') : c.kind === 'fusion' ? 'Fusion' : c.kind === 'monster' ? (c.isNew ? 'New summon' + (z ? ' · takes zone ' + z : '') : 'Summon' + (z ? ' · zone ' + z : '') + ' · L' + Math.max(1, (c.to | 0) - 1) + ' → L' + (c.to | 0))
       : spell ? (c.isNew ? 'Spell · new' : 'Spell') + (z ? ' · zone ' + z : '') + (c.to > 1 ? ' · L' + (c.to - 1) + ' → L' + c.to : '') : c.kind === 'item' ? 'Item' : String(c.kind || '');
-    return { id: d.art || '', n: d.name || String(c.id), line, t: oneSentence(c.text || d.text), r, lad: c.kind === 'blessing' ? [] : lad, elc: (elColour && elColour(d.el)) || (c.kind === 'blessing' ? '#ffd27a' : '#e9c46a'), what: 'pick' };
+    const swap = c.swapFor ? (c.kind === 'monster' ? 'New summon' : 'New Spell') + ' · replaces ' + (d.swapName || 'zone ' + z) : '';       // a swap card (a full field): what it puts out is on the card
+    return { id: d.art || '', n: d.name || String(c.id), line: swap || line, t: oneSentence(c.text || d.text), r, lad: c.kind === 'blessing' ? [] : lad, elc: (elColour && elColour(d.el)) || (c.kind === 'blessing' ? '#ffd27a' : '#e9c46a'), what: 'pick' };
   });
 }
 // the chest's kind for the kit: 0 Card Chest, 1 Sealed Chest, 2 Trophy Chest

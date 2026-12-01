@@ -14,6 +14,7 @@ import { thumbInto, boardThumbInto, HAND_BODY } from '../view/thumbs.js';
 import { formOf } from '../data/cards.js';
 import { rosterOf } from '../data/roster.js';
 import { duelistOpen } from '../core/court.js';
+import { COURT_STARTERS } from '../data/court.js';
 import { GOD_NAMES, GOD_PRICE } from '../data/court.js';
 import { suitOwned, boardOwned, suitEarned, suitPrice, buySuit, buyBoard, wear, worn, earnedBoards, wardrobeMeta, boardPrice } from '../core/wardrobe.js';
 
@@ -34,6 +35,7 @@ export function mountKit(env) {
     for (const u of U) if (u.need) u.need = u.need.filter(n => keep.has(n) || /^(beat|god)-/.test(n)); }
 
   // ---- pictures: the game's own renders, taken once and kept
+  const optDefault = id => (id === 'touchSize' ? (deviceClass() === 'phone' ? 'large' : 'medium') : defaultFor(id, deviceClass()));       // a phone's short screen gets the large touch buttons unless the player chose
   const cache = new Map(); let ui = null;
   const art = id => {
     id = String(id || ''); if (cache.has(id)) return cache.get(id) || BLANK;
@@ -71,8 +73,8 @@ export function mountKit(env) {
 
   function fromSave() {
     const k = kitStateFromSave(save); Object.assign(S, { gold: k.gold, unl: k.unl, ranks: k.ranks, earned: [], bought: {}, fresh: S.fresh || {}, runGold: 0 }); Object.assign(S, DSUI.charges(S));
-    S.opt = optFromSettings(save.settings, id => defaultFor(id, deviceClass()));
-    const d = env.sel(); S.duelist = S.dSelId = duelistOpen(meta(), d.duelist) ? d.duelist : meta().duelists[0] || 'kael'; S.map = kitMapId(d.map); S.diff = Math.max(0, DIFFS.indexOf(d.difficulty)); if (!own.diff(S, S.diff)) S.diff = 0;
+    S.opt = optFromSettings(save.settings, optDefault);
+    const d = env.sel(); S.duelist = S.dSelId = duelistOpen(meta(), d.duelist) ? d.duelist : COURT_STARTERS[0]; S.map = kitMapId(d.map); S.diff = Math.max(0, DIFFS.indexOf(d.difficulty)); if (!own.diff(S, S.diff)) S.diff = 0;
     S.oaths = []; Object.assign(S, wardrobeState());
     Object.assign(S, loreFromSave(meta(), id => { const m = MONSTERS[id] || FUSIONS[id], r = rosterOf(id); return [m && m.name, r && r.name]; }));       // Bestiary lore: line 1 on meeting, 2 after ten summons, 3 at level 10
   }
@@ -102,7 +104,7 @@ export function mountKit(env) {
 
   // ---- the run HUD: the kit's life, XP, clock, zones, Spells and items over the world, driven from the sim each frame (only what changed)
   const hudBody = document.body;
-  const setHud = v => { hudBody.classList.toggle('kit-hud', v); host.inert = !!v; if (!v) hudOn = false; else hudOn = true; };
+  const setHud = v => { hudBody.classList.toggle('kit-hud', v); host.inert = false; if (!v) hudOn = false; else hudOn = true; };       // the HUD holds the kit's touch layer, so the mount is never inert: its pieces take no pointer but the layer's own (index.html, body.kit-hud #dsui)
   let hudOn = false;
   const parts = DSUI.screens.hud.parts, noop = () => {};
   const runEdge = (St, u) => `<div class="lowv" data-on="low:on"></div><div class="abs sh" style="left:3q;top:3q;width:38q">
@@ -110,7 +112,7 @@ export function mountKit(env) {
      <div class="bar"><b data-w="lpPct" style="width:${St.lpPct}%"></b></div>
      <div style="display:flex;gap:1q;align-items:center;margin-top:.9q"><span class="num gold" style="font-size:1.9q">LV <span data-t="level">${St.level}</span></span><div class="bar xp" style="flex:1;height:.9q"><b data-w="xpPct" style="width:${St.xpPct}%"></b></div></div>
      <div class="cap" style="margin-top:1q;font-size:1.5q;color:var(--fg)" data-t="area">${St.area || ''}</div></div>
-   <div class="abs sh plate" style="left:50%;top:0;padding-top:2q;transform:translateX(-50%);text-align:center;width:40q"><div class="num" style="font-size:5q;line-height:1" data-t="clock">${St.clock}</div></div>
+   <div class="abs sh plate" data-pause style="left:50%;top:0;padding-top:2q;transform:translateX(-50%);text-align:center;width:40q"><div class="num" style="font-size:5q;line-height:1"><span data-t="clock">${St.clock}</span><span class="pz">II</span></div></div>
    <div class="abs sh num" style="right:3q;top:3q;text-align:right"><div style="font-size:2.7q" class="gold"><span data-t="runGold">${St.runGold}</span> coins</div><div style="font-size:2q"><span data-t="kills">${St.kills}</span> defeated</div>${St.stakes > 0 ? `<div style="font-size:1.8q" class="ro">Stakes ×<span data-t="stakes">${St.stakes}</span></div>` : ''}</div>
    <div class="abs sh kboss" data-on="bossOn:on" style="left:50%;top:9q;width:64q;transform:translateX(-50%);text-align:center"><div class="cap ro" style="font-size:1.4q" data-t="bossCap">${St.bossCap || ''}</div><div class="disp chroma kbn" data-on="bossCard:slam" style="font-size:3q;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" data-t="bossName">${St.bossName || ''}</div><div class="bar boss" style="height:1.6q;margin-top:.5q"><b data-w="bossPct" style="width:${St.bossPct || 0}%"></b></div></div>
    <div class="abs sh combo plate kride" data-on="rideOff:off" style="left:50%;bottom:2.4q;width:30q;padding:1q 2q;transform:translateX(-50%);text-align:center">
@@ -121,7 +123,8 @@ export function mountKit(env) {
    <div class="abs" data-part="hand" style="left:0;bottom:0;width:76q;height:24q"></div>
    <div class="abs" style="right:3q;bottom:2.4q;display:flex;flex-direction:column;align-items:flex-end;gap:1q"><div style="display:flex;gap:.6q" data-part="items"></div><div style="display:flex;gap:.8q" data-part="spells"></div></div>`;
   // the same id the pause screen and the offers return to: in a run it is the game's HUD, with no keys of its own (the sim reads the controls)
-  DSUI.define('hud', { name: 'In-run HUD', group: 'The run', kind: 'world', over: true, parts, edge: runEdge, stage: () => '', keys: {}, back: noop });
+  DSUI.define('hud', { name: 'In-run HUD', group: 'The run', kind: 'world', over: true, parts, edge: (St, u) => runEdge(St, u) + (DSUI.touchHTML ? DSUI.touchHTML(St, u) : ''), stage: () => '', keys: {}, back: noop, enter(u) { if (DSUI.touchBind) DSUI.touchBind(u); } });       // with the kit's touch layer (shown only while the thumbs are the input in hand)
+  window.addEventListener('touchstart', () => { if (ui.pad !== 'touch') ui.setPad('touch'); }, { passive: true, capture: true });       // a touch anywhere brings the touch marks and the touch layer back, also after a controller was in hand
   let prevHand = null, prevSpells = null, lastHand = '', lastSpells = '', lastG = null, resync = 0;
   const hudState = g => {
     const hand = handFromField(g.field.monsters, dressMon), spells = spellsFromField(g.field.spells, dressSpell);
@@ -136,6 +139,7 @@ export function mountKit(env) {
     css.textContent = `.kboss{opacity:0;transition:opacity .3s}.kboss.on{opacity:1}.kbn.slam{animation:dsui-slam .42s cubic-bezier(.2,1.5,.3,1) both;color:var(--ember)}
       .kride{background:radial-gradient(ellipse at 50% 55%,rgba(9,6,15,.7),rgba(9,6,15,.35) 60%,transparent 80%)}.kride .kbal{position:relative;left:auto;top:auto;width:${q(22)};margin:0 auto ${q(1.4)};height:0;overflow:visible}.kride .kbal.on{height:auto}
       .fpip{display:block;width:${q(2.2)};height:${q(1.2)};transform:skewX(-20deg);background:rgba(9,6,15,.85);box-shadow:inset 0 0 0 ${q(.15)} var(--line);transition:background .2s}.fpip.on{background:var(--cyan);box-shadow:0 0 ${q(1)} var(--cyan)}
+      .pz{display:none}.dsui.pad-touch .pz{display:inline-block;margin-left:1.6q;font-size:3q;padding:.5q 1.4q;vertical-align:.4q;box-shadow:inset 0 0 0 calc(var(--q)*.25) var(--gold-d);border-radius:1q;color:var(--gold)}.dsui.pad-touch [data-pause]{pointer-events:auto}
       .banner.game .bt{font-size:${q(3)};max-width:${q(120)};margin:0 auto;line-height:1.15}.banner.game .orn{width:${q(30)}}`;
     (ui.el.getRootNode() || document.head).appendChild(css); }
   let kb = null, kbKind = '';
@@ -189,7 +193,8 @@ export function mountKit(env) {
       if (scr === 'chest') { S.chest = { kind: chestKindOf(o.chest), item: 'it-' + o.cards[0].id }; S.chestRedraws = 0; S.offer = null; }
       else { const look = c => { const D = c.kind === 'blessing' ? BLESSINGS[c.id] : c.kind === 'item' ? ITEMS[c.id] : c.kind === 'monster' || c.kind === 'fusion' ? cardDef(c.id) : SPELLS[c.id] || TRAPS[c.id] || cardDef(c.id) || {};
           const zi = c.kind === 'monster' || c.kind === 'fusion' ? g.field.monsters.findIndex(m => m && m.id === c.id) : g.field.spells.findIndex(m => m && m.id === c.id);
-          return { name: D && D.name, text: D && D.text, art: artOf(c, c.kind === 'monster' || c.kind === 'fusion' ? D : null) || '', el: ((D && D.elements) || [])[0], zone: zi }; };
+          const out = c.swapFor ? (c.kind === 'monster' ? cardDef(c.swapFor) : SPELLS[c.swapFor] || TRAPS[c.swapFor]) : null;       /* a swap card names the card that leaves its zone */
+          return { name: D && D.name, text: D && D.text, art: artOf(c, c.kind === 'monster' || c.kind === 'fusion' ? D : null) || '', el: ((D && D.elements) || [])[0], zone: zi >= 0 ? zi : c.swap >= 0 ? c.swap : zi, swapName: out && out.name }; };
         S.offer = { kind: scr === 'shrine' ? 'shrine' : 'level', cards: offerCardsFromGame(o, look, el => EL_COLOUR[el]) }; S.chest = null; }
       S.ofSeed = (S.ofSeed || 0) + 1; S.ofSel = 1;
       setOn(true); ui.show(scr, { instant: !ui.cur, push: false }); return true;
@@ -216,7 +221,7 @@ export function mountKit(env) {
   const setOn = v => { on = v; body.classList.toggle('kit-on', v); if (v) { try { ui.el.focus({ preventScroll: true }); } catch (e) { /* no focus */ } } };
   const showTitle = () => { fromSave(); env.leaveLegacy(); setOn(true); ui.show('title', { instant: !ui.cur, push: false }); return true; };
   const startRun = () => {       // the kit's Ride: begin the run the player picked
-    const duelist = duelistOpen(meta(), S.duelist) ? S.duelist : meta().duelists[0], map = gameMapId(S.map), difficulty = DIFFS[S.diff] || 'easy';
+    const duelist = duelistOpen(meta(), S.duelist) ? S.duelist : COURT_STARTERS[0], map = gameMapId(S.map), difficulty = DIFFS[S.diff] || 'easy';
     const oaths = (S.oaths || []).map(i => (typeof i === 'number' ? OATHS[i] : OATHS.find(o => o.id === i))).filter(o => o && oathOpen(meta(), o.id)).map(o => o.id);
     setOn(false); env.begin('run', { duelist, difficulty, oaths, map });
   };
@@ -240,6 +245,11 @@ export function mountKit(env) {
     A.board = (u, k) => { k = +k; const d = dOf(S.duelist); if (!d) return; if (!boardOwned(meta(), d, k)) return nope(u, boardEarnedText(d, k));
       wear(meta(), d, 'board', k); Object.assign(S, wardrobeState()); env.persist(); u.refresh(); };
     const boardEarnedText = (d, k) => (S.earned || []).some(e => e.d === d.id && e.k === k) ? 'Earned: buy it in the Deck Box' : 'Not earned yet'; }
+  // the kit's touch layer (RIDE-20): its events go to the game's input (the look drag in pixels); the game feeds back the Boost charge, the Special and the Use prompt
+  ui.on('touch', e => { if (!env.touch || !hudOn) return; env.touch(e.k === 'look' ? { k: 'look', dx: e.dx * (ui.q || 8), dy: e.dy * (ui.q || 8) } : e); });
+  ui.el.addEventListener('pointerup', e => { if (hudOn && ui.cur === 'hud' && ui.pad === 'touch' && e.target.closest && e.target.closest('[data-pause]') && env.pause) env.pause(); });       // on a touch screen the clock plate is the pause button (it wears a small pause mark there)
+  let fedBoost = -1, fedSpecial = null, fedUse = null;
+  const touchFeed = f => { if (!hudOn || ui.cur !== 'hud') { fedBoost = -1; fedSpecial = fedUse = null; return; } const b = Math.round(Math.max(0, Math.min(1, +f.boost || 0)) * 20) / 20, p = {}; if (b !== fedBoost) p.boost = fedBoost = b; if (!!f.special !== fedSpecial) p.specialOn = fedSpecial = !!f.special; if (p.boost !== undefined || p.specialOn !== undefined) ui.set(p); if (!!f.use !== fedUse) { fedUse = !!f.use; DSUI.touchUse(ui, fedUse ? 'USE' : ''); } };
   ui.on('sfx', e => { if (env.sfx && !quiet) env.sfx(e.name, e.arg, e.step); });
   const title = DSUI.screens.title, kitDoor = title.acts.door;
   title.acts.door = (u, id) => {
@@ -281,6 +291,9 @@ export function mountKit(env) {
       setOn(true); ui.show('results', { push: false, instant: true });
     },
     press(name) { const k = PADKEY[name]; if (on && k) ui.press(k); return on; },
+    touchFeed,
+    touchRects() { if (!hudOn || ui.cur !== 'hud' || ui.pad !== 'touch') return []; return Array.from(ui.el.querySelectorAll('[data-tc] [data-tb]')).filter(e => getComputedStyle(e).display !== 'none').map(e => e.getBoundingClientRect()); },       // where the touch buttons are, for the page's own pieces to keep clear
+    padIn(id) { ui.setPad(/playstation|dualsense|dualshock|sony/i.test(id || '') ? 'ps' : /nintendo|switch|joy-con/i.test(id || '') ? 'nin' : 'xbox'); },       // a controller button was pressed: its marks, and the touch layer goes away
     sync
   };
   return api;

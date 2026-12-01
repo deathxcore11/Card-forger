@@ -101,7 +101,7 @@ import { SEALS } from './data/seals.js';
 import { sealToasts } from './view/sealtoast.js';
 import { packReplay, deflateInBrowser } from './core/replay.js';
 import { boardUrl, sendAndFollow } from './core/board.js';
-import { TouchControls } from './core/touch.js';
+import { KitTouch } from './core/kittouch.js';
 import { updateSee, SEE } from './view/seethrough.js';
 import { tone } from './view/reveal.js';
 import { PadEdges, firstPad, move as padMove, press as padPressEl, adjust as padAdjust, back as padBack, hasBack as padHasBack, topRoot as padTopRoot, clearRing, ringEl } from './core/padnav.js';
@@ -244,7 +244,7 @@ function syncMap() {                                                       // th
     camera.far = game.map && game.map.big ? 6000 : game.map && game.map.open ? 1300 : 600; camera.updateProjectionMatrix();       // the open desert shows its far mountains
     try { renderer.compile(scene, camera); } catch (e) { /* warm-up is best effort */ }       // shaders are built behind the stage card, so the first frames do not hitch
 }
-let duelist = 'kael';
+let duelist = 'wend';       // the first free duelist; a pick on the select screen (or a test hook's pickDuelist) sets another
 const withProps = /[?&]props/.test(location.search);       // map objects are placed by the coming map generator; ?props shows the region-placed test set
 const RUN_OPEN = !/[?&]terrain=classic/.test(location.search), RUN_ARCH = (/[?&]arch=([a-f])/.exec(location.search) || [])[1];
 const MENU_SEED = +((/[?&]menuseed=(\d+)/.exec(location.search) || [])[1] || 47514), MENU_ARCH = (/[?&]menuarch=([a-f])/.exec(location.search) || [])[1] || 'f';       // the menu backdrop is always the open desert, from a fixed seed with a good view; runs follow the terrain option as before
@@ -415,7 +415,7 @@ function padFrame(now) {
   const pad = firstPad(), names = padEdges.poll(pad, now / 1000);
   if (names.includes('y') && pad && pad.buttons && pad.buttons[8] && pad.buttons[8].pressed) { toggleProof(); if (mapOpen) toggleMap(false); return; }       // hold Select and press Y
   if (pad && pad.buttons && pad.buttons.some(b => b && b.pressed)) padSeen = now / 1000;       /* the Back guard: a Back that comes with a pad press is the pad's own */
-  if (pad && padEdges.any(pad)) { if (touch) touch.padUsed(); if (document.body.dataset.input !== 'pad') document.body.dataset.input = 'pad'; if (window.__dsPadId !== pad.id) window.__dsPadId = pad.id; }       /* prompts follow the pad in hand, live */
+  if (pad && padEdges.any(pad)) { if (touch && touch.padUsed() && kit && kit.padIn) kit.padIn(pad.id); if (document.body.dataset.input !== 'pad') document.body.dataset.input = 'pad'; if (window.__dsPadId !== pad.id) window.__dsPadId = pad.id; }       /* prompts follow the pad in hand, live */
   if (!names.length) return;
   const rv = document.getElementById('reveal');
   if (rv) { if (names.includes('a') || names.includes('b') || names.includes('start')) rv.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })); return; }       // A skips the chest reveal (once you have seen it)
@@ -473,7 +473,7 @@ function fitHud() {
   const top = innerHeight - z.top, ps = $('prompt'), fu = $('fusion');
   ps.style.bottom = Math.round(top + 8) + 'px'; fu.style.bottom = Math.round(top + 8 + ps.offsetHeight + 4) + 'px';
   const tr = $('topright').getBoundingClientRect(), tl = $('topleft').getBoundingClientRect();     // the minimap hangs under the clock box and the stats list under the LP box, whatever size the text is
-  $('minimap').style.setProperty('top', Math.max(Math.round(tr.bottom + 6), document.body.classList.contains('touch') ? 68 : 0) + 'px', 'important');       // on touch the pause button owns the top right corner $('stats').style.top = Math.round(tl.bottom + 6) + 'px';
+  $('minimap').style.setProperty('top', Math.max(Math.round(tr.bottom + 6), 0) + 'px', 'important'); $('stats').style.top = Math.round(tl.bottom + 6) + 'px';
   // the items list sits beside the zone bar when there is room, else just above it; it never grows into the stats list above it
   const il = $('itemsList'), room = z.left - 64; il.style.overflow = 'hidden';
   const ib = room >= 150 ? 14 : Math.round(top + 8); il.style.bottom = ib + 'px'; il.style.maxWidth = room >= 150 ? Math.round(room) + 'px' : '';
@@ -543,6 +543,7 @@ const SD = createDirector({ play, now: () => (audio.ctx ? audio.ctx.currentTime 
   hp: () => (game && game.p && game.p.maxHp ? game.p.hp / game.p.maxHp : 1), drive: () => (runSignal.mods || 0) / 4, loop: loopStart, preload, has: code => audio.takes.has(code) });
 kit = mountKit({ offerOpen: () => MODE === 'offer' && !!game.offer, offerAct: (name, i) => menu(name === 'take' ? takeCode(i) : name === 'banish' ? MENU_BANISH + 1 + i : name === 'redraw' ? MENU_REDRAW : name === 'pass' ? MENU_PASS : MENU_LEAVE), save, portraits, sel: () => menus.sel, persist: () => writeSave(host, save), begin, applySettings: () => { bindSettings(); },
   audio: () => audio, musicClock, sfx: (name, arg, step) => SD.ui(name, arg, step),
+  touch: e => { if (touch) touch.event(e); }, pause: () => { if (MODE === 'play') setMode('pause'); },
   resume: () => $('resumeBtn').click(), endRun: () => { game.endRun(); results(); }, toMenu: () => { setMode('start'); menus.showMain(); },
   leaveLegacy: () => { $('menuScreen').classList.remove('on'); $('metaScreen').classList.remove('on'); $('startScreen').classList.remove('on'); },
   legacy: (w, tab) => { if (w === 'quests') menus.showQuests(); else menus.showLibrary(tab); } });
@@ -578,6 +579,7 @@ document.addEventListener('click', e => { if (MODE === 'play' || !audio.ok || !a
 document.addEventListener('focusin', e => { if (MODE !== 'play' && audio.ok && audio.ctx && e.target.matches && e.target.matches('button, .card, [tabindex]')) play('SF100', { gain: -6 }); });
 function onEvent(type, a, b, c, data) {
   soundFor(type, a, b, c, data);
+  if (type === 'hurt' && !c) actors.riderShot(b ? 'hit_heavy' : 'hit_light');       // the rider's flinch, once, on the hit itself
   if (actors.rig) { if (type === 'hurt' && !c) actors.rig.overlay('hurt'); else if (type === 'levelup') actors.rig.once('level_up'); else if (type === 'fusionchest') actors.rig.once('fusion'); }      // one-shot poses, played only if the clip exists
   if (type === 'bosscard') { const el = $('bosscard'); if (kit && kit.bossCard()) { /* the kit's boss bar slams the name */ } else if (el) { el.textContent = data; el.classList.add('on'); document.body.classList.add('cardon'); clearTimeout(el._t); el._t = setTimeout(() => { el.classList.remove('on'); document.body.classList.remove('cardon'); }, 2500); } }       // the stage boss's name, in the top third, 2.5 s
   else if (type === 'bannerdrop') dropBanner(data);
@@ -770,12 +772,16 @@ let lowShown = false, fpsFrames = 0, fpsT = 0, stepMs = 0;
 const perf = { frames: 0, t0: 0, worst: 0, lastNow: 0 };
 const head = { x: 0, y: 0, z: 0 }, ip = { x: 0, y: 0, z: 0 }, prof = { sim: 0, view: 0, render: 0 };
 
-// Touch: stick, look, buttons, pause, and tap-to-use. A tap picks the nearest usable thing within a thumb's width of the finger.
-touch = new TouchControls(input.raw || input, {
-  look: (dx, dy) => input.look(dx, dy, 'drag'), onManualMove: () => { autoWalk = null; },
-  onPause: () => { if (MODE === 'play') setMode('pause'); },
-  onTap: (x, y) => { if (MODE !== 'play' || game.offer) return; pickAndUse(x, y); }
-});
+// the page's small map keeps clear of the touch buttons: it moves left of any button that shares its rows (the Boost and Special buttons sit up the right edge)
+let touchFitN = 0;
+function touchFit() {
+  if (touchFitN++ % 20) return; const mm = $('minimap'); if (!mm) return; const rs = kit && kit.touchRects ? kit.touchRects() : [], r = mm.getBoundingClientRect(); let left = Infinity;
+  for (const b of rs) if (b.bottom > r.top - 6 && b.top < r.bottom + 6 && b.left > innerWidth * 0.5) left = Math.min(left, b.left);
+  if (left < Infinity) mm.style.setProperty('right', Math.round(innerWidth - left + 8) + 'px', 'important'); else mm.style.removeProperty('right');
+}
+// Touch: the UI kit's own touch layer on the run HUD draws and reads the stick, the look drag and the buttons (src/ui/dsui-bridge.js hands its events here);
+// this turns them into the one action map. Pause on a touch screen is a tap on the clock plate (and the system Back in the app).
+touch = new KitTouch(input.raw || input, { look: (dx, dy) => input.look(dx * 1.6, dy * 1.6, 'drag'), onManualMove: () => { autoWalk = null; } });
 const _v = new T.Vector3();
 function usables() {                                              // every world thing a duelist can press E on, as { x, y, z, near }
   const out = [], p = game.p, R = 3.2, add = (o, y) => out.push({ x: o.x, y: (o.y || 0) + (y || 1), z: o.z, near: (o.x - p.x) ** 2 + (o.z - p.z) ** 2 < R * R });
@@ -868,7 +874,7 @@ function frame(now) {
       if (cmd.use) pendingUse = true; cmd.use = pendingUse; const t0 = game.tickN;
       alpha = game.fixed(dtReal, quantise(cmd, liveRec)); if (game.tickN !== t0) pendingUse = false;
     }
-    bossIntro(); { const riding = !!(game.p && game.p.ride && game.p.ride.on); window.__dsRiding = riding; window.__dsActionNear = /\{use\}/.test(game.prompt || ''); window.__dsBig = !!game.big; touch.setRiding && touch.setRiding(riding); touch.setSpecial && touch.setSpecial(riding && !!(game.rflow && game.rflow.meter >= 1)); touch.setUseVisible((riding || !!game.prompt) && !game.offer); touch.setActionNear && touch.setActionNear(window.__dsActionNear); rideHint(riding); }
+    bossIntro(); { const riding = !!(game.p && game.p.ride && game.p.ride.on); window.__dsRiding = riding; window.__dsActionNear = /\{use\}/.test(game.prompt || ''); window.__dsBig = !!game.big; touch.poll(window.DSUI && window.DSUI.touchState); touchFit(); if (kit && kit.touchFeed) kit.touchFeed({ boost: game.rflow && game.rflow.boost !== undefined ? game.rflow.boost : 1, special: riding && !!(game.rflow && game.rflow.meter >= 1), use: window.__dsActionNear }); rideHint(riding); }
     prof.sim = performance.now() - s0; stepMs += prof.sim;
     drainEvents();
     if (game.offer && MODE === 'play') { drawHud(game, true); setMode('offer'); showOfferX(); }       // safety net: the sim is waiting on an offer the screen never opened (its event was lost), so open it from the state
@@ -924,6 +930,7 @@ function frame(now) {
   const lpf = game.p.hp / game.p.maxHp, low = MODE === 'play' && !game.over && (lowShown ? lpf <= 0.33 : lpf <= 0.30);       if (low !== lowShown) { lowShown = low; $('lowhp').classList.toggle('on', low); }       // on at 30% of max LP or less, off again above 33%
   head.x = ip.x; head.y = ip.y + 1.5; head.z = ip.z;
   window.__dsBeat = boardBeat(); window.__dsCalm = !!save.settings.reduceMotion;
+  { const mc = musicClock(); if (mc && audio.ctx && mc.bpm) { window.__dsBeat = (mc.bar || 0) * 4 + (audio.ctx.currentTime - mc.startTime) * mc.bpm / 60; window.__dsBpm = mc.bpm; } else { window.__dsBeat = undefined; window.__dsBpm = 0; } }       // the band's beat, a smooth count, for everything that moves on it (the rider's pose, the board)
   actors.update(game, alpha, camera.position, head, dtReal);
   if (actors.rig && actors.rig.marker) {      // the duelist marker (Auto): a white chevron over the head once the head has been out of sight for 0.5 s; it bobs
     const R = actors.rig; hiddenT = tagBlocked(head) ? hiddenT + (dtReal || 0.016) : 0; const on = hiddenT > 0.5 || window.__ds.markerAlways === true;
