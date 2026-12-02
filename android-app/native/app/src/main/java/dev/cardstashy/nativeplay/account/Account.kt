@@ -81,6 +81,22 @@ object Account {
         return s
     }
 
+    /**
+     * What a failed account call says. "Couldn't reach" covers every non-HTTP failure, so it names which one (Randall's Fold,
+     * 1 Dec: the bare sentence on working Wi-Fi told no one whether the service, the network or the answer was at fault).
+     */
+    internal fun unreachable(e: Throwable): String {
+        val why = when (e) {
+            is java.net.UnknownHostException -> "the address could not be found"
+            is java.net.SocketTimeoutException, is java.io.InterruptedIOException -> "it took too long to answer"
+            is javax.net.ssl.SSLException -> "the secure connection failed"
+            is java.net.ConnectException -> "the connection was refused"
+            is java.io.IOException -> "the connection dropped"
+            else -> "its answer could not be read (${e.javaClass.simpleName})"
+        }
+        return "Couldn’t reach the account service: $why. Check your connection and try again."
+    }
+
     /** Signs in with email and password; returns null or a sentence the person can act on. */
     suspend fun signIn(email: String, password: String): String? = withContext(Dispatchers.IO) {
         if (!validEmail(email.trim())) return@withContext "Enter a valid email address."
@@ -91,7 +107,7 @@ object Account {
             lock.withLock { store(o) }
             refreshProfile()
             null
-        } catch (e: Http.Failure) { authError(e.body) } catch (e: Exception) { "Couldn’t reach the account service. Check your connection and try again." }
+        } catch (e: Http.Failure) { authError(e.body) } catch (e: Exception) { unreachable(e) }
     }
 
     /** A valid access token, refreshed when it ends within a minute; null when signed out or the refresh token was revoked. */
@@ -165,7 +181,7 @@ object Account {
             remember(Profile(user ?: row?.str("display_name") ?: s.email.substringBefore('@'), row?.str("avatar_url"), user, row?.str("bio"), was?.avatar, was?.header))
             null
         } catch (e: Http.Failure) { if (Regex("duplicate|unique", RegexOption.IGNORE_CASE).containsMatchIn(e.body)) "That username is taken." else Regex("\"message\"\\s*:\\s*\"([^\"]+)\"").find(e.body)?.groupValues?.get(1) ?: "Couldn’t save your profile. Try again." }
-        catch (_: Exception) { "Couldn’t reach the account service. Check your connection and try again." }
+        catch (e: Exception) { unreachable(e) }
     }
 
     /** cloud.js communityRequest: one community_action call; the server's error text, or the site's update notice. */
@@ -252,7 +268,7 @@ object Account {
             val challenge = beginPkce("email")
             val body = JsonObject().apply { addProperty("email", e); addProperty("create_user", true); addProperty("code_challenge", challenge); addProperty("code_challenge_method", "s256") }.toString()
             Http.call("POST", "$URL/auth/v1/otp?redirect_to=${java.net.URLEncoder.encode(AuthReturn.CALLBACK, "UTF-8")}", headers(), body); null
-        } catch (x: Http.Failure) { clearPkce(); authError(x.body) } catch (_: Exception) { clearPkce(); "Couldn’t reach the account service. Check your connection and try again." }
+        } catch (x: Http.Failure) { clearPkce(); authError(x.body) } catch (e: Exception) { clearPkce(); unreachable(e) }
     }
     /** The return link came back: the code is exchanged for a session with the waiting verifier. Null when signed in, else the sentence. */
     suspend fun finishReturn(r: AuthReturn.Result, now: Long = System.currentTimeMillis()): String? = withContext(Dispatchers.IO) {
@@ -267,7 +283,7 @@ object Account {
             lock.withLock { store(o) }
             refreshProfile()
             null
-        } catch (x: Http.Failure) { authError(x.body) } catch (_: Exception) { "Couldn’t reach the account service. Check your connection and try again." }
+        } catch (x: Http.Failure) { authError(x.body) } catch (e: Exception) { unreachable(e) }
     }
 
     private const val REDIRECT = "https://cardstashy.com/"
@@ -293,7 +309,7 @@ object Account {
             val body = JsonObject().apply { addProperty("email", e); addProperty("password", password) }.toString()
             val o = Http.call("POST", "$URL/auth/v1/signup?redirect_to=${java.net.URLEncoder.encode(REDIRECT, "UTF-8")}", headers(), body) as? JsonObject
             if (o?.get("access_token")?.isJsonPrimitive == true) { lock.withLock { store(o) }; refreshProfile(); null to true } else null to false
-        } catch (x: Http.Failure) { authError(x.body) to false } catch (_: Exception) { "Couldn’t reach the account service. Check your connection and try again." to false }
+        } catch (x: Http.Failure) { authError(x.body) to false } catch (e: Exception) { unreachable(e) to false }
     }
 
     /** createPasswordAuth.resend / reset: emails only, null or an error sentence. */
@@ -303,7 +319,7 @@ object Account {
         val e = email.trim()
         if (!validEmail(e)) return@withContext "Enter a valid email address."
         try { Http.call("POST", url, headers(), JsonObject().apply { addProperty("email", e); extra() }.toString()); null }
-        catch (x: Http.Failure) { authError(x.body) } catch (_: Exception) { "Couldn’t reach the account service. Check your connection and try again." }
+        catch (x: Http.Failure) { authError(x.body) } catch (e: Exception) { unreachable(e) }
     }
 
     /** The web's authError wording (password-auth.js), from Supabase's error body. */
