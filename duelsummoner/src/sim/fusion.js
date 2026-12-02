@@ -98,7 +98,7 @@ const lvlOf = m => m ? monsterMul(m.id, m.lvShare || m.level || 1) / monsterMul(
 // ctx: one cast of one layer: lvl (level growth), sc (a share from a link or a form), per (how often each later layer has fired from it)
 function layerDamage(g, B, k, i, ctx, sc) {
   const S = fusionState(g), L = B.chain[k]; let n = L.q.dmg * B.mult * (F.layerScale[k] === undefined ? F.layerScale[F.layerScale.length - 1] : F.layerScale[k]) * ctx.lvl * (ctx.sc || 1) * (sc || 1) * (L.extra ? 0.3 : 1) * riderMul(g, B);
-  if (B.riders.includes('elite') && g.en.ace[i]) n *= F.rider.elite;       // hunts elites: 1.5x on an Ace
+  if (B.riders.includes('elite') && g.en.ace[i]) { n *= F.rider.elite; g.emit('fxrider', g.en.x[i], g.en.z[i], i, 'elite'); }       // hunts elites: 1.5x on an Ace
   if (S.el[i] & bit('dark')) n *= B.key === 'dark' ? 1.45 : 1.2;
   if ((S.el[i] & bit('light')) && g.rc() < (B.key === 'light' ? 0.5 : 0.25)) n *= 2;
   return n;
@@ -112,10 +112,11 @@ function onDeath(g, S, B, i, x, z) {
   const R = B.riders || [], burning = S.el[i] & bit('fire'), cursed = S.el[i] & bit('dark');
   const put = (j, el) => { S.el[j] |= bit(el); S.elT[j * 8 + EI[el]] = F.statusT; track(S, j); };
   if (burning) { if (B.key === 'fire') { each(g, x, z, F.wildfire.r, i, j => put(j, 'fire')); addFx(g, { type: 'ring', owner: 0, el: 'fire', x, y: heightAt(x, z) + 0.3, z, r: F.wildfire.r, dur: 0.3, color: COL.fire }); } else if (B.els[0] === 'fire') { const j = nearestTo(g, x, z, F.wildfire.r, i); if (j >= 0) put(j, 'fire'); } }
-  if (cursed && R.includes('jump')) { const j = nearestTo(g, x, z, F.rider.jump.r, i); if (j >= 0) put(j, 'dark'); }
-  if (R.includes('heal') && g.p && g.p.maxHp) g.p.hp = Math.min(g.p.maxHp, g.p.hp + g.p.maxHp * F.rider.heal);
-  if (R.includes('coin') && g.rc() < F.rider.coin) purse(g, 1);
+  if (cursed && R.includes('jump')) { const j = nearestTo(g, x, z, F.rider.jump.r, i); if (j >= 0) { put(j, 'dark'); g.emit('fxrider', x, z, j, 'jump'); } }
+  if (R.includes('heal') && g.p && g.p.maxHp) { const h0 = g.p.hp; g.p.hp = Math.min(g.p.maxHp, g.p.hp + g.p.maxHp * F.rider.heal); if (g.p.hp > h0) g.emit('fxrider', x, z, 0, 'heal'); }
+  if (R.includes('coin') && g.rc() < F.rider.coin) { purse(g, 1); g.emit('fxrider', x, z, 0, 'coin'); }
 }
+// (every rider that goes off tells the view: g.emit('fxrider', x, z, c, name), drawn by src/view/fusionfx.js onRider; nothing in the rules reads it)
 // the riders that go off once a cast, from layer 1's first hit (lab hit, k = 0): split (three small shots), puddle (a ground zone), chain (a jump to the next enemy), pull (the crowd drawn in)
 function castRiders(g, B, i, x, z, ctx, n) {
   const R = B.riders, RD = F.rider, e = g.en, L = B.chain[0], sub = { lvl: ctx.lvl, sc: ctx.sc, per: [], sub: 1 };
@@ -123,8 +124,10 @@ function castRiders(g, B, i, x, z, ctx, n) {
     each(g, x + ux * RD.split.range / 2, z + uz * RD.split.range / 2, RD.split.range / 2 + 1, i, (j) => { const ax = e.x[j] - x, az = e.z[j] - z, al = ax * ux + az * uz, pe = Math.abs(ax * uz - az * ux); if (al > 0 && al < RD.split.range && pe < 0.9 && al < bd) { bd = al; best = j; } });
     addFx(g, { type: 'bolt', owner: 0, el: L.el, x, y: heightAt(x, z) + 1, z, x2: x + ux * RD.split.range, y2: heightAt(x, z) + 1, z2: z + uz * RD.split.range, dur: 0.12, color: COL[L.el], seed: s });
     if (best >= 0) hit(g, B, 0, best, sub, RD.split.scale); }
-  if (R.includes('puddle')) S0z(g, { x, z, r: RD.puddle.r, t: RD.puddle.t, dps: n * RD.puddle.share, el: L.el, B, lvl: ctx.lvl });
-  if (R.includes('chain')) { const j = nearestTo(g, x, z, RD.chain.r, i); if (j >= 0) { addFx(g, { type: 'bolt', owner: 0, el: L.el, x, y: e.y[i] + 0.9, z, x2: e.x[j], y2: e.y[j] + 0.9, z2: e.z[j], dur: 0.15, color: COL[L.el], seed: j }); damageEnemy(g, j, n * RD.chain.scale, { elem: bit(L.el), noChain: true }); } }
+  if (R.includes('split')) g.emit('fxrider', x, z, 0, 'split');
+  if (R.includes('puddle')) { S0z(g, { x, z, r: RD.puddle.r, t: RD.puddle.t, dps: n * RD.puddle.share, el: L.el, B, lvl: ctx.lvl }); g.emit('fxrider', x, z, 0, 'puddle'); }
+  if (R.includes('chain')) { const j = nearestTo(g, x, z, RD.chain.r, i); if (j >= 0) { addFx(g, { type: 'bolt', owner: 0, el: L.el, x, y: e.y[i] + 0.9, z, x2: e.x[j], y2: e.y[j] + 0.9, z2: e.z[j], dur: 0.15, color: COL[L.el], seed: j }); damageEnemy(g, j, n * RD.chain.scale, { elem: bit(L.el), noChain: true }); g.emit('fxrider', x, z, j, 'chain'); } }
+  if (R.includes('pull') && ctx.ox !== undefined) g.emit('fxrider', x, z, atan2(ctx.ox - x, ctx.oz - z), 'pull');
   if (R.includes('pull') && ctx.ox !== undefined) each(g, x, z, RD.pull.r, i, j => { const dx = ctx.ox - e.x[j], dz = ctx.oz - e.z[j]; knock(g, j, dx, dz, Math.sqrt(dx * dx + dz * dz) * RD.pull.share * F.knockDecay); });       // 12% of the way to the summon: a velocity that falls off at knockDecay covers speed / knockDecay
 }
 const S0z = (g, zn) => { fusionState(g).zones.push(zn); addFx(g, { type: 'ring', owner: 0, el: zn.el, x: zn.x, y: heightAt(zn.x, zn.z) + 0.2, z: zn.z, r: zn.r, dur: 0.3, color: COL[zn.el] }); };
@@ -231,7 +234,7 @@ export function cast(g, B, k, x, y, z, skip, lvl, m, face, fixed, sc) {
   if (d === 'pulse' || d === 'plant') { const r = (q.radius || 5) * sz; let any = false; each(g, x, z, r, skip, () => { any = true; }); if (!any && me) return false; addFx(g, { type: 'ring', owner: 0, el: L.el, x, y, z, r, dur: 0.35, color: col }); each(g, x, z, r, skip, j => hit(g, B, k, j, ctx)); nova(); return { face }; }
   // claws: from the summon, a real melee swipe in front with a lunge and a knock (a velocity, not a jump); as a later layer, phantom claws rake all round the point
   const C = F.claw, r = (k ? C.layerRange : C.range) * (B.size || 1), arc = k ? 6.3 : C.arc;
-  if (!k) { if (aim(r + 0.6) < 0 && me) return false; if (m) { m.lunge = C.lunge; m.lungeX = ux(); m.lungeZ = uz(); g.faceOf[m.id] = face; if (B.riders.includes('blood') && g.p && !g.god) g.p.hp = Math.max(1, g.p.hp - F.rider.bloodCost); } }       // blood: the summon's own claw costs 1 LP (never the last)
+  if (!k) { if (aim(r + 0.6) < 0 && me) return false; if (m) { m.lunge = C.lunge; m.lungeX = ux(); m.lungeZ = uz(); g.faceOf[m.id] = face; if (B.riders.includes('blood')) { if (g.p && !g.god) g.p.hp = Math.max(1, g.p.hp - F.rider.bloodCost); g.emit('fxrider', m.x, m.z, face, 'blood'); } } }       // blood: the summon's own claw costs 1 LP (never the last)
   const fx = ux(), fz = uz(), ca = cos(arc / 2);
   each(g, x, z, r, skip, (j, dx, dz) => { const dd = Math.sqrt(dx * dx + dz * dz) || 1; if (arc < 6.2 && (dx * fx + dz * fz) / dd < ca) return; hit(g, B, k, j, ctx, j === t ? 1 : 0.7); if (e.alive[j] && !e.ace[j]) knock(g, j, dx, dz, k ? C.layerKnock : C.knock); });
   if (!k) eachSpecial(g, x, z, r, sp => g.damageSpecial(sp, q.dmg * B.mult * lvl * ctx.sc, x, z, { elem: el }));
@@ -335,7 +338,8 @@ export function fusionTick(g, dt) {
     const ctx = { lvl: lvlOf(m), sc: 1, per: [], sub: 1 };
     for (let s = 0; s < SP.n; s++) { const a = s * 0.7854, ux = sin(a), uz = cos(a), on = []; each(g, m.x + ux * SP.range / 2, m.z + uz * SP.range / 2, SP.range / 2 + 1, -1, j => { const ax = e.x[j] - m.x, az = e.z[j] - m.z, al = ax * ux + az * uz, pe = Math.abs(ax * uz - az * ux); if (al > 0 && al < SP.range && pe < 0.9) on.push([al, j]); });
       on.sort((p, q) => p[0] - q[0]); for (const [, j] of on.slice(0, 2)) hit(g, B, 0, j, ctx, SP.scale);
-      addFx(g, { type: 'bolt', owner: 0, el: B.chain[0].el, x: m.x, y: m.y - 0.6, z: m.z, x2: m.x + ux * SP.range, y2: m.y - 0.6, z2: m.z + uz * SP.range, dur: 0.12, color: COL[B.chain[0].el], seed: s }); } }
+      addFx(g, { type: 'bolt', owner: 0, el: B.chain[0].el, x: m.x, y: m.y - 0.6, z: m.z, x2: m.x + ux * SP.range, y2: m.y - 0.6, z2: m.z + uz * SP.range, dur: 0.12, color: COL[B.chain[0].el], seed: s }); }
+    g.emit('fxrider', m.x, m.z, g.field.monsters.indexOf(m), 'spines'); }
   // the meter: kills fill it (an elite counts more); full, it fires once a Fusion is on the field
   const dk = (g.kills | 0) - S.kills0, de = (g.elitesKilled | 0) - S.elites0; S.kills0 = g.kills | 0; S.elites0 = g.elitesKilled | 0;
   if (S.stopUntil > g.t) return;       // the meter stays empty while the moves play out

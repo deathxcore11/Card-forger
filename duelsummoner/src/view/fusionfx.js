@@ -5,10 +5,14 @@
 //   - the deliveries that looked like another one: a Charge (dash) streaks along the ground, a Totem (plant) stands a post where it pulses, an Eruption (drop) and a later-layer
 //     Mortar (lob) mark the ground before they land, and the Eruption throws a column up;
 //   - each reaction kind its own flourish over the shared word and spray (hold: a ring of spikes, pull: sparks drawn in, spread: sparks thrown to the neighbours, keep: a slow sigil ring);
-//   - Cyclone's draw-in (a turning ring of wind before the blow-out) and the Orbit form's three satellites.
+//   - Cyclone's draw-in (a turning ring of wind before the blow-out) and the Orbit form's three satellites;
+//   - the riders (the sim tells each one that goes off with an 'fxrider' event): blood (a red drip from the claw), low LP (red embers on the summon as LP falls),
+//     coins (gold glints by the coins held), elite (a gold sight on the Ace), split (a spark fork), chain (a jolt where it lands), pull (sparks drawn to the summon),
+//     heal (green motes to the rider), coin (a gold coin popping up), jump (a dark streak to the next one), spines (quills standing out), puddle (a splash on its zone);
+//   - a Fusion's mutation on the summon: Twin-Core two cores turning round it (and a double ring when its second shot goes), Prismatic a mote turning through its elements.
 // Cost: no new draw calls (it feeds the existing pools: juice particles, rings and spikes, fx sparks, the enemy status attribute and the own-effect areas).
-import { buildOf } from '../sim/fusion.js';
-import { REACT_KIND, REACTIONS } from '../data/fusion.js';
+import { buildOf, buildFor } from '../sim/fusion.js';
+import { REACT_KIND, REACTIONS, FUSION as FD } from '../data/fusion.js';
 import { RAMP } from '../data/fxramp.js';
 import { ownColour } from './fxcolour.js';
 import { FUSIONS, MONSTERS } from '../data/cards.js';
@@ -23,6 +27,7 @@ const col = el => ownColour(el), body = el => (RAMP[el] || RAMP.fire)[2];
 
 export class FusionFx {
   constructor(fx, juice, actors) { this.fx = fx; this.juice = juice; this.actors = actors; this.seen = new WeakSet(); this.later = []; this.mine = null; this.orbitT = 0; this.zones = []; this.n = 0; this.drawn = {};       // drawn: how many of each look were drawn (tests read it)
+    this.eliteT = new Map(); this.mutT = 0;
     if (actors) (actors.ownHooks || (actors.ownHooks = [])).push(own => this._zones(own)); }
   ruled(id) { const D = FUSIONS[id] || MONSTERS[id]; return !!(D && (D.from || D.roster)); }
   gy(x, z) { return Math.min(heightAt(x, z), 60); }
@@ -32,6 +37,31 @@ export class FusionFx {
   onFire(g, x, z, slot, id) {
     if (g.fusionRule !== 3 || !this.ruled(id)) return; const B = buildOf(id), L = B && B.chain[0]; if (!L) return;
     const m = g.field.monsters[slot]; this.deliver(g, L, m ? m.x : x, m ? m.y - 0.6 : this.gy(x, z) + 1, m ? m.z : z, null, 0, B);
+    const R = buildFor(g, id).riders, mx = m ? m.x : x, my = m ? m.y : this.gy(x, z) + 1.5, mz = m ? m.z : z, P = g.p;
+    if (R.includes('lowlp') && P && P.maxHp && P.hp < P.maxHp) { const w = 1 - P.hp / P.maxHp, n = 1 + Math.round(w * 6); this.tally('rider:lowlp');       // low LP: red embers on the summon, more as LP falls (its hits grow up to 2x)
+      for (let j = 0; j < n; j++) { const a = Math.random() * 6.2832, r = 0.6 + Math.random() * 0.6; this.fx.spark(mx + Math.cos(a) * r, my - 0.4 + Math.random() * 0.8, mz + Math.sin(a) * r, 0, 2.5 + w * 3, 0, w > 0.5 ? 0xff4a2a : 0xd86a3a, 0.2 + w * 0.12, 0.45); } }
+    if (R.includes('coins') && (g.coins | 0) > 0) { const n = Math.min(6, 1 + Math.floor((g.coins | 0) / 25)); this.tally('rider:coins');       // coins held: gold glints on the summon, more with a fuller purse (1% a coin)
+      for (let j = 0; j < n; j++) { const a = j / n * 6.2832 + g.t; this.fx.spark(mx + Math.cos(a) * 0.9, my + 0.3, mz + Math.sin(a) * 0.9, Math.cos(a) * 1.2, 2, Math.sin(a) * 1.2, 0xffd56a, 0.22, 0.4); } }
+  }
+  // a rider went off ('fxrider': x, z, c, name; c is the target's slot for elite, chain, jump, the heading back to the summon for pull, the claw's heading for blood)
+  onRider(g, x, z, c, name) {
+    const J = this.juice, fx = this.fx, y = this.gy(x, z), P = g.p; let ok = true;
+    if (name === 'blood') { for (let j = 0; j < 6; j++) fx.spark(x + (Math.random() - 0.5) * 0.8, y + 1.4 + Math.random() * 0.6, z + (Math.random() - 0.5) * 0.8, Math.sin(c) * 2 + (Math.random() - 0.5), 0.6, Math.cos(c) * 2 + (Math.random() - 0.5), j % 2 ? 0xb01a2a : 0xe03040, 0.2, 0.5);       // the claw fed on the rider's LP: a red drip off it
+      J.ring(x, y + 0.08, z, 1.1, null, 0xc0203a, 0.3); }
+    else if (name === 'elite') { const t = this.eliteT.get(c) || -1; if (g.t - t < 0.4) return; this.eliteT.set(c, g.t); if (this.eliteT.size > 64) this.eliteT.clear();       // hunts elites: a gold sight closes on the Ace (at most 2.5 a second each)
+      fx.ring(x, y + 0.15, z, 2.2, 0xffd23f, 0.35); fx.ring(x, y + 0.15, z, 1.2, 0xfff0a0, 0.25); for (let j = 0; j < 4; j++) { const a = j * 1.5708 + 0.785; fx.spark(x + Math.cos(a) * 2.4, y + 1.2, z + Math.sin(a) * 2.4, -Math.cos(a) * 5, 0, -Math.sin(a) * 5, 0xffd23f, 0.26, 0.3); } }
+    else if (name === 'split') { fx.burst(x, y + 1, z, 6, 0xfff0c0, 4, 1.5, 0.16, 0.25, 4); }       // the shot forks: a bright spark where the three small shots leave
+    else if (name === 'chain') { const e = g.en; if (c >= 0 && c < e.max && e.alive[c]) { const ty = this.gy(e.x[c], e.z[c]); fx.burst(e.x[c], ty + 1, e.z[c], 8, 0xfff0a0, 3.5, 2, 0.16, 0.3, 6); J.ring(e.x[c], ty + 0.1, e.z[c], 1.2, null, 0xffe680, 0.22); } }       // the jump lands: a jolt on the next enemy
+    else if (name === 'pull') { const r = FD.rider.pull.r, ux = Math.sin(c), uz = Math.cos(c); for (let j = 0; j < 12; j++) { const a = j / 12 * 6.2832, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; fx.spark(px, y + 0.7, pz, ux * 7 + (x - px) * 1.2, 0.3, uz * 7 + (z - pz) * 1.2, 0x9fd8ff, 0.2, 0.4); }       // the crowd drawn toward the summon: sparks from the edge, leaning its way
+      J.ring(x, y + 0.08, z, r, null, 0x9fd8ff, 0.3); }
+    else if (name === 'heal' && P) { const py = (P.y || y) + 1.2; for (let j = 0; j < 6; j++) { const dx = P.x - x, dz = P.z - z, d = Math.hypot(dx, dz) || 1, s = Math.min(14, d * 2.2) / d; fx.spark(x + (Math.random() - 0.5), y + 1 + Math.random(), z + (Math.random() - 0.5), dx * s, (py - y) * 1.5 + 1, dz * s, 0x7cf08a, 0.24, 0.5); }       // a kill heals the rider: green motes fly from the body to the rider
+      fx.ring(P.x, (P.y || y) + 0.2, P.z, 1.4, 0x7cf08a, 0.35); }
+    else if (name === 'coin') { J.flash(x, y + 1.6, z, 0xffd56a, 1.4, 0.18); fx.burst(x, y + 1.2, z, 7, 0xffd56a, 2.2, 5, 0.2, 0.55, 12); }       // a kill drops a coin: a gold pop, straight into the purse
+    else if (name === 'jump') { const e = g.en; if (c >= 0 && c < e.max && e.alive[c]) { J.beam(x, y + 0.9, z, e.x[c], this.gy(e.x[c], e.z[c]) + 0.9, e.z[c], 'dark', body('dark'), 0.3); fx.burstEl(e.x[c], this.gy(e.x[c], e.z[c]) + 1, e.z[c], 6, ROW.dark, 2, 2, 0.2, 0.4, 3); } }       // the curse jumps on: a dark streak to the next one
+    else if (name === 'spines') { const m = g.field.monsters[c], gy0 = m ? this.gy(m.x, m.z) : y; for (let j = 0; j < 8; j++) { const a = j * 0.7854, r = 1.1; J.spike(x + Math.sin(a) * r, z + Math.cos(a) * r, 0.22, 1.2 + (j % 2) * 0.5, j % 2 ? 0xe8dcc0 : 0xb8a888, 0.4, j * 0.01); } J.ring(x, gy0 + 0.08, z, 1.6, null, 0xe8dcc0, 0.25); }       // crowded: quills stand out all round before the spines fly
+    else if (name === 'puddle') { fx.burst(x, y + 0.3, z, 10, 0x9fd8ff, 3, 2.5, 0.18, 0.4, 10); }
+    else ok = false;
+    if (ok) this.tally('rider:' + name);
   }
   // one layer's delivery look at (x, y, z); face: the heading when it fires without a target
   deliver(g, L, x, y, z, face, k, B) {
@@ -65,13 +95,15 @@ export class FusionFx {
     // (due ones first: a layer that ran this tick tells its own landing before the landing is read from the queue below)
     for (let i = this.later.length - 1; i >= 0; i--) { const w = this.later[i]; if (w.kind === 'cyclone' && w.t <= g.t) { this._cyclone(g, w, dt); if (g.t > w.t + w.T) this.later.splice(i, 1); continue; } if (w.t > g.t) continue; this.later.splice(i, 1);
       if (w.kind === 'layer') { const ev = w.ev, L = ev.B.chain[ev.k]; if (L) this.deliver(g, L, ev.x, this.gy(ev.x, ev.z) + 1, ev.z, ev.fixed ? ev.face : null, ev.k, ev.B); }
-      else if (w.kind === 'erupt') this._erupt(w.x, w.z, w.r, w.el); }
+      else if (w.kind === 'erupt') this._erupt(w.x, w.z, w.r, w.el);
+      else if (w.kind === 'twin' && w.m && g.field.monsters.includes(w.m)) { const m = w.m; this.tally('mut:twin-shot'); this.fx.ring(m.x, m.y - 0.6, m.z, 1.3, col(w.el), 0.25); this.fx.ring(m.x, m.y - 0.6, m.z, 0.8, 0xffffff, 0.2); } }       // Twin-Core's second shot: a double ring on the summon as it goes
     for (const ev of S.q) { if (this.seen.has(ev)) continue; this.seen.add(ev);
       if (ev.kind === 'layer') this.later.push({ t: ev.t, kind: 'layer', ev });
       else if (ev.kind === 'burst' && ev.B && ev.B.chain[ev.k] && !this._near(ev)) { const L = ev.B.chain[ev.k]; this._tell(g, ev.x, ev.z, ev.r, L.el, Math.max(0.05, ev.t - g.t), L.d === 'drop' ? 'drop' : 'lob'); }
-      else if (ev.kind === 'stopper' && ev.el === 'wind') this.later.push({ t: ev.t, kind: 'cyclone', T: 1.2, x: g.p.x, z: g.p.z }); }
+      else if (ev.kind === 'stopper' && ev.el === 'wind') this.later.push({ t: ev.t, kind: 'cyclone', T: 1.2, x: g.p.x, z: g.p.z });
+      else if (ev.kind === 'again' && ev.B && ev.B.twin && ev.sc === FD.twin.scale) this.later.push({ t: ev.t, kind: 'twin', m: ev.m, el: ev.B.chain[0].el }); }
     if (this.later.length > 300) this.later.splice(0, this.later.length - 300);
-    this._status(g, S); this._orbit(g, dt); this.zones = S.zones;
+    this._status(g, S); this._orbit(g, dt); this._mutation(g, dt); this.zones = S.zones;
   }
   _near(ev) { for (const w of this.later) if ((w.kind === 'erupt' || w.kind === 'none') && Math.abs(w.x - ev.x) < 0.5 && Math.abs(w.z - ev.z) < 0.5) return true; return false; }       // the summon's own drop was told already at 'fire'
   _cyclone(g, w, dt) { if (!w.told) { w.told = true; this.tally('cyclone'); } const u = (g.t - w.t) / w.T, R = 24 * (1 - 0.7 * u), n = Math.min(8, Math.floor(dt * 160 + Math.random())), y = this.gy(w.x, w.z);
@@ -92,6 +124,12 @@ export class FusionFx {
   _orbit(g, dt) { this.orbitT += dt; if (this.orbitT < 0.05) return; this.orbitT = 0;
     for (const m of g.field.monsters) { if (!m) continue; const B = buildOf(m.id); if (!B || !B.forms || !B.forms.includes('Orbit')) continue; const el = B.chain[1] ? B.chain[1].el : B.chain[0].el;
       for (let s = 0; s < 3; s++) { const a = g.t * 1.8 + s * 2.0944, x = m.x + Math.sin(a) * 5.5, z = m.z + Math.cos(a) * 5.5; this.fx.sparkEl(x, m.y, z, 0, 0.3, 0, ROW[el] || 0, 0.34, 0.12); } this.tally('orbit'); } }
+  // a Fusion's mutation on its summon (the run's roll, g.fxMut): Twin-Core two small cores turning round it, opposite each other, in its Line's element and white;
+  // Prismatic one mote turning above it, its colour stepping through every element the build carries (the added one too)
+  _mutation(g, dt) { this.mutT += dt; if (this.mutT < 0.06 || !g.fxMut) return; this.mutT = 0;
+    for (const m of g.field.monsters) { if (!m) continue; const M = g.fxMut[m.id]; if (!M) continue; const B = buildFor(g, m.id);
+      if (M.k === 'twin') { const a = g.t * 3.2; for (let s = 0; s < 2; s++) { const b = a + s * 3.1416; this.fx.spark(m.x + Math.sin(b) * 1.4, m.y - 0.2, m.z + Math.cos(b) * 1.4, 0, 0.2, 0, s ? 0xffffff : col(B.chain[0].el), 0.28, 0.14); } this.tally('mut:twin'); }
+      else if (M.k === 'prism') { const els = B.els, el = els[Math.floor(g.t * 2) % els.length], a = g.t * 2.4; this.fx.spark(m.x + Math.sin(a) * 1.1, m.y + 1.2, m.z + Math.cos(a) * 1.1, 0, 0.3, 0, col(el), 0.3, 0.2); this.tally('mut:prism'); } } }
   // the ground zones while they hurt: a lit disc in the element's colour, fading over its last second
   _zones(own) { for (const zn of this.zones || []) { if (!(zn.t > 0)) continue; this.tally('zone'); own.area(zn.x, this.gy(zn.x, zn.z) + 0.08, zn.z, zn.r, col(zn.el), true, 0, 1, 0, Math.min(1, zn.t)); if (Math.random() < 0.3) this.fx.sparkEl(zn.x + (Math.random() - 0.5) * zn.r, this.gy(zn.x, zn.z) + 0.3, zn.z + (Math.random() - 0.5) * zn.r, 0, 2 + Math.random() * 2, 0, ROW[zn.el] || 0, 0.2, 0.6); } }
 }

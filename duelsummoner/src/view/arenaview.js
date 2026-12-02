@@ -62,7 +62,8 @@ export class ArenaView {
     if (this.label && (this.lt = (this.lt || 0) + 1) % 10 === 0) {
       let n = 0; const e = g.en; for (let i = 0; i < e.max; i++) n += e.alive[i];
       const S = g.fx3, names = S && S.stopUntil > g.t && S.stopperNames ? '\nshow-stopper: ' + S.stopperNames.join(' + ') : '', rx = S ? '  reactions ' + S.reactions : '';
-      this.label.textContent = 'ARENA  enemies ' + n + '  kills ' + (g.kills | 0) + (A.horde ? '  horde ' + A.horde : '') + rx + '  (wheel: zoom)' + names;
+      const mu = []; if (g.fxMut && g.field) for (const m of g.field.monsters) { const M = m && g.fxMut[m.id]; if (M) mu.push(M.k === 'twin' ? 'Twin-Core' : 'Prismatic +' + M.el + ' +' + M.rider); }       // the Fusions' mutations on the field
+      this.label.textContent = 'ARENA  enemies ' + n + '  kills ' + (g.kills | 0) + (A.horde ? '  horde ' + A.horde : '') + rx + '  (wheel: zoom)' + (mu.length ? '\nmutation: ' + mu.join(', ') : '') + names;
     }
   }
 }
