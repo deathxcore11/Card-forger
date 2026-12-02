@@ -36,6 +36,8 @@ import { Input } from './core/input.js';
 import { clock } from './core/util.js';
 import { buildMapMesh } from './view/mapMesh.js';
 import { chooseStartYaw } from './view/startview.js';
+import { loadVortex, buildMouth, poseMouth, disposeMouth } from './view/mouthintro.js';
+import { mouthId, seenKey, mouthTimeline, playLength, timeAt, mouthSpot, riderAt, camAt, smooth } from './view/mouthplan.js';
 import { prewarmStage } from './gen/v2/stagemap.js';
 import { buildGateSeal } from './view/gateseal.js';
 import { buildWater, ripple, ageRipples } from './view/water.js';
@@ -382,16 +384,89 @@ function beginNow(mode, sel) {
   { const q = (/[?&]court=([a-z]+)/.exec(DQ) || [])[1], open = courtOpenFor(MAPS_ALL.map(m => m.id), id => (mapRecord(save.meta, id, 'hard', 'run').cleared || []).length > 0);       // the Court: met after the night's boss on Hard once every map is cleared on Hard (?court=<god> to meet one in any run)
     game.opts.court = COURT_GODS.includes(q) ? q : game.opts.difficulty === 'hard' && open ? godToMeet(courtMeta(save.meta).beaten, Date.now() & 0xffff) : null;
     if (game.opts.court) loadMapModels(godDeck(game.opts.court)); }       // its four Court God summons, loaded long before the fight
-  ended = false; plateIdol = false; sigils.length = 0; lastFusions = 0; holdT = 0; seenSp.clear(); fx.push = 0; capBurstDone = false; tb.on = false; tb.fired = false; fx.dir.newRun(); fx.stopB.log.length = 0; fx.stopB.last = -1e9; fx.stopLog.length = 0; game.opts.meta = simMeta(save.meta); bars.reset(); game.reset(/[?&]seed=(\d+)/.test(DQ) ? +/[?&]seed=(\d+)/.exec(DQ)[1] : Date.now() & 0xffff, duelist); game.acc = 0; input.yaw = 0; input.pitch = 0; startYawDue = true; chase.reset(); input.keys = {};
+  ended = false; plateIdol = false; sigils.length = 0; lastFusions = 0; holdT = 0; seenSp.clear(); fx.push = 0; capBurstDone = false; tb.on = false; tb.fired = false; fx.dir.newRun(); fx.stopB.log.length = 0; fx.stopB.last = -1e9; fx.stopLog.length = 0; game.opts.meta = simMeta(save.meta); bars.reset(); mouthWant(); game.reset(/[?&]seed=(\d+)/.test(DQ) ? +/[?&]seed=(\d+)/.exec(DQ)[1] : Date.now() & 0xffff, duelist); game.acc = 0; input.yaw = 0; input.pitch = 0; startYawDue = true; chase.reset(); input.keys = {};
   for (const m of actors.monsters.values()) scene.remove(m); actors.monsters.clear();
   for (const m of actors.specials.values()) scene.remove(m); actors.specials.clear();
   for (const m of actors.chests.values()) scene.remove(m); actors.chests.clear();
   drawHud(game, true); setMode('play'); lock();
   { const k = MAPKEY[game.opts.theme] || 'desert'; setRoom(SD.room(k)); introWant = k; }
   SD.board(actors._board3 ? actors._board3.id : null);       /* the shimmer is set again on every run start and restart */       // stage 1's room and map intro (the sim's 'stage' event comes from stage 2 on); the intro goes out once the stage music is planned, on the next beat of the music you hear (see rideJuice)
+  mouthBegin();
   const blind = !!game.oaths.blind; for (const id of ['minimap', 'boss', 'plate']) $(id).style.visibility = blind ? 'hidden' : '';      // Blind Oath
 }
 function pickDuelist(id) { duelist = id; }
+// ---- the run's opening (LOAD-08): the summoner's mouth (src/view/mouthplan.js, src/view/mouthintro.js). The sim waits (game.intro) while it plays.
+// In full the first time on each map and time of day (save.meta.mouthsSeen), then a 2 s cut; Reduce motion plays it twice as fast, with no shudder or shake.
+// A tap, A, Space or Enter skips it: the sim starts at once and the camera eases into the run camera. No mouth model (or none in 2 s): the run starts as before.
+let mouthI = null; const mouthHold = 14;       // the sim's own cap on the wait, past any load and the longest opening
+function mouthWant() {
+  if (mouthI) mouthEnd(true);
+  const m = game.opts.mode, ok = RUN_OPEN && (m === 'run' || m === 'quick') && !game.opts.test && !game.opts.gym && !PROOF && devParam('mouth') !== '0';       // (mouth=0: a dev visit without it)
+  game.opts.intro = ok ? mouthHold : 0; if (!ok) return;
+  const time = themeFor(game.opts.theme, 0).time, id = mouthId(duelist, time), key = seenKey(game.opts.map, time), seen = save.meta.mouthsSeen || (save.meta.mouthsSeen = []), rm = !!save.settings.reduceMotion;
+  const mode = seen.includes(key) ? 'cut' : rm ? 'reduce' : 'full'; if (!seen.includes(key)) { seen.push(key); writeSave(host, save); }       // seen once it has started: a skip still counts
+  const TL = mouthTimeline(id); mouthI = { id, duelist, time, mode, rm, TL, len: playLength(mode, TL), c: 0, t: 0, wait: 0, m: null, opened: false, shut: false, tail: null };
+  { const h = parseFloat(devParam('mouth')); if (h > 0) { mouthI.mode = rm ? 'reduce' : 'full'; mouthI.len = playLength(mouthI.mode, TL); mouthI.hold = Math.min(mouthI.len - 0.01, h); } }       // mouth=<s> (dev): a still of the opening at s seconds, for pictures
+  loadMapModels([id]); loadVortex();
+}
+function mouthBegin() { if (!mouthI) return; document.body.classList.add('mouthOn'); const el = $('mouthSkip'); if (el) el.textContent = inputMode() === 'touch' ? 'Tap to skip' : document.body.dataset.input === 'pad' ? 'A to skip' : 'Space to skip'; }
+function mouthHud(on) { document.body.classList.toggle('mouthOn', on); if (!on) { const nm = $('mouthName'); if (nm) nm.classList.remove('on'); } }
+function mouthEnd() { const I = mouthI; if (!I) return; mouthI = null; window.__dsMouthT = -1; disposeMouth(I.m); mouthHud(false); game.skipIntro(); }
+// a skip: the sim starts now; the face drops away and the camera eases from where it is into the run camera over 0.45 s (no snap)
+function mouthSkip() {
+  const I = mouthI; if (!I || MODE !== 'play' || I.c < 0.3 || I.tail) return false;
+  if (!I.m) { mouthEnd(); return true; }
+  if (I.opened && !I.shut) SD.ui('mouth-shut', I.id);       // skipped while open: the lips meet now
+  I.tail = { k: 0, pos: camera.position.clone(), q: camera.quaternion.clone(), y: I.m.bg.root.position.y }; mouthHud(false); game.skipIntro(); return true;
+}
+window.addEventListener('keydown', e => { if (mouthI && (e.code === 'Space' || e.code === 'Enter') && mouthSkip()) e.preventDefault(); }, true);
+window.addEventListener('pointerdown', () => { if (mouthI) mouthSkip(); }, true);
+// each frame before the camera is final: wait for the model, place the mouth, play the timeline
+function mouthFrame(dt) {
+  const I = mouthI; if (!I) return;
+  if (I.tail) { if (MODE === 'play') I.tail.k += dt / 0.45; if (I.tail.k >= 1) mouthEnd(); else if (I.m) { const e = smooth(I.tail.k); I.m.bg.root.position.y = I.tail.y - e * 12; } return; }
+  if (!game.intro) { mouthEnd(); return; }       // the sim's cap ran out first
+  if (MODE !== 'play' || mapOpen) return;
+  const p = game.p;
+  if (!I.m) {
+    I.wait += dt; const M = BLOCKS_M[I.id];
+    if (!M || !curTheme || viewMapKey !== game.map.key) { if (I.wait > 2) mouthEnd(); return; }
+    I.m = buildMouth(M, I.duelist, I.time, (curTheme.now && curTheme.now.ground) || curTheme.ground); if (!I.m) { mouthEnd(); return; }
+    const free = (x, z) => { const col = game.colliders; if (col && col.ensure) col.ensure(x - 2, z - 2, x + 2, z + 2); return !(col && solidAtCol(col, x, z, 0.4)) && Math.abs(heightAt(x, z) - p.y) < 1.6; };
+    const S = I.spot = mouthSpot(p.x, p.z, input.yaw, free); I.sx = p.x; I.sz = p.z; I.sy = p.y;
+    I.m.group.position.set(S.x, Math.min(heightAt(S.x, S.z), p.y + 0.3), S.z); I.m.group.rotation.y = Math.atan2(S.dx, S.dz); scene.add(I.m.group);
+    input.yaw = Math.atan2(-S.dx, -S.dz); input.pitch = 0; chase.reset();       // the rider lands facing away from the mouth, and the run camera waits behind them for the fall
+    if (I.mode !== 'cut') play('SF065', { gain: -7 });       // the stone grind as the face rises
+    const nm = $('mouthName'); if (nm) { const MP = MAPS_ALL.find(q => q.id === game.opts.map); nm.innerHTML = '<small>' + (MP ? MP.name : '') + '</small><b>' + I.time.charAt(0).toUpperCase() + I.time.slice(1) + '</b>'; }
+  }
+  if (Math.hypot(p.x - I.sx, p.z - I.sz) > 3) { mouthEnd(); return; }       // something moved the rider (a dev drop): no opening
+  I.c = I.hold !== undefined ? I.hold : Math.min(I.len, I.c + dt); const TL = I.TL, t = I.t = timeAt(I.c, I.mode, TL); window.__dsMouthT = I.c;
+  if (!I.opened && t >= TL.open - 0.03) { I.opened = true; SD.ui('mouth-open', I.id); const nm = $('mouthName'); if (nm && I.mode !== 'cut') nm.classList.add('on'); }       // the open hit, on the downbeat the cue puts at open
+  if (!I.shut && t >= TL.shut - 0.03) { I.shut = true; SD.ui('mouth-shut', I.id); const nm = $('mouthName'); if (nm) nm.classList.remove('on'); }       // the lips meet
+  I.pose = poseMouth(I.m, t, TL, I.rm || I.mode === 'cut'); I.rider = riderAt(t, TL);
+  if (I.c >= I.len) { mouthEnd(); return; }       // the camera is already the run camera: nothing moves at the hand-over
+}
+const _mq = new T.Quaternion(), _mL = new T.Vector3(), _mo = new T.PerspectiveCamera(), _mS = new T.Vector3();       // (_mo: a camera, so lookAt points its -z at the target)
+function mouthCam() {
+  const I = mouthI; if (!I || !I.m) return;
+  if (I.tail) { const e = smooth(Math.min(1, I.tail.k)); camera.position.lerpVectors(I.tail.pos, camera.position, e); _mq.copy(camera.quaternion); camera.quaternion.copy(I.tail.q).slerp(_mq, e); return; }
+  if (!I.pose) return;
+  const S = I.spot, TL = I.TL, t = I.t, g = I.m.group.position, rx = -S.dz, rz = S.dx, C = camAt(t, TL, I.rm || I.mode === 'cut'), R = I.rider;       // (dx, dz): out of the mouth toward the spawn; (rx, rz) to its right
+  const n = I.rm || I.mode === 'cut' ? 0 : I.pose.ground, tt = performance.now() / 1000, j = n * 0.045;       // the soft ground shake: a slow, smooth wobble, never a jolt
+  _mo.position.set(I.sx + S.dx * C.d + rx * C.side + j * Math.sin(tt * 31), I.sy + C.h + j * Math.sin(tt * 37 + 1.3), I.sz + S.dz * C.d + rz * C.side + j * Math.sin(tt * 29 + 2.1));
+  _mS.set(g.x, g.y + 4.2 + C.lift * 0.8, g.z); _mL.set(g.x + S.dx * R.z, I.sy + 1.2 + R.y * 0.5, g.z + S.dz * R.z); _mS.lerp(_mL, C.look); _mo.lookAt(_mS);
+  camera.position.lerpVectors(_mo.position, camera.position, C.fall); _mq.copy(camera.quaternion); camera.quaternion.copy(_mo.quaternion).slerp(_mq, C.fall);       // the fall: from the intro camera into the run camera, which it equals at the end
+}
+// the rider as the view draws it: out of the vortex on the card; the sim's own rider is put back right after the actors are drawn
+let mouthRide = null;
+function mouthRiderOn() {
+  const I = mouthI; if (!I || !I.m || !I.rider || I.tail) return null; const p = game.p, R = I.rider, S = I.spot, g = I.m.group.position;
+  const keep = { x: p.x, y: p.y, z: p.z, px: p.px, py: p.py, pz: p.pz, face: p.face, pface: p.pface, ride: p.ride };
+  const x = g.x + S.dx * R.z, z = g.z + S.dz * R.z, y = R.on ? (R.landed ? I.sy : Math.max(heightAt(x, z), g.y)) + R.y : g.y - 30, h = Math.atan2(S.dx, S.dz);
+  if (!mouthRide) mouthRide = makeRide(); mouthRide.on = true; mouthRide.heading = h; mouthRide.speed = R.speed;
+  p.x = p.px = x; p.y = p.py = y; p.z = p.pz = z; p.face = p.pface = h; p.ride = mouthRide;
+  return () => Object.assign(p, keep);
+}
 let _lmKey = '', _lm = null;
 function menuLandmark() {       // what the menu camera looks toward: the nearest big mesa 45 to 220 m from the spawn (the gate has no beacon any more); the gate only if there is none
   const m = game.map; if (!m) return null; if (_lmKey === m.key) return _lm; _lmKey = m.key; let best = null, bd = 1e9;
@@ -481,6 +556,7 @@ function systemBack(viaHistory) {
 window.addEventListener('popstate', () => { systemBack(true); });
 installBridge(() => systemBack(false));       /* inside the app the system Back comes as window.DS_BACK() instead (src/core/appbridge.js) */
 function padPress(n) {
+  if (mouthI && n === 'a' && mouthSkip()) return;       // A skips the run's opening (LOAD-08)
   if (MODE === 'play' && n === 'select' && game.opts.test && game.opts.test.id === 'custom') return;       // a park from the Level builder: Select + RT goes back to the editor, a Select tap alone resets (src/core/bench.js reads the pad)
   if (TEST && MODE === 'play' && n === 'select') { testReset(); return; }       // a test drop: Select (View) puts the rider back at the drop point
   if (kit && kit.on && inAppPad()) { kit.press(n); return; }       // inside the app the kit cannot read the pad itself; in a browser it does
@@ -955,6 +1031,7 @@ function frame(now) {
   // the menu camera: lower and almost level, so the horizon sits about 47% down and the dunes, the mesa and the gate beam show behind the panels, while Kael stays where he was on screen
   if (MODE === 'start' && game.p && !(game.p.ride && game.p.ride.on)) { game.p.ride = Object.assign(makeRide(), { on: true, heading: game.p.face || 0, speed: 0 }); game.p.grounded = true; }       // the menu: the duelist stands on the hovering card (the ride pose's idle sway), never on foot
   if (MODE === 'start' && !(window.__ds && window.__ds.camHold)) { const tc = performance.now() / 1000, ac = (menuLandmark() ? Math.atan2(game.map.spawn.x - menuLandmark().x, game.map.spawn.z - menuLandmark().z) : 0.7) + Math.sin(tc * 0.08) * 0.5, pc = game.p; camera.position.set(pc.x + Math.sin(ac) * 7.2, pc.y + 1.35 + Math.sin(tc * 0.3) * 0.12, pc.z + Math.cos(ac) * 7.2); const sh = innerWidth > innerHeight * 1.25 ? (document.body.dataset.cam === 'left' ? -3.4 : 0) : 0; camera.lookAt(pc.x - Math.cos(ac) * sh, camera.position.y + 0.42, pc.z + Math.sin(ac) * sh); }       // the Camp: a slow orbit around the duelist while a menu is up (view only)
+  if (mouthI) { mouthFrame(dtReal || 0); mouthCam(); }       // the run's opening owns the camera until it falls in behind the rider
   if (window.__ds && window.__ds.camHold) { const h = window.__ds.camHold; camera.position.set(h.x, h.y, h.z); camera.lookAt(h.lx, h.ly, h.lz); }   // test hook: fixed camera for pictures
   updateSee(camera, ip, renderer);                                         // the see-through uniforms, from the unshaken camera and the smoothed duelist
   if (MODE === 'play') ambient.update(dtReal, camera, game.en);
@@ -983,7 +1060,7 @@ function frame(now) {
   head.x = ip.x; head.y = ip.y + 1.5; head.z = ip.z;
   window.__dsBeat = boardBeat(); window.__dsCalm = !!save.settings.reduceMotion;
   { const mc = musicClock(); if (mc && audio.ctx && mc.bpm) { window.__dsBeat = (mc.bar || 0) * 4 + (audio.ctx.currentTime - mc.startTime) * mc.bpm / 60; window.__dsBpm = mc.bpm; } else { window.__dsBeat = undefined; window.__dsBpm = 0; } }       // the band's beat, a smooth count, for everything that moves on it (the rider's pose, the board)
-  actors.update(game, alpha, camera.position, head, dtReal);
+  { const back = mouthRiderOn(); actors.update(game, alpha, camera.position, head, dtReal); if (back) back(); }
   if (actors.rig && actors.rig.marker) {      // the duelist marker (Auto): a white chevron over the head once the head has been out of sight for 0.5 s; it bobs
     const R = actors.rig; hiddenT = tagBlocked(head) ? hiddenT + (dtReal || 0.016) : 0; const on = hiddenT > 0.5 || (window.__ds && window.__ds.markerAlways === true);
     R.marker.visible = on && MODE === 'play'; if (on) R.marker.position.y = 2.55 + Math.sin(performance.now() / 180) * 0.08;
