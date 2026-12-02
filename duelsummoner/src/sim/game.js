@@ -137,6 +137,7 @@ export class Game {
   logDealt(d) {
     const name = this.srcNames[this.curSrc], m = Math.floor(this.mode !== 'classic' ? (this.scTotal + this.sc) / 60 : this.t / 60);
     const a = this.dealtLog[name] || (this.dealtLog[name] = []); a[m] = (a[m] || 0) + d;
+    if (this.inReact > 0) this.reactDealt = (this.reactDealt || 0) + d;       // measuring only (tools/balancesim.mjs): the share of it that reactions dealt
   }
   fireBolt(x, y, z, vx, vz, life, dmg, r, src, kind) {       // kind: 1 a net (sim/desert.js), 2 a ballista bolt that no cover stops
     for (const b of this.eb) if (!b.on) { Object.assign(b, { on: true, x, y, z, vx, vz, life, dmg, r, px: x, pz: z, src: src || 'Glass Seer bolt', kind: kind || 0 }); return; }

@@ -190,15 +190,17 @@ function status(g, i, el, B, depth, lvl, knot) {
   const kind = REACT_KIND[name], x = e.x[i], y = e.y[i], z = e.z[i], col = COL[el], base = B.chain[0].q.dmg * B.mult * lvl;
   addFx(g, { type: 'ring', owner: 0, el, x, y: y + 0.2, z, r: kind === 'spread' ? 4 : 3.2, dur: 0.35, color: col }); g.emit('reaction', x, z, 0, name);
   const times = V && V['reaction-flask'] && !S.flask[i] ? 2 : 1; S.flask[i] = 1;       // Reaction Flask: the first reaction on an enemy goes off twice
+  g.inReact = (g.inReact | 0) + 1;       // (measuring only: logDealt also counts what reactions deal, for the balance sim)
   for (let rep = 0; rep < times; rep++) {
   if (kind === 'burst') { each(g, x, z, 3.2, -1, j => { damageEnemy(g, j, base * F.reactDmg, { elem: bit(el), noChain: true }); }); eachSpecial(g, x, z, 3.2, sp => g.damageSpecial(sp, base * F.reactDmg, x, z, { area: true, elem: bit(el) })); }
-  else if (kind === 'zone') S.zones.push({ x, z, r: 2.6, t: 4, dps: base * 1.2, el, B, lvl });
+  else if (kind === 'zone') S.zones.push({ x, z, r: 2.6, t: 4, dps: base * 1.2, el, B, lvl, react: 1 });
   else if (kind === 'spread') each(g, x, z, 4, i, j => { for (const q of [el, o]) { S.el[j] |= bit(q); S.elT[j * 8 + EI[q]] = F.statusT; } if (el === 'poison' || o === 'poison') S.venom[j] = Math.min(F.venomCap, S.venom[j] + 2); track(S, j); });
   else if (kind === 'hold') each(g, x, z, 3, -1, j => { e.root[j] = Math.max(e.root[j], 1.6); });
   else if (kind === 'pull') each(g, x, z, 5, i, (j, dx, dz) => knock(g, j, -dx, -dz, 8));
   else for (let k = 0; k < 8; k++) if (S.el[i] & (1 << k)) S.elT[i * 8 + k] = 9;
   if (B.loop && S.loopCd <= 0) { S.loopCd = F.loopCd; each(g, x, z, 3, -1, j => { damageEnemy(g, j, base * F.loop, { elem: bit(el), noChain: true }); if (e.alive[j]) for (const q of B.els) status(g, j, q, B, 1, lvl); }); }
   }
+  g.inReact--;
 }
 
 // ---- casting a layer ----
@@ -345,7 +347,7 @@ export function fusionTick(g, dt) {
   // ground zones: an enemy standing in several takes only the strongest; they hurt four times a second
   if (S.zones.length) { S.zoneT -= dt; for (const zn of S.zones) zn.t -= dt; S.zones = S.zones.filter(zn => zn.t > 0);
     if (S.zoneT <= 0) { S.zoneT = 0.25; S.tick++; S.zones.sort((a, b) => b.dps - a.dps);
-      for (const zn of S.zones) each(g, zn.x, zn.z, zn.r, -1, j => { if (S.zn[j] === S.tick) return; S.zn[j] = S.tick; damageEnemy(g, j, zn.dps * 0.25, { noCrit: true, elem: bit(zn.el), noChain: true }); if (e.alive[j] && zn.B && !(S.el[j] & bit(zn.el))) status(g, j, zn.el, zn.B, 1, zn.lvl); }); } }
+      for (const zn of S.zones) each(g, zn.x, zn.z, zn.r, -1, j => { if (S.zn[j] === S.tick) return; S.zn[j] = S.tick; g.inReact = zn.react | 0; damageEnemy(g, j, zn.dps * 0.25, { noCrit: true, elem: bit(zn.el), noChain: true }); if (e.alive[j] && zn.B && !(S.el[j] & bit(zn.el))) status(g, j, zn.el, zn.B, 1, zn.lvl); }); g.inReact = 0; } }
   // the totems (lab simTick): each counts down and, once its wait is over and an enemy is within its reach, pulses on everything there with its layer (one cast a pulse: riders, links)
   if (S.totems.length) { for (const T of S.totems) { T.t -= dt; T.cd -= dt; if (T.t <= 0 || T.cd > 0) continue; let any = false; each(g, T.x, T.z, T.r, -1, () => { any = true; }); if (!any) continue;
       T.cd = T.rate; S.pulses++; const own = T.own, y = heightAt(T.x, T.z), cs = g.curSrc, ctx = { lvl: T.lvl, sc: 1, per: [], lp: T.lp, shard: T.shard, d: 'plant', own, ox: T.k === 0 && own ? own.x : undefined, oz: T.k === 0 && own ? own.z : undefined };       // sc 1: the lab's totem hits at full share, whatever cast planted it
