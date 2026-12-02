@@ -667,7 +667,7 @@ export class Actors {
     const spLive = this._spLive || (this._spLive = new Set()); spLive.clear();
     for (const sp of g.sp) {
       if (!sp.alive) continue; spLive.add(sp);
-      let mesh = this.specials.get(sp); if (!mesh && sp.look && !BLOCKS[sp.look]) continue;       /* a Court look still loading: nothing is drawn until it is there, never a stand-in */
+      let mesh = this.specials.get(sp); if (!mesh && sp.look && !BLOCKS[sp.look] && !sp.park) continue;       /* (a park's elite or guardian whose figure has no model of its own is drawn as its engine's own: never left undrawn) */       /* a Court look still loading: nothing is drawn until it is there, never a stand-in */
       if (!mesh) { mesh = this._specialMesh(sp); mesh.traverse(o => { if (o.material && !o.material._seeActor) { o.material._seeActor = true; seeActor(o.material); } }); this.specials.set(sp, mesh); mesh.userData.born = this.vt; fx.ring(sp.x, sp.y, sp.z, 5, 0xe8b84a, 0.7); fx.burst(sp.x, sp.y + 1, sp.z, 24, 0xe8b84a, 4, 6, 0.3, 0.8, 6); fx.moment('special', 'B', { shake: 0.25 }); }
       mesh.scale.setScalar((0.3 + 0.7 * this._pop((this.vt - mesh.userData.born) / 0.6)) * mesh.userData.base);
       const x = pl(sp.px, sp.x, a), y = pl(sp.py, sp.y, a), z = pl(sp.pz, sp.z, a);
