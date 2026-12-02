@@ -78,6 +78,7 @@ export const skyModelsKey = () => SKY_MODELS.map(id => (BLOCKS[id] ? 1 : 0)).joi
 // the kit's own pair of materials: its glow is one clone whose brightness breathes (the underside's seams and the rim's lamps are rings 100 m across, so
 // they pulse in light, never in size). Where the rim has fallen away (sim/sky.js octant) the kit is cut away with it: fragments over those eighths, more
 // than 8 m from the middle, are dropped.
+const skyOctant = (u, v) => { const au = Math.abs(u), av = Math.abs(v), h = au >= av ? 0 : 1; if (u >= 0 && v >= 0) return h; if (u < 0 && v >= 0) return 3 - h; if (u < 0) return 4 + h; return 7 - h; };       // sim/sky.js octant, for the view
 const OCT_GLSL = 'int skyOct(float u, float v) { float au = abs(u), av = abs(v); int h = au >= av ? 0 : 1; if (u >= 0.0 && v >= 0.0) return h; if (u < 0.0 && v >= 0.0) return 3 - h; if (u < 0.0) return 4 + h; return 7 - h; }\n';
 function kitMats(S) {
   const B = blockMats(), fall = []; for (let k = 0; k < 8; k++) fall.push(S.fallen && S.fallen.has(k) ? 1 : 0); const cut = fall.some(f => f);
@@ -113,7 +114,10 @@ function dressSky(S, g) {
   // the underside: the slab the floor lies on (its top a hair under the floor), widened to the stone rim's inner course, the upside-down stepped pyramid hanging from it
   const KU = (SKY_R - 1.2) / 60.5; put('ds-a-underside', 0, 0, yF - 1.03, 1, 0, [KU, 1, KU]);
   // the rim: 32 gold-capped posts and their low kerb on the deck, just outside the coping (opened a hair so no post foot stands over the lip)
-  put('ds-a-rim', 0, 0, yD, 1, 0, 1.01);
+  { const R = put('ds-a-rim', 0, 0, yD, 1, 0, 1.01, S.fallen && S.fallen.size ? MT.free : MT);       // the rim comes in eight closed sections (e1..e8, lamps l1..l8, pivots at their middles): a fallen eighth hides its whole section, no cut
+    if (R && S.fallen && S.fallen.size && R.p.e1) { R.root.updateMatrixWorld(true); const v3 = new T.Vector3();
+      for (let k = 1; k <= 8; k++) { const e = R.p['e' + k]; if (!e) continue; e.getWorldPosition(v3); const du = v3.x - P.x, dv = v3.z - P.z, u = du * P.c + dv * P.s, v = -du * P.s + dv * P.c;
+        if (S.fallen.has(skyOctant(u, v))) { e.visible = false; if (R.p['l' + k]) R.p['l' + k].visible = false; } } } }
   // the pillars, in their four pairs, each turned so its rail bracket faces its partner; 1.175 times its size, so the sim's 2.4 m square, 9.4 m solid stands inside it
   SKY_PILLARS.forEach(([u, v], i) => { const [bu, bv] = SKY_PILLARS[i ^ 1]; put('ds-a-pillar', u, v, yF, bu - u, bv - v, 1.175, null, i * 0.7); });
   // the omega altar on the dais: the stone (5.75 m square in the file) brought to the sim's 3.2 x 2.2 m stone, 2 m tall; its omega kept round (lifted out to a holder
