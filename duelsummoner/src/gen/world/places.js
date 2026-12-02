@@ -233,7 +233,8 @@ function kitH(p, u, v) {
 }
 
 // a ground grid's height at (u, v): bilinear between its points (the level editor's own E.dh), 0 outside it
-function groundGrid(p, u, v) { const fx = (u - p.gu) / p.step, fz = (v - p.gv) / p.step, i = Math.floor(fx), j = Math.floor(fz); if (i < 0 || j < 0 || i >= p.nu - 1 || j >= p.nv - 1) return 0;
+function groundGrid(p, u, v) { const fx = (u - p.gu) / p.step, fz = (v - p.gv) / p.step; if (fx < 0 || fz < 0 || fx > p.nu - 1 || fz > p.nv - 1) return 0;       // (the last row and column are the grid's own: a point on the far edge reads them, so the edge blend starts from the painted height, not 0)
+  const i = Math.min(Math.floor(fx), p.nu - 2), j = Math.min(Math.floor(fz), p.nv - 2);
   const tx = fx - i, tz = fz - j, H = p.h, n = p.nu, a = H[j * n + i], b = H[j * n + i + 1], c = H[(j + 1) * n + i], d = H[(j + 1) * n + i + 1]; return (a * (1 - tx) + b * tx) * (1 - tz) + (c * (1 - tx) + d * tx) * tz; }
 // ---- one point of a place, in its own frame: the height over the deck and what it is
 const OUT = { h: 0, mat: 0, zone: 0, d: 0, w: 0, part: null, k: 0, pools: 0, top: NaN, fence: 0, kf: 0 };
