@@ -8,6 +8,7 @@ import { sealSpend } from './seals.js';
 import { cos, sin } from './dmath.js';
 import { K } from '../data/tuning.js';
 import { ITEMS, BLESSINGS } from '../data/items.js';
+import { rollTier as rarityTier, rarityCtx, RARITY } from '../data/rarity.js';       // every rarity roll's odds, clock and luck
 import { heightAt } from './terrain.js';
 import { dropPickup, addFx, killEnemy, PICK_COIN, PICK_XP, PICK_HEART } from './combat.js';
 import { buildOffer, candidates, itemChestOffer, artOk, lineHeld } from './field.js';
@@ -186,18 +187,18 @@ function itemCards(g, ids) { return ids.map(id => ({ id, kind: 'item', isNew: tr
 // a shrine rolls its three blessings and their rarities when it is placed (seeded), so the circle can show the best one and a declined shrine offers the same three again
 function newShrine(g, s) {
   const R = E.shrines.rarity, ids = Object.keys(BLESSINGS).filter(k => (g.big || !BLESSINGS[k].big) && (BLESSINGS[k].line || !g.unlockedBoons || g.unlockedBoons.has(k))), pick = [];       // the boon lines are open from the first run (their feats are not built)
-  // the big desert: a boon's tier grows richer with the stage clock and the stage, like a chest's
-  const f = g.big && g.stageSpec ? Math.min(1, g.sc / g.stageSpec.clock) : 0, st = g.big ? g.stage | 0 : 0, W = {}; for (const k of R.order) W[k] = R.weights[k] + (k === 'common' ? -30 * f : k === 'rare' ? 6 * f : k === 'epic' ? 10 * f + 4 * st : k === 'legendary' ? 3 * f + 1.5 * st : 0);
-  const tot = R.order.reduce((a, k) => a + W[k], 0);
+  // each boon's tier comes from the one rarity table (src/data/rarity.js): it grows richer with the run's clock and the stage, like a chest's
+  const ctx = rarityCtx(g);
   while (pick.length < E.shrines.choices && ids.length) pick.push(ids.splice(Math.floor(g.rl() * ids.length), 1)[0]);
-  const cards = pick.map(id => { let r = g.rl() * tot, rar = R.order[0]; for (const k of R.order) { r -= W[k]; if (r < 0) { rar = k; break; } } return { id, kind: 'blessing', isNew: true, to: 1, rarity: rar, mult: R.mult[rar] }; });
+  const cards = pick.map(id => { const rar = rarityTier('boon', ctx, g.rl); return { id, kind: 'blessing', isNew: true, to: 1, rarity: rar, mult: R.mult[rar] }; });
   const best = cards.reduce((b, c) => (R.order.indexOf(c.rarity) > R.order.indexOf(b) ? c.rarity : b), R.order[0]);
   return { x: s.x, y: s.y, z: s.z, charge: 0, idle: 0, done: false, cards, best, form: s.form || (g.big ? shrineCourse(s.x, s.z).kind : 'stand') };       // form: stand (charged only by standing in it), ring, gate, bowl, spire or pipe (each also charged by riding its course)
 }
-// a shrine charged by riding its course: Flow x3 or more makes every boon at least rare, Flow x5 at least epic, and a clean extra lap lifts each one tier
+// a shrine charged by riding its course: Flow x3 or more makes every boon at least rare, Flow x5 at least epic, and a clean extra lap lifts each one tier up to RARITY.liftTop (Rare)
 export function rideShrineDone(g, s, minRar, bump, how) {
   if (s.done) return; const R = E.shrines.rarity, O = R.order, lo = minRar ? O.indexOf(minRar) : 0;
-  for (const c of s.cards) { let i = Math.max(O.indexOf(c.rarity), lo); if (bump) i = Math.min(O.length - 1, i + 1); c.rarity = O[i]; c.mult = R.mult[O[i]]; }
+  const top = O.indexOf(RARITY.liftTop);       // the lap's lift stops at RARITY.liftTop: it never makes an Epic or a Legendary
+  for (const c of s.cards) { let i = Math.max(O.indexOf(c.rarity), lo); if (bump && i < top) i++; c.rarity = O[i]; c.mult = R.mult[O[i]]; }
   s.best = s.cards.reduce((b, c) => (O.indexOf(c.rarity) > O.indexOf(b) ? c.rarity : b), O[0]); s.done = true; s.charge = E.shrines.hold; s.ridden = true;
   g.event('banner', how + ': the shrine answers your riding.'); g.emit('shrineride', s.x, s.z, O.indexOf(s.best)); openBlessing(g, s);
 }

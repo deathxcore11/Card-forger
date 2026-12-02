@@ -137,7 +137,7 @@ test('landforms: a canyon half-pipe wall sends the card up (vert) and it comes b
   assert.ok(vert, 'went vert'); assert.ok(!bail, 'no bail'); assert.ok(took > 5 && back >= took * 0.9, 'the speed taken up the wall comes back on the way down (a pipe, not a dead stop): ' + took.toFixed(1) + ' up, ' + back.toFixed(1) + ' back');
   assert.ok(W.landSites(1, sp.x - 6000, sp.z - 6000, sp.x + 6000, sp.z + 6000).length > 0, 'bowls'); assert.ok(W.landSites(2, sp.x - 6000, sp.z - 6000, sp.x + 6000, sp.z + 6000).length > 0, 'step-downs');
 });
-test('ride shrines: a Ring Shrine charges from two laps grinded (tier lifted, rare or better at Flow x3); a Gate Shrine from its five arches threaded; standing on foot still charges at base tier', async () => {
+test('ride shrines: a Ring Shrine charges from two laps grinded (a Common lifted to Rare, Rare or better at Flow x3); a Gate Shrine from its five arches threaded; standing on foot still charges at base tier', async () => {
   const { shrineCourse } = await import('../src/gen/world/world.js'); const { placeObject } = await import('../src/sim/world.js');
   // find a spot whose course is a ring, and one that is a gate
   let ringAt = null, gateAt = null; for (let i = 0; i < 400 && (!ringAt || !gateAt); i++) { const x = 40 + i * 0.37, z = 60; const k = shrineCourse(x, z).kind; if (k === 'ring' && !ringAt) ringAt = [x, z]; if (k === 'gate' && !gateAt) gateAt = [x, z]; }
@@ -145,7 +145,7 @@ test('ride shrines: a Ring Shrine charges from two laps grinded (tier lifted, ra
     g.p.ride = undefined; place(g, s.x + 6.2, s.z, 12); run(g, 2, { ...I, f: 1 }); const r = g.p.ride; r.on = true;
     // grind round the ring: drive the grind state along a fake ring rail by moving the duelist round the centre
     const rail = [0, 0, 0, 0, 0, 0, 'ring', s.x, s.z]; for (let k = 0; k <= 140; k++) { const a = k / 60 * 6.283185307179586; g.p.x = s.x + Math.cos(a) * 6.2; g.p.z = s.z + Math.sin(a) * 6.2; r.grind = { s: rail, t: 0.5, L: 3, dir: 1, speed: 10, time: 0, name: 'Rim Ride' }; const { shrineRide } = await import('../src/sim/ride.js'); shrineRide(g, g.p, r, 1 / 60); }
-    assert.ok(s.done && s.ridden, 'ring shrine charged'); const O = ['common', 'rare', 'epic', 'legendary']; s.cards.forEach((c, i) => assert.ok(O.indexOf(c.rarity) >= Math.max(1, Math.min(3, O.indexOf(was[i]) + 1)), c.rarity + ' from ' + was[i])); }
+    assert.ok(s.done && s.ridden, 'ring shrine charged'); const O = ['common', 'rare', 'epic', 'legendary']; s.cards.forEach((c, i) => { const w = O.indexOf(was[i]), want = Math.max(1, w < 1 ? w + 1 : w); assert.equal(O.indexOf(c.rarity), want, c.rarity + ' from ' + was[i]); }); }       // the lap lifts to Rare at most (RARITY.liftTop): Epics and Legendaries come from the roll and Flow x5
   { const g = mk(); g.world.shrines.length = 0; const s = placeObject(g, 'shrine', { x: gateAt[0], y: heightAt(gateAt[0], gateAt[1]), z: gateAt[1] }); const C = shrineCourse(s.x, s.z), A0 = C.arches[0];
     g.p.ride = undefined; place(g, s.x, s.z, 12); run(g, 2, { ...I, f: 1 }); const r = g.p.ride; r.on = true; const { shrineRide } = await import('../src/sim/ride.js');
     for (let d = 6; d <= 54; d += 0.5) { g.p.x = s.x + A0.ux * d; g.p.z = s.z + A0.uz * d; g.p.y = heightAt(g.p.x, g.p.z); shrineRide(g, g.p, r, 1 / 60); }

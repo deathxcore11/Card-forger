@@ -5,7 +5,7 @@ export const XP = { table: [9.7,14.7,20.3,26.3,32.9,39.9,47.5,55.5,64.1,73.1,82.
 export const LEVELS = { monsterMax: 10, fusedMax: 10, spellMax: 5 };
 export const OFFER = {
   size: 3, redraws: 2, banishes: 1, passCoins: 6,
-  rarityOdds: { common: 60, rare: 28, epic: 10, legendary: 2 },
+  // the tier each slot asks for is rolled from src/data/rarity.js (the 'card' table, with the run's clock, stage, difficulty and luck)
   secondMonsterByLevel: 3,                                           // the duelist's partner monster is forced into an offer by here
   trapByLevel: 4,                                                    // a Trap is forced by here if none is set
   chestRarityFloor: 'rare',
