@@ -98,3 +98,11 @@ test('the lab files the game ships are the refreshed ones (the 320-basic attack 
   assert.ok(lab.includes('const FX_AB2=') && lab.includes('/^hm-(.+)-\\d$/'), 'src/lab/fusion.js is the voxel-look copy with FX_AB2');
   const view = readFileSync(new URL('../src/view/chimera.js', import.meta.url), 'utf8'); assert.ok(view.includes("const LAB = 'src/lab/'"), 'the view loads the lab from src/, which the app ships');
 });
+
+test('a pair with a hand-made body shows that body\'s own name', async () => {
+  const { anyFusion } = await import('../src/sim/field.js');
+  const { FUSIONS } = await import('../src/data/cards.js');
+  const id = anyFusion('kiln-snail', 'wick-moth');
+  assert.equal(FUSIONS[id].baked, 'fx-furnace-nautilus');
+  assert.equal(FUSIONS[id].name, 'Furnace Nautilus');
+});
