@@ -1,39 +1,41 @@
-// The owner's map (2 Dec 2026): three arcade houses stood at their made size, a door 1.98 m tall beside a 2.4 m rider ("that would be a small house, rider couldn't fit").
-// tools/park-fit.mjs measures every building's doors from its baked model and grows it until the rider fits; the park loader and the editor's table carry that fit.
+// The owner's map (2 Dec 2026): three arcade houses stood at their made size, a door 1.98 m tall beside the rider ("that would be a small house, rider couldn't fit"). A first fix
+// grew buildings at load until the door was 3.1 m, for a 2.4 m rider; but the rider is drawn 2.70 m (Kael) on a 0.2 m board, and he saw it ("no way that's scaled"). His rule since:
+// every model is made at rider scale in its own file and checked next to the rider; nothing is scaled at load. These tests check the baked files themselves (tools/park-fit.mjs doorOf).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildPark, modelOf } from '../src/sim/parkformat.js';
-import { PARK_FIT } from '../src/data/parkFit.gen.js';
+import { readFileSync, existsSync } from 'node:fs';
+import { buildPark, modelOf, propScale } from '../src/sim/parkformat.js';
 import { PARK_MODELS } from '../src/data/parkModels.gen.js';
-import { doorOf, DOOR, RIDER } from '../tools/park-fit.mjs';
+import { doorOf, DOOR, RIDER, BOARD } from '../tools/park-fit.mjs';
 
 // the three houses exactly as he placed them (bible/parks/randall-test-1202.json), on a plain lot
 const HOUSES = [{ id: 'pp-house-arcade', u: -60, v: 10, y: 0.21, on: 'deck', rot: 270 }, { id: 'pp-house-arcade', u: -60, v: 18, y: 0.19, on: 'floor', rot: 270 }, { id: 'pp-house-arcade', u: -60, v: 27, y: 0, on: 'floor', rot: 270 }];
 const lot = props => ({ A: 96, B: 96, ops: [['flat', -96, -96, 96, 96, 0, 8]], props });
+const IX = JSON.parse(readFileSync(new URL('../assets/models/maps/index.json', import.meta.url), 'utf8')), row = id => IX.find(x => x.id === id);
 
-test('his arcade houses are drawn big enough that the rider fits through the door', () => {
-  const D = doorOf('pp-house-arcade'); assert.ok(D && D.door > 1.2, 'the house has a door: ' + JSON.stringify(D));
-  assert.ok(D.door < RIDER, 'at its made size the door is lower than the rider (' + D.door.toFixed(2) + ' m): the bug he saw');
-  const B = buildPark(lot(HOUSES)); assert.ok(B.ok, JSON.stringify(B.faults));
+test('his arcade houses: drawn as made, the door is 1.3 riders or more, and Wend, Senna and Kael on the board pass under it', () => {
+  assert.equal(row('d2-kael').footprint.height, RIDER, 'RIDER is Kael as drawn');
+  const D = doorOf('pp-house-arcade'); assert.ok(D && D.door >= DOOR, 'the door in the file: ' + JSON.stringify(D) + ', needs ' + DOOR);
+  const B = buildPark(lot(HOUSES)); assert.ok(B.ok, JSON.stringify(B.faults.filter(f => f.level === 'error')));
   const drawn = B.spec.mesh.filter(m => m.k === 'kit' && m.id === 'pp-house-arcade'); assert.equal(drawn.length, 3);
-  for (const m of drawn) assert.ok(D.door * m.s >= DOOR - 0.05, 'door drawn ' + (D.door * m.s).toFixed(2) + ' m at scale ' + m.s + ', needs ' + DOOR);
+  for (const m of drawn) assert.equal(m.s, 1, 'drawn at the size it was made');
+  for (const id of ['d2-wend', 'd2-senna', 'd2-kael']) { const h = row(id).footprint.height + BOARD; assert.ok(D.door >= h + 0.25, id + ' (' + h.toFixed(2) + ' m on the board) under a ' + D.door.toFixed(2) + ' m door'); }
 });
 
-test('every grown model: its measured door times its fit reaches the door height (or the 3x cap), looks share their model\'s fit, the editor\'s table carries it', () => {
-  for (const [id, k] of Object.entries(PARK_FIT)) {
-    assert.equal(PARK_MODELS[id].fit, k, id + ': the park model table (the editor reads it) carries the same fit');
-    assert.equal(modelOf(id).fit, k);
-    const base = PARK_MODELS[id].lookOf; if (base) { assert.equal(k, PARK_FIT[base], id + ' is a look of ' + base); continue; }
-    const D = doorOf(id); assert.ok(D && D.door > 0, id + ' has a door');
-    assert.ok(D.door * k >= DOOR - 0.05 || k >= 3, id + ': door ' + D.door.toFixed(2) + ' x ' + k);
+test('nothing is scaled at load: no fit in the park model table, a prop\'s scale is only its own s', () => {
+  assert.ok(!existsSync(new URL('../src/data/parkFit.gen.js', import.meta.url)), 'the load-time fit table is gone');
+  for (const [id, M] of Object.entries(PARK_MODELS)) assert.equal(M.fit, undefined, id + ' carries no fit');
+  assert.equal(propScale({ id: 'pp-house-arcade' }), 1); assert.equal(propScale({ id: 'pp-house-arcade', s: 2 }), 2); assert.equal(propScale({ id: 'pp-house-arcade', scale: 0.5, s: 2 }), 0.5);
+  const two = buildPark(lot([{ id: 'pp-house-arcade', u: 0, v: 0, rot: 0, s: 2 }])).spec.mesh.find(m => m.id === 'pp-house-arcade'); assert.equal(two.s, 2);
+});
+
+test('the rider-scale buildings: each door read from its file is 1.3 riders or more; the table\'s sizes and ride metres are the file\'s own', () => {
+  // (the gen41 houses' doors are painted on, and the palace gate's opening sits mid-span: the ray reads their eaves, so they are not in this list)
+  for (const id of ['pp-house-arcade', 'pp-house-s', 'pp-house-l', 'pp-mastaba', 'w-wall', 'pp-rock-arch', 'pp-pyramid-s', 'w-tent', 'pp-awning', 'pp-market-row', 'pp-gatehouse', 'w-well']) {
+    const D = doorOf(id); assert.ok(D && D.door >= DOOR - 0.01, id + ': door ' + (D && D.door.toFixed(2)) + ' m, needs ' + DOOR);
+    const r = row(id), M = PARK_MODELS[id]; assert.deepEqual([M.w, M.d, M.h], [r.footprint.width, r.footprint.depth, r.footprint.height].map(v => Math.round(v * 100) / 100), id + ': the table has the file\'s size');
+    if (r.ride) assert.deepEqual(M.ride, r.ride, id + ': the ride metres are the file\'s');
   }
-  for (const [id, M] of Object.entries(PARK_MODELS)) if (M.fit) assert.equal(PARK_FIT[id], M.fit, id + ' has a fit only from the measured table');
-});
-
-test('a fitted prop\'s scale still multiplies: s 2 on a grown house is twice its grown size', () => {
-  const one = buildPark(lot([{ id: 'pp-house-arcade', u: 0, v: 0, rot: 0 }])).spec.mesh.find(m => m.id === 'pp-house-arcade');
-  const two = buildPark(lot([{ id: 'pp-house-arcade', u: 0, v: 0, rot: 0, s: 2 }])).spec.mesh.find(m => m.id === 'pp-house-arcade');
-  assert.equal(one.s, PARK_FIT['pp-house-arcade']); assert.ok(Math.abs(two.s - 2 * one.s) < 1e-9);
 });
 
 // The owner's Test Drop of the same map (2 Dec 2026): "assets are not rendered right": each house was drawn as plain brown boxes, because its ride blocks (the roof top and the

@@ -87,8 +87,8 @@ export const RIDE_KINDS = ['top', 'top2', 'top3', 'box', 'ledge', 'ledge2', 'led
 
 // ---------- a prop's ride blocks as ops (model frame: x right, z front, metres from its foot centre) ----------
 // a prop's scale: `scale`, or `s` as the level editor writes it (scale wins when both are given)
-// times the model's fit (src/data/parkFit.gen.js, also in its PARK_MODELS row): a building grows until the rider fits through its doors, in the editor and the game alike
-export const propScale = (pr, M) => { const v = pr.scale !== undefined && pr.scale !== null ? pr.scale : pr.s; return (v > 0 ? +v : 1) * (M && M.fit > 0 ? M.fit : 1); };
+// (a model is drawn at the size it was made: every placeable is made at rider scale in its own file, 2 Dec 2026; nothing is scaled at load)
+export const propScale = pr => { const v = pr.scale !== undefined && pr.scale !== null ? pr.scale : pr.s; return v > 0 ? +v : 1; };
 const R4 = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 // { ops, mesh, style: [per op or null], warn: [] } for one prop: its ride blocks turned into ops, its look as a mesh entry
 export function propOps(pr, M, mapId, pal) {
@@ -96,7 +96,7 @@ export function propOps(pr, M, mapId, pal) {
   const LOOKS = propLooks(pal), LK = typeof pr.look === 'string' && pr.look && pr.look !== pr.id && pr.look !== 'base' ? pr.look : null, LM = LK && !LOOKS.includes(LK) ? PARK_MODELS[LK] || null : null, drawId = LM ? LK : pr.id;
   if (LM) M = LM;
   const colW = pr.col !== undefined ? pr.col : pr.tint, tintC = typeof colW === 'string' && colW ? propColC(colW, mapId, pal) : null, trimW = typeof pr.trim === 'string' && pr.trim && pr.trim !== 'off' ? pr.trim : null;       // (col: a palette col word; tint, the old key, is read for ever)
-  const out = { ops: [], mesh: [], style: [], warn: [] }, s = propScale(pr, M), rot = +pr.rot || 0, q = Math.round(rot / 90), kr = ((q % 4) + 4) % 4, [kc, ks] = R4[kr], y = +pr.y || 0, offQ = Math.abs(rot - q * 90) > 0.5;
+  const out = { ops: [], mesh: [], style: [], warn: [] }, s = propScale(pr), rot = +pr.rot || 0, q = Math.round(rot / 90), kr = ((q % 4) + 4) % 4, [kc, ks] = R4[kr], y = +pr.y || 0, offQ = Math.abs(rot - q * 90) > 0.5;
   const P = (x, z) => [r2(pr.u + (x * kc - z * ks) * s), r2(pr.v + (x * ks + z * kc) * s)];
   const rect = (x0, z0, x1, z1, minT) => { const a = P(x0, z0), b = P(x1, z1); let u0 = Math.min(a[0], b[0]), v0 = Math.min(a[1], b[1]), u1 = Math.max(a[0], b[0]), v1 = Math.max(a[1], b[1]);
     if (minT) { if (u1 - u0 < minT) { const c = (u0 + u1) / 2; u0 = r2(c - minT / 2); u1 = r2(c + minT / 2); } if (v1 - v0 < minT) { const c = (v0 + v1) / 2; v0 = r2(c - minT / 2); v1 = r2(c + minT / 2); } } return [u0, v0, u1, v1]; };
@@ -359,7 +359,7 @@ export function buildPark(rec, opts) {
     for (const c of ['y', 'rot', 'scale', 's']) if (pr[c] !== undefined && pr[c] !== null && !isNum(pr[c])) { err('prop', 'prop ' + i + ' ' + pr.id + ': ' + c + ' is not a number', at); return; }
     for (const c of ['scale', 's']) if (isNum(pr[c]) && (pr[c] < 0.25 || pr[c] > 4)) { err('prop', 'prop ' + i + ' ' + pr.id + ': ' + c + ' ' + pr[c] + ' is outside 0.25 to 4', at); return; }
     if (isNum(pr.scale) && isNum(pr.s) && Math.abs(pr.scale - pr.s) > 1e-6) warn('prop', 'prop ' + i + ' ' + pr.id + ': scale ' + pr.scale + ' and s ' + pr.s + ' differ: scale is used', at);
-    const s = propScale(pr, M), ext = Math.max(M.w, M.d) * s / 2;
+    const s = propScale(pr), ext = Math.max(M.w, M.d) * s / 2;
     if (Math.abs(pr.u) + ext > rec.A + 0.5 || Math.abs(pr.v) + ext > rec.B + 0.5) err('outside', 'prop ' + i + ' ' + pr.id + ' at [' + pr.u + ', ' + pr.v + '] reaches outside the park', Object.assign({ at: [pr.u, pr.v] }, at));
     const keep = JSON.parse(JSON.stringify(pr)); if (pr.breaks !== undefined && !M.breakable) { warn('prop', 'prop ' + i + ' ' + pr.id + ': breaks is only for breakable models, dropped', at); delete keep.breaks; }
     props.push({ i, pr: keep, M });

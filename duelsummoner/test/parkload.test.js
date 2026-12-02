@@ -66,7 +66,7 @@ test('style: surf, tint and trim words resolved per map; unknown words fall back
 test('props: ride blocks become ops (top, ledge, wall, bank, roller, pool, rail, and the new pyramid, steps, top2, top3, wall2), turned and placed; models list', () => {
   const kinds = id => propOps({ id, u: 0, v: 0, y: 0, rot: 0 }, modelOf(id)).ops.map(o => o[0]);
   assert.deepEqual(kinds('pp-pyramid-s'), ['mound', 'ledge'], 'pyramid: four bank faces (a mound), its top');
-  const pyr = propOps({ id: 'pp-pyramid-s', u: 10, v: 20, y: 1 }, Object.assign({}, modelOf('pp-pyramid-s'), { fit: undefined })).ops[0];       // at its made size (the door fit is test/park-fit.test.js)
+  const pyr = propOps({ id: 'pp-pyramid-s', u: 10, v: 20, y: 1 }, Object.assign({}, modelOf('pp-pyramid-s'), { ride: { pyramid: [5, 6.5], top: [-0.5, -0.5, 0.5, 0.5, 6.5] } })).ops[0];       // (a fixed pyramid, so the numbers are the loader's, not a model's)
   assert.deepEqual(pyr.slice(1, 8), [9.5, 19.5, 10.5, 20.5, 1, 6.5, [4.5, 4.5, 4.5, 4.5]]);
   assert.deepEqual(kinds('pp-pyramid-stepped'), ['ledge', 'ledge', 'ledge', 'ledge', 'ledge', 'bank'], 'steps: one block per tier, the stair bank up the front last');
   assert.deepEqual(kinds('pp-gatehouse').sort(), ['ledge', 'ledge', 'ledge', 'wall'], 'top, top2, top3, wall');
@@ -76,7 +76,7 @@ test('props: ride blocks become ops (top, ledge, wall, bank, roller, pool, rail,
   assert.deepEqual(kinds('w-king-statue'), ['kit'], 'a model with a ride height grid rides its own shape');
   assert.deepEqual(kinds('w-palm'), ['solid'], 'a tall model with no ride blocks is a solid'); assert.deepEqual(kinds('pp-danger-embers'), ['ledge'], 'a danger tile: its look');
   // turned a quarter: the bench's ledge [-1.63, -0.38, 1.63, 0.38] at u 5, v 5 runs along v
-  const t = propOps({ id: 'pp-bench', u: 5, v: 5, rot: 90 }, modelOf('pp-bench')).ops[0]; assert.equal(t[0], 'ledgeLine'); assert.deepEqual(t.slice(1, 5), [4.62, 3.37, 5.38, 6.63]);
+  const t = propOps({ id: 'pp-bench', u: 5, v: 5, rot: 90 }, Object.assign({}, modelOf('pp-bench'), { ride: { ledge: [-1.63, -0.38, 1.63, 0.38, 0.63] } })).ops[0]; assert.equal(t[0], 'ledgeLine'); assert.deepEqual(t.slice(1, 5), [4.62, 3.37, 5.38, 6.63]);
   // a bank rising toward +z, turned a quarter (+z goes to -u): it climbs toward -u
   const tent = propOps({ id: 'pp-tent-large', u: 0, v: 0, rot: 90 }, modelOf('pp-tent-large')).ops.filter(o => o[0] === 'bank'); assert.deepEqual(tent.map(o => [o[5], o[6]]).sort(), [[0, -1], [0, 1]].sort());
   const w = propOps({ id: 'pp-bench', u: 0, v: 0, rot: 45 }, modelOf('pp-bench')); assert.ok(w.warn.some(x => /nearest quarter turn/.test(x)));
@@ -93,7 +93,7 @@ test('props: ride blocks become ops (top, ledge, wall, bank, roller, pool, rail,
   const rec = lot({ ops: [['flat', -40, -40, 40, 40, 0, 8], ['flat', 10, 10, 30, 30, 2, 1]], props: [{ id: 'pp-crate', u: 20, v: 20 }, { id: 'pp-pyramid-s', u: -20, v: 0 }, { id: 'urn', u: 0, v: 20, breaks: { drop: 'gold' } }, { id: 'pp-bench', u: 0, v: 0, breaks: { drop: 'gold' } }] });
   const B = buildPark(rec); assert.ok(B.ok); assert.equal(B.spec.props[0].y, 2, 'the crate stands on the raised floor'); assert.ok(B.spec.props[2].breaks, 'breaks kept on a breakable model'); assert.equal(B.spec.props[3].breaks, undefined); assert.ok(B.faults.some(f => /breaks is only for breakable/.test(f.text)));
   const P = makePlaceFrom(Object.assign({}, B.spec, { id: '_proptest' }), {});
-  assert.ok(Math.abs(ev(P, 20, 20, MODE_SIM).h - 3.13) < 0.01, 'the crate top'); const pf = modelOf('pp-pyramid-s').fit || 1; assert.ok(Math.abs(ev(P, -20, 0, MODE_SIM).h - 6.5 * pf) < 0.02, 'the pyramid top (its made 6.5 m times its door fit)'); assert.ok(ev(P, -20 + 3.5 * pf, 0, MODE_SIM).h > 0.5 && ev(P, -20 + 3.5 * pf, 0, MODE_SIM).h < 6.5 * pf - 0.5, 'its face'); assert.equal(ev(P, -20, 0, MODE_SIM).part.t, PART_T.mound);
+  const crH = modelOf('pp-crate').ride.top[4]; assert.ok(Math.abs(ev(P, 20, 20, MODE_SIM).h - (2 + crH)) < 0.02, 'the crate top'); const PY = modelOf('pp-pyramid-s').ride.pyramid; assert.ok(Math.abs(ev(P, -20, 0, MODE_SIM).h - PY[1]) < 0.02, 'the pyramid top'); assert.ok(ev(P, -20 + PY[0] * 0.6, 0, MODE_SIM).h > 0.5 && ev(P, -20 + PY[0] * 0.6, 0, MODE_SIM).h < PY[1] - 0.5, 'its face'); assert.equal(ev(P, -20, 0, MODE_SIM).part.t, PART_T.mound);
   assert.ok(MARK_KINDS.includes('boon') && MARK_KINDS.includes('spawn'));
 });
 
@@ -104,7 +104,7 @@ test('loadPark in a running game (node): built in place, the rider at the start,
   const key0 = g.map.key, r = loadParkInto(g, rec, { sandbox: true, start: { u: 0, v: -30, face: 90 } });
   assert.ok(r.ok, JSON.stringify(errs(r.faults))); assert.notEqual(g.map.key, key0, 'a new map key: the view builds it again');
   const P = customPlace(g); assert.equal(P.parkId, 'lot'); assert.deepEqual(P.marks, rec.marks); assert.notEqual(P.marks, rec.marks, 'a copy');
-  assert.ok(Math.abs(heightAt(P.x, P.z) - P.hc - 3) < 0.05, 'the raised floor is in the ground'); assert.ok(Math.abs(heightAt(P.x + 20, P.z + 20) - P.hc - 1.13) < 0.05, 'the crate top is in the ground');
+  assert.ok(Math.abs(heightAt(P.x, P.z) - P.hc - 3) < 0.05, 'the raised floor is in the ground'); assert.ok(Math.abs(heightAt(P.x + 20, P.z + 20) - P.hc - modelOf('pp-crate').ride.top[4]) < 0.05, 'the crate top is in the ground');
   let q = riderInPark(g); assert.deepEqual([q.u, q.v, q.face], [0, -30, 90], 'the rider stands at the start facing north');
   run(g, 90, { ...I, f: 1, yaw: g.tdrop.yaw }); q = riderInPark(g); assert.ok(q.v > -25, 'rode north: ' + JSON.stringify(q)); assert.equal(enemyCount(g.en), 0); assert.ok(g.field.monsters.every(m => !m), 'no summons');
   const rec2 = JSON.parse(JSON.stringify(rec)); rec2.ops[1][5] = 1.2; const before = riderInPark(g);
@@ -131,7 +131,7 @@ test('the editor\'s words: a trader mark, prop scale written as s, a kit prop dr
   assert.deepEqual(errs(validatePark({ A: 40, B: 40, ops: [['flat', -40, -40, 40, 40, 0, 8]], marks: [{ k: 'trader', who: 'x', u: 0, v: 0, y: 0, on: 'floor', face: 90 }] })), []);
   const opOf = p => buildPark(lot({ props: [p] })).spec.ops.find(o => o[0] === 'ledge');
   assert.deepEqual(opOf({ id: 'pp-awning', u: 0, v: 0, y: 0, rot: 0, s: 2 }), opOf({ id: 'pp-awning', u: 0, v: 0, y: 0, rot: 0, scale: 2 }), 's and scale are the same');
-  assert.ok(Math.abs(opOf({ id: 'pp-awning', u: 0, v: 0, y: 0, rot: 0, s: 2 })[5] - 2.85 * 2 * (modelOf('pp-awning').fit || 1)) < 0.01, 'its 2.85 m roof at s 2, times its door fit');
+  assert.ok(Math.abs(opOf({ id: 'pp-awning', u: 0, v: 0, y: 0, rot: 0, s: 2 })[5] - modelOf('pp-awning').ride.top[4] * 2) < 0.01, 'its roof at s 2');
   assert.equal(buildPark(lot({ props: [{ id: 'pp-awning', u: 0, v: 0, s: 9 }] })).ok, false, 's out of range is refused like scale');
   const kb = buildPark({ A: 60, B: 60, ops: [['flat', -60, -60, 60, 60, 0, 8]], props: [{ id: 'k-card-lighthouse', u: 0, v: 0, y: 0, rot: 0, scale: 2 }] }); assert.ok(kb.ok, JSON.stringify(errs(kb.faults)));
   const KP = makePlaceFrom(Object.assign({}, kb.spec, { id: '_kitcheck' }), { shapeOf: id => MAP_SHAPES.desert[id] || null }), kits = KP.mesh.filter(m => m.k === 'kit' && m.id === 'k-card-lighthouse');
