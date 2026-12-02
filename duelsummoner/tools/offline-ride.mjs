@@ -9,7 +9,7 @@
 //   ride/assets/boards/      the board scripts, as files (the game adds them as classic script tags, which work from disk)
 //   ride/vendor, ride/src/...  the page's classic scripts and style sheet, as they are
 // Packed: every model (assets/models), the sound pack's lists, the loops, every effect, and the desert's music (MU03_*) and ambience (AM_*); the other music is left out
-// and answers 404, so the game plays without it. The fused-body runtime is not in the repo and not packed: the game uses its fallback (the parents' models).
+// and answers 404, so the game plays without it. The fused-body runtime (assets/models/blocks/runtime) is bundled into game.js and its recipe files packed.
 //   node tools/offline-ride.mjs <out folder> [--assets dir] [--overlay dir] [--all-music]
 // esbuild (0.28) is needed: ESBUILD_DIR=<a folder whose node_modules holds esbuild>, or esbuild installed beside the repo. Nothing here is in a player build.
 import { createRequire } from 'node:module';
@@ -45,13 +45,15 @@ page = page.replace('</body>', '<script src="game.js" defer></script>\n</body>')
 if (/type="module"/.test(page)) throw new Error('a module script is left in the page');
 
 // ---- 2. the bundle ----
+const runtimeFile = () => { for (const r of [OVERLAY, ASSETS]) { const f = join(r, 'models', 'blocks', 'runtime', 'block-runtime.mjs'); if (existsSync(f)) return f; } console.warn('no fused-body runtime: Fusions fall back to their parents\' models'); return null; };
 const esbuild = loadEsbuild();
 const entry = moduleSrc.map(s => `import './${s}';`).join('\n');       // the page's module scripts in their order, after its inline modules (the build label and the full-screen button, which wait on nothing)
 const plugin = { name: 'offline', setup(b) {
   b.onResolve({ filter: /^ds-inline-\d+$/ }, a => ({ path: a.path, namespace: 'ds-inline' }));
   b.onLoad({ filter: /.*/, namespace: 'ds-inline' }, a => ({ contents: inline[+a.path.split('-').pop()], loader: 'js', resolveDir: ROOT }));
   b.onResolve({ filter: /^\/src\// }, a => ({ path: join(ROOT, a.path) }));       // fxlab's root-relative imports
-  b.onLoad({ filter: /[\\/]src[\\/]view[\\/]chimera\.js$/ }, a => { const t = readFileSync(a.path, 'utf8'), r = t.split("import('../../' + BASE + 'block-runtime.mjs')").join("Promise.reject(new Error('the block runtime is not in the offline ride'))");
+  b.onLoad({ filter: /[\\/]src[\\/]view[\\/]chimera\.js$/ }, a => { const t = readFileSync(a.path, 'utf8'), rt = runtimeFile();       // the fused-body runtime is bundled in (a page from disk cannot import a module); its recipe files come from the packs
+    const r = t.split("import('../../' + BASE + 'block-runtime.mjs')").join(rt ? 'import(' + JSON.stringify(rt) + ')' : "Promise.reject(new Error('the block runtime is not in the offline ride'))");
     if (r === t) throw new Error('chimera.js changed: its block runtime import was not found'); return { contents: r, loader: 'js' }; });
 } };
 const res = await esbuild.build({ stdin: { contents: inline.map((_, i) => `import 'ds-inline-${i}';`).join('\n') + '\n' + entry, resolveDir: ROOT, sourcefile: 'offline-entry.js' },
@@ -75,6 +77,7 @@ const soundKeep = (rel, f) => { if (!rel.startsWith(SND)) return false; const n 
   const b = n.replace(/^.*\//, '').replace(/\.[a-z0-9]+$/i, ''); if (!groupOf.has(b)) return false;
   return ALL_MUSIC || groupOf.get(b) !== 'music' || /^(MU03_|AM_)/.test(b); };
 const files = []; for (const [rel, f] of models) files.push(['assets/models/' + rel, f, 'models']);
+for (const n of ['chimera.js', 'fusion.js']) files.push(['src/lab/' + n, join(ROOT, 'src', 'lab', n), 'models']);       // the lab's fused-body recipes, fetched as text by src/view/chimera.js
 let soundAll = 0, soundIn = 0; const dropped = [];
 for (const [rel, f] of sound) { const sz = statSync(f).size; soundAll += sz; if (soundKeep(rel, f)) { soundIn += sz; files.push(['assets/sound/' + rel, f, 'sound']); } else dropped.push(rel); }
 
