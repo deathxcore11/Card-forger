@@ -113,7 +113,8 @@ export function sweepBuild(pts, closed0, y0, H0, o) {
     prims.forEach((pr, k) => { let d; if (pr.k === 0) { let f = ((cu - pr.a.u) * pr.tu + (cv - pr.a.v) * pr.tv) / pr.L; f = f < 0 ? 0 : f > 1 ? 1 : f; const qu = pr.a.u + (pr.b.u - pr.a.u) * f - cu, qv = pr.a.v + (pr.b.v - pr.a.v) * f - cv; d = sqrt(qu * qu + qv * qv); } else { const qu = cu - pr.cu, qv = cv - pr.cv, rr = sqrt(qu * qu + qv * qv); d = rr > pr.r ? rr - pr.r : pr.r - rr; }
       if (d <= far) L.push(k); }); S.grid.push(L); }
   // where the walls meet across the floor (a loop too small for its run, or two legs too close): the foot of each piece checked against the rest of the path
-  if (S.fill) S.poly = pts2.map(q => [q.u, q.v]);
+  S.dig = pro === 'quarter' && closed && !!o.dig;       // a bowl dug into the ground: a closed quarter whose whole inside is its floor (y0 under the ground), its deck the ground at the coping
+  if (S.fill || S.dig) S.poly = pts2.map(q => [q.u, q.v]);
   if (!band) for (const pr of prims) { const m = at(pr, 0.5); if (!sweepNear(S, m.u, m.v)) continue; const fu = m.u + SWQ.nu * S.wMax * 0.98, fv = m.v + SWQ.nv * S.wMax * 0.98, g = sweepNear(S, fu, fv); if (g && g.d < S.wMax * 0.98 - 0.15) { S.faults.push({ code: 'tight', text: 'the wall at [' + r2s(m.u) + ', ' + r2s(m.v) + '] meets another part of the same sweep across its floor (the walls need ' + r2s(2 * S.wMax) + ' m between them)', at: [r2s(m.u), r2s(m.v)] }); break; } }
   return S;
 }
@@ -193,7 +194,7 @@ function kitOf() {
     // a sweep: a quarter laid along a path of points (sweepBuild above). pts [[u, v, h?, r?] or { u, v, h, r }, ...]; closed 0/1; y0 the floor at its foot; H its lip height (a point's h overrides);
     // R the arc's radius (0: from H and the lip angle); lip [cos, sin] (62 degrees when not given); deck the deck's width behind the coping; side inner | outer | left | right;
     // o: { mat, matTop, arc (default 1: ridden along its arc, as the editor's quarters), wall (true or metres: an invisible wall over the coping, to the sim only), r (corner radius) }
-    sweep: (pts, closed, y0, H, Rr, lip, deck, side, o) => { o = o || {}; const S = sweepBuild(pts, !!closed, y0 || 0, H > 0 ? H : 3, { R: Rr, lip, deck, side, wall: o.wall, r: o.r, profile: o.profile, wide: o.wide, run: o.run, ease: o.ease, rise: o.rise }); if (S.empty) return null;
+    sweep: (pts, closed, y0, H, Rr, lip, deck, side, o) => { o = o || {}; const S = sweepBuild(pts, !!closed, y0 || 0, H > 0 ? H : 3, { R: Rr, lip, deck, side, wall: o.wall, r: o.r, dig: o.dig, profile: o.profile, wide: o.wide, run: o.run, ease: o.ease, rise: o.rise }); if (S.empty) return null;
       const pro = S.pro, M0 = { quarter: MAT.pool, kicker: MAT.stone, bank: MAT.stone, funbox: MAT.stone, ledge: MAT.ledge, wall: MAT.stone, stairs: MAT.step, rail: MAT.stone }[pro];
       const p = R(T_SWEEP, S.u0, S.v0, S.u1, S.v1, { sw: S, y0: y0 || 0, mat: o.mat || M0, matTop: o.matTop || MAT.pave2, arc: pro !== 'quarter' ? 0 : o.arc === undefined ? 1 : o.arc ? 1 : 0, fence: S.fence });
       const Y = y0 || 0, L3 = (c, dy) => [[c.a[0], c.a[1] + dy, c.a[2]], [c.b[0], c.b[1] + dy, c.b[2]]];
@@ -268,7 +269,9 @@ export function evalLocal(P, u, v, mode) {
         case T_SWEEP: { const S = p.sw, q = sweepNear(S, u, v);
           if (S.pro !== 'quarter') { let e = null; if (q) { const Hh = S.varH ? swH(S, q.s) : S.p0.H; e = pathProfile(S, S.varH && !S.band ? swProf(S, Hh) : S.p0, q.d, Hh, mode); } else if (S.fill && sweepInside(S, u, v)) { PATH_PT.h = S.p0.H; PATH_PT.top = 1; e = PATH_PT; }
             if (e) { h = p.y0 + e.h; mat = e.top && !S.band ? p.matTop : p.mat; zone = Z_DECK; part = p; d = 0; w = 0; kf = S.pro === 'kicker' && !e.top ? 1 : 0; } break; }       // (a bank, kicker, funbox, ledge, wall or stairs is ground to ride, never a bowl's wall: no lip, no arc)
-          if (!q) break; const Hh = S.varH ? swH(S, q.s) : S.p0.H, pf = S.varH ? swProf(S, Hh) : S.p0, dd = q.d;
+          if (!q) { if (S.dig && sweepInside(S, u, v)) { h = p.y0; mat = p.mat; zone = Z_FLOOR; part = p; d = 0; w = 0; } break; }       // a dug bowl's floor, past its walls' reach
+          const Hh = S.varH ? swH(S, q.s) : S.p0.H, pf = S.varH ? swProf(S, Hh) : S.p0, dd = q.d;
+          if (S.dig && dd > pf.w && sweepInside(S, u, v)) { h = p.y0; mat = p.mat; zone = Z_FLOOR; part = p; d = 0; w = 0; break; }       // its floor beyond the foot of a wall
           if (dd >= 0 && dd <= pf.w) { const x = pf.w - dd; h = p.y0 + pf.R - sqrt(pf.R * pf.R - x * x); mat = p.mat; d = dd; w = pf.w; zone = dd < 0.7 ? Z_LIP : Z_WALL; part = p; SWQ.H = pf.H; SWQ.R = pf.R; SWQ.w = pf.w; SWQ.wnu = q.nu; SWQ.wnv = q.nv; top = p.y0 + pf.H; fence = 0; }       // the wall: the quarter's own arc at this distance from the lip
           else if (dd < 0 && dd >= -S.deck) { h = p.y0 + Hh; mat = p.matTop; zone = Z_DECK; part = p; top = p.y0 + Hh; fence = 0; }       // the deck behind the coping
           if (mode === MODE_SIM && p.fence && dd <= -SWEEP.fence0 && dd >= -SWEEP.fence1) { h = p.y0 + Hh + p.fence; zone = Z_DECK; part = p; fence = 1; SWQ.H = Hh; SWQ.wnu = q.nu; SWQ.wnv = q.nv; }       // the invisible wall over the coping (the sim only)

@@ -141,3 +141,17 @@ test('the ride: over a path funbox, up its bank, across its deck and off the far
   let deck = 0, past = false; const o = R.go(60 * 3, null, () => { const [u, v] = R.loc(); if (Math.abs(v) < 4 && Math.abs(R.p.y - R.P.hc - 1.5) < 0.3) deck++; if (v > 14) past = true; });
   assert.deepEqual(o.bails, []); assert.ok(deck > 3, 'over the deck at 1.5 m (' + deck + ' ticks)'); assert.ok(past, 'off the far side');
 });
+
+// a bowl dug into the ground (Randall 2 Dec 2026, yes 5:05 PM ET: his drawn closed shape as a bowl): a closed quarter with o.dig, floor at y0 = -3, its deck the ground
+test('a dug-in drawn bowl: the floor is the whole inside at its depth, the walls rise to the coping at ground level, and a rider drops in and rides across', () => {
+  const pts = [[-15, -10], [15, -10], [15, 10], [-15, 10]], op = ['sweep', pts, 1, -3, 3, 0, null, 2, 'inner', { profile: 'quarter', r: 6, dig: true }];
+  const { P, B } = placeOf(lot([op])); assert.deepEqual(errs(B.faults), []);
+  for (const m of [MODE_SIM, MODE_VIEW]) { assert.equal(H(P, 0, 0, m), -3, 'the middle of the floor'); assert.equal(H(P, 8, 4, m), -3, 'the floor near a wall'); assert.ok(Math.abs(H(P, 15.5, 0, m)) < 1e-9, 'the deck at ground level'); assert.equal(H(P, 25, 0, m), 0, 'the ground outside'); }
+  let last = -3; for (let u = 9; u <= 15; u += 0.25) { const h = H(P, u, 0); assert.ok(h >= last - 1e-9, 'the wall climbs to the coping'); last = h; }
+  assert.ok(Math.abs(last) < 0.05, 'up to the ground at the coping: ' + last);
+  // without dig the inside is the park's ground (the old shape: a ring of walls standing on the ground)
+  const { P: Q } = placeOf(lot([['sweep', pts, 1, -3, 3, 0, null, 2, 'inner', { profile: 'quarter', r: 6 }]])); assert.equal(H(Q, 0, 0), 0);
+  // ride: dropped in on the floor, the rider rolls across it at the depth and stays on
+  const R = rideIn([op]); R.put(-6, 0, 0, 8); const o = R.go(60); const L = R.loc();
+  assert.equal(o.bails.length, 0, 'no bail'); assert.ok(Math.abs(R.p.y - R.P.hc + 3) < 0.3 && L[0] > -6, 'rolling on the floor 3 m down: y ' + (R.p.y - R.P.hc).toFixed(2) + ' at u ' + L[0].toFixed(1));
+});
