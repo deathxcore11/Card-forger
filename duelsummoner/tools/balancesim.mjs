@@ -52,7 +52,7 @@ export function runOne({ seed, difficulty = 'medium', skill = 'avg', meta = 'ful
   const ev = g.event.bind(g);
   g.event = (ty, d) => {
     if (ty === 'fused') { const F = FUSIONS[d] || {}; fus.push({ min: r1(runT() / 60), id: d, rank: rankOf(d), god: !!F.god, secret: !!F.secret }); }
-    else if (ty === 'offer' && g.offer) { for (const c of g.offer.cards) { const rr = c.rarity || 'common', src = g.offer.type; offers.n++; const B = offers.bySource[src] || (offers.bySource[src] = { n: 0, epic: 0, legendary: 0 }); B.n++; if (rr === 'epic' || rr === 'legendary') { offers[rr]++; B[rr]++; const k = rr === 'epic' ? 'firstEpic' : 'firstLegendary'; if (offers[k] === null) offers[k] = r1(runT() / 60); } } }
+    else if (ty === 'offer' && g.offer) { for (const c of g.offer.cards) { const r0 = c.rarity || 'common', rr = r0 === 'mythic' ? 'legendary' : r0, src = g.offer.type;       /* a summon copy's Mythic counts as its Legendary (as tools/rarityreport.mjs does) */ offers.n++; const B = offers.bySource[src] || (offers.bySource[src] = { n: 0, epic: 0, legendary: 0 }); B.n++; if (rr === 'epic' || rr === 'legendary') { offers[rr]++; B[rr]++; const k = rr === 'epic' ? 'firstEpic' : 'firstLegendary'; if (offers[k] === null) offers[k] = r1(runT() / 60); } } }
     return ev(ty, d);
   };
   let specials = 0, volleys = 0; const em = g.emit.bind(g);
@@ -64,6 +64,10 @@ export function runOne({ seed, difficulty = 'medium', skill = 'avg', meta = 'ful
       if (s.ttk === null && (!sp.alive || sp.dead)) s.ttk = r1(g.t - s.at);
     }
   };
+  // the damage that landed (overkill left out: a run-over Husk is not 9,999 damage), by source, by run minute and the share reactions dealt;
+  // burn ticks are counted from the game's own log (they land on living enemies)
+  const eff = {}, effMin = []; let effReact = 0;
+  g.effTap = d => { const k = g.srcNames[g.curSrc]; eff[k] = (eff[k] || 0) + d; const m = Math.floor(runT() / 60); effMin[m] = (effMin[m] || 0) + d; if (g.inReact > 0) effReact += d; };
   const LIM = maxMin * 3600;
   while (!g.over && !g.won && g.tickN < LIM) {
     g.tick(goodRecord(g, bot));
@@ -73,11 +77,12 @@ export function runOne({ seed, difficulty = 'medium', skill = 'avg', meta = 'ful
       if (g.stage !== lastStage) { stages[stages.length - 1].t1 = g.t; stages[stages.length - 1].k1 = g.kills; stages.push({ stage: g.stage + 1, t0: g.t, k0: g.kills, run0: runT() }); lastStage = g.stage; }
     }
   }
-  scan();
+  scan(); g.effTap = null;
+  { const B = (g.dealtLog || {}).burn; if (B) B.forEach((v, m) => { eff.burn = (eff.burn || 0) + (v || 0); effMin[m] = (effMin[m] || 0) + (v || 0); }); }
   const last = stages[stages.length - 1]; last.t1 = g.t; last.k1 = g.kills;
-  const dealt = {}, byClass = { rider: 0, summons: 0, fusions: 0, items: 0, spells: 0, burn: 0, other: 0 }; let total = 0;
-  const perMin = [];
-  for (const [k, a] of Object.entries(g.dealtLog || {})) { a.forEach((v, m) => { perMin[m] = (perMin[m] || 0) + (v || 0); }); const s = a.reduce((x, y) => x + (y || 0), 0); dealt[k] = Math.round(s); byClass[sourceClass(k)] += s; total += s; }
+  const dealt = {}, byClass = { rider: 0, summons: 0, fusions: 0, items: 0, spells: 0, burn: 0, other: 0 }; let total = 0, raw = 0;
+  for (const [k, v] of Object.entries(eff)) { dealt[k] = Math.round(v); byClass[sourceClass(k)] += v; total += v; }
+  for (const a of Object.values(g.dealtLog || {})) for (const v of a) raw += v || 0;
   for (const k of Object.keys(byClass)) byClass[k] = Math.round(byClass[k]);
   const S = g.fx3 || { reactions: 0, reactBy: {}, stoppers: 0 }, simMin = g.t / 60;
   const phase = !g.over ? null : g.gate.state === 'fight' ? 'stage boss fight' : g.ot2 ? (g.shadeOn || (g.ot2 && g.ot2.shades) ? 'overtime (shades out)' : 'overtime') : g.sp.some(s => s.alive && !s.dead && (s.role === 'elite' || s.role === 'bossA' || s.role === 'bossB')) ? 'elite or mini boss up' : 'horde';
@@ -87,7 +92,7 @@ export function runOne({ seed, difficulty = 'medium', skill = 'avg', meta = 'ful
     result: g.won ? 'win' : g.over ? 'death' : 'timeout', endRunMin: r1(runT() / 60), endSimMin: r1(simMin), stageReached: g.stage + 1, stagesCleared: g.stagesCleared | 0,
     killedBy: g.over ? (g.killedBy || null) : null, deathPhase: phase, hpEnd: Math.round(g.p.hp), maxHp: Math.round(g.p.maxHp),
     kills: g.kills, stages: stages.map(s => ({ stage: s.stage, simMin: r1((s.t1 - s.t0) / 60), kills: s.k1 - s.k0, killsPerMin: r1((s.k1 - s.k0) / Math.max(1 / 60, (s.t1 - s.t0) / 60)) })),
-    damage: { total: Math.round(total), byClass, byMin: Array.from(perMin, v => Math.round(v || 0)), reactions: Math.round(g.reactDealt || 0), bySource: dealt },
+    damage: { total: Math.round(total), rawTotal: Math.round(raw), byClass, byMin: Array.from(effMin, v => Math.round(v || 0)), reactions: Math.round(effReact), bySource: dealt },
     reactions: { total: S.reactions | 0, perMin: r1((S.reactions | 0) / Math.max(1 / 60, simMin)), byType: Object.assign({}, S.reactBy), stoppers: S.stoppers | 0 },
     fusions: fus, fusionCount: g.fusions | 0, gods: g.godFusions | 0, secrets: g.secretFusions | 0,
     level: g.level, levelByMin: lv, killsByMin: killsAt, goldByMin: gold, gold: runGold(g), coinsEnd: g.coins | 0,

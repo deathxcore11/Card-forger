@@ -190,7 +190,7 @@ function status(g, i, el, B, depth, lvl, knot) {
   const kind = REACT_KIND[name], x = e.x[i], y = e.y[i], z = e.z[i], col = COL[el], base = B.chain[0].q.dmg * B.mult * lvl;
   addFx(g, { type: 'ring', owner: 0, el, x, y: y + 0.2, z, r: kind === 'spread' ? 4 : 3.2, dur: 0.35, color: col }); g.emit('reaction', x, z, 0, name);
   const times = V && V['reaction-flask'] && !S.flask[i] ? 2 : 1; S.flask[i] = 1;       // Reaction Flask: the first reaction on an enemy goes off twice
-  g.inReact = (g.inReact | 0) + 1;       // (measuring only: logDealt also counts what reactions deal, for the balance sim)
+  g.inReact = (g.inReact | 0) + 1;       // (measuring only: tools/balancesim.mjs counts what reactions deal)
   for (let rep = 0; rep < times; rep++) {
   if (kind === 'burst') { each(g, x, z, 3.2, -1, j => { damageEnemy(g, j, base * F.reactDmg, { elem: bit(el), noChain: true }); }); eachSpecial(g, x, z, 3.2, sp => g.damageSpecial(sp, base * F.reactDmg, x, z, { area: true, elem: bit(el) })); }
   else if (kind === 'zone') S.zones.push({ x, z, r: 2.6, t: 4, dps: base * 1.2, el, B, lvl, react: 1 });
