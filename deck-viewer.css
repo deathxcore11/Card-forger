@@ -396,6 +396,57 @@ body .deck-body[data-tab="engine"] { columns: auto; }
 .deck-art-ready{transform:scale(1.04);filter:drop-shadow(0 0 10px color-mix(in srgb,var(--gold,#E5C47E) 55%,transparent));transition:transform .12s,filter .12s}
 .deck-art-lift{opacity:.35}
 @media(prefers-reduced-motion:reduce){.deck-art-drop,.deck-art-ready,.deck-art-ghost.deck-art-land,.pe-drag-ghost.deck-art-land{transition:none}}
+/* 0.4.95 deck page on phones: cards above the fold. A 236 px header, the three actions on one row,
+   the incomplete-draft note as a tag (tap for the details), all five tabs on one line. */
+.ds-note-tag{display:inline-block;margin:10px 0 0;padding:6px 12px;border:1px solid color-mix(in srgb,var(--warn,#e0a24a) 45%,transparent);border-radius:999px;background:color-mix(in srgb,var(--warn,#e0a24a) 10%,transparent);color:var(--warn,#e0a24a);font-size:12.5px;font-weight:700}
+details.ds-note-tag{border-radius:14px}details.ds-note-tag>summary{cursor:pointer;min-height:24px}details.ds-note-tag>p{color:var(--text);font-weight:400;margin:6px 0 0}
+@media(max-width:700px){
+ .ds-hero{--ds-h:236px}
+ .ds-hero .hero-body h1{font-size:24px}
+ .ds-actions{flex-wrap:nowrap}
+ .ds-actions .ds-primary{flex-basis:0;min-width:0}
+ .ds-actions .btn{min-height:44px}
+ .ds-head+.ds-note-tag,.ds-note-tag{margin-top:8px}
+ .deck-hero~nav.tabs,.ds-head~nav.tabs{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:4px}
+ .deck-hero~nav.tabs>button,.ds-head~nav.tabs>button{flex:1 0 auto;min-height:44px;padding-inline:10px;font-size:13px}
+}
+.ds-hero .ds-note-tag{margin:0;position:relative;text-shadow:none;min-height:34px;display:inline-flex;align-items:center}
+.ds-hero details.ds-note-tag{border-radius:999px}.ds-hero details.ds-note-tag>summary{list-style:none}.ds-hero details.ds-note-tag>summary::-webkit-details-marker{display:none}
+.ds-note-pop{position:absolute;left:0;top:calc(100% + 6px);z-index:20;width:min(320px,80vw);padding:10px 12px;border:1px solid color-mix(in srgb,var(--warn,#e0a24a) 45%,var(--line));border-radius:12px;background:var(--surface,#14161c);box-shadow:0 14px 40px #0009}
+.ds-note-pop p{margin:0 0 4px;color:var(--text);font-weight:400}
+@media(max-width:700px){.ds-actions .ds-primary.btn{padding-inline:10px}.ds-actions .ds-primary .cs-plate-label{gap:8px;letter-spacing:.06em}}
+.ds-hero .ds-note-tag{width:max-content;max-width:100%;flex:none}@media(max-width:700px){.ds-actions .ds-primary.btn{padding-inline:14px}}
+/* 0.4.95 deck page Cards tab on phones (brief 4): a low curve, then one control line (search, group, add) and one
+   line of show chips with the deck view at its end, so a row of cards starts above the fold. Every control stays. */
+@media(max-width:700px){
+ .deck-body[data-tab=cards] .deck-curve{height:56px;margin-top:10px;max-width:none}
+ .deck-body[data-tab=cards] .deck-curve-bar em{font-size:10px}
+ .deck-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;margin:10px 0 8px}
+ .deck-toolbar>input[type=search]{grid-column:1;min-width:0;min-height:44px}
+ .deck-toolbar>.deck-group{grid-column:2;max-width:120px;min-height:44px}
+ .deck-toolbar>.deck-add-toggle{grid-column:3;min-height:44px;padding-inline:12px;white-space:nowrap}
+ .deck-toolbar>.deck-chips{grid-column:1/3;display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:6px;min-width:0}
+ .deck-toolbar>.deck-chips .deck-chip{flex:none;min-height:40px;padding-inline:12px}
+ .deck-toolbar>.deck-view-toolbar{grid-column:3;justify-self:end;margin:0}
+ .deck-toolbar>.deck-view-toolbar>.small{display:none}
+ .deck-toolbar .deck-view-switch button{width:38px;min-height:40px;padding:0}
+}
+@media(max-width:700px){
+ .deck-toolbar>input[type=search],.deck-toolbar>.deck-group,.deck-toolbar>.deck-add-toggle{grid-row:1}
+ .deck-toolbar>.deck-chips,.deck-toolbar>.deck-view-toolbar{grid-row:2}
+ .deck-toolbar>.deck-add-toggle{width:auto}
+ .deck-toolbar .deck-view-switch{padding:2px;gap:0}
+ .deck-toolbar .deck-view-switch button{width:34px}
+}
+@media(max-width:700px){.deck-toolbar>.deck-chips{grid-column:1}.deck-toolbar>.deck-view-toolbar{grid-column:2/4}}
+@media(max-width:700px){.deck-body[data-tab=cards] details.group>.list.display-list{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}}
+@media(max-width:700px){.deck-body[data-tab=cards] .deck-curve{height:40px;margin-top:4px}.deck-body[data-tab=cards] .deck-curve-bar{min-height:36px}.deck-body[data-tab=cards]{margin-top:0;padding-top:0}.deck-hero~nav.tabs,.ds-head~nav.tabs{margin-bottom:4px}.deck-body[data-tab=cards] details.group>summary{margin-top:4px;padding-block:4px}}
+@media(max-width:700px){.deck-body[data-tab=cards] .lot.deck-row .lot-info{display:none}.deck-body[data-tab=cards]{display:flex;flex-direction:column}.deck-body[data-tab=cards]>*{min-width:0}.deck-body[data-tab=cards]>.deck-curve{order:9;margin-top:14px}}
+@media(max-width:700px){.deck-body[data-tab=cards] .deck-toolbar{margin:4px 0 2px;row-gap:6px}.deck-body[data-tab=cards] details.group>summary{min-height:32px;padding-block:0;margin-top:0}.deck-body[data-tab=cards] .deck-viewer{margin-top:0}}
+@media(max-width:700px){.ds-head{margin-top:10px}.deck-hero~nav.tabs,.ds-head~nav.tabs{margin-top:10px}}
+@media(max-width:700px){.deck-body[data-tab=cards] .lot.deck-row .lot-side{margin-top:2px}.deck-body[data-tab=cards] details.group{margin-bottom:0}.ds-hero .deck-hero-id{gap:4px}}
+@media(max-width:700px){.deck-body[data-tab=cards] .deck-viewer{gap:2px;row-gap:2px}.deck-body[data-tab=cards] details.group>.list{padding-bottom:0;margin-bottom:0}.deck-body[data-tab=cards] details.group+details.group{margin-top:0}}
+@media(max-width:700px){.deck-hero~nav.tabs>button,.ds-head~nav.tabs>button{flex:1 1 auto;padding-inline:6px;font-size:13px;min-width:0}.deck-hero~nav.tabs>button svg,.ds-head~nav.tabs>button svg,.deck-hero~nav.tabs>button .ico,.ds-head~nav.tabs>button .ico{display:none}}
 /* Deck screen redraw (Randall 18 Nov 2026): the deck page you build on, Play decks and My decks, in all three games. Same order as
    the app: a short header over the deck art (back, one quiet tag line, the name, the menu), one box of numbers, one button row with
    one gold button. Nothing is removed: only order, grouping and size. The markup is unchanged (the app reads it). */

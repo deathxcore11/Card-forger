@@ -1774,6 +1774,148 @@ body.practice-table-open .ach-toast{top:calc(env(safe-area-inset-top,0px) + 12px
 @keyframes pe-land-pop{0%{transform:scale(1)}40%{transform:scale(1.035);box-shadow:0 0 0 2px rgba(229,196,126,.55)}100%{transform:scale(1)}}
 .pe-build-row.pe-land-pop{animation:pe-land-pop .26s ease-out}
 @media (prefers-reduced-motion:reduce){.pe-build-row--land{transition:none}.pe-build-row.pe-land-pop{animation:none}}
+/* 0.4.95 Quick Play and Practice: decks first, one bar fixed at the bottom with your deck, the CPU and Play. */
+.pl-deckbar{flex-wrap:nowrap;position:sticky;bottom:calc(var(--nav-h,0px) + env(safe-area-inset-bottom));z-index:20;flex-direction:column;align-items:stretch;gap:10px;padding:10px 12px;border-color:color-mix(in srgb,var(--gold) 35%,var(--line));margin-top:12px}
+.pl-deckbar{min-width:0;max-width:100%;box-sizing:border-box}.pl-deckbar .pl-bar-row{display:flex;align-items:center;gap:10px;min-width:0}.pl-bar-level .pl-cpu-levels{min-width:0}
+.pl-deckbar .pl-bar-seats{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.pl-bar-you{display:flex;align-items:center;gap:10px;min-width:0;min-height:44px;background:none;border:0;padding:0;color:inherit;font:inherit;text-align:left;cursor:default}
+button.pl-bar-you{cursor:pointer}
+.pl-bar-thumb{flex:none;width:52px;height:38px;border-radius:8px;overflow:hidden;border:1px solid var(--line);background:#14120e}
+.pl-bar-thumb>*{width:100%;height:100%;object-fit:cover;display:block}
+.pl-bar-name{font-weight:800;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.pl-bar-you.is-on .pl-bar-name,.pl-bar-vs.is-on{color:var(--text);text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--gold) 70%,transparent);text-underline-offset:4px}
+.pl-bar-vs{font-size:12.5px;font-weight:600;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:62px;background:none;border:0;text-align:left;font-family:inherit;min-height:24px}
+button.pl-bar-vs{cursor:pointer}
+.pl-deckbar .pl-bar-actions .pl-start.btn{flex:1;min-width:0}
+.pl-bar-inspect.btn{flex:none;width:104px;min-height:50px}
+.pl-deckbar .pl-status{width:100%}.pl-deckbar .pl-status[data-empty]{display:none}
+@media(min-width:701px){.pl-deckbar{flex-direction:row;align-items:center;width:auto;text-align:left}.pl-deckbar .pl-bar-row:first-of-type{flex:1}.pl-deckbar .pl-bar-actions .pl-start.btn{flex:none;min-width:240px;order:0}.pl-deckbar .pl-cpu-level{order:0}}
+/* 0.4.95 Play stage: the deck's cover melting into the page, five mode tiles, one gold Play. */
+/* 0.4.96 Hand home (play-home-hand-brief.md): the chosen mode's art behind the page, the mode as the header, a hand of tall
+   mode cards with a round gold Play on the chosen one, and one quest card that turns through the daily and weekly quests. */
+.pl-home--hand{position:relative;display:flex;flex-direction:column;gap:12px;isolation:isolate}
+.pl-home--hand>.pl-home-head{display:flex;align-items:center;gap:10px;width:100%;max-width:640px;margin-inline:auto}
+.pl-home--hand>.pl-home-head>div:first-child{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.pl-home--hand>.pl-home-head>:not(:first-child){margin:0}
+.pl-home--hand>.pl-home-head>:last-child{flex:1;min-width:0;order:1}
+.pl-home--hand>.pl-home-head>:nth-child(2){order:2;flex:none}
+/* The doors stay (the site has no Play tab bar to reach Decks and Collection), as one short row of names under the quests. */
+.pl-home--hand>.pe-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;width:100%;max-width:560px;margin-inline:auto}
+.pl-home--hand>.pe-row .pe-tile{min-height:44px;height:auto;padding:8px 6px;aspect-ratio:auto;display:flex;align-items:center;justify-content:center;position:relative;overflow:visible}
+.pl-home--hand>.pe-row .pe-tile-art,.pl-home--hand>.pe-row .pe-tile-line{display:none}
+.pl-home--hand>.pe-row .pe-tile-name{position:static;font-family:inherit;font-size:13px;font-weight:700;letter-spacing:0;text-transform:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pl-home--hand>.pe-row .pe-badge{top:-6px;right:-4px}
+.pl-hand-bleed{position:fixed;inset:-48px;z-index:-1;background-size:cover;background-position:50% 30%;filter:blur(28px) brightness(.5) saturate(1.2);pointer-events:none}
+.pl-home--hand::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(180deg,rgba(8,10,14,.5) 0%,rgba(13,16,22,.1) 30%,rgba(13,16,22,.55) 72%,var(--bg) 96%)}
+[data-theme="light"] .pl-hand-bleed,[data-theme="light"] .pl-home--hand::before{display:none}
+.pl-hand-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 2px 0 4px}
+.pl-hand-title{min-width:0;display:grid;gap:4px}
+.pl-hand-title .eyebrow{margin:0;font-size:11px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:#F2CF7E;text-shadow:0 1px 8px #000c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pl-hand-title h2{margin:0;font:700 25px/30px Cinzel,Georgia,serif;color:#F4EFE6;text-shadow:0 2px 12px #000b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+[data-theme="light"] .pl-hand-title h2{color:var(--text);text-shadow:none}[data-theme="light"] .pl-hand-title .eyebrow{color:var(--gold)}
+.pl-hand-change.btn{flex:none;min-height:44px;border-radius:999px;background:rgba(13,16,22,.55);border:1px solid rgba(214,173,100,.5);color:#F4EFE6}
+.pl-hand{--w:clamp(176px,min(258px,calc((100dvh - 500px)*.68),64vw),258px);display:flex;align-items:center;gap:20px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;
+  margin-inline:-16px;padding:6px calc(50% - var(--w)/2 + 16px)}
+.pl-hand::-webkit-scrollbar{display:none}
+.pl-hand-card{position:relative;flex:none;width:var(--w);aspect-ratio:258/380;border-radius:24px;overflow:hidden;scroll-snap-align:center;background:linear-gradient(180deg,var(--tint,#2A2F3A),#161921 65%,#101218);border:1px solid rgba(255,255,255,.2);transform:scale(.74);opacity:.75;transition:transform .25s ease,opacity .25s ease}
+.pl-hand-card.is-on{transform:none;opacity:1;border:1.5px solid #F2CF7E;box-shadow:0 24px 48px rgba(0,0,0,.6),0 0 28px rgba(232,185,91,.22)}
+.pl-hand-art{position:absolute;inset:0;background-size:cover;background-repeat:no-repeat}
+.pl-hand-art--trim{inset:-8%}
+.pl-hand-shade{position:absolute;inset:0;background:linear-gradient(180deg,transparent 40%,rgba(13,16,22,.69) 70%,rgba(13,16,22,.95))}
+.pl-hand-pick{position:absolute;inset:0;width:100%;border:0;background:none;cursor:pointer;border-radius:inherit}
+.pl-hand-pick:focus-visible{outline:2px solid var(--gold);outline-offset:-4px}
+.pl-hand-copy{position:absolute;left:16px;right:84px;bottom:18px;display:grid;gap:3px;pointer-events:none}
+.pl-hand-card:not(.is-on) .pl-hand-copy{right:10px}
+.pl-hand-copy b{font:700 22px/26px Cinzel,Georgia,serif;color:#F4EFE6;text-shadow:0 2px 10px #000c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pl-hand-copy small{font-size:14px;color:#DDD8CC;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pl-hand-play{position:absolute;right:14px;bottom:14px;width:60px;height:60px;padding:0;border:0;border-radius:999px;display:grid;place-items:center;background:linear-gradient(180deg,#F6D88C,#D9A94E 60%,#B8893A);box-shadow:0 8px 20px #0008,inset 0 1px 0 #fff8;cursor:pointer}
+.pl-hand-play svg{width:20px;height:22px;margin-left:4px;fill:#1A1408}
+.pl-hand-play:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.pl-hand-card .pe-badge{position:absolute;top:10px;right:10px}
+.pl-hand-marks{display:flex;justify-content:center;gap:6px}
+.pl-hand-marks i{width:5px;height:5px;border-radius:999px;background:rgba(255,255,255,.4)}
+.pl-hand-marks i.on{width:18px;background:#F2CF7E}
+.pl-quest-card{position:relative;display:grid;gap:6px;width:100%;max-width:560px;margin-inline:auto;box-sizing:border-box;padding:2px 16px 14px;border-radius:22px;background:rgba(22,25,33,.92);border:1px solid rgba(255,255,255,.12);color:#F4EFE6}
+.pl-quest-open{position:absolute;inset:0;width:100%;border:0;background:none;border-radius:inherit;cursor:pointer}
+.pl-quest-tabs{position:relative;z-index:1;display:flex;gap:18px;padding-right:150px;pointer-events:none}
+.pl-quest-tab{pointer-events:auto;min-height:44px;padding:0;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:#C8CCD6;font-family:inherit;font-size:13px;font-weight:600;line-height:1;letter-spacing:.06em;white-space:nowrap;cursor:pointer}
+.pl-quest-tab--daily[aria-pressed="true"]{color:#F2CF7E;border-bottom-color:#F2CF7E;font-weight:700}
+.pl-quest-tab--weekly[aria-pressed="true"]{color:#9FD0F0;border-bottom-color:#9FD0F0;font-weight:700}
+.pl-quest-slide{display:grid;gap:6px;pointer-events:none}
+.pl-quest-slide[hidden]{display:none}
+.pl-quest-row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:16px;font-weight:600}
+.pl-quest-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl-quest-count{flex:none;font-size:14px;font-weight:400;color:#C8CCD6}
+.pl-quest-steps{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:6px}
+.pl-quest-steps i{height:6px;border-radius:999px;background:rgba(255,255,255,.14)}
+.pl-quest-steps i.on{background:linear-gradient(90deg,#C99A45,#F2CF7E)}
+.is-weekly .pl-quest-steps i.on{background:#9FD0F0}
+.pl-quest-reward{position:absolute;z-index:1;top:8px;right:16px;min-height:30px;display:flex;align-items:center;pointer-events:auto}
+.pl-quest-reward .pd-claim{min-height:36px}
+.pl-hand-card[data-stage-mode=quick]{--tint:#5A4320}.pl-hand-card[data-stage-mode=practice]{--tint:#24493A}.pl-hand-card[data-stage-mode=social]{--tint:#23395E}.pl-hand-card[data-stage-mode=story]{--tint:#5A2626}.pl-hand-card[data-stage-mode=planeswalk]{--tint:#3E2C5C}
+@media(min-width:600px){
+  .pl-hand{container-type:inline-size;overflow:visible;scroll-snap-type:none;margin:0;padding:6px 0;justify-content:center;align-items:flex-end;gap:14px}
+  .pl-hand-card{--cw:min(250px,calc((100cqw - 56px)/4.4),calc((100dvh - 450px)*.66));width:calc(var(--cw)*.85);aspect-ratio:.66;transform:none;opacity:1;border-radius:18px}
+  .pl-hand-card.is-on{width:var(--cw);border-radius:22px}
+  .pl-hand-card:not(.is-on) .pl-hand-copy b{font-size:15px;line-height:18px}
+  /* Five in a row leaves the chosen card too narrow for its name beside Play: the name and line sit above it. */
+  .pl-hand-card.is-on .pl-hand-copy{right:12px;bottom:78px}.pl-hand-card.is-on .pl-hand-copy b{font-size:20px;line-height:24px}
+  .pl-hand-card.is-on .pl-hand-play{width:52px;height:52px;right:12px;bottom:12px}
+  .pl-hand-shade{background:linear-gradient(180deg,transparent 22%,rgba(13,16,22,.75) 55%,rgba(13,16,22,.96))}
+  .pl-hand-marks{display:none}
+  .pl-hand-title h2{font-size:30px;line-height:36px}
+  .pl-hand-head{width:100%;max-width:1000px;margin-inline:auto;box-sizing:border-box}
+}
+.pd-today--line{display:flex;align-items:center;gap:10px;padding:8px 12px;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--surface) 82%,transparent)}
+.pd-today--line .pd-quests{flex:1;min-width:0;margin:0;padding:0;list-style:none}
+.pd-today--line .pd-quest{border:0;padding:0;background:none}
+.pd-today--line>.link{flex:none;min-height:44px}
+.pl-bar-level .pl-cpu-levels{width:100%}.pl-bar-level .pl-cpu-level{display:flex;width:100%;box-sizing:border-box}.pl-bar-level .pl-cpu-level button{flex:1;min-width:0;padding-inline:6px}
+.pl-bar-level .pl-cpu-levels{align-items:stretch;flex:1;min-width:0}
+.pl-deckbar>*{flex:none}.pl-lobby .pl-deckbar #playMatchStatus{order:-1;flex-basis:auto}
+/* 0.4.95 Trunk bar: search and Filters on one line, colours under it, chips for what is on. */
+.pe-trunkbar{display:grid;gap:8px}
+.pe-trunkbar-row{display:flex;align-items:center;gap:8px;min-width:0}
+.pe-trunkbar-row .pe-search{flex:1;min-width:0;position:relative}
+.pe-trunkbar-row .pe-search input{width:100%;min-height:44px}
+.pe-filter-sheet{position:relative;flex:none}
+.pe-filters-pill{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:color-mix(in srgb,var(--surface) 82%,transparent);font-weight:800;font-size:14px;cursor:pointer;list-style:none}
+.pe-filters-pill::-webkit-details-marker{display:none}
+.pe-filters-pill svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.pe-filters-pill.is-on{border-color:var(--gold);color:var(--gold)}
+.pe-filters-pill b{display:grid;place-items:center;min-width:20px;height:20px;border-radius:999px;background:var(--gold);color:#2a1906;font-size:12px}
+.pe-filter-body{position:absolute;right:0;top:calc(100% + 8px);z-index:30;width:min(340px,calc(100vw - 32px));display:grid;gap:8px;padding:14px;border:1px solid color-mix(in srgb,var(--gold) 30%,var(--line));border-radius:16px;background:var(--surface);box-shadow:0 18px 50px #0008}
+.pe-filter-body select{width:100%;min-height:44px}
+.pe-filter-h{margin:4px 0 0;font-size:11px;letter-spacing:.14em;text-transform:uppercase;font-weight:800;color:var(--muted)}
+.pe-filter-body .pe-rarity-tabs{display:flex;flex-wrap:wrap;gap:6px}
+.pe-filter-body .pe-rarity-tabs button{min-height:44px}
+.pe-filter-foot{display:flex;gap:8px;margin-top:6px}.pe-filter-foot .btn{flex:1;min-height:44px}
+.pe-chips{display:flex;flex-wrap:wrap;gap:6px}
+.pe-chip{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 10px 0 12px;border:1px solid color-mix(in srgb,var(--gold) 40%,var(--line));border-radius:999px;background:color-mix(in srgb,var(--gold) 10%,transparent);color:var(--text);font-weight:700;font-size:12.5px;font-family:inherit;cursor:pointer}
+.pe-chip span{color:var(--gold);font-size:15px;line-height:1}
+.pe-trunkbar .pe-color-tabs{display:flex;gap:6px;flex-wrap:wrap}
+.pe-collection .pe-count{text-align:right}
+@media(max-width:700px){.pl-head-tools{flex-wrap:wrap;min-width:0;max-width:100%}.pl-head-tools .pl-invite{flex:1 1 auto}}
+/* 0.4.95 lobby head: one search button; Quick Play's count line carries Open Decks; Practice's Invite sits with Paste and Open Decks. */
+.pl-search-btn{display:grid;place-items:center;width:44px;height:44px;flex:none;border-radius:50%;border:1px solid var(--line);background:color-mix(in srgb,var(--surface) 70%,transparent);color:var(--text);cursor:pointer}
+.pl-search-btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.pl-search-btn[aria-expanded=true]{border-color:var(--gold);color:var(--gold)}
+.play-result-count{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.pl-count-open{min-height:44px;color:var(--gold);font-weight:800}
+.pl-invite-pill svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;margin-right:6px;vertical-align:-3px}
+.play-library-actions{display:flex;flex-wrap:wrap;gap:8px}
+.pl-lobby:not([data-play-mode=friends]) .play-library-head .page-head{margin-bottom:6px}
+.pl-lobby[data-play-mode=quick] .play-library-head .page-head{display:none}
+.pl-lobby[data-play-mode=quick] .play-library-head{padding-top:0;padding-bottom:0;border-bottom:0}
+.play-library-actions .btn.small{padding-inline:12px;min-height:44px}
+@media(max-width:700px){.pl-deckbar{border-radius:18px 18px 0 0;margin-inline:-4px}}
+.play-library-actions .pl-invite-pill{width:44px;padding:0;display:inline-grid;place-items:center}.play-library-actions .pl-invite-pill svg{margin:0;width:20px;height:20px}
+/* 0.4.95 Trunk on a phone (brief 3): one card size smaller, as in the app; the default shows three across, Large two. */
+@media(max-width:599px){
+ :root:not([data-grid-size=large]) .pe-coll-view .pe-coll-list{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 8px}
+ :root[data-grid-size=large] .pe-coll-view .pe-coll-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+ :root:not([data-grid-size=large]) .pe-coll-view .pe-lot .lot-name{font-size:12px}
+}
 /* Deck screen redraw (Randall 18 Nov 2026), the website's Play deck page: the header, numbers and button row are in deck-viewer.css
    (shared with My decks). Here: the quiet Craft all beside Save, what the deck still needs as the deck shelf's last lines, and on
    a phone or Fold two shelves as in the app. */
