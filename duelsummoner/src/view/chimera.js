@@ -5,7 +5,8 @@ import { decodeEwv3, BLOCKS } from './models.js';
 const BASE = 'assets/models/blocks/runtime/', FILES = ['engine.js', 'models.js', 'models2.js', 'models3.js', 'models4.js', 'models5.js', 'models6.js', 'chimera.js'];       // models6.js before chimera.js
 let rt = null, state = 'idle', why = '';
 const cache = new Map();
-export function chimeraState() { return { state, why, cached: cache.size }; }
+// state: the fused-body engine the game draws Fusions with (loadFusionBodies); pair: the older pair-Chimera runtime (loadChimeraRuntime, not used by the game now)
+export function chimeraState() { return { state: fstate, why: fwhy, cached: fcache.size, bodies: [...fcache.entries()].map(([k, m]) => ({ pair: k, id: m ? m.rtId : null })), pair: { state, why, cached: cache.size } }; }
 export function evalAllowed() { try { return new Function('return 1')() === 1; } catch (e) { return false; } }
 export async function loadChimeraRuntime() {
   if (rt || state === 'loading') return rt; state = 'loading';
@@ -27,20 +28,23 @@ export function chimeraModel(idA, idB) {
 }
 
 // ---- fused bodies (fusion lab v7 body rule: up to two limb slots, then hide, growth and crest, all fixed by a hash of the id) ----
-// The lab's engine (design/fusion-lab/chimera.js + fusion.js) runs inside the block runtime in place of the runtime's own chimera.js, and fuse(a, b) gives a recipe id
+// The lab's engine (src/lab/chimera.js + fusion.js, lab Version 7) runs inside the block runtime in place of the runtime's own chimera.js, and fuse(a, b) gives a recipe id
 // that the runtime bakes like any model. A Fusion on the field is drawn from its two parents' full forms. Without the runtime the summon keeps its old model.
-const LAB = 'design/fusion-lab/';
-let frt = null, fstate = 'idle';
+// The lab files live in src/ (shipped with the app; design/ is not). The 320 basics' hand-made bodies (hm-<id>-N) are recipes in gendata.js + gen19.js + gen21.js, runtime assets beside the others.
+// The body rule never reads the dice: the seed only feeds the lab's own mutation roll inside the runtime, which the game ignores (the sim rolls its own, src/sim/fusion.js rollMutation).
+const LAB = 'src/lab/', HM = ['gendata.js', 'gen19.js', 'gen21.js'];
+let frt = null, fstate = 'idle', fwhy = '';
+export function fusionBodyState() { return { state: fstate, why: fwhy, cached: fcache.size }; }
 const fcache = new Map();
 export async function loadFusionBodies() {
   if (frt || fstate === 'loading') return frt; fstate = 'loading';
   try {
     if (!evalAllowed()) throw new Error('this page forbids new Function (content policy)');
     const mod = await import('../../' + BASE + 'block-runtime.mjs'), get = u => fetch(u, { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error('missing ' + u); return r.text(); });
-    const base = await Promise.all(FILES.filter(f => f !== 'chimera.js').map(f => get(BASE + f))), lab = await Promise.all(['chimera.js', 'fusion.js'].map(f => get(LAB + f)));
-    frt = mod.createBlockRuntime(base.concat(lab).join('\n') + '\n;globalThis.__dsFuse = (a, b, s) => { let x = s >>> 0 || 1; return fuse(a, b, () => ((x = (x * 1664525 + 1013904223) >>> 0) / 4294967296)); };');
+    const base = await Promise.all(FILES.filter(f => f !== 'chimera.js').map(f => get(BASE + f))), lab = await Promise.all(['chimera.js', 'fusion.js'].map(f => get(LAB + f))), hm = await Promise.all(HM.map(f => get(BASE + f)));
+    frt = mod.createBlockRuntime(base.concat(lab, hm).join('\n') + '\n;globalThis.__dsFuse = (a, b, s) => { let x = s >>> 0 || 1; return fuse(a, b, () => ((x = (x * 1664525 + 1013904223) >>> 0) / 4294967296)); };');
     fstate = 'ready';
-  } catch (e) { frt = null; fstate = 'fallback'; console.warn('Fused bodies unavailable:', e.message); }
+  } catch (e) { frt = null; fstate = 'fallback'; fwhy = e.message; console.warn('Fused bodies unavailable:', e.message); }
   return frt;
 }
 // the fused body of two block models (ids of their full forms), decoded; null when it cannot be made

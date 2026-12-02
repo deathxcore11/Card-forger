@@ -20,7 +20,16 @@ export const FUSION = {
   meter: 24, meterElite: 4,                 // the show-stopper meter: kills to fill it (an elite counts 4)
   stopperGap: 1.4, stopperMul: 3,           // show-stoppers: seconds between moves, damage x the Line's layer-1 number
   claw: { range: 3.8, arc: 2.2, layerRange: 2.8, knock: 9, layerKnock: 4, lunge: 0.22 },       // claws: a real melee arc in front (radians); a later layer rakes all round. Knockback is a velocity (m/s), it decays
-  knockDecay: 6                             // knockback velocity falls off at this rate a second
+  knockDecay: 6,                            // knockback velocity falls off at this rate a second
+  // ---- lab Version 7 rules the game did not run before (design/fusion-lab/sim.js, src/lab/fusion.js); the lab's numbers ----
+  mutation: { prism: 0.05, twin: 0.2 },     // the mutation roll, one draw from the run's seeded dice: under 0.05 Prismatic, under 0.2 Twin-Core (15%), else standard (80%)
+  twin: { delay: 0.15, scale: 0.6 },        // Twin-Core: every attack fires a second time at 60%, 0.15 s later
+  secretRiders: ['split', 'puddle', 'chain', 'pull', 'heal', 'jump', 'coin'],       // Prismatic: one of these joins the riders (and an element the build lacks joins its elements)
+  aftershock: { delay: 0.4, scale: 0.4 },   // Earth keystone: every attack repeats at 40%, 0.4 s later
+  eye: { r: 12, min: 3, share: 0.15 },      // Wind keystone: every attack drags the crowd within 12 m (past 3 m) 15% of the way in
+  wildfire: { r: 4 },                       // Fire keystone: a burning enemy that dies sets everything within 4 m alight (without it, one neighbour, when the Line is Fire)
+  rider: { blood: 1.4, bloodCost: 1, coins: 0.01, elite: 1.5, split: { n: 3, range: 5, scale: 0.4 }, puddle: { r: 2.4, t: 3, share: 0.5 }, chain: { r: 7, scale: 0.7 },
+    pull: { r: 5, share: 0.12 }, heal: 0.01, coin: 0.3, jump: { r: 6 }, spines: { near: 3, crowd: 3, every: 2, n: 8, range: 7, scale: 0.5 } }       // heal: a share of max health a kill (the lab: 1 LP of 100)
 };
 
 // What each delivery is called in an attack's name, and what it does as a later layer

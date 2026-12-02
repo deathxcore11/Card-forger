@@ -21,7 +21,7 @@ import { setGroundTheme } from './view/openMesh.js';
 import { setGroundFeel, setMist, MIST, MIST_GLSL, feelFor, waterFeel, WT, groundTrack, clearTracks, setGroundParks } from './view/groundfx.js';
 import { GroundLife, SkyLife } from './view/groundlife.js';
 import { buildHorizon } from './view/horizon.js';
-import { loadFusionBodies } from './view/chimera.js';
+import { loadFusionBodies, chimeraState } from './view/chimera.js';
 import { CFG } from './data/config.js';
 import { devParam, devQuery, devGlobal, exposeDev, pageWord, pageSearch, pageHash } from './core/devgate.js';
 import { benchHost, bootBench } from './core/bench.js';
@@ -1067,7 +1067,7 @@ const DS_HOOKS = {
   perfRead: () => ({ frames: perf.frames, ms: performance.now() - perf.t0, worstFrameMs: perf.worst }),
   renderRead: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles })       // test hook: draw calls and triangles of the last frame (all passes)
 };
-bootBench({ game, host, save, begin, menus, maps: MAPS_ALL, input, chase, camera, mode: () => MODE, resume: () => { if (MODE === 'pause') $('resumeBtn').click(); }, propLooks: async ids => { const want = ids.filter(id => !BLOCKS_M[id]); await Promise.all([want.length ? loadMapModels(want) : null, loadLooks()]); for (const id of ids) if (!placeKitIds_.includes(id)) placeKitIds_.push(id); setPlaceKit(placeKitIds_.filter(k => BLOCKS_M[k]).map(k => ({ id: k, geo: blockMergedM(BLOCKS_M[k]) }))); return ids.filter(id => !!BLOCKS_M[id]); }, kit: () => kit, trick: TRICKTEST, writeSave, simMeta, fresh: freshSave, boardsOf, riderOk: id => !!(BLOCKS_M[id] || actors.rigs[id]), afterSave: () => { applySettings(); if (kit && MODE === 'start') kit.showTitle(); } });       // the straight drop and window.__dsBench (dev only)
+bootBench({ chimera: chimeraState, game, host, save, begin, menus, maps: MAPS_ALL, input, chase, camera, mode: () => MODE, resume: () => { if (MODE === 'pause') $('resumeBtn').click(); }, propLooks: async ids => { const want = ids.filter(id => !BLOCKS_M[id]); await Promise.all([want.length ? loadMapModels(want) : null, loadLooks()]); for (const id of ids) if (!placeKitIds_.includes(id)) placeKitIds_.push(id); setPlaceKit(placeKitIds_.filter(k => BLOCKS_M[k]).map(k => ({ id: k, geo: blockMergedM(BLOCKS_M[k]) }))); return ids.filter(id => !!BLOCKS_M[id]); }, kit: () => kit, trick: TRICKTEST, writeSave, simMeta, fresh: freshSave, boardsOf, riderOk: id => !!(BLOCKS_M[id] || actors.rigs[id]), afterSave: () => { applySettings(); if (kit && MODE === 'start') kit.showTitle(); } });       // the straight drop and window.__dsBench (dev only)
 exposeDev('__ds', DS_HOOKS);       // the test hooks: never on the page in a player build (src/core/devgate.js)
 window.DSPanelLink = { game, toggleMap: v => toggleMap(v) };       // what the second screen's panel reads (src/view/thorpanel.js): the running game and the map toggle, nothing else
 if (/[?&]fxlab\b/.test(DQ)) import('./view/fxlab.js').then(m => m.startLab(DS_HOOKS));

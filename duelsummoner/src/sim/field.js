@@ -13,10 +13,11 @@ import { STAT_BY_MOD } from '../data/stats.js';
 import { buildProcs, procEvent } from './procs.js';
 import { K } from '../data/tuning.js';
 import { RECIPES, TIERS, ELEMENTS } from '../data/elements.js';
-import { elderOf } from '../data/roster.js';
+import { elderOf, rosterOf, FUSION_LIST, GODS, SECRETS } from '../data/roster.js';
 import { ITEMS, BLESSINGS, ITEM_CAPS } from '../data/items.js';
 import { addLineTake, nextRank, rankLabel, lineSays } from '../data/boonlines.js';
 import { payGold } from './econ.js';
+import { mutationFor } from './fusion.js';
 const passGold = (g, n) => { if (g.big) payGold(g, 'places', n); else g.coins += n; };       // the big desert: gold from the act's places share
 import { ENCOUNTERS } from '../data/encounters.js';
 import { elemBits } from '../data/elements.js';
@@ -103,19 +104,30 @@ export function recompute(g) {
 // Any two summons fuse (owner, 27 Nov): both at level 10; the Fusion starts again at level 1 and can fuse again at 10, up to rank 4 (Epic). The two named pairs keep their own Fusions.
 // An any-pair Fusion is made on demand (anyFusion) and lives in FUSIONS like the named ones; its attack and body come from the fusion rule (src/sim/fusion.js, src/view/chimera.js).
 export const rankOf = id => { const D = FUSIONS[id]; return D ? (D.rank || 1) : 0; };
-const RANK_NAME = ['', 'Fusion', 'Greater Fusion', 'Super Fusion', 'Epic Fusion'], suffix = ['', '', '', ' Prime', ' Apex'];
+const RANK_NAME = ['', 'Fusion', 'Greater Fusion', 'Super Fusion', 'Epic Fusion'];
+// The lab's naming rule (src/lab/fusion.js fuse, lab Version 7): the newest two graft words, the Line's own last word, then Prime at rank 3 and Apex at rank 4,
+// so a fusion of fusions never repeats its parent's name. A Fusion keeps its core (the Line's last word) and its words (newest first, at most three) for the next fusion.
+export function fusionName(a, b, rank) {
+  const A = def(a), B = def(b), plain = s => s.replace(/, form \d/, '').replace(/ (Prime|Apex)$/, '').split(' ');
+  const core = (A && A.core) || plain(A.name).pop(), gw = (B && B.words && B.words[0]) || plain(B.name)[0], words = [...new Set([gw, ...((A && A.words) || [])])].filter(x => x !== core).slice(0, 3);
+  return { core, words, name: words.slice(0, 2).join('-') + ' ' + core + (rank === 3 ? ' Prime' : rank === 4 ? ' Apex' : '') };
+}
 export function anyFusion(a, b) {
   const named = RECIPES.find(r => (r.a === a && r.b === b) || (r.a === b && r.b === a)); if (named) return named.result;
   { const E = elderOf(a, b); if (E) { const id = 'es:' + E.id; if (!FUSIONS[id]) { const A = def(a), B = def(b), at = Object.assign({}, A.attack || B.attack || { kind: 'line', dmg: 2.5, cd: 0.9, length: 16, pierce: 1, speed: 32 }); if (at.dmg) at.dmg *= 2.5;       // an Elder Secret: two Court God summons of different gods (roster.js ELDER_SECRETS), above the Secrets; its hit is the God rule's 2.5x of the Line (FUS-10), its own move not yet coded
         FUSIONS[id] = { name: E.name, type: A.type, elements: [...new Set(A.elements.concat(B.elements))].slice(0, 3), from: [a, b], rank: 4, elder: true, rarity: 'legendary', forms: [{ fromLevel: 1, modelId: E.modelId, scale: 1 }], text: 'An Elder Secret: ' + A.name + ' and ' + B.name + ', fused across two gods.', attack: at, fx: {}, fxText: {}, any: true }; } return id; } }
   const rank = Math.max(rankOf(a), rankOf(b)) + 1; if (rank > 4 || a === b) return null;
   const id = 'fx:' + a + '+' + b; if (FUSIONS[id]) return id;
-  const A = def(a), B = def(b), w = s => s.replace(/ (Prime|Apex)$/, '').split(' '), name = w(B.name)[0] + ' ' + w(A.name)[w(A.name).length - 1] + suffix[rank];       // the graft's first word, the Line's last word, then Prime or Apex
+  const A = def(a), B = def(b), { core, words, name } = fusionName(a, b, rank);       // the lab's naming rule (src/lab/fusion.js fuse)
   const els = []; for (const e of A.elements.concat(B.elements)) if (!els.includes(e) && els.length < 3) els.push(e);
-  FUSIONS[id] = { name, type: A.type, elements: els, flame: els.includes('fire'), from: [a, b], rank, rarity: ['common', 'rare', 'epic', 'legendary', 'legendary'][rank], forms: [{ fromLevel: 1, modelId: id, scale: 0.7 }, { fromLevel: 5, modelId: id, scale: 0.85 }, { fromLevel: 8, modelId: id, scale: 1 }],
+  FUSIONS[id] = { name, core, words, type: A.type, elements: els, flame: els.includes('fire'), from: [a, b], rank, rarity: ['common', 'rare', 'epic', 'legendary', 'legendary'][rank], forms: [{ fromLevel: 1, modelId: id, scale: 0.7 }, { fromLevel: 5, modelId: id, scale: 0.85 }, { fromLevel: 8, modelId: id, scale: 1 }],
     text: RANK_NAME[rank] + ' of ' + A.name + ' and ' + B.name + '.', attack: { kind: 'line', dmg: 2.5, cd: 0.9, length: 16, pierce: 1, speed: 32 }, fx: {}, fxText: {}, any: true };
+  { const N = namedOf(a, b); if (N) { FUSIONS[id].named = N.id; if (N.model) { FUSIONS[id].baked = N.model; FUSIONS[id].forms = FUSIONS[id].forms.map(f => Object.assign({}, f, { modelId: N.model })); } } }       // a pair the roster names (a named Fusion, a God, a Secret) wears its baked body (fx-*, god-*, sec-*); the attack stays the fusion rule's
   return id;
 }
+// the roster's named entry for a pair, either order: two basics make a named Fusion, two named Fusions a God, two Gods a Secret (src/data/roster.js parents). A Fusion made in play answers by its .named.
+const rosterKey = id => (FUSIONS[id] ? FUSIONS[id].named : (rosterOf(id) || {}).id) || null;
+export function namedOf(a, b) { const A = rosterKey(a), B = rosterKey(b); if (!A || !B || A === B) return null; const has = e => e.parents.length === 2 && e.parents.includes(A) && e.parents.includes(B); return FUSION_LIST.find(has) || GODS.find(has) || SECRETS.find(has) || null; }
 export function fusionsReady(g) {
   if (g.field.noFusion) return [];       /* Fusion is bought in the Deck Box, and needs two Monster Zones */
   const f = g.field, out = [], FL = FIELD_RULES.fusionLevel, bell = v2Bell(g), M = f.monsters.filter(m => m && m.level >= (bell ? 7 : FL));       // Seventh Bell: once a stage, one of the pair may be level 7
@@ -140,6 +152,7 @@ export function doFusion(g, id) {
   { const pa = f.monsters[ia], pb = f.monsters[ib], nm = newMonster(id, TIERS[r.tier].startLevel, g.rcos); nm.rm = mergeMods(pa.rm, pb.rm); nm.rar = SUMMON_TIERS[Math.max(SUMMON_TIERS.indexOf(pa.rar || 'common'), SUMMON_TIERS.indexOf(pb.rar || 'common'))]; f.monsters[Math.min(ia, ib)] = nm; } f.monsters[Math.max(ia, ib)] = null;      // takes one zone, frees the other
   if (g.v2 && (g.sumPeak[r.a] < FIELD_RULES.fusionLevel || g.sumPeak[r.b] < FIELD_RULES.fusionLevel)) v2BellUsed(g);
   if (f.firstFusionAt < 0) f.firstFusionAt = g.t;
+  mutationFor(g, id);       // the lab's mutation roll (80% standard, 15% Twin-Core, 5% Prismatic), once per Fusion per run, from the run's fusion dice
   g.fusions++; g.fusionIds.push(id); recompute(g); g.event('banner', FUSIONS[id].name + ' is summoned!'); g.event('summon', id); g.event('fused', id);
   return true;
 }
