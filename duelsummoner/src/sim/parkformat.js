@@ -98,7 +98,7 @@ export function propOps(pr, M, mapId) {
   const rect = (x0, z0, x1, z1, minT) => { const a = P(x0, z0), b = P(x1, z1); let u0 = Math.min(a[0], b[0]), v0 = Math.min(a[1], b[1]), u1 = Math.max(a[0], b[0]), v1 = Math.max(a[1], b[1]);
     if (minT) { if (u1 - u0 < minT) { const c = (u0 + u1) / 2; u0 = r2(c - minT / 2); u1 = r2(c + minT / 2); } if (v1 - v0 < minT) { const c = (v0 + v1) / 2; v0 = r2(c - minT / 2); v1 = r2(c + minT / 2); } } return [u0, v0, u1, v1]; };
   const dirZ = d => { const du = -d * ks, dv = d * kc; return du !== 0 ? [0, du > 0 ? 1 : -1] : [1, dv > 0 ? 1 : -1]; };       // a direction along the model's z as [ax, dir] in the park
-  const add = (op, st) => { out.ops.push(op); out.style.push(st || null); };
+  const add = (op, st) => { if (art && op[0] !== 'pool' && op[0] !== 'rail' && op[0] !== 'ringRail') st = Object.assign({}, st || {}, { simOnly: true }); out.ops.push(op); out.style.push(st || null); };       // a prop with its own baked art: its ride blocks are ridden but never drawn (the model is what is seen, as the editor shows it)
   const num = a => Array.isArray(a) && a.every(x => typeof x === 'number' && Number.isFinite(x));
   const R = M.ride || {}, art = !!M.art, H = h => r2(y + h * s);
   const topH = R.top && num(R.top) ? Math.max(Math.abs(R.top[0]), Math.abs(R.top[2]), Math.abs(R.top[1]), Math.abs(R.top[3])) : 0.5;
@@ -351,7 +351,7 @@ export function buildPark(rec, opts) {
   const base = { id: '_parkcheck', name: rec.name || 'park', A: rec.A, B: rec.B, ops, mesh: [], _style: null };
   const P0 = buildPlace(base, true);
   for (const q of props) { const pr = q.pr; if (!isNum(pr.y)) { pr.y = P0 ? r2(evalAt(P0, pr.u, pr.v)) : 0; } const R = propOps(pr, q.M, mapId); for (const w of R.warn) warn('prop', 'prop ' + q.i + ' ' + pr.id + ': ' + w, { prop: q.i, at: [pr.u, pr.v] });
-    R.ops.forEach((o, j) => { if (R.style[j]) { const S = resolveStyle(R.style[j], mapId); if (S.mat !== undefined || S.tintC !== undefined) style[ops.length] = S; } origin.push({ prop: q.i }); ops.push(o); });
+    R.ops.forEach((o, j) => { if (R.style[j]) { const so = !!R.style[j].simOnly, st0 = Object.assign({}, R.style[j]); delete st0.simOnly; const S = Object.keys(st0).length ? resolveStyle(st0, mapId) : {}; if (so) S.simOnly = true; if (S.mat !== undefined || S.tintC !== undefined || so) style[ops.length] = S; } origin.push({ prop: q.i }); ops.push(o); });
     for (const m of R.mesh) mesh.push(m); if (R.danger) dangers.push(Object.assign({ prop: q.i }, R.danger)); }
   const spec = { id: rec.id || 'park', name: rec.name || 'A park', parkMap: mapId, A: rec.A, B: rec.B, ops, mesh, gates, lines: Array.isArray(rec.lines) ? JSON.parse(JSON.stringify(rec.lines)) : [], sizes: rec.sizes || null,
     marks: JSON.parse(JSON.stringify(rec.marks || [])), props: props.map(q => q.pr), area: rec.area !== undefined ? JSON.parse(JSON.stringify(rec.area)) : undefined, _style: style, _origin: origin };

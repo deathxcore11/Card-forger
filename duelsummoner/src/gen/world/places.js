@@ -239,6 +239,7 @@ export function evalLocal(P, u, v, mode) {
   const bi = Math.floor((u + P.A + 1) / 8), bj = Math.floor((v + P.B + 1) / 8);
   if (bi >= 0 && bj >= 0 && bi < P.nbu && bj < P.nbv) { const L = P.bins[bj * P.nbu + bi];
     for (let n = 0; n < L.length; n++) { const p = P.parts[L[n]]; if (u < p.u0 || u > p.u1 || v < p.v0 || v > p.v1) continue;
+      if (p.so && mode === MODE_VIEW) continue;       // a ride block under a prop's own model: ridden, never drawn
       switch (p.t) {
         case T_FLAT: h = p.y; mat = p.mat; zone = Z_DECK; part = p; break;
         case T_GROUND: h = p.y + groundGrid(p, u, v); mat = p.mat; zone = Z_DECK; part = p; break;
@@ -445,7 +446,7 @@ function fromData(K, sp, o) {
     else if (n === 'kit') { const sh = o.shapeOf && o.shapeOf(a[0]); if (sh) K.kit(a[0], sh, a[1], a[2], a[3] | 0, a[4] || 0, a[5]); }
     else if (typeof K[n] === 'function' && n !== 'm') K[n](...a);
     if (!ST) return; const S = ST[i];
-    for (let j = p0; j < K.parts.length; j++) { const p = K.parts[j]; p.op = i; if (!S) continue; if (S.mat !== undefined) { p.mat = S.mat; if (p.matTop !== undefined) p.matTop = S.mat; } if (S.tintC !== undefined) { p.tintC = S.tintC; p.tintK = S.tintK; } if (S.trim) p.trim = S.trim; if (S.danger) p.danger = S.danger; }
+    for (let j = p0; j < K.parts.length; j++) { const p = K.parts[j]; p.op = i; if (!S) continue; if (S.mat !== undefined) { p.mat = S.mat; if (p.matTop !== undefined) p.matTop = S.mat; } if (S.tintC !== undefined) { p.tintC = S.tintC; p.tintK = S.tintK; } if (S.trim) p.trim = S.trim; if (S.danger) p.danger = S.danger; if (S.simOnly) p.so = 1; }
     for (let j = r0; j < K.rails.length; j++) { K.rails[j].op = i; if (S && S.trim) K.rails[j].trim = S.trim; } });
   for (const m of sp.mesh || []) K.m(m); for (const l of sp.lines || []) K.lines.push(l);
   return { A: sp.A, B: sp.B };

@@ -307,7 +307,7 @@ export function bootBench(env) {
       parkFormat: FORMAT_V, parkOps: parkOps(), parkModels: parkModels(), parkStyle: parkStyle('desert'), parkMarks: MARK_KINDS.slice() }; };
 
   // ---- a park from the Level builder (src/sim/parkload.js): loaded into this run, ridden, and back to the editor ----
-  let park = null, parkChain = Promise.resolve(), exitArm = true, keyHeld = 0, selT = -1, selRT = false;
+  let lateLooks = null, park = null, parkChain = Promise.resolve(), exitArm = true, keyHeld = 0, selT = -1, selRT = false;
   const wait = (ok, ms) => new Promise(res => { const t0 = Date.now(), f = () => (ok() ? res(true) : Date.now() - t0 > ms ? res(false) : setTimeout(f, 50)); f(); });
   const parent = () => (typeof window !== 'undefined' && window.parent && window.parent !== window ? window.parent : null);
   // a file parent ('null' or 'file://') is answered with '*': it goes to that one window all the same
@@ -316,7 +316,7 @@ export function bootBench(env) {
     o = Object.assign({ sandbox: true, mechanics: false }, S && S.time ? { time: S.time } : {}, o || {});       // time: the setup's time word (time=night in the address) unless the call gives its own
     if (typeof rec === 'string') { try { rec = JSON.parse(rec); } catch (e) { return { ok: false, faults: [{ level: 'error', code: 'record', text: 'the park is not JSON: ' + e.message }] }; } }
     const pre = validatePark(rec); if (pre.some(f => f.level === 'error')) return { ok: false, faults: pre };
-    if (env.propLooks && rec.props && rec.props.length) { const ids = [...new Set(rec.props.flatMap(p => (p ? [p.id, modelOf(p.look) ? p.look : null] : [])).filter(x => typeof x === 'string' && x))];       /* a look given as a model id is loaded too */ try { await Promise.race([env.propLooks(ids), new Promise(r => setTimeout(r, 6000))]); } catch (e) { warn('bench: the props\' models could not be loaded: ' + (e && e.message)); } }
+    if (env.propLooks && rec.props && rec.props.length) { const ids = [...new Set(rec.props.flatMap(p => (p ? [p.id, modelOf(p.look) ? p.look : null] : [])).filter(x => typeof x === 'string' && x))];       /* a look given as a model id is loaded too */ try { const pl = Promise.resolve(env.propLooks(ids)); lateLooks = null; if (!(await Promise.race([pl.then(() => true), new Promise(r => setTimeout(() => r(false), 45000))]))) lateLooks = pl; } catch (e) { warn('bench: the props\' models could not be loaded: ' + (e && e.message)); } }       /* the park is built with its props' own models: from a PC's packed files the first load can take many seconds, and a park built before they arrive shows only its ride blocks (plain stone boxes); if they come later still, the park is built again once they are in */
     if (env.mode() !== 'play' && env.mode() !== 'pause') { g.opts.test = Object.assign({}, g.opts.test || {}, { id: CUSTOM_ID, husks: 0, sandbox: o.sandbox !== false }); ensureCustom(); if (!armed || (env.mode() === 'start' && Date.now() - startAt > 4000)) start(); if (!(await wait(() => env.mode() === 'play', 30000))) return { ok: false, faults: pre.concat([{ level: 'error', code: 'record', text: 'the run did not start' }]) }; }
     const r = loadParkInto(g, rec, o); if (!r.ok) return { ok: false, faults: r.faults };
     setRule({ specialInf: o.sandbox !== false ? true : !!(S && S.rules && S.rules.specialInf) });       // sandbox: endless Special; otherwise the build's own rule (a sandbox load before does not stick)
@@ -324,6 +324,7 @@ export function bootBench(env) {
     if (r.drop && env.input) { env.input.yaw = r.drop.yaw; env.input.pitch = 0; if (env.chase) env.chase.reset(); }
     if (typeof document !== 'undefined') { document.body.classList.add('ride-only'); document.documentElement.classList.remove('ds-drop'); }
     park = { id: rec.id || null, name: rec.name || null, map: rec.map || null, A: rec.A, B: rec.B, sandbox: o.sandbox !== false, mechanics: !!o.mechanics, start: r.start, faults: r.faults, at: Date.now(), builds: (park ? park.builds : 0) + 1 };
+    if (lateLooks) { const L = lateLooks, b = park.builds; lateLooks = null; L.then(() => { if (park && park.builds === b) loadPark(rec, o); }); }
     return { ok: true, faults: r.faults, start: r.start };
   }
   const loadPark = (rec, o) => (parkChain = parkChain.then(() => loadParkNow(rec, o)).catch(e => ({ ok: false, faults: [{ level: 'error', code: 'crash', text: String(e && e.stack || e).slice(0, 400) }] })));
