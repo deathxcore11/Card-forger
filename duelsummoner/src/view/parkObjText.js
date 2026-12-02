@@ -37,7 +37,7 @@ const bar = Z => { const f = Z.done ? 1 : Z.sign === 'boon' && Z.prog > 1 ? Z.pr
 // the entry card: Entering, the park's name, how many objectives, then each with its sign, its goal and its prize
 export function cardHtml(PS) {
   const live = PS.zones.filter(Z => !Z.done), n = PS.zones.length, tok = PS.tokens ? `<div class="pob-sub2">${PS.tokens - PS.left} of ${PS.tokens} tokens: the last clears the park</div>` : '';
-  const head = `<div class="pob-k">Entering</div><div class="pob-name">${esc(PS.name)}</div><div class="pob-sub">${n ? n + (n === 1 ? ' objective' : ' objectives') + ', each once this visit' : 'No objectives here'}${PS.secs ? ' · ' + Math.ceil(PS.clock) + ' s on the clock' : ''}</div>`;
+  const head = `<div class="pob-k">Entering</div><div class="pob-name">${esc(PS.name)}</div><div class="pob-sub">${n ? n + (n === 1 ? ' objective' : ' objectives') + ', each once this visit' : PS.altar ? '' : 'No objectives here'}${PS.altar && !PS.altar.woke ? (n ? ' · ' : '') + 'Spell SUMMON to wake the altar' : ''}${PS.secs ? ' · ' + Math.ceil(PS.clock) + ' s on the clock' : ''}</div>`;
   return head + tok + PS.zones.map(Z => `<div class="pob-row${Z.done ? ' done' : ''}">${signGlyph(Z.sign, 18, Z.done)}<span class="pob-goal">${esc(goalWords(Z, true))}</span><span class="pob-prize" style="color:${hex(SIGNS[Z.sign].col)}">${esc(SIGNS[Z.sign].name)}</span></div>`).join('') + (live.length || !n ? '' : '<div class="pob-sub2">Every objective here is done</div>');
 }
 // the tracker: one line a zone (its glyph, the short goal, a fill bar), the clock of a timed park and the tokens

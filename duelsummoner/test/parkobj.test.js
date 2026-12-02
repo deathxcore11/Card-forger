@@ -132,7 +132,7 @@ test('the sample parks: six signs over two parks, every pickup item, both load w
     assert.deepEqual(B.faults.filter(f => OBJ_CODES.includes(f.code)), [], id + ' has no objective fault');
     const PO = objectivesOf({ type: 'place', kind: id }); assert.ok(PO.zones.length <= PARKOBJ.maxBeacons); for (const Z of PO.zones) signs.push(Z.sign); for (const k of PO.pickups) items.add(k.item);
   }
-  assert.deepEqual(signs.sort(), Object.keys(SIGNS).sort()); assert.deepEqual([...items].sort(), Object.keys(PICKUPS).sort());
+  assert.deepEqual(signs.sort(), Object.keys(SIGNS).sort()); assert.deepEqual([...items].sort(), Object.keys(PICKUPS).filter(k => k !== 'letter').sort(), 'every pickup item (the SUMMON letters have their own test, park-letters)');
   assert.equal(objectivesOf({ type: 'place', kind: 'test-objectives-b' }).secs, 90);
 });
 

@@ -35,8 +35,11 @@ export const PICKUPS = {
   hoop: { name: 'Hoop', col: 0xf0d080, model: 'pp-pk-hoop', text: 'Ride through; a chain within about 3 s feeds Flow' },
   shard: { name: 'Card shard', col: 0xf4ecd8, model: 'pp-pk-shard', text: 'Three per park; the third makes its summon buyable' },
   hourglass: { name: 'Hourglass', col: 0xecc995, model: 'pp-pk-hourglass', text: 'About +8 s on a timed park' },
-  keepsake: { name: 'Keepsake', col: 0xcdbfa0, model: 'pp-pk-keepsake', text: 'Kept for good (GOAL-09)' }
+  keepsake: { name: 'Keepsake', col: 0xcdbfa0, model: 'pp-pk-keepsake', text: 'Kept for good (GOAL-09)' },
+  letter: { name: 'Letter', col: 0x55d6c8, model: 'pp-letter-s', text: 'Spell S-U-M-M-O-N: the last letter wakes the altar\'s duelist' }       // (its model is its own letter's: pickupModel)
 };
+export const pickupModel = k => (k.item === 'letter' && /^[a-z]$/.test(k.ch || '') ? 'pp-letter-' + k.ch : PICKUPS[k.item].model);
+export const WORD = 'summon';       // the letters a park's altar wakes on
 export const PICKUP_IDS = Object.keys(PICKUPS);
 export const LINES = ['cruise', 'fast', 'vert'];
 

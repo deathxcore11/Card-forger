@@ -8,11 +8,11 @@
 import { BLOCKS, blockGroup } from './models.js';
 import { objectivesOf, parkKey, pobjLive, pickupsOf } from '../sim/parkobj.js';
 import { toWorld } from '../gen/world/places.js';
-import { SIGNS, SIGN_IDS, PICKUPS, PARKOBJ } from '../data/parkobj.js';
+import { SIGNS, SIGN_IDS, PICKUPS, PARKOBJ, pickupModel, WORD } from '../data/parkobj.js';
 import { cardHtml, trackerHtml, PARK_CSS } from './parkObjText.js';
 const T = window.THREE;
 
-export const PARK_OBJ_MODELS = [...SIGN_IDS.map(k => 'pp-sign-' + k), ...SIGN_IDS.map(k => 'pp-sign-' + k + '-ground'), ...Object.values(PICKUPS).map(P => P.model)];
+export const PARK_OBJ_MODELS = [...SIGN_IDS.map(k => 'pp-sign-' + k), ...SIGN_IDS.map(k => 'pp-sign-' + k + '-ground'), ...Object.values(PICKUPS).map(P => P.model), ...[...new Set(WORD)].map(c => 'pp-letter-' + c)];
 const NEAR = 520, FAR = 640, BEAM_H = 110, SIGN_Y = 17;
 const BEAM_VS = `varying float vY; varying float vE; void main() { vY = uv.y; vec4 mv = modelViewMatrix * vec4(position, 1.0); vec3 n = normalize(normalMatrix * normal); vE = abs(dot(n, normalize(-mv.xyz))); gl_Position = projectionMatrix * mv; }`;
 const BEAM_FS = `uniform vec3 uC; uniform float uA; varying float vY; varying float vE; void main() { float a = uA * pow(vE, 1.5) * (1.0 - smoothstep(0.35, 1.0, vY)) * smoothstep(0.0, 0.015, vY); gl_FragColor = vec4(uC * a, a); }`;
@@ -50,7 +50,7 @@ export function createParkObjView(o) {
     return { g, sg, core, glow, halo, mats, model, y0, x: Z.x, z: Z.z, sign, snd: S.sound, size: model ? Math.max(centreOf(id).s.x, centreOf(id).s.y) : 5, lit: true, k: 1, sent: false };
   }
   function pickup(k) {
-    const P = PICKUPS[k.item], id = P.model, g = new T.Group(), mats = ownMats();
+    const P = PICKUPS[k.item], id = pickupModel(k), g = new T.Group(), mats = ownMats();
     if (BLOCKS[id]) { const bg = blockGroup(BLOCKS[id], 0, mats), C = centreOf(id); bg.root.position.set(-C.c.x, -C.c.y, -C.c.z); g.add(bg.root); }
     else { const m = new T.Mesh(new T.IcosahedronGeometry(0.5, 0), new T.MeshBasicMaterial({ color: P.col, transparent: true })); g.add(m); }
     const inner = g; const outer = new T.Group(); outer.add(inner);

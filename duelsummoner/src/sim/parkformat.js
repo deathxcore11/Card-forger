@@ -70,7 +70,10 @@ export function parkOps() {
   return Object.keys(OPS).map(kind => ({ kind, note: OPS[kind].note, args: OPS[kind].args.map(a => { const o = { name: a.n, type: a.t, unit: UNIT[a.t] || '' }; if (a.t === 'y') { o.min = -30; o.max = 60; } if (a.min !== undefined) o.min = a.min; if (a.max !== undefined) o.max = a.max; if (a.t === 'u' || a.t === 'v') o.range = a.t === 'u' ? '-A..A' : '-B..B'; if (a.def !== undefined) o.def = a.def; if (a.opt) o.optional = true; if (a.of) o.of = a.of.slice(); if (a.keys) o.keys = Object.assign({}, a.keys); if (a.t === 'axis') o.of = [0, 1]; if (a.t === 'dir') o.of = [-1, 1]; if (a.t === 'mat') o.of = Object.assign({}, MAT); if (a.note) o.note = a.note; return o; }) }));
 }
 
-// ---------- marks: carried into the place untouched (no game logic yet) ----------
+// ---------- marks: carried into the place; the ones that stand as a model are drawn as that model (MARK_MODEL: the kind's model when the mark names none) ----------
+export const MARK_MODEL = { altar: m => 'pp-altar-' + (m.who === 'pell' ? 'pell' : 'brann'), chest: m => 'pp-chest-' + (m.size === 'lesser' ? 'lesser' : 'super'), 'chest-super': () => 'pp-chest-super', 'chest-lesser': () => 'pp-chest-lesser',
+  checkpoint: () => 'pp-checkpoint', camp: () => 'pp-camp-fire', story: () => 'pp-story-tablet', duelmeet: () => 'pp-duelist-meet', bossarrive: () => 'pp-boss-arrival' };
+export const markModel = m => (typeof m.model === 'string' && PARK_MODELS[m.model] ? m.model : MARK_MODEL[m.k] ? MARK_MODEL[m.k](m) : null);
 export const MARK_KINDS = ['spawn', 'start', 'gate', 'vendor', 'trader', 'brazier', 'rival', 'ace', 'pack', 'shrine', 'wager', 'prize', 'reactor', 'zone', 'objective', 'chest', 'chest-super', 'chest-lesser', 'pickup', 'story', 'secretlore', 'duelmeet', 'den', 'rivalring', 'camp', 'portal',
   'bossarrive', 'enemyzone', 'checkpoint', 'trigger', 'boon', 'letter', 'altar', 'boss', 'elite', 'gap', 'secret'];
 
@@ -371,6 +374,11 @@ export function buildPark(rec, opts) {
   for (const q of props) { const pr = q.pr; if (!isNum(pr.y)) { pr.y = P0 ? r2(evalAt(P0, pr.u, pr.v)) : 0; } const R = propOps(pr, q.M, mapId, PAL); for (const w of R.warn) warn('prop', 'prop ' + q.i + ' ' + pr.id + ': ' + w, { prop: q.i, at: [pr.u, pr.v] }); if (R.missing) warn('model-missing', 'prop ' + q.i + ' ' + pr.id + ': model ' + R.missing + ' has no baked file in this ride: drawn as a red marker' + (R.ops.length ? ', its ride blocks ridden' : ''), { prop: q.i, at: [pr.u, pr.v], id: R.missing });
     R.ops.forEach((o, j) => { if (R.style[j]) { const so = !!R.style[j].simOnly, st0 = Object.assign({}, R.style[j]); delete st0.simOnly; const S = Object.keys(st0).length ? resolveStyle(st0, mapId, PAL) : {}; if (so) S.simOnly = true; if (S.mat !== undefined || S.col || S.danger || so) style[ops.length] = S; } origin.push({ prop: q.i }); ops.push(o); });
     for (const m of R.mesh) mesh.push(m); if (R.danger) dangers.push(Object.assign({ prop: q.i }, R.danger)); }
+  // marks that stand as a model in the park (the altar, a chest, a checkpoint, the camp, a story tablet, a meeting spot, the boss's landing): drawn and ridden as a prop of
+  // that model (its ride blocks: the camp's stone seats), from the mark's own model or its kind's. Letters, pickups and objective signs are drawn live (src/view/parkObjView.js).
+  (rec.marks || []).forEach((m, i) => { if (!m || !MARK_MODEL[m.k] || !isNum(m.u) || !isNum(m.v)) return; const id = markModel(m), M = id && PARK_MODELS[id]; if (!M) return;
+    const pr = { id, u: m.u, v: m.v, y: isNum(m.y) ? m.y : P0 ? r2(evalAt(P0, m.u, m.v)) : 0, rot: isNum(m.face) ? m.face : 0 }, R = propOps(pr, M, mapId, PAL);
+    R.ops.forEach((o, j) => { const st0 = R.style[j]; if (st0 && st0.simOnly) style[ops.length] = { simOnly: true }; origin.push({ mark: i }); ops.push(o); }); for (const q of R.mesh) mesh.push(Object.assign(q, { mark: i })); });
   const spec = { id: rec.id || 'park', name: rec.name || 'A park', parkMap: mapId, A: rec.A, B: rec.B, ops, mesh, gates, lines: Array.isArray(rec.lines) ? JSON.parse(JSON.stringify(rec.lines)) : [], sizes: rec.sizes || null,
     marks: JSON.parse(JSON.stringify(rec.marks || [])), props: props.map(q => q.pr), area: rec.area !== undefined ? JSON.parse(JSON.stringify(rec.area)) : undefined, _style: style, _origin: origin, _palette: PAL, paletteId: rec.palette || null, look: rec.look || null };
   if (G) spec.ground = G; if (LQ) { spec.liquids = LQ.liquids; spec.liquidGrid = LQ.grid; } spec.dangers = dangers;

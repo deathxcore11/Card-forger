@@ -15,10 +15,10 @@ import { PART_T, evalLocal, lastEval, MODE_SIM } from '../gen/world/places.js';
 
 const isNum = v => typeof v === 'number' && Number.isFinite(v), r2 = v => Math.round(v * 100) / 100;
 const LEGACY = { lap: 'laps', line: 'laps', laps: 'laps', air: 'airs', airs: 'airs', score: 'score', grind: 'grind', gap: 'gap', survive: 'survive', pump: 'pump', hold: 'hold' };
-export const OBJ_CODES = ['objective-sign', 'objective-goal', 'objective-twice', 'objective-beacons', 'objective-gap', 'objective-fit', 'objective-r', 'pickup-item', 'pickup-line', 'pickup-rel', 'pickup-gold', 'pickup-shards', 'pickup-hourglass', 'park-secs'];
+export const OBJ_CODES = ['objective-sign', 'objective-goal', 'objective-twice', 'objective-beacons', 'objective-gap', 'objective-fit', 'objective-r', 'pickup-item', 'pickup-line', 'pickup-rel', 'pickup-gold', 'pickup-shards', 'pickup-hourglass', 'park-secs', 'altar-twice', 'letter-ch', 'letter-altar', 'altar-letters'];
 
 export function parkObjectives(rec, warn) {
-  const W = warn || (() => {}), marks = Array.isArray(rec && rec.marks) ? rec.marks : [], zones = [], pickups = [], seen = {};
+  const W = warn || (() => {}), marks = Array.isArray(rec && rec.marks) ? rec.marks : [], zones = [], pickups = [], seen = {}; let altar = null;
   const EP = rec && rec.editor && Array.isArray(rec.editor.pieces) ? rec.editor.pieces.filter(q => q && q.id !== undefined && q.id !== null) : null, pieces = EP ? new Map(EP.map(q => [String(q.id), q])) : null;
   const gaps = marks.map((m, i) => (m && m.k === 'gap' && Array.isArray(m.a) && Array.isArray(m.b) ? { i, id: m.id, name: m.name, a: m.a, b: m.b } : null)).filter(Boolean);
   marks.forEach((m, i) => {
@@ -40,6 +40,9 @@ export function parkObjectives(rec, warn) {
       zones.push({ id: typeof m.id === 'string' || isNum(m.id) ? String(m.id) : 'z' + i, i, u: m.u, v: m.v, r, sign, goal, reset: m.reset !== false, legacy });
       return;
     }
+    if (m.k === 'altar') { if (!altar) altar = { i, u: m.u, v: m.v, y: isNum(m.y) ? m.y : null, who: typeof m.who === 'string' ? m.who : null, face: isNum(m.face) ? m.face : 0 }; else W('altar-twice', 'mark ' + i + ': a second altar (one per park): left out', at); return; }
+    if (m.k === 'letter') { const ch = String(m.ch || '').toLowerCase(); if (!/^[a-z]$/.test(ch)) { W('letter-ch', 'mark ' + i + ' letter: no letter ch: left out', at); return; }
+      pickups.push({ id: typeof m.id === 'string' || isNum(m.id) ? String(m.id) : 'l' + i, i, u: m.u, v: m.v, y: isNum(m.y) ? m.y : 1.2, item: 'letter', ch, rel: null, line: null, face: isNum(m.face) ? m.face : null, relY: null, relH: null, order: isNum(m.i) ? m.i : pickups.length }); return; }
     if (m.k === 'pickup') {
       if (!PICKUPS[m.item]) { W('pickup-item', 'mark ' + i + ' pickup: unknown item "' + m.item + '" (coin, token, hoop, shard, hourglass or keepsake): left out', at); return; }
       let line = m.line; if (line !== undefined && line !== null && !LINES.includes(line)) { W('pickup-line', 'mark ' + i + ' ' + m.item + ': unknown line "' + line + '" (cruise, fast or vert), not used', at); line = null; }
@@ -54,7 +57,10 @@ export function parkObjectives(rec, warn) {
   if (count('shard') && count('shard') !== PARKOBJ.shards) W('pickup-shards', count('shard') + ' card shards: a park holds ' + PARKOBJ.shards + ' (the third makes its summon buyable)', at0);
   let secs = null; if (rec && rec.secs !== undefined && rec.secs !== null) { if (isNum(rec.secs) && rec.secs > 0) secs = rec.secs; else W('park-secs', 'secs ' + JSON.stringify(rec.secs) + ' is not a positive number of seconds: the park is not timed', at0); }
   if (count('hourglass') && !secs) W('pickup-hourglass', 'an Hourglass in a park with no secs: it adds time only to a timed park', at0);
-  return { zones, pickups, secs };
+  const letters = pickups.filter(q => q.item === 'letter');
+  if (letters.length && !altar) W('letter-altar', letters.length + ' SUMMON letters and no altar: the word wakes nobody', at0);
+  if (altar && !letters.length) W('altar-letters', 'an altar and no SUMMON letters: its duelist never wakes', at0);
+  return { zones, pickups, secs, altar };
 }
 function nearestGap(gaps, u, v, r) {
   let best = null, bd = 1e9; for (const q of gaps) { const mu = (q.a[0] + q.b[0]) / 2, mv = (q.a[1] + q.b[1]) / 2, d = Math.sqrt((mu - u) * (mu - u) + (mv - v) * (mv - v)); if ((r <= 0 || d <= r) && d < bd) { bd = d; best = q; } } return best;

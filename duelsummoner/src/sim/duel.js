@@ -61,12 +61,18 @@ export function makeDuel(g, id, role, x, z, cx, cz, ring) {
   state(g).list.push(D); g.emit('duelmouth', x, z, g.stage, id); g.event('banner', 'A mouth opens far off. Someone rides out of it and waits.');
   return D;
 }
+// a park's altar: the SUMMON word spelled in it wakes its duelist (src/sim/parkobj.js), who rises at the altar and waits there as a ring's duelist does; who: the altar's
+// own duelist, else the map's first. Returns the duelist, or null when there is none to wake.
+export function wakeAltar(g, who, x, z) {
+  const T = duelistsOf(themeOf(g)) || {}, id = who && DUELISTS[who] ? who : T.first && DUELISTS[T.first] ? T.first : null; if (!id) return null;
+  const D = makeDuel(g, id, 'first', x, z, x, z, null); D.park = true; return D;
+}
 function arrive(g, T) {
-  T.stage = g.stage; T.list = [];
+  T.stage = g.stage; T.list = T.list.filter(D => D.park && D.state !== 'gone');       // (a duelist a park's altar woke stays until it is done)
   duelistsFor(themeOf(g), g.stage, g.difficulty).forEach(([id, role], n) => { const R = ringFor(g, g.stage, n); if (R) makeDuel(g, id, role, R.mx, R.mz, R.x, R.z, R.id); });
 }
 export function duelTick(g, dt) {
-  g.duelK = 1; if (!duelMap(g)) return;
+  g.duelK = 1; if (!duelMap(g)) { if (g.duels) for (const D of g.duels.list) if (D.park) tickOne(g, D, dt); return; }       // off the run's map (a park ridden alone): only an altar's duelist
   const T = state(g); if (T.stage !== g.stage) arrive(g, T);
   for (const D of T.list) tickOne(g, D, dt);
 }

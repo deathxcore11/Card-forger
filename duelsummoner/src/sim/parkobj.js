@@ -21,6 +21,8 @@ import { drawPickups } from './weapons.js';
 import { PICK_COIN } from './combat.js';
 import { spawnEnemy } from './enemies.js';
 import { atan2, cos, sin } from './dmath.js';
+import { wakeAltar } from './duel.js';
+import { WORD } from '../data/parkobj.js';
 
 const TAU = 6.283185307179586, PI = 3.141592653589793, TIERS = ['common', 'rare', 'epic', 'legendary'];
 const wrapA = a => { while (a > PI) a -= TAU; while (a < -PI) a += TAU; return a; };
@@ -49,12 +51,13 @@ function setupPark(g, S, P) {
   for (const k of pickups) k.taken = (k.item === 'shard' && oldShards.has(k.sid)) || (k.item === 'keepsake' && oldKeep.has(k.sid));
   const tokens = pickups.filter(k => k.item === 'token').length, sh = pickups.filter(k => k.item === 'shard');
   const PS = { key, name: P.name || key, x: P.x, z: P.z, A: P.A, B: P.B, zones, pickups, tokens, left: tokens, cleared: false, visits: 0, secs: PO.secs || null, clock: PO.secs || 0, shardsHad: sh.filter(k => k.taken).length, n: N };
+  if (PO.altar) { const w = toWorld(P, PO.altar.u, PO.altar.v); PS.altar = { x: w[0], z: w[1], who: PO.altar.who, woke: false }; }
   S.parks[key] = PS; return PS;
 }
 // a park's pickups where they stand in the world: { id, item, x, y (its middle), z, n (a hoop's facing, a unit vector) }; the view draws a park not yet visited from the same list
 export function pickupsOf(P) {
   const PO = objectivesOf(P); if (!PO) return []; let arcs = null;
-  return PO.pickups.map(q => { const w = toWorld(P, q.u, q.v), y = P.hc + pickupLocalY(q, P), k = { id: q.id, item: q.item, u: q.u, v: q.v, x: w[0], y, z: w[1], n: [0, 0, 1], taken: false, fly: -1 };
+  return PO.pickups.map(q => { const w = toWorld(P, q.u, q.v), y = P.hc + pickupLocalY(q, P), k = { id: q.id, item: q.item, u: q.u, v: q.v, x: w[0], y, z: w[1], n: [0, 0, 1], taken: false, fly: -1 }; if (q.item === 'letter') { k.ch = q.ch; k.order = q.order; }
     if (q.item === 'hoop') { if (q.face !== null) { const f = q.face * PI / 180, du = cos(f), dv = sin(f); k.n = [du * P.c - dv * P.s, 0, du * P.s + dv * P.c]; } else { arcs = arcs || rideArcs(P); k.n = hoopNormal(P, q, y - P.hc, arcs); } }
     return k; });
 }
@@ -217,6 +220,11 @@ function take(g, S, PS, k) {
     case 'shard': { if (!S.shards.includes(k.sid)) S.shards.push(k.sid); const n = PS.shardsHad + PS.pickups.filter(q => q.item === 'shard' && q.taken && q.visit).length; g.emit('parkpick', k.x, k.z, Math.min(3, n), 'shard');
       if (n >= PARKOBJ.shards) g.event('banner', 'Three card shards: the summon is yours to buy.'); break; }
     case 'hourglass': if (PS.secs) PS.clock += PARKOBJ.hourglass; g.emit('parkpick', k.x, k.z, 0, 'hourglass'); break;
+    case 'letter': { const L = PS.pickups.filter(q => q.item === 'letter').sort((a, b) => a.order - b.order), n = L.filter(q => q.taken).length, all = n >= L.length;
+      g.emit('parkpick', k.x, k.z, all ? -1 : n, 'letter'); g.event('banner', L.map(q => (q.taken ? q.ch.toUpperCase() : '_')).join(' '));
+      if (all && PS.altar && !PS.altar.woke) { PS.altar.woke = true; const D = wakeAltar(g, PS.altar.who, PS.altar.x, PS.altar.z); g.emit('parkword', PS.altar.x, PS.altar.z, D ? 1 : 0, WORD);
+        g.event('banner', D ? WORD.toUpperCase() + '. The altar opens: ' + D.name + ' rises and waits for you.' : WORD.toUpperCase() + ' spelled.'); }
+      break; }
     case 'keepsake': if (!S.keepsakes.includes(k.sid)) S.keepsakes.push(k.sid); g.emit('parkpick', k.x, k.z, 0, 'keepsake'); g.event('banner', 'A keepsake, kept for good.'); break;
   }
 }
