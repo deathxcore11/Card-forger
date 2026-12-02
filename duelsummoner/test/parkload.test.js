@@ -66,7 +66,8 @@ test('style: surf, tint and trim words resolved per map; unknown words fall back
 test('props: ride blocks become ops (top, ledge, wall, bank, roller, pool, rail, and the new pyramid, steps, top2, top3, wall2), turned and placed; models list', () => {
   const kinds = id => propOps({ id, u: 0, v: 0, y: 0, rot: 0 }, modelOf(id)).ops.map(o => o[0]);
   assert.deepEqual(kinds('pp-pyramid-s'), ['mound', 'ledge'], 'pyramid: four bank faces (a mound), its top');
-  const pyr = propOps({ id: 'pp-pyramid-s', u: 10, v: 20, y: 1 }, modelOf('pp-pyramid-s')).ops[0]; assert.deepEqual(pyr.slice(1, 8), [9.5, 19.5, 10.5, 20.5, 1, 6.5, [4.5, 4.5, 4.5, 4.5]]);
+  const pyr = propOps({ id: 'pp-pyramid-s', u: 10, v: 20, y: 1 }, Object.assign({}, modelOf('pp-pyramid-s'), { fit: undefined })).ops[0];       // at its made size (the door fit is test/park-fit.test.js)
+  assert.deepEqual(pyr.slice(1, 8), [9.5, 19.5, 10.5, 20.5, 1, 6.5, [4.5, 4.5, 4.5, 4.5]]);
   assert.deepEqual(kinds('pp-pyramid-stepped'), ['ledge', 'ledge', 'ledge', 'ledge', 'ledge', 'bank'], 'steps: one block per tier, the stair bank up the front last');
   assert.deepEqual(kinds('pp-gatehouse').sort(), ['ledge', 'ledge', 'ledge', 'wall'], 'top, top2, top3, wall');
   assert.deepEqual(kinds('pp-temple-front').sort(), ['ledgeLine', 'wall', 'wall'], 'ledge, wall, wall2');
@@ -92,7 +93,7 @@ test('props: ride blocks become ops (top, ledge, wall, bank, roller, pool, rail,
   const rec = lot({ ops: [['flat', -40, -40, 40, 40, 0, 8], ['flat', 10, 10, 30, 30, 2, 1]], props: [{ id: 'pp-crate', u: 20, v: 20 }, { id: 'pp-pyramid-s', u: -20, v: 0 }, { id: 'urn', u: 0, v: 20, breaks: { drop: 'gold' } }, { id: 'pp-bench', u: 0, v: 0, breaks: { drop: 'gold' } }] });
   const B = buildPark(rec); assert.ok(B.ok); assert.equal(B.spec.props[0].y, 2, 'the crate stands on the raised floor'); assert.ok(B.spec.props[2].breaks, 'breaks kept on a breakable model'); assert.equal(B.spec.props[3].breaks, undefined); assert.ok(B.faults.some(f => /breaks is only for breakable/.test(f.text)));
   const P = makePlaceFrom(Object.assign({}, B.spec, { id: '_proptest' }), {});
-  assert.ok(Math.abs(ev(P, 20, 20, MODE_SIM).h - 3.13) < 0.01, 'the crate top'); assert.ok(Math.abs(ev(P, -20, 0, MODE_SIM).h - 6.5) < 0.01, 'the pyramid top'); assert.ok(ev(P, -16.5, 0, MODE_SIM).h > 0.5 && ev(P, -16.5, 0, MODE_SIM).h < 6, 'its face'); assert.equal(ev(P, -20, 0, MODE_SIM).part.t, PART_T.mound);
+  assert.ok(Math.abs(ev(P, 20, 20, MODE_SIM).h - 3.13) < 0.01, 'the crate top'); const pf = modelOf('pp-pyramid-s').fit || 1; assert.ok(Math.abs(ev(P, -20, 0, MODE_SIM).h - 6.5 * pf) < 0.02, 'the pyramid top (its made 6.5 m times its door fit)'); assert.ok(ev(P, -20 + 3.5 * pf, 0, MODE_SIM).h > 0.5 && ev(P, -20 + 3.5 * pf, 0, MODE_SIM).h < 6.5 * pf - 0.5, 'its face'); assert.equal(ev(P, -20, 0, MODE_SIM).part.t, PART_T.mound);
   assert.ok(MARK_KINDS.includes('boon') && MARK_KINDS.includes('spawn'));
 });
 
@@ -130,7 +131,7 @@ test('the editor\'s words: a trader mark, prop scale written as s, a kit prop dr
   assert.deepEqual(errs(validatePark({ A: 40, B: 40, ops: [['flat', -40, -40, 40, 40, 0, 8]], marks: [{ k: 'trader', who: 'x', u: 0, v: 0, y: 0, on: 'floor', face: 90 }] })), []);
   const opOf = p => buildPark(lot({ props: [p] })).spec.ops.find(o => o[0] === 'ledge');
   assert.deepEqual(opOf({ id: 'pp-awning', u: 0, v: 0, y: 0, rot: 0, s: 2 }), opOf({ id: 'pp-awning', u: 0, v: 0, y: 0, rot: 0, scale: 2 }), 's and scale are the same');
-  assert.equal(opOf({ id: 'pp-awning', u: 0, v: 0, y: 0, rot: 0, s: 2 })[5], 5.7);
+  assert.ok(Math.abs(opOf({ id: 'pp-awning', u: 0, v: 0, y: 0, rot: 0, s: 2 })[5] - 2.85 * 2 * (modelOf('pp-awning').fit || 1)) < 0.01, 'its 2.85 m roof at s 2, times its door fit');
   assert.equal(buildPark(lot({ props: [{ id: 'pp-awning', u: 0, v: 0, s: 9 }] })).ok, false, 's out of range is refused like scale');
   const kb = buildPark({ A: 60, B: 60, ops: [['flat', -60, -60, 60, 60, 0, 8]], props: [{ id: 'k-card-lighthouse', u: 0, v: 0, y: 0, rot: 0, scale: 2 }] }); assert.ok(kb.ok, JSON.stringify(errs(kb.faults)));
   const KP = makePlaceFrom(Object.assign({}, kb.spec, { id: '_kitcheck' }), { shapeOf: id => MAP_SHAPES.desert[id] || null }), kits = KP.mesh.filter(m => m.k === 'kit' && m.id === 'k-card-lighthouse');
