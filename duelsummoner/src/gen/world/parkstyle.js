@@ -13,6 +13,16 @@ const TRIMS = { desert: { off: null, ember: 0xff6a3d, gold: 0xe8b14a, teal: 0x3f
 const DANGER = { desert: { quicksand: [MAT.sand, 0xb08850, 0.5], embers: [MAT.stone, 0xff5a2a, 0.6], tar: [MAT.soil, 0x141018, 0.75], 'scarab-nest': [MAT.sand, 0x6a4a2a, 0.55] } };
 const DANGER_ALIAS = { scarabs: 'scarab-nest', 'ember-coals': 'embers', lava: 'embers' };
 export const TINT_K = 0.45;       // how strongly a tint is laid over the surface's own colour
+// a prop's look and tint (the level editor's right-click "Model look" and its tint swatches), drawn by the game on the prop's baked model:
+//   look: a palette recipe of assets/models/looks-desert.js (base keeps the model as made), or a model id (a shape look, -lookN: that model is drawn instead)
+//   tint: a TINTS word; the model is drawn multiplied by the tint's colour taken 35% toward white (as the editor lays it)
+export const PROP_LOOKS = ['base', 'bleached', 'dusk', 'scorched', 'gilt', 'verdigris', 'bone'];
+export const PROP_TINT_WHITE = 0.35;
+// the colour a prop's model is multiplied by for tint word t (0xrrggbb), null for none, undefined for a word the map does not have
+export function propTintC(t, mapId) {
+  const m = STYLE_MAPS.includes(mapId) ? mapId : 'desert', c = TINTS[m][t]; if (c === undefined || c === null) return c;
+  const ch = s => Math.round(((c >> s) & 255) + (255 - ((c >> s) & 255)) * PROP_TINT_WHITE); return (ch(16) << 16) | (ch(8) << 8) | ch(0);
+}
 const MAT_BY_N = Object.fromEntries(Object.entries(MAT).map(([k, v]) => [v, k]));
 
 // the words each slot takes, for list().parkStyle and the format notes

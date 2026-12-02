@@ -2,6 +2,7 @@
 // and, beyond the boundary line, large rock blocks, dead trees and ruin pieces. No textures; every piece is a handful of prisms and frusta with one colour per piece. View only: the sim reads map.solid.
 import { vnoise, groundAt, footY } from '../gen/open/terrain.js';
 import { BLOCKS, blocksOn } from './models.js';
+import { looksReady, recolorGeo } from './looks.js';
 const TAU = 6.283185307179586;
 const mixc = (a, b, t) => { const m = s => Math.round(((a >> s) & 255) * (1 - t) + ((b >> s) & 255) * t); return (m(16) << 16) | (m(8) << 8) | m(0); };
 function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -250,7 +251,13 @@ export function setDressKit(list, sites) { KIT = list && list.length ? list : nu
 let SITES = null;
 let PLACEKIT = null;
 export function setPlaceKit(list) { PLACEKIT = list && list.length ? list : null; }       // the models a map's skate parks are dressed with (src/data/parks)
-export const kitGeo = id => { for (const L of [PLACEKIT, SITES, KIT]) if (L) for (const k of L) if (k && k.id === id) return k.geo; return null; };       // a loaded kit model's merged geometry by id (a skate place stands the map's structure in it)
+const kitBase = id => { for (const L of [PLACEKIT, SITES, KIT]) if (L) for (const k of L) if (k && k.id === id) return k.geo; return null; };
+const KIT_LOOKS = new WeakMap();       // per base geometry: 'look|tint' -> its recoloured copy
+// a loaded kit model's merged geometry by id (a skate place stands the map's structure in it); look and tintC (a park prop's palette look and tint colour) give a recoloured copy, made once
+export const kitGeo = (id, look, tintC) => { const g = kitBase(id); if (!g || ((!look || look === 'base') && !Number.isFinite(tintC))) return g;
+  let V = KIT_LOOKS.get(g); if (!V) KIT_LOOKS.set(g, (V = new Map())); const key = (look || '') + '|' + (Number.isFinite(tintC) ? tintC : '');
+  if (!V.has(key)) { const L = looksReady(); V.set(key, recolorGeo(g, BLOCKS[id] && BLOCKS[id].palette, L ? look : null, tintC, L) || g); }
+  return V.get(key); };       // a loaded kit model's merged geometry by id (a skate place stands the map's structure in it)
 // the map's riding pieces (the baked park kit, p-quarter, p-kicker-card, p-ledge, p-rail): each is stretched onto the sim's own piece (its length, width and height), so what you see is what you ride
 let PARK = null;
 export function setParkKit(geos) { PARK = null; if (!geos) return; const out = {};
