@@ -15,7 +15,7 @@ import { ITEMS, BLESSINGS } from '../src/data/items.js';
 import { ITEMS3 } from '../src/data/items3.js';
 import { MONSTERS, FUSIONS, SPELLS, TRAPS } from '../src/data/cards.js';
 import { runGold } from '../src/sim/econ.js';
-import { rankOf } from '../src/sim/field.js';
+import { rankOf, fusionKind } from '../src/sim/field.js';
 
 // the save the run is played with: 'fresh' is a new save (one Monster Zone, no Fusion); 'full' an established one (every Deck Box feature,
 // every item, boon and pickup open, the starting summons)
@@ -33,15 +33,21 @@ export function metaFor(kind) {
 // what src/main.js passes for a run (beginNow): the open desert, regions, the roster, flow v2, always on the card, loot opened by passing it, auto-grind
 export const gameOpts = (difficulty, meta, duelist) => ({ mode: 'run', duelist, difficulty, world: 'regions', terrain: 'open', roster: true, theme: 'desert', card: true, flow: 'v2', plan: true, autoLoot: true, autoGrind: true, itemArt: true, meta });
 
-const RIDER = new Set(['card-throw', 'ember-rider', 'run-through', 'storm-of-cards', 'landing-slam']);       // landing-slam: the slam a banked combo lands (and the land's answer to it, and the echo)
+// the game names every hit (src/sim/game.js nameSrc); these are the names that are not a card or an item
+const RIDER = new Set(['card-throw', 'ember-rider', 'run-through', 'storm-of-cards', 'landing-slam', 'brace-break', 'grind-sparks']);       // landing-slam: the slam a banked combo lands (and the land's answer to it, and the echo)
+const FUSION_PART = new Set(['show-stopper', 'fusion-layer', 'spines']);       // a Fusion's show-stopper moves, its later layers and repeats, the spines rider
+const ELEMENT = new Set(['element-zone', 'reaction']);       // ground zones (a puddle, Magma) and a reaction set off by a hit with no source
+const WORLD = new Set(['blast', 'mark-blast', 'rolling-log', 'the-fifth', 'arena-seals', 'thorns', 'knockback']);       // enemy death blasts, mark blasts, the world's hazards, thorns, a body thrown into rock
 export function sourceClass(name) {
-  if (FUSIONS[name]) return 'fusions';
+  if (FUSIONS[name] || FUSION_PART.has(name)) return 'fusions';
   if (MONSTERS[name]) return 'summons';
   if (RIDER.has(name)) return 'rider';
   if (ITEMS[name] || ITEMS3[name] || name === 'graveyard-bell' || name === 'thornbound-locket') return 'items';
   if (SPELLS[name] || TRAPS[name]) return 'spells';
-  if (name === 'burn') return 'burn';
-  return 'other';       // 'other': every hit with no named source
+  if (name === 'burn' || name === 'venom') return 'burn';
+  if (ELEMENT.has(name)) return 'elements';
+  if (WORLD.has(name)) return 'world';
+  return 'other';       // 'other': a hit with no named source (none are left in the game; kept so a new unnamed one shows up)
 }
 const r1 = v => Math.round(v * 10) / 10;
 
@@ -52,7 +58,7 @@ export function runOne({ seed, difficulty = 'medium', skill = 'avg', meta = 'ful
   const lv = [], gold = [], killsAt = [], stages = [{ stage: 1, t0: 0, k0: 0, run0: 0 }]; let lastStage = 0, nextMin = 1;
   const ev = g.event.bind(g);
   g.event = (ty, d) => {
-    if (ty === 'fused') { const F = FUSIONS[d] || {}; fus.push({ min: r1(runT() / 60), id: d, rank: rankOf(d), god: !!F.god, secret: !!F.secret }); }
+    if (ty === 'fused') { const k = fusionKind(d); fus.push({ min: r1(runT() / 60), id: d, rank: rankOf(d), god: k === 'god', secret: k === 'secret' }); }
     else if (ty === 'offer' && g.offer) { for (const c of g.offer.cards) { const r0 = c.rarity || 'common', rr = r0 === 'mythic' ? 'legendary' : r0, src = g.offer.type;       /* a summon copy's Mythic counts as its Legendary (as tools/rarityreport.mjs does) */ offers.n++; const B = offers.bySource[src] || (offers.bySource[src] = { n: 0, epic: 0, legendary: 0 }); B.n++; if (rr === 'epic' || rr === 'legendary') { offers[rr]++; B[rr]++; const k = rr === 'epic' ? 'firstEpic' : 'firstLegendary'; if (offers[k] === null) offers[k] = r1(runT() / 60); } } }
     return ev(ty, d);
   };
@@ -66,9 +72,9 @@ export function runOne({ seed, difficulty = 'medium', skill = 'avg', meta = 'ful
     }
   };
   // the damage that landed (overkill left out: a run-over Husk is not 9,999 damage), by source, by run minute and the share reactions dealt;
-  // burn ticks are counted from the game's own log (they land on living enemies)
+  // burn ticks are counted from the game's own log (it logs landed damage since 2 Dec)
   const eff = {}, effMin = []; let effReact = 0;
-  g.effTap = d => { const k = g.inSlam && !g.curSrc ? 'landing-slam' : g.srcNames[g.curSrc]; eff[k] = (eff[k] || 0) + d; const m = Math.floor(runT() / 60); effMin[m] = (effMin[m] || 0) + d; if (g.inReact > 0) effReact += d; };
+  g.effTap = d => { const k = g.srcNames[g.curSrc]; eff[k] = (eff[k] || 0) + d; const m = Math.floor(runT() / 60); effMin[m] = (effMin[m] || 0) + d; if (g.inReact > 0) effReact += d; };
   const LIM = maxMin * 3600;
   while (!g.over && !g.won && g.tickN < LIM && g.callN < LIM * 2) {       // callN counts menu ticks too: a stuck offer cannot hang the run
     g.tick(goodRecord(g, bot));
@@ -81,7 +87,7 @@ export function runOne({ seed, difficulty = 'medium', skill = 'avg', meta = 'ful
   scan(); g.effTap = null;
   { const B = (g.dealtLog || {}).burn; if (B) B.forEach((v, m) => { eff.burn = (eff.burn || 0) + (v || 0); effMin[m] = (effMin[m] || 0) + (v || 0); }); }
   const last = stages[stages.length - 1]; last.t1 = g.t; last.k1 = g.kills;
-  const dealt = {}, byClass = { rider: 0, summons: 0, fusions: 0, items: 0, spells: 0, burn: 0, other: 0 }; let total = 0, raw = 0;
+  const dealt = {}, byClass = { rider: 0, summons: 0, fusions: 0, items: 0, spells: 0, burn: 0, elements: 0, world: 0, other: 0 }; let total = 0, raw = 0;
   for (const [k, v] of Object.entries(eff)) { dealt[k] = Math.round(v); byClass[sourceClass(k)] += v; total += v; }
   for (const a of Object.values(g.dealtLog || {})) for (const v of a) raw += v || 0;
   for (const k of Object.keys(byClass)) byClass[k] = Math.round(byClass[k]);
@@ -93,7 +99,7 @@ export function runOne({ seed, difficulty = 'medium', skill = 'avg', meta = 'ful
     result: g.won ? 'win' : g.over ? 'death' : 'timeout', endRunMin: r1(runT() / 60), endSimMin: r1(simMin), stageReached: g.stage + 1, stagesCleared: g.stagesCleared | 0, sky: g.sky ? { state: g.sky.state, sealsBroken: g.sky.broken | 0, simMin: g.sky.t !== undefined ? r1(g.sky.t / 60) : null } : null,
     killedBy: g.over ? (g.killedBy || null) : null, deathPhase: phase, hpEnd: Math.round(g.p.hp), maxHp: Math.round(g.p.maxHp),
     kills: g.kills, stages: stages.map(s => ({ stage: s.stage, simMin: r1((s.t1 - s.t0) / 60), kills: s.k1 - s.k0, killsPerMin: r1((s.k1 - s.k0) / Math.max(1 / 60, (s.t1 - s.t0) / 60)) })),
-    damage: { total: Math.round(total), rawTotal: Math.round(raw), byClass, byMin: Array.from(effMin, v => Math.round(v || 0)), reactions: Math.round(effReact), bySource: dealt },
+    damage: { total: Math.round(total), rawTotal: Math.round(raw), overkill: Math.round(g.overkill || 0), byClass, byMin: Array.from(effMin, v => Math.round(v || 0)), reactions: Math.round(effReact), bySource: dealt },
     reactions: { total: S.reactions | 0, perMin: r1((S.reactions | 0) / Math.max(1 / 60, simMin)), byType: Object.assign({}, S.reactBy), stoppers: S.stoppers | 0 },
     fusions: fus, fusionCount: g.fusions | 0, gods: g.godFusions | 0, secrets: g.secretFusions | 0,
     level: g.level, levelByMin: lv, killsByMin: killsAt, goldByMin: gold, gold: runGold(g), coinsEnd: g.coins | 0,

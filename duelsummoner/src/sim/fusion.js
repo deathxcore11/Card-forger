@@ -190,9 +190,10 @@ function status(g, i, el, B, depth, lvl, knot) {
   const kind = REACT_KIND[name], x = e.x[i], y = e.y[i], z = e.z[i], col = COL[el], base = B.chain[0].q.dmg * B.mult * lvl;
   addFx(g, { type: 'ring', owner: 0, el, x, y: y + 0.2, z, r: kind === 'spread' ? 4 : 3.2, dur: 0.35, color: col }); g.emit('reaction', x, z, 0, name);
   const times = V && V['reaction-flask'] && !S.flask[i] ? 2 : 1; S.flask[i] = 1;       // Reaction Flask: the first reaction on an enemy goes off twice
-  g.inReact = (g.inReact | 0) + 1;       // (measuring only: tools/balancesim.mjs counts what reactions deal)
+  g.inReact = (g.inReact | 0) + 1; const s0 = g.nameSrc('reaction');       // (inReact: measuring only, tools/balancesim.mjs counts what reactions deal); a reaction keeps the source of the hit that set it off, else it is its own
   for (let rep = 0; rep < times; rep++) {
-  if (kind === 'burst') { each(g, x, z, 3.2, -1, j => { damageEnemy(g, j, base * F.reactDmg, { elem: bit(el), noChain: true }); }); eachSpecial(g, x, z, 3.2, sp => g.damageSpecial(sp, base * F.reactDmg, x, z, { area: true, elem: bit(el) })); }
+  if (kind === 'burst') { const rd = base * F.reactDmg * ((F.reactBig && F.reactBig[name]) || 1), ig = name === 'Blast', PB = bit('poison');       // Blast: the Venom ignites and all of its damage lands at once (what it would still deal over the seconds it has left), then it is spent
+    each(g, x, z, 3.2, -1, j => { let d = rd; if (ig && S.venom[j] > 0 && (S.el[j] & PB)) { d += S.venom[j] * F.venom * S.elT[j * 8 + EI.poison] * (V && V['overgrowth-seed'] ? 0.75 : 1) + S.venomAcc[j]; S.venom[j] = 0; S.venomAcc[j] = 0; } damageEnemy(g, j, d, { elem: bit(el), noChain: true }); }); eachSpecial(g, x, z, 3.2, sp => g.damageSpecial(sp, rd, x, z, { area: true, elem: bit(el) })); }
   else if (kind === 'zone') S.zones.push({ x, z, r: 2.6, t: 4, dps: base * 1.2, el, B, lvl, react: 1 });
   else if (kind === 'spread') each(g, x, z, 4, i, j => { for (const q of [el, o]) { S.el[j] |= bit(q); S.elT[j * 8 + EI[q]] = F.statusT; } if (el === 'poison' || o === 'poison') S.venom[j] = Math.min(F.venomCap, S.venom[j] + 2); track(S, j); });
   else if (kind === 'hold') each(g, x, z, 3, -1, j => { e.root[j] = Math.max(e.root[j], 1.6); });
@@ -200,7 +201,7 @@ function status(g, i, el, B, depth, lvl, knot) {
   else for (let k = 0; k < 8; k++) if (S.el[i] & (1 << k)) S.elT[i * 8 + k] = 9;
   if (B.loop && S.loopCd <= 0) { S.loopCd = F.loopCd; each(g, x, z, 3, -1, j => { damageEnemy(g, j, base * F.loop, { elem: bit(el), noChain: true }); if (e.alive[j]) for (const q of B.els) status(g, j, q, B, 1, lvl); }); }
   }
-  g.inReact--;
+  g.inReact--; g.curSrc = s0;
 }
 
 // ---- casting a layer ----
@@ -300,7 +301,7 @@ function stopperMove(g, S, ev) {
   if (el === 'fire') for (let j = 0; j < 7 + ev.rank * 2; j++) S.q.push({ t: g.t + j * 0.13, kind: 'hitAt', B: ev.B, el, n: P, r: 4.5, pick: 1 });       // Meteor Rain
   else if (el === 'ice') for (let w = 0; w < 3; w++) S.q.push({ t: g.t + w * 0.28, kind: 'ringAt', B: ev.B, el, n: P, R: 5 + w * 5.5, root: 2.5 });       // Glacier
   else if (el === 'lightning') for (let j = 0; j < 10 + ev.rank * 2; j++) S.q.push({ t: g.t + j * 0.1, kind: 'hitAt', B: ev.B, el, n: P * 1.2, r: 2.5, pick: 1, mark: 1 });       // Thunderstorm
-  else if (el === 'poison') { S.zones.push({ x: p.x, z: p.z, r: 11, t: 5, dps: P * 0.5, el, B: null, lvl: 1 }); ring(p.x, p.z, 11); each(g, p.x, p.z, 11, -1, j => { S.venom[j] = Math.max(S.venom[j], 10); S.el[j] |= bit('poison'); S.elT[j * 8 + EI.poison] = F.poisonT; track(S, j); }); }       // Plague Bloom
+  else if (el === 'poison') { S.zones.push({ x: p.x, z: p.z, r: 11, t: 5, dps: P * 0.5, el, B: null, lvl: 1, src: 'show-stopper' }); ring(p.x, p.z, 11); each(g, p.x, p.z, 11, -1, j => { S.venom[j] = Math.max(S.venom[j], 10); S.el[j] |= bit('poison'); S.elT[j * 8 + EI.poison] = F.poisonT; track(S, j); }); }       // Plague Bloom
   else if (el === 'wind') { each(g, p.x, p.z, 24, -1, (j, dx, dz) => knock(g, j, -dx + dz * 0.6, -dz - dx * 0.6, 14)); S.q.push({ t: g.t + 1.2, kind: 'ringAt', B: ev.B, el, n: P * 1.5, R: 0, r: 8, knock: 12 }); }       // Cyclone: drawn in, then blown out
   else if (el === 'earth') { const a0 = g.rc() * 6; for (let l = 0; l < 5; l++) for (let s = 0; s < 10; s++) S.q.push({ t: g.t + s * 0.05, kind: 'hitAt', B: ev.B, el, n: P * 1.3 / 3, r: 2.4, x: p.x + sin(a0 + l * 1.2566) * (2.5 + s * 1.9), z: p.z + cos(a0 + l * 1.2566) * (2.5 + s * 1.9), root: 2 }); }       // Faultline
   else if (el === 'light') { const a0 = g.faceYaw || 0; for (let j = 0; j < 18; j++) S.q.push({ t: g.t + j * 0.07, kind: 'beamAt', B: ev.B, el, n: P * 0.8, a: a0 + j * 0.349 }); }       // Sunlance
@@ -325,10 +326,12 @@ function runEvent(g, S, ev) {
 
 // ---- the tick: queued layers and moves, statuses, zones, knocks, the meter ----
 const tmp = { x: 0, y: 0, z: 0 };
+// the source a queued event's hits are logged under (src/sim/game.js nameSrc): the show-stopper's moves, or a Fusion's later layers, its bursts and its repeats
+const EV_SRC = { stopper: 'show-stopper', hitAt: 'show-stopper', ringAt: 'show-stopper', beamAt: 'show-stopper', layer: 'fusion-layer', burst: 'fusion-layer', again: 'fusion-layer' };
 export function fusionTick(g, dt) {
   const S = fusionState(g), e = g.en;
   S.bank = Math.min(F.reactPerSec, S.bank + F.reactPerSec * dt); S.shard = Math.min(8, S.shard + 8 * dt); S.fling = Math.max(0, S.fling - 6 * dt); if (S.loopCd > 0) S.loopCd -= dt;
-  if (S.q.length) { const due = S.q.filter(v => v.t <= g.t); if (due.length) { S.q = S.q.filter(v => v.t > g.t); for (const v of due) runEvent(g, S, v); } }
+  if (S.q.length) { const due = S.q.filter(v => v.t <= g.t); if (due.length) { S.q = S.q.filter(v => v.t > g.t); for (const v of due) { const s0 = g.nameSrc(EV_SRC[v.kind] || 'fusion-layer'); runEvent(g, S, v); g.curSrc = s0; } } }
   // statuses and knocks, on the enemies that carry any
   let w = 0;
   for (let n = 0; n < S.act.length; n++) {
@@ -336,9 +339,9 @@ export function fusionTick(g, dt) {
     if (!e.alive[i]) { clear(S, i); continue; }
     if (S.rc[i] > 0) S.rc[i] -= dt;
     for (let k = 0; k < 8; k++) { const o = i * 8 + k; if (S.elT[o] > 0) { S.elT[o] -= dt; if (S.elT[o] <= 0) { S.el[i] &= ~(1 << k); if (k === EI.poison) S.venom[i] = 0; } } }
-    if (S.venom[i] > 0 && (S.el[i] & bit('poison'))) { S.venomAcc[i] += S.venom[i] * F.venom * dt * (g.v2 && g.v2['overgrowth-seed'] ? 0.75 : 1); if (S.venomAcc[i] >= 1) { const v = S.venomAcc[i]; S.venomAcc[i] = 0; damageEnemy(g, i, v, { noCrit: true, elem: bit('poison') }); if (!e.alive[i]) { clear(S, i); continue; } } }
+    if (S.venom[i] > 0 && (S.el[i] & bit('poison'))) { S.venomAcc[i] += S.venom[i] * F.venom * dt * (g.v2 && g.v2['overgrowth-seed'] ? 0.75 : 1); if (S.venomAcc[i] >= 1) { const v = S.venomAcc[i], s0 = g.nameSrc('venom'); S.venomAcc[i] = 0; damageEnemy(g, i, v, { noCrit: true, elem: bit('poison') }); g.curSrc = s0; if (!e.alive[i]) { clear(S, i); continue; } } }
     if (S.kvx[i] || S.kvz[i]) { tmp.x = e.x[i]; tmp.y = e.y[i]; tmp.z = e.z[i]; moveXZ(tmp, S.kvx[i] * dt, S.kvz[i] * dt, KIND_LIST[e.kind[i]].radius, CFG.enemy.stepUp); e.x[i] = tmp.x; e.z[i] = tmp.z;
-      { const v2 = S.kvx[i] * S.kvx[i] + S.kvz[i] * S.kvz[i]; if (v2 > 36 && g.colliders) { const c = solidAt(g.colliders, e.x[i], e.z[i], KIND_LIST[e.kind[i]].radius); if (c) { const v = Math.sqrt(v2); if (c.brk) smashProps(g, e.x[i], e.z[i], KIND_LIST[e.kind[i]].radius + 0.2); else { S.kvx[i] *= -0.3; S.kvz[i] *= -0.3; g.emit('chip', e.x[i], e.z[i], v); } damageEnemy(g, i, 4 + v * 0.6, { noChain: true, noCrit: true }); if (!e.alive[i]) { clear(S, i); continue; } } } }       // weight: an enemy thrown into a prop breaks it, thrown into rock it stops dead; both hurt
+      { const v2 = S.kvx[i] * S.kvx[i] + S.kvz[i] * S.kvz[i]; if (v2 > 36 && g.colliders) { const c = solidAt(g.colliders, e.x[i], e.z[i], KIND_LIST[e.kind[i]].radius); if (c) { const v = Math.sqrt(v2); if (c.brk) smashProps(g, e.x[i], e.z[i], KIND_LIST[e.kind[i]].radius + 0.2); else { S.kvx[i] *= -0.3; S.kvz[i] *= -0.3; g.emit('chip', e.x[i], e.z[i], v); } { const s0 = g.nameSrc('knockback'); damageEnemy(g, i, 4 + v * 0.6, { noChain: true, noCrit: true }); g.curSrc = s0; } if (!e.alive[i]) { clear(S, i); continue; } } } }       // weight: an enemy thrown into a prop breaks it, thrown into rock it stops dead; both hurt
       const f = Math.max(0, 1 - F.knockDecay * dt); S.kvx[i] *= f; S.kvz[i] *= f; if (S.kvx[i] * S.kvx[i] + S.kvz[i] * S.kvz[i] < 0.04) S.kvx[i] = S.kvz[i] = 0; }
     if (!S.el[i] && !S.kvx[i] && !S.kvz[i] && S.rc[i] <= 0) { S.on[i] = 0; continue; }
     S.act[w++] = i;
@@ -347,22 +350,22 @@ export function fusionTick(g, dt) {
   // ground zones: an enemy standing in several takes only the strongest; they hurt four times a second
   if (S.zones.length) { S.zoneT -= dt; for (const zn of S.zones) zn.t -= dt; S.zones = S.zones.filter(zn => zn.t > 0);
     if (S.zoneT <= 0) { S.zoneT = 0.25; S.tick++; S.zones.sort((a, b) => b.dps - a.dps);
-      for (const zn of S.zones) each(g, zn.x, zn.z, zn.r, -1, j => { if (S.zn[j] === S.tick) return; S.zn[j] = S.tick; g.inReact = zn.react | 0; damageEnemy(g, j, zn.dps * 0.25, { noCrit: true, elem: bit(zn.el), noChain: true }); if (e.alive[j] && zn.B && !(S.el[j] & bit(zn.el))) status(g, j, zn.el, zn.B, 1, zn.lvl); }); g.inReact = 0; } }
+      for (const zn of S.zones) { const s0 = g.nameSrc(zn.src || 'element-zone'); each(g, zn.x, zn.z, zn.r, -1, j => { if (S.zn[j] === S.tick) return; S.zn[j] = S.tick; g.inReact = zn.react | 0; damageEnemy(g, j, zn.dps * 0.25, { noCrit: true, elem: bit(zn.el), noChain: true }); if (e.alive[j] && zn.B && !(S.el[j] & bit(zn.el))) status(g, j, zn.el, zn.B, 1, zn.lvl); }); g.curSrc = s0; } g.inReact = 0; } }
   // the totems (lab simTick): each counts down and, once its wait is over and an enemy is within its reach, pulses on everything there with its layer (one cast a pulse: riders, links)
   if (S.totems.length) { for (const T of S.totems) { T.t -= dt; T.cd -= dt; if (T.t <= 0 || T.cd > 0) continue; let any = false; each(g, T.x, T.z, T.r, -1, () => { any = true; }); if (!any) continue;
       T.cd = T.rate; S.pulses++; const own = T.own, y = heightAt(T.x, T.z), cs = g.curSrc, ctx = { lvl: T.lvl, sc: 1, per: [], lp: T.lp, shard: T.shard, d: 'plant', own, ox: T.k === 0 && own ? own.x : undefined, oz: T.k === 0 && own ? own.z : undefined };       // sc 1: the lab's totem hits at full share, whatever cast planted it
-      if (own && own.id && g.srcIndex) g.curSrc = g.srcIndex(own.id);
+      if (own && own.id && g.srcIndex) g.curSrc = g.srcIndex(own.id); else g.nameSrc('fusion-layer');
       addFx(g, { type: 'ring', owner: 0, el: T.el, x: T.x, y: y + 0.3, z: T.z, r: T.r, dur: 0.35, color: COL[T.el] }); g.emit('fxtotem', T.x, T.z, 1, T);
       each(g, T.x, T.z, T.r, -1, j => hit(g, T.B, T.k, j, ctx)); g.curSrc = cs; }
     S.totems = S.totems.filter(T => T.t > 0); }
   // the spines rider (lab tick): crowded by three enemies within 3 m, the summon fires eight spines all round, every 2 s (each spine pierces once)
   if (g.field) for (const m of g.field.monsters) { if (!m || !(FUSIONS[m.id] && FUSIONS[m.id].from || MONSTERS[m.id] && MONSTERS[m.id].roster)) continue; const B = buildFor(g, m.id); if (!B.riders.includes('spines')) continue;
     const SP = F.rider.spines; m.spT = (m.spT || 0) - dt; if (m.spT > 0) continue; let n = 0; each(g, m.x, m.z, SP.near, -1, () => { n++; }); if (n < SP.crowd) continue; m.spT = SP.every;
-    const ctx = { lvl: lvlOf(m), sc: 1, per: [], sub: 1 };
+    const ctx = { lvl: lvlOf(m), sc: 1, per: [], sub: 1 }, s0 = g.nameSrc('spines');
     for (let s = 0; s < SP.n; s++) { const a = s * 0.7854, ux = sin(a), uz = cos(a), on = []; each(g, m.x + ux * SP.range / 2, m.z + uz * SP.range / 2, SP.range / 2 + 1, -1, j => { const ax = e.x[j] - m.x, az = e.z[j] - m.z, al = ax * ux + az * uz, pe = Math.abs(ax * uz - az * ux); if (al > 0 && al < SP.range && pe < 0.9) on.push([al, j]); });
       on.sort((p, q) => p[0] - q[0]); for (const [, j] of on.slice(0, 2)) hit(g, B, 0, j, ctx, SP.scale);
       addFx(g, { type: 'bolt', owner: 0, el: B.chain[0].el, x: m.x, y: m.y - 0.6, z: m.z, x2: m.x + ux * SP.range, y2: m.y - 0.6, z2: m.z + uz * SP.range, dur: 0.12, color: COL[B.chain[0].el], seed: s }); }
-    g.emit('fxrider', m.x, m.z, g.field.monsters.indexOf(m), 'spines'); }
+    g.curSrc = s0; g.emit('fxrider', m.x, m.z, g.field.monsters.indexOf(m), 'spines'); }
   // the meter: kills fill it (an elite counts more); full, it fires once a Fusion is on the field
   const dk = (g.kills | 0) - S.kills0, de = (g.elitesKilled | 0) - S.elites0; S.kills0 = g.kills | 0; S.elites0 = g.elitesKilled | 0;
   if (S.stopUntil > g.t) return;       // the meter stays empty while the moves play out

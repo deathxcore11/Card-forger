@@ -13,7 +13,8 @@ export const FUSION = {
   statusT: 3, poisonT: 4,                   // seconds an element stays on an enemy
   reactEvery: 1,                            // one reaction per enemy per this many seconds
   reactPerSec: 4,                           // reactions a second for the whole build
-  reactDmg: 1,                              // a burst reaction hits for this x the Line's layer-1 number
+  reactDmg: 1.5,                            // a burst reaction hits for this x the Line's layer-1 number (1 until 2 Dec: reactions landed 2% of all damage in the balance sim)
+  reactBig: { Eclipse: 2.5 },               // a burst reaction that hits harder than the rest: Eclipse spends Light and Dark in one very large hit (ch. 6.2; the stat engine's Eclipse R is 2.5)
   venom: 0.15, venomCap: 20, venomCapKey: 40,       // poison: damage a second per stack (x the rank multiplier)
   burnDps: 1.2,                             // fire on an enemy: damage a second (x the rank multiplier)
   loop: 0.5, loopCd: 0.5,                   // Super and up: every reaction pulses again at this share, at most this often

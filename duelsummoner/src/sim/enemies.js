@@ -136,7 +136,7 @@ export function updateEnemies(g, dt) {
     if (e.brace[i] > 0) { e.brace[i] -= dt; if (e.brace[i] <= 0) e.brace[i] = -1; }       // a blocker's shield tell, then braced
     if (e.wind[i] !== 0) { windN++; if (e.wind[i] > 0) { e.wind[i] -= dt; if (e.wind[i] <= 0) e.wind[i] = -1; } }       // a wind-up runs on whatever the enemy does; -1: it is due
     if (e.flash[i] > 0) e.flash[i] -= dt;
-    if (e.burn[i] > 0) { const bd = e.burnDps[i] * dt; burnSum += bd; e.burn[i] -= dt; e.hp[i] -= bd; if (e.hp[i] <= 0) { killEnemy(g, i); continue; } }
+    if (e.burn[i] > 0) { const bd = e.burnDps[i] * dt; burnSum += bd < e.hp[i] ? bd : e.hp[i] > 0 ? e.hp[i] : 0; e.burn[i] -= dt; e.hp[i] -= bd; if (e.hp[i] <= 0) { killEnemy(g, i); continue; } }
     const rooted = e.root[i] > 0; if (rooted) e.root[i] -= dt;
 
     let dx = p.x - o.x, dz = p.z - o.z, d = Math.sqrt(dx * dx + dz * dz) || 0.001;

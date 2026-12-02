@@ -19,7 +19,7 @@ const st = (g, pr) => g.procState[pr.id] || (g.procState[pr.id] = { c: 0, cd: 0,
 const cnt = pr => pr.n;
 function fire(g, pr, at) {
   const f = pr.p.fx, n = cnt(pr), p = g.p, x = at ? at.x : p.x, y = at ? at.y : p.y, z = at ? at.z : p.z;
-  if (f.nova) explode(g, x, y, z, f.nova.r, 0, f.nova.dmg * n * (g.dmgMul ? 1 : 1), 0xffd56a, pr.name);
+  if (f.nova) { const s0 = g.nameSrc ? g.nameSrc(pr.id) : 0; explode(g, x, y, z, f.nova.r, 0, f.nova.dmg * n * (g.dmgMul ? 1 : 1), 0xffd56a, pr.name); if (g.nameSrc) g.curSrc = s0; }       // an unnamed nova is the item's
   if (f.heal) p.hp = Math.min(p.maxHp, p.hp + f.heal * n);
   if (f.healPct) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * f.healPct * n);
   if (f.ward) g.wardHits = Math.min(6, (g.wardHits | 0) + f.ward * n);

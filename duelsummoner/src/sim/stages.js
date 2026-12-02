@@ -38,8 +38,12 @@ const spot = { x: 0, y: 0, z: 0 };
 const clockText = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 
 // XP gained is scaled by the run minute so the first minutes give about 4 level-ups a minute (data: RUNSPEC.xp)
+// The big desert's first stage (data: RUNSPEC.xpBig): XP per kill is held at 2.6x for the first four minutes and fades to 1x by 6:00 (the first minutes of the reference run are
+// full of level-ups). A surge pays 2.2x XP per kill, but in those first minutes 0.6x, rising to 2.2x from 4:00 to 6:00: at full surge pay the first surge (from 1:10, about four
+// times the crowd) gave 6 to 7 level-ups in minute 2 and two in minute 3 (balance sim, 2 Dec); this keeps about 4 a minute and the same level at 5:00 (21 on Medium).
 export function xpScale(g) {
-  const X = RUNSPEC.xp, m = g.mode === 'classic' ? g.t / 60 : (g.scTotal + g.sc) / 60 * (g.paceK || 1), boost = (g.big && g.stage === 0 ? 1 + 1.6 * Math.max(0, 1 - g.sc / 300) : 1) * (g.big && g.surgeP && g.surgeP.on ? 2.2 : 1);       // the big desert's first five minutes pay level-ups faster (the first minutes of the reference run are full of them)
+  const E = RUNSPEC.xpBig, c01 = v => (v < 0 ? 0 : v > 1 ? 1 : v), first = g.big && g.stage === 0;
+  const X = RUNSPEC.xp, m = g.mode === 'classic' ? g.t / 60 : (g.scTotal + g.sc) / 60 * (g.paceK || 1), boost = (first ? 1 + E.boost * c01((E.fadeTo - g.sc) / (E.fadeTo - E.holdTo)) : 1) * (g.big && g.surgeP && g.surgeP.on ? (first ? E.surgeEarly + (E.surge - E.surgeEarly) * c01((g.sc - E.holdTo) / (E.fadeTo - E.holdTo)) : E.surge) : 1);
   return boost * ot2XpMul(g) * (g.big ? (1 + (g.stakes || 0) * STAKES.xp) * (g.rflow ? 1 + (g.rflow.step - 1) * 0.1 : 1) : 1) * (X.start + (X.end - X.start) * (m >= X.minutes ? 1 : m / X.minutes)) * (1 + X.growth * (m > X.growFrom ? m - X.growFrom : 0));
 }
 

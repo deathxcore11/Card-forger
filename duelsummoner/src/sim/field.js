@@ -136,12 +136,20 @@ export function fusionsReady(g) {
   return out.slice(0, 4);
 }
 // the monsters of a Fusion pair you field that are not both at the Fusion level yet, lower first; .relax is set once the higher of the two has reached OFFER.fusionPushAt
+// A named pair (RECIPES) comes first. Since any two summons fuse (owner, 27 Nov), with no named pair on the field the pair is the two highest-level summons that can fuse
+// (ties: the higher rank, then the earlier zone), so a run climbs one pair to the Fusion as the loop says (pick, level to 10, fuse, repeat). Read-only: it never registers a Fusion.
+const canFuse = (a, b) => a !== b && (!!RECIPES.find(r => (r.a === a && r.b === b) || (r.a === b && r.b === a)) || !!elderOf(a, b) || Math.max(rankOf(a), rankOf(b)) < 4);
+const pushIds = (ma, mb, FL) => { const ids = [ma, mb].filter(m => m.level < FL).sort((x, y) => x.level - y.level).map(m => m.id); ids.relax = Math.max(ma.level, mb.level) >= OFFER.fusionPushAt; return ids; };
 export function pairPush(g) {
-  const f = g.field;
+  const f = g.field, FL = FIELD_RULES.fusionLevel;
   for (const r of RECIPES) {
     const ma = f.monsters.find(m => m && m.id === r.a), mb = f.monsters.find(m => m && m.id === r.b); if (!ma || !mb) continue;
-    const FL = FIELD_RULES.fusionLevel; if (ma.level >= FL && mb.level >= FL) continue;
-    const ids = [ma, mb].filter(m => m.level < FL).sort((x, y) => x.level - y.level).map(m => m.id); ids.relax = Math.max(ma.level, mb.level) >= OFFER.fusionPushAt; return ids;
+    if (ma.level >= FL && mb.level >= FL) continue;
+    return pushIds(ma, mb, FL);
+  }
+  if (!f.noFusion) {
+    const M = f.monsters.map((m, z) => (m ? { m, z } : null)).filter(Boolean).sort((x, y) => y.m.level - x.m.level || rankOf(y.m.id) - rankOf(x.m.id) || x.z - y.z).map(x => x.m);
+    for (let i = 0; i < M.length; i++) for (let j = i + 1; j < M.length; j++) { if ((M[i].level >= FL && M[j].level >= FL) || !canFuse(M[i].id, M[j].id)) continue; return pushIds(M[i], M[j], FL); }
   }
   const none = []; none.relax = false; return none;
 }
@@ -154,9 +162,12 @@ export function doFusion(g, id) {
   if (g.v2 && (g.sumPeak[r.a] < FIELD_RULES.fusionLevel || g.sumPeak[r.b] < FIELD_RULES.fusionLevel)) v2BellUsed(g);
   if (f.firstFusionAt < 0) f.firstFusionAt = g.t;
   mutationFor(g, id);       // the lab's mutation roll (80% standard, 15% Twin-Core, 5% Prismatic), once per Fusion per run, from the run's fusion dice
-  g.fusions++; g.fusionIds.push(id); recompute(g); g.event('banner', FUSIONS[id].name + ' is summoned!'); g.event('summon', id); g.event('fused', id);
+  g.fusions++; { const k = fusionKind(id); if (k === 'god') g.godFusions++; else if (k === 'secret') g.secretFusions++; }       // the score's God and Secret terms and the save's God Fusion count read these
+  g.fusionIds.push(id); recompute(g); g.event('banner', FUSIONS[id].name + ' is summoned!'); g.event('summon', id); g.event('fused', id);
   return true;
 }
+// what a Fusion is: 'god' when the roster names it a God (two named Fusions), 'secret' for a Secret (two Gods) or an Elder Secret (two Court God summons of different gods), else 'fusion'
+export function fusionKind(id) { const D = FUSIONS[id]; if (!D) return null; if (D.elder) return 'secret'; const N = D.named ? rosterOf(D.named) : null; return N && (N.kind === 'god' || N.kind === 'secret') ? N.kind : 'fusion'; }
 
 // ---- offers ----
 function rarityRoll(g) { return rollTier('card', rarityCtx(g), g.rl); }       // the tier a level-up slot asks for: src/data/rarity.js (clock, stage, difficulty and luck)
