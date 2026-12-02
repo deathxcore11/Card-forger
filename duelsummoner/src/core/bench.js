@@ -244,12 +244,12 @@ export function bootBench(env) {
   const arenaMid = gg => { const P = customPlace(gg); return P ? { x: P.x, z: P.z } : null; };
   const setArena = o => { o = o === true || o === false ? { on: o } : (o || {}); const on = o.on !== false;
     if (on && !inCustomTest()) { warn('bench: the arena needs test=custom'); return { on: false, error: 'the arena needs test=custom' }; }
-    if (on) { if (o.kind !== undefined) for (const k of (Array.isArray(o.kind) ? o.kind : String(o.kind).split(','))) if (!KINDS[String(k).trim()]) warn('bench: unknown enemy "' + k + '", skipped'); arenaOn(g, { horde: o.horde, kind: o.kind, r: o.r, centre: arenaMid }); if (!arenaLive(g)) return { on: false }; arenaCentre(g); }
+    if (on) { if (o.kind !== undefined) for (const k of (Array.isArray(o.kind) ? o.kind : String(o.kind).split(','))) if (!KINDS[String(k).trim()]) warn('bench: unknown enemy "' + k + '", skipped'); arenaOn(g, { horde: o.horde, kind: o.kind, r: o.r, hp: o.hp, centre: arenaMid }); if (!arenaLive(g)) return { on: false }; arenaCentre(g); }
     else arenaOff(g);
     if (env.arenaView) env.arenaView(on, { orbit: o.orbit, zoom: o.zoom });
     return arenaInfo(); };
   const inCustomTest = () => !!(g.opts && g.opts.test && g.opts.test.id === CUSTOM_ID);
-  const arenaInfo = () => { const A = g.arena; return A ? { on: !!A.on, r: A.r, centre: Number.isFinite(A.cx) ? { x: +A.cx.toFixed(2), z: +A.cz.toFixed(2) } : null, horde: A.horde || 0, kind: A.kind, made: A.made } : { on: false }; };
+  const arenaInfo = () => { const A = g.arena; return A ? { on: !!A.on, r: A.r, centre: Number.isFinite(A.cx) ? { x: +A.cx.toFixed(2), z: +A.cz.toFixed(2) } : null, horde: A.horde || 0, kind: A.kind, hp: A.hp || 1, made: A.made } : { on: false }; };
 
   // ---- the rules of this visit ----
   const rules = { god: false, specialInf: false, clockFreeze: false, slow: 1 };

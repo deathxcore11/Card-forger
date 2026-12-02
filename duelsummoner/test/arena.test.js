@@ -57,3 +57,11 @@ test('the bench words: arena=1 with test=custom, horde=n; refused without test=c
   const warns = []; const T = cleanSetup(parseSetup(w({ arena: '1', go: '1' })), undefined, t => warns.push(t)); assert.equal(T.arena, undefined); assert.ok(warns.some(t => /arena=1 needs test=custom/.test(t)));
   assert.ok(BENCH_FNS.includes('setArena'));
 });
+
+test('toughness: hp multiplies the hit points of enemies the arena spawns, and only those', () => {
+  const g = game(); const P = customPlace(g); arenaOn(g, { centre: () => ({ x: P.x, z: P.z }) }); run(g, 1, I);
+  for (const i of alive(g)) g.en.alive[i] = 0; arenaSpawn(g, 'husk', 1); const base = g.en.hp[g.lastSlot];
+  arenaOn(g, { hp: 6 }); arenaSpawn(g, 'husk', 1); const i = g.lastSlot;
+  assert.ok(Math.abs(g.en.hp[i] - base * 6) < 1e-6, 'six times: ' + g.en.hp[i] + ' vs ' + base); assert.equal(g.en.mhp[i], g.en.hp[i]);
+  arenaOn(g, { hp: 'x' }); assert.equal(g.arena.hp, 1);
+});
