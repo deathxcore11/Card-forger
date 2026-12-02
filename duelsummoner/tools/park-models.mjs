@@ -1,7 +1,8 @@
 // Builds src/data/parkModels.gen.js: every map 1 model a park can place, for the park loader (src/sim/parkformat.js) and __dsBench.list().parkModels.
 // Dev tool. Reads (1) the game's baked model list assets/models/maps/index.json (art in the game), (2) the ride height grids src/data/shapes (models that ride their own shape),
 // (3) the models thread's index.json files of the map 1 prop zips (footprints and ride blocks), (4) the models thread's generator sources (each model's w meta: ride blocks, danger, knock, breakable).
-//   node tools/park-models.mjs <dir of unzipped prop zips (each with index.json)> <dir of the generator sources> [gen file names...]
+// Every map 1 prop the game has baked (pp-, pp2-, pin-, the -look variants; rows in assets/models/maps/index.json with map open-desert) is listed, its footprint and ride blocks from that index when no zip gives them.
+//   node tools/park-models.mjs <dir of unzipped prop zips (each with index.json)> <dir of the generator sources> [gen file names...]   (no gen files: every genN.js in the folder, in order)
 import { readFileSync, readdirSync, writeFileSync, existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import vm from 'node:vm';
@@ -9,7 +10,7 @@ import { MAP_SHAPES } from '../src/data/shapes/index.js';
 
 const ROOT = new URL('..', import.meta.url).pathname, [zipDir, genDir, ...genFiles] = process.argv.slice(2);
 if (!zipDir || !genDir) { console.error('usage: node tools/park-models.mjs <zip dir> <gen dir> [gen files]'); process.exit(1); }
-const GEN = genFiles.length ? genFiles : ['gen37.js', 'gen38.js', 'gen39.js', 'gen40.js', 'gen41.js', 'gen42.js', 'gen43.js', 'gen44.js'];
+const GEN = genFiles.length ? genFiles : readdirSync(genDir).filter(f => /^gen\d+\.js$/.test(f)).sort((a, b) => parseInt(a.slice(3)) - parseInt(b.slice(3)));
 
 // the generator sources, run with a stand-in for the voxel builder: only the model list and each model's meta are kept, no blocks are made
 const DEFS = {}, dummy = new Proxy(function () { return dummy; }, { get: (t, k) => (k === Symbol.toPrimitive ? () => 0 : dummy), apply: () => dummy });
@@ -28,6 +29,7 @@ const SH = MAP_SHAPES.desert, ART = id => existsSync(join(ROOT, 'assets/models/m
 // the category a model is listed under in the park maker (the mechanics spec's groups)
 const CAT = [
   ['danger', id => /^pp-danger-/.test(id)],
+  ['marks', (id, w) => /^pin-/.test(id) || w.group === 'mechanic' || !!w.editorOnly],
   ['riding', id => /^p-/.test(id)],
   ['kits', id => /^k-/.test(id)],
   ['breakables', (id, w) => !!(w.breakable || w.knock || DEFS[id + '-break']) || id === 'urn'],
@@ -49,17 +51,22 @@ for (const id of [...OLD].sort()) {
   out[id] = { id, name: (g && g.name) || id, cat: catOf(id, {}), w: f.w, d: f.d, h: f.h, ride: null, kinds: SH[id] ? ['shape'] : [], art: ART(id), shape: !!SH[id] };
   if (id === 'urn') out[id].breakable = true;
 }
-// the models thread's map 1 props (pp-*): scenery group only; the mechanics looks (letters, altars, chests, editor pins, break pieces) are marks, not props
-for (const id of Object.keys(DEFS).sort()) {
-  const D = DEFS[id], w = D.w || {}, fp = FOOT[id] && FOOT[id].footprint; if (!/^pp-/.test(id) || w.group !== 'scenery' || w.editorOnly || w.breakOf || /-break$/.test(id)) continue;
+// the models thread's map 1 props (pp-, pp2-, pin-, and the baked -look variants): every one the game has baked or the zips list. Footprint and ride blocks: the source's w meta, the zip's index, the game's index.
+// A -lookN model is a look of its base model (lookOf): it keeps the base's danger, knock and breakable. Mechanics looks (letters, altars, chests, break pieces) are listed too, under marks; editor pins are editorOnly.
+const isProp = id => /^(pp|pp2|pin)-/.test(id), baseOf = id => { const m = /^(.*)-look\d+$/.exec(id); return m ? m[1] : null; };
+const PP = new Set([...Object.keys(DEFS).filter(id => isProp(id) && DEFS[id].w), ...Object.keys(FOOT).filter(isProp), ...Object.keys(GAME).filter(id => isProp(id) && GAME[id].map === 'open-desert')]);
+for (const id of [...PP].sort()) {
+  const ix = FOOT[id] || GAME[id] || {}, base = baseOf(id), D = DEFS[id] || {}, B = base ? DEFS[base] || {} : {}, w = Object.assign({ group: ix.group }, B.w || {}, D.w || {}), fp = ix.footprint || (GAME[id] && GAME[id].footprint);
   if (!fp) { console.warn('no footprint for ' + id + ', skipped'); continue; }
-  const ride = w.ride || (FOOT[id] && FOOT[id].ride) || null, e = { id, name: D.name || id, cat: catOf(id, w), w: r2(fp.width), d: r2(fp.depth), h: r2(fp.height), ride, kinds: ride ? Object.keys(ride).filter(k => !/^note/.test(k)) : [], art: ART(id), shape: false };
-  if (w.danger) e.danger = w.danger; if (w.knock) e.knock = true; if (w.breakable || DEFS[id + '-break']) e.breakable = true; if (w.stack) e.stack = w.stack; if (w.lore) e.lore = true;
+  const ride = (D.w && D.w.ride) || ix.ride || (GAME[id] && GAME[id].ride) || null, cid = base || id;
+  const e = { id, name: D.name || ix.name || id, cat: catOf(cid, w), w: r2(fp.width), d: r2(fp.depth), h: r2(fp.height), ride, kinds: ride ? Object.keys(ride).filter(k => !/^note/.test(k)) : [], art: ART(id), shape: false };
+  if (w.danger) e.danger = w.danger; if (w.knock) e.knock = true; if (w.breakable || DEFS[cid + '-break']) e.breakable = true; if (w.stack) e.stack = w.stack; if (w.lore) e.lore = true;
+  if (w.editorOnly || /^pin-/.test(id)) e.editorOnly = true; if (w.breakOf || /-break$/.test(id)) e.breakOf = w.breakOf || id.replace(/-break$/, ''); if (base) e.lookOf = base;
   out[id] = e;
 }
 const ids = Object.keys(out).sort();
 const text = '// GENERATED by tools/park-models.mjs from the map 1 model lists (the game\'s baked models, the ride height grids, the models thread\'s prop zips and their sources). Do not edit by hand.\n'
-  + '// id: { name, cat (park maker group), w, d, h (footprint metres: x, z, height), ride (ride blocks in metres, model origin at its foot centre, +z front), kinds, art (baked into the game\'s assets), shape (rides its own height grid), breakable, knock, danger }\n'
+  + '// id: { name, cat (park maker group), w, d, h (footprint metres: x, z, height), ride (ride blocks in metres, model origin at its foot centre, +z front), kinds, art (baked into the game\'s assets), shape (rides its own height grid), breakable, knock, danger, editorOnly, breakOf, lookOf (a shape look of that model) }\n'
   + 'export const PARK_MODELS = {\n' + ids.map(id => '  ' + JSON.stringify(id) + ': ' + JSON.stringify(out[id])).join(',\n') + '\n};\n';
 writeFileSync(join(ROOT, 'src/data/parkModels.gen.js'), text);
 console.log(ids.length + ' models, ' + ids.filter(i => out[i].art).length + ' with art in the game, ' + ids.filter(i => out[i].kinds.length).length + ' that ride');

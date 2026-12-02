@@ -1,5 +1,6 @@
 // Duel Summoner, browser entry. Wires the simulation to the view and the UI modes: start, play, pause, offer, results.
 import { loadMapModels, blockMerged as blockMergedM, BLOCKS as BLOCKS_M } from './view/models.js';
+import { loadLooks } from './view/looks.js';
 import { setDressKit, setDressPalette, setParkKit, setPlaceKit } from './view/openDressing.js';
 import { PARK_FILES } from './data/parks/index.js';
 import SKY_SPEC from './data/parks/desert-sky.js';
@@ -1063,7 +1064,7 @@ const DS_HOOKS = {
   perfRead: () => ({ frames: perf.frames, ms: performance.now() - perf.t0, worstFrameMs: perf.worst }),
   renderRead: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles })       // test hook: draw calls and triangles of the last frame (all passes)
 };
-bootBench({ game, host, save, begin, menus, maps: MAPS_ALL, input, chase, camera, mode: () => MODE, resume: () => { if (MODE === 'pause') $('resumeBtn').click(); }, propLooks: async ids => { const want = ids.filter(id => !BLOCKS_M[id]); if (want.length) await loadMapModels(want); for (const id of ids) if (!placeKitIds_.includes(id)) placeKitIds_.push(id); setPlaceKit(placeKitIds_.filter(k => BLOCKS_M[k]).map(k => ({ id: k, geo: blockMergedM(BLOCKS_M[k]) }))); return ids.filter(id => !!BLOCKS_M[id]); }, kit: () => kit, trick: TRICKTEST, writeSave, simMeta, fresh: freshSave, boardsOf, riderOk: id => !!(BLOCKS_M[id] || actors.rigs[id]), afterSave: () => { applySettings(); if (kit && MODE === 'start') kit.showTitle(); } });       // the straight drop and window.__dsBench (dev only)
+bootBench({ game, host, save, begin, menus, maps: MAPS_ALL, input, chase, camera, mode: () => MODE, resume: () => { if (MODE === 'pause') $('resumeBtn').click(); }, propLooks: async ids => { const want = ids.filter(id => !BLOCKS_M[id]); await Promise.all([want.length ? loadMapModels(want) : null, loadLooks()]); for (const id of ids) if (!placeKitIds_.includes(id)) placeKitIds_.push(id); setPlaceKit(placeKitIds_.filter(k => BLOCKS_M[k]).map(k => ({ id: k, geo: blockMergedM(BLOCKS_M[k]) }))); return ids.filter(id => !!BLOCKS_M[id]); }, kit: () => kit, trick: TRICKTEST, writeSave, simMeta, fresh: freshSave, boardsOf, riderOk: id => !!(BLOCKS_M[id] || actors.rigs[id]), afterSave: () => { applySettings(); if (kit && MODE === 'start') kit.showTitle(); } });       // the straight drop and window.__dsBench (dev only)
 exposeDev('__ds', DS_HOOKS);       // the test hooks: never on the page in a player build (src/core/devgate.js)
 window.DSPanelLink = { game, toggleMap: v => toggleMap(v) };       // what the second screen's panel reads (src/view/thorpanel.js): the running game and the map toggle, nothing else
 if (/[?&]fxlab\b/.test(DQ)) import('./view/fxlab.js').then(m => m.startLab(DS_HOOKS));

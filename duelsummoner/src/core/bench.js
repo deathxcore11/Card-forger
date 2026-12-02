@@ -37,7 +37,7 @@ import { makeRide } from '../sim/ride.js';
 import { spawnEnemy } from '../sim/enemies.js';
 import { spawnSpecial } from '../sim/specials.js';
 import { loadParkInto, ensureCustom, CUSTOM_ID, riderInPark, customPlace, inCustom } from '../sim/parkload.js';
-import { parkOps, parkModels, parkStyle, validatePark, MARK_KINDS, FORMAT_V } from '../sim/parkformat.js';
+import { parkOps, parkModels, parkStyle, validatePark, MARK_KINDS, FORMAT_V, modelOf } from '../sim/parkformat.js';
 import { liquidSummary } from '../gen/world/liquids.js';
 import { testDrop } from '../sim/testdrop.js';
 import { toLocal } from '../gen/world/places.js';
@@ -278,7 +278,7 @@ export function bootBench(env) {
     o = Object.assign({ sandbox: true, mechanics: false }, S && S.time ? { time: S.time } : {}, o || {});       // time: the setup's time word (time=night in the address) unless the call gives its own
     if (typeof rec === 'string') { try { rec = JSON.parse(rec); } catch (e) { return { ok: false, faults: [{ level: 'error', code: 'record', text: 'the park is not JSON: ' + e.message }] }; } }
     const pre = validatePark(rec); if (pre.some(f => f.level === 'error')) return { ok: false, faults: pre };
-    if (env.propLooks && rec.props && rec.props.length) { const ids = [...new Set(rec.props.map(p => p && p.id).filter(Boolean))]; try { await Promise.race([env.propLooks(ids), new Promise(r => setTimeout(r, 6000))]); } catch (e) { warn('bench: the props\' models could not be loaded: ' + (e && e.message)); } }
+    if (env.propLooks && rec.props && rec.props.length) { const ids = [...new Set(rec.props.flatMap(p => (p ? [p.id, modelOf(p.look) ? p.look : null] : [])).filter(x => typeof x === 'string' && x))];       /* a look given as a model id is loaded too */ try { await Promise.race([env.propLooks(ids), new Promise(r => setTimeout(r, 6000))]); } catch (e) { warn('bench: the props\' models could not be loaded: ' + (e && e.message)); } }
     if (env.mode() !== 'play' && env.mode() !== 'pause') { g.opts.test = Object.assign({}, g.opts.test || {}, { id: CUSTOM_ID, husks: 0, sandbox: o.sandbox !== false }); ensureCustom(); if (!armed || (env.mode() === 'start' && Date.now() - startAt > 4000)) start(); if (!(await wait(() => env.mode() === 'play', 30000))) return { ok: false, faults: pre.concat([{ level: 'error', code: 'record', text: 'the run did not start' }]) }; }
     const r = loadParkInto(g, rec, o); if (!r.ok) return { ok: false, faults: r.faults };
     setRule({ specialInf: o.sandbox !== false ? true : !!(S && S.rules && S.rules.specialInf) });       // sandbox: endless Special; otherwise the build's own rule (a sandbox load before does not stick)

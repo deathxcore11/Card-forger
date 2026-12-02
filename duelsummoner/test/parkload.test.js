@@ -81,7 +81,9 @@ test('props: ride blocks become ops (top, ledge, wall, bank, roller, pool, rail,
   const w = propOps({ id: 'pp-bench', u: 0, v: 0, rot: 45 }, modelOf('pp-bench')); assert.ok(w.warn.some(x => /nearest quarter turn/.test(x)));
   // the models list
   const M = parkModels(), by = Object.fromEntries(M.map(m => [m.id, m]));
-  assert.ok(M.length >= 100, M.length + ' models'); assert.ok(!M.some(m => /^(f-|pin-)|-break$/.test(m.id)), 'no skyline, editor pins or break pieces');
+  assert.ok(M.length >= 700, M.length + ' models'); assert.ok(!M.some(m => /^f-/.test(m.id)), 'no skyline');
+  assert.ok(M.filter(m => /^pin-/.test(m.id)).every(m => m.editorOnly), 'editor pins are listed (dev build) as editor-only');
+  assert.ok(by['pp-house-tower'].art && by['pp-house-tower-look3'].art && by['pp-crate-break'].art, 'the baked park props have art: the Tower house, its looks, a break piece');
   assert.ok(by['pp-crate'].breakable && by.urn.breakable && by['pp-barrel'].breakable && !by['pp-bench'].breakable);
   assert.equal(by['pp-danger-tar'].danger, 'tar'); assert.equal(by['pp-danger-tar'].cat, 'danger'); assert.deepEqual(by['pp-pyramid-s'].kinds, ['pyramid', 'top']); assert.equal(by['pp-pyramid-s'].cat, 'buildings');
   assert.ok(by['w-palm'].art && by['w-palm'].w > 0 && by['w-palm'].h > 5); assert.deepEqual(by['k-duelists-tomb'].kinds, ['shape']);
@@ -134,7 +136,8 @@ test('the editor\'s words: a trader mark, prop scale written as s, a kit prop dr
   const KP = makePlaceFrom(Object.assign({}, kb.spec, { id: '_kitcheck' }), { shapeOf: id => MAP_SHAPES.desert[id] || null }), kits = KP.mesh.filter(m => m.k === 'kit' && m.id === 'k-card-lighthouse');
   assert.equal(kits.length, 1, 'one look: ' + JSON.stringify(kits)); assert.equal(kits[0].s, 2);
   const lt = buildPark(lot({ props: [{ id: 'pp-awning', u: 0, v: 0, y: 0, rot: 45, look: 'pp-awning-look2', tint: 'ember' }] }));
-  assert.ok(lt.faults.some(f => /look "pp-awning-look2"/.test(f.text))); assert.ok(lt.faults.some(f => /tint "ember"/.test(f.text)));
+  assert.ok(lt.ok); assert.ok(!lt.faults.some(f => /look "|tint "/.test(f.text)), 'a shape look and a tint are drawn: ' + JSON.stringify(lt.faults));
+  const lm = lt.spec.mesh.find(m => m.k === 'kit'); assert.equal(lm.id, 'pp-awning-look2', 'the look model is drawn'); assert.equal(lm.tintC, 0xff9e81, 'ember taken 35% toward white');
   const sc = modelOf('pp-banner') ? 'pp-banner' : parkModels().find(m => !m.ride && m.art && !m.danger && !m.kinds.includes('shape')).id;
   const B2 = buildPark(lot({ props: [{ id: sc, u: 0, v: 0, rot: 30 }] })); assert.ok(B2.ok); const me = B2.spec.mesh.find(m => m.k === 'kit');
   assert.equal(me.rot, 30, 'scenery stands at its own angle: ' + sc); assert.ok(!B2.faults.some(f => /nearest quarter turn/.test(f.text)), 'no snap warning for look-only scenery');
