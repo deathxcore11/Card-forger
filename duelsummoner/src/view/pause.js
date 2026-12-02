@@ -9,6 +9,7 @@ import { fusionsReady } from '../sim/field.js';
 import { thumbInto, HAND_BODY } from './thumbs.js';
 import { modLines } from '../data/summonMods.js';
 import { clock } from '../core/util.js';
+import { pauseHtml as parksHtml } from './parkObjText.js';
 const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 let showAll = false, tab = 'actions';
 const ROMAN = ['I', 'II', 'III'];
@@ -55,10 +56,12 @@ export function renderPause(g) {
   const m = pauseMat(g); $('pmHeader').innerHTML = m.header; $('pmMonsters').innerHTML = m.monsters; $('pmSpells').innerHTML = m.spells; $('pmItems').innerHTML = m.items; for (const im of $('pmMonsters').querySelectorAll('img[data-art]')) thumbInto(im, im.dataset.art);
   const st = $('pmStats'); st.innerHTML = '<a href="#" id="pmShowAll" class="tlink">' + (showAll ? 'Show changed' : 'Show all') + '</a>' + statRows(g, showAll);
   $('pmShowAll').onclick = e => { e.preventDefault(); showAll = !showAll; renderPause(g); };
-  $('pmRites').innerHTML = ritesRows(g); setTab(tab);
+  $('pmRites').innerHTML = ritesRows(g);
+  { const ph = parksHtml(g), pt = $('pmParksTab'); if ($('pmParks')) $('pmParks').innerHTML = ph; if (pt) pt.hidden = !ph; if (!ph && tab === 'parks') tab = 'actions'; if (ph && g.pobj && g.pobj.cur) tab = 'parks'; }       // the park objectives' full list (src/view/parkObjText.js): opened on it inside an objective park
+  setTab(tab);
   const fr = fusionsReady(g); for (const el of document.querySelectorAll('.ptile.mon')) if (fr.length) el.classList.add('fusionReady');
 }
-export function setTab(t) { tab = t; for (const b of document.querySelectorAll('#pmTabs [data-pt]')) b.classList.toggle('sel', b.dataset.pt === t); $('pmActions').style.display = t === 'actions' ? '' : 'none'; $('pmStats').style.display = t === 'stats' ? '' : 'none'; $('pmRites').style.display = t === 'rites' ? '' : 'none'; }
+export function setTab(t) { tab = t; for (const b of document.querySelectorAll('#pmTabs [data-pt]')) b.classList.toggle('sel', b.dataset.pt === t); $('pmActions').style.display = t === 'actions' ? '' : 'none'; $('pmStats').style.display = t === 'stats' ? '' : 'none'; $('pmRites').style.display = t === 'rites' ? '' : 'none'; if ($('pmParks')) $('pmParks').style.display = t === 'parks' ? '' : 'none'; }
 // hold buttons: a 1.0 s pointer hold, or two presses within 1.5 s from a pad or keys
 export function bindHolds(root) {
   for (const b of root.querySelectorAll('[data-hold]')) {

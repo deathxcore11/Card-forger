@@ -374,7 +374,7 @@ export function pass(g) {
   const o = g.offer; if (!o || o.type !== 'level' || g.field.noPass) return false;
   passGold(g, OFFER.passCoins); g.pendingLevels--; g.offer = null; g.event('offer-closed', null); return true;
 }
-export function leaveChest(g) { const o = g.offer; if (!o || !o.leave) return false; if (o.type === 'blessing' && o.source) { o.source.done = false; o.source.charge = 0; o.source.idle = 0; } g.offer = null;       // declining a shrine keeps it, with the same three blessings, for later
+export function leaveChest(g) { const o = g.offer; if (!o || !o.leave) return false; if (o.type === 'blessing' && o.source && !o.source.park) { o.source.done = false; o.source.charge = 0; o.source.idle = 0; } g.offer = null;       // declining a shrine keeps it, with the same three blessings, for later
    g.event('offer-closed', null); return true; }
 
 

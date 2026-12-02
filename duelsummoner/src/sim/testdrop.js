@@ -50,7 +50,7 @@ export function testDrop(g) {
 // The run's tick in a test drop, in place of the stage clock: the first tick on a map drops the rider; husks come back round the rider when asked for.
 export function testTick(g) {
   g.opts.offers = false; if (g.tdropMap !== g.map) testDrop(g);
-  if (g.opts.test && (g.opts.test.id === 'test-park' || g.opts.test.sandbox) && g.field && !(g.arena && g.arena.on)) { const M = g.field.monsters; for (let i = 0; i < M.length; i++) M[i] = null; }       // the test park and a sandbox park (src/sim/parkload.js) are the ride alone: no summons (owner, 1 Dec); the bench arena keeps its summons
+  if (g.opts.test && (g.opts.test.id === 'test-park' || g.opts.test.id === 'test-objectives' || g.opts.test.sandbox) && g.field && !(g.arena && g.arena.on)) { const M = g.field.monsters; for (let i = 0; i < M.length; i++) M[i] = null; }       // the test park and a sandbox park (src/sim/parkload.js) are the ride alone: no summons (owner, 1 Dec); the bench arena keeps its summons
   const n = (g.opts.test && g.opts.test.husks) | 0;
   for (let k = 0; k < 2 && enemyCount(g.en) < n; k++) { const a = g.rsp() * 6.283185307179586, d = 25 + g.rsp() * 35; spawnEnemy(g, 'husk', { x: g.p.x + sin(a) * d, z: g.p.z + cos(a) * d }); }
 }

@@ -49,17 +49,27 @@ export function spawnSpecial(g, ev, at, quiet) {
     const S = SPECIALS.idol, a = make('idol', ev.name, S, 0, 0, 0), b = make('idol', ev.name, S, 0, 0, 0);
     for (const [s, off] of [[a, -1.2], [b, 1.2]]) { s.x = s.px = at.x + off; s.z = s.pz = at.z; s.y = s.py = heightAt(s.x, s.z); s.hp = s.maxHp = S.hp * hpm; tag(s); }
     a.twin = b; b.twin = a; b.guard = true; a.hurt0 = a.hp; g.sp.push(a, b); if (!quiet) g.event('banner', ev.name + ' hunt you. Fell both within 10 seconds.');
+    if (ev.role === 'bossA' || ev.role === 'bossB') echoBoss(g, a);
   } else {
     const S = SPECIALS.warden, sp = make('warden', ev.name, S, at.x, at.y, at.z); sp.hp = sp.maxHp = S.hp * hpm; tag(sp);
     g.sp.push(sp); if (!quiet) g.event('banner', ev.name + ' approaches.' + (ev.role === 'elite' ? '' : ' Hit it from behind.'));
+    if (ev.role === 'bossA' || ev.role === 'bossB') echoBoss(g, sp);
   }
+}
+// a park's Boss echo (src/sim/parkobj.js sets g.bossEcho): the next boss comes with its echo, a second body of it at 60% health that fights as an elite and drops its own chest
+// (a second boss chest). Nothing happens on a run with no echo owed.
+export function echoBoss(g, boss) {
+  if (!(g.bossEcho > 0) || !boss) return null; g.bossEcho--;
+  const S = SPECIALS.warden, a = boss.face || 0, x = boss.x + cos(a + 1.6) * 5, z = boss.z + sin(a + 1.6) * 5, e = make('warden', boss.name + "'s Echo", S, x, heightAt(x, z), z);
+  e.hp = e.maxHp = boss.maxHp * 0.6; e.role = 'elite'; e.id = boss.id || 'warden'; e.drop = boss.drop === 'card' ? 'card' : null; e.echo = true; e.size = boss.size; e.radius = boss.radius; e.k = boss.k; e.kr = boss.kr; e.cd = 2;
+  g.sp.push(e); g.event('banner', boss.name + ' comes with its echo.'); g.emit('bossecho', x, z, 0); return e;
 }
 export function startBoss(g, early, gate) {
   if (g.boss.state !== 'idle') return false;                       // one shared state: only one gate boss at a time
   const S = SPECIALS.pharaoh, B = gate ? g.map.arena.boss : RUN.bossSpawn;
   const sp = make('pharaoh', gate ? gate.name : S.name, S, B.x, heightAt(B.x, B.z), B.z); sp.hp = sp.maxHp = gate ? gate.hp * g.stageSpec.mult * g.diff.boss * (g.diff.gate || 1) * (g.big ? 1 + 0.5 * Math.min(1, (g.stakes || 0) / 500) : 1) : S.hp * g.hpMul; sp.cd = 3; sp.aux = 6;
   if (gate) { const Z = specialSize(gate.id, 'pharaoh'); sp.role = 'gate'; sp.id = gate.id; sp.enrage = gate.enrage || 1; sp.size = Z.h; sp.radius = Z.radius; sp.k = Z.k; sp.kr = Z.kr; }
-  g.sp.push(sp); g.gateOpenedAt = early ? (gate ? g.sc : g.t) : -1; g.boss = { state: 'active', early: !!early, t0: g.t, phase: 1, sandT: 0, summonT: S.summon.every, trapT: 2 };
+  g.sp.push(sp); echoBoss(g, sp); g.gateOpenedAt = early ? (gate ? g.sc : g.t) : -1; g.boss = { state: 'active', early: !!early, t0: g.t, phase: 1, sandT: 0, summonT: S.summon.every, trapT: 2 };
   if (!(gate && g.openFlow && !(gate.enrage > 1))) g.event('banner', gate ? gate.name + (gate.enrage > 1 ? ' is enraged by the Toll Bell.' : ' wakes.') : early ? 'You enter the Royal Gate early. The Hollow King wakes.' : 'The Hollow King wakes.');
   return true;
 }

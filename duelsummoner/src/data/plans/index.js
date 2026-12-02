@@ -2,4 +2,5 @@
 import desert from './desert.js';
 export const PLANS = { desert };
 // A test place's own world (?test=<id>): the place alone at the middle of level sand, the seeded dunes and the mountain ring far off. land.flat: the designed ground is one level.
-export const TEST_PLANS = { 'test-park': { map: 'test', cell: 256, core: 384, fade: 320, places: [['test-park', 'park', 0, 0, 0, 0]], reserved: [], roads: [], trails: [], rollers: [], great: [], starts: [{ name: 'The test park', at: 'test-park', side: '-v' }], land: { flat: 0 } } };
+export const TEST_PLANS = { 'test-park': { map: 'test', cell: 256, core: 384, fade: 320, places: [['test-park', 'park', 0, 0, 0, 0]], reserved: [], roads: [], trails: [], rollers: [], great: [], starts: [{ name: 'The test park', at: 'test-park', side: '-v' }], land: { flat: 0 } },
+  'test-objectives': { map: 'test', cell: 256, core: 384, fade: 320, places: [['test-objectives', 'park', 0, 0, 0, 0], ['test-objectives-b', 'park', 0, 190, 0, 0]], reserved: [], roads: [], trails: [], rollers: [], great: [], starts: [{ name: 'The Sign Yard', at: 'test-objectives', side: '-v' }], land: { flat: 0 } } };       // the park objectives (src/data/parks/test-objectives.js): two parks, the second 190 m north

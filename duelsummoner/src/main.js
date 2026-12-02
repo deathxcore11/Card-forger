@@ -69,6 +69,7 @@ import { LeyThreads } from './view/threads.js';
 import { Actors } from './view/actors.js';
 import { ChaseCamera } from './view/camera.js';
 import { Minimap, setMinimapTheme } from './view/minimap.js';
+import { createParkObjView, PARK_OBJ_MODELS } from './view/parkObjView.js';
 import { buildDoor } from './view/doorview.js';
 import { POWERUPS } from './data/powerups.js';
 import { makeProofCard } from './view/proofcard.js';
@@ -180,7 +181,8 @@ window.addEventListener('resize', resize); resize();
 // optional local assets (the summons, enemies and duelists are the baked models below)
 const assets = {};
 assets.butterflyPrep = await loadCreature('assets/models/life-butterfly-rig.glb');         // ambient life: the rigged butterfly
-await loadMapModels(Object.values(POWERUPS).map(P => P.model).filter(Boolean));       // the pickups' own looks (pk-*), before the actors build their meshes
+await loadMapModels(Object.values(POWERUPS).map(P => P.model).filter(Boolean));
+await loadMapModels(PARK_OBJ_MODELS);       // the park objectives' sky signs, ground glyphs and pickups (src/view/parkObjView.js)       // the pickups' own looks (pk-*), before the actors build their meshes
 await loadBlocks([...KIND_LIST.filter(K => K.model).map(K => K.model), 'b-ds-arbiter', 'b-ds-jackals', 'b-ds-weaver', 'b-ds-jailer', 'b-ds-executioner', 'b-ds-coffins', 'b-ds-masks', 'b-ds-mirror', 'b-ds-heir', 'b-ds-unsealed', 'b-ds-sleeping-ace', 'b-ds-starless-dealer', 'b-ds-first-summon', 'card', 'husk', 'runner', 'seer', 'ram', 'bloat', 'scarab', 'hunter', 'toll', 'warden', 'wyv1', 'wyv2', 'wyv3', 'hat1', 'hat2', 'hat3', 'familiar', 'tyrant', 'newt', 'strix', 'king', 'jackalT', 'jackalC', 'heart', 'power', 'sealstone', 'chestCard', 'chestSealed', 'chestTrophy', 'gem', 'coin', 'cactus', 'tree', 'stonecard', 'beam', 'urn', 'broker', 'shrine', 'spire']);       // the block look, only with ?blocks=1 (files kept out of the repo)
 { const L = RIDER_IDS.map(d => riderModel(d)).filter(Boolean); await loadMapModels(L); const miss = L.filter(m => !BLOCKS_M[m]); if (miss.length) console.warn('duelist model missing (a plain stand-in is drawn):', miss.join(', ')); }       // every duelist rides, stands and is shown in its d2- look (src/data/court.js riderModel); the view reads BLOCKS[riderModel(id)], never an older look
 await loadFusionBodies();       // the lab's fused-body engine in the block runtime (a Fusion is drawn as one fused body of its parents); without it, the old models
@@ -381,7 +383,7 @@ function beginNow(mode, sel) {
   for (const m of actors.specials.values()) scene.remove(m); actors.specials.clear();
   for (const m of actors.chests.values()) scene.remove(m); actors.chests.clear();
   drawHud(game, true); setMode('play'); lock();
-  { const k = MAPKEY[game.opts.theme] || 'desert'; setRoom(SD.room(k)); introWant = k; }
+  { const k = MAPKEY[game.opts.theme] || 'desert'; setRoom(SD.room(k)); introWant = k; } pov.reset();
   SD.board(actors._board3 ? actors._board3.id : null);       /* the shimmer is set again on every run start and restart */       // stage 1's room and map intro (the sim's 'stage' event comes from stage 2 on); the intro goes out once the stage music is planned, on the next beat of the music you hear (see rideJuice)
   mouthBegin();
   const blind = !!game.oaths.blind; for (const id of ['minimap', 'boss', 'plate']) $(id).style.visibility = blind ? 'hidden' : '';      // Blind Oath
@@ -656,17 +658,19 @@ kit = mountKit({ offerOpen: () => MODE === 'offer' && !!game.offer, offerAct: (n
   leaveLegacy: () => { $('menuScreen').classList.remove('on'); $('metaScreen').classList.remove('on'); $('startScreen').classList.remove('on'); },
   legacy: (w, tab) => { if (w === 'quests') menus.showQuests(); else menus.showLibrary(tab); } });
 if (kit && MODE === 'start') kit.showTitle();
+const pov = createParkObjView({ scene, groundY, fx, beat, sound: (t, a, b, c, d) => { if (audio.ok && audio.ctx) SD.event(t, a, b, c, d); }, calm: () => !!save.settings.reduceMotion });       // park objectives and pickups: beacons, the card and tracker, the ground meter (src/view/parkObjView.js)
 actors.onBoard = id => SD.board(id);       /* an Epic board's landing shimmer (CALL-38) follows the board the rider stands on */
 function soundFor(type, a, b, c, data) {
   if (!audio.ok || !audio.ctx) return;
   if (type === 'summon' || type === 'evolve' || type === 'fused') { SD.event(type, data); return; }
   if (type === 'lootdrop') { SD.event(type, 0, a, b); return; }       // (x, z): the tier is rolled when it opens
-  if (type === 'stage') { const k = MAPKEY[game && game.opts && game.opts.theme] || 'desert'; setRoom(SD.room(k)); SD.event('mapintro', k); return; }
+  if (type === 'stage') { const k = MAPKEY[game && game.opts && game.opts.theme] || 'desert'; setRoom(SD.room(k)); pov.relight(); SD.event('mapintro', k); return; }
   if (type === 'lipair') { SD.event('liptrick', parkMat(), a, b); return; }       // a park bowl's lip: the hit of what the lip is made of
   if (type === 'parkland') { SD.event('parkland', parkMat(), c); if (!fx.settings.reduceMotion) rj.punch = Math.max(rj.punch, Math.min(0.14, 0.05 + 0.012 * Math.max(0, c - 3))); fx.ring(a, groundY(a, b) + 0.06, b, 1.6 + Math.min(1.6, c * 0.12), 0xf3e3c2, 0.32); fx.burst(a, groundY(a, b) + 0.2, b, 8, 0xead2a0, 2.2, 2.5, 0.18, 0.4, 3); return; }       // back down a park wall (the bowl loop, the heart of riding): every landing has weight, a camera dip by the drop and a thin ring where the card meets the floor
   if (type === 'line') { const r = game && game.p && game.p.ride; SD.event('line', data, r ? r.chainUp | 0 : 0, BOWL.chainMax + 1); return; }       // the bowl line's pay step and its top: the ride ladder climbs exactly with the multiplier
   if (type === 'dueltell') { const code = DUELTELL[c | 0], P = SD.place(a, b, 0); if (code && P.gain > -32) play(code, { pan: P.pan, lp: P.lp, wet: P.wet, gain: P.gain }); return; }       // a world duelist's tell, placed and at once (the pack's rival cues, made to the duel's own tell lengths)
-  if (type === 'slide180') { play('SF010', { gain: -4 }); return; }       // the Powerslide 180: the pack's slide (the carve's spray loop goes on under it)
+  if (type === 'slide180') { play('SF010', { gain: -4 }); return; }
+  if (type === 'parkin' || type === 'objdone' || type === 'objlit' || type === 'parkclear' || type === 'parktime') return;       // (park objectives: the view sends the beacons and the card's figure; zonefill and parkpick go on to the director)       // the Powerslide 180: the pack's slide (the carve's spray loop goes on under it)
   SD.event(type, a, b, c, data);
 }
 // ---- park rooms: what the map's parks are built of (the sound of a lip, a landing and a grind), the park the rider is in, and how far the bowl line has grown (the music's park layers follow it)
@@ -677,7 +681,7 @@ function parkQuiet() { if (parkNow.grind) { parkNow.grind = false; SD.event('gri
 function parkJuice() {
   const W = game && game.map && game.map.world, PK = W && W.parks, p = game.p, r = p && p.ride; if (!PK || !p) { parkNow.id = null; parkNow.level = 0; return 0; }
   const near = PK.near(p.x, p.z, 0), d2 = q => (p.x - q.x) * (p.x - q.x) + (p.z - q.z) * (p.z - q.z), P = near.find(q => d2(q) < (q.R0 + q.deck + (q.id === parkNow.id ? 8 : 0)) * (q.R0 + q.deck + (q.id === parkNow.id ? 8 : 0))) || null, id = P ? P.id : null;       // (8 m further out to leave than to enter, so the edge never flickers)
-  if (id !== parkNow.id) { parkNow.id = id; const now = performance.now(); if (id && !(parkNow.seen[id] > now - 20000)) SD.event('parkenter'); if (id) parkNow.seen[id] = now; }
+  if (id !== parkNow.id) { parkNow.id = id; const now = performance.now(); if (id && !(parkNow.seen[id] > now - 20000) && !pov.hasObjectives(P)) SD.event('parkenter'); if (id) parkNow.seen[id] = now; }
   const n = r && r.chain ? r.chain : 0; parkNow.level = id ? (n >= 7 ? 3 : n >= 3 ? 2 : 1) : 0;       // in a park the groove comes in; a bowl line of 3 links adds the chords, 7 the hook (medals take this over when park goals land)
   const gr = !!(r && r.grind && r.grind.s), on = gr && r.grind.s[6] === 'coping'; if (on !== parkNow.grind) { parkNow.grind = on; SD.event('grindloop', parkMat(), on, r ? Math.min(1, r.speed / 30) : 0.5, 1); } else if (on) SD.event('grindloop', parkMat(), true, Math.min(1, r.speed / 30), 1);
   return parkNow.level;
@@ -688,6 +692,7 @@ document.addEventListener('click', e => { if (MODE === 'play' || !audio.ok || !a
 document.addEventListener('focusin', e => { if (MODE !== 'play' && audio.ok && audio.ctx && e.target.matches && e.target.matches('button, .card, [tabindex]')) play('SF100', { gain: -6 }); });
 function onEvent(type, a, b, c, data) {
   soundFor(type, a, b, c, data);
+  if (type === 'parkin' || type === 'objdone' || type === 'objlit' || type === 'parkclear' || type === 'parktime') pov.event(type, a, b, c, data);
   rideFx.event(type, a, b, c, data, game.p);
   if (type === 'fire') fusionFx.onFire(game, a, b, c, data); else if (type === 'reaction') fusionFx.onReaction(game, a, b, data); else if (type === 'fxrider') fusionFx.onRider(game, a, b, c, data); else if (type === 'fxtotem') fusionFx.onTotem(game, a, b, c, data);
   if (type === 'hurt' && !c) actors.riderShot(b ? 'hit_heavy' : 'hit_light');       // the rider's flinch, once, on the hit itself
@@ -1051,7 +1056,7 @@ function frame(now) {
   window.__dsBeat = boardBeat(); window.__dsCalm = !!save.settings.reduceMotion;
   { const mc = musicClock(); if (mc && audio.ctx && mc.bpm) { window.__dsBeat = (mc.bar || 0) * 4 + (audio.ctx.currentTime - mc.startTime) * mc.bpm / 60; window.__dsBpm = mc.bpm; } else { window.__dsBeat = undefined; window.__dsBpm = 0; } }       // the band's beat, a smooth count, for everything that moves on it (the rider's pose, the board)
   { const back = mouthRiderOn(); actors.update(game, alpha, camera.position, head, dtReal); if (back) back(); }
-  ringMarks();
+  ringMarks(); pov.update(game, dtReal, camera);
   { const S = updateSignal(game, Math.min(0.1, dtReal || 0.016), MODE === 'play', MODE === 'offer' || MODE === 'pause'), st = document.documentElement.style; st.setProperty('--speed', S.speed.toFixed(2)); st.setProperty('--mods', String(S.mods)); }       // the shared signal: the music, the enemies and the screen all read these two
   { const rm = save.settings.reduceMotion, A = MODE === 'play' && game.p && audio.ok && audio.ctx ? musicAccents() : null; actors.tune = A && !rm ? A.tune : 0; }       // the summons shed a few sparks on the tune's notes (the sky's lift on the music's hits, tied to the crowd's heat, is gone: owner, 2 Dec)
   { const B = beat(), rm = save.settings.reduceMotion; blitMat.uniforms.uVibeT.value = (performance.now() / 1000 * 0.03) % 1; document.documentElement.style.setProperty('--beat', rm ? '0' : B.pulse.toFixed(2)); { const U = blitMat.uniforms, on = MODE === 'play' && game.p && save.settings.vision !== false && !(arenaV && arenaV.on); if (arenaV && arenaV.on) U.uVis.value = 0; U.uVis.value += ((on ? (rm ? 0.3 : 0.62) : (MODE !== 'play' && save.settings.vision !== false ? (rm ? 0.12 : 0.26) : 0)) - U.uVis.value) * 0.05; /* the menus keep a quiet share of the vision look behind them */ U.uVisT.value = (performance.now() / 1000) % 2000; if (MODE === 'play' && game.p) U.uVisP.value.set(game.p.x, game.p.z);       /* the vision's centre and the mist's (groundfx.js MIST_GLSL) */ juice.motes(on ? game.p.x : 0, on ? game.p.y : 0, on ? game.p.z : 0, U.uVisT.value, on ? U.uVis.value / 0.62 : 0, camera.position.x, camera.position.y, camera.position.z, MODE === 'play' && !!game.p); const pl = MODE === 'play' && game.p; WT.value = U.uVisT.value; setMist(curTheme, pl ? heightAt(game.p.x, game.p.z) : 0, U.uVisT.value, pl && game.map && game.map.big && !(arenaV && arenaV.on)); if (pl && detailLevel() !== 'low') groundLife.update(game.p.x, game.p.z, dtReal || 0.016); if (pl) skyLife.update(game.p.x, game.p.z, dtReal || 0.016, heightAt); if (pl) { const gy = heightAt(game.p.x, game.p.z); groundTrack(game.p.x, game.p.z, game.p.y - gy < 0.2, dtReal || 0.016); { const PK = game.map && game.map.world && game.map.world.parks; setGroundParks(PK ? PK.near(camera.position.x, camera.position.z, 260).sort((p1, p2) => ((p1.x - camera.position.x) ** 2 + (p1.z - camera.position.z) ** 2) - ((p2.x - camera.position.x) ** 2 + (p2.z - camera.position.z) ** 2)) : []); } } } }       // the vision look: flowing colour over the land, contour light bands and floating motes, none of it on the beat (owner, 2 Dec: no world-wide beat look); --beat stays for the UI's own glow

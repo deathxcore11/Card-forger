@@ -107,6 +107,9 @@ export class Minimap {
     for (const ch of g.chests.concat(((g.world && g.world.cchests) || []).filter(k => k.trophy || k.free))) if (!ch.open) {       // every drop still on the ground is pinned, seen or not (owner, 28 Nov)
       const cx = X(ch.x), cz = X(ch.z), q = big ? 1.7 : 1; c.fillStyle = (Math.floor(performance.now() / 350) % 2) ? '#ffe08a' : '#ff9d2a'; c.beginPath(); c.moveTo(cx, cz - 5 * q); c.lineTo(cx + 4 * q, cz); c.lineTo(cx, cz + 5 * q); c.lineTo(cx - 4 * q, cz); c.closePath(); c.fill(); c.lineWidth = 1; c.strokeStyle = '#000'; c.stroke();
     }
+    if (g.pobj) for (const k of Object.keys(g.pobj.parks)) { const PS = g.pobj.parks[k], x = X(PS.x), z = X(PS.z), R = big ? 7 : 4;       // the park objectives: a park ridden this run is ringed in gold; a cleared one is stamped, a gold seal with a tick (on the overview too)
+      c.lineWidth = big ? 2 : 1.5; c.strokeStyle = '#1a1020'; c.beginPath(); c.arc(x, z, R + 1, 0, 7); c.stroke(); c.strokeStyle = '#e3b04b'; c.beginPath(); c.arc(x, z, R, 0, 7); c.stroke();
+      if (PS.cleared) { c.fillStyle = '#e3b04b'; c.beginPath(); c.arc(x, z, R - (big ? 1.5 : 1), 0, 7); c.fill(); c.strokeStyle = '#2a1a08'; c.lineWidth = big ? 2.2 : 1.4; c.beginPath(); c.moveTo(x - R * 0.45, z); c.lineTo(x - R * 0.1, z + R * 0.38); c.lineTo(x + R * 0.5, z - R * 0.4); c.stroke(); } }
     const px = X(g.p.x), pz = X(g.p.z), fx = -Math.sin(yaw), fz = -Math.cos(yaw), q = big ? 1.8 : 1;
     c.save(); c.translate(px, pz); c.rotate(Math.atan2(fx, -fz)); c.scale(q, q);
     c.beginPath(); c.moveTo(0, -7); c.lineTo(4.5, 5); c.lineTo(0, 2.5); c.lineTo(-4.5, 5); c.closePath();

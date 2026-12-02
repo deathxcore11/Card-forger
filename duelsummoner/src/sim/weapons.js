@@ -151,6 +151,12 @@ export function updateBolts(g, dt) {
 
 // ---- pickups: crystals, coins, hearts ----
 const MAG = { x: 0, y: 0, z: 0 }, FLY_AFTER = 1.5, MAG_SETTLE = 0.28;
+// the Draw (a park objective, src/sim/parkobj.js): every coin and XP crystal on the map flies to the duelist (crystals by their far flight, coins by the magnet from anywhere); returns how many
+export function drawPickups(g) {
+  const m = g.pick; let n = 0;
+  for (let i = 0; i < m.max; i++) { if (!m.alive[i]) continue; if (m.kind[i] === PICK_XP) { m.far[i] = 1; if (m.age[i] < FLY_AFTER + 0.01) m.age[i] = FLY_AFTER + 0.01; n++; } else if (m.kind[i] === PICK_COIN) { if (m.ht[i] < 0) { m.ht[i] = 0; m.hd[i] = atan2(g.p.x - m.x[i], g.p.z - m.z[i]); } if (m.age[i] < MAG_SETTLE + 0.01) m.age[i] = MAG_SETTLE + 0.01; n++; } }
+  return n;
+}
 export function updatePickups(g, dt) {
   const m = g.pick, p = g.p, range = CFG.xp.magnet * (1 + g.mods.pickup) * (g.frenzyT > 0 ? 2 : 1);
   const r = p.ride, PK = r && r.chain > 0 && g.map && g.map.world && g.map.world.parks, ps = PK && PK.surface(p.x, p.z), BP = ps && ps.kind !== 'skirt' ? ps.P : null, BR = BP ? (BP.R0 + (BP.deck || 0) + 3) * (BP.R0 + (BP.deck || 0) + 3) : 0;       // riding a bowl line, the whole bowl and its deck are in reach: what drops round the park comes in to the rider

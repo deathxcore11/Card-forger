@@ -5,6 +5,7 @@ import { ITEMS, BLESSINGS } from '../data/items.js';
 import { cardDef } from '../sim/field.js';
 import { artOf } from '../view/offer.js';
 import { runClock, bossKit, rideKit, setKitBanner } from '../view/hud.js';
+import { pauseRows } from '../view/parkObjText.js';
 import { MONSTERS, FUSIONS, SPELLS, TRAPS } from '../data/cards.js';
 import { OATHS, MAPS } from '../data/progress.js';
 import { mapOpen, diffUnlocked, oathOpen, DIFF_ORDER } from '../core/meta.js';
@@ -100,6 +101,7 @@ export function mountKit(env) {
     Object.assign(S, { kills: g.kills | 0, level: g.level | 0, runGold: g.coins | 0, stakes: Math.round(g.stakes || 0) / 100 });
     const t = Math.floor(g.sc || g.t || 0); S.clock = Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
     const m = MAPS.find(x => x.id === (g.opts && g.opts.map)); if (m) S.map = kitMapId(m.id);
+    S.parks = pauseRows(g);       // the park objectives met this run (src/sim/parkobj.js): the pause lists each park's zones
   }
 
 

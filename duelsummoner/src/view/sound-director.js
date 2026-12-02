@@ -86,7 +86,7 @@ export function createDirector(o) {
   const has = o.has || (() => true);       // has(code): the pack holds that code (audio.takes.has); without it every code is taken to exist
   const play = o.play, now = o.now, clock = o.clock || (() => null), key = o.key || (() => null);
   const lis = o.listener || (() => ({ x: 0, z: 0, rightX: 1, rightZ: 0 }));
-  const S = { epic: null, epicT: -99, climb: null, hits: [], kills: [], landing: [], last: {}, slotT: {}, fireWin: [], heartT: 0, xp: { n: 0, t: -9 }, coin: { n: 0, t: -9 }, map: 'desert', streak: { n: 0, t: -9 }, braz: {}, props: {}, sandfall: null, chimeBar: -1 };
+  const S = { epic: null, epicT: -99, climb: null, hits: [], kills: [], landing: [], last: {}, slotT: {}, fireWin: [], heartT: 0, xp: { n: 0, t: -9 }, coin: { n: 0, t: -9 }, map: 'desert', streak: { n: 0, t: -9 }, braz: {}, props: {}, sandfall: null, chimeBar: -1, beacons: {}, beaconBar: -1, hoop: { n: 0, t: -9 } };
   // where a sound sits: distance falloff, pan from the camera's right, a darker filter and more room the further away
   function place(x, z, base = 0) {
     if (x == null || z == null || !isFinite(x) || !isFinite(z)) return { gain: base, pan: 0, wet: ROOMS[S.map].send, d: 0 };       // (a NaN never reaches a gain)
@@ -267,7 +267,7 @@ export function createDirector(o) {
   function parkEvent(type, a, b, c, data) {
     const ch = chord(), X = ch.ext, up = (i, R) => near(X[0], R) + (X[i % 3] - X[0]) + 12 * Math.floor(i / 3);       // chord tones rising from the root, in a register
     switch (type) {
-      case 'parkenter': { const G = grid(4); for (let i = 0; i < 4; i++) note('NT_HARP', up(i, 67), G.t0 + i * G.step, -6); note('NT_CHOIR', up(0, 60), G.t0, -14); return true; }
+      case 'parkenter': { const G = grid(4); for (let i = 0; i < 4; i++) { const T = G.t0 + i * G.step; note('NT_HARP', ctone(i, 67, T), T, -6); } note('NT_CHOIR', ctone(0, 60, G.t0), G.t0, -14); return true; }       // each note a tone of the chord sounding when it plays
       case 'goalstart': { const G = grid(2); note('NT_BELL', up(2, 72), G.t0, -6); note('NT_BELL', up(0, 72) + 12, G.t0 + G.step, -4); return true; }
       case 'goaltick': { const G = grid(1), n = cl(a | 0, 1, 5); play('NT_TICK', { at: G.t0, gain: -8 + (n <= 2 ? 3 : 0), bus: 'ui' }); if (n <= 3) note('NT_GLOCK', up(4 - n, 79), G.t0, -10); return true; }
       case 'medal': { const tier = cl(a | 0, 1, 3), G = grid(4), n = [0, 3, 5, 7][tier];
@@ -570,8 +570,42 @@ export function createDirector(o) {
     if (k === 'sandfall' && !Object.values(Q).some(q => q.k === 'sandfall') && S.sandfall) { S.sandfall.stop(0.5); S.sandfall = null; }
     return true;
   }
+  // park objectives (2 Dec, DECIDED: park-design/park-objectives-pickups-1202.md). Everything is from the note family: in key by construction and on the band's grid.
+  // beacon (x, z, on, sign): a sky beacon lit (on) or gone dark (on = false: its objective is done; a falling note in its voice). sign: boon, pick, press, wager, echo, draw.
+  // zonefill (q 1..4, sign): the ground ring fills a quarter, a chord tone higher each quarter. parkcard: the objective card slides in (the parkenter figure).
+  // parkpick (x, z, n, kind): token (n of the park's tokens; the last is sent as n = -1), hoop (n in the chain), shard (1..3), hourglass, keepsake. The gold coin stays pickup (1).
+  const toneAbove = (prev, T) => { const Y = chord(T).ext.slice(0, 3); let best = 1e9; for (const y of Y) for (let o = -24; o <= 48; o += 12) { const m = y + o + 12 * Math.ceil((prev - y) / 12); if (m > prev && m < best) best = m; } return best; };       // the lowest chord tone strictly above prev: a climb that keeps climbing across chord changes
+  const SIGN = { boon: ['NT_BELL', 72, 0], pick: ['NT_HARP', 67, 1], press: ['NT_BRASS', 55, 0], wager: ['NT_KALIMBA', 72, 2], echo: ['NT_CHOIR', 55, 0], draw: ['NT_GLOCK', 79, 1] };
+  const signOf = d => { const x = lc(d); return /boon/.test(x) ? 'boon' : /pick|1 ?of ?3|three/.test(x) ? 'pick' : /press|stamp/.test(x) ? 'press' : /wager|stake/.test(x) ? 'wager' : /echo|boss/.test(x) ? 'echo' : /draw|spiral/.test(x) ? 'draw' : null; };
+  function parkObjective(type, a, b, c, data) {
+    const t = now();
+    if (type === 'beacon') { const g = signOf(data); if (!g || typeof a !== 'number' || typeof b !== 'number') return false; const k = g + ':' + Math.round(a) + ',' + Math.round(b);
+      if (b === false || c === false || c === 0) { if (!S.beacons[k]) return true; delete S.beacons[k]; const [v, R, d] = SIGN[g], P = reach(a, b, -4), G = grid(2, t + 0.04);       // it goes dark: its tone, then the root below
+        note(v, ctone(d + 2, R, G.t0), G.t0, P.gain - 2, { bus: 'sfx', pan: P.pan }); const T2 = G.t0 + G.step; note(v, ctone(0, R, T2) - 12, T2, P.gain - 3, { bus: 'sfx', pan: P.pan }); return true; }
+      S.beacons[k] = { g, x: a, z: b }; return true; }
+    if (type === 'zonefill') { const q = cl(a | 0, 1, 4), g = signOf(b || data) || 'boon', [v, R, d] = SIGN[g], G = grid(2, t + 0.03);
+      const m = q === 1 || S.fillLast == null ? ctone(d, R, G.t0) : toneAbove(S.fillLast, G.t0); S.fillLast = m; note(v, m, G.t0, -8 + q, { bus: 'pickup' }); if (q === 4) note('NT_GLOCK', ctone(0, 79, G.t0) + 12, G.t0, -10, { bus: 'pickup' }); return true; }
+    if (type === 'parkcard') return parkEvent('parkenter', 0, 0, 0);
+    if (type === 'parkpick') { const kind = lc(data), n = c | 0, P = place(a, b, 0);
+      if (/token/.test(kind)) { const G = grid(4, t + 0.02), last = n < 0; note('NT_KALIMBA', ctone(last ? 3 : Math.max(0, n - 1), 72, G.t0), G.t0, -5, { bus: 'pickup', pan: P.pan });
+        if (last) { for (let i = 0; i < 3; i++) note('NT_BELL', ctone(i, 72, G.t0 + (i + 1) * G.step), G.t0 + (i + 1) * G.step, -6, { bus: 'pickup' }); } return true; }
+      if (/hoop/.test(kind)) { const h = S.hoop; h.n = n > 0 ? n : (t - h.t < 3 ? h.n + 1 : 1); h.t = t; const G = grid(4, t + 0.02);       // a hoop chain climbs the chord, one tone a hoop
+        const m = h.n === 1 || h.last == null || h.n > 9 ? ctone(0, 79, G.t0) : toneAbove(h.last, G.t0); h.last = m; note('NT_GLOCK', m, G.t0, -6, { bus: 'pickup', pan: P.pan }); note('NT_HARP', m - 12, G.t0, -12, { bus: 'pickup' }); return true; }
+      if (/shard/.test(kind)) { const k = cl(n || 1, 1, 3), G = grid(4, t + 0.02); for (let i = 0; i < k; i++) note('NT_GLOCK', ctone(i, 79, G.t0) + 12, G.t0 + i * G.step / 2, -8, { bus: 'pickup', pan: P.pan });
+        if (k === 3) note('NT_CHOIR', ctone(0, 60, G.t0), G.t0, -10, { bus: 'pickup' }); return true; }       // the third fills the silhouette: a chord and a choir
+      if (/hour|glass|time/.test(kind)) { const G = grid(2, t + 0.02); play('SF120', { at: G.t0, gain: -6, bus: 'pickup' }); note('NT_HARP', ctone(0, 67, G.t0), G.t0, -8, { bus: 'pickup' }); note('NT_HARP', ctone(2, 67, G.t0 + G.step), G.t0 + G.step, -8, { bus: 'pickup' }); return true; }
+      if (/keepsake/.test(kind)) { const G = grid(1, t + 0.03); note('NT_BELL', ctone(0, 72, G.t0), G.t0, -6, { bus: 'pickup', duck: 3 }); note('NT_CHOIR', ctone(0, 60, G.t0), G.t0, -10, { bus: 'pickup' }); note('NT_CHOIR', ctone(2, 60, G.t0), G.t0, -11, { bus: 'pickup' }); return true; }
+      return false; }
+    return false;
+  }
+  function beaconFrame(t) {       // the lit beacons pulse on the beat: once a bar, on its downbeat, the nearest in its own voice (far ones are quiet, none past about 140 m)
+    let best = null; for (const k in S.beacons) { const q = S.beacons[k], P = reach(q.x, q.z, -10); if (!best || P.d < best.P.d) best = { q, P }; }
+    if (!best || best.P.gain < -30 || !clock()) return; const { tb } = barAt(t + 0.05); if (tb <= S.beaconBar + 0.01 || tb - t > 0.25) return; S.beaconBar = tb;
+    const [v, R, d] = SIGN[best.q.g]; note(v, ctone(d, R, tb), tb, best.P.gain, { bus: 'sfx', pan: best.P.pan, pri: 15 });
+  }
   function propFrame(t) {
     if (S.quietOn) return;
+    beaconFrame(t);
     let sand = null, chime = null;
     for (const q in S.props) { const p = S.props[q], P = reach(p.x, p.z, p.k === 'sandfall' ? -10 : -8); if (p.k === 'sandfall' ? (!sand || P.d < sand.d) : (!chime || P.d < chime.d)) { if (p.k === 'sandfall') sand = P; else chime = P; } }
     if (sand) { if (!S.sandfall && o.loop && has('PR_SANDFALL') && !S.quietOn) S.sandfall = o.loop('PR_SANDFALL', { gain: -44, pan: 0.001, bus: 'sfx' }); if (S.sandfall) { S.sandfall.set(null, Math.max(-44, sand.gain)); S.sandfall.pan && S.sandfall.pan(sand.pan); } }
@@ -582,6 +616,7 @@ export function createDirector(o) {
   function worldEvent(type, a, b, c, data) {
     const t = now();
     if (type === 'propknock' || type === 'prop') return propEvent(type, a, b, c, data);
+    if (type === 'beacon' || type === 'zonefill' || type === 'parkcard' || type === 'parkpick') return parkObjective(type, a, b, c, data);
     if (type === 'megawake') return megaWake(a, b, c, data);
     if (type === 'megasummon' || type === 'megashrink' || type === 'megareward') return megaMore(type, a, b, c);
     if (type === 'arealit' || type === 'areaclear') return areaLight(type, a, b);
@@ -711,7 +746,7 @@ export function createDirector(o) {
     if (S.brazier) { S.brazier.h && S.brazier.h.stop(0.5); S.brazier = null; } if (S.sandfall) { S.sandfall.stop(0.5); S.sandfall = null; }
     S.hits.length = 0; S.kills.length = 0; S.landing = []; RS.q.length = 0; RS.end = null;       // the bowl line goes on after an offer or a pause (its ladder keeps climbing); a new line or 'lineend' resets it
   }
-  function room(map) { quiet(); RS.line = null; for (const k in S.braz) delete S.braz[k]; for (const k in S.props) delete S.props[k]; S.chimeBar = -1; S.quietOn = false; S.idolSwap = false; S.idolHurt = -1; S.map = ROOMS[map] ? map : 'desert'; S.god = null; S.godAct = 0; S.godNext = 0; S.godPending = null; S.godFell = -99; S.boss = null; if (S.portal) { S.portal.h && S.portal.h.stop(0.5); S.portal = null; } delete S.last.eclipse; S.ecl = S.eclOn = null; return ROOMS[S.map]; }       // a new stage: a new arena (its loops start again, no brazier is lit yet) and its own eclipse
+  function room(map) { quiet(); RS.line = null; for (const k in S.braz) delete S.braz[k]; for (const k in S.props) delete S.props[k]; S.chimeBar = -1; for (const k in S.beacons) delete S.beacons[k]; S.beaconBar = -1; S.quietOn = false; S.idolSwap = false; S.idolHurt = -1; S.map = ROOMS[map] ? map : 'desert'; S.god = null; S.godAct = 0; S.godNext = 0; S.godPending = null; S.godFell = -99; S.boss = null; if (S.portal) { S.portal.h && S.portal.h.stop(0.5); S.portal = null; } delete S.last.eclipse; S.ecl = S.eclOn = null; return ROOMS[S.map]; }       // a new stage: a new arena (its loops start again, no brazier is lit yet) and its own eclipse
   // ---- the UI kit's sounds (screens thread, 29 Nov 8:30 PM ET; bible 17-screens SCR-10, SCR-15): the game routes ui.on('sfx', e => SD.ui(e.name, e.arg)).
   // Every pitched note is a tone of the chord the band is playing (the menus have their own band); the rhythmic ones snap to the band's step when one is
   // within 40 ms (the kit fires its beat moments a frame after the beat, so they sound at once); the reward climb only ever goes up, one chord tone a step,
