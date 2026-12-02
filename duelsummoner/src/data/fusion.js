@@ -3,7 +3,7 @@
 // Rank sets the multiplier; the parents set the kit. Super Fusions add the reaction loop, Epic Fusions a keystone by the Line's element.
 export const FUSION = {
   rankMul: [1, 1.25, 1.6, 2, 2.5],          // by rank: Basic, Fusion, Greater, Super, Epic (x the Line's own damage)
-  gameTier: [1, 2.2, 2.2, 2.2, 2.2],                // in the game, a Fusion's layers also carry the game's Fusion tier (the kits are basic numbers). Set by tools/fusionbot.mjs so no named Fusion deals less than its old fixed attack
+  gameTier: [1, 1, 1, 1, 1],                // the game-only Fusion boost (it was 2.2 at every Fusion rank) is off: a Fusion's hits are the lab's (rank multiplier x its layers). The owner's call, 2 Dec
   levelExtra: 0.04,                         // each level past 1 adds this share on top of the game's level growth: it stands in for the old per-level extras (a wider cone, more marks)
   layerCap: [1, 2, 3, 4, 4],                // layers an attack may carry, by rank
   layerScale: [1, 0.6, 0.45, 0.35],         // each layer's damage, a share of that layer's own number
