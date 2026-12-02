@@ -1,0 +1,1154 @@
+{
+ "about": "Open Desert sky arena fights, from Bible BOSS-15 (desert fight sheets) and BOSS-14 (kits). Made 1 Dec 2026 by the animation thread for the builder. PROPOSED until the owner says yes to BOSS-15. Clip ids and part names are the real ones in src/view/motion/m3-cast-96-desert-bosses.js (built into src/view/ds-motion.js) and the boss models. Beats are 0-based from the clip start, as in design/motion-hit-times.md. Every attack starts on a bar line; the red zone shows from beat 0 (the tell) to the hit, and nothing flashes.",
+ "units": {
+  "distance": "metres in the arena (the Fifth Seat floor is about 120 m across, radius 60)",
+  "time": "beats of the fight music unless it says seconds",
+  "damage": "share of the rider's full health, before difficulty"
+ },
+ "shared": {
+  "health_base": "the night boss, the Hollow King, 5,500 in data/stages.js; the Hard multiplier goes on top",
+  "damage_kinds": {
+   "light": 0.08,
+   "heavy": 0.15,
+   "signature": 0.25
+  },
+  "sealed": "until its break-first is done it takes one tenth of damage (BOSS-05). The seal comes back once, at half health, and must be broken again.",
+  "armour": "chunks fall at 75%, 50% and 25% health, a third of them each time (BOSS-04). Each chunk lies where it fell; the biggest of each set becomes a rail (BOSS-03 point 3). The game hides the part and plays the boss's hurt clip.",
+  "half_health": "the shared half clip plays (phase on beat 1, roar on beat 6), the music goes up one tempo step, the seal comes back, and the below-half attack joins the rotation",
+  "rotation_proposed": "one attack starts every 2 bars (8 beats), never the same one twice in a row; the signature comes at most once every 4 bars. To tune in the simulator.",
+  "answers": {
+   "jump": "ollie over it on the beat it reaches you",
+   "duck": "hold A (crouch); the crouched rider is under 0.8 m and the sweep passes over",
+   "ride": "ride up its face like a quarter pipe or bowl; only a flat hit (into it with no ride-up) hurts",
+   "wallride": "wallride its side",
+   "grind": "grind its edge or rail",
+   "stay out": "leave the zone before the hit"
+  },
+  "clips_every_boss_has": {
+   "idle": "loop",
+   "move": "loop",
+   "hurt": "1 beat, hit at 0.1",
+   "defeat": "8 beats from a bar line",
+   "arrival": "shared, 16 beats",
+   "half": "shared, 8 beats",
+   "enraged": "shared, 2 beats"
+  }
+ },
+ "bosses": [
+  {
+   "id": "bs-bellwether",
+   "name": "The Bellwether",
+   "order": 1,
+   "health": 8250,
+   "health_multiplier": 1.5,
+   "break_first": {
+    "object": "the hanging chain",
+    "part": "chain",
+    "how": "grind it end to end, about 3 s",
+    "then": "the clapper is silenced and the bell can be hurt for 20 s; then the clapper swings free again",
+    "clip_on_break": "silenced (4 beats, starts at once, phase \"seal\" at 0.32 beat)"
+   },
+   "chunks": {
+    "25": [
+     "chunk9",
+     "chunk10",
+     "chunk11",
+     "chunk12"
+    ],
+    "50": [
+     "chunk5",
+     "chunk6",
+     "chunk7",
+     "chunk8"
+    ],
+    "75": [
+     "chunk1",
+     "chunk2",
+     "chunk3",
+     "chunk4"
+    ],
+    "what_they_are": "buttress plates, lattice shutters, then the face mask last",
+    "rail": {
+     "75": "chunk1",
+     "50": "chunk5",
+     "25": "chunk11",
+     "note": "the biggest of each set by block count (models thread, 1 Dec); it lies where it fell and is a rail"
+    }
+   },
+   "adds": [
+    {
+     "enemy": "husk",
+     "from": "the sand at the rim"
+    },
+    {
+     "enemy": "runner",
+     "name": "husk runner",
+     "from": "the sand at the rim"
+    }
+   ],
+   "attacks": [
+    {
+     "id": "toll",
+     "name": "Toll ring",
+     "phase": "both",
+     "clip": "toll",
+     "starts": "bar line",
+     "tell_beats": 2,
+     "clip_beats": 4,
+     "hit_beat": 2,
+     "parts_that_tell": [
+      "bell",
+      "clapper",
+      "belfry"
+     ],
+     "red_zone": {
+      "shape": "ring",
+      "from": "the boss's foot",
+      "start_radius_m": 6,
+      "band_width_m": 2,
+      "grows_m_per_beat": 12,
+      "until": "the arena rim (60 m)",
+      "note": "the ring of sound runs along the sand; red at its foot during the tell"
+     },
+     "damage": {
+      "share_of_full_health": 0.15,
+      "kind": "heavy"
+     },
+     "answer": "jump",
+     "calls_husks": "every toll calls a husk wave (see husk call)",
+     "hooks": [
+      {
+       "beat": 0,
+       "hook": "tell",
+       "arg": "toll"
+      },
+      {
+       "beat": 2,
+       "hook": "toll",
+       "arg": "toll"
+      }
+     ]
+    },
+    {
+     "id": "sandwall",
+     "name": "Sand wall",
+     "phase": "both",
+     "clip": "sandwall",
+     "starts": "bar line",
+     "tell_beats": 1,
+     "clip_beats": 3,
+     "hit_beat": 1,
+     "parts_that_tell": [
+      "leg1",
+      "leg2",
+      "leg3",
+      "leg4",
+      "toll"
+     ],
+     "red_zone": {
+      "shape": "ring wall",
+      "from": "round the boss",
+      "radius_m": 14,
+      "band_width_m": 4,
+      "height_m": 4,
+      "profile": "a quarter pipe facing outward",
+      "stays_bars": 4,
+      "red": "the band trembles red for the one-beat tell"
+     },
+     "damage": {
+      "share_of_full_health": 0.08,
+      "kind": "light"
+     },
+     "answer": "ride (as a quarter pipe); 8% only on a flat hit",
+     "hooks": [
+      {
+       "beat": 0,
+       "hook": "tell",
+       "arg": "sandwall"
+      },
+      {
+       "beat": 1,
+       "hook": "impact",
+       "arg": "sandwall"
+      }
+     ]
+    },
+    {
+     "id": "lash",
+     "name": "Chain lash",
+     "phase": "both",
+     "clip": "lash",
+     "starts": "bar line",
+     "tell_beats": 2,
+     "clip_beats": 4,
+     "hit_beat": 2,
+     "parts_that_tell": [
+      "chain",
+      "belfry",
+      "bell"
+     ],
+     "red_zone": {
+      "shape": "half circle sweep",
+      "from": "the boss",
+      "inner_radius_m": 4,
+      "outer_radius_m": 22,
+      "height_m": [
+       0.8,
+       1.6
+      ],
+      "sweeps_deg": 180,
+      "sweep_beats": 1,
+      "starts_at_beat": 2,
+      "red": "the half circle on the ground, the side it starts from first"
+     },
+     "damage": {
+      "share_of_full_health": 0.15,
+      "kind": "heavy"
+     },
+     "answer": "duck",
+     "hooks": [
+      {
+       "beat": 0,
+       "hook": "tell",
+       "arg": "lash"
+      },
+      {
+       "beat": 2,
+       "hook": "impact",
+       "arg": "lash"
+      }
+     ]
+    },
+    {
+     "id": "call",
+     "name": "Husk call",
+     "phase": "both",
+     "clip": "call",
+     "starts": "bar line",
+     "tell_beats": 2,
+     "clip_beats": 4,
+     "hit_beat": 2,
+     "parts_that_tell": [
+      "bell",
+      "clapper"
+     ],
+     "red_zone": {
+      "shape": "none",
+      "note": "no hit zone; husks rise at the rim"
+     },
+     "damage": null,
+     "answer": "be on the chain (grind it) while the wave rises",
+     "spawns": {
+      "enemy": "husk",
+      "first_wave": 6,
+      "more_each_toll": 6,
+      "cap_alive_proposed": 30
+     },
+     "hooks": [
+      {
+       "beat": 0,
+       "hook": "tell",
+       "arg": "call"
+      },
+      {
+       "beat": 2,
+       "hook": "impact",
+       "arg": "call"
+      }
+     ]
+    },
+    {
+     "id": "doubletoll",
+     "name": "Double toll",
+     "phase": "below half",
+     "clip": "doubletoll",
+     "starts": "bar line",
+     "tell_beats": 2,
+     "clip_beats": 8,
+     "hit_beat": 2,
+     "parts_that_tell": [
+      "bell",
+      "clapper",
+      "belfry"
+     ],
+     "red_zone": {
+      "shape": "two rings",
+      "first": {
+       "shape": "ring",
+       "from": "the boss's foot",
+       "start_radius_m": 6,
+       "band_width_m": 2,
+       "grows_m_per_beat": 12,
+       "until": "the arena rim (60 m)"
+      },
+      "second": {
+       "shape": "ring",
+       "from": "the boss's foot",
+       "start_radius_m": 6,
+       "band_width_m": 2,
+       "grows_m_per_beat": 18,
+       "until": "the arena rim (60 m)",
+       "note": "faster"
+      },
+      "second_hit_beat": 6
+     },
+     "damage": {
+      "share_of_full_health": 0.25,
+      "kind": "signature"
+     },
+     "answer": "jump each ring on its beat",
+     "hit_beats": [
+      2,
+      6
+     ],
+     "tell_beats_second": 2,
+     "hooks": [
+      {
+       "beat": 0,
+       "hook": "tell",
+       "arg": "toll"
+      },
+      {
+       "beat": 2,
+       "hook": "toll",
+       "arg": "toll"
+      },
+      {
+       "beat": 4,
+       "hook": "tell",
+       "arg": "toll2"
+      },
+      {
+       "beat": 6,
+       "hook": "toll",
+       "arg": "toll2"
+      }
+     ]
+    }
+   ],
+   "spare_clips": {
+    "quake": "Quake March, made before the sheet; not used in BOSS-15"
+   }
+  },
+  {
+   "id": "bs-black-sun-colossus",
+   "name": "The Black Sun Colossus",
+   "order": 2,
+   "health": 9625,
+   "health_multiplier": 1.75,
+   "break_first": {
+    "object": "the four hour-stones on the rim, at 12, 3, 6 and 9",
+    "model": "ds-hour-stone",
+    "part": "rail (grind it), glyph (the game sets it dark)",
+    "how": "grind each, about 2 s each, to dim the black sun; then ride the gnomon up to the face",
+    "hurtable_at": "the face only (part head), reached by grinding the gnomon (part gnomon) as a rail",
+    "clip_on_break": "none on the boss yet; the hour-stone has no moves (its glyph dims). Proposed: the boss plays hurt when each stone goes dark"
+   },
+   "chunks": {
+    "25": [
+     "chunk9",
+     "chunk10",
+     "chunk11",
+     "chunk12"
+    ],
+    "50": [
+     "chunk5",
+     "chunk6",
+     "chunk7",
+     "chunk8"
+    ],
+    "75": [
+     "chunk1",
+     "chunk2",
+     "chunk3",
+     "chunk4"
+    ],
+    "what_they_are": "legs, tassets, shoulders and the dial rim",
+    "rail": {
+     "75": "chunk1",
+     "50": "chunk5",
+     "25": "chunk11",
+     "note": "the biggest of each set by block count (models thread, 1 Dec); it lies where it fell and is a rail"
+    }
+   },
+   "adds": [
+    {
+     "enemy": "scarab",
+     "name": "scarab swarm",
+     "from": "the dial"
+    },
+    {
+     "enemy": "scarab",
+     "name": "scarab guard",
+     "count": 2,
+     "job": "each holds an hour-stone",
+     "model": "the Tomb Scarab at about 2.5x, hovering over its hour-stone (models thread proposal)",
+     "scale": 2.5
+    }
+   ],
+   "attacks": [
+    {
+     "id": "sweep",
+     "name": "Shadow sweep",
+     "phase": "both",
+     "clip": "sweep",
+     "starts": "bar line",
+     "tell_beats": 2,
+     "clip_beats": 4,
+     "hit_beat": 2,
+     "parts_that_tell": [
+      "body",
+      "gnomon",
+      "armL",
+      "armR",
+      "head"
+     ],
+     "red_zone": {
+      "shape": "wedge",
+      "from": "the boss",
+      "width_deg": 70,
+      "radius_m": 60,
+      "sweeps_deg": 180,
+      "sweep_beats": 2,
+      "starts_at_beat": 2,
+      "red": "the dial edge and the arena edge where the shadow will start"
+     },
+     "damage": {
+      "share_of_full_health": 0.15,
+      "kind": "heavy per second in the shadow"
+     },
+     "answer": "stay out (stay in the light: outrun it or ride round it)",
+     "hooks": [
+      {
+       "beat": 0,
+       "hook": "tell",
+       "arg": "shadow"
+      },
+      {
+       "beat": 2,
+       "hook": "impact",
+       "arg": "shadow"
+      }
+     ]
+    },
+    {
+     "id": "rise",
+     "name": "Obelisk rise",
+     "phase": "both",
+     "clip": "rise",
+     "starts": "bar line",
+     "tell_beats": 1,
+     "clip_beats": 3,
+     "hit_beat": 1,
+     "parts_that_tell": [
+      "armL",
+      "armR",
+      "halo"
+     ],
+     "red_zone": {
+      "shape": "line of walls",
+      "through": "the rider's position, across their travel",
+      "length_m": 40,
+      "wall_thickness_m": 3,
+      "height_m": 6,
+      "stays_bars": 2,
+      "red": "the line on the sand for the one-beat tell"
+     },
+     "damage": {
+      "share_of_full_health": 0.08,
+      "kind": "light"
+     },
+     "answer": "wallride; 8% only on a flat hit",
+     "hooks": [
+      {
+       "beat": 0,
+       "hook": "tell",
+       "arg": "obelisks"
+      },
+      {
+       "beat": 1,
+       "hook": "impact",
+       "arg": "obelisks"
+      }
+     ]
+    },
+    {
+     "id": "fist",
+     "name": "Dial slam",
+     "phase": "both",
+     "clip": "fist",
+     "starts": "bar line",
+     "tell_beats": 2,
+     "clip_beats": 4,
+     "hit_beat": 2,
+     "parts_that_tell": [
+      "armR",
+      "body",
+      "head"
+     ],
+     "red_zone": {
+      "shape": "circle, then a ring",
+      "where": "where the arm lands, toward the rider",
+      "impact_radius_m": 6,
+      "then": {
+       "shape": "ring",
+       "from": "the boss's foot",
+       "start_radius_m": 6,
+       "band_width_m": 1.5,
+       "grows_m_per_beat": 10,
+       "until": "the arena rim (60 m)",
+       "height_m": 1.5,
+       "note": "a sand ring you can ride as a quarter pipe"
+      }
+     },
+     "damage": {
+      "share_of_full_health": 0.15,
+      "kind": "heavy"
+     },
+     "answer": "ride the sand ring; stay out of the circle",
+     "hooks": [
+      {
+       "beat": 0,
+       "hook": "tell",
+       "arg": "Hour Hand"
+      },
+      {
+       "beat": 2,
+       "hook": "impact",
+       "arg": "Hour Hand"
+      }
+     ]
+    },
+    {
+     "id": "pour",
+     "name": "Scarab pour",
+     "phase": "both",
+     "clip": "pour",
+     "starts": "bar line",
+     "tell_beats": 2,
+     "clip_beats": 4,
+     "hit_beat": 2,
+     "parts_that_tell": [
+      "ringA",
+      "ringB",
+      "core",
+      "corona"
+     ],
+     "red_zone": {
+      "shape": "none",
+      "note": "no hit zone; the swarm streams from the dial"
+     },
+     "damage": null,
+     "answer": "kill the swarm or ride away from it",
+     "cadence": "each hour mark: every 4 bars, when the gnomon passes the top",
+     "spawns": {
+      "enemy": "scarab",
+      "count_proposed": 12
+     },
+     "hooks": [
+      {
+       "beat": 0,
+       "hook": "tell",
+       "arg": "scarabs"
+      },
+      {
+       "beat": 2,
+       "hook": "attack",
+       "arg": "scarabs"
+      }
+     ]
+    },
+    {
+     "id": "eclipse",
+     "name": "Eclipse",
+     "phase": "below half",
+     "clip": "eclipse",
+     "starts": "bar line",
+     "tell_beats": 2,
+     "clip_beats": 4,
+     "hit_beat": 2,
+     "parts_that_tell": [
+      "halo",
+      "corona",
+      "core",
+      "armL",
+      "armR"
+     ],
+     "red_zone": {
+      "shape": "the whole arena except one pool of light",
+      "pool_radius_m": 10,
+      "pool_moves_m_per_s": 6,
+      "lasts_s": 6,
+      "red": "none: the dark is the tell; the pool is lit"
+     },
+     "damage": {
+      "share_of_full_health": 0.25,
+      "kind": "signature per second outside the pool"
+     },
+     "answer": "stay in the moving pool",
+     "hooks": [
+      {
+       "beat": 0,
+       "hook": "tell",
+       "arg": "eclipse"
+      },
+      {
+       "beat": 2,
+       "hook": "phase",
+       "arg": "eclipse"
+      }
+     ]
+    }
+   ],
+   "spare_clips": {
+    "noon": "Black Noon, a beam along the gnomon line; made before the sheet; not used in BOSS-15"
+   }
+  },
+  {
+   "id": "bs-gravedigger",
+   "name": "The Gravedigger of the Bone Moon",
+   "order": 3,
+   "health": 11000,
+   "health_multiplier": 2,
+   "break_first": {
+    "object": "its lantern",
+    "part": "lantern (and wisp, its child)",
+    "how": "pump the open graves for speed and slam-drop onto the shovel arm (part shovel); the lantern falls; grind or ride through it on the ground to break it",
+    "clip_on_slam": "buried (4 beats, starts at once): hit \"shovel\" at 0.24 beat, phase \"lantern\" on beat 2 when it falls. From beat 2 the game hides the lantern part and puts the breakable lantern on the sand; it shows the part again when the seal comes back at half",
+    "seal_breaks": "when the rider breaks the fallen lantern (a game event; no boss clip)"
+   },
+   "chunks": {
+    "25": [
+     "chunk9",
+     "chunk10",
+     "chunk11",
+     "chunk12"
+    ],
+    "50": [
+     "chunk5",
+     "chunk6",
+     "chunk7",
+     "chunk8"
+    ],
+    "75": [
+     "chunk1",
+     "chunk2",
+     "chunk3",
+     "chunk4"
+    ],
+    "what_they_are": "skull pauldrons, rib plates, cloak panels, slabs, hat",
+    "rail": {
+     "75": "chunk1",
+     "50": "chunk7",
+     "25": "chunk12",
+     "note": "the biggest of each set by block count (models thread, 1 Dec); it lies where it fell and is a rail"
+    }
+   },
+   "adds": [
+    {
+     "enemy": "husk",
+     "from": "every filled grave"
+    },
+    {
+     "enemy": "e-ds-coffin-bearer",
+     "name": "coffin bearer",
+     "count": 2,
+     "model": "made by the models thread 1 Dec: the Dust Husk's parts (body, head, armL, armR) plus a coffin on its back"
+    }
+   ],
+   "attacks": [
+    {
+     "id": "arc",
+     "name": "Shovel arc",
+     "phase": "both",
+     "clip": "arc",
+     "starts": "bar line",
+     "tell_beats": 2,
+     "clip_beats": 4,
+     "hit_beat": 2,
+     "parts_that_tell": [
+      "shovel",
+      "body",
+      "head"
+     ],
+     "red_zone": {
+      "shape": "half circle sweep",
+      "from": "the boss",
+      "inner_radius_m": 4,
+      "outer_radius_m": 20,
+      "height_m": [
+       0.8,
+       1.6
+      ],
+      "sweeps_deg": 180,
+      "sweep_beats": 1,
+      "starts_at_beat": 2,
+      "red": "the half circle on the ground"
+     },
+     "damage": {
+      "share_of_full_health": 0.15,
+      "kind": "heavy"
+     },
+     "answer": "duck",
+     "hooks": [
+      {
+       "beat": 0,
+       "hook": "tell",
+       "arg": "arc"
+      },
+      {
+       "beat": 2,
+       "hook": "impact",
+       "arg": "arc"
+      }
+     ]
+    },
+    {
+     "id": "opengrave",
+     "name": "Open grave",
+     "phase": "both",
+     "clip": "opengrave",
+     "starts": "bar line",
+     "tell_beats": 1,
+     "clip_beats": 3,
+     "hit_beat": 1,
+     "parts_that_tell": [
+      "shovel",
+      "head"
+     ],
+     "red_zone": {
+      "shape": "circle",
+      "where": "under the rider at beat 0",
+      "radius_m": 4,
+      "becomes": "a bowl 2 m deep that stays open until filled",
+      "red": "its outline for the one-beat tell"
+     },
+     "damage": {
+      "share_of_full_health": 0.08,
+      "kind": "light"
+     },
+     "answer": "ride it as a bowl (pump it for speed); 8% only if you fall in flat",
+     "hooks": [
+      {
+       "beat": 0,
+       "hook": "tell",
+       "arg": "grave"
+      },
+      {
+       "beat": 1,
+       "hook": "impact",
+       "arg": "grave"
+      }
+     ]
+    },
+    {
+     "id": "fill",
+     "name": "Fill",
+     "phase": "both",
+     "clip": "dig",
+     "starts": "bar line",
+     "tell_beats": 2,
+     "clip_beats": 4,
+     "hit_beat": 2,
+     "parts_that_tell": [
+      "shovel",
+      "body",
+      "head"
+     ],
+     "red_zone": {
+      "shape": "none",
+      "where": "one open grave, its outline goes red",
+      "note": "no hit zone; the grave closes and husks climb out"
+     },
+     "damage": null,
+     "answer": "ride out of the grave before it fills",
+     "spawns": {
+      "enemy": "husk",
+      "per_grave_proposed": 4
+     },
+     "hooks": [
+      {
+       "beat": 0,
+       "hook": "tell",
+       "arg": "fill"
+      },
+      {
+       "beat": 2,
+       "hook": "impact",
+       "arg": "fill"
+      }
+     ]
+    },
+    {
+     "id": "moon",
+     "name": "Bone moon",
+     "phase": "both",
+     "clip": "moonrise",
+     "starts": "bar line",
+     "tell_beats": 2,
+     "clip_beats": 4,
+     "hit_beat": 2,
+     "parts_that_tell": [
+      "moon",
+      "chimes",
+      "body"
+     ],
+     "red_zone": {
+      "shape": "line beam on the ground",
+      "from": "the boss toward the rider",
+      "length_m": 40,
+      "width_m": 2,
+      "stays_bars": 2,
+      "edge": "a grindable rail along each side",
+      "red": "the line for the two-beat tell"
+     },
+     "damage": {
+      "share_of_full_health": 0.15,
+      "kind": "heavy to the body of the beam"
+     },
+     "answer": "grind along its edge",
+     "hooks": [
+      {
+       "beat": 0,
+       "hook": "tell",
+       "arg": "moon"
+      },
+      {
+       "beat": 2,
+       "hook": "impact",
+       "arg": "moon"
+      }
+     ]
+    },
+    {
+     "id": "massgrave",
+     "name": "Mass grave",
+     "phase": "below half",
+     "clip": "massgrave",
+     "starts": "bar line",
+     "tell_beats": 2,
+     "clip_beats": 4,
+     "hit_beat": 2,
+     "parts_that_tell": [
+      "shovel",
+      "body",
+      "moon",
+      "jaw"
+     ],
+     "red_zone": {
+      "shape": "ring of graves",
+      "from": "round the boss",
+      "count": 8,
+      "ring_radius_m": 18,
+      "grave_radius_m": 4,
+      "red": "all eight outlines for the two-beat tell"
+     },
+     "damage": {
+      "share_of_full_health": 0.25,
+      "kind": "signature if caught flat"
+     },
+     "answer": "land in them on your wheels (ride them as bowls)",
+     "hooks": [
+      {
+       "beat": 0,
+       "hook": "tell",
+       "arg": "massgrave"
+      },
+      {
+       "beat": 2,
+       "hook": "impact",
+       "arg": "massgrave"
+      }
+     ]
+    }
+   ],
+   "spare_clips": {
+    "lantern": "The Lantern Call; made before the sheet; not used in BOSS-15 (husks rise in Fill)"
+   }
+  },
+  {
+   "id": "bs-stone-arbiter",
+   "name": "The Stone Arbiter",
+   "order": 4,
+   "health": 12650,
+   "health_multiplier": 2.3,
+   "break_first": {
+    "object": "the four masks",
+    "parts": [
+     "mask1 (left shoulder)",
+     "mask2 (right shoulder)",
+     "mask3 (chest)",
+     "mask4 (face)"
+    ],
+    "order": "mask1 to mask4",
+    "lines": {
+     "mask1": "a rail",
+     "mask2": "a pipe",
+     "mask3": "a gap",
+     "mask4": "a manual pad"
+    },
+    "how": "each mask breaks when its own line is ridden; while any mask stands the face is sealed",
+    "clip_on_break": "crack1..crack4 (2 beats each, start at once): hit \"mask\" at 0.1 beat, phase \"maskN\" at 1.1 beats when it falls; the game hides the mask part after it falls"
+   },
+   "chunks": {
+    "25": [
+     "chunk9",
+     "chunk10",
+     "chunk11",
+     "chunk12"
+    ],
+    "50": [
+     "chunk5",
+     "chunk6",
+     "chunk7",
+     "chunk8"
+    ],
+    "75": [
+     "chunk1",
+     "chunk2",
+     "chunk3",
+     "chunk4"
+    ],
+    "what_they_are": "pauldrons, chest, thighs, shins, hood lappets, throne panels",
+    "rail": {
+     "75": "chunk1",
+     "50": "chunk5",
+     "25": "chunk11",
+     "note": "the biggest of each set by block count (models thread, 1 Dec); it lies where it fell and is a rail"
+    }
+   },
+   "adds": [
+    {
+     "by_mask_proposed": {
+      "mask1": "husk (the Bellwether's)",
+      "mask2": "scarab (the Colossus's)",
+      "mask3": "e-ds-coffin-bearer (the Gravedigger's)",
+      "mask4": "runner (the Bellwether's husk runners)"
+     }
+    }
+   ],
+   "attacks": [
+    {
+     "id": "judgement",
+     "name": "Judgement",
+     "phase": "both",
+     "clip": "weigh",
+     "starts": "bar line",
+     "tell_beats": 2,
+     "clip_beats": 4,
+     "hit_beat": 2,
+     "parts_that_tell": [
+      "armL",
+      "scale",
+      "panL",
+      "panR",
+      "head"
+     ],
+     "red_zone": {
+      "shape": "none",
+      "note": "no hit zone; the pans glow the element it now resists"
+     },
+     "damage": null,
+     "answer": "change your line, not your build",
+     "effect": "reads the run's main damage element and resists it for 20 s",
+     "hooks": [
+      {
+       "beat": 0,
+       "hook": "tell",
+       "arg": "weigh"
+      },
+      {
+       "beat": 2,
+       "hook": "attack",
+       "arg": "weigh"
+      }
+     ]
+    },
+    {
+     "id": "pillars",
+     "name": "Face pillars",
+     "phase": "both",
+     "clip": "pillars",
+     "starts": "bar line",
+     "tell_beats": 1,
+     "clip_beats": 3,
+     "hit_beat": 1,
+     "parts_that_tell": [
+      "armR",
+      "gavel",
+      "head"
+     ],
+     "red_zone": {
+      "shape": "four squares",
+      "where": "across the rider's path, 10 m apart",
+      "size_m": 4,
+      "height_m": 10,
+      "stays_bars": 4,
+      "model": "ds-face-pillar (parts shaft, face, cap; rises from y 0)",
+      "red": "the four squares for the one-beat tell"
+     },
+     "damage": {
+      "share_of_full_health": 0.08,
+      "kind": "light"
+     },
+     "answer": "ride between them or wallride them; 8% only on a flat hit",
+     "hooks": [
+      {
+       "beat": 0,
+       "hook": "tell",
+       "arg": "pillars"
+      },
+      {
+       "beat": 1,
+       "hook": "impact",
+       "arg": "pillars"
+      }
+     ]
+    },
+    {
+     "id": "maskcall",
+     "name": "Mask call",
+     "phase": "both",
+     "clip": "maskcall",
+     "starts": "bar line",
+     "tell_beats": 2,
+     "clip_beats": 4,
+     "hit_beat": 2,
+     "parts_that_tell": [
+      "mask1",
+      "mask2",
+      "mask3",
+      "mask4",
+      "head"
+     ],
+     "red_zone": {
+      "shape": "none",
+      "note": "no hit zone; each standing mask calls one kind of add"
+     },
+     "damage": null,
+     "answer": "break masks to stop the calls",
+     "spawns": "one group per standing mask (see adds)",
+     "hooks": [
+      {
+       "beat": 0,
+       "hook": "tell",
+       "arg": "maskcall"
+      },
+      {
+       "beat": 2,
+       "hook": "attack",
+       "arg": "maskcall"
+      }
+     ]
+    },
+    {
+     "id": "gavel",
+     "name": "Gavel",
+     "phase": "both",
+     "clip": "sentence",
+     "starts": "bar line",
+     "tell_beats": 2,
+     "clip_beats": 4,
+     "hit_beat": 2,
+     "parts_that_tell": [
+      "armR",
+      "gavel",
+      "head"
+     ],
+     "red_zone": {
+      "shape": "ring",
+      "from": "the throne",
+      "then": {
+       "shape": "ring",
+       "from": "the boss's foot",
+       "start_radius_m": 8,
+       "band_width_m": 1.5,
+       "grows_m_per_beat": 10,
+       "until": "the arena rim (60 m)",
+       "height_m": 1.5,
+       "note": "a shock ring you can ride as a quarter pipe"
+      }
+     },
+     "damage": {
+      "share_of_full_health": 0.15,
+      "kind": "heavy"
+     },
+     "answer": "ride it (a flat hit costs 15%)",
+     "hooks": [
+      {
+       "beat": 0,
+       "hook": "tell",
+       "arg": "gavel"
+      },
+      {
+       "beat": 2,
+       "hook": "impact",
+       "arg": "gavel"
+      }
+     ]
+    },
+    {
+     "id": "verdict",
+     "name": "Verdict",
+     "phase": "below half",
+     "clip": "verdict",
+     "starts": "bar line",
+     "tell_beats": 2,
+     "clip_beats": 4,
+     "hit_beat": 2,
+     "parts_that_tell": [
+      "faceL",
+      "faceR",
+      "verdict",
+      "head"
+     ],
+     "red_zone": {
+      "shape": "sweeping beam",
+      "from": "the fifth face",
+      "length_m": 60,
+      "width_m": 3,
+      "sweeps_deg": 150,
+      "sweep_beats": 1,
+      "starts_at_beat": 2,
+      "edge": "grindable",
+      "red": "the line where it starts and the arc it will cross"
+     },
+     "damage": {
+      "share_of_full_health": 0.25,
+      "kind": "signature"
+     },
+     "answer": "grind it or jump it",
+     "hooks": [
+      {
+       "beat": 0,
+       "hook": "tell",
+       "arg": "verdict"
+      },
+      {
+       "beat": 2,
+       "hook": "attack",
+       "arg": "verdict"
+      }
+     ]
+    }
+   ],
+   "spare_clips": {
+    "cards": "The Five Cards (was named verdict before the sheet); not used in BOSS-15"
+   }
+  }
+ ],
+ "changes_from_the_sheet": [
+  "Gravedigger: the sheet's Fill uses the old dig clip (it flings earth into a grave), and the old dig's \"a grave opens\" moved to the new one-beat opengrave clip.",
+  "Gravedigger: the lantern now falls inside the slam-drop clip (buried) on beat 2; its hooks changed from phase \"seal\" at 0.24 beat to hit \"shovel\" at 0.24 and phase \"lantern\" on beat 2. The seal breaks when the rider breaks the lantern, which is the game's event.",
+  "Gravedigger: Bone moon is now a beam you grind along (the clip note said a ring of slabs). Same clip and timing.",
+  "Bellwether: the toll is jumped (the old note said ride it like a quarter pipe; the riding answer now belongs to the sand wall).",
+  "Arbiter: Judgement is the weigh clip with no beam (the old note said the fallen pan fires a beam). The old five-card clip is renamed cards and is spare; verdict is now the fifth-face beam.",
+  "Colossus: the Dial slam is the Hour Hand clip (fist).",
+  "Not in the sheet, proposed here: sizes, speeds and spawn counts (all to tune in the simulator); the Arbiter's mask-to-minion pairs; the rotation; the boss flinches when each hour-stone goes dark."
+ ],
+ "missing": [
+  "the Eldest Glass (BOSS-12) sheet: not in this file; it comes after its sheet",
+  "e-ds-coffin-bearer: gets the shared creature moves from its parts once it is in the Bible build; not yet checked on a sheet (animation thread)"
+ ],
+ "checked": "Part names checked by the models thread against the baked index, 1 Dec about 4:03 PM ET: all exist; faceL/faceR hinges confirmed."
+}
