@@ -1,0 +1,126 @@
+// ---------- Motion cast: Nemesh, the Ridge Sphinx (Open Desert, Earth; SECRET duelist). DESIGN ONLY. Parts: card trail legs torso armL armR head halo tail.
+// One of the faces carved in the ridge got up and rode. armL (front paw) carries the tablet of five faces, the fifth chiselled off; armR (back paw)
+// pours gold sand; halo is the stone sun disc behind his head; tail the lion's tail.
+// How he moves: a statue that has decided to move. Between moves he is utterly still; each move is one slow grinding arc of stone with a ridge's
+// weight behind it, and it stops dead. Only the sand, the sun disc and the tail are ever restless. Night tempo is 72: he owns the slow beat.
+(function (G) {
+'use strict';
+const M = G.DSMotion, { poses, merge, osc, TAU, PI } = M;
+const seq = list => { const tr = poses(list, { keep: true }), last = list[list.length - 1][1]; for (const c in tr) if (!(c in last)) tr[c][tr[c].length - 1][1] = 0; return tr; };
+const fnk = (f, n) => { n = n || 96; const k = []; for (let i = 0; i <= n; i++) k.push([i / n, f(i / n), 'l']); return k; };
+const bump = (t, a, b) => t <= a || t >= b ? 0 : Math.sin(PI * (t - a) / (b - a));
+const ramp = (t, a, b) => t <= a ? 0 : t >= b ? 1 : (t - a) / (b - a);
+// lying like a sphinx: low on the card, the paws laid out in front, the head held level
+const COUCH = { 'rider.crouch': 1, 'upper.rx': .3, 'armL.rx': -1.25, 'armR.rx': -1.3, 'armL.rz': -.05, 'armR.rz': .05, 'head.rx': -.3, 'tail.rx': -.25 };
+
+M.cast('nemesh', {
+  name: 'Nemesh', about: 'A statue that has decided to move: utterly still between moves, each move one slow grinding arc of stone that stops dead. Only the sand, the sun disc and the tail are restless.',
+  style: { w: .92, snap: .3, float: .35, flair: .4, bounce: .1, lean: .3, tuck: .35, arms: 'prop', spin: 1, el: 'Earth' },
+  clips: {
+    idle: S => ({ len: 4, loop: true, q: 'bar', mood: true, name: 'Couched on the card',
+      tr: { 'lift.py': osc(.3, 1, 0), 'rider.crouch': .62, 'upper.rx': .14, 'armL.rx': -.8, 'armR.rx': -.75, 'armL.rz': -.05, 'armR.rz': .05, 'head.rx': -.12,
+        'torso.sy': osc(.015, 1, .1), 'head.ry': osc(.03, 1, .5), 'halo.rz': osc(.12, 1, 0), 'halo.s': osc(.04, 1, .25),
+        'tail.ry': { k: [[0, .1]], o: [[.3, 1, 0]] }, 'tail.rx': { k: [[0, -.15]], o: [[.1, 1, .2, 2]] }, 'armR.ry': osc(.05, 2, .3) },
+      note: 'Low on the card like the sphinx on the ridge, paws laid out in front, utterly still. Only the sand runs from the back paw, the sun disc turns a little and breathes, and the tail sweeps once a bar.' }),
+    fidget_a: S => { const L = 8, b = n => n / L;
+      return { name: 'Reads the tablet of five faces', len: L, q: 'bar',
+        tr: merge(seq([[0, {}], [b(2), { 'armL.rx': -1.55, 'armL.rz': -.25, 'head.rx': .22, 'head.ry': .25, 'upper.ry': .12, 'rider.crouch': .2 }, 'x'],
+          [b(3), { 'armL.ry': -.55, 'armL.rx': -1.6, 'head.ry': .1, 'head.rx': .1 }, 'x'],
+          [b(4), { 'fx.glow': 1.3, 'halo.s': .25, 'head.rx': .05 }, 's'], [b(5), { 'head.rz': .14, 'head.rx': .15, 'fx.glow': .8, 'halo.s': .15 }, 'x'],
+          [b(6.5), { 'armL.rx': -.5, 'armL.ry': 0, 'armL.rz': -.05, 'head.rz': 0, 'head.ry': 0, 'head.rx': 0, 'upper.ry': 0, 'fx.glow': 0, 'halo.s': 0, 'rider.crouch': .1 }, 'x'], [1, {}, 's']]),
+          { 'tail.ry': fnk(t => .45 * Math.sin(t * TAU * 2)), 'tail.rx': fnk(t => .35 * bump(t, b(3), b(7))), 'halo.rz': fnk(t => .25 * Math.sin(t * TAU)) }),
+        ev: [[b(4), 'glyph']], note: 'He raises the stone tablet in one slow grinding arc and turns it to you: four carved faces round the Seal, and the place where the fifth was chiselled off glows. He tilts his head at it as if asking it the riddle, then lowers it.' }; },
+    fidget_b: S => { const L = 8, b = n => n / L;
+      return { name: 'Lets the sand run', len: L, q: 'bar',
+        tr: merge(seq([[0, {}], [b(1.5), { 'armR.rx': -1.25, 'armR.rz': -.45, 'armR.ry': .3, 'head.ry': -.5, 'head.rx': .25, 'upper.ry': -.12 }, 'x'],
+          [b(4.5), { 'head.ry': -.55, 'head.rx': .28 }, 's'], [b(5), { 'head.rx': .45 }, 's'], [b(5.5), { 'head.rx': .25 }, 's'],
+          [b(6.25), { 'armR.rx': -.2, 'armR.rz': 0, 'armR.ry': 0, 'head.ry': 0, 'head.rx': -.05, 'upper.ry': 0 }, 'x'], [1, {}, 's']]),
+          { 'upper.rz': fnk(t => .08 * Math.sin((t - b(6.25)) * L * TAU) * bump(t, b(6.25), b(7.75))), 'tail.ry': fnk(t => .55 * Math.sin((t - b(6.25)) * L * PI) * bump(t, b(6), b(8)) + .15 * Math.sin(t * TAU)),
+            'armR.rz': { o: [[.04, 8, 0]] } }),
+        ev: [[b(5), 'element']], note: 'He holds out the back paw and watches the gold sand run out of the cracks, counting it. One slow blink of the stone head; then he closes the paw and gives a lion\'s shake that rolls down to the tail.' }; },
+    taunt: { name: 'Answer me', len: 2, q: 'beat',
+      tr: seq([[0, {}], [.3, { 'armL.rx': -2.2, 'armL.rz': .2, 'head.rx': -.15, 'head.rz': -.1, 'upper.rx': -.05, 'tail.rx': .5, 'halo.s': .3, 'fx.glow': 1 }, 'x'],
+        [.78, { 'armL.rx': -2.15, 'armL.rz': .22, 'head.rz': -.14, 'tail.rx': .55, 'halo.s': .3, 'fx.glow': .8 }, 's'], [1, {}, 's']]),
+      ev: [[.3, 'taunt']], note: 'The front paw rises with the tablet like a raised claw, the stone head tilts, the tail lifts: answer me. It holds there, still as the ridge.' },
+    signature: S => ({ name: 'The Fifth Face (signature)', len: 3, unit: 'sim', q: 'now', grp: 'Specials', wrap: true,
+      tr: merge(seq([[0, { 'rider.crouch': 1.05, 'upper.rx': .3, 'armL.rx': -.6, 'armR.rx': -.6, 'tail.rx': -.4 }],
+        [.12, { 'rider.crouch': -.1, 'upper.rx': 0, 'rider.py': 3, 'demo.py': 8, 'board.rz': .35, 'armL.rx': -.3, 'armR.rx': -.3, 'tail.rx': .6 }, 'o'],
+        [.4, { 'rider.crouch': .5, 'rider.py': 6, 'board.py': 2, 'board.rz': 0, 'armL.rz': 2.6, 'armR.rz': -2.6, 'armL.rx': 0, 'armR.rx': 0, 'upper.rx': -.15, 'head.rx': -.4, 'tail.rx': .3, 'halo.s': .6, 'demo.py': 26, 'fx.glow': 2, 'fx.trail': 2 }, 'o'],
+        [.6, { 'rider.crouch': .45, 'rider.py': 6.2, 'board.py': 2.2, 'demo.py': 27, 'head.rx': -.35, 'halo.s': .65, 'fx.glow': 2 }, 's'],
+        [.8, { 'rider.crouch': .9, 'rider.py': 1, 'board.py': .4, 'armL.rz': .2, 'armR.rz': -.2, 'armL.rx': -1.2, 'armR.rx': -1.2, 'upper.rx': .35, 'head.rx': -.2, 'tail.rx': .5, 'halo.s': .3, 'demo.py': 2, 'fx.glow': 1.2 }, 'i'],
+        [.88, { 'rider.crouch': 1.1, 'rider.py': 0, 'board.py': 0, 'lift.py': -3, 'demo.py': 0, 'tail.rx': -.3, 'fx.glow': 1.5 }, 'i'], [1, {}, 'e']]),
+        { 'board.rz': [[0, 0], [.14, 0], [.78, -TAU, 's'], [1, -TAU]], 'halo.rz': [[0, 0], [.12, 0], [.8, 1.25, 's'], [1, 0, 's']] }),
+      ev: [[.12, 'pop'], [.14, 'trick', 'The Fifth Face'], [.4, 'glyph'], [.88, 'land', 'special'], [.89, 'element']],
+      note: 'A slow, enormous pop: at the top he spreads both arms into the rays of the sun disc and hangs there, a ridge face against the sky, while the card wraps end over end round his back foot. He comes down paws first like the sphinx lying down, and the ground rings.' }),
+    story_entrance: S => { const L = 24, b = n => n / L, call = (n, p) => [b(n), p, 'b'];
+      return { name: 'Out of the Sealer\'s Face', len: L, q: 'bar', mouthOpen: 4,
+        tr: merge(seq([[0, Object.assign({}, COUCH, { 'head.rx': .3, 'fx.glow': 1 })], [b(6.5), Object.assign({}, COUCH, { 'head.rx': .3, 'fx.glow': .3 }), 's'],
+          [b(8), Object.assign({}, COUCH, { 'head.rx': -.3, 'halo.s': .4, 'fx.glow': 1.2 }), 'x'], [b(10), Object.assign({}, COUCH, { 'halo.s': .1, 'fx.glow': .3 }), 's'],
+          [b(14), Object.assign({}, COUCH, { 'head.rz': -.08, 'halo.s': .15, 'fx.glow': .4 }), 's'],
+          [b(15.5), { 'rider.crouch': -.12, 'upper.rx': -.05, 'armL.rx': -1.4, 'armR.rx': -.3, 'armL.rz': -.15, 'armR.rz': 0, 'head.rx': -.1, 'head.rz': 0, 'tail.rx': .3, 'halo.s': .2, 'fx.glow': .6 }, 'x'],
+          [b(16), { 'armL.rx': -2.65, 'armL.rz': -.05, 'head.rx': -.3, 'halo.s': .5, 'fx.glow': 1.6, 'tail.rx': .5 }, 'b'], [b(16.6), { 'armL.rx': -2.6, 'halo.s': .45, 'fx.glow': 1.2 }, 's'],
+          [b(16.85), { 'armL.rx': -1.2, 'head.rx': -.05 }, 's'],
+          call(17, { 'armL.rx': -1.7, 'armL.rz': .1, 'upper.rx': .12, 'head.rx': .12, 'rider.crouch': .1, 'fx.glow': 1.4 }), [b(17.6), { 'armL.rx': -1.0, 'armR.rx': .4, 'armR.rz': .1, 'upper.rx': 0, 'head.rx': -.15, 'fx.glow': .6 }, 's'],
+          call(18, { 'armR.rx': -2.4, 'armR.rz': -.55, 'armL.rx': -.8, 'head.rx': -.3, 'head.ry': -.2, 'upper.ry': -.12, 'fx.glow': 1.4 }), [b(18.6), { 'armR.rx': -1.4, 'armR.rz': -.3, 'armL.rx': -1.1, 'head.ry': 0, 'upper.ry': 0, 'rider.crouch': -.05, 'fx.glow': .6 }, 's'],
+          call(19, { 'armL.rx': -.95, 'armR.rx': -.95, 'armR.rz': .05, 'rider.crouch': .95, 'upper.rx': .35, 'head.rx': -.2, 'lift.py': -2, 'tail.rx': -.5, 'fx.glow': 1.4 }),
+          [b(19.6), { 'rider.crouch': .2, 'upper.rx': .05, 'lift.py': 0, 'armL.rx': -1.4, 'armR.rx': -.4, 'tail.rx': .2, 'fx.glow': .6 }, 'q'],
+          call(20, { 'armL.rx': -2.7, 'armL.rz': .05, 'armR.rx': -.3, 'armR.rz': -.9, 'rider.crouch': -.12, 'upper.rx': -.08, 'head.rx': -.35, 'tail.rx': .6, 'halo.s': .6, 'fx.glow': 2 }),
+          [b(21), { 'armL.rx': -2.6, 'armR.rz': -.85, 'halo.s': .5, 'fx.glow': 1.5 }, 's'],
+          [b(23), { 'armL.rx': -.3, 'armL.rz': 0, 'armR.rx': 0, 'armR.rz': 0, 'rider.crouch': .1, 'upper.rx': 0, 'head.rx': 0, 'tail.rx': 0, 'halo.s': 0, 'fx.glow': 0 }, 'x'], [1, {}, 's']]),
+          { 'demo.px': [[0, 0], [b(7.5), 0], [b(10), 4, 's'], [b(21), 4], [1, 0, 's']], 'tail.ry': fnk(t => .4 * Math.sin(t * L * PI / 2) * (.4 + .6 * bump(t, b(9.5), b(14.5)))),
+            'halo.rz': fnk(t => .9 * Math.sin(PI * ramp(t, b(7), b(23)))), 'armR.ry': fnk(t => .12 * Math.sin(t * L * TAU) * bump(t, b(10), b(14))) }),
+        ev: [[0, 'mouth_rise'], [b(3), 'mouth_part'], [b(4), 'mouth_open'], [b(6), 'mouth_out'], [b(8), 'glyph'], [b(9), 'mouth_close'], [b(16), 'glyph'],
+          [b(17), 'summon', 'Riddle Cub'], [b(18), 'summon', 'Sandglass Scarab'], [b(19), 'summon', 'Ridge Jackal'], [b(19.02), 'land', 'heavy'], [b(20), 'summon', 'Tablet Ibis']],
+        line: 'Five faces were carved. Four remember who they were. Answer me, rider: who was the fifth?',
+        note: 'The Sealer\'s Face opens and he is drawn out of it still couched like a carving. On the bar the stone head lifts and the sun disc lights behind it. He rides forward and lies on his card facing you, utterly still while he asks the riddle; only the tail and the sand move. Then he rises to his full height, lifts the tablet with the fifth face chiselled off into the sky, and calls four on four beats: a pointed paw for the Riddle Cub, sand flung up for the Sandglass Scarab, both paws slammed down for the Ridge Jackal, the tablet raised again for the Tablet Ibis.' }; },
+    select_pose: { name: 'Picked', len: 8, loop: true, q: 'bar',
+      tr: { 'lift.py': osc(.5, 2, 0), 'rider.crouch': { k: [[0, .08]], o: [[-.03, 8, 0, 2]] }, 'upper.ry': { k: [[0, .3]], o: [[.03, 1, 0]] },
+        'armL.rx': -1.1, 'armL.rz': -.15, 'armL.ry': -.3, 'armR.rz': -.15, 'armR.rx': -.1, 'head.ry': { k: [[0, .35]], o: [[.05, 1, .3]] }, 'head.rx': -.08,
+        'halo.s': osc(.06, 2, 0), 'halo.rz': osc(.15, 1, 0), 'tail.ry': osc(.32, 2, 0), 'tail.rx': { k: [[0, .2]], o: [[-.1, 2, .25]] } },
+      note: 'Standing to his full height, three-quarter to you, the tablet held at his chest with the blank fifth face turned out. The sun disc breathes and turns, the tail sweeps twice a bar.' },
+    summon_in: { name: 'Raises the tablet, sweeps it down', len: 2, q: 'beat',
+      tr: seq([[0, {}], [.25, { 'armL.rx': -1.75, 'armL.rz': -.1, 'head.rx': -.15, 'upper.rx': -.05, 'tail.rx': .3, 'halo.s': .2 }, 'x'],
+        [.5, { 'armL.rx': -1.1, 'armL.rz': .1, 'upper.rx': .2, 'rider.crouch': .35, 'head.rx': .12, 'tail.rx': -.2, 'halo.s': .35, 'fx.glow': 1.6 }, 'b'],
+        [.7, { 'armL.rx': -1.05, 'upper.rx': .15, 'rider.crouch': .3, 'fx.glow': .7 }, 's'], [1, {}, 's']]),
+      ev: [[.5, 'summon']], note: 'The tablet lifted in one slow arc, then swept down and forward like a stone being set: the summon steps out of the sand where it points.' },
+    victory: S => ({ name: 'The sun at noon', len: 8, q: 'bar',
+      tr: merge(seq([[0, {}], [.15, { 'rider.crouch': .5, 'upper.rx': .2 }, 's'],
+        [.35, { 'rider.crouch': -.15, 'upper.rx': -.1, 'armL.rx': -2.7, 'armR.rz': -2.3, 'head.rx': -.4, 'tail.rx': .6, 'halo.s': .7, 'lift.py': 2, 'fx.glow': 2 }, 'x'],
+        [.85, { 'armL.rx': -2.65, 'armR.rz': -2.25, 'head.rx': -.3, 'tail.rx': .5, 'halo.s': .6, 'lift.py': 2.5, 'fx.glow': 1.6 }, 's'], [1, {}, 'x']]),
+        { 'demo.ry': [[0, 0], [.38, 0], [.85, TAU, 'x'], [1, TAU]], 'tail.ry': fnk(t => .5 * Math.sin(t * TAU * 2)) }),
+      ev: [[.35, 'victory'], [.4, 'glyph']], note: 'He rises to his full height and lifts the tablet and the back paw to the sky, the head thrown back and the sun disc blazing: the ridge at noon. He turns one slow full circle like the sun going round, and settles.' }),
+    defeat: { name: 'Crumbles to his knees', len: 8, q: 'bar',
+      tr: seq([[0, {}], [.1, { 'upper.rx': -.25, 'head.rx': -.3, 'board.rx': .2, 'lift.px': -2, 'tail.ry': .6, 'fx.dim': .3 }, 'o'],
+        [.4, { 'rider.crouch': 1.15, 'upper.rx': .36, 'head.rx': .55, 'armL.rx': -.65, 'armR.rx': -.4, 'armR.rz': .1, 'tail.ry': 0, 'tail.rx': -.5, 'board.rx': -.05, 'lift.px': 0, 'lift.py': -4, 'halo.s': -.25, 'fx.dim': .6, 'fx.trail': -1 }, 'x'],
+        [.8, { 'head.rx': .62, 'lift.py': -7, 'board.rx': 0, 'fx.dim': .75 }, 's'],
+        [1, { 'rider.crouch': 1.15, 'upper.rx': .36, 'head.rx': .62, 'armL.rx': -.65, 'armR.rx': -.4, 'armR.rz': .1, 'tail.rx': -.5, 'lift.py': -7.5, 'halo.s': -.25, 'fx.dim': .8, 'fx.trail': -1 }, 's']]),
+      ev: [[.05, 'ko'], [.1, 'defeat']], note: 'Struck, the stone grinds down: he sinks to his knees on the sinking card, the tablet laid down before him, the head bowed and the sun disc shrinking. The tail falls still. He stays on the card.' },
+    meet_talk: { name: 'Speaks the riddle', len: 4, loop: true, q: 'bar',
+      tr: { 'lift.py': osc(.3, 1, 0), 'rider.crouch': .2, 'armL.rx': { k: [[0, -1.05]], o: [[.06, 1, 0]] }, 'armL.rz': -.1, 'armR.rx': -.15,
+        'head.rx': { k: [[0, -.05]], o: [[.06, 1, .1]] }, 'head.rz': osc(.04, 1, .4), 'halo.rz': osc(.12, 1, .25), 'halo.s': osc(.04, 1, 0), 'tail.ry': osc(.28, 1, 0) },
+      note: 'He barely moves to speak: one slow nod a bar, the tablet held before him, the sun disc turning behind the words and the tail keeping time.' },
+    hit_heavy: { name: 'Stone takes the blow', len: 1.5, q: 'now', add: true,
+      tr: seq([[0, {}], [.12, { 'upper.rx': -.14, 'head.rx': -.15, 'rider.crouch': .3, 'board.rx': .35, 'board.ry': .25, 'lift.px': -1, 'lift.py': -1.2, 'tail.ry': .9, 'tail.rx': .5, 'halo.s': -.1, 'fx.dim': .4 }, 'o'],
+        [.4, { 'upper.rx': .08, 'head.rx': .05, 'rider.crouch': .2, 'board.rx': -.15, 'board.ry': -.05, 'lift.px': -.3, 'lift.py': 0, 'tail.ry': -.55, 'tail.rx': .2, 'halo.s': 0, 'fx.dim': .15 }, 's'],
+        [.7, { 'board.rx': .04, 'tail.ry': .2, 'tail.rx': 0 }, 's'], [1, {}, 'e']]),
+      ev: [[.05, 'hit', 'heavy']], note: 'The card is knocked aside under him but the stone body hardly moves; only the tail lashes once each way and grains of sand shake loose.' },
+    land_heavy: { name: 'Land, heavy (the ridge drops)', len: 1.5, unit: 'beat', q: 'now',
+      tr: seq([[0, { 'demo.py': 10 }], [.12, { 'rider.crouch': 1.15, 'upper.rx': .35, 'armL.rx': -1.1, 'armR.rx': -1.1, 'head.rx': -.2, 'tail.rx': .7, 'board.rz': -.08, 'lift.py': -3.5, 'demo.py': 0, 'halo.s': .2, 'fx.glow': 1.2 }, 'i'],
+        [.45, { 'rider.crouch': 1.05, 'upper.rx': .3, 'tail.rx': -.2, 'board.rz': 0, 'lift.py': -2.6, 'halo.s': .1, 'fx.glow': .3 }, 's'],
+        [.8, { 'rider.crouch': .25, 'upper.rx': .05, 'armL.rx': -.3, 'armR.rx': -.3, 'head.rx': 0, 'tail.rx': 0, 'lift.py': .2, 'halo.s': 0 }, 'x'], [1, {}, 's']]),
+      ev: [[.12, 'land', 'heavy'], [.13, 'element']], note: 'He comes down like a block off the ridge: paws first, the tail whipping up, a long still hold in the crater of dust, then a slow grinding rise.' },
+    cruise: S => ({ name: 'Cruise (stately)', len: 2, loop: true, q: 'beat', mood: true,
+      tr: { 'lift.py': osc(.35, 1, 0), 'lift.rz': osc(.01, 1, .1), 'rider.crouch': .35, 'upper.rx': .1, 'armL.rx': -.75, 'armR.rx': -.7, 'head.rx': -.08,
+        'tail.rx': { k: [[0, .3]], o: [[-.05, 2, 0]] }, 'tail.ry': osc(.15, 1, 0), 'halo.rz': osc(.06, 1, .3), 'fx.trail': .5 },
+      note: 'He rides like a monument being carried: no pumping, the paws out in front, the tail streaming behind as a rudder.' }),
+    air: S => ({ name: 'In the air (the sun disc)', len: 2, loop: true, q: 'now',
+      tr: { 'rider.crouch': .35, 'rider.py': { k: [[0, 1.4]], o: [[.3, 1, .25]] }, 'board.py': .8, 'armL.rz': { k: [[0, 1.3]], o: [[.06, 1, 0]] }, 'armR.rz': { k: [[0, -1.3]], o: [[.06, 1, .5]] },
+        'head.rx': -.15, 'tail.ry': osc(.35, 1, 0), 'tail.rx': .3, 'halo.s': .25, 'board.rz': osc(.04, 1, .1), 'lift.py': osc(.3, 1, 0), 'demo.py': { k: [[0, 16]], o: [[1.5, 1, 0]] } },
+      note: 'In the air he spreads his arms like the rays of the disc behind him and steers with the tail.' }),
+    stun: { name: 'Stunned (the statue holds)', len: 4, loop: true, q: 'now',
+      tr: { 'board.rx': osc(.34, 4, 0), 'board.rz': osc(.18, 3, .2), 'board.ry': osc(.16, 2, .5), 'lift.py': { k: [[0, -1.2]], o: [[.8, 4, 0, 1]] }, 'rider.crouch': .6,
+        'upper.rx': osc(-.06, 4, .1), 'upper.rz': osc(.05, 2, .3), 'armL.rx': -.9, 'armR.rx': -.9, 'head.rx': osc(.05, 2, 0), 'tail.ry': osc(.7, 4, 0), 'tail.rx': osc(.3, 2, .2), 'halo.s': -.15, 'fx.dim': .3, 'fx.trail': -.4 },
+      note: 'The card bucks and wobbles under him, but the stone body barely sways: he couches lower and waits it out, the tail lashing.' }
+  }
+});
+})(typeof window !== 'undefined' ? window : globalThis);

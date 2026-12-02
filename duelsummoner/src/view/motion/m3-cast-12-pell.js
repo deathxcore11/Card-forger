@@ -1,0 +1,133 @@
+// ---------- Motion cast: Pell, the Pallid Mask (the King in Yellow's herald) (Open Desert, Earth). DESIGN ONLY. Parts: card trail legs torso scarf head halo armL armR.
+// The robe is her torso and hides her legs (a crouch barely shows, so she bows with upper and torso instead). armL (front) holds the fan of
+// five cards before her; armR (back) hangs with the Fifth Seal coin on its chain. scarf is the three yellow streamers off her back; halo the eclipse.
+// How she moves: a held breath. She glides, never pumps; between moves she is almost too still, then a card-sharp snap. The pale masked head
+// tilts as if she already knows the next card. She is most at ease when losing.
+(function (G) {
+'use strict';
+const M = G.DSMotion, { poses, merge, osc, TAU, PI } = M;
+const seq = list => { const tr = poses(list, { keep: true }), last = list[list.length - 1][1]; for (const c in tr) if (!(c in last)) tr[c][tr[c].length - 1][1] = 0; return tr; };
+const fnk = (f, n) => { n = n || 96; const k = []; for (let i = 0; i <= n; i++) k.push([i / n, f(i / n), 'l']); return k; };
+const bump = (t, a, b) => t <= a || t >= b ? 0 : Math.sin(PI * (t - a) / (b - a));
+const ramp = (t, a, b) => t <= a ? 0 : t >= b ? 1 : (t - a) / (b - a);
+const FAN = { 'armL.rx': -1.05, 'armL.rz': -.22, 'armL.ry': -.25 };          // the fan raised before the mask
+
+M.cast('pell', {
+  name: 'Pell', about: 'A held breath: she glides and never pumps, nearly still on the beat, then a card-sharp snap. The masked head tilts as if she already knows the next card.',
+  style: { w: .25, snap: .75, float: .9, flair: .8, bounce: .15, lean: .6, tuck: .3, arms: 'prop', spin: -1, el: 'Earth' },
+  clips: {
+    idle: S => ({ len: 4, loop: true, q: 'bar', mood: true, name: 'Idle on the card',
+      tr: { 'lift.py': osc(1.2, 1, 0), 'lift.rx': osc(.02, 1, .25), 'lift.rz': osc(.015, 1, .6), 'rider.crouch': { k: [[0, .05]], o: [[-.04, 4, 0, 2]] },
+        'upper.rz': osc(.025, 1, .5), 'torso.ry': osc(.05, 1, .2), 'head.rz': { k: [[0, .12]], o: [[.07, 1, .1]] }, 'head.ry': osc(.1, 1, .35), 'head.rx': osc(-.03, 2, .1, 2),
+        'armL.rx': { k: [[0, -.12]], o: [[.05, 2, 0]] }, 'armL.ry': osc(.06, 1, .3), 'armR.rz': osc(.06, 2, 0), 'armR.rx': osc(.05, 2, .25),
+        'halo.s': osc(.05, 1, 0), 'halo.rz': osc(.08, 1, .2), 'scarf.rz': osc(.12, 2, .2), 'scarf.ry': osc(.15, 1, 0) },
+      note: 'Almost too still. She floats on a long swell, the masked head tilted and slowly turning, the coin swinging a small circle on its chain, the streamers lifting behind and the black sun breathing.' }),
+    fidget_a: S => { const L = 8, b = n => n / L;
+      return { name: 'Fans five, turns one up', len: L, q: 'bar',
+        tr: merge(seq([[0, {}], [b(1), Object.assign({}, FAN, { 'head.rx': .15, 'upper.ry': .12, 'armR.rx': -.5, 'armR.rz': .1 }), 's'],
+          [b(1.5), { 'armL.ry': .3, 'armR.rx': -.85, 'armR.rz': .3 }, 'o'], [b(2), { 'armL.ry': -.35 }, 'o'], [b(2.5), { 'armL.ry': .3 }, 'o'], [b(3), { 'armL.ry': -.35 }, 'o'],
+          [b(3.5), { 'armL.ry': .25 }, 'o'], [b(4), { 'armL.ry': -.25, 'armR.rx': -.4, 'armR.rz': .05 }, 'o'],
+          [b(4.75), { 'armL.ry': -.1, 'head.rx': .1, 'head.rz': -.05 }, 's'],
+          [b(5), { 'armL.rx': -1.45, 'armL.rz': -.1, 'armL.ry': -.95, 'head.rx': -.05, 'head.rz': .38, 'upper.ry': .2, 'halo.s': .25, 'fx.glow': 1.2 }, 'b'],
+          [b(6.5), { 'armL.rx': -1.42, 'armL.ry': -.9, 'head.rz': .45, 'halo.s': .2, 'fx.glow': .8 }, 's'],
+          [b(7.25), { 'armL.rx': -.35, 'armL.ry': 0, 'armL.rz': -.05, 'head.rz': .15, 'head.rx': 0, 'upper.ry': 0, 'armR.rx': 0, 'armR.rz': 0, 'halo.s': 0, 'fx.glow': 0 }, 's'], [1, {}, 's']]),
+          { 'armR.ry': fnk(t => .25 * Math.sin(t * 16 * PI) * bump(t, b(1.25), b(4.25))), 'scarf.rz': fnk(t => .18 * Math.sin(t * 4 * PI)) }),
+        ev: [[b(5), 'glyph']], note: 'She raises the fan of five before the mask and shuffles it on the half beats, the coin hand helping. A held breath; then one card snaps face up toward you and the masked head tilts, smiling.' }; },
+    fidget_b: S => { const L = 8, b = n => n / L, grow = t => ramp(t, 0, b(4)) * (t < b(4.5) ? 1 : 0), fall = t => t < b(6.5) ? 0 : (1 - ramp(t, b(6.5), 1));
+      return { name: 'Swings the Seal coin', len: L, q: 'bar',
+        tr: merge(seq([[0, {}], [b(1), { 'head.rx': .2, 'head.ry': -.35, 'upper.ry': -.1 }, 's'], [b(4), { 'head.rx': .25, 'head.ry': -.4, 'head.rz': -.12 }, 's'],
+          [b(4.5), { 'armR.rx': -2.05, 'armR.rz': .45, 'head.rx': .12, 'head.ry': -.15, 'head.rz': -.2, 'upper.ry': -.22, 'halo.s': .15 }, 'b'],
+          [b(6), { 'armR.rx': -2.0, 'armR.rz': .42, 'head.rx': .2, 'head.ry': -.2, 'head.rz': .25, 'halo.s': .2, 'fx.glow': .9 }, 's'],
+          [b(6.5), { 'armR.rx': -.1, 'armR.rz': 0, 'head.rx': .15, 'head.ry': 0, 'head.rz': .15, 'upper.ry': 0, 'halo.s': 0, 'fx.glow': 0 }, 'i'],
+          [b(7.5), { 'head.rx': 0, 'head.rz': .05 }, 's'], [1, {}, 's']]),
+          { 'armR.rz': fnk(t => .5 * Math.sin(t * 8 * TAU / 2) * grow(t) + .3 * Math.sin(t * 8 * TAU / 2) * fall(t)),
+            'armR.ry': fnk(t => .35 * Math.cos(t * 8 * TAU / 2) * grow(t) * ramp(t, 0, b(1))) }),
+        ev: [[b(4.5), 'taunt'], [b(5), 'glyph']], note: 'The Seal coin swings a wider and wider circle on its chain, her mask following it; on the half beat she snatches it up before her face and studies it, head tilting. Then she lets it fall and swing itself still.' }; },
+    taunt: { name: 'Turns one face up', len: 2, q: 'beat',
+      tr: seq([[0, {}], [.22, { 'armL.rx': -1.55, 'armL.rz': .05, 'armL.ry': -.7, 'upper.ry': .25, 'upper.rx': -.06, 'head.rz': .35, 'head.ry': .2, 'lift.py': 1.2, 'halo.s': .2, 'fx.glow': 1 }, 'b'],
+        [.6, { 'armL.rx': -1.5, 'armL.ry': -.75, 'head.rz': .48, 'head.rx': .08, 'armR.rx': -.5, 'armR.rz': .2 }, 's'], [1, {}, 's']]),
+      ev: [[.22, 'taunt']], note: 'One card snapped face up and held out toward you, the mask tilting further and further. She is behind, and she is smiling.' },
+    signature: S => ({ name: 'The Missing Toll (signature)', len: 3, unit: 'sim', q: 'now', grp: 'Specials', wrap: true,
+      tr: merge(seq([[0, { 'rider.crouch': .3, 'upper.rx': .12 }], [.1, { 'rider.crouch': -.1, 'upper.rx': 0, 'rider.py': 3, 'board.rz': .4, 'armL.rz': 1.1, 'armR.rz': -1.1, 'demo.py': 10, 'scarf.rz': -.3 }, 'o'],
+        [.3, { 'rider.py': 7, 'board.py': 3, 'board.rz': 0, 'rider.crouch': -.2, 'armL.rz': 2.25, 'armR.rz': -2.25, 'armL.rx': .15, 'armR.rx': .15, 'head.rx': -.3, 'halo.s': .5, 'scarf.rz': -.7, 'demo.py': 26, 'fx.glow': 1.8, 'fx.trail': 2 }, 'o'],
+        [.67, { 'rider.py': 7.4, 'board.py': 3.2, 'head.rx': -.25, 'head.rz': .35, 'halo.s': .55, 'demo.py': 29, 'fx.glow': 2 }, 's'],
+        [.76, { 'rider.py': 4, 'board.py': 1.2, 'rider.crouch': .3, 'armL.rz': 1.2, 'armR.rz': -1.2, 'armL.rx': 0, 'armR.rx': 0, 'head.rx': .1, 'head.rz': .2, 'halo.s': .2, 'scarf.rz': -.2, 'demo.py': 16, 'fx.glow': 1 }, 'q'],
+        [.9, { 'rider.py': 0, 'board.py': 0, 'rider.crouch': .45, 'upper.rx': .15, 'armL.rz': .5, 'armR.rz': -.5, 'lift.py': -.8, 'demo.py': 0, 'fx.glow': .4 }, 'i'], [1, {}, 'e']]),
+        { 'board.rx': [[0, 0], [.33, 0], [.66, TAU, 'x'], [1, TAU]], 'board.ry': [[0, 0], [.33, 0], [.7, -PI, 's'], [1, -PI]] }),
+      ev: [[.1, 'pop'], [.12, 'trick', 'The Missing Toll'], [.33, 'glyph'], [.9, 'land', 'special']],
+      note: 'She rises with her arms opening like the rays of the black sun and simply stops in the air for the whole silent beat where the fifth toll should be. Under her the card turns a slow varial heelflip on its own; she drops back onto it feather soft.' }),
+    story_entrance: S => { const L = 20, b = n => n / L, R = 6;
+      const ang = t => { const u = ramp(t, b(7), b(11)); return TAU * (u - Math.sin(TAU * u) / TAU); };   // eases in and out of the circle
+      const flick = (n, s) => [b(n), Object.assign({}, FAN, { 'armL.rx': -1.25, 'armL.ry': s, 'head.rz': .1 + n * .02 }), 'o'];
+      return { name: 'Out of the Pallid Mask', len: L, q: 'bar', mouthOpen: 4,
+        tr: merge(seq([[0, { 'rider.crouch': .6, 'upper.rx': .45, 'head.rx': .4, 'armL.rx': -.4, 'armR.rx': -.2, 'fx.glow': 1 }], [b(4), { 'rider.crouch': .6, 'upper.rx': .42, 'head.rx': .38 }, 's'],
+          [b(6.5), { 'rider.crouch': -.2, 'upper.rx': -.05, 'head.rx': -.12, 'head.rz': .15, 'armL.rx': -.1, 'armR.rx': 0, 'halo.s': .4, 'fx.glow': 1.5 }, 'q'],
+          [b(7), { 'upper.rx': 0, 'head.rx': 0, 'halo.s': .2, 'fx.glow': .6, 'armL.rz': .5, 'armR.rz': -.5 }, 's'], [b(10.5), { 'head.rz': .2, 'armL.rz': .6, 'armR.rz': -.6, 'upper.rz': -.06 }, 's'],
+          [b(11.5), Object.assign({}, FAN, { 'head.rz': .1, 'armR.rz': 0, 'upper.rz': 0, 'halo.s': 0, 'fx.glow': 0 }), 's'],
+          flick(12, .35), flick(13, -.3), flick(14, .35), flick(15, -.3),
+          [b(15.75), Object.assign({}, FAN, { 'armL.rx': -1.2, 'armL.ry': 0, 'head.rz': .05, 'head.rx': .1 }), 's'],
+          [b(16), { 'armL.rx': -1.55, 'armL.ry': -.95, 'armL.rz': -.05, 'head.rz': .45, 'head.rx': -.05, 'upper.ry': .15, 'halo.s': .5, 'fx.glow': 1.6 }, 'b'],
+          [b(17), { 'armL.rx': -1.5, 'armL.ry': -.9, 'head.rz': .5, 'halo.s': .45, 'fx.glow': 1.2, 'armR.rx': .35, 'armR.rz': 0 }, 's'],
+          [b(17.6), { 'armR.rx': .5, 'armL.rx': -.8, 'armL.ry': -.3 }, 's'],
+          [b(18), { 'armR.rx': -1.9, 'armR.rz': -.35, 'head.rx': -.25, 'head.rz': .2, 'upper.ry': -.15, 'armL.rx': -.5, 'armL.ry': 0, 'halo.s': .3, 'fx.glow': 1.8 }, 'b'],
+          [b(19), { 'armR.rx': -.5, 'armR.rz': -.1, 'head.rx': 0, 'head.rz': .15, 'upper.ry': 0, 'armL.rx': -.2, 'halo.s': 0, 'fx.glow': .2 }, 's'], [1, {}, 's']]),
+          { 'demo.px': fnk(t => -R * Math.sin(ang(t))), 'demo.pz': fnk(t => R * (1 - Math.cos(ang(t)))), 'demo.ry': fnk(t => ang(t)),
+            'scarf.rz': fnk(t => .2 * Math.sin(t * L * PI / 2)), 'lift.py': fnk(t => 1.2 * Math.sin(t * L * PI / 2) * ramp(t, b(5), b(7))) }),
+        ev: [[0, 'mouth_rise'], [b(3), 'mouth_part'], [b(4), 'mouth_open'], [b(5), 'mouth_out'], [b(8), 'mouth_close'], [b(12), 'trick', 'one'], [b(13), 'trick', 'two'], [b(14), 'trick', 'three'], [b(15), 'trick', 'four'],
+          [b(16), 'glyph'], [b(18), 'summon', 'Coin Crab']],
+        line: 'You\'re ahead. Good. I play better from behind.',
+        note: 'The Pallid Mask opens and she rises out of it like smoke, unfolding tall while the black sun swells behind her. She glides one slow circle riding backwards, arms open, then stops, raises the fan of five and turns the cards on the beat: one, two, three, four. The fifth she turns face up with a tilt of the mask. Then she flicks the Seal coin into the air and the Coin Crab lands where it falls.' }; },
+    select_pose: { name: 'Picked', len: 8, loop: true, q: 'bar',
+      tr: { 'lift.py': osc(1.2, 2, 0), 'rider.crouch': { k: [[0, .05]], o: [[-.03, 8, 0, 2]] }, 'upper.ry': { k: [[0, .3]], o: [[.05, 1, 0]] },
+        'armL.rx': { k: [[0, -1.1]], o: [[.05, 2, 0]] }, 'armL.rz': -.18, 'armL.ry': { k: [[0, -.35]], o: [[.08, 2, .2]] },
+        'head.ry': { k: [[0, .4]], o: [[.08, 1, .2]] }, 'head.rz': { k: [[0, .22]], o: [[.06, 1, .5]] }, 'head.rx': .05,
+        'armR.rz': osc(.09, 4, 0), 'armR.rx': osc(.06, 4, .25), 'halo.s': osc(.06, 2, 0), 'halo.rz': osc(.1, 1, 0), 'scarf.rz': osc(.15, 2, .2), 'scarf.ry': osc(.15, 1, 0) },
+      note: 'Three-quarter to you, the fan raised to hide the lower half of the mask, the head tilted. The coin swings on the beat, the black sun breathes behind her.' },
+    summon_in: { name: 'Flicks a card from the fan', len: 2, q: 'beat',
+      tr: seq([[0, {}], [.22, Object.assign({}, FAN, { 'armR.rx': -1.1, 'armR.rz': .35, 'head.rx': .15, 'upper.ry': .12 }), 's'],
+        [.45, { 'armR.rx': -1.6, 'armR.rz': -.95, 'armL.rx': -.7, 'armL.ry': 0, 'upper.ry': -.28, 'head.rx': 0, 'head.rz': .22, 'head.ry': -.2, 'halo.s': .25, 'fx.glow': 1.5 }, 'b'],
+        [.65, { 'armR.rx': -1.45, 'armR.rz': -.85, 'upper.ry': -.22, 'fx.glow': .6 }, 's'], [1, {}, 's']]),
+      ev: [[.45, 'summon']], note: 'The back hand plucks one card from the fan and flicks it out flat with a snap of the wrist: the summon lands where it spins down.' },
+    victory: S => ({ name: 'The eclipse, then a curtain bow', len: 8, q: 'bar',
+      tr: merge(seq([[0, {}], [.12, { 'rider.crouch': .3, 'upper.rx': .15 }, 's'],
+        [.28, { 'rider.crouch': -.2, 'upper.rx': -.1, 'armL.rz': 2.1, 'armR.rz': -2.1, 'head.rx': -.3, 'head.rz': .2, 'lift.py': 4, 'halo.s': .5, 'scarf.rz': -.5, 'fx.glow': 1.8 }, 'q'],
+        [.68, { 'armL.rz': 2.2, 'armR.rz': -2.2, 'head.rz': .35, 'lift.py': 4.5, 'halo.s': .55, 'fx.glow': 1.5 }, 's'],
+        [.84, { 'rider.crouch': .2, 'upper.rx': .4, 'torso.rx': .15, 'armL.rz': .2, 'armL.rx': -.9, 'armR.rz': -1.3, 'armR.rx': .3, 'head.rx': .35, 'head.rz': .1, 'lift.py': 1, 'halo.s': .2, 'scarf.rz': .2, 'fx.glow': .6 }, 's'],
+        [.92, { 'upper.rx': .36, 'head.rz': .3 }, 's'], [1, {}, 's']]),
+        { 'demo.ry': [[0, 0], [.28, 0], [.68, -TAU, 'x'], [1, -TAU]] }),
+      ev: [[.28, 'victory'], [.5, 'glyph']], note: 'She rises with her arms spread into the shape of the black sun and turns one slow circle in the air, then folds into a deep theatrical bow, fan to her chest, and tilts the mask up at you from the bottom of it.' }),
+    defeat: { name: 'Kneels, still smiling', len: 8, q: 'bar',
+      tr: seq([[0, {}], [.1, { 'upper.rx': -.35, 'head.rx': -.4, 'head.rz': -.2, 'board.rx': .22, 'lift.px': -2, 'armL.rz': .6, 'armR.rz': -.6, 'scarf.rz': -.4, 'fx.dim': .3 }, 'o'],
+        [.35, { 'rider.crouch': 1.1, 'upper.rx': .38, 'torso.rx': .12, 'head.rx': .45, 'head.rz': 0, 'armL.rx': -.35, 'armL.rz': -.05, 'armR.rx': -.15, 'armR.rz': 0, 'board.rx': -.06, 'lift.px': 0, 'lift.py': -4, 'scarf.rz': .3, 'halo.s': -.2, 'fx.dim': .6, 'fx.trail': -1 }, 's'],
+        [.7, { 'head.rx': .2, 'head.rz': .42, 'lift.py': -6.5, 'board.rx': 0, 'fx.dim': .72 }, 's'],
+        [1, { 'rider.crouch': 1.1, 'upper.rx': .38, 'torso.rx': .12, 'head.rx': .2, 'head.rz': .45, 'armL.rx': -.35, 'armL.rz': -.05, 'armR.rx': -.15, 'scarf.rz': .3, 'halo.s': -.2, 'lift.py': -7.5, 'fx.dim': .8, 'fx.trail': -1 }, 's']]),
+      ev: [[.05, 'ko'], [.1, 'defeat']], note: 'Struck, she folds down onto the sinking card like a dropped robe, fan lowered, the black sun shrinking. Then the mask lifts a little and tilts: behind is where she likes to be.' },
+    meet_talk: { name: 'Talking at the ring', len: 4, loop: true, q: 'bar',
+      tr: { 'lift.py': osc(1, 1, 0), 'rider.crouch': .05, 'armL.rx': { k: [[0, -.75]], o: [[.1, 2, 0]] }, 'armL.ry': osc(.15, 4, 0), 'armL.rz': -.1,
+        'head.rz': { k: [[0, .15]], o: [[.1, 1, 0]] }, 'head.rx': osc(.05, 2, .1), 'head.ry': osc(.1, 1, .3), 'armR.rz': osc(.07, 2, .25), 'armR.rx': osc(.04, 2, .5),
+        'halo.s': osc(.04, 1, .5), 'scarf.rz': osc(.12, 2, 0) },
+      note: 'She speaks behind the fan, which flutters on every beat; the mask tilts one way and then the other, never quite level.' },
+    hit_heavy: { name: 'Folds like cloth', len: 1.5, q: 'now', add: true,
+      tr: seq([[0, {}], [.12, { 'upper.rx': -.55, 'upper.rz': .25, 'head.rx': -.5, 'head.rz': -.3, 'armL.rz': 1.1, 'armR.rz': -1.4, 'scarf.rz': -.6, 'board.rx': .25, 'lift.px': -2, 'halo.s': -.15, 'fx.dim': .5 }, 'o'],
+        [.4, { 'upper.rx': .22, 'upper.rz': -.1, 'head.rx': .1, 'head.rz': .25, 'armL.rz': .2, 'armR.rz': -.3, 'scarf.rz': .3, 'board.rx': -.1, 'lift.px': -.6, 'halo.s': 0, 'fx.dim': .2 }, 'o'],
+        [.7, { 'upper.rx': 0, 'upper.rz': 0, 'head.rz': .18, 'scarf.rz': 0, 'board.rx': 0, 'lift.px': 0 }, 's'], [1, {}, 'e']]),
+      ev: [[.05, 'hit', 'heavy']], note: 'The blow bends her back like a robe on a line, everything streaming, then she whips upright and the mask settles tilted, amused.' },
+    cruise: S => ({ name: 'Cruise (glides)', len: 2, loop: true, q: 'beat', mood: true,
+      tr: { 'lift.py': osc(1.1, 1, 0), 'lift.rz': osc(.02, 1, .1), 'rider.crouch': .05, 'upper.rx': .08, 'torso.rx': .06, 'head.rz': { k: [[0, .1]], o: [[.05, 1, .3]] }, 'head.rx': -.05,
+        'armL.rx': -.35, 'armL.rz': { k: [[0, .3]], o: [[.05, 1, 0]] }, 'armR.rz': { k: [[0, -.35]], o: [[.08, 2, .25]] }, 'scarf.rz': { k: [[0, -.35]], o: [[.12, 2, .2]] }, 'halo.s': osc(.04, 1, 0), 'fx.trail': .6 },
+      note: 'She never pumps: the card glides and she rides it like a figure on a float, robe and streamers pouring back, the coin swinging on the beat.' }),
+    air: S => ({ name: 'In the air (floats)', len: 2, loop: true, q: 'now',
+      tr: { 'rider.crouch': -.1, 'rider.py': { k: [[0, 1.8]], o: [[.6, 1, .25]] }, 'board.py': { k: [[0, 1]] }, 'armL.rz': { k: [[0, 1.4]], o: [[.1, 1, 0]] }, 'armR.rz': { k: [[0, -1.4]], o: [[.1, 1, .5]] },
+        'head.rz': { k: [[0, .2]], o: [[.08, 1, .2]] }, 'head.rx': -.15, 'board.rz': osc(.05, 1, .1), 'lift.py': osc(.6, 1, 0), 'scarf.rz': { k: [[0, -.5]], o: [[.1, 2, 0]] }, 'halo.s': .2, 'fx.glow': .5, 'demo.py': { k: [[0, 20]], o: [[2.5, 1, 0]] } },
+      note: 'Hanging as if the air were hers: arms open, the mask tilted, the streamers rising, the black sun swollen behind.' }),
+    land: { name: 'Land (feather soft)', len: 1, unit: 'beat', q: 'now',
+      tr: seq([[0, { 'demo.py': 3 }], [.2, { 'rider.crouch': .35, 'upper.rx': .12, 'head.rx': .1, 'armL.rz': .5, 'armR.rz': -.5, 'scarf.rz': .35, 'lift.py': -.5, 'demo.py': 0 }, 'q'], [.55, { 'rider.crouch': 0, 'upper.rx': 0, 'head.rz': .15, 'scarf.rz': -.15, 'lift.py': .2 }, 's'], [1, {}, 's']]),
+      ev: [[.2, 'land', 'light']], note: 'She settles onto the card like cloth landing, and the streamers fall a moment after her.' },
+    stun: { name: 'Stunned (the mask keeps tilting)', len: 4, loop: true, q: 'now',
+      tr: { 'board.rx': osc(.3, 4, 0), 'board.rz': osc(.16, 3, .2), 'board.ry': osc(.14, 2, .5), 'lift.py': { k: [[0, -.8]], o: [[.8, 4, 0, 1]] }, 'rider.crouch': .3,
+        'upper.rx': osc(-.2, 4, .1), 'upper.rz': osc(.2, 2, .3), 'armL.rz': { k: [[0, 1]], o: [[.4, 4, 0]] }, 'armR.rz': { k: [[0, -1]], o: [[.4, 4, .3]] },
+        'head.rz': osc(.45, 1, 0), 'head.rx': osc(.1, 2, .2), 'scarf.rz': osc(.4, 4, .1), 'halo.s': -.1, 'fx.dim': .3, 'fx.trail': -.4 },
+      note: 'The card wobbles under her and she sways on it like a hanging robe, while the mask slowly tilts all the way one way, then all the way the other. She does not seem to mind.' }
+  }
+});
+})(typeof window !== 'undefined' ? window : globalThis);
