@@ -1,17 +1,20 @@
 // The sky arena as it is drawn (sim/sky.js): the Fifth Seat's floor and its ring of half pipes from the place's own exact view heights and paint, what
 // stands on it and hangs under it (the pillars, the altar, the upside-down stepped pyramid, the four used seats) from the skate places' mesh, the
 // disc's stone rim, the omega over the altar and the gold ring that floats high over the middle.
+// The look pieces are the hand-made sky arena kit (assets/models/maps, group sky-arena: the underside slab and its hanging pyramid, the pillars, the omega altar,
+// the rim of posts, the arrival pad, chains and broken blocks, the floating tomb); a piece whose file did not load keeps its code-drawn stand-in below.
 // The sim lays the arena at its own height; the land is drawn LAND_DROP lower while the arena is up, so the whole map lies far below and is never reached.
 import { Builder } from './mapMesh.js';
 import { buildPlaceMesh, placePaint, PAL } from './placeView.js';
 import { evalLocal, MODE_VIEW } from '../gen/world/places.js';
-import { SKY_R, SKY_FLOOR, SKY_DAIS, SKY_COPE, SKY_FLOOR_R } from '../data/parks/desert-sky.js';
+import { SKY_R, SKY_FLOOR, SKY_DAIS, SKY_COPE, SKY_FLOOR_R, SKY_PILLARS, SKY_CARD } from '../data/parks/desert-sky.js';
+import { BLOCKS, blockGroup, blockMats, animateBlocks, loadMapModels } from './models.js';
 const T = window.THREE;
 export const LAND_DROP = 400;
 const STONE = [0xb59a74, 0xa58a66, 0x9a7f5c, 0x8c7352];
 const dim2 = c => ((((c >> 16) & 255) * 0.72) << 16) | ((((c >> 8) & 255) * 0.72) << 8) | ((c & 255) * 0.72 | 0);
 export function buildSkyArena(S) {
-  const P = S.P, B = new Builder(), st = 0.5, R = SKY_R, V = -50;
+  const P = S.P, B = new Builder(), st = 0.5, R = SKY_R, V = -50, has = id => !!BLOCKS[id];
   const at = (x, z) => { const h = S.fn(x, z); if (h <= V) return null; const o = evalLocal(P, x - P.x, z - P.z, MODE_VIEW); const c = placePaint(P, x, z, o); return { y: P.hc + o.h, c: c || PAL.desert.pave[0] }; };
   // the floor, in 0.5 m cells out to RIN: a cell is drawn where all four corners are arena (a fallen section leaves sky)
   const RIN = SKY_FLOOR_R - 3.5, n = Math.round(2 * R / st), row = []; for (let j = 0; j <= n; j++) { const r = []; for (let i = 0; i <= n; i++) r.push(at(P.x - R + i * st, P.z - R + j * st)); row.push(r); }
@@ -32,19 +35,20 @@ export function buildSkyArena(S) {
     if (!at(P.x + mx * Math.min(r0, 50), P.z + mz * Math.min(r0, 50))) continue;
     const A = [P.x + Math.cos(t0) * r0, y0, P.z + Math.sin(t0) * r0], Bp = [P.x + Math.cos(t1) * r0, y0, P.z + Math.sin(t1) * r0], C = [P.x + Math.cos(t1) * r1, y1, P.z + Math.sin(t1) * r1], D = [P.x + Math.cos(t0) * r1, y1, P.z + Math.sin(t0) * r1];
     B.quad(A, Bp, C, D, [mx, -0.4, mz], STONE[(q + k) % STONE.length]); } };
-  const top = P.hc - 0.05, base = P.hc + SKY_FLOOR - 0.4; ring(R, R, top, top - 2.2, 0); ring(R, R - 1.2, top - 2.2, top - 2.6, 1); ring(R - 1.2, R - 1.2, top - 2.6, base, 2); ring(R - 1.2, 2, base, base, 3);
+  // (with the underside model the last course stops at the floor's height, where the model's slab and its gold lip take over, and no flat underside is drawn)
+  const top = P.hc - 0.05, base = has('ds-a-underside') ? P.hc + SKY_FLOOR - 0.05 : P.hc + SKY_FLOOR - 0.4; ring(R, R, top, top - 2.2, 0); ring(R, R - 1.2, top - 2.2, top - 2.6, 1); ring(R - 1.2, R - 1.2, top - 2.6, base, 2); ring(R - 1.2, has('ds-a-underside') ? R - 3.5 : 2, base, base, 3);       // with the model, only a band under the last course (no sliver of sky between it and the slab's stepped edge)
   // the upside-down stepped pyramid the disc sits on (the owner's brief, the sketch's side cut): six square courses hanging under the rim, each 9 m deep and
   // stepped in, a glowing seam under each, down to a point far under the floor; a few broken blocks hang loose round it
-  { const HALF = (R - 1.2) * 0.72, CO = 6, DEEP = 9, SEAM = 0xffa04a, cx = P.x, cz = P.z, sq = (h, y0, y1, h1, col) => { const c4 = [[-1, -1], [1, -1], [1, 1], [-1, 1]]; for (let e = 0; e < 4; e++) { const [a0, b0] = c4[e], [a1, b1] = c4[(e + 1) % 4], nx = (a0 + a1) / 2, nz = (b0 + b1) / 2;
+  if (!has('ds-a-underside')) { const HALF = (R - 1.2) * 0.72, CO = 6, DEEP = 9, SEAM = 0xffa04a, cx = P.x, cz = P.z, sq = (h, y0, y1, h1, col) => { const c4 = [[-1, -1], [1, -1], [1, 1], [-1, 1]]; for (let e = 0; e < 4; e++) { const [a0, b0] = c4[e], [a1, b1] = c4[(e + 1) % 4], nx = (a0 + a1) / 2, nz = (b0 + b1) / 2;
       B.quad([cx + a0 * h, y0, cz + b0 * h], [cx + a1 * h, y0, cz + b1 * h], [cx + a1 * h1, y1, cz + b1 * h1], [cx + a0 * h1, y1, cz + b0 * h1], [nx, -0.35, nz], col); } };
     let y = base, h = HALF; for (let k = 0; k < CO; k++) { const h1 = HALF * (1 - (k + 1) / CO) + 1.5, col = STONE[k % STONE.length]; sq(h, y, y - DEEP + 0.6, h - (h - h1) * 0.35, col); const hm = h - (h - h1) * 0.35;
       sq(hm, y - DEEP + 0.6, y - DEEP + 0.6, h1, dim2(col)); sq(h1 + 0.02, y - DEEP + 0.6, y - DEEP, h1 + 0.02, SEAM); y -= DEEP; h = h1; }
     sq(h, y, y - 5, 0.2, STONE[2]);
     const box = (x, yy, z, s2, col) => { for (const [nx, nz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const tx = -nz, tz = nx; B.quad([x + nx * s2 - tx * s2, yy - s2, z + nz * s2 - tz * s2], [x + nx * s2 + tx * s2, yy - s2, z + nz * s2 + tz * s2], [x + nx * s2 + tx * s2, yy + s2, z + nz * s2 + tz * s2], [x + nx * s2 - tx * s2, yy + s2, z + nz * s2 - tz * s2], [nx, 0, nz], col); }
       B.quad([x - s2, yy + s2, z - s2], [x + s2, yy + s2, z - s2], [x + s2, yy + s2, z + s2], [x - s2, yy + s2, z + s2], [0, 1, 0], col); B.quad([x - s2, yy - s2, z - s2], [x + s2, yy - s2, z - s2], [x + s2, yy - s2, z + s2], [x - s2, yy - s2, z + s2], [0, -1, 0], dim2(col)); };
-    for (let k = 0; k < 10; k++) { const t = k * 2.39996 + 0.4, rr = 40 + (k * 7) % 22, yy = base - 10 - (k * 13) % 34; box(cx + Math.cos(t) * rr, yy, cz + Math.sin(t) * rr, 1.2 + (k % 3) * 0.7, STONE[k % STONE.length]); } }
+    if (!has('ds-a-chunk')) for (let k = 0; k < 10; k++) { const t = k * 2.39996 + 0.4, rr = 40 + (k * 7) % 22, yy = base - 10 - (k * 13) % 34; box(cx + Math.cos(t) * rr, yy, cz + Math.sin(t) * rr, 1.2 + (k % 3) * 0.7, STONE[k % STONE.length]); } }
   // the omega over the altar: a gold horseshoe on its two feet, standing square to the way the card comes in, seen from both sides
-  { const GOLD = 0xf2c25a, cx = P.x, cz = P.z, y0 = P.hc + SKY_FLOOR + SKY_DAIS.H + 2.3, Ro = 1.9, Ri = 1.35, oy = y0 + 2.2, N = 22, a0 = -0.95, a1 = Math.PI + 0.95;
+  if (!has('ds-a-altar')) { const GOLD = 0xf2c25a, cx = P.x, cz = P.z, y0 = P.hc + SKY_FLOOR + SKY_DAIS.H + 2.3, Ro = 1.9, Ri = 1.35, oy = y0 + 2.2, N = 22, a0 = -0.95, a1 = Math.PI + 0.95;
     const pt = (a, r, dz) => [cx + Math.cos(a) * r, oy + Math.sin(a) * r, cz + dz];
     for (const dz of [-0.18, 0.18]) for (let q = 0; q < N; q++) { const t0 = a0 + (a1 - a0) * q / N, t1 = a0 + (a1 - a0) * (q + 1) / N; B.quad(pt(t0, Ri, dz), pt(t1, Ri, dz), pt(t1, Ro, dz), pt(t0, Ro, dz), [0, 0, dz], GOLD); }
     for (let q = 0; q < N; q++) { const t0 = a0 + (a1 - a0) * q / N, t1 = a0 + (a1 - a0) * (q + 1) / N; for (const r of [Ri, Ro]) B.quad(pt(t0, r, -0.18), pt(t1, r, -0.18), pt(t1, r, 0.18), pt(t0, r, 0.18), [Math.cos((t0 + t1) / 2) * (r === Ro ? 1 : -1), Math.sin((t0 + t1) / 2) * (r === Ro ? 1 : -1), 0], GOLD); }
@@ -55,6 +59,98 @@ export function buildSkyArena(S) {
     for (let q = 0; q < N; q++) for (let m = 0; m < M; m++) { const t0 = q / N * 6.2831853, t1 = (q + 1) / N * 6.2831853, s0 = m / M * 6.2831853, s1 = (m + 1) / M * 6.2831853;
       const V3 = (t, sg) => { const rr = RR + Math.cos(sg) * th; return [P.x + Math.cos(t) * rr, yR + Math.sin(sg) * th, P.z + Math.sin(t) * rr]; }, sm = (s0 + s1) / 2, tm = (t0 + t1) / 2;
       B.quad(V3(t0, s0), V3(t1, s0), V3(t1, s1), V3(t0, s1), [Math.cos(tm) * Math.cos(sm), Math.sin(sm), Math.sin(tm) * Math.cos(sm)], GOLD); } }
-  buildPlaceMesh(P, B);
-  const g = new T.Group(); g.add(B.mesh(false, undefined)); g.userData.fallen = S.fallen ? S.fallen.size : 0; return g;
+  // the place's own kit pieces, less the ones the sky kit stands in for (the fluted pillars, the altar stone)
+  const swap = { 'pp2-pillar-fluted': 'ds-a-pillar', 'pp2-altar-stone': 'ds-a-altar' };
+  buildPlaceMesh(P.mesh.some(m => m && m.k === 'kit' && swap[m.id] && has(swap[m.id])) ? Object.assign({}, P, { mesh: P.mesh.filter(m => !(m && m.k === 'kit' && swap[m.id] && has(swap[m.id]))) }) : P, B);
+  const g = new T.Group(); g.add(B.mesh(false, undefined)); g.userData.fallen = S.fallen ? S.fallen.size : 0;
+  dressSky(S, g); return g;
+}
+
+// ---- the sky arena kit (models thread, 2 Dec: desert-sky-arena-tomb). Each piece is a block model with its parts, moved by its own baked hints every frame
+// (g.userData.tick), with a little slow motion of its own on top (the chains swing, the loose blocks drift, the tomb bobs and glows). Only the look: the
+// ridden floor, pipe, dais, altar stone and pillars stay the sim's (data/parks/desert-sky.js), and each model is sized so the solid the sim rides round stands
+// inside it (the pillar's 2.4 m box and 9.4 m height, the altar's 3.2 x 2.2 m stone 2 m over the dais).
+export const SKY_MODELS = ['ds-a-underside', 'ds-a-chain', 'ds-a-chunk', 'ds-a-pillar', 'ds-a-altar', 'ds-a-rim', 'ds-a-arrival', 'pp-floating-tomb'];
+let asked = false;
+// fetched with the desert's kits at boot (main.js); this is the late fetch for a run whose kits were not, a missing file is skipped and its stand-in stays
+export const skyModelsWanted = () => { const want = SKY_MODELS.filter(id => !BLOCKS[id]); if (!want.length || asked) return null; asked = true; return loadMapModels(want); };
+export const skyModelsKey = () => SKY_MODELS.map(id => (BLOCKS[id] ? 1 : 0)).join('');
+// the kit's own pair of materials: its glow is one clone whose brightness breathes (the underside's seams and the rim's lamps are rings 100 m across, so
+// they pulse in light, never in size). Where the rim has fallen away (sim/sky.js octant) the kit is cut away with it: fragments over those eighths, more
+// than 8 m from the middle, are dropped.
+const OCT_GLSL = 'int skyOct(float u, float v) { float au = abs(u), av = abs(v); int h = au >= av ? 0 : 1; if (u >= 0.0 && v >= 0.0) return h; if (u < 0.0 && v >= 0.0) return 3 - h; if (u < 0.0) return 4 + h; return 7 - h; }\n';
+function kitMats(S) {
+  const B = blockMats(), fall = []; for (let k = 0; k < 8; k++) fall.push(S.fallen && S.fallen.has(k) ? 1 : 0); const cut = fall.some(f => f);
+  const mk = base => { const m = base.clone(); if (!cut) return m;
+    m.onBeforeCompile = sh => { sh.uniforms.uSkyC = { value: new T.Vector2(S.cx, S.cz) }; sh.uniforms.uSkyFall = { value: fall };
+      sh.vertexShader = 'varying vec3 vSkyW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvSkyW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = 'varying vec3 vSkyW; uniform vec2 uSkyC; uniform float uSkyFall[8];\n' + OCT_GLSL + sh.fragmentShader.replace('void main() {', 'void main() {\n{ float u = vSkyW.x - uSkyC.x, v = vSkyW.z - uSkyC.y; if (u * u + v * v > 64.0) { int o = skyOct(u, v); for (int k = 0; k < 8; k++) if (k == o && uSkyFall[k] > 0.5) discard; } }'); };
+    m.customProgramCacheKey = () => 'skycut' + fall.join(''); return m; };
+  return { solid: cut ? mk(B.solid) : B.solid, glow: mk(B.glow), free: { solid: B.solid, glow: mk(B.glow) } };       // free: the pieces off the disc (chains, blocks, tomb), never cut
+}
+// a soft round glow for the tomb: one see-through gold sprite (an added one vanished against the bright sky), its texture drawn once
+let haloTex = null;
+function halo(col, size) {
+  if (!haloTex) { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.45, 'rgba(255,255,255,0.5)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); haloTex = new T.CanvasTexture(c); }
+  const s = new T.Sprite(new T.SpriteMaterial({ map: haloTex, color: col, transparent: true, depthWrite: false, opacity: 0.7 })); s.scale.set(size, size, 1); s.userData.ownMat = true; return s;
+}
+const ease = u => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
+const clockS = () => (typeof performance !== 'undefined' ? performance.now() / 1000 : 0);
+// the altar's two lid slabs slide out sideways (k 0 shut .. 1 open), eased over sec seconds. No boss-rise moment exists to call it (sim/sky.js stands the
+// Arbiter on the floor); the view opens them when the Last Hand wakes (the gate in the middle opens, S.state 'waves') and the hook is here for a rise:
+// skyAltarSlabs(skyMesh, k, sec), or skyMesh.userData.slabs(k, sec).
+export function skyAltarSlabs(g, k, sec) { const A = g && g.userData.altar; if (!A) return false; k = Math.max(0, Math.min(1, k)); A.from = A.now; A.to = k; A.t0 = clockS(); A.dur = sec === undefined ? 1.6 : Math.max(0, sec); return true; }
+function slabsTick(A) { const u = A.dur > 0 ? (clockS() - A.t0) / A.dur : 1, k = A.from + (A.to - A.from) * ease(u); if (k === A.now && u > 1) return; A.now = k;
+  for (const [n, s] of [['slabL', -1], ['slabR', 1]]) { const q = A.p[n]; if (q) q.position.x = q.userData.rest.pos.x + s * 2.6 * k; } }
+function dressSky(S, g) {
+  const P = S.P, yF = P.hc + SKY_FLOOR, yD = P.hc, list = [], drift = [], MT = kitMats(S);
+  const W = (u, v) => [P.x + u * P.c - v * P.s, P.z + u * P.s + v * P.c];
+  // a model at (u, v) in the place's frame, its foot at y, its +x along (du, dv); sc a number or [x, y, z]
+  const put = (id, u, v, y, du, dv, sc, mats, ph) => { const M = BLOCKS[id]; if (!M) return null; const bg = blockGroup(M, 0, mats || MT), r = bg.root, [x, z] = W(u, v), [ax, az] = [du * P.c - dv * P.s, du * P.s + dv * P.c];
+    r.position.set(x, y, z); r.rotation.y = Math.atan2(-az, ax); if (Array.isArray(sc)) r.scale.set(sc[0], sc[1], sc[2]); else if (sc) r.scale.setScalar(sc);
+    r.traverse(o => { if (o.isMesh) o.userData.keepGeo = true; }); g.add(r); list.push({ id, bg, ph: ph || 0 }); return bg; };
+  // the underside: the slab the floor lies on (its top a hair under the floor), widened to the stone rim's inner course, the upside-down stepped pyramid hanging from it
+  const KU = (SKY_R - 1.2) / 60.5; put('ds-a-underside', 0, 0, yF - 1.03, 1, 0, [KU, 1, KU]);
+  // the rim: 32 gold-capped posts and their low kerb on the deck, just outside the coping (opened a hair so no post foot stands over the lip)
+  put('ds-a-rim', 0, 0, yD, 1, 0, 1.01);
+  // the pillars, in their four pairs, each turned so its rail bracket faces its partner; 1.175 times its size, so the sim's 2.4 m square, 9.4 m solid stands inside it
+  SKY_PILLARS.forEach(([u, v], i) => { const [bu, bv] = SKY_PILLARS[i ^ 1]; put('ds-a-pillar', u, v, yF, bu - u, bv - v, 1.175, null, i * 0.7); });
+  // the omega altar on the dais: the stone (5.75 m square in the file) brought to the sim's 3.2 x 2.2 m stone, 2 m tall; its omega kept round (lifted out to a holder
+  // of its own, since a spinning part under an uneven scale would warp) and hung high enough that a rider stood on the stone passes under it
+  { const sy = 2 / 2.75, A = put('ds-a-altar', 0, 0, yF + SKY_DAIS.H, 1, 0, [3.4 / 5.75, sy, 2.4 / 5.75]);
+    if (A) { const om = A.p.omega; if (om) { const hold = new T.Group(), k = 0.62; hold.position.copy(A.root.position); hold.position.y += 4.7 + 2 * k; hold.scale.setScalar(k); hold.rotation.y = A.root.rotation.y; om.parent.remove(om); om.position.set(0, 0, 0); om.userData.rest.pos.set(0, 0, 0); hold.add(om); g.add(hold); }
+      A.now = A.from = A.to = 0; A.t0 = 0; A.dur = 0; g.userData.altar = A; } }
+  g.userData.slabs = (k, sec) => skyAltarSlabs(g, k, sec);
+  // the arrival pad where the card waits (the way home), set so its face is flush with the floor
+  put('ds-a-arrival', SKY_CARD.u, SKY_CARD.v, yF - 0.2, 1, 0, 1);
+  // chains hanging under the disc from the pyramid's courses (each 23 m, swaying slowly from its top), more broken blocks drifting round and under it
+  if (BLOCKS['ds-a-chain']) for (let k = 0; k < 14; k++) { const tier = k < 7 ? 0 : k < 11 ? 1 : 2, r = [56.5, 47, 35][tier] * KU, a = k * 2.39996 + 0.3, yTop = yF - 1.03 + [-17, -24, -31][tier];
+    const c = put('ds-a-chain', Math.cos(a) * r, Math.sin(a) * r, yTop + 0.1, Math.cos(a * 3), Math.sin(a * 3), 1 + (k % 3) * 0.12, MT.free, k * 1.3); if (c) drift.push({ r: c.root, kind: 0, ph: k * 1.7, s: 0.6 + (k % 4) * 0.12 }); }
+  // the loose blocks: kept off the rim (more than 72 m out, at most 1.25 times their size) and off the four old seats hanging at 92 m on the axes
+  const seats = P.mesh.filter(m => m && m.k === 'kit' && m.id === 'w-throne').map(m => [m.u, m.v, P.hc + (m.y || 0)]);
+  if (BLOCKS['ds-a-chunk']) for (let k = 0; k < 12; k++) { const a = k * 2.39996 + 1.1 + ((k % 4) === 0 ? 0.35 : 0), r = 74 + (k * 11) % 24, cu = Math.cos(a) * r, cv = Math.sin(a) * r;
+    let y = yF - 4 - (k * 13) % 42; { const st = seats.find(([su, sv, sy]) => Math.hypot(cu - su, cv - sv, y - sy) < 18); if (st) y += y > st[2] ? 16 : -16; }       // never against a seat
+    const c = put('ds-a-chunk', cu, cv, y, Math.cos(a * 5), Math.sin(a * 5), 0.7 + (k % 4) * 0.18, MT.free, k * 0.9); if (c) drift.push({ r: c.root, kind: 1, ph: k * 2.3, s: 0.5 + (k % 3) * 0.2 }); }
+  // the floating tomb, the challenge reward: out past the north rim over a broken block of its own, in sight of the arrival pad; it bobs slowly in a soft gold
+  // glow (a prop only: no reward is wired to it)
+  // (its block keeps only its own baked bob, 0.6 m, and the tomb hangs high enough over it that the two never meet)
+  if (BLOCKS['pp-floating-tomb']) { const u = 0, v = 80, y = yD + 4; put('ds-a-chunk', u, v, y - 2.1, 1, 0.3, 0.8, MT.free, 0);
+    const tb = put('pp-floating-tomb', u, v, y + 1.6, 0, 1, 1.8, MT.free); if (tb) { const h = halo(0xffc060, 6), at = tb.p.tomb || tb.p.root; h.position.set(0, 0.6, 0); h.userData.keepGeo = true; at.add(h); drift.push({ r: tb.root, kind: 2, ph: 0, s: 1, h }); } }
+  for (const d of drift) d.rest = { y: d.r.position.y, ry: d.r.rotation.y, rx: d.r.rotation.x, rz: d.r.rotation.z };
+  // every pulsing part of the disc's pieces (the underside's seams, the rim's lamps, the pillars' glyphs, the altar's and the pad's glow) pulses in light, held
+  // at its size: a ring of seams 120 m across scaled by a quarter would stand off the pyramid, a glyph scaled by a third pokes out of its pillar
+  const still = []; for (const L of list) if (L.id !== 'pp-floating-tomb') for (const pt of L.bg.model.parts) if (pt.motion && pt.motion.kind === 5 && L.bg.p[pt.name]) still.push(L.bg.p[pt.name]);
+  const glow = [MT.glow, MT.free.glow];
+  g.userData.tick = t => {
+    for (const L of list) animateBlocks(L.id, L.bg, t + L.ph);
+    for (const p of still) p.scale.copy(p.userData.rest.scale);
+    const k = 0.82 + 0.18 * Math.sin(t * 1.1); for (const m of glow) m.color.setScalar(k);       // the seams, lamps and glyphs breathe together
+    for (const d of drift) { const q = t * d.s + d.ph, R = d.rest;
+      if (d.kind === 0) { d.r.rotation.x = R.rx + 0.018 * Math.sin(q * 0.5); d.r.rotation.z = R.rz + 0.015 * Math.sin(q * 0.37 + 1.3); }       // a chain: a slow swing about its top, two ways
+      else if (d.kind === 1) { d.r.position.y = R.y + 0.6 * Math.sin(q * 0.3); d.r.rotation.y = R.ry + 0.12 * Math.sin(q * 0.11); d.r.rotation.z = R.rz + 0.04 * Math.sin(q * 0.23); }       // a block: drifting up and down and turning a little
+      else { d.r.rotation.y = R.ry + 0.25 * Math.sin(t * 0.15); d.h.material.opacity = 0.62 + 0.14 * Math.sin(t * 1.3); } }       // the tomb: its own baked bob carries it (and the glow) up and down; here it only turns slowly and its glow breathes
+    const A = g.userData.altar; if (A) { if (S.state === 'waves' && A.to < 1) skyAltarSlabs(g, 1, 2.4); slabsTick(A); }
+  };
+  g.userData.kit = list.map(L => L.id);
 }
