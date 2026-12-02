@@ -17,7 +17,7 @@ export function fifthTick(g, p, r, landed) {
     if (!landed || !all) continue;
     const q = F.pts[F.missing], m = toWorld(P, q[0], q[2]), dx = m[0] - p.x, dz = m[1] - p.z; if (dx * dx + dz * dz > FIFTH.land * FIFTH.land) continue;
     s.done = true; g.fifthsDone = (g.fifthsDone || 0) + 1; g.emit('fifth', m[0], m[1], k); g.event('banner', 'The Fifth sounds: ' + (P.name || 'the place') + ' is clear');
-    const e = g.en; for (let i = 0; i < e.max; i++) { if (!e.alive[i]) continue; const ex = e.x[i] - P.x, ez = e.z[i] - P.z, u = ex * P.c + ez * P.s, v = -ex * P.s + ez * P.c; if (u > -P.A - 6 && u < P.A + 6 && v > -P.B - 6 && v < P.B + 6) damageEnemy(g, i, 1e6, { noCrit: true }); }
+    const e = g.en; for (let i = 0; i < e.max; i++) { if (!e.alive[i]) continue; const ex = e.x[i] - P.x, ez = e.z[i] - P.z, u = ex * P.c + ez * P.s, v = -ex * P.s + ez * P.c; if (u > -P.A - 6 && u < P.A + 6 && v > -P.B - 6 && v < P.B + 6) { const s0 = g.nameSrc('the-fifth'); damageEnemy(g, i, 1e6, { noCrit: true }); g.curSrc = s0; } }
     return FIFTH.pts; }
   return 0;
 }

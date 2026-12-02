@@ -57,10 +57,13 @@ out.push(table(['run minute', ...groups.map(g => g.key + ' kills/min'), ...group
   ...groups.map(g => f0(med(g.rows.filter(x => x.damage.byMin.length > m - 1).map(x => x.damage.byMin[m - 1]))))])));
 
 out.push('\n## Damage landed by source (overkill left out; share of all, mean of runs)\n');
-const CL = ['rider', 'summons', 'fusions', 'items', 'spells', 'burn', 'other'];
-out.push(table(H, [...CL.map(c => metric(c === 'other' ? 'other (no named source: show-stoppers, element zones, venom, blasts)' : c === 'rider' ? 'rider (card throw, landing slams, run-through)' : c, r => f1(100 * mean(r.map(x => x.damage.byClass[c] / Math.max(1, x.damage.total)))) + '%')),
+const CL = ['rider', 'summons', 'fusions', 'items', 'spells', 'burn', 'elements', 'world', 'other'];
+const CL_NAME = { other: 'other (no named source)', rider: 'rider (card throw, landing slams, run-through, sparks)', fusions: 'fusions (with their show-stoppers and later layers)', burn: 'burn and venom', elements: 'element zones, reactions with no other source', world: 'blasts and the world (bloats, mark blasts, logs, thorns)' };
+const has = (r, c) => r.some(x => x.damage.byClass[c] !== undefined);       // a file from before 2 Dec has no elements or world class
+out.push(table(H, [...CL.map(c => metric(CL_NAME[c] || c, r => (has(r, c) ? f1(100 * mean(r.map(x => (x.damage.byClass[c] || 0) / Math.max(1, x.damage.total)))) + '%' : '-'))),
   metric('of all: landed by reactions', r => f1(100 * mean(r.map(x => x.damage.reactions / Math.max(1, x.damage.total)))) + '%'),
-  metric('damage logged by the game / damage landed (overkill)', r => f1(mean(r.map(x => (x.damage.rawTotal || 0) / Math.max(1, x.damage.total)))) + 'x')]));
+  metric('damage logged by the game / damage landed', r => f1(mean(r.map(x => (x.damage.rawTotal || 0) / Math.max(1, x.damage.total)))) + 'x'),
+  metric('with overkill / landed', r => (r.some(x => x.damage.overkill !== undefined) ? f1(mean(r.map(x => ((x.damage.rawTotal || 0) + (x.damage.overkill || 0)) / Math.max(1, x.damage.total)))) + 'x' : '-'))]));
 out.push('\nTop named sources (share of landed damage, mean of runs):\n');
 for (const g of groups) { const S = {}; for (const x of g.rows) for (const [k, v] of Object.entries(x.damage.bySource)) S[k] = (S[k] || 0) + v / Math.max(1, x.damage.total) / g.rows.length; out.push('- **' + g.key + '**: ' + Object.entries(S).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => k + ' ' + f1(100 * v) + '%').join(', ')); }
 

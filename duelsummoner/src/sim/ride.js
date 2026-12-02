@@ -93,17 +93,17 @@ function bank(g, r) {
   r.specialReady = F.step === 5;
   // the landing slam: radius and damage from the combo just banked, capped by the Flow step
   const p = g.p, rad = Math.min(FLOW.slamR[1], FLOW.slamR[0] + v / 900) * (1 + (g.mods.slamSize || 0)), dmg = Math.min(FLOW.slamCapPerStep * F.step, 6 + v / FLOW.slamDiv);
-  g.inSlam = 1; explode(g, p.x, p.y, p.z, rad, 0, dmg, 0xffd56a, 'Landing slam'); F.slams++; g.inSlam = 0;       // (inSlam: measuring only, tools/balancesim.mjs)
+  { const s0 = g.nameSrc('landing-slam'); explode(g, p.x, p.y, p.z, rad, 0, dmg, 0xffd56a, 'Landing slam'); g.curSrc = s0; } F.slams++;       // named, so the results screen and the balance sim can tell the slam from 'other'
   for (const L of g.world.rollers || []) { const dx = L.x - p.x, dz = L.z - p.z, d = Math.sqrt(dx * dx + dz * dz); if (d < rad + 3 && L.t <= 0) { const k = (dx * L.az - dz * L.ax) >= 0 ? 1 : -1; L.vx = -L.az * k * 9; L.vz = L.ax * k * 9; L.t = 4; L.vx += dx / (d || 1) * 2; L.vz += dz / (d || 1) * 2; g.emit('rolllog', L.x, L.z, 0); } }       // a log near the slam rolls away, across its length
   if (g.field && g.field.duelist === 'kael') { g.curSrc = g.srcIndex('ember-rider'); splash(g, p.x, p.y, p.z, rad * 0.7, 3 + F.step, 1); g.curSrc = 0; }       // Kael's ride style, Ember Rider: the slam leaves the ground burning
   // summon flourishes: each summon on the field adds its element to the slam, bigger with each evolution form; a Fusion adds a double ring
   if (g.field && g.field.monsters) for (const m of g.field.monsters) { if (!m) continue; const D = MONSTERS[m.id] || FUSIONS[m.id]; if (!D) continue; const fu = !!FUSIONS[m.id], fm = formOf(m.id, m.level), el = elemBits(D.elements), R = (fu ? 6 : 3) + fm * 1.5, dm = (fu ? 12 : 4) + fm * 3; g.curSrc = g.srcIndex(m.id); splash(g, p.x, p.y, p.z, R, dm, el); if (fu) splash(g, p.x, p.y, p.z, R * 0.55, dm * 0.6, el); g.curSrc = 0; g.emit('flourish', p.x, p.z, (el & 1 ? 1 : el & 2 ? 2 : 0) + 10 * fm + (fu ? 100 : 0)); }
-  g.inSlam = 1; { const T = g.map && g.map.regionAt ? g.map.regionAt(p.x, p.z).type : -1;       // the land answers the slam
+  { const s0 = g.nameSrc('landing-slam'), T = g.map && g.map.regionAt ? g.map.regionAt(p.x, p.z).type : -1;       // the land answers the slam (its hits are the slam's)
     if (T === 2) { for (let k = 0; k < 5; k++) { const a = k * 1.2566 + r.heading, d = rad * 0.9; explode(g, p.x + sin(a) * d, p.y, p.z + cos(a) * d, rad * 0.45, 0, dmg * 0.5, 0xfff2c0, 'Star crack'); } g.emit('slamland', p.x, p.z, 2); }
     else if (T === 0) { const e = g.en, R2 = (rad * 1.7) * (rad * 1.7); for (let i = 0; i < e.max; i++) { if (!e.alive[i]) continue; const dx = e.x[i] - p.x, dz = e.z[i] - p.z, d2 = dx * dx + dz * dz; if (d2 < R2 && d2 > rad * rad) { const d = Math.sqrt(d2); e.x[i] += dx / d * 3; e.z[i] += dz / d * 3; damageEnemy(g, i, dmg * 0.35, { noCrit: true }); } } g.emit('slamland', p.x, p.z, 0); }
-    else if (T === 3 || r.lastLoopT > g.t - 2) { r.echo = { t: 0.35, x: p.x, y: p.y, z: p.z, rad, dmg: dmg * 0.6 }; g.emit('slamland', p.x, p.z, 3); } } g.inSlam = 0;
+    else if (T === 3 || r.lastLoopT > g.t - 2) { r.echo = { t: 0.35, x: p.x, y: p.y, z: p.z, rad, dmg: dmg * 0.6 }; g.emit('slamland', p.x, p.z, 3); } g.curSrc = s0; }
   // every summon on the field strikes at once with the landing (their cooldowns end now)
-  if (g.field && g.field.monsters && (r.bankSpecial || (v >= 600 && !((r.volleyT || -9) > g.t - 6)))) { r.volleyT = g.t; g.chorusN = (g.chorusN || 0) + 1; let n = 0; for (const m of g.field.monsters) if (m) { m.cd = Math.min(m.cd, 0); n++; } if (n) g.emit('volley', p.x, p.z, v); }       // the chorus strike: a combo of 600 or more (two or three tricks), at most every 6 s
+  if (g.field && g.field.monsters && (r.bankSpecial || v >= 600) && !((r.volleyT || -9) > g.t - 6)) { r.volleyT = g.t; g.chorusN = (g.chorusN || 0) + 1; let n = 0; for (const m of g.field.monsters) if (m) { m.cd = Math.min(m.cd, 0); n++; } if (n) g.emit('volley', p.x, p.z, v); }       // the chorus strike: a combo of 600 or more (two or three tricks) or a Special, at most every 6 s (a Special shares the gate: RIDE-07 makes a landed combo the strike, and no rule lets a Special skip its wait)
   g.score2 = (g.score2 || 0) + v * F.step; g.emit('slam', p.x, p.z, rad); g.event('banked', v);
 }
 export function knockOff(g) { const r = g.p.ride; if (!r || !r.on || r.bailT > 0) return false; bail(g, r, 'netted'); return true; }       // the Net Thrower's net: a rider on the card is knocked off; one already bailing is not
@@ -148,7 +148,7 @@ export function rideTick(g, dt, cmd, mx, mz, hasInput) {
   { const d = dir4(cmd), m = (cmd.f || 0) * (cmd.f || 0) + (cmd.r || 0) * (cmd.r || 0); if (m > 0.36) (r.dirT || (r.dirT = [-9, -9, -9, -9]))[d] = r.clk; }
   r.jumpWas = !!cmd.jump; r.dashWas = !!cmd.dash; r.useWas = !!cmd.use; if (!cmd.slide) r.manualHold = false; if (r.manualHold) cmd = Object.assign({}, cmd, { slide: false });
   if (r.bailT > 0) { r.bailT -= dt; r.speed = Math.max(0, r.speed - 18 * dt); step(g, p, r, dt); groundFollow(g, p, r, dt); if (r.bailT <= 0 && r.speed < RIDE.dismountAt) dismount(g, p, r); return true; }
-  if (r.echo) { r.echo.t -= dt; if (r.echo.t <= 0) { const E = r.echo; r.echo = null; g.inSlam = 1; explode(g, E.x, E.y, E.z, E.rad, 0, E.dmg, 0xffe08a, 'Echo slam'); g.inSlam = 0; g.emit('slam', E.x, E.z, E.rad); } }
+  if (r.echo) { r.echo.t -= dt; if (r.echo.t <= 0) { const E = r.echo, s0 = g.nameSrc('landing-slam'); r.echo = null; explode(g, E.x, E.y, E.z, E.rad, 0, E.dmg, 0xffe08a, 'Echo slam'); g.curSrc = s0; g.emit('slam', E.x, E.z, E.rad); } }
   if (r.loop) { loopTick(g, p, r, dt); return true; }
   if (r.grind) { grindTick(g, p, r, dt, cmd, jumpPress); return true; }
   if (p.grounded && r.speed >= 13 && !(r.loopCd > 0)) { for (const q of pipesNear(g, p.x, p.z, 9)) { const [x, y, z, ux, uz, R] = q, dx = p.x - x, dz = p.z - z, al = dx * ux + dz * uz, lat = Math.abs(-dx * uz + dz * ux), hx = sin(r.heading), hz = cos(r.heading), dot = hx * ux + hz * uz;
@@ -284,14 +284,14 @@ function runThrough(g, p, r) {
     if (SMALL[e.kind[i]] && !e.ace[i]) { g.curSrc = g.srcIndex ? g.srcIndex('run-through') : 0; damageEnemy(g, i, 9999, {}); g.curSrc = 0; if (!e.alive[i]) { addTrick(g, r, 'Run Through', RIDE.knock.points); g.emit('knock', e.x[i], e.z[i], r.heading); } }
     else if (p.grounded && !(r.bumpT > g.t)) { r.bumpT = g.t + 0.6; const v = r.speed;       // a big body (a golem, a hunter, an Ace) met at speed (AI v1 threat 1): the card loses 40% of its speed and the rider takes contact damage by speed, a stagger, never a bail unless stalled
       if (v < 4) { bail(g, r, 'stalled'); g.hurtPlayer(6, true, 'a big body'); }
-      else { r.speed *= 0.6; aiHit(g, e.x[i], e.z[i]); g.hurtPlayer(Math.round(3 + v * 0.5), true, 'a big body'); damageEnemy(g, i, 20, { kx: ax, kz: az, knock: 1.2 }); g.emit('stagger', p.x, p.z, v); } } }
+      else { r.speed *= 0.6; aiHit(g, e.x[i], e.z[i]); g.hurtPlayer(Math.round(3 + v * 0.5), true, 'a big body'); { const s0 = g.nameSrc('run-through'); damageEnemy(g, i, 20, { kx: ax, kz: az, knock: 1.2 }); g.curSrc = s0; } g.emit('stagger', p.x, p.z, v); } } }
 }
 // ---- shrines you ride (plan section 10): Ring Shrine, one lap of its ring rail grinded (a second lap lifts the tier); Gate Shrine, its five arches threaded in one go
 const TWO_PI = 6.283185307179586, wrapPi = a => (a > 3.141592653589793 ? a - TWO_PI : a < -3.141592653589793 ? a + TWO_PI : a);
 function shrineTier(g) { const st = flowOf(g).step; return st >= 5 ? 'epic' : st >= 3 ? 'rare' : null; }
 // rolling logs: roll for 4 s, slowing, flattening enemies in the way
 export function rollersTick(g, dt) {
-  for (const L of g.world.rollers || []) { if (L.t <= 0) continue; L.t -= dt; const k = Math.max(0, L.t / 4); L.x += L.vx * k * dt; L.z += L.vz * k * dt; L.y = heightAt(L.x, L.z); L.spin += 9 * k * dt; const e = g.en; for (let i = 0; i < e.max; i++) { if (!e.alive[i]) continue; const dx = e.x[i] - L.x, dz = e.z[i] - L.z; if (dx * dx + dz * dz < 5) damageEnemy(g, i, 12 * dt * 10, { noCrit: true }); } }
+  for (const L of g.world.rollers || []) { if (L.t <= 0) continue; L.t -= dt; const k = Math.max(0, L.t / 4); L.x += L.vx * k * dt; L.z += L.vz * k * dt; L.y = heightAt(L.x, L.z); L.spin += 9 * k * dt; const e = g.en; for (let i = 0; i < e.max; i++) { if (!e.alive[i]) continue; const dx = e.x[i] - L.x, dz = e.z[i] - L.z; if (dx * dx + dz * dz < 5) { const s0 = g.nameSrc('rolling-log'); damageEnemy(g, i, 12 * dt * 10, { noCrit: true }); g.curSrc = s0; } } }
 }
 export function shrineRide(g, p, r, dt) {
   for (const s of g.world.shrines || []) {
@@ -378,14 +378,14 @@ function land(g, p, r, cmd) { r.climbTop = undefined; if (r.vert) r.vertG = 1.5;
   if (r.manualArm !== undefined && r.clk - r.manualArm < 0.4) { r.manualArm = undefined; startManual(r, true); return; }       // flicked just before landing: land into a manual
   if ((cmd.revert || (cmd.slide && !letGo)) && comboValue(r.combo) > 0) { startManual(r, false); return; }       // the manual button held on landing: a manual, the combo stays open (C held still works)
   if (halves >= 2) answerTrick(g, 'spin', p.x, p.y, p.z); if (bigAir) answerTrick(g, 'air', p.x, p.y, p.z);
-  if (bigAir && g.mods.duneAir > 0 && g.map.regionAt && g.map.regionAt(p.x, p.z).type === 0) { const k = 1 + 0.6 * g.mods.duneAir; explode(g, p.x, p.y, p.z, 6 * k, 0, 14 * k, 0xf3c978, 'Dune Kite'); g.emit('slam', p.x, p.z, 6 * k); }       // Dune Kite
+  if (bigAir && g.mods.duneAir > 0 && g.map.regionAt && g.map.regionAt(p.x, p.z).type === 0) { const k = 1 + 0.6 * g.mods.duneAir, s0 = g.nameSrc('dune-kite'); explode(g, p.x, p.y, p.z, 6 * k, 0, 14 * k, 0xf3c978, 'Dune Kite'); g.curSrc = s0; g.emit('slam', p.x, p.z, 6 * k); }       // Dune Kite
   { const ax = sin(r.heading), az = cos(r.heading), down = (heightAt(p.x, p.z) - heightAt(p.x + ax * 2, p.z + az * 2)) / 2, fall = atan2(-(vy || 0), Math.max(1, r.speed)), slope = atan2(down, 1), mis = Math.abs(fall - slope) * 57.3;       // AI v1 feel table: the angle between the fall and the ground along the travel
     if (r.vertBack > 0 && arcAt(g, p)) { r.speed = r.vertBack * (sloppy ? RIDE.sloppyKeep : 1); r.vertBack = 0; } else {       // back down onto an arc from its own lip: the speed taken up the wall and no more (the wall is steep enough that the fall would otherwise all run out as speed)
     r.speed *= down > 0.15 && mis < 20 ? 1.03 : mis < 35 ? 0.85 : 0.7; if (sloppy) r.speed *= RIDE.sloppyKeep;
     else if (down > 0.05 && mis < 35 && vy < 0) r.speed = Math.min(Math.max(r.speed, RIDE.top * (1 + g.mods.move * 0.5)), r.speed + -vy * down / Math.sqrt(1 + down * down) * RIDE.fallToSpeed);       // a clean landing in a transition: the fall runs out along the slope as speed
     if (r.vertBack > r.speed) r.speed = r.vertBack; r.vertBack = 0; } }       // along a downslope: all the speed and a little more; under 35 degrees off: 85%; worse: 70%, never a bail       // a landing on a downslope, along it, keeps all its speed
   F0(g).boost = Math.min(1, (F0(g).boost || 0) + comboValue(r.combo) * LAUNCH.boostPerPoint);       // landed tricks fill the boost
-  { const e = g.en, tricked = Object.keys(r.combo.names).length > 0; if (tricked) for (let i = 0; i < e.max; i++) { if (!e.alive[i] || SMALL[e.kind[i]]) continue; const dx = e.x[i] - p.x, dz = e.z[i] - p.z; if (dx * dx + dz * dz < 9) { e.brace[i] = 0; e.root[i] = 0; damageEnemy(g, i, 60, { kx: dx, kz: dz, knock: 4 }); addTrick(g, r, 'Brace Break', 300); g.emit('bracebreak', e.x[i], e.z[i], 0); g.emit('knock', e.x[i], e.z[i], r.heading); } } }       // a trick landed on a big body breaks its brace and throws it
+  { const e = g.en, tricked = Object.keys(r.combo.names).length > 0; if (tricked) for (let i = 0; i < e.max; i++) { if (!e.alive[i] || SMALL[e.kind[i]]) continue; const dx = e.x[i] - p.x, dz = e.z[i] - p.z; if (dx * dx + dz * dz < 9) { e.brace[i] = 0; e.root[i] = 0; const s0 = g.nameSrc('brace-break'); damageEnemy(g, i, 60, { kx: dx, kz: dz, knock: 4 }); g.curSrc = s0; addTrick(g, r, 'Brace Break', 300); g.emit('bracebreak', e.x[i], e.z[i], 0); g.emit('knock', e.x[i], e.z[i], r.heading); } } }       // a trick landed on a big body breaks its brace and throws it
   if (hop) { g.emit('land', p.x, p.z, -vy); return; }
   if (rev) { r.revertHold = CTRL.revertHold; r.vertPark = false; g.emit('land', p.x, p.z, -vy); return; }       // the Revert: the card slides round on the ramp and the combo stays open for a moment, for a manual or the next pop
   // the bowl line (owner, 28 Nov: back and forth in a bowl pulling tricks while the horde comes): a clean landing back down a park wall, or anywhere in the park while a line is going, is one more link
@@ -454,7 +454,7 @@ function grindTick(g, p, r, dt, cmd, jumpPress) {
 }
 function sparks(g, p) {
   const ru = g.mods.ruinGrind > 0 && g.map.regionAt && g.map.regionAt(p.x, p.z).type === 4 ? g.mods.ruinGrind : 0, SR = (RIDE.sparkR + ru) * (g.p.ride && g.p.ride.grind && g.p.ride.grind.name === '5-0' ? CTRL.fiveOhSpark : 1), R2 = SR * SR;       // a 5-0 leaves a wide elemental trail       // Ruin Chalk
-  const e = g.en; for (let i = 0; i < e.max; i++) { if (!e.alive[i]) continue; const dx = e.x[i] - p.x, dz = e.z[i] - p.z; if (dx * dx + dz * dz < R2) damageEnemy(g, i, RIDE.sparkDmg * flowDamage(g) * (1 + 0.8 * ru), { noCrit: true }); }
+  const e = g.en; for (let i = 0; i < e.max; i++) { if (!e.alive[i]) continue; const dx = e.x[i] - p.x, dz = e.z[i] - p.z; if (dx * dx + dz * dz < R2) { const s0 = g.nameSrc('grind-sparks'); damageEnemy(g, i, RIDE.sparkDmg * flowDamage(g) * (1 + 0.8 * ru), { noCrit: true }); g.curSrc = s0; } }
   g.emit('sparks', p.x, p.z, 0);
 }
 // round the inside of the hoop: the angle runs at speed over radius, the card upside down at the top; out the bottom going on the same way

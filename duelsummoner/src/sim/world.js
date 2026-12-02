@@ -153,7 +153,7 @@ function arenaSeals(g, dt) {
   const A = g.arenaSeal || (g.arenaSeal = { lit: [0, 0, 0, 0, 0], cd: 0, sets: 0 }), p = g.p;
   if (A.cd > 0) { A.cd -= dt; if (A.cd <= 0) A.lit = [0, 0, 0, 0, 0]; return; }
   arenaSealSpots(g).forEach((s, k) => { if (A.lit[k]) return; const dx = p.x - s[0], dz = p.z - s[2]; if (dx * dx + dz * dz > ARENA_SEALS.touch * ARENA_SEALS.touch || p.y - s[1] > 5) return; A.lit[k] = 1; answerTrick(g, 'seal', s[0], s[1], s[2]); g.emit('seal', s[0], s[2], A.lit.reduce((a, b) => a + b, 0)); });
-  if (A.lit.every(v => v)) { const c = g.map.arena.center; splash(g, c.x, heightAt(c.x, c.z), c.z, 10, 30 * (1 + (g.stage | 0)), 0); A.sets++; A.cd = ARENA_SEALS.relight; g.emit('sealset', c.x, c.z, 1); g.event('banner', 'The arena seals break on the guardian.'); }
+  if (A.lit.every(v => v)) { const c = g.map.arena.center, s0 = g.nameSrc('arena-seals'); splash(g, c.x, heightAt(c.x, c.z), c.z, 10, 30 * (1 + (g.stage | 0)), 0); g.curSrc = s0; A.sets++; A.cd = ARENA_SEALS.relight; g.emit('sealset', c.x, c.z, 1); g.event('banner', 'The arena seals break on the guardian.'); }
 }
 // ---- per-tick: shrines charge, regen ----
 export function updateWorld(g, dt) {

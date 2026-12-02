@@ -82,7 +82,7 @@ export function damageSpecial(g, sp, dmg, fromX, fromZ, o) {
   if (sp.kind === 'idol' && sp.guard && sp.twin && sp.twin.alive && !sp.twin.dead) { d *= SPECIALS.idol.guardTake; g.event('block', { x: sp.x, y: sp.y + 1.5, z: sp.z }); }       // the guarding twin turns most of a hit: strike the one that attacks
   if (sp.guardK !== undefined) d *= sp.guardK;       // a duelist takes a quarter less for each of its living summons (sim/duel.js, Guard)
   if (sp.sealK !== undefined) d *= sp.sealK;       // a sealed boss in the sky arena takes a tenth (sim/sky.js, BOSS-05)
-  g.logDealt(d); if (g.effTap) g.effTap(d < sp.hp ? d : sp.hp > 0 ? sp.hp : 0);       /* measuring only (tools/balancesim.mjs) */ g.emit('hit', d, sp.x, sp.z, crit | ((o.elem || 0) << 1));
+  { const land = d < sp.hp ? d : sp.hp > 0 ? sp.hp : 0; g.logDealt(land, d - land); if (g.effTap) g.effTap(land); }       /* landed damage, overkill apart; effTap: measuring only (tools/balancesim.mjs) */ g.emit('hit', d, sp.x, sp.z, crit | ((o.elem || 0) << 1));
   if (el & ELEMENTS.fire.bit) { sp.burn = ELEMENTS.fire.burn.dur + g.mods.burnDur; sp.burnDps = ELEMENTS.fire.burn.dps + g.mods.burnDps; }
   sp.hp -= d; sp.flash = 0.12;
   if (sp.hp > 0) return false;
@@ -140,7 +140,7 @@ export function updateSpecials(g, dt) {
     const mul = g.dmgMul * (sp.enrage || 1), kr = sp.kr || 1;
     if (sp.flash > 0) sp.flash -= dt;
     if (sp.mark > 0) sp.mark -= dt;
-    if (sp.burn > 0) { sp.burn -= dt; const bd = sp.burnDps * dt; sp.hp -= bd; { const prev = g.curSrc; g.curSrc = g.srcIndex('burn'); g.logDealt(bd); g.curSrc = prev; } if (sp.hp <= 0) { onDeath(g, sp); continue; } }
+    if (sp.burn > 0) { sp.burn -= dt; const bd = sp.burnDps * dt, land = bd < sp.hp ? bd : sp.hp > 0 ? sp.hp : 0; sp.hp -= bd; { const prev = g.curSrc; g.curSrc = g.srcIndex('burn'); g.logDealt(land, bd - land); g.curSrc = prev; } if (sp.hp <= 0) { onDeath(g, sp); continue; } }
     const dx = p.x - sp.x, dz = p.z - sp.z, d = Math.sqrt(dx * dx + dz * dz) || 0.001;
 
     if (sp.kind === 'warden') {
@@ -198,7 +198,7 @@ export function updateSpecials(g, dt) {
     if (!t.on) continue;
     t.life -= dt; if (t.life <= 0) { t.on = false; continue; }
     const T = SPECIALS.pharaoh.traps, dx = p.x - t.x, dz = p.z - t.z;
-    if (dx * dx + dz * dz < T.stepRadius * T.stepRadius && Math.abs(p.y - t.y) < 1.5) { t.on = false; explode(g, t.x, t.y, t.z, T.burstRadius, T.dmg * g.dmgMul, 0, 0xb050ff, 'a Pharaoh face-down card'); }
+    if (dx * dx + dz * dz < T.stepRadius * T.stepRadius && Math.abs(p.y - t.y) < 1.5) { t.on = false; explode(g, t.x, t.y, t.z, T.burstRadius, T.dmg * g.dmgMul, 0, 0xb050ff, (t.by || 'the boss') + '\'s face-down card'); }
   }
 }
 
@@ -215,7 +215,7 @@ function updatePharaoh(g, sp, dt, dx, dz, d) {
     if (sp.stT <= 0) {
       sp.st = 0; sp.cd = S.blade.cooldown;
       const fx = sin(sp.face), fz = cos(sp.face), l = d || 1, dot = (dx / l) * fx + (dz / l) * fz;
-      if (d < BR && dot > cos(S.blade.arcDeg / 2 * DEG) && Math.abs(p.y - sp.y) < 2.5) g.hurtPlayer(S.blade.dmg * mul, true, 'The Hollow King blade');
+      if (d < BR && dot > cos(S.blade.arcDeg / 2 * DEG) && Math.abs(p.y - sp.y) < 2.5) g.hurtPlayer(S.blade.dmg * mul, true, sp.name + '\'s blade');       // named for the boss that swings it (every stage boss runs this engine)
       addFx(g, { type: 'fan', owner: 1, x: sp.x, y: sp.y, z: sp.z, r: BR, arc: S.blade.arcDeg, dx: fx, dz: fz, dur: 0.3, color: 0xffe0a0 });
     }
     return;
@@ -232,7 +232,7 @@ function updatePharaoh(g, sp, dt, dx, dz, d) {
     if (b.summonT <= 0) {
       b.summonT = S.summon.every;
       for (let k = 0; k < S.summon.count; k++) { const a = k / S.summon.count * 6.283; spawnEnemy(g, 'husk', { x: sp.x + cos(a) * 6, z: sp.z + sin(a) * 6 }); } if (g.gate && g.gate.state === 'fight') g.spawnAcc -= S.summon.count;       // during the gate fight the boss's adds count against the 40 percent horde, so the total stays near that rate
-      g.event('banner', 'The Pharaoh summons Husks.');
+      g.event('banner', sp.name + ' summons Husks.');
     }
   }
   if (phase === 2) {
@@ -244,7 +244,7 @@ function updatePharaoh(g, sp, dt, dx, dz, d) {
         const a = g.rsp() * 6.283, r = 3 + g.rsp() * S.traps.spread, x = p.x + p.vx * K.leadCap + cos(a) * r, z = p.z + p.vz * K.leadCap + sin(a) * r, h = heightAt(x, z);       // traps are laid where the duelist's real velocity takes them
         if (h >= 50 || Math.abs(h - p.y) > 1) continue;
         let slot = g.btraps.find(t => !t.on); if (!slot || g.btraps.filter(t => t.on).length >= S.traps.max) break;
-        Object.assign(slot, { on: true, x, y: h, z, life: S.traps.lifetime }); placed++;
+        Object.assign(slot, { on: true, x, y: h, z, life: S.traps.lifetime, by: sp.name }); placed++;       // by: the boss that laid it, for the kill-source label
       }
     }
   }

@@ -65,7 +65,7 @@ export class Game {
     this.nearBuf = new Int32Array(CFG.enemy.max);
     this.nearBuf2 = new Int32Array(64);
     this.tele = makeTele(64); this.fx = makeFx(48); this.eb = makeBolts(48);
-    this.btraps = []; for (let i = 0; i < 8; i++) this.btraps.push({ on: false, x: 0, y: 0, z: 0, life: 0 });
+    this.btraps = []; for (let i = 0; i < 8; i++) this.btraps.push({ on: false, x: 0, y: 0, z: 0, life: 0, by: '' });
     this.evCap = EV_START; this.evType = new Array(EV_START).fill(''); this.evData = new Array(EV_START).fill(null); this.evA = new Float64Array(EV_START); this.evB = new Float64Array(EV_START); this.evC = new Float64Array(EV_START); this.evT = new Float64Array(EV_START); this.evHead = 0; this.evTail = 0; this.evDropped = 0;
     this._cmd = {}; this._rec = emptyRecord(); this.tape = null; this.map = CLASSIC_MAP;
     this.reset(seed, opts.duelist);
@@ -111,7 +111,7 @@ export class Game {
     this.tickN = 0; this.levelUps = 0; this.trapsFired = 0; this.trapsSet = 0; this.maxMonsters = 0; this.gateOpenedAt = -1; this.godFusions = 0; this.secretFusions = 0;
     this.fusionIds = []; this.elementsUsed = 0; this.cardsPicked = []; this.fullForms = [];
     this.shades = []; this.shadeOn = false; this.shadeAge = 0; this.merged = 0; this.caps = makeCaps(); this.tollT = K.tollEverySec; this.upgHist = []; this.roleKills = { elite: 0, bossA: 0, bossB: 0, gate: 0, other: 0 }; this.callN = 0; this.endAt = -1; this.runs = this.runs || new Int32Array(6 * 4096); this.runN = 0;
-    this.srcNames = ['other']; this.srcClassOf = []; this.bracketDmg = new Float64Array(10); this.curSrc = 0; this.markDepth = 0; this.dealtLog = {}; this.fusionGuard = null; this.curChain = -1; this.fusionRule = this.opts && this.opts.fusionRule === 2 ? 2 : 3; this.fxHit = chainHit; this.aiHitFn = aiHit;       // the fusion rule: 3 = layered chains (src/sim/fusion.js); 2 = each Fusion's own fixed attack
+    this.srcNames = ['other']; this.srcClassOf = []; this.bracketDmg = new Float64Array(10); this.curSrc = 0; this.markDepth = 0; this.dealtLog = {}; this.overkill = 0; this.fusionGuard = null; this.curChain = -1; this.fusionRule = this.opts && this.opts.fusionRule === 2 ? 2 : 3; this.fxHit = chainHit; this.aiHitFn = aiHit;       // the fusion rule: 3 = layered chains (src/sim/fusion.js); 2 = each Fusion's own fixed attack
     this.chestsOpenedTotal = 0; this.stagesCleared = 0; this.stageFacts = []; this.swiftChips = 0; this.duelOn = false; this.stagePrompt = ''; this.bDown = false; this.gateDown = null; this.desc = null; this.circle = null; this.altar = null; this.heat = 1;
     this.intro = this.opts.intro > 0 ? { t: 0, len: +this.opts.intro } : null;       // the run's opening (LOAD-08, the summoner's mouth): the world waits until the view ends it or its length runs out (opts.intro, seconds; 0 or unset: no wait, as every test and bot runs)
     initRun(this);                                                  // opts.mode: 'classic' (default, one 8:00 stage), 'run' (three stages) or 'quick' (Quick Duel)
@@ -134,11 +134,16 @@ export class Game {
   // calls fn(type, a, b, c, data, t) for every queued event, oldest first, then empties the queue
   drainEvents(fn) { while (this.evTail < this.evHead) { const i = this.evTail & (this.evCap - 1); this.evTail++; fn(this.evType[i], this.evA[i], this.evB[i], this.evC[i], this.evData[i], this.evT[i]); } }  enemyCount() { return enemyCount(this.en); }
   // Damage dealt by each source, per run minute (recording only, for before/after comparisons). curSrc is set around each attack.
+  // d is the damage that landed (a hit is capped at the health it took: a run-over Husk is 9 or so, not 9,999); over, what went past it, is kept as one total
   srcIndex(name) { let i = this.srcNames.indexOf(name); if (i < 0) { i = this.srcNames.length; this.srcNames.push(name); } return i; }
-  logDealt(d) {
+  logDealt(d, over) {
     const name = this.srcNames[this.curSrc], m = Math.floor(this.mode !== 'classic' ? (this.scTotal + this.sc) / 60 : this.t / 60);
-    const a = this.dealtLog[name] || (this.dealtLog[name] = []); a[m] = (a[m] || 0) + d;
+    const a = this.dealtLog[name] || (this.dealtLog[name] = []); a[m] = (a[m] || 0) + d; if (over > 0) this.overkill += over;
   }
+  // a hit that has no source of its own (curSrc 0, 'other') is logged under the name of what made it: a show-stopper, venom, a ground zone, the landing slam, a blast.
+  // Only an unnamed hit is named, and these names carry no source class (or an item's, which no rule reads), so every rule that reads a hit's class is unchanged.
+  // Returns the source to put back: const s = g.nameSrc('venom'); ...; g.curSrc = s;
+  nameSrc(name) { const prev = this.curSrc; if (!prev) this.curSrc = this.srcIndex(name); return prev; }
   fireBolt(x, y, z, vx, vz, life, dmg, r, src, kind) {       // kind: 1 a net (sim/desert.js), 2 a ballista bolt that no cover stops
     for (const b of this.eb) if (!b.on) { Object.assign(b, { on: true, x, y, z, vx, vz, life, dmg, r, px: x, pz: z, src: src || 'Glass Seer bolt', kind: kind || 0 }); return; }
   }
@@ -316,7 +321,7 @@ export class Game {
     this.emit('hurt', n, bigF, SELF ? 1 : 0, src);
     if (!SELF) { const pp = this.p, R = CFG.player.speed * (1 + this.mods.move), hs = Math.sqrt(pp.vx * pp.vx + pp.vz * pp.vz); if (hs > R) { const k = (R + (hs - R) * K.hopHitKeep) / hs; pp.vx *= k; pp.vz *= k; } pp.chain >>= 1; }       // a hit that lands takes half of the speed bonus
     onPlayerHurt(this, SELF);
-    if (!SELF && this.big) { if (this.mods.thorns > 0) explode(this, this.p.x, this.p.y, this.p.z, 3.5, 0, this.mods.thorns, 0xffb347, 'Thorns'); if (this.procs && this.procs.length) procEvent(this, 'hurt'); } if (!SELF && this.v2) v2Event(this, 'hurt');
+    if (!SELF && this.big) { if (this.mods.thorns > 0) { const s0 = this.nameSrc('thorns'); explode(this, this.p.x, this.p.y, this.p.z, 3.5, 0, this.mods.thorns, 0xffb347, 'Thorns'); this.curSrc = s0; } if (this.procs && this.procs.length) procEvent(this, 'hurt'); } if (!SELF && this.v2) v2Event(this, 'hurt');
     if (!SELF && this.p.hp <= 0) { this.over = true; this.killedBy = src; }
     return true;
   }

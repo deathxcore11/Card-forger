@@ -154,9 +154,12 @@ export function doFusion(g, id) {
   if (g.v2 && (g.sumPeak[r.a] < FIELD_RULES.fusionLevel || g.sumPeak[r.b] < FIELD_RULES.fusionLevel)) v2BellUsed(g);
   if (f.firstFusionAt < 0) f.firstFusionAt = g.t;
   mutationFor(g, id);       // the lab's mutation roll (80% standard, 15% Twin-Core, 5% Prismatic), once per Fusion per run, from the run's fusion dice
-  g.fusions++; g.fusionIds.push(id); recompute(g); g.event('banner', FUSIONS[id].name + ' is summoned!'); g.event('summon', id); g.event('fused', id);
+  g.fusions++; { const k = fusionKind(id); if (k === 'god') g.godFusions++; else if (k === 'secret') g.secretFusions++; }       // the score's God and Secret terms and the save's God Fusion count read these
+  g.fusionIds.push(id); recompute(g); g.event('banner', FUSIONS[id].name + ' is summoned!'); g.event('summon', id); g.event('fused', id);
   return true;
 }
+// what a Fusion is: 'god' when the roster names it a God (two named Fusions), 'secret' for a Secret (two Gods) or an Elder Secret (two Court God summons of different gods), else 'fusion'
+export function fusionKind(id) { const D = FUSIONS[id]; if (!D) return null; if (D.elder) return 'secret'; const N = D.named ? rosterOf(D.named) : null; return N && (N.kind === 'god' || N.kind === 'secret') ? N.kind : 'fusion'; }
 
 // ---- offers ----
 function rarityRoll(g) { return rollTier('card', rarityCtx(g), g.rl); }       // the tier a level-up slot asks for: src/data/rarity.js (clock, stage, difficulty and luck)

@@ -203,7 +203,8 @@ test('duelist ride styles: Kael (Ember Rider) burns the slam ground; touch ridin
   run(h, 6, { ...I }); assert.ok(!h.p.ride.grind, 'no auto-grind with the helpers off');
 });
 test('spawns: while riding, no new enemy appears in front of the camera within 40 m (they come from the sides and behind)', () => {
-  const g = mk(); g.god = true; g.spawnAcc = 0; g.rideKicks = 1; const [x, z] = flatSpot(g); place(g, x, z, 16); run(g, 2, { ...I, f: 1 });
+  // Hard: this test is about where spawns appear and needs a steady flow of them (Easy now spawns at 0.8x, not 5.6x; see balfix.test.js)
+  const g = new Game(4711, { mode: 'run', duelist: 'kael', offers: false, terrain: 'open', difficulty: 'hard', tidy: false }); g.god = true; g.spawnAcc = 0; g.rideKicks = 1; const [x, z] = flatSpot(g); place(g, x, z, 16); run(g, 2, { ...I, f: 1 });
   let bad = 0, seen = 0; const e = g.en, was = new Uint8Array(e.max);
   for (let t = 0; t < 60 * 40; t++) { run(g, 1, { ...I, f: 1, jump: t % 180 < 20 }); const cy = g.camYaw || 0, fx = -Math.sin(cy), fz = -Math.cos(cy);
     for (let i = 0; i < e.max; i++) { if (e.alive[i] && !was[i]) { seen++; const dx = e.x[i] - g.p.x, dz = e.z[i] - g.p.z, d = Math.hypot(dx, dz); if (d < 40 && (dx * fx + dz * fz) / d > 0.5) bad++; } was[i] = e.alive[i]; } }
