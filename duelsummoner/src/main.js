@@ -83,6 +83,7 @@ import { showOffer, offerKey, offerGuard } from './view/offer.js';
 import { loadModel, loadPuffTexture, loadBlocks, blocksOn } from './view/models.js';
 import { FEEL } from './data/feel.js';
 import { feelPanel } from './view/feelpanel.js';
+import { FusionFx } from './view/fusionfx.js';
 import { RideFx } from './view/ridefx.js';
 import { spawnEnemy } from './sim/enemies.js';
 import { Props } from './view/props.js';
@@ -287,6 +288,7 @@ const rideFx = new RideFx(scene, fx, window.THREE);       // the ride's feedback
 const juice = new Juice(scene, (x, z) => heightAt(x, z), n => fx.shake(n)); juice.cam = camera;
 const groundLife = new GroundLife(scene); const skyLife = new SkyLife(scene);       // small life on the ground of the open world: tufts, stones, flowers, shards (view only)
 const actors = new Actors(scene, assets, fx); actors.ownCtx = { camera, renderer };
+const fusionFx = new FusionFx(fx, juice, actors);       // the attack rule's looks the sim's own records do not draw (statuses, zones, Charge, Totem, Eruption, reaction kinds): src/view/fusionfx.js
 // the approved boards (level editor DUEL-10, DUEL-21, DUEL-22): the rider stands on the character's own board in place of the ride card once the board
 // engine has loaded (src/view/boards.js); ?board=3 (k) or ?board=kael-10 (id) picks one to look at, else the character's Common starter (no board picker yet)
 { const q = devParam('board'); window.__dsBoardId = q ? (/^\d+$/.test(q) ? +q : q) : null; }
@@ -297,6 +299,7 @@ const ambient = new Ambient(scene, assets.butterflyPrep);
 const threads = new LeyThreads(scene, 6);                               // crimson ribbons toward the Gate
 const props = new Props(scene);
 const chase = new ChaseCamera(camera);
+let arenaV = null, arenaFog = null;       // the bench arena's view (src/view/arenaview.js), loaded only when the bench turns the arena on (dev only)
 const input = host.input;
 const minimap = new Minimap($('minimap'));
 syncMap();
@@ -609,6 +612,7 @@ document.addEventListener('focusin', e => { if (MODE !== 'play' && audio.ok && a
 function onEvent(type, a, b, c, data) {
   soundFor(type, a, b, c, data);
   rideFx.event(type, a, b, c, data, game.p);
+  if (type === 'fire') fusionFx.onFire(game, a, b, c, data); else if (type === 'reaction') fusionFx.onReaction(game, a, b, data);
   if (type === 'hurt' && !c) actors.riderShot(b ? 'hit_heavy' : 'hit_light');       // the rider's flinch, once, on the hit itself
   if (actors.rig) { if (type === 'hurt' && !c) actors.rig.overlay('hurt'); else if (type === 'levelup') actors.rig.once('level_up'); else if (type === 'fusionchest') actors.rig.once('fusion'); }      // one-shot poses, played only if the clip exists
   if (type === 'bosscard') { const el = $('bosscard'); if (kit && kit.bossCard()) { /* the kit's boss bar slams the name */ } else if (el) { el.textContent = data; el.classList.add('on'); document.body.classList.add('cardon'); clearTimeout(el._t); el._t = setTimeout(() => { el.classList.remove('on'); document.body.classList.remove('cardon'); }, 2500); } }       // the stage boss's name, in the top third, 2.5 s
@@ -937,14 +941,14 @@ function frame(now) {
 
   if (MODE === 'play') { const dv = new T.Vector3(ip.x, ip.y + 1, ip.z).project(camera); window.__dealFrom = { x: (dv.x + 1) / 2 * innerWidth, y: (1 - dv.y) / 2 * innerHeight }; }       // where the level-up cards fan out from
   devTick(now); bars.tick(dtReal || 0.016, game, document.body.classList.contains('rm'), performance.now());
-  chase.cols = game.colliders; chase.fovK = fovK; chase.lagT = FEEL.cam.lag; chase.lookAhead = game.p.ride && game.p.ride.on ? FEEL.cam.lookAhead : 0; sky.position.copy(camera.position); if (gateSeal) gateSeal.userData.update(camera.position, performance.now() / 1000); teleGuard(); rideCam(dtReal || 0.016); pipeCam(dtReal || 0.016); chase.update(ip, input.yaw, input.pitch, dtReal || 0.016); rideJuice(dtReal || 0.016); braceTick();
+  chase.cols = game.colliders; chase.fovK = fovK; chase.lagT = FEEL.cam.lag; chase.lookAhead = game.p.ride && game.p.ride.on ? FEEL.cam.lookAhead : 0; sky.position.copy(camera.position); if (gateSeal) gateSeal.userData.update(camera.position, performance.now() / 1000); teleGuard(); rideCam(dtReal || 0.016); pipeCam(dtReal || 0.016); if (arenaV && arenaV.on) arenaV.cam(camera, game, input, dtReal || 0.016); else chase.update(ip, input.yaw, input.pitch, dtReal || 0.016); rideJuice(dtReal || 0.016); braceTick();
   // the menu camera: lower and almost level, so the horizon sits about 47% down and the dunes, the mesa and the gate beam show behind the panels, while Kael stays where he was on screen
   if (MODE === 'start' && game.p && !(game.p.ride && game.p.ride.on)) { game.p.ride = Object.assign(makeRide(), { on: true, heading: game.p.face || 0, speed: 0 }); game.p.grounded = true; }       // the menu: the duelist stands on the hovering card (the ride pose's idle sway), never on foot
   if (MODE === 'start' && !(window.__ds && window.__ds.camHold)) { const tc = performance.now() / 1000, ac = (menuLandmark() ? Math.atan2(game.map.spawn.x - menuLandmark().x, game.map.spawn.z - menuLandmark().z) : 0.7) + Math.sin(tc * 0.08) * 0.5, pc = game.p; camera.position.set(pc.x + Math.sin(ac) * 7.2, pc.y + 1.35 + Math.sin(tc * 0.3) * 0.12, pc.z + Math.cos(ac) * 7.2); const sh = innerWidth > innerHeight * 1.25 ? (document.body.dataset.cam === 'left' ? -3.4 : 0) : 0; camera.lookAt(pc.x - Math.cos(ac) * sh, camera.position.y + 0.42, pc.z + Math.sin(ac) * sh); }       // the Camp: a slow orbit around the duelist while a menu is up (view only)
   if (window.__ds && window.__ds.camHold) { const h = window.__ds.camHold; camera.position.set(h.x, h.y, h.z); camera.lookAt(h.lx, h.ly, h.lz); }   // test hook: fixed camera for pictures
   updateSee(camera, ip, renderer);                                         // the see-through uniforms, from the unshaken camera and the smoothed duelist
   if (MODE === 'play') ambient.update(dtReal, camera, game.en);
-  threads.update(game.mode !== 'classic' && game.map ? game.map.gate : null, ip, MODE === 'play' ? dtReal : 0, camera, MODE === 'play' && game.boss.state === 'idle' && !game.offer, !!(game.p && game.p.ride && game.p.ride.on));
+  threads.update(game.mode !== 'classic' && game.map && !(arenaV && arenaV.on) ? game.map.gate : null, ip, MODE === 'play' ? dtReal : 0, camera, MODE === 'play' && game.boss.state === 'idle' && !game.offer, !!(game.p && game.p.ride && game.p.ride.on));
   fx.applyShake(camera);
   if (fx.push > 0) { fx.push = Math.max(0, fx.push - dtReal); const u = 1 - fx.push / 2; camera.fov = baseV * (1 - 0.24 * Math.sin(Math.PI * Math.min(1, u))); camera.updateProjectionMatrix(); fovDirty = true; }
   else if (fovDirty) { camera.fov = baseV; camera.updateProjectionMatrix(); fovDirty = false; }
@@ -979,14 +983,16 @@ function frame(now) {
   { const rm = save.settings.reduceMotion, on = MODE === 'play' && game.p && audio.ok && audio.ctx, U = blitMat.uniforms, FX = on ? soundsNow() : [], LV = on ? light(Math.max(heatNow, runSignal.mods || 0), FX) : 0, A = on ? musicAccents() : null;       // the look follows what you hear (owner's clip, 28 Nov): the sky behind the land's silhouette lifts on the music's hits and on the big effects at the frame their sound plays, then falls back to dark; at most 3 peaks a second (light() caps it)
     U.uLit.value = window.__ds && window.__ds.litForce >= 0 ? window.__ds.litForce : (rm ? LV * 0.35 : LV); if (curTheme && curTheme.now && curTheme.now.sun) U.uLitC.value.setHex(curTheme.now.sun.color).lerp(LIT_WARM, 0.45);
     actors.tune = A && !rm ? A.tune : 0; if (on && window.__ds && window.__ds.litLog) window.__ds.litLog.push([+audio.ctx.currentTime.toFixed(3), +LV.toFixed(2), FX.map(f => f.group).join(','), A ? +A.kick.toFixed(2) : 0, A ? +A.tune.toFixed(2) : 0]); }       // __ds.litLog: a test reads the light and the sounds frame by frame
-  { const B = beat(), rm = save.settings.reduceMotion; blitMat.uniforms.uBeat.value = rm ? 0 : B.pulse; blitMat.uniforms.uVibeT.value = (performance.now() / 1000 * 0.03) % 1; document.documentElement.style.setProperty('--beat', rm ? '0' : B.pulse.toFixed(2)); { const U = blitMat.uniforms, on = MODE === 'play' && game.p && save.settings.vision !== false; U.uVis.value += ((on ? (rm ? 0.3 : 0.62) : (MODE !== 'play' && save.settings.vision !== false ? (rm ? 0.12 : 0.26) : 0)) - U.uVis.value) * 0.05; if (!on) U.uRip.value.z = 9999;       /* the menus keep a quiet share of the vision look behind them */ U.uVisT.value = (performance.now() / 1000) % 2000; if (on) U.uRip.value.set(game.p.x, game.p.z, rm ? 9999 : (B.bar + B.ph) / 4 * 86); juice.motes(on ? game.p.x : 0, on ? game.p.y : 0, on ? game.p.z : 0, U.uVisT.value, rm ? 0 : B.pulse, on ? U.uVis.value / 0.62 : 0, camera.position.x, camera.position.y, camera.position.z, MODE === 'play' && !!game.p); const pl = MODE === 'play' && game.p; WT.value = U.uVisT.value; setMist(curTheme, pl ? heightAt(game.p.x, game.p.z) : 0, U.uVisT.value, pl && game.map && game.map.big); if (pl && detailLevel() !== 'low') groundLife.update(game.p.x, game.p.z, dtReal || 0.016); if (pl) skyLife.update(game.p.x, game.p.z, dtReal || 0.016, heightAt); if (pl) { const gy = heightAt(game.p.x, game.p.z); groundTrack(game.p.x, game.p.z, game.p.y - gy < 0.2, dtReal || 0.016); { const PK = game.map && game.map.world && game.map.world.parks; setGroundParks(PK ? PK.near(camera.position.x, camera.position.z, 260).sort((p1, p2) => ((p1.x - camera.position.x) ** 2 + (p1.z - camera.position.z) ** 2) - ((p2.x - camera.position.x) ** 2 + (p2.z - camera.position.z) ** 2)) : []); } } }       // the vision look: flowing colour over the land, contour light bands, a ripple every four beats, and floating motes
+  { const B = beat(), rm = save.settings.reduceMotion; blitMat.uniforms.uBeat.value = rm ? 0 : B.pulse; blitMat.uniforms.uVibeT.value = (performance.now() / 1000 * 0.03) % 1; document.documentElement.style.setProperty('--beat', rm ? '0' : B.pulse.toFixed(2)); { const U = blitMat.uniforms, on = MODE === 'play' && game.p && save.settings.vision !== false && !(arenaV && arenaV.on); if (arenaV && arenaV.on) U.uVis.value = 0; U.uVis.value += ((on ? (rm ? 0.3 : 0.62) : (MODE !== 'play' && save.settings.vision !== false ? (rm ? 0.12 : 0.26) : 0)) - U.uVis.value) * 0.05; if (!on) U.uRip.value.z = 9999;       /* the menus keep a quiet share of the vision look behind them */ U.uVisT.value = (performance.now() / 1000) % 2000; if (on) U.uRip.value.set(game.p.x, game.p.z, rm ? 9999 : (B.bar + B.ph) / 4 * 86); juice.motes(on ? game.p.x : 0, on ? game.p.y : 0, on ? game.p.z : 0, U.uVisT.value, rm ? 0 : B.pulse, on ? U.uVis.value / 0.62 : 0, camera.position.x, camera.position.y, camera.position.z, MODE === 'play' && !!game.p); const pl = MODE === 'play' && game.p; WT.value = U.uVisT.value; setMist(curTheme, pl ? heightAt(game.p.x, game.p.z) : 0, U.uVisT.value, pl && game.map && game.map.big && !(arenaV && arenaV.on)); if (pl && detailLevel() !== 'low') groundLife.update(game.p.x, game.p.z, dtReal || 0.016); if (pl) skyLife.update(game.p.x, game.p.z, dtReal || 0.016, heightAt); if (pl) { const gy = heightAt(game.p.x, game.p.z); groundTrack(game.p.x, game.p.z, game.p.y - gy < 0.2, dtReal || 0.016); { const PK = game.map && game.map.world && game.map.world.parks; setGroundParks(PK ? PK.near(camera.position.x, camera.position.z, 260).sort((p1, p2) => ((p1.x - camera.position.x) ** 2 + (p1.z - camera.position.z) ** 2) - ((p2.x - camera.position.x) ** 2 + (p2.z - camera.position.z) ** 2)) : []); } } }       // the vision look: flowing colour over the land, contour light bands, a ripple every four beats, and floating motes
     juice.ledBegin(B.pulse);
-    if (MODE === 'play' && game.p) juice.led(game.p.x, heightAt(game.p.x, game.p.z) + 0.08, game.p.z, 1.3, 0x46e0ff); juice.ledEnd(); }       // the beat look: the screen breathes with the beat, and every summon and the card ride a neon ring in their element's colour
-  juice.focus = game.p; for (const o of game.fx || []) if (o.on) juice.rec(o); juice.amount = save.settings.reduceMotion ? 0.4 : 1; juice.update(Math.min(0.05, dtReal || 0.016));
-  rideFx.frame(game, Math.min(0.1, dtReal || 0.016));
+    if (MODE === 'play' && game.p && !(arenaV && arenaV.on)) juice.led(game.p.x, heightAt(game.p.x, game.p.z) + 0.08, game.p.z, 1.3, 0x46e0ff); juice.ledEnd(); }       // the beat look: the screen breathes with the beat, and every summon and the card ride a neon ring in their element's colour
+  if (MODE === 'play') fusionFx.frame(game, Math.min(0.05, dtReal || 0.016));
+  juice.focus = arenaV && arenaV.on ? null : game.p; for (const o of game.fx || []) if (o.on) juice.rec(o); juice.amount = save.settings.reduceMotion ? 0.4 : 1; juice.update(Math.min(0.05, dtReal || 0.016));
+  if (!(arenaV && arenaV.on)) rideFx.frame(game, Math.min(0.1, dtReal || 0.016));
   fx.update(dtReal, camera);
   props.cam = camera.position; props.update(game);
   syncDoor(); syncSky(); sandDust(); drawTags(); minimap.draw(game, input.yaw); if (mapOpen) minimap.drawFull($('fullmap'), game, input.yaw);
+  if (arenaV) arenaV.frame(game, [mapMesh, sceneryGroup, grassMesh, farSil && farSil.group, gateSeal, waterMesh, seaMesh, doorMesh, skyMesh, groundLife.mesh, skyLife.m, props.group], actors);       // the bench arena (dev only): no world, no rider
   showFlash(game);
   const a1 = performance.now();
   trimUploads();
@@ -1054,7 +1060,7 @@ const DS_HOOKS = {
   kit: () => kit,       // the UI kit's bridge (test hook)
   courtNow: god => { game.opts.court = god; loadMapModels(godDeck(god)); skyArm(game, game.p.x, game.p.z); return enterSky(game); },       // test hook: meet a god in the sky arena here and now
   skyNow: () => { skyArm(game, game.p.x, game.p.z); return enterSky(game); },       // test hook: up to the sky arena from here
-  fitHud, minimap, props, game, input, chase, touch, pickAndUse, threads, ambient, toggleMap, mapIsOpen: () => mapOpen, cfg: CFG, camera, scene, actors, assets, prof,
+  fitHud, minimap, props, game, input, chase, fusionFx, touch, pickAndUse, threads, ambient, toggleMap, mapIsOpen: () => mapOpen, cfg: CFG, camera, scene, actors, assets, prof,
   mode: () => MODE, SD,
   start: begin, begin, results, setMode, menus, fx, onEvent, save,
   pickDuelist, freeze: v => { frozen = !!v; }, signal: runSignal, audio,
@@ -1067,7 +1073,7 @@ const DS_HOOKS = {
   perfRead: () => ({ frames: perf.frames, ms: performance.now() - perf.t0, worstFrameMs: perf.worst }),
   renderRead: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles })       // test hook: draw calls and triangles of the last frame (all passes)
 };
-bootBench({ chimera: chimeraState, game, host, save, begin, menus, maps: MAPS_ALL, input, chase, camera, mode: () => MODE, resume: () => { if (MODE === 'pause') $('resumeBtn').click(); }, propLooks: async ids => { const want = ids.filter(id => !BLOCKS_M[id]); await Promise.all([want.length ? loadMapModels(want) : null, loadLooks()]); for (const id of ids) if (!placeKitIds_.includes(id)) placeKitIds_.push(id); setPlaceKit(placeKitIds_.filter(k => BLOCKS_M[k]).map(k => ({ id: k, geo: blockMergedM(BLOCKS_M[k]) }))); return ids.filter(id => !!BLOCKS_M[id]); }, kit: () => kit, trick: TRICKTEST, writeSave, simMeta, fresh: freshSave, boardsOf, riderOk: id => !!(BLOCKS_M[id] || actors.rigs[id]), afterSave: () => { applySettings(); if (kit && MODE === 'start') kit.showTitle(); } });       // the straight drop and window.__dsBench (dev only)
+bootBench({ chimera: chimeraState, game, host, save, begin, menus, maps: MAPS_ALL, input, chase, camera, arenaView: (on, o) => { const go = () => { arenaV.set(on, o); if (on) { arenaFog = arenaFog || { near: scene.fog.near, far: scene.fog.far }; } else if (arenaFog) { scene.fog.near = arenaFog.near; scene.fog.far = arenaFog.far; arenaFog = null; } }; if (arenaV) go(); else if (on) import('./view/arenaview.js').then(M => { arenaV = arenaV || new M.ArenaView(scene); go(); }); }, mode: () => MODE, resume: () => { if (MODE === 'pause') $('resumeBtn').click(); }, propLooks: async ids => { const want = ids.filter(id => !BLOCKS_M[id]); await Promise.all([want.length ? loadMapModels(want) : null, loadLooks()]); for (const id of ids) if (!placeKitIds_.includes(id)) placeKitIds_.push(id); setPlaceKit(placeKitIds_.filter(k => BLOCKS_M[k]).map(k => ({ id: k, geo: blockMergedM(BLOCKS_M[k]) }))); return ids.filter(id => !!BLOCKS_M[id]); }, kit: () => kit, trick: TRICKTEST, writeSave, simMeta, fresh: freshSave, boardsOf, riderOk: id => !!(BLOCKS_M[id] || actors.rigs[id]), afterSave: () => { applySettings(); if (kit && MODE === 'start') kit.showTitle(); } });       // the straight drop and window.__dsBench (dev only)
 exposeDev('__ds', DS_HOOKS);       // the test hooks: never on the page in a player build (src/core/devgate.js)
 window.DSPanelLink = { game, toggleMap: v => toggleMap(v) };       // what the second screen's panel reads (src/view/thorpanel.js): the running game and the map toggle, nothing else
 if (/[?&]fxlab\b/.test(DQ)) import('./view/fxlab.js').then(m => m.startLab(DS_HOOKS));
