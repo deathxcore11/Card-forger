@@ -26,6 +26,7 @@ out.push(table(H, [
   metric('median run clock at end (min)', r => f1(med(r.map(x => x.endRunMin)))),
   metric('median sim time at end (min)', r => f1(med(r.map(x => x.endSimMin)))),
   metric('stage reached (mean)', r => f1(mean(r.map(x => x.stageReached)))),
+  metric('reached the sky arena (Hard) / won there', r => r.some(x => x.difficulty === 'hard') ? pc(r.filter(x => x.sky && x.sky.state !== 'mouth').length, r.length) + ' / ' + pc(r.filter(x => x.sky && x.sky.state === 'won').length, r.length) : '-'),
   metric('level at end (median)', r => f0(med(r.map(x => x.level)))),
   metric('kills (median)', r => f0(med(r.map(x => x.kills)))),
   metric('gold earned (median)', r => f0(med(r.map(x => x.gold)))),
@@ -57,7 +58,7 @@ out.push(table(['run minute', ...groups.map(g => g.key + ' kills/min'), ...group
 
 out.push('\n## Damage landed by source (overkill left out; share of all, mean of runs)\n');
 const CL = ['rider', 'summons', 'fusions', 'items', 'spells', 'burn', 'other'];
-out.push(table(H, [...CL.map(c => metric(c === 'other' ? 'other (hits with no named source)' : c === 'rider' ? 'rider (card throw, landing slams, run-through)' : c, r => f1(100 * mean(r.map(x => x.damage.byClass[c] / Math.max(1, x.damage.total)))) + '%')),
+out.push(table(H, [...CL.map(c => metric(c === 'other' ? 'other (no named source: show-stoppers, element zones, venom, blasts)' : c === 'rider' ? 'rider (card throw, landing slams, run-through)' : c, r => f1(100 * mean(r.map(x => x.damage.byClass[c] / Math.max(1, x.damage.total)))) + '%')),
   metric('of all: landed by reactions', r => f1(100 * mean(r.map(x => x.damage.reactions / Math.max(1, x.damage.total)))) + '%'),
   metric('damage logged by the game / damage landed (overkill)', r => f1(mean(r.map(x => (x.damage.rawTotal || 0) / Math.max(1, x.damage.total)))) + 'x')]));
 out.push('\nTop named sources (share of landed damage, mean of runs):\n');

@@ -85,11 +85,11 @@ export function runOne({ seed, difficulty = 'medium', skill = 'avg', meta = 'ful
   for (const a of Object.values(g.dealtLog || {})) for (const v of a) raw += v || 0;
   for (const k of Object.keys(byClass)) byClass[k] = Math.round(byClass[k]);
   const S = g.fx3 || { reactions: 0, reactBy: {}, stoppers: 0 }, simMin = g.t / 60;
-  const phase = !g.over ? null : g.gate.state === 'fight' ? 'stage boss fight' : g.ot2 ? (g.shadeOn || (g.ot2 && g.ot2.shades) ? 'overtime (shades out)' : 'overtime') : g.sp.some(s => s.alive && !s.dead && (s.role === 'elite' || s.role === 'bossA' || s.role === 'bossB')) ? 'elite or mini boss up' : 'horde';
+  const phase = !g.over ? null : g.sky ? (g.sky.state === 'mouth' ? 'riding to the last Mouth' : 'sky arena') : g.gate.state === 'fight' ? 'stage boss fight' : g.ot2 ? (g.shadeOn || (g.ot2 && g.ot2.shades) ? 'overtime (shades out)' : 'overtime') : g.sp.some(s => s.alive && !s.dead && (s.role === 'elite' || s.role === 'bossA' || s.role === 'bossB')) ? 'elite or mini boss up' : 'horde';
   for (const s of bosses) delete s.at;
   return {
     seed, difficulty, skill, meta, duelist,
-    result: g.won ? 'win' : g.over ? 'death' : 'timeout', endRunMin: r1(runT() / 60), endSimMin: r1(simMin), stageReached: g.stage + 1, stagesCleared: g.stagesCleared | 0,
+    result: g.won ? 'win' : g.over ? 'death' : 'timeout', endRunMin: r1(runT() / 60), endSimMin: r1(simMin), stageReached: g.stage + 1, stagesCleared: g.stagesCleared | 0, sky: g.sky ? { state: g.sky.state, sealsBroken: g.sky.broken | 0, simMin: g.sky.t !== undefined ? r1(g.sky.t / 60) : null } : null,
     killedBy: g.over ? (g.killedBy || null) : null, deathPhase: phase, hpEnd: Math.round(g.p.hp), maxHp: Math.round(g.p.maxHp),
     kills: g.kills, stages: stages.map(s => ({ stage: s.stage, simMin: r1((s.t1 - s.t0) / 60), kills: s.k1 - s.k0, killsPerMin: r1((s.k1 - s.k0) / Math.max(1 / 60, (s.t1 - s.t0) / 60)) })),
     damage: { total: Math.round(total), rawTotal: Math.round(raw), byClass, byMin: Array.from(effMin, v => Math.round(v || 0)), reactions: Math.round(effReact), bySource: dealt },

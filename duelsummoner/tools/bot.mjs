@@ -49,7 +49,8 @@ export function botRecord(g, bot) {
     let ax = 0, az = 0, best = 400; const m = g.pick;
     for (let i = 0; i < m.max; i++) { if (!m.alive[i]) continue; const dx = m.x[i] - p.x, dz = m.z[i] - p.z, d2 = dx * dx + dz * dz; const dw = g.skilledBuild && m.kind[i] >= 2 ? d2 * 0.08 : d2; if (dw < best) { best = dw; ax = dx; az = dz; } }
     const al = Math.sqrt(ax * ax + az * az) || 1; ax /= al; az /= al;
-    let cx = 0, cz = 0, target = g.chests.find(c => c.guaranteed && !c.open) || g.chests.find(c => !c.open);       // the banner says a Fusion chest has appeared: a player goes to it first
+    const ug = bot.urgentFn ? bot.urgentFn(g, bot) : null;
+    let cx = 0, cz = 0, target = ug || g.chests.find(c => c.guaranteed && !c.open) || g.chests.find(c => !c.open);       // urgentFn: a goal that comes before everything (tools/goodbot.mjs: the sky arena)       // the banner says a Fusion chest has appeared: a player goes to it first
     if (g.mode && g.mode !== 'classic' && g.gate && g.gate.awake && g.gate.state === 'closed') { if (bot.awakeT === undefined) bot.awakeT = g.sc; if (!target || g.sc - bot.awakeT > 40) target = null; } else bot.awakeT = undefined;
     if (!target && g.world) { const a = g.world.altar; if (a && !a.used && g.t > 20) target = a; }
     let hold = false;
@@ -70,7 +71,7 @@ export function botRecord(g, bot) {
       else if (g.gate && g.gate.awake && g.gate.state === 'closed' && !bot.noGateSense) { target = { x: g.map.gate.x, z: g.map.gate.z }; hold = Math.hypot(target.x - p.x, target.z - p.z) < 3; }
     }
     if (!target && bot.goalFn) { const gl = bot.goalFn(g, bot); if (gl) { target = gl.t; hold = !!gl.hold; } }       // the big desert: where to go when there is nothing urgent (explore, a pocket, the door once it is known)
-    bot.hold = hold; bot.urgent = !!(g.mode && g.mode !== 'classic' && target && (g.circle || g.altar || (g.gate && g.gate.awake))) || !!(target && bot.shopping);
+    bot.hold = hold; bot.urgent = !!(g.mode && g.mode !== 'classic' && target && (g.circle || g.altar || (g.gate && g.gate.awake))) || !!(target && bot.shopping) || !!ug;
     if (target) {                                                              // walk the way a path exists, not through walls
       const key = Math.round(target.x) + ',' + Math.round(target.z);
       if (!bot.flow) { bot.flow = new Flow(); bot.flow.col = g.colliders; bot.flow.rebuild(); }       // the bot walks round trunks and boulders like the horde does

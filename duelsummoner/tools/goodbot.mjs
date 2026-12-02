@@ -72,6 +72,18 @@ function goal(g, bot) {
   return { t: { x: p.x + Math.cos(bot.hd) * 150, z: p.z + Math.sin(bot.hd) * 150 }, hold: false };
 }
 
+// ---- Hard's sky arena (src/sim/sky.js): ride into the last Mouth; on the Fifth Seat, while the boss is sealed, go trick inside the nearest unbroken
+// seal ring; while it is open (10 s), stay on the boss. Nothing else on the land matters once the Mouth is open.
+function skyGoal(g, bot) {
+  const S = g.sky; if (!S) { bot.seal = null; return null; }
+  if (S.state === 'mouth') return { x: S.x, z: S.z };
+  if (S.state !== 'fight') return null;
+  const p = g.p; bot.seal = null;
+  if (S.open <= 0 && S.broken < S.seals.length) { let bd = 1e18; for (const q of S.seals) { if (q.done) continue; const d = (q.x - p.x) ** 2 + (q.z - p.z) ** 2; if (d < bd) { bd = d; bot.seal = q; } } if (bot.seal) return { x: bot.seal.x, z: bot.seal.z }; }
+  const B = S.boss; if (!B || !B.alive) return { x: S.cx, z: S.cz };       // open (or every seal broken): circle the boss about 8 m out, so the summons reach it
+  const a = Math.atan2(p.z - B.z, p.x - B.x) + 0.7; return { x: B.x + Math.cos(a) * 8, z: B.z + Math.sin(a) * 8 };
+}
+
 // ---- the riding layer: the walking bot's stick steers the card; ollies, tricks and the special on top ----
 function ride(g, bot, c) {
   const p = g.p, r = p.ride, sk = bot.sk; bot.k++;
@@ -82,6 +94,7 @@ function ride(g, bot, c) {
     bot.air = 0;
     if (c.f * Math.cos(r.heading) - c.r * Math.sin(r.heading) > 0.5 && !bot.danger) { const L = Math.hypot(c.f, c.r) || 1, side = (c.r * Math.cos(r.heading) + c.f * Math.sin(r.heading)) >= 0 ? 1 : -1; c.f = Math.cos(r.heading + side * 1.4) * -1 * L; c.r = Math.sin(r.heading + side * 1.4) * L; }       // keep the speed: a stick that wants to go back carves round instead of braking to a stop
     if (bot.popT > 0) { bot.popT--; c.jump = bot.popT > 0; return; }       // the crouch, then the release pops
+    if (bot.seal && Math.hypot(bot.seal.x - p.x, bot.seal.z - p.z) < 7) { bot.popT = 3; bot.popAt = bot.k; c.jump = true; return; }       // in a seal ring: pop again the moment the card lands (air time is what breaks it)
     if (bot.danger || (bot.crowd >= 3 && bot.k - bot.popAt > 20) || bot.k - bot.popAt > sk.ollieEvery) { bot.popT = bot.danger ? 6 : 14; bot.popAt = bot.k; c.jump = true; }
     return;
   }
@@ -96,7 +109,7 @@ export function newGoodBot(skill, seed) {
   const bot = newBot({ focus: false, world: true });
   Object.assign(bot, { sk, skill, rng: lcg(0x9E3779B1 ^ Math.imul(seed | 0, 2654435761) ^ skill.length), picks: [], specials: 0, k: 0, air: 0, popT: 0, popAt: 0, skip: new Set(), stay: 0, hd: 0, hdT: -1e9, circleAfter: sk.otFarm });
   bot.hd = bot.rng() * 6.283;
-  bot.goalFn = goal; bot.rider = ride;
+  bot.goalFn = goal; bot.rider = ride; bot.urgentFn = skyGoal;
   const memo = new WeakMap();
   bot.seeTell = (g, t) => { let s = memo.get(t); if (!s || t.t < s.t0) { s = { t0: t.t, ok: bot.rng() < sk.dodge }; memo.set(t, s); } s.t0 = t.t; return s.ok && t.t >= sk.react; };
   return bot;
