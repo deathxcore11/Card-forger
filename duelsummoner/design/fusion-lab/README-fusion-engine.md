@@ -3,6 +3,7 @@
 Reference code, seen running only in the Fusion Lab in a cloud browser. Not tuned. Port the rules, not the drawing code.
 
 ## Files
+- In the game: `chimera.js` and `fusion.js` now live in `src/lab/` (the app ships src/, not design/); `fusion.js` is the 30 Nov copy with FX_AB2 (all 320 basics) and hm-<id>-N ids. The game's port of the rules is `src/sim/fusion.js` (numbers in `src/data/fusion.js`); the fused bodies run in the block runtime (`src/view/chimera.js`, runtime files in `assets/models/blocks/runtime/`).
 - `chimera.js`: helpers (chiBuild, chiBox, chiCols, chiScale, chiName).
 - `fusion.js`: `fuse(a, b, rng)` returns the id `fx_<a>__<b>` and registers a model recipe plus `FX[id]`.
 - `sim.js`: `atkOf(id)` builds the attack from the fusion tree. `cast`, `hit`, `fire`, `ult` run it. Also the lab enemies.

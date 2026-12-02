@@ -75,7 +75,7 @@ export class Game {
 
   reset(seed = this.seed, duelist) {
     { const own = this._own; if (own) for (const k of Object.keys(this)) if (k !== '_own' && !own.has(k)) this[k] = undefined; }       // a reused Game plays like a new one: the surge clock, banked combos, landmarks found and offer pacing start again (undefined, not delete, keeps the object fast)
-    this.seed = seed; this.streams = makeStreams(seed); this.rsp = () => this.streams.spawn.next(); this.rl = () => this.streams.loot.next(); this.rc = () => this.streams.combat.next(); this.rcos = () => this.streams.cosmetic.next(); this.duelist = duelist || this.duelist || 'kael';
+    this.seed = seed; this.streams = makeStreams(seed); this.rsp = () => this.streams.spawn.next(); this.rl = () => this.streams.loot.next(); this.rc = () => this.streams.combat.next(); this.rcos = () => this.streams.cosmetic.next(); this.rfx = () => this.streams.fusion.next(); this.fxMut = {}; this.benchHeld = null; this.duelist = duelist || this.duelist || 'kael';
     this.oathList = (this.opts.oaths || []).filter(id => OATH_BY_ID[id]); this.oaths = {}; for (const id of this.oathList) this.oaths[id] = true; sealInit(this);      // Oaths: run rules sworn before the run
     this.t = 0; this.kills = 0; this.xp = 0; this.level = 1; this.xpCur = 0; this.xpNeed = xpNeeded(1); this.pendingLevels = 0; this.coins = 0;
     this.over = false; this.ended = false; this.killedBy = null; this.damageBy = {}; this.lastSrc = null; this.won = false; this.otStep = -1; this.otAcc = 0; this.god = false; this.bossKilled = false; this.elitesKilled = 0; this.fusions = 0; this.winAt = 0;

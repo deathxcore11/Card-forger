@@ -7,6 +7,7 @@ import { litSeals } from '../sim/ride.js';
 import { KIND_LIST, BOSS_COLORS as BC } from '../data/enemies.js';
 import { ELEMENT_COLOR } from '../sim/desert.js';
 import { MONSTERS, FUSIONS, formOf } from '../data/cards.js';
+import { LEGACY_BODY } from '../data/basics.js';
 import { detailLevel } from './grass.js';
 import { MAP } from '../data/map.js';
 import { SCALE, summonSize } from '../data/scale.js';
@@ -38,11 +39,11 @@ const kindLift = K => (K.model ? 0 : K.id === 3 ? 0.7 : K.id === 2 ? 1.2 : 0.85)
 // a map theme casts its own enemies over the sim kinds (husk the swarm, runner the rusher, seer the shooter, golem the charger, bloat the exploder, scarab the flyer, hunter the pack): set before the actors are built
 export function setEnemyModels(prefix, have, night) { const job = { 0: 'swarm', 1: 'rusher', 2: 'shooter', 3: 'charger', 4: 'exploder', 5: 'flyer', 6: 'shielded' }; let ch = false; for (const k in job) { const d = 'e-' + prefix + '-' + job[k], n = 'n-' + prefix + '-' + job[k], id = night && have(n) ? n : d; if (have(id) && BLK_ENEMY[k] !== id) { BLK_ENEMY[k] = id; ch = true; } } return ch; }       // a map's own enemy bodies; at night the map's night creatures take over the jobs they have a body for. True when a body changed.
 export function setBossModel(id, have) { if (have(id)) { BLK_SPECIAL.pharaoh = id; return true; } return false; }       // the stage boss wears the map's own boss body
-const BLK_SUMMON = { 'ember-wyvern': ['wyv1', 'wyv2', 'wyv3'], 'cinder-hatchling': ['hat1', 'hat2', 'hat3'], 'sigil-familiar': ['familiar'], 'twinflare-tyrant': ['tyrant'], 'rune-apprentice': ['newt'], 'astral-magus': ['strix'] };       // the roster renamed the Rune Apprentice to the Rune Newt and the Astral Magus to the Astral Strix (22 Nov)
+const BLK_SUMMON = LEGACY_BODY;       // the roster renamed the Rune Apprentice to the Rune Newt and the Astral Magus to the Astral Strix (22 Nov)
 const BLK_SPECIAL = { warden: 'warden', pharaoh: 'king', idol: 'jackalT' };       // the gate boss is the Hollow King; the Twin Jackal Idols are a pair (jackalT and jackalC)
-const blkSummon = (id, form) => { const R = MONSTERS[id] && MONSTERS[id].roster ? MONSTERS[id].forms.map(f => f.modelId) : FUSIONS[id] && FUSIONS[id].elder ? FUSIONS[id].forms.map(f => f.modelId) : null, L = R || BLK_SUMMON[id]; const k = L && L[Math.min(form, L.length - 1)]; return k && BLOCKS[k] ? k : null; };       // a roster summon wears its own baked body for each form
+const blkSummon = (id, form) => { const R = MONSTERS[id] && MONSTERS[id].roster ? MONSTERS[id].forms.map(f => f.modelId) : FUSIONS[id] && (FUSIONS[id].elder || FUSIONS[id].baked) ? FUSIONS[id].forms.map(f => f.modelId) : null, L = R || BLK_SUMMON[id]; const k = L && L[Math.min(form, L.length - 1)]; return k && BLOCKS[k] ? k : null; };       // a roster summon wears its own baked body for each form
 const bodyOf = p => { const L = MONSTERS[p] && MONSTERS[p].roster ? MONSTERS[p].forms.map(f => f.modelId) : BLK_SUMMON[p]; return L && L[L.length - 1]; };
-export const summonReady = id => { const D = MONSTERS[id]; if (D && D.roster) return D.forms.every(f => BLOCKS[f.modelId]); const F = FUSIONS[id]; return !(F && F.from) || F.from.every(summonReady); };       // its body files are loaded (a Fusion: its parents')
+export const summonReady = id => { const D = MONSTERS[id]; if (D && D.roster) return D.forms.every(f => BLOCKS[f.modelId]); const F = FUSIONS[id]; return !(F && F.from) || !!(F.baked && BLOCKS[F.baked]) || F.from.every(summonReady); };       // its body files are loaded (a Fusion: its parents')
 
 const T = window.THREE;
 const lambert = (color, extra, k) => actorLit(new T.MeshLambertMaterial(Object.assign({ color, flatShading: true }, extra || {})), k || 1);
@@ -342,7 +343,7 @@ export class Actors {
     let modelled = true;
     if (!summonReady(id)) { const e = new T.Group(); e.userData.pending = true; e.userData.formIdx = form; e.userData.size = size; this.scene.add(e); return e; }       // its body is still on the way (a few frames): nothing is drawn rather than a stand-in
     let bk = blkSummon(id, form);
-    { const F = FUSIONS[id]; if (F && F.from && !F.elder) { const P = F.from.map(p => { if (FUSIONS[p]) { const q = BLOCKS['fx_' + p]; return q && q.rtId; } const k9 = bodyOf(p); return k9 && BLOCKS[k9] ? k9 : null; }); if (P[0] && P[1]) { const k = 'fx_' + id, M = BLOCKS[k] || fusedBody(P[0], P[1], 7); if (M) { BLOCKS[k] = M; bk = k; } } } }       // a Fusion: one fused body of its two parents' full forms (the lab's v7 body rule)
+    { const F = FUSIONS[id]; if (F && F.from && !F.elder && !(F.baked && bk)) { const P = F.from.map(p => { if (FUSIONS[p]) { const q = BLOCKS['fx_' + p]; return q && q.rtId; } const k9 = bodyOf(p); return k9 && BLOCKS[k9] ? k9 : null; }); if (P[0] && P[1]) { const k = 'fx_' + id, M = BLOCKS[k] || fusedBody(P[0], P[1], 7); if (M) { BLOCKS[k] = M; bk = k; } } } }       // a Fusion: one fused body of its two parents' full forms (the lab's v7 body rule)
     if (bk) { g = this._blk(bk, size, 'max', true); if (id === 'ember-wyvern' || id === 'twinflare-tyrant' || id === 'sigil-familiar') g.userData.fly = true; if (id === 'cinder-hatchling' || id === 'rune-apprentice') g.userData.walk = true; }       // the block look: the summon in its own form
     else if (id === 'ember-wyvern' && form === 0 && A.wyvernPrep) { const cr = makeCreature(A.wyvernPrep, size); cr.root.rotation.y = Math.PI; g = cr.group; g.userData.crit = cr; modelled = true; }          // rigged and animated: wings beat, tail sways
     else if (id === 'ember-wyvern' && A.wyvern) { g = modelGroup(A.wyvern, size, 'max'); g.userData.fly = true; }

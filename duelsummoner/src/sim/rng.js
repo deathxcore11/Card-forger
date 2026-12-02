@@ -4,7 +4,7 @@ function splitmix32(x) {
   x = (x + 0x9E3779B9) | 0; let z = x;
   z = Math.imul(z ^ (z >>> 16), 0x85EBCA6B); z = Math.imul(z ^ (z >>> 13), 0xC2B2AE35); return (z ^ (z >>> 16)) >>> 0;
 }
-export const STREAMS = ['spawn', 'loot', 'combat', 'cosmetic'];
+export const STREAMS = ['spawn', 'loot', 'combat', 'cosmetic', 'fusion'];       // fusion last: a stream added at the end never shifts the ones before it (the Fusion mutation roll, src/sim/fusion.js)
 
 export class Rng {
   constructor(seed) { this.s = seed >>> 0; }

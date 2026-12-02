@@ -32,5 +32,11 @@ for (const b of BASICS) {
   ANSWERS[b.id] = [JOB_ANSWER[b.job] || JOB_ANSWER.Melee]; ROSTER_IDS.push(b.id);
 }
 // the body files a summon needs (its three forms), for the view to fetch before it draws it
-export const bodyIds = id => { const D = MONSTERS[id]; if (!D && FUSIONS[id] && FUSIONS[id].elder) return FUSIONS[id].forms.map(f => f.modelId);       /* an Elder Secret's baked body (es-*) */
+export const bodyIds = id => { const D = MONSTERS[id]; if (!D && FUSIONS[id] && (FUSIONS[id].elder || FUSIONS[id].baked)) return [...new Set(FUSIONS[id].forms.map(f => f.modelId))];       /* an Elder Secret's baked body (es-*), or a named pair's (fx-*, god-*, sec-*) */
   return D && D.roster ? D.forms.filter(f => f.baked).map(f => f.modelId) : []; };
+// the block bodies of the four hand-made cards (and the two named Fusions), by form; the view draws them, the bench names them
+export const LEGACY_BODY = { 'ember-wyvern': ['wyv1', 'wyv2', 'wyv3'], 'cinder-hatchling': ['hat1', 'hat2', 'hat3'], 'sigil-familiar': ['familiar'], 'twinflare-tyrant': ['tyrant'], 'rune-apprentice': ['newt'], 'astral-magus': ['strix'] };       // the roster renamed the Rune Apprentice to the Rune Newt and the Astral Magus to the Astral Strix (22 Nov)
+// the summon's full-form body as a block recipe id: the id the lab's fuse(a, b) takes (a roster basic: hm-<id>-3 or its older block body)
+export const labBodyOf = id => { const D = MONSTERS[id], L = D && D.roster ? D.forms.map(f => f.modelId) : LEGACY_BODY[id]; return L ? L[L.length - 1] : null; };
+// the lab's id for a summon: its body recipe, or for a Fusion fx_<Line>__<graft> of its parents' lab ids (what the fused-body runtime names it, src/view/chimera.js)
+export function labIdOf(id) { const F = FUSIONS[id]; if (F && F.from && !F.elder && !LEGACY_BODY[id]) { const a = labIdOf(F.from[0]), b = labIdOf(F.from[1]); return a && b ? 'fx_' + a + '__' + b : null; } return labBodyOf(id); }
