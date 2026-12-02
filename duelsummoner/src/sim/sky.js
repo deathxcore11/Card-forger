@@ -1,7 +1,8 @@
 // The sky arena and the Last Hand (Bible RUN-23, RUN-27, RUN-32, BOSS-05). On Hard the night's boss is not the end: the last Mouth opens where it fell,
 // and riding into it lets the duelist out onto the Fifth Seat (data/parks/desert-sky.js), a closed skate arena held high over the map. The land stays
-// below as the backdrop and is never reached: while the arena is up it is the only ground (sim/terrain.js setSky), with sky past its deck and its gaps.
-// - Falling out: over the rim or through a gap, a card catches the duelist and deals them back where they last stood, inside a second. It costs the
+// below as the backdrop and is never reached: while the arena is up it is the only ground (sim/terrain.js setSky), with sky past its deck.
+// - The ring of half pipes has no gap and an invisible wall over its coping (o.wall): an air out is turned back in, the rider never leaves. Falling out
+//   (only where the Last Hand has taken the rim away): a card catches the duelist and deals them back where they last stood, inside a second. It costs the
 //   open combo and nothing else.
 // - The great boss stands whole (the Stone Arbiter, b-ds-arbiter), sealed: it takes a tenth of all damage. Each of the three seal stations is one ask:
 //   a trick held inside its lit ring (in the air, on a rail or in a manual). A broken seal opens the boss for 10 s at full damage, then it seals again
@@ -12,9 +13,9 @@
 // - The Last Hand: the first wave two bars after the wake, then one every 30 s on a bar line, each 15% larger and 22% tougher; an elite from wave 4.
 //   From 6:00 a Toll Shade steps out of the gate every 20 s, no cap. From 10:00 a section of the rim falls away every 15 s; at 12:00 nothing is left.
 // Simplest readings taken where the Bible is open: the arena is laid in the sky over the place the night's boss fell (the view lowers the land 400 m);
-// the arena's floor is a wide drained bowl in the skate places' own pieces; the "piece of the great boss" every fifth wave is three elites.
-import SPEC, { SKY_FLOOR, SKY_R, SKY_FLOOR_R, SKY_GAPS, SKY_SEALS, SKY_CARD } from '../data/parks/desert-sky.js';
-import { makePlaceFrom, setPlace, placeExact, placePieces, MODE_SIM } from '../gen/world/places.js';
+// the arena's floor is a flat disc ringed by one closed half pipe, in the skate places' own pieces; the "piece of the great boss" every fifth wave is three elites.
+import SPEC, { SKY_FLOOR, SKY_R, SKY_FLOOR_R, SKY_SEALS, SKY_CARD } from '../data/parks/desert-sky.js';
+import { makePlaceFrom, setPlace, placeExact, placePieces, placeSurface, MODE_SIM } from '../gen/world/places.js';
 import { cosA, sinA } from '../gen/open/terrain.js';
 import { MAP_SHAPES } from '../data/shapes/index.js';
 import { setSky, skyOn, heightAt } from './terrain.js';
@@ -31,7 +32,6 @@ import { bossGold } from './econ.js';
 
 export const SKY = { deck: 24, void: -60, catchBelow: 7, mouthR: 4, sealR: 5, sealHold: 0.8, openSec: 10, sealK: 0.1, shadesAt: 300, bossHp: 1.6, gateR: 4, cardR: 3,
   wave: { every: 30, first: 12, grow: 1.15, hp: 1.22, eliteFrom: 4, pieceEvery: 5, ring: [5, 11] }, shadeAt: 360, shadeEvery: 20, fallAt: 600, fallEvery: 15, sectors: 8, endAt: 720 };
-const GAPS = SKY_GAPS.map(([a0, a1]) => { const m = (a0 + a1) / 2, h = (a1 - a0) / 2; return [cosA(m), sinA(m), cosA(h)]; });
 
 // the run goes up to the sky: Hard runs only (RUN-23)
 export const skyFor = g => g.mode === 'run' && g.difficulty === 'hard';
@@ -45,15 +45,13 @@ export function skyArm(g, x, z) {
 // which eighth of the disc (0..7, counted from +u toward +v) a direction from the middle falls in, without an angle
 function octant(u, v) { const au = u < 0 ? -u : u, av = v < 0 ? -v : v, half = au >= av ? 0 : 1; if (u >= 0 && v >= 0) return half; if (u < 0 && v >= 0) return 3 - half; if (u < 0) return 4 + half; return 7 - half; }
 function heightFn(S) {
-  const P = S.P, R2 = SKY_R * SKY_R, F2 = SKY_FLOOR_R * SKY_FLOOR_R, V = SKY.void;
+  const P = S.P, R2 = SKY_R * SKY_R, V = SKY.void;
   return (x, z) => {
     const u = x - S.cx, v = z - S.cz, r2 = u * u + v * v; if (r2 > R2) return V;
     if (S.fallen && r2 > 64 && S.fallen.has(octant(u, v))) return V;       // the rim taken back, a section at a time
-    if (r2 > F2) { const r = Math.sqrt(r2); for (const G of GAPS) if (u * G[0] + v * G[1] > G[2] * r) return V; }       // a gap in the rim: the floor ends and the sky begins
     const h = placeExact(P, x, z, MODE_SIM); return h === h ? h : V;
   };
 }
-const inGapAt = (S, x, z) => { const u = x - S.cx, v = z - S.cz, r = Math.sqrt(u * u + v * v) || 1; return r > SKY_FLOOR_R && GAPS.some(G => u * G[0] + v * G[1] > G[2] * r); };
 // the band's bar count: the beat clock's when it runs (opts.beat, sim/beat.js), else the same tempo counted from the run clock
 const barsNow = g => { const B = beatOf(g); return B.n > 0 ? B.pos / (BEAT.sub * 4) : g.t * B.bpm / 240; };
 const near = (p, x, z, r) => { const dx = p.x - x, dz = p.z - z; return dx * dx + dz * dz < r * r; };
@@ -63,10 +61,11 @@ export function enterSky(g) {
   S.cx = Math.round(S.x); S.cz = Math.round(S.z); S.qx = Math.floor(S.cx / 256); S.qz = Math.floor(S.cz / 256);
   S.P = setPlace(makePlaceFrom(SPEC, { shapeOf: id => MAP_SHAPES.desert[id] || null }), S.cx, S.cz, 0, SKY.deck);
   S.fn = heightFn(S); setSky(S.fn);
-  // the arena's grind lines (its bowl's coping, broken where the rim has a gap, and its rails) and its vert lines, for the ride (sim/rails.js)
-  const PC = placePieces(S.P), mid = q => inGapAt(S, (q[0] + q[3]) / 2, (q[2] + q[5]) / 2);
-  const L = PC.coping.filter(q => !mid(q)).map(q => [q[0], q[1], q[2], q[3], q[4], q[5], 'coping']).concat(PC.rails);
-  L.kickers = []; L.quarters = PC.quarters.filter(q => !inGapAt(S, q[0], q[2])); L.seals = []; L.pipes = []; S.rails = L;
+  // the arena's grind lines (the ring's coping all the way round, the rails between the pillars) and its vert lines, for the ride (sim/rails.js)
+  const PC = placePieces(S.P), L = PC.coping.map(q => [q[0], q[1], q[2], q[3], q[4], q[5], 'coping']).concat(PC.rails);
+  L.kickers = []; L.quarters = PC.quarters.slice(); L.seals = []; L.pipes = []; S.rails = L;
+  // its ground as the ride reads a park's (sim/ride.js parksOf): the pipe's arc, its lip, and the invisible wall over the coping that turns an air out back in
+  S.parks = { sky: true, surface: (x, z) => { const o = placeSurface(S.P, x, z); return o && o.kind === 'skirt' ? null : o; } };
   // the land is left below: its things, its props and its crowd stay there
   const p = g.p, k = g.pick; for (let i = 0; i < k.max; i++) if (k.alive[i]) { k.x[i] = p.x; k.y[i] = p.y; k.z[i] = p.z; }
   S.landCol = g.colliders; g.colliders = null; g.world = emptyWorld(); g.chests = []; g.en.alive.fill(0); g.shades = []; g.shadeOn = false;
@@ -105,7 +104,7 @@ export function skyTick(g, dt) {
 }
 function catchFall(g, S) {
   const p = g.p;
-  if (p.grounded && p.y > SKY.deck + SKY_FLOOR - 1 && !inGapAt(S, p.x, p.z)) { const u = p.x - S.cx, v = p.z - S.cz; if (u * u + v * v < (SKY_FLOOR_R - 2) * (SKY_FLOOR_R - 2)) { S.safe.x = p.x; S.safe.z = p.z; } }
+  if (p.grounded && p.y > SKY.deck + SKY_FLOOR - 1) { const u = p.x - S.cx, v = p.z - S.cz; if (u * u + v * v < (SKY_FLOOR_R - 2) * (SKY_FLOOR_R - 2)) { S.safe.x = p.x; S.safe.z = p.z; } }
   if (p.y >= SKY.deck + SKY_FLOOR - SKY.catchBelow) return;
   if (S.fn(S.safe.x, S.safe.z) <= SKY.void) { S.safe.x = S.cx; S.safe.z = S.cz - 6; }       // where they stood has fallen away: the card deals them back by the gate
   p.x = S.safe.x; p.z = S.safe.z; p.y = heightAt(p.x, p.z) + 0.5; p.vx = p.vz = p.vy = 0; S.falls++;
