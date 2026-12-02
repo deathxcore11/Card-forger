@@ -8,6 +8,7 @@
 //       goal kind laps | grind | pump | airs | gap | score | hold | survive (gap: the name or id of a gap mark; none: the gap mark nearest the zone); reset: false keeps progress on leaving
 //   { k: 'pickup', u, v, y, item, rel, line?, id, face? }   item coin | token | hoop | shard | hourglass | keepsake; rel the editor piece id it sits over (null: over the ground);
 //       line the ride line it was snapped to (cruise | fast | vert); face (degrees) a hoop's facing (none: square to the ride line through it)
+//   { k: 'chest', u, v, y?, size: 'super' | 'lesser' } (also 'chest-super', 'chest-lesser'), { k: 'checkpoint', u, v, face? }, { k: 'gap', name, a: [u, v, y], b: [u, v, y] }: read as PO.chests, PO.checks, PO.gaps
 //   { k: 'boon', u, v, r, goal: { t, n, gap? } }   the map maker's old Boon zone: read as an objective of sign boon (t lap or line: laps, air: airs, score, grind, gap, survive)
 // A record's secs (seconds, optional) makes it a timed park: its clock runs from the way in, an Hourglass adds to it, and at zero the visit's progress starts again.
 import { SIGNS, GOALS, PICKUPS, LINES, PARKOBJ } from '../data/parkobj.js';
@@ -18,7 +19,7 @@ const LEGACY = { lap: 'laps', line: 'laps', laps: 'laps', air: 'airs', airs: 'ai
 export const OBJ_CODES = ['objective-sign', 'objective-goal', 'objective-twice', 'objective-beacons', 'objective-gap', 'objective-fit', 'objective-r', 'pickup-item', 'pickup-line', 'pickup-rel', 'pickup-gold', 'pickup-shards', 'pickup-hourglass', 'park-secs', 'altar-twice', 'letter-ch', 'letter-altar', 'altar-letters'];
 
 export function parkObjectives(rec, warn) {
-  const W = warn || (() => {}), marks = Array.isArray(rec && rec.marks) ? rec.marks : [], zones = [], pickups = [], seen = {}; let altar = null;
+  const W = warn || (() => {}), marks = Array.isArray(rec && rec.marks) ? rec.marks : [], zones = [], pickups = [], chests = [], checks = [], seen = {}; let altar = null;
   const EP = rec && rec.editor && Array.isArray(rec.editor.pieces) ? rec.editor.pieces.filter(q => q && q.id !== undefined && q.id !== null) : null, pieces = EP ? new Map(EP.map(q => [String(q.id), q])) : null;
   const gaps = marks.map((m, i) => (m && m.k === 'gap' && Array.isArray(m.a) && Array.isArray(m.b) ? { i, id: m.id, name: m.name, a: m.a, b: m.b } : null)).filter(Boolean);
   marks.forEach((m, i) => {
@@ -40,6 +41,8 @@ export function parkObjectives(rec, warn) {
       zones.push({ id: typeof m.id === 'string' || isNum(m.id) ? String(m.id) : 'z' + i, i, u: m.u, v: m.v, r, sign, goal, reset: m.reset !== false, legacy });
       return;
     }
+    if (m.k === 'chest' || m.k === 'chest-super' || m.k === 'chest-lesser') { chests.push({ i, id: typeof m.id === 'string' || isNum(m.id) ? String(m.id) : 'c' + i, u: m.u, v: m.v, y: isNum(m.y) ? m.y : null, size: m.k === 'chest-lesser' || (m.k === 'chest' && m.size === 'lesser') ? 'lesser' : 'super' }); return; }
+    if (m.k === 'checkpoint') { checks.push({ i, id: typeof m.id === 'string' || isNum(m.id) ? String(m.id) : 'k' + i, u: m.u, v: m.v, y: isNum(m.y) ? m.y : null, face: isNum(m.face) ? m.face : 90 }); return; }       // (face in degrees counter-clockwise from +u; a start mark's own default, 90)
     if (m.k === 'altar') { if (!altar) altar = { i, u: m.u, v: m.v, y: isNum(m.y) ? m.y : null, who: typeof m.who === 'string' ? m.who : null, face: isNum(m.face) ? m.face : 0 }; else W('altar-twice', 'mark ' + i + ': a second altar (one per park): left out', at); return; }
     if (m.k === 'letter') { const ch = String(m.ch || '').toLowerCase(); if (!/^[a-z]$/.test(ch)) { W('letter-ch', 'mark ' + i + ' letter: no letter ch: left out', at); return; }
       pickups.push({ id: typeof m.id === 'string' || isNum(m.id) ? String(m.id) : 'l' + i, i, u: m.u, v: m.v, y: isNum(m.y) ? m.y : 1.2, item: 'letter', ch, rel: null, line: null, face: isNum(m.face) ? m.face : null, relY: null, relH: null, order: isNum(m.i) ? m.i : pickups.length }); return; }
@@ -60,7 +63,7 @@ export function parkObjectives(rec, warn) {
   const letters = pickups.filter(q => q.item === 'letter');
   if (letters.length && !altar) W('letter-altar', letters.length + ' SUMMON letters and no altar: the word wakes nobody', at0);
   if (altar && !letters.length) W('altar-letters', 'an altar and no SUMMON letters: its duelist never wakes', at0);
-  return { zones, pickups, secs, altar };
+  return { zones, pickups, secs, altar, chests, checks, gaps: gaps.filter(q => q.a.length >= 2 && q.b.length >= 2 && q.a.slice(0, 2).concat(q.b.slice(0, 2)).every(isNum)).map(q => ({ i: q.i, name: typeof q.name === 'string' && q.name ? q.name : 'Gap', a: q.a.slice(0, 3), b: q.b.slice(0, 3) })) };
 }
 function nearestGap(gaps, u, v, r) {
   let best = null, bd = 1e9; for (const q of gaps) { const mu = (q.a[0] + q.b[0]) / 2, mv = (q.a[1] + q.b[1]) / 2, d = Math.sqrt((mu - u) * (mu - u) + (mv - v) * (mv - v)); if ((r <= 0 || d <= r) && d < bd) { bd = d; best = q; } } return best;

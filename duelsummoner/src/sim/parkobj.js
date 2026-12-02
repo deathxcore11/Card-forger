@@ -22,6 +22,8 @@ import { PICK_COIN } from './combat.js';
 import { spawnEnemy } from './enemies.js';
 import { atan2, cos, sin } from './dmath.js';
 import { wakeAltar } from './duel.js';
+import { hazardsOf, marksState, dangerTick, checkTick, chestTick, gapTick, sweptNear } from './parkmarks.js';
+import { openChest } from './field.js';
 import { WORD } from '../data/parkobj.js';
 
 const TAU = 6.283185307179586, PI = 3.141592653589793, TIERS = ['common', 'rare', 'epic', 'legendary'];
@@ -29,9 +31,11 @@ const wrapA = a => { while (a > PI) a -= TAU; while (a < -PI) a += TAU; return a
 // a park's objectives, read once per marks list (the spec is data: never changed here)
 const CACHE = new WeakMap();
 export function objectivesOf(P) {
-  const sp = P && P.type === 'place' ? placeSpec(P.kind) : null, M = sp && Array.isArray(sp.marks) ? sp.marks : null; if (!M || !M.length) return null;
-  if (CACHE.has(M)) return CACHE.get(M);
-  const PO = parkObjectives(sp); const out = PO.zones.length || PO.pickups.length ? PO : null; CACHE.set(M, out); return out;
+  const sp = P && P.type === 'place' ? placeSpec(P.kind) : null, M = sp && Array.isArray(sp.marks) ? sp.marks : null;
+  const hz = P && P.type === 'place' ? hazardsOf(P).length : 0; if ((!M || !M.length) && !hz) return null;
+  const key = M || P.parts, C = CACHE.get(key); if (C && C.hz === hz) return C.out;
+  const PO = M && M.length ? parkObjectives(sp) : { zones: [], pickups: [], secs: null, altar: null, chests: [], checks: [], gaps: [] };
+  const out = PO.zones.length || PO.pickups.length || PO.chests.length || PO.checks.length || PO.gaps.length || hz ? PO : null; CACHE.set(key, { hz, out }); return out;
 }
 export const parkKey = P => String(P.parkId || P.id || P.kind);
 export const pobjLive = g => { const T = g.opts && g.opts.test; return !(T && T.sandbox && !T.mechanics); };
@@ -50,7 +54,7 @@ function setupPark(g, S, P) {
   const N = PO.pickups.length, pickups = pickupsOf(P).map(k => Object.assign(k, { sid: mapId + ':' + key + ':' + k.id, visit: false, fly: -1 }));
   for (const k of pickups) k.taken = (k.item === 'shard' && oldShards.has(k.sid)) || (k.item === 'keepsake' && oldKeep.has(k.sid));
   const tokens = pickups.filter(k => k.item === 'token').length, sh = pickups.filter(k => k.item === 'shard');
-  const PS = { key, name: P.name || key, x: P.x, z: P.z, A: P.A, B: P.B, zones, pickups, tokens, left: tokens, cleared: false, visits: 0, secs: PO.secs || null, clock: PO.secs || 0, shardsHad: sh.filter(k => k.taken).length, n: N };
+  const MS = marksState(P, PO), PS = { chests: MS.chests, checks: MS.checks, gaps: MS.gaps, key, name: P.name || key, x: P.x, z: P.z, A: P.A, B: P.B, zones, pickups, tokens, left: tokens, cleared: false, visits: 0, secs: PO.secs || null, clock: PO.secs || 0, shardsHad: sh.filter(k => k.taken).length, n: N };
   if (PO.altar) { const w = toWorld(P, PO.altar.u, PO.altar.v); PS.altar = { x: w[0], z: w[1], who: PO.altar.who, woke: false }; }
   S.parks[key] = PS; return PS;
 }
@@ -74,7 +78,7 @@ function hoopNormal(P, q, ly, arcs) {
   if (!best || bd > 36) return [-P.s, 0, P.c];       // nothing near: square to the park's own north
   const L = Math.sqrt(best[0] * best[0] + best[1] * best[1] + best[2] * best[2]) || 1, du = best[0] / L, dy = best[1] / L, dv = best[2] / L; return [du * P.c - dv * P.s, dy, du * P.s + dv * P.c];
 }
-function newState(g) { return { ev: g.evHead, parks: {}, cur: null, hoop: { t: -9, n: 0 }, queue: [], cleared: [], shards: [], keepsakes: [], px: g.p.x, py: g.p.y, pz: g.p.z, air: 0, wasAir: false }; }
+function newState(g) { return { safe: [], safeT: 0, onDanger: false, check: null, gapDone: null, ev: g.evHead, parks: {}, cur: null, hoop: { t: -9, n: 0 }, queue: [], cleared: [], shards: [], keepsakes: [], px: g.p.x, py: g.p.y, pz: g.p.z, air: 0, wasAir: false }; }
 
 // ---- the tick (src/sim/game.js, after the world) ----
 export function parkObjTick(g, dt) {
@@ -87,7 +91,7 @@ export function parkObjTick(g, dt) {
   const key = P ? parkKey(P) : null;
   if (key !== S.cur) { if (S.cur) leavePark(g, S, S.parks[S.cur]); S.cur = key; if (P) enterPark(g, S, S.parks[key] || setupPark(g, S, P), P); }
   const PS = key ? S.parks[key] : null;
-  if (PS && P) { zonesTick(g, S, PS, P, r, dt, E); pickupsTick(g, S, PS, P, dt); clockTick(g, S, PS, dt); }
+  if (PS && P) { dangerTick(g, S, PS, P, dt); const a0 = [S.px, S.py + RIDER_MID, S.pz], b0 = [p.x, p.y + RIDER_MID, p.z]; checkTick(g, S, PS, P, a0, b0); chestTick(g, S, PS, P, a0, b0); gapTick(g, S, PS, P, r); zonesTick(g, S, PS, P, r, dt, E); pickupsTick(g, S, PS, P, dt); clockTick(g, S, PS, dt); }
   flyTick(g, S, dt);
   if (!g.offer && S.queue.length) openOffer(g, S.queue.shift());
   S.px = p.x; S.py = p.y; S.pz = p.z; S.wasAir = !p.grounded; S.air = r && !p.grounded ? Math.max(S.air || 0, r.airT || 0) : 0;       // (the air's length is read on the tick it lands, before this clears it)
@@ -100,7 +104,7 @@ function readEvents(g, S) {
   S.ev = g.evHead; return E;
 }
 function enterPark(g, S, PS, P) {
-  PS.visits++; PS.clock = PS.secs || 0; for (const Z of PS.zones) { Z.in = false; }
+  PS.visits++; PS.clock = PS.secs || 0; S.safe.length = 0; for (const c of PS.chests) { c.open = false; c.hint = false; } for (const Z of PS.zones) { Z.in = false; }
   g.emit('parkin', PS.x, PS.z, 1, PS.key);
 }
 function leavePark(g, S, PS) {
@@ -180,6 +184,7 @@ function fire(g, S, PS, Z, i) {
   parkCheck(g, S, PS);
 }
 function openOffer(g, q) {
+  if (q.type === 'chest') { openChest(g, q.size === 'super' ? { kind: 'sealed', park: true } : { kind: 'park', free: true, park: true }); return; }       // a super chest pays like the game's sealed chest (the Elite table), a lesser like its free chest (the Chest table)
   if (q.type === 'boon') { parkBoon(g, q.x, q.y, q.z, q.lift); return; }
   if (q.type === 'pick') {       // an item: step 1 one, step 2 a choice of two, step 3 a choice of three; each card's tier rolled like a chest's
     const ids = [], cards = []; for (let k = 0; k < q.n; k++) { let ti = TIERS.indexOf(rollItemTier(g, { kind: 'chest' })), pool = []; while (ti >= 0 && !(pool = itemPool(g, TIERS[ti]).filter(id => !ids.includes(id))).length) ti--;
@@ -198,11 +203,6 @@ function pickupsTick(g, S, PS, P, dt) {
   for (const k of PS.pickups) { if (k.taken || k.fly >= 0) continue;
     if (k.item === 'hoop') { if (throughHoop(k, a, b)) take(g, S, PS, k); continue; }
     if (sweptNear(k, a, b) <= C) take(g, S, PS, k); }
-}
-// the nearest the rider's body core (its middle, 0.6 m either way) came to the pickup over this tick's move
-function sweptNear(k, a, b) {
-  let best = 1e9; for (let s = 0; s <= 4; s++) { const t = s / 4, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t, z = a[2] + (b[2] - a[2]) * t, dy = k.y - y, ey = dy > 0.6 ? dy - 0.6 : dy < -0.6 ? dy + 0.6 : 0, d = Math.sqrt((k.x - x) * (k.x - x) + ey * ey + (k.z - z) * (k.z - z)); if (d < best) best = d; }
-  return best;
 }
 function throughHoop(k, a, b) {
   const n = k.n, da = (a[0] - k.x) * n[0] + (a[1] - k.y) * n[1] + (a[2] - k.z) * n[2], db = (b[0] - k.x) * n[0] + (b[1] - k.y) * n[1] + (b[2] - k.z) * n[2];

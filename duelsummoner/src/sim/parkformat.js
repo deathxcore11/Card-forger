@@ -376,9 +376,11 @@ export function buildPark(rec, opts) {
     for (const m of R.mesh) mesh.push(m); if (R.danger) dangers.push(Object.assign({ prop: q.i }, R.danger)); }
   // marks that stand as a model in the park (the altar, a chest, a checkpoint, the camp, a story tablet, a meeting spot, the boss's landing): drawn and ridden as a prop of
   // that model (its ride blocks: the camp's stone seats), from the mark's own model or its kind's. Letters, pickups and objective signs are drawn live (src/view/parkObjView.js).
-  (rec.marks || []).forEach((m, i) => { if (!m || !MARK_MODEL[m.k] || !isNum(m.u) || !isNum(m.v)) return; const id = markModel(m), M = id && PARK_MODELS[id]; if (!M) return;
+  (rec.marks || []).forEach((m, i) => { if (!m || !MARK_MODEL[m.k] || /^chest/.test(m.k) || !isNum(m.u) || !isNum(m.v)) return; const id = markModel(m), M = id && PARK_MODELS[id]; if (!M) return;
     const pr = { id, u: m.u, v: m.v, y: isNum(m.y) ? m.y : P0 ? r2(evalAt(P0, m.u, m.v)) : 0, rot: isNum(m.face) ? m.face : 0 }, R = propOps(pr, M, mapId, PAL);
     R.ops.forEach((o, j) => { const st0 = R.style[j]; if (st0 && st0.simOnly) style[ops.length] = { simOnly: true }; origin.push({ mark: i }); ops.push(o); }); for (const q of R.mesh) mesh.push(Object.assign(q, { mark: i })); });
+  // a named gap's two posts (a simple mesh of its own: src/view/placeView.js 'gappost'); the chests are drawn live (src/view/parkObjView.js) so an opened one can go
+  (rec.marks || []).forEach((m, i) => { if (!m || m.k !== 'gap' || !Array.isArray(m.a) || !Array.isArray(m.b)) return; for (const q of [m.a, m.b]) if (isNum(q[0]) && isNum(q[1])) mesh.push({ k: 'gappost', u: r2(q[0]), v: r2(q[1]), y: isNum(q[2]) ? r2(q[2]) : P0 ? r2(evalAt(P0, q[0], q[1])) : 0, mark: i }); });
   const spec = { id: rec.id || 'park', name: rec.name || 'A park', parkMap: mapId, A: rec.A, B: rec.B, ops, mesh, gates, lines: Array.isArray(rec.lines) ? JSON.parse(JSON.stringify(rec.lines)) : [], sizes: rec.sizes || null,
     marks: JSON.parse(JSON.stringify(rec.marks || [])), props: props.map(q => q.pr), area: rec.area !== undefined ? JSON.parse(JSON.stringify(rec.area)) : undefined, _style: style, _origin: origin, _palette: PAL, paletteId: rec.palette || null, look: rec.look || null };
   if (G) spec.ground = G; if (LQ) { spec.liquids = LQ.liquids; spec.liquidGrid = LQ.grid; } spec.dangers = dangers;

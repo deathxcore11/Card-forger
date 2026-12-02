@@ -40,7 +40,7 @@ export function testDropPoint(g) {
 // Put the rider at the drop point, standing still, facing in. Returns the drop point, or null when the plan has no place of that id (the rider keeps the map's own start).
 export function testDrop(g) {
   if (g.tdropMap !== g.map) { g.tdropMap = g.map; g.tdrop = testDropPoint(g); }
-  const d = g.tdrop, p = g.p; if (!d || !p) return null;
+  const ck = g.pobj && g.pobj.check && g.pobj.check.map === g.map ? g.pobj.check : null, d = ck || g.tdrop, p = g.p; if (!d || !p) return null;       // a checkpoint touched in the park is where a reset comes back to (src/sim/parkmarks.js)
   streamTo(d.x, d.z, 49, 3); if (g.colliders && g.colliders.ensure) g.colliders.ensure(d.x - 130, d.z - 130, d.x + 130, d.z + 130);
   p.x = p.px = d.x; p.z = p.pz = d.z; p.y = p.py = heightAt(d.x, d.z); p.vx = p.vz = p.vy = 0; p.grounded = true; p.sliding = false; p.face = p.pface = d.heading; p.heldT = 0;
   p.ride = makeRide(); p.ride.heading = d.heading; g._sqForce = true; g.map.startYaw = d.yaw;

@@ -74,14 +74,19 @@ export function createParkObjView(o) {
   function build(P, game) {
     const PO = objectivesOf(P); if (!PO) return null; const key = parkKey(P), S = game.pobj, PS = S && S.parks[key];
     const zones = PS ? PS.zones : PO.zones.map(Z => { const w = toWorld(P, Z.u, Z.v); return { sign: Z.sign, x: w[0], z: w[1], r: Z.r, done: false }; });
-    const v = { key, P, beacons: [], pickups: [], rings: {}, specPicks: null };
+    const v = { key, P, beacons: [], pickups: [], chests: [], rings: {}, specPicks: null };
     zones.forEach((Z, i) => { const w = Z.r > 0 ? Z : { x: P.x, z: P.z }; const b = beacon({ x: w.x, z: w.z }, Z.sign); b.i = i; if (Z.done) { b.lit = false; b.k = 0; } v.beacons.push(b); });
     if (!PS) v.specPicks = pickupsOf(P);
+    // chests (the standing marker's model, drawn here so an opened one can go): where the mark puts it, over the ground
+    for (const c of PO.chests || []) { const id = 'pp-chest-' + c.size, w = toWorld(P, c.u, c.v), g = new T.Group(), mats = ownMats(); if (!BLOCKS[id]) continue;
+      const bg = blockGroup(BLOCKS[id], 0, mats), C = centreOf(id); bg.root.position.set(-C.c.x, -C.c.y + C.s.y / 2, -C.c.z); g.add(bg.root); g.position.set(w[0], c.y !== null ? P.hc + c.y : groundY(w[0], w[1]), w[1]); scene.add(g);
+      v.chests.push({ g, mats, i: v.chests.length, gone: -1 }); }
     return v;
   }
   function drop(v) {
     for (const b of v.beacons) { scene.remove(b.g); b.core.geometry.dispose(); b.glow.geometry.dispose(); b.core.material.dispose(); b.glow.material.dispose(); b.halo.geometry.dispose(); b.halo.material.dispose(); b.mats.solid.dispose(); b.mats.glow.dispose(); }
     for (const q of v.pickups) { scene.remove(q.g); q.mats.solid.dispose(); q.mats.glow.dispose(); }
+    for (const q of v.chests) { scene.remove(q.g); q.mats.solid.dispose(); q.mats.glow.dispose(); }
     for (const k of Object.keys(v.rings)) dropRing(v.rings[k]);
   }
   function dropRing(R) { scene.remove(R.mesh); R.mesh.geometry.dispose(); R.mat.dispose(); if (R.glyph) scene.remove(R.glyph.g); }
@@ -117,6 +122,11 @@ export function createParkObjView(o) {
         if (q.gone >= 0) { q.gone += dt; const u = Math.min(1, q.gone / 0.28); q.g.scale.setScalar(1 + 0.7 * u); q.mats.solid.opacity = q.mats.glow.opacity = 1 - u; q.g.visible = u < 1; continue; }
         q.g.position.set(k.x, k.y + (k.item === 'hoop' ? 0 : Math.sin(tAcc * 2 + q.ph) * 0.14), k.z);
         if (k.item === 'hoop') q.g.scale.setScalar(1 + 0.035 * pulse); else q.inner.rotation.y = tAcc * (k.item === 'hourglass' ? 0.8 : 1.9) + q.ph; }
+      // chests: shown until the sim says this visit's is open (it comes back on the next visit)
+      for (const q of v.chests) { const c = PS && PS.chests[q.i], open = !!(c && c.open);
+        if (open && q.gone < 0) { q.gone = 0; if (fx) fx.burst(q.g.position.x, q.g.position.y + 0.6, q.g.position.z, 14, 0xe0b765, 6, 2.5, 0.4, 0.7, 5); }
+        if (!open && q.gone >= 0) { q.gone = -1; q.g.visible = true; q.g.scale.setScalar(1); q.mats.solid.opacity = q.mats.glow.opacity = 1; }
+        if (q.gone >= 0) { q.gone += dt; const u = Math.min(1, q.gone / 0.35); q.g.scale.setScalar(1 + 0.3 * u); q.mats.solid.opacity = q.mats.glow.opacity = 1 - u; q.g.visible = u < 1; } }
       // the ground meter of each zone the rider is inside
       if (PS) PS.zones.forEach((Z, i) => { let R = v.rings[i]; const want = Z.in && !Z.done && Z.r > 0;
         if (want && !R) R = v.rings[i] = ring(PS, Z);

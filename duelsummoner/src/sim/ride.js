@@ -64,6 +64,8 @@ function addTrick(g, r, name, base) {
   const c = r.combo, k = c.names[name] || 0; let v = base; for (let i = 0; i < k; i++) v *= 0.75;
   c.names[name] = k + 1; c.pts += v; c.n++; c.list.push(name); if (c.list.length > 6) c.list.shift(); r.comboT = CTRL.comboT; g.event('trick', name);       // every new trick refills the 2.5 s combo timer
 }
+// a named gap cleared in the air (a park's gap mark, src/sim/parkmarks.js): one trick of its own name, worth a flip's points (no gap value is set in the Bible; the first named trick's weight), the combo's rules as for any trick; returns what it added
+export function gapTrick(g, r, name) { const before = r.combo.pts; addTrick(g, r, name, POINTS.flip); return Math.round(r.combo.pts - before); }
 const dir8 = (cmd) => { const f = cmd.f || 0, s = cmd.r || 0; if (f * f + s * s < 0.16) return 0; let a = atan2(s, f); if (a < 0) a += 6.283185307; return Math.round(a / 0.785398) % 8; };
 const dir4 = (cmd) => { const f = cmd.f || 0, s = cmd.r || 0; if (f * f + s * s < 0.16) return 0; return Math.abs(f) >= Math.abs(s) ? (f > 0 ? 0 : 2) : (s > 0 ? 1 : 3); };
 const dirN = cmd => { const f = cmd.f || 0, s = cmd.r || 0; return f * f + s * s < 0.16 ? -1 : dir4(cmd); };

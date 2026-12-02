@@ -15,11 +15,11 @@ const DT = 1 / 60, WORD = ['s', 'u', 'm', 'm', 'o', 'n'];
 const rec = extra => Object.assign({ id: 'letters', name: 'Letters', map: 'desert', A: 48, B: 48, ops: [['flat', -48, -48, 48, 48, 0, 8]], gates: [{ side: '-v', u: 0, v: -48, w: 16 }],
   marks: [{ k: 'altar', who: 'brann', u: 0, v: 30, face: 180, model: 'pp-altar-brann' }, ...WORD.map((ch, i) => ({ k: 'letter', ch, i, model: 'pp-letter-' + ch, u: -25 + i * 10, v: 0, y: 1.2 }))] }, extra || {});
 
-test('the record: letters are pickups in order, one altar, the altar and the standing marks drawn as their models', () => {
+test('the record: letters are pickups in order, one altar, the altar and the standing marks drawn as their models (a chest is drawn live, src/view/parkObjView.js)', () => {
   const PO = parkObjectives(rec()); assert.equal(PO.pickups.filter(q => q.item === 'letter').map(q => q.ch).join(''), 'summon'); assert.equal(PO.altar.who, 'brann');
   const B = buildPark(rec({ marks: rec().marks.concat([{ k: 'chest', u: 10, v: -20 }, { k: 'checkpoint', u: -10, v: -20 }, { k: 'camp', u: 30, v: -30 }, { k: 'story', u: -30, v: -30 }]) }));
   assert.ok(B.ok, JSON.stringify(B.faults)); const kits = B.spec.mesh.filter(m => m.k === 'kit').map(m => m.id).sort();
-  assert.deepEqual(kits, ['pp-altar-brann', 'pp-camp-fire', 'pp-checkpoint', 'pp-chest-super', 'pp-story-tablet']);
+  assert.deepEqual(kits, ['pp-altar-brann', 'pp-camp-fire', 'pp-checkpoint', 'pp-story-tablet']);
   const w = []; parkObjectives(rec({ marks: rec().marks.slice(1) }), (c) => w.push(c)); assert.ok(w.includes('letter-altar'), 'letters with no altar are flagged');
 });
 

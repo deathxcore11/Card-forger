@@ -81,6 +81,7 @@ export function loadParkInto(g, rec, o) {
   const st = S ? { u: S.u, v: S.v, face: S.face !== undefined ? S.face : 90, from: 'given' } : keep ? Object.assign({ from: 'kept' }, keep) : startOf(B.spec);
   g.tdropMap = g.map; g.tdrop = st ? Object.assign(dropAt(P, st.u, st.v, st.face), { name: P.name }) : null;
   if (!g.tdrop) g.tdropMap = null;       // the first gate (testDrop's own drop point)
+  if (g.pobj) g.pobj.check = null;       // a new load starts at its own drop point
   const d = testDrop(g);
   propSounds(g, soundProps(P), true);       // after the stage's own events (a new stage clears every prop sound), so these stay
   return { ok: true, faults: B.faults, place: P, drop: d, start: st ? { u: r2(st.u), v: r2(st.v), face: r2(st.face), from: st.from } : Object.assign(riderInPark(g) || {}, { from: 'gate' }) };
