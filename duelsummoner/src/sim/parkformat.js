@@ -12,6 +12,7 @@ import { PARK_MODELS } from '../data/parkModels.gen.js';
 import { resolveStyle, isStyle, styleKeys, PROP_LOOKS, propTintC } from '../gen/world/parkstyle.js';
 import { checkLiquids } from '../gen/world/liquids.js';
 import { PLAYER_BUILD } from '../core/devgate.js';
+import { parkObjectives, objectiveFit } from './parkobjformat.js';
 
 export const FORMAT_V = 1;
 const r2 = v => Math.round(v * 100) / 100, TAU = 6.283185307179586, D2R = Math.PI / 180;
@@ -331,6 +332,7 @@ export function buildPark(rec, opts) {
     for (const c of ['u', 'v', 'y', 'r', 'face']) if (m[c] !== undefined && !isNum(m[c])) err('mark-arg', 'mark ' + i + ' ' + m.k + ': ' + c + ' is not a number', { mark: i });
     if (isNum(m.u) && isNum(m.v) && (Math.abs(m.u) > rec.A + 0.01 || Math.abs(m.v) > rec.B + 0.01)) err('outside', 'mark ' + i + ' ' + m.k + ' at [' + m.u + ', ' + m.v + '] is outside the park', { mark: i, at: [m.u, m.v] }); });
   if ((rec.marks || []).length > LIMIT.marks) err('record', 'over ' + LIMIT.marks + ' marks');
+  const PO = parkObjectives(rec, warn);       // objective zones and pickups (src/sim/parkobjformat.js): every fault a warning, the mark left out
   // props: models placed by id, their ride blocks as ops
   const props = [], dangers = []; if ((rec.props || []).length > LIMIT.props) err('record', 'over ' + LIMIT.props + ' props');
   (rec.props || []).forEach((pr, i) => {
@@ -357,6 +359,7 @@ export function buildPark(rec, opts) {
   const spec = { id: rec.id || 'park', name: rec.name || 'A park', parkMap: mapId, A: rec.A, B: rec.B, ops, mesh, gates, lines: Array.isArray(rec.lines) ? JSON.parse(JSON.stringify(rec.lines)) : [], sizes: rec.sizes || null,
     marks: JSON.parse(JSON.stringify(rec.marks || [])), props: props.map(q => q.pr), area: rec.area !== undefined ? JSON.parse(JSON.stringify(rec.area)) : undefined, _style: style, _origin: origin };
   if (G) spec.ground = G; if (LQ) { spec.liquids = LQ.liquids; spec.liquidGrid = LQ.grid; } spec.dangers = dangers;
+  if (PO.secs) spec.secs = PO.secs;       // a timed park (its objectives' clock)
   // what the sim cannot ride: crossings (as designed), then the ride-size rule's leftovers (as the game builds it: warnings, the park still rides)
   const P1 = buildPlace(Object.assign({}, spec, { id: '_parkcheck' }), true);
   if (P1) { overlaps(P1, (c, t, x) => { const o = x.op !== undefined ? origin[x.op] : null; err(c, t, Object.assign({}, x, o && o.prop !== undefined ? { prop: o.prop, op: undefined } : o ? { op: o.op } : {})); });
@@ -365,9 +368,12 @@ export function buildPark(rec, opts) {
   else err('record', 'the park could not be built');
   const P2 = buildPlace(Object.assign({}, spec, { id: '_parkcheck' }), false);
   if (P2) for (const t of sizeFaults(P2, sizeRules(CRUISE))) warn('size', t + ' (sizeRules at cruise ' + CRUISE + ' m/s)');
+  if (P2 && PO.zones.length) objectiveFit(PO, P2, warn);
   return { ok: !faults.some(f => f.level === 'error'), faults, spec };
 }
 export const validatePark = (rec, opts) => buildPark(rec, opts).faults;
+// the place a built spec makes, as the game builds it (sizes grown to the ride rule), under a scratch id: what src/sim/ridearcs.js reads its lips, kickers and rails from
+export function parkPlace(spec) { return spec ? buildPlace(Object.assign({}, spec, { id: '_parkarcs' }), false) : null; }
 
 // a sweep's arguments checked past their types, its points written as arrays; what the builder changes to make it ride (a corner rounded more, a weld) is said as a warning
 function sweepArgs(a, i, push, warn) {

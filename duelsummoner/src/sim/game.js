@@ -41,6 +41,7 @@ import { BUILD_VERSION } from './results.js';
 import { streamWorld } from './stream.js';
 import { secretTick } from './secret.js';
 import { testTick } from './testdrop.js';
+import { parkObjTick } from './parkobj.js';
 import { arenaTick, riderUntargetable } from './arena.js';
 import { duelTick } from './duel.js';
 import { huntTick } from './hunt.js';
@@ -238,6 +239,7 @@ export class Game {
     updateBolts(this, dt);
     updatePickups(this, dt);
     updateWorld(this, dt);
+    parkObjTick(this, dt);       // park objectives and pickups (src/sim/parkobj.js): nothing until the rider enters a park that has them
     { let mc = 0; for (let k = 0; k < 4; k++) if (this.field.monsters[k]) mc++; if (mc > this.maxMonsters) this.maxMonsters = mc; }
     tickPool(this.tele, dt); tickPool(this.fx, dt);
     refillCaps(this, dt);

@@ -202,6 +202,12 @@ export function rideShrineDone(g, s, minRar, bump, how) {
   s.best = s.cards.reduce((b, c) => (O.indexOf(c.rarity) > O.indexOf(b) ? c.rarity : b), O[0]); s.done = true; s.charge = E.shrines.hold; s.ridden = true;
   g.event('banner', how + ': the shrine answers your riding.'); g.emit('shrineride', s.x, s.z, O.indexOf(s.best)); openBlessing(g, s);
 }
+// a park's Boon zone (src/sim/parkobj.js): three boons rolled as a shrine's, each lifted a tier per extra lap (up to RARITY.liftTop, as a ridden shrine's lap), offered at once
+export function parkBoon(g, x, y, z, lift) {
+  const s = newShrine(g, { x, y, z, form: 'ring' }), R = E.shrines.rarity, O = R.order, top = O.indexOf(RARITY.liftTop);
+  for (const c of s.cards) { let i = O.indexOf(c.rarity); for (let k = 0; k < (lift | 0) && i < top; k++) i++; c.rarity = O[i]; c.mult = R.mult[O[i]]; }
+  s.done = true; s.park = true; g.emit('shrineride', x, z, O.indexOf(s.cards.reduce((b, c) => (O.indexOf(c.rarity) > O.indexOf(b) ? c.rarity : b), O[0]))); openBlessing(g, s);
+}
 function openBlessing(g, shrine) {
   const cards = []; for (const c of shrine.cards) { if (!BLESSINGS[c.id].line) { cards.push({ ...c }); continue; } const rank = nextRank(lineHeld(g, c.id)); if (rank) cards.push({ ...c, rank, lineLabel: rankLabel(c.id, rank), text: lineSays(c.id, rank, c.mult) }); }       // a line card shows the rank it gives; a finished line is not dealt
   if (!cards.length) { g.event('banner', 'Every line this ring holds is finished.'); return; }

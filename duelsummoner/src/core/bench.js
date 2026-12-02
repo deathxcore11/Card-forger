@@ -40,6 +40,8 @@ import { spawnSpecial } from '../sim/specials.js';
 import { loadParkInto, ensureCustom, CUSTOM_ID, riderInPark, customPlace, inCustom } from '../sim/parkload.js';
 import { parkOps, parkModels, parkStyle, validatePark, MARK_KINDS, FORMAT_V, modelOf } from '../sim/parkformat.js';
 import { liquidSummary } from '../gen/world/liquids.js';
+import { rideArcs, reachCheck } from '../sim/ridearcs.js';
+import { SIGNS, GOALS, PICKUPS, LINES } from '../data/parkobj.js';
 import { testDrop } from '../sim/testdrop.js';
 import { toLocal } from '../gen/world/places.js';
 import { jumpToStage } from '../sim/stages.js';
@@ -174,7 +176,7 @@ const PARENT_ORIGIN = typeof window !== 'undefined' ? parentOrigin() : null;
 export const parkMsgOk = (e, par, origin) => !!(e && par && e.source === par && (!origin || e.origin === origin));
 // the level editor's other calls by message (a file page cannot reach window.__dsBench across frames): { type: 'ds-bench', id, fn, args } from the parent only, answered
 // { type: 'ds-bench-r', id, ok, value | error }; the calls that come before the game is up wait here
-export const BENCH_FNS = ['setHand', 'fuse', 'giveSummon', 'spawn', 'setRule', 'state', 'list', 'reset', 'giveItem', 'giveBoon', 'giveSpell', 'loadBuild', 'goPlace', 'setArena', 'active', 'chimera'];
+export const BENCH_FNS = ['setHand', 'fuse', 'giveSummon', 'spawn', 'setRule', 'state', 'list', 'reset', 'giveItem', 'giveBoon', 'giveSpell', 'loadBuild', 'goPlace', 'setArena', 'active', 'chimera', 'rideArcs', 'reachCheck'];
 const BENCH_Q = []; let benchMsg = null;
 if (ASK && typeof window !== 'undefined') window.addEventListener('message', e => { const d = e && e.data; if (!d || d.type !== 'ds-bench') return; if (!parkMsgOk(e, parentWin(), PARENT_ORIGIN)) { console.warn('bench: a ds-bench message from a window that is not this page\'s parent was refused'); return; } if (benchMsg) benchMsg(e); else BENCH_Q.push(e); });
 export const jsonSafe = v => { try { return v === undefined ? null : JSON.parse(JSON.stringify(v)); } catch (e) { return String(v); } };
@@ -304,7 +306,8 @@ export function bootBench(env) {
   const summonRows = () => Object.keys(MONSTERS).concat(Object.keys(FUSIONS)).map(id => { const d = D(id); return { id, name: d.name, element: (d.elements || [])[0] || null, elements: (d.elements || []).slice(), rank: FUSIONS[id] ? FUSIONS[id].rank || 1 : 0, lab: labIdOf(id), fused: !!FUSIONS[id] }; });
   const list = () => { const boards = []; if (env.boardsOf) for (const id of T.riders) if (!env.riderOk || env.riderOk(id)) for (const b of env.boardsOf(id) || []) boards.push(b.id);
     return { places: T.places.slice(), testPlaces: T.testPlaces.slice(), maps: T.maps.slice(), riders: T.riders.filter(id => !env.riderOk || env.riderOk(id)), boards, cardBacks: T.boards.slice(), summons: summonRows(), fusions: T.fusions.concat(Object.keys(FUSIONS).filter(id => !T.fusions.includes(id))), items: T.items.slice(), boons: T.boons.slice(), spells: T.spells.slice(), enemies: T.enemies.slice(), bosses: T.bosses.slice(), arena: [], mega: [], times: T.times.slice(), diffs: T.diffs.slice(),
-      parkFormat: FORMAT_V, parkOps: parkOps(), parkModels: parkModels(), parkStyle: parkStyle('desert'), parkMarks: MARK_KINDS.slice() }; };
+      parkFormat: FORMAT_V, parkOps: parkOps(), parkModels: parkModels(), parkStyle: parkStyle('desert'), parkMarks: MARK_KINDS.slice(),
+      parkSigns: Object.keys(SIGNS), parkGoals: Object.keys(GOALS), parkItems: Object.keys(PICKUPS), parkLines: LINES.slice() }; };
 
   // ---- a park from the Level builder (src/sim/parkload.js): loaded into this run, ridden, and back to the editor ----
   let lateLooks = null, park = null, parkChain = Promise.resolve(), exitArm = true, keyHeld = 0, selT = -1, selRT = false;
@@ -362,6 +365,9 @@ export function bootBench(env) {
   // ---- the save ----
   const persist = () => env.writeSave(env.host, env.save);
   const api = { loadBuild, spawn, giveSummon, fuse, setHand, active, chimera: () => (env.chimera ? env.chimera() : null), giveItem, giveBoon, giveSpell, setRule, goPlace, setArena, reset: () => start(), list, state, loadPark, exitPark, validatePark,
+    // the ride lines (src/sim/ridearcs.js) of a park record, one op, a piece, a prop or a gap mark (none: the park loaded here), and whether a point [u, y, v] is on one
+    rideArcs: (x, o) => { const P = x == null ? customPlace(g) : x; return P ? rideArcs(P, o) : []; },
+    reachCheck: (pt, x, o) => { const arcs = Array.isArray(x) && (!x.length || (x[0] && x[0].pts)) ? x : api.rideArcs(x, o); return reachCheck(pt, arcs, o); },
     encode: s => encodeSetup(s || S), decode: decodeSetup, setup: () => S,
     save: () => env.save,
     unlockAll() { unlockAllMeta(env.save.meta); g.opts.meta = env.simMeta ? env.simMeta(env.save.meta) : g.opts.meta; persist(); if (env.afterSave) env.afterSave(); return { profile, written: profile === 'player' && state().saveBacked }; },       // under profile=test the store is memory, so nothing real is written

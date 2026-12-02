@@ -7,6 +7,8 @@ import { PROP_LOOKS } from '../src/gen/world/parkstyle.js';
 import { sizeRules, CRUISE, MAT } from '../src/gen/world/places.js';
 import { execSync } from 'node:child_process';
 import { EDITOR_LIQUIDS } from '../src/gen/world/liquids.js';
+import { SIGNS, GOALS, PICKUPS, LINES, PARKOBJ } from '../src/data/parkobj.js';
+import { lineNumbers } from '../src/sim/ridearcs.js';
 
 const out = process.argv[2]; if (!out) { console.error('usage: node tools/park-format-doc.mjs <out.md>'); process.exit(1); }
 let head = '', branch = ''; try { const cwd = new URL('..', import.meta.url).pathname; head = execSync('git rev-parse --short HEAD', { cwd }).toString().trim(); branch = execSync('git rev-parse --abbrev-ref HEAD', { cwd }).toString().trim(); } catch (e) { head = head || '?'; branch = branch || '?'; }
@@ -28,12 +30,13 @@ L.push('- Mark `face` is **degrees** too, any angle (the level editor writes `((
 L.push('');
 L.push('## 2. The room record');
 L.push('```');
-L.push('{ id, name, map, A, B, ops, mesh, gates, lines, sizes, style?, props?, marks?, area?, ground?, liquids?, liquidGrid?, places?, y0? }');
+L.push('{ id, name, map, A, B, ops, mesh, gates, lines, sizes, style?, props?, marks?, area?, ground?, liquids?, liquidGrid?, places?, y0?, secs? }');
 L.push('```');
 L.push('| Field | What | Checked |');
 L.push('|---|---|---|');
 L.push('| `id` | a word; the game rides it as the place `custom` and reports `id` back | a word, else a warning |');
 L.push('| `name` | shown as the place name | none |');
+L.push('| `secs` | seconds: a timed park (section 6.1); its clock runs from the way in | a positive number, else a warning `park-secs` |');
 L.push('| `map` | the map whose palette the style words use (`desert`; any other map reads the desert palette with a warning; `test` reads as desert) | none |');
 L.push('| `A`, `B` | half extents, metres, 8 to 400 | error when missing, NaN or outside |');
 L.push('| `ops` | the shape, in order: `[kind, ...arguments]` (section 3). Later ops lie over earlier ones; the first is usually the sand floor `[\'flat\', -A, -B, A, B, 0, 8]` | every argument (section 8) |');
@@ -126,11 +129,50 @@ L.push('- `trim`: ' + S.trim.map(k => '`' + k + '`').join(', ') + '. Carried on 
 L.push('- Palettes: ' + 'desert. Any other map reads the desert palette with a warning. An unknown word keeps the piece\'s own look and gives a `style` warning.');
 L.push('');
 L.push('## 6. Marks');
-L.push('Carried into the place untouched (no game logic yet) and shown in `__dsBench.state().park.marks`. Kinds (`list().parkMarks`):');
+L.push('Carried into the place and shown in `__dsBench.state().park.marks`. The `objective`, `pickup`, `boon` and `gap` marks are run in the game (section 6.1); the rest are carried with no logic yet. Kinds (`list().parkMarks`):');
 L.push('');
 L.push(MARK_KINDS.map(k => '`' + k + '`').join(', ') + '.');
 L.push('');
 L.push('Checked: `k` is one of these (`trader` is the editor\'s mark for an npc model), and `u`, `v`, `y`, `r`, `face` are numbers when given, `u`/`v` inside the park. `face` is degrees. Everything else (goal, prize, who, leash, set, ...) is passed through as it is. A mark of kind `start` or `spawn` is the default drop when the caller gives no start.');
+L.push('');
+L.push('### 6.1 Objectives and pickups (DECIDED 2 Dec, park-design/park-objectives-pickups-1202.md)');
+L.push('Read 1 to 1 from the marks by `src/sim/parkobjformat.js` and run by `src/sim/parkobj.js` in every run and test drop; a park loaded with `loadPark` counts them only with `mechanics: true` (sandbox alone draws them, nothing counts). Every fault here is a **warning**: the bad mark is left out and the park still rides.');
+L.push('```');
+L.push("{ k: 'objective', id, u, v, r, sign, goal: { kind, n, gap? }, reset? }");
+L.push("{ k: 'pickup', id, u, v, y, item, rel, line?, face? }");
+L.push("{ k: 'gap', id, name, a: [u, v, y], b: [u, v, y] }     (y: the top the gap's ends sit on, as the level builder writes it)");
+L.push("{ k: 'boon', u, v, r, goal: { t, n } }      (the old Boon zone: read as an objective of sign boon)");
+L.push('```');
+L.push('- `r`: the zone\'s radius in metres (under 2 is read as 2); **0 is the whole park**. A zone counts only what happens inside it. `reset: false` keeps its progress when the rider leaves (default: progress starts again).');
+L.push('- One of each sign per park, at most **' + PARKOBJ.maxBeacons + '** objectives (four beacons) per park. Each zone fires once: its reward, then it stays done for the run.');
+L.push('- `goal.gap`: the `id` or `name` of a gap mark; left out, the gap mark nearest the zone. The gap counts when the rider flies from a past b (or back) within 4 m of the line and lands clean.');
+L.push('- `y` (pickup): metres over the top of the piece `rel` names, or over the park\'s floor when `rel` is null. The piece\'s top is its own `y` plus its height `p.H`, read from the record\'s `editor.pieces` (a piece stacked on a deck has y = the deck\'s top); a piece with no H (a pipe, a bowl), or a record with no editor pieces: the highest ground or rail within 1.5 m (never under the piece\'s own y); 1.2 m (the rider\'s middle on the ground) when left out. A pickup is centred on its middle. `line`: the ride line it was snapped to (' + LINES.join(', ') + '). `face`: a hoop\'s facing in degrees (none: square to the ride line nearest it).');
+L.push('- `secs` on the record (seconds) makes a **timed park**: the clock runs from the way in; an Hourglass adds ' + PARKOBJ.hourglass + ' s; at zero, or on leaving uncleared, the visit\'s tokens, hourglasses and unfinished zones start again.');
+L.push('');
+L.push('| sign | name | gives | best goals |');
+L.push('|---|---|---|---|');
+for (const [k, S1] of Object.entries(SIGNS)) L.push('| `' + k + '` | ' + S1.name + ' | ' + cell(S1.gives) + ' | ' + S1.best.join(', ') + ' |');
+L.push('');
+L.push('| goal kind | n (starting) | counts | needs inside the ring |');
+L.push('|---|---|---|---|');
+for (const [k, G] of Object.entries(GOALS)) L.push('| `' + k + '` | ' + G.n + ' ' + G.unit + ' | ' + cell(G.text.replace('{n}', 'n').replace('{gap}', 'the named gap')) + ' | ' + (G.needs.length ? G.needs.join(', ') : 'nothing') + ' |');
+L.push('');
+L.push('| item | name | what it does |');
+L.push('|---|---|---|');
+for (const [k, I] of Object.entries(PICKUPS)) L.push('| `' + k + '` | ' + I.name + ' | ' + cell(I.text) + ' |');
+L.push('');
+L.push('A pickup is taken when the rider\'s middle passes within ' + PARKOBJ.catch + ' m of its middle; a hoop when the rider crosses its plane within ' + PARKOBJ.hoopR + ' m of its centre. Hoops taken within ' + PARKOBJ.hoopChain + ' s of each other chain: Flow XP ' + PARKOBJ.hoopXp + ' times the chain (up to ' + PARKOBJ.hoopCap + '). The last token clears the park (a park with no tokens is cleared when every zone has fired). Coins pay through the same purse as dropped gold.');
+L.push('');
+L.push('### 6.2 Ride arcs and the reach check (`src/sim/ridearcs.js`)');
+{ const N = lineNumbers(); L.push('The lines a rider takes through the air, from the ride sim\'s own numbers, so the editor can snap a pickup onto a line and badge whether it can be taken. Lines: ' + LINES.map(k => '**' + k + '** ' + N.speed[k] + ' m/s, off a lip ' + (Math.round(N.lipVy[k] * 100) / 100) + ' m/s up (its top ' + (Math.round(N.lipVy[k] * N.lipVy[k] / (2 * N.g) * 10) / 10) + ' m over the coping)').join('; ') + '.'); }
+L.push('```');
+L.push('__dsBench.rideArcs(x, o)        x: a park record, one op, a piece { ops }, a prop { id, u, v } or a gap mark (none: the park loaded here)');
+L.push("  -> [{ line: 'cruise' | 'fast' | 'vert', kind: 'lip' | 'kicker' | 'rail' | 'gap', at: [u, v], pts: [[u, y, v], ...], top?, apex? }]");
+L.push('__dsBench.reachCheck(pt, x, o)  pt [u, y, v] a pickup\'s middle; x the arcs, or what rideArcs takes; o { catch, line, ground }');
+L.push("  -> { pass, d, miss, line, kind, at }");
+L.push('```');
+L.push('- Every point is the rider\'s **middle** (the card plus 1.2 m), in the park frame, y over the park\'s ground. lip: each pipe, bowl, channel wall and swept quarter gives a straight-up column per line (the launch lock); kicker: the throw off a swept kicker at cruise and fast; rail: the grind line (cruise; a path rail\'s pieces and joined rails are one line, per-point heights kept) and the hop off each end (fast; a closed loop has none); every arc starts from the built heights, so a piece stacked on a deck flies from its own y and lands on the deck; gap: the throw from a that lands on b at cruise and fast (left out when the card cannot make it). Banks and crests have no arcs.');
+L.push('- `reachCheck` passes when the nearest arc comes within `o.catch` (' + PARKOBJ.catch + ' m) of the point; `miss` is how far past the catch it is. `o.line` keeps one line; `o.ground` (the floor\'s height under the point) adds the rolling line 1.2 m over the floor.');
 L.push('');
 L.push('## 7. Loading, sandbox, the messages');
 L.push('### From a script');
@@ -145,7 +187,7 @@ L.push('- The park becomes the place `custom` of a test world of its own (the te
 L.push('- `start`: where the rider drops, facing `face`. Left out (first load): a `start`/`spawn` mark, else the first gate (4 m inside, facing in), else the middle facing north. `y` is read from the ground there.');
 L.push('- `time`: `morning` (the default), `evening` or `night`, the light the park is ridden in; the address word time= is used when the call gives none.');
 L.push('- `sandbox` (default true): the test drop\'s run (no stage clock, no offers, no enemies), no summons, Special endless (the special=inf rule), every trick open (tricks have no locks; the bench\'s test profile opens everything). The HUD is the bare ride HUD.');
-L.push('- `mechanics` (default false): carried in the run\'s options; marks have no logic yet either way.');
+L.push('- `mechanics` (default false): carried in the run\'s options. With it on, a park\'s objective zones and pickups count (section 6.1); with it off they are drawn and nothing counts. The other marks have no logic yet either way.');
 L.push('- Refused (`ok: false`) when the record has any fault of level `error`; the ride stays as it was.');
 L.push('### From the level editor (the game in an iframe)');
 L.push('- Open the game at `?test=custom` (implies go=1: no title, no menus; the loading card stands until the run is up; profile=test).');
@@ -178,11 +220,19 @@ for (const [c, l, w] of [['record', 'error', 'not an object; A or B missing, NaN
   ['gate-side', 'warn', 'a gate more than 1.5 m off the edge its side names'], ['gate-blocked', 'error / warn', 'the drop point (4 m in) of the gate the rider is dropped at is in a wall, a post or a block over 1 m high: error; anything like that within 8 m of any gate\'s mouth: warning'],
   ['start-blocked', 'error', 'a start or spawn mark inside a wall, a post or a block over 1 m above the mark'],
   ['mark-kind', 'error', 'a mark with no k or an unknown kind'], ['mark-arg', 'error', 'a mark\'s u, v, y, r or face given and not a number'], ['gate', 'error', 'a gate that is not { side, u, v, w }'],
+  ['objective-sign', 'warn', 'an objective mark with an unknown sign (left out)'], ['objective-goal', 'warn', 'an unknown goal kind (left out), or a goal n that is not a positive number (read as the goal\'s starting n)'],
+  ['objective-twice', 'warn', 'a second zone of a sign already in the park (left out)'], ['objective-beacons', 'warn', 'over ' + PARKOBJ.maxBeacons + ' objectives in one park (the rest left out)'],
+  ['objective-gap', 'warn', 'a gap goal whose gap mark is not there (left out)'], ['objective-r', 'warn', 'r under 0 (read as the whole park) or under 2 m (read as 2)'],
+  ['objective-fit', 'warn', 'a goal with nothing to ride inside its ring: laps or grind with no rail, pump with no bowl, airs with no pipe'],
+  ['pickup-item', 'warn', 'an unknown item (left out)'], ['pickup-line', 'warn', 'an unknown line word (not used)'], ['pickup-rel', 'warn', 'rel names no piece of the record\'s editor pieces (its height is read over whatever is under it)'],
+  ['pickup-gold', 'warn', 'over ' + PARKOBJ.goldPark + ' coins in one park (the places share of the first act\'s pot)'], ['pickup-shards', 'warn', 'card shards in a park, not ' + PARKOBJ.shards],
+  ['pickup-hourglass', 'warn', 'an Hourglass in a park with no secs'], ['park-secs', 'warn', 'secs given and not a positive number (the park is not timed)'],
   ['style', 'warn', 'an unknown surf, tint or trim word, violet, a map with no palette'], ['start', 'error', '(loadPark) start not { u, v, face } in numbers, or outside the park'], ['crash', 'error', '(loadPark) anything that threw while loading; the text is the error']]) L.push('| `' + c + '` | ' + l + ' | ' + w + ' |');
 L.push('');
 L.push('## 9. Not done yet');
+L.push('- Objectives, the smallest versions for now: survive wakes two of the swarm\'s hunters every ' + PARKOBJ.surviveEvery + ' s (not the stage\'s elites); hold counts every kill inside the ring; the Boss echo is a second warden body at ' + Math.round(PARKOBJ.echoHp * 100) + '% carrying the boss\'s id; the Press pays gold when nothing held can be copied; the Draw pulls the coins of parks already visited. A cleared park, its shards and keepsakes go to the save (meta.parksCleared, meta.shards, meta.keepsakes); what three shards buy and the keepsake shelf (GOAL-09) are not built.');
 L.push('- Liquids and danger tiles are looks only: no damage, no slowdown, no fall (until falls are animated). An area\'s turned places are not laid in (none are turned in the desert plan).');
 L.push('- The path pieces are ground and grind lines only: a path wall is drawn by the block columns (no coursed stone or cornice as the `wall` op\'s mesh), a path kicker\'s lip has no gold strip, a path ledge or funbox has no cope bar look (its gold edge only), and a path funbox is one level top (no stepped top). The editor\'s path tool (drawing, the checker in red) is the editor\'s side.');
-L.push('- The sweep has no end panels on an open path (the cut end of the wall shows as it is), and its `o.wall` is not yet laid round the sky arena (data/parks/desert-sky.js builds its own bowl). Marks have no logic (boon zones, letters, bosses, gaps). Breaks, knock and the hazards are carried, not run. Trim is carried, not drawn.');
+L.push('- The sweep has no end panels on an open path (the cut end of the wall shows as it is), and its `o.wall` is not yet laid round the sky arena (data/parks/desert-sky.js builds its own bowl). Marks other than objective, pickup, boon and gap have no logic (letters, bosses, traders). Breaks, knock and the hazards are carried, not run. Trim is carried, not drawn.');
 { const M = parkModels(), no = M.filter(m => !m.art); L.push('- Prop art: ' + (no.length ? no.length + ' listed models have no baked file in the game\'s assets yet (' + no.slice(0, 8).map(m => '`' + m.id + '`').join(', ') + (no.length > 8 ? ', ...' : '') + '): their ride blocks show as plain stone and, with none, they are not shown.' : 'every listed model has its baked file in the game\'s assets.')); }
 writeFileSync(out, L.join('\n') + '\n'); console.log('wrote ' + out + ' (' + L.length + ' lines)');

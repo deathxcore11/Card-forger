@@ -31,7 +31,7 @@ export function deckMods(meta) {
 // what the sim receives. Cards the player switched off in the Card Library stay out of the offer pool.
 export function simMeta(meta) {
   const off = new Set(meta.libraryOff || []);
-  return { court: courtMeta(meta).summons.slice(), summons: summonMeta(meta).summons.slice(), roster: rosterSize(meta), systems: systemFlags(meta), mods: deckMods(meta), cards: meta.unlockedCards.filter(c => !off.has(c)), items: meta.unlockedItems.filter(c => !off.has(c)), deck: Object.assign({}, meta.deck), boons: (meta.unlockedBoons || STARTER.boons).slice(), pickups: (meta.unlockedPickups || STARTER.pickups).slice(), stagesOpen: meta.stagesOpen || 3, secrets: Object.keys(meta.secrets || {}), duels: Object.keys((meta.duels && meta.duels.earned) || {}) };
+  return { court: courtMeta(meta).summons.slice(), summons: summonMeta(meta).summons.slice(), roster: rosterSize(meta), systems: systemFlags(meta), mods: deckMods(meta), cards: meta.unlockedCards.filter(c => !off.has(c)), items: meta.unlockedItems.filter(c => !off.has(c)), deck: Object.assign({}, meta.deck), boons: (meta.unlockedBoons || STARTER.boons).slice(), pickups: (meta.unlockedPickups || STARTER.pickups).slice(), stagesOpen: meta.stagesOpen || 3, secrets: Object.keys(meta.secrets || {}), duels: Object.keys((meta.duels && meta.duels.earned) || {}), ...(meta.shards && meta.shards.length ? { shards: meta.shards.slice() } : {}), ...(meta.keepsakes && meta.keepsakes.length ? { keepsakes: meta.keepsakes.slice() } : {}) };       // (shards and keepsakes found in earlier runs are not placed again)
 }
 // switching a card off is refused when fewer than LIBRARY_MIN would stay on
 export function setCardEnabled(meta, id, on) {
@@ -194,6 +194,7 @@ export function applyRun(meta, r) {
   unseal(meta, r.oathsKept); r.newSeals = unseal(meta, r.sealsCracked);       // keeping an Oath also proves it; r.newSeals lists the seals this run broke, for the results screen
   if (r.duelist) { const m = meta.mastery[r.duelist] || (meta.mastery[r.duelist] = { runs: 0, kills: 0 }); m.runs += 1; m.kills += r.kills || 0; if (win) m.wins = (m.wins || 0) + 1; if (r.ride && (r.ride.bestCombo || 0) > (m.combo || 0)) m.combo = r.ride.bestCombo; }       // wins and best combo per character: the Wardrobe's skins and boards read them
   { const L = meta.recent || (meta.recent = []); L.unshift({ map: r.map || 'ruins', difficulty: r.difficulty || 'easy', duelist: r.duelist || '', won: !!win, score: Math.round(r.score || 0), seconds: Math.round(r.timeSurvived || 0), god: r.godBeaten || null }); if (L.length > 20) L.length = 20; }       // the last 20 runs, for Records
+  if (r.parks) applyParks(meta, r.parks);
   if (r.map) {
     const rec = meta.maps[mapKey(r.map, r.difficulty, r.mode)] || (meta.maps[mapKey(r.map, r.difficulty, r.mode)] = { bestScore: 0, bestTime: 0, cleared: [] });
     if ((r.score || 0) > rec.bestScore) rec.bestScore = r.score;
@@ -201,4 +202,12 @@ export function applyRun(meta, r) {
   }
   return evaluateQuests(meta);
 }
+// park objectives (DECIDED 2 Dec, park-objectives-pickups-1202.md): card shards and keepsakes are kept across runs; a cleared park is stamped on its map for good and counts
+// toward the map's feats (parkFeat). The feats' unlocks (UNLOCK-01: a finished feat makes its thing buyable for gold) and what three shards buy are not built yet.
+export function applyParks(meta, P) {
+  const add = (k, ids) => { const L = meta[k] || (meta[k] = []); for (const id of ids || []) if (!L.includes(id)) L.push(id); };
+  add('shards', P.shards); add('keepsakes', P.keepsakes);
+  if (P.cleared && P.cleared.length) { const M = meta.parksCleared || (meta.parksCleared = {}), L = M[P.map] || (M[P.map] = []); for (const id of P.cleared) if (!L.includes(id)) L.push(id); }
+}
+export const parkFeat = (meta, map) => ((meta.parksCleared && meta.parksCleared[map]) || []).length;
 export { MAPS, DUELIST_INFO, MASTERY };
