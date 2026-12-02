@@ -10,13 +10,13 @@ import { sin, cos } from './dmath.js';
 const TAU = 6.283185307179586;
 export const ARENA = { r: 20, ring: 21, jitter: 0.12, streamCap: 160, streamEvery: 0.35, streamBatch: 4 };
 
-// turn the arena on (o: { cx, cz } the centre, else the anchor's place when the first tick runs; r the floor radius; horde: n enemies kept coming, hp: a hit point multiplier for enemies the arena spawns (0.1 to 100, default 1), kind: their kind (or a list, 'husk,golem', taken in turn), centre: fn(g) -> {x, z})
+// turn the arena on (o: { cx, cz } the centre, else the anchor's place when the first tick runs; r the floor radius; horde: n enemies kept coming, hp: a hit point multiplier for enemies the arena spawns (0.1 to 1000, default 1), kind: their kind (or a list, 'husk,golem', taken in turn), centre: fn(g) -> {x, z})
 export function arenaOn(g, o) {
   o = o || {}; const A = g.arena && g.arena.on ? g.arena : { on: true, acc: 0, made: 0 };
   A.on = true; A.r = Number.isFinite(+o.r) && +o.r >= 8 ? Math.min(60, +o.r) : (A.r || ARENA.r); A.ring = A.r + 1;
   if (Number.isFinite(o.cx) && Number.isFinite(o.cz)) { A.cx = o.cx; A.cz = o.cz; } else if (!Number.isFinite(A.cx)) { A.cx = NaN; A.cz = NaN; }
   if (o.centre) A.centre = o.centre;
-  if (o.hp !== undefined) A.hp = Number.isFinite(+o.hp) ? Math.max(0.1, Math.min(100, +o.hp)) : 1;
+  if (o.hp !== undefined) A.hp = Number.isFinite(+o.hp) ? Math.max(0.1, Math.min(1000, +o.hp)) : 1;
   if (o.horde !== undefined) A.horde = Math.max(0, Math.min(ARENA.streamCap, o.horde | 0));
   if (o.kind !== undefined) { const L = (Array.isArray(o.kind) ? o.kind : String(o.kind).split(',')).map(s => String(s).trim()).filter(k => KINDS[k]); A.kinds = L.length ? L : ['husk']; } if (!A.kinds) A.kinds = ['husk'];
   A.kind = A.kinds.join(',');
