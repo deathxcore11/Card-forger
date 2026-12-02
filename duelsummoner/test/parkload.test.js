@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildPark, validatePark, parkOps, parkModels, propOps, modelOf, MARK_KINDS, moveOp, moveMesh } from '../src/sim/parkformat.js';
 import { MAP_SHAPES } from '../src/data/shapes/index.js';
-import { resolveStyle, styleKeys } from '../src/gen/world/parkstyle.js';
+import { resolveStyle, styleKeys, propColC } from '../src/gen/world/parkstyle.js';
 import { loadParkInto, ensureCustom, riderInPark, customPlace, CUSTOM_ID, soundProps } from '../src/sim/parkload.js';
 import { PARK_FILES } from '../src/data/parks/index.js';
 import { evalLocal, MODE_SIM, MAT, PART_T, makePlaceFrom, evalLocal as ev } from '../src/gen/world/places.js';
@@ -49,7 +49,7 @@ test('validatePark: pieces crossed where the card cannot ride them, and sizes un
 });
 
 test('style: surf, tint and trim words resolved per map; unknown words fall back with a warning; the editor\'s style by op index and a trailing style object both land on the parts', () => {
-  assert.deepEqual(styleKeys('desert').tint, ['none', 'ember', 'bone', 'rust', 'teal', 'gold', 'night', 'black']); assert.ok(!styleKeys('desert').tint.includes('violet'));
+  assert.deepEqual(styleKeys('desert').col, ['none', 'ember', 'bone', 'rust', 'teal', 'gold', 'night', 'black']); assert.deepEqual(styleKeys('desert').tint, styleKeys('desert').col, 'the old word list'); assert.ok(!styleKeys('desert').col.includes('violet'));
   let R = resolveStyle({ surf: 'pool', tint: 'teal', trim: 'gold' }, 'desert'); assert.equal(R.mat, MAT.pool); assert.equal(R.tintC, 0x2fa39a); assert.equal(R.trim, 'gold'); assert.deepEqual(R.warn, []);
   R = resolveStyle({ surf: 6 }, 'desert'); assert.equal(R.mat, MAT.pool, 'the editor sends MAT numbers');
   R = resolveStyle({ surf: 'marble', tint: 'violet', trim: 'pink' }, 'desert'); assert.equal(R.mat, undefined); assert.equal(R.tintC, undefined); assert.equal(R.trim, undefined); assert.equal(R.warn.length, 3);
@@ -59,8 +59,8 @@ test('style: surf, tint and trim words resolved per map; unknown words fall back
   const B = buildPark(rec); assert.ok(B.ok, JSON.stringify(errs(B.faults))); assert.ok(B.faults.some(f => f.code === 'style' && /unknown tint "nope"/.test(f.text)));
   const P = makePlaceFrom(Object.assign({}, B.spec, { id: '_styletest' }), {});
   const at = (u, v) => evalLocal(P, u, v, MODE_SIM).part;
-  assert.equal(at(0, 0).mat, MAT.ledge); assert.equal(at(0, 0).tintC, 0xff6a3d); assert.equal(at(-25, -25).tintC, 0xe8b14a); assert.equal(at(-25, -25).mat, MAT.stone, 'the opts object keeps its own keys');
-  assert.equal(at(25, 25).mat, MAT.pool); assert.equal(at(25, 25).trim, 'teal'); assert.equal(at(30.5, -30).tintC, undefined);
+  assert.equal(at(0, 0).mat, MAT.ledge); assert.equal(at(0, 0).col, 'ember'); assert.equal(at(-25, -25).col, 'gold'); assert.equal(at(-25, -25).mat, MAT.stone, 'the opts object keeps its own keys');
+  assert.equal(at(25, 25).mat, MAT.pool); assert.equal(at(25, 25).trim, 'teal'); assert.equal(at(30.5, -30).col, undefined); assert.equal(at(0, 0).pm, 'ledge-stone'); assert.equal(at(25, 25).pm, 'pool-tile');
 });
 
 test('props: ride blocks become ops (top, ledge, wall, bank, roller, pool, rail, and the new pyramid, steps, top2, top3, wall2), turned and placed; models list', () => {
@@ -138,7 +138,7 @@ test('the editor\'s words: a trader mark, prop scale written as s, a kit prop dr
   assert.equal(kits.length, 1, 'one look: ' + JSON.stringify(kits)); assert.equal(kits[0].s, 2);
   const lt = buildPark(lot({ props: [{ id: 'pp-awning', u: 0, v: 0, y: 0, rot: 45, look: 'pp-awning-look2', tint: 'ember' }] }));
   assert.ok(lt.ok); assert.ok(!lt.faults.some(f => /look "|tint "/.test(f.text)), 'a shape look and a tint are drawn: ' + JSON.stringify(lt.faults));
-  const lm = lt.spec.mesh.find(m => m.k === 'kit'); assert.equal(lm.id, 'pp-awning-look2', 'the look model is drawn'); assert.equal(lm.tintC, 0xff9e81, 'ember taken 35% toward white');
+  const lm = lt.spec.mesh.find(m => m.k === 'kit'); assert.equal(lm.id, 'pp-awning-look2', 'the look model is drawn'); assert.equal(lm.col, 'ember', 'the col word is carried, drawn 35% toward white (propColC)'); assert.equal(propColC('ember', 'desert'), 0xff9e81);
   const sc = modelOf('pp-banner') ? 'pp-banner' : parkModels().find(m => !m.ride && m.art && !m.danger && !m.kinds.includes('shape')).id;
   const B2 = buildPark(lot({ props: [{ id: sc, u: 0, v: 0, rot: 30 }] })); assert.ok(B2.ok); const me = B2.spec.mesh.find(m => m.k === 'kit');
   assert.equal(me.rot, 30, 'scenery stands at its own angle: ' + sc); assert.ok(!B2.faults.some(f => /nearest quarter turn/.test(f.text)), 'no snap warning for look-only scenery');

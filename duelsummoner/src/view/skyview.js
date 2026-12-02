@@ -5,7 +5,7 @@
 // the rim of posts, the arrival pad, chains and broken blocks, the floating tomb); a piece whose file did not load keeps its code-drawn stand-in below.
 // The sim lays the arena at its own height; the land is drawn LAND_DROP lower while the arena is up, so the whole map lies far below and is never reached.
 import { Builder } from './mapMesh.js';
-import { buildPlaceMesh, placePaint, PAL } from './placeView.js';
+import { buildPlaceMesh, placePaint, fallbackPaint } from './placeView.js';
 import { evalLocal, MODE_VIEW } from '../gen/world/places.js';
 import { SKY_R, SKY_FLOOR, SKY_DAIS, SKY_COPE, SKY_FLOOR_R, SKY_PILLARS, SKY_CARD } from '../data/parks/desert-sky.js';
 import { BLOCKS, blockGroup, blockMats, animateBlocks, loadMapModels } from './models.js';
@@ -15,7 +15,7 @@ const STONE = [0xb59a74, 0xa58a66, 0x9a7f5c, 0x8c7352];
 const dim2 = c => ((((c >> 16) & 255) * 0.72) << 16) | ((((c >> 8) & 255) * 0.72) << 8) | ((c & 255) * 0.72 | 0);
 export function buildSkyArena(S) {
   const P = S.P, B = new Builder(), st = 0.5, R = SKY_R, V = -50, has = id => !!BLOCKS[id];
-  const at = (x, z) => { const h = S.fn(x, z); if (h <= V) return null; const o = evalLocal(P, x - P.x, z - P.z, MODE_VIEW); const c = placePaint(P, x, z, o); return { y: P.hc + o.h, c: c || PAL.desert.pave[0] }; };
+  const at = (x, z) => { const h = S.fn(x, z); if (h <= V) return null; const o = evalLocal(P, x - P.x, z - P.z, MODE_VIEW); const c = placePaint(P, x, z, o); return { y: P.hc + o.h, c: c || fallbackPaint() }; };
   // the floor, in 0.5 m cells out to RIN: a cell is drawn where all four corners are arena (a fallen section leaves sky)
   const RIN = SKY_FLOOR_R - 3.5, n = Math.round(2 * R / st), row = []; for (let j = 0; j <= n; j++) { const r = []; for (let i = 0; i <= n; i++) r.push(at(P.x - R + i * st, P.z - R + j * st)); row.push(r); }
   B.plain = true;

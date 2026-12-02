@@ -2,7 +2,10 @@
 // and, beyond the boundary line, large rock blocks, dead trees and ruin pieces. No textures; every piece is a handful of prisms and frusta with one colour per piece. View only: the sim reads map.solid.
 import { vnoise, groundAt, footY } from '../gen/open/terrain.js';
 import { BLOCKS, blocksOn } from './models.js';
-import { looksReady, recolorGeo } from './looks.js';
+import { recolorGeo } from './looks.js';
+import { activePalette, applyLook, ROLE_NAMES } from '../gen/world/palette.js';
+import { propColC } from '../gen/world/parkstyle.js';
+import { setPlaceDressing } from './placeView.js';
 const TAU = 6.283185307179586;
 const mixc = (a, b, t) => { const m = s => Math.round(((a >> s) & 255) * (1 - t) + ((b >> s) & 255) * t); return (m(16) << 16) | (m(8) << 8) | m(0); };
 function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -252,12 +255,16 @@ let SITES = null;
 let PLACEKIT = null;
 export function setPlaceKit(list) { PLACEKIT = list && list.length ? list : null; }       // the models a map's skate parks are dressed with (src/data/parks)
 const kitBase = id => { for (const L of [PLACEKIT, SITES, KIT]) if (L) for (const k of L) if (k && k.id === id) return k.geo; return null; };
-const KIT_LOOKS = new WeakMap();       // per base geometry: 'look|tint' -> its recoloured copy
-// a loaded kit model's merged geometry by id (a skate place stands the map's structure in it); look and tintC (a park prop's palette look and tint colour) give a recoloured copy, made once
-export const kitGeo = (id, look, tintC) => { const g = kitBase(id); if (!g || ((!look || look === 'base') && !Number.isFinite(tintC))) return g;
-  let V = KIT_LOOKS.get(g); if (!V) KIT_LOOKS.set(g, (V = new Map())); const key = (look || '') + '|' + (Number.isFinite(tintC) ? tintC : '');
-  if (!V.has(key)) { const L = looksReady(); V.set(key, recolorGeo(g, BLOCKS[id] && BLOCKS[id].palette, L ? look : null, tintC, L) || g); }
-  return V.get(key); };       // a loaded kit model's merged geometry by id (a skate place stands the map's structure in it)
+const KIT_LOOKS = new WeakMap();       // per base geometry: the palette's roles and the prop's look, col and trim -> its recoloured copy
+// a loaded kit model's merged geometry by id (a skate place stands the map's structure in it). The effective palette's roles recolour it; look (a palette look of its own, for this prop), col and trim
+// (palette words: the col multiplies the model as the editor lays it, the trim sets its trim role) give the prop's own copy. Made once per palette and word.
+export const kitGeo = (id, look, col, trim) => { const g = kitBase(id); if (!g) return g;
+  const A = activePalette(), E = look && look !== 'base' && A.looks[look] ? applyLook(A, look) : A, roles = Object.assign({}, E.roles), tc = trim && E.trims[trim] !== undefined && E.trims[trim] !== null ? E.trims[trim] : null; if (tc !== null) roles.trim = tc;
+  const tint = col ? propColC(col, A.map, A) : null, key = ROLE_NAMES.map(r => roles[r]).join(',') + '|' + (tint === null || tint === undefined ? '' : tint);
+  if (!Number.isFinite(tint) && ROLE_NAMES.every(r => !Number.isFinite(roles[r]))) return g;
+  let V = KIT_LOOKS.get(g); if (!V) KIT_LOOKS.set(g, (V = new Map()));
+  if (!V.has(key)) V.set(key, recolorGeo(g, BLOCKS[id] && BLOCKS[id].palette, roles, tint, id) || g);
+  return V.get(key); };
 // the map's riding pieces (the baked park kit, p-quarter, p-kicker-card, p-ledge, p-rail): each is stretched onto the sim's own piece (its length, width and height), so what you see is what you ride
 let PARK = null;
 export function setParkKit(geos) { PARK = null; if (!geos) return; const out = {};
@@ -347,3 +354,4 @@ export function addDressing(D, map, ok) {
 }
 void vnoise;
 export const kitInfo = () => (KNAT || []).map(k => { if (!k.geo.boundingBox) k.geo.computeBoundingBox(); const b = k.geo.boundingBox; return { id: k.id, s: k.s || 1, w: +(Math.max(b.max.x - b.min.x, b.max.z - b.min.z) * (k.s || 1)).toFixed(2), h: +((b.max.y - b.min.y) * (k.s || 1)).toFixed(2) }; });       // for checks: each natural kit model's width and height in metres
+setPlaceDressing({ palmClump, kitGeo });       // what a place stands in the map's models (src/view/placeView.js)
