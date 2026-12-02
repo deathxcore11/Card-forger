@@ -96,6 +96,9 @@ function zOf(PA, pm, col, trim) {
   const tr = trim && PA.trims[trim] !== undefined ? PA.trims[trim] : null; if (tr !== null) { Z.gold = tr; Z.goldDk = dim(tr, 0.8); }
   C.set(key, Z); return Z;
 }
+// a rail post reaches down at most this far from the rail's top (0.9 m of rail over its deck, then 1.5 m more): past it the rail hovers (Randall 2 Dec, no legs down into a gap)
+export const POST_DROP = 0.9 + 1.5;
+const POST_FEET = [[0, 0], [0.12, 0.12], [-0.12, 0.12], [0.12, -0.12], [-0.12, -0.12]];
 export function buildPlaceMesh(P, B) {
   const PA = activePalette(); let Z = zOf(PA);
   const c = P.c, s = P.s, W = (u, y, v) => [P.x + u * c - v * s, P.hc + y, P.z + u * s + v * c], N = (nu, ny, nv) => [nu * c - nv * s, ny, nu * s + nv * c];
@@ -133,7 +136,10 @@ export function buildPlaceMesh(P, B) {
   const bar = (a, b, w, hgt, top, side) => { const du = b[0] - a[0], dv = b[2] - a[2], L = Math.sqrt(du * du + dv * dv) || 1, pu = -dv / L * w, pv = du / L * w, A = [a[0] - pu, a[2] - pv], Bq = [b[0] - pu, b[2] - pv], C = [b[0] + pu, b[2] + pv], D = [a[0] + pu, a[2] + pv];
     quad([A[0], a[1], A[1]], [Bq[0], b[1], Bq[1]], [C[0], b[1], C[1]], [D[0], a[1], D[1]], [0, 1, 0], top); quad([A[0], a[1] - hgt, A[1]], [Bq[0], b[1] - hgt, Bq[1]], [Bq[0], b[1], Bq[1]], [A[0], a[1], A[1]], [-pu, 0, -pv], side); quad([D[0], a[1] - hgt, D[1]], [C[0], b[1] - hgt, C[1]], [C[0], b[1], C[1]], [D[0], a[1], D[1]], [pu, 0, pv], side); };
   const hand = (m) => { const a = m.a, b = m.b, du = b[0] - a[0], dv = b[2] - a[2], L = Math.sqrt(du * du + dv * dv), n = Math.max(2, Math.round(L / 1.6)); bar(a, b, 0.09, 0.14, Z.gold, Z.iron);       // a handrail: a gold-topped rail on iron posts down the stairs
-    for (let i = 0; i <= n; i++) { if (m.post !== undefined && !((i === 0 && m.post & 1) || (i === n && m.post & 2))) continue;       /* (post: a path rail's piece, its posts only where it says: 1 at its start, 2 at its end) */ const t = i / n, pu = a[0] + du * t, pv = a[2] + dv * t, ty = a[1] + (b[1] - a[1]) * t, fy = m.foot[0] + (m.foot[1] - m.foot[0]) * t; box(pu - 0.07, pv - 0.07, pu + 0.07, pv + 0.07, fy - 0.35, ty - 0.12, Z.iron); } };
+    for (let i = 0; i <= n; i++) { if (m.post !== undefined && !((i === 0 && m.post & 1) || (i === n && m.post & 2))) continue;       /* (post: a path rail's piece, its posts only where it says: 1 at its start, 2 at its end) */ const t = i / n, pu = a[0] + du * t, pv = a[2] + dv * t, ty = a[1] + (b[1] - a[1]) * t, fy = postFoot(pu, pv, ty); if (fy === null) continue; box(pu - 0.07, pv - 0.07, pu + 0.07, pv + 0.07, fy - 0.35, ty - 0.12, Z.iron); } };
+  // where a rail's post stands: on the drawn surface right under it (the highest of its middle and four corners 0.12 m out, so a post on a deck's edge stands on the deck), or no post
+  // at all (null) where that surface is more than POST_DROP below the rail's own deck height: a rail over a gap, off a raised path's side or across a pit hovers, it grows no legs
+  const postFoot = (u, v, ty) => { let h = -1e9; for (const [du, dv] of POST_FEET) { const e = evalLocal(P, u + du, v + dv, MODE_VIEW).h; if (e === e && e > h) h = e; } return h > -1e8 && ty - h <= POST_DROP && ty - h > 0.2 ? h : null; };
   const statue = (u, v, y, face) => { const st = Z.statue, f = face & 1 ? [0, 1] : [1, 0];       // a duelist in stone holding a card up: legs and robe, body, head, one arm raised with a gold-edged card
     box(u - 0.6, v - 0.45, u + 0.6, v + 0.45, y, y + 1.6, st[0], st[1]); box(u - 0.5, v - 0.38, u + 0.5, v + 0.38, y + 1.6, y + 2.6, st[0], st[1]); box(u - 0.27, v - 0.27, u + 0.27, v + 0.27, y + 2.6, y + 3.15, st[0], st[1]);
     box(u + 0.45 * f[0] - 0.15, v + 0.45 * f[1] - 0.15, u + 0.45 * f[0] + 0.15, v + 0.45 * f[1] + 0.15, y + 2.1, y + 3.5, st[1]); box(u + 0.45 * f[0] - 0.3, v + 0.45 * f[1] - 0.3, u + 0.45 * f[0] + 0.3, v + 0.45 * f[1] + 0.3, y + 3.5, y + 4.2, Z.gold, Z.goldDk); box(u - 0.62 * f[0] - 0.14, v - 0.62 * f[1] - 0.14, u - 0.62 * f[0] + 0.14, v - 0.62 * f[1] + 0.14, y + 1.4, y + 2.5, st[1]); };
