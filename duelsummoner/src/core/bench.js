@@ -166,6 +166,12 @@ function parentOrigin() {
 }
 const PARENT_ORIGIN = typeof window !== 'undefined' ? parentOrigin() : null;
 export const parkMsgOk = (e, par, origin) => !!(e && par && e.source === par && (!origin || e.origin === origin));
+// the level editor's other calls by message (a file page cannot reach window.__dsBench across frames): { type: 'ds-bench', id, fn, args } from the parent only, answered
+// { type: 'ds-bench-r', id, ok, value | error }; the calls that come before the game is up wait here
+export const BENCH_FNS = ['setHand', 'fuse', 'giveSummon', 'spawn', 'setRule', 'state', 'list', 'reset', 'giveItem', 'giveBoon', 'giveSpell', 'loadBuild', 'goPlace'];
+const BENCH_Q = []; let benchMsg = null;
+if (ASK && typeof window !== 'undefined') window.addEventListener('message', e => { const d = e && e.data; if (!d || d.type !== 'ds-bench') return; if (!parkMsgOk(e, parentWin(), PARENT_ORIGIN)) { console.warn('bench: a ds-bench message from a window that is not this page\'s parent was refused'); return; } if (benchMsg) benchMsg(e); else BENCH_Q.push(e); });
+export const jsonSafe = v => { try { return v === undefined ? null : JSON.parse(JSON.stringify(v)); } catch (e) { return String(v); } };
 if (CUSTOM && typeof window !== 'undefined') window.addEventListener('message', e => { const d = e && e.data; if (!d || d.type !== 'ds-park') return; if (!parkMsgOk(e, parentWin(), PARENT_ORIGIN)) { console.warn('bench: a ds-park message from a window that is not this page\'s parent was refused'); return; } if (parkMsg) parkMsg(e); else PARK_Q.push(e); });
 export const benchProfile = () => (ASK ? (ASK.profile === 'player' ? 'player' : 'test') : null);
 if (ASK && typeof document !== 'undefined') {       // a bench visit: in play the old menu screens are never drawn, whatever class they were left with (the kit's own screens are held by the bridge, src/ui/dsui-bridge.js)
@@ -331,6 +337,12 @@ export function bootBench(env) {
     unlockAll() { unlockAllMeta(env.save.meta); g.opts.meta = env.simMeta ? env.simMeta(env.save.meta) : g.opts.meta; persist(); if (env.afterSave) env.afterSave(); return { profile, written: profile === 'player' && state().saveBacked }; },       // under profile=test the store is memory, so nothing real is written
     resetSave() { const f = env.fresh(); for (const k of Object.keys(env.save)) delete env.save[k]; Object.assign(env.save, f); persist(); if (env.afterSave) env.afterSave(); return { profile, written: profile === 'player' && state().saveBacked }; } };
   exposeDev('__dsBench', api);
+  if (typeof window !== 'undefined') {
+    benchMsg = async e => { const d = e.data || {}, to = e.source, reply = m => tell(Object.assign({ type: 'ds-bench-r', id: d.id }, m), to, e.origin);
+      if (!BENCH_FNS.includes(d.fn) || typeof api[d.fn] !== 'function') { reply({ ok: false, error: 'unknown call ' + d.fn }); return; }
+      try { reply({ ok: true, value: jsonSafe(await api[d.fn](...(Array.isArray(d.args) ? d.args : []))) }); } catch (err) { reply({ ok: false, error: String(err && err.message || err) }); } };
+    for (const e of BENCH_Q.splice(0)) benchMsg(e);
+  }
   if (ASK && S.go) start(); else if (typeof document !== 'undefined') document.documentElement.classList.remove('ds-drop');
   return api;
 }
