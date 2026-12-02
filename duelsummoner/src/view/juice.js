@@ -35,13 +35,11 @@ export class Juice {
     const rg = new T.RingGeometry(0.8, 1, 44); rg.rotateX(-Math.PI / 2); this.rm = add(rg, NR, { side: T.DoubleSide }); scene.add(this.rm);
     const dg = new T.CircleGeometry(1, 30); dg.rotateX(-Math.PI / 2); this.dm = add(dg, NR, { side: T.DoubleSide, opacity: 0.55 }); scene.add(this.dm);
     this.km = add(dg, NR, { side: T.DoubleSide, blending: T.NormalBlending, opacity: 0.42 }); this.km.renderOrder = 5; scene.add(this.km); this.r = []; for (let i = 0; i < NR; i++) this.r.push({ on: false });
-    // LED rings: a neon ring under every summon and the card, breathing with the beat
-    const lg = new T.RingGeometry(0.84, 1, 36); lg.rotateX(-Math.PI / 2); this.lm = add(lg, 24, { side: T.DoubleSide, depthTest: false }); scene.add(this.lm); this.ln = 0; this.lp = 0;
     // swipes: a crescent swept through the fan
     const sg = new T.RingGeometry(0.5, 1, 20, 1, -0.6, 1.2); sg.rotateX(-Math.PI / 2); this.sm = add(sg, NS, { side: T.DoubleSide }); scene.add(this.sm); this.s = []; for (let i = 0; i < NS; i++) this.s.push({ on: false });
     // spikes: blocks that shoot up out of the ground, hold, and sink
     this.xm = add(box, NK, { transparent: false, blending: T.NormalBlending, depthWrite: true }); scene.add(this.xm); this.xh = add(box, NK, { opacity: 0.4 }); scene.add(this.xh); this.k = []; for (let i = 0; i < NK; i++) this.k.push({ on: false });
-    // motes: small glowing blocks that float round the duelist and swell with the beat (the vision look)
+    // motes: small glowing blocks that float round the duelist (the vision look); they keep no beat (owner: no world-wide beat look)
     this.mm = add(box, NM, { opacity: 0.5 }); for (let i = 0; i < NM; i++) this.mm.setColorAt(i, this.c.setHSL((i * 0.618) % 1, 0.8, 0.6)); this.mm.instanceColor.needsUpdate = true; scene.add(this.mm);
     // flashes: soft round glows
     const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g = cv.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
@@ -82,7 +80,7 @@ export class Juice {
     this.flash(x + dx * r * 0.7, y + 1, z + dz * r * 0.7, S.b, r * 1.5, 0.16); }
   // the map's weather takes a share of the air motes: sand or seed on the wind, snow, rising embers or spores, rain (FEEL in groundfx.js)
   weather(W, wx, wz) { this.wx = W ? { kind: W.kind, n: Math.round(NM * W.share), speed: W.speed, dx: wx, dz: wz, c: W.c } : null; for (let i = 0; i < NM; i++) { if (this.wx && i < this.wx.n) this.mm.setColorAt(i, this.c.setHex(W.c[i % W.c.length])); else this.mm.setColorAt(i, this.c.setHSL((i * 0.618) % 1, 0.8, 0.6)); } this.mm.instanceColor.needsUpdate = true; }
-  motes(px, py, pz, t, pulse, v, cx, cy, cz, play) { if (!play) { this.mm.count = 0; return; } const d = this.d, W = this.wx, B = 46, wrap = q => ((q % B) + B) % B - B / 2;
+  motes(px, py, pz, t, v, cx, cy, cz, play) { if (!play) { this.mm.count = 0; return; } const d = this.d, W = this.wx, B = 46, wrap = q => ((q % B) + B) % B - B / 2;
     for (let i = 0; i < NM; i++) {
       if (W && i < W.n) { const hx = (i * 0.618034) % 1, hz = (i * 0.414214 + 0.37) % 1, hy = (i * 0.754877) % 1, k = W.kind; let ox, oz, yy, sx = 1, sy = 1, rot = 1;
         if (k === 'blow') { const sp = W.speed * (0.7 + 0.6 * hy); ox = hx * B + W.dx * t * sp + Math.sin(t * 0.9 + i) * 0.5; oz = hz * B + W.dz * t * sp + Math.cos(t * 0.8 + i * 1.3) * 0.5; yy = 0.25 + hy * hy * 3 + Math.sin(t * 1.3 + i) * 0.25; sx = 0.32; sy = 0.32; rot = 2; } /* blown sand: thin low streaks along the wind, not spinning squares in the air */
@@ -91,11 +89,8 @@ export class Juice {
         else { ox = hx * B + W.dx * t * W.speed * 0.5 + Math.sin(t * 0.7 + i) * 0.7; oz = hz * B + W.dz * t * W.speed * 0.5 + Math.cos(t * 0.6 + i * 1.9) * 0.7; yy = (1 - ((hy + t * W.speed * 0.045 * (0.7 + 0.6 * hx)) % 1)) * 15; }
         const x = px + wrap(ox - px), z = pz + wrap(oz - pz), my = this.h(x, z) + yy, cd = Math.abs(x - cx) + Math.abs(my - cy) + Math.abs(z - cz), s = (0.07 + (i % 4) * 0.03) * Math.min(1, Math.max(0, (cd - 2.5) / 4));
         d.position.set(x, my, z); if (rot === 2) { d.rotation.set(0, Math.atan2(W.dx, W.dz), 0); d.scale.set(s * sx, s * sy, s * 3.2); } else { if (rot) d.rotation.set(t * 1.3 + i, t * 0.9 + i, 0); else d.rotation.set(0, 0, 0); d.scale.set(s * sx, s * sy, s * sx); } d.updateMatrix(); this.mm.setMatrixAt(i, d.matrix); continue; }
-      const u = i / NM, a = u * 40 + t * 0.12 * (i % 2 ? 1 : -1), r = 6 + ((i * 37) % 240) / 6, y = ((u * 13 + t * 0.02 * (1 + (i % 5))) % 1) * 20, x = px + Math.cos(a) * r, z = pz + Math.sin(a) * r, my = Math.max(py, this.h(x, z)) + 0.6 + y, cd = Math.abs(x - cx) + Math.abs(my - cy) + Math.abs(z - cz), s = (i % 3 ? 0 : 1) * (0.07 + (i % 4) * 0.03) * (1 + 0.5 * pulse) * v * Math.min(1, Math.max(0, (cd - 3) / 5)); /* one in three of the vision motes, and smaller: a few drifting lights, not confetti over the whole screen */ d.position.set(x, my, z); d.rotation.set(t + i, t * 0.7 + i, 0); d.scale.set(s, s, s); d.updateMatrix(); this.mm.setMatrixAt(i, d.matrix); }
+      const u = i / NM, a = u * 40 + t * 0.12 * (i % 2 ? 1 : -1), r = 6 + ((i * 37) % 240) / 6, y = ((u * 13 + t * 0.02 * (1 + (i % 5))) % 1) * 20, x = px + Math.cos(a) * r, z = pz + Math.sin(a) * r, my = Math.max(py, this.h(x, z)) + 0.6 + y, cd = Math.abs(x - cx) + Math.abs(my - cy) + Math.abs(z - cz), s = (i % 3 ? 0 : 1) * (0.07 + (i % 4) * 0.03) * v * Math.min(1, Math.max(0, (cd - 3) / 5)); /* one in three of the vision motes, and smaller: a few drifting lights, not confetti over the whole screen */ d.position.set(x, my, z); d.rotation.set(t + i, t * 0.7 + i, 0); d.scale.set(s, s, s); d.updateMatrix(); this.mm.setMatrixAt(i, d.matrix); }
     this.mm.count = NM; this.mm.instanceMatrix.needsUpdate = true; }
-  ledBegin(pulse) { this.ln = 0; this.lp = pulse; }
-  led(x, y, z, r, hex) { if (this.ln >= 24) return; const d = this.d, k = 0.92 + 0.16 * this.lp; d.rotation.set(0, 0, 0); d.position.set(x, y + 0.3, z); d.scale.set(r * k, 1, r * k); d.updateMatrix(); this.lm.setMatrixAt(this.ln, d.matrix); this.lm.setColorAt(this.ln, this.c.setHex(hex).multiplyScalar(0.45 + 0.55 * this.lp)); this.ln++; }
-  ledEnd() { this.lm.count = this.ln; this.lm.instanceMatrix.needsUpdate = true; this.lm.instanceColor.needsUpdate = true; }
   // a blast on the ground: flash, scorch, shock ring, a wave of bits, and the element's own shape
   blast(x, y, z, r, el, color, dur) { const S = this._style(el, color), gy = this.h(x, z), F = this.focus, self = !!F && (x - F.x) * (x - F.x) + (z - F.z) * (z - F.z) < 9, big = r >= 4 && !self, A = this.amount * (self ? 0.5 : 1);       // self: a blast centred on the rider (the landing flourishes stack one per summon on the same spot)
     if (self) { if (this.selfT <= 0) { this.selfT = 0.3; this.ring(x, y + 0.1, z, r, el, color, Math.max(0.32, dur), 0); this.flash(x, gy + 1, z, S.b, 2.2, 0.16); this.wave(x, gy, z, r, el, color, Math.max(0.3, dur), 12); } return; }       // on the rider: one thin ring, one small glow and one wave of bits for the lot (the flourishes stack five at once), never a dark scorch disc under the card

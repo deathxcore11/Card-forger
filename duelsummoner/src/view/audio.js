@@ -1,10 +1,11 @@
 // The sound engine (the 28 Nov pack: assets/sound/sound-1127/, kept out of git like the models). Web Audio, view only. Rewritten by the sound thread 28 Nov (same exports as before, plus musicClock and setRoom).
 // Graph: every voice -> its own filter (distance), gain, pan -> its bus; a send to the map's room (one convolver, built in code per map) -> master -> a brick-wall limiter -> speakers.
-// Buses: music (via the duck), sfx (glue compressor), pickup, ui, ambience, riding, danger (its own glue: the hurt and the boss and gate tells). Settings > Sound sliders set them. What plays, where and when is decided by sound-director.js and music-context.js.
+// Buses: music (via the duck, then the muffle's low-pass), sfx (glue compressor), pickup, ui, ambience, riding, danger (its own glue: the hurt and the boss and gate tells). Settings > Sound sliders set them. What plays, where and when is decided by sound-director.js and music-context.js.
 // Memory (29 Nov, weak devices): a music stem decodes to 13 to 26 MB (Float32 stereo, 44.1 or 48 kHz), a stage set of 11 to 117-287 MB. So only the stems that sound (and the few that will soon)
 // are decoded and played, a stem that comes in later starts on a bar line at the exact loop offset of the others, and a buffer nothing plays is let go (see load and evict). audio.mem has the numbers.
 const BASE = 'assets/sound/sound-1127/';
 import { plan, contextFor, sting, pitchRate, PITCHED, TONAL, sfxRate, chordAt } from './music-context.js';
+import { MUFFLE, muffleTarget } from './beatvis.js';
 const BUSES = ['music', 'sfx', 'pickup', 'ui', 'ambience', 'riding', 'danger'];       // danger: mix.json's danger bus (the hurt, the boss and gate tells), with its own glue so a crowd of hits cannot press it down
 const SLIDER = { music: 'volMusic', sfx: 'volBattle', pickup: 'volRewards', ui: 'volInterface', ambience: 'volWorld', riding: 'volBattle', danger: 'volBattle' };
 const TRIM = { music: -5, sfx: -2.5, pickup: -3, ui: -3, ambience: -3, riding: -3, danger: -2.5 };       // the bus balance under the sliders (dB)
@@ -33,7 +34,8 @@ function build(settings) {
   const master = audio.bus.master = ctx.createGain(); master.connect(lim); audio.limiter = lim;
   const fxd = audio.fxDuck = ctx.createGain(); fxd.connect(master);       // the effects' dip under the hurt (play's o.dip)
   for (const b of BUSES) { const g = ctx.createGain(); audio.bus[b] = g; const out = b === 'sfx' || b === 'pickup' || b === 'riding' ? fxd : master; if (b === 'sfx' || b === 'danger') { const c = ctx.createDynamicsCompressor(); c.threshold.value = -14; c.knee.value = 6; c.ratio.value = 3; c.attack.value = 0.005; c.release.value = 0.12; g.connect(c); c.connect(out); } else if (b === 'ambience' || b === 'riding') { const br = ctx.createGain(); g.connect(br); br.connect(out); (audio.breath || (audio.breath = [])).push(br); } else g.connect(out); }       // wind and the board pass a breath gain (see breathe)
-  audio.duck = ctx.createGain(); audio.bus.music.disconnect(); audio.bus.music.connect(audio.duck); audio.duck.connect(master);
+  audio.duck = ctx.createGain(); audio.bus.music.disconnect(); audio.bus.music.connect(audio.duck);
+  { const f = audio.muffleF = ctx.createBiquadFilter(), g = audio.muffleG = ctx.createGain(), on = !!audio.muffleOn; f.type = 'lowpass'; f.Q.value = MUFFLE.q; f.frequency.value = muffleTarget(on).freq; g.gain.value = muffleTarget(on).gain; audio.duck.connect(f); f.connect(g); g.connect(master); }       // the muffle: music only (view/beatvis.js)
   audio.verb = ctx.createConvolver(); audio.verbIn = ctx.createGain(); audio.verbOut = ctx.createGain(); audio.verbIn.connect(audio.verb); audio.verb.connect(audio.verbOut); audio.verbOut.connect(master);
   setRoom(audio.roomWant || { tail: 1.4, pre: 0.015, bright: 0.6, send: 0.16 });
   setVolumes(Object.keys(audio.vol).length ? audio.vol : settings || {});
@@ -46,6 +48,10 @@ export function setRoom(room) {
     for (let i = p0; i < n; i++) { const t = (i - p0) / sr, env = Math.exp(-6.9 * t / tail) * Math.min(1, t / 0.008), k = a * Math.exp(-t * (1.5 - room.bright)); lp += k * ((Math.random() * 2 - 1) - lp); d[i] = lp * env; } }
   audio.verb.buffer = buf; audio.verbOut.gain.value = 0.9; audio.room = room;
 }
+// the music muffled (a low-pass and a little quieter) while a pick-3 offer or the pause screen is up; both ends ramp over MUFFLE.ramp s. Safe before the sound starts: the graph is built in the state asked for
+export function muffle(on) { on = !!on; if (audio.muffleOn === on) return; audio.muffleOn = on; audio.muffleAt = audio.ctx ? audio.ctx.currentTime : 0; if (!audio.ctx || !audio.muffleF) return;
+  const t = audio.ctx.currentTime, T = muffleTarget(on), F = audio.muffleF.frequency, G = audio.muffleG.gain;
+  for (const [p, v, exp] of [[F, T.freq, true], [G, T.gain, false]]) { p.cancelScheduledValues(t); p.setValueAtTime(p.value, t); if (exp) p.exponentialRampToValueAtTime(v, t + MUFFLE.ramp); else p.linearRampToValueAtTime(v, t + MUFFLE.ramp); } }
 // Settings > Sound: 0..100 each
 export function setVolumes(s) { audio.vol = s || {}; if (!audio.ctx) return; const v = (k, d) => (s[k] === undefined ? d : s[k]) / 100; audio.bus.master.gain.value = Math.pow(v('volMaster', 80), 1.6) * 1.1;
   for (const b of BUSES) audio.bus[b].gain.value = Math.pow(v(SLIDER[b], 70) / 0.7, 1.6) * db(TRIM[b]); }       // sliders are perceptual (power curve), 70 = unity
