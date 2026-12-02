@@ -82,7 +82,7 @@ test('props: ride blocks become ops (top, ledge, wall, bank, roller, pool, rail,
   const w = propOps({ id: 'pp-bench', u: 0, v: 0, rot: 45 }, modelOf('pp-bench')); assert.ok(w.warn.some(x => /nearest quarter turn/.test(x)));
   // the models list
   const M = parkModels(), by = Object.fromEntries(M.map(m => [m.id, m]));
-  assert.ok(M.length >= 700, M.length + ' models'); assert.ok(!M.some(m => /^f-/.test(m.id)), 'no skyline');
+  assert.ok(M.length >= 700, M.length + ' models'); assert.ok(M.filter(m => /^f-/.test(m.id)).every(m => m.cat === 'skyline'), 'the far skyline, offered by the editor\'s panel, is its own group');
   assert.ok(M.filter(m => /^pin-/.test(m.id)).every(m => m.editorOnly), 'editor pins are listed (dev build) as editor-only');
   assert.ok(by['pp-house-tower'].art && by['pp-house-tower-look3'].art && by['pp-crate-break'].art, 'the baked park props have art: the Tower house, its looks, a break piece');
   assert.ok(by['pp-crate'].breakable && by.urn.breakable && by['pp-barrel'].breakable && !by['pp-bench'].breakable);
@@ -193,4 +193,13 @@ test('a park\'s sound props (WIRE.md 1 Dec night): prop(x, z, 1, kind) for a san
   const [x, z] = [P.x + 10 * P.c - 10 * P.s, P.z + 10 * P.s + 10 * P.c]; assert.ok(Math.abs(on[0].a - x) < 0.01 && Math.abs(on[0].b - z) < 0.01, 'world position from the park frame');
   assert.ok(loadParkInto(g, lot(), { sandbox: true, start: { u: 0, v: -30, face: 90 } }).ok);
   const off = evs(); assert.deepEqual(off.map(e => [e.type, e.c, e.data, e.a, e.b]), on.map(e => [e.type, 0, e.data, e.a, e.b]), 'the old park\'s sounds stop; the empty one starts none');
+});
+
+test('every other model the editor\'s asset panel offers (tools/park-extra-ids.txt, the Bible\'s not-in-ride list of 2 Dec) is a park model: placed, drawn, the tall ones solid', async () => {
+  const { readFileSync } = await import('node:fs'); const ids = readFileSync(new URL('../tools/park-extra-ids.txt', import.meta.url), 'utf8').split('\n').map(s => s.trim()).filter(Boolean);
+  assert.ok(ids.length >= 254); for (const id of ids) { const M = modelOf(id); assert.ok(M && M.art, id + ' is in the park model table with its baked art'); }
+  const pick = ['it-graftwrights-needle', 'e-ds-spear-husk', 'ds-a-pillar', 'pp-sign-boon', 'pp-floating-tomb', 'broker'].filter(id => ids.includes(id));
+  const B = buildPark(lot({ A: 60, B: 60, ops: [['flat', -60, -60, 60, 60, 0, 8]], props: pick.map((id, i) => ({ id, u: -40 + i * 16, v: 0, rot: 0 })) })); assert.ok(B.ok, JSON.stringify(errs(B.faults)));
+  for (const id of pick) assert.ok(B.spec.mesh.some(m => m.k === 'kit' && m.id === id), id + ' is drawn');
+  assert.ok(B.spec.ops.some(o => o[0] === 'solid'), 'a tall one stands solid');
 });

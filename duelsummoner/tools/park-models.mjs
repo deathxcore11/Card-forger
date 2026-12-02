@@ -1,5 +1,5 @@
 // Builds src/data/parkModels.gen.js: every map 1 model a park can place, for the park loader (src/sim/parkformat.js) and __dsBench.list().parkModels.
-// Dev tool. Reads (1) the game's baked model list assets/models/maps/index.json (art in the game), (2) the ride height grids src/data/shapes (models that ride their own shape),
+// Dev tool. Reads (0) tools/park-extra-ids.txt (the asset panel's other models), (1) the game's baked model list assets/models/maps/index.json (art in the game), (2) the ride height grids src/data/shapes (models that ride their own shape),
 // (3) the models thread's index.json files of the map 1 prop zips (footprints and ride blocks), (4) the models thread's generator sources (each model's w meta: ride blocks, danger, knock, breakable).
 // Every map 1 prop the game has baked (pp-, pp2-, pin-, the -look variants; rows in assets/models/maps/index.json with map open-desert) is listed, its footprint and ride blocks from that index when no zip gives them.
 //   node tools/park-models.mjs <dir of unzipped prop zips (each with index.json)> <dir of the generator sources> [gen file names...]   (no gen files: every genN.js in the folder, in order)
@@ -44,7 +44,7 @@ const r2 = v => Math.round(v * 100) / 100;
 const shapeFoot = sh => { let h = 0; const bin = Buffer.from(sh.rle, 'base64'); for (let i = 0; i < bin.length; i += 2) h = Math.max(h, bin[i + 1] / 4); return { w: sh.w, d: sh.d, h: r2(h) }; };
 
 const out = {};
-// the game's own map 1 models (the 77 the park pieces list counts): scenery, small set pieces, riding pieces, landmark kits. The far skyline (f-*) is never placed in a park.
+// the game's own map 1 models (the 77 the park pieces list counts): scenery, small set pieces, riding pieces, landmark kits. The far skyline (f-*) comes only through the panel's extra list, under skyline.
 const OLD = new Set([...Object.keys(GAME).filter(id => /^(w-|p-|k-)/.test(id) && (GAME[id].map === 'open-desert')), 'urn', 'stonecard', 'goldstatue', ...Object.keys(SH).filter(id => /^(w-|p-|k-)/.test(id))]);
 for (const id of [...OLD].sort()) {
   const g = GAME[id], fp = g ? g.footprint : null, f = fp ? { w: r2(fp.width), d: r2(fp.depth), h: r2(fp.height) } : SH[id] ? shapeFoot(SH[id]) : null; if (!f) continue;
@@ -63,6 +63,13 @@ for (const id of [...PP].sort()) {
   if (w.danger) e.danger = w.danger; if (w.knock) e.knock = true; if (w.breakable || DEFS[cid + '-break']) e.breakable = true; if (w.stack) e.stack = w.stack; if (w.lore) e.lore = true;
   if (w.editorOnly || /^pin-/.test(id)) e.editorOnly = true; if (w.breakOf || /-break$/.test(id)) e.breakOf = w.breakOf || id.replace(/-break$/, ''); if (base) e.lookOf = base;
   out[id] = e;
+}
+// the other models the level builder's asset panel offers (tools/park-extra-ids.txt, one id a line: items, the desert's creatures, enemies and bosses, the far skyline, the sky arena kit,
+// the broker): placed as look-only props, drawn from their baked file, a tall one solid at its middle. Their footprint is the game index's.
+const XCAT = { item: 'items', creature: 'figures', enemy: 'figures', boss: 'figures', npc: 'figures', far: 'skyline', 'sky-arena': 'arena', prop: 'lore', mechanic: 'marks' };
+for (const id of readFileSync(join(ROOT, 'tools/park-extra-ids.txt'), 'utf8').split('\n').map(s => s.trim()).filter(Boolean)) {
+  if (out[id]) continue; const g = GAME[id], fp = g && g.footprint; if (!fp) { console.warn('extra ' + id + ': not in the game index, skipped'); continue; }
+  out[id] = { id, name: g.name || id, cat: XCAT[g.group || g.kind] || 'dressing', w: r2(fp.width), d: r2(fp.depth), h: r2(fp.height), ride: null, kinds: [], art: ART(id), shape: false };
 }
 const ids = Object.keys(out).sort();
 { const ff = join(ROOT, 'src/data/parkFit.gen.js'); if (existsSync(ff)) { const m = /PARK_FIT = (\{[\s\S]*?\});/.exec(readFileSync(ff, 'utf8')); const F = m ? JSON.parse(m[1]) : {}; for (const id of ids) if (F[id]) out[id].fit = F[id]; } }       // fit: how much the model grows so the rider fits its doors (tools/park-fit.mjs), kept when this table is made again
