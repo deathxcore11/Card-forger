@@ -97,7 +97,8 @@ function facing(g, m, face) { const e = g.en, mv = Math.sqrt((m.vx || 0) ** 2 + 
 // the lab's densest (sim.js densest): of the enemies within r, the one with the most enemies within rad of it (itself counted; an Ace reaches 0.8 m further, as the lab's near), the first found on a tie
 function densestTo(g, x, z, r, rad) { const e = g.en; let best = -1, bs = 0; each(g, x, z, r, -1, j => { let n = 0; each(g, e.x[j], e.z[j], rad + 0.8, -1, (o, dx, dz) => { const rr = rad + (e.ace[o] ? 0.8 : 0); if (dx * dx + dz * dz <= rr * rr) n++; }); if (n > bs) { bs = n; best = j; } }); return best; }
 function eachSpecial(g, x, z, r, fn) { for (const sp of g.sp) if (sp.alive && !sp.dead) { const dx = sp.x - x, dz = sp.z - z, rr = r + (sp.radius || 1); if (dx * dx + dz * dz < rr * rr) fn(sp); } }
-const lvlOf = m => m ? monsterMul(m.id, m.lvShare || m.level || 1) / monsterMul(m.id, 1) * (1 + F.levelExtra * ((m.lvShare || m.level || 1) - 1)) * powerOf(m) : 1;       // level growth only: the rank is the build's own multiplier
+export const freshMul = (id, L) => (FUSIONS[id] && L < F.freshTo ? 1 + F.fresh * (F.freshTo - L) / (F.freshTo - 1) : 1);       // a Fusion's early-level boost (F.fresh): +fresh at level 1, none from level freshTo
+const lvlOf = m => m ? monsterMul(m.id, m.lvShare || m.level || 1) / monsterMul(m.id, 1) * (1 + F.levelExtra * ((m.lvShare || m.level || 1) - 1)) * freshMul(m.id, m.lvShare || m.level || 1) * powerOf(m) : 1;       // level growth only: the rank is the build's own multiplier
 
 // ---- one landed hit from layer k ----
 // ctx: one cast of one layer: lvl (level growth), sc (a share from a link or a form), per (how often each later layer has fired from it)

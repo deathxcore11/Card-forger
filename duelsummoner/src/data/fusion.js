@@ -4,6 +4,8 @@
 export const FUSION = {
   rankMul: [1, 1.25, 1.6, 2, 2.5],          // by rank: Basic, Fusion, Greater, Super, Epic (x the Line's own damage)
   gameTier: [1, 1, 1, 1, 1],                // the game-only Fusion boost (it was 2.2 at every Fusion rank) is off: a Fusion's hits are the lab's (rank multiplier x its layers). The owner's call, 2 Dec
+  fresh: 1.5, freshTo: 20,                  // a new Fusion starts at level 1: its hits get +fresh at level 1, fading to nothing by level freshTo, so a fresh Fusion is not weaker than the
+                                            // two level-10 parents it replaced (the owner's call, 2 Dec: keep the Fusion push, buff early Fusions so stage bosses fall faster)
   levelExtra: 0.04,                         // each level past 1 adds this share on top of the game's level growth: it stands in for the old per-level extras (a wider cone, more marks)
   layerCap: [1, 2, 3, 4, 4],                // layers an attack may carry, by rank
   layerScale: [1, 0.6, 0.45, 0.35],         // each layer's damage, a share of that layer's own number
