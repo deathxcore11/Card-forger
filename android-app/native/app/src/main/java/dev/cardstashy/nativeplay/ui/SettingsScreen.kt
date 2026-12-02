@@ -192,7 +192,6 @@ internal fun displayItems(touch: Boolean, pad: Boolean): List<ConsoleItem> = bui
     if (touch) add(line("pinch", if (pad) "Resize card grids with two fingers" else "Pinch to resize card grids", "",
         ConsoleCtl.Switch(AppSettings.gridPinch) { AppSettings.applyGridPinch(it) }, "Off", ConsolePic.GRID))
     add(line("foil", "Card lighting and foil", "", switch("finishEffects", AppSettings.finish), "On", ConsolePic.FOIL))
-    add(line("depth", "3D cards", "", switch("depthCards", AppSettings.depth), "On", ConsolePic.DEPTH))
     add(line("tilt", "Phone tilt in card views", "", switch("motionTilt", AppSettings.tilt), "On", ConsolePic.DEPTH))
     add(ConsoleItem.Head("Screen"))
     add(line("glass", "Frosted glass", "", switch("glass", AppSettings.glass), "On"))
@@ -696,6 +695,8 @@ private fun ConsoleNote(text: String, foot: Boolean = false) =
 /** This build's notes: short, plain, what a player would notice. */
 internal const val NEWEST_NOTES = 5
 internal val WHATS_NEW = listOf(
+    "Foil" to "Foil cards no longer slide their art behind the frame as you tilt. The foil shine does the work on its own.",
+    "Accounts" to "When signing in can\u2019t reach the account service, the message now says why: no address, too slow, a failed secure connection, a refused or dropped connection, or an answer it could not read.",
     "Duel Summoner" to "Duel Summoner is in Adventures: ride a flying card through a ruined desert, summon and fuse monsters, and outlast the swarm. Best with a controller; no internet needed. This is an early test build of the game.",
     "Lost Memories" to "Lost Memories is in Adventures: the card duelling roguelite, the real game, played right in the app with no internet needed. Its cards are now its own set, Asterhold, and it plays fully on a controller, with button marks for Xbox, PlayStation and Nintendo pads. Its saves stay on this phone.",
     "Settings" to "Settings are six sections, one thing each: Gameplay, Sound, Display, Account, Data and Help. New: Music volume and Effects volume. In a match, the menu holds the settings you reach for mid-game.",
@@ -784,7 +785,6 @@ internal val WHATS_NEW = listOf(
     "Fix" to "Quick Play no longer freezes while it picks a Commander opponent.",
     "Smoother" to "An open card scrolls smoothly: its frosted glass is painted once, not on every frame. 3D depth runs only on the card you are looking at, and the foil behind an open card holds still.",
     "Foil" to "A card that only comes in foil now shows its foil.",
-    "3D cards" to "Big cards have depth: the art sits behind the frame and shifts as you tilt. Settings \u203a 3D cards turns it off.",
     "Updates" to "The app finds new versions and installs them for you.",
 )
 
