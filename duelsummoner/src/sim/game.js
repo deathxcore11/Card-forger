@@ -41,6 +41,7 @@ import { BUILD_VERSION } from './results.js';
 import { streamWorld } from './stream.js';
 import { secretTick } from './secret.js';
 import { testTick } from './testdrop.js';
+import { arenaTick, riderUntargetable } from './arena.js';
 import { duelTick } from './duel.js';
 import { huntTick } from './hunt.js';
 import { procEvent } from './procs.js';
@@ -225,6 +226,7 @@ export class Game {
     if (this.p.hp > this.p.maxHp) this.p.hp = this.p.maxHp;
 
     if (this.opts.test) testTick(this); else if (this.opts.gym) gymTick(this, dt); else if (this.mode === 'classic') updateSpawner(this, dt); else { updateStages(this, dt); secretTick(this, dt); duelTick(this, dt); huntTick(this, dt); }       // the ride gym has no stage clock: 40 husks that come back
+    if (this.arena && this.arena.on) arenaTick(this, dt);       // the bench arena (dev only, src/sim/arena.js): the anchor pinned at the centre, the horde topped up from the edge
     updateEnemies(this, dt);
     updateSpecials(this, dt);
     updateMonsters(this, dt);
@@ -298,6 +300,7 @@ export class Game {
     flags = flags | 0; const SELF = (flags & 1) !== 0, bigF = big ? 1 : 0;
     // order: over, dash (dodge), god (hurt, which keeps the golden record), Talisman (ward), Guard, LP, then 'hurt' for a hit that landed
     if (this.over) return false;
+    if (riderUntargetable(this)) return false;       // the bench arena: the anchor at the centre cannot be hurt and never ends the run
     if (!SELF && this.p.dashT > 0) { this.emit('dodge', n, bigF, 0, src || null); return false; }
     if (!SELF && this.p.iframeT > 0) { this.emit('dodge', n, bigF, 0, src || null); return false; }       // trick i-frames (an ollie pop, a Slam Drop landing, a Wallplant)
     if (this.god) { this.emit('hurt', n, bigF, SELF ? 1 : 0, src || null); return false; }

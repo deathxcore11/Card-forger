@@ -18,7 +18,7 @@ export function feelPanel() {
   if (!/[?&]debug/.test(q)) return;
   const box = document.createElement('div'); box.id = 'feelPanel';
   Object.assign(box.style, { position: 'fixed', right: '8px', top: 'calc(50% + 26px)', zIndex: 60, width: '270px', maxHeight: '45vh', overflow: 'auto', padding: '8px', borderRadius: '8px', background: '#120d16ee', border: '1px solid #c9a24a99', color: '#f3e6c8', font: '11px "Courier New", monospace', display: 'none' });
-  const tog = document.createElement('button'); tog.textContent = 'FEEL'; Object.assign(tog.style, { position: 'fixed', right: '8px', top: '50%', zIndex: 61, font: '11px monospace' });       // at the middle of the right edge: clear of the small map above and the touch buttons below
+  const tog = document.createElement('button'); tog.id = 'feelTog'; tog.textContent = 'FEEL'; Object.assign(tog.style, { position: 'fixed', right: '8px', top: '50%', zIndex: 61, font: '11px monospace' });       // at the middle of the right edge: clear of the small map above and the touch buttons below
   tog.onclick = () => { box.style.display = box.style.display === 'none' ? 'block' : 'none'; };
   let html = '';
   for (const grp of Object.keys(FEEL)) { html += '<div style="color:#e0b765;margin:6px 0 2px">' + grp + '</div>';

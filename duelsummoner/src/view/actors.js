@@ -76,6 +76,7 @@ function gemGeometry() {
   return geo;
 }
 const SWAY_T = { value: 0 };
+const SHOT_EL = [[2, 'lightning'], [4, 'ice'], [8, 'poison'], [16, 'wind'], [32, 'earth'], [64, 'light'], [128, 'dark']];
 const SC_SCARAB = [1.04, 0.52, 1.3];
 const DANGER = new T.Color(1.0, 0.231, 0.188), EDGE = new T.Color(1.0, 0.851, 0.831);       // #ff3b30 and the pale edge #ffd9d4
 // every non-own effect and every enemy warning writes stencil bit 2 where it draws; the own-effect fills test it (view/ownfx.js), so an own effect can never be drawn over a warning
@@ -168,11 +169,11 @@ export class Actors {
     this.crests = instanced(new T.OctahedronGeometry(0.3, 0), basic(0xffd23f), 24); scene.add(this.crests); this.aceCol = new T.Color(1, 0.86, 0.5);          // the star crest of an Ace monster, and its gold tint
 
     this.cards = instanced(new T.BoxGeometry(0.5, 0.05, 0.7), basic(0xf3e3c2), CFG.card.max + 64);
-    this.fire = instanced(new T.OctahedronGeometry(0.3, 0), basic(0xffb040), CFG.card.max + 64);
-    this.lob = instanced(new T.IcosahedronGeometry(0.4, 0), basic(0xffb340), 16);       // amber, never the orange-red that is reserved for enemy attacks
+    this.fire = instanced(new T.OctahedronGeometry(0.3, 0), basic(0xffffff), CFG.card.max + 64); this.fire.instanceColor = new T.InstancedBufferAttribute(new Float32Array((CFG.card.max + 64) * 3), 3);       // tinted per shot: amber for fire and plain shots, the element's own colour for the rest (a Fusion's or a roster summon's bolt)
+    this.lob = instanced(new T.IcosahedronGeometry(0.4, 0), basic(0xffffff), 16); this.lob.instanceColor = new T.InstancedBufferAttribute(new Float32Array(16 * 3), 3);       // amber, never the orange-red that is reserved for enemy attacks
     const glow = () => basic(0xffc860, { transparent: true, opacity: 0.32, blending: T.AdditiveBlending, depthWrite: false });
     this.lobGlow = instanced(new T.IcosahedronGeometry(0.4, 0), glow(), 16); this.fireGlow = instanced(new T.OctahedronGeometry(0.3, 0), glow(), CFG.card.max + 64); scene.add(this.lobGlow, this.fireGlow);
-    this.bolts = instanced(new T.OctahedronGeometry(0.25, 0), basic(0xa57bff), 64);
+    this.bolts = instanced(new T.OctahedronGeometry(0.25, 0), basic(0xffffff), 64); this.bolts.instanceColor = new T.InstancedBufferAttribute(new Float32Array(64 * 3), 3);       // violet, or the element's colour for a seeker that is not lightning
     this.bolt2 = instanced(new T.BoxGeometry(0.2, 0.2, 1.4), basic(0xe0e8ff), 48);
     scene.add(this.cards, this.fire, this.lob, this.bolts, this.bolt2);
     // kinds 0 to 2: crystal, coin, heart. 3 to 11 are the big desert's pickups, each its own shape in its own colour: great heart (a big gem), purse (a sack), lodestar (a tetrahedron), stopped sand (an hourglass post), wind step (a ring), war drum (a drum), ward (a plate), seal burst (a many-sided stone), rumour shard (a tall shard)
@@ -291,6 +292,9 @@ export class Actors {
       }
     }
   }  hitAt(x, z, flags) { const el = flags >> 1; if (el) { const H = this._hits || (this._hits = []); if (H.length < 900) H.push(x, z, el); } const e = this.lastEn; if (!e) return; const ROW = [[1, 0], [2, 2], [4, 1], [8, 3], [16, 4], [32, 5], [64, 6], [128, 7]]; let row = -1; for (const [bit, r] of ROW) if (el & bit) { row = r; break; } let best = -1, bd = 1.44; for (let i = 0; i < e.max; i++) { if (!e.alive[i]) continue; const dx = e.x[i] - x, dz = e.z[i] - z, d2 = dx * dx + dz * dz; if (d2 < bd) { bd = d2; best = i; } } if (best >= 0) this.hitRow[best] = row; }
+  // a shot's colour by the element it carries (the flame bits, src/data/elements.js): fire or none keeps the old amber, the rest take their ramp's body tone (a lightning bolt, an ice lob)
+  _shotCol(bits, amber) { const c = this._sc || (this._sc = new T.Color()); if (!bits || (bits & 1)) return c.setHex(amber); for (const [b, el] of SHOT_EL) if (bits & b) return c.setHex(RAMP[el][1]); return c.setHex(amber); }
+  _sc0(hex) { return (this._sc || (this._sc = new T.Color())).setHex(hex); }
   _flashCol(i, base, boost) { const r = this.hitRow[i]; return this._fc.copy(base).lerp(r >= 0 ? this.flashBright[r] : this.flashNeutral, 0.6).multiplyScalar(boost || 1); }
   // Reach look tiers (spec 1.4): at +50% and +100% an own area effect steps up a tier: a thicker rim (ownfx), particles along its edge, and a lingering ground ring. The footprint is always the true sim size. The tier effects play once per effect record (a restarted pooled record counts as new).
   _tierFx(o, tier) {
@@ -675,7 +679,7 @@ export class Actors {
       d.scale.set(sc[0] * pulse * grow * mgs * (hit ? 1.2 : 1), sc[1] * pulse * grow * mgs * (hit ? 0.85 : 1), sc[2] * pulse * grow * mgs * (hit ? 1.2 : 1)); d.updateMatrix();
       k.body.setMatrixAt(n, d.matrix); k.body.setColorAt(n, hit ? this._flashCol(i, e.ace[i] ? this.aceCol : k.base, k.boost) : (e.ace[i] ? this.aceCol : k.base)); if (hit) k.cs += (n + 1) * (7 + this.hitRow[i] + 3); else { this.hitRow[i] = -1; if (e.ace[i]) k.cs += (n + 1) * 3; }
       if (K.rule === 'resist' && !hit && e.xS[i]) { const tc = this._tc || (this._tc = new T.Color()); tc.setHex(ELEMENT_COLOR[e.xS[i] - 1]); k.body.setColorAt(n, tc); k.cs += (n + 1) * (11 + e.xS[i]); }       // the totem glows its element
-      { const bn = e.burn[i]; let bf = 0; if (bn > 0) { if (this.burnMax[i] < bn) this.burnMax[i] = bn; const bm = this.burnMax[i]; bf = Math.max(0.02, Math.min(1, (bm - bn) / 0.4 + 0.02, bn / (0.35 * bm))); } else this.burnMax[i] = 0;
+      { const bn = Math.max(e.burn[i], this.fuseBurn ? this.fuseBurn[i] : 0); let bf = 0;       /* fuseBurn: the rule's fire status (src/view/fusionfx.js) */ if (bn > 0) { if (this.burnMax[i] < bn) this.burnMax[i] = bn; const bm = this.burnMax[i]; bf = Math.max(0.02, Math.min(1, (bm - bn) / 0.4 + 0.02, bn / (0.35 * bm))); } else this.burnMax[i] = 0;
         let ar = 0; if (this.arcT[i] > 0) { this.arcT[i] -= dt; ar = 1; } const fa = k.fxArr, o3 = n * 4, lc = this.labStatus[i]; fa[o3] = bf; fa[o3 + 1] = ar; fa[o3 + 2] = (i * 0.6180339) % 1; fa[o3 + 3] = lc; k.fs += (n + 1) * (bf * 13 + ar * 7 + lc * 3); if (bf > 0 || ar > 0 || lc > 0) k.fxNow = true; }
       if (k.eye) {
         d.position.set(x + Math.sin(face) * 0.62 * sc[0], y + 1.05 + bob, z + Math.cos(face) * 0.62 * sc[0]); d.scale.set(1, 1, 1); d.updateMatrix(); k.eye.setMatrixAt(n, d.matrix);
@@ -719,20 +723,20 @@ export class Actors {
       const k = s.kind[i];
       { const ex = d.position.x - cam.x, ey = d.position.y - cam.y, ez = d.position.z - cam.z; if (ex * ex + ey * ey + ez * ez < 6.25) continue; }       // a shot within 2.5 m of the camera is not drawn (it would fill the frame)
       if (k === 0) { d.rotation.set(0, Math.atan2(s.vx[i], s.vz[i]) + t * 14, 0); d.updateMatrix(); this.cards.setMatrixAt(nc++, d.matrix); }
-      else if (k === 2) { d.rotation.set(t * 5, t * 4, 0); d.updateMatrix(); this.lob.setMatrixAt(nl++, d.matrix); d.scale.set(1.9, 1.9, 1.9); d.updateMatrix(); this.lobGlow.setMatrixAt(ngl++, d.matrix); }
-      else if (k === 3) { if (nh < 64) { d.rotation.set(t * 9, t * 11, 0); d.updateMatrix(); this.bolts.setMatrixAt(nh++, d.matrix); } }       // homing bolts have their own mesh (violet)
-      else { d.rotation.set(0, t * 12, 0); d.updateMatrix(); this.fire.setMatrixAt(nf++, d.matrix); d.scale.set(1.9, 1.9, 1.9); d.updateMatrix(); this.fireGlow.setMatrixAt(ngf++, d.matrix); }
+      else if (k === 2) { d.rotation.set(t * 5, t * 4, 0); d.updateMatrix(); this.lob.setColorAt(nl, this._shotCol(s.flame[i], 0xffb340)); this.lob.setMatrixAt(nl++, d.matrix); d.scale.set(1.9, 1.9, 1.9); d.updateMatrix(); this.lobGlow.setMatrixAt(ngl++, d.matrix); }
+      else if (k === 3) { if (nh < 64) { d.rotation.set(t * 9, t * 11, 0); d.updateMatrix(); this.bolts.setColorAt(nh, (s.flame[i] & ~2) ? this._shotCol(s.flame[i] & ~2, 0xa57bff) : this._sc0(0xa57bff)); this.bolts.setMatrixAt(nh++, d.matrix); } }       // homing bolts have their own mesh (violet)
+      else { d.rotation.set(0, t * 12, 0); d.updateMatrix(); this.fire.setColorAt(nf, this._shotCol(s.flame[i], 0xffb040)); this.fire.setMatrixAt(nf++, d.matrix); d.scale.set(1.9, 1.9, 1.9); d.updateMatrix(); this.fireGlow.setMatrixAt(ngf++, d.matrix); }
     }
-    this.bolts.count = nh; this.bolts.instanceMatrix.needsUpdate = true; this.lobGlow.count = ngl; this.fireGlow.count = ngf; this.lobGlow.instanceMatrix.needsUpdate = this.fireGlow.instanceMatrix.needsUpdate = true;
+    this.bolts.count = nh; this.bolts.instanceMatrix.needsUpdate = true; if (nh) this.bolts.instanceColor.needsUpdate = true; this.lobGlow.count = ngl; this.fireGlow.count = ngf; this.lobGlow.instanceMatrix.needsUpdate = this.fireGlow.instanceMatrix.needsUpdate = true;
     { const S = this.shadow, dd = this.d; let ns = 0;       // contact shadows follow the ground under everything that walks
       const put = (x, z, r, y) => { if (ns >= S.instanceMatrix.count) return; const gy = heightGround(x, z), up = y === undefined ? 0 : Math.max(0, y - gy); dd.position.set(x, gy + 0.07, z); dd.rotation.set(0, 0, 0); dd.scale.setScalar(r * Math.max(0.16, 1 / (1 + up * up * 0.35))); dd.updateMatrix(); S.setMatrixAt(ns++, dd.matrix); };      // a shadow under everything, smaller (so lighter) the higher it is
-      if (this.rig && !(g.over && !g.won)) put(px, pz, 0.95);
+      if (this.rig && !(g.over && !g.won) && !this.hideRider) put(px, pz, 0.95);       // (hideRider: the bench arena, src/view/arenaview.js)
       for (const m of g.field.monsters) if (m) { const me = this.monsters.get(m); if (me && me.visible && !me.userData.crit) put(me.position.x, me.position.z, 0.85 * (me.userData.size || 1), me.position.y - 0.3); }       // every summon hovers beside the card (2.8 m up): its shadow shrinks to a small soft spot instead of a dark hole on the sand
       const e = g.en, cp = cam; for (let i = 0; i < e.max; i++) if (e.alive[i]) { const dx = e.x[i] - cp.x, dz = e.z[i] - cp.z; if (dx * dx + dz * dz < 3600) put(e.x[i], e.z[i], 0.75 + KIND_LIST[e.kind[i]].radius * 1.2, e.y[i]); }
       S.count = ns; S.instanceMatrix.needsUpdate = true; }
     { const O = this.orbit; if (g.frenzyT > 0) { const dd = this.d; O.count = 10; for (let k = 0; k < 10; k++) { const an = this.vt * 3 + k * 0.6283; dd.position.set(px + Math.cos(an) * 1.8, p.y + 1.1 + Math.sin(this.vt * 4 + k) * 0.15, pz + Math.sin(an) * 1.8); dd.rotation.set(Math.PI / 2, 0, an + this.vt * 5); dd.scale.set(1, 1, 1); dd.updateMatrix(); O.setMatrixAt(k, dd.matrix); } O.instanceMatrix.needsUpdate = true; } else O.count = 0; }
     { const c = g.v2s && g.v2s.stray, S = this.stray; S.visible = !!c; if (c) { S.position.set(c.x, c.y + Math.sin(this.vt * 3) * 0.12, c.z); S.rotation.set(0.25, c.a + Math.PI / 2 + Math.sin(this.vt * 2) * 0.3, Math.sin(this.vt * 2.6) * 0.2); } }
-    this.cards.count = nc; this.fire.count = nf; this.lob.count = nl;
+    this.cards.count = nc; this.fire.count = nf; this.lob.count = nl; if (nf) this.fire.instanceColor.needsUpdate = true; if (nl) this.lob.instanceColor.needsUpdate = true;
     this.cards.instanceMatrix.needsUpdate = this.fire.instanceMatrix.needsUpdate = this.lob.instanceMatrix.needsUpdate = true;
     let nb = 0;
     for (const b of g.eb) { if (!b.on) continue; d.position.set(lerp(b.px, b.x, a), b.y, lerp(b.pz, b.z, a)); d.rotation.set(0, Math.atan2(b.vx, b.vz), 0); d.scale.set(1, 1, 1); d.updateMatrix(); this.bolt2.setMatrixAt(nb++, d.matrix); }
@@ -819,7 +823,7 @@ export class Actors {
     { const dtm = this._dt || 0.016, M = this._marks; for (let i = M.length - 1; i >= 0; i--) { M[i].t += dtm; if (M[i].t > 8) M.splice(i, 1); else if (stier >= 2 && !this.own.hideAll) this._stains.push(M[i]); } if (this._stains.length > 6) this._stains.length = 6; }
     this._signatures(g, this._dt || 0.016, tier);
     if (this.tier5 && this._lead) { const L = RAMP[this._lead] || RAMP.fire; if (this._stains.length >= 6) this._stains.length = 5; this._stains.push({ x: g.p.x, z: g.p.z, r: 11, hex: L[3], hexK: ownColour(this._lead) }); setStains(this._stains); setSkyTint(L[3], L[2], 0.45); this._skyOn = true; } else if (this._stains.length) { setStains(this._stains); if (this._skyLight && this._lead) { const L = RAMP[this._lead] || RAMP.fire; setSkyTint(L[3], L[2], 0.1); this._skyOn = true; } else if (this._skyOn) { setSkyTint(0, 0, 0); this._skyOn = false; } this._stainOn = true; } else if (this._skyOn || this._stainOn) { setStains([]); setSkyTint(0, 0, 0); this._skyOn = false; this._stainOn = false; }
-    this.ribbon.tick(); if (this.ownCtx && this.ownExtra) this.ownExtra(this.own); if (this.ownCtx) { const c = this.ownCtx; this.own.end(c.camera, g.p, c.renderer.internalSize ? { w: c.renderer.internalSize.x, h: c.renderer.internalSize.y } : { w: 960, h: 540 }, this._dt); }
+    this.ribbon.tick(); if (this.ownCtx && this.ownExtra) this.ownExtra(this.own); if (this.ownCtx && this.ownHooks) for (const h of this.ownHooks) h(this.own);       // ownHooks: the rule's ground zones (src/view/fusionfx.js) if (this.ownCtx) { const c = this.ownCtx; this.own.end(c.camera, g.p, c.renderer.internalSize ? { w: c.renderer.internalSize.x, h: c.renderer.internalSize.y } : { w: 960, h: 540 }, this._dt); }
     this.fxRing.count = nr; this.fxRing.instanceMatrix.needsUpdate = true; this.fxRing.instanceColor.needsUpdate = true;
     for (const [fan, mesh] of this.fans) { mesh.count = fanN.get(mesh) || 0; mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true; }
   }

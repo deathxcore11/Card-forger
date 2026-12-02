@@ -7,6 +7,7 @@
 //   setup=DS1.<base64url json>   one word that carries all of it; the separate words win over its fields
 //   profile=test (default)    a fresh save with everything open, kept in memory only: the real save is never read or written
 //   profile=player            the real save, as the app plays it; the words above change this visit only and are never written to it
+//   arena=1  horde=<n>        (with test=custom) the arena: a round flat floor seen from above, no rider, the summons against hordes that walk in from the edge; horde keeps n coming (src/sim/arena.js)
 //   test=custom               a park from the level editor: the page waits for { type: 'ds-park', park, opts } by postMessage from its parent frame and answers
 //                             { type: 'ds-park-ok' | 'ds-park-error', faults }; it says { type: 'ds-park-ready' } once it listens. Only window.parent (from its own origin when known) may send. Holding Select + RT (or the ` key) sends { type: 'ds-park-exit', cam, rider }.
 // window.__dsBench drives the same things from a script (list() and state() say what can be asked for and what is there).
@@ -42,11 +43,12 @@ import { liquidSummary } from '../gen/world/liquids.js';
 import { testDrop } from '../sim/testdrop.js';
 import { toLocal } from '../gen/world/places.js';
 import { jumpToStage } from '../sim/stages.js';
+import { ARENA, arenaOn, arenaOff, arenaLive, arenaSpawn, arenaCentre } from '../sim/arena.js';
 const X = { monsterMax, recompute, anyFusion, addItem, addBlessing, rollSummon, placeSpec, dropPoint, streamTo, heightAt, reachable, makeRide, spawnEnemy, spawnSpecial, jumpToStage };
 
 export const SETUP_V = 1, CODE_TAG = 'DS1.';
 const HAND_MAX = 4, SPAWN_MAX = 200, SLOW_MIN = 0.25;
-const NEW_WORDS = ['go', 'at', 'rider', 'hand', 'items', 'boons', 'spells', 'time', 'diff', 'god', 'slow', 'spawn', 'setup', 'profile'];
+const NEW_WORDS = ['go', 'at', 'rider', 'hand', 'items', 'boons', 'spells', 'time', 'diff', 'god', 'slow', 'spawn', 'setup', 'profile', 'arena'];
 
 // ---------- the code: DS1.<base64url of the json> ----------
 const b64 = bytes => { let s = ''; for (const b of bytes) s += String.fromCharCode(b); return (typeof btoa === 'function' ? btoa(s) : Buffer.from(s, 'binary').toString('base64')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
@@ -86,6 +88,7 @@ export function parseSetup(get) {
   if (has('spells')) S.spells = parseLevelled(get('spells')); if (has('spawn')) S.spawn = parseSpawn(get('spawn'));
   if (has('god')) S.rules.god = on(get('god')); if (has('slow')) S.rules.slow = +get('slow');
   if (has('special')) S.rules.specialInf = get('special') === 'inf';
+  if (has('arena')) S.arena = on(get('arena')); if (has('horde')) S.horde = +get('horde');
   return S;
 }
 // true when the address asks for the bench at all (any of its own words); the old doors alone (debug, gym, test) do not
@@ -130,6 +133,7 @@ export function cleanSetup(raw, T, warn) {
       else warn('bench: unknown spawn "' + (s.kind ? s.kind + ':' : '') + s.id + '", skipped'); } }
   const R = S.rules || {}; if (R.god) out.rules.god = true; if (R.specialInf) out.rules.specialInf = true; if (R.clockFreeze) out.rules.clockFreeze = true;
   if (R.slow !== undefined && R.slow !== null && Number.isFinite(+R.slow) && +R.slow !== 1) out.rules.slow = clamp(+R.slow, SLOW_MIN, 1);
+  if (S.arena) { if (out.test === CUSTOM_ID || S.test === CUSTOM_ID) { out.arena = true; if (Number.isFinite(+S.horde) && +S.horde > 0) out.horde = clamp(+S.horde | 0, 1, ARENA.streamCap); } else warn('bench: arena=1 needs test=custom, skipped'); }
   return out;
 }
 
@@ -168,7 +172,7 @@ const PARENT_ORIGIN = typeof window !== 'undefined' ? parentOrigin() : null;
 export const parkMsgOk = (e, par, origin) => !!(e && par && e.source === par && (!origin || e.origin === origin));
 // the level editor's other calls by message (a file page cannot reach window.__dsBench across frames): { type: 'ds-bench', id, fn, args } from the parent only, answered
 // { type: 'ds-bench-r', id, ok, value | error }; the calls that come before the game is up wait here
-export const BENCH_FNS = ['setHand', 'fuse', 'giveSummon', 'spawn', 'setRule', 'state', 'list', 'reset', 'giveItem', 'giveBoon', 'giveSpell', 'loadBuild', 'goPlace'];
+export const BENCH_FNS = ['setHand', 'fuse', 'giveSummon', 'spawn', 'setRule', 'state', 'list', 'reset', 'giveItem', 'giveBoon', 'giveSpell', 'loadBuild', 'goPlace', 'setArena'];
 const BENCH_Q = []; let benchMsg = null;
 if (ASK && typeof window !== 'undefined') window.addEventListener('message', e => { const d = e && e.data; if (!d || d.type !== 'ds-bench') return; if (!parkMsgOk(e, parentWin(), PARENT_ORIGIN)) { console.warn('bench: a ds-bench message from a window that is not this page\'s parent was refused'); return; } if (benchMsg) benchMsg(e); else BENCH_Q.push(e); });
 export const jsonSafe = v => { try { return v === undefined ? null : JSON.parse(JSON.stringify(v)); } catch (e) { return String(v); } };
@@ -222,11 +226,25 @@ export function bootBench(env) {
 
   // ---- enemies in front of the rider ----
   const ahead = (k, n, d0) => { const p = g.p, h = p.ride && p.ride.on ? p.ride.heading : p.face, fx = Math.sin(h), fz = Math.cos(h), row = Math.floor(k / 5), col = k % 5 - (Math.min(5, n - row * 5) - 1) / 2, d = d0 + row * 3.5; let x = p.x + fx * d + fz * col * 2.6, z = p.z + fz * d - fx * col * 2.6; [x, z] = X.reachable(g.map, x, z); return { x, z, y: X.heightAt(x, z) }; };
+  const ringAt = (k, n) => { const c = arenaCentre(g), a = k / Math.max(1, n) * 6.2832 + 0.4, d = g.arena.ring + 2; return { x: c.x + Math.sin(a) * d, z: c.z + Math.cos(a) * d, y: X.heightAt(c.x + Math.sin(a) * d, c.z + Math.cos(a) * d) }; };
   const spawn = (kind, id, n) => { n = clamp(n | 0 || 1, 1, SPAWN_MAX); let made = 0;
-    if (kind === 'enemy') { if (!KINDS[id]) { warn('bench: unknown enemy "' + id + '", skipped'); return 0; } for (let k = 0; k < n; k++) { const at = ahead(k, n, 14); if (X.spawnEnemy(g, id, at)) made++; } return made; }
-    if (kind === 'boss') { let ev = null; for (const s of STAGES_BIG) for (const e of s.timeline) if (!ev && e.id === id) ev = e; if (!ev) { warn('bench: unknown boss "' + id + '", skipped'); return 0; } for (let k = 0; k < Math.min(n, 4); k++) { X.spawnSpecial(g, ev, ahead(k * 2, n * 2, 22), k > 0); made++; } return made; }
+    if (kind === 'enemy') { if (!KINDS[id]) { warn('bench: unknown enemy "' + id + '", skipped'); return 0; } if (arenaLive(g)) return arenaSpawn(g, id, n);       // the arena: on the edge ring, all round
+      for (let k = 0; k < n; k++) { const at = ahead(k, n, 14); if (X.spawnEnemy(g, id, at)) made++; } return made; }
+    if (kind === 'boss') { let ev = null; for (const s of STAGES_BIG) for (const e of s.timeline) if (!ev && e.id === id) ev = e; if (!ev) { warn('bench: unknown boss "' + id + '", skipped'); return 0; } for (let k = 0; k < Math.min(n, 4); k++) { X.spawnSpecial(g, ev, arenaLive(g) ? ringAt(k, n) : ahead(k * 2, n * 2, 22), k > 0); made++; } return made; }
     if (kind === 'arena' || kind === 'mega') { warn('bench: ' + kind + ':' + id + ' is refused, no ' + kind + ' fight can be spawned yet'); return 0; }
     warn('bench: unknown spawn kind "' + kind + '"'); return 0; };
+
+  // ---- the arena (src/sim/arena.js): the rider out of play, the view from above (env.arenaView, src/view/arenaview.js), hordes from the edge ----
+  // o: { on, horde: n kept coming, kind: their enemy kind or kinds ('husk,golem', taken in turn), r: the floor radius in m (default 20), orbit: the camera turns slowly, zoom: 0.5..2 }
+  const arenaMid = gg => { const P = customPlace(gg); return P ? { x: P.x, z: P.z } : null; };
+  const setArena = o => { o = o === true || o === false ? { on: o } : (o || {}); const on = o.on !== false;
+    if (on && !inCustomTest()) { warn('bench: the arena needs test=custom'); return { on: false, error: 'the arena needs test=custom' }; }
+    if (on) { if (o.kind !== undefined) for (const k of (Array.isArray(o.kind) ? o.kind : String(o.kind).split(','))) if (!KINDS[String(k).trim()]) warn('bench: unknown enemy "' + k + '", skipped'); arenaOn(g, { horde: o.horde, kind: o.kind, r: o.r, centre: arenaMid }); if (!arenaLive(g)) return { on: false }; arenaCentre(g); }
+    else arenaOff(g);
+    if (env.arenaView) env.arenaView(on, { orbit: o.orbit, zoom: o.zoom });
+    return arenaInfo(); };
+  const inCustomTest = () => !!(g.opts && g.opts.test && g.opts.test.id === CUSTOM_ID);
+  const arenaInfo = () => { const A = g.arena; return A ? { on: !!A.on, r: A.r, centre: Number.isFinite(A.cx) ? { x: +A.cx.toFixed(2), z: +A.cz.toFixed(2) } : null, horde: A.horde || 0, kind: A.kind, made: A.made } : { on: false }; };
 
   // ---- the rules of this visit ----
   const rules = { god: false, specialInf: false, clockFreeze: false, slow: 1 };
@@ -247,6 +265,7 @@ export function bootBench(env) {
     if (S.hand) setHand(S.hand);
     for (const id of S.items || []) giveItem(id); for (const id of S.boons || []) giveBoon(id); for (const s of S.spells || []) giveSpell(s.id, s.level);
     setRule({ god: !!S.rules.god, specialInf: !!S.rules.specialInf, clockFreeze: !!S.rules.clockFreeze, slow: S.rules.slow || 1 });
+    if (S.arena) setArena({ on: true, horde: S.horde }); else if (arenaLive(g)) setArena({ on: false });
     for (const s of S.spawn || []) spawn(s.kind, s.id, s.n);
   }
   { const r0 = g.reset.bind(g); g.reset = (...a) => { if (!armed) return r0(...a); if (S.diff) g.opts.difficulty = S.diff; if (S.seed !== undefined) a[0] = S.seed; r0(...a); try { applyBuild(); } catch (e) { console.warn('bench: the build could not be applied', e); } }; }
@@ -272,7 +291,7 @@ export function bootBench(env) {
       rider: g.duelist, board: typeof window !== 'undefined' ? window.__dsBoardId : null, difficulty: g.difficulty, time: TIMES[Math.min(2, g.stage || 0)],
       hand: f.monsters.filter(Boolean).map(m => ({ id: m.id, name: (D(m.id) || {}).name || m.id, level: m.level, fused: !!FUSIONS[m.id], from: FUSIONS[m.id] ? FUSIONS[m.id].from : undefined })), zones: f.monsters.length,
       items: g.items.slice(), boons: g.blessings.slice(), spells: f.spells.filter(Boolean).map(s => ({ id: s.id, level: s.level })), gold: g.coins, hp: g.p.hp, maxHp: g.p.maxHp,
-      clock: { t: +g.t.toFixed(2), stage: g.stage || 0, stageClock: +(g.sc || 0).toFixed(2), frozen: rules.clockFreeze }, enemies: en, enemyCount: total, bosses: g.sp.filter(s => s.alive).map(s => s.id || s.kind), rules: Object.assign({}, rules), seed: g.seed, setup: S, park: parkState() }; };
+      clock: { t: +g.t.toFixed(2), stage: g.stage || 0, stageClock: +(g.sc || 0).toFixed(2), frozen: rules.clockFreeze }, enemies: en, enemyCount: total, bosses: g.sp.filter(s => s.alive).map(s => s.id || s.kind), rules: Object.assign({}, rules), seed: g.seed, setup: S, park: parkState(), arena: arenaInfo() }; };
   const list = () => { const boards = []; if (env.boardsOf) for (const id of T.riders) if (!env.riderOk || env.riderOk(id)) for (const b of env.boardsOf(id) || []) boards.push(b.id);
     return { places: T.places.slice(), testPlaces: T.testPlaces.slice(), maps: T.maps.slice(), riders: T.riders.filter(id => !env.riderOk || env.riderOk(id)), boards, cardBacks: T.boards.slice(), summons: T.summons.slice(), fusions: T.fusions.concat(Object.keys(FUSIONS).filter(id => !T.fusions.includes(id))), items: T.items.slice(), boons: T.boons.slice(), spells: T.spells.slice(), enemies: T.enemies.slice(), bosses: T.bosses.slice(), arena: [], mega: [], times: T.times.slice(), diffs: T.diffs.slice(),
       parkFormat: FORMAT_V, parkOps: parkOps(), parkModels: parkModels(), parkStyle: parkStyle('desert'), parkMarks: MARK_KINDS.slice() }; };
@@ -331,7 +350,7 @@ export function bootBench(env) {
 
   // ---- the save ----
   const persist = () => env.writeSave(env.host, env.save);
-  const api = { loadBuild, spawn, giveSummon, fuse, setHand, giveItem, giveBoon, giveSpell, setRule, goPlace, reset: () => start(), list, state, loadPark, exitPark, validatePark,
+  const api = { loadBuild, spawn, giveSummon, fuse, setHand, giveItem, giveBoon, giveSpell, setRule, goPlace, setArena, reset: () => start(), list, state, loadPark, exitPark, validatePark,
     encode: s => encodeSetup(s || S), decode: decodeSetup, setup: () => S,
     save: () => env.save,
     unlockAll() { unlockAllMeta(env.save.meta); g.opts.meta = env.simMeta ? env.simMeta(env.save.meta) : g.opts.meta; persist(); if (env.afterSave) env.afterSave(); return { profile, written: profile === 'player' && state().saveBacked }; },       // under profile=test the store is memory, so nothing real is written

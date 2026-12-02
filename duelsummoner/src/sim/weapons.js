@@ -124,9 +124,11 @@ export function updateShots(g, dt) {
 export let AREA_SHARE = 0.35; export const setAreaShare = v => { AREA_SHARE = v; };       // an added area part (the Wake strip, the line's end burst, the Seal Ring) deals this share of the main hit to each target in it
 function endBurst(g, s, i) { if (s.kind[i] === KIND_FIRE && s.splash[i] > 0) splash(g, s.x[i], heightAt(s.x[i], s.z[i]), s.z[i], s.splash[i], s.dmg[i] * AREA_SHARE, s.flame[i]); }
 
+const SPLASH_EL = [[1, 'fire'], [2, 'lightning'], [4, 'ice'], [8, 'poison'], [16, 'wind'], [32, 'earth'], [64, 'light'], [128, 'dark']];
+export const splashEl = flame => { for (const [b, el] of SPLASH_EL) if (flame & b) return el; return null; };
 export function splash(g, x, y, z, r, dmg, flame) {
   r *= g.reachK;       // Reach scales area: a splash is an area kind
-  addFx(g, { type: 'ring', owner: 0, el: (flame & 1) ? 'fire' : null, x, y, z, r, dur: 0.35, color: (flame & 1) ? 0xff8a30 : 0x7fe8ff });
+  addFx(g, { type: 'ring', owner: 0, el: splashEl(flame), x, y, z, r, dur: 0.35, color: (flame & 1) ? 0xff8a30 : 0x7fe8ff });       // the element it carries draws its own blast (an ice or poison lob landed as a plain cyan ring before)
   breakVasesNear(g, x, z, r);
   const e = g.en, nc = g.grid.query(x, z, r, near);
   for (let k = 0; k < nc; k++) { const j = near[k]; if (!e.alive[j]) continue; const dx = e.x[j] - x, dz = e.z[j] - z; if (dx * dx + dz * dz < r * r) damageEnemy(g, j, dmg, { elem: flame }); }
