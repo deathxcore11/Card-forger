@@ -5,7 +5,7 @@ import { setDressKit, setDressPalette, setParkKit, setPlaceKit } from './view/op
 import { PARK_FILES } from './data/parks/index.js';
 import SKY_SPEC from './data/parks/desert-sky.js';
 import { skyArm, enterSky } from './sim/sky.js';
-import { buildSkyArena, LAND_DROP } from './view/skyview.js';
+import { buildSkyArena, LAND_DROP, SKY_MODELS, skyModelsWanted, skyModelsKey } from './view/skyview.js';
 const placeKitIds = id => { const out = new Set(); if (id === 'desert') for (const sp of [SKY_SPEC]) { for (const m of sp.mesh || []) if (m.k === 'kit' && m.id) out.add(m.id); for (const op of sp.ops || []) if (op[0] === 'kit') out.add(op[1]); }       /* the sky arena's pieces too */ for (const sp of PARK_FILES[id] || []) { for (const m of sp.mesh || []) if (m.k === 'kit' && m.id) out.add(m.id); for (const op of sp.ops || []) if (op[0] === 'kit') out.add(op[1]); } return [...out]; };
 import { setEnemyModels, setBossModel } from './view/actors.js';
 import { THEMES as THEMES_ALL, GYM_KIT } from './data/themes.js';
@@ -200,7 +200,7 @@ let ENEMY_PRE = '';       // the map's model prefix when it has its own enemy bo
 { const tid = BOOT_THEME, TH = THEMES_ALL[tid]; if (TH && TH.dressing && TH.dressing.kit) { const pre = TH.kitPrefix !== undefined ? TH.kitPrefix : (TH.setpieces[0] || '').split('-')[0], id = s => (pre ? pre + '-' + s : s), en = pre ? ['swarm', 'rusher', 'flyer', 'shooter', 'charger', 'exploder', 'controller', 'shielded', 'support', 'trickster'].flatMap(j => ['e-' + pre + '-' + j, 'n-' + pre + '-' + j]).concat([1, 2, 3, 4].map(n => 'b-' + pre + '-' + n)) : [], park = ['quarter', 'kicker-card', 'ledge', 'rail'].map(k => id('p-' + k));
   const GYM = !TEST && /[?&]gym=1/.test(DQ) && TH.id === 'desert';
   const PKIT = placeKitIds(TH.id);       // the models the map's skate parks stand in them (src/data/parks): palms, columns, walls, stone cards, statues
-  await loadMapModels([...PKIT, ...TH.dressing.kit, ...TH.far, ...(TH.farRange ? [TH.farRange] : []), ...TH.setpieces, ...en, ...park, ...(GYM ? GYM_KIT : [])]); const pg = k => (BLOCKS_M[k] ? blockMergedM(BLOCKS_M[k]) : null);
+  await loadMapModels([...PKIT, ...(TH.id === 'desert' ? SKY_MODELS : []), ...TH.dressing.kit, ...TH.far, ...(TH.farRange ? [TH.farRange] : []), ...TH.setpieces, ...en, ...park, ...(GYM ? GYM_KIT : [])]); const pg = k => (BLOCKS_M[k] ? blockMergedM(BLOCKS_M[k]) : null);
   setParkKit({ quarter: pg(park[0]), kicker: pg(park[1]), ledge: pg(park[2]), rail: pg(park[3]) }); placeKitIds_ = PKIT.slice(); setPlaceKit(PKIT.filter(k => BLOCKS_M[k]).map(k => ({ id: k, geo: blockMergedM(BLOCKS_M[k]) }))); setDressKit(TH.dressing.kit.filter(k => BLOCKS_M[k]).map(k => ({ id: k, geo: blockMergedM(BLOCKS_M[k]) })), (GYM ? GYM_KIT : [TH.central, ...TH.setpieces.filter(k => k !== TH.central)]).map(k => (BLOCKS_M[k] ? { id: k, geo: blockMergedM(BLOCKS_M[k]) } : null)));
   if (TH.id !== 'desert') setDressPalette(TH.ground); if (pre) { setEnemyModels(pre, k => !!BLOCKS_M[k]); ENEMY_PRE = pre; } } }       // a map's own kits (structures, far silhouettes, dressing, park pieces, enemies) from the baked models, before the first chunk is built; the desert is the default map
 assets.puff = await loadPuffTexture('assets/models/puff.png.b64');                // falls back to a drawn puff if the file is missing
@@ -228,8 +228,10 @@ function syncDoor() {       // the big desert's door: built when it rises, lifte
 // the sky arena (sim/sky.js): built once the run is let out onto it; while it is up the land is drawn LAND_DROP below, and its small ground life is hidden
 let skyMesh = null, skyKey = '';
 function syncSky() {
-  const S = game.sky, up = !!(S && S.P && S.state !== 'mouth'), key = up ? game.map.key + '|' + S.cx + '|' + S.cz + '|' + (S.fallen ? S.fallen.size : 0) : '';
-  if (key !== skyKey) { if (skyMesh) { scene.remove(skyMesh); skyMesh.traverse(o => { if (o.geometry) o.geometry.dispose(); }); skyMesh = null; } skyKey = key; if (up) { skyMesh = buildSkyArena(S); scene.add(skyMesh); } }
+  const S = game.sky, up = !!(S && S.P && S.state !== 'mouth'); if (up) skyModelsWanted();       // the arena's kit, if the boot did not fetch it (built again once it lands)
+  const key = up ? game.map.key + '|' + S.cx + '|' + S.cz + '|' + (S.fallen ? S.fallen.size : 0) + '|' + skyModelsKey() : '';
+  if (key !== skyKey) { if (skyMesh) { scene.remove(skyMesh); skyMesh.traverse(o => { if (o.geometry && !o.userData.keepGeo) o.geometry.dispose(); }); skyMesh = null; } skyKey = key; if (up) { skyMesh = buildSkyArena(S); scene.add(skyMesh); } }       // the kit's models share their geometry with BLOCKS: kept
+  if (skyMesh && skyMesh.userData.tick) skyMesh.userData.tick(game.t || 0);
   const dy = up ? -LAND_DROP : 0;
   for (const m of [mapMesh, sceneryGroup, grassMesh, waterMesh, seaMesh, gateSeal, doorMesh, farSil && farSil.group]) if (m) m.position.y = m === seaMesh ? (game.map.waterY || 0) + dy : dy;
   if (up) groundLife.mesh.visible = false;
@@ -1113,6 +1115,7 @@ const DS_HOOKS = {
   measure: kind => { const A = actors; if (kind === 'duelist') return measureObject(A._bRide && A._bRide.root); if (kind === 'summon') { const g = A.monsters.values().next().value; return g ? measureObject(g) : { n: 0 }; } if (String(kind).startsWith('enemy')) return measureObject(null, A.kinds[+String(kind).slice(6) || 0].body); return { n: 0 }; },
   renderer, get water() { return waterMesh; }, blitNow: drawFrame, paletteStrength: v => { blitMat.uniforms.strength.value = v; },
   kit: () => kit,       // the UI kit's bridge (test hook)
+  skyView: () => skyMesh,       // test hook: the sky arena's view group (its kit list, userData.kit, and the altar slabs, userData.slabs(k, sec))
   courtNow: god => { game.opts.court = god; loadMapModels(godDeck(god)); skyArm(game, game.p.x, game.p.z); return enterSky(game); },       // test hook: meet a god in the sky arena here and now
   skyNow: () => { skyArm(game, game.p.x, game.p.z); return enterSky(game); },       // test hook: up to the sky arena from here
   fitHud, minimap, props, game, input, chase, fusionFx, touch, pickAndUse, threads, ambient, toggleMap, mapIsOpen: () => mapOpen, cfg: CFG, camera, scene, actors, assets, prof,
