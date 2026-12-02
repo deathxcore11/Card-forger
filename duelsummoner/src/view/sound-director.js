@@ -86,7 +86,7 @@ export function createDirector(o) {
   const has = o.has || (() => true);       // has(code): the pack holds that code (audio.takes.has); without it every code is taken to exist
   const play = o.play, now = o.now, clock = o.clock || (() => null), key = o.key || (() => null);
   const lis = o.listener || (() => ({ x: 0, z: 0, rightX: 1, rightZ: 0 }));
-  const S = { epic: null, epicT: -99, climb: null, hits: [], kills: [], landing: [], last: {}, slotT: {}, fireWin: [], heartT: 0, xp: { n: 0, t: -9 }, coin: { n: 0, t: -9 }, map: 'desert', streak: { n: 0, t: -9 }, braz: {} };
+  const S = { epic: null, epicT: -99, climb: null, hits: [], kills: [], landing: [], last: {}, slotT: {}, fireWin: [], heartT: 0, xp: { n: 0, t: -9 }, coin: { n: 0, t: -9 }, map: 'desert', streak: { n: 0, t: -9 }, braz: {}, props: {}, sandfall: null, chimeBar: -1 };
   // where a sound sits: distance falloff, pan from the camera's right, a darker filter and more room the further away
   function place(x, z, base = 0) {
     if (x == null || z == null || !isFinite(x) || !isFinite(z)) return { gain: base, pan: 0, wet: ROOMS[S.map].send, d: 0 };       // (a NaN never reaches a gain)
@@ -258,6 +258,9 @@ export function createDirector(o) {
     const K = storyCtx(); if (S.ecl) eclipseFrame(t, K);
     const H = K && o.herald ? o.herald() : null;       // the Grave Herald on the field: the map's bell rings from him, on the music's bell beats (audio.js mutes the music's own bell)
     if (H && clock()) { const ST = storyTimes(t, clock(), K, 0); for (const tb of ST.bells) if (tb - t < 0.25 && tb > (S.heraldLast || 0) + 0.05) { S.heraldLast = tb; toll(tb, reach(H.x, H.z, 2)); } }
+    if (S.portal && !S.portal.h && S.portal.openAt != null && t >= S.portal.openAt - 0.02 && o.loop && has('PT_DESERT_HUM')) S.portal.h = o.loop('PT_DESERT_HUM', { gain: -44, pan: 0.001, bus: 'sfx' });       // it hums from the moment it opens
+    if (S.portal && S.portal.h) { const P = reach(S.portal.x, S.portal.z, -6); S.portal.h.set(null, Math.max(-44, P.gain - 4)); S.portal.h.pan && S.portal.h.pan(P.pan); }       // the open arena portal hums where it stands
+    propFrame(t);
     if (S.brazier && S.brazier.h) { let best = null, bd = 1e9; for (const k in S.braz) { const q = S.braz[k], P = reach(q.x, q.z, -8); if (P.d < bd) { bd = P.d; best = P; } }
       if (best) { S.brazier.h.set(null, Math.max(-42, best.gain)); S.brazier.h.pan && S.brazier.h.pan(best.pan); } }
   }
@@ -491,8 +494,98 @@ export function createDirector(o) {
     }
     return true;
   }
+  // ---- the desert's sky arena (RUN-34, BOSS-09, BOSS-10; 1 Dec): the arena portal, the four arena bosses met in order and the secret mega boss.
+  // Their files (PT_DESERT_*, BS_<BOSS>_*) are built like the menu mouths: the hit 30 ms in, everything pitched on C (and G), tuned by mouth() onto a chord tone at the hit.
+  // Danger (a tell, an attack landing, a chunk) plays at once or on a grid point at most 40 ms on; an arrival, a fall or a waking step waits for its beat or bar.
+  // Timing follows the animation thread's clips (motion/HITS-desert-bosses.md, 1 Dec): every clip below starts on a bar line and its hooks fall on whole beats,
+  // so one event at the clip's start places every sound of it on its beat.
+  const BOSS = {
+    bellwether: { k: 'BELLWETHER', v: 'NT_BELL', R: 72, d: 0, arrive: 'TOLL', act: { toll: 'TOLL', doubletoll: 'TOLL', quake: 'QUAKE', call: 'CALL', sandwall: 'SANDWALL', lash: 'LASH', seal: 'SILENCED', silenced: 'SILENCED' }, fall: [[2, 'DIE'], [4, 'CHUNK', 3], [6, 'ko']] },
+    blacksun: { k: 'BLACKSUN', v: 'NT_BRASS', R: 55, d: 2, arrive: 'SWEEP', act: { shadow: 'SWEEP', sweep: 'SWEEP', beam: 'NOON', noon: 'NOON', hour: 'FIST', fist: 'FIST', obelisks: 'RISE', rise: 'RISE', scarabs: 'POUR', pour: 'POUR', eclipse: 'ECLIPSE' }, fall: [[1, 'DIE'], [3, 'FIST', 2], [6, 'ko']] },
+    gravedigger: { k: 'GRAVEDIGGER', v: 'NT_HARP', R: 67, d: 1, arrive: 'LANTERN', act: { fill: 'DIG', dig: 'DIG', call: 'LANTERN', moon: 'MOONRISE', moonrise: 'MOONRISE', arc: 'ARC', grave: 'OPENGRAVE', opengrave: 'OPENGRAVE', massgrave: 'MASSGRAVE', shovel: 'BURIED', buried: 'BURIED', lantern: 'LANTERNFALL', seal: 'SEAL' }, fall: [[1, 'DIE'], [3, 'BURIED', 2], [5, 'ko']] },
+    arbiter: { k: 'ARBITER', v: 'NT_TIMP', R: 45, d: 0, arrive: null, act: { gavel: 'SENTENCE', sentence: 'SENTENCE', weigh: 'WEIGH', cards: 'CARDS', verdict: 'VERDICT', pillars: 'PILLARS', maskcall: 'MASKCALL' }, fall: [[1, 'DIE'], [3, 'CHUNK', 3], [6, 'ko']] },
+    eldest: { k: 'ELDEST', v: 'NT_GLOCK', R: 79, d: 0, arrive: 'WAKE', act: { turn: 'TURN', hands: 'HANDS', eye: 'WAKE', wake: 'WAKE' }, fall: [[2, 'TELL', 3], [6, 'TURN'], [10, 'DIE'], [16, 'ko']] } };
+  const bossOf = s => { const x = lc(s); return /bellwether/.test(x) ? 'bellwether' : /black-?sun|colossus/.test(x) ? 'blacksun' : /gravedigger/.test(x) ? 'gravedigger' : /arbiter/.test(x) ? 'arbiter' : /eldest|x-desert|mega/.test(x) ? 'eldest' : null; };
+  const partOf = (B, arg) => { if (!B) return null; const w = lc(arg).split(/[^a-z]+/).find(x => B.act[x]); return w ? B.act[w] : null; };       // a hook arg ('Hour Hand', 'toll2') or a clip id to its file part
+  const clipStart = t => barAt(t - 0.06);       // a clip that starts on a bar line: the bar line the event came on (up to 60 ms late), else the next one
+  function kit(name, t, P, g = 0, X = {}) { if (!has(name)) return false; return mouth(name, t, { bus: 'sfx', gain: P.gain + g, pan: P.pan, lp: P.lp, wet: P.wet + 0.12, ...X }); }
+  function bossEvent(type, a, b, c, data) {
+    const t = now();
+    switch (type) {
+      case 'skymouth': { if (S.map !== 'desert' || !has('PT_DESERT_RISE')) return false; const P = reach(a, b, 2), { tb, beat } = clipStart(t);       // the portal's open clip (16 beats from a bar line): it rises now,
+        kit('PT_DESERT_RISE', t, P, 0, { wet: P.wet + 0.25 }); kit('PT_DESERT_DAIS', t, P, 0, { hitAt: tb + 4 * beat }); kit('PT_DESERT_STONES', t, P, -2, { hitAt: tb + 7 * beat });       // the dais lands on beat 4, the monoliths lock on 7,
+        kit('PT_DESERT_OPEN', t, P, 2, { hitAt: tb + 8 * beat, duck: 4, pri: 95, wet: P.wet + 0.25 }); S.portal = { x: a, z: b, h: null, openAt: tb + 8 * beat }; return true; }       // and on beat 8, the downbeat of bar 3, it opens (its hum starts then)
+      case 'arenaboss': { const id = bossOf(data), B = BOSS[id]; if (!B) return false; S.boss = id; const P = reach(a, b, 2), { tb, beat } = clipStart(t);       // (x, z, 0, id) at the start of its arrival clip: it lands on beat 6, roars on 10
+        if (id === 'arbiter') toll(tb + 6 * beat, P, 2); else kit('BS_' + B.k + '_' + B.arrive, t, P, 2, { hitAt: tb + 6 * beat, duck: 4, pri: 92 });
+        note('NT_TIMP', lowRoot(tb + 6 * beat), tb + 6 * beat, -8, { bus: 'sfx' }); at('SF075', P, { at: tb + 10 * beat, gain: -4, rate: 0.8, pri: 90 }); return true; }
+      case 'bossphase': { if (!S.boss || S.god) return false; const P = reach(0, 0, 0), { tb, beat } = clipStart(t);       // its half-health change: the shift on beat 1, its roar on 6
+        note('NT_TIMP', lowRoot(tb + beat), tb + beat, -4, { bus: 'sfx', duck: 3 }); note('NT_CHOIR', ctone(0, 50, tb + beat), tb + beat, -12, { bus: 'sfx' }); at('SF075', P, { at: tb + 6 * beat, gain: -2, pri: 92 }); return true; }
+      case 'bosstell': { const id = bossOf(data) || S.boss, B = BOSS[id]; if (!B) return false; const P = place(a, b, 2), f = partOf(B, c);       // (x, z, tell arg or clip id, id) at an attack clip's start (its bar line): the wind-up, one or two beats before the blow (BOSS-03)
+        if (!gap('bosstell', 0.3)) return true;       // each attack has its own tell (BOSS-15); an attack with none falls back to the boss's own, and the Arbiter's to the desert's gate sound
+        if (!(f && kit('BS_' + B.k + '_' + f + '_TELL', t, P, 0, { danger: 1, pri: 92 })) && !kit('BS_' + B.k + '_TELL', t, P, 0, { danger: 1, pri: 92 })) at('SF064', P, { gain: -4, danger: 1, pri: 92 });
+        const G = grid(1, t + 0.04); note(B.v, ctone(B.d, B.R, G.t0), G.t0, -6, { bus: 'sfx', pan: P.pan }); return true; }       // and the band names it on its next beat: the tell is in the music too (MUSIC-06)
+      case 'bossact': { const id = bossOf(data) || S.boss, B = BOSS[id], f = partOf(B, c); if (!B || !f || !has('BS_' + B.k + '_' + f)) return false;       // (x, z, hook arg, id): the blow lands (beat 2 of the clip); the arg as the clip names it ('toll', 'toll2', 'Hour Hand', 'scarabs', 'fill', 'seal' ...)
+        const P = place(a, b, 2); kit('BS_' + B.k + '_' + f, t, P, 0, { danger: 1, pri: 93, duck: f === 'TOLL' || f === 'WAKE' || f === 'ECLIPSE' || f === 'MASSGRAVE' ? 3 : 0 }); return true; }
+      case 'chunk': { const id = bossOf(data) || S.boss, B = BOSS[id]; if (!B) return false; const P = place(a, b, 0), n = Math.max(1, c | 0); if (!gap('chunk', 0.15)) return true; kit('BS_' + B.k + '_CHUNK', t, P, Math.min(4, n * 0.5), { pri: 90 }); return true; }       // (x, z, n, id) at the hurt clip's hit: armour chunk n falls, a little bigger each time
+      case 'bossdeath': { const id = bossOf(data) || S.boss, B = BOSS[id]; if (!B) return false; S.boss = null; const P = reach(a, b, 4), { tb, beat } = clipStart(t);       // (x, z, 0, id) at the start of its fall clip (a bar line): each part on its beat
+        for (const [k, f, g = 0] of B.fall) { const T = tb + k * beat; if (f === 'ko') { note('NT_TIMP', lowRoot(T, 40), T, -4, { bus: 'sfx', duck: 4 }); continue; } kit('BS_' + B.k + '_' + f, t, P, (f === 'DIE' ? 2 : 0) + g, { hitAt: T, duck: f === 'DIE' ? 6 : 0, pri: 96 }); }
+        return true; }
+    }
+    return false;
+  }
+  function megaWake(x, z, step, id) {       // megawake(x, z, step, id), the Eldest Glass: steps 1..4 are the waking feats done (a mask turns, the band climbs a chord tone); step 5 it wakes on the next bar
+    const P = reach(x, z, 0), k = step | 0;
+    if (k >= 1 && k <= 4) { const G = grid(1, now() + 0.05); kit('BS_ELDEST_STEP', now(), P, 0, { hitAt: G.t0 }); note('NT_GLOCK', ctone(k - 1, 79, G.t0), G.t0, -8, { bus: 'sfx', pan: P.pan }); return true; }
+    const { tb } = barAt(now() + 0.05); S.boss = 'eldest'; kit('BS_ELDEST_WAKE', now(), P, 4, { hitAt: tb, duck: 8, pri: 97 }); note('NT_TIMP', lowRoot(tb, 40), tb, -4, { bus: 'sfx' }); return true;
+  }
+  function megaMore(type, x, z, n) {       // the Eldest Glass after it wakes (BOSS-12, BOSS-13): it deals bosses from past the rim, shrinks into its bubble, and its reward card falls
+    const P = reach(x, z, 0), t = now();
+    switch (type) {
+      case 'megasummon': { const G = grid(1, t + 0.04), big = (n | 0) >= 3;       // (x, z, how many, id) at the summon gesture's throw: on the next beat; the third summon (three at once) louder, with the band under it
+        kit('BS_ELDEST_SUMMON', t, P, big ? 3 : 0, { hitAt: G.t0, duck: big ? 5 : 2, pri: 94 }); if (big) note('NT_TIMP', lowRoot(G.t0, 40), G.t0, -4, { bus: 'sfx' }); return true; }
+      case 'megashrink': { const { tb } = barAt(t + 0.05); S.boss = 'eldest';       // (x, z, 0, id) when it starts to shrink: the bubble lands on the next bar line, and the fight with it starts there
+        kit('BS_ELDEST_SHRINK', t, P, 3, { hitAt: tb, duck: 6, pri: 97 }); note('NT_TIMP', lowRoot(tb, 40), tb, -4, { bus: 'sfx' }); return true; }
+      case 'megareward': { const G = grid(1, t + 0.04);       // (x, z, 0, card) the bubble breaks into the card: on the next beat, and the band lifts a chord tone each half beat as it falls
+        kit('BS_ELDEST_REVEAL', t, P, 2, { hitAt: G.t0, duck: 6, pri: 97, bus: 'sfx' }); for (let i = 0; i < 3; i++) { const T = G.t0 + (i + 1) * G.step / 2; note('NT_GLOCK', ctone(i, 79, T), T, -10, { bus: 'sfx' }); } return true; }
+    }
+    return false;
+  }
+  function areaLight(type, x, z) {       // RUN-36: an area's landmark lights on the horizon, or a full clear puts it out; soft, far, on the beat, from the note family
+    const P = reach(x, z, -6), G = grid(1, now() + 0.04);
+    if (!gap(type, 0.5)) return true;
+    if (type === 'arealit') { at('WP08', P, { at: G.t0, gain: -9, rate: 0.9 }); note('NT_BELL', ctone(2, 72, G.t0), G.t0, -14, { bus: 'sfx', pan: P.pan }); return true; }
+    note('NT_BELL', ctone(2, 72, G.t0), G.t0, -13, { bus: 'sfx', pan: P.pan }); note('NT_BELL', ctone(0, 72, G.t0 + G.step), G.t0 + G.step, -14, { bus: 'sfx', pan: P.pan });       // areaclear: the light goes out, two bell tones falling to the root
+    note('NT_CHOIR', ctone(0, 60, G.t0), G.t0, -18, { bus: 'sfx' }); return true;
+  }
+  // map 1 props (1 Dec, the map maker): propknock (x, z, speed 0..1, kind) when the rider knocks a jar, bale or stool; prop (x, z, on, kind) when a placed sand fall or wind chime
+  // is in the stage (on = false takes it away; no x/z with off clears that kind). The sand fall loop sits at the nearest one; the chime nearest the rider rings on the beat, on chord tones.
+  function propEvent(type, a, b, c, data) {
+    const kind = lc(data);
+    if (type === 'propknock') { const K = /jar/.test(kind) ? 'JAR' : /bale|carpet/.test(kind) ? 'BALE' : /stool/.test(kind) ? 'STOOL' : null; if (!K || !has('PR_' + K + '_KNOCK')) return false;
+      if (!gap('propknock' + K, 0.08)) return true; const P = place(a, b, -4), v = typeof c === 'number' ? cl(c, 0, 1) : 0.6; return kit('PR_' + K + '_KNOCK', now(), P, -6 + 6 * v, { pri: 40 }) || true; }
+    const k = /sand/.test(kind) ? 'sandfall' : /chime/.test(kind) ? 'chime' : null; if (!k) return false;
+    const off = b === false || c === false || c === 0, Q = S.props, id = (x, z) => k + ':' + Math.round(x) + ',' + Math.round(z);
+    if (off) { if (typeof a === 'number' && typeof b === 'number') delete Q[id(a, b)]; else for (const q in Q) if (q.startsWith(k + ':')) delete Q[q]; }
+    else if (typeof a === 'number' && typeof b === 'number') Q[id(a, b)] = { k, x: a, z: b };
+    if (k === 'sandfall' && !Object.values(Q).some(q => q.k === 'sandfall') && S.sandfall) { S.sandfall.stop(0.5); S.sandfall = null; }
+    return true;
+  }
+  function propFrame(t) {
+    if (S.quietOn) return;
+    let sand = null, chime = null;
+    for (const q in S.props) { const p = S.props[q], P = reach(p.x, p.z, p.k === 'sandfall' ? -10 : -8); if (p.k === 'sandfall' ? (!sand || P.d < sand.d) : (!chime || P.d < chime.d)) { if (p.k === 'sandfall') sand = P; else chime = P; } }
+    if (sand) { if (!S.sandfall && o.loop && has('PR_SANDFALL') && !S.quietOn) S.sandfall = o.loop('PR_SANDFALL', { gain: -44, pan: 0.001, bus: 'sfx' }); if (S.sandfall) { S.sandfall.set(null, Math.max(-44, sand.gain)); S.sandfall.pan && S.sandfall.pan(sand.pan); } }
+    if (chime && chime.d < 30 && has('PR_CHIME') && clock()) { const { tb, beat } = barAt(t + 0.05);       // near a chime: once a bar, one or two strikes on its beats, the second a chord tone higher
+      if (tb > S.chimeBar + 0.01 && tb - t < 0.25) { S.chimeBar = tb; const n = 1 + ((Math.round(tb * 7) % 3) === 0 ? 1 : 0), b0 = (Math.round(tb * 13) % 3) + 1;
+        for (let i = 0; i < n; i++) { const T = tb + (b0 + i) * beat; kit('PR_CHIME', t, chime, -4 - 3 * i, { hitAt: T, pri: 20 }); } } }
+  }
   function worldEvent(type, a, b, c, data) {
     const t = now();
+    if (type === 'propknock' || type === 'prop') return propEvent(type, a, b, c, data);
+    if (type === 'megawake') return megaWake(a, b, c, data);
+    if (type === 'megasummon' || type === 'megashrink' || type === 'megareward') return megaMore(type, a, b, c);
+    if (type === 'arealit' || type === 'areaclear') return areaLight(type, a, b);
+    if (bossEvent(type, a, b, c, data)) return true;
     switch (type) {
       // the Court: courtgate (x, z, 0, god) the flat mouth forms; gatefight (9, 0, 0, god) and godmeet (0, x, z, god) the god rises; bossphase (act) its next act;
       // godcall (i, x, z, summon id) a God summon dealt; gatedown (9) with a god on the field: it falls
@@ -528,7 +621,8 @@ export function createDirector(o) {
       // the sky arena: skymouth (x, z) the last Mouth opens; skyenter (x, z) the Fifth Seat; skyseal (0, x, z) a seal breaks, (1) it seals again; skycatch (x, z);
       // lasthand (0) the gate wakes; skywave (n) on a bar line; skyfall (sections gone)
       case 'skymouth': { const P = reach(a, b, 0); at('SF065', P, { gain: -2, wet: P.wet + 0.2 }); const G = grid(1, t + 0.1); note('NT_CHOIR', ctone(0, 60, G.t0), G.t0, P.gain - 12, { pan: P.pan, bus: 'sfx' }); note('NT_HARP', ctone(0, 67, G.t0), G.t0, P.gain - 9, { pan: P.pan, bus: 'sfx' }); note('NT_HARP', ctone(1, 67, G.t0 + G.step / 2), G.t0 + G.step / 2, P.gain - 10, { pan: P.pan, bus: 'sfx' }); return true; }       // heard from anywhere: the last Mouth opening
-      case 'skyenter': { play('SF033', { gain: -6, rate: 0.7, wet: 0.4 }); const { tb, beat } = barAt(t + 0.05);
+      case 'skyenter': { if (S.portal) { S.portal.h && S.portal.h.stop(1.5); S.portal = null; }       // through the portal: its hum is left behind
+        play('SF033', { gain: -6, rate: 0.7, wet: 0.4 }); const { tb, beat } = barAt(t + 0.05);
         for (let i = 0; i < 3; i++) note('NT_BELL', ctone(i, 72, tb + i * beat), tb + i * beat, -7 + i, { bus: 'sfx', wet: 0.45 }); note('NT_CHOIR', ctone(0, 55, tb), tb, -12, { bus: 'sfx', wet: 0.45 }); note('NT_TIMP', lowRoot(tb), tb, -8, { bus: 'sfx' }); return true; }       // up into the wind, and the bells of the Fifth Seat climb on the bar
       case 'skyseal': { if ((a | 0) === 1) { const G = grid(2); play('SF051', { gain: -4, at: G.t0 }); note('NT_HARP', ctone(2, 67, G.t0), G.t0, -9, { bus: 'sfx' }); note('NT_HARP', ctone(0, 67, G.t0 + G.step), G.t0 + G.step, -10, { bus: 'sfx' }); note('NT_TIMP', lowRoot(G.t0 + G.step), G.t0 + G.step, -9, { bus: 'sfx' }); return true; }       // it seals again: a latch and two falling notes
         const P = place(b, c, 0), G = grid(4); at('SF037', P, { at: lock(t, HIT) }); for (let i = 0; i < 4; i++) note('NT_GLOCK', ctone(i, 79, G.t0 + i * G.step), G.t0 + i * G.step, -8 + i * 0.5, { bus: 'sfx' }); note('NT_BRASS', ctone(0, 60, G.t0 + 4 * G.step), G.t0 + 4 * G.step, -5, { bus: 'sfx', duck: 3 }); return true; }       // a seal breaks: glass, a rising run, the brass on the open
@@ -614,10 +708,10 @@ export function createDirector(o) {
     if (S.quietOn) return; S.quietOn = true;
     for (const g of Object.keys(grinds)) { grinds[g].h && grinds[g].h.stop(); delete grinds[g]; }
     if (S.ring) { S.ring.h && S.ring.h.stop(0.25); S.ring = null; }
-    if (S.brazier) { S.brazier.h && S.brazier.h.stop(0.5); S.brazier = null; }
+    if (S.brazier) { S.brazier.h && S.brazier.h.stop(0.5); S.brazier = null; } if (S.sandfall) { S.sandfall.stop(0.5); S.sandfall = null; }
     S.hits.length = 0; S.kills.length = 0; S.landing = []; RS.q.length = 0; RS.end = null;       // the bowl line goes on after an offer or a pause (its ladder keeps climbing); a new line or 'lineend' resets it
   }
-  function room(map) { quiet(); RS.line = null; for (const k in S.braz) delete S.braz[k]; S.quietOn = false; S.idolSwap = false; S.idolHurt = -1; S.map = ROOMS[map] ? map : 'desert'; S.god = null; S.godAct = 0; S.godNext = 0; S.godPending = null; S.godFell = -99; delete S.last.eclipse; S.ecl = S.eclOn = null; return ROOMS[S.map]; }       // a new stage: a new arena (its loops start again, no brazier is lit yet) and its own eclipse
+  function room(map) { quiet(); RS.line = null; for (const k in S.braz) delete S.braz[k]; for (const k in S.props) delete S.props[k]; S.chimeBar = -1; S.quietOn = false; S.idolSwap = false; S.idolHurt = -1; S.map = ROOMS[map] ? map : 'desert'; S.god = null; S.godAct = 0; S.godNext = 0; S.godPending = null; S.godFell = -99; S.boss = null; if (S.portal) { S.portal.h && S.portal.h.stop(0.5); S.portal = null; } delete S.last.eclipse; S.ecl = S.eclOn = null; return ROOMS[S.map]; }       // a new stage: a new arena (its loops start again, no brazier is lit yet) and its own eclipse
   // ---- the UI kit's sounds (screens thread, 29 Nov 8:30 PM ET; bible 17-screens SCR-10, SCR-15): the game routes ui.on('sfx', e => SD.ui(e.name, e.arg)).
   // Every pitched note is a tone of the chord the band is playing (the menus have their own band); the rhythmic ones snap to the band's step when one is
   // within 40 ms (the kit fires its beat moments a frame after the beat, so they sound at once); the reward climb only ever goes up, one chord tone a step,
@@ -687,10 +781,11 @@ export function createDirector(o) {
   // a menu mouth: its hit (MOUTH_PRE into the file, at the file's own rate) is what locks to the band's grid, and the chord and the band's rate are the ones at
   // the hit. C goes to the first chord tone whose fifth sits safely in the key (no semitone rub with the chord), else whose fifth is in the key, else the root,
   // folded to between a tritone under C3 and a fourth over it.
-  function mouth(code, t, X = null) {       // X: an in-world mouth (a Court god's, placed in the arena) overrides the menu's bus, level and room
+  function mouth(code, t, X = null) {       // X: an in-world mouth (a Court god's, placed in the arena) overrides the menu's bus, level and room; X.hitAt: the hit lands exactly there (a grid point the caller chose)
     const conly = /^MO_(DOORWRIGHT|LOOKINGSKY|TALLYMAN|CHOIR)_/.test(code);       // four Court gods' files ring on C alone: C goes to any chord tone that is not the key's fifth
     const tune = Th => { const H = harm(Th), P = [H.P[0], H.P[1], H.P[2]], kf = conly ? kfifth(Th) : null, q = conly ? P.find(p => p !== kf) ?? P[0] : P.find(p => H.safe((p + 7) % 12)) ?? P.find(p => H.S.includes((p + 7) % 12)) ?? P[0];
       let m = near(q + MOUTH_BASE, MOUTH_BASE); if (m - MOUTH_BASE > 5) m -= 12; return Math.pow(2, (m - MOUTH_BASE) / 12) * rateAt(Th); };
+    if (X && X.hitAt != null) { const { hitAt, ...Y } = X, r = tune(hitAt); return play(code, { rate: r, at: Math.max(t, hitAt - MOUTH_PRE / r), gain: -4, bus: 'ui', wet: 0.15, ...Y }); }
     for (let x = t + 0.015; x < t + 0.09; ) {       // the grid points just ahead: the first one the hit can reach with its own lead and no more than HIT to wait
       const c = clockAt(x), st = gstep(c); if (!c || !st) break; const g = gridPt(x, st, c), r = tune(g), lead = g - (t + MOUTH_PRE / r);
       if (lead >= -1e-9 && lead <= HIT + 1e-9) return play(code, { rate: r, at: Math.max(t, g - MOUTH_PRE / r), gain: -4, bus: 'ui', wet: 0.15, ...X });

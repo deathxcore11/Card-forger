@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { buildPark, validatePark, parkOps, parkModels, propOps, modelOf, MARK_KINDS, moveOp, moveMesh } from '../src/sim/parkformat.js';
 import { MAP_SHAPES } from '../src/data/shapes/index.js';
 import { resolveStyle, styleKeys } from '../src/gen/world/parkstyle.js';
-import { loadParkInto, ensureCustom, riderInPark, customPlace, CUSTOM_ID } from '../src/sim/parkload.js';
+import { loadParkInto, ensureCustom, riderInPark, customPlace, CUSTOM_ID, soundProps } from '../src/sim/parkload.js';
 import { PARK_FILES } from '../src/data/parks/index.js';
 import { evalLocal, MODE_SIM, MAT, PART_T, makePlaceFrom, evalLocal as ev } from '../src/gen/world/places.js';
 import { heightAt } from '../src/sim/terrain.js';
@@ -176,4 +176,17 @@ test('moveOp: every op kind moved by du, dv, dy builds the same ground, moved', 
   const P0 = makePlaceFrom(Object.assign({}, B0.spec, { id: '_mv0' }), { asDesigned: true }), P1 = makePlaceFrom(Object.assign({}, B1.spec, { id: '_mv1' }), { asDesigned: true });
   for (let u = -25; u <= 25; u += 1.5) for (let v = -25; v <= 25; v += 1.5) assert.ok(Math.abs(ev(P1, u + 7, v - 5, MODE_SIM).h - ev(P0, u, v, MODE_SIM).h - 2) < 1e-6 || Math.abs(ev(P0, u, v, MODE_SIM).h) < 1e-9 && Math.abs(ev(P1, u + 7, v - 5, MODE_SIM).h) < 1e-9, u + ',' + v);
   assert.equal(P0.rails.length, P1.rails.length); assert.deepEqual(moveMesh({ k: 'hand', a: [0, 1, 0], b: [1, 1, 0], foot: [0, 0] }, 1, 2, 3), { k: 'hand', a: [1, 4, 2], b: [2, 4, 2], foot: [3, 3] });
+});
+
+test('a park\'s sound props (WIRE.md 1 Dec night): prop(x, z, 1, kind) for a sand fall and a wind chime, brazier(x, z, 1) for a brazier post; the next park turns them off', () => {
+  ensureCustom(); const g = mk({ plan: true, test: { id: CUSTOM_ID, husks: 0 } }); run(g, 1, I);
+  const evs = () => { const L = []; g.drainEvents((type, a, b, c, data) => { if (type === 'prop' || type === 'brazier') L.push({ type, a, b, c, data }); }); return L; };
+  const rec = lot({ props: [{ id: 'pp-sand-fall', u: 10, v: 10 }, { id: 'pp-wind-chimes', u: -10, v: 5 }, { id: 'pp-brazier', u: 0, v: 20 }, { id: 'pp-crate', u: 20, v: 20 }] });
+  evs(); assert.ok(loadParkInto(g, rec, { sandbox: true, start: { u: 0, v: -30, face: 90 } }).ok);
+  const on = evs(), P = customPlace(g), S = soundProps(P);
+  assert.deepEqual(on.map(e => [e.type, e.c, e.data]), [['prop', 1, 'sand fall'], ['prop', 1, 'wind chime'], ['brazier', 1, null]]);
+  for (let i = 0; i < 3; i++) { assert.equal(on[i].a, S[i].x); assert.equal(on[i].b, S[i].z); }
+  const [x, z] = [P.x + 10 * P.c - 10 * P.s, P.z + 10 * P.s + 10 * P.c]; assert.ok(Math.abs(on[0].a - x) < 0.01 && Math.abs(on[0].b - z) < 0.01, 'world position from the park frame');
+  assert.ok(loadParkInto(g, lot(), { sandbox: true, start: { u: 0, v: -30, face: 90 } }).ok);
+  const off = evs(); assert.deepEqual(off.map(e => [e.type, e.c, e.data, e.a, e.b]), on.map(e => [e.type, 0, e.data, e.a, e.b]), 'the old park\'s sounds stop; the empty one starts none');
 });
