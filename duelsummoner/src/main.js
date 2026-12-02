@@ -58,7 +58,7 @@ import { OWN as OWN_NS } from './view/ownfx.js';
 const OWN_UNI = OWN_NS.uni;
 import { MONSTERS, FUSIONS, formOf } from './data/cards.js';
 import { buildOf } from './sim/fusion.js';
-import { COURT_NEW_IDS, COURT_GODS, riderModel } from './data/court.js';
+import { RIDER_IDS, COURT_GODS, riderModel } from './data/court.js';
 import { courtArm, startGodFight, godDeck, godToMeet, courtOpenFor } from './sim/court-fight.js';
 import { courtMeta } from './core/court.js';
 import { worn } from './core/wardrobe.js';
@@ -83,7 +83,7 @@ import { renderPause, setTab as pauseTab, bindHolds, matHtml, statRows } from '.
 import { deviceClass } from './ui/device.js';
 import { defaultFor } from './ui/settings-schema.js';
 import { showOffer, offerKey, offerGuard } from './view/offer.js';
-import { loadModel, loadPuffTexture, loadBlocks, blocksOn } from './view/models.js';
+import { loadPuffTexture, loadBlocks, blocksOn } from './view/models.js';
 import { FEEL } from './data/feel.js';
 import { feelPanel } from './view/feelpanel.js';
 import { FusionFx } from './view/fusionfx.js';
@@ -103,7 +103,6 @@ import { Juice } from './view/juice.js';
 import { smashProp } from './view/openDressing.js';
 import { initMenus, summonArt } from './view/menus.js';
 import { runSignal, updateSignal } from './view/signal.js';
-import { bakeDuelist } from './view/portraits.js';
 import { initThumbs, thumbInto } from './view/thumbs.js';
 import { BASICS } from './data/roster.js';
 const SUM_COL = { fire: '#ff8a4c', lightning: '#ffe14a', ice: '#7fd8ff', light: '#fff2b8', dark: '#8f9bff', earth: '#d9b06a', poison: '#9be35a', wind: '#9ff0d0' };
@@ -118,7 +117,6 @@ import { updateSee, SEE } from './view/seethrough.js';
 import { tone } from './view/reveal.js';
 import { PadEdges, firstPad, move as padMove, press as padPressEl, adjust as padAdjust, back as padBack, hasBack as padHasBack, topRoot as padTopRoot, clearRing, ringEl } from './core/padnav.js';
 import { decideBack } from './core/backguard.js';
-import { loadRig } from './view/rig.js';
 import { BRACKET_NAMES } from './sim/ledger.js';
 import { loadCreature } from './view/creature.js';
 import { Ambient } from './view/ambient.js';
@@ -179,18 +177,12 @@ function drawFrame() { tbTick(); { const iF = actors.impactFrame; blitMat.unifor
   camera.updateMatrixWorld(); blitMat.uniforms.uInvVP.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).invert(); renderer.setRenderTarget(lowRT); renderer.render(scene, camera); if (tb.on || window.__maskAlways) { const ca = renderer.getClearAlpha(), cc = renderer.getClearColor(new T.Color()).getHex(), lm = camera.layers.mask; renderer.setClearColor(0x000000, 1); const bg = scene.background, fg = scene.fog; scene.background = null; scene.fog = null; camera.layers.set(3); scene.overrideMaterial = maskMat; renderer.setRenderTarget(maskRT); renderer.clear(); renderer.render(scene, camera); scene.overrideMaterial = null; scene.background = bg; scene.fog = fg; camera.layers.mask = lm; renderer.setClearColor(cc, ca); renderer.setRenderTarget(lowRT); } const gl = composite.run(lowRT.texture, lowRT.width, lowRT.height); blitMat.uniforms.tGlow.value = gl || blackTex; blitMat.uniforms.uGlow.value = gl ? 1 : 0; renderer.setRenderTarget(null); renderer.render(blitScene, blitCam); }
 window.addEventListener('resize', resize); resize();
 
-// the owner's models are optional local assets; the placeholders stay if they are missing
-const assets = {
-  wyvern: await loadModel('assets/models/ember-wyvern.ewv.b64'), hatchling: await loadModel('assets/models/cinder-hatchling.ewv.b64'),
-  tyrant: await loadModel('assets/models/twinflare-tyrant.ewv.b64'), apprentice: await loadModel('assets/models/rune-apprentice.ewv.b64')
-};
-assets.kael = await loadRig('assets/models/duelist-kael-anim.glb', undefined, [{ url: 'assets/models/duelist-kael-anim-2.glb', seconds: { land_heavy: 0.9 } }]);         // the skinned, animated duelist; the robe stand-in is used when it is missing
-assets.wyvernPrep = await loadCreature('assets/models/mon-ember-wyvern-f1-rig.glb');       // the rigged Ember Wyvern, form 1
+// optional local assets (the summons, enemies and duelists are the baked models below)
+const assets = {};
 assets.butterflyPrep = await loadCreature('assets/models/life-butterfly-rig.glb');         // ambient life: the rigged butterfly
-assets.mira = await loadRig('assets/models/duelist-mira-anim.glb', { retime: { land_light: 0.5, land_heavy: 0.9 } });
 await loadMapModels(Object.values(POWERUPS).map(P => P.model).filter(Boolean));       // the pickups' own looks (pk-*), before the actors build their meshes
-await loadBlocks([...KIND_LIST.filter(K => K.model).map(K => K.model), 'b-ds-arbiter', 'b-ds-jackals', 'b-ds-weaver', 'b-ds-jailer', 'b-ds-executioner', 'b-ds-coffins', 'b-ds-masks', 'b-ds-mirror', 'b-ds-heir', 'b-ds-unsealed', 'b-ds-sleeping-ace', 'b-ds-starless-dealer', 'b-ds-first-summon', 'kael', 'kaelRide', 'mira', 'vesh', 'oren', 'card', 'husk', 'runner', 'seer', 'ram', 'bloat', 'scarab', 'hunter', 'toll', 'warden', 'wyv1', 'wyv2', 'wyv3', 'hat1', 'hat2', 'hat3', 'familiar', 'tyrant', 'newt', 'strix', 'king', 'jackalT', 'jackalC', 'heart', 'power', 'sealstone', 'chestCard', 'chestSealed', 'chestTrophy', 'gem', 'coin', 'cactus', 'tree', 'stonecard', 'beam', 'urn', 'broker', 'shrine', 'spire']);       // the block look, only with ?blocks=1 (files kept out of the repo)
-{ const L = COURT_NEW_IDS.map(d => riderModel(d)).filter(Boolean); await loadMapModels(L); COURT_NEW_IDS.forEach(d => { const m = riderModel(d); if (m && BLOCKS_M[m]) BLOCKS_M[d] = BLOCKS_M[m]; }); }       // Wend, Senna and the five gods ride their baked looks (BLOCKS[<id>], what the block ride reads); one that did not load keeps the old look, so it never shows a stand-in
+await loadBlocks([...KIND_LIST.filter(K => K.model).map(K => K.model), 'b-ds-arbiter', 'b-ds-jackals', 'b-ds-weaver', 'b-ds-jailer', 'b-ds-executioner', 'b-ds-coffins', 'b-ds-masks', 'b-ds-mirror', 'b-ds-heir', 'b-ds-unsealed', 'b-ds-sleeping-ace', 'b-ds-starless-dealer', 'b-ds-first-summon', 'card', 'husk', 'runner', 'seer', 'ram', 'bloat', 'scarab', 'hunter', 'toll', 'warden', 'wyv1', 'wyv2', 'wyv3', 'hat1', 'hat2', 'hat3', 'familiar', 'tyrant', 'newt', 'strix', 'king', 'jackalT', 'jackalC', 'heart', 'power', 'sealstone', 'chestCard', 'chestSealed', 'chestTrophy', 'gem', 'coin', 'cactus', 'tree', 'stonecard', 'beam', 'urn', 'broker', 'shrine', 'spire']);       // the block look, only with ?blocks=1 (files kept out of the repo)
+{ const L = RIDER_IDS.map(d => riderModel(d)).filter(Boolean); await loadMapModels(L); const miss = L.filter(m => !BLOCKS_M[m]); if (miss.length) console.warn('duelist model missing (a plain stand-in is drawn):', miss.join(', ')); }       // every duelist rides, stands and is shown in its d2- look (src/data/court.js riderModel); the view reads BLOCKS[riderModel(id)], never an older look
 await loadFusionBodies();       // the lab's fused-body engine in the block runtime (a Fusion is drawn as one fused body of its parents); without it, the old models
 let bodyT = 0; const bodyAsked = new Set();
 // the map this page was started on: ?map=<theme> in the address, else #<theme> (the map pick screen restarts the page on another map this way), else the desert
@@ -375,7 +367,7 @@ function beginNow(mode, sel) {
   sel = sel || {};
   { const M = MAPS_ALL.find(m => m.id === (sel.map || 'ruins')), want = (M && M.theme) || 'desert'; if (sel.map && want !== BOOT_THEME && !sel.resumed) { try { window.name = 'ds-start:' + JSON.stringify({ mode: typeof mode === 'string' ? mode : 'run', sel: Object.assign({}, sel, { resumed: true }) }); } catch (e) { /* no window name */ } writeSave(host, save); const s = pageSearch().replace(/[?&](map|theme|gym)=[^&]*/g, '').replace(/^&/, '?'); try { history.replaceState(GUARD, '', location.pathname + s + '#' + want); } catch (e) { location.hash = want; } loadingScreen.classList.add('on'); location.reload(); return; } }       // another map's world (its structures, enemies and ground) is loaded when the page starts, so picking it restarts the page on that map and the run begins as soon as it is up
   if (sel.duelist) pickDuelist(sel.duelist);
-  { const W = worn(save.meta, duelist), look = W.suit > 0 ? 'd2-' + duelist + '-' + W.suit : null; window.__dsBoardId = duelist + '-' + (W.board + 1); window.__dsLook = look; if (look) loadMapModels([look]); }       // the Wardrobe: the skin and the board this character wears
+  { const W = worn(save.meta, duelist), look = W.suit > 0 ? riderModel(duelist, W.suit) : null; window.__dsBoardId = duelist + '-' + (W.board + 1); window.__dsLook = look; if (look) loadMapModels([look]); }       // the Wardrobe: the skin and the board this character wears
   game.opts.terrain = RUN_OPEN ? 'open' : undefined; game.opts.arch = RUN_ARCH;       // a run builds its own map; only the menu backdrop is always the open desert
   game.opts.mode = typeof mode === 'string' ? mode : 'run'; game.opts.world = 'regions'; game.opts.autoLoot = true; game.opts.itemArt = true; game.opts.difficulty = sel.difficulty || save.settings.difficulty; game.opts.oaths = sel.oaths || []; game.opts.map = sel.map || 'ruins';
   game.opts.rideAssist = inputMode() === 'touch' && window.__dsRideHelpers !== false; game.opts.autoGrind = !(inputMode() === 'touch' && window.__dsRideHelpers === false);       // Riding helpers (touch): landing assist and auto-grind, each off with the setting
@@ -474,8 +466,7 @@ function menuLandmark() {       // what the menu camera looks toward: the neares
   return (_lm = best || (m.gate ? { x: m.gate.x, z: m.gate.z } : null)); }
 let freshSeals = [];
 initThumbs(renderer);
-const portraits = {}; for (const id of Object.keys(actors.rigs)) { const b = bakeDuelist(renderer, actors.rigs[id]); if (b) portraits[id] = b; }       // real-model pictures for the duelist screen, taken once
-const menus = initMenus({ kitMain: () => (kit ? kit.showTitle() : false), save, portraits, freshSeals: () => freshSeals, persist: () => writeSave(host, save), begin, bindSettings: () => { bindSettings(); },
+const menus = initMenus({ kitMain: () => (kit ? kit.showTitle() : false), save, freshSeals: () => freshSeals, persist: () => writeSave(host, save), begin, bindSettings: () => { bindSettings(); },
   showDeckBox: () => { document.body.dataset.menu = 'shop'; showDeckBox(save, () => writeSave(host, save), () => menus.showMain()); } });
 $('restartBtn').addEventListener('click', () => begin(game.opts.mode, { duelist, difficulty: game.opts.difficulty, oaths: game.opts.oaths, map: game.opts.map }));
 $('menuBtn').addEventListener('click', () => { setMode('start'); menus.showMain(); });
@@ -658,7 +649,7 @@ const SD = createDirector({ play, now: () => (audio.ctx ? audio.ctx.currentTime 
   cryOf: id => { const D = MONSTERS[id] || FUSIONS[id]; if (!D) return null; let B = null; try { B = buildOf(id); } catch (e) { /* not a build */ } const m = game && game.field && (game.field.monsters || []).find(q => q && q.id === id);
     return { name: D.name, job: JOBOF[B && B.chain[0] ? B.chain[0].d : 'bite'] || 'melee', els: (B && B.els) || D.elements || [], tier: m ? formOf(id, m.level) + 1 : 1, rank: (B && B.rank) || 0, god: !!(D.god || D.tier === 'god'), secret: !!D.secret }; },
   hp: () => (game && game.p && game.p.maxHp ? game.p.hp / game.p.maxHp : 1), drive: () => (runSignal.mods || 0) / 4, loop: loopStart, preload, has: code => audio.takes.has(code) });
-kit = mountKit({ offerOpen: () => MODE === 'offer' && !!game.offer, offerAct: (name, i) => menu(name === 'take' ? takeCode(i) : name === 'banish' ? MENU_BANISH + 1 + i : name === 'redraw' ? MENU_REDRAW : name === 'pass' ? MENU_PASS : MENU_LEAVE), save, portraits, sel: () => menus.sel, persist: () => writeSave(host, save), begin, applySettings: () => { bindSettings(); },
+kit = mountKit({ offerOpen: () => MODE === 'offer' && !!game.offer, offerAct: (name, i) => menu(name === 'take' ? takeCode(i) : name === 'banish' ? MENU_BANISH + 1 + i : name === 'redraw' ? MENU_REDRAW : name === 'pass' ? MENU_PASS : MENU_LEAVE), save, sel: () => menus.sel, persist: () => writeSave(host, save), begin, applySettings: () => { bindSettings(); },
   audio: () => audio, musicClock, sfx: (name, arg, step) => SD.ui(name, arg, step),
   touch: e => { if (touch) touch.event(e); }, pause: () => { if (MODE === 'play') setMode('pause'); },
   resume: () => $('resumeBtn').click(), endRun: () => { game.endRun(); results(); }, toMenu: () => { setMode('start'); menus.showMain(); },
@@ -700,7 +691,6 @@ function onEvent(type, a, b, c, data) {
   rideFx.event(type, a, b, c, data, game.p);
   if (type === 'fire') fusionFx.onFire(game, a, b, c, data); else if (type === 'reaction') fusionFx.onReaction(game, a, b, data); else if (type === 'fxrider') fusionFx.onRider(game, a, b, c, data); else if (type === 'fxtotem') fusionFx.onTotem(game, a, b, c, data);
   if (type === 'hurt' && !c) actors.riderShot(b ? 'hit_heavy' : 'hit_light');       // the rider's flinch, once, on the hit itself
-  if (actors.rig) { if (type === 'hurt' && !c) actors.rig.overlay('hurt'); else if (type === 'levelup') actors.rig.once('level_up'); else if (type === 'fusionchest') actors.rig.once('fusion'); }      // one-shot poses, played only if the clip exists
   if (type === 'bosscard') { const el = $('bosscard'); if (kit && kit.bossCard()) { /* the kit's boss bar slams the name */ } else if (el) { el.textContent = data; el.classList.add('on'); document.body.classList.add('cardon'); clearTimeout(el._t); el._t = setTimeout(() => { el.classList.remove('on'); document.body.classList.remove('cardon'); }, 2500); } }       // the stage boss's name, in the top third, 2.5 s
   else if (type === 'bannerdrop') dropBanner(data);
   else if (type === 'banked') { rideBanked(data); schoolDid('banked'); }
@@ -941,7 +931,7 @@ function landmarkTags() {
   for (const c of game.chests) if (!c.open) add(c, c.kind === 'reactor' ? 'Fusion Reactor' : 'Sealed Chest: free item', 'free', 1.9);
   return out;
 }
-let bannerUp = false, tagPulse = 0, hiddenT = 0; const mkV = new T.Vector3(); let mkUntil = 0;
+let bannerUp = false, tagPulse = 0; const mkV = new T.Vector3(); let mkUntil = 0;
 // a tag whose anchor cannot be seen from the camera (a wall, a pylon, a trunk or a boulder on the line) is not drawn
 function tagBlocked(t) {
   const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z, N = 14, list = game.colliders ? game.colliders.list : null;
@@ -1061,10 +1051,6 @@ function frame(now) {
   window.__dsBeat = boardBeat(); window.__dsCalm = !!save.settings.reduceMotion;
   { const mc = musicClock(); if (mc && audio.ctx && mc.bpm) { window.__dsBeat = (mc.bar || 0) * 4 + (audio.ctx.currentTime - mc.startTime) * mc.bpm / 60; window.__dsBpm = mc.bpm; } else { window.__dsBeat = undefined; window.__dsBpm = 0; } }       // the band's beat, a smooth count, for everything that moves on it (the rider's pose, the board)
   { const back = mouthRiderOn(); actors.update(game, alpha, camera.position, head, dtReal); if (back) back(); }
-  if (actors.rig && actors.rig.marker) {      // the duelist marker (Auto): a white chevron over the head once the head has been out of sight for 0.5 s; it bobs
-    const R = actors.rig; hiddenT = tagBlocked(head) ? hiddenT + (dtReal || 0.016) : 0; const on = hiddenT > 0.5 || (window.__ds && window.__ds.markerAlways === true);
-    R.marker.visible = on && MODE === 'play'; if (on) R.marker.position.y = 2.55 + Math.sin(performance.now() / 180) * 0.08;
-  }
   ringMarks();
   { const S = updateSignal(game, Math.min(0.1, dtReal || 0.016), MODE === 'play', MODE === 'offer' || MODE === 'pause'), st = document.documentElement.style; st.setProperty('--speed', S.speed.toFixed(2)); st.setProperty('--mods', String(S.mods)); }       // the shared signal: the music, the enemies and the screen all read these two
   { const rm = save.settings.reduceMotion, A = MODE === 'play' && game.p && audio.ok && audio.ctx ? musicAccents() : null; actors.tune = A && !rm ? A.tune : 0; }       // the summons shed a few sparks on the tune's notes (the sky's lift on the music's hits, tied to the crowd's heat, is gone: owner, 2 Dec)
@@ -1114,22 +1100,6 @@ function measureObject(root, inst) {
   const med = a => { a.sort((p, q) => p - q); return a.length ? a[a.length >> 1] : 0; }, q = (a, p) => { a.sort((u, v) => u - v); return a.length ? a[Math.floor((a.length - 1) * p)] : 0; };
   return { n, bodyL: +med(body).toFixed(1), darkestL: +q(body, 0.05).toFixed(1), lightestL: +q(body, 0.95).toFixed(1), floorL: +med(floor).toFixed(1), delta: +(med(body) - med(floor)).toFixed(1) };
 }
-function duelistPixels() {
-  const rig = actors.rig; if (!rig) return null;
-  const size = renderer.internalSize, w = size.x, h = size.y, rt = pxRT(w, h), buf = pxRT.buf;
-  const idMat = new T.MeshBasicMaterial({ color: 0xff00ff, fog: false }); idMat.skinning = true; idMat.stencilWrite = true; idMat.stencilFunc = T.AlwaysStencilFunc; idMat.stencilRef = 1; idMat.stencilZPass = T.ReplaceStencilOp;
-  const saved = [], extras = []; rig.group.traverse(o => { if (o.userData.extra) extras.push([o, o.visible]); else if (o.isMesh) { saved.push([o, o.material]); o.material = idMat; } });
-  const setExtras = on => { for (const [o] of extras) o.visible = on && o.userData.extra === 'sil'; };
-  const count = (kind) => { renderer.setRenderTarget(rt); renderer.render(scene, camera); renderer.readRenderTargetPixels(rt, 0, 0, w, h, buf); renderer.setRenderTarget(null); let n = 0; for (let i = 0; i < buf.length; i += 4) { if (kind === 'sil') { if (buf[i] < 60 && buf[i + 1] > 200 && buf[i + 2] > 200) n++; } else if (buf[i] > 200 && buf[i + 1] < 60 && buf[i + 2] > 200) n++; } return n; };
-  setExtras(false);
-  const visible = count();
-  const silMat = rig.see.sil, silCol = silMat.color.getHex(); setExtras(true); silMat.color.setHex(0x00ffff); const silhouette = count('sil'); silMat.color.setHex(silCol); setExtras(false);
-  const keep = new Set(); for (let o = rig.group; o; o = o.parent) keep.add(o);
-  const hid = []; scene.children.forEach(c => { if (!keep.has(c) && c.visible) { hid.push(c); c.visible = false; } }); if (rig.group.parent && rig.group.parent !== scene) rig.group.parent.children.forEach(c => { if (!keep.has(c) && c.visible) { hid.push(c); c.visible = false; } });
-  const alone = count();
-  for (const c of hid) c.visible = true; for (const [o, m] of saved) o.material = m; for (const [o, v] of extras) o.visible = v; idMat.dispose();
-  return { alone, visible, silhouette };
-}
 feelPanel();       // the feel sliders (?debug) and the gym control card (?gym=1)
 const DS_HOOKS = {
   toggleMap: v => toggleMap(v),       // the Thor bottom screen opens the full map from its small map
@@ -1137,11 +1107,11 @@ const DS_HOOKS = {
   pipes: (r = 2000) => { const m = game.map, sp = m.world && m.world.spawn; if (!sp || !m.big) return []; const out = []; for (let qz = Math.floor((sp.z - r) / 256); qz <= Math.floor((sp.z + r) / 256); qz++) for (let qx = Math.floor((sp.x - r) / 256); qx <= Math.floor((sp.x + r) / 256); qx++) for (const q of m.dressCell(qx, qz).pipes || []) out.push({ x: q[0], z: q[2], radius: q[5], dist: Math.round(Math.hypot(q[0] - sp.x, q[2] - sp.z)) }); return out.sort((a, b) => a.dist - b.dist); },
   drops: () => { const m = game.map, W = m.world; return W && W.drops ? W.drops.map(d => ({ x: Math.round(d.x), z: Math.round(d.z), faceX: +d.c.toFixed(2), faceZ: +d.s.toFixed(2), shelf: +d.H.toFixed(1) })) : []; },
   blitU: blitMat.uniforms, maskRead: () => { const w = maskRT.width, h = maskRT.height, b = new Uint8Array(w * h * 4); renderer.readRenderTargetPixels(maskRT, 0, 0, w, h, b); return { w, h, b: Array.from(b.filter((_, i) => i % 4 === 0)) }; }, tablebreak: hold => { tb.hold = !!hold; tb.fired = true; blitMat.uniforms.uTBang.value.set(0.5, 2.1, 3.9); tb.on = true; tb.t0 = performance.now(); }, composite, get grass() { return grassMesh; }, chaseZoom: () => chase.zoom, chaseCap: () => chase.zoomCap,
-  duelistPixels, see: SEE, tagBlocked, menus, scene,       // (scene: a test hook for the block look checks)
+  see: SEE, tagBlocked, menus, scene,       // (scene: a test hook for the block look checks)
   bars,
   summonPos: () => { const g = actors.monsters.values().next().value; return g ? { x: g.position.x, y: g.position.y, z: g.position.z } : null; },
-  measure: kind => { const A = actors; if (kind === 'duelist') return measureObject(A.rig.group); if (kind === 'summon') { const g = A.monsters.values().next().value; return g ? measureObject(g) : { n: 0 }; } if (String(kind).startsWith('enemy')) return measureObject(null, A.kinds[+String(kind).slice(6) || 0].body); return { n: 0 }; },
-  renderer, get water() { return waterMesh; }, blitNow: drawFrame, paletteStrength: v => { blitMat.uniforms.strength.value = v; }, rigSil: () => actors.rig.see.sil, rigExtras: () => actors.rig.see.extras, rigMeshCount: () => { let n = 0, x = 0; if (actors.rig) actors.rig.group.traverse(o => { if (o.isMesh) { if (o.userData.extra) x++; else n++; } }); return { bodies: n, extras: x }; },
+  measure: kind => { const A = actors; if (kind === 'duelist') return measureObject(A._bRide && A._bRide.root); if (kind === 'summon') { const g = A.monsters.values().next().value; return g ? measureObject(g) : { n: 0 }; } if (String(kind).startsWith('enemy')) return measureObject(null, A.kinds[+String(kind).slice(6) || 0].body); return { n: 0 }; },
+  renderer, get water() { return waterMesh; }, blitNow: drawFrame, paletteStrength: v => { blitMat.uniforms.strength.value = v; },
   kit: () => kit,       // the UI kit's bridge (test hook)
   courtNow: god => { game.opts.court = god; loadMapModels(godDeck(god)); skyArm(game, game.p.x, game.p.z); return enterSky(game); },       // test hook: meet a god in the sky arena here and now
   skyNow: () => { skyArm(game, game.p.x, game.p.z); return enterSky(game); },       // test hook: up to the sky arena from here
@@ -1159,7 +1129,7 @@ const DS_HOOKS = {
   perfRead: () => ({ frames: perf.frames, ms: performance.now() - perf.t0, worstFrameMs: perf.worst }),
   renderRead: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles })       // test hook: draw calls and triangles of the last frame (all passes)
 };
-bootBench({ chimera: chimeraState, game, host, save, begin, menus, maps: MAPS_ALL, input, chase, camera, arenaView: (on, o) => { const go = () => { arenaV.set(on, o); if (on) { arenaFog = arenaFog || { near: scene.fog.near, far: scene.fog.far }; } else if (arenaFog) { scene.fog.near = arenaFog.near; scene.fog.far = arenaFog.far; arenaFog = null; } }; if (arenaV) go(); else if (on) import('./view/arenaview.js').then(M => { arenaV = arenaV || new M.ArenaView(scene); go(); }); }, mode: () => MODE, resume: () => { if (MODE === 'pause') $('resumeBtn').click(); }, propLooks: async ids => { const want = ids.filter(id => !BLOCKS_M[id]); await Promise.all([want.length ? loadMapModels(want) : null, loadLooks()]); for (const id of ids) if (!placeKitIds_.includes(id)) placeKitIds_.push(id); setPlaceKit(placeKitIds_.filter(k => BLOCKS_M[k]).map(k => ({ id: k, geo: blockMergedM(BLOCKS_M[k]) }))); return ids.filter(id => !!BLOCKS_M[id]); }, kit: () => kit, trick: TRICKTEST, writeSave, simMeta, fresh: freshSave, boardsOf, riderOk: id => !!(BLOCKS_M[id] || actors.rigs[id]), afterSave: () => { applySettings(); if (kit && MODE === 'start') kit.showTitle(); } });       // the straight drop and window.__dsBench (dev only)
+bootBench({ chimera: chimeraState, game, host, save, begin, menus, maps: MAPS_ALL, input, chase, camera, arenaView: (on, o) => { const go = () => { arenaV.set(on, o); if (on) { arenaFog = arenaFog || { near: scene.fog.near, far: scene.fog.far }; } else if (arenaFog) { scene.fog.near = arenaFog.near; scene.fog.far = arenaFog.far; arenaFog = null; } }; if (arenaV) go(); else if (on) import('./view/arenaview.js').then(M => { arenaV = arenaV || new M.ArenaView(scene); go(); }); }, mode: () => MODE, resume: () => { if (MODE === 'pause') $('resumeBtn').click(); }, propLooks: async ids => { const want = ids.filter(id => !BLOCKS_M[id]); await Promise.all([want.length ? loadMapModels(want) : null, loadLooks()]); for (const id of ids) if (!placeKitIds_.includes(id)) placeKitIds_.push(id); setPlaceKit(placeKitIds_.filter(k => BLOCKS_M[k]).map(k => ({ id: k, geo: blockMergedM(BLOCKS_M[k]) }))); return ids.filter(id => !!BLOCKS_M[id]); }, kit: () => kit, trick: TRICKTEST, writeSave, simMeta, fresh: freshSave, boardsOf, riderOk: id => !!BLOCKS_M[riderModel(id)], afterSave: () => { applySettings(); if (kit && MODE === 'start') kit.showTitle(); } });       // the straight drop and window.__dsBench (dev only)
 exposeDev('__ds', DS_HOOKS);       // the test hooks: never on the page in a player build (src/core/devgate.js)
 window.DSPanelLink = { game, toggleMap: v => toggleMap(v) };       // what the second screen's panel reads (src/view/thorpanel.js): the running game and the map toggle, nothing else
 if (/[?&]fxlab\b/.test(DQ)) import('./view/fxlab.js').then(m => m.startLab(DS_HOOKS));

@@ -41,7 +41,6 @@ export function mountKit(env) {
   const art = id => {
     id = String(id || ''); if (cache.has(id)) return cache.get(id) || BLANK;
     let url = null;
-    if (id.startsWith('d2-')) { const p = env.portraits && env.portraits[id.slice(3)]; url = p && p.tile || null; }       // the two skinned rigs have their own head-and-shoulders tile
     if (id.startsWith('board:')) {       // a board: the boards engine's own board, drawn once (src/view/thumbs.js boardThumbInto)
       const probe = { hidden: true, set src(u) { cache.set(id, u); if (ui) for (const im of ui.el.querySelectorAll('img[data-art="' + id + '"]')) im.src = u; } };
       try { boardThumbInto(probe, id.slice(6)); } catch (e) { /* no such board */ }

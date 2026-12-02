@@ -5,12 +5,7 @@ import { fileURLToPath } from 'node:url';
 const outDir = fileURLToPath(new URL('../design/clips/', import.meta.url)); mkdirSync(outDir, { recursive: true });
 const b = await launch({ out: process.argv[2], query: '?debug&scenery=0' });
 const res = JSON.parse(await b.evalIn(`(async()=>{
-  const R = await import('/src/view/rig.js'), C = await import('/src/view/creature.js'), P = await import('/src/view/procclips.js'), D = await import('/src/view/clipdata.js'), out = {};
-  const humanoids = { kael: 'assets/models/duelist-kael-anim.glb', mira: 'assets/models/duelist-mira-anim.glb' };
-  for (const [id, url] of Object.entries(humanoids)) {
-    const built = await R.buildRig(await (await fetch(url)).arrayBuffer()), map = P.boneMap(built.root), ax = P.makeAxes(built.root, map), clips = P.buildProcClips(built);
-    out[id] = { rig: id, kind: 'humanoid', note: 'bone rotations in the parent bone frame; positions in model units; clip names match design/kael-motion-prompts.md', axes: { F: ax.F.toArray(), U: ax.U.toArray(), R: ax.R.toArray() }, boneMap: Object.fromEntries(Object.entries(map).map(([k, o]) => [k, o.name])), clips: [...clips.values()].map(D.clipToData) };
-  }
+  const R = await import('/src/view/rig.js'), C = await import('/src/view/creature.js'), D = await import('/src/view/clipdata.js'), out = {};
   const creatures = { 'ember-wyvern-f1': 'assets/models/mon-ember-wyvern-f1-rig.glb', 'life-butterfly': 'assets/models/life-butterfly-rig.glb' };
   for (const [id, url] of Object.entries(creatures)) {
     const prep = await C.loadCreature(url), rig = C.makeCreature(prep, 1), p = rig.parts, names = a => (Array.isArray(a) ? a.map(o => o.name) : a ? a.name : null);

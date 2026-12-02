@@ -11,8 +11,7 @@ import { PLAYER } from '../src/core/build.js';
 
 const SRC = fileURLToPath(new URL('../src/', import.meta.url));
 const files = d => readdirSync(d).flatMap(n => { const p = join(d, n); return statSync(p).isDirectory() ? (n === 'vendor' ? [] : files(p)) : /\.m?js$/.test(n) ? [p] : []; });
-// one line of one file still reads its own word (a model turn for looking at a rig); it is a file under other work and moves to the gate next
-const ALLOW = [{ file: 'view/actors.js', re: /rigyaw=\(\[-\\d\.\]\+\)\/\.exec\(location\.search\)/ }];
+const ALLOW = [];       // no file but the gate reads the address (the old rig's own address word went with the rig)
 
 test('only the dev gate reads the address or puts a test hook on the page', () => {
   const bad = [];

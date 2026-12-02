@@ -11,7 +11,6 @@ import { LEGACY_BODY } from '../data/basics.js';
 import { detailLevel } from './grass.js';
 import { MAP } from '../data/map.js';
 import { SCALE, summonSize } from '../data/scale.js';
-import { DuelistRig } from './rig.js';
 import { actorLit, setStains, setSkyTint, setTele } from './engine.js';
 import { Ribbon } from './ribbon.js';
 import { OwnEffects } from './ownfx.js';
@@ -23,8 +22,8 @@ import { statusLit, statusAttr } from './status.js';
 import { creatureGeometry, creatureLit } from './creatures.js';
 import { PICKUP_COLORS } from '../data/pickups.js';
 import { POWERUPS } from '../data/powerups.js';
-import { makeCreature } from './creature.js';
 import { BLOCKS, blockGroup, blockMerged, animateBlocks, blockSwing } from './models.js';
+import { riderModel } from '../data/court.js';
 import { fusedBody } from './chimera.js';
 // a Fusion's fused body (the lab's v7 body rule): one body of its two parents' full forms. A parent that is itself a Fusion is fused first, even when it was
 // never drawn (a Fusion of Fusions made straight from the bench or the Fusion Lab), so a Greater or Super Fusion always gets a body. Cached in BLOCKS['fx_' + id].
@@ -33,7 +32,6 @@ function fusedOf(id, depth = 0) {
   const P = F.from.map(p => { if (FUSIONS[p]) { const q = fusedOf(p, depth + 1); return q && q.rtId; } const k9 = bodyOf(p); return k9 && BLOCKS[k9] ? k9 : null; });
   if (!P[0] || !P[1]) return null; const M = fusedBody(P[0], P[1], 7); if (M) BLOCKS[k] = M; return M;
 }
-import { makeRidePose, applyRidePose } from './ridepose.js';
 import { trickPose } from './trickpose.js';
 import { boardSpec, makeBoard } from './boards.js';
 import { makeRiderRig, poseRider, riderShot, restParts } from './motion.js';
@@ -100,10 +98,9 @@ const flat = geo => { geo.rotateX(-Math.PI / 2); return geo; };
 
 function playerMesh(color) {
   const g = new T.Group();
-  const robe = new T.Mesh(new T.CylinderGeometry(0.35, 0.65, 1.3, 6), lambert(color || 0x3c2a66)); robe.position.y = 0.65;
-  const head = new T.Mesh(new T.BoxGeometry(0.45, 0.45, 0.45), lambert(0xe8c39a)); head.position.y = 1.55;
-  const disk = new T.Mesh(new T.BoxGeometry(0.9, 0.08, 0.35), lambert(0xd8b24a)); disk.position.set(-0.55, 1.0, 0.1);
-  const lean = new T.Group(); lean.add(robe, head, disk); g.add(lean); g.userData.body = robe; g.userData.lean = lean; g.userData.squash = 0;
+  const robe = new T.Mesh(new T.CylinderGeometry(0.35, 0.65, 1.3, 6), lambert(color || 0x8a8a8a)); robe.position.y = 0.65;       // a plain grey stand-in, drawn only while the duelist's d2- model is not loaded
+  const head = new T.Mesh(new T.BoxGeometry(0.45, 0.45, 0.45), lambert(0xa8a8a8)); head.position.y = 1.55;
+  const lean = new T.Group(); lean.add(robe, head); g.add(lean); g.userData.body = robe; g.userData.lean = lean; g.userData.squash = 0;
   return g;
 }
 
@@ -125,17 +122,6 @@ const PLACEHOLDER = {
   'astral-magus': () => { const g = new T.Group(); const b = new T.Mesh(new T.ConeGeometry(0.6, 1.8, 6), lambert(0x4a2a8a)); const o = new T.Mesh(new T.OctahedronGeometry(0.35, 0), basic(0xd8b0ff)); o.position.y = 1.2; g.add(b, o); return g; }
 };
 
-function modelGroup(model, targetSize, axis, glowColor) {
-  const g = new T.Group(), s = targetSize / (axis === 'max' ? Math.max(model.size.x, model.size.y, model.size.z) : model.size[axis]);       // size from the SCALE table, in metres
-  const root = new T.Group(); root.scale.setScalar(s);
-  root.position.set(-(model.min[0] + model.max[0]) / 2 * s, -model.min[1] * s, -(model.min[2] + model.max[2]) / 2 * s);
-  const solid = new T.Mesh(model.solid, lambert(0xffffff, { vertexColors: true, side: T.DoubleSide }));
-  root.add(solid);
-  if (model.glow) { const glow = new T.Mesh(model.glow, basic(glowColor || 0xff7319, { side: T.DoubleSide })); root.add(glow); g.userData.glow = glow; }
-  g.add(root); g.userData.model = model; g.userData.scale = s; g.userData.root = root;
-  return g;
-}
-
 // how much of an own area's true radius its lingering ground mark covers, by screen tier 1..5 (the ramp is measured as claimed screen share, test/browser-share.mjs)
 const STK = [0, 1.0, 0.95, 1.0, 1.0, 1.0], STCAP = [0, 6, 6, 8, 10, 24];       // and the largest true radius a mark follows, so one huge cone cannot paint the screen
 export class Actors {
@@ -144,9 +130,6 @@ export class Actors {
     this.sig = new Signatures(); this.sigRun = []; this._growSeen = new WeakMap(); this._marks = []; this._skyLight = false; this.vt = 0; this.fusionAt = undefined; this.ghosts = []; this._pg = true; this._pvy = 0; this._wasSwarm = new Uint8Array(CFG.enemy.max); this.burnMax = new Float32Array(CFG.enemy.max); this.hitRow = new Int8Array(CFG.enemy.max).fill(-1); this._tierSeen = new WeakMap(); this._stains = []; this._lead = null; this._skyOn = false; this.tier5 = false; this.labStatus = new Uint8Array(CFG.enemy.max); this._fc = new T.Color(); this.flashBright = ['fire', 'ice', 'lightning', 'poison', 'wind', 'earth', 'light', 'dark'].map(n => new T.Color(RAMP[n][1])); this.flashNeutral = new T.Color(0xf3e3c2); this.arcT = new Float32Array(CFG.enemy.max); this.spawnAge = new Float32Array(CFG.enemy.max); this._dustBudget = 0; this._ghostFresh = false;       // labStatus: the lab sets an element status code on a body (1 ice shell, 2 venom, 3 gust, 4 mire, 5 reveal, 6 shred) until the sim wires those elements
     this._white = new T.Color(0x666666); this._black = new T.Color(0x000000);
     this.player = playerMesh(); scene.add(this.player);
-    this.rig = null; this.rigs = {};                                          // the skinned duelists, for each GLB present in assets/models (duelist-<id>-anim.glb)
-    for (const id of ['kael', 'mira']) if (assets && assets[id]) { const r = new DuelistRig(assets[id], { yaw: Number((/[?&]rigyaw=([-\d.]+)/.exec(location.search) || [])[1]) || 0 }); r.group.visible = false; scene.add(r.group); this.rigs[id] = r; }
-    if (Object.keys(this.rigs).length) this.player.visible = false;
     this.d = new T.Object3D(); this.col = new T.Color(); this.white = new T.Color(0xffffff);
     this._plain = new T.Color(1, 1, 1); this._blue = new T.Color(1.06, 1.06, 1.06); this._gold = new T.Color(1.12, 1.12, 1.12);       // a bigger gem is only bigger and a touch lighter: gold and violet are never XP colours
     this.monsters = new Map(); this.specials = new Map(); this.chests = new Map();
@@ -348,7 +331,6 @@ export class Actors {
   _thrownTick(dt) { for (const o of this._thrown || []) { if (!o.on) continue; o.vy -= 26 * dt; o.x += o.vx * dt; o.y += o.vy * dt; o.z += o.vz * dt; o.ax += o.rx * dt; o.az += o.rz * dt; const gy = heightGround(o.x, o.z); if (o.y <= gy && o.vy < 0) { o.on = false; o.m.visible = false; this.fx.burst(o.x, gy + 0.3, o.z, 14, 0xd9b872, 3, 3, 0.3, 0.5, 8); continue; } o.m.position.set(o.x, o.y, o.z); o.m.rotation.set(o.ax, Math.atan2(o.vx, o.vz), o.az); } }
   _blkAnimate(t) { if (!this._blks) return; for (const b of this._blks) { if (!b.g.parent) { this._blks.delete(b); continue; } if (b.g.visible && b.g.parent.visible !== false) animateBlocks(b.id, b.bg, t + b.ph); } }       // every block actor in the scene, from its baked hints
   _monsterMesh(id, form) {
-    const A = this.assets;
     let g;
     const size = summonSize(!!FUSIONS[id], form);                      // metres: form 1 / 2 / 3 = 0.5x / 1x / 2x the duelist, Fusions 2x to 3x
     let modelled = true;
@@ -356,11 +338,7 @@ export class Actors {
     let bk = blkSummon(id, form);
     { const F = FUSIONS[id]; if (F && F.from && !F.elder && !(F.baked && bk)) { const M = fusedOf(id); if (M) bk = 'fx_' + id; } }       // a Fusion: one fused body of its two parents' full forms (the lab's v7 body rule)
     if (bk) { g = this._blk(bk, size, 'max', true); if (id === 'ember-wyvern' || id === 'twinflare-tyrant' || id === 'sigil-familiar') g.userData.fly = true; if (id === 'cinder-hatchling' || id === 'rune-apprentice') g.userData.walk = true; }       // the block look: the summon in its own form
-    else if (id === 'ember-wyvern' && form === 0 && A.wyvernPrep) { const cr = makeCreature(A.wyvernPrep, size); cr.root.rotation.y = Math.PI; g = cr.group; g.userData.crit = cr; modelled = true; }          // rigged and animated: wings beat, tail sways
-    else if (id === 'ember-wyvern' && A.wyvern) { g = modelGroup(A.wyvern, size, 'max'); g.userData.fly = true; }
-    else if (id === 'cinder-hatchling' && A.hatchling) { g = modelGroup(A.hatchling, size, 'max', 0xff7319); g.userData.walk = true; g.userData.puffs = true; }
-    else if (id === 'twinflare-tyrant' && A.tyrant) { g = modelGroup(A.tyrant, size, 'max', 0xff7319); g.userData.fly = true; g.userData.glowPeriod = 1.2; g.userData.breath = true; }
-    else if (id === 'rune-apprentice') { g = A.apprentice ? modelGroup(A.apprentice, size, 'y') : PLACEHOLDER[id](); modelled = !!A.apprentice; g.userData.walk = true; this._attachStaff(g, !!A.apprentice, size); }
+    else if (id === 'rune-apprentice') { g = PLACEHOLDER[id](); modelled = false; g.userData.walk = true; this._attachStaff(g, false, size); }
     else if (!PLACEHOLDER[id]) { const e = new T.Group(); e.userData.pending = true; e.userData.formIdx = form; e.userData.size = size; this.scene.add(e); return e; }       // no body yet (a Fusion whose parents are still loading): wait, never throw
     else { modelled = false; g = PLACEHOLDER[id](); if (id === 'ember-wyvern' || id === 'twinflare-tyrant') g.userData.fly = true; if (id === 'cinder-hatchling') g.userData.walk = true; }
     { const F = FUSIONS[id], dl = detailLevel(); if (F && !F.elder && F.rank && g.userData.blk && dl !== 'low') { const dk = 'rd-' + ((F.elements || [])[0] || 'light') + '-' + (dl === 'medium' ? Math.min(F.rank, 3) : F.rank);       // FUS-09 rank dress, in the element of its first layer: none on low detail, and medium caps an Epic at the Super kit (an Epic kit is about 1,700 quads)
@@ -503,9 +481,12 @@ export class Actors {
     return S;
   }
   // the block look (?blocks=1): Kael riding and the ride card as block models. The card replaces the board's own pieces; the rider follows the board, and the skinned rig is hidden while riding.
+  // the one model a duelist is drawn in, riding and on foot: its d2- base look (src/data/court.js riderModel), or the skin it wears once that skin's file is loaded
+  _riderId(g) { const lk = window.__dsLook, base = riderModel(g.duelist); return lk && base && lk.startsWith(base + '-') && BLOCKS[lk] ? lk : base; }
+  _missingLook(id) { const k = id || '(none)'; if (!this._missLogged) this._missLogged = new Set(); if (this._missLogged.has(k)) return; this._missLogged.add(k); console.warn('duelist model not loaded, a plain stand-in is drawn:', k); }
   _blockRide(g, G, rd) {
-    const lk = window.__dsLook, rid = lk && lk.startsWith('d2-' + g.duelist + '-') && BLOCKS[lk] ? lk : BLOCKS[g.duelist + 'Ride'] ? g.duelist + 'Ride' : g.duelist;       // the skin worn (the Wardrobe), once its model is loaded
-    if (!BLOCKS[rid] || !BLOCKS.card) return;       // a model that is not there (not loaded yet, or missing): nothing to draw, and never an error every frame
+    const rid = this._riderId(g);       // the duelist's d2- look, or the skin it wears (the Wardrobe) once its model is loaded
+    if (!BLOCKS[rid] || !BLOCKS.card) { if (!BLOCKS[rid]) this._missingLook(rid); return; }       // a model that is not there (not loaded yet, or missing): the plain stand-in is drawn, never an older look and never an error every frame
     if (this._bRide && this._bRide.id !== rid) { this.scene.remove(this._bRide.root); this._bRide = null; }
     if (!this._bCard) { this._bCard = blockGroup(BLOCKS.card); const c = this._bCard.root, m = BLOCKS.card; c.scale.setScalar(2.0 / m.size.z); c.position.y = 0.02; for (const ch of G.children) ch.visible = false; G.add(c); }
     if (!this._bRide) { this._bRide = blockGroup(BLOCKS[rid]); this._bRide.id = rid; this.scene.add(this._bRide.root); for (const n of ['card', 'trail']) if (this._bRide.p[n]) this._bRide.p[n].visible = false; }       // the model's own card and trail are never drawn here: the game draws the one board       // the card scaled to the board's 2 m length; the rider is the duelist's ride model, or its on-foot one
@@ -535,12 +516,6 @@ export class Actors {
   }
   // a one-shot on the rider (the hit when hurt): it plays once from its own beat, over the cruise
   riderShot(clip) { const g = this._g, rd = g && g.p && g.p.ride; if (!rd || !this._bRideOn) return false; return riderShot(rd, this._mem || (this._mem = {}), g.duelist, clip, { beat: window.__dsBeat || 0 }); }
-  _rideRig(R, rd, p, dt) {
-    const yaw = rd.heading + rd.spin; R.group.rotation.y = yaw + R.yaw;
-    const want = Math.max(-0.35, Math.min(0.35, ((this._lastH === undefined ? rd.heading : this._lastH) - rd.heading) / Math.max(dt, 0.004) * 0.06)); this._lastH = rd.heading; this._carve = (this._carve || 0) + (want - (this._carve || 0)) * Math.min(1, dt * 8); R.group.rotation.z = this._carve;
-    R.group.rotation.z *= 0.3;       // the lean and the crouch are done bone by bone now (view/ridepose.js): only a little whole-body roll stays
-    R.group.position.y += 0.22 + (this._hover || 0); R.group.rotation.x = rd.loop ? -(rd.loopTh || 0) : rd.manual ? -0.18 : rd.grabbing ? 0.2 : 0;
-  }
   update(g, a, cam, head, dt) {
     this._dt = dt; this._g = g;
     dt = dt || 0.016; this.vt += dt;
@@ -563,22 +538,10 @@ export class Actors {
     { const want = turnLerp(p.pface, p.face, a); if (this._by === undefined || g.t < 0.1) this._by = want; let d = want - this._by; d -= Math.PI * 2 * Math.round(d / (Math.PI * 2)); this._by += Math.max(-1, Math.min(1, d)) * Math.min(1, dt * 14) * (Math.abs(d) > 0.02 ? 1 : 0) + (Math.abs(d) <= 0.02 ? d : 0); this.player.rotation.y = this._by; }       // the body turns to the move direction over about 0.1 s, never a snap
     this.player.userData.body.scale.y = p.sliding ? 0.55 : 1; this.player.rotation.x = p.sliding ? -0.5 : 0;
     this.player.visible = !(g.over && !g.won); this.player.scale.setScalar(g.oaths.small ? 0.5 : 1);                 // Small Oath: half size
-    { const want = this.rigs[g.duelist] || null; if (want !== this.rig) { if (this.rig) this.rig.group.visible = false; this.rig = want; if (want) want.group.visible = true; } }       // the rig of the duelist being played; the others sleep (no mixer work)
-    if (this.rig) {
-      const R = this.rig, ct = g.cardT, thrown = this._ct !== undefined && ct > this._ct + 0.01; this._ct = ct;
-      R.group.position.copy(this.player.position); R.group.rotation.order = 'YXZ'; R.group.rotation.y = this.player.rotation.y + R.yaw; { const yr = this._yr = (this._yr || 0) + (((this._ly === undefined ? this.player.rotation.y : this._ly) - this.player.rotation.y) / Math.max(dt, 0.004) - (this._yr || 0)) * Math.min(1, dt * 10); this._ly = this.player.rotation.y; const dy = Math.max(-2.5, Math.min(2.5, yr)); R.group.rotation.x = (R.sprint || 0) * 0.14; R.group.rotation.z = p.grounded && !p.sliding && !fx.rm_ ? Math.max(-0.2, Math.min(0.2, (dy > 0 ? Math.max(0, dy - 0.5) : Math.min(0, dy + 0.5)) * 0.1)) * Math.min(1, Math.hypot(p.vx || 0, p.vz || 0) / 5) : 0; } R.group.scale.setScalar(g.oaths.small ? 0.5 : 1); this.player.visible = false;
-      { const S = R.see; if (S) { const on = (this._nearN || 0) > 0 && !fx.rm_; if (S.silOn !== on) { S.silOn = on; for (const m of S.extras) m.visible = on && m.userData.extra === 'sil'; } } }       // only the flat dark covered-silhouette ink is ever drawn, and only while an enemy is within 4.5 m; the white and ink outline hulls are never drawn (Kael has no white rim in any screen)
-      const rd = p.ride && p.ride.on ? p.ride : null; R.update(rd ? (this._rp || (this._rp = {})) && Object.assign(this._rp, p, { vx: 0, vz: 0, sliding: false, grounded: true, dashT: 0 }) : p, g, dt, thrown);       // on the card the rig stands (code-made pose below), it does not run
-      if (rd) { this._rideRig(R, rd, p, dt); applyRidePose(R, rd, p, this._rpose || (this._rpose = makeRidePose()), dt, this.vt); }       // the rider posed bone by bone on the card (view/ridepose.js)
-      if (R._landDip > 0) { R._landDip = Math.max(0, R._landDip - dt); const k = Math.sin((0.18 - R._landDip) / 0.18 * Math.PI) * 0.17; R.group.scale.y *= 1 - k; R.group.scale.x *= 1 + k * 0.4; R.group.scale.z *= 1 + k * 0.4; }       // the landing dip: squash down and out over 0.18 s and back
-      if (thrown && g.aimX !== undefined) { const ay = Math.atan2(g.aimX - p.x, g.aimZ - p.z); if (!(this._aimT > 0)) this._aimYs = ay; this._aimY = ay; this._aimT = 0.9; }       // one aim, followed slowly while throws keep coming, faded out over 0.4 s after the last
-      let tw = 0; if (this._aimT > 0) { this._aimT -= dt; let da = this._aimY - this._aimYs; da -= Math.PI * 2 * Math.round(da / (Math.PI * 2)); this._aimYs += da * Math.min(1, dt / 0.3); let d = this._aimYs - this.player.rotation.y; d -= Math.PI * 2 * Math.round(d / (Math.PI * 2)); tw = Math.max(-0.785, Math.min(0.785, d)) * Math.min(1, Math.max(0, this._aimT) / 0.4); }       // torso aim at the throw target, capped at 45 degrees
-      this._tw = (this._tw || 0) + (tw - (this._tw || 0)) * Math.min(1, dt / 0.3); R.twist(this._tw);
-    }
-    this._board(g, p, px, py, pz, dt); if (this.rig) this.rig.group.visible = !this._bRideOn; if (this._bRideOn) this.player.visible = false;
-    { const id = g.duelist, M = BLOCKS[id], on = !!M && !this._bRideOn && !(g.over && !g.won); if (M && !this._bFoot) { this._bFoot = {}; } let F = this._bFoot && this._bFoot[id]; if (M && !F) { F = this._bFoot[id] = this._blk(id, 1.8, 'y', false); this.scene.add(F); }
+    this._board(g, p, px, py, pz, dt); if (this._bRideOn) this.player.visible = false;
+    { const id = this._riderId(g), M = BLOCKS[id], on = !!M && !this._bRideOn && !(g.over && !g.won); if (M && !this._bFoot) { this._bFoot = {}; } let F = this._bFoot && this._bFoot[id]; if (M && !F) { F = this._bFoot[id] = this._blk(id, 1.8, 'y', false); this.scene.add(F); }
       if (this._bFoot) for (const k in this._bFoot) this._bFoot[k].visible = on && k === id;
-      if (on) { F.position.copy(this.player.position); F.rotation.y = this.player.rotation.y; F.scale.setScalar(g.oaths.small ? 0.5 : 1); if (this.rig) this.rig.group.visible = false; this.player.visible = false; } }       // the block look on foot this._lit(g, dt); this._rollers(g); this._arenaSeals(g);
+      if (on) { F.position.copy(this.player.position); F.rotation.y = this.player.rotation.y; F.scale.setScalar(g.oaths.small ? 0.5 : 1); this.player.visible = false; } }       // the block look on foot this._lit(g, dt); this._rollers(g); this._arenaSeals(g);
     {   // lean into movement, landing squash, dash trail, slide dust
       const ud = this.player.userData, lean = ud.lean, sp = Math.sqrt((p.vx || 0) * (p.vx || 0) + (p.vz || 0) * (p.vz || 0));
       const want = p.sliding || fx.rm_ ? 0 : Math.min(0.28, sp * 0.03);
@@ -738,7 +701,6 @@ export class Actors {
     this.bolts.count = nh; this.bolts.instanceMatrix.needsUpdate = true; if (nh) this.bolts.instanceColor.needsUpdate = true; this.lobGlow.count = ngl; this.fireGlow.count = ngf; this.lobGlow.instanceMatrix.needsUpdate = this.fireGlow.instanceMatrix.needsUpdate = true;
     { const S = this.shadow, dd = this.d; let ns = 0;       // contact shadows follow the ground under everything that walks
       const put = (x, z, r, y) => { if (ns >= S.instanceMatrix.count) return; const gy = heightGround(x, z), up = y === undefined ? 0 : Math.max(0, y - gy); dd.position.set(x, gy + 0.07, z); dd.rotation.set(0, 0, 0); dd.scale.setScalar(r * Math.max(0.16, 1 / (1 + up * up * 0.35))); dd.updateMatrix(); S.setMatrixAt(ns++, dd.matrix); };      // a shadow under everything, smaller (so lighter) the higher it is
-      if (this.rig && !(g.over && !g.won) && !this.hideRider) put(px, pz, 0.95);       // (hideRider: the bench arena, src/view/arenaview.js)
       for (const m of g.field.monsters) if (m) { const me = this.monsters.get(m); if (me && me.visible && !me.userData.crit) put(me.position.x, me.position.z, 0.85 * (me.userData.size || 1), me.position.y - 0.3); }       // every summon hovers beside the card (2.8 m up): its shadow shrinks to a small soft spot instead of a dark hole on the sand
       const e = g.en, cp = cam; for (let i = 0; i < e.max; i++) if (e.alive[i]) { const dx = e.x[i] - cp.x, dz = e.z[i] - cp.z; if (dx * dx + dz * dz < 3600) put(e.x[i], e.z[i], 0.75 + KIND_LIST[e.kind[i]].radius * 1.2, e.y[i]); }
       S.count = ns; S.instanceMatrix.needsUpdate = true; }

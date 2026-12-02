@@ -4,11 +4,11 @@
 import { MONSTERS, DUELISTS } from './cards.js';
 import { ANSWERS } from './answers.js';
 import { COURT_GODS, COURT_STARTERS, COURT_SKINS, COURT_SUMMONS, SECRET_SUMMONS } from './court.gen.js';
+import { CAST } from './duelists.gen.js';
 export { COURT_GODS, COURT_STARTERS, COURT_SKINS, COURT_SUMMONS, SECRET_SUMMONS };
 
 export const GOD_NAMES = { doorwright: 'The Doorwright', lookingsky: 'The Looking Sky', tallyman: 'The Tallyman', choir: 'The Choir Below', kinginyellow: 'The King in Yellow' };
 export const GOD_PRICE = 15000;       // gold, to play a beaten god (ECON-08 and ECON-16, chapter 18; the kit's Court rows take this number)
-export const COURT_NEW_IDS = ['wend', 'senna', ...COURT_GODS];
 
 // one delivery per summon: a word in its text, else its job's usual
 const BASE = { bolt: { dmg: 2.4, cd: 0.8, range: 20, pierce: 1, speed: 30 }, lob: { dmg: 3, cd: 1.4, range: 22, splash: 3, flight: 0.7 }, mark: { dmg: 1, cd: 1, range: 24, marks: 3 },
@@ -44,5 +44,9 @@ for (const g of COURT_GODS) DUELISTS[g] = { name: GOD_NAMES[g], start: STARTER_S
 
 // what a god's beaten-ness opens (DUEL-37): its starting God summon on any win; the other three on Hard
 export const godSummons = (god, hard) => COURT_SUMMONS.filter(s => s.god === god && (s.starting || hard)).map(s => s.id);
-// the model a duelist rides in: its base look, or the skin it wears (an index into its skins); a skin that does not exist falls back to the base look
-export const riderModel = (id, skin = 0) => { const L = COURT_SKINS[id]; return L ? L[skin >= 0 && skin < L.length ? skin : 0] : null; };
+// the model a duelist rides, stands and is shown in, for every duelist of the cast (the 29 Nov redesign, d2-<id>): its base look, or the skin it wears
+// (1..LOOK_SKINS, d2-<id>-<n>); a skin that does not exist falls back to the base look. The one path for a duelist's body: the run, the menus and the Wardrobe.
+export const LOOK_SKINS = 10;
+const LOOK = Object.fromEntries(CAST.map(d => [d.id, d.model]));
+export const RIDER_IDS = CAST.map(d => d.id);
+export const riderModel = (id, skin = 0) => { const m = LOOK[id]; if (!m) return null; return skin >= 1 && skin <= LOOK_SKINS && Number.isInteger(skin) ? m + '-' + skin : m; };

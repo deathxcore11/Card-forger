@@ -5,7 +5,7 @@ import { launch, wait } from './cdp.mjs';
 const b = await launch({ out: process.argv[2], query: '?seed=1&fxlab' });
 await b.send('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
 await wait(3500); await b.evalIn('window.__maskAlways = true; 1'); await b.evalIn("(async()=>{ const m = await import('/src/view/engine.js'); m.E.hold = true; return 1; })()");
-await b.evalIn(`window.__hideDuel = on => { const D = __ds; D.actors.player.visible = !on; for (const k in D.actors.rigs) D.actors.rigs[k].group.visible = !on; D.actors._hideDuel = on; return 1; }; 1`);
+await b.evalIn(`window.__hideDuel = on => { const D = __ds; D.actors.player.visible = !on; if (D.actors._bRide) D.actors._bRide.root.visible = !on; D.actors._hideDuel = on; return 1; }; 1`);
 console.log(await b.evalIn(`(async()=>{ const D = __ds, g = D.game, C = await import('/src/sim/combat.js'); g.god = true; g.mods.reach = ${+(process.env.REACH || 0)}; if (g.mods.reach >= 1.5) D.tier5Force = 'quiet'; g.spawnAcc = -1e9; g.field.monsters.fill(null); if (D.grass) D.grass.visible = false; const p = g.p;
   window.__w = { x: p.x + 1.5, z: p.z - 6 };
   C.addTele(g.tele, { type: 1, x: __w.x, y: p.y, z: __w.z, r: 5, dur: 1e6, t: 0.7e6 }); C.addTele(g.tele, { type: 0, x: p.x - 6, y: p.y, z: p.z - 3, dx: 1, dz: 0, len: 9, w: 2, dur: 1e6, t: 0.7e6 });
