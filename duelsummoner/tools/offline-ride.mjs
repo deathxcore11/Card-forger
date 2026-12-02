@@ -5,7 +5,8 @@
 //   ride/game.js             src/main.js and everything it imports (and the page's inline module), bundled by esbuild into one classic script (no import/export)
 //   ride/offline-shim.js     answers fetch / XMLHttpRequest / img and audio src for the packed files (tools/offline-ride-shim.js)
 //   ride/pack/index.js       which pack holds which file
-//   ride/pack/p-NN.js        the assets as base64 (gzip where it pays), each file under 20 MB (a PC copy limit is 25 MB)
+//   ride/pack/p-NN.js        the assets as base64 (gzip where it pays), each file under 12 MB (an artifact file may be 16 MB, a PC copy 25 MB), so the same ride
+//                            serves from disk and online (the Bible's ride: offline-shim.js answers same-origin packed paths too)
 //   ride/assets/boards/      the board scripts, as files (the game adds them as classic script tags, which work from disk)
 //   ride/palettes/<id>.json  each built-in palette as JSON (open-desert.json), the editor's palette file
 //   ride/vendor, ride/src/...  the page's classic scripts and style sheet, as they are
@@ -26,7 +27,7 @@ const ALL_MUSIC = args.includes('--all-music'); if (ALL_MUSIC) args.splice(args.
 const ASSETS = opt('--assets') || join(ROOT, 'assets');
 const OVERLAY = opt('--overlay') || process.env.ASSETS_ADD || '/mnt/project-files/duel-summoner/app-web-next/assets-add';       // the same overlay of new files serve.mjs puts first
 const OUT = args[0]; if (!OUT) { console.error('usage: node tools/offline-ride.mjs <out folder> [--assets dir] [--overlay dir] [--all-music]'); process.exit(2); }
-const RIDE = join(OUT, 'ride'), PACK_MAX = 19 * 1000 * 1000;
+const RIDE = join(OUT, 'ride'), PACK_MAX = 11.5 * 1000 * 1000, FILE_MAX = 12 * 1000 * 1000;
 
 function loadEsbuild() {
   const tries = [process.env.ESBUILD_DIR, ROOT, join(ROOT, '..'), process.cwd()].filter(Boolean);
@@ -108,7 +109,7 @@ for (const [rel, f] of boards) { const t = join(RIDE, 'assets', 'boards', rel); 
 
 // ---- 4. what was written ----
 const list = []; const walk = p => { for (const n of readdirSync(p)) { const f = join(p, n), st = statSync(f); if (st.isDirectory()) walk(f); else list.push([relative(OUT, f), st.size]); } }; walk(RIDE);
-const big = list.filter(([, s]) => s > 20 * 1000 * 1000); if (big.length) throw new Error('a file over 20 MB: ' + big.map(x => x[0]).join(', '));
+const big = list.filter(([, s]) => s > FILE_MAX); if (big.length) throw new Error('a file over 12 MB: ' + big.map(x => x[0]).join(', '));
 const mb = n => (n / 1e6).toFixed(1) + ' MB';
 console.log('ride written to ' + RIDE + ': ' + list.length + ' files, ' + mb(list.reduce((s, [, n]) => s + n, 0)) + '; game.js ' + mb(code.length));
 console.log('packed ' + Object.keys(index).length + ' files (' + mb(raw) + ' raw) in ' + packs.length + ' packs: ' + packs.map(p => p + ' ' + mb(statSync(join(RIDE, 'pack', p)).size)).join(', '));

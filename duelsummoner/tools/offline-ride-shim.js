@@ -2,7 +2,8 @@
 // come packed in classic scripts (ride/pack/p-NN.js, each calls __dsPack(n, { path: base64 })) listed by ride/pack/index.js (__dsPackIndex). This answers fetch(),
 // XMLHttpRequest and an <img>/<audio> src for a packed path from those packs, loading a pack's script the first time one of its files is asked for.
 // A path that is not packed (a sound left out of the offline copy, a file the game only tries) answers 404, as the server would, so the game's own fallbacks run.
-// Anything that is not a file under this folder (data:, blob:, http) goes to the browser as before. Classic script, no modules.
+// Anything that is not a file under this folder (data:, blob:, another site) goes to the browser as before. Served from the same site (http/https), a packed path
+// answers from the packs and any other path goes to the server. Classic script, no modules.
 (function () {
   'use strict';
   const IX = window.__dsPackIndex || { files: {}, packs: [], inline: {} };
@@ -15,9 +16,12 @@
     s.onload = () => (packs[n] ? res(packs[n]) : rej(new Error('pack ' + n + ' did not register')));
     s.onerror = () => { wait[n] = null; rej(new Error('pack ' + IX.packs[n] + ' is missing')); };
     (document.head || document.documentElement).appendChild(s); }));
-  // the packed path for a URL, or null when it is not a file under this folder
-  const keyOf = u => { let h; try { h = new URL(u, document.baseURI); } catch (e) { return null; } if (h.protocol !== 'file:') return null;
-    let s; try { s = decodeURIComponent(h.href.replace(/[?#].*$/, '')); } catch (e) { return null; } return s.startsWith(BASE) ? s.slice(BASE.length) : null; };
+  // the packed path for a URL, or null when the shim leaves it to the browser. From disk (file:) every path under this folder is ours (packed, or a 404).
+  // Served (the Bible's online ride, same origin, http or https) only a packed path is ours; anything else under the folder is fetched as usual.
+  const keyOf = u => { let h; try { h = new URL(u, document.baseURI); } catch (e) { return null; }
+    const web = (h.protocol === 'http:' || h.protocol === 'https:') && h.origin === location.origin; if (h.protocol !== 'file:' && !web) return null;
+    let s; try { s = decodeURIComponent(h.href.replace(/[?#].*$/, '')); } catch (e) { return null; } if (!s.startsWith(BASE)) return null;
+    const k = s.slice(BASE.length); return web && !has(k) ? null : k; };
   const TYPES = { json: 'application/json', js: 'text/javascript', txt: 'text/plain', b64: 'text/plain', png: 'image/png', ogg: 'audio/ogg', wav: 'audio/wav', glb: 'model/gltf-binary' };
   const typeOf = k => TYPES[(/\.([a-z0-9]+)$/i.exec(k) || [])[1]] || 'application/octet-stream';
   const unb64 = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
