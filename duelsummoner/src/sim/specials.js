@@ -82,7 +82,7 @@ export function damageSpecial(g, sp, dmg, fromX, fromZ, o) {
   if (sp.kind === 'idol' && sp.guard && sp.twin && sp.twin.alive && !sp.twin.dead) { d *= SPECIALS.idol.guardTake; g.event('block', { x: sp.x, y: sp.y + 1.5, z: sp.z }); }       // the guarding twin turns most of a hit: strike the one that attacks
   if (sp.guardK !== undefined) d *= sp.guardK;       // a duelist takes a quarter less for each of its living summons (sim/duel.js, Guard)
   if (sp.sealK !== undefined) d *= sp.sealK;       // a sealed boss in the sky arena takes a tenth (sim/sky.js, BOSS-05)
-  g.logDealt(d); g.emit('hit', d, sp.x, sp.z, crit | ((o.elem || 0) << 1));
+  g.logDealt(d); if (g.effTap) g.effTap(d < sp.hp ? d : sp.hp > 0 ? sp.hp : 0);       /* measuring only (tools/balancesim.mjs) */ g.emit('hit', d, sp.x, sp.z, crit | ((o.elem || 0) << 1));
   if (el & ELEMENTS.fire.bit) { sp.burn = ELEMENTS.fire.burn.dur + g.mods.burnDur; sp.burnDps = ELEMENTS.fire.burn.dps + g.mods.burnDps; }
   sp.hp -= d; sp.flash = 0.12;
   if (sp.hp > 0) return false;

@@ -49,7 +49,8 @@ export function botRecord(g, bot) {
     let ax = 0, az = 0, best = 400; const m = g.pick;
     for (let i = 0; i < m.max; i++) { if (!m.alive[i]) continue; const dx = m.x[i] - p.x, dz = m.z[i] - p.z, d2 = dx * dx + dz * dz; const dw = g.skilledBuild && m.kind[i] >= 2 ? d2 * 0.08 : d2; if (dw < best) { best = dw; ax = dx; az = dz; } }
     const al = Math.sqrt(ax * ax + az * az) || 1; ax /= al; az /= al;
-    let cx = 0, cz = 0, target = g.chests.find(c => c.guaranteed && !c.open) || g.chests.find(c => !c.open);       // the banner says a Fusion chest has appeared: a player goes to it first
+    const ug = bot.urgentFn ? bot.urgentFn(g, bot) : null;
+    let cx = 0, cz = 0, target = ug || g.chests.find(c => c.guaranteed && !c.open) || g.chests.find(c => !c.open);       // urgentFn: a goal that comes before everything (tools/goodbot.mjs: the sky arena)       // the banner says a Fusion chest has appeared: a player goes to it first
     if (g.mode && g.mode !== 'classic' && g.gate && g.gate.awake && g.gate.state === 'closed') { if (bot.awakeT === undefined) bot.awakeT = g.sc; if (!target || g.sc - bot.awakeT > 40) target = null; } else bot.awakeT = undefined;
     if (!target && g.world) { const a = g.world.altar; if (a && !a.used && g.t > 20) target = a; }
     let hold = false;
@@ -65,12 +66,12 @@ export function botRecord(g, bot) {
     if (tb && !target && !(bot.goalFn && tb.asleep)) { const dd = Math.hypot(tb.x - p.x, tb.z - p.z); if (dd > 13) target = { x: tb.x, z: tb.z }; }
     if (gb && !target) { const dd = Math.hypot(gb.x - p.x, gb.z - p.z); if (dd > 11) target = { x: gb.x, z: gb.z }; }
     if (g.mode && g.mode !== 'classic' && !target) {                                    // stage run: gate, Descent Circle, Final Altar
-      if (g.circle) target = g.circle;
+      if (g.circle && !(bot.circleAfter && g.ot2 && g.ot2.t < bot.circleAfter)) target = g.circle;       // circleAfter: farm flow v2's Overtime that long before the portal
       else if (g.altar && !g.altar.used) { target = g.altar; hold = Math.hypot(target.x - p.x, target.z - p.z) < 3; }
       else if (g.gate && g.gate.awake && g.gate.state === 'closed' && !bot.noGateSense) { target = { x: g.map.gate.x, z: g.map.gate.z }; hold = Math.hypot(target.x - p.x, target.z - p.z) < 3; }
     }
     if (!target && bot.goalFn) { const gl = bot.goalFn(g, bot); if (gl) { target = gl.t; hold = !!gl.hold; } }       // the big desert: where to go when there is nothing urgent (explore, a pocket, the door once it is known)
-    bot.hold = hold; bot.urgent = !!(g.mode && g.mode !== 'classic' && target && (g.circle || g.altar || (g.gate && g.gate.awake))) || !!(target && bot.shopping);
+    bot.hold = hold; bot.urgent = !!(g.mode && g.mode !== 'classic' && target && (g.circle || g.altar || (g.gate && g.gate.awake))) || !!(target && bot.shopping) || !!ug;
     if (target) {                                                              // walk the way a path exists, not through walls
       const key = Math.round(target.x) + ',' + Math.round(target.z);
       if (!bot.flow) { bot.flow = new Flow(); bot.flow.col = g.colliders; bot.flow.rebuild(); }       // the bot walks round trunks and boulders like the horde does
@@ -79,22 +80,24 @@ export function botRecord(g, bot) {
       if (far && bot.flow.next(p.x, p.z, wp)) { cx = wp.x - p.x; cz = wp.z - p.z; } else { cx = target.x - p.x; cz = target.z - p.z; } const l = Math.sqrt(cx * cx + cz * cz) || 1; cx /= l; cz /= l; }
     let sx = 0, sz = 0;
     let danger = false;
-    for (const t of g.tele) if (t.on && t.type === 1) {                                  // blast circle (Warden slam, Golem...): step out of it
+    const sees = t => !bot.seeTell || bot.seeTell(g, t);       // a bot with a reaction knob (tools/goodbot.mjs) may miss a tell
+    for (const t of g.tele) if (t.on && t.type === 1 && sees(t)) {                                  // blast circle (Warden slam, Golem...): step out of it
       const cx2 = p.x - t.x, cz2 = p.z - t.z, dd = Math.hypot(cx2, cz2);
       if (dd < t.r + 2.2) { sx += cx2 / (dd || 1) * 2.2; sz += cz2 / (dd || 1) * 2.2; danger = true; }
-    } else if (t.on && t.type === 2) {                                                  // cone or blade arc: leave it sideways
+    } else if (t.on && t.type === 2 && sees(t)) {                                                  // cone or blade arc: leave it sideways
       const fx2 = p.x - t.x, fz2 = p.z - t.z, dd = Math.hypot(fx2, fz2);
       if (dd < t.r + 2 && (fx2 * t.dx + fz2 * t.dz) / (dd || 1) > Math.cos((t.arc / 2 + 18) * Math.PI / 180)) {
         const side = fx2 * -t.dz + fz2 * t.dx, sg = side >= 0 ? 1 : -1; sx += -t.dz * sg * 2 + fx2 / (dd || 1); sz += t.dx * sg * 2 + fz2 / (dd || 1); danger = true;
       }
     }
-    for (const t of g.tele) if (t.on && t.type === 0) { const rx2 = p.x - t.x, rz2 = p.z - t.z, along = rx2 * t.dx + rz2 * t.dz, side = rx2 * -t.dz + rz2 * t.dx; if (along > -2 && along < t.len + 2 && Math.abs(side) < t.w / 2 + 1.6) { const sg = side >= 0 ? 1 : -1; sx += -t.dz * sg; sz += t.dx * sg; } }
+    for (const t of g.tele) if (t.on && t.type === 0 && sees(t)) { const rx2 = p.x - t.x, rz2 = p.z - t.z, along = rx2 * t.dx + rz2 * t.dz, side = rx2 * -t.dz + rz2 * t.dx; if (along > -2 && along < t.len + 2 && Math.abs(side) < t.w / 2 + 1.6) { const sg = side >= 0 ? 1 : -1; sx += -t.dz * sg; sz += t.dx * sg; } }
     let bx = 0, bz = 0; const w = g.sp.find(s => s.kind === 'warden' && s.alive);
     if (w) { const tx = w.x - Math.sin(w.face) * 6 - p.x, tz = w.z - Math.cos(w.face) * 6 - p.z, l = Math.sqrt(tx * tx + tz * tz) || 1; bx = tx / l; bz = tz / l; }
     const rw = bot.panic > 0 ? 0.5 : bot.urgent ? 2.5 : 8; let dx = rx * rw + ax * 0.6 + cx * (target ? (bot.panic > 0 || bot.urgent ? 6 : 1.5) : 0) + bx * 1.4 - (target ? 0 : p.x * 0.02) + sx * 14, dz = rz * rw + az * 0.6 + cz * (target ? (bot.panic > 0 || bot.urgent ? 6 : 1.5) : 0) + bz * 1.4 - (target ? 0 : p.z * 0.02) + sz * 14;
     if (bot.wander > 0) { bot.wander--; dx = Math.cos(bot.wang); dz = Math.sin(bot.wang); }
     const dl = Math.sqrt(dx * dx + dz * dz) || 1; dx /= dl; dz /= dl;
     const c = bot.cmd; c.f = -dz; c.r = dx; c.yaw = 0; c.jump = false; c.slide = false;
+    bot.danger = danger; bot.crowd = crowd;
     c.dash = (crowd >= 3 || bot.panic > 12 || danger) && g.t - bot.dashAt > 1.2; c.use = hold || !!(target && Math.hypot(target.x - p.x, target.z - p.z) < 2.5);
     if (c.dash) bot.dashAt = g.t;
     if (bot.hop > 0 && !c.dash) {       // slide-hop bot: on each landing it either hops at once with slide held (success) or waits 8 ticks first (a miss); a LCG of its own, so the sim's streams are untouched
