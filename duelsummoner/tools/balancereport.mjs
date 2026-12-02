@@ -34,7 +34,7 @@ out.push(table(H, [
   metric('runs with 4-6 Fusions', r => pc(r.filter(x => x.fusionCount >= 4 && x.fusionCount <= 6).length, r.length)),
   metric('first Fusion (median run min)', r => f1(med(r.map(x => x.fusions[0] ? x.fusions[0].min : null)))),
   metric('God / Secret Fusions (total)', r => r.reduce((s, x) => s + x.gods, 0) + ' / ' + r.reduce((s, x) => s + x.secrets, 0)),
-  metric('Flow specials per run (mean)', r => f1(mean(r.map(x => x.specials)))),
+  metric('Flow specials / chorus strikes per run (mean)', r => f1(mean(r.map(x => x.specials))) + ' / ' + f1(mean(r.map(x => x.chorusStrikes || 0)))),
   metric('wall s per run (median)', r => f1(med(r.map(x => x.wallSec))))
 ]));
 
@@ -49,17 +49,18 @@ for (const g of groups) {
 out.push('\n## Kills per minute by stage (sim time, gate fight included)\n');
 out.push(table(H, [1, 2, 3].map(s => metric('stage ' + s, r => { const a = r.map(x => x.stages.find(q => q.stage === s)).filter(q => q && q.simMin > 1); return a.length ? f0(med(a.map(q => q.killsPerMin))) + ' (n ' + a.length + ')' : '-'; }))));
 
-out.push('\n## Early power: kills and damage by run minute (median of runs alive then)\n');
+out.push('\n## Early power: kills and landed damage by run minute (median of runs alive then)\n');
 const MINS = [1, 2, 3, 4, 5, 6, 8, 10, 12];
 out.push(table(['run minute', ...groups.map(g => g.key + ' kills/min'), ...groups.map(g => g.key + ' dmg/min')], MINS.map(m => [m,
   ...groups.map(g => f0(med(g.rows.filter(x => x.killsByMin.length >= m).map(x => x.killsByMin[m - 1] - (m > 1 ? x.killsByMin[m - 2] : 0))))),
   ...groups.map(g => f0(med(g.rows.filter(x => x.damage.byMin.length > m - 1).map(x => x.damage.byMin[m - 1]))))])));
 
-out.push('\n## Damage dealt by source (share of all damage, mean of runs)\n');
+out.push('\n## Damage landed by source (overkill left out; share of all, mean of runs)\n');
 const CL = ['rider', 'summons', 'fusions', 'items', 'spells', 'burn', 'other'];
-out.push(table(H, [...CL.map(c => metric(c === 'other' ? 'other (landing slams, unnamed hits)' : c, r => f1(100 * mean(r.map(x => x.damage.byClass[c] / Math.max(1, x.damage.total)))) + '%')),
-  metric('of all: dealt by reactions', r => f1(100 * mean(r.map(x => x.damage.reactions / Math.max(1, x.damage.total)))) + '%')]));
-out.push('\nTop named sources (share of all damage, mean of runs):\n');
+out.push(table(H, [...CL.map(c => metric(c === 'other' ? 'other (hits with no named source)' : c === 'rider' ? 'rider (card throw, landing slams, run-through)' : c, r => f1(100 * mean(r.map(x => x.damage.byClass[c] / Math.max(1, x.damage.total)))) + '%')),
+  metric('of all: landed by reactions', r => f1(100 * mean(r.map(x => x.damage.reactions / Math.max(1, x.damage.total)))) + '%'),
+  metric('damage logged by the game / damage landed (overkill)', r => f1(mean(r.map(x => (x.damage.rawTotal || 0) / Math.max(1, x.damage.total)))) + 'x')]));
+out.push('\nTop named sources (share of landed damage, mean of runs):\n');
 for (const g of groups) { const S = {}; for (const x of g.rows) for (const [k, v] of Object.entries(x.damage.bySource)) S[k] = (S[k] || 0) + v / Math.max(1, x.damage.total) / g.rows.length; out.push('- **' + g.key + '**: ' + Object.entries(S).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => k + ' ' + f1(100 * v) + '%').join(', ')); }
 
 out.push('\n\n## Reactions\n');

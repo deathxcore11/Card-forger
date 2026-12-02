@@ -93,15 +93,15 @@ function bank(g, r) {
   r.specialReady = F.step === 5;
   // the landing slam: radius and damage from the combo just banked, capped by the Flow step
   const p = g.p, rad = Math.min(FLOW.slamR[1], FLOW.slamR[0] + v / 900) * (1 + (g.mods.slamSize || 0)), dmg = Math.min(FLOW.slamCapPerStep * F.step, 6 + v / FLOW.slamDiv);
-  explode(g, p.x, p.y, p.z, rad, 0, dmg, 0xffd56a, 'Landing slam'); F.slams++;
+  g.inSlam = 1; explode(g, p.x, p.y, p.z, rad, 0, dmg, 0xffd56a, 'Landing slam'); F.slams++; g.inSlam = 0;       // (inSlam: measuring only, tools/balancesim.mjs)
   for (const L of g.world.rollers || []) { const dx = L.x - p.x, dz = L.z - p.z, d = Math.sqrt(dx * dx + dz * dz); if (d < rad + 3 && L.t <= 0) { const k = (dx * L.az - dz * L.ax) >= 0 ? 1 : -1; L.vx = -L.az * k * 9; L.vz = L.ax * k * 9; L.t = 4; L.vx += dx / (d || 1) * 2; L.vz += dz / (d || 1) * 2; g.emit('rolllog', L.x, L.z, 0); } }       // a log near the slam rolls away, across its length
   if (g.field && g.field.duelist === 'kael') { g.curSrc = g.srcIndex('ember-rider'); splash(g, p.x, p.y, p.z, rad * 0.7, 3 + F.step, 1); g.curSrc = 0; }       // Kael's ride style, Ember Rider: the slam leaves the ground burning
   // summon flourishes: each summon on the field adds its element to the slam, bigger with each evolution form; a Fusion adds a double ring
   if (g.field && g.field.monsters) for (const m of g.field.monsters) { if (!m) continue; const D = MONSTERS[m.id] || FUSIONS[m.id]; if (!D) continue; const fu = !!FUSIONS[m.id], fm = formOf(m.id, m.level), el = elemBits(D.elements), R = (fu ? 6 : 3) + fm * 1.5, dm = (fu ? 12 : 4) + fm * 3; g.curSrc = g.srcIndex(m.id); splash(g, p.x, p.y, p.z, R, dm, el); if (fu) splash(g, p.x, p.y, p.z, R * 0.55, dm * 0.6, el); g.curSrc = 0; g.emit('flourish', p.x, p.z, (el & 1 ? 1 : el & 2 ? 2 : 0) + 10 * fm + (fu ? 100 : 0)); }
-  { const T = g.map && g.map.regionAt ? g.map.regionAt(p.x, p.z).type : -1;       // the land answers the slam
+  g.inSlam = 1; { const T = g.map && g.map.regionAt ? g.map.regionAt(p.x, p.z).type : -1;       // the land answers the slam
     if (T === 2) { for (let k = 0; k < 5; k++) { const a = k * 1.2566 + r.heading, d = rad * 0.9; explode(g, p.x + sin(a) * d, p.y, p.z + cos(a) * d, rad * 0.45, 0, dmg * 0.5, 0xfff2c0, 'Star crack'); } g.emit('slamland', p.x, p.z, 2); }
     else if (T === 0) { const e = g.en, R2 = (rad * 1.7) * (rad * 1.7); for (let i = 0; i < e.max; i++) { if (!e.alive[i]) continue; const dx = e.x[i] - p.x, dz = e.z[i] - p.z, d2 = dx * dx + dz * dz; if (d2 < R2 && d2 > rad * rad) { const d = Math.sqrt(d2); e.x[i] += dx / d * 3; e.z[i] += dz / d * 3; damageEnemy(g, i, dmg * 0.35, { noCrit: true }); } } g.emit('slamland', p.x, p.z, 0); }
-    else if (T === 3 || r.lastLoopT > g.t - 2) { r.echo = { t: 0.35, x: p.x, y: p.y, z: p.z, rad, dmg: dmg * 0.6 }; g.emit('slamland', p.x, p.z, 3); } }
+    else if (T === 3 || r.lastLoopT > g.t - 2) { r.echo = { t: 0.35, x: p.x, y: p.y, z: p.z, rad, dmg: dmg * 0.6 }; g.emit('slamland', p.x, p.z, 3); } } g.inSlam = 0;
   // every summon on the field strikes at once with the landing (their cooldowns end now)
   if (g.field && g.field.monsters && (r.bankSpecial || (v >= 600 && !((r.volleyT || -9) > g.t - 6)))) { r.volleyT = g.t; g.chorusN = (g.chorusN || 0) + 1; let n = 0; for (const m of g.field.monsters) if (m) { m.cd = Math.min(m.cd, 0); n++; } if (n) g.emit('volley', p.x, p.z, v); }       // the chorus strike: a combo of 600 or more (two or three tricks), at most every 6 s
   g.score2 = (g.score2 || 0) + v * F.step; g.emit('slam', p.x, p.z, rad); g.event('banked', v);
@@ -148,7 +148,7 @@ export function rideTick(g, dt, cmd, mx, mz, hasInput) {
   { const d = dir4(cmd), m = (cmd.f || 0) * (cmd.f || 0) + (cmd.r || 0) * (cmd.r || 0); if (m > 0.36) (r.dirT || (r.dirT = [-9, -9, -9, -9]))[d] = r.clk; }
   r.jumpWas = !!cmd.jump; r.dashWas = !!cmd.dash; r.useWas = !!cmd.use; if (!cmd.slide) r.manualHold = false; if (r.manualHold) cmd = Object.assign({}, cmd, { slide: false });
   if (r.bailT > 0) { r.bailT -= dt; r.speed = Math.max(0, r.speed - 18 * dt); step(g, p, r, dt); groundFollow(g, p, r, dt); if (r.bailT <= 0 && r.speed < RIDE.dismountAt) dismount(g, p, r); return true; }
-  if (r.echo) { r.echo.t -= dt; if (r.echo.t <= 0) { const E = r.echo; r.echo = null; explode(g, E.x, E.y, E.z, E.rad, 0, E.dmg, 0xffe08a, 'Echo slam'); g.emit('slam', E.x, E.z, E.rad); } }
+  if (r.echo) { r.echo.t -= dt; if (r.echo.t <= 0) { const E = r.echo; r.echo = null; g.inSlam = 1; explode(g, E.x, E.y, E.z, E.rad, 0, E.dmg, 0xffe08a, 'Echo slam'); g.inSlam = 0; g.emit('slam', E.x, E.z, E.rad); } }
   if (r.loop) { loopTick(g, p, r, dt); return true; }
   if (r.grind) { grindTick(g, p, r, dt, cmd, jumpPress); return true; }
   if (p.grounded && r.speed >= 13 && !(r.loopCd > 0)) { for (const q of pipesNear(g, p.x, p.z, 9)) { const [x, y, z, ux, uz, R] = q, dx = p.x - x, dz = p.z - z, al = dx * ux + dz * uz, lat = Math.abs(-dx * uz + dz * ux), hx = sin(r.heading), hz = cos(r.heading), dot = hx * ux + hz * uz;

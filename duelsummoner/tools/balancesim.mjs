@@ -32,7 +32,7 @@ export function metaFor(kind) {
 // what src/main.js passes for a run (beginNow): the open desert, regions, the roster, flow v2, always on the card, loot opened by passing it, auto-grind
 export const gameOpts = (difficulty, meta, duelist) => ({ mode: 'run', duelist, difficulty, world: 'regions', terrain: 'open', roster: true, theme: 'desert', card: true, flow: 'v2', plan: true, autoLoot: true, autoGrind: true, itemArt: true, meta });
 
-const RIDER = new Set(['card-throw', 'ember-rider', 'run-through', 'storm-of-cards']);
+const RIDER = new Set(['card-throw', 'ember-rider', 'run-through', 'storm-of-cards', 'landing-slam']);       // landing-slam: the slam a banked combo lands (and the land's answer to it, and the echo)
 export function sourceClass(name) {
   if (FUSIONS[name]) return 'fusions';
   if (MONSTERS[name]) return 'summons';
@@ -40,7 +40,7 @@ export function sourceClass(name) {
   if (ITEMS[name] || ITEMS3[name] || name === 'graveyard-bell' || name === 'thornbound-locket') return 'items';
   if (SPELLS[name] || TRAPS[name]) return 'spells';
   if (name === 'burn') return 'burn';
-  return 'other';       // 'other': the landing slams and every hit with no named source
+  return 'other';       // 'other': every hit with no named source
 }
 const r1 = v => Math.round(v * 10) / 10;
 
@@ -67,7 +67,7 @@ export function runOne({ seed, difficulty = 'medium', skill = 'avg', meta = 'ful
   // the damage that landed (overkill left out: a run-over Husk is not 9,999 damage), by source, by run minute and the share reactions dealt;
   // burn ticks are counted from the game's own log (they land on living enemies)
   const eff = {}, effMin = []; let effReact = 0;
-  g.effTap = d => { const k = g.srcNames[g.curSrc]; eff[k] = (eff[k] || 0) + d; const m = Math.floor(runT() / 60); effMin[m] = (effMin[m] || 0) + d; if (g.inReact > 0) effReact += d; };
+  g.effTap = d => { const k = g.inSlam && !g.curSrc ? 'landing-slam' : g.srcNames[g.curSrc]; eff[k] = (eff[k] || 0) + d; const m = Math.floor(runT() / 60); effMin[m] = (effMin[m] || 0) + d; if (g.inReact > 0) effReact += d; };
   const LIM = maxMin * 3600;
   while (!g.over && !g.won && g.tickN < LIM) {
     g.tick(goodRecord(g, bot));
