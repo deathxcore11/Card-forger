@@ -14,6 +14,10 @@ export { applyLook };
 // the models a place stands (palms, a prop's baked model) come from src/view/openDressing.js, which registers them here when it loads: this file reads no page, so the level editor imports it whole
 let dress = null;
 export function setPlaceDressing(d) { dress = d || null; }
+// placed models that could not be drawn (no baked file, or it failed to load): id -> { w, d, h } footprint. Each is drawn as a loud red marker, never as nothing or a plain box,
+// so a missing model is seen at once in Test Drop (the bench lists them in its faults, code model-missing).
+let missingKits = new Map();
+export function setMissingKits(m) { missingKits = m instanceof Map ? m : new Map(Object.entries(m || {})); }
 export function setPlacePalette(id) { return setActivePalette(paletteById(id) || defaultPaletteFor('desert')); }       // (deprecated: usePalette takes the palette itself; this takes a built-in palette's id)
 export function usePalette(p, look) { return setActivePalette(look ? applyLook(p, look) : p); }
 let landSand = null;
@@ -102,6 +106,11 @@ export function buildPlaceMesh(P, B) {
     if (f & 16) quad([u0, y1, v0], [u1, y1, v0], [u1, y1, v1], [u0, y1, v1], [0, 1, 0], top);
     if (f & 1) quad([u0, y0, v0], [u0, y0, v1], [u0, y1, v1], [u0, y1, v0], [-1, 0, 0], sd); if (f & 2) quad([u1, y0, v0], [u1, y0, v1], [u1, y1, v1], [u1, y1, v0], [1, 0, 0], sd);
     if (f & 4) quad([u0, y0, v0], [u1, y0, v0], [u1, y1, v0], [u0, y1, v0], [0, 0, -1], sd); if (f & 8) quad([u0, y0, v1], [u1, y0, v1], [u1, y1, v1], [u0, y1, v1], [0, 0, 1], sd); };
+  // a model that could not be drawn: a red frame of its footprint and height with a red post and a white cap at its middle (u, v in the place's frame; its quarter turn kept)
+  const missingMark = (m, F) => { const sc = m.s || 1, sw = (m.kr & 1 ? F.d : F.w) * sc / 2, sd = (m.kr & 1 ? F.w : F.d) * sc / 2, h = Math.max(1.5, (F.h || 2) * sc), y = m.y || 0, u = m.u, v = m.v, t = 0.12, R = 0xff2a2a, Rd = 0xb01818;
+    for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) box(u + a * sw - t, v + b * sd - t, u + a * sw + t, v + b * sd + t, y, y + h, R, Rd);
+    for (const yy of [y, y + h - t]) { box(u - sw, v - sd - t, u + sw, v - sd + t, yy, yy + t, R, Rd); box(u - sw, v + sd - t, u + sw, v + sd + t, yy, yy + t, R, Rd); box(u - sw - t, v - sd, u - sw + t, v + sd, yy, yy + t, R, Rd); box(u + sw - t, v - sd, u + sw + t, v + sd, yy, yy + t, R, Rd); }
+    box(u - 0.3, v - 0.3, u + 0.3, v + 0.3, y, y + h + 1.2, R, Rd); box(u - 0.55, v - 0.55, u + 0.55, v + 0.55, y + h + 1.2, y + h + 1.7, 0xffffff, 0xffd0d0); };
   // a face of dressed stone in courses: blocks 1.2 m long and 0.6 m high, every other course set over by half a block, each block its own tone (ax: the face runs along u (0) or v (1); at: its plane; n: its outward side)
   const coursed = (ax, at, n, a0, a1, y0, y1) => { for (let y = y0, row = 0; y < y1 - 0.01; y += 0.6, row++) { const ya = y, yb = Math.min(y1, y + 0.6), off = (row & 1) * 0.6; for (let a = a0 - off; a < a1 - 0.01; a += 1.2) { const s0 = Math.max(a0, a), s1 = Math.min(a1, a + 1.2), col = dim(Z.stone[(hash(Math.round(a * 10) + 7 * row, Math.round(at * 10)) * 3) | 0], 0.88 + 0.06 * hash(row, Math.round(a * 3)));
       if (ax === 0) quad([s0, ya, at], [s1, ya, at], [s1, yb, at], [s0, yb, at], [0, 0, n], col); else quad([at, ya, s0], [at, ya, s1], [at, yb, s1], [at, yb, s0], [n, 0, 0], col); } } };
@@ -147,7 +156,7 @@ export function buildPlaceMesh(P, B) {
     case 'aqueduct': { const F = m.F, Fa = a => { if (a <= F[0][0]) return F[0][1]; for (let i = 1; i < F.length; i++) if (a <= F[i][0]) return F[i - 1][1] + (F[i][1] - F[i - 1][1]) * (a - F[i - 1][0]) / (F[i][0] - F[i - 1][0]); return F[F.length - 1][1]; };       // the arcade on both outer faces: a pier every 6 m, a blind arch between, sand drifted into each arch's foot; a string course under the parapet
       for (const sd of [-1, 1]) { const at = m.c + sd * (m.B + m.wall); for (let a = m.a0 + 3; a + 3 <= m.a1; a += 6) { const L = Math.min(Fa(a - 3), Fa(a + 3)) + m.D; if (L < 4.6) continue; arch(0, at, sd, a, 1.0, 3.6, Math.min(5.2, L - 1.4) - 1.0); }
         for (let a = m.a0; a < m.a1; a += 3) { const L0 = Fa(a) + m.D, L1 = Fa(Math.min(m.a1, a + 3)) + m.D, y0 = Math.min(L0, L1) - 1.0; if (y0 < 1.5) continue; quad([a, y0, at + sd * 0.06], [a + 3, y0, at + sd * 0.06], [a + 3, y0 + 0.3, at + sd * 0.06], [a, y0 + 0.3, at + sd * 0.06], [0, 0, sd], Z.stoneHi); } } break; }
-    case 'kit': { const g = dress && dress.kitGeo(m.id, m.look, m.col, m.trim); if (!g) break; const kr = m.kr & 3, ra = Number.isFinite(m.rot) ? m.rot * Math.PI / 180 : null, KC = ra === null ? [1, 0, -1, 0][kr] : Math.cos(ra), KS = ra === null ? [0, 1, 0, -1][kr] : Math.sin(ra), cosF = KC * c - KS * s, sinF = -KS * c - KC * s, w = W(m.u, m.y, m.v); B.plain = was; B.addModel(g, w[0], w[1] - 0.25, w[2], Math.atan2(sinF, cosF), m.s || 1);       /* (m.s: a park prop's scale) */ B.plain = true; break; }
+    case 'kit': { const g = m.missing ? null : dress && dress.kitGeo(m.id, m.look, m.col, m.trim); if (!g) { const F = m.missing || missingKits.get(m.id); if (F) missingMark(m, F); break; } const kr = m.kr & 3, ra = Number.isFinite(m.rot) ? m.rot * Math.PI / 180 : null, KC = ra === null ? [1, 0, -1, 0][kr] : Math.cos(ra), KS = ra === null ? [0, 1, 0, -1][kr] : Math.sin(ra), cosF = KC * c - KS * s, sinF = -KS * c - KC * s, w = W(m.u, m.y, m.v); B.plain = was; B.addModel(g, w[0], w[1] - 0.25, w[2], Math.atan2(sinF, cosF), m.s || 1);       /* (m.s: a park prop's scale) */ B.plain = true; break; }
   } }
   // a sweep's coping: a round gold bar along every piece of its curve (each piece a hair longer, so the bends close)
   for (const p of P.parts) if (p.t === PART_T.sweep && (!p.sw.pro || p.sw.pro === 'quarter')) { Z = zOf(PA, p.pm, p.col, p.trim); for (const k of p.sw.cope) { const du = k.b[0] - k.a[0], dv = k.b[2] - k.a[2], L = Math.sqrt(du * du + dv * dv) || 1, eu = du / L * 0.06, ev = dv / L * 0.06, A = [k.a[0] - eu, k.a[1] + 0.16, k.a[2] - ev], Bq = [k.b[0] + eu, k.b[1] + 0.16, k.b[2] + ev];

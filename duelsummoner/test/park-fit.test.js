@@ -45,3 +45,19 @@ test('his houses: their ride blocks are ridden but not drawn over the model', as
   const roof = evalLocal(P, -60, 27, MODE_SIM).h, seen = evalLocal(P, -60, 27, MODE_VIEW).h;
   assert.ok(roof > 3, 'the rider can land on the roof: ' + roof); assert.ok(seen < 0.5, 'nothing drawn there but the model (drawn ground ' + seen + ')');
 });
+
+// The models thread, 2 Dec: placed stage props showed as pale sand boxes in a Test Drop (an old ride copy drew their ride blocks). A model the ride can't draw is now a loud red
+// marker and a model-missing fault naming its id, never a plain box and never nothing.
+test('a placed model with no file, or one that fails to load, is a red marker and a model-missing fault', async () => {
+  const { propOps } = await import('../src/sim/parkformat.js');
+  const M = Object.assign({}, modelOf('pp-house-arcade'), { art: false, fit: undefined }), R = propOps({ id: 'pp-house-arcade', u: 0, v: 0, rot: 0 }, M);
+  assert.equal(R.missing, 'pp-house-arcade'); assert.deepEqual(R.mesh[0].missing, { w: M.w, d: M.d, h: M.h }); assert.ok(R.style.every(s => s && s.simOnly), 'its ride blocks are ridden, not drawn as boxes');
+  const PV = await import('../src/view/placeView.js'), PL = await import('../src/gen/world/places.js');
+  const B = buildPark(lot([{ id: 'pp-house-arcade', u: 0, v: 0, rot: 0 }])); const P = PL.makePlaceFrom(Object.assign({}, B.spec, { id: '_missing' }), {});
+  const cols = () => { const c = []; const own = { plain: false, quad: (a, b, cc, d, n, col) => c.push(col) }; PV.buildPlaceMesh(P, new Proxy(own, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => { t[k] = v; return true; } })); return c; };
+  assert.ok(!cols().includes(0xff2a2a), 'a model that loads (or is still loading) has no marker');
+  PV.setMissingKits({ 'pp-house-arcade': { w: 7.25, d: 3.75, h: 3.25 } }); const red = cols().filter(c => c === 0xff2a2a || c === 0xb01818).length; PV.setMissingKits({});
+  assert.ok(red >= 13 * 5, 'one that failed to load is drawn as a red frame and post (' + red + ' red faces)');
+  const P2 = PL.makePlaceFrom({ ...B.spec, id: '_missing2', mesh: B.spec.mesh.map(m => m.k === 'kit' ? { ...m, missing: { w: 2, d: 2, h: 2 } } : m) }, {});
+  const c2 = []; PV.buildPlaceMesh(P2, new Proxy({ plain: false, quad: (a, b, cc, d, n, col) => c2.push(col) }, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => { t[k] = v; return true; } })); assert.ok(c2.includes(0xff2a2a), 'a model with no baked file is drawn red');
+});

@@ -101,7 +101,7 @@ export function propOps(pr, M, mapId, pal) {
   const rect = (x0, z0, x1, z1, minT) => { const a = P(x0, z0), b = P(x1, z1); let u0 = Math.min(a[0], b[0]), v0 = Math.min(a[1], b[1]), u1 = Math.max(a[0], b[0]), v1 = Math.max(a[1], b[1]);
     if (minT) { if (u1 - u0 < minT) { const c = (u0 + u1) / 2; u0 = r2(c - minT / 2); u1 = r2(c + minT / 2); } if (v1 - v0 < minT) { const c = (v0 + v1) / 2; v0 = r2(c - minT / 2); v1 = r2(c + minT / 2); } } return [u0, v0, u1, v1]; };
   const dirZ = d => { const du = -d * ks, dv = d * kc; return du !== 0 ? [0, du > 0 ? 1 : -1] : [1, dv > 0 ? 1 : -1]; };       // a direction along the model's z as [ax, dir] in the park
-  const add = (op, st) => { if (art && op[0] !== 'pool' && op[0] !== 'rail' && op[0] !== 'ringRail') st = Object.assign({}, st || {}, { simOnly: true }); out.ops.push(op); out.style.push(st || null); };       // a prop with its own baked art: its ride blocks are ridden but never drawn (the model is what is seen, as the editor shows it)
+  const add = (op, st) => { if ((art || !M.danger) && op[0] !== 'pool' && op[0] !== 'rail' && op[0] !== 'ringRail') st = Object.assign({}, st || {}, { simOnly: true }); out.ops.push(op); out.style.push(st || null); };       // a prop with its own baked art: its ride blocks are ridden but never drawn (the model is what is seen, as the editor shows it)
   const num = a => Array.isArray(a) && a.every(x => typeof x === 'number' && Number.isFinite(x));
   const R = M.ride || {}, art = !!M.art, H = h => r2(y + h * s);
   const topH = R.top && num(R.top) ? Math.max(Math.abs(R.top[0]), Math.abs(R.top[2]), Math.abs(R.top[1]), Math.abs(R.top[3])) : 0.5;
@@ -124,7 +124,7 @@ export function propOps(pr, M, mapId, pal) {
   const ridden = out.ops.length > 0, kits = !ridden && M.shape && MAP_SHAPES.desert[pr.id];
   if (offQ && (ridden || kits || M.danger)) out.warn.push('turned ' + rot + ' degrees: its ride blocks and look stand at the nearest quarter turn (' + q * 90 + ')');       // (scenery with nothing to ride stands at its own angle)
   if (kits) { if (s !== 1) out.warn.push('rides its own shape at scale 1 (scale ' + s + ' is for the look only)'); add(s !== 1 ? ['kit', pr.id, r2(pr.u), r2(pr.v), kr, y, s] : ['kit', pr.id, r2(pr.u), r2(pr.v), kr, y]); }       // (the kit op draws its own look, at s)
-  else { const me = { k: 'kit', id: drawId, u: r2(pr.u), v: r2(pr.v), kr, y, s }; if (offQ && !ridden && !M.danger) me.rot = r2(rot); if (LK && !LM && LOOKS.includes(LK)) me.look = LK; if (tintC) me.col = colW; if (trimW && styleKeys(mapId, pal).trim.includes(trimW)) me.trim = trimW; out.mesh.push(me); }
+  else { const me = { k: 'kit', id: drawId, u: r2(pr.u), v: r2(pr.v), kr, y, s }; if (offQ && !ridden && !M.danger) me.rot = r2(rot); if (LK && !LM && LOOKS.includes(LK)) me.look = LK; if (tintC) me.col = colW; if (trimW && styleKeys(mapId, pal).trim.includes(trimW)) me.trim = trimW; if (!art && !M.danger) { me.missing = { w: M.w, d: M.d, h: M.h }; out.missing = drawId; } out.mesh.push(me); }
   if (LK && !LM && !LOOKS.includes(LK)) out.warn.push('look "' + LK + '" is neither a look (' + LOOKS.join(', ') + ') nor a model: the base model is shown');
   else if (LK && kits) out.warn.push('look "' + LK + '": a model that rides its own shape is drawn as made');
   if (tintC === undefined) out.warn.push('col "' + colW + '" is not a col (' + styleKeys(mapId, pal).col.join(', ') + '): drawn without it');
@@ -132,7 +132,7 @@ export function propOps(pr, M, mapId, pal) {
   if (typeof pr.trim === 'string' && pr.trim && pr.trim !== 'off' && !styleKeys(mapId, pal).trim.includes(pr.trim)) out.warn.push('trim "' + pr.trim + '" is not a trim (' + styleKeys(mapId, pal).trim.join(', ') + '): drawn without it');
   if (M.danger) { const r = rect(-M.w / 2, -M.d / 2, M.w / 2, M.d / 2); add(['ledge', ...r, r2(y + 0.02), MAT.sand], { surf: M.danger }); out.danger = { id: pr.id, danger: M.danger, u: r2(pr.u), v: r2(pr.v), u0: r[0], v0: r[1], u1: r[2], v1: r[3], y: r2(y + 0.02), art: art }; }       // a danger tile: its look only (the hazard comes later); with no baked art its surface is drawn in its liquid's look (src/gen/world/liquids.js)
   else if (!ridden && !kits && art && M.h * s >= 2.2 && !/arch|grass|scrub|shards|banner|lantern/.test(pr.id)) add(['solid', r2(pr.u), r2(pr.v), y, r2(Math.max(0.3, Math.min(2.5, Math.min(M.w, M.d) * s * 0.3))), r2(M.h * s)]);       // a tall model with no ride blocks: a round solid at its middle, so what is seen is hit
-  if (!art) out.warn.push('has no art baked into the game yet: ' + (M.danger ? 'its tile is drawn in the ' + M.danger + ' look' : ridden ? 'its ride blocks are drawn as stone' : 'not shown and not solid'));
+  if (!art && M.danger) out.warn.push('has no art baked into the game yet: its tile is drawn in the ' + M.danger + ' look');       // (a model with no file at all: out.missing, a model-missing fault and a red marker)
   return out;
 }
 
@@ -368,7 +368,7 @@ export function buildPark(rec, opts) {
   // the ground under props given no height: the park's own ops, built once without them
   const base = { id: '_parkcheck', name: rec.name || 'park', A: rec.A, B: rec.B, ops, mesh: [], _style: null };
   const P0 = buildPlace(base, true);
-  for (const q of props) { const pr = q.pr; if (!isNum(pr.y)) { pr.y = P0 ? r2(evalAt(P0, pr.u, pr.v)) : 0; } const R = propOps(pr, q.M, mapId, PAL); for (const w of R.warn) warn('prop', 'prop ' + q.i + ' ' + pr.id + ': ' + w, { prop: q.i, at: [pr.u, pr.v] });
+  for (const q of props) { const pr = q.pr; if (!isNum(pr.y)) { pr.y = P0 ? r2(evalAt(P0, pr.u, pr.v)) : 0; } const R = propOps(pr, q.M, mapId, PAL); for (const w of R.warn) warn('prop', 'prop ' + q.i + ' ' + pr.id + ': ' + w, { prop: q.i, at: [pr.u, pr.v] }); if (R.missing) warn('model-missing', 'prop ' + q.i + ' ' + pr.id + ': model ' + R.missing + ' has no baked file in this ride: drawn as a red marker' + (R.ops.length ? ', its ride blocks ridden' : ''), { prop: q.i, at: [pr.u, pr.v], id: R.missing });
     R.ops.forEach((o, j) => { if (R.style[j]) { const so = !!R.style[j].simOnly, st0 = Object.assign({}, R.style[j]); delete st0.simOnly; const S = Object.keys(st0).length ? resolveStyle(st0, mapId, PAL) : {}; if (so) S.simOnly = true; if (S.mat !== undefined || S.col || S.danger || so) style[ops.length] = S; } origin.push({ prop: q.i }); ops.push(o); });
     for (const m of R.mesh) mesh.push(m); if (R.danger) dangers.push(Object.assign({ prop: q.i }, R.danger)); }
   const spec = { id: rec.id || 'park', name: rec.name || 'A park', parkMap: mapId, A: rec.A, B: rec.B, ops, mesh, gates, lines: Array.isArray(rec.lines) ? JSON.parse(JSON.stringify(rec.lines)) : [], sizes: rec.sizes || null,
