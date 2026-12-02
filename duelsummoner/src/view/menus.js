@@ -14,13 +14,12 @@ import { firstPad, ringEl, setRing } from '../core/padnav.js';
 import { OPT_TABS } from '../ui/options.js';
 import { SEALS } from '../data/seals.js';
 import { oathOpen, diffUnlocked, questProgress, questDone, closestQuests, questFor, mapRecord, masteryOf, outfitUnlocked, setCardEnabled, mapOpen, deckBoxOpen, hasSystem, nextSystem, systemState } from '../core/meta.js';
-import { startBakedPreview } from './portraits.js';
+import { riderModel } from '../data/court.js';
 import { BASICS, FAMILIES } from '../data/roster.js';
 import { summonMeta, summonOwned, nearestSummons, gameId } from '../core/summonUnlocks.js';
 import { thumbInto, HAND_BODY } from './thumbs.js';
 import { showcaseInto } from './showcase.js';
-const DUELIST_MODELS = new Set(['kael', 'mira', 'vesh', 'oren', 'tessa', 'juno', 'corvin', 'pell', 'ilse', 'rook', 'saba', 'brann']);       // duelists with a block model (the rest show their portrait)
-const artOf = (kind, id) => kind === 'item' ? (ITEMS[id] && ITEMS[id].v2 ? 'it-' + id : '') : kind === 'regalia' ? 'rg-' + id : kind === 'card' && (SPELLS[id] || TRAPS[id] || ONE_SHOTS[id]) ? 'cd-' + id : kind === 'duelist' && DUELIST_MODELS.has(id) ? id : '';
+const artOf = (kind, id) => kind === 'item' ? (ITEMS[id] && ITEMS[id].v2 ? 'it-' + id : '') : kind === 'regalia' ? 'rg-' + id : kind === 'card' && (SPELLS[id] || TRAPS[id] || ONE_SHOTS[id]) ? 'cd-' + id : kind === 'duelist' ? riderModel(id) || '' : '';
 
 // element colours of the Bestiary cards (violet is the Fusion colour and is used for Fusions only)
 const EL_COL = { fire: '#ff8a4c', lightning: '#ffe14a', ice: '#7fd8ff', light: '#fff2b8', dark: '#8f9bff', earth: '#d9b06a', poison: '#9be35a', wind: '#9ff0d0', fusion: '#b26bff' };
@@ -42,7 +41,7 @@ const rewardText = r => !r ? '' : r.chips ? r.chips + ' gold' : r.card ? 'Unlock
 const STAT_LABEL = { reach: 'Reach', burnDps: 'Burn', burnDur: 'Burn', markDur: 'Mark Depth', markBonus: 'Mark Depth', cardRate: 'Draw', move: 'Stride', dash: 'Dash', maxLp: 'Max LP', pickup: 'Magnet', xp: 'Insight', coinMult: 'Greed', luck: 'Fortune', armour: 'Guard', crit: 'Keen', dmgMult: 'Might', bossDmg: 'Hunter', monsterRate: 'Tempo', regen: 'Renewal', trapRecharge: 'Rewind', shopDiscount: 'Bargain', cardBurn: 'Affinity: Fire' };
 
 export function initMenus(env) {
-  const save = env.save, meta = () => save.meta, portraits = env.portraits || {};
+  const save = env.save, meta = () => save.meta;
   const sel = { duelist: 'wend', map: MAPS[0].id, difficulty: save.settings.difficulty || 'medium', oaths: [] };
   let preview = null, oathPanel = false, questTab = 'General', libTab = 'Monsters', hideDone = false, note = '', lastKey = '', libSel = '', libEl = '', libForm = '';
   const stopPreview = () => { if (preview) { preview.stop(); preview = null; } };
@@ -84,18 +83,18 @@ export function initMenus(env) {
   function showDuelists() { document.body.dataset.menu = 'select';
     const unlocked = id => meta().duelists.includes(id) && !DUELIST_INFO[id].locked || meta().duelists.includes(id);
     if (!DUELIST_INFO[sel.duelist] || !unlocked(sel.duelist)) sel.duelist = 'kael';       // this old screen only knows its own four
-    const grid = DUELIST_ORDER.map(id => { const D = DUELIST_INFO[id], open = unlocked(id); return '<button class="portrait' + (id === sel.duelist ? ' sel' : '') + (open ? '' : ' locked') + '" data-d="' + id + '"><span class="face" style="' + (open ? 'background:#' + D.color.toString(16).padStart(6, '0') : '') + '">' + (open ? (portraits[id] ? '<img class="faceImg" alt="" src="' + portraits[id].tile + '">' : '<img class="faceImg" alt="" hidden data-art="' + id + '"><b>' + initial(id) + '</b>') : '?') + '</span><small>' + (open ? D.name : '???') + '</small></button>'; }).join('');
+    const grid = DUELIST_ORDER.map(id => { const D = DUELIST_INFO[id], open = unlocked(id); return '<button class="portrait' + (id === sel.duelist ? ' sel' : '') + (open ? '' : ' locked') + '" data-d="' + id + '"><span class="face" style="' + (open ? 'background:#' + D.color.toString(16).padStart(6, '0') : '') + '">' + (open ? '<img class="faceImg" alt="" hidden data-art="' + riderModel(id) + '"><b>' + initial(id) + '</b>' : '?') + '</span><small>' + (open ? D.name : '???') + '</small></button>'; }).join('');
     const D = DUELIST_INFO[sel.duelist], mst = masteryOf(meta(), sel.duelist), m = meta().mastery[sel.duelist] || { runs: 0, kills: 0 };
     const outfits = D.outfits.map(o => '<span class="slot' + (outfitUnlocked(meta(), sel.duelist, o) ? ' on' : '') + '" title="' + o.name + '">' + (outfitUnlocked(meta(), sel.duelist, o) ? o.name[0] : '&#128274;') + '</span>').join('') + '<span class="slot" title="locked">&#128274;</span>';
     open('<div class="selWrap"><div class="selLeft"><h2>CHOOSE YOUR DUELIST</h2><div class="portraits">' + grid + '</div></div><div class="selRight panel">' +
-      (portraits[sel.duelist] ? '<canvas id="duelPreview" width="120" height="140" class="prev"></canvas>' : '<img class="prev bob" alt="" hidden data-art="' + sel.duelist + '">') + '<h2>' + D.name + ', ' + D.title + '</h2>' +
+      '<img class="prev bob" alt="" hidden data-art="' + riderModel(sel.duelist) + '">' + '<h2>' + D.name + ', ' + D.title + '</h2>' +
       '<div>Mastery rank <b>' + mst.rank + '</b> ' + bar(mst.frac, mst.next === null ? 'max' : mst.points + ' / ' + mst.next) + '</div>' +
       '<div class="dim">Runs played ' + m.runs + ' &middot; kills ' + m.kills + '</div><p class="joke">&ldquo;' + D.joke + '&rdquo;</p>' +
       '<div><b>Starts with</b> ' + (D.start ? MONSTERS[D.start].name : 'coming later') + '</div><div><b>Passive</b> ' + D.passive + '</div>' + (DUELISTS[sel.duelist] && DUELISTS[sel.duelist].rideStyle ? '<div><b>Ride style</b> ' + DUELISTS[sel.duelist].rideStyle.name + ': ' + DUELISTS[sel.duelist].rideStyle.text + '</div>' : '') +
       (hasSystem(meta(), 'wardrobe') ? '<div class="rowLabel">Outfits</div><div class="slots slotRow">' + outfits + '<span>Regalia</span><span class="slot" title="Regalia slot">&#128081;</span></div>' + boardRow() : '') + '</div></div>' +
       '<div class="navRow"><button id="selBack" class="small">BACK</button><button id="selNext"' + (D.locked || !unlocked(sel.duelist) ? ' disabled' : '') + '>NEXT: CHOOSE A MAP</button></div>', 'duelists');
     document.body.dataset.cam = 'left';       // the Camp camera puts the live duelist on the left, the panels on the right
-    preview = portraits[sel.duelist] ? startBakedPreview($('duelPreview'), portraits[sel.duelist]) : null; for (const im of root().querySelectorAll('img[data-art]')) thumbInto(im, im.dataset.art);       // the real model from its baked frames; the robe stand-in only when a model is missing
+    for (const im of root().querySelectorAll('img[data-art]')) thumbInto(im, im.dataset.art);       // each duelist in its d2- look (src/data/court.js riderModel), drawn from its baked model
     for (const b of root().querySelectorAll('[data-board]')) b.onclick = () => { const M = meta(); if ((M.boards || START_BOARDS).includes(b.dataset.board)) { M.board = b.dataset.board; if (env.persist) env.persist(); showDuelists(); } };
     for (const b of root().querySelectorAll('.portrait')) b.onclick = () => { if (unlocked(b.dataset.d)) { sel.duelist = b.dataset.d; showDuelists(); } else { sel.duelist = b.dataset.d; showDuelists(); } };
     $('selBack').onclick = showMain; $('selNext').onclick = showMaps;
@@ -152,7 +151,7 @@ export function initMenus(env) {
       goals = nearestSummons(mt, 6).map(g => ({ line: shortLine(g.line), have: g.have, need: g.need }));
     } else {
       const all = libEntries(libTab); total = all.length;
-      for (const e of all) { if (!e.open) continue; cells.push({ id: e.id, gid: e.id, name: e.name, el: '', sub: e.sub || '', art: artOf(e.kind, e.id), img: e.kind === 'duelist' && portraits[e.id] ? portraits[e.id].tile : '', text: e.text, tags: [], forms: [], best: 0, toggle: e.toggle, useful: e.useful }); }
+      for (const e of all) { if (!e.open) continue; cells.push({ id: e.id, gid: e.id, name: e.name, el: '', sub: e.sub || '', art: artOf(e.kind, e.id), img: '', text: e.text, tags: [], forms: [], best: 0, toggle: e.toggle, useful: e.useful }); }
       const seen = new Set(); for (const e of all) { if (e.open) continue; const q = questFor(e.kind, e.id); if (!q || seen.has(q.id || q.name)) continue; seen.add(q.id || q.name); goals.push({ line: q.name + ': ' + q.text, have: questProgress(mt, q), need: q.goal }); }
       goals = goals.sort((a, b) => b.have / b.need - a.have / a.need).slice(0, 6);
     }

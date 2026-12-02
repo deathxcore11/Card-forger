@@ -58,7 +58,7 @@ export class ArenaView {
     if (this.scene.fog) { this.scene.fog.near = 400; this.scene.fog.far = 900; }       // (put back by main when the arena goes off)
     this.floor.position.set(A.cx, y - 0.03, A.cz); this.disc.position.set(A.cx, y + 0.01, A.cz); this.disc.scale.setScalar(this.r); this.rim.position.set(A.cx, y + 0.02, A.cz); this.rim.scale.setScalar(this.r); this.mid.position.set(A.cx, y + 0.015, A.cz);
     this.rings.forEach((m, k) => { const rr = (k + 1) * 5; m.visible = rr < this.r; m.position.set(A.cx, y + 0.015, A.cz); m.scale.setScalar(rr); });
-    if (actors) { actors.hideRider = true; for (const o of [actors.player, actors.rig && actors.rig.group, actors.rig && actors.rig.marker, actors.boardG, actors._bRide && actors._bRide.root]) if (o) o.visible = false; }
+    if (actors) { actors.hideRider = true; for (const o of [actors.player, actors.boardG, actors._bRide && actors._bRide.root]) if (o) o.visible = false; }
     if (this.label && (this.lt = (this.lt || 0) + 1) % 10 === 0) {
       let n = 0; const e = g.en; for (let i = 0; i < e.max; i++) n += e.alive[i];
       const S = g.fx3, names = S && S.stopUntil > g.t && S.stopperNames ? '\nshow-stopper: ' + S.stopperNames.join(' + ') : '', rx = S ? '  reactions ' + S.reactions : '';

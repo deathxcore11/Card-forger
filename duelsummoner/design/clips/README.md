@@ -1,8 +1,8 @@
 ﻿# Animation clips as plain data
 
-These files hold the code-made animation clips (the ones written in `src/view/procclips.js` and `src/view/creature.js`) as plain JSON, so the native renderer can load the same clips the web view plays. Nothing in them is a Three.js object. Regenerate them with `node test/export-clips.mjs` (it also proves each file reads back into the same clip, worst difference about 6e-8).
+These files hold the code-made animation clips of the rigged creatures (the ones written in `src/view/creature.js`) as plain JSON, so the native renderer can load the same clips the web view plays. Nothing in them is a Three.js object. Regenerate them with `node test/export-clips.mjs` (it also proves each file reads back into the same clip, worst difference about 6e-8).
 
-Files: `kael.json`, `mira.json` (humanoids, 15 clips each), `ember-wyvern-f1.json`, `life-butterfly.json` (creatures, 11 clips each).
+Files: `ember-wyvern-f1.json`, `life-butterfly.json` (creatures, 11 clips each). The old skinned duelists (humanoid clips) are gone: every duelist is its baked d2- model.
 
 ## Format
 
