@@ -560,6 +560,7 @@ const groundY = (x, z) => Math.min(heightAt(x, z), 40);       // the one ground 
 // ---- sound: the game's events to the pack's cues (codes from design/art-book/audio.mjs and the pack's README; the mix rules are in mix.json) ----
 // ---- sound: the sound thread's director (src/view/sound-director.js) picks every cue, where it sits, when it lands and how crowds thin; this only feeds it the sim's events ----
 const _sdV = new T.Vector3(), JOBOF = { bite: 'melee', dash: 'melee', bolt: 'ranged', beam: 'ranged', seeker: 'ranged', lob: 'area', drop: 'area', pulse: 'area', cone: 'area', plant: 'guard', mark: 'trick' };
+const DUELTELL = ['RV05', 'RV04', 'RV09', 'RV10'];       // dueltell kind (src/sim/duel.js): 0 a thrown line (0.7 s tell), 1 a marked ring, 2 the show-stopper (1.5 s), 3 a summon called back (1.2 s)
 const MAPKEY = { desert: 'desert', ash: 'ashen', 'ashen-orchard': 'ashen', 'frostbound-archive': 'frost', 'kite-steppe': 'steppe', 'stormglass-flats': 'storm', sporefen: 'fen', 'dawn-causeway': 'dawn', 'starless-vault': 'vault' };
 const heraldOnField = () => { const L = game && game.sp; if (!L) return null; for (const s of L) if (s.id === 'herald' && s.hp > 0) return s; return null; };       // the desert's 3:00 elite, the Grave Herald, while he lives (his bell is the bell in the music)
 const SD = createDirector({ play, now: () => (audio.ctx ? audio.ctx.currentTime : 0), clock: musicClock, key: () => audio.musicKey, buildOf,
@@ -584,6 +585,8 @@ function soundFor(type, a, b, c, data) {
   if (type === 'lipair') { SD.event('liptrick', parkMat(), a, b); return; }       // a park bowl's lip: the hit of what the lip is made of
   if (type === 'parkland') { SD.event('parkland', parkMat(), c); if (!fx.settings.reduceMotion) rj.punch = Math.max(rj.punch, Math.min(0.14, 0.05 + 0.012 * Math.max(0, c - 3))); fx.ring(a, groundY(a, b) + 0.06, b, 1.6 + Math.min(1.6, c * 0.12), 0xf3e3c2, 0.32); fx.burst(a, groundY(a, b) + 0.2, b, 8, 0xead2a0, 2.2, 2.5, 0.18, 0.4, 3); return; }       // back down a park wall (the bowl loop, the heart of riding): every landing has weight, a camera dip by the drop and a thin ring where the card meets the floor
   if (type === 'line') { const r = game && game.p && game.p.ride; SD.event('line', data, r ? r.chainUp | 0 : 0, BOWL.chainMax + 1); return; }       // the bowl line's pay step and its top: the ride ladder climbs exactly with the multiplier
+  if (type === 'dueltell') { const code = DUELTELL[c | 0], P = SD.place(a, b, 0); if (code && P.gain > -32) play(code, { pan: P.pan, lp: P.lp, wet: P.wet, gain: P.gain }); return; }       // a world duelist's tell, placed and at once (the pack's rival cues, made to the duel's own tell lengths)
+  if (type === 'slide180') { play('SF010', { gain: -4 }); return; }       // the Powerslide 180: the pack's slide (the carve's spray loop goes on under it)
   SD.event(type, a, b, c, data);
 }
 // ---- park rooms: what the map's parks are built of (the sound of a lip, a landing and a grind), the park the rider is in, and how far the bowl line has grown (the music's park layers follow it)

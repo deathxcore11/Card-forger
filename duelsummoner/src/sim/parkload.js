@@ -49,6 +49,16 @@ function startOf(spec) {
   return { u: 0, v: 0, face: 90, from: 'middle' };
 }
 
+// placed props that make their own sound (src/view/sound-director.js, the sound thread's WIRE.md "1 Dec night"): a sand fall's loop and a wind chime's strikes
+// (prop(x, z, on, kind)), and a brazier post's fire (brazier(x, z, on), the loop that sits at the nearest lit one). World positions, from the park's frame.
+const SOUND_PROPS = { 'pp-sand-fall': 'sand fall', 'pp-wind-chimes': 'wind chime', 'pp-brazier': 'brazier' };
+export function soundProps(P) {
+  const out = []; if (!P || !Array.isArray(P.props)) return out;
+  for (const pr of P.props) { const kind = pr && SOUND_PROPS[pr.id]; if (!kind || !Number.isFinite(pr.u) || !Number.isFinite(pr.v)) continue; const [x, z] = toWorld(P, pr.u, pr.v); out.push({ kind, x: r2(x), z: r2(z) }); }
+  return out;
+}
+function propSounds(g, L, on) { for (const q of L) { if (q.kind === 'brazier') g.emit('brazier', q.x, q.z, on ? 1 : 0); else g.emit('prop', q.x, q.z, on ? 1 : 0, q.kind); } }       // (propknock waits for knock physics: nothing in the sim moves a prop yet)
+
 // Load a park into the running game g. rec: the room record; o: { sandbox = true, start: { u, v, y, face }, mechanics = false, time = 'morning' }.
 // Returns { ok, faults, place, drop, start } or { ok: false, faults } (the game is left as it was). Never throws on a bad record.
 export function loadParkInto(g, rec, o) {
@@ -57,6 +67,7 @@ export function loadParkInto(g, rec, o) {
   if (S && (Math.abs(S.u) > rec.A || Math.abs(S.v) > rec.B)) return { ok: false, faults: B.faults.concat([{ level: 'error', code: 'start', text: 'start [' + S.u + ', ' + S.v + '] is outside the park', at: [S.u, S.v] }]) };
   let keep = !S && inCustom(g) ? riderInPark(g) : null;       // a reload while riding keeps the rider where it is (when it is still inside the new park)
   if (keep && (Math.abs(keep.u) > rec.A - 1 || Math.abs(keep.v) > rec.B - 1)) keep = null;
+  propSounds(g, inCustom(g) ? soundProps(customPlace(g)) : [], false);       // the park before this one: its props' sounds stop
   install(B.spec); builds++;
   g.opts.test = Object.assign({}, g.opts.test || {}, { id: CUSTOM_ID, husks: 0, sandbox: o.sandbox !== false, mechanics: !!o.mechanics }); g.opts.plan = true; g.opts.offers = false;
   if (g.stages && g.mode !== 'classic') { const ti = Math.max(0, TIMES.indexOf(o.time)); g.stage = ti; jumpToStage(g, ti); }       // o.time: morning (the default), evening or night
@@ -69,5 +80,6 @@ export function loadParkInto(g, rec, o) {
   g.tdropMap = g.map; g.tdrop = st ? Object.assign(dropAt(P, st.u, st.v, st.face), { name: P.name }) : null;
   if (!g.tdrop) g.tdropMap = null;       // the first gate (testDrop's own drop point)
   const d = testDrop(g);
+  propSounds(g, soundProps(P), true);       // after the stage's own events (a new stage clears every prop sound), so these stay
   return { ok: true, faults: B.faults, place: P, drop: d, start: st ? { u: r2(st.u), v: r2(st.v), face: r2(st.face), from: st.from } : Object.assign(riderInPark(g) || {}, { from: 'gate' }) };
 }
