@@ -1,14 +1,14 @@
 // The bench arena's view (dev only: loaded by src/main.js when src/core/bench.js turns the arena on; the rules are in src/sim/arena.js).
 // A fixed camera about 60 degrees down over a clean round floor about 40 m across, with a dim floor beyond and no world: the map, its scenery, grass, water,
 // far silhouettes, gate and threads are hidden while it is on. No rider (its body, board, shadow and marker are hidden), no HUD, prompts, minimap, FEEL or test-drop
-// button: a small line at the top left says what is in the ring. The mouse wheel zooms; orbit: true turns the camera slowly round the ring.
+// button: a small line at the top left says what is in the ring. The mouse wheel zooms (it starts at 0.6, closer than the whole ring; setArena({ zoom }) sets it, 0.45 to 2.4); orbit: true turns the camera slowly round the ring.
 const T = window.THREE;
 const PITCH = 60 * Math.PI / 180, ORBIT = 0.06, ZMIN = 0.45, ZMAX = 2.4;
 const HIDE = ['dsui', 'topleft', 'topright', 'minimap', 'rideHud', 'rideHint', 'prompt', 'hint', 'banner', 'lowhp', 'speedlines', 'plate', 'arrow', 'zones', 'buffs', 'duelMarker', 'testReset', 'feelTog', 'feelPanel', 'boss', 'bosscard', 'fusion', 'tags', 'stats', 'devbar', 'buildLabel', 'debug', 'strip', 'stakes', 'rite', 'nextEvent'];
 
 export class ArenaView {
   constructor(scene) {
-    this.scene = scene; this.on = false; this.yaw = 0.6; this.zoom = 1; this.zoomTo = 1; this.orbit = false; this.r = 20; this.fit = 0; this.fitKey = '';
+    this.scene = scene; this.on = false; this.yaw = 0.6; this.zoom = 0.6; this.zoomTo = 0.6; this.orbit = false; this.r = 20; this.fit = 0; this.fitKey = '';
     const G = this.group = new T.Group(); G.visible = false; G.renderOrder = -1;
     const flat = geo => { geo.rotateX(-Math.PI / 2); return geo; }, mat = (hex, o) => new T.MeshBasicMaterial(Object.assign({ color: hex, fog: false }, o || {}));
     this.floor = new T.Mesh(flat(new T.CircleGeometry(400, 48)), mat(0x16141c)); this.floor.position.y = -0.02;       // the dim floor beyond the ring
