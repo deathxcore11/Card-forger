@@ -63,16 +63,16 @@ export function pauseRows(g) {
     return { name: PS.name, here: k === S.cur, extra, rows: PS.zones.map(Z => ({ sign: Z.sign, col: hex(SIGNS[Z.sign].col), prize: SIGNS[Z.sign].name, goal: goalWords(Z, false), state: progressWords(Z), gives: SIGNS[Z.sign].gives, done: !!Z.done })) }; });
 }
 export const PARK_CSS = `
-#pobCard { position:fixed; left:calc(18px + env(safe-area-inset-left)); top:calc(20vh + 46px + env(safe-area-inset-top)); z-index:31; pointer-events:none; width:min(330px, 78vw); font-family:var(--sans, system-ui); color:#f3ead6;
+#pobCard { position:fixed; left:calc(18px + env(safe-area-inset-left)); top:calc(20vh + 46px + env(safe-area-inset-top)); z-index:31; pointer-events:none; width:min(370px, 82vw); font-family:var(--sans, system-ui); color:#f3ead6;
   transform:translateX(-120%); opacity:0; transition:transform .42s cubic-bezier(.2,.9,.3,1), opacity .3s; }
 #pobCard.on { transform:none; opacity:1; }
-#pobCard .pob-in { background:linear-gradient(100deg, rgba(20,14,8,.93), rgba(32,22,12,.86) 82%, rgba(32,22,12,.35)); border-left:3px solid #e3b04b; padding:10px 18px 11px 13px; border-radius:2px 6px 6px 2px; }
+#pobCard .pob-in { background:linear-gradient(100deg, rgba(20,14,8,.93), rgba(32,22,12,.9) 80%, rgba(32,22,12,0)); border-left:3px solid #e3b04b; padding:10px 52px 11px 13px; border-radius:2px 6px 6px 2px; }
 #pobCard .pob-k { font-size:10px; letter-spacing:3px; text-transform:uppercase; color:#cdbb92; }
 #pobCard .pob-name { font-family:var(--serif, Georgia, serif); font-size:23px; line-height:1.1; color:#f8dc8a; margin:2px 0 3px; text-shadow:0 2px 0 rgba(0,0,0,.4); }
 #pobCard .pob-sub, #pobCard .pob-sub2 { font-size:11.5px; color:#d6c8a8; margin-bottom:6px; } #pobCard .pob-sub2 { margin:5px 0 0; }
 #pobCard .pob-row { display:flex; align-items:center; gap:8px; padding:3px 0; font-size:13.5px; border-top:1px solid rgba(255,235,190,.08); opacity:0; transform:translateX(-14px); transition:opacity .3s, transform .35s; }
 #pobCard.on .pob-row { opacity:1; transform:none; } #pobCard .pob-row:nth-child(5) { transition-delay:.08s; } #pobCard .pob-row:nth-child(6) { transition-delay:.16s; } #pobCard .pob-row:nth-child(7) { transition-delay:.24s; }
-#pobCard .pob-row .pob-goal { flex:1; } #pobCard .pob-row .pob-prize { font-size:11px; letter-spacing:1px; text-transform:uppercase; font-weight:600; }
+#pobCard .pob-row .pob-goal { flex:1; } #pobCard .pob-row .pob-prize { white-space:nowrap; text-shadow:0 1px 0 rgba(0,0,0,.6); font-size:11px; letter-spacing:1px; text-transform:uppercase; font-weight:600; }
 #pobCard .pob-row.done { opacity:.45; } #pobCard .pob-row.done .pob-goal { text-decoration:line-through; }
 #pobTrack { position:fixed; left:calc(18px + env(safe-area-inset-left)); top:calc(20vh + 46px + env(safe-area-inset-top)); z-index:30; pointer-events:none; min-width:190px; max-width:min(270px, 70vw); font-family:var(--sans, system-ui); color:#f3ead6;
   background:linear-gradient(100deg, rgba(20,14,8,.78), rgba(20,14,8,.5) 75%, rgba(20,14,8,0)); border-left:2px solid rgba(227,176,75,.8); padding:6px 12px 7px 9px; border-radius:2px 5px 5px 2px; opacity:0; transform:translateY(-6px); transition:opacity .35s, transform .35s; }
