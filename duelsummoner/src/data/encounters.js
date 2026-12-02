@@ -18,15 +18,15 @@ export const ENCOUNTERS = {
   witnessStones: { count: 2, regions: [{ r: [14, 22], deg: [[20, 70], [200, 250]], h: 0 }], minApart: 25, ring: 3.2, choices: 3 },
   broker: { count: 1, regions: [{ r: [39, 47], deg: [[25, 60], [120, 148], [235, 262], [335, 355]], h: 4 }], stock: 3, rarityWeights: { common: 3, rare: 1 } },
   shrines: { count: 4, regions: [{ r: [8, 26], deg: [[0, 360]], h: 0 }], minApart: 16, radius: 7, hold: 5, leaveGrace: 1.5, decayPerSecond: 0.6, choices: 3,
-    // each blessing on a shrine rolls a rarity when the map is built; the stat is multiplied (whole numbers for armour and LP). The circle takes the colour of the best one.
-    rarity: { order: ['common', 'rare', 'epic', 'legendary'], weights: { common: 55, rare: 30, epic: 12, legendary: 3 }, mult: { common: 1, rare: 1.5, epic: 2, legendary: 3 } } },
+    // each blessing on a shrine rolls a rarity when the map is built (its odds: the 'boon' table of src/data/rarity.js); the stat is multiplied (whole numbers for armour and LP). The circle takes the colour of the best one.
+    rarity: { order: ['common', 'rare', 'epic', 'legendary'], mult: { common: 1, rare: 1.5, epic: 2, legendary: 3 } } },
   cardChests: {
     count: 8, basePrice: 30, step: 36, stepGrowth: 24, cap: 6000,     // additive: 30, 66, 126, 210 ... each chest opened adds a step (36, then 60, 84 ...), times the difficulty's priceMul (Hard 1.5), capped (retuned 23 Nov so the coins left at the gate stay near twice the next price). Tune together with the coin income and the coin sinks.
     placement: [{ n: 3, r: [10, 28], deg: [[0, 360]], h: 0 }, { n: 3, r: [36, 50], deg: [[0, 360]], h: 4 }, { n: 2, r: [53, 58], deg: [[0, 360]], h: 5.8 }],
     rarityByOrder: ['common', 'common', 'common', 'rare', 'rare', 'rare', 'epic', 'epic']      // the lowest tier a chest can roll (a hidden floor): the tier is rolled and first seen when the chest is opened, never shown before
   },
   // the big desert: a chest holds one item. Its rarity is rolled when it is opened (shown by the build-up, never on the outside) and grows richer with the stage clock and the stage; an elite's chest rolls higher.
-  itemChests: { odds: { common: 62, rare: 28, epic: 8, legendary: 2 }, perClock: { rare: 6, epic: 14, legendary: 3.5 }, perStage: { epic: 6, legendary: 1.5 }, sealed: { common: 0.4, rare: 1.2, epic: 1.8, legendary: 2 }, luckGain: 2 },
+  // its odds (the Gold table, and the Elite table for an elite's Trophy, a sealed chest and a Wager's prize), the clock and the stage are in src/data/rarity.js
   altar: { count: 1, regions: [{ r: [14, 24], deg: [[-25, 25]], h: 0 }], tributeBonus: 2, banishChoices: 3 },   // one landmark, two labelled actions
   minSpacing: 5,                                                          // spots keep this far from each other
   interactRange: 3.2

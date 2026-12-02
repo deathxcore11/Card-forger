@@ -2,6 +2,7 @@
 import { v2Build, v2Event, v2Egg, v2MaxHp, v2Bell, v2BellUsed, v2Took, v2Sleeve } from './items3.js';
 import { MONSTERS, FUSIONS, SPELLS, ONE_SHOTS, TRAPS, DUELISTS, OFFER, LEVELS, FIELD_RULES, XP, formOf } from '../data/cards.js';
 import { rollSummon, mergeMods, powerOf, modOf, SUMMON_TIERS } from '../data/summonMods.js';
+import { rollTier, rarityCtx, RARITY } from '../data/rarity.js';       // every rarity roll's odds, clock and luck
 import '../data/basics.js';
 import '../data/court.js';       // the Court's summons and Wend, Senna and the five gods join MONSTERS and DUELISTS (the Court's summons are owned only once won)       // the whole roster joins MONSTERS (offered only in a game made with { roster: true })
 import '../data/duelists.js';       // the rest of the cast joins DUELISTS: the 16 duelists of the maps and the 8 secret duelists, each with its model, mouth, main summon and words
@@ -31,7 +32,7 @@ function tableXp(level) { const T = XP.table; if (level <= T.length) return T[le
 export function makeField(duelistId, rng) {
   const D = DUELISTS[duelistId] || DUELISTS.kael;
   const f = { duelist: duelistId, monsters: [null, null, null, null], spells: [null, null, null, null], redraws: OFFER.redraws, banishes: OFFER.banishes, banished: new Set(), picks: 0, firstFusionAt: -1, bonusM: [0, 0, 0, 0], bonusS: [0, 0, 0, 0] };
-  f.monsters[0] = newMonster(D.start, 1, rng); if (rng) { const r = rollSummon(rng, 0, (MONSTERS[D.start] || {}).job); f.monsters[0].rar = r.rarity; f.monsters[0].rm = r.mods; }       // the starter is a rolled copy too
+  f.monsters[0] = newMonster(D.start, 1, rng); if (rng) { const r = rollSummon(rng, 0, (MONSTERS[D.start] || {}).job, null, { minute: 0, stage: 0 }); f.monsters[0].rar = r.rarity; f.monsters[0].rm = r.mods; }       // the starter is a rolled copy too
   return f;
 }
 function newMonster(id, level, rng) { return { id, level, cd: 0.1, ang: (rng ? rng() : 0) * 6.28, x: 0, y: 0, z: 0, px: 0, py: 0, pz: 0 }; }
@@ -158,12 +159,7 @@ export function doFusion(g, id) {
 }
 
 // ---- offers ----
-function rarityRoll(g) {
-  const O = OFFER.rarityOdds, ks = Object.keys(O); let t = 0; for (const k of ks) t += O[k];
-  let r = g.rl() * t, pick = 'common'; for (const k of ks) { r -= O[k]; if (r < 0) { pick = k; break; } }
-  if (g.mods.luck > 0 && g.rl() < g.mods.luck * 1.0) { const i = ks.indexOf(pick); pick = ks[Math.min(ks.length - 1, i + 1)]; }      // luck: sometimes one rarity step up
-  return pick;
-}
+function rarityRoll(g) { return rollTier('card', rarityCtx(g), g.rl); }       // the tier a level-up slot asks for: src/data/rarity.js (clock, stage, difficulty and luck)
 const ORDER = ['common', 'rare', 'epic', 'legendary'];
 
 // every card the duelist can be offered right now
@@ -229,7 +225,7 @@ export function buildOffer(g, minRarity, reroll) {
     take(tier[Math.floor(g.rl() * tier.length)]);
   }
   if (out.length < OFFER.size && !minRarity) { const sw = swapCards(g, out); while (out.length < OFFER.size && sw.length) out.push(sw.splice(Math.floor(g.rl() * sw.length), 1)[0]); }       // a level-up deals three: a full field is topped up with swap cards
-  for (const c of out) if (c.any) { const r = rollSummon(g.rl, g.mods.luck, (MONSTERS[c.id] || {}).job, minRarity === 'legendary' ? 'epic' : minRarity); c.rarity = r.rarity; c.roll = r.mods; delete c.any; }       // each new summon dealt is its own copy: rarity from luck, then its modifiers
+  for (const c of out) if (c.any) { const r = rollSummon(g.rl, g.mods.luck, (MONSTERS[c.id] || {}).job, minRarity === 'legendary' ? 'epic' : minRarity, rarityCtx(g)); c.rarity = r.rarity; c.roll = r.mods; delete c.any; }       // each new summon dealt is its own copy: rarity from luck, then its modifiers
   for (const c of out) { if (isUp(c)) seen[c.id] = g.offerN; } if (!reroll) g.lastOffered = out.map(c => c.id); else g.lastOffered = out.map(c => c.id);
   const flag = out.some(isUp); if (reroll && H.length) H[H.length - 1] = flag; else H.push(flag); if (H.length > 3) H.shift();
   return out;
@@ -268,9 +264,8 @@ export function openLevelOffer(g) {
 const TIERS4 = ['common', 'rare', 'epic', 'legendary'];
 export function rollItemTier(g, chest) {
   if (g.forceChest) return g.forceChest;       // test hook only
-  const I = ENCOUNTERS.itemChests, S = g.stageSpec, f = Math.min(1, g.sc / (S ? S.clock : 720)), st = g.stage | 0, sealed = chest && (chest.kind === 'sealed' || chest.trophy || chest.guaranteed), w = {};
-  for (const k of TIERS4) { w[k] = I.odds[k] + (I.perClock[k] || 0) * f + (I.perStage[k] || 0) * st; if (k === 'epic' || k === 'legendary') w[k] *= 1 + (g.mods.luck + (g.stakes || 0) / 400) * I.luckGain; if (sealed) w[k] *= I.sealed[k]; }
-  let t = 0; for (const k of TIERS4) t += w[k]; let r = g.rl() * t; for (const k of TIERS4) { r -= w[k]; if (r < 0) return k; } return 'common';
+  const sealed = chest && (chest.kind === 'sealed' || chest.trophy || chest.guaranteed);       // an elite's Trophy, a sealed chest, a Wager's prize: the Elite table
+  return rollTier(sealed ? 'elite' : 'chest', rarityCtx(g, (g.stakes || 0) * RARITY.stakesLuck), g.rl);       // the odds, the clock and the stage are all in src/data/rarity.js
 }
 // the app offers only items that have their own model (opts.itemArt): a chest never shows a card without a picture, and the old plain stat items stay out (owner, 28 Nov)
 export const artOk = (g, id) => !(g.opts && g.opts.itemArt) || !!ITEMS[id].v2;

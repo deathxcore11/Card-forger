@@ -2,7 +2,7 @@
 //   newbie  a first-timer: starter pools, goes toward what it can see (the nearest pocket, a mesa to climb), notices the door only when it can see it (a clear line within 200 m, or the red wind within 90 m, or the fog has shown it), simple dodging
 //   skilled a practised player: knows the door's place the moment it rises, farms pockets and sleepers meanwhile
 //   rail | meteor | seal  riders with a build (Rail Dragon grinds, Meteor big air and slams, Seal Runner seal lines and marks); reckless tricks through everything; walker never rides (the control group)
-// usage: node tools/bigbot.mjs <runs> [--player newbie|skilled|rail|meteor|seal|reckless|walker] [--seed0 N] [--stage1] [--full] [--unlocked] [--difficulty easy|medium|hard] [--maxmin N] [--json]
+// usage: node tools/bigbot.mjs <runs> [--god] [--player newbie|skilled|rail|meteor|seal|reckless|walker] [--seed0 N] [--stage1] [--full] [--unlocked] [--difficulty easy|medium|hard] [--maxmin N] [--json]
 //   --stage1  stop a run when the door is woken or the clock hits 12:00 (door-find rate); default plays the whole stage; --full all stages
 //   --unlocked the first 10 runs' unlocks (about 40 items and 8 boons) instead of a fresh save
 import { Game } from '../src/sim/game.js';
@@ -14,6 +14,7 @@ import { DIFFICULTY } from '../src/data/stages.js';
 import { DOOR } from '../src/sim/door.js';
 import { railsNear, sealsNear } from '../src/sim/rails.js';
 import { arenaSealSpots } from '../src/sim/world.js';
+import { tap, tapEnd } from './raritytap.mjs';       // RARITY_OUT=file: one line per run of every offer's rarities (tools/rarityreport.mjs)
 const BUILDS = { rail: ['ember-wyvern', 'kindling-rite', 'twinflare-tyrant', 'pack-drill', 'rails', 'poise', 'ruin-chalk'], meteor: ['cinder-hatchling', 'elemental-litany', 'widening-rite', 'heart-of-the-cards', 'pop', 'quake', 'dune-kite'],
   seal: ['rune-apprentice', 'sigil-familiar', 'astral-magus', 'deep-marks', 'pit-of-seals', 'flowkeep'], reckless: ['ember-wyvern', 'cinder-hatchling', 'swift-draw', 'whirl'] };
 const RIDERS = ['rail', 'meteor', 'seal', 'reckless'];
@@ -103,7 +104,7 @@ const EL = flag('--elite'), ELT = {}, aceT = new Map(); const addEl = (k, v) => 
 const TL = flag('--timeline'), TLrows = [], TLprev = {};
 const rows = [];
 for (let r = 0; r < RUNS; r++) {
-  const seed = SEED0 + r, w0 = Date.now(), g = new Game(seed, { mode: 'run', duelist: 'kael', difficulty: DIF, terrain: 'open', flow: flag('--flow1') ? 'v1' : 'v2', meta: metaFor() }), bot = newBot({ focus: false, world: true }); bot.goalFn = goalFn; if (RIDERS.includes(PLAYER)) { bot.rider = rider; g._prefer = BUILDS[PLAYER]; } if (PLAYER === 'walker') g.opts.noRide = true; bot.why = {}; g.killBy = {}; { const ev = g.event.bind(g); g.event = (ty, d) => { if (ty === 'bailed') { bot.why[d] = (bot.why[d] || 0) + 1; if (process.env.DBG && d === 'angle' && (bot.dbgN = (bot.dbgN || 0) + 1) < 6) console.error('angle', JSON.stringify(bot.cmd), bot.air, g.p.ride.heading.toFixed(2)); } return ev(ty, d); }; } bot.noGateSense = PLAYER !== 'skilled'; g.skilledBuild = PLAYER === 'skilled';
+  const seed = SEED0 + r, w0 = Date.now(), g = new Game(seed, { mode: 'run', duelist: 'kael', difficulty: DIF, terrain: 'open', flow: flag('--flow1') ? 'v1' : 'v2', meta: metaFor() }), bot = newBot({ focus: false, world: true }); bot.goalFn = goalFn; if (RIDERS.includes(PLAYER)) { bot.rider = rider; g._prefer = BUILDS[PLAYER]; } if (PLAYER === 'walker') g.opts.noRide = true; bot.why = {}; g.killBy = {}; { const ev = g.event.bind(g); g.event = (ty, d) => { if (ty === 'bailed') { bot.why[d] = (bot.why[d] || 0) + 1; if (process.env.DBG && d === 'angle' && (bot.dbgN = (bot.dbgN || 0) + 1) < 6) console.error('angle', JSON.stringify(bot.cmd), bot.air, g.p.ride.heading.toFixed(2)); } return ev(ty, d); }; } bot.noGateSense = PLAYER !== 'skilled'; g.skilledBuild = PLAYER === 'skilled'; tap(g); if (flag('--god')) g.god = true;       // --god: the run never ends in a death, so every minute is seen
   let ticks = 0, wokeAt = null, wokeDist = null, clearedAt = null, deadAt = null, doorAt = null; const stageMax = FULL ? g.stages.length : 1;
   while (!g.over && ticks < MAXMIN * 3600 * 4) {
     g.tick(botRecord(g, bot)); ticks++; if (process.env.DBGD && g.door && g.door.state === 'risen') { const dd = Math.hypot(g.map.gate.x - g.p.x, g.map.gate.z - g.p.z); if (bot.minD === undefined || dd < bot.minD) bot.minD = dd; if (bot.riseD === undefined) bot.riseD = Math.round(dd); } if (g.stage === 0) for (const [k, s] of [['lv4', 240], ['lv8', 480], ['lv12', 719]]) if (bot[k] === undefined && g.sc >= s) bot[k] = g.level; if (g.p.ride && g.p.ride.on) bot.rideT = (bot.rideT || 0) + 1; if (g.p.ride && g.p.ride.bailT > 0 && !bot.inBail) { bot.bails = (bot.bails || 0) + 1; bot.inBail = true; } else if (g.p.ride && g.p.ride.bailT <= 0) bot.inBail = false;
@@ -118,6 +119,7 @@ for (let r = 0; r < RUNS; r++) {
     if (g.scTotal + g.sc > MAXMIN * 60) break;
   }
   if (g.over) deadAt = Math.round(g.scTotal + g.sc);
+  tapEnd(g);
   if (process.env.DBGD) console.error(JSON.stringify({ seed, door: g.door && g.door.state, known: !!bot.doorKnown, minD: Math.round(bot.minD), riseD: bot.riseD, dist: g.door && g.door.state === 'risen' ? Math.round(Math.hypot(g.map.gate.x - g.p.x, g.map.gate.z - g.p.z)) : null, riding: !!(g.p.ride && g.p.ride.on), sc: Math.round(g.sc), gate: g.gate.state, over: g.over }));
   rows.push({ fusions: g.fusions | 0, level: g.level, stageReached: g.stage + 1, deathAt: g.over ? Math.round(g.sc) : null, deathGate: g.over ? g.gate.state : null, deathRiding: g.over ? !!(g.p.ride && g.p.ride.on) : null, deathBy: g.over ? (g.lastHurtBy || g.killedBy || null) : null, lv4: bot.lv4, lv8: bot.lv8, lv12: bot.lv12, chorus: g.chorusN || 0, killBy: Object.fromEntries(Object.entries(g.killBy || {}).map(([k, v]) => [g.srcNames[k] || ('src' + k), v])), stakes: Math.round(g.stakes || 0), spawned: g.spawned, why: bot.why, ansN: Object.values(g.ansCount || {}).reduce((a, b) => a + b, 0), flowBest: g.rflow ? g.rflow.best : 0, slams: g.rflow ? g.rflow.slams : 0, bails: bot.bails || 0, rideMin: +((bot.rideT || 0) / 3600).toFixed(2), sc: Math.round(g.sc), seed, doorAt, found: wokeAt !== null && wokeAt <= 720, wokeAt, wokeDist, cleared: clearedAt !== null && !g.over, deadAt, level: g.level, items: g.items.length, kills: g.kills, wall: +((Date.now() - w0) / 1000).toFixed(1) });
   if (!JSON_OUT) process.stderr.write('.');
