@@ -6,7 +6,7 @@
 //   validatePark(rec)    the faults of a record: [{ level: 'error' | 'warn', code, text, op?, prop?, mark?, at?: [u, v] }]; a park with an error is not built
 //   buildPark(rec)       the place spec the game builds (props turned into ops by their ride blocks, styles resolved per map, the ground grid laid as the floor) and the faults
 //   moveOp(op, du, dv, dy), moveMesh(m, du, dv, dy)   an op or a mesh entry moved (not turned) in the park frame: how an area lays its places into its own ops (src/gen/world/areas.js)
-import { makePlaceFrom, placeSpec, sizeFaults, sizeRules, CRUISE, PART_T, MAT, poolDepthAt, evalLocal, MODE_SIM, sweepBuild, sweepBandAt } from '../gen/world/places.js';
+import { makePlaceFrom, placeSpec, sizeFaults, sizeRules, CRUISE, PART_T, MAT, poolDepthAt, evalLocal, MODE_SIM, sweepBuild, sweepBandAt, SWEEP_PROFILES, PATH_DEF } from '../gen/world/places.js';
 import { MAP_SHAPES } from '../data/shapes/index.js';
 import { PARK_MODELS } from '../data/parkModels.gen.js';
 import { resolveStyle, isStyle, styleKeys, PROP_LOOKS, propTintC } from '../gen/world/parkstyle.js';
@@ -48,8 +48,15 @@ const OPS = {
     A('closed', 'flag', { opt: 1, def: 0, note: 'a closed loop (ends within 2 m are welded into one point either way)' }), A('y0', 'y', { def: 0, note: 'floor at its foot' }), A('H', 'len', { min: 0.3, max: 12, note: 'lip height (a point\'s h overrides; heights between points run straight along the path)' }),
     A('R', 'len', { opt: 1, def: 0, min: 0, max: 60, note: 'arc radius; 0: from H and the lip angle. Given, the lip angle follows from H (H over R is cut to R: a 90 degree lip)' }), A('lip', 'cs', { opt: 1, note: '[cos, sin] of the lip angle when R is 0 (62 degrees when not given; 70 or more is vert)' }),
     A('deck', 'len', { opt: 1, def: 3, min: 0, max: 20, note: 'deck width behind the coping, at the lip height' }), A('side', 'type', { opt: 1, def: 'inner', of: ['inner', 'outer', 'left', 'right'], note: 'the side the wall faces: inner (the inside of a loop, or of an open path\'s bend), outer, or left / right of the path as drawn' }),
-    A('o', 'opts', { opt: 1, keys: { mat: 'mat (the wall)', matTop: 'mat (the deck)', arc: 'flag: ridden along its arc (default 1)', wall: 'flag or len 1 to 60: an invisible wall over the coping (true: 30 m), to the sim only; a rider airing out is turned back in, the coping still grinds', r: 'len: corner radius where a point gives none' } })],
-    note: 'a quarter pipe laid along a path (open, or a closed loop with no seam): the same arc as a quarter at every point, one coping grind line along its whole lip' },
+    A('o', 'opts', { opt: 1, keys: { profile: 'type: quarter (default) | kicker | bank | funbox | ledge | wall | stairs | rail: the piece laid along the path (below)', mat: 'mat (the wall, slope, block or steps)', matTop: 'mat (the deck)', arc: 'flag: ridden along its arc (default 1; quarter only)',
+      wall: 'flag or len 1 to 60: an invisible wall over the coping (true: 30 m), to the sim only; a rider airing out is turned back in, the coping still grinds (quarter only)', r: 'len: corner radius where a point gives none',
+      run: 'len 0.5 to 60: bank and funbox, the slope\'s run from crest to foot (default 2.2 H + 0.7 m, the game\'s own banks)', ease: 'int 0-3: bank and funbox, as a bank\'s (default 1: foot and crest rounded; 2 the foot only, a crisp crest to launch from; 0 straight)',
+      wide: 'len: ledge (default 1 m), wall (1 m), stairs (6 m): the width, centred on the path', rise: 'len 0.1 to 0.6: stairs, the step height (default 0.3 m; the flight is cut into whole steps)', rails: 'list: stairs, handrails across the flight, metres from the path (default [0], one down the middle; [] none)',
+      cope: 'flag: bank, kicker, funbox: a ledge grind line with its gold edge along the crest (a bank to ledge)' } })],
+    note: 'a piece laid along a path (open, or a closed loop with no seam), one corner rule and one weld for all: quarter (the default) the same arc as a quarter at every point, one coping grind line along its whole lip; '
+      + 'kicker: the arc to a 32 degree launch lip (the path), no deck behind it unless deck is given (R and lip as the quarter); bank: a slope up to its crest (the path) with a deck behind it; funbox: a closed outline, banks down its outside, a level deck inside (H; side is always outer); '
+      + 'ledge: a block wide metres across, its grind line down the middle of its top; wall: a wall to ride (solid, wall rides on its faces); stairs: steps climbing along the path from the first point (h, else y0) to the last (h, else H), wide across, ridden as a ramp, with handrails (o.rails); '
+      + 'rail: a standing grind rail H over y0 along the path. Heights: a point\'s h is the lip, crest or top there (straight between points); for stairs a point with no h lies on the climb between its neighbours' },
   roller: { args: [A('u', 'u', { note: 'start of the row (the foot of its first hump), middle across' }), A('v', 'v'), A('face', 'deg', { def: 0, note: 'the way the row runs, degrees counter-clockwise from +u' }), A('n', 'int', { min: 1, max: 40, note: 'humps' }),
     A('run', 'len', { min: 1, max: 40, note: 'each hump\'s length along the row' }), A('H', 'len', { min: 0.1, max: 8, note: 'hump height' }), A('gap', 'len', { opt: 1, def: 0, min: 0, max: 60, note: 'flat floor between humps' }), A('wide', 'len', { opt: 1, def: 8, min: 1, max: 80, note: 'width across' }),
     A('y0', 'y', { opt: 1, def: 0, note: 'floor' }), A('o', 'opts', { opt: 1, keys: { mat: 'mat (default stone)', taper: 'len: its sides rounded down over this many metres (default 2, at most half the width)' } })],
@@ -252,7 +259,7 @@ function blockAt(P, u, v, y0) {
   if (Math.abs(u) > P.A || Math.abs(v) > P.B) return null;
   for (const q of P.solids || []) if (Math.hypot(u - q.u, v - q.v) < q.r + 0.3 && q.y + q.h > y0 + 1) return 'a post';
   const e = evalLocal(P, u, v, MODE_SIM), p = e.part; if (!p) return null;
-  if (p.t === T.wall) return 'a wall'; if (p.t === T.sweep && e.fence) return 'a sweep\'s invisible wall'; if ((p.t === T.ledge || p.t === T.ring || p.t === T.kit) && e.h > y0 + 1) return 'a ' + T_NAME[p.t] + ' ' + r2(e.h - y0) + ' m high';
+  if (p.t === T.wall) return 'a wall'; if (p.t === T.sweep && e.fence) return 'a sweep\'s invisible wall'; if (p.t === T.sweep && p.sw.pro === 'wall' && e.h > y0 + 1) return 'a path wall'; if ((p.t === T.ledge || p.t === T.ring || p.t === T.kit) && e.h > y0 + 1) return 'a ' + T_NAME[p.t] + ' ' + r2(e.h - y0) + ' m high';
   return null;
 }
 function dropChecks(P, spec, err, warn) {
@@ -366,15 +373,33 @@ function sweepArgs(a, i, push, warn) {
   const closed = a[1] === 1 || a[1] === true, H = a[3], R = a[4] > 0 ? a[4] : 0, o = a[8] && typeof a[8] === 'object' ? a[8] : {};
   if (closed && a[0].length < 3) push('op-arg', 'a closed loop needs 3 points or more');
   if (a[4] !== undefined && a[4] !== null && a[4] > 0 && a[4] < 1) push('op-arg', 'R ' + a[4] + ' is under 1 (0 takes it from H and the lip)');
-  if (R && a[5]) warn('sweep', 'R is given, so the lip angle follows from the height: lip is not used');
-  if (R && (H > R || a[0].some(q => q[2] > R))) warn('sweep', 'a height over R ' + R + ' is cut to R (a 90 degree lip)');
+  const qk = o.profile === undefined || o.profile === 'quarter' || o.profile === 'kicker';
+  if (qk && R && a[5]) warn('sweep', 'R is given, so the lip angle follows from the height: lip is not used');
+  if (qk && R && (H > R || a[0].some(q => q[2] > R))) warn('sweep', 'a height over R ' + R + ' is cut to R (a 90 degree lip)');
   if (o.wall !== undefined && !(o.wall === true || o.wall === false || o.wall === 0 || o.wall === 1 || (isNum(o.wall) && o.wall >= 1 && o.wall <= 60))) push('op-arg', 'o.wall is not true, false or a height from 1 to 60 m');
   if (o.arc !== undefined && !(o.arc === 0 || o.arc === 1 || o.arc === true || o.arc === false)) push('op-arg', 'o.arc is not 0, 1, true or false');
   for (const key of ['mat', 'matTop']) if (o[key] !== undefined && !Object.values(MAT).includes(o[key])) push('op-arg', 'o.' + key + ' is ' + JSON.stringify(o[key]) + ', not a MAT number');
   if (o.r !== undefined && !(isNum(o.r) && o.r >= 0 && o.r <= 200)) push('op-arg', 'o.r is not a radius from 0 to 200');
-  const S = sweepBuild(a[0], closed, a[2] || 0, H, { R, lip: a[5], deck: a[6], side: a[7], wall: o.wall, r: o.r });
+  const pro = o.profile === undefined ? 'quarter' : o.profile, band = ['ledge', 'wall', 'stairs', 'rail'].includes(pro);
+  if (!SWEEP_PROFILES.includes(pro)) { push('op-arg', 'o.profile is ' + JSON.stringify(o.profile) + ', not one of ' + SWEEP_PROFILES.join(', ')); return a; }
+  const lenKey = (key, lo, hi, only) => { if (o[key] === undefined) return; if (!(isNum(o[key]) && o[key] >= lo && o[key] <= hi)) push('op-arg', 'o.' + key + ' ' + JSON.stringify(o[key]) + ' is not a length from ' + lo + ' to ' + hi + ' m'); else if (only && !only.includes(pro)) warn('sweep', 'o.' + key + ' is for ' + only.join(' or ') + ', not a ' + pro + ': not used'); };
+  lenKey('run', 0.5, 60, ['bank', 'funbox']); lenKey('rise', 0.1, 0.6, ['stairs']); lenKey('wide', pro === 'stairs' ? 1 : 0.3, pro === 'stairs' ? 40 : 10, ['ledge', 'wall', 'stairs']);
+  if (o.ease !== undefined && !(Number.isInteger(o.ease) && o.ease >= 0 && o.ease <= 3)) push('op-arg', 'o.ease is not 0, 1, 2 or 3'); else if (o.ease !== undefined && pro !== 'bank' && pro !== 'funbox') warn('sweep', 'o.ease is for a bank or a funbox, not a ' + pro + ': not used');
+  if (o.cope !== undefined && !(o.cope === 0 || o.cope === 1 || o.cope === true || o.cope === false)) push('op-arg', 'o.cope is not 0, 1, true or false'); else if (o.cope && !['bank', 'kicker', 'funbox'].includes(pro)) warn('sweep', 'o.cope is for a bank, kicker or funbox, not a ' + pro + ': not used');
+  const wide = o.wide > 0 ? o.wide : PATH_DEF.wide[pro] || 1;
+  if (o.rails !== undefined) { if (!Array.isArray(o.rails) || !o.rails.every(isNum)) push('op-arg', 'o.rails is not a list of numbers (metres across the flight from the path)'); else if (pro !== 'stairs') warn('sweep', 'o.rails is for stairs, not a ' + pro + ': not used'); else for (const b of o.rails) if (Math.abs(b) > wide / 2) warn('sweep', 'a handrail ' + b + ' m from the path is off the flight (' + wide + ' m wide): not built'); }
+  if (pro !== 'quarter') { if (o.wall) warn('sweep', 'o.wall is for a quarter: not used'); if (o.arc !== undefined) warn('sweep', 'o.arc is for a quarter: a ' + pro + ' is ridden as ground'); }
+  if (pro !== 'quarter' && pro !== 'kicker' && (R || a[5])) warn('sweep', (R ? 'R' : 'lip') + ' is for a quarter or a kicker, not a ' + pro + ': not used');
+  if (band || pro === 'funbox') { if (a[7] !== undefined && a[7] !== null && a[7] !== 'inner') warn('sweep', 'side is not used by a ' + pro + (pro === 'funbox' ? ' (its banks always face out)' : ' (it is centred on the path)')); }
+  if (pro === 'rail' && (H > 3 || a[0].some(q => q[2] > 3))) warn('sweep', 'a rail over 3 m high: out of reach from the ground');
+  if (pro === 'ledge' && (H > 1.4 || a[0].some(q => q[2] > 1.4))) warn('sweep', 'a ledge over 1.4 m high is a block: the card does not float up onto it');
+  { let tot = 0; for (let j = 1; j < a[0].length; j++) { const p0 = a[0][j - 1], p1 = a[0][j], d = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]); tot += d; if (d >= 0.05 && d < 0.5) warn('sweep', 'points ' + (j - 1) + ' and ' + j + ' are ' + r2(d) + ' m apart: a span under 0.5 m (its corners cannot round there)', { at: [r2(p1[0]), r2(p1[1])] }); }
+    const min = { rail: 3, ledge: 3, stairs: 1.5, bank: 2, kicker: 2, wall: 1, funbox: 0, quarter: 0 }[pro]; if (!closed && tot < min) warn('sweep', 'the path is ' + r2(tot) + ' m long: too short for a ' + pro + ' (' + min + ' m or more)'); }
+  const S = sweepBuild(a[0], closed, a[2] || 0, H, { R, lip: a[5], deck: a[6], side: a[7], wall: o.wall, r: o.r, profile: pro, wide: o.wide, run: o.run, ease: o.ease, rise: o.rise });
+  if (pro === 'stairs' && !S.empty) { const rise = S.stRise, tread = S.len / S.steps; if (S.steps && Math.abs((S.station[S.station.length - 1][1] - S.station[0][1])) > 0.05) { if (tread < 0.25) warn('sweep', 'stairs ' + S.steps + ' steps over ' + r2(S.len) + ' m: treads of ' + r2(tread) + ' m, under 0.25 m (steeper than stairs ride well)'); else if (rise / tread > 0.84) warn('sweep', 'stairs steeper than 40 degrees (' + r2(rise) + ' m risers on ' + r2(tread) + ' m treads)'); }
+    else warn('sweep', 'stairs with no climb: the first and last points are at the same height'); }
   if (S.snapped) warn('sweep', 'its ends, ' + r2(S.snapped) + ' m apart, are welded into one point: a closed loop', { at: [r2(a[0][0][0]), r2(a[0][0][1])] });
-  for (const f of S.faults) { if (f.code === 'reverse') push('op-arg', f.text); else warn('sweep', f.text, f.at ? { at: f.at } : f.i !== undefined && a[0][f.i] ? { at: [r2(a[0][f.i][0]), r2(a[0][f.i][1])] } : null); }
+  for (const f of S.faults) { if (f.code === 'reverse' || f.code === 'open' || f.code === 'closed') push('op-arg', f.text); else warn('sweep', f.text, f.at ? { at: f.at } : f.i !== undefined && a[0][f.i] ? { at: [r2(a[0][f.i][0]), r2(a[0][f.i][1])] } : null); }
   return a;
 }
 // a place built from a spec under a scratch id (never on any map's list); null when it cannot be built

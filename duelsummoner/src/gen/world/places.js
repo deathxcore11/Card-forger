@@ -36,19 +36,36 @@ const PI = 3.141592653589793, HALFPI = 1.5707963267948966;
 const atanP = x => { const x2 = x * x; return x * (0.9998660 + x2 * (-0.3302995 + x2 * (0.1801410 + x2 * (-0.0851330 + x2 * 0.0208351)))); };       // atan on -1..1 (a polynomial: the same bits everywhere)
 const atan2A = (y, x) => { const ax = x < 0 ? -x : x, ay = y < 0 ? -y : y; if (ax === 0 && ay === 0) return 0; let a = ax >= ay ? atanP(ay / ax) : HALFPI - atanP(ax / ay); if (x < 0) a = PI - a; return y < 0 ? -a : a; };
 export const SWEEP = { snap: 2, fenceH: 30, fence0: 0.35, fence1: 1.2, cell: 4, deck: 3, rMin: 1, edgeR: 2 };       // fence0..fence1: the invisible wall's band behind the coping (m); rMin: a fillet whose inside is the floor is at least the run plus this
-const swProf = (S, H) => { if (S.R0 > 0) { const R = S.R0, h = H < R ? H : R; return { R, w: sqrt(h * (2 * R - h)), H: h }; } const R = H / (1 - S.lc); return { R, w: R * S.ls, H }; };
+// the profiles of the one path system (owner's smart sweeps, 2 Dec): each a cross-section laid square to the path's curve at every point. quarter: the sweep's arc up to its lip (the path is the coping);
+// kicker: the same arc to a low launch lip (32 degrees), no deck behind it by default; bank: a straight (eased) slope up to its crest (the path), a deck behind it; funbox: a closed outline, banks down its
+// outside and one level deck inside; ledge, wall, stairs: a band of wide metres centred on the path (a block, a wall to ride, a flight of steps climbing along it); rail: a standing grind rail along it
+export const SWEEP_PROFILES = ['quarter', 'kicker', 'bank', 'funbox', 'ledge', 'wall', 'stairs', 'rail'];
+export const PATH_DEF = { kickC: 0.8480481, kickS: 0.5299193, bankK: 2.2, bankC: 0.7, wide: { ledge: 1, wall: 1, stairs: 6, rail: 0.2 }, rise: 0.3, railY: 0.9, bandR: 0.25 };       // (a bank's run: 2.2 H + 0.7 m, the game's own banks from 0.9 m over 3 m to 4.5 m over 10.5 m)
+const BAND = { ledge: 1, wall: 1, stairs: 1, rail: 1 };
+const swProf = (S, H) => { if (S.pro === 'bank' || S.pro === 'funbox') return { R: 0, w: S.run > 0 ? S.run : PATH_DEF.bankK * H + PATH_DEF.bankC, H }; if (S.band) return { R: 0, w: S.wide / 2, H };
+  if (S.R0 > 0) { const R = S.R0, h = H < R ? H : R; return { R, w: sqrt(h * (2 * R - h)), H: h }; } const R = H / (1 - S.lc); return { R, w: R * S.ls, H }; };
 // the path as points { u, v, h, r }: objects { u, v, h, r } or arrays [u, v, h?, r?]; consecutive repeats dropped; ends within SNAP m welded (closed)
-export function sweepPath(pts, closed, H0) {
+export function sweepPath(pts, closed, H0, noWeld) {
   const P = []; for (const q of pts || []) { const a = Array.isArray(q) ? { u: q[0], v: q[1], h: q[2], r: q[3] } : q && typeof q === 'object' ? { u: q.u, v: q.v, h: q.h, r: q.r } : null; if (!a || !(a.u === a.u && a.v === a.v) || typeof a.u !== 'number' || typeof a.v !== 'number') continue;
-    const o = { u: a.u, v: a.v, h: typeof a.h === 'number' && a.h > 0 ? a.h : H0, r: typeof a.r === 'number' && a.r >= 0 ? a.r : undefined }; const L = P[P.length - 1]; if (L && (L.u - o.u) * (L.u - o.u) + (L.v - o.v) * (L.v - o.v) < 0.0025) continue; P.push(o); }
-  let snapped = 0; if (P.length >= 3) { const a = P[0], b = P[P.length - 1], d = sqrt((a.u - b.u) * (a.u - b.u) + (a.v - b.v) * (a.v - b.v)); if (d < 0.05) { P.pop(); closed = true; } else if (!closed && d <= SWEEP.snap) { a.u = (a.u + b.u) / 2; a.v = (a.v + b.v) / 2; a.h = (a.h + b.h) / 2; P.pop(); closed = true; snapped = d; } }
+    const o = { u: a.u, v: a.v, hg: typeof a.h === 'number' && a.h > 0, h: typeof a.h === 'number' && a.h > 0 ? a.h : H0, r: typeof a.r === 'number' && a.r >= 0 ? a.r : undefined }; const L = P[P.length - 1]; if (L && (L.u - o.u) * (L.u - o.u) + (L.v - o.v) * (L.v - o.v) < 0.0025) continue; P.push(o); }
+  let snapped = 0; if (P.length >= 3) { const a = P[0], b = P[P.length - 1], d = sqrt((a.u - b.u) * (a.u - b.u) + (a.v - b.v) * (a.v - b.v)); if (d < 0.05) { P.pop(); closed = true; } else if (!closed && !noWeld && d <= SWEEP.snap) { a.u = (a.u + b.u) / 2; a.v = (a.v + b.v) / 2; a.h = (a.h + b.h) / 2; P.pop(); closed = true; snapped = d; } }
   return { P, closed: !!closed && P.length >= 3, snapped };
 }
 // everything a sweep is made of, in the place's frame: { prims, cope, grid, ... } (o: { lip, R, deck, side, wall, r }); faults: what was changed to make it ride (for the validator)
 export function sweepBuild(pts, closed0, y0, H0, o) {
-  o = o || {}; const W = sweepPath(pts, closed0, H0), P = W.P, closed = W.closed, n = P.length, S = { y0, closed, snapped: W.snapped, prims: [], cope: [], faults: [], H0, deck: o.deck >= 0 ? o.deck : SWEEP.deck, fence: o.wall ? (o.wall === true || o.wall === 1 ? SWEEP.fenceH : +o.wall) : 0 };
-  S.R0 = o.R > 0 ? o.R : 0; S.lc = o.lip ? o.lip[0] : LIP_C; S.ls = o.lip ? o.lip[1] : LIP_S;
+  o = o || {}; const pro = SWEEP_PROFILES.includes(o.profile) ? o.profile : 'quarter', band = BAND[pro] ? 1 : 0;
+  const W = sweepPath(pts, closed0, H0, pro === 'stairs'), P = W.P, n = P.length; let closed = W.closed;
+  const S = { y0, closed, snapped: W.snapped, prims: [], cope: [], faults: [], H0, pro, band, deck: o.deck >= 0 ? o.deck : pro === 'quarter' || pro === 'bank' ? SWEEP.deck : 0, fence: pro === 'quarter' && o.wall ? (o.wall === true || o.wall === 1 ? SWEEP.fenceH : +o.wall) : 0,
+    wide: o.wide > 0 ? o.wide : PATH_DEF.wide[pro] || 1, run: o.run > 0 ? o.run : 0, ease: o.ease >= 0 && o.ease <= 3 ? o.ease | 0 : 1, rise: o.rise > 0 ? o.rise : PATH_DEF.rise };
+  S.R0 = (pro === 'quarter' || pro === 'kicker') && o.R > 0 ? o.R : 0; S.lc = o.lip ? o.lip[0] : pro === 'kicker' ? PATH_DEF.kickC : LIP_C; S.ls = o.lip ? o.lip[1] : pro === 'kicker' ? PATH_DEF.kickS : LIP_S;
   if (n < 2) { S.empty = true; return S; }
+  if (pro === 'funbox') { if (!closed) S.faults.push({ code: 'open', text: 'a funbox is a closed outline: its ends are ' + r2s(sqrt((P[0].u - P[n - 1].u) * (P[0].u - P[n - 1].u) + (P[0].v - P[n - 1].v) * (P[0].v - P[n - 1].v))) + ' m apart (close it, or bring them within ' + SWEEP.snap + ' m)' });
+    else if (P.some(q => q.hg && Math.abs(q.h - H0) > 1e-9)) S.faults.push({ code: 'level', text: 'a funbox\'s top is level: its points\' own heights are not used (H ' + r2s(H0) + ' m)' }); for (const q of P) q.h = H0; S.fill = closed; }
+  if (pro === 'stairs') { if (closed) { S.faults.push({ code: 'closed', text: 'stairs cannot be a closed loop (they climb from one end to the other)' }); closed = S.closed = false; }       // the stairs climb from the first point (h if given, else the floor) to the last (h if given, else H); a point with no h lies on the straight climb between its neighbours that have one
+    const L = [0]; for (let i = 1; i < n; i++) L.push(L[i - 1] + sqrt((P[i].u - P[i - 1].u) * (P[i].u - P[i - 1].u) + (P[i].v - P[i - 1].v) * (P[i].v - P[i - 1].v)));
+    if (!P[0].hg) P[0].h = 0; if (!P[n - 1].hg) P[n - 1].h = H0; const K = []; for (let i = 0; i < n; i++) if (i === 0 || i === n - 1 || P[i].hg) K.push(i);
+    for (let k = 0; k + 1 < K.length; k++) { const i0 = K[k], i1 = K[k + 1]; for (let i = i0 + 1; i < i1; i++) P[i].h = P[i0].h + (P[i1].h - P[i0].h) * (L[i] - L[i0]) / (L[i1] - L[i0] || 1); }
+    const dh = P[n - 1].h - P[0].h, ns = Math.max(1, Math.round((dh < 0 ? -dh : dh) / S.rise)); S.st0 = P[0].h; S.stRise = dh === 0 ? S.rise : (dh < 0 ? -dh : dh) / ns; S.steps = ns; }
   for (const q of P) q.pf = swProf(S, q.h); S.varH = P.some(q => Math.abs(q.pf.H - P[0].pf.H) > 1e-9); S.p0 = P[0].pf;
   let wMax = 0; for (const q of P) if (q.pf.w > wMax) wMax = q.pf.w; S.wMax = wMax;
   // the facing side: +1 left of the path, -1 right. inner: the inside of a loop (or of an open path's overall bend), outer the other side
@@ -56,17 +73,18 @@ export function sweepBuild(pts, closed0, y0, H0, o) {
   const dirOf = (a, b) => { const du = b.u - a.u, dv = b.v - a.v, L = sqrt(du * du + dv * dv); return { u: du / L, v: dv / L, L }; };
   const segs = []; for (let i = 0; i < (closed ? n : n - 1); i++) segs.push(dirOf(P[i], P[(i + 1) % n]));
   for (let i = 1; i < segs.length; i++) { const a = segs[i - 1], b = segs[i]; turnSum += atan2A(a.u * b.v - a.v * b.u, a.u * b.u + a.v * b.v); }
-  const inner = closed ? (area >= 0 ? 1 : -1) : (turnSum >= 0 ? 1 : -1), side = o.side || 'inner', fs = side === 'left' ? 1 : side === 'right' ? -1 : side === 'outer' ? -inner : inner; S.fs = fs; S.side = side;
+  const inner = closed ? (area >= 0 ? 1 : -1) : (turnSum >= 0 ? 1 : -1), side = pro === 'funbox' ? 'outer' : band ? 'left' : o.side || 'inner', fs = side === 'left' ? 1 : side === 'right' ? -1 : side === 'outer' ? -inner : inner; S.fs = fs; S.side = side;
   // corners: a fillet at each inner point (every point of a loop): tangent length t = r tan(turn/2), r at least the run + rMin where the floor is the inside of the bend, t at most half the shorter side
   const C = []; for (let i = 0; i < n; i++) { if (!closed && (i === 0 || i === n - 1)) { C.push(null); continue; }
     const din = segs[(i - 1 + segs.length) % segs.length], dout = segs[i % segs.length], cr = din.u * dout.v - din.v * dout.u, dt = din.u * dout.u + din.v * dout.v;
     if (dt < -0.9995) { S.faults.push({ code: 'reverse', i, text: 'the path doubles back on itself at point ' + i }); C.push(null); continue; }
     if (cr < 1e-6 && cr > -1e-6) { C.push(null); continue; }
-    const tanH = (cr < 0 ? -cr : cr) / (1 + dt), turn = cr > 0 ? 1 : -1, insideFloor = turn === fs, w = P[i].pf.w;
-    const want = P[i].r !== undefined ? P[i].r : o.r > 0 ? o.r : insideFloor ? w + SWEEP.rMin + 1 : SWEEP.edgeR, rMin = insideFloor ? w + SWEEP.rMin : 0.3;
-    let r = want < rMin ? rMin : want; if (want < rMin - 0.01 && P[i].r !== undefined) S.faults.push({ code: 'raised', i, text: 'corner at point ' + i + ': radius ' + r2s(want) + ' m raised to ' + r2s(r) + ' m (the run ' + r2s(w) + ' m and ' + SWEEP.rMin + ' m), so the floor curves round it' });
+    const tanH = (cr < 0 ? -cr : cr) / (1 + dt), turn = cr > 0 ? 1 : -1, insideFloor = !band && turn === fs, w = P[i].pf.w, wb = band && pro !== 'rail';       // (wb: a band's inside edge, half its width from the path, must not cross itself)
+    const want = P[i].r !== undefined ? P[i].r : o.r > 0 ? o.r : insideFloor ? w + SWEEP.rMin + 1 : wb ? Math.max(SWEEP.edgeR, w + 1) : SWEEP.edgeR, rMin = insideFloor ? w + SWEEP.rMin : wb ? w + PATH_DEF.bandR : 0.3;
+    let r = want < rMin ? rMin : want; if (want < rMin - 0.01 && P[i].r !== undefined) S.faults.push({ code: 'raised', i, text: 'corner at point ' + i + ': radius ' + r2s(want) + ' m raised to ' + r2s(r) + (wb ? ' m (half its width ' + r2s(w) + ' m and ' + PATH_DEF.bandR + ' m), so its inside edge has no crease' : ' m (the run ' + r2s(w) + ' m and ' + SWEEP.rMin + ' m), so the floor curves round it') });
     const endIn = !closed && i - 1 === 0, endOut = !closed && i + 1 === n - 1, tMax = Math.min(din.L * (endIn ? 0.95 : 0.5), dout.L * (endOut ? 0.95 : 0.5));
-    if (r * tanH > tMax) { r = tMax / tanH; if (insideFloor && r < w + 0.05) S.faults.push({ code: 'pinch', i, text: 'corner at point ' + i + ': the sides beside it are too short for a ' + r2s(w + SWEEP.rMin) + ' m fillet; rounded to ' + r2s(r) + ' m, under the run ' + r2s(w) + ' m: the floor creases there' }); }
+    if (r * tanH > tMax) { r = tMax / tanH; if (insideFloor && r < w + 0.05) S.faults.push({ code: 'pinch', i, text: 'corner at point ' + i + ': the sides beside it are too short for a ' + r2s(w + SWEEP.rMin) + ' m fillet; rounded to ' + r2s(r) + ' m, under the run ' + r2s(w) + ' m: the floor creases there' });
+      else if (wb && r < w + 0.05) S.faults.push({ code: 'pinch', i, text: 'corner at point ' + i + ': the sides beside it are too short for a ' + r2s(w + PATH_DEF.bandR) + ' m corner; rounded to ' + r2s(r) + ' m, under half its width ' + r2s(w) + ' m: its inside edge creases there' }); }
     const t = r * tanH, nu = -din.v * turn, nv = din.u * turn, Ti = { u: P[i].u - din.u * t, v: P[i].v - din.v * t }, To = { u: P[i].u + dout.u * t, v: P[i].v + dout.v * t }, c = { u: Ti.u + nu * r, v: Ti.v + nv * r };
     C.push({ r, t, turn, th: 2 * atan2A(tanH, 1), Ti, To, c, din, dout }); }
   // the pieces in order along the path, each with its start s0 along the path: a straight between corners, then the corner's arc
@@ -92,7 +110,8 @@ export function sweepBuild(pts, closed0, y0, H0, o) {
     prims.forEach((pr, k) => { let d; if (pr.k === 0) { let f = ((cu - pr.a.u) * pr.tu + (cv - pr.a.v) * pr.tv) / pr.L; f = f < 0 ? 0 : f > 1 ? 1 : f; const qu = pr.a.u + (pr.b.u - pr.a.u) * f - cu, qv = pr.a.v + (pr.b.v - pr.a.v) * f - cv; d = sqrt(qu * qu + qv * qv); } else { const qu = cu - pr.cu, qv = cv - pr.cv, rr = sqrt(qu * qu + qv * qv); d = rr > pr.r ? rr - pr.r : pr.r - rr; }
       if (d <= far) L.push(k); }); S.grid.push(L); }
   // where the walls meet across the floor (a loop too small for its run, or two legs too close): the foot of each piece checked against the rest of the path
-  for (const pr of prims) { const m = at(pr, 0.5); if (!sweepNear(S, m.u, m.v)) continue; const fu = m.u + SWQ.nu * S.wMax * 0.98, fv = m.v + SWQ.nv * S.wMax * 0.98, g = sweepNear(S, fu, fv); if (g && g.d < S.wMax * 0.98 - 0.15) { S.faults.push({ code: 'tight', text: 'the wall at [' + r2s(m.u) + ', ' + r2s(m.v) + '] meets another part of the same sweep across its floor (the walls need ' + r2s(2 * S.wMax) + ' m between them)', at: [r2s(m.u), r2s(m.v)] }); break; } }
+  if (S.fill) S.poly = pts2.map(q => [q.u, q.v]);
+  if (!band) for (const pr of prims) { const m = at(pr, 0.5); if (!sweepNear(S, m.u, m.v)) continue; const fu = m.u + SWQ.nu * S.wMax * 0.98, fv = m.v + SWQ.nv * S.wMax * 0.98, g = sweepNear(S, fu, fv); if (g && g.d < S.wMax * 0.98 - 0.15) { S.faults.push({ code: 'tight', text: 'the wall at [' + r2s(m.u) + ', ' + r2s(m.v) + '] meets another part of the same sweep across its floor (the walls need ' + r2s(2 * S.wMax) + ' m between them)', at: [r2s(m.u), r2s(m.v)] }); break; } }
   return S;
 }
 const r2s = v => Math.round(v * 100) / 100;
@@ -118,7 +137,21 @@ export function sweepNear(S, u, v) {
   return SWQ;
 }
 // is (u, v) on a sweep's wall (between its foot and its lip)? (the park checker's crossings)
-export function sweepBandAt(p, u, v) { const q = sweepNear(p.sw, u, v); if (!q) return false; const pf = p.sw.varH ? swProf(p.sw, swH(p.sw, q.s)) : p.sw.p0; return q.d > 0.05 && q.d < pf.w - 0.05; }
+export function sweepBandAt(p, u, v) { const S = p.sw; if (S.pro === 'rail' || S.pro === 'ledge') return false; const q = sweepNear(S, u, v); if (!q) return false; if (S.band) return q.d > -S.p0.w + 0.05 && q.d < S.p0.w - 0.05;       // (a ledge or a rail claims nothing: it may stand by anything; a wall or stairs their band)
+  const pf = S.varH ? swProf(S, swH(S, q.s)) : S.p0; return q.d > 0.05 && q.d < pf.w - 0.05; }
+// is (u, v) inside a closed path's curve (a funbox's deck)? the crossings of a ray to +u with its curve
+export function sweepInside(S, u, v) { const Q = S.poly; if (!Q || u < S.u0 || u > S.u1 || v < S.v0 || v > S.v1) return false; let c = false; for (let i = 0, j = Q.length - 1; i < Q.length; j = i++) { const a = Q[i], b = Q[j]; if ((a[1] > v) !== (b[1] > v) && u < (b[0] - a[0]) * (v - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; }
+// a flight of path stairs as the view draws it: the climb's height h rounded up to the next step's top (the sim rides the line of the nosings)
+const stairQ = (S, h) => S.st0 + S.stRise * Math.ceil((h - S.st0) / S.stRise - 1e-6);
+// a non-quarter profile's height at signed distance dd from the path (+ on the facing side), lip height Hh: { h over y0, top: 1 on its deck or top } or null where it adds nothing
+function pathProfile(S, pf, dd, Hh, mode) {
+  const pro = S.pro, PP = PATH_PT;
+  if (S.band) { if (dd < -pf.w || dd > pf.w || pro === 'rail') return null; if (pro === 'stairs') { PP.h = mode === MODE_VIEW ? stairQ(S, Hh) : Hh; PP.top = 1; return PP; } if (mode === MODE_BASE) return null; PP.h = Hh; PP.top = 1; return PP; }
+  if (dd >= 0 && dd <= pf.w) { if (pro === 'kicker') { const x = pf.w - dd; PP.h = pf.R - sqrt(pf.R * pf.R - x * x); } else PP.h = Hh * (S.ease ? bankEase(S.ease, 1 - dd / pf.w) : 1 - dd / pf.w); PP.top = 0; return PP; }
+  if (dd < 0 && (dd >= -S.deck || S.fill)) { PP.h = Hh; PP.top = 1; return PP; }
+  return null;
+}
+const PATH_PT = { h: 0, top: 0 };
 
 // ---- the piece kit: every part is laid in the place's own frame (u along, v across, heights over the deck)
 function kitOf() {
@@ -157,9 +190,15 @@ function kitOf() {
     // a sweep: a quarter laid along a path of points (sweepBuild above). pts [[u, v, h?, r?] or { u, v, h, r }, ...]; closed 0/1; y0 the floor at its foot; H its lip height (a point's h overrides);
     // R the arc's radius (0: from H and the lip angle); lip [cos, sin] (62 degrees when not given); deck the deck's width behind the coping; side inner | outer | left | right;
     // o: { mat, matTop, arc (default 1: ridden along its arc, as the editor's quarters), wall (true or metres: an invisible wall over the coping, to the sim only), r (corner radius) }
-    sweep: (pts, closed, y0, H, Rr, lip, deck, side, o) => { o = o || {}; const S = sweepBuild(pts, !!closed, y0 || 0, H > 0 ? H : 3, { R: Rr, lip, deck, side, wall: o.wall, r: o.r }); if (S.empty) return null;
-      const p = R(T_SWEEP, S.u0, S.v0, S.u1, S.v1, { sw: S, y0: y0 || 0, mat: o.mat || MAT.pool, matTop: o.matTop || MAT.pave2, arc: o.arc === undefined ? 1 : o.arc ? 1 : 0, fence: S.fence });
-      for (const c of S.cope) K.rail([c.a[0], c.a[1] + 0.16, c.a[2]], [c.b[0], c.b[1] + 0.16, c.b[2]], 'coping'); return p; },
+    sweep: (pts, closed, y0, H, Rr, lip, deck, side, o) => { o = o || {}; const S = sweepBuild(pts, !!closed, y0 || 0, H > 0 ? H : 3, { R: Rr, lip, deck, side, wall: o.wall, r: o.r, profile: o.profile, wide: o.wide, run: o.run, ease: o.ease, rise: o.rise }); if (S.empty) return null;
+      const pro = S.pro, M0 = { quarter: MAT.pool, kicker: MAT.stone, bank: MAT.stone, funbox: MAT.stone, ledge: MAT.ledge, wall: MAT.stone, stairs: MAT.step, rail: MAT.stone }[pro];
+      const p = R(T_SWEEP, S.u0, S.v0, S.u1, S.v1, { sw: S, y0: y0 || 0, mat: o.mat || M0, matTop: o.matTop || MAT.pave2, arc: pro !== 'quarter' ? 0 : o.arc === undefined ? 1 : o.arc ? 1 : 0, fence: S.fence });
+      const Y = y0 || 0, L3 = (c, dy) => [[c.a[0], c.a[1] + dy, c.a[2]], [c.b[0], c.b[1] + dy, c.b[2]]];
+      if (pro === 'quarter') for (const c of S.cope) K.rail(...L3(c, 0.16), 'coping');
+      else if (pro === 'ledge' || ((pro === 'bank' || pro === 'kicker' || pro === 'funbox') && o.cope)) for (const c of S.cope) { const [A, B] = L3(c, 0); K.rail(A, B, 'ledge'); K.m({ k: 'edge', a: A, b: B }); }       // a ledge grinds down the middle of its top (as ledgeLine); a bank, kicker or funbox with o.cope along its crest (a bank to ledge)
+      else if (pro === 'rail') pathRail(K, S.cope, 0, 0, Y);
+      else if (pro === 'stairs') for (const b of o.rails === undefined ? [0] : o.rails) if (typeof b === 'number' && (b < 0 ? -b : b) <= S.wide / 2) pathRail(K, S.cope, b, PATH_DEF.railY, Y, S);       // a handrail up the flight at each offset across (default one down the middle)
+      return p; },
     // a roller row: n rounded humps one after another from (u, v) along face (degrees counter-clockwise from +u), each run long and H high, gap of flat floor between, wide across;
     // each hump is one smooth wave (zero slope at its feet, so humps meet with no seam), its two sides rounded down over taper metres. It only ever raises the ground
     roller: (u, v, face, n, run, H, gap, wide, y0, o) => { o = o || {}; const f = (face || 0) * PI / 180, cu = cosA(f), su = sinA(f), N = Math.max(1, n | 0), g = gap > 0 ? gap : 0, Wd = wide > 0 ? wide : 8, tot = N * run + (N - 1) * g, hw = Wd / 2;
@@ -194,9 +233,9 @@ function kitH(p, u, v) {
 function groundGrid(p, u, v) { const fx = (u - p.gu) / p.step, fz = (v - p.gv) / p.step, i = Math.floor(fx), j = Math.floor(fz); if (i < 0 || j < 0 || i >= p.nu - 1 || j >= p.nv - 1) return 0;
   const tx = fx - i, tz = fz - j, H = p.h, n = p.nu, a = H[j * n + i], b = H[j * n + i + 1], c = H[(j + 1) * n + i], d = H[(j + 1) * n + i + 1]; return (a * (1 - tx) + b * tx) * (1 - tz) + (c * (1 - tx) + d * tx) * tz; }
 // ---- one point of a place, in its own frame: the height over the deck and what it is
-const OUT = { h: 0, mat: 0, zone: 0, d: 0, w: 0, part: null, k: 0, pools: 0, top: NaN, fence: 0 };
+const OUT = { h: 0, mat: 0, zone: 0, d: 0, w: 0, part: null, k: 0, pools: 0, top: NaN, fence: 0, kf: 0 };
 export function evalLocal(P, u, v, mode) {
-  let h = 0, mat = MAT.pave, zone = Z_DECK, d = 0, w = 0, part = null, k = 0, inPools = 0, top = NaN, fence = 0;
+  let h = 0, mat = MAT.pave, zone = Z_DECK, d = 0, w = 0, part = null, k = 0, inPools = 0, top = NaN, fence = 0, kf = 0;
   const bi = Math.floor((u + P.A + 1) / 8), bj = Math.floor((v + P.B + 1) / 8);
   if (bi >= 0 && bj >= 0 && bi < P.nbu && bj < P.nbv) { const L = P.bins[bj * P.nbu + bi];
     for (let n = 0; n < L.length; n++) { const p = P.parts[L[n]]; if (u < p.u0 || u > p.u1 || v < p.v0 || v > p.v1) continue;
@@ -221,7 +260,10 @@ export function evalLocal(P, u, v, mode) {
         case T_DRIFT: { const a = (u - p.cu) / p.ru, b = (v - p.cv) / p.rv, e = 1 - a * a - b * b; if (e > 0) { const y = p.y0 + p.H * sstep(0, 1, e * 1.6); if (y > h) { h = y; mat = p.mat; zone = Z_DECK; part = p; } } break; }
         case T_MOUND: { const rr = p.runs, du = u < p.cu0 ? (rr[0] ? (p.cu0 - u) / rr[0] : 2) : u > p.cu1 ? (rr[1] ? (u - p.cu1) / rr[1] : 2) : 0, dv = v < p.cv0 ? (rr[2] ? (p.cv0 - v) / rr[2] : 2) : v > p.cv1 ? (rr[3] ? (v - p.cv1) / rr[3] : 2) : 0, m = du > dv ? du : dv; if (m >= 1) break;
           const y = p.y0 + p.H * (m <= 0 ? 1 : p.ease ? bankEase(p.ease, 1 - m) : 1 - m); if (y > h) { h = y; mat = m <= 0 ? p.matTop : p.mat; zone = Z_DECK; part = p; } break; }
-        case T_SWEEP: { const S = p.sw, q = sweepNear(S, u, v); if (!q) break; const Hh = S.varH ? swH(S, q.s) : S.p0.H, pf = S.varH ? swProf(S, Hh) : S.p0, dd = q.d;
+        case T_SWEEP: { const S = p.sw, q = sweepNear(S, u, v);
+          if (S.pro !== 'quarter') { let e = null; if (q) { const Hh = S.varH ? swH(S, q.s) : S.p0.H; e = pathProfile(S, S.varH && !S.band ? swProf(S, Hh) : S.p0, q.d, Hh, mode); } else if (S.fill && sweepInside(S, u, v)) { PATH_PT.h = S.p0.H; PATH_PT.top = 1; e = PATH_PT; }
+            if (e) { h = p.y0 + e.h; mat = e.top && !S.band ? p.matTop : p.mat; zone = Z_DECK; part = p; d = 0; w = 0; kf = S.pro === 'kicker' && !e.top ? 1 : 0; } break; }       // (a bank, kicker, funbox, ledge, wall or stairs is ground to ride, never a bowl's wall: no lip, no arc)
+          if (!q) break; const Hh = S.varH ? swH(S, q.s) : S.p0.H, pf = S.varH ? swProf(S, Hh) : S.p0, dd = q.d;
           if (dd >= 0 && dd <= pf.w) { const x = pf.w - dd; h = p.y0 + pf.R - sqrt(pf.R * pf.R - x * x); mat = p.mat; d = dd; w = pf.w; zone = dd < 0.7 ? Z_LIP : Z_WALL; part = p; SWQ.H = pf.H; SWQ.R = pf.R; SWQ.w = pf.w; SWQ.wnu = q.nu; SWQ.wnv = q.nv; top = p.y0 + pf.H; fence = 0; }       // the wall: the quarter's own arc at this distance from the lip
           else if (dd < 0 && dd >= -S.deck) { h = p.y0 + Hh; mat = p.matTop; zone = Z_DECK; part = p; top = p.y0 + Hh; fence = 0; }       // the deck behind the coping
           if (mode === MODE_SIM && p.fence && dd <= -SWEEP.fence0 && dd >= -SWEEP.fence1) { h = p.y0 + Hh + p.fence; zone = Z_DECK; part = p; fence = 1; SWQ.H = Hh; SWQ.wnu = q.nu; SWQ.wnv = q.nv; }       // the invisible wall over the coping (the sim only)
@@ -232,7 +274,7 @@ export function evalLocal(P, u, v, mode) {
         case T_KIT: if (mode === MODE_SIM) { const y = kitH(p, u, v); if (y > h) { h = y; zone = Z_DECK; part = p; } } break;
       } } }
   if (inPools > 1 && zone === Z_LIP) zone = Z_WALL;       // a hip (the ridge where two pools cross) is ridden over like any wall: only a rim that meets the deck is a lip that throws the card back
-  OUT.h = h; OUT.mat = mat; OUT.zone = zone; OUT.d = d; OUT.w = w; OUT.part = part; OUT.k = k; OUT.pools = inPools; OUT.top = part && part.t === T_SWEEP ? top : NaN; OUT.fence = part && part.t === T_SWEEP ? fence : 0; return OUT;       // (top: a sweep's lip height here, for its paint; fence: on its invisible wall)
+  OUT.h = h; OUT.mat = mat; OUT.zone = zone; OUT.d = d; OUT.w = w; OUT.part = part; OUT.k = k; OUT.pools = inPools; OUT.top = part && part.t === T_SWEEP ? top : NaN; OUT.fence = part && part.t === T_SWEEP ? fence : 0; OUT.kf = part && part.t === T_SWEEP ? kf : 0; return OUT;       // (top: a sweep's lip height here, for its paint; fence: on its invisible wall)
 }
 export const toLocal = (P, x, z) => { const dx = x - P.x, dz = z - P.z; return [dx * P.c + dz * P.s, -dx * P.s + dz * P.c]; };
 export const toWorld = (P, u, v) => [P.x + u * P.c - v * P.s, P.z + u * P.s + v * P.c];
@@ -259,6 +301,7 @@ export function placeSurface(P, x, z) {
   if (q && q.t === T_POOL && q.arc && o.zone !== Z_FLOOR && o.d < o.w) { const sd0 = o.d, ww = o.w, hip = o.pools > 1, Ra = ww / q.ls, t = (ww - sd0) / Ra, e = 0.3, gu = poolDepthAt(q, u + e, v) - poolDepthAt(q, u - e, v), gv = poolDepthAt(q, u, v + e) - poolDepthAt(q, u, v - e), gl = sqrt(gu * gu + gv * gv) || 1, du = -gu / gl, dv = -gv / gl;
     out.arc = { R: Ra, cos: sqrt(t < 1 ? 1 - t * t : 0), ux: du * P.c - dv * P.s, uz: du * P.s + dv * P.c, top: P.hc + q.y0, vert: q.ls > 0.985, hip }; }       // a pool's wall ridden along its arc: the way up it is straight out from the pool (hip: the ridge where two pools cross is ridden over, it has no lip)
   if (q && q.t === T_SWEEP && (o.zone === Z_WALL || o.zone === Z_LIP)) { const t = (SWQ.w - o.d) / SWQ.R, du = -SWQ.wnu, dv = -SWQ.wnv; if (q.arc) out.arc = { R: SWQ.R, cos: sqrt(t < 1 ? 1 - t * t : 0), ux: du * P.c - dv * P.s, uz: du * P.s + dv * P.c, top: P.hc + q.y0 + SWQ.H, vert: SWQ.w > SWQ.R * 0.985 }; }       // a sweep's wall: as a quarter's, the way up it straight across the curve to the coping
+  if (q && q.t === T_SWEEP && o.kf) out.kick = 1;       // on a path kicker's face: its lip throws the card (sim/ride.js), never a crest short of it
   if (q && q.t === T_SWEEP && o.fence) { const du = SWQ.wnu, dv = SWQ.wnv; out.fence = { ux: du * P.c - dv * P.s, uz: du * P.s + dv * P.c, top: P.hc + q.y0 + SWQ.H + q.fence }; }       // its invisible wall: the way back in (sim/ride.js turns the card off it)
   return out;
 }
@@ -284,7 +327,7 @@ export function placePieces(P) {
   for (const p of P.parts) if (p.t === T_QUARTER) {       // a quarter's lip: the vert line along its top
     const lenA = p.ax === 0 ? p.v1 - p.v0 : p.u1 - p.u0, n = Math.max(1, Math.round(lenA / 2.2)), top = p.ax === 0 ? (p.dir > 0 ? p.u1 : p.u0) : (p.dir > 0 ? p.v1 : p.v0);
     for (let i = 0; i < n; i++) { const s = (p.ax === 0 ? p.v0 : p.u0) + lenA * (i + 0.5) / n; if (p.ax === 0) lipLine(top, s, p.dir, 0, lenA / n); else lipLine(s, top, 0, p.dir, lenA / n); } }
-  for (const p of P.parts) if (p.t === T_SWEEP) for (const c of p.sw.cope) lipLine((c.a[0] + c.b[0]) / 2, (c.a[2] + c.b[2]) / 2, c.ou, c.ov, c.L);       // a sweep's lip: a vert line on every piece of its coping, square to the curve
+  for (const p of P.parts) if (p.t === T_SWEEP && p.sw.pro === 'quarter') for (const c of p.sw.cope) lipLine((c.a[0] + c.b[0]) / 2, (c.a[2] + c.b[2]) / 2, c.ou, c.ov, c.L);       // a sweep's lip: a vert line on every piece of its coping, square to the curve
   for (const R of P.rails) { const a = W(R.a[0], R.a[2]), b = W(R.b[0], R.b[2]), row = [r2(a[0]), r2(P.hc + R.a[1]), r2(a[1]), r2(b[0]), r2(P.hc + R.b[1]), r2(b[1])]; if (R.type === 'coping') coping.push(row); else rails.push(row.concat([R.type])); }
   for (const S of P.solids) { const a = W(S.u, S.v); solids.push([r2(a[0]), r2(P.hc + S.y), r2(a[1]), S.r, S.h]); }
   return (P.pieces = { coping, quarters, rails, solids, doors: [] });
@@ -293,6 +336,16 @@ export function placePieces(P) {
 function ringRail(K, cu, cv, r, y, a0, a1, n) { for (let i = 0; i < n; i++) { const t0 = a0 + (a1 - a0) * i / n, t1 = a0 + (a1 - a0) * (i + 1) / n; K.rail([cu + cosA(t0) * r, y, cv + sinA(t0) * r], [cu + cosA(t1) * r, y, cv + sinA(t1) * r], 'coping'); } }
 // a standing rail (a round bar on feet, the stairs' handrail on level ground): from [u, v] to [u, v] at y over a floor at y0
 function railLine(K, u0, v0, u1, v1, y, y0) { const f = y0 || 0, A = [u0, y, v0], B = [u1, y, v1]; K.rail(A, B, 'rail'); K.m({ k: 'hand', a: A, b: B, foot: [f, f] }); }
+// a standing rail along a path's curve (its coping pieces, each moved b across it, dy over the ground under it): one grind line the card follows round, drawn as a gold bar on posts about every 2.4 m
+// (S given: stairs, the posts stand on the step the view draws)
+function pathRail(K, cope, b, dy, y0, S) {
+  const n = cope.length, loop = n > 2 && cope[n - 1].b === cope[0].a || (n > 2 && Math.abs(cope[n - 1].b[0] - cope[0].a[0]) < 1e-9 && Math.abs(cope[n - 1].b[2] - cope[0].a[2]) < 1e-9);
+  const off = (k, end) => { const c = cope[k], j = end ? (k + 1 < n ? k + 1 : loop ? 0 : -1) : (k > 0 ? k - 1 : loop ? n - 1 : -1), o = j >= 0 ? cope[j] : c; let nu = c.ou + o.ou, nv = c.ov + o.ov; const l = sqrt(nu * nu + nv * nv) || 1; nu /= l; nv /= l;
+    const P = end ? c.b : c.a; return [P[0] - nu * b, P[1] + dy, P[2] - nv * b]; };       // (each end moved along the mean of the two pieces' normals, so the offset line has no gaps at the bends)
+  let run = 2.4; for (let k = 0; k < n; k++) { const c = cope[k], A = b ? off(k, 0) : [c.a[0], c.a[1] + dy, c.a[2]], B = b ? off(k, 1) : [c.b[0], c.b[1] + dy, c.b[2]]; K.rail(A, B, 'rail');
+    const L = sqrt((B[0] - A[0]) * (B[0] - A[0]) + (B[2] - A[2]) * (B[2] - A[2])), fa = S ? y0 + stairQ(S, c.a[1] - y0) : y0, fb = S ? y0 + stairQ(S, c.b[1] - y0) : y0; let post = 0; if (run >= 2.4) { post |= 1; run = 0; } run += L; if (k === n - 1) post |= 2;
+    K.m({ k: 'hand', a: A, b: B, foot: [fa, fb], post }); }
+}
 // a curved rail: an arc of standing rail round (cu, cv), radius r, from angle a0 to a1 in n straight pieces the grind follows round
 function railArc(K, cu, cv, r, y, a0, a1, n, y0) { for (let i = 0; i < n; i++) { const t0 = a0 + (a1 - a0) * i / n, t1 = a0 + (a1 - a0) * (i + 1) / n; railLine(K, cu + cosA(t0) * r, cv + sinA(t0) * r, cu + cosA(t1) * r, cv + sinA(t1) * r, y, y0); } }
 // a stair set with its handrails and cheek walls (sloped ledges): the set climbs along ax toward dir from y0 to y1 over [a0, a1], spanning [b0, b1] across
@@ -473,6 +526,9 @@ export function placeSizes(P) {
     else if (p.t === T_POOL) { let rMax = 0; for (const C of p.C) { const r = C[2] + (C.length > 4 ? Math.min(C[3], C[4]) : 0); if (r > rMax) rMax = r; } const D = Math.max(p.ds, p.dd), runD = D * p.ls / (1 - p.lc), runS = Math.min(p.ds, p.dd) * p.ls / (1 - p.lc);
       out.push({ kind: 'pool', tag: lipTag(p.lc), arc: p.arc, depth: [Math.min(p.ds, p.dd), D], run: f1(runS), span: f1(Math.max(p.u1 - p.u0, p.v1 - p.v0)), floor: f1(2 * rMax - 2 * runD) }); }
     else if (p.t === T_CHAN) out.push({ kind: 'chan', depth: p.D, run: f1(p.w), len: f1(p.a1 - p.a0), floor: f1(2 * p.B - 2 * p.w) });
+    else if (p.t === T_SWEEP && (p.sw.pro === 'bank' || p.sw.pro === 'funbox' || p.sw.pro === 'kicker')) { const S = p.sw; let lo = S.p0; for (const st of S.station) { const pf = swProf(S, st[1]); if (pf.w < lo.w) lo = pf; } out.push({ kind: S.pro === 'kicker' ? 'kicker' : 'bank', path: 1, H: f1(lo.H), run: f1(lo.w), wide: f1(S.len) }); }       // (a path kicker is a launcher, short by design: listed, not measured)
+    else if (p.t === T_SWEEP && p.sw.pro === 'stairs') { const S = p.sw; out.push({ kind: 'stairs', path: 1, H: f1(Math.abs(S.station[S.station.length - 1][1] - S.station[0][1])), run: f1(S.len), wide: f1(S.wide), n: S.steps }); }
+    else if (p.t === T_SWEEP && p.sw.pro !== 'quarter') continue;
     else if (p.t === T_SWEEP) { const S = p.sw; let lo = null; for (const st of S.station) { const pf = swProf(S, st[1]); if (!lo || pf.w < lo.w) lo = pf; } if (!lo) lo = S.p0; out.push({ kind: 'sweep', tag: lipTag((lo.R - lo.H) / lo.R), H: f1(lo.H), R: f1(lo.R), run: f1(p.arc ? lo.R * arcAng(lo.w / lo.R) : lo.w), arc: p.arc, len: f1(S.len), closed: S.closed }); }       // (its lowest point: the shortest run)
     else if (p.t === T_STAIRS) out.push({ kind: 'stairs', H: f1(p.y1 - p.y0), run: f1(p.ax === 0 ? p.u1 - p.u0 : p.v1 - p.v0), wide: f1(p.ax === 0 ? p.v1 - p.v0 : p.u1 - p.u0), n: p.n });
   }
