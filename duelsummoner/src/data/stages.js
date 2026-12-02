@@ -20,6 +20,9 @@ export const RUNSPEC = {
   // XP shaping: level-ups come slowly early and speed up. The XP gained is scaled by start..end over the first `minutes` run minutes
   // (target: about 4 level-ups a minute through the first 4 minutes of Stage 1, about 7.5 a minute by mid Stage 2).
   xp: { start: 0.7, end: 1.0, minutes: 8, growth: 0.35, growFrom: 4 },    // growth: crystal value rises per run minute after growFrom, so late level-ups stay frequent
+  // the big desert's first stage (src/sim/stages.js xpScale): XP per kill x(1 + boost) until holdTo s, fading to x1 by fadeTo s; a surge pays x surge, but in those
+  // first minutes x surgeEarly, rising to x surge from holdTo to fadeTo (the first surge packs about four times the crowd: at full pay minute 2 gave 6 to 7 level-ups, minute 3 two)
+  xpBig: { boost: 1.6, holdTo: 240, fadeTo: 360, surge: 2.2, surgeEarly: 0.6 },
   gate: { x: 0, z: -57, radius: 5.5, arena: { x: 0, z: -12 }, tollPull: { x: 0, z: -2 } },   // stand-in map: the existing Colosseum gate
   overtime: { stepSeconds: 30, baseRate: 2, rateStep: 0.35 },
   // Toll Shades, the clock's answer to broken builds: unkillable, they rise when a stage clock hits 0:00 or afterGateSeconds after the gate boss
