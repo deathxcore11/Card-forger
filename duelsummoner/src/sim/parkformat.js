@@ -264,6 +264,7 @@ function blockAt(P, u, v, y0) {
 }
 function dropChecks(P, spec, err, warn) {
   const A0 = spec.A, B0 = spec.B, st = (spec.marks || []).filter(m => m && (m.k === 'start' || m.k === 'spawn') && isNum(m.u) && isNum(m.v));
+  for (const m of st) warn('start', 'mark ' + spec.marks.indexOf(m) + ' ' + m.k + ': maps carry no start point; a run always drops at the centre of the middle square (the starting zone). The mark is kept only for riding this park alone in the editor');
   (spec.gates || []).forEach((g, i) => {
     const n = IN[g.side], edge = { '-u': Math.abs(g.u + A0), '+u': Math.abs(g.u - A0), '-v': Math.abs(g.v + B0), '+v': Math.abs(g.v - B0) }[g.side];
     if (edge > 1.5) warn('gate-side', 'gate ' + i + ' says side ' + g.side + ' but stands at [' + g.u + ', ' + g.v + '], ' + r2(edge) + ' m off that edge: the rider is dropped 4 m from it facing ' + { '-u': 'east', '+u': 'west', '-v': 'north', '+v': 'south' }[g.side], { gate: i, at: [g.u, g.v] });

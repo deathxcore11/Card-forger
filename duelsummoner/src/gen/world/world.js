@@ -458,8 +458,10 @@ export function makeWorld(seedLo, stageIndex, opts) {
   const rs = rngOf(seed ^ 0x5EED5);
   let sp = null;
   const wetAt = (x, z) => { if (W.waterY === undefined) return false; if (baseH(x, z) < W.waterY + 0.8) return true; for (let a = 0; a < 8; a++) if (baseH(x + cosA(a * TAU / 8) * 10, z + sinA(a * TAU / 8) * 10) < W.waterY + 0.5) return true; return false; };       // the start never stands in or at the edge of water
-  let planFace = null; if (PLAN && parks) { const S0 = PLAN.starts[0], P = S0 && parks.byId[S0.at]; if (P) { const o = 8, uv = { '-v': [0, -(P.B + o)], '+v': [0, P.B + o], '-u': [-(P.A + o), 0], '+u': [P.A + o, 0] }[S0.side] || [0, -(P.B + o)];
-    sp = [P.x + uv[0] * P.c - uv[1] * P.s, P.z + uv[0] * P.s + uv[1] * P.c]; planFace = [P.x - sp[0], P.z - sp[1]]; } }       /* the plan's first start: just outside the named gate, facing into the room (the bell court's south gate, looking north up the Grave Road) */
+  let planFace = null; if (PLAN && parks) { const o = gather9(0, 0);
+    for (let r = 0; r <= 240 && !sp; r += 4) for (let k = 0, n = r ? Math.max(8, Math.round(r * TAU / 6)) : 1; k < n && !sp; k++) { const a = k * TAU / n, x = cosA(a) * r, z = sinA(a) * r;
+      if (wetAt(x, z) || slope(x, z) > 0.22 || spread(x, z, 4) > 0.9 || parks.near(x, z, 10).length || o.blocks.some(b => dist(b.cx, b.cz, x, z) < reachOf(b) + 8)) continue; sp = [x, z]; }
+    if (sp) planFace = [0, 1]; }       /* a hand-built map always drops the run at the centre of its middle square (the starting zone): the nearest clear, dry, flat ground to (0, 0), facing north; maps carry no start points */
   for (let t = 0; t < 4000 && !sp; t++) {
     const r = 40 + (t / 4000) * 700, a = rs() * TAU, x = cosA(a) * r, z = sinA(a) * r, o = gather9(x, z);
     if (t < 3000) { const S = W.sv, u = x * S.c + z * S.s, v = Math.abs(-x * S.s + z * S.c + 22 * sinA(u / 90) - S.off); if (v < 14 || v > 48) continue; }       // the start sits beside the start valley, so its line is in sight within 60 m
