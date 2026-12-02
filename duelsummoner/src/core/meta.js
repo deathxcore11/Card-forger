@@ -206,7 +206,7 @@ export function applyRun(meta, r) {
 // toward the map's feats (parkFeat). The feats' unlocks (UNLOCK-01: a finished feat makes its thing buyable for gold) and what three shards buy are not built yet.
 export function applyParks(meta, P) {
   const add = (k, ids) => { const L = meta[k] || (meta[k] = []); for (const id of ids || []) if (!L.includes(id)) L.push(id); };
-  add('shards', P.shards); add('keepsakes', P.keepsakes);
+  add('shards', P.shards); add('keepsakes', P.keepsakes); add('parkUnlocks', P.unlocks);       // parkUnlocks: what a park's guardian spot gave (src/sim/parkfoes.js), kept as the shards are
   if (P.cleared && P.cleared.length) { const M = meta.parksCleared || (meta.parksCleared = {}), L = M[P.map] || (M[P.map] = []); for (const id of P.cleared) if (!L.includes(id)) L.push(id); }
 }
 export const parkFeat = (meta, map) => ((meta.parksCleared && meta.parksCleared[map]) || []).length;

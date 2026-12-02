@@ -6,6 +6,7 @@ import { familyOf } from '../core/summonUnlocks.js';
 import { v2Clock } from './items3.js';
 import { RUN } from '../data/waves.js';
 import { sealStageStart, sealGateCleared } from './seals.js';
+import { zoneSpawn } from './parkfoes.js';
 import { RUNSPEC, stagesFor, DIFFICULTY, ACES, BIG_PACE, BIG_TUNE } from '../data/stages.js';
 import { initDoor, doorTick, doorReady } from './door.js';
 import { STAKES, stakesDensity, stakesFrac } from './stakes.js';
@@ -386,7 +387,8 @@ function spawner(g, dt, fight, toll) {
   g.spawnAcc += (toll ? spawnRate(420) : spawnRate(te)) * D.spawn * dt * hm * (inBowl ? 3 : 1) * directorMul(g, dt) * (g.big ? surgeMul(g) * stakesDensity(g) : 1) * (g.duelK || 1);       // inside a duel's ring the horde thins to a third (sim/duel.js)
   let live = enemyCount(g.en);
   if (g.spawnAcc > 60) g.spawnAcc = 60;                                // never a runaway backlog
-  while (g.spawnAcc >= 1) { g.spawnAcc -= 1; const kind = pickKind(g, te); if (live < cap) { if (spawnEnemy(g, kind)) live++; } else mergeEnemy(g, kind); }       // past the cap a spawn merges into the nearest of its kind
+  while (g.spawnAcc >= 1) { g.spawnAcc -= 1; let kind = pickKind(g, te); const Z = zoneSpawn(g, kind); if (Z) { if (Z.none) continue; kind = Z.kind; }       // a park's enemy zone (src/sim/parkfoes.js): the rider in that park, the horde comes from inside the ring (and nothing at all from a 'none' zone)
+    if (live < cap) { if (spawnEnemy(g, kind, Z ? Z.at : undefined)) live++; } else mergeEnemy(g, kind); }       // past the cap a spawn merges into the nearest of its kind
 }
 
 // ---- Overtime after Duel On: endless hunters, a captain every 60 s that drops a Sealed Chest ----

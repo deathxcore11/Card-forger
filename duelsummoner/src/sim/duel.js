@@ -40,7 +40,9 @@ export const duelMap = g => !!(g.big && g.mode === 'run' && DUEL_MAPS.includes(t
 // the map's rival rings, in a set order: [{ id, x, z (the ring's middle), mx, mz (where the duelist waits) }]
 export function rivalRings(g) {
   const PK = parksOf(g), out = []; if (!PK) return out;
-  for (const id of Object.keys(PK.byId).sort()) { const P = PK.byId[id], sp = placeSpec(P.kind || id); if (!sp || sp.room !== 'rival') continue; const m = (sp.marks || []).find(k => k.k === 'rival'); if (!m) continue; const w = toWorld(P, m.u, m.v); out.push({ id, x: P.x, z: P.z, mx: w[0], mz: w[1], face: m.face || 0 }); }
+  // a built place's rival mark (room 'rival'), else a Level Builder park's duelist meeting spot (src/sim/parkfoes.js), is where a duelist waits
+  for (const id of Object.keys(PK.byId).sort()) { const P = PK.byId[id], sp = placeSpec(P.kind || id); if (!sp) continue; const L = sp.marks || [], m = (sp.room === 'rival' && L.find(k => k.k === 'rival')) || L.find(k => k.k === 'duelmeet' && Number.isFinite(k.u) && Number.isFinite(k.v)); if (!m) continue;
+    const w = toWorld(P, m.u, m.v); out.push({ id, x: P.x, z: P.z, mx: w[0], mz: w[1], face: m.face || 0 }); }
   return out;
 }
 // the ring the seed picks for the n-th duelist of an act

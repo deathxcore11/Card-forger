@@ -18,6 +18,7 @@ import { spawnEnemy, spotNear } from './enemies.js';
 import { updateGod, godDeath } from './court-fight.js';
 import { updateSecret, secretDeath } from './secret.js';
 import { updateDuel, duelDeath } from './duel.js';
+import { parkFoeDrop, bossArrival } from './parkfoes.js';
 
 const sv = { x: 0, z: 0, d: 0, direct: true }, spot = { x: 0, y: 0, z: 0 };
 const DEG = Math.PI / 180;
@@ -66,7 +67,7 @@ export function echoBoss(g, boss) {
 }
 export function startBoss(g, early, gate) {
   if (g.boss.state !== 'idle') return false;                       // one shared state: only one gate boss at a time
-  const S = SPECIALS.pharaoh, B = gate ? g.map.arena.boss : RUN.bossSpawn;
+  const S = SPECIALS.pharaoh, B = gate ? (bossArrival(g) || g.map.arena.boss) : RUN.bossSpawn;       // a park's boss-arrival mark (a Level Builder park of the map) is where the gate boss lands, when there is one
   const sp = make('pharaoh', gate ? gate.name : S.name, S, B.x, heightAt(B.x, B.z), B.z); sp.hp = sp.maxHp = gate ? gate.hp * g.stageSpec.mult * g.diff.boss * (g.diff.gate || 1) * (g.big ? 1 + 0.5 * Math.min(1, (g.stakes || 0) / 500) : 1) : S.hp * g.hpMul; sp.cd = 3; sp.aux = 6;
   if (gate) { const Z = specialSize(gate.id, 'pharaoh'); sp.role = 'gate'; sp.id = gate.id; sp.enrage = gate.enrage || 1; sp.size = Z.h; sp.radius = Z.radius; sp.k = Z.k; sp.kr = Z.kr; }
   g.sp.push(sp); echoBoss(g, sp); g.gateOpenedAt = early ? (gate ? g.sc : g.t) : -1; g.boss = { state: 'active', early: !!early, t0: g.t, phase: 1, sandT: 0, summonT: S.summon.every, trapT: 2 };
@@ -77,6 +78,7 @@ export function startBoss(g, early, gate) {
 export function damageSpecial(g, sp, dmg, fromX, fromZ, o) {
   if (!sp.alive || sp.dead) return false;
   if (sp.asleep) wake(g, sp);
+  if (sp.park && !sp.park.eng) { sp.park.eng = true; sp.back = false; }       // a park's foe that is hit fights, from wherever it was hit
   o = o || {};
   if (sp.kind === 'warden' && !o.area) {                           // the shield blocks everything from the front
     const f = SPECIALS.warden.shieldHalfArc * DEG, tx = fromX - sp.x, tz = fromZ - sp.z, tl = Math.sqrt(tx * tx + tz * tz) || 1;
@@ -102,6 +104,7 @@ export function damageSpecial(g, sp, dmg, fromX, fromZ, o) {
 
 const credit = (g, sp) => { g.roleKills[sp.role || 'other']++; g.emit('elitefall', sp.x, sp.z); };
 function dropChest(g, x, y, z, sp) {
+  if (sp && sp.park) { dropPickup(g, PICK_XP, x + 1.2, y, z, 30); parkFoeDrop(g, sp); return; }       // a park's elite or guardian: its own chest at its spot (src/sim/parkfoes.js)
   dropPickup(g, PICK_XP, x + 1.2, y, z, 30);
   if (sp && sp.drop === 'card') { g.world.cchests.push({ x, y, z, open: false, rarity: 'rare', free: true }); g.event('banner', 'A Card Chest appears, free.'); g.emit('lootdrop', x, z); }
   else { g.chests.push({ x, y, z, open: false, kind: 'sealed' }); g.event('banner', 'A sealed chest appears.'); g.emit('lootdrop', x, z); }
@@ -142,10 +145,25 @@ function chase(g, sp, spd, dt) {
   settle(o, dt); store(sp);
 }
 
+// A park's elite or guardian (src/sim/parkfoes.js): it stands at its spot until the rider is inside r of it, fights while the rider is inside leash, and walks home and heals when the rider is past
+// leash. True when it acts as an ordinary elite this tick.
+function parkFoeAct(g, sp, dt) {
+  const pk = sp.park, p = g.p, dx = p.x - pk.hx, dz = p.z - pk.hz, d2 = dx * dx + dz * dz;
+  if (!pk.eng && d2 < pk.r * pk.r) { pk.eng = true; sp.back = false; g.event('banner', sp.name + ' stirs.'); }
+  else if (pk.eng && d2 > pk.leash * pk.leash) { pk.eng = false; sp.back = true; sp.st = 0; }
+  if (pk.eng) return true;
+  if (sp.flash > 0) sp.flash -= dt;
+  const hx = sp.hx - sp.x, hz = sp.hz - sp.z, hd = Math.sqrt(hx * hx + hz * hz);
+  if (hd < 0.8) { if (sp.back) { sp.back = false; sp.hp = sp.maxHp; } return false; }       // home: it waits (and is whole again when it came back from a chase)
+  if (!sp.back) return false;
+  load(sp); walk(g, o, hx / hd, hz / hd, SPECIALS.warden.speed * 1.5, dt, Math.min(sp.radius, SCALE.walkRadiusCap), CFG.enemy.stepUp); settle(o, dt); store(sp); sp.face = atan2(hx, hz);
+  return false;
+}
 export function updateSpecials(g, dt) {
   const p = g.p;
   for (const sp of g.sp) {
     if (!sp.alive) continue;
+    if (sp.park && !sp.dead && !parkFoeAct(g, sp, dt)) continue;
     if (sp.asleep) { if (sp.flash > 0) sp.flash -= dt; const sx = p.x - sp.x, sz = p.z - sp.z; if (sx * sx + sz * sz < 18 * 18) wake(g, sp); else continue; }       // asleep: no move, no attack, no bar
     const mul = g.dmgMul * (sp.enrage || 1), kr = sp.kr || 1;
     if (sp.flash > 0) sp.flash -= dt;

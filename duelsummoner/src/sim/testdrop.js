@@ -5,6 +5,7 @@ import { spawnEnemy, enemyCount } from './enemies.js';
 import { sin, cos, atan2 } from './dmath.js';
 import { makeRide } from './ride.js';
 import { placeSpec } from '../gen/world/places.js';
+import { duelTick } from './duel.js';
 
 const PI = 3.141592653589793, R4 = [[1, 0], [0, 1], [-1, 0], [0, -1]], IN = { '-v': [0, 1], '+v': [0, -1], '-u': [1, 0], '+u': [-1, 0] };
 const ID = '([A-Za-z0-9][A-Za-z0-9_-]*)';
@@ -51,6 +52,7 @@ export function testDrop(g) {
 export function testTick(g) {
   g.opts.offers = false; if (g.tdropMap !== g.map) testDrop(g);
   if (g.opts.test && (g.opts.test.id === 'test-park' || g.opts.test.id === 'test-objectives' || g.opts.test.sandbox) && g.field && !(g.arena && g.arena.on)) { const M = g.field.monsters; for (let i = 0; i < M.length; i++) M[i] = null; }       // the test park and a sandbox park (src/sim/parkload.js) are the ride alone: no summons (owner, 1 Dec); the bench arena keeps its summons
+  if (g.opts.test && g.opts.test.mechanics) duelTick(g, 1 / 60);       // a duelist a park's altar or meeting spot woke waits to be met (src/sim/duel.js: off the run's map only such a duelist ticks)
   const n = (g.opts.test && g.opts.test.husks) | 0;
   for (let k = 0; k < 2 && enemyCount(g.en) < n; k++) { const a = g.rsp() * 6.283185307179586, d = 25 + g.rsp() * 35; spawnEnemy(g, 'husk', { x: g.p.x + sin(a) * d, z: g.p.z + cos(a) * d }); }
 }

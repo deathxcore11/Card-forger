@@ -220,8 +220,10 @@ function openStone(g, stone) {
   if (!pick.length) { g.event('banner', 'The stones have nothing left to offer you.'); return; }
   g.offer = { type: 'item', cards: itemCards(g, pick), leave: true, source: stone }; g.event('offer', null);
 }
-function openShop(g) {
-  const B = g.world.broker;
+// a camp's Broker (src/sim/parkfoes.js): the same shop as the map's vendor, its three items rolled once when the rider first rides into the camp; none under the Pauper Oath
+export function campBroker(g, x, y, z) { if (g.oaths && g.oaths.pauper) return null; return { x, y, z, stock: pickStock(g), camp: true }; }
+function openShop(g, B) {
+  B = B || g.world.broker;
   g.offer = { type: 'shop', cards: B.stock.map(s => ({ id: s.id, kind: 'item', isNew: true, to: 1, rarity: ITEMS[s.id].rarity, price: shopPrice(g, s.price), sold: s.sold || !!(ITEMS[s.id].unique && g.items.includes(s.id)), stockRef: s })), leave: true };
   g.event('offer', null);
 }
@@ -270,6 +272,7 @@ export function nearestProp(g) {
   for (const s of W.stones) if (!s.used) consider(s, 'stone', '{use}: Witness Stone, take 1 free item of 3');
   for (const s of W.wagers || []) if (!s.used) consider(s, 'wager', '{use}: Wager Shrine: a gift now, Stakes up 5 to 10%');
   if (W.broker) consider(W.broker, 'broker', '{use}: Relic Broker, buy from 3 items');
+  if (g.campBroker) consider(g.campBroker, 'broker', '{use}: the camp\'s Broker, buy from 3 items');
   if (W.altar && !W.altar.used) consider(W.altar, 'altar', '{use}: Altar of Tribute (Banish a card, or Tribute one from your field)');
   return best;
 }
@@ -277,7 +280,7 @@ export function useProp(g, hit) {
   if (hit.type === 'cchest') openCardChest(g, hit.obj);
   else if (hit.type === 'stone') openStone(g, hit.obj);
   else if (hit.type === 'wager') { if (wager(g, hit.obj)) { const o = itemChestOffer(g, { free: true, kind: 'sealed' }); if (o) { g.offer = o; g.event('offer', null); } else if (g.big) payGold(g, 'places', 60); else g.coins += 60; } }
-  else if (hit.type === 'broker') openShop(g);
+  else if (hit.type === 'broker') openShop(g, hit.obj);
   else if (hit.type === 'altar') openAltar(g, hit.obj);
 }
 
