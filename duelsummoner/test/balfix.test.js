@@ -98,6 +98,12 @@ test('5. a stage boss\'s attacks are named for that boss (deaths read "The Hollo
   assert.ok(!Object.keys(g.damageBy).some(k => /Hollow King|Pharaoh/.test(k)), 'no other boss is named');
 });
 
+test('5b. riding into a big enemy at speed is labelled with that enemy (it read "a big body", 2 of the first 8 Hard deaths after the fixes)', () => {
+  const g = rideGame(); g.god = false; const [x, z] = flatSpot(g); put(g, x, z, 14, PI);
+  spawnEnemy(g, 'golem', { x: g.p.x, z: g.p.z - 4 }); rideRun(g, 40, { ...I, f: 1 });
+  assert.ok((g.damageBy['Ram Golem'] || 0) > 0, 'the Ram Golem is named: ' + JSON.stringify(g.damageBy)); assert.equal(g.damageBy['a big body'], undefined);
+});
+
 test('6. a Special banked within 6 s of a chorus strike does not strike again (the Special skipped the chorus gate)', () => {
   const g = rideGame(), [x, z] = flatSpot(g), F = flowOf(g); assert.ok(g.field.monsters.some(Boolean), 'a summon to strike');
   const special = () => { put(g, x, z, 14, PI, 6, 0); F.meter = 1; rideRun(g, 1, { ...I, special: true }); assert.ok(g.p.ride.combo.special, 'the Special went off'); fall(g, I); return saw(g, 'volley'); };

@@ -17,6 +17,7 @@ import { smashProps } from './smash.js';
 import { explode, damageEnemy, dropPickup, PICK_COIN } from './combat.js';
 import { ECON } from '../data/economy.js';
 import { aiHit } from './enemies.js';
+import { KIND_LIST } from '../data/enemies.js';
 import { breakVasesNear, rideShrineDone } from './world.js';
 import { shrineCourse } from '../gen/world/world.js';
 import { railsNear, sealsNear, sealSet, pipesNear, kickersNear, quartersNear } from './rails.js';
@@ -283,8 +284,9 @@ function runThrough(g, p, r) {
   for (let i = 0; i < e.max; i++) { if (!e.alive[i]) continue; const dx = e.x[i] - p.x, dz = e.z[i] - p.z; if (dx * dx + dz * dz > 1.7 * 1.7 || Math.abs(e.y[i] - p.y) > 1.6) continue;
     if (SMALL[e.kind[i]] && !e.ace[i]) { g.curSrc = g.srcIndex ? g.srcIndex('run-through') : 0; damageEnemy(g, i, 9999, {}); g.curSrc = 0; if (!e.alive[i]) { addTrick(g, r, 'Run Through', RIDE.knock.points); g.emit('knock', e.x[i], e.z[i], r.heading); } }
     else if (p.grounded && !(r.bumpT > g.t)) { r.bumpT = g.t + 0.6; const v = r.speed;       // a big body (a golem, a hunter, an Ace) met at speed (AI v1 threat 1): the card loses 40% of its speed and the rider takes contact damage by speed, a stagger, never a bail unless stalled
-      if (v < 4) { bail(g, r, 'stalled'); g.hurtPlayer(6, true, 'a big body'); }
-      else { r.speed *= 0.6; aiHit(g, e.x[i], e.z[i]); g.hurtPlayer(Math.round(3 + v * 0.5), true, 'a big body'); { const s0 = g.nameSrc('run-through'); damageEnemy(g, i, 20, { kx: ax, kz: az, knock: 1.2 }); g.curSrc = s0; } g.emit('stagger', p.x, p.z, v); } } }
+      const who = (KIND_LIST[e.kind[i]] || {}).name || 'a big body';       // the body's own name on the kill-source label (it read 'a big body')
+      if (v < 4) { bail(g, r, 'stalled'); g.hurtPlayer(6, true, who); }
+      else { r.speed *= 0.6; aiHit(g, e.x[i], e.z[i]); g.hurtPlayer(Math.round(3 + v * 0.5), true, who); { const s0 = g.nameSrc('run-through'); damageEnemy(g, i, 20, { kx: ax, kz: az, knock: 1.2 }); g.curSrc = s0; } g.emit('stagger', p.x, p.z, v); } } }
 }
 // ---- shrines you ride (plan section 10): Ring Shrine, one lap of its ring rail grinded (a second lap lifts the tier); Gate Shrine, its five arches threaded in one go
 const TWO_PI = 6.283185307179586, wrapPi = a => (a > 3.141592653589793 ? a - TWO_PI : a < -3.141592653589793 ? a + TWO_PI : a);
