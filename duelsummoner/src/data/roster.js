@@ -63,7 +63,9 @@ export const bodyFamily = name => { for (const [re, f] of FAMILY) if (re.test(na
 // ---- the monsters the game plays today: roster id -> game id (old saves and the sim keep their ids) ----
 export const LEGACY = { 'ember-wyvern': 'ember-wyvern', 'cinder-hatchling': 'cinder-hatchling', 'rune-newt': 'rune-apprentice', 'sigil-familiar': 'sigil-familiar', 'twinflare-tyrant': 'twinflare-tyrant', 'astral-strix': 'astral-magus' };
 export const ALIAS = Object.fromEntries(Object.entries(LEGACY).map(([r, g]) => [g, r]));
-const LEGACY_PARENTS = { 'twinflare-tyrant': ['ember-wyvern', 'cinder-hatchling'], 'astral-strix': ['rune-newt', 'sigil-familiar'] };       // the plan names the nine old Fusions without parents; these two come from the game
+const LEGACY_PARENTS = { 'twinflare-tyrant': ['ember-wyvern', 'cinder-hatchling'], 'astral-strix': ['rune-newt', 'sigil-familiar'],       // the plan names the nine old Fusions without parents; these two come from the game,
+  'hoarfrost-colossus': ['rime-sprite', 'frost-lynx'], 'gloam-herald': ['lantern-firefly', 'hollow-shade'], 'bastion-tortoise': ['pebble-golemling', 'burrow-mole'],       // the other seven from the Fusion Lab's own named pairs (src/lab/fusion.js FX_NAMED),
+  'venomire-hydra': ['bog-toad', 'thornback-hedgehog'], 'tempest-roc': ['gale-ferret', 'kite-ray'], 'cinder-manticore': ['smolder-imp', 'bone-pup'], 'hoard-drake': ['coin-crab', 'lucky-kit'] };       // its old block ids read as the basics that wear those bodies
 
 // ---- models: the block model by name, else an element stand-in (a Core family monster of the same element), listed by standIns() ----
 const formsOf = model => { if (!model) return []; const m = /^(.*?)([123])$/.exec(model); return m ? [1, 2, 3].map(k => m[1] + k) : [model]; };
