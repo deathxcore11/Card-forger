@@ -70,7 +70,7 @@ export function runOne({ seed, difficulty = 'medium', skill = 'avg', meta = 'ful
   const eff = {}, effMin = []; let effReact = 0;
   g.effTap = d => { const k = g.inSlam && !g.curSrc ? 'landing-slam' : g.srcNames[g.curSrc]; eff[k] = (eff[k] || 0) + d; const m = Math.floor(runT() / 60); effMin[m] = (effMin[m] || 0) + d; if (g.inReact > 0) effReact += d; };
   const LIM = maxMin * 3600;
-  while (!g.over && !g.won && g.tickN < LIM) {
+  while (!g.over && !g.won && g.tickN < LIM && g.callN < LIM * 2) {       // callN counts menu ticks too: a stuck offer cannot hang the run
     g.tick(goodRecord(g, bot));
     if (g.tickN % 30 === 0) {       // twice a second: bosses and elites (time to kill on the sim clock, which runs on through the gate fight)
       scan();

@@ -7,7 +7,7 @@
 //   strong  always the best pick, sees every tell at once, ollies, flips and grabs, the special every time, 40 s of Overtime
 // The walking, aiming and dodging come from tools/bot.mjs; the bot keeps a generator of its own, so the sim's streams are never touched.
 import { newBot, botRecord } from './bot.mjs';
-import { takeCode, MENU_LEAVE } from '../src/sim/input.js';
+import { takeCode, MENU_LEAVE, MENU_PASS } from '../src/sim/input.js';
 import { ITEMS, BLESSINGS } from '../src/data/items.js';
 import { pairPush } from '../src/sim/field.js';
 import { exploredAt } from '../src/sim/fog.js';
@@ -46,12 +46,17 @@ export function cardValue(g, c) {
 }
 function pick(g, bot) {
   const o = g.offer, rec = bot.rec, sk = bot.sk; rec.menu = 0;
-  let best = -1, bs = -1e9; o.cards.forEach((c, i) => { if (c.sold) return; const v = cardValue(g, c); if (v > bs) { bs = v; best = i; } });
-  if (best < 0) { rec.menu = MENU_LEAVE; return rec; }
-  if (sk.noise > 0 && o.cards.length > 1 && o.cards[best].kind !== 'fusion' && bot.rng() < sk.noise) { const live = o.cards.map((c, i) => i).filter(i => !o.cards[i].sold); best = live[Math.floor(bot.rng() * live.length) % live.length]; }       // a misread: any card of the offer
+  // a card the game will not take (a unique item already owned, say) leaves the same offer open: after 200 tries in a row it is set aside, and with
+  // nothing left the bot leaves (or passes). Only a stuck offer ever gets there, so a run that never sticks plays exactly as before.
+  if (o === bot.offerWas) { if (++bot.offerTries >= 200) { bot.offerTries = 0; bot.offerBad.add(bot.lastPick); } } else { bot.offerWas = o; bot.offerTries = 0; bot.offerBad = new Set(); }
+  const ok = (c, i) => !c.sold && !bot.offerBad.has(i);
+  let best = -1, bs = -1e9; o.cards.forEach((c, i) => { if (!ok(c, i)) return; const v = cardValue(g, c); if (v > bs) { bs = v; best = i; } });
+  if (best < 0) { rec.menu = o.leave || o.type === 'shop' ? MENU_LEAVE : MENU_PASS; return rec; }
+  if (sk.noise > 0 && o.cards.length > 1 && o.cards[best].kind !== 'fusion' && bot.rng() < sk.noise) { const live = o.cards.map((c, i) => i).filter(i => ok(o.cards[i], i)); best = live[Math.floor(bot.rng() * live.length) % live.length]; }       // a misread: any card of the offer
+  bot.lastPick = best;
   if (o.type === 'shop') rec.menu = g.coins >= (o.cards[best].price || 1e9) && !o.cards[best].sold ? takeCode(best) : MENU_LEAVE;
   else rec.menu = takeCode(best);
-  bot.picks.push([+((g.scTotal || 0) + g.sc).toFixed(1), o.type, o.cards[best].kind, o.cards[best].id, o.cards[best].rarity || 'common']);
+  if (bot.offerTries === 0) bot.picks.push([+((g.scTotal || 0) + g.sc).toFixed(1), o.type, o.cards[best].kind, o.cards[best].id, o.cards[best].rarity || 'common']);
   return rec;
 }
 
@@ -107,7 +112,7 @@ function ride(g, bot, c) {
 export function newGoodBot(skill, seed) {
   const sk = SKILLS[skill]; if (!sk) throw new Error('unknown skill ' + skill);
   const bot = newBot({ focus: false, world: true });
-  Object.assign(bot, { sk, skill, rng: lcg(0x9E3779B1 ^ Math.imul(seed | 0, 2654435761) ^ skill.length), picks: [], specials: 0, k: 0, air: 0, popT: 0, popAt: 0, skip: new Set(), stay: 0, hd: 0, hdT: -1e9, circleAfter: sk.otFarm });
+  Object.assign(bot, { sk, skill, rng: lcg(0x9E3779B1 ^ Math.imul(seed | 0, 2654435761) ^ skill.length), picks: [], offerWas: null, offerTries: 0, offerBad: new Set(), lastPick: -1, specials: 0, k: 0, air: 0, popT: 0, popAt: 0, skip: new Set(), stay: 0, hd: 0, hdT: -1e9, circleAfter: sk.otFarm });
   bot.hd = bot.rng() * 6.283;
   bot.goalFn = goal; bot.rider = ride; bot.urgentFn = skyGoal;
   const memo = new WeakMap();
