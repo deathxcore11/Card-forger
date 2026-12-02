@@ -286,12 +286,12 @@ export const PALETTES = {
      }
     },
     "roles": {
-     "stone": "#876b5f",
-     "trim": "#c08e5e",
-     "cloth": "#56505e",
-     "wood": "#46332e",
-     "metal": "#242023",
-     "plant": "#485e4d",
+     "stone": "#88695e",
+     "trim": "#c48758",
+     "cloth": "#584a57",
+     "wood": "#45332e",
+     "metal": "#282428",
+     "plant": "#4b5d4e",
      "glow": "#fdbb5d"
     },
     "fixtures": {
@@ -407,12 +407,12 @@ export const PALETTES = {
      }
     },
     "roles": {
-     "stone": "#c6bdb2",
-     "trim": "#d3c1a5",
-     "cloth": "#908489",
-     "wood": "#877569",
-     "metal": "#383237",
-     "plant": "#96a08d",
+     "stone": "#c7bdb4",
+     "trim": "#d4c2a7",
+     "cloth": "#90858b",
+     "wood": "#8b7769",
+     "metal": "#393338",
+     "plant": "#9aa494",
      "glow": "#c39d50"
     },
     "fixtures": {
@@ -528,12 +528,12 @@ export const PALETTES = {
      }
     },
     "roles": {
-     "stone": "#6c5142",
-     "trim": "#b76831",
-     "cloth": "#653331",
-     "wood": "#281d1a",
-     "metal": "#1e1a1d",
-     "plant": "#3d3d35",
+     "stone": "#6c5144",
+     "trim": "#b7602e",
+     "cloth": "#43404c",
+     "wood": "#271d1a",
+     "metal": "#262225",
+     "plant": "#404038",
      "glow": "#fd815d"
     },
     "fixtures": {
@@ -649,12 +649,12 @@ export const PALETTES = {
      }
     },
     "roles": {
-     "stone": "#d5a278",
-     "trim": "#f5be80",
-     "cloth": "#755a71",
-     "wood": "#6a3725",
+     "stone": "#d4a279",
+     "trim": "#f2c181",
+     "cloth": "#765b71",
+     "wood": "#673625",
      "metal": "#2d272b",
-     "plant": "#648b5c",
+     "plant": "#64895c",
      "glow": "#fdd55d"
     },
     "fixtures": {
@@ -770,12 +770,12 @@ export const PALETTES = {
      }
     },
     "roles": {
-     "stone": "#91a081",
-     "trim": "#7db996",
-     "cloth": "#60616c",
-     "wood": "#464d3b",
-     "metal": "#2a2628",
-     "plant": "#5b805c",
+     "stone": "#91a080",
+     "trim": "#72ba88",
+     "cloth": "#63545f",
+     "wood": "#454c3b",
+     "metal": "#2b2728",
+     "plant": "#5c7e5b",
      "glow": "#6befe1"
     },
     "fixtures": {
@@ -891,12 +891,12 @@ export const PALETTES = {
      }
     },
     "roles": {
-     "stone": "#cecbc5",
-     "trim": "#d1c1a1",
-     "cloth": "#77616b",
-     "wood": "#959086",
-     "metal": "#383436",
-     "plant": "#a8aba2",
+     "stone": "#cfccc7",
+     "trim": "#d2c2a6",
+     "cloth": "#6e5f6b",
+     "wood": "#999489",
+     "metal": "#312d30",
+     "plant": "#aeb2aa",
      "glow": "#fdd85d"
     },
     "fixtures": {
