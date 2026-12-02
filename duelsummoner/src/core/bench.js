@@ -157,9 +157,11 @@ if (ASK && CUSTOM) { ASK.go = true; ensureCustom(); }
 const PARK_Q = []; let parkMsg = null;
 // only the frame that holds the game (the level editor) may load a park: the message must come from window.parent, and from the parent's own origin when the page can tell it
 const parentWin = () => (typeof window !== 'undefined' && window.parent && window.parent !== window ? window.parent : null);
+// an origin that names no one: 'null' (a file page, a sandboxed frame) or a file: origin (Chrome says 'file://' for a page opened from disk, the offline ride: tools/offline-ride.mjs)
+export const opaqueOrigin = o => !o || o === 'null' || /^file:/i.test(o);
 function parentOrigin() {
-  try { const ao = typeof location !== 'undefined' && location.ancestorOrigins; if (ao && ao.length && ao[0] && ao[0] !== 'null') return ao[0]; } catch (e) { /* none */ }
-  try { if (typeof document !== 'undefined' && document.referrer) { const o = new URL(document.referrer).origin; if (o && o !== 'null') return o; } } catch (e) { /* none */ }
+  try { const ao = typeof location !== 'undefined' && location.ancestorOrigins; if (ao && ao.length && ao[0] && !opaqueOrigin(ao[0])) return ao[0]; } catch (e) { /* none */ }
+  try { if (typeof document !== 'undefined' && document.referrer) { const o = new URL(document.referrer).origin; if (o && !opaqueOrigin(o)) return o; } } catch (e) { /* none */ }
   return null;       // (a file page or no referrer: only the window check applies)
 }
 const PARENT_ORIGIN = typeof window !== 'undefined' ? parentOrigin() : null;
@@ -273,7 +275,8 @@ export function bootBench(env) {
   let park = null, parkChain = Promise.resolve(), exitArm = true, keyHeld = 0, selT = -1, selRT = false;
   const wait = (ok, ms) => new Promise(res => { const t0 = Date.now(), f = () => (ok() ? res(true) : Date.now() - t0 > ms ? res(false) : setTimeout(f, 50)); f(); });
   const parent = () => (typeof window !== 'undefined' && window.parent && window.parent !== window ? window.parent : null);
-  const tell = (msg, to, origin) => { const t = to || parent(); if (!t) return; const o = origin && origin !== 'null' ? origin : PARENT_ORIGIN || '*'; try { t.postMessage(msg, o); } catch (e) { warn('bench: the park message could not be sent: ' + (e && e.message)); } };
+  // a file parent ('null' or 'file://') is answered with '*': it goes to that one window all the same
+  const tell = (msg, to, origin) => { const t = to || parent(); if (!t) return; const o = !opaqueOrigin(origin) ? origin : PARENT_ORIGIN || '*'; try { t.postMessage(msg, o); } catch (e) { warn('bench: the park message could not be sent: ' + (e && e.message)); } };
   async function loadParkNow(rec, o) {
     o = Object.assign({ sandbox: true, mechanics: false }, S && S.time ? { time: S.time } : {}, o || {});       // time: the setup's time word (time=night in the address) unless the call gives its own
     if (typeof rec === 'string') { try { rec = JSON.parse(rec); } catch (e) { return { ok: false, faults: [{ level: 'error', code: 'record', text: 'the park is not JSON: ' + e.message }] }; } }
