@@ -136,12 +136,20 @@ export function fusionsReady(g) {
   return out.slice(0, 4);
 }
 // the monsters of a Fusion pair you field that are not both at the Fusion level yet, lower first; .relax is set once the higher of the two has reached OFFER.fusionPushAt
+// A named pair (RECIPES) comes first. Since any two summons fuse (owner, 27 Nov), with no named pair on the field the pair is the two highest-level summons that can fuse
+// (ties: the higher rank, then the earlier zone), so a run climbs one pair to the Fusion as the loop says (pick, level to 10, fuse, repeat). Read-only: it never registers a Fusion.
+const canFuse = (a, b) => a !== b && (!!RECIPES.find(r => (r.a === a && r.b === b) || (r.a === b && r.b === a)) || !!elderOf(a, b) || Math.max(rankOf(a), rankOf(b)) < 4);
+const pushIds = (ma, mb, FL) => { const ids = [ma, mb].filter(m => m.level < FL).sort((x, y) => x.level - y.level).map(m => m.id); ids.relax = Math.max(ma.level, mb.level) >= OFFER.fusionPushAt; return ids; };
 export function pairPush(g) {
-  const f = g.field;
+  const f = g.field, FL = FIELD_RULES.fusionLevel;
   for (const r of RECIPES) {
     const ma = f.monsters.find(m => m && m.id === r.a), mb = f.monsters.find(m => m && m.id === r.b); if (!ma || !mb) continue;
-    const FL = FIELD_RULES.fusionLevel; if (ma.level >= FL && mb.level >= FL) continue;
-    const ids = [ma, mb].filter(m => m.level < FL).sort((x, y) => x.level - y.level).map(m => m.id); ids.relax = Math.max(ma.level, mb.level) >= OFFER.fusionPushAt; return ids;
+    if (ma.level >= FL && mb.level >= FL) continue;
+    return pushIds(ma, mb, FL);
+  }
+  if (!f.noFusion) {
+    const M = f.monsters.map((m, z) => (m ? { m, z } : null)).filter(Boolean).sort((x, y) => y.m.level - x.m.level || rankOf(y.m.id) - rankOf(x.m.id) || x.z - y.z).map(x => x.m);
+    for (let i = 0; i < M.length; i++) for (let j = i + 1; j < M.length; j++) { if ((M[i].level >= FL && M[j].level >= FL) || !canFuse(M[i].id, M[j].id)) continue; return pushIds(M[i], M[j], FL); }
   }
   const none = []; none.relax = false; return none;
 }

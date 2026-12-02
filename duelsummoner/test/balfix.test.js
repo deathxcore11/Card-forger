@@ -6,7 +6,7 @@ import { Game } from '../src/sim/game.js';
 import { startBoss } from '../src/sim/specials.js';
 import { spawnEnemy } from '../src/sim/enemies.js';
 import { damageEnemy, killEnemy } from '../src/sim/combat.js';
-import { anyFusion, doFusion } from '../src/sim/field.js';
+import { anyFusion, doFusion, pairPush, buildOffer } from '../src/sim/field.js';
 import { fusionState, fusionTick } from '../src/sim/fusion.js';
 import { FUSION } from '../src/data/fusion.js';
 import { KINDS, KIND_LIST } from '../src/data/enemies.js';
@@ -104,4 +104,20 @@ test('6. a Special banked within 6 s of a chorus strike does not strike again (t
   assert.equal(special(), true, 'the first Special strikes');
   assert.equal(special(), false, 'a second one a moment later waits for the gate');
   g.t += 6.1; assert.equal(special(), true, 'after 6 s it strikes again');
+});
+
+test('7. any two summons fuse, so the pair push works for any fielded pair, not only the two named recipes (runs made about 2 Fusions, the first near 10:00-12:00)', () => {
+  // Ember Wyvern and Rune Newt are not a named recipe (their partners Cinder Hatchling and Sigil Familiar are not on the field), but they fuse (anyFusion)
+  const g = plain(); g.level = 10; g.field.monsters[0] = { id: 'ember-wyvern', level: 5, cd: 0 }; g.field.monsters[1] = { id: 'rune-apprentice', level: 3, cd: 0 };
+  assert.ok(anyFusion('ember-wyvern', 'rune-apprentice'), 'the two fuse');
+  const p = pairPush(g); assert.deepEqual([...p], ['rune-apprentice', 'ember-wyvern'], 'the lower partner first'); assert.equal(p.relax, true, 'the higher one is past the push level');
+  let withUp = 0, lower = 0; for (let n = 0; n < 200; n++) { g.upgHist = [true, true]; const ups = buildOffer(g).filter(c => c.kind === 'monster' && !c.isNew); if (ups.length) withUp++; if (ups.some(c => c.id === 'rune-apprentice')) lower++; }
+  assert.equal(withUp, 200, 'every offer holds the pair\'s upgrade, even after two upgrade offers in a row (it was starved: 0 of 200)'); assert.equal(lower, 200, 'and it is the lower partner\'s');
+  // the pair is the two highest-level summons; a pair both at the Fusion level is waiting for its Fusion, so the next pair is pushed; no Fusion bought, no push
+  g.field.monsters[2] = { id: 'sigil-familiar', level: 1, cd: 0 }; g.field.monsters[3] = { id: 'cinder-hatchling', level: 2, cd: 0 };
+  assert.deepEqual([...pairPush(g)], ['cinder-hatchling', 'ember-wyvern'], 'a named recipe on the field comes first');
+  g.field.monsters[3] = { id: 'lantern-firefly', level: 2, cd: 0 }; g.field.monsters[1].level = 10; g.field.monsters[0].level = 10;
+  assert.deepEqual([...pairPush(g)], ['sigil-familiar'], 'Rune Newt is level 10 and Sigil Familiar is its named partner'); g.field.monsters[2] = null;
+  assert.deepEqual([...pairPush(g)], ['lantern-firefly'], 'the two at level 10 wait for their Fusion; the next pair is the highest that is not');
+  g.field.noFusion = true; assert.equal(pairPush(g).length, 0, 'no Fusion bought: no push');
 });
