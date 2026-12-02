@@ -113,6 +113,7 @@ export class Game {
     this.shades = []; this.shadeOn = false; this.shadeAge = 0; this.merged = 0; this.caps = makeCaps(); this.tollT = K.tollEverySec; this.upgHist = []; this.roleKills = { elite: 0, bossA: 0, bossB: 0, gate: 0, other: 0 }; this.callN = 0; this.endAt = -1; this.runs = this.runs || new Int32Array(6 * 4096); this.runN = 0;
     this.srcNames = ['other']; this.srcClassOf = []; this.bracketDmg = new Float64Array(10); this.curSrc = 0; this.markDepth = 0; this.dealtLog = {}; this.fusionGuard = null; this.curChain = -1; this.fusionRule = this.opts && this.opts.fusionRule === 2 ? 2 : 3; this.fxHit = chainHit; this.aiHitFn = aiHit;       // the fusion rule: 3 = layered chains (src/sim/fusion.js); 2 = each Fusion's own fixed attack
     this.chestsOpenedTotal = 0; this.stagesCleared = 0; this.stageFacts = []; this.swiftChips = 0; this.duelOn = false; this.stagePrompt = ''; this.bDown = false; this.gateDown = null; this.desc = null; this.circle = null; this.altar = null; this.heat = 1;
+    this.intro = this.opts.intro > 0 ? { t: 0, len: +this.opts.intro } : null;       // the run's opening (LOAD-08, the summoner's mouth): the world waits until the view ends it or its length runs out (opts.intro, seconds; 0 or unset: no wait, as every test and bot runs)
     initRun(this);                                                  // opts.mode: 'classic' (default, one 8:00 stage), 'run' (three stages) or 'quick' (Quick Duel)
   }
 
@@ -148,6 +149,7 @@ export class Game {
   // THE entry point: one fixed 1/60 s tick from one quantised input record. No variable time ever reaches the rules.
   // While an offer (level-up, chest, Altar, shop, shrine) is open the world is frozen and the tick only reads rec.menu.
   tick(rec) {
+    if (this.intro) { this.intro.t += STEP; if (this.intro.t >= this.intro.len) this.skipIntro(); return; }       // the opening: no tick is recorded or simulated (clock, spawns and harm all wait), so a replay never sees it
     this._record(rec);
     if (this.tape) this.tape.push([rec.mx, rec.mz, rec.yaw, rec.buttons, rec.menu]);
     if (rec.menu && isTempo(rec.menu)) { applyTempo(this, rec.menu); rec.menu = 0; }       /* the band's tempo and phase (src/sim/beat.js), not a menu choice */
@@ -155,6 +157,7 @@ export class Game {
     if (this.over) return;
     decode(rec, this._cmd); this._tick(STEP, this._cmd);
   }
+  skipIntro() { if (!this.intro) return false; this.intro = null; return true; }       // the opening ends (played out, or skipped by a tap, A or Space); the next tick is the run's first
   _menu(code) {
     if (!code) return;
     if (code >= MENU_TAKE && code <= MENU_TAKE + 3) this.choose(code - MENU_TAKE);
