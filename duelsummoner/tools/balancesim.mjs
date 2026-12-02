@@ -1,9 +1,10 @@
 // The balance simulator: whole runs of the real run setup (the big desert, flow v2, always on the card, loot opened by passing it), headless,
 // played by the good-player bot (tools/goodbot.mjs) at a skill level, one JSON row per run. It reads the game and never changes a number.
 // Speed: no view, no per-tick logging, the sim's own fixed 1/60 s tick (the only step it is deterministic at: a tape is 1/60 s records).
-//   node tools/balancesim.mjs --runs N --difficulty easy|medium|hard --skill weak|avg|strong --seed S --out file.json [--meta full|fresh] [--jobs J] [--maxmin M] [--duelist kael]
+//   node tools/balancesim.mjs --runs N --difficulty easy|medium|hard --skill weak|avg|strong --seed S --out file.json [--meta full|fresh] [--jobs J] [--maxmin M] [--duelist kael] [--resume] [--heapmb 2048]
+//   --out is rewritten after every run; --resume keeps the runs already in it and plays only the missing seeds. With --jobs each run gets its own worker thread.
 // The rows go to --out (and a one-line summary per run to stderr); tools/balancereport.mjs turns one or more of these files into markdown tables.
-import { writeFileSync } from 'node:fs';
+import { writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { pathToFileURL } from 'node:url';
 import { Game } from '../src/sim/game.js';
@@ -108,19 +109,20 @@ const line = r => `seed ${r.seed} ${r.difficulty}/${r.skill}: ${r.result} at ${r
 async function main() {
   const argv = process.argv.slice(2), val = (f, d) => (argv.includes(f) ? argv[argv.indexOf(f) + 1] : d);
   const cfg = { runs: +val('--runs', 1), difficulty: val('--difficulty', 'medium'), skill: val('--skill', 'avg'), seed: +val('--seed', 1), meta: val('--meta', 'full'), maxMin: +val('--maxmin', 60), duelist: val('--duelist', 'kael') };
-  const out = val('--out', null), jobs = Math.max(1, Math.min(+val('--jobs', 1), cpus().length)), w0 = performance.now(), rows = [];
-  const seeds = Array.from({ length: cfg.runs }, (_, i) => cfg.seed + i);
-  if (jobs === 1) for (const seed of seeds) { const r = runOne({ ...cfg, seed }); rows.push(r); process.stderr.write(line(r) + '\n'); }
-  else {
+  const out = val('--out', null), jobs = Math.max(1, Math.min(+val('--jobs', 1), cpus().length)), heapMb = +val('--heapmb', 2048), w0 = performance.now(), rows = [];
+  let seeds = Array.from({ length: cfg.runs }, (_, i) => cfg.seed + i);
+  if (out && argv.includes('--resume') && existsSync(out)) { const old = JSON.parse(readFileSync(out, 'utf8')); for (const r of old.runs) if (r.result !== 'error' && seeds.includes(r.seed)) rows.push(r); const have = new Set(rows.map(r => r.seed)); seeds = seeds.filter(s => !have.has(s)); process.stderr.write('resume: ' + rows.length + ' runs kept, ' + seeds.length + ' to play\n'); }
+  const save = () => { rows.sort((a, b) => a.seed - b.seed); const res = { config: cfg, wallSec: r1((performance.now() - w0) / 1000), runs: rows }; if (out) writeFileSync(out, JSON.stringify(res)); return res; };       // written after every run: a killed batch keeps what it finished
+  const got = r => { rows.push(r); process.stderr.write((r.result === 'error' ? 'seed ' + r.seed + ' ERROR ' + r.error : line(r)) + '\n'); save(); };
+  if (jobs === 1) for (const seed of seeds) got(runOne({ ...cfg, seed }));
+  else {       // one worker thread per run (its memory is all given back when it ends), at most --jobs at once, each with a heap ceiling
     const { Worker } = await import('node:worker_threads'); let next = 0;
-    await Promise.all(Array.from({ length: jobs }, () => new Promise((done, fail) => {
-      const w = new Worker(new URL('./balancesim-worker.mjs', import.meta.url));
-      const feed = () => { if (next < seeds.length) w.postMessage({ ...cfg, seed: seeds[next++] }); else { w.terminate(); done(); } };
-      w.on('message', r => { rows.push(r); process.stderr.write(line(r) + '\n'); feed(); }); w.on('error', fail); feed();
-    })));
-    rows.sort((a, b) => a.seed - b.seed);
+    const one = seed => new Promise(done => { let fin = false; const w = new Worker(new URL('./balancesim-worker.mjs', import.meta.url), { resourceLimits: { maxOldGenerationSizeMb: heapMb } });
+      const end = r => { if (fin) return; fin = true; got(r); w.terminate(); done(); };
+      w.on('message', end); w.on('error', e => end({ ...cfg, seed, result: 'error', error: String(e && e.message || e) })); w.on('exit', c => end({ ...cfg, seed, result: 'error', error: 'worker exited ' + c }));
+      w.postMessage({ ...cfg, seed }); });
+    await Promise.all(Array.from({ length: jobs }, async () => { while (next < seeds.length) await one(seeds[next++]); }));
   }
-  const res = { config: cfg, wallSec: r1((performance.now() - w0) / 1000), runs: rows };
-  if (out) writeFileSync(out, JSON.stringify(res)); else console.log(JSON.stringify(res));
+  const res = save(); if (!out) console.log(JSON.stringify(res));
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();

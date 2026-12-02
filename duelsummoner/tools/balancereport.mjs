@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 
 const files = process.argv.slice(2); if (!files.length) { console.error('usage: node tools/balancereport.mjs <balancesim json> ...'); process.exit(1); }
 const groups = [];
-for (const f of files) { const d = JSON.parse(readFileSync(f, 'utf8')), c = d.config; groups.push({ key: c.difficulty + ' / ' + c.skill + (c.meta && c.meta !== 'full' ? ' / ' + c.meta : ''), rows: d.runs, wall: d.wallSec }); }
+for (const f of files) { const d = JSON.parse(readFileSync(f, 'utf8')), c = d.config; groups.push({ key: c.difficulty + ' / ' + c.skill + (c.meta && c.meta !== 'full' ? ' / ' + c.meta : ''), rows: d.runs.filter(r => r.result !== 'error'), errors: d.runs.filter(r => r.result === 'error').length, wall: d.wallSec }); }
 
 const med = a => { const s = a.filter(x => x !== null && x !== undefined && !Number.isNaN(x)).sort((x, y) => x - y); return s.length ? s[Math.floor((s.length - 1) / 2)] : null; };
 const pct = (a, p) => { const s = a.filter(x => x !== null && x !== undefined).sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.floor(s.length * p))] : null; };
@@ -19,7 +19,7 @@ const metric = (name, fn) => [name, ...groups.map(g => fn(g.rows, g))];
 
 out.push('## Outcomes\n');
 out.push(table(H, [
-  metric('runs', r => r.length),
+  metric('runs', (r, g) => r.length + (g.errors ? ' (+' + g.errors + ' failed to finish)' : '')),
   metric('win (last stage boss down)', r => pc(r.filter(x => x.result === 'win').length, r.length)),
   metric('death', r => pc(r.filter(x => x.result === 'death').length, r.length)),
   metric('timeout', r => pc(r.filter(x => x.result === 'timeout').length, r.length)),
