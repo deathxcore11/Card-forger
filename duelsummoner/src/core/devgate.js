@@ -8,7 +8,7 @@ import { PLAYER } from './build.js';
 // every word that opens a dev door. A word not listed here is never returned by devParam.
 export const DEV_WORDS = ['debug', 'gym', 'test', 'husks', 'trick', 'special', 'fps', 'motion', 'dev', 'blocks', 'composite', 'scenery', 'props', 'terrain', 'arch', 'menuseed', 'menuarch',
   'proof', 'seed', 'sample', 'roster', 'foot', 'flow', 'plan', 'feel3', 'beat', 'board', 'court', 'fxlab', 'detail', 'device', 'name', 'rigyaw', 'moments',
-  'go', 'at', 'rider', 'hand', 'items', 'boons', 'spells', 'time', 'diff', 'god', 'slow', 'spawn', 'setup', 'profile', 'map', 'theme', 'arena', 'horde'];
+  'go', 'at', 'rider', 'hand', 'items', 'boons', 'spells', 'time', 'diff', 'god', 'slow', 'spawn', 'setup', 'profile', 'map', 'theme', 'arena', 'horde', 'mouth'];
 // words the game itself uses (the map pick restarts the page on ?map=<theme>): present alone they do not make a dev session
 const PLAIN = new Set(['map', 'theme']);
 

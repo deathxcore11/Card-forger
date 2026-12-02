@@ -84,7 +84,7 @@
   /* the run's opening (LOAD-08): the summoner's mouth plays with the run HUD hidden; a quiet skip prompt and the stage's name as an area name */
   #mouthName, #mouthSkip { display:none; position:fixed; left:0; right:0; text-align:center; pointer-events:none; z-index:40; color:#fff; text-shadow:0 2px 6px rgba(0,0,0,.7); }
   body.mouthOn #mouthSkip { display:block; bottom:max(18px, env(safe-area-inset-bottom)); font:600 13px/1 system-ui, sans-serif; letter-spacing:.12em; text-transform:uppercase; opacity:.7; }
-  body.mouthOn #mouthName { display:block; top:16vh; opacity:0; transition:opacity .6s; } body.mouthOn #mouthName.on { opacity:1; }
+  body.mouthOn #mouthName { display:block; top:max(10px, 4vh); opacity:0; transition:opacity .6s; } body.mouthOn #mouthName.on { opacity:1; }
   #mouthName small { display:block; font:600 clamp(11px, 1.6vh, 15px)/1.4 system-ui, sans-serif; letter-spacing:.4em; text-transform:uppercase; color:#f3d98a; } #mouthName b { display:block; font:700 clamp(24px, 5vh, 46px)/1.2 Georgia, serif; letter-spacing:.06em; }
   body.mouthOn .hud, body.mouthOn #tags, body.mouthOn #dsui, body.mouthOn #rideHud, body.mouthOn #minimap, body.mouthOn #speedlines, body.mouthOn #lowhp { visibility:hidden !important; }
   @media (prefers-reduced-motion: reduce) { #mouthName { transition:none; } }
