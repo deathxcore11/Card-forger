@@ -1,27 +1,33 @@
-// A prop's look and tint on its baked model (the level editor's "Model look" and tint swatches), the same rules the editor draws with.
-// The looks are the models thread's palette recipes, assets/models/looks-desert.js: a classic script that sets window.DS_LOOKS { LOOKS, ORDER, apply, palette, tint, family }.
-// It is shared with the editor as it is, so it is loaded with a script tag, not imported. Missing or broken: props are drawn as made (fail soft).
-let _p = null;
-export function loadLooks(src = 'assets/models/looks-desert.js') {
-  if (_p) return _p;
-  const have = () => (typeof window !== 'undefined' && window.DS_LOOKS && typeof window.DS_LOOKS.apply === 'function' ? window.DS_LOOKS : null);
-  if (have() || typeof document === 'undefined') return (_p = Promise.resolve(have()));
-  _p = new Promise(res => { try { const s = document.createElement('script'); s.src = src; s.async = true; s.onload = () => res(have()); s.onerror = () => { console.warn('looks: ' + src + ' did not load, props are drawn as made'); res(null); }; document.head.appendChild(s); } catch (e) { res(null); } });
-  return _p;
-}
-export const looksReady = () => (typeof window !== 'undefined' && window.DS_LOOKS && typeof window.DS_LOOKS.apply === 'function' ? window.DS_LOOKS : null);
+// A prop's model drawn in the palette's colours (src/gen/world/palette.js): every colour of the baked model plays a role (src/data/modelRoles.gen.js: stone, trim, cloth, wood, metal, plant, glow),
+// and the palette says what each role becomes. A role the palette leaves null stays as made. A colour keeps its light or dark relative to its role, so the shading of the model survives
+// (a role colour is what the role's average colour turns into: ROLE_REF there). Glow keeps its own lightness and takes the role colour's hue and saturation. A col multiplies the result.
+import { ROLE_OF, ROLE_REF, MODEL_ROLE } from '../data/modelRoles.gen.js';
 
-// a copy of a merged model geometry (position, normal, color) with each vertex colour put through the look (L: DS_LOOKS) and multiplied by tintC (0xrrggbb).
-// palette: the model's EWV3 palette [{ r, g, b, glow }] (0..1), so each colour keeps its glow flag for the look's family rules. Null when there is nothing to change.
-export function recolorGeo(geo, palette, look, tintC, L) {
-  const doLook = !!(look && look !== 'base' && L && L.LOOKS && L.LOOKS[look]), doTint = Number.isFinite(tintC) && tintC !== null;
-  if (!geo || (!doLook && !doTint)) return null;
+const rgb = c => [((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255];
+function toHsl(c) { const [r, g, b] = rgb(c), mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2; let h = 0, s = 0;
+  if (mx !== mn) { const d = mx - mn; s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn); h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; } return [h, s, l]; }
+function fromHsl(h, s, l) { h = ((h % 360) + 360) % 360; const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l), f = n => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)); return (Math.round(f(0) * 255) << 16) | (Math.round(f(8) * 255) << 8) | Math.round(f(4) * 255); }
+const clamp = v => (v < 0 ? 0 : v > 1 ? 1 : v);
+const REF_L = Object.fromEntries(Object.entries(ROLE_REF).map(([r, c]) => [r, toHsl(c)[2] || 0.01]));
+
+// the role of one colour of a model (modelId: its own overrides first; glow: the palette entry is flagged glow)
+export const roleOf = (k, glow, modelId) => (glow ? 'glow' : (modelId && MODEL_ROLE[modelId] && MODEL_ROLE[modelId][k]) || ROLE_OF[k] || null);
+// what colour k (0xrrggbb) of role r becomes under the role colour rc
+export function recolorTo(k, r, rc) {
+  const [h, s, l] = toHsl(rc), [, , lv] = toHsl(k); if (r === 'glow') return fromHsl(h, s, lv);
+  return fromHsl(h, s, clamp(l * lv / REF_L[r]));
+}
+// a copy of a merged model geometry (position, normal, color) with each vertex colour put through the roles (roles: { role: 0xrrggbb | null }) and multiplied by tintC (0xrrggbb).
+// palette: the model's EWV3 palette [{ r, g, b, glow }] (0..1), so each colour keeps its glow flag. Null when there is nothing to change.
+export function recolorGeo(geo, palette, roles, tintC, modelId) {
+  const doRoles = !!roles && Object.values(roles).some(c => Number.isFinite(c)), doTint = Number.isFinite(tintC) && tintC !== null;
+  if (!geo || (!doRoles && !doTint)) return null;
   const glowOf = new Map(); for (const p of palette || []) { const k = (Math.round(p.r * 255) << 16) | (Math.round(p.g * 255) << 8) | Math.round(p.b * 255); if (!glowOf.has(k) || p.glow) glowOf.set(k, !!p.glow); }
   const tr = doTint ? ((tintC >> 16) & 255) / 255 : 1, tg = doTint ? ((tintC >> 8) & 255) / 255 : 1, tb = doTint ? (tintC & 255) / 255 : 1;
   const g = geo.clone(), c = g.attributes.color.array.slice(), memo = new Map();
   for (let i = 0; i < c.length; i += 3) {
     const k = (Math.round(c[i] * 255) << 16) | (Math.round(c[i + 1] * 255) << 8) | Math.round(c[i + 2] * 255); let o = memo.get(k);
-    if (o === undefined) { o = doLook ? L.apply(k, !!glowOf.get(k), look) : k; memo.set(k, o); }
+    if (o === undefined) { o = k; if (doRoles) { const r = roleOf(k, !!glowOf.get(k), modelId), rc = r ? roles[r] : null; if (Number.isFinite(rc)) o = recolorTo(k, r, rc); } memo.set(k, o); }
     c[i] = ((o >> 16) & 255) / 255 * tr; c[i + 1] = ((o >> 8) & 255) / 255 * tg; c[i + 2] = (o & 255) / 255 * tb;
   }
   g.attributes.color.array.set(c); g.attributes.color.needsUpdate = true;

@@ -5,6 +5,7 @@ import { makePlaceFrom, placeSpec, PLACE_NAMES, toLocal, toWorld } from '../gen/
 import { TEST_PLANS } from '../data/plans/index.js';
 import { MAP_SHAPES } from '../data/shapes/index.js';
 import { buildPark } from './parkformat.js';
+import { setActivePalette } from '../gen/world/palette.js';
 import { testDrop } from './testdrop.js';
 import { jumpToStage } from './stages.js';
 import { loadMap } from './terrain.js';
@@ -69,6 +70,7 @@ export function loadParkInto(g, rec, o) {
   if (keep && (Math.abs(keep.u) > rec.A - 1 || Math.abs(keep.v) > rec.B - 1)) keep = null;
   propSounds(g, inCustom(g) ? soundProps(customPlace(g)) : [], false);       // the park before this one: its props' sounds stop
   install(B.spec); builds++;
+  setActivePalette(B.spec._palette);       // what the park is painted in (its record's palette and look; paletteData for this load only): colours, never the ride
   g.opts.test = Object.assign({}, g.opts.test || {}, { id: CUSTOM_ID, husks: 0, sandbox: o.sandbox !== false, mechanics: !!o.mechanics }); g.opts.plan = true; g.opts.offers = false;
   if (g.stages && g.mode !== 'classic') { const ti = Math.max(0, TIMES.indexOf(o.time)); g.stage = ti; jumpToStage(g, ti); }       // o.time: morning (the default), evening or night
   if (g.map) { g.map.key = g.map.hash = g.map.key.split('|park')[0] + '|park' + builds; loadMap(g.map); }       // a new key: the terrain and the view are built again even on the same seed

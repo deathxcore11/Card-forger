@@ -7,6 +7,7 @@
 //   ride/pack/index.js       which pack holds which file
 //   ride/pack/p-NN.js        the assets as base64 (gzip where it pays), each file under 20 MB (a PC copy limit is 25 MB)
 //   ride/assets/boards/      the board scripts, as files (the game adds them as classic script tags, which work from disk)
+//   ride/palettes/<id>.json  each built-in palette as JSON (open-desert.json), the editor's palette file
 //   ride/vendor, ride/src/...  the page's classic scripts and style sheet, as they are
 // Packed: every model (assets/models), the sound pack's lists, the loops, every effect, and the desert's music (MU03_*) and ambience (AM_*); the other music is left out
 // and answers 404, so the game plays without it. The fused-body runtime (assets/models/blocks/runtime) is bundled into game.js and its recipe files packed.
@@ -15,7 +16,7 @@
 import { createRequire } from 'node:module';
 import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, statSync, copyFileSync, rmSync } from 'node:fs';
 import { join, dirname, relative, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { execSync } from 'node:child_process';
 
@@ -101,6 +102,9 @@ writeFileSync(join(RIDE, 'index.html'), page); writeFileSync(join(RIDE, 'game.js
 copyFileSync(join(ROOT, 'tools', 'offline-ride-shim.js'), join(RIDE, 'offline-shim.js'));
 for (const p of classic.concat(sheets)) { mkdirSync(dirname(join(RIDE, p)), { recursive: true }); copyFileSync(join(ROOT, p), join(RIDE, p)); }
 for (const [rel, f] of boards) { const t = join(RIDE, 'assets', 'boards', rel); mkdirSync(dirname(t), { recursive: true }); copyFileSync(f, t); }
+// the palettes: the JSON of each built-in palette (src/data/palettes), ride/palettes/<id>.json, for the level editor to read as it reads the sizes
+{ const { PALETTES } = await import(pathToFileURL(join(ROOT, 'src', 'data', 'palettes', 'index.js')).href); mkdirSync(join(RIDE, 'palettes'), { recursive: true });
+  for (const [id, p] of Object.entries(PALETTES)) writeFileSync(join(RIDE, 'palettes', id + '.json'), JSON.stringify(p, null, 1) + '\n'); }
 
 // ---- 4. what was written ----
 const list = []; const walk = p => { for (const n of readdirSync(p)) { const f = join(p, n), st = statSync(f); if (st.isDirectory()) walk(f); else list.push([relative(OUT, f), st.size]); } }; walk(RIDE);

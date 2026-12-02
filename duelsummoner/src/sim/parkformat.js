@@ -9,7 +9,8 @@
 import { makePlaceFrom, placeSpec, sizeFaults, sizeRules, CRUISE, PART_T, MAT, poolDepthAt, evalLocal, MODE_SIM, sweepBuild, sweepBandAt, SWEEP_PROFILES, PATH_DEF } from '../gen/world/places.js';
 import { MAP_SHAPES } from '../data/shapes/index.js';
 import { PARK_MODELS } from '../data/parkModels.gen.js';
-import { resolveStyle, isStyle, styleKeys, PROP_LOOKS, propTintC } from '../gen/world/parkstyle.js';
+import { resolveStyle, isStyle, styleKeys, propLooks, propColC } from '../gen/world/parkstyle.js';
+import { compilePalette, applyLook, paletteById, defaultPaletteFor } from '../gen/world/palette.js';
 import { checkLiquids } from '../gen/world/liquids.js';
 import { PLAYER_BUILD } from '../core/devgate.js';
 import { parkObjectives, objectiveFit } from './parkobjformat.js';
@@ -90,11 +91,11 @@ export const RIDE_KINDS = ['top', 'top2', 'top3', 'box', 'ledge', 'ledge2', 'led
 export const propScale = (pr, M) => { const v = pr.scale !== undefined && pr.scale !== null ? pr.scale : pr.s; return (v > 0 ? +v : 1) * (M && M.fit > 0 ? M.fit : 1); };
 const R4 = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 // { ops, mesh, style: [per op or null], warn: [] } for one prop: its ride blocks turned into ops, its look as a mesh entry
-export function propOps(pr, M, mapId) {
+export function propOps(pr, M, mapId, pal) {
   // look: a shape look (a model id) draws and rides that model; a palette look and a tint are laid on the drawn model (src/view/looks.js)
-  const LK = typeof pr.look === 'string' && pr.look && pr.look !== pr.id && pr.look !== 'base' ? pr.look : null, LM = LK && !PROP_LOOKS.includes(LK) ? PARK_MODELS[LK] || null : null, drawId = LM ? LK : pr.id;
+  const LOOKS = propLooks(pal), LK = typeof pr.look === 'string' && pr.look && pr.look !== pr.id && pr.look !== 'base' ? pr.look : null, LM = LK && !LOOKS.includes(LK) ? PARK_MODELS[LK] || null : null, drawId = LM ? LK : pr.id;
   if (LM) M = LM;
-  const tintC = typeof pr.tint === 'string' && pr.tint ? propTintC(pr.tint, mapId) : null;
+  const colW = pr.col !== undefined ? pr.col : pr.tint, tintC = typeof colW === 'string' && colW ? propColC(colW, mapId, pal) : null, trimW = typeof pr.trim === 'string' && pr.trim && pr.trim !== 'off' ? pr.trim : null;       // (col: a palette col word; tint, the old key, is read for ever)
   const out = { ops: [], mesh: [], style: [], warn: [] }, s = propScale(pr, M), rot = +pr.rot || 0, q = Math.round(rot / 90), kr = ((q % 4) + 4) % 4, [kc, ks] = R4[kr], y = +pr.y || 0, offQ = Math.abs(rot - q * 90) > 0.5;
   const P = (x, z) => [r2(pr.u + (x * kc - z * ks) * s), r2(pr.v + (x * ks + z * kc) * s)];
   const rect = (x0, z0, x1, z1, minT) => { const a = P(x0, z0), b = P(x1, z1); let u0 = Math.min(a[0], b[0]), v0 = Math.min(a[1], b[1]), u1 = Math.max(a[0], b[0]), v1 = Math.max(a[1], b[1]);
@@ -123,11 +124,12 @@ export function propOps(pr, M, mapId) {
   const ridden = out.ops.length > 0, kits = !ridden && M.shape && MAP_SHAPES.desert[pr.id];
   if (offQ && (ridden || kits || M.danger)) out.warn.push('turned ' + rot + ' degrees: its ride blocks and look stand at the nearest quarter turn (' + q * 90 + ')');       // (scenery with nothing to ride stands at its own angle)
   if (kits) { if (s !== 1) out.warn.push('rides its own shape at scale 1 (scale ' + s + ' is for the look only)'); add(s !== 1 ? ['kit', pr.id, r2(pr.u), r2(pr.v), kr, y, s] : ['kit', pr.id, r2(pr.u), r2(pr.v), kr, y]); }       // (the kit op draws its own look, at s)
-  else { const me = { k: 'kit', id: drawId, u: r2(pr.u), v: r2(pr.v), kr, y, s }; if (offQ && !ridden && !M.danger) me.rot = r2(rot); if (LK && !LM && PROP_LOOKS.includes(LK)) me.look = LK; if (tintC) me.tintC = tintC; out.mesh.push(me); }
-  if (LK && !LM && !PROP_LOOKS.includes(LK)) out.warn.push('look "' + LK + '" is neither a look (' + PROP_LOOKS.join(', ') + ') nor a model: the base model is shown');
+  else { const me = { k: 'kit', id: drawId, u: r2(pr.u), v: r2(pr.v), kr, y, s }; if (offQ && !ridden && !M.danger) me.rot = r2(rot); if (LK && !LM && LOOKS.includes(LK)) me.look = LK; if (tintC) me.col = colW; if (trimW && styleKeys(mapId, pal).trim.includes(trimW)) me.trim = trimW; out.mesh.push(me); }
+  if (LK && !LM && !LOOKS.includes(LK)) out.warn.push('look "' + LK + '" is neither a look (' + LOOKS.join(', ') + ') nor a model: the base model is shown');
   else if (LK && kits) out.warn.push('look "' + LK + '": a model that rides its own shape is drawn as made');
-  if (tintC === undefined) out.warn.push('tint "' + pr.tint + '" is not a tint (' + styleKeys(mapId).tint.join(', ') + '): drawn untinted');
-  else if (tintC && kits) out.warn.push('tint "' + pr.tint + '": a model that rides its own shape is drawn untinted');
+  if (tintC === undefined) out.warn.push('col "' + colW + '" is not a col (' + styleKeys(mapId, pal).col.join(', ') + '): drawn without it');
+  else if (tintC && kits) out.warn.push('col "' + colW + '": a model that rides its own shape is drawn without it');
+  if (typeof pr.trim === 'string' && pr.trim && pr.trim !== 'off' && !styleKeys(mapId, pal).trim.includes(pr.trim)) out.warn.push('trim "' + pr.trim + '" is not a trim (' + styleKeys(mapId, pal).trim.join(', ') + '): drawn without it');
   if (M.danger) { const r = rect(-M.w / 2, -M.d / 2, M.w / 2, M.d / 2); add(['ledge', ...r, r2(y + 0.02), MAT.sand], { surf: M.danger }); out.danger = { id: pr.id, danger: M.danger, u: r2(pr.u), v: r2(pr.v), u0: r[0], v0: r[1], u1: r[2], v1: r[3], y: r2(y + 0.02), art: art }; }       // a danger tile: its look only (the hazard comes later); with no baked art its surface is drawn in its liquid's look (src/gen/world/liquids.js)
   else if (!ridden && !kits && art && M.h * s >= 2.2 && !/arch|grass|scrub|shards|banner|lantern/.test(pr.id)) add(['solid', r2(pr.u), r2(pr.v), y, r2(Math.max(0.3, Math.min(2.5, Math.min(M.w, M.d) * s * 0.3))), r2(M.h * s)]);       // a tall model with no ride blocks: a round solid at its middle, so what is seen is hit
   if (!art) out.warn.push('has no art baked into the game yet: ' + (M.danger ? 'its tile is drawn in the ' + M.danger + ' look' : ridden ? 'its ride blocks are drawn as stone' : 'not shown and not solid'));
@@ -188,11 +190,11 @@ const MESH = {
   drum: { pos: { u: 'u', v: 'v', y: 'y' } }, urn: { pos: { u: 'u', v: 'v', y: 'y' } }, edge: { pts: ['a', 'b'] }, cope: { pts: ['a', 'b'] }, hand: { pts: ['a', 'b'], foot: 1 },
   palm: { pos: { u: 'u', v: 'v', y: 'y' }, opt: ['s'] }, statue: { pos: { u: 'u', v: 'v', y: 'y' }, opt: ['face'] }, water: { pos: { u0: 'u', v0: 'v', u1: 'u', v1: 'v', y: 'y' } },
   pier: { pos: { u: 'u', v: 'v', y: 'y', h: 'h' } }, obelisk: { pos: { u: 'u', v: 'v', y: 'y', h: 'h' } }, brazier: { pos: { u: 'u', v: 'v', y: 'y' } },
-  aqueduct: { pos: { a0: 'a', a1: 'a', c: 'c', B: 'len', wall: 'len', D: 'len' }, F: 1, opt: ['ax'] }, kit: { pos: { u: 'u', v: 'v' }, id: 1, opt: ['y', 'kr', 's', 'rot', 'tintC'], look: 1 },
+  aqueduct: { pos: { a0: 'a', a1: 'a', c: 'c', B: 'len', wall: 'len', D: 'len' }, F: 1, opt: ['ax'] }, kit: { pos: { u: 'u', v: 'v' }, id: 1, opt: ['y', 'kr', 's', 'rot'], look: 1 },
 };
 export const MESH_KINDS = Object.keys(MESH);
 // the faults of one mesh entry (push(code, text, level)); a fixed copy of it when it can be drawn, else null
-function meshFault(m, i, A0, B0, push) {
+function meshFault(m, i, A0, B0, push, looks) {
   const bad = t => { push('mesh', 'mesh ' + i + (m && typeof m.k === 'string' ? ' ' + m.k : '') + ': ' + t, 'error'); return null; };
   if (!m || typeof m !== 'object' || Array.isArray(m)) return bad('is not an object { k, ... }');
   if (typeof m.k !== 'string') return bad('has no kind k');
@@ -205,7 +207,7 @@ function meshFault(m, i, A0, B0, push) {
   if (S.F && !(Array.isArray(m.F) && m.F.length && m.F.every(q => Array.isArray(q) && q.length >= 2 && isNum(q[0]) && isNum(q[1])))) return bad('F is not [[a, floor height], ...]');
   if (S.id && (typeof m.id !== 'string' || !m.id)) return bad('id is not a model id');
   for (const f of S.opt || []) if (m[f] !== undefined && m[f] !== null && !isNum(m[f])) return bad(f + ' is not a number');
-  if (S.look && m.look !== undefined && m.look !== null && !PROP_LOOKS.includes(m.look)) return bad('look "' + m.look + '" is not a look (' + PROP_LOOKS.join(', ') + ')');
+  if (S.look && m.look !== undefined && m.look !== null && !looks.includes(m.look)) return bad('look "' + m.look + '" is not a look (' + looks.join(', ') + ')');
   if (m.k === 'kit' && !isNum(m.y)) out.y = 0;
   return out;
 }
@@ -280,6 +282,16 @@ function dropChecks(P, spec, err, warn) {
   for (const m of st) { const i = spec.marks.indexOf(m), y0 = isNum(m.y) ? m.y : 0, b = blockAt(P, m.u, m.v, y0); if (b) err('start-blocked', 'mark ' + i + ' ' + m.k + ' at [' + m.u + ', ' + m.v + '] stands inside ' + b + ': the rider cannot start there', { mark: i, at: [m.u, m.v] }); }
 }
 
+// the palette a record is built and drawn in (see buildPark): { compiled palette with the record's look laid over it }
+function pickPalette(rec, mapId, warn) {
+  let base = null;
+  if (rec.paletteData !== undefined && rec.paletteData !== null) { const c = compilePalette(rec.paletteData); if (c.ok) base = c.pal; else warn('palette', 'paletteData is not a valid palette (' + c.faults.slice(0, 3).join('; ') + (c.faults.length > 3 ? '; ...' : '') + '): the built-in palette is used'); }
+  if (!base && typeof rec.palette === 'string' && rec.palette) { base = paletteById(rec.palette); if (!base) warn('palette', 'palette "' + rec.palette + '" is not a built-in palette: the map\'s own is used'); }
+  else if (!base && rec.palette !== undefined && rec.palette !== null && typeof rec.palette !== 'string') warn('palette', 'palette is not a palette id: the map\'s own is used');
+  if (!base) base = defaultPaletteFor(mapId);
+  if (rec.look !== undefined && rec.look !== null && rec.look !== '' && rec.look !== 'base') { if (typeof rec.look === 'string' && base.looks[rec.look]) base = applyLook(base, rec.look); else warn('palette', 'look "' + rec.look + '" is not a look of the palette (' + Object.keys(base.looks).join(', ') + '): none laid over it'); }
+  return base;
+}
 // The record as the game builds it, and every fault. opts: { mapId } (the palette's map; default the record's map, else the desert). Never throws.
 export function buildPark(rec, opts) {
   const faults = [], F = (level, code, text, extra) => { faults.push(Object.assign({ level, code, text }, extra || {})); };
@@ -292,7 +304,10 @@ export function buildPark(rec, opts) {
   if (rec.id !== undefined && typeof rec.id !== 'string') warn('record', 'id is not a word');
   if (faults.some(f => f.level === 'error')) return { ok: false, faults, spec: null };
   const mapId = (opts && opts.mapId) || (rec.map && rec.map !== 'test' ? rec.map : 'desert'), RB = { A: rec.A, B: rec.B };
-  // ops: a trailing { surf, tint, trim } is the op's style; rec.style[i] is the same by op index
+  // the palette: the record's own data for this load (rec.paletteData: never saved), else the built-in one it names (rec.palette), else the map's; rec.look lays a look over the whole of it
+  const PAL = pickPalette(rec, mapId, warn);
+  const wordsOf = m => { if (m && typeof m === 'object' && (typeof m.mat === 'string' || m.col !== undefined || m.trim !== undefined)) { const R = resolveStyle({ mat: m.mat, col: m.col, trim: m.trim }, mapId, PAL); for (const w of R.warn) warn('style', 'mesh ' + m.k + ': ' + w); delete m.mat; delete m.col; delete m.trim; if (R.pm !== undefined && !R.danger) m.pm = R.pm; if (R.col) m.col = R.col; if (R.trim) m.trim = R.trim; } return m; };
+  // ops: a trailing { mat, col, trim } (or the old { surf, tint, trim }) is the op's style; rec.style[i] is the same by op index
   const ops = [], style = {}, origin = [];
   const G = rec.ground !== undefined && rec.ground !== null ? groundFault(rec.ground, rec, err, warn) : null;
   // the ground grid is the floor under every op: it takes the place of the editor's first op (the sand floor over the whole park) with that op's height and surface, else it lies under op 0
@@ -308,7 +323,7 @@ export function buildPark(rec, opts) {
     let st = rec.style && typeof rec.style === 'object' ? rec.style[i] || rec.style[String(i)] : null;
     if (a.length > S.args.length && isStyle(a[a.length - 1])) { st = Object.assign({}, st || {}, a[a.length - 1]); a = a.slice(0, -1); }
     else if (a.length && isStyle(a[a.length - 1]) && S.args[a.length - 1] && S.args[a.length - 1].t !== 'opts') { st = Object.assign({}, st || {}, a[a.length - 1]); a = a.slice(0, -1); }
-    else if (a.length && isStyle(a[a.length - 1]) && S.args[a.length - 1] && S.args[a.length - 1].t === 'opts') { const o = Object.assign({}, a[a.length - 1]), x = {}; for (const key of ['surf', 'tint', 'trim']) if (key in o) { x[key] = o[key]; delete o[key]; } st = Object.assign({}, st || {}, x); a = a.slice(0, -1); if (Object.keys(o).length) a.push(o); }       // the style words given inside the op's own options
+    else if (a.length && isStyle(a[a.length - 1]) && S.args[a.length - 1] && S.args[a.length - 1].t === 'opts') { const o = Object.assign({}, a[a.length - 1]), x = {}; for (const key of ['surf', 'tint', 'trim', 'col']) if (key in o) { x[key] = o[key]; delete o[key]; } if (typeof o.mat === 'string' || o.mat === null) { x.mat = o.mat; delete o.mat; } st = Object.assign({}, st || {}, x); a = a.slice(0, -1); if (Object.keys(o).length) a.push(o); }       // the style words given inside the op's own options
     if (a.length > S.args.length) warn('op-arg', 'op ' + i + ' ' + k + ': ' + (a.length - S.args.length) + ' more arguments than it takes, not used', at);
     const n0 = faults.length; S.args.forEach((d, j) => argFault(d, a[j], RB, push));
     if (k === 'quarter' && a[8] && a[8].lip !== undefined) argFault(A('o.lip', 'cs'), a[8].lip, RB, push);
@@ -316,12 +331,12 @@ export function buildPark(rec, opts) {
     if (k === 'sweep' && !faults.slice(n0).some(f => f.level === 'error')) { a = sweepArgs(a, i, push, (c, t, x) => warn(c, 'op ' + i + ' sweep: ' + t, Object.assign({}, at, x || {}))); }
     if (k === 'roller' && a[9] && typeof a[9] === 'object') { if (a[9].mat !== undefined) argFault(A('o.mat', 'mat'), a[9].mat, RB, push); if (a[9].taper !== undefined) argFault(A('o.taper', 'len', { min: 0, max: 40 }), a[9].taper, RB, push); }
     if (faults.length > n0 && faults.slice(n0).some(f => f.level === 'error')) return;
-    if (st) { const R = resolveStyle(st, mapId); for (const w of R.warn) warn('style', 'op ' + i + ': ' + w, at); if (R.mat !== undefined || R.tintC !== undefined || R.trim) style[ops.length] = R; }
+    if (st) { const R = resolveStyle(st, mapId, PAL); for (const w of R.warn) warn('style', 'op ' + i + ': ' + w, at); if (R.mat !== undefined || R.col || R.danger || R.trim) style[ops.length] = R; }
     origin.push({ op: i }); ops.push(G && i === 0 && isBase(op) ? groundOp(a[4], a[5]) : [k, ...a]);
   });
   const mesh = [], mpush = (c, t, lv) => F(lv, c, t), m0 = Array.isArray(rec.mesh) ? rec.mesh : [];
-  m0.forEach((m, i) => { const o = meshFault(m, i, rec.A, rec.B, mpush); if (o) mesh.push(JSON.parse(JSON.stringify(o))); });
-  rec.ops.forEach((op, i) => { if (Array.isArray(op) && (op[0] === '$m' || op[0] === 'm')) { const o = meshFault(op[1], 'in op ' + i, rec.A, rec.B, mpush); if (o) mesh.push(JSON.parse(JSON.stringify(o))); } });
+  m0.forEach((m, i) => { const o = meshFault(m, i, rec.A, rec.B, mpush, propLooks(PAL)); if (o) mesh.push(wordsOf(JSON.parse(JSON.stringify(o)))); });
+  rec.ops.forEach((op, i) => { if (Array.isArray(op) && (op[0] === '$m' || op[0] === 'm')) { const o = meshFault(op[1], 'in op ' + i, rec.A, rec.B, mpush, propLooks(PAL)); if (o) mesh.push(wordsOf(JSON.parse(JSON.stringify(o)))); } });
   // what the game does not use yet: said, not dropped in silence
   const LQ = checkLiquids(rec, err, warn);       // liquids: drawn by the game (src/view/liquidView.js), looks only, no damage
   if (Array.isArray(rec.places) && rec.places.some(q => q && Array.isArray(q.ops) && q.ops.length)) warn('not-yet', 'places[] carry their own ops: those are not ridden. An area record lays its places into ops (node tools/area-records.mjs writes it so)');
@@ -353,11 +368,11 @@ export function buildPark(rec, opts) {
   // the ground under props given no height: the park's own ops, built once without them
   const base = { id: '_parkcheck', name: rec.name || 'park', A: rec.A, B: rec.B, ops, mesh: [], _style: null };
   const P0 = buildPlace(base, true);
-  for (const q of props) { const pr = q.pr; if (!isNum(pr.y)) { pr.y = P0 ? r2(evalAt(P0, pr.u, pr.v)) : 0; } const R = propOps(pr, q.M, mapId); for (const w of R.warn) warn('prop', 'prop ' + q.i + ' ' + pr.id + ': ' + w, { prop: q.i, at: [pr.u, pr.v] });
-    R.ops.forEach((o, j) => { if (R.style[j]) { const so = !!R.style[j].simOnly, st0 = Object.assign({}, R.style[j]); delete st0.simOnly; const S = Object.keys(st0).length ? resolveStyle(st0, mapId) : {}; if (so) S.simOnly = true; if (S.mat !== undefined || S.tintC !== undefined || so) style[ops.length] = S; } origin.push({ prop: q.i }); ops.push(o); });
+  for (const q of props) { const pr = q.pr; if (!isNum(pr.y)) { pr.y = P0 ? r2(evalAt(P0, pr.u, pr.v)) : 0; } const R = propOps(pr, q.M, mapId, PAL); for (const w of R.warn) warn('prop', 'prop ' + q.i + ' ' + pr.id + ': ' + w, { prop: q.i, at: [pr.u, pr.v] });
+    R.ops.forEach((o, j) => { if (R.style[j]) { const so = !!R.style[j].simOnly, st0 = Object.assign({}, R.style[j]); delete st0.simOnly; const S = Object.keys(st0).length ? resolveStyle(st0, mapId, PAL) : {}; if (so) S.simOnly = true; if (S.mat !== undefined || S.col || S.danger || so) style[ops.length] = S; } origin.push({ prop: q.i }); ops.push(o); });
     for (const m of R.mesh) mesh.push(m); if (R.danger) dangers.push(Object.assign({ prop: q.i }, R.danger)); }
   const spec = { id: rec.id || 'park', name: rec.name || 'A park', parkMap: mapId, A: rec.A, B: rec.B, ops, mesh, gates, lines: Array.isArray(rec.lines) ? JSON.parse(JSON.stringify(rec.lines)) : [], sizes: rec.sizes || null,
-    marks: JSON.parse(JSON.stringify(rec.marks || [])), props: props.map(q => q.pr), area: rec.area !== undefined ? JSON.parse(JSON.stringify(rec.area)) : undefined, _style: style, _origin: origin };
+    marks: JSON.parse(JSON.stringify(rec.marks || [])), props: props.map(q => q.pr), area: rec.area !== undefined ? JSON.parse(JSON.stringify(rec.area)) : undefined, _style: style, _origin: origin, _palette: PAL, paletteId: rec.palette || null, look: rec.look || null };
   if (G) spec.ground = G; if (LQ) { spec.liquids = LQ.liquids; spec.liquidGrid = LQ.grid; } spec.dangers = dangers;
   if (PO.secs) spec.secs = PO.secs;       // a timed park (its objectives' clock)
   // what the sim cannot ride: crossings (as designed), then the ride-size rule's leftovers (as the game builds it: warnings, the park still rides)
@@ -417,4 +432,4 @@ function buildPlace(sp, asDesigned) {
 }
 const evalAt = (P, u, v) => evalLocal(P, Math.max(-P.A, Math.min(P.A, u)), Math.max(-P.B, Math.min(P.B, v)), MODE_SIM).h;       // the ground of the park's own ops under a point (a wall counts as its top)
 // the palette words of a map, for list().parkStyle
-export const parkStyle = mapId => styleKeys(mapId || 'desert');
+export const parkStyle = (mapId, pal) => styleKeys(mapId || 'desert', pal);

@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 const ROOT = new URL('..', import.meta.url).pathname;
 const ctx = { console }; ctx.window = ctx; ctx.self = ctx; vm.createContext(ctx); vm.runInContext(readFileSync(ROOT + 'vendor/three.min.js', 'utf8'), ctx); globalThis.window = globalThis.window || {}; globalThis.window.THREE = ctx.THREE;
+await import(ROOT + 'src/view/openDressing.js');       // (the palms and models a place stands register with placeView when this loads)
 const PV = await import(ROOT + 'src/view/placeView.js');
 const PL = await import(ROOT + 'src/gen/world/places.js');
 const { PARK_FILES } = await import(ROOT + 'src/data/parks/index.js');

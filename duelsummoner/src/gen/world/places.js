@@ -16,7 +16,10 @@ export const Z_DECK = 0, Z_LIP = 1, Z_WALL = 2, Z_FLOOR = 3, MODE_BASE = 0, MODE
 export const KINDS = ['deck', 'lip', 'wall', 'floor'];
 export const PART_T = { flat: T_FLAT, disc: T_DISC, stairs: T_STAIRS, bank: T_BANK, quarter: T_QUARTER, pool: T_POOL, chan: T_CHAN, ledge: T_LEDGE, wall: T_WALL, ring: T_RING, drift: T_DRIFT, kit: T_KIT, mound: T_MOUND, ground: T_GROUND, sweep: T_SWEEP, roller: T_ROLLER };       // the kind number of each part (the park checker, src/sim/parkformat.js)
 // what a column of a place is made of (the view paints each by the map's palette)
-export const MAT = { pave: 1, pave2: 2, step: 3, stone: 4, ledge: 5, pool: 6, chan: 7, sand: 8, soil: 9, terr: 10 };
+export const MAT = { pave: 1, pave2: 2, step: 3, stone: 4, ledge: 5, pool: 6, chan: 7, sand: 8, soil: 9, terr: 10, metal: 11, wood: 12 };
+// the palette's mat names (src/gen/world/palette.js) and the MAT each lays in the sim. Game code, never palette data. MAT is only what a part is made of for its paint: nothing in the sim reads it for riding.
+export const SIM_MAT = { paving: MAT.pave, 'worn-paving': MAT.pave2, terrace: MAT.terr, steps: MAT.step, stone: MAT.stone, 'ledge-stone': MAT.ledge, 'pool-tile': MAT.pool, channel: MAT.chan, sand: MAT.sand, 'dark-soil': MAT.soil, metal: MAT.metal, wood: MAT.wood };
+export const MAT_NAME = Object.fromEntries(Object.entries(SIM_MAT).map(([k, v]) => [v, k]));
 // the places each map builds (owner's plan doc): the desert's three first
 import { PARK_FILES } from '../../data/parks/index.js';
 // square root from + - * / and a bit-trick start only (gen is pure: the same bits on every machine; the same as gen/world/world.js)
@@ -440,15 +443,26 @@ for (const k of Object.keys(PARK_FILES)) registerPlaces(k, PARK_FILES[k]);
 // the kinds of place a map deals: its parks from data, else its built-in places by landform
 export const placesFor = (mapId, landform) => { const a = MAP_KINDS[mapId] || [], b = PLACE_SETS[landform] || []; return a.length || b.length ? [...a, ...b] : null; };       // the map's parks from data and the built-in places for its landform
 function fromData(K, sp, o) {
-  const ST = sp._style || null;       // a park given as data (src/sim/parkformat.js): each op's resolved style by op index, laid on the parts that op made ({ mat, tintC, tintK, trim, danger })
-  (sp.ops || []).forEach((op, i) => { const n = op[0], a = op.slice(1), p0 = K.parts.length, r0 = K.rails.length;
+  const ST = sp._style || null;       // a park given as data (src/sim/parkformat.js): each op's resolved style by op index, laid on the parts that op made ({ mat, pm, col, trim, danger }: the palette's names, resolved when painted)
+  const lay = (t, S) => { if (S.pm !== undefined) t.pm = S.pm; if (S.col) t.col = S.col; if (S.trim) t.trim = S.trim; return t; };
+  (sp.ops || []).forEach((op, i) => { const n = op[0], a = op.slice(1), p0 = K.parts.length, r0 = K.rails.length, m0 = K.mesh.length, s0 = K.solids.length;
     if (n === 'stairSet') stairSet(K, ...a); else if (n === 'ledgeLine') ledgeLine(K, ...a); else if (n === 'planter') planter(K, ...a); else if (n === 'ringRail') ringRail(K, ...a); else if (n === 'railLine') railLine(K, ...a); else if (n === 'railArc') railArc(K, ...a);
     else if (n === 'kit') { const sh = o.shapeOf && o.shapeOf(a[0]); if (sh) K.kit(a[0], sh, a[1], a[2], a[3] | 0, a[4] || 0, a[5]); }
     else if (typeof K[n] === 'function' && n !== 'm') K[n](...a);
     if (!ST) return; const S = ST[i];
-    for (let j = p0; j < K.parts.length; j++) { const p = K.parts[j]; p.op = i; if (!S) continue; if (S.mat !== undefined) { p.mat = S.mat; if (p.matTop !== undefined) p.matTop = S.mat; } if (S.tintC !== undefined) { p.tintC = S.tintC; p.tintK = S.tintK; } if (S.trim) p.trim = S.trim; if (S.danger) p.danger = S.danger; if (S.simOnly) p.so = 1; }
-    for (let j = r0; j < K.rails.length; j++) { K.rails[j].op = i; if (S && S.trim) K.rails[j].trim = S.trim; } });
-  for (const m of sp.mesh || []) K.m(m); for (const l of sp.lines || []) K.lines.push(l);
+    for (let j = p0; j < K.parts.length; j++) { const p = K.parts[j]; p.op = i; if (!S) continue; if (S.mat !== undefined) { p.mat = S.mat; if (p.matTop !== undefined) p.matTop = S.mat; } lay(p, S); if (S.danger) p.danger = S.danger; if (S.simOnly) p.so = 1; }
+    for (let j = r0; j < K.rails.length; j++) { K.rails[j].op = i; if (S && S.trim) K.rails[j].trim = S.trim; }
+    for (let j = s0; j < K.solids.length; j++) K.solids[j].op = i;
+    for (let j = m0; j < K.mesh.length; j++) { const m = K.mesh[j]; m.op = i; if (S && !S.danger) lay(m, S); } });
+  // the mesh entries the record carries: each takes the style of the op it stands for (its own op index, else the wall, rail or solid it sits on)
+  const near = (p, q) => Math.abs(p[0] - q[0]) < 0.02 && Math.abs(p[1] - q[1]) < 0.02 && Math.abs(p[2] - q[2]) < 0.02;
+  const opOf = m => { if (Number.isInteger(m.op) && ST && ST[m.op] !== undefined) return m.op;
+    if (m.k === 'wall') { const p = K.parts.find(q => q.t === T_WALL && q.op !== undefined && Math.abs(q.u0 - m.u0) < 0.02 && Math.abs(q.v0 - m.v0) < 0.02 && Math.abs(q.u1 - m.u1) < 0.02 && Math.abs(q.v1 - m.v1) < 0.02); return p ? p.op : undefined; }
+    if (m.k === 'edge' || m.k === 'cope' || m.k === 'hand') { const r = K.rails.find(q => q.op !== undefined && ((near(q.a, m.a) && near(q.b, m.b)) || (near(q.a, m.b) && near(q.b, m.a)))); return r ? r.op : undefined; }
+    if (Number.isFinite(m.u) && Number.isFinite(m.v)) { const q = K.solids.find(t => t.op !== undefined && Math.abs(t.u - m.u) < 0.02 && Math.abs(t.v - m.v) < 0.02); return q ? q.op : undefined; }
+    return undefined; };
+  for (const m of sp.mesh || []) { const i = ST ? opOf(m) : undefined, S = i !== undefined ? ST[i] : null; K.m(S && !S.danger ? lay(Object.assign({}, m, { op: i }), S) : m); }
+  for (const l of sp.lines || []) K.lines.push(l);
   return { A: sp.A, B: sp.B };
 }
 // ---- the ride-size rule, applied when a room given as data is built (owner, 1 Dec 2026: "the ramps are small"; the design thread owns the rooms' own json, so the fix is a rule here, not an edit there).
