@@ -32,7 +32,9 @@ export function chimeraModel(idA, idB) {
 // that the runtime bakes like any model. A Fusion on the field is drawn from its two parents' full forms. Without the runtime the summon keeps its old model.
 // The lab files live in src/ (shipped with the app; design/ is not). The 320 basics' hand-made bodies (hm-<id>-N) are recipes in gendata.js + gen19.js + gen21.js, runtime assets beside the others.
 // The body rule never reads the dice: the seed only feeds the lab's own mutation roll inside the runtime, which the game ignores (the sim rolls its own, src/sim/fusion.js rollMutation).
-const LAB = 'src/lab/', HM = ['gendata.js', 'gen19.js', 'gen21.js'];
+// The court and secret summons (sx-<house>-<name>1..3, cg-<god>-<name>) are bodies too: the secret ones are the roster's creature generator (gen1 to gen4, gen9, after gendata.js)
+// dressed in their house (secret-summons.js), the Court God summons are court-summons.js. That group is optional: a copy without those files still fuses the basics.
+const LAB = 'src/lab/', HM = ['gendata.js', 'gen19.js', 'gen21.js'], COURT = ['gen1.js', 'gen2.js', 'gen3.js', 'gen4.js', 'gen9.js', 'secret-summons.js', 'court-summons.js'];       // (no file in COURT redefines an id or a name the others load)
 let frt = null, fstate = 'idle', fwhy = '';
 export function fusionBodyState() { return { state: fstate, why: fwhy, cached: fcache.size }; }
 const fcache = new Map();
@@ -41,8 +43,8 @@ export async function loadFusionBodies() {
   try {
     if (!evalAllowed()) throw new Error('this page forbids new Function (content policy)');
     const mod = await import('../../' + BASE + 'block-runtime.mjs'), get = u => fetch(u, { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error('missing ' + u); return r.text(); });
-    const base = await Promise.all(FILES.filter(f => f !== 'chimera.js').map(f => get(BASE + f))), lab = await Promise.all(['chimera.js', 'fusion.js'].map(f => get(LAB + f))), hm = await Promise.all(HM.map(f => get(BASE + f)));
-    frt = mod.createBlockRuntime(base.concat(lab, hm).join('\n') + '\n;globalThis.__dsFuse = (a, b, s) => { let x = s >>> 0 || 1; return fuse(a, b, () => ((x = (x * 1664525 + 1013904223) >>> 0) / 4294967296)); };');
+    const base = await Promise.all(FILES.filter(f => f !== 'chimera.js').map(f => get(BASE + f))), lab = await Promise.all(['chimera.js', 'fusion.js'].map(f => get(LAB + f))), hm = await Promise.all(HM.map(f => get(BASE + f))), court = await Promise.all(COURT.map(f => get(BASE + f))).catch(e => { console.warn('Fused bodies: no court or secret summon recipes (' + e.message + ')'); return []; });
+    frt = mod.createBlockRuntime(base.concat(lab, hm, court).join('\n') + '\n;globalThis.__dsFuse = (a, b, s) => { let x = s >>> 0 || 1; return fuse(a, b, () => ((x = (x * 1664525 + 1013904223) >>> 0) / 4294967296)); };');
     fstate = 'ready';
   } catch (e) { frt = null; fstate = 'fallback'; fwhy = e.message; console.warn('Fused bodies unavailable:', e.message); }
   return frt;

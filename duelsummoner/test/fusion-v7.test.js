@@ -106,3 +106,16 @@ test('a pair with a hand-made body shows that body\'s own name', async () => {
   assert.equal(FUSIONS[id].baked, 'fx-furnace-nautilus');
   assert.equal(FUSIONS[id].name, 'Furnace Nautilus');
 });
+
+test('riders tell the view: every rider that goes off emits one fxrider event with its name (src/view/fusionfx.js draws it)', () => {
+  const seen = {}, drain = g => g.drainEvents((t, a, b, c, d) => { if (t === 'fxrider') seen[d] = (seen[d] | 0) + 1; });
+  // heal, coin, jump (a cursed kill), split, puddle: a crowd of weak enemies, one dark-cursed, killed by a ring
+  const g = mk(); g.god = false; g.drainEvents(() => {}); const ids = crowd(g, 6, g.p.x + 3, g.p.z), S = fusionState(g); for (const i of ids) { g.en.hp[i] = 0.01; S.el[i] |= 128; } g.en.hp[ids[5]] = 1e6;
+  g.p.hp = g.p.maxHp * 0.5; const F = basic('gale-ferret'), B = Object.assign({}, F, { riders: ['heal', 'jump', 'split', 'puddle', 'coin'], chain: [Object.assign({}, F.chain[0], { d: 'pulse', q: Object.assign({}, F.chain[0].q, { radius: 6 }) })] });
+  for (let k = 0; k < 40 && !seen.coin; k++) { for (const i of ids) if (!g.en.alive[i]) { g.en.alive[i] = 1; g.en.hp[i] = 0.01; S.el[i] |= 128; } g.grid.rebuild(g.en.max, g.en.x, g.en.z, g.en.alive); g.p.hp = g.p.maxHp * 0.5; cast(g, B, 0, g.p.x, g.p.y + 1, g.p.z, -1, 1, null); run(g, 0.1); drain(g); }
+  // chain, elite, pull, blood (the summon's own claw): tough enemies, an Ace among them
+  const g2 = mk(); g2.god = false; g2.drainEvents(() => {}); const id2 = crowd(g2, 4, g2.p.x + 2, g2.p.z); g2.en.ace[id2[0]] = 1; const C = basic('gale-ferret'), m = { id: 'gale-ferret', x: g2.p.x, y: g2.p.y + 1, z: g2.p.z };
+  cast(g2, Object.assign({}, C, { riders: ['chain', 'elite', 'pull'] }), 0, m.x, m.y, m.z, -1, 1, m); drain(g2);
+  const bite = basic('smolder-imp'); cast(g2, bite, 0, m.x, m.y, m.z, -1, 1, Object.assign({}, m, { id: 'smolder-imp' })); drain(g2);
+  for (const k of ['heal', 'jump', 'split', 'puddle', 'coin', 'chain', 'elite', 'pull', 'blood']) assert.ok(seen[k] > 0, k + ' told the view: ' + JSON.stringify(seen));
+});
