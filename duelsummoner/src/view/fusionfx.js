@@ -2,7 +2,7 @@
 // The sim already draws every cast as a bolt, a fan or a ring (src/view/juice.js) and its shots as projectiles (src/view/actors.js). What it did not draw, and this file does:
 //   - the element statuses the rule puts on enemies (ice, poison, wind, earth, light, dark on the body; fire as the ember band; lightning as the crawling outline), and roots (a hold);
 //   - the ground zones (Magma, Plague Bloom): a lit disc for as long as they hurt;
-//   - the deliveries that looked like another one: a Charge (dash) streaks along the ground, a Totem (plant) stands a post where it pulses, an Eruption (drop) and a later-layer
+//   - the deliveries that looked like another one: a Charge (dash) streaks along the ground, a Totem (plant) stands a post on the ground for as long as it lasts (the sim's 'fxtotem' event: planted, then each pulse), with a lit patch at its foot, an Eruption (drop) and a later-layer
 //     Mortar (lob) mark the ground before they land, and the Eruption throws a column up;
 //   - each reaction kind its own flourish over the shared word and spray (hold: a ring of spikes, pull: sparks drawn in, spread: sparks thrown to the neighbours, keep: a slow sigil ring);
 //   - Cyclone's draw-in (a turning ring of wind before the blow-out) and the Orbit form's three satellites;
@@ -70,9 +70,19 @@ export class FusionFx {
       const len = Math.min(R, 8), gy0 = this.gy(x, z); J.beam(x, gy0 + 0.35, z, x + ux * len, this.gy(x + ux * len, z + uz * len) + 0.35, z + uz * len, el, body(el), 0.5);       // the charge's ground streak
       for (let s = 1; s <= 4; s++) { const f = s / 4, px = x + ux * len * f, pz = z + uz * len * f; J.debris(px, this.gy(px, pz) + 0.1, pz, 2, 0x8f8372, 3, 0.18); fx.sparkEl(px, this.gy(px, pz) + 0.6, pz, -ux * 2, 1.5, -uz * 2, ROW[el] || 0, 0.22, 0.35); }       // dust kicked up along it, afterimage sparks
       J.ring(x + ux * len, this.gy(x + ux * len, z + uz * len) + 0.1, z + uz * len, 1.4, el, body(el), 0.25); return; }
-    if (d === 'plant') { const px = x, pz = z, g0 = this.gy(px, pz); J.spike(px, pz, 0.5, 2.6, col(el), 0.95); J.spike(px, pz, 0.28, 3.1, RAMP[el] ? RAMP[el][0] : 0xffffff, 0.8, 0.04); J.ring(px, g0 + 0.08, pz, 1.1, el, body(el), 0.6); return; }       // the totem's post, standing for most of a second where it pulses
-    if (d === 'drop' || (d === 'lob' && k > 0)) { const R = k ? 9 : (q.range || 10) * sz, t = this.nearest(g, x, z, R); let tx, tz; if (t >= 0) { tx = g.en.x[t]; tz = g.en.z[t]; } else if (face !== null && face !== undefined) { tx = x + Math.sin(face) * 6; tz = z + Math.cos(face) * 6; } else return;
+    if (d === 'plant') return;       // the totem itself is drawn from the sim's 'fxtotem' event, where it really stands (onTotem)
+    if (k > 0 && (d === 'drop' || d === 'lob')) { const R = k ? 9 : (q.range || 10) * sz, t = this.nearest(g, x, z, R); let tx, tz; if (t >= 0) { tx = g.en.x[t]; tz = g.en.z[t]; } else if (face !== null && face !== undefined) { tx = x + Math.sin(face) * 6; tz = z + Math.cos(face) * 6; } else return;
       const r = (q.splash || q.radius || 3) * sz, fl = d === 'drop' ? 0.3 : 0.35; this._tell(g, tx, tz, r, el, fl, d); if (d === 'lob') J.beam(tx, this.gy(tx, tz) + 9, tz, tx, this.gy(tx, tz) + 0.5, tz, el, body(el), 0.28); return; }       // the mark on the ground before it lands (a later-layer Mortar also falls as a streak)
+  }
+  // a totem ('fxtotem': x, z, c, T; c 0 planted, 1 a pulse; T the sim's totem, read only): a post in its element for its lifetime (the lab's box: 1.1 m by 2.2 m, a later layer's 0.7 by 1.4)
+  // with a bright core, stones at its foot; each pulse lights its head and throws sparks out over its reach (the pulse ring itself is the sim's ring)
+  onTotem(g, x, z, c, T) {
+    if (!T || !T.B) return; const el = T.el, J = this.juice, fx = this.fx, y = this.gy(x, z), big = T.k === 0, w = big ? 1.1 : 0.7, h = big ? 2.2 : 1.4;
+    if (c === 0) { this.tally('totem:plant'); J.spike(x, z, w, h, body(el), T.life); J.spike(x, z, w * 0.45, h * 1.25, RAMP[el] ? RAMP[el][0] : 0xffffff, T.life, 0.05);
+      for (let j = 0; j < 4; j++) { const a = j * 1.5708 + 0.4; J.spike(x + Math.cos(a) * w * 0.8, z + Math.sin(a) * w * 0.8, w * 0.35, h * 0.25, col(el), T.life, 0.02 * j); }
+      J.debris(x, y + 0.1, z, 6, 0x8f8372, 3, 0.2); J.ring(x, y + 0.08, z, w * 1.4, el, body(el), 0.4); return; }
+    this.tally('totem:pulse'); J.flash(x, y + h + 0.3, z, col(el), big ? 2.2 : 1.6, 0.18);
+    const n = big ? 12 : 8; for (let j = 0; j < n; j++) { const a = j / n * 6.2832 + g.t; fx.sparkEl(x + Math.cos(a) * 0.5, y + h * 0.8, z + Math.sin(a) * 0.5, Math.cos(a) * T.r * 2.2, 1.5, Math.sin(a) * T.r * 2.2, ROW[el] || 0, 0.22, 0.42); }
   }
   tally(k) { this.drawn[k] = (this.drawn[k] | 0) + 1; }
   _tell(g, x, z, r, el, fl, d) { this.tally('tell:' + d); const y = this.gy(x, z); this.juice.ring(x, y + 0.06, z, r, el, body(el), fl + 0.05); this.later.push({ t: g.t + fl, kind: d === 'drop' ? 'erupt' : 'none', x, z, r, el }); }
@@ -103,7 +113,7 @@ export class FusionFx {
       else if (ev.kind === 'stopper' && ev.el === 'wind') this.later.push({ t: ev.t, kind: 'cyclone', T: 1.2, x: g.p.x, z: g.p.z });
       else if (ev.kind === 'again' && ev.B && ev.B.twin && ev.sc === FD.twin.scale) this.later.push({ t: ev.t, kind: 'twin', m: ev.m, el: ev.B.chain[0].el }); }
     if (this.later.length > 300) this.later.splice(0, this.later.length - 300);
-    this._status(g, S); this._orbit(g, dt); this._mutation(g, dt); this.zones = S.zones;
+    this._status(g, S); this._orbit(g, dt); this._mutation(g, dt); this.zones = S.zones; this.totems = S.totems;
   }
   _near(ev) { for (const w of this.later) if ((w.kind === 'erupt' || w.kind === 'none') && Math.abs(w.x - ev.x) < 0.5 && Math.abs(w.z - ev.z) < 0.5) return true; return false; }       // the summon's own drop was told already at 'fire'
   _cyclone(g, w, dt) { if (!w.told) { w.told = true; this.tally('cyclone'); } const u = (g.t - w.t) / w.T, R = 24 * (1 - 0.7 * u), n = Math.min(8, Math.floor(dt * 160 + Math.random())), y = this.gy(w.x, w.z);
@@ -131,5 +141,6 @@ export class FusionFx {
       if (M.k === 'twin') { const a = g.t * 3.2; for (let s = 0; s < 2; s++) { const b = a + s * 3.1416; this.fx.spark(m.x + Math.sin(b) * 1.4, m.y - 0.2, m.z + Math.cos(b) * 1.4, 0, 0.2, 0, s ? 0xffffff : col(B.chain[0].el), 0.28, 0.14); } this.tally('mut:twin'); }
       else if (M.k === 'prism') { const els = B.els, el = els[Math.floor(g.t * 2) % els.length], a = g.t * 2.4; this.fx.spark(m.x + Math.sin(a) * 1.1, m.y + 1.2, m.z + Math.cos(a) * 1.1, 0, 0.3, 0, col(el), 0.3, 0.2); this.tally('mut:prism'); } } }
   // the ground zones while they hurt: a lit disc in the element's colour, fading over its last second
-  _zones(own) { for (const zn of this.zones || []) { if (!(zn.t > 0)) continue; this.tally('zone'); own.area(zn.x, this.gy(zn.x, zn.z) + 0.08, zn.z, zn.r, col(zn.el), true, 0, 1, 0, Math.min(1, zn.t)); if (Math.random() < 0.3) this.fx.sparkEl(zn.x + (Math.random() - 0.5) * zn.r, this.gy(zn.x, zn.z) + 0.3, zn.z + (Math.random() - 0.5) * zn.r, 0, 2 + Math.random() * 2, 0, ROW[zn.el] || 0, 0.2, 0.6); } }
+  _zones(own) { for (const T of this.totems || []) { if (!(T.t > 0)) continue; this.tally('totem:foot'); const y = this.gy(T.x, T.z) + 0.08; own.area(T.x, y, T.z, T.k ? 0.8 : 1.3, col(T.el), true, 0, 1, 0, Math.min(1, T.t) * 0.8); }       // a live totem: a lit patch at its foot for as long as it stands
+    for (const zn of this.zones || []) { if (!(zn.t > 0)) continue; this.tally('zone'); own.area(zn.x, this.gy(zn.x, zn.z) + 0.08, zn.z, zn.r, col(zn.el), true, 0, 1, 0, Math.min(1, zn.t)); if (Math.random() < 0.3) this.fx.sparkEl(zn.x + (Math.random() - 0.5) * zn.r, this.gy(zn.x, zn.z) + 0.3, zn.z + (Math.random() - 0.5) * zn.r, 0, 2 + Math.random() * 2, 0, ROW[zn.el] || 0, 0.2, 0.6); } }
 }

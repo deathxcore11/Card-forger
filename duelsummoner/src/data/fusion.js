@@ -21,6 +21,9 @@ export const FUSION = {
   stopperGap: 1.4, stopperMul: 3,           // show-stoppers: seconds between moves, damage x the Line's layer-1 number
   claw: { range: 3.8, arc: 2.2, layerRange: 2.8, knock: 9, layerKnock: 4, lunge: 0.22 },       // claws: a real melee arc in front (radians); a later layer rakes all round. Knockback is a velocity (m/s), it decays
   knockDecay: 6,                            // knockback velocity falls off at this rate a second
+  // a Totem (plant) stands where it is planted and pulses (lab sim.js cast 'plant' and the totem loop in simTick): the Line's own lasts life s and pulses every kit cd, ahead m in front of the summon,
+  // only while an enemy is within find m, and never while its last one stands; a later layer's lasts layerLife s and pulses every layerRate s, at most cap totems standing for one summon
+  totem: { life: 8, layerLife: 3, layerRate: 0.8, ahead: 2.5, find: 30, cap: 5 },
   // ---- lab Version 7 rules the game did not run before (design/fusion-lab/sim.js, src/lab/fusion.js); the lab's numbers ----
   mutation: { prism: 0.05, twin: 0.2 },     // the mutation roll, one draw from the run's seeded dice: under 0.05 Prismatic, under 0.2 Twin-Core (15%), else standard (80%)
   twin: { delay: 0.15, scale: 0.6 },        // Twin-Core: every attack fires a second time at 60%, 0.15 s later
