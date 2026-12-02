@@ -695,6 +695,7 @@ private fun ConsoleNote(text: String, foot: Boolean = false) =
 /** This build's notes: short, plain, what a player would notice. */
 internal const val NEWEST_NOTES = 5
 internal val WHATS_NEW = listOf(
+    "Duel Summoner" to "Duel Summoner\u2019s newest build: music visuals, offers and pause bounce to a muffled beat, a new rarity table, Fusion riders and mutations with their own looks, and Fusion bodies for the Court\u2019s summons.",
     "Foil" to "Foil cards no longer slide their art behind the frame as you tilt. The foil shine does the work on its own.",
     "Accounts" to "When signing in can\u2019t reach the account service, the message now says why: no address, too slow, a failed secure connection, a refused or dropped connection, or an answer it could not read.",
     "Duel Summoner" to "Duel Summoner is in Adventures: ride a flying card through a ruined desert, summon and fuse monsters, and outlast the swarm. Best with a controller; no internet needed. This is an early test build of the game.",
