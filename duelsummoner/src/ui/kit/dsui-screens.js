@@ -181,12 +181,13 @@ function buildBlock(S, ui) { const z = zones(S);
 /* ====================================================================== THE FRONT SCREENS (BUILD-SPEC front-screens-1202)
    Start screen, main menu, duelist select, land select and loadout lie over the live world: the last map at its last time of day, with the last duelist standing in it
    (src/main.js menuCamera; the bridge passes each screen's view). No painted sky, no halo. Their pieces are f- classes written in q units below. */
+const XP = p => `calc(var(--ex,0px) + var(--q)*${(p * 1.7778).toFixed(2)})`;       /* a stop at p% of the stage's width, in a scrim that reaches the window edges */
 const QS = s => s.replace(/(-?\d*\.?\d+)q\b/g, 'calc(var(--q)*$1)');
 DSUI.css = (DSUI.css || '') + QS(`
 .dsui.over.k-menu .veil{display:none}
 .dsui .f-press.foc,.dsui .f-mi.foc,.dsui .f-tile.foc,.dsui .f-land.foc,.dsui .f-diff.foc,.dsui .f-card.foc,.dsui .f-etab.foc,.dsui .f-row.foc,.dsui .f-txt.foc{outline:none}
-.f-scrim{position:absolute;inset:0;pointer-events:none}
-.f-blur{position:absolute;inset:0;pointer-events:none;backdrop-filter:blur(1.1q) saturate(.8);background:rgba(11,7,20,.62)}
+.f-scrim{position:absolute;inset:calc(var(--ey,0px)*-1) calc(var(--ex,0px)*-1);pointer-events:none}
+.f-blur{position:absolute;inset:calc(var(--ey,0px)*-1) calc(var(--ex,0px)*-1);pointer-events:none;backdrop-filter:blur(1.1q) saturate(.8);background:rgba(11,7,20,.62)}
 .f-logo{font:700 12.5q/.84 var(--f-disp);color:var(--gold);text-shadow:-.35q 0 0 rgba(94,242,255,.55),.35q 0 0 rgba(255,95,174,.55),0 .5q 2.4q rgba(0,0,0,.45)}
 .f-rule{height:.18q;background:linear-gradient(90deg,var(--gold),rgba(233,196,106,0))}
 .f-press{left:0;right:0;bottom:12q;text-align:center;font:600 2.2q/1 var(--f-num);letter-spacing:.5em;text-transform:uppercase;color:var(--fg);text-shadow:0 .2q 1q rgba(0,0,0,.7);opacity:.55;transition:opacity .12s;cursor:pointer;outline:none}
@@ -257,7 +258,7 @@ const mapName = S => D().maps[mapIx(S.map)].name.replace(/^The /, '');
 
 DSUI.define('start', { name: 'Start screen', group: 'Home', kind: 'menu', over: true, bpm: DBEAT,
   warm: S => [mouthOf(S, S.duelist)],
-  stage(S, ui) { return `<div class="f-scrim" style="background:radial-gradient(120% 90% at 22% 38%,rgba(11,7,20,.55),rgba(11,7,20,0) 60%),linear-gradient(0deg,rgba(11,7,20,.55),rgba(11,7,20,0) 30%)"></div>
+  stage(S, ui) { return `<div class="f-scrim" style="background:radial-gradient(calc(var(--q)*213) calc(var(--q)*90) at ${XP(22)} 38%,rgba(11,7,20,.55),rgba(11,7,20,0) 60%),linear-gradient(0deg,rgba(11,7,20,.55),rgba(11,7,20,0) 30%)"></div>
     <div class="abs" style="left:7q;top:12q"><div class="f-logo">Duel<br>Summoner</div><div class="f-rule" style="width:34q;margin:2.4q 0 1.6q"></div><div class="cap" style="letter-spacing:.42em">The Unfinished Duel</div></div>
     <div class="abs f-press" data-f data-first data-id="press" data-act="go:title">Press <b>A</b> to ride</div>`; },
   acts: { go(ui, to) { ui.show(to); } },
@@ -268,7 +269,7 @@ DSUI.define('title', { name: 'Main menu', group: 'Home', kind: 'menu', over: tru
   stage(S, ui) { const can = deckCan(S);
     const items = [['Start', mapName(S) + ' · ' + DIFF[S.diff || 0][0], 'play', 'm-play'], ['Collection', 'Every summon, Fusion, item and Spell you find · Bestiary inside', 'go:bestiary', 'door-bestiary'],
       ['Deck Box', GOLD + ' ' + S.gold + (can ? ' · ' + can + ' to buy' : ''), 'go:deckbox', 'm-deck'], ['Options', 'Sound, controls, display', 'go:options', 'm-opt']];
-    return `<div class="f-scrim" style="background:linear-gradient(90deg,rgba(11,7,20,.72) 0%,rgba(11,7,20,.45) 34%,rgba(11,7,20,0) 58%),linear-gradient(0deg,rgba(11,7,20,.5),rgba(11,7,20,0) 26%)"></div>
+    return `<div class="f-scrim" style="background:linear-gradient(90deg,rgba(11,7,20,.72) ${XP(0)},rgba(11,7,20,.45) ${XP(34)},rgba(11,7,20,0) ${XP(58)}),linear-gradient(0deg,rgba(11,7,20,.5),rgba(11,7,20,0) 26%)"></div>
     <div class="abs" style="left:6q;top:7q"><div class="f-logo" style="font-size:7.4q">Duel<br>Summoner</div></div>
     ${purse(S)}
     <div class="f-menu">${items.map(([nm, sub, act, id], i) => `<div class="f-mi" data-f ${i === 0 ? 'data-first' : ''} data-id="${id}" data-act="${act}">${nm}<small>${esc(sub)}</small></div>`).join('')}</div>
@@ -485,7 +486,7 @@ DSUI.define('duelist', { name: 'Duelist select', group: 'Before the run', kind: 
     const gods = COUNCIL.map(id => DD.find(d => d.id === id)).filter(Boolean), shown = gods.filter(d => godState(S, d) !== 'hidden'), span = 8 * G.cw + 7 * G.cg, cw5 = 5 * G.cw + 4 * G.cg, cx = mx + (span - cw5) / 2, cy = G.top + 3 * (G.rh + G.rg) + 2.6;
     if (shown.length) t += `<div class="f-colh" style="left:${cx}q;top:${cy - 2.6}q;width:${cw5}q;color:var(--gold)">The Court</div>`;
     gods.forEach((d, i) => { if (godState(S, d) !== 'hidden') t += tile(d, cx + i * (G.cw + G.cg), cy, G.cw, G.rh); });       // a hidden god is not drawn at all
-    return `<div class="f-scrim" style="background:linear-gradient(90deg,rgba(11,7,20,.86) 0%,rgba(11,7,20,.74) 46%,rgba(11,7,20,.12) 64%,rgba(11,7,20,0) 75%),linear-gradient(0deg,rgba(11,7,20,.55),rgba(11,7,20,0) 22%)"></div>
+    return `<div class="f-scrim" style="background:linear-gradient(90deg,rgba(11,7,20,.86) ${XP(0)},rgba(11,7,20,.74) ${XP(46)},rgba(11,7,20,.12) ${XP(64)},rgba(11,7,20,0) ${XP(75)}),linear-gradient(0deg,rgba(11,7,20,.55),rgba(11,7,20,0) 22%)"></div>
     <div class="abs" data-part="head" style="left:6q;top:5.4q"></div>${t}
     <div class="f-silhouette" data-part="hero" style="left:121q;top:28q;width:36q;height:58q"></div>
     <div class="abs" data-part="info" style="left:6q;top:${cy + G.rh + 3.8}q;width:96q"></div>

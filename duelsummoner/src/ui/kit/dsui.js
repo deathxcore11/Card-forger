@@ -159,6 +159,7 @@ function mount(el, opts) {
     const W = el.clientWidth, H = el.clientHeight; if (!W || !H) return;
     const q = ui.role === 'companion' ? H / 77 : Math.min(W / 177.78, H / 100);
     el.style.setProperty('--q', q.toFixed(3) + 'px'); ui.q = q;
+    el.style.setProperty('--ex', Math.max(0, (W - q * 177.78) / 2).toFixed(1) + 'px'); el.style.setProperty('--ey', Math.max(0, H - q * 100).toFixed(1) + 'px');       /* what the window has beyond the 16:9 stage, each side: a scrim or blur reaches it so no seam shows at the stage edge */
     const stack = ui.role !== 'companion' && H / q >= 128;
     /* the panel under the stage on a Fold has a lot of room and was drawn at the stage's own small size: it reads at 1.5 times on a stacked screen */
     el.style.setProperty('--qc', (q * (stack ? 1.5 : 1)).toFixed(3) + 'px');
