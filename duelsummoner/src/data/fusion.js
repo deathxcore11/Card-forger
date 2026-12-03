@@ -27,6 +27,9 @@ export const FUSION = {
   // FUS-18 roles: a role's moment is a hit of every element the creature carries. ward: damage cut per carried element (CALL-65, 30% to test); dmg: a moment hit, x the Line's layer-1 number;
   // r: the moment's reach round the duelist (m); answerEvery: one answer per enemy per this many seconds (SUM-10); mendEvery/mendHeal: a heal pulse, share of max Life Points; healCap: most a build heals a second (SUM-10)
   role: { ward: 0.3, dmg: 1, r: 3, answerEvery: 1, mendEvery: 6, mendHeal: 0.02, mendDmg: 0.6, mendR: 5, healCap: 0.03 },
+  // FUS-23 God Attack (a Fusion that carries `elements` elements): plays dur s; every enemy within the spawn ring takes a hit of every element (all x the Fusion's show-stopper number);
+  // lead: the hit weight of the element fused 1st, 2nd, 3rd, 4th (the order decides what leads); stagger: seconds between the elements' on-screen hits, in fuse order
+  god: { elements: 4, dur: 3, all: 0.5, lead: [1.25, 1, 0.85, 0.7], stagger: 0.18 },
   stopperGap: 1.4, stopperMul: 3,           // show-stoppers: seconds between moves, damage x the Line's layer-1 number
   claw: { range: 3.8, arc: 2.2, layerRange: 2.8, knock: 9, layerKnock: 4, lunge: 0.22 },       // claws: a real melee arc in front (radians); a later layer rakes all round. Knockback is a velocity (m/s), it decays
   knockDecay: 6,                            // knockback velocity falls off at this rate a second
@@ -76,7 +79,7 @@ export const REACT_KIND = { Steam: 'burst', Overload: 'burst', Blast: 'burst', S
   Permafrost: 'hold', Overgrowth: 'hold', Sandstorm: 'hold', Magnetise: 'pull', Preserve: 'keep', Hex: 'keep' };
 export function reactionOf(a, b) { if (a === b) return null; const k = [a, b].sort().join('+'); return REACTIONS[k] || (a === 'light' || b === 'light' ? 'Prism' : a === 'dark' || b === 'dark' ? 'Hex' : null); }
 
-// Show-stoppers: one per element. A build fires one for each element it carries, back to back.
+// Show-stoppers: the move of each element. A Fusion fires one show-stopper, made of the moves of all the elements it carries at once (FUS-15).
 export const STOPPERS = { fire: 'Meteor Rain', ice: 'Glacier', lightning: 'Thunderstorm', poison: 'Plague Bloom', wind: 'Cyclone', earth: 'Faultline', light: 'Sunlance', dark: 'Eclipse' };
 // Epic keystones, by the Line's element
 export const KEYSTONES = { fire: 'Wildfire: when a burning enemy dies, its fire jumps to everything within 4 m', ice: 'Deep freeze: freezes on the second chill, not the third', lightning: 'Live wire: every layer fires from one more enemy',

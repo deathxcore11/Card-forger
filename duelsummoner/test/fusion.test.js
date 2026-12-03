@@ -69,7 +69,7 @@ test('claws: a melee arc in front with a knock that is a velocity, not a jump', 
   assert.equal(g.en.hp[j], hj, 'nothing behind is hit');
 });
 
-test('the show-stopper meter fills on 24 kills and fires one move per element carried, once a Fusion is on the field', () => {
+test('the show-stopper meter fills on 24 kills and fires one show-stopper for each Fusion (all its elements at once), once a Fusion is on the field', () => {
   const g = mk(), S = fusionState(g); g.field.monsters = [{ id: 'twinflare-tyrant', level: 1 }]; g.kills += 23; fusionTick(g, 1 / 60); assert.equal(S.stoppers, 0);
   g.kills += 1; fusionTick(g, 1 / 60); assert.equal(S.stoppers, 1); assert.deepEqual(S.stopperNames, ['Meteor Rain']); assert.equal(S.meter, 0);
   crowd(g, 10, g.p.x + 4, g.p.z + 4); for (let k = 0; k < 180; k++) { g.t += 1 / 60; fusionTick(g, 1 / 60); }

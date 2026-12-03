@@ -45,7 +45,7 @@ export function makeBuild(id, rank, parents, capAdd) {
   const A = parents ? parents[0] : null; let mult = F.rankMul[rank] * F.gameTier[rank], cd = A ? A.cd : chain[0].q.cd, size = 1;
   if (forms.includes('Giant')) { mult *= FORM.Giant.mult; size = FORM.Giant.size; if (!A.forms.includes('Giant')) cd *= FORM.Giant.cd; }       // one huge slow version
   if (forms.includes('Spiral')) { mult *= FORM.Spiral.mult; if (!A.forms.includes('Spiral')) cd *= FORM.Spiral.cd; }       // a constant turning stream
-  return { id, rank, chain, els, riders, extra: extraOf(chain, els), forms, mult, cd, size, loop: rank >= 3, key: rank >= 4 ? els[0] : null, twin: false, mut: null, name: nameOf(chain, els, forms) };
+  return { id, rank, chain, els, riders, extra: extraOf(chain, els), forms, mult, cd, size, order: els.slice(), loop: rank >= 3, key: rank >= 4 ? els[0] : null, twin: false, mut: null, name: nameOf(chain, els, forms) };
 }
 // the elements a build carries that none of its layers fire: layer 1's hits put them on too (lab atkOf r.extra)
 const extraOf = (chain, els) => els.filter(e => !chain.some(l => l.el === e));
@@ -67,7 +67,7 @@ export function mutationFor(g, id) {
 export function mutated(B, m) {
   if (!m) return B; const r = Object.assign({}, B, { mut: m.k, els: B.els.slice(), riders: B.riders.slice() });
   if (m.k === 'twin') r.twin = true; else { if (m.el && !r.els.includes(m.el)) r.els.push(m.el); if (m.rider && !r.riders.includes(m.rider)) r.riders.push(m.rider); }
-  r.extra = extraOf(r.chain, r.els); r.name = nameOf(r.chain, r.els, r.forms); return r;
+  r.order = r.els.slice(); r.extra = extraOf(r.chain, r.els); r.name = nameOf(r.chain, r.els, r.forms); return r;
 }
 // the attack's name from its chain: its forms, the reaction its first two elements make (or its element), then the later layers last to first, then the Line's own
 export function nameOf(chain, els, forms) { const rx = els.length > 1 ? reactionOf(els[0], els[1]) : null; return (forms || []).concat([rx || cap(els[0])], chain.slice(1).reverse().map(l => LAYER_NAME[l.d]), [LAYER_NAME[chain[0].d]]).join(' '); }
@@ -215,9 +215,10 @@ function status(g, i, el, B, depth, lvl, knot) {
   else if (el === 'earth') e.root[i] = Math.max(e.root[i], 0.5);
   else if (el === 'wind') { if (V && V['tailwind-feather'] && knot) { const dx = knot[0] - e.x[i], dz = knot[1] - e.z[i]; if (dx * dx + dz * dz > 0.5) knock(g, i, dx, dz, 6); } else knock(g, i, e.x[i] - g.p.x, e.z[i] - g.p.z, 5); }       // Tailwind Feather: wind draws into a knot
   if (el === 'wind' && S.zones.length) gust(g, S, e.x[i], e.z[i], e.x[i] - g.p.x, e.z[i] - g.p.z);
-  if (!had || S.rc[i] > 0 || depth >= 2 || S.bank < 1) return;
+  const god = S.godUntil > g.t;       // a God Attack lifts ELEM-02's per-enemy and per-build reaction limits
+  if (!had || (!god && S.rc[i] > 0) || depth >= 2 || (!god && S.bank < 1)) return;
   const others = ELS.filter(o => had & bit(o)), o = others[Math.floor(g.rc() * others.length) % others.length], name = reactionOf(el, o); if (!name) return;
-  S.rc[i] = F.reactEvery; S.bank--; S.reactions++; S.reactBy[name] = (S.reactBy[name] | 0) + 1;
+  S.rc[i] = F.reactEvery; if (!god) S.bank--; S.reactions++; S.reactBy[name] = (S.reactBy[name] | 0) + 1;
   const kind = REACT_KIND[name], x = e.x[i], y = e.y[i], z = e.z[i], col = COL[el], base = B.chain[0].q.dmg * B.mult * lvl;
   addFx(g, { type: 'ring', owner: 0, el, x, y: y + 0.2, z, r: kind === 'spread' ? 4 : 3.2, dur: 0.35, color: col }); g.emit('reaction', x, z, 0, name);
   const times = V && V['reaction-flask'] && !S.flask[i] ? 2 : 1; S.flask[i] = 1;       // Reaction Flask: the first reaction on an enemy goes off twice
@@ -231,7 +232,7 @@ function status(g, i, el, B, depth, lvl, knot) {
   else if (kind === 'hold') each(g, x, z, 3, -1, j => { e.root[j] = Math.max(e.root[j], 1.6); });
   else if (kind === 'pull') each(g, x, z, 5, i, (j, dx, dz) => knock(g, j, -dx, -dz, 8));
   else for (let k = 0; k < 8; k++) if (S.el[i] & (1 << k)) S.elT[i * 8 + k] = 9;
-  if (B.loop && S.loopCd <= 0) { S.loopCd = F.loopCd; each(g, x, z, 3, -1, j => { damageEnemy(g, j, base * F.loop, { elem: bit(el), noChain: true }); if (e.alive[j]) for (const q of B.els) status(g, j, q, B, 1, lvl); }); }
+  if (B.loop && (S.loopCd <= 0 || god)) { S.loopCd = F.loopCd; each(g, x, z, 3, -1, j => { damageEnemy(g, j, base * F.loop, { elem: bit(el), noChain: true }); if (e.alive[j]) for (const q of B.els) status(g, j, q, B, 1, lvl); }); }
   }
   g.inReact--; g.curSrc = s0;
 }
@@ -316,17 +317,23 @@ function attackAs(g, m) {
 export const fusionCd = m => buildOf(m.id).cd;
 
 // ---- the show-stopper meter and its moves ----
+// FUS-15: one show-stopper for each Fusion on the field, made of all its elements at once (its Attack Fusion): the elements fire together in the order they were fused, each carrying the statuses of the ones fused before it.
+// A Fusion that carries four elements plays its God Attack instead (FUS-23, godAttack below). The Fusions play one after another, stopperGap apart, in zone order.
 function stoppers(g, S) {
-  const els = [], f = g.field; let P = 0, rank = 1;
-  let Bs = null; for (const m of f.monsters) { if (!m || !FUSIONS[m.id]) continue; const B = buildFor(g, m.id), p = B.chain[0].q.dmg * B.mult * lvlOf(m) * F.stopperMul; if (p > P || !Bs) { Bs = B; } P = Math.max(P, p); rank = Math.max(rank, B.rank); for (const e of B.els) if (!els.includes(e)) els.push(e); }       // a Prismatic's extra element fires its own move too (lab ult: one per element)
-  if (!els.length) return false;
-  S.meter = 0; S.stoppers++; S.stopperNames = els.map(e => STOPPERS[e]); g.event('banner', S.stopperNames.join(' + ')); g.emit('stopper');
-  S.stopUntil = g.t + 0.35 + els.length * F.stopperGap + 1;
-  els.forEach((el, n) => S.q.push({ t: g.t + 0.35 + n * F.stopperGap, kind: 'stopper', el, P, rank, B: Bs }));
-  return true;
+  const fs = []; for (const m of g.field.monsters) { if (!m || !FUSIONS[m.id]) continue; const B = buildFor(g, m.id); fs.push({ m, B, P: B.chain[0].q.dmg * B.mult * lvlOf(m) * F.stopperMul }); }
+  if (!fs.length) return false;
+  S.meter = 0; S.stopperNames = []; let t = g.t + 0.35, god = false;
+  fs.forEach((f, zone) => {
+    const B = f.B, els = (B.order || B.els).slice(), isGod = els.length >= F.god.elements, names = els.map(e => STOPPERS[e]); S.stopperNames.push(names.join(' + ')); god = god || isGod; S.stoppers++;
+    const dur = isGod ? F.god.dur : F.stopperGap;
+    S.q.push({ t, kind: 'stopper', els, P: f.P, rank: B.rank, B, god: isGod, fusion: f.m.id, zone });
+    g.event('showstopper', { fusion: f.m.id, zone, name: B.name, els, names, order: els.slice(), rank: B.rank, god: isGod, lead: B.chain[0].d, carry: els.map((el, k) => ({ el, carries: els.slice(0, k) })), at: t, dur, power: f.P, radius: isGod ? CFG.spawn.max : 0 });
+    t += dur; });
+  g.event('banner', (god ? 'God Attack: ' : '') + S.stopperNames.join(' + '));
+  S.stopUntil = t + 1; return true;
 }
 // B: the show-stopper's build, so a survivor takes the move's element (lab ult hurt)
-function hurtAll(g, x, z, r, n, el, then, B) { const e = g.en; each(g, x, z, r, -1, (j, dx, dz) => { damageEnemy(g, j, n, { elem: bit(el), noChain: true }); if (e.alive[j] && B) status(g, j, el, B, 1, 1); if (e.alive[j] && then) then(j, dx, dz); }); eachSpecial(g, x, z, r, sp => g.damageSpecial(sp, n, x, z, { area: true, elem: bit(el) })); }
+function hurtAll(g, x, z, r, n, el, then, B, carry) { const e = g.en; each(g, x, z, r, -1, (j, dx, dz) => { damageEnemy(g, j, n, { elem: bit(el), noChain: true }); if (e.alive[j] && B) { for (const c of carry || []) status(g, j, c, B, 1, 1); status(g, j, el, B, 1, 1); } if (e.alive[j] && then) then(j, dx, dz); }); eachSpecial(g, x, z, r, sp => g.damageSpecial(sp, n, x, z, { area: true, elem: bit(el) })); }
 function stopperMove(g, S, ev) {
   const p = g.p, e = g.en, el = ev.el, P = ev.P, col = COL[el], ring = (x, z, r) => addFx(g, { type: 'ring', owner: 0, el, x, y: heightAt(x, z) + 0.3, z, r, dur: 0.5, color: col });
   const randomEnemy = () => { const list = []; each(g, p.x, p.z, 30, -1, j => list.push(j)); return list.length ? list[Math.floor(g.rc() * list.length) % list.length] : -1; };
@@ -340,26 +347,40 @@ function stopperMove(g, S, ev) {
   else { each(g, p.x, p.z, 30, -1, j => { S.el[j] |= bit('dark'); S.elT[j * 8 + EI.dark] = 6; track(S, j); }); S.q.push({ t: g.t + 1, kind: 'ringAt', B: ev.B, el, n: P * 1.5, R: 0, r: 26, pull: 1 }); }       // Eclipse
   void e; void randomEnemy;
 }
+// every element of the Fusion at once, in fuse order: element k fires its move and carries the statuses of the k elements fused before it (ev.carry on each queued hit)
+function playStopper(g, S, ev) {
+  const W = ev.god ? F.god.lead : null;
+  ev.els.forEach((el, k) => { const n0 = S.q.length; stopperMove(g, S, { ...ev, el, P: ev.P * (W ? W[Math.min(k, W.length - 1)] : 1) }); const carry = ev.els.slice(0, k); for (let q = n0; q < S.q.length; q++) S.q[q].carry = carry; });
+}
+// FUS-23: the God Attack of a Fusion that carries four elements. For F.god.dur seconds it lifts ELEM-02's limits (one reaction per enemy a second, four a second for the build, only the strongest ground zone hurts)
+// and ELEM-09's (the reaction loop's own wait), and every enemy within the spawn ring (CFG.spawn.max, the sim's edge of the screen) takes a hit of every element, in fuse order. The first element leads (F.god.lead);
+// the order sets what leads and what carries what, so the same four elements fused in another order play another attack.
+function godAttack(g, S, ev) {
+  S.godUntil = g.t + F.god.dur; S.gods = (S.gods | 0) + 1; const R = CFG.spawn.max, p = g.p;
+  ev.els.forEach((el, k) => S.q.push({ t: g.t + k * F.god.stagger, kind: 'godAll', B: ev.B, el, n: ev.P * F.god.all * F.god.lead[Math.min(k, F.god.lead.length - 1)], R, carry: ev.els.slice(0, k) }));
+  playStopper(g, S, ev); void p;
+}
 function runEvent(g, S, ev) {
   const p = g.p, e = g.en;
   if (ev.kind === 'again') { const m = ev.m; if (m && g.field.monsters.includes(m)) cast(g, ev.B, 0, m.x, m.y - 0.6, m.z, -1, ev.lvl, m, undefined, false, ev.sc); return; }       // Twin-Core and Aftershock: the summon's own attack again, aimed afresh
   if (ev.kind === 'layer') { g.castTag = (ev.lp ? 1 : 0) | (ev.shard ? 2 : 0); g.fxOwn = ev.own; cast(g, ev.B, ev.k, ev.x, heightAt(ev.x, ev.z) + 1, ev.z, ev.skip, ev.lvl, null, ev.face, ev.fixed, ev.sc); g.castTag = 0; g.fxOwn = undefined; return; }
   if (ev.kind === 'burst') { const ctx = { lvl: ev.lvl, sc: ev.sc || 1, per: [], lp: ev.lp, shard: ev.shard, knot: ev.knot, own: ev.own }; addFx(g, { type: 'ring', owner: 0, el: ev.B.chain[ev.k].el, x: ev.x, y: heightAt(ev.x, ev.z) + 0.3, z: ev.z, r: ev.r, dur: 0.35, color: COL[ev.B.chain[ev.k].el] }); each(g, ev.x, ev.z, ev.r, -1, j => { if (ev.root) e.root[j] = Math.max(e.root[j], ev.root); hit(g, ev.B, ev.k, j, ctx); }); return; }
-  if (ev.kind === 'stopper') { stopperMove(g, S, ev); return; }
+  if (ev.kind === 'stopper') { g.emit('stopper', g.p.x, g.p.z, ev.zone | 0, ev.god ? 1 : 0); if (ev.god) godAttack(g, S, ev); else playStopper(g, S, ev); return; }
+  if (ev.kind === 'godAll') { addFx(g, { type: 'ring', owner: 0, el: ev.el, x: p.x, y: p.y + 0.3, z: p.z, r: ev.R, dur: 0.6, color: COL[ev.el] }); hurtAll(g, p.x, p.z, ev.R, ev.n, ev.el, null, ev.B, ev.carry); return; }
   let x = ev.x, z = ev.z;
   if (ev.pick) { const list = []; each(g, p.x, p.z, 30, -1, j => list.push(j)); if (!list.length) return; const j = list[Math.floor(g.rc() * list.length) % list.length]; x = e.x[j]; z = e.z[j]; if (ev.mark) e.mark[j] = MARKS.duration; }
-  if (ev.kind === 'hitAt') { addFx(g, { type: 'ring', owner: 0, el: ev.el, x, y: heightAt(x, z) + 0.3, z, r: ev.r, dur: 0.4, color: COL[ev.el] }); hurtAll(g, x, z, ev.r, ev.n, ev.el, ev.root ? j => { e.root[j] = Math.max(e.root[j], ev.root); } : null, ev.B); return; }
+  if (ev.kind === 'hitAt') { addFx(g, { type: 'ring', owner: 0, el: ev.el, x, y: heightAt(x, z) + 0.3, z, r: ev.r, dur: 0.4, color: COL[ev.el] }); hurtAll(g, x, z, ev.r, ev.n, ev.el, ev.root ? j => { e.root[j] = Math.max(e.root[j], ev.root); } : null, ev.B, ev.carry); return; }
   if (ev.kind === 'ringAt') { const R = ev.R, r = ev.r || R + 3;
     addFx(g, { type: 'ring', owner: 0, el: ev.el, x: p.x, y: p.y + 0.3, z: p.z, r: R || r, dur: 0.45, color: COL[ev.el] });
-    hurtAll(g, p.x, p.z, r, ev.n, ev.el, (j, dx, dz) => { if (R) { const d = Math.sqrt(dx * dx + dz * dz); if (Math.abs(d - R) > 3) return; } if (ev.root) e.root[j] = Math.max(e.root[j], ev.root); if (ev.knock) knock(g, j, dx, dz, ev.knock); if (ev.pull) knock(g, j, -dx, -dz, 10); }, ev.B); return; }
+    hurtAll(g, p.x, p.z, r, ev.n, ev.el, (j, dx, dz) => { if (R) { const d = Math.sqrt(dx * dx + dz * dz); if (Math.abs(d - R) > 3) return; } if (ev.root) e.root[j] = Math.max(e.root[j], ev.root); if (ev.knock) knock(g, j, dx, dz, ev.knock); if (ev.pull) knock(g, j, -dx, -dz, 10); }, ev.B, ev.carry); return; }
   if (ev.kind === 'beamAt') { const ux = sin(ev.a), uz = cos(ev.a); addFx(g, { type: 'bolt', owner: 0, el: ev.el, x: p.x, y: p.y + 1, z: p.z, x2: p.x + ux * 24, y2: p.y + 1, z2: p.z + uz * 24, dur: 0.18, color: COL[ev.el], seed: (ev.a * 100) | 0 });
-    each(g, p.x + ux * 12, p.z + uz * 12, 13.8, -1, j => { const ax = e.x[j] - p.x, az = e.z[j] - p.z, al = ax * ux + az * uz, pe = Math.abs(ax * uz - az * ux); if (al > 0 && al < 24 && pe < 1.8) { damageEnemy(g, j, ev.n, { elem: bit(ev.el), noChain: true }); if (ev.B && e.alive[j]) status(g, j, ev.el, ev.B, 1, 1); } }); }
+    each(g, p.x + ux * 12, p.z + uz * 12, 13.8, -1, j => { const ax = e.x[j] - p.x, az = e.z[j] - p.z, al = ax * ux + az * uz, pe = Math.abs(ax * uz - az * ux); if (al > 0 && al < 24 && pe < 1.8) { damageEnemy(g, j, ev.n, { elem: bit(ev.el), noChain: true }); if (ev.B && e.alive[j]) { for (const c of ev.carry || []) status(g, j, c, ev.B, 1, 1); status(g, j, ev.el, ev.B, 1, 1); } } }); }
 }
 
 // ---- the tick: queued layers and moves, statuses, zones, knocks, the meter ----
 const tmp = { x: 0, y: 0, z: 0 };
 // the source a queued event's hits are logged under (src/sim/game.js nameSrc): the show-stopper's moves, or a Fusion's later layers, its bursts and its repeats
-const EV_SRC = { stopper: 'show-stopper', hitAt: 'show-stopper', ringAt: 'show-stopper', beamAt: 'show-stopper', layer: 'fusion-layer', burst: 'fusion-layer', again: 'fusion-layer' };
+const EV_SRC = { stopper: 'show-stopper', godAll: 'show-stopper', hitAt: 'show-stopper', ringAt: 'show-stopper', beamAt: 'show-stopper', layer: 'fusion-layer', burst: 'fusion-layer', again: 'fusion-layer' };
 export function fusionTick(g, dt) {
   const S = fusionState(g), e = g.en;
   S.bank = Math.min(F.reactPerSec, S.bank + F.reactPerSec * dt); S.shard = Math.min(8, S.shard + 8 * dt); S.fling = Math.max(0, S.fling - 6 * dt); if (S.loopCd > 0) S.loopCd -= dt;
@@ -383,7 +404,7 @@ export function fusionTick(g, dt) {
   if (S.zones.length) { S.zoneT -= dt; for (const zn of S.zones) { zn.t -= dt; if (zn.gt > 0) { zn.x += zn.vx * dt; zn.z += zn.vz * dt; zn.gt -= dt; if (zn.gt <= 0) zn.vx = zn.vz = 0; } } S.zones = S.zones.filter(zn => zn.t > 0); if (S.moving) S.moving = S.moving.filter(zn => zn.t > 0 && zn.gt > 0);
     if (S.zoneT <= 0) { S.zoneT = 0.25; S.tick++; S.zones.sort((a, b) => b.dps - a.dps);
       for (const zn of S.zones) { if (zn.cloud) { each(g, zn.x, zn.z, zn.r, -1, j => { for (const q of zn.cloud) { S.el[j] |= bit(q); S.elT[j * 8 + EI[q]] = Math.max(S.elT[j * 8 + EI[q]], F.statusT); if (q === 'poison' && !S.venom[j]) S.venom[j] = 1; } track(S, j); }); continue; }
-        const s0 = g.nameSrc(zn.src || 'element-zone'); each(g, zn.x, zn.z, zn.r, -1, j => { if (S.zn[j] === S.tick) return; S.zn[j] = S.tick; g.inReact = zn.react | 0; damageEnemy(g, j, zn.dps * 0.25, { noCrit: true, elem: bit(zn.el), noChain: true }); if (e.alive[j] && zn.B && !(S.el[j] & bit(zn.el))) status(g, j, zn.el, zn.B, 1, zn.lvl); }); g.curSrc = s0; } g.inReact = 0; } }
+        const s0 = g.nameSrc(zn.src || 'element-zone'); each(g, zn.x, zn.z, zn.r, -1, j => { if (S.zn[j] === S.tick && !(S.godUntil > g.t)) return; S.zn[j] = S.tick; g.inReact = zn.react | 0; damageEnemy(g, j, zn.dps * 0.25, { noCrit: true, elem: bit(zn.el), noChain: true }); if (e.alive[j] && zn.B && !(S.el[j] & bit(zn.el))) status(g, j, zn.el, zn.B, 1, zn.lvl); }); g.curSrc = s0; } g.inReact = 0; } }
   // the totems (lab simTick): each counts down and, once its wait is over and an enemy is within its reach, pulses on everything there with its layer (one cast a pulse: riders, links)
   if (S.totems.length) { for (const T of S.totems) { T.t -= dt; T.cd -= dt; if (T.t <= 0 || T.cd > 0) continue; let any = false; each(g, T.x, T.z, T.r, -1, () => { any = true; }); if (!any) continue;
       T.cd = T.rate; S.pulses++; const own = T.own, y = heightAt(T.x, T.z), cs = g.curSrc, ctx = { lvl: T.lvl, sc: 1, per: [], lp: T.lp, shard: T.shard, d: 'plant', own, ox: T.k === 0 && own ? own.x : undefined, oz: T.k === 0 && own ? own.z : undefined };       // sc 1: the lab's totem hits at full share, whatever cast planted it
