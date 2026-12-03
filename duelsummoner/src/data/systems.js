@@ -25,6 +25,10 @@ export const SYSTEMS = [
   F('pass', 'hand', 'Pass', 'Skip a level-up and take a little gold for it.', 100),
   F('redraw', 'hand', 'Redraw', 'Deal a level-up again. Two a run, more from the Redraws upgrade.', 200),
   F('exile', 'hand', 'Exile', 'Ban a card from the rest of the run. The offer is dealt again, so the level-up is never lost.', 300),
+  F('press', 'world', 'The Press', 'The lit camp copies one of your items when its goal is done.', 600),
+  F('natives', 'world', 'The map lends', 'Up to four natives of the map join your roster for the run.', 800),
+  F('echo', 'world', "The boss's echo", 'Fight a boss you have beaten again, at the Arena.', 1000),
+  F('ring', 'world', 'The Gilded Ring', 'Opens the Gilded Ring in the world.', 1500),
   F('pool', 'hand', 'Offer Pool Switch', 'Turn cards and items off in the Bestiary before a run, so your offers stay lean.', 400, ['bestiary'])
 ];
 const ROSTER_PRICE = { 9: 150, 10: 250, 11: 400, 12: 600, 13: 1000, 14: 1500, 15: 2500, 16: 4000 };
