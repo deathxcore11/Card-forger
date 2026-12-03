@@ -487,13 +487,13 @@ function menuHeading() {       // the way the rider faces: toward the map's best
 }
 const MENU_POSE = {       // dist back, eye above the rider's feet, look target above and to the side (negative: the rider sits right of centre), yaw round the heading, fov, and the rider's turn from the wall
   start: { yaw: -30, dist: 8, eye: 1.5, ly: 2.6, side: -3.6, fov: 46, turn: 0 },
-  duelist: { yaw: 28, dist: 7.2, eye: 1.7, ly: 1.5, side: -2.1, fov: 40, turn: Math.PI },
+  duelist: { yaw: -38, dist: 7.2, eye: 1.7, ly: 1.5, side: -2.1, fov: 40, turn: 0.45 },
   vista: { yaw: 0, dist: 0, eye: 8, ly: -2.2, side: 0, fov: 64, turn: 0 } };
 function menuCamera(tc) {
   const pc = game.p; if (!pc) return; window.__dsHideRider = !!menuView.hide; const rd = pc.ride, view = menuView.name, P = MENU_POSE[view === 'menu' || view === 'start' ? 'start' : view === 'duelist' ? 'duelist' : 'vista'];
   const H0 = menuHeading(), fx = Math.sin(H0), fz = Math.cos(H0), drift = Math.sin(tc * 0.11), a = (P.yaw + drift * 5) * Math.PI / 180, d = P.dist + Math.sin(tc * 0.07) * 0.35;
   const T3 = window.THREE, Y = new T3.Vector3(0, 1, 0), off = new T3.Vector3(-fx * d, 0, -fz * d).applyAxisAngle(Y, a);
-  const H = view === 'duelist' ? Math.atan2(off.x, off.z) + 0.5 : H0 + P.turn;       // the duelist select turns the rider toward the camera, a little aside; the others face the map's view
+  const H = H0 + P.turn;       // every view faces the map's view (the Four Graves wall on the desert); the duelist select keeps the rider facing it, a little aside, with the camera at three-quarter behind
   if (rd && rd.on) { rd.heading = H; rd.speed = 0; } pc.face = H;
   const piv = new T3.Vector3(pc.x, pc.y, pc.z); camera.position.set(piv.x + off.x, piv.y + P.eye, piv.z + off.z);
   if (!P.dist) { camera.position.set(piv.x - fx * 2.5, piv.y + P.eye + Math.sin(tc * 0.3) * 0.15, piv.z - fz * 2.5); camera.lookAt(piv.x + fx * 40, camera.position.y + P.ly * 4, piv.z + fz * 40); }
