@@ -33,7 +33,7 @@ export const RARITY = {
   liftTop: 'rare',
   // summon copies keep their own five words and odds (SUM-08); their Epic and Mythic weights take the same clock, stage and difficulty
   // multipliers as an Epic and a Legendary here, and their luck tilt reads luck no higher than this
-  summonLuckCap: 0.1
+  summonLuckCap: 0.3
 };
 
 const smooth = x => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));

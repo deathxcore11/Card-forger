@@ -48,7 +48,7 @@ test('rarity: the sim rolls its chests from the table (Elite for a sealed chest 
 test('rarity: a summon copy\'s Mythic is near impossible at the start and grows with the run', () => {
   const r = rng(11), n = 20000; let early = 0, late = 0;
   for (let i = 0; i < n; i++) { if (rollSummon(r, 0.3, 'any', null, { minute: 1, stage: 0, difficulty: 'medium' }).rarity === 'mythic') early++; if (rollSummon(r, 0, 'any', null, { minute: 30, stage: 1, difficulty: 'medium' }).rarity === 'mythic') late++; }
-  assert.ok(early / n < 0.003, 'Mythic at 1:00 with 30% luck: ' + early); assert.ok(late / n > 0.015 && late / n < 0.05, 'Mythic in stage 2: ' + late);
+  assert.ok(early / n < 0.006, 'Mythic at 1:00 with 30% luck: ' + early); assert.ok(late / n > 0.015 && late / n < 0.05, 'Mythic in stage 2: ' + late);
 });
 
 test('rarity: a ridden ring\'s lap lifts a boon to Rare at most; Flow x5 still promises Epic', () => {
@@ -72,7 +72,8 @@ test('rarity: Hard and later stages pay a little more, Easy a little less, and l
   const e = all(summarise(runs('easy'))), m = all(summarise(runs('medium'))), h = all(summarise(runs('hard'))), lucky = all(summarise(runs('medium', { luck: 0.3 })));
   assert.ok(e.epicPerRun < m.epicPerRun && m.epicPerRun < h.epicPerRun); assert.ok(e.legPerRun <= m.legPerRun && m.legPerRun < h.legPerRun);
   assert.ok(h.legPerRun <= 2.5, 'Hard Legendaries a run: ' + h.legPerRun); assert.ok(h.legBefore5 < 3 && e.legBefore5 < 3);
-  assert.ok(lucky.legPerRun < m.legPerRun * RARITY.luck.max && lucky.legPerRun < 1, '30% luck, Legendaries a run: ' + lucky.legPerRun);
+  assert.ok(lucky.legPerRun < 1,       // summon copies read luck up to 30% (SUM-13), so their Mythics count for more here than the 1.4 cap on items alone
+     '30% luck, Legendaries a run: ' + lucky.legPerRun);
   assert.ok(lucky.legBefore5 < 3, '30% luck, a Legendary before 5:00: ' + lucky.legBefore5 + '%');
 });
 

@@ -122,9 +122,9 @@ import { ITEMS as ALL_ITEMS, BLESSINGS as ALL_BOONS, ITEM_CAPS } from '../src/da
 import { addItem } from '../src/sim/field.js';
 import { procEvent, procTick } from '../src/sim/procs.js';
 
-test('big world catalog: 179 items (66 common, 56 rare (3 land items), 40 epic, 17 legendary; 57 of them the coded new-design items), 22 boons (16 and 6 ride boons) and the 14 boon lines, every item reads and works', () => {
+test('big world catalog: 179 items (66 common, 56 rare (3 land items), 40 epic, 17 legendary; 57 of them the coded new-design items), 23 boons (17 and 6 ride boons) and the 14 boon lines, every item reads and works', () => {
   const c = { common: 0, rare: 0, epic: 0, legendary: 0 }; for (const it of Object.values(ALL_ITEMS)) c[it.rarity]++;
-  assert.deepEqual(c, { common: 66, rare: 56, epic: 40, legendary: 17 }); assert.equal(Object.keys(ALL_BOONS).length, 22 + 14); assert.equal(Object.values(ALL_BOONS).filter(b => b.line).length, 14); assert.equal(Object.values(ALL_BOONS).filter(b => b.ride).length, 6);
+  assert.deepEqual(c, { common: 66, rare: 56, epic: 40, legendary: 17 }); assert.equal(Object.keys(ALL_BOONS).length, 23 + 14); assert.equal(Object.values(ALL_BOONS).filter(b => b.line).length, 14); assert.equal(Object.values(ALL_BOONS).filter(b => b.ride).length, 6);
   for (const [id, it] of Object.entries(ALL_ITEMS)) { assert.ok(it.name && it.text && it.fam && it.price > 0, id); assert.ok(!/undefined|NaN/.test(it.text), id + ': ' + it.text); if (it.rarity === 'legendary') assert.ok(it.unique, id + ' single only'); }
   for (const id of Object.keys(ALL_BOONS)) { const b = ALL_BOONS[id]; assert.ok(b.name && b.text && b.fmt(1) && b.mods, id); }
   const g = mkBig(); g.god = true; g.spawnAcc = -1e9;

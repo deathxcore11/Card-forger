@@ -66,6 +66,7 @@ Object.assign(BLESSINGS, {
   flowkeep:   { big: true, ride: true, name: 'Boon of Flow', text: 'Flow holds 2 s longer before it falls.', fmt: m => 'Flow holds ' + r1(2 * m) + ' s longer.', mods: { flowHold: 2 } },
   quake:      { big: true, ride: true, name: 'Boon of the Quake', text: 'Landing slams reach 10% further.', fmt: m => 'Slams reach ' + r1(10 * m) + '% further.', mods: { slamSize: 0.10 } },
   rails:      { big: true, ride: true, name: 'Boon of Rails', text: 'Grinds run 8% faster.', fmt: m => 'Grinds run ' + r1(8 * m) + '% faster.', mods: { grindSpeed: 0.08 } },
+  socket:     { big: true, socket: true, name: 'Boon of the Fourth Socket', text: 'Your strongest summon opens a fourth modifier slot.', fmt: m => 'Your strongest summon opens a fourth modifier slot.', mods: {} },
   tempo:      { big: true, name: 'Boon of Tempo', text: 'Card throw 6% faster.', fmt: m => 'Card throw ' + r1(6 * m) + '% faster.', mods: { cardRate: 0.06 } }
 });
 // the 14 boon lines (src/data/boonlines.js): taken again for the next rank, then the capstone
