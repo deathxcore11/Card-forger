@@ -3,7 +3,7 @@ import { CFG } from '../data/config.js';
 import { atan2, cos, sin } from './dmath.js';
 import { SPECIALS } from '../data/enemies.js';
 import { RUN } from '../data/waves.js';
-import { RUNSPEC } from '../data/stages.js';
+import { RUNSPEC, gateKOf } from '../data/stages.js';
 import { K } from '../data/tuning.js';
 import { SCALE, specialSize } from '../data/scale.js';
 import { mightBracket, targetBracket, sourceBracket, affinityBracket, overtimeBracket, sourceClass } from './ledger.js';
@@ -68,7 +68,7 @@ export function echoBoss(g, boss) {
 export function startBoss(g, early, gate) {
   if (g.boss.state !== 'idle') return false;                       // one shared state: only one gate boss at a time
   const S = SPECIALS.pharaoh, B = gate ? (bossArrival(g) || g.map.arena.boss) : RUN.bossSpawn;       // a park's boss-arrival mark (a Level Builder park of the map) is where the gate boss lands, when there is one
-  const sp = make('pharaoh', gate ? gate.name : S.name, S, B.x, heightAt(B.x, B.z), B.z); sp.hp = sp.maxHp = gate ? gate.hp * g.stageSpec.mult * g.diff.boss * (g.diff.gate || 1) * (g.big ? 1 + 0.5 * Math.min(1, (g.stakes || 0) / 500) : 1) : S.hp * g.hpMul; sp.cd = 3; sp.aux = 6;
+  const sp = make('pharaoh', gate ? gate.name : S.name, S, B.x, heightAt(B.x, B.z), B.z); sp.hp = sp.maxHp = gate ? gate.hp * g.stageSpec.mult * g.diff.boss * (g.diff.gate || 1) * gateKOf(g.diff, g.stage) * (g.big ? 1 + 0.5 * Math.min(1, (g.stakes || 0) / 500) : 1) : S.hp * g.hpMul; sp.cd = 3; sp.aux = 6;
   if (gate) { const Z = specialSize(gate.id, 'pharaoh'); sp.role = 'gate'; sp.id = gate.id; sp.enrage = gate.enrage || 1; sp.size = Z.h; sp.radius = Z.radius; sp.k = Z.k; sp.kr = Z.kr; }
   g.sp.push(sp); echoBoss(g, sp); g.gateOpenedAt = early ? (gate ? g.sc : g.t) : -1; g.boss = { state: 'active', early: !!early, t0: g.t, phase: 1, sandT: 0, summonT: S.summon.every, trapT: 2 };
   if (!(gate && g.openFlow && !(gate.enrage > 1))) g.event('banner', gate ? gate.name + (gate.enrage > 1 ? ' is enraged by the Toll Bell.' : ' wakes.') : early ? 'You enter the Royal Gate early. The Hollow King wakes.' : 'The Hollow King wakes.');

@@ -39,10 +39,14 @@ export const RUNSPEC = {
 export const DIFFICULTY = {
   easy:   { name: 'Easy',   coin: 1.5, score: 0.75, spawn: 0.8,  ramp: 0.8,  cap: { start: 150, end: 300, minutes: 14 }, hp: 0.5, hpCurve: { a: 0.05, b: 0.003 }, dmg: 0.4, dmgPerMinute: 0.04, boss: 0.8 },
   medium: { name: 'Medium', coin: 1, score: 1.0,  spawn: 1.0,  ramp: 1.0,  cap: { start: 300, end: 300, minutes: 1 },  hp: 0.6,  hpCurve: { a: 0.07, b: 0.005 },  dmg: 0.5,  dmgPerMinute: 0.06, boss: 1.0 },
-  hard:   { name: 'Hard',   coin: 1, priceMul: 1.5, score: 1.5,  spawn: 1.2,  ramp: 1.25, cap: { start: 300, end: 300, minutes: 1 },  hp: 0.8, hpCurve: { a: 0.12, b: 0.01 }, dmg: 0.7, dmgPerMinute: 0.08, boss: 1.3 }
+  hard:   { name: 'Hard',   coin: 1, priceMul: 1.5, score: 1.5,  spawn: 1.2,  ramp: 1.25, cap: { start: 300, end: 300, minutes: 1 },  hp: 0.8, hpCurve: { a: 0.12, b: 0.01 }, dmg: 0.7, dmgPerMinute: 0.08, boss: 1.3, gateK: [1, 1, 0.65] }
 };
 // The Twin Jackal Idols' bite and speed per difficulty (stage runs only; the classic mode keeps the base numbers)
 DIFFICULTY.easy.idol = { bite: 10, speed: 5 }; DIFFICULTY.medium.idol = { bite: 12, speed: 5.5 }; DIFFICULTY.hard.idol = { bite: 15, speed: 6 };
+// gateK: a stage boss's HP per stage (Hard only so far), set from kill-time targets of about 60 s on Easy, 70-80 s on Medium and 90-110 s on Hard.
+// The reference runs' timed bosses fell in about 50 s, and our stage boss freezes the clock, so it is a short focused fight that grows a little per stage.
+// 3 Dec sim (avg bot, 30 runs, bot kept on the boss): Easy 46 s; Medium 55, 64 s; Hard 70, 74, 158 s at full HP, so only Hard's third is trimmed (to 94 s).
+export const gateKOf = (diff, stage) => (diff && diff.gateK && diff.gateK[stage]) || 1;
 export const DIFFICULTIES = ['easy', 'medium', 'hard'];
 
 const ev = (t, role, id, name, engine, hpScale, drop) => ({ t, role, id, name, engine, hpScale, drop });
