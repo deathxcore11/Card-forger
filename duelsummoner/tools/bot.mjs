@@ -65,13 +65,15 @@ export function botRecord(g, bot) {
     const tb = g.sp.find(s => s.alive && !s.dead && s.role !== 'gate');                // a timed boss or elite: keep it in range of the monsters
     if (tb && !target && !(bot.goalFn && tb.asleep)) { const dd = Math.hypot(tb.x - p.x, tb.z - p.z); if (dd > 13) target = { x: tb.x, z: tb.z }; }
     if (gb && !target) { const dd = Math.hypot(gb.x - p.x, gb.z - p.z); if (dd > 11) target = { x: gb.x, z: gb.z }; }
+    // in range of the gate boss, circle it (as the sky arena does) instead of falling through to goalFn's exploring (2 Dec probe: the bot left a gate fight for 40-70 s at a time)
+    if (gb && !target) { const a = Math.atan2(p.z - gb.z, p.x - gb.x) + 0.7; target = { x: gb.x + Math.cos(a) * 9, z: gb.z + Math.sin(a) * 9 }; }
     if (g.mode && g.mode !== 'classic' && !target) {                                    // stage run: gate, Descent Circle, Final Altar
       if (g.circle && !(bot.circleAfter && g.ot2 && g.ot2.t < bot.circleAfter)) target = g.circle;       // circleAfter: farm flow v2's Overtime that long before the portal
       else if (g.altar && !g.altar.used) { target = g.altar; hold = Math.hypot(target.x - p.x, target.z - p.z) < 3; }
       else if (g.gate && g.gate.awake && g.gate.state === 'closed' && !bot.noGateSense) { target = { x: g.map.gate.x, z: g.map.gate.z }; hold = Math.hypot(target.x - p.x, target.z - p.z) < 3; }
     }
     if (!target && bot.goalFn) { const gl = bot.goalFn(g, bot); if (gl) { target = gl.t; hold = !!gl.hold; } }       // the big desert: where to go when there is nothing urgent (explore, a pocket, the door once it is known)
-    bot.hold = hold; bot.urgent = !!(g.mode && g.mode !== 'classic' && target && (g.circle || g.altar || (g.gate && g.gate.awake))) || !!(target && bot.shopping) || !!ug;
+    bot.hold = hold; bot.urgent = !!(g.mode && g.mode !== 'classic' && target && (g.circle || g.altar || (g.gate && g.gate.awake))) || !!(target && bot.shopping) || !!ug || !!gb;       // a gate fight is urgent: the boss pulls harder than the horde pushes (else 400 Husks shove the rider 50-75 m off it)
     if (target) {                                                              // walk the way a path exists, not through walls
       const key = Math.round(target.x) + ',' + Math.round(target.z);
       if (!bot.flow) { bot.flow = new Flow(); bot.flow.col = g.colliders; bot.flow.rebuild(); }       // the bot walks round trunks and boulders like the horde does
