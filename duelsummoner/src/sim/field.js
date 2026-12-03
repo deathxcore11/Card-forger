@@ -14,6 +14,7 @@ import { STAT_BY_MOD } from '../data/stats.js';
 import { buildProcs, procEvent } from './procs.js';
 import { K } from '../data/tuning.js';
 import { RECIPES, TIERS, ELEMENTS } from '../data/elements.js';
+import { fuseRoles, primaryRole } from '../data/roles.js';
 import { elderOf, rosterOf, FUSION_LIST, GODS, SECRETS } from '../data/roster.js';
 import { ITEMS, BLESSINGS, ITEM_CAPS } from '../data/items.js';
 import { addLineTake, nextRank, rankLabel, lineSays } from '../data/boonlines.js';
@@ -134,17 +135,21 @@ export function fusionName(a, b, rank) {
   const core = (A && A.core) || plain(A.name).pop(), gw = (B && B.words && B.words[0]) || plain(B.name)[0], words = [...new Set([gw, ...((A && A.words) || [])])].filter(x => x !== core).slice(0, 3);
   return { core, words, name: words.slice(0, 2).join('-') + ' ' + core + (rank === 3 ? ' Prime' : rank === 4 ? ' Apex' : '') };
 }
+// FUS-18: a Fusion carries the set of its parents' roles (a creature with no set holds its one role); the elements it carries, in the order they were fused, are its .order (FUS-23)
+const rolesOfId = id => { const D = MONSTERS[id] || FUSIONS[id]; return (D && D.roles) || [(D && D.role) || 'Strike']; };
+function stampFusion(D, a, b, els) { D.roles = fuseRoles([rolesOfId(a), rolesOfId(b)]); D.role = primaryRole(D.roles); D.order = els.slice(); }
 export function anyFusion(a, b) {
   const named = RECIPES.find(r => (r.a === a && r.b === b) || (r.a === b && r.b === a)); if (named) return named.result;
   { const E = elderOf(a, b); if (E) { const id = 'es:' + E.id; if (!FUSIONS[id]) { const A = def(a), B = def(b), at = Object.assign({}, A.attack || B.attack || { kind: 'line', dmg: 2.5, cd: 0.9, length: 16, pierce: 1, speed: 32 }); if (at.dmg) at.dmg *= 2.5;       // an Elder Secret: two Court God summons of different gods (roster.js ELDER_SECRETS), above the Secrets; its hit is the God rule's 2.5x of the Line (FUS-10), its own move not yet coded
-        FUSIONS[id] = { name: E.name, type: A.type, elements: [...new Set(A.elements.concat(B.elements))].slice(0, 3), from: [a, b], rank: 4, elder: true, rarity: 'legendary', forms: [{ fromLevel: 1, modelId: E.modelId, scale: 1 }], text: 'An Elder Secret: ' + A.name + ' and ' + B.name + ', fused across two gods.', attack: at, fx: {}, fxText: {}, any: true }; } return id; } }
+        FUSIONS[id] = { name: E.name, type: A.type, elements: [...new Set(A.elements.concat(B.elements))].slice(0, 3), from: [a, b], rank: 4, elder: true, rarity: 'legendary', forms: [{ fromLevel: 1, modelId: E.modelId, scale: 1 }], text: 'An Elder Secret: ' + A.name + ' and ' + B.name + ', fused across two gods.', attack: at, fx: {}, fxText: {}, any: true }; stampFusion(FUSIONS[id], a, b, FUSIONS[id].elements); } return id; } }
   const rank = Math.max(rankOf(a), rankOf(b)) + 1; if (rank > 4 || a === b) return null;
   const id = 'fx:' + a + '+' + b; if (FUSIONS[id]) return id;
   const A = def(a), B = def(b), { core, words, name } = fusionName(a, b, rank);       // the lab's naming rule (src/lab/fusion.js fuse)
   const els = []; for (const e of A.elements.concat(B.elements)) if (!els.includes(e) && els.length < 4) els.push(e);
   FUSIONS[id] = { name, core, words, type: A.type, elements: els, flame: els.includes('fire'), from: [a, b], rank, rarity: ['common', 'rare', 'epic', 'legendary', 'legendary'][rank], forms: [{ fromLevel: 1, modelId: id, scale: 0.7 }, { fromLevel: 5, modelId: id, scale: 0.85 }, { fromLevel: 8, modelId: id, scale: 1 }],
     text: RANK_NAME[rank] + ' of ' + A.name + ' and ' + B.name + '.', attack: { kind: 'line', dmg: 2.5, cd: 0.9, length: 16, pierce: 1, speed: 32 }, fx: {}, fxText: {}, any: true };
-  { const N = namedOf(a, b); if (N) { FUSIONS[id].named = N.id; if (N.model) { FUSIONS[id].baked = N.model; if (N.name) FUSIONS[id].name = N.name; FUSIONS[id].forms = FUSIONS[id].forms.map(f => Object.assign({}, f, { modelId: N.model })); } } }       // a pair the roster names (a named Fusion, a God, a Secret) wears its baked body (fx-*, god-*, sec-*) and that body's own name; the attack stays the fusion rule's
+  stampFusion(FUSIONS[id], a, b, els);
+  { const N = namedOf(a, b); if (N) { FUSIONS[id].named = N.id; if (N.roles) { FUSIONS[id].roles = fuseRoles([FUSIONS[id].roles, N.roles]); FUSIONS[id].role = primaryRole(FUSIONS[id].roles); } if (N.model) { FUSIONS[id].baked = N.model; if (N.name) FUSIONS[id].name = N.name; FUSIONS[id].forms = FUSIONS[id].forms.map(f => Object.assign({}, f, { modelId: N.model })); } } }       // a pair the roster names (a named Fusion, a God, a Secret) wears its baked body (fx-*, god-*, sec-*) and that body's own name; the attack stays the fusion rule's
   return id;
 }
 // the roster's named entry for a pair, either order: two basics make a named Fusion, two named Fusions a God, two Gods a Secret (src/data/roster.js parents). A Fusion made in play answers by its .named.

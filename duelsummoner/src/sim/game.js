@@ -27,6 +27,7 @@ import { updateSpecials, damageSpecial, startBoss } from './specials.js';
 import { updateSpawner } from './spawner.js';
 import { updateMonsters, updateTraps, onPlayerHurt } from './monsters.js';
 import { chainHit } from './fusion.js';
+import { wardResist, onHitLanded, onPipBreak } from './roles.js';
 import { aiHit } from './enemies.js';
 import { makeField, recompute, xpNeeded, openLevelOffer, openChest, chooseCard, redraw, banish, pass, leaveChest, fusionsReady } from './field.js';
 import { MAP } from '../data/map.js';
@@ -306,7 +307,8 @@ export class Game {
   // flags (SPEC section 6): 1 SELF (the player's own cost: 1 HP floor, never kills, no grace, no dodge or Ward), 2 PIERCE, 4 TRUE (ignores Guard)
   // Reach scales AREA on area kinds only (spectacle spec 1.3): radius and length by the square root of the area factor, x1.58 at the +150% cap (K.reachCap). Arc angles and shot hit radii never change.
   get reachK() { return Math.sqrt(1 + Math.min(this.mods.reach || 0, K.reachCap)); }
-  hurtPlayer(n, big, src, flags) {
+  // elem: the element of an enemy hit, if it has one (FUS-18: a Ward summon that carries it cuts the hit)
+  hurtPlayer(n, big, src, flags, elem) {
     flags = flags | 0; const SELF = (flags & 1) !== 0, bigF = big ? 1 : 0;
     // order: over, dash (dodge), god (hurt, which keeps the golden record), Talisman (ward), Guard, LP, then 'hurt' for a hit that landed
     if (this.over) return false;
@@ -314,8 +316,9 @@ export class Game {
     if (!SELF && this.p.dashT > 0) { this.emit('dodge', n, bigF, 0, src || null); return false; }
     if (!SELF && this.p.iframeT > 0) { this.emit('dodge', n, bigF, 0, src || null); return false; }       // trick i-frames (an ollie pop, a Slam Drop landing, a Wallplant)
     if (this.god) { this.emit('hurt', n, bigF, SELF ? 1 : 0, src || null); return false; }
-    if (!SELF && this.wardHits > 0) { this.wardHits--; this.event('banner', 'The Ward blocks the hit.' + (this.wardHits ? ' ' + this.wardHits + ' left.' : '')); this.emit('ward', n, bigF, 0, src || null); return false; }
+    if (!SELF && this.wardHits > 0) { this.wardHits--; this.event('banner', 'The Ward blocks the hit.' + (this.wardHits ? ' ' + this.wardHits + ' left.' : '')); this.emit('ward', n, bigF, 0, src || null); onPipBreak(this); return false; }
     if (!SELF && this.mods.talisman && this.talismanCd <= 0) { this.talismanCd = Math.max(6, 20 / this.mods.talisman); this.event('banner', 'The Paper Talisman blocks the hit.'); this.emit('ward', n, bigF, 0, src || null); return false; }
+    if (elem && !SELF) n *= 1 - wardResist(this, elem);
     if (!(flags & 5)) n *= 1 - guardMit(this.mods.armour * K.guardPerArmour);       // Guard points through the hyperbola: never a flat cut, never above the cap
     this.p.hp = SELF ? Math.max(Math.min(this.p.hp, 1), this.p.hp - n) : Math.max(0, this.p.hp - n);       // the 1 HP floor never raises LP already below 1
     src = src || 'unknown'; this.damageBy[src] = (this.damageBy[src] || 0) + n; this.lastSrc = src;
@@ -323,6 +326,7 @@ export class Game {
     this.emit('hurt', n, bigF, SELF ? 1 : 0, src);
     if (!SELF) { const pp = this.p, R = CFG.player.speed * (1 + this.mods.move), hs = Math.sqrt(pp.vx * pp.vx + pp.vz * pp.vz); if (hs > R) { const k = (R + (hs - R) * K.hopHitKeep) / hs; pp.vx *= k; pp.vz *= k; } pp.chain >>= 1; }       // a hit that lands takes half of the speed bonus
     onPlayerHurt(this, SELF);
+    if (!SELF) onHitLanded(this);
     if (!SELF && this.big) { if (this.mods.thorns > 0) { const s0 = this.nameSrc('thorns'); explode(this, this.p.x, this.p.y, this.p.z, 3.5, 0, this.mods.thorns, 0xffb347, 'Thorns'); this.curSrc = s0; } if (this.procs && this.procs.length) procEvent(this, 'hurt'); } if (!SELF && this.v2) v2Event(this, 'hurt');
     if (!SELF && this.p.hp <= 0) { this.over = true; this.killedBy = src; }
     return true;

@@ -5,6 +5,7 @@ import { MONSTERS, DUELISTS } from './cards.js';
 import { ANSWERS } from './answers.js';
 import { COURT_GODS, COURT_STARTERS, COURT_SKINS, COURT_SUMMONS, SECRET_SUMMONS } from './court.gen.js';
 import { CAST } from './duelists.gen.js';
+import { baseRole } from './roles.js';
 export { COURT_GODS, COURT_STARTERS, COURT_SKINS, COURT_SUMMONS, SECRET_SUMMONS };
 
 export const GOD_NAMES = { doorwright: 'The Doorwright', lookingsky: 'The Looking Sky', tallyman: 'The Tallyman', choir: 'The Choir Below', kinginyellow: 'The King in Yellow' };
@@ -27,7 +28,7 @@ function add(id, name, el, job, rarity, text, models, extra) {
   const d = deliveryOf(job, text), mul = rarity === 'court' ? 1.3 : 1.15, b = BASE[d], row = { d, ...b, dmg: +(b.dmg * mul).toFixed(2), el, riders: [], from: 'court', forms: models };
   COURT_ROWS[id] = row;
   const forms = FROM.map((lv, i) => ({ fromLevel: lv, modelId: models[Math.min(i, models.length - 1)], scale: SCALE[i], baked: true }));
-  MONSTERS[id] = { name, type: TYPE[job] || 'Spirit', elements: [el], rarity: rarity === 'court' ? 'epic' : rarity, partner: null, roster: true, court: true, job, forms,
+  MONSTERS[id] = { name, type: TYPE[job] || 'Spirit', elements: [el], rarity: rarity === 'court' ? 'epic' : rarity, partner: null, roster: true, court: true, job, role: baseRole(id, job), roles: [baseRole(id, job)], forms,
     text: text.replace(/\.$/, '') + '.', attack: { kind: KIND[d], dmg: row.dmg, cd: row.cd, range: row.range || 20, speed: row.speed || 26, length: row.range || 20, pierce: row.pierce || 0, splash: row.splash || 3, flight: row.flight || 0.7, marks: row.marks || 3 }, fx: {}, fxText: {}, ...extra };
   ANSWERS[id] = [ANSWER[job] || ANSWER.Melee];
 }

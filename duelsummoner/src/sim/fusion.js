@@ -103,7 +103,7 @@ function clear(S, i) { S.flask[i] = 0; S.on[i] = 0; S.el[i] = 0; S.rc[i] = 0; S.
 export function knock(g, i, dx, dz, speed) { const S = fusionState(g), l = Math.sqrt(dx * dx + dz * dz) || 1; if (g.en.ace[i]) speed *= 0.4; S.kvx[i] += dx / l * speed; S.kvz[i] += dz / l * speed; track(S, i); }
 
 // every enemy within r of (x, z), skip excepted
-function each(g, x, z, r, skip, fn) { const e = g.en, buf = takeBuf(), c = g.grid.query(x, z, r, buf); for (let k = 0; k < c; k++) { const j = buf[k]; if (j === skip || !e.alive[j]) continue; const dx = e.x[j] - x, dz = e.z[j] - z; if (dx * dx + dz * dz < r * r) fn(j, dx, dz); } freeBuf(); }
+export function each(g, x, z, r, skip, fn) { const e = g.en, buf = takeBuf(), c = g.grid.query(x, z, r, buf); for (let k = 0; k < c; k++) { const j = buf[k]; if (j === skip || !e.alive[j]) continue; const dx = e.x[j] - x, dz = e.z[j] - z; if (dx * dx + dz * dz < r * r) fn(j, dx, dz); } freeBuf(); }
 function nearestTo(g, x, z, r, skip, B) { const e = g.en, el = B && B.riders && B.riders.includes('elite'); let best = -1, bd = r * r; each(g, x, z, r, skip, (j, dx, dz) => { const d = dx * dx + dz * dz - (e.mark[j] > 0 ? 9 : 0) - (el && e.ace[j] ? 1e6 : 0); if (d < bd) { bd = d; best = j; } }); return best; }       // B with the elite rider: an Ace in range is aimed at first
 // where a summon faces (the lab's S.face; the same rule the view turns it by, src/view/actors.js): its last aim while fresh, else its target while it circles it, else where it flies, else out from the duelist
 function facing(g, m, face) { const e = g.en, mv = Math.sqrt((m.vx || 0) ** 2 + (m.vz || 0) ** 2); if (g.faceOf[m.id] !== undefined && g.t - (g.faceT || 0) < 0.6) return g.faceOf[m.id];
@@ -112,7 +112,7 @@ function facing(g, m, face) { const e = g.en, mv = Math.sqrt((m.vx || 0) ** 2 + 
 function densestTo(g, x, z, r, rad) { const e = g.en; let best = -1, bs = 0; each(g, x, z, r, -1, j => { let n = 0; each(g, e.x[j], e.z[j], rad + 0.8, -1, (o, dx, dz) => { const rr = rad + (e.ace[o] ? 0.8 : 0); if (dx * dx + dz * dz <= rr * rr) n++; }); if (n > bs) { bs = n; best = j; } }); return best; }
 function eachSpecial(g, x, z, r, fn) { for (const sp of g.sp) if (sp.alive && !sp.dead) { const dx = sp.x - x, dz = sp.z - z, rr = r + (sp.radius || 1); if (dx * dx + dz * dz < rr * rr) fn(sp); } }
 export const freshMul = (id, L) => (FUSIONS[id] && L < F.freshTo ? 1 + F.fresh * (F.freshTo - L) / (F.freshTo - 1) : 1);       // a Fusion's early-level boost (F.fresh): +fresh at level 1, none from level freshTo
-const lvlOf = m => m ? monsterMul(m.id, m.lvShare || m.level || 1) / monsterMul(m.id, 1) * (1 + F.levelExtra * ((m.lvShare || m.level || 1) - 1)) * freshMul(m.id, m.lvShare || m.level || 1) * powerOf(m) : 1;       // level growth only: the rank is the build's own multiplier
+export const lvlOf = m => m ? monsterMul(m.id, m.lvShare || m.level || 1) / monsterMul(m.id, 1) * (1 + F.levelExtra * ((m.lvShare || m.level || 1) - 1)) * freshMul(m.id, m.lvShare || m.level || 1) * powerOf(m) : 1;       // level growth only: the rank is the build's own multiplier
 
 // ---- one landed hit from layer k ----
 // ctx: one cast of one layer: lvl (level growth), sc (a share from a link or a form), per (how often each later layer has fired from it)

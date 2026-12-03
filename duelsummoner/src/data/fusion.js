@@ -24,6 +24,9 @@ export const FUSION = {
   burnDps: 1.2,                             // fire on an enemy: damage a second (x the rank multiplier)
   loop: 0.5, loopCd: 0.5,                   // Super and up: every reaction pulses again at this share, at most this often
   meter: 24, meterElite: 4,                 // the show-stopper meter: kills to fill it (an elite counts 4)
+  // FUS-18 roles: a role's moment is a hit of every element the creature carries. ward: damage cut per carried element (CALL-65, 30% to test); dmg: a moment hit, x the Line's layer-1 number;
+  // r: the moment's reach round the duelist (m); answerEvery: one answer per enemy per this many seconds (SUM-10); mendEvery/mendHeal: a heal pulse, share of max Life Points; healCap: most a build heals a second (SUM-10)
+  role: { ward: 0.3, dmg: 1, r: 3, answerEvery: 1, mendEvery: 6, mendHeal: 0.02, mendDmg: 0.6, mendR: 5, healCap: 0.03 },
   stopperGap: 1.4, stopperMul: 3,           // show-stoppers: seconds between moves, damage x the Line's layer-1 number
   claw: { range: 3.8, arc: 2.2, layerRange: 2.8, knock: 9, layerKnock: 4, lunge: 0.22 },       // claws: a real melee arc in front (radians); a later layer rakes all round. Knockback is a velocity (m/s), it decays
   knockDecay: 6,                            // knockback velocity falls off at this rate a second

@@ -7,6 +7,7 @@ import { PLAN } from './roster-plan.gen.js';
 import { COURT_SUMMONS } from './court.gen.js';
 import { NEW_MODEL_IDS } from './models-new.gen.js';
 import { MONSTERS, FUSIONS, DUELISTS } from './cards.js';
+import { baseRole, fuseRoles, primaryRole, ROLE_TABLE } from './roles.js';
 
 // ---- the point budget (the one table every stat comes from; bots read it to check balance) ----
 export const DIALS = ['damage', 'rate', 'reach', 'spread', 'toughness', 'effect'];
@@ -87,6 +88,12 @@ export const GODS = PLAN.gods.map(g => mk(g, 'god', BUDGET.god));
 export const SECRETS = PLAN.secrets.map(s => mk(s, 'secret', BUDGET.secret));
 export const ROSTER = Object.fromEntries([...BASICS, ...FUSION_LIST, ...GODS, ...SECRETS].map(e => [e.id, e]));
 export const rosterOf = id => ROSTER[id] || ROSTER[ALIAS[id]] || null;       // a roster id or a game id
+// ---- roles (FUS-18): a basic's role is SUM-09's table, else its job (src/data/roles.js); a Fusion, God or Secret carries the set of its parents' roles ----
+{ const seen = new Set(), setOf = e => { if (!e.roles) { if (seen.has(e.id)) return [baseRole(e.id, e.job)]; seen.add(e.id);
+    e.roles = e.kind === 'basic' || !e.parents.length ? [baseRole(e.id, e.job)] : fuseRoles(e.parents.map(p => { const q = ROSTER[p]; return q ? setOf(q) : [baseRole(p, 'Trick')]; }), ROLE_TABLE[e.id]);
+    e.role = primaryRole(e.roles); } return e.roles; };
+  for (const e of Object.values(ROSTER)) setOf(e);
+  for (const [r, gid] of Object.entries(LEGACY)) { const e = ROSTER[r]; for (const D of [MONSTERS[gid], FUSIONS[gid]]) if (D && e) { D.role = e.role; D.roles = e.roles.slice(); } } }
 
 // stats: the form's points spread on the six dials, then turned into the sim's units
 export function statsOf(id, form = 0) {

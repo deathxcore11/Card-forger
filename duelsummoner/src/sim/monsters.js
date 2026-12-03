@@ -17,6 +17,7 @@ import { modOf } from '../data/summonMods.js';
 import { v2Rate, v2Attacked, v2Trap } from './items3.js';
 import { prismOf } from './fusion.js';
 import { elemBits } from '../data/elements.js';
+import { roleTick } from './roles.js';
 import { openCast, fusionAttack, fusionTick, fusionCd as fusionCdOf } from './fusion.js';
 
 const pick = [];
@@ -58,7 +59,7 @@ export function inWake(o, x, z, pad) { const a = (x - o.ax) * o.dx + (z - o.az) 
 export function updateMonsters(g, dt) {
   const p = g.p, f = g.field;
   updateWakes(g, dt);
-  if (g.fusionRule === 3) fusionTick(g, dt);
+  if (g.fusionRule === 3) { fusionTick(g, dt); roleTick(g, dt); }
   for (let k = 0; k < f.monsters.length; k++) {
     const m = f.monsters[k]; if (!m) continue;
     m.px = m.x; m.py = m.y; m.pz = m.z;
