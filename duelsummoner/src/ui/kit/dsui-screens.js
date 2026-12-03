@@ -314,16 +314,16 @@ DSUI.deckShelf = shelfRows;
    All three lie over the blurred last-map world like the Loadout: a left scrim, Grenze titles, Chakra caps, a gold underline on tabs, LB and RB to switch tabs. */
 const ftabs = (ui, names, on, style) => `<div class="f-tabs" style="${style}" data-in><span data-tabk="LB">${ui.g('LB')}</span>${names.map((n, i) => `<span class="f-tab${i === on ? ' on' : ''}">${n}</span>`).join('')}<span data-tabk="RB">${ui.g('RB')}</span></div>`;
 
-/* Collection: Summons, Fusions, Items, Spells, Foes. Y opens Records. A Fusion is listed only once you have made it. Items and Spells have no pictures yet, so they are names in rarity colour. */
+/* Collection: Summons, Fusions, Items, Spells, Foes. Y opens Records. A Fusion is listed only once you have made it. Items and Spells are cards with their own pictures, like summons; the Items tab is paged. */
 const CT = ['Summons', 'Fusions', 'Items', 'Spells', 'Foes'];
 const NOPIC_FOE = new Set(['husk', 'runner', 'hound', 'seer', 'ram', 'bloat', 'scarab', 'moth', 'wight', 'keeper', 'wraith', 'crawler']);       // the old foes still waiting for a picture (BUILD-SPEC)
-const PAGE = 30;
+const PAGE = 40;       // Items per page: four rows of ten cards
 DSUI.define('bestiary', { name: 'Collection', group: 'Home', kind: 'menu', over: true, back: backOr('title'),
   list(S) { const t = S.bTab || 0, d = D();
     if (t === 0) return d.summons.filter(s => s.el === ELS[S.bEl || 0]).map(s => ({ n: s.n, id: s.ids[0], r: s.r, sub: RN[s.r] + ' · ' + s.job + ' · ' + s.fam, t: s.t, found: own.summon(S, s), pic: true }));
     if (t === 1) return d.fusions.filter(f => own.made(S, f)).map(f => ({ n: f.n, id: f.id, r: 'e', sub: 'Fusion · ' + f.el, t: f.t || '', found: true, pic: true }));
-    if (t === 2) return d.items.map((x, i) => ({ n: x.n, r: x.r, sub: RN[x.r] + ' item', t: x.t, found: own.item(S, i), txt: true })).slice((S.bEl || 0) * PAGE, (S.bEl || 0) * PAGE + PAGE);
-    if (t === 3) return d.spells.map((x, i) => ({ n: x.n, r: x.r, sub: RN[x.r] + ' Spell', t: x.t, found: own.spell(S, i), txt: true }));
+    if (t === 2) return d.items.map((x, i) => ({ n: x.n, r: x.r, sub: RN[x.r] + ' item', t: x.t, found: own.item(S, i), id: x.id, pic: true })).slice((S.bEl || 0) * PAGE, (S.bEl || 0) * PAGE + PAGE);
+    if (t === 3) return d.spells.map((x, i) => ({ n: x.n, r: x.r, sub: RN[x.r] + ' Spell', t: x.t, found: own.spell(S, i), id: x.id, pic: true }));
     return d.foes.map((x, i) => ({ n: x.n, id: x.id, sub: x.boss ? 'Boss' : 'Enemy · ' + x.sub, t: x.t, found: own.foe(S, i), pic: !NOPIC_FOE.has(x.id) })); },
   counts(S) { const t = S.bTab || 0, d = D(), c = (a, f) => [a.filter(f).length, a.length];
     return t === 0 ? c(d.summons, s => own.summon(S, s)) : t === 1 ? c(d.fusions, f => own.made(S, f)) : t === 2 ? c(d.items, (x, i) => own.item(S, d.items.indexOf(x))) : t === 3 ? c(d.spells, (x) => own.spell(S, d.spells.indexOf(x))) : c(d.foes, x => own.foe(S, d.foes.indexOf(x))); },
@@ -336,10 +336,8 @@ DSUI.define('bestiary', { name: 'Collection', group: 'Home', kind: 'menu', over:
       if (t === 0) h += `<div class="abs" style="left:6q;top:21.4q;display:flex;gap:.5q">${ELS.map((e, i) => `<div class="f-etab${i === (S.bEl || 0) ? ' on' : ''}" data-f data-id="bel${i}" data-set="${J({ bEl: i, bSel: 0 })}"><i class="f-dia" style="background:${EL[e]}"></i>${e}</div>`).join('')}</div>`;
       if (t === 2) h += `<div class="abs" style="left:6q;top:21.4q;display:flex;gap:.5q">${Array.from({ length: Math.ceil(D().items.length / PAGE) }, (_, i) => `<div class="f-etab${i === (S.bEl || 0) ? ' on' : ''}" data-f data-id="bpg${i}" data-set="${J({ bEl: i, bSel: 0 })}">Page ${i + 1}</div>`).join('')}</div>`;
       if (!L.length) return h + `<div class="abs f-info" style="left:6q;top:27q;width:96q;color:var(--fg2)">You have not made a Fusion yet. Two summons at level 10 fuse into one in a run, and each one you make is kept here.</div>`;
-      if (L[0].txt) { const w = 33.2, hh = 5.6;
-        return h + L.map((x, i) => `<div class="f-txt" data-f ${i === sel ? 'data-first' : ''} data-id="b${i}" data-set="${J({ bSel: i })}" style="left:${6 + (i % 3) * (w + 1.2)}q;top:${27 + Math.floor(i / 3) * (hh + .4)}q;width:${w}q;height:${hh}q;color:${x.found ? RCOL[x.r] : 'var(--fg3)'}">${x.found ? esc(x.n) : '? ? ?'}</div>`).join(''); }
       const w = 9.2, hh = t === 4 ? 10.6 : 12.6, g = .8;
-      return h + L.map((x, i) => `<div class="f-card${x.found ? '' : ' unk'}" data-f ${i === sel ? 'data-first' : ''} data-id="b${i}" data-set="${J({ bSel: i })}" style="left:${6 + (i % 10) * (w + g)}q;top:${(t === 0 ? 27 : 22) + Math.floor(i / 10) * (hh + g)}q;width:${w}q;height:${hh}q;--rc:${x.found ? (x.r ? RCOL[x.r] : t === 1 ? '#b26bff' : 'rgba(233,196,106,.3)') : 'rgba(185,169,201,.18)'}">${x.pic ? ui.img(x.id, '', x.found ? '' : 'lock') : '<div class="f-nopic">No picture<br>yet</div>'}<div class="cn">${x.found ? esc(x.n) : '? ? ?'}</div></div>`).join(''); },
+      return h + L.map((x, i) => `<div class="f-card${x.found ? '' : ' unk'}" data-f ${i === sel ? 'data-first' : ''} data-id="b${i}" data-set="${J({ bSel: i })}" style="left:${6 + (i % 10) * (w + g)}q;top:${(t === 0 || t === 2 || t === 3 ? 27 : 22) + Math.floor(i / 10) * (hh + g)}q;width:${w}q;height:${hh}q;--rc:${x.found ? (x.r ? RCOL[x.r] : t === 1 ? '#b26bff' : 'rgba(233,196,106,.3)') : 'rgba(185,169,201,.18)'}">${x.pic ? ui.img(x.id, '', x.found ? '' : 'lock') : '<div class="f-nopic">No picture<br>yet</div>'}<div class="cn">${x.found ? esc(x.n) : '? ? ?'}</div></div>`).join(''); },
     side(S) { const t = S.bTab || 0, L = DSUI.screens.bestiary.list(S), e = L[Math.min(Math.max(0, L.length - 1), S.bSel || 0)]; if (!e) return '';
       return `<div class="cap" style="color:${e.found && e.r ? RCOL[e.r] : 'var(--fg2)'}">${e.found ? esc(e.sub) : 'Not found yet'}</div>
         <div class="disp ${e.found ? 'gold' : ''}" style="font-size:4.6q;margin-top:.8q;${e.found ? '' : 'color:var(--fg3)'}">${e.found ? esc(e.n) : '? ? ?'}</div>
