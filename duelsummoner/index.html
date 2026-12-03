@@ -628,6 +628,53 @@ body.rm :is(#startScreen, #menuScreen, #offerScreen, #pauseScreen, #deadScreen),
 </style>
 </head>
 <body>
+<div id="bootScreen" role="status" aria-live="polite" aria-label="Loading"><style>
+#bootScreen{position:fixed;inset:0;z-index:9999;background:radial-gradient(70% 60% at 50% 40%,#1c1030,#0b0714 70%);color:#f3ead8;font-family:"Chakra Petch",ui-monospace,monospace;display:grid;place-items:center;opacity:1;transition:opacity .6s ease;overflow:hidden}
+#bootScreen.out{opacity:0;pointer-events:none}
+#bootScreen .bs-wrap{position:relative;display:flex;flex-direction:column;align-items:center;gap:min(2.4vh,18px);width:min(90vw,560px)}
+#bootScreen .bs-seal{width:min(38vh,58vw);aspect-ratio:1}
+#bootScreen .bs-seal svg{width:100%;height:100%;display:block;overflow:visible}
+#bootScreen .bs-bar{width:min(86vw,440px);height:4px;background:rgba(233,196,106,.16);position:relative;overflow:visible}
+#bootScreen .bs-bar b{display:block;height:100%;width:0;background:#e9c46a;position:relative}
+#bootScreen .bs-bar b::after{content:"";position:absolute;right:-2px;top:-3px;width:6px;height:10px;background:#fff1b8;opacity:0;box-shadow:0 0 12px 2px rgba(255,241,184,.8)}
+#bootScreen .bs-bar.kick b::after{opacity:1;transition:none}
+#bootScreen .bs-bar b::after{transition:opacity .25s}
+#bootScreen .bs-step{font:600 12px/1.2 "Chakra Petch",ui-monospace,monospace;letter-spacing:.24em;text-transform:uppercase;color:#b9a9c9;min-height:1.2em}
+#bootScreen .bs-lore{font:700 clamp(17px,2.6vh,24px)/1.35 "Grenze Gotisch",Georgia,serif;text-align:center;color:#f3ead8;max-width:34em;padding:0 8px;min-height:4.1em}
+#bootScreen .bs-lore.yel{color:#f2d77a}
+#bootScreen .bs-tatter{position:absolute;right:0;top:12%;bottom:12%;width:min(10vw,90px);pointer-events:none;background:repeating-linear-gradient(180deg,rgba(242,215,122,.0) 0 10px,rgba(242,215,122,.22) 10px 12px,rgba(242,215,122,0) 12px 30px);-webkit-mask-image:linear-gradient(270deg,#000,transparent);mask-image:linear-gradient(270deg,#000,transparent);animation:bsTat 6s ease-in-out infinite alternate}
+@keyframes bsTat{from{transform:translateX(8px);opacity:.35}to{transform:translateX(-6px);opacity:.7}}
+@media (prefers-reduced-motion:reduce){#bootScreen .bs-tatter{animation:none}#bootScreen{transition:none}}
+</style><div class="bs-tatter"></div><div class="bs-wrap"><div class="bs-seal"></div><div class="bs-bar"><b></b></div><div class="bs-step">Reading your save</div><div class="bs-lore"></div></div>
+<script>
+/* The loading screen (BUILD-SPEC item 7). It is on the page from the first paint. main.js reports each real step with DSBoot.step(label, progress 0..1) as the work is done,
+   and DSBoot.done() once the start screen under it is warm. The ring and the bar follow the real progress; the bar's head flashes and the Seal's spokes light on the menu tempo (84 bpm). */
+(function () {
+  var el = document.getElementById('bootScreen'), seal = el.querySelector('.bs-seal'), bar = el.querySelector('.bs-bar'), fill = bar.firstChild, stepEl = el.querySelector('.bs-step'), loreEl = el.querySelector('.bs-lore');
+  var s = ''; for (var i = 0; i < 5; i++) { var r = (-90 + i * 72) * Math.PI / 180, x = 50 + Math.cos(r) * 40, y = 50 + Math.sin(r) * 40;
+    s += i < 4 ? '<line class="sp" data-k="' + i + '" x1="50" y1="50" x2="' + x.toFixed(2) + '" y2="' + y.toFixed(2) + '" stroke="rgba(233,196,106,.45)" stroke-width="2.2" stroke-linecap="square"/>' : '<circle class="sock" cx="' + x.toFixed(2) + '" cy="' + y.toFixed(2) + '" r="2.4" fill="none" stroke="rgba(233,196,106,.3)" stroke-width="1"/>'; }
+  seal.innerHTML = '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="none" stroke="rgba(233,196,106,.16)" stroke-width="1"/><circle class="arc" cx="50" cy="50" r="46" fill="none" stroke="#e9c46a" stroke-width="1.4" stroke-dasharray="0 400" transform="rotate(-90 50 50)"/><circle cx="50" cy="50" r="5" fill="none" stroke="rgba(233,196,106,.5)" stroke-width="1"/>' + s + '</svg>';
+  var arc = seal.querySelector('.arc'), sp = seal.querySelectorAll('.sp'), sock = seal.querySelector('.sock');
+  /* one line a load, written with no name on it; the yellow ones are the hints at the King */
+  var LORE = [['Four sealers lie in a row of five graves. The fifth is dug and empty.', 0], ['Four stones. I cut four. Don’t ask me about the fifth.', 0],
+    ['Nobody has seen her face. When the sun stands behind the blank fifth face on the desert ridge, it looks exactly like her.', 1], ['A newt’s marks come in fours. Where a fifth should be, it leaves a space.', 0],
+    ['Every seat at the table has been sat in but one.', 1], ['On the back of his right hand is a mark in the shape of the Seal’s missing spoke.', 0], ['It has counted every run since the first duel and has never once reached five.', 0]];
+  var pick = LORE[Math.floor(Math.random() * LORE.length)]; loreEl.textContent = pick[0]; if (pick[1]) loreEl.className += ' yel';
+  var target = 0, shown = 0, t0 = performance.now(), BEAT = 60000 / 84, lastBeat = -1, finishing = false, gone = false;
+  function paint() { fill.style.width = (shown * 100).toFixed(1) + '%'; arc.setAttribute('stroke-dasharray', (shown * 289).toFixed(1) + ' 400'); }
+  function tick(now) { if (gone) return; shown += (target - shown) * 0.14; if (Math.abs(target - shown) < 0.002) shown = target; paint();
+    var b = Math.floor((now - t0) / BEAT); if (b !== lastBeat) { lastBeat = b; var k = b % 5; bar.classList.add('kick'); setTimeout(function () { bar.classList.remove('kick'); }, 110);
+      for (var i = 0; i < sp.length; i++) sp[i].setAttribute('stroke', i === k ? '#fff1b8' : 'rgba(233,196,106,.45)');
+      sock.setAttribute('stroke', k === 4 ? '#f2c94c' : 'rgba(233,196,106,.3)'); sock.setAttribute('fill', k === 4 ? 'rgba(242,201,76,.4)' : 'none'); }
+    requestAnimationFrame(tick); }
+  requestAnimationFrame(tick);
+  window.DSBoot = { step: function (label, p) { if (gone) return; if (label) stepEl.textContent = label; if (p !== undefined) target = Math.max(target, Math.min(1, p)); },
+    done: function () { if (finishing) return; finishing = true; target = 1; stepEl.textContent = 'Ready'; var wait = Math.max(0, 2 * BEAT - ((performance.now() - t0) % BEAT));
+      setTimeout(function () { el.classList.add('out'); setTimeout(function () { gone = true; el.style.display = 'none'; }, 700); }, Math.min(wait, 600)); },
+    progress: function () { return shown; } };
+})();
+</script></div>
+
 <div id="stage"><canvas id="view"></canvas></div>
 <div id="flash"></div>
 <div id="fxflash"></div>
