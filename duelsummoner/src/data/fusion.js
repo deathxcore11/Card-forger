@@ -8,6 +8,7 @@ export const FUSION = {
                                             // two level-10 parents it replaced (the owner's call, 2 Dec: keep the Fusion push, buff early Fusions so stage bosses fall faster)
   levelExtra: 0.04,                         // each level past 1 adds this share on top of the game's level growth: it stands in for the old per-level extras (a wider cone, more marks)
   layerCap: [1, 2, 3, 4, 4],                // layers an attack may carry, by rank
+  echoDmg: [0.25, 0.12],                    // FUS-16: layers past the cap fold into the last layer as echoes; the first adds this share of that layer's hit, the second this, later ones add element and riders only
   layerScale: [1, 0.6, 0.45, 0.35],         // each layer's damage, a share of that layer's own number
   fireFrom: [0, 2, 2, 1],                   // layer k fires from at most this many of the enemies the layer before it hit
   layerDelay: 0.07,                         // seconds between a hit and the next layer firing from it

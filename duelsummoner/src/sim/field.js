@@ -141,7 +141,7 @@ export function anyFusion(a, b) {
   const rank = Math.max(rankOf(a), rankOf(b)) + 1; if (rank > 4 || a === b) return null;
   const id = 'fx:' + a + '+' + b; if (FUSIONS[id]) return id;
   const A = def(a), B = def(b), { core, words, name } = fusionName(a, b, rank);       // the lab's naming rule (src/lab/fusion.js fuse)
-  const els = []; for (const e of A.elements.concat(B.elements)) if (!els.includes(e) && els.length < 3) els.push(e);
+  const els = []; for (const e of A.elements.concat(B.elements)) if (!els.includes(e) && els.length < 4) els.push(e);
   FUSIONS[id] = { name, core, words, type: A.type, elements: els, flame: els.includes('fire'), from: [a, b], rank, rarity: ['common', 'rare', 'epic', 'legendary', 'legendary'][rank], forms: [{ fromLevel: 1, modelId: id, scale: 0.7 }, { fromLevel: 5, modelId: id, scale: 0.85 }, { fromLevel: 8, modelId: id, scale: 1 }],
     text: RANK_NAME[rank] + ' of ' + A.name + ' and ' + B.name + '.', attack: { kind: 'line', dmg: 2.5, cd: 0.9, length: 16, pierce: 1, speed: 32 }, fx: {}, fxText: {}, any: true };
   { const N = namedOf(a, b); if (N) { FUSIONS[id].named = N.id; if (N.model) { FUSIONS[id].baked = N.model; if (N.name) FUSIONS[id].name = N.name; FUSIONS[id].forms = FUSIONS[id].forms.map(f => Object.assign({}, f, { modelId: N.model })); } } }       // a pair the roster names (a named Fusion, a God, a Secret) wears its baked body (fx-*, god-*, sec-*) and that body's own name; the attack stays the fusion rule's

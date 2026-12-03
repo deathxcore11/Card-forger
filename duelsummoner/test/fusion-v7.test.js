@@ -47,10 +47,10 @@ test('doFusion rolls the mutation; a Twin-Core build fires its attack again at 6
   g.fxMut[id] = null; fusionState(g).q.length = 0; assert.ok(fusionAttack(g, m)); assert.equal(fusionState(g).q.filter(v => v.kind === 'again').length, 0, 'standard: no second shot');
 });
 
-test('Prismatic: an extra element past the cap of three, put on by layer 1, and a secret rider', () => {
+test('Prismatic: an extra element past the cap of four, put on by layer 1, and a secret rider', () => {
   const A = makeBuild('f1', 1, [basic('ember-wyvern'), basic('rime')]), P = mutated(A, { k: 'prism', el: 'poison', rider: 'puddle' });
   assert.deepEqual(P.els, ['fire', 'ice', 'poison']); assert.deepEqual(P.extra, ['poison']); assert.ok(P.riders.includes('puddle')); assert.equal(P.mut, 'prism'); assert.deepEqual(A.els, ['fire', 'ice'], 'the plain build is untouched');
-  const T = makeBuild('t', 3, [makeBuild('a', 2, [makeBuild('a1', 1, [basic('ember-wyvern'), basic('rime')]), basic('rune-apprentice')]), basic('shade')]); assert.equal(T.els.length, 3); assert.equal(mutated(T, { k: 'prism', el: 'wind', rider: 'pull' }).els.length, 4, 'past the cap');
+  const T = makeBuild('t', 3, [makeBuild('a', 2, [makeBuild('a1', 1, [basic('ember-wyvern'), basic('rime')]), basic('rune-apprentice')]), basic('shade')]); assert.equal(T.els.length, 4); assert.equal(mutated(T, { k: 'prism', el: 'wind', rider: 'pull' }).els.length, 5, 'past the cap');
   const g = mk(), B = mutated(basic('rime'), { k: 'prism', el: 'poison', rider: 'puddle' }), ids = crowd(g, 3, g.p.x + 2, g.p.z + 2), S = fusionState(g);
   cast(g, B, 0, g.p.x + 2.5, g.p.y + 1, g.p.z + 2.5, -1, 1, null);
   assert.ok(ids.some(i => S.el[i] & 8), 'poison is on (layer 1 carries the extra element)'); assert.equal(S.zones.length, 1, 'the puddle rider leaves one ground zone a cast');

@@ -24,16 +24,23 @@ const COL = { fire: 0xf08040, ice: 0x8fd8f0, lightning: 0xffe060, poison: 0x8ad0
 const bit = el => (ELEMENTS[el] ? ELEMENTS[el].bit : 0), cap = s => s ? s[0].toUpperCase() + s.slice(1) : '';
 
 // ---- builds: the chain of layers, by the rule ----
-// parents: the two parent builds (the first is the Line), or none for a basic. Layers past the rank's cap are dropped; elements carried are at most three.
+// parents: the two parent builds (the first is the Line), or none for a basic. Layers past the rank's cap fold into the last layer as echoes (FUS-16); elements carried are at most four.
 export function makeBuild(id, rank, parents, capAdd) {
   let chain; const key = LAB_KEY[id] || id, forms = [], cap0 = F.layerCap[rank], capN = cap0 + (capAdd || 0);
-  if (parents) { chain = parents[0].chain.slice(); for (const l of parents[1].chain) if (chain.length < capN) chain.push({ ...l, link: pickLink(chain[chain.length - 1].d, key + chain.length), extra: chain.length >= cap0 || undefined });       // Graftwright's Needle: a layer past the rank's cap is kept, marked extra (it hits at 30%)       // each graft's layer gets its link from the carrier before it
+  if (parents) { chain = parents[0].chain.slice(); const over = [];
+    for (const l of parents[1].chain) { if (chain.length < capN) chain.push({ ...l, link: pickLink(chain[chain.length - 1].d, key + chain.length), extra: chain.length >= cap0 || undefined }); else over.push(l); }       // Graftwright's Needle: a layer past the rank's cap is kept, marked extra (it hits at 30%)       // each graft's layer gets its link from the carrier before it
+    // FUS-16: nothing is dropped. A layer past the cap, and the echoes a parent already carried, become echoes on the last layer: they add its element and riders
+    const echoes = []; for (const p of parents) for (const l of p.chain) for (const ec of l.echoes || []) echoes.push(ec);
+    for (const l of over) echoes.push({ el: l.el, riders: (l.q && l.q.riders) || [] });
+    const last = chain.length - 1; chain[last] = { ...chain[last] }; delete chain[last].echoes; if (echoes.length) chain[last].echoes = echoes;
     for (const f of parents[0].forms) forms.push(f);
     if (parents[0].rank >= 1 && parents[1].rank >= 1) { const f = FORMS[hashKey(key) % FORMS.length]; if (!forms.includes(f) && forms.length < 2) forms.push(f); }       // a fusion of two fusions takes a form
     for (const f of parents[1].forms) if (!forms.includes(f) && forms.length < 2) forms.push(f); }
   else { const q = kitOf(id) || { d: 'bite', dmg: 2, cd: 1, el: 'earth' }; chain = [{ d: q.d, q, el: q.el }]; }
-  const els = []; for (const p of parents || [{ els: [chain[0].el] }]) for (const e of p.els) if (!els.includes(e) && els.length < 3) els.push(e);
+  const els = []; for (const p of parents || [{ els: [chain[0].el] }]) for (const e of p.els) if (!els.includes(e) && els.length < 4) els.push(e);
+  for (const ec of chain[chain.length - 1].echoes || []) if (!els.includes(ec.el) && els.length < 4) els.push(ec.el);
   const riders = []; for (const p of parents || [{ riders: chain[0].q.riders || [] }]) for (const r of p.riders || []) if (!riders.includes(r) && riders.length < 5) riders.push(r);       // the riders: the Line's, then the graft's, at most five (lab atkOf)
+  for (const ec of chain[chain.length - 1].echoes || []) for (const r of ec.riders) if (!riders.includes(r) && riders.length < 5) riders.push(r);
   const A = parents ? parents[0] : null; let mult = F.rankMul[rank] * F.gameTier[rank], cd = A ? A.cd : chain[0].q.cd, size = 1;
   if (forms.includes('Giant')) { mult *= FORM.Giant.mult; size = FORM.Giant.size; if (!A.forms.includes('Giant')) cd *= FORM.Giant.cd; }       // one huge slow version
   if (forms.includes('Spiral')) { mult *= FORM.Spiral.mult; if (!A.forms.includes('Spiral')) cd *= FORM.Spiral.cd; }       // a constant turning stream
@@ -144,11 +151,12 @@ function hit(g, B, k, i, ctx, sc) {
   const frozen = V && V['frost-mirror'] && (S.el[i] & bit('ice')) && e.root[i] > 0.6;
   if (V && V['tailwind-feather'] && !ctx.knot) ctx.knot = [x0, z0];       // Tailwind Feather: this cast's wind pulls toward its first hit
   g.lastCrit = 0;
-  const n = layerDamage(g, B, k, i, ctx, sc);
-  g.hitFrom = ctx; damageEnemy(g, i, n, { elem: bit(L.el) | (prevEl ? bit(prevEl) : 0) | (k === 0 ? ctx.xel | 0 : 0), noChain: k > 0 || !!ctx.sub }); g.hitFrom = null; g.curChain = c;
+  const ec = k === B.chain.length - 1 && L.echoes ? L.echoes : null;       // echoes on the last layer: the first adds 25% of this hit, the second 12%, later ones element and riders only
+  let n = layerDamage(g, B, k, i, ctx, sc); if (ec) { let sh = 1; for (let q = 0; q < ec.length && q < F.echoDmg.length; q++) sh += F.echoDmg[q]; n *= sh; }
+  g.hitFrom = ctx; damageEnemy(g, i, n, { elem: bit(L.el) | (ec ? ec.reduce((a, x) => a | bit(x.el), 0) : 0) | (prevEl ? bit(prevEl) : 0) | (k === 0 ? ctx.xel | 0 : 0), noChain: k > 0 || !!ctx.sub }); g.hitFrom = null; g.curChain = c;
   const crit = g.lastCrit, dead = !e.alive[i];
   if (dead) { onDeath(g, S, B, i, x0, z0); clear(S, i); if (S.fling < 6) { S.fling++; g.emit('knock', x0, z0, atan2(x0 - g.p.x, z0 - g.p.z)); } }       // a kill by a layer throws the body up and away (at most six a second, so a crowd never turns to confetti)
-  else { status(g, i, L.el, B, 0, ctx.lvl, ctx.knot); if (prevEl && e.alive[i]) { status(g, i, prevEl, B, 1, ctx.lvl, ctx.knot); S.elT[i * 8 + EI[prevEl]] *= 0.5; } if (k === 0) for (const xe of B.extra) if (e.alive[i]) status(g, i, xe, B, 0, ctx.lvl, ctx.knot); }       // layer 1 also puts on the elements no layer fires (lab: A.extra)
+  else { status(g, i, L.el, B, 0, ctx.lvl, ctx.knot); if (prevEl && e.alive[i]) { status(g, i, prevEl, B, 1, ctx.lvl, ctx.knot); S.elT[i * 8 + EI[prevEl]] *= 0.5; } if (k === 0) for (const xe of B.extra) if (e.alive[i]) status(g, i, xe, B, 0, ctx.lvl, ctx.knot); if (ec) for (const x of ec) if (e.alive[i] && x.el !== L.el) status(g, i, x.el, B, 0, ctx.lvl, ctx.knot); }       // layer 1 also puts on the elements no layer fires (lab: A.extra)
   if (ctx.sub) return;       // a rider's small shot: damage and element only, no links, no riders
   if (k === 0 && !ctx.r && B.riders.length) { ctx.r = 1; castRiders(g, B, i, x0, z0, ctx, n); }
   if (k > S.maxLayer) S.maxLayer = k;
