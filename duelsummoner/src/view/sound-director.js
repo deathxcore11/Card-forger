@@ -594,6 +594,7 @@ export function createDirector(o) {
       if (/shard/.test(kind)) { const k = cl(n || 1, 1, 3), G = grid(4, t + 0.02); for (let i = 0; i < k; i++) note('NT_GLOCK', ctone(i, 79, G.t0) + 12, G.t0 + i * G.step / 2, -8, { bus: 'pickup', pan: P.pan });
         if (k === 3) note('NT_CHOIR', ctone(0, 60, G.t0), G.t0, -10, { bus: 'pickup' }); return true; }       // the third fills the silhouette: a chord and a choir
       if (/hour|glass|time/.test(kind)) { const G = grid(2, t + 0.02); play('SF120', { at: G.t0, gain: -6, bus: 'pickup' }); note('NT_HARP', ctone(0, 67, G.t0), G.t0, -8, { bus: 'pickup' }); note('NT_HARP', ctone(2, 67, G.t0 + G.step), G.t0 + G.step, -8, { bus: 'pickup' }); return true; }
+      if (/letter/.test(kind)) { const G = grid(4, t + 0.02); if (n < 0) { fig('NT_GLOCK', 79, [3, 4, 5], G.t0, G.step, -6); return true; } note('NT_GLOCK', ctone(cl(n - 1, 0, 6), 79, G.t0), G.t0, -6, { bus: 'pickup', pan: P.pan }); return true; }       // a SUMMON letter (n of the word); the last (n = -1) finishes the climb, and parkword adds the altar opening
       if (/keepsake/.test(kind)) { const G = grid(1, t + 0.03); note('NT_BELL', ctone(0, 72, G.t0), G.t0, -6, { bus: 'pickup', duck: 3 }); note('NT_CHOIR', ctone(0, 60, G.t0), G.t0, -10, { bus: 'pickup' }); note('NT_CHOIR', ctone(2, 60, G.t0), G.t0, -11, { bus: 'pickup' }); return true; }
       return false; }
     return false;
@@ -613,8 +614,49 @@ export function createDirector(o) {
       if (tb > S.chimeBar + 0.01 && tb - t < 0.25) { S.chimeBar = tb; const n = 1 + ((Math.round(tb * 7) % 3) === 0 ? 1 : 0), b0 = (Math.round(tb * 13) % 3) + 1;
         for (let i = 0; i < n; i++) { const T = tb + (b0 + i) * beat; kit('PR_CHIME', t, chime, -4 - 3 * i, { hitAt: T, pri: 20 }); } } }
   }
+  // map 1 markers (3 Dec, the Level Builder's marks: src/sim/parkmarks.js, parkobj.js, parkfoes.js, wager.js). Figures from the note family, each note a tone of the chord sounding when it plays,
+  // on the band's grid; danger floors and two goal payoffs have their own files (DF_*, PK_*), tuned like the menu mouths.
+  const fig = (v, R, idx, T0, st, g, x = {}) => idx.forEach((i, k) => { if (i == null) return; const T = T0 + k * st; note(v, ctone(i, R, T) + (x.oct || 0), T, g + (x.dg || 0) * k, { bus: x.bus || 'pickup', pan: x.pan, duck: k === 0 ? x.duck : 0 }); });
+  const DANGERF = { quicksand: 'DF_QUICKSAND', embers: 'DF_EMBERS', 'ember-coals': 'DF_EMBERS', lava: 'DF_EMBERS', tar: 'DF_TAR', 'scarab-nest': 'DF_SCARABS', scarabs: 'DF_SCARABS' };
+  function markerEvent(type, a, b, c, data) {
+    const t = now(), P = typeof a === 'number' && typeof b === 'number' ? place(a, b, 0) : { gain: 0, pan: 0, lp: 20000, wet: ROOMS[S.map].send };
+    switch (type) {
+      case 'checkpoint': { if (!gap('checkpoint', 1)) return true; const G = grid(2, t + 0.03); fig('NT_BELL', 72, [0, 2], G.t0, G.step, -6, { pan: P.pan }); note('NT_CHOIR', ctone(0, 60, G.t0), G.t0, -16); return true; }       // (x, z, 0, park) the rider's return point moves here
+      case 'camprest': { const G = grid(2, t + 0.03); fig('NT_HARP', 67, [0, 1, 2, 3], G.t0, G.step, -7); note('NT_CHOIR', ctone(0, 60, G.t0), G.t0, -12, { bus: 'pickup' }); note('NT_CHOIR', ctone(2, 60, G.t0), G.t0, -13, { bus: 'pickup' }); return true; }       // (x, z, healed, park) the camp: a slow rise and a held chord
+      case 'chestlocked': { if (!gap('chestlocked', 2)) return true; const G = grid(2, t + 0.03); at('SF103', P, { at: G.t0, gain: -4 }); note('NT_TIMP', ctone(0, 45, G.t0), G.t0, -12, { bus: 'sfx' }); return true; }       // (x, z, 0, park) sealed until the area's objectives are done
+      case 'parkchest': { const big = (c | 0) === 1, G = grid(4, t + 0.03); play('CH01', { gain: -4, at: G.t0, bus: 'ui' }); fig('NT_BELL', 72, big ? [0, 1, 2, 3, 4] : [0, 2], G.t0, G.step, -6, { dg: 0.3 });       // (x, z, 1 super | 0 lesser, park)
+        if (big) { fig('NT_GLOCK', 79, [0, 1, 2], G.t0 + 5 * G.step, G.step, -9, { oct: 12 }); note('NT_TIMP', ctone(0, 45, G.t0), G.t0, -6, { bus: 'pickup', duck: 3 }); } return true; }
+      case 'parkgap': { const G = grid(4, t + 0.03); fig('NT_HARP', 67, [2, 3], G.t0, G.step, -7); play('RD08', { gain: -8, at: G.t0 }); return true; }       // (x, z, points, name) a named gap cleared
+      case 'parkfoe': { const boss = (c | 0) === 1, G = grid(1, t + 0.04); if (!gap('parkfoe', 1.5)) return true;       // (x, z, 1 guardian | 0 an enemy zone, park) the zone wakes as the rider enters it: a danger, and the band names it
+        if (boss) { at('SF064', P, { gain: -2, danger: 1, pri: 90 }); note('NT_TIMP', ctone(0, 45, G.t0), G.t0, -4, { bus: 'sfx' }); note('NT_BRASS', ctone(0, 55, G.t0), G.t0, -6, { bus: 'sfx' }); note('NT_BRASS', ctone(2, 55, G.t0 + G.step), G.t0 + G.step, -6, { bus: 'sfx' }); }
+        else { at('SF060', P, { gain: -6, danger: 1, pri: 80 }); note('NT_TIMP', ctone(0, 45, G.t0), G.t0, -8, { bus: 'sfx' }); } return true; }
+      case 'parkfoefall': { const boss = (c | 0) === 1, G = grid(2, t + 0.03); if (boss) at('SF041', P, { at: G.t0, rate: 0.7, gain: 0 }); fig('NT_BRASS', 60, boss ? [0, 2, 4] : [0, 2], G.t0, G.step, -6); return true; }       // the zone or its guardian falls
+      case 'parkunlock': { const G = grid(4, t + 0.03); fig('NT_BELL', 72, [0, 1, 2], G.t0, G.step, -5); fig('NT_GLOCK', 79, [0, 1, 2], G.t0 + 3 * G.step, G.step, -9, { oct: 12 }); return true; }       // (x, z, 0, what) a feat unlocks a thing to buy
+      case 'parkmeet': { const G = grid(2, t + 0.03); note('NT_CHOIR', ctone(0, 60, G.t0), G.t0, -8, { bus: 'pickup', duck: 3 }); note('NT_CHOIR', ctone(2, 60, G.t0), G.t0, -9, { bus: 'pickup' }); at('RV01', P, { at: G.t0 + G.step, gain: -4 }); return true; }       // (x, z, 0, park) a duelist waits at the altar
+      case 'parkword': { const G = grid(4, t + 0.03), rose = (c | 0) === 1;       // (x, z, 1 a duelist rises | 0, word) the SUMMON word is spelled: the altar opens
+        for (let i = 0; i < 3; i++) note('NT_CHOIR', ctone(i, 62, G.t0), G.t0, -8, { bus: 'pickup', duck: i ? 0 : 4 }); fig('NT_GLOCK', 79, [0, 1, 2, 3, 4, 5, 6], G.t0, G.step / 2, -10, { dg: 0.5 });
+        if (rose) { note('NT_TIMP', ctone(0, 45, G.t0 + 4 * G.step), G.t0 + 4 * G.step, -4, { bus: 'pickup' }); at('RV01', P, { at: G.t0 + 4 * G.step, gain: -2 }); } return true; }
+      case 'wagerstake': { const G = grid(2, t + 0.03); play('SF082', { at: G.t0, gain: -6, bus: 'pickup', rate: 0.84 }); fig('NT_KALIMBA', 72, [0, null, 0], G.t0, G.step / 2, -6, { oct: -12 }); return true; }       // the stake is down
+      case 'wagerwon': { const safe = (c | 0) === 1, G = grid(4, t + 0.03); fig('NT_KALIMBA', 72, safe ? [0, 1, 2] : [0, 1, 2, 3, 4], G.t0, G.step, -6, { dg: 0.4 }); if (!safe) note('NT_BELL', ctone(0, 72, G.t0 + 5 * G.step) + 12, G.t0 + 5 * G.step, -5); return true; }       // (x, z, 1 the safe way | 0, wins)
+      case 'wagerlost': { const G = grid(2, t + 0.03); fig('NT_HARP', 67, [2, 0], G.t0, G.step, -9); note('NT_TIMP', ctone(0, 45, G.t0 + G.step), G.t0 + G.step, -10, { bus: 'pickup' }); return true; }
+      case 'bossecho': { const G = grid(1, t + 0.04); note('NT_CHOIR', ctone(0, 55, G.t0), G.t0, -6, { bus: 'sfx', duck: 3 }); note('NT_CHOIR', ctone(0, 55, G.t0) - 12, G.t0, -8, { bus: 'sfx' }); note('NT_TIMP', ctone(0, 45, G.t0), G.t0, -4, { bus: 'sfx' }); at('SF075', P, { at: G.t0 + 2 * G.step, gain: -10, rate: 0.85 }); return true; }       // the next boss comes with its echo
+      case 'dangerfall': { const f = DANGERF[lc(data)]; if (!gap('dangerfall', 0.5)) return true; if (f && kit(f, t, place(a, b, 2), 0, { danger: 1, pri: 85 })) return true; at('SF046', P, { gain: -2, danger: 1 }); return true; }       // (x, z, hp lost, danger) the rider falls into a danger floor: at once
+      case 'parkclear': { const G = grid(4, t + 0.03); fig('NT_BELL', 72, [0, 1, 2, 3, 4], G.t0, G.step, -4, { dg: 0.3, duck: 3 }); fig('NT_GLOCK', 79, [0, 1, 2], G.t0 + 5 * G.step, G.step, -9, { oct: 12 }); return true; }       // (x, z, by tokens, park) the park is cleared
+      case 'parktime': { const G = grid(2, t + 0.03); fig('NT_HARP', 67, [2, 0], G.t0, G.step, -10); note('NT_TIMP', ctone(0, 45, G.t0 + G.step), G.t0 + G.step, -12, { bus: 'pickup' }); return true; }       // the park's clock ran out; it starts again
+      case 'objdone': { const sg = signOf(data && data.sign || data), G = grid(1, t + 0.03); if (!sg) return false;       // (i, 0, 0, { key, sign }) an objective is done: each sign pays in its own way
+        if (sg === 'boon') { fig('NT_BELL', 72, [0, 1, 2], G.t0, G.step / 2, -5); fig('NT_GLOCK', 79, [2], G.t0 + 1.5 * G.step, G.step, -9, { oct: 12 }); }
+        else if (sg === 'pick') { play('SF112', { at: G.t0, gain: -4, bus: 'pickup' }); fig('NT_HARP', 67, [0, 1, 2], G.t0, G.step / 2, -6); }
+        else if (sg === 'press') { if (!kit('PK_PRESS', t, P, 0, { hitAt: G.t0, pri: 80 })) note('NT_TIMP', ctone(0, 45, G.t0), G.t0, -4, { bus: 'pickup' }); fig('NT_BRASS', 55, [null, 0], G.t0, G.step, -8); }
+        // wager: wagerwon pays it (the gold and the Stakes), so its objective adds nothing
+        else if (sg === 'echo') { note('NT_CHOIR', ctone(0, 55, G.t0), G.t0, -6, { bus: 'pickup' }); note('NT_TIMP', ctone(0, 45, G.t0), G.t0, -6, { bus: 'pickup' }); }
+        else if (sg === 'draw') { kit('PK_DRAW', t, P, 0, { hitAt: G.t0, pri: 80 }); fig('NT_GLOCK', 79, [0, 1, 2, 3, 4, 5], G.t0 + G.step, G.step / 4, -10, { dg: 0.4 }); }
+        return true; }
+    }
+    return false;
+  }
   function worldEvent(type, a, b, c, data) {
     const t = now();
+    if (markerEvent(type, a, b, c, data)) return true;
     if (type === 'propknock' || type === 'prop') return propEvent(type, a, b, c, data);
     if (type === 'beacon' || type === 'zonefill' || type === 'parkcard' || type === 'parkpick') return parkObjective(type, a, b, c, data);
     if (type === 'megawake') return megaWake(a, b, c, data);

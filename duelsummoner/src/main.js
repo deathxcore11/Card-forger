@@ -716,7 +716,7 @@ function soundFor(type, a, b, c, data) {
   if (type === 'line') { const r = game && game.p && game.p.ride; SD.event('line', data, r ? r.chainUp | 0 : 0, BOWL.chainMax + 1); return; }       // the bowl line's pay step and its top: the ride ladder climbs exactly with the multiplier
   if (type === 'dueltell') { const code = DUELTELL[c | 0], P = SD.place(a, b, 0); if (code && P.gain > -32) play(code, { pan: P.pan, lp: P.lp, wet: P.wet, gain: P.gain }); return; }       // a world duelist's tell, placed and at once (the pack's rival cues, made to the duel's own tell lengths)
   if (type === 'slide180') { play('SF010', { gain: -4 }); return; }
-  if (type === 'parkin' || type === 'objdone' || type === 'objlit' || type === 'parkclear' || type === 'parktime') return;       // (park objectives: the view sends the beacons and the card's figure; zonefill and parkpick go on to the director)       // the Powerslide 180: the pack's slide (the carve's spray loop goes on under it)
+  if (type === 'parkin' || type === 'objlit') return;       // (park objectives: the view sends the beacons and the card's figure; zonefill and parkpick go on to the director)       // the Powerslide 180: the pack's slide (the carve's spray loop goes on under it)
   SD.event(type, a, b, c, data);
 }
 // ---- park rooms: what the map's parks are built of (the sound of a lip, a landing and a grind), the park the rider is in, and how far the bowl line has grown (the music's park layers follow it)
