@@ -660,17 +660,16 @@ body.rm :is(#startScreen, #menuScreen, #offerScreen, #pauseScreen, #deadScreen),
     ['Nobody has seen her face. When the sun stands behind the blank fifth face on the desert ridge, it looks exactly like her.', 1], ['A newt’s marks come in fours. Where a fifth should be, it leaves a space.', 0],
     ['Every seat at the table has been sat in but one.', 1], ['On the back of his right hand is a mark in the shape of the Seal’s missing spoke.', 0], ['It has counted every run since the first duel and has never once reached five.', 0]];
   var pick = LORE[Math.floor(Math.random() * LORE.length)]; loreEl.textContent = pick[0]; if (pick[1]) loreEl.className += ' yel';
-  var target = 0, shown = 0, t0 = performance.now(), BEAT = 60000 / 84, lastBeat = -1, finishing = false, gone = false;
+  var target = 0, shown = 0, t0 = performance.now(), BEAT = 60000 / 84, lastBeat = -1, finishing = false, gone = false, ready = false;
   function paint() { fill.style.width = (shown * 100).toFixed(1) + '%'; arc.setAttribute('stroke-dasharray', (shown * 289).toFixed(1) + ' 400'); }
-  function tick(now) { if (gone) return; shown += (target - shown) * 0.14; if (Math.abs(target - shown) < 0.002) shown = target; paint();
+  function tick(now) { if (gone) return; shown += (target - shown) * 0.14; if (Math.abs(target - shown) < 0.002) shown = target; paint(); if (ready && shown >= 1) { ready = false; stepEl.textContent = 'Ready'; var wait = Math.max(0, 2 * BEAT - ((now - t0) % BEAT)); setTimeout(function () { el.classList.add('out'); setTimeout(function () { gone = true; el.style.display = 'none'; }, 700); }, Math.min(wait, 600)); }
     var b = Math.floor((now - t0) / BEAT); if (b !== lastBeat) { lastBeat = b; var k = b % 5; bar.classList.add('kick'); setTimeout(function () { bar.classList.remove('kick'); }, 110);
       for (var i = 0; i < sp.length; i++) sp[i].setAttribute('stroke', i === k ? '#fff1b8' : 'rgba(233,196,106,.45)');
       sock.setAttribute('stroke', k === 4 ? '#f2c94c' : 'rgba(233,196,106,.3)'); sock.setAttribute('fill', k === 4 ? 'rgba(242,201,76,.4)' : 'none'); }
     requestAnimationFrame(tick); }
   requestAnimationFrame(tick);
   window.DSBoot = { step: function (label, p) { if (gone) return; if (label) stepEl.textContent = label; if (p !== undefined) target = Math.max(target, Math.min(1, p)); },
-    done: function () { if (finishing) return; finishing = true; target = 1; stepEl.textContent = 'Ready'; var wait = Math.max(0, 2 * BEAT - ((performance.now() - t0) % BEAT));
-      setTimeout(function () { el.classList.add('out'); setTimeout(function () { gone = true; el.style.display = 'none'; }, 700); }, Math.min(wait, 600)); },
+    done: function () { if (finishing) return; finishing = true; target = 1; ready = true; setTimeout(function () { shown = 1; }, 2500); },       /* the label says Ready only once the ring and the bar are full (tick) */
     progress: function () { return shown; } };
 })();
 </script></div>
