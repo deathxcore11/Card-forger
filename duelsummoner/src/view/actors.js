@@ -448,7 +448,7 @@ export class Actors {
       for (const zz of [-0.62, -0.75]) B(0.7, 0.02, 0.05, M(0xe0b24e, 0x3a2a08), 0.19, zz);
       this._bBack = B(1.07, 0.03, 1.82, M(0x7a2a3a, 0x2a0a12), -0.01); B(0.62, 0.02, 1.2, M(0xe0b24e, 0x4a3410), -0.03); B(0.36, 0.025, 0.36, M(0xfff2c0, 0x6a5020), -0.045);       // the card's back: a wine-red back with a gold panel and a light centre, so a flip shows a card, never a black slab
       G.visible = false; this.scene.add(G); this._spinV = 0; }
-    const G = this.boardG; G.visible = !!rd && !(g.over && !g.won) && !window.__dsHideRider;       // (the menu hides the rider for a duelist not yet won: its place holds a silhouette) if (!rd) { this._blockRide(g, G, null); return; }
+    const G = this.boardG; G.visible = !!rd && !(g.over && !g.won) && !window.__dsHideRider; if (!rd) { this._blockRide(g, G, null); return; }       // (the menu hides the rider for a duelist not yet won: its place holds a silhouette)
     { const bid = (g.opts && g.opts.board) || 'plain-back'; if (bid !== this._bId && BOARDS[bid]) { this._bId = bid; this._bEdge.material.color.setHex(BOARDS[bid].edge); this._bFace.material.color.setHex(BOARDS[bid].face); } }       // the chosen card back's colours       // (not this.player.visible: the rig hides the stand-in player mesh every frame)
     this._hover = (p.grounded ? 0.38 : 0.3) + 0.05 * Math.sin(this.vt * 2.4); if (p.grounded && !this._wasG && rd.airT === 0) this._landK = 1; this._wasG = p.grounded; if (this._landK > 0) this._landK = Math.max(0, this._landK - (dt || 0.016) / 0.18);       // a flying card: it hovers 0.3 to 0.45 m over the sand with a soft bob; a landing compresses the rider
     const yaw = rd.heading + rd.spin; G.position.set(px, py, pz); G.rotation.order = 'YXZ'; G.rotation.y = yaw;
