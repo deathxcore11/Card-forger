@@ -27,7 +27,7 @@ import { updateSpecials, damageSpecial, startBoss } from './specials.js';
 import { updateSpawner } from './spawner.js';
 import { updateMonsters, updateTraps, onPlayerHurt } from './monsters.js';
 import { chainHit } from './fusion.js';
-import { wardResist, onHitLanded, onPipBreak } from './roles.js';
+import { wardResist, mapElement, onHitLanded, onPipBreak } from './roles.js';
 import { aiHit } from './enemies.js';
 import { makeField, recompute, xpNeeded, openLevelOffer, openChest, chooseCard, redraw, banish, pass, leaveChest, fusionsReady } from './field.js';
 import { MAP } from '../data/map.js';
@@ -318,7 +318,7 @@ export class Game {
     if (this.god) { this.emit('hurt', n, bigF, SELF ? 1 : 0, src || null); return false; }
     if (!SELF && this.wardHits > 0) { this.wardHits--; this.event('banner', 'The Ward blocks the hit.' + (this.wardHits ? ' ' + this.wardHits + ' left.' : '')); this.emit('ward', n, bigF, 0, src || null); onPipBreak(this); return false; }
     if (!SELF && this.mods.talisman && this.talismanCd <= 0) { this.talismanCd = Math.max(6, 20 / this.mods.talisman); this.event('banner', 'The Paper Talisman blocks the hit.'); this.emit('ward', n, bigF, 0, src || null); return false; }
-    if (elem && !SELF) n *= 1 - wardResist(this, elem);
+    if (!SELF) n *= 1 - wardResist(this, elem || mapElement(this));
     if (!(flags & 5)) n *= 1 - guardMit(this.mods.armour * K.guardPerArmour);       // Guard points through the hyperbola: never a flat cut, never above the cap
     this.p.hp = SELF ? Math.max(Math.min(this.p.hp, 1), this.p.hp - n) : Math.max(0, this.p.hp - n);       // the 1 HP floor never raises LP already below 1
     src = src || 'unknown'; this.damageBy[src] = (this.damageBy[src] || 0) + n; this.lastSrc = src;

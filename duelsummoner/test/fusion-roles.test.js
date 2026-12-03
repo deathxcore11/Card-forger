@@ -10,7 +10,7 @@ import { COURT_SUMMONS, SECRET_SUMMONS } from '../src/data/court.js';
 import '../src/data/basics.js';
 import { anyFusion } from '../src/sim/field.js';
 import { fusionState, buildFor } from '../src/sim/fusion.js';
-import { roleMoment, roleElements, wardResist, statusSticks, roleTick, rolesOf } from '../src/sim/roles.js';
+import { mapElement, roleMoment, roleElements, wardResist, statusSticks, roleTick, rolesOf } from '../src/sim/roles.js';
 import { ELEMENTS } from '../src/data/elements.js';
 
 const mk = () => { const g = new Game(5, { mode: 'run', duelist: 'kael', offers: false, difficulty: 'easy' }); g.spawnAcc = -1e9; g.god = true; for (let i = 0; i < g.en.max; i++) g.en.alive[i] = 0; return g; };
@@ -74,4 +74,7 @@ test('Mend: a heal pulse that hits with its elements, never more than 3% of max 
   for (let k = 0; k < 6 * 60 + 2; k++) { g.t += 1 / 60; roleTick(g, 1 / 60); }
   assert.ok(g.p.hp > 1, 'healed'); assert.ok(g.p.hp - 1 <= 0.03 * g.p.maxHp + 1e-9, 'inside the cap'); assert.ok(g.en.hp[j] < h0, 'the wave hit');
   assert.ok(roleElements(g, 'Mend').length >= 2);
+});
+test('an enemy hit with no element of its own carries its map element, so a Ward carrying it cuts the hit', () => {
+  assert.equal(mapElement({ opts: { theme: 'desert' } }), 'earth'); assert.equal(mapElement({ opts: { theme: 'ash' } }), 'fire'); assert.equal(mapElement({ opts: {} }), 'earth');
 });

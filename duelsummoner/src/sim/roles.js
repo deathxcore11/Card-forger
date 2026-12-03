@@ -7,6 +7,7 @@
 import { FUSION as F } from '../data/fusion.js';
 import { FUSIONS, MONSTERS } from '../data/cards.js';
 import { ELEMENTS } from '../data/elements.js';
+import { THEMES } from '../data/themes.js';
 import { damageEnemy } from './combat.js';
 import { buildFor, applyStatus, each, lvlOf } from './fusion.js';
 
@@ -19,6 +20,8 @@ const bearers = (g, role) => { const out = []; if (g.field) for (const m of g.fi
 export function roleElements(g, role) { const els = []; for (const m of bearers(g, role)) for (const e of buildFor(g, m.id).els) if (!els.includes(e)) els.push(e); return els; }
 
 // Ward: 30% less damage from an enemy hit of an element a Ward creature carries (one cut an element, never stacking across two Wards), and that element's status does not stick
+// an enemy's hit carries its map's element (the Open Desert: earth), only so a Ward's resistance applies; it puts no status on the duelist
+export const mapElement = g => { const T = THEMES[(g.opts && g.opts.theme) || 'desert']; return (T && T.element) || null; };
 export const wardResist = (g, el) => (el && roleElements(g, 'Ward').includes(el) ? F.role.ward : 0);
 export const statusSticks = (g, el) => !(el && roleElements(g, 'Ward').includes(el));
 
