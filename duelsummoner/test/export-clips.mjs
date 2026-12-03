@@ -6,7 +6,7 @@ const outDir = fileURLToPath(new URL('../design/clips/', import.meta.url)); mkdi
 const b = await launch({ out: process.argv[2], query: '?debug&scenery=0' });
 const res = JSON.parse(await b.evalIn(`(async()=>{
   const R = await import('/src/view/rig.js'), C = await import('/src/view/creature.js'), D = await import('/src/view/clipdata.js'), out = {};
-  const creatures = { 'ember-wyvern-f1': 'assets/models/mon-ember-wyvern-f1-rig.glb', 'life-butterfly': 'assets/models/life-butterfly-rig.glb' };
+  const creatures = { 'ember-wyvern-f1': 'assets/models/mon-ember-wyvern-f1-rig.glb' };
   for (const [id, url] of Object.entries(creatures)) {
     const prep = await C.loadCreature(url), rig = C.makeCreature(prep, 1), p = rig.parts, names = a => (Array.isArray(a) ? a.map(o => o.name) : a ? a.name : null);
     out[id] = { rig: id, kind: 'creature', note: 'parts are found from the rest pose; clips are rotations in the parent bone frame', axes: { F: p.axes.F.toArray(), U: p.axes.U.toArray(), R: p.axes.R.toArray() }, parts: { top: p.top.name, hips: p.hips.name, chest: p.chest.name, head: names(p.head), spine: names(p.spine), neck: names(p.neck), wingL: names(p.wingL), wingR: names(p.wingR), wingL2: names(p.wingL2), wingR2: names(p.wingR2), legL: names(p.legL), legR: names(p.legR), tail: names(p.tail) }, clips: [...prep.creatureClips.values()].map(D.clipToData) };

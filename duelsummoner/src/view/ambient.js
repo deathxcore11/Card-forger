@@ -1,10 +1,20 @@
 // Ambient life: butterflies drifting over the Stage 1 meadows. View only (no sim state, no sim random numbers). Each one wanders around a flower clump, now and then lands on a
 // flower and rests with its wings slowly opening and closing, then takes off; when enemies come close it drifts away and returns later. Cheap by design: one shared clip
 // set, one mixer each, a hard cap, and anything far from the camera neither updates nor draws.
-import { makeCreature } from './creature.js';
+import { blockGroup } from './models.js';
 import { SCALE } from '../data/scale.js';
 const T = window.THREE;
-const SIZE = SCALE.ambient.butterfly, MAX = 10, NEAR_DRAW = 70, FLEE_R = 11, TAU = Math.PI * 2;
+const SIZE = SCALE.ambient.butterfly, MADE = 0.33, MAX = 10, NEAR_DRAW = 70, FLEE_R = 11, TAU = Math.PI * 2;
+
+// the voxel butterfly (assets/models/maps/life-butterfly.ewv3, made 0.33 m across, front +z) with its keyframe clips on the part names
+export function voxelFly(prep, size) {
+  const bg = blockGroup(prep.model), group = new T.Group(), k = size / MADE; bg.root.scale.setScalar(k); group.add(bg.root);
+  const mixer = new T.AnimationMixer(bg.root), acts = {}; let cur = null;
+  for (const c of prep.clips) { const clip = new T.AnimationClip(c.name, c.duration, c.tracks.map(t => new T.NumberKeyframeTrack(t.name, t.times, t.values))); acts[c.name] = mixer.clipAction(clip); }       // every clip loops: flutter and glide while flying, perch while resting
+  return { group, root: bg.root, parts: { axes: { F: { x: 0, z: 1 } } },
+    play(name, o) { const a = acts[name]; if (!a || a === cur) return; const f = (o && o.fade) || 0; a.reset().play(); if (cur && f > 0) cur.crossFadeTo(a, f, false); else if (cur) cur.stop(); cur = a; },
+    update(_s, dt) { mixer.update(dt || 0); } };
+}
 
 export class Ambient {
   constructor(scene, prep) { this.scene = scene; this.prep = prep; this.list = []; this.seed = 7; }
@@ -16,7 +26,7 @@ export class Ambient {
     let h = 2166136261; for (const ch of String(seedText || 'x')) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } this.seed = h >>> 0;
     const homes = []; for (let tries = 0; tries < spots.length * 3 && homes.length < MAX; tries++) { const s = spots[Math.floor(this.rnd() * spots.length)]; if (homes.every(o => (o[0] - s[0]) ** 2 + (o[2] - s[2]) ** 2 > 18 * 18)) homes.push(s); }
     for (const hm of homes) {
-      const rig = makeCreature(this.prep, SIZE * (0.8 + this.rnd() * 0.5)); rig.root.rotation.y = -Math.atan2(rig.parts.axes.F.x, rig.parts.axes.F.z); rig.play('flutter', { fade: 0 }); this.scene.add(rig.group);       // the model's front points along +z
+      const rig = voxelFly(this.prep, SIZE * (0.8 + this.rnd() * 0.5)); rig.root.rotation.y = -Math.atan2(rig.parts.axes.F.x, rig.parts.axes.F.z); rig.play('flutter', { fade: 0 }); this.scene.add(rig.group);       // the model's front points along +z
       this.list.push({ rig, home: hm, x: hm[0], z: hm[2], y: hm[1] + 1.0, ph: this.rnd() * TAU, spd: 0.5 + this.rnd() * 0.5, rad: 2.5 + this.rnd() * 3.5, state: 'fly', t: this.rnd() * 6, face: 0, away: 0, perch: null });
     }
   }

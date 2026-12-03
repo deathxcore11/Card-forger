@@ -120,7 +120,6 @@ import { tone } from './view/reveal.js';
 import { PadEdges, firstPad, move as padMove, press as padPressEl, adjust as padAdjust, back as padBack, hasBack as padHasBack, topRoot as padTopRoot, clearRing, ringEl } from './core/padnav.js';
 import { decideBack } from './core/backguard.js';
 import { BRACKET_NAMES } from './sim/ledger.js';
-import { loadCreature } from './view/creature.js';
 import { Ambient } from './view/ambient.js';
 import { nearestProp } from './sim/world.js';
 import { DIFFICULTY } from './data/stages.js';
@@ -181,7 +180,7 @@ window.addEventListener('resize', resize); resize();
 
 // optional local assets (the summons, enemies and duelists are the baked models below)
 const assets = {};
-assets.butterflyPrep = await loadCreature('assets/models/life-butterfly-rig.glb');         // ambient life: the rigged butterfly
+assets.butterflyPrep = await (async () => { try { await loadMapModels(['life-butterfly']); const r = await fetch('assets/models/maps/life-butterfly.clips.json'); return BLOCKS_M['life-butterfly'] && r.ok ? { model: BLOCKS_M['life-butterfly'], clips: (await r.json()).clips } : null; } catch (e) { return null; } })();         // ambient life: the voxel butterfly and its clips (flutter, glide, perch)
 const DSB = window.DSBoot || { step() {}, done() {} };       // the loading screen (index.html #bootScreen): each real step of the boot reports to it
 DSB.step('Reading your save', 0.03);
 const LAST = (() => { try { const s = createBrowserHost(canvas).save.load(); return s && s.last && typeof s.last === 'object' ? s.last : null; } catch (e) { return null; } })();       // the last run's duelist, map and time of day (save.last): the start screen and the menus show that world
