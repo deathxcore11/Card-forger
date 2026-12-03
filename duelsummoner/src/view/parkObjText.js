@@ -29,7 +29,7 @@ export function progressWords(Z) {
     case 'grind': case 'survive': return f(Math.min(Z.t, n * 3)) + ' / ' + f(n) + ' s' + (Z.lit ? ' · lifting' : '');
     case 'airs': case 'hold': return Z.k + ' / ' + n;
     case 'gap': return 'Not cleared';
-    case 'score': return Math.round(Math.max(Z.best, Z.live || 0)).toLocaleString('en-US') + ' / ' + Math.round(n).toLocaleString('en-US') + (Z.sign === 'pick3' ? ' · step ' + Math.min(3, Math.floor(Z.prog * 3 + 1e-9)) + ' of 3' : '');
+    case 'score': return Math.round(Z.best + (Z.live || 0)).toLocaleString('en-US') + ' / ' + Math.round(n).toLocaleString('en-US') + (Z.sign === 'pick3' ? ' · step ' + Math.min(3, Math.floor(Z.prog * 3 + 1e-9)) + ' of 3' : '');
   }
   return '';
 }

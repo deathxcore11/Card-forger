@@ -138,7 +138,7 @@ function zonesTick(g, S, PS, P, r, dt, E) {
       case 'gap': { const G = Z.gap; if (!G) break; const du = G.b[0] - G.a[0], dv = G.b[1] - G.a[1], D2 = du * du + dv * dv || 1, t = ((u - G.a[0]) * du + (v - G.a[1]) * dv) / D2, lat = Math.abs((u - G.a[0]) * dv - (v - G.a[1]) * du) / Math.sqrt(D2);
         if (!grounded && r) { if (!S.wasAir) { Z.g0 = t; Z.g1 = t; Z.lat = 0; Z.gin = false; } Z.g0 = Math.min(Z.g0, t); Z.g1 = Math.max(Z.g1, t); Z.lat = Math.max(Z.lat, lat); if (ins) Z.gin = true; }
         if (landed) { if (clean && (Z.gin || ins) && Z.lat <= 4 && ((Z.g0 <= 0.15 && Z.g1 >= 0.85))) setProg(g, Z, 1); Z.g0 = 1; Z.g1 = 0; Z.gin = false; } break; }
-      case 'score': { if (ins) for (const b of E.banked) Z.best = Math.max(Z.best, b); Z.live = ins && r ? Math.round(comboValue(r.combo) * lineMul(r)) : 0; setProg(g, Z, Z.best / Z.n); break; }
+      case 'score': { if (ins) for (const b of E.banked) Z.best += b; if (E.bail) Z.best = 0; /* score adds up over many combos inside the ring; a bail empties it */ Z.live = ins && r ? Math.round(comboValue(r.combo) * lineMul(r)) : 0; setProg(g, Z, Z.best / Z.n); break; }
       case 'hold': if (ins) for (const [x, z] of E.kills) { const k = toLocal(P, x, z); if (insideZone(Z, P, k[0], k[1])) Z.k++; } setProg(g, Z, Z.k / Z.n); break;
       case 'survive': if (ins) { Z.t += dt; if (!g.opts.test && (Z.wake += dt) >= PARKOBJ.surviveEvery) { Z.wake = 0; wakeRing(g, P, Z); } } setProg(g, Z, Z.t / Z.n); break;
     }

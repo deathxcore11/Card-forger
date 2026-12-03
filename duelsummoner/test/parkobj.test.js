@@ -189,6 +189,15 @@ test('Pick 1 of 3: a banked combo at the goal inside the ring opens a choice of 
   const g2 = mk(), P2 = parkOf(g2, 'test-objectives'); put(g2, P2, 34, 27, { y: 2.4 }); tick(g2); g2.emit('banked', 0, 0, 0, 900); tick(g2); assert.equal(g2.offer, null);
   put(g2, P2, 0, 0, {}); tick(g2, 2); assert.ok(g2.offer && g2.offer.cards.length === 1, 'step 1 gives one');
 });
+test('score goals add up: many small combos inside the ring fill it, a bail empties it', () => {
+  const g = mk(), P = parkOf(g, 'test-objectives'), L = listen(g), Z = g => g.pobj.parks['test-objectives'].zones.find(z => z.sign === 'pick3');
+  put(g, P, 34, 27, { y: 2.4 }); tick(g);
+  for (let k = 0; k < 4; k++) { g.emit('banked', 0, 0, 0, 500); tick(g); }
+  assert.equal(Z(g).best, 2000, 'four 500 combos make 2000');
+  g.emit('bail', 0, 0, 0); tick(g); assert.equal(Z(g).best, 0, 'a bail empties it');
+  for (let k = 0; k < 6; k++) { g.emit('banked', 0, 0, 0, 500); tick(g); }
+  assert.ok(named(L, 'objdone').some(e => e[4].sign === 'pick3'), 'six 500 combos reach the 3000 goal');
+});
 test('the Echo Bowl: Boss echo (15 s in the ring), The Draw (two pump laps), tokens clear it, hourglass, shards and keepsake to the save', () => {
   const g = mk(), P = parkOf(g, 'test-objectives-b'), L = listen(g);
   put(g, P, -36, -36, {}); tick(g, 60 * 15 + 2);

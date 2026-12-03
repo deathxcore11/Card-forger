@@ -22,7 +22,7 @@ export const GOALS = {
   pump: { n: 3, unit: 'laps', text: 'Pump {n} laps of the bowl without touching the flat', short: 'Pump the bowl x{n}', needs: ['bowl'] },
   airs: { n: 5, unit: 'airs', text: 'Land {n} airs over the coping inside the ring', short: '{n} airs', needs: ['pipe'] },
   gap: { n: 1, unit: 'gap', text: 'Clear {gap}', short: 'Clear the gap', needs: ['gap'] },
-  score: { n: 3000, unit: 'pts', text: 'Score in one combo inside the ring, three steps', short: 'Big combo', needs: [] },
+  score: { n: 3000, unit: 'pts', text: 'Build up score inside the ring without bailing, three steps', short: 'Build score', needs: [] },
   hold: { n: 10, unit: 'kills', text: 'Hold the ring while your summons make the kill count', short: 'Hold the ring', needs: [] },
   survive: { n: 30, unit: 's', text: 'Survive {n} s inside the ring while it wakes elites', short: 'Survive {n} s', needs: [] }
 };
