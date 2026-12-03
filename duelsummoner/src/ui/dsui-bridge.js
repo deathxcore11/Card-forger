@@ -263,7 +263,7 @@ export function mountKit(env) {
   ui.on('sfx', e => { if (env.sfx && !quiet) env.sfx(e.name, e.arg, e.step); });
   const title = DSUI.screens.title, kitDoor = title.acts.door;
   title.acts.door = (u, id) => {
-    if (doors[id] && own.has(S, id)) { sync(); setOn(false); doors[id](); return; }
+    if (doors[id] && (own.has(S, id) || id === 'bestiary' || id === 'quests')) { sync(); setOn(false); doors[id](); return; }
     if (id === 'wardrobe' || id === 'records') fromSave();       // the pages read the save as it is now
     kitDoor(u, id);
   };
