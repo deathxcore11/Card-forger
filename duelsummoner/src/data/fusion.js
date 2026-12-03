@@ -9,6 +9,8 @@ export const FUSION = {
   levelExtra: 0.04,                         // each level past 1 adds this share on top of the game's level growth: it stands in for the old per-level extras (a wider cone, more marks)
   layerCap: [1, 2, 3, 4, 4],                // layers an attack may carry, by rank
   echoDmg: [0.25, 0.12],                    // FUS-16: layers past the cap fold into the last layer as echoes; the first adds this share of that layer's hit, the second this, later ones add element and riders only
+  gust: { speed: 3, t: 2, r: 4, max: 8 },   // FUS-17: wind carries the ground: a wind hit gives the zones and reaction clouds within r of it a velocity (m/s) along the gust for t s; at most max move at once, the oldest stop first
+  cloud: { r: 3, t: 3 },                    // a reaction cloud a wind build leaves (Miasma, Firestorm, Blizzard, Sandstorm, Steam): it keeps the pair's statuses on what stands in it, and drifts with a gust
   layerScale: [1, 0.6, 0.45, 0.35],         // each layer's damage, a share of that layer's own number
   fireFrom: [0, 2, 2, 1],                   // layer k fires from at most this many of the enemies the layer before it hit
   layerDelay: 0.07,                         // seconds between a hit and the next layer firing from it

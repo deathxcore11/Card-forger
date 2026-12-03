@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { Game } from '../src/sim/game.js';
 import { spawnEnemy } from '../src/sim/enemies.js';
 import { FUSION } from '../src/data/fusion.js';
-import { makeBuild, fusionState, fusionTick, cast } from '../src/sim/fusion.js';
+import { ELEMENTS } from '../src/data/elements.js';
+import { makeBuild, fusionState, fusionTick, cast, applyStatus } from '../src/sim/fusion.js';
 
 const basic = id => makeBuild(id, 0, null);
 const mk = seed => { const g = new Game(seed || 5, { mode: 'run', duelist: 'kael', offers: false, difficulty: 'easy' }); g.spawnAcc = -1e9; g.god = true; for (let i = 0; i < g.en.max; i++) g.en.alive[i] = 0; return g; };
@@ -32,4 +33,46 @@ test('FUS-16: the first echo adds 25% of the last layer\'s hit, the second 12%, 
   assert.equal(B.chain[B.chain.length - 1].echoes.length, 3);
   const d0 = hurt(strip(B, 0)), d1 = hurt(strip(B, 1)), d2 = hurt(strip(B, 2)), d3 = hurt(strip(B, 3));
   assert.ok(d0 > 0); assert.ok(Math.abs(d1 / d0 - 1.25) < 0.02, 'first echo +25%: ' + d1 / d0); assert.ok(Math.abs(d2 / d0 - 1.37) < 0.02, 'second +12%: ' + d2 / d0); assert.equal(d3, d2, 'a third echo adds no damage');
+});
+
+// ---- FUS-17: Lightning carries statuses, Wind carries the ground ----
+const stat = (g, i) => fusionState(g).el[i];
+const BIT = el => ELEMENTS[el].bit;
+
+test('FUS-17: a Charged enemy\'s jump carries every status on it (Venom, Burn) to the enemy it lands on', () => {
+  const g = mk(), B = { ...basic('rune-apprentice'), riders: ['chain'] }, [a, b] = crowd(g, 2, g.p.x + 4, g.p.z, 5000); g.en.x[b] = g.en.x[a] + 3; g.en.z[b] = g.en.z[a];
+  g.grid.rebuild(g.en.max, g.en.x, g.en.z, g.en.alive);
+  applyStatus(g, a, 'poison', B, 1); applyStatus(g, a, 'fire', B, 1); applyStatus(g, a, 'lightning', B, 1);
+  assert.equal(stat(g, b) & (BIT('poison') | BIT('fire') | BIT('lightning')), 0, 'the far enemy starts clean');
+  fusionState(g).bank = 0;       // no reaction bursts to confuse the bits
+  cast(g, B, 0, g.p.x, g.p.y + 1, g.p.z, b, 1, null); run(g, 0.4);
+  assert.ok(stat(g, b) & BIT('poison'), 'Venom jumped'); assert.ok(stat(g, b) & BIT('fire'), 'Burn jumped'); assert.ok(fusionState(g).venom[b] > 0);
+});
+
+test('FUS-17: a jump from an enemy that is not Charged carries nothing', () => {
+  const g = mk(), B = { ...basic('ember-wyvern'), riders: ['chain'] }, [a, b] = crowd(g, 2, g.p.x + 4, g.p.z, 5000); g.en.x[b] = g.en.x[a] + 3; g.en.z[b] = g.en.z[a];
+  g.grid.rebuild(g.en.max, g.en.x, g.en.z, g.en.alive); applyStatus(g, a, 'poison', B, 1); fusionState(g).bank = 0;
+  cast(g, B, 0, g.p.x, g.p.y + 1, g.p.z, b, 1, null); run(g, 0.4);
+  assert.equal(stat(g, b) & BIT('poison'), 0);
+});
+
+test('FUS-17: a wind hit moves the ground zones near it along the gust, and they are re-checked where they land', () => {
+  const g = mk(), B = basic('ray'), [a] = crowd(g, 1, g.p.x + 6, g.p.z, 5000), S = fusionState(g), zn = { x: g.p.x + 6, z: g.p.z, r: 2, t: 6, dps: 4, el: 'fire', B: null, lvl: 1 };
+  S.zones.push(zn); const x0 = zn.x; applyStatus(g, a, 'wind', B, 1); run(g, 1);
+  assert.ok(zn.x > x0 + 1.5, 'the zone was blown away from the player: ' + (zn.x - x0)); assert.ok(zn.vx > 0);
+  run(g, 3); assert.equal(zn.vx, 0, 'the gust dies down'); const x1 = zn.x; run(g, 1); assert.equal(zn.x, x1);
+});
+
+test('FUS-17: at most 8 zones move at once, the oldest stop first', () => {
+  const g = mk(), B = basic('ray'), [a] = crowd(g, 1, g.p.x + 6, g.p.z, 5000), S = fusionState(g), Z = [];
+  for (let k = 0; k < 10; k++) { const zn = { x: g.p.x + 6 + k * 0.1, z: g.p.z, r: 1, t: 8, dps: 1, el: 'fire', B: null, lvl: 1 }; Z.push(zn); S.zones.push(zn); }
+  applyStatus(g, a, 'wind', B, 1); assert.equal(S.moving.length, 8); assert.ok(!(Z[0].vx > 0) && !(Z[1].vx > 0), 'the two oldest stopped'); for (let k = 2; k < 10; k++) assert.ok(Z[k].vx > 0, 'zone ' + k + ' moves');
+});
+
+test('FUS-17: a reaction cloud a wind build makes drifts with the gust and keeps its statuses on what stands in it', () => {
+  const g = mk(), B = { ...basic('ray'), els: ['wind', 'poison'] }, [a, b] = crowd(g, 2, g.p.x + 6, g.p.z, 5000), S = fusionState(g);
+  g.en.x[b] = g.p.x + 12; g.en.z[b] = g.p.z; g.grid.rebuild(g.en.max, g.en.x, g.en.z, g.en.alive);
+  applyStatus(g, a, 'poison', B, 1); applyStatus(g, a, 'wind', B, 1); const cl = S.zones.find(z => z.cloud); assert.ok(cl, 'Miasma left a cloud'); assert.deepEqual(cl.cloud.slice().sort(), ['poison', 'wind']);
+  assert.ok(cl.vx > 0, 'it drifts at once'); run(g, 2); assert.ok(cl.x > g.p.x + 8, 'it drifted along the gust: ' + (cl.x - g.p.x));
+  g.en.x[b] = cl.x; g.en.z[b] = cl.z; g.grid.rebuild(g.en.max, g.en.x, g.en.z, g.en.alive); run(g, 0.5); assert.ok(stat(g, b) & BIT('poison'), 'a bystander in the cloud is poisoned');
 });
