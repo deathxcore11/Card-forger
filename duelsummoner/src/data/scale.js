@@ -1,16 +1,16 @@
-// One table for how big everything is. Heights are in metres, the duelist is the 1.8 m reference. Every model's size and every
+// One table for how big everything is. Heights are in metres, the rider is the 2.7 m reference (their real drawn height, the riders are 2.58 to 3.0 m; it was 1.8). Every model's size and every
 // big creature's hit and contact radius come from here (nothing per-model in the view). Edit a number here and both the model and the
 // sim follow. Sizes are stylised: chunky and readable from the gameplay camera, not realistic.
-export const DUELIST_H = 1.8;
+export const DUELIST_H = 2.7;
+export const FOE_K = DUELIST_H / 1.8;                              // every swarm, desert, chest, pickup and butterfly number was written against 1.8 m: times this to sit at rider scale
 const M = ratio => Math.round(ratio * DUELIST_H * 100) / 100;      // a share of the duelist's height, in metres
 
 export const SCALE = {
   duelist: DUELIST_H,
   // swarm: 0.6 to 1.0 of the duelist. h = visual height, r = hit and contact radius.
-  swarm: {
-    husk: { h: 1.7, r: 0.7 }, runner: { h: 1.1, r: 0.55 }, seer: { h: 1.8, r: 0.7 }, golem: { h: 1.8, r: 1.0 },
-    bloat: { h: 1.4, r: 0.9 }, scarab: { h: 1.1, r: 0.5 }, hunter: { h: 1.7, r: 0.8 }
-  },
+  swarm: Object.fromEntries(Object.entries({
+    husk: [1.7, 0.7], runner: [1.1, 0.55], seer: [1.8, 0.7], golem: [1.8, 1.0], bloat: [1.4, 0.9], scarab: [1.1, 0.5], hunter: [1.7, 0.8]
+  }).map(([k, [h, r]]) => [k, { h: Math.round(h * FOE_K * 100) / 100, r: Math.round(r * FOE_K * 100) / 100 }])),
   // summons by form (largest dimension): form 1 / 2 / 3 = 0.5x / 1x / 2x the duelist; Fusions 2x to 3x; God Fusions 4x
   summonForm: [M(0.5), M(1), M(2)],
   fusionForm: [M(2), M(2.5), M(3)],
@@ -30,8 +30,8 @@ export const SCALE = {
   shade: { h: M(1.8) },                                   // a Toll Shade: tall, hooded, with a bell
   // things the duelist reads from the camera: made larger than life
   // ambient life, by widest dimension in metres (a butterfly is a little bigger than life so it reads from the camera)
-  ambient: { butterfly: 0.22 },
-  chest: 1.5, pickup: 1.5, npc: DUELIST_H
+  ambient: { butterfly: 0.22 * FOE_K },
+  chest: 1.5 * FOE_K, pickup: 1.5 * FOE_K, npc: DUELIST_H
 };
 
 // size in metres of a summon at a given form (0..2); fusion = a Fusion tier monster

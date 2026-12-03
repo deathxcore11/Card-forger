@@ -10,7 +10,7 @@ import { MONSTERS, FUSIONS, formOf } from '../data/cards.js';
 import { LEGACY_BODY } from '../data/basics.js';
 import { detailLevel } from './grass.js';
 import { MAP } from '../data/map.js';
-import { SCALE, summonSize } from '../data/scale.js';
+import { SCALE, FOE_K, summonSize } from '../data/scale.js';
 import { actorLit, setStains, setSkyTint, setTele } from './engine.js';
 import { Ribbon } from './ribbon.js';
 import { OwnEffects } from './ownfx.js';
@@ -40,7 +40,7 @@ import { rideCtx } from './ridectx.js';
 // the block look (?blocks=1): which block model draws which game actor (index.json ids). An actor with no entry, or whose file is missing, keeps its current look.
 export const BLK_ENEMY = { 0: 'husk', 1: 'runner', 2: 'seer', 3: 'ram', 4: 'bloat', 5: 'scarab', 6: 'hunter' };
 for (const K of KIND_LIST) if (K.model) BLK_ENEMY[K.id] = K.model;       // the desert's codex enemies wear their own baked bodies (e-ds-*)
-const kindLift = K => (K.model ? 0 : K.id === 3 ? 0.7 : K.id === 2 ? 1.2 : 0.85);       // a codex enemy's body is fitted with its feet at its origin
+const kindLift = K => (K.model ? 0 : (K.id === 3 ? 0.7 : K.id === 2 ? 1.2 : 0.85) * FOE_K);       // a codex enemy's body is fitted with its feet at its origin
 // a map theme casts its own enemies over the sim kinds (husk the swarm, runner the rusher, seer the shooter, golem the charger, bloat the exploder, scarab the flyer, hunter the pack): set before the actors are built
 export function setEnemyModels(prefix, have, night) { const job = { 0: 'swarm', 1: 'rusher', 2: 'shooter', 3: 'charger', 4: 'exploder', 5: 'flyer', 6: 'shielded' }; let ch = false; for (const k in job) { const d = 'e-' + prefix + '-' + job[k], n = 'n-' + prefix + '-' + job[k], id = night && have(n) ? n : d; if (have(id) && BLK_ENEMY[k] !== id) { BLK_ENEMY[k] = id; ch = true; } } return ch; }       // a map's own enemy bodies; at night the map's night creatures take over the jobs they have a body for. True when a body changed.
 export function setBossModel(id, have) { if (have(id)) { BLK_SPECIAL.pharaoh = id; return true; } return false; }       // the stage boss wears the map's own boss body
@@ -83,7 +83,7 @@ function gemGeometry() {
 }
 const SWAY_T = { value: 0 };
 const SHOT_EL = [[2, 'lightning'], [4, 'ice'], [8, 'poison'], [16, 'wind'], [32, 'earth'], [64, 'light'], [128, 'dark']];
-const SC_SCARAB = [1.04, 0.52, 1.3];
+const SC_SCARAB = [1.04 * FOE_K, 0.52 * FOE_K, 1.3 * FOE_K];
 const DANGER = new T.Color(1.0, 0.231, 0.188), EDGE = new T.Color(1.0, 0.851, 0.831);       // #ff3b30 and the pale edge #ffd9d4
 // every non-own effect and every enemy warning writes stencil bit 2 where it draws; the own-effect fills test it (view/ownfx.js), so an own effect can never be drawn over a warning
 const WARN = o => Object.assign(o, { stencilWrite: true, stencilRef: 4, stencilFunc: T.AlwaysStencilFunc, stencilWriteMask: 0x04, stencilFuncMask: 0xff, stencilFail: T.KeepStencilOp, stencilZFail: T.KeepStencilOp, stencilZPass: T.ReplaceStencilOp });
@@ -224,7 +224,7 @@ export class Actors {
       d.position.set(c.x, c.y + c.oy + kindLift(K), c.z); d.rotation.set(c.rx * c.t, c.face, c.rz * c.t); d.scale.set(sc[0] * mg * f, sc[1] * mg * f, sc[2] * mg * f); d.updateMatrix();
       k.body.setMatrixAt(idx, d.matrix); k.body.setColorAt(idx, k.base);
       const o3 = idx * 4, fa = k.fxArr; fa[o3] = 0; fa[o3 + 1] = 0; fa[o3 + 2] = c.seed; fa[o3 + 3] = 0; k.fs += (idx + 1) * 3; k.cs += (idx + 1) * 5; k.fxNow = true;
-      if (k.eye) { d.position.set(c.x, c.y + 1.05, c.z); d.scale.set(0.001, 0.001, 0.001); d.updateMatrix(); k.eye.setMatrixAt(idx, d.matrix); }
+      if (k.eye) { d.position.set(c.x, c.y + 1.05 * FOE_K, c.z); d.scale.set(0.001, 0.001, 0.001); d.updateMatrix(); k.eye.setMatrixAt(idx, d.matrix); }
       counts[c.kind]++;
     }
   }
@@ -239,7 +239,7 @@ export class Actors {
       const step = c.type === 7 ? Math.floor(c.t / dur * 6) / 6 : (c.t < 0.067 ? 0 : 1), o3 = idx * 4, fa = k.fxArr;
       if (c.type === 8 && step === 1 && !c.cracked) { c.cracked = true; this.fx.burstEl(c.x, c.y + 0.9, c.z, 4, 2, 2.2, 1.2, 0.8, 0.22, 20); }
       fa[o3] = step; fa[o3 + 1] = 0; fa[o3 + 2] = c.seed; fa[o3 + 3] = c.type; k.fs += (idx + 1) * (7 + step * 31 + c.type); k.cs += (idx + 1) * 5; k.fxNow = true;
-      if (k.eye) { d.position.set(c.x, c.y + 1.05, c.z); d.scale.set(0.001, 0.001, 0.001); d.updateMatrix(); k.eye.setMatrixAt(idx, d.matrix); }
+      if (k.eye) { d.position.set(c.x, c.y + 1.05 * FOE_K, c.z); d.scale.set(0.001, 0.001, 0.001); d.updateMatrix(); k.eye.setMatrixAt(idx, d.matrix); }
       counts[c.kind]++;
     }
   }
@@ -326,7 +326,7 @@ export class Actors {
     const g = new T.Group(); g.add(bg.root); const rec = { id, bg, g, ph: Math.random() * 6 }; (this._blks || (this._blks = new Set())).add(rec); g.userData.blk = rec; return g;
   }
   // thrown enemies (feel pass): a small enemy ridden through flies up and away spinning, lands and poofs
-  throwEnemy(x, z, heading) { const L = this._thrown || (this._thrown = []); let o = L.find(q => !q.on); if (!o) { if (L.length >= 12) return; const m = BLOCKS.husk ? this._blk('husk', 1.25, 'y', true) : new T.Mesh(new T.BoxGeometry(0.8, 1.2, 0.6), lambert(0x6a5a48)); this.scene.add(m); o = { m }; L.push(o); }
+  throwEnemy(x, z, heading) { const L = this._thrown || (this._thrown = []); let o = L.find(q => !q.on); if (!o) { if (L.length >= 12) return; const m = BLOCKS.husk ? this._blk('husk', 1.25 * FOE_K, 'y', true) : new T.Mesh(new T.BoxGeometry(0.8, 1.2, 0.6), lambert(0x6a5a48)); this.scene.add(m); o = { m }; L.push(o); }
     const s = 14, side = (Math.random() - 0.5) * 6; o.on = true; o.x = x; o.z = z; o.y = heightGround(x, z) + 0.3; o.vx = Math.sin(heading) * s + Math.cos(heading) * side; o.vz = Math.cos(heading) * s - Math.sin(heading) * side; o.vy = 7 + Math.random() * 3; o.rx = (Math.random() - 0.5) * 18; o.rz = (Math.random() - 0.5) * 18; o.ax = 0; o.az = 0; o.m.visible = true; }
   _thrownTick(dt) { for (const o of this._thrown || []) { if (!o.on) continue; o.vy -= 26 * dt; o.x += o.vx * dt; o.y += o.vy * dt; o.z += o.vz * dt; o.ax += o.rx * dt; o.az += o.rz * dt; const gy = heightGround(o.x, o.z); if (o.y <= gy && o.vy < 0) { o.on = false; o.m.visible = false; this.fx.burst(o.x, gy + 0.3, o.z, 14, 0xd9b872, 3, 3, 0.3, 0.5, 8); continue; } o.m.position.set(o.x, o.y, o.z); o.m.rotation.set(o.ax, Math.atan2(o.vx, o.vz), o.az); } }
   _blkAnimate(t) { if (!this._blks) return; for (const b of this._blks) { if (!b.g.parent) { this._blks.delete(b); continue; } if (b.g.visible && b.g.parent.visible !== false) animateBlocks(b.id, b.bg, t + b.ph); } }       // every block actor in the scene, from its baked hints
@@ -653,7 +653,7 @@ export class Actors {
       { const bn = Math.max(e.burn[i], this.fuseBurn ? this.fuseBurn[i] : 0); let bf = 0;       /* fuseBurn: the rule's fire status (src/view/fusionfx.js) */ if (bn > 0) { if (this.burnMax[i] < bn) this.burnMax[i] = bn; const bm = this.burnMax[i]; bf = Math.max(0.02, Math.min(1, (bm - bn) / 0.4 + 0.02, bn / (0.35 * bm))); } else this.burnMax[i] = 0;
         let ar = 0; if (this.arcT[i] > 0) { this.arcT[i] -= dt; ar = 1; } const fa = k.fxArr, o3 = n * 4, lc = this.labStatus[i]; fa[o3] = bf; fa[o3 + 1] = ar; fa[o3 + 2] = (i * 0.6180339) % 1; fa[o3 + 3] = lc; k.fs += (n + 1) * (bf * 13 + ar * 7 + lc * 3); if (bf > 0 || ar > 0 || lc > 0) k.fxNow = true; }
       if (k.eye) {
-        d.position.set(x + Math.sin(face) * 0.62 * sc[0], y + 1.05 + bob, z + Math.cos(face) * 0.62 * sc[0]); d.scale.set(1, 1, 1); d.updateMatrix(); k.eye.setMatrixAt(n, d.matrix);
+        d.position.set(x + Math.sin(face) * 0.62 * sc[0], y + 1.05 * FOE_K + bob, z + Math.cos(face) * 0.62 * sc[0]); d.scale.set(1, 1, 1); d.updateMatrix(); k.eye.setMatrixAt(n, d.matrix);
       }
       counts[ki]++;
       if (e.ace[i] && cc < 24) { d.position.set(x, y + 2.1 * mgs + 0.4 + Math.sin(t * 3 + i) * 0.08, z); d.rotation.set(0, t * 2.4 + i, 0); d.scale.set(1, 1.5, 1); d.updateMatrix(); this.crests.setMatrixAt(cc++, d.matrix); }

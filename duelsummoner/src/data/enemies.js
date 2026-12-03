@@ -1,6 +1,6 @@
 // Enemy numbers from the game bible. Edit here to rebalance; nothing in src/sim hard-codes a value.
 // Swarm kinds live in typed arrays (fast, 300 at once); elites and the boss are single objects (see SPECIALS).
-import { SCALE } from './scale.js';
+import { SCALE, FOE_K } from './scale.js';
 const R = k => SCALE.swarm[k].r;                                   // hit and contact radius come from the one SCALE table
 export const KINDS = {
   husk:   { id: 0, name: 'Dust Husk',   hp: 4,  speed: 4.2, touch: 8, radius: R('husk'), reach: 1.45, color: 0x6e604c, scale: [1, 1.25, 1], eye: true },
@@ -17,8 +17,8 @@ export const KINDS = {
 // The desert's codex enemies (codex.json, Bible ch. 8; bodies e-ds-*, the missing-models batch of 30 Nov). Each plays one of the swarm engines above
 // (`as`: husk walk-and-swipe, seer aim-and-fire, golem lane rush, bloat fuse and burst) tuned to its codex line; job, tell and answer are the codex's words.
 // `rule`: the codex's extra move on top of the engine (sim/desert.js), each with the tell the codex names and its answer. h: drawn height in metres (from the baked model).
-const DS = (id, name, job, as, h, o) => Object.assign({ id, name, job, as, model: 'e-ds-' + name.toLowerCase().replace(/ /g, '-'), desert: true, touch: 0, reach: 1.4, color: 0x504838 + id * 0x040302,       // a dust shade of its own (the kill burst's colour; the body is the baked model)
-    scale: [h / 1.25, h / 1.25, h / 1.25], eye: false }, o);
+const DS = (id, name, job, as, h0, o0) => { const h = h0 * FOE_K, o = Object.assign({}, o0, { radius: o0.radius * FOE_K, reach: (o0.reach || 1.4) * FOE_K }); if (o.hover) o.hover *= FOE_K; return Object.assign({ id, name, job, as, model: 'e-ds-' + name.toLowerCase().replace(/ /g, '-'), desert: true, touch: 0, color: 0x504838 + id * 0x040302,       // a dust shade of its own (the kill burst's colour; the body is the baked model)
+    scale: [h / 1.25, h / 1.25, h / 1.25], eye: false }, o); };
 export const DESERT_KINDS = {
   spearHusk:  DS(7,  'Spear Husk', 'Swarm', 'golem', 1.74, { hp: 6, speed: 4.0, radius: 0.7, tell: 'Spear drawn back, red line', answer: 'Sidestep, hit it from the side',
                 rush: { dmg: 12, speed: 14, telegraph: 0.6, duration: 0.25, cooldown: 3, trigger: 4.5, width: 1.0 } }),          // stops 3 m out and thrusts in a line
@@ -47,6 +47,7 @@ export const DESERT_KINDS = {
   // never in the wave mix: it waits inside a paid chest on the desert (sim/desert.js) and comes out when the chest is hit or opened
   wrappedMimic: DS(22, 'Wrapped Mimic', 'Trickster', 'husk', 0.84, { hp: 30, speed: 5.0, radius: 0.7, touch: 10, tell: 'The lid breathes', answer: 'Hit chests once before opening', rule: 'mimic', bite: 14 })
 };
+for (const k of Object.keys(KINDS)) { const K = KINDS[k]; K.scale = K.scale.map(v => v * FOE_K); K.reach *= FOE_K; if (K.hover) K.hover *= FOE_K; }       // the seven swarm kinds were drawn and reached against 1.8 m; the desert kinds above are already times FOE_K
 Object.assign(KINDS, DESERT_KINDS);
 // the bosses' codex lines (what it does: its job; Bible ch. 8). The timed and gate bosses are in data/stages.js and wear b-ds-<id>; the four secret bosses
 // wake in the desert's secret areas (sim/secret.js), and `secret` says how each is found.
