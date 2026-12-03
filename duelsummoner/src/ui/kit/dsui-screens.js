@@ -46,7 +46,7 @@ const own = {
   map: (S, i) => all(S) || i === 0,
   diff: (S, i) => all(S) || i === 0,
   summon: (S, s) => all(S) || !!s.own,
-  fusion: S => all(S), item: (S, i) => all(S) || i < 3, foe: (S, i) => all(S) || i < 2,
+  fusion: S => all(S), item: (S, i) => all(S) || i < 3, foe: (S, i) => all(S) || i < 2, spell: (S, i) => all(S) || i < 3, made: (S, f) => all(S),
   /* the Deck Box is open from the first second. A door or a tool is yours once it is bought there (UNLOCK-05) */
   has: (S, id) => !!(S.unl || {})[id], door: (S, id) => !!(S.unl || {})[id], tool: (S, id) => !!(S.unl || {})[id]
 };
@@ -184,7 +184,7 @@ function buildBlock(S, ui) { const z = zones(S);
 const QS = s => s.replace(/(-?\d*\.?\d+)q\b/g, 'calc(var(--q)*$1)');
 DSUI.css = (DSUI.css || '') + QS(`
 .dsui.over.k-menu .veil{display:none}
-.dsui .f-press.foc,.dsui .f-mi.foc,.dsui .f-tile.foc,.dsui .f-land.foc,.dsui .f-diff.foc,.dsui .f-card.foc,.dsui .f-etab.foc{outline:none}
+.dsui .f-press.foc,.dsui .f-mi.foc,.dsui .f-tile.foc,.dsui .f-land.foc,.dsui .f-diff.foc,.dsui .f-card.foc,.dsui .f-etab.foc,.dsui .f-row.foc,.dsui .f-txt.foc{outline:none}
 .f-scrim{position:absolute;inset:0;pointer-events:none}
 .f-blur{position:absolute;inset:0;pointer-events:none;backdrop-filter:blur(1.1q) saturate(.8);background:rgba(11,7,20,.62)}
 .f-logo{font:700 12.5q/.84 var(--f-disp);color:var(--gold);text-shadow:-.35q 0 0 rgba(94,242,255,.55),.35q 0 0 rgba(255,95,174,.55),0 .5q 2.4q rgba(0,0,0,.45)}
@@ -266,7 +266,7 @@ DSUI.define('start', { name: 'Start screen', group: 'Home', kind: 'menu', over: 
 DSUI.define('title', { name: 'Main menu', group: 'Home', kind: 'menu', over: true, bpm: DBEAT,
   warm: S => [mouthOf(S, S.duelist)],
   stage(S, ui) { const can = deckCan(S);
-    const items = [['Start', mapName(S) + ' · ' + DIFF[S.diff || 0][0], 'play', 'm-play'], ['Collection', 'Every summon, Fusion, item and Spell you find · Bestiary inside', 'door:bestiary', 'door-bestiary'],
+    const items = [['Start', mapName(S) + ' · ' + DIFF[S.diff || 0][0], 'play', 'm-play'], ['Collection', 'Every summon, Fusion, item and Spell you find · Bestiary inside', 'go:bestiary', 'door-bestiary'],
       ['Deck Box', GOLD + ' ' + S.gold + (can ? ' · ' + can + ' to buy' : ''), 'go:deckbox', 'm-deck'], ['Options', 'Sound, controls, display', 'go:options', 'm-opt']];
     return `<div class="f-scrim" style="background:linear-gradient(90deg,rgba(11,7,20,.72) 0%,rgba(11,7,20,.45) 34%,rgba(11,7,20,0) 58%),linear-gradient(0deg,rgba(11,7,20,.5),rgba(11,7,20,0) 26%)"></div>
     <div class="abs" style="left:6q;top:7q"><div class="f-logo" style="font-size:7.4q">Duel<br>Summoner</div></div>
@@ -285,36 +285,6 @@ DSUI.define('quests', { name: 'Quests', group: 'Home', kind: 'menu', sky: skyMen
        <div class="f2" style="font-size:1.9q;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(q.t)}</div><div class="bar xp" style="height:.8q;margin-top:.8q"><b style="width:${Math.min(100, p * 100)}%"></b></div></div>`; }).join('')}</div>
     ${foot(ui, [ui.P('A', 'Claim', ''), ui.P('B', 'Back')], true)}`; },
   comp(S) { const q = questList()[S.qsel || 0]; return cb('Quest', `<div class="disp gold" style="font-size:4.6q">${esc(q.n)}</div><p class="f2" style="font-size:2.3q">${esc(q.t)}</p>`) + cb('Pays', tl('Reward', esc(q.reward || 'gold')) + tl('Kind', esc(q.sub || 'General'))); } });
-
-DSUI.define('bestiary', { name: 'Bestiary', group: 'Home', kind: 'menu', sky: 'void', back: backOr('title'),
-  list(S) { const t = S.bTab || 0; if (t === 0) return D().summons.filter(s => s.el === ELS[S.bEl || 0]).map(s => ({ n: s.n, id: s.ids[0], big: s.ids[s.ids.length - 1], found: own.summon(S, s), s }));
-    /* the Fusions tab is a log (BEST-07): only the Fusions you have made, each with what it did until the run ended */
-    if (t === 1) return (S.fusLog || []).map(e => { const f = D().fusions.find(x => x.id === e.id) || D().fusions[0]; return { n: f.n, id: f.id || ('fuse:' + f.pa.join('+')), found: true, f, log: e }; });
-    if (t === 2) return D().items.map((x, i) => ({ n: x.n, id: x.id, found: own.item(S, i), it: x }));
-    return D().foes.map((x, i) => ({ n: x.n, id: x.id, found: own.foe(S, i), foe: x })); },
-  cur(S) { const L = this.list(S); return L[Math.min(L.length - 1, S.bSel || 0)]; },
-  stage(S, ui) { const t = S.bTab || 0;
-    return `${head(all(S) ? 'Everything found' : 'Found 8 of 320 basics', 'Bestiary')}${tabsRow(ui, ['Summons', 'Fusions', 'Items', 'Foes'], t, 'left:6q;top:16.5q')}
-    <div data-part="grid"></div>
-    <div class="halo" style="right:10q;bottom:8q;width:60q;height:16q;--hc:rgba(178,107,255,.5)"></div><div class="abs float" data-hero style="right:4q;top:8q;width:66q;height:78q"></div>
-    <div class="abs" data-part="name" style="right:6q;top:5q;width:62q;text-align:right"></div>
-    ${foot(ui, [ui.P('A', 'Look', ''), ui.P('B', 'Back')], true)}`; },
-  parts: {
-    grid(S, ui) { const def = DSUI.screens.bestiary, L = def.list(S), t = S.bTab || 0; let h = '';
-      if (t === 0) h += `<div class="abs" style="left:6q;top:24.5q;display:flex;gap:.8q">${ELS.map((e, i) => `<div class="tab ${i === (S.bEl || 0) ? 'on' : ''}" data-f data-id="el${i}" data-set="${J({ bEl: i, bSel: 0 })}" style="padding:1q 1.5q;font-size:1.6q"><i style="display:inline-block;width:1.2q;height:1.2q;transform:rotate(45deg);background:${EL[e]};margin-right:.8q"></i>${e}</div>`).join('')}</div>`;
-      const cols = t === 2 ? 13 : t === 3 ? 12 : 10, w = t === 2 ? 7.6 : t === 3 ? 7.8 : 9.6, hh = t === 2 ? 7.6 : t === 3 ? 10.4 : 12.6, top = t === 0 ? 31 : 25;   /* the foes are many: smaller tiles, four rows */
-      L.forEach((e, i) => { h += `<div class="tile" data-f ${i === (S.bSel || 0) ? 'data-first' : ''} data-id="b${i}" data-set="${J({ bSel: i })}" style="left:${6 + (i % cols) * (w + .8)}q;top:${top + Math.floor(i / cols) * (hh + .8)}q;width:${w}q;height:${hh}q">${ui.img(e.id, t === 2 ? 'left:0;top:0;width:100%' : '', e.found ? '' : 'lock')}</div>`; });
-      if (t === 1) h += !L.length ? `<div class="abs f2" style="left:6q;top:27q;width:80q;font-size:2.5q">${own.has(S, 'fusion') ? 'A Fusion you make is written here, with what it did until the run ended.' : 'Fusion opens in the Deck Box. Every Fusion you make is written here, with what it did until the run ended.'}</div>` : `<div class="abs f2" style="left:6q;top:${25 + Math.ceil(L.length / cols) * (hh + .8) + 1.4}q;width:96q;font-size:2.1q">${L.length} made. A Fusion shows here only after you make it. Any two level 10 summons fuse, so there are far more than anyone will list.</div>`;
-      if (t === 1) h += `<div class="abs" style="left:6q;bottom:12q;width:96q"><div class="cap" style="margin-bottom:.8q">The Gods · one for every element, hidden until made</div><div style="display:flex;gap:.8q">${ELS.map(e => `<div class="tab" style="padding:1q 1.4q;font-size:1.5q;opacity:.7"><i style="display:inline-block;width:1.2q;height:1.2q;transform:rotate(45deg);background:${EL[e]};margin-right:.7q;opacity:.5"></i>? ${e}</div>`).join('')}</div></div>`;
-      return h; },
-    name(S) { const e = DSUI.screens.bestiary.cur(S); return e ? `<div class="cap ${S.bTab === 1 ? 'vi' : ''}">${['Summon', 'Fusion', 'Item', 'Foe'][S.bTab || 0]}</div><div class="disp" style="font-size:5q">${e.found ? esc(e.n) : '? ? ?'}</div>` : ''; } },
-  hero(S) { const e = DSUI.screens.bestiary.cur(S); return e ? { model: e.big || e.id, lock: !e.found } : null; },
-  comp(S, ui) { const e = DSUI.screens.bestiary.cur(S); if (!e) return ''; if (!e.found) return cb('Not found yet', `<p class="f2" style="font-size:2.3q">You can see its shape. Its name and page open when you ${S.bTab === 1 ? 'make it' : S.bTab === 3 ? 'defeat it' : 'find it'}.</p>`);
-    if (e.s) return cb(RN[e.s.r] + ' · ' + e.s.el, `<div class="disp gold" style="font-size:4.6q">${esc(e.n)}</div><p class="f2" style="font-size:2.3q">${esc(e.s.t)}</p>`) + cb('Three forms', `<div style="display:flex;gap:1.2q">${e.s.ids.map((id, i) => `<div style="flex:1;text-align:center">${ui.img(id, 'width:100%;aspect-ratio:1;background:#1b1229')}<div class="num mut" style="font-size:1.7q">L${[1, 5, 8][i]}</div></div>`).join('')}</div>`) + loreHTML(S, e.n, e.found) + cb('', tl('Job', esc(e.s.job || '')) + tl('Family', esc(e.s.fam)) + tl('Stops at', 'level 10, then it fuses'));
-    if (e.f) return cb('Fusion · ' + (e.f.el || ''), `<div class="disp vi" style="font-size:4.6q">${esc(e.n)}</div><p class="f2" style="font-size:2.3q">${esc(e.f.t || '')}</p>`) + (e.log ? cb('What it did', `<p style="font-size:2.2q;margin:0">Born of ${esc(e.f.parents.filter(Boolean).join(' and ') || 'two summons')}. It rode ${esc(e.log.lived)} on ${esc(e.log.map)}, ${esc(e.log.mode)}, and ${esc(e.log.end)}.</p>`) + cb('', tl('Defeated', e.log.kills.toLocaleString('en-US')) + tl('Damage dealt', e.log.dmg.toLocaleString('en-US')) + tl('Longest line', e.log.line)) : '') + cb('Made from', tl('Parents', esc(e.f.parents.filter(Boolean).join(' + ') || 'hand-made')) + tl('Job', esc(e.f.job || '')) + tl('Fuses again', 'yes, up to a God'));
-    if (e.it) return cb(RN[e.it.r] + ' item', `<div class="disp gold" style="font-size:4.6q">${esc(e.n)}</div><p class="f2" style="font-size:2.3q">${esc(e.it.t)}</p>`);
-    return cb(e.foe.boss ? 'Boss' : 'Enemy · ' + esc(e.foe.sub), `<div class="disp em" style="font-size:4.6q">${esc(e.n)}</div><p class="f2" style="font-size:2.3q">${esc(e.foe.t)}</p>`) + cb('Read it', tl('Tell', esc(e.foe.tell || 'see its page')) + tl('Your answer', esc(e.foe.answer || '')) ); },
-  keys: { LB(ui) { ui.state.bTab = ((ui.state.bTab || 0) + 3) % 4; ui.state.bSel = 0; ui.show('bestiary', { instant: true, replace: true, push: false }); }, RB(ui) { ui.state.bTab = ((ui.state.bTab || 0) + 1) % 4; ui.state.bSel = 0; ui.show('bestiary', { instant: true, replace: true, push: false }); } } });
 
 /* The Deck Box: everything is bought here, with gold, between runs. Six shelves (ECON-07, PROPOSED).
    The menu: a new item on the main menu. The hand: zones, Fusion and the verbs of a level-up. The roster: places 9 to 16. The world: what the maps can do.
@@ -337,38 +307,112 @@ function shelfRows(S, sh) {
 const needName = k => /^beat-/.test(k) ? 'beating ' + unl(k).n.replace(/ beaten$/, '') : unl(k).n;
 const canBuy = (S, r) => !r.has && !r.need && r.cost <= S.gold;
 /* how many things on the shelves the gold in hand can buy now: the main menu says it under Deck Box */
-const deckCan = S => SHELF.reduce((n, _, sh) => n + shelfRows(S, sh).filter(r => canBuy(S, r)).length, 0);
+const deckCan = S => [1, 2, 3, 4].reduce((n, sh) => n + shelfRows(S, sh).filter(r => canBuy(S, r)).length, 0);
 DSUI.deckShelf = shelfRows;
-DSUI.define('deckbox', { name: 'Deck Box', group: 'Home', kind: 'menu', sky: skyMenu, back: backOr('title'),
-  stage(S, ui) { const sh = S.dkTab || 0;
-    return `${head('It unlocks the game, and everything in it is bought with gold', 'Deck Box')}${purse(S)}<div class="abs dkmeter" data-part="meter"></div>${tabsRow(ui, SHELF.map((n, i) => { const k = shelfRows(S, i).filter(r => canBuy(S, r)).length; return n + (k ? ' · ' + k : ''); }), sh, 'left:6q;top:16.5q')}
-    <div data-part="grid"></div>${foot(ui, [ui.P('A', 'Buy')].concat(sh === 4 ? [ui.P('X', 'Refund all')] : [], [ui.P('B', 'Back')]), true)}`; },
-  parts: { meter(S) { const shop = UNL.filter(u => u.sh >= 0), have = shop.filter(u => own.has(S, u.id)).length, tot = shop.length; return `<span class="num">Unlocked <b class="gold">${have}</b> of ${tot}</span><div class="bar xp"><b style="width:${Math.round(have / tot * 100)}%"></b></div>`; },
-    grid(S, ui) { const sh = S.dkTab || 0, L = shelfRows(S, sh), sel = Math.min(L.length - 1, S.dkSel || 0);
-      const price = r => (r.has ? `<span class="${r.kind === 'up' ? 'mut' : 'gold'}">${r.kind === 'door' ? 'OPEN' : r.kind === 'up' ? 'MAX' : 'YOURS'}</span>` : r.need != null ? `<span class="mut">after ${esc(r.kind === 'up' ? unl(r.need).n : needName(r.need).replace(/^(Summon|Spell) Zone /, 'Zone ').replace(/^Roster place /, 'place '))}</span>` : `<span class="${r.cost <= S.gold ? 'gold' : 'em'}">${GOLD} ${r.cost}</span>`);
-      const at = (i, extra) => `data-f ${i === sel ? 'data-first' : ''} data-id="k${sh}-${i}" data-set="${J({ dkSel: i })}" data-act="buy:${i}" ${extra || ''}`;
-      if (!L.length) return `<div class="abs f2" style="left:6q;top:27q;width:96q;font-size:2.5q">Nothing is waiting. When a feat earns you a board, it comes here to be bought.</div>`;
-      if (sh === 4) return `<div class="abs" data-in style="left:6q;right:6q;top:25q;display:grid;grid-template-columns:repeat(4,1fr);gap:1.8q">${L.map((r, i) => `<div class="rq rel${canBuy(S, r) ? ' dk can' : ''}" ${at(i)} style="padding:2q 2.4q;${r.need ? 'opacity:.55' : ''}">${ui.img('db-' + slugN(r.n), 'position:absolute;right:1q;top:.4q;width:6.4q;height:6.4q' + (r.rank ? '' : ';filter:grayscale(.7) brightness(.55)'))}<div style="font-size:2.5q;padding-right:6q">${esc(r.n)}</div><div style="display:flex;gap:.5q;margin:1.2q 0">${[1, 2, 3, 4, 5].map(k => `<b style="flex:1;height:1.1q;background:${k <= r.rank ? 'var(--gold)' : '#2a1f3d'};${k <= r.rank ? 'box-shadow:0 0 .8q var(--gold)' : ''}"></b>`).join('')}</div><div class="num" style="font-size:1.9q">${price(r)}</div></div>`).join('')}</div>`;
-      const big = L.length <= 8, pic = r => (r.art.img ? ui.img(r.art.img, '', r.has || sh === 5 ? '' : 'dim') : `<span class="dkm ${r.art.cls}${r.has ? ' on' : ''}">${r.art.mark}</span>`);
-      return `<div class="abs dkg${big ? ' big' : ''}" data-in style="left:6q;right:6q;top:25q">${L.map((r, i) => `<div class="rq rel dk${r.has ? ' has' : ''}${r.need != null ? ' need' : ''}${canBuy(S, r) ? ' can' : ''}" ${at(i)}><div class="dka">${pic(r)}</div><div class="dkt"><div class="disp${r.has ? ' gold' : ''}">${esc(r.n)}</div>${big ? `<div class="f2">${sh === 5 ? esc(r.who) + ' · ' + RN[r.r] + ' board' : esc(r.t)}</div>` : ''}<div class="num dkp">${price(r)}</div></div></div>`).join('')}</div>`; } },
-  comp(S) { const sh = S.dkTab || 0, L = shelfRows(S, sh), r = L[Math.min(L.length - 1, S.dkSel || 0)], says = cb('', `<p class="mut" style="font-size:2.1q;margin:0">${SHELF_SAYS[sh]}</p>`);
-    if (!r) return cb(SHELF[sh], `<p class="f2" style="font-size:2.3q;margin:0">Nothing is waiting.</p>`) + cb('', tl('You have', GOLD + ' ' + S.gold)) + says;
-    return cb(SHELF[sh] + (r.kind === 'up' ? ' · rank ' + r.rank + ' of 5' : ''), `<div class="disp gold" style="font-size:4.6q">${esc(r.n)}</div><p class="f2" style="font-size:2.3q">${esc(r.t)}</p>`) +
-      cb('', (r.has ? tl(r.kind === 'up' ? 'Rank' : 'Bought', r.kind === 'up' ? 'the last one' : 'yours for good') : (r.need != null ? tl('Comes after', esc(needName(r.need))) : '') + tl(r.kind === 'up' ? 'Next rank' : 'Price', GOLD + ' ' + r.cost) + (r.cost > S.gold ? tl('Short by', GOLD + ' ' + (r.cost - S.gold), 'em') : tl('Left after', GOLD + ' ' + (S.gold - r.cost)))) + tl('You have', GOLD + ' ' + S.gold)) + says; },
-  acts: { buy(ui, i, node) { const S = ui.state, sh = S.dkTab || 0, r = shelfRows(S, sh)[i]; if (!r) return; const no = t => { ui.emit('sfx', { name: 'no' }); ui.shake(1); if (t) ui.toast({ color: '#ff8a4c', cap: 'Deck Box', title: t }); };
-      if (r.has) return no(); if (r.need != null) return no(/^beat-/.test(r.need) ? 'Beat the god first' : 'Buy ' + unl(r.need).n + ' first'); if (S.gold < r.cost) return no(GOLD + ' ' + (r.cost - S.gold) + ' short');
-      if (r.kind === 'door' || r.kind === 'unl') { S.unl = Object.assign({}, S.unl, { [r.id]: true }); if (r.kind === 'door') S.fresh = Object.assign({}, S.fresh, { [r.id]: true }); }
+/* ====================================================================== COLLECTION, DECK BOX, OPTIONS (BUILD-SPEC front-screens-1202, part 2)
+   All three lie over the blurred last-map world like the Loadout: a left scrim, Grenze titles, Chakra caps, a gold underline on tabs, LB and RB to switch tabs. */
+const ftabs = (ui, names, on, style) => `<div class="f-tabs" style="${style}" data-in><span data-tabk="LB">${ui.g('LB')}</span>${names.map((n, i) => `<span class="f-tab${i === on ? ' on' : ''}">${n}</span>`).join('')}<span data-tabk="RB">${ui.g('RB')}</span></div>`;
+
+/* Collection: Summons, Fusions, Items, Spells, Foes. Y opens Records. A Fusion is listed only once you have made it. Items and Spells have no pictures yet, so they are names in rarity colour. */
+const CT = ['Summons', 'Fusions', 'Items', 'Spells', 'Foes'];
+const NOPIC_FOE = new Set(['husk', 'runner', 'hound', 'seer', 'ram', 'bloat', 'scarab', 'moth', 'wight', 'keeper', 'wraith', 'crawler']);       // the old foes still waiting for a picture (BUILD-SPEC)
+const PAGE = 30;
+DSUI.define('bestiary', { name: 'Collection', group: 'Home', kind: 'menu', over: true, back: backOr('title'),
+  list(S) { const t = S.bTab || 0, d = D();
+    if (t === 0) return d.summons.filter(s => s.el === ELS[S.bEl || 0]).map(s => ({ n: s.n, id: s.ids[0], r: s.r, sub: RN[s.r] + ' · ' + s.job + ' · ' + s.fam, t: s.t, found: own.summon(S, s), pic: true }));
+    if (t === 1) return d.fusions.filter(f => own.made(S, f)).map(f => ({ n: f.n, id: f.id, r: 'e', sub: 'Fusion · ' + f.el, t: f.t || '', found: true, pic: true }));
+    if (t === 2) return d.items.map((x, i) => ({ n: x.n, r: x.r, sub: RN[x.r] + ' item', t: x.t, found: own.item(S, i), txt: true })).slice((S.bEl || 0) * PAGE, (S.bEl || 0) * PAGE + PAGE);
+    if (t === 3) return d.spells.map((x, i) => ({ n: x.n, r: x.r, sub: RN[x.r] + ' Spell', t: x.t, found: own.spell(S, i), txt: true }));
+    return d.foes.map((x, i) => ({ n: x.n, id: x.id, sub: x.boss ? 'Boss' : 'Enemy · ' + x.sub, t: x.t, found: own.foe(S, i), pic: !NOPIC_FOE.has(x.id) })); },
+  counts(S) { const t = S.bTab || 0, d = D(), c = (a, f) => [a.filter(f).length, a.length];
+    return t === 0 ? c(d.summons, s => own.summon(S, s)) : t === 1 ? c(d.fusions, f => own.made(S, f)) : t === 2 ? c(d.items, (x, i) => own.item(S, d.items.indexOf(x))) : t === 3 ? c(d.spells, (x) => own.spell(S, d.spells.indexOf(x))) : c(d.foes, x => own.foe(S, d.foes.indexOf(x))); },
+  stage(S, ui) { return `<div class="f-blur"></div><div class="abs" data-part="head" style="left:6q;top:5q"></div>${purse(S)}${ftabs(ui, CT, S.bTab || 0, 'left:6q;top:15.6q')}
+    <div data-part="grid"></div><div class="abs" data-part="side" style="left:112q;top:22q;width:60q"></div>
+    ${foot(ui, [ui.P('A', 'Look', ''), ui.P('Y', 'Records'), ui.P('B', 'Back')], false)}`; },
+  parts: {
+    head(S) { const [f, n] = DSUI.screens.bestiary.counts(S); return `<div class="cap">${f} of ${n} ${CT[S.bTab || 0].toLowerCase()} found</div><div class="disp gold" style="font-size:6.4q">Collection</div>`; },
+    grid(S, ui) { const t = S.bTab || 0, L = DSUI.screens.bestiary.list(S), sel = Math.min(Math.max(0, L.length - 1), S.bSel || 0); let h = '';
+      if (t === 0) h += `<div class="abs" style="left:6q;top:21.4q;display:flex;gap:.5q">${ELS.map((e, i) => `<div class="f-etab${i === (S.bEl || 0) ? ' on' : ''}" data-f data-id="bel${i}" data-set="${J({ bEl: i, bSel: 0 })}"><i class="f-dia" style="background:${EL[e]}"></i>${e}</div>`).join('')}</div>`;
+      if (t === 2) h += `<div class="abs" style="left:6q;top:21.4q;display:flex;gap:.5q">${Array.from({ length: Math.ceil(D().items.length / PAGE) }, (_, i) => `<div class="f-etab${i === (S.bEl || 0) ? ' on' : ''}" data-f data-id="bpg${i}" data-set="${J({ bEl: i, bSel: 0 })}">Page ${i + 1}</div>`).join('')}</div>`;
+      if (!L.length) return h + `<div class="abs f-info" style="left:6q;top:27q;width:96q;color:var(--fg2)">You have not made a Fusion yet. Two summons at level 10 fuse into one in a run, and each one you make is kept here.</div>`;
+      if (L[0].txt) { const w = 33.2, hh = 5.6;
+        return h + L.map((x, i) => `<div class="f-txt" data-f ${i === sel ? 'data-first' : ''} data-id="b${i}" data-set="${J({ bSel: i })}" style="left:${6 + (i % 3) * (w + 1.2)}q;top:${27 + Math.floor(i / 3) * (hh + .4)}q;width:${w}q;height:${hh}q;color:${x.found ? RCOL[x.r] : 'var(--fg3)'}">${x.found ? esc(x.n) : '? ? ?'}</div>`).join(''); }
+      const w = 9.2, hh = t === 4 ? 10.6 : 12.6, g = .8;
+      return h + L.map((x, i) => `<div class="f-card${x.found ? '' : ' unk'}" data-f ${i === sel ? 'data-first' : ''} data-id="b${i}" data-set="${J({ bSel: i })}" style="left:${6 + (i % 10) * (w + g)}q;top:${(t === 0 ? 27 : 22) + Math.floor(i / 10) * (hh + g)}q;width:${w}q;height:${hh}q;--rc:${x.found ? (x.r ? RCOL[x.r] : t === 1 ? '#b26bff' : 'rgba(233,196,106,.3)') : 'rgba(185,169,201,.18)'}">${x.pic ? ui.img(x.id, '', x.found ? '' : 'lock') : '<div class="f-nopic">No picture<br>yet</div>'}<div class="cn">${x.found ? esc(x.n) : '? ? ?'}</div></div>`).join(''); },
+    side(S) { const t = S.bTab || 0, L = DSUI.screens.bestiary.list(S), e = L[Math.min(Math.max(0, L.length - 1), S.bSel || 0)]; if (!e) return '';
+      return `<div class="cap" style="color:${e.found && e.r ? RCOL[e.r] : 'var(--fg2)'}">${e.found ? esc(e.sub) : 'Not found yet'}</div>
+        <div class="disp ${e.found ? 'gold' : ''}" style="font-size:4.6q;margin-top:.8q;${e.found ? '' : 'color:var(--fg3)'}">${e.found ? esc(e.n) : '? ? ?'}</div>
+        <div class="f-info" style="font-size:1.8q;margin-top:1q">${e.found ? esc(e.t) : (e.txt ? '' : 'You can see its shape. ') + 'Its name and page open when you ' + (t === 4 ? 'defeat it' : t === 1 ? 'make it' : 'find it') + '.'}</div>`; } },
+  keys: { LB(ui) { DSUI.screens.bestiary.turn(ui, CT.length - 1); }, RB(ui) { DSUI.screens.bestiary.turn(ui, 1); }, Y(ui) { ui.emit('sfx', { name: 'tab' }); ui.show('records'); } },
+  turn(ui, by) { const S = ui.state; S.bTab = ((S.bTab || 0) + by) % CT.length; S.bSel = 0; S.bEl = 0; ui.emit('sfx', { name: 'tab' }); ui.show('bestiary', { instant: true, replace: true, push: false }); } });
+
+/* The Deck Box: Tasks (feats), The hand, The roster, The world, Upgrades. The menu shelf is gone: Bestiary, Quests, Wardrobe and Records are free from the start.
+   Stakes and Oaths are on The world. A god's row stays hidden until that god is beaten. A board a feat earned still waits on one more shelf, Unlocks, while there is one to buy. */
+const DTABS = ['Tasks', 'The hand', 'The roster', 'The world', 'Upgrades'];
+const dkTabs = S => DTABS.concat((S.earned || []).some(e => !(S.bought || {})['board:' + e.d + ':' + e.k]) ? ['Unlocks'] : []);
+const DSAYS = ['A feat pays out the moment it is done. The ones closest to done are listed first.', 'Bought once. It works in every run after.', 'Bought once, in order. A bigger roster makes more Fusions possible.', 'Bought once. The maps can do it from your next run.', 'Five ranks each. A refund gives every gold piece back, always.', 'A feat earned it. Gold puts it to use.'];
+function taskRows(S) { const src = (DSUI.tasksNow && DSUI.tasksNow()) || S.tasks || questList().slice(0, 12).map((q, i) => ({ n: q.n, t: q.t, reward: q.reward, p: all(S) ? 1 : i === 0 ? 1 : (i * 23 % 40) / 100 }));
+  return src.map(q => ({ kind: 'task', id: 'task:' + q.n, n: q.n, t: q.t + (q.reward ? ' Reward: ' + q.reward : ''), p: q.p, has: q.p >= 1 })); }
+function dkRows(S, t) { if (t === 0) return taskRows(S); if (t === 3) return shelfRows(S, 0).filter(r => r.id === 'stakes' || r.id === 'oaths').concat(shelfRows(S, 3)); return shelfRows(S, t); }
+DSUI.define('deckbox', { name: 'Deck Box', group: 'Home', kind: 'menu', over: true, back: backOr('title'),
+  tab: S => Math.min(S.dkTab || 0, dkTabs(S).length - 1),
+  stage(S, ui) { const t = DSUI.screens.deckbox.tab(S);
+    return `<div class="f-blur"></div>${head('Everything in the game is bought with gold', 'Deck Box')}${purse(S)}${ftabs(ui, dkTabs(S).map((n, i) => { const k = i ? dkRows(S, i).filter(r => canBuy(S, r)).length : 0; return n + (k ? ' · ' + k : ''); }), t, 'left:6q;top:15.6q')}
+    <div data-part="rows"></div><div class="abs" data-part="side" style="left:112q;top:22q;width:60q"></div>
+    ${foot(ui, [ui.P('A', t === 0 ? 'Claim' : 'Buy')].concat(t === 4 ? [ui.P('Y', 'Refund all')] : [], [ui.P('B', 'Back')]), false)}`; },
+  parts: {
+    rows(S) { const t = DSUI.screens.deckbox.tab(S), L = dkRows(S, t), sel = Math.min(Math.max(0, L.length - 1), S.dkSel || 0), two = L.length > 10, per = two ? Math.ceil(L.length / 2) : L.length, cw = two ? 50 : 104, top = 24, rh = Math.min(6.6, (87 - top) / Math.max(1, per));
+      if (!L.length) return `<div class="abs f-info" style="left:6q;top:27q;width:96q;color:var(--fg2)">Nothing is waiting. When a feat earns you a board, it comes here to be bought.</div>`;
+      const price = r => r.kind === 'task' ? (r.has ? '<span>Done</span>' : `<span class="mut">${Math.round(r.p * 100)}%</span>`) : r.has ? `<span>${r.kind === 'up' ? 'Max' : r.kind === 'door' ? 'Open' : 'Yours'}</span>` : r.need != null ? `<span class="mut">after ${esc(r.kind === 'up' ? unl(r.need).n : needName(r.need).replace(/^(Summon|Spell) Zone /, 'Zone ').replace(/^Roster place /, 'place '))}</span>` : `<span class="${r.cost <= S.gold ? '' : 'mut'}">${GOLD} ${r.cost}</span>`;
+      return L.map((r, i) => { const c = two ? Math.floor(i / per) : 0, k = two ? i % per : i;
+        return `<div class="f-row${r.has ? ' done' : ''}${r.need != null ? ' need' : ''}" data-f ${i === sel ? 'data-first' : ''} data-id="k${t}-${i}" data-set="${J({ dkSel: i })}" data-act="buy:${i}" style="left:${6 + c * (cw + 2)}q;top:${top + k * rh}q;width:${cw}q;height:${rh - .4}q"><div class="l"><div class="disp">${esc(r.n)}</div>${two ? '' : `<div class="t">${esc(r.kind === 'board' ? r.who + ' · ' + RN[r.r] + ' board' : r.t)}</div>`}</div><div class="r num">${r.kind === 'up' ? `<span class="f-pips">${[1, 2, 3, 4, 5].map(n => `<b class="${n <= r.rank ? 'on' : ''}"></b>`).join('')}</span>` : ''}${price(r)}</div></div>`; }).join(''); },
+    side(S) { const t = DSUI.screens.deckbox.tab(S), L = dkRows(S, t), r = L[Math.min(Math.max(0, L.length - 1), S.dkSel || 0)], name = dkTabs(S)[t];
+      if (!r) return `<div class="cap">${name}</div><div class="f-info" style="margin-top:1.2q;color:var(--fg2)">Nothing is waiting.</div>`;
+      return `<div class="cap">${name}${r.kind === 'up' ? ' · rank ' + r.rank + ' of 5' : ''}</div><div class="disp gold" style="font-size:4.6q;margin-top:.8q">${esc(r.n)}</div><div class="f-info" style="font-size:1.8q;margin-top:1.2q">${esc(r.t)}</div>
+        ${r.kind === 'task' ? `<div class="f-prog"><b style="width:${Math.min(100, r.p * 100)}%"></b></div>` : ''}
+        ${r.kind !== 'task' && !r.has ? `<div class="f-info" style="font-size:1.8q;margin-top:2q">${r.need != null ? 'Comes after ' + esc(needName(r.need)) + '. ' : ''}${r.cost > S.gold ? 'Short by ' + GOLD + ' ' + (r.cost - S.gold) : 'Left after: ' + GOLD + ' ' + (S.gold - r.cost)}</div>` : ''}
+        <div class="f-info" style="font-size:1.6q;margin-top:2.4q;color:var(--fg2)">${DSAYS[t]}</div>`; } },
+  acts: { buy(ui, i, node) { const S = ui.state, t = DSUI.screens.deckbox.tab(S), r = dkRows(S, t)[i]; if (!r) return; const no = m => { ui.emit('sfx', { name: 'no' }); ui.shake(1); if (m) ui.toast({ color: '#ff8a4c', cap: 'Deck Box', title: m }); };
+      if (r.kind === 'task') return r.has ? ui.toast({ color: '#e9c46a', cap: 'Done', title: r.n, text: 'Its reward was paid when you finished it.' }) : no('Not done yet');
+      if (r.has) { if (r.id === 'stakes') { ui.emit('sfx', { name: 'tab' }); return ui.show('stakes'); } if (r.id === 'oaths') return ui.toast({ color: '#e9c46a', cap: 'Oaths', title: 'Swear them on the land screen' }); return no(); }
+      if (r.need != null) return no(/^beat-/.test(r.need) ? 'Beat the god first' : 'Buy ' + unl(r.need).n + ' first'); if (S.gold < r.cost) return no(GOLD + ' ' + (r.cost - S.gold) + ' short');
+      if (r.kind === 'door' || r.kind === 'unl') S.unl = Object.assign({}, S.unl, { [r.id]: true });
       else if (r.kind === 'up') { S.ranks = S.ranks || {}; S.ranks[r.id] = r.rank + 1; }
       else S.bought = Object.assign({}, S.bought, { [r.id]: true });
       Object.assign(S, DSUI.charges(S)); ui.set({ gold: S.gold - r.cost }); ui.emit('act', { screen: 'deckbox', name: 'bought', arg: r.kind + ':' + r.id }); ui.emit('sfx', { name: 'buy', arg: r.kind });
       ui.burstAt(node, { n: r.kind === 'up' ? 18 : 44, color: '#e9c46a', power: r.kind === 'up' ? .7 : 1.1 });
-      if (r.kind !== 'up') { ui.flash('#e9c46a', .2); ui.shake(r.kind === 'door' ? 2 : 1); const pic = r.art.img ? ui.img(r.art.img) : `<span class="dkm ${r.art.cls} on" style="width:100%;height:100%;font-size:6q">${r.art.mark}</span>`;
-        const n = ui.pop(`<div class="grow"><div class="card t-m foil unl">${pic}</div><div><div class="cap vi" style="letter-spacing:.3em">${r.kind === 'door' ? 'A door opens' : r.kind === 'board' ? 'Yours to ride' : 'Unlocked'}</div><div class="disp chroma" style="font-size:5.4q">${esc(r.n)}</div><div class="f2" style="font-size:2.1q">${r.kind === 'door' ? 'It is on the main menu for good.' : r.kind === 'board' ? 'Wear it in the Wardrobe.' : 'It works from your next run.'}</div></div></div>`, ui.beatMs() * 6);
+      if (r.kind !== 'up') { ui.flash('#e9c46a', .2); ui.shake(1); const pic = r.art.img ? ui.img(r.art.img) : `<span class="dkm ${r.art.cls} on" style="width:100%;height:100%;font-size:6q">${r.art.mark}</span>`;
+        const n = ui.pop(`<div class="grow"><div class="card t-m foil unl">${pic}</div><div><div class="cap vi" style="letter-spacing:.3em">${r.kind === 'board' ? 'Yours to ride' : 'Unlocked'}</div><div class="disp chroma" style="font-size:5.4q">${esc(r.n)}</div><div class="f2" style="font-size:2.1q">${r.kind === 'board' ? 'Wear it in the Wardrobe.' : 'It works from your next run.'}</div></div></div>`, ui.beatMs() * 6);
         ui.burstAt(n, { n: 70, colors: ['#e9c46a', '#ffffff', '#b26bff', '#5ef2ff'], power: 1.3 }); }
-      if (sh === 5) ui.show('deckbox', { instant: true, replace: true, push: false }); else ui.refresh(); } },
-  keys: { LB(ui) { DSUI.screens.deckbox.turn(ui, SHELF.length - 1); }, RB(ui) { DSUI.screens.deckbox.turn(ui, 1); },
-    X(ui) { const S = ui.state; if ((S.dkTab || 0) !== 4) return; let back = 0; D().deck.forEach((u, i) => { for (let k = 0; k < ((S.ranks || {})[i] || 0); k++) back += u.costs[k]; }); if (!back) return ui.emit('sfx', { name: 'no' }); S.ranks = {}; Object.assign(S, DSUI.charges(S)); ui.set({ gold: S.gold + back }); ui.emit('act', { screen: 'deckbox', name: 'refund', arg: back }); ui.refresh(); } },
-  turn(ui, by) { const S = ui.state; S.dkTab = ((S.dkTab || 0) + by) % SHELF.length; S.dkSel = 0; ui.emit('sfx', { name: 'tab' }); ui.show('deckbox', { instant: true, replace: true, push: false }); } });
+      if (r.kind === 'board') ui.show('deckbox', { instant: true, replace: true, push: false }); else ui.refresh(); } },
+  refund(ui) { const S = ui.state; if (DSUI.screens.deckbox.tab(S) !== 4) return; let back = 0; D().deck.forEach((u, i) => { for (let k = 0; k < ((S.ranks || {})[i] || 0); k++) back += u.costs[k]; }); if (!back) return ui.emit('sfx', { name: 'no' }); S.ranks = {}; Object.assign(S, DSUI.charges(S)); ui.set({ gold: S.gold + back }); ui.emit('act', { screen: 'deckbox', name: 'refund', arg: back }); ui.refresh(); },
+  keys: { LB(ui) { DSUI.screens.deckbox.turn(ui, dkTabs(ui.state).length - 1); }, RB(ui) { DSUI.screens.deckbox.turn(ui, 1); }, Y(ui) { DSUI.screens.deckbox.refund(ui); }, X(ui) { DSUI.screens.deckbox.refund(ui); } },
+  turn(ui, by) { const S = ui.state, n = dkTabs(S).length; S.dkTab = ((DSUI.screens.deckbox.tab(S)) + by) % n; S.dkSel = 0; ui.emit('sfx', { name: 'tab' }); ui.show('deckbox', { instant: true, replace: true, push: false }); } });
+
+DSUI.css += QS(`
+.f-tabs{position:absolute;display:flex;align-items:center;gap:.6q}
+.f-tab{padding:1q 1.6q;font:600 1.5q/1 var(--f-num);letter-spacing:.18em;text-transform:uppercase;color:var(--fg2);box-shadow:inset 0 -.22q 0 transparent;white-space:nowrap}
+.f-tab.on{color:var(--fg);box-shadow:inset 0 -.25q 0 var(--gold)}
+.f-row{position:absolute;display:flex;justify-content:space-between;align-items:center;gap:2q;padding:0 2q 0 3.4q;cursor:pointer;outline:none;border-bottom:.1q solid rgba(233,196,106,.1);transition:background .15s}
+.f-row .l{min-width:0}
+.f-row .disp{font:700 2.6q/1 var(--f-disp);color:var(--fg);text-shadow:0 .2q 1q rgba(0,0,0,.6)}
+.f-row .t{font:400 1.45q/1.2 var(--f-body);color:var(--fg2);margin-top:.5q;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.f-row .r{display:flex;align-items:center;gap:1.4q;font:600 2q/1 var(--f-num);white-space:nowrap;color:var(--gold);flex:none}
+.f-row .r .mut{color:var(--fg3)}
+.f-row.need .disp{color:var(--fg3)}
+.f-row.done .disp{color:var(--gold)}
+.f-row.foc{background:linear-gradient(90deg,rgba(233,196,106,.17),rgba(233,196,106,0))}
+.f-row.foc::before{content:"";position:absolute;left:.9q;top:50%;width:1.1q;height:1.1q;margin-top:-.55q;transform:rotate(45deg);border:.25q solid var(--gold)}
+.dsui.b .f-row.foc::before{box-shadow:0 0 1.2q .2q rgba(233,196,106,.55)}
+.f-pips{display:flex;gap:.4q}.f-pips b{width:1.8q;height:.8q;background:#2a1f3d}.f-pips b.on{background:var(--gold);box-shadow:0 0 .6q rgba(233,196,106,.6)}
+.f-prog{height:.8q;margin-top:2q;background:#2a1f3d;position:relative}.f-prog b{position:absolute;left:0;top:0;bottom:0;background:var(--gold)}
+.f-txt{position:absolute;display:flex;align-items:center;padding:0 1.4q;font:700 2q/1.1 var(--f-disp);cursor:pointer;outline:none;border-bottom:.1q solid rgba(233,196,106,.1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.f-txt.foc{background:linear-gradient(90deg,rgba(233,196,106,.17),rgba(233,196,106,0));box-shadow:inset .3q 0 0 var(--gold)}
+.f-nopic{position:absolute;left:8%;right:8%;top:12%;font:600 1.1q/1.4 var(--f-num);letter-spacing:.1em;text-align:center;text-transform:uppercase;color:var(--fg3)}
+.f-sl{display:inline-flex;align-items:center;gap:1.2q}.f-sl i{width:18q;height:.5q;background:#2a1f3d;position:relative;display:block}.f-sl i b{position:absolute;left:0;top:0;bottom:0;background:var(--gold)}
+.f-ctl{display:flex;align-items:center;gap:1.2q;margin-bottom:1.1q;font:400 1.9q/1.25 var(--f-body);color:var(--fg)}
+`);
+
 /* what the unlocks and the upgrade ranks give a run: its Redraws, Exiles and Chest Redraws. No Redraw or Exile before its unlock */
 DSUI.charges = S => { const rk = n => (S.ranks || {})[D().deck.findIndex(u => u.n === n)] || 0, a = rk('Redraws'), b = rk('Exiles'), c = rk('Chest Redraw');
   return { redraws: own.has(S, 'redraw') ? 2 + (a >= 2) + (a >= 4) : 0, exiles: own.has(S, 'exile') ? 1 + (b >= 3) + (b >= 5) : 0, chestRedraws: (c >= 1) + (c >= 4) }; };
@@ -404,13 +448,16 @@ const OPT = [
   ['Sound', [['vMaster', 'Master', 'slider', 'Everything.'], ['vMusic', 'Music', 'slider', 'The band.'], ['vFx', 'Effects', 'slider', 'Battle, riding, the world and rewards together.'], ['vMenu', 'Menus', 'slider', 'Clicks, cards and the mouth.']]],
   ['Visual', [['gfx', 'Graphics', ['Low', 'Medium', 'High'], 'How much the world draws.'], ['fps', 'Frame rate', ['30', '60', '120'], '120 where the screen allows it.'], ['fov', 'Field of view', 'slider', 'How wide the camera sees.'], ['shake', 'Screen shake', ['Off', 'Low', 'Full'], 'How hard big hits move the camera.'], ['dmg', 'Damage numbers', ['Off', 'On'], 'The numbers over enemies.'], ['marker', 'Player marker', ['Off', 'On'], 'A ring under your card in a crowd.'], ['reduce', 'Reduce motion', ['Off', 'On'], 'Calms pulses, flashes and screen changes.']]]
 ];
-DSUI.define('options', { name: 'Options', group: 'Home', kind: 'menu', sky: skyMenu,
-  stage(S, ui) { return `${head('', 'Options')}${tabsRow(ui, OPT.map(o => o[0]), S.oTab || 0, 'left:6q;top:15q')}
-    <div class="rq" style="left:6q;top:23q;width:104q;bottom:11q"></div><div class="abs" data-part="rows" style="left:8q;top:25q;width:100q"></div>
-    <div class="rq" style="left:112q;right:6q;top:19q;bottom:12q" data-in></div><div class="abs" style="left:116q;right:9q;top:23q" data-in><div class="cap" style="margin-bottom:1.6q">${ui.pad === 'touch' ? 'On the card · touch' : 'On the card'}</div>${ui.pad === 'touch' ? [['Left thumb', 'Steer, anywhere on the left. Sideways in the air spins.'], ['Right thumb', 'Drag the empty right side to look around.'], ['OLLIE', 'Hold to load the pop.'], ['FLIP', 'Flips the card.'], ['GRAB', 'Grab. Down and grab in the air is the Slam Drop.'], ['GRIND', 'Reads USE when something near answers it.'], ['BOOST', 'Spends the charge.'], ['SPECIAL', 'Shows only when it is ready.'], ['Tap a card', 'Peek at a summon or Spell in a run.']].map(([b, t]) => `<div style="margin-bottom:1.3q;font-size:2.2q"><span class="gold num" style="display:inline-block;min-width:13q;font-size:1.8q;letter-spacing:.08em">${b}</span>${t}</div>`).join('') : [['A', 'Ollie (hold to load the pop)'], ['X', 'Flip'], ['B', 'Grab'], ['Y', 'Action when something answers, or Grind'], ['LB', 'Spin left'], ['RB', 'Spin right'], ['LT', 'Revert and manual'], ['RT', 'Boost'], ['MENU', 'Pause'], ['VIEW', 'Map and build']].map(([b, t]) => `<div style="margin-bottom:1.3q;font-size:2.2q">${ui.g(b)}${t}</div>`).join('')}</div>
-    ${foot(ui, [ui.P('Y', 'Reset tab'), ui.P('B', 'Back')], true)}`; },
-  parts: { rows(S) { const rows = OPT[S.oTab || 0][1]; return rows.map(([k, n, kind], i) => { const v = S.opt[k];
-      return `<div class="row" data-f ${i === 0 ? 'data-first' : ''} data-id="o${k}" data-adj="${k}" data-set="${J({ oSel: i })}" data-act="step:${k}"><span>${n}</span>${kind === 'slider' ? `<span class="sl"><i><b style="width:${v}%"></b></i>${v}</span>` : `<span class="ch">${kind[v]}</span>`}</div>`; }).join(''); } },
+DSUI.define('options', { name: 'Options', group: 'Home', kind: 'menu', over: true,
+  stage(S, ui) { return `<div class="f-blur"></div>${head('Every row here changes the game', 'Options')}${ftabs(ui, OPT.map(o => o[0]), S.oTab || 0, 'left:6q;top:15.6q')}
+    <div data-part="rows"></div><div class="abs" data-part="side" style="left:112q;top:22q;width:60q"></div>
+    ${foot(ui, [ui.P('A', 'Change'), ui.P('Y', 'Reset tab'), ui.P('B', 'Back')], false)}`; },
+  parts: { rows(S) { const rows = OPT[S.oTab || 0][1], top = 24, rh = Math.min(6.6, 62 / rows.length);
+      return rows.map(([k, n, kind], i) => { const v = S.opt[k];
+        return `<div class="f-row" data-f ${i === 0 ? 'data-first' : ''} data-id="o${k}" data-adj="${k}" data-set="${J({ oSel: i })}" data-act="step:${k}" style="left:6q;top:${top + i * rh}q;width:100q;height:${rh - .4}q"><div class="l"><div class="disp">${n}</div></div><div class="r num">${kind === 'slider' ? `<span class="f-sl"><i><b style="width:${v}%"></b></i><span style="min-width:3.4q;text-align:right">${v}</span></span>` : `<span class="mut">‹</span><span>${kind[v]}</span><span class="mut">›</span>`}</div></div>`; }).join(''); },
+    side(S, ui) { const tab = OPT[S.oTab || 0], r = tab[1][S.oSel || 0] || tab[1][0];
+      return `<div class="cap">${tab[0]}</div><div class="disp gold" style="font-size:4.6q;margin-top:.8q">${r[1]}</div><div class="f-info" style="font-size:1.8q;margin-top:1.2q">${r[3]}</div>
+        <div class="cap" style="margin-top:3.4q;margin-bottom:1.4q">${ui.pad === 'touch' ? 'On the card · touch' : 'On the card'}</div>${ui.pad === 'touch' ? [['Left thumb', 'Steer, anywhere on the left. Sideways in the air spins.'], ['Right thumb', 'Drag the empty right side to look around.'], ['OLLIE', 'Hold to load the pop.'], ['FLIP', 'Flips the card.'], ['GRAB', 'Grab. Down and grab in the air is the Slam Drop.'], ['GRIND', 'Reads USE when something near answers it.'], ['BOOST', 'Spends the charge.'], ['SPECIAL', 'Shows only when it is ready.'], ['Tap a card', 'Peek at a summon or Spell in a run.']].map(([b, t]) => `<div class="f-ctl"><span class="gold num" style="display:inline-block;min-width:13q;font-size:1.6q;letter-spacing:.08em">${b}</span><span>${t}</span></div>`).join('') : [['A', 'Ollie (hold to load the pop)'], ['X', 'Flip'], ['B', 'Grab'], ['Y', 'Action when something answers, or Grind'], ['LB', 'Spin left'], ['RB', 'Spin right'], ['LT', 'Revert and manual'], ['RT', 'Boost'], ['MENU', 'Pause'], ['VIEW', 'Map and build']].map(([b, t]) => `<div class="f-ctl">${ui.g(b)}<span>${t}</span></div>`).join('')}`; } },
   adjust(ui, k, dir) { const S = ui.state, row = OPT[S.oTab || 0][1].find(r => r[0] === k); if (!row) return;
     if (row[2] === 'slider') S.opt[k] = Math.max(0, Math.min(100, S.opt[k] + dir * 5)); else S.opt[k] = (S.opt[k] + dir + row[2].length) % row[2].length;
     if (k === 'reduce') ui.reduce(S.opt[k] === 1); ui.emit('act', { screen: 'options', name: 'set', arg: k + '=' + S.opt[k] }); },
@@ -1055,5 +1102,5 @@ DSUI.touchBind = ui => { const root = ui.el.querySelector('[data-tc]'); if (!roo
 DSUI.touchUse = (ui, label) => { ui.state.tAct = label ? 'USE' : 'GRIND'; const t = ui.el.querySelector('.tb.action .tbl'); if (t) t.textContent = ui.state.tAct; const n = ui.el.querySelector('.tb.action'); if (n) n.classList.toggle('use', !!label); };
 
 /* the pages of the Home group lie over the blurred last-map world, like the Loadout (BUILD-SPEC: all pages share the same look) */
-['quests', 'bestiary', 'deckbox', 'options', 'looks', 'records', 'stakes'].forEach(id => { const sc = DSUI.screens[id]; if (!sc || sc.kind === 'world') return; const st = sc.stage; sc.over = true; if (st) sc.stage = function (S, ui) { return '<div class="f-blur"></div>' + st.call(sc, S, ui); }; });
+['quests', 'looks', 'records', 'stakes'].forEach(id => { const sc = DSUI.screens[id]; if (!sc || sc.kind === 'world') return; const st = sc.stage; sc.over = true; if (st) sc.stage = function (S, ui) { return '<div class="f-blur"></div>' + st.call(sc, S, ui); }; });
 })(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -36,7 +36,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'
 const clockText = s => { s = Math.floor(s || 0); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 const bar = (frac, label) => '<div class="bar2"><i style="width:' + Math.round(Math.max(0, Math.min(1, frac)) * 100) + '%"></i><span>' + (label || '') + '</span></div>';
 const initial = id => (DUELIST_INFO[id] ? DUELIST_INFO[id].name[0] : '?');
-const rewardText = r => !r ? '' : r.chips ? r.chips + ' gold' : r.card ? 'Unlocks card: ' + (MONSTERS[r.card] || SPELLS[r.card] || TRAPS[r.card] || ONE_SHOTS[r.card] || { name: r.card }).name : r.item ? 'Unlocks item: ' + (ITEMS[r.item] ? ITEMS[r.item].name : r.item) :
+export const rewardText = r => !r ? '' : r.chips ? r.chips + ' gold' : r.card ? 'Unlocks card: ' + (MONSTERS[r.card] || SPELLS[r.card] || TRAPS[r.card] || ONE_SHOTS[r.card] || { name: r.card }).name : r.item ? 'Unlocks item: ' + (ITEMS[r.item] ? ITEMS[r.item].name : r.item) :
   r.duelist ? 'Unlocks duelist: ' + DUELIST_INFO[r.duelist].name : r.outfit ? 'Unlocks an outfit' : r.regalia ? 'Unlocks Regalia' : '';
 const STAT_LABEL = { reach: 'Reach', burnDps: 'Burn', burnDur: 'Burn', markDur: 'Mark Depth', markBonus: 'Mark Depth', cardRate: 'Draw', move: 'Stride', dash: 'Dash', maxLp: 'Max LP', pickup: 'Magnet', xp: 'Insight', coinMult: 'Greed', luck: 'Fortune', armour: 'Guard', crit: 'Keen', dmgMult: 'Might', bossDmg: 'Hunter', monsterRate: 'Tempo', regen: 'Renewal', trapRecharge: 'Rewind', shopDiscount: 'Bargain', cardBurn: 'Affinity: Fire' };
 

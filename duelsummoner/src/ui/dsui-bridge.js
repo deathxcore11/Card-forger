@@ -7,8 +7,10 @@ import { artOf } from '../view/offer.js';
 import { runClock, bossKit, rideKit, setKitBanner } from '../view/hud.js';
 import { pauseRows } from '../view/parkObjText.js';
 import { MONSTERS, FUSIONS, SPELLS, TRAPS } from '../data/cards.js';
+import { rewardText } from '../view/menus.js';
+import { summonMeta } from '../core/summonUnlocks.js';
 import { OATHS, MAPS } from '../data/progress.js';
-import { mapOpen, diffUnlocked, oathOpen, DIFF_ORDER } from '../core/meta.js';
+import { mapOpen, diffUnlocked, oathOpen, DIFF_ORDER, closestQuests, questProgress } from '../core/meta.js';
 import { defaultFor } from './settings-schema.js';
 import { deviceClass } from './device.js';
 import { thumbInto, boardThumbInto, HAND_BODY } from '../view/thumbs.js';
@@ -73,12 +75,20 @@ export function mountKit(env) {
   own.diff = (s, i) => diffUnlocked(meta(), gameMapId(s.map), DIFFS[i] || 'easy');
   const known = own.known; own.known = (s, d) => duelistOpen(meta(), d.id) || known(s, d);
   own.suit = (s, d, i) => suitOwned(meta(), d, i); own.board = (s, d, k) => boardOwned(meta(), d, k);       // the Wardrobe: what the save owns (src/core/wardrobe.js)
+  // Collection: what the save has found. Summons by their name, items and Spells by their id, Fusions once made. No record is kept of which foes you have met, so the Foes tab lists every one.
+  { const was = own.summon; own.summon = (s, sm) => was(s, sm) || ((S.summoned || {})[sm.n] | 0) > 0; }
+  own.item = (s, i) => (meta().itemsFound || []).includes(DSUI.data.items[i].id.replace(/^it-/, ''));
+  own.spell = (s, i) => (meta().unlockedCards || []).includes(DSUI.data.spells[i].id.replace(/^cd-/, ''));
+  own.foe = () => true;
+  own.made = (s, f) => { const m = summonMeta(meta()), seen = new Set((m.fusionsSeen || []).concat(Object.keys(m.sumBest || {}).filter(id => m.sumBest[id] > 0))); return [...seen].some(id => FUSIONS[id] && FUSIONS[id].name === f.n); };
+  // Deck Box, Tasks shelf: the feats closest to done, from the save. A feat pays out the moment it is done (src/core/meta.js evaluateQuests).
+  DSUI.tasksNow = () => closestQuests(meta(), 12).map(({ q }) => ({ n: q.name, t: q.text, reward: rewardText(q.reward), p: questProgress(meta(), q) / q.goal }));
   const dOf = id => DSUI.data.duelists.find(x => x.id === id);
   const wardrobeState = () => { const m = meta(), suit = {}, board = {}, bought = {}; for (const d of DSUI.data.duelists) { const w = worn(m, d.id); suit[d.id] = w.suit; board[d.id] = w.board; for (let k = 1; k < d.boards.length; k++) if (boardOwned(m, d, k)) bought['board:' + d.id + ':' + k] = true; }
     return { suit, board, bought, earned: earnedBoards(m, DSUI.data.duelists) }; };
 
   function fromSave() {
-    const k = kitStateFromSave(save); Object.assign(S, { gold: k.gold, unl: k.unl, ranks: k.ranks, earned: [], bought: {}, fresh: S.fresh || {}, runGold: 0 }); Object.assign(S, DSUI.charges(S));
+    const k = kitStateFromSave(save); Object.assign(S, { gold: k.gold, unl: Object.assign({}, k.unl, { bestiary: true, quests: true, wardrobe: true, records: true }), ranks: k.ranks, earned: [], bought: {}, fresh: S.fresh || {}, runGold: 0 });       // Bestiary, Quests, Wardrobe and Records are free from the start (BUILD-SPEC item 9) Object.assign(S, DSUI.charges(S));
     S.opt = optFromSettings(save.settings, optDefault);
     const L = env.last && env.last(), d = L ? { duelist: L.duelist, map: L.map, difficulty: L.diff } : env.sel(); S.duelist = S.dSelId = duelistOpen(meta(), d.duelist) ? d.duelist : COURT_STARTERS[0]; S.map = kitMapId(d.map); S.diff = Math.max(0, DIFFS.indexOf(d.difficulty)); if (!own.diff(S, S.diff)) S.diff = 0;
     S.oaths = []; Object.assign(S, wardrobeState());
@@ -263,7 +273,7 @@ export function mountKit(env) {
   ui.on('sfx', e => { if (env.sfx && !quiet) env.sfx(e.name, e.arg, e.step); });
   const title = DSUI.screens.title, kitDoor = title.acts.door;
   title.acts.door = (u, id) => {
-    if (doors[id] && (own.has(S, id) || id === 'bestiary' || id === 'quests')) { sync(); setOn(false); doors[id](); return; }
+    if (doors[id] && own.has(S, id)) { sync(); setOn(false); doors[id](); return; }
     if (id === 'wardrobe' || id === 'records') fromSave();       // the pages read the save as it is now
     kitDoor(u, id);
   };
