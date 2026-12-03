@@ -5,7 +5,8 @@ import { Game } from '../src/sim/game.js';
 import { spawnEnemy } from '../src/sim/enemies.js';
 import { FUSION } from '../src/data/fusion.js';
 import { ELEMENTS } from '../src/data/elements.js';
-import { makeBuild, fusionState, fusionTick, cast, applyStatus } from '../src/sim/fusion.js';
+import { makeBuild, fusionState, fusionTick, cast, applyStatus, buildFor, fusionAttack } from '../src/sim/fusion.js';
+import { anyFusion, doFusion } from '../src/sim/field.js';
 
 const basic = id => makeBuild(id, 0, null);
 const mk = seed => { const g = new Game(seed || 5, { mode: 'run', duelist: 'kael', offers: false, difficulty: 'easy' }); g.spawnAcc = -1e9; g.god = true; for (let i = 0; i < g.en.max; i++) g.en.alive[i] = 0; return g; };
@@ -75,4 +76,15 @@ test('FUS-17: a reaction cloud a wind build makes drifts with the gust and keeps
   applyStatus(g, a, 'poison', B, 1); applyStatus(g, a, 'wind', B, 1); const cl = S.zones.find(z => z.cloud); assert.ok(cl, 'Miasma left a cloud'); assert.deepEqual(cl.cloud.slice().sort(), ['poison', 'wind']);
   assert.ok(cl.vx > 0, 'it drifts at once'); run(g, 2); assert.ok(cl.x > g.p.x + 8, 'it drifted along the gust: ' + (cl.x - g.p.x));
   g.en.x[b] = cl.x; g.en.z[b] = cl.z; g.grid.rebuild(g.en.max, g.en.x, g.en.z, g.en.alive); run(g, 0.5); assert.ok(stat(g, b) & BIT('poison'), 'a bystander in the cloud is poisoned');
+});
+
+// ---- FUS-20: an element boon line's capstone gives that element's keystone to every Fusion carrying the element ----
+test('FUS-20: the Earth capstone gives Aftershock to a Fusion that carries Earth (not an Epic, not its Line); three takes are not enough', () => {
+  const g = mk(), id = anyFusion('ember-wyvern', 'pebble-golemling'); g.field.monsters = [{ id: 'ember-wyvern', level: 10, x: 0, y: 0, z: 0 }, { id: 'pebble-golemling', level: 10, x: 0, y: 0, z: 0 }];
+  assert.ok(doFusion(g, id)); g.fxMut[id] = null; const B0 = buildFor(g, id); assert.ok(B0.els.includes('earth')); assert.equal(B0.key, null, 'a rank 1 Fusion has no keystone of its own');
+  crowd(g, 6, g.p.x + 6, g.p.z + 2); const m = g.field.monsters.find(Boolean); Object.assign(m, { x: g.p.x, y: g.p.y + 2, z: g.p.z });
+  const again = () => { fusionState(g).q.length = 0; assert.ok(fusionAttack(g, m)); return fusionState(g).q.filter(v => v.kind === 'again').length; };
+  g.blessings = ['earth', 'earth', 'earth']; assert.equal(buildFor(g, id), B0, 'three takes: no keystone'); assert.equal(again(), 0);
+  g.blessings = ['earth', 'earth', 'earth', 'earth']; const B = buildFor(g, id); assert.deepEqual(B.keyx, ['earth']); assert.equal(again(), 1, 'Aftershock repeats the attack'); assert.equal(buildFor(g, id), B, 'cached');
+  g.blessings = ['wind', 'wind', 'wind', 'wind']; assert.equal(buildFor(g, id), B0, 'a Wind capstone does nothing for a Fusion without Wind');
 });

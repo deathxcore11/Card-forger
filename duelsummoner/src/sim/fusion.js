@@ -18,6 +18,7 @@ import { heightAt, moveXZ } from './terrain.js';
 import { takeBuf, freeBuf } from './scratch.js';
 import { sin, cos, atan2 } from './dmath.js';
 import { purse } from './econ.js';
+import { LINE_RANKS } from '../data/boonlines.js';
 
 const ELS = ['fire', 'lightning', 'ice', 'poison', 'wind', 'earth', 'light', 'dark'], EI = Object.fromEntries(ELS.map((e, i) => [e, i]));
 const COL = { fire: 0xf08040, ice: 0x8fd8f0, lightning: 0xffe060, poison: 0x8ad048, wind: 0xbfeee0, earth: 0xc09050, light: 0xfff0b0, dark: 0x8a5ac0 };
@@ -74,9 +75,15 @@ const BUILDS = {}, NEEDLE = {};
 // Graftwright's Needle: the same Fusion with one more layer than its rank allows (its parents keep their own chains)
 export function needleOf(id) { if (NEEDLE[id]) return NEEDLE[id]; const D = FUSIONS[id]; return NEEDLE[id] = D && D.from ? makeBuild(id, D.rank || 1, D.from.map(buildOf), 1) : buildOf(id); }
 const MUTS = {};
+// FUS-20: an Epic's keystone is its Line's element (B.key); a build also holds the keystone of every element whose boon line the run took to its capstone, if the build carries that element (B.keyx)
+const keyOf = (B, el) => B.key === el || (!!B.keyx && B.keyx.includes(el));
+const KEYX = new WeakMap();
 export function buildFor(g, id) {
-  const B = g.v2 && g.v2['graftwrights-needle'] ? needleOf(id) : buildOf(id), m = g.fxMut && g.fxMut[id]; if (!m) return B;
-  const k = (B === NEEDLE[id] ? 'n|' : '|') + id + '|' + m.k + '|' + (m.el || '') + '|' + (m.rider || ''); return MUTS[k] || (MUTS[k] = mutated(B, m));
+  const B0 = g.v2 && g.v2['graftwrights-needle'] ? needleOf(id) : buildOf(id), m = g.fxMut && g.fxMut[id]; let B = B0;
+  if (m) { const k = (B0 === NEEDLE[id] ? 'n|' : '|') + id + '|' + m.k + '|' + (m.el || '') + '|' + (m.rider || ''); B = MUTS[k] || (MUTS[k] = mutated(B0, m)); }
+  const held = {}; for (const b of g.blessings || []) held[b] = (held[b] | 0) + 1;
+  const got = B.els.filter(el => B.key !== el && (held[el] | 0) > LINE_RANKS); if (!got.length) return B;
+  let T = KEYX.get(B); if (!T) KEYX.set(B, T = {}); const k = got.join(); return T[k] || (T[k] = Object.assign({}, B, { keyx: got }));
 }
 export function buildOf(id) {
   if (BUILDS[id]) return BUILDS[id];
@@ -112,8 +119,8 @@ const lvlOf = m => m ? monsterMul(m.id, m.lvShare || m.level || 1) / monsterMul(
 function layerDamage(g, B, k, i, ctx, sc) {
   const S = fusionState(g), L = B.chain[k]; let n = L.q.dmg * B.mult * (F.layerScale[k] === undefined ? F.layerScale[F.layerScale.length - 1] : F.layerScale[k]) * ctx.lvl * (ctx.sc || 1) * (sc || 1) * (L.extra ? 0.3 : 1) * riderMul(g, B);
   if (B.riders.includes('elite') && g.en.ace[i]) { n *= F.rider.elite; g.emit('fxrider', g.en.x[i], g.en.z[i], i, 'elite'); }       // hunts elites: 1.5x on an Ace
-  if (S.el[i] & bit('dark')) n *= B.key === 'dark' ? 1.45 : 1.2;
-  if ((S.el[i] & bit('light')) && g.rc() < (B.key === 'light' ? 0.5 : 0.25)) n *= 2;
+  if (S.el[i] & bit('dark')) n *= keyOf(B, 'dark') ? 1.45 : 1.2;
+  if ((S.el[i] & bit('light')) && g.rc() < (keyOf(B, 'light') ? 0.5 : 0.25)) n *= 2;
   return n;
 }
 // the riders that scale every hit of the build (lab hit): blood (1.4x), low LP (up to 2x as health falls), coins held (1% a coin)
@@ -124,7 +131,7 @@ function riderMul(g, B) { const R = B.riders; if (!R || !R.length) return 1; let
 function onDeath(g, S, B, i, x, z) {
   const R = B.riders || [], burning = S.el[i] & bit('fire'), cursed = S.el[i] & bit('dark');
   const put = (j, el) => { S.el[j] |= bit(el); S.elT[j * 8 + EI[el]] = F.statusT; track(S, j); };
-  if (burning) { if (B.key === 'fire') { each(g, x, z, F.wildfire.r, i, j => put(j, 'fire')); addFx(g, { type: 'ring', owner: 0, el: 'fire', x, y: heightAt(x, z) + 0.3, z, r: F.wildfire.r, dur: 0.3, color: COL.fire }); } else if (B.els[0] === 'fire') { const j = nearestTo(g, x, z, F.wildfire.r, i); if (j >= 0) put(j, 'fire'); } }
+  if (burning) { if (keyOf(B, 'fire')) { each(g, x, z, F.wildfire.r, i, j => put(j, 'fire')); addFx(g, { type: 'ring', owner: 0, el: 'fire', x, y: heightAt(x, z) + 0.3, z, r: F.wildfire.r, dur: 0.3, color: COL.fire }); } else if (B.els[0] === 'fire') { const j = nearestTo(g, x, z, F.wildfire.r, i); if (j >= 0) put(j, 'fire'); } }
   if (cursed && R.includes('jump')) { const j = nearestTo(g, x, z, F.rider.jump.r, i); if (j >= 0) { put(j, 'dark'); g.emit('fxrider', x, z, j, 'jump'); } }
   if (R.includes('heal') && g.p && g.p.maxHp) { const h0 = g.p.hp; g.p.hp = Math.min(g.p.maxHp, g.p.hp + g.p.maxHp * F.rider.heal); if (g.p.hp > h0) g.emit('fxrider', x, z, 0, 'heal'); }
   if (R.includes('coin') && g.rc() < F.rider.coin) { purse(g, 1); g.emit('fxrider', x, z, 0, 'coin'); }
@@ -184,7 +191,7 @@ function hit(g, B, k, i, ctx, sc) {
 // The carrier's own links (end, trail, nova) are fired by cast() itself.
 function link(g, B, k, i, x, z, ctx, dead) {
   const N = B.chain[k + 1]; if (!N) return;
-  const lk = N.link || 'hit', per = ctx.per || (ctx.per = []), n = per[k] | 0, lim = (F.fireFrom[k + 1] === undefined ? 1 : F.fireFrom[k + 1]) + (B.key === 'lightning' ? 1 : 0), face = atan2(x - g.p.x, z - g.p.z);
+  const lk = N.link || 'hit', per = ctx.per || (ctx.per = []), n = per[k] | 0, lim = (F.fireFrom[k + 1] === undefined ? 1 : F.fireFrom[k + 1]) + (keyOf(B, 'lightning') ? 1 : 0), face = atan2(x - g.p.x, z - g.p.z);
   if (lk === 'hit' && n < lim) { per[k] = n + 1; later(g, B, k + 1, x, z, i, ctx, F.layerDelay, 1, face, false); }
   else if (lk === 'echo' && n < 1) { per[k] = 1; later(g, B, k + 1, x, z, i, ctx, F.layerDelay, LINK.echo.scale, face, false); later(g, B, k + 1, x, z, i, ctx, F.layerDelay + LINK.echo.again, LINK.echo.scale, face, false); }
   else if (lk === 'kill' && dead && n < lim + LINK.kill.extra) { per[k] = n + 1; later(g, B, k + 1, x, z, i, ctx, LINK.kill.delay, LINK.kill.scale, face, false); }
@@ -203,8 +210,8 @@ function status(g, i, el, B, depth, lvl, knot) {
   const S = fusionState(g), e = g.en, b = bit(el), had = S.el[i] & ~b; track(S, i);
   S.el[i] |= b; S.elT[i * 8 + EI[el]] = el === 'poison' ? F.poisonT : F.statusT;
   const V = g.v2;
-  if (el === 'ice') { S.chill[i]++; if (S.chill[i] >= (B.key === 'ice' ? 2 : 3) + (V && V['frost-mirror'] ? 1 : 0)) { e.root[i] = Math.max(e.root[i], 2); S.chill[i] = 0; } }
-  else if (el === 'poison') S.venom[i] = Math.min(V && V['overgrowth-seed'] ? 255 : B.key === 'poison' ? F.venomCapKey : F.venomCap, S.venom[i] + 1);       // Overgrowth Seed: no ceiling
+  if (el === 'ice') { S.chill[i]++; if (S.chill[i] >= (keyOf(B, 'ice') ? 2 : 3) + (V && V['frost-mirror'] ? 1 : 0)) { e.root[i] = Math.max(e.root[i], 2); S.chill[i] = 0; } }
+  else if (el === 'poison') S.venom[i] = Math.min(V && V['overgrowth-seed'] ? 255 : keyOf(B, 'poison') ? F.venomCapKey : F.venomCap, S.venom[i] + 1);       // Overgrowth Seed: no ceiling
   else if (el === 'earth') e.root[i] = Math.max(e.root[i], 0.5);
   else if (el === 'wind') { if (V && V['tailwind-feather'] && knot) { const dx = knot[0] - e.x[i], dz = knot[1] - e.z[i]; if (dx * dx + dz * dz > 0.5) knock(g, i, dx, dz, 6); } else knock(g, i, e.x[i] - g.p.x, e.z[i] - g.p.z, 5); }       // Tailwind Feather: wind draws into a knot
   if (el === 'wind' && S.zones.length) gust(g, S, e.x[i], e.z[i], e.x[i] - g.p.x, e.z[i] - g.p.z);
@@ -301,8 +308,8 @@ function attackAs(g, m) {
   if (Fm.includes('Storm')) { const list = []; each(g, x, z, 30, -1, j => list.push(j)); for (let s = 0; s < FORM.Storm.n && list.length; s++) { const j = list[Math.floor(g.rc() * list.length) % list.length], e = g.en; cast(g, B, 0, e.x[j] + (g.rc() - 0.5) * 3, e.y[j] + 6, e.z[j] + (g.rc() - 0.5) * 3, -1, lvl, null, g.rc() * 6.2832, dir, FORM.Storm.scale); } }       // it also falls from the sky on three enemies
   // after the attack (lab tick): Twin-Core fires it again at 60%, the Earth keystone repeats it at 40%, the Wind keystone drags the crowd in
   if (B.twin) fusionState(g).q.push({ t: g.t + F.twin.delay, kind: 'again', B, m, lvl, sc: F.twin.scale });
-  if (B.key === 'earth') fusionState(g).q.push({ t: g.t + F.aftershock.delay, kind: 'again', B, m, lvl, sc: F.aftershock.scale });
-  if (B.key === 'wind') each(g, x, z, F.eye.r, -1, (j, dx, dz) => { const d = Math.sqrt(dx * dx + dz * dz); if (d > F.eye.min) knock(g, j, -dx, -dz, d * F.eye.share * F.knockDecay); });
+  if (keyOf(B, 'earth')) fusionState(g).q.push({ t: g.t + F.aftershock.delay, kind: 'again', B, m, lvl, sc: F.aftershock.scale });
+  if (keyOf(B, 'wind')) each(g, x, z, F.eye.r, -1, (j, dx, dz) => { const d = Math.sqrt(dx * dx + dz * dz); if (d > F.eye.min) knock(g, j, -dx, -dz, d * F.eye.share * F.knockDecay); });
   if (Fm.includes('Orbit') && B.chain.length > 1) for (let s = 0; s < FORM.Orbit.n; s++) { const a = g.t * 1.8 + s * 2.0944, px = m.x + sin(a) * FORM.Orbit.r, pz = m.z + cos(a) * FORM.Orbit.r; if (nearestTo(g, px, pz, 14, -1) >= 0) cast(g, B, 1, px, m.y, pz, -1, lvl, null, a, false, FORM.Orbit.scale); }       // three satellites fire the later layers
   return true;
 }
