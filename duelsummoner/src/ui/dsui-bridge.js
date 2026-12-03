@@ -57,7 +57,11 @@ export function mountKit(env) {
   };
   const clock = () => { const A = env.audio(), mc = env.musicClock(); if (!mc || !A.ctx) return null; return { bpm: mc.bpm, beats: (mc.bar || 0) * 4 + (A.ctx.currentTime - mc.startTime) * mc.bpm / 60 }; };
 
-  ui = DSUI.mount(host, { shadow: true, game: true, art, clock, state: {} });
+  // the world behind the front screens: each names its view (start, menu, duelist, vista) and the duelist it shows; the game's camera and rider follow (src/main.js menuCamera)
+  const VIEW = { start: 'start', title: 'menu', duelist: 'duelist', map: 'vista', loadout: 'vista' };
+  const pushView = () => { if (!ui || !env.view || !ui.cur || ui.role !== 'primary') return; const S = ui.state, d = DSUI.data.duelists.find(x => x.id === (ui.cur === 'duelist' ? S.dSelId || S.duelist : S.duelist));
+    env.view({ name: VIEW[ui.cur] || 'menu', duelist: d ? d.id : null, hide: ui.cur === 'duelist' && !!d && !own.duelist(S, d) }); };
+  ui = DSUI.mount(host, { shadow: true, game: true, art, clock, state: {}, hero: () => pushView() });
   if (inApp()) ui.setPad('touch');       // in the app the touch layer is up from the first frame (the app names a pad kind at boot even with no controller); a real pad press puts it away, the next touch brings it back
   DSUI.setSave(ui, 'new');
   const S = ui.state;
@@ -76,7 +80,7 @@ export function mountKit(env) {
   function fromSave() {
     const k = kitStateFromSave(save); Object.assign(S, { gold: k.gold, unl: k.unl, ranks: k.ranks, earned: [], bought: {}, fresh: S.fresh || {}, runGold: 0 }); Object.assign(S, DSUI.charges(S));
     S.opt = optFromSettings(save.settings, optDefault);
-    const d = env.sel(); S.duelist = S.dSelId = duelistOpen(meta(), d.duelist) ? d.duelist : COURT_STARTERS[0]; S.map = kitMapId(d.map); S.diff = Math.max(0, DIFFS.indexOf(d.difficulty)); if (!own.diff(S, S.diff)) S.diff = 0;
+    const L = env.last && env.last(), d = L ? { duelist: L.duelist, map: L.map, difficulty: L.diff } : env.sel(); S.duelist = S.dSelId = duelistOpen(meta(), d.duelist) ? d.duelist : COURT_STARTERS[0]; S.map = kitMapId(d.map); S.diff = Math.max(0, DIFFS.indexOf(d.difficulty)); if (!own.diff(S, S.diff)) S.diff = 0;
     S.oaths = []; Object.assign(S, wardrobeState());
     Object.assign(S, loreFromSave(meta(), id => { const m = MONSTERS[id] || FUSIONS[id], r = rosterOf(id); return [m && m.name, r && r.name]; }));       // Bestiary lore: line 1 on meeting, 2 after ten summons, 3 at level 10
   }
@@ -225,7 +229,7 @@ export function mountKit(env) {
   // The one rule of the run: while the kit is not in front (on is false: the game is in play under its HUD) the kit draws its HUD and no other screen.
   // Every door of the bridge sets on before it shows a screen, so only a stray ask is refused here: a controller button read by the kit on the HUD, a menu page still on its way in when the run began.
   { const show0 = ui.show; ui.show = (id, o) => (!on && id !== 'hud' ? ui : show0(id, o)); }
-  const showTitle = () => { fromSave(); env.leaveLegacy(); setOn(true); ui.show('title', { instant: !ui.cur, push: false }); return true; };
+  const showTitle = () => { fromSave(); env.leaveLegacy(); setOn(true); ui.show('start', { instant: !ui.cur, push: false }); return true; };
   const startRun = () => {       // the kit's Ride: begin the run the player picked
     const duelist = duelistOpen(meta(), S.duelist) ? S.duelist : COURT_STARTERS[0], map = gameMapId(S.map), difficulty = DIFFS[S.diff] || 'easy';
     const oaths = (S.oaths || []).map(i => (typeof i === 'number' ? OATHS[i] : OATHS.find(o => o.id === i))).filter(o => o && oathOpen(meta(), o.id)).map(o => o.id);
@@ -275,13 +279,14 @@ export function mountKit(env) {
     if (e.screen === 'results' && e.name === 'go' && e.arg === 'title') env.toMenu();
   });
   ui.on('nav', e => { if (e.from === 'deckbox' || e.from === 'options') sync(); });
+  ui.on('nav', e => { pushView(); if (e.from === 'duelist' && e.to === 'map' && duelistOpen(meta(), S.duelist)) { save.last = Object.assign({}, save.last, { duelist: S.duelist }); env.persist(); } });       // the last duelist picked is the one the start screen shows next time
   // B on the pause screen resumes (the kit's own back); the title's back asks to leave, which a web page cannot do
   const api = {
     ui, get on() { return on; },
     showTitle,
     mode(m, g) {
       if (m !== 'play' && m !== 'offer') setHud(false);
-      if (m === 'start') { if (!on) showTitle(); else if (!ui.cur) ui.show('title', { instant: true }); }
+      if (m === 'start') { if (!on) showTitle(); else if (!ui.cur) ui.show('start', { instant: true }); }
       else if (m === 'pause') { fromRun(g); setOn(true); ui.show('pause', { push: false, instant: true }); }
       else if (m === 'dead') { fromRun(g); setOn(true); }
       else if (m === 'play') { setOn(false); run.show(g); }

@@ -178,29 +178,104 @@ function buildBlock(S, ui) { const z = zones(S);
   cb('Items ' + S.items.length + ' of 6', `<div style="display:flex;gap:1q;flex-wrap:wrap">${S.items.map(id => ui.img(id, 'width:6.4q;height:6.4q;background:#1b1229')).join('')}</div>`); }
 
 /* ====================================================================== HOME */
-DSUI.define('title', { name: 'Title and main menu', group: 'Home', kind: 'menu', sky: skyMenu, bpm: 84,
+/* ====================================================================== THE FRONT SCREENS (BUILD-SPEC front-screens-1202)
+   Start screen, main menu, duelist select, land select and loadout lie over the live world: the last map at its last time of day, with the last duelist standing in it
+   (src/main.js menuCamera; the bridge passes each screen's view). No painted sky, no halo. Their pieces are f- classes written in q units below. */
+const QS = s => s.replace(/(-?\d*\.?\d+)q\b/g, 'calc(var(--q)*$1)');
+DSUI.css = (DSUI.css || '') + QS(`
+.dsui.over.k-menu .veil{display:none}
+.dsui .f-press.foc,.dsui .f-mi.foc,.dsui .f-tile.foc,.dsui .f-land.foc,.dsui .f-diff.foc,.dsui .f-card.foc,.dsui .f-etab.foc{outline:none}
+.f-scrim{position:absolute;inset:0;pointer-events:none}
+.f-blur{position:absolute;inset:0;pointer-events:none;backdrop-filter:blur(1.1q) saturate(.8);background:rgba(11,7,20,.62)}
+.f-logo{font:700 12.5q/.84 var(--f-disp);color:var(--gold);text-shadow:-.35q 0 0 rgba(94,242,255,.55),.35q 0 0 rgba(255,95,174,.55),0 .5q 2.4q rgba(0,0,0,.45)}
+.f-rule{height:.18q;background:linear-gradient(90deg,var(--gold),rgba(233,196,106,0))}
+.f-press{left:0;right:0;bottom:12q;text-align:center;font:600 2.2q/1 var(--f-num);letter-spacing:.5em;text-transform:uppercase;color:var(--fg);text-shadow:0 .2q 1q rgba(0,0,0,.7);opacity:.55;transition:opacity .12s;cursor:pointer;outline:none}
+.f-press b{color:#7be08a;font-weight:600}
+.dsui.b .f-press,.f-press.foc{opacity:1}
+.f-menu{position:absolute;left:6q;top:44q;display:flex;flex-direction:column;gap:1.1q;width:52q}
+.f-mi{position:relative;padding:.9q 0 .9q 4.2q;cursor:pointer;outline:none;color:rgba(243,234,216,.72);font:700 4.6q/1 var(--f-disp);text-shadow:0 .25q 1.2q rgba(0,0,0,.55);transition:color .18s,transform .25s cubic-bezier(.2,.8,.2,1)}
+.f-mi small{display:block;height:0;overflow:hidden;opacity:0;font:600 1.45q/1.3 var(--f-num);letter-spacing:.24em;text-transform:uppercase;color:var(--fg2);transition:opacity .2s,height .25s}
+.f-mi::before{content:"";position:absolute;left:.6q;top:2.1q;width:1.5q;height:1.5q;transform:rotate(45deg) scale(0);border:.3q solid var(--gold);transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+.f-mi::after{content:"";position:absolute;left:4.2q;bottom:0;height:.18q;width:0;background:linear-gradient(90deg,var(--gold),rgba(233,196,106,0));transition:width .35s cubic-bezier(.2,.8,.2,1)}
+.f-mi.foc{color:var(--gold);transform:translateX(.8q)}
+.f-mi.foc small{height:2.2q;opacity:1;margin-top:.6q}
+.f-mi.foc::before{transform:rotate(45deg) scale(1);transition:box-shadow .12s}
+.dsui.b .f-mi.foc::before{box-shadow:0 0 1.4q .2q rgba(233,196,106,.55)}
+.f-mi.foc::after{width:38q}
+.f-colh{position:absolute;font:600 1.15q/1 var(--f-num);letter-spacing:.16em;text-transform:uppercase;color:var(--fg2);text-align:center;white-space:nowrap;text-shadow:0 .15q .6q rgba(0,0,0,.8)}
+.f-tile{position:absolute;cursor:pointer;outline:none;background:linear-gradient(180deg,rgba(20,12,36,.35),rgba(14,8,26,.78));box-shadow:inset 0 0 0 .12q rgba(233,196,106,.16);transition:transform .2s cubic-bezier(.2,.8,.2,1),box-shadow .2s}
+.f-tile img{position:absolute;left:8%;top:6%;width:84%;height:90%;object-fit:contain;object-position:center bottom}
+.f-tile img.lock{filter:brightness(0) drop-shadow(0 0 .25q rgba(155,107,255,.55));opacity:.85}
+.f-tile.beaten img{filter:saturate(.35) brightness(.7)}
+.f-tile.foc{transform:translateY(-.5q);box-shadow:inset 0 0 0 .2q var(--gold),0 .8q 2.4q rgba(0,0,0,.45)}
+.f-tile .tag{position:absolute;left:0;right:0;bottom:0;font:600 1.05q/1.9q var(--f-num);letter-spacing:.14em;text-transform:uppercase;text-align:center;color:var(--gold);background:linear-gradient(0deg,rgba(11,7,20,.9),rgba(11,7,20,0))}
+.f-name{font:700 7.2q/.9 var(--f-disp);color:var(--gold);text-shadow:0 .3q 1.6q rgba(0,0,0,.5)}
+.f-sub{font:700 3.2q/1 var(--f-disp);color:var(--fg);opacity:.9}
+.f-info{font:400 2.05q/1.45 var(--f-body);color:var(--fg);text-shadow:0 .15q .8q rgba(0,0,0,.7)}
+.f-chip{display:inline-flex;align-items:center;gap:.7q;font:600 1.4q/1 var(--f-num);letter-spacing:.2em;text-transform:uppercase}
+.f-dia{width:1.1q;height:1.1q;transform:rotate(45deg);display:inline-block}
+.f-silhouette{position:absolute;pointer-events:none}
+.f-silhouette img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center bottom;filter:brightness(0) drop-shadow(0 0 1.2q rgba(155,107,255,.7))}
+.f-land{position:absolute;cursor:pointer;outline:none;overflow:hidden;background:rgba(14,8,26,.62);box-shadow:inset 0 0 0 .12q rgba(233,196,106,.18);transition:transform .2s cubic-bezier(.2,.8,.2,1),box-shadow .2s}
+.f-land .face{position:absolute;inset:0}
+.f-land .lt{position:absolute;left:1.2q;right:1q;bottom:1.2q}
+.f-land .lt .cap{font-size:1.05q;letter-spacing:.14em;color:var(--fg2);white-space:nowrap}
+.f-land .lt .disp{font-size:2.3q;margin-top:.5q;color:var(--fg);line-height:1}
+.f-land.sealed .disp{color:var(--fg3)}
+.f-land .seal{position:absolute;left:50%;top:36%;width:7q;height:7q;transform:translate(-50%,-50%) rotate(45deg);border:.25q solid rgba(233,196,106,.35);border-radius:0;animation:none;opacity:1}
+.f-land .soon{font:500 1.3q/1.35 var(--f-body);color:var(--fg3);margin-top:.6q}
+.f-land.foc{transform:translateY(-.8q);box-shadow:inset 0 0 0 .22q var(--gold),0 1q 3q rgba(0,0,0,.5)}
+.f-diff{position:absolute;cursor:pointer;outline:none;padding:2q 2.4q;background:linear-gradient(180deg,rgba(14,8,26,.55),rgba(14,8,26,.78));box-shadow:inset 0 0 0 .12q rgba(233,196,106,.16)}
+.f-diff.foc{box-shadow:inset 0 0 0 .22q var(--gold)}
+.f-diff.off{opacity:.5}
+.f-diff .pips{display:flex;gap:.7q;position:absolute;right:2.2q;top:2.3q}
+.f-diff .pips b{width:1.7q;height:1.7q;border-radius:50%}
+.f-etab{display:flex;align-items:center;gap:.7q;padding:.9q 1.2q;font:600 1.3q/1 var(--f-num);letter-spacing:.16em;text-transform:uppercase;color:var(--fg2);cursor:pointer;outline:none;box-shadow:inset 0 -.2q 0 transparent}
+.f-etab.on{color:var(--fg);box-shadow:inset 0 -.25q 0 var(--gold)}
+.f-etab.foc{color:var(--gold)}
+.f-card{position:absolute;cursor:pointer;outline:none;border-radius:.6q;background:linear-gradient(180deg,#1d1230,#120a1f);box-shadow:inset 0 0 0 .14q var(--rc,rgba(233,196,106,.25));transition:transform .18s cubic-bezier(.2,.8,.2,1),box-shadow .18s}
+.f-card img{position:absolute;left:7%;top:7%;width:86%;height:72%;object-fit:contain}
+.f-card img.lock{filter:brightness(0) drop-shadow(0 0 .2q rgba(155,107,255,.5));opacity:.7}
+.f-card .cn{position:absolute;left:.6q;right:.6q;bottom:.7q;font:600 1.02q/1.15 var(--f-num);letter-spacing:.04em;text-align:center;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.f-card.unk .cn{color:var(--fg3)}
+.f-card .in{position:absolute;right:-.5q;top:-.5q;width:2.6q;height:2.6q;transform:rotate(45deg);background:var(--gold);box-shadow:0 0 1q rgba(233,196,106,.6)}
+.f-card .in.main{background:var(--violet);box-shadow:0 0 1q rgba(178,107,255,.7)}
+.f-card.off{opacity:.55}
+.f-card.foc{transform:translateY(-.5q) scale(1.04);box-shadow:inset 0 0 0 .24q var(--gold),0 .8q 2q rgba(0,0,0,.5);z-index:2}
+.f-slot{position:absolute;border-radius:.5q;background:rgba(14,8,26,.5);box-shadow:inset 0 0 0 .12q rgba(233,196,106,.18);overflow:hidden}
+.f-slot img{position:absolute;left:8%;top:8%;width:84%;height:84%;object-fit:contain}
+.f-slot.shut{background:transparent;box-shadow:inset 0 0 0 .1q rgba(185,169,201,.12)}
+.f-slot.main{box-shadow:inset 0 0 0 .2q var(--violet)}
+.f-zone{position:absolute;width:9q;height:9q;transform:rotate(45deg);box-shadow:inset 0 0 0 .16q rgba(233,196,106,.3);background:rgba(14,8,26,.5)}
+.f-zone.on{box-shadow:inset 0 0 0 .22q var(--violet),0 0 1.4q rgba(178,107,255,.4)}
+.f-zone.shut{opacity:.35}
+.f-zone span{position:absolute;inset:0;display:grid;place-items:center;transform:rotate(-45deg);font:600 1.6q/1 var(--f-num);color:var(--fg2)}
+.f-zone img{position:absolute;left:10%;top:10%;width:80%;height:80%;transform:rotate(-45deg);object-fit:contain}
+`);
+const DBEAT = 84;
+const mapName = S => D().maps[mapIx(S.map)].name.replace(/^The /, '');
+
+DSUI.define('start', { name: 'Start screen', group: 'Home', kind: 'menu', over: true, bpm: DBEAT,
   warm: S => [mouthOf(S, S.duelist)],
-  stage(S, ui) { const d = duelist(S.duelist), m = D().maps[mapIx(S.map)];
-    const can = deckCan(S), fresh = S.fresh || {};
-    const items = [['Play', m.name.replace(/^The /, '') + ' · ' + DIFF[S.diff || 0][0], 'play', 'm-play']]
-      .concat(MENU.filter(x => own.has(S, x[0])).map(x => [x[1], doorSub(S, x[0]), 'door:' + x[0], 'door-' + x[0], !!fresh[x[0]]]))
-      .concat([['Deck Box', GOLD + ' ' + S.gold + (can ? ' · ' + can + ' to buy' : ''), 'go:deckbox', 'm-deck'], ['Options', '', 'go:options', 'm-opt']]);
-    const n = items.length, fs = n <= 6 ? 3.7 : n <= 8 ? 3.1 : 2.7, pb = n <= 6 ? 1.05 : n <= 8 ? .8 : .6, gap = n <= 6 ? 1.2 : n <= 8 ? .9 : .7;
-    return `${seal('right:14q;top:6q;width:50q', '')}<div class="halo" style="right:6q;top:10q;width:66q;height:66q;--hc:rgba(94,242,255,.16)"></div>
-    <div class="abs float" data-hero style="right:4q;top:10q;width:70q;height:84q"></div>
-    <div class="abs" style="left:6q;top:6q" data-in="name"><div class="disp gold chroma" style="font-size:13q;line-height:.86">Duel<br>Summoner</div><div class="cap" style="margin-top:1.6q;letter-spacing:.34em">The Unfinished Duel</div></div>
-    <div class="menu" style="left:6q;top:40q;width:54q;gap:${gap}q">${items.map(([nm, sub, act, id, nw], i) => `<div class="mi${nw ? ' new' : ''}" data-f ${i === 0 ? 'data-first' : ''} data-id="${id}" data-act="${act}" data-in style="font-size:${fs}q;padding-block:${pb}q">${nm}<small${nw ? ' class="nw"' : ''}>${nw ? 'New' : sub}</small></div>`).join('')}</div>
-    ${purse(S)}${foot(ui, [ui.P('A', 'Choose', '')], true)}`; },
-  hero: S => ({ model: suitOf(S, duelist(S.duelist)).id }),
-  comp(S, ui) { return cb('Next goals', all(S) ? tl('Clear the Starless Vault on Hard', 'last map') + tl('Own every board of one duelist', '7 / 10') + tl('Make a God Fusion', '0 / 1') : tl('Beat the Open Desert on Easy', 'opens Medium') + tl('Spell a word in 3 parks', '1 / 3') + tl('Grind 400 m in one run', '212 m')) +
-    cb('Last run', `<div style="display:flex;gap:2.4q;align-items:center">${ui.img(suitOf(S, duelist(S.duelist)).id, 'width:16q;height:16q')}<div><div class="disp" style="font-size:4q">Fell at 8:21</div><div class="mut" style="font-size:2.1q">Morning · 811 defeated</div><div class="gold num">+61 gold</div></div></div>`) +
-    cb('The story so far', `<p class="f2" style="margin:0;font-size:2.2q">Four sealers lie in a row of five graves. The fifth is dug and empty.</p>`); },
-  /* the menu grows: Play, Deck Box and Options on a new save, and one more item for each door bought in the Deck Box (UNLOCK-05) */
-  acts: { play(ui) { ui.state.mTab = 0; ui.show('duelist'); }, go(ui, to) { ui.show(to); },
-    door(ui, id) { const S = ui.state, x = MENU.find(y => y[0] === id); if (!x || !own.has(S, id)) return; if (S.fresh) delete S.fresh[id]; if (id === 'oaths') S.mTab = 1; ui.show(x[2]); } },
-  enter(ui) { const S = ui.state; let k = 0; MENU.forEach(([id, nm]) => { const x = { id, n: nm }; if (!(S.fresh || {})[x.id] || (S._shown || {})[x.id]) return; S._shown = Object.assign({}, S._shown, { [x.id]: true }); k++;
-      ui.after(460 + k * 240, () => { ui.burstAt(ui.el.querySelector(`[data-id="door-${x.id}"]`), { n: 34, color: '#e9c46a', power: 1 }); ui.emit('sfx', { name: 'door', arg: x.id }); ui.toast({ color: '#e9c46a', big: true, art: unlArt(S, x.id).img, cap: 'A new door', title: x.n, text: 'It is on the main menu for good.', hold: 4200 }); }); }); },
+  stage(S, ui) { return `<div class="f-scrim" style="background:radial-gradient(120% 90% at 22% 38%,rgba(11,7,20,.55),rgba(11,7,20,0) 60%),linear-gradient(0deg,rgba(11,7,20,.55),rgba(11,7,20,0) 30%)"></div>
+    <div class="abs" style="left:7q;top:12q"><div class="f-logo">Duel<br>Summoner</div><div class="f-rule" style="width:34q;margin:2.4q 0 1.6q"></div><div class="cap" style="letter-spacing:.42em">The Unfinished Duel</div></div>
+    <div class="abs f-press" data-f data-first data-id="press" data-act="go:title">Press <b>A</b> to ride</div>`; },
+  acts: { go(ui, to) { ui.show(to); } },
   back(ui) { ui.emit('act', { screen: 'title', name: 'leave-ask' }); } });
+
+DSUI.define('title', { name: 'Main menu', group: 'Home', kind: 'menu', over: true, bpm: DBEAT,
+  warm: S => [mouthOf(S, S.duelist)],
+  stage(S, ui) { const can = deckCan(S);
+    const items = [['Start', mapName(S) + ' · ' + DIFF[S.diff || 0][0], 'play', 'm-play'], ['Collection', 'Every summon, Fusion, item and Spell you find · Bestiary inside', 'door:bestiary', 'door-bestiary'],
+      ['Deck Box', GOLD + ' ' + S.gold + (can ? ' · ' + can + ' to buy' : ''), 'go:deckbox', 'm-deck'], ['Options', 'Sound, controls, display', 'go:options', 'm-opt']];
+    return `<div class="f-scrim" style="background:linear-gradient(90deg,rgba(11,7,20,.72) 0%,rgba(11,7,20,.45) 34%,rgba(11,7,20,0) 58%),linear-gradient(0deg,rgba(11,7,20,.5),rgba(11,7,20,0) 26%)"></div>
+    <div class="abs" style="left:6q;top:7q"><div class="f-logo" style="font-size:7.4q">Duel<br>Summoner</div></div>
+    ${purse(S)}
+    <div class="f-menu">${items.map(([nm, sub, act, id], i) => `<div class="f-mi" data-f ${i === 0 ? 'data-first' : ''} data-id="${id}" data-act="${act}">${nm}<small>${esc(sub)}</small></div>`).join('')}</div>
+    ${foot(ui, [ui.P('A', 'Choose'), ui.P('B', 'Back')], false)}`; },
+  acts: { play(ui) { ui.state.mTab = 0; ui.show('duelist'); }, go(ui, to) { ui.show(to); },
+    door(ui, id) { const S = ui.state, x = MENU.find(y => y[0] === id); if (!x || !own.has(S, id)) return; if (S.fresh) delete S.fresh[id]; ui.show(x[2]); } },
+  back(ui) { ui.show('start', { push: false }); } });
 
 DSUI.define('quests', { name: 'Quests', group: 'Home', kind: 'menu', sky: skyMenu, back: backOr('title'),
   stage(S, ui) { const qs = questList().slice(0, 8);
@@ -255,7 +330,7 @@ function unlArt(S, id) { const d = duelist(S.duelist), m = mainOf(d), u = unl(id
     pool: (o2[0] || m).ids[0], three: 'it-chimera-key', pin: fs.length ? fs[fs.length - 1].id : 'gem', four: fs.length > 2 ? fs[2].id : 'gem', pin2: fs.length > 1 ? fs[fs.length - 2].id : 'gem', press: (D().items[2] || D().items[0]).id, natives: (D().summons.find(s => !s.own) || m).ids[0], echo: (foes.filter(f => f.boss)[1] || foes[0]).id, ring: 'coin' }[id];
   return { img: img || 'gem' }; }
 function shelfRows(S, sh) {
-  if (sh < 4) return UNL.filter(u => u.sh === sh && u.sh >= 0).map(u => { const nd = (u.need || []).find(k => !own.has(S, k)); return { kind: sh === 0 || u.id === 'pool' ? 'door' : 'unl', id: u.id, n: u.n, t: u.t, cost: u.cost, has: own.has(S, u.id), need: nd || null, art: unlArt(S, u.id) }; });
+  if (sh < 4) return UNL.filter(u => u.sh === sh && u.sh >= 0 && !(/^god-/.test(u.id) && !all(S) && !own.has(S, 'beat-' + u.id.slice(4)) && !own.has(S, u.id))).map(u => { const nd = (u.need || []).find(k => !own.has(S, k)); return { kind: sh === 0 || u.id === 'pool' ? 'door' : 'unl', id: u.id, n: u.n, t: u.t, cost: u.cost, has: own.has(S, u.id), need: nd || null, art: unlArt(S, u.id) }; });
   if (sh === 4) return D().deck.map((u, i) => { const r = (S.ranks || {})[i] || 0, nd = UPNEED[u.n]; return { kind: 'up', id: i, n: u.n, t: u.t, cost: r < 5 ? u.costs[r] : 0, has: r >= 5, rank: r, need: nd && !own.has(S, nd) ? nd : null }; });
   return (S.earned || []).filter(e => !(S.bought || {})['board:' + e.d + ':' + e.k]).map(e => { const d = duelist(e.d), b = d.boards[e.k]; return { kind: 'board', id: 'board:' + e.d + ':' + e.k, n: b.n, t: b.earn, cost: b.coins, has: false, art: { img: 'board:' + b.id }, r: b.r, who: d.name }; }); }
 /* what a row waits for: another purchase, or a god to be beaten */
@@ -345,65 +420,78 @@ DSUI.define('options', { name: 'Options', group: 'Home', kind: 'menu', sky: skyM
     Y(ui) { Object.assign(ui.state.opt, DSUI.optDefaults()); ui.reduce(false); ui.refresh(); } } });
 
 /* ====================================================================== BEFORE THE RUN */
-DSUI.define('duelist', { name: 'Duelist select', group: 'Before the run', kind: 'menu', sky: 'void', back: 'title',
+/* duelist select: Starters, then 8 map columns (two rivals and the secret each), then five places held for the Court under them.
+   A god not beaten has no tile, outline, silhouette or label: its place is empty space. A beaten god is a dim portrait tagged Beaten; a bought god is in colour. */
+const DG = { top: 24, sx: 6, sw: 9.2, gx: 2, cw: 8.1, cg: .9, rh: 10.6, rg: .9 };
+const COUNCIL = ['doorwright', 'lookingsky', 'tallyman', 'choir', 'kinginyellow'];
+const godState = (S, d) => (own.duelist(S, d) ? 'yours' : own.known(S, d) ? 'beaten' : 'hidden');
+DSUI.define('duelist', { name: 'Duelist select', group: 'Before the run', kind: 'menu', over: true, back: 'title', bpm: DBEAT,
   mouth: S => mouthOf(S, S.duelist),
   warm: S => [mouthOf(S, S.dSelId || S.duelist)],
-  stage(S, ui) { const DD = D().duelists, maps = D().maps; let t = '';
-    const tile = (d, x, y, w, h, first) => { const o = own.duelist(S, d) || (d.group === 'god' && own.known(S, d)); return `<div class="tile" data-f ${first ? 'data-first' : ''} data-id="d-${d.id}" data-set="${J({ dSelId: d.id })}" data-act="pick:${d.id}" data-in style="left:${x}q;top:${y}q;width:${w}q;height:${h}q">${ui.img('d2-' + d.id, '', o ? '' : 'lock')}</div>`; };
-    const sel = S.dSelId || S.duelist;
-    t += `<div class="cap abs" style="left:6q;top:23.4q;width:10.6q;font-size:1.15q;letter-spacing:.06em;text-align:center">Starters</div>` + tile(DD.find(d => d.id === 'wend'), 6, 27, 10.6, 17.4, sel === 'wend') + tile(DD.find(d => d.id === 'senna'), 6, 45.6, 10.6, 17.4, sel === 'senna');
-    /* the Court: five bosses, small, a row above the map columns */
-    t += `<div class="cap abs" style="left:57q;top:9.4q;width:37q;font-size:1.15q;letter-spacing:.06em;text-align:right">The Court · beat a god to play it</div>` + DD.filter(d => d.group === 'god').map((d, i) => tile(d, 57 + i * 7.6, 12.4, 6.8, 9.2, sel === d.id)).join('');
-    maps.forEach((m, c) => { t += `<div class="cap abs" style="left:${18.4 + c * 9.5}q;top:23.4q;width:8.7q;font-size:1.15q;letter-spacing:.06em;text-align:center;white-space:nowrap;overflow:hidden">${m.name.replace(/^The /, '').split(' ').pop()}</div>`;
-      m.rivals.forEach((nm, r) => { const d = DD.find(x => x.name === nm); if (d) t += tile(d, 18.4 + c * 9.5, 27 + r * 12.1, 8.7, 11.2, sel === d.id); }); });
-    return `<div class="abs" data-part="name" style="left:6q;top:5q"></div>${t}
-    <div class="rq" style="left:6q;top:65.5q;width:88.3q;height:24q"></div><div class="abs" data-part="info" style="left:9q;top:68q;width:82.3q"></div>
-    <div class="halo" style="right:12q;bottom:6q;width:56q;height:14q;--hc:rgba(94,242,255,.35)"></div><div class="abs" data-hero style="right:2q;top:3q;width:78q;height:92q"></div>
+  stage(S, ui) { const DD = D().duelists, maps = D().maps, G = DG, mx = G.sx + G.sw + G.gx, sel = S.dSelId || S.duelist; let t = '';
+    const tile = (d, x, y, w, h, cls) => { const o = own.duelist(S, d), cs = d.group === 'god' ? godState(S, d) : null;
+      return `<div class="f-tile${o ? '' : cs === 'beaten' ? ' beaten' : ''}" data-f ${d.id === sel ? 'data-first' : ''} data-id="d-${d.id}" data-set="${J({ dSelId: d.id })}" data-act="pick:${d.id}" style="left:${x}q;top:${y}q;width:${w}q;height:${h}q">${ui.img('d2-' + d.id, '', o || cs === 'beaten' ? '' : 'lock')}${cs === 'beaten' ? '<span class="tag">Beaten</span>' : ''}</div>`; };
+    const sh = (3 * G.rh + 2 * G.rg - G.rg) / 2;
+    t += `<div class="f-colh" style="left:${G.sx}q;top:${G.top - 2.6}q;width:${G.sw}q">Starters</div>` + tile(DD.find(d => d.id === 'wend'), G.sx, G.top, G.sw, sh) + tile(DD.find(d => d.id === 'senna'), G.sx, G.top + sh + G.rg, G.sw, sh);
+    maps.forEach((m, c) => { const x = mx + c * (G.cw + G.cg); t += `<div class="f-colh" style="left:${x}q;top:${G.top - 2.6}q;width:${G.cw}q">${esc(m.name.replace(/^The /, '').split(' ').pop())}</div>`;
+      m.rivals.forEach((nm, r) => { const d = DD.find(x2 => x2.name === nm); if (d) t += tile(d, x, G.top + r * (G.rh + G.rg), G.cw, G.rh); }); });
+    const gods = COUNCIL.map(id => DD.find(d => d.id === id)).filter(Boolean), shown = gods.filter(d => godState(S, d) !== 'hidden'), span = 8 * G.cw + 7 * G.cg, cw5 = 5 * G.cw + 4 * G.cg, cx = mx + (span - cw5) / 2, cy = G.top + 3 * (G.rh + G.rg) + 2.6;
+    if (shown.length) t += `<div class="f-colh" style="left:${cx}q;top:${cy - 2.6}q;width:${cw5}q;color:var(--gold)">The Court</div>`;
+    gods.forEach((d, i) => { if (godState(S, d) !== 'hidden') t += tile(d, cx + i * (G.cw + G.cg), cy, G.cw, G.rh); });       // a hidden god is not drawn at all
+    return `<div class="f-scrim" style="background:linear-gradient(90deg,rgba(11,7,20,.86) 0%,rgba(11,7,20,.74) 46%,rgba(11,7,20,.12) 64%,rgba(11,7,20,0) 75%),linear-gradient(0deg,rgba(11,7,20,.55),rgba(11,7,20,0) 22%)"></div>
+    <div class="abs" data-part="head" style="left:6q;top:5.4q"></div>${t}
+    <div class="f-silhouette" data-part="hero" style="left:121q;top:28q;width:36q;height:58q"></div>
+    <div class="abs" data-part="info" style="left:6q;top:${cy + G.rh + 3.8}q;width:96q"></div>
     <div data-part="foot">${DSUI.screens.duelist.parts.foot(S, ui)}</div>`; },
   parts: {
-    foot(S, ui) { const d = duelist(S.dSelId || S.duelist), o = own.duelist(S, d); return foot(ui, [o ? ui.P('A', 'Ride') : '', o && own.door(S, 'wardrobe') ? ui.P('Y', 'Wardrobe') : '', ui.P('B', 'Back')], true); },
-    name(S) { const d = duelist(S.dSelId || S.duelist), k = own.known(S, d), n = D().duelists.filter(x => own.duelist(S, x)).length, tot = D().duelists.filter(x => x.group !== 'god').length; return `<div class="cap">${d.group === 'god' ? 'The Court' : 'Choose your duelist · ' + n + ' of ' + tot}</div><div class="disp gold" style="font-size:7q">${k ? esc(d.name) : '? ? ?'}<span class="mut" style="font-size:3.4q${d.group === 'god' ? ';display:block' : ''}"> ${k ? esc(d.title) : d.group === 'god' ? 'a god of the Court' : 'a secret duelist'}</span></div>`; },
-    info(S) { const d = duelist(S.dSelId || S.duelist), o = own.duelist(S, d), k = own.known(S, d);
-      if (d.group === 'god') { const m = mainOf(d); return `<div class="cap ${o ? 'cy' : 'vi'}">${o ? 'Yours' : k ? 'Beaten · its use is for sale' : 'A god of the Court'}</div><p style="font-size:2.5q;margin:1q 0">${o ? 'A god rides as your duelist. It starts a run with ' + esc(m.n) + ', its God summon. Every look and board it has is Epic.' : k ? 'You beat this god. Buy its use in the Deck Box, on The world shelf, for ' + GOLD + ' 15000, and it rides for you.' : 'Five gods keep the Court beyond the seal. Clear all eight maps on Hard, then beat a god to see its face.'}</p>`; }
-      if (!k) return `<div class="cap vi">Hidden in ${esc(d.map)}</div><p style="font-size:2.5q;margin:1q 0">One secret duelist hides in every map. They are found on Hard, by following the hints the map's two duelists give.</p>`;
-      return `<div class="cap ${o ? 'cy' : 'em'}">${o ? 'Yours' : 'Not won yet · beat them at their ring in ' + esc(d.map)} · ${esc(d.el)}</div><p style="font-size:2.4q;margin:1q 0;font-style:italic">${esc(d.lore || (d.id === 'wend' ? 'He has no line. He is you.' : d.id === 'senna' ? 'The second starter. She mirrors Wend: the same coin ladder and boards, her own look and her own mouth. She has no spoken line. Her ring text: she rides slow circles round the start, ribbons streaming, and now and then touches the pin in her hair, which flickers like a held breath.' : d.line))}</p>${d.passive ? `<div class="f2" style="font-size:2q">${esc(d.passive)}</div>` : ''}`; } },
-  hero(S) { const d = duelist(S.dSelId || S.duelist), shown = own.duelist(S, d) || (d.group === 'god' && own.known(S, d)); return { model: shown ? suitOf(S, d).id : 'd2-' + d.id, lock: !shown }; },
-  comp(S, ui) { const d = duelist(S.dSelId || S.duelist), m = mainOf(d), k = own.known(S, d); if (!k) return cb('? ? ?', `<p class="f2" style="font-size:2.3q">Nothing is known yet.</p>`);
-    const have = all(S) ? d.suits.length - 2 + 10 : 0, need = d.suits.length - 2 + 10;
-    return (hasMain(d) ? cb('Main creature · always on the field', `<div style="display:flex;gap:2.4q;align-items:center"><div style="width:15q;flex:none">${card(ui, m.ids[0], 'position:relative;width:100%', { r: m.r, el: m.el, form: 1 })}</div><div><div class="disp" style="font-size:3.8q">${esc(m.n)}</div><div class="f2" style="font-size:2q">${esc(m.t)}</div></div></div>`) : cb('Main creature · always on the field', `<p class="f2" style="font-size:2.3q;margin:0">Not written yet.</p>`)) +
-      (d.card ? cb('Ride card', `<div class="disp gold" style="font-size:3.2q">${esc(d.card)}</div><div class="f2" style="font-size:2.1q">${esc(d.trait)}</div>`) : '') +
-      (d.line && d.id !== 'wend' ? cb('At their ring', `<p style="font-size:2.3q;margin:0">“${esc(d.line)}”</p>`) : '') +
-      cb('Master skin · ' + esc(d.suits[d.suits.length - 1].n), `<div style="display:flex;gap:.5q;flex-wrap:wrap">${Array.from({ length: need }, (_, i) => `<b style="width:2.4q;height:2.4q;border:.3q solid ${i < have ? 'var(--gold)' : 'var(--line)'};background:${i < have ? 'rgba(233,196,106,.35)' : 'none'}"></b>`).join('')}</div><div class="mut" style="font-size:1.9q;margin-top:.8q">${need - 10} outfits and 10 boards open it.</div>`); },
-  acts: { pick(ui, id) { const S = ui.state, d = duelist(id); if (!own.duelist(S, d)) { ui.emit('sfx', { name: 'no' }); if (d.group === 'god') ui.toast({ color: '#ff8a4c', cap: 'The Court', title: own.known(S, d) ? 'Buy its use in the Deck Box first' : 'Beat this god first' }); return; } S.duelist = id; S.load = null; ui.show('map', { mouth: mouthOf(S, id) }); } },
+    foot(S, ui) { const d = duelist(S.dSelId || S.duelist), o = own.duelist(S, d); return foot(ui, [o ? ui.P('A', 'Ride') : '', o && own.door(S, 'wardrobe') ? ui.P('Y', 'Wardrobe') : '', ui.P('B', 'Back')], false); },
+    head(S) { const n = D().duelists.filter(x => x.group !== 'god' && own.duelist(S, x)).length, tot = D().duelists.filter(x => x.group !== 'god').length; return `<div class="cap">Choose your duelist · <span class="num gold">${n}</span> of ${tot}</div>`; },
+    hero(S, ui) { const d = duelist(S.dSelId || S.duelist); return own.duelist(S, d) ? '' : ui.img('d2-' + d.id); },       // the live rider stands in the world; a duelist not yet won is a silhouette in its place
+    info(S) { const d = duelist(S.dSelId || S.duelist), o = own.duelist(S, d), k = own.known(S, d), cs = d.group === 'god' ? godState(S, d) : null, m = hasMain(d) ? mainOf(d) : null;
+      const nm = k ? d.name : '? ? ?', ti = k ? d.title : d.group === 'secret' ? 'a secret duelist' : '';
+      let line; const mapN = d.map && d.map !== 'every map' ? d.map : '';
+      if (d.group === 'god') line = o ? 'Yours. A Court god rides as your duelist and starts a run with its own God summon.' : 'Beaten. Its use is in the Deck Box for ' + GOLD + ' 15000.';
+      else if (!k) line = `Hidden somewhere in ${esc(mapN)}. Found on Hard, by the hints its two duelists give.`;
+      else if (d.id === 'wend') line = '<i>He has no line. He is you.</i>'; else if (d.id === 'senna') line = '<i>The second starter. The same coin ladder and boards as Wend, her own look and her own mouth.</i>';
+      else line = o ? `<i>“${esc(d.line || '')}”</i>` : `Beat ${esc(d.name)} at their ring in ${esc(mapN)} to ride as them.`;
+      const st = o ? '<span class="f-chip" style="color:var(--cyan)">Yours</span>' : cs === 'beaten' ? '<span class="f-chip" style="color:var(--gold)">Beaten · for sale</span>' : k ? '<span class="f-chip" style="color:var(--ember)">Not won yet</span>' : '<span class="f-chip" style="color:var(--violet)">Secret</span>';
+      const elc = EL[d.el] || 'var(--gold)';
+      return `<div style="display:flex;align-items:baseline;gap:2q;flex-wrap:wrap"><span class="f-name">${esc(nm)}</span><span class="f-sub">${esc(ti)}</span></div>
+        <div style="display:flex;gap:2.6q;align-items:center;margin:1.4q 0 .9q">${st}${k && d.el && d.el !== 'every element' ? `<span class="f-chip" style="color:${elc}"><i class="f-dia" style="background:${elc}"></i>${esc(d.el)}</span>` : ''}${m && k ? `<span class="f-chip" style="color:var(--violet)">Main · ${esc(m.n)}</span>` : ''}</div>
+        <div class="f-info" style="max-width:80q">${line}</div>`; } },
+  acts: { pick(ui, id) { const S = ui.state, d = duelist(id); if (!own.duelist(S, d)) { ui.emit('sfx', { name: 'no' }); if (d.group === 'god') ui.toast({ color: '#ff8a4c', cap: 'The Court', title: own.known(S, d) ? 'Buy its use in the Deck Box first' : 'Beat this god first' }); else ui.toast({ color: '#ff8a4c', cap: 'Duelist', title: 'Beat them at their ring first' }); return; } S.duelist = id; S.load = null; ui.show('map', { mouth: mouthOf(S, id) }); } },
   keys: { Y(ui) { const S = ui.state, d = duelist(S.dSelId || S.duelist); if (own.door(S, 'wardrobe') && own.duelist(S, d)) { S.duelist = d.id; ui.show('looks'); } } } });
 
 function mapFace(m, t) { const P = DSUI.getSky('map:' + m.id + ':' + t), sk = P.sky, n = sk.length; let stops = []; sk.forEach((c, i) => { stops.push(`${c} ${Math.round(i / n * 62)}%`, `${c} ${Math.round((i + 1) / n * 62)}%`); });
   return `background:linear-gradient(180deg,${stops.join(',')},${P.ridge} 62%,${P.ridge} 66%,${P.ground[1]} 66%,${P.ground[3]} 100%)`; }
-DSUI.define('map', { name: 'Map and difficulty', group: 'Before the run', kind: 'menu', sky: skyMenu, back: backOr('duelist'),
-  /* the Oaths tab is there once its door is bought. Ride here starts the run: the Wardrobe and the Loadout are doors of their own now */
+/* land select: the vista from 8 m up behind eight land cards that all fit the width, the difficulty row with its time-of-day pips under them, and who waits there on the right */
+const LAND = { x: 6, top: 13, g: 1.2, h: 33 }; LAND.w = (177.78 - 12 - 7 * LAND.g) / 8;
+DSUI.define('map', { name: 'Map and difficulty', group: 'Before the run', kind: 'menu', over: true, back: backOr('duelist'), bpm: DBEAT,
   tab: S => (own.door(S, 'oaths') ? S.mTab || 0 : 0),
-  stage(S, ui) { return `<div class="abs cap" style="left:2.6q;top:5q" data-in>Choose the land</div>${own.door(S, 'oaths') ? tabsRow(ui, ['Maps', 'Oaths'], this.tab(S), 'right:2.6q;top:3.4q') : ''}
-    <div data-part="cards"></div><div data-part="lower"></div>
-    <div class="prompts" style="left:2.6q;bottom:3.6q">${ui.P('A', 'Ride here')}${own.door(S, 'wardrobe') ? ui.P('Y', 'Wardrobe') : ''}${own.has(S, 'pool') ? ui.P('X', 'Loadout') : ''}${ui.P('B', 'Back')}<span class="vw">${ui.P('VIEW', 'Details')}</span></div>`; },
+  stage(S, ui) { return `<div class="f-scrim" style="background:linear-gradient(180deg,rgba(11,7,20,.55),rgba(11,7,20,.1) 40%,rgba(11,7,20,.72) 62%,rgba(11,7,20,.86))"></div>
+    <div class="abs cap" style="left:6q;top:6.2q">Choose the land</div>${own.door(S, 'oaths') ? tabsRow(ui, ['Maps', 'Oaths'], this.tab(S), 'right:30q;top:3.4q') : ''}${purse(S)}
+    <div data-part="cards"></div><div data-part="lower"></div><div data-part="wait"></div>
+    <div class="prompts" style="left:6q;bottom:4.6q">${ui.P('A', 'Ride here')}${own.has(S, 'pool') ? ui.P('X', 'Loadout') : ''}${own.door(S, 'wardrobe') ? ui.P('Y', 'Wardrobe') : ''}${ui.P('B', 'Back')}</div>`; },
   parts: {
     cards(S) { return D().maps.map((m, i) => { const o = own.map(S, i), sel = m.id === S.map, P = DSUI.getSky('map:' + m.id + ':' + (S.diff || 0));
-        return `<div class="mapcard ${o ? '' : 'sealed'}" data-f ${sel ? 'data-first' : ''} data-id="map${i}" data-set="${J({ map: m.id })}" data-act="ride:${i}" data-in style="left:${2.6 + i * 21.7}q;top:${sel ? 9 : 11}q;height:30q;${o ? mapFace(m, S.diff || 0) : ''}">
-         ${o ? `<i style="position:absolute;left:58%;top:22%;width:26%;aspect-ratio:1;border-radius:50%;background:${P.disc};box-shadow:0 0 0 .4q ${P.rim},0 0 3q ${P.rim}"></i>` : seal('left:22%;top:20%;width:56%', '')}
-         <div style="position:absolute;inset:auto 0 0 0;padding:1.4q;background:linear-gradient(0deg,rgba(9,6,15,.95),transparent)"><div class="cap ${o ? 'gold' : ''}" style="font-size:1.4q">Map ${i + 1} · ${m.el}</div><div class="disp ${o ? '' : 'mut'}" style="font-size:2.7q">${esc(m.name.replace(/^The /, ''))}</div></div></div>`; }).join(''); },
-    lower(S) { if (DSUI.screens.map.tab(S) === 1) return `<div class="abs" style="left:2.6q;right:2.6q;top:45q;display:grid;grid-template-columns:repeat(4,1fr);gap:1.4q">${D().oaths.map((o, i) => { const on = (S.oaths || []).includes(i);
+        return `<div class="f-land${o ? '' : ' sealed'}" data-f ${sel ? 'data-first' : ''} data-id="map${i}" data-set="${J({ map: m.id })}" data-act="ride:${i}" style="left:${LAND.x + i * (LAND.w + LAND.g)}q;top:${LAND.top}q;width:${LAND.w}q;height:${LAND.h}q">
+         ${o ? '<div class="f-scrim" style="background:linear-gradient(0deg,rgba(11,7,20,.92),rgba(11,7,20,.1) 60%)"></div>' : '<div class="seal"></div>'}
+         <div class="lt"><div class="cap"><i class="f-dia" style="background:${EL[m.el]};margin-right:.6q"></i>Map ${i + 1} · ${m.el}</div><div class="disp">${esc(m.name.replace(/^The /, ''))}</div>${o ? '' : `<div class="soon">Comes after ${esc(D().maps[0].name)}</div>`}</div></div>`; }).join(''); },
+    lower(S, ui) { if (DSUI.screens.map.tab(S) === 1) return `<div class="abs" style="left:6q;right:6q;top:50q;display:grid;grid-template-columns:repeat(4,1fr);gap:1.4q">${D().oaths.map((o, i) => { const on = (S.oaths || []).includes(i);
         return `<div class="rq rel ${on ? 'pulse' : ''}" data-f data-id="oath${i}" data-act="oath:${i}" style="padding:1.6q 2q;min-height:20q;padding-right:9q">${ui.img('oa-' + slugN(o.n.split(' ')[0]), 'position:absolute;right:.8q;top:1q;width:8q;height:8q' + (on ? '' : ';filter:grayscale(.5) brightness(.7)'))}<div style="display:flex;justify-content:space-between"><span class="disp ${on ? 'gold' : ''}" style="font-size:3q">${esc(o.n)}</span><span class="num ${on ? 'ro' : 'mut'}" style="font-size:1.7q">${on ? 'SWORN' : ''}</span></div><div class="f2" style="font-size:1.9q;margin-top:.6q">${esc(o.t)}</div><div class="gold" style="font-size:1.7q;margin-top:.6q">${esc(o.reward)}</div></div>`; }).join('')}</div>`;
-      return `<div class="abs" style="left:2.6q;right:2.6q;top:47q;display:grid;grid-template-columns:repeat(3,1fr);gap:2q">${DIFF.map(([a, b, c], i) => { const o = own.diff(S, i), on = i === (S.diff || 0);
-        return `<div class="rq rel ${on ? 'pulse' : ''}" data-f data-id="diff${i}" ${o ? `data-set="${J({ diff: i })}"` : ''} data-act="diff:${i}" style="padding:2.4q 3q;min-height:26q;${o ? '' : 'opacity:.5'}"><div style="display:flex;justify-content:space-between;align-items:center"><span class="disp ${on ? 'gold' : ''}" style="font-size:4.6q">${a}</span><span style="display:flex;gap:.8q">${TCOL.slice(0, i + 1).map(c2 => `<b style="width:2.6q;height:2.6q;border-radius:50%;background:${c2};box-shadow:0 0 1.2q ${c2}"></b>`).join('')}</span></div><div class="cap" style="margin-top:.8q">${b}</div><div class="f2" style="font-size:2.1q;margin-top:.8q">${o ? c : 'Beat ' + DIFF[i - 1][0] + ' here to open it.'}</div>${on ? '<div class="cap gold" style="margin-top:1q">Chosen</div>' : ''}</div>`; }).join('')}</div>`; } },
-  comp(S, ui) { const i = mapIx(S.map), m = D().maps[i], o = own.map(S, i); if (!o) return cb('Sealed', `<div class="disp mut" style="font-size:4.4q">${esc(m.name)}</div><p class="f2" style="font-size:2.3q">Beat ${esc(D().maps[i - 1].name)} to break its seal.</p>`);
-    return cb('Map ' + (i + 1) + ' · ' + m.el, `<div class="disp gold" style="font-size:4.6q">${esc(m.name)}</div><p class="f2" style="font-size:2.3q">${esc(m.what)}</p>${m.far ? `<p class="mut" style="font-size:2.1q;font-style:italic">${esc(m.far)}.</p>` : ''}`) +
-      cb('Who waits here', `<div style="display:flex;gap:1.4q">${m.rivals.map(n => { const d = D().duelists.find(x => x.name === n); return d ? `<div style="flex:1;text-align:center">${ui.img('d2-' + d.id, 'width:100%;aspect-ratio:1;background:#1b1229', own.known(S, d) && (own.duelist(S, d) || d.group !== 'secret') ? '' : 'lock')}<div class="num" style="font-size:1.7q">${own.known(S, d) ? esc(d.name) : '?'}</div></div>` : ''; }).join('')}</div>`) +
-      cb('', tl('Great boss', esc(m.boss || 'not yet seen')) + tl('Places found', all(S) ? '100 / 100' : '23 / 100') + tl('Best clear', all(S) ? 'Hard' : 'none yet')); },
-  acts: { ride(ui, i) { const S = ui.state; if (!own.map(S, +i)) { ui.emit('sfx', { name: 'no' }); return; } S.map = D().maps[i].id; S.act = 0; DSUI.startRun(ui); },
+      const dw = 32.4;
+      return DIFF.map(([a, b, c], i) => { const o = own.diff(S, i), on = i === (S.diff || 0);
+        return `<div class="f-diff${o ? '' : ' off'}" data-f data-id="diff${i}" ${o ? `data-set="${J({ diff: i })}"` : ''} data-act="diff:${i}" style="left:${6 + i * (dw + 1.6)}q;top:56q;width:${dw}q;height:19q"><span class="pips">${TCOL.slice(0, i + 1).map(c2 => `<b style="background:${c2}"></b>`).join('')}</span>
+          <div class="disp ${on ? 'gold' : ''}" style="font-size:4.4q">${a}</div><div class="cap" style="margin-top:1q;font-size:1.25q">${b}</div><div style="font:400 1.8q/1.35 var(--f-body);margin-top:1.2q;color:${o ? 'var(--fg)' : 'var(--fg3)'}">${o ? c : 'Beat ' + DIFF[i - 1][0] + ' here to open it.'}</div>${on ? '<div class="cap gold" style="position:absolute;left:2.4q;bottom:1.6q;font-size:1.2q">Chosen</div>' : ''}</div>`; }).join(''); },
+    wait(S, ui) { const m = D().maps[mapIx(S.map)]; if (DSUI.screens.map.tab(S) === 1) return '';
+      return `<div class="abs" style="left:112q;top:56q;width:59.8q"><div class="cap">Who waits in ${esc(m.name)}</div><div style="display:flex;gap:1.4q;margin-top:1.4q">${m.rivals.map(n => { const d = D().duelists.find(x => x.name === n); if (!d) return ''; const k = own.known(S, d) && (own.duelist(S, d) || d.group !== 'secret');
+        return `<div style="flex:1;min-width:0;text-align:center"><div style="position:relative;height:12q;background:rgba(14,8,26,.5);box-shadow:inset 0 0 0 .12q rgba(233,196,106,.16)">${ui.img('d2-' + d.id, 'position:absolute;left:6%;top:6%;width:88%;height:88%;object-fit:contain', k ? '' : 'lock')}</div><div class="num" style="font-size:1.6q;margin-top:.7q;color:${own.duelist(S, d) ? 'var(--cyan)' : 'var(--fg2)'}">${k ? esc(d.name) : '?'}</div></div>`; }).join('')}</div>
+        <div class="f-info" style="font-size:1.7q;margin-top:1.4q;color:var(--fg2)">${esc(m.what || '')}</div></div>`; } },
+  acts: { ride(ui, i) { const S = ui.state; if (!own.map(S, +i)) { ui.emit('sfx', { name: 'no' }); ui.toast({ color: '#ff8a4c', cap: 'Land', title: 'Comes after ' + D().maps[0].name }); return; } S.map = D().maps[i].id; S.act = 0; DSUI.startRun(ui); },
     diff(ui, i) { const S = ui.state; if (!own.diff(S, +i)) { ui.emit('sfx', { name: 'no' }); return; } S.diff = +i; S.act = 0; DSUI.startRun(ui); },
     oath(ui, i) { const S = ui.state; S.oaths = S.oaths || []; const k = S.oaths.indexOf(+i); if (k < 0) S.oaths.push(+i); else S.oaths.splice(k, 1); ui.refresh(); } },
   keys: { LB(ui) { DSUI.screens.map.flip(ui); }, RB(ui) { DSUI.screens.map.flip(ui); }, Y(ui) { if (own.door(ui.state, 'wardrobe')) ui.show('looks'); }, X(ui) { if (own.has(ui.state, 'pool')) ui.show('loadout'); } },
   flip(ui) { const S = ui.state; if (!own.door(S, 'oaths')) return; S.mTab = S.mTab ? 0 : 1; ui.emit('sfx', { name: 'tab' }); ui.show('map', { instant: true, replace: true, push: false }); } });
-
 DSUI.define('looks', { name: 'Wardrobe: suit and board', group: 'Before the run', kind: 'menu', sky: skyMenu, back: backOr('title'),
   stage(S, ui) { const d = duelist(S.duelist); return `${head('What ' + esc(d.name) + ' rides in', 'Wardrobe')}<div data-part="lists"></div>
     <div class="halo" style="right:10q;bottom:6q;width:60q;height:14q;--hc:rgba(94,242,255,.3)"></div><div class="abs" data-hero style="right:2q;top:4q;width:72q;height:88q"></div>
@@ -427,34 +515,34 @@ DSUI.define('looks', { name: 'Wardrobe: suit and board', group: 'Before the run'
     board(ui, k) { const S = ui.state, d = duelist(S.duelist); if (!own.board(S, d, +k)) return ui.emit('sfx', { name: 'no' }); S.board = S.board || {}; S.board[d.id] = +k; ui.refresh(); } },
   });
 
-DSUI.define('loadout', { name: 'Loadout', group: 'Before the run', kind: 'menu', sky: skyMenu,
+/* loadout: the world blurred behind; each element shows an 8 by 5 grid of whole cards inside the safe area; the right side shows the focused card, the 16 roster places, the zones that ride and the Spells */
+const LC = { x: 6, y: 23.5, w: 8.4, h: 11.6, g: .9, cols: 8 };
+DSUI.define('loadout', { name: 'Loadout', group: 'Before the run', kind: 'menu', over: true, bpm: DBEAT,
   list: S => D().summons.filter(s => s.el === ELS[S.ldEl || 0]),
-  stage(S, ui) { return `<div class="abs" data-part="head" style="left:6q;top:5q"></div><div data-part="grid"></div>
-    <div class="rq" style="left:124q;right:4q;top:5q;bottom:11q"></div><div class="abs" data-part="side" style="left:127q;right:7q;top:8q"></div>
-    ${foot(ui, [ui.P('A', 'Switch on or off'), ui.P('MENU', 'Ride', 'Ride'), ui.P('B', 'Back')], true)}`; },
+  stage(S, ui) { return `<div class="f-blur"></div>
+    <div class="abs" data-part="head" style="left:6q;top:5.4q"></div><div data-part="grid"></div><div class="abs" data-part="side" style="left:96q;top:5.4q;width:76q"></div>
+    ${foot(ui, [ui.P('A', 'Switch on or off'), ui.P('MENU', 'Ride', 'Ride'), ui.P('B', 'Back')], false)}`; },
   parts: {
-    head(S) { const L = loadOf(S); return `<div class="cap">Loadout · what a run deals from</div><div class="disp gold" style="font-size:5.4q">Roster · ${L.length} of ${rosterMax(S)}</div>`; },
+    head(S) { const L = loadOf(S); return `<div class="cap">Loadout · what a run deals from</div><div class="disp gold" style="font-size:5.2q;margin-top:.8q">Roster <span class="num" style="font:600 4q/1 var(--f-num)">${L.length} / ${rosterMax(S)}</span></div>`; },
     grid(S, ui) { const def = DSUI.screens.loadout, L = def.list(S), ld = loadOf(S), main = ld[0];
-      let h = `<div class="abs" style="left:6q;top:17q;display:flex;gap:.8q">${ELS.map((e, i) => `<div class="tab ${i === (S.ldEl || 0) ? 'on' : ''}" data-f data-id="lel${i}" data-set="${J({ ldEl: i, ldSel: 0 })}" style="padding:1q 1.4q;font-size:1.5q"><i style="display:inline-block;width:1.2q;height:1.2q;transform:rotate(45deg);background:${EL[e]};margin-right:.7q"></i>${e}</div>`).join('')}</div>`;
-      L.forEach((s, i) => { const o = own.summon(S, s), inn = ld.includes(s.n);
-        h += card(ui, s.ids[0], `left:${6 + (i % 10) * 11.6}q;top:${23.4 + Math.floor(i / 10) * 16}q;height:15q`, { r: s.r, el: s.el, lock: !o, attrs: `data-f ${i === (S.ldSel || 0) ? 'data-first' : ''} data-id="ld${i}" data-set="${J({ ldSel: i })}" data-act="toggle:${i}"`,
-          extra: inn ? `<span style="position:absolute;inset:auto 0 0 0;height:2.3q;background:${s.n === main ? 'var(--violet)' : 'var(--gold)'};color:var(--void);font:700 1.4q/2.3q var(--f-num);text-align:center;letter-spacing:.1em">${s.n === main ? 'MAIN' : 'IN'}</span>` : (o ? '<span style="position:absolute;inset:0;background:rgba(9,6,15,.5)"></span>' : '') }); });
+      let h = `<div class="abs" style="left:6q;top:17.4q;display:flex;gap:.5q">${ELS.map((e, i) => `<div class="f-etab${i === (S.ldEl || 0) ? ' on' : ''}" data-f data-id="lel${i}" data-set="${J({ ldEl: i, ldSel: 0 })}"><i class="f-dia" style="background:${EL[e]}"></i>${e}</div>`).join('')}</div>`;
+      L.forEach((s, i) => { const o = own.summon(S, s), inn = ld.includes(s.n), x = LC.x + (i % LC.cols) * (LC.w + LC.g), y = LC.y + Math.floor(i / LC.cols) * (LC.h + LC.g);
+        h += `<div class="f-card${o ? '' : ' unk'}${o && !inn ? ' off' : ''}" data-f ${i === (S.ldSel || 0) ? 'data-first' : ''} data-id="ld${i}" data-set="${J({ ldSel: i })}" data-act="toggle:${i}" style="left:${x}q;top:${y}q;width:${LC.w}q;height:${LC.h}q;--rc:${o ? RCOL[s.r] : 'rgba(185,169,201,.18)'}">${ui.img(s.ids[0], '', o ? '' : 'lock')}<div class="cn">${o ? esc(s.n) : '? ? ?'}</div>${inn ? `<i class="in${s.n === main ? ' main' : ''}"></i>` : ''}</div>`; });
       return h; },
-    side(S, ui) { const ld = loadOf(S), n = ld.length, m = summon(ld[0]), row = (a, b) => `<div style="display:flex;justify-content:space-between;font-size:1.9q;padding:.5q 0;border-bottom:.15q dashed rgba(233,196,106,.25)"><span>${a}</span><span class="num gold">${b}</span></div>`;
-      const cap = rosterMax(S), mz = monsterZones(S), sz = spellZones(S), fu = own.has(S, 'fusion');
-      return `<div class="cap">The roster · ${cap} places${cap < 16 ? ', 16 at the most' : ''}</div><div style="display:grid;grid-template-columns:repeat(8,1fr);gap:.7q;margin:1.2q 0 1.4q">${Array.from({ length: 16 }, (_, i) => { const s = ld[i] && summon(ld[i]); return s ? card(ui, s.ids[0], 'position:relative;width:100%', { r: s.r }) : card(ui, '', 'position:relative;width:100%' + (i >= cap ? ';opacity:.22' : ''), { cls: 'back' }); }).join('')}</div>
-      ${cap < 16 ? row('More places', 'in the Deck Box') : ''}${fu ? row('Pairs that can fuse', n * (n - 1) / 2) : row('Fusion', 'in the Deck Box')}
-      <div class="cap" style="margin-top:1.8q">${['One rides', 'Two ride', 'Three ride', 'Four ride'][mz - 1]} at a time</div><div style="display:flex;gap:1q;margin:1q 0 .8q">${[0, 1, 2, 3].map(i => `<div class="zmini${i ? '' : ' on'}"${i >= mz ? ' style="opacity:.3"' : ''}>${i === 0 && m ? ui.img(m.ids[0]) : ''}<b>${ZN[i]}</b>${i === 0 ? '<span>MAIN</span>' : ''}</div>`).join('')}</div>
-      <div class="f2" style="font-size:1.75q;line-height:1.35">Zone I is your main creature, from the first second. ${mz > 1 ? 'Level-ups deal the others from this roster.' : 'More zones open in the Deck Box.'}${fu ? ' A Fusion frees a zone.' : ''}</div>
-      <div class="cap" style="margin-top:1.8q">Spells · ${sz} zone${sz > 1 ? 's' : ''}${sz < 4 ? ', more in the Deck Box' : ''}</div><div style="display:flex;gap:1q;margin:1q 0 .8q;--tw:6.4q">${[0, 1, 2, 3].map(i => spellHTML({ save: S.save, unl: S.unl }, ui, i, { rel: true })).join('')}</div>
-      <div class="f2" style="font-size:1.75q;line-height:1.35">Found in the run. A Spell is one stat for every summon, and it levels each time you take it again.</div>
-      <div class="cap" style="margin-top:1.8q">The map lends</div><div class="f2" style="font-size:1.75q;line-height:1.35">${own.has(S, 'natives') ? 'Up to 4 natives of ' + esc(D().maps[mapIx(S.map)].name) + ', once their family is open.' : 'Its natives, once the Deck Box opens them.'}</div>`; } },
-  comp(S, ui) { const s = DSUI.screens.loadout.list(S)[S.ldSel || 0]; if (!s) return ''; if (!own.summon(S, s)) return cb('Not found yet', `<p class="f2" style="font-size:2.3q">You have not met this one. Its shape is all you know.</p>`);
-    return cb(RN[s.r] + ' · ' + s.el, `<div class="disp gold" style="font-size:4.4q">${esc(s.n)}</div><p class="f2" style="font-size:2.3q">${esc(s.t)}</p>`) + cb('Three forms', `<div style="display:flex;gap:1.2q">${s.ids.map((id, i) => `<div style="flex:1;text-align:center">${ui.img(id, 'width:100%;aspect-ratio:1;background:#1b1229')}<div class="num mut" style="font-size:1.7q">L${[1, 5, 8][i]}</div></div>`).join('')}</div>`) + cb('', tl('Job', esc(s.job)) + tl('Family', esc(s.fam))); },
-  acts: { toggle(ui, i) { const S = ui.state, s = DSUI.screens.loadout.list(S)[i], ld = loadOf(S), no = t => { ui.emit('sfx', { name: 'no' }); if (t) ui.toast({ color: '#ff8a4c', cap: 'The roster', title: t }); }; if (!s || !own.summon(S, s)) return no(); if (s.n === ld[0]) return no('Your main creature always rides');
+    side(S, ui) { const ld = loadOf(S), n = ld.length, cap = rosterMax(S), mz = monsterZones(S), sz = spellZones(S), s = DSUI.screens.loadout.list(S)[S.ldSel || 0], fo = s && own.summon(S, s), m = summon(ld[0]);
+      const slots = Array.from({ length: 16 }, (_, i) => { const x = i % 8 * 9.5, y = Math.floor(i / 8) * 11.5, nm = ld[i] && summon(ld[i]);
+        return i >= cap ? `<div class="f-slot shut" style="left:${x}q;top:${y}q;width:8.6q;height:10.6q"></div>` : `<div class="f-slot${i === 0 ? ' main' : ''}" style="left:${x}q;top:${y}q;width:8.6q;height:10.6q">${nm ? ui.img(nm.ids[0]) : ''}</div>`; }).join('');
+      return `<div class="cap" style="color:${fo ? RCOL[s.r] : 'var(--fg2)'}">${fo ? RN[s.r] + ' · ' + esc(s.job) + ' · ' + esc(s.fam) : 'Not found yet'}</div>
+        <div class="disp ${fo ? 'gold' : ''}" style="font-size:4.6q;margin-top:.8q;${fo ? '' : 'color:var(--fg3)'}">${fo ? esc(s.n) : '? ? ?'}</div>
+        <div class="f-info" style="font-size:1.8q;margin-top:1q;min-height:5.4q;color:${fo ? 'var(--fg)' : 'var(--fg2)'}">${fo ? esc(s.t) : 'You have not met this one. Its shape is all you know.'}</div>
+        <div class="cap" style="margin-top:2.4q">Your roster · ${cap} places${cap < 16 ? ', 16 at the most' : ''}</div><div style="position:relative;height:23q;margin-top:1.4q">${slots}</div>
+        <div class="cap" style="margin-top:2q">${['One rides', 'Two ride', 'Three ride', 'Four ride'][mz - 1]} at a time</div>
+        <div style="position:relative;height:17q">${[0, 1, 2, 3].map(i => `<div class="f-zone${i === 0 ? ' on' : ''}${i >= mz ? ' shut' : ''}" style="left:${1.8 + i * 13}q;top:5.5q">${i === 0 && m ? ui.img(m.ids[0]) : `<span>${ZN[i]}</span>`}</div>`).join('')}</div>
+        <div class="cap">Spells · ${sz} zone${sz > 1 ? 's' : ''}${sz < 4 ? ' · more in the Deck Box' : ''}</div>
+        <div class="f-info" style="font-size:1.65q;margin-top:1q;color:var(--fg2)">Found in the run. A Spell is one stat for every summon, and it levels each time you take it again.</div>`; } },
+  acts: { toggle(ui, i) { const S = ui.state, s = DSUI.screens.loadout.list(S)[i], ld = loadOf(S), no = t => { ui.emit('sfx', { name: 'no' }); if (t) ui.toast({ color: '#ff8a4c', cap: 'The roster', title: t }); }; if (!s || !own.summon(S, s)) return no('Not found yet'); if (s.n === ld[0]) return no('Your main creature always rides');
       const k = ld.indexOf(s.n), cap = rosterMax(S); if (k >= 0) { ld.splice(k, 1); if (ld.length < 8) ui.toast({ color: '#ff8a4c', cap: 'The roster', title: 'Switch on ' + (8 - ld.length) + ' more to ride' }); } else if (ld.length < cap) ld.push(s.n); else return no(cap < 16 ? 'Your roster holds ' + cap + '. More places are in the Deck Box' : '16 is the most'); S.load = ld.slice(1); S.loadSet = true; ui.refresh(); } },
   keys: { MENU(ui) { if (loadOf(ui.state).length < 8) { ui.emit('sfx', { name: 'no' }); ui.toast({ color: '#ff8a4c', cap: 'The roster', title: 'Switch on at least 8' }); return; } DSUI.startRun(ui); } },
-  /* B leaves only with a whole roster */
   back(ui) { if (loadOf(ui.state).length < 8) { ui.emit('sfx', { name: 'no' }); ui.toast({ color: '#ff8a4c', cap: 'The roster', title: 'Switch on at least 8' }); return; } backOr('title')(ui); } });
 
 /* ====================================================================== THE RUN */
@@ -966,4 +1054,6 @@ DSUI.touchBind = ui => { const root = ui.el.querySelector('[data-tc]'); if (!roo
   ui.el.addEventListener('pointerup', up); ui.el.addEventListener('pointercancel', up); };
 DSUI.touchUse = (ui, label) => { ui.state.tAct = label ? 'USE' : 'GRIND'; const t = ui.el.querySelector('.tb.action .tbl'); if (t) t.textContent = ui.state.tAct; const n = ui.el.querySelector('.tb.action'); if (n) n.classList.toggle('use', !!label); };
 
+/* the pages of the Home group lie over the blurred last-map world, like the Loadout (BUILD-SPEC: all pages share the same look) */
+['quests', 'bestiary', 'deckbox', 'options', 'looks', 'records', 'stakes'].forEach(id => { const sc = DSUI.screens[id]; if (!sc || sc.kind === 'world') return; const st = sc.stage; sc.over = true; if (st) sc.stage = function (S, ui) { return '<div class="f-blur"></div>' + st.call(sc, S, ui); }; });
 })(typeof globalThis !== 'undefined' ? globalThis : window);
