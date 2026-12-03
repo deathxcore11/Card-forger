@@ -56,3 +56,4 @@ and the bug is not closed.
 
 The three rows dated 2026-11-13 were written from the project's report of that night, not from
 a re-run. The thread that owns each area confirms the cause when it writes the test.
+| 2026-12-02 | Duel Summoner browser game (front screens preview) | The Loadout showed blank cards for Pebble Golemling, Coin Crab, Burrow Mole and the starting summons that keep their first ids (wyv1, newt, rime, firefly, bonepup, toad, ferret). In the game's own screen every one of these draws from its baked model (checked in the browser: all 133 Earth and starting forms draw); the blank was in the preview's picture list, which only held the newer hm- ids. No card is blank in the game, so the test guards the rule: every kit summon's forms are baked models, and the ten named ones keep their own. | The kit's loadout was only looked at in a full-unlock preview; no test read the summon ids against the model pack. | duelsummoner/test/summon-thumbs.test.js |
