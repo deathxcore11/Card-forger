@@ -1173,7 +1173,7 @@ const DS_HOOKS = {
   skyView: () => skyMesh,       // test hook: the sky arena's view group (its kit list, userData.kit, and the altar slabs, userData.slabs(k, sec))
   courtNow: god => { game.opts.court = god; loadMapModels(godDeck(god)); skyArm(game, game.p.x, game.p.z); return enterSky(game); },       // test hook: meet a god in the sky arena here and now
   skyNow: () => { skyArm(game, game.p.x, game.p.z); return enterSky(game); },       // test hook: up to the sky arena from here
-  fitHud, minimap, props, game, input, chase, fusionFx, touch, pickAndUse, threads, ambient, toggleMap, mapIsOpen: () => mapOpen, cfg: CFG, camera, scene, actors, assets, prof,
+  fitHud, minimap, props, game, input, chase, fusionFx, showStop, touch, pickAndUse, threads, ambient, toggleMap, mapIsOpen: () => mapOpen, cfg: CFG, camera, scene, actors, assets, prof,
   mode: () => MODE, SD,
   beatVis: () => ({ sunP: E.sunP.value, muffleOn: !!audio.muffleOn, lowpass: audio.muffleF ? audio.muffleF.frequency.value : null, musicGain: audio.muffleG ? audio.muffleG.gain.value : null, sunDir: E.sunD.value.toArray(), sunOn: E.sunOn.value }),       // test hook: the sun's swell and the music's muffle (view/beatvis.js)
   start: begin, begin, results, setMode, menus, fx, onEvent, save,

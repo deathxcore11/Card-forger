@@ -54,13 +54,13 @@ export function phase(plan, t, out) {
 const bits = (P, L, R, a, w, m, f) => { for (let i = 0; i < m; i++) f(i, L.ang0 + L.dir * w * 0.5 + i / m * TAU); };
 const PART = {
   // fire: a rising flame ring: the ring on the ground, an inner ring, flame beads that flicker round it, and the flame wall standing on it
-  fire(P, L, R, t, w, a, m, wall) { P.ring(0, 0, R, a, 0); P.ring(0, 0, R * 0.7, a * 0.8, 0); bits(P, L, R, a, w, m, (i, ang) => P.disc(cos(ang) * R * 0.85, sin(ang) * R * 0.85, R * 0.07 * (0.65 + 0.35 * sin(w * 5 + i * 2.1)) * (i % 2 ? 0.8 : 1), a, 0)); wall(P, L, R * 0.9, R, t); },
+  fire(P, L, R, t, w, a, m, wall) { P.ring(0, 0, R, a, 0); P.ring(0, 0, R * 0.7, a * 0.8, 0); bits(P, L, R, a, w, m, (i, ang) => P.disc(cos(ang) * R * 0.85, sin(ang) * R * 0.85, R * 0.1 * (0.65 + 0.35 * sin(w * 5 + i * 2.1)) * (i % 2 ? 0.8 : 1), a, 0)); wall(P, L, R * 0.9, R, t); },
   // ice: a shard ring: the ring, shards of mixed length standing out of the middle, and the shard wall
   ice(P, L, R, t, w, a, m, wall) { P.ring(0, 0, R, a, 0); bits(P, L, R, a, 0, m, (i, ang) => P.fan(0, 0, R * (i % 2 ? 0.62 : 0.94), a, 0, ang, 3.2, false)); wall(P, L, R * 0.92, R, t); },
   // lightning: forked bolts: each bolt a thin wedge from the middle, a fork off it two thirds along; the angles step 8 times a second (a calm clock holds them still)
   lightning(P, L, R, t, w, a, m) { P.ring(0, 0, R, a * 0.7, 0); const nb = Math.max(1, Math.floor(m / 2)), step = Math.floor(w * 8);
     for (let i = 0; i < nb; i++) { const j = ((step * 7 + i * 13) % 17) / 17 - 0.5, ang = L.ang0 + i / nb * TAU + j * 0.35, len = R * (0.62 + 0.38 * (((i * 5 + step) % 4) / 3)), fa = ang + (i % 2 ? 0.6 : -0.6);
-      P.fan(0, 0, len, a, 0, ang, 1.8, false); P.fan(cos(ang) * len * 0.62, sin(ang) * len * 0.62, len * 0.38, a, 0, fa, 1.6, false); } },
+      P.fan(0, 0, len, a, 0, ang, 3.4, false); P.fan(cos(ang) * len * 0.62, sin(ang) * len * 0.62, len * 0.38, a, 0, fa, 3, false); } },
   // poison: a bubbling pool: the pool, its rim, and bubbles that grow and pop at different times
   poison(P, L, R, t, w, a, m) { P.disc(0, 0, R * 0.82, a * 0.7, 0); P.ring(0, 0, R, a, 0);
     for (let i = 0; i < m; i++) { const ang = L.ang0 + i * 2.399, d = R * (0.15 + 0.62 * (((i * 37) % 11) / 11)), u = (w * 0.9 + i * 0.311) % 1; P.disc(cos(ang) * d, sin(ang) * d, R * 0.075 * (u < 0.85 ? 0.3 + u : 0.05), a, 0); } },
@@ -80,7 +80,7 @@ const PART = {
 const FIXED = { fire: 2, ice: 1, lightning: 1, poison: 2, wind: 1, earth: 2, light: 1, dark: 5 };
 // a wall (fire, ice, dark only) rises with the plan: its height is a share of the radius; the lead's is the tallest. The plan's wall cap and the layer's wall element decide whether it is drawn.
 let curPlan = null;
-function wall(P, L, r, R, t) { if (L.wallEl < 0 || P.walls >= curPlan.wallCap) return; const g = Math.min(1, R / L.R), h = (2 + L.R * (L.big ? 0.3 : 0.2)) * g * Math.min(1, 0.3 + t * 0.7); P.wallH(r, h, L.wallEl); }
+function wall(P, L, r, R, t) { if (L.wallEl < 0 || P.walls >= curPlan.wallCap) return; const g = Math.min(1, R / L.R), h = (2.5 + L.R * (L.big ? 0.55 : 0.4)) * g * Math.min(1, 0.3 + t * 0.7); P.wallH(r, h, L.wallEl); }
 
 // One layer's primitives at t seconds into the plan. calm: Reduce motion or Reduce flashing (nothing turns, steps or pulses).
 export function emitLayer(P, plan, L, t, ph, calm) {
