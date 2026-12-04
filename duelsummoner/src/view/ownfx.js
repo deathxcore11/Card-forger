@@ -7,7 +7,7 @@
 //   - the GOVERNOR: two sums worked out on the CPU each frame from the records (the rasterised sum and the kept sum); over its limit uGovernor drops, smoothed over 0.3 s.
 // Owner tags (0 player, 1 enemy, 2 world): only owner 0 comes here; enemy and world effects keep their own draws and are never thinned. View only; it reads the sim's effect records and never writes the sim.
 import { GLSL } from './engine.js';
-const T = window.THREE, STRIDE = 12, MAXA = 96, MAXV = 32;
+const T = window.THREE, STRIDE = 12, MAXA = 144, MAXV = 32;
 
 // settings rows of spec 2.5: ink share, kept-sum limit (screens), rasterised limit (screens)
 export const SPELL_FX = { auto: { ink: 0.05, kept: 0.35, raster: 5.0 }, full: { ink: 0.08, kept: 0.5, raster: 5.0 }, soft: { ink: 0.025, kept: 0.2, raster: 5.0 } };

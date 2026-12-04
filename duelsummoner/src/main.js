@@ -89,6 +89,7 @@ import { loadPuffTexture, loadBlocks, blocksOn } from './view/models.js';
 import { FEEL } from './data/feel.js';
 import { feelPanel } from './view/feelpanel.js';
 import { FusionFx } from './view/fusionfx.js';
+import { ShowStopperFx } from './view/showstopper.js';
 import { RideFx } from './view/ridefx.js';
 import { spawnEnemy } from './sim/enemies.js';
 import { Props } from './view/props.js';
@@ -293,6 +294,7 @@ const rideFx = new RideFx(scene, fx, window.THREE);       // the ride's feedback
 const juice = new Juice(scene, (x, z) => heightAt(x, z), n => fx.shake(n)); juice.cam = camera;
 const groundLife = new GroundLife(scene); const skyLife = new SkyLife(scene);       // small life on the ground of the open world: tufts, stones, flowers, shards (view only)
 const actors = new Actors(scene, assets, fx); actors.ownCtx = { camera, renderer };
+const showStop = new ShowStopperFx(fx, juice, actors);       // the show-stopper and God Attack looks, the status signatures and the role cues: src/view/showstopper.js
 const fusionFx = new FusionFx(fx, juice, actors);       // the attack rule's looks the sim's own records do not draw (statuses, zones, Charge, Totem, Eruption, reaction kinds): src/view/fusionfx.js
 // the approved boards (level editor DUEL-10, DUEL-21, DUEL-22): the rider stands on the character's own board in place of the ride card once the board
 // engine has loaded (src/view/boards.js); ?board=3 (k) or ?board=kael-10 (id) picks one to look at, else the character's Common starter (no board picker yet)
@@ -740,6 +742,7 @@ function onEvent(type, a, b, c, data) {
   soundFor(type, a, b, c, data);
   if (type === 'parkin' || type === 'objdone' || type === 'objlit' || type === 'parkclear' || type === 'parktime') pov.event(type, a, b, c, data);
   rideFx.event(type, a, b, c, data, game.p);
+  if (type === 'showstopper' || type === 'stopper' || type === 'rolemoment' || type === 'rolemend') showStop.event(game, type, a, b, c, data);
   if (type === 'fire') fusionFx.onFire(game, a, b, c, data); else if (type === 'reaction') fusionFx.onReaction(game, a, b, data); else if (type === 'fxrider') fusionFx.onRider(game, a, b, c, data); else if (type === 'fxtotem') fusionFx.onTotem(game, a, b, c, data);
   if (type === 'hurt' && !c) actors.riderShot(b ? 'hit_heavy' : 'hit_light');       // the rider's flinch, once, on the hit itself
   if (type === 'bosscard') { const el = $('bosscard'); if (kit && kit.bossCard()) { /* the kit's boss bar slams the name */ } else if (el) { el.textContent = data; el.classList.add('on'); document.body.classList.add('cardon'); clearTimeout(el._t); el._t = setTimeout(() => { el.classList.remove('on'); document.body.classList.remove('cardon'); }, 2500); } }       // the stage boss's name, in the top third, 2.5 s
@@ -770,7 +773,7 @@ function onEvent(type, a, b, c, data) {
   else if (type === 'bracebreak') { const y = groundY(a, b); fx.burst(a, y + 1.4, b, 40, 0xbfe8ff, 9, 6, 0.4, 0.7, 6); fx.ring(a, y + 0.3, b, 4, 0x7fd4ff, 0.5); fx.word(a, y + 3.2, b, 'Brace Break', '#bfe8ff'); fx.shake(0.15); }       // the brace shatters       // the card hit a big body: a stagger
   else if (type === 'swipe') fx.shake(0.05);       // a Fusion's claws: the swipe is drawn by the sim's fan; a small kick
   else if (type === 'reaction') { const y = Math.min(heightAt(a, b), 40) + 2.6; fx.word(a, y, b, data || '', '#ffe9a8'); fx.burst(a, y - 1.2, b, 14, 0xfff0c0, 5, 4, 0.3, 0.5, 4); fx.shake(0.04); }       // a reaction: its name over the enemy, a spray of light
-  else if (type === 'stopper') fx.shake(0.22);       // a show-stopper: one firm shake, inside the comfort limit, no strobe
+  else if (type === 'stopper') { if (c !== undefined && data) fx.moment('god-attack', 'A', { shake: 0.3 }); else fx.shake(0.22); }       // a show-stopper: one firm shake, inside the comfort limit, no strobe
   else if (type === 'smash') { smashProp(b, c); groundLife.flatten(b, c, 3.2); const y = groundY(b, c), G0 = curTheme && curTheme.id !== 'desert' && curTheme.ground, cols = a === 3 ? [0xd6b98a, 0x8a5a3a, 0xc9a24a] : G0 ? [G0.tintA, G0.lee, G0.lit] : [0x8f8372, 0x6a4a30, 0xe6dcc4];       /* a broken prop throws blocks in its own map's colours */ for (const h of cols) juice.debris(b, y + 0.4, c, 7, h, 7, 0.44); juice.ring(b, y + 0.12, c, 2.8, null, 0xe8d8b0, 0.4); juice.flash(b, y + 1, c, 0xfff0d0, 3.2, 0.16); if ((b - ip.x) * (b - ip.x) + (c - ip.z) * (c - ip.z) < 200) fx.shake(0.1); }       // a prop smashed: it leaves the map in a burst of its own blocks, a dust ring and a kick
   else if (type === 'chip') { const y = groundY(a, b), G0 = curTheme && curTheme.id !== 'desert' && curTheme.ground, big = (c || 5) >= 4; juice.debris(a, y + 0.6, b, big ? 5 : 3, G0 ? G0.lee : 0x8f8372, 5, 0.26); juice.debris(a, y + 0.6, b, big ? 3 : 2, G0 ? G0.lit : 0xd9b872, 4, 0.2); juice.flash(a, y + 0.9, b, 0xfff0d0, big ? 2.4 : 1.4, 0.14); if (big) juice.ring(a, y + 0.12, b, 1.6, null, G0 ? G0.lit : 0xe8d8b0, 0.25); }       // something hit rock or a prop: chips in the map's own stone colours
   else if (type === 'knock') { actors.throwEnemy(a, b, c); fx.shake(0.08); }       // a small enemy ridden through: thrown up and away in an arc       // a small enemy ridden through: thrown up and away
@@ -1111,7 +1114,7 @@ function frame(now) {
   { const B = beat(), rm = save.settings.reduceMotion; blitMat.uniforms.uVibeT.value = (performance.now() / 1000 * 0.03) % 1; document.documentElement.style.setProperty('--beat', rm ? '0' : B.pulse.toFixed(2)); { const U = blitMat.uniforms, on = MODE === 'play' && game.p && save.settings.vision !== false && !(arenaV && arenaV.on); if (arenaV && arenaV.on) U.uVis.value = 0; U.uVis.value += ((on ? (rm ? 0.3 : 0.62) : (MODE !== 'play' && save.settings.vision !== false ? (rm ? 0.12 : 0.26) : 0)) - U.uVis.value) * 0.05; /* the menus keep a quiet share of the vision look behind them */ U.uVisT.value = (performance.now() / 1000) % 2000; if (MODE === 'play' && game.p) U.uVisP.value.set(game.p.x, game.p.z);       /* the vision's centre and the mist's (groundfx.js MIST_GLSL) */ juice.motes(on ? game.p.x : 0, on ? game.p.y : 0, on ? game.p.z : 0, U.uVisT.value, on ? U.uVis.value / 0.62 : 0, camera.position.x, camera.position.y, camera.position.z, MODE === 'play' && !!game.p); const pl = MODE === 'play' && game.p; WT.value = U.uVisT.value; setMist(curTheme, pl ? heightAt(game.p.x, game.p.z) : 0, U.uVisT.value, pl && game.map && game.map.big && !(arenaV && arenaV.on)); if (pl && detailLevel() !== 'low') groundLife.update(game.p.x, game.p.z, dtReal || 0.016); if (pl) skyLife.update(game.p.x, game.p.z, dtReal || 0.016, heightAt); if (pl) { const gy = heightAt(game.p.x, game.p.z); groundTrack(game.p.x, game.p.z, game.p.y - gy < 0.2, dtReal || 0.016); { const PK = game.map && game.map.world && game.map.world.parks; setGroundParks(PK ? PK.near(camera.position.x, camera.position.z, 260).sort((p1, p2) => ((p1.x - camera.position.x) ** 2 + (p1.z - camera.position.z) ** 2) - ((p2.x - camera.position.x) ** 2 + (p2.z - camera.position.z) ** 2)) : []); } } } }       // the vision look: flowing colour over the land, contour light bands and floating motes, none of it on the beat (owner, 2 Dec: no world-wide beat look); --beat stays for the UI's own glow
   sunBeat();       // the one beat left in the world: the sky's light swells a little on the beat, by Flow and speed (view/beatvis.js)
   muffle(muffleWanted(MODE)); offerBounce();       // a pick-3 offer or the pause screen: the music muffled, the offer cards bounce on the beat
-  if (MODE === 'play') fusionFx.frame(game, Math.min(0.05, dtReal || 0.016));
+  if (MODE === 'play') { fusionFx.frame(game, Math.min(0.05, dtReal || 0.016)); showStop.frame(game, Math.min(0.05, dtReal || 0.016)); } blitMat.uniforms.uDim.value = MODE === 'play' ? showStop.dim : 0;
   juice.focus = arenaV && arenaV.on ? null : game.p; for (const o of game.fx || []) if (o.on) juice.rec(o); juice.amount = save.settings.reduceMotion ? 0.4 : 1; juice.update(Math.min(0.05, dtReal || 0.016));
   if (!(arenaV && arenaV.on)) rideFx.frame(game, Math.min(0.1, dtReal || 0.016));
   fx.update(dtReal, camera);
