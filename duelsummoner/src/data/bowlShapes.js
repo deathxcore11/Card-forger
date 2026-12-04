@@ -24,7 +24,7 @@ export const BOWLS = {
   snake: { name: 'Snake run', note: 'A long winding run that swings left and right: a flowing line from one end to the other.', depth: 3,
     pts: () => band(Array.from({ length: 7 }, (_, i) => [-36 + i * 12, 6 * Math.sin(i / 6 * Math.PI * 2.5)]), 7.5).map(([u, v]) => [r2(u), r2(v), undefined, 6]) },
   deep: { name: 'Deep round bowl', note: 'A big deep round bowl with a flat bottom, a little longer than wide: steep walls and real vert at the top.', depth: 3.6,
-    pts: P(Array.from({ length: 16 }, (_, i) => { const a = i / 16 * Math.PI * 2; return [15 * Math.cos(a), 13 * Math.sin(a)]; }), 6) },
+    pts: P(Array.from({ length: 16 }, (_, i) => { const a = i / 16 * Math.PI * 2; return [15 * Math.cos(a), 13 * Math.sin(a)]; }), 7) },
 };
 export const BOWL_KEYS = Object.keys(BOWLS);
 // one bowl as a park sweep op at (cu, cv), turned rot quarter turns counter-clockwise
