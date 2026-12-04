@@ -80,10 +80,23 @@ function pose(rd, p, t, ctx) {
   else if (m.last !== ch0.c && ch0.c.ev) for (const e of ch0.c.ev) if (e[0] <= ch0.t && e[0] < .05) ev.push([e[1], e[2]]);
   m.last = ch0.c; m.lastT = ch0.t;
   for (const s of m.drv.mem.shots) { const u = (b - s.start) / (s.c.len || 1), u0 = s.u == null ? -1 : s.u; if (u >= 0) for (const e of M.events(s.c, u0, Math.min(1, u))) ev.push([e[1], e[2]]); s.u = u; }
-  const out = split(ch); out.ev = ev; out.clip = ch0.c.id; ramp(out, p, ctx, rd);
+  const out = split(ch); out.ev = ev; out.clip = ch0.c.id; ramp(out, p, ctx, rd); calm(out, m, t, ch0.c.id === 'idle');
   // the game keeps its own card and drops body.board, so the rider is lifted only by how far it clears the card in the clip (rider.py minus board.py), never more (the owner, 1 Dec: "on ollie the dude jumps off the board")
   if (ctx.gameCard !== false && out.body.rider && out.body.rider.py != null) out.body.rider.py = M.cl(out.body.rider.py - ((out.body.board && out.body.board.py) || 0), 0, ctx.flipClear == null ? 2 : ctx.flipClear);       // at most 2 blocks: just room for the card to turn under the feet
   return out;
+}
+// standing still on the card (the owner, 4 Dec, the title screen: "weird"): the cloth and the twist of the body must read calm at the game's
+// low-res block look, where a few degrees on a big flat cape or a scarf tail swinging out read as a twitch. While the idle plays, every
+// extra part (scarf, cape, tail, kite, halo...) moves at half its size and follows a slow lag (0.45 s), and the shoulders' twist is cut to 40%.
+// It eases in and out over 0.4 s so nothing jumps when he starts or stops riding.
+const CORE = { card: 1, trail: 1, legs: 1, torso: 1, armL: 1, armR: 1, head: 1 };
+function calm(out, m, t, on) {
+  const dt = M.cl(t - (m.calmT == null ? t : m.calmT), 0, .1); m.calmT = t;
+  const k = m.calmK = M.cl((m.calmK || 0) + (on ? dt : -dt) / .4, 0, 1); if (k <= 0) { m.calm = null; return; }
+  const S = m.calm || (m.calm = {}), a = 1 - Math.exp(-dt / .45);
+  for (const n in out.parts) { if (CORE[n]) continue; const P = out.parts[n];
+    for (const c of ['rx', 'ry', 'rz']) { if (P[c] == null) continue; const key = n + '.' + c, tgt = P[c] * (1 - .5 * k); S[key] = S[key] == null ? tgt : S[key] + (tgt - S[key]) * a; P[c] += (S[key] - P[c]) * k; } }
+  const U = out.body.upper; if (U && U.ry != null) U.ry *= 1 - .6 * k;
 }
 // the ramp layer (the owner's reference ride, 1 Dec): added on top of whatever move plays, from what the surface is doing. Every input is optional.
 //   ctx.press    (normal force / weight) - 1, -1..1: + compress at the bottom of a transition, - extend cresting a lip

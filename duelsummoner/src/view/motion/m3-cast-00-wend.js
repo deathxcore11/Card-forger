@@ -8,12 +8,12 @@ M.cast('wend', {
   name: 'Wend', about: 'Unhurried and low in the hips. Long, easy carves; the scarf and cape do the talking. Quiet, then sudden.',
   style: { w: .45, snap: .45, float: .6, flair: .55, bounce: .45, lean: .7, tuck: .5, arms: 'wide', spin: 1, el: 'Starter' },
   clips: {
-    idle: S => ({ len: 4, loop: true, q: 'bar', mood: true, name: 'Idle on the card',
-      tr: { 'lift.py': osc(.8, 1, 0), 'lift.rx': osc(.03, 1, .25), 'rider.crouch': { k: [[0, .08]], o: [[-.05, 4, 0, 2]] }, 'upper.ry': osc(.06, 1, .1),
-        'head.ry': { k: [[0, .5]], o: [[.18, 1, 0]] }, 'head.rx': osc(-.05, 4, .15, 2), 'torso.rx': { k: [[0, .06]], o: [[-.02, 4, .08, 2]] },
-        'armL.rz': { k: [[0, .2]], o: [[.04, 2, 0]] }, 'armR.rz': { k: [[0, -.12]], o: [[.03, 2, .3]] }, 'armR.rx': .25,
-        'scarf.rz': osc(.16, 2, .2), 'scarf.ry': osc(.14, 1, 0), 'cape.rz': osc(.07, 1, .5), 'cape.rx': osc(.05, 2, .1) },
-      note: 'Weight on the back foot, one hand resting by the sash, the veil turning slowly to the horizon. The knees give on every beat.' }),
+    idle: S => ({ len: 8, loop: true, q: 'bar', mood: true, name: 'Idle on the card',
+      tr: { 'lift.py': osc(.5, 2, 0), 'lift.rx': osc(.015, 1, .25), 'rider.crouch': { k: [[0, .08]], o: [[-.03, 8, 0, 2]] }, 'upper.ry': osc(.03, 1, .1),
+        'head.ry': { k: [[0, .45]], o: [[.12, 1, 0]] }, 'head.rx': osc(-.03, 2, .15), 'torso.rx': { k: [[0, .06]], o: [[-.015, 8, .08, 2]] },
+        'armL.rz': { k: [[0, .2]], o: [[.03, 2, 0]] }, 'armR.rz': { k: [[0, -.12]], o: [[.02, 2, .3]] }, 'armR.rx': .25,
+        'scarf.rz': osc(.06, 1, .2), 'scarf.ry': osc(.04, 1, .45), 'cape.rz': osc(.025, 1, .5), 'cape.rx': osc(.02, 2, .1) },       // 4 Dec: calm on the title at the game's block look; two bars, everything slow
+      note: 'Weight on the back foot, one hand resting by the sash, the veil turning slowly to the horizon over two bars. The knees give softly on every beat; the scarf and cape only drift.' }),
     fidget_a: { name: 'Looks at the mark on his hand', len: 8, q: 'bar',
       tr: poses([[0, {}], [.15, { 'armL.rx': -1.25, 'armL.rz': -.35, 'head.rx': .45, 'head.ry': .35, 'upper.ry': .2, 'rider.crouch': .25 }, 's'],
         [.45, { 'armL.rx': -1.3, 'armL.rz': -.4, 'armL.ry': .5, 'head.rx': .5, 'head.ry': .4, 'upper.ry': .22, 'rider.crouch': .3, 'fx.glow': .8 }, 's'],

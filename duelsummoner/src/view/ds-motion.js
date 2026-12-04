@@ -516,12 +516,12 @@ M.cast('wend', {
   name: 'Wend', about: 'Unhurried and low in the hips. Long, easy carves; the scarf and cape do the talking. Quiet, then sudden.',
   style: { w: .45, snap: .45, float: .6, flair: .55, bounce: .45, lean: .7, tuck: .5, arms: 'wide', spin: 1, el: 'Starter' },
   clips: {
-    idle: S => ({ len: 4, loop: true, q: 'bar', mood: true, name: 'Idle on the card',
-      tr: { 'lift.py': osc(.8, 1, 0), 'lift.rx': osc(.03, 1, .25), 'rider.crouch': { k: [[0, .08]], o: [[-.05, 4, 0, 2]] }, 'upper.ry': osc(.06, 1, .1),
-        'head.ry': { k: [[0, .5]], o: [[.18, 1, 0]] }, 'head.rx': osc(-.05, 4, .15, 2), 'torso.rx': { k: [[0, .06]], o: [[-.02, 4, .08, 2]] },
-        'armL.rz': { k: [[0, .2]], o: [[.04, 2, 0]] }, 'armR.rz': { k: [[0, -.12]], o: [[.03, 2, .3]] }, 'armR.rx': .25,
-        'scarf.rz': osc(.16, 2, .2), 'scarf.ry': osc(.14, 1, 0), 'cape.rz': osc(.07, 1, .5), 'cape.rx': osc(.05, 2, .1) },
-      note: 'Weight on the back foot, one hand resting by the sash, the veil turning slowly to the horizon. The knees give on every beat.' }),
+    idle: S => ({ len: 8, loop: true, q: 'bar', mood: true, name: 'Idle on the card',
+      tr: { 'lift.py': osc(.5, 2, 0), 'lift.rx': osc(.015, 1, .25), 'rider.crouch': { k: [[0, .08]], o: [[-.03, 8, 0, 2]] }, 'upper.ry': osc(.03, 1, .1),
+        'head.ry': { k: [[0, .45]], o: [[.12, 1, 0]] }, 'head.rx': osc(-.03, 2, .15), 'torso.rx': { k: [[0, .06]], o: [[-.015, 8, .08, 2]] },
+        'armL.rz': { k: [[0, .2]], o: [[.03, 2, 0]] }, 'armR.rz': { k: [[0, -.12]], o: [[.02, 2, .3]] }, 'armR.rx': .25,
+        'scarf.rz': osc(.06, 1, .2), 'scarf.ry': osc(.04, 1, .45), 'cape.rz': osc(.025, 1, .5), 'cape.rx': osc(.02, 2, .1) },       // 4 Dec: calm on the title at the game's block look; two bars, everything slow
+      note: 'Weight on the back foot, one hand resting by the sash, the veil turning slowly to the horizon over two bars. The knees give softly on every beat; the scarf and cape only drift.' }),
     fidget_a: { name: 'Looks at the mark on his hand', len: 8, q: 'bar',
       tr: poses([[0, {}], [.15, { 'armL.rx': -1.25, 'armL.rz': -.35, 'head.rx': .45, 'head.ry': .35, 'upper.ry': .2, 'rider.crouch': .25 }, 's'],
         [.45, { 'armL.rx': -1.3, 'armL.rz': -.4, 'armL.ry': .5, 'head.rx': .5, 'head.ry': .4, 'upper.ry': .22, 'rider.crouch': .3, 'fx.glow': .8 }, 's'],
@@ -6528,10 +6528,23 @@ function pose(rd, p, t, ctx) {
   else if (m.last !== ch0.c && ch0.c.ev) for (const e of ch0.c.ev) if (e[0] <= ch0.t && e[0] < .05) ev.push([e[1], e[2]]);
   m.last = ch0.c; m.lastT = ch0.t;
   for (const s of m.drv.mem.shots) { const u = (b - s.start) / (s.c.len || 1), u0 = s.u == null ? -1 : s.u; if (u >= 0) for (const e of M.events(s.c, u0, Math.min(1, u))) ev.push([e[1], e[2]]); s.u = u; }
-  const out = split(ch); out.ev = ev; out.clip = ch0.c.id; ramp(out, p, ctx, rd);
+  const out = split(ch); out.ev = ev; out.clip = ch0.c.id; ramp(out, p, ctx, rd); calm(out, m, t, ch0.c.id === 'idle');
   // the game keeps its own card and drops body.board, so the rider is lifted only by how far it clears the card in the clip (rider.py minus board.py), never more (the owner, 1 Dec: "on ollie the dude jumps off the board")
   if (ctx.gameCard !== false && out.body.rider && out.body.rider.py != null) out.body.rider.py = M.cl(out.body.rider.py - ((out.body.board && out.body.board.py) || 0), 0, ctx.flipClear == null ? 2 : ctx.flipClear);       // at most 2 blocks: just room for the card to turn under the feet
   return out;
+}
+// standing still on the card (the owner, 4 Dec, the title screen: "weird"): the cloth and the twist of the body must read calm at the game's
+// low-res block look, where a few degrees on a big flat cape or a scarf tail swinging out read as a twitch. While the idle plays, every
+// extra part (scarf, cape, tail, kite, halo...) moves at half its size and follows a slow lag (0.45 s), and the shoulders' twist is cut to 40%.
+// It eases in and out over 0.4 s so nothing jumps when he starts or stops riding.
+const CORE = { card: 1, trail: 1, legs: 1, torso: 1, armL: 1, armR: 1, head: 1 };
+function calm(out, m, t, on) {
+  const dt = M.cl(t - (m.calmT == null ? t : m.calmT), 0, .1); m.calmT = t;
+  const k = m.calmK = M.cl((m.calmK || 0) + (on ? dt : -dt) / .4, 0, 1); if (k <= 0) { m.calm = null; return; }
+  const S = m.calm || (m.calm = {}), a = 1 - Math.exp(-dt / .45);
+  for (const n in out.parts) { if (CORE[n]) continue; const P = out.parts[n];
+    for (const c of ['rx', 'ry', 'rz']) { if (P[c] == null) continue; const key = n + '.' + c, tgt = P[c] * (1 - .5 * k); S[key] = S[key] == null ? tgt : S[key] + (tgt - S[key]) * a; P[c] += (S[key] - P[c]) * k; } }
+  const U = out.body.upper; if (U && U.ry != null) U.ry *= 1 - .6 * k;
 }
 // the ramp layer (the owner's reference ride, 1 Dec): added on top of whatever move plays, from what the surface is doing. Every input is optional.
 //   ctx.press    (normal force / weight) - 1, -1..1: + compress at the bottom of a transition, - extend cresting a lip
