@@ -541,7 +541,8 @@ export class Actors {
     this._board(g, p, px, py, pz, dt); if (this._bRideOn) this.player.visible = false;
     { const id = this._riderId(g), M = BLOCKS[id], on = !!M && !this._bRideOn && !(g.over && !g.won); if (M && !this._bFoot) { this._bFoot = {}; } let F = this._bFoot && this._bFoot[id]; if (M && !F) { F = this._bFoot[id] = this._blk(id, 1.8, 'y', false); this.scene.add(F); }
       if (this._bFoot) for (const k in this._bFoot) this._bFoot[k].visible = on && k === id;
-      if (on) { F.position.copy(this.player.position); F.rotation.y = this.player.rotation.y; F.scale.setScalar(g.oaths.small ? 0.5 : 1); this.player.visible = false; } }       // the block look on foot this._lit(g, dt); this._rollers(g); this._arenaSeals(g);
+      if (on) { F.position.copy(this.player.position); F.rotation.y = this.player.rotation.y; F.scale.setScalar(g.oaths.small ? 0.5 : 1); this.player.visible = false; } }       // the block look on foot
+    this._lit(g, dt); this._rollers(g); this._arenaSeals(g);
     {   // lean into movement, landing squash, dash trail, slide dust
       const ud = this.player.userData, lean = ud.lean, sp = Math.sqrt((p.vx || 0) * (p.vx || 0) + (p.vz || 0) * (p.vz || 0));
       const want = p.sliding || fx.rm_ ? 0 : Math.min(0.28, sp * 0.03);
