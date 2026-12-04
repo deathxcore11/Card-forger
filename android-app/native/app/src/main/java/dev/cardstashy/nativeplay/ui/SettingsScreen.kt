@@ -695,6 +695,7 @@ private fun ConsoleNote(text: String, foot: Boolean = false) =
 /** This build's notes: short, plain, what a player would notice. */
 internal const val NEWEST_NOTES = 5
 internal val WHATS_NEW = listOf(
+    "Duel Summoner" to "Duel Summoner: summons are weapons with up to 3 modifiers by rarity (a 4th gold slot from a Legendary item or boon), each Fusion is one big attack with its own look, park goals fill from banked score, markers and pickups have sounds, and the summoner\u2019s own ground effects draw again.",
     "Duel Summoner" to "Duel Summoner: creatures are now drawn at the rider\u2019s scale, Hard\u2019s third-stage boss is trimmed, butterflies drift over the desert, and 21 creatures that stood still now move.",
     "Duel Summoner" to "Duel Summoner\u2019s new front screens: a loading screen, the start screen, and the menu, duelist, land, loadout, Collection, Deck Box and Options screens. Also dug-in bowls, every duelist in their new look, and the sky arena\u2019s half-pipe ring.",
     "Duel Summoner" to "Duel Summoner\u2019s newest build: music visuals, offers and pause bounce to a muffled beat, a new rarity table, Fusion riders and mutations with their own looks, and Fusion bodies for the Court\u2019s summons.",
