@@ -5,6 +5,8 @@ import { loadBoards, boardSpec } from './boards.js';
 const T = window.THREE, SIZE = 192, cache = new Map(), waiting = new Map();
 let R = null, rt = null, S = null, cam = null, buf = null, cv = null;
 export function initThumbs(renderer) { R = renderer; }
+let fuseArt = null;       // actors.js hands in how a Fusion's body is made: { leaves(id) the parent body ids to load, build(id) fuses it into BLOCKS['fx_' + id] }
+export function setFusionArt(f) { fuseArt = f; }
 function draw(id) {
   const model = BLOCKS[id]; if (!model || !R) return null;
   if (!rt) { rt = new T.WebGLRenderTarget(SIZE, SIZE); S = new T.Scene(); S.add(new T.HemisphereLight(0xfff3d6, 0x5a4a78, 0.72)); const sun = new T.DirectionalLight(0xffe2b0, 0.5); sun.position.set(2.5, 4, 3); S.add(sun); cam = new T.PerspectiveCamera(30, 1, 0.01, 500); buf = new Uint8Array(SIZE * SIZE * 4); cv = document.createElement('canvas'); cv.width = cv.height = SIZE; }
@@ -22,7 +24,8 @@ export function thumbInto(el, id) {
   if (!R || !id) return; const have = cache.get(id); if (have) { el.src = have; el.hidden = false; return; }
   if (cache.has(id)) return;       // known missing
   let L = waiting.get(id); if (L) { L.push(el); return; } L = [el]; waiting.set(id, L);
-  loadMapModels([id]).then(() => { let url = null; try { url = draw(id); } catch (e) { console.warn('thumb', id, e.message); } cache.set(id, url); waiting.delete(id); if (url) for (const q of L) { q.src = url; q.hidden = false; } });
+  const fx = id.startsWith('fx_') && fuseArt, need = fx ? fuseArt.leaves(id.slice(3)) : [id];       // a Fusion's fused body: its parents' bodies load first, then the body is fused (the field's own rule)
+  loadMapModels(need).then(() => { let url = null; try { if (fx) fuseArt.build(id.slice(3)); url = draw(id) || (fx && need[0] ? draw(need[0]) : null); }       /* no fused body (the block runtime is missing): its first parent's body, never a blank card */ catch (e) { console.warn('thumb', id, e.message); } cache.set(id, url); waiting.delete(id); if (url) for (const q of L) { q.src = url; q.hidden = false; } });
 }
 // A board's picture (the Wardrobe, the Deck Box, a board toast): the boards engine's own board for id ('wend-3'), drawn once from above its near side, without its trail
 const BW_ = 288, BH_ = 160; let brt = null, bS = null, bcam = null, bbuf = null, bcv = null;
@@ -49,5 +52,4 @@ export function boardThumbInto(el, id) {
   loadBoards().then(ok => { let url = null; if (ok) try { const ch = String(id).replace(/-\d+$/, ''), sp = boardSpec(ch, id); url = sp && sp.id === id ? drawBoard(sp) : null; } catch (e) { console.warn('board thumb', id, e.message); }
     cache.set(key, url); waiting.delete(key); if (url) for (const q of L) { q.src = url; q.hidden = false; } });
 }
-// the bodies of the six hand-made summons (the same table the field uses)
-export const HAND_BODY = { 'ember-wyvern': ['wyv1', 'wyv2', 'wyv3'], 'cinder-hatchling': ['hat1', 'hat2', 'hat3'], 'sigil-familiar': ['familiar'], 'twinflare-tyrant': ['tyrant'], 'rune-apprentice': ['newt'], 'astral-magus': ['strix'] };
+export { HAND_BODY, summonArt } from '../data/summonArt.js';

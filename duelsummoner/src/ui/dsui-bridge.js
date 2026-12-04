@@ -13,7 +13,7 @@ import { OATHS, MAPS } from '../data/progress.js';
 import { mapOpen, diffUnlocked, oathOpen, DIFF_ORDER, closestQuests, questProgress } from '../core/meta.js';
 import { defaultFor } from './settings-schema.js';
 import { deviceClass } from './device.js';
-import { thumbInto, boardThumbInto, HAND_BODY } from '../view/thumbs.js';
+import { thumbInto, boardThumbInto, summonArt } from '../view/thumbs.js';
 import { formOf } from '../data/cards.js';
 import { rosterOf } from '../data/roster.js';
 import { duelistOpen } from '../core/court.js';
@@ -105,7 +105,7 @@ export function mountKit(env) {
   };
 
   // ---- the run's own numbers, for the pause screen and results
-  const dressMon = m => { const D = MONSTERS[m.id] || FUSIONS[m.id] || {}, f = formOf(m.id, m.level), art = D.roster && D.forms ? (D.forms[f] || D.forms[0]).modelId : HAND_BODY[m.id] ? HAND_BODY[m.id][Math.min(f, HAND_BODY[m.id].length - 1)] : '';
+  const dressMon = m => { const D = MONSTERS[m.id] || FUSIONS[m.id] || {}, f = formOf(m.id, m.level), art = summonArt(m.id, m.level);
     return { name: D.name || m.id, art, fus: !!D.from, el: EL_OF[(D.elements || [])[0]] || 'dark' }; };
   const dressSpell = dressSpellForKit;
   const itemArt = id => (ITEMS[id] && ITEMS[id].v2 ? 'it-' + id : null);

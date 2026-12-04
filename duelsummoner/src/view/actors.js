@@ -25,6 +25,7 @@ import { POWERUPS } from '../data/powerups.js';
 import { BLOCKS, blockGroup, blockMerged, animateBlocks, blockSwing } from './models.js';
 import { riderModel } from '../data/court.js';
 import { fusedBody } from './chimera.js';
+import { setFusionArt } from './thumbs.js';
 // a Fusion's fused body (the lab's v7 body rule): one body of its two parents' full forms. A parent that is itself a Fusion is fused first, even when it was
 // never drawn (a Fusion of Fusions made straight from the bench or the Fusion Lab), so a Greater or Super Fusion always gets a body. Cached in BLOCKS['fx_' + id].
 function fusedOf(id, depth = 0) {
@@ -47,6 +48,8 @@ export function setBossModel(id, have) { if (have(id)) { BLK_SPECIAL.pharaoh = i
 const BLK_SUMMON = LEGACY_BODY;       // the roster renamed the Rune Apprentice to the Rune Newt and the Astral Magus to the Astral Strix (22 Nov)
 const BLK_SPECIAL = { warden: 'warden', pharaoh: 'king', idol: 'jackalT' };       // the gate boss is the Hollow King; the Twin Jackal Idols are a pair (jackalT and jackalC)
 const blkSummon = (id, form) => { const R = MONSTERS[id] && MONSTERS[id].roster ? MONSTERS[id].forms.map(f => f.modelId) : FUSIONS[id] && (FUSIONS[id].elder || FUSIONS[id].baked) ? FUSIONS[id].forms.map(f => f.modelId) : null, L = R || BLK_SUMMON[id]; const k = L && L[Math.min(form, L.length - 1)]; return k && BLOCKS[k] ? k : null; };       // a roster summon wears its own baked body for each form
+function fusedLeaves(id, depth = 0) { const F = FUSIONS[id]; if (!F || !F.from || depth > 6) return []; return F.from.flatMap(p => FUSIONS[p] ? fusedLeaves(p, depth + 1) : [bodyOf(p)].filter(Boolean)); }       // the parent body ids a fused body is made from
+setFusionArt({ leaves: fusedLeaves, build: fusedOf });       // a Fusion card's picture uses the same fused body as the field
 const bodyOf = p => { const L = MONSTERS[p] && MONSTERS[p].roster ? MONSTERS[p].forms.map(f => f.modelId) : BLK_SUMMON[p]; return L && L[L.length - 1]; };
 export const summonReady = id => { const D = MONSTERS[id]; if (D && D.roster) return D.forms.every(f => BLOCKS[f.modelId]); const F = FUSIONS[id]; return !(F && F.from) || !!(F.baked && BLOCKS[F.baked]) || F.from.every(summonReady); };       // its body files are loaded (a Fusion: its parents')
 
@@ -574,7 +577,15 @@ export class Actors {
       else y += 0;
       mesh.position.set(x, y, z);
       const tgt = g.faceOf[m.id];
-      const mv = Math.hypot(m.vx || 0, m.vz || 0), wantFace = tgt !== undefined && t - (g.faceT || 0) < 0.6 ? tgt : m.tgt >= 0 && g.en.alive[m.tgt] && mv < 6 ? Math.atan2(g.en.x[m.tgt] - x, g.en.z[m.tgt] - z) : mv > 1.5 ? Math.atan2(m.vx, m.vz) : Math.atan2(p.x - x, p.z - z) + Math.PI;       // it looks where it flies, at its target while it circles it, and out from the duelist at rest
+      const mv = Math.hypot(m.vx || 0, m.vz || 0); let wantFace;
+      // where it looks (owner, 4 Dec: "summons just face the same directions, no life to them"): at what it fights; else at the nearest enemy it can see; else, on the move, down its path with a glance to its own side;
+      // else, at rest, it looks around on its own clock, and now and then back at its duelist. Each summon has its own phase (k), so no two turn together.
+      if (tgt !== undefined && t - (g.faceT || 0) < 0.6) wantFace = tgt;
+      else if (m.tgt >= 0 && g.en.alive[m.tgt]) wantFace = Math.atan2(g.en.x[m.tgt] - x, g.en.z[m.tgt] - z);
+      else { const ni = g.nearest ? g.nearest(x, z, 45) : -1, ph = k * 2.39;
+        if (ni >= 0) wantFace = Math.atan2(g.en.x[ni] - x, g.en.z[ni] - z);
+        else if (mv > 1.5) wantFace = Math.atan2(m.vx, m.vz) + (k % 2 ? -1 : 1) * 0.35 + Math.sin(t * 0.7 + ph) * 0.45;
+        else { const cyc = (t * 0.11 + k * 0.37) % 1; wantFace = cyc > 0.82 ? Math.atan2(p.x - x, p.z - z) : Math.atan2(p.x - x, p.z - z) + Math.PI + Math.sin(t * 0.43 + ph) * 1.1 + Math.sin(t * 0.17 + ph * 1.7) * 0.6; } }
       mesh.rotation.y = turnLerp(mesh.rotation.y, wantFace, 0.2);
       if (ud.crit) {                                                        // a rigged creature plays its own clips: arrive when summoned, attack when its cooldown restarts, else it hovers
         let trig = null; if (!ud.arrived && this.vt >= ud.born) { ud.arrived = true; trig = 'arrive'; }
@@ -583,6 +594,14 @@ export class Actors {
       }
       if (ud.fly) { const hv = mv > 1.5 ? Math.atan2(m.vx, m.vz) : (ud.hv || 0), tr = dt > 0 ? Math.atan2(Math.sin(hv - (ud.hv || 0)), Math.cos(hv - (ud.hv || 0))) / dt : 0; ud.hv = hv; ud.bank = (ud.bank || 0) + (Math.max(-0.55, Math.min(0.55, -tr * 0.12)) - (ud.bank || 0)) * Math.min(1, dt * 6); mesh.rotation.z = Math.sin(t * 5 + k) * 0.18 * (fx.rm_ ? 0.5 : 1) + ud.bank; mesh.rotation.x = Math.sin(t * 3.3 + k) * 0.08 + Math.min(0.3, mv * 0.018); mesh.position.y += Math.sin(t * 4 + k) * 0.08; }       // a flyer banks into its turns and dips its nose as it speeds up
       if (ud.walk) mesh.rotation.z = Math.sin(t * 7 + k) * 0.06;
+      if (!ud.fly && !ud.walk && !ud.crit) {       // every other body is alive too: it rides the air with its own slow bob, leans into its run, rolls into its turns, and shakes itself now and then
+        const hv = mesh.rotation.y, tr = dt > 0 ? Math.atan2(Math.sin(hv - (ud.hv === undefined ? hv : ud.hv)), Math.cos(hv - (ud.hv === undefined ? hv : ud.hv))) / dt : 0; ud.hv = hv;
+        ud.bank = (ud.bank || 0) + (Math.max(-0.3, Math.min(0.3, -tr * 0.07)) - (ud.bank || 0)) * Math.min(1, dt * 5);
+        const sz = ud.size || 1.4, calm = fx.rm_ ? 0.4 : 1, hop = (t * 0.19 + k * 0.41) % 1, sh = hop < 0.09 ? Math.sin(hop / 0.09 * Math.PI) : 0;       // a short shake about every 5 s, each on its own clock
+        mesh.rotation.z = (Math.sin(t * 1.3 + k * 1.9) * 0.035 + Math.sin(t * 22) * 0.05 * sh) * calm + ud.bank;
+        mesh.rotation.x = Math.sin(t * 1.1 + k * 2.7) * 0.03 * calm + Math.min(0.2, mv * 0.012);
+        mesh.position.y += (Math.sin(t * 1.7 + k * 2.1) * 0.05 + sh * 0.06) * sz * calm; ud.breathe = 1 + Math.sin(t * 2.3 + k * 1.3) * 0.018 * calm;
+      }
       if (tuneHit) { const D = MONSTERS[m.id] || FUSIONS[m.id], el = D && D.elements && D.elements[0], hx = el && RAMP[el] ? ownColour(el) : 0xf3e3c2, sz = (mesh.userData.size || 1.4); for (let q = 0; q < 4; q++) { const an = q * 1.5708 + t; fx.spark(x + Math.cos(an) * sz * 0.5, y + sz * (0.4 + 0.2 * q), z + Math.sin(an) * sz * 0.5, Math.cos(an) * 0.8, 1.2, Math.sin(an) * 0.8, hx, 0.22, 0.45); } }
       if (m.cd > (m._lastCdV || 0) + 0.2) { m._atkAt = t; if (ud.breath) this._breath(mesh, m, g); }
       m._lastCdV = m.cd;
@@ -595,7 +614,7 @@ export class Actors {
       // summon pop, attack squash and stretch, level-up pulse
       const su = this._pop((this.vt - ud.born) / 0.45); mesh.visible = this.vt >= ud.born && !blocked(x, y + ud.size * 0.5, z, ud.size * 0.5);      // a big summon never hides the duelist
       if (ud.shock && this.vt >= ud.born) this._shock(ud, x, y, z);
-      let sxz = 1, sy = 1; const as = t - (m._atkAt || -9);
+      let sxz = 1, sy = ud.breathe || 1; const as = t - (m._atkAt || -9);
       if (as >= 0 && as < 0.1) { const k = 1 - as / 0.1; sxz = 1 + 0.14 * k; sy = 1 - 0.16 * k; } else if (as >= 0.1 && as < 0.22) { const k = 1 - (as - 0.1) / 0.12; sxz = 1 - 0.08 * k; sy = 1 + 0.12 * k; }
       if (m.level > ud.lv) { ud.lv = m.level; ud.pulse = this.vt; fx.ring(x, y, z, 2.6, 0xc9a3ff, 0.45); fx.burst(x, y + 0.8, z, 14, 0xd9b8ff, 2, 4, 0.2, 0.7, 3); }
       const pu = this.vt - ud.pulse; if (pu >= 0 && pu < 0.35) { const k = Math.sin(pu / 0.35 * Math.PI) * 0.18; sxz += k; sy += k; }

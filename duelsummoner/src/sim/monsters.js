@@ -6,7 +6,8 @@ import { takeBuf, freeBuf } from './scratch.js';
 // What the monsters on your field do each tick, plus Traps and one-shot Spells. Every number comes from data/cards.js.
 import { CFG } from '../data/config.js';
 import { atan2, cos, pow, sin } from './dmath.js';
-import { MARKS, TRAPS, ONE_SHOTS, FIELD_RULES } from '../data/cards.js';
+import { MARKS, TRAPS, ONE_SHOTS, FIELD_RULES, FUSIONS, formOf } from '../data/cards.js';
+import { summonSize } from '../data/scale.js';
 import { heightAt } from './terrain.js';
 import { resolveColliders } from './colliders.js';
 const SUMMON_AT = { x: 0, y: 0, z: 0, vx: 0, vz: 0 };
@@ -56,6 +57,16 @@ export function updateWakes(g, dt) {
 // the footprint is a rectangle: from the Wyvern along the line (length len), hw each side. pad widens it for a body with a radius. The view draws exactly this rectangle.
 export function inWake(o, x, z, pad) { const a = (x - o.ax) * o.dx + (z - o.az) * o.dz, c = -(x - o.ax) * o.dz + (z - o.az) * o.dx; return a > -pad && a < o.r * 2 + pad && Math.abs(c) < o.hw + pad; }
 
+// a summon's body radius on the ground, from the one size table (data/scale.js): a little under half its largest dimension
+export const bodyR = m => summonSize(!!FUSIONS[m.id], formOf(m.id, m.level)) * 0.42;
+// no summon stands inside another or inside the rider, wherever the fight takes them: overlapping bodies are moved apart (each half the way), and off the rider
+function spread(g) {
+  const L = g.field.monsters, p = g.p;
+  for (let pass = 0; pass < 6; pass++) for (let i = 0; i < L.length; i++) {       /* a few passes: moving one pair apart can push a third body into the rider */ const a = L[i]; if (!a || !a.init) continue; const ra = bodyR(a);
+    for (let j = i + 1; j < L.length; j++) { const b = L[j]; if (!b || !b.init) continue; const need = (ra + bodyR(b)) * 0.92; let dx = b.x - a.x, dz = b.z - a.z, d = Math.sqrt(dx * dx + dz * dz);
+      if (d >= need) continue; if (d < 1e-4) { dx = (j % 2 ? -1 : 1); dz = 0; d = 1; } const h = (need - d) * 0.5 / d; a.x -= dx * h; a.z -= dz * h; b.x += dx * h; b.z += dz * h; }
+    { const need = ra + 0.9; let dx = a.x - p.x, dz = a.z - p.z, d = Math.sqrt(dx * dx + dz * dz); if (d < need) { if (d < 1e-4) { dx = (i % 2 ? -1 : 1); dz = 0; d = 1; } const h = (need - d) / d; a.x += dx * h; a.z += dz * h; } } }
+}
 export function updateMonsters(g, dt) {
   const p = g.p, f = g.field;
   updateWakes(g, dt);
@@ -64,7 +75,7 @@ export function updateMonsters(g, dt) {
     const m = f.monsters[k]; if (!m) continue;
     m.px = m.x; m.py = m.y; m.pz = m.z;
     // fixed slots beside the duelist, relative to the camera yaw (right, left, then wider and a step back): a summon never sits on the camera line over the duelist, and none overlap each other
-    const cy = g.camYaw || 0, fx0 = -sin(cy), fz0 = -cos(cy), rx0 = -fz0, rz0 = fx0, rid = p.ride && p.ride.on, side = (k % 2 ? -1 : 1) * (k < 2 ? (rid ? 3.4 : 2.7) : (rid ? 4.4 : 3.6)), ahead = rid ? (k < 2 ? -0.8 : -2) : (k < 2 ? 0.8 : -0.6);       // on the card the summons fly wider and a little behind, never over the rider's head
+    const cy = g.camYaw || 0, fx0 = -sin(cy), fz0 = -cos(cy), rx0 = -fz0, rz0 = fx0, rid = p.ride && p.ride.on, R = bodyR(m), inn = k >= 2 ? f.monsters[k % 2] : null, clear = rid ? 2.2 : 1.6, side = (k % 2 ? -1 : 1) * (k < 2 ? clear + R : clear + (inn ? 2 * bodyR(inn) + 0.8 : 0.8) + R),       /* slots are spaced by the bodies' real sizes (rider scale: a full-form summon is 5.4 m, a Fusion up to 8.1 m), so none stands in another or in the rider */ ahead = (rid ? (k < 2 ? -0.8 : -2) : (k < 2 ? 0.8 : -0.6)) + Math.max(0, R - 1.2);       /* a big body flies further forward, in view beside the rider and never against the camera behind them */       // on the card the summons fly wider and a little behind, never over the rider's head
     const tx = p.x + rx0 * side + fx0 * ahead, tz = p.z + rz0 * side + fz0 * ahead, ty = p.y + (rid ? 2.8 : 2.2) + sin(g.t * 3 + k) * 0.2;
     if (!m.init) { m.x = tx; m.y = ty; m.z = tz; m.px = tx; m.py = ty; m.pz = tz; m.vx = 0; m.vz = 0; m.init = true; }
     sortie(g, m, k, tx, ty, tz, dt);
@@ -81,6 +92,7 @@ export function updateMonsters(g, dt) {
     else if ((D.joins && g.fusionRule === 3 && (g.curChain = openCast(g, m)), attack(g, m, D, A))) { m.cd = onBeat ? Math.max(0, cd + m.cd) : cd; dart(g, m); if (g.v2) v2Attacked(g, m); g.emit('fire', m.x, m.z, k, m.id); } else m.cd = 0;       /* 'fire' tells the view (sound) a summon attacked: slot k, its id */
     g.curSrc = 0; g.curRM = null; if (D.joins) g.curChain = -1;
   }
+  spread(g);
   // the duelist's own card throw
   g.cardT -= dt;
   const peace = g.oaths.peace && (g.mode === 'classic' ? g.t : g.scTotal + g.sc) < OATH_BY_ID.peace.peaceSeconds;      // Peace Oath: no damage from you for the first 3 minutes
