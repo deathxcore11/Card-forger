@@ -82,3 +82,8 @@ test('FUS-23: fuse order matters: the same four elements in another order lead a
   const w = f => f.ev.order.map((el, k) => FUSION.god.lead[k]); assert.deepEqual(w(a), FUSION.god.lead); assert.deepEqual(w(b), FUSION.god.lead);
   const first = ev => ev.carry[0].el; assert.equal(first(a.ev), 'fire'); assert.equal(first(b.ev), 'wind');
 });
+
+test('a God Attack with the reaction loop on a packed crowd never recurses without end (19 of 60 balance runs overflowed the stack, 3 Dec)', () => {
+  const g = mk(), S = fusionState(g), id = quad(...FOUR); field(g, [id]); const B = buildFor(g, id); B.loop = true; at(g, 60, g.p.x + 3, g.p.z + 3); fill(g, S);
+  assert.doesNotThrow(() => run(g, FUSION.god.dur + 0.5)); assert.equal(S.gods, 1);
+});

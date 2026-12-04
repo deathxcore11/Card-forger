@@ -232,7 +232,7 @@ function status(g, i, el, B, depth, lvl, knot) {
   else if (kind === 'hold') each(g, x, z, 3, -1, j => { e.root[j] = Math.max(e.root[j], 1.6); });
   else if (kind === 'pull') each(g, x, z, 5, i, (j, dx, dz) => knock(g, j, -dx, -dz, 8));
   else for (let k = 0; k < 8; k++) if (S.el[i] & (1 << k)) S.elT[i * 8 + k] = 9;
-  if (B.loop && (S.loopCd <= 0 || god)) { S.loopCd = F.loopCd; each(g, x, z, 3, -1, j => { damageEnemy(g, j, base * F.loop, { elem: bit(el), noChain: true }); if (e.alive[j]) for (const q of B.els) status(g, j, q, B, 1, lvl); }); }
+  if (B.loop && (S.loopCd <= 0 || god)) { S.loopCd = F.loopCd; each(g, x, z, 3, -1, j => { damageEnemy(g, j, base * F.loop, { elem: bit(el), noChain: true }); if (e.alive[j]) for (const q of B.els) status(g, j, q, B, depth + 1, lvl); }); }       // one level deeper, so the depth guard ends the chain even while a God Attack lifts the cooldown
   }
   g.inReact--; g.curSrc = s0;
 }
