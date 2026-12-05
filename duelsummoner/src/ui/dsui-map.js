@@ -55,7 +55,7 @@ export function priceTable() {
 // ---- options ----
 // each kit row: [get(settings, dflt) -> kit value, set(settings, kit value)]. dflt(id) is the device default of a settings row.
 const pick = (v, list, d = 0) => { const i = list.indexOf(v); return i < 0 ? d : i; };
-const FPS = [30, 60, 120], GFX = ['low', 'medium', 'high'], GLYPH = ['auto', 'letters', 'shapes', 'plain'], FOLLOW = ['off', 'gentle', 'strong'], SHAKE = [0, 40, 80];
+const FXOP = ['auto', 100, 75, 50, 25], FPS = [30, 60, 120], GFX = ['low', 'medium', 'high'], GLYPH = ['auto', 'letters', 'shapes', 'plain'], FOLLOW = ['off', 'gentle', 'strong'], SHAKE = [0, 40, 80];
 const slider = (key, lo, hi) => [(s, d) => { const v = s[key] !== undefined ? s[key] : d(key); return Math.round((Math.max(lo, Math.min(hi, +v || lo)) - lo) / (hi - lo) * 100); }, (s, k) => { s[key] = Math.round((lo + (hi - lo) * k / 100) / 5) * 5; }];
 export const OPT_ROWS = {
   camSpeed: [(s, d) => Math.round(((s.lookSpeed !== undefined ? s.lookSpeed : d('lookSpeed')) || 5) * 10), (s, k) => { s.lookSpeed = Math.max(1, Math.min(10, Math.round(k / 10))); }],
@@ -75,6 +75,7 @@ export const OPT_ROWS = {
   fps: [(s, d) => { const v = s.frameRate !== undefined ? s.frameRate : d('frameRate'); return v === 'match' ? 2 : pick(+v, FPS, 1); }, (s, k) => { s.frameRate = FPS[k] || 60; }],
   fov: [(s, d) => Math.round((Math.max(80, Math.min(115, +(s.fov !== undefined ? s.fov : 100) || 100)) - 80) / 35 * 100), (s, k) => { s.fov = Math.round((80 + 35 * k / 100) / 5) * 5; }],
   shake: [(s) => { const v = s.shake !== undefined ? s.shake : 80; return v <= 0 ? 0 : v < 60 ? 1 : 2; }, (s, k) => { s.shake = SHAKE[k] === undefined ? 80 : SHAKE[k]; }],
+  fxop: [(s, d) => pick(s.fxOpacity !== undefined ? s.fxOpacity : d('fxOpacity'), FXOP, 0), (s, k) => { s.fxOpacity = FXOP[k] === undefined ? 'auto' : FXOP[k]; }],       // Effects opacity (5 Dec plan)
   dmg: [(s, d) => ((s.damageNumbers !== undefined ? s.damageNumbers : d('damageNumbers')) === 'off' ? 0 : 1), (s, k) => { s.damageNumbers = k ? 'all' : 'off'; }],
   marker: [(s, d) => ((s.duelistMarker !== undefined ? s.duelistMarker : d('duelistMarker')) === false ? 0 : 1), (s, k) => { s.duelistMarker = !!k; }],
   reduce: [(s) => (s.reduceMotion ? 1 : 0), (s, k) => { s.reduceMotion = !!k; }]

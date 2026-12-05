@@ -32,6 +32,7 @@ export const OPTIONS = [
   Object.assign({ id: 'frameRate', tab: 'visual', label: 'Frame rate', keys: ['frameRate'], help: () => 'Screen runs at your display\'s own rate.' }, seg([30, 60, 90, 120, 'match'], ['30', '60', '90', '120', 'Screen'])),
   Object.assign({ id: 'fov', tab: 'visual', label: 'Field of view', keys: ['fov'], help: () => 'How wide the camera sees.' }, sld(80, 115, 5)),
   Object.assign({ id: 'camShake', tab: 'visual', label: 'Screen shake', keys: ['camShake'], help: () => 'How hard hits shake the view.' }, sld(0, 100, 10)),
+  Object.assign({ id: 'fxOpacity', tab: 'visual', label: 'Effects', keys: ['fxOpacity'], help: () => 'Auto fades your summons\' effects as they pile up. Boss tells and warnings never fade.' }, seg(['auto', 100, 75, 50, 25], ['Auto', '100%', '75%', '50%', '25%'])),
   Object.assign({ id: 'damageNumbers', tab: 'visual', label: 'Damage numbers', keys: ['damageNumbers'], help: () => 'Numbers over enemies when they are hit.' }, seg(['off', 'big', 'all'], ['Off', 'Big hits', 'All'])),
   Object.assign({ id: 'duelistMarker', tab: 'visual', label: 'Player marker', keys: ['duelistMarker'], help: () => 'A small mark over your duelist when the screen gets busy.' }, seg([true, false], ['On', 'Off'])),
   Object.assign({ id: 'reduceMotion', tab: 'visual', label: 'Reduce motion', keys: ['reduceMotion'], help: () => 'Less shake, flashing and camera sway.' }, seg([true, false], ['On', 'Off']))

@@ -7,13 +7,14 @@
 //   - the GOVERNOR: two sums worked out on the CPU each frame from the records (the rasterised sum and the kept sum); over its limit uGovernor drops, smoothed over 0.3 s.
 // Owner tags (0 player, 1 enemy, 2 world): only owner 0 comes here; enemy and world effects keep their own draws and are never thinned. View only; it reads the sim's effect records and never writes the sim.
 import { GLSL } from './engine.js';
+import { fxOpacityK } from '../data/fxopacity.js';
 const T = window.THREE, STRIDE = 12, MAXA = 144, MAXV = 32;
 
 // settings rows of spec 2.5: ink share, kept-sum limit (screens), rasterised limit (screens)
 export const SPELL_FX = { auto: { ink: 0.05, kept: 0.35, raster: 5.0 }, full: { ink: 0.08, kept: 0.5, raster: 5.0 }, soft: { ink: 0.025, kept: 0.2, raster: 5.0 } };
 
 const COMMON = `
-uniform float uRimK; uniform float uProjY; uniform float uAspect; uniform float uInk; uniform float uGov; uniform vec4 uHole; uniform float uFeetY;
+uniform float uRimK; uniform float uProjY; uniform float uAspect; uniform float uInk; uniform float uGov; uniform vec4 uHole; uniform float uFeetY; uniform float uOp;
 float coverOf(float rad, float viewZ) { float rN = rad * uProjY / max(viewZ, 0.5); return clamp(3.1416 * rN * rN / (4.0 * uAspect), 0.0, 1.0); }
 `;
 
@@ -103,6 +104,7 @@ void main() {
   
   ${wall ? 'float wAng = atan(vLocal.y, vLocal.x) / 6.2832 + 0.5, wCols = max(10.0, floor(vRad * 6.2832 / (1.8 + 0.07 * vB.x))), fu = min(fwidth(wAng * wCols), 0.5), fyy = fwidth(vWP.y);' : ''}
   float dpx = distance(gl_FragCoord.xy, uHole.xy); bool hole = dpx < uHole.z; float bay = bayer();
+  if (bay >= uOp) discard;       // Effects opacity (Options, Visual): the same stipple fades every own effect, rims too
   ${card ? CARD_F : area ? `
   if (vr > 1.0) discard;
   float edge = 1.0 - vr; float rimW = max(fw, 0.004) * uRimK;
@@ -115,16 +117,16 @@ void main() {
   if (ringOnly && !rim) { if (hole && bay > 0.5) discard; oc = vec4(col * (0.6 + 0.4 * vFade), 1.0); return; }
   if (rim) { if (hole && bay > 0.5) discard; oc = vec4(ink ? vec3(0.118, 0.118, 0.165) : col, 1.0); return; }
   if (hole) discard;
-  if (bay >= vKeep * vFade) discard;
+  if (bay >= vKeep * vFade * uOp) discard;
   oc = vec4(col * 0.8, 1.0);
 }` });
 }
 
-export const OWN = { uni: { uRimK: { value: 1 }, uProjY: { value: 1.7 }, uAspect: { value: 1.78 }, uInk: { value: 0.05 }, uGov: { value: 1 }, uHole: { value: new T.Vector4(0, 0, 0, 12) }, uFeetY: { value: 0 } } };
+export const OWN = { uni: { uRimK: { value: 1 }, uProjY: { value: 1.7 }, uAspect: { value: 1.78 }, uInk: { value: 0.05 }, uGov: { value: 1 }, uOp: { value: 1 }, uHole: { value: new T.Vector4(0, 0, 0, 12) }, uFeetY: { value: 0 } } };
 
 export class OwnEffects {
   constructor(scene) {
-    this.setting = 'auto'; this.rasterSum = 0; this.keptSum = 0; this.gov = 1; this.nArea = 0; this.nVol = 0; this.dropped = 0;
+    this.setting = 'auto'; this.rasterSum = 0; this.keptSum = 0; this.gov = 1; this.op = 1; this.opSetting = 'auto'; this.nArea = 0; this.nVol = 0; this.dropped = 0;
     const mk = (kind, geo, max) => {
       const buf = new T.InstancedInterleavedBuffer(new Float32Array(max * STRIDE), STRIDE, 1); buf.setUsage(T.DynamicDrawUsage);
       const g = new T.InstancedBufferGeometry(); g.index = geo.index; g.setAttribute('position', geo.attributes.position);
@@ -137,6 +139,7 @@ export class OwnEffects {
     this.A = mk('area', quad, MAXA); this.V = mk('vol', dome, MAXV); this.W = mk('wall', cyl, 16); this.C = mk('card', quad, 48); this.recs = [];
   }
   setSpellEffects(name) { this.setting = SPELL_FX[name] ? name : 'auto'; }
+  setOpacity(v) { this.opSetting = v === undefined ? 'auto' : v; }       // Options > Visual > Effects: 'auto' or a percent (src/data/fxopacity.js)
   begin() { this.A.n = 0; this.V.n = 0; this.W.n = 0; this.C.n = 0; this.recs.length = 0; this.dropped = 0; }
   // a ground area: disc, ring or fan. dx,dz the fan direction (unit), halfArcDeg 0 for a full circle, filled false for a plain ring. colour as 0xRRGGBB, fade 0..1
   area(x, y, z, r, hex, filled, dx, dz, halfArcDeg, fade) {
@@ -179,8 +182,9 @@ export class OwnEffects {
     const kk = 1 - Math.exp(-(dt || 0.016) / 0.3); this.gov += (target - this.gov) * kk; u.uGov.value = Math.max(0.005, Math.min(1, this.gov));
     this.rasterSum = ras; this.keptSum = keptAt(this.gov); this.keptRaw = keptAt(1);    for (const s of [this.A, this.V, this.W, this.C]) { s.g.instanceCount = s.n; s.m.visible = s.n > 0 && !this.hideAll && !(s === this.W && this.hideWalls); if (s.n > 0) { s.buf.updateRange.offset = 0; s.buf.updateRange.count = s.n * STRIDE; s.buf.needsUpdate = true; } }
     this.nArea = this.A.n; this.nVol = this.V.n + this.W.n;
+    { const n = this.A.n + this.V.n + this.W.n + this.C.n + this.dropped, want = fxOpacityK(this.opSetting, n); this.op += (want - this.op) * kk; u.uOp.value = Math.max(0.2, Math.min(1, this.op)); }       // Effects opacity, smoothed over 0.3 s
   }
-  get readout() { return { areas: this.nArea, volumes: this.nVol, rasterSum: +this.rasterSum.toFixed(2), keptSum: +this.keptSum.toFixed(3), keptRaw: +(this.keptRaw || 0).toFixed(2), governor: +this.gov.toFixed(2), dropped: this.dropped }; }
+  get readout() { return { areas: this.nArea, volumes: this.nVol, opacity: +this.op.toFixed(2), rasterSum: +this.rasterSum.toFixed(2), keptSum: +this.keptSum.toFixed(3), keptRaw: +(this.keptRaw || 0).toFixed(2), governor: +this.gov.toFixed(2), dropped: this.dropped }; }
 }
 
 

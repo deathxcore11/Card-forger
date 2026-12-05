@@ -25,6 +25,7 @@ export const ROWS = [
   seg('frameRate', 'display', 'Frame rate', [30, 60, 90, 120, 'match'], { phone: 60, thor: 120, portal: 120, pc: 'match' }),
   R('renderScale', 'display', 'Render scale', 'plate', ['auto', 100, 85, 70, 50], { phone: 'auto', thor: 'auto', portal: 'auto', pc: 100 }),
   seg('detail', 'display', 'Detail', ['low', 'medium', 'high'], { phone: 'medium', thor: 'high', portal: 'high', pc: 'high' }),
+  seg('fxOpacity', 'display', 'Effects', ['auto', 100, 75, 50, 25], all('auto')),       // your summons' effects fade; boss tells, warnings and rails never do (src/data/fxopacity.js)
   sld('hudSize', 'display', 'HUD size', 80, 130, 5, all(100)),
   sw('dualScreen', 'display', 'Dual screen', { phone: null, thor: true, portal: null, pc: null }),
   sld('edgePadding', 'display', 'Edge padding', 0, 64, 8, { phone: 0, thor: null, portal: null, pc: null }),

@@ -47,7 +47,7 @@ test('rows for things you do not have stay hidden', () => {
   assert.ok(ids('controls', { cls: 'pc', pad: true }).includes('glyphs'));
   assert.ok(ids('controls', { cls: 'thor' }).includes('vibration'), 'the Thor has its own pad');
   assert.ok(ids('controls', { cls: 'phone' }).includes('rideHelpers') && !ids('controls', { cls: 'thor' }).includes('rideHelpers'));
-  assert.equal(ids('sound', { cls: 'pc' }).length, 4); assert.equal(ids('visual', { cls: 'pc' }).length, 7);
+  assert.equal(ids('sound', { cls: 'pc' }).length, 4); assert.equal(ids('visual', { cls: 'pc' }).length, 8);       /* Effects joined on 5 Dec */
 });
 test('Defaults puts back only the tab it is on', () => {
   const s = { fov: 90, shake: 20, volMusic: 30, lookSpeed: 9 }, c = { cls: 'pc' };

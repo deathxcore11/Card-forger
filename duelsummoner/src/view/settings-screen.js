@@ -12,7 +12,7 @@ const CHOICE = { near: 'Near', standard: 'Standard', far: 'Far', off: 'Off', gen
   turns: 'Turns with camera', north: 'North up', battery: 'Battery', performance: 'Performance', match: 'Match screen', auto: 'Auto', low: 'Low', high: 'High', quicklook: 'In Quick Look', always: 'Always', hold: 'Hold', toggle: 'Toggle', letters: 'Letters', shapes: 'Shapes',
   swapped: 'Swapped letters', plain: 'Plain', choose: 'Choose…', light: 'Light', smooth: 'Smooth', none: 'None', vertical: 'Vertical', horizontal: 'Horizontal', both: 'Both', floating: 'Floating', fixed: 'Fixed', largest: 'Largest', full: 'Full', soft: 'Soft', redgreen: 'Red-green',
   blueyellow: 'Blue-yellow', contrast: 'High contrast', subtle: 'Subtle', normal: 'Normal', twice: 'Press twice', nameAvatar: 'Name and avatar', name: 'Name only' };
-const label = (v, id) => (id === 'stickLayout' && v === 'swapped' ? 'Swapped' : typeof v === 'number' ? String(v) : CHOICE[v] || String(v));
+const label = (v, id) => (id === 'stickLayout' && v === 'swapped' ? 'Swapped' : typeof v === 'number' ? String(v) + (id === 'fxOpacity' ? '%' : '') : CHOICE[v] || String(v));
 export function getVal(save, row, cls) { const k = LEGACY[row.id] || row.id, v = save.settings[k]; return v !== undefined && !(row.id === 'detail' && v === 'auto') ? v : defaultFor(row.id, cls); }
 export function setVal(save, row, cls, v) { const k = LEGACY[row.id] || row.id; if (!(k in LEGACY) && !(k in { reduceMotion: 1, fov: 1, detail: 1, shake: 1, fpsCap: 1 }) && v === defaultFor(row.id, cls)) delete save.settings[k]; else save.settings[k] = v; }
 function rowHtml(r, v, ctx) {
