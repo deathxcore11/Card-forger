@@ -20,6 +20,7 @@ import { v2Hit, v2Crit, v2After, v2Kill, v2Burn, v2Hops } from './items3.js';
 import { ruleHit, ruleDeath } from './desert.js';
 import { takeGold } from './econ.js';
 import { ECON } from '../data/economy.js';
+import { healP, chainAdd } from './items4.js';
 
 export const PICK_XP = 0, PICK_COIN = 1, PICK_HEART = 2;
 const tmp = { x: 0, y: 0, z: 0 };
@@ -61,8 +62,8 @@ export function damageEnemy(g, i, dmg, o) {
   const x0 = e.x[i], z0 = e.z[i];
   const dead = e.hp[i] <= 0; if (dead) killEnemy(g, i);
   if (g.curChain >= 0 && g.fxHit) { const c = g.curChain; g.curChain = -1; g.fxHit(g, c, i, x0, z0, dead); g.curChain = c; }       // a Fusion's shot landed: its next layer fires from here (src/sim/fusion.js)
-  if (chainAfter) chain(g, i, x0, z0, d * ELEMENTS.lightning.chain.falloff, 1 + v2Hops(g));
-  if (g.v2) v2After(g, i, d, el, cls, x0, z0, dead, fresh);
+  if (chainAfter) chain(g, i, x0, z0, d * ELEMENTS.lightning.chain.falloff, 1 + v2Hops(g) + chainAdd(g));       // Conductor Rod, Spare Sleeve
+  if (g.v2) v2After(g, i, d, el, cls, x0, z0, dead, fresh, crit);
   return dead;
 }
 
@@ -88,7 +89,7 @@ export function killEnemy(g, i) {
   const e = g.en; if (!e.alive[i]) return;
   e.alive[i] = 0; g.kills++; g.emit('kill', e.kind[i], e.x[i], e.z[i]); if (g.killBy) g.killBy[g.curSrc] = (g.killBy[g.curSrc] || 0) + 1;
   if (g.v2) { let c0 = g.srcClassOf[g.curSrc]; if (c0 === undefined) c0 = g.srcClassOf[g.curSrc] = sourceClass(g.srcNames[g.curSrc]); v2Kill(g, i, c0); }
-  if (g.big) { if (g.mods.killHeal > 0 && g.kills % 20 === 0) g.p.hp = Math.min(g.p.maxHp, g.p.hp + g.mods.killHeal); if (g.procs && g.procs.length) procEvent(g, 'kill', { x: e.x[i], y: e.y[i], z: e.z[i] }); } { let cl = g.srcClassOf[g.curSrc]; if (cl === undefined) cl = g.srcClassOf[g.curSrc] = sourceClass(g.srcNames[g.curSrc]); sealKill(g, cl); }
+  if (g.big) { if (g.mods.killHeal > 0 && g.kills % 20 === 0) healP(g, g.mods.killHeal); if (g.procs && g.procs.length) procEvent(g, 'kill', { x: e.x[i], y: e.y[i], z: e.z[i] }); } { let cl = g.srcClassOf[g.curSrc]; if (cl === undefined) cl = g.srcClassOf[g.curSrc] = sourceClass(g.srcNames[g.curSrc]); sealKill(g, cl); }
   if (g.mods.bell && g.kills % Math.max(10, Math.floor(K.bellEvery / g.mods.bell)) === 0 && capTake(g, CAP.BELL)) { const prev = g.curSrc; g.curSrc = g.srcIndex('graveyard-bell'); explode(g, e.x[i], e.y[i], e.z[i], 4, 0, K.bellBase, 0xc0c0ff); g.curSrc = prev; }       // Graveyard Bell: its own source, so the toll is the same whoever landed the kill
   const x = e.x[i], y = e.y[i], z = e.z[i], kind = KIND_LIST[e.kind[i]];
   const mg = e.mrg[i];                                                        // enemies merged into this one: their rewards are summed

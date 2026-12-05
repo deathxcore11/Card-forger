@@ -10,6 +10,7 @@ import { ELEMENTS } from '../data/elements.js';
 import { THEMES } from '../data/themes.js';
 import { damageEnemy } from './combat.js';
 import { buildFor, applyStatus, each, lvlOf } from './fusion.js';
+import { healP, wardResistAdd, emberWardMul, x4Mend } from './items4.js';
 
 const bit = el => (ELEMENTS[el] ? ELEMENTS[el].bit : 0);
 export const rolesOf = id => { const D = MONSTERS[id] || FUSIONS[id]; return (D && D.roles) || [(D && D.role) || 'Strike']; };
@@ -22,7 +23,7 @@ export function roleElements(g, role) { const els = []; for (const m of bearers(
 // Ward: 30% less damage from an enemy hit of an element a Ward creature carries (one cut an element, never stacking across two Wards), and that element's status does not stick
 // an enemy's hit carries its map's element (the Open Desert: earth), only so a Ward's resistance applies; it puts no status on the duelist
 export const mapElement = g => { const T = THEMES[(g.opts && g.opts.theme) || 'desert']; return (T && T.element) || null; };
-export const wardResist = (g, el) => (el && roleElements(g, 'Ward').includes(el) ? F.role.ward : 0);
+export const wardResist = (g, el) => (el && roleElements(g, 'Ward').includes(el) ? F.role.ward + (g.v2 ? wardResistAdd(g) : 0) : 0);       // Ember Ward: 25% more
 export const statusSticks = (g, el) => !(el && roleElements(g, 'Ward').includes(el));
 
 // one role moment: for every creature that carries the role, a hit of each element it carries on the enemies within r of (x, z). Returns how many enemies were hit.
@@ -41,13 +42,13 @@ export function roleMoment(g, role, x, z, o) {
 // a hit landed on the duelist (game.js hurtPlayer): the Answer and Hold moments
 export function onHitLanded(g) { if (!g.field || !g.p) return; roleMoment(g, 'Answer', g.p.x, g.p.z); roleMoment(g, 'Hold', g.p.x, g.p.z); }
 // a Ward pip broke
-export function onPipBreak(g) { if (g.field && g.p) roleMoment(g, 'Ward', g.p.x, g.p.z); }
+export function onPipBreak(g) { if (g.field && g.p) roleMoment(g, 'Ward', g.p.x, g.p.z, g.v2 ? { mul: emberWardMul(g) } : undefined); }       // Ember Ward: twice over
 // the heal a build may take now: at most healCap of max Life Points in any second
 function healRoom(g, want) { const S = RS(g), cap = F.role.healCap * g.p.maxHp; if (g.t - S.winT >= 1) { S.winT = g.t; S.winAmt = 0; } const n = Math.max(0, Math.min(want, cap - S.winAmt)); S.winAmt += n; return n; }
 // the Mend pulse, every mendEvery seconds while a Mend creature is on the field
 export function roleTick(g, dt) {
   if (!g.field || !g.p || g.over) return; const S = RS(g); if (!bearers(g, 'Mend').length) { S.mend = 0; return; }
   S.mend += dt; if (S.mend < F.role.mendEvery) return; S.mend = 0;
-  const h = healRoom(g, F.role.mendHeal * g.p.maxHp); if (h > 0 && g.p.hp < g.p.maxHp) { g.p.hp = Math.min(g.p.maxHp, g.p.hp + h); g.emit('rolemend', g.p.x, g.p.z, h); }
-  roleMoment(g, 'Mend', g.p.x, g.p.z, { r: F.role.mendR, mul: F.role.mendDmg });
+  const h = healRoom(g, F.role.mendHeal * g.p.maxHp); if (h > 0 && g.p.hp < g.p.maxHp) { healP(g, h, roleElements(g, 'Mend').includes('light')); g.emit('rolemend', g.p.x, g.p.z, h); }
+  roleMoment(g, 'Mend', g.p.x, g.p.z, { r: F.role.mendR, mul: F.role.mendDmg }); if (g.v2) x4Mend(g);       // Field Dressing
 }

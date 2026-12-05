@@ -21,6 +21,7 @@ import { procTick, procEvent } from './procs.js';
 import { ACES } from '../data/stages.js';
 import { answerTrick } from './answers.js';
 import { splash } from './weapons.js';
+import { healP } from './items4.js';
 
 const DEG = Math.PI / 180;
 
@@ -178,7 +179,7 @@ export function updateWorld(g, dt) {
     g.tollT -= dt;
     if (g.tollT <= 0) { g.tollT = K.tollEverySec; g.hurtPlayer(Math.max(1, Math.round(p.hp * K.tollPct)), false, 'Toll of Ash', 1); }
   }
-  if (g.mods.regen > 0 && p.hp < p.maxHp) p.hp = Math.min(p.maxHp, p.hp + g.mods.regen * dt);
+  if (g.mods.regen > 0 && p.hp < p.maxHp) healP(g, g.mods.regen * dt);
   if (g.talismanCd > 0) g.talismanCd -= dt;
 }
 
@@ -203,9 +204,9 @@ export function rideShrineDone(g, s, minRar, bump, how) {
   g.event('banner', how + ': the shrine answers your riding.'); g.emit('shrineride', s.x, s.z, O.indexOf(s.best)); openBlessing(g, s);
 }
 // a park's Boon zone (src/sim/parkobj.js): three boons rolled as a shrine's, each lifted a tier per extra lap (up to RARITY.liftTop, as a ridden shrine's lap), offered at once
-export function parkBoon(g, x, y, z, lift) {
+export function parkBoon(g, x, y, z, lift, moon) {
   const s = newShrine(g, { x, y, z, form: 'ring' }), R = E.shrines.rarity, O = R.order, top = O.indexOf(RARITY.liftTop);
-  for (const c of s.cards) { let i = O.indexOf(c.rarity); for (let k = 0; k < (lift | 0) && i < top; k++) i++; c.rarity = O[i]; c.mult = R.mult[O[i]]; }
+  for (const c of s.cards) { let i = O.indexOf(c.rarity); for (let k = 0; k < (lift | 0) && i < top; k++) i++; if (moon && i < O.length - 1) i++; c.rarity = O[i]; c.mult = R.mult[O[i]]; }       // Full Moon Seal: one rarity more, past the laps' top
   s.done = true; s.park = true; g.emit('shrineride', x, z, O.indexOf(s.cards.reduce((b, c) => (O.indexOf(c.rarity) > O.indexOf(b) ? c.rarity : b), O[0]))); openBlessing(g, s);
 }
 function openBlessing(g, shrine) {
@@ -247,10 +248,9 @@ function rollTier(g, c) {
 }
 export function openCardChest(g, c) {
   if (c.mimic) { mimicOut(g, c, true); return; }       // a Wrapped Mimic bites the opener
-  const price = c.free ? 0 : chestPrice(g), lp = price > 0 && g.v2 && g.v2['blood-purse'] ? Math.ceil(g.p.maxHp * 0.15) : 0;       // Blood Purse: a paid chest takes health, never by riding past
-  if (lp && (g.autoOpening || g.p.hp <= lp)) { g.event('banner', g.p.hp <= lp ? 'This chest takes ' + lp + ' health. You have too little.' : 'Press use to pay ' + lp + ' health for this chest.'); return; }
-  if (!lp && g.coins < price) { g.event('banner', 'This chest costs ' + price + ' coins.'); return; }
-  const pay = () => { if (lp) { g.p.hp -= lp; g.bloodPaid = (g.bloodPaid || 0) + lp; } else { g.coins -= price; sealSpend(g, price); } };
+  const price = c.free ? 0 : chestPrice(g);       // (Blood Purse opens a sealed park chest for health since the 5 Dec plan: src/sim/parkmarks.js)
+  if (g.coins < price) { g.event('banner', 'This chest costs ' + price + ' coins.'); return; }
+  const pay = () => { g.coins -= price; sealSpend(g, price); };
   if (g.big) {       // the big desert: a chest holds one item
     const o = itemChestOffer(g, c); if (!o) { g.event('banner', 'Nothing in this chest you could use.'); return; }
     pay(); if (price > 0 && g.v2) v2Event(g, 'bought'); if (!c.free) g.world.opened++; g.chestsOpenedTotal++; g.offer = o; g.event('offer', null); return;

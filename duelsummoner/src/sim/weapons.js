@@ -13,6 +13,8 @@ import { netHit } from './desert.js';
 import { sin, cos, atan2 } from './dmath.js';
 import { solidAt } from './colliders.js';
 import { smashProps } from './smash.js';
+import { healP, splitShot, wallStops } from './items4.js';
+import { X4 } from '../data/items4.js';
 
 export const KIND_CARD = 0, KIND_FIRE = 1, KIND_LOB = 2, KIND_HOMING = 3;
 const MAXHITS = 6;
@@ -34,7 +36,7 @@ function init(s, i, kind, x, y, z, flame, dmg) {
 // straight shot at a point (card throw, fire line)
 export function fireShot(g, kind, x, y, z, tx, ty, tz, speed, life, dmg, o) {
   const s = g.shots, i = slot(s); if (i < 0) return -1;
-  o = o || {}; init(s, i, kind, x, y, z, o.flame, dmg); s.src[i] = g.curSrc; s.chain[i] = g.curChain >= 0 ? g.curChain : -1;       // a Fusion cast this shot carries (src/sim/fusion.js): its next layer fires from what it hits
+  o = o || {}; init(s, i, kind, x, y, z, o.flame, dmg); if (s.split) s.split[i] = 0; s.src[i] = g.curSrc; s.chain[i] = g.curChain >= 0 ? g.curChain : -1;       // a Fusion cast this shot carries (src/sim/fusion.js): its next layer fires from what it hits
   const dx = tx - x, dy = ty - y, dz = tz - z, l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
   s.vx[i] = dx / l * speed; s.vy[i] = dy / l * speed; s.vz[i] = dz / l * speed; s.life[i] = life; s.pierce[i] = o.pierce || 0; s.speed[i] = speed; s.splash[i] = o.burst || 0;       // burst: a fire line's end burst radius (before Reach), dmg x BURST_SHARE
   return i;
@@ -105,6 +107,7 @@ export function updateShots(g, dt) {
         if (seen) continue;
         damageEnemy(g, j, s.dmg[i], { elem: s.flame[i], kx: s.vx[i], kz: s.vz[i], shot: 1 });
         if (s.nHit[i] < MAXHITS) s.hits[i * MAXHITS + s.nHit[i]++] = j;
+        if (g.v2 && s.nHit[i] === 1 && splitShot(g) && !(s.split && s.split[i])) splitOff(g, s, i, j);       // Split Sigil
         if (s.pierce[i] > 0) s.pierce[i]--; else dead = true;
       }
     }
@@ -136,6 +139,13 @@ export function splash(g, x, y, z, r, dmg, flame) {
 }
 
 // ---- enemy bolts ----
+// Split Sigil: a shot's first hit splits it in two, each half at 55%, neither splitting again nor hitting that enemy
+function splitOff(g, s, i, j) {
+  const sp = s.split || (s.split = new Uint8Array(s.max)); sp[i] = 1; const prev = g.curSrc, pc = g.curChain, v = s.speed[i] || Math.sqrt(s.vx[i] * s.vx[i] + s.vz[i] * s.vz[i]) || 20; g.curSrc = s.src[i]; g.curChain = -1;
+  for (const a of [0.45, -0.45]) { const c = Math.cos(a), sn = Math.sin(a), vx = s.vx[i] * c + s.vz[i] * sn, vz = s.vz[i] * c - s.vx[i] * sn, k = fireShot(g, s.kind[i], s.x[i], s.y[i], s.z[i], s.x[i] + vx, s.y[i] + s.vy[i], s.z[i] + vz, v, Math.max(0.35, s.life[i]), s.dmg[i] * X4.splitSigil, { flame: s.flame[i] });
+    if (k >= 0) { sp[k] = 1; s.hits[k * MAXHITS] = j; s.nHit[k] = 1; } }
+  g.curSrc = prev; g.curChain = pc;
+}
 export function updateBolts(g, dt) {
   const p = g.p;
   for (const b of g.eb) {
@@ -143,6 +153,7 @@ export function updateBolts(g, dt) {
     b.px = b.x; b.pz = b.z;
     b.life -= dt; b.x += b.vx * dt; b.z += b.vz * dt;
     if (b.life <= 0 || heightAt(b.x, b.z) > b.y + 0.4) { b.on = false; continue; }
+    if (g.x4s && g.x4s.walls.length && wallStops(g, b.x, b.z)) { b.on = false; g.emit('chip', b.x, b.z, 4); continue; }       // Stonewake Idol: a stone wall stops an enemy shot
     if (b.kind !== 2 && g.colliders && g.colliders.big) { const c = solidAt(g.colliders, b.x, b.z, 0.2); if (c && b.y < c.top + 0.2) { b.on = false; g.emit('chip', b.x, b.z, 4); continue; } }       // a standing prop is cover: an enemy bolt stops on it
     const dx = p.x - b.x, dz = p.z - b.z;
     if (dx * dx + dz * dz < b.r * b.r && Math.abs(p.y + 0.9 - b.y) < (b.kind === 1 ? 1.0 : 1.4)) { if (b.kind === 1 && !netHit(g, b)) continue; b.on = false; if (g.aiHitFn) g.aiHitFn(g, b.x - b.vx * 0.5, b.z - b.vz * 0.5); g.hurtPlayer(b.dmg, true, b.src); }       // (the AI check counts where a shot came from)
@@ -193,7 +204,7 @@ export function updatePickups(g, dt) {
       if (m.kind[i] === PICK_XP) g.addXp(m.val[i]);
       else if (m.kind[i] === PICK_COIN && g.big) { const w = purse(g, m.val[i] || 1); if (g.v2) v2Event(g, 'coin', w); }       // gold: the bonuses add and stop at +50%; Flow does not raise it
       else if (m.kind[i] === PICK_COIN) { g.coinFrac += (m.val[i] || 1) * (1 + g.mods.coinMult) * (g.rflow ? 1 + (g.rflow.step - 1) * 0.3 : 1); const w = Math.floor(g.coinFrac); g.coins += w; g.coinsGained = (g.coinsGained || 0) + w; g.coinFrac -= w; if (g.v2) v2Event(g, 'coin', w); }
-      else if (m.kind[i] === PICK_HEART) { if (!(g.v2 && v2Event(g, 'heart'))) p.hp = Math.min(p.maxHp, p.hp + (g.big ? POWER.heal * (1 + g.mods.heartMul) : RUN.heartHeal)); }
+      else if (m.kind[i] === PICK_HEART) { if (!(g.v2 && v2Event(g, 'heart'))) healP(g, g.big ? POWER.heal * (1 + g.mods.heartMul) : RUN.heartHeal); }
       if (m.kind[i] >= 3) collectPowerup(g, m.kind[i], m.val[i]);       // a power-up is always collected (it was skipped once the duelist owned a proc item, though its sound played)
       if (m.kind[i] >= 2 && g.procs && g.procs.length) procEvent(g, 'pickup');
     }

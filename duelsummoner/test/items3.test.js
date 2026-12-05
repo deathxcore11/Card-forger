@@ -4,17 +4,17 @@ import { Game } from '../src/sim/game.js'; import { addItem, gainLevel } from '.
 import { ITEMS } from '../src/data/items.js'; import { ITEMS3 } from '../src/data/items3.js';
 import { spawnEnemy } from '../src/sim/enemies.js'; import { damageEnemy, killEnemy } from '../src/sim/combat.js';
 import { v2Rate, v2Event, v2Tick, v2Attacked } from '../src/sim/items3.js'; import { chestPrice } from '../src/sim/world.js';
-import { MARKS } from '../src/data/cards.js';
+import { MARKS } from '../src/data/cards.js'; import { x4Land } from '../src/sim/items4.js';
 const mk = () => { const g = new Game(4711, { mode: 'run', duelist: 'kael', offers: false, terrain: 'open', difficulty: 'easy' }); g.god = true; g.spawnAcc = -1e9; return g; };
 const foe = (g, dx, hp) => { spawnEnemy(g, 'husk', { x: g.p.x + dx, z: g.p.z + 1 }); const i = g.lastSlot; g.en.hp[i] = hp || 4000; return i; };
 const hit = (g, i, src) => { g.curSrc = g.srcIndex(src || 'ember-wyvern'); const h0 = g.en.hp[i]; damageEnemy(g, i, 10, { noCrit: true }); g.curSrc = 0; return h0 - g.en.hp[i]; };
 const mon = g => g.field.monsters.find(Boolean);
 
-test('items v2: 57 coded, each has a name, a line and a price, is single-only, and is open in a game with a save', () => {
+test('items v2: 57 coded, each has a name, a line and a price, is single-only; a game opens only what its save holds (ITEM-03: test/items-plan.test.js)', () => {
   assert.equal(Object.keys(ITEMS3).length, 57);
   for (const [id, it] of Object.entries(ITEMS3)) { assert.ok(ITEMS[id].v2 && it.name && it.text && it.price > 0 && it.unique, id); assert.ok(!/\bLP\b|undefined/.test(it.text), id + ': ' + it.text); }
   const g = new Game(1, { mode: 'run', duelist: 'kael', offers: false, terrain: 'open', meta: { mods: {}, cards: [], items: ['sand-sandals'], deck: {} } });
-  if (g.unlockedItems) for (const id of Object.keys(ITEMS3)) assert.ok(g.unlockedItems.has(id), id);
+  assert.deepEqual([...g.unlockedItems], ['sand-sandals'], 'no item is opened behind the save\'s back');
 });
 test('items v2: every one at once, ten seconds of play, nothing throws', () => {
   const g = mk(); for (const id of Object.keys(ITEMS3)) assert.ok(addItem(g, id), id);
@@ -27,7 +27,7 @@ test('items v2 damage: Glass Deck doubles and halves max health, Deep Purse, Tit
   let g = mk(); let i = foe(g, 3); const base = hit(g, i); const hp0 = g.p.maxHp;
   addItem(g, 'glass-deck'); assert.ok(Math.abs(hit(g, i) - base * 2) < 2e-3); assert.equal(g.p.maxHp, Math.ceil(hp0 / 2));
   g = mk(); i = foe(g, 3); addItem(g, 'deep-purse'); g.coins = 260; assert.ok(Math.abs(hit(g, i) - base * 1.10) < 2e-3);
-  g = mk(); i = foe(g, 3); g.world.opened = 3; addItem(g, 'tithe-bowl'); assert.equal(chestPrice(g), 0, 'nothing is bought in a run on the big desert'); v2Event(g, 'bought'); v2Event(g, 'bought'); assert.ok(Math.abs(hit(g, i) - base * 1.04) < 2e-3);
+  g = mk(); i = foe(g, 3); g.world.opened = 3; addItem(g, 'tithe-bowl'); assert.equal(chestPrice(g), 0, 'nothing is bought in a run on the big desert'); v2Event(g, 'chest'); v2Event(g, 'chest'); assert.ok(Math.abs(hit(g, i) - base * 1.04) < 2e-3, 'Tithe Bowl (5 Dec): 2% a chest opened');
   g = mk(); i = foe(g, 3); addItem(g, 'heart-of-the-horde'); g.kills = 300; assert.ok(Math.abs(hit(g, i) - base * 1.03 / 1.015) < 2e-3);
   g = mk(); i = foe(g, 3); addItem(g, 'kindling-pouch'); g.en.burn[i] = 2; assert.ok(Math.abs(hit(g, i) - base * 1.15) < 2e-3);
   g = mk(); i = foe(g, 3); addItem(g, 'blood-ink'); assert.ok(Math.abs(hit(g, i) - base * 1.3) < 2e-3); const h = g.p.hp; v2Attacked(g, mon(g)); assert.equal(g.p.hp, h - 1); g.p.hp = g.p.maxHp * 0.1; assert.ok(Math.abs(hit(g, i) - base) < 2e-3); v2Attacked(g, mon(g)); assert.equal(g.p.hp, g.p.maxHp * 0.1);
@@ -37,7 +37,7 @@ test('items v2 rate: Opening Bell, Heart Crumb, Glass Leash, Rally Flag, Rider\'
   addItem(g, 'opening-bell'); g.sc = 5; m().x = g.p.x + 8; m().z = g.p.z; assert.equal(v2Rate(g, m()), 0.25); g.sc = 30; assert.equal(v2Rate(g, m()), 0);
   g = mk(); addItem(g, 'heart-crumb'); g.sc = 99; assert.equal(v2Rate(g, m()), 0); v2Event(g, 'heart'); assert.equal(v2Rate(g, m()), 0.15); v2Tick(g, 5); assert.equal(v2Rate(g, m()), 0);
   g = mk(); addItem(g, 'glass-leash'); g.sc = 99; m().x = g.p.x + 3; m().z = g.p.z; assert.equal(v2Rate(g, m()), 0.25); m().x = g.p.x + 15; assert.equal(v2Rate(g, m()), -0.1); m().x = g.p.x + 9; assert.equal(v2Rate(g, m()), 0);
-  g = mk(); addItem(g, 'rally-flag'); g.sc = 99; m().x = g.p.x + 2; m().z = g.p.z; g.p.vx = g.p.vz = 0; v2Tick(g, 1); assert.equal(v2Rate(g, m()), 0); v2Tick(g, 1.1); assert.ok(Math.abs(v2Rate(g, m()) - 0.1) < 1e-9); g.p.vx = 5; v2Tick(g, 0.1); assert.equal(v2Rate(g, m()), 0);
+  g = mk(); addItem(g, 'rally-flag'); g.sc = 99; m().x = g.p.x + 2; m().z = g.p.z; assert.equal(v2Rate(g, m()), 0); x4Land(g); assert.ok(Math.abs(v2Rate(g, m()) - 0.15) < 1e-9, 'Rally Flag (5 Dec): a landed trick drops the flag'); m().x = g.p.x + 9; assert.equal(v2Rate(g, m()), 0, '8 m round the flag'); m().x = g.p.x + 2; v2Tick(g, 4.1); assert.equal(v2Rate(g, m()), 0, 'for 4 s');
   g = mk(); addItem(g, 'riders-covenant'); g.sc = 99; g.rflow = { step: 1 }; assert.ok(Math.abs(v2Rate(g, m()) + 0.15) < 1e-9); g.rflow.step = 5; assert.ok(Math.abs(v2Rate(g, m()) - 0.6) < 1e-9);
 });
 test('items v2 marks: Bounty Tag pays 2, Marking Chalk lasts longer and jumps, Echo Bell repeats the hit, Marksman\'s Wax crits once a mark, Vase Dust marks', () => {
@@ -58,7 +58,7 @@ test('items v2 triggers: Chest Bell, Thorn Bracer, Landing Pad, Slam Bell, Stati
   g = mk(); addItem(g, 'flint-chip'); i = foe(g, 3); for (let k = 0; k < 7; k++) v2Attacked(g, m()); hit(g, i); assert.equal(g.en.burn[i], 0); v2Attacked(g, m()); hit(g, i); assert.equal(g.en.burn[i], 2);
   g = mk(); addItem(g, 'frost-pebble'); i = foe(g, 3); hit(g, i); assert.equal(g.en.slow[i], 1); g.en.slow[i] = 0; hit(g, i); assert.equal(g.en.slow[i], 0, 'only the first hit');
   g = mk(); addItem(g, 'lucky-tooth'); i = foe(g, 3); g.rc = () => 0.999; g.curSrc = g.srcIndex('ember-wyvern'); h = g.en.hp[i]; damageEnemy(g, i, 10); const plain = h - g.en.hp[i]; v2Event(g, 'coin', 50); h = g.en.hp[i]; damageEnemy(g, i, 10); assert.ok(h - g.en.hp[i] > plain * 1.2);
-  g = mk(); addItem(g, 'shell-fragment'); i = foe(g, 2); const d0 = Math.hypot(g.en.x[i] - g.p.x, g.en.z[i] - g.p.z); v2Event(g, 'hurt'); assert.ok(Math.abs(Math.hypot(g.en.x[i] - g.p.x, g.en.z[i] - g.p.z) - d0 - 2) < 1e-4);
+  g = mk(); addItem(g, 'shell-fragment'); i = foe(g, 4); const d0 = Math.hypot(g.en.x[i] - g.p.x, g.en.z[i] - g.p.z), hp0 = g.en.hp[i]; v2Event(g, 'hurt'); assert.ok(Math.abs(Math.hypot(g.en.x[i] - g.p.x, g.en.z[i] - g.p.z) - d0 - 3) < 1e-4, 'Shell Fragment (5 Dec): 5 m round, 3 m back'); assert.ok(g.en.hp[i] < hp0, 'and a hit');
   g = mk(); addItem(g, 'heart-locket'); g.p.hp = g.p.maxHp; assert.equal(v2Event(g, 'heart'), true); assert.equal(g.wardHits, 1); g.p.hp = 10; assert.equal(v2Event(g, 'heart'), false);
 });
 test('items v2 growth: Tier Ribbon heals 10 at a new tier, Growth Ring and Trainer\'s Treat give half levels, Hollow Egg, Elite Bounty, Conductor Rod, Kindling Crown, Sealed Hourglass', () => {

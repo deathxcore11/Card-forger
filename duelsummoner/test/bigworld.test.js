@@ -118,20 +118,20 @@ test('big world chests: a chest holds one item, its rarity rolled at opening (ri
   const h = mkBig(); h.god = true; h.xp = 1e6; h.addXp(1); for (let i = 0; i < 3 && !h.offer; i++) h.step(STEP, IDLE); if (h.offer) assert.ok(h.offer.cards.every(q => q.kind !== 'item' && q.kind !== 'blessing'), 'level-up cards only: ' + h.offer.cards.map(q => q.kind));
 });
 
-import { ITEMS as ALL_ITEMS, BLESSINGS as ALL_BOONS, ITEM_CAPS } from '../src/data/items.js';
+import { ITEMS as ALL_ITEMS, BLESSINGS as ALL_BOONS, ITEM_CAPS, liveItem } from '../src/data/items.js';
 import { addItem } from '../src/sim/field.js';
 import { procEvent, procTick } from '../src/sim/procs.js';
 
-test('big world catalog: 179 items (66 common, 56 rare (3 land items), 40 epic, 17 legendary; 57 of them the coded new-design items), 22 boons (16 and 6 ride boons) and the 14 boon lines, every item reads and works', () => {
-  const c = { common: 0, rare: 0, epic: 0, legendary: 0 }; for (const it of Object.values(ALL_ITEMS)) c[it.rarity]++;
-  assert.deepEqual(c, { common: 66, rare: 56, epic: 40, legendary: 17 }); assert.equal(Object.keys(ALL_BOONS).length, 22 + 14);       /* Boon of Tempo left on 5 Dec with the card throw */ assert.equal(Object.values(ALL_BOONS).filter(b => b.line).length, 14); assert.equal(Object.values(ALL_BOONS).filter(b => b.ride).length, 6);
+test('big world catalog: 230 items in the data (the 5 Dec plan added 55), 115 of them dealt (27 common, 39 rare, 28 epic, 21 legendary), 22 boons (16 and 6 ride boons) and the 14 boon lines, every item reads and works', () => {
+  const c = { common: 0, rare: 0, epic: 0, legendary: 0 }, live = { common: 0, rare: 0, epic: 0, legendary: 0 }; for (const [id, it] of Object.entries(ALL_ITEMS)) { c[it.rarity]++; if (liveItem(id)) live[it.rarity]++; }
+  assert.deepEqual(c, { common: 72, rare: 76, epic: 51, legendary: 31 }); assert.deepEqual(live, { common: 27, rare: 39, epic: 28, legendary: 21 }); assert.equal(Object.keys(ALL_BOONS).length, 22 + 14);       /* Boon of Tempo left on 5 Dec with the card throw */ assert.equal(Object.values(ALL_BOONS).filter(b => b.line).length, 14); assert.equal(Object.values(ALL_BOONS).filter(b => b.ride).length, 6);
   for (const [id, it] of Object.entries(ALL_ITEMS)) { assert.ok(it.name && it.text && it.fam && it.price > 0, id); assert.ok(!/undefined|NaN/.test(it.text), id + ': ' + it.text); if (it.rarity === 'legendary') assert.ok(it.unique, id + ' single only'); }
   for (const id of Object.keys(ALL_BOONS)) { const b = ALL_BOONS[id]; assert.ok(b.name && b.text && b.fmt(1) && b.mods, id); }
   const g = mkBig(); g.god = true; g.spawnAcc = -1e9;
   for (const id of Object.keys(ALL_ITEMS)) { if (!g.items.includes(id)) addItem(g, id); }       // every item at once: nothing throws, the stats stay inside their ceilings
   for (let i = 0; i < 600; i++) { g.step(STEP, Object.assign({}, IDLE, { f: 1, dash: i % 90 === 0 })); }
   for (const k of Object.keys(ITEM_CAPS)) assert.ok(g.mods[k] <= ITEM_CAPS[k] + 1e-9, k + ' ' + g.mods[k]);
-  assert.ok(g.procs.length >= 55, 'procs built: ' + g.procs.length); for (const ev of ['kill', 'crit', 'hurt', 'dash', 'level', 'chest', 'vase', 'pickup']) procEvent(g, ev, { x: g.p.x, y: g.p.y, z: g.p.z });
+  assert.ok(g.procs.length >= 53, 'procs built: ' + g.procs.length);       /* 5 Dec: the reworked items (Rally Flag, Tithe Bowl...) run on rules now, not procs */ for (const ev of ['kill', 'crit', 'hurt', 'dash', 'level', 'chest', 'vase', 'pickup']) procEvent(g, ev, { x: g.p.x, y: g.p.y, z: g.p.z });
   procTick(g, 1); assert.ok(Number.isFinite(g.p.hp));
 });
 
@@ -151,7 +151,7 @@ import { STARTER } from '../src/data/starter.js';
 test('unlock ladder: a fresh save starts small (the 2 free duelists, 12 cards, 30 items (ITEM-03), 4 boons, 6 pickups, Easy, stage 1), and the first ten runs unlock something almost every time', () => {
   const m = defaultMeta(); assert.deepEqual([m.duelists.length, m.unlockedCards.length, m.unlockedItems.length, m.unlockedBoons.length, m.unlockedPickups.length, m.stagesOpen], [2, 12, 30, 4, 6, 1]); assert.deepEqual(m.duelists, ['wend', 'senna']);       /* the two free duelists */ assert.equal(m.diffUnlock.ruins, undefined);
   const sm = simMeta(m); assert.deepEqual([sm.boons.length, sm.pickups.length, sm.stagesOpen], [4, 6, 1]);
-  const total = ITEMS_COUNT(); assert.equal(total, 179);
+  const total = ITEMS_COUNT(); assert.equal(total, 230);
   // ten short runs: about 1.5 minutes, 80 kills, a few vases and chests, some pickups, a boon now and then, never a win
   let unlockedRuns = 0, firstTen = [];
   for (let run = 1; run <= 10; run++) { const done = applyRun(m, { game: 'ds', big: true, mode: 'run', map: 'ruins', difficulty: 'easy', result: 'loss', timeSurvived: 90 + run * 15, kills: 60 + run * 25, vasesBroken: 5 + run, chestsOpened: 2, pickups: 3, boons: run % 3 === 0 ? 1 : 0, doorsFound: 0, stagesCleared: 0, items: ['sand-sandals', 'brass-ring', 'spyglass'.slice(0, 0) || 'bronze-scale'], duelist: 'kael', keys: [], oathsKept: [], level: 5 + run }); const gained = done.filter(q => q.reward && (q.reward.item || q.reward.boon || q.reward.pickup || q.reward.card)).length; firstTen.push(gained); if (gained > 0) unlockedRuns++; }

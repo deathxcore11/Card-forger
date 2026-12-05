@@ -54,12 +54,9 @@ test('Stray Card circles after 20 s and marks the first enemy it touches', () =>
   const g = mk(); addItem(g, 'stray-card'); v2Tick(g, 19); assert.ok(!g.v2s.stray); v2Tick(g, 1.1); assert.ok(g.v2s.stray);
   const c = g.v2s.stray; v2Tick(g, 0.01); const i = foe(g, c.x - g.p.x, 4000, c.z - g.p.z); v2Tick(g, 0.001); assert.ok(g.en.mark[i] > 0); assert.equal(g.v2s.stray, null);
 });
-test('Blood Purse: a paid chest takes 15% health on a press, never by riding past', async () => {
+test('Blood Purse (5 Dec): a paid chest costs coins again, never health (the purse opens a sealed park chest now: test/items4.test.js)', async () => {
   const { openCardChest } = await import('../src/sim/world.js'); const g = mk(); g.big = true; addItem(g, 'blood-purse'); g.coins = 0; g.world.opened = 1;
-  const c = { x: g.p.x, y: g.p.y, z: g.p.z, open: false, rarity: 'common' }, hp = g.p.hp;
-  g.autoOpening = true; openCardChest(g, c); assert.equal(g.p.hp, hp); assert.ok(!g.offer); g.autoOpening = false;
-  openCardChest(g, c); assert.equal(g.p.hp, hp - Math.ceil(g.p.maxHp * 0.15)); assert.equal(g.coins, 0); assert.ok(g.offer);
-
+  const c = { x: g.p.x, y: g.p.y, z: g.p.z, open: false, rarity: 'common' }, hp = g.p.hp; openCardChest(g, c); assert.equal(g.p.hp, hp);
 });
 test('Seventh Bell: one of a pair may fuse at level 7, once a stage', async () => {
   const { newMonster } = await import('../src/sim/field.js'); const g = mk(); const f = g.field;

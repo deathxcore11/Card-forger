@@ -563,13 +563,13 @@ export class Actors {
     // monsters on the field
     const live = this._live || (this._live = new Set()); live.clear();
     const tuneHit = (this.tune || 0) > 0.55 && (this._tuneWas || 0) <= 0.55; this._tuneWas = this.tune || 0;       // a note of the tune: each summon sheds a few sparks of its element, so they sing with the melody (main.js sets tune from musicAccents)
-    g.field.monsters.forEach((m, k) => {
+    (g.ghosts && g.ghosts.length ? g.field.monsters.concat(g.ghosts) : g.field.monsters).forEach((m, k) => {       // (g.ghosts: Molting Stone's copies, drawn as their card)
       if (!m) return; live.add(m);
       let mesh = this.monsters.get(m); const form = formOf(m.id, m.level);
       let formSwap = false;
       if (mesh && mesh.userData.pending && summonReady(m.id)) { this.scene.remove(mesh); mesh = null; }       // its body has arrived
       if (mesh && mesh.userData.formIdx !== form) { this.scene.remove(mesh); mesh = null; formSwap = true; }          // crossing level 5 or 10 swaps the model
-      const lg = m.lunge > 0 ? Math.sin(Math.PI * (1 - m.lunge / 0.22)) * 1.6 : 0, x = pl(m.px, m.x, a) + (m.lungeX || 0) * lg, z = pl(m.pz, m.z, a) + (m.lungeZ || 0) * lg;       // a Fusion's claws: the summon lunges 1.6 m at what it swipes, then springs back
+      const lg = m.lunge > 0 ? Math.sin(Math.PI * (1 - m.lunge / 0.22)) * 1.6 * (m.lungeK || 1) : 0, x = pl(m.px, m.x, a) + (m.lungeX || 0) * lg, z = pl(m.pz, m.z, a) + (m.lungeZ || 0) * lg;       // a Fusion's claws: the summon lunges 1.6 m at what it swipes, then springs back
       if (!mesh) { mesh = this._monsterMesh(m.id, form); this.monsters.set(m, mesh); mesh.position.set(x, heightGround(x, z), z); this._enter(mesh, m, formSwap, g, x, z); }
       let y = pl(m.py, m.y, a);
       const ud = mesh.userData;
@@ -619,7 +619,7 @@ export class Actors {
       if (m.level > ud.lv) { ud.lv = m.level; ud.pulse = this.vt; fx.ring(x, y, z, 2.6, 0xc9a3ff, 0.45); fx.burst(x, y + 0.8, z, 14, 0xd9b8ff, 2, 4, 0.2, 0.7, 3); }
       const pu = this.vt - ud.pulse; if (pu >= 0 && pu < 0.35) { const k = Math.sin(pu / 0.35 * Math.PI) * 0.18; sxz += k; sy += k; }
       if (fx.rm_) { sxz = 1; sy = 1; }
-      const half = g.oaths.small ? 0.5 : 1;
+      const half = (g.oaths.small ? 0.5 : 1) * (m.colossus ? 1.5 : 1) * (m.ghost ? 0.85 : 1);       // Colossus Collar's Giant; a molted copy a little smaller
       mesh.scale.set(ud.base * sxz * su * half, ud.base * sy * su * half, ud.base * sxz * su * half);
     });
     for (const [m, mesh] of this.monsters) if (!live.has(m)) {

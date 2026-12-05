@@ -10,14 +10,16 @@ import { splash } from './weapons.js';
 import { def, damageOf, gainLevel, itemPool, candidates, monsterMax, addItem } from './field.js';
 import { FUSION as FU } from '../data/fusion.js';
 import { sin, cos } from './dmath.js';
+import { x4Rate, x4Hit, x4After, x4Kill, x4Hurt, x4Attacked, x4Chest, x4Tier, x4Tick, X4_GUST, healP, spendLp, x4Build } from './items4.js';
 
 const state = g => g.v2s || (g.v2s = { flintN: 0, flint: 0, sock: 0, crit: 0, coins: 0, crumbT: 0, stillT: 0, bought: 0, aces: 0, slamCd: 0, pauseT: 0, pausing: false, railD: 0, egg: 0, skip: 0, eggSeen: false, whistle: null, whT: 0, raw: 0, busy: false, wax: null });
 // the ids owned, rebuilt whenever the items change (recompute calls this first)
 export function v2Build(g) {
-  let o = null; for (const id of (g.items || [])) if (ITEMS[id] && ITEMS[id].v2) (o || (o = {}))[id] = 1;
+  let o = null; for (const id of (g.items || [])) if (ITEMS[id] && ITEMS[id].v2) { o = o || {}; o[id] = (o[id] | 0) + 1; }       // a stacking item (Soft Wheels, Seal Chalk) holds its count
   g.v2 = o; if (!o) return; const s = state(g);
   if (o['mirror-card'] && g.field) g.field.redraws = 0;       // Mirror Card: no more redraws
   if (o['hollow-egg'] && !s.eggSeen) { s.eggSeen = true; s.egg = 1; s.skip = 1; }
+  x4Build(g);
 }
 const mons = g => g.field.monsters;
 const nearMon = (g, x, z, not) => { let best = null, bd = 1e18; for (const m of mons(g)) { if (!m || m === not) continue; const dx = m.x - x, dz = m.z - z, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = m; } } return best; };
@@ -31,19 +33,19 @@ export function v2Rate(g, m) {
   const V = g.v2; if (!V) return 0; const s = g.v2s, p = g.p; let r = 0;
   const dx = m.x - p.x, dz = m.z - p.z, d2 = dx * dx + dz * dz;
   if (V['grind-wax'] && p.ride && p.ride.grind) r += 0.2;
-  if (V['rally-flag'] && s.stillT >= 2 && d2 < 25) r += 0.1;
   if (V['heart-crumb'] && s.crumbT > 0) r += 0.15;
   if (V['opening-bell'] && g.sc !== undefined && g.sc < 20) r += 0.25;
   if (V['glass-leash']) { if (d2 < 36) r += 0.25; else if (d2 > 196) r -= 0.1; }
   if (V['storm-jar'] && (def(m.id).elements || []).includes('lightning')) r -= 0.15;
   if (V['riders-covenant']) { const st = g.rflow ? Math.min(5, g.rflow.step) : 1; r += -0.15 + (st - 1) / 4 * 0.75; }
+  r += x4Rate(g, m);
   return Math.max(-0.5, r);
 }
 // a summon has just attacked
 export function v2Attacked(g, m) {
-  const V = g.v2; if (!V) return; const s = g.v2s, p = g.p;
+  const V = g.v2; if (!V) return; const s = g.v2s, p = g.p; x4Attacked(g, m);
   if (V['flint-chip'] && ++s.flintN >= 8) { s.flintN = 0; s.flint = 1; }
-  if (V['blood-ink'] && p.hp > p.maxHp * 0.2) p.hp = Math.max(1, p.hp - 1);
+  if (V['blood-ink'] && p.hp > p.maxHp * 0.2) { p.hp = Math.max(1, p.hp - 1); spendLp(g, 1); }
   if (V['storm-jar'] && s.jar > 0 && !s.jarOut) { const i = nearEnemy(g, m.x, m.z, 30, -1); if (i >= 0) { const e = g.en, n = s.jar, prev = g.curSrc; s.jar = 0; s.jarOut = true; g.event('itemfx', 'storm-jar'); g.curSrc = g.srcIndex(m.id); addFx(g, { type: 'ring', owner: 0, el: 'lightning', x: m.x, y: m.y, z: m.z, r: 1.2, dur: 0.3, color: 0x7fe8ff }); addFx(g, { type: 'bolt', owner: 0, el: 'lightning', x: m.x, y: m.y, z: m.z, x2: e.x[i], y2: e.y[i] + 0.9, z2: e.z[i], dur: 0.3, seed: i + 1, w: 0.12 }); const d = damageOf(m) * 0.6; damageEnemy(g, i, d, { noCrit: true, noChain: true }); if (n > 1 && e.alive[i]) chainFrom(g, i, e.x[i], e.z[i], d * ELEMENTS.lightning.chain.falloff, n - 1); g.curSrc = prev; s.jarOut = false; } }       // Storm Jar: every stored jump goes at once
   if (V['chorus-horn'] && !s.busy) {
     const i = g.nearest(m.x, m.z, 30); if (i < 0) return; const e = g.en, prev = g.curSrc; s.busy = true; g.event('itemfx', 'chorus-horn');
@@ -58,14 +60,13 @@ export function v2Hit(g, i, el, cls, raw) {
   if (V['glass-deck']) k *= 2;
   if (V['heart-of-the-horde']) { const n = Math.floor(g.kills / 100); k *= (1 + 0.01 * n) / (1 + 0.005 * n); }
   if (V['deep-purse']) k *= 1 + 0.01 * Math.floor(g.coins / 25);
-  if (V['tithe-bowl']) k *= 1 + 0.02 * s.bought;
   if (V['trick-trophy'] && p.ride && p.ride.combo) k *= 1 + 0.01 * (p.ride.combo.n || 0);
   if (V['kindling-pouch'] && e.burn[i] > 0 && !(el & ELEMENTS.fire.bit)) k *= 1.15;
   if (cls === 0) {
     if (V['tamers-whistle'] && s.whistle && s.whistle.has(g.srcNames[g.curSrc])) k *= 1.12;
     if (V['blood-ink'] && p.hp > p.maxHp * 0.2) k *= 1.3;
   }
-  return k;
+  return k * x4Hit(g, i, el, cls);
 }
 // does this hit crit for certain?
 export function v2Crit(g, i, cls) {
@@ -75,9 +76,10 @@ export function v2Crit(g, i, cls) {
   return false;
 }
 // after the hit has landed
-export function v2After(g, i, d, el, cls, x, z, dead, fresh) {
+export function v2After(g, i, d, el, cls, x, z, dead, fresh, crit) {
   const V = g.v2; if (!V) return; const s = g.v2s, e = g.en;
   if (V['frost-pebble'] && fresh && !dead) e.slow[i] = 1;
+  x4After(g, i, d, el, cls, x, z, dead, crit);
   if (cls !== 0) return;
   if (s.flint && V['flint-chip'] && !dead) { s.flint = 0; e.burn[i] = Math.max(e.burn[i], 2); e.burnDps[i] = Math.max(e.burnDps[i], ELEMENTS.fire.burn.dps + (g.mods.burnDps || 0)); addFx(g, { type: 'ring', owner: 0, el: 'fire', x, y: e.y[i] + 0.5, z, r: 0.9, dur: 0.2, color: 0xff8a30 }); }
   if (s.sock && V['static-sock']) { s.sock = 0; chainFrom(g, i, x, z, d * ELEMENTS.lightning.chain.falloff, 1); }
@@ -89,7 +91,7 @@ export function v2Burn(g, i, dur, dps) {
 }
 // enemy i has just died (its mark and place are still readable)
 export function v2Kill(g, i, cls) {
-  const V = g.v2; if (!V) return; const s = g.v2s, e = g.en, x = e.x[i], z = e.z[i], marked = e.mark[i] > 0;
+  const V = g.v2; if (!V) return; const s = g.v2s, e = g.en, x = e.x[i], z = e.z[i], marked = e.mark[i] > 0; x4Kill(g, i, cls);
   if (marked) {
     if (V['bounty-tag']) { if (g.big) payGold(g, 'places', 2); else { g.coins += 2; g.coinsGained = (g.coinsGained || 0) + 2; } }
     if (V['marking-chalk']) { const j = nearEnemy(g, x, z, 6, i, q => e.mark[q] <= 0); if (j >= 0) markOne(g, j); }
@@ -107,17 +109,17 @@ export function v2Event(g, on, a) {
   switch (on) {
     case 'hurt':
       if (V['thorn-bracer']) { const m = nearMon(g, p.x, p.z); if (m) m.cd = 0; }
-      if (V['shell-fragment']) { for (let i = 0; i < e.max; i++) { if (!e.alive[i]) continue; const dx = e.x[i] - p.x, dz = e.z[i] - p.z, d2 = dx * dx + dz * dz; if (d2 < 9 && d2 > 1e-6) { const d = Math.sqrt(d2); e.x[i] += dx / d * 2; e.z[i] += dz / d * 2; } } addFx(g, { type: 'ring', owner: 2, x: p.x, y: p.y + 0.3, z: p.z, r: 3, dur: 0.3, color: 0xe0b765 }); }
+      if (V['shell-fragment']) X4_GUST(g);       // Shell Fragment: a gust pushes every enemy within 5 m back 3 m and hits it for 4
+      x4Hurt(g, a | 0);
       break;
     case 'dash': if (V['static-sock']) s.sock = 1; break;
-    case 'chest': if (V['chest-bell']) { allNow(g); g.event('itemfx', 'chest-bell'); } break;
+    case 'chest': if (V['chest-bell']) { allNow(g); g.event('itemfx', 'chest-bell'); } x4Chest(g); break;
     case 'vase': if (V['vase-dust'] && a) { const i = nearEnemy(g, a.x, a.z, 30, -1); if (i >= 0) markOne(g, i); } break;
     case 'heart': if (V['heart-crumb']) s.crumbT = 4; if (V['heart-locket'] && p.hp >= p.maxHp - 0.01) { g.wardHits = Math.min(6, (g.wardHits | 0) + 1); return true; } break;
     case 'coin': if (V['lucky-tooth']) { s.coins += a; while (s.coins >= 50) { s.coins -= 50; s.crit++; } } break;
-    case 'bought': if (V['tithe-bowl']) s.bought++; break;
     case 'tier': {       // a = { m, from, to }: a summon's level changed
-      const tier = L => (L >= 10 ? 3 : L >= 5 ? 2 : 1); if (tier(a.to) <= tier(a.from)) break;
-      if (V['tier-ribbon']) p.hp = Math.min(p.maxHp, p.hp + 10);
+      x4Tier(g, a.m, a.from, a.to); const tier = L => (L >= 10 ? 3 : L >= 5 ? 2 : 1); if (tier(a.to) <= tier(a.from)) break;
+      if (V['tier-ribbon']) healP(g, 10);
       if (V['growth-ring'] && !s.growing) { s.growing = true; for (const q of mons(g)) if (q && q !== a.m && shares(q.id, a.m.id)) gainLevel(g, q, 0.5); s.growing = false; }
       break;
     }
@@ -129,9 +131,9 @@ export function v2Event(g, on, a) {
   return false;
 }
 export const v2Egg = g => { const s = g.v2s; if (g.v2 && g.v2['hollow-egg'] && s.egg) { s.egg = 0; return 5; } return 1; };       // Hollow Egg: the next summon arrives at level 5
-export const v2SkipLevel = g => { const s = g.v2s; if (g.v2 && g.v2['hollow-egg'] && s.skip) { s.skip = 0; return true; } return false; };       // ... and the next level-up is skipped
+export const v2SkipLevel = g => { const s = g.v2s; if (g.v2 && g.v2['hollow-egg'] && s.skip) { s.skip = 0; return true; } const X = g.x4s; if (X && X.chimeraSkip > 0) { X.chimeraSkip--; g.event('banner', 'Chimera Heart: the Fusion takes this level-up.'); return true; } return false; };       // ... and the next level-up is skipped (Chimera Heart: one for each Fusion)
 export const v2Clock = g => (g.v2 && g.v2['sealed-hourglass'] ? 0.8 : 1);
-export const v2Price = g => (g.v2 && g.v2['tithe-bowl'] ? 0.8 : 1);
+export const v2Price = () => 1;       // no item changes a price since the 5 Dec plan (Tithe Bowl grows with chests now)
 export const v2MaxHp = (g, hp) => (g.v2 && g.v2['glass-deck'] ? Math.max(1, Math.ceil(hp * 0.5)) : hp);
 export const v2Hops = g => (g.v2 && g.v2['conductor-rod'] ? 3 : 0);
 
@@ -167,10 +169,10 @@ export function v2Tick(g, dt) {
   }
   if (s.pausing) { s.pauseT -= dt; if (s.pauseT <= 0) { s.pausing = false; for (const m of mons(g)) if (m) m.cd += 1; } }       // Slam Bell: the creatures pause for a second after the volley
   const sp = Math.sqrt(p.vx * p.vx + p.vz * p.vz);
-  if (V['rally-flag']) { const was = s.stillT; s.stillT = sp < 0.3 ? s.stillT + dt : 0; if (was < 2 && s.stillT >= 2) addFx(g, { type: 'ring', owner: 2, x: p.x, y: p.y + 0.2, z: p.z, r: 5, dur: 0.5, color: 0xe0b765 }); }
   if (V['tamers-whistle']) { s.whT -= dt; if (s.whT <= 0) { s.whT = 0.5; const M = mons(g), set = new Set(); for (let i = 0; i < M.length; i++) { if (!M[i]) continue; if ((M[i - 1] && shares(M[i].id, M[i - 1].id)) || (M[i + 1] && shares(M[i].id, M[i + 1].id))) set.add(M[i].id); } s.whistle = set; } }
   if (V['rail-echo']) {
     if (p.ride && p.ride.grind) { s.railD += Math.max(sp, p.ride.grind.speed || 0) * dt; if (s.railD >= 2) { s.railD -= 2; const prev = g.curSrc; for (const m of mons(g)) if (m) { g.curSrc = g.srcIndex(m.id); splash(g, p.x, p.y, p.z, 2.5, damageOf(m), elemBits(def(m.id).elements)); } g.curSrc = prev; } }
     else s.railD = 0;
   }
+  x4Tick(g, dt);
 }

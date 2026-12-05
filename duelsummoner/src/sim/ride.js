@@ -26,6 +26,7 @@ import { MONSTERS, FUSIONS, formOf } from '../data/cards.js';
 import { elemBits } from '../data/elements.js';
 import { splash } from './weapons.js';
 import { fifthTick } from './fifth.js';
+import { x4Bank, x4Bail, flowTop, phoenix } from './items4.js';
 
 export const RIDE = { mountAt: 10.5, dismountAt: 7, top: 24, push: 6, pushTo: 12.5, friction: 0.55, soft: 2.2, downhill: 10, carve: 2.6, airTurn: 1.0, crouchMax: 0.5, popLo: 2.2, popHi: 4.5,
   snap: 2.4, flipTime: 0.42, spinRate: 9.42, landTol: 0.52, bailT: 0.6, revertWin: 0.28, balDrift: 0.9, balFix: 2.6, sparkR: 2.5, sparkDmg: 7, sparkEvery: 0.2, gravity: 28, kickRun: 0.4, kickTo: 12.5, brake: 16, holdMin: 8.5, crouchPush: 9, crouchTo: 26, sloppyTol: 1.396, sloppyKeep: 0.8, sloppyPay: 0.5, fallToSpeed: 0.8, wallTall: 1.6 };       // wallTall: a wall ride needs a wall that stands this far over the card (a ledge or a kerb brushed in the air is not a wall)
@@ -87,12 +88,13 @@ function specialTick(g, r, F, flipP, grabP, grindP, specialP) {
   addTrick(g, r, SPECIALS[key], (POINTS.flip + POINTS.grab) * (typeof RIDE.specialMul === 'number' ? RIDE.specialMul : 3)); r.combo.special = true; r.specialName = SPECIALS[key]; r.specialT = 0.9; F.meter = 0; r.dirT = null; g.emit('special', g.p.x, g.p.z, 0); return true;
 }
 function bank(g, r) {
-  const special = !!r.combo.special, v = Math.round(comboValue(r.combo) * lineMul(r)), F = flowOf(g); r.combo = newCombo(); if (v <= 0) return;
+  const special = !!r.combo.special, n = r.combo.n, v = Math.round(comboValue(r.combo) * lineMul(r)), F = flowOf(g); r.combo = newCombo(); if (v <= 0) return;
+  const fill = g.v2 ? x4Bank(g, v, n) : 1, top = g.v2 ? flowTop(g) : 5;       // the 5 Dec items: Lone Wolf fills Flow faster, Ledger of Lines and Overture Reed count the line, Rally Flag drops; Phoenix Board holds Flow at x4
   F.meter = Math.min(1, (F.meter || 0) + v * (RIDE.meterPerPoint || 1 / 2500)); r.bankSpecial = special;
-  F.idle = 0; F.xp += v; F.banked += v; if (v > F.best) F.best = v;
+  F.idle = 0; F.xp += v * fill; F.banked += v; if (v > F.best) F.best = v;
   if (g.big && v >= ECON.linePoints) { const p = g.p, h = r.heading || 0; g.coinShare = 'lines'; dropPickup(g, PICK_COIN, p.x + sin(h) * 4, p.y, p.z + cos(h) * 4, Math.floor(v / ECON.linePoints)); g.coinShare = null; }       // a landed line throws its gold ahead of the card
-  while (F.step < 5 && F.xp >= FLOW.need[F.step]) { F.xp -= FLOW.need[F.step]; F.step++; g.event('flowup', F.step); }
-  if (F.step === 5) F.xp = Math.min(F.xp, FLOW.need[4]);
+  while (F.step < top && F.xp >= FLOW.need[F.step]) { F.xp -= FLOW.need[F.step]; F.step++; g.event('flowup', F.step); }
+  if (F.step >= top) F.xp = Math.min(F.xp, FLOW.need[top - 1]);
   r.specialReady = F.step === 5;
   // the landing slam: radius and damage from the combo just banked, capped by the Flow step
   const p = g.p, rad = Math.min(FLOW.slamR[1], FLOW.slamR[0] + v / 900) * (1 + (g.mods.slamSize || 0)), dmg = Math.min(FLOW.slamCapPerStep * F.step, 6 + v / FLOW.slamDiv);
@@ -109,12 +111,18 @@ function bank(g, r) {
   if (g.field && g.field.monsters && (r.bankSpecial || v >= 600) && !((r.volleyT || -9) > g.t - 6)) { r.volleyT = g.t; g.chorusN = (g.chorusN || 0) + 1; let n = 0; for (const m of g.field.monsters) if (m) { m.cd = Math.min(m.cd, 0); n++; } if (n) g.emit('volley', p.x, p.z, v); }       // the chorus strike: a combo of 600 or more (two or three tricks) or a Special, at most every 6 s (a Special shares the gate: RIDE-07 makes a landed combo the strike, and no rule lets a Special skip its wait)
   g.score2 = (g.score2 || 0) + v * F.step; g.emit('slam', p.x, p.z, rad); g.event('banked', v);
 }
+// for the tests and tools: a bail or a bank of the open combo, as the ride does them
+export const rideBail = (g, why) => { const r = g.p.ride; if (r) bail(g, r, why || 'balance'); };
+export const rideBank = g => { const r = g.p.ride; if (r) bank(g, r); };
 export function knockOff(g) { const r = g.p.ride; if (!r || !r.on || r.bailT > 0) return false; bail(g, r, 'netted'); return true; }       // the Net Thrower's net: a rider on the card is knocked off; one already bailing is not
 function bail(g, r, why) {
+  if (g.v2 && phoenix(g, why)) { r.manual = false; r.grabbing = false; r.flipT = 0; r.spin = 0; bank(g, r); return; }       // Phoenix Board: once a stage the bail is caught, the card lands clean and the combo banks
+  const pts = Math.round(comboValue(r.combo) * lineMul(r)), X = g.v2 ? x4Bail(g, r, why, pts) : null;       // the bail family: Soft Wheels keeps some of the combo, Catch Breath holds Flow, Scar Ledger drops two steps, Spite Bell fires
   endLine(g, r); r.vertPark = false;
   if (r.sealRun && Object.keys(r.sealRun).length) { r.sealRun = {}; litOf(g).ver++; } r.combo = newCombo(); r.grind = null; r.grindOwed = null;       // a bail puts the lit seal stones out
   r.manual = false; r.grabbing = false; r.flipT = 0; r.spin = 0; r.bailT = RIDE.bailT; r.speed *= 0.35; r.crouch = 0;
-  const F = flowOf(g); if (F.step > 1) { F.step--; g.event('flowdown', F.step); } F.xp = 0; F.idle = 0; g.emit('bail', g.p.x, g.p.z, 0); g.event('bailed', why || '');
+  const F = flowOf(g); for (let k = X ? X.steps : 1; k > 0 && F.step > 1; k--) { F.step--; g.event('flowdown', F.step); } F.xp = 0; F.idle = 0; g.emit('bail', g.p.x, g.p.z, 0); g.event('bailed', why || '');
+  if (X && X.keep > 0) { F.banked += X.keep; g.score2 = (g.score2 || 0) + X.keep * F.step; g.event('banked', X.keep); g.event('banner', 'Soft Wheels: ' + X.keep + ' points kept.'); }
 }
 
 // returns true when the ride moved the duelist this tick (the run code then skips its own movement)
@@ -369,8 +377,9 @@ function land(g, p, r, cmd) { r.climbTop = undefined; if (r.vert) r.vertG = 1.5;
   if (halves > 0) addTrick(g, r, (halves * 180) + ' Spin', POINTS.spin180 * halves);
   // landing assist (touch, on by default; only at Flow x1 and x2): a wider landing angle, a flip nearly done counts, a grab still held is let go on touchdown
   const assist = !!(g.opts && g.opts.rideAssist) && flowOf(g).step <= 2; let letGo = false; if (assist && r.grabbing) { letGo = true; r.grabbing = false; addTrick(g, r, r.grabName, POINTS.grab + POINTS.grabPerSecond * r.grabT); }
-  const clean = !r.grabbing && r.flipT <= (assist ? 0.16 : 0.1) && rem <= (assist ? 1.5708 : RIDE.sloppyTol), sloppy = clean && rem > (assist ? RIDE.sloppyTol : RIDE.landTol);       // the nose against the travel: to landTol it snaps straight, to sloppyTol it stumbles, past it the card is side on and bails
+  let clean = !r.grabbing && r.flipT <= (assist ? 0.16 : 0.1) && rem <= (assist ? 1.5708 : RIDE.sloppyTol); const sloppy = clean && rem > (assist ? RIDE.sloppyTol : RIDE.landTol);       // the nose against the travel: to landTol it snaps straight, to sloppyTol it stumbles, past it the card is side on and bails
   const why = r.grabbing ? 'grab' : r.flipT > 0.1 ? 'flip' : 'angle';       // a flip with 0.1 s or less to go finishes on touchdown (the feel pass: the finish grace)
+  if (!clean && g.v2 && phoenix(g, why)) { clean = true; r.grabbing = false; }       // Phoenix Board: the bad landing is caught and lands clean
  r.spin = 0; r.flipT = 0; r.airT = 0;       // (the reason is read before the flip clock is cleared)
   r.landKind = clean ? (sloppy ? 'sloppy' : 'clean') : 'bail'; r.landKindT = 1.2; g.event('landing', r.landKind);
   if (!clean) { r.vert = false; r.vertKeep = 0; bail(g, r, why); return; }

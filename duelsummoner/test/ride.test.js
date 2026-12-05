@@ -191,7 +191,7 @@ test('summon flourishes: every summon adds its element to a banked slam, bigger 
 test('riding unlocks: 8 boards (3 owned at the start), each a small lean; the ride quests unlock the other boards, the ride boons and the land items', async () => {
   const { BOARDS } = await import('../src/data/boards.js'); const { defaultMeta } = await import('../src/core/meta.js'); const { ladderQuests } = await import('../src/data/quests2.js'); const { recompute } = await import('../src/sim/field.js');
   assert.equal(Object.keys(BOARDS).length, 8); assert.equal(defaultMeta().boards.length, 3);
-  const Q = ladderQuests().filter(q => q.tab === 'Riding'); assert.equal(Q.filter(q => q.reward.board).length, 5); assert.equal(Q.filter(q => q.reward.boon).length, 6); assert.equal(Q.filter(q => q.reward.item).length, 3);
+  const Q = ladderQuests().filter(q => q.tab === 'Riding'); assert.equal(Q.filter(q => q.reward.board).length, 5); assert.equal(Q.filter(q => q.reward.boon).length, 6); assert.equal(Q.filter(q => q.reward.item).length, 0, 'the three land items are open from the start (ITEM-03)');
   const g = mk(); g.opts.board = 'sun-back'; recompute(g); assert.ok(Math.abs(g.mods.ridePop - 0.05) < 1e-9, 'the Sun Back lean');
 });
 test('duelist ride styles: Kael (Ember Rider) burns the slam ground; touch riding helpers can be switched off (no auto-grind then)', () => {

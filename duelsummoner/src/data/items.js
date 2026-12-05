@@ -46,6 +46,8 @@ import { MORE_ITEMS } from './items2.js';
 import { ITEMS3 } from './items3.js';
 for (const k of Object.keys(MORE_ITEMS)) ITEMS[k] = Object.assign({ big: true }, MORE_ITEMS[k]);
 for (const k of Object.keys(ITEMS3)) ITEMS[k] = Object.assign({ big: true }, ITEMS3[k]);       // the coded new-design items (the new Echo Bell takes the place of the old one)
+import { ITEMS4 } from './items4.js';
+for (const k of Object.keys(ITEMS4)) ITEMS[k] = Object.assign({ big: true }, ITEMS4[k]);       // the 5 Dec items plan: reworks (they take the place of the older entries), the bail and role items, the converters, the legendaries
 const OLD_FAM = { 'thornbound-locket': 'defence', 'worn-duel-glove': 'card', 'surveyors-lens': 'spell', 'sand-sandals': 'move', 'cracked-hourglass': 'trap', 'scarab-charm': 'economy', 'clay-heart': 'defence', 'lucky-coin': 'risk', 'whetstone-tablet': 'card', 'travelling-cloak': 'move', 'lodestone': 'explore', 'bandaged-hand': 'defence', 'bronze-scale': 'defence', 'dueling-boots': 'move', 'hunters-mark': 'card', 'burning-deck': 'card', 'traders-seal': 'economy', 'paper-talisman': 'defence', 'jar-of-avarice': 'economy', 'graveyard-bell': 'spell' };
 for (const k of Object.keys(OLD_FAM)) ITEMS[k].fam = OLD_FAM[k];
 // the 5 Dec items plan (owner's yes, 2:07 PM): the older items leave the game. Only the approved items (fam v2) and the three land items are dealt; every

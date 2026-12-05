@@ -33,8 +33,8 @@ function rollSummonTier(rng, luck, minTier, ctx) {
   return SUMMON_TIERS[ti];
 }
 const drawIn = (R, rng) => { let v = Math.round((R.lo + (R.hi - R.lo) * rng()) * 100) / 100; if (v === 0) v = 0.01; return v; };
-export function rollSummon(rng, luck, job, minTier, ctx) {
-  const rarity = rollSummonTier(rng, luck, minTier, ctx), R = SUMMON_RARITY[rarity], W = Object.assign({}, BY_JOB[job] || BY_JOB.any), mods = {};
+export function rollSummon(rng, luck, job, minTier, ctx, asTier) {       // asTier: the rarity is set, only the modifiers are rolled (Twin Leash's zone holds a common)
+  const rarity = asTier || rollSummonTier(rng, luck, minTier, ctx), R = SUMMON_RARITY[rarity], W = Object.assign({}, BY_JOB[job] || BY_JOB.any), mods = {};
   mods.power = drawIn(R, rng);
   for (let k = 0; k < R.n; k++) { const ks = Object.keys(W); let t = 0; for (const s of ks) t += W[s]; let q = rng() * t, pick = ks[0]; for (const s of ks) { q -= W[s]; if (q < 0) { pick = s; break; } } delete W[pick]; mods[pick] = drawIn(R, rng); }
   return { rarity, mods };
@@ -54,17 +54,17 @@ export function applyStep(m, st) { if (st.slot4 && m.slot4) m.slot4 = Object.ass
 const pct = v => (v < 0 ? '\u2212' : '') + Math.abs(Math.round(v * 100));
 export const stepText = st => '+' + Math.round(st.step * 100) + '% ' + SUMMON_STATS[st.k] + ' (' + pct(st.from) + ' to ' + pct(st.to) + ')';
 // a Fusion keeps the best value of each stat across its parents, but only the best three non-power modifiers (the base Attack is not a slot)
-export function mergeMods(a, b) {
+export function mergeMods(a, b, keepAll) {       // keepAll: Chimera Heart keeps every modifier
   const all = {}; for (const m of [a, b]) for (const k of Object.keys(m || {})) if (all[k] === undefined || m[k] > all[k]) all[k] = m[k];
   const out = {}; if (all.power !== undefined) out.power = all.power;
-  Object.keys(all).filter(k => k !== 'power').sort((x, y) => all[y] - all[x]).slice(0, SLOTS).forEach(k => { out[k] = all[k]; });
+  Object.keys(all).filter(k => k !== 'power').sort((x, y) => all[y] - all[x]).slice(0, keepAll ? 99 : SLOTS).forEach(k => { out[k] = all[k]; });
   return out;
 }
 // the 4th slot of a Fusion: carried over when either parent had one (the better one when both did)
 export const mergeSlot4 = (a, b) => (a && b ? (b.v > a.v ? b : a) : a || b || null);
 export const modOf = (m, k) => ((m && m.rm && m.rm[k]) || 0) + ((m && m.slot4 && m.slot4.k === k) ? m.slot4.v : 0);
 // damage multiplier of a summon's own roll at its level
-export const powerOf = m => (1 + modOf(m, 'power')) * (1 + modOf(m, 'growth') * (((m && m.level) || 1) - 1) / 9);
+export const powerOf = m => (1 + modOf(m, 'power')) * (1 + modOf(m, 'growth') * (((m && m.level) || 1) - 1) / 9) * ((m && m.colossus) || 1);       // colossus: Colossus Collar's Giant (its damage share)
 // "+12% Attack" lines for a card, in card order; the 4th slot (gold) comes last with gold: true. m is the roll's mods; slot4 is { k, v }
 export function modLines(mods, slot4) {
   const L = Object.keys(mods || {}).map(k => ({ k, v: mods[k], text: (mods[k] > 0 ? '+' : '\u2212') + Math.abs(Math.round(mods[k] * 100)) + '% ' + SUMMON_STATS[k] }));

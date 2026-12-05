@@ -4,6 +4,7 @@ import { cos, pow, sin } from './dmath.js';
 import { spawnEnemy, spawnRate, enemyCount, KIND_ID } from './enemies.js';
 import { spawnWarden, spawnIdols, startBoss } from './specials.js';
 import { heightAt } from './terrain.js';
+import { hordeMul } from './items4.js';
 
 export function mixFor(t) {
   let row = RUN.mix[0];
@@ -52,7 +53,7 @@ export function updateSpawner(g, dt) {
     g.golemT -= dt;
     if (g.golemT <= 0) { g.golemT = RUN.golem.every; if (enemyCount(g.en) < RUN.maxAlive && aliveOf(g, 'golem') < RUN.caps.golem) spawnEnemy(g, 'golem'); }
   }
-  g.spawnAcc += (g.boss.state === 'active' ? RUN.bossRate : spawnRate(t)) * dt;
+  g.spawnAcc += (g.boss.state === 'active' ? RUN.bossRate : spawnRate(t)) * dt * (g.v2 ? hordeMul(g) : 1);       // Reaper's Bargain: a denser horde
   if (g.spawnAcc >= 1) {
     let live = enemyCount(g.en);
     while (g.spawnAcc >= 1) {

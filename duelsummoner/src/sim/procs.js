@@ -7,6 +7,7 @@ import { explode, dropPickup } from './combat.js';
 import { collectPowerup, rollRare } from './powerups.js';
 import { PICK } from '../data/powerups.js';
 import { payGold } from './econ.js';
+import { healP, roll } from './items4.js';
 
 // the list of live procs, rebuilt when the items change (recompute calls this)
 export function buildProcs(g) {
@@ -20,8 +21,8 @@ const cnt = pr => pr.n;
 function fire(g, pr, at) {
   const f = pr.p.fx, n = cnt(pr), p = g.p, x = at ? at.x : p.x, y = at ? at.y : p.y, z = at ? at.z : p.z;
   if (f.nova) { const s0 = g.nameSrc ? g.nameSrc(pr.id) : 0; explode(g, x, y, z, f.nova.r, 0, f.nova.dmg * n * (g.dmgMul ? 1 : 1), 0xffd56a, pr.name); if (g.nameSrc) g.curSrc = s0; }       // an unnamed nova is the item's
-  if (f.heal) p.hp = Math.min(p.maxHp, p.hp + f.heal * n);
-  if (f.healPct) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * f.healPct * n);
+  if (f.heal) healP(g, f.heal * n);
+  if (f.healPct) healP(g, p.maxHp * f.healPct * n);
   if (f.ward) g.wardHits = Math.min(6, (g.wardHits | 0) + f.ward * n);
   if (f.coins && g.big) { g.goldFrac = (g.goldFrac || 0) + f.coins * n; const w = Math.floor(g.goldFrac); g.goldFrac -= w; if (w) payGold(g, 'places', w); }
   else if (f.coins) { g.coinFrac += f.coins * n; const w = Math.floor(g.coinFrac); g.coins += w; g.coinsGained = (g.coinsGained | 0) + w; g.coinFrac -= w; }
@@ -42,7 +43,7 @@ export function procEvent(g, on, at) {
   for (const pr of L) {
     const P = pr.p; if (P.on !== on) continue; const s = st(g, pr);
     if (P.every) { s.c++; if (s.c < P.every) continue; s.c = 0; }
-    else if (P.chance) { if (g.rl() >= Math.min(0.9, P.chance * cnt(pr))) continue; }
+    else if (P.chance) { if (!roll(g, Math.min(0.9, P.chance * cnt(pr)), g.rl())) continue; }       // (Second Spark: a missed item chance rolls again)
     if (P.cd) { if (s.cd > 0) continue; s.cd = P.cd; }
     fire(g, pr, at);
   }
@@ -60,7 +61,7 @@ export function procTick(g, dt) {
     else if (P.cond) {      // while the condition holds the effect is a standing buff (might, haste) re-set every tick, or a slow trickle (heal)
       const c = COND[P.cond]; if (!c || !c(g)) continue; const f = P.fx, n = cnt(pr);
       if (f.might) g.buf.might = Math.max(g.buf.might, f.might.amt * n); if (f.haste) g.buf.haste = Math.max(g.buf.haste, f.haste.amt * n);
-      if (f.heal) p.hp = Math.min(p.maxHp, p.hp + f.heal * n * dt); if (f.ward && s.cd <= 0) { s.cd = P.cd || 15; g.wardHits = Math.min(6, (g.wardHits | 0) + f.ward * n); }
+      if (f.heal) healP(g, f.heal * n * dt); if (f.ward && s.cd <= 0) { s.cd = P.cd || 15; g.wardHits = Math.min(6, (g.wardHits | 0) + f.ward * n); }
     }
   }
 }

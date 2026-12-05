@@ -140,14 +140,12 @@ test('touch damage (AI v1): a 0.4 s wind-up tell before every hit, at most 4 win
   assert.ok((g.aiStats.maxWind | 0) <= 4, 'the token cap held: ' + g.aiStats.maxWind);
 });
 
-test('the duelist throws a card every 0.8 s for 2 damage at the nearest enemy', () => {
+test('the duelist never throws a card (the 5 Dec plan: the player never attacks, the summons do)', () => {
   const g = new Game(1); g.spawnAcc = -1e9; g.god = true; g.field.monsters.fill(null);
   g.en.alive[0] = 1; g.en.x[0] = 12; g.en.z[0] = 0; g.en.y[0] = 0; g.en.hp[0] = 400; g.en.spd[0] = 0;
   g.en.alive[1] = 1; g.en.x[1] = 25; g.en.z[1] = 0; g.en.y[1] = 0; g.en.hp[1] = 400; g.en.spd[1] = 0;
   run(g, 2.5, idle);
-  const thrown = Math.round((400 - g.en.hp[0]) / 2);
-  assert.ok(thrown >= 2 && thrown <= 4, `near enemy took ${400 - g.en.hp[0]}`);
-  assert.equal(g.en.hp[1], 400, 'far enemy untouched');
+  assert.equal(g.en.hp[0], 400, 'near enemy untouched with no summon on the field'); assert.equal(g.en.hp[1], 400, 'far enemy untouched');
 });
 
 test('ground enemies follow the flow field up a ramp to the stands', () => {

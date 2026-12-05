@@ -11,6 +11,8 @@ import { toLocal, toWorld, evalLocal, MODE_SIM } from '../gen/world/places.js';
 import { dropAt } from './parkload.js';
 import { gapTrick, knockOff } from './ride.js';
 import { spawnEnemy } from './enemies.js';
+import { X4 } from '../data/items4.js';
+import { spendLp } from './items4.js';
 
 export const DANGER = { hp: 0.05, grace: 1.2, back: 3, scarabs: 2, sample: 0.5 };       // hp: 5% of full LP (the Bible, "to tune"); back: the rider returns to where it was up to this many seconds before (the start of the line it came from); grace: seconds of i-frames after the fall ("a short grace"); scarabs: the swarm a nest lifts (a real run only)
 export const CHEST_R = 2, CHECK_R = 3;       // a chest takes the rider within 2 m (the model is 1.6 m wide); a checkpoint within about 3 m (the editor's own wording)
@@ -83,6 +85,9 @@ export function chestTick(g, S, PS, P, a, b) {
   const open = chestsOpen(PS);
   for (const c of PS.chests) { if (c.open) continue;
     if (sweptNear({ x: c.x, y: c.y + 0.6, z: c.z }, a, b) > CHEST_R) { c.hint = false; continue; }
+    if (!open && g.v2 && g.v2['blood-purse']) {       // Blood Purse: a sealed chest opens early for 15% of full LP, paid as you ride into it
+      const lp = Math.ceil(g.p.maxHp * X4.purse); if (g.p.hp > lp) { g.p.hp -= lp; g.bloodPaid = (g.bloodPaid || 0) + lp; spendLp(g, lp); g.emit('bloodpurse', c.x, c.z, lp, PS.key); g.event('banner', 'Blood Purse: ' + lp + ' LP opens the chest.'); c.open = true; S.queue.push({ type: 'chest', size: c.size }); g.emit('parkchest', c.x, c.z, c.size === 'super' ? 1 : 0, PS.key); continue; }
+      if (!c.hint) { c.hint = true; g.event('banner', 'Blood Purse: this chest takes ' + lp + ' LP. You have too little.'); } continue; }
     if (!open) { if (!c.hint) { c.hint = true; g.emit('chestlocked', c.x, c.z, 0, PS.key); g.event('banner', 'The chest is sealed until this area\'s objectives are done.'); } continue; }
     c.open = true; S.queue.push({ type: 'chest', size: c.size });
     g.emit('parkchest', c.x, c.z, c.size === 'super' ? 1 : 0, PS.key); }

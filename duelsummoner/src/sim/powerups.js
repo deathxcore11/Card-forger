@@ -3,6 +3,7 @@ import { POWER, POWERUPS, PICK, COMMON_KINDS, RARE_KINDS } from '../data/powerup
 import { payGold } from './econ.js';
 import { killEnemy } from './combat.js';
 import { atan2 } from './dmath.js';
+import { healP } from './items4.js';
 
 // the kind a vase drops, or 0 for none (the XP and the coins come anyway). Only the big desert rolls these, so older runs keep their exact random streams.
 export function rollPickup(g, banded) {
@@ -18,7 +19,7 @@ export function collectPowerup(g, kind, val) {
   const p = g.p, def = POWERUPS[kind]; if (!def) return;
   const say = t => g.event('banner', def.name + ': ' + t);
   switch (kind) {
-    case PICK.GREAT: p.hp = Math.min(p.maxHp, p.hp + POWER.healGreat * (1 + g.mods.heartMul)); say('healed.'); break;
+    case PICK.GREAT: healP(g, POWER.healGreat * (1 + g.mods.heartMul)); say('healed.'); break;
     case PICK.PURSE: if (g.big) { const w = payGold(g, 'places', val > 1 ? val : POWER.purseCoins); say('+' + w + ' gold.'); break; } { g.coinFrac += (val > 1 ? val : POWER.purseCoins) * (1 + g.mods.coinMult); const w = Math.floor(g.coinFrac); g.coins += w; g.coinsGained = (g.coinsGained | 0) + w; g.coinFrac -= w; say('+' + w + ' coins.'); break; }
     case PICK.LODE: { const m = g.pick; for (let i = 0; i < m.max; i++) if (m.alive[i] && m.kind[i] === PICK.XP) { m.far[i] = 1; if (m.age[i] < 1.6) m.age[i] = 1.6; } say('every crystal comes to you.'); break; }
     case PICK.STOP: g.stopT = POWER.stopSeconds; say('the enemies stand still.'); break;

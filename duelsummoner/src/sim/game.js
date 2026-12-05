@@ -1,6 +1,7 @@
 // The rules of a run. No drawing, no DOM: the view reads this state, tests and the run simulator drive it directly.
 import { runGold } from './econ.js';
 import { v2Event, v2SkipLevel } from './items3.js';
+import { x4Spikes } from './items4.js';
 import { ITEMS3 } from '../data/items3.js';
 import { CFG } from '../data/config.js';
 import { sealInit, sealHit } from './seals.js';
@@ -99,7 +100,7 @@ export class Game {
     this.wardenKilled = false; this.trapEver = false;
     this.field = makeField(this.duelist, this.rcos); this.fog = makeFog();
     this.field.redraws += this.metaMods.redraws || 0; this.field.banishes += this.metaMods.banishes || 0;
-    { const S = meta && meta.systems, f = this.field; if (S) { if (!S.redraw) { f.redraws = 0; f.noRedraw = true; } if (!S.exile) f.banishes = 0; if (!S.pass) f.noPass = true; const nM = 1 + (S.mz2 ? 1 : 0) + (S.mz3 ? 1 : 0) + (S.mz4 ? 1 : 0), nS = 1 + (S.sz2 ? 1 : 0) + (S.sz3 ? 1 : 0) + (S.sz4 ? 1 : 0); f.monsters.length = nM; f.bonusM.length = nM; f.spells.length = nS; f.bonusS.length = nS; if (!S.fusion || nM < 2) f.noFusion = true; } }       /* what a save has not bought yet in the Deck Box (src/data/systems.js): a new save has one Monster Zone, one Spell Zone, and no Redraw, Exile, Pass or Fusion */
+    { const S = meta && meta.systems, f = this.field; if (S) { if (!S.redraw) { f.redraws = 0; f.noRedraw = true; } if (!S.exile) f.banishes = 0; if (!S.pass) f.noPass = true; const nM = 1 + (S.mz2 ? 1 : 0) + (S.mz3 ? 1 : 0) + (S.mz4 ? 1 : 0), nS = 1 + (S.sz2 ? 1 : 0) + (S.sz3 ? 1 : 0) + (S.sz4 ? 1 : 0); f.monsters.length = nM; f.bonusM.length = nM; f.spells.length = nS; f.bonusS.length = nS; if (!S.fusion || nM < 2) f.noFusion = true; f.fusionSys = !!S.fusion; } }       /* what a save has not bought yet in the Deck Box (src/data/systems.js): a new save has one Monster Zone, one Spell Zone, and no Redraw, Exile, Pass or Fusion */
     if (this.metaMods.startLevel) this.field.monsters[0].level = Math.min(10, 1 + this.metaMods.startLevel);
     recompute(this);
     this._openingHand();
@@ -316,10 +317,11 @@ export class Game {
     if (!SELF && this.p.dashT > 0) { this.emit('dodge', n, bigF, 0, src || null); return false; }
     if (!SELF && this.p.iframeT > 0) { this.emit('dodge', n, bigF, 0, src || null); return false; }       // trick i-frames (an ollie pop, a Slam Drop landing, a Wallplant)
     if (this.god) { this.emit('hurt', n, bigF, SELF ? 1 : 0, src || null); return false; }
-    if (!SELF && this.wardHits > 0) { this.wardHits--; this.event('banner', 'The Ward blocks the hit.' + (this.wardHits ? ' ' + this.wardHits + ' left.' : '')); this.emit('ward', n, bigF, 0, src || null); onPipBreak(this); return false; }
+    if (!SELF && this.wardHits > 0) { if (this.v2) x4Spikes(this, this.wardHits); this.wardHits--; this.event('banner', 'The Ward blocks the hit.' + (this.wardHits ? ' ' + this.wardHits + ' left.' : '')); this.emit('ward', n, bigF, 0, src || null); onPipBreak(this); return false; }
     if (!SELF && this.mods.talisman && this.talismanCd <= 0) { this.talismanCd = Math.max(6, 20 / this.mods.talisman); this.event('banner', 'The Paper Talisman blocks the hit.'); this.emit('ward', n, bigF, 0, src || null); return false; }
     if (!SELF) n *= 1 - wardResist(this, elem || mapElement(this));
     if (!(flags & 5)) n *= 1 - guardMit(this.mods.armour * K.guardPerArmour);       // Guard points through the hyperbola: never a flat cut, never above the cap
+    if (!SELF && this.p.shield > 0) { const a = Math.min(this.p.shield, n); this.p.shield -= a; n -= a; this.emit('shield', a, this.p.shield, 0, src || null); }       // Blood Ledger's shield takes the hit first
     this.p.hp = SELF ? Math.max(Math.min(this.p.hp, 1), this.p.hp - n) : Math.max(0, this.p.hp - n);       // the 1 HP floor never raises LP already below 1
     src = src || 'unknown'; this.damageBy[src] = (this.damageBy[src] || 0) + n; this.lastSrc = src;
     if (!SELF) { this.hitsTaken++; this.flash = 0.25; this.grace = CFG.enemy.grace; sealHit(this); }
@@ -327,9 +329,15 @@ export class Game {
     if (!SELF) { const pp = this.p, R = CFG.player.speed * (1 + this.mods.move), hs = Math.sqrt(pp.vx * pp.vx + pp.vz * pp.vz); if (hs > R) { const k = (R + (hs - R) * K.hopHitKeep) / hs; pp.vx *= k; pp.vz *= k; } pp.chain >>= 1; }       // a hit that lands takes half of the speed bonus
     onPlayerHurt(this, SELF);
     if (!SELF) onHitLanded(this);
-    if (!SELF && this.big) { if (this.mods.thorns > 0) { const s0 = this.nameSrc('thorns'); explode(this, this.p.x, this.p.y, this.p.z, 3.5, 0, this.mods.thorns, 0xffb347, 'Thorns'); this.curSrc = s0; } if (this.procs && this.procs.length) procEvent(this, 'hurt'); } if (!SELF && this.v2) v2Event(this, 'hurt');
+    if (!SELF && this.big) { if (this.mods.thorns > 0) { const s0 = this.nameSrc('thorns'); explode(this, this.p.x, this.p.y, this.p.z, 3.5, 0, this.mods.thorns, 0xffb347, 'Thorns'); this.curSrc = s0; } if (this.procs && this.procs.length) procEvent(this, 'hurt'); } if (!SELF && this.v2) v2Event(this, 'hurt', elem | 0);
     if (!SELF && this.p.hp <= 0) { this.over = true; this.killedBy = src; }
     return true;
+  }
+  // the "when hurt" effects with no hit: Ouroboros Band sets them off when LP is spent (src/sim/items4.js spendLp)
+  hurtEffects() {
+    if (this.over) return;
+    if (this.big) { if (this.mods.thorns > 0) { const s0 = this.nameSrc('thorns'); explode(this, this.p.x, this.p.y, this.p.z, 3.5, 0, this.mods.thorns, 0xffb347, 'Thorns'); this.curSrc = s0; } if (this.procs && this.procs.length) procEvent(this, 'hurt'); }
+    onHitLanded(this); if (this.v2) v2Event(this, 'hurt', 0);
   }
 
   // offer actions (UI and the run simulator both use these)

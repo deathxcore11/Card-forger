@@ -35,6 +35,7 @@ import { MAP_SHAPES } from '../data/shapes/index.js';
 import { KINDS } from '../data/enemies.js';
 import { courtArm, courtTick } from './court-fight.js';
 import { skyFor, skyArm, skyTick } from './sky.js';
+import { healP, hordeMul, x4Stage } from './items4.js';
 
 const spot = { x: 0, y: 0, z: 0 };
 const clockText = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
@@ -364,7 +365,7 @@ function spawner(g, dt, fight, toll) {
   const hordeOn = g.openFlow && g.horde.on && g.horde.t > 0, hm = hordeOn ? 2.2 + 0.5 * g.horde.t / 60 : 1;
   const D = g.diff, te = Math.min(479, S.waves.offset + g.sc * S.waves.scale * D.ramp + (hordeOn ? 90 : 0)), p = g.p, cap = g.maxAlive;
   if (fight && !toll) {                                          // the horde keeps coming during the gate fight, thinned to 40 percent of the spawn rate at the moment the gate woke (the stage clock is frozen, so this is steady)
-    g.spawnAcc += 0.4 * spawnRate(te) * D.spawn * dt; let live0 = enemyCount(g.en); if (g.spawnAcc > 60) g.spawnAcc = 60;
+    g.spawnAcc += 0.4 * spawnRate(te) * D.spawn * dt * (g.v2 ? hordeMul(g) : 1); let live0 = enemyCount(g.en); if (g.spawnAcc > 60) g.spawnAcc = 60;
     while (g.spawnAcc >= 1) { g.spawnAcc -= 1; if (live0 < cap && spawnEnemy(g, pickKind(g, te))) live0++; }
     return;
   }
@@ -385,7 +386,7 @@ function spawner(g, dt, fight, toll) {
   }
   if (toll) { g.huntT -= dt; if (g.huntT <= 0) { g.huntT = RUNSPEC.tollHunterEvery; for (let k = 0; k < RUNSPEC.tollHunterCount; k++) if (enemyCount(g.en) < cap) spawnEnemy(g, 'hunter'); } }
   const KB = g.map && g.map.world && g.map.world.killBowl, inBowl = !!KB && (p.x - KB.x) * (p.x - KB.x) + (p.z - KB.z) * (p.z - KB.z) < KB.r * KB.r; g.inBowl = inBowl;       // the kill bowl: the horde comes three times as thick while you ride it
-  g.spawnAcc += (toll ? spawnRate(420) : spawnRate(te)) * D.spawn * dt * hm * (inBowl ? 3 : 1) * directorMul(g, dt) * (g.big ? surgeMul(g) * stakesDensity(g) : 1) * (g.duelK || 1) * stayMul(g); const rateNow = spawnRate(te) * D.spawn * hm;       // inside a duel's ring the horde thins to a third (sim/duel.js)
+  g.spawnAcc += (toll ? spawnRate(420) : spawnRate(te)) * D.spawn * dt * hm * (g.v2 ? hordeMul(g) : 1) * (inBowl ? 3 : 1) * directorMul(g, dt) * (g.big ? surgeMul(g) * stakesDensity(g) : 1) * (g.duelK || 1) * stayMul(g); const rateNow = spawnRate(te) * D.spawn * hm;       // inside a duel's ring the horde thins to a third (sim/duel.js)
   let live = enemyCount(g.en);
   if (g.spawnAcc > 60) g.spawnAcc = 60;                                // never a runaway backlog
   while (g.spawnAcc >= 1) { g.spawnAcc -= 1; let kind = pickKind(g, te); const Z = zoneSpawn(g, kind); if (Z) { if (Z.none) continue; kind = Z.kind; }
@@ -420,9 +421,9 @@ function swapStage(g) {
   g.sp = []; g.chests = []; g.en.alive.fill(0); g.shots.alive.fill(0); g.pick.alive.fill(0);
   g.tele.forEach(o => { o.on = false; }); g.fx.forEach(o => { o.on = false; }); g.eb.forEach(o => { o.on = false; }); g.btraps.forEach(o => { o.on = false; });
   g.storm = null; g.offer = null; g.flow.valid = false;
-  initStage(g); loadStageMap(g, g.stage); g.world = buildWorld(g); if (g.map.big) streamWorld(g, 0); g.world.opened = Math.round(prevOpened * RUNSPEC.chestPriceCarry);
+  initStage(g); loadStageMap(g, g.stage); if (g.v2) x4Stage(g);       /* Wildcard Crown */ g.world = buildWorld(g); if (g.map.big) streamWorld(g, 0); g.world.opened = Math.round(prevOpened * RUNSPEC.chestPriceCarry);
   p.sliding = false; p.dashT = 0;
-  p.hp = Math.min(p.maxHp, p.hp + (p.maxHp - p.hp) * RUNSPEC.descentHeal);
+  healP(g, (p.maxHp - p.hp) * RUNSPEC.descentHeal);
   g.field.redraws++;                                            // one free Redraw at the start of each stage
   const sp0 = g.map.spawn;
   for (let i = 0; i < carried; i++) { const x = sp0.x + 2 + i * 1.6, z = sp0.z + 2; g.chests.push({ x, y: heightAt(x, z), z, open: false, kind: 'sealed' }); }   // carried Sealed Chests

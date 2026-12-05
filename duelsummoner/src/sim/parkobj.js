@@ -18,6 +18,7 @@ import { parkBoon } from './world.js';
 import { payGold, purse } from './econ.js';
 import { STAKES, stakesOf } from './stakes.js';
 import { drawPickups } from './weapons.js';
+import { zoneFill, zoneBailKeep, fullMoon, flowTop } from './items4.js';
 import { PICK_COIN } from './combat.js';
 import { spawnEnemy } from './enemies.js';
 import { atan2, cos, sin } from './dmath.js';
@@ -120,6 +121,7 @@ function zonesTick(g, S, PS, P, r, dt, E) {
   for (let i = 0; i < PS.zones.length; i++) {
     const Z = PS.zones[i]; if (Z.done) continue;
     const ins = insideZone(Z, P, u, v);
+    if (E.bail && ins && !Z.lit && Z.sign === 'boon') Z.bailed = true;       // (Full Moon Seal: a boon filled with no bail inside it comes a rarity higher)
     if (ins && !Z.in) { Z.in = true; Z.prev = null; }
     else if (!ins && Z.in) { leaveZone(g, S, PS, Z, i); if (Z.done) continue; }
     const open = !!(r && (r.grind || r.grindOwed || r.combo.n > 0 || !grounded));
@@ -138,7 +140,7 @@ function zonesTick(g, S, PS, P, r, dt, E) {
       case 'gap': { const G = Z.gap; if (!G) break; const du = G.b[0] - G.a[0], dv = G.b[1] - G.a[1], D2 = du * du + dv * dv || 1, t = ((u - G.a[0]) * du + (v - G.a[1]) * dv) / D2, lat = Math.abs((u - G.a[0]) * dv - (v - G.a[1]) * du) / Math.sqrt(D2);
         if (!grounded && r) { if (!S.wasAir) { Z.g0 = t; Z.g1 = t; Z.lat = 0; Z.gin = false; } Z.g0 = Math.min(Z.g0, t); Z.g1 = Math.max(Z.g1, t); Z.lat = Math.max(Z.lat, lat); if (ins) Z.gin = true; }
         if (landed) { if (clean && (Z.gin || ins) && Z.lat <= 4 && ((Z.g0 <= 0.15 && Z.g1 >= 0.85))) setProg(g, Z, 1); Z.g0 = 1; Z.g1 = 0; Z.gin = false; } break; }
-      case 'score': { if (ins) for (const b of E.banked) Z.best += b; if (E.bail) Z.best = 0; /* score adds up over many combos inside the ring; a bail empties it */ Z.live = ins && r ? Math.round(comboValue(r.combo) * lineMul(r)) : 0; setProg(g, Z, Z.best / Z.n); break; }
+      case 'score': { if (ins) for (const b of E.banked) Z.best += b; if (E.bail) Z.best = Z.sign === 'boon' && g.v2 ? Math.round(Z.best * zoneBailKeep(g)) : 0; /* score adds up over many combos inside the ring; a bail empties it (Seal Wax keeps half a boon's) */ Z.live = ins && r ? Math.round(comboValue(r.combo) * lineMul(r)) : 0; setProg(g, Z, Z.best / Z.n); break; }
       case 'hold': if (ins) for (const [x, z] of E.kills) { const k = toLocal(P, x, z); if (insideZone(Z, P, k[0], k[1])) Z.k++; } setProg(g, Z, Z.k / Z.n); break;
       case 'survive': if (ins) { Z.t += dt; if (!g.opts.test && (Z.wake += dt) >= PARKOBJ.surviveEvery) { Z.wake = 0; wakeRing(g, P, Z); } } setProg(g, Z, Z.t / Z.n); break;
     }
@@ -147,7 +149,7 @@ function zonesTick(g, S, PS, P, r, dt, E) {
 }
 // progress, with a sound and a ring quarter each time it passes a quarter (a boon's extra laps fill the ring again, a tier at a time)
 function setProg(g, Z, f) {
-  if (!(f >= 0)) f = 0; Z.prog = f;
+  if (!(f >= 0)) f = 0; if (Z.sign === 'boon' && g.v2) f *= zoneFill(g); Z.prog = f;       // Seal Chalk: boon zones fill faster
   const top = Z.sign === 'boon' ? 4 * (1 + PARKOBJ.boonLift) : 4, qq = Math.min(top, Math.floor(f * 4 + 1e-9));
   for (let k = Z.q + 1; k <= qq; k++) g.emit('zonefill', ((k - 1) % 4) + 1, 0, 0, SIGNS[Z.sign].sound);
   Z.q = qq;
@@ -163,7 +165,7 @@ function leaveZone(g, S, PS, Z, i) {
   Z.in = false; Z.prev = null;
   if (Z.sign === 'boon' && Z.lit) { fire(g, S, PS, Z, i); return; }
   if (Z.sign === 'pick3' && Z.prog >= 1 / 3 - 1e-9) { fire(g, S, PS, Z, i); return; }
-  if (Z.reset) { Z.prog = 0; Z.q = 0; Z.a = 0; Z.t = 0; Z.k = 0; Z.best = 0; Z.live = 0; Z.pend = false; }
+  if (Z.reset) { Z.prog = 0; Z.q = 0; Z.a = 0; Z.t = 0; Z.k = 0; Z.best = 0; Z.live = 0; Z.pend = false; Z.bailed = false; }
 }
 function wakeRing(g, P, Z) {       // survive: the ring wakes two hunters at its edge (the smallest version: the swarm's own tough kind, not the stage's elites)
   const R = Z.r > 0 ? Z.r : Math.min(P.A, P.B); for (let k = 0; k < 2; k++) { const a = g.rsp() * TAU, w = toWorld(P, Z.u + cos(a) * R, Z.v + sin(a) * R); spawnEnemy(g, 'hunter', { x: w[0], z: w[1] }); }
@@ -173,7 +175,7 @@ function fire(g, S, PS, Z, i) {
   if (Z.done) return; Z.done = true; Z.in = false; const p = g.p;
   g.emit('objdone', i, 0, 0, { key: PS.key, sign: Z.sign });
   switch (Z.sign) {
-    case 'boon': S.queue.push({ type: 'boon', x: p.x, y: p.y, z: p.z, lift: Math.max(0, Math.min(PARKOBJ.boonLift, Math.floor(Z.prog + 1e-9) - 1)) }); break;
+    case 'boon': S.queue.push({ type: 'boon', x: p.x, y: p.y, z: p.z, lift: Math.max(0, Math.min(PARKOBJ.boonLift, Math.floor(Z.prog + 1e-9) - 1)), moon: !!(g.v2 && fullMoon(g) && !Z.bailed) }); break;
     case 'pick3': S.queue.push({ type: 'pick', n: Math.max(1, Math.min(3, Math.floor(Z.prog * 3 + 1e-9))) }); break;
     case 'press': S.queue.push({ type: 'press' }); break;
     case 'wager': { const lo = STAKES.wager[0], hi = STAKES.wager[1], add = lo + Math.floor(g.rl() * (hi - lo + 1)); g.stakesAdd = (g.stakesAdd || 0) + add; g.wagersTaken = (g.wagersTaken | 0) + 1; g.stakes = stakesOf(g);
@@ -186,7 +188,7 @@ function fire(g, S, PS, Z, i) {
 }
 function openOffer(g, q) {
   if (q.type === 'chest') { openChest(g, q.size === 'super' ? { kind: 'sealed', park: true } : { kind: 'park', free: true, park: true }); return; }       // a super chest pays like the game's sealed chest (the Elite table), a lesser like its free chest (the Chest table)
-  if (q.type === 'boon') { parkBoon(g, q.x, q.y, q.z, q.lift); return; }
+  if (q.type === 'boon') { parkBoon(g, q.x, q.y, q.z, q.lift, q.moon); return; }
   if (q.type === 'pick') {       // an item: step 1 one, step 2 a choice of two, step 3 a choice of three; each card's tier rolled like a chest's
     const ids = [], cards = []; for (let k = 0; k < q.n; k++) { let ti = TIERS.indexOf(rollItemTier(g, { kind: 'chest' })), pool = []; while (ti >= 0 && !(pool = itemPool(g, TIERS[ti]).filter(id => !ids.includes(id))).length) ti--;
       if (!pool.length) for (ti = 0; ti < 4 && !pool.length; ti++) pool = itemPool(g, TIERS[ti]).filter(id => !ids.includes(id)); if (!pool.length) break; const id = pool[Math.floor(g.rl() * pool.length)]; ids.push(id); cards.push({ id, kind: 'item', isNew: true, to: 1, rarity: ITEMS[id].rarity }); }
@@ -216,7 +218,7 @@ function take(g, S, PS, k) {
     case 'coin': coinIn(g); break;
     case 'token': { PS.left--; const n = PS.tokens - PS.left; g.emit('parkpick', k.x, k.z, PS.left <= 0 ? -1 : n, 'token'); if (PS.left <= 0) parkCheck(g, S, PS, true); break; }
     case 'hoop': { const H = S.hoop; H.n = g.t - H.t <= PARKOBJ.hoopChain ? H.n + 1 : 1; H.t = g.t; const F = flowOf(g), v = PARKOBJ.hoopXp * Math.min(PARKOBJ.hoopCap, H.n); F.xp += v; F.idle = 0;
-      while (F.step < 5 && F.xp >= FLOW.need[F.step]) { F.xp -= FLOW.need[F.step]; F.step++; g.event('flowup', F.step); } if (F.step === 5) F.xp = Math.min(F.xp, FLOW.need[4]);
+      const top = g.v2 ? flowTop(g) : 5; while (F.step < top && F.xp >= FLOW.need[F.step]) { F.xp -= FLOW.need[F.step]; F.step++; g.event('flowup', F.step); } if (F.step >= top) F.xp = Math.min(F.xp, FLOW.need[top - 1]);
       g.emit('parkpick', k.x, k.z, H.n, 'hoop'); break; }
     case 'shard': { if (!S.shards.includes(k.sid)) S.shards.push(k.sid); const n = PS.shardsHad + PS.pickups.filter(q => q.item === 'shard' && q.taken && q.visit).length; g.emit('parkpick', k.x, k.z, Math.min(3, n), 'shard');
       if (n >= PARKOBJ.shards) g.event('banner', 'Three card shards: the summon is yours to buy.'); break; }
@@ -247,7 +249,7 @@ function clockTick(g, S, PS, dt) {
   if (PS.clock <= 0) { g.emit('parktime', 0, 0, 0, PS.key); g.event('banner', 'Time. The park starts again.'); restartVisit(g, PS); PS.clock = PS.secs; }
 }
 function restartVisit(g, PS) {
-  for (const Z of PS.zones) if (!Z.done) { Z.prog = 0; Z.q = 0; Z.a = 0; Z.t = 0; Z.k = 0; Z.best = 0; Z.live = 0; Z.lit = false; Z.pend = false; Z.prev = null; }
+  for (const Z of PS.zones) if (!Z.done) { Z.prog = 0; Z.q = 0; Z.a = 0; Z.t = 0; Z.k = 0; Z.best = 0; Z.live = 0; Z.lit = false; Z.pend = false; Z.prev = null; Z.bailed = false; }
   for (const k of PS.pickups) if (k.visit && (k.item === 'token' || k.item === 'hourglass')) { k.taken = false; k.visit = false; }
   PS.left = PS.tokens - PS.pickups.filter(k => k.item === 'token' && k.taken).length;
 }
