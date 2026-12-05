@@ -48,6 +48,12 @@ for (const k of Object.keys(MORE_ITEMS)) ITEMS[k] = Object.assign({ big: true },
 for (const k of Object.keys(ITEMS3)) ITEMS[k] = Object.assign({ big: true }, ITEMS3[k]);       // the coded new-design items (the new Echo Bell takes the place of the old one)
 const OLD_FAM = { 'thornbound-locket': 'defence', 'worn-duel-glove': 'card', 'surveyors-lens': 'spell', 'sand-sandals': 'move', 'cracked-hourglass': 'trap', 'scarab-charm': 'economy', 'clay-heart': 'defence', 'lucky-coin': 'risk', 'whetstone-tablet': 'card', 'travelling-cloak': 'move', 'lodestone': 'explore', 'bandaged-hand': 'defence', 'bronze-scale': 'defence', 'dueling-boots': 'move', 'hunters-mark': 'card', 'burning-deck': 'card', 'traders-seal': 'economy', 'paper-talisman': 'defence', 'jar-of-avarice': 'economy', 'graveyard-bell': 'spell' };
 for (const k of Object.keys(OLD_FAM)) ITEMS[k].fam = OLD_FAM[k];
+// the 5 Dec items plan (owner's yes, 2:07 PM): the older items leave the game. Only the approved items (fam v2) and the three land items are dealt; every
+// other older item is marked cut and no chest, quest, Witness Stone or codex shows it. Its data stays so an old save or replay still reads.
+export const KEEP_OLD = ['dune-kite', 'canyon-spur', 'ruin-chalk'];
+for (const k of KEEP_OLD) ITEMS[k].v2 = true;
+for (const k of Object.keys(ITEMS)) if (!ITEMS[k].v2) ITEMS[k].cut = true;
+export const liveItem = id => !!(ITEMS[id] && ITEMS[id].v2 && !ITEMS[id].cut);
 
 // ---- nine more boons for the big desert (sixteen in all): one stat each, its size rolled by the shrine's tier
 Object.assign(BLESSINGS, {
@@ -66,8 +72,7 @@ Object.assign(BLESSINGS, {
   flowkeep:   { big: true, ride: true, name: 'Boon of Flow', text: 'Flow holds 2 s longer before it falls.', fmt: m => 'Flow holds ' + r1(2 * m) + ' s longer.', mods: { flowHold: 2 } },
   quake:      { big: true, ride: true, name: 'Boon of the Quake', text: 'Landing slams reach 10% further.', fmt: m => 'Slams reach ' + r1(10 * m) + '% further.', mods: { slamSize: 0.10 } },
   rails:      { big: true, ride: true, name: 'Boon of Rails', text: 'Grinds run 8% faster.', fmt: m => 'Grinds run ' + r1(8 * m) + '% faster.', mods: { grindSpeed: 0.08 } },
-  socket:     { big: true, socket: true, name: 'Boon of the Fourth Socket', text: 'Your strongest summon opens a fourth modifier slot.', fmt: m => 'Your strongest summon opens a fourth modifier slot.', mods: {} },
-  tempo:      { big: true, name: 'Boon of Tempo', text: 'Card throw 6% faster.', fmt: m => 'Card throw ' + r1(6 * m) + '% faster.', mods: { cardRate: 0.06 } }
+  socket:     { big: true, socket: true, name: 'Boon of the Fourth Socket', text: 'Your strongest summon opens a fourth modifier slot.', fmt: m => 'Your strongest summon opens a fourth modifier slot.', mods: {} }       // no Boon of Tempo: it sped up the card throw, and the duelist never attacks (5 Dec)
 });
 // the 14 boon lines (src/data/boonlines.js): taken again for the next rank, then the capstone
 import { lineBlessings } from './boonlines.js';

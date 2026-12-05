@@ -47,7 +47,6 @@ export const K = Object.freeze({
   hiddenPer: 0.03, hiddenMax: 60, hiddenReveal: 25,
   // Rate and flat stats: SPEC.md v1 had no ceiling on these (found by the boundedness probe, see SIM-REPORT.md).
   tempoKnee: 1.0, tempoKneeK: 1.0,  // TEMPO (monster rate) -> x3.0 asymptote
-  drawKnee: 1.0, drawKneeK: 1.0,    // DRAW (card rate) -> x3.0 asymptote
   volleyCap: 6,                     // extra projectiles / targets
   edgeCap: 3000,                    // EDGE flat, x100 units -> +30 flat per hit for a 1 s weapon
   edgeRefCd: 1.0,                   // Edge per hit = edge x weapon cd / edgeRefCd, so Edge adds the same DPS per target to every weapon

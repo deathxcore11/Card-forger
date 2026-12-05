@@ -31,7 +31,7 @@ export function metaFor(kind) {
   return simMeta(m);
 }
 // what src/main.js passes for a run (beginNow): the open desert, regions, the roster, flow v2, always on the card, loot opened by passing it, auto-grind
-export const gameOpts = (difficulty, meta, duelist) => ({ mode: 'run', duelist, difficulty, world: 'regions', terrain: 'open', roster: true, theme: 'desert', card: true, flow: 'v2', plan: true, autoLoot: true, autoGrind: true, itemArt: true, meta });
+export const gameOpts = (difficulty, meta, duelist) => ({ mode: 'run', duelist, difficulty, world: 'regions', terrain: 'open', roster: true, theme: 'desert', card: true, flow: 'v2', plan: true, autoLoot: true, autoGrind: true, itemArt: 'all', meta });
 
 // the game names every hit (src/sim/game.js nameSrc); these are the names that are not a card or an item
 const RIDER = new Set(['card-throw', 'ember-rider', 'run-through', 'storm-of-cards', 'landing-slam', 'brace-break', 'grind-sparks']);       // landing-slam: the slam a banked combo lands (and the land's answer to it, and the echo)

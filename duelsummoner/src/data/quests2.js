@@ -1,7 +1,7 @@
 // The unlock ladder of the big desert: every item, boon and pickup a fresh save does not start with is its own quest, made here from the catalog so none is forgotten and the pace is one curve.
 // A new player gets something on almost every run for the first ten runs (the first goals are 1 run, 2 runs, 3 runs, 60 kills, 8 vases ...) and the full game takes about 40 to 60 hours (the last goals are 100+ runs and
 // tens of thousands of kills). Ten measures are dealt round-robin so every kind of play unlocks something; the legendary items wait on ten feats of their own.
-import { ITEMS, BLESSINGS } from './items.js';
+import { ITEMS, BLESSINGS, liveItem } from './items.js';
 import { STARTER } from './starter.js';
 import { POWERUPS } from './powerups.js';
 import { BOARDS } from './boards.js';
@@ -32,10 +32,10 @@ const LEGEND = [
   ['best.level', 40, 'Overflowing', 'Reach level 40 in one run.'], ['best.timeSurvived', 2000, 'The Long Dark', 'Survive 33 minutes in one run.'], ['total.doorsFound', 50, 'Doorkeeper', 'Find and wake 50 doors.'],
   ['total.bossKills', 25, 'Giant Slayer', 'Defeat 25 bosses.'], ['total.godFusions', 1, 'Beyond Fusion II', 'Make a God Fusion.'], ['best.hardStages', 3, 'Hard Road', 'Clear all three stages on Hard.'], ['mastery.any', 5, 'Master Duelist', 'Reach mastery rank 5 with any duelist.']
 ];
-const FAM_ORDER = ['card', 'monster', 'spell', 'trap', 'move', 'defence', 'economy', 'explore', 'risk'];
-// the locked items in unlock order: commons first, balanced across families, then rares, epics, legendaries
+const FAM_ORDER = ['v2', 'card', 'monster', 'spell', 'trap', 'move', 'defence', 'economy', 'explore', 'risk'];
+// the locked items in unlock order: commons first, then rares, epics, legendaries. Only the items in the game (liveItem): the older items left on 5 Dec (ITEM-06)
 function ordered(rarity, skip) {
-  const by = {}; for (const id of Object.keys(ITEMS)) if (ITEMS[id].rarity === rarity && !ITEMS[id].v2 && !STARTER.items.includes(id) && !skip.has(id)) (by[ITEMS[id].fam] || (by[ITEMS[id].fam] = [])).push(id);
+  const by = {}; for (const id of Object.keys(ITEMS)) if (ITEMS[id].rarity === rarity && liveItem(id) && !isRideItem(id) && !STARTER.items.includes(id) && !skip.has(id)) (by[ITEMS[id].fam] || (by[ITEMS[id].fam] = [])).push(id);
   const out = []; for (let k = 0; ; k++) { let any = false; for (const f of FAM_ORDER) if (by[f] && by[f][k]) { out.push(by[f][k]); any = true; } if (!any) break; }
   return out;
 }

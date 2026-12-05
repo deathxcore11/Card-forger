@@ -83,7 +83,7 @@ export class Game {
     this.t = 0; this.kills = 0; this.xp = 0; this.level = 1; this.xpCur = 0; this.xpNeed = xpNeeded(1); this.pendingLevels = 0; this.coins = 0;
     this.over = false; this.ended = false; this.killedBy = null; this.damageBy = {}; this.lastSrc = null; this.won = false; this.otStep = -1; this.otAcc = 0; this.god = false; this.bossKilled = false; this.elitesKilled = 0; this.fusions = 0; this.winAt = 0;
     this.grace = 0; this.flash = 0; this.spawned = 0; this.spawnAcc = 0; this.hitsTaken = 0; this.alpha = 1; this.acc = 0;
-    this.cardT = 0.3; this.flowT = 0; this.ringT = 0; this.golemT = 0; this.storm = null; this.offer = null; this.prompt = ''; this.rflow = null;       // a new run starts at Flow x1 (flowOf builds it again), as its replay does
+    this.flowT = 0; this.ringT = 0; this.golemT = 0; this.storm = null; this.offer = null; this.prompt = ''; this.rflow = null;       // a new run starts at Flow x1 (flowOf builds it again), as its replay does
     this.dmgMul = 1; this.hpMul = 1; this.speedMul = 1; this.cfgHp = CFG.player.hp;
     this.flags = { warden: false, idols: false };
     this.items = []; this.blessings = []; this.blessingMult = []; this.vasesBroken = 0; this.talismanCd = 0; this.coinFrac = 0; this.frenzyT = 0; this.windT = 0; this.drumT = 0; this.stopT = 0; this.wardHits = 0;
@@ -91,10 +91,10 @@ export class Game {
     this.sp = []; this.chests = [];
     this.faceOf = {};
     this.p = makePlayer();
-    this.mods = { reach: 0, burnDps: 0, burnDur: 0, markDur: 0, markBonus: 0, cardRate: 0, move: 0, dash: 0, maxLp: 0, pickup: 0, xp: 0, markExplode: null, monsterRate: 0 };
+    this.mods = { reach: 0, burnDps: 0, burnDur: 0, markDur: 0, markBonus: 0, move: 0, dash: 0, maxLp: 0, pickup: 0, xp: 0, markExplode: null, monsterRate: 0 };
     const meta = this.opts.meta || null;                                    // permanent progress, handed in by the browser (pure data)
     this.metaMods = meta ? meta.mods : {};
-    this.unlockedCards = meta ? new Set(meta.cards) : null; this.unlockedSummons = meta && meta.summons ? new Set(meta.roster ? meta.summons.slice(0, meta.roster) : meta.summons) : null;       /* the roster: 8 summons on a new save, up to 16 once bought; with no picker yet, the first ones owned */ if (this.unlockedSummons) { const DD = DUELISTS[this.duelist]; if (DD && DD.start) this.unlockedSummons.add(DD.start); for (const id of meta.court || []) this.unlockedSummons.add(id); }       /* the duelist's own main summon is always theirs; Court God summons won from a god sit outside the roster's size */ this.pool = poolOk(this.opts.pool) ? new Set(this.opts.pool) : null;       /* the summons switched on for this run (LOAD-02, 8 to 14); none given, or a wrong count, deals from every unlocked summon as before */ this.unlockedItems = meta ? new Set(meta.items) : null; if (this.unlockedItems) for (const k of Object.keys(ITEMS3)) this.unlockedItems.add(k);       // the new-design items have no unlock rule yet: open in every game
+    this.unlockedCards = meta ? new Set(meta.cards) : null; this.unlockedSummons = meta && meta.summons ? new Set(meta.roster ? meta.summons.slice(0, meta.roster) : meta.summons) : null;       /* the roster: 8 summons on a new save, up to 16 once bought; with no picker yet, the first ones owned */ if (this.unlockedSummons) { const DD = DUELISTS[this.duelist]; if (DD && DD.start) this.unlockedSummons.add(DD.start); for (const id of meta.court || []) this.unlockedSummons.add(id); }       /* the duelist's own main summon is always theirs; Court God summons won from a god sit outside the roster's size */ this.pool = poolOk(this.opts.pool) ? new Set(this.opts.pool) : null;       /* the summons switched on for this run (LOAD-02, 8 to 14); none given, or a wrong count, deals from every unlocked summon as before */ this.unlockedItems = meta ? new Set(meta.items) : null;       // ITEM-03: 30 items from the start (STARTER.items), the rest open through the unlock ladder (data/quests2.js)
     this.unlockedBoons = meta && meta.boons ? new Set(meta.boons) : null; this.unlockedPickups = meta && meta.pickups ? new Set(meta.pickups) : null;
     this.wardenKilled = false; this.trapEver = false;
     this.field = makeField(this.duelist, this.rcos); this.fog = makeFog();

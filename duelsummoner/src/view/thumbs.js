@@ -10,8 +10,10 @@ export function setFusionArt(f) { fuseArt = f; }
 function draw(id) {
   const model = BLOCKS[id]; if (!model || !R) return null;
   if (!rt) { rt = new T.WebGLRenderTarget(SIZE, SIZE); S = new T.Scene(); S.add(new T.HemisphereLight(0xfff3d6, 0x5a4a78, 0.72)); const sun = new T.DirectionalLight(0xffe2b0, 0.5); sun.position.set(2.5, 4, 3); S.add(sun); cam = new T.PerspectiveCamera(30, 1, 0.01, 500); buf = new Uint8Array(SIZE * SIZE * 4); cv = document.createElement('canvas'); cv.width = cv.height = SIZE; }
-  const geo = blockMerged(model, 0), M = blockMats(), mesh = new T.Mesh(geo, M.solid); geo.computeBoundingBox(); const bb = geo.boundingBox, c = bb.getCenter(new T.Vector3()), sz = bb.getSize(new T.Vector3()), r = Math.max(sz.x, sz.y, sz.z) * 0.5 || 1;
-  S.add(mesh); const d = r / Math.tan(15 * Math.PI / 180) * 1.02; cam.position.set(c.x + d * 0.55, c.y + d * 0.38, c.z + d * 0.74); cam.lookAt(c); cam.updateProjectionMatrix();
+  const geo = blockMerged(model, 0), M = blockMats(), mesh = new T.Mesh(geo, M.solid); geo.computeBoundingBox(); const bb = geo.boundingBox, c = bb.getCenter(new T.Vector3()), sz = bb.getSize(new T.Vector3()), dn = new T.Vector3(0.55, 0.38, 0.74), ri = new T.Vector3(0, 1, 0).cross(dn).normalize(), up = dn.clone().normalize().cross(ri), tf = Math.tan(15 * Math.PI / 180) / 1.05;
+  const pa = geo.attributes.position.array, p = new T.Vector3(); let d = 0;
+  for (let i = 0; i < pa.length; i += 3) { p.set(pa[i] - c.x, pa[i + 1] - c.y, pa[i + 2] - c.z); const z = p.dot(dn); d = Math.max(d, z + Math.abs(p.dot(ri)) / tf, z + Math.abs(p.dot(up)) / tf); }       // just far enough that every corner of the model is in the frame, with a small margin
+  d = d || 1; S.add(mesh); cam.position.set(c.x + d * 0.55, c.y + d * 0.38, c.z + d * 0.74); cam.lookAt(c); cam.updateProjectionMatrix();
   const prevT = R.getRenderTarget(), prevC = R.getClearColor(new T.Color()), prevA = R.getClearAlpha();
   try { R.setRenderTarget(rt); R.setClearColor(0x000000, 0); R.clear(); R.render(S, cam); R.readRenderTargetPixels(rt, 0, 0, SIZE, SIZE, buf); }
   finally { R.setRenderTarget(prevT); R.setClearColor(prevC, prevA); S.remove(mesh); geo.dispose(); }

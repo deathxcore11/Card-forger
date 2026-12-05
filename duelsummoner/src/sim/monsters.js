@@ -1,17 +1,15 @@
-import { OATH_BY_ID } from '../data/progress.js';
 import { onGrid } from './beat.js';
 import { K } from '../data/tuning.js';
 import { CAP, capReady, capTake } from './caps.js';
 import { takeBuf, freeBuf } from './scratch.js';
 // What the monsters on your field do each tick, plus Traps and one-shot Spells. Every number comes from data/cards.js.
-import { CFG } from '../data/config.js';
 import { atan2, cos, pow, sin } from './dmath.js';
-import { MARKS, TRAPS, ONE_SHOTS, FIELD_RULES, FUSIONS, formOf } from '../data/cards.js';
+import { MARKS, TRAPS, ONE_SHOTS, FUSIONS, formOf } from '../data/cards.js';
 import { summonSize } from '../data/scale.js';
 import { heightAt } from './terrain.js';
 import { resolveColliders } from './colliders.js';
 const SUMMON_AT = { x: 0, y: 0, z: 0, vx: 0, vz: 0 };
-import { fireShot, fireLob, fireHoming, KIND_CARD, KIND_FIRE, splash, AREA_SHARE } from './weapons.js';
+import { fireShot, fireLob, fireHoming, KIND_FIRE, splash, AREA_SHARE } from './weapons.js';
 import { damageEnemy, addFx, addTele, explode } from './combat.js';
 import { def, param, damageOf } from './field.js';
 import { modOf } from '../data/summonMods.js';
@@ -93,21 +91,6 @@ export function updateMonsters(g, dt) {
     g.curSrc = 0; g.curRM = null; if (D.joins) g.curChain = -1;
   }
   spread(g);
-  // the duelist's own card throw
-  g.cardT -= dt;
-  const peace = g.oaths.peace && (g.mode === 'classic' ? g.t : g.scTotal + g.sc) < OATH_BY_ID.peace.peaceSeconds;      // Peace Oath: no damage from you for the first 3 minutes
-  if (peace) g.cardT = 0.3;
-  if (g.cardT <= 0) {
-    const i = g.nearest(p.x, p.z, CFG.card.range), e = g.en;
-    g.curSrc = g.srcIndex('card-throw');
-    if (i >= 0) { g.aimX = e.x[i]; g.aimZ = e.z[i]; fireShot(g, KIND_CARD, p.x, p.y + 1.1, p.z, e.x[i], e.y[i] + 0.9, e.z[i], CFG.card.speed, CFG.card.life, FIELD_RULES.playerCardDamage, { flame: g.mods.cardBurn ? 1 : 0 }); g.cardT = FIELD_RULES.playerCardCooldown / (1 + g.mods.cardRate); }
-    else {
-      const sp = nearestSpecial(g, p.x, p.z, CFG.card.range);
-      if (sp) { g.aimX = sp.x; g.aimZ = sp.z; fireShot(g, KIND_CARD, p.x, p.y + 1.1, p.z, sp.x, sp.y + 1.2, sp.z, CFG.card.speed, CFG.card.life, FIELD_RULES.playerCardDamage, { flame: g.mods.cardBurn ? 1 : 0 }); g.cardT = FIELD_RULES.playerCardCooldown / (1 + g.mods.cardRate); }
-      else g.cardT = 0;
-    }
-    g.curSrc = 0;
-  }
 }
 
 // ---- a summon in the fight (owner, 28 Nov: "the summons dont move"): it flies out to the part of the horde on its own side of the duelist, holds off at the reach of its attack, circles the target, darts in when it strikes

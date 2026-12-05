@@ -11,12 +11,13 @@ import { sealSpend } from './seals.js';
 import { addFx } from './combat.js';
 import { monsterMul, knee } from './ledger.js';
 import { STAT_BY_MOD } from '../data/stats.js';
+import { ART_IDS } from '../data/itemArt.gen.js';
 import { buildProcs, procEvent } from './procs.js';
 import { K } from '../data/tuning.js';
 import { RECIPES, TIERS, ELEMENTS } from '../data/elements.js';
 import { fuseRoles, primaryRole } from '../data/roles.js';
 import { elderOf, rosterOf, FUSION_LIST, GODS, SECRETS } from '../data/roster.js';
-import { ITEMS, BLESSINGS, ITEM_CAPS } from '../data/items.js';
+import { ITEMS, BLESSINGS, ITEM_CAPS, liveItem } from '../data/items.js';
 import { addLineTake, nextRank, rankLabel, lineSays } from '../data/boonlines.js';
 import { payGold } from './econ.js';
 import { mutationFor } from './fusion.js';
@@ -81,9 +82,9 @@ export function strongestSummon(f) { let best = null, bv = -1; for (const m of f
 export function recompute(g) { recomputeStats(g); syncSockets(g); }
 function recomputeStats(g) {
   v2Build(g);
-  const f = g.field, M = { reach: 0, burnDps: 0, burnDur: 0, markDur: 0, markBonus: 0, cardRate: 0, move: 0, dash: 0, maxLp: 0, pickup: 0, xp: 0, markExplode: null, monsterRate: 0,
-    trapRecharge: 0, coinMult: 0, luck: 0, crit: 0, dashCd: 0, regen: 0, armour: 0, airJumps: 0, bossDmg: 0, cardBurn: 0, shopDiscount: 0, talisman: 0, freeChestEvery: 0, bell: 0, dmgMult: 0, drill: [0, 0, 0, 0, 0], aff: [0, 0, 0, 0, 0, 0, 0, 0], toll: 0, locket: 0,
-    stakes: 0, critDmg: 0, drillMon: 0, drillCard: 0, drillTrap: 0, drillSpell: 0, jumpH: 0, killHeal: 0, heartMul: 0, vaseLuck: 0, sight: 0, thorns: 0, ridePop: 0, rideBal: 0, rideSpin: 0, flowHold: 0, slamSize: 0, grindSpeed: 0, duneAir: 0, canyonVert: 0, ruinGrind: 0 };
+  const f = g.field, M = { reach: 0, burnDps: 0, burnDur: 0, markDur: 0, markBonus: 0, move: 0, dash: 0, maxLp: 0, pickup: 0, xp: 0, markExplode: null, monsterRate: 0,
+    trapRecharge: 0, coinMult: 0, luck: 0, crit: 0, dashCd: 0, regen: 0, armour: 0, airJumps: 0, bossDmg: 0, shopDiscount: 0, talisman: 0, freeChestEvery: 0, bell: 0, dmgMult: 0, drill: [0, 0, 0, 0, 0], aff: [0, 0, 0, 0, 0, 0, 0, 0], toll: 0, locket: 0,
+    stakes: 0, critDmg: 0, drillMon: 0, drillTrap: 0, drillSpell: 0, jumpH: 0, killHeal: 0, heartMul: 0, vaseLuck: 0, sight: 0, thorns: 0, ridePop: 0, rideBal: 0, rideSpin: 0, flowHold: 0, slamSize: 0, grindSpeed: 0, duneAir: 0, canyonVert: 0, ruinGrind: 0 };
   const WHOLE = { armour: 1, maxLp: 1, airJumps: 1 };
   const addMods = (mods, mul) => { mul = mul || 1; for (const k of Object.keys(mods)) if (k in M && typeof M[k] === 'number') M[k] += WHOLE[k] ? Math.round(mods[k] * mul) : mods[k] * mul; };
   if (g.metaMods) addMods(g.metaMods);
@@ -99,7 +100,6 @@ function recomputeStats(g) {
     const P = SPELLS[s.id].per, n = s.level;
     if (P.burnDps) { M.burnDps += P.burnDps * n; M.burnDur += P.burnDur * n; }
     if (P.markDur) { M.markDur += P.markDur * n; M.markBonus += P.markBonus * n; }
-    if (P.cardRate) { M.cardRate += P.cardRate * n; note('cardRate', SPELLS[s.id].name, P.cardRate * n); }
     if (P.move) { M.move += P.move * n; M.dash += P.dash * n; note('move', SPELLS[s.id].name, P.move * n); } else if (P.dash) M.dash += P.dash * n;
     if (SPELLS[s.id].air) M.airJumps += SPELLS[s.id].air;       // an ability a card gives once, whatever its level
     if (P.reach) { M.reach += P.reach * n; note('reach', SPELLS[s.id].name, P.reach * n); }
@@ -110,11 +110,10 @@ function recomputeStats(g) {
     if (P.affPerElement) { for (const m of f.monsters) if (m) { const D = MONSTERS[m.id] || FUSIONS[m.id]; if (D) for (const el of D.elements) M.aff[ELEMENTS[el].bit === 1 ? 0 : ELEMENTS[el].bit === 2 ? 1 : ELEMENTS[el].bit === 4 ? 2 : ELEMENTS[el].bit === 8 ? 3 : ELEMENTS[el].bit === 16 ? 4 : ELEMENTS[el].bit === 32 ? 5 : ELEMENTS[el].bit === 64 ? 6 : 7] += P.affPerElement * n; } }       // bracket 3: more for every monster that shares the element
     if (P.toll) { M.toll += n; M.dmgMult += P.dmgMult * n; note('dmgMult', SPELLS[s.id].name, P.dmgMult * n); }
   }
-  M.drill[0] += M.drillMon; M.drill[1] += M.drillCard; M.drill[2] += M.drillTrap; M.drill[3] += M.drillSpell;       // the big desert's items feed the source brackets the same way a Drill spell does
+  M.drill[0] += M.drillMon; M.drill[2] += M.drillTrap; M.drill[3] += M.drillSpell;       // the big desert's items feed the source brackets the same way a Drill spell does
   for (const m of f.monsters) if (m && m.id === 'astral-magus') M.markExplode = { radius: param(m, 'explodeRadius'), dmg: param(m, 'explodeDmg') };
-  // rate stats have a ceiling (Tempo and Draw approach x3): linear up to +100%, then a knee
-  M.cardRateRaw = M.cardRate; M.monsterRateRaw = M.monsterRate;
-  M.cardRate = knee(M.cardRate, K.drawKnee, K.drawKneeK); M.monsterRate = knee(M.monsterRate, K.tempoKnee, K.tempoKneeK);
+  // Tempo has a ceiling (it approaches x3): linear up to +100%, then a knee
+  M.monsterRateRaw = M.monsterRate; M.monsterRate = knee(M.monsterRate, K.tempoKnee, K.tempoKneeK);
   M.raw = {}; for (const k of Object.keys(ITEM_CAPS)) { M.raw[k] = M[k]; if (M[k] > ITEM_CAPS[k]) M[k] = ITEM_CAPS[k]; }
   if (M.reach > K.reachCap) M.reach = K.reachCap;       // Reach: the one cap, however many sources stack (Widening Rite, Surveyor's Lens, a future Secret Fusion trait)
   M.raw.pickup = M.pickup; if (M.pickup > K.magCap) M.pickup = K.magCap;       // Magnet is clamped at K.magCap (+180%), not at the old item ceiling that cut Collector's Eye 5 to +10%          // ceilings on stacked stats; the raw sum stays for the stat panel
@@ -305,8 +304,11 @@ export function rollItemTier(g, chest) {
   const sealed = chest && (chest.kind === 'sealed' || chest.trophy || chest.guaranteed);       // an elite's Trophy, a sealed chest, a Wager's prize: the Elite table
   return rollTier(sealed ? 'elite' : 'chest', rarityCtx(g, (g.stakes || 0) * RARITY.stakesLuck), g.rl);       // the odds, the clock and the stage are all in src/data/rarity.js
 }
-// the app offers only items that have their own model (opts.itemArt): a chest never shows a card without a picture, and the old plain stat items stay out (owner, 28 Nov)
-export const artOk = (g, id) => !(g.opts && g.opts.itemArt) || !!ITEMS[id].v2;
+// the app offers only items that have their own picture (opts.itemArt): a chest never shows a card without one (owner, 28 Nov). The picture is the item's it- model
+// in the game's model list (data/itemArt.gen.js, tools/item-art.mjs), so a new item joins the chests the day its model lands; the balance sim passes itemArt 'all'
+// to deal the whole planned pool. Cut items (5 Dec plan) are never dealt where the game ships (the app and the balance sim set itemArt); the old test modes keep their old pools.
+export const itemHasArt = id => ART_IDS.has('it-' + id);
+export const artOk = (g, id) => !(g.opts && g.opts.itemArt) || (liveItem(id) && (g.opts.itemArt === 'all' || itemHasArt(id)));
 export function itemPool(g, tier) { return Object.keys(ITEMS).filter(id => (g.big || !ITEMS[id].big) && artOk(g, id) && ITEMS[id].rarity === tier && !(ITEMS[id].unique && g.items.includes(id)) && (!g.unlockedItems || g.unlockedItems.has(id))); }
 // the offer a chest opens: one item of the rolled tier (a tier with nothing left steps down); null when there is nothing at all
 export function itemChestOffer(g, chest) {

@@ -53,7 +53,7 @@ export function showLibrary(save, back) {
   for (const id of Object.keys(SPELLS)) entries.push({ id, name: SPELLS[id].name, kind: 'Spell', card: true });
   for (const id of Object.keys(TRAPS)) entries.push({ id, name: TRAPS[id].name, kind: 'Spell', card: true });
   for (const id of Object.keys(ONE_SHOTS)) entries.push({ id, name: ONE_SHOTS[id].name, kind: 'Spell (acts once)', card: true });
-  for (const id of Object.keys(ITEMS)) entries.push({ id, name: ITEMS[id].name, kind: 'Item, ' + ITEMS[id].rarity, card: false });
+  for (const id of Object.keys(ITEMS)) if (!ITEMS[id].cut) entries.push({ id, name: ITEMS[id].name, kind: 'Item, ' + ITEMS[id].rarity, card: false });
   const rows = entries.map(e => {
     const open = e.card ? meta.unlockedCards.includes(e.id) : meta.unlockedItems.includes(e.id), q = questFor(e.card ? 'card' : 'item', e.id);
     return '<div class="row' + (open ? '' : ' locked') + '"><b>' + (open ? e.name : '???') + '</b><span>' + e.kind + '</span><i>' + (open ? 'Unlocked' : 'Locked: ' + (q ? q.name + ' (' + q.text + ')' : 'a quest')) + '</i></div>';

@@ -56,4 +56,8 @@ const regaliaQuests = [
   q('regalia-trinket1', 'Regalia', 'A Cracked Charm', 'Find a charm hidden in a vase on any map.', 'Bright', 'manual', 1, { regalia: 'cracked-charm' }),
   q('regalia-mastery', 'Regalia', 'Veteran Insignia', 'Reach mastery rank 10 with any duelist.', 'Mythic', 'mastery.any', 10, { regalia: 'veteran-insignia' })
 ];
+// the 5 Dec items plan cut the older items: a quest that handed one out keeps its id and goal and pays chips instead, at the rate of the chip quests above
+import { ITEMS } from './items.js';
+const CUT_PAY = { Plain: 20, Bright: 40, Gilded: 80, Radiant: 150, Mythic: 400 };
+for (const x of core) if (x.reward && x.reward.item && ITEMS[x.reward.item] && ITEMS[x.reward.item].cut) x.reward = { chips: CUT_PAY[x.rarity] };
 export const QUESTS = [...core, ...oathQuests, ...masteryQuests, ...regaliaQuests, ...ladderQuests(new Set(core.filter(x => x.reward && x.reward.item).map(x => x.reward.item)))];

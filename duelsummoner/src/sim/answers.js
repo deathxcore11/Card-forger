@@ -30,7 +30,6 @@ export function answerTrick(g, kind, x, y, z) {
         case 'pack-drill': for (const q of g.field.monsters) if (q) q.cd = Math.max(0, q.cd - 0.25 * k); break;
         case 'elemental-litany': splash(g, x, y, z, 5, 3 * k * Math.max(1, g.field.monsters.filter(Boolean).length), 0); break;
         case 'widening-rite': splash(g, x, y, z, 5 + 1.2 * k, 3 * k, 0); break;
-        case 'swift-draw': g.cardT = 0; break;
         case 'runners-sash': { const r = g.p.ride; if (r) r.speed = Math.min(26, r.speed + 0.6 * k); break; }
         case 'heart-of-the-cards': g.p.hp = Math.min(g.p.maxHp, g.p.hp + 1.5 * k); break;
         case 'collectors-eye': { const P = g.pick, R = 8 + 2 * k; for (let i = 0; i < P.max; i++) { if (!P.alive[i]) continue; const dx = P.x[i] - x, dz = P.z[i] - z; if (dx * dx + dz * dz < R * R) { P.x[i] = g.p.x; P.z[i] = g.p.z; } } break; }

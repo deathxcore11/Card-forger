@@ -122,9 +122,9 @@ import { ITEMS as ALL_ITEMS, BLESSINGS as ALL_BOONS, ITEM_CAPS } from '../src/da
 import { addItem } from '../src/sim/field.js';
 import { procEvent, procTick } from '../src/sim/procs.js';
 
-test('big world catalog: 179 items (66 common, 56 rare (3 land items), 40 epic, 17 legendary; 57 of them the coded new-design items), 23 boons (17 and 6 ride boons) and the 14 boon lines, every item reads and works', () => {
+test('big world catalog: 179 items (66 common, 56 rare (3 land items), 40 epic, 17 legendary; 57 of them the coded new-design items), 22 boons (16 and 6 ride boons) and the 14 boon lines, every item reads and works', () => {
   const c = { common: 0, rare: 0, epic: 0, legendary: 0 }; for (const it of Object.values(ALL_ITEMS)) c[it.rarity]++;
-  assert.deepEqual(c, { common: 66, rare: 56, epic: 40, legendary: 17 }); assert.equal(Object.keys(ALL_BOONS).length, 23 + 14); assert.equal(Object.values(ALL_BOONS).filter(b => b.line).length, 14); assert.equal(Object.values(ALL_BOONS).filter(b => b.ride).length, 6);
+  assert.deepEqual(c, { common: 66, rare: 56, epic: 40, legendary: 17 }); assert.equal(Object.keys(ALL_BOONS).length, 22 + 14);       /* Boon of Tempo left on 5 Dec with the card throw */ assert.equal(Object.values(ALL_BOONS).filter(b => b.line).length, 14); assert.equal(Object.values(ALL_BOONS).filter(b => b.ride).length, 6);
   for (const [id, it] of Object.entries(ALL_ITEMS)) { assert.ok(it.name && it.text && it.fam && it.price > 0, id); assert.ok(!/undefined|NaN/.test(it.text), id + ': ' + it.text); if (it.rarity === 'legendary') assert.ok(it.unique, id + ' single only'); }
   for (const id of Object.keys(ALL_BOONS)) { const b = ALL_BOONS[id]; assert.ok(b.name && b.text && b.fmt(1) && b.mods, id); }
   const g = mkBig(); g.god = true; g.spawnAcc = -1e9;
@@ -148,8 +148,8 @@ import { loadSave, freshSave as freshSave4, SAVE_VERSION as SV } from '../src/co
 import { QUESTS } from '../src/data/quests.js';
 import { STARTER } from '../src/data/starter.js';
 
-test('unlock ladder: a fresh save starts small (the 2 free duelists, 12 cards, 15 items, 4 boons, 6 pickups, Easy, stage 1), and the first ten runs unlock something almost every time', () => {
-  const m = defaultMeta(); assert.deepEqual([m.duelists.length, m.unlockedCards.length, m.unlockedItems.length, m.unlockedBoons.length, m.unlockedPickups.length, m.stagesOpen], [2, 12, 15, 4, 6, 1]); assert.deepEqual(m.duelists, ['wend', 'senna']);       /* the two free duelists */ assert.equal(m.diffUnlock.ruins, undefined);
+test('unlock ladder: a fresh save starts small (the 2 free duelists, 12 cards, 30 items (ITEM-03), 4 boons, 6 pickups, Easy, stage 1), and the first ten runs unlock something almost every time', () => {
+  const m = defaultMeta(); assert.deepEqual([m.duelists.length, m.unlockedCards.length, m.unlockedItems.length, m.unlockedBoons.length, m.unlockedPickups.length, m.stagesOpen], [2, 12, 30, 4, 6, 1]); assert.deepEqual(m.duelists, ['wend', 'senna']);       /* the two free duelists */ assert.equal(m.diffUnlock.ruins, undefined);
   const sm = simMeta(m); assert.deepEqual([sm.boons.length, sm.pickups.length, sm.stagesOpen], [4, 6, 1]);
   const total = ITEMS_COUNT(); assert.equal(total, 179);
   // ten short runs: about 1.5 minutes, 80 kills, a few vases and chests, some pickups, a boon now and then, never a win
@@ -164,7 +164,8 @@ test('unlock ladder: clearing stage 1 opens stage 2 and the next difficulty; the
   assert.equal(m.stagesOpen, 2); assert.ok(m.diffUnlock.ruins && m.diffUnlock.ruins.includes('medium'));
   const granted = {}; for (const q of QUESTS) for (const k of ['item', 'boon', 'pickup']) if (q.reward && q.reward[k] !== undefined) { const key = k + ':' + q.reward[k]; granted[key] = (granted[key] || 0) + 1; }
   for (const [k, n] of Object.entries(granted)) assert.equal(n, 1, k + ' has one quest');
-  for (const id of Object.keys(ALL_ITEMS)) if (!STARTER.items.includes(id) && !ALL_ITEMS[id].v2) assert.equal(granted['item:' + id], 1, id + ' can be unlocked');       // the new-design items are open in every game until their unlock rules are set
+  for (const id of Object.keys(ALL_ITEMS)) if (!STARTER.items.includes(id) && !ALL_ITEMS[id].cut) assert.equal(granted['item:' + id], 1, id + ' can be unlocked');       // every item in the game that a fresh save lacks has one quest (ITEM-03); the items cut on 5 Dec have none
+  for (const id of Object.keys(ALL_ITEMS)) if (ALL_ITEMS[id].cut) assert.equal(granted['item:' + id], undefined, id + ' is cut: no quest hands it out');
   for (const id of Object.keys(ALL_BOONS)) if (ALL_BOONS[id].big && !ALL_BOONS[id].line && !STARTER.boons.includes(id)) assert.equal(granted['boon:' + id], 1, id + ' can be unlocked');
 });
 
@@ -174,9 +175,9 @@ test('unlock ladder: a save from before the ladder keeps everything it owned (ca
   assert.equal(s.v, SV); for (const c of old.meta.unlockedCards) assert.ok(s.meta.unlockedCards.includes(c), c); for (const c of old.meta.unlockedItems) assert.ok(s.meta.unlockedItems.includes(c), c);
   assert.ok(s.meta.duelists.includes('vesh') && s.meta.duelists.includes('mira') && !s.meta.duelists.includes('kael'));       /* Kael was only the default: he is won now (1 Dec) */ assert.equal(s.meta.stagesOpen, 3);
   for (const b of ['might', 'swiftness', 'vigor', 'haste', 'guard', 'plenty', 'renewal']) assert.ok(s.meta.unlockedBoons.includes(b), b);
-  assert.equal(s.meta.unlockedItems.length, 3, 'an old save is not handed the new starter items it did not choose'); assert.equal(s.meta.totals.runs, 9);
+  assert.equal(s.meta.unlockedItems.length, 3 + STARTER.items.length, 'an old save keeps its own items and, since the older items left the game on 5 Dec, holds the 30 starting items too'); assert.equal(s.meta.totals.runs, 9);
   const young = { v: 3, starChips: 0, runs: 0, records: {}, settings: {}, meta: { unlockedCards: ['ember-wyvern'], unlockedItems: ['worn-duel-glove'], duelists: ['kael', 'mira'], totals: { runs: 0 }, questsDone: [], maps: {}, deck: {}, oathCount: {} } };
-  const y = loadSave({ save: { load: () => young, write: () => true } }); assert.equal(y.meta.stagesOpen, 1); assert.deepEqual(y.meta.duelists, ['wend', 'senna']); assert.equal(y.meta.unlockedItems.length, 15);
+  const y = loadSave({ save: { load: () => young, write: () => true } }); assert.equal(y.meta.stagesOpen, 1); assert.deepEqual(y.meta.duelists, ['wend', 'senna']); assert.equal(y.meta.unlockedItems.length, 1 + STARTER.items.length);
   const f = loadSave({ save: { load: () => null, write: () => true } }); assert.equal(f.meta.stagesOpen, 1);
 });
 

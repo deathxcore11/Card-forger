@@ -14,6 +14,7 @@ test('S1: a second copy of a stacking item changes the stat sheet; ceilings stop
 
 test('S1: every stacking item changes the sheet with a second copy, and every unique item refuses one', () => {
   for (const id of Object.keys(ITEMS)) {
+    if (ITEMS[id].cut) continue;       // the items cut on 5 Dec are never dealt
     const g = mk(5); assert.ok(addItem(g, id), id + ' first copy'); const snap = JSON.stringify(g.mods, (k, v) => (k === 'raw' ? undefined : v));
     const second = addItem(g, id);
     if (ITEMS[id].unique) { assert.equal(second, false, id + ' is unique'); assert.equal(g.items.filter(x => x === id).length, 1); }
