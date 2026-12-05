@@ -40,7 +40,7 @@ const bar = (frac, label) => '<div class="bar2"><i style="width:' + Math.round(M
 const initial = id => (DUELIST_INFO[id] ? DUELIST_INFO[id].name[0] : '?');
 export const rewardText = r => !r ? '' : r.chips ? r.chips + ' gold' : r.card ? 'Unlocks card: ' + (MONSTERS[r.card] || SPELLS[r.card] || { name: r.card }).name : r.item ? 'Unlocks item: ' + (ITEMS[r.item] ? ITEMS[r.item].name : r.item) :
   r.duelist ? 'Unlocks duelist: ' + DUELIST_INFO[r.duelist].name : r.boon ? 'Unlocks boon: ' + (BLESSINGS[r.boon] ? BLESSINGS[r.boon].name : r.boon) : r.pickup !== undefined ? 'Unlocks pickup: ' + (POWERUPS[r.pickup] ? POWERUPS[r.pickup].name : r.pickup) : r.outfit ? 'Unlocks an outfit' : r.regalia ? 'Unlocks Regalia' : '';
-const STAT_LABEL = { reach: 'Reach', burnDps: 'Burn', burnDur: 'Burn', markDur: 'Mark Depth', markBonus: 'Mark Depth', move: 'Stride', dash: 'Dash', maxLp: 'Max LP', pickup: 'Magnet', xp: 'Insight', coinMult: 'Greed', luck: 'Fortune', armour: 'Guard', crit: 'Keen', dmgMult: 'Might', bossDmg: 'Hunter', monsterRate: 'Tempo', regen: 'Renewal', trapRecharge: 'Rewind', shopDiscount: 'Bargain' };
+const STAT_LABEL = { reach: 'Reach', burnDps: 'Burn', burnDur: 'Burn', markDur: 'Mark Depth', markBonus: 'Mark Depth', move: 'Stride', dash: 'Dash', maxLp: 'Max LP', pickup: 'Magnet', xp: 'Insight', coinMult: 'Greed', luck: 'Fortune', armour: 'Guard', crit: 'Keen', dmgMult: 'Might', bossDmg: 'Hunter', monsterRate: 'Tempo', regen: 'Renewal', shopDiscount: 'Bargain' };
 
 export function initMenus(env) {
   const save = env.save, meta = () => save.meta;

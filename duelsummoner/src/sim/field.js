@@ -27,7 +27,7 @@ import { elemBits } from '../data/elements.js';
 import { X4 } from '../data/items4.js';
 import { healP, offerExtra, stepsPerLevel, keepAllMods, eggWarm, x4Spell, x4, x4Tribute } from './items4.js';
 import { tomeStats, tomeStep, tf, leaves } from './tomes.js';
-import { TOMES, stepLine } from '../data/tomes.js';
+import { TOMES, stepLine, BOUND_PAGES } from '../data/tomes.js';
 const E_ALTAR = ENCOUNTERS.altar;
 
 // the first levels come about every 30 s (the recordings), easing to the old curve by level 9 so Fusion timing is not pushed back
@@ -88,7 +88,7 @@ export function recompute(g) { recomputeStats(g); syncSockets(g); }
 function recomputeStats(g) {
   v2Build(g);
   const f = g.field, M = { reach: 0, burnDps: 0, burnDur: 0, markDur: 0, markBonus: 0, move: 0, dash: 0, maxLp: 0, pickup: 0, xp: 0, markExplode: null, monsterRate: 0,
-    trapRecharge: 0, coinMult: 0, luck: 0, crit: 0, dashCd: 0, regen: 0, armour: 0, airJumps: 0, bossDmg: 0, shopDiscount: 0, talisman: 0, freeChestEvery: 0, bell: 0, dmgMult: 0, drill: [0, 0, 0, 0, 0], aff: [0, 0, 0, 0, 0, 0, 0, 0], toll: 0, locket: 0,
+    sleeveLuck: 0, sleeveBoost: 0, coinMult: 0, luck: 0, crit: 0, dashCd: 0, regen: 0, armour: 0, airJumps: 0, bossDmg: 0, shopDiscount: 0, talisman: 0, freeChestEvery: 0, bell: 0, dmgMult: 0, drill: [0, 0, 0, 0, 0], aff: [0, 0, 0, 0, 0, 0, 0, 0], toll: 0, locket: 0,
     stakes: 0, critDmg: 0, drillMon: 0, drillTrap: 0, drillSpell: 0, jumpH: 0, killHeal: 0, heartMul: 0, vaseLuck: 0, sight: 0, thorns: 0, ridePop: 0, rideBal: 0, rideSpin: 0, flowHold: 0, slamSize: 0, grindSpeed: 0, duneAir: 0, canyonVert: 0, ruinGrind: 0 };
   const WHOLE = { armour: 1, maxLp: 1, airJumps: 1 };
   const addMods = (mods, mul) => { mul = mul || 1; for (const k of Object.keys(mods)) if (k in M && typeof M[k] === 'number') M[k] += WHOLE[k] ? Math.round(mods[k] * mul) : mods[k] * mul; };
@@ -101,6 +101,7 @@ function recomputeStats(g) {
   const lineN = {};
   (g.blessings || []).forEach((id, i) => { const m = (g.blessingMult && g.blessingMult[i]) || 1; if (BLESSINGS[id].line) { lineN[id] = (lineN[id] | 0) + 1; addLineTake(M, id, lineN[id], m); return; } addMods(BLESSINGS[id].mods, m); for (const k of Object.keys(BLESSINGS[id].mods)) note(k, BLESSINGS[id].name, WHOLE[k] ? Math.round(BLESSINGS[id].mods[k] * m) : BLESSINGS[id].mods[k] * m); });
   tomeStats(g, M, note);       // the Spells are tomes (5 Dec): one stat each, for every summon and its Fusions (src/sim/tomes.js)
+  if (f.duelist === 'oren') { let lv = 0; for (const s of f.spells) if (s) lv += s.level; const v = Math.min(BOUND_PAGES.cap, BOUND_PAGES.perLevel * lv); M.monsterRate += v; note('monsterRate', 'Bound Pages', v); }       /* Oren: every Sleeve level held */
   M.drill[0] += M.drillMon; M.drill[2] += M.drillTrap; M.drill[3] += M.drillSpell;       // the big desert's items feed the source brackets the same way a Drill spell does
   for (const m of f.monsters) if (m && m.id === 'astral-magus') M.markExplode = { radius: param(m, 'explodeRadius'), dmg: param(m, 'explodeDmg') };
   // Tempo has a ceiling (it approaches x3): linear up to +100%, then a knee
@@ -319,6 +320,13 @@ export function openChest(g, chest) {
   g.event('offer', null);
 }
 
+// Oren's Bound Folio: every hundredth trick (BOUND_PAGES.every) his oldest Sleeve rolls a free level-up, a step like a picked card's (Card Storm's luck counts)
+export function boundFolio(g) {
+  const f = g.field; if (!f || f.duelist !== 'oren') return false; g.folioN = (g.folioN | 0) + 1; if (g.folioN % BOUND_PAGES.every) return false;
+  let s = null, at = 1e9; f.spells.forEach((x, k) => { const b = x ? (x.born === undefined ? k : x.born) : 1e9; if (x && TOMES[x.id] && x.level < LEVELS.spellMax && b < at) { at = b; s = x; } }); if (!s) return false;
+  const st = tomeStep(g, s.id); if (s.sum === undefined) s.sum = s.level; s.level += 1; s.sum += st.mul; recompute(g);
+  g.event('banner', 'Bound Folio: ' + TOMES[s.id].card + ' rolls a free level (' + st.rarity + ').'); return true;
+}
 function applyCard(g, c) {
   const f = g.field;
   if (c.kind !== 'fusion' && c.kind !== 'overcharge' && !g.cardsPicked.includes(c.id)) g.cardsPicked.push(c.id);
@@ -338,8 +346,9 @@ function applyCard(g, c) {
     if (s) { const n = Math.max(0, c.to - s.level); if (s.sum === undefined) s.sum = s.level; s.level += n; s.sum += mul * n; if (g.v2) { const again = Math.min(LEVELS.spellMax - s.level, x4Spell(g)); if (again > 0) { s.level += again; s.sum += mul * again; } } } else {       // Living Grimoire, Split Deck: the extra level takes the same step
       let i = f.spells.findIndex((x, k) => !x && f.bonusS[k] > 0); if (i < 0) i = f.spells.findIndex(x => !x);
       if (i < 0 && c.swap >= 0 && f.spells[c.swap] && f.spells[c.swap].id === c.swapFor) { i = c.swap; f.spells[i] = null; }       // a swap card: the Spell it names leaves its zone
-      if (i >= 0) { const start = Math.min(LEVELS.spellMax, 1 + f.bonusS[i]); f.bonusS[i] = 0; f.spells[i] = { id: c.id, level: start, sum: mul + (start - 1), cd: 0, rootFx: 0 }; g.spellsSet = (g.spellsSet | 0) + 1; }       // a Tribute's extra levels come at a common step
+      if (i >= 0) { const start = Math.min(LEVELS.spellMax, 1 + f.bonusS[i]); f.bonusS[i] = 0; f.spells[i] = { id: c.id, level: start, sum: mul + (start - 1), cd: 0, rootFx: 0, born: g.spellsSet | 0 }; g.spellsSet = (g.spellsSet | 0) + 1; }       // a Tribute's extra levels come at a common step
     }
+    if (TOMES[c.id]) g.emit('sleeve', 0, 0, 0, c.id);       /* the rider slides the Sleeve on (view: the Sleeve on clip) */
     if (TOMES[c.id] && TOMES[c.id].stat === 'heart') { recompute(g); if (g.p.maxHp > hp0) g.p.hp = Math.min(g.p.maxHp, g.p.hp + (g.p.maxHp - hp0)); }       // Heart: the new health comes filled
   }
   f.picks++; recompute(g);

@@ -17,7 +17,7 @@ export const BOON_LINES = {
   light:       el('light', 'Light'),
   dark:        el('dark', 'Dark'),
   pack:        { name: 'Pack', rank: { mods: { monsterRate: 0.06 } }, cap: { mods: { drillMon: 0.15 } }, says: (m, cap) => cap ? 'Summons deal ' + r1(15 * m) + '% more damage.' : 'Summons attack ' + r1(6 * m) + '% faster.' },
-  'card-storm':{ name: 'Card Storm', rank: { mods: { trapRecharge: 0.08 } }, cap: { mods: { drillSpell: 0.20, drillTrap: 0.20 } }, says: (m, cap) => cap ? 'Spells that go off deal ' + r1(20 * m) + '% more damage.' : 'Spells that go off recharge ' + r1(8 * m) + '% sooner.' },
+  'card-storm':{ name: 'Card Storm', rank: { mods: { sleeveLuck: 0.08 } }, cap: { mods: { sleeveBoost: 0.10 } }, says: (m, cap) => cap ? 'Every Sleeve\'s stat +' + r1(10 * m) + '%.' : 'Sleeve level-ups roll ' + r1(8 * m) + '% luckier.' },       /* feeds Sleeves (Randall's yes, 5 Dec 5:59 PM ET) */
   reaction:    { name: 'Reaction', aff: 'all', rank: { aff: 0.04, mods: {} }, cap: { aff: 0.10, mods: {} }, says: (m, cap) => '+' + r1((cap ? 10 : 4) * m) + '% damage in every element.' },
   pain:        { name: 'Pain', rank: { mods: { thorns: 8 } }, cap: { mods: { killHeal: 2 } }, says: (m, cap) => cap ? 'Every 20th kill heals ' + Math.round(2 * m) + ' LP.' : 'Being hurt bursts ' + Math.round(8 * m) + ' damage back.' },
   greed:       { name: 'Greed', rank: { mods: { coinMult: 0.05 } }, cap: { mods: { luck: 0.05 } }, says: (m, cap) => cap ? '+' + r1(5 * m) + '% luck.' : '+' + r1(5 * m) + '% gold picked up.' },

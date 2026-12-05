@@ -34,7 +34,7 @@ test('level is strength, a roll names its rarity from the step, beats keep their
 });
 
 test('the player reads Sleeve, never Spell: tabs, Deck Box, quests, offers, pause, HUD, kit', () => {
-  assert.ok(QUEST_TABS.includes('Sleeves') && !QUEST_TABS.includes('Spells')); const said = QUESTS.filter(q => /\bSpells?\b/.test(q.tab + ' ' + q.name + ' ' + q.text)).map(q => q.id); assert.deepEqual(said, ['unlock-item-trap-spring'], 'no quest says Spell (Spell Spring\'s own name waits on the Bible thread)');
+  assert.ok(QUEST_TABS.includes('Sleeves') && !QUEST_TABS.includes('Spells')); const said = QUESTS.filter(q => /\bSpells?\b/.test(q.tab + ' ' + q.name + ' ' + q.text)).map(q => q.id); assert.deepEqual(said, [], 'no quest says Spell');
   for (const id of ['sz2', 'sz3', 'sz4']) { const s = SYSTEMS.find(x => x.id === id); assert.match(s.name, /Sleeve slot/); assert.ok(!/Spell/.test(s.name + s.text)); }
   for (const f of ['view/menus.js', 'view/pause.js', 'view/offer.js', 'view/metaui.js', 'view/hud.js', 'ui/dsui-map.js', 'ui/kit/dsui-screens.js', 'ui/settings-schema.js', 'data/systems.js', 'data/quests.js']) {
     const strs = (src(f).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '').match(/(['"`])(?:(?!\1)[^\\\n]|\\.)*\1/g) || []).filter(x => /\bSpells?\b|\bSPELL\b/.test(x));
@@ -45,7 +45,7 @@ test('the player reads Sleeve, never Spell: tabs, Deck Box, quests, offers, paus
 test('the three items that held the word are renamed, ids kept', () => {
   assert.equal(ITEMS['card-sharps-sleeve'].name, "Card Sharp's Cuff"); assert.equal(ITEMS['twin-sleeve'].name, 'Twin Clasp'); assert.equal(ITEMS['spare-sleeve'].name, 'Spare Link');
   for (const [id, it] of Object.entries(ITEMS)) if (!it.cut) assert.ok(!/Sleeve/.test(it.name), id + ': only the Spell cards are Sleeves');
-  assert.deepEqual(Object.keys(ITEMS).filter(id => !ITEMS[id].cut && /\bSpells?\b/.test(ITEMS[id].name + ' ' + ITEMS[id].text)), ['trap-spring'], 'only Spell Spring still says Spell: its name and trigger wait on the Bible thread');
+  assert.deepEqual(Object.keys(ITEMS).filter(id => !ITEMS[id].cut && /\bSpells?\b/.test(ITEMS[id].name + ' ' + ITEMS[id].text)), [], 'no live item says Spell (Spell Spring is Gust Spring)');
 });
 
 test('the board wears them: one view in the board frame, faded by Effects opacity, still under Reduce motion', () => {

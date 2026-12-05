@@ -28,6 +28,7 @@ import { splash } from './weapons.js';
 import { fifthTick } from './fifth.js';
 import { x4Bank, x4Bail, flowTop, phoenix } from './items4.js';
 import { balanceK, tfBest } from './tomes.js';
+import { boundFolio } from './field.js';
 
 export const RIDE = { mountAt: 10.5, dismountAt: 7, top: 24, push: 6, pushTo: 12.5, friction: 0.55, soft: 2.2, downhill: 10, carve: 2.6, airTurn: 1.0, crouchMax: 0.5, popLo: 2.2, popHi: 4.5,
   snap: 2.4, flipTime: 0.42, spinRate: 9.42, landTol: 0.52, bailT: 0.6, revertWin: 0.28, balDrift: 0.9, balFix: 2.6, sparkR: 2.5, sparkDmg: 7, sparkEvery: 0.2, gravity: 28, kickRun: 0.4, kickTo: 12.5, brake: 16, holdMin: 8.5, crouchPush: 9, crouchTo: 26, sloppyTol: 1.396, sloppyKeep: 0.8, sloppyPay: 0.5, fallToSpeed: 0.8, wallTall: 1.6 };       // wallTall: a wall ride needs a wall that stands this far over the card (a ledge or a kerb brushed in the air is not a wall)
@@ -64,7 +65,7 @@ const endLine = (g, r) => { if (r.chain > 0) g.event('lineend', r.chain); r.chai
 const AUTO = { 'Lip Air': 1, 'Big Air': 1, 'Crest Launch': 1, Vert: 1, Quarter: 1 };       // what the ground does for the rider: these never count as the trick of a link
 function addTrick(g, r, name, base) {
   const c = r.combo, k = c.names[name] || 0; let v = base; for (let i = 0; i < k; i++) v *= 0.75;
-  c.names[name] = k + 1; c.pts += v; c.n++; c.list.push(name); if (c.list.length > 6) c.list.shift(); r.comboT = CTRL.comboT; g.event('trick', name);       // every new trick refills the 2.5 s combo timer
+  c.names[name] = k + 1; c.pts += v; c.n++; c.list.push(name); if (c.list.length > 6) c.list.shift(); r.comboT = CTRL.comboT; g.event('trick', name); if (!AUTO[name]) boundFolio(g);       /* Oren's Bound Folio */       // every new trick refills the 2.5 s combo timer
 }
 // a named gap cleared in the air (a park's gap mark, src/sim/parkmarks.js): one trick of its own name, worth a flip's points (no gap value is set in the Bible; the first named trick's weight), the combo's rules as for any trick; returns what it added
 export function gapTrick(g, r, name) { const before = r.combo.pts; addTrick(g, r, name, POINTS.flip); return Math.round(r.combo.pts - before); }

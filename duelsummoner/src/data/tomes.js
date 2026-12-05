@@ -47,6 +47,10 @@ export const EARNED_TOMES = TOME_LIST.filter(t => t.earn).map(t => t.id);
 // Dread's other two numbers, and its ceilings (the Bible thread's rule, 5 Dec): enemies stop at +150%; XP and gold count half past +100%
 export const DREAD = { xp: 0.04, gold: 0.04, enemyCap: 1.5, soft: 1.0 };
 export const TOLL = { every: 5, share: 0.03 };
+// Oren, the Page Binder (Randall's yes, 5 Dec 5:59 PM ET): Bound Pages, all summons attack faster for every Sleeve level held (to a cap);
+// his Bound Folio, every hundredth trick gives his oldest Sleeve a free level-up roll. Sim, 5 Dec (Medium, avg bot, about 2 tricks a second): every tenth trick
+// gave 100 to 280 free levels a run (Sleeves at 99, stage bosses down in 17 s); every hundredth gives about 25 (one a minute), and +2% a level reaches +60% late in a run.
+export const BOUND_PAGES = { perLevel: 0.02, cap: 0.60, every: 100 };
 // the old Spells, as the tome that took each one's place (a save that held one holds the tome now)
 export const OLD_SPELL_TOME = { 'pack-drill': 'tome-might', 'widening-rite': 'tome-width', 'kindling-rite': 'tome-linger', 'deep-marks': 'tome-brand', 'heart-of-the-cards': 'tome-heart',
   'collectors-eye': 'tome-pull', 'elemental-litany': 'tome-affinity', 'pit-of-seals': 'tome-hold', 'toll-of-ash': 'tome-toll' };

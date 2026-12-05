@@ -13,7 +13,7 @@ export const TOME_CAPS = { tReach: 1.0, linger: 2.0, hold: 2.0, spread: 1, stead
 const GAMBLE_TIER = mul => (mul >= TOME_MUL.mythic ? 'mythic' : mul >= TOME_MUL.epic ? 'epic' : mul >= TOME_MUL.rare ? 'rare' : mul >= TOME_MUL.uncommon ? 'uncommon' : 'common');
 export function tomeStep(g, id) {
   if (id === 'tome-gamble') { const mul = Math.round((0.5 + 1.5 * g.rl()) * 100) / 100; return { rarity: GAMBLE_TIER(mul), mul }; }
-  const rarity = rollSummonTier(g.rl, (g.mods && g.mods.luck) || 0, null, rarityCtx(g)); return { rarity, mul: TOME_MUL[rarity] };
+  const rarity = rollSummonTier(g.rl, ((g.mods && g.mods.luck) || 0) + ((g.mods && g.mods.sleeveLuck) || 0), null, rarityCtx(g)); return { rarity, mul: TOME_MUL[rarity] };       /* Card Storm's ranks: Sleeve rolls only */
 }
 
 const soft = (x, at) => (x <= at ? x : at + (x - at) / 2);
@@ -22,9 +22,9 @@ const defOf = id => MONSTERS[id] || FUSIONS[id];
 // every held tome's stat, added to the sheet M (note names the source for the stat panel)
 export function tomeStats(g, M, note) {
   for (const k of ['tReach', 'tGrowth', 'linger', 'tChain', 'spread', 'tEcho', 'bulwark', 'mend', 'grudge', 'hold', 'overture', 'steady', 'dread']) M[k] = M[k] || 0;
-  const f = g.field; if (!f) return;
+  const f = g.field; if (!f) return; const boost = 1 + (M.sleeveBoost || 0);       /* Card Storm's capstone: every Sleeve's stat */
   for (const s of f.spells) {
-    if (!s || !TOMES[s.id]) continue; const t = TOMES[s.id], sum = s.sum === undefined ? s.level : s.sum, v = tomeValue(s.id, sum);
+    if (!s || !TOMES[s.id]) continue; const t = TOMES[s.id], sum = s.sum === undefined ? s.level : s.sum, v = tomeValue(s.id, sum) * boost;
     switch (t.stat) {
       case 'might': case 'gamble': M.dmgMult += v; note('dmgMult', t.card, v); break;
       case 'tempo': M.monsterRate += v; note('monsterRate', t.card, v); break;
@@ -51,7 +51,7 @@ export function tomeStats(g, M, note) {
       case 'balance': M.rideBal += v; note('rideBal', t.card, v); break;
       case 'steady': M.steady += v; break;
       case 'toll': M.toll += 1; M.dmgMult += v; note('dmgMult', t.card, v); break;
-      case 'dread': { M.dread += v; const xp = soft(sum * DREAD.xp, DREAD.soft), gold = soft(sum * DREAD.gold, DREAD.soft); M.xp += xp; M.coinMult += gold; note('xp', t.card, xp); note('coinMult', t.card, gold); break; }
+      case 'dread': { M.dread += v; const xp = soft(sum * DREAD.xp, DREAD.soft) * boost, gold = soft(sum * DREAD.gold, DREAD.soft) * boost; M.xp += xp; M.coinMult += gold; note('xp', t.card, xp); note('coinMult', t.card, gold); break; }
     }
   }
   for (const k of Object.keys(TOME_CAPS)) if (M[k] > TOME_CAPS[k]) M[k] = TOME_CAPS[k];

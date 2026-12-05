@@ -250,7 +250,7 @@ export const PLAN = {
    "id": "song",
    "name": "Song",
    "element": "wind",
-   "trait": "Their attacks reduce your Spell cooldowns by 0.2 seconds."
+   "trait": ""
   }
  ],
  "basics": [
@@ -1081,7 +1081,7 @@ export const PLAN = {
    "element": "wind",
    "rarity": "rare",
    "job": "Support",
-   "text": "Repeats every Spell you cast at 30% strength",
+   "text": "Screeches a quick wind ray at the nearest enemy, knocking it back",
    "partner": "leaf-glider",
    "model": "",
    "family": "core-wind"
@@ -1389,7 +1389,7 @@ export const PLAN = {
    "family": "candle",
    "rarity": "rare",
    "job": "Support",
-   "text": "Floats beside you: your Spells apply Burn",
+   "text": "Shines a quick fire ray at the nearest enemy and sets it Burning",
    "partner": "soot-sparrow",
    "into": "sootfin-lantern",
    "model": ""
@@ -2663,7 +2663,7 @@ export const PLAN = {
    "family": "stained-glass",
    "rarity": "common",
    "job": "Support",
-   "text": "Sits on your shoulder: your Spells split in two",
+   "text": "Flicks a quick light ray at the nearest enemy; the hit splits into three small shots",
    "partner": "mosaic-beetle",
    "into": "tilework-frog",
    "model": ""
@@ -4567,7 +4567,7 @@ export const PLAN = {
    "family": "song",
    "rarity": "common",
    "job": "Support",
-   "text": "A whistle that speeds the next Spell",
+   "text": "Whistles a quick wind ray at the nearest enemy, knocking it back",
    "partner": "reed-warbler",
    "into": "piercing-whistle",
    "model": ""
@@ -4651,7 +4651,7 @@ export const PLAN = {
    "family": "song",
    "rarity": "rare",
    "job": "Support",
-   "text": "Strums: your Spells that go off trigger twice",
+   "text": "Strums a quick wind ray at the nearest enemy, knocking it back",
    "partner": "aria-swan",
    "into": "swan-song",
    "model": ""
@@ -4971,7 +4971,7 @@ export const PLAN = {
    "elements": [
     "wind"
    ],
-   "text": "Repeats Spells at 60% and dives on whatever they hit",
+   "text": "Lobs a wind shell; from an enemy it hits, a wind ray shoots on. Every hit knocks enemies back",
    "model": ""
   },
   {
@@ -5206,7 +5206,7 @@ export const PLAN = {
     "fire"
    ],
    "family": "candle",
-   "text": "Blinds a circle and makes every Spell in it Burn",
+   "text": "A burst of fire around it; from an enemy it hits, a fire ray shoots on. Everything it hits Burns",
    "model": ""
   },
   {
@@ -5850,7 +5850,7 @@ export const PLAN = {
     "light"
    ],
    "family": "stained-glass",
-   "text": "Splits Spells and shrugs off a hit per tile",
+   "text": "A quick light ray whose hit splits into three small shots and plants a light totem that keeps pulsing",
    "model": ""
   },
   {
@@ -6844,7 +6844,7 @@ export const PLAN = {
     "wind"
    ],
    "family": "song",
-   "text": "Spells that go off doubled in stopped time",
+   "text": "A quick wind ray that knocks enemies back, then sets off a ring of brands that Mark nearby enemies",
    "model": ""
   }
  ],
