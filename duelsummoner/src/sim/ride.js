@@ -27,6 +27,7 @@ import { elemBits } from '../data/elements.js';
 import { splash } from './weapons.js';
 import { fifthTick } from './fifth.js';
 import { x4Bank, x4Bail, flowTop, phoenix } from './items4.js';
+import { balanceK, tfBest } from './tomes.js';
 
 export const RIDE = { mountAt: 10.5, dismountAt: 7, top: 24, push: 6, pushTo: 12.5, friction: 0.55, soft: 2.2, downhill: 10, carve: 2.6, airTurn: 1.0, crouchMax: 0.5, popLo: 2.2, popHi: 4.5,
   snap: 2.4, flipTime: 0.42, spinRate: 9.42, landTol: 0.52, bailT: 0.6, revertWin: 0.28, balDrift: 0.9, balFix: 2.6, sparkR: 2.5, sparkDmg: 7, sparkEvery: 0.2, gravity: 28, kickRun: 0.4, kickTo: 12.5, brake: 16, holdMin: 8.5, crouchPush: 9, crouchTo: 26, sloppyTol: 1.396, sloppyKeep: 0.8, sloppyPay: 0.5, fallToSpeed: 0.8, wallTall: 1.6 };       // wallTall: a wall ride needs a wall that stands this far over the card (a ledge or a kerb brushed in the air is not a wall)
@@ -93,7 +94,7 @@ function bank(g, r) {
   F.meter = Math.min(1, (F.meter || 0) + v * (RIDE.meterPerPoint || 1 / 2500)); r.bankSpecial = special;
   F.idle = 0; F.xp += v * fill; F.banked += v; if (v > F.best) F.best = v;
   if (g.big && v >= ECON.linePoints) { const p = g.p, h = r.heading || 0; g.coinShare = 'lines'; dropPickup(g, PICK_COIN, p.x + sin(h) * 4, p.y, p.z + cos(h) * 4, Math.floor(v / ECON.linePoints)); g.coinShare = null; }       // a landed line throws its gold ahead of the card
-  while (F.step < top && F.xp >= FLOW.need[F.step]) { F.xp -= FLOW.need[F.step]; F.step++; g.event('flowup', F.step); }
+  while (F.step < top && F.xp >= FLOW.need[F.step]) { F.xp -= FLOW.need[F.step]; F.step++; g.event('flowup', F.step); tfBest(g, 'tfFlow', F.step); }       // the best Flow earns the Flow tome
   if (F.step >= top) F.xp = Math.min(F.xp, FLOW.need[top - 1]);
   r.specialReady = F.step === 5;
   // the landing slam: radius and damage from the combo just banked, capped by the Flow step
@@ -117,12 +118,12 @@ export const rideBank = g => { const r = g.p.ride; if (r) bank(g, r); };
 export function knockOff(g) { const r = g.p.ride; if (!r || !r.on || r.bailT > 0) return false; bail(g, r, 'netted'); return true; }       // the Net Thrower's net: a rider on the card is knocked off; one already bailing is not
 function bail(g, r, why) {
   if (g.v2 && phoenix(g, why)) { r.manual = false; r.grabbing = false; r.flipT = 0; r.spin = 0; bank(g, r); return; }       // Phoenix Board: once a stage the bail is caught, the card lands clean and the combo banks
-  const pts = Math.round(comboValue(r.combo) * lineMul(r)), X = g.v2 ? x4Bail(g, r, why, pts) : null;       // the bail family: Soft Wheels keeps some of the combo, Catch Breath holds Flow, Scar Ledger drops two steps, Spite Bell fires
+  const pts = Math.round(comboValue(r.combo) * lineMul(r)), X = x4Bail(g, r, why, pts);       // the bail family: Soft Wheels keeps some of the combo, Catch Breath holds Flow, Scar Ledger drops two steps, Spite Bell fires
   endLine(g, r); r.vertPark = false;
   if (r.sealRun && Object.keys(r.sealRun).length) { r.sealRun = {}; litOf(g).ver++; } r.combo = newCombo(); r.grind = null; r.grindOwed = null;       // a bail puts the lit seal stones out
   r.manual = false; r.grabbing = false; r.flipT = 0; r.spin = 0; r.bailT = RIDE.bailT; r.speed *= 0.35; r.crouch = 0;
   const F = flowOf(g); for (let k = X ? X.steps : 1; k > 0 && F.step > 1; k--) { F.step--; g.event('flowdown', F.step); } F.xp = 0; F.idle = 0; g.emit('bail', g.p.x, g.p.z, 0); g.event('bailed', why || '');
-  if (X && X.keep > 0) { F.banked += X.keep; g.score2 = (g.score2 || 0) + X.keep * F.step; g.event('banked', X.keep); g.event('banner', 'Soft Wheels: ' + X.keep + ' points kept.'); }
+  if (X && X.keep > 0) { F.banked += X.keep; g.score2 = (g.score2 || 0) + X.keep * F.step; g.event('banked', X.keep); g.event('banner', X.keep + ' points kept.'); }       // Soft Wheels, the Steady tome
 }
 
 // returns true when the ride moved the duelist this tick (the run code then skips its own movement)
@@ -411,7 +412,7 @@ function manualTick(g, p, r, dt, cmd, jumpPress, along) {
   const mt0 = r.manualT || 0; r.manualT = mt0 + dt; if (Math.floor(r.manualT) > Math.floor(mt0)) answerTrick(g, 'manual', p.x, p.y, p.z);
   r.comboT = CTRL.comboT;       // a manual holds the combo open; the balance is what ends it
   if (r.manFwdIgn && !(along > 0.5)) r.manFwdIgn = false; const inp = r.manFwdIgn || Math.abs(along) < 0.3 ? 0 : along;
-  { const k = Math.min(MANUAL.growCap, Math.max(0, r.manualT - MANUAL.calm)), ez = g.opts && g.opts.rideAssist ? GRIND.assist : 1, rp = 1 + MANUAL.repeat * Math.min(MANUAL.repeatCap, r.manRep || 0);
+  { const k = Math.min(MANUAL.growCap, Math.max(0, r.manualT - MANUAL.calm)), ez = (g.opts && g.opts.rideAssist ? GRIND.assist : 1) * balanceK(g), rp = 1 + MANUAL.repeat * Math.min(MANUAL.repeatCap, r.manRep || 0);
     if (r.manualT > MANUAL.calm / rp) r.bal += (r.bal * (MANUAL.lean + MANUAL.leanGrow * k) - Math.abs(sin(r.manualT * 2.3)) * (MANUAL.sway + MANUAL.swayGrow * k)) * ez * rp * dt;       // (it sags back onto the tail in pulses, so the hold is a push forward)
     r.bal += inp * MANUAL.fix * dt; }
   if (r.bal >= 1) { r.manual = false; r.manualFlick = false; r.bal = 0; addTrick(g, r, 'Manual', POINTS.manualPerSecond * r.manualT); bank(g, r); }       // pushed right forward: the nose comes down, the manual ends clean and banks (the way off on purpose)
@@ -450,7 +451,7 @@ function grindTick(g, p, r, dt, cmd, jumpPress) {
   const G = r.grind, s = G.s, ux = (s[3] - s[0]) / G.L, uz = (s[5] - s[2]) / G.L, slope = (s[4] - s[1]) / G.L * G.dir;
   G.speed = Math.max(4, Math.min(RIDE.top, G.speed + (-slope * 12 - 0.35) * dt)); G.t += G.dir * G.speed * dt / G.L; G.time += dt;
   r.comboT = CTRL.comboT; G.run = (G.run || 0) + dt; r.grindRun = G.run;       // a rail holds the combo open; the balance is what ends it
-  { const rp = 1 + GRIND.repeat * Math.min(GRIND.repeatCap, G.rep || 0), k = Math.min(GRIND.growCap, Math.max(0, G.run - GRIND.calm / rp)), ez = (g.opts && g.opts.rideAssist ? GRIND.assist : 1) * rp;
+  { const rp = 1 + GRIND.repeat * Math.min(GRIND.repeatCap, G.rep || 0), k = Math.min(GRIND.growCap, Math.max(0, G.run - GRIND.calm / rp)), ez = (g.opts && g.opts.rideAssist ? GRIND.assist : 1) * rp * balanceK(g);
     if (G.run > GRIND.calm / rp) r.bal += (r.bal * (GRIND.lean + GRIND.leanGrow * k) + sin(G.run * 1.9) * (GRIND.sway + GRIND.swayGrow * k)) * ez * dt;
     r.bal += (cmd.r || 0) * GRIND.fix * dt; }
   const pay = () => POINTS.grind + POINTS.grindPerSecond * G.time * Math.min(GRIND.payCap, 1 + GRIND.payGrow * G.run);

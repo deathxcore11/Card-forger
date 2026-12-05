@@ -11,16 +11,16 @@ const wp = { x: 0, z: 0 };
 export function newBot(opts) { return { rec: emptyRecord(), cmd: { f: 0, r: 0, yaw: 0, jump: false, dash: false, slide: false, use: false }, dashAt: -9, hold: false, flow: null, navAt: -1, navKey: '', lx: 0, lz: 0, still: 0, panic: 0, stuck: 0, wander: 0, wang: 0, tick: 0, focus: !!(opts && opts.focus), world: !!(opts && opts.world), hop: opts && opts.hop !== undefined ? opts.hop : Number(process.env.HOP || 0), hopSeed: 12345, hopWait: 0, hopDecided: false, hopOk: false, hopP() { return this.hop; } }; }       // hop: the share of landings on which the bot hits a frame-perfect slide hop (HOP=0.5 in the environment): the rest are hopped late, which gives nothing
 
 function score(g, c, focus) {
-  if (process.env.REACHBOT && c.id === 'widening-rite') return 500;
-  if (g._prefer && g._prefer.includes(c.id)) return 600 + (c.isNew ? 0 : 50);       // a build bot takes its build's cards first       // the Reach balance check: the bot takes Widening Rite at every offer that has it
+  if (process.env.REACHBOT && c.id === 'tome-width') return 500;
+  if (g._prefer && g._prefer.includes(c.id)) return 600 + (c.isNew ? 0 : 50);       // a build bot takes its build's cards first       // the Reach balance check: the bot takes the Width tome at every offer that has it
   const D = DUELISTS[g.field.duelist], pair = [D.start, D.second];
   if (c.kind === 'fusion') return 1000;
   if (c.kind === 'final') return c.id === 'close' ? 100 : 1;
   if (c.kind === 'tribute') return 1; if (c.kind === 'banish') return 2;
   if (c.kind === 'item' || c.kind === 'blessing') { if (!g.skilledBuild) return 50; const rb = { common: 0, rare: 12, epic: 26, legendary: 45 }[c.rarity] || 0, M = ITEMS[c.id] ? ITEMS[c.id].mods : BLESSINGS[c.id] ? BLESSINGS[c.id].mods : {}; let b = 0; for (const k of Object.keys(M)) b += ({ dmgMult: 14, drillCard: 10, drillMon: 12, drillTrap: 6, drillSpell: 8, crit: 8, critDmg: 8, maxLp: 0.25, armour: 9, regen: 10, move: 12, cardRate: 10, monsterRate: 12, reach: 6, xp: 6, luck: 3, pickup: 2, killHeal: 4, thorns: 0.4, heartMul: 4, dash: 3, dashCd: 4, airJumps: 3, jumpH: 2, bossDmg: 5, sight: 3 })[k] * (M[k] > 1 ? 1 : M[k] * 10 + 0.5) || 0; if (ITEMS[c.id] && ITEMS[c.id].proc) b += 14; return 48 + rb + Math.min(30, b); }
   if (c.kind === 'monster') { const m = g.field.monsters.find(x => x && x.id === c.id), isPair = pair.includes(c.id); return focus ? (isPair ? (c.isNew ? 90 : 85) : 25) : (c.isNew ? 60 : 40) + (m ? 0 : 0); }
-  if (c.kind === 'spell') return ({ 'swift-draw': 50, 'collectors-eye': 48, 'kindling-rite': 45, 'deep-marks': 40, 'runners-sash': 35, 'heart-of-the-cards': 38 })[c.id] || 30;
-  if (c.kind === 'trap') return 33; return c.id === 'second-wind' ? (g.p.hp < 40 ? 80 : 20) : 45;
+  if (c.kind === 'spell') return ({ 'tome-tempo': 50, 'tome-pull': 48, 'tome-might': 47, 'tome-linger': 45, 'tome-brand': 40, 'tome-heart': 38 })[c.id] || 30;
+  return 45;
 }
 
 export function botRecord(g, bot) {

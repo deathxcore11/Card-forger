@@ -33,7 +33,7 @@ test('a tampered score, state hash, tape or difficulty is rejected', () => {
 });
 
 test('Run with a cash-out (endRun) and with deck-box meta also verifies', () => {
-  const meta = { mods: { maxLp: 10 }, cards: ['ember-wyvern', 'cinder-hatchling', 'rune-apprentice', 'sigil-familiar', 'swift-draw'], items: ['lucky-coin'], deck: { maxLp: 2 } };
+  const meta = { mods: { maxLp: 10 }, cards: ['ember-wyvern', 'cinder-hatchling', 'rune-apprentice', 'sigil-familiar', 'tome-tempo'], items: ['lucky-coin'], deck: { maxLp: 2 } };
   const g = new Game(7, { mode: 'run', difficulty: 'medium', duelist: 'kael', meta }); const bot = newBot({});
   for (let i = 0; i < 1800; i++) g.tick(botRecord(g, bot)); g.endRun(); g.tick({ mx: 0, mz: 0, yaw: 0, buttons: 0, menu: 0 });
   const res = verifyReplay(packReplay(g.replayRaw(), nodeDeflate)); assert.equal(res.ok, true, res.why.join('; '));

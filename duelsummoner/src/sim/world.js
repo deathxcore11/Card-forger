@@ -175,9 +175,9 @@ export function updateWorld(g, dt) {
   if (g.frenzyT > 0) g.frenzyT = Math.max(0, g.frenzyT - dt);
   arenaSeals(g, dt);
   powerTick(g, dt); if (g.big) { procTick(g, dt); v2Tick(g, dt); g.stakes = stakesOf(g); discoverTick(g); }
-  if (g.mods.toll > 0) {                                                  // Toll of Ash: pay a share of current LP every few seconds, never below 1
+  if (g.mods.toll > 0) {                                                  // the Toll tome: pay a share of current LP every few seconds, never below 1
     g.tollT -= dt;
-    if (g.tollT <= 0) { g.tollT = K.tollEverySec; g.hurtPlayer(Math.max(1, Math.round(p.hp * K.tollPct)), false, 'Toll of Ash', 1); }
+    if (g.tollT <= 0) { g.tollT = K.tollEverySec; g.hurtPlayer(Math.max(1, Math.round(p.hp * K.tollPct)), false, 'Toll', 1); }
   }
   if (g.mods.regen > 0 && p.hp < p.maxHp) healP(g, g.mods.regen * dt);
   if (g.talismanCd > 0) g.talismanCd -= dt;

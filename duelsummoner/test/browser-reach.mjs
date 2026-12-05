@@ -7,7 +7,7 @@ await b.evalIn(`(async()=>{ const D = window.__ds; D.pickDuelist('kael'); D.star
 const levels = [[0, 0, 0], [0.5, 0, 5], [1.0, 5, 0], [1.5, 5, 5]];
 for (const [want, spellLv, lenses] of levels) {
   const r = JSON.parse(await b.evalIn(`(async()=>{ const D = __ds, g = D.game, { spawnEnemy } = await import('/src/sim/enemies.js'), F = await import('/src/sim/field.js'), C = await import('/src/sim/combat.js'); D.freeze(false); for (const t of g.tele) t.on = false; for (const o of g.fx) o.on = false;
-    for (let i = 0; i < g.en.max; i++) g.en.alive[i] = 0; g.field.spells[0] = ${spellLv} ? { id: 'widening-rite', level: ${spellLv}, cd: 0, rootFx: 0 } : null; g.items = []; for (let i = 0; i < ${lenses}; i++) g.items.push('surveyors-lens'); F.recompute(g);
+    for (let i = 0; i < g.en.max; i++) g.en.alive[i] = 0; g.field.spells[0] = ${spellLv} ? { id: 'tome-width', level: ${spellLv}, sum: ${spellLv}, cd: 0, rootFx: 0 } : null; g.items = []; for (let i = 0; i < ${lenses}; i++) g.items.push('surveyors-lens'); F.recompute(g);
     g.field.monsters.fill(null); g.field.monsters[0] = { id: 'twinflare-tyrant', level: 1, cd: 0 }; const p = g.p;
     for (let k = 0; k < 150; k++) { const a = -1.57 + ((k * 7) % 25 - 12) * 0.06, d = 5 + Math.floor(k / 12) * 1.7 + ((k * 3) % 5) * 0.25; spawnEnemy(g, ['husk','runner','seer','golem','bloat','hunter','scarab'][(k * 5) % 7], { x: p.x + Math.cos(a) * d, z: p.z + Math.sin(a) * d }); g.en.hp[g.lastSlot] = 1e9; g.en.spd[g.lastSlot] = 0; }
     D.ownRForce = 14 * g.reachK; await new Promise(r => setTimeout(r, 4500));

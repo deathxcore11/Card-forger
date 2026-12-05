@@ -3,11 +3,11 @@ import { loadSave, writeSave, migrateV1, freshSave, SAVE_VERSION, overridesOf } 
 import { defaultMeta } from '../src/data/../core/meta.js';
 // Save v2: settings on disk are overrides only; a v1 save migrates without losing progress; a newer save is never written over.
 const hostWith = (obj) => { const h = { wrote: [], save: { load: () => obj, write: o => { h.wrote.push(o); return true; } } }; return h; };
-const v1 = () => ({ v: 1, records: { kael: { bestTime: 90, mostKills: 40, highestLevel: 7, runs: 3, bossKills: 1 } }, starChips: 321, runs: 3, bossKills: 1, meta: Object.assign(defaultMeta(), { unlockedCards: ['ember-wyvern', 'gust-ward'] }), settings: { reduceMotion: true, shake: 60, difficulty: 'hard', fov: 100, fpsCap: 60 } });
+const v1 = () => ({ v: 1, records: { kael: { bestTime: 90, mostKills: 40, highestLevel: 7, runs: 3, bossKills: 1 } }, starChips: 321, runs: 3, bossKills: 1, meta: Object.assign(defaultMeta(), { unlockedCards: ['ember-wyvern', 'pack-drill'] }), settings: { reduceMotion: true, shake: 60, difficulty: 'hard', fov: 100, fpsCap: 60 } });
 
 test('a v1 save migrates to v2 and keeps progress, reduceMotion, shake and difficulty', () => {
   const s = loadSave(hostWith(v1()));
-  assert.equal(s.v, SAVE_VERSION); assert.equal(s.starChips, 321); assert.equal(s.records.kael.mostKills, 40); assert.ok(s.meta.unlockedCards.includes('gust-ward'));
+  assert.equal(s.v, SAVE_VERSION); assert.equal(s.starChips, 321); assert.equal(s.records.kael.mostKills, 40); assert.ok(s.meta.unlockedCards.includes('tome-might'), 'an old Spell comes back as the tome that took its place'); assert.ok(!s.meta.unlockedCards.includes('pack-drill'));
   assert.equal(s.settings.reduceMotion, true); assert.equal(s.settings.shake, 60); assert.equal(s.settings.difficulty, 'hard'); assert.equal(s.settings.fov, 100);
 });
 test('v1 values equal to the v1 defaults are dropped, not stored as overrides (shake excepted); shake is stored as camShake', () => {

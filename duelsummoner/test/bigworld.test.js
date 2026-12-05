@@ -147,9 +147,10 @@ import { defaultMeta, applyRun, simMeta, migrateLadder } from '../src/core/meta.
 import { loadSave, freshSave as freshSave4, SAVE_VERSION as SV } from '../src/core/save.js';
 import { QUESTS } from '../src/data/quests.js';
 import { STARTER } from '../src/data/starter.js';
+import { OLD_SPELL_TOME } from '../src/data/tomes.js';
 
-test('unlock ladder: a fresh save starts small (the 2 free duelists, 12 cards, 30 items (ITEM-03), 4 boons, 6 pickups, Easy, stage 1), and the first ten runs unlock something almost every time', () => {
-  const m = defaultMeta(); assert.deepEqual([m.duelists.length, m.unlockedCards.length, m.unlockedItems.length, m.unlockedBoons.length, m.unlockedPickups.length, m.stagesOpen], [2, 12, 30, 4, 6, 1]); assert.deepEqual(m.duelists, ['wend', 'senna']);       /* the two free duelists */ assert.equal(m.diffUnlock.ruins, undefined);
+test('unlock ladder: a fresh save starts small (the 2 free duelists, 16 cards (4 summons and the 12 first-run tomes), 30 items (ITEM-03), 4 boons, 6 pickups, Easy, stage 1), and the first ten runs unlock something almost every time', () => {
+  const m = defaultMeta(); assert.deepEqual([m.duelists.length, m.unlockedCards.length, m.unlockedItems.length, m.unlockedBoons.length, m.unlockedPickups.length, m.stagesOpen], [2, 16, 30, 4, 6, 1]); assert.deepEqual(m.duelists, ['wend', 'senna']);       /* the two free duelists */ assert.equal(m.diffUnlock.ruins, undefined);
   const sm = simMeta(m); assert.deepEqual([sm.boons.length, sm.pickups.length, sm.stagesOpen], [4, 6, 1]);
   const total = ITEMS_COUNT(); assert.equal(total, 230);
   // ten short runs: about 1.5 minutes, 80 kills, a few vases and chests, some pickups, a boon now and then, never a win
@@ -172,7 +173,7 @@ test('unlock ladder: clearing stage 1 opens stage 2 and the next difficulty; the
 test('unlock ladder: a save from before the ladder keeps everything it owned (cards, items, duelists, boons) and opens all stages; a fresh older save gets the small start', () => {
   const old = { v: 3, starChips: 40, runs: 9, records: {}, settings: {}, meta: { unlockedCards: ['ember-wyvern', 'kindling-rite', 'deep-marks'], unlockedItems: ['worn-duel-glove', 'hunters-mark', 'traders-seal'], duelists: ['kael', 'mira', 'vesh'], totals: { runs: 9, kills: 2000, chests: 30, vases: 90, bossKills: 2, stagesCleared: 3 }, questsDone: ['husks500'], maps: {}, deck: {}, oathCount: {} } };
   const host = { save: { load: () => old, write: () => true } }, s = loadSave(host);
-  assert.equal(s.v, SV); for (const c of old.meta.unlockedCards) assert.ok(s.meta.unlockedCards.includes(c), c); for (const c of old.meta.unlockedItems) assert.ok(s.meta.unlockedItems.includes(c), c);
+  assert.equal(s.v, SV); for (const c of old.meta.unlockedCards) assert.ok(s.meta.unlockedCards.includes(OLD_SPELL_TOME[c] || c), c);       /* an old Spell comes back as the tome that took its place (5 Dec) */ for (const c of old.meta.unlockedItems) assert.ok(s.meta.unlockedItems.includes(c), c);
   assert.ok(s.meta.duelists.includes('vesh') && s.meta.duelists.includes('mira') && !s.meta.duelists.includes('kael'));       /* Kael was only the default: he is won now (1 Dec) */ assert.equal(s.meta.stagesOpen, 3);
   for (const b of ['might', 'swiftness', 'vigor', 'haste', 'guard', 'plenty', 'renewal']) assert.ok(s.meta.unlockedBoons.includes(b), b);
   assert.equal(s.meta.unlockedItems.length, 3 + STARTER.items.length, 'an old save keeps its own items and, since the older items left the game on 5 Dec, holds the 30 starting items too'); assert.equal(s.meta.totals.runs, 9);
@@ -185,7 +186,7 @@ test('unlock ladder: the difficulty sets the acts whatever the old stage ladder 
   const one = new Game(4711, { mode: 'run', duelist: 'kael', offers: false, terrain: 'open', difficulty: 'easy', meta: simMeta(defaultMeta()) }); assert.equal(one.stages.length, 1);
   const m = defaultMeta(); m.stagesOpen = 3; const still = new Game(4711, { mode: 'run', duelist: 'kael', offers: false, terrain: 'open', difficulty: 'easy', meta: simMeta(m) }); assert.equal(still.stages.length, 1);
   const none = new Game(4711, { mode: 'run', duelist: 'kael', offers: false, terrain: 'open', difficulty: 'hard', meta: simMeta(defaultMeta()) }); assert.equal(none.stages.length, 3);
-  assert.ok(one.unlockedBoons.size === 4 && one.unlockedPickups.size === 6 && one.unlockedCards.size === 12);
+  assert.ok(one.unlockedBoons.size === 4 && one.unlockedPickups.size === 6 && one.unlockedCards.size === 16);
 });
 
 test('pickups: with the pool full of gems and coins a heart or a power-up still lands (it takes the oldest gem slot and banks its XP)', () => {

@@ -1,6 +1,6 @@
 // Deck Box (spend gold) and Card Library (what is unlocked, and the quest that opens the rest). Plain placeholder screens.
 import { DECK_BOX, QUESTS } from '../data/meta.js';
-import { MONSTERS, SPELLS, TRAPS, ONE_SHOTS } from '../data/cards.js';
+import { MONSTERS, SPELLS } from '../data/cards.js';
 import { ITEMS } from '../data/items.js';
 import { deckIcon } from '../ui/icons.js';
 import { rankOf, upgradeCost, buyUpgrade, questFor, refundOne, refundKey, refundAll, refundValue, effectText, systemState, systemNeeds, buySystem } from '../core/meta.js';
@@ -51,8 +51,6 @@ export function showLibrary(save, back) {
   const meta = save.meta, entries = [];
   for (const id of Object.keys(MONSTERS)) entries.push({ id, name: MONSTERS[id].name, kind: MONSTERS[id].type + ' monster', card: true });
   for (const id of Object.keys(SPELLS)) entries.push({ id, name: SPELLS[id].name, kind: 'Spell', card: true });
-  for (const id of Object.keys(TRAPS)) entries.push({ id, name: TRAPS[id].name, kind: 'Spell', card: true });
-  for (const id of Object.keys(ONE_SHOTS)) entries.push({ id, name: ONE_SHOTS[id].name, kind: 'Spell (acts once)', card: true });
   for (const id of Object.keys(ITEMS)) if (!ITEMS[id].cut) entries.push({ id, name: ITEMS[id].name, kind: 'Item, ' + ITEMS[id].rarity, card: false });
   const rows = entries.map(e => {
     const open = e.card ? meta.unlockedCards.includes(e.id) : meta.unlockedItems.includes(e.id), q = questFor(e.card ? 'card' : 'item', e.id);

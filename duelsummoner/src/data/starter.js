@@ -1,7 +1,8 @@
+import { FIRST_TOMES } from './tomes.js';
 // What a fresh save can already use (the big desert is a roguelite: you start with very little and unlock the rest by playing, src/data/quests2.js).
-//   cards: the level-up pool (4 creatures, 3 spells and a trap and more, 12 in all); items: the chest pool (30 items, ITEM-03); boons: what a shrine can offer (4); pickups: what a vase can drop (6 of the 10).
+//   cards: the level-up pool (4 creatures and the 12 first-run Spells, the tomes of the 5 Dec plan); items: the chest pool (30 items, ITEM-03); boons: what a shrine can offer (4); pickups: what a vase can drop (6 of the 12).
 export const STARTER = {
-  cards: ['ember-wyvern', 'cinder-hatchling', 'rune-apprentice', 'sigil-familiar', 'swift-draw', 'collectors-eye', 'heart-of-the-cards', 'runners-sash', 'gust-ward', 'pack-drill', 'elemental-litany', 'widening-rite'],
+  cards: ['ember-wyvern', 'cinder-hatchling', 'rune-apprentice', 'sigil-familiar', ...FIRST_TOMES],
   // ITEM-03: the 30 items the approved write-up opens from the start (design/items-v2.js, unlock kind start); the other approved and new items open on the ladder
   items: ['tamers-whistle', 'kindling-pouch', 'thorn-bracer', 'deep-purse', 'marking-chalk', 'grind-wax', 'flint-chip', 'static-sock', 'frost-pebble', 'chest-bell', 'vase-dust', 'rally-flag', 'heart-crumb', 'egg-warmer', 'spare-sleeve',
     'split-sigil', 'glass-leash', 'elite-bounty', 'heart-locket', 'split-deck', 'tithe-bowl', 'dune-kite', 'canyon-spur', 'ruin-chalk',

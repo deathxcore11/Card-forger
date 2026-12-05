@@ -36,6 +36,7 @@ import { KINDS } from '../data/enemies.js';
 import { courtArm, courtTick } from './court-fight.js';
 import { skyFor, skyArm, skyTick } from './sky.js';
 import { healP, hordeMul, x4Stage } from './items4.js';
+import { dreadK, tf, tfBest } from './tomes.js';
 
 const spot = { x: 0, y: 0, z: 0 };
 const clockText = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
@@ -189,6 +190,7 @@ function goodSpot(g, sp, wx, wz) {
 function gateCleared(g, sp) {
   const S = g.stageSpec, G = g.gate, p = g.p, last = g.stage >= g.stages.length - 1;
   G.state = 'done'; g.stagesCleared++; g.afterGate = 0; sealGateCleared(g, last); if (g.big) bossGold(g);       // the act's boss: its fountain on the tally
+  if (p.hp < 0.2 * p.maxHp) tfBest(g, 'tfLowWin', 1); if ((g.wagersTaken | 0) > (g.tfWagerSeen | 0)) { tf(g, 'tfWagers'); g.tfWagerSeen = g.wagersTaken | 0; }       // toward the Toll tome (a clear below 20% health) and Dread (a Wager taken and the stage cleared)
   { const n = {}; for (const m of g.field.monsters) { const fam = m && familyOf(m.id); if (fam) n[fam] = (n[fam] || 0) + 1; } for (const k of Object.keys(n)) if (n[k] >= 3) (g.clear3 || (g.clear3 = [])).push(k); }       // a stage cleared with three of one family on the field (an unlock rule)
   g.stageFacts.push({ stage: g.stage + 1, id: S.id, seconds: Math.round(g.sc), kills: g.kills - g.killsAtStage, gateOpenedAt: Math.round(g.gateOpenedAt), early: G.early, toll: G.toll, level: g.level });
   g.en.alive.fill(0);                                           // every enemy crumbles
@@ -365,7 +367,7 @@ function spawner(g, dt, fight, toll) {
   const hordeOn = g.openFlow && g.horde.on && g.horde.t > 0, hm = hordeOn ? 2.2 + 0.5 * g.horde.t / 60 : 1;
   const D = g.diff, te = Math.min(479, S.waves.offset + g.sc * S.waves.scale * D.ramp + (hordeOn ? 90 : 0)), p = g.p, cap = g.maxAlive;
   if (fight && !toll) {                                          // the horde keeps coming during the gate fight, thinned to 40 percent of the spawn rate at the moment the gate woke (the stage clock is frozen, so this is steady)
-    g.spawnAcc += 0.4 * spawnRate(te) * D.spawn * dt * (g.v2 ? hordeMul(g) : 1); let live0 = enemyCount(g.en); if (g.spawnAcc > 60) g.spawnAcc = 60;
+    g.spawnAcc += 0.4 * spawnRate(te) * D.spawn * dt * (g.v2 ? hordeMul(g) : 1) * dreadK(g); let live0 = enemyCount(g.en); if (g.spawnAcc > 60) g.spawnAcc = 60;
     while (g.spawnAcc >= 1) { g.spawnAcc -= 1; if (live0 < cap && spawnEnemy(g, pickKind(g, te))) live0++; }
     return;
   }
@@ -386,7 +388,7 @@ function spawner(g, dt, fight, toll) {
   }
   if (toll) { g.huntT -= dt; if (g.huntT <= 0) { g.huntT = RUNSPEC.tollHunterEvery; for (let k = 0; k < RUNSPEC.tollHunterCount; k++) if (enemyCount(g.en) < cap) spawnEnemy(g, 'hunter'); } }
   const KB = g.map && g.map.world && g.map.world.killBowl, inBowl = !!KB && (p.x - KB.x) * (p.x - KB.x) + (p.z - KB.z) * (p.z - KB.z) < KB.r * KB.r; g.inBowl = inBowl;       // the kill bowl: the horde comes three times as thick while you ride it
-  g.spawnAcc += (toll ? spawnRate(420) : spawnRate(te)) * D.spawn * dt * hm * (g.v2 ? hordeMul(g) : 1) * (inBowl ? 3 : 1) * directorMul(g, dt) * (g.big ? surgeMul(g) * stakesDensity(g) : 1) * (g.duelK || 1) * stayMul(g); const rateNow = spawnRate(te) * D.spawn * hm;       // inside a duel's ring the horde thins to a third (sim/duel.js)
+  g.spawnAcc += (toll ? spawnRate(420) : spawnRate(te)) * D.spawn * dt * hm * (g.v2 ? hordeMul(g) : 1) * dreadK(g) * (inBowl ? 3 : 1) * directorMul(g, dt) * (g.big ? surgeMul(g) * stakesDensity(g) : 1) * (g.duelK || 1) * stayMul(g); const rateNow = spawnRate(te) * D.spawn * hm;       // inside a duel's ring the horde thins to a third (sim/duel.js)
   let live = enemyCount(g.en);
   if (g.spawnAcc > 60) g.spawnAcc = 60;                                // never a runaway backlog
   while (g.spawnAcc >= 1) { g.spawnAcc -= 1; let kind = pickKind(g, te); const Z = zoneSpawn(g, kind); if (Z) { if (Z.none) continue; kind = Z.kind; }

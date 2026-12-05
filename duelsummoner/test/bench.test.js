@@ -12,7 +12,7 @@ const clean = (search, hash) => { const w = []; return { S: cleanSetup(parseSetu
 
 test('a setup goes through its DS1 code and comes back the same', () => {
   const S = { v: 1, rider: 'wend', board: 'wend-2', map: 'desert', at: 'desert-vendor-18', time: 'evening', diff: 'hard', hand: [{ name: 'ember-wyvern', level: 5 }, { fuse: ['cinder-hatchling', 'rune-apprentice'], level: 3 }],
-    items: ['lucky-coin'], boons: ['might'], spells: [{ id: 'swift-draw', level: 2 }], spawn: [{ kind: 'enemy', id: 'husk', n: 6 }], rules: { god: true, specialInf: true, clockFreeze: true, slow: 0.5 }, seed: 77 };
+    items: ['lucky-coin'], boons: ['might'], spells: [{ id: 'tome-tempo', level: 2 }], spawn: [{ kind: 'enemy', id: 'husk', n: 6 }], rules: { god: true, specialInf: true, clockFreeze: true, slow: 0.5 }, seed: 77 };
   const code = encodeSetup(S); assert.match(code, /^DS1\.[A-Za-z0-9_-]+$/);
   assert.deepEqual(decodeSetup(code), S); assert.deepEqual(decodeSetup(code.slice(4)), S); assert.deepEqual(decodeSetup(JSON.stringify(S)), S);
   assert.equal(decodeSetup('DS1.not json at all'), null); assert.equal(decodeSetup(''), null);
@@ -38,10 +38,10 @@ test('a hand: plain summons, and a Fusion whose plus came as a plus, a space or 
 });
 
 test('unknown ids are skipped and said; levels are held inside the caps; a hand holds four', () => {
-  const { S, w } = clean('?go=1&at=nowhere-9&rider=nobody&hand=ember-wyvern@99,not-a-summon@3,cinder-hatchling@0,rune-apprentice@-4,sigil-familiar@2,ember-wyvern@1&items=lucky-coin,no-item&boons=might,no-boon&spells=swift-draw@9,no-spell&spawn=enemy:husk*6,enemy:nope*2,boss:warden,boss:nope,arena:desert-2,mega:desert,enemy:husk*100000&time=noon&diff=brutal&slow=0.01&profile=odd');
+  const { S, w } = clean('?go=1&at=nowhere-9&rider=nobody&hand=ember-wyvern@99,not-a-summon@3,cinder-hatchling@0,rune-apprentice@-4,sigil-familiar@2,ember-wyvern@1&items=lucky-coin,no-item&boons=might,no-boon&spells=tome-tempo@120,no-spell&spawn=enemy:husk*6,enemy:nope*2,boss:warden,boss:nope,arena:desert-2,mega:desert,enemy:husk*100000&time=noon&diff=brutal&slow=0.01&profile=odd');
   assert.equal(S.at, undefined); assert.equal(S.rider, undefined); assert.equal(S.time, undefined); assert.equal(S.diff, undefined); assert.equal(S.profile, 'test'); assert.equal(S.go, true);
   assert.deepEqual(S.hand, [{ name: 'ember-wyvern', level: LEVELS.monsterMax }, { name: 'cinder-hatchling', level: 1 }, { name: 'rune-apprentice', level: 1 }, { name: 'sigil-familiar', level: 2 }]);
-  assert.deepEqual(S.items, ['lucky-coin']); assert.deepEqual(S.boons, ['might']); assert.deepEqual(S.spells, [{ id: 'swift-draw', level: LEVELS.spellMax }]);
+  assert.deepEqual(S.items, ['lucky-coin']); assert.deepEqual(S.boons, ['might']); assert.deepEqual(S.spells, [{ id: 'tome-tempo', level: LEVELS.spellMax }]);
   assert.deepEqual(S.spawn, [{ kind: 'enemy', id: 'husk', n: 6 }, { kind: 'boss', id: 'warden', n: 1 }, { kind: 'enemy', id: 'husk', n: 200 }]); assert.equal(S.rules.slow, 0.25);
   for (const k of ['nowhere-9', 'nobody', 'not-a-summon', 'no-item', 'no-boon', 'no-spell', 'nope', 'arena:desert-2', 'mega:desert', 'noon', 'brutal', 'odd', 'holds 4']) assert.ok(w.some(t => t.includes(k)), 'a warning names ' + k);
   assert.deepEqual(parseSpawn('enemy:husk*6, boss:idols'), [{ kind: 'enemy', id: 'husk', n: 6 }, { kind: 'boss', id: 'idols', n: 1 }]);

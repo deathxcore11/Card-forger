@@ -11,6 +11,7 @@ import { THEMES } from '../data/themes.js';
 import { damageEnemy } from './combat.js';
 import { buildFor, applyStatus, each, lvlOf } from './fusion.js';
 import { healP, wardResistAdd, emberWardMul, x4Mend } from './items4.js';
+import { bulwarkK, mendK, grudgeK, tf } from './tomes.js';
 
 const bit = el => (ELEMENTS[el] ? ELEMENTS[el].bit : 0);
 export const rolesOf = id => { const D = MONSTERS[id] || FUSIONS[id]; return (D && D.roles) || [(D && D.role) || 'Strike']; };
@@ -23,7 +24,8 @@ export function roleElements(g, role) { const els = []; for (const m of bearers(
 // Ward: 30% less damage from an enemy hit of an element a Ward creature carries (one cut an element, never stacking across two Wards), and that element's status does not stick
 // an enemy's hit carries its map's element (the Open Desert: earth), only so a Ward's resistance applies; it puts no status on the duelist
 export const mapElement = g => { const T = THEMES[(g.opts && g.opts.theme) || 'desert']; return (T && T.element) || null; };
-export const wardResist = (g, el) => (el && roleElements(g, 'Ward').includes(el) ? F.role.ward + (g.v2 ? wardResistAdd(g) : 0) : 0);       // Ember Ward: 25% more
+export const wardResist = (g, el) => (el && roleElements(g, 'Ward').includes(el) ? Math.min(WARD_TOP, (F.role.ward + (g.v2 ? wardResistAdd(g) : 0)) * bulwarkK(g)) : 0);       // Ember Ward: 25% more; the Bulwark tome: the shield holds more
+const WARD_TOP = 0.8;       // a Ward never cuts more than 80% of a hit
 export const statusSticks = (g, el) => !(el && roleElements(g, 'Ward').includes(el));
 
 // one role moment: for every creature that carries the role, a hit of each element it carries on the enemies within r of (x, z). Returns how many enemies were hit.
@@ -31,9 +33,9 @@ export function roleMoment(g, role, x, z, o) {
   const bs = bearers(g, role); if (!bs.length) return 0; const R = F.role, r = (o && o.r) || R.r, mul = (o && o.mul) || 1, RSt = RS(g), e = g.en;
   const targets = []; each(g, x, z, r, -1, j => { if (role === 'Answer' && RSt.t[j] > g.t) return; targets.push(j); });       // one answer per enemy per second
   const used = []; if (!targets.length && role !== 'Mend') return 0;
-  const s0 = g.nameSrc('role-' + role.toLowerCase());
-  for (const m of bs) { const B = buildFor(g, m.id), lvl = lvlOf(m), n = B.chain[0].q.dmg * B.mult * lvl * R.dmg * mul;
-    for (const el of B.els) { if (!used.includes(el)) used.push(el); for (const j of targets) { if (!e.alive[j]) continue; damageEnemy(g, j, n, { elem: bit(el), noChain: true }); if (e.alive[j]) applyStatus(g, j, el, B, lvl); } } }
+  const s0 = g.nameSrc('role-' + role.toLowerCase()), tk = role === 'Answer' ? grudgeK(g) : role === 'Ward' ? bulwarkK(g) : 1;       // Grudge: Answer creatures hit back harder; Bulwark: a Ward burns back harder
+  for (const m of bs) { const B = buildFor(g, m.id), lvl = lvlOf(m), n = B.chain[0].q.dmg * B.mult * lvl * R.dmg * mul * tk;
+    for (const el of B.els) { if (!used.includes(el)) used.push(el); for (const j of targets) { if (!e.alive[j]) continue; damageEnemy(g, j, n, { elem: bit(el), noChain: true }); if (e.alive[j]) applyStatus(g, j, el, B, lvl); else if (role === 'Answer') tf(g, 'tfAnswerKills'); } } }
   g.curSrc = s0;
   if (role === 'Answer') for (const j of targets) RSt.t[j] = g.t + R.answerEvery;
   g.emit('rolemoment', x, z, targets.length, { role, els: used });
@@ -48,7 +50,7 @@ function healRoom(g, want) { const S = RS(g), cap = F.role.healCap * g.p.maxHp; 
 // the Mend pulse, every mendEvery seconds while a Mend creature is on the field
 export function roleTick(g, dt) {
   if (!g.field || !g.p || g.over) return; const S = RS(g); if (!bearers(g, 'Mend').length) { S.mend = 0; return; }
-  S.mend += dt; if (S.mend < F.role.mendEvery) return; S.mend = 0;
-  const h = healRoom(g, F.role.mendHeal * g.p.maxHp); if (h > 0 && g.p.hp < g.p.maxHp) { healP(g, h, roleElements(g, 'Mend').includes('light')); g.emit('rolemend', g.p.x, g.p.z, h); }
+  const mk = mendK(g); S.mend += dt; if (S.mend < F.role.mendEvery / mk) return; S.mend = 0;       // the Mend tome: pulses come sooner and heal more
+  const h = healRoom(g, F.role.mendHeal * g.p.maxHp * mk); if (h > 0 && g.p.hp < g.p.maxHp) { const got = healP(g, h, roleElements(g, 'Mend').includes('light')); if (got > 0) tf(g, 'tfMendHeal', got); g.emit('rolemend', g.p.x, g.p.z, h); }
   roleMoment(g, 'Mend', g.p.x, g.p.z, { r: F.role.mendR, mul: F.role.mendDmg }); if (g.v2) x4Mend(g);       // Field Dressing
 }

@@ -120,10 +120,10 @@ const ZN = ['I', 'II', 'III', 'IV'], ZX = i => 3.4 + i * 13.6;
 const zones = S => [0, 1, 2, 3].map(i => (i < monsterZones(S) && S.hand && S.hand[i]) || null);
 const openZone = S => zones(S).findIndex((h, i) => !h && i < monsterZones(S));
 const spells = S => [0, 1, 2, 3].map(i => (i < spellZones(S) && S.spells && S.spells[i]) || null);
-/* the Spells of CARD-09 that have a picture today: the one stat, the size of a common step, and its unit. Proposed numbers, from Bible chapter 7.
+/* the Spells: the one stat, the size of a common step, and its unit.
    The roll on a level card multiplies that step (CARD-08). A new save has three Spell Zones and the fourth is unlocked */
-const SPELL = { 'cd-pack-drill': ['Damage', 8, '%'], 'cd-swift-draw': ['Attack speed', 6, '%'], 'cd-widening-rite': ['Size', 8, '%'], 'cd-gust-ward': ['Knockback', 15, '%'], 'cd-heart-of-the-cards': ['Life Points', 20, ''], 'cd-second-wind': ['Regen', 30, ' a minute'], 'cd-elemental-litany': ['Kinship', 6, '%'], 'cd-deep-marks': ['Statuses', 8, '%', 1], 'cd-toll-of-ash': ['Bargain damage', 10, '%', 1] };   /* the last two open by feats */
-const RMULT = { c: 1, u: 1.2, r: 1.4, e: 1.6, m: 2 };
+const SPELL = { 'cd-tome-might': ['Damage', 7, '%', 0], 'cd-tome-tempo': ['Attack speed', 5, '%', 0], 'cd-tome-reach': ['Range', 6, '%', 0], 'cd-tome-width': ['Size', 8, '%', 0], 'cd-tome-growth': ['Damage per level', 4, '%', 0], 'cd-tome-edge': ['Crit chance', 3, '%', 0], 'cd-tome-ruin': ['Crit damage', 12, '%', 0], 'cd-tome-linger': ['Status time', 8, '%', 0], 'cd-tome-brand': ['Mark damage', 6, '%', 0], 'cd-tome-heart': ['Life Points', 12, '', 0], 'cd-tome-pull': ['Pickup range', 15, '%', 0], 'cd-tome-luck': ['Luck', 3, '%', 0], 'cd-tome-affinity': ['Kinship', 5, '%', 1], 'cd-tome-chain': ['Chain jumps', 0.33, ' jumps', 1], 'cd-tome-spread': ['Status spread', 8, '%', 1], 'cd-tome-echo': ['Echo layers', 3, '%', 1], 'cd-tome-bulwark': ['Ward', 8, '%', 1], 'cd-tome-mend': ['Mend', 6, '%', 1], 'cd-tome-grudge': ['Answer', 8, '%', 1], 'cd-tome-hold': ['Root time', 6, '%', 1], 'cd-tome-overture': ['Show-stopper charge', 5, '%', 1], 'cd-tome-flow': ['Flow hold', 0.3, ' s', 1], 'cd-tome-balance': ['Balance', 5, '%', 1], 'cd-tome-steady': ['Combo kept', 4, '%', 1], 'cd-tome-toll': ['Toll damage', 10, '%', 1], 'cd-tome-gamble': ['Damage', 7, '%', 1], 'cd-tome-dread': ['Enemies, XP, gold', 5, '%', 1] };   /* the 27 tomes of the 5 Dec plan (the game fills this from src/data/tomes.js); the fourth number 1 is a tome opened by its feat */
+const RMULT = { c: 1, u: 1.33, r: 1.67, e: 2.33, m: 3.33 };       /* the tome step by rarity (src/data/tomes.js TOME_MUL) */
 const spellPool = S => D().spells.filter(c => SPELL[c.id] && (!S || all(S) || !SPELL[c.id][3]));
 const spellStat = id => (SPELL[id] || ['Power', 5, '%'])[0], spellStep = (id, r) => Math.round((SPELL[id] || ['', 5])[1] * (RMULT[r] || 1) * 10) / 10;
 const spellAmt = (id, v) => '+' + (Math.round(v * 10) / 10) + (SPELL[id] || ['', 0, '%'])[2];
@@ -152,7 +152,7 @@ function spellHTML(S, ui, i, o) { o = o || {}; const t = spells(S)[i];
 /* one line for a Spell in a list: its name, its one stat, its total so far and its level */
 function spellRow(S, ui, i) { const t = spells(S)[i], z = `<span class="num gold" style="width:2.6q;font-size:1.7q;flex:none">${ZN[i]}</span>`; if (!t) return `<div class="brow mut">${z}<span>${i >= spellZones(S) ? 'Locked · the Deck Box opens it' : 'Open zone'}</span></div>`; const c = spellOf(t.id);
   return `<div class="brow">${z}${ui.img(c.id, '')}<span class="bn"><span>${esc(c.n)}</span><small>${esc(spellStat(t.id))} ${spellAmt(t.id, spellTot(t))} for every summon</small></span><span class="num gold">L${t.lv}</span></div>`; }
-DSUI.zones = zones; DSUI.spells = spells; DSUI.spellPool = spellPool; DSUI.fusePair = fusePair; DSUI.fusionFor = fusionFor;
+DSUI.zones = zones; DSUI.spells = spells; DSUI.SPELL = SPELL; DSUI.spellPool = spellPool; DSUI.fusePair = fusePair; DSUI.fusionFor = fusionFor;
 const skyNow = S => 'map:' + S.map + ':' + (S.act || 0);
 const skyMenu = S => 'map:' + S.map + ':' + (S.diff || 0);
 
@@ -958,7 +958,7 @@ const MOMENTS = [
   { id: 'fusion', n: 'A Fusion is ready', rule: 'FUS-03', req: 'fusion', run(ui) { needPair(ui); life.ready(ui); } },
   { id: 'fuse', n: 'Two summons fuse', rule: 'FUS-01', req: 'fusion', run(ui) { const p = needPair(ui); if (p) life.fuse(ui, p[0], p[1]); } },
   { id: 'spell', n: 'A Spell is set', rule: 'CARD-08', run(ui) { const S = ui.state; S.spells = spells(S); if (!S.spells.some((t, k) => !t && k < spellZones(S))) S.spells[spellZones(S) - 1] = null; const pool = spellPool(S).filter(c => !S.spells.some(t => t && t.id === c.id)); life.spell(ui, pool[Math.floor(Math.random() * pool.length)].id, { r: LAD_ROLL[Math.floor(Math.random() * 5)] }); } },
-  { id: 'spellup', n: 'A Spell levels', rule: 'CARD-08', run(ui) { const S = ui.state, h = spells(S).filter(Boolean); life.spell(ui, h.length ? h[Math.floor(Math.random() * h.length)].id : 'cd-pack-drill', { r: LAD_ROLL[Math.floor(Math.random() * 5)] }); } },
+  { id: 'spellup', n: 'A Spell levels', rule: 'CARD-08', run(ui) { const S = ui.state, h = spells(S).filter(Boolean); life.spell(ui, h.length ? h[Math.floor(Math.random() * h.length)].id : 'cd-tome-might', { r: LAD_ROLL[Math.floor(Math.random() * 5)] }); } },
   { id: 'reactor', n: 'A Reactor drops', rule: 'FUS-04', req: 'fusion', run: ui => ui.toast({ color: '#b26bff', art: 'it-chimera-key', cap: 'Fusion Reactor', title: 'Ride through it', text: 'Every ready Fusion, and the only three-way.', burst: 26, big: true }) },
   { id: 'level', n: 'Level up', rule: 'CARD-01', run: ui => DSUI.levelUp(ui) },
   { id: 'drop-c', n: 'Item drop · Common', rule: 'ITEM-04', run: ui => dropItem(ui, 'c') },
@@ -1001,8 +1001,8 @@ DSUI.define('moments', { name: 'Every pop in a run', group: 'The run', kind: 'wo
 DSUI.optDefaults = () => ({ camSpeed: 50, invert: 0, follow: 1, vibe: 1, icons: 0, assist: 1, tHand: 0, tSize: 1, tStick: 0, vMaster: 70, vMusic: 70, vFx: 70, vMenu: 70, gfx: 2, fps: 2, fov: 50, shake: 2, dmg: 1, marker: 1, reduce: 0 });
 /* a run in the middle, for the kit: 'all' is deep into one, 'new' is a first run a few minutes in */
 DSUI.demoRun = save => (save === 'all'
-  ? { hand: [{ n: 'Dust Lark', lv: 8, r: 'r', main: true }, { n: 'Ember Wyvern', lv: 10, r: 'e' }, { n: 'Cinder Hatchling', lv: 9, r: 'u' }, null], spells: [{ id: 'cd-pack-drill', lv: 7, tot: 67.2 }, { id: 'cd-swift-draw', lv: 3, tot: 20.4 }, { id: 'cd-widening-rite', lv: 12, tot: 108.8 }, null], items: ['it-tailwind-feather', 'it-overgrowth-seed', 'it-storm-jar', 'it-seventh-bell'] }
-  : { hand: [{ n: 'Dust Lark', lv: 4, r: 'c', main: true }, null, null, null], spells: [{ id: 'cd-swift-draw', lv: 2, tot: 13.2 }, null, null, null], items: ['it-tailwind-feather'] });
+  ? { hand: [{ n: 'Dust Lark', lv: 8, r: 'r', main: true }, { n: 'Ember Wyvern', lv: 10, r: 'e' }, { n: 'Cinder Hatchling', lv: 9, r: 'u' }, null], spells: [{ id: 'cd-tome-might', lv: 7, tot: 63 }, { id: 'cd-tome-tempo', lv: 3, tot: 19.9 }, { id: 'cd-tome-width', lv: 12, tot: 116 }, null], items: ['it-tailwind-feather', 'it-overgrowth-seed', 'it-storm-jar', 'it-seventh-bell'] }
+  : { hand: [{ n: 'Dust Lark', lv: 4, r: 'c', main: true }, null, null, null], spells: [{ id: 'cd-tome-tempo', lv: 2, tot: 10 }, null, null, null], items: ['it-tailwind-feather'] });
 /* what a save holds between runs, for the kit's two saves. 'new' is a save after its first run: 61 gold, no door, no tool, one board earned and waiting.
    'all' has every door and tool. The game sets the same keys: gold, doors, tools, ranks, earned, bought */
 DSUI.saveState = save => { const a = save === 'all', o = { gold: a ? 2400 : 61, unl: a ? allUnl() : {}, fusLog: a ? D().fusions.filter(f => f.id).slice(0, 6).map((f, i) => ({ id: f.id, map: D().maps[i % 4].name, mode: ['Hard', 'Medium', 'Hard', 'Easy', 'Medium', 'Hard'][i], lived: (3 + i) + ':' + String(12 + i * 7).padStart(2, '0'), kills: 612 + i * 288, dmg: 14200 + i * 6350, line: (4200 + i * 1900).toLocaleString('en-US'), end: ['was there when the run was won', 'fell with the rider', 'was there when the run was won', 'fell with the rider', 'was there when the run was won', 'fell with the rider'][i] })) : [], ranks: a ? { 0: 2, 2: 3, 4: 1 } : {}, earned: a ? [] : [{ d: 'wend', k: 2 }], bought: {}, fresh: {}, _shown: {}, runGold: a ? 673 : 38, mTab: 0, dkTab: 0, dkSel: 0 };

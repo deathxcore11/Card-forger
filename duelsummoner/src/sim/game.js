@@ -2,6 +2,7 @@
 import { runGold } from './econ.js';
 import { v2Event, v2SkipLevel } from './items3.js';
 import { x4Spikes } from './items4.js';
+import { tf } from './tomes.js';
 import { ITEMS3 } from '../data/items3.js';
 import { CFG } from '../data/config.js';
 import { sealInit, sealHit } from './seals.js';
@@ -317,7 +318,7 @@ export class Game {
     if (!SELF && this.p.dashT > 0) { this.emit('dodge', n, bigF, 0, src || null); return false; }
     if (!SELF && this.p.iframeT > 0) { this.emit('dodge', n, bigF, 0, src || null); return false; }       // trick i-frames (an ollie pop, a Slam Drop landing, a Wallplant)
     if (this.god) { this.emit('hurt', n, bigF, SELF ? 1 : 0, src || null); return false; }
-    if (!SELF && this.wardHits > 0) { if (this.v2) x4Spikes(this, this.wardHits); this.wardHits--; this.event('banner', 'The Ward blocks the hit.' + (this.wardHits ? ' ' + this.wardHits + ' left.' : '')); this.emit('ward', n, bigF, 0, src || null); onPipBreak(this); return false; }
+    if (!SELF && this.wardHits > 0) { if (this.v2) x4Spikes(this, this.wardHits); this.wardHits--; tf(this, 'tfWardBlocks'); this.event('banner', 'The Ward blocks the hit.' + (this.wardHits ? ' ' + this.wardHits + ' left.' : '')); this.emit('ward', n, bigF, 0, src || null); onPipBreak(this); return false; }
     if (!SELF && this.mods.talisman && this.talismanCd <= 0) { this.talismanCd = Math.max(6, 20 / this.mods.talisman); this.event('banner', 'The Paper Talisman blocks the hit.'); this.emit('ward', n, bigF, 0, src || null); return false; }
     if (!SELF) n *= 1 - wardResist(this, elem || mapElement(this));
     if (!(flags & 5)) n *= 1 - guardMit(this.mods.armour * K.guardPerArmour);       // Guard points through the hyperbola: never a flat cut, never above the cap

@@ -20,7 +20,7 @@ export const SKILLS = {
 const lcg = seed => { let s = seed >>> 0; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; };
 
 // ---- the offer policy: one build value per card, the highest taken (with the skill's share of misreads) ----
-const SPELL_V = { 'swift-draw': 50, 'collectors-eye': 44, 'kindling-rite': 48, 'deep-marks': 42, 'runners-sash': 36, 'heart-of-the-cards': 40, 'elemental-litany': 46, 'widening-rite': 45, 'pack-drill': 47 };
+const SPELL_V = { 'tome-might': 50, 'tome-tempo': 49, 'tome-growth': 47, 'tome-ruin': 44, 'tome-edge': 44, 'tome-affinity': 46, 'tome-width': 45, 'tome-reach': 43, 'tome-linger': 42, 'tome-brand': 41, 'tome-chain': 44, 'tome-echo': 43, 'tome-gamble': 46, 'tome-toll': 40, 'tome-heart': 40, 'tome-pull': 36, 'tome-luck': 35, 'tome-dread': 30 };       // the tomes of the 5 Dec plan; a rarer step is worth more
 const MOD_V = { dmgMult: 14, drillCard: 10, drillMon: 12, drillTrap: 6, drillSpell: 8, crit: 8, critDmg: 8, maxLp: 0.25, armour: 9, regen: 10, move: 8, cardRate: 10, monsterRate: 12, reach: 8, xp: 6, luck: 3, pickup: 2, killHeal: 6, thorns: 0.4, heartMul: 4, dash: 3, dashCd: 4, airJumps: 2, jumpH: 1, bossDmg: 6, sight: 2 };
 const RAR_V = { common: 0, rare: 12, epic: 26, legendary: 45 };
 export function cardValue(g, c) {
@@ -39,9 +39,7 @@ export function cardValue(g, c) {
     const push = pairPush(g), m = f.monsters.find(x => x && x.id === c.id);
     return 62 + (push.includes(c.id) ? 26 : 0) + (m && m.level >= 10 ? -10 : 0) + (RAR_V[c.rarity] || 0) * 0.3;
   }
-  if (c.kind === 'spell') return (SPELL_V[c.id] || 34) + (c.isNew ? 0 : 4);
-  if (c.kind === 'trap') return 33;
-  if (c.kind === 'oneshot') return c.id === 'second-wind' ? (g.p.hp < g.p.maxHp * 0.4 ? 80 : 20) : 40;
+  if (c.kind === 'spell') return (SPELL_V[c.id] || 34) + (c.isNew ? 0 : 4) + ((c.mul || 1) - 1) * 12;
   return 30;
 }
 function pick(g, bot) {

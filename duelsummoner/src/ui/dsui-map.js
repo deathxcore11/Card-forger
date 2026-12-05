@@ -1,5 +1,6 @@
 // What the UI kit (src/ui/kit) and the game's save say to each other. Pure: no DOM, no kit. The kit keeps its own state (gold, unl, ranks, opt);
 // these functions fill it from the save and carry what the player bought or set back into the save.
+import { TOMES, kitTotal } from '../data/tomes.js';
 import { DECK_BOX } from '../data/meta.js';
 import { SYSTEMS, SYSTEM_BY_ID } from '../data/systems.js';
 import { hasSystem } from '../core/meta.js';
@@ -94,17 +95,16 @@ export function handFromField(monsters, dress) {
   (monsters || []).slice(0, 4).forEach((m, i) => { if (!m) return; const d = dress(m); out[i] = { n: d.name, lv: Math.max(1, Math.min(10, m.level | 0 || 1)), r: rarCode(m.rar), main: i === 0 && !d.fus, fus: !!d.fus, id: d.art || '', el: d.el || 'dark' }; });
   return out;
 }
-// the kit draws these Spells (its ids are 'cd-' plus the game's id) and counts each in its own unit; the step is what one level adds, in the game's numbers
-export const SPELL_KIT_STEP = { 'toll-of-ash': 10, 'deep-marks': 14, 'pack-drill': 21, 'elemental-litany': 17, 'widening-rite': 20, 'swift-draw': 28, 'heart-of-the-cards': 28 };
-export const spellKitId = id => (SPELL_KIT_STEP[id] ? 'cd-' + id : null);
-export const spellKitTotal = (id, level) => (SPELL_KIT_STEP[id] || 0) * Math.max(1, level | 0);
+// the kit draws the Spells (its ids are 'cd-' plus the game's id): the tomes of the 5 Dec plan, each counted in its own unit (src/data/tomes.js kitUnit)
+export const spellKitId = id => (TOMES[id] ? 'cd-' + id : null);
+export const spellKitTotal = (id, sum) => kitTotal(id, sum);
 // spells the kit has no picture or unit for stay out of its zones (the old text line names them); the rest keep their order
 export function spellsFromField(spells, dress) {
   const out = [null, null, null, null]; let n = 0;
   for (const s of spells || []) { if (!s || n > 3) continue; const d = dress(s); if (!d || !d.id) continue; out[n++] = { id: d.id, lv: Math.max(1, s.level | 0 || 1), tot: d.tot }; }
   return out;
 }
-export const dressSpellForKit = s => { const id = spellKitId(s.id); return id ? { id, tot: spellKitTotal(s.id, s.level) } : null; };
+export const dressSpellForKit = s => { const id = spellKitId(s.id); return id ? { id, tot: spellKitTotal(s.id, s.sum === undefined ? s.level : s.sum) } : null; };       // the sum of the steps held
 
 // ---- the run HUD: values for ui.set, and what changed in the zones since the last frame ----
 export function hudValues(g, text) {

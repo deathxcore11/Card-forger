@@ -25,7 +25,7 @@ const BY_JOB = {
 // rng: a function returning 0..1; luck: the duelist's luck as a fraction; job: the creature's job; minTier: a floor (a chest's promise);
 // ctx: the run's clock, stage and difficulty (src/data/rarity.js rarityCtx): an Epic copy takes an Epic's multiplier and a Mythic a Legendary's,
 // so a Mythic is near impossible in the first minutes and grows with the run. Without ctx the table is used as it stands (the bench, the tools).
-function rollSummonTier(rng, luck, minTier, ctx) {
+export function rollSummonTier(rng, luck, minTier, ctx) {
   const lo = Math.max(0, SUMMON_TIERS.indexOf(minTier || 'common')), tilt = 1 + LUCK_TILT * Math.min(RARITY.summonLuckCap, Math.max(0, luck || 0));
   const clock = ctx ? { minute: ctx.minute, stage: ctx.stage, difficulty: ctx.difficulty, luck: 0 } : null;       // luck is the tilt here, never counted twice
   let total = 0, up = 1; const w = SUMMON_TIERS.map((t, i) => { let v = i < lo ? 0 : SUMMON_RARITY[t].odds * up; if (clock && i >= 3) v *= tierMul(i === 3 ? 'epic' : 'legendary', clock); up *= tilt; total += v; return v; });       // plain multiplies, so every machine agrees
@@ -64,7 +64,9 @@ export function mergeMods(a, b, keepAll) {       // keepAll: Chimera Heart keeps
 export const mergeSlot4 = (a, b) => (a && b ? (b.v > a.v ? b : a) : a || b || null);
 export const modOf = (m, k) => ((m && m.rm && m.rm[k]) || 0) + ((m && m.slot4 && m.slot4.k === k) ? m.slot4.v : 0);
 // damage multiplier of a summon's own roll at its level
-export const powerOf = m => (1 + modOf(m, 'power')) * (1 + modOf(m, 'growth') * (((m && m.level) || 1) - 1) / 9) * ((m && m.colossus) || 1);       // colossus: Colossus Collar's Giant (its damage share)
+// the Growth tome (src/data/tomes.js): its share once for every GROWTH_EVERY levels past the first, smoothly (level 4 once, 7 twice, 10 three times); field.js recompute sets m.tGrowth
+export const GROWTH_EVERY = 3;
+export const powerOf = m => (1 + modOf(m, 'power')) * (1 + modOf(m, 'growth') * (((m && m.level) || 1) - 1) / 9) * ((m && m.colossus) || 1) * (1 + ((m && m.tGrowth) || 0) * (((m && (m.lvShare || m.level)) || 1) - 1) / GROWTH_EVERY);       // colossus: Colossus Collar's Giant (its damage share)
 // "+12% Attack" lines for a card, in card order; the 4th slot (gold) comes last with gold: true. m is the roll's mods; slot4 is { k, v }
 export function modLines(mods, slot4) {
   const L = Object.keys(mods || {}).map(k => ({ k, v: mods[k], text: (mods[k] > 0 ? '+' : '\u2212') + Math.abs(Math.round(mods[k] * 100)) + '% ' + SUMMON_STATS[k] }));

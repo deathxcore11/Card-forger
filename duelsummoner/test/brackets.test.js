@@ -32,8 +32,9 @@ test('brackets: the breakdown says which bracket the damage came from', () => {
   assert.ok(BD[2] > BD[1], 'the bigger bracket takes the bigger share');
 });
 
-test('brackets: the new spells feed them through the stat sheet (Pack Drill, Elemental Litany)', () => {
-  const g = new Game(3, { mode: 'run', duelist: 'kael' }); g.god = true; g.field.spells[0] = { id: 'pack-drill', level: 2, cd: 0 }; g.field.spells[1] = { id: 'elemental-litany', level: 1, cd: 0 }; recompute(g);
-  assert.ok(Math.abs(g.mods.drill[0] - 0.42) < 1e-9, 'drill ' + g.mods.drill[0]);
-  const fire = g.field.monsters.filter(m => m && /ember|cinder/.test(m.id)).length; assert.ok(g.mods.aff[0] >= 0.17 * fire - 1e-9, 'fire affinity ' + g.mods.aff[0] + ' for ' + fire + ' fire monsters');
+test('brackets: the tomes feed them through the stat sheet (Might, Affinity)', () => {
+  const g = new Game(3, { mode: 'run', duelist: 'kael' }); g.god = true; recompute(g); const base = g.mods.dmgMult;
+  g.field.spells[0] = { id: 'tome-might', level: 2, sum: 2, cd: 0 }; g.field.spells[1] = { id: 'tome-affinity', level: 1, sum: 1, cd: 0 }; recompute(g);
+  assert.ok(Math.abs(g.mods.dmgMult - base - 0.14) < 1e-9, 'Might two common steps: +14% damage, got ' + (g.mods.dmgMult - base));
+  const fire = g.field.monsters.filter(m => m && /ember|cinder/.test(m.id)).length; assert.ok(g.mods.aff[0] >= 0.05 * fire - 1e-9, 'fire affinity ' + g.mods.aff[0] + ' for ' + fire + ' fire monsters');;
 });

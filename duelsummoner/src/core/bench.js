@@ -16,7 +16,8 @@
 // Nothing here changes a feel number: slow= scales the real time handed to the fixed step, god= is the sim's own flag.
 import { DEV, PLAYER_BUILD, devParam, exposeDev } from './devgate.js';
 import { freshSave, overridesOf } from './save.js';
-import { MONSTERS, FUSIONS, SPELLS, TRAPS, DUELISTS, LEVELS } from '../data/cards.js';
+import { MONSTERS, FUSIONS, SPELLS, DUELISTS, LEVELS } from '../data/cards.js';
+import { OLD_SPELL_TOME } from '../data/tomes.js';
 import { ITEMS, BLESSINGS } from '../data/items.js';
 import { KINDS } from '../data/enemies.js';
 import { BOARDS } from '../data/boards.js';
@@ -104,9 +105,9 @@ const byName = table => { const m = {}; for (const id of Object.keys(table)) { m
 export function dataTables() {
   const bosses = []; for (const s of STAGES_BIG) for (const e of s.timeline) if (!bosses.includes(e.id)) bosses.push(e.id);
   return { places: (PLANS.desert ? PLANS.desert.places.map(p => p[0]) : []), testPlaces: Object.keys(TEST_PLANS), maps: Object.keys(PLANS), riders: Object.keys(DUELISTS), boards: Object.keys(BOARDS),
-    summons: Object.keys(MONSTERS), fusions: Object.keys(FUSIONS), items: Object.keys(ITEMS), boons: Object.keys(BLESSINGS), spells: [...Object.keys(SPELLS), ...Object.keys(TRAPS)], enemies: Object.keys(KINDS), bosses, arena: [], mega: [],
+    summons: Object.keys(MONSTERS), fusions: Object.keys(FUSIONS), items: Object.keys(ITEMS), boons: Object.keys(BLESSINGS), spells: Object.keys(SPELLS), enemies: Object.keys(KINDS), bosses, arena: [], mega: [],
     times: TIMES.slice(), diffs: DIFFICULTIES.slice(), levelMax: LEVELS.monsterMax, fusedMax: LEVELS.fusedMax, spellMax: LEVELS.spellMax,
-    summonOf: byName(MONSTERS), fusionOf: byName(FUSIONS), itemOf: byName(ITEMS), boonOf: byName(BLESSINGS), spellOf: byName(Object.assign({}, SPELLS, TRAPS)) };
+    summonOf: byName(MONSTERS), fusionOf: byName(FUSIONS), itemOf: byName(ITEMS), boonOf: byName(BLESSINGS), spellOf: Object.assign(byName(SPELLS), Object.fromEntries(Object.keys(OLD_SPELL_TOME).map(k => [norm(k), OLD_SPELL_TOME[k]]))) };       // an old Spell's id still names the tome that took its place
 }
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -145,7 +146,7 @@ export function cleanSetup(raw, T, warn) {
 export function unlockAllMeta(meta) {
   const all = (key, ids) => { const L = meta[key] || (meta[key] = []); for (const id of ids) if (!L.includes(id)) L.push(id); };
   all('systems', SYSTEMS.map(s => s.id)); meta.shelf = 99; meta.stagesOpen = 3;
-  all('unlockedCards', [...Object.keys(MONSTERS).filter(id => !MONSTERS[id].roster), ...Object.keys(SPELLS), ...Object.keys(TRAPS)]); all('unlockedItems', Object.keys(ITEMS)); all('unlockedBoons', Object.keys(BLESSINGS));
+  all('unlockedCards', [...Object.keys(MONSTERS).filter(id => !MONSTERS[id].roster), ...Object.keys(SPELLS)]); all('unlockedItems', Object.keys(ITEMS)); all('unlockedBoons', Object.keys(BLESSINGS));
   all('unlockedPickups', Object.keys(POWERUPS).map(Number)); all('duelists', Object.keys(DUELISTS)); all('boards', Object.keys(BOARDS)); all('oathsOpen', OATHS.map(o => o.id));
   all('summons', Object.keys(SUMMON_UNLOCKS).filter(id => MONSTERS[id]));
   const du = meta.diffUnlock || (meta.diffUnlock = {}); for (const m of MAPS) { const L = du[m.id] || (du[m.id] = []); for (const d of ['medium', 'hard']) if (!L.includes(d)) L.push(d); }
@@ -219,7 +220,7 @@ export function bootBench(env) {
   const setHand = list => { const L = typeof list === 'string' ? parseHand(list) : (list || []); const f = g.field; for (let i = 0; i < f.monsters.length; i++) f.monsters[i] = null; g.benchHeld = []; g.benchOrder = null; let n = 0; for (const h of L.slice(0, HAND_MAX)) { if (!h) continue; if (h.fuse ? fuse(h.fuse[0], h.fuse[1], h.level) : giveSummon(h.name || h.id, h.level)) n++; } X.recompute(g); return n; };
   const giveItem = id => { const k = T.itemOf[norm(id)]; if (!k) { warn('bench: unknown item "' + id + '", skipped'); return false; } return X.addItem(g, k); };
   const giveBoon = id => { const k = T.boonOf[norm(id)]; if (!k) { warn('bench: unknown boon "' + id + '", skipped'); return false; } X.addBlessing(g, k); return true; };
-  const giveSpell = (id, level) => { const k = T.spellOf[norm(id)]; if (!k) { warn('bench: unknown spell "' + id + '", skipped'); return false; } const f = g.field, lv = clamp(level | 0 || 1, 1, LEVELS.spellMax), have = f.spells.find(s => s && s.id === k); if (have) have.level = lv; else { let i = f.spells.findIndex(s => !s); if (i < 0 && f.spells.length < 4) { i = f.spells.length; f.spells.length = i + 1; f.bonusS.length = i + 1; f.bonusS[i] = 0; } if (i < 0) { warn('bench: no free Spell Zone for ' + k); return false; } f.spells[i] = { id: k, level: lv, cd: 0, rootFx: 0 }; if (TRAPS[k]) { g.trapEver = true; g.trapsSet++; } } X.recompute(g); return true; };
+  const giveSpell = (id, level) => { const k = T.spellOf[norm(id)]; if (!k) { warn('bench: unknown spell "' + id + '", skipped'); return false; } const f = g.field, lv = clamp(level | 0 || 1, 1, LEVELS.spellMax), have = f.spells.find(s => s && s.id === k); if (have) { have.level = lv; have.sum = lv; } else { let i = f.spells.findIndex(s => !s); if (i < 0 && f.spells.length < 4) { i = f.spells.length; f.spells.length = i + 1; f.bonusS.length = i + 1; f.bonusS[i] = 0; } if (i < 0) { warn('bench: no free Spell Zone for ' + k); return false; } f.spells[i] = { id: k, level: lv, sum: lv, cd: 0, rootFx: 0 }; } X.recompute(g); return true; };
 
   // ---- the place ----
   const placeOf = id => { const PK = g.map && g.map.world && g.map.world.parks, P = PK && PK.byId && PK.byId[id]; return P || null; };

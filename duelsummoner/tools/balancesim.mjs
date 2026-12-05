@@ -13,7 +13,7 @@ import { simMeta, defaultMeta } from '../src/core/meta.js';
 import { SYSTEMS } from '../src/data/systems.js';
 import { ITEMS, BLESSINGS } from '../src/data/items.js';
 import { ITEMS3 } from '../src/data/items3.js';
-import { MONSTERS, FUSIONS, SPELLS, TRAPS } from '../src/data/cards.js';
+import { MONSTERS, FUSIONS, SPELLS } from '../src/data/cards.js';
 import { runGold } from '../src/sim/econ.js';
 import { rankOf, fusionKind } from '../src/sim/field.js';
 
@@ -25,8 +25,8 @@ export function metaFor(kind) {
     m.systems = SYSTEMS.map(s => s.id); m.stagesOpen = 3;
     for (const id of Object.keys(ITEMS)) if (!m.unlockedItems.includes(id)) m.unlockedItems.push(id);
     for (const id of Object.keys(BLESSINGS)) if (!m.unlockedBoons.includes(id)) m.unlockedBoons.push(id);
-    for (const id of [...Object.keys(SPELLS), ...Object.keys(TRAPS)]) if (!m.unlockedCards.includes(id)) m.unlockedCards.push(id);
-    for (let k = 2; k <= 11; k++) if (!m.unlockedPickups.includes(k)) m.unlockedPickups.push(k);
+    for (const id of Object.keys(SPELLS)) if (!m.unlockedCards.includes(id)) m.unlockedCards.push(id);
+    for (let k = 2; k <= 13; k++) if (!m.unlockedPickups.includes(k)) m.unlockedPickups.push(k);
   } else if (kind !== 'fresh') throw new Error('unknown meta ' + kind);
   return simMeta(m);
 }
@@ -43,7 +43,7 @@ export function sourceClass(name) {
   if (MONSTERS[name]) return 'summons';
   if (RIDER.has(name)) return 'rider';
   if (ITEMS[name] || ITEMS3[name] || name === 'graveyard-bell' || name === 'thornbound-locket') return 'items';
-  if (SPELLS[name] || TRAPS[name]) return 'spells';
+  if (SPELLS[name]) return 'spells';
   if (name === 'burn' || name === 'venom') return 'burn';
   if (ELEMENT.has(name)) return 'elements';
   if (WORLD.has(name)) return 'world';

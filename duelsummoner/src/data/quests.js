@@ -27,7 +27,7 @@ const core = [
   q('chests10', 'Items', 'Collector', 'Open 10 chests in total.', 'Plain', 'total.chests', 10, { item: 'traders-seal' }),
   q('vases40', 'Items', 'Clay Breaker', 'Break 40 vases in total.', 'Plain', 'total.vases', 40, { item: 'graveyard-bell' }),
   q('overtime2', 'General', 'Overtime', 'Survive 2:00 of Overtime.', 'Gilded', 'best.overtimeSeconds', 120, { item: 'paper-talisman' }),
-  q('noTrap', 'Spells', 'Bare Hands', 'Defeat a gate boss with neither Gust Ward nor Pit of Seals set.', 'Radiant', 'best.bareBossKill', 1, { item: 'burning-deck' }),
+  q('noTrap', 'Spells', 'Bare Hands', 'Defeat a gate boss with no Spell set.', 'Radiant', 'best.bareBossKill', 1, { item: 'burning-deck' }),
   q('runs5', 'General', 'Regular', 'Finish 5 runs.', 'Plain', 'total.runs', 5, { item: 'jar-of-avarice' }),
   // more, to fill the tabs (placeholder rewards)
   q('stage1', 'General', 'First Descent', 'Clear a stage.', 'Plain', 'total.stagesCleared', 1, { card: 'toll-of-ash' }),
@@ -39,7 +39,7 @@ const core = [
   q('fullapp', 'Monsters', 'Scribbles Made Real', 'Take a Rune Apprentice to level 10.', 'Plain', 'key.dsfull:rune-apprentice', 1, { chips: 20 }),
   q('tyrant', 'Monsters', 'Twinflare', 'Summon a Twinflare Tyrant.', 'Bright', 'key.dsfu:twinflare-tyrant', 1, { chips: 40 }),
   q('magus', 'Monsters', 'Astral', 'Summon an Astral Magus.', 'Bright', 'key.dsfu:astral-magus', 1, { chips: 40 }),
-  q('trapset', 'Spells', 'Set and Forget', 'Set Gust Ward or Pit of Seals in a run.', 'Plain', 'best.trapsSet', 1, { chips: 15 }),
+  q('trapset', 'Spells', 'Deep Study', 'Take a Spell to level 10 in one run.', 'Plain', 'best.tomeLevel', 10, { chips: 15 }),
   q('godfuse', 'Monsters', 'Beyond Fusion', 'Make a God Fusion.', 'Mythic', 'total.godFusions', 1, { chips: 400 }),
   q('duelist-vesh', 'Duelists', 'A Hollow Welcome', 'Clear a stage on Hard.', 'Gilded', 'best.hardStages', 1, { duelist: 'vesh' }),
   q('duelist-oren', 'Duelists', 'Bound to Win', 'Clear both acts on Medium.', 'Gilded', 'best.mediumFull', 1, { duelist: 'oren' }),
@@ -58,6 +58,13 @@ const regaliaQuests = [
 ];
 // the 5 Dec items plan cut the older items: a quest that handed one out keeps its id and goal and pays chips instead, at the rate of the chip quests above
 import { ITEMS } from './items.js';
+import { EARNED_TOMES, TOMES, OLD_SPELL_TOME } from './tomes.js';
 const CUT_PAY = { Plain: 20, Bright: 40, Gilded: 80, Radiant: 150, Mythic: 400 };
 for (const x of core) if (x.reward && x.reward.item && ITEMS[x.reward.item] && ITEMS[x.reward.item].cut) x.reward = { chips: CUT_PAY[x.rarity] };
-export const QUESTS = [...core, ...oathQuests, ...masteryQuests, ...regaliaQuests, ...ladderQuests(new Set(core.filter(x => x.reward && x.reward.item).map(x => x.reward.item)))];
+// the Spells became tomes the same day: a quest that handed out an old Spell pays chips too (Storm of Cards and Second Wind are pickups now, on the ladder)
+const OLD_SPELLS = new Set([...Object.keys(OLD_SPELL_TOME), 'swift-draw', 'runners-sash', 'gust-ward', 'second-wind', 'storm-of-cards']);
+for (const x of core) if (x.reward && x.reward.card && OLD_SPELLS.has(x.reward.card)) x.reward = { chips: CUT_PAY[x.rarity] };
+// the fifteen earned tomes: each opens by doing what it is about (src/data/tomes.js earn)
+const TOME_RARITY = { 'tome-echo': 'Gilded', 'tome-flow': 'Gilded', 'tome-toll': 'Radiant', 'tome-gamble': 'Gilded', 'tome-dread': 'Gilded' };
+const tomeQuests = EARNED_TOMES.map(id => q('tome-' + TOMES[id].stat, 'Spells', TOMES[id].name, TOMES[id].earn.text, TOME_RARITY[id] || 'Bright', TOMES[id].earn.stat, TOMES[id].earn.goal, { card: id }));
+export const QUESTS = [...core, ...tomeQuests, ...oathQuests, ...masteryQuests, ...regaliaQuests, ...ladderQuests(new Set(core.filter(x => x.reward && x.reward.item).map(x => x.reward.item)))];

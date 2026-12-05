@@ -64,8 +64,8 @@ test('quest tracker: the four closest to done, with progress', () => {
   assert.equal(statValue(m, 'total.kills'), 450);
 });
 test('Card Library: a card can be switched off, at least LIBRARY_MIN stay on, and it leaves the offer pool', () => {
-  const m = defaultMeta(); assert.equal(setCardEnabled(m, 'swift-draw', false), false, 'the switch is a tool that is bought first'); m.systems = ['pool']; assert.equal(setCardEnabled(m, 'swift-draw', false), true); assert.ok(!simMeta(m).cards.includes('swift-draw'));
+  const m = defaultMeta(); assert.equal(setCardEnabled(m, 'tome-tempo', false), false, 'the switch is a tool that is bought first'); m.systems = ['pool']; assert.equal(setCardEnabled(m, 'tome-tempo', false), true); assert.ok(!simMeta(m).cards.includes('tome-tempo'));
   const total = m.unlockedCards.length + m.unlockedItems.length; let off = 1;
-  for (const id of m.unlockedCards.concat(m.unlockedItems)) { if (id === 'swift-draw') continue; if (setCardEnabled(m, id, false)) off++; }
-  assert.equal(total - off, LIBRARY_MIN, 'exactly the minimum stays on'); assert.equal(setCardEnabled(m, 'swift-draw', true), true);
+  for (const id of m.unlockedCards.concat(m.unlockedItems)) { if (id === 'tome-tempo') continue; if (setCardEnabled(m, id, false)) off++; }
+  assert.equal(total - off, LIBRARY_MIN, 'exactly the minimum stays on'); assert.equal(setCardEnabled(m, 'tome-tempo', true), true);
 });

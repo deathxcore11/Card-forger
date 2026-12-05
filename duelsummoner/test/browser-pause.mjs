@@ -3,7 +3,7 @@
 const out = process.argv[2], b = await launch({ out, query: '?seed=3&debug' });
 const SIZES = [['1920', 1920, 1080, false], ['1280', 1280, 720, false], ['960', 960, 540, false], ['844', 844, 390, true]];
 await b.send('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false }); await wait(3000);
-await b.evalIn(`(async()=>{ const D = __ds; D.pickDuelist('kael'); D.start(); await new Promise(r => setTimeout(r, 2200)); const g = D.game; g.god = true; g.field.monsters[1] = { id: 'cinder-hatchling', level: 4 }; g.field.spells[0] = { id: 'swift-draw', level: 2, cd: 0 }; g.items.push('worn-duel-glove', 'lucky-coin', 'lucky-coin'); g.coins = 112; g.kills = 247; g.mods.dmgMult = 0.2; g.mods.move = 0.1; return 1; })()`);
+await b.evalIn(`(async()=>{ const D = __ds; D.pickDuelist('kael'); D.start(); await new Promise(r => setTimeout(r, 2200)); const g = D.game; g.god = true; g.field.monsters[1] = { id: 'cinder-hatchling', level: 4 }; g.field.spells[0] = { id: 'tome-tempo', level: 2, sum: 2, cd: 0 }; g.items.push('worn-duel-glove', 'lucky-coin', 'lucky-coin'); g.coins = 112; g.kills = 247; g.mods.dmgMult = 0.2; g.mods.move = 0.1; return 1; })()`);
 for (const [n, w, h, mob] of SIZES) {
   await b.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: mob }); await wait(400);
   await b.evalIn(`(()=>{ window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true })); return 1; })()`); await wait(800);

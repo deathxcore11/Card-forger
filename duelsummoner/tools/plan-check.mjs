@@ -5,8 +5,8 @@ import { readFileSync, readdirSync, existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as PLAN from '../design/items-plan-1205.js';
 import { ITEMS, BLESSINGS, liveItem } from '../src/data/items.js';
-import { SPELLS, TRAPS, ONE_SHOTS } from '../src/data/cards.js';
-import { POWERUPS } from '../src/data/powerups.js';
+import { SPELLS, LEVELS } from '../src/data/cards.js';
+import { POWERUPS, PICK } from '../src/data/powerups.js';
 import { ART_IDS } from '../src/data/itemArt.gen.js';
 import { STARTER } from '../src/data/starter.js';
 import { QUESTS } from '../src/data/quests.js';
@@ -16,6 +16,7 @@ const buildDir = args.filter((a, i) => !a.startsWith('--') && (jsonAt < 0 || i !
 const srcOf = dir => readdirSync(join(ROOT, dir)).filter(f => f.endsWith('.js')).map(f => readFileSync(join(ROOT, dir, f), 'utf8')).join('\n');
 const SIM = srcOf('src/sim'), VIEW = srcOf('src/view') + srcOf('src/ui') + readFileSync(join(ROOT, 'src/main.js'), 'utf8'), DATA = srcOf('src/data');
 let BUILD = null; if (buildDir && existsSync(buildDir)) { const all = []; const walk = d => { for (const f of readdirSync(d, { withFileTypes: true })) { const p = join(d, f.name); if (f.isDirectory()) walk(p); else if (/\.(js|html)$/.test(f.name)) all.push(readFileSync(p, 'utf8')); } }; walk(buildDir); BUILD = all.join('\n'); }
+const MODEL_IDS = { has: m => !!m && existsSync(join(ROOT, 'assets/models/maps', m + '.ewv3')) };       // a pickup's own model (main.js loads pk-* from assets/models/maps)
 const unlocked = id => STARTER.items.includes(id) || QUESTS.some(q => q.reward && q.reward.item === id);
 const rows = [], add = (group, id, ok, notes) => rows.push({ group, id, ok, notes });
 
@@ -35,12 +36,15 @@ for (const [group, ids] of [['kept', PLAN.KEPT], ['land', PLAN.LAND], ['approved
   }
 }
 // tomes: a Spell with one stat, 99 levels; and its picture
-for (const id of PLAN.TOMES) { const s = SPELLS[id], miss = []; if (!s) { add('tome', id, false, 'not in the game data'); continue; } if (!s.tome) miss.push('not a tome'); if ((s.max || 0) < 99) miss.push('max level ' + s.max); if (BUILD !== null && !BUILD.includes(id)) miss.push('not in the build'); add('tome', id, !miss.length, [...miss, ART_IDS.has('cd-' + id) ? 'picture: yes' : 'picture: waiting on the models thread'].join('; ')); }
+for (const id of PLAN.TOMES) { const s = SPELLS[id], miss = []; if (!s) { add('tome', id, false, 'not in the game data'); continue; } if (!s.tome) miss.push('not a tome'); if ((LEVELS.spellMax || 0) < 99) miss.push('max level ' + LEVELS.spellMax);
+  if (PLAN.TOMES_FIRST.includes(id.slice(5)) ? !STARTER.cards.includes(id) : !QUESTS.some(q => q.reward && q.reward.card === id)) miss.push(PLAN.TOMES_FIRST.includes(id.slice(5)) ? 'not open on a first run' : 'no feat opens it'); if (BUILD !== null && !BUILD.includes(id)) miss.push('not in the build'); add('tome', id, !miss.length, [...miss, ART_IDS.has('cd-' + id) ? 'picture: yes' : 'picture: waiting on the models thread'].join('; ')); }
 // cut: never dealt
 for (const id of Object.keys(ITEMS)) if (!PLAN.ALL_ITEMS.includes(id)) add('cut item', id, !liveItem(id) && !STARTER.items.includes(id) && !QUESTS.some(q => q.reward && q.reward.item === id), liveItem(id) ? 'still dealt' : 'out');
-for (const id of PLAN.CUT_SPELLS) add('cut Spell', id, !SPELLS[id] && !TRAPS[id] && !ONE_SHOTS[id], SPELLS[id] || TRAPS[id] || ONE_SHOTS[id] ? 'still a card' : 'out');
+for (const id of PLAN.CUT_SPELLS) add('cut Spell', id, !SPELLS[id] && !STARTER.cards.includes(id) && !QUESTS.some(q => q.reward && q.reward.card === id), SPELLS[id] ? 'still a card' : 'out');
 for (const id of PLAN.CUT_BOONS) add('cut boon', id, !BLESSINGS[id], BLESSINGS[id] ? 'still a boon' : 'out');
-for (const id of PLAN.NEW_PICKUPS) { const k = Object.keys(POWERUPS).find(k => POWERUPS[k].id === id); add('pickup', id, !!k, k ? 'pickup ' + k : 'not a pickup'); }
+for (const id of PLAN.NEW_PICKUPS) { const k = Object.keys(POWERUPS).find(k => POWERUPS[k].id === id || POWERUPS[k].model === 'pk-' + id), miss = []; if (!k) { add('pickup', id, false, 'not a pickup'); continue; }
+  if (!STARTER.pickups.includes(+k) && !QUESTS.some(q => q.reward && q.reward.pickup === +k)) miss.push('no way to unlock'); if (!SIM.includes('PICK.' + Object.keys(PICK).find(n => PICK[n] === +k))) miss.push('no rule in the sim');
+  add('pickup', id, !miss.length, [...miss, 'pickup ' + k, MODEL_IDS.has(POWERUPS[k].model) ? 'model: yes' : 'model: waiting on the models thread (a stand-in shape shows)'].join('; ')); }
 // the fixes, each read in the code
 const FIX = [
   ['card throw removed', !/srcIndex\('card-throw'\)/.test(SIM)],

@@ -5,7 +5,7 @@ import { spellKitId } from '../ui/dsui-map.js';
 export const inputMode = () => document.body.classList.contains('touch') ? 'touch' : document.body.dataset.input === 'pad' ? 'pad' : 'keys';
 import { CFG } from '../data/config.js';
 import { clock } from '../core/util.js';
-import { MONSTERS, FUSIONS, SPELLS, TRAPS, FIELD_RULES, LEVELS, formOf } from '../data/cards.js';
+import { MONSTERS, FUSIONS, SPELLS, FIELD_RULES, LEVELS, formOf } from '../data/cards.js';
 import { fusionsReady } from '../sim/field.js';
 import { chestPrice } from '../sim/world.js';
 import { STAT_INFO, STAT_GROUPS, fmtStat } from '../data/stats.js';
@@ -150,8 +150,8 @@ export function drawHud(g, force) {
     g.field.spells.forEach((s, i) => {
       const el = $('sz' + i); el.className = 'zone st' + (s ? ' full' : '');
       if (!s) { el.innerHTML = 'empty<b>SPELL</b>'; return; }
-      const D = SPELLS[s.id] || TRAPS[s.id];
-      el.innerHTML = '<span style="color:#fff3d0;font-weight:bold">' + D.name + '</span><b>' + (TRAPS[s.id] ? 'SPELL ' + (s.cd > 0 ? 'recharging' : 'ready') : 'SPELL') + '  L' + s.level + ' of 5</b>';
+      const D = SPELLS[s.id] || { name: s.id };
+      el.innerHTML = '<span style="color:#fff3d0;font-weight:bold">' + D.name + '</span><b>SPELL  L' + s.level + ' of ' + LEVELS.spellMax + '</b>';
     });
   }
   // the text lines below change at most a few times a second: refresh them four times a second, not every frame
@@ -170,7 +170,7 @@ export function drawHud(g, force) {
   const cnt = {}; for (const id of g.items) cnt[id] = (cnt[id] || 0) + 1;
   const items = Object.keys(cnt).map(id => ITEMS[id].name + (cnt[id] > 1 ? ' x' + cnt[id] : '')).concat(g.blessings.map(id => BLESSINGS[id].name.replace('Blessing of ', '') + '+'));
   if (document.body.classList.contains('kit-hud')) {       // the kit draws the items and Spells it has pictures for; the line keeps what it cannot
-    const rest = Object.keys(cnt).filter(id => !(ITEMS[id] && ITEMS[id].v2)).map(id => ITEMS[id].name + (cnt[id] > 1 ? ' x' + cnt[id] : '')).concat(g.blessings.map(id => BLESSINGS[id].name.replace('Blessing of ', '') + '+'), g.field.spells.filter(sp => sp && !spellKitId(sp.id)).map(sp => (SPELLS[sp.id] || TRAPS[sp.id]).name + ' L' + sp.level));
+    const rest = Object.keys(cnt).filter(id => !(ITEMS[id] && ITEMS[id].v2)).map(id => ITEMS[id].name + (cnt[id] > 1 ? ' x' + cnt[id] : '')).concat(g.blessings.map(id => BLESSINGS[id].name.replace('Blessing of ', '') + '+'), g.field.spells.filter(sp => sp && !spellKitId(sp.id)).map(sp => (SPELLS[sp.id] || { name: sp.id }).name + ' L' + sp.level));
     $('itemsList').textContent = rest.length ? rest.join('  ·  ') : '';
   } else   $('itemsList').textContent = items.length ? 'Items  ·  ' + items.join('  ·  ') : '';
   if (g.mode !== 'classic') { $('stats').textContent = ''; return; }

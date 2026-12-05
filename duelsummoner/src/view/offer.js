@@ -7,7 +7,8 @@ import { OFFER, LEVELS } from '../data/cards.js';
 import { ANSWERS } from '../data/answers.js';
 import { ITEMS, BLESSINGS } from '../data/items.js';
 import { cardDef, monsterMax, damageOf, param } from '../sim/field.js';
-import { SPELLS, TRAPS } from '../data/cards.js';
+import { SPELLS } from '../data/cards.js';
+import { TOMES, stepLine, heldLine } from '../data/tomes.js';
 import { takeCode, MENU_REDRAW, MENU_PASS, MENU_LEAVE, MENU_BANISH } from '../sim/input.js';
 
 const $ = id => document.getElementById(id);
@@ -21,7 +22,7 @@ export const offerGuard = () => busy || performance.now() - openedAt < 300;
 function destFor(g, c) {                                  // the zone the pick lands in: the card's own zone if it has one, else the first free zone of its kind
   const q = s => document.querySelector(s);
   if (c && (c.kind === 'monster' || c.kind === 'fusion')) { const i = g.field.monsters.findIndex(m => m && m.id === c.id); return i >= 0 ? $('mz' + i) : q('.zone:not(.st):not(.full)') || $('zones'); }
-  if (c && (c.kind === 'spell' || c.kind === 'trap' || c.kind === 'oneshot')) return q('.zone.st:not(.full)') || $('zones');
+  if (c && c.kind === 'spell') return q('.zone.st:not(.full)') || $('zones');
   return $('zones');
 }
 function fly(btn, go, g, c) {
@@ -37,7 +38,7 @@ function fly(btn, go, g, c) {
 
 // Numeric deltas: every changed stat prints as "Stat: a -> b" with b highlighted. A new card prints its base numbers (damage and attack interval, and the rest of its attack).
 const r2 = n => String(Math.round(n * 100) / 100), arrow = (label, a, b, u) => '<div class="nl">' + label + ': ' + (a === null ? '' : r2(a) + (u || '') + ' &rarr; ') + '<b>' + r2(b) + (u || '') + '</b></div>';
-const SPELL_LABEL = { reach: ['Area size', 100, '%'], dmgMult: ['Might', 100, '%'], burnDps: ['Burn damage per second', 1, ''], burnDur: ['Burn time', 1, ' s'], markDur: ['Mark time', 1, ' s'], markBonus: ['Mark bonus', 100, '%'], move: ['Move speed', 100, '%'], dash: ['Dash', 100, '%'], maxLp: ['Max LP', 1, ''], pickup: ['Pickup range', 100, '%'], xp: ['XP gain', 100, '%'], affPerElement: ['Damage per element fielded', 100, '%'] };
+const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 function statLines(c, g) {
   let h = '', L2 = c.to || 1, L1 = c.isNew ? null : L2 - 1; const D = cardDef(c.id); if (!D) return '';
   if (c.kind === 'monster' || c.kind === 'fusion') {
@@ -46,14 +47,10 @@ function statLines(c, g) {
     for (const [k, label, u] of [['pierce', 'Pierces', ''], ['length', 'Line length', ' m'], ['splash', 'Splash', ' m'], ['count', 'Fireballs', ''], ['marks', 'Marks', ''], ['range', 'Range', ' m'], ['arc', 'Cone', ' deg'], ['speed', 'Bolt speed', '']]) {
       const a = param(m1, k), b = param(m2, k); if (L1 === null ? b > 0 : a !== b) h += arrow(label, L1 === null ? null : a, b, u);
     }
-  } else if (c.kind === 'spell') {
-    const per = D.per || {}; for (const k of Object.keys(per)) { const sp = SPELL_LABEL[k]; if (!sp || typeof per[k] !== 'number') continue; h += arrow(sp[0], L1 === null ? null : per[k] * L1 * sp[1], per[k] * L2 * sp[1], sp[2]); }
-    if (D.per && D.per.drill) h += arrow('Monster hits', L1 === null ? null : D.per.drill[1] * L1 * 100, D.per.drill[1] * L2 * 100, '%');
-  } else if (c.kind === 'trap') {
-    const T = TRAPS[c.id], rc = n => T.recharge * Math.pow(T.rechargePerLevel, n - 1), dm = n => T.dmg * (1 + T.dmgPerLevel * (n - 1));
-    h += arrow('Damage', L1 === null ? null : dm(L1), dm(L2)) + arrow('Recharge', L1 === null ? null : rc(L1), rc(L2), ' s');
-  } else if (c.kind === 'oneshot') {
-    h += D.cards ? arrow('Cards', null, D.cards) + arrow('Damage each', null, D.dmg) : arrow('Heals', null, Math.max(0, Math.ceil((g.p ? g.p.maxHp - g.p.hp : 0))), ' LP');
+  } else if (c.kind === 'spell' && TOMES[c.id]) {       // a tome: the stat it gives now, and with this card's step
+    const s = g.field && g.field.spells.find(x => x && x.id === c.id), sum = s ? (s.sum === undefined ? s.level : s.sum) : 0, n = s ? Math.max(1, c.to - s.level) : 1;
+    h += '<div class="nl">' + esc(stepLine(c.id, c.mul || 1)) + (c.mul && c.mul !== 1 ? ' (a ' + esc(c.rarity) + ' step)' : '') + '</div>';
+    h += '<div class="nl">' + (s ? esc(heldLine(c.id, sum)) + ' &rarr; ' : '') + '<b>' + esc(heldLine(c.id, sum + (c.mul || 1) * n)) + '</b></div>';
   }
   return h;
 }
@@ -64,11 +61,11 @@ function describe(c, g) {
   if (c.kind === 'final') return { D: c.id === 'close' ? { name: 'Close the Vault', text: 'Bank the win and go to the results.' } : { name: 'Duel On', text: 'The win is banked first. Then Overtime: endless hunters, a captain every 60 s, and the only place God Fusions can form.' }, kind: 'Final Altar', lv: '', fx: '' };
   if (c.kind === 'item') { const D = ITEMS[c.id]; return { D, kind: 'Item (passive, no slot)', lv: c.price !== undefined ? '' : 'Yours for the rest of the run', fx: '' }; }
   if (c.kind === 'blessing') return { D: { name: BLESSINGS[c.id].name, text: c.text ? c.text : BLESSINGS[c.id].fmt ? BLESSINGS[c.id].fmt(c.mult || 1) : BLESSINGS[c.id].text }, kind: 'Stat blessing', lv: 'Permanent for this run', fx: '' };
-  const D = cardDef(c.id), kind = c.kind === 'fusion' ? 'Fusion' : c.kind === 'monster' ? D.type : c.kind === 'oneshot' ? 'Spell, acts once' : c.kind === 'trap' ? 'Spell, goes off' : 'Spell';
+  const D = cardDef(c.id), kind = c.kind === 'fusion' ? 'Fusion' : c.kind === 'monster' ? D.type : 'Spell';
   let lv = '';
   if (c.kind === 'monster') lv = c.isNew ? 'Lv 1' : 'Lv ' + (c.to - 1) + '→' + c.to;
   else if (c.kind === 'fusion') lv = 'Level 1 of ' + LEVELS.monsterMax + '. Merges its two parents into one zone.';
-  else if (c.kind === 'spell' || c.kind === 'trap') lv = c.isNew ? 'Lv 1' : 'Lv ' + (c.to - 1) + '→' + c.to;
+  else if (c.kind === 'spell') lv = c.isNew ? 'Lv 1' : 'Lv ' + (c.to - 1) + '→' + c.to;
   let fx = '';
   if (c.kind === 'monster' && D.fxText && !c.isNew && D.fxText[c.to]) fx = '<br><b>Now: ' + D.fxText[c.to] + '</b>';
   else if (c.kind === 'monster' && D.fxText && c.isNew) fx = '<br>Level 3: ' + D.fxText[3] + '; 6: ' + D.fxText[6] + '; 10: ' + D.fxText[10];
@@ -141,7 +138,7 @@ export function offerKey(g, code, act) {                // keyboard: 1 to 4 take
 
 
 // the card's own voxel model as its picture: an item's model, a summon's body at the form the card gives (in the corner of a level-up card)
-export const artOf = (c, D) => c.kind === 'blessing' ? 'bl-' + c.id : c.kind === 'overcharge' ? 'cd-overcharge' : c.kind === 'item' && ITEMS[c.id] && ITEMS[c.id].v2 ? 'it-' + c.id : (c.kind === 'spell' || c.kind === 'trap' || c.kind === 'oneshot') ? 'cd-' + c.id : (c.kind === 'monster' || c.kind === 'fusion') && D ? summonArt(c.id, c.to || 1) || null : (c.kind === 'tribute' || c.kind === 'banish') ? (summonArt(c.id, c.level || 1) || ((SPELLS[c.id] || TRAPS[c.id]) ? 'cd-' + c.id : null)) : null;       // a summon or a Fusion: thumbs.js summonArt (a Fusion with no baked body shows its fused body)
+export const artOf = (c, D) => c.kind === 'blessing' ? 'bl-' + c.id : c.kind === 'overcharge' ? 'cd-overcharge' : c.kind === 'item' && ITEMS[c.id] && ITEMS[c.id].v2 ? 'it-' + c.id : c.kind === 'spell' ? 'cd-' + c.id : (c.kind === 'monster' || c.kind === 'fusion') && D ? summonArt(c.id, c.to || 1) || null : (c.kind === 'tribute' || c.kind === 'banish') ? (summonArt(c.id, c.level || 1) || (SPELLS[c.id] ? 'cd-' + c.id : null)) : null;       // a summon or a Fusion: thumbs.js summonArt (a Fusion with no baked body shows its fused body)
 // The source of every offer stands in the scene above the cards, live: the chest opens and its item rises out, the offered items circle the Witness Stones
 // or the Broker, the Fusions circle the seal stone. Level-ups have none (their cards fly out of the duelist). A short landscape screen keeps the room for the cards.
 const RIM = { common: '#E8C46E', rare: '#6FC3FF', epic: '#C08BFF', legendary: '#E8B95B' };

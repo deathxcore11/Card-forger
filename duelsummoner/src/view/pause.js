@@ -1,6 +1,7 @@
 // The Pause screen as a duel mat (menus-spec 10.1): the run's board laid out as a card mat on the left, the Ledger column (Actions, Stats, Rites) on the right.
 // The static markup lives in index.html; renderPause(g) fills it each time Pause opens. Hold buttons need a 1.0 s hold with a pointer; with a pad or keys they need two presses within 1.5 s.
-import { MONSTERS, FUSIONS, SPELLS, TRAPS, LEVELS, FIELD_RULES, formOf } from '../data/cards.js';
+import { MONSTERS, FUSIONS, SPELLS, LEVELS, FIELD_RULES, formOf } from '../data/cards.js';
+import { heldLine } from '../data/tomes.js';
 import { ITEMS, BLESSINGS } from '../data/items.js';
 import { STAT_INFO, STAT_GROUPS, fmtStat } from '../data/stats.js';
 import { DIFFICULTY } from '../data/stages.js';
@@ -29,13 +30,13 @@ function monsterTile(m) {
 }
 function spellTile(s) {
   if (!s) return '<div class="ptile empty">Spell<br><small>empty</small></div>';
-  const D = SPELLS[s.id] || TRAPS[s.id];
-  return '<div class="ptile st"><b>' + esc(D.name) + '</b><span class="plv">' + 'Spell' + ' &middot; Level ' + s.level + '</span>' + pips(s.level, 5) + '</div>';
+  const D = SPELLS[s.id]; if (!D) return '<div class="ptile empty">Spell<br><small>empty</small></div>';
+  return '<div class="ptile st"><b>' + esc(D.name) + '</b><span class="plv">Spell &middot; Level ' + s.level + ' of ' + LEVELS.spellMax + '</span><small>' + esc(heldLine(s.id, s.sum === undefined ? s.level : s.sum)) + '</small></div>';       // a tome: its level and the stat it gives now
 }
 export function pauseMat(g) {
   const cnt = {}; for (const id of g.items) cnt[id] = (cnt[id] || 0) + 1;
   const items = Object.keys(cnt).map(id => '<span class="pitem" title="' + esc(ITEMS[id].text || '') + '">' + esc(ITEMS[id].name) + (cnt[id] > 1 ? '<em>x' + cnt[id] + '</em>' : '') + '</span>').join('') || '<span class="dim">No items yet</span>';
-  const ex = [...(g.field.banished || [])].map(id => { const D = MONSTERS[id] || FUSIONS[id] || SPELLS[id] || TRAPS[id]; return '<span class="pexile">' + esc(D ? D.name : id) + '</span>'; }).join('');
+  const ex = [...(g.field.banished || [])].map(id => { const D = MONSTERS[id] || FUSIONS[id] || SPELLS[id]; return '<span class="pexile">' + esc(D ? D.name : id) + '</span>'; }).join('');
   return { header: pauseHeader(g), monsters: g.field.monsters.map(monsterTile).join(''), spells: g.field.spells.map(spellTile).join(''), items: '<div class="pitems">' + items + '</div>' + (ex ? '<div class="pexiled"><small>Exiled</small>' + ex + '</div>' : '') };
 }
 export function matHtml(g) { const m = pauseMat(g); return '<div class="pmHeader">' + m.header + '</div><div class="pmRow m">' + m.monsters + '</div><div class="pmRow s">' + m.spells + '</div>' + m.items; }

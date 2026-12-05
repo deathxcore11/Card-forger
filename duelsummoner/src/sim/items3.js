@@ -10,6 +10,7 @@ import { splash } from './weapons.js';
 import { def, damageOf, gainLevel, itemPool, candidates, monsterMax, addItem } from './field.js';
 import { FUSION as FU } from '../data/fusion.js';
 import { sin, cos } from './dmath.js';
+import { holdK, lingerK } from './tomes.js';
 import { x4Rate, x4Hit, x4After, x4Kill, x4Hurt, x4Attacked, x4Chest, x4Tier, x4Tick, X4_GUST, healP, spendLp, x4Build } from './items4.js';
 
 const state = g => g.v2s || (g.v2s = { flintN: 0, flint: 0, sock: 0, crit: 0, coins: 0, crumbT: 0, stillT: 0, bought: 0, aces: 0, slamCd: 0, pauseT: 0, pausing: false, railD: 0, egg: 0, skip: 0, eggSeen: false, whistle: null, whT: 0, raw: 0, busy: false, wax: null });
@@ -24,7 +25,7 @@ export function v2Build(g) {
 const mons = g => g.field.monsters;
 const nearMon = (g, x, z, not) => { let best = null, bd = 1e18; for (const m of mons(g)) { if (!m || m === not) continue; const dx = m.x - x, dz = m.z - z, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = m; } } return best; };
 const allNow = g => { for (const m of mons(g)) if (m) m.cd = 0; };
-const markOne = (g, i) => { g.en.mark[i] = MARKS.duration + (g.mods.markDur || 0); };
+const markOne = (g, i) => { g.en.mark[i] = (MARKS.duration + (g.mods.markDur || 0)) * lingerK(g); };       // Linger: marks last longer
 function nearEnemy(g, x, z, r, not, pred) { const e = g.en; let best = -1, bd = r * r; for (let j = 0; j < e.max; j++) { if (!e.alive[j] || j === not || (pred && !pred(j))) continue; const dx = e.x[j] - x, dz = e.z[j] - z, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = j; } } return best; }
 const shares = (a, b) => { const A = def(a).elements || [], B = def(b).elements || []; return A.some(x => B.includes(x)); };
 
@@ -78,7 +79,7 @@ export function v2Crit(g, i, cls) {
 // after the hit has landed
 export function v2After(g, i, d, el, cls, x, z, dead, fresh, crit) {
   const V = g.v2; if (!V) return; const s = g.v2s, e = g.en;
-  if (V['frost-pebble'] && fresh && !dead) e.slow[i] = 1;
+  if (V['frost-pebble'] && fresh && !dead) e.slow[i] = holdK(g);       // Hold: slows last longer too
   x4After(g, i, d, el, cls, x, z, dead, crit);
   if (cls !== 0) return;
   if (s.flint && V['flint-chip'] && !dead) { s.flint = 0; e.burn[i] = Math.max(e.burn[i], 2); e.burnDps[i] = Math.max(e.burnDps[i], ELEMENTS.fire.burn.dps + (g.mods.burnDps || 0)); addFx(g, { type: 'ring', owner: 0, el: 'fire', x, y: e.y[i] + 0.5, z, r: 0.9, dur: 0.2, color: 0xff8a30 }); }

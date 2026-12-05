@@ -1,5 +1,5 @@
 // What the ten pickups do (data/powerups.js has the numbers) and how a vase or an elite rolls one. The timers live on the game: g.windT, g.drumT, g.stopT, g.wardHits.
-import { POWER, POWERUPS, PICK, COMMON_KINDS, RARE_KINDS } from '../data/powerups.js';
+import { POWER, POWERUPS, PICK, COMMON_KINDS, RARE_KINDS, STORM } from '../data/powerups.js';
 import { payGold } from './econ.js';
 import { killEnemy } from './combat.js';
 import { atan2 } from './dmath.js';
@@ -28,6 +28,8 @@ export function collectPowerup(g, kind, val) {
     case PICK.WARD: g.wardHits = Math.min(6, (g.wardHits | 0) + POWER.wardHits); say(g.wardHits + ' hits blocked.'); break;
     case PICK.BURST: { const e = g.en, R2 = POWER.burstRadius * POWER.burstRadius; let n = 0; for (let i = 0; i < e.max; i++) if (e.alive[i] && (e.x[i] - p.x) ** 2 + (e.z[i] - p.z) ** 2 <= R2) { killEnemy(g, i); n++; } say(n + ' defeated.'); break; }
     case PICK.RUMOUR: rumour(g); break;
+    case PICK.STORM: g.storm = { left: STORM.cards, t: 0 }; say('the cards fall.'); break;
+    case PICK.SECOND: p.hp = p.maxHp; say('healed to full.'); break;       // as the card did: whatever cuts healing
   }
   g.pickupsTaken = (g.pickupsTaken | 0) + 1;
 }

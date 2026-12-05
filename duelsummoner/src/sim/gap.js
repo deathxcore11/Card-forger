@@ -5,6 +5,7 @@
 // Simplest readings where the Bible is open: the Gap is always lit (the seed does not deal the special rooms yet); the stake raises Stakes as a Wager
 // Shrine does (5 to 10%); a win pays gold at once from the places share (60, the safe way 35: the shrine's own two numbers).
 // Events: wagerstake(x, z), wagerwon(x, z, safe 0 | 1, wins this run), wagerlost(x, z).
+import { tf } from './tomes.js';
 import PLAN from '../data/plans/desert.js';
 import { PARK_FILES } from '../data/parks/index.js';
 import { STAKES, stakesOf } from './stakes.js';
@@ -40,7 +41,7 @@ export function gapTick(g) {
   } else if (v >= GAP.pit[1] && G.over) {
     const dx = p.x - M.prize.x, dz = p.z - M.prize.z;
     if (p.grounded && dx * dx + dz * dz < GAP.prize * GAP.prize) {
-      G.state = 'idle'; G.away = false; G.wins++; payGold(g, 'places', G.safe ? GAP.paySafe : GAP.pay);
+      G.state = 'idle'; G.away = false; G.wins++; payGold(g, 'places', G.safe ? GAP.paySafe : GAP.pay); tf(g, 'tfWagers');       // a Wager won counts toward the Dread tome
       g.emit('wagerwon', M.prize.x, M.prize.z, G.safe ? 1 : 0, G.wins); g.event('banner', G.safe ? 'The safe way pays, and pays less.' : 'The bet is won. The prize is yours.');
     }
   } else if (v >= GAP.pit[1] && !G.over) return lose('You rode round the pit.');

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { defaultMeta, deckMods, simMeta, buyUpgrade, upgradeCost, applyRun, rankOf } from '../src/core/meta.js';
 import { Game } from '../src/sim/game.js';
 import { buildOffer } from '../src/sim/field.js';
+import { EARNED_TOMES } from '../src/data/tomes.js';
 import { STARTER, QUESTS, DECK_BOX } from '../src/data/meta.js';
 import { QUEST_TABS, RARITIES } from '../src/data/quests.js';
 
@@ -24,14 +25,15 @@ test('Deck Box modifiers reach the run: LP, Redraws, starting level, Opening Han
 
 test('Card Library: locked cards and items never appear; a quest unlocks them', () => {
   const m = defaultMeta(); const g = new Game(8, { meta: simMeta(m) }); g.level = 2;
-  const locked = new Set(['kindling-rite', 'deep-marks', 'pit-of-seals', 'storm-of-cards', 'second-wind']);
+  const locked = new Set(EARNED_TOMES); assert.equal(locked.size, 15, 'the fifteen earned tomes start locked');
   for (let k = 0; k < 60; k++) for (const c of buildOffer(g)) assert.ok(!locked.has(c.id), c.id + ' is locked');
-  const done = applyRun(m, { timeSurvived: 400, kills: 600, level: 16, fusions: 1, bossKills: 0, wardenKilled: true, overtimeSeconds: 0, trapsSet: 1, chestsOpened: 0, vasesBroken: 0 });
-  for (const id of ['fuse1', 'husks500', 'level15', 'survive6', 'trapset', 'warden']) assert.ok(done.some(q => q.id === id), id + ' done');       // (the unlock ladder of the big desert adds first-run quests on top)
-  for (const id of ['kindling-rite', 'deep-marks', 'pit-of-seals', 'storm-of-cards']) assert.ok(m.unlockedCards.includes(id) || m.unlockedItems.includes(id), id);       // (survive6 handed out Hunter's Mark, cut on 5 Dec: it pays chips now)
+  const done = applyRun(m, { timeSurvived: 400, kills: 600, level: 16, fusions: 1, bossKills: 0, wardenKilled: true, overtimeSeconds: 0, tomeLevel: 10, chestsOpened: 0, vasesBroken: 0, tf: { tfQuads: 1, tfElement4: 1 } });
+  for (const id of ['fuse1', 'husks500', 'level15', 'survive6', 'trapset', 'warden', 'tome-echo', 'tome-affinity']) assert.ok(done.some(q => q.id === id), id + ' done');       // (the unlock ladder of the big desert adds first-run quests on top)
+  for (const id of ['tome-echo', 'tome-affinity']) assert.ok(m.unlockedCards.includes(id), id);       // a tome's own feat opens it (the 5 Dec plan)
+  assert.ok(!m.unlockedCards.includes('tome-chain'), 'a feat not done keeps its tome locked');
   assert.ok(!applyRun(m, { timeSurvived: 10, kills: 1, level: 1, fusions: 0, bossKills: 0 }).some(q => ['fuse1', 'husks500', 'level15', 'survive6', 'trapset', 'warden'].includes(q.id)), 'a quest pays out once');
   const g2 = new Game(8, { meta: simMeta(m) }); g2.level = 2; let seen = false;
-  for (let k = 0; k < 80 && !seen; k++) for (const c of buildOffer(g2)) if (c.id === 'kindling-rite') seen = true;
+  for (let k = 0; k < 200 && !seen; k++) for (const c of buildOffer(g2)) if (c.id === 'tome-echo' || c.id === 'tome-affinity') seen = true;
   assert.ok(seen, 'unlocked card can be offered now');
 });
 

@@ -28,7 +28,8 @@ export function runResults(g, ctx) {
     result: g.bossKilled ? 'win' : g.ended ? 'ended' : g.over ? 'loss' : 'running',
     heat: ctx.heat || 0, duelist: g.duelist, kills: g.kills, bossKills: g.bossKilled ? 1 : 0, levelUps: g.levelUps,
     fusions: g.fusions, godFusions: g.godFusions, secretFusions: g.secretFusions, reactionsByType: {},
-    chestsOpened: g.chestsOpenedTotal, trapsFired: g.trapsFired, trapsSet: g.trapsSet, maxMonstersOnField: g.maxMonsters,
+    chestsOpened: g.chestsOpenedTotal, trapsFired: g.trapsFired, trapsSet: g.trapsSet, spellsSet: g.spellsSet | 0, tomeLevel: g.field.spells.reduce((n, x) => Math.max(n, x ? x.level : 0), 0), maxMonstersOnField: g.maxMonsters,
+    tf: Object.assign({}, g.tf || {}, g.rflow && g.rflow.grindSec ? { tfGrindSec: Math.floor(g.rflow.grindSec) } : {}),       // the counters that earn the fifteen earned tomes (src/sim/tomes.js)
     gateOpenedAt: g.gateOpenedAt, oaths: g.oathList.slice(), oathsKept: oathsKept(g), sealsCracked: g.sealT ? g.sealT.cracked.slice() : [], map: (g.opts && g.opts.map) || 'ruins', stagesCleared: g.stagesCleared, stageFacts: g.stageFacts, mode: g.mode, difficulty: g.difficulty, score: g.score(), stateHash: hashHex(g), damagePerMinute: dealtOf(g), keys,
     // extras this build also reports
     ...(g.big ? { big: true, doorsFound: g.gate && g.gate.state !== 'closed' ? 1 : 0, pickups: g.pickupsTaken | 0, boons: g.blessings ? g.blessings.length : 0, items: g.items ? Array.from(new Set(g.items)) : [] } : {}),

@@ -1,6 +1,6 @@
 // The field: 4 Monster Zones and 4 shared Spell and Trap Zones, level-up offers, Redraw / Banish / Pass, and Fusion.
 import { v2Build, v2Event, v2Egg, v2MaxHp, v2Bell, v2BellUsed, v2Took, v2Sleeve } from './items3.js';
-import { MONSTERS, FUSIONS, SPELLS, ONE_SHOTS, TRAPS, DUELISTS, OFFER, LEVELS, FIELD_RULES, XP, formOf } from '../data/cards.js';
+import { MONSTERS, FUSIONS, SPELLS, DUELISTS, OFFER, LEVELS, FIELD_RULES, XP, formOf } from '../data/cards.js';
 import { rollSummon, mergeMods, mergeSlot4, rollSlot4, rollLevelStep, applyStep, stepText, powerOf, modOf, SUMMON_TIERS } from '../data/summonMods.js';
 import { rollTier, rarityCtx, RARITY } from '../data/rarity.js';       // every rarity roll's odds, clock and luck
 import '../data/basics.js';
@@ -26,6 +26,8 @@ import { ENCOUNTERS } from '../data/encounters.js';
 import { elemBits } from '../data/elements.js';
 import { X4 } from '../data/items4.js';
 import { healP, offerExtra, stepsPerLevel, keepAllMods, eggWarm, x4Spell, x4, x4Tribute } from './items4.js';
+import { tomeStats, tomeStep, tf, leaves } from './tomes.js';
+import { TOMES, stepLine } from '../data/tomes.js';
 const E_ALTAR = ENCOUNTERS.altar;
 
 // the first levels come about every 30 s (the recordings), easing to the old curve by level 9 so Fusion timing is not pushed back
@@ -44,18 +46,19 @@ function newMonster(id, level, rng) { return { id, level, cd: 0.1, ang: (rng ? r
 export const def = id => MONSTERS[id] || FUSIONS[id];
 export const isFused = id => !!FUSIONS[id];
 export const monsterMax = id => (isFused(id) ? LEVELS.fusedMax : LEVELS.monsterMax);
-export const trapOrSpell = id => SPELLS[id] || TRAPS[id];
+export const trapOrSpell = id => SPELLS[id];
 // the Fusion Reactor (owner, 28 Nov): a rarer drop from bosses and now and then an elite. It offers every Fusion that is ready, a Fusion of a Fusion included (that one only here), and an Overcharge so it is never wasted
 export const REACTOR = { eliteChance: 0.15, overchargeCoins: 60 };
 const REACTOR_CARDS = { overcharge: { name: 'Overcharge', kind: 'oneshot', rarity: 'rare', text: 'Every summon on your field gains a level. With every summon at its cap: ' + 60 + ' coins.' } };
 export const isNested = id => { const F = FUSIONS[id]; return !!(F && F.from && F.from.some(p => FUSIONS[p])); };
-export function cardDef(id) { return MONSTERS[id] || FUSIONS[id] || SPELLS[id] || ONE_SHOTS[id] || TRAPS[id] || REACTOR_CARDS[id]; }
+export function cardDef(id) { return MONSTERS[id] || FUSIONS[id] || SPELLS[id] || REACTOR_CARDS[id]; }
 
 // current value of one attack parameter at the monster's level (base plus level 3/6/8 extras)
 export function param(m, name) {
   const D = def(m.id), base = D.attack[name] || 0; let v = base;
   for (const lv of Object.keys(D.fx)) if (m.level >= +lv && D.fx[lv][name] !== undefined) v += D.fx[lv][name];
   if (m.rm) { if (name === 'length' || name === 'range') v *= 1 + modOf(m, 'reach'); else if (name === 'splash' || name === 'ring' || name === 'explodeRadius' || name === 'arc') v *= 1 + modOf(m, 'size'); }       // this copy's own roll (src/data/summonMods.js)
+  if (m.tReach && (name === 'length' || name === 'range')) v *= 1 + m.tReach;       // the Reach tome (recompute sets it on every summon)
   return v;
 }
 export const damageOf = m => param(m, 'dmg') * monsterMul(m.id, m.lvShare || m.level) * powerOf(m);       // lvShare: Crown of Many's shared level (damage only)          // base x level x form x tier (the Ledger, section 8)
@@ -97,21 +100,7 @@ function recomputeStats(g) {
   for (const id of (g.items || [])) { addMods(ITEMS[id].mods); for (const k of Object.keys(ITEMS[id].mods)) note(k, ITEMS[id].name, ITEMS[id].mods[k]); }
   const lineN = {};
   (g.blessings || []).forEach((id, i) => { const m = (g.blessingMult && g.blessingMult[i]) || 1; if (BLESSINGS[id].line) { lineN[id] = (lineN[id] | 0) + 1; addLineTake(M, id, lineN[id], m); return; } addMods(BLESSINGS[id].mods, m); for (const k of Object.keys(BLESSINGS[id].mods)) note(k, BLESSINGS[id].name, WHOLE[k] ? Math.round(BLESSINGS[id].mods[k] * m) : BLESSINGS[id].mods[k] * m); });
-  for (const s of f.spells) {
-    if (!s || !SPELLS[s.id]) continue;
-    const P = SPELLS[s.id].per, n = s.level;
-    if (P.burnDps) { M.burnDps += P.burnDps * n; M.burnDur += P.burnDur * n; }
-    if (P.markDur) { M.markDur += P.markDur * n; M.markBonus += P.markBonus * n; }
-    if (P.move) { M.move += P.move * n; M.dash += P.dash * n; note('move', SPELLS[s.id].name, P.move * n); } else if (P.dash) M.dash += P.dash * n;
-    if (SPELLS[s.id].air) M.airJumps += SPELLS[s.id].air;       // an ability a card gives once, whatever its level
-    if (P.reach) { M.reach += P.reach * n; note('reach', SPELLS[s.id].name, P.reach * n); }
-    if (P.maxLp) { M.maxLp += P.maxLp * n; note('maxLp', SPELLS[s.id].name, P.maxLp * n); }
-    if (P.pickup) { M.pickup += P.pickup * n; note('pickup', SPELLS[s.id].name, P.pickup * n); if (P.xp) { M.xp += P.xp * n; note('xp', SPELLS[s.id].name, P.xp * n); } }
-    if (P.burnDps) note('burnDps', SPELLS[s.id].name, P.burnDps * n); if (P.markBonus) note('markBonus', SPELLS[s.id].name, P.markBonus * n);
-    if (P.drill) M.drill[P.drill[0]] += P.drill[1] * n;                                  // bracket 2: invest in one kind of source
-    if (P.affPerElement) { for (const m of f.monsters) if (m) { const D = MONSTERS[m.id] || FUSIONS[m.id]; if (D) for (const el of D.elements) M.aff[ELEMENTS[el].bit === 1 ? 0 : ELEMENTS[el].bit === 2 ? 1 : ELEMENTS[el].bit === 4 ? 2 : ELEMENTS[el].bit === 8 ? 3 : ELEMENTS[el].bit === 16 ? 4 : ELEMENTS[el].bit === 32 ? 5 : ELEMENTS[el].bit === 64 ? 6 : 7] += P.affPerElement * n; } }       // bracket 3: more for every monster that shares the element
-    if (P.toll) { M.toll += n; M.dmgMult += P.dmgMult * n; note('dmgMult', SPELLS[s.id].name, P.dmgMult * n); }
-  }
+  tomeStats(g, M, note);       // the Spells are tomes (5 Dec): one stat each, for every summon and its Fusions (src/sim/tomes.js)
   M.drill[0] += M.drillMon; M.drill[2] += M.drillTrap; M.drill[3] += M.drillSpell;       // the big desert's items feed the source brackets the same way a Drill spell does
   for (const m of f.monsters) if (m && m.id === 'astral-magus') M.markExplode = { radius: param(m, 'explodeRadius'), dmg: param(m, 'explodeDmg') };
   // Tempo has a ceiling (it approaches x3): linear up to +100%, then a knee
@@ -195,7 +184,7 @@ export function doFusion(g, id) {
   if (g.v2 && (g.sumPeak[r.a] < FIELD_RULES.fusionLevel || g.sumPeak[r.b] < FIELD_RULES.fusionLevel)) v2BellUsed(g);
   if (f.firstFusionAt < 0) f.firstFusionAt = g.t;
   mutationFor(g, id);       // the lab's mutation roll (80% standard, 15% Twin-Core, 5% Prismatic), once per Fusion per run, from the run's fusion dice
-  g.fusions++; { const k = fusionKind(id); if (k === 'god') g.godFusions++; else if (k === 'secret') g.secretFusions++; }       // the score's God and Secret terms and the save's God Fusion count read these
+  g.fusions++; if (leaves(id) >= 4) tf(g, 'tfQuads'); { const k = fusionKind(id); if (k === 'god') g.godFusions++; else if (k === 'secret') g.secretFusions++; }       // the score's God and Secret terms and the save's God Fusion count read these
   g.fusionIds.push(id); recompute(g); g.event('banner', FUSIONS[id].name + ' is summoned!'); g.event('summon', id); g.event('fused', id);
   return true;
 }
@@ -210,7 +199,7 @@ const ORDER = ['common', 'rare', 'epic', 'legendary'];
 export function candidates(g, minRarity, open) {
   const f = g.field, c = [], free = !!open || f.monsters.some(m => !m), freeS = !!open || f.spells.some(s => !s);       /* open: as if a zone of each kind were free (the swap cards of a full field, swapCards below) */
   const minI = minRarity ? ORDER.indexOf(minRarity) : 0;
-  const push = (id, kind, isNew, to) => { if (MONSTERS[id] && MONSTERS[id].god && !courtPush(g, f, c, id, isNew, to)) return; const RB = MONSTERS[id] && MONSTERS[id].roster; if (RB && !(g.opts && g.opts.roster)) return; if (MONSTERS[id] && g.unlockedSummons && !g.unlockedSummons.has(id)) return; if (MONSTERS[id] && isNew && g.pool && !g.pool.has(id)) return;       /* only the run's chosen pool deals new summons (LOAD-02); one already on the field still levels and fuses */       /* a save owns 8 summons at first and unlocks the rest (src/core/summonUnlocks.js) */ if (!RB && g.unlockedCards && (MONSTERS[id] || SPELLS[id] || TRAPS[id] || ONE_SHOTS[id]) && !g.unlockedCards.has(id)) return;       /* the roster's basics are all in the pool of a roster game (their unlock rules are not set yet) */ const d = cardDef(id); if (f.banished.has(id)) return; if (kind === 'monster') { const own = f.monsters.find(x => x && x.id === id); if (isNew) c.push({ id, kind, isNew, to, any: true, rarity: 'common' }); else if (!minI) c.push({ id, kind, isNew, to, rarity: FUSIONS[id] ? d.rarity || 'common' : (own && own.rar) || 'common', roll: own && own.rm, slot4: own && own.slot4 }); return; }       /* a base summon has no rarity of its own: a new copy rolls one when it is dealt (below); an upgrade shows the copy on the field */ if (ORDER.indexOf(d.rarity || 'common') >= minI) c.push({ id, kind, isNew, to, rarity: d.rarity || 'common' }); };
+  const push = (id, kind, isNew, to) => { if (MONSTERS[id] && MONSTERS[id].god && !courtPush(g, f, c, id, isNew, to)) return; const RB = MONSTERS[id] && MONSTERS[id].roster; if (RB && !(g.opts && g.opts.roster)) return; if (MONSTERS[id] && g.unlockedSummons && !g.unlockedSummons.has(id)) return; if (MONSTERS[id] && isNew && g.pool && !g.pool.has(id)) return;       /* only the run's chosen pool deals new summons (LOAD-02); one already on the field still levels and fuses */       /* a save owns 8 summons at first and unlocks the rest (src/core/summonUnlocks.js) */ if (!RB && g.unlockedCards && (MONSTERS[id] || SPELLS[id]) && !g.unlockedCards.has(id)) return;       /* the roster's basics are all in the pool of a roster game (their unlock rules are not set yet) */ const d = cardDef(id); if (f.banished.has(id)) return; if (kind === 'monster') { const own = f.monsters.find(x => x && x.id === id); if (isNew) c.push({ id, kind, isNew, to, any: true, rarity: 'common' }); else if (!minI) c.push({ id, kind, isNew, to, rarity: FUSIONS[id] ? d.rarity || 'common' : (own && own.rar) || 'common', roll: own && own.rm, slot4: own && own.slot4 }); return; }       /* a base summon has no rarity of its own: a new copy rolls one when it is dealt (below); an upgrade shows the copy on the field */ if (ORDER.indexOf(d.rarity || 'common') >= minI) c.push({ id, kind, isNew, to, rarity: d.rarity || 'common' }); };
   for (const id of Object.keys(MONSTERS)) {
     const m = f.monsters.find(x => x && x.id === id);
     if (m) { if (m.level < monsterMax(id)) push(id, 'monster', false, m.level + 1); }
@@ -221,11 +210,6 @@ export function candidates(g, minRarity, open) {
     const s = f.spells.find(x => x && x.id === id);
     if (s) { if (s.level < LEVELS.spellMax) push(id, 'spell', false, s.level + 1); } else if (freeS) push(id, 'spell', true, Math.min(LEVELS.spellMax, 1 + bonusFree(f.spells, f.bonusS)));
   }
-  for (const id of Object.keys(TRAPS)) {
-    const s = f.spells.find(x => x && x.id === id);
-    if (s) { if (s.level < LEVELS.spellMax) push(id, 'trap', false, s.level + 1); } else if (freeS) push(id, 'trap', true, 1);
-  }
-  for (const id of Object.keys(ONE_SHOTS)) push(id, 'oneshot', true, 1);
   return c;
 }
 
@@ -251,12 +235,9 @@ export function buildOffer(g, minRarity, reroll) {
   if (push.length && minRarity) { const extra = candidates(g).find(c => c.id === push[0] && !c.isNew); if (extra && !pool.some(x => x.id === extra.id)) pool.push(extra); }       // a chest's rarity floor never hides the Fusion pair's upgrade
   const seen = g.upgSeen || (g.upgSeen = {}); g.offerN = (g.offerN || 0) + (reroll ? 0 : 1);
   if (!reroll && g.lastOffered) { const avoid = new Set(g.lastOffered), keep = pool.filter(c => !(c.isNew && avoid.has(c.id))); if (keep.length >= nOffer(g)) { pool.length = 0; pool.push(...keep); } }       // a new card you passed on does not come straight back
-  // forced cards: the partner monster by level 3, a Trap by level 4
+  // forced cards: the partner monster by level 3
   if (g.level >= OFFER.secondMonsterByLevel && !f.monsters.some(m => m && (m.id === D.second || (FUSIONS[m.id] && FUSIONS[m.id].from.includes(D.second))))) {
     const c = pool.find(x => x.id === D.second && x.isNew); if (c) take(c);
-  }
-  if (g.level >= OFFER.trapByLevel && !g.trapForced && !f.spells.some(s => s && TRAPS[s.id]) && out.length < nOffer(g)) {       // the first Trap is pushed into one offer, once
-    const c = pool.find(x => x.kind === 'trap' && x.isNew); if (c) { take(c); g.trapForced = true; }
   }
   if (OFFER.guaranteeMonsterUpgrade && allow && out.length < nOffer(g) && !out.some(isUp)) {
     const ups = pool.filter(x => x.kind === 'monster' && !x.isNew), pu = push.length ? ups.find(x => x.id === push[0]) : null;
@@ -273,6 +254,7 @@ export function buildOffer(g, minRarity, reroll) {
   const leashOnly = g.x4s && g.x4s.leash >= 0 && !f.monsters.some((x, k) => !x && k !== g.x4s.leash);       // Twin Leash: when its zone is the only one free, a new summon comes common
   for (const c of out) if (c.any) { const r = rollSummon(g.rl, g.mods.luck, (MONSTERS[c.id] || {}).job, minRarity === 'legendary' ? 'epic' : minRarity, rarityCtx(g), leashOnly ? 'common' : null); c.rarity = r.rarity; c.roll = r.mods; delete c.any; }       // each new summon dealt is its own copy: rarity from luck, then its modifiers
   for (const c of out) if (c.kind === 'monster' && !c.isNew) { const own = f.monsters.find(x => x && x.id === c.id); if (own && c.to > own.level) c.steps = levelSteps(g, own, c.to - own.level); }       // the level card names its step: each level-up rolls a rarity like a weapon
+  for (const c of out) if (c.kind === 'spell' && TOMES[c.id]) { const st = tomeStep(g, c.id); c.rarity = st.rarity; c.mul = st.mul; c.text = stepLine(c.id, st.mul); }       // a tome card rolls its rarity, and the rarity sizes its step (TOME_MUL; Gamble x0.5 to x2)
   for (const c of out) { if (isUp(c)) seen[c.id] = g.offerN; } if (!reroll) g.lastOffered = out.map(c => c.id); else g.lastOffered = out.map(c => c.id);
   const flag = out.some(isUp); if (reroll && H.length) H[H.length - 1] = flag; else H.push(flag); if (H.length > 3) H.shift();
   return out;
@@ -352,17 +334,13 @@ function applyCard(g, c) {
       if (i >= 0) { const start = Math.min(monsterMax(c.id), Math.max(1 + f.bonusM[i], g.v2 ? v2Egg(g) : 1)); f.bonusM[i] = 0; f.monsters[i] = newMonster(c.id, start, g.rcos); if (c.roll) { f.monsters[i].rar = c.rarity; f.monsters[i].rm = c.roll; } g.event('summon', c.id); if (start > 1) g.event('banner', def(c.id).name + ' starts at level ' + start + ' (Tribute).'); }
     }
   } else if (c.kind === 'spell' || c.kind === 'trap') {
-    const s = f.spells.find(x => x && x.id === c.id);
-    if (s) { s.level = c.to; if (g.v2) { const again = x4Spell(g); if (again) s.level = Math.min(LEVELS.spellMax, s.level + again); } } else {       // Living Grimoire, Split Deck
+    const s = f.spells.find(x => x && x.id === c.id), mul = c.mul || 1, hp0 = g.p.maxHp;
+    if (s) { const n = Math.max(0, c.to - s.level); if (s.sum === undefined) s.sum = s.level; s.level += n; s.sum += mul * n; if (g.v2) { const again = Math.min(LEVELS.spellMax - s.level, x4Spell(g)); if (again > 0) { s.level += again; s.sum += mul * again; } } } else {       // Living Grimoire, Split Deck: the extra level takes the same step
       let i = f.spells.findIndex((x, k) => !x && f.bonusS[k] > 0); if (i < 0) i = f.spells.findIndex(x => !x);
       if (i < 0 && c.swap >= 0 && f.spells[c.swap] && f.spells[c.swap].id === c.swapFor) { i = c.swap; f.spells[i] = null; }       // a swap card: the Spell it names leaves its zone
-      if (i >= 0 && TRAPS[c.id]) { g.trapEver = true; g.trapsSet++; }
-      if (i >= 0) { const start = Math.min(LEVELS.spellMax, 1 + f.bonusS[i]); f.bonusS[i] = 0; f.spells[i] = { id: c.id, level: start, cd: 0, rootFx: 0 }; }
+      if (i >= 0) { const start = Math.min(LEVELS.spellMax, 1 + f.bonusS[i]); f.bonusS[i] = 0; f.spells[i] = { id: c.id, level: start, sum: mul + (start - 1), cd: 0, rootFx: 0 }; g.spellsSet = (g.spellsSet | 0) + 1; }       // a Tribute's extra levels come at a common step
     }
-    if (c.id === 'heart-of-the-cards') g.p.hp = Math.min(g.cfgHp + g.mods.maxLp + SPELLS[c.id].per.maxLp, g.p.hp + SPELLS[c.id].healNow);
-  } else if (c.kind === 'oneshot') {
-    if (c.id === 'second-wind') g.p.hp = g.p.maxHp;
-    if (c.id === 'storm-of-cards') g.storm = { left: ONE_SHOTS['storm-of-cards'].cards, t: 0 };
+    if (TOMES[c.id] && TOMES[c.id].stat === 'heart') { recompute(g); if (g.p.maxHp > hp0) g.p.hp = Math.min(g.p.maxHp, g.p.hp + (g.p.maxHp - hp0)); }       // Heart: the new health comes filled
   }
   f.picks++; recompute(g);
 }
@@ -401,7 +379,7 @@ export function chooseCard(g, idx) {
     g.coins -= c.price; sealSpend(g, c.price); c.sold = true; c.stockRef.sold = true; addItem(g, c.id); if (g.v2) v2Took(g, c.id); return true;
   }
   if (c.kind === 'item' || c.kind === 'blessing') g.emit(c.kind === 'item' ? 'item' : 'boon', ({ common: 0, rare: 1, epic: 2, legendary: 3 })[c.rarity || (ITEMS[c.id] || {}).rarity] | 0, 0, 0, c.id);       // the pick's sound: its rarity (a legendary item plays its own fanfare)
-  if (c.kind === 'item') { addItem(g, c.id); if (g.v2) v2Took(g, c.id); if (o.itemChest) { procEvent(g, 'chest'); if (g.v2) v2Event(g, 'chest'); } }
+  if (c.kind === 'item') { addItem(g, c.id); if (g.v2) v2Took(g, c.id); if (o.itemChest) { procEvent(g, 'chest'); if (g.v2) v2Event(g, 'chest'); if (c.rarity === 'legendary') tf(g, 'tfLegendChests'); } }       // a legendary chest counts toward Gamble
   else if (c.kind === 'blessing') addBlessing(g, c.id, c.mult);
   else if (c.kind === 'banish') { g.field.banished.add(c.id); g.event('banner', cardDef(c.id).name + ' will no longer be offered.'); }
   else if (c.kind === 'tribute') tributeCard(g, c);

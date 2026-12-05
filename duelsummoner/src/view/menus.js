@@ -5,8 +5,10 @@ import { DUELIST_INFO, DUELIST_ORDER, MASTERY, MAPS, DIFF_CHIPS, OATHS, OATH_BY_
 import { BOARDS, START_BOARDS } from '../data/boards.js';
 import { QUESTS, QUEST_TABS, RARITY_COLOUR } from '../data/quests.js';
 import { DIFFICULTY, DIFFICULTIES } from '../data/stages.js';
-import { MONSTERS, FUSIONS, SPELLS, TRAPS, ONE_SHOTS, DUELISTS } from '../data/cards.js';
-import { ITEMS } from '../data/items.js';
+import { MONSTERS, FUSIONS, SPELLS, DUELISTS } from '../data/cards.js';
+import { ITEMS, BLESSINGS, liveItem } from '../data/items.js';
+import { POWERUPS } from '../data/powerups.js';
+import { TOMES } from '../data/tomes.js';
 import { boardUrl, fetchBoard } from '../core/board.js';
 import { deviceClass } from '../ui/device.js';
 import { settingsHtml, bindSettingsScreen, tabsFor, optionsHtml, bindOptions } from './settings-screen.js';
@@ -19,7 +21,7 @@ import { BASICS, FAMILIES } from '../data/roster.js';
 import { summonMeta, summonOwned, nearestSummons, gameId } from '../core/summonUnlocks.js';
 import { thumbInto, HAND_BODY } from './thumbs.js';
 import { showcaseInto } from './showcase.js';
-const artOf = (kind, id) => kind === 'item' ? (ITEMS[id] && ITEMS[id].v2 ? 'it-' + id : '') : kind === 'regalia' ? 'rg-' + id : kind === 'card' && (SPELLS[id] || TRAPS[id] || ONE_SHOTS[id]) ? 'cd-' + id : kind === 'duelist' ? riderModel(id) || '' : '';
+const artOf = (kind, id) => kind === 'item' ? (ITEMS[id] && ITEMS[id].v2 ? 'it-' + id : '') : kind === 'regalia' ? 'rg-' + id : kind === 'card' && SPELLS[id] ? 'cd-' + id : kind === 'duelist' ? riderModel(id) || '' : '';
 
 // element colours of the Bestiary cards (violet is the Fusion colour and is used for Fusions only)
 const EL_COL = { fire: '#ff8a4c', lightning: '#ffe14a', ice: '#7fd8ff', light: '#fff2b8', dark: '#8f9bff', earth: '#d9b06a', poison: '#9be35a', wind: '#9ff0d0', fusion: '#b26bff' };
@@ -36,8 +38,8 @@ const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'
 const clockText = s => { s = Math.floor(s || 0); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 const bar = (frac, label) => '<div class="bar2"><i style="width:' + Math.round(Math.max(0, Math.min(1, frac)) * 100) + '%"></i><span>' + (label || '') + '</span></div>';
 const initial = id => (DUELIST_INFO[id] ? DUELIST_INFO[id].name[0] : '?');
-export const rewardText = r => !r ? '' : r.chips ? r.chips + ' gold' : r.card ? 'Unlocks card: ' + (MONSTERS[r.card] || SPELLS[r.card] || TRAPS[r.card] || ONE_SHOTS[r.card] || { name: r.card }).name : r.item ? 'Unlocks item: ' + (ITEMS[r.item] ? ITEMS[r.item].name : r.item) :
-  r.duelist ? 'Unlocks duelist: ' + DUELIST_INFO[r.duelist].name : r.outfit ? 'Unlocks an outfit' : r.regalia ? 'Unlocks Regalia' : '';
+export const rewardText = r => !r ? '' : r.chips ? r.chips + ' gold' : r.card ? 'Unlocks card: ' + (MONSTERS[r.card] || SPELLS[r.card] || { name: r.card }).name : r.item ? 'Unlocks item: ' + (ITEMS[r.item] ? ITEMS[r.item].name : r.item) :
+  r.duelist ? 'Unlocks duelist: ' + DUELIST_INFO[r.duelist].name : r.boon ? 'Unlocks boon: ' + (BLESSINGS[r.boon] ? BLESSINGS[r.boon].name : r.boon) : r.pickup !== undefined ? 'Unlocks pickup: ' + (POWERUPS[r.pickup] ? POWERUPS[r.pickup].name : r.pickup) : r.outfit ? 'Unlocks an outfit' : r.regalia ? 'Unlocks Regalia' : '';
 const STAT_LABEL = { reach: 'Reach', burnDps: 'Burn', burnDur: 'Burn', markDur: 'Mark Depth', markBonus: 'Mark Depth', move: 'Stride', dash: 'Dash', maxLp: 'Max LP', pickup: 'Magnet', xp: 'Insight', coinMult: 'Greed', luck: 'Fortune', armour: 'Guard', crit: 'Keen', dmgMult: 'Might', bossDmg: 'Hunter', monsterRate: 'Tempo', regen: 'Renewal', trapRecharge: 'Rewind', shopDiscount: 'Bargain' };
 
 export function initMenus(env) {
@@ -134,8 +136,8 @@ export function initMenus(env) {
     const mt = meta(), out = [];
     if (tab === 'Duelists') for (const id of DUELIST_ORDER) out.push({ id, kind: 'duelist', name: DUELIST_INFO[id].name, sub: DUELIST_INFO[id].title, open: mt.duelists.includes(id), text: DUELIST_INFO[id].passive, useful: [], toggle: false });
     else if (tab === 'Monsters') for (const id of Object.keys(MONSTERS).concat(Object.keys(FUSIONS))) { const D = MONSTERS[id] || FUSIONS[id], fus = !!FUSIONS[id]; out.push({ id, kind: 'card', name: D.name, open: fus || mt.unlockedCards.includes(id), text: D.text, useful: USEFUL_BY_ATTACK[D.attack.kind].concat((D.elements || []).map(e => USEFUL_BY_ELEMENT[e])), toggle: !fus }); }
-    else if (tab === 'Spells') for (const [set, label] of [[SPELLS, 'Spell'], [TRAPS, 'Spell (goes off)'], [ONE_SHOTS, 'Spell (acts once)']]) for (const id of Object.keys(set)) out.push({ id, kind: 'card', name: set[id].name, sub: label, open: mt.unlockedCards.includes(id), text: set[id].text, useful: Array.from(new Set(Object.keys(set[id].per || {}).map(k => STAT_LABEL[k] || k))), toggle: true });
-    else if (tab === 'Items') for (const id of Object.keys(ITEMS)) { if (!ITEMS[id].v2) continue; out.push({ id, kind: 'item', name: ITEMS[id].name, sub: ITEMS[id].rarity, open: true, text: ITEMS[id].text || '', useful: Array.from(new Set(Object.keys(ITEMS[id].mods || {}).map(k => STAT_LABEL[k] || k))), toggle: true }); }
+    else if (tab === 'Spells') for (const id of Object.keys(SPELLS)) out.push({ id, kind: 'card', name: SPELLS[id].name, sub: TOMES[id] && TOMES[id].earn ? 'Spell, earned' : 'Spell', open: mt.unlockedCards.includes(id), text: SPELLS[id].text, useful: TOMES[id] ? [TOMES[id].short] : [], toggle: true });       // the 27 tomes (5 Dec plan): one stat each
+    else if (tab === 'Items') for (const id of Object.keys(ITEMS)) { if (!liveItem(id)) continue;       /* the items cut on 5 Dec are never dealt */ out.push({ id, kind: 'item', name: ITEMS[id].name, sub: ITEMS[id].rarity, open: true, text: ITEMS[id].text || '', useful: Array.from(new Set(Object.keys(ITEMS[id].mods || {}).map(k => STAT_LABEL[k] || k))), toggle: true }); }
     else for (const q of QUESTS.filter(q => q.reward && q.reward.regalia)) out.push({ id: q.reward.regalia, kind: 'regalia', name: q.name, open: mt.regalia.includes(q.reward.regalia), text: 'A hat or trinket for your duelist.', useful: [], toggle: false });
     return out;
   }

@@ -1,13 +1,11 @@
 ﻿// Fix list part 5, NOW items. One test group per item, added as each one lands.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { Game } from '../src/sim/game.js'; import { onPlayerHurt } from '../src/sim/monsters.js'; import { TRAPS } from '../src/data/cards.js';
+import { Game } from '../src/sim/game.js'; import { onPlayerHurt } from '../src/sim/monsters.js';
 const mk = seed => { const g = new Game(seed, { mode: 'run', duelist: 'kael', offers: false }); g.god = true; g.spawnAcc = -1e9; return g; };
 
-test('2: a hurt-triggered trap and the Thornbound Locket give the attack source back, so the rest of its hits keep Pack Drill', () => {
-  const g = mk(41), id = Object.keys(TRAPS).find(k => TRAPS[k].trigger === 'hurt'); assert.ok(id, 'a hurt trap exists');
-  g.field.spells[0] = { id, level: 1, cd: 0 }; const src = g.srcIndex('some-monster'); g.curSrc = src; onPlayerHurt(g, false);
-  assert.equal(g.curSrc, src, 'the trap fired and put the source back');
-  g.field.spells[0] = null; g.mods.locket = 1; g.mods.armour = 5; g.curSrc = src; onPlayerHurt(g, false);
+test('2: the Thornbound Locket gives the attack source back, so the rest of its hits keep their source', () => {
+  const g = mk(41), src = g.srcIndex('some-monster');       // (the hurt-triggered Spells left on 5 Dec, when the Spells became tomes)
+  g.mods.locket = 1; g.mods.armour = 5; g.curSrc = src; onPlayerHurt(g, false);
   assert.equal(g.curSrc, src, 'the locket nova put the source back');
 });
 
@@ -37,10 +35,10 @@ test('4: the Graveyard Bell tolls the same whoever lands the kill, and reads its
 });
 
 import { recompute } from '../src/sim/field.js'; import { SPELLS } from '../src/data/cards.js';
-test('5: Kindling Rite burn scales with level, and the card says so', () => {
-  const g = mk(71); g.field.spells[0] = { id: 'kindling-rite', level: 5, cd: 0 }; recompute(g);
-  assert.ok(Math.abs(g.mods.burnDps - 7.0) < 1e-9, 'level 5 gives 7.0 damage a second: ' + g.mods.burnDps); assert.ok(Math.abs(g.mods.burnDur - 7.0) < 1e-9);
-  assert.match(SPELLS['kindling-rite'].text, /For each level/, 'the card text is per level');
+test('5: the Linger tome (Kindling Rite\'s place) lengthens every status by its steps, and the card says a level', () => {
+  const g = mk(71); recompute(g); const base = g.mods.linger || 0; g.field.spells[0] = { id: 'tome-linger', level: 5, sum: 5, cd: 0 }; recompute(g);
+  assert.ok(Math.abs(g.mods.linger - base - 0.4) < 1e-9, 'five common steps: statuses last 40% longer: ' + g.mods.linger);
+  assert.match(SPELLS['tome-linger'].text, /a level/, 'the card text is per level');
 });
 
 import { updateEnemies } from '../src/sim/enemies.js';
@@ -84,9 +82,9 @@ test('9: Mira\'s pair hurts and marks a lone boss, and a boss is marked first ev
 });
 
 import { CFG } from '../src/data/config.js';
-test('10: Collector\'s Eye level 5 reaches 13.75 m, and Magnet stops at the tuning cap', () => {
-  const g = mk(111); g.field.spells[0] = { id: 'collectors-eye', level: 5, cd: 0 }; recompute(g);
-  assert.ok(Math.abs(g.mods.pickup - 1.75) < 1e-9, 'pickup ' + g.mods.pickup); assert.ok(Math.abs(CFG.xp.magnet * (1 + g.mods.pickup) - 13.75) < 1e-9, 'range ' + CFG.xp.magnet * (1 + g.mods.pickup));
+test('10: the Pull tome (Collector\'s Eye\'s place) at five steps adds 75% pickup range, and Magnet stops at the tuning cap', () => {
+  const g = mk(111); recompute(g); const base = g.mods.pickup; g.field.spells[0] = { id: 'tome-pull', level: 5, sum: 5, cd: 0 }; recompute(g);
+  assert.ok(Math.abs(g.mods.pickup - base - 0.75) < 1e-9, 'pickup ' + g.mods.pickup); assert.ok(Math.abs(CFG.xp.magnet * (1 + g.mods.pickup) - CFG.xp.magnet * (1.75 + base)) < 1e-9, 'range ' + CFG.xp.magnet * (1 + g.mods.pickup));
   for (let i = 0; i < 12; i++) g.items.push('lodestone'); recompute(g); assert.equal(g.mods.pickup, K.magCap, 'clamped at the cap'); assert.ok(g.mods.raw.pickup > K.magCap, 'the raw sum is kept for the panel');
 });
 

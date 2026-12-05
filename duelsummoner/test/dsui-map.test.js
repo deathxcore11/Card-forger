@@ -54,12 +54,14 @@ test('handOps: two zones that become a Fusion are one fuse, not a summon and a c
   const a = [mon('A', 10), mon('B', 10), null, null], b = [mon('F', 1, { fus: true }), null, null, null];
   const ops = handOps(a, b); assert.equal(ops.length, 1); assert.deepEqual([ops[0].op, ops[0].a, ops[0].b], ['fuse', 0, 1]);
 });
-test('spells: only the Spells the kit draws keep a zone, in order, with the game totals', () => {
-  const out = spellsFromField([{ id: 'kindling-rite', level: 2 }, { id: 'pack-drill', level: 3 }], dressSpellForKit);
-  assert.equal(out[0].id, 'cd-pack-drill'); assert.equal(out[0].tot, 63); assert.equal(out[1], null); assert.equal(spellKitId('runners-sash'), null);
+test('spells: every tome keeps a zone, in order, with the game totals (the sum of its steps); an old Spell id is not drawn', () => {
+  const out = spellsFromField([{ id: 'tome-linger', level: 2, sum: 2 }, { id: 'tome-might', level: 3, sum: 4.33 }], dressSpellForKit);
+  assert.equal(out[0].id, 'cd-tome-linger'); assert.equal(out[0].tot, 16); assert.equal(out[1].id, 'cd-tome-might'); assert.equal(out[1].tot, 30.3); assert.equal(out[2], null);
+  assert.equal(spellKitId('runners-sash'), null); assert.equal(spellKitId('pack-drill'), null);
+  assert.equal(spellsFromField([{ id: 'tome-heart', level: 5 }], dressSpellForKit)[0].tot, 60, 'a held tome with no sum counts its level as common steps');
 });
 test('spellOps: a new Spell is set, a higher level carries its step', () => {
-  const a = [{ id: 'cd-pack-drill', lv: 1, tot: 21 }, null, null, null], b = [{ id: 'cd-pack-drill', lv: 2, tot: 42 }, { id: 'cd-swift-draw', lv: 1, tot: 28 }, null, null];
+  const a = [{ id: 'cd-tome-might', lv: 1, tot: 21 }, null, null, null], b = [{ id: 'cd-tome-might', lv: 2, tot: 42 }, { id: 'cd-tome-tempo', lv: 1, tot: 28 }, null, null];
   const ops = spellOps(a, b); assert.equal(ops[0].step, 21); assert.equal(ops[1].fresh, true);
 });
 test('offers: the kit takes level-ups, shrines and item chests only', () => {

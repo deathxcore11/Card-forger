@@ -1,13 +1,13 @@
 // Cards, levels, offers and Fusion rules. All numbers here; src/sim reads them by name.
 // Rules (owner, 22 Nov): monsters level 1 to 10 with three forms (levels 1, 5, 10); Fusion needs both named partners at level 10;
-// a Fusion is a new monster from level 1 with its own three forms; Spells and Traps level 1 to 5 and never fuse.
+// a Fusion is a new monster from level 1 with its own three forms; Spells are tomes, level 1 to 99, and never fuse (5 Dec).
+import { TOME_LIST, TOME_MAX, cardText } from './tomes.js';
 export const XP = { table: [9.7,14.7,20.3,26.3,32.9,39.9,47.5,55.5,64.1,73.1,82.7,92.7,103.3,114.3,125.9,137.9,150.5,163.5,177.1,191.1,205.7,220.7,236.3,252.3], tail: 1.07, base: 2.5, perLevel: 0.35, quad: 0.038, early: 0, earlyTo: 9 };         // xp to go from level L to L+1 = base + perLevel * L + quad * L * L
-export const LEVELS = { monsterMax: 10, fusedMax: 10, spellMax: 5 };
+export const LEVELS = { monsterMax: 10, fusedMax: 10, spellMax: TOME_MAX };
 export const OFFER = {
   size: 3, redraws: 2, banishes: 1, passCoins: 6,
   // the tier each slot asks for is rolled from src/data/rarity.js (the 'card' table, with the run's clock, stage, difficulty and luck)
   secondMonsterByLevel: 3,                                           // the duelist's partner monster is forced into an offer by here
-  trapByLevel: 4,                                                    // a Trap is forced by here if none is set
   chestRarityFloor: 'rare',
   fusionPushAt: 3,                                                   // once one partner of a Fusion pair you field is this level, the pair's upgrades are offered in every offer (not 2 of 3), the lower partner first
   guaranteeMonsterUpgrade: true                                       // every offer holds at least one upgrade for a monster you already field
@@ -57,29 +57,12 @@ export function formOf(id, level) {
   return f;
 }
 
-// Spells: levels are stacks. "per" values are added per stack.
-export const SPELLS = {
-  'toll-of-ash': { name: 'Toll of Ash', rarity: 'rare', kind: 'spell', text: 'Every 5 s you pay 3% of your current health (never below 1). +10% Might per level.', per: { dmgMult: 0.10, toll: 1 } },
-  'kindling-rite': { name: 'Kindling Rite', rarity: 'rare', kind: 'spell', text: 'For each level, fire burns +1.4 damage a second and 1.4 s longer.', per: { burnDps: 1.4, burnDur: 1.4 } },
-  'deep-marks': { name: 'Deep Marks', rarity: 'rare', kind: 'spell', text: 'Marks last 4 s longer and add +14% damage taken per level.', per: { markDur: 4, markBonus: 0.14 } },
-  'pack-drill': { name: 'Pack Drill', rarity: 'rare', kind: 'spell', text: 'Monster hits do 21% more per level. The Source bracket: it rewards committing to one kind of damage, up to x3.', per: { drill: [0, 0.21] } },
-  'elemental-litany': { name: 'Elemental Litany', rarity: 'rare', kind: 'spell', text: '+17% damage in each element for every monster of it you field, per level. The Affinity bracket.', per: { affPerElement: 0.17 } },
-  'widening-rite': { name: 'Widening Rite', rarity: 'common', kind: 'spell', text: 'Your area attacks cover 20% more ground per level (up to +100% at level 5, radius x1.41). Shots keep their hit size.', per: { reach: 0.20 } },
-  'swift-draw': { name: 'Swift Draw', rarity: 'common', kind: 'spell', text: 'Your card throw is 28% faster per level.', per: { cardRate: 0.28 } },
-  'runners-sash': { name: "Runner's Sash", rarity: 'common', kind: 'spell', text: 'A second jump in the air. +14% dash distance per level.', per: { dash: 0.14 }, air: 1 },       // an ability, not raw speed: speed belongs to scaling (owner, 28 Nov)
-  'heart-of-the-cards': { name: 'Heart of the Cards', rarity: 'common', kind: 'spell', text: '+28 max health and heal 28 now.', per: { maxLp: 28 }, healNow: 28 },
-  'collectors-eye': { name: "Collector's Eye", rarity: 'common', kind: 'spell', text: '+35% pickup range per level.', per: { pickup: 0.35 } }       // XP gain belongs to scaling, not to cards (owner, 28 Nov)
-};
-export const ONE_SHOTS = {
-  'second-wind': { name: 'Second Wind', rarity: 'epic', kind: 'oneshot', text: 'Heal to full, once, now.' },
-  'storm-of-cards': { name: 'Storm of Cards', rarity: 'epic', kind: 'oneshot', text: '60 cards rain on the enemies: 4 damage each.', cards: 60, dmg: 4, seconds: 3 }
-};
-export const TRAPS = {
-  'gust-ward': { name: 'Gust Ward', rarity: 'rare', kind: 'trap', trigger: 'hurt', text: 'When you take damage: knocks back everything within 6 m, 2 damage.',
-    recharge: 10, rechargePerLevel: 0.9, radius: 6, dmg: 2, dmgPerLevel: 0.35, knock: 6 },
-  'pit-of-seals': { name: 'Pit of Seals', rarity: 'rare', kind: 'trap', trigger: 'crowd', text: '8 enemies within 4 m: a seal opens, 10 damage, roots 2 s.',
-    recharge: 14, rechargePerLevel: 0.9, crowd: 8, radius: 4, dmg: 10, dmgPerLevel: 0.35, root: 2 }
-};
+// Spells (the 5 Dec plan, owner's yes 2:07 PM ET): the 27 tomes of src/data/tomes.js, one stat each for every summon and its Fusions, level 1 to 99,
+// each level's step sized by the rarity its card rolls. The old Spells, Traps and one-shots left: their stats live on as tomes (OLD_SPELL_TOME),
+// Gust Ward and Pit of Seals as items (Shell Fragment, Pit Seal), Storm of Cards and Second Wind as pickups (src/data/powerups.js).
+export const SPELLS = Object.fromEntries(TOME_LIST.map(t => [t.id, { name: t.name, rarity: 'common', kind: 'spell', tome: true, stat: t.stat, text: cardText(t.id) }]));
+export const ONE_SHOTS = {};
+export const TRAPS = {};
 
 export const DUELISTS = {
   kael: { name: 'Kael, Ember Tamer', start: 'ember-wyvern', second: 'cinder-hatchling', rideStyle: { name: 'Ember Rider', text: 'Your landing slams leave the ground burning.' } },
@@ -95,15 +78,3 @@ export const TARGETS = {
   firstFusionSeconds: [330, 420],                                     // 5:30 to 7:00 with focused picks
   secondFusionShare: 0.15                                             // runs that reach a second Fusion: rare, under 15%
 };
-
-
-
-
-
-
-
-
-
-
-
-

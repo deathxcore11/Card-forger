@@ -3,6 +3,8 @@ import { earnDuelist } from './duelists.js';
 import { courtMeta, beatGod } from './court.js';
 import { summonMeta, applySummonRun } from './summonUnlocks.js';
 import { DECK_BOX, STARTER, OLD_STARTER } from '../data/meta.js';
+import { TOME_LIST, FIRST_TOMES, OLD_SPELL_TOME } from '../data/tomes.js';
+const TF_BEST = new Set(TOME_LIST.filter(t => t.earn && t.earn.stat.startsWith('best.')).map(t => t.earn.stat.slice(5)));
 import { START_BOARDS } from '../data/boards.js';
 import { QUESTS } from '../data/quests.js';
 import { SYSTEMS, SYSTEM_BY_ID, ROSTER_START, LEGACY_FREE, LEGACY_MAP } from '../data/systems.js';
@@ -159,6 +161,15 @@ export function migrateLadder(meta) {
   for (const k of ['minutes', 'doorsFound', 'deaths', 'pickups', 'boons']) if (T[k] === undefined) T[k] = 0; meta.totals = T; return meta;
 }
 
+// the Spells became tomes (5 Dec): every save opens the 12 first-run tomes; an old Spell it held opens the tome that took its place (OLD_SPELL_TOME), a Spell it had
+// switched off stays off as that tome, and the Spells with no tome (Swift Draw, Runner's Sash, Gust Ward, Second Wind, Storm of Cards) leave the save
+const OLD_SPELLS = ['swift-draw', 'runners-sash', 'gust-ward', 'second-wind', 'storm-of-cards'];
+export function migrateTomes(meta) {
+  const map = id => OLD_SPELL_TOME[id] || (OLD_SPELLS.includes(id) ? null : id), fix = L => [...new Set((L || []).map(map).filter(Boolean))];
+  meta.unlockedCards = fix(meta.unlockedCards); for (const id of FIRST_TOMES) if (!meta.unlockedCards.includes(id)) meta.unlockedCards.push(id);
+  if (meta.libraryOff) meta.libraryOff = fix(meta.libraryOff); return meta;
+}
+
 // ---- Oath seals: every Oath starts sealed; a feat in a normal run (sim/seals.js) breaks its seal for good. oathsOpen lists the unsealed ones. ----
 export const oathOpen = (meta, id) => (meta.oathsOpen || []).includes(id);
 // older saves had every Oath open: anyone who already KEPT an Oath (cleared a run with it sworn) keeps it; the rest start sealed
@@ -186,8 +197,9 @@ export function applyRun(meta, r) {
   if (r.ride) { const R2 = r.ride; T.slams = (T.slams || 0) + (R2.slams || 0); T.grindSec = (T.grindSec || 0) + Math.floor(R2.grindSec || 0); T.sealSets = (T.sealSets || 0) + (R2.sealSets || 0); T.loops = (T.loops || 0) + (R2.loops || 0); mx('combo', R2.bestCombo); }       // the ride quests' counters
   T.kills += r.kills || 0; T.chests += r.chestsOpened || 0; T.vases += r.vasesBroken || 0; T.runs += 1; T.bossKills += r.bossKills || 0;
   T.stagesCleared = (T.stagesCleared || 0) + (r.stagesCleared || 0); T.fusions = (T.fusions || 0) + (r.fusions || 0); T.godFusions = (T.godFusions || 0) + (r.godFusions || 0); T.wardenKills = (T.wardenKills || 0) + (r.wardenKilled ? 1 : 0);
-  mx('level', r.level); mx('timeSurvived', r.timeSurvived); mx('overtimeSeconds', r.overtimeSeconds); mx('trapsSet', r.trapsSet); mx('stagesCleared', r.stagesCleared);
-  if ((r.bossKills || 0) > 0 && !(r.trapsSet > 0)) B.bareBossKill = 1;
+  mx('level', r.level); mx('timeSurvived', r.timeSurvived); mx('overtimeSeconds', r.overtimeSeconds); mx('trapsSet', r.trapsSet); mx('stagesCleared', r.stagesCleared); mx('tomeLevel', r.tomeLevel);
+  if ((r.bossKills || 0) > 0 && !(r.spellsSet > 0)) B.bareBossKill = 1;       // Bare Hands: a gate boss with no Spell set
+  for (const k of Object.keys(r.tf || {})) if (TF_BEST.has(k)) mx(k, r.tf[k]); else T[k] = (T[k] || 0) + (r.tf[k] || 0);       // the earned tomes' counters: a best keeps the best run, a total adds up
   if (r.difficulty === 'hard') mx('hardStages', r.stagesCleared); if (r.difficulty === 'medium' && r.mode === 'run' && (r.stagesCleared || 0) >= 2) B.mediumFull = 1;       /* Medium is two acts (RUN-23) */
   for (const k of r.keys || []) meta.keys[k] = (meta.keys[k] || 0) + 1;
   for (const o of r.oathsKept || []) meta.oathCount[o] = (meta.oathCount[o] || 0) + 1;

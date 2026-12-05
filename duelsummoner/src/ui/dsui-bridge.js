@@ -6,7 +6,8 @@ import { cardDef } from '../sim/field.js';
 import { artOf } from '../view/offer.js';
 import { runClock, bossKit, rideKit, setKitBanner } from '../view/hud.js';
 import { pauseRows } from '../view/parkObjText.js';
-import { MONSTERS, FUSIONS, SPELLS, TRAPS } from '../data/cards.js';
+import { MONSTERS, FUSIONS, SPELLS } from '../data/cards.js';
+import { TOME_LIST, kitUnit } from '../data/tomes.js';
 import { rewardText } from '../view/menus.js';
 import { summonMeta } from '../core/summonUnlocks.js';
 import { OATHS, MAPS } from '../data/progress.js';
@@ -37,6 +38,9 @@ export function mountKit(env) {
     for (let i = U.length - 1; i >= 0; i--) { const u = U[i]; if (/^god-/.test(u.id)) { u.cost = GOD_PRICE; continue; } if (/^beat-/.test(u.id)) continue; if (keep.has(u.id)) u.cost = P.sys[u.id]; else U.splice(i, 1); }
     DSUI.data.deck.forEach((u, i) => { if (P.deck[i]) u.costs = P.deck[i]; });
     for (const u of U) if (u.need) u.need = u.need.filter(n => keep.has(n) || /^(beat|god)-/.test(n)); }
+  // the Spells are the game's tomes (5 Dec): the kit's list and its units come from src/data/tomes.js, so a zone shows the stat it lifts and its total
+  if (DSUI.SPELL) { for (const k of Object.keys(DSUI.SPELL)) delete DSUI.SPELL[k]; for (const t of TOME_LIST) DSUI.SPELL['cd-' + t.id] = kitUnit(t.id); }
+  DSUI.data.spells = TOME_LIST.map(t => ({ id: 'cd-' + t.id, n: t.name, r: 'c', t: SPELLS[t.id].text, kind: 'Spell' }));
 
   // ---- pictures: the game's own renders, taken once and kept
   const optDefault = id => (id === 'touchSize' ? (deviceClass() === 'phone' ? 'large' : 'medium') : defaultFor(id, deviceClass()));       // a phone's short screen gets the large touch buttons unless the player chose
@@ -208,10 +212,10 @@ export function mountKit(env) {
       const rds = (o.freeRedraws || 0) + g.field.redraws, ban = g.field.banishes | 0, card = o.type === 'level' || o.type === 'chest';
       const U = S.unl || (S.unl = {}); U.redraw = card && !(g.field.noRedraw && !o.freeRedraws); U.exile = card && ban > 0; U.pass = o.type === 'level' && !g.field.noPass; S.redraws = rds; S.exiles = ban; banish = false;
       if (scr === 'chest') { S.chest = { kind: chestKindOf(o.chest), item: 'it-' + o.cards[0].id }; S.chestRedraws = 0; S.offer = null; }
-      else { const look = c => { const D = c.kind === 'blessing' ? BLESSINGS[c.id] : c.kind === 'item' ? ITEMS[c.id] : c.kind === 'monster' || c.kind === 'fusion' ? cardDef(c.id) : SPELLS[c.id] || TRAPS[c.id] || cardDef(c.id) || {};
+      else { const look = c => { const D = c.kind === 'blessing' ? BLESSINGS[c.id] : c.kind === 'item' ? ITEMS[c.id] : c.kind === 'monster' || c.kind === 'fusion' ? cardDef(c.id) : SPELLS[c.id] || cardDef(c.id) || {};
           const zi = c.kind === 'monster' || c.kind === 'fusion' ? g.field.monsters.findIndex(m => m && m.id === c.id) : g.field.spells.findIndex(m => m && m.id === c.id);
-          const out = c.swapFor ? (c.kind === 'monster' ? cardDef(c.swapFor) : SPELLS[c.swapFor] || TRAPS[c.swapFor]) : null;       /* a swap card names the card that leaves its zone */
-          return { name: D && D.name, text: D && D.text, art: artOf(c, c.kind === 'monster' || c.kind === 'fusion' ? D : null) || '', el: ((D && D.elements) || [])[0], zone: zi >= 0 ? zi : c.swap >= 0 ? c.swap : zi, swapName: out && out.name }; };
+          const out = c.swapFor ? (c.kind === 'monster' ? cardDef(c.swapFor) : SPELLS[c.swapFor]) : null;       /* a swap card names the card that leaves its zone */
+          return { name: D && D.name, text: (c.kind === 'spell' && c.text) || (D && D.text), art: artOf(c, c.kind === 'monster' || c.kind === 'fusion' ? D : null) || '', el: ((D && D.elements) || [])[0], zone: zi >= 0 ? zi : c.swap >= 0 ? c.swap : zi, swapName: out && out.name }; };
         S.offer = { kind: scr === 'shrine' ? 'shrine' : 'level', cards: offerCardsFromGame(o, look, el => EL_COLOUR[el]) }; S.chest = null; }
       S.ofSeed = (S.ofSeed || 0) + 1; S.ofSel = 1;
       setOn(true); ui.show(scr, { instant: !ui.cur, push: false }); return true;

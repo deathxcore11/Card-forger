@@ -21,8 +21,8 @@ function score(g, c) {
     const m = g.field.monsters.find(x => x && x.id === c.id), isPair = pair.includes(c.id);
     if (FOCUS) s = isPair ? (c.isNew ? 90 : (m.level < 10 ? 85 : 20)) : fused ? (c.isNew ? 60 : 70) : 25;       // finish the pair, then grow the Fusion
     else s = c.isNew ? 60 : 40;
-  } else if (c.kind === 'spell') s = ({ 'swift-draw': 50, 'collectors-eye': 48, 'kindling-rite': 45, 'deep-marks': 40, 'runners-sash': 35, 'heart-of-the-cards': 38 })[c.id] || 30;
-  else if (c.kind === 'trap') s = 33; else s = c.id === 'second-wind' ? (g.p.hp < 40 ? 80 : 20) : 45;
+  } else if (c.kind === 'spell') s = ({ 'tome-tempo': 50, 'tome-pull': 48, 'tome-might': 47, 'tome-linger': 45, 'tome-brand': 40, 'tome-heart': 38 })[c.id] || 30;
+  else s = 45;
   return s;
 }
 

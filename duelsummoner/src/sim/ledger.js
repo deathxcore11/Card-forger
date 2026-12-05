@@ -2,7 +2,7 @@
 // Pure and integer-friendly: only + - * / and comparisons, so it is safe for the deterministic sim and the native port.
 // Ported since: caps (caps.js), the hurt pipeline and Guard (game.js hurtPlayer). Still to come: reactions, Tuning rolls, duelist passives and the full stat sheet (see the integration notes).
 import { K } from '../data/tuning.js';
-import { MONSTERS, FUSIONS, SPELLS, TRAPS } from '../data/cards.js';
+import { MONSTERS, FUSIONS, SPELLS } from '../data/cards.js';
 import { ITEMS } from '../data/items.js';
 
 // linear up to a, then hyperbolic toward a + k
@@ -23,7 +23,7 @@ export const sourceBracket = s => (s > 0 ? 1 + knee(s, K.knee2, K.kneeK2) : 1); 
 export const affinityBracket = mean => 1 + Math.min(mean > 0 ? mean : 0, K.affCap);                  // bracket 3: the hit's element(s); several elements use the mean
 export const overtimeBracket = n => 1 + K.otSlope * (n > 0 ? n : 0);                                  // bracket 8: Overtime resolve
 // which Drill a damage source feeds: 0 monster or Fusion, 1 card throw, 2 trap, 3 spell, 4 item, -1 none
-export function sourceClass(name) { if (MONSTERS[name] || FUSIONS[name]) return 0; if (name === 'card-throw' || name === 'storm-of-cards') return 1; if (TRAPS[name]) return 2; if (SPELLS[name]) return 3; if (ITEMS[name]) return 4; return -1; }
+export function sourceClass(name) { if (MONSTERS[name] || FUSIONS[name]) return 0; if (name === 'card-throw' || name === 'storm-of-cards') return 1; if (SPELLS[name]) return 3; if (ITEMS[name]) return 4; return -1; }
 export const BRACKET_NAMES = ['Base', 'Might', 'Source', 'Affinity', 'Target', 'Crit', 'Reaction', 'Duelist', 'Overtime', 'Hidden'];
 export const critMul = fero => (K.critBase + fero > K.critCap ? K.critCap : K.critBase + fero);
 export const keenChance = pts => K.keenBase + K.keenSpan * hyp(pts, K.keenK);

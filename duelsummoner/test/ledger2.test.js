@@ -26,11 +26,11 @@ test('self-damage: never kills, 1 HP floor, grants no i-frames, ignores dash i-f
   const t = mk(); t.mods.armour = 3; t.p.hp = 50; t.hurtPlayer(10, false, 'enemy'); assert.ok(Math.abs(t.p.hp - 43.75) < 1e-9, 'armour 3 = 12 Guard = 37.5% off: ' + t.p.hp); t.p.hp = 50; t.hurtPlayer(10, false, 'enemy', 4); assert.equal(t.p.hp, 40, 'TRUE damage ignores Guard');
 });
 
-test('Toll of Ash: pays 3% of current LP every 5 s, never kills, adds +10% Might a level', () => {
-  const g = mk(); g.field.spells[0] = { id: 'toll-of-ash', level: 3, cd: 0, rootFx: 0 }; g.god = false;
-  import('../src/sim/field.js').then(() => {});
+test('Toll tome: pays 3% of current LP every 5 s, never kills, adds +10% damage a step', () => {
+  const g = mk(); g.god = false;
   return import('../src/sim/field.js').then(F => {
-    F.recompute(g); assert.ok(Math.abs(g.mods.dmgMult - 0.30) < 1e-9, 'might ' + g.mods.dmgMult); assert.equal(g.mods.toll, 3);
+    F.recompute(g); const base = g.mods.dmgMult; g.field.spells[0] = { id: 'tome-toll', level: 3, sum: 3, cd: 0, rootFx: 0 }; F.recompute(g);
+    assert.ok(Math.abs(g.mods.dmgMult - base - 0.30) < 1e-9, 'damage +' + (g.mods.dmgMult - base)); assert.equal(g.mods.toll, 1, 'one Toll tome, whatever its level');
     const hp0 = g.p.hp; for (let i = 0; i < 60 * 11; i++) g.tick(idle); assert.ok(g.p.hp < hp0 && g.p.hp > hp0 * 0.9, 'LP ' + g.p.hp);
     g.p.hp = 2; for (let i = 0; i < 60 * 60; i++) g.tick(idle); assert.ok(g.p.hp >= 1 && !g.over, 'the Toll never takes you below 1 (hp ' + g.p.hp + ')');
   });
@@ -44,12 +44,13 @@ test('Thornbound Locket: a nova of 6 x Guard on every hurt, capped, with a ceili
   const g3 = mk(); F.recompute(g3); g3.mods.armour = 500; g3.mods.locket = 1; spawnEnemy(g3, 'husk', { x: 2, z: 0 }); g3.en.hp.fill(1e6); g3.grid.rebuild(g3.en.max, g3.en.x, g3.en.z, g3.en.alive); g3.hurtPlayer(5, false, 'e'); assert.ok(1e6 - g3.en.hp[0] <= 6 * K.locketGuardCap + 1, 'Guard counts up to 120');
 });
 
-test('one cap on every hurt-triggered effect: enemy hits and self-damage share it', () => {
-  const g = mk(); g.field.spells[0] = { id: 'gust-ward', level: 1, cd: 0, rootFx: 0 }; g.items.push('thornbound-locket'); g.god = false;
-  let t0 = g.trapsFired; for (let i = 0; i < 100; i++) { g.p.hp = 100; g.hurtPlayer(1, false, 'enemy'); g.field.spells[0].cd = 0; }
-  assert.ok(g.trapsFired - t0 <= 1, 'a flood of hits in one tick fires the trap at most once (' + (g.trapsFired - t0) + ')');
+test('one cap on every hurt-triggered effect: enemy hits and self-damage share it', async () => {
+  const F = await import('../src/sim/field.js');
+  const g = mk(); g.items.push('thornbound-locket'); F.recompute(g); g.god = false;
+  let t0 = g.caps.taken[CAP.HURT_FIRE]; for (let i = 0; i < 100; i++) { g.p.hp = 100; g.hurtPlayer(1, false, 'enemy'); }
+  assert.ok(g.caps.taken[CAP.HURT_FIRE] - t0 <= 1, 'a flood of hits in one tick fires the Locket at most once (' + (g.caps.taken[CAP.HURT_FIRE] - t0) + ')');
   assert.ok(g.caps.denied[CAP.HURT_FIRE] > 0);
-  const s = mk(); s.field.spells[0] = { id: 'gust-ward', level: 1, cd: 0, rootFx: 0 }; let fired = 0; for (let i = 0; i < 200; i++) { s.field.spells[0].cd = 0; const f0 = s.trapsFired; s.hurtPlayer(1, false, 'Toll', 1); fired += s.trapsFired - f0; refillCaps(s, 1 / 60); }
+  const s = mk(); s.items.push('thornbound-locket'); F.recompute(s); let fired = 0; for (let i = 0; i < 200; i++) { const f0 = s.caps.taken[CAP.HURT_FIRE]; s.p.hp = 100; s.hurtPlayer(1, false, 'Toll', 1); fired += s.caps.taken[CAP.HURT_FIRE] - f0; refillCaps(s, 1 / 60); }
   assert.ok(fired <= 4, 'self-damage fires at most ' + fired + ' in about 3 s (self allowance is 12 a minute)');
 });
 

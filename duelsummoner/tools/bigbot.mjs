@@ -15,8 +15,8 @@ import { DOOR } from '../src/sim/door.js';
 import { railsNear, sealsNear } from '../src/sim/rails.js';
 import { arenaSealSpots } from '../src/sim/world.js';
 import { tap, tapEnd } from './raritytap.mjs';       // RARITY_OUT=file: one line per run of every offer's rarities (tools/rarityreport.mjs)
-const BUILDS = { rail: ['ember-wyvern', 'kindling-rite', 'twinflare-tyrant', 'pack-drill', 'rails', 'poise', 'ruin-chalk'], meteor: ['cinder-hatchling', 'elemental-litany', 'widening-rite', 'heart-of-the-cards', 'pop', 'quake', 'dune-kite'],
-  seal: ['rune-apprentice', 'sigil-familiar', 'astral-magus', 'deep-marks', 'pit-of-seals', 'flowkeep'], reckless: ['ember-wyvern', 'cinder-hatchling', 'swift-draw', 'whirl'] };
+const BUILDS = { rail: ['ember-wyvern', 'tome-linger', 'twinflare-tyrant', 'tome-might', 'rails', 'poise', 'ruin-chalk'], meteor: ['cinder-hatchling', 'tome-affinity', 'tome-width', 'tome-heart', 'pop', 'quake', 'dune-kite'],
+  seal: ['rune-apprentice', 'sigil-familiar', 'astral-magus', 'tome-brand', 'tome-hold', 'flowkeep'], reckless: ['ember-wyvern', 'cinder-hatchling', 'tome-tempo', 'whirl'] };
 const RIDERS = ['rail', 'meteor', 'seal', 'reckless'];
 // (near the door, and in the gate fight, the bot steps off and fights on foot: its fighting moves are the walker's)
 // the riding layer: kick the card out, steer where the walking bot wanted to go, and trick by build; its own counter, never the sim's streams
@@ -60,12 +60,12 @@ function metaFor() {
   if (UNLOCKED) { m.stagesOpen = FULL ? 3 : 1; for (const id of ['hunters-mark', 'traders-seal', 'sharpened-edge', 'stacked-deck', 'summoners-chalk', 'field-banner', 'leather-vest', 'waterskin', 'herb-pouch', 'spyglass', 'iron-filings', 'treasure-sack', 'rabbit-foot', 'vampire-fang', 'echo-bell', 'last-stand', 'second-breath', 'level-spark']) if (!m.unlockedItems.includes(id)) m.unlockedItems.push(id); for (const b of ['fortune', 'precision', 'plunder', 'haste']) m.unlockedBoons.push(b); for (const k of [6, 8]) m.unlockedPickups.push(k); m.duelists.push('mira'); }
   else if (FULL) m.stagesOpen = 3;
   if (RIDERS.includes(PLAYER) || PLAYER === 'walker') { for (const id of Object.keys(CARDS_ALL)) if (!m.unlockedCards.includes(id)) m.unlockedCards.push(id); for (const id of Object.keys(ITEMS_ALL)) if (!m.unlockedItems.includes(id)) m.unlockedItems.push(id); for (const b of Object.keys(BOONS_ALL)) if (!m.unlockedBoons.includes(b)) m.unlockedBoons.push(b); }       // the build bots all play with everything open, so builds compare fairly
-  if (PLAYER === 'skilled') { m.stagesOpen = 3; for (const id of Object.keys(ITEMS_ALL)) if (!m.unlockedItems.includes(id)) m.unlockedItems.push(id); for (const b of Object.keys(BOONS_ALL)) if (!m.unlockedBoons.includes(b)) m.unlockedBoons.push(b); for (let k = 2; k <= 11; k++) if (!m.unlockedPickups.includes(k)) m.unlockedPickups.push(k); }
+  if (PLAYER === 'skilled') { m.stagesOpen = 3; for (const id of Object.keys(ITEMS_ALL)) if (!m.unlockedItems.includes(id)) m.unlockedItems.push(id); for (const b of Object.keys(BOONS_ALL)) if (!m.unlockedBoons.includes(b)) m.unlockedBoons.push(b); for (let k = 2; k <= 13; k++) if (!m.unlockedPickups.includes(k)) m.unlockedPickups.push(k); }
   return simMeta(m);
 }
 import { ITEMS as ITEMS_ALL, BLESSINGS as BOONS_ALL } from '../src/data/items.js';
-import { MONSTERS as M_ALL, FUSIONS as F_ALL, SPELLS as S_ALL, TRAPS as T_ALL } from '../src/data/cards.js';
-const CARDS_ALL = { ...M_ALL, ...S_ALL, ...T_ALL };
+import { MONSTERS as M_ALL, FUSIONS as F_ALL, SPELLS as S_ALL } from '../src/data/cards.js';
+const CARDS_ALL = { ...M_ALL, ...S_ALL };
 
 // a tiny generator of its own, so the bot never touches the sim's streams
 const lcg = seed => { let s = seed >>> 0; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; };

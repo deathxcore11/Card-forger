@@ -71,7 +71,7 @@ await run('levelup_offer', `
 await run('field_full', `
   auto(); fresh('kael'); g.field.monsters.forEach((m, i) => {}); const F = g.field;
   F.monsters = [{ id: 'ember-wyvern', level: 10 }, { id: 'cinder-hatchling', level: 6 }, { id: 'rune-apprentice', level: 3 }, { id: 'sigil-familiar', level: 1 }].map(m => ({ ...m, cd: 0 }));
-  F.spells = [{ id: 'kindling-rite', level: 3, cd: 0 }, { id: 'swift-draw', level: 2, cd: 0 }, { id: 'gust-ward', level: 1, cd: 0 }, { id: 'collectors-eye', level: 5, cd: 0 }];
+  F.spells = [{ id: 'tome-linger', level: 3, sum: 3, cd: 0 }, { id: 'tome-tempo', level: 2, sum: 2, cd: 0 }, { id: 'tome-hold', level: 1, sum: 1, cd: 0 }, { id: 'tome-pull', level: 5, sum: 5, cd: 0 }];
   FD.recompute(g); D.drive(0.5); await still(); return { monsters: F.monsters.map(m => m.id + ' L' + m.level), spells: F.spells.map(s => s.id + ' L' + s.level), forms: F.monsters.map(m => 'form ' + (m.level >= 10 ? 3 : m.level >= 5 ? 2 : 1)) };`, 'c2-field-4-and-4');
 await run('fusion', `
   fresh('kael'); const F = g.field; F.monsters[0] = { id: 'ember-wyvern', level: 10, cd: 0 }; F.monsters[1] = { id: 'cinder-hatchling', level: 10, cd: 0 };
@@ -99,7 +99,7 @@ await run('defeat_screen', `
   const saved = JSON.parse(localStorage.getItem('duelsummoner.save') || 'null');
   return { first, savedRecord: saved && saved.records.kael };`, 'd1-defeat-screen-cause');
 await run('three_minute_moment', `
-  fresh('kael'); g.god = true; g.opts.offers = false; g.t = 175; g.spawnAcc = 0; g.flags.warden = false; g.boss.state = 'idle'; g.field.monsters[1] = { id: 'cinder-hatchling', level: 5, cd: 0 }; g.field.spells[0] = { id: 'gust-ward', level: 1, cd: 0 }; g.field.spells[1] = { id: 'pit-of-seals', level: 1, cd: 0 };
+  fresh('kael'); g.god = true; g.opts.offers = false; g.t = 175; g.spawnAcc = 0; g.flags.warden = false; g.boss.state = 'idle'; g.field.monsters[1] = { id: 'cinder-hatchling', level: 5, cd: 0 }; g.field.spells[0] = { id: 'tome-bulwark', level: 1, sum: 1, cd: 0 }; g.field.spells[1] = { id: 'tome-hold', level: 1, sum: 1, cd: 0 };
   FD.recompute(g); g.p.hp = 62; D.drive(7); await still(); return { t: +g.t.toFixed(0), enemies: g.enemyCount(), kinds: [...new Set(Array.from(g.en.kind).filter((k, i) => g.en.alive[i]))] };`, 'd2-three-minute-moment');
 
 R.pageErrors = JSON.parse(await b.evalIn('JSON.stringify(window.__errs || [])')).filter(e => !/404/.test(e));

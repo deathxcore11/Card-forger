@@ -21,6 +21,7 @@ import { ruleHit, ruleDeath } from './desert.js';
 import { takeGold } from './econ.js';
 import { ECON } from '../data/economy.js';
 import { healP, chainAdd } from './items4.js';
+import { lingerK, tf } from './tomes.js';
 
 export const PICK_XP = 0, PICK_COIN = 1, PICK_HEART = 2;
 const tmp = { x: 0, y: 0, z: 0 };
@@ -50,7 +51,7 @@ export function damageEnemy(g, i, dmg, o) {
   if (BD) { const x1 = b1 - 1, x2 = b2 - 1, x3 = b3 - 1, x4 = b4 - 1, x5 = crit ? K.critBase - 1 : 0, x8 = b8 - 1, tot = x1 + x2 + x3 + x4 + x5 + x8; if (tot > 1e-9) { const sh = d / tot; BD[1] += sh * x1; BD[2] += sh * x2; BD[3] += sh * x3; BD[4] += sh * x4; BD[5] += sh * x5; BD[8] += sh * x8; } }       // where the damage came from, for the end-of-run screen (each bracket's share of the extra damage; no logs, so it stays inside the sim's maths rule)
   { const land = d < e.hp[i] ? d : e.hp[i] > 0 ? e.hp[i] : 0; g.logDealt(land, d - land); if (g.effTap) g.effTap(land); }       /* the log keeps the damage that landed, overkill apart (g.overkill); effTap: measuring only (tools/balancesim.mjs) */ if (el) { const T = g.elTally || (g.elTally = new Float64Array(8)); T[31 - Math.clz32(el & -el)] += d; }       // which element has dealt the most this run (a Totem Carrier resists it)
   e.hp[i] -= d; e.flash[i] = 0.07; g.emit('hit', d, e.x[i], e.z[i], crit | (el << 1));       // flags for the view: bit 0 crit, bits 1+ element mask
-  if (el & ELEMENTS.fire.bit) v2Burn(g, i, ELEMENTS.fire.burn.dur + g.mods.burnDur, ELEMENTS.fire.burn.dps + g.mods.burnDps);
+  if (el & ELEMENTS.fire.bit) v2Burn(g, i, (ELEMENTS.fire.burn.dur + g.mods.burnDur) * lingerK(g), ELEMENTS.fire.burn.dps + g.mods.burnDps);
   const fresh = e.fresh[i]; e.fresh[i] = 0;
   const chainAfter = (el & ELEMENTS.lightning.bit) && !o.noChain;
   if (o.kx !== undefined) {
@@ -79,7 +80,7 @@ function chain(g, from, x, z, dmg, hops) {
     const bx = e.x[best], by = e.y[best], bz = e.z[best];
     addFx(g, { type: 'bolt', owner: 0, el: 'lightning', x: x, y: y + 0.9, z: z, x2: bx, y2: by + 0.9, z2: bz, dur: 0.3, seed: best + 1, w: 0.12 });       // the link arc: the record carries the source point as well as the target
     addFx(g, { type: 'ring', owner: 0, el: 'lightning', x: bx, y: by + 0.5, z: bz, r: 1.0, dur: 0.2, color: 0x7fe8ff });
-    damageEnemy(g, best, dmg, { noCrit: true, noChain: true });
+    damageEnemy(g, best, dmg, { noCrit: true, noChain: true }); if (!e.alive[best]) tf(g, 'tfChainKills');       // a chain kill counts toward the Chain tome
     from = best; x = bx; y = by; z = bz; dmg *= C.falloff;
   }
 }
@@ -87,6 +88,7 @@ export const chainFrom = chain;
 
 export function killEnemy(g, i) {
   const e = g.en; if (!e.alive[i]) return;
+  if ((g.fx3 && g.fx3.el[i]) || e.burn[i] > 0 || e.mark[i] > 0) tf(g, 'tfStatusKills');       // it died carrying a status: toward the Spread tome
   e.alive[i] = 0; g.kills++; g.emit('kill', e.kind[i], e.x[i], e.z[i]); if (g.killBy) g.killBy[g.curSrc] = (g.killBy[g.curSrc] || 0) + 1;
   if (g.v2) { let c0 = g.srcClassOf[g.curSrc]; if (c0 === undefined) c0 = g.srcClassOf[g.curSrc] = sourceClass(g.srcNames[g.curSrc]); v2Kill(g, i, c0); }
   if (g.big) { if (g.mods.killHeal > 0 && g.kills % 20 === 0) healP(g, g.mods.killHeal); if (g.procs && g.procs.length) procEvent(g, 'kill', { x: e.x[i], y: e.y[i], z: e.z[i] }); } { let cl = g.srcClassOf[g.curSrc]; if (cl === undefined) cl = g.srcClassOf[g.curSrc] = sourceClass(g.srcNames[g.curSrc]); sealKill(g, cl); }

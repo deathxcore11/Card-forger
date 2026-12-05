@@ -3,8 +3,10 @@ import { K } from '../data/tuning.js';
 import { CAP, capReady, capTake } from './caps.js';
 import { takeBuf, freeBuf } from './scratch.js';
 // What the monsters on your field do each tick, plus Traps and one-shot Spells. Every number comes from data/cards.js.
-import { atan2, cos, pow, sin } from './dmath.js';
-import { MARKS, TRAPS, ONE_SHOTS, FUSIONS, formOf } from '../data/cards.js';
+import { atan2, cos, sin } from './dmath.js';
+import { MARKS, FUSIONS, formOf } from '../data/cards.js';
+import { STORM } from '../data/powerups.js';
+import { lingerK } from './tomes.js';
 import { summonSize } from '../data/scale.js';
 import { heightAt } from './terrain.js';
 import { resolveColliders } from './colliders.js';
@@ -13,7 +15,7 @@ import { fireShot, fireLob, fireHoming, KIND_FIRE, splash, AREA_SHARE } from './
 import { damageEnemy, addFx, addTele, explode } from './combat.js';
 import { def, param, damageOf } from './field.js';
 import { modOf } from '../data/summonMods.js';
-import { v2Rate, v2Attacked, v2Trap } from './items3.js';
+import { v2Rate, v2Attacked } from './items3.js';
 import { prismOf } from './fusion.js';
 import { colossusCd } from './items4.js';
 import { elemBits } from '../data/elements.js';
@@ -154,7 +156,7 @@ function attack(g, m, D, A) {
       for (const sp of g.sp) { if (!sp.alive || sp.dead) continue; const dx = sp.x - m.x, dz = sp.z - m.z, d = dx * dx + dz * dz, rr = range + sp.radius; if (d < rr * rr) pick.push({ i: -1, sp, d, marked: sp.mark > 0 ? 1 : 0, big: 1 }); }       // elites and bosses can be marked too
       if (!pick.length) return false;
       pick.sort((a, b) => a.marked - b.marked || (b.big | 0) - (a.big | 0) || a.d - b.d);               // unmarked ones first, a boss or elite before the swarm, then nearest first
-      const dur = MARKS.duration + g.mods.markDur;
+      const dur = (MARKS.duration + g.mods.markDur) * lingerK(g);       // Linger
       for (let k = 0; k < Math.min(n, pick.length); k++) { const P = pick[k]; if (P.sp) { P.sp.mark = dur; g.damageSpecial(P.sp, dmg, m.x, m.z, { noCrit: true, elem: flame }); } else { e.mark[P.i] = dur; damageEnemy(g, P.i, dmg, { noCrit: true, elem: flame }); } }
       addFx(g, { type: 'ring', owner: 0, x: m.x, y: m.y, z: m.z, r: 1.2, dur: 0.3, color: 0xb070ff });
       for (let k = 0; k < Math.min(n, pick.length, 4); k++) { const P = pick[k], i = P.i; addFx(g, { type: 'bolt', owner: 0, el: 'lightning', x: m.x, y: m.y - 0.3, z: m.z, x2: P.sp ? P.sp.x : e.x[i], y2: P.sp ? P.sp.y + 1.2 : e.y[i] + 0.9, z2: P.sp ? P.sp.z : e.z[i], dur: 0.15, color: 0x5fe8ff, seed: P.sp ? 99 : i }); }   // cyan rune bolts
@@ -192,56 +194,26 @@ function attack(g, m, D, A) {
   return false;
 }
 
-// ---- Traps ----
-// EV_HURT: every hurt-triggered effect (traps and the Thornbound Locket) from enemy hits and self-damage alike sits under one per-minute cap
+// ---- the duelist is hurt ----
+// EV_HURT: every hurt-triggered effect (the Thornbound Locket; the Traps left on 5 Dec) from enemy hits and self-damage alike sits under one per-minute cap
 export function onPlayerHurt(g, self) {
-  let any = g.mods.locket > 0; if (!any) for (const s of g.field.spells) if (s && TRAPS[s.id] && TRAPS[s.id].trigger === 'hurt' && s.cd <= 0) { any = true; break; }
-  if (!any) return;
+  if (!(g.mods.locket > 0)) return;
   if (self && !capReady(g, CAP.HURT_SELF)) return;
   if (!capTake(g, CAP.HURT_FIRE)) return;
   if (self) capTake(g, CAP.HURT_SELF);
-  for (const s of g.field.spells) if (s && TRAPS[s.id] && TRAPS[s.id].trigger === 'hurt' && s.cd <= 0) fireTrap(g, s);
-  if (g.mods.locket > 0) locketNova(g);
+  locketNova(g);
 }
 const copyEff = n => 1 + (K.copyCap - 1) * (n - 1) / ((n - 1) + K.copyK);        // n copies act as 1, 2, 2.5, 2.8 ... toward x4
 function locketNova(g) {
   const guard = g.mods.armour * K.guardPerArmour, base = K.locketPerGuard * Math.min(guard, K.locketGuardCap) * copyEff(g.mods.locket);
   if (base <= 0) return;
-  const prev = g.curSrc; g.curSrc = g.srcIndex('thornbound-locket'); explode(g, g.p.x, g.p.y, g.p.z, K.locketRadius, 0, base, 0xd8b24a, 'Thornbound Locket'); g.curSrc = prev;       // the attack that set this off keeps its own source (and its Pack Drill) for the rest of its hits
-}
-function fireTrap(g, s) {
-  const T = TRAPS[s.id], p = g.p, e = g.en, lv = s.level - 1, prevSrc = g.curSrc; g.curSrc = g.srcIndex(s.id);
-  s.cd = T.recharge * pow(T.rechargePerLevel, lv) * (1 - g.mods.trapRecharge); g.trapsFired++; g.emit('sound', 3);
-  const dmg = T.dmg * (1 + T.dmgPerLevel * lv), TR = T.radius * g.reachK;
-  addFx(g, { type: 'ring', owner: 0, el: s.id === 'gust-ward' ? 'wind' : null, x: p.x, y: p.y, z: p.z, r: TR, dur: 0.5, color: s.id === 'gust-ward' ? 0xa0e0ff : 0xe8c56a });
-  const buf = takeBuf(), c = g.grid.query(p.x, p.z, TR, buf), caught = g.v2 && g.v2['trap-spring'] ? [] : null;
-  for (let k = 0; k < c; k++) {
-    const i = buf[k]; if (!e.alive[i]) continue;
-    const dx = e.x[i] - p.x, dz = e.z[i] - p.z;
-    if (dx * dx + dz * dz > TR * TR) continue;
-    if (caught) caught.push(i);
-    if (s.id === 'gust-ward') damageEnemy(g, i, dmg, { noCrit: true, kx: dx, kz: dz, knock: T.knock });
-    else { e.root[i] = T.root; damageEnemy(g, i, dmg, { noCrit: true }); }
-  }
-  freeBuf();
-  g.event('banner', T.name + ' fires!'); g.curSrc = prevSrc; if (caught && caught.length) v2Trap(g, caught);       // Trap Spring
+  const prev = g.curSrc; g.curSrc = g.srcIndex('thornbound-locket'); explode(g, g.p.x, g.p.y, g.p.z, K.locketRadius, 0, base, 0xd8b24a, 'Thornbound Locket'); g.curSrc = prev;       // the attack that set this off keeps its own source for the rest of its hits
 }
 export function updateTraps(g, dt) {
   const p = g.p, e = g.en;
-  for (const s of g.field.spells) {
-    if (!s || !TRAPS[s.id]) continue;
-    if (s.cd > 0) { s.cd -= dt; continue; }
-    const T = TRAPS[s.id];
-    if (T.trigger === 'crowd') {
-      const buf = takeBuf(), c = g.grid.query(p.x, p.z, T.radius + 6, buf); let n = 0;
-      for (let k = 0; k < c; k++) { const i = buf[k]; if (!e.alive[i]) continue; const dx = e.x[i] - p.x, dz = e.z[i] - p.z; if (dx * dx + dz * dz < T.radius * T.radius) n++; }
-      freeBuf();
-      if (n >= T.crowd) fireTrap(g, s);
-    }
-  }
-  // Storm of Cards: 60 cards rain on enemies over a few seconds
+  // Storm of Cards (a pickup since 5 Dec, src/sim/powerups.js): its cards rain on enemies over a few seconds
   if (g.storm) {
-    const S = ONE_SHOTS['storm-of-cards']; g.storm.t += dt;
+    const S = STORM; g.storm.t += dt;
     const due = Math.floor(S.cards * Math.min(1, g.storm.t / S.seconds)) - (S.cards - g.storm.left);
     g.curSrc = g.srcIndex('storm-of-cards');
     for (let k = 0; k < due && g.storm.left > 0; k++) {
