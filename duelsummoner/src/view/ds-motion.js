@@ -463,9 +463,12 @@ lib('summon_fusion', 'Summon', 'Fuse two summons', S => { const D = d(S); return
 lib('command', 'Summon', 'Command the summons', S => ({ len: 1, q: 'beat',
   tr: poses([[0, {}], [.3, { 'armL.rx': -1.45, 'armL.rz': .35, 'upper.ry': .2, 'head.ry': .15, 'torso.rx': .1 }, 'b'], [.7, { 'armL.rx': -1.4, 'armL.rz': .3, 'upper.ry': .18 }], [1, {}, 's']]),
   ev: [[.3, 'trick', 'command']], note: 'A sharp point forward: the summons turn where the hand points.' }));
-lib('cast_spell', 'Summon', 'Cast a Spell card', S => ({ len: 1.5, q: 'beat',
-  tr: poses([[0, {}], [.3, { 'armR.rx': -2.6, 'armR.rz': -.3, 'head.rx': -.3, 'rider.crouch': .3, 'fx.glow': 1 }, 's'], [.55, { 'armR.rx': -1.4, 'armR.rz': -.6, 'upper.ry': -.3, 'torso.rx': .2, 'fx.glow': 2 }, 'o'], [1, {}, 's']]),
-  ev: [[.55, 'summon', 'spell']], note: 'The card held high, then thrown down the line it hits.' }));
+lib('sleeve_on', 'Summon', 'Sleeve on', S => ({ len: 2, q: 'beat',       // 5 Dec: Spells became Sleeves, passive cards worn on the board; nothing is thrown
+  tr: poses([[0, {}], [.2, { 'armR.rx': -1.1, 'armR.rz': -.25, 'head.rx': .2, 'head.ry': .2, 'fx.glow': .6 }, 's'],
+    [.45, { 'rider.crouch': .75, 'torso.rx': .35, 'armR.rx': .55, 'armR.rz': -.35, 'armR.ry': .2, 'head.rx': .55, 'head.ry': .1, 'fx.glow': 1 }, 's'],
+    [.62, { 'rider.crouch': .8, 'torso.rx': .38, 'armR.rx': .7, 'armR.rz': -.15, 'armR.ry': -.35, 'head.rx': .6, 'head.ry': -.15, 'fx.glow': 1.8, 'fx.trail': 1 }, 's'],
+    [.8, { 'rider.crouch': .3, 'torso.rx': .1, 'armR.rx': -.2, 'head.rx': .25, 'fx.glow': 1.2 }, 's'], [1, {}, 's']]),
+  ev: [[.62, 'summon', 'sleeve']], note: 'The new card held up for a look, then a low crouch: the hand runs it along the deck from nose to tail and the board takes the glow. Smooth, never thrown.' }));
 lib('set_trap', 'Summon', 'Set a Trap card', S => ({ len: 1, q: 'beat',
   tr: poses([[0, {}], [.4, { 'armR.rx': .9, 'armR.rz': -.5, 'rider.crouch': .8, 'upper.ry': .4, 'head.ry': .6 }, 'o'], [1, {}, 's']]),
   ev: [[.4, 'summon', 'trap']], note: 'A low flick behind: the card skims down onto the ground face down.' }));
@@ -3648,7 +3651,7 @@ M.cast('mossmere', {
       note: 'The card wobbles and he does not: he leans on the planted staff while the great antlered head sways heavily side to side and the root hand swings for balance.' }),
     ...Object.fromEntries(['ollie_load', 'pump', 'boost', 'tuck', 'powerslide', 'carve_toe', 'carve_heel', 'kickflip', 'heelflip', 'impossible', 'pop_shuvit', 'double_flip', 'nosegrab', 'indy', 'method', 'melon',
       'spin_180', 'spin_360', 'spin_540', 'revert', 'manual', 'grind_in', 'grind_5050', 'nosegrind', 'grind_50', 'boardslide', 'grind_out', 'air_jump', 'slam_drop', 'wallie', 'wall_ride', 'wallplant',
-      'special_deck_shuffle', 'special_tableflip', 'special_seal_grind', 'special_straight_flush', 'special_four_kind', 'hit_light', 'bail', 'hurt_idle', 'look_back', 'summon_fusion', 'command', 'cast_spell',
+      'special_deck_shuffle', 'special_tableflip', 'special_seal_grind', 'special_straight_flush', 'special_four_kind', 'hit_light', 'bail', 'hurt_idle', 'look_back', 'summon_fusion', 'command', 'sleeve_on',
       'set_trap', 'pickup', 'level_up', 'mouth_exit', 'leave', 'run_start', 'ride_into_mouth', 'gate_drop', 'outfit_turn'].map(k => [k, (S, base) => staffFix(base)]))
   }
 });
@@ -6463,7 +6466,7 @@ const clipsOf0 = M.clipsOf; M.clipsOf = id => { const C = M.CAST[id]; if (C && C
 //   fx    : { glow, dim, trail } (glow 0..2 swells halos, dim 0..1, trail -1..2). Never a flash.
 //   ev    : [[hook, arg]] crossed since the last call: the sound thread's hook names, for the sound engine and the effects.
 //   demo.* channels are left out: the sim owns travel, air height and spin yaw.
-// One-shots the sim does not know as a state (summon_in, taunt, hit_light, hit_heavy, command, cast_spell, set_trap, pickup, level_up,
+// One-shots the sim does not know as a state (summon_in, taunt, hit_light, hit_heavy, command, sleeve_on, set_trap, pickup, level_up,
 // victory, defeat, look_back) are started with DSMotion.game.play(rd, clipId, ctx); they wait for their grid line (next sixteenth, beat or
 // bar) so the move lands with the music. Delay the look, never the sound.
 // Creatures: DSMotion.game.creaturePose(cr, t, ctx) with cr = { id: model id, parts: [names], act: 'idle' | 'move' | 'attack' | ..., actT0: beat
