@@ -1,6 +1,6 @@
 // The UI kit (src/ui/kit, global DSUI) mounted over the game: the main menu, duelist and map select, the Deck Box, Options, the pause screen and the results.
 // The kit keeps its own state; this file fills it from the save and the run, and turns its 'act' events into the game's own actions.
-import { recordsFromSave, loreFromSave, kitStateFromSave, applyKitToSave, priceTable, optFromSettings, applyOpt, handFromField, spellsFromField, dressSpellForKit, hudValues, handOps, spellOps, handKey, spellKey, offerScreenFor, offerCardsFromGame, chestKindOf } from './dsui-map.js';
+import { UPGRADE_KEYS, recordsFromSave, loreFromSave, kitStateFromSave, applyKitToSave, priceTable, optFromSettings, applyOpt, handFromField, spellsFromField, dressSpellForKit, hudValues, handOps, spellOps, handKey, spellKey, offerScreenFor, offerCardsFromGame, chestKindOf } from './dsui-map.js';
 import { ITEMS, BLESSINGS, liveItem } from '../data/items.js';
 import { cardDef } from '../sim/field.js';
 import { artOf } from '../view/offer.js';
@@ -8,6 +8,7 @@ import { runClock, bossKit, rideKit, setKitBanner } from '../view/hud.js';
 import { pauseRows } from '../view/parkObjText.js';
 import { MONSTERS, FUSIONS, SPELLS } from '../data/cards.js';
 import { TOME_LIST, kitUnit } from '../data/tomes.js';
+import { DECK_BOX } from '../data/meta.js';
 import { rewardText } from '../view/menus.js';
 import { summonMeta } from '../core/summonUnlocks.js';
 import { OATHS, MAPS } from '../data/progress.js';
@@ -36,7 +37,7 @@ export function mountKit(env) {
   { const P = priceTable(), keep = new Set(Object.keys(P.sys)); const U = DSUI.unlocks;
     for (const d of DSUI.data.duelists || []) (d.boards || []).forEach((b, k) => { b.coins = boardPrice(d, k); });
     for (let i = U.length - 1; i >= 0; i--) { const u = U[i]; if (/^god-/.test(u.id)) { u.cost = GOD_PRICE; continue; } if (/^beat-/.test(u.id)) continue; if (keep.has(u.id)) u.cost = P.sys[u.id]; else U.splice(i, 1); }
-    DSUI.data.deck.forEach((u, i) => { if (P.deck[i]) u.costs = P.deck[i]; });
+    DSUI.data.deck.forEach((u, i) => { if (P.deck[i]) u.costs = P.deck[i]; const D = DECK_BOX[UPGRADE_KEYS[i]]; if (D) { u.n = D.name; u.t = D.text; } });       /* names and words from the game's own Deck Box too (5 Dec: Opening Hand said Spell) */
     for (const u of U) if (u.need) u.need = u.need.filter(n => keep.has(n) || /^(beat|god)-/.test(n)); }
   // the Spells are the game's tomes (5 Dec): the kit's list and its units come from src/data/tomes.js, so a zone shows the stat it lifts and its total
   if (DSUI.SPELL) { for (const k of Object.keys(DSUI.SPELL)) delete DSUI.SPELL[k]; for (const t of TOME_LIST) DSUI.SPELL['cd-' + t.id] = kitUnit(t.id); }

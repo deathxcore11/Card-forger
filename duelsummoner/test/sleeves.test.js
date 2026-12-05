@@ -52,3 +52,10 @@ test('the board wears them: one view in the board frame, faded by Effects opacit
   const a = src('view/actors.js'); assert.match(a, /import \{ SleeveView \} from '\.\/sleeves\.js';/); assert.match(a, /this\._sleeves\.update\(g\.field && g\.field\.spells, \{[^}]*reduce: !!window\.__dsCalm, op: this\.own \? this\.own\.op : 1 \}\)/);
   const v = src('view/sleeves.js'); assert.match(v, /sleeveBeats\(/); assert.match(v, /\* op;/); assert.match(v, /SLEEVE_ROLL_COLOR\[rollOfStep/);
 });
+
+test('the kit says Sleeve too: its 27 entries are "<Stat> Sleeve", and the Deck Box rows take the game\'s own names and words', () => {
+  const r = {}; new Function('globalThis', 'window', src('ui/kit/dsui-data.js'))(r, r); const d = r.DSUI.data;
+  assert.equal(d.spells.length, 27); for (const s of d.spells) { assert.equal(s.kind, 'Sleeve'); assert.equal(s.n, SPELLS[s.id.replace(/^cd-/, '')].name); }
+  assert.ok(!d.deck.some(u => /\bSpells?\b/.test(u.n + ' ' + u.t)), 'no Deck Box row says Spell');
+  assert.match(src('ui/dsui-bridge.js'), /const D = DECK_BOX\[UPGRADE_KEYS\[i\]\]; if \(D\) \{ u\.n = D\.name; u\.t = D\.text; \}/);
+});
