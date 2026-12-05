@@ -1,11 +1,10 @@
 // The Spells since the 5 Dec plan (owner's yes, 2:07 PM ET): 27 tomes, each one stat in one word, always on, lifting all four summons and every Fusion made from them
 // (the tome rule of 29 Nov). Twelve are open from the first run and fifteen are earned by doing what the tome is about (src/data/quests.js, Spells tab).
-// A tome levels from 1 to 99. Each level-up card rolls a rarity, as a summon's level step does, and the rarity sets how big that level's step is (TOME_MUL).
+// A tome levels from 1 to 99. Each level-up card rolls a rarity, as a summon's level step does, and the rarity sets how big that level's step is (TOME_MUL, the owner's own table).
 // A tome's power is its base step times the sum of its steps (spell.sum). src/sim/field.js recompute reads them; src/sim/tomes.js holds the rules no stat sheet carries.
-import { LEVEL_STEP } from './summonMods.js';
 
 export const TOME_MAX = 99;
-export const TOME_MUL = Object.fromEntries(Object.keys(LEVEL_STEP).map(k => [k, Math.round(LEVEL_STEP[k] / LEVEL_STEP.common * 100) / 100]));       // common 1, uncommon 1.33, rare 1.67, epic 2.33, mythic 3.33
+export const TOME_MUL = { common: 1, uncommon: 1.2, rare: 1.4, epic: 1.6, mythic: 2.0 };       // the tome steps by rarity (owner, 29 Nov 8:59 PM ET, Bible chapter 7, DECIDED); the summon level steps are their own table
 // unit: how a step reads ('%' a share, 'n' a whole number, 's' seconds, 'jump' a chain jump every 3 steps)
 const T = (stat, name, step, unit, what, earn) => ({ id: 'tome-' + stat, stat, name, step, unit, what, earn: earn || null });
 export const TOME_LIST = [

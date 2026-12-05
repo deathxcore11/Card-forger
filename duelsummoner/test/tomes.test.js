@@ -100,3 +100,7 @@ test('Storm of Cards and Second Wind are pickups now, opened by the quests that 
   for (let i = 0; i < g.en.max; i++) if (g.en.alive[i] && g.en.hp[i] < hp0[i]) hurt++; assert.ok(hurt > 0 && !g.storm, 'the cards fell: ' + hurt);
   void damageEnemy;
 });
+
+test('the tome steps by rarity are the owner\'s table (29 Nov, Bible chapter 7): common 1, uncommon 1.2, rare 1.4, epic 1.6, mythic 2', () => {
+  assert.deepEqual(TOME_MUL, { common: 1, uncommon: 1.2, rare: 1.4, epic: 1.6, mythic: 2 });
+});

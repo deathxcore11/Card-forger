@@ -10,7 +10,7 @@ import { MONSTERS, FUSIONS } from '../data/cards.js';
 export const TOME_CAPS = { tReach: 1.0, linger: 2.0, hold: 2.0, spread: 1, steady: 0.75, bulwark: 1.0 };
 
 // the step a tome card rolls: a rarity, as a summon's level step does, and the rarity sets the size (TOME_MUL). Gamble rolls x0.5 to x2 instead.
-const GAMBLE_TIER = mul => (mul >= 2 ? 'mythic' : mul >= 1.67 ? 'epic' : mul >= 1.33 ? 'rare' : mul >= 1 ? 'uncommon' : 'common');
+const GAMBLE_TIER = mul => (mul >= TOME_MUL.mythic ? 'mythic' : mul >= TOME_MUL.epic ? 'epic' : mul >= TOME_MUL.rare ? 'rare' : mul >= TOME_MUL.uncommon ? 'uncommon' : 'common');
 export function tomeStep(g, id) {
   if (id === 'tome-gamble') { const mul = Math.round((0.5 + 1.5 * g.rl()) * 100) / 100; return { rarity: GAMBLE_TIER(mul), mul }; }
   const rarity = rollSummonTier(g.rl, (g.mods && g.mods.luck) || 0, null, rarityCtx(g)); return { rarity, mul: TOME_MUL[rarity] };

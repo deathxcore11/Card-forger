@@ -15,7 +15,7 @@ test('no source: Reach is 0 and the factor is 1', () => { const g = run(0, 0); a
 test('Width: +8% area a common step, +40% at five steps (radius x1.18)', () => {
   for (let lv = 1; lv <= 5; lv++) assert.ok(Math.abs(run(lv, 0).mods.reach - 0.08 * lv) < 1e-9, 'level ' + lv);
   assert.ok(Math.abs(run(5, 0).reachK - Math.sqrt(1.4)) < 1e-9);
-  assert.ok(Math.abs(run(3.33, 0).mods.reach - 0.08 * 3.33) < 1e-9, 'a mythic step counts 3.33 common steps');
+  assert.ok(Math.abs(run(2, 0).mods.reach - 0.08 * 2) < 1e-9, 'a mythic step counts 2 common steps');
 });
 test('Surveyor\'s Lens stacks +10% each', () => { assert.ok(Math.abs(run(0, 3).mods.reach - 0.3) < 1e-9); });
 test('both sources stacked: the build reaches the +150% cap and never passes it', () => {
