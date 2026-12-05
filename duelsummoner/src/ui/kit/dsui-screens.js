@@ -297,7 +297,7 @@ const doorSub = (S, id) => (id === 'bestiary' ? (all(S) ? 320 : 8) + ' / 320' : 
 function unlArt(S, id) { const d = duelist(S.duelist), m = mainOf(d), u = unl(id) || {}, fs = D().fusions.filter(f => f.id), foes = D().foes, o2 = D().summons.filter(s => s.own && s.n !== m.n);
   if (/^god-/.test(id)) return { img: 'd2-' + id.slice(4) };
   if (/^mz/.test(id)) return { mark: ZN[+id[2] - 1], cls: 'zc' }; if (/^sz/.test(id)) return { mark: ZN[+id[2] - 1], cls: 'hex' }; if (u.num) return { mark: u.num, cls: 'zc' };
-  const img = { bestiary: m.ids[m.ids.length - 1], quests: 'gem', wardrobe: suitOf(S, d).id, records: 'chestTrophy', stakes: (foes.find(f => f.boss) || foes[0]).id, oaths: mouthOf(S, S.duelist), fusion: fs.length ? fs[0].id : 'it-chimera-key', pass: 'cd-second-wind', redraw: 'cd-swift-draw', exile: 'cd-toll-of-ash',
+  const img = { bestiary: m.ids[m.ids.length - 1], quests: 'gem', wardrobe: suitOf(S, d).id, records: 'chestTrophy', stakes: (foes.find(f => f.boss) || foes[0]).id, oaths: mouthOf(S, S.duelist), fusion: fs.length ? fs[0].id : 'it-chimera-key', pass: 'ui-pass', redraw: 'ui-redraw', exile: 'ui-exile',
     pool: (o2[0] || m).ids[0], three: 'it-chimera-key', pin: fs.length ? fs[fs.length - 1].id : 'gem', four: fs.length > 2 ? fs[2].id : 'gem', pin2: fs.length > 1 ? fs[fs.length - 2].id : 'gem', press: (D().items[2] || D().items[0]).id, natives: (D().summons.find(s => !s.own) || m).ids[0], echo: (foes.filter(f => f.boss)[1] || foes[0]).id, ring: 'coin' }[id];
   return { img: img || 'gem' }; }
 function shelfRows(S, sh) {

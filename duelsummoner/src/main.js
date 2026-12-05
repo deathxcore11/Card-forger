@@ -679,7 +679,7 @@ function countUp(id, to) {
   const t0 = performance.now(), dur = 700; el.textContent = 0;
   (function step(now) { const u = Math.min(1, (now - t0) / dur); el.textContent = Math.round(to * (1 - (1 - u) * (1 - u))); if (u < 1) requestAnimationFrame(step); })(t0);
 }
-const KCOL = KIND_LIST.map(k => k.color), PCOL = [0x46e0ff, 0xe0b765, 0xff5a7a, ...Array.from({ length: 9 }, (_, k) => POWERUPS[k + 3].color)];
+const KCOL = KIND_LIST.map(k => k.color), PCOL = [0x46e0ff, 0xe0b765, 0xff5a7a]; for (const k of Object.keys(POWERUPS)) if (+k >= 3) PCOL[+k] = POWERUPS[k].color;       // every pickup kind, 12 and 13 too
 let lastBlockTick = 0;
 const groundY = (x, z) => Math.min(heightAt(x, z), 40);       // the one ground height for marks drawn on the map (view only: sim events carry no y)
 // ---- sound: the game's events to the pack's cues (codes from design/art-book/audio.mjs and the pack's README; the mix rules are in mix.json) ----
