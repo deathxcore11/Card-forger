@@ -163,7 +163,7 @@ M.cast('mossmere', {
     ...Object.fromEntries(['ollie_load', 'pump', 'boost', 'tuck', 'powerslide', 'carve_toe', 'carve_heel', 'kickflip', 'heelflip', 'impossible', 'pop_shuvit', 'double_flip', 'nosegrab', 'indy', 'method', 'melon',
       'spin_180', 'spin_360', 'spin_540', 'revert', 'manual', 'grind_in', 'grind_5050', 'nosegrind', 'grind_50', 'boardslide', 'grind_out', 'air_jump', 'slam_drop', 'wallie', 'wall_ride', 'wallplant',
       'special_deck_shuffle', 'special_tableflip', 'special_seal_grind', 'special_straight_flush', 'special_four_kind', 'hit_light', 'bail', 'hurt_idle', 'look_back', 'summon_fusion', 'command', 'sleeve_on',
-      'set_trap', 'pickup', 'level_up', 'mouth_exit', 'leave', 'run_start', 'ride_into_mouth', 'gate_drop', 'outfit_turn'].map(k => [k, (S, base) => staffFix(base)]))
+      'pickup', 'level_up', 'mouth_exit', 'leave', 'run_start', 'ride_into_mouth', 'gate_drop', 'outfit_turn'].map(k => [k, (S, base) => staffFix(base)]))
   }
 });
 })(typeof window !== 'undefined' ? window : globalThis);

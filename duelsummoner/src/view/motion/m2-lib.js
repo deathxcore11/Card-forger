@@ -220,9 +220,6 @@ lib('sleeve_on', 'Summon', 'Sleeve on', S => ({ len: 2, q: 'beat',       // 5 De
     [.62, { 'rider.crouch': .8, 'torso.rx': .38, 'armR.rx': .7, 'armR.rz': -.15, 'armR.ry': -.35, 'head.rx': .6, 'head.ry': -.15, 'fx.glow': 1.8, 'fx.trail': 1 }, 's'],
     [.8, { 'rider.crouch': .3, 'torso.rx': .1, 'armR.rx': -.2, 'head.rx': .25, 'fx.glow': 1.2 }, 's'], [1, {}, 's']]),
   ev: [[.62, 'summon', 'sleeve']], note: 'The new card held up for a look, then a low crouch: the hand runs it along the deck from nose to tail and the board takes the glow. Smooth, never thrown.' }));
-lib('set_trap', 'Summon', 'Set a Trap card', S => ({ len: 1, q: 'beat',
-  tr: poses([[0, {}], [.4, { 'armR.rx': .9, 'armR.rz': -.5, 'rider.crouch': .8, 'upper.ry': .4, 'head.ry': .6 }, 'o'], [1, {}, 's']]),
-  ev: [[.4, 'summon', 'trap']], note: 'A low flick behind: the card skims down onto the ground face down.' }));
 lib('pickup', 'Summon', 'Snatch a drop', S => ({ len: .5, q: '16', add: true,
   tr: poses([[0, {}], [.4, { 'armR.rx': -1, 'armR.rz': -.9, 'rider.crouch': .4 }, 'o'], [1, {}, 's']]), ev: [[.4, 'trick', 'pickup']], note: 'A hand out to take a drop as it is ridden through.' }));
 lib('level_up', 'Summon', 'Level up', S => ({ len: 2, q: 'beat', add: true,

@@ -469,9 +469,6 @@ lib('sleeve_on', 'Summon', 'Sleeve on', S => ({ len: 2, q: 'beat',       // 5 De
     [.62, { 'rider.crouch': .8, 'torso.rx': .38, 'armR.rx': .7, 'armR.rz': -.15, 'armR.ry': -.35, 'head.rx': .6, 'head.ry': -.15, 'fx.glow': 1.8, 'fx.trail': 1 }, 's'],
     [.8, { 'rider.crouch': .3, 'torso.rx': .1, 'armR.rx': -.2, 'head.rx': .25, 'fx.glow': 1.2 }, 's'], [1, {}, 's']]),
   ev: [[.62, 'summon', 'sleeve']], note: 'The new card held up for a look, then a low crouch: the hand runs it along the deck from nose to tail and the board takes the glow. Smooth, never thrown.' }));
-lib('set_trap', 'Summon', 'Set a Trap card', S => ({ len: 1, q: 'beat',
-  tr: poses([[0, {}], [.4, { 'armR.rx': .9, 'armR.rz': -.5, 'rider.crouch': .8, 'upper.ry': .4, 'head.ry': .6 }, 'o'], [1, {}, 's']]),
-  ev: [[.4, 'summon', 'trap']], note: 'A low flick behind: the card skims down onto the ground face down.' }));
 lib('pickup', 'Summon', 'Snatch a drop', S => ({ len: .5, q: '16', add: true,
   tr: poses([[0, {}], [.4, { 'armR.rx': -1, 'armR.rz': -.9, 'rider.crouch': .4 }, 'o'], [1, {}, 's']]), ev: [[.4, 'trick', 'pickup']], note: 'A hand out to take a drop as it is ridden through.' }));
 lib('level_up', 'Summon', 'Level up', S => ({ len: 2, q: 'beat', add: true,
@@ -1853,7 +1850,7 @@ M.cast('ilse', {
   clips
 });
 })(typeof window !== 'undefined' ? window : globalThis);
-// ---------- Motion cast: Rook, Trap Engineer (Frostbound Archive, Earth; the map's second rival). DESIGN ONLY. Parts: card trail legs torso armL armR head.
+// ---------- Motion cast: Rook, the Engineer (Frostbound Archive, Earth; the map's second rival). DESIGN ONLY. Parts: card trail legs torso armL armR head.
 // A goblin sapper: an upside-down cooking pot for a helmet with candles burning on it, round glowing goggles, ears out wide. armL (the front hand)
 // holds the frost bomb; armR (the back hand) the copper wire spool; a rack of three more bombs rides on his back (torso). The model has no
 // separate bomb or spool part, so they go where the hands go.
@@ -1999,11 +1996,7 @@ M.cast('rook', {
       tr: { 'board.rx': osc(.32, 4, 0), 'board.rz': osc(.18, 3, .2), 'board.ry': osc(.15, 2, .5), 'lift.py': { k: [[0, -1.2]], o: [[.8, 4, 0, 1]] }, 'rider.crouch': { k: [[0, .7]], o: [[.1, 8, 0]] },
         'upper.rz': osc(.15, 4, .3), 'upper.rx': osc(-.12, 4, .1), 'armL.rx': { k: [[0, -2.4]], o: [[.2, 4, 0]] }, 'armL.rz': .3, 'armR.rz': { k: [[0, -1.4]], o: [[.7, 8, 0]] },
         'head.ry': osc(.5, 4, 0), 'head.rx': -.2, 'fx.dim': .3, 'fx.trail': -.4 },
-      note: 'The card bucks and wobbles; he windmills the spool arm twice as fast as anyone else, but keeps the frost bomb held high over his head, well away from the card.' },
-    set_trap: { name: 'Set a Trap card (rigs it)', len: 1, q: 'beat',
-      tr: seq([[0, {}], [.25, { 'rider.crouch': .8, 'torso.rx': .35, 'armR.rx': -1.2, 'armR.rz': .3, 'head.rx': .4 }, 'o'], [.5, { 'armR.rx': -.6, 'rider.crouch': .9, 'head.rx': .45 }, 'i'],
-        [.75, { 'armR.rx': -1.4, 'armR.rz': -.3, 'armR.ry': .6, 'head.ry': .4, 'head.rz': .2, 'rider.crouch': .4, 'torso.rx': .1, 'head.rx': 0 }, 'b'], [1, {}, 's']]),
-      ev: [[.5, 'summon', 'trap']], note: 'Down low, he slaps the card face down on the ground, wires it in a blink and gives you a thumbs up.' }
+      note: 'The card bucks and wobbles; he windmills the spool arm twice as fast as anyone else, but keeps the frost bomb held high over his head, well away from the card.' }
   }
 });
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -3652,7 +3645,7 @@ M.cast('mossmere', {
     ...Object.fromEntries(['ollie_load', 'pump', 'boost', 'tuck', 'powerslide', 'carve_toe', 'carve_heel', 'kickflip', 'heelflip', 'impossible', 'pop_shuvit', 'double_flip', 'nosegrab', 'indy', 'method', 'melon',
       'spin_180', 'spin_360', 'spin_540', 'revert', 'manual', 'grind_in', 'grind_5050', 'nosegrind', 'grind_50', 'boardslide', 'grind_out', 'air_jump', 'slam_drop', 'wallie', 'wall_ride', 'wallplant',
       'special_deck_shuffle', 'special_tableflip', 'special_seal_grind', 'special_straight_flush', 'special_four_kind', 'hit_light', 'bail', 'hurt_idle', 'look_back', 'summon_fusion', 'command', 'sleeve_on',
-      'set_trap', 'pickup', 'level_up', 'mouth_exit', 'leave', 'run_start', 'ride_into_mouth', 'gate_drop', 'outfit_turn'].map(k => [k, (S, base) => staffFix(base)]))
+      'pickup', 'level_up', 'mouth_exit', 'leave', 'run_start', 'ride_into_mouth', 'gate_drop', 'outfit_turn'].map(k => [k, (S, base) => staffFix(base)]))
   }
 });
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -6466,7 +6459,7 @@ const clipsOf0 = M.clipsOf; M.clipsOf = id => { const C = M.CAST[id]; if (C && C
 //   fx    : { glow, dim, trail } (glow 0..2 swells halos, dim 0..1, trail -1..2). Never a flash.
 //   ev    : [[hook, arg]] crossed since the last call: the sound thread's hook names, for the sound engine and the effects.
 //   demo.* channels are left out: the sim owns travel, air height and spin yaw.
-// One-shots the sim does not know as a state (summon_in, taunt, hit_light, hit_heavy, command, sleeve_on, set_trap, pickup, level_up,
+// One-shots the sim does not know as a state (summon_in, taunt, hit_light, hit_heavy, command, sleeve_on, pickup, level_up,
 // victory, defeat, look_back) are started with DSMotion.game.play(rd, clipId, ctx); they wait for their grid line (next sixteenth, beat or
 // bar) so the move lands with the music. Delay the look, never the sound.
 // Creatures: DSMotion.game.creaturePose(cr, t, ctx) with cr = { id: model id, parts: [names], act: 'idle' | 'move' | 'attack' | ..., actT0: beat

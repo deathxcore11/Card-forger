@@ -1,4 +1,4 @@
-// ---------- Motion cast: Rook, Trap Engineer (Frostbound Archive, Earth; the map's second rival). DESIGN ONLY. Parts: card trail legs torso armL armR head.
+// ---------- Motion cast: Rook, the Engineer (Frostbound Archive, Earth; the map's second rival). DESIGN ONLY. Parts: card trail legs torso armL armR head.
 // A goblin sapper: an upside-down cooking pot for a helmet with candles burning on it, round glowing goggles, ears out wide. armL (the front hand)
 // holds the frost bomb; armR (the back hand) the copper wire spool; a rack of three more bombs rides on his back (torso). The model has no
 // separate bomb or spool part, so they go where the hands go.
@@ -144,11 +144,7 @@ M.cast('rook', {
       tr: { 'board.rx': osc(.32, 4, 0), 'board.rz': osc(.18, 3, .2), 'board.ry': osc(.15, 2, .5), 'lift.py': { k: [[0, -1.2]], o: [[.8, 4, 0, 1]] }, 'rider.crouch': { k: [[0, .7]], o: [[.1, 8, 0]] },
         'upper.rz': osc(.15, 4, .3), 'upper.rx': osc(-.12, 4, .1), 'armL.rx': { k: [[0, -2.4]], o: [[.2, 4, 0]] }, 'armL.rz': .3, 'armR.rz': { k: [[0, -1.4]], o: [[.7, 8, 0]] },
         'head.ry': osc(.5, 4, 0), 'head.rx': -.2, 'fx.dim': .3, 'fx.trail': -.4 },
-      note: 'The card bucks and wobbles; he windmills the spool arm twice as fast as anyone else, but keeps the frost bomb held high over his head, well away from the card.' },
-    set_trap: { name: 'Set a Trap card (rigs it)', len: 1, q: 'beat',
-      tr: seq([[0, {}], [.25, { 'rider.crouch': .8, 'torso.rx': .35, 'armR.rx': -1.2, 'armR.rz': .3, 'head.rx': .4 }, 'o'], [.5, { 'armR.rx': -.6, 'rider.crouch': .9, 'head.rx': .45 }, 'i'],
-        [.75, { 'armR.rx': -1.4, 'armR.rz': -.3, 'armR.ry': .6, 'head.ry': .4, 'head.rz': .2, 'rider.crouch': .4, 'torso.rx': .1, 'head.rx': 0 }, 'b'], [1, {}, 's']]),
-      ev: [[.5, 'summon', 'trap']], note: 'Down low, he slaps the card face down on the ground, wires it in a blink and gives you a thumbs up.' }
+      note: 'The card bucks and wobbles; he windmills the spool arm twice as fast as anyone else, but keeps the frost bomb held high over his head, well away from the card.' }
   }
 });
 })(typeof window !== 'undefined' ? window : globalThis);

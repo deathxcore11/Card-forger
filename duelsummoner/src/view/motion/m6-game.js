@@ -15,7 +15,7 @@
 //   fx    : { glow, dim, trail } (glow 0..2 swells halos, dim 0..1, trail -1..2). Never a flash.
 //   ev    : [[hook, arg]] crossed since the last call: the sound thread's hook names, for the sound engine and the effects.
 //   demo.* channels are left out: the sim owns travel, air height and spin yaw.
-// One-shots the sim does not know as a state (summon_in, taunt, hit_light, hit_heavy, command, sleeve_on, set_trap, pickup, level_up,
+// One-shots the sim does not know as a state (summon_in, taunt, hit_light, hit_heavy, command, sleeve_on, pickup, level_up,
 // victory, defeat, look_back) are started with DSMotion.game.play(rd, clipId, ctx); they wait for their grid line (next sixteenth, beat or
 // bar) so the move lands with the music. Delay the look, never the sound.
 // Creatures: DSMotion.game.creaturePose(cr, t, ctx) with cr = { id: model id, parts: [names], act: 'idle' | 'move' | 'attack' | ..., actT0: beat
