@@ -32,7 +32,7 @@ test('the gate wakes when boss B falls, or at its time; holding E for 3 s starts
   kill(g, 'bossB'); run(g, 0.2); assert.equal(g.gate.awake, true, 'B down wakes the gate');
   atGate(g); const left = g.stageSpec.clock - g.sc; run(g, 2.5, { ...idle, use: true }); assert.equal(g.gate.state, 'closed', '2.5 s is too short');
   run(g, 1, { ...idle, use: true }); assert.equal(g.gate.state, 'fight');
-  const boss = g.sp.find(s => s.role === 'gate'); assert.ok(boss); assert.equal(Math.round(boss.maxHp), 2640); assert.equal(boss.name, 'The Stone Arbiter');
+  const boss = g.sp.find(s => s.role === 'gate'); assert.ok(boss); assert.equal(Math.round(boss.maxHp), 4224); /* 2640 x Medium's stage-1 gateK 1.6 (5 Dec) */ assert.equal(boss.name, 'The Stone Arbiter');
   assert.ok(g.swiftChips >= Math.floor(left / 2) - 2, 'Swift Seal pays Star Chips for clock left');
   const sc0 = g.sc; run(g, 2); assert.equal(g.sc, sc0, 'the clock freezes during the fight');
 });
