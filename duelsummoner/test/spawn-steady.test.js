@@ -17,7 +17,7 @@ test('a rider at speed: no enemy is moved twice in a row, none is dropped near, 
     for (let k = 0; k < e.max; k++) { was[k] = e.alive[k]; lx[k] = e.x[k]; lz[k] = e.z[k]; rl[k] = e.relo[k]; }
     const sp0 = g.spawned; g.step(1 / 60, IN); const born = g.spawned !== sp0, fast = p.ride && p.ride.on && p.ride.speed > AHEAD.allAt + 1;
     for (let k = 0; k < e.max; k++) { if (!e.alive[k]) continue; const d = Math.hypot(e.x[k] - p.x, e.z[k] - p.z);
-      if (!was[k]) { if (fast && d < 50 && t > 120) nearSpawn++; continue; }
+      if (!was[k]) { if (fast && d < 50 && t > 120 && !e.out[k]) nearSpawn++;       /* (an outrider comes up from behind on purpose: test/threat.test.js) */ continue; }
       if (!born && Math.hypot(e.x[k] - lx[k], e.z[k] - lz[k]) > 5) {       /* (a tick with a spawn is skipped: a dead enemy's slot may have been taken by a new one) */ moves++; if (d < 50) near++; if (t - lastMove[k] < 30) again++; lastMove[k] = t; if (e.relo[k] === rl[k]) uncounted++; } }
   }
   assert.ok(p.ride.speed > 14, 'the rider is at speed: ' + p.ride.speed);

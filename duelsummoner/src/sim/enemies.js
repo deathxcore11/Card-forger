@@ -10,6 +10,7 @@ import { isDashing } from './player.js';
 import { MAP } from '../data/map.js';
 import { ACES } from '../data/stages.js';
 import { ruleSpawn, rulePre, rulePost, turnSlow } from './desert.js';
+import { staying, outriderAct, THREAT } from './threat.js';
 
 import { K as K2 } from '../data/tuning.js';
 const HUNTER = KINDS.hunter.id, HUSK = KINDS.husk.id, RUNNER = KINDS.runner.id, SEER = KINDS.seer.id, GOLEM = KINDS.golem.id, BLOAT = KINDS.bloat.id, SCARAB = KINDS.scarab.id;
@@ -29,6 +30,8 @@ export function makeEnemies(max) {
     icpt: new Uint8Array(max),                                  // AI v1: an interceptor (it runs to where the rider will be, not where it is)
     brace: f(),                                                 // AI v1: a line blocker's brace (seconds of tell left, then -1 while braced)
     mhp: f(),                                                   // its full health (a heal stops there; a split halves it)
+    mx: f(), mz: f(),                                           /* a pack member's march (sim/threat.js): the way it walks until the rider is close */
+    out: new Uint8Array(max), oT: f(), oSide: f(), oShk: f(),   /* an outrider (sim/threat.js): its state (1 pace, 2 tell, 3 cut across, 4 fall back), a timer, its side, how shaken it is */
     relo: new Uint8Array(max),                                  /* counts each time this slot is put somewhere new (a spawn or a move ahead), so the view plays the climb out of the sand again and never slides a body across the map */
     xS: new Uint8Array(max), xT: f(), gen: new Uint8Array(max), loot: f(), lx: f(), lz: f()       // the desert rules (sim/desert.js): a state, a timer, a split's generation, stolen coins, a locked landing spot
   };
@@ -52,7 +55,7 @@ function hiddenFromRider(p, x, h, z) {
 function ringSpot(g, out) {
   const S = CFG.spawn, p = g.p;
   g.spawnAhead = false;
-  { const r = p.ride; if (g.big && r && r.on && r.speed > 10 && g.rsp() < (r.speed > AHEAD.allAt ? 1 : AHEAD.share)) { const far = aheadFar(r.speed); let fx = 0, fz = 0, fh = 0, have = false;
+  { const r = p.ride; if (g.big && r && r.on && r.speed > 10 && !staying(g) && g.rsp() < (r.speed > AHEAD.allAt ? 1 : AHEAD.share)) {       /* (a rider who stays in one place is closed in on from all round instead) */ const far = aheadFar(r.speed); let fx = 0, fz = 0, fh = 0, have = false;
     for (let k = 0; k < 6; k++) { const a = r.heading + (g.rsp() - 0.5) * AHEAD.cone, d = far - (AHEAD.max - AHEAD.min) + g.rsp() * (AHEAD.max - AHEAD.min), x = p.x + sin(a) * d, z = p.z + cos(a) * d, h = heightAt(x, z); if (h >= 38) continue;
       if (!have) { fx = x; fz = z; fh = h; have = true; }
       if (hiddenFromRider(p, x, h, z)) { out.x = x; out.z = z; out.y = h; g.spawnAhead = true; return true; } }       // owner, 29 Nov: enemies popping up on open sand in plain sight looked broken. A spot behind a dune crest is taken first, so the horde comes over the rise
@@ -106,7 +109,7 @@ export function spawnEnemy(g, kindName, at) {
   put(g, slot, spot.x, spot.y, spot.z, K.id);
   e.alive[slot] = 1; e.kind[slot] = K.id; e.st[slot] = 0; e.stT[slot] = actOf(K) === SEER ? 1.2 : actOf(K) === GOLEM ? 2 : 0;
   const ot = K === KINDS.hunter ? Math.max(0, g.otStep || 0) : 0, O = RUN.overtime;
-  e.mrg[slot] = 0; e.size[slot] = 1; e.ace[slot] = 0; e.slow[slot] = 0; e.fresh[slot] = 1; e.wind[slot] = 0; e.icpt[slot] = (!at && g.spawnAhead) || K.id === RUNNER || (g.roleOf && g.roleOf[K.id] === 'interceptor') ? 1 : 0; e.brace[slot] = 0; g.spawnAhead = false; g.lastSlot = slot;
+  e.mrg[slot] = 0; e.size[slot] = 1; e.ace[slot] = 0; e.slow[slot] = 0; e.fresh[slot] = 1; e.wind[slot] = 0; e.icpt[slot] = (!at && g.spawnAhead) || K.id === RUNNER || (g.roleOf && g.roleOf[K.id] === 'interceptor') ? 1 : 0; e.brace[slot] = 0; e.out[slot] = 0; g.spawnAhead = false; g.lastSlot = slot;
   e.hp[slot] = K.hp * g.hpMul * pow(O.hpGrowth, ot); e.atk[slot] = 0.4; e.flash[slot] = 0; e.mark[slot] = 0; e.burn[slot] = 0; e.root[slot] = 0;
   e.mhp[slot] = e.hp[slot]; e.xS[slot] = 0; e.xT[slot] = 0; e.gen[slot] = 0; e.loot[slot] = 0; if (K.rule) ruleSpawn(g, slot, K);
   e.spd[slot] = K.speed * (1 + (g.rsp() * 2 - 1) * CFG.enemy.speedJitter) * g.speedMul * Math.min(O.speedCap, pow(O.speedGrowth, ot));
@@ -132,7 +135,7 @@ export const aheadFar = v => Math.max(AHEAD.max, v * AHEAD.secs);       /* the f
 export function lostFar(g, p, x, z, d) {
   if (!g.big) return d > CFG.enemy.relocateDist;
   if (d <= AHEAD.lost) return false;
-  const r = p.ride; if (r && r.on && r.speed > 6 && d <= aheadFar(r.speed) + AHEAD.slack && ((x - p.x) * sin(r.heading) + (z - p.z) * cos(r.heading)) / d > AHEAD.keep) return false;
+  const r = p.ride; if (r && r.on && r.speed > 6 && !staying(g) && d <= aheadFar(r.speed) + AHEAD.slack && ((x - p.x) * sin(r.heading) + (z - p.z) * cos(r.heading)) / d > AHEAD.keep) return false;
   return true;
 }       // spawns ahead: the share of spawns, the cone (radians), the distance (past the fog wall); an interceptor leads the rider by up to 2.2 s
 export function aiHit(g, x, z) { const p = g.p, A = g.aiStats || (g.aiStats = { ahead: 0, side: 0, behind: 0, maxWind: 0 }), v = Math.sqrt(p.vx * p.vx + p.vz * p.vz), dx = x - p.x, dz = z - p.z, d = Math.sqrt(dx * dx + dz * dz) || 1; if (v < 8) { A.slow = (A.slow || 0) + 1; return; } const c = (dx * p.vx + dz * p.vz) / (d * v); if (c > 0.35) A.ahead++; else if (c < -0.35) A.behind++; else A.side++; }       // where each landed hit came from, against the rider's travel       // (only hits taken while riding count for ahead, side and behind)
@@ -155,8 +158,8 @@ export function updateEnemies(g, dt) {
     const rooted = e.root[i] > 0; if (rooted) e.root[i] -= dt;
 
     let dx = p.x - o.x, dz = p.z - o.z, d = Math.sqrt(dx * dx + dz * dz) || 0.001;
-    if (lostFar(g, p, o.x, o.z, d) && (!g.big || g.reloAcc >= 1) && spotNear(g, spot)) {                // fell behind: back to a spawn spot
-      if (g.big) { g.reloAcc -= 1; g.relocated = (g.relocated || 0) + 1; if (g.spawnAhead) e.icpt[i] = 1; } g.spawnAhead = false;
+    if (!e.out[i] && lostFar(g, p, o.x, o.z, d) && (!g.big || g.reloAcc >= 1) && spotNear(g, spot)) {                // fell behind: back to a spawn spot
+      if (g.big) { g.reloAcc -= 1; g.relocated = (g.relocated || 0) + 1; if (g.spawnAhead || e.icpt[i] === 2) e.icpt[i] = 1; } g.spawnAhead = false;
       put(g, i, spot.x, spot.y, spot.z, kid); e.st[i] = 0;
       o.x = e.x[i]; o.y = e.y[i]; o.z = e.z[i]; o.vy = 0;
       dx = p.x - o.x; dz = p.z - o.z; d = Math.sqrt(dx * dx + dz * dz) || 0.001;
@@ -165,7 +168,8 @@ export function updateEnemies(g, dt) {
     if (kid === HUNTER && !rooted) { const fl = Math.min(K2.hunterBurst * CFG.player.speed * (1 + g.mods.move), Math.sqrt(p.vx * p.vx + p.vz * p.vz) * K2.chaseLead); if (fl > spd) spd = fl; }       // an Overtime hunter bursts to the duelist's real speed (up to 1.7x run speed)
     let touching = false;
 
-    if (!(K.rule && rulePre(g, i, K, o, dt, spd, dx, dz, d))) switch (kid) {
+    if (e.out[i]) outriderAct(g, i, K, o, dt, d, rooted, mul);
+    else if (!(K.rule && rulePre(g, i, K, o, dt, spd, dx, dz, d))) switch (kid) {
       case SCARAB: {                                                // flyer: ignores walls and height
         const k = Math.min(1, dt * 10);
         e.dx[i] += (dx / d - e.dx[i]) * k; e.dz[i] += (dz / d - e.dz[i]) * k;
@@ -244,7 +248,9 @@ export function updateEnemies(g, dt) {
         break;
       }
       default: {                                                   // husk, runner
-        if (e.icpt[i] && p.ride && p.ride.on && p.ride.speed > 8 && d > 6) { const lead = Math.max(0.4, Math.min(AHEAD.lead, d / Math.max(spd, 1) * 0.6)), tx = p.x + p.vx * lead - o.x, tz = p.z + p.vz * lead - o.z, tl = Math.sqrt(tx * tx + tz * tz) || 1; sv.x = tx / tl; sv.z = tz / tl; sv.direct = true; sv.d = tl; }       // an interceptor: it cuts across to where the rider will be
+        if (e.icpt[i] === 2 && !(p.ride && p.ride.on && p.ride.speed > 8 && d > THREAT.pack.breakAt && (o.x - p.x) * p.vx + (o.z - p.z) * p.vz > 0)) e.icpt[i] = 1;       /* a pack breaks and goes for the rider when close, passed, or the rider stops */
+        if (e.icpt[i] === 2) { sv.x = e.mx[i]; sv.z = e.mz[i]; sv.direct = true; sv.d = d; }       /* in its shape, marching at the rider */
+        else if (e.icpt[i] && p.ride && p.ride.on && p.ride.speed > 8 && d > 6) { const lead = Math.max(0.4, Math.min(AHEAD.lead, d / Math.max(spd, 1) * 0.6)), tx = p.x + p.vx * lead - o.x, tz = p.z + p.vz * lead - o.z, tl = Math.sqrt(tx * tx + tz * tz) || 1; sv.x = tx / tl; sv.z = tz / tl; sv.direct = true; sv.d = tl; }       // an interceptor: it cuts across to where the rider will be
         else steerVec(g, o, p.x, p.y, p.z, sv);
         if (!(sv.direct && d < K.reach * 0.8)) walk(g, o, sv.x, sv.z, spd, dt, K.radius, E.stepUp);
         touching = d < K.reach && Math.abs(p.y - o.y) < E.vReach;

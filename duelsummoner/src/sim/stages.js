@@ -7,6 +7,7 @@ import { v2Clock } from './items3.js';
 import { RUN } from '../data/waves.js';
 import { sealStageStart, sealGateCleared } from './seals.js';
 import { zoneSpawn } from './parkfoes.js';
+import { stayTick, stayMul, packDue, spawnPack, outriderSpawn } from './threat.js';
 import { RUNSPEC, stagesFor, DIFFICULTY, ACES, BIG_PACE, BIG_TUNE } from '../data/stages.js';
 import { initDoor, doorTick, doorReady } from './door.js';
 import { STAKES, stakesDensity, stakesFrac } from './stakes.js';
@@ -358,7 +359,7 @@ function contestTick(g, dt) {
   else for (let s = 0; s < CONTEST.field; s++) { const a = g.rsp() * 6.283, d = 2 + g.rsp() * 5; spawnEnemy(g, 'bloat', { x: x + cos(a) * d, z: z + sin(a) * d }); }
 }
 function spawner(g, dt, fight, toll) {
-  contestTick(g, dt);
+  contestTick(g, dt); stayTick(g, dt); outriderSpawn(g, dt);
   const S = g.stageSpec;
   const hordeOn = g.openFlow && g.horde.on && g.horde.t > 0, hm = hordeOn ? 2.2 + 0.5 * g.horde.t / 60 : 1;
   const D = g.diff, te = Math.min(479, S.waves.offset + g.sc * S.waves.scale * D.ramp + (hordeOn ? 90 : 0)), p = g.p, cap = g.maxAlive;
@@ -384,10 +385,12 @@ function spawner(g, dt, fight, toll) {
   }
   if (toll) { g.huntT -= dt; if (g.huntT <= 0) { g.huntT = RUNSPEC.tollHunterEvery; for (let k = 0; k < RUNSPEC.tollHunterCount; k++) if (enemyCount(g.en) < cap) spawnEnemy(g, 'hunter'); } }
   const KB = g.map && g.map.world && g.map.world.killBowl, inBowl = !!KB && (p.x - KB.x) * (p.x - KB.x) + (p.z - KB.z) * (p.z - KB.z) < KB.r * KB.r; g.inBowl = inBowl;       // the kill bowl: the horde comes three times as thick while you ride it
-  g.spawnAcc += (toll ? spawnRate(420) : spawnRate(te)) * D.spawn * dt * hm * (inBowl ? 3 : 1) * directorMul(g, dt) * (g.big ? surgeMul(g) * stakesDensity(g) : 1) * (g.duelK || 1);       // inside a duel's ring the horde thins to a third (sim/duel.js)
+  g.spawnAcc += (toll ? spawnRate(420) : spawnRate(te)) * D.spawn * dt * hm * (inBowl ? 3 : 1) * directorMul(g, dt) * (g.big ? surgeMul(g) * stakesDensity(g) : 1) * (g.duelK || 1) * stayMul(g); const rateNow = spawnRate(te) * D.spawn * hm;       // inside a duel's ring the horde thins to a third (sim/duel.js)
   let live = enemyCount(g.en);
   if (g.spawnAcc > 60) g.spawnAcc = 60;                                // never a runaway backlog
-  while (g.spawnAcc >= 1) { g.spawnAcc -= 1; let kind = pickKind(g, te); const Z = zoneSpawn(g, kind); if (Z) { if (Z.none) continue; kind = Z.kind; }       // a park's enemy zone (src/sim/parkfoes.js): the rider in that park, the horde comes from inside the ring (and nothing at all from a 'none' zone)
+  while (g.spawnAcc >= 1) { g.spawnAcc -= 1; let kind = pickKind(g, te); const Z = zoneSpawn(g, kind); if (Z) { if (Z.none) continue; kind = Z.kind; }
+    if (!Z && !toll && live < cap && packDue(g)) { const n = spawnPack(g, kind, () => pickKind(g, te), cap - live, rateNow, te); if (n) { live += n; g.spawnAcc -= n - 1; continue; } }       /* a rider at speed: the next seconds' spawns come at once as one shape ahead (sim/threat.js) */
+          // a park's enemy zone (src/sim/parkfoes.js): the rider in that park, the horde comes from inside the ring (and nothing at all from a 'none' zone)
     if (live < cap) { if (spawnEnemy(g, kind, Z ? Z.at : undefined)) live++; } else mergeEnemy(g, kind); }       // past the cap a spawn merges into the nearest of its kind
 }
 
