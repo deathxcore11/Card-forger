@@ -29,6 +29,7 @@ export function makeEnemies(max) {
     icpt: new Uint8Array(max),                                  // AI v1: an interceptor (it runs to where the rider will be, not where it is)
     brace: f(),                                                 // AI v1: a line blocker's brace (seconds of tell left, then -1 while braced)
     mhp: f(),                                                   // its full health (a heal stops there; a split halves it)
+    relo: new Uint8Array(max),                                  /* counts each time this slot is put somewhere new (a spawn or a move ahead), so the view plays the climb out of the sand again and never slides a body across the map */
     xS: new Uint8Array(max), xT: f(), gen: new Uint8Array(max), loot: f(), lx: f(), lz: f()       // the desert rules (sim/desert.js): a state, a timer, a split's generation, stolen coins, a locked landing spot
   };
 }
@@ -51,18 +52,21 @@ function hiddenFromRider(p, x, h, z) {
 function ringSpot(g, out) {
   const S = CFG.spawn, p = g.p;
   g.spawnAhead = false;
-  { const r = p.ride; if (g.big && r && r.on && r.speed > 10 && g.rsp() < AHEAD.share) { let fx = 0, fz = 0, fh = 0, have = false;
-    for (let k = 0; k < 6; k++) { const a = r.heading + (g.rsp() - 0.5) * AHEAD.cone, d = AHEAD.min + g.rsp() * (AHEAD.max - AHEAD.min), x = p.x + sin(a) * d, z = p.z + cos(a) * d, h = heightAt(x, z); if (h >= 38) continue;
+  { const r = p.ride; if (g.big && r && r.on && r.speed > 10 && g.rsp() < (r.speed > AHEAD.allAt ? 1 : AHEAD.share)) { const far = aheadFar(r.speed); let fx = 0, fz = 0, fh = 0, have = false;
+    for (let k = 0; k < 6; k++) { const a = r.heading + (g.rsp() - 0.5) * AHEAD.cone, d = far - (AHEAD.max - AHEAD.min) + g.rsp() * (AHEAD.max - AHEAD.min), x = p.x + sin(a) * d, z = p.z + cos(a) * d, h = heightAt(x, z); if (h >= 38) continue;
       if (!have) { fx = x; fz = z; fh = h; have = true; }
       if (hiddenFromRider(p, x, h, z)) { out.x = x; out.z = z; out.y = h; g.spawnAhead = true; return true; } }       // owner, 29 Nov: enemies popping up on open sand in plain sight looked broken. A spot behind a dune crest is taken first, so the horde comes over the rise
     if (have) { out.x = fx; out.z = fz; out.y = fh; g.spawnAhead = true; return true; } } }       // no hidden spot in the cone: the first open one, where the view raises the enemy out of the sand       // AI v1: a rider rides INTO the horde: most spawns come up out of the haze ahead, in a 60 degree cone
+  let have = false, bx = 0, bz = 0, bh = 0;
   for (let k = 0; k < S.tries; k++) {
     let a = g.rsp() * Math.PI * 2, d = S.min + g.rsp() * (S.max - S.min);
     if (g.big) { const cy = g.camYaw || 0, fx = -sin(cy), fz = -cos(cy); if (cos(a) * fx + sin(a) * fz > 0.26) a += Math.PI; }       // the big desert: never in front of the camera (75 degrees either side of where it looks); a new enemy comes in from the sides or behind and closes in
     const x = p.x + cos(a) * d, z = p.z + sin(a) * d, h = heightAt(x, z);
     if (h >= 50 || (g.map && g.map.open && h > 38)) continue;
+    if (g.big && k < S.tries - 1 && !hiddenFromRider(p, x, h, z)) { if (!have) { have = true; bx = x; bz = z; bh = h; } continue; }       /* the big desert: a spot behind a rise first, so a new enemy walks into view */
     out.x = x; out.z = z; out.y = h; return true;
   }
+  if (have) { out.x = bx; out.z = bz; out.y = bh; return true; }
   return false;
 }
 export function spotNear(g, out) { return ringSpot(g, out); }
@@ -72,6 +76,7 @@ function put(g, i, x, y, z, kind) {
   const e = g.en;
   e.x[i] = e.px[i] = x; e.y[i] = e.py[i] = y; e.z[i] = e.pz[i] = z; e.vy[i] = 0;
   if (KIND_LIST[kind].fly) e.y[i] = e.py[i] = y + KIND_LIST[kind].hover;
+  e.relo[i] = (e.relo[i] + 1) & 255;
 }
 
 // Past the enemy cap a new spawn does not appear: it merges into the nearest enemy of the same kind. That enemy gains the merged HP, grows up
@@ -120,11 +125,21 @@ const o = { x: 0, y: 0, z: 0, vy: 0, dx: 0, dz: 0 }, sv = { x: 0, z: 0, d: 0, di
 
 // AI v1 (design/ai-v1.md): attack tokens, so a horde never lands forty hits in one frame, and every hit has a tell
 export const TOKENS = { melee: 4, ranged: 3, tell: 0.4 };
-export const AHEAD = { share: 0.65, cone: 1.05, min: 70, max: 110, lead: 2.2 };       // spawns ahead: the share of spawns, the cone (radians), the distance (past the fog wall); an interceptor leads the rider by up to 2.2 s
+export const AHEAD = { share: 0.65, cone: 1.05, min: 70, max: 110, lead: 2.2, allAt: 14, secs: 5.5, keep: 0.5, slack: 25, lost: 75, rate: 8 };
+export const aheadFar = v => Math.max(AHEAD.max, v * AHEAD.secs);       /* the far edge of the band ahead: 110 m, or 5.5 s of riding when that is further */
+/* owner, 5 Dec: 'you can see them little in the distance going crazy fast all around and then they just appear in front'. An enemy put 70 to 110 m ahead was over the 60 m line the same tick, so it was moved again every tick.
+   In the big desert an enemy is lost only when it is over 75 m away and not in the band ahead of a rider; a lost one waits its turn (8 a second) and then climbs out of the sand at its new spot */
+export function lostFar(g, p, x, z, d) {
+  if (!g.big) return d > CFG.enemy.relocateDist;
+  if (d <= AHEAD.lost) return false;
+  const r = p.ride; if (r && r.on && r.speed > 6 && d <= aheadFar(r.speed) + AHEAD.slack && ((x - p.x) * sin(r.heading) + (z - p.z) * cos(r.heading)) / d > AHEAD.keep) return false;
+  return true;
+}       // spawns ahead: the share of spawns, the cone (radians), the distance (past the fog wall); an interceptor leads the rider by up to 2.2 s
 export function aiHit(g, x, z) { const p = g.p, A = g.aiStats || (g.aiStats = { ahead: 0, side: 0, behind: 0, maxWind: 0 }), v = Math.sqrt(p.vx * p.vx + p.vz * p.vz), dx = x - p.x, dz = z - p.z, d = Math.sqrt(dx * dx + dz * dz) || 1; if (v < 8) { A.slow = (A.slow || 0) + 1; return; } const c = (dx * p.vx + dz * p.vz) / (d * v); if (c > 0.35) A.ahead++; else if (c < -0.35) A.behind++; else A.side++; }       // where each landed hit came from, against the rider's travel       // (only hits taken while riding count for ahead, side and behind)
 export function updateEnemies(g, dt) {
   if (g.stopT > 0) return; let windN = 0, windNew = 0, aimN = 0, aimNew = 0;       // Stopped Sand: every ordinary enemy stands still and cannot hurt
   const e = g.en, p = g.p, E = CFG.enemy, mul = g.dmgMul; let burnSum = 0;       // burn is summed over the tick and logged once, under its own source
+  if (g.big) g.reloAcc = Math.min(4, (g.reloAcc || 0) + AHEAD.rate * dt);
   g.totemN = 0;       // the Totem Carriers' auras, gathered again this tick (sim/desert.js)
   if (g.lobs) for (let k = g.lobs.length - 1; k >= 0; k--) { const L = g.lobs[k]; L.t -= dt; if (L.t <= 0) { g.lobs.splice(k, 1); g.explodeAt(L.x, L.y, L.z, L.r, L.dmg, 0, L.src); } }       // the Sling Husk's stones land on their marks
   for (let i = 0; i < e.max; i++) {
@@ -140,7 +155,8 @@ export function updateEnemies(g, dt) {
     const rooted = e.root[i] > 0; if (rooted) e.root[i] -= dt;
 
     let dx = p.x - o.x, dz = p.z - o.z, d = Math.sqrt(dx * dx + dz * dz) || 0.001;
-    if (d > E.relocateDist && spotNear(g, spot)) {                // fell behind: jump back to the spawn ring
+    if (lostFar(g, p, o.x, o.z, d) && (!g.big || g.reloAcc >= 1) && spotNear(g, spot)) {                // fell behind: back to a spawn spot
+      if (g.big) { g.reloAcc -= 1; g.relocated = (g.relocated || 0) + 1; if (g.spawnAhead) e.icpt[i] = 1; } g.spawnAhead = false;
       put(g, i, spot.x, spot.y, spot.z, kid); e.st[i] = 0;
       o.x = e.x[i]; o.y = e.y[i]; o.z = e.z[i]; o.vy = 0;
       dx = p.x - o.x; dz = p.z - o.z; d = Math.sqrt(dx * dx + dz * dz) || 0.001;
@@ -156,7 +172,7 @@ export function updateEnemies(g, dt) {
         o.x += e.dx[i] * spd * dt; o.z += e.dz[i] * spd * dt;
         const ty = Math.max(p.y + K.hover + sin(g.t * 3 + i) * 0.3, heightAt(o.x, o.z) + 0.6);
         o.y += (ty - o.y) * Math.min(1, dt * 3);
-        const r = Math.sqrt(o.x * o.x + o.z * o.z); if (r > MAP.boundaryR - 1) { o.x *= (MAP.boundaryR - 1) / r; o.z *= (MAP.boundaryR - 1) / r; }
+        const r = g.big ? 0 : Math.sqrt(o.x * o.x + o.z * o.z); if (r > MAP.boundaryR - 1) {       /* the walled arena only: in the big desert this pinned every flyer to a 195 m circle round the map origin, so none ever reached the rider */ o.x *= (MAP.boundaryR - 1) / r; o.z *= (MAP.boundaryR - 1) / r; }
         touching = d < K.reach && Math.abs(p.y + 0.9 - o.y) < 1.6;
         o.dx = e.dx[i]; o.dz = e.dz[i];
         break;

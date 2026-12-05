@@ -74,7 +74,7 @@ test('props: ride blocks become ops (top, ledge, wall, bank, roller, pool, rail,
   assert.deepEqual(kinds('pp-dune-hump'), ['drift'], 'roller'); assert.deepEqual(kinds('pp-scale-pan'), ['pool']); assert.equal(kinds('pp-sundial').filter(k => k === 'rail').length, 16, 'a ring of rail');
   assert.deepEqual(kinds('pp-duel-dais'), ['ledge', 'ringRail'], 'a rail given in words as a ring is read');
   assert.deepEqual(kinds('w-king-statue'), ['kit'], 'a model with a ride height grid rides its own shape');
-  assert.deepEqual(kinds('w-palm'), ['solid'], 'a tall model with no ride blocks is a solid'); assert.deepEqual(kinds('pp-danger-embers'), ['ledge'], 'a danger tile: its look');
+  assert.ok(kinds('w-palm').length >= 1 && kinds('w-palm').every(k => k === 'solid'), 'a model with no ride blocks stands solid in its own shape (round posts)'); assert.deepEqual(kinds('pp-danger-embers'), ['ledge'], 'a danger tile: its look');
   // turned a quarter: the bench's ledge [-1.63, -0.38, 1.63, 0.38] at u 5, v 5 runs along v
   const t = propOps({ id: 'pp-bench', u: 5, v: 5, rot: 90 }, Object.assign({}, modelOf('pp-bench'), { ride: { ledge: [-1.63, -0.38, 1.63, 0.38, 0.63] } })).ops[0]; assert.equal(t[0], 'ledgeLine'); assert.deepEqual(t.slice(1, 5), [4.62, 3.37, 5.38, 6.63]);
   // a bank rising toward +z, turned a quarter (+z goes to -u): it climbs toward -u

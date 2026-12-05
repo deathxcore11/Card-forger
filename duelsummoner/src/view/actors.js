@@ -648,6 +648,7 @@ export class Actors {
     this.lastEn = e; let nearN = 0; this._dustBudget = 4; const counts = this._counts || (this._counts = this.kinds.map(() => 0)); counts.fill(0); for (const kk of this.kinds) { kk.fxNow = false; kk.cs = 0; kk.fs = 0; } const mc = this._mc || (this._mc = { n: 0 }); mc.n = 0; let cc = 0;
     for (let i = 0; i < e.max; i++) {
       if (!e.alive[i]) { this._wasSwarm[i] = 0; continue; }
+      { const rl = this._relo || (this._relo = new Uint8Array(e.max)); if (e.relo && rl[i] !== e.relo[i]) { rl[i] = e.relo[i]; this._wasSwarm[i] = 0; } }       /* put somewhere new: it climbs out of the sand there */
       if (!this._wasSwarm[i]) { this._wasSwarm[i] = 1; this.spawnAge[i] = 0; if (this._dustBudget > 0) { this._dustBudget--; const fd = (e.x[i] - px) * (e.x[i] - px) + (e.z[i] - pz) * (e.z[i] - pz) > 1600; fx.burst(e.x[i], e.y[i] + 0.15, e.z[i], fd ? 9 : 6, 0xc9a874, fd ? 2.6 : 1.8, fd ? 4.5 : 2.6, fd ? 0.55 : 0.28, 0.8, 5); } }       // the sand bursts where it climbs out: a taller, chunkier plume far away so the eye reads it as a spawn, not a pop
       this.spawnAge[i] += dt; const sage = this.spawnAge[i], rise = sage < 0.8 ? 1 - (sage / 0.8) * (2 - sage / 0.8) : 0;       // owner, 29 Nov: the 0.35 s rise read as things popping in. It now climbs out of the sand over 0.8 s, easing out
       const x = pl(e.px[i], e.x[i], a), y = pl(e.py[i], e.y[i], a), z = pl(e.pz[i], e.z[i], a);

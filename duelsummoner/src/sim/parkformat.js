@@ -9,6 +9,8 @@
 import { makePlaceFrom, placeSpec, sizeFaults, sizeRules, CRUISE, PART_T, MAT, poolDepthAt, evalLocal, MODE_SIM, sweepBuild, sweepBandAt, SWEEP_PROFILES, PATH_DEF } from '../gen/world/places.js';
 import { MAP_SHAPES } from '../data/shapes/index.js';
 import { PARK_MODELS } from '../data/parkModels.gen.js';
+import { PROP_BODIES } from '../data/propBodies.gen.js';
+import { bodyless } from '../data/propBodyRule.js';
 import { resolveStyle, isStyle, styleKeys, propLooks, propColC } from '../gen/world/parkstyle.js';
 import { compilePalette, applyLook, paletteById, defaultPaletteFor } from '../gen/world/palette.js';
 import { checkLiquids } from '../gen/world/liquids.js';
@@ -134,7 +136,9 @@ export function propOps(pr, M, mapId, pal) {
   else if (tintC && kits) out.warn.push('col "' + colW + '": a model that rides its own shape is drawn without it');
   if (typeof pr.trim === 'string' && pr.trim && pr.trim !== 'off' && !styleKeys(mapId, pal).trim.includes(pr.trim)) out.warn.push('trim "' + pr.trim + '" is not a trim (' + styleKeys(mapId, pal).trim.join(', ') + '): drawn without it');
   if (M.danger) { const r = rect(-M.w / 2, -M.d / 2, M.w / 2, M.d / 2); add(['ledge', ...r, r2(y + 0.02), MAT.sand], { surf: M.danger }); out.danger = { id: pr.id, danger: M.danger, u: r2(pr.u), v: r2(pr.v), u0: r[0], v0: r[1], u1: r[2], v1: r[3], y: r2(y + 0.02), art: art }; }       // a danger tile: its look only (the hazard comes later); with no baked art its surface is drawn in its liquid's look (src/gen/world/liquids.js)
-  else if (!ridden && !kits && art && M.h * s >= 2.2 && !/arch|grass|scrub|shards|banner|lantern/.test(pr.id)) add(['solid', r2(pr.u), r2(pr.v), y, r2(Math.max(0.3, Math.min(2.5, Math.min(M.w, M.d) * s * 0.3))), r2(M.h * s)]);       // a tall model with no ride blocks: a round solid at its middle, so what is seen is hit
+  else if (!ridden && !kits && art && PROP_BODIES[drawId] && !bodyless(drawId, M)) { const ra = offQ ? rot * Math.PI / 180 : 0, bc = offQ ? Math.cos(ra) : kc, bs = offQ ? Math.sin(ra) : ks;       /* its own shape as round posts (src/data/propBodies.gen.js), turned as the model is drawn: what is seen is hit, an arch keeps its opening, a wall is solid end to end */
+    for (const b of PROP_BODIES[drawId]) add(['solid', r2(pr.u + (b[0] * bc - b[1] * bs) * s), r2(pr.v + (b[0] * bs + b[1] * bc) * s), y, r2(Math.min(20, Math.max(0.1, b[2] * s))), r2(Math.min(60, Math.max(0.1, b[3] * s)))]); }
+  else if (!ridden && !kits && art && !PROP_BODIES[drawId] && !bodyless(drawId, M) && M.h * s >= 2.2 && !/arch/.test(pr.id)) add(['solid', r2(pr.u), r2(pr.v), y, r2(Math.max(0.3, Math.min(2.5, Math.min(M.w, M.d) * s * 0.3))), r2(M.h * s)]);       // a tall model with no ride blocks: a round solid at its middle, so what is seen is hit
   if (!art && M.danger) out.warn.push('has no art baked into the game yet: its tile is drawn in the ' + M.danger + ' look');       // (a model with no file at all: out.missing, a model-missing fault and a red marker)
   return out;
 }
