@@ -1,4 +1,4 @@
-// ---------- Motion cast: Rook, the Engineer (Frostbound Archive, Earth; the map's second rival). DESIGN ONLY. Parts: card trail legs torso armL armR head.
+// ---------- Motion cast: Rook, the Wire Engineer (Frostbound Archive, Earth; the map's second rival). DESIGN ONLY. Parts: card trail legs torso armL armR head.
 // A goblin sapper: an upside-down cooking pot for a helmet with candles burning on it, round glowing goggles, ears out wide. armL (the front hand)
 // holds the frost bomb; armR (the back hand) the copper wire spool; a rack of three more bombs rides on his back (torso). The model has no
 // separate bomb or spool part, so they go where the hands go.
@@ -126,6 +126,11 @@ M.cast('rook', {
         [.667, { 'armL.rx': -1.4, 'armL.rz': 0, 'armR.rx': -1.3, 'armR.rz': .5, 'head.rx': .4, 'rider.crouch': .7, 'board.rx': -.2, 'board.ry': -.1, 'lift.px': -.5, 'lift.rx': 0, 'fx.dim': .2 }, 'b'],
         [.85, { 'rider.crouch': .3, 'upper.rx': .15, 'head.rx': .1, 'board.rx': .05, 'board.ry': 0, 'lift.px': 0, 'armR.rz': .2 }, 's'], [1, {}, 'e']]),
       ev: [[.05, 'hit', 'heavy']], note: 'Blown back, the bomb flies out of his hand; he fumbles it once, twice, and clutches it to his chest with both hands on the beat. A long relieved slump.' },
+    wire_pin: { name: 'Pins the wire (on landing)', len: .75, q: 'now', add: true,       // 5 Dec: the Wire Engineer lays a tripwire where he lands; additive, so the landing and the ride never wait for it
+      tr: seq([[0, {}], [.22, { 'rider.crouch': .45, 'torso.rx': .3, 'armR.rx': .9, 'armR.rz': -.35, 'head.rx': .35, 'head.ry': .25 }, 'o'],
+        [.4, { 'rider.crouch': .5, 'torso.rx': .32, 'armR.rx': 1.05, 'armR.rz': -.2, 'head.rx': .4, 'head.ry': .3, 'fx.glow': .8 }, 'b'],
+        [.65, { 'rider.crouch': .1, 'torso.rx': .05, 'armR.rx': -.4, 'armR.rz': -.6, 'head.rx': -.1, 'head.ry': -.2 }, 'o'], [1, {}, 's']]),
+      ev: [[.4, 'trick', 'wire']], note: 'He touches down, ducks, and jabs the spool hand at the sand: the copper wire snaps tight on the ground with a spark. Then he flicks the hand up, grinning. All in under a beat, on top of the landing.' },
     // ---- shared moves he does his own way
     cruise: { name: 'Cruise (double-time knees)', len: 2, loop: true, q: 'beat', mood: true,
       tr: { 'lift.py': osc(.5, 1, 0), 'lift.rz': osc(.015, 1, .1), 'rider.crouch': { k: [[0, .45]], o: [[-.12, 4, 0, 2]] }, 'torso.rx': .25, 'head.rx': -.12, 'head.ry': osc(.2, 1, 0), 'head.rz': osc(.04, 4, .2),
