@@ -805,11 +805,14 @@ function onEvent(type, a, b, c, data) {
 }
 const sigils = [];                                                      // boss rings announced 5 s ahead: a sigil scorches the ground
 const av = { x: 0, y: 0, z: 0 };
-function fusionMarker() {                                               // light beam and an edge-of-screen arrow toward the nearest guaranteed Fusion chest
+function fusionMarker() {                                               // light beam and an edge-of-screen arrow toward the nearest guaranteed Fusion chest; once the portal has come, the arrow points at it
   const arrow = $('arrow'); let best = null, bd = 1e9;
-  for (const c of game.chests) if (c.guaranteed && !c.open) { const d = (c.x - game.p.x) ** 2 + (c.z - game.p.z) ** 2; if (d < bd) { bd = d; best = c; } }
+  const portalArrow = game.mode !== 'classic' && game.circle && game.circle.portal ? { x: game.circle.x, y: groundY(game.circle.x, game.circle.z) + 1, z: game.circle.z } : null;       // the 5 Dec plan: a pin on the map and this arrow, only once the portal has opened
+  if (arrow.dataset.to !== (portalArrow ? 'portal' : 'chest')) { arrow.dataset.to = portalArrow ? 'portal' : 'chest'; arrow.style.color = portalArrow ? '#ff5a40' : '#ffe08a'; }
+  if (portalArrow) best = portalArrow;
+  else for (const c of game.chests) if (c.guaranteed && !c.open) { const d = (c.x - game.p.x) ** 2 + (c.z - game.p.z) ** 2; if (d < bd) { bd = d; best = c; } }
   if (!best) { if (arrow.style.display !== 'none') arrow.style.display = 'none'; return; }
-  if (actors.vt >= (fusionMarker.next || 0)) { fusionMarker.next = actors.vt + 2.5; fx.beam(best.x, best.y, best.z, 0xffe9a0, 3); }
+  if (!portalArrow && actors.vt >= (fusionMarker.next || 0)) { fusionMarker.next = actors.vt + 2.5; fx.beam(best.x, best.y, best.z, 0xffe9a0, 3); }
   av.x = best.x; av.y = best.y + 1; av.z = best.z; const v = camera.position.clone ? null : null;
   const P = fusionMarker.v || (fusionMarker.v = new T.Vector3()); P.set(av.x, av.y, av.z).project(camera);
   let sx = P.x, sy = P.y; const behind = P.z > 1; if (behind) { sx = -sx; sy = -sy; }

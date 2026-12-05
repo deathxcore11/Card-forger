@@ -10,6 +10,8 @@ import { POWERUPS, PICK } from '../src/data/powerups.js';
 import { ART_IDS } from '../src/data/itemArt.gen.js';
 import { STARTER } from '../src/data/starter.js';
 import { QUESTS } from '../src/data/quests.js';
+import { SYSTEMS } from '../src/data/systems.js';
+const COST = Object.fromEntries(SYSTEMS.map(x => [x.id, x.cost]));
 
 const ROOT = new URL('..', import.meta.url).pathname, args = process.argv.slice(2), jsonAt = args.indexOf('--json'), jsonOut = jsonAt >= 0 ? args[jsonAt + 1] : null;
 const buildDir = args.filter((a, i) => !a.startsWith('--') && (jsonAt < 0 || i !== jsonAt + 1))[0];
@@ -52,7 +54,7 @@ const FIX = [
   ['Effects opacity under Display (Auto)', /fxOpacity/.test(VIEW)],
   ['portal map pin and edge arrow once it has come', /portalArrow/.test(VIEW)],
   ['exiling a whole rarity falls back and never deals an empty offer', existsSync(join(ROOT, 'test/exile-rarity.test.js'))],
-  ['Fusion 150 gold, Redraw 100, Exile 150', /fusion:\s*150/.test(DATA) && /redraw:\s*100/.test(DATA) && /exile:\s*150/.test(DATA)]
+  ['Fusion 150 gold, Redraw 100, Exile 150', COST.fusion === 150 && COST.redraw === 100 && COST.exile === 150]
 ];
 for (const [name, ok] of FIX) add('fix', name, ok, ok ? 'in the code' : 'missing');
 

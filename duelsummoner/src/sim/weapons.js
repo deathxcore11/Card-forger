@@ -7,7 +7,7 @@ import { heightAt, moveXZ } from './terrain.js';
 import { damageEnemy, explode, addFx, PICK_XP, PICK_COIN, PICK_HEART } from './combat.js';
 import { collectPowerup } from './powerups.js';
 import { procEvent } from './procs.js';
-import { POWER, POWERUPS } from '../data/powerups.js';
+import { POWER, POWERUPS, PICK_CHASE } from '../data/powerups.js';
 import { breakVasesNear } from './world.js';
 import { netHit } from './desert.js';
 import { sin, cos, atan2 } from './dmath.js';
@@ -169,36 +169,37 @@ export function drawPickups(g) {
   return n;
 }
 export function updatePickups(g, dt) {
-  const m = g.pick, p = g.p, range = CFG.xp.magnet * (1 + g.mods.pickup) * (g.frenzyT > 0 ? 2 : 1);
+  const m = g.pick, p = g.p, range = CFG.xp.magnet * (1 + g.mods.pickup) * (g.frenzyT > 0 ? 2 : 1), chase = Math.sqrt(p.vx * p.vx + p.vz * p.vz) + PICK_CHASE.over;       // a pickup always flies faster than the rider is going
   const r = p.ride, PK = r && r.chain > 0 && g.map && g.map.world && g.map.world.parks, ps = PK && PK.surface(p.x, p.z), BP = ps && ps.kind !== 'skirt' ? ps.P : null, BR = BP ? (BP.R0 + (BP.deck || 0) + 3) * (BP.R0 + (BP.deck || 0) + 3) : 0;       // riding a bowl line, the whole bowl and its deck are in reach: what drops round the park comes in to the rider
   for (let i = 0; i < m.max; i++) {
     if (!m.alive[i]) continue;
     m.age[i] += dt;
     const dx = p.x - m.x[i], dz = p.z - m.z[i], d = Math.sqrt(dx * dx + dz * dz) || 0.001;
-    // XP from a kill by one of your monsters (or a trap, a spell) is out of walking reach: after 1.5 s it flies to the duelist from anywhere, faster the longer it waits, and is banked after 6 s
+    // XP from a kill by one of your summons is out of walking reach: after 1.5 s it flies to the duelist from anywhere, faster the longer it waits, and lands 1.5 s after it set off (PICK_CHASE)
     const flying = m.far[i] && m.age[i] > FLY_AFTER && m.kind[i] === PICK_XP;
-    if (flying && m.age[i] > 6) { m.x[i] = p.x; m.z[i] = p.z; m.y[i] = p.y + 1; }
+    if (flying && m.age[i] > FLY_AFTER + PICK_CHASE.snap) { m.x[i] = p.x; m.z[i] = p.z; m.y[i] = p.y + 1; }
     if (flying) {
       const o = MAG; o.x = m.x[i]; o.y = m.y[i]; o.z = m.z[i];
-      const sp = Math.min(34, 12 + 10 * (m.age[i] - FLY_AFTER));                 // a short speed-up as it flies in
+      let sp = Math.min(34, 12 + 10 * (m.age[i] - FLY_AFTER)); if (sp < chase) sp = chase;                 // a short speed-up as it flies in, never slower than the rider + 12 m/s
       const sw = (i & 1 ? 1 : -1) * sp * 0.55 * Math.max(0, 1 - (m.age[i] - FLY_AFTER) * 1.4);       // a curved path: it swings out to one side first and straightens as it speeds in
       moveXZ(o, (dx / d * sp - dz / d * sw) * dt, (dz / d * sp + dx / d * sw) * dt, 0.1, 12);   // never climbs a wall taller than 12 m
       m.x[i] = o.x; m.z[i] = o.z;
       const hh = heightAt(o.x, o.z); if (hh < 50) m.y[i] = Math.max(hh, 0) + 0.5;   // keep the old height over a wall cell
     } else if (m.age[i] > MAG_SETTLE && (m.ht[i] >= 0 || (d < range && Math.abs(p.y - m.y[i]) < 3 + range * 0.3) || (BP && (m.x[i] - BP.x) * (m.x[i] - BP.x) + (m.z[i] - BP.z) * (m.z[i] - BP.z) < BR))) {
       // the magnet curve (feedback-feel 3.3): a drop newer than 280 ms ignores the magnet; on entering range it hops 0.6 m over 120 ms, then flies at v = min(32, 6 + 60 t) m/s from the hop, steering
-      // toward the duelist at up to 14 rad/s so the path curves; never slower than the duelist's own speed + 6, so it can always catch a fast runner. Walls still stop it (12 m step).
+      // toward the duelist at up to 14 rad/s so the path curves; never slower than the rider's own speed + 12 (PICK_CHASE), and pulled for 1.5 s it lands in the pocket. Walls still stop it (12 m step).
       if (m.ht[i] < 0) { m.ht[i] = 0; m.hd[i] = atan2(dx, dz); }
       const t0 = m.ht[i]; m.ht[i] = t0 + dt; const t = m.ht[i];
       let da = atan2(dx, dz) - m.hd[i]; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; const turn = 14 * dt; m.hd[i] += da > turn ? turn : da < -turn ? -turn : da;
-      let v = Math.min(32, 6 + 60 * t); const pv = Math.sqrt(p.vx * p.vx + p.vz * p.vz) + 6; if (v < pv) v = pv;
+      let v = Math.min(32, 6 + 60 * t); if (v < chase) v = chase;
       const o = MAG; o.x = m.x[i]; o.y = m.y[i]; o.z = m.z[i];
       moveXZ(o, sin(m.hd[i]) * v * dt, cos(m.hd[i]) * v * dt, 0.1, 12);
       m.x[i] = o.x; m.z[i] = o.z;
       const hh = heightAt(o.x, o.z), outQ = u => 1 - (1 - u) * (1 - u), hop = 0.6 * (outQ(Math.min(1, t / 0.12)) - outQ(Math.min(1, t0 / 0.12)));
       if (hh < 50) { const ty = p.y + 1.0, k = Math.min(1, v * dt / Math.max(d, 0.4)); m.y[i] += (ty - m.y[i]) * k + hop; if (m.y[i] < Math.max(hh, 0) + 0.3) m.y[i] = Math.max(hh, 0) + 0.3; }       // it rises to the chest point as it closes in
     }
-    if (d < CFG.xp.pick && (Math.abs(p.y + 1 - m.y[i]) < 2.5 || flying)) {
+    const snap = m.ht[i] > PICK_CHASE.snap || (flying && m.age[i] > FLY_AFTER + PICK_CHASE.snap);       // pulled for 1.5 s: it lands in the pocket (PICK_CHASE)
+    if (snap || (d < CFG.xp.pick && (Math.abs(p.y + 1 - m.y[i]) < 2.5 || flying))) {
       m.alive[i] = 0; g.emit('pickup', m.kind[i], m.val[i]);
       addFx(g, { type: 'ring', owner: 2, x: m.x[i], y: m.y[i] - 0.3, z: m.z[i], r: 0.9, dur: 0.25, color: m.kind[i] === PICK_XP ? 0x46e0ff : m.kind[i] >= 3 && POWERUPS[m.kind[i]] ? POWERUPS[m.kind[i]].color : 0xe0b765 });   // sparkle on collect
       if (m.kind[i] === PICK_XP) g.addXp(m.val[i]);

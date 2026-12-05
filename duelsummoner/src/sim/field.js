@@ -393,12 +393,21 @@ export function chooseCard(g, idx) {
 export function redraw(g) {
   const o = g.offer, f = g.field; if (!o || !(o.type === 'level' || o.type === 'chest') || o.itemChest) return false;
   if (o.freeRedraws > 0) o.freeRedraws--;                                 // Deck Box: free Redraws on chests
-  else if (f.redraws > 0) f.redraws--; else return false; o.cards = buildOffer(g, o.floor || (o.type === 'chest' ? OFFER.chestRarityFloor : undefined), true); if (o.type === 'level') o.cards = withFusion(g, o.cards); return o.cards.length > 0;
+  else if (f.redraws > 0) f.redraws--; else return false; return reoffer(g, o);
+}
+// a Redraw or an Exile deals the offer again. A chest's rarity floor with nothing left at or above it falls back to any rarity, and an offer with nothing left
+// at all closes as a pass would (a level-up pays its gold): an empty offer is never dealt (the 5 Dec plan, test/exile-rarity.test.js)
+function reoffer(g, o) {
+  const floor = o.floor || (o.type === 'chest' ? OFFER.chestRarityFloor : undefined);
+  let cards = buildOffer(g, floor, true); if (!cards.length && floor) cards = buildOffer(g, undefined, true); if (o.type === 'level') cards = withFusion(g, cards);
+  if (cards.length) { o.cards = cards; return true; }
+  if (o.type === 'level') { passGold(g, OFFER.passCoins); g.pendingLevels--; g.event('banner', 'Nothing left to offer. +' + OFFER.passCoins + ' coins.'); } else g.event('banner', 'Nothing left in the chest you can use.');
+  g.offer = null; g.event('offer-closed', null); return true;
 }
 export function banish(g, idx) {
   const o = g.offer, f = g.field; if (!o || f.banishes <= 0 || !o.cards[idx] || !(o.type === 'level' || o.type === 'chest') || o.itemChest) return false;
   f.banished.add(o.cards[idx].id); f.banishes--;
-  o.cards = buildOffer(g, o.floor || (o.type === 'chest' ? OFFER.chestRarityFloor : undefined), true); if (o.type === 'level') o.cards = withFusion(g, o.cards); return true;
+  return reoffer(g, o);
 }
 export function pass(g) {
   const o = g.offer; if (!o || o.type !== 'level' || g.field.noPass) return false;

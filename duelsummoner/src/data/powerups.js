@@ -17,6 +17,8 @@ export const POWERUPS = {
   13: { id: 'second', model: 'pk-second-wind', name: 'Second Wind', text: 'Heal to full.', tier: 'rare', color: 0x9effd8 }
 };
 export const STORM = { cards: 60, dmg: 4, seconds: 3 };
+// how pickups chase a fast rider (the 5 Dec plan): they fly `over` m/s faster than the rider is going, and anything pulled for `snap` seconds lands in the pocket
+export const PICK_CHASE = { over: 12, snap: 1.5 };
 // model: the pickup's own baked look (pk-*, gen18.js, the missing-models batch of 30 Nov), drawn in the world and wherever the pickup is pictured
 export const POWER = { heal: 25, healGreat: 60, purseCoins: 14, stopSeconds: 5, windSeconds: 8, windMult: 2, drumSeconds: 10, drumBonus: 0.5, wardHits: 3, burstRadius: 30, rumourSooner: 30,
   vaseNone: 0.85, vaseCommon: 0.12, bandedCommonShare: 0.7, enemyChance: 0.0035, aceChance: 0.5 };

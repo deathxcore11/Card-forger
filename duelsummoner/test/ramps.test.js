@@ -66,14 +66,14 @@ test('ramps: 100 dashes uphill reach 4 m, and every dash lasts exactly 9 ticks',
 });
 
 import { updatePickups } from '../src/sim/weapons.js'; import { dropPickup, PICK_COIN } from '../src/sim/combat.js';
-test('magnet curve: a drop 5 m away is collected 0.25 to 0.50 s after its hop (0.41 s is to the centre; collection is at 1.3 m), ignores the magnet for its first 280 ms, and a fast runner cannot outrun it', () => {
+test('magnet curve: a drop 5 m away is collected 0.20 to 0.50 s after its hop (since the 5 Dec plan it never flies slower than the rider + 12 m/s, so it lands a touch sooner; collection is at 1.3 m), ignores the magnet for its first 280 ms, and a fast runner cannot outrun it', () => {
   const arrive = (dist, runSpeed) => {
     const g = mk(7), p = g.p; p.x = 0; p.z = 0; p.y = heightAt(0, 0); let fx = 0; for (let x = -90; x < 90 && !fx; x += 2) { let ok = true; for (let d = 0; d < 60 && ok; d++) if (heightAt(x, d) !== 0) ok = false; if (ok) fx = x; } p.x = fx || 0; p.z = 0; p.y = 0; p.vx = p.vz = 0;
     g.pick.alive.fill(0); dropPickup(g, PICK_COIN, p.x, 0, p.z + dist, 1); const i = [...g.pick.alive].findIndex(a => a); let t = 0, started = -1;
     for (let k = 0; k < 600; k++) { p.vz = runSpeed; p.z += runSpeed / 60; t += 1 / 60; const before = g.pick.x[i] * 0 + g.pick.z[i]; updatePickups(g, 1 / 60); if (started < 0 && Math.abs(g.pick.z[i] - before) > 1e-6) started = t; if (!g.pick.alive[i]) return { t, started }; }
     return { t: Infinity, started };
   };
-  const a = arrive(4.8, 0); assert.ok(a.started >= 0.27, 'it starts moving at ' + a.started + ' s, not before 0.28'); const flight = a.t - a.started; assert.ok(flight > 0.25 && flight < 0.50, 'arrives ' + flight + ' s after it starts');
+  const a = arrive(4.8, 0); assert.ok(a.started >= 0.27, 'it starts moving at ' + a.started + ' s, not before 0.28'); const flight = a.t - a.started; assert.ok(flight > 0.20 && flight < 0.50, 'arrives ' + flight + ' s after it starts');
   const b = arrive(4.8, 11); assert.ok(b.t < 2.5, 'a drop still catches a duelist running at 11 m/s: ' + b.t);
 });
 

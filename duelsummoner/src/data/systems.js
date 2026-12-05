@@ -21,10 +21,10 @@ export const SYSTEMS = [
   F('sz2', 'hand', 'Second Spell Zone', 'Set a second Spell.', 80),
   F('sz3', 'hand', 'Third Spell Zone', 'Set a third Spell.', 250, ['sz2']),
   F('sz4', 'hand', 'Fourth Spell Zone', 'Set a fourth Spell.', 750, ['sz3']),
-  F('fusion', 'hand', 'Fusion', 'The Fuse card joins your level-ups once two summons are at level 10.', 300, ['mz2']),
+  F('fusion', 'hand', 'Fusion', 'The Fuse card joins your level-ups once two summons are at level 10.', 150, ['mz2']),       // 300 until the 5 Dec plan: Fusion by run 3 or 4
   F('pass', 'hand', 'Pass', 'Skip a level-up and take a little gold for it.', 100),
-  F('redraw', 'hand', 'Redraw', 'Deal a level-up again. Two a run, more from the Redraws upgrade.', 200),
-  F('exile', 'hand', 'Exile', 'Ban a card from the rest of the run. The offer is dealt again, so the level-up is never lost.', 300),
+  F('redraw', 'hand', 'Redraw', 'Deal a level-up again. Two a run, more from the Redraws upgrade.', 100),       // 200 until 5 Dec
+  F('exile', 'hand', 'Exile', 'Ban a card from the rest of the run. The offer is dealt again, so the level-up is never lost.', 150),       // 300 until 5 Dec
   F('pool', 'hand', 'Offer Pool Switch', 'Turn cards and items off in the Bestiary before a run, so your offers stay lean.', 400, ['bestiary'])
 ];
 const ROSTER_PRICE = { 9: 150, 10: 250, 11: 400, 12: 600, 13: 1000, 14: 1500, 15: 2500, 16: 4000 };
