@@ -12,7 +12,7 @@ export const DECK_BOX = {
   banishes:    { name: 'Exiles', text: '+1 Exile at ranks 3 and 5', cost: [40, 100, 330, 800, 1760], perRank: [{}, {}, { banishes: 1 }, {}, { banishes: 1 }] },
   startLevel:  { name: 'Starting monster level', text: 'Your starter monster begins +1 level at ranks 3 and 5', cost: [50, 140, 420, 1000, 2240], perRank: [{}, {}, { startLevel: 1 }, {}, { startLevel: 1 }] },
   chestReroll: { name: 'Chest Redraw', text: 'One extra free Redraw on chests at rank 1 (+1 more at rank 4)', cost: [30, 90, 300, 750, 1680], perRank: [{ chestRedraws: 1 }, {}, {}, { chestRedraws: 1 }, {}] },
-  openingHand: { name: 'Opening Hand', text: 'Start the run with a random unlocked Spell, rank 1; a second at rank 5', cost: [60, 150, 450, 1050, 2400], perRank: [{ openingHand: 1 }, {}, {}, {}, { openingHand: 1 }] }
+  openingHand: { name: 'Opening Hand', text: 'Start the run with a random unlocked Sleeve, rank 1; a second at rank 5', cost: [60, 150, 450, 1050, 2400], perRank: [{ openingHand: 1 }, {}, {}, {}, { openingHand: 1 }] }
 };
 
 export { STARTER, OLD_STARTER } from './starter.js';

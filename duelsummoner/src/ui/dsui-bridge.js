@@ -1,7 +1,7 @@
 // The UI kit (src/ui/kit, global DSUI) mounted over the game: the main menu, duelist and map select, the Deck Box, Options, the pause screen and the results.
 // The kit keeps its own state; this file fills it from the save and the run, and turns its 'act' events into the game's own actions.
 import { recordsFromSave, loreFromSave, kitStateFromSave, applyKitToSave, priceTable, optFromSettings, applyOpt, handFromField, spellsFromField, dressSpellForKit, hudValues, handOps, spellOps, handKey, spellKey, offerScreenFor, offerCardsFromGame, chestKindOf } from './dsui-map.js';
-import { ITEMS, BLESSINGS } from '../data/items.js';
+import { ITEMS, BLESSINGS, liveItem } from '../data/items.js';
 import { cardDef } from '../sim/field.js';
 import { artOf } from '../view/offer.js';
 import { runClock, bossKit, rideKit, setKitBanner } from '../view/hud.js';
@@ -40,7 +40,9 @@ export function mountKit(env) {
     for (const u of U) if (u.need) u.need = u.need.filter(n => keep.has(n) || /^(beat|god)-/.test(n)); }
   // the Spells are the game's tomes (5 Dec): the kit's list and its units come from src/data/tomes.js, so a zone shows the stat it lifts and its total
   if (DSUI.SPELL) { for (const k of Object.keys(DSUI.SPELL)) delete DSUI.SPELL[k]; for (const t of TOME_LIST) DSUI.SPELL['cd-' + t.id] = kitUnit(t.id); }
-  DSUI.data.spells = TOME_LIST.map(t => ({ id: 'cd-' + t.id, n: t.name, r: 'c', t: SPELLS[t.id].text, kind: 'Spell' }));
+  DSUI.data.spells = TOME_LIST.map(t => ({ id: 'cd-' + t.id, n: t.card, r: 'c', t: SPELLS[t.id].text, kind: 'Sleeve' }));
+  // the items are the game's live items (the 5 Dec plan): the Collection and the chests list every item a run can deal, with the game's own name, rarity and text
+  { const RL = { common: 'c', rare: 'r', epic: 'e', legendary: 'l' }; DSUI.data.items = Object.keys(ITEMS).filter(liveItem).map(id => ({ id: 'it-' + id, n: ITEMS[id].name, r: RL[ITEMS[id].rarity] || 'c', t: ITEMS[id].text })); }
 
   // ---- pictures: the game's own renders, taken once and kept
   const optDefault = id => (id === 'touchSize' ? (deviceClass() === 'phone' ? 'large' : 'medium') : defaultFor(id, deviceClass()));       // a phone's short screen gets the large touch buttons unless the player chose

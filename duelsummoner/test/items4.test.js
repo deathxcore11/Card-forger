@@ -116,7 +116,7 @@ test('legendaries: Twin Forge, Fifth Hand and Twin Leash zones, Chimera Heart, C
   g = mk(); addItem(g, 'wildcard-crown'); const w = mon(g); w.rar = 'common'; X.x4Stage(g); assert.equal(w.rar, 'uncommon'); assert.ok(w.rm && Object.keys(w.rm).length >= 1, 'new modifiers');
 });
 
-test('legendaries: Wisp Lantern carries a kill on, Molting Stone sheds a copy that fights, Living Grimoire, Twin Sleeve, Tribute Altar', () => {
+test('legendaries: Wisp Lantern carries a kill on, Molting Stone sheds a copy that fights, Living Grimoire, Twin Clasp, Tribute Altar', () => {
   let g = mk(); addItem(g, 'wisp-lantern'); let a = foe(g, 3, 1), b = foe(g, 6); const h = g.en.hp[b]; g.curSrc = g.srcIndex(mon(g).id); damageEnemy(g, a, 50, { noCrit: true }); g.curSrc = 0; assert.ok(!g.en.alive[a]); assert.ok(g.en.hp[b] < h, 'the wisp hit the next one');
   g = mk(); addItem(g, 'molting-stone'); const m = mon(g); m.level = 9; gainLevel(g, m, 1); assert.equal(g.ghosts.length, 1); assert.equal(g.ghosts[0].level, 10); const i = foe(g, 3); const h2 = g.en.hp[i]; X.x4Tick(g, 1); assert.ok(g.en.hp[i] < h2, 'the copy attacks'); X.x4Tick(g, 20); assert.equal(g.ghosts.length, 0, 'gone after 20 s');
   g = mk(); addItem(g, 'living-grimoire'); const t3 = put(g, 1, 'cinder-hatchling', 10); X.x4Spell(g); assert.equal(t3.grimoire, 0.35); const j = foe(g, 3); const h3 = g.en.hp[j]; v2Attacked(g, t3); assert.ok(g.en.hp[j] < h3); assert.equal(t3.grimoire, 0, 'only the next attack');
@@ -125,7 +125,7 @@ test('legendaries: Wisp Lantern carries a kill on, Molting Stone sheds a copy th
   g = mk(); addItem(g, 'tribute-altar'); const gone = put(g, 1, 'cinder-hatchling', 10); X.x4Tribute(g, gone); assert.equal(g.x4s.tribute.id, 'cinder-hatchling'); X.x4Tribute(g, put(g, 2, 'ember-wyvern', 10)); assert.equal(g.x4s.tribute.id, 'cinder-hatchling', 'once a run');
 });
 
-test('converters: Kite String lifts and hits harder, Wheel Bearing, Shatter Crits, Spare Sleeve, Split Sigil, Stonewake walls, Pit Seal, Egg Warmer, Mentor\'s Collar', () => {
+test('converters: Kite String lifts and hits harder, Wheel Bearing, Shatter Crits, Spare Link, Split Sigil, Stonewake walls, Pit Seal, Egg Warmer, Mentor\'s Collar', () => {
   let g = mk(); addItem(g, 'kite-string'); let i = foe(g, 3); g.curSrc = g.srcIndex('ember-wyvern'); damageEnemy(g, i, 1, { noCrit: true, elem: 16 }); assert.ok(g.x4s.lift[i] > 0 && g.en.root[i] > 0); g.curSrc = 0;
   g = mk(); addItem(g, 'wheel-bearing'); const m = mon(g); riding(g, { speed: 22 }); near(v2Rate(g, m) - (g.v2['rally-flag'] ? 0 : 0), 0.3, 'top speed');
   g = mk(); addItem(g, 'shatter-crits'); i = foe(g, 3); const j = foe(g, 5); g.step(1 / 60, { f: 0, r: 0, yaw: 0, jump: false, dash: false, slide: false, use: false, hold: false }); const hj = g.en.hp[j]; g.rc = () => 0; g.curSrc = g.srcIndex('ember-wyvern'); damageEnemy(g, i, 10); g.curSrc = 0; assert.ok(g.en.hp[j] < hj, 'the crit burst');

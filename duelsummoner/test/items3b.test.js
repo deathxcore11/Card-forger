@@ -43,7 +43,7 @@ test('Mirror Card brings a lower item and ends redraws; a common brings none', (
   const n0 = g.items.length; addItem(g, 'storm-jar'); v2Took(g, 'storm-jar'); assert.equal(g.items.length, n0 + 2); assert.equal(ITEMS[g.items[g.items.length - 1]].rarity, 'rare');
   const n1 = g.items.length; addItem(g, 'stray-card'); v2Took(g, 'stray-card'); assert.equal(g.items.length, n1 + 1);
 });
-test('Card Sharp\'s Sleeve adds a card for the lowest creature', () => {
+test('Card Sharp\'s Cuff (was Sleeve) adds a card for the lowest creature', () => {
   const g = mk(); addItem(g, 'card-sharps-sleeve'); const cards = []; v2Sleeve(g, cards); assert.equal(cards.length, 1); assert.equal(cards[0].id, mon(g).id); assert.equal(cards[0].to, mon(g).level + 1);
 });
 test('Crown of Many: damage at the highest level on the field, XP 25% slower', () => {

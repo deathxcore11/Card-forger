@@ -1,5 +1,5 @@
 // What a save has not bought yet (the Deck Box, Bible ECON-07, the owner 29 Nov 9:21 and 9:34 PM ET: "It basically just unlocks more features of the game").
-// A new save has Play, Deck Box and Options on its menu, one Monster Zone, one Spell Zone, a roster of 8, and no Fusion, Redraw, Exile or Pass.
+// A new save has Play, Deck Box and Options on its menu, one Monster Zone, one Sleeve slot, a roster of 8, and no Fusion, Redraw, Exile or Pass.
 // Every feature is bought once, in gold, in the Deck Box. The prices are the Bible's chapter 18 table (ECON-07); they are data, so changing one changes nothing else.
 //   shelf: where it sits in the Deck Box;  cost: gold;  needs: ids that must be owned first (a zone before the next zone, two zones before Fusion)
 const F = (id, shelf, name, text, cost, needs) => ({ id, shelf, name, text, cost, needs: needs || [] });
@@ -18,9 +18,9 @@ export const SYSTEMS = [
   F('mz2', 'hand', 'Second Monster Zone', 'Field a second summon.', 50),
   F('mz3', 'hand', 'Third Monster Zone', 'Field a third summon.', 150, ['mz2']),
   F('mz4', 'hand', 'Fourth Monster Zone', 'Field a fourth summon.', 450, ['mz3']),
-  F('sz2', 'hand', 'Second Spell Zone', 'Set a second Spell.', 80),
-  F('sz3', 'hand', 'Third Spell Zone', 'Set a third Spell.', 250, ['sz2']),
-  F('sz4', 'hand', 'Fourth Spell Zone', 'Set a fourth Spell.', 750, ['sz3']),
+  F('sz2', 'hand', 'Second Sleeve slot', 'Wear a second Sleeve.', 80),
+  F('sz3', 'hand', 'Third Sleeve slot', 'Wear a third Sleeve.', 250, ['sz2']),
+  F('sz4', 'hand', 'Fourth Sleeve slot', 'Wear a fourth Sleeve.', 750, ['sz3']),
   F('fusion', 'hand', 'Fusion', 'The Fuse card joins your level-ups once two summons are at level 10.', 150, ['mz2']),       // 300 until the 5 Dec plan: Fusion by run 3 or 4
   F('pass', 'hand', 'Pass', 'Skip a level-up and take a little gold for it.', 100),
   F('redraw', 'hand', 'Redraw', 'Deal a level-up again. Two a run, more from the Redraws upgrade.', 100),       // 200 until 5 Dec

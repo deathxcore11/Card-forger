@@ -35,6 +35,7 @@ function fusedOf(id, depth = 0) {
 }
 import { trickPose } from './trickpose.js';
 import { boardSpec, makeBoard } from './boards.js';
+import { SleeveView } from './sleeves.js';
 import { makeRiderRig, poseRider, riderShot, restParts } from './motion.js';
 import { RIDE } from '../sim/ride.js';
 import { rideCtx } from './ridectx.js';
@@ -462,6 +463,9 @@ export class Actors {
     G.rotation.y = yaw + P.yaw; G.rotation.x = P.pitch + Tt.x - (rd.loop ? rd.loopTh || 0 : 0); G.rotation.z = P.roll + Tt.z; { const off = 0.02 + this._hover + P.lift; G.position.x += Tt.nx * off; G.position.y += Tt.ny * off; G.position.z += Tt.nz * off; }       // the trick poses (view/trickpose.js): the card turns under the duelist on its own axes for each trick
     if (P.trail) for (let k = 0; k < 3; k++) this.fx.spark(px + (Math.random() - 0.5) * 1.2, py + 0.4 + Math.random() * 1.2, pz + (Math.random() - 0.5) * 1.2, 0, 0.5, 0, Math.random() < 0.5 ? 0xffd56a : 0xfff2c0, 0.22, 0.5);       // a special: the gold card trail
     this._blockRide(g, G, rd);
+    { if (!this._sleeves) { this._sleeves = new SleeveView(); G.add(this._sleeves.root); }       // the Sleeves (owner's yes 5 Dec): their four spots on the board, in its own frame (view/sleeves.js)
+      const top = this._board3 ? 2.02 : this._bCard && BLOCKS.card ? BLOCKS.card.size.y * this._bCard.root.scale.y / (2.0 / 23) : 2.0, down = Math.max(0.05, G.position.y - heightAt(px, pz));
+      this._sleeves.update(g.field && g.field.spells, { dt, top, groundDown: down, beat: window.__dsBeat, reduce: !!window.__dsCalm, op: this.own ? this.own.op : 1 }); }
     if (rd.speed > 13 && !rd.grind && Math.random() < 0.6) { const tx = px - Math.sin(yaw) * 1.05, tz = pz - Math.cos(yaw) * 1.05; this.fx.spark(tx, py + 0.12, tz, 0, 0.1, 0, 0xffd56a, 0.12, 0.22); }       // a thin short gold streak at speed (about a quarter of the old stream, no spread)
     if (rd.grind && Math.random() < 0.45) for (let k = 0; k < 1; k++) this.fx.spark(px + (Math.random() - 0.5) * 0.6, py + 0.1, pz + (Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 4, 1.5 + Math.random() * 2.5, (Math.random() - 0.5) * 4, Math.random() < 0.5 ? 0xffd56a : 0xfff2c0, 0.32, 0.45);
   }

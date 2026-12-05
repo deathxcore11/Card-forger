@@ -50,7 +50,7 @@ export function showDeckBox(save, persist, back) {
 export function showLibrary(save, back) {
   const meta = save.meta, entries = [];
   for (const id of Object.keys(MONSTERS)) entries.push({ id, name: MONSTERS[id].name, kind: MONSTERS[id].type + ' monster', card: true });
-  for (const id of Object.keys(SPELLS)) entries.push({ id, name: SPELLS[id].name, kind: 'Spell', card: true });
+  for (const id of Object.keys(SPELLS)) entries.push({ id, name: SPELLS[id].name, kind: 'Sleeve', card: true });
   for (const id of Object.keys(ITEMS)) if (!ITEMS[id].cut) entries.push({ id, name: ITEMS[id].name, kind: 'Item, ' + ITEMS[id].rarity, card: false });
   const rows = entries.map(e => {
     const open = e.card ? meta.unlockedCards.includes(e.id) : meta.unlockedItems.includes(e.id), q = questFor(e.card ? 'card' : 'item', e.id);

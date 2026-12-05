@@ -29,9 +29,9 @@ function monsterTile(m) {
   return '<div class="ptile mon">' + (art ? '<img class="pmArt" alt="" hidden data-art="' + art + '">' : '') + '<span class="pform">' + ROMAN[formOf(m.id, m.level)] + '</span><b>' + esc(D.name) + '</b><span class="plv">' + (m.rar ? '<i class="rar ' + m.rar + '">' + m.rar + '</i> &middot; ' : '') + 'Level ' + m.level + '</span>' + pips(m.level, LEVELS.monsterMax) + (D.from ? '<small>Fusion</small>' : '') + (m.rm ? rollsHtml(m.rm, m.slot4) : '') + '</div>';
 }
 function spellTile(s) {
-  if (!s) return '<div class="ptile empty">Spell<br><small>empty</small></div>';
-  const D = SPELLS[s.id]; if (!D) return '<div class="ptile empty">Spell<br><small>empty</small></div>';
-  return '<div class="ptile st"><b>' + esc(D.name) + '</b><span class="plv">Spell &middot; Level ' + s.level + ' of ' + LEVELS.spellMax + '</span><small>' + esc(heldLine(s.id, s.sum === undefined ? s.level : s.sum)) + '</small></div>';       // a tome: its level and the stat it gives now
+  if (!s) return '<div class="ptile empty">Sleeve<br><small>empty</small></div>';
+  const D = SPELLS[s.id]; if (!D) return '<div class="ptile empty">Sleeve<br><small>empty</small></div>';
+  return '<div class="ptile st"><b>' + esc(D.name) + '</b><span class="plv">Sleeve &middot; Level ' + s.level + ' of ' + LEVELS.spellMax + '</span><small>' + esc(heldLine(s.id, s.sum === undefined ? s.level : s.sum)) + '</small></div>';       // a tome: its level and the stat it gives now
 }
 export function pauseMat(g) {
   const cnt = {}; for (const id of g.items) cnt[id] = (cnt[id] || 0) + 1;

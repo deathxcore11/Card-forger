@@ -60,7 +60,7 @@ export function formOf(id, level) {
 // Spells (the 5 Dec plan, owner's yes 2:07 PM ET): the 27 tomes of src/data/tomes.js, one stat each for every summon and its Fusions, level 1 to 99,
 // each level's step sized by the rarity its card rolls. The old Spells, Traps and one-shots left: their stats live on as tomes (OLD_SPELL_TOME),
 // Gust Ward and Pit of Seals as items (Shell Fragment, Pit Seal), Storm of Cards and Second Wind as pickups (src/data/powerups.js).
-export const SPELLS = Object.fromEntries(TOME_LIST.map(t => [t.id, { name: t.name, rarity: 'common', kind: 'spell', tome: true, stat: t.stat, text: cardText(t.id) }]));
+export const SPELLS = Object.fromEntries(TOME_LIST.map(t => [t.id, { name: t.card, rarity: 'common', kind: 'spell', tome: true, stat: t.stat, text: cardText(t.id) }]));
 export const ONE_SHOTS = {};
 export const TRAPS = {};
 

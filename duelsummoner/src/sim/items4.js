@@ -85,7 +85,7 @@ function layerShot(g, m, src, k, color) {
   addFx(g, { type: 'bolt', owner: 0, el: els[0] || null, x: m.x, y: m.y, z: m.z, x2: e.x[i], y2: e.y[i] + 0.9, z2: e.z[i], dur: 0.22, seed: i + 5, w: 0.09, color });
   damageEnemy(g, i, (src.dmg !== undefined ? src.dmg : damageOf(src)) * k, { noChain: true, elem: elemBits(els) }); g.curSrc = prev;
 }
-// a summon attacked: Grudge Knot's charge is spent by the Answer creature's attack; Twin Sleeve, Living Grimoire and Tribute Altar add their layers
+// a summon attacked: Grudge Knot's charge is spent by the Answer creature's attack; Twin Clasp, Living Grimoire and Tribute Altar add their layers
 export function x4Attacked(g, m) {
   const V = g.v2, s = x4(g); if (s.grudge && s.grudge.hit === m) s.grudge = null; if (s.layering) return; s.layering = true;
   try {
@@ -199,7 +199,7 @@ export const stepsPerLevel = g => (has(g, 'twin-forge') ? 2 : 1);
 export const keepAllMods = g => has(g, 'chimera-heart');
 export const zonesAdd = g => (has(g, 'fifth-hand') ? 1 : 0) + (has(g, 'twin-leash') ? 1 : 0);
 export const eggWarm = (g, m) => (has(g, 'egg-warmer') && m.level < X4.eggWarmer.below ? 1 + X4.eggWarmer.xp : 1);
-export const chainAdd = g => (has(g, 'spare-sleeve') ? X4.spareSleeve : 0) + chainJumps(g);       // Spare Sleeve, and the Chain tome's jump every 3 steps
+export const chainAdd = g => (has(g, 'spare-sleeve') ? X4.spareSleeve : 0) + chainJumps(g);       // Spare Link, and the Chain tome's jump every 3 steps
 export const lungeMul = g => (has(g, 'lunge-spur') ? X4.lungeSpur : 1);
 export const splitShot = g => has(g, 'split-sigil');
 // a level changed on summon m (Molting Stone, Mentor's Collar)
@@ -212,7 +212,7 @@ export function x4Tier(g, m, from, to) {
 export function x4Spell(g) {
   const V = g.v2; if (!V) return 0; const s = x4(g); let again = 0;
   if (V['living-grimoire']) for (const m of mons(g)) if (m && m.level >= 10) m.grimoire = X4.grimoire;
-  if (V['split-deck'] && ++s.splitN >= X4.splitDeck) { s.splitN = 0; again = 1; g.event('banner', 'Split Deck: the Spell is taken twice.'); }
+  if (V['split-deck'] && ++s.splitN >= X4.splitDeck) { s.splitN = 0; again = 1; g.event('banner', 'Split Deck: the Sleeve is taken twice.'); }
   return again;
 }
 // a stage began (Wildcard Crown re-rolls every summon's modifiers a rarity higher)

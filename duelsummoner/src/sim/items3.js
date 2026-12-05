@@ -148,7 +148,7 @@ export function v2Took(g, id) {
   const pool = itemPool(g, TIER[t]).filter(x => x !== id); if (!pool.length) return; const pick = pool[Math.floor(g.rl() * pool.length) % pool.length];
   s.mirroring = true; addItem(g, pick); s.mirroring = false; g.event('banner', 'Mirror Card: ' + ITEMS[pick].name + ' too.');
 }
-// Card Sharp's Sleeve: one more card on a level-up, always for the lowest creature that can still grow
+// Card Sharp's Cuff (was Card Sharp's Sleeve; ids stay): one more card on a level-up, always for the lowest creature that can still grow
 export function v2Sleeve(g, cards) {
   if (!g.v2 || !g.v2['card-sharps-sleeve']) return; let low = null; for (const m of mons(g)) if (m && m.level < monsterMax(m.id) && (!low || m.level < low.level)) low = m; if (!low || cards.some(c => c.id === low.id)) return;
   const c = candidates(g).find(x => x.id === low.id && !x.isNew && x.kind === 'monster'); if (c) cards.push(Object.assign({}, c, { sleeve: true }));

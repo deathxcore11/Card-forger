@@ -182,7 +182,7 @@ test('death stops the run and reset restores everything', () => {
 test('data files for later steps are shaped as agreed', () => {
   assert.equal(FIELD.monsterZones, 4); assert.equal(FIELD.spellTrapZones, 4);
   assert.deepEqual([FIELD.monsterLevel.min, FIELD.monsterLevel.max], [1, 10]);
-  assert.deepEqual([FIELD.spellTrapLevel.min, FIELD.spellTrapLevel.max], [1, 5]);
+  assert.deepEqual([FIELD.spellTrapLevel.min, FIELD.spellTrapLevel.max], [1, 99]); /* Sleeves level to 99 (5 Dec plan) */
   assert.equal(FIELD.fusionLevel, 10); assert.equal(RARITIES.length, 5); assert.equal(DISTRICTS.length, 5);
 });
 

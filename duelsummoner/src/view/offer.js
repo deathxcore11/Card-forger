@@ -61,7 +61,7 @@ function describe(c, g) {
   if (c.kind === 'final') return { D: c.id === 'close' ? { name: 'Close the Vault', text: 'Bank the win and go to the results.' } : { name: 'Duel On', text: 'The win is banked first. Then Overtime: endless hunters, a captain every 60 s, and the only place God Fusions can form.' }, kind: 'Final Altar', lv: '', fx: '' };
   if (c.kind === 'item') { const D = ITEMS[c.id]; return { D, kind: 'Item (passive, no slot)', lv: c.price !== undefined ? '' : 'Yours for the rest of the run', fx: '' }; }
   if (c.kind === 'blessing') return { D: { name: BLESSINGS[c.id].name, text: c.text ? c.text : BLESSINGS[c.id].fmt ? BLESSINGS[c.id].fmt(c.mult || 1) : BLESSINGS[c.id].text }, kind: 'Stat blessing', lv: 'Permanent for this run', fx: '' };
-  const D = cardDef(c.id), kind = c.kind === 'fusion' ? 'Fusion' : c.kind === 'monster' ? D.type : 'Spell';
+  const D = cardDef(c.id), kind = c.kind === 'fusion' ? 'Fusion' : c.kind === 'monster' ? D.type : 'Sleeve';
   let lv = '';
   if (c.kind === 'monster') lv = c.isNew ? 'Lv 1' : 'Lv ' + (c.to - 1) + '→' + c.to;
   else if (c.kind === 'fusion') lv = 'Level 1 of ' + LEVELS.monsterMax + '. Merges its two parents into one zone.';

@@ -64,7 +64,7 @@ export const ROWS = [
   seg('textSize', 'access', 'Text size', ['standard', 'large', 'largest'], all('standard')),
   sw('reduceMotion', 'access', 'Reduce motion', all(false)),
   sw('reduceFlashing', 'access', 'Reduce flashing', all(false)),
-  seg('spellEffects', 'access', 'Spell effects', ['full', 'soft'], all('full')),
+  seg('spellEffects', 'access', 'Sleeve effects', ['full', 'soft'], all('full')),
   seg('colourAssist', 'access', 'Colour assist', ['off', 'redgreen', 'blueyellow', 'contrast'], all('off')),
   seg('leyThread', 'access', 'Ley thread', ['subtle', 'normal', 'strong'], all('normal')),
   seg('holdConfirm', 'access', 'Hold to confirm', ['hold', 'twice'], all('hold')),

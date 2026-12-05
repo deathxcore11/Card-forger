@@ -22,9 +22,9 @@ test('27 tomes: 12 open from the first run, 15 earned, each one stat, and no oth
   for (const t of TOME_LIST) { assert.ok(t.what && t.short && t.step > 0, t.id); assert.ok(SPELLS[t.id].text && !/undefined|NaN/.test(SPELLS[t.id].text), t.id); }
 });
 
-test('a fresh save opens the 12 first-run tomes; every earned tome has its own Spells quest with the plan\'s goal', () => {
+test('a fresh save opens the 12 first-run tomes; every earned tome has its own Sleeves quest with the plan\'s goal', () => {
   for (const id of FIRST_TOMES) assert.ok(STARTER.cards.includes(id), id + ' open from the start');
-  for (const id of EARNED_TOMES) { assert.ok(!STARTER.cards.includes(id), id + ' is earned'); const q = QUESTS.find(x => x.reward && x.reward.card === id); assert.ok(q, id + ' has a quest'); assert.equal(q.tab, 'Spells'); assert.equal(q.stat, TOMES[id].earn.stat, id); assert.equal(q.goal, TOMES[id].earn.goal, id); }
+  for (const id of EARNED_TOMES) { assert.ok(!STARTER.cards.includes(id), id + ' is earned'); const q = QUESTS.find(x => x.reward && x.reward.card === id); assert.ok(q, id + ' has a quest'); assert.equal(q.tab, 'Sleeves'); assert.equal(q.stat, TOMES[id].earn.stat, id); assert.equal(q.goal, TOMES[id].earn.goal, id); }
   for (const q of QUESTS) if (q.reward && q.reward.card && !q.reward.card.startsWith('tome-')) assert.ok(!SPELLS[q.reward.card] && !TRAPS[q.reward.card], q.id + ' hands out an old Spell');
   assert.deepEqual(defaultMeta().unlockedCards.filter(id => id.startsWith('tome-')).sort(), FIRST_TOMES.slice().sort());
 });

@@ -26,18 +26,18 @@ export function tomeStats(g, M, note) {
   for (const s of f.spells) {
     if (!s || !TOMES[s.id]) continue; const t = TOMES[s.id], sum = s.sum === undefined ? s.level : s.sum, v = tomeValue(s.id, sum);
     switch (t.stat) {
-      case 'might': case 'gamble': M.dmgMult += v; note('dmgMult', t.name, v); break;
-      case 'tempo': M.monsterRate += v; note('monsterRate', t.name, v); break;
+      case 'might': case 'gamble': M.dmgMult += v; note('dmgMult', t.card, v); break;
+      case 'tempo': M.monsterRate += v; note('monsterRate', t.card, v); break;
       case 'reach': M.tReach += v; break;
-      case 'width': M.reach += v; note('reach', t.name, v); break;
+      case 'width': M.reach += v; note('reach', t.card, v); break;
       case 'growth': M.tGrowth += v; break;
-      case 'edge': M.crit += v; note('crit', t.name, v); break;
-      case 'ruin': M.critDmg += v; note('critDmg', t.name, v); break;
+      case 'edge': M.crit += v; note('crit', t.card, v); break;
+      case 'ruin': M.critDmg += v; note('critDmg', t.card, v); break;
       case 'linger': M.linger += v; break;
-      case 'brand': M.markBonus += v; note('markBonus', t.name, v); break;
-      case 'heart': M.maxLp += Math.round(v); note('maxLp', t.name, Math.round(v)); break;
-      case 'pull': M.pickup += v; note('pickup', t.name, v); break;
-      case 'luck': M.luck += v; note('luck', t.name, v); break;
+      case 'brand': M.markBonus += v; note('markBonus', t.card, v); break;
+      case 'heart': M.maxLp += Math.round(v); note('maxLp', t.card, Math.round(v)); break;
+      case 'pull': M.pickup += v; note('pickup', t.card, v); break;
+      case 'luck': M.luck += v; note('luck', t.card, v); break;
       case 'affinity': for (const m of f.monsters) { const D = m && defOf(m.id); if (D) for (const el of D.elements) M.aff[AFF[ELEMENTS[el].bit] | 0] += v; } break;
       case 'chain': M.tChain += v; break;
       case 'spread': M.spread += v; break;
@@ -47,11 +47,11 @@ export function tomeStats(g, M, note) {
       case 'grudge': M.grudge += v; break;
       case 'hold': M.hold += v; break;
       case 'overture': M.overture += v; break;
-      case 'flow': M.flowHold += v; note('flowHold', t.name, v); break;
-      case 'balance': M.rideBal += v; note('rideBal', t.name, v); break;
+      case 'flow': M.flowHold += v; note('flowHold', t.card, v); break;
+      case 'balance': M.rideBal += v; note('rideBal', t.card, v); break;
       case 'steady': M.steady += v; break;
-      case 'toll': M.toll += 1; M.dmgMult += v; note('dmgMult', t.name, v); break;
-      case 'dread': { M.dread += v; const xp = soft(sum * DREAD.xp, DREAD.soft), gold = soft(sum * DREAD.gold, DREAD.soft); M.xp += xp; M.coinMult += gold; note('xp', t.name, xp); note('coinMult', t.name, gold); break; }
+      case 'toll': M.toll += 1; M.dmgMult += v; note('dmgMult', t.card, v); break;
+      case 'dread': { M.dread += v; const xp = soft(sum * DREAD.xp, DREAD.soft), gold = soft(sum * DREAD.gold, DREAD.soft); M.xp += xp; M.coinMult += gold; note('xp', t.card, xp); note('coinMult', t.card, gold); break; }
     }
   }
   for (const k of Object.keys(TOME_CAPS)) if (M[k] > TOME_CAPS[k]) M[k] = TOME_CAPS[k];

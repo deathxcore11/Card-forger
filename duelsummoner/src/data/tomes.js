@@ -6,7 +6,7 @@
 export const TOME_MAX = 99;
 export const TOME_MUL = { common: 1, uncommon: 1.2, rare: 1.4, epic: 1.6, mythic: 2.0 };       // the tome steps by rarity (owner, 29 Nov 8:59 PM ET, Bible chapter 7, DECIDED); the summon level steps are their own table
 // unit: how a step reads ('%' a share, 'n' a whole number, 's' seconds, 'jump' a chain jump every 3 steps)
-const T = (stat, name, step, unit, what, earn) => ({ id: 'tome-' + stat, stat, name, step, unit, what, earn: earn || null });
+const T = (stat, name, step, unit, what, earn) => ({ id: 'tome-' + stat, stat, name, card: name + ' Sleeve', step, unit, what, earn: earn || null });       // card: the name the player reads (Sleeves, owner's yes 5 Dec 4:46 PM ET)
 export const TOME_LIST = [
   T('might', 'Might', 0.07, '%', 'Summon damage'),
   T('tempo', 'Tempo', 0.05, '%', 'Summon attack speed'),
@@ -19,7 +19,7 @@ export const TOME_LIST = [
   T('brand', 'Brand', 0.06, '%', 'Marked enemies take more'),
   T('heart', 'Heart', 12, 'n', 'Max health'),
   T('pull', 'Pull', 0.15, '%', 'Pickup range'),
-  T('luck', 'Luck', 0.03, '%', 'Better rolls on summons, spells and chests'),
+  T('luck', 'Luck', 0.03, '%', 'Better rolls on summons, sleeves and chests'),
   T('affinity', 'Affinity', 0.05, '%', 'Damage per summon of the same element', { stat: 'best.tfElement4', goal: 1, text: 'Field four summons of one element.' }),
   T('chain', 'Chain', 1, 'jump', 'Lightning and chains jump once more every 3 levels', { stat: 'total.tfChainKills', goal: 500, text: 'Defeat 500 enemies with chain jumps.' }),
   T('spread', 'Spread', 0.08, '%', 'Statuses jump to a neighbour when their host dies', { stat: 'total.tfStatusKills', goal: 300, text: 'Defeat 300 enemies that carry a status.' }),

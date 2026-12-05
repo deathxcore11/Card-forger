@@ -64,8 +64,8 @@ export const ITEMS4 = {
   'second-spark': it('Second Spark', 'legendary', 'A status or item chance that misses rolls once more.'),
   'wisp-lantern': it('Wisp Lantern', 'legendary', 'Each kill frees a wisp that carries the killer\'s first layer to the nearest enemy at 30%. Wisps never make wisps.'),
   // ---- approved on 27 Nov, coded now ----
-  'twin-sleeve': it('Twin Sleeve', 'legendary', 'A tier three summon that is not fused also fires its neighbour\'s attack as a second layer, at 60%. It stops the moment it fuses.'),
-  'living-grimoire': it('Living Grimoire', 'legendary', 'Each Spell level-up adds a layer to the next attack of every tier three summon, at 35%.'),
+  'twin-sleeve': it('Twin Clasp', 'legendary', 'A tier three summon that is not fused also fires its neighbour\'s attack as a second layer, at 60%. It stops the moment it fuses.'),
+  'living-grimoire': it('Living Grimoire', 'legendary', 'Each Sleeve level-up adds a layer to the next attack of every tier three summon, at 35%.'),
   'tribute-altar': it('Tribute Altar', 'legendary', 'Once a run, give up a level 10 summon at an Altar of Tribute: every other summon gains its first attack as a new layer, at 35%.'),
   'gods-thumbprint': it('God\'s Thumbprint', 'legendary', 'Mutation odds when you fuse go from 80, 15, 5 to 50, 30, 20.'),
   'colossus-collar': it('Colossus Collar', 'legendary', 'Your strongest summon takes the Giant form for the rest of the run. It attacks slower, as Giants do.'),
@@ -80,7 +80,7 @@ export const ITEMS4 = {
   'molting-stone': it('Molting Stone', 'rare', 'A summon that reaches tier three sheds a copy of itself that fights beside you for 20 seconds.'),
   'mentors-collar': it('Mentor\'s Collar', 'rare', 'Each level-up of a tier three summon gives your lowest summon a fifth of a level.'),
   'lunge-spur': it('Lunge Spur', 'rare', 'Melee summons lunge twice as far, and the lunge passes through enemies and hits each one.'),
-  'split-deck': it('Split Deck', 'common', 'Every fifth Spell level-up is taken twice.'),
+  'split-deck': it('Split Deck', 'common', 'Every fifth Sleeve level-up is taken twice.'),
   'egg-warmer': it('Egg Warmer', 'common', 'Summons below level 5 grow 30% faster: each level-up card they take gives a third more.'),
-  'spare-sleeve': it('Spare Sleeve', 'common', 'Chains jump to 1 more enemy.')
+  'spare-sleeve': it('Spare Link', 'common', 'Chains jump to 1 more enemy.')
 };
