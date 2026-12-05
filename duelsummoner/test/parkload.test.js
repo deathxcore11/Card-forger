@@ -197,7 +197,7 @@ test('a park\'s sound props (WIRE.md 1 Dec night): prop(x, z, 1, kind) for a san
 
 test('every other model the editor\'s asset panel offers (tools/park-extra-ids.txt, the Bible\'s not-in-ride list of 2 Dec) is a park model: placed, drawn, the tall ones solid', async () => {
   const { readFileSync } = await import('node:fs'); const ids = readFileSync(new URL('../tools/park-extra-ids.txt', import.meta.url), 'utf8').split('\n').map(s => s.trim()).filter(Boolean);
-  assert.ok(ids.length >= 254); for (const id of ids) { const M = modelOf(id); assert.ok(M && M.art, id + ' is in the park model table with its baked art'); }
+  assert.ok(ids.length >= 240); /* 254 until 5 Dec, when the 14 old Spell icons the tomes replaced left the panel */ for (const id of ids) { const M = modelOf(id); assert.ok(M && M.art, id + ' is in the park model table with its baked art'); }
   const pick = ['it-graftwrights-needle', 'e-ds-spear-husk', 'ds-a-pillar', 'pp-sign-boon', 'pp-floating-tomb', 'broker'].filter(id => ids.includes(id));
   const B = buildPark(lot({ A: 60, B: 60, ops: [['flat', -60, -60, 60, 60, 0, 8]], props: pick.map((id, i) => ({ id, u: -40 + i * 16, v: 0, rot: 0 })) })); assert.ok(B.ok, JSON.stringify(errs(B.faults)));
   for (const id of pick) assert.ok(B.spec.mesh.some(m => m.k === 'kit' && m.id === id), id + ' is drawn');
