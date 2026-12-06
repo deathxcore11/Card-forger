@@ -6,11 +6,12 @@
 //   validatePark(rec)    the faults of a record: [{ level: 'error' | 'warn', code, text, op?, prop?, mark?, at?: [u, v] }]; a park with an error is not built
 //   buildPark(rec)       the place spec the game builds (props turned into ops by their ride blocks, styles resolved per map, the ground grid laid as the floor) and the faults
 //   moveOp(op, du, dv, dy), moveMesh(m, du, dv, dy)   an op or a mesh entry moved (not turned) in the park frame: how an area lays its places into its own ops (src/gen/world/areas.js)
-import { makePlaceFrom, placeSpec, sizeFaults, sizeRules, CRUISE, PART_T, MAT, poolDepthAt, evalLocal, MODE_SIM, sweepBuild, sweepBandAt, SWEEP_PROFILES, PATH_DEF } from '../gen/world/places.js';
+import { makePlaceFrom, placeSpec, sizeFaults, sizeRules, CRUISE, PART_T, MAT, poolDepthAt, evalLocal, MODE_SIM, sweepBuild, sweepBandAt, SWEEP_PROFILES, PATH_DEF, kitTopAt } from '../gen/world/places.js';
 import { MAP_SHAPES } from '../data/shapes/index.js';
 import { PARK_MODELS } from '../data/parkModels.gen.js';
 import { PROP_BODIES } from '../data/propBodies.gen.js';
 import { bodyless } from '../data/propBodyRule.js';
+import { PROP_FORMS } from '../data/propForms.gen.js';
 import { resolveStyle, isStyle, styleKeys, propLooks, propColC } from '../gen/world/parkstyle.js';
 import { compilePalette, applyLook, paletteById, defaultPaletteFor } from '../gen/world/palette.js';
 import { checkLiquids } from '../gen/world/liquids.js';
@@ -40,6 +41,7 @@ const OPS = {
   drift: { args: [A('cu', 'u'), A('cv', 'v'), A('ru', 'len', { min: 0.5, max: 200 }), A('rv', 'len', { min: 0.5, max: 200 }), A('y0', 'y'), A('H', 'len', { min: 0.1, max: 30 })], note: 'a rounded sand hump (also a roller)' },
   mound: { args: [...RECT.map(a => Object.assign({}, a, { note: 'top ' + a.note })), A('y0', 'y'), A('H', 'len', { min: 0.1, max: 30 }), A('runs', 'list', { note: '[west, east, south, north] skirt runs in metres, 0 a sheer face' }), A('o', 'opts', { opt: 1, keys: { ease: 'int 0-3 as bank', mat: 'mat (skirts)', matTop: 'mat (top)' } })], note: 'a level top with a sloped skirt on each side: a start deck, a pyramid, a funbox' },
   kit: { args: [A('id', 'id', { note: 'a model that rides its own shape (parkModels kinds: shape)' }), A('u', 'u'), A('v', 'v'), A('kr', 'int', { min: 0, max: 3, def: 0, note: 'quarter turns counter-clockwise' }), A('y', 'y', { def: 0, opt: 1 }), A('s', 'len', { opt: 1, def: 1, min: 0.25, max: 4, note: 'look scale (it rides its shape at scale 1)' })], note: 'a model of the map ridden as its own height grid' },
+  form: { args: [A('id', 'form', { note: 'a park prop ridden as its own ground (src/data/propForms.gen.js)' }), A('u', 'u'), A('v', 'v'), A('rot', 'len', { min: -720, max: 720, def: 0, note: 'degrees counter-clockwise, any angle' }), A('y', 'y', { def: 0 }), A('s', 'len', { opt: 1, def: 1, min: 0.25, max: 4, note: 'scale' })], note: 'a dune, ripples, a pool or a low slab: the card rides the top of the drawn model (the sim only; the prop draws itself)' },
   rail: { args: [A('a', 'pt'), A('b', 'pt'), A('type', 'type', { opt: 1, def: 'rail', of: ['rail', 'coping', 'ledge', 'park'] })], note: 'a grind line from [u, y, v] to [u, y, v] (no look; add a mesh entry)' },
   solid: { args: [A('u', 'u'), A('v', 'v'), A('y', 'y'), A('r', 'len', { min: 0.1, max: 20 }), A('h', 'len', { min: 0.1, max: 60 }), A('brk', 'int', { min: 0, max: 4, def: 0, opt: 1, note: '4: a park prop made breakable in the maker, smashed by the rider only' }), A('pts', 'int', { min: 0, max: 100000, def: 0, opt: 1, note: 'the Smash points a breakable prop scores' })], note: 'a round solid post (a trunk, a statue)' },
   stairSet: { args: [A('ax', 'axis'), A('dir', 'dir'), A('a0', 'len', { min: -400, max: 400 }), A('a1', 'len', { min: -400, max: 400 }), A('b0', 'len', { min: -400, max: 400 }), A('b1', 'len', { min: -400, max: 400 }), A('y0', 'y'), A('y1', 'y'), A('n', 'int', { min: 1, max: 64 }), A('rails', 'list', { opt: 1, note: 'across positions of handrails' }), A('cheeks', 'flag', { opt: 1, def: 0 })], note: 'stairs with handrails and cheek ledges' },
@@ -113,7 +115,9 @@ export function propOps(pr, M, mapId, pal) {
   // the pyramid's four faces first and its steps, then blocks, banks over them, then grind lines
   // a breakable model the maker made breakable (pr.breaks { drop, score, regrow }: 'Ride through it to smash it in a run'): no ride blocks, one breakable post at its middle the rider smashes at speed
   const brk = !!(pr.breaks && typeof pr.breaks === 'object' && M.breakable && art); if (brk) add(['solid', r2(pr.u), r2(pr.v), y, r2(Math.max(0.4, Math.min(2.5, Math.max(M.w, M.d) * s * 0.4))), r2(Math.max(0.3, M.h * s)), 4, Math.max(0, Math.round(+pr.breaks.score || 250))]);
-  const order = brk ? [] : Object.keys(R).sort((a, b) => (/^pyramid|^steps/.test(a) ? 0 : /^bank/.test(a) ? 2 : /^rail/.test(a) ? 3 : 1) - (/^pyramid|^steps/.test(b) ? 0 : /^bank/.test(b) ? 2 : /^rail/.test(b) ? 3 : 1));
+  // a form (a dune, ripples, a pool, a low slab): its own height grid is ridden at its turn and scale (src/data/propForms.gen.js); a rough ride block of its own gives way to it
+  const formId = !brk && art && !M.danger ? (PROP_FORMS[drawId] ? drawId : M.lookOf && PROP_FORMS[M.lookOf] ? M.lookOf : null) : null;
+  const order = brk || formId ? [] : Object.keys(R).sort((a, b) => (/^pyramid|^steps/.test(a) ? 0 : /^bank/.test(a) ? 2 : /^rail/.test(a) ? 3 : 1) - (/^pyramid|^steps/.test(b) ? 0 : /^bank/.test(b) ? 2 : /^rail/.test(b) ? 3 : 1));
   for (const k of order) { const b = R[k];
     if (/^note/.test(k)) continue;
     if (typeof b === 'string') { const m = /r(?:adius)?\s*([\d.]+)\s*m.*?height\s*([\d.]+)/i.exec(b); if (/^rail/.test(k) && m) { const c = P(0, 0); add(['ringRail', c[0], c[1], r2(+m[1] * s), H(+m[2]), 0, r2(TAU), 24]); continue; } out.warn.push('ride block ' + k + ' is described in words only ("' + b.slice(0, 60) + '"): not ridden yet'); continue; }
@@ -129,6 +133,7 @@ export function propOps(pr, M, mapId, pal) {
     else out.warn.push('ride block ' + k + ' is not a kind the park loader knows: not ridden');
   }
   const ridden = out.ops.length > 0 && !brk, kits = !brk && !ridden && M.shape && MAP_SHAPES.desert[pr.id];
+  if (formId) add(s !== 1 ? ['form', formId, r2(pr.u), r2(pr.v), r2(rot), y, s] : ['form', formId, r2(pr.u), r2(pr.v), r2(rot), y]);
   if (offQ && (ridden || kits || M.danger)) out.warn.push('turned ' + rot + ' degrees: its ride blocks and look stand at the nearest quarter turn (' + q * 90 + ')');       // (scenery with nothing to ride stands at its own angle)
   if (kits) { if (s !== 1) out.warn.push('rides its own shape at scale 1 (scale ' + s + ' is for the look only)'); add(s !== 1 ? ['kit', pr.id, r2(pr.u), r2(pr.v), kr, y, s] : ['kit', pr.id, r2(pr.u), r2(pr.v), kr, y]); }       // (the kit op draws its own look, at s)
   else { const me = { k: 'kit', id: drawId, u: r2(pr.u), v: r2(pr.v), kr, y, s }; if (offQ && !ridden && !M.danger) me.rot = r2(rot); if (LK && !LM && LOOKS.includes(LK)) me.look = LK; if (tintC) me.col = colW; if (trimW && styleKeys(mapId, pal).trim.includes(trimW)) me.trim = trimW; if (!art && !M.danger) { me.missing = { w: M.w, d: M.d, h: M.h }; out.missing = drawId; } out.mesh.push(me); }
@@ -138,9 +143,9 @@ export function propOps(pr, M, mapId, pal) {
   else if (tintC && kits) out.warn.push('col "' + colW + '": a model that rides its own shape is drawn without it');
   if (typeof pr.trim === 'string' && pr.trim && pr.trim !== 'off' && !styleKeys(mapId, pal).trim.includes(pr.trim)) out.warn.push('trim "' + pr.trim + '" is not a trim (' + styleKeys(mapId, pal).trim.join(', ') + '): drawn without it');
   if (M.danger) { const r = rect(-M.w / 2, -M.d / 2, M.w / 2, M.d / 2); add(['ledge', ...r, r2(y + 0.02), MAT.sand], { surf: M.danger }); out.danger = { id: pr.id, danger: M.danger, u: r2(pr.u), v: r2(pr.v), u0: r[0], v0: r[1], u1: r[2], v1: r[3], y: r2(y + 0.02), art: art }; }       // a danger tile: its look only (the hazard comes later); with no baked art its surface is drawn in its liquid's look (src/gen/world/liquids.js)
-  else if (!brk && !ridden && !kits && art && PROP_BODIES[drawId] && !bodyless(drawId, M)) { const ra = offQ ? rot * Math.PI / 180 : 0, bc = offQ ? Math.cos(ra) : kc, bs = offQ ? Math.sin(ra) : ks;       /* its own shape as round posts (src/data/propBodies.gen.js), turned as the model is drawn: what is seen is hit, an arch keeps its opening, a wall is solid end to end */
+  else if (!brk && !formId && !ridden && !kits && art && PROP_BODIES[drawId] && !bodyless(drawId, M)) { const ra = offQ ? rot * Math.PI / 180 : 0, bc = offQ ? Math.cos(ra) : kc, bs = offQ ? Math.sin(ra) : ks;       /* its own shape as round posts (src/data/propBodies.gen.js), turned as the model is drawn: what is seen is hit, an arch keeps its opening, a wall is solid end to end */
     for (const b of PROP_BODIES[drawId]) add(['solid', r2(pr.u + (b[0] * bc - b[1] * bs) * s), r2(pr.v + (b[0] * bs + b[1] * bc) * s), y, r2(Math.min(20, Math.max(0.1, b[2] * s))), r2(Math.min(60, Math.max(0.1, b[3] * s)))]); }
-  else if (!brk && !ridden && !kits && art && !PROP_BODIES[drawId] && !bodyless(drawId, M) && M.h * s >= 2.2 && !/arch/.test(pr.id)) add(['solid', r2(pr.u), r2(pr.v), y, r2(Math.max(0.3, Math.min(2.5, Math.min(M.w, M.d) * s * 0.3))), r2(M.h * s)]);       // a tall model with no ride blocks: a round solid at its middle, so what is seen is hit
+  else if (!brk && !formId && !ridden && !kits && art && !PROP_BODIES[drawId] && !bodyless(drawId, M) && M.h * s >= 2.2 && !/arch/.test(pr.id)) add(['solid', r2(pr.u), r2(pr.v), y, r2(Math.max(0.3, Math.min(2.5, Math.min(M.w, M.d) * s * 0.3))), r2(M.h * s)]);       // a tall model with no ride blocks: a round solid at its middle, so what is seen is hit
   if (!art && M.danger) out.warn.push('has no art baked into the game yet: its tile is drawn in the ' + M.danger + ' look');       // (a model with no file at all: out.missing, a model-missing fault and a red marker)
   return out;
 }
@@ -161,6 +166,7 @@ function argFault(a, v, rec, push) {
     case 'flag': if (!(v === 0 || v === 1 || v === true || v === false)) bad('is not 0, 1, true or false'); return;
     case 'type': if (!a.of.includes(v)) bad('is "' + v + '", not one of ' + a.of.join(', ')); return;
     case 'id': if (typeof v !== 'string' || !MAP_SHAPES.desert[v]) bad('"' + v + '" is not a model that rides its own shape'); return;
+    case 'form': if (typeof v !== 'string' || !PROP_FORMS[v]) bad('"' + v + '" is not a model ridden as its own ground'); return;
     case 'pt': if (!Array.isArray(v) || v.length !== 3 || !v.every(isNum)) return bad('is not [u, y, v]'); if (Math.abs(v[0]) > A0 + 0.01 || Math.abs(v[2]) > B0 + 0.01) push('outside', a.n + ' [' + v + '] is outside the park'); return;
     case 'uv': if (!Array.isArray(v) || v.length !== 2 || !v.every(isNum)) bad('is not [u, v]'); return;
     case 'cs': if (!Array.isArray(v) || v.length !== 2 || !v.every(isNum) || Math.abs(v[0] * v[0] + v[1] * v[1] - 1) > 0.02 || v[1] <= 0) bad('is not [cos, sin] of an angle from 0 to 180 degrees'); return;
@@ -179,7 +185,7 @@ function argFault(a, v, rec, push) {
 // (stairs, a model or an island's quarters built into a bowl or a channel are designed that way and ride: not listed)
 const T = PART_T, CROSS = [[T.quarter, T.quarter], [T.quarter, T.stairs], [T.quarter, T.chan], [T.wall, T.quarter], [T.wall, T.pool], [T.wall, T.chan], [T.kit, T.quarter], [T.sweep, T.sweep], [T.sweep, T.quarter], [T.sweep, T.stairs], [T.sweep, T.chan], [T.wall, T.sweep], [T.kit, T.sweep]];
 const T_NAME = Object.fromEntries(Object.entries(PART_T).map(([k, v]) => [v, k]));
-const claims = (p, u, v) => u > p.u0 + 0.05 && u < p.u1 - 0.05 && v > p.v0 + 0.05 && v < p.v1 - 0.05 && (p.t !== T.pool || poolDepthAt(p, u, v) > 0.05) && (p.t !== T.sweep || sweepBandAt(p, u, v));       // (a sweep claims its wall, not the floor its loop rings)
+const claims = (p, u, v) => u > p.u0 + 0.05 && u < p.u1 - 0.05 && v > p.v0 + 0.05 && v < p.v1 - 0.05 && (p.t !== T.pool || poolDepthAt(p, u, v) > 0.05) && (p.t !== T.sweep || sweepBandAt(p, u, v)) && (p.t !== T.kit || !p.s || kitTopAt(p, u, v) > p.y);       // (a sweep claims its wall, not the floor its loop rings; a form, only where it stands over the ground)
 function overlaps(P, push) {
   const parts = P.parts, n = parts.length, seen = new Set();
   for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {

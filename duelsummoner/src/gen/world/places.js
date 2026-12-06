@@ -22,6 +22,7 @@ export const SIM_MAT = { paving: MAT.pave, 'worn-paving': MAT.pave2, terrace: MA
 export const MAT_NAME = Object.fromEntries(Object.entries(SIM_MAT).map(([k, v]) => [v, k]));
 // the places each map builds (owner's plan doc): the desert's three first
 import { PARK_FILES } from '../../data/parks/index.js';
+import { PROP_FORMS } from '../../data/propForms.gen.js';
 // square root from + - * / and a bit-trick start only (gen is pure: the same bits on every machine; the same as gen/world/world.js)
 const F64 = new Float64Array(1), I32 = new Int32Array(F64.buffer);
 const sqrt = v => { if (!(v > 0)) return 0; F64[0] = v; I32[1] = (I32[1] >> 1) + 0x1FF80000; let x = F64[0]; x = 0.5 * (x + v / x); x = 0.5 * (x + v / x); x = 0.5 * (x + v / x); return 0.5 * (x + v / x); };
@@ -191,6 +192,9 @@ function kitOf() {
     kit: (id, sh, cu, cv, kr, y, s) => { const [kc, ks] = R4[kr & 3], u0 = cu + Math.min(...[[sh.x0, sh.z0], [sh.x0 + sh.w, sh.z0], [sh.x0, sh.z0 + sh.d], [sh.x0 + sh.w, sh.z0 + sh.d]].map(([px, pz]) => px * kc - pz * ks)), u1 = cu + Math.max(...[[sh.x0, sh.z0], [sh.x0 + sh.w, sh.z0], [sh.x0, sh.z0 + sh.d], [sh.x0 + sh.w, sh.z0 + sh.d]].map(([px, pz]) => px * kc - pz * ks)),
       v0 = cv + Math.min(...[[sh.x0, sh.z0], [sh.x0 + sh.w, sh.z0], [sh.x0, sh.z0 + sh.d], [sh.x0 + sh.w, sh.z0 + sh.d]].map(([px, pz]) => px * ks + pz * kc)), v1 = cv + Math.max(...[[sh.x0, sh.z0], [sh.x0 + sh.w, sh.z0], [sh.x0, sh.z0 + sh.d], [sh.x0 + sh.w, sh.z0 + sh.d]].map(([px, pz]) => px * ks + pz * kc));
       const me = { k: 'kit', id, u: cu, v: cv, kr, y }; if (s > 0 && s !== 1) me.s = s; mesh.push(me); return R(T_KIT, u0, v0, u1, v1, { id, sh, cu, cv, kc, ks, y }); },
+    // a park prop ridden as its own ground (src/data/propForms.gen.js): its height grid at any turn (rot degrees) and scale; the sim only, the prop draws itself (a dune, ripples, a pool, a low slab)
+    form: (id, sh, cu, cv, rot, y, s) => { const a = rot * 0.017453292519943295, kc = cosA(a), ks = sinA(a), S = s > 0 ? s : 1, C = [[sh.x0, sh.z0], [sh.x0 + sh.w, sh.z0], [sh.x0, sh.z0 + sh.d], [sh.x0 + sh.w, sh.z0 + sh.d]], U = C.map(([px, pz]) => (px * kc - pz * ks) * S), V = C.map(([px, pz]) => (px * ks + pz * kc) * S);
+      return R(T_KIT, cu + Math.min(...U), cv + Math.min(...V), cu + Math.max(...U), cv + Math.max(...V), { id, sh, cu, cv, kc, ks, y, s: S }); },
     // a sweep: a quarter laid along a path of points (sweepBuild above). pts [[u, v, h?, r?] or { u, v, h, r }, ...]; closed 0/1; y0 the floor at its foot; H its lip height (a point's h overrides);
     // R the arc's radius (0: from H and the lip angle); lip [cos, sin] (62 degrees when not given); deck the deck's width behind the coping; side inner | outer | left | right;
     // o: { mat, matTop, arc (default 1: ridden along its arc, as the editor's quarters), wall (true or metres: an invisible wall over the coping, to the sim only), r (corner radius) }
@@ -227,10 +231,11 @@ export const poolDepthAt = (p, u, v) => { let sd = -1e9; for (const C of p.C) sd
 // a kit model's own shape (src/data/shapes) under the card: the same grid and blend the world's structures use
 const shGrid = sh => { if (sh.g) return sh.g; const bin = typeof atob === 'function' ? Uint8Array.from(atob(sh.rle), c => c.charCodeAt(0)) : Uint8Array.from(Buffer.from(sh.rle, 'base64')), g = new Float32Array(sh.w * sh.d); let o = 0; for (let i = 0; i < bin.length; i += 2) { const v = bin[i + 1] / 4; for (let n = bin[i]; n > 0; n--) g[o++] = v; } return (sh.g = g); };
 const shCell = (sh, G, i, j) => (i < 0 || j < 0 || i >= sh.w || j >= sh.d ? 0 : G[j * sh.w + i]);
+export const kitTopAt = (p, u, v) => kitH(p, u, v);       // a kit's or a form's ridden top at (u, v), -1e9 off its shape (the park checker)
 function kitH(p, u, v) {
-  const du = u - p.cu, dv = v - p.cv, px = du * p.kc + dv * p.ks, pz = -du * p.ks + dv * p.kc, sh = p.sh, lx = px - sh.x0 - 0.5, lz = pz - sh.z0 - 0.5, i = Math.floor(lx), j = Math.floor(lz), G = shGrid(sh);
+  const S = p.s || 1, du = (u - p.cu) / S, dv = (v - p.cv) / S, px = du * p.kc + dv * p.ks, pz = -du * p.ks + dv * p.kc, sh = p.sh, lx = px - sh.x0 - 0.5, lz = pz - sh.z0 - 0.5, i = Math.floor(lx), j = Math.floor(lz), G = shGrid(sh);       // (p.s: a form's scale; a kit rides at 1)
   const a = shCell(sh, G, i, j), b = shCell(sh, G, i + 1, j), c = shCell(sh, G, i, j + 1), d = shCell(sh, G, i + 1, j + 1), lo = Math.min(a, b, c, d), hi = Math.max(a, b, c, d); if (hi === 0) return -1e9;
-  const fu = lx - i, fv = lz - j, h = hi - lo > 1.6 ? shCell(sh, G, fu < 0.5 ? i : i + 1, fv < 0.5 ? j : j + 1) : (a * (1 - fu) + b * fu) * (1 - fv) + (c * (1 - fu) + d * fu) * fv; return h > 0 ? p.y - 0.25 + h : -1e9;
+  const fu = lx - i, fv = lz - j, h = (hi - lo) * S > 1.6 ? shCell(sh, G, fu < 0.5 ? i : i + 1, fv < 0.5 ? j : j + 1) : (a * (1 - fu) + b * fu) * (1 - fv) + (c * (1 - fu) + d * fu) * fv; return h > 0 ? p.y - 0.25 + h * S : -1e9;
 }
 
 // a ground grid's height at (u, v): bilinear between its points (the level editor's own E.dh), 0 outside it
@@ -452,6 +457,7 @@ function fromData(K, sp, o) {
   (sp.ops || []).forEach((op, i) => { const n = op[0], a = op.slice(1), p0 = K.parts.length, r0 = K.rails.length, m0 = K.mesh.length, s0 = K.solids.length;
     if (n === 'stairSet') stairSet(K, ...a); else if (n === 'ledgeLine') ledgeLine(K, ...a); else if (n === 'planter') planter(K, ...a); else if (n === 'ringRail') ringRail(K, ...a); else if (n === 'railLine') railLine(K, ...a); else if (n === 'railArc') railArc(K, ...a);
     else if (n === 'kit') { const sh = o.shapeOf && o.shapeOf(a[0]); if (sh) K.kit(a[0], sh, a[1], a[2], a[3] | 0, a[4] || 0, a[5]); }
+    else if (n === 'form') { const sh = PROP_FORMS[a[0]]; if (sh) K.form(a[0], sh, a[1], a[2], a[3] || 0, a[4] || 0, a[5]); }
     else if (typeof K[n] === 'function' && n !== 'm') K[n](...a);
     if (!ST) return; const S = ST[i];
     for (let j = p0; j < K.parts.length; j++) { const p = K.parts[j]; p.op = i; if (!S) continue; if (S.mat !== undefined) { p.mat = S.mat; if (p.matTop !== undefined) p.matTop = S.mat; } lay(p, S); if (S.danger) p.danger = S.danger; if (S.simOnly) p.so = 1; }
