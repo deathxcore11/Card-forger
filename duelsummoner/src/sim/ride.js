@@ -285,7 +285,7 @@ function step(g, p, r, dt) {
   }
   else if (blocked && p.grounded && r.speed > 6 && !(r.wallieT > g.t)) { r.wallieT = g.t + 1; p.grounded = false; p.vy = 6; r.airT = 0; r.lastLandVy = 0; r.speed *= 0.75; r.heading += r.heading > 0 ? -0.35 : 0.35; addTrick(g, r, 'Wallie', 150); g.emit('ollie', 2, 0, 0); }       // a mesa foot or a wall met at speed: the card pops up off it (a wallie) and turns away
   else if (blocked) { const fast = r.speed > 15; r.speed = p.grounded ? Math.max(Math.min(r.speed, 4), r.speed * 0.6) : r.speed * 0.5; if (!p.grounded && fast) { bail(g, r, 'wall'); } }       // only a fast crash into a wall in the air bails; a slow bump on the ground slows the card but never kills it dead
-  if (r.speed > 9) { const n = smashProps(g, p.x, p.z, CFG.player.radius + 0.3); for (let i = 0; i < n; i++) { r.speed *= 0.93; addTrick(g, r, 'Smash', POINTS.smash); } }       // at speed the card goes through a prop, not round it: a small price in speed, a trick in the line
+  if (r.speed > 9) smashProps(g, p.x, p.z, CFG.player.radius + 0.3, true, c => { r.speed *= 0.93; addTrick(g, r, 'Smash', c.pts || POINTS.smash); });       // at speed the card goes through a prop, not round it: a small price in speed, a trick in the line
   resolveColliders(g.colliders, p, CFG.player.radius);
   if (r.speed > 12) { const n = breakVasesNear(g, p.x, p.z, 1.6); for (let i = 0; i < n; i++) addTrick(g, r, 'Smash', POINTS.smash); }
   sealTouch(g, p, r); if (r.speed > 14) closeCall(g, p, r);

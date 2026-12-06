@@ -4,13 +4,13 @@
 // Ground look: pale cream sand on the sun side of every dune, orange on the lee side; fine ripple streaks along the wind (a tiling streak map, view only); steep faces (mountains, blocks) are banded sandstone, lit and shaded.
 import { Builder } from './mapMesh.js';
 import { vnoise, groundAt, duneH, blockProf, viewH } from '../gen/open/terrain.js';
-import { addDressing, themeCol, GONE, SMASH } from './openDressing.js';
+import { addDressing, themeCol, GONE, SMASH, goneKey } from './openDressing.js';
 import { blocksOn } from './models.js';
 import { Q as WQ, LC as WLC, EDGE as WEDGE } from '../gen/world/world.js';
 import { groundPattern } from './groundfx.js';
 import { detailLevel } from './grass.js';
 import { placeExact, lastEval, MODE_VIEW } from '../gen/world/places.js';
-import { placePaint, buildPlaceMesh, setPlaceSand } from './placeView.js';
+import { placePaint, buildPlaceMesh, setPlaceSand, setPlaceGone } from './placeView.js';
 import { buildLiquidMesh } from './liquidView.js';
 const T = window.THREE;
 const mixc = (a, b, t) => { const m = s => Math.round(((a >> s) & 255) * (1 - t) + ((b >> s) & 255) * t); return (m(16) << 16) | (m(8) << 8) | m(0); };
@@ -137,7 +137,8 @@ export function buildOpen(map, look) {
   const ctl = new T.Mesh(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute([0, 0, 0, 0, 0.01, 0, 0.01, 0, 0], 3)), new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); ctl.frustumCulled = false;
   let built = 0; const stats = group.userData.stats = { near: 0, far: 0, dress: 0, builtNear: 0 };
   // ---- the big world: chunks and landmarks are made as the camera comes near and dropped behind it
-  GONE.clear(); SMASH.fn = (x, z) => { for (const c of bigChunks.values()) if (x >= c.x0 && x < c.x0 + CHK && z >= c.z0 && z < c.z0 + CHK) c.dressDirty = true; };       // a new map starts whole; a smashed prop marks its chunk to be laid again
+  GONE.clear(); SMASH.fn = (x, z) => { for (const c of bigChunks.values()) if (x >= c.x0 && x < c.x0 + CHK && z >= c.z0 && z < c.z0 + CHK) c.dressDirty = true; for (const e of placeMeshes.values()) if (Math.hypot(x - e.P.x, z - e.P.z) < e.P.R0 + 8) e.dirty = true; };       // a smashed park prop: its place is laid again without it (the new mesh is made before the old one goes, so nothing blinks)
+  setPlaceGone((x, z) => { if (!GONE.size) return false; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (GONE.has(goneKey(x + a * 0.01, z + b * 0.01))) return true; return false; });       // a new map starts whole; a smashed prop marks its chunk to be laid again
   const placeMeshes = new Map(), bigChunks = new Map(), lmMeshes = new Map(), HZ = 0xe8d6b0, FARB = 520, FREEB = 700, LM_ON = 330, LM_MAX = 1900;       // (landmarks stop short of the horizon range, view/horizon.js, which starts 2 km out)
   const hazeC = look.sky ? look.sky[1] : HZ, tintB = B => ({ quad: (a, b, c, d, nrm, col) => B.quad(a, b, c, d, nrm, mixc(themeCol(col), hazeC, 0.42)), tri: (a, b, c, nrm, col) => B.tri(a, b, c, nrm, mixc(themeCol(col), hazeC, 0.42)) });       // a landmark far off keeps its own flat colours, pulled toward the haze (it is drawn unlit and unfogged, so it never dissolves into the sky)
   const PARK = ['kickers', 'quarters', 'ledges', 'poles'], dressNear = (qx, qz) => { const d = Object.assign({}, map.dressCell(qx, qz)); for (const k of PARK) { d[k] = []; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) d[k] = d[k].concat(map.dressCell(qx + i, qz + j)[k] || []); } return d; };       // a park piece can stand outside the cell that laid it (the kill bowl's quarter pipes): each is drawn by the chunk it stands in
@@ -162,6 +163,7 @@ export function buildOpen(map, look) {
       if (c.nearOn) stats.near++; else if (c.far.visible) stats.far++; if (c.dress && c.dress.visible) stats.dress++;
     }
     // the skate places: one mesh each for what stands up in it (walls, columns, rails, palms, the structure model), made as the camera comes within 540 m of its walls and dropped past 660 m
+    for (const e of placeMeshes.values()) if (e.dirty) { e.dirty = false; const Bd = new Builder(); buildPlaceMesh(e.P, Bd); const m = Bd.pos.length ? dmesh(Bd) : null; if (m) { m.geometry.computeBoundingSphere(); group.add(m); } if (e.m) { group.remove(e.m); e.m.geometry.dispose(); } e.m = m; }       // laid again after a smash (SMASH.fn)
     if (PK && PK.placesIn) { let pm = budget.dress > 0 || budget.far > 0 ? 1 : 0; for (const P of PK.placesIn(cam.x - 760, cam.z - 760, cam.x + 760, cam.z + 760)) { if (placeMeshes.has(P.id + '@' + P.x)) continue; const d = Math.max(0, Math.hypot(cam.x - P.x, cam.z - P.z) - P.R0); if (d > 540 || pm <= 0) continue; pm--; const Bd = new Builder(); buildPlaceMesh(P, Bd); const m = Bd.pos.length ? dmesh(Bd) : null; if (m) { m.geometry.computeBoundingSphere(); group.add(m); tris += Bd.pos.length / 9 | 0; } const lq = buildLiquidMesh(P); if (lq) group.add(lq); placeMeshes.set(P.id + '@' + P.x, { P, m, lq }); }       // (lq: its liquids and danger surfaces, one mesh, view/liquidView.js)
       for (const [k, e] of placeMeshes) { if (Math.max(0, Math.hypot(cam.x - e.P.x, cam.z - e.P.z) - e.P.R0) > 660) { if (e.m) { group.remove(e.m); e.m.geometry.dispose(); } if (e.lq) { group.remove(e.lq); e.lq.geometry.dispose(); } placeMeshes.delete(k); } } }
     // the landmarks: tall blocks that stand out of the haze, drawn tinted toward the horizon colour (no fog) once they are too far for their chunk

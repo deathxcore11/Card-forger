@@ -210,7 +210,7 @@ function kitOf() {
       return R(T_ROLLER, Math.min(...cs.map(c => c[0])), Math.min(...cs.map(c => c[1])), Math.max(...cs.map(c => c[0])), Math.max(...cs.map(c => c[1])), { ou: u, ov: v, cu, su, n: N, run, gap: g, per: run + g, tot, hw, H, y0: y0 || 0, taper: Math.min(hw, o.taper >= 0 ? o.taper : Math.min(2, hw / 2)), mat: o.mat || MAT.stone }); },
     // grind lines in the place's frame: [u, y, v] to [u, y, v]
     rail: (a, b, type) => rails.push({ a, b, type: type || 'rail' }),
-    solid: (u, v, y, r, h) => solids.push({ u, v, y, r, h }),
+    solid: (u, v, y, r, h, brk, pts) => solids.push({ u, v, y, r, h, brk: brk | 0, pts: pts | 0 }),       // brk 4: a park prop the rider smashes (src/sim/smash.js)
     m: o => mesh.push(o),
   };
   return K;
@@ -337,7 +337,7 @@ export function placePieces(P) {
     for (let i = 0; i < n; i++) { const s = (p.ax === 0 ? p.v0 : p.u0) + lenA * (i + 0.5) / n; if (p.ax === 0) lipLine(top, s, p.dir, 0, lenA / n); else lipLine(s, top, 0, p.dir, lenA / n); } }
   for (const p of P.parts) if (p.t === T_SWEEP && p.sw.pro === 'quarter') for (const c of p.sw.cope) lipLine((c.a[0] + c.b[0]) / 2, (c.a[2] + c.b[2]) / 2, c.ou, c.ov, c.L);       // a sweep's lip: a vert line on every piece of its coping, square to the curve
   for (const R of P.rails) { const a = W(R.a[0], R.a[2]), b = W(R.b[0], R.b[2]), row = [r2(a[0]), r2(P.hc + R.a[1]), r2(a[1]), r2(b[0]), r2(P.hc + R.b[1]), r2(b[1])]; if (R.type === 'coping') coping.push(row); else rails.push(row.concat([R.type])); }
-  for (const S of P.solids) { const a = W(S.u, S.v); solids.push([r2(a[0]), r2(P.hc + S.y), r2(a[1]), S.r, S.h]); }
+  for (const S of P.solids) { const a = W(S.u, S.v); solids.push(S.brk ? [r2(a[0]), r2(P.hc + S.y), r2(a[1]), S.r, S.h, 0, S.brk, S.pts] : [r2(a[0]), r2(P.hc + S.y), r2(a[1]), S.r, S.h]); }
   return (P.pieces = { coping, quarters, rails, solids, doors: [] });
 }
 // a round run of coping (a planter's rim, a cistern's parapet) from angle a0 to a1, as short pieces the grind follows round
