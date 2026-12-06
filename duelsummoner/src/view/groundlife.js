@@ -20,8 +20,11 @@ export class GroundLife {
   constructor(scene) {
     const G = tuftGeometry(), g = this.geo = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(G.pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(G.nor, 3));
     const M = N * N; this.iPos = new Float32Array(M * 3); this.iScl = new Float32Array(M * 4); this.iCol = new Float32Array(M * 3); this.iTip = new Float32Array(M * 4); this.key = new Int32Array(M * 2).fill(0x7fffffff);
-    for (const [n, a, k] of [['iPos', this.iPos, 3], ['iScl', this.iScl, 4], ['iCol', this.iCol, 3], ['iTip', this.iTip, 4]]) { const b = new T.InstancedBufferAttribute(a, k); b.setUsage(T.DynamicDrawUsage); g.setAttribute(n, b); }
-    g.instanceCount = M;
+    // the grid slots above are the cells; what is drawn is a packed copy of only the slots that hold something within reach (about one slot in ten: the bare sand between drifts and the square's
+    // corners past the range were drawn as 240 empty vertices each, 4,096 a frame), uploaded only over the part in use
+    this.dPos = new Float32Array(M * 3); this.dScl = new Float32Array(M * 4); this.dCol = new Float32Array(M * 3); this.dTip = new Float32Array(M * 4); this.live = 0;
+    for (const [n, a, k] of [['iPos', this.dPos, 3], ['iScl', this.dScl, 4], ['iCol', this.dCol, 3], ['iTip', this.dTip, 4]]) { const b = new T.InstancedBufferAttribute(a, k); b.setUsage(T.DynamicDrawUsage); g.setAttribute(n, b); }
+    g.instanceCount = 0;
     this.u = Object.assign({ uPl: E.pl, uR: { value: R }, uLit: { value: new T.Color(1, 1, 1) }, uPSp: { value: 0 } }, engineUniforms(), T.UniformsUtils.clone(T.UniformsLib.fog));
     this.mat = new T.ShaderMaterial({ uniforms: this.u, fog: true,
       vertexShader: GLSL.slice(0, GLSL.indexOf('float bayer()')) + `
@@ -50,7 +53,7 @@ void main() { gl_FragColor = vec4(vC * uLit + vC * vL * 0.9, 1.0);
   }
   // a new stage: the map, its theme, the two height reads (drawn ground, walked ground) and a test for solid props
   setMap(map, th, viewH, walkH, blocked) {
-    this.map = map && map.big ? map : null; this.mesh.visible = !!this.map; this.key.fill(0x7fffffff); this.iScl.fill(0); this.geo.attributes.iScl.needsUpdate = true; this.cx = 0x7fffffff; if (!this.map) return;
+    this.map = map && map.big ? map : null; this.mesh.visible = !!this.map; this.key.fill(0x7fffffff); this.iScl.fill(0); this.live = 0; this.geo.instanceCount = 0; this.cx = 0x7fffffff; if (!this.map) return;
     const F = this.F = feelFor(th).life, N2 = th.now || {}, t = N2.groundTint, hm = N2.hemi || [0xffffff, 0, 0.8], sk = N2.sun || { k: 0.6 }; this.viewH = viewH; this.walkH = walkH; this.blocked = blocked; this.seed = (map.seed | 0) ^ 0x51ed;
     this.tot = 0; for (const k of F.kinds) this.tot += k[0];
     const L = Math.max(0.42, Math.min(1.05, hm[2] * 0.62 + sk.k * 0.5)), c = new T.Color(hm[0]).lerp(new T.Color(0xffffff), 0.55).multiplyScalar(L); if (t) c.lerp(new T.Color(t[0]), t[1] * 0.5); this.u.uLit.value.copy(c);
@@ -78,13 +81,22 @@ void main() { gl_FragColor = vec4(vC * uLit + vC * vL * 0.9, 1.0);
     this.iTip[o4] = ((b >> 16) & 255) / 255 * sh; this.iTip[o4 + 1] = ((b >> 8) & 255) / 255 * sh; this.iTip[o4 + 2] = (b & 255) / 255 * sh; this.iTip[o4 + 3] = K[7];
   }
   // a prop was smashed or the ground was hit: whatever stands within r is flattened for good (until the cell leaves the range)
-  flatten(x, z, r) { if (!this.map) return; let ch = false; for (let i = 0; i < N * N; i++) { if (!this.iScl[i * 4 + 1]) continue; const dx = this.iPos[i * 3] - x, dz = this.iPos[i * 3 + 2] - z; if (dx * dx + dz * dz < r * r) { this.iScl[i * 4 + 1] *= 0.25; this.iScl[i * 4 + 2] = 0; ch = true; } } if (ch) this.geo.attributes.iScl.needsUpdate = true; }
+  flatten(x, z, r) { if (!this.map) return; let ch = false; for (let i = 0; i < N * N; i++) { if (!this.iScl[i * 4 + 1]) continue; const dx = this.iPos[i * 3] - x, dz = this.iPos[i * 3 + 2] - z; if (dx * dx + dz * dz < r * r) { this.iScl[i * 4 + 1] *= 0.25; this.iScl[i * 4 + 2] = 0; ch = true; } } if (ch) this._pack(); }
+  // the packed copy: every slot with something in it within the range of the cell the duelist is in (the shader shrinks it to nothing over the last part of the range)
+  _pack() {
+    const R2 = (R + 2 * CELL) * (R + 2 * CELL), qx = (this.cx + 0.5) * CELL, qz = (this.cz + 0.5) * CELL, S = this.iScl, P = this.iPos, C = this.iCol, Tp = this.iTip; let n = 0;
+    for (let i = 0; i < N * N; i++) { const o4 = i * 4; if (!(S[o4] > 0 && S[o4 + 1] > 0)) continue; const o3 = i * 3, dx = P[o3] - qx, dz = P[o3 + 2] - qz; if (dx * dx + dz * dz > R2) continue;
+      const d3 = n * 3, d4 = n * 4; this.dPos[d3] = P[o3]; this.dPos[d3 + 1] = P[o3 + 1]; this.dPos[d3 + 2] = P[o3 + 2]; this.dCol[d3] = C[o3]; this.dCol[d3 + 1] = C[o3 + 1]; this.dCol[d3 + 2] = C[o3 + 2];
+      this.dScl[d4] = S[o4]; this.dScl[d4 + 1] = S[o4 + 1]; this.dScl[d4 + 2] = S[o4 + 2]; this.dScl[d4 + 3] = S[o4 + 3]; this.dTip[d4] = Tp[o4]; this.dTip[d4 + 1] = Tp[o4 + 1]; this.dTip[d4 + 2] = Tp[o4 + 2]; this.dTip[d4 + 3] = Tp[o4 + 3]; n++; }
+    this.live = n; this.geo.instanceCount = n;
+    for (const [k, w] of [['iPos', 3], ['iScl', 4], ['iCol', 3], ['iTip', 4]]) { const a = this.geo.attributes[k]; a.updateRange.offset = 0; a.updateRange.count = Math.max(1, n * w); a.needsUpdate = true; }
+  }
   update(px, pz, dt) {
     if (!this.map) return; const sp = dt > 0 ? Math.hypot(px - this.px, pz - this.pz) / dt : 0; this.u.uPSp.value += (Math.min(30, sp) - this.u.uPSp.value) * 0.2; this.px = px; this.pz = pz;
     const cx = Math.floor(px / CELL), cz = Math.floor(pz / CELL); if (cx === this.cx && cz === this.cz && !this.pending) return; this.cx = cx; this.cz = cz;
     let n = 0, more = false; const H = N / 2;
     for (let j = -H; j < H && !more; j++) for (let i = -H; i < H; i++) { const gx = cx + i, gz = cz + j, s = ((gx % N) + N) % N + (((gz % N) + N) % N) * N; if (this.key[s * 2] === gx && this.key[s * 2 + 1] === gz) continue; if (n >= PER_FRAME) { more = true; break; } this._fill(s, gx, gz); n++; }
-    this.pending = more; if (n) for (const k of ['iPos', 'iScl', 'iCol', 'iTip']) this.geo.attributes[k].needsUpdate = true;
+    this.pending = more; this._pack();       /* (a new cell: the packed copy follows the range even when nothing new was filled) */
   }
 }
 

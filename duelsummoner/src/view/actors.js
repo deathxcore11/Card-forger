@@ -141,7 +141,7 @@ export class Actors {
 
     // the swarm: one instanced mesh per kind (+ eyes for the ground swarmers)
     const fitBlock = (bg, ref) => { ref.computeBoundingBox(); bg.computeBoundingBox(); const a = ref.boundingBox, b = bg.boundingBox, s = (a.max.y - a.min.y) / (b.max.y - b.min.y), F = new T.Matrix4().makeRotationY(Math.PI).multiply(new T.Matrix4().makeTranslation((a.min.x + a.max.x) / 2, a.min.y, (a.min.z + a.max.z) / 2)).multiply(new T.Matrix4().makeScale(s, s, s)).multiply(new T.Matrix4().makeTranslation(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2)); bg.applyMatrix4(F); bg.userData.fit = F; return bg; };       // the block model's height and foot matched to the old creature's, facing the same way
-    const blockGeo = (id, lv) => { const k = BLK_ENEMY[id], cg0 = creatureGeometry(id); return k && BLOCKS[k] ? fitBlock(blockMerged(BLOCKS[k], lv), cg0 || (KIND_LIST[id].model ? new T.BoxGeometry(1, 1.25, 1).translate(0, 0.625, 0) : new T.BoxGeometry(1, 1.25, 1))) : null; };
+    const blockGeo = (id, lv) => { const k = BLK_ENEMY[id], cg0 = creatureGeometry(id); return k && BLOCKS[k] ? fitBlock(blockMerged(BLOCKS[k], lv, { indexed: true }), cg0 || (KIND_LIST[id].model ? new T.BoxGeometry(1, 1.25, 1).translate(0, 0.625, 0) : new T.BoxGeometry(1, 1.25, 1))) : null; };
     const kindOf = (K, far) => {
       const bgeo = blockGeo(K.id, far ? 1 : 0), cg = bgeo ? null : creatureGeometry(K.id), geo = bgeo || cg || (K.id === 3 ? new T.BoxGeometry(1.1, 1.1, 1.1) : K.id === 4 ? new T.IcosahedronGeometry(0.8, 0) : new T.OctahedronGeometry(0.75, 0));
       geo.computeBoundingBox(); const bb = geo.boundingBox, mat = lambert(0xffffff, cg || bgeo ? { vertexColors: true, side: T.DoubleSide } : null, 0.3); if (cg) creatureLit(mat); statusLit(mat, bb.min.y, bb.max.y); if (bgeo) blockSwing(mat, BLOCKS[BLK_ENEMY[K.id]], BLK_ENEMY[K.id], bgeo.userData.fit, this._swT || (this._swT = { value: 0 }));       // a block enemy swings its parts in the shader
@@ -150,7 +150,8 @@ export class Actors {
       const eye = !cg && !bgeo && K.eye ? instanced(new T.BoxGeometry(0.5, 0.12, 0.1), basic(0xe0a040), CFG.enemy.max) : null;
       const out = new T.InstancedMesh(geo, bgeo ? blockSwing(outlineMat(), BLOCKS[BLK_ENEMY[K.id]], BLK_ENEMY[K.id], bgeo.userData.fit, this._swT) : OUTLINE, CFG.enemy.max); out.instanceMatrix = body.instanceMatrix; out.frustumCulled = false; out.count = 0; out.renderOrder = -1;       // a dark hull drawn behind each enemy, pushed out 5 cm: a clear outline against pale sand, one extra draw per kind
       scene.add(body, out); if (eye) scene.add(eye);
-      return { K, body, out, eye, base: cg || bgeo ? new T.Color(1, 1, 1) : new T.Color(K.color), boost: cg || bgeo ? 2.4 : 1, fxArr: geo.attributes.aFx.array, fxNow: false, fxPrev: false, block: !!bgeo };
+      geo.computeBoundingSphere(); const bs = geo.boundingSphere;       // (the cull below: the body's own sphere in its unscaled frame)
+      return { K, body, out, eye, base: cg || bgeo ? new T.Color(1, 1, 1) : new T.Color(K.color), boost: cg || bgeo ? 2.4 : 1, fxArr: geo.attributes.aFx.array, fxNow: false, fxPrev: false, block: !!bgeo, bsY: bs.center.y, bsR: bs.radius + Math.abs(bs.center.x) + Math.abs(bs.center.z) };
     };
     const buildKinds = () => { this.kinds = KIND_LIST.map(K => kindOf(K, false));     for (const k of this.kinds.slice()) if (k.block) { k.farIdx = this.kinds.length; this.kinds.push(kindOf(k.K, true)); } };       // (a block kind also gets a half-detail far copy, its own instanced draw)
     buildKinds();
@@ -650,6 +651,10 @@ export class Actors {
     }
     // swarm
     if (this._swT) this._swT.value = t; this._blkAnimate(t); this._thrownTick(dt);       // the block swarm's swing clock
+    // only the bodies the camera can see are drawn: an instanced kind draws every instance it is given, so a crowd behind the camera cost its full triangles twice (body and hull) every frame
+    // (300 husks behind the rider: about 0.9 million triangles for one on screen). The sphere is the body's own at its largest scale, swell and hit stretch, plus 1.5 m for the walk and the camera's shake.
+    const camO = this.ownCtx && this.ownCtx.camera, cullF = camO && !window.__dsSky ? this._cullF || (this._cullF = new T.Frustum()) : null, cS = this._cullS || (this._cullS = new T.Sphere());
+    if (cullF) { camO.updateMatrixWorld(); const m = this._cullM || (this._cullM = new T.Matrix4()); m.multiplyMatrices(camO.projectionMatrix, camO.matrixWorldInverse); cullF.setFromProjectionMatrix(m); }
     this.lastEn = e; let nearN = 0; this._dustBudget = 4; const counts = this._counts || (this._counts = this.kinds.map(() => 0)); counts.fill(0); for (const kk of this.kinds) { kk.fxNow = false; kk.cs = 0; kk.fs = 0; } const mc = this._mc || (this._mc = { n: 0 }); mc.n = 0; let cc = 0;
     for (let i = 0; i < e.max; i++) {
       if (!e.alive[i]) { this._wasSwarm[i] = 0; continue; }
@@ -661,6 +666,7 @@ export class Actors {
       const k = this.kinds[ki], K = k.K, n = counts[ki];
       { const ddx = x - px, ddz = z - pz; if (ddx * ddx + ddz * ddz < 20) nearN++; }
       if (blocked(x, y + 0.9, z, 2.4, 3 + (K.radius || 0.5) * 4 * (e.size[i] || 1))) continue;
+      if (cullF) { const s0 = K.id === 5 ? SC_SCARAB : K.scale, m0 = Math.max(s0[0], s0[1], s0[2]) * (e.size[i] || 1) * 1.25; cS.center.set(x, y + kindLift(K) + k.bsY * m0, z); cS.radius = k.bsR * m0 + 1.5; if (!cullF.intersectsSphere(cS)) continue; }
       const hit = e.flash[i] > 0; let bob; if (K.fly) bob = Math.sin(t * 9 + i) * 0.08; else { const bp = this._bp || (this._bp = new Float32Array(e.max * 3)), j3 = i * 3; if (sage < 0.02) { bp[j3] = i; bp[j3 + 1] = x; bp[j3 + 2] = z; } const spd = Math.min(14, Math.hypot(x - bp[j3 + 1], z - bp[j3 + 2]) / Math.max(dt, 0.004)); bp[j3 + 1] = x; bp[j3 + 2] = z; bp[j3] += spd / 1.3 * dt * Math.PI; bob = Math.abs(Math.sin(bp[j3])) * (K.id === 0 ? 0.04 : 0.15) * Math.min(1, spd / 1.5); }       // the hop follows ground speed (one hop per 1.3 m), and stops when the enemy stands
       let sc = K.scale, pulse = 1; if (K.id === 5) sc = SC_SCARAB;       // the Tomb Scarab is drawn 1.3x so it can be picked out of a crowd (the sim hitbox is unchanged)
       if (K.id === 4 && e.st[i] === 1) pulse = 1 + 0.25 * Math.sin(t * 30);                        // Sand Bloat swelling before it bursts

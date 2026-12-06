@@ -67,10 +67,17 @@ export function blockGroup(model, level = 0, mats) {
 }
 
 // all parts of one level merged into one buffer for instancing, with the part index per vertex (aPart) and the parts placed at their pivots (no motion)
-export function blockMerged(model, level = 0) {
+// o.indexed: each quad as its four corners and six indices (the decoder's own [0, 1, 2, 0, 2, 3] order), so a vertex is shaded once, not one and a half times: the same triangles, a third fewer
+// vertices for the shader (the swarm, drawn hundreds of times a frame, twice with its hull)
+export function blockMerged(model, level = 0, o) {
   const L = model.levels[Math.min(level, model.levels.length - 1)], pos = [], nor = [], col = [], part = [];
   L.parts.forEach((sh, i) => { const pv = model.parts[i].pivot; for (const gg of [sh.solid, sh.glow]) if (gg) { const a = gg.attributes.position.array, n = gg.attributes.normal.array, c = gg.attributes.color.array; for (let k = 0; k < a.length; k += 3) { pos.push(a[k] + pv[0], a[k + 1] + pv[1], a[k + 2] + pv[2]); nor.push(n[k], n[k + 1], n[k + 2]); col.push(c[k], c[k + 1], c[k + 2]); part.push(i); } } });
-  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setAttribute('aPart', new T.Float32BufferAttribute(part, 1));
+  const g = new T.BufferGeometry();
+  if (o && o.indexed && part.length % 6 === 0) { const nq = part.length / 6, P = new Float32Array(nq * 12), Nn = new Float32Array(nq * 12), Cc = new Float32Array(nq * 12), Pa = new Float32Array(nq * 4), I = nq * 4 > 65535 ? new Uint32Array(nq * 6) : new Uint16Array(nq * 6);
+    for (let q = 0; q < nq; q++) { const src = [q * 6, q * 6 + 1, q * 6 + 2, q * 6 + 5]; for (let c = 0; c < 4; c++) { const a = src[c] * 3, b = (q * 4 + c) * 3; P[b] = pos[a]; P[b + 1] = pos[a + 1]; P[b + 2] = pos[a + 2]; Nn[b] = nor[a]; Nn[b + 1] = nor[a + 1]; Nn[b + 2] = nor[a + 2]; Cc[b] = col[a]; Cc[b + 1] = col[a + 1]; Cc[b + 2] = col[a + 2]; Pa[q * 4 + c] = part[src[c]]; }
+      const v = q * 4, k = q * 6; I[k] = v; I[k + 1] = v + 1; I[k + 2] = v + 2; I[k + 3] = v; I[k + 4] = v + 2; I[k + 5] = v + 3; }
+    g.setIndex(new T.BufferAttribute(I, 1)); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('normal', new T.BufferAttribute(Nn, 3)); g.setAttribute('color', new T.BufferAttribute(Cc, 3)); g.setAttribute('aPart', new T.BufferAttribute(Pa, 1)); return g; }
+  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setAttribute('aPart', new T.Float32BufferAttribute(part, 1));
   return g;
 }
 

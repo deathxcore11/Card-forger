@@ -38,3 +38,10 @@ test('EWV3 version 2: the baked hover and part motion are read and drive the one
   assert.equal(m.parts[1].motion.kind, 2); assert.equal(m.parts[1].motion.axis, 1); assert.equal(m.parts[0].motion.kind, 0);
   const bg = blockGroup(m); animateBlocks('any', bg, Math.PI / 8, null); assert.ok(Math.abs(bg.p.head.rotation.y - 0.3 * Math.sin(Math.PI / 2)) < 1e-6, 'a sway turns the part about its axis'); assert.ok(Math.abs(bg.p.root.position.y - 0.5 * 0.03 * Math.sin(Math.PI / 4)) < 1e-6, 'the hover lifts the inner root (half-blocks)'); assert.equal(bg.root.position.y, 0, 'the game-placed outer group is never moved');
 });
+
+test('blockMerged indexed: the same triangles from four corners a quad (the swarm draws a third fewer vertices)', () => {
+  const m = decodeEwv3(file()), a = blockMerged(m), b = blockMerged(m, 0, { indexed: true });
+  assert.equal(b.attributes.position.count, a.attributes.position.count / 6 * 4); assert.equal(b.index.count, a.attributes.position.count);
+  const flat = g => { const out = [], I = g.index ? g.index.array : null, n = I ? I.length : g.attributes.position.count; for (let k = 0; k < n; k++) { const v = I ? I[k] : k; out.push([...['position', 'normal', 'color'].flatMap(at => Array.from(g.attributes[at].array.slice(v * 3, v * 3 + 3))), g.attributes.aPart.array[v]].join(',')); } return out; };
+  assert.deepEqual(flat(b), flat(a), 'every corner of every triangle is the same, in the same order');
+});
