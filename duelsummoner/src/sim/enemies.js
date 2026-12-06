@@ -4,6 +4,7 @@ import { atan2, cos, pow, sin } from './dmath.js';
 import { KINDS, KIND_LIST } from '../data/enemies.js';
 import { RUN } from '../data/waves.js';
 import { heightAt } from './terrain.js';
+import { resolveColliders } from './colliders.js';
 import { steerVec, walk, settle, lineClear } from './steer.js';
 import { addTele, killEnemy } from './combat.js';
 import { isDashing } from './player.js';
@@ -269,6 +270,7 @@ export function updateEnemies(g, dt) {
       if (px !== 0 || pz !== 0) walk2(o, px, pz, K.radius);
       settle(o, dt);
     }
+    if (g.colliders && kid !== SCARAB && K.rule !== 'dive' && !K.fly) { const c = COL_O; c.x = o.x; c.z = o.z; c.y = o.y; c.vx = 0; c.vz = 0; resolveColliders(g.colliders, c, K.radius); o.x = c.x; o.z = c.z; }       // a walker goes round a solid prop (a trunk, a statue, a wall's posts), as the rider does: what is seen is hit (flyers pass over)
     e.x[i] = o.x; e.y[i] = o.y; e.z[i] = o.z; e.vy[i] = o.vy;
     if (kid !== GOLEM || e.st[i] !== 2) { e.dx[i] = o.dx; e.dz[i] = o.dz; }
     if (e.st[i] !== 1 || kid === SEER || kid === GOLEM) { const f1 = kid === GOLEM && e.st[i] === 2 ? atan2(e.ax[i], e.az[i]) : atan2(dx, dz); e.face[i] = K.shield ? turnSlow(K, e.face[i], f1, dt) : f1; }
@@ -300,6 +302,7 @@ export function updateEnemies(g, dt) {
 }
 
 import { moveXZ } from './terrain.js';
+const COL_O = { x: 0, z: 0, y: 0, vx: 0, vz: 0 };       // (one reused probe for the prop push, no allocation per tick)
 function walk2(o, px, pz, radius) { moveXZ(o, px, pz, radius, CFG.enemy.stepUp); }
 
 
