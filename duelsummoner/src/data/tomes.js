@@ -80,3 +80,9 @@ export function heldLine(id, sum) {
   if (t.unit === '%') return t.what + ' +' + pct(v) + '%'; if (t.unit === 'n') return t.what + ' +' + Math.round(v); if (t.unit === 's') return t.what + ' +' + (Math.round(v * 10) / 10) + ' s';
   return t.what + ': +' + v + ' jump' + (v === 1 ? '' : 's');
 }
+// Rook, the Wire Engineer (the owner's yes, 5 Dec 6:51 PM ET; plan doc "Rook, the last Trap kit"): a landing leaves a tripwire across the line he rode, where he
+// touched down; the first enemy across it is held for hold s (longer with the Hold Sleeve) and the nearest summon strikes it at once, and the wire is spent.
+// max wires are out at once (a new one takes the oldest's place), each len m long, snapping on an enemy within snap m of it. His passive, Tripwire: Hold Sleeve
+// steps are step bigger (+40%). Sim, 5 Dec (Medium, avg bot, 6 seeds, 24 min runs): he lays about 980 wires a run and about a third snap before a newer one takes
+// their place: 3 out gives a median of 316 snaps (max 328), 5 out gives 443; a 1.5 s hold changed nothing the sim could see. Kept: 1 s, 3 out, so 300 in one run is a good run.
+export const TRIPWIRE = { hold: 1, max: 3, len: 8, snap: 0.9, step: 0.4 };

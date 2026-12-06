@@ -36,6 +36,7 @@ function fusedOf(id, depth = 0) {
 import { trickPose } from './trickpose.js';
 import { boardSpec, makeBoard } from './boards.js';
 import { SleeveView } from './sleeves.js';
+import { drawWires } from './wires.js';
 import { makeRiderRig, poseRider, riderShot, restParts } from './motion.js';
 import { RIDE } from '../sim/ride.js';
 import { rideCtx } from './ridectx.js';
@@ -818,6 +819,7 @@ export class Actors {
     { const dtm = this._dt || 0.016, M = this._marks; for (let i = M.length - 1; i >= 0; i--) { M[i].t += dtm; if (M[i].t > 8) M.splice(i, 1); else if (stier >= 2 && !this.own.hideAll) this._stains.push(M[i]); } if (this._stains.length > 6) this._stains.length = 6; }
     this._signatures(g, this._dt || 0.016, tier);
     if (this.tier5 && this._lead) { const L = RAMP[this._lead] || RAMP.fire; if (this._stains.length >= 6) this._stains.length = 5; this._stains.push({ x: g.p.x, z: g.p.z, r: 11, hex: L[3], hexK: ownColour(this._lead) }); setStains(this._stains); setSkyTint(L[3], L[2], 0.45); this._skyOn = true; } else if (this._stains.length) { setStains(this._stains); if (this._skyLight && this._lead) { const L = RAMP[this._lead] || RAMP.fire; setSkyTint(L[3], L[2], 0.1); this._skyOn = true; } else if (this._skyOn) { setSkyTint(0, 0, 0); this._skyOn = false; } this._stainOn = true; } else if (this._skyOn || this._stainOn) { setStains([]); setSkyTint(0, 0, 0); this._skyOn = false; this._stainOn = false; }
+    if (this.ownCtx && g.wires && g.wires.length) drawWires(this.own, g, heightGround, window.__dsBeat);       /* Rook's tripwires on the ground (src/view/wires.js) */
     this.ribbon.tick(); if (this.ownCtx && this.ownExtra) this.ownExtra(this.own); if (this.ownCtx && this.ownHooks) for (const h of this.ownHooks) h(this.own);       // ownHooks: the rule's ground zones (src/view/fusionfx.js), the show-stopper (src/view/showstopper.js)
     if (this.ownCtx) { const c = this.ownCtx; this.own.end(c.camera, g.p, c.renderer.internalSize ? { w: c.renderer.internalSize.x, h: c.renderer.internalSize.y } : { w: 960, h: 540 }, this._dt); }
     this.fxRing.count = nr; this.fxRing.instanceMatrix.needsUpdate = true; this.fxRing.instanceColor.needsUpdate = true;

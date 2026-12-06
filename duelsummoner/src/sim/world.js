@@ -2,6 +2,7 @@
 // authored regions (data/encounters.js). Every spot is standable, flat, spaced out and has at least three ways off it.
 import { mimicOut, mimicsNear } from './desert.js';
 import { v2Event, v2Price, v2Tick } from './items3.js';
+import { wireTick } from './wires.js';
 import { ENCOUNTERS as E } from '../data/encounters.js';
 import { shrineCourse } from '../gen/world/world.js';
 import { sealSpend } from './seals.js';
@@ -174,7 +175,7 @@ export function updateWorld(g, dt) {
   }
   if (g.frenzyT > 0) g.frenzyT = Math.max(0, g.frenzyT - dt);
   arenaSeals(g, dt);
-  powerTick(g, dt); if (g.big) { procTick(g, dt); v2Tick(g, dt); g.stakes = stakesOf(g); discoverTick(g); }
+  powerTick(g, dt); if (g.big) { procTick(g, dt); v2Tick(g, dt); wireTick(g, dt); g.stakes = stakesOf(g); discoverTick(g); }
   if (g.mods.toll > 0) {                                                  // the Toll tome: pay a share of current LP every few seconds, never below 1
     g.tollT -= dt;
     if (g.tollT <= 0) { g.tollT = K.tollEverySec; g.hurtPlayer(Math.max(1, Math.round(p.hp * K.tollPct)), false, 'Toll', 1); }

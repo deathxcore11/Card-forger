@@ -2,8 +2,8 @@
 // meta.wardrobe = { wear: {duelist: {suit, board}}, suits: ['<duelist>:<i>' bought], boards: ['<duelist>:<k>' bought] }.
 // A thing is EARNED first, then BOUGHT with gold: boards on the Deck Box's Unlocks shelf (the kit's own rows), skins in the Wardrobe.
 // What this build can tell from the save:
-//   boards: k 0 comes with the character; "Clear <map>" (as the character when it says so), "Clear any map on Hard as ...", "Clear all eight maps on Hard as ..." and
-//           "Ride one N combo as ..." are read from the map records and the character's best combo. Any other rule is not tracked yet, so that board stays locked.
+//   boards: k 0 comes with the character; "Clear <map>" (as the character when it says so), "Clear any map on Hard as ...", "Clear all eight maps on Hard as ...",
+//           "Ride one N combo as ..." and "Snap N enemies on your tripwires in one run as ..." are read from the map records, the character's best combo and best snaps. Any other rule is not tracked yet, so that board stays locked.
 //   skins:  the Bible leaves how a skin is earned open ("earned on a map"). Read here as: skin i (1 to 9) is earned by winning i runs as that character.
 //           Prices are the Bible's recommended ladder (ECON-17): 300 Common, 1,000 Uncommon, 3,000 Rare, 10,000 for a god's Epic. The master skin (10) is never bought:
 //           it is yours once the other nine skins and all ten boards are (DUEL-38).
@@ -24,6 +24,7 @@ export function boardEarned(meta, d, k) {
   if (/^Clear any map on Hard/.test(t)) return MAPS.some(m => clearedBy(meta, m.id, who, ['hard']));
   let m = /^Clear (.+)$/.exec(t); if (m) { const map = mapByName(m[1]); return !!map && clearedBy(meta, map.id, who); }
   m = /^Ride one ([\d,]+) combo/.exec(t); if (m) return (((meta.mastery || {})[d.id] || {}).combo || 0) >= +m[1].replace(/,/g, '');
+  m = /^Snap ([\d,]+) enemies on your tripwires in one run/.exec(t); if (m) return (((meta.mastery || {})[d.id] || {}).snaps || 0) >= +m[1].replace(/,/g, '');       // Rook's tripwires (src/sim/wires.js): the best run's snaps
   return false;
 }
 export const boardOwned = (meta, d, k) => k === 0 || wardrobeMeta(meta).boards.includes(d.id + ':' + k);

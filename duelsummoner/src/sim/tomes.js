@@ -1,6 +1,6 @@
 // The tome rules (the 5 Dec plan, src/data/tomes.js): what the held tomes add to the stat sheet (field.js recompute calls tomeStats), the step a
 // tome card rolls, and the run counters that earn the fifteen earned tomes (results.js hands g.tf to core/meta.js applyRun, the quests read total.tf* and best.tf*).
-import { TOMES, TOME_MUL, tomeValue, DREAD } from '../data/tomes.js';
+import { TOMES, TOME_MUL, tomeValue, DREAD, TRIPWIRE } from '../data/tomes.js';
 import { rollSummonTier, GROWTH_EVERY } from '../data/summonMods.js';
 import { rarityCtx } from '../data/rarity.js';
 import { ELEMENTS } from '../data/elements.js';
@@ -13,7 +13,9 @@ export const TOME_CAPS = { tReach: 1.0, linger: 2.0, hold: 2.0, spread: 1, stead
 const GAMBLE_TIER = mul => (mul >= TOME_MUL.mythic ? 'mythic' : mul >= TOME_MUL.epic ? 'epic' : mul >= TOME_MUL.rare ? 'rare' : mul >= TOME_MUL.uncommon ? 'uncommon' : 'common');
 export function tomeStep(g, id) {
   if (id === 'tome-gamble') { const mul = Math.round((0.5 + 1.5 * g.rl()) * 100) / 100; return { rarity: GAMBLE_TIER(mul), mul }; }
-  const rarity = rollSummonTier(g.rl, ((g.mods && g.mods.luck) || 0) + ((g.mods && g.mods.sleeveLuck) || 0), null, rarityCtx(g)); return { rarity, mul: TOME_MUL[rarity] };       /* Card Storm's ranks: Sleeve rolls only */
+  const rarity = rollSummonTier(g.rl, ((g.mods && g.mods.luck) || 0) + ((g.mods && g.mods.sleeveLuck) || 0), null, rarityCtx(g));       /* Card Storm's ranks: Sleeve rolls only */
+  const big = id === 'tome-hold' && g.field && g.field.duelist === 'rook' ? 1 + TRIPWIRE.step : 1;       /* Rook's passive, Tripwire: Hold Sleeve steps 40% bigger */
+  return { rarity, mul: TOME_MUL[rarity] * big };
 }
 
 const soft = (x, at) => (x <= at ? x : at + (x - at) / 2);

@@ -23,7 +23,7 @@ export function v2Build(g) {
   x4Build(g);
 }
 const mons = g => g.field.monsters;
-const nearMon = (g, x, z, not) => { let best = null, bd = 1e18; for (const m of mons(g)) { if (!m || m === not) continue; const dx = m.x - x, dz = m.z - z, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = m; } } return best; };
+export const nearMon = (g, x, z, not) => { let best = null, bd = 1e18; for (const m of mons(g)) { if (!m || m === not) continue; const dx = m.x - x, dz = m.z - z, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = m; } } return best; };
 const allNow = g => { for (const m of mons(g)) if (m) m.cd = 0; };
 const markOne = (g, i) => { g.en.mark[i] = (MARKS.duration + (g.mods.markDur || 0)) * lingerK(g); };       // Linger: marks last longer
 function nearEnemy(g, x, z, r, not, pred) { const e = g.en; let best = -1, bd = r * r; for (let j = 0; j < e.max; j++) { if (!e.alive[j] || j === not || (pred && !pred(j))) continue; const dx = e.x[j] - x, dz = e.z[j] - z, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = j; } } return best; }
@@ -153,9 +153,11 @@ export function v2Sleeve(g, cards) {
   if (!g.v2 || !g.v2['card-sharps-sleeve']) return; let low = null; for (const m of mons(g)) if (m && m.level < monsterMax(m.id) && (!low || m.level < low.level)) low = m; if (!low || cards.some(c => c.id === low.id)) return;
   const c = candidates(g).find(x => x.id === low.id && !x.isNew && x.kind === 'monster'); if (c) cards.push(Object.assign({}, c, { sleeve: true }));
 }
-// Trap Spring: the creature nearest the duelist strikes everything the Trap caught
-export function v2Trap(g, caught) {
-  const p = g.p, e = g.en, m = nearMon(g, p.x, p.z); if (!m) return; const prev = g.curSrc, el = elemBits(def(m.id).elements), dmg = damageOf(m); g.curSrc = g.srcIndex(m.id);
+// Gust Spring: the creature nearest the duelist strikes everything Shell Fragment's gust caught
+export function v2Trap(g, caught) { const p = g.p, m = nearMon(g, p.x, p.z); if (m) strikeWith(g, m, caught); }
+// summon m strikes every enemy in caught at once, with its own damage and elements (Gust Spring; Rook's tripwires, src/sim/wires.js)
+export function strikeWith(g, m, caught) {
+  const e = g.en, prev = g.curSrc, el = elemBits(def(m.id).elements), dmg = damageOf(m); g.curSrc = g.srcIndex(m.id);
   let n = 0; for (const i of caught) { if (!e.alive[i]) continue; if (n++ < 8) addFx(g, { type: 'bolt', owner: 0, el: null, x: m.x, y: m.y, z: m.z, x2: e.x[i], y2: e.y[i] + 0.9, z2: e.z[i], dur: 0.2, seed: i + 1, w: 0.08 }); damageEnemy(g, i, dmg, { elem: el, noChain: true }); }
   g.curSrc = prev;
 }
