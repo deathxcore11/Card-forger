@@ -547,13 +547,17 @@ window.addEventListener('keydown', e => {
 const inAppPad = () => / CardStashyDS/.test(navigator.userAgent || '');
 const padEdges = new PadEdges(); let fitN = 0;
 // the proof overlay (engine plan 0a): enemies on screen, frames a second (median over 2 s), draw calls, triangles, internal size, WebGL version and the download size. View only; hidden by default.
-let proofOn = false; const proofEl = $('proof'), frameMs = [], dl = { mb: null };
+// Its first line is the device's real numbers for a test on the device (three fingers on the screen, F9, or Select + Y): frame time at the middle and at the slow end (95%), and how much of a
+// frame the game's own work takes (sim, view, draw calls), so a slow frame reads as the game's work (cpu near the frame) or the graphics chip's (cpu well under it). Cap: Settings > Frame rate.
+let proofOn = false; const proofEl = $('proof'), frameMs = [], cpuMs = { sim: [], view: [], draw: [] }, dl = { mb: null };
 function toggleProof() { proofOn = !proofOn; proofEl.classList.toggle('on', proofOn); proofEl.setAttribute('aria-hidden', proofOn ? 'false' : 'true'); }
 { const pe = performance.getEntriesByType ? performance.getEntriesByType('resource') : []; let b = 0; for (const e of pe) b += e.encodedBodySize || e.transferSize || 0; dl.mb = b > 0 ? b / 1048576 : null;       // the build manifest is the target; until one exists, the bytes the page actually fetched
   fetch('build-manifest.json', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(m => { if (m && typeof m.totalBytes === 'number') dl.mb = m.totalBytes / 1048576; }).catch(() => {}); }
 function proofLine() {
-  const s = frameMs.slice().sort((a, b) => a - b), med = s.length ? s[s.length >> 1] : 0, r = renderer.info.render, sz = renderer.internalSize;
-  return game.enemyCount() + ' enemies  ' + (med > 0 ? (1000 / med).toFixed(0) : '-') + ' fps  ' + r.calls + ' draws  ' + (r.triangles / 1000).toFixed(1) + 'k tris  ' + sz.x + 'x' + sz.y + '  ' + (renderer.capabilities.isWebGL2 ? 'GL2' : 'GL1') + '  ' + (dl.mb === null ? 'dl n/a' : dl.mb.toFixed(1) + ' MB');
+  const s = frameMs.slice().sort((a, b) => a - b), med = s.length ? s[s.length >> 1] : 0, p95 = s.length ? s[Math.min(s.length - 1, Math.floor(s.length * 0.95))] : 0, r = renderer.info.render, sz = renderer.internalSize;
+  const avg = a => (a.length ? a.reduce((t, v) => t + v, 0) / a.length : 0), cs = avg(cpuMs.sim), cv = avg(cpuMs.view), cd = avg(cpuMs.draw);
+  return (med > 0 ? (1000 / med).toFixed(0) : '-') + ' fps  frame ' + med.toFixed(1) + ' ms (95%: ' + p95.toFixed(1) + ')  cpu ' + (cs + cv + cd).toFixed(1) + ' ms (sim ' + cs.toFixed(1) + ' view ' + cv.toFixed(1) + ' draw ' + cd.toFixed(1) + ')  cap ' + (fpsCap || 'off')
+    + '\n' + game.enemyCount() + ' enemies  ' + r.calls + ' draws  ' + (r.triangles / 1000).toFixed(1) + 'k tris  ' + sz.x + 'x' + sz.y + '  ' + (renderer.capabilities.isWebGL2 ? 'GL2' : 'GL1') + '  ' + (dl.mb === null ? 'dl n/a' : dl.mb.toFixed(1) + ' MB');
 }
 let proofT = 0, proofTouch = 0;
 window.addEventListener('touchstart', e => { if (e.touches.length === 3) { toggleProof(); proofTouch = performance.now(); } }, { passive: true });
@@ -1134,6 +1138,7 @@ function frame(now) {
 
   if (proofCard) proofCard.update(dtReal);
   if (perf.lastNow) { frameMs.push(now - perf.lastNow); while (frameMs.length > 120) frameMs.shift(); }
+  if (proofOn) { const put = (a, v) => { a.push(v); if (a.length > 120) a.shift(); }; put(cpuMs.sim, MODE === 'play' ? prof.sim : 0); put(cpuMs.view, prof.view); put(cpuMs.draw, prof.render); }
   if (proofOn && now - proofT >= 250) { proofT = now; proofEl.textContent = proofLine(); }
   fpsFrames++; if (now - fpsT >= 500) {
     const fps = fpsFrames * 1000 / (now - fpsT); fpsFrames = 0; fpsT = now;
