@@ -17,6 +17,15 @@ function stLoad(ci, cj) {
   for (let j = 0; j < 64; j++) { const b = ((cj * 64 + j) & RM) * RN; for (let i = 0; i < 64; i++) { ring[b + ((ci * 64 + i) & RM)] = tmpC[j * 64 + i]; if (rmask) rmask[b + ((ci * 64 + i) & RM)] = tmpM[j * 64 + i]; } }
   tagX[s] = ci; tagZ[s] = cj; verOf[s] = ++loadCount;
 }
+// A spot parked far off the world (the gate and its arena wait at 1e7 until the door rises, gen/world/map.js) is read from a small side store, never the ring:
+// its chunk shares a ring slot with one near the rider, so reading it through the ring threw that chunk out and the next tick built it again (two 64 m fills a tick
+// for a whole gate fight). The heights are the same either way: a chunk is built from the generator alone.
+const PARKED = 4096, FAR_N = 8; let far = new Map();       // up to 8 parked chunks (a parked arena's five seal spots straddle up to four), the oldest dropped first
+function farAt(ci, cj, i, j, x, z) {
+  const key = ci * 1048576 + cj; let F = far.get(key);
+  if (!F) { F = { c: new Float32Array(64 * 64), m: rmask ? new Int32Array(64 * 64) : null }; ST.fillSim(ci * 64, cj * 64, 64, F.c, F.m || undefined); if (far.size >= FAR_N) far.delete(far.keys().next().value); far.set(key, F); }
+  const k = (j - cj * 64) * 64 + (i - ci * 64); if (F.m && F.m[k]) { const e = ST.exactAt(F.m[k], x, z); if (e === e) return e; } return F.c[k];
+}
 export const isStreamed = () => !!ST;
 export const chunkLoaded = (ci, cj) => { const s = ((cj & 15) << 4) | (ci & 15); return tagX[s] === ci && tagZ[s] === cj; };
 export function ensureChunk(ci, cj) { if (!chunkLoaded(ci, cj)) stLoad(ci, cj); return verOf[((cj & 15) << 4) | (ci & 15)]; }       // the load number of this chunk (it changes when the chunk is rebuilt)
@@ -30,6 +39,7 @@ export function streamTo(x, z, max, rad) {
 // Loads a map's primitives into the collision grid. The live terrain is one global: the sim checks mapKey() each tick and reloads if needed.
 export function loadMap(map) {
   SKY = null;
+  far = new Map();
   if (map.big) { ST = map; ring = new Float32Array(RN * RN); rmask = map.exactAt ? new Int32Array(RN * RN) : null; tagX = new Int32Array(256).fill(0x7fffffff); tagZ = new Int32Array(256).fill(0x7fffffff); verOf = new Int32Array(256); loadCount = 0; MAP.half = map.half || 420; farGround = null; currentKey = map.key; return; }
   ST = null; rmask = null;
   const want = map.half || 200; if (want !== HALF) alloc(want);
@@ -43,11 +53,11 @@ export function camGround(x, z) { const h = heightAt(x, z); return h >= 50 && fa
 loadMap({ key: 'classic', prims: PRIMS });
 
 // the sky arena (sim/sky.js): while it is set, it is the only ground; the land below is never reached. Setting or clearing it marks every streamed chunk stale, so the flow field re-reads its tiles
-export function setSky(fn) { SKY = fn || null; if (tagX) { tagX.fill(0x7fffffff); tagZ.fill(0x7fffffff); } }
+export function setSky(fn) { SKY = fn || null; far = new Map(); if (tagX) { tagX.fill(0x7fffffff); tagZ.fill(0x7fffffff); } }
 export const skyOn = () => !!SKY;
 export function heightAt(x, z) {
   if (SKY) return SKY(x, z);
-  if (ST) { const i = Math.floor(x), j = Math.floor(z), ci = i >> 6, cj = j >> 6, s = ((cj & 15) << 4) | (ci & 15); if (tagX[s] !== ci || tagZ[s] !== cj) stLoad(ci, cj); const k = (j & RM) * RN + (i & RM); if (rmask && rmask[k]) { const e = ST.exactAt(rmask[k], x, z); if (e === e) return e; } return ring[k]; }       // a skate place's smooth ground (a pool wall, a quarter, a bank) at the exact point, so the card rides the wall the view draws
+  if (ST) { const i = Math.floor(x), j = Math.floor(z), ci = i >> 6, cj = j >> 6, s = ((cj & 15) << 4) | (ci & 15); if (ci > PARKED || ci < -PARKED || cj > PARKED || cj < -PARKED) return farAt(ci, cj, i, j, x, z); if (tagX[s] !== ci || tagZ[s] !== cj) stLoad(ci, cj); const k = (j & RM) * RN + (i & RM); if (rmask && rmask[k]) { const e = ST.exactAt(rmask[k], x, z); if (e === e) return e; } return ring[k]; }       // a skate place's smooth ground (a pool wall, a quarter, a bank) at the exact point, so the card rides the wall the view draws
   const i = Math.floor(x + HALF), j = Math.floor(z + HALF);
   if (i < 0 || j < 0 || i >= N || j >= N) return WALL;
   const k = j * N + i, h = grid[k], sx = SLX[k], sz = SLZ[k];
