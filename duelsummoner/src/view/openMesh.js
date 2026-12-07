@@ -32,6 +32,11 @@ function streakTex() {
 }
 
 // the far range must stay a readable pale shape: on the upper faces of the mountains (more than about 34 m up) the fog is capped (42 percent at 500 m rising to 74 percent at 4 km), so they never fade to the colour of the sky; the dunes keep the normal fog
+// how fast the big world's ground is made, set by the host from what a frame costs on its device (1: the desktop rates; a phone running slower code about 0.35 to 1). It scales
+// the steady per-frame work (fine ground coming near, dressing, far chunks, skate places, landmarks); work that is urgent keeps its full rate: fine ground needed inside 120 m
+// (8 times, 24 at a new drop), far ground missing inside 400 m (8 times), a chunk or place laid again after a smash (8 times)
+let GROUND_RATE = 1;
+export function setGroundRate(k) { GROUND_RATE = Number.isFinite(k) && k > 0 ? k : 1; }
 export function mountainFog(mat) {
   const prev = mat.onBeforeCompile, key = mat.customProgramCacheKey ? mat.customProgramCacheKey.bind(mat) : () => '';
   mat.onBeforeCompile = sh => { if (prev) prev(sh); if (!sh.fragmentShader.includes('0.0, 1.00);')) return; sh.fragmentShader = sh.fragmentShader.replace('0.0, 1.00);', '0.0, mix(1.0, mix(0.42, 0.74, smoothstep(500.0, 4200.0, fogDepth)), smoothstep(34.0, 46.0, vWP.y)));'); };       // layered: a near range keeps more of its colour than the peaks behind it
@@ -291,10 +296,10 @@ export function buildOpen(map, look) {
       if (c.dress) c.dress.visible = c.dress.visible ? d < DRESS_OFF : d < DRESS_ON;
       if (c.nearOn) stats.near++; else if (c.far.visible) stats.far++; if (c.dress && c.dress.visible) stats.dress++; if (wantNear && !c.near) stats.nearWait++;       // (nearWait: chunks inside 120 m still on their far mesh; 0 once the ground round a new drop is all made)
     }
-    if (pick && budget.nearU) nearStep(pick, budget.nearU * (pickD >= NEAR_ON ? 1 + (NEAR_PRE - Math.min(NEAR_PRE, pickD)) / 12 : stats.nearWait > 4 ? 24 : 8));       // a slice of a fine chunk every frame, more as it comes nearer (5 times by 120 m), so a fast rider rarely outruns it; 8 times once it is needed (inside 120 m), 24 times while a new drop's ground is made (as fast as one chunk every third frame was, without the lumps)
-    if (dp && budget.dressU) dressStep(dp, budget.dressU * (dpR ? 8 : dpD < DRESS_ON ? 3 : 1));       // a slice of dressing every frame; 3 times that once the chunk is inside the dressing range, 8 times to lay a chunk again after a smash
+    if (pick && budget.nearU) nearStep(pick, budget.nearU * (pickD >= NEAR_ON ? GROUND_RATE * (1 + (NEAR_PRE - Math.min(NEAR_PRE, pickD)) / 12) : stats.nearWait > 4 ? 24 : 8));       // a slice of a fine chunk every frame, more as it comes nearer (5 times by 120 m), so a fast rider rarely outruns it; 8 times once it is needed (inside 120 m), 24 times while a new drop's ground is made (as fast as one chunk every third frame was, without the lumps)
+    if (dp && budget.dressU) dressStep(dp, budget.dressU * (dpR ? 8 : GROUND_RATE * (dpD < DRESS_ON ? 3 : 1)));       // a slice of dressing every frame; 3 times that once the chunk is inside the dressing range, 8 times to lay a chunk again after a smash
     if (FJ && (bigChunks.has(FJ.key) || Math.hypot(cam.x - FJ.x0 - CHK / 2, cam.z - FJ.z0 - CHK / 2) > FARB + 140)) FJ = null;       // (a far chunk left behind is dropped)
-    if (budget.farU) { const fd = FJ ? FJ.d : fq.length ? fq[0][3] : 1e9; let u = budget.farU * (fd < 400 ? 8 : fq.length >= 4 ? 3 : 1);       // far chunks a slice a frame; 3 times faster while several wait (a new row at the edge), 8 times for one missing inside 400 m
+    if (budget.farU) { const fd = FJ ? FJ.d : fq.length ? fq[0][3] : 1e9; let u = budget.farU * (fd < 400 ? 8 : GROUND_RATE * (fq.length >= 4 ? 3 : 1));       // far chunks a slice a frame; 3 times faster while several wait (a new row at the edge), 8 times for one missing inside 400 m
       while (u > 0) { if (!FJ) { const q = fq.shift(); if (!q) break; const F = new Builder(), J = jobOf(F, null, null, farMk, groundPre(q[1], q[2], false), null); J.pre.push(() => { J.g = gridJob(F, q[1], q[2], 8); return 200; }); FJ = Object.assign(J, { key: q[0], x0: q[1], z0: q[2], d: q[3] }); u -= 200; }       // (its map reads first, groundPre; then its grid)
         u -= stepMesh(FJ, u); if (FJ.st < 5) break; addFar(FJ.key, FJ.x0, FJ.z0, FJ.m); FJ = null; } }
     // the skate places: one mesh each for what stands up in it (walls, columns, rails, palms, the structure model), made a slice a frame from 600 m out, nearest first (PJ), shown as
@@ -307,7 +312,7 @@ export function buildOpen(map, look) {
       let pm = 1, pq = null, pqD = 0; for (const P of PK.placesIn(cam.x - 760, cam.z - 760, cam.x + 760, cam.z + 760)) { const k = P.id + '@' + P.x; if (placeMeshes.has(k) || (PJ && PJ.key === k)) continue; const d = pd(P);
         if (now) { if (d <= 540 && pm-- > 0) { const J = placeJob(P, null); stepMesh(J, Infinity); placeIn(J, true); } } else if (d <= PLACE_PRE && (!pq || d < pqD)) { pq = P; pqD = d; } }
       if (!PJ && pq) PJ = placeJob(pq, null);
-      const J = now ? null : PR || PJ; if (J) { stepMesh(J, budget.placeU * (J.e ? 8 : pd(J.P) <= 540 ? 4 : 1)); if (J.st === 5) { placeIn(J, pd(J.P) <= 540); if (J === PR) PR = null; else PJ = null; } }       // 4 times faster once it should already show
+      const J = now ? null : PR || PJ; if (J) { stepMesh(J, budget.placeU * (J.e ? 8 : GROUND_RATE * (pd(J.P) <= 540 ? 4 : 1))); if (J.st === 5) { placeIn(J, pd(J.P) <= 540); if (J === PR) PR = null; else PJ = null; } }       // 4 times faster once it should already show
       for (const [k, e] of placeMeshes) { const d = pd(e.P); if (d > 660) { if (e.m) { group.remove(e.m); e.m.geometry.dispose(); } if (e.lq) { group.remove(e.lq); e.lq.geometry.dispose(); } placeMeshes.delete(k); }
         else if (!e.on && d <= 540) { e.on = true; if (e.m) e.m.visible = true; if (e.lq) e.lq.visible = true; } } }       // (lq: its liquids and danger surfaces, one mesh, view/liquidView.js)
     // the landmarks: tall blocks that stand out of the haze, drawn tinted toward the horizon colour (no fog) once they are too far for their chunk
@@ -319,7 +324,7 @@ export function buildOpen(map, look) {
     if (LJ && (lmMeshes.has(LJ.key) || Math.hypot(LJ.b.cx - cam.x, LJ.b.cz - cam.z) > LM_MAX + 300)) LJ = null;
     if (!LJ && lq) { const B = new Builder(), st = [], b = lq[2], R0 = Math.max(b.rx, b.rz) + 1, pre = []; for (let j = Math.floor((b.cz - R0) / WQ) - 1; j <= Math.floor((b.cz + R0) / WQ) + 1; j++) for (let i = Math.floor((b.cx - R0) / WQ) - 1; i <= Math.floor((b.cx + R0) / WQ) + 1; i++) pre.push(() => mapRead(cellKey(i, j) * 2, () => map.cell(i, j)));
       addDressing(tintB(B), { dress: {}, blocks: [b], gate: { x: 1e9, z: 1e9 }, spawn: map.spawn, far: {}, viewFn: map.viewFn, dune: map.dune }, (x, z) => Math.abs(x) < 1e7, st); LJ = Object.assign(jobOf(B, st, null, lmMk, pre, []), { key: lq[0], b }); }
-    if (LJ && budget.lmU && stepMesh(LJ, budget.lmU) >= 0 && LJ.st === 5) { const m = LJ.m, d = Math.hypot(LJ.b.cx - cam.x, LJ.b.cz - cam.z); m.visible = d > LM_ON && d < LM_MAX + 200; group.add(m); lmMeshes.set(LJ.key, m); LJ = null; }       // a landmark a slice a frame: its mesa rows, packed, its sphere
+    if (LJ && budget.lmU && stepMesh(LJ, budget.lmU * GROUND_RATE) >= 0 && LJ.st === 5) { const m = LJ.m, d = Math.hypot(LJ.b.cx - cam.x, LJ.b.cz - cam.z); m.visible = d > LM_ON && d < LM_MAX + 200; group.add(m); lmMeshes.set(LJ.key, m); LJ = null; }       // a landmark a slice a frame: its mesa rows, packed, its sphere
     for (const [k, m] of lmMeshes) { const i = Math.floor(k / 256) - 64, j = (k % 256) - 64, b = map.landmark(i, j); if (b && Math.hypot(b.cx - cam.x, b.cz - cam.z) > LM_MAX + 600) { group.remove(m); m.geometry.dispose(); m.material.dispose(); lmMeshes.delete(k); } }
     built = 0;
   };
