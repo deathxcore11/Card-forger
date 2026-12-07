@@ -39,5 +39,6 @@ test('in a loaded park: the rider at speed smashes a breakable jar and scores it
 
 test('the view leaves a smashed park prop out when its place is laid again', () => {
   const v = readFileSync(new URL('../src/view/placeView.js', import.meta.url), 'utf8'), m = readFileSync(new URL('../src/view/openMesh.js', import.meta.url), 'utf8');
-  assert.match(v, /if \(goneAt && goneAt\(w\[0\], w\[2\]\)\) break;/); assert.match(m, /e\.dirty = true/); assert.match(m, /if \(e\.dirty\) \{ e\.dirty = false;/);
+  assert.match(v, /if \(goneAt && goneAt\(w\[0\], w\[2\]\)\) break;/); assert.match(m, /e\.dirty = true/); assert.match(m, /if \(e\.dirty && \(now \|\| !PR\)\) \{ PR = placeJob\(e\.P, e\);/); assert.match(m, /if \(e\) e\.dirty = false;/);       // laid again over frames (PR), the old mesh kept until the new one is in
+  assert.match(m, /if \(PJ && Math\.hypot\(x - PJ\.P\.x, z - PJ\.P\.z\) < PJ\.P\.R0 \+ 8\) PJ\.dirty = true;/); assert.match(m, /if \(PJ && PJ\.dirty\) PJ = placeJob\(PJ\.P, null\);/);       // a place still being made when a prop in it is smashed starts again
 });

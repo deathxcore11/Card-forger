@@ -100,10 +100,10 @@ function zOf(PA, pm, col, trim) {
 // a rail post reaches down at most this far from the rail's top (0.9 m of rail over its deck, then 1.5 m more): past it the rail hovers (Randall 2 Dec, no legs down into a gap)
 export const POST_DROP = 0.9 + 1.5;
 const POST_FEET = [[0, 0], [0.12, 0.12], [-0.12, 0.12], [0.12, -0.12], [-0.12, -0.12]];
-export function buildPlaceMesh(P, B) {
+export function buildPlaceMesh(P, B, steps) {       // (steps: given a list, the calls that lay it are handed back in order, one a piece and one for the sweeps' coping, to be run over frames; the same calls as laying it at once)
   const PA = activePalette(); let Z = zOf(PA);
   const c = P.c, s = P.s, W = (u, y, v) => [P.x + u * c - v * s, P.hc + y, P.z + u * s + v * c], N = (nu, ny, nv) => [nu * c - nv * s, ny, nu * s + nv * c];
-  const was = B.plain; B.plain = true;
+  const was = B.plain; B.plain = true; const run = steps ? f => steps.push(f) : f => f(), KIT_RUN = 24000;
   const quad = (a, b, cc, d, n, col) => B.quad(W(...a), W(...b), W(...cc), W(...d), N(...n), col);
   // an upright box in the place's frame; faces: which sides to draw (bit 1 -u, 2 +u, 4 -v, 8 +v, 16 top)
   const box = (u0, v0, u1, v1, y0, y1, top, side, faces) => { const f = faces === undefined ? 31 : faces, sd = side === undefined ? dim(top, 0.86) : side;
@@ -144,7 +144,7 @@ export function buildPlaceMesh(P, B) {
   const statue = (u, v, y, face) => { const st = Z.statue, f = face & 1 ? [0, 1] : [1, 0];       // a duelist in stone holding a card up: legs and robe, body, head, one arm raised with a gold-edged card
     box(u - 0.6, v - 0.45, u + 0.6, v + 0.45, y, y + 1.6, st[0], st[1]); box(u - 0.5, v - 0.38, u + 0.5, v + 0.38, y + 1.6, y + 2.6, st[0], st[1]); box(u - 0.27, v - 0.27, u + 0.27, v + 0.27, y + 2.6, y + 3.15, st[0], st[1]);
     box(u + 0.45 * f[0] - 0.15, v + 0.45 * f[1] - 0.15, u + 0.45 * f[0] + 0.15, v + 0.45 * f[1] + 0.15, y + 2.1, y + 3.5, st[1]); box(u + 0.45 * f[0] - 0.3, v + 0.45 * f[1] - 0.3, u + 0.45 * f[0] + 0.3, v + 0.45 * f[1] + 0.3, y + 3.5, y + 4.2, Z.gold, Z.goldDk); box(u - 0.62 * f[0] - 0.14, v - 0.62 * f[1] - 0.14, u - 0.62 * f[0] + 0.14, v - 0.62 * f[1] + 0.14, y + 1.4, y + 2.5, st[1]); };
-  for (const m of P.mesh) { if (!(m && typeof m.k === 'string')) continue; Z = zOf(PA, m.pm, m.col, m.trim); switch (m.k) {
+  for (const m of P.mesh) { if (!(m && typeof m.k === 'string')) continue; run(() => { Z = zOf(PA, m.pm, m.col, m.trim); switch (m.k) {
     case 'wall': wall(m); break;
     case 'col': column(m.u, m.v, m.y, m.h, m.broken); break;
     case 'lintel': box(m.u0, m.v - 0.8, m.u1, m.v + 0.8, m.y, m.y + 0.8, Z.stoneHi, Z.stone[1]); break;
@@ -164,10 +164,12 @@ export function buildPlaceMesh(P, B) {
     case 'aqueduct': { const F = m.F, Fa = a => { if (a <= F[0][0]) return F[0][1]; for (let i = 1; i < F.length; i++) if (a <= F[i][0]) return F[i - 1][1] + (F[i][1] - F[i - 1][1]) * (a - F[i - 1][0]) / (F[i][0] - F[i - 1][0]); return F[F.length - 1][1]; };       // the arcade on both outer faces: a pier every 6 m, a blind arch between, sand drifted into each arch's foot; a string course under the parapet
       for (const sd of [-1, 1]) { const at = m.c + sd * (m.B + m.wall); for (let a = m.a0 + 3; a + 3 <= m.a1; a += 6) { const L = Math.min(Fa(a - 3), Fa(a + 3)) + m.D; if (L < 4.6) continue; arch(0, at, sd, a, 1.0, 3.6, Math.min(5.2, L - 1.4) - 1.0); }
         for (let a = m.a0; a < m.a1; a += 3) { const L0 = Fa(a) + m.D, L1 = Fa(Math.min(m.a1, a + 3)) + m.D, y0 = Math.min(L0, L1) - 1.0; if (y0 < 1.5) continue; quad([a, y0, at + sd * 0.06], [a + 3, y0, at + sd * 0.06], [a + 3, y0 + 0.3, at + sd * 0.06], [a, y0 + 0.3, at + sd * 0.06], [0, 0, sd], Z.stoneHi); } } break; }
-    case 'kit': { const g = m.missing ? null : dress && dress.kitGeo(m.id, m.look, m.col, m.trim); if (!g) { const F = m.missing || missingKits.get(m.id); if (F) missingMark(m, F); break; } const kr = m.kr & 3, ra = Number.isFinite(m.rot) ? m.rot * Math.PI / 180 : null, KC = ra === null ? [1, 0, -1, 0][kr] : Math.cos(ra), KS = ra === null ? [0, 1, 0, -1][kr] : Math.sin(ra), cosF = KC * c - KS * s, sinF = -KS * c - KC * s, w = W(m.u, m.y, m.v); if (goneAt && goneAt(w[0], w[2])) break; B.plain = was; B.addModel(g, w[0], w[1] - 0.25, w[2], Math.atan2(sinF, cosF), m.s || 1);       /* (m.s: a park prop's scale) */ B.plain = true; break; }
-  } }
+    case 'kit': { const g = m.missing ? null : dress && dress.kitGeo(m.id, m.look, m.col, m.trim); if (!g) { const F = m.missing || missingKits.get(m.id); if (F) missingMark(m, F); break; } const kr = m.kr & 3, ra = Number.isFinite(m.rot) ? m.rot * Math.PI / 180 : null, KC = ra === null ? [1, 0, -1, 0][kr] : Math.cos(ra), KS = ra === null ? [0, 1, 0, -1][kr] : Math.sin(ra), cosF = KC * c - KS * s, sinF = -KS * c - KC * s, w = W(m.u, m.y, m.v); if (goneAt && goneAt(w[0], w[2])) break; B.plain = was;
+      if (steps && g.attributes.position.array.length > KIT_RUN) { const yaw = Math.atan2(sinF, cosF), r = []; B.addModel(g, w[0], w[1] - 0.25, w[2], yaw, m.s || 1, 0, KIT_RUN); for (let k = KIT_RUN; k < g.attributes.position.array.length; k += KIT_RUN) { const k0 = k; r.push(() => B.addModel(g, w[0], w[1] - 0.25, w[2], yaw, m.s || 1, k0, k0 + KIT_RUN)); } B.plain = true; return r; }       // a big model (a place's structure) is laid a run of corners a step: the rest handed back to run next, in order
+      B.addModel(g, w[0], w[1] - 0.25, w[2], Math.atan2(sinF, cosF), m.s || 1);       /* (m.s: a park prop's scale) */ B.plain = true; break; }
+  } }); }
   // a sweep's coping: a round gold bar along every piece of its curve (each piece a hair longer, so the bends close)
-  for (const p of P.parts) if (p.t === PART_T.sweep && (!p.sw.pro || p.sw.pro === 'quarter')) { Z = zOf(PA, p.pm, p.col, p.trim); for (const k of p.sw.cope) { const du = k.b[0] - k.a[0], dv = k.b[2] - k.a[2], L = Math.sqrt(du * du + dv * dv) || 1, eu = du / L * 0.06, ev = dv / L * 0.06, A = [k.a[0] - eu, k.a[1] + 0.16, k.a[2] - ev], Bq = [k.b[0] + eu, k.b[1] + 0.16, k.b[2] + ev];
-    bar(A, Bq, 0.13, 0.26, Z.gold, Z.goldDk || Z.iron); bar([A[0], A[1] + 0.03, A[2]], [Bq[0], Bq[1] + 0.03, Bq[2]], 0.08, 0.05, Z.gold, Z.gold); } }
-  B.plain = was;
+  for (const p of P.parts) if (p.t === PART_T.sweep && (!p.sw.pro || p.sw.pro === 'quarter')) run(() => { Z = zOf(PA, p.pm, p.col, p.trim); for (const k of p.sw.cope) { const du = k.b[0] - k.a[0], dv = k.b[2] - k.a[2], L = Math.sqrt(du * du + dv * dv) || 1, eu = du / L * 0.06, ev = dv / L * 0.06, A = [k.a[0] - eu, k.a[1] + 0.16, k.a[2] - ev], Bq = [k.b[0] + eu, k.b[1] + 0.16, k.b[2] + ev];
+    bar(A, Bq, 0.13, 0.26, Z.gold, Z.goldDk || Z.iron); bar([A[0], A[1] + 0.03, A[2]], [Bq[0], Bq[1] + 0.03, Bq[2]], 0.08, 0.05, Z.gold, Z.gold); } });
+  run(() => { B.plain = was; });
 }

@@ -176,14 +176,15 @@ export function buildOpen(map, look) {
   // the controller: a tiny always-drawn mesh whose onBeforeRender sees the camera and shows each chunk at the right detail
   const ctl = new T.Mesh(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute([0, 0, 0, 0, 0.01, 0, 0.01, 0, 0], 3)), new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); ctl.frustumCulled = false;
   let built = 0; const stats = group.userData.stats = { near: 0, far: 0, dress: 0, builtNear: 0, nearWait: 0 };
-  // a fine ground chunk made over frames: its heights (gridJob), its blocks a slice at a time (gridStep), each slice's corners packed away at once (no list ever grows big: growing one
+  // a fine ground chunk made over frames: its map reads (groundPre), its heights (gridJob), its blocks a slice at a time (gridStep), each slice's corners packed away at once (no list ever grows big: growing one
   // copies it and a big one stalls the page to collect), then one packed array each for position, normal and colour, the mesh on them as they are, and its bounding sphere found as
   // three.js finds it (the box's centre, the farthest corner) over a few frames. Then it is added hidden and the far mesh is swapped for it on the next frame. Returns the work spent
   // (10 units are about a microsecond of a desktop browser; units = Infinity makes it all at once)
   const nearStep = (c, units) => {
-    const J = c.job || (c.job = { N: new Builder(), g: null, seg: [], nf: 0, lo: [Infinity, Infinity, Infinity], hi: [-Infinity, -Infinity, -Infinity], A: null, k: 0, off: 0, m: null, r2: 0, v: 0, st: 0 }), N = J.N; let s = 0;
+    const J = c.job || (c.job = { N: new Builder(), g: null, pre: null, w: 0, seg: [], nf: 0, lo: [Infinity, Infinity, Infinity], hi: [-Infinity, -Infinity, -Infinity], A: null, k: 0, off: 0, m: null, r2: 0, v: 0, st: 0 }), N = J.N; let s = 0;
     while (J.st < 6 && s < units) {
-      if (J.st === 0) { J.g = gridJob(N, c.x0, c.z0, 2); s += 200; J.st++; }
+      if (J.st === 0) { if (!J.pre) J.pre = groundPre(c.x0, c.z0, blocksOn); while (J.w < J.pre.length && s < units) s += J.pre[J.w++](); if (J.w < J.pre.length) break;       // (its map reads first, groundPre)
+        J.g = gridJob(N, c.x0, c.z0, 2); s += 200; J.st++; }
       else if (J.st === 1) { s += gridStep(J.g, units - s); const n = N.pos.length;
         if (n) { const P = new Float32Array(N.pos), lo = J.lo, hi = J.hi; for (let k = 0; k < n; k += 3) { const x = P[k], y = P[k + 1], z = P[k + 2]; if (x < lo[0]) lo[0] = x; if (y < lo[1]) lo[1] = y; if (z < lo[2]) lo[2] = z; if (x > hi[0]) hi[0] = x; if (y > hi[1]) hi[1] = y; if (z > hi[2]) hi[2] = z; }
           J.seg.push([P, new Float32Array(N.nor), new Float32Array(N.col)]); J.nf += n; N.pos = []; N.nor = []; N.col = []; s += n / 4; }       // (the box as three.js makes it: the same comparisons over the same float corners)
@@ -202,7 +203,7 @@ export function buildOpen(map, look) {
     return s;
   };
   // a dressing chunk, a far ground chunk or a landmark made over frames the same way: the map reads it needs first, one a step (J.pre: a cell is laid out the first time it is read),
-  // the calls that lay it (J.steps: a prop, a row of a mesa; or J.g: a ground grid a slice at a time), then its corners packed into one array each a run at a time (the box as
+  // the calls that lay it (J.steps: a prop, a row of a mesa, a piece of a skate place; a step can hand back more, run next in order; or J.g: a ground grid a slice at a time), then its corners packed into one array each a run at a time (the box as
   // three.js finds it on the way), the mesh on them (J.mk), and its bounding sphere's radius a run of corners a step. The same calls in the same order as one made at once, so it
   // is the same mesh. A landmark's corners are packed away as they are laid (J.seg: no list ever grows big). Returns the work spent (a call 12 and 1 a number laid, a corner packed 1,
   // measured 0.25; a map read see mapRead)
@@ -214,7 +215,7 @@ export function buildOpen(map, look) {
     if (J.pre && J.w < J.pre.length) return s;
     while (J.st < 5 && s < units) {
       if (J.st === 0) { if (J.g) { s += gridStep(J.g, units - s); if (J.g.done) J.st++; }
-        else { while (J.k < J.steps.length && s < units) { const n0 = N.pos.length; J.steps[J.k++](); s += 12 + (N.pos.length - n0); if (J.seg && N.pos.length > 30000) s += flush(J); } if (J.k >= J.steps.length) { J.steps = null; J.st++; } } }
+        else { while (J.k < J.steps.length && s < units) { const n0 = N.pos.length, r = J.steps[J.k++](); if (r) for (let i = r.length - 1; i >= 0; i--) J.steps.splice(J.k, 0, r[i]); s += 12 + (N.pos.length - n0); if (J.seg && N.pos.length > 30000) s += flush(J); } if (J.k >= J.steps.length) { J.steps = null; J.st++; } } }
       else if (J.st === 1) { if (J.seg) s += flush(J); else J.nf = N.pos.length; J.k = 0; J.A = [new Float32Array(J.nf), new Float32Array(J.nf), new Float32Array(J.nf)]; s += 30 + J.nf / 16; J.st++; }
       else if (J.st === 2 && J.seg) { while (J.k < J.seg.length && s < units) { const S = J.seg[J.k++]; for (let a = 0; a < 3; a++) J.A[a].set(S[a], J.off); J.off += S[0].length; s += S[0].length / 8; } if (J.k >= J.seg.length) { J.seg = null; J.st++; } }       // (J.k counts the segments now)
       else if (J.st === 2) { const P = J.A[0], Q = J.A[1], C = J.A[2], p = N.pos, q = N.nor, r = N.col, lo = J.lo, hi = J.hi, e = Math.min(J.nf, J.off + 3 * Math.max(1, Math.ceil(units - s)));
@@ -238,6 +239,10 @@ export function buildOpen(map, look) {
   // a map read before a mesh is laid: the map lays a cell out the first time anything reads it and keeps it, so a cell this view has read before costs little and a new one counts
   // as a whole frame's work (the first read is a few to 20 ms of a desktop browser): one a frame at the base rate. Returns the work counted
   const mapRead = (k, f) => { f(); if (readSeen.has(k)) return 20; readSeen.add(k); return 10000; }, cellKey = (qx, qz) => (qx + 128) * 512 + (qz + 128);
+  // a ground chunk's map reads before its heights are read: each 256 m cell within 20 m of it, its height read once (the map gathers a cell's things, and lays out the cells round it,
+  // the first time a height in it is read), and for a fine chunk its dressing (its park pieces cap the sand columns, pieceCaps). One a step, counted as mapRead counts them
+  const groundPre = (x0, z0, fine) => { const pre = []; for (let qz = Math.floor((z0 - 20) / WQ); qz <= Math.floor((z0 + CHK + 20) / WQ); qz++) for (let qx = Math.floor((x0 - 20) / WQ); qx <= Math.floor((x0 + CHK + 20) / WQ); qx++) {
+      if (map.viewFn) pre.push(() => mapRead(-1 - cellKey(qx, qz), () => map.viewFn(qx * WQ + WQ / 2, qz * WQ + WQ / 2))); if (fine && map.dressCell) pre.push(() => mapRead(cellKey(qx, qz) * 2 + 1, () => map.dressCell(qx, qz))); } return pre; };
   // a chunk's dressing over frames: the map cells it reads, one a step (a cell's dressing is laid out the first time it is read), its list of props, then its props and mesa
   // rows (stepMesh). A smashed prop starts it again; the old mesh stays until the new one is in, so nothing blinks
   const dressStep = (c, units) => {
@@ -250,10 +255,16 @@ export function buildOpen(map, look) {
     if (J.st === 5) { c.djob = null; c.dressBuilt = true; const old = c.dress, was = old ? old.visible : false; c.dress = J.m; if (c.dress) { c.dress.visible = old ? was : false; group.add(c.dress); } if (old) { group.remove(old); old.geometry.dispose(); } }
     return s;
   };
+  // a skate place's mesh over frames: its pieces one a step (buildPlaceMesh hands them back), packed, its sphere (stepMesh). e: the place's entry when it is laid again after a smash
+  const placeMk = J => { if (!J.nf) return null; if (!J.e) tris += J.nf / 9 | 0; if (dshared) return new T.Mesh(geoOf(J), dshared); J.N.pos = J.A[0]; J.N.nor = J.A[1]; J.N.col = J.A[2]; return dmesh(J.N); };
+  const placeJob = (P, e) => { const N = new Builder(), st = []; buildPlaceMesh(P, N, st); if (e) e.dirty = false; return Object.assign(jobOf(N, st, null, placeMk, null, []), { P, e, key: P.id + '@' + P.x, dirty: false }); };       // (its corners packed away as they are laid: no list grows big)
+  // its mesh is in: a new place is added with its liquids (view/liquidView.js), hidden until the camera is within 540 m of its walls; a place laid again swaps its old mesh for the new one
+  const placeIn = (J, on) => { const e = J.e || { P: J.P, m: null, lq: null, on, dirty: false }, old = e.m; e.m = J.m; if (e.m) { e.m.visible = e.on; group.add(e.m); } if (old) { group.remove(old); old.geometry.dispose(); }
+    if (!J.e) { e.lq = buildLiquidMesh(J.P); if (e.lq) { e.lq.visible = e.on; group.add(e.lq); } placeMeshes.set(J.key, e); } };
   // ---- the big world: chunks and landmarks are made as the camera comes near and dropped behind it
-  GONE.clear(); SMASH.fn = (x, z) => { for (const c of bigChunks.values()) if (x >= c.x0 && x < c.x0 + CHK && z >= c.z0 && z < c.z0 + CHK) c.dressDirty = true; for (const e of placeMeshes.values()) if (Math.hypot(x - e.P.x, z - e.P.z) < e.P.R0 + 8) e.dirty = true; };       // a smashed park prop: its place is laid again without it (the new mesh is made before the old one goes, so nothing blinks)
+  GONE.clear(); SMASH.fn = (x, z) => { for (const c of bigChunks.values()) if (x >= c.x0 && x < c.x0 + CHK && z >= c.z0 && z < c.z0 + CHK) c.dressDirty = true; for (const e of placeMeshes.values()) if (Math.hypot(x - e.P.x, z - e.P.z) < e.P.R0 + 8) e.dirty = true; if (PJ && Math.hypot(x - PJ.P.x, z - PJ.P.z) < PJ.P.R0 + 8) PJ.dirty = true; };       // a smashed park prop: its place is laid again without it (the new mesh is made before the old one goes, so nothing blinks)
   setPlaceGone((x, z) => { if (!GONE.size) return false; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (GONE.has(goneKey(x + a * 0.01, z + b * 0.01))) return true; return false; });       // a new map starts whole; a smashed prop marks its chunk to be laid again
-  const placeMeshes = new Map(), bigChunks = new Map(), lmMeshes = new Map(), HZ = 0xe8d6b0, FARB = 520, FREEB = 700, NEAR_PRE = 170, DRESS_PRE = 380, LM_ON = 330, LM_MAX = 1900; let FJ = null, LJ = null; const readSeen = new Set();       // (landmarks stop short of the horizon range, view/horizon.js, which starts 2 km out)
+  const placeMeshes = new Map(), bigChunks = new Map(), lmMeshes = new Map(), HZ = 0xe8d6b0, FARB = 520, FREEB = 700, NEAR_PRE = 170, DRESS_PRE = 380, PLACE_PRE = 600, LM_ON = 330, LM_MAX = 1900; let FJ = null, LJ = null, PJ = null, PR = null; const readSeen = new Set();       // (landmarks stop short of the horizon range, view/horizon.js, which starts 2 km out)
   const hazeC = look.sky ? look.sky[1] : HZ, tintB = B => ({ quad: (a, b, c, d, nrm, col) => B.quad(a, b, c, d, nrm, mixc(themeCol(col), hazeC, 0.42)), tri: (a, b, c, nrm, col) => B.tri(a, b, c, nrm, mixc(themeCol(col), hazeC, 0.42)) });       // a landmark far off keeps its own flat colours, pulled toward the haze (it is drawn unlit and unfogged, so it never dissolves into the sky)
   const PARK = ['kickers', 'quarters', 'ledges', 'poles'], dressNear = (qx, qz) => { const d = Object.assign({}, map.dressCell(qx, qz)); for (const k of PARK) { d[k] = []; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) d[k] = d[k].concat(map.dressCell(qx + i, qz + j)[k] || []); } return d; };       // a park piece can stand outside the cell that laid it (the kill bowl's quarter pipes): each is drawn by the chunk it stands in
   const subMap = (qx, qz) => { const C = map.cell(qx, qz); return { dress: dressNear(qx, qz), sites: map.sites, blocks: C.blocks, gate: map.gate, spawn: map.spawn, far: {}, viewFn: map.viewFn, dune: map.dune }; };
@@ -284,12 +295,21 @@ export function buildOpen(map, look) {
     if (dp && budget.dressU) dressStep(dp, budget.dressU * (dpR ? 8 : dpD < DRESS_ON ? 3 : 1));       // a slice of dressing every frame; 3 times that once the chunk is inside the dressing range, 8 times to lay a chunk again after a smash
     if (FJ && (bigChunks.has(FJ.key) || Math.hypot(cam.x - FJ.x0 - CHK / 2, cam.z - FJ.z0 - CHK / 2) > FARB + 140)) FJ = null;       // (a far chunk left behind is dropped)
     if (budget.farU) { const fd = FJ ? FJ.d : fq.length ? fq[0][3] : 1e9; let u = budget.farU * (fd < 400 ? 8 : fq.length >= 4 ? 3 : 1);       // far chunks a slice a frame; 3 times faster while several wait (a new row at the edge), 8 times for one missing inside 400 m
-      while (u > 0) { if (!FJ) { const q = fq.shift(); if (!q) break; const F = new Builder(); FJ = Object.assign(jobOf(F, null, gridJob(F, q[1], q[2], 8), farMk, null, null), { key: q[0], x0: q[1], z0: q[2], d: q[3] }); u -= 200; }
+      while (u > 0) { if (!FJ) { const q = fq.shift(); if (!q) break; const F = new Builder(), J = jobOf(F, null, null, farMk, groundPre(q[1], q[2], false), null); J.pre.push(() => { J.g = gridJob(F, q[1], q[2], 8); return 200; }); FJ = Object.assign(J, { key: q[0], x0: q[1], z0: q[2], d: q[3] }); u -= 200; }       // (its map reads first, groundPre; then its grid)
         u -= stepMesh(FJ, u); if (FJ.st < 5) break; addFar(FJ.key, FJ.x0, FJ.z0, FJ.m); FJ = null; } }
-    // the skate places: one mesh each for what stands up in it (walls, columns, rails, palms, the structure model), made as the camera comes within 540 m of its walls and dropped past 660 m
-    for (const e of placeMeshes.values()) if (e.dirty) { e.dirty = false; const Bd = new Builder(); buildPlaceMesh(e.P, Bd); const m = Bd.pos.length ? dmesh(Bd) : null; if (m) { m.geometry.computeBoundingSphere(); group.add(m); } if (e.m) { group.remove(e.m); e.m.geometry.dispose(); } e.m = m; }       // laid again after a smash (SMASH.fn)
-    if (PK && PK.placesIn) { let pm = 1; for (const P of PK.placesIn(cam.x - 760, cam.z - 760, cam.x + 760, cam.z + 760)) { if (placeMeshes.has(P.id + '@' + P.x)) continue; const d = Math.max(0, Math.hypot(cam.x - P.x, cam.z - P.z) - P.R0); if (d > 540 || pm <= 0) continue; pm--; const Bd = new Builder(); buildPlaceMesh(P, Bd); const m = Bd.pos.length ? dmesh(Bd) : null; if (m) { m.geometry.computeBoundingSphere(); group.add(m); tris += Bd.pos.length / 9 | 0; } const lq = buildLiquidMesh(P); if (lq) group.add(lq); placeMeshes.set(P.id + '@' + P.x, { P, m, lq }); }       // (lq: its liquids and danger surfaces, one mesh, view/liquidView.js)
-      for (const [k, e] of placeMeshes) { if (Math.max(0, Math.hypot(cam.x - e.P.x, cam.z - e.P.z) - e.P.R0) > 660) { if (e.m) { group.remove(e.m); e.m.geometry.dispose(); } if (e.lq) { group.remove(e.lq); e.lq.geometry.dispose(); } placeMeshes.delete(k); } } }
+    // the skate places: one mesh each for what stands up in it (walls, columns, rails, palms, the structure model), made a slice a frame from 600 m out, nearest first (PJ), shown as
+    // the camera comes within 540 m of its walls, dropped past 660 m. A place with a smashed prop is laid again first, 8 times faster (PR, SMASH.fn); its old mesh stays until the
+    // new one is in, so nothing blinks. The first frames of a map make them at once, one a call, as before (no placeU)
+    if (PK && PK.placesIn) { const pd = P => Math.max(0, Math.hypot(cam.x - P.x, cam.z - P.z) - P.R0), now = !budget.placeU;
+      if (PR && (placeMeshes.get(PR.key) !== PR.e || PR.e.dirty)) PR = null;       // (its place dropped since, or a prop smashed in it again: from the start)
+      if (PJ && (placeMeshes.has(PJ.key) || pd(PJ.P) > 660)) PJ = null; if (PJ && PJ.dirty) PJ = placeJob(PJ.P, null);       // (a place made at once or left behind since; a prop smashed in it while it was laid: from the start)
+      for (const e of placeMeshes.values()) if (e.dirty && (now || !PR)) { PR = placeJob(e.P, e); if (now) { stepMesh(PR, Infinity); placeIn(PR); PR = null; } }
+      let pm = 1, pq = null, pqD = 0; for (const P of PK.placesIn(cam.x - 760, cam.z - 760, cam.x + 760, cam.z + 760)) { const k = P.id + '@' + P.x; if (placeMeshes.has(k) || (PJ && PJ.key === k)) continue; const d = pd(P);
+        if (now) { if (d <= 540 && pm-- > 0) { const J = placeJob(P, null); stepMesh(J, Infinity); placeIn(J, true); } } else if (d <= PLACE_PRE && (!pq || d < pqD)) { pq = P; pqD = d; } }
+      if (!PJ && pq) PJ = placeJob(pq, null);
+      const J = now ? null : PR || PJ; if (J) { stepMesh(J, budget.placeU * (J.e ? 8 : pd(J.P) <= 540 ? 4 : 1)); if (J.st === 5) { placeIn(J, pd(J.P) <= 540); if (J === PR) PR = null; else PJ = null; } }       // 4 times faster once it should already show
+      for (const [k, e] of placeMeshes) { const d = pd(e.P); if (d > 660) { if (e.m) { group.remove(e.m); e.m.geometry.dispose(); } if (e.lq) { group.remove(e.lq); e.lq.geometry.dispose(); } placeMeshes.delete(k); }
+        else if (!e.on && d <= 540) { e.on = true; if (e.m) e.m.visible = true; if (e.lq) e.lq.visible = true; } } }       // (lq: its liquids and danger surfaces, one mesh, view/liquidView.js)
     // the landmarks: tall blocks that stand out of the haze, drawn tinted toward the horizon colour (no fog) once they are too far for their chunk
     let lq = null; const l0x = Math.floor((cam.x - LM_MAX) / WLC), l1x = Math.floor((cam.x + LM_MAX) / WLC), l0z = Math.floor((cam.z - LM_MAX) / WLC), l1z = Math.floor((cam.z + LM_MAX) / WLC);
     for (let j = l0z; j <= l1z; j++) for (let i = l0x; i <= l1x; i++) { const b = map.landmark(i, j); if (!b) continue; const key = (i + 64) * 256 + (j + 64); let m = lmMeshes.get(key); const d = Math.hypot(b.cx - cam.x, b.cz - cam.z);
@@ -308,7 +328,7 @@ export function buildOpen(map, look) {
     sh.vertexShader = 'varying float vWY;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWY = (modelMatrix * vec4(transformed, 1.0)).y;');
     sh.fragmentShader = 'uniform float uY0; uniform float uH; varying float vWY;\n' + sh.fragmentShader.replace('#include <fog_fragment>', '#ifdef USE_FOG\n float lt = smoothstep(0.08, 0.75, (vWY - uY0) / uH);\n gl_FragColor.rgb = mix(fogColor, gl_FragColor.rgb, lt * lt * 0.9);\n#endif'); }; return m; };
   const update = cam => {
-    if (BIG) { const f = (this_frame = (this_frame + 1) % 3); bigUpdate(cam, f === 1 ? { far: 0, near: 0, nearU: 4000, dress: 0, dressU: 6000, lm: 0, lmU: 10000 } : { far: 0, near: 0, nearU: 8000, dress: 0, dressU: 6000, farU: 5000, lm: 0 }); return; }       // spread over frames, all counted work (10 units are about a microsecond of a desktop browser): a slice of a fine ground chunk and of a chunk's dressing every frame, far chunks two frames in three, a landmark the third
+    if (BIG) { const f = (this_frame = (this_frame + 1) % 3); bigUpdate(cam, f === 1 ? { far: 0, near: 0, nearU: 4000, dress: 0, dressU: 6000, placeU: 4000, lm: 0, lmU: 10000 } : { far: 0, near: 0, nearU: 8000, dress: 0, dressU: 6000, placeU: 4000, farU: 5000, lm: 0 }); return; }       // spread over frames, all counted work (10 units are about a microsecond of a desktop browser): a slice of a fine ground chunk and of a chunk's dressing every frame, far chunks two frames in three, a landmark the third
     let nn = 0, nf = 0, nd = 0;
     for (const c of chunks) {
       const dx = Math.max(0, Math.abs(cam.x - c.cx) - CH / 2), dz = Math.max(0, Math.abs(cam.z - c.cz) - CH / 2), d = Math.sqrt(dx * dx + dz * dz);
