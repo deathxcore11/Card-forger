@@ -1,0 +1,28 @@
+/* cardstashy.com/downloads (pre-launch audit 7 Dec 2026, drawn and approved 7 Dec): one column on a phone, two on a computer. */
+.dl-page{max-width:1080px;margin:0 auto;padding:24px 20px 40px;display:flex;flex-direction:column;gap:24px}
+.dl-back{font-weight:700;text-decoration:none;align-self:flex-start;min-height:44px;display:flex;align-items:center}
+.dl-grid{display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start}
+.dl-col{flex:1 1 420px;min-width:0;display:flex;flex-direction:column;gap:16px}
+.dl-head{display:flex;align-items:center;gap:16px}
+.dl-head img{border-radius:22px;flex:none}
+.dl-head h1{margin:0;font-size:clamp(24px,4vw,40px)}
+.dl-head p{margin:6px 0 0;font-size:clamp(14px,1.6vw,18px)}
+.dl-release{display:flex;flex-direction:column;gap:12px}
+.dl-download{display:flex;align-items:center;justify-content:center;gap:10px;min-height:54px;font-size:17px}
+.dl-meta{margin:0;color:var(--muted);font-size:14px}
+.dl-qr{display:flex;gap:20px;align-items:center;padding:18px;border-radius:18px;background:var(--surface);border:1px solid var(--line)}
+.dl-qr img{width:148px;height:148px;flex:none;border-radius:10px}
+.dl-qr b{display:block;font-size:17px;margin-bottom:6px}
+.dl-qr p{margin:0;color:var(--muted);line-height:1.45}
+.dl-card{border-radius:18px;background:var(--surface);border:1px solid var(--line);padding:18px 20px;display:flex;flex-direction:column;gap:10px}
+.dl-card h2{margin:0;font-size:17px}
+.dl-card p{margin:0;line-height:1.45}
+.dl-shield{display:flex;align-items:center;gap:8px}.dl-shield svg{color:var(--gold)}
+.dl-steps{margin:0;padding:0;list-style:none;counter-reset:s;display:flex;flex-direction:column;gap:10px}
+.dl-steps li{counter-increment:s;display:flex;gap:12px;line-height:1.45}
+.dl-steps li::before{content:counter(s);flex:none;width:26px;height:26px;border-radius:50%;background:color-mix(in srgb,var(--gold) 14%,transparent);color:var(--gold);font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:center}
+.dl-card summary{cursor:pointer;color:var(--gold);font-weight:700;min-height:44px;display:flex;align-items:center}
+.dl-sha{font:13px/1.55 ui-monospace,Menlo,Consolas,monospace;word-break:break-all;color:var(--text)}
+.dl-other{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.dl-foot{margin:0;padding-top:18px;border-top:1px solid var(--line);font-size:13px;line-height:1.5;color:var(--faint)}
+[hidden]{display:none!important}
