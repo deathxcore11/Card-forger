@@ -305,11 +305,37 @@ object Account {
         val e = email.trim()
         if (!validEmail(e)) return@withContext "Enter a valid email address." to false
         newPasswordError(password, confirm)?.let { return@withContext it to false }
+        if (Leaked.check(password)) return@withContext Leaked.SENTENCE to false
         try {
             val body = JsonObject().apply { addProperty("email", e); addProperty("password", password) }.toString()
             val o = Http.call("POST", "$URL/auth/v1/signup?redirect_to=${java.net.URLEncoder.encode(REDIRECT, "UTF-8")}", headers(), body) as? JsonObject
             if (o?.get("access_token")?.isJsonPrimitive == true) { lock.withLock { store(o) }; refreshProfile(); null to true } else null to false
         } catch (x: Http.Failure) { authError(x.body) to false } catch (e: Exception) { unreachable(e) to false }
+    }
+
+    /**
+     * password-auth.js leakedPassword (PR 162, b1e7802f): Have I Been Pwned's k-anonymity range check. Only the first 5 characters
+     * of the password's SHA-1 leave the phone, with Add-Padding and no cookies or auth. A line SUFFIX:COUNT with the other 35
+     * characters and a count above 0 is a leak (padding rows count 0). Any failure allows the password: an outage never blocks sign-up.
+     */
+    internal object Leaked {
+        const val SENTENCE = "This password has shown up in a data leak, so it isn\u2019t safe. Choose a different one."
+        /** The range answer for a 5-character prefix, or null on any failure. Tests swap it. */
+        internal var fetch: (String) -> String? = ::range
+        fun sha1(p: String) = java.security.MessageDigest.getInstance("SHA-1").digest(p.toByteArray(Charsets.UTF_8)).joinToString("") { "%02X".format(it) }
+        fun check(password: String): Boolean {
+            val h = sha1(password); val answer = runCatching { fetch(h.take(5)) }.getOrNull() ?: return false
+            val rest = h.drop(5)
+            return answer.lineSequence().any { line -> val i = line.indexOf(':'); i > 0 && line.substring(0, i).trim().equals(rest, true) && (line.substring(i + 1).trim().toIntOrNull() ?: 0) > 0 }
+        }
+        private fun range(prefix: String): String? {
+            val c = java.net.URL("https://api.pwnedpasswords.com/range/$prefix").openConnection() as java.net.HttpURLConnection
+            return try {
+                c.connectTimeout = 5000; c.readTimeout = 5000; c.useCaches = false; c.instanceFollowRedirects = false
+                c.setRequestProperty("Add-Padding", "true")
+                if (c.responseCode != 200) null else c.inputStream.bufferedReader().use { it.readText() }
+            } catch (_: Exception) { null } finally { c.disconnect() }
+        }
     }
 
     /** createPasswordAuth.resend / reset: emails only, null or an error sentence. */
