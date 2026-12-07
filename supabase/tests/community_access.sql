@@ -24,7 +24,7 @@ do $$declare affected integer; target uuid;begin
 end$$;
 select pg_temp.assert_true((public.community_action('lookup',jsonb_build_object('query','qa_'||substr(replace(b::text,'-',''),1,20)))->'person'->>'id')=b::text,'exact username lookup') from community_test_ids;
 select pg_temp.assert_true((public.community_action('lookup','{"query":"qa_"}')->'person')='null'::jsonb,'no partial directory search');
-select pg_temp.assert_true(not(public.community_action('lookup',jsonb_build_object('query','qa-b-'||b||'@example.invalid'))->'person' ? 'email'),'lookup never returns email') from community_test_ids;
+select pg_temp.assert_true(public.community_action('lookup',jsonb_build_object('query','qa-b-'||b||'@example.invalid'))=jsonb_build_object('error','Search by their exact username. Email search is off, so nobody can find an account from its email address.'),'an email never finds or shows an account') from community_test_ids;
 select public.community_action('share','{"item":{"key":"deck:test","kind":"deck","game":"mtg","title":"Shared fixture","format":"Modern","deckSchema":1,"secret":"PRIVATE","cards":[{"id":"one","name":"Fixture","qty":2,"zone":"side","referenceUSD":3.5,"manualValue":999,"notes":"PRIVATE"}]}}');
 do $$declare target uuid;begin select b into target from community_test_ids;begin perform public.community_action('profile',jsonb_build_object('target',target));raise exception 'FAILED: stranger profile opened';exception when insufficient_privilege then null;end;end$$;
 select public.community_action('request',jsonb_build_object('target',b)) from community_test_ids;
@@ -55,7 +55,7 @@ select public.community_action('block',jsonb_build_object('target',a)) from comm
 select pg_temp.assert_true(jsonb_array_length(public.community_action('overview')->'people')=0,'block removes friendship');
 select set_config('request.jwt.claim.sub',a::text,true) from community_test_ids;
 do $$declare target uuid;begin select b into target from community_test_ids;begin perform public.community_action('request',jsonb_build_object('target',target));raise exception 'FAILED: blocked request allowed';exception when insufficient_privilege then null;end;begin perform public.community_action('profile',jsonb_build_object('target',target));raise exception 'FAILED: blocked profile opened';exception when insufficient_privilege then null;end;end$$;
-select pg_temp.assert_true(public.community_action('lookup',jsonb_build_object('query','qa-b-'||b||'@example.invalid'))->'person'='null'::jsonb,'block removes lookup') from community_test_ids;
+select pg_temp.assert_true(public.community_action('lookup',jsonb_build_object('query','qa_'||substr(replace(b::text,'-',''),1,20)))->'person'='null'::jsonb,'block removes lookup') from community_test_ids;
 select public.community_action('share','{"item":{"key":"binder:appearance","kind":"binder","game":"ptcg","title":"Public cover","presentationSchema":1,"appearance":{"color":"#123abc","image":"javascript:alert(1)","background":"https://example.invalid/back.png","cover":["https://example.invalid/card.png","javascript:alert(1)"],"notes":"PRIVATE_APPEARANCE"},"cards":[]}}');
 select pg_temp.assert_true((public.community_action('overview')->'items'->0->'appearance'->>'color')='#123abc','public cover color preserved');
 select pg_temp.assert_true((public.community_action('overview')->'items'->0->'appearance'->>'image')='','unsafe cover image rejected');
@@ -65,5 +65,5 @@ reset role;
 select pg_temp.assert_true(not has_function_privilege('anon','public.community_action(text,jsonb)','EXECUTE'),'anonymous RPC denied');
 select pg_temp.assert_true(not has_table_privilege('anon','public.workspaces','SELECT'),'anonymous workspace access denied');
 select pg_temp.assert_true(not has_table_privilege('authenticated','community_private.showcase','SELECT'),'direct showcase access denied');
-select 'PASS: exact lookup, no directory/email disclosure, mutual consent, outsider denial, private-field stripping, hide/block revocation and unchanged account RLS' as result;
+select 'PASS: exact username lookup, no directory or email lookup, mutual consent, outsider denial, private-field stripping, hide/block revocation and unchanged account RLS' as result;
 rollback;
