@@ -1,4 +1,4 @@
-import {TcgplayerConditionSource,tcgplayerConfigured,mergeConditionSources} from './tcgplayer-condition-source.js';
+import {TcgplayerConditionSource,tcgplayerConfigured,mergeConditionSources,chargeCard,CALLER_LIMITS} from './tcgplayer-condition-source.js';
 import {TcgplayerWebSource,tcgplayerWebConfigured} from './tcgplayer-web-source.js';
 // A single durable coordinator shares product responses across users and edge regions.
 // Limits are requests, not cards; provider failures count too. No browser can change the caps.
@@ -26,24 +26,32 @@ export class ConditionPriceCache {
   if(!/^\d{1,12}$/.test(product||''))return reply({status:'unmapped'},400);
   if(!this.env.JUSTTCG_API_KEY&&!tcgplayerConfigured(this.env)&&!tcgplayerWebConfigured(this.env))return reply({status:'not_configured'});
   const owner=request.headers.get('X-Condition-Owner')==='verified';
+  // Set only by the route from a verified account or a scrambled address; browsers cannot reach this object.
+  const player=/^(?:u|ip):[0-9a-f]{16}$/.test(request.headers.get('X-Condition-Player')||'')?request.headers.get('X-Condition-Player'):'';
   const params=new URL(request.url).searchParams,category=params.get('category'),forceBackup=params.get('fallback')==='1',pendingKey=product+':'+(category||'')+':'+forceBackup;
   if(this.pending.has(pendingKey)){
-   const result=await this.pending.get(pendingKey);
-   // A guest's app-budget rejection must not become the owner's result.
-   if(!owner||result.reason!=='app_budget')return reply(result);
+   const shared=this.pending.get(pendingKey),result=await shared.job;
+   // One caller's limit never becomes another caller's result: a guest's app
+   // allowance does not cap the owner, and one player's daily count no one else.
+   const theirs=owner&&CALLER_LIMITS.includes(result.reason)||result.reason==='player_budget'&&shared.player!==player;
+   if(!theirs)return reply(result);
    return this.fetch(request);
   }
-  const job=this.load(product,owner,category,forceBackup);this.pending.set(pendingKey,job);
-  try{return reply(await job);}finally{this.pending.delete(pendingKey);}
+  // The route's second call for the same card (backup fill) is not a new card.
+  const ticket={player,charged:request.headers.get('X-Condition-Charged')==='1'},first=!ticket.charged;
+  const job=this.load(product,owner,category,forceBackup,ticket);this.pending.set(pendingKey,{job,player});
+  try{const result=await job;return reply(first&&ticket.charged?{...result,playerCharged:true}:result);}finally{this.pending.delete(pendingKey);}
  }
- async load(product,owner=false,category,forceBackup=false){
-  if(!tcgplayerConfigured(this.env)&&!tcgplayerWebConfigured(this.env))return {...await this.loadBackup(product,owner),providers:{tcgplayer:'not_configured',justtcg:'configured'}};
-  const primary=await this.primary.load(product,category,owner);
+ async load(product,owner=false,category,forceBackup=false,ticket){
+  if(!tcgplayerConfigured(this.env)&&!tcgplayerWebConfigured(this.env))return {...await this.loadBackup(product,owner,ticket),providers:{tcgplayer:'not_configured',justtcg:'configured'}};
+  const primary=await this.primary.load(product,category,owner,ticket);
   if(primary.status==='unmapped'||primary.status==='available'&&primary.complete&&!forceBackup)return {...primary,providers:{tcgplayer:primary.status,justtcg:this.env.JUSTTCG_API_KEY?'standby':'not_configured'}};
-  const backup=this.env.JUSTTCG_API_KEY?await this.loadBackup(product,owner):null;
+  // A player out of lookups gets saved prices only; the backup is a new lookup too.
+  if(primary.reason==='player_budget'||primary.reason==='app_daily'||primary.reason==='app_monthly')return {...primary,providers:{tcgplayer:primary.reason,justtcg:this.env.JUSTTCG_API_KEY?'standby':'not_configured'}};
+  const backup=this.env.JUSTTCG_API_KEY?await this.loadBackup(product,owner,ticket):null;
   return {...mergeConditionSources(product,primary,backup),...(primary.webDiagnostic?{diagnostics:{tcgplayer:primary.webDiagnostic}}:{}),providers:{tcgplayer:primary.reason||primary.status,justtcg:backup?.reason||backup?.status||'not_configured'}};
  }
- async loadBackup(product,owner=false){
+ async loadBackup(product,owner=false,ticket){
   const now=Date.now(),key='product:'+product,old=await this.storage.get(key);
   if(old&&now-old.cachedAt<DAY)return {status:'available',...old};
   // Keep the original observation/cache times. An outage never makes an old
@@ -59,7 +67,11 @@ export class ConditionPriceCache {
    if(s.minute!==minute)Object.assign(s,{minute,perMinute:0});
    if(s.blockedUntil>now)return {status:'rate_limited',reason:s.blockedReason||'provider_rate',providerCode:s.providerCode||'',retryAfterMs:s.blockedUntil-now,nextRetryAt:s.blockedUntil,...(s.providerObservedAt?{providerObservedAt:s.providerObservedAt}:{}),...(s.retrySource?{retrySource:s.retrySource}:{})};
    if(!owner&&(s.daily>=cap('CONDITION_DAILY_LIMIT',30)||s.monthly>=cap('CONDITION_MONTHLY_LIMIT',900)||s.perMinute>=cap('CONDITION_MINUTE_LIMIT',8)))return {status:'rate_limited',reason:'app_budget',retryAfterMs:60000};
-   s.daily++;s.monthly++;s.perMinute++;await tx.put('usage',s);return true;
+   const card=await chargeCard(tx,ticket,owner,this.env,now);
+   if(card?.fail)return card.fail;
+   s.daily++;s.monthly++;s.perMinute++;await tx.put('usage',s);
+   if(card){await tx.put('cards',card.cards);ticket.charged=true;}
+   return true;
   });
   if(allowed!==true)return withSaved(allowed);
   try{

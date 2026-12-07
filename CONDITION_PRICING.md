@@ -88,3 +88,13 @@ The form-controller regressions cover all three games and delayed custom-value e
 ### Daily cards (3.85.4)
 
 `/api/daily-card?game=mtg|ygo|ptcg` reads one shared server selection per game from the `DailyCards` Durable Object. A midnight **America/New_York** alarm warms all three games; every request also checks the server date, so an alarm delay cannot serve yesterday as today. DST follows local midnight. Consecutive selections exclude the previous card ID and name. Browser v1 picks are retired, the v2 cache expires at the same boundary, and open/foregrounded Home screens refresh without touching owned cards or decks. Source failures keep a bounded retry cooldown and never relabel yesterday’s card.
+
+## Launch limits (7 Dec 2026)
+
+The owner chose these limits for the website launch. They count **cards**, not requests:
+
+- **20 new cards per player per day.** A card already in the shared cache (looked up by anyone in the last 24 hours) is free and is not counted. A new card counts once, however many provider requests it takes, and the backup fill for the same card in the same visit is not counted again. Set with `CONDITION_PLAYER_DAILY_LIMIT`.
+- **600 new cards a day and 12,000 a month for the whole app.** Set with `CONDITION_CARD_DAILY_LIMIT` and `CONDITION_CARD_MONTHLY_LIMIT`. The verified owner is not counted or capped.
+- The request caps stay as a backstop at twice the card totals (`CONDITION_DAILY_LIMIT` 1200, `CONDITION_MONTHLY_LIMIT` 24000), because a cold card can take two requests. `CONDITION_MINUTE_LIMIT` stays at 8 requests a minute to keep within TCGplayer's tolerance; provider back-off is unchanged.
+
+A player is a confirmed, signed-in account on any device. Guests, anonymous sessions and unconfirmed accounts count by internet address. Both are stored only as a short scrambled code; the address code changes every UTC day, and the counts reset at midnight UTC. Out of lookups, a player still sees saved prices as last known and a plain message saying when lookups open again. Tests: `test-condition-player-limit.mjs`.
