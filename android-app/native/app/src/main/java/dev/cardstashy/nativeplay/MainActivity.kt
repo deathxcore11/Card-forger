@@ -132,13 +132,11 @@ private sealed interface Screen {
     data class TrunkSet(val code: String) : Screen
     /** The Shop: sets and packs, your packs, the Forge; [set] opens one set's page. */
     data class Shop(val tab: String = "sets", val set: String? = null) : Screen
-    /** The Adventures hub: the games that plug into the registry (ui/Adventures.kt). */
-    data object Adventures : Screen
     /** Lost Memories: the real game, run from the app's own pack (ui/LostMemoriesScreen.kt). */
     data object LostMemories : Screen
     /** Duel Summoner: the real web game, run from the app's own pack (ui/DuelSummonerScreen.kt). */
     data object DuelSummoner : Screen
-    /** A Play page not yet native: the site's own, in the web view (Planeswalk stays here for good). */
+    /** A Play page not yet native: the site's own, in the web view (Planeswalk is off: its page goes back to Play). */
     data class Web(val url: String, val press: String? = null) : Screen
     data class Match(val pick: Pick) : Screen
     /** Achievements with the daily and weekly quests (one page, like the site's Trophies). */
@@ -316,7 +314,7 @@ class MainActivity : ComponentActivity() {
 
     /**
      * Games lock landscape like a video game; menus turn freely, portrait or sideways (Randall 4 Nov 17:40Z: keep portrait on
-     * phones, and a strong sideways layout for handhelds). Planeswalk is the one web page that turns sideways on a regular phone.
+     * phones, and a strong sideways layout for handhelds).
      */
     private var lastGame = false; private var lastPlay = true
     fun inGame(on: Boolean, play: Boolean = false, force: Boolean = false) {
@@ -325,7 +323,7 @@ class MainActivity : ComponentActivity() {
         dev.cardstashy.nativeplay.ui.MenuIdle.onMenu = !on // the table keeps its motion; only menus go idle
         dev.cardstashy.nativeplay.art.ThumbStore.paused = on // the table gets the network and CPU
         dev.cardstashy.nativeplay.play.RandomBuild.paused = on // background random decks wait (app.js playRandomQueue idle())
-        val sideways = on || (play && resources.configuration.smallestScreenWidthDp < 600)  // play = Planeswalk on a phone
+        val sideways = on
         requestedOrientation = if (sideways) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_FULL_USER
         val c = WindowCompat.getInsetsController(window, window.decorView)
         if (sideways) { c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE; c.hide(WindowInsetsCompat.Type.systemBars()) }
@@ -428,8 +426,10 @@ private fun App(activity: MainActivity) {
             LaunchedEffect(warmUser) { dev.cardstashy.nativeplay.play.RandomBuild.warm(lobbies.values.firstOrNull()?.format ?: "Commander", warmUser) }
             dev.cardstashy.nativeplay.ui.PlayHomeRoute(
                 onQuickPlay = { go(Screen.Decks) }, onLobby = { if (LOBBY_LIVE) go(Screen.Lobby(it)) else go(Screen.Decks) }, onCollection = { go(Screen.Collection) },
-                onSignIn = { go(Screen.SignIn) }, onWeb = { go(Screen.Web(it)) }, onTrunk = { go(Screen.Trunk) }, onDecks = { go(Screen.PlayDecks) }, onAchievements = { go(Screen.Achievements(it)) }, onStory = { go(Screen.Story()) }, onAdventures = { go(Screen.Adventures) }, onShop = { t, set -> go(Screen.Shop(t, set)) },
-                onQuickWith = { id -> if (LOBBY_LIVE) { lobbies.getOrPut("quick") { dev.cardstashy.nativeplay.ui.LobbyModel("quick") }.quickWith(id); go(Screen.Lobby("quick")) } else go(Screen.Decks) })
+                onSignIn = { go(Screen.SignIn) }, onWeb = { go(Screen.Web(it)) }, onTrunk = { go(Screen.Trunk) }, onDecks = { go(Screen.PlayDecks) }, onAchievements = { go(Screen.Achievements(it)) }, onStory = { go(Screen.Story()) }, onShop = { t, set -> go(Screen.Shop(t, set)) },
+                onQuickWith = { id -> if (LOBBY_LIVE) { lobbies.getOrPut("quick") { dev.cardstashy.nativeplay.ui.LobbyModel("quick") }.quickWith(id); go(Screen.Lobby("quick")) } else go(Screen.Decks) },
+                onQuickFormat = { f -> if (LOBBY_LIVE) { lobbies.getOrPut("quick") { dev.cardstashy.nativeplay.ui.LobbyModel("quick") }.configureFormat(f); go(Screen.Lobby("quick")) } else go(Screen.Decks) },
+                host = dev.cardstashy.nativeplay.ui.AdventureHost(web = { go(Screen.Web(it)) }, lostMemories = { go(Screen.LostMemories) }, duelSummoner = { go(Screen.DuelSummoner) }))
         }
         Screen.Trunk -> {
             LaunchedEffect(Unit) { activity.inGame(false) }
@@ -546,7 +546,7 @@ private fun App(activity: MainActivity) {
                 // Another game's tab: its set list here when those are native, else the website's.
                 onGame = { g -> dev.cardstashy.nativeplay.ui.CollectionGame.set(dev.cardstashy.nativeplay.ui.CardGame.of(g)); if (g == "mtg" || NATIVE_TCG_SETS) swap(Screen.CollectionSets(g)) else go(Screen.Web("https://cardstashy.com/#sets", "[data-act=\"setGame\"][data-game=\"$g\"]")) })
         }
-        is Screen.Web -> { LaunchedEffect(s.url) { activity.inGame(false, play = s.url.contains("planeswalk")) }; CollectionScreen(onPlay = { back() }, url = s.url, press = s.press) }
+        is Screen.Web -> { LaunchedEffect(s.url) { activity.inGame(false) }; CollectionScreen(onPlay = { back() }, url = s.url, press = s.press) }
         Screen.SignIn -> {
             LaunchedEffect(Unit) { activity.inGame(false) }
             // The profile orb and every "Sign in" open the site's Settings: signed out it is the account card (Log in / Create account), signed in the account hub.
@@ -568,10 +568,6 @@ private fun App(activity: MainActivity) {
             LaunchedEffect(Unit) { activity.inGame(false) }
             DeckPickScreen(onPick = { go(Screen.Match(it)) }, onBack = { back() },
                 onSignIn = { go(Screen.SignIn) })
-        }
-        Screen.Adventures -> {
-            LaunchedEffect(Unit) { activity.inGame(false) }
-            dev.cardstashy.nativeplay.ui.AdventuresRoute(onBack = { back() }, host = dev.cardstashy.nativeplay.ui.AdventureHost(web = { go(Screen.Web(it)) }, lostMemories = { go(Screen.LostMemories) }, duelSummoner = { go(Screen.DuelSummoner) }))
         }
         Screen.LostMemories -> {
             LaunchedEffect(Unit) { activity.inGame(true) }
@@ -755,7 +751,7 @@ private fun presenceWhere(s: Screen): dev.cardstashy.nativeplay.play.Presence.Wh
     is Screen.Shop -> dev.cardstashy.nativeplay.play.Presence.Where("play", if (s.tab == "packs") "packs" else "shop")
     is Screen.Achievements -> dev.cardstashy.nativeplay.play.Presence.Where("play", "deeds")
     is Screen.Story -> dev.cardstashy.nativeplay.play.Presence.Where("play", "story")
-    Screen.Adventures, Screen.LostMemories, Screen.DuelSummoner -> dev.cardstashy.nativeplay.play.Presence.Where("play", "home")
+    Screen.LostMemories, Screen.DuelSummoner -> dev.cardstashy.nativeplay.play.Presence.Where("play", "home")
     else -> dev.cardstashy.nativeplay.play.Presence.Where("app")
 }
 

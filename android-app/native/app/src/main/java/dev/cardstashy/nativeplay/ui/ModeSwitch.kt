@@ -137,12 +137,9 @@ fun CollectionScreen(onPlay: () -> Unit, url: String = "https://cardstashy.com/"
         dev.cardstashy.nativeplay.account.Account.token(); signedIn.value = dev.cardstashy.nativeplay.account.Account.session.value?.let(WebSession::entry) }
         value = true }
     if (!ready) { Box(Modifier.fillMaxSize().background(Palette.Night)); return }
-    // Planeswalk (G6): B pauses the run (Escape), B again with the pause menu up leaves to Play; A taps where the stick cursor is.
-    val walking = remember { mutableStateOf(PlaneswalkPack.isPage(android.net.Uri.parse(url))) }
-    DisposableEffect(Unit) { PadCursor.freeTap = walking.value; onDispose { PadCursor.freeTap = false } }
-    BackHandler { val w = web.value
-        if (w != null && walking.value) w.evaluateJavascript(PlaneswalkPack.MENU_JS) { PlaneswalkPack.back(it, { PlaneswalkPack.escape(w) }, onPlay) }
-        else w?.takeIf { it.canGoBack() }?.goBack() ?: onPlay() }
+    // Planeswalk is off (Randall 7 Dec): its page never opens here; asked for, the web view goes back to Play.
+    if (offPage(url)) { androidx.compose.runtime.LaunchedEffect(Unit) { onPlay() }; Box(Modifier.fillMaxSize().background(Palette.Night)); return }
+    BackHandler { val w = web.value; w?.takeIf { it.canGoBack() }?.goBack() ?: onPlay() }
     Box(Modifier.fillMaxSize().background(Palette.Night)) {
         AndroidView(factory = { ctx ->
             WebView(ctx).apply {
@@ -151,13 +148,8 @@ fun CollectionScreen(onPlay: () -> Unit, url: String = "https://cardstashy.com/"
                 addJavascriptInterface(object { @android.webkit.JavascriptInterface fun missed() { post { android.widget.Toast.makeText(ctx, "That opens on the website. Sign in there to use it.", android.widget.Toast.LENGTH_LONG).show() } } }, "NativePress")
                 webViewClient = object : WebViewClient() {
                     // The sign-in step (WebSession): served by the app at the site's own origin, once, before the page.
-                    // Planeswalk (gap audit G6): while it is the page open, it and its scripts come from the app's pack.
-                    @Volatile private var planeswalk = PlaneswalkPack.isPage(android.net.Uri.parse(url))
                     override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): android.webkit.WebResourceResponse? {
                         val u = request.url
-                        if (request.isForMainFrame && u.path != WebSession.PATH) { planeswalk = PlaneswalkPack.isPage(u)
-                            PadCursor.freeTap = planeswalk; val p = planeswalk; view.post { walking.value = p } }
-                        if (planeswalk) PlaneswalkPack.serve(ctx, u)?.let { return it }
                         if (!request.isForMainFrame || u.host != "cardstashy.com" || u.path != WebSession.PATH) return null
                         val html = WebSession.page(signedIn.value, url); signedIn.value = null
                         return android.webkit.WebResourceResponse("text/html", "utf-8", html.byteInputStream()).apply { responseHeaders = mapOf("Cache-Control" to "no-store") }
@@ -165,7 +157,8 @@ fun CollectionScreen(onPlay: () -> Unit, url: String = "https://cardstashy.com/"
                     // Stay on CardStashy; other sites open in the browser.
                     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                         val host = request.url.host ?: return false
-                        if (planeswalk && PlaneswalkPack.leaves(request.url)) { view.post(onPlay); return true }
+                        // Planeswalk is off: a link or a redirect to its page goes back to Play instead.
+                        if (offPage(request.url.toString())) { view.post(onPlay); return true }
                         if (host == "cardstashy.com" || host.endsWith(".cardstashy.com")) return false
                         runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, request.url)) }
                         return true
@@ -198,10 +191,13 @@ fun CollectionScreen(onPlay: () -> Unit, url: String = "https://cardstashy.com/"
                         view.evaluateJavascript("(function t(s,i,n,a){if(i>=s.length)return;if(s[i].charAt(0)==='#'){location.hash=s[i];setTimeout(function(){t(s,i+1,0,a)},300);return;}var b=document.querySelector(s[i]);if(b&&b.getClientRects().length){b.click();setTimeout(function(){t(s,i+1,0,a)},120);}else if(n<(a.length?20:50)){setTimeout(function(){t(s,i,n+1,a)},200);}else if(a.length){t(a,0,0,[]);}else if(window.NativePress){NativePress.missed();}})($sels,0,0,$alt)", null)
                     }
                 }
-                if (PlaneswalkPack.isPage(android.net.Uri.parse(url))) PlaneswalkPack.refresh(ctx)
                 loadUrl(if (signedIn.value != null) "https://cardstashy.com" + WebSession.PATH else url)
                 web.value = this
             }
         }, modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), onRelease = { it.destroy() })
     }
 }
+
+/** Planeswalk is off for now (Randall 7 Dec 2026): its page on the site, however it is asked for. */
+internal fun offPage(url: String): Boolean = runCatching { java.net.URI(url).let { u -> val host = u.host
+    (host == null || host == "cardstashy.com" || host.endsWith(".cardstashy.com")) && (u.path ?: "").trimEnd('/').endsWith("/planeswalk.html") } }.getOrDefault(false)

@@ -187,6 +187,40 @@ class ShotTest {
         home.mkdirs(); home.resolve("missing.txt").writeText(missing.joinToString("\n"))
     }
 
+    /** Play menu without Planeswalk (Randall 7 Dec, "Build as drawn"): six modes, the purse once, the Thor's hand and case. */
+    @Test fun playMenu1207() {
+        dev.cardstashy.nativeplay.ui.Motion.still = true
+        val assets = File("src/main/assets")
+        val stand = File("src/test/resources/foil/torrential-gearhulk-kld-67-large.jpg").takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path)?.asImageBitmap() }
+        dev.cardstashy.nativeplay.ui.homeArt = { u -> if (u.startsWith("file:///android_asset/")) assets.resolve(u.removePrefix("file:///android_asset/")).takeIf { it.exists() }?.let { f ->
+            BitmapFactory.decodeFile(f.path)?.asImageBitmap() } else homeArt(u) ?: stand }
+        dev.cardstashy.nativeplay.ui.LostMemories.ready = true; dev.cardstashy.nativeplay.ui.DuelSummoner.ready = true; dev.cardstashy.nativeplay.ui.DuelSummoner.hub = true
+        try {
+            for (m in listOf("quick", "lost-memories")) { dev.cardstashy.nativeplay.ui.HomeTest.startMode = m
+                for ((w, h) in listOf(390 to 844, 374 to 832, 884 to 1104, 1280 to 800)) shot("menu1207-$m-${w}x$h", w, h, 1f) { Home() } }
+            dev.cardstashy.nativeplay.ui.HomeTest.startMode = "story"; shot("menu1207-story-390x844", 390, 844, 1f) { Home() }
+            dev.cardstashy.nativeplay.ui.HomeTest.startMode = "quick"; shot("menu1207-quick-390x844-text130", 390, 844, 1.3f) { Home() }
+            dev.cardstashy.nativeplay.ui.DualScreen.pretend(dev.cardstashy.nativeplay.ui.DualScreen.Panel(2, "Built-in Screen", 1240, 1080, 60f))
+            try {
+                for (m in listOf("quick", "practice", "social", "story", "lost-memories", "duel-summoner")) {
+                    dev.cardstashy.nativeplay.ui.HomeTest.startMode = m
+                    RuntimeEnvironment.setQualifiers("w960dp-h540dp-land-xhdpi")
+                    captureRoboImage(File(System.getProperty("shotsDir"), "menu1207-thor-top-$m.png").path) { androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) { Home() } }
+                    RuntimeEnvironment.setQualifiers("w620dp-h540dp-xhdpi")
+                    settled(File(System.getProperty("shotsDir"), "menu1207-thor-bottom-$m.png").path) {
+                        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) { androidx.compose.foundation.layout.Box(Modifier.size(1.dp)) { Home() }; dev.cardstashy.nativeplay.ui.BottomRoot() }
+                    }
+                }
+            } finally { dev.cardstashy.nativeplay.ui.DualScreen.pretend(null) }
+            dev.cardstashy.nativeplay.ui.HomeTest.startMode = null
+            dev.cardstashy.nativeplay.ui.HomeTest.forceShort = true
+            try { shot("menu1207-sideways-844x390", 844, 390, 1f) { Home() } } finally { dev.cardstashy.nativeplay.ui.HomeTest.forceShort = null }
+        } finally {
+            dev.cardstashy.nativeplay.ui.HomeTest.startMode = null; dev.cardstashy.nativeplay.ui.homeArt = { it }
+            dev.cardstashy.nativeplay.ui.LostMemories.ready = false; dev.cardstashy.nativeplay.ui.DuelSummoner.ready = false; dev.cardstashy.nativeplay.ui.DuelSummoner.hub = false
+        }
+    }
+
     /** Play before sign-in (Portal 2 report, 4 Nov): held sideways, and upright on a phone. */
     @Test fun signedOutHome() {
         dev.cardstashy.nativeplay.ui.Motion.still = true

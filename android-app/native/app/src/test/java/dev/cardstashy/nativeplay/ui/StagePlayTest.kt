@@ -13,15 +13,28 @@ class StagePlayTest {
     @Test fun quickWithNoDeckOpensQuickPlay() { StageModes.play("quick", null, act); assertEquals(listOf("mode:quick"), log) }
     @Test fun storyOpensStory() { StageModes.play("story", deck, act); assertEquals(listOf("story"), log) }
     @Test fun otherModesOpenTheirScreens() {
-        for (m in listOf("practice", "social", "adventures")) StageModes.play(m, deck, act)
-        assertEquals(listOf("mode:practice", "mode:social", "mode:adventures"), log)
+        for (m in listOf("practice", "social", "lost-memories")) StageModes.play(m, deck, act)
+        assertEquals(listOf("mode:practice", "mode:social", "mode:lost-memories"), log)
     }
     @Test fun shouldersStepAndStopAtTheEnds() {
         assertEquals("practice", StageModes.step("quick", 1)); assertEquals("quick", StageModes.step("quick", -1))
-        assertEquals("adventures", StageModes.step("adventures", 1)); assertEquals("Friends", StageModes.name("social"))
+        assertEquals("story", StageModes.step("story", 1)); assertEquals("Friends", StageModes.name("social"))
     }
-    @Test fun fiveModesQuickFirst() {
-        assertEquals(listOf("quick", "practice", "social", "story", "adventures"), StageModes.ALL.map { it.first })
+    /** Randall 7 Dec: the four Magic modes, then each game in this build as its own mode; a game not in the build shows no tile. */
+    @Test fun sixModesWhenBothGamesAreIn() {
+        assertEquals(listOf("quick", "practice", "social", "story"), StageModes.ALL.map { it.first })
+        LostMemories.ready = true; DuelSummoner.ready = true
+        try {
+            assertEquals(listOf("quick", "practice", "social", "story", "lost-memories", "duel-summoner"), StageModes.ALL.map { it.first })
+            assertEquals("duel-summoner", StageModes.step("duel-summoner", 1)); assertEquals("Summoner survival run", StageModes.line("duel-summoner", 0, 8, false))
+            assertEquals("Card duelling roguelite", StageModes.line("lost-memories", 0, 8, false))
+        } finally { LostMemories.ready = false; DuelSummoner.ready = false }
+        assertEquals("quick", StageModes.known("duel-summoner")); assertEquals("quick", StageModes.known("planeswalk")); assertEquals("quick", StageModes.known("adventures"))
+    }
+    /** Planeswalk is off: its page, however it is asked for, is recognised so the in-app web view sends it back to Play. */
+    @Test fun planeswalkPageIsOff() {
+        org.junit.Assert.assertTrue(offPage("https://cardstashy.com/planeswalk.html")); org.junit.Assert.assertTrue(offPage("https://www.cardstashy.com/planeswalk.html?x=1#run"))
+        org.junit.Assert.assertFalse(offPage("https://cardstashy.com/#play")); org.junit.Assert.assertFalse(offPage("https://evil.example/planeswalk.html"))
     }
 
     private fun row(id: String, need: Int, have: Int, claimed: Boolean = false, level: String = "easy") =

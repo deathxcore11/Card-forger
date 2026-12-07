@@ -5,6 +5,7 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -136,7 +137,7 @@ data class PlayHomeData(
 data class HomeDeck(val id: String, val name: String, val format: String, val count: Int, val cover: String?)
 
 class PlayHomeActions(
-    val mode: (String) -> Unit = {},          // social / quick / practice / planeswalk
+    val mode: (String) -> Unit = {},          // social / quick / practice / lost-memories / duel-summoner
     val story: () -> Unit = {},
     val view: (String) -> Unit = {},          // deeds / packs / decks / collection / shop / finder
     val claim: (kind: String, id: String) -> Unit = { _, _ -> },
@@ -148,6 +149,8 @@ class PlayHomeActions(
     val set: (code: String) -> Unit = {},
     /** The upright home's Play in Quick Play: that deck straight into Quick Play (the lobby opens instead if it can't play). */
     val play: (deckId: String) -> Unit = {},
+    /** The Thor's Quick Play case: the Quick Play lobby set to this format. */
+    val quickFormat: (format: String) -> Unit = { mode("quick") },
 )
 
 // play-menu.css tokens for the Play side.
@@ -173,15 +176,18 @@ private object P {
 }
 
 /** Each mode's tint, under its art: what a card shows offline or while the art loads. */
-private val MODE_TINT = mapOf("quick" to Color(0xFF5A4320), "practice" to Color(0xFF24493A), "social" to Color(0xFF23395E), "story" to Color(0xFF5A2626), "adventures" to Color(0xFF3E2C5C))
+private val MODE_TINT = mapOf("quick" to Color(0xFF5A4320), "practice" to Color(0xFF24493A), "social" to Color(0xFF23395E), "story" to Color(0xFF5A2626))
+/** A mode's tint: a game's own accent, darkened. */
+internal fun modeTint(key: String): Color = MODE_TINT[key] ?: Adventures.get(key)?.let { Color(it.accent).copy(alpha = 1f).let { c -> Color(c.red * .45f, c.green * .45f, c.blue * .45f) } } ?: Color(0xFF2A2F3A)
 
 private val MODE_ART = mapOf(
     "social" to "https://cards.scryfall.io/art_crop/front/5/a/5a7241f5-4d69-47fe-b037-95037008184c.jpg?1783934878",
     "quick" to "https://cards.scryfall.io/art_crop/front/4/1/4101e3fe-b0e7-4f0f-b9ac-9b61a4d628b3.jpg?1783912843",
     "practice" to "https://cards.scryfall.io/art_crop/front/c/a/ca10e2b8-a317-4c98-a866-43bf274e82cb.jpg?1783931052")
-/** A mode's art. Adventures wears the picture of the first game that is ready (the registry, Adventures.kt), so a new game changes it with no edit here. */
-internal fun modeArt(key: String): String? = if (key == "adventures") Adventures.strip().firstOrNull()?.art else MODE_ART[key]
-private val MODE_FOCUS = mapOf("social" to BiasAlignment(0f, -.3f), "quick" to BiasAlignment(.16f, -.2f), "practice" to BiasAlignment(.04f, -.1f), "adventures" to BiasAlignment(0f, Adventures.strip().firstOrNull()?.artFocus ?: 0f))
+/** A mode's art: a game's own picture from the registry (Adventures.kt), else the Magic mode's. */
+internal fun modeArt(key: String): String? = Adventures.get(key)?.art ?: MODE_ART[key]
+private val MODE_FOCUS = mapOf("social" to BiasAlignment(0f, -.3f), "quick" to BiasAlignment(.16f, -.2f), "practice" to BiasAlignment(.04f, -.1f))
+internal fun modeFocus(key: String): Alignment = if (key == "story") BiasAlignment(0f, -.4f) else MODE_FOCUS[key] ?: Adventures.get(key)?.let { BiasAlignment(0f, it.artFocus) } ?: Alignment.Center
 private const val BUILD_ART = "https://cards.scryfall.io/art_crop/front/f/d/fd99bce1-ce39-464b-8e61-2631eb3ed6f6.jpg"
 const val FORGE_ART_NAME = "Great Furnace"
 
@@ -207,19 +213,25 @@ fun PlayHome(d: PlayHomeData, top: @Composable () -> Unit, act: PlayHomeActions 
     val lens = rememberLens()
     // Hand brief 6: on two screens the tab bar sits under the den, and the top keeps the header and the hand.
     val handTwo = DualScreen.active && !HomeTest.classic && HomeTest.forceShort != true
-    BottomScreen { if (handTwo) Column(Modifier.fillMaxSize()) { Box(Modifier.weight(1f).fillMaxWidth()) { PlayHomeBottom(d, act, lens, purse, level) }; nav() } else PlayHomeBottom(d, act, lens, purse, level) }
+    // The chosen mode (polish brief 1; Randall 7 Dec: six modes, the two games among them): what Play starts and, on two screens,
+    // what the bottom case shows. A saved choice no longer on Play becomes Quick Play.
+    var mode by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(HomeTest.startMode ?: "quick") }
+    val cur = StageModes.known(mode)
+    // Quick Play's format on the Thor's case (LB/RB), kept for this visit.
+    var quickFormat by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(d.deck?.format?.takeIf { it in QUICK_FORMATS } ?: QUICK_FORMATS.first()) }
+    // Two screens (Randall 7 Dec, "thor is redundant and lazy"): the top is the hand alone; the bottom is the purse, the chosen mode's case
+    // and the tabs, and nothing on it repeats the top.
+    BottomScreen { if (handTwo) ThorBottom(d, act, cur, purse, level, quickFormat, { quickFormat = it }, nav) else PlayHomeBottom(d, act, lens, purse, level) }
     Box(Modifier.fillMaxSize().background(Site.Bg)) {
         if (!HomeTest.noPictures) { if (AppSettings.glass || AppSettings.theme == "aura") Ambient(d.ambient); LaunchedEffect(d.ambient) { Aura.remember(d.ambient) } }
         Column(Modifier.fillMaxSize()) {
             var dash by remember { mutableStateOf(false) }
-            // The upright home's chosen mode (polish brief 1): what Play starts. Quick Play until another tile is chosen.
-            var mode by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(HomeTest.startMode ?: "quick") }
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 val wide = maxWidth >= 600.dp; val duo = maxWidth >= 840.dp // pe-home-duo pairs at 960 css px; the Fold's inner screen (884 dp) pairs too, as on the site
                 // Held sideways (a phone or a handheld): the game dashboard.
                 val short = HomeTest.forceShort ?: (wide && maxHeight < 500.dp && !handTwo)
                 androidx.compose.runtime.SideEffect { dash = short }
-                if (short) Dashboard(d, act, purse, level, 64.dp + statusTop(), maxHeight, lens) else if (!HomeTest.classic) Stage(d, act, purse, level, mode, { mode = it }, 64.dp + statusTop()) else
+                if (short) Dashboard(d, act, purse, level, 64.dp + statusTop(), maxHeight, lens) else if (!HomeTest.classic) Stage(d, act, purse, level, cur, { mode = it }, 64.dp + statusTop()) else
                 LazyColumn(Modifier.fillMaxSize().testTag("playHome"), contentPadding = PaddingValues(top = (if (short) 64.dp else 72.dp) + statusTop(), bottom = 28.dp, start = 16.dp, end = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(if (short) 18.dp else 26.dp)) {
                     if (short) item("head") {
@@ -266,11 +278,12 @@ fun PlayHome(d: PlayHomeData, top: @Composable () -> Unit, act: PlayHomeActions 
             if (!dash && !handTwo) nav()
             // Controller: X = Quick Play's Play. Sideways the nav bar is hidden, so RB goes on to Trunk as its next tab would (Home is the first).
             // Upright, LB/RB step the mode row (polish brief 1).
-            val step = { k: Int -> mode = StageModes.step(mode, k) }
+            val step = { k: Int -> mode = StageModes.step(cur, k) }
             val hand = !dash && !HomeTest.classic
-            // Hand brief 4: X presses the chosen card's Play, Y is Change deck.
-            PadScreen(PadActs(x = if (hand) PadAct("Play") { StageModes.play(mode, d.deck, act) } else PadAct("Quick Play") { act.mode("quick") },
-                y = if (hand) PadAct("Change deck") { act.mode("quick") } else null, tabs = if (dash) ({ k: Int -> if (k > 0) act.view("collection") }) else if (!HomeTest.classic) step else null,
+            if (hand && handTwo) PadScreen(thorPads(cur, d, act, quickFormat, { quickFormat = it }, step))
+            // Hand brief 4: X presses the chosen card's Play, Y is Pick a deck (the Magic deck modes).
+            else PadScreen(PadActs(x = if (hand) PadAct("Play") { StageModes.play(cur, d.deck, act) } else PadAct("Quick Play") { act.mode("quick") },
+                y = if (hand && cur in DECK_MODES) PadAct("Pick a deck") { act.mode(cur) } else null, tabs = if (dash) ({ k: Int -> if (k > 0) act.view("collection") }) else if (!HomeTest.classic) step else null,
                 tabsLabel = if (dash || HomeTest.classic) "Tabs" else "Mode", root = true))
         }
     }
@@ -468,12 +481,15 @@ private fun Modes(wide: Boolean, act: PlayHomeActions, row: Dp? = null, lens: Le
     val modes = listOf(
         Triple("social", "Multiplayer", "Your deck against a friend's.") to "Invite",
         Triple("quick", "Quick Play", "Your deck against a matched CPU.") to "Play",
-        Triple("practice", "Practice", "Any two decks, head to head.") to "Set up",
-        Triple("adventures", "Adventures", Adventures.copy()) to "Open")
-    val rows = if (row != null) listOf(modes) else if (wide) modes.chunked(2) else modes.map { listOf(it) }
+        Triple("practice", "Practice", "Any two decks, head to head.") to "Set up") +
+        // Each ready game is its own mode (Randall 7 Dec, Planeswalk off): its name and tagline.
+        Adventures.readyGames().map { Triple(it.id, it.name, it.style) to "Play" }
+    // Held sideways: the Magic modes in one row, the games in a second (five in one row cut their names).
+    val rows = if (row != null) listOf(modes.take(3), modes.drop(3)).filter { it.isNotEmpty() } else if (wide) modes.chunked(2) else modes.map { listOf(it) }
     Column(verticalArrangement = Arrangement.spacedBy(if (wide) 18.dp else 12.dp)) {
         rows.forEach { r -> Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
             r.forEach { (m, cta) -> ModeCard(m.first, m.second, m.third, cta, wide, Modifier.weight(1f).let { if (lens != null) it.dualLens(lens, if (m.first == "quick") "quick" else null) else it }, row) { act.mode(m.first) } }
+            if (row != null) repeat(3 - r.size) { Spacer(Modifier.weight(1f)) }
         } }
     }
 }
@@ -486,8 +502,7 @@ private fun ModeCard(key: String, name: String, copy: String, cta: String, wide:
     val k by animateFloatAsState(if (pressed) .98f else 1f, Site.spring(), label = "mode")
     Box(modifier.scale(k).then(if (short != null) Modifier.height(short) else Modifier.heightIn(min = if (wide) 300.dp else 200.dp)).testShadow(22.dp, shape).clip(shape).background(Color(0xFF121318))
         .clickable(press, dev.cardstashy.nativeplay.ui.PadFocus.Ring, onClick = onClick).semantics { contentDescription = name }) {
-        // Planeswalk's old scan is zoomed to trim its black frame (pl-mode-art--trim).
-        Art(modeArt(key), Modifier.matchParentSize().let { if (key == "adventures") it.scale(1.16f) else it }, MODE_FOCUS[key] ?: Alignment.Center)
+        Art(modeArt(key), Modifier.matchParentSize(), modeFocus(key))
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color(0x000C0C0E), .34f to Color(0x000C0C0E), .66f to Color(0xB80C0C0E), 1f to Color(0xF20C0C0E))))
         Box(Modifier.matchParentSize().background(Brush.radialGradient(.55f to Color.Transparent, 1f to Color(0x8C0C0C0E))))
         Box(Modifier.matchParentSize().border(if (key == "quick") 1.5.dp else 1.dp, if (key == "quick") Brush.linearGradient(listOf(Color(0x40E8B95B), P.Gold, Color(0xFFFFF3D0), P.Gold, Color(0x40E8B95B))) else Brush.linearGradient(listOf(P.CardLine, P.CardLine)), shape))
@@ -1034,7 +1049,7 @@ private fun Packs(s: JsonObject, act: PlayHomeActions) {
     val names = remember(s) { buildMap { (s.get("shop") as? JsonArray)?.forEach { o -> (o as? JsonObject)?.let { put(it["code"].str() ?: "", it["name"].str() ?: "") } }
         (s.get("rewardSet") as? JsonObject)?.let { put(it["code"].str() ?: "", it["name"].str() ?: "") } } }
     Shelf("Your packs", "All packs", { act.view("packs") }) {
-        if (groups.isEmpty()) Text("Every pack is open. Story battles, Planeswalk bosses and the Merchant give more.", style = TextStyle(fontFamily = P.Sans, fontSize = 15.sp, lineHeight = 22.sp, color = P.PageFaint), modifier = Modifier.padding(top = 8.dp))
+        if (groups.isEmpty()) Text("Every pack is open. Story battles and the Merchant give more.", style = TextStyle(fontFamily = P.Sans, fontSize = 15.sp, lineHeight = 22.sp, color = P.PageFaint), modifier = Modifier.padding(top = 8.dp))
         else PackGrid(groups.entries.take(6).toList()) { (code, list) ->
             Box(Modifier.padActs(PadActs(a = "Open")).clickable { act.openPack(list.first()["id"].str() ?: "") }) {
                 Booster(code, names[code])
@@ -1332,7 +1347,7 @@ private fun DenCase(d: PlayHomeData, act: PlayHomeActions, level: PlayMath.Level
 
 /** The Story banner's case: the next battle (villain, what they play, what it teaches, the prize booster). Act cleared: the act's line. */
 @Composable
-private fun ActCase(d: PlayHomeData, act: PlayHomeActions, data: JsonObject?, wallet: @Composable () -> Unit) {
+private fun ActCase(d: PlayHomeData, act: PlayHomeActions, data: JsonObject?, wallet: (@Composable () -> Unit)?) {
     val a = d.rules.acts.firstOrNull { it.act == d.story.act } ?: d.rules.acts.first()
     val battles = data?.getAsJsonArray("battles")?.mapNotNull { it as? JsonObject }?.filter { it["secret"]?.takeIf { e -> e.isJsonPrimitive }?.asBoolean != true }?.sortedBy { it["slot"].int() ?: 99 }.orEmpty()
     val next = if (d.story.done) null else battles.getOrNull(d.story.won)
@@ -1351,7 +1366,7 @@ private fun ActCase(d: PlayHomeData, act: PlayHomeActions, data: JsonObject?, wa
 
 /** One battle in a case: the villain's portrait with the prize booster in its corner, the blurb, what they play, what it teaches. */
 @Composable
-private fun BattleCase(a: PlayRules.Act, next: JsonObject, data: JsonObject?, eyebrow: String, buttons: List<CaseButton>, wallet: @Composable () -> Unit) {
+private fun BattleCase(a: PlayRules.Act, next: JsonObject, data: JsonObject?, eyebrow: String, buttons: List<CaseButton>, wallet: (@Composable () -> Unit)?) {
     val villain = next.getAsJsonObject("villain")
     val who = villain?.get("who").str()
     val face = who?.let { data?.getAsJsonObject("cast")?.getAsJsonObject(it) }
@@ -1682,12 +1697,18 @@ private fun SignInCard(onSignIn: () -> Unit) {
 
 /** The upright home's modes and what its gold Play does. Its own object so plain JVM tests can load it without Compose. */
 internal object StageModes {
-    /** Key, name. The keys are [PlayHomeActions.mode]'s; "story" opens Story. */
-    val ALL = listOf("quick" to "Quick Play", "practice" to "Practice", "social" to "Friends", "story" to "Story", "adventures" to "Adventures")
+    /** The Magic modes. The keys are [PlayHomeActions.mode]'s; "story" opens Story. */
+    val MAGIC = listOf("quick" to "Quick Play", "practice" to "Practice", "social" to "Friends", "story" to "Story")
+    /** Every mode on Play (Randall 7 Dec, "Build as drawn"): the Magic modes, then each game that is in this build as its own mode. */
+    val ALL: List<Pair<String, String>> get() = MAGIC + GAMES
+    /** The games ready in this build (a game not in the build shows no tile). */
+    val GAMES: List<Pair<String, String>> get() = Adventures.readyGames().map { it.id to it.name }
 
     fun name(mode: String) = ALL.firstOrNull { it.first == mode }?.second ?: "Quick Play"
+    /** The game behind [mode], or null for a Magic mode. */
+    fun game(mode: String): AdventureGame? = Adventures.get(mode)?.takeIf { it.ready }
 
-    /** Quick Play plays the shown deck (or opens the lobby with none); the others open their screens. */
+    /** Quick Play plays the shown deck (or opens the lobby with none); the others open their screens (a game launches). */
     fun play(mode: String, deck: HomeDeck?, act: PlayHomeActions) = when (mode) {
         "quick" -> if (deck != null) act.play(deck.id) else act.mode("quick")
         "story" -> act.story()
@@ -1695,18 +1716,20 @@ internal object StageModes {
     }
 
     /** LB/RB: the next or previous mode, stopping at the ends. */
-    fun step(mode: String, k: Int): String { val i = ALL.indexOfFirst { it.first == mode }; return ALL[(i + k).coerceIn(0, ALL.lastIndex)].first }
+    fun step(mode: String, k: Int): String { val all = ALL; val i = all.indexOfFirst { it.first == mode }.coerceAtLeast(0); return all[(i + k).coerceIn(0, all.lastIndex)].first }
 
-    /** The one short live line under the mode's name on its card (Hand brief 4); the words are the mode cards' own. */
+    /** The one short live line under the mode's name on its card (Hand brief 4); a game's is its tagline. */
     fun line(mode: String, won: Int, battles: Int, done: Boolean): String = when (mode) {
         "quick" -> "Matched CPU"
         "practice" -> "Any two decks"
         "social" -> "Against a friend"
         "story" -> if (done) "All $battles battles won" else "Battle ${minOf(won + 1, battles)} of $battles"
-        else -> Adventures.line()
+        else -> game(mode)?.style ?: ""
     }
 
     fun index(mode: String) = ALL.indexOfFirst { it.first == mode }.coerceAtLeast(0)
+    /** A mode that is no longer on Play (an older saved choice, or a game not in this build) becomes Quick Play. */
+    fun known(mode: String) = if (ALL.any { it.first == mode }) mode else "quick"
 }
 
 /** The quest card's turn (Hand brief 5): the daily quests not yet claimed, then the weekly ones. PlayMath.quests, no new data. */
@@ -1733,19 +1756,24 @@ private fun Stage(d: PlayHomeData, act: PlayHomeActions, purse: PlayMath.Purse, 
         val dual = DualScreen.active
         PageBleed(art(mode))
         Column(Modifier.fillMaxSize().padding(top = top + 6.dp, bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            // The purse on every screen (Randall 7 Dec); on two screens it is on the bottom one, once.
             if (!dual) Box(Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(horizontal = 16.dp)) {
                 PurseRow(purse, onCoins = { act.view("shop") }, onSeals = { act.view("forge") }, onPacks = { act.view("packs") }, level = level)
             }
-            HandHeader(d, story, mode, wide, act, Modifier.widthIn(max = if (wide) 1000.dp else 560.dp).fillMaxWidth()
-                .padding(start = if (wide) 40.dp else 20.dp, end = if (wide) 40.dp else 16.dp, top = if (dual) 6.dp else 16.dp))
-            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(vertical = 10.dp)) {
-                if (wide) HandRow(d, story, mode, onMode, art, play, maxWidth, maxHeight, dual)
-                else HandPager(d, story, mode, onMode, art, play, maxWidth, maxHeight)
+            HandHeader(d, story, mode, wide, dual, act, Modifier.widthIn(max = if (wide) 1000.dp else 560.dp).fillMaxWidth()
+                .padding(start = if (wide) 40.dp else 16.dp, end = if (wide) 40.dp else 16.dp, top = if (dual) 6.dp else if (wide) 16.dp else 12.dp))
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(vertical = if (wide) 10.dp else 8.dp)) {
+                // A tall screen (phone, Fold open) takes the grid; a wide one (tablet, Thor top) the row.
+                if (wide && (dual || maxHeight < maxWidth * .75f)) HandRow(d, story, mode, onMode, art, play, maxWidth, maxHeight, dual)
+                else ModeGrid(d, story, mode, onMode, art, play, maxHeight, if (wide) 720.dp else 560.dp, if (wide) 220.dp else 170.dp)
             }
-            if (!dual) QuestCard(d, act, Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(horizontal = 16.dp))
+            if (!dual && wide) QuestCard(d, act, Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(horizontal = 16.dp))
         }
     }
 }
+
+/** The Magic modes that start from one of your decks: their header offers Pick a deck. */
+internal val DECK_MODES = setOf("quick", "practice")
 
 private val bleedDim = ColorFilter.colorMatrix(ColorMatrix(floatArrayOf(.8f, 0f, 0f, 0f, 0f, 0f, .8f, 0f, 0f, 0f, 0f, 0f, .8f, 0f, 0f, 0f, 0f, 0f, 1f, 0f)))
 
@@ -1774,89 +1802,115 @@ private fun PageBleed(url: String?) {
  * the name. Play is unchanged; controller Y and the Thor den's Change deck stay.
  */
 @Composable
-private fun HandHeader(d: PlayHomeData, story: PlayRules.Act?, mode: String, wide: Boolean, act: PlayHomeActions, modifier: Modifier) {
+private fun HandHeader(d: PlayHomeData, story: PlayRules.Act?, mode: String, wide: Boolean, dual: Boolean, act: PlayHomeActions, modifier: Modifier) {
     val deck = if (mode == "quick") d.deck else d.lastDeck
-    val eyebrow: String; val title: String; val change: Boolean
-    when (mode) {
-        "story" -> { eyebrow = story?.let { a -> "STORY · ACT ${a.act} · " + if (d.story.done) "ALL ${a.battles} WON" else "${d.story.won} OF ${a.battles} WON" } ?: "STORY"
-            title = story?.name ?: "Story"; change = false }
-        "planeswalk" -> { eyebrow = "PLANESWALK"; title = "Innistrad"; change = false }
-        else -> { eyebrow = deck?.let { listOf("YOUR DECK", it.format.uppercase(), if (it.count > 0) "${it.count}" else "").filter { s -> s.isNotBlank() }.joinToString(" · ") } ?: "YOUR DECK"
-            title = deck?.name ?: "Pick a deck"; change = true }
+    val phone = !wide && !dual
+    val game = StageModes.game(mode)
+    // The header is context, never the card's name (Randall 7 Dec boards): the deck, the Story act, or the game's tagline.
+    val (eyebrow, title) = when {
+        game != null -> "ADVENTURE · ${game.style.uppercase()}" to game.name
+        mode == "story" && phone -> (story?.let { "STORY · ACT ${it.act}" } ?: "STORY") to StageModes.line("story", d.story.won, story?.battles ?: 0, d.story.done)
+        mode == "story" -> (story?.let { a -> listOf("STORY", "ACT ${a.act}", a.years.uppercase()).filter { it.isNotBlank() }.joinToString(" · ") } ?: "STORY") to (story?.name ?: "Story")
+        mode == "social" -> "FRIENDS" to if (phone) "Against a friend" else "Your deck against theirs"
+        mode == "practice" && !phone -> "PRACTICE" to "You pick both decks"
+        else -> (deck?.let { listOf("YOUR DECK", it.format.uppercase(), if (it.count > 0) "${it.count}" else "").filter { s -> s.isNotBlank() }.joinToString(" · ") } ?: "YOUR DECK") to (deck?.name ?: "No deck yet")
     }
-    // No clip: a rounded clip cut the first letter of the eyebrow (picture review of b8b66c66).
-    val tap = if (!change) Modifier else Modifier.clickable(MutableInteractionSource(), dev.cardstashy.nativeplay.ui.PadFocus.Ring) { act.mode(mode) }
-        .semantics { contentDescription = if (deck != null) "Change deck, ${deck.name}" else "Pick a deck" }
-    Row(modifier.then(tap).heightIn(min = if (change) 48.dp else 0.dp).padding(end = if (change) 4.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
+    // Pick a deck: the Magic deck modes, on one screen (on two, Y on the bottom case does it; the top has no prompts).
+    val pick = mode in DECK_MODES && !dual
+    Row(modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(eyebrow, style = TextStyle(fontFamily = P.Sans, fontWeight = FontWeight.Bold, fontSize = if (wide) 12.sp else 11.sp, letterSpacing = if (wide) .18.em else .12.em, color = Color(0xFFF2CF7E)), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            // Phones: a long deck name steps down a size before it is cut ("Mono-White Auras" whole at 374 dp).
+            // Phones: a long title steps down a size before it is cut ("Mono-White Auras" whole at 374 dp).
             val big = LocalDensity.current.fontScale > 1.1f
-            val ts = if (wide) 30 else when { title.length <= 13 -> 25; title.length <= 17 -> 21; else -> 19 } - (if (big) 3 else 0)
-            // The chevron rides the name's last line, 8 dp after its last word (review of b47850f7: a "›" glyph read as a quote mark).
-            val dens = LocalDensity.current
-            val chev = androidx.compose.foundation.text.InlineTextContent(androidx.compose.ui.text.Placeholder(with(dens) { 24.dp.toSp() }, with(dens) { 16.dp.toSp() },
-                androidx.compose.ui.text.PlaceholderVerticalAlign.TextCenter)) { Chevron(Modifier.padding(start = 8.dp).size(16.dp)) }
-            val text = androidx.compose.ui.text.buildAnnotatedString { append(title); if (change) appendInlineContent("chev", "›") }
-            Text(text, style = TextStyle(fontFamily = Type.Cinzel, fontWeight = FontWeight.Bold, fontSize = ts.sp, lineHeight = (ts + 5).sp, color = P.Ink, shadow = P.shadow),
-                maxLines = if (big && !wide) 2 else 1, overflow = TextOverflow.Ellipsis, inlineContent = mapOf("chev" to chev))
+            val ts = (if (dual) 32 else if (wide) 30 else when { title.length <= 13 -> 24; title.length <= 17 -> 21; else -> 19 }) - (if (big) 3 else 0)
+            Text(title, style = TextStyle(fontFamily = Type.Cinzel, fontWeight = FontWeight.Bold, fontSize = ts.sp, lineHeight = (ts + 5).sp, color = P.Ink, shadow = P.shadow),
+                maxLines = if (big && !wide) 2 else 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (pick) {
+            val sh = RoundedCornerShape(20.dp)
+            Text("Pick a deck", style = TextStyle(fontFamily = P.Sans, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = P.Ink), maxLines = 1,
+                modifier = Modifier.heightIn(min = 40.dp).clip(sh).background(Color(0x14FFFFFF)).border(1.dp, Color(0x29FFFFFF), sh)
+                    .clickable(MutableInteractionSource(), dev.cardstashy.nativeplay.ui.PadFocus.Ring) { act.mode(mode) }.padding(horizontal = 14.dp, vertical = 11.dp))
         }
     }
 }
 
-/** A small gold chevron (a 16 dp right-pointing stroke), so the deck name reads as something to tap. */
+/**
+ * Phone held upright (Randall 7 Dec, "Build as drawn"): the modes as a two-column grid of art tiles under "Magic" and "Adventures".
+ * A tap chooses a tile; the gold ring and the round Play move to it, and the page's art changes. The Play disc starts it.
+ */
 @Composable
-private fun Chevron(modifier: Modifier) = androidx.compose.foundation.Canvas(modifier.clearAndSetSemantics { }) {
-    val k = size.minDimension
-    val p = androidx.compose.ui.graphics.Path().apply { moveTo(k * .36f, k * .18f); lineTo(k * .68f, k * .5f); lineTo(k * .36f, k * .82f) }
-    drawPath(p, Color(0xFFF2CF7E), style = androidx.compose.ui.graphics.drawscope.Stroke(k * .15f, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
-}
-
-/** Phone and Fold shut: one large card in the middle, its neighbours peeking, five marks under it; swipe or LB/RB to move (Hand brief 3). */
-@Composable
-private fun HandPager(d: PlayHomeData, story: PlayRules.Act?, mode: String, onMode: (String) -> Unit, art: (String) -> String?, play: (String) -> Unit, w: Dp, h: Dp) {
-    val cardH = (h - 18.dp).coerceIn(180.dp, 380.dp); val cardW = cardH * (258f / 380f)
-    val pager = androidx.compose.foundation.pager.rememberPagerState(StageModes.index(mode)) { StageModes.ALL.size }
-    LaunchedEffect(pager) { androidx.compose.runtime.snapshotFlow { pager.settledPage }.collect { onMode(StageModes.ALL[it].first) } }
-    LaunchedEffect(mode) { val i = StageModes.index(mode); if (i != pager.currentPage && !pager.isScrollInProgress) { if (Motion.still) pager.scrollToPage(i) else pager.animateScrollToPage(i) } }
-    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)) {
-        androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.fillMaxWidth().height(cardH).testTag("hand"),
-            contentPadding = PaddingValues(horizontal = ((w - cardW) / 2).coerceAtLeast(0.dp)), pageSize = androidx.compose.foundation.pager.PageSize.Fixed(cardW), pageSpacing = 6.dp,
-            // One swipe moves one mode, however hard the fling (it overshot to Friends/Story before).
-            flingBehavior = androidx.compose.foundation.pager.PagerDefaults.flingBehavior(pager, pagerSnapDistance = androidx.compose.foundation.pager.PagerSnapDistance.atMost(1)),
-            verticalAlignment = Alignment.CenterVertically) { page ->
-            val (key, name) = StageModes.ALL[page]
-            val off = { kotlin.math.abs((pager.currentPage - page) + pager.currentPageOffsetFraction).coerceAtMost(1f) }
-            HandCard(key, name, art(key), StageModes.line(key, d.story.won, story?.battles ?: 0, d.story.done), key == mode, big = true,
-                Modifier.fillMaxSize().graphicsLayer { val o = off(); val k = 1f - .16f * o; scaleX = k; scaleY = k; alpha = 1f - .25f * o }, onChoose = { onMode(key) }) { play(key) }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            StageModes.ALL.forEachIndexed { i, _ -> val on = i == pager.currentPage
-                Box(Modifier.size(width = if (on) 18.dp else 5.dp, height = 5.dp).clip(CircleShape).background(if (on) Color(0xFFF2CF7E) else Color(0x66FFFFFF))) }
+private fun ModeGrid(d: PlayHomeData, story: PlayRules.Act?, mode: String, onMode: (String) -> Unit, art: (String) -> String?, play: (String) -> Unit, h: Dp, maxW: Dp = 560.dp, tileMax: Dp = 170.dp) {
+    val groups = listOf("Magic" to StageModes.MAGIC, "Adventures" to StageModes.GAMES).filter { it.second.isNotEmpty() }
+    val rows = groups.sumOf { (it.second.size + 1) / 2 }
+    val labels = 24.dp * groups.size
+    val tileH = ((h - labels - 10.dp * (rows - 1) - 6.dp) / rows.coerceAtLeast(1)).coerceIn(92.dp, tileMax)
+    Column(Modifier.fillMaxSize().wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = maxW).fillMaxWidth().padding(horizontal = 16.dp).testTag("hand").let { if (tileH <= 92.dp) it.verticalScroll(androidx.compose.foundation.rememberScrollState()) else it },
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        groups.forEachIndexed { gi, (label, list) ->
+            Text(label.uppercase(), style = TextStyle(fontFamily = P.Sans, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = .14.em, color = Color(0xFFB8AD97)),
+                modifier = Modifier.padding(top = if (gi > 0) 6.dp else 0.dp))
+            list.chunked(2).forEach { pair ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    pair.forEach { (key, name) ->
+                        ModeTile(key, name, art(key), StageModes.line(key, d.story.won, story?.battles ?: 0, d.story.done), key == mode,
+                            Modifier.weight(1f).height(tileH), onChoose = { onMode(key) }) { play(key) }
+                    }
+                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
         }
     }
 }
 
-/** Fold open, tablet, Thor top: all five in one row, the chosen one larger and ringed gold (Hand brief 3). */
+/** One mode as a grid tile: its art, name and line; chosen, a gold ring and the round Play. */
 @Composable
-private fun HandRow(d: PlayHomeData, story: PlayRules.Act?, mode: String, onMode: (String) -> Unit, art: (String) -> String?, play: (String) -> Unit, w: Dp, h: Dp, pads: Boolean) {
-    // The others stand at 85 % of the chosen card; when the width runs out first the cards grow taller (down to a 0.55 ratio)
-    // so the row fills the height under the header instead of leaving a band (review of 2bf25b7a).
-    val gap = 14.dp; val small = .85f
-    val side = if (pads) (40.dp + gap) * 2 else 0.dp
-    val room = w - 48.dp - side - gap * 4
-    val cw = minOf(minOf(h, 460.dp) * .66f, room / (1f + 4 * small))
-    // The chosen card takes at least the width its name needs ("Quick Pl…" on Randall's Fold open, 750 dp wide, 18 Nov); the
-    // others share what is left. Cards grow taller (down to a 0.42 ratio) into any band left under the header.
-    val wOn = maxOf(cw, minOf(176.dp, room * .4f)); val wOff = minOf(cw * small, (room - wOn) / 4)
-    val ch = minOf(h, 460.dp, wOn / .42f)
-    Row(Modifier.fillMaxSize().padding(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally), verticalAlignment = Alignment.Bottom) {
-        if (pads) PadKey("LB", Modifier.align(Alignment.CenterVertically))
-        StageModes.ALL.forEach { (key, name) -> val on = key == mode
-            HandCard(key, name, art(key), StageModes.line(key, d.story.won, story?.battles ?: 0, d.story.done), on, big = on,
-                Modifier.width(if (on) wOn else wOff).height(if (on) ch else ch * small), row = true, onChoose = { onMode(key) }) { play(key) }
+private fun ModeTile(key: String, name: String, art: String?, line: String, on: Boolean, modifier: Modifier, onChoose: () -> Unit, onPlay: () -> Unit) {
+    val sh = RoundedCornerShape(14.dp)
+    Box(modifier.then(if (on) Modifier.testShadow(14.dp, sh, spotColor = Color(0x52E8B95B)) else Modifier).clip(sh)
+        .background(Brush.linearGradient(0f to modeTint(key), .7f to Color(0xFF161921), 1f to Color(0xFF101218), start = androidx.compose.ui.geometry.Offset.Zero, end = androidx.compose.ui.geometry.Offset(0f, Float.POSITIVE_INFINITY)))
+        .border(if (on) 2.dp else 1.dp, if (on) P.Gold else Color(0x38E8B95B), sh)
+        .selectableTile(on, onChoose).semantics { contentDescription = name }) {
+        Art(art, Modifier.matchParentSize(), modeFocus(key), placeholder = false)
+        Box(Modifier.matchParentSize().background(Brush.verticalGradient(.35f to Color(0x00000000), 1f to Color(0xEB08080C))))
+        Column(Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 12.dp, end = if (on) 56.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            FitName(name, TextStyle(fontFamily = Type.Cinzel, fontWeight = FontWeight.Bold, fontSize = 16.sp, lineHeight = 18.sp, color = Color(0xFFFBF3DF), shadow = P.shadow))
+            if (line.isNotBlank()) Text(line, style = TextStyle(fontFamily = P.Sans, fontSize = 12.sp, color = Color(0xFFD9CFBB)), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (pads) PadKey("RB", Modifier.align(Alignment.CenterVertically))
+        if (on) PlayDisc(name, 40.dp, Modifier.align(Alignment.BottomEnd).padding(10.dp), onPlay)
+    }
+}
+
+/**
+ * Fold open, tablet, Thor top: every mode in one row, the Magic modes then the games with a thin gold divider between, each group
+ * under its label; the chosen card larger and ringed gold. On two screens the top has no prompts and no Play (Randall 7 Dec).
+ */
+@Composable
+private fun HandRow(d: PlayHomeData, story: PlayRules.Act?, mode: String, onMode: (String) -> Unit, art: (String) -> String?, play: (String) -> Unit, w: Dp, h: Dp, dual: Boolean) {
+    val groups = listOf("Magic" to StageModes.MAGIC, "Adventures" to StageModes.GAMES).filter { it.second.isNotEmpty() }
+    val n = groups.sumOf { it.second.size }
+    val gap = 10.dp; val lift = 1.08f; val divider = if (groups.size > 1) 22.dp * 2 + 1.dp else 0.dp
+    val room = w - 48.dp - divider - gap * (n - groups.size)
+    val hh = h - 24.dp - 12.dp
+    // Every card the same size; the chosen one a little larger and raised (the board), so the row stays even.
+    val cw = minOf(room / (n - 1 + lift), hh / lift * .62f, 220.dp)
+    val ch = minOf(hh / lift, cw / .42f, 460.dp)
+    val wOn = cw * lift; val wOff = cw
+    Row(Modifier.fillMaxSize().padding(horizontal = 24.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.Bottom) {
+        groups.forEachIndexed { gi, (label, list) ->
+            if (gi > 0) Box(Modifier.padding(horizontal = 22.dp).width(1.dp).height(ch * .8f).align(Alignment.CenterVertically)
+                .background(Brush.verticalGradient(listOf(Color(0x00E8B95B), Color(0x73E8B95B), Color(0x00E8B95B)))))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(label.uppercase(), style = TextStyle(fontFamily = P.Sans, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = .14.em, color = Color(0xFFB8AD97)))
+                Row(horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.Bottom) {
+                    list.forEach { (key, name) -> val on = key == mode
+                        HandCard(key, name, art(key), StageModes.line(key, d.story.won, story?.battles ?: 0, d.story.done), on, big = on,
+                            Modifier.width(if (on) wOn else wOff).height(if (on) ch * lift else ch).let { if (on) it.offset(y = (-10).dp) else it },
+                            row = true, disc = !dual, onChoose = { onMode(key) }) { play(key) }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -1866,25 +1920,25 @@ private fun PadKey(k: String, modifier: Modifier) = Text(k, style = TextStyle(fo
 
 /** One mode as a tall art card. The chosen one is ringed gold and carries the live line and the round gold Play (Hand brief 4). */
 @Composable
-private fun HandCard(key: String, name: String, art: String?, line: String, on: Boolean, big: Boolean, modifier: Modifier, row: Boolean = false, onChoose: () -> Unit, onPlay: () -> Unit) {
+private fun HandCard(key: String, name: String, art: String?, line: String, on: Boolean, big: Boolean, modifier: Modifier, row: Boolean = false, disc: Boolean = true, onChoose: () -> Unit, onPlay: () -> Unit) {
     val sh = RoundedCornerShape(if (big) 24.dp else 18.dp)
     // No art yet (offline or loading): the mode's own tint, not a flat black card.
-    val tint = MODE_TINT[key] ?: Color(0xFF2A2F3A)
+    val tint = modeTint(key)
     Box(modifier.then(if (on) Modifier.testShadow(24.dp, sh, spotColor = Color(0x52E8B95B)) else Modifier).clip(sh)
         .background(Brush.linearGradient(0f to tint, .65f to Color(0xFF161921), 1f to Color(0xFF101218), start = androidx.compose.ui.geometry.Offset.Zero, end = androidx.compose.ui.geometry.Offset(0f, Float.POSITIVE_INFINITY)))
         .border(if (on) 1.5.dp else 1.dp, if (on) Color(0xFFF2CF7E) else Color(0x33FFFFFF), sh)
         .selectableTile(on, onChoose).semantics { contentDescription = name }) {
-        Art(art, Modifier.matchParentSize().let { if (key == "planeswalk") it.scale(1.16f) else it }, if (key == "story") BiasAlignment(0f, -.4f) else MODE_FOCUS[key] ?: Alignment.Center, placeholder = false)
+        Art(art, Modifier.matchParentSize(), modeFocus(key), placeholder = false)
         // The scrim reaches higher on cards in the row, where the name and line sit above Play (review: "Matched CPU" over busy art).
         Box(Modifier.matchParentSize().background(if (row) Brush.verticalGradient(.22f to Color(0x000D1016), .55f to Color(0xC00D1016), 1f to Color(0xF50D1016))
             else Brush.verticalGradient(.40f to Color(0x000D1016), .70f to Color(0xB00D1016), 1f to Color(0xF20D1016))))
         // The big card keeps its name beside the disc; a card in the row puts it above the disc, so "Quick Play" stays whole.
-        Column(Modifier.align(Alignment.BottomStart).padding(start = if (big) 16.dp else 12.dp, bottom = if (on && row) 78.dp else 18.dp, end = if (on && !row) 84.dp else 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Column(Modifier.align(Alignment.BottomStart).padding(start = if (big) 16.dp else 12.dp, bottom = if (on && row && disc) 78.dp else 18.dp, end = if (on && !row) 84.dp else 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             // The name is never cut (Fold open, 18 Nov): smaller on the chosen card in the row, and a second line before an ellipsis.
             FitName(name, TextStyle(fontFamily = Type.Cinzel, fontWeight = FontWeight.Bold, fontSize = if (big && row) 19.sp else if (big) 22.sp else 15.sp, lineHeight = if (big && row) 23.sp else if (big) 26.sp else 18.sp, color = P.Ink, shadow = P.shadow))
             if (on) Text(line, style = TextStyle(fontFamily = P.Sans, fontSize = 14.sp, color = Color(0xFFDDD8CC)), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (on) PlayDisc(name, if (big) 60.dp else 52.dp, Modifier.align(Alignment.BottomEnd).padding(14.dp), onPlay)
+        if (on && disc) PlayDisc(name, if (big) 60.dp else 52.dp, Modifier.align(Alignment.BottomEnd).padding(14.dp), onPlay)
     }
 }
 
@@ -2003,3 +2057,142 @@ private fun DenQuests(d: PlayHomeData, act: PlayHomeActions) {
 
 private fun Modifier.selectableTile(on: Boolean, onClick: () -> Unit) =
     this.semantics { selected = on }.clickable(MutableInteractionSource(), dev.cardstashy.nativeplay.ui.PadFocus.Ring, onClick = onClick)
+
+// ---------------------------------------------------------------- the Thor's bottom screen (Randall 7 Dec, ThorDual board)
+
+/** Quick Play's formats on the Thor's case (the board's three; all play in Quick Play, LIVE_FORMATS). */
+internal val QUICK_FORMATS = listOf("Standard", "Modern", "Commander")
+/** The CPU levels Practice offers (CpuLevel, play-setup.js match.difficulty). */
+internal val CPU_LEVELS = listOf("Easy", "Medium", "Hard")
+
+/** Find match on the Thor: the shown deck when it is in the chosen format, else the Quick Play lobby set to that format. */
+internal fun findMatch(fmt: String, deck: HomeDeck?, act: PlayHomeActions) = if (deck != null && deck.format.equals(fmt, true)) act.play(deck.id) else act.quickFormat(fmt)
+
+/**
+ * The pad on two screens: no prompts on the top; the keys printed on the bottom case. LB/RB step the modes, except in Quick Play where
+ * they step the format (LT/RT then step the modes); in Practice LT/RT step the CPU level.
+ */
+internal fun thorPads(mode: String, d: PlayHomeData, act: PlayHomeActions, fmt: String, onFmt: (String) -> Unit, step: (Int) -> Unit): PadActs {
+    fun cycle(list: List<String>, cur: String, k: Int) = list[(list.indexOf(cur).coerceAtLeast(0) + k).coerceIn(0, list.lastIndex)]
+    return when (mode) {
+        "quick" -> PadActs(x = PadAct("Find match") { findMatch(fmt, d.deck, act) }, y = PadAct("Pick a deck") { act.quickFormat(fmt) },
+            tabs = { k -> onFmt(cycle(QUICK_FORMATS, fmt, k)) }, tabsLabel = "Format", page = step, pageLabel = "Mode", root = true)
+        "practice" -> PadActs(x = PadAct("Start") { act.mode("practice") }, y = PadAct("Pick decks") { act.mode("practice") },
+            tabs = step, tabsLabel = "Mode", page = { k -> CpuLevel.set(cycle(CPU_LEVELS, CpuLevel.level.value, k)) }, pageLabel = "CPU level", root = true)
+        "social" -> PadActs(x = PadAct("Join with a code") { act.mode("social") }, tabs = step, tabsLabel = "Mode", root = true)
+        else -> PadActs(x = PadAct(if (mode == "story") "Begin" else "Play") { StageModes.play(mode, d.deck, act) }, tabs = step, tabsLabel = "Mode", root = true)
+    }
+}
+
+/** The bottom screen: the purse first, then the chosen mode's case, its strip (quests, or the games' achievements), then the tabs. */
+@Composable
+private fun ThorBottom(d: PlayHomeData, act: PlayHomeActions, mode: String, purse: PlayMath.Purse, level: PlayMath.Level, fmt: String, onFmt: (String) -> Unit, nav: @Composable () -> Unit) {
+    val ctx = LocalContext.current
+    val actData by produceState(StoryActs.cached(d.story.act), d.story.act) { value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { StoryActs.load(ctx, d.story.act) } }
+    val game = StageModes.game(mode)
+    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF15161C), Color(0xFF0B0C10)))).testTag("thorBottom")) {
+        Box(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 10.dp)) {
+            PurseRow(purse, onCoins = { act.view("shop") }, onSeals = { act.view("forge") }, onPacks = { act.view("packs") }, level = level)
+        }
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            when {
+                game != null -> GameCase(game, act)
+                mode == "story" -> ActCase(d, act, actData, null)
+                mode == "practice" -> PracticeCase(d, act)
+                mode == "social" -> FriendsCase(act)
+                else -> QuickSetupCase(d, act, fmt, onFmt)
+            }
+        }
+        if (game == null) Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            QuestCard(d, act, Modifier.weight(1f), only = false)
+            QuestCard(d, act, Modifier.weight(1f), only = true)
+        } else GameStrip()
+        nav()
+    }
+}
+
+@Composable
+private fun Chips(left: String, right: String, items: List<String>, on: String, pick: (String) -> Unit) =
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        PadKey(left, Modifier)
+        items.forEach { f -> val sel = f == on; val sh = RoundedCornerShape(16.dp)
+            Text(f, style = TextStyle(fontFamily = P.Sans, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = if (sel) Color(0xFF1A1206) else P.Ink), maxLines = 1,
+                modifier = Modifier.clip(sh).background(if (sel) Brush.verticalGradient(listOf(Color(0xFFF0CF8A), Color(0xFFC9963F))) else Brush.verticalGradient(listOf(Color(0x14FFFFFF), Color(0x14FFFFFF))))
+                    .border(1.dp, if (sel) Color(0xCCF3D494) else Color(0x29FFFFFF), sh).selectableTile(sel) { pick(f) }.padding(horizontal = 12.dp, vertical = 7.dp))
+        }
+        PadKey(right, Modifier)
+    }
+
+/** A deck or role slot in a case: a dashed gold box with a small label, a title and a line. */
+@Composable
+private fun Slot(label: String, title: String, line: String, modifier: Modifier, onClick: () -> Unit) {
+    val sh = RoundedCornerShape(12.dp)
+    Column(modifier.clip(sh).drawBehind {
+        drawRoundRect(Color(0x73E8B95B), cornerRadius = androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))))
+    }.clickable(MutableInteractionSource(), dev.cardstashy.nativeplay.ui.PadFocus.Ring, onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+        CaseLabel(label)
+        Text(title, style = TextStyle(fontFamily = P.Sans, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = P.Ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(line, style = TextStyle(fontFamily = P.Sans, fontSize = 12.sp, color = CaseMuted), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun QuickSetupCase(d: PlayHomeData, act: PlayHomeActions, fmt: String, onFmt: (String) -> Unit) {
+    val deck = d.deck?.takeIf { it.format.equals(fmt, true) }
+    ShowcaseCase("Quick Play · matched CPU", "Find a match", buttons = listOf(
+        CaseButton("X", "Find match", gold = true) { findMatch(fmt, d.deck, act) }, CaseButton("Y", "Pick a deck") { act.quickFormat(fmt) })) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) { CaseLabel("Format"); Chips("LB", "RB", QUICK_FORMATS, fmt, onFmt) }
+        Slot("Your deck", deck?.name ?: "No deck yet", if (deck != null) "${deck.format} · ${deck.count} cards" else "Pick one, or play a free precon", Modifier.fillMaxWidth()) { act.quickFormat(fmt) }
+    }
+}
+
+@Composable
+private fun PracticeCase(d: PlayHomeData, act: PlayHomeActions) {
+    val level by CpuLevel.level
+    ShowcaseCase("Practice", "Set up the duel", buttons = listOf(CaseButton("A", "Start", gold = true) { act.mode("practice") }, CaseButton("Y", "Pick decks") { act.mode("practice") })) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) { CaseLabel("CPU level"); Chips("LT", "RT", CPU_LEVELS, level) { CpuLevel.set(it) } }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Slot("You", d.lastDeck?.name ?: "Pick a deck", "Yours or a precon", Modifier.weight(1f)) { act.mode("practice") }
+            Slot("CPU", "Pick a deck", "Any deck you can see", Modifier.weight(1f)) { act.mode("practice") }
+        }
+    }
+}
+
+@Composable
+private fun FriendsCase(act: PlayHomeActions) =
+    ShowcaseCase("Friends", "Make or join a room", buttons = listOf(CaseButton("A", "Make a room", gold = true) { act.mode("social") }, CaseButton("X", "Join with a code") { act.mode("social") })) {
+        Text("Make a room and send your friend the code, or type the code they sent you.", style = TextStyle(fontFamily = P.Sans, fontSize = 14.sp, lineHeight = 21.sp, color = Color(0xFFE6DCC8)))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Slot("Host", "Make a room", "You get a code to share", Modifier.weight(1f)) { act.mode("social") }
+            Slot("Guest", "Join a room", "Type your friend's code", Modifier.weight(1f)) { act.mode("social") }
+        }
+    }
+
+@Composable
+private fun GameCase(g: AdventureGame, act: PlayHomeActions) =
+    ShowcaseCase(g.caseEyebrow, g.caseTitle, buttons = listOf(CaseButton("A", "Play", gold = true) { act.mode(g.id) })) {
+        Text(g.blurb, style = TextStyle(fontFamily = P.Sans, fontSize = 14.sp, lineHeight = 21.sp, color = Color(0xFFEDE7DA)))
+        g.facts.forEach { (k, v) -> CaseFact(k, v) }
+    }
+
+/** Under a game's case: each game's achievements, only those that report them, and what they count toward. Nothing invented. */
+@Composable
+private fun GameStrip() {
+    val shown = Adventures.readyGames().mapNotNull { g -> runCatching { g.progress() }.getOrNull()?.let { g to it } }
+    if (shown.isEmpty()) return
+    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp).padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            shown.forEach { (g, p) -> val sh = RoundedCornerShape(12.dp)
+                Column(Modifier.weight(1f).clip(sh).background(Color(0x47000000)).border(1.dp, Color(0x14FFFFFF), sh).padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(g.name.uppercase(), style = TextStyle(fontFamily = P.Sans, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = .1.em, color = P.Gold), maxLines = 1)
+                        Text("${p.earned}", style = TextStyle(fontFamily = P.Sans, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = P.Ink))
+                    }
+                    Text("Achievements earned", style = TextStyle(fontFamily = P.Sans, fontSize = 12.sp, color = CaseMuted))
+                }
+            }
+        }
+        Text("Every Adventure achievement counts toward free packs.", style = TextStyle(fontFamily = P.Sans, fontSize = 12.sp, color = CaseMuted))
+    }
+}

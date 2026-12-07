@@ -19,30 +19,27 @@ class AdventuresTest {
 
     @After fun clean() { Adventures.all().map { it.id }.forEach { Adventures.unregister(it) }; Adventures.defaults().forEach { Adventures.register(it) }; Adventures.packEvery = 5; Adventures.packCount = PackCount.SHARED }
 
-    @Test fun shipsPlaneswalkReadyAndTheOthersAsSoon() {
-        assertEquals(listOf("planeswalk", "lost-memories", "duel-summoner"), Adventures.all().map { it.id })
-        assertEquals(listOf("planeswalk"), Adventures.readyGames().map { it.id })
-        assertEquals("planeswalk", Adventures.first()?.id)
+    /** Randall 7 Dec: Planeswalk is off; the two games are the registry, ready only in a build that carries them. */
+    @Test fun shipsTheTwoGamesAndNoPlaneswalk() {
+        assertEquals(listOf("lost-memories", "duel-summoner"), Adventures.all().map { it.id })
+        assertNull(Adventures.get("planeswalk")); assertEquals(emptyList<String>(), Adventures.readyGames().map { it.id })
     }
 
-    @Test fun planeswalkOpensItsPageAndAUnreadyGameOpensNothing() {
+    @Test fun anUnreadyGameOpensNothing() {
         val opened = mutableListOf<String>(); val host = AdventureHost(web = { opened += it })
-        Adventures.get("planeswalk")!!.launch(host); Adventures.get("lost-memories")!!.launch(host)
-        assertEquals(listOf("https://cardstashy.com/planeswalk.html"), opened)
+        Adventures.get("lost-memories")!!.launch(host); assertEquals(emptyList<String>(), opened)
     }
-
-    @Test fun planeswalkHasNoMadeUpState() { val g = Adventures.get("planeswalk")!!; assertNull(g.state()); assertNull(g.progress()); assertNull(Adventures.shared()) }
 
     @Test fun aNewGamePlugsInAndTheOthersStayPut() {
         val g = Fake("fourth", true, AdventureProgress(3, 10), "Best 1:00"); Adventures.register(g)
-        assertEquals(listOf("planeswalk", "lost-memories", "duel-summoner", "fourth"), Adventures.all().map { it.id })
+        assertEquals(listOf("lost-memories", "duel-summoner", "fourth"), Adventures.all().map { it.id })
         assertTrue(Adventures.readyGames().any { it.id == "fourth" })
         g.launch(AdventureHost(web = {})); assertEquals(listOf("fourth"), g.launched)
     }
 
     @Test fun registeringTheSameIdReplacesAndSoonCanBecomeReady() {
-        Adventures.register(Fake("lost-memories", true)); assertEquals(3, Adventures.all().size)
-        assertTrue(Adventures.get("lost-memories")!!.ready); assertEquals(listOf("planeswalk", "lost-memories"), Adventures.readyGames().map { it.id })
+        Adventures.register(Fake("lost-memories", true)); assertEquals(2, Adventures.all().size)
+        assertTrue(Adventures.get("lost-memories")!!.ready); assertEquals(listOf("lost-memories"), Adventures.readyGames().map { it.id })
     }
 
     @Test fun sharedTotalAddsReadyGamesOnly() {
@@ -59,8 +56,8 @@ class AdventuresTest {
     }
 
     @Test fun homeCardWordsFollowTheRegistry() {
-        assertEquals("Planeswalk, with more games on the way.", Adventures.copy()); assertEquals("Planeswalk", Adventures.line())
-        Adventures.register(Fake("a", true)); assertEquals("2 games", Adventures.line())
+        assertEquals("Games are on their way.", Adventures.copy()); assertEquals("Coming soon", Adventures.line())
+        Adventures.register(Fake("a", true)); Adventures.register(Fake("b", true)); assertEquals("2 games", Adventures.line())
         assertFalse(Adventures.copy().isEmpty())
     }
 

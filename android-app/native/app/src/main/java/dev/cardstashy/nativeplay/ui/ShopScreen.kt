@@ -574,7 +574,7 @@ private fun PacksPage(s: JsonObject, busy: Boolean, onBack: () -> Unit, onOpen: 
         if (groups.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
             Column(Modifier.fillMaxWidth().padding(vertical = 36.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Every pack is open", style = h2)
-                Text("Packs come from Story battles, Planeswalk bosses, weekly quests and the Shop.", style = small.copy(fontSize = 15.sp, lineHeight = 21.sp))
+                Text("Packs come from Story battles, weekly quests and the Shop.", style = small.copy(fontSize = 15.sp, lineHeight = 21.sp))
                 GoldCta("Back to the Shop", onClick = onBack)
             }
         }

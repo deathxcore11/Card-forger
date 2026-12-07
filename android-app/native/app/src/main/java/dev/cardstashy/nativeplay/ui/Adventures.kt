@@ -1,8 +1,8 @@
 package dev.cardstashy.nativeplay.ui
 
 /**
- * Adventures: the Play screen's one card for the games that live beside matches (Planeswalk now; Lost Memories and Duel Summoner when
- * they are ready). This file is the host side: a registry that games plug into. No Compose here, so plain JVM tests load it.
+ * Adventures: the games that live beside matches (Lost Memories and Duel Summoner). Each ready one is its own Play mode (Randall 7 Dec;
+ * Planeswalk is off). This file is the host side: a registry that games plug into. No Compose here, so plain JVM tests load it.
  *
  * To add a game: implement [AdventureGame] and call [Adventures.register] once (see [Adventures.defaults]). The hub draws it, selects
  * it, launches it and counts its achievements; no other file changes. A game with [AdventureGame.ready] false shows as "Coming soon"
@@ -33,6 +33,11 @@ interface AdventureGame {
     val artFocus: Float get() = 0f
     /** False: shown as "Coming soon", never selectable, never launched. */
     val ready: Boolean
+    /** The Thor's case for this game (Randall 7 Dec board): its eyebrow and title, never the game's own name. */
+    val caseEyebrow: String get() = "Before you play"
+    val caseTitle: String get() = style
+    /** Plain facts for the case, label to words. */
+    val facts: List<Pair<String, String>> get() = emptyList()
     /** One short live line ("Act 2, floor 6", "Best 6:42"), or null when the game has none to give yet. */
     fun state(): String? = null
     /** This game's achievements, or null when it has none yet. */
@@ -90,20 +95,7 @@ object Adventures {
     fun strip(): List<AdventureGame> = readyGames().filter { it.art != null }.take(3)
 
     /** The games that ship now. Their text is the approved mock's. */
-    internal fun defaults(): List<AdventureGame> = listOf(Planeswalk, LostMemories, DuelSummoner)
-}
-
-/** Planeswalk: the existing page, opened from the app. Its run lives in the page, so it has no state or achievements to show here yet. */
-private object Planeswalk : AdventureGame {
-    override val id = "planeswalk"
-    override val name = "Planeswalk"
-    override val style = "Map-climbing deck builder"
-    override val blurb = "Climb Innistrad. Take down Sorin."
-    override val accent = 0xFFD9482BL
-    override val art = "https://cards.scryfall.io/art_crop/front/a/8/a83ca3a1-82a9-4f47-b0b8-21687afd705b.jpg?1783931174"
-    override val artFocus = -.76f
-    override val ready = true
-    override fun launch(host: AdventureHost) = host.web("https://cardstashy.com/planeswalk.html")
+    internal fun defaults(): List<AdventureGame> = listOf(LostMemories, DuelSummoner)
 }
 
 /** Not ready: registered so the hub keeps its place, flips to ready when the game ships. */
@@ -123,6 +115,9 @@ object LostMemories : AdventureGame {
     // The game's own title painting, from the pack the app carries (none without it, and then the game is not ready either).
     override val art = "file:///android_asset/lm/art/key-title.webp"
     override val artFocus = .2f
+    override val caseEyebrow = "Before you descend"
+    override val caseTitle = "One duel at a time"
+    override val facts = listOf("Style" to "Card duelling roguelite", "Cards" to "Asterhold, its own set", "Plays" to "Landscape, pad or touch")
     @Volatile override var ready = false
     override fun launch(host: AdventureHost) = host.lostMemories()
 }
@@ -131,7 +126,10 @@ object DuelSummoner : AdventureGame {
     override val id = "duel-summoner"
     override val name = "Duel Summoner"
     override val style = "Summoner survival run"
-    override val blurb = "Ride a flying card through a ruined desert, summon and fuse monsters, and outlast the swarm."
+    override val blurb = "Ride a flying card through a ruined desert. Your summons do the fighting while you trick, score and dodge."
+    override val caseEyebrow = "Before you ride"
+    override val caseTitle = "Outlast the swarm"
+    override val facts = listOf("Riders" to "Wend and Senna to start", "Difficulty" to "Easy, Medium or Hard", "Bosses" to "About 5, 8 and 12 minutes in")
     override val accent = 0xFF3FA89AL
     @Volatile var hub = false
     override val art get() = if (hub) "file:///android_asset/ds/hub.webp" else null

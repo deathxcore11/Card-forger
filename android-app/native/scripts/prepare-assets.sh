@@ -9,7 +9,6 @@
 #   app/src/main/assets/random-build.js  the site's random deck builder for QuickJS (needs npm: scripts/js-tools)
 #   app/src/main/assets/random-build-web.js  the same builder for the WebView (RandomBuild.kt runs it there first)
 #   app/src/main/assets/collection-engine.js  the site's Collection Home code for QuickJS (same npm tools)
-#   app/src/main/assets/planeswalk/  Planeswalk's page and its scripts (export-planeswalk.mjs)
 #
 #   ENGINE_TGZ  engine build (default: Forge cc375dd3 with the Star Trek cards, built by forge-engine/build-engine-upgrade.sh with the
 #               app's bridge, its busy-settle patch, openView and card-name choices)
@@ -25,7 +24,6 @@ cp "$REPO"/forge-rules/app/{manifest.json,cards.json,official-format-facts.json}
 # Each face's card types for "name a card" prompts (scripts/bake-card-types.mjs, from Scryfall's Oracle list).
 cp "$HERE/data/card-types.json" "$A/forge-rules-seed/"
 for f in playmat-charcoal-table.webp playmat-charcoal-table-glow.webp turn-you.webp turn-cpu.webp result-win.webp result-loss.webp result-draw.webp; do cp "$REPO/assets/play/$f" "$A/play/"; done
-cp "$REPO/art-packs/planeswalk-codex/Existing_Project_Art/chandra.jpg" "$A/play/planeswalk-tile.jpg" 2>/dev/null || cp "$REPO/assets/planeswalk-tile.jpg" "$A/play/planeswalk-tile.jpg"
 # The sound ids play-table-audio.js uses at the table.
 for id in CARD-001 CARD-002 CARD-005 CARD-006 CARD-008 CARD-010 CARD-014 CARD-018 CARD-019 CARD-020 CARD-025 CARD-027 CMB-002 CMB-003 CMB-004 CMB-005 CMB-007 CMB-009 CMB-018 CMB-019 TT-001 TT-002 TT-003 QP-012 QP-017 QP-018 QP-019 PACK-003 PACK-004 PACK-005 PACK-006 PACK-014 PACK-015 PACK-016 PACK-017 PACK-018 PACK-019 PACK-020 COL-005 RWD-001 RWD-006 CMB-001 CMB-006 CMB-010 CMB-016 QP-010 QP-011 QP-013 QP-014 QP-015 TT-007 TT-008; do
   cp "$REPO/assets/audio/sfx/$id.ogg" "$A/sfx/"
@@ -90,8 +88,6 @@ if [ -f "$DS_WEB/index.html" ]; then mkdir -p "$A/ds" && cp -r "$DS_WEB"/. "$A/d
 # esbuild pinned in scripts/js-tools. Until 5 Nov this step was missing, so no APK carried it and Random always stopped.
 (cd "$HERE/scripts/js-tools" && npm ci --no-audit --no-fund --silent) && mkdir -p "$HERE/build"
 node "$HERE/scripts/export-random-build.mjs" "$REPO" "$HERE/scripts/js-tools/node_modules/.bin/esbuild"
-# Planeswalk inside the app (gap audit G6): the site's page and every script and style it loads, unchanged (ui/PlaneswalkPack.kt).
-node "$HERE/scripts/export-planeswalk.mjs" "$REPO" "$A"
 # Collection Home: the site's own Home code (value, decks, Card of the Day, Meta, News) for QuickJS.
 node "$HERE/scripts/export-collection-engine.mjs" "$REPO"
 # Randall's painted art pieces (each replaces its code-drawn version; a missing piece keeps the code one).

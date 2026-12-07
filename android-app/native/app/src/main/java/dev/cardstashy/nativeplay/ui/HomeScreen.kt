@@ -112,7 +112,6 @@ private fun ModeTiles(decks: DemoDecks, ready: Boolean, engine: ForgeService.Sta
             else -> "Starting…"
         }, decks.image(decks.homeArt[1], true), if (ready) onQuickPlay else null),
         Tile("Practice", "Test decks and rules.", decks.image(decks.homeArt[2], true), null),
-        Tile("Planeswalk", "A roguelike MTG adventure.", "play/planeswalk-tile.jpg", null),
     )
     tiles.chunked(columns).forEach { row ->
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
