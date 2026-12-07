@@ -130,7 +130,7 @@ begin
   n:=community_private.bump(me,'report',interval '1 day');
   if n>10 then return jsonb_build_object('error','You have sent a lot of reports today. Please try again tomorrow.'); end if;
   select jsonb_build_object('username',p.username,'display_name',p.display_name,'bio',p.bio,'avatar_url',p.avatar_url,'avatar',a.avatar,'header',a.header,
-   'shared',coalesce((select jsonb_agg(jsonb_build_object('kind',s.item->>'kind','title',s.item->>'title')) from (select item from community_private.showcase where owner_id=p.id order by updated_at desc limit 20) s),'[]'::jsonb),
+   'items',coalesce((select jsonb_agg(jsonb_build_object('kind',s.item->>'kind','title',s.item->>'title')) from (select item from community_private.showcase where owner_id=p.id order by updated_at desc limit 20) s),'[]'::jsonb),
    'relationship',case when rel.status='accepted' then 'friend' when rel.status='pending' then 'request' else 'blocked' end) into snapshot
    from public.profiles p left join community_private.profile_art a on a.user_id=p.id where p.id=target;
   if snapshot is null then raise exception 'This profile is unavailable.'; end if;

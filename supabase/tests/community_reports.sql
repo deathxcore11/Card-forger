@@ -25,7 +25,12 @@ select pg_temp.assert_true(pg_temp.act(3,'report',jsonb_build_object('target',pg
  =jsonb_build_object('error','You can report friends and people who sent you a friend request.'),'the sender of a request cannot report the person they asked');
 select pg_temp.assert_true(pg_temp.act(1,'report',jsonb_build_object('target',pg_temp.uid(3),'reason','requests','source','request','note','  spam  '))->>'saved'='true','report from a request');
 select pg_temp.assert_true(jsonb_array_length(pg_temp.act(1,'overview','{}')->'people')=1,'reporting a request declines it');
+select pg_temp.act(2,'share',jsonb_build_object('item',jsonb_build_object('key','b1','kind','binder','game','mtg','title','For trade','cards','[]'::jsonb)));
 select pg_temp.assert_true(pg_temp.act(1,'report',jsonb_build_object('target',pg_temp.uid(2),'reason','bio','block',true))->>'saved'='true','report a friend and block');
+reset role;
+select pg_temp.assert_true((select snapshot->'items' from community_private.reports where target_id=pg_temp.uid(2) and reason='bio')=jsonb_build_array(jsonb_build_object('kind','binder','title','For trade'))
+ and (select snapshot->>'bio' from community_private.reports where target_id=pg_temp.uid(2) and reason='bio')='fixture bio 2','the snapshot keeps the bio and shared items (kind and title) under items');
+set local role authenticated;
 select pg_temp.assert_true(jsonb_array_length(pg_temp.act(1,'overview','{}')->'people')=0 and jsonb_array_length(pg_temp.act(1,'overview','{}')->'blocked')=1,'Also block removes the friend and blocks');
 select pg_temp.assert_true(pg_temp.act(1,'report',jsonb_build_object('target',pg_temp.uid(2),'reason','other'))->>'saved'='true','a blocked account can still be reported');
 do $$begin perform count(*) from community_private.reports; raise exception 'FAILED: a player read the reports';exception when insufficient_privilege then null;end$$;
