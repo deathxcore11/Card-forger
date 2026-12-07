@@ -114,12 +114,12 @@ internal fun settingsTab(start: String): Int = when (start) { "game", "gameplay"
 
 @Composable
 fun SettingsScreen(onBack: () -> Unit, onWeb: (String) -> Unit, startTab: String = "account", onChallenge: ((com.google.gson.JsonObject) -> Unit)? = null,
-                   onDeck: ((game: String, id: String) -> Unit)? = null, startLine: String? = null) {
+                   onDeck: ((game: String, id: String) -> Unit)? = null, startLine: String? = null, startPage: String? = null) {
     BackHandler(onBack = onBack)
     var tab by rememberSaveable { mutableStateOf(settingsTab(startTab)) }
     // The line the panel explains; [startLine] is the one a caller opens Settings on.
     var focus by rememberSaveable { mutableStateOf(startLine) }
-    var page by rememberSaveable { mutableStateOf<String?>(null) }
+    var page by rememberSaveable { mutableStateOf(startPage) }
     val community = remember { CommunityLayerState() }
     val toTab: (Int) -> Unit = { i -> val n = i.coerceIn(0, SETTINGS_TABS.lastIndex); if (n != tab) { tab = n; page = null; focus = null } }
     // Controller: LB/RB step the sections; a full-screen layer, so nothing under it lends buttons.
@@ -695,6 +695,7 @@ private fun ConsoleNote(text: String, foot: Boolean = false) =
 /** This build's notes: short, plain, what a player would notice. */
 internal const val NEWEST_NOTES = 5
 internal val WHATS_NEW = listOf(
+    "Friends" to "Friends: report a player from their profile or their friend request (you can block them at the same time), friends are found by exact username only, Help has the open-source licences, and if Duel Summoner or Lost Memories stops, the app stays open and offers to start it again.",
     "Play" to "Play: a new menu. Lost Memories and Duel Summoner are Play modes of their own beside Quick Play, Practice, Friends and Story, your coins, seals and packs show on every Play screen, and Planeswalk is gone for now.",
     "Duel Summoner" to "Duel Summoner: a frame-rate readout (three fingers on the screen, F9, or Select + Y on a pad), lighter drawing, steady enemy spawns that keep pace with you, solid and breakable props, Sleeves in place of Spells, the reworked items and Rook the Wire Engineer.",
     "Duel Summoner" to "Duel Summoner: summons are weapons with up to 3 modifiers by rarity (a 4th gold slot from a Legendary item or boon), each Fusion is one big attack with its own look, park goals fill from banked score, markers and pickups have sounds, and the summoner\u2019s own ground effects draw again.",
@@ -841,6 +842,12 @@ internal fun helpSection(page: String?, open: (String?) -> Unit, onWeb: (String)
         add(ConsoleItem.Head("About"))
         add(line("sources", "Card databases and prices", "", ConsoleCtl.Go { open("sources") }))
         add(line("about", "About CardStashy", "", ConsoleCtl.Go { open("about") }))
+        // Privacy policy and Terms of use: shown once those pages are live (the policy draft waits for Randall's OK).
+        if (LEGAL_PAGES_LIVE) {
+            add(line("privacy", "Privacy policy", "", ConsoleCtl.Go(value = "\u2197") { onWeb("https://cardstashy.com/privacy") }))
+            add(line("terms", "Terms of use", "", ConsoleCtl.Go(value = "\u2197") { onWeb("https://cardstashy.com/terms") }))
+        }
+        add(line("licences", "Open-source licences", "", ConsoleCtl.Go { open("licences") }))
         add(ConsoleItem.Block("legal") {
             ConsoleNote("CardStashy is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.", foot = true)
         })
@@ -862,6 +869,26 @@ internal fun helpSection(page: String?, open: (String?) -> Unit, onWeb: (String)
         page == "about" -> ConsolePage("about", "About CardStashy") {
             Text("Scores and test games are estimates, not win rates. CardStashy is an independent fan app, not affiliated with or endorsed by the publishers. Magic: The Gathering is a trademark of Wizards of the Coast; Yu-Gi-Oh! of Konami; Pokémon of Nintendo, Creatures and GAME FREAK. Cards and art belong to their owners.", style = S.Small)
             Text("Version $version", style = S.Foot)
+        }
+        page == "licences" -> ConsolePage("licences", "Open-source licences") {
+            Text(Licences.INTRO, style = S.Small)
+            Licences.ALL.forEachIndexed { i, e ->
+                Column(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { open("licence-$i") }.padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(e.name, style = S.Small.copy(color = Site.Text, fontWeight = FontWeight.Bold))
+                    Text(e.what, style = S.Small)
+                    Text(e.licence, style = S.Small.copy(color = Site.Gold, fontWeight = FontWeight.SemiBold))
+                }
+            }
+            Text(Licences.SOURCES, style = S.Foot)
+        }
+        page?.startsWith("licence-") == true && Licences.ALL.getOrNull(page.removePrefix("licence-").toIntOrNull() ?: -1) != null -> {
+            val e = Licences.ALL[page.removePrefix("licence-").toInt()]
+            ConsolePage(page, e.name) {
+                Text("\u2190 All licences", style = S.Small.copy(color = Site.Gold, fontWeight = FontWeight.Bold), modifier = Modifier.heightIn(min = 44.dp).clickable { open("licences") }.padding(vertical = 12.dp))
+                Text(e.licence, style = S.Small.copy(color = Site.Gold, fontWeight = FontWeight.SemiBold))
+                val text = remember(e) { Licences.text(context, e) }
+                Text(text, style = S.Small.copy(color = Site.Text, fontSize = 12.sp, lineHeight = 17.sp))
+            }
         }
         topic != null -> ConsolePage("topic-${topic.id}", topic.title) {
             Text(topic.category.uppercase(), style = S.Eyebrow)
@@ -922,6 +949,9 @@ private val TOPICS = listOf(
         "Download a backup before changing devices or clearing storage. Restoring a backup changes saved data; checking one only inspects it. Reset onboarding clears guide history only.",
         "A shared deck requires an explicit sharing action. Public profiles, comments, voting and live collaboration are future work; private collections are not automatically public.")),
 )
+
+/** Privacy policy and Terms of use rows in Help: off until cardstashy.com/privacy and /terms are live (launch-screens-app-1207.md). */
+internal const val LEGAL_PAGES_LIVE = false
 
 /** The stage music's required credit, shown under Sound in Settings. */
 internal const val STAGE_MUSIC_CREDIT = "Stage music rendered with Virtual Playing Orchestra 3, Sonatina Symphonic Orchestra, VSCO-2 CE, FreePats and DrumGizmo MuldjordKit (CC BY and CC0). Drum samples provided by DrumGizmo.org"

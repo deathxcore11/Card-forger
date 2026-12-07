@@ -97,5 +97,7 @@ cp "$REPO"/assets/play/playmat-*.webp "$A/play/"
 # Story playmats (app first): their light maps; the art itself comes from art/ above (scripts/intake-story-mats.py).
 cp "$HERE/mats/story-light.json" "$A/play/story-light.json"
 cp "$HERE/deck-engine/deck-engine.js" "$A/deck-engine.js"  # the web's Deck Forge for QuickJS (scripts/export-deck-engine.mjs)
+# Open-source licences (Settings > Help > Open-source licences): the full texts ship with the files they cover.
+mkdir -p "$A/licences" && cp "$HERE"/licences/*.txt "$A/licences/"
 rm -rf "$T"
 echo "assets ready: $(du -sh "$A" | cut -f1), libs $(ls "$HERE/engine-libs" | wc -l) jars, pack $(cat "$A/forge-engine/pack.version")"

@@ -32,8 +32,12 @@ fun DuelSummonerScreen(onLeave: () -> Unit) {
             if (r?.contains("stay") != true) leave.value() }
     }
     DisposableEffect(Unit) { onDispose { DsPad.close() } }
+    // The renderer died: the game is dropped and a tap starts a fresh one (GameRenderer).
+    val stopped = remember { mutableStateOf(false) }
+    val round = remember { mutableStateOf(0) }
     Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)) {
-        AndroidView(factory = { ctx ->
+        if (stopped.value) { GameStopped(onRestart = { stopped.value = false; round.value++ }, onLeave = onLeave); return@Box }
+        androidx.compose.runtime.key(round.value) { AndroidView(factory = { ctx ->
             WebView(ctx).apply {
                 setBackgroundColor(android.graphics.Color.BLACK)
                 setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
@@ -48,12 +52,14 @@ fun DuelSummonerScreen(onLeave: () -> Unit) {
                     override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest) = DuelSummonerPack.serve(ctx, request.url)
                     // Nothing in the game leaves it: any other address is refused.
                     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = !DuelSummonerPack.isOurs(request.url)
+                    override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail?) =
+                        GameRenderer.gone("duel-summoner", view, detail) { if (web.value === view) { web.value = null; DsPad.close() }; stopped.value = true }
                 }
                 loadUrl(DuelSummonerPack.PAGE)
                 web.value = this
                 DsPad.web = this
                 requestFocus()
             }
-        }, modifier = Modifier.fillMaxSize(), onRelease = { DsPad.close(); it.destroy() })
+        }, modifier = Modifier.fillMaxSize(), onRelease = { DsPad.close(); GameRenderer.release(it) }) }
     }
 }

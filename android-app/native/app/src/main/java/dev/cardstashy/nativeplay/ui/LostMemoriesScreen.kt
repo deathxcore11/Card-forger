@@ -42,8 +42,12 @@ fun LostMemoriesScreen(onLeave: () -> Unit) {
         }
         onDispose { LmPad.close() }
     }
+    // The renderer died: the game is dropped and a tap starts a fresh one (GameRenderer); the game saves as it goes.
+    val stopped = remember { mutableStateOf(false) }
+    val round = remember { mutableStateOf(0) }
     Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)) {
-        AndroidView(factory = { ctx ->
+        if (stopped.value) { GameStopped(onRestart = { stopped.value = false; round.value++ }, onLeave = onLeave); return@Box }
+        androidx.compose.runtime.key(round.value) { AndroidView(factory = { ctx ->
             WebView(ctx).apply {
                 setBackgroundColor(android.graphics.Color.BLACK)
                 settings.javaScriptEnabled = true; settings.domStorageEnabled = true
@@ -55,12 +59,14 @@ fun LostMemoriesScreen(onLeave: () -> Unit) {
                     override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest) = LostMemoriesPack.serve(ctx, request.url)
                     // Nothing in the game leaves it: any other address is refused.
                     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = !LostMemoriesPack.isOurs(request.url)
+                    override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail?) =
+                        GameRenderer.gone("lost-memories", view, detail) { if (web.value === view) { web.value = null; LmPad.close() }; stopped.value = true }
                 }
                 loadUrl(LostMemoriesPack.PAGE)
                 web.value = this
                 LmPad.web = this
                 requestFocus()
             }
-        }, modifier = Modifier.fillMaxSize(), onRelease = { LmPad.close(); it.destroy() })
+        }, modifier = Modifier.fillMaxSize(), onRelease = { LmPad.close(); GameRenderer.release(it) }) }
     }
 }

@@ -221,6 +221,37 @@ class ShotTest {
         }
     }
 
+    /** launch-screens-app-1207.md: the Report sheet (empty, picked with a note, sent), a Requests row with Report, the licences page. */
+    @Test fun launch1207() {
+        dev.cardstashy.nativeplay.ui.Motion.still = true
+        val p = JsonParser.parseString("""{"people":[{"id":"u-mira","username":"Mira_K","relationship":"pending","incoming":true},{"id":"u-ash","username":"AshTrader","relationship":"pending","incoming":false}],"blocked":[],"items":[]}""").asJsonObject
+        dev.cardstashy.nativeplay.ui.Community.data.value = p
+        val report = dev.cardstashy.nativeplay.ui.CommunityView.Report("u-mira", "Mira_K", "profile", dev.cardstashy.nativeplay.ui.CommunityView.Panel("friends"))
+        val sizes = listOf(Triple("phone", 390, 844), Triple("fold", 884, 1104))
+        try {
+            for ((n, w, h) in sizes) {
+                dev.cardstashy.nativeplay.ui.PlayerReport.preview = null
+                tall("launch1207-report-empty-$n", w, h, 1f) { dev.cardstashy.nativeplay.ui.CommunitySheet(report, {}, {}, {}, null, {}) }
+                dev.cardstashy.nativeplay.ui.PlayerReport.preview = Triple("match", "Kept conceding on turn one to farm quests, then sent rude messages.", null)
+                tall("launch1207-report-picked-$n", w, h, 1f) { dev.cardstashy.nativeplay.ui.CommunitySheet(report, {}, {}, {}, null, {}) }
+                dev.cardstashy.nativeplay.ui.PlayerReport.preview = Triple("match", "", true)
+                shot("launch1207-report-sent-$n", w, h, 1f) { dev.cardstashy.nativeplay.ui.CommunitySheet(report, {}, {}, {}, null, {}) }
+                dev.cardstashy.nativeplay.ui.PlayerReport.preview = null
+                shot("launch1207-requests-$n", w, h, 1f) { dev.cardstashy.nativeplay.ui.CommunitySheet(dev.cardstashy.nativeplay.ui.CommunityView.Panel("requests"), {}, {}, {}, null, {}) }
+                tall("launch1207-licences-$n", w, h, 1f) { dev.cardstashy.nativeplay.ui.SettingsScreen({}, {}, startTab = "help", startPage = "licences") }
+            }
+            // The Thor: the sheet stays in the one pop-up on the top screen.
+            RuntimeEnvironment.setQualifiers("w960dp-h540dp-land-xhdpi")
+            dev.cardstashy.nativeplay.ui.PlayerReport.preview = Triple("requests", "", null)
+            val fromRequest = dev.cardstashy.nativeplay.ui.CommunityView.Report("u-mira", "Mira_K", "request", dev.cardstashy.nativeplay.ui.CommunityView.Panel("requests"))
+            captureRoboImage(File(System.getProperty("shotsDir"), "launch1207-thor-top-report.png").path) { androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) { dev.cardstashy.nativeplay.ui.CommunitySheet(fromRequest, {}, {}, {}, null, {}) } }
+            dev.cardstashy.nativeplay.ui.PlayerReport.preview = null
+            captureRoboImage(File(System.getProperty("shotsDir"), "launch1207-thor-top-requests.png").path) { androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) { dev.cardstashy.nativeplay.ui.CommunitySheet(dev.cardstashy.nativeplay.ui.CommunityView.Panel("requests"), {}, {}, {}, null, {}) } }
+            captureRoboImage(File(System.getProperty("shotsDir"), "launch1207-thor-top-licences.png").path) { androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) { dev.cardstashy.nativeplay.ui.SettingsScreen({}, {}, startTab = "help", startPage = "licences") } }
+            captureRoboImage(File(System.getProperty("shotsDir"), "launch1207-thor-top-stopped.png").path) { androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) { dev.cardstashy.nativeplay.ui.GameStopped({}, {}) } }
+        } finally { dev.cardstashy.nativeplay.ui.PlayerReport.preview = null; dev.cardstashy.nativeplay.ui.Community.data.value = null }
+    }
+
     /** Play before sign-in (Portal 2 report, 4 Nov): held sideways, and upright on a phone. */
     @Test fun signedOutHome() {
         dev.cardstashy.nativeplay.ui.Motion.still = true

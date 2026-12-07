@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -139,6 +141,24 @@ internal sealed interface CommunityView {
     data class Item(val item: JsonObject, val back: CommunityView, val sharing: Boolean = false) : CommunityView
     /** chooseShare: Choose what friends see, on Binders or Decks. */
     data class Choose(val kind: String) : CommunityView
+    /** Report a player (launch-screens-app-1207.md): from their profile ("profile") or their incoming request ("request"). */
+    data class Report(val id: String, val name: String, val source: String, val back: CommunityView) : CommunityView
+}
+
+/** The report call's reasons and payload: exactly target, reason, note, source and block (community_action 'report', PR 162). */
+internal object PlayerReport {
+    val REASONS = listOf("name" to "Offensive name or profile picture", "bio" to "Offensive bio or shared binder or deck",
+        "requests" to "Unwanted or repeated friend requests", "match" to "Bad behaviour in a match", "other" to "Something else")
+    const val NOTE_MAX = 300
+    fun payload(target: String, reason: String, note: String, source: String, block: Boolean) = JsonObject().apply {
+        addProperty("target", target); addProperty("reason", reason); addProperty("note", note.trim().take(NOTE_MAX))
+        addProperty("source", source); addProperty("block", block)
+    }
+    /** Pictures only (ShotTest): the sheet opens with this reason and note, or already sent (true: with Also block). */
+    internal var preview: Triple<String, String, Boolean?>? = null
+    /** A server without the report action yet answers "Unknown community action": say so plainly instead. */
+    fun problem(e: Exception) = e.message?.takeIf { it.isNotBlank() }?.let { if (it.contains("Unknown community action", true)) "Reporting isn’t open yet. Try again after the next update." else it }
+        ?: "Could not send the report. Try again."
 }
 
 /** The owner's showcase controls: Choose binders / decks, Edit binder / deck (the item on this device), Update shared copy, Hide. */
@@ -168,7 +188,7 @@ internal fun CommunitySheet(start: CommunityView, onClose: () -> Unit, onEditPro
     // Friends' presence stays fresh while the list is open (every 30 s), without reloading the profiles.
     LaunchedEffect(view) { if ((view as? CommunityView.Panel)?.kind == "friends") while (true) { delay(30_000); Community.presence() } }
     fun back() { when (val v = view) { is CommunityView.Person -> v.back?.let { view = it } ?: onClose(); is CommunityView.Item -> view = v.back
-        is CommunityView.Choose -> view = CommunityView.Mine; else -> onClose() }; message = "" }
+        is CommunityView.Choose -> view = CommunityView.Mine; is CommunityView.Report -> view = v.back; else -> onClose() }; message = "" }
     // showcaseChoices: this device's binders and decks, read when the picker or a preview needs them.
     val context = androidx.compose.ui.platform.LocalContext.current
     var choices by remember { mutableStateOf<List<JsonObject>?>(null) }
@@ -207,6 +227,7 @@ internal fun CommunitySheet(start: CommunityView, onClose: () -> Unit, onEditPro
         CommunityView.Mine -> "My profile"
         is CommunityView.Item -> if (v.sharing) "Preview before sharing" else v.item.let { with(Community) { it.s("title") } }.ifBlank { "Shared item" }
         is CommunityView.Choose -> "Choose what friends see"
+        is CommunityView.Report -> "Report ${v.name}"
     }
     // The scrim and the card's tap-catcher are touch-only: the d-pad skips them.
     Box(Modifier.fillMaxSize().background(Color(0xB8060910)).focusProperties { canFocus = false }.clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { onClose() }.statusBarsPadding().navigationBarsPadding(),
@@ -228,10 +249,15 @@ internal fun CommunitySheet(start: CommunityView, onClose: () -> Unit, onEditPro
                             onPerson = { view = CommunityView.Person(it, v) })
                         else PanelRows(v.kind, data, busy, error, onRetry = { scope.launch { Community.refresh() } },
                             onPerson = { view = CommunityView.Person(it, v) }, onChallenge = onChallenge?.let { c -> { p: JsonObject -> onClose(); c(p) } },
-                            onAct = { a, id -> mutate(a, JsonObject().apply { addProperty("target", id) }) })
+                            onAct = { a, id -> mutate(a, JsonObject().apply { addProperty("target", id) }) },
+                            onReport = { id, name -> view = CommunityView.Report(id, name, "request", v); message = "" })
                     }
                     is CommunityView.Person -> PersonView(v, onBack = { back() }, onAct = { a -> mutate(a, JsonObject().apply { addProperty("target", v.id) }) },
-                        onItem = { onOpenItem?.invoke(it) ?: run { view = CommunityView.Item(it, v) } })
+                        onItem = { onOpenItem?.invoke(it) ?: run { view = CommunityView.Item(it, v) } },
+                        onReport = { name -> view = CommunityView.Report(v.id, name, "profile", v); message = "" })
+                    is CommunityView.Report -> ReportView(v, onCancel = { back() }, onDone = {
+                        // Done: back to the list they came from (a blocked or declined player's profile is gone).
+                        view = (v.back as? CommunityView.Person)?.back ?: (v.back as? CommunityView.Panel) ?: CommunityView.Panel("friends"); message = "" })
                     CommunityView.Mine -> {
                         val me = (mine ?: Account.Profile(null, null)).let { p -> p.copy(avatar = Account.Art.from(data?.jo("art")?.jo("avatar")) ?: p.avatar,
                             header = Account.Art.from(data?.jo("art")?.jo("header")) ?: p.header) }
@@ -294,14 +320,14 @@ private fun Divider() = Box(Modifier.fillMaxWidth().height(1.dp).background(Site
 /** panelRows: the friends (with the challenge swords), the requests (Accept / Decline, or Request sent), or the blocked (Unblock). */
 @Composable
 private fun PanelRows(kind: String, data: JsonObject?, busy: Boolean, error: String, onRetry: () -> Unit, onPerson: (String) -> Unit,
-                      onChallenge: ((JsonObject) -> Unit)?, onAct: (String, String) -> Unit) = with(Community) {
+                      onChallenge: ((JsonObject) -> Unit)?, onAct: (String, String) -> Unit, onReport: (String, String) -> Unit = { _, _ -> }) = with(Community) {
     if (busy && data == null) { StateLoading("Loading your friends…"); return }
     if (error.isNotBlank() && data == null) { Text(error, style = Site.Body); Spacer(Modifier.height(10.dp)); SiteButton("Retry", ghost = true, onClick = onRetry); return }
     if (data == null) { StateLoading("Loading your friends…"); return }
     if (error.isNotBlank()) Text("Showing previously loaded information. $error", style = Site.Meta.copy(color = Color(0xFFF2C66D)), modifier = Modifier.padding(bottom = 8.dp))
     val people = if (kind == "blocks") data.ja("blocked")?.mapNotNull { it as? JsonObject }.orEmpty()
         else people(data).filter { it.s("relationship") == (if (kind == "requests") "pending" else "accepted") }
-    if (people.isEmpty()) { Text(when (kind) { "requests" -> "No friend requests."; "blocks" -> "No blocked accounts."; else -> "No friends yet. Add someone by their exact username or email." },
+    if (people.isEmpty()) { Text(when (kind) { "requests" -> "No friend requests."; "blocks" -> "No blocked accounts."; else -> "No friends yet. Add someone by their exact username." },
         style = Site.Meta, modifier = Modifier.padding(vertical = 8.dp)); return }
     val presence = data.jo("presence")
     for (p in people) {
@@ -312,7 +338,7 @@ private fun PanelRows(kind: String, data: JsonObject?, busy: Boolean, error: Str
                 if (onChallenge != null) Swords(label(p)) { onChallenge(p) }
             }
             "blocks" -> PersonPill(p) { SiteButton("Unblock", ghost = true, small = true) { onAct("unblock", id) } }
-            else -> PersonPill(p) { RelationshipControls(p, onPerson, onAct) }
+            else -> PersonPill(p) { RelationshipControls(p, onPerson, onAct, onReport) }
         }
         Divider()
     }
@@ -320,13 +346,14 @@ private fun PanelRows(kind: String, data: JsonObject?, busy: Boolean, error: Str
 
 /** relationshipControls: View profile for a friend; Accept / Decline for a request to you; Request sent; else Add friend. */
 @Composable
-private fun RelationshipControls(p: JsonObject, onPerson: (String) -> Unit, onAct: (String, String) -> Unit) = with(Community) {
+private fun RelationshipControls(p: JsonObject, onPerson: (String) -> Unit, onAct: (String, String) -> Unit, onReport: ((String, String) -> Unit)? = null) = with(Community) {
     val id = p.s("id")
     when {
         p.s("relationship") == "accepted" -> SiteButton("View profile", ghost = true, small = true) { onPerson(id) }
         p.s("relationship") == "pending" && p.b("incoming") -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             SiteButton("Accept", small = true) { onAct("accept", id) }
             Text("Decline", style = Site.Button.copy(fontSize = 13.sp, color = Site.Gold), modifier = Modifier.heightIn(min = 44.dp).clickable { onAct("decline", id) }.padding(horizontal = 6.dp, vertical = 12.dp))
+            if (onReport != null) ReportLink(13.sp) { onReport(id, label(p)) }
         }
         p.s("relationship") == "pending" -> Text("Request sent", style = Site.Meta.copy(fontSize = 13.sp))
         else -> SiteButton("Add friend", small = true) { onAct("request", id) }
@@ -349,7 +376,7 @@ private fun Swords(name: String, onClick: () -> Unit) {
     }
 }
 
-/** add: "Enter their exact username or email…", the search field and Search, then who was found (or "No account found"). */
+/** add: "Enter their exact username…", the search field and Search, then who was found (or "No account found"). */
 @Composable
 private fun AddFriend(data: JsonObject?, working: Boolean, onMessage: (String) -> Unit, onAct: (String, String) -> Unit, onPerson: (String) -> Unit) {
     val scope = rememberCoroutineScope()
@@ -365,24 +392,24 @@ private fun AddFriend(data: JsonObject?, working: Boolean, onMessage: (String) -
             catch (e: Exception) { onMessage(e.message ?: "Could not search right now.") } finally { searching = false }
         }
     }
-    Text("Enter their exact username or email. Profiles stay private until the request is accepted.", style = Site.Meta.copy(fontSize = 13.sp))
+    Text("Enter their exact username. Profiles stay private until the request is accepted.", style = Site.Meta.copy(fontSize = 13.sp))
     Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Username or email", style = Site.Label)
-            BasicTextField(q, { q = it.take(254) }, singleLine = true, textStyle = Site.Body, cursorBrush = SolidColor(Site.Gold),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { search() }),
+            Text("Username", style = Site.Label)
+            BasicTextField(q, { q = it.take(30) }, singleLine = true, textStyle = Site.Body, cursorBrush = SolidColor(Site.Gold),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { search() }),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp).clip(RoundedCornerShape(12.dp)).background(Site.Surface2).border(1.dp, Site.Line, RoundedCornerShape(12.dp))
-                    .padding(horizontal = 12.dp, vertical = 12.dp).semantics { contentDescription = "Username or email" })
+                    .padding(horizontal = 12.dp, vertical = 12.dp).semantics { contentDescription = "Username" })
         }
         SiteButton(if (searching) "Searching…" else "Search", enabled = q.trim().length >= 3 && !searching && !working) { search() }
     }
     found?.let { p -> PersonPill(p) { RelationshipControls(p, onPerson, onAct) } }
-    if (none) StateEmpty("No account found. Check the exact username or email.")
+    if (none) StateEmpty("No account found. Check the exact username.")
 }
 
 /** showPerson: "← Back to friends", their profile, then Remove friend and Block. */
 @Composable
-private fun PersonView(v: CommunityView.Person, onBack: () -> Unit, onAct: (String) -> Unit, onItem: (JsonObject) -> Unit) {
+private fun PersonView(v: CommunityView.Person, onBack: () -> Unit, onAct: (String) -> Unit, onItem: (JsonObject) -> Unit, onReport: (String) -> Unit = {}) {
     var p by remember(v.id) { mutableStateOf<JsonObject?>(null) }
     var err by remember(v.id) { mutableStateOf("") }
     LaunchedEffect(v.id) { try { p = Account.community("profile", JsonObject().apply { addProperty("target", v.id) }) } catch (e: Exception) { err = e.message ?: "Could not load this profile." } }
@@ -396,10 +423,95 @@ private fun PersonView(v: CommunityView.Person, onBack: () -> Unit, onAct: (Stri
             Row(Modifier.padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                 Text("Remove friend", style = Site.Button.copy(fontSize = 14.sp, color = Site.Gold), modifier = Modifier.heightIn(min = 44.dp).clickable { onAct("remove") }.padding(vertical = 12.dp))
                 Text("Block", style = Site.Button.copy(fontSize = 14.sp, color = Color(0xFFF08A7E)), modifier = Modifier.heightIn(min = 44.dp).clickable { onAct("block") }.padding(vertical = 12.dp))
+                ReportLink(14.sp) { onReport(Community.label(person)) }
             }
         }
     }
 }
+
+/** Report, in Block's red with a small flag (M5 21V4 · M5 4h11l-2 4 2 4H5, stroke 1.9). */
+@Composable
+private fun ReportLink(textSize: androidx.compose.ui.unit.TextUnit, onClick: () -> Unit) {
+    val red = Color(0xFFF08A7E)
+    Row(Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(horizontal = 4.dp, vertical = 12.dp).semantics { contentDescription = "Report" },
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        androidx.compose.foundation.Canvas(Modifier.size(16.dp)) {
+            val u = size.width / 24f; val st = androidx.compose.ui.graphics.drawscope.Stroke(1.9f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)
+            drawPath(androidx.compose.ui.graphics.Path().apply { moveTo(5 * u, 21 * u); lineTo(5 * u, 4 * u) }, red, style = st)
+            drawPath(androidx.compose.ui.graphics.Path().apply { moveTo(5 * u, 4 * u); lineTo(16 * u, 4 * u); lineTo(14 * u, 8 * u); lineTo(16 * u, 12 * u); lineTo(5 * u, 12 * u) }, red, style = st)
+        }
+        Text("Report", style = Site.Button.copy(fontSize = textSize, color = red))
+    }
+}
+
+/**
+ * The Report sheet: pick a reason (five 46 dp radio rows), optional details (300), Also block (on), what the team sees, Send report / Cancel;
+ * then Report sent. A report from a request starts on "requests"; the server also declines that request, and Also block blocks and unfriends.
+ */
+@Composable
+private fun ReportView(v: CommunityView.Report, onCancel: () -> Unit, onDone: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val shown = PlayerReport.preview
+    var reason by remember(v) { mutableStateOf(shown?.first ?: if (v.source == "request") "requests" else "") }
+    var note by remember(v) { mutableStateOf(shown?.second ?: "") }
+    var block by remember(v) { mutableStateOf(true) }
+    var sending by remember(v) { mutableStateOf(false) }
+    var problem by remember(v) { mutableStateOf("") }
+    var sent by remember(v) { mutableStateOf(shown?.third) }
+    val done = sent
+    if (done != null) {
+        Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.size(56.dp).clip(CircleShape).border(2.dp, Site.Gold, CircleShape), contentAlignment = Alignment.Center) { Text("✓", style = Site.CardTitle.copy(color = Site.Gold, fontSize = 26.sp)) }
+            Text("Report sent", style = Site.CardTitle.copy(fontWeight = FontWeight.Bold))
+            Text("Thanks for telling us. Every report is read.", style = Site.Body)
+            if (done) Text("${v.name} is blocked. You can undo that in Settings › Account › Blocked accounts.", style = Site.Meta.copy(fontSize = 13.sp))
+            SiteButton("Done", Modifier.padding(top = 6.dp).heightIn(min = 44.dp), onClick = onDone)
+        }
+        return
+    }
+    Text("What’s wrong? Pick the closest one.", style = Site.Body.copy(fontWeight = FontWeight.SemiBold))
+    Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for ((key, label) in PlayerReport.REASONS) {
+            val on = reason == key; val shape = RoundedCornerShape(12.dp)
+            Row(Modifier.fillMaxWidth().heightIn(min = 46.dp).clip(shape).background(Site.Surface2).border(if (on) 2.dp else 1.dp, if (on) Site.Gold else Site.Line, shape)
+                .radioRow(on) { reason = key }.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.size(20.dp).clip(CircleShape).border(2.dp, if (on) Site.Gold else Site.Muted, CircleShape), contentAlignment = Alignment.Center) {
+                    if (on) Box(Modifier.size(10.dp).clip(CircleShape).background(Site.Gold)) }
+                Text(label, style = Site.Body)
+            }
+        }
+    }
+    Text("Add details (optional)", style = Site.Label)
+    BasicTextField(note, { note = it.take(PlayerReport.NOTE_MAX) }, textStyle = Site.Body, cursorBrush = SolidColor(Site.Gold), minLines = 3,
+        modifier = Modifier.padding(top = 6.dp).fillMaxWidth().heightIn(min = 88.dp).clip(RoundedCornerShape(12.dp)).background(Site.Surface2).border(1.dp, Site.Line, RoundedCornerShape(12.dp))
+            .padding(12.dp).semantics { contentDescription = "Add details (optional)" })
+    Text("${note.length}/${PlayerReport.NOTE_MAX}", style = Site.Label, modifier = Modifier.padding(top = 4.dp).fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+    Row(Modifier.fillMaxWidth().padding(top = 10.dp).heightIn(min = 46.dp).clip(RoundedCornerShape(12.dp))
+        .switchRow(block) { block = it }.padding(vertical = 8.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("Also block ${v.name}", style = Site.Body.copy(fontWeight = FontWeight.SemiBold))
+            Text("They can’t send you requests or see you online. They aren’t told.", style = Site.Meta.copy(fontSize = 13.sp))
+        }
+        Box(Modifier.size(width = 44.dp, height = 26.dp).clip(RoundedCornerShape(13.dp)).background(if (block) Site.Gold else Site.Line)) {
+            Box(Modifier.padding(3.dp).offset(x = if (block) 18.dp else 0.dp).size(20.dp).clip(CircleShape).background(Color.White)) }
+    }
+    Text("Your report goes to the CardStashy team with ${v.name}’s name, picture and bio as they look right now. ${v.name} isn’t told who reported them.",
+        style = Site.Label, modifier = Modifier.padding(top = 12.dp))
+    if (problem.isNotBlank()) Text(problem, style = Site.Meta.copy(color = Color(0xFFF2C66D)), modifier = Modifier.padding(top = 10.dp))
+    Row(Modifier.padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+        SiteButton(if (sending) "Sending…" else "Send report", Modifier.heightIn(min = 44.dp), enabled = reason.isNotBlank() && !sending) {
+            sending = true; problem = ""
+            scope.launch {
+                try { Account.community("report", PlayerReport.payload(v.id, reason, note, v.source, block)); sent = block; Community.refresh() }
+                catch (e: Exception) { problem = PlayerReport.problem(e) } finally { sending = false }
+            }
+        }
+        Text("Cancel", style = Site.Button.copy(fontSize = 14.sp, color = Site.Gold), modifier = Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onCancel).padding(horizontal = 6.dp, vertical = 12.dp))
+    }
+}
+
+private fun Modifier.radioRow(on: Boolean, onClick: () -> Unit) = selectable(selected = on, role = androidx.compose.ui.semantics.Role.RadioButton, onClick = onClick)
+private fun Modifier.switchRow(on: Boolean, onChange: (Boolean) -> Unit) = toggleable(value = on, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = onChange)
 
 /**
  * profileHTML: the header (its art, else the avatar's, fading into the card; Edit header for you), the avatar (92, 74 on a phone) over

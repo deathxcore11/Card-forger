@@ -168,6 +168,13 @@ object FreezeReport {
         }
     }
 
+    /** A game's web view renderer died (onRenderProcessGone): the app stayed up and the game offered a restart. Sent quietly to app_errors. */
+    fun gameCrashed(game: String, didCrash: Boolean, priorityAtExit: Int) {
+        if (!::file.isInitialized) return
+        Thread { try { append("== Game stopped: $game ==\n" + header() + gameCrashLine(game, didCrash, priorityAtExit) + "\n" + memory() + "\n\n"); if (::prefs.isInitialized) upload(file.readText()) } catch (_: Throwable) {} }.start()
+    }
+    internal fun gameCrashLine(game: String, didCrash: Boolean, priorityAtExit: Int) = "game $game didCrash $didCrash rendererPriorityAtExit $priorityAtExit"
+
     /** The match table got stuck and the stuck watch freed it (MatchController): what was held, sent quietly so the cause can be fixed. */
     fun matchStuck(kind: String, detail: String) {
         if (!::file.isInitialized) return
