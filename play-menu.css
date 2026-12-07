@@ -1927,3 +1927,39 @@ button.pl-bar-vs{cursor:pointer}
 .pe-build-needs .pe-craft-all-bar{justify-content:flex-start;padding:6px 10px}
 .pe-need-n{font:700 13px/1.2 'DM Sans',system-ui,sans-serif;color:#f6eedb}
 @media(max-width:900px){.pe-builder-screen .pe-build-deck{max-height:46dvh;overflow:auto;overscroll-behavior:contain}}
+/* 7 Dec Play menu (play-menu-no-planeswalk-1207.md, Website board): Magic's four modes and the two app games as art tiles
+   in two labelled groups, then one strip with the chosen mode's setup and its action. Phones: two columns, groups stacked. */
+.pl-hand-groups{display:grid;gap:14px;width:100%;max-width:1120px;margin-inline:auto;box-sizing:border-box}
+.pl-hand-group{display:grid;gap:8px;min-width:0;align-content:start}
+.pl-hand-label{margin:0;font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#B8AD97}
+.pl-hand-divider{display:none}
+.pl-hand-groups .pl-hand{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;overflow:visible;margin:0;padding:0;scroll-snap-type:none}
+.pl-hand-groups .pl-hand-card{width:auto;height:clamp(150px,24dvh,230px);aspect-ratio:auto;transform:none;opacity:1;border-radius:16px}
+.pl-hand-groups .pl-hand-card.is-on{width:auto;border:2px solid #F2CF7E;box-shadow:0 0 0 4px rgba(232,185,91,.16),0 14px 36px rgba(0,0,0,.5)}
+.pl-hand-groups .pl-hand-copy,.pl-hand-groups .pl-hand-card.is-on .pl-hand-copy{left:12px;right:60px;bottom:12px}
+.pl-hand-groups .pl-hand-card:not(.is-on) .pl-hand-copy,.pl-hand-groups .pl-hand-card--app .pl-hand-copy{right:12px}
+.pl-hand-groups .pl-hand-copy b,.pl-hand-groups .pl-hand-card.is-on .pl-hand-copy b,.pl-hand-groups .pl-hand-card:not(.is-on) .pl-hand-copy b{font-size:17px;line-height:21px}
+.pl-hand-groups .pl-hand-copy b,.pl-hand-groups .pl-hand-card.is-on .pl-hand-copy b{white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.pl-hand-groups .pl-hand-copy small{font-size:13px}
+.pl-hand-groups .pl-hand-play,.pl-hand-groups .pl-hand-card.is-on .pl-hand-play{width:44px;height:44px;right:10px;bottom:10px}
+.pl-hand-groups .pl-hand-play svg{width:14px;height:16px;margin-left:3px}
+.pl-hand-card--app{display:block;text-decoration:none;color:inherit}
+.pl-hand-card--app:hover,.pl-hand-card--app:focus-visible{border-color:#F2CF7E;outline:none}
+.pl-hand-card[data-stage-mode=lm]{background:radial-gradient(120% 90% at 30% 15%,rgba(217,164,65,.45),transparent 62%),linear-gradient(180deg,#4A3618,#161921 72%)}
+.pl-hand-card[data-stage-mode=ds]{background:radial-gradient(120% 90% at 50% 15%,rgba(63,168,154,.45),transparent 62%),linear-gradient(180deg,#1C3F3A,#161921 72%)}
+.pl-app-tag{position:absolute;top:10px;left:10px;padding:4px 10px;border-radius:12px;background:rgba(11,12,16,.8);border:1px solid rgba(232,185,91,.45);font-size:11px;font-weight:700;color:#E8B95B}
+.pl-hand-copy em{margin-top:6px;font-style:normal;font-size:13px;font-weight:700;color:#E8B95B}
+.pl-strip{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;width:100%;max-width:1120px;margin-inline:auto;box-sizing:border-box;padding:12px 14px 12px 18px;border-radius:18px;border:1px solid rgba(232,185,91,.25);background:rgba(20,21,27,.85);color:#F4EFE6}
+.pl-strip-name{margin:0;flex:none;font:700 16px Cinzel,Georgia,serif;color:#FBF3DF}
+.pl-strip-field{display:flex;flex-direction:column;gap:2px;font-size:11px;color:#B8AD97}
+.pl-strip-field select{min-height:40px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(0,0,0,.3);color:#F3ECDC;padding:0 10px;font:14px inherit}
+.pl-strip-line{margin:0;flex:1 1 180px;min-width:0;font-size:14px;color:#D9CFBB}
+.pl-strip-pick.btn{min-height:44px;border-radius:999px}
+.pl-strip-go.btn{min-height:48px;padding-inline:28px;border-radius:999px}
+[data-theme="light"] .pl-strip{background:var(--surface);color:var(--text)}[data-theme="light"] .pl-strip-name{color:var(--text)}[data-theme="light"] .pl-strip-line{color:var(--muted)}
+@media(min-width:900px){
+  .pl-hand-groups{grid-template-columns:minmax(0,2fr) 1px minmax(0,1fr);gap:24px}
+  .pl-hand-divider{display:block;background:rgba(232,185,91,.25);margin-top:22px}
+  .pl-hand-groups .pl-hand:not(.pl-hand--app){grid-template-columns:repeat(4,minmax(0,1fr))}
+  .pl-hand-groups .pl-hand-card{height:clamp(220px,calc(100dvh - 430px),330px)}
+}

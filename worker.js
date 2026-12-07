@@ -367,6 +367,8 @@ const handlers = {
   },
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    // Planeswalk is off for now (Randall 7 Dec): its page is not served (.assetsignore), and any old link lands on Play.
+    if (/^\/planeswalk(?:\.html|\/)?$/.test(url.pathname)) return Response.redirect(new URL('/#play', url).href, 302);
     const forge = proxyForgePlayRequest(request, env);
     if (forge) return forge;
     if (url.pathname.startsWith('/api/progress/')) {

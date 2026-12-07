@@ -76,7 +76,6 @@ const nameOf=n=>{const w=n.replace(NAME_SHAPE,' ').replace(/[$.]/g,' ').split(/\
 const ACTIONS=[
  [/\b(?:scan|scanner)\b/,'Scan cards','#scan'],
  [/\b(?:play|start|begin)\b.*\b(?:match|game|quick play)\b|\bquick play\b/,'Play','#play'],
- [/\bplaneswalk\b/,'Planeswalk','planeswalk.html'],
  [/\bwish ?list\b/,'Wishlist','#collection/wishlist'],
  [/\bbinders?\b/,'Binders','#collection/binders'],
  [/\b(?:deck ideas|ideas for decks)\b/,'Deck ideas','#decks/ideas'],

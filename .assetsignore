@@ -144,6 +144,13 @@ experiments/forge-proof/*
 
 # Planeswalk sources: built into planeswalk.html, never served
 planeswalk-src
+# Planeswalk is off for now (Randall 7 Dec): the page and its files are not served, and worker.js sends /planeswalk.html to Play.
+planeswalk.html
+planeswalk-audio.js
+planeswalk-cloud.js
+planeswalk-art-zen.css
+planeswalk-art
+planeswalk-cast
 
 # Studio rules and QA notes for people and Claude sessions, not site pages.
 CLAUDE.md

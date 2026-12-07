@@ -5071,7 +5071,6 @@ function runHomeItem(item,g){
  if(T.game()!==g)return;
  if(item.url){window.open(item.url,'_blank','noopener');return;}
  if(item.act){const fn=A[item.act];if(fn)return fn({dataset:{...item.data}});return;}
- if(item.route==='planeswalk.html'){location.href='planeswalk.html';return;}
  if(item.route)return go(item.route);
 }
 // The search box answers questions from the app's own data: answer-search.js reads the words, the same lookups
@@ -5108,7 +5107,6 @@ const homeAnswer={
   if(b.discover){if(T.game()!==plan.game&&await A.setGame({dataset:{game:plan.game}})===false)return;return A.ruleCards({dataset:{game:plan.game,discoveryKind:b.discover.kind,discoveryValue:b.discover.value}});}
   if(b.search){S.ui.db.term=b.search.q;S.ui.db.filters=b.search.order==='usd'?{sort:b.search.dir==='asc'?'usdAsc':'usd'}:{};dbInvalidate();await go('#search');if(T.game()==='mtg')return A.dbSearch();return;}
   if(b.route&&/^#wiki\//.test(b.route))return A.wikiOpen({dataset:{game:plan.game,topic:decodeURIComponent(b.route.slice(6))}});
-  if(b.route==='planeswalk.html'){location.href='planeswalk.html';return;}
   if(b.route)return go(b.route);
  },
 };
