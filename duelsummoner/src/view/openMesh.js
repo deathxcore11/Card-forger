@@ -82,47 +82,87 @@ export function buildOpen(map, look) {
   const pieceCaps = (x0, z0) => { const out = []; if (!map.dressCell) return out; const Q2 = 256; for (let qz = Math.floor((z0 - 20) / Q2); qz <= Math.floor((z0 + CHK + 20) / Q2); qz++) for (let qx = Math.floor((x0 - 20) / Q2); qx <= Math.floor((x0 + CHK + 20) / Q2); qx++) { const D = map.dressCell(qx, qz); for (const q of D.kickers || []) out.push(['k', q]); for (const q of D.quarters || []) out.push(['q', q]); } return out; };
   const capAt = (caps, x, z) => { let cap = Infinity; for (const [kind, q] of caps) { if (kind === 'k') { const [kx, ky, kz, ux, uz, len, w, h] = q, dx = x - kx, dz = z - kz, a = dx * ux + dz * uz + len / 2, b = -dx * uz + dz * ux; if (a < -0.2 || a > len + 0.2 || Math.abs(b) > w / 2 + 0.2) continue; cap = Math.min(cap, ky - 0.2 + Math.max(0, Math.floor(Math.min(1, a / len) * h / BQ)) * BQ); }
       else { const [kx, ky, kz, ux, uz, w] = q, dx = x - kx, dz = z - kz, a = dx * ux + dz * uz, b = -dx * uz + dz * ux; if (a < -0.2 || a > 3.4 || Math.abs(b) > w / 2 + 0.2) continue; cap = Math.min(cap, groundAt(map, kx, kz) - 0.2); } } return cap; };
-  const blockGround = (Bd, x0, z0, step, n, W1, V, skip) => {
-    const M = Math.round(CHK / 0.25), c = CHK / M, Hq = new Float32Array(M * M), caps = pieceCaps(x0, z0);
-    const PC = chunkParks.length || chunkPlaces.length ? new Int32Array(M * M) : null, pcol = (i, j, k) => (PC && PC[j * M + i] ? dim(PC[j * M + i], k) : 0);       // the park stone under each column (0: sand)
-    for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) { const fx = (i + 0.5) * c / step, fz = (j + 0.5) * c / step, ix = Math.min(n - 1, fx | 0), iz = Math.min(n - 1, fz | 0), tx = fx - ix, tz = fz - iz, k = iz * W1 + ix;
-      let h = (V[k] * (1 - tx) + V[k + 1] * tx) * (1 - tz) + (V[k + W1] * (1 - tx) + V[k + W1 + 1] * tx) * tz; if (caps.length) { const cp = capAt(caps, x0 + (i + 0.5) * c, z0 + (j + 0.5) * c); if (h > cp) h = cp; } let pc = -1; if (chunkPlaces.length) { const X = x0 + (i + 0.5) * c, Z = z0 + (j + 0.5) * c; for (const P of chunkPlaces) { const e = placeExact(P, X, Z, MODE_VIEW); if (e === e) { h = e; pc = placePaint(P, X, Z, lastEval()); break; } } }       // inside a skate place each column is the place's exact shape: its steps, ledges, pools, the aqueduct
+  // The block ground of one fine chunk as a job that can stop and go on: its column heights, then its tops, its walls facing x, its walls facing z and its edge walls, each loop
+  // run in the same order as one made at once, so a chunk made over several frames is the same mesh, call for call. blockStep runs rows until `units` of work are spent and
+  // returns what it spent; the work is counted (columns, place reads, corners made: 10 units are about a microsecond of a desktop browser), never timed, so a replay makes the same chunk on the same frame everywhere.
+  const blockJob = (Bd, x0, z0, step, n, W1, V, skip) => {
+    const M = Math.round(CHK / 0.25);
+    return { Bd, x0, z0, step, n, W1, V, skip, M, c: CHK / M, Hq: new Float32Array(M * M), caps: pieceCaps(x0, z0), PC: chunkParks.length || chunkPlaces.length ? new Int32Array(M * M) : null, st: 0, r: 0 };       // (PC: the park stone under each column, 0: sand)
+  };
+  const blockStep = (J, units) => {
+    const Bd = J.Bd, x0 = J.x0, z0 = J.z0, step = J.step, n = J.n, W1 = J.W1, V = J.V, skip = J.skip, M = J.M, c = J.c, Hq = J.Hq, caps = J.caps, PC = J.PC, UP = [0, 1, 0], pcol = (i, j, k) => (PC && PC[j * M + i] ? dim(PC[j * M + i], k) : 0);
+    let spent = 0;
+    while (J.st < 5 && spent < units) {
+      const v0 = Bd.pos.length;
+      if (J.st === 0) { const j = J.r; let pe = 0, hit = 0;
+    for (let i = 0; i < M; i++) { const fx = (i + 0.5) * c / step, fz = (j + 0.5) * c / step, ix = Math.min(n - 1, fx | 0), iz = Math.min(n - 1, fz | 0), tx = fx - ix, tz = fz - iz, k = iz * W1 + ix;
+      let h = (V[k] * (1 - tx) + V[k + 1] * tx) * (1 - tz) + (V[k + W1] * (1 - tx) + V[k + W1 + 1] * tx) * tz; if (caps.length) { const cp = capAt(caps, x0 + (i + 0.5) * c, z0 + (j + 0.5) * c); if (h > cp) h = cp; } let pc = -1; if (chunkPlaces.length) { const X = x0 + (i + 0.5) * c, Z = z0 + (j + 0.5) * c; for (const P of chunkPlaces) { pe++; const e = placeExact(P, X, Z, MODE_VIEW); if (e === e) { h = e; pc = placePaint(P, X, Z, lastEval()); hit++; break; } } }       // inside a skate place each column is the place's exact shape: its steps, ledges, pools, the aqueduct
       Hq[j * M + i] = skip && skip(x0 + (i + 0.5) * c, z0 + (j + 0.5) * c) ? NaN : Math.round(h / BQ) * BQ; if (PC) PC[j * M + i] = pc >= 0 ? pc : parkPaint(x0 + (i + 0.5) * c, z0 + (j + 0.5) * c, h); }       // (NaN: the mountain face, drawn smooth)
-    const UP = [0, 1, 0];
-    for (let j = 0; j < M; j++) for (let i = 0; i < M;) { const h = Hq[j * M + i]; if (h !== h) { i++; continue; } let e = i + 1; while (e < M && e - i < 32 && Hq[j * M + e] === h && (!PC || PC[j * M + e] === PC[j * M + i])) e++; const col = pcol(i, j, 1) || sandBlock(x0 + (i + e) / 2 * c, z0 + j * c, 1);
+        spent += M * (0.5 + caps.length + (PC && chunkParks.length ? 2 : 0)) + pe * 0.25 + hit * 4; }       // one row of column heights (a column inside a place costs most: its exact shape and paint)
+      else if (J.st === 1) { const j = J.r;
+    for (let i = 0; i < M;) { const h = Hq[j * M + i]; if (h !== h) { i++; continue; } let e = i + 1; while (e < M && e - i < 32 && Hq[j * M + e] === h && (!PC || PC[j * M + e] === PC[j * M + i])) e++; const col = pcol(i, j, 1) || sandBlock(x0 + (i + e) / 2 * c, z0 + j * c, 1);
       const o = 0.002; Bd.quadN([x0 + i * c - o, h, z0 + j * c - o], [x0 + e * c + o, h, z0 + j * c - o], [x0 + e * c + o, h, z0 + (j + 1) * c + o], [x0 + i * c - o, h, z0 + (j + 1) * c + o], UP, UP, col); i = e; }       // tops, 2 mm over their edges (no T-junction cracks)
-    for (let i = 0; i < M - 1; i++) for (let j = 0; j < M;) { const a = Hq[j * M + i], b = Hq[j * M + i + 1]; if (a === b || a !== a || b !== b) { j++; continue; } let e = j + 1; while (e < M && e - j < 32 && Hq[e * M + i] === a && Hq[e * M + i + 1] === b && (!PC || PC[e * M + i + (a > b ? 0 : 1)] === PC[j * M + i + (a > b ? 0 : 1)])) e++;
+      }
+      else if (J.st === 2) { const i = J.r;
+    for (let j = 0; j < M;) { const a = Hq[j * M + i], b = Hq[j * M + i + 1]; if (a === b || a !== a || b !== b) { j++; continue; } let e = j + 1; while (e < M && e - j < 32 && Hq[e * M + i] === a && Hq[e * M + i + 1] === b && (!PC || PC[e * M + i + (a > b ? 0 : 1)] === PC[j * M + i + (a > b ? 0 : 1)])) e++;
       const x = x0 + (i + 1) * c, lo = Math.min(a, b), hi = Math.max(a, b); Bd.quadN([x, lo - 0.002, z0 + j * c - 0.002], [x, lo - 0.002, z0 + e * c + 0.002], [x, hi + 0.002, z0 + e * c + 0.002], [x, hi + 0.002, z0 + j * c - 0.002], [a > b ? 1 : -1, 0, 0], UP, pcol(i + (a > b ? 0 : 1), j, 0.88) || sandBlock(x, z0 + j * c, 0.88)); j = e; }       // walls facing x
-    for (let j = 0; j < M - 1; j++) for (let i = 0; i < M;) { const a = Hq[j * M + i], b = Hq[(j + 1) * M + i]; if (a === b || a !== a || b !== b) { i++; continue; } let e = i + 1; while (e < M && e - i < 32 && Hq[j * M + e] === a && Hq[(j + 1) * M + e] === b && (!PC || PC[(j + (a > b ? 0 : 1)) * M + e] === PC[(j + (a > b ? 0 : 1)) * M + i])) e++;
+      }
+      else if (J.st === 3) { const j = J.r;
+    for (let i = 0; i < M;) { const a = Hq[j * M + i], b = Hq[(j + 1) * M + i]; if (a === b || a !== a || b !== b) { i++; continue; } let e = i + 1; while (e < M && e - i < 32 && Hq[j * M + e] === a && Hq[(j + 1) * M + e] === b && (!PC || PC[(j + (a > b ? 0 : 1)) * M + e] === PC[(j + (a > b ? 0 : 1)) * M + i])) e++;
       const z = z0 + (j + 1) * c, lo = Math.min(a, b), hi = Math.max(a, b); Bd.quadN([x0 + i * c - 0.002, lo - 0.002, z], [x0 + e * c + 0.002, lo - 0.002, z], [x0 + e * c + 0.002, hi + 0.002, z], [x0 + i * c - 0.002, hi + 0.002, z], [0, 0, a > b ? 1 : -1], UP, pcol(i, j + (a > b ? 0 : 1), 0.88) || sandBlock(x0 + i * c, z, 0.88)); i = e; }       // walls facing z
+      }
+      else {
     { const edge = (len, H, P, out) => { for (let k = 0; k < len;) { const h = H(k); if (h !== h) { k++; continue; } let e = k + 1; while (e < len && e - k < 32 && H(e) === h) e++; const [p0, p1] = P(k, e); Bd.quadN([p0[0], h - 2.4, p0[1]], [p1[0], h - 2.4, p1[1]], [p1[0], h, p1[1]], [p0[0], h, p0[1]], out, UP, sandBlock(p0[0], p0[1], 0.88)); k = e; } };       // the chunk's own edge walls, 2.4 m down: where the next chunk steps lower there is sand, not a dark seam
       edge(M, k => Hq[k], (k, e) => [[x0 + k * c, z0], [x0 + e * c, z0]], [0, 0, -1]); edge(M, k => Hq[(M - 1) * M + k], (k, e) => [[x0 + k * c, z0 + CHK], [x0 + e * c, z0 + CHK]], [0, 0, 1]);
       edge(M, k => Hq[k * M], (k, e) => [[x0, z0 + k * c], [x0, z0 + e * c]], [-1, 0, 0]); edge(M, k => Hq[k * M + M - 1], (k, e) => [[x0 + CHK, z0 + k * c], [x0 + CHK, z0 + e * c]], [1, 0, 0]); }
-  };
-  // one chunk's ground at a cell size, with a 3 m skirt all round
-  const grid = (Bd, x0, z0, step) => {
-    chunkParks = PK ? PK.inRect(x0 - 4, z0 - 4, x0 + CHK + 4, z0 + CHK + 4).filter(P => P.type !== 'place') : []; chunkPlaces = PK && PK.placesIn ? PK.placesIn(x0 - 1, z0 - 1, x0 + CHK + 1, z0 + CHK + 1) : [];
-    const n = Math.round(CHK / step), W1 = n + 1, V = new Float32Array(W1 * W1), sink = blocksOn && step > 2 ? 0.08 : 0; for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) V[j * W1 + i] = gh(x0 + i * step, z0 + j * step) - sink;       // (block look: the far smooth ground 8 cm under the block tops)
-    const NV = new Array(W1 * W1), CV = new Array(W1 * W1), E = 3;       // a normal from the slope over 6 m and a colour at every corner: the ground is lit and tinted smoothly, never per facet
-    const W2 = n + 3, Vp = new Float32Array(W2 * W2); for (let j = -1; j <= n + 1; j++) for (let i = -1; i <= n + 1; i++) Vp[(j + 1) * W2 + i + 1] = (i >= 0 && i <= n && j >= 0 && j <= n) ? V[j * W1 + i] + sink : gh(x0 + i * step, z0 + j * step);       // one ring of extra heights: the normals come from the grid itself (they used four extra height reads a corner)
-    for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const x = x0 + i * step, z = z0 + j * step, gx = (Vp[(j + 1) * W2 + i + 2] - Vp[(j + 1) * W2 + i]) / (2 * step), gz = (Vp[(j + 2) * W2 + i + 1] - Vp[j * W2 + i + 1]) / (2 * step), l = Math.sqrt(gx * gx + 1 + gz * gz), nn = [-gx / l, 1 / l, -gz / l]; NV[j * W1 + i] = nn; CV[j * W1 + i] = colour(x, z, V[j * W1 + i], nn[0], nn[1], nn[2]); }
-    const P = (i, j) => [x0 + i * step, V[j * W1 + i], z0 + j * step], tv = (A, B, C) => Bd.triV([P(...A), P(...B), P(...C)], [NV[A[1] * W1 + A[0]], NV[B[1] * W1 + B[0]], NV[C[1] * W1 + C[0]]], [CV[A[1] * W1 + A[0]], CV[B[1] * W1 + B[0]], CV[C[1] * W1 + C[0]]]);
-    const EQ = map.edgeQ, mtn = EQ && blocksOn && step <= 2 && [[0, 0], [CHK, 0], [0, CHK], [CHK, CHK], [CHK / 2, CHK / 2]].some(([a, b]) => EQ(x0 + a, z0 + b) > -40), face = (i, j) => EQ(x0 + i * step, z0 + j * step) > 0 || EQ(x0 + (i + 1) * step, z0 + j * step) > 0 || EQ(x0 + i * step, z0 + (j + 1) * step) > 0 || EQ(x0 + (i + 1) * step, z0 + (j + 1) * step) > 0;
-    if (blocksOn && step <= 2) blockGround(Bd, x0, z0, step, n, W1, V, mtn ? (x, z) => EQ(x, z) > 0.3 : null);       // the block look: 24 cm sand columns over the smooth collision surface (near chunks only); the quarter pipe and the mountain face are smooth rock
-    if (!(blocksOn && step <= 2) || mtn)
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { if (blocksOn && step <= 2 && !face(i, j)) continue; const a = [i, j], b = [i + 1, j], c = [i + 1, j + 1], d = [i, j + 1];
-      if (Math.abs(V[j * W1 + i] - V[(j + 1) * W1 + i + 1]) < Math.abs(V[j * W1 + i + 1] - V[(j + 1) * W1 + i])) { tv(a, c, b); tv(a, d, c); } else { tv(a, d, b); tv(b, d, c); }       // the cut follows the smaller height change (wound to face up)
+      }
+      spent += (Bd.pos.length - v0) / 3 + (J.st ? M / 8 : 0);       // a corner made costs about one column
+      if (++J.r >= [M, M, M - 1, M - 1, 1][J.st]) { J.st++; J.r = 0; }
     }
-    const sk = (p, q, out) => { if (blocksOn && step <= 2) return; const col = dim(sandColour((p[0] + q[0]) / 2, (p[2] + q[2]) / 2, p[1]), 0.8); Bd.quad(p, q, [q[0], q[1] - 3, q[2]], [p[0], p[1] - 3, p[2]], out, col); };
-    for (let i = 0; i < n; i++) { const xa = x0 + i * step; sk([xa, V[i], z0], [xa + step, V[i + 1], z0], [0, 0, -1]); sk([xa, V[n * (n + 1) + i], z0 + CHK], [xa + step, V[n * (n + 1) + i + 1], z0 + CHK], [0, 0, 1]); }
-    for (let j = 0; j < n; j++) { const za = z0 + j * step; sk([x0, V[j * (n + 1)], za], [x0, V[(j + 1) * (n + 1)], za + step], [-1, 0, 0]); sk([x0 + CHK, V[j * (n + 1) + n], za], [x0 + CHK, V[(j + 1) * (n + 1) + n], za + step], [1, 0, 0]); }
+    return spent;
   };
+  // one chunk's ground at a cell size, with a 3 m skirt all round. gridJob reads its heights, normals and colours; gridStep makes its mesh (a fine chunk's blocks a slice at a time,
+  // see blockJob) and returns the work spent; grid makes it all at once
+  const gridJob = (Bd, x0, z0, step) => {
+    chunkParks = PK ? PK.inRect(x0 - 4, z0 - 4, x0 + CHK + 4, z0 + CHK + 4).filter(P => P.type !== 'place') : []; chunkPlaces = PK && PK.placesIn ? PK.placesIn(x0 - 1, z0 - 1, x0 + CHK + 1, z0 + CHK + 1) : [];
+    const n = Math.round(CHK / step), W1 = n + 1, W2 = n + 3;
+    return { Bd, x0, z0, step, n, W1, W2, V: new Float32Array(W1 * W1), Vp: new Float32Array(W2 * W2), NV: new Array(W1 * W1), CV: new Array(W1 * W1), sink: blocksOn && step > 2 ? 0.08 : 0, parks: chunkParks, places: chunkPlaces, st: 0, r: 0, blk: null, tail: null, tailW: 0, done: false };
+  };
+  const gridStep = (G, units) => {
+    chunkParks = G.parks; chunkPlaces = G.places; let s = 0;       // (a far chunk made between two slices set its own)
+    const Bd = G.Bd, x0 = G.x0, z0 = G.z0, step = G.step, n = G.n, W1 = G.W1, W2 = G.W2, V = G.V, Vp = G.Vp, NV = G.NV, CV = G.CV, sink = G.sink;
+    while (G.st < 3 && s < units) {       // its heights, a ring of extra heights round them, then a normal and a colour at every corner, a row at a time (a height read counts 20, a corner 25)
+      const j = G.r;
+      if (G.st === 0) { for (let i = 0; i <= n; i++) V[j * W1 + i] = gh(x0 + i * step, z0 + j * step) - sink; s += W1 * 20; if (++G.r > n) { G.st++; G.r = -1; } }       // (block look: the far smooth ground 8 cm under the block tops)
+      else if (G.st === 1) { for (let i = -1; i <= n + 1; i++) Vp[(j + 1) * W2 + i + 1] = (i >= 0 && i <= n && j >= 0 && j <= n) ? V[j * W1 + i] + sink : gh(x0 + i * step, z0 + j * step); s += j < 0 || j > n ? W2 * 20 : 40; if (++G.r > n + 1) { G.st++; G.r = 0; } }       // one ring of extra heights: the normals come from the grid itself (they used four extra height reads a corner)
+      else { for (let i = 0; i <= n; i++) { const x = x0 + i * step, z = z0 + j * step, gx = (Vp[(j + 1) * W2 + i + 2] - Vp[(j + 1) * W2 + i]) / (2 * step), gz = (Vp[(j + 2) * W2 + i + 1] - Vp[j * W2 + i + 1]) / (2 * step), l = Math.sqrt(gx * gx + 1 + gz * gz), nn = [-gx / l, 1 / l, -gz / l]; NV[j * W1 + i] = nn; CV[j * W1 + i] = colour(x, z, V[j * W1 + i], nn[0], nn[1], nn[2]); } s += W1 * 25; if (++G.r > n) G.st++; }       // a normal from the slope over 6 m and a colour at every corner: the ground is lit and tinted smoothly, never per facet
+    }
+    if (G.st < 3) return s;
+    if (!G.tail) {       // once: the block job (or nothing) and the rest of the mesh
+      const P = (i, j) => [x0 + i * step, V[j * W1 + i], z0 + j * step], tv = (A, B, C) => Bd.triV([P(...A), P(...B), P(...C)], [NV[A[1] * W1 + A[0]], NV[B[1] * W1 + B[0]], NV[C[1] * W1 + C[0]]], [CV[A[1] * W1 + A[0]], CV[B[1] * W1 + B[0]], CV[C[1] * W1 + C[0]]]);
+      const EQ = map.edgeQ, mtn = EQ && blocksOn && step <= 2 && [[0, 0], [CHK, 0], [0, CHK], [CHK, CHK], [CHK / 2, CHK / 2]].some(([a, b]) => EQ(x0 + a, z0 + b) > -40), face = (i, j) => EQ(x0 + i * step, z0 + j * step) > 0 || EQ(x0 + (i + 1) * step, z0 + j * step) > 0 || EQ(x0 + i * step, z0 + (j + 1) * step) > 0 || EQ(x0 + (i + 1) * step, z0 + (j + 1) * step) > 0;
+      const blk = blocksOn && step <= 2 ? blockJob(Bd, x0, z0, step, n, W1, V, mtn ? (x, z) => EQ(x, z) > 0.3 : null) : null;       // the block look: 24 cm sand columns over the smooth collision surface (near chunks only); the quarter pipe and the mountain face are smooth rock
+      const tail = () => {
+      if (!(blocksOn && step <= 2) || mtn)
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { if (blocksOn && step <= 2 && !face(i, j)) continue; const a = [i, j], b = [i + 1, j], c = [i + 1, j + 1], d = [i, j + 1];
+        if (Math.abs(V[j * W1 + i] - V[(j + 1) * W1 + i + 1]) < Math.abs(V[j * W1 + i + 1] - V[(j + 1) * W1 + i])) { tv(a, c, b); tv(a, d, c); } else { tv(a, d, b); tv(b, d, c); }       // the cut follows the smaller height change (wound to face up)
+      }
+      const sk = (p, q, out) => { if (blocksOn && step <= 2) return; const col = dim(sandColour((p[0] + q[0]) / 2, (p[2] + q[2]) / 2, p[1]), 0.8); Bd.quad(p, q, [q[0], q[1] - 3, q[2]], [p[0], p[1] - 3, p[2]], out, col); };
+      for (let i = 0; i < n; i++) { const xa = x0 + i * step; sk([xa, V[i], z0], [xa + step, V[i + 1], z0], [0, 0, -1]); sk([xa, V[n * (n + 1) + i], z0 + CHK], [xa + step, V[n * (n + 1) + i + 1], z0 + CHK], [0, 0, 1]); }
+      for (let j = 0; j < n; j++) { const za = z0 + j * step; sk([x0, V[j * (n + 1)], za], [x0, V[(j + 1) * (n + 1)], za + step], [-1, 0, 0]); sk([x0 + CHK, V[j * (n + 1) + n], za], [x0 + CHK, V[(j + 1) * (n + 1) + n], za + step], [1, 0, 0]); }
+      };
+      G.blk = blk; G.tail = tail; G.tailW = mtn ? n * n * 4 : n;
+    }
+    if (G.blk && G.blk.st < 5) { if (s >= units) return s; s += blockStep(G.blk, units - s); if (G.blk.st < 5 || units !== Infinity) return s; }
+    G.tail(); G.done = true; return s + G.tailW;
+  };
+  const grid = (Bd, x0, z0, step) => { gridStep(gridJob(Bd, x0, z0, step), Infinity); };
   const fadeU = { cam: { value: new T.Vector3() }, pl: { value: new T.Vector3() } }; group.userData.fade = fadeU;
   const tex = streakTex(); let shared = null, tris = 0;
-  const meshOf = (Bd, streaks) => {                                                            // every chunk mesh shares one material
+  const meshOf = (Bd, streaks, later) => {                                                     // every chunk mesh shares one material (later: its bounding sphere is left to the caller)
     const m = Bd.mesh(false, BIG ? undefined : fadeU); if (!shared) { shared = m.material; shared.flatShading = false; shared.map = blocksOn ? null : tex; mountainFog(shared); if (blocksOn && BIG) groundPattern(shared, detailLevel() === 'low'); shared.needsUpdate = true; } else { m.material.dispose(); m.material = shared; }
-    if (streaks) { const p = m.geometry.attributes.position, uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); uv[i * 2] = (x * cw + z * sw) / 24; uv[i * 2 + 1] = (-x * sw + z * cw) / 12; } m.geometry.setAttribute('uv', new T.BufferAttribute(uv, 2)); }
-    tris += Bd.pos.length / 9 | 0; m.geometry.computeBoundingSphere(); return m;
+    if (streaks && shared.map) { const p = m.geometry.attributes.position, uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); uv[i * 2] = (x * cw + z * sw) / 24; uv[i * 2 + 1] = (-x * sw + z * cw) / 12; } m.geometry.setAttribute('uv', new T.BufferAttribute(uv, 2)); }
+    tris += Bd.pos.length / 9 | 0; if (!later) m.geometry.computeBoundingSphere(); return m;       // (the streak map's uv only when the material has the map: the block look has none)
   };
   let dshared = null; const dmesh = Bd => { const m = Bd.mesh(false, fadeU); if (!dshared) { dshared = m.material; if (blocksOn) { dshared.flatShading = false; dshared.needsUpdate = true; } } else { m.material.dispose(); m.material = dshared; } return m; };
   const chunks = [];
@@ -135,17 +175,42 @@ export function buildOpen(map, look) {
   }
   // the controller: a tiny always-drawn mesh whose onBeforeRender sees the camera and shows each chunk at the right detail
   const ctl = new T.Mesh(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute([0, 0, 0, 0, 0.01, 0, 0.01, 0, 0], 3)), new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); ctl.frustumCulled = false;
-  let built = 0; const stats = group.userData.stats = { near: 0, far: 0, dress: 0, builtNear: 0 };
+  let built = 0; const stats = group.userData.stats = { near: 0, far: 0, dress: 0, builtNear: 0, nearWait: 0 };
+  // a fine ground chunk made over frames: its heights (gridJob), its blocks a slice at a time (gridStep), each slice's corners packed away at once (no list ever grows big: growing one
+  // copies it and a big one stalls the page to collect), then one packed array each for position, normal and colour, the mesh on them as they are, and its bounding sphere found as
+  // three.js finds it (the box's centre, the farthest corner) over a few frames. Then it is added hidden and the far mesh is swapped for it on the next frame. Returns the work spent
+  // (10 units are about a microsecond of a desktop browser; units = Infinity makes it all at once)
+  const nearStep = (c, units) => {
+    const J = c.job || (c.job = { N: new Builder(), g: null, seg: [], nf: 0, lo: [Infinity, Infinity, Infinity], hi: [-Infinity, -Infinity, -Infinity], A: null, k: 0, off: 0, m: null, r2: 0, v: 0, st: 0 }), N = J.N; let s = 0;
+    while (J.st < 6 && s < units) {
+      if (J.st === 0) { J.g = gridJob(N, c.x0, c.z0, 2); s += 200; J.st++; }
+      else if (J.st === 1) { s += gridStep(J.g, units - s); const n = N.pos.length;
+        if (n) { const P = new Float32Array(N.pos), lo = J.lo, hi = J.hi; for (let k = 0; k < n; k += 3) { const x = P[k], y = P[k + 1], z = P[k + 2]; if (x < lo[0]) lo[0] = x; if (y < lo[1]) lo[1] = y; if (z < lo[2]) lo[2] = z; if (x > hi[0]) hi[0] = x; if (y > hi[1]) hi[1] = y; if (z > hi[2]) hi[2] = z; }
+          J.seg.push([P, new Float32Array(N.nor), new Float32Array(N.col)]); J.nf += n; N.pos = []; N.nor = []; N.col = []; s += n / 4; }       // (the box as three.js makes it: the same comparisons over the same float corners)
+        if (J.g.done) J.st++; }
+      else if (J.st === 2) { J.A = [new Float32Array(J.nf), new Float32Array(J.nf), new Float32Array(J.nf)]; s += J.nf / 16; J.st++; }
+      else if (J.st === 3) { while (J.k < J.seg.length && s < units) { const S = J.seg[J.k++]; for (let a = 0; a < 3; a++) J.A[a].set(S[a], J.off); J.off += S[0].length; s += S[0].length / 8; } if (J.k >= J.seg.length) { J.seg = null; J.st++; } }
+      else if (J.st === 4) {       // the mesh: on the shared material (the block look has no streak map, so no uv); a look with the map goes the long way, through meshOf
+        if (shared && !shared.map) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(J.A[0], 3)); g.setAttribute('normal', new T.BufferAttribute(J.A[1], 3)); g.setAttribute('color', new T.BufferAttribute(J.A[2], 3)); J.m = new T.Mesh(g, shared); tris += J.nf / 9 | 0; }
+        else { N.pos = J.A[0]; N.nor = J.A[1]; N.col = J.A[2]; J.m = meshOf(N, true, true); }
+        J.m.geometry.boundingSphere = new T.Sphere(J.nf ? new T.Vector3(J.lo[0], J.lo[1], J.lo[2]).add(new T.Vector3(J.hi[0], J.hi[1], J.hi[2])).multiplyScalar(0.5) : new T.Vector3(), 0); s += 300; J.st++; }       // (an empty box: centre 0, as three.js)
+      else {       // the farthest corner from the centre, a run of corners a step
+        const P = J.A[0], C = J.m.geometry.boundingSphere.center, n = J.nf / 3, e = Math.min(n, J.v + Math.max(1, Math.ceil((units - s) / 0.25)));
+        let r2 = J.r2; for (let v = J.v; v < e; v++) { const dx = C.x - P[v * 3], dy = C.y - P[v * 3 + 1], dz = C.z - P[v * 3 + 2]; r2 = Math.max(r2, dx * dx + dy * dy + dz * dz); } s += (e - J.v) * 0.25; J.r2 = r2; J.v = e;
+        if (e >= n) { J.m.geometry.boundingSphere.radius = Math.sqrt(r2); c.near = J.m; c.near.visible = false; group.add(c.near); c.job = null; stats.builtNear++; J.st++; } }
+    }
+    return s;
+  };
   // ---- the big world: chunks and landmarks are made as the camera comes near and dropped behind it
   GONE.clear(); SMASH.fn = (x, z) => { for (const c of bigChunks.values()) if (x >= c.x0 && x < c.x0 + CHK && z >= c.z0 && z < c.z0 + CHK) c.dressDirty = true; for (const e of placeMeshes.values()) if (Math.hypot(x - e.P.x, z - e.P.z) < e.P.R0 + 8) e.dirty = true; };       // a smashed park prop: its place is laid again without it (the new mesh is made before the old one goes, so nothing blinks)
   setPlaceGone((x, z) => { if (!GONE.size) return false; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (GONE.has(goneKey(x + a * 0.01, z + b * 0.01))) return true; return false; });       // a new map starts whole; a smashed prop marks its chunk to be laid again
-  const placeMeshes = new Map(), bigChunks = new Map(), lmMeshes = new Map(), HZ = 0xe8d6b0, FARB = 520, FREEB = 700, LM_ON = 330, LM_MAX = 1900;       // (landmarks stop short of the horizon range, view/horizon.js, which starts 2 km out)
+  const placeMeshes = new Map(), bigChunks = new Map(), lmMeshes = new Map(), HZ = 0xe8d6b0, FARB = 520, FREEB = 700, NEAR_PRE = 170, LM_ON = 330, LM_MAX = 1900;       // (landmarks stop short of the horizon range, view/horizon.js, which starts 2 km out)
   const hazeC = look.sky ? look.sky[1] : HZ, tintB = B => ({ quad: (a, b, c, d, nrm, col) => B.quad(a, b, c, d, nrm, mixc(themeCol(col), hazeC, 0.42)), tri: (a, b, c, nrm, col) => B.tri(a, b, c, nrm, mixc(themeCol(col), hazeC, 0.42)) });       // a landmark far off keeps its own flat colours, pulled toward the haze (it is drawn unlit and unfogged, so it never dissolves into the sky)
   const PARK = ['kickers', 'quarters', 'ledges', 'poles'], dressNear = (qx, qz) => { const d = Object.assign({}, map.dressCell(qx, qz)); for (const k of PARK) { d[k] = []; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) d[k] = d[k].concat(map.dressCell(qx + i, qz + j)[k] || []); } return d; };       // a park piece can stand outside the cell that laid it (the kill bowl's quarter pipes): each is drawn by the chunk it stands in
   const subMap = (qx, qz) => { const C = map.cell(qx, qz); return { dress: dressNear(qx, qz), sites: map.sites, blocks: C.blocks, gate: map.gate, spawn: map.spawn, far: {}, viewFn: map.viewFn, dune: map.dune }; };
   let this_frame = 0;
   const bigUpdate = (cam, budget) => {
-    const ci0 = Math.floor(cam.x / CHK), cj0 = Math.floor(cam.z / CHK), R = Math.ceil(FARB / CHK) + 1; let made = 0, dm = 0; const stats2 = stats; stats2.near = 0; stats2.far = 0; stats2.dress = 0;
+    const ci0 = Math.floor(cam.x / CHK), cj0 = Math.floor(cam.z / CHK), R = Math.ceil(FARB / CHK) + 1; let made = 0, dm = 0, pick = null, pickD = 0; const stats2 = stats; stats2.near = 0; stats2.far = 0; stats2.dress = 0; stats2.nearWait = 0;
     for (let r = 0; r <= R; r++) for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
       if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue; const ci = ci0 + dx, cj = cj0 + dz, key = (ci + 600) * 1200 + (cj + 600); let c = bigChunks.get(key);
       const x0 = ci * CHK, z0 = cj * CHK; if (!c) { if (made >= budget.far || Math.hypot(Math.max(0, Math.abs(cam.x - x0 - CHK / 2) - CHK / 2), Math.max(0, Math.abs(cam.z - z0 - CHK / 2) - CHK / 2)) > FARB) continue; if (map.outer(x0 + 32, z0 + 32)) continue;
@@ -155,13 +220,16 @@ export function buildOpen(map, look) {
       const dx = Math.max(0, Math.abs(cam.x - c.cx) - CHK / 2), dz = Math.max(0, Math.abs(cam.z - c.cz) - CHK / 2), d = Math.sqrt(dx * dx + dz * dz);
       if (d > FREEB) { group.remove(c.far); c.far.geometry.dispose(); if (c.near) { group.remove(c.near); c.near.geometry.dispose(); } if (c.dress) { group.remove(c.dress); c.dress.geometry.dispose(); } bigChunks.delete(c.key); continue; }
       const wantNear = c.nearOn ? d < NEAR_OFF : d < NEAR_ON;
-      if (wantNear && !c.near && built < budget.near) { const N = new Builder(); grid(N, c.x0, c.z0, 2); c.near = meshOf(N, true); group.add(c.near); built++; stats.builtNear++; }
+      if (wantNear && !c.near && built < budget.near) { nearStep(c, Infinity); built++; }       // the first frame of a map: the fine ground round the camera at once
+      else if (!c.near && d < NEAR_PRE && (!pick || d < pickD)) { pick = c; pickD = d; }       // else the nearest chunk still without it is made a slice a frame (below), from 170 m out, so it is ready before 120 m
+      if (c.job && d > 380) c.job = null;       // a half-made chunk left far behind is dropped
       if (c.near && !wantNear && d > 380) { group.remove(c.near); c.near.geometry.dispose(); c.near = null; }
       c.nearOn = wantNear && !!c.near; if (c.near) c.near.visible = c.nearOn; c.far.visible = !c.nearOn && d < FARB + 40;
       if ((!c.dressBuilt || c.dressDirty) && d < DRESS_ON && (dm < budget.dress || c.dressDirty)) { dm++; c.dressBuilt = true; const old = c.dressDirty ? c.dress : null, was = old ? old.visible : false; c.dressDirty = false; c.dress = null; const qx = Math.floor(c.x0 / WQ), qz = Math.floor(c.z0 / WQ), D = new Builder(); addDressing(D, subMap(qx, qz), (x, z) => x >= c.x0 && x < c.x0 + CHK && z >= c.z0 && z < c.z0 + CHK); if (D.pos.length) { c.dress = dmesh(D); c.dress.geometry.computeBoundingSphere(); c.dress.visible = false; tris += D.pos.length / 9 | 0; group.add(c.dress); } if (old) { if (c.dress) c.dress.visible = was; group.remove(old); old.geometry.dispose(); } }       // a chunk whose prop was smashed is laid again at once; the old mesh stays until the new one is in, so nothing blinks
       if (c.dress) c.dress.visible = c.dress.visible ? d < DRESS_OFF : d < DRESS_ON;
-      if (c.nearOn) stats.near++; else if (c.far.visible) stats.far++; if (c.dress && c.dress.visible) stats.dress++;
+      if (c.nearOn) stats.near++; else if (c.far.visible) stats.far++; if (c.dress && c.dress.visible) stats.dress++; if (wantNear && !c.near) stats.nearWait++;       // (nearWait: chunks inside 120 m still on their far mesh; 0 once the ground round a new drop is all made)
     }
+    if (pick && budget.nearU) nearStep(pick, budget.nearU * (pickD >= NEAR_ON ? 1 : stats.nearWait > 4 ? 24 : 8));       // a slice of a fine chunk every frame; 8 times that once it is needed (inside 120 m: a rider faster than the slices), 24 times while a new drop's ground is made (as fast as one chunk every third frame was, without the lumps)
     // the skate places: one mesh each for what stands up in it (walls, columns, rails, palms, the structure model), made as the camera comes within 540 m of its walls and dropped past 660 m
     for (const e of placeMeshes.values()) if (e.dirty) { e.dirty = false; const Bd = new Builder(); buildPlaceMesh(e.P, Bd); const m = Bd.pos.length ? dmesh(Bd) : null; if (m) { m.geometry.computeBoundingSphere(); group.add(m); } if (e.m) { group.remove(e.m); e.m.geometry.dispose(); } e.m = m; }       // laid again after a smash (SMASH.fn)
     if (PK && PK.placesIn) { let pm = budget.dress > 0 || budget.far > 0 ? 1 : 0; for (const P of PK.placesIn(cam.x - 760, cam.z - 760, cam.x + 760, cam.z + 760)) { if (placeMeshes.has(P.id + '@' + P.x)) continue; const d = Math.max(0, Math.hypot(cam.x - P.x, cam.z - P.z) - P.R0); if (d > 540 || pm <= 0) continue; pm--; const Bd = new Builder(); buildPlaceMesh(P, Bd); const m = Bd.pos.length ? dmesh(Bd) : null; if (m) { m.geometry.computeBoundingSphere(); group.add(m); tris += Bd.pos.length / 9 | 0; } const lq = buildLiquidMesh(P); if (lq) group.add(lq); placeMeshes.set(P.id + '@' + P.x, { P, m, lq }); }       // (lq: its liquids and danger surfaces, one mesh, view/liquidView.js)
@@ -179,7 +247,7 @@ export function buildOpen(map, look) {
     sh.vertexShader = 'varying float vWY;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWY = (modelMatrix * vec4(transformed, 1.0)).y;');
     sh.fragmentShader = 'uniform float uY0; uniform float uH; varying float vWY;\n' + sh.fragmentShader.replace('#include <fog_fragment>', '#ifdef USE_FOG\n float lt = smoothstep(0.08, 0.75, (vWY - uY0) / uH);\n gl_FragColor.rgb = mix(fogColor, gl_FragColor.rgb, lt * lt * 0.9);\n#endif'); }; return m; };
   const update = cam => {
-    if (BIG) { const f = (this_frame = (this_frame + 1) % 3); bigUpdate(cam, f === 0 ? { far: 2, near: 1, dress: 0, lm: 1 } : f === 1 ? { far: 0, near: 0, dress: 1, lm: 0 } : { far: 2, near: 0, dress: 0, lm: 1 }); return; }       // spread over frames: a fine ground chunk, a chunk of dressing and a few far chunks never land on the same frame (each costs a few ms)
+    if (BIG) { const f = (this_frame = (this_frame + 1) % 3); bigUpdate(cam, f === 0 ? { far: 2, near: 0, nearU: 8000, dress: 0, lm: 1 } : f === 1 ? { far: 0, near: 0, nearU: 4000, dress: 1, lm: 0 } : { far: 2, near: 0, nearU: 8000, dress: 0, lm: 1 }); return; }       // spread over frames: a chunk of dressing and a few far chunks never land on the same frame (each costs a few ms); a slice of a fine ground chunk every frame (8000 units, about 1 ms), half that beside the dressing
     let nn = 0, nf = 0, nd = 0;
     for (const c of chunks) {
       const dx = Math.max(0, Math.abs(cam.x - c.cx) - CH / 2), dz = Math.max(0, Math.abs(cam.z - c.cz) - CH / 2), d = Math.sqrt(dx * dx + dz * dz);
