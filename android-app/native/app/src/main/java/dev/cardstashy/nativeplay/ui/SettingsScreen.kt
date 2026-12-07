@@ -136,6 +136,8 @@ fun SettingsScreen(onBack: () -> Unit, onWeb: (String) -> Unit, startTab: String
     ConsoleScreen("Settings", SETTINGS_TABS, tab, toTab, onBack, section, { page = null }, focus, { focus = it }) {
         // The community pop-up and what it opens (a friend's shared binder or deck, a card's page), over the whole screen.
         CommunityLayer(community, onHeader = { ArtPick.open("header") }, onChallenge = onChallenge, web = { url, _ -> onWeb(url) }, onDeck = onDeck)
+        if (community.owner) { val ctx = LocalContext.current
+            OwnerReportsScreen(onBack = { community.owner = false }, toast = { Toast.makeText(ctx, it, Toast.LENGTH_SHORT).show() }) }
     }
 }
 
@@ -357,6 +359,9 @@ private fun signedInSection(page: String?, open: (String?) -> Unit, onWeb: (Stri
     val sync by WorkspaceSync.status.collectAsState()
     val pend by WorkspaceSync.pending.collectAsState()
     val requests = Community.incoming(circle); val friends = circle?.let { Community.friends(it) }
+    // OWNER: asked each time the Account tab opens; {error} or any failure hides it (only the owner's account gets an answer).
+    var ownerSum by remember(session?.userId) { mutableStateOf<OwnerReports.Summary?>(null) }
+    androidx.compose.runtime.LaunchedEffect(session?.userId, layer.owner) { if (!layer.owner) ownerSum = OwnerReports.summary() }
 
     val items = buildList {
         add(ConsoleItem.Block("profile") { ProfileStrip(profile, session?.email) { community = CommunityView.Mine } })
@@ -380,6 +385,7 @@ private fun signedInSection(page: String?, open: (String?) -> Unit, onWeb: (Stri
             add(line("sync", "Account sync", now.trim(),
                 ConsoleCtl.Go(value = label, tone = tone, verb = "Sync now") { scope.launch { WorkspaceSync.syncNow(context) } }, status = paused))
         }
+        ownerSum?.let { addAll(ownerItems(it) { layer.owner = true }) }
         add(ConsoleItem.Head("Friends and privacy"))
         // views.js account-hub-friends: the count, and the requests that wait.
         add(line("friends", "Friends", if (requests > 0) "$requests request${if (requests == 1) "" else "s"} waiting." else "",

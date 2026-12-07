@@ -252,6 +252,32 @@ class ShotTest {
         } finally { dev.cardstashy.nativeplay.ui.PlayerReport.preview = null; dev.cardstashy.nativeplay.ui.Community.data.value = null }
     }
 
+    /** owner-reports-app-1207.md: the Reports screen on a phone (list, an error, a report) and both Thor screens. Sample data, not live. */
+    @Test fun owner1207() {
+        dev.cardstashy.nativeplay.ui.Motion.still = true
+        val now = java.time.Instant.now()
+        fun at(m: Long) = now.minusSeconds(m * 60).toString()
+        val errors = """{"groups":[{"key":"k1","app":"native","message":"TypeError: Cannot read properties of null (reading 'quotes')","count":17,"firstSeen":"${at(400)}","lastSeen":"${at(12)}","isNew":true,"seen":false,
+            "split":[{"app":"native","platform":"android","version":"0.4.120","count":14},{"app":"app","platform":"web","version":"4.3.238","count":3}],
+            "newest":{"app":"native","platform":"android","version":"0.4.120","screen":"Collection › Lightning Bolt › Add copy","device":"Samsung SM-F946U · Android 14","trail":["Collection","Lightning Bolt","Lightly Played","Add copy"],"stack":"TypeError: Cannot read properties of null (reading 'quotes')\n at applyConditionQuotes (condition-feed.js:31)\n at addCopy (app.js:3087)"}},
+            {"key":"k2","app":"app","message":"Website price history failed to load (HTTP 503)","count":9,"firstSeen":"${at(4000)}","lastSeen":"${at(180)}","isNew":false,"seen":true,
+            "split":[{"app":"app","platform":"web","version":"4.3.238","count":9}],"newest":{"app":"app","platform":"web","version":"4.3.238","screen":"value › Price history","device":"1280x720 Chrome 131, Windows","trail":["Value","30 days"],"stack":"Error: HTTP 503\n at loadArchive (pricehist.js:112)"}}]}"""
+        val reports = """{"reports":[{"id":"r1","at":"${at(180)}","reason":"requests","note":"Sent me six requests today after I declined each one.","source":"request","targetId":"u2","targetUsername":"cardflip_4u","reporterUsername":"mossy_deck","reporterBlocked":true,"otherReports":1,
+            "snapshot":{"username":"cardflip_4u","display_name":"Card Flip","bio":"trading cheap, add me for deals","items":[{"kind":"binder","title":"For trade"},{"kind":"deck","title":"Mono Red Aggro"}]}}]}"""
+        dev.cardstashy.nativeplay.ui.OwnerReports.call = { a, _ -> JsonParser.parseString(if (a == "errors") errors else reports).asJsonObject }
+        try {
+            shot("owner1207-errors-phone", 390, 844, 1f) { dev.cardstashy.nativeplay.ui.OwnerReportsScreen({}, {}) }
+            dev.cardstashy.nativeplay.ui.DualScreen.pretend(dev.cardstashy.nativeplay.ui.DualScreen.Panel(2, "Built-in Screen", 1240, 1080, 60f))
+            try {
+                RuntimeEnvironment.setQualifiers("w960dp-h540dp-land-xhdpi")
+                captureRoboImage(File(System.getProperty("shotsDir"), "owner1207-thor-top.png").path) { androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) { dev.cardstashy.nativeplay.ui.OwnerReportsScreen({}, {}) } }
+                RuntimeEnvironment.setQualifiers("w620dp-h540dp-xhdpi")
+                settled(File(System.getProperty("shotsDir"), "owner1207-thor-bottom.png").path) {
+                    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) { androidx.compose.foundation.layout.Box(Modifier.size(1.dp)) { dev.cardstashy.nativeplay.ui.OwnerReportsScreen({}, {}) }; dev.cardstashy.nativeplay.ui.BottomRoot() } }
+            } finally { dev.cardstashy.nativeplay.ui.DualScreen.pretend(null) }
+        } finally { dev.cardstashy.nativeplay.ui.OwnerReports.call = { a, p -> dev.cardstashy.nativeplay.account.Account.ownerReports(a, p) } }
+    }
+
     /** Play before sign-in (Portal 2 report, 4 Nov): held sideways, and upright on a phone. */
     @Test fun signedOutHome() {
         dev.cardstashy.nativeplay.ui.Motion.still = true

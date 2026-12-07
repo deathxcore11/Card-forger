@@ -197,6 +197,18 @@ object Account {
         data
     }
 
+    /** owner_reports (PR 162, c2c47f8e): the owner's errors and player reports; any other account gets {error}, thrown as its sentence. */
+    suspend fun ownerReports(action: String, payload: JsonObject = JsonObject()): JsonObject = withContext(Dispatchers.IO) {
+        val s = _session.value ?: throw IllegalStateException("Sign in first.")
+        val t = token() ?: throw IllegalStateException("Sign in first.")
+        val out = Http.call("POST", "$URL/rest/v1/rpc/owner_reports", headers(t),
+            JsonObject().apply { addProperty("action", action); add("payload", payload) }.toString(), 15000) as? JsonObject
+        if (_session.value?.userId != s.userId) throw IllegalStateException("Your account changed. Please try again.")
+        val data = out ?: JsonObject()
+        data.get("error")?.takeIf { it.isJsonPrimitive }?.let { throw IllegalStateException(it.asString) }
+        data
+    }
+
     /** cloud.js presenceRequest: one community_presence call; quiet on failure (presence is never worth an error on screen). */
     suspend fun presence(action: String, payload: JsonObject = JsonObject()): JsonObject? = withContext(Dispatchers.IO) {
         val s = _session.value ?: return@withContext null

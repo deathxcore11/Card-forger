@@ -699,6 +699,8 @@ private fun ShowcaseDetail(item: JsonObject) = with(Community) {
 @androidx.compose.runtime.Stable
 internal class CommunityLayerState {
     var view by mutableStateOf<CommunityView?>(null)
+    /** Settings › Account › OWNER › Reports is open (OwnerReports.kt). */
+    var owner by mutableStateOf(false)
     /** Edit profile pressed in the pop-up: the account panel opens its editor (app.js editProfile). */
     var editProfile by mutableStateOf(0)
     var deck by mutableStateOf<MetaDeckSheetModel?>(null)
