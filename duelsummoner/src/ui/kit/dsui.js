@@ -253,10 +253,10 @@ function mount(el, opts) {
      With a ladder it climbs: it starts at the lowest rarity and steps up to its own, each step louder */
   ui.toast = o => { const n = document.createElement('div'), lad = o.ladder, ti = lad ? Math.max(0, lad.indexOf(o.r)) : 0;
     n.className = 'toast t-' + (lad ? lad[0] : (o.r || 'c')) + (o.big ? ' big' : ''); if (o.color && !lad) n.style.setProperty('--rc', o.color);
-    n.innerHTML = Q(`<div class="ta">${o.art ? ui.img(o.art) : '<i></i>'}</div><div class="tx"><div class="cap tc">${esc(lad && o.names ? o.names[lad[0]] + (o.capTail || '') : (o.cap || ''))}</div><div class="disp tn">${esc(o.title || '')}</div>${o.text ? `<div class="tt">${esc(o.text)}</div>` : ''}</div>`);
+    n.innerHTML = Q(`<div class="ta">${o.art ? ui.img(o.art) : '<i></i>'}</div><div class="tx"><div class="cap tcap">${esc(lad && o.names ? o.names[lad[0]] + (o.capTail || '') : (o.cap || ''))}</div><div class="disp tn">${esc(o.title || '')}</div>${o.text ? `<div class="tt">${esc(o.text)}</div>` : ''}</div>`);
     D.toasts.appendChild(n); while (D.toasts.children.length > 3) D.toasts.firstChild.remove();
     ui.emit('sfx', { name: 'toast', arg: DSUI.rarityName(o.r) });
-    if (lad) { for (let i = 1; i <= ti; i++) setTimeout(() => { if (!n.isConnected) return; n.className = 'toast up t-' + lad[i] + (o.big ? ' big' : ''); void n.offsetWidth; n.classList.add('tick'); if (o.names) n.querySelector('.tc').textContent = o.names[lad[i]] + (o.capTail || '');
+    if (lad) { for (let i = 1; i <= ti; i++) setTimeout(() => { if (!n.isConnected) return; n.className = 'toast up t-' + lad[i] + (o.big ? ' big' : ''); void n.offsetWidth; n.classList.add('tick'); if (o.names) n.querySelector('.tcap').textContent = o.names[lad[i]] + (o.capTail || '');
         ui.emit('sfx', { name: 'rarity', arg: DSUI.rarityName(lad[i]), step: i }); ui.burstAt(n.querySelector('.ta'), { n: 6 + i * 10, color: getComputedStyle(n).getPropertyValue('--rc').trim() || '#e9c46a', power: .5 + i * .22, size: .7 }); if (i >= 2) ui.shake(i - 1); }, 260 + i * 170); }
     else if (o.burst) setTimeout(() => ui.burstAt(n.querySelector('.ta'), { n: o.burst, color: o.color || '#e9c46a', power: .7, size: .7 }), 120);
     setTimeout(() => { n.classList.add('out'); setTimeout(() => n.remove(), 420); }, o.hold || Math.max(3200, ui.beatMs() * 6) + ti * 170);
