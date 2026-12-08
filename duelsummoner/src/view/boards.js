@@ -13,6 +13,8 @@ export async function loadBoards() {
   catch (e) { state = 'fallback'; why = e.message; console.warn('Boards unavailable, the ride card stays:', e.message); }
   return state === 'ready';
 }
+// a host that loads the four board scripts itself (one that cannot wait on loadBoards) takes them up here once they are in; the web game never calls it
+export function adoptBoards() { if (state !== 'ready' && window.BOARDS && window.BOARDS.make && window.BOARD_DATA) state = 'ready'; return state === 'ready'; }
 // a character's boards, as the data lists them (ten each); null when the character has none
 export const boardsOf = id => (state === 'ready' && window.BOARD_DATA[id] ? window.BOARD_DATA[id].boards : null);
 // the board a character rides: the chosen one when it exists, else the character's first (its Common starter, DUEL-22)
