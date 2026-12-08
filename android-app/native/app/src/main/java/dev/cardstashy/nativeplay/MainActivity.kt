@@ -662,7 +662,10 @@ private fun Table(activity: MainActivity, s: QuickPlay.Setup.Ready, t0: Long, on
             val minBeat = launch { delay(if ((pick as? Pick.Table)?.story != null) 0 else maxOf(400L, 900L - (SystemClock.elapsedRealtime() - t0))) }
             // Backstop (Randall 14 Nov: the table never opened): the screen stops waiting at the cap whatever the gate is still doing.
             val gate = QuickPlay.gateAsync(context, s, controller.firstHand)
-            if (kotlinx.coroutines.withTimeoutOrNull(QuickPlay.GATE_CAP_MS + 500) { gate.await() } == null) android.util.Log.i("Speed", "art gate passed its cap; the table opens and art loads behind")
+            // A match Forge refused never deals a hand: the beat ends as soon as it says so, and the table shows why (Randall 7 Dec).
+            val refused = launch { controller.stage.first { it == dev.cardstashy.nativeplay.match.Stage.FAILED } }
+            if (kotlinx.coroutines.withTimeoutOrNull(QuickPlay.GATE_CAP_MS + 500) { kotlinx.coroutines.selects.select<Unit> { gate.onAwait { }; refused.onJoin { } } } == null) android.util.Log.i("Speed", "art gate passed its cap; the table opens and art loads behind")
+            refused.cancel()
             minBeat.join(); versus = false
         }
         // Pick to table, one line per phase from the same start as the Speed line, so a slow run shows which step took the time (U2).

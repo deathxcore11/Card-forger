@@ -701,6 +701,7 @@ private fun ConsoleNote(text: String, foot: Boolean = false) =
 /** This build's notes: short, plain, what a player would notice. */
 internal const val NEWEST_NOTES = 5
 internal val WHATS_NEW = listOf(
+    "Play" to "Matches start again: the card rules were out of date. If that ever happens again the table says so in plain words instead of hanging on Preparing the table, and the app fetches fresh rules for your next match.",
     "Friends" to "Friends: report a player from their profile or their friend request (you can block them at the same time), friends are found by exact username only, Help has the open-source licences, and if Duel Summoner or Lost Memories stops, the app stays open and offers to start it again.",
     "Play" to "Play: a new menu. Lost Memories and Duel Summoner are Play modes of their own beside Quick Play, Practice, Friends and Story, your coins, seals and packs show on every Play screen, and Planeswalk is gone for now.",
     "Duel Summoner" to "Duel Summoner: a frame-rate readout (three fingers on the screen, F9, or Select + Y on a pad), lighter drawing, steady enemy spawns that keep pace with you, solid and breakable props, Sleeves in place of Spells, the reworked items and Rook the Wire Engineer.",

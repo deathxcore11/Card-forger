@@ -107,6 +107,12 @@ object ForgeService {
         }
     }
 
+    /** A match was refused for out-of-date rules (Randall 7 Dec): fetch this week's bundle now, off every UI thread, so the next match can start. */
+    fun refreshRules() {
+        if (!::app.isInitialized) return
+        Thread({ try { downloadRules() } catch (t: Throwable) { Log.i(TAG, "rules update skipped: ${t.message}") } }, "forge-rules-update").start()
+    }
+
     /** Starts a match once the engine is ready. Blocks the calling (background) thread. */
     fun start(inputJson: String): LocalEngine.Session {
         loading?.get()

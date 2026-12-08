@@ -301,7 +301,8 @@ class MatchController(private val scope: CoroutineScope, val input: String, priv
                         if (_firstHand.value == null) runCatching { st.me.hand.map { it.name }.filter { it.isNotBlank() } }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { _firstHand.value = it }
                         lastRev = st.revision; latest = st; queue.incrementAndGet(); snapshots.trySend(st)
                     }
-                    if (st.status == "failed" || st.finished) { if (st.finished) break }
+                    // A refused or ended match says nothing new: reading it every 50 ms only kept the engine busy (Randall 7 Dec).
+                    if (st.status == "failed" || st.finished) break
                 }
                 delay(if (st?.busy != false) 50 else 120)
             }
@@ -417,7 +418,11 @@ class MatchController(private val scope: CoroutineScope, val input: String, priv
             // Staged combat still playing on the board: the next board waits for it (a touch skips it).
             CombatPace.await()
             if (st.status == "failed") {
-                _failure.value = (listOf(st.failure ?: "native_failed") + st.errors).joinToString("\n"); _stage.value = Stage.FAILED; show(st); continue
+                _failure.value = failureText(st.failure, st.errors); _stage.value = Stage.FAILED
+                if (failureText(st.failure, st.errors) == RULES_OUT_OF_DATE) ForgeService.refreshRules()
+                // Randall 7 Dec (every match stuck on Preparing the table): a match Forge refused has no seats; drawing it as a board threw on the main thread.
+                if (st.players.isNotEmpty()) show(st)
+                continue
             }
             // 1. Before the keep: only the mulligan screen. The CPU's own mulligan is silent.
             // The board stays closed until Forge has actually asked for the keep at least once.
@@ -951,3 +956,9 @@ class MatchController(private val scope: CoroutineScope, val input: String, priv
         return Decision(if (toEnd) "cancel" else "ok", "${if (st.stack.isNotEmpty()) "respond" else "play"} stop no (nothing you can do now)${if (toEnd) ", to end of turn" else ""}", 700)
     }
 }
+
+/** What the table says when Forge refused the match: an out-of-date rules bundle in plain words, anything else as Forge said it. */
+internal const val RULES_OUT_OF_DATE = "The card rules on this device are out of date, so the match can't start.\nConnect to the internet, then close CardStashy fully and open it again."
+internal fun failureText(failure: String?, errors: List<String>): String =
+    if ((listOfNotNull(failure) + errors).any { it.contains("rules_data_stale") || it.contains("rules_data_unavailable") }) RULES_OUT_OF_DATE
+    else (listOf(failure ?: "native_failed") + errors).joinToString("\n")
