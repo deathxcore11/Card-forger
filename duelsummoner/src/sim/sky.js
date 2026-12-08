@@ -42,9 +42,11 @@ export function skyArm(g, x, z) {
   g.event('banner', 'The last Mouth opens. Ride into it: the great boss waits in the sky.'); g.emit('skymouth', x, z);
   return true;
 }
+// the arena laid over (cx, cz): the view lays its own copy ahead of time while the last Mouth is open (view/skyview.js), so it is the same place
+export const skyPlace = (cx, cz) => setPlace(makePlaceFrom(SPEC, { shapeOf: id => MAP_SHAPES.desert[id] || null }), cx, cz, 0, SKY.deck);
 // which eighth of the disc (0..7, counted from +u toward +v) a direction from the middle falls in, without an angle
 function octant(u, v) { const au = u < 0 ? -u : u, av = v < 0 ? -v : v, half = au >= av ? 0 : 1; if (u >= 0 && v >= 0) return half; if (u < 0 && v >= 0) return 3 - half; if (u < 0) return 4 + half; return 7 - half; }
-function heightFn(S) {
+export function heightFn(S) {
   const P = S.P, R2 = SKY_R * SKY_R, V = SKY.void;
   return (x, z) => {
     const u = x - S.cx, v = z - S.cz, r2 = u * u + v * v; if (r2 > R2) return V;
@@ -59,7 +61,7 @@ const near = (p, x, z, r) => { const dx = p.x - x, dz = p.z - z; return dx * dx 
 export function enterSky(g) {
   const S = g.sky; if (!S || S.state !== 'mouth') return false;
   S.cx = Math.round(S.x); S.cz = Math.round(S.z); S.qx = Math.floor(S.cx / 256); S.qz = Math.floor(S.cz / 256);
-  S.P = setPlace(makePlaceFrom(SPEC, { shapeOf: id => MAP_SHAPES.desert[id] || null }), S.cx, S.cz, 0, SKY.deck);
+  S.P = skyPlace(S.cx, S.cz);
   S.fn = heightFn(S); setSky(S.fn);
   // the arena's grind lines (the ring's coping all the way round, the rails between the pillars) and its vert lines, for the ride (sim/rails.js)
   const PC = placePieces(S.P), L = PC.coping.map(q => [q[0], q[1], q[2], q[3], q[4], q[5], 'coping']).concat(PC.rails);

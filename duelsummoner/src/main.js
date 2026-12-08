@@ -5,7 +5,7 @@ import { setMissingKits } from './view/placeView.js';
 import { PARK_FILES } from './data/parks/index.js';
 import SKY_SPEC from './data/parks/desert-sky.js';
 import { skyArm, enterSky } from './sim/sky.js';
-import { buildSkyArena, LAND_DROP, SKY_MODELS, skyModelsWanted, skyModelsKey } from './view/skyview.js';
+import { LAND_DROP, SKY_MODELS, skyModelsWanted, skyArena, skyAhead, skyReady, skyKeyOfRun, skySameArena } from './view/skyview.js';
 const placeKitIds = id => { const out = new Set(); if (id === 'desert') for (const sp of [SKY_SPEC]) { for (const m of sp.mesh || []) if (m.k === 'kit' && m.id) out.add(m.id); for (const op of sp.ops || []) if (op[0] === 'kit') out.add(op[1]); }       /* the sky arena's pieces too */ for (const sp of PARK_FILES[id] || []) { for (const m of sp.mesh || []) if (m.k === 'kit' && m.id) out.add(m.id); for (const op of sp.ops || []) if (op[0] === 'kit') out.add(op[1]); } return [...out]; };
 import { setEnemyModels, setBossModel } from './view/actors.js';
 import { THEMES as THEMES_ALL, GYM_KIT } from './data/themes.js';
@@ -233,12 +233,14 @@ function syncDoor() {       // the big desert's door: built when it rises, lifte
   if (key !== doorKey) { if (doorMesh) { scene.remove(doorMesh); doorMesh.traverse(o => { if (o.geometry) o.geometry.dispose(); }); doorMesh = null; } doorKey = key; if (key) { doorMesh = buildDoor(game.map, d.x, d.z, game.p.x, game.p.z); scene.add(doorMesh); } }
   if (doorMesh) doorMesh.userData.rise(d.t);
 }
-// the sky arena (sim/sky.js): built once the run is let out onto it; while it is up the land is drawn LAND_DROP below, and its small ground life is hidden
+// the sky arena (sim/sky.js): shown once the run is let out onto it; while it is up the land is drawn LAND_DROP below, and its small ground life is hidden. It is made ahead a
+// slice a frame (view/skyview.js skyAhead): while the last Mouth is open, and before each eighth of the rim falls; when the kit's models land late the old one stays till the new one is made
 let skyMesh = null, skyKey = '';
 function syncSky() {
-  const S = game.sky, up = !!(S && S.P && S.state !== 'mouth'); if (up) skyModelsWanted();       // the arena's kit, if the boot did not fetch it (built again once it lands)
-  const key = up ? game.map.key + '|' + S.cx + '|' + S.cz + '|' + (S.fallen ? S.fallen.size : 0) + '|' + skyModelsKey() : '';
-  if (key !== skyKey) { if (skyMesh) { scene.remove(skyMesh); skyMesh.traverse(o => { if (o.geometry && !o.userData.keepGeo) o.geometry.dispose(); }); skyMesh = null; } skyKey = key; if (up) { skyMesh = buildSkyArena(S); scene.add(skyMesh); } }       // the kit's models share their geometry with BLOCKS: kept
+  const S = game.sky, up = !!(S && S.P && S.state !== 'mouth'); if (S) skyModelsWanted();       // the arena's kit, if the boot did not fetch it (from the Mouth on, so it is in before the arena is made)
+  const key = skyKeyOfRun(game.map.key, S);
+  if (key !== skyKey && !(skyMesh && skySameArena(key, skyKey) && !skyReady(key))) { if (skyMesh) { scene.remove(skyMesh); skyMesh.traverse(o => { if (o.geometry && !o.userData.keepGeo) o.geometry.dispose(); }); skyMesh = null; } skyKey = key; if (up) { skyMesh = skyArena(S, key); scene.add(skyMesh); } }       // the kit's models share their geometry with BLOCKS: kept
+  skyAhead(S, game.map.key, skyKey, 24000);       // (10 units are about a microsecond of a desktop browser)
   if (skyMesh && skyMesh.userData.tick) skyMesh.userData.tick(game.t || 0);
   const dy = up ? -LAND_DROP : 0;
   for (const m of [mapMesh, sceneryGroup, grassMesh, waterMesh, seaMesh, gateSeal, doorMesh, farSil && farSil.group]) if (m) m.position.y = m === seaMesh ? (game.map.waterY || 0) + dy : dy;
