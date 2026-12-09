@@ -4,8 +4,8 @@ import { setDressKit, setDressPalette, setParkKit, setPlaceKit } from './view/op
 import { setMissingKits } from './view/placeView.js';
 import { PARK_FILES } from './data/parks/index.js';
 import SKY_SPEC from './data/parks/desert-sky.js';
-import { skyArm, enterSky } from './sim/sky.js';
-import { LAND_DROP, SKY_MODELS, skyModelsWanted, skyArena, skyAhead, skyReady, skyKeyOfRun, skySameArena } from './view/skyview.js';
+import { skyArm, enterSky, skyFor } from './sim/sky.js';
+import { LAND_DROP, SKY_MODELS, skyModelsWanted, skyArena, skyAhead, skyReady, skyKeyOfRun, skySameArena, skyPrep } from './view/skyview.js';
 const placeKitIds = id => { const out = new Set(); if (id === 'desert') for (const sp of [SKY_SPEC]) { for (const m of sp.mesh || []) if (m.k === 'kit' && m.id) out.add(m.id); for (const op of sp.ops || []) if (op[0] === 'kit') out.add(op[1]); }       /* the sky arena's pieces too */ for (const sp of PARK_FILES[id] || []) { for (const m of sp.mesh || []) if (m.k === 'kit' && m.id) out.add(m.id); for (const op of sp.ops || []) if (op[0] === 'kit') out.add(op[1]); } return [...out]; };
 import { setEnemyModels, setBossModel } from './view/actors.js';
 import { THEMES as THEMES_ALL, GYM_KIT } from './data/themes.js';
@@ -396,6 +396,7 @@ function beginNow(mode, sel) {
   for (const m of actors.monsters.values()) scene.remove(m); actors.monsters.clear();
   for (const m of actors.specials.values()) scene.remove(m); actors.specials.clear();
   for (const m of actors.chests.values()) scene.remove(m); actors.chests.clear();
+  if (skyFor(game)) skyPrep();       // a run that can reach the sky arena: its place made now, behind the loading card, so the last Mouth only lays it (view/skyview.js)
   drawHud(game, true); setMode('play'); lock();
   { const k = MAPKEY[game.opts.theme] || 'desert'; setRoom(SD.room(k)); introWant = k; } pov.reset();
   SD.board(actors._board3 ? actors._board3.id : null);       /* the shimmer is set again on every run start and restart */       // stage 1's room and map intro (the sim's 'stage' event comes from stage 2 on); the intro goes out once the stage music is planned, on the next beat of the music you hear (see rideJuice)

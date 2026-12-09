@@ -35,12 +35,14 @@ function chamfer(D, nu, nv) {
 }
 const FLATS = new Set([MAT.pave, MAT.terr, MAT.sand]);       /* pave2 (mat 2) at ground is laid paving that keeps its edge: a road, a court (map thread, 29 Nov); it counts as something a rider uses */
 // a place's open paving fades the farther it lies from anything a rider uses (a pool, stairs, a ledge, a bank), so an apron follows the shape it serves instead of ending in a square corner
-function sandGrid(P) {
-  const nu = Math.ceil(P.A * 2) + 1, nv = Math.ceil(P.B * 2) + 1, D = new Float32Array(nu * nv), F = new Float32Array(nu * nv), BIG = 40;
-  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const u = i - P.A, v = j - P.B, e = Math.min(P.A - Math.abs(u), P.B - Math.abs(v)), q = evalLocal(P, u, v, MODE_VIEW), k = j * nu + i;
-    D[k] = q.mat === MAT.sand && q.zone === Z_DECK ? 0 : Math.min(BIG, Math.max(0, e)); F[k] = q.zone !== Z_DECK || !FLATS.has(q.mat) || Math.abs(q.h) > 0.3 ? 0 : BIG; }
-  chamfer(D, nu, nv); chamfer(F, nu, nv);
-  for (let k = 0; k < D.length; k++) D[k] = Math.max(0, D[k] - Math.max(0, F[k] - 5) * 0.7);
+// (steps: given a list, it is worked out a row a step instead and kept on the place by the last one, P._sand; cnt.w counts the work: a point read 10, a cell of the passes 0.25)
+function sandGrid(P, steps, cnt) {
+  const nu = Math.ceil(P.A * 2) + 1, nv = Math.ceil(P.B * 2) + 1, D = new Float32Array(nu * nv), F = new Float32Array(nu * nv), BIG = 40, run = steps ? f => steps.push(f) : f => f();
+  for (let j = 0; j < nv; j++) run(() => { for (let i = 0; i < nu; i++) { const u = i - P.A, v = j - P.B, e = Math.min(P.A - Math.abs(u), P.B - Math.abs(v)), q = evalLocal(P, u, v, MODE_VIEW), k = j * nu + i;
+    D[k] = q.mat === MAT.sand && q.zone === Z_DECK ? 0 : Math.min(BIG, Math.max(0, e)); F[k] = q.zone !== Z_DECK || !FLATS.has(q.mat) || Math.abs(q.h) > 0.3 ? 0 : BIG; } if (cnt) cnt.w += nu * 10; });
+  run(() => { chamfer(D, nu, nv); chamfer(F, nu, nv);
+    for (let k = 0; k < D.length; k++) D[k] = Math.max(0, D[k] - Math.max(0, F[k] - 5) * 0.7);
+    if (steps) P._sand = { D, nu, nv }; if (cnt) cnt.w += D.length / 4; });
   return { D, nu, nv };
 }
 const sandAt = (G, P, u, v) => { const fu = Math.max(0, Math.min(G.nu - 1.001, u + P.A)), fv = Math.max(0, Math.min(G.nv - 1.001, v + P.B)), i = Math.floor(fu), j = Math.floor(fv), tu = fu - i, tv = fv - j, D = G.D, k = j * G.nu + i;
@@ -49,6 +51,8 @@ const sandAt = (G, P, u, v) => { const fu = Math.max(0, Math.min(G.nu - 1.001, u
 const nameOf = o => (o.part && o.part.pm) || MAT_NAME[o.mat] || 'paving';
 const DUSTY = new Set(['paving', 'worn-paving', 'terrace', 'steps']);       // old paving holds a film of the desert's dust
 const NO_DRIFT = new Set(['pool-tile', 'channel', 'sand', 'worn-paving', 'metal', 'wood']);       // where the sand does not blow over (worn-paving: laid paving that keeps its edge; metal and wood are made things)
+// a place's sand grid made over frames, before its first paint would make it whole (the sky arena's job, view/skyview.js)
+export const placeSandSteps = (P, steps, cnt) => { sandGrid(P, steps, cnt); };
 export function placePaint(P, x, z, o) {
   if (!P._sand) { const keep = { h: o.h, mat: o.mat, zone: o.zone, d: o.d, w: o.w, part: o.part, k: o.k, top: o.top }; P._sand = sandGrid(P); Object.assign(o, keep); }       // (evalLocal shares its answer object with the caller, so the caller's reading is put back)
   const A = activePalette(), p = o.part, nm = nameOf(o), T = p && partTint(p, A);

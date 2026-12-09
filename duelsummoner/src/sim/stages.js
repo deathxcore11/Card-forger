@@ -34,7 +34,7 @@ import { THEMES, kitOrder, GYM_KIT } from '../data/themes.js';
 import { MAP_SHAPES } from '../data/shapes/index.js';
 import { KINDS } from '../data/enemies.js';
 import { courtArm, courtTick } from './court-fight.js';
-import { skyFor, skyArm, skyTick } from './sky.js';
+import { skyFor, skyArm, skyTick, skyTemplate } from './sky.js';
 import { healP, hordeMul, x4Stage } from './items4.js';
 import { dreadK, tf, tfBest } from './tomes.js';
 
@@ -65,6 +65,7 @@ export function initRun(g) {
 
   if (g.mode === 'classic') { g.stages = null; g.stageSpec = null; return; }
   g.big = g.opts.terrain === 'open'; g.paceK = g.big ? BIG_PACE : 1; g.stages = stagesFor(g.mode, g.big, g.difficulty, g.opts.acts);       /* the difficulty sets the acts, in every flow (GAME-05, RUN-23): the save's old stage ladder no longer cuts a run */ g.stage = 0; g.scTotal = 0; g.stagesCleared = 0; g.stageFacts = [];
+  g.skyT = skyFor(g) ? skyTemplate() : null;       // the sky arena's place made now, behind the run's opening, and laid when the run enters it (sim/sky.js)
   g.flow2 = g.big && g.opts.flow === 'v2'; g.swiftChips = 0; g.duelOn = false; g.otT = 0; g.desc = null; g.chestsOpenedTotal = 0; g.heat = 1;
   initStage(g); loadStageMap(g, 0); g.world = buildWorld(g); if (g.map.big) streamWorld(g, 0);
   g.event('banner', g.stageSpec.name + '. Seal Code ' + g.sealCode);
