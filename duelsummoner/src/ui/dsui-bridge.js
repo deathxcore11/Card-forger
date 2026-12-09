@@ -250,10 +250,11 @@ export function mountKit(env) {
 
   // ---- showing and hiding
   let on = false;
-  const setOn = v => { on = v; body.classList.toggle('kit-on', v); if (v) { try { ui.el.focus({ preventScroll: true }); } catch (e) { /* no focus */ } } };
+  const setOn = v => { on = v; body.classList.toggle('kit-on', v); if (!v) body.classList.remove('kit-pick'); if (v) { try { ui.el.focus({ preventScroll: true }); } catch (e) { /* no focus */ } } };
   // The one rule of the run: while the kit is not in front (on is false: the game is in play under its HUD) the kit draws its HUD and no other screen.
   // Every door of the bridge sets on before it shows a screen, so only a stray ask is refused here: a controller button read by the kit on the HUD, a menu page still on its way in when the run began.
   { const show0 = ui.show; ui.show = (id, o) => (!on && id !== 'hud' ? ui : show0(id, o)); }
+  { const PICK = new Set(['levelup', 'shrine', 'witness', 'broker', 'altar', 'fusepick', 'chest']), show1 = ui.show; ui.show = (id, o) => { const r = show1(id, o); body.classList.toggle('kit-pick', on && PICK.has(ui.cur)); return r; }; }       // a pick on the kit's cards: the page's own field chips (#zones) step away, they sat on the prompts (index.html)
   const showTitle = () => { fromSave(); env.leaveLegacy(); setOn(true); ui.show('start', { instant: !ui.cur, push: false }); return true; };
   const startRun = () => {       // the kit's Ride: begin the run the player picked
     const duelist = duelistOpen(meta(), S.duelist) ? S.duelist : COURT_STARTERS[0], map = gameMapId(S.map), difficulty = DIFFS[S.diff] || 'easy';
@@ -324,6 +325,8 @@ export function mountKit(env) {
     offer: g => run.offer(g),
     results(g, info) {       // the run is over: the kit's tally banks what the run picked up
       fromRun(g); S.won = !!g.bossKilled; S.gold = Math.max(0, save.starChips - info.chips); S.runGold = info.chips; S.kills = g.kills | 0;
+      S.tally = [['Defeated', g.kills | 0], ['Best combo', Math.round((g.rflow && g.rflow.best) || 0)], ['Park goals', g.pobj ? g.pobj.cleared.length : 0], ['Chests', g.chestsOpenedTotal | 0]];       // the run's own numbers (the kit's results drew sample ones)
+      S.near = (DSUI.tasksNow ? DSUI.tasksNow() : []).slice(0, 3).map(t => [t.n, t.t, Math.max(0, Math.min(1, t.p || 0))]);       // the save's closest quests
       setOn(true); ui.show('results', { push: false, instant: true });
     },
     press(name) { const k = PADKEY[name]; if (on && k) ui.press(k); return on; },
