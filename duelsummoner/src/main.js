@@ -628,11 +628,10 @@ window.addEventListener('blur', () => { if (MODE === 'play') setMode('pause'); }
 if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => fitHud()).observe($('topright'));       /* the clock box grows when goals are added: the minimap follows it */
 // the prompt and the fusion line sit just above the zone bar, and the items list stays clear of it, whatever the bar's height is
 function fitHud() {
+  placeTop(); const tl = $('topleft').getBoundingClientRect(); $('stats').style.top = Math.round(tl.bottom + 6) + 'px';       // (before the zone bar check: the kit's run HUD hides the bar, and the minimap was left where it was, over the goals)
   const z = $('zones').getBoundingClientRect(); if (!z.width) return;
   const top = innerHeight - z.top, ps = $('prompt'), fu = $('fusion');
   ps.style.bottom = Math.round(top + 8) + 'px'; fu.style.bottom = Math.round(top + 8 + ps.offsetHeight + 4) + 'px';
-  const tr = $('topright').getBoundingClientRect(), tl = $('topleft').getBoundingClientRect();     // the minimap hangs under the clock box and the stats list under the LP box, whatever size the text is
-  $('minimap').style.setProperty('top', Math.max(Math.round(tr.bottom + 6), 0) + 'px', 'important'); $('stats').style.top = Math.round(tl.bottom + 6) + 'px';
   // the items list sits beside the zone bar when there is room, else just above it; it never grows into the stats list above it
   const il = $('itemsList'), room = z.left - 64; il.style.overflow = 'hidden';
   const ib = room >= 150 ? 14 : Math.round(top + 8); il.style.bottom = ib + 'px'; il.style.maxWidth = room >= 150 ? Math.round(room) + 'px' : '';
@@ -640,6 +639,22 @@ function fitHud() {
   il.style.maxHeight = Math.max(48, Math.round(innerHeight - ib - stb - 30)) + 'px';
 }
 window.addEventListener('resize', fitHud);
+// The top right. A phone on its side (under 520 px tall, the kit's run HUD): the minimap goes small into the corner, left of the kit's coins, and the goals box sits on its left,
+// clear of the kit's clock plate in the middle (9 Dec: the 136 px minimap hung in the middle of the right side and covered the goals). Elsewhere the minimap hangs under the
+// goals box as before. The goals box hides while it has nothing to say (on touch it shows only the next event, and it was an empty glass strip).
+function placeTop() {
+  const T = $('topright'), mm = $('minimap'); if (!T || !mm) return;
+  T.style.visibility = ''; T.style.visibility = (T.innerText || '').trim() ? '' : 'hidden';       // (shown first: a hidden box's innerText is empty, it would never come back)
+  if (innerHeight < 520 && innerWidth > innerHeight && document.body.classList.contains('kit-hud')) {
+    let edge = innerWidth - 8; for (const r of (kit && kit.hudRects ? kit.hudRects() : [])) if (r.top < 70 && r.left > innerWidth * 0.7) edge = Math.min(edge, r.left);
+    const s = Math.round(Math.max(84, Math.min(124, innerHeight * 0.26))), right = Math.round(innerWidth - edge + 8), at = 'calc(8px + env(safe-area-inset-top, 0px))', tr = right + s + 8;
+    mm.dataset.right = right; for (const [k, v] of [['width', s + 'px'], ['height', s + 'px'], ['top', at], ['right', right + 'px']]) mm.style.setProperty(k, v, 'important');
+    for (const [k, v] of [['right', tr + 'px'], ['top', at], ['max-width', Math.max(120, Math.round(innerWidth / 2 - tr - 92)) + 'px'], ['min-width', '0']]) T.style.setProperty(k, v, 'important');
+    return;
+  }
+  if (mm.dataset.right) { delete mm.dataset.right; for (const k of ['width', 'height', 'right']) mm.style.removeProperty(k); for (const k of ['right', 'top', 'max-width', 'min-width']) T.style.removeProperty(k); }
+  mm.style.setProperty('top', Math.max(Math.round(T.getBoundingClientRect().bottom + 6), 0) + 'px', 'important');
+}
 document.addEventListener('visibilitychange', () => { if (document.hidden && MODE === 'play') setMode('pause'); });
 
 // Menu choices enter the sim as input on a tick, like movement does.
@@ -964,7 +979,8 @@ let touchFitN = 0;
 function touchFit() {
   if (touchFitN++ % 20) return; const mm = $('minimap'); if (!mm) return; const rs = kit && kit.touchRects ? kit.touchRects() : [], r = mm.getBoundingClientRect(); let left = Infinity;
   for (const b of rs) if (b.bottom > r.top - 6 && b.top < r.bottom + 6 && b.left > innerWidth * 0.5) left = Math.min(left, b.left);
-  if (left < Infinity) mm.style.setProperty('right', Math.round(innerWidth - left + 8) + 'px', 'important'); else mm.style.removeProperty('right');
+  const base = +mm.dataset.right || 0;       // (placeTop's own place in the corner on a phone on its side)
+  if (left < Infinity) mm.style.setProperty('right', Math.max(base, Math.round(innerWidth - left + 8)) + 'px', 'important'); else if (base) mm.style.setProperty('right', base + 'px', 'important'); else mm.style.removeProperty('right');
 }
 // Touch: the UI kit's own touch layer on the run HUD draws and reads the stick, the look drag and the buttons (src/ui/dsui-bridge.js hands its events here);
 // this turns them into the one action map. Pause on a touch screen is a tap on the clock plate (and the system Back in the app).
