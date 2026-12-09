@@ -149,7 +149,7 @@ export class Fx {
     this.nx[j] = x; this.nx[j + 1] = y + 0.6; this.nx[j + 2] = z; this.nvx[i] = 0; this.nage[i] = 0; this.nbig[i] = 1; const sp = this.nsp[i]; sp.visible = true; sp.material.opacity = 1;
   }
   _underHud(px, py) {                                                      // a number never draws over a HUD panel (rects read twice a second)
-    const now = performance.now(); if (!this._hudR || now - this._hudT > 500) { this._hudT = now; this._hudR = ['topleft', 'topright', 'zones', 'minimap', 'stats', 'itemsList'].map(id => { const e = document.getElementById(id); return e && e.offsetWidth ? e.getBoundingClientRect() : null; }).filter(Boolean); }
+    const now = performance.now(); if (!this._hudR || now - this._hudT > 500) { this._hudT = now; this._hudR = ['topleft', 'topright', 'zones', 'minimap', 'stats', 'itemsList'].map(id => { const e = document.getElementById(id); return e && e.offsetWidth ? e.getBoundingClientRect() : null; }).filter(Boolean); if (this.hudMore) this._hudR = this._hudR.concat(this.hudMore()); }       // hudMore: the host's other HUD panels (the UI kit's, main.js)
     for (const r of this._hudR) if (px > r.left && px < r.right && py > r.top && py < r.bottom) return true; return false;
   }
   _paint(i, value, big, flags) {                                           // redraw a damage number with its new total

@@ -96,7 +96,7 @@ export function mountKit(env) {
 
   function fromSave() {
     const k = kitStateFromSave(save); Object.assign(S, { gold: k.gold, unl: Object.assign({}, k.unl, { bestiary: true, quests: true, wardrobe: true, records: true }), ranks: k.ranks, earned: [], bought: {}, fresh: S.fresh || {}, runGold: 0 });       // Bestiary, Quests, Wardrobe and Records are free from the start (BUILD-SPEC item 9) Object.assign(S, DSUI.charges(S));
-    S.opt = optFromSettings(save.settings, optDefault);
+    S.opt = optFromSettings(save.settings, optDefault); S.optDef = optFromSettings({}, optDefault); ui.reduce(S.opt.reduce === 1);       // a saved Reduce motion calms the kit from the start (not only once the row is flipped); optDef: what Options' Reset tab goes back to, this device's own defaults
     const L = env.last && env.last(), d = L ? { duelist: L.duelist, map: L.map, difficulty: L.diff } : env.sel(); S.duelist = S.dSelId = duelistOpen(meta(), d.duelist) ? d.duelist : COURT_STARTERS[0]; S.map = kitMapId(d.map); S.diff = Math.max(0, DIFFS.indexOf(d.difficulty)); if (!own.diff(S, S.diff)) S.diff = 0;
     S.oaths = []; Object.assign(S, wardrobeState());
     Object.assign(S, loreFromSave(meta(), id => { const m = MONSTERS[id] || FUSIONS[id], r = rosterOf(id); return [m && m.name, r && r.name]; }));       // Bestiary lore: line 1 on meeting, 2 after ten summons, 3 at level 10
@@ -325,6 +325,7 @@ export function mountKit(env) {
     back() { if (on) ui.back(); return on; },
     touchFeed,
     touchRects() { if (!hudOn || ui.cur !== 'hud' || ui.pad !== 'touch') return []; return Array.from(ui.el.querySelectorAll('[data-tc] [data-tb]')).filter(e => getComputedStyle(e).display !== 'none').map(e => e.getBoundingClientRect()); },       // where the touch buttons are, for the page's own pieces to keep clear
+    hudRects() { if (!hudOn || ui.cur !== 'hud') return []; return Array.from(ui.el.querySelectorAll('.edge .in > .abs, [data-tc] [data-tb]')).filter(e => { if (!e.offsetWidth) return false; const cs = getComputedStyle(e); return cs.display !== 'none' && cs.visibility !== 'hidden' && +cs.opacity > 0.05; }).map(e => e.getBoundingClientRect()); },       // the kit HUD's own panels and touch buttons, which the page's document cannot see (shadow root): damage numbers and world labels keep off them (fx._underHud)
     padIn(id) { ui.setPad(/playstation|dualsense|dualshock|sony/i.test(id || '') ? 'ps' : /nintendo|switch|joy-con/i.test(id || '') ? 'nin' : 'xbox'); },       // a controller button was pressed: its marks, and the touch layer goes away
     sync
   };

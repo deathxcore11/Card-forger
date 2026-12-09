@@ -463,7 +463,9 @@ DSUI.define('options', { name: 'Options', group: 'Home', kind: 'menu', over: tru
   acts: { step(ui, k) { DSUI.screens.options.adjust(ui, k, 1); ui.refresh(); } },
   comp(S) { const r = OPT[S.oTab || 0][1][S.oSel || 0] || OPT[S.oTab || 0][1][0]; return cb(OPT[S.oTab || 0][0], `<div class="disp gold" style="font-size:4.4q">${r[1]}</div><p class="f2" style="font-size:2.4q">${r[3]}</p>`) + cb('', `<p class="mut" style="font-size:2.1q;margin:0">Every row here changes the game. Rows the game does not read are not shown.</p>`); },
   keys: { LB(ui) { ui.state.oTab = ((ui.state.oTab || 0) + 2) % 3; ui.state.oSel = 0; ui.show('options', { instant: true, push: false }); }, RB(ui) { ui.state.oTab = ((ui.state.oTab || 0) + 1) % 3; ui.state.oSel = 0; ui.show('options', { instant: true, push: false }); },
-    Y(ui) { Object.assign(ui.state.opt, DSUI.optDefaults()); ui.reduce(false); ui.refresh(); } } });
+    Y(ui) { const S = ui.state, D0 = S.optDef || DSUI.optDefaults();       /* Reset tab: the rows of this tab go back to the defaults (the game's own for this device, S.optDef), each one sent like a change so the game hears it */
+      for (const [k] of OPT[S.oTab || 0][1]) if (D0[k] !== undefined && S.opt[k] !== D0[k]) { S.opt[k] = D0[k]; if (k === 'reduce') ui.reduce(D0[k] === 1); ui.emit('act', { screen: 'options', name: 'set', arg: k + '=' + D0[k] }); }
+      ui.refresh(); } } });
 
 /* ====================================================================== BEFORE THE RUN */
 /* duelist select: Starters, then 8 map columns (two rivals and the secret each), then five places held for the Court under them.

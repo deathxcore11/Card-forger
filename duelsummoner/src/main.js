@@ -709,6 +709,7 @@ kit = mountKit({ view: v => { menuView = Object.assign({}, menuView, v); if (v.d
   leaveLegacy: () => { $('menuScreen').classList.remove('on'); $('metaScreen').classList.remove('on'); $('startScreen').classList.remove('on'); },
   legacy: (w, tab) => { if (w === 'quests') menus.showQuests(); else menus.showLibrary(tab); } });
 if (kit && MODE === 'start') kit.showTitle();
+fx.hudMore = () => (kit && kit.hudRects ? kit.hudRects() : []);       // damage numbers and world labels keep off the kit's HUD panels too (fx._underHud)
 { // the loading screen ends when every real step is done and the start screen under it is warm: the last duelist's model and board, the boards engine, the band's lists, the menu pictures
   const ids = ['wend', 'senna'].concat(RIDER_IDS).filter((x, n, A) => A.indexOf(x) === n).map(d => riderModel(d)).filter(Boolean);
   const bake = Promise.all(ids.map(id => new Promise(res => { const t = setTimeout(res, 8000); thumbInto({ hidden: true, set src(u) { clearTimeout(t); res(u); } }, id); })));       // the menu's duelist pictures, drawn once and kept
