@@ -126,6 +126,9 @@ export function skyAhead(S, mapKey, shown, units) {
 }
 // made ahead and finished for this key
 export const skyReady = key => !!(AJ && AJ.key === key && AJ.done);
+// the group made ahead and finished, not shown yet (a host that packs and uploads its meshes over frames before the swap: the Godot port's mirror); null while none is.
+// It is the group skyArena hands over for that job's key; a job dropped for a newer state is never shown
+export const skyAheadGroup = () => (AJ && AJ.done ? AJ.g : null);
 // the arena for the run's sky state now (key: skyKeyOfRun): the one made ahead for it (any slices still left made now), else made now
 export function skyArena(S, key) { const J = AJ && AJ.key === key ? AJ : null; if (!J) return buildSkyArena(S); if (!J.done) skyStep(J, Infinity); AJ = null; const g = J.g; g.userData.fallen = S.fallen ? S.fallen.size : 0; g.userData.sky = S; return g; }
 
