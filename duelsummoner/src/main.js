@@ -583,15 +583,16 @@ function pushGuard() { try { if (!(history.state && history.state.ds === 'guard'
 function backHint(text) { if (!backTip) { backTip = document.createElement('div'); backTip.id = 'backTip'; backTip.setAttribute('role', 'status'); document.body.appendChild(backTip); } backTip.textContent = text; backTip.classList.add('on'); clearTimeout(backTip._t); backTip._t = setTimeout(() => backTip.classList.remove('on'), 2400); }
 pushGuard();
 function systemBack(viaHistory) {
-  const now = performance.now() / 1000, mainMenu = MODE === 'start' && document.body.dataset.menu === 'main';
+  const now = performance.now() / 1000, kitBack = !!(kit && kit.canBack && kit.canBack());       // a UI kit screen with somewhere to step back to (its screens are out of padHasBack's sight)
+  const mainMenu = MODE === 'start' && (kit && kit.on ? !kitBack : document.body.dataset.menu === 'main');       // (the kit's menus over the page: its start screen and main menu; the page's own menu flag stays 'main' under them)
   { const p = firstPad(); if (p && p.buttons && p.buttons.some(b => b && b.pressed)) padSeen = now; }       /* read the pad at the Back itself too, so a slow frame never misses it */
-  const canStepBack = MODE === 'offer' ? !!(game.offer && game.offer.leave) : !mainMenu && (mapOpen || padHasBack());
-  const overPause = MODE === 'pause' && $('menuScreen').classList.contains('on'), d = decideBack({ mode: overPause ? 'menu' : MODE, now, padSeen, canStepBack: canStepBack || overPause, armedAt: backArmed });
+  const canStepBack = MODE === 'offer' ? !!(game.offer && game.offer.leave) : !mainMenu && (mapOpen || kitBack || padHasBack());
+  const overPause = MODE === 'pause' && ($('menuScreen').classList.contains('on') || kitBack), d = decideBack({ mode: overPause ? 'menu' : MODE, now, padSeen, canStepBack: canStepBack || overPause, armedAt: backArmed });
   if (d === 'leave') { if (viaHistory) { try { history.back(); } catch (e) { /* nowhere to go */ } } return d; }
   if (viaHistory) pushGuard(); backArmed = d === 'arm' ? now : null;
   if (d === 'pause') { if (mapOpen) toggleMap(false); else setMode('pause'); }
   else if (d === 'resume') $('resumeBtn').click();
-  else if (d === 'menu') { if (mapOpen) toggleMap(false); else if (MODE === 'offer') offerKey(game, 'KeyL', menu); else padBack(); }
+  else if (d === 'menu') { if (mapOpen) toggleMap(false); else if (MODE === 'offer') offerKey(game, 'KeyL', menu); else if (kitBack) kit.back(); else padBack(); }
   else if (d === 'arm') backHint('Press Back again to leave the game');
   return d;
 }

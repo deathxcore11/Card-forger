@@ -319,6 +319,10 @@ export function mountKit(env) {
       setOn(true); ui.show('results', { push: false, instant: true });
     },
     press(name) { const k = PADKEY[name]; if (on && k) ui.press(k); return on; },
+    // a system Back (Android's, or the app's DS_BACK) on a kit screen steps back one screen as B does (main.js systemBack): every kit screen but the start screen and the
+    // main menu (nothing to step back to: there it arms leaving the game) and the pause screen (there it resumes). The page's own back search cannot see the kit's screens
+    canBack() { return on && !!ui.cur && ui.cur !== 'start' && ui.cur !== 'title' && ui.cur !== 'pause'; },
+    back() { if (on) ui.back(); return on; },
     touchFeed,
     touchRects() { if (!hudOn || ui.cur !== 'hud' || ui.pad !== 'touch') return []; return Array.from(ui.el.querySelectorAll('[data-tc] [data-tb]')).filter(e => getComputedStyle(e).display !== 'none').map(e => e.getBoundingClientRect()); },       // where the touch buttons are, for the page's own pieces to keep clear
     padIn(id) { ui.setPad(/playstation|dualsense|dualshock|sony/i.test(id || '') ? 'ps' : /nintendo|switch|joy-con/i.test(id || '') ? 'nin' : 'xbox'); },       // a controller button was pressed: its marks, and the touch layer goes away
