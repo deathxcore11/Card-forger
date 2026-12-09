@@ -720,7 +720,7 @@ function soundFor(type, a, b, c, data) {
   if (!audio.ok || !audio.ctx) return;
   if (type === 'summon' || type === 'evolve' || type === 'fused') { SD.event(type, data); return; }
   if (type === 'lootdrop') { SD.event(type, 0, a, b); return; }       // (x, z): the tier is rolled when it opens
-  if (type === 'stage') { const k = MAPKEY[game && game.opts && game.opts.theme] || 'desert'; setRoom(SD.room(k)); SD.event('mapintro', k); return; }
+  if (type === 'stage') { const k = MAPKEY[game && game.opts && game.opts.theme] || 'desert'; setRoom(SD.room(k)); pov.relight(); SD.event('mapintro', k); return; }
   if (type === 'lipair') { SD.event('liptrick', parkMat(), a, b); return; }       // a park bowl's lip: the hit of what the lip is made of
   if (type === 'parkland') { SD.event('parkland', parkMat(), c); return; }
   if (type === 'line') { const r = game && game.p && game.p.ride; SD.event('line', data, r ? r.chainUp | 0 : 0, BOWL.chainMax + 1); return; }       // the bowl line's pay step and its top: the ride ladder climbs exactly with the multiplier
@@ -748,8 +748,7 @@ document.addEventListener('click', e => { if (MODE === 'play' || !audio.ok || !a
 document.addEventListener('focusin', e => { if (MODE !== 'play' && audio.ok && audio.ctx && e.target.matches && e.target.matches('button, .card, [tabindex]')) play('SF100', { gain: -6 }); });
 function onEvent(type, a, b, c, data) {
   // the world's part of an event that also has a sound: it runs with the sound off or not yet unlocked too (soundFor returns at once then)
-  if (type === 'stage') pov.relight();
-  else if (type === 'parkland') { if (!fx.settings.reduceMotion) rj.punch = Math.max(rj.punch, Math.min(0.14, 0.05 + 0.012 * Math.max(0, c - 3))); fx.ring(a, groundY(a, b) + 0.06, b, 1.6 + Math.min(1.6, c * 0.12), 0xf3e3c2, 0.32); fx.burst(a, groundY(a, b) + 0.2, b, 8, 0xead2a0, 2.2, 2.5, 0.18, 0.4, 3); }       // back down a park wall (the bowl loop, the heart of riding): every landing has weight, a camera dip by the drop and a thin ring where the card meets the floor
+  if (type === 'parkland') { if (!fx.settings.reduceMotion) rj.punch = Math.max(rj.punch, Math.min(0.14, 0.05 + 0.012 * Math.max(0, c - 3))); fx.ring(a, groundY(a, b) + 0.06, b, 1.6 + Math.min(1.6, c * 0.12), 0xf3e3c2, 0.32); fx.burst(a, groundY(a, b) + 0.2, b, 8, 0xead2a0, 2.2, 2.5, 0.18, 0.4, 3); }       // back down a park wall (the bowl loop, the heart of riding): every landing has weight, a camera dip by the drop and a thin ring where the card meets the floor
   soundFor(type, a, b, c, data);
   if (type === 'parkin' || type === 'objdone' || type === 'objlit' || type === 'parkclear' || type === 'parktime') pov.event(type, a, b, c, data);
   rideFx.event(type, a, b, c, data, game.p);
