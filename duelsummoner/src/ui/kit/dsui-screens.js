@@ -680,6 +680,8 @@ function rollMods(R, r) { const band = { c: 6, u: 10, r: 16, e: 24, m: 34 }[r], 
    writes out the size of the step: a common step times the roll (CARD-08). */
 DSUI.sampleOffer = (S, kind) => { const d = D(), seed = S.ofSeed || 0, R = rnd(seed * 7919 + kind.length);
   if (kind === 'item') { const L = d.items || []; return L.length ? [0, 1, 2].map(i => { const it = L[(seed * 3 + i * 7) % L.length]; return { id: it.id, n: it.n, line: 'Item', t: it.t, r: it.r, lad: [it.r], elc: '#e9c46a', what: 'item' }; }) : []; }
+  if (kind === 'shop') return DSUI.sampleOffer(S, 'item').map((o, i) => Object.assign(o, { line: 'Item', price: 40 + 25 * i, sold: i === 2, cant: i === 1 }));
+  if (kind === 'altar') return DSUI.sampleOffer(S, 'level').map((o, i) => Object.assign(o, { line: i ? 'Exile' : 'Tribute', t: i ? 'Gone from every offer for the rest of the run. Nothing on your field is lost.' : 'Give it up with its levels and free its zone. The next card placed there starts 2 levels up.', lad: [], r: '', mods: null, chips: null, what: i ? 'exile' : 'tribute' }));
   if (kind === 'shrine') return [0, 1, 2].map(i => { const b = d.boons[(seed * 3 + i * 5) % d.boons.length]; return { id: b.id, n: b.n, line: 'Blessing', t: b.t, r: 'r', elc: '#ffd27a', what: 'boon' }; });
   const z = zones(S), up = [0, 1, 2, 3].filter(i => z[i] && z[i].lv < 10), fz = openZone(S), pair = fusePair(S), tm = spells(S), ft = tm.findIndex((t, i) => !t && i < spellZones(S)), out = [], used = [];
   const lvCard = i => { const a = z[i], s = summon(a.n), to = a.lv + 1, r = rollR(R);
@@ -700,26 +702,27 @@ DSUI.sampleOffer = (S, kind) => { const d = D(), seed = S.ofSeed || 0, R = rnd(s
   return out.slice(0, 3); };
 const offerOf = (S, kind) => (S.offer && S.offer.kind === kind && S.offer.cards) || DSUI.sampleOffer(S, kind);
 /* an offer card; its words are sized in the css (oc-l, oc-n, oc-t), so a short phone screen (fit-short) can draw them wider and larger */
-function offerCard(ui, o, i, n, sel) { const left = 88.89 - (n * 32 - 2) / 2 + i * 32, lad = o.lad || [], tl = (o.t || '').length, tlc = tl > 110 ? ' tll' : tl > 64 ? ' tl' : '';       /* (tl, tll: long words, which a short phone screen sets smaller, the longest under a smaller picture) */
-  return `<div class="card deal ${o.what === 'fuse' ? 't-f foil' : lad.length ? tcl(lad[0]) : 't-r'}${tlc}" data-f ${i === sel ? 'data-first' : ''} data-id="of${i}" data-set="${J({ ofSel: i })}" data-act="take:${i}" data-r="${o.r || ''}" data-lad="${lad.join(',')}" style="--i:${i};--n:${n};left:${left}q;top:18q;height:61q;width:30q;aspect-ratio:auto;--elc:${o.elc || '#e9c46a'}">
+function offerCard(ui, o, i, n, sel, keep, row) { const left = row ? 4 + i * 32 : 88.89 - (n * 32 - 2) / 2 + i * 32, lad = o.lad || [], tl = (o.t || '').length, tlc = (tl > 110 ? ' tll' : tl > 64 ? ' tl' : '') + (o.sold ? ' sold' : o.cant ? ' cant' : '') + (o.what === 'tribute' || o.what === 'exile' ? ' w-' + o.what : '');       /* keep: the same screen again (a Broker buy), so the cards are already face up; row: a sliding row (more cards than the screen holds) */       /* (tl, tll: long words, which a short phone screen sets smaller, the longest under a smaller picture) */
+  return `<div class="card ${keep ? 'fu' : 'deal'} ${o.what === 'fuse' ? 't-f foil' : lad.length ? tcl(keep ? lad[lad.length - 1] : lad[0]) + (keep && lad.length > 2 ? ' foil' : '') : 't-r'}${tlc}" data-f ${i === sel ? 'data-first' : ''} data-id="of${i}" data-set="${J({ ofSel: i })}" data-act="take:${i}" data-r="${o.r || ''}" data-lad="${lad.join(',')}" style="--i:${i};--n:${n};left:${left}q;top:18q;height:61q;width:30q;aspect-ratio:auto;--elc:${o.elc || '#e9c46a'}">
     <div class="abs" style="inset:0 0 auto 0;height:32q;background:radial-gradient(circle at 50% 62%,color-mix(in srgb,var(--rc) 55%,transparent),transparent 70%)"></div>${ui.img(o.id, 'left:14%;top:3.4q;width:72%')}
-    ${lad.length ? `<div class="rib">${RN[lad[0]]}</div>` : o.what === 'fuse' ? '<div class="rib">Fusion</div>' : ''}
+    ${lad.length ? `<div class="rib">${RN[keep ? lad[lad.length - 1] : lad[0]]}</div>` : o.what === 'fuse' ? '<div class="rib">Fusion</div>' : o.what === 'tribute' || o.what === 'exile' ? `<div class="rib">${o.what === 'tribute' ? 'Tribute' : 'Exile'}</div>` : ''}${o.price != null ? `<div class="oc-p num">${o.sold ? 'Sold' : o.price + ' coins'}</div>` : ''}
     <div class="abs oc-b" style="left:2q;right:2q;top:32q"><div class="cap gold oc-l">${esc(o.line)}</div><div class="disp oc-n">${esc(o.n)}</div><div class="f2 oc-t">${esc(o.t)}</div>${o.mods ? `<div class="mods">${o.mods.map(([k, v]) => `<span class="${v < 0 ? 'dn' : ''}">${v > 0 ? '+' : '−'}${Math.abs(v)}% ${k}</span>`).join('')}</div>` : ''}${o.chips ? `<div class="mods">${o.chips.map((c, k) => `<span class="${k ? 'dn' : ''}">${esc(c)}</span>`).join('')}</div>` : ''}</div>
     <div class="fd"></div></div>`; }
 function flipCard(ui, c) { const lad = c.dataset.lad ? c.dataset.lad.split(',') : [], ti = Math.max(0, lad.indexOf(c.dataset.r)), rib = c.querySelector('.rib'); c.classList.remove('deal'); c.classList.add('fu'); restart(c, 'up'); ui.emit('sfx', { name: 'flip' });
   for (let k = 1; k <= ti; k++) ui.after(330 + (k - 1) * 150, () => { c.className = c.className.replace(/\bt-\w\b/, tcl(lad[k])).replace(/\b(up|tick)\b/g, '').replace(/\s+/g, ' '); if (k >= 2) c.classList.add('foil'); if (rib) rib.textContent = RN[lad[k]]; restart(c, 'tick'); ui.emit('sfx', { name: 'rarity', arg: DSUI.rarityName(lad[k]), step: k });
     ui.burstAt(c, { n: 4 + k * k * 5, color: RCOL[lad[k]], power: .6 + k * .25 }); if (k === ti && k >= 3) { ui.shake(k - 2); ui.flash(RCOL[lad[k]], .08 + k * .03); } }); }
-function offerScreen(id, name, kind, title, capf, promptsf) {
+function offerScreen(id, name, kind, title, capf, promptsf, own2) {
   DSUI.define(id, { name, group: 'The run', kind: 'pause', world: () => 'court', sky: skyNow,
-    stage(S, ui) { const O = offerOf(S, kind); return `<div class="ctr" style="top:4q" data-in="name"><div class="cap gold" style="letter-spacing:.4em">${capf(S)}</div><div class="disp chroma" style="font-size:6.4q">${esc((S.offer && S.offer.kind === kind && S.offer.title) || title)}</div></div>
-      ${O.map((o, i) => offerCard(ui, o, i, O.length, Math.min(S.ofSel == null ? 1 : S.ofSel, O.length - 1))).join('')}<div class="prompts" style="left:0;right:0;justify-content:center;bottom:5q">${promptsf(S, ui)}</div>`; },
+    stage(S, ui) { const O = offerOf(S, kind), keep = !!(S.offer && S.offer.keep), row = O.length > 4, sel = Math.min(S.ofSel == null ? 1 : S.ofSel, O.length - 1), cards = O.map((o, i) => offerCard(ui, o, i, O.length, sel, keep, row)).join('');
+      return `<div class="ctr" style="top:4q" data-in="name"><div class="cap gold" style="letter-spacing:.4em">${capf(S)}</div><div class="disp chroma" style="font-size:6.4q">${esc((S.offer && S.offer.kind === kind && S.offer.title) || title)}</div></div>
+      ${row ? `<div class="orow" style="--n:${O.length}">${cards}<i class="orow-end"></i></div>` : cards}<div class="prompts" style="left:0;right:0;justify-content:center;bottom:5q">${promptsf(S, ui)}</div>`; },
     enter(ui) { this._busy = false; [...ui.el.querySelectorAll('.stage .card.deal')].forEach((c, i) => ui.after(520 + i * 260, () => flipCard(ui, c))); },
     /* the cards bounce gently on the band's beat while the music is muffled behind them: a quick lift of 0.9q and a soft landing, never longer than 70% of a beat (transform only, so the deal, flip and take keep their own translate and scale) */
     beat(ui) { if (ui.el.classList.contains('reduce') || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
       const lift = .9 * (ui.q || 8), ms = Math.min(380, .7 * ui.beatMs()), K = [0, .15, .3, .5, .75, 1].map(u => ({ offset: u, transform: 'translateY(' + (-lift * (u < .3 ? Math.sin(u / .3 * Math.PI / 2) : Math.cos((u - .3) / .7 * Math.PI / 2) ** 2)).toFixed(2) + 'px)' }));
       ui.el.querySelectorAll('.stage .card[data-id^="of"]').forEach(c => { if (!c.classList.contains('deal') && !c.classList.contains('taken') && !c.classList.contains('burn') && c.animate) c.animate(K, { duration: ms, easing: 'linear' }); }); },
     comp(S, ui) { const O = offerOf(S, kind), o = O[Math.min(S.ofSel == null ? 1 : S.ofSel, O.length - 1)]; return cb('Focused', `<div class="disp gold" style="font-size:4.6q">${esc(o.n)}</div><div class="cap" style="margin:.8q 0">${esc(o.line)}${o.lad ? ' · ' + RN[o.r] : ''}</div><p class="f2" style="font-size:2.3q">${esc(o.t)}</p>${o.mods ? `<div class="mods">${o.mods.map(([k, v]) => `<span class="${v < 0 ? 'dn' : ''}" style="font-size:1.9q">${v > 0 ? '+' : '−'}${Math.abs(v)}% ${k}</span>`).join('')}</div>` : ''}`) + buildBlock(S, ui); },
-    acts: { take(ui, i, node) { const S = ui.state, def = DSUI.screens[id], o = offerOf(S, kind)[i]; if (def._busy || !o) return;
+    acts: { take(ui, i, node) { const S = ui.state, def = DSUI.screens[id], o = offerOf(S, kind)[i]; if (def._busy || !o) return; if (own2 && own2.take) return own2.take(ui, i, node, o, def);
         def._busy = true; ui.emit('act', { screen: id, name: 'taken', arg: i });
         ui.el.querySelectorAll('.stage .card[data-id^="of"]').forEach(c => { c.classList.remove('deal', 'up', 'tick'); c.classList.add('fu', c === node ? 'taken' : 'burn'); });
         ui.burstAt(node, { n: 34, color: RCOL[o.r] || '#e9c46a', power: 1 }); ui.emit('sfx', { name: 'take', arg: DSUI.rarityName(o.r) });
@@ -732,6 +735,13 @@ offerScreen('levelup', 'Level-up offer', 'level', 'Choose one', S => 'Level ' + 
 offerScreen('shrine', 'Shrine of blessings', 'shrine', 'The shrine answers', S => 'Shrine ring · one full lap', (S, ui) => ui.P('A', 'Take') + ui.P('B', 'Ride on'));
 /* a free item: the Witness Stones, a park's prize, the Press (a copy of one held); the game names which in S.offer.cap and S.offer.title */
 offerScreen('witness', 'Free item', 'item', 'Take one, free', S => (S.offer && S.offer.kind === 'item' && S.offer.cap) || 'Witness Stones', (S, ui) => ui.P('A', 'Take') + ui.P('B', 'Leave it for later'));
+/* the Relic Broker's stall: a buy keeps the stall open (the game sends the same screen again with that card sold), a sold or too-dear card says no */
+offerScreen('broker', 'Relic Broker', 'shop', 'The Relic Broker', S => 'Coins · ' + ((S.offer && S.offer.coins) || 0), (S, ui) => ui.P('A', 'Buy') + ui.P('B', 'Leave the stall'), {
+  take(ui, i, node, o, def) { if (o.sold || o.cant) { ui.emit('sfx', { name: 'no' }); if (node) restart(node, 'nope'); return; }
+    def._busy = true; ui.emit('act', { screen: 'broker', name: 'taken', arg: i }); ui.burstAt(node, { n: 34, color: RCOL[o.r] || '#e9c46a', power: 1 }); ui.emit('sfx', { name: 'take', arg: DSUI.rarityName(o.r) });
+    node.classList.add('sold'); const p = node.querySelector('.oc-p'); if (p) p.textContent = 'Sold'; } });
+/* the Altar of Tribute: give up a card on the field, or exile one never owned; one use */
+offerScreen('altar', 'Altar of Tribute', 'altar', 'Altar of Tribute', S => 'Tribute one of yours, or exile one', (S, ui) => ui.P('A', 'Choose') + ui.P('B', 'Leave it for later'));
 
 /* a chest is earned, never bought: each kind says what earned it */
 const CHESTS = [{ art: 'chestCard', n: 'Card Chest', how: "the place's goal" }, { art: 'chestSealed', n: 'Sealed Chest', how: 'the Word was spoken' }, { art: 'chestTrophy', n: 'Trophy Chest', how: 'an elite fell' }];
@@ -920,6 +930,7 @@ DSUI.took = (ui, o) => { const S = ui.state, mods = (o.mods || []).map(([k, v]) 
   else if (o.what === 'new') { const i = life.summon(ui, { n: o.n, lv: 1, r: o.r }); if (i >= 0) ui.toast({ r: o.r, art: o.id, cap: RN[o.r] + ' roll · zone ' + ZN[i], title: o.n, text: mods || o.t, color: RCOL[o.r] }); }
   else if (o.what === 'spell') life.spell(ui, o.id, o);
   else if (o.what === 'fuse') life.fuse(ui, o.a, o.b, o.f);
+  else if (o.what === 'tribute' || o.what === 'exile') return;       /* the altar: the game's own banner says what was given up or sent away */
   else ui.toast({ r: o.r || 'r', art: o.id, cap: o.line || '', title: o.n, text: o.t, burst: 10, color: RCOL[o.r] || '#e9c46a' }); };
 /* a summon's whole life in one go, for the Bible tool and the preview: summoned, levels, both evolves, level 10, a Fusion */
 DSUI.lifeDemo = ui => { const S = ui.state, bm = ui.beatMs(), z = zones(S), main = z.find(h => h && h.main) || { n: mainOf(duelist(S.duelist)).n, lv: 6, r: 'r', main: true }, mate = all(S) ? 'Cinder Hatchling' : 'Bone Pup'; let t = 300; const at = (ms, fn) => { ui.after(t, fn); t += ms; };

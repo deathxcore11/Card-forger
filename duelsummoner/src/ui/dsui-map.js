@@ -143,11 +143,13 @@ export const rollCode = r => ROLL[String(r || 'common').toLowerCase()] || 'c';
 const ZN = ['I', 'II', 'III', 'IV'];
 const oneSentence = s => { s = String(s || '').replace(/<[^>]*>/g, ''); const m = /^(.*?[.!?])(\s|$)/.exec(s); return m ? m[1] : s; };
 // 'levelup', 'shrine', 'witness', 'chest', or null when the old screen keeps the offer (shops, the Broker, altars, card chests)
-export function offerScreenFor(o, hasItem) {
+export function offerScreenFor(o, hasItem, hasArt) {
   if (!o) return null;
   if (o.type === 'level') return 'levelup';
   if (o.type === 'blessing') return 'shrine';
   if (o.type === 'item' && o.cards && o.cards.length && o.cards.every(c => c.kind === 'item' && hasItem && hasItem(c.id))) return 'witness';       // the free item picks (Witness Stones, a park's prize, the Press): the kit's card screen, as a level-up
+  if (o.type === 'shop' && o.cards && o.cards.length && o.cards.length <= 4 && o.cards.every(c => c.kind === 'item' && hasItem && hasItem(c.id))) return 'broker';       // the Relic Broker's stall, on the same picture cards
+  if (o.type === 'altar' && o.cards && o.cards.length && hasArt && o.cards.every(c => (c.kind === 'tribute' || c.kind === 'banish') && hasArt(c))) return 'altar';       // the Altar of Tribute (a long one slides sideways)
   if (o.type === 'chest' && o.itemChest && o.cards && o.cards.length === 1 && o.cards[0].kind === 'item' && hasItem && hasItem(o.cards[0].id)) return 'chest';
   return null;
 }

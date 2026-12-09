@@ -70,6 +70,9 @@ test('offers: the kit takes level-ups, shrines and item chests only', () => {
   const ch = { type: 'chest', itemChest: true, cards: [{ kind: 'item', id: 'x' }] };
   assert.equal(offerScreenFor(ch, id => id === 'x'), 'chest'); assert.equal(offerScreenFor(ch, () => false), null); assert.equal(offerScreenFor({ type: 'chest', cards: [{ kind: 'item', id: 'x' }] }, () => true), null);
   const wi = { type: 'item', cards: [{ kind: 'item', id: 'x' }, { kind: 'item', id: 'y' }] };       /* free item picks: the kit when every item has a picture, else the old screen */
+  const sh = { type: 'shop', cards: [{ kind: 'item', id: 'x', price: 30 }, { kind: 'item', id: 'y', price: 60 }] }, al = { type: 'altar', cards: [{ kind: 'tribute', id: 'a' }, { kind: 'banish', id: 'b' }] };       /* the Broker and the altar: the kit when every card has a picture */
+  assert.equal(offerScreenFor(sh, () => true), 'broker'); assert.equal(offerScreenFor(sh, id => id === 'x'), null);
+  assert.equal(offerScreenFor(al, () => true, () => true), 'altar'); assert.equal(offerScreenFor(al, () => true, c => c.id === 'a'), null); assert.equal(offerScreenFor(al, () => true), null);
   assert.equal(offerScreenFor(wi, () => true), 'witness'); assert.equal(offerScreenFor(wi, id => id === 'x'), null); assert.equal(offerScreenFor({ type: 'item', cards: [] }, () => true), null);
 });
 test('offerCardsFromGame: zone, levels and the rarity ladder', () => {

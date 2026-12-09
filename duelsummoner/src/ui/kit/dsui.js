@@ -292,7 +292,7 @@ function mount(el, opts) {
   /* ----- focus: one ring, moved by direction */
   function visible(n) { const r = n.getBoundingClientRect(); return r.width > 0 && r.height > 0; }
   function focusables() { return [...el.querySelectorAll('.stage [data-f],.edge [data-f]')].filter(visible); }
-  function focus(n, quiet) { if (focusEl) focusEl.classList.remove('foc'); focusEl = n; if (!n) return; n.classList.add('foc');
+  function focus(n, quiet) { if (focusEl) focusEl.classList.remove('foc'); focusEl = n; if (!n) return; n.classList.add('foc'); if (n.closest('.orow') && n.scrollIntoView) n.scrollIntoView({ block: 'nearest', inline: 'nearest' });       /* a card in a sliding row slides into view */
     if (n.dataset.set && !quiet) { try { Object.assign(ui.state, JSON.parse(n.dataset.set)); } catch (e) {} ui.refresh(); }
     if (!quiet) ui.emit('sfx', { name: 'move' }); }
   function focusFirst() { focusEl = null; const f = focusables(); focus(f.find(n => n.hasAttribute('data-first')) || f[0] || null, true); }
