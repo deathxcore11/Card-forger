@@ -58,7 +58,7 @@ function statLines(c, g) {
 function describe(c, g) {
   if (c.kind === 'banish') { const D = cardDef(c.id); return { D: { name: D.name, text: 'EXILE: remove this unowned card from every future offer this run.' }, kind: 'Altar action: BANISH', lv: 'Nothing on your field is lost.', fx: '' }; }
   if (c.kind === 'tribute') { const D = cardDef(c.id); return { D: { name: D.name, text: 'TRIBUTE: give up this card (level ' + c.level + ') and free its zone.' }, kind: 'Altar action: TRIBUTE', lv: 'Lost: the card and its levels. Carries forward: the next card placed in that zone starts +2 levels.', fx: '' }; }
-  if (c.kind === 'final') return { D: c.id === 'close' ? { name: 'Close the Vault', text: 'Bank the win and go to the results.' } : { name: 'Duel On', text: 'The win is banked first. Then Overtime: endless hunters, a captain every 60 s, and the only place God Fusions can form.' }, kind: 'Final Altar', lv: '', fx: '' };
+  if (c.kind === 'final') return { D: FINAL_CARDS[c.id] || FINAL_CARDS.close, kind: 'Final Altar', lv: '', fx: '' };
   if (c.kind === 'coins') return { D: { name: 'Coin Purse', text: c.text }, kind: 'Coins', lv: '+' + (c.amount | 0) + ' coins', fx: '' };
   if (c.kind === 'item') { const D = ITEMS[c.id]; return { D, kind: 'Item (passive, no slot)', lv: c.price !== undefined ? '' : 'Yours for the rest of the run', fx: '' }; }
   if (c.kind === 'blessing') return { D: { name: BLESSINGS[c.id].name, text: c.text ? c.text : BLESSINGS[c.id].fmt ? BLESSINGS[c.id].fmt(c.mult || 1) : BLESSINGS[c.id].text }, kind: 'Stat blessing', lv: 'Permanent for this run', fx: '' };
@@ -139,6 +139,8 @@ export function offerKey(g, code, act) {                // keyboard: 1 to 4 take
 
 
 // the card's own voxel model as its picture: an item's model, a summon's body at the form the card gives (in the corner of a level-up card)
+// the Final Altar's two choices (src/sim/stages.js altarTick); the kit's big cards show them once both pictures (cd-final-<id>) are in the model list
+export const FINAL_CARDS = { close: { name: 'Close the Vault', text: 'Bank the win and go to the results.' }, duelon: { name: 'Duel On', text: 'The win is banked first. Then Overtime: endless hunters, a captain every 60 s, and the only place God Fusions can form.' } };
 export const artOf = (c, D) => c.kind === 'coins' ? 'pk-coin-purse' : c.kind === 'blessing' ? 'bl-' + c.id : c.kind === 'overcharge' ? 'cd-overcharge' : c.kind === 'item' && ITEMS[c.id] && ITEMS[c.id].v2 ? 'it-' + c.id : c.kind === 'spell' ? 'cd-' + c.id : (c.kind === 'monster' || c.kind === 'fusion') && D ? summonArt(c.id, c.to || 1) || null : (c.kind === 'tribute' || c.kind === 'banish') ? (summonArt(c.id, c.level || 1) || (SPELLS[c.id] ? 'cd-' + c.id : null)) : null;       // a summon or a Fusion: thumbs.js summonArt (a Fusion with no baked body shows its fused body)
 // The source of every offer stands in the scene above the cards, live: the chest opens and its item rises out, the offered items circle the Witness Stones
 // or the Broker, the Fusions circle the seal stone. Level-ups have none (their cards fly out of the duelist). A short landscape screen keeps the room for the cards.

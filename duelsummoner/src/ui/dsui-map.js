@@ -151,6 +151,7 @@ export function offerScreenFor(o, hasItem, hasArt) {
   if (o.type === 'shop' && o.cards && o.cards.length && o.cards.length <= 4 && o.cards.every(c => c.kind === 'item' && hasItem && hasItem(c.id))) return 'broker';       // the Relic Broker's stall, on the same picture cards
   if ((o.type === 'fusion' || o.type === 'reactor') && o.cards && o.cards.length && o.cards.length <= 4 && hasArt && o.cards.every(c => hasArt(c))) return 'fusepick';       // a chest's Fusion choice (two parents at level 10) or the Fusion Reactor
   if (o.type === 'altar' && o.cards && o.cards.length && hasArt && o.cards.every(c => (c.kind === 'tribute' || c.kind === 'banish') && hasArt(c))) return 'altar';       // the Altar of Tribute (a long one slides sideways)
+  if (o.type === 'final' && o.cards && o.cards.length && o.cards.length <= 4 && hasArt && o.cards.every(c => c.kind === 'final' && hasArt(c))) return 'finalpick';       // the Final Altar at the end of a won run: only once its pictures exist (no stand-ins)
   if (o.type === 'chest' && o.itemChest && o.cards && o.cards.length === 1 && o.cards[0].kind === 'item' && hasItem && hasItem(o.cards[0].id)) return 'chest';
   return null;
 }

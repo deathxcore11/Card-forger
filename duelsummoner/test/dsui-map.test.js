@@ -75,6 +75,8 @@ test('offers: the kit takes level-ups, shrines and item chests only', () => {
   assert.equal(offerScreenFor(al, () => true, () => true), 'altar'); assert.equal(offerScreenFor(al, () => true, c => c.id === 'a'), null); assert.equal(offerScreenFor(al, () => true), null);
   const fu = { type: 'fusion', cards: [{ kind: 'fusion', id: 'f' }] }, re = { type: 'reactor', cards: [{ kind: 'fusion', id: 'f' }, { kind: 'overcharge', id: 'overcharge' }] };       /* a chest's Fusion choice and the reactor */
   assert.equal(offerScreenFor(fu, () => true, () => true), 'fusepick'); assert.equal(offerScreenFor(re, () => true, () => true), 'fusepick'); assert.equal(offerScreenFor(re, () => true, c => c.kind === 'fusion'), null);
+  const fa = { type: 'final', cards: [{ kind: 'final', id: 'close' }, { kind: 'final', id: 'duelon' }], leave: false };       /* the Final Altar: the kit only once both pictures exist */
+  assert.equal(offerScreenFor(fa, () => true, () => true), 'finalpick'); assert.equal(offerScreenFor(fa, () => true, c => c.id === 'close'), null); assert.equal(offerScreenFor(fa, () => true), null);
   assert.equal(offerScreenFor(wi, () => true), 'witness'); assert.equal(offerScreenFor(wi, id => id === 'x'), null); assert.equal(offerScreenFor({ type: 'item', cards: [] }, () => true), null);
 });
 test('offerCardsFromGame: zone, levels and the rarity ladder', () => {

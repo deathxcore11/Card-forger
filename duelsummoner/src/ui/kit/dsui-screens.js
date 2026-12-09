@@ -683,6 +683,7 @@ DSUI.sampleOffer = (S, kind) => { const d = D(), seed = S.ofSeed || 0, R = rnd(s
   if (kind === 'item') { const L = d.items || []; return L.length ? [0, 1, 2].map(i => { const it = L[(seed * 3 + i * 7) % L.length]; return { id: it.id, n: it.n, line: 'Item', t: it.t, r: it.r, lad: [it.r], elc: '#e9c46a', what: 'item' }; }) : []; }
   if (kind === 'shop') return DSUI.sampleOffer(S, 'item').map((o, i) => Object.assign(o, { line: 'Item', price: 40 + 25 * i, sold: i === 2, cant: i === 1 }));
   if (kind === 'fuse') return DSUI.sampleOffer(S, 'level').map(o => Object.assign(o, { line: 'Fusion', r: 'e', lad: ['c', 'u', 'r', 'e'], mods: null, chips: null }));
+  if (kind === 'final') return [['Close the Vault', 'The run ends', 'Bank the win and go to the results.', 'e'], ['Duel On', 'Then Overtime', 'The win is banked first. Then Overtime: endless hunters, a captain every 60 s, and the only place God Fusions can form.', 'l']].map(([n, line, t, r], i) => ({ id: i ? 'cd-final-duelon' : 'cd-final-close', n, line, t, r, lad: [r], elc: '#e9c46a', what: 'final' }));
   if (kind === 'altar') return DSUI.sampleOffer(S, 'level').map((o, i) => Object.assign(o, { line: i ? 'Exile' : 'Tribute', t: i ? 'Gone from every offer for the rest of the run. Nothing on your field is lost.' : 'Give it up with its levels and free its zone. The next card placed there starts 2 levels up.', lad: [], r: '', mods: null, chips: null, what: i ? 'exile' : 'tribute' }));
   if (kind === 'shrine') return [0, 1, 2].map(i => { const b = d.boons[(seed * 3 + i * 5) % d.boons.length]; return { id: b.id, n: b.n, line: 'Blessing', t: b.t, r: 'r', elc: '#ffd27a', what: 'boon' }; });
   const z = zones(S), up = [0, 1, 2, 3].filter(i => z[i] && z[i].lv < 10), fz = openZone(S), pair = fusePair(S), tm = spells(S), ft = tm.findIndex((t, i) => !t && i < spellZones(S)), out = [], used = [];
@@ -744,6 +745,8 @@ offerScreen('broker', 'Relic Broker', 'shop', 'The Relic Broker', S => 'Coins ·
     node.classList.add('sold'); const p = node.querySelector('.oc-p'); if (p) p.textContent = 'Sold'; } });
 /* a Fusion choice from a chest (two parents at level 10) or the Fusion Reactor; the game names which in S.offer.cap and S.offer.title */
 offerScreen('fusepick', 'Fusion choice', 'fuse', 'Fusion', S => (S.offer && S.offer.kind === 'fuse' && S.offer.cap) || 'Both parents are level 10', (S, ui) => ui.P('A', S.offer && S.offer.title === 'Fusion Reactor' ? 'Choose' : 'Fuse') + ui.P('B', 'Leave it for later'));
+/* the Final Altar at the end of a won run: bank the win now, or bank it and ride on into Overtime; it must be answered */
+offerScreen('finalpick', 'The Final Altar', 'final', 'The Final Altar', S => 'Victory · the win is banked', (S, ui) => ui.P('A', 'Choose'));
 /* the Altar of Tribute: give up a card on the field, or exile one never owned; one use */
 offerScreen('altar', 'Altar of Tribute', 'altar', 'Altar of Tribute', S => 'Tribute one of yours, or exile one', (S, ui) => ui.P('A', 'Choose') + ui.P('B', 'Leave it for later'));
 
@@ -937,7 +940,7 @@ DSUI.took = (ui, o) => { const S = ui.state, mods = (o.mods || []).map(([k, v]) 
   else if (o.what === 'new') { const i = life.summon(ui, { n: o.n, lv: 1, r: o.r }); if (i >= 0) ui.toast({ r: o.r, art: o.id, cap: RN[o.r] + ' roll · zone ' + ZN[i], title: o.n, text: mods || o.t, color: RCOL[o.r] }); }
   else if (o.what === 'spell') life.spell(ui, o.id, o);
   else if (o.what === 'fuse') life.fuse(ui, o.a, o.b, o.f);
-  else if (o.what === 'tribute' || o.what === 'exile') return;       /* the altar: the game's own banner says what was given up or sent away */
+  else if (o.what === 'tribute' || o.what === 'exile' || o.what === 'final') return;       /* the altars: the game's own banner says what was given up, sent away or chosen */
   else ui.toast({ r: o.r || 'r', art: o.id, cap: o.line || '', title: o.n, text: o.t, burst: 10, color: RCOL[o.r] || '#e9c46a' }); };
 /* a summon's whole life in one go, for the Bible tool and the preview: summoned, levels, both evolves, level 10, a Fusion */
 DSUI.lifeDemo = ui => { const S = ui.state, bm = ui.beatMs(), z = zones(S), main = z.find(h => h && h.main) || { n: mainOf(duelist(S.duelist)).n, lv: 6, r: 'r', main: true }, mate = all(S) ? 'Cinder Hatchling' : 'Bone Pup'; let t = 300; const at = (ms, fn) => { ui.after(t, fn); t += ms; };
