@@ -164,6 +164,7 @@ function mount(el, opts) {
     /* the panel under the stage on a Fold has a lot of room and was drawn at the stage's own small size: it reads at 1.5 times on a stacked screen */
     el.style.setProperty('--qc', (q * (stack ? 1.5 : 1)).toFixed(3) + 'px');
     el.classList.toggle('fit-stack', stack); el.classList.toggle('fit-single', !stack); ui.stack_ = stack;
+    el.classList.toggle('fit-short', ui.role !== 'companion' && !stack && H < 520);       /* a phone on its side: words that read at 4 px a q are too small there, so some screens draw them larger (dsui-css.js fit-short) */
     D.comp.classList.toggle('drawer', ui.role !== 'companion' && !ui.companions.length && !(stack && kindOf() !== 'world'));
     el.classList.toggle('has-drawer', D.comp.classList.contains('drawer'));
     const pw = Math.max(64, Math.round(W / 3)), ph = Math.max(36, Math.round(H / 3)); if (D.pfx.width !== pw || D.pfx.height !== ph) { D.pfx.width = pw; D.pfx.height = ph; }
