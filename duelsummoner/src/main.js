@@ -645,9 +645,12 @@ window.addEventListener('resize', fitHud);
 function placeTop() {
   const T = $('topright'), mm = $('minimap'); if (!T || !mm) return;
   T.style.visibility = ''; T.style.visibility = (T.innerText || '').trim() ? '' : 'hidden';       // (shown first: a hidden box's innerText is empty, it would never come back)
-  if (innerHeight < 520 && innerWidth > innerHeight && document.body.classList.contains('kit-hud')) {
+  const hudUp = document.body.classList.contains('kit-hud');
+  if (innerHeight < 520 && innerWidth > innerHeight && (hudUp || mm.dataset.right)) {
+    if (!hudUp) return;       // the kit's HUD is away for a moment (a level-up, the pause): the corner place stays as it was
     let edge = innerWidth - 8; for (const r of (kit && kit.hudRects ? kit.hudRects() : [])) if (r.top < 70 && r.left > innerWidth * 0.7) edge = Math.min(edge, r.left);
-    const s = Math.round(Math.max(84, Math.min(124, innerHeight * 0.26))), right = Math.round(innerWidth - edge + 8), at = 'calc(8px + env(safe-area-inset-top, 0px))', tr = right + s + 8;
+    const right = Math.round(innerWidth - edge + 8); let low = Infinity; for (const r of (kit && kit.touchRects ? kit.touchRects() : [])) if (r.right > innerWidth - right - 130 && r.left < innerWidth - right + 6) low = Math.min(low, r.top);       // (and it ends above the highest touch button under it, so touchFit never pushes it out into the view)
+    const s = Math.round(Math.max(72, Math.min(124, innerHeight * 0.26, low - 22))), at = 'calc(8px + env(safe-area-inset-top, 0px))', tr = right + s + 8;
     mm.dataset.right = right; for (const [k, v] of [['width', s + 'px'], ['height', s + 'px'], ['top', at], ['right', right + 'px']]) mm.style.setProperty(k, v, 'important');
     for (const [k, v] of [['right', tr + 'px'], ['top', at], ['max-width', Math.max(120, Math.round(innerWidth / 2 - tr - 92)) + 'px'], ['min-width', '0']]) T.style.setProperty(k, v, 'important');
     return;
@@ -978,7 +981,7 @@ const head = { x: 0, y: 0, z: 0 }, ip = { x: 0, y: 0, z: 0 }, prof = { sim: 0, v
 let touchFitN = 0;
 function touchFit() {
   if (touchFitN++ % 20) return; const mm = $('minimap'); if (!mm) return; const rs = kit && kit.touchRects ? kit.touchRects() : [], r = mm.getBoundingClientRect(); let left = Infinity;
-  for (const b of rs) if (b.bottom > r.top - 6 && b.top < r.bottom + 6 && b.left > innerWidth * 0.5) left = Math.min(left, b.left);
+  for (const b of rs) if (b.bottom > r.top - 6 && b.top < r.bottom + 6 && b.left > innerWidth * 0.5 && b.left < r.right + 6) left = Math.min(left, b.left);       // (a button wholly right of the map, in the corner under the coins, leaves it be)
   const base = +mm.dataset.right || 0;       // (placeTop's own place in the corner on a phone on its side)
   if (left < Infinity) mm.style.setProperty('right', Math.max(base, Math.round(innerWidth - left + 8)) + 'px', 'important'); else if (base) mm.style.setProperty('right', base + 'px', 'important'); else mm.style.removeProperty('right');
 }
