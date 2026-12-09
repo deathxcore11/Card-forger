@@ -53,6 +53,8 @@ export function setGroundFeel(th) {
   GU.uGQ.value.set(F.speck, F.crack[2], F.glow[1] === 2 ? 0 : F.glow[2] * (night ? 1.5 : 1), F.sweep);
   GU.uGR.value.set(F.crack[1], F.glow[1], 0, F.crack[3]);
 }
+// (the distance to the camera: three r128 never sets cameraPosition on a Lambert or Basic material, it stayed at the world origin and the near detail drew only within
+//  150 m of the map's centre; the view matrix is set on every material, and the camera's place is -(t * R) from it. Same for the water and scenery.js fadeOut, 9 Dec)
 export function groundPattern(mat, lite) {       // lite (Low detail): no cracks, veins or card track
   const prev = mat.onBeforeCompile, key = mat.customProgramCacheKey ? mat.customProgramCacheKey.bind(mat) : () => '';
   mat.onBeforeCompile = sh => {
@@ -62,7 +64,7 @@ export function groundPattern(mat, lite) {       // lite (Low detail): no cracks
 float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(gh21(i), gh21(i + vec2(1.0, 0.0)), f.x), mix(gh21(i + vec2(0.0, 1.0)), gh21(i + vec2(1.0, 1.0)), f.x), f.y); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
 { vec3 gn = normalize(cross(dFdx(vWP), dFdy(vWP))); float flt = step(0.6, abs(gn.y));
-  vec2 cell = floor(vWP.xz / 0.24 + 0.001), cp = (cell + 0.5) * 0.24; float gd = length(vWP - cameraPosition), nearK = 1.0 - smoothstep(60.0, 150.0, gd), midK = 1.0 - smoothstep(110.0, 260.0, gd);
+  vec2 cell = floor(vWP.xz / 0.24 + 0.001), cp = (cell + 0.5) * 0.24; float gd = length(vWP + viewMatrix[3].xyz * mat3(viewMatrix)), nearK = 1.0 - smoothstep(60.0, 150.0, gd), midK = 1.0 - smoothstep(110.0, 260.0, gd);
   float h = gh21(cell);
   float nA = gvn(cp / uGP.x) * 0.7 + gvn(cp / (uGP.x * 0.31) + 17.0) * 0.3 + (h - 0.5) * 0.05 * nearK;
   float nB = gvn(cp / uGP.z + 41.0) * 0.7 + gvn(cp / (uGP.z * 0.37) + 7.0) * 0.3 + (h - 0.5) * 0.05 * nearK;
@@ -106,7 +108,7 @@ export function waterFeel(mat, glint) {
 float wh21(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 float wvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(wh21(i), wh21(i + vec2(1.0, 0.0)), f.x), mix(wh21(i + vec2(0.0, 1.0)), wh21(i + vec2(1.0, 1.0)), f.x), f.y); }
 ` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-{ vec2 cell = floor(vWW.xz / 0.48), cp = (cell + 0.5) * 0.48; float gd = length(vWW - cameraPosition), nk = 1.0 - smoothstep(90.0, 220.0, gd);
+{ vec2 cell = floor(vWW.xz / 0.48), cp = (cell + 0.5) * 0.48; float gd = length(vWW + viewMatrix[3].xyz * mat3(viewMatrix)), nk = 1.0 - smoothstep(90.0, 220.0, gd);
   float a = wvn(cp / 5.0 + vec2(uWT * 0.11, uWT * 0.05)), b = wvn(cp / 1.9 - vec2(uWT * 0.08, -uWT * 0.13)), n = a * 0.6 + b * 0.4;
   vec3 w = diffuseColor.rgb; w = mix(w, w * 0.78, step(n, 0.36) * nk); w = mix(w, mix(w, uWG, 0.5), step(0.6, n) * nk); w = mix(w, uWG, step(0.71, n) * 0.55 * nk);
   float sp = step(0.988, wh21(cell + floor(uWT * 1.5 + wh21(cell) * 7.0))) * nk; w = mix(w, vec3(1.0), sp * 0.8);
