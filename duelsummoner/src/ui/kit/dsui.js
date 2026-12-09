@@ -26,7 +26,9 @@
 const SCREENS = {};
 const ORDER = [];
 /* q sizes in a string of HTML become calc(). Picture addresses are left alone: a data: address can hold "7q" by chance. */
-function Q(html) { return String(html).replace(/(src="[^"]*"|url\([^)]*\))|(^|[^\w#.\-])(-?\d*\.?\d+)q(?![\w%])/g, (m, keep, a, n) => keep ? keep : a + 'calc(var(--q)*' + n + ')'); }
+/* a word's size never drops under --fmin (0 on a big screen; a phone on its side sets it, dsui-css.js fit-short), so q-sized words stay readable where q is small */
+const FMIN = s => s.replace(/font-size:\s*(-?\d*\.?\d+)q(?![\w%])/g, 'font-size:max(calc(var(--q)*$1),var(--fmin,0px))').replace(/font-size:calc\(var\(--q\)\*([\d.]+)\)/g, 'font-size:max(calc(var(--q)*$1),var(--fmin,0px))').replace(/font:(\d+) calc\(var\(--q\)\*([\d.]+)\)/g, 'font:$1 max(calc(var(--q)*$2),var(--fmin,0px))').replace(/font:(\d+) (-?\d*\.?\d+)q(?![\w%])/g, 'font:$1 max(calc(var(--q)*$2),var(--fmin,0px))');
+function Q(html) { return FMIN(String(html)).replace(/(src="[^"]*"|url\([^)]*\))|(^|[^\w#.\-])(-?\d*\.?\d+)q(?![\w%])/g, (m, keep, a, n) => keep ? keep : a + 'calc(var(--q)*' + n + ')'); }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 const MARKS = {
@@ -126,8 +128,8 @@ function mount(el, opts) {
     const sr = el.shadowRoot || el.attachShadow({ mode: 'open' }); sr.innerHTML = '';
     const own = ':host{display:block;position:relative}.dsui{position:absolute;inset:0}';
     if (typeof opts.shadow === 'string') { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = opts.shadow; sr.appendChild(l); const st = document.createElement('style'); st.textContent = own; sr.appendChild(st); }
-    else { let ok = false; try { if (!DSUI.sheet_) { DSUI.sheet_ = new CSSStyleSheet(); DSUI.sheet_.replaceSync((DSUI.css || '') + own); } sr.adoptedStyleSheets = [DSUI.sheet_]; ok = true; } catch (e) {}
-      if (!ok) { const st = document.createElement('style'); st.textContent = (DSUI.css || '') + own; sr.appendChild(st); } }
+    else { let ok = false; try { if (!DSUI.sheet_) { DSUI.sheet_ = new CSSStyleSheet(); DSUI.sheet_.replaceSync(FMIN(DSUI.css || '') + own); } sr.adoptedStyleSheets = [DSUI.sheet_]; ok = true; } catch (e) {}
+      if (!ok) { const st = document.createElement('style'); st.textContent = FMIN(DSUI.css || '') + own; sr.appendChild(st); } }
     el = document.createElement('div'); sr.appendChild(el);
   }
   const ui = { el, host, opts, state: Object.assign({}, DSUI.demoState ? DSUI.demoState() : {}, opts.state || {}), cur: null, stack: [], L: {}, companions: [], role: opts.role || 'primary', pad: 'xbox', bpm: 84 };

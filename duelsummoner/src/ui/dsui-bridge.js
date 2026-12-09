@@ -71,7 +71,9 @@ export function mountKit(env) {
   const VIEW = { start: 'start', title: 'menu', duelist: 'duelist', map: 'vista', loadout: 'vista' };
   const pushView = () => { if (!ui || !env.view || !ui.cur || ui.role !== 'primary') return; const S = ui.state, d = DSUI.data.duelists.find(x => x.id === (ui.cur === 'duelist' ? S.dSelId || S.duelist : S.duelist));
     env.view({ name: VIEW[ui.cur] || 'menu', duelist: d ? d.id : null, hide: ui.cur === 'duelist' && !!d && !own.duelist(S, d) }); };
-  ui = DSUI.mount(host, { shadow: true, game: true, art, clock, state: {}, hero: () => pushView() });
+  ui = DSUI.mount(host, { shadow: true, game: true, art, clock, state: {}, hero: (slot, spec, u) => { pushView();
+    /* a screen with its own sky (Run results and the like) has no world behind it, so its one model is drawn as a picture in its slot, as the kit's gallery does */
+    if (slot && spec && typeof spec === 'object' && !u.el.classList.contains('over')) slot.innerHTML = u.img(spec.board ? 'board:' + spec.board : spec.model, 'position:absolute;inset:0;width:100%;height:100%;object-fit:contain'); } });
   if (inApp()) ui.setPad('touch');       // in the app the touch layer is up from the first frame (the app names a pad kind at boot even with no controller); a real pad press puts it away, the next touch brings it back
   DSUI.setSave(ui, 'new');
   const S = ui.state;
@@ -165,7 +167,7 @@ export function mountKit(env) {
     css.textContent = `.kboss{opacity:0;transition:opacity .3s}.kboss.on{opacity:1}.kbn.slam{animation:dsui-slam .42s cubic-bezier(.2,1.5,.3,1) both;color:var(--ember)}
       .kride{background:radial-gradient(ellipse at 50% 55%,rgba(9,6,15,.7),rgba(9,6,15,.35) 60%,transparent 80%)}.kride .kbal{position:relative;left:auto;top:auto;width:${q(22)};margin:0 auto ${q(1.4)};height:0;overflow:visible}.kride .kbal.on{height:auto}
       .fpip{display:block;width:${q(2.2)};height:${q(1.2)};transform:skewX(-20deg);background:rgba(9,6,15,.85);box-shadow:inset 0 0 0 ${q(.15)} var(--line);transition:background .2s}.fpip.on{background:var(--cyan);box-shadow:0 0 ${q(1)} var(--cyan)}
-      .pz{display:none}.dsui.pad-touch .pz{display:inline-block;margin-left:1.6q;font-size:3q;padding:.5q 1.4q;vertical-align:.4q;box-shadow:inset 0 0 0 calc(var(--q)*.25) var(--gold-d);border-radius:1q;color:var(--gold)}.dsui.pad-touch [data-pause]{pointer-events:auto}
+      .pz{display:none}.dsui.pad-touch .pz{display:inline-block;margin-left:${q(1.6)};font-size:${q(3)};padding:${q(.5)} ${q(1.4)};vertical-align:${q(.4)};box-shadow:inset 0 0 0 ${q(.25)} var(--gold-d);border-radius:${q(1)};color:var(--gold)}.dsui.pad-touch [data-pause]{pointer-events:auto}
       .banner.game .bt{font-size:${q(3)};max-width:${q(120)};margin:0 auto;line-height:1.15}.banner.game .orn{width:${q(30)}}`;
     (ui.el.getRootNode() || document.head).appendChild(css); }
   let kb = null, kbKind = '';
