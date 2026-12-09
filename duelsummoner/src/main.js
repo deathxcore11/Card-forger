@@ -1008,7 +1008,7 @@ const doneAt = new Map();
 const SHRINE_ASK = { stand: 'Shrine: stand in the ring, pick a boon', ring: 'Ring Shrine: grind a lap of the ring rail (or stand in it)', gate: 'Gate Shrine: ride through all five arches in one go (or stand in it)', bowl: 'Bowl Shrine: ride three laps inside the stones (or stand in it)', spire: 'Spire Shrine: air past the needle above its gold band (or stand in it)', pipe: 'Pipe Shrine: ride a loop of its full pipe (or stand in it)' };
 function landmarkTags() {
   const W = game.world, p = game.p, out = [];
-  const add = (o, text, cls, y) => { const dx = o.x - p.x, dz = o.z - p.z, d2 = dx * dx + dz * dz; if (d2 < 30 * 30) out.push({ x: o.x, y: (o.y || 0) + y, z: o.z, text, cls, d2 }); };
+  const add = (o, text, cls, y) => { const dx = o.x - p.x, dz = o.z - p.z, d2 = dx * dx + dz * dz; if (d2 < 30 * 30 && !(d2 < 36 && game.prompt)) out.push({ x: o.x, y: (o.y || 0) + y, z: o.z, text, cls, d2 }); };       // within 6 m the hint line has taken over (Hold the ring, open, buy): the label would sit on the rider
   if (W) {
     const spentFor = o => { if (!doneAt.has(o)) doneAt.set(o, performance.now()); return performance.now() - doneAt.get(o) < 3000; };       // a 'used' label fades out after 3 s (the object keeps its used colour)
     for (const s of W.stones || []) if (!s.used || spentFor(s)) add(s, s.used ? 'Witness Stone: used' : 'Witness Stone: 1 free item of 3', s.used ? 'spent' : 'free', 2.1);

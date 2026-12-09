@@ -140,6 +140,10 @@ export const spellKey = h => h.map(m => (m ? m.id + ':' + m.lv : '-')).join('|')
 // ---- level-up, shrine and chest offers: which ones the kit shows, and the cards it is given ----
 const LADDER = ['c', 'u', 'r', 'e', 'm'], ROLL = { common: 'c', uncommon: 'u', rare: 'r', epic: 'e', legendary: 'm', mythic: 'm' };
 export const rollCode = r => ROLL[String(r || 'common').toLowerCase()] || 'c';
+/* ITEM-07: a summon's roll climbs Common, Uncommon, Rare, Epic, Mythic; everything else (items, coins, the Reactor's Overcharge, the Final Altar) climbs the game's own four, Common, Rare, Epic, Legendary */
+const LADDER_ITEM = ['c', 'r', 'e', 'l'], ROLL_ITEM = { common: 'c', uncommon: 'c', rare: 'r', epic: 'e', legendary: 'l', mythic: 'l' };
+export const itemCode = r => ROLL_ITEM[String(r || 'common').toLowerCase()] || 'c';
+const summonCard = c => c.kind === 'monster' || c.kind === 'fusion' || c.kind === 'spell';       // a Sleeve rolls like a summon (the kit's own Sleeve cards use LAD_ROLL)
 const ZN = ['I', 'II', 'III', 'IV'];
 const oneSentence = s => { s = String(s || '').replace(/<[^>]*>/g, ''); const m = /^(.*?[.!?])(\s|$)/.exec(s); return m ? m[1] : s; };
 // 'levelup', 'shrine', 'witness', 'chest', or null when the old screen keeps the offer (shops, the Broker, altars, card chests)
@@ -158,7 +162,7 @@ export function offerScreenFor(o, hasItem, hasArt) {
 // look(c) gives {name, text, art, el, zone} for a card of the game's offer; zone is the index of the zone it touches or -1
 export function offerCardsFromGame(o, look, elColour) {
   return (o.cards || []).map(c => {
-    const d = look(c) || {}, r = rollCode(c.rarity), lad = LADDER.slice(0, LADDER.indexOf(r) + 1), z = d.zone >= 0 ? ZN[d.zone] : '';
+    const d = look(c) || {}, L = summonCard(c) ? LADDER : LADDER_ITEM, r = summonCard(c) ? rollCode(c.rarity) : itemCode(c.rarity), lad = L.slice(0, L.indexOf(r) + 1), z = d.zone >= 0 ? ZN[d.zone] : '';
     const spell = c.kind === 'spell' || c.kind === 'trap' || c.kind === 'oneshot';
     const line = c.kind === 'blessing' ? (c.lineLabel || 'Blessing') : c.kind === 'fusion' ? 'Fusion' : c.kind === 'monster' ? (c.isNew ? 'New summon' + (z ? ' · takes zone ' + z : '') : 'Summon' + (z ? ' · zone ' + z : '') + ' · L' + Math.max(1, (c.to | 0) - 1) + ' → L' + (c.to | 0))
       : spell ? (c.isNew ? 'Sleeve · new' : 'Sleeve') + (z ? ' · slot ' + z : '') + (c.to > 1 ? ' · L' + (c.to - 1) + ' → L' + c.to : '') : c.kind === 'item' ? 'Item' : c.kind === 'coins' ? 'Coins · +' + (c.amount | 0) : c.kind === 'overcharge' ? 'Overcharge' : String(c.kind || '');

@@ -516,6 +516,7 @@
   #devbar button { background:rgba(24,20,30,.62); border:1px solid rgba(224,183,101,.45); border-radius:8px; color:#f3e6c8; padding:5px 10px; backdrop-filter:blur(8px); }
   #buildLabel { background:none; border:0; color:rgba(243,230,200,.45); padding:0 2px; }
   body.inapp #fsBtn { display:none; }       /* the app runs full screen itself */
+  @media (orientation:landscape) and (max-height:520px) { body.kit-hud #prompt, body.kit-hud #fusion { left:50%; right:auto; transform:translateX(-50%); width:max-content; max-width:min(44vw, 420px); font-size:13px; line-height:1.25; padding:4px 12px; white-space:normal !important; text-align:center; } body.kit-hud #prompt { bottom:64px !important; } body.kit-hud #fusion { bottom:100px !important; } }       /* (!important: fitHud() sets an inline bottom from the zone bar, which the kit's HUD hides) */       /* a phone on its side: the hint was a 42 px bar from the left edge to the buttons, the biggest thing on screen, over the left toasts and the field; now one short line centred above the Flow meter */
 </style>
 <style id="flairCss">
 #fuseShow { position:fixed; left:0; right:0; top:26%; z-index:60; display:none; flex-direction:column; align-items:center; gap:4px; padding:18px 16px 20px; pointer-events:none; text-align:center; background:linear-gradient(90deg, transparent, rgba(24,10,40,.82) 22%, rgba(24,10,40,.82) 78%, transparent); border-top:1px solid rgba(178,107,255,.7); border-bottom:1px solid rgba(178,107,255,.7); }

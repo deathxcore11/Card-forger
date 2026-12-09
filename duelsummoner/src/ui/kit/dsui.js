@@ -257,7 +257,8 @@ function mount(el, opts) {
   ui.toast = o => { const n = document.createElement('div'), lad = o.ladder, ti = lad ? Math.max(0, lad.indexOf(o.r)) : 0;
     n.className = 'toast t-' + (lad ? lad[0] : (o.r || 'c')) + (o.big ? ' big' : ''); if (o.color && !lad) n.style.setProperty('--rc', o.color);
     n.innerHTML = Q(`<div class="ta">${o.art ? ui.img(o.art) : '<i></i>'}</div><div class="tx"><div class="cap tcap">${esc(lad && o.names ? o.names[lad[0]] + (o.capTail || '') : (o.cap || ''))}</div><div class="disp tn">${esc(o.title || '')}</div>${o.text ? `<div class="tt">${esc(o.text)}</div>` : ''}</div>`);
-    D.toasts.appendChild(n); while (D.toasts.children.length > 3) D.toasts.firstChild.remove();
+    const key = (o.title || '') + '|' + (o.art || ''); n.dataset.k = key; for (const t of [...D.toasts.children]) if (t.dataset.k === key) t.remove();       /* the same subject again (a Sleeve that levels each level-up) replaces its own toast */
+    D.toasts.appendChild(n); const most = el.classList.contains('fit-short') ? 2 : 3; while (D.toasts.children.length > most) D.toasts.firstChild.remove();
     ui.emit('sfx', { name: 'toast', arg: DSUI.rarityName(o.r) });
     if (lad) { for (let i = 1; i <= ti; i++) setTimeout(() => { if (!n.isConnected) return; n.className = 'toast up t-' + lad[i] + (o.big ? ' big' : ''); void n.offsetWidth; n.classList.add('tick'); if (o.names) n.querySelector('.tcap').textContent = o.names[lad[i]] + (o.capTail || '');
         ui.emit('sfx', { name: 'rarity', arg: DSUI.rarityName(lad[i]), step: i }); ui.burstAt(n.querySelector('.ta'), { n: 6 + i * 10, color: getComputedStyle(n).getPropertyValue('--rc').trim() || '#e9c46a', power: .5 + i * .22, size: .7 }); if (i >= 2) ui.shake(i - 1); }, 260 + i * 170); }

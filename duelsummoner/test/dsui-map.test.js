@@ -79,6 +79,10 @@ test('offers: the kit takes level-ups, shrines and item chests only', () => {
   assert.equal(offerScreenFor(fa, () => true, () => true), 'finalpick'); assert.equal(offerScreenFor(fa, () => true, c => c.id === 'close'), null); assert.equal(offerScreenFor(fa, () => true), null);
   assert.equal(offerScreenFor(wi, () => true), 'witness'); assert.equal(offerScreenFor(wi, id => id === 'x'), null); assert.equal(offerScreenFor({ type: 'item', cards: [] }, () => true), null);
 });
+test('offerCardsFromGame: items climb Common, Rare, Epic, Legendary; a summon roll climbs to Mythic (ITEM-07)', () => {
+  const [it, mo] = offerCardsFromGame({ cards: [{ kind: 'item', id: 'x', rarity: 'legendary' }, { kind: 'monster', id: 'y', rarity: 'legendary', to: 2 }] }, () => ({ name: 'n' }));
+  assert.deepEqual(it.lad, ['c', 'r', 'e', 'l']); assert.equal(it.r, 'l'); assert.deepEqual(mo.lad, ['c', 'u', 'r', 'e', 'm']); assert.equal(mo.r, 'm');
+});
 test('offerCardsFromGame: zone, levels and the rarity ladder', () => {
   const o = { cards: [{ kind: 'monster', id: 'm1', rarity: 'rare', to: 5 }, { kind: 'monster', id: 'm2', rarity: 'common', isNew: true, to: 1 }, { kind: 'blessing', id: 'might', rarity: 'rare' }] };
   const c = offerCardsFromGame(o, x => ({ name: 'N' + x.id, text: 'One. Two.', art: 'a', zone: x.id === 'm1' ? 1 : 3 }));
