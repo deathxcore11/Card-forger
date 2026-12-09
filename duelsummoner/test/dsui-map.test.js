@@ -69,6 +69,8 @@ test('offers: the kit takes level-ups, shrines and item chests only', () => {
   assert.equal(offerScreenFor({ type: 'shop', cards: [] }), null);
   const ch = { type: 'chest', itemChest: true, cards: [{ kind: 'item', id: 'x' }] };
   assert.equal(offerScreenFor(ch, id => id === 'x'), 'chest'); assert.equal(offerScreenFor(ch, () => false), null); assert.equal(offerScreenFor({ type: 'chest', cards: [{ kind: 'item', id: 'x' }] }, () => true), null);
+  const wi = { type: 'item', cards: [{ kind: 'item', id: 'x' }, { kind: 'item', id: 'y' }] };       /* free item picks: the kit when every item has a picture, else the old screen */
+  assert.equal(offerScreenFor(wi, () => true), 'witness'); assert.equal(offerScreenFor(wi, id => id === 'x'), null); assert.equal(offerScreenFor({ type: 'item', cards: [] }, () => true), null);
 });
 test('offerCardsFromGame: zone, levels and the rarity ladder', () => {
   const o = { cards: [{ kind: 'monster', id: 'm1', rarity: 'rare', to: 5 }, { kind: 'monster', id: 'm2', rarity: 'common', isNew: true, to: 1 }, { kind: 'blessing', id: 'might', rarity: 'rare' }] };

@@ -208,7 +208,7 @@ export function mountKit(env) {
       const it = []; for (const id of g.items || []) { const a = itemArt(id); if (a && !it.includes(a)) it.push(a); }
       if (it.slice(0, 6).join() !== (S.items || []).join()) { S.items = it.slice(0, 6); ui.refresh('items'); }
     },
-    // an offer the kit shows: a level-up, a shrine, an item chest. Returns false when the old screen keeps it
+    // an offer the kit shows: a level-up, a shrine, a free item pick, an item chest. Returns false when the old screen keeps it
     offer(g) {
       const o = g.offer, scr = offerScreenFor(o, id => !!itemArt(id)); if (!scr) return false;
       fromRun(g); S.level = g.level | 0; setHud(false);
@@ -219,7 +219,8 @@ export function mountKit(env) {
           const zi = c.kind === 'monster' || c.kind === 'fusion' ? g.field.monsters.findIndex(m => m && m.id === c.id) : g.field.spells.findIndex(m => m && m.id === c.id);
           const out = c.swapFor ? (c.kind === 'monster' ? cardDef(c.swapFor) : SPELLS[c.swapFor]) : null;       /* a swap card names the card that leaves its zone */
           return { name: D && D.name, text: (c.kind === 'spell' && c.text) || (D && D.text), art: artOf(c, c.kind === 'monster' || c.kind === 'fusion' ? D : null) || '', el: ((D && D.elements) || [])[0], zone: zi >= 0 ? zi : c.swap >= 0 ? c.swap : zi, swapName: out && out.name }; };
-        S.offer = { kind: scr === 'shrine' ? 'shrine' : 'level', cards: offerCardsFromGame(o, look, el => EL_COLOUR[el]) }; S.chest = null; }
+        S.offer = { kind: scr === 'shrine' ? 'shrine' : scr === 'witness' ? 'item' : 'level', cards: offerCardsFromGame(o, look, el => EL_COLOUR[el]) }; S.chest = null;
+        if (scr === 'witness') { const press = o.cards.some(c => c.press); S.offer.cap = press ? 'The Press' : o.source && o.source.park ? 'Park prize' : 'Witness Stones'; S.offer.title = press ? 'Copy one you hold' : 'Take one, free'; } }
       S.ofSeed = (S.ofSeed || 0) + 1; S.ofSel = 1;
       setOn(true); ui.show(scr, { instant: !ui.cur, push: false }); return true;
     }
@@ -228,16 +229,16 @@ export function mountKit(env) {
   // the kit's picks go back to the game's own offer codes, after the kit's take animation has played (the sim waits meanwhile)
   const later = (fn, ms) => setTimeout(() => { if (env.offerOpen && env.offerOpen()) fn(); }, ms);
   ui.on('act', e => {
-    if (e.screen === 'levelup' || e.screen === 'shrine') {
+    if (e.screen === 'levelup' || e.screen === 'shrine' || e.screen === 'witness') {
       if (e.name === 'taken') { const i = +e.arg, b = banish; banish = false; later(() => env.offerAct(b ? 'banish' : 'take', i), 560); }
       else if (e.name === 'pass') env.offerAct('pass'); else if (e.name === 'leave') env.offerAct('leave'); else if (e.name === 'redraw') env.offerAct('redraw');
     } else if (e.screen === 'chest' && e.name === 'taken') later(() => env.offerAct('take', 0), 100);
   });
   // Redraw (Y) and Exile (X) ask the game; the kit's own versions only shuffled a sample
-  for (const id of ['levelup', 'shrine']) { const sc = DSUI.screens[id], keys = sc.keys = Object.assign({}, sc.keys);
+  for (const id of ['levelup', 'shrine', 'witness']) { const sc = DSUI.screens[id], keys = sc.keys = Object.assign({}, sc.keys);
     keys.Y = u => { if (id !== 'levelup' || !own.tool(S, 'redraw') || S.redraws < 1) return u.emit('sfx', { name: 'no' }); u.emit('act', { screen: id, name: 'redraw' }); };
     keys.X = u => { if (id !== 'levelup' || !own.tool(S, 'exile') || S.exiles < 1) return u.emit('sfx', { name: 'no' }); banish = !banish; u.toast({ color: '#ff8a4c', cap: 'Exile', title: banish ? 'Pick a card to send away' : 'Exile off' }); };
-    if (id === 'shrine') { const back = sc.back; sc.back = u => { u.emit('act', { screen: 'shrine', name: 'leave' }); back(u); }; } }
+    if (id !== 'levelup') { const back = sc.back; sc.back = u => { u.emit('act', { screen: id, name: 'leave' }); back(u); }; } }       // (a shrine or a free item left for later: the game keeps it)
   { const sc = DSUI.screens.chest, back = sc.back; sc.back = u => { const w = u.el.querySelector('.rvw'); if (w && w.classList.contains('ph-1')) return back(u); u.emit('sfx', { name: 'no' }); }; }       // an item chest cannot be left
 
   // ---- showing and hiding

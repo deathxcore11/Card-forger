@@ -679,6 +679,7 @@ function rollMods(R, r) { const band = { c: 6, u: 10, r: 16, e: 24, m: 34 }[r], 
    with two at level 10 the first card is the Fuse card (FUS-03). A Spell is set in an open Spell Zone or levels where it is, and its card
    writes out the size of the step: a common step times the roll (CARD-08). */
 DSUI.sampleOffer = (S, kind) => { const d = D(), seed = S.ofSeed || 0, R = rnd(seed * 7919 + kind.length);
+  if (kind === 'item') { const L = d.items || []; return L.length ? [0, 1, 2].map(i => { const it = L[(seed * 3 + i * 7) % L.length]; return { id: it.id, n: it.n, line: 'Item', t: it.t, r: it.r, lad: [it.r], elc: '#e9c46a', what: 'item' }; }) : []; }
   if (kind === 'shrine') return [0, 1, 2].map(i => { const b = d.boons[(seed * 3 + i * 5) % d.boons.length]; return { id: b.id, n: b.n, line: 'Blessing', t: b.t, r: 'r', elc: '#ffd27a', what: 'boon' }; });
   const z = zones(S), up = [0, 1, 2, 3].filter(i => z[i] && z[i].lv < 10), fz = openZone(S), pair = fusePair(S), tm = spells(S), ft = tm.findIndex((t, i) => !t && i < spellZones(S)), out = [], used = [];
   const lvCard = i => { const a = z[i], s = summon(a.n), to = a.lv + 1, r = rollR(R);
@@ -699,8 +700,8 @@ DSUI.sampleOffer = (S, kind) => { const d = D(), seed = S.ofSeed || 0, R = rnd(s
   return out.slice(0, 3); };
 const offerOf = (S, kind) => (S.offer && S.offer.kind === kind && S.offer.cards) || DSUI.sampleOffer(S, kind);
 /* an offer card; its words are sized in the css (oc-l, oc-n, oc-t), so a short phone screen (fit-short) can draw them wider and larger */
-function offerCard(ui, o, i, n, sel) { const left = 88.89 - (n * 32 - 2) / 2 + i * 32, lad = o.lad || [];
-  return `<div class="card deal ${o.what === 'fuse' ? 't-f foil' : lad.length ? tcl(lad[0]) : 't-r'}" data-f ${i === sel ? 'data-first' : ''} data-id="of${i}" data-set="${J({ ofSel: i })}" data-act="take:${i}" data-r="${o.r || ''}" data-lad="${lad.join(',')}" style="--i:${i};--n:${n};left:${left}q;top:18q;height:61q;width:30q;aspect-ratio:auto;--elc:${o.elc || '#e9c46a'}">
+function offerCard(ui, o, i, n, sel) { const left = 88.89 - (n * 32 - 2) / 2 + i * 32, lad = o.lad || [], tl = (o.t || '').length, tlc = tl > 110 ? ' tll' : tl > 64 ? ' tl' : '';       /* (tl, tll: long words, which a short phone screen sets smaller, the longest under a smaller picture) */
+  return `<div class="card deal ${o.what === 'fuse' ? 't-f foil' : lad.length ? tcl(lad[0]) : 't-r'}${tlc}" data-f ${i === sel ? 'data-first' : ''} data-id="of${i}" data-set="${J({ ofSel: i })}" data-act="take:${i}" data-r="${o.r || ''}" data-lad="${lad.join(',')}" style="--i:${i};--n:${n};left:${left}q;top:18q;height:61q;width:30q;aspect-ratio:auto;--elc:${o.elc || '#e9c46a'}">
     <div class="abs" style="inset:0 0 auto 0;height:32q;background:radial-gradient(circle at 50% 62%,color-mix(in srgb,var(--rc) 55%,transparent),transparent 70%)"></div>${ui.img(o.id, 'left:14%;top:3.4q;width:72%')}
     ${lad.length ? `<div class="rib">${RN[lad[0]]}</div>` : o.what === 'fuse' ? '<div class="rib">Fusion</div>' : ''}
     <div class="abs oc-b" style="left:2q;right:2q;top:32q"><div class="cap gold oc-l">${esc(o.line)}</div><div class="disp oc-n">${esc(o.n)}</div><div class="f2 oc-t">${esc(o.t)}</div>${o.mods ? `<div class="mods">${o.mods.map(([k, v]) => `<span class="${v < 0 ? 'dn' : ''}">${v > 0 ? '+' : '−'}${Math.abs(v)}% ${k}</span>`).join('')}</div>` : ''}${o.chips ? `<div class="mods">${o.chips.map((c, k) => `<span class="${k ? 'dn' : ''}">${esc(c)}</span>`).join('')}</div>` : ''}</div>
@@ -710,7 +711,7 @@ function flipCard(ui, c) { const lad = c.dataset.lad ? c.dataset.lad.split(',') 
     ui.burstAt(c, { n: 4 + k * k * 5, color: RCOL[lad[k]], power: .6 + k * .25 }); if (k === ti && k >= 3) { ui.shake(k - 2); ui.flash(RCOL[lad[k]], .08 + k * .03); } }); }
 function offerScreen(id, name, kind, title, capf, promptsf) {
   DSUI.define(id, { name, group: 'The run', kind: 'pause', world: () => 'court', sky: skyNow,
-    stage(S, ui) { const O = offerOf(S, kind); return `<div class="ctr" style="top:4q" data-in="name"><div class="cap gold" style="letter-spacing:.4em">${capf(S)}</div><div class="disp chroma" style="font-size:6.4q">${title}</div></div>
+    stage(S, ui) { const O = offerOf(S, kind); return `<div class="ctr" style="top:4q" data-in="name"><div class="cap gold" style="letter-spacing:.4em">${capf(S)}</div><div class="disp chroma" style="font-size:6.4q">${esc((S.offer && S.offer.kind === kind && S.offer.title) || title)}</div></div>
       ${O.map((o, i) => offerCard(ui, o, i, O.length, Math.min(S.ofSel == null ? 1 : S.ofSel, O.length - 1))).join('')}<div class="prompts" style="left:0;right:0;justify-content:center;bottom:5q">${promptsf(S, ui)}</div>`; },
     enter(ui) { this._busy = false; [...ui.el.querySelectorAll('.stage .card.deal')].forEach((c, i) => ui.after(520 + i * 260, () => flipCard(ui, c))); },
     /* the cards bounce gently on the band's beat while the music is muffled behind them: a quick lift of 0.9q and a soft landing, never longer than 70% of a beat (transform only, so the deal, flip and take keep their own translate and scale) */
@@ -729,6 +730,8 @@ function offerScreen(id, name, kind, title, capf, promptsf) {
     back(ui) { const S = ui.state; if (kind === 'level') { if (!own.tool(S, 'pass')) return ui.emit('sfx', { name: 'no' }); ui.emit('act', { screen: id, name: 'pass' }); S.ofSeed = (S.ofSeed || 0) + 1; S.offer = null; } ui.show('hud', { push: false }); } }); }
 offerScreen('levelup', 'Level-up offer', 'level', 'Choose one', S => 'Level ' + S.level, (S, ui) => ui.P('A', 'Take') + (own.tool(S, 'redraw') ? ui.P('Y', 'Redraw · ' + S.redraws) : '') + (own.tool(S, 'exile') ? ui.P('X', 'Exile · ' + S.exiles) : '') + (own.tool(S, 'pass') ? ui.P('B', 'Pass') : ''));
 offerScreen('shrine', 'Shrine of blessings', 'shrine', 'The shrine answers', S => 'Shrine ring · one full lap', (S, ui) => ui.P('A', 'Take') + ui.P('B', 'Ride on'));
+/* a free item: the Witness Stones, a park's prize, the Press (a copy of one held); the game names which in S.offer.cap and S.offer.title */
+offerScreen('witness', 'Free item', 'item', 'Take one, free', S => (S.offer && S.offer.kind === 'item' && S.offer.cap) || 'Witness Stones', (S, ui) => ui.P('A', 'Take') + ui.P('B', 'Leave it for later'));
 
 /* a chest is earned, never bought: each kind says what earned it */
 const CHESTS = [{ art: 'chestCard', n: 'Card Chest', how: "the place's goal" }, { art: 'chestSealed', n: 'Sealed Chest', how: 'the Word was spoken' }, { art: 'chestTrophy', n: 'Trophy Chest', how: 'an elite fell' }];
