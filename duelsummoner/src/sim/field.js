@@ -261,19 +261,19 @@ export function buildOffer(g, minRarity, reroll) {
   return out;
 }
 
-// Swap cards: with every zone of a kind full, a level-up used to deal only the levels of what is held (one summon and one Spell on a new save: the same
-// two cards every time, then one, then none). The hand is topped up to three with cards of the run's pool that are not on the field: taking one puts it
-// in the zone of the lowest-level card of its kind, which leaves the field. The duelist's main summon and a Fusion are never swapped out, so with one
-// Monster Zone the other summons wait for a second zone (bought in the Deck Box).
+// Swap cards: with every Monster Zone full, a level-up used to deal only the levels of what is held (one summon on a new save: the same cards every
+// time, then fewer, then none). The hand is topped up to three with summons of the run's pool that are not on the field: taking one puts it in the zone
+// of the lowest-level summon, which leaves the field. The duelist's main summon and a Fusion are never swapped out, so with one Monster Zone the other
+// summons wait for a second zone (bought in the Deck Box). Sleeves are never swapped (owner, 9 Dec): with every Sleeve slot full a level-up deals only
+// the Sleeves held, to level them; a new Sleeve comes only while a slot is free (candidates above).
 export function swapCards(g, have) {
   const f = g.field, D = DUELISTS[f.duelist] || {}, held = new Set((have || []).map(c => c.id)), out = [];
   const lowest = (slots, ok) => { let b = -1; slots.forEach((x, i) => { if (x && ok(x) && (b < 0 || x.level < slots[b].level)) b = i; }); return b; };
-  const zs = f.spells.some(x => !x) ? -1 : lowest(f.spells, () => true), zm = f.monsters.some(x => !x) ? -1 : lowest(f.monsters, m => m.id !== D.start && !FUSIONS[m.id]);
-  if (zs < 0 && zm < 0) return out;
+  const zm = f.monsters.some(x => !x) ? -1 : lowest(f.monsters, m => m.id !== D.start && !FUSIONS[m.id]);
+  if (zm < 0) return out;
   for (const c of candidates(g, null, true)) {
     if (!c.isNew || held.has(c.id)) continue;
-    if (c.kind === 'spell' && zs >= 0 && !f.spells.some(x => x && x.id === c.id)) out.push(Object.assign(c, { to: 1, swap: zs, swapFor: f.spells[zs].id }));
-    else if (c.kind === 'monster' && zm >= 0 && !f.monsters.some(x => x && x.id === c.id)) out.push(Object.assign(c, { to: 1, swap: zm, swapFor: f.monsters[zm].id }));
+    if (c.kind === 'monster' && !f.monsters.some(x => x && x.id === c.id)) out.push(Object.assign(c, { to: 1, swap: zm, swapFor: f.monsters[zm].id }));
   }
   return out;
 }

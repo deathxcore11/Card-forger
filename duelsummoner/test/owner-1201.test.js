@@ -40,24 +40,34 @@ test('touch: the Boost button reaches the sim as its own boost input, and the th
 });
 
 const newRun = (seed, duelist) => new Game(seed, { duelist: duelist || 'wend', mode: 'run', difficulty: 'easy', meta: simMeta(freshSave().meta), roster: true, itemArt: true });
-test('a new save (one Monster Zone, one Spell Zone): every level-up deals three cards, the third varies, and none is ever empty', () => {
-  const g = newRun(5), seen = new Set(), sizes = [];
+// Sleeve slots full (owner, 9 Dec): a level-up deals only the Sleeves held, to level them; a new Sleeve only while a slot is free. Until 9 Dec the 1 Dec
+// fix topped a full field up to three with swap cards, and a Sleeve swap card dealt a new Sleeve into a full slot: these two tests failed on that code.
+const sleeveNewWhenFull = g => !g.field.spells.some(s => !s) && g.offer.cards.some(c => c.kind === 'spell' && c.isNew);
+test('a new save (one Monster Zone, one Sleeve slot): once the slot is full a level-up never deals a new Sleeve, the held one still levels, no hand is empty', () => {
+  const g = newRun(5); let heldUp = 0;
   assert.equal(g.field.monsters.length, 1); assert.equal(g.field.spells.length, 1);
   for (let i = 0; i < 40; i++) {
     openLevel(g); assert.ok(g.offer, 'level-up ' + (i + 1) + ' opened no offer');
-    const c = g.offer.cards; sizes.push(c.length); for (const x of c) seen.add(x.id);
-    assert.equal(c.length, OFFER.size, 'level-up ' + (i + 1) + ' deals ' + OFFER.size + ' cards, not ' + c.length + ' (' + c.map(x => x.id).join(', ') + ')');
+    const c = g.offer.cards; assert.ok(c.length >= 1 && c.length <= OFFER.size, 'level-up ' + (i + 1) + ' deals ' + c.length + ' cards');
     assert.equal(new Set(c.map(x => x.id)).size, c.length, 'no card twice in one hand');
-    { const sw = c.findIndex(x => x.swapFor); g.choose(i % 4 === 3 && sw >= 0 ? sw : 0); }                              // mostly the first card, now and then a swap
+    assert.ok(!sleeveNewWhenFull(g), 'level-up ' + (i + 1) + ': a new Sleeve with every slot full (' + c.map(x => x.id).join(', ') + ')');
+    assert.ok(!c.some(x => x.kind === 'spell' && x.swapFor), 'no Sleeve swap card');
+    const held = g.field.spells[0]; if (held && c.some(x => x.id === held.id && !x.isNew)) heldUp++;
+    { const sw = c.findIndex(x => x.swapFor); g.choose(i % 4 === 3 && sw >= 0 ? sw : 0); }
     assert.equal(g.field.monsters[0].id, DUELISTS.wend.start, 'the main summon is never swapped out');
   }
-  assert.ok(seen.size >= 6, 'the offers vary: ' + seen.size + ' different cards seen (' + [...seen].join(', ') + ')');
+  assert.ok(heldUp >= 10, 'the held Sleeve is offered to level up (' + heldUp + ' of 40)');
 });
-test('a swap card puts the new Spell in the zone and the old one out; with a free zone nothing is a swap', () => {
-  const g = newRun(9); openLevel(g); assert.ok(!g.offer.cards.some(c => c.swapFor), 'a free Spell Zone: plain new cards');
+test('Sleeves: with a free slot new ones are plain cards; with every slot full only the held ones come; a full Monster Zone row still gets summon swap cards', () => {
+  const g = newRun(9); openLevel(g); assert.ok(!g.offer.cards.some(c => c.swapFor), 'a free Sleeve slot: plain new cards');
+  assert.ok(g.offer.cards.some(c => c.kind === 'spell' && c.isNew), 'a free slot deals new Sleeves');
   g.choose(g.offer.cards.findIndex(c => c.kind === 'spell')); const held = g.field.spells[0].id;
-  openLevel(g); const i = g.offer.cards.findIndex(c => c.swapFor); assert.ok(i >= 0, 'a full field is topped up with a swap card');
-  const c = g.offer.cards[i]; assert.equal(c.swapFor, held); g.choose(i); assert.equal(g.field.spells[0].id, c.id); assert.equal(g.field.spells[0].level, 1); assert.equal(g.field.spells.length, 1);
+  for (let i = 0; i < 12; i++) { openLevel(g); assert.ok(!sleeveNewWhenFull(g), 'slot full: no new Sleeve'); for (const c of g.offer.cards) if (c.kind === 'spell') assert.equal(c.id, held); g.choose(0); }
+  const m = freshSave().meta; m.systems = (m.systems || []).concat(['mz2']); const h = new Game(9, { duelist: 'wend', mode: 'run', difficulty: 'easy', meta: simMeta(m), roster: true, itemArt: true });
+  let sw = -1; for (let i = 0; i < 20 && sw < 0; i++) { openLevel(h); if (h.field.monsters.every(Boolean)) sw = h.offer.cards.findIndex(c => c.kind === 'monster' && c.swapFor); if (sw < 0) h.choose(Math.max(0, h.offer.cards.findIndex(c => c.kind === 'monster' && c.isNew))); }
+  assert.ok(sw >= 0, 'two summons on two zones: a summon swap card tops the hand up'); const c = h.offer.cards[sw], out = c.swapFor; h.choose(sw);
+  assert.ok(h.field.monsters.some(x => x && x.id === c.id) && !h.field.monsters.some(x => x && x.id === out), 'the new summon takes the zone of the one it names');
+  assert.equal(h.field.monsters[0].id, DUELISTS.wend.start, 'never the main summon');
 });
 
 test('starting duelists: only Wend and Senna are free on a new save; Kael is locked, and a save from before loses only Kael', () => {
