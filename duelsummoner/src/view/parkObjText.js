@@ -65,7 +65,7 @@ export function pauseRows(g) {
 export const PARK_CSS = `
 #pobCard { position:fixed; left:calc(18px + env(safe-area-inset-left)); top:calc(20vh + 46px + env(safe-area-inset-top)); z-index:31; pointer-events:none; width:min(370px, 82vw); font-family:var(--sans, system-ui); color:#f3ead6;
   transform:translateX(-120%); opacity:0; transition:transform .42s cubic-bezier(.2,.9,.3,1), opacity .3s; }
-#pobCard.on { transform:none; opacity:1; }
+#pobCard.on { transform:none; opacity:1; } @media (max-width:1040px) { body.pobOn #rideHint { display:none !important; } }
 #pobCard .pob-in { background:linear-gradient(100deg, rgba(20,14,8,.93), rgba(32,22,12,.9) 80%, rgba(32,22,12,0)); border-left:3px solid #e3b04b; padding:10px 52px 11px 13px; border-radius:2px 6px 6px 2px; }
 #pobCard .pob-k { font-size:10px; letter-spacing:3px; text-transform:uppercase; color:#cdbb92; }
 #pobCard .pob-name { font-family:var(--serif, Georgia, serif); font-size:23px; line-height:1.1; color:#f8dc8a; margin:2px 0 3px; text-shadow:0 2px 0 rgba(0,0,0,.4); }

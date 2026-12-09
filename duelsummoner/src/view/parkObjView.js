@@ -34,6 +34,7 @@ export function createParkObjView(o) {
   const st = document.createElement('style'); st.textContent = PARK_CSS; document.head.appendChild(st);
   const card = document.createElement('div'); card.id = 'pobCard'; card.innerHTML = '<div class="pob-in"></div>'; document.body.appendChild(card);
   const track = document.createElement('div'); track.id = 'pobTrack'; document.body.appendChild(track);
+  const cardOn = on => { card.classList.toggle('on', on); document.body.classList.toggle('pobOn', on); };       // (body.pobOn: the ride hint steps aside on a narrow screen, where it sat on the card's right end: parkObjText.js)
   const ui = { key: null, cardT: 0, html: '', shown: false }, nowS = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;       // cardT: when the card folds, in wall seconds (a slow frame never holds it)
   // ---- one park's things, made when the camera comes within NEAR and dropped past FAR ----
   const modelCentre = {};
@@ -141,15 +142,15 @@ export function createParkObjView(o) {
     // the card and the tracker
     const PSnow = S && S.cur ? S.parks[S.cur] : null;
     if (!PSnow) hideUi(); else {
-      if (ui.cardT > 0 && nowS() >= ui.cardT) { ui.cardT = 0; card.classList.remove('on'); track.classList.add('on'); }
+      if (ui.cardT > 0 && nowS() >= ui.cardT) { ui.cardT = 0; cardOn(false); track.classList.add('on'); }
       const h = trackerHtml(PSnow); if (h !== ui.html && ui.cardT <= 0) { ui.html = h; track.innerHTML = h; } }
   }
-  function hideUi() { if (ui.shown) { card.classList.remove('on'); track.classList.remove('on'); ui.shown = false; ui.key = null; ui.cardT = 0; } }
+  function hideUi() { if (ui.shown) { cardOn(false); track.classList.remove('on'); ui.shown = false; ui.key = null; ui.cardT = 0; } }
   // the sim's events (src/sim/parkobj.js)
   let lastGame = null;
   function event(type, a, b, c, data) {
     const S = lastGame && lastGame.pobj;
-    if (type === 'parkin') { if (c) { const PS = S && S.parks[data]; if (!PS) return; ui.key = data; ui.shown = true; card.firstChild.innerHTML = cardHtml(PS); track.classList.remove('on'); card.classList.add('on'); ui.cardT = nowS() + PARKOBJ.cardSecs; ui.html = '';
+    if (type === 'parkin') { if (c) { const PS = S && S.parks[data]; if (!PS) return; ui.key = data; ui.shown = true; card.firstChild.innerHTML = cardHtml(PS); track.classList.remove('on'); cardOn(true); ui.cardT = nowS() + PARKOBJ.cardSecs; ui.html = '';
         if (sound && (PS.zones.length || PS.tokens)) sound('parkcard'); } else if (ui.key === data) hideUi(); return; }
     if (type === 'objdone' || type === 'parkclear' || type === 'objlit') { track.classList.remove('flash'); void track.offsetWidth; track.classList.add('flash'); if (type === 'parkclear' && fx) fx.ring(a, groundY(a, b) + 0.2, b, 10, 0xf8dc8a, 1.1); }
   }
