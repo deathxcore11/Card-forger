@@ -532,18 +532,18 @@ $('pmSettings').addEventListener('click', () => { $('pauseScreen').style.display
 $('pmRestart').addEventListener('click', () => { const o = game.opts; game.endRun(); results(); begin(o.mode, { duelist, difficulty: o.difficulty, oaths: o.oaths, map: o.map }); });       // Restart pays like End run and goes straight to a new run with the same duelist and rules
 canvas.addEventListener('mousedown', () => { if (MODE === 'play') lock(); });
 document.addEventListener('pointerlockchange', () => {
-  if (!document.pointerLockElement && MODE === 'play') setMode('pause');
+  if (!document.pointerLockElement && MODE === 'play' && !mapOpen) setMode('pause');       // (the map overlay lets the pointer go itself)
   else if (MODE === 'play') $('hint').textContent = '';
 });
 let qlCur = 'map';
 function qlTab(t) { qlCur = t; for (const b of document.querySelectorAll('#qlTabs [data-qt]')) b.classList.toggle('sel', b.dataset.qt === t); $('qlMap').style.display = t === 'map' ? 'flex' : 'none'; $('qlBuild').style.display = t === 'build' ? 'block' : 'none'; $('qlStats').style.display = t === 'stats' ? 'block' : 'none'; if (t === 'build') $('qlBuild').innerHTML = matHtml(game); if (t === 'stats') $('qlStats').innerHTML = statRows(game, false); }
-function toggleMap(force) { const want = force === undefined ? !mapOpen : force; if (want && MODE !== 'play' && MODE !== 'pause') return; mapOpen = want; $('mapOverlay').style.display = want ? 'flex' : 'none'; if (want) qlTab(qlCur); if (want) { if (document.pointerLockElement && document.exitPointerLock) { /* keep play mode: the overlay pauses the sim */ } } }
+function toggleMap(force) { const want = force === undefined ? !mapOpen : force; if (want && MODE !== 'play' && MODE !== 'pause') return; mapOpen = want; $('mapOverlay').style.display = want ? 'flex' : 'none'; if (want) qlTab(qlCur); if (want) { if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock(); } else if (MODE === 'play' && !document.pointerLockElement) lock(); }       // a mouse gets its pointer back to use the overlay (the mode stays play: the overlay pauses the sim, and the lock's loss does not open the pause screen while it is open); closed in play, the view takes the pointer again (refused without a click or key: the next click on the view takes it)
 window.addEventListener('keydown', e => { if (e.code === 'KeyM' && !e.repeat && (MODE === 'play' || mapOpen)) { e.preventDefault(); toggleMap(); } else if (e.code === 'Escape' && mapOpen) { e.preventDefault(); toggleMap(false); } });
-$('minimap').addEventListener('click', () => { if (MODE === 'play') toggleMap(true); }); $('mapOverlay').addEventListener('click', () => toggleMap(false));
+$('minimap').addEventListener('click', () => { if (MODE === 'play') toggleMap(true); }); $('mapOverlay').addEventListener('click', e => { if (e.target === e.currentTarget) toggleMap(false); });       // a tap on the dim backdrop closes it; a tap inside the panel (a tab, the map, the legend) never does (its clicks bubble up to here)
 let statsOpen = false;
 window.addEventListener('keydown', e => { if (e.code === 'Tab' && (MODE === 'play' || MODE === 'pause')) { e.preventDefault(); statsOpen = !statsOpen; drawStatPanel(game, statsOpen); } });
 window.addEventListener('keydown', e => {
-  if (e.code === 'Escape' && MODE === 'play' && !document.pointerLockElement) setMode('pause');
+  if (e.code === 'Escape' && !e.defaultPrevented && MODE === 'play' && !document.pointerLockElement) setMode('pause');       // (not the Escape that just closed the map overlay)
   if (MODE === 'offer' && !e.repeat && !(kit && kit.on)) offerKey(game, e.code, menu);       // the kit's own offer screens read the keys themselves
 });
 // Pad in every mode: Start pauses and resumes, Select opens the map, B backs out, d-pad and stick move the gold ring, A presses, X redraws and Y passes in an offer.
