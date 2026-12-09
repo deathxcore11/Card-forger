@@ -149,6 +149,7 @@ export function offerScreenFor(o, hasItem, hasArt) {
   if (o.type === 'blessing') return 'shrine';
   if (o.type === 'item' && o.cards && o.cards.length && o.cards.every(c => c.kind === 'item' && hasItem && hasItem(c.id))) return 'witness';       // the free item picks (Witness Stones, a park's prize, the Press): the kit's card screen, as a level-up
   if (o.type === 'shop' && o.cards && o.cards.length && o.cards.length <= 4 && o.cards.every(c => c.kind === 'item' && hasItem && hasItem(c.id))) return 'broker';       // the Relic Broker's stall, on the same picture cards
+  if ((o.type === 'fusion' || o.type === 'reactor') && o.cards && o.cards.length && o.cards.length <= 4 && hasArt && o.cards.every(c => hasArt(c))) return 'fusepick';       // a chest's Fusion choice (two parents at level 10) or the Fusion Reactor
   if (o.type === 'altar' && o.cards && o.cards.length && hasArt && o.cards.every(c => (c.kind === 'tribute' || c.kind === 'banish') && hasArt(c))) return 'altar';       // the Altar of Tribute (a long one slides sideways)
   if (o.type === 'chest' && o.itemChest && o.cards && o.cards.length === 1 && o.cards[0].kind === 'item' && hasItem && hasItem(o.cards[0].id)) return 'chest';
   return null;
@@ -159,7 +160,7 @@ export function offerCardsFromGame(o, look, elColour) {
     const d = look(c) || {}, r = rollCode(c.rarity), lad = LADDER.slice(0, LADDER.indexOf(r) + 1), z = d.zone >= 0 ? ZN[d.zone] : '';
     const spell = c.kind === 'spell' || c.kind === 'trap' || c.kind === 'oneshot';
     const line = c.kind === 'blessing' ? (c.lineLabel || 'Blessing') : c.kind === 'fusion' ? 'Fusion' : c.kind === 'monster' ? (c.isNew ? 'New summon' + (z ? ' · takes zone ' + z : '') : 'Summon' + (z ? ' · zone ' + z : '') + ' · L' + Math.max(1, (c.to | 0) - 1) + ' → L' + (c.to | 0))
-      : spell ? (c.isNew ? 'Sleeve · new' : 'Sleeve') + (z ? ' · slot ' + z : '') + (c.to > 1 ? ' · L' + (c.to - 1) + ' → L' + c.to : '') : c.kind === 'item' ? 'Item' : c.kind === 'coins' ? 'Coins · +' + (c.amount | 0) : String(c.kind || '');
+      : spell ? (c.isNew ? 'Sleeve · new' : 'Sleeve') + (z ? ' · slot ' + z : '') + (c.to > 1 ? ' · L' + (c.to - 1) + ' → L' + c.to : '') : c.kind === 'item' ? 'Item' : c.kind === 'coins' ? 'Coins · +' + (c.amount | 0) : c.kind === 'overcharge' ? 'Overcharge' : String(c.kind || '');
     const swap = c.swapFor ? (c.kind === 'monster' ? 'New summon' : 'New Sleeve') + ' · replaces ' + (d.swapName || (c.kind === 'monster' ? 'zone ' : 'slot ') + z) : '';       // a swap card (a full field): what it puts out is on the card
     return { id: d.art || '', n: d.name || String(c.id), line: swap || line, t: oneSentence(c.text || d.text), r, lad: c.kind === 'blessing' ? [] : lad, elc: (elColour && elColour(d.el)) || (c.kind === 'blessing' ? '#ffd27a' : '#e9c46a'), what: 'pick' };
   });

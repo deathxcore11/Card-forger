@@ -117,7 +117,7 @@ export function mountKit(env) {
     return { name: D.name || m.id, art, fus: !!D.from, el: EL_OF[(D.elements || [])[0]] || 'dark' }; };
   const dressSpell = dressSpellForKit;
   const itemArt = id => (ITEMS[id] && ITEMS[id].v2 ? 'it-' + id : null);
-  const kitOfferScreen = o => offerScreenFor(o, id => !!itemArt(id), c => !!artOf(c, null));       // which kit screen shows the game's offer (null: the old screen keeps it); offer() and wants() must agree
+  const kitOfferScreen = o => offerScreenFor(o, id => !!itemArt(id), c => !!artOf(c, c.kind === 'monster' || c.kind === 'fusion' ? cardDef(c.id) : null));       // which kit screen shows the game's offer (null: the old screen keeps it); offer() and wants() must agree
   function fromRun(g) {
     S.hand = handFromField(g.field.monsters, dressMon); S.spells = spellsFromField(g.field.spells, dressSpell);
     const items = {}; for (const id of g.items || []) if (itemArt(id)) items[itemArt(id)] = 1; S.items = Object.keys(items).slice(0, 6);
@@ -222,8 +222,9 @@ export function mountKit(env) {
           const out = c.swapFor ? (c.kind === 'monster' ? cardDef(c.swapFor) : SPELLS[c.swapFor]) : null;       /* a swap card names the card that leaves its zone */
           return { name: D && D.name, text: (c.kind === 'spell' && c.text) || (D && D.text), art: artOf(c, c.kind === 'monster' || c.kind === 'fusion' ? D : null) || '', el: ((D && D.elements) || [])[0], zone: zi >= 0 ? zi : c.swap >= 0 ? c.swap : zi, swapName: out && out.name }; };
         const again = ui.cur === scr && scr === 'broker';       /* a Broker buy: the same stall again, its cards already face up, the focus kept */
-        S.offer = { kind: scr === 'shrine' ? 'shrine' : scr === 'witness' ? 'item' : scr === 'broker' ? 'shop' : scr === 'altar' ? 'altar' : 'level', cards: offerCardsFromGame(o, look, el => EL_COLOUR[el]), keep: again }; S.chest = null;
+        S.offer = { kind: scr === 'shrine' ? 'shrine' : scr === 'witness' ? 'item' : scr === 'broker' ? 'shop' : scr === 'altar' ? 'altar' : scr === 'fusepick' ? 'fuse' : 'level', cards: offerCardsFromGame(o, look, el => EL_COLOUR[el]), keep: again }; S.chest = null;
         if (scr === 'broker') { S.offer.coins = g.coins | 0; S.offer.cards.forEach((k, i) => { const c = o.cards[i]; k.price = c.price | 0; k.sold = !!c.sold; k.cant = !c.sold && g.coins < c.price; }); }
+        if (scr === 'fusepick') { const re = o.type === 'reactor'; S.offer.cap = re ? 'Fuse, or overcharge your field' : 'Both parents are level 10'; S.offer.title = re ? 'Fusion Reactor' : 'Fusion'; }
         if (scr === 'altar') { const up = (ENCOUNTERS.altar && ENCOUNTERS.altar.tributeBonus) || 2; S.offer.cards.forEach((k, i) => { const c = o.cards[i], tr = c.kind === 'tribute'; k.lad = []; k.r = ''; k.what = tr ? 'tribute' : 'exile';
           k.line = tr ? (c.zone === 'spell' ? 'Your Sleeve' : 'Your summon') + ' · L' + (c.level | 0) : 'Never yours'; k.t = tr ? 'Give it up with its levels and free its ' + (c.zone === 'spell' ? 'slot' : 'zone') + '. The next card placed there starts ' + up + ' levels up.' : 'Gone from every offer for the rest of the run. Nothing on your field is lost.'; }); }
         if (scr === 'witness') { const press = o.cards.some(c => c.press); S.offer.cap = press ? 'The Press' : o.source && o.source.park ? 'Park prize' : 'Witness Stones'; S.offer.title = press ? 'Copy one you hold' : 'Take one, free'; } }
@@ -235,13 +236,13 @@ export function mountKit(env) {
   // the kit's picks go back to the game's own offer codes, after the kit's take animation has played (the sim waits meanwhile)
   const later = (fn, ms) => setTimeout(() => { if (env.offerOpen && env.offerOpen()) fn(); }, ms);
   ui.on('act', e => {
-    if (e.screen === 'levelup' || e.screen === 'shrine' || e.screen === 'witness' || e.screen === 'broker' || e.screen === 'altar') {
+    if (e.screen === 'levelup' || e.screen === 'shrine' || e.screen === 'witness' || e.screen === 'broker' || e.screen === 'altar' || e.screen === 'fusepick') {
       if (e.name === 'taken') { const i = +e.arg, b = banish; banish = false; later(() => env.offerAct(b ? 'banish' : 'take', i), 560); }
       else if (e.name === 'pass') env.offerAct('pass'); else if (e.name === 'leave') env.offerAct('leave'); else if (e.name === 'redraw') env.offerAct('redraw');
     } else if (e.screen === 'chest' && e.name === 'taken') later(() => env.offerAct('take', 0), 100);
   });
   // Redraw (Y) and Exile (X) ask the game; the kit's own versions only shuffled a sample
-  for (const id of ['levelup', 'shrine', 'witness', 'broker', 'altar']) { const sc = DSUI.screens[id], keys = sc.keys = Object.assign({}, sc.keys);
+  for (const id of ['levelup', 'shrine', 'witness', 'broker', 'altar', 'fusepick']) { const sc = DSUI.screens[id], keys = sc.keys = Object.assign({}, sc.keys);
     keys.Y = u => { if (id !== 'levelup' || !own.tool(S, 'redraw') || S.redraws < 1) return u.emit('sfx', { name: 'no' }); u.emit('act', { screen: id, name: 'redraw' }); };
     keys.X = u => { if (id !== 'levelup' || !own.tool(S, 'exile') || S.exiles < 1) return u.emit('sfx', { name: 'no' }); banish = !banish; u.toast({ color: '#ff8a4c', cap: 'Exile', title: banish ? 'Pick a card to send away' : 'Exile off' }); };
     if (id !== 'levelup') { const back = sc.back; sc.back = u => { u.emit('act', { screen: id, name: 'leave' }); back(u); }; } }       // (a shrine or a free item left for later: the game keeps it)
