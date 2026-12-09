@@ -10,12 +10,15 @@ test('a rolled rarity with nothing in it falls back to the next one down: every 
   assert.equal(new Set(cards.map(c => c.id)).size, cards.length, 'no card twice');
 });
 
-test('exiling card after card: every offer dealt has cards, and an offer with nothing left closes as a pass and pays', () => {
+test('exiling card after card: every offer dealt has three cards; once nothing is left a level-up deals Coin Purses, and taking one pays and closes it', async () => {
+  const { chooseCard } = await import('../src/sim/field.js'); const { OFFER } = await import('../src/data/cards.js');
   const g = mk(5); g.field.banishes = 1e6; g.pendingLevels = 1; g.offer = { type: 'level', cards: buildOffer(g), leave: false }; const coins0 = g.coins;
-  let n = 0; for (; n < 400 && g.offer; n++) { assert.ok(g.offer.cards.length > 0, 'offer ' + n + ' is empty'); assert.ok(g.offer.cards.every(c => !g.field.banished.has(c.id)), 'an exiled card came back'); banish(g, 0); }
-  assert.equal(g.offer, null, 'the offer closed once nothing was left (after ' + n + ' exiles)');
-  assert.ok(g.coins > coins0 || g.coinsGained > 0 || g.pendingLevels === 0, 'the closed level-up paid its gold');
-  assert.equal(candidates(g).length, 0, 'everything was exiled');
+  const pool = c => c.kind !== 'coins';
+  let n = 0; for (; n < 400 && g.offer.cards.some(pool); n++) { assert.equal(g.offer.cards.length, OFFER.size, 'offer ' + n + ' deals ' + g.offer.cards.length); assert.ok(g.offer.cards.every(c => !g.field.banished.has(c.id)), 'an exiled card came back'); banish(g, g.offer.cards.findIndex(pool)); }
+  assert.equal(candidates(g).length, 0, 'everything was exiled (after ' + n + ' exiles)');
+  assert.ok(g.offer.cards.length === OFFER.size && g.offer.cards.every(c => c.kind === 'coins' && c.amount > 0), 'nothing left: Coin Purses ' + g.offer.cards.map(c => c.id + ':' + c.amount).join(', '));
+  banish(g, 0); assert.ok(g.offer && g.offer.cards.every(c => c.kind === 'coins'), 'exiling a Coin Purse deals the offer again');
+  const pay = g.offer.cards[1].amount; chooseCard(g, 1); assert.equal(g.offer, null, 'taken: the level-up closes'); assert.equal(g.coins, coins0 + pay, 'it paid its coins'); assert.equal(g.pendingLevels, 0);
 });
 
 test('a chest whose rarity floor is exiled out falls back to any rarity rather than an empty chest', () => {

@@ -16,7 +16,7 @@ function score(g, c, focus) {
   const D = DUELISTS[g.field.duelist], pair = [D.start, D.second];
   if (c.kind === 'fusion') return 1000;
   if (c.kind === 'final') return c.id === 'close' ? 100 : 1;
-  if (c.kind === 'tribute') return 1; if (c.kind === 'banish') return 2;
+  if (c.kind === 'tribute') return 1; if (c.kind === 'banish') return 2; if (c.kind === 'coins') return 3 + (c.amount | 0) / 100;
   if (c.kind === 'item' || c.kind === 'blessing') { if (!g.skilledBuild) return 50; const rb = { common: 0, rare: 12, epic: 26, legendary: 45 }[c.rarity] || 0, M = ITEMS[c.id] ? ITEMS[c.id].mods : BLESSINGS[c.id] ? BLESSINGS[c.id].mods : {}; let b = 0; for (const k of Object.keys(M)) b += ({ dmgMult: 14, drillCard: 10, drillMon: 12, drillTrap: 6, drillSpell: 8, crit: 8, critDmg: 8, maxLp: 0.25, armour: 9, regen: 10, move: 12, cardRate: 10, monsterRate: 12, reach: 6, xp: 6, luck: 3, pickup: 2, killHeal: 4, thorns: 0.4, heartMul: 4, dash: 3, dashCd: 4, airJumps: 3, jumpH: 2, bossDmg: 5, sight: 3 })[k] * (M[k] > 1 ? 1 : M[k] * 10 + 0.5) || 0; if (ITEMS[c.id] && ITEMS[c.id].proc) b += 14; return 48 + rb + Math.min(30, b); }
   if (c.kind === 'monster') { const m = g.field.monsters.find(x => x && x.id === c.id), isPair = pair.includes(c.id); return focus ? (isPair ? (c.isNew ? 90 : 85) : 25) : (c.isNew ? 60 : 40) + (m ? 0 : 0); }
   if (c.kind === 'spell') return ({ 'tome-tempo': 50, 'tome-pull': 48, 'tome-might': 47, 'tome-linger': 45, 'tome-brand': 40, 'tome-heart': 38 })[c.id] || 30;

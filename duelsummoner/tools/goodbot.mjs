@@ -27,7 +27,7 @@ export function cardValue(g, c) {
   const f = g.field;
   if (c.kind === 'fusion') return 1000;
   if (c.kind === 'final') return c.id === 'close' ? 100 : 1;
-  if (c.kind === 'tribute') return 1; if (c.kind === 'banish') return 2;
+  if (c.kind === 'tribute') return 1; if (c.kind === 'banish') return 2; if (c.kind === 'coins') return 3 + (c.amount | 0) / 100;       // a Coin Purse only when nothing else is offered
   if (c.kind === 'item' || c.kind === 'blessing') {
     const M = (ITEMS[c.id] && ITEMS[c.id].mods) || (BLESSINGS[c.id] && BLESSINGS[c.id].mods) || {}; let b = 0;
     for (const k of Object.keys(M)) b += (MOD_V[k] || 2) * (M[k] > 1 ? 1 : M[k] * 10 + 0.5);

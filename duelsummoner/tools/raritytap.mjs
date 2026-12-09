@@ -4,7 +4,7 @@ import { appendFileSync } from 'node:fs';
 
 // what a card is, for the report: its source inside the offer and the rarity on its face
 function source(o, c) {
-  if (o.type === 'level') return c.kind === 'monster' && c.isNew ? 'summon' : c.kind === 'fusion' ? 'fusion' : c.kind === 'monster' ? 'upgrade' : 'spell';
+  if (o.type === 'level') return c.kind === 'monster' && c.isNew ? 'summon' : c.kind === 'fusion' ? 'fusion' : c.kind === 'monster' ? 'upgrade' : c.kind === 'coins' ? 'coins' : 'spell';
   if (o.type === 'chest') return o.itemChest ? (o.chest && (o.chest.trophy || o.chest.kind === 'sealed' || o.chest.guaranteed) ? 'chest-elite' : 'chest') : 'cardchest';
   if (o.type === 'blessing') return 'shrine';
   return o.type;

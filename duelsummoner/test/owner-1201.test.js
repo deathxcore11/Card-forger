@@ -42,13 +42,15 @@ test('touch: the Boost button reaches the sim as its own boost input, and the th
 const newRun = (seed, duelist) => new Game(seed, { duelist: duelist || 'wend', mode: 'run', difficulty: 'easy', meta: simMeta(freshSave().meta), roster: true, itemArt: true });
 // Sleeve slots full (owner, 9 Dec): a level-up deals only the Sleeves held, to level them; a new Sleeve only while a slot is free. Until 9 Dec the 1 Dec
 // fix topped a full field up to three with swap cards, and a Sleeve swap card dealt a new Sleeve into a full slot: these two tests failed on that code.
+// What is still short of three is Coin Purses (owner's tap, 9 Dec).
 const sleeveNewWhenFull = g => !g.field.spells.some(s => !s) && g.offer.cards.some(c => c.kind === 'spell' && c.isNew);
-test('a new save (one Monster Zone, one Sleeve slot): once the slot is full a level-up never deals a new Sleeve, the held one still levels, no hand is empty', () => {
-  const g = newRun(5); let heldUp = 0;
+test('a new save (one Monster Zone, one Sleeve slot): once the slot is full a level-up never deals a new Sleeve, the held one still levels, and Coin Purses keep every hand at three', () => {
+  const g = newRun(5); let heldUp = 0, purses = 0;
   assert.equal(g.field.monsters.length, 1); assert.equal(g.field.spells.length, 1);
   for (let i = 0; i < 40; i++) {
     openLevel(g); assert.ok(g.offer, 'level-up ' + (i + 1) + ' opened no offer');
-    const c = g.offer.cards; assert.ok(c.length >= 1 && c.length <= OFFER.size, 'level-up ' + (i + 1) + ' deals ' + c.length + ' cards');
+    const c = g.offer.cards; assert.equal(c.length, OFFER.size, 'level-up ' + (i + 1) + ' deals ' + c.length + ' cards (' + c.map(x => x.id).join(', ') + ')');
+    if (c.some(x => x.kind === 'coins')) { purses++; assert.ok(c.every((x, k) => x.kind !== 'coins' || c.slice(k).every(y => y.kind === 'coins')), 'Coin Purses come last'); }
     assert.equal(new Set(c.map(x => x.id)).size, c.length, 'no card twice in one hand');
     assert.ok(!sleeveNewWhenFull(g), 'level-up ' + (i + 1) + ': a new Sleeve with every slot full (' + c.map(x => x.id).join(', ') + ')');
     assert.ok(!c.some(x => x.kind === 'spell' && x.swapFor), 'no Sleeve swap card');
@@ -56,7 +58,7 @@ test('a new save (one Monster Zone, one Sleeve slot): once the slot is full a le
     { const sw = c.findIndex(x => x.swapFor); g.choose(i % 4 === 3 && sw >= 0 ? sw : 0); }
     assert.equal(g.field.monsters[0].id, DUELISTS.wend.start, 'the main summon is never swapped out');
   }
-  assert.ok(heldUp >= 10, 'the held Sleeve is offered to level up (' + heldUp + ' of 40)');
+  assert.ok(heldUp >= 10, 'the held Sleeve is offered to level up (' + heldUp + ' of 40)'); assert.ok(purses >= 20, 'Coin Purses fill the short hands (' + purses + ' of 40)');
 });
 test('Sleeves: with a free slot new ones are plain cards; with every slot full only the held ones come; a full Monster Zone row still gets summon swap cards', () => {
   const g = newRun(9); openLevel(g); assert.ok(!g.offer.cards.some(c => c.swapFor), 'a free Sleeve slot: plain new cards');

@@ -21,7 +21,7 @@ import { ITEMS, BLESSINGS, ITEM_CAPS, liveItem } from '../data/items.js';
 import { addLineTake, nextRank, rankLabel, lineSays } from '../data/boonlines.js';
 import { payGold } from './econ.js';
 import { mutationFor } from './fusion.js';
-const passGold = (g, n) => { if (g.big) payGold(g, 'places', n); else g.coins += n; };       // the big desert: gold from the act's places share
+const passGold = (g, n) => { if (g.big) return payGold(g, 'places', n); g.coins += n; return n; };       // the big desert: gold from the act's places share
 import { ENCOUNTERS } from '../data/encounters.js';
 import { elemBits } from '../data/elements.js';
 import { X4 } from '../data/items4.js';
@@ -51,7 +51,11 @@ export const trapOrSpell = id => SPELLS[id];
 export const REACTOR = { eliteChance: 0.15, overchargeCoins: 60 };
 const REACTOR_CARDS = { overcharge: { name: 'Overcharge', kind: 'oneshot', rarity: 'rare', text: 'Every summon on your field gains a level. With every summon at its cap: ' + 60 + ' coins.' } };
 export const isNested = id => { const F = FUSIONS[id]; return !!(F && F.from && F.from.some(p => FUSIONS[p])); };
-export function cardDef(id) { return MONSTERS[id] || FUSIONS[id] || SPELLS[id] || REACTOR_CARDS[id]; }
+export function cardDef(id) { return MONSTERS[id] || FUSIONS[id] || SPELLS[id] || REACTOR_CARDS[id] || (isCoins(id) ? COIN_CARD : undefined); }
+// the Coin Purse card (owner, 9 Dec): with every zone and Sleeve slot taken, a level-up has spots nothing can fill (no new Sleeve without a free slot);
+// each becomes a Coin Purse, the run's own coin purse pickup, paying coins by the tier it rolls (OFFER.coinCard). Ids coins-0, coins-1 ... one a spot
+export const COIN_CARD = { name: 'Coin Purse', kind: 'coins', rarity: 'common', text: 'A fistful of coins.', art: 'pk-coin-purse' };
+export const isCoins = id => /^coins-\d+$/.test(String(id));
 
 // current value of one attack parameter at the monster's level (base plus level 3/6/8 extras)
 export function param(m, name) {
@@ -252,6 +256,7 @@ export function buildOffer(g, minRarity, reroll) {
     take(tier[Math.floor(g.rl() * tier.length)]);
   }
   if (out.length < nOffer(g) && !minRarity) { const sw = swapCards(g, out); while (out.length < nOffer(g) && sw.length) out.push(sw.splice(Math.floor(g.rl() * sw.length), 1)[0]); }       // a level-up deals three: a full field is topped up with swap cards
+  if (!minRarity) for (let k = 0; out.length < nOffer(g); k++) { const r = rarityRoll(g), n = OFFER.coinCard[r] || OFFER.passCoins; out.push({ id: 'coins-' + k, kind: 'coins', isNew: false, rarity: r, amount: n, text: COIN_CARD.text + ' +' + n + ' coins.' }); }       // and what is still short is Coin Purses
   const leashOnly = g.x4s && g.x4s.leash >= 0 && !f.monsters.some((x, k) => !x && k !== g.x4s.leash);       // Twin Leash: when its zone is the only one free, a new summon comes common
   for (const c of out) if (c.any) { const r = rollSummon(g.rl, g.mods.luck, (MONSTERS[c.id] || {}).job, minRarity === 'legendary' ? 'epic' : minRarity, rarityCtx(g), leashOnly ? 'common' : null); c.rarity = r.rarity; c.roll = r.mods; delete c.any; }       // each new summon dealt is its own copy: rarity from luck, then its modifiers
   for (const c of out) if (c.kind === 'monster' && !c.isNew) { const own = f.monsters.find(x => x && x.id === c.id); if (own && c.to > own.level) c.steps = levelSteps(g, own, c.to - own.level); }       // the level card names its step: each level-up rolls a rarity like a weapon
@@ -392,6 +397,7 @@ export function chooseCard(g, idx) {
   else if (c.kind === 'blessing') addBlessing(g, c.id, c.mult);
   else if (c.kind === 'banish') { g.field.banished.add(c.id); g.event('banner', cardDef(c.id).name + ' will no longer be offered.'); }
   else if (c.kind === 'tribute') tributeCard(g, c);
+  else if (c.kind === 'coins') { const k = passGold(g, c.amount | 0); g.event('banner', COIN_CARD.name + ': +' + k + ' coins.'); }
   else applyCard(g, c);
   if (o.type === 'level') g.pendingLevels--;
   if (o.source && (o.type === 'item' || o.type === 'altar')) o.source.used = true;
@@ -415,7 +421,7 @@ function reoffer(g, o) {
 }
 export function banish(g, idx) {
   const o = g.offer, f = g.field; if (!o || f.banishes <= 0 || !o.cards[idx] || !(o.type === 'level' || o.type === 'chest') || o.itemChest) return false;
-  f.banished.add(o.cards[idx].id); f.banishes--;
+  if (!isCoins(o.cards[idx].id)) f.banished.add(o.cards[idx].id); f.banishes--;       // a Coin Purse is no pool card: exiling one only deals the offer again
   return reoffer(g, o);
 }
 export function pass(g) {

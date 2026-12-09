@@ -6,6 +6,7 @@ export const XP = { table: [9.7,14.7,20.3,26.3,32.9,39.9,47.5,55.5,64.1,73.1,82.
 export const LEVELS = { monsterMax: 10, fusedMax: 10, spellMax: TOME_MAX };
 export const OFFER = {
   size: 3, redraws: 2, banishes: 1, passCoins: 6,
+  coinCard: { common: 6, rare: 12, epic: 18, legendary: 30 },        // a Coin Purse card fills a level-up spot nothing else can (owner, 9 Dec): its rolled tier sets its coins (common = a pass)
   // the tier each slot asks for is rolled from src/data/rarity.js (the 'card' table, with the run's clock, stage, difficulty and luck)
   secondMonsterByLevel: 3,                                           // the duelist's partner monster is forced into an offer by here
   chestRarityFloor: 'rare',
