@@ -720,9 +720,9 @@ function soundFor(type, a, b, c, data) {
   if (!audio.ok || !audio.ctx) return;
   if (type === 'summon' || type === 'evolve' || type === 'fused') { SD.event(type, data); return; }
   if (type === 'lootdrop') { SD.event(type, 0, a, b); return; }       // (x, z): the tier is rolled when it opens
-  if (type === 'stage') { const k = MAPKEY[game && game.opts && game.opts.theme] || 'desert'; setRoom(SD.room(k)); pov.relight(); SD.event('mapintro', k); return; }
+  if (type === 'stage') { const k = MAPKEY[game && game.opts && game.opts.theme] || 'desert'; setRoom(SD.room(k)); SD.event('mapintro', k); return; }
   if (type === 'lipair') { SD.event('liptrick', parkMat(), a, b); return; }       // a park bowl's lip: the hit of what the lip is made of
-  if (type === 'parkland') { SD.event('parkland', parkMat(), c); if (!fx.settings.reduceMotion) rj.punch = Math.max(rj.punch, Math.min(0.14, 0.05 + 0.012 * Math.max(0, c - 3))); fx.ring(a, groundY(a, b) + 0.06, b, 1.6 + Math.min(1.6, c * 0.12), 0xf3e3c2, 0.32); fx.burst(a, groundY(a, b) + 0.2, b, 8, 0xead2a0, 2.2, 2.5, 0.18, 0.4, 3); return; }       // back down a park wall (the bowl loop, the heart of riding): every landing has weight, a camera dip by the drop and a thin ring where the card meets the floor
+  if (type === 'parkland') { SD.event('parkland', parkMat(), c); return; }
   if (type === 'line') { const r = game && game.p && game.p.ride; SD.event('line', data, r ? r.chainUp | 0 : 0, BOWL.chainMax + 1); return; }       // the bowl line's pay step and its top: the ride ladder climbs exactly with the multiplier
   if (type === 'dueltell') { const code = DUELTELL[c | 0], P = SD.place(a, b, 0); if (code && P.gain > -32) play(code, { pan: P.pan, lp: P.lp, wet: P.wet, gain: P.gain }); return; }       // a world duelist's tell, placed and at once (the pack's rival cues, made to the duel's own tell lengths)
   if (type === 'slide180') { play('SF010', { gain: -4 }); return; }
@@ -747,6 +747,9 @@ document.addEventListener('click', e => { if (MODE === 'play' || !audio.ok || !a
   play(el.closest('#offerScreen') && !/redraw|banish|skip|exile|pass/i.test(t) ? 'SF112' : /redraw/i.test(t) ? 'SF113' : /banish|exile/i.test(t) ? 'SF114' : /\b(back|close|resume|cancel|quit)\b/i.test(t) ? 'SF102' : el.disabled || /locked/.test(el.className) ? 'SF103' : 'SF101', { gain: -2 }); }, true);
 document.addEventListener('focusin', e => { if (MODE !== 'play' && audio.ok && audio.ctx && e.target.matches && e.target.matches('button, .card, [tabindex]')) play('SF100', { gain: -6 }); });
 function onEvent(type, a, b, c, data) {
+  // the world's part of an event that also has a sound: it runs with the sound off or not yet unlocked too (soundFor returns at once then)
+  if (type === 'stage') pov.relight();
+  else if (type === 'parkland') { if (!fx.settings.reduceMotion) rj.punch = Math.max(rj.punch, Math.min(0.14, 0.05 + 0.012 * Math.max(0, c - 3))); fx.ring(a, groundY(a, b) + 0.06, b, 1.6 + Math.min(1.6, c * 0.12), 0xf3e3c2, 0.32); fx.burst(a, groundY(a, b) + 0.2, b, 8, 0xead2a0, 2.2, 2.5, 0.18, 0.4, 3); }       // back down a park wall (the bowl loop, the heart of riding): every landing has weight, a camera dip by the drop and a thin ring where the card meets the floor
   soundFor(type, a, b, c, data);
   if (type === 'parkin' || type === 'objdone' || type === 'objlit' || type === 'parkclear' || type === 'parktime') pov.event(type, a, b, c, data);
   rideFx.event(type, a, b, c, data, game.p);
@@ -761,7 +764,7 @@ function onEvent(type, a, b, c, data) {
   else if (type === 'flowup') { showBanner('FLOW x' + data); if (data >= 2) musicSting('gearUp', data); }
   else if (type === 'sealcrack') { sealToast.crack(); fx.ring(ip.x, ip.y + 1.2, ip.z, 2.4, 0xb8913f, 0.5); fx.burst(ip.x, ip.y + 1.4, ip.z, 14, 0xd8b86a, 2.6, 3.5, 0.16, 0.6, 5); }       // a feat broke an Oath seal: the Oath itself is named on the results screen
   else if (type === 'banner') { if (/^This chest costs/.test(data)) tagPulse = performance.now() + 900; else showBanner(keyWords(data, inputMode())); }       // a refused chest pulses its price tag instead of a banner
-  else if (type === 'offer') { drawHud(game, true); setMode('offer'); showOfferX(); if (game.mode !== 'classic' && (game.stage || 0) < 2) setTimeout(() => prewarmStage(game.seed, (game.stage || 0) + 1), 60); }       // the next stage is drawn while the player reads the offer
+  else if (type === 'offer') { drawHud(game, true); setMode('offer'); showOfferX(); if (game.mode !== 'classic' && game.opts.terrain !== 'open' && (game.stage || 0) < 2) setTimeout(() => prewarmStage(game.seed, (game.stage || 0) + 1), 60); }       // the next stage is drawn while the player reads the offer
   else if (type === 'levelup') { host.haptic('levelup'); fx.ring(ip.x, ip.y, ip.z, game.big ? 9 : 3.2, 0xffd56a, 0.55); fx.burst(ip.x, ip.y + 1, ip.z, game.big ? 44 : 22, 0xffe08a, game.big ? 5 : 3, 6, 0.22, 0.8, 4); if (game.big) { fx.ring(ip.x, ip.y + 0.1, ip.z, 5, 0xfff2c0, 0.35); fx.shake(0.18); } }       // the level-up nova punches
   else if (type === 'hit') { actors.hitAt(b, c, data); juice.hit(b, heightAt(b, c) + 0.9, c, data >> 1, data & 1); const near = (b - ip.x) * (b - ip.x) + (c - ip.z) * (c - ip.z) < 2.6; fx.number(b, near ? ip.y + 3 : Math.min(heightAt(b, c), 40) + 1.7, c, a, data); }       // a number never sits on the duelist: from an enemy beside him it floats above his head       // at the target's own height, not a fixed 1.7 m
   else if (type === 'relic') { fx.ring(a, game.p.y + 0.3, b, 30, 0xffffff, 0.7); fx.ring(a, game.p.y + 0.3, b, 14, 0xffe08a, 0.5); fx.burst(a, game.p.y + 1.2, b, 40, 0xffe08a, 8, 6, 0.3, 0.8, 5); fx.moment('relic', 'B', { shake: 0.35 }); }
