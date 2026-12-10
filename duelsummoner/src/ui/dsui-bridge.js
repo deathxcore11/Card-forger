@@ -348,7 +348,7 @@ export function mountKit(env) {
     offer: g => run.offer(g),
     results(g, info) {       // the run is over: the kit's tally banks what the run picked up
       fromRun(g); S.won = !!g.bossKilled; S.gold = Math.max(0, save.starChips - info.chips); S.runGold = info.chips; S.kills = g.kills | 0;
-      S.tally = [['Defeated', g.kills | 0], ['Best combo', Math.round((g.rflow && g.rflow.best) || 0)], ['Park goals', g.pobj ? g.pobj.cleared.length : 0], ['Chests', g.chestsOpenedTotal | 0]];       // the run's own numbers (the kit's results drew sample ones)
+      S.tally = [['Defeated', g.kills | 0], ['Best combo', Math.round((g.rflow && g.rflow.best) || 0)], ['Park goals', g.pobj ? g.pobj.cleared.length : 0], ['Chests', g.chestsOpenedTotal | 0], ['Fusions', g.fusions | 0]];       // the run's own numbers (the kit's results drew sample ones)
       S.near = (DSUI.tasksNow ? DSUI.tasksNow() : []).slice(0, 3).map(t => [t.n, t.t, Math.max(0, Math.min(1, t.p || 0))]);       // the save's closest quests
       setOn(true); ui.show('results', { push: false, instant: true });
     },
