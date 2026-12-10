@@ -337,7 +337,8 @@ export function mountKit(env) {
     ui, get on() { return on; },
     showTitle,
     hudIn() { if (DSUI.hudIn) DSUI.hudIn(ui); },
-    frontOpen() { if (ui._fe && DSUI.frontOpen) DSUI.frontOpen(ui); },       // the run is there behind the land's window (map built, opening placed): the window opens onto it       // the run is first seen (after its opening): the HUD plates slide in from their edges
+    frontOpen() { if (ui._fe && DSUI.frontOpen) DSUI.frontOpen(ui); },
+    frontHold(ms) { if (ui._fe && DSUI.frontHold) DSUI.frontHold(ui, ms); },       // the run behind the land's window is still being built: keep the night wall up a little longer       // the run is there behind the land's window (map built, opening placed): the window opens onto it       // the run is first seen (after its opening): the HUD plates slide in from their edges
     mode(m, g) {
       if (m !== 'play' && m !== 'offer') setHud(false);
       if (m === 'start') { if (!on) showTitle(); else if (!ui.cur) ui.show('start', { instant: true }); }

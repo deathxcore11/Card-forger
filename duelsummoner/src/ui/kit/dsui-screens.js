@@ -642,8 +642,9 @@ DSUI.frontEnter = (ui, o, go) => {
   const wall = document.createElement('div'); wall.className = 'fe-wall'; wall.style.clipPath = archWall(W, H, x, y, w, h);
   F.innerHTML = ''; F.appendChild(wall); F.appendChild(cl); F.classList.add('on'); el.classList.add('fe-on', 'hud-wait');
   ui.dom.stage.classList.add('fout'); ui.emit('sfx', { name: 'ok' });
-  const E = ui._fe = { W, H, x, y, w, h, cl, wall, o, open: false };
-  setTimeout(go, 160); setTimeout(() => { if (ui._fe === E && !E.open) DSUI.frontDone(ui); }, 8000);       /* a run that never came: the wall does not stay */
+  const t0 = performance.now(), E = ui._fe = { W, H, x, y, w, h, cl, wall, o, open: false, t0, until: t0 + 8000 };
+  const watch = () => { if (ui._fe !== E || E.open) return; const n = performance.now(); if (n < E.until) { setTimeout(watch, E.until - n + 20); return; } DSUI.frontDone(ui); };
+  setTimeout(go, 160); setTimeout(watch, 8000);       /* a run that never came: the wall does not stay (8 s, longer while the page says the run is still coming, never past 30 s) */
   return true; };
 DSUI.frontOpen = ui => { const E = ui._fe; if (!E || E.open) return; E.open = true; const F = ui.dom.fe, { W, H, x, y, w, h, cl, wall } = E, cx = x + w / 2, cy = y + h / 2;
   const S = 1.03 * Math.max(cx / (cx - x), (W - cx) / (x + w - cx), (H - cy) / (y + h - cy), cy / Math.max(1, cy - (y + .34 * h)));       /* big enough that the arch's shoulders clear the top corners */
@@ -657,6 +658,7 @@ DSUI.frontOpen = ui => { const E = ui._fe; if (!E || E.open) return; E.open = tr
     setTimeout(() => { if (ui._fe !== E) return; nm.classList.add('out'); setTimeout(() => { if (ui._fe !== E) return; DSUI.frontDone(ui); }, 200); }, beat * 8); }
   requestAnimationFrame(() => requestAnimationFrame(now => { if (ui._fe !== E) return; if (pane) pane.classList.add('fe-clear'); t0 = now; grow(now); }));       /* two frames: the run has drawn behind the pane before it fades */
 };
+DSUI.frontHold = (ui, ms) => { const E = ui._fe; if (E && !E.open) E.until = Math.min(E.t0 + 30000, Math.max(E.until, performance.now() + (ms || 3000))); };
 DSUI.frontDone = ui => { const F = ui.dom.fe; ui._fe = null; if (F) { F.innerHTML = ''; F.classList.remove('on'); } ui.el.classList.remove('fe-on', 'hud-wait'); };
 /* the run's HUD plates slide in from their own edges when the run is first seen (life from the left, the clock from the top, Flow from the bottom, the keys from the right) */
 /* While a land's window is opening the HUD waits (hud-wait); asked for then, it comes when the window is open (a run with no opening), or the place name leaves first */
