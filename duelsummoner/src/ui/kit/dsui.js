@@ -261,8 +261,8 @@ function mount(el, opts) {
     n.className = 'toast t-' + (lad ? lad[0] : (o.r || 'c')) + (o.big ? ' big' : ''); if (o.color && !lad) n.style.setProperty('--rc', o.color);
     n.innerHTML = Q(`<div class="ta">${o.art ? ui.img(o.art) : '<i></i>'}</div><div class="tx"><div class="cap tcap">${esc(lad && o.names ? o.names[lad[0]] + (o.capTail || '') : (o.cap || ''))}</div><div class="disp tn">${esc(o.title || '')}</div>${o.text ? `<div class="tt">${esc(o.text)}</div>` : ''}</div>`);
     const key = (o.title || '') + '|' + (o.art || ''); n.dataset.k = key; for (const t of [...D.toasts.children]) if (t.dataset.k === key) t.remove();       /* the same subject again (a Sleeve that levels each level-up) replaces its own toast */
-    D.toasts.appendChild(n); const most = el.classList.contains('fit-short') ? 2 : 3; while (D.toasts.children.length > most) D.toasts.firstChild.remove();
-    ui.emit('sfx', { name: 'toast', arg: DSUI.rarityName(o.r) });
+    D.toasts.appendChild(n); const most = el.classList.contains('look-b') && el.classList.contains('k-world') ? 1 : el.classList.contains('fit-short') ? 2 : 3;       /* on the ride, one at a time (Hero lane) */ while (D.toasts.children.length > most) D.toasts.firstChild.remove();
+    if (!o.quiet) ui.emit('sfx', { name: 'toast', arg: DSUI.rarityName(o.r) });       /* quiet: the moment has its own sound (an evolve's grow) */
     if (lad) { for (let i = 1; i <= ti; i++) setTimeout(() => { if (!n.isConnected) return; n.className = 'toast up t-' + lad[i] + (o.big ? ' big' : ''); void n.offsetWidth; n.classList.add('tick'); if (o.names) n.querySelector('.tcap').textContent = o.names[lad[i]] + (o.capTail || '');
         ui.emit('sfx', { name: 'rarity', arg: DSUI.rarityName(lad[i]), step: i }); ui.burstAt(n.querySelector('.ta'), { n: 6 + i * 10, color: getComputedStyle(n).getPropertyValue('--rc').trim() || '#e9c46a', power: .5 + i * .22, size: .7 }); if (i >= 2) ui.shake(i - 1); }, 260 + i * 170); }
     else if (o.burst) setTimeout(() => ui.burstAt(n.querySelector('.ta'), { n: o.burst, color: o.color || '#e9c46a', power: .7, size: .7 }), 120);
