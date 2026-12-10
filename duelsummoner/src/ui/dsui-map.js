@@ -179,7 +179,8 @@ export function offerCardsFromGame(o, look, elColour) {
 // the chest's kind for the kit: 0 Card Chest, 1 Sealed Chest, 2 Trophy Chest
 export const chestKindOf = ch => (ch && ch.trophy ? 2 : ch && (ch.kind === 'sealed' || ch.guaranteed) ? 1 : 0);
 // the chest screen's line under its name: how this chest came to you (owner, 10 Dec: a chest is a drop or found at its spot, never bought)
-export const chestLineOf = ch => !ch ? '' : ch.park ? "Earned · the place's goal" : ch.seal ? 'Earned · a seal set lit' : ch.trophy ? 'Earned · an elite fell' : (ch.kind === 'sealed' || ch.guaranteed) ? 'Earned · the Word was spoken' : ch.drop ? 'Dropped · a foe fell' : 'Found · on the sand';
+// (the chest's big moment, 10 Dec: one short line in the player's words over the chest's name; never "free", never a price)
+export const chestLineOf = ch => !ch ? '' : ch.park ? "You met the place's goal" : ch.seal ? 'A seal set lit' : ch.trophy ? 'An elite fell' : (ch.kind === 'sealed' || ch.guaranteed) ? 'The Word was spoken' : ch.drop ? 'A foe dropped it' : 'Found on the sand';
 
 // ---- duelist select, "outlines that speak" (owner's yes 10 Dec 2:31 PM ET): each of the cast as the save knows it. st: 'own' | 'ready' (beaten: its use is for sale,
 // price in gold) | 'near' (its duel can be met now; step 1 or 2 of 3, p = step / 3) | 'far' (not yet: where tells where to go). A god not beaten is left out.

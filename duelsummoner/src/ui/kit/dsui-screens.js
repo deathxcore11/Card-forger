@@ -1016,7 +1016,7 @@ const PIPS5 = n => `<em>${[1, 2, 3, 4, 5].map(i => `<i${i > n ? ' class="o"' : '
 DSUI.bigMoment = (ui, o) => { const el = ui.el, boss = o.kind === 'boss'; if (ui._mom) ui._mom.end(true);
   const m = document.createElement('div'); m.className = 'bm ' + (boss ? 'boss' : 'fus'); el.insertBefore(m, ui.dom.edge);
   const par = (o.parents || []).slice(0, 2).map((p, i) => `<div class="bm-pc" style="--r:${i ? 7 : -9}deg">${p.art ? ui.img(p.art) : ''}<span>${esc(p.n)}</span></div>`).join('');
-  m.innerHTML = DSUI.Q(`<div class="bm-dk"></div>${boss ? '<i class="bm-lb t"></i><i class="bm-lb b"></i>' : ''}<div class="bm-rg"><canvas></canvas></div><div class="bm-art">${o.art ? ui.img(o.art) : ''}</div>
+  m.innerHTML = DSUI.Q(`<div class="bm-dk"></div>${boss ? '<i class="bm-lb t"></i><i class="bm-lb b"></i>' : ''}<div class="bm-rg"><canvas></canvas></div><div class="bm-art">${o.art ? ui.imgBig(o.art) : ''}</div>
     <div class="bm-tx"><div class="bm-eb">${esc(o.cap || (boss ? 'Boss' : 'Fusion'))}</div><div class="bm-nm">${esc(o.name || '')}</div>
     ${boss ? `<div class="bm-ln">${esc(o.line || '')}</div><div class="bm-bar">${'<i></i>'.repeat(16)}</div>` : `<div class="bm-tg"><b>Fusion</b>${PIPS5(5)}</div>${o.line ? `<div class="bm-ln">${esc(o.line)}</div>` : ''}${par ? `<div class="bm-par">${par}</div>` : ''}`}</div>`);
   const cv = m.querySelector('.bm-rg canvas'), img = m.querySelector('.bm-art img'), cur = ui.cur, b0 = ui.beats || 0, t0 = performance.now(), beats = boss ? 8 : 0, ms = o.ms || (boss ? 6000 : 2600), still = DSUI.look.still(ui);
@@ -1032,7 +1032,7 @@ DSUI.bigMoment = (ui, o) => { const el = ui.el, boss = o.kind === 'boss'; if (ui
   return api; };
 /* a single Fusion on offer (a chest's Fusion choice, both parents at level 10) is the Fusion's big moment: its name the biggest thing on screen, the two parents as the
    cards given up, the new creature large over the beat's rings. The creature is the one thing in hand (A or a tap takes it) */
-const fuseReveal = (ui, o, cap, prompts) => `<div class="pk fr"><div class="bm-rg fr-rg"><canvas></canvas></div><div class="fr-art" data-f data-first data-id="of0" data-act="take:0">${o.id ? ui.img(o.id) : ''}</div>
+const fuseReveal = (ui, o, cap, prompts) => `<div class="pk fr"><div class="bm-rg fr-rg"><canvas></canvas></div><div class="fr-art" data-f data-first data-id="of0" data-act="take:0">${o.id ? ui.imgBig(o.id) : ''}</div>
   <div class="pk-l"><div class="pk-h" data-in="name"><div class="pk-eb">${cap}</div><div class="bm-nm">${esc(o.n)}</div><div class="bm-tg"><b>${esc(String(o.line || 'Fusion').split(' · ')[0])}</b>${PIPS5(5)}</div>${o.t ? `<div class="fr-t">${esc(o.t)}</div>` : ''}
   ${(o.parents || []).length ? `<div class="bm-par">${o.parents.slice(0, 2).map((p, i) => `<div class="bm-pc" style="--r:${i ? 7 : -9}deg">${p.art ? ui.img(p.art) : ''}<span>${esc(p.n)}</span></div>`).join('')}</div>` : ''}</div><div class="prompts">${prompts}</div></div></div>`;
 function frLive(ui, fr) { const cv = fr.querySelector('.fr-rg canvas'), img = fr.querySelector('.fr-art img'), still = stillUI(ui), t = ui.beats || performance.now() / 500, f = t - Math.floor(t), k = still ? 0 : ringPulse(f) * (Math.floor(t) % 4 === 0 ? 1 : .6), q = ui.q || 8;
@@ -1081,11 +1081,45 @@ offerScreen('finalpick', 'The Final Altar', 'final', 'The Final Altar', S => 'Vi
 offerScreen('altar', 'Altar of Tribute', 'altar', 'Altar of Tribute', S => 'Tribute one of yours, or exile one', (S, ui) => ui.P('A', 'Choose') + ui.P('B', 'Leave it for later'));
 
 /* a chest is earned, never bought: each kind says what earned it */
-const CHESTS = [{ art: 'chestCard', n: 'Card Chest', how: "the place's goal" }, { art: 'chestSealed', n: 'Sealed Chest', how: 'the Word was spoken' }, { art: 'chestTrophy', n: 'Trophy Chest', how: 'an elite fell' }];
+const CHESTS = [{ art: 'chestCard', n: 'Card Chest', how: "the place's goal", say: "You met the place's goal" }, { art: 'chestSealed', n: 'Sealed Chest', how: 'the Word was spoken', say: 'The Word was spoken' }, { art: 'chestTrophy', n: 'Trophy Chest', how: 'an elite fell', say: 'An elite fell' }];
+/* the chest opening as a big moment (owner's yes 10 Dec 3:31 PM ET; look spec "Chest opening as a big moment"): the world dimmed, the sunset rings flowing on the right,
+   the chest three times its old size bobbing slowly over a hard ground shadow, how it was earned and its name at title size on the left, a gold Open, and a dark
+   Leave it only where the game lets a chest be left (S.chest.leave; the desert's item chests cannot be). Open throws the item out of the chest as a face-down card onto
+   the pick screen; it turns and its rarity climbs one beat a step (no chest shows its rarity until it opens). A chest holds one item, so the line says so */
+function chestB(S, ui, k, it) { const ch = S.chest || {}, leave = ch.leave !== false, lad = LAD_ITEM.slice(0, Math.max(0, LAD_ITEM.indexOf(it.r)) + 1);
+  const card = obCard(ui, { id: it.id, n: it.n, line: 'Item', t: it.t, r: it.r, lad, elc: '#e9c46a', what: 'item' }, 0, 1, -1, false);
+  return `<div class="cmw ph-0"><div class="cm"><div class="bm-rg"><canvas></canvas></div><i class="cm-gd"></i><div class="cm-ch" data-f data-first data-id="cm-ch" data-act="go">${ui.imgBig(k.art)}</div></div>
+   <div class="pk" style="--n:1"><div class="pk-l"><div class="pk-h" data-in="name"><div class="cm-a"><div class="pk-eb">${esc(ch.line || k.say)}</div><div class="bm-nm">${esc(k.n).replace(' ', '<br>')}</div><div class="bm-ln">One item inside.</div></div>
+     <div class="cm-b"><div class="pk-eb">${esc(k.n)}</div><div class="pk-tt">Yours</div></div></div>
+     <div class="prompts" data-ph="0">${ui.P('A', 'Open')}${leave ? ui.P('B', 'Leave it') : ''}</div><div class="prompts" data-ph="1">${ui.P('A', 'Skip')}</div>
+     <div class="prompts" data-ph="2">${ui.P('A', 'Take')}${DSUI.charges(S).chestRedraws ? ui.P('X', 'Redraw · ' + (S.chestRedraws || 0)) : ''}${leave ? ui.P('B', 'Leave it') : ''}</div></div>
+   <div class="pk-c">${card}</div></div></div>`; }
+/* each frame while the chest is shut or opening: the rings flow on the beat, the chest rises and settles once every four beats and its shadow narrows as it rises */
+function cmLive(ui, w) { const cv = w.querySelector('.cm .bm-rg canvas'), img = w.querySelector('.cm-ch img'), gd = w.querySelector('.cm-gd'), still = stillUI(ui), t = ui.beats || performance.now() / 500, q = ui.q || 8;
+  const o = cv && fxBuf(cv, 60000, ui); if (o && (!still || !o.n)) { drawRings(o, still ? 0 : t, 'sun', 7.3 * q, .55, .52); o.n = 1; }
+  const up = still ? 0 : .5 - .5 * Math.cos(t * Math.PI / 2); if (img) img.style.transform = `translateY(${(-1.7 * q * up).toFixed(2)}px)`; if (gd) gd.style.transform = `scaleX(${(1 - .1 * up).toFixed(3)})`; }
+/* the thrown card turns and climbs one beat a step, each step louder (the climb, on the block-cut card: a new material each step, no glow, no flash) */
+function cardClimb(ui, c, o) { const lad = c.dataset.lad ? c.dataset.lad.split(',') : [], ti = Math.max(0, lad.indexOf(c.dataset.r)); let done = false, at = 0;
+  const set = k => { at = k; c.className = c.className.replace(/\bt-\w\b/, tcl(lad[k])).replace(/\b(up|tick)\b/g, '').replace(/\s+/g, ' '); if (k >= 2) c.classList.add('foil'); restart(c, 'tick'); };
+  const fin = () => { if (done) return; done = true; if (at !== ti) set(ti); const col = RCOL[lad[ti]] || '#e9c46a'; ui.burstAt(c, { n: 18 + ti * ti * 14, color: col, power: 1 + ti * .25, size: 1 + ti * .12 }); if (ti >= 3) ui.shake(1);
+    ui.emit('sfx', { name: 'reveal', arg: DSUI.rarityName(lad[ti]), step: ti }); if (o && o.done) o.done(ti); };
+  const step = k => { if (done) return; if (k > ti) return fin(); set(k); ui.emit('sfx', { name: 'rarity', arg: DSUI.rarityName(lad[k]), step: k }); ui.burstAt(c, { n: 4 + k * k * 5, color: RCOL[lad[k]], power: .6 + k * .25 }); ui.atBeat(1, () => step(k + 1)); };
+  c.classList.remove('deal', 'out'); c.classList.add('fu'); restart(c, 'up'); ui.emit('sfx', { name: 'flip' }); ui.atBeat(1, () => (ti > 0 ? step(1) : fin()));
+  return { skip: fin }; }
+/* A (or a tap on the chest or the card): shut, open it; opening, skip to the end; open, take it */
+function chestGo(ui, w) { const S = ui.state, def = DSUI.screens.chest, { it } = def.cur(S), c = w.querySelector('.card.ob'); if (!c || def._busy) return;
+  if (w.classList.contains('ph-0')) { w.className = 'cmw ph-1'; ui.emit('sfx', { name: 'chest-open' }); const ch = w.querySelector('.cm-ch'), a = ch.getBoundingClientRect(), b = c.getBoundingClientRect();
+    c.style.setProperty('--fx', (a.left + a.width / 2 - b.left - b.width / 2).toFixed(1) + 'px'); c.style.setProperty('--fy', (a.top + a.height * .55 - b.top - b.height / 2).toFixed(1) + 'px');
+    c.classList.remove('deal'); restart(c, 'out'); ui.burstAt(ch, { n: 26, color: '#f0c24b', power: 1 }); def._c = null; def._skip = false;
+    ui.after(560, () => { if (!c.isConnected) return; def._c = cardClimb(ui, c, { done() { w.className = 'cmw ph-2'; ui.refresh(); } }); if (def._skip) def._c.skip(); }); ui.refresh(); return; }
+  if (w.classList.contains('ph-1')) { if (def._c) def._c.skip(); else def._skip = true; return; }
+  def._busy = true; ui.emit('act', { screen: 'chest', name: 'taken', arg: it.id }); c.classList.remove('up', 'tick'); c.classList.add('taken'); ui.burstAt(c, { n: 34, color: RCOL[it.r] || '#e9c46a', power: 1 }); ui.emit('sfx', { name: 'take', arg: DSUI.rarityName(it.r) });
+  ui.after(540, () => { S.ofSeed = (S.ofSeed || 0) + 1; S.chest = null; ui.show('hud', { push: false, then: () => DSUI.took(ui, { what: 'item', id: it.id, n: it.n, t: it.t, r: it.r, quiet: true }) }); }); }
 /* S.chest = {kind: 0 | 1 | 2, item: 'it-...'} comes from the game. No chest shows its rarity until it opens (ITEM-03) */
-DSUI.define('chest', { name: 'Chest: the climb', group: 'The run', kind: 'pause', world: () => 'temple', sky: skyNow, star: true,
+DSUI.define('chest', { name: 'Chest: the climb', group: 'The run', kind: 'pause', world: () => 'temple', sky: skyNow, star: true, look: 'b',
   cur(S) { const c = S.chest || {}, pool = D().items; return { k: CHESTS[(c.kind == null ? (S.ofSeed || 0) : c.kind) % 3], it: (c.item && pool.find(i => i.id === c.item)) || pool[((S.ofSeed || 0) * 13 + 3) % pool.length] }; },
   stage(S, ui) { const { k, it } = this.cur(S), full = S.items.length >= 6, pr = 'left:0;right:0;justify-content:center;bottom:5q';
+    if (this.look === 'b') return chestB(S, ui, k, it);
     return `<div class="rvw ph-0">
      <div class="abs" style="left:6q;top:6q" data-in><div class="cap">${esc(S.area)}</div><div class="disp gold" style="font-size:5.6q">${k.n}</div><div class="num gold" style="font-size:2.2q">${S.chest && S.chest.line ? esc(S.chest.line) : 'Earned · ' + k.how}</div></div>
      <div class="rv s0 t-c idle" style="left:60q;top:60q"><div class="rv-glow"></div><div class="rv-rays"></div><div class="rv-rays b"></div><div class="rv-beam"></div><div class="rv-chest">${ui.img(k.art)}</div><div class="rv-seam"></div><div class="rv-item">${ui.img(it.id)}</div><div class="rv-tier"></div><div class="rv-gems">${LAD_ITEM.map(r => `<b style="--gc:${RCOL[r]}"></b>`).join('')}</div></div>
@@ -1094,17 +1128,22 @@ DSUI.define('chest', { name: 'Chest: the climb', group: 'The run', kind: 'pause'
      <div class="prompts" data-ph="1" style="${pr}">${ui.P('A', 'Skip')}</div>
      <div class="prompts" data-ph="2" style="${pr}">${ui.P('A', 'Take')}${DSUI.charges(S).chestRedraws ? ui.P('X', 'Redraw · ' + (S.chestRedraws || 0)) : ''}${ui.P('B', 'Leave it')}</div>
      <div data-f data-first data-act="go" style="position:absolute;left:36q;top:14q;width:48q;height:72q;opacity:0"></div></div>`; },
-  comp(S, ui) { return cb('Your items', `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:1.4q">${Array.from({ length: 6 }, (_, i) => `<div style="aspect-ratio:1;background:#140d20;box-shadow:inset 0 0 0 .3q var(--line)">${S.items[i] ? ui.img(S.items[i], 'width:100%') : ''}</div>`).join('')}</div>`) +
+  comp(S, ui) { if (this.look === 'b') return '';       /* the big moment fills the screen; the old six empty places are not drawn (no empty slots) */
+    return cb('Your items', `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:1.4q">${Array.from({ length: 6 }, (_, i) => `<div style="aspect-ratio:1;background:#140d20;box-shadow:inset 0 0 0 .3q var(--line)">${S.items[i] ? ui.img(S.items[i], 'width:100%') : ''}</div>`).join('')}</div>`) +
       cb('The climb', LAD_ITEM.map(r => `<div class="tl"><span><i style="display:inline-block;width:1.4q;height:1.4q;transform:rotate(45deg);background:${RCOL[r]};margin-right:1.2q;box-shadow:0 0 1q ${RCOL[r]}"></i>${RN[r]}</span><span class="num" style="color:${RCOL[r]}">${D().items.filter(i => i.r === r).length}</span></div>`).join('')) + cb('', `<p class="mut" style="font-size:2.1q;margin:0">No chest shows its rarity until it opens. It starts at Common and climbs, one beat a step.</p>`); },
-  acts: { go(ui) { const S = ui.state, def = DSUI.screens.chest, w = ui.el.querySelector('.rvw'), rv = w.querySelector('.rv'), { k, it } = def.cur(S);
+  enter() { this._busy = false; this._c = null; this._skip = false; },
+  tick(ui) { const w = this.look === 'b' && ui.el.querySelector('.stage .cmw'); if (!w) return; if (!w.classList.contains('ph-2')) cmLive(ui, w); if (!w.classList.contains('ph-0')) obLive(ui, performance.now()); },
+  acts: { take(ui) { const w = ui.el.querySelector('.stage .cmw'); if (w) chestGo(ui, w); },
+    go(ui) { const cw = ui.el.querySelector('.stage .cmw'); if (cw) return chestGo(ui, cw); const S = ui.state, def = DSUI.screens.chest, w = ui.el.querySelector('.rvw'), rv = w.querySelector('.rv'), { k, it } = def.cur(S);
       if (w.classList.contains('ph-0')) {
         w.className = 'rvw ph-1'; ui.emit('sfx', { name: 'chest-open' }); def._c = climb(ui, rv, LAD_ITEM, it.r, { done() { w.className = 'rvw ph-2'; ui.refresh(); } }); ui.refresh(); }
       else if (w.classList.contains('ph-1')) { if (def._c) def._c.skip(); }
       else { ui.emit('act', { screen: 'chest', name: 'taken', arg: it.id }); S.ofSeed = (S.ofSeed || 0) + 1; S.chest = null; ui.show('hud', { push: false, then: () => DSUI.took(ui, { what: 'item', id: it.id, n: it.n, t: it.t, r: it.r, quiet: true }) }); } } },
   /* the Chest Redraw upgrade: send back what the chest gave and let it climb again */
-  keys: { X(ui) { const S = ui.state, def = DSUI.screens.chest, w = ui.el.querySelector('.rvw'); if (!w || !w.classList.contains('ph-2') || !(S.chestRedraws > 0)) return ui.emit('sfx', { name: 'no' });
+  keys: { A(ui) { const w = ui.el.querySelector('.stage .cmw'); if (w) return chestGo(ui, w); DSUI.screens.chest.acts.go(ui); },
+    X(ui) { const S = ui.state, def = DSUI.screens.chest, w = ui.el.querySelector('.rvw') || ui.el.querySelector('.stage .cmw'); if (!w || !w.classList.contains('ph-2') || !(S.chestRedraws > 0)) return ui.emit('sfx', { name: 'no' });
       const { k, it } = def.cur(S), pool = D().items.filter(i => i.id !== it.id); S.chestRedraws--; S.chest = { kind: CHESTS.indexOf(k), item: pool[Math.floor(Math.random() * pool.length)].id }; ui.emit('act', { screen: 'chest', name: 'redraw' }); ui.show('chest', { instant: true, push: false }); ui.press('A'); } },
-  back(ui) { const w = ui.el.querySelector('.rvw'), def = DSUI.screens.chest; if (w && w.classList.contains('ph-1')) { if (def._c) def._c.skip(); return; } ui.state.chest = null; ui.state.ofSeed = (ui.state.ofSeed || 0) + 1; ui.show('hud', { push: false }); } });
+  back(ui) { const w = ui.el.querySelector('.rvw') || ui.el.querySelector('.stage .cmw'), def = DSUI.screens.chest; if (w && w.classList.contains('ph-1')) { if (def._c) def._c.skip(); else def._skip = true; return; } if (def._busy || (ui.state.chest && ui.state.chest.leave === false)) return ui.emit('sfx', { name: 'no' }); ui.state.chest = null; ui.state.ofSeed = (ui.state.ofSeed || 0) + 1; ui.show('hud', { push: false }); } });
 
 /* S.fuNow = {a, b} comes from the Fuse card of a level-up: the two zones that fuse. With none, the screen pages through the Codex */
 DSUI.define('fusion', { name: 'Fusion', group: 'The run', kind: 'pause', sky: 'void',

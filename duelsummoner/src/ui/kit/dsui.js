@@ -146,6 +146,8 @@ function mount(el, opts) {
   ui.emit = (ev, data) => { (ui.L[ev] || []).forEach(fn => { try { fn(data, ui); } catch (e) { console.error(e); } }); };
   ui.art = id => (opts.art ? opts.art(id) : 'art/' + id + '.png');
   ui.img = (id, style, cls) => `<img data-art="${id}" src="${ui.art(id)}" alt="" ${cls ? `class="${cls}"` : ''} ${style ? `style="${style}"` : ''} draggable="false">`;
+  /* a picture shown large (a big moment's creature, boss or chest): where the game draws the pictures itself (opts.bigArt) it draws this one at twice the size, so it is not a small picture stretched */
+  ui.imgBig = (id, style, cls) => ui.img(id && opts.bigArt ? id + '@2x' : id, style, cls);
   ui.g = b => `<span class="g ${b}${b.length > 1 ? ' sq' : ''}" data-g="${b}">${MARKS[ui.pad][b] || ''}</span>`;
   /* a prompt: P('A','Take') shows the pad's mark and the word, and can be tapped. tap is the wording on touch ('' hides it there) */
   ui.P = (b, txt, tap) => `<span class="prompt${tap === '' ? ' padonly' : ''}" data-k="${b}">${ui.g(b)}<span data-pt="${esc(txt)}" data-tt="${esc(tap == null ? txt : tap)}">${ui.pad === 'touch' ? esc(tap == null ? txt : tap) : esc(txt)}</span></span>`;

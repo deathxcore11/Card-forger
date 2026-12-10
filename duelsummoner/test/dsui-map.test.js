@@ -43,7 +43,7 @@ test('lore: line 2 opens after ten summoning runs, line 3 at level 10', () => {
 });
 
 // ---- the run HUD and the offers
-import { handOps, spellOps, spellsFromField, dressSpellForKit, offerScreenFor, offerCardsFromGame, chestKindOf, hudValues, spellKitId } from '../src/ui/dsui-map.js';
+import { handOps, spellOps, spellsFromField, dressSpellForKit, offerScreenFor, offerCardsFromGame, chestKindOf, chestLineOf, hudValues, spellKitId } from '../src/ui/dsui-map.js';
 const mon = (n, lv, extra) => Object.assign({ n, lv, r: 'c', id: n + lv, main: false, fus: false, el: 'fire' }, extra);
 test('handOps: a filled zone is a summon, a higher level is levels', () => {
   const a = [mon('A', 1), null, null, null], b = [mon('A', 3), mon('B', 1), null, null];
@@ -128,4 +128,11 @@ test('waking a duelist: only an earned one goes into the save, and then it is ow
   applyKitToSave(s, { gold: 100, unl: { 'duel-brann': true }, ranks: {} });
   assert.ok(s.meta.duelists.includes('brann')); assert.equal(s.starChips, 100); assert.equal(castFromSave(s.meta).brann.st, 'own');
   assert.deepEqual(kitStateFromSave(s).unl, { 'duel-brann': true });       // the starters never get a flag
+});
+
+// the chest's big moment (owner's yes 10 Dec 3:31 PM ET): one short line in the player's words for how the chest came; a chest is never free and never has a price
+test('chestLineOf says how a chest came, never free, never a price', () => {
+  const cases = [[{ park: true }, "You met the place's goal"], [{ seal: true }, 'A seal set lit'], [{ trophy: true }, 'An elite fell'], [{ kind: 'sealed' }, 'The Word was spoken'], [{ guaranteed: true }, 'The Word was spoken'], [{ drop: true }, 'A foe dropped it'], [{}, 'Found on the sand']];
+  for (const [ch, want] of cases) { const s = chestLineOf(ch); assert.equal(s, want); assert.ok(!/free|price|coin|gold|\d|·/i.test(s), s); }
+  assert.equal(chestLineOf(null), '');
 });

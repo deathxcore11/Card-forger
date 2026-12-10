@@ -75,7 +75,7 @@ export function mountKit(env) {
   let focusAt = null;
   const pushView = to => { if (!ui || !env.view || ui.role !== 'primary') return; const cur = to || ui.cur; if (!cur) return; const S = ui.state, d = DSUI.data.duelists.find(x => x.id === (cur === 'duelist' ? S.dSelId || S.duelist : S.duelist));
     env.view({ name: VIEW[cur] || 'menu', duelist: d ? d.id : null, hide: cur === 'duelist' && !!d && !own.duelist(S, d), focus: to ? null : focusAt }); };
-  ui = DSUI.mount(host, { shadow: true, game: true, art, clock, state: {}, hero: (slot, spec, u) => { pushView();
+  ui = DSUI.mount(host, { shadow: true, game: true, art, bigArt: true, clock, state: {}, hero: (slot, spec, u) => { pushView();
     /* a screen with its own sky (Run results and the like) has no world behind it, so its one model is drawn as a picture in its slot, as the kit's gallery does */
     if (slot && spec && typeof spec === 'object' && !u.el.classList.contains('over')) slot.innerHTML = u.img(spec.board ? 'board:' + spec.board : spec.model, 'position:absolute;inset:0;width:100%;height:100%;object-fit:contain'); } });
   if (inApp()) ui.setPad('touch');       // in the app the touch layer is up from the first frame (the app names a pad kind at boot even with no controller); a real pad press puts it away, the next touch brings it back
@@ -233,7 +233,7 @@ export function mountKit(env) {
       fromRun(g); S.level = g.level | 0; setHud(false);
       const rds = (o.freeRedraws || 0) + g.field.redraws, ban = g.field.banishes | 0, card = o.type === 'level' || o.type === 'chest';
       const U = S.unl || (S.unl = {}); U.redraw = card && !(g.field.noRedraw && !o.freeRedraws); U.exile = card && ban > 0; U.pass = o.type === 'level' && !g.field.noPass; S.redraws = rds; S.exiles = ban; banish = false;
-      if (scr === 'chest') { S.chest = { kind: chestKindOf(o.chest), line: chestLineOf(o.chest), item: 'it-' + o.cards[0].id }; S.chestRedraws = 0; S.offer = null; }
+      if (scr === 'chest') { S.chest = { kind: chestKindOf(o.chest), line: chestLineOf(o.chest), item: 'it-' + o.cards[0].id, leave: !!o.leave }; S.chestRedraws = 0; S.offer = null; }
       else { const look = c => { if (c.kind === 'final') { const F = FINAL_CARDS[c.id] || {}; return { name: F.name, text: F.text, art: finalArt(c) || '', zone: -1 }; }
           const D = c.kind === 'blessing' ? BLESSINGS[c.id] : c.kind === 'item' ? ITEMS[c.id] : c.kind === 'monster' || c.kind === 'fusion' ? cardDef(c.id) : SPELLS[c.id] || cardDef(c.id) || {};
           const zi = c.kind === 'monster' || c.kind === 'fusion' ? g.field.monsters.findIndex(m => m && m.id === c.id) : g.field.spells.findIndex(m => m && m.id === c.id);
@@ -259,7 +259,7 @@ export function mountKit(env) {
     if (e.screen === 'levelup' || e.screen === 'shrine' || e.screen === 'witness' || e.screen === 'broker' || e.screen === 'altar' || e.screen === 'fusepick' || e.screen === 'finalpick') {
       if (e.name === 'taken') { const i = +e.arg, b = banish; banish = false; later(() => env.offerAct(b ? 'banish' : 'take', i), 560); }
       else if (e.name === 'pass') env.offerAct('pass'); else if (e.name === 'leave') env.offerAct('leave'); else if (e.name === 'redraw') env.offerAct('redraw');
-    } else if (e.screen === 'chest' && e.name === 'taken') later(() => env.offerAct('take', 0), 100);
+    } else if (e.screen === 'chest' && e.name === 'taken') later(() => env.offerAct('take', 0), 560);       // after the card's take (the kit shows the run again at 540 ms)
   });
   // Redraw (Y) and Exile (X) ask the game; the kit's own versions only shuffled a sample
   for (const id of ['levelup', 'shrine', 'witness', 'broker', 'altar', 'fusepick', 'finalpick']) { const sc = DSUI.screens[id], keys = sc.keys = Object.assign({}, sc.keys);
