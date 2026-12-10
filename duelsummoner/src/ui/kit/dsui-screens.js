@@ -1203,8 +1203,8 @@ function pauseB(S, ui) { const rows = [['Resume', 'hud'], ['Options', 'options']
     <div class="abs fr-logo sm" data-deal style="--d:0;left:6q;top:9.6q">Paused</div>
     <div class="fr-rows" style="top:28q">${rows.map(([n, go], i) => `<div class="fr-row" data-f ${i === 0 ? 'data-first' : ''} data-id="p${i}" data-act="go:${go}" data-deal style="--d:${i + 1}"><i></i><span>${n}</span></div>`).join('')}</div>
     ${S.sealCode ? `<div class="abs fr-cap pz-seal" data-deal style="--d:5;left:6q;bottom:13q">Seal Code ${esc(S.sealCode)}</div>` : ''}
-    <div class="pzs" data-deal style="--d:2"><div class="pzk">Your hand</div><div class="pzh">${hand}</div>
-      ${sl ? `<div class="pzk">Sleeves</div>${sl}` : ''}${its ? `<div class="pzk">Items · ${S.items.length}</div><div class="pzi${S.items.length > 3 ? ' two' : ''}">${its}</div>` : ''}${parks ? `<div class="pzk">Parks</div>${parks}` : ''}
+    <div class="pzs" data-deal style="--d:2"><div class="pzl"><div class="pzk">Your hand</div><div class="pzh">${hand}</div>
+      ${sl ? `<div class="pzk">Sleeves</div>${sl}` : ''}${its ? `<div class="pzk">Items · ${S.items.length}</div><div class="pzi${S.items.length > 3 ? ' two' : ''}">${its}</div>` : ''}${parks ? `<div class="pzk">Parks</div>${parks}` : ''}</div>
       <div class="pzn"><div><span>Defeated</span><b>${S.kills | 0}</b></div><div><span>Level</span><b>${S.level | 0}</b></div><div><span>Gold picked up</span><b>${S.runGold | 0}</b></div>${own.has(S, 'stakes') ? `<div><span>Stakes</span><b>×${S.stakes}</b></div>` : ''}</div></div>
     ${dealt(foot(ui, [ui.P('A', 'Choose'), ui.P('B', 'Resume')], false), 6)}`; }
 DSUI.define('pause', { name: 'Pause', group: 'The run', kind: 'pause', world: () => 'court', sky: skyNow, look: 'b', front: 'menu',
