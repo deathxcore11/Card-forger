@@ -1034,14 +1034,20 @@ function tagBlocked(t) {
 function drawTags() {
   { const mk = $('duelMarker'), r = actors.own && actors.own.readout, heavy = !!r && (r.areas + r.volumes >= 3 || r.keptSum > 0.08), nowM = performance.now(); if (heavy) mkUntil = nowM + 700; const on = window.__dsMarker !== false && MODE === 'play' && nowM < mkUntil; if (mk) { if (on) { mkV.set(game.p.x, game.p.y + 2.6, game.p.z).project(camera); if (mkV.z < 1) { mk.style.display = 'block'; mk.style.left = ((mkV.x + 1) / 2 * 100) + '%'; mk.style.top = ((1 - mkV.y) / 2 * 100) + '%'; } else mk.style.display = 'none'; } else mk.style.display = 'none'; } }       // the Duelist marker: a small gold chevron over the duelist while the effects are heavy
   { const bn = $('banner'); bannerUp = !!bn && bn.classList.contains('on'); }
-  const list = MODE === 'play' && !mapOpen ? landmarkTags() : []; list.sort((a, b) => a.d2 - b.d2); const n = Math.min(6, list.length), host = $('tags'), w = innerWidth, h = innerHeight;
+  const list = MODE === 'play' && !mapOpen ? landmarkTags() : []; list.sort((a, b) => a.d2 - b.d2); const n = Math.min(6, list.length), host = $('tags'), w = innerWidth, h = innerHeight, placed = [];
+  if (n) for (const id of ['rideHint', 'prompt', 'fusion']) { const e = $(id); if (e && e.offsetWidth) { const b = e.getBoundingClientRect(); placed.push({ l: b.left, r: b.right, t: b.top, b: b.bottom }); } }       // the page's own lines (ride school, the hint line, the Fusion line) count as already placed: a label steps above them
+  const overHud = (l, t, r, b) => fx._underHud(l, t) || fx._underHud(r, t) || fx._underHud(l, b) || fx._underHud(r, b) || fx._underHud((l + r) / 2, (t + b) / 2);       // the whole label box, not just its anchor
   for (let i = 0; i < Math.max(n, tagEls.length); i++) {
     if (i >= tagEls.length) { const el = document.createElement('div'); el.className = 'wtag'; host.appendChild(el); tagEls.push(el); }
     const el = tagEls[i]; if (i >= n) { el.style.display = 'none'; continue; }
     const t = list[i]; tagV.set(t.x, t.y, t.z).project(camera); if (tagV.z > 1 || tagBlocked(t)) { el.style.display = 'none'; continue; }
     if (bannerUp && (1 - tagV.y) / 2 > 0.12 && (1 - tagV.y) / 2 < 0.31) { el.style.display = 'none'; continue; }       // world labels never draw inside the announcement lane
     { const px = (tagV.x * 0.5 + 0.5) * w, py = (-tagV.y * 0.5 + 0.5) * h; if (px < 14 || px > w - 14 || py < 14 || py > h - 14 || fx._underHud(px, py)) { el.style.display = 'none'; continue; } }       // a label is whole or absent: never cut at an edge, never over a HUD panel
-    el.style.display = 'block'; el.className = 'wtag ' + t.cls + (t.cls === 'poor' && performance.now() < tagPulse ? ' pulse' : ''); if (el.textContent !== t.text) el.textContent = t.text; { const hw = el.offsetWidth / 2 + 10; el.style.left = Math.max(hw, Math.min(w - hw, (tagV.x * 0.5 + 0.5) * w)) + 'px'; } el.style.top = ((-tagV.y * 0.5 + 0.5) * h) + 'px';       // kept 10 px inside the screen edges
+    el.style.display = 'block'; el.className = 'wtag ' + t.cls + (t.cls === 'poor' && performance.now() < tagPulse ? ' pulse' : ''); if (el.textContent !== t.text) el.textContent = t.text;
+    const bw = el.offsetWidth, bh = el.offsetHeight, hw = bw / 2 + 10, L = Math.max(hw, Math.min(w - hw, (tagV.x * 0.5 + 0.5) * w)); let B = (-tagV.y * 0.5 + 0.5) * h;       // kept 10 px inside the screen edges; the box is L +- bw/2 across, B - bh to B down
+    for (let k = 0; k <= placed.length; k++) { const hit = placed.find(r => L - bw / 2 < r.r + 4 && L + bw / 2 > r.l - 4 && B - bh < r.b + 3 && B > r.t - 3); if (!hit) break; B = hit.t - 3; }       // labels never lie on each other: nearest first keeps its place, a farther one stacks just above what it would cover
+    if (B - bh < 14 || overHud(L - bw / 2, B - bh, L + bw / 2, B) || (bannerUp && B / h > 0.12 && (B - bh) / h < 0.31)) { el.style.display = 'none'; continue; }       // stacked off the top, onto a HUD panel or into the announcement lane: left out
+    placed.push({ l: L - bw / 2, r: L + bw / 2, t: B - bh, b: B }); el.style.left = L + 'px'; el.style.top = B + 'px';
   }
 }
 // Upload only what changed: an instanced mesh with no instances this frame and last frame is not re-uploaded (its version is put back), and one with instances uploads just the first count rows,
