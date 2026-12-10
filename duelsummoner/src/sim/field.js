@@ -55,6 +55,13 @@ export function cardDef(id) { return MONSTERS[id] || FUSIONS[id] || SPELLS[id] |
 // the Coin Purse card (owner, 9 Dec): with every zone and Sleeve slot taken, a level-up has spots nothing can fill (no new Sleeve without a free slot);
 // each becomes a Coin Purse, the run's own coin purse pickup, paying coins by the tier it rolls (OFFER.coinCard). Ids coins-0, coins-1 ... one a spot
 export const COIN_CARD = { name: 'Coin Purse', kind: 'coins', rarity: 'common', text: 'A fistful of coins.', art: 'pk-coin-purse' };
+const COIN_TIERS = Object.keys(OFFER.coinCard);
+// one hand never deals two Coin Purses of the same tier: a tier already in the hand steps up to the next free one (down only from the top); no extra roll, so the rest of the run's luck is unchanged
+export function purseTier(out, r) {
+  const has = t => out.some(c => c.kind === 'coins' && c.rarity === t); if (!has(r)) return r;
+  const i = COIN_TIERS.indexOf(r), free = COIN_TIERS.filter(t => !has(t));
+  return free.find(t => COIN_TIERS.indexOf(t) > i) || free[free.length - 1] || r;
+}
 export const isCoins = id => /^coins-\d+$/.test(String(id));
 
 // current value of one attack parameter at the monster's level (base plus level 3/6/8 extras)
@@ -256,7 +263,7 @@ export function buildOffer(g, minRarity, reroll) {
     take(tier[Math.floor(g.rl() * tier.length)]);
   }
   if (out.length < nOffer(g) && !minRarity) { const sw = swapCards(g, out); while (out.length < nOffer(g) && sw.length) out.push(sw.splice(Math.floor(g.rl() * sw.length), 1)[0]); }       // a level-up deals three: a full field is topped up with swap cards
-  if (!minRarity) for (let k = 0; out.length < nOffer(g); k++) { const r = rarityRoll(g), n = OFFER.coinCard[r] || OFFER.passCoins; out.push({ id: 'coins-' + k, kind: 'coins', isNew: false, rarity: r, amount: n, text: COIN_CARD.text + ' +' + n + ' coins.' }); }       // and what is still short is Coin Purses
+  if (!minRarity) for (let k = 0; out.length < nOffer(g); k++) { let r = rarityRoll(g); r = purseTier(out, r); const n = OFFER.coinCard[r] || OFFER.passCoins; out.push({ id: 'coins-' + k, kind: 'coins', isNew: false, rarity: r, amount: n, text: COIN_CARD.text + ' +' + n + ' coins.' }); }       // and what is still short is Coin Purses
   const leashOnly = g.x4s && g.x4s.leash >= 0 && !f.monsters.some((x, k) => !x && k !== g.x4s.leash);       // Twin Leash: when its zone is the only one free, a new summon comes common
   for (const c of out) if (c.any) { const r = rollSummon(g.rl, g.mods.luck, (MONSTERS[c.id] || {}).job, minRarity === 'legendary' ? 'epic' : minRarity, rarityCtx(g), leashOnly ? 'common' : null); c.rarity = r.rarity; c.roll = r.mods; delete c.any; }       // each new summon dealt is its own copy: rarity from luck, then its modifiers
   for (const c of out) if (c.kind === 'monster' && !c.isNew) { const own = f.monsters.find(x => x && x.id === c.id); if (own && c.to > own.level) c.steps = levelSteps(g, own, c.to - own.level); }       // the level card names its step: each level-up rolls a rarity like a weapon
