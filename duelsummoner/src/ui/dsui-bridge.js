@@ -127,7 +127,8 @@ export function mountKit(env) {
   const kitOfferScreen = o => offerScreenFor(o, id => !!itemArt(id), c => (c.kind === 'final' ? !!finalArt(c) : !!artOf(c, c.kind === 'monster' || c.kind === 'fusion' ? cardDef(c.id) : null)));       // which kit screen shows the game's offer (null: the old screen keeps it); offer() and wants() must agree
   function fromRun(g) {
     S.hand = handFromField(g.field.monsters, dressMon); S.spells = spellsFromField(g.field.spells, dressSpell);
-    const items = {}; for (const id of g.items || []) if (itemArt(id)) items[itemArt(id)] = 1; S.items = Object.keys(items).slice(0, 6);
+    const items = {}; for (const id of g.items || []) if (itemArt(id)) items[itemArt(id)] = 1; S.items = Object.keys(items);       /* every item carried: Pause lists them all (no ride row since 10 Dec) */
+    S.sealCode = g.sealCode || '';       /* the map's code: off the stage banner, on Pause */
     Object.assign(S, { kills: g.kills | 0, level: g.level | 0, runGold: g.coins | 0, stakes: Math.round(g.stakes || 0) / 100 });
     const t = Math.floor(g.sc || g.t || 0); S.clock = Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
     const m = MAPS.find(x => x.id === (g.opts && g.opts.map)); if (m) S.map = kitMapId(m.id);
@@ -228,7 +229,7 @@ export function mountKit(env) {
       { const fresh = itemsG !== g; if (fresh) { itemsG = g; itemsSeen = new Set(g.items || []); }       /* an item picked up: one toast in the toast lane, whatever gave it (a chest, a stone, the Broker, a park); its banner is not shown (kitBanner) */
         for (const id of g.items || []) if (!itemsSeen.has(id)) { itemsSeen.add(id); const D = ITEMS[id]; if (!D) continue; const r = itemCode(D.rarity); ui.toast({ r, art: itemArt(id) || '', cap: DSUI.RN[r] + ' item · yours', title: D.name, text: D.text, burst: 14, color: DSUI.RCOL[r] }); } }
       const it = []; for (const id of g.items || []) { const a = itemArt(id); if (a && !it.includes(a)) it.push(a); }
-      if (it.slice(0, 6).join() !== (S.items || []).join()) { S.items = it.slice(0, 6); ui.refresh('items'); }
+      if (it.join() !== (S.items || []).join()) { S.items = it; ui.refresh('items'); }
     },
     // an offer the kit shows: a level-up, a shrine, a free item pick, an item chest. Returns false when the old screen keeps it
     offer(g) {
