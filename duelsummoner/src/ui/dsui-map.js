@@ -3,9 +3,13 @@
 import { TOMES, kitTotal } from '../data/tomes.js';
 import { DECK_BOX } from '../data/meta.js';
 import { SYSTEMS, SYSTEM_BY_ID } from '../data/systems.js';
-import { hasSystem } from '../core/meta.js';
-import { courtMeta } from '../core/court.js';
-import { COURT_GODS } from '../data/court.js';
+import { hasSystem, diffUnlocked, mapRecord, mapOpen } from '../core/meta.js';
+import { courtMeta, duelistOpen } from '../core/court.js';
+import { duelMeta } from '../core/duelists.js';
+import { DUELISTS } from '../data/cards.js';
+import { CAST } from '../data/duelists.js';
+import { MAPS } from '../data/progress.js';
+import { COURT_GODS, COURT_STARTERS } from '../data/court.js';
 
 export const UPGRADE_KEYS = Object.keys(DECK_BOX);       // the kit's twelve upgrades stand in the same order, so a rank is stored by position
 export const SYSTEM_IDS = SYSTEMS.map(s => s.id);
@@ -23,6 +27,7 @@ export function kitStateFromSave(save) {
   const meta = save.meta, unl = {}, ranks = {};
   for (const id of SYSTEM_IDS) if (hasSystem(meta, id)) unl[id] = true;
   const court = courtMeta(meta); for (const g of COURT_GODS) { if (court.beaten[g]) unl['beat-' + g] = true; if (court.bought[g]) unl['god-' + g] = true; }       // a god beaten, and its use bought, as the kit's rows
+  for (const id of meta.duelists || []) if (!COURT_STARTERS.includes(id)) unl['duel-' + id] = true;       // a duelist whose use is bought (or an older save's own)
   UPGRADE_KEYS.forEach((k, i) => { const r = Math.min(5, (meta.deck && meta.deck[k]) || 0); if (r > 0) ranks[i] = r; });
   return { gold: Math.max(0, Math.floor(save.starChips || 0)), unl, ranks };
 }
@@ -41,6 +46,7 @@ export function applyKitToSave(save, S) {
     if (!again) break;
   }
   { const court = courtMeta(meta); for (const g of COURT_GODS) if (S.unl && S.unl['god-' + g] && court.beaten[g] && !court.bought[g]) { court.bought[g] = true; changed = true; } }       // only a beaten god can be bought; the gold is taken below
+  { const M = duelMeta(meta), L = meta.duelists || (meta.duelists = []); for (const id of Object.keys(M.earned)) if (S.unl && S.unl['duel-' + id] && !L.includes(id)) { L.push(id); changed = true; } }       // only an earned duelist's use can be bought (duelist select's Wake); the gold is taken below
   if (!meta.deck) meta.deck = {};
   UPGRADE_KEYS.forEach((k, i) => { const r = Math.max(0, Math.min(5, Math.floor((S.ranks && S.ranks[i]) || 0))); if ((meta.deck[k] || 0) !== r) { meta.deck[k] = r; changed = true; } });
   const g = Math.max(0, Math.floor(+S.gold || 0)); if (Number.isFinite(g) && g !== save.starChips) { save.starChips = g; changed = true; }
@@ -174,6 +180,30 @@ export function offerCardsFromGame(o, look, elColour) {
 export const chestKindOf = ch => (ch && ch.trophy ? 2 : ch && (ch.kind === 'sealed' || ch.guaranteed) ? 1 : 0);
 // the chest screen's line under its name: how this chest came to you (owner, 10 Dec: a chest is a drop or found at its spot, never bought)
 export const chestLineOf = ch => !ch ? '' : ch.park ? "Earned · the place's goal" : ch.seal ? 'Earned · a seal set lit' : ch.trophy ? 'Earned · an elite fell' : (ch.kind === 'sealed' || ch.guaranteed) ? 'Earned · the Word was spoken' : ch.drop ? 'Dropped · a foe fell' : 'Found · on the sand';
+
+// ---- duelist select, "outlines that speak" (owner's yes 10 Dec 2:31 PM ET): each of the cast as the save knows it. st: 'own' | 'ready' (beaten: its use is for sale,
+// price in gold) | 'near' (its duel can be met now; step 1 or 2 of 3, p = step / 3) | 'far' (not yet: where tells where to go). A god not beaten is left out.
+// The three steps are the game's own: the difficulty it waits on is open on its map, the run has reached the time it waits (the first when the evening begins,
+// the second when the night begins: src/sim/duel.js), and it is beaten (core/duelists.js earnDuelist).
+const DIFF_N = { easy: 'Easy', medium: 'Medium', hard: 'Hard' }, BEFORE = { medium: 'easy', hard: 'medium' }, WHEN = ['', 'the evening', 'the night'], AT = ['', 'in the evening', 'at night'];
+export function castFromSave(meta) {
+  const out = {}, M = duelMeta(meta), court = courtMeta(meta);
+  for (const c of CAST) {
+    const u = (DUELISTS[c.id] && DUELISTS[c.id].unlock) || {};
+    if (duelistOpen(meta, c.id)) { out[c.id] = { st: 'own', p: 1 }; continue; }
+    if (u.how === 'court') { if (court.beaten[c.id]) out[c.id] = { st: 'ready', p: 1, price: u.price, god: true }; continue; }
+    if (M.earned[c.id]) { out[c.id] = { st: 'ready', p: 1, price: u.price }; continue; }
+    const where = String(u.mapName || c.mapName || '').replace(/^The /, 'the '), map = MAPS.find(m => m.theme === u.map), mid = map && map.id;
+    if (u.how !== 'duel' || !u.built || !mid || !mapOpen(meta, mid)) { out[c.id] = { st: 'far', p: 0, step: 0, where: u.how === 'hunt' && u.built ? 'Hidden somewhere in ' + where + '. Found on Hard, by the hints its two duelists give.' : 'Waits in ' + where + '.' }; continue; }
+    const diffs = u.difficulty === 'medium' ? ['medium', 'hard'] : ['hard'], when = c.order === 2 ? 2 : 1, on = diffs.map(d => DIFF_N[d]).join(' or ');
+    const open = diffs.some(d => diffUnlocked(meta, mid, d)), reached = open && diffs.some(d => { const r = mapRecord(meta, mid, d, 'run'); return (r.stages | 0) >= when || (r.cleared || []).length > 0; });
+    if (!open) { out[c.id] = { st: 'far', p: 0, step: 0, where: 'Waits in ' + where + (diffs.length > 1 ? ' from ' + DIFF_N[diffs[0]] + ' up' : ' on ' + DIFF_N[diffs[0]]) + '. Win on ' + DIFF_N[BEFORE[diffs[0]]] + ' there to open it.' }; continue; }
+    const step = reached ? 2 : 1;
+    out[c.id] = { st: 'near', p: step / 3, step, steps: 3, at: 'Waits in ' + where + ' ' + AT[when],
+      task: step === 1 ? 'Reach ' + WHEN[when] + ' on ' + on + ' in ' + where + '. They wait at a rival ring.' : 'Beat them at their ring in ' + where + ', on ' + on + '.' };
+  }
+  return out;
+}
 
 // ---- Records (the kit's Records page) from the save: only what the game tracks. maps: the kit's map list ({id, name}); gameId turns a kit map id into the game's ----
 const MODE_N = ['Easy', 'Medium', 'Hard'], MODE_K = ['easy', 'medium', 'hard'];

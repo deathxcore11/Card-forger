@@ -94,3 +94,38 @@ test('chestKindOf and hudValues', () => {
   const v = hudValues({ p: { hp: 20.2, maxHp: 100 }, level: 3, xpCur: 5, xpNeed: 20, coins: 7, kills: 2, stakes: 150 }, { clock: '1:00', area: 'X' });
   assert.deepEqual([v.lp, v.lpPct, v.low, v.xpPct, v.stakes], [21, 21, true, 25, 1.5]);
 });
+
+// ---- duelist select (Outlines that speak): the line-up state comes from the save ----
+import { castFromSave } from '../src/ui/dsui-map.js';
+import { applyRun } from '../src/core/meta.js';
+test('castFromSave: a fresh save owns the starters only; the desert rivals wait far until their difficulty opens', () => {
+  const m = freshSave().meta, C = castFromSave(m);
+  assert.equal(C.wend.st, 'own'); assert.equal(C.senna.st, 'own');
+  assert.equal(C.brann.st, 'far'); assert.match(C.brann.where, /from Medium up\. Win on Easy there to open it\./);
+  assert.equal(C.pell.st, 'far'); assert.match(C.pell.where, /on Hard\. Win on Medium there to open it\./);
+  assert.equal(C.nemesh.st, 'far'); assert.match(C.nemesh.where, /^Hidden somewhere in /);
+  for (const v of Object.values(C)) assert.ok(v.p >= 0 && v.p <= 1);
+  assert.equal(Object.values(C).filter(v => v.st === 'ready').length, 0);       // nothing is ready on a fresh save, no god shows before it is beaten
+});
+test('castFromSave: the steps climb from the save (difficulty open, evening reached, beaten = ready at the game price)', () => {
+  const m = freshSave().meta; m.diffUnlock = { ruins: ['medium'] };
+  let c = castFromSave(m).brann; assert.equal(c.st, 'near'); assert.equal(c.step, 1); assert.match(c.task, /^Reach the evening on Medium or Hard/);
+  applyRun(m, { map: 'ruins', difficulty: 'medium', mode: 'run', result: 'loss', stagesCleared: 1, duelist: 'wend' });
+  c = castFromSave(m).brann; assert.equal(c.step, 2); assert.ok(Math.abs(c.p - 2 / 3) < 1e-9); assert.match(c.task, /^Beat them at their ring/);
+  applyRun(m, { map: 'ruins', difficulty: 'medium', mode: 'run', result: 'loss', stagesCleared: 0, duelsWon: ['brann'] });
+  c = castFromSave(m).brann; assert.equal(c.st, 'ready'); assert.equal(c.price, 500);
+});
+test('applyRun keeps the most stages cleared on the map record', () => {
+  const m = freshSave().meta;
+  applyRun(m, { map: 'ruins', difficulty: 'hard', mode: 'run', result: 'loss', stagesCleared: 2 });
+  applyRun(m, { map: 'ruins', difficulty: 'hard', mode: 'run', result: 'loss', stagesCleared: 1 });
+  assert.equal(m.maps['ruins:hard'].stages, 2);
+});
+test('waking a duelist: only an earned one goes into the save, and then it is owned', () => {
+  const s = freshSave(); s.starChips = 600;
+  applyKitToSave(s, { gold: 600, unl: { 'duel-brann': true }, ranks: {} }); assert.ok(!(s.meta.duelists || []).includes('brann'));       // not earned: never taken
+  applyRun(s.meta, { map: 'ruins', difficulty: 'medium', mode: 'run', result: 'loss', duelsWon: ['brann'] });
+  applyKitToSave(s, { gold: 100, unl: { 'duel-brann': true }, ranks: {} });
+  assert.ok(s.meta.duelists.includes('brann')); assert.equal(s.starChips, 100); assert.equal(castFromSave(s.meta).brann.st, 'own');
+  assert.deepEqual(kitStateFromSave(s).unl, { 'duel-brann': true });       // the starters never get a flag
+});

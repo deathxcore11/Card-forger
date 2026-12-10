@@ -1,6 +1,6 @@
 // The UI kit (src/ui/kit, global DSUI) mounted over the game: the main menu, duelist and map select, the Deck Box, Options, the pause screen and the results.
 // The kit keeps its own state; this file fills it from the save and the run, and turns its 'act' events into the game's own actions.
-import { UPGRADE_KEYS, recordsFromSave, loreFromSave, kitStateFromSave, applyKitToSave, priceTable, optFromSettings, applyOpt, handFromField, spellsFromField, dressSpellForKit, hudValues, handOps, spellOps, handKey, spellKey, offerScreenFor, offerCardsFromGame, chestKindOf, chestLineOf } from './dsui-map.js';
+import { UPGRADE_KEYS, recordsFromSave, loreFromSave, kitStateFromSave, applyKitToSave, priceTable, optFromSettings, applyOpt, handFromField, spellsFromField, dressSpellForKit, hudValues, handOps, spellOps, handKey, spellKey, offerScreenFor, offerCardsFromGame, chestKindOf, chestLineOf, castFromSave } from './dsui-map.js';
 import { ITEMS, BLESSINGS, liveItem } from '../data/items.js';
 import { cardDef } from '../sim/field.js';
 import { artOf, FINAL_CARDS } from '../view/offer.js';
@@ -105,13 +105,13 @@ export function mountKit(env) {
     const k = kitStateFromSave(save); Object.assign(S, { gold: k.gold, unl: Object.assign({}, k.unl, { bestiary: true, quests: true, wardrobe: true, records: true }), ranks: k.ranks, earned: [], bought: {}, fresh: S.fresh || {}, runGold: 0 });       // Bestiary, Quests, Wardrobe and Records are free from the start (BUILD-SPEC item 9) Object.assign(S, DSUI.charges(S));
     S.opt = optFromSettings(save.settings, optDefault); S.optDef = optFromSettings({}, optDefault); ui.reduce(S.opt.reduce === 1);       // a saved Reduce motion calms the kit from the start (not only once the row is flipped); optDef: what Options' Reset tab goes back to, this device's own defaults
     const L = env.last && env.last(), d = L ? { duelist: L.duelist, map: L.map, difficulty: L.diff } : env.sel(); S.duelist = S.dSelId = duelistOpen(meta(), d.duelist) ? d.duelist : COURT_STARTERS[0]; S.map = kitMapId(d.map); S.diff = Math.max(0, DIFFS.indexOf(d.difficulty)); if (!own.diff(S, S.diff)) S.diff = 0;
-    S.oaths = []; Object.assign(S, wardrobeState());
+    S.oaths = []; Object.assign(S, wardrobeState()); S.cast = castFromSave(meta());       // duelist select: each of the cast as the save knows it
     Object.assign(S, loreFromSave(meta(), id => { const m = MONSTERS[id] || FUSIONS[id], r = rosterOf(id); return [m && m.name, r && r.name]; }));       // Bestiary lore: line 1 on meeting, 2 after ten summons, 3 at level 10
   }
   fromSave();
   let synced = '';
   const sync = () => {       // what the kit bought or set goes into the save
-    const key = () => JSON.stringify([save.starChips, meta().systems, meta().deck, wardrobeMeta(meta())]), was = key();
+    const key = () => JSON.stringify([save.starChips, meta().systems, meta().deck, wardrobeMeta(meta()), meta().duelists]), was = key();
     let changed = applyKitToSave(save, S);
     for (const id of Object.keys(S.bought || {})) { const m = /^board:([a-z0-9]+):(\d+)$/.exec(id), d = m && dOf(m[1]); if (d && buyBoard(meta(), d, +m[2])) changed = true; }       // an earned board bought on the Deck Box's shelf
     if (changed && key() !== was) { env.persist(); }
@@ -320,6 +320,7 @@ export function mountKit(env) {
   DSUI.screens.pause.back = () => { setOn(false); env.resume(); };
   ui.on('act', e => {
     if (e.screen === 'deckbox') { sync(); return; }
+    if (e.screen === 'duelist' && e.name === 'woke') { sync(); S.cast = castFromSave(meta()); return; }       // a duelist's use bought on duelist select (the kit sends woke once its gold and row are set)
     if (e.screen === 'options' && e.name === 'set') { if (applyOpt(save.settings, e.arg)) { env.applySettings(); env.persist(); } return; }
     if (e.screen === 'pause' && e.name === 'go') {
       if (e.arg === 'hud') { setOn(false); env.resume(); }

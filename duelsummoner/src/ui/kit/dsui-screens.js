@@ -203,13 +203,6 @@ DSUI.css = (DSUI.css || '') + QS(`
 .f-mi.foc::before{transform:rotate(45deg) scale(1);transition:box-shadow .12s}
 .dsui.b .f-mi.foc::before{box-shadow:0 0 1.4q .2q rgba(233,196,106,.55)}
 .f-mi.foc::after{width:38q}
-.f-colh{position:absolute;font:600 1.15q/1 var(--f-num);letter-spacing:.16em;text-transform:uppercase;color:var(--fg2);text-align:center;white-space:nowrap;text-shadow:0 .15q .6q rgba(0,0,0,.8)}
-.f-tile{position:absolute;cursor:pointer;outline:none;background:linear-gradient(180deg,rgba(20,12,36,.35),rgba(14,8,26,.78));box-shadow:inset 0 0 0 .12q rgba(233,196,106,.16);transition:transform .2s cubic-bezier(.2,.8,.2,1),box-shadow .2s}
-.f-tile img{position:absolute;left:8%;top:6%;width:84%;height:90%;object-fit:contain;object-position:center bottom}
-.f-tile img.lock{filter:brightness(0) drop-shadow(0 0 .25q rgba(155,107,255,.55));opacity:.85}
-.f-tile.beaten img{filter:saturate(.35) brightness(.7)}
-.f-tile.foc{transform:translateY(-.5q);box-shadow:inset 0 0 0 .2q var(--gold),0 .8q 2.4q rgba(0,0,0,.45)}
-.f-tile .tag{position:absolute;left:0;right:0;bottom:0;font:600 1.05q/1.9q var(--f-num);letter-spacing:.14em;text-transform:uppercase;text-align:center;color:var(--gold);background:linear-gradient(0deg,rgba(11,7,20,.9),rgba(11,7,20,0))}
 .f-name{font:700 7.2q/.9 var(--f-disp);color:var(--gold);text-shadow:0 .3q 1.6q rgba(0,0,0,.5)}
 .f-sub{font:700 3.2q/1 var(--f-disp);color:var(--fg);opacity:.9}
 .f-info{font:400 2.05q/1.45 var(--f-body);color:var(--fg);text-shadow:0 .15q .8q rgba(0,0,0,.7)}
@@ -468,47 +461,78 @@ DSUI.define('options', { name: 'Options', group: 'Home', kind: 'menu', over: tru
       ui.refresh(); } } });
 
 /* ====================================================================== BEFORE THE RUN */
-/* duelist select: Starters, then 8 map columns (two rivals and the secret each), then five places held for the Court under them.
-   A god not beaten has no tile, outline, silhouette or label: its place is empty space. A beaten god is a dim portrait tagged Beaten; a bought god is in colour. */
-const DG = { top: 24, sx: 6, sw: 9.2, gx: 2, cw: 8.1, cg: .9, rh: 10.6, rg: .9 };
-const COUNCIL = ['doorwright', 'lookingsky', 'tallyman', 'choir', 'kinginyellow'];
-const godState = (S, d) => (own.duelist(S, d) ? 'yours' : own.known(S, d) ? 'beaten' : 'hidden');
+/* duelist select, "outlines that speak" (owner's yes 10 Dec 2:31 PM ET, page version 8; rules: block-cut-look-spec.md "Outlines that speak").
+   The riders not yet yours stand against the setting sun in a strip of the card windows' banded sky, as outlines. The light that climbs an outline from the
+   board up is how far its feat has come; the ones you can meet now stand big on the near dune with a 5-block meter, the rest small and paler on the far ridge,
+   where they only point the way. Tap one and it speaks on one plate. A done feat is fully lit, bobs on the beat, wears a Ready tag, and its plate sells its use
+   for gold with one button. The ones riding with you sit in a row of tiles under the strip. The header counts who rides, who is ready and who is close, never
+   a total. No name and no colours until a rider is yours. The game fills S.cast (src/ui/dsui-map.js castFromSave); the gallery, with no save, shows every
+   rider not yet yours far away. A god not beaten is not drawn at all. */
+const OL = { x: 6, y: 14, w: 106, h: 31.6 };
+const castOf = (S, d) => (own.duelist(S, d) ? { st: 'own', p: 1 } : S.cast ? S.cast[d.id] || null : d.group === 'god' ? null : { st: 'far', p: 0, step: 0, where: 'Waits in ' + String(d.map || '').replace(/^The /, 'the ') + '.' });
+/* an outline: the dark rider, then its light in three hard bands (sunburn, gold, bone) up to p of its height. Each layer is a copy of the picture coloured by its
+   own drop shadow: the copy sits one height above its layer and the shadow lands one height below, so the shape is exact whatever the picture */
+const olFig = (ui, id, s, p) => { const pic = ui.img('d2-' + id), L = (h, c) => `<span class="ol-l ol-up" style="height:${h >= 1 ? 100 : (3 + h * 86).toFixed(1)}%;--s:${s}q;--c:${c}">${pic}</span>`;       /* the pictures are square, the rider from 3% to about 90% of the height */
+  return `<span class="ol-l ol-k" style="height:100%;--s:${s}q">${pic}</span>` + (p > 0 ? L(p, '#e2683a') + L(p * .67, '#f0c24b') + L(p * .22, '#f2e6cb') : ''); };
+const olBlocks = (p, n, cls) => `<span class="${cls}">${Array.from({ length: n }, (_, i) => `<b${i < Math.round(p * n) ? ' class="on"' : ''}></b>`).join('')}</span>`;
+/* a tap on a tile or outline first only chooses it (the rider swaps, the plate speaks); a second tap, or A, does the thing. A pad's A acts at once */
+const tapOnly = (ui, n) => ui.pad === 'touch' && !!n && !!n.dataset && ui.state._tapId === n.dataset.id && performance.now() - (ui.state._tapAt || 0) < 150;
+function olRow(S, ui) { const DD = D().duelists, sel = S.dSelId || S.duelist, rows = DD.map(d => [d, castOf(S, d)]).filter(([, c]) => c);
+  const ownL = rows.filter(([, c]) => c.st === 'own'), near = rows.filter(([, c]) => c.st === 'ready').concat(rows.filter(([, c]) => c.st === 'near').sort((a, b) => b[1].p - a[1].p)), far = rows.filter(([, c]) => c.st === 'far');
+  const seen = S.castSeen, now = {}; rows.forEach(([d, c]) => { now[d.id] = c.st === 'ready' ? 3 : c.step || 0; }); S.castSeen = now;       /* after a run, a rider whose feat moved steps forward */
+  const fig = (d, c, x, b, s, cls, k) => `<div class="ol-f ${cls}${seen && (seen[d.id] || 0) < now[d.id] ? ' stepped' : ''}" data-f ${d.id === sel ? 'data-first' : ''} data-id="d-${d.id}" data-set="${J({ dSelId: d.id })}"${c.st === 'ready' ? ` data-act="wake:${d.id}"` : ''} style="left:${x.toFixed(2)}q;bottom:${b.toFixed(2)}q;width:${s}q;height:${s}q;--dl:${k * 40}ms">${olFig(ui, d.id, s, c.p)}${c.st === 'ready' ? '<span class="rdy">Ready</span>' : cls.indexOf('near') >= 0 ? olBlocks(c.p, 5, 'bar') : ''}</div>`;
+  const fs = far.length > 14 ? 7.6 : 9, step = far.length > 1 ? Math.min(fs * .78, (OL.w - 4 - fs) / (far.length - 1)) : 0, x0 = (OL.w - (step * (far.length - 1) + fs)) / 2;
+  let t = '<i class="sun"></i><i class="d1"></i>';
+  far.forEach(([d, c], j) => { t += fig(d, c, x0 + j * step, 7.4 + ((j * 37) % 9) * .2, fs, 'far', j); });
+  t += '<i class="d2"></i>';
+  const ns = Math.min(16.5, (OL.w - 6) / Math.max(1, near.length) - 3), gap = (OL.w - near.length * ns) / (near.length + 1);
+  near.forEach(([d, c], j) => { t += fig(d, c, gap + j * (ns + gap), 2.8, ns, 'near' + (c.st === 'ready' ? ' ready' : ''), 6 + j * 2); });
+  const n = ownL.length, cols = n <= 18 ? 6 : Math.ceil(n / 3), ts = n <= 18 ? 9 : Math.max(4, (60 + 1.2) / cols - 1.2);
+  const tiles = ownL.map(([d], k) => `<div class="ol-o" data-f ${d.id === sel ? 'data-first' : ''} data-id="d-${d.id}" data-set="${J({ dSelId: d.id })}" data-act="pick:${d.id}" style="--t:${ts.toFixed(2)}q;--dl:${k * 25}ms">${ui.img('d2-' + d.id)}</div>`).join('');
+  return `<div class="ol-ridge" data-deal style="--d:1;left:${OL.x}q;top:${OL.y}q;width:${OL.w}q;height:${OL.h}q">${t}</div>
+    <div class="abs cap ol-cap" data-deal style="--d:2;left:6q;top:${OL.y + OL.h + 2.4}q">Riding with you</div>
+    <div class="ol-own" data-deal style="--d:2;left:6q;top:${OL.y + OL.h + 5.8}q;width:60q">${tiles}</div>`; }
 DSUI.define('duelist', { name: 'Duelist select', group: 'Before the run', kind: 'menu', over: true, look: 'b', front: 'duel', back: 'title', bpm: DBEAT,
   mouth: S => mouthOf(S, S.duelist),
   warm: S => [mouthOf(S, S.dSelId || S.duelist)],
-  stage(S, ui) { const DD = D().duelists, maps = D().maps, G = DG, mx = G.sx + G.sw + G.gx, sel = S.dSelId || S.duelist; let t = ''; S.dInfo = sel;
-    const tile = (d, x, y, w, h, k) => { const o = own.duelist(S, d), cs = d.group === 'god' ? godState(S, d) : null;
-      return `<div class="f-tile${o ? '' : cs === 'beaten' ? ' beaten' : ' ghost'}" data-f ${d.id === sel ? 'data-first' : ''} data-id="d-${d.id}" data-set="${J({ dSelId: d.id })}" data-act="pick:${d.id}" data-deal style="--d:${(1 + k * .45).toFixed(2)};left:${x}q;top:${y}q;width:${w}q;height:${h}q">${ui.img('d2-' + d.id, '', o || cs === 'beaten' ? '' : 'lock')}${cs === 'beaten' ? '<span class="tag">Beaten</span>' : ''}</div>`; };
-    const sh = (3 * G.rh + 2 * G.rg - G.rg) / 2;
-    t += `<div class="f-colh" data-deal style="--d:1;left:${G.sx}q;top:${G.top - 2.6}q;width:${G.sw}q">Starters</div>` + tile(DD.find(d => d.id === 'wend'), G.sx, G.top, G.sw, sh, 0) + tile(DD.find(d => d.id === 'senna'), G.sx, G.top + sh + G.rg, G.sw, sh, 0);
-    maps.forEach((m, c) => { const x = mx + c * (G.cw + G.cg); t += `<div class="f-colh" data-deal style="--d:${(1 + (c + 1) * .45).toFixed(2)};left:${x}q;top:${G.top - 2.6}q;width:${G.cw}q">${esc(m.name.replace(/^The /, '').split(' ').pop())}</div>`;
-      m.rivals.forEach((nm, r) => { const d = DD.find(x2 => x2.name === nm); if (d) t += tile(d, x, G.top + r * (G.rh + G.rg), G.cw, G.rh, c + 1); }); });
-    const gods = COUNCIL.map(id => DD.find(d => d.id === id)).filter(Boolean), shown = gods.filter(d => godState(S, d) !== 'hidden'), span = 8 * G.cw + 7 * G.cg, cw5 = 5 * G.cw + 4 * G.cg, cx = mx + (span - cw5) / 2, cy = G.top + 3 * (G.rh + G.rg) + 2.6;
-    if (shown.length) t += `<div class="f-colh" data-deal style="--d:3;left:${cx}q;top:${cy - 2.6}q;width:${cw5}q;color:var(--gold)">The Court</div>`;
-    gods.forEach((d, i) => { if (godState(S, d) !== 'hidden') t += tile(d, cx + i * (G.cw + G.cg), cy, G.cw, G.rh, 4 + i); });       // a hidden god is not drawn at all
-    return `<div class="abs" data-part="head" data-deal style="--d:0;left:6q;top:5.4q"></div>${t}
+  stage(S, ui) { S.dInfo = S.dSelId || S.duelist;
+    return `<div class="abs" data-part="head" data-deal style="--d:0;left:6q;top:4.4q"></div>${olRow(S, ui)}
     <div class="f-silhouette" data-part="hero" style="left:121q;top:28q;width:36q;height:58q"></div>
-    <div class="abs" data-part="info" data-deal style="--d:3;left:6q;top:${shown.length ? cy + G.rh + 2.6 : cy - 1.4}q;width:96q"></div>
+    <div class="abs ol-plate" data-part="info" data-deal style="--d:3;left:68q;top:${OL.y + OL.h + 3}q;width:46q"></div>
     <div data-part="foot">${DSUI.screens.duelist.parts.foot(S, ui)}</div>`; },
-  /* a new duelist rides in from the left once the old one has ridden out (main.js frontCam), so the name and line change after the landing */
-  moved(ui) { const S = ui.state; if (S.dInfo === (S.dSelId || S.duelist)) return; ui.after(ui.el.classList.contains('reduce') ? 0 : 560, () => { const now = S.dSelId || S.duelist; if (S.dInfo === now) return; S.dInfo = now; ui.refresh('info'); ui.refresh('hero'); }); },
+  /* a new rider of yours rides in from the left once the old one has ridden out (main.js frontCam), so the plate changes after the landing; an outline speaks at once */
+  moved(ui, n) { const S = ui.state; if (n && n.dataset) { S._tapId = n.dataset.id; S._tapAt = performance.now(); }
+    if (S.dInfo === (S.dSelId || S.duelist)) return; const d = duelist(S.dSelId || S.duelist), c = castOf(S, d);
+    if (!c || c.st !== 'own') { S.dInfo = d.id; ui.refresh('info'); ui.refresh('hero'); ui.refresh('foot'); return; }
+    ui.after(ui.el.classList.contains('reduce') ? 0 : 560, () => { const now = S.dSelId || S.duelist; if (S.dInfo === now) return; S.dInfo = now; ui.refresh('info'); ui.refresh('hero'); ui.refresh('foot'); }); },
   parts: {
-    foot(S, ui) { const d = duelist(S.dSelId || S.duelist), o = own.duelist(S, d); return dealt(foot(ui, [o ? ui.P('A', 'Ride') : '', o && own.door(S, 'wardrobe') ? ui.P('Y', 'Wardrobe') : '', ui.P('B', 'Back')], false), 5); },
-    head(S) { const n = D().duelists.filter(x => x.group !== 'god' && own.duelist(S, x)).length, tot = D().duelists.filter(x => x.group !== 'god').length; return `<div class="cap">Choose your duelist · <span class="num gold">${n}</span> of ${tot}</div>`; },
-    hero(S, ui) { const d = duelist(S.dInfo || S.dSelId || S.duelist); return own.duelist(S, d) ? '' : ui.img('d2-' + d.id); },       // the live rider stands in the world; a duelist not yet won is a dark ghost of its portrait in its place
-    info(S) { const d = duelist(S.dInfo || S.dSelId || S.duelist), o = own.duelist(S, d), k = own.known(S, d), cs = d.group === 'god' ? godState(S, d) : null, m = hasMain(d) ? mainOf(d) : null;
-      const nm = k ? d.name : '? ? ?', ti = k ? d.title : d.group === 'secret' ? 'a secret duelist' : '';
-      let line; const mapN = d.map && d.map !== 'every map' ? d.map : '';
-      if (d.group === 'god') line = o ? 'Yours. A Court god rides as your duelist and starts a run with its own God summon.' : 'Beaten. Its use is in the Deck Box for ' + GOLD + ' 15000.';
-      else if (!k) line = `Hidden somewhere in ${esc(mapN)}. Found on Hard, by the hints its two duelists give.`;
-      else if (d.id === 'wend') line = '<i>He has no line. He is you.</i>'; else if (d.id === 'senna') line = '<i>The second starter. The same coin ladder and boards as Wend, her own look and her own mouth.</i>';
-      else line = o ? `<i>“${esc(d.line || '')}”</i>` : `Beat ${esc(d.name)} at their ring in ${esc(mapN)} to ride as them.`;
-      const st = o ? '<span class="f-chip" style="color:var(--cyan)">Yours</span>' : cs === 'beaten' ? '<span class="f-chip" style="color:var(--gold)">Beaten · for sale</span>' : k ? '<span class="f-chip" style="color:var(--ember)">Not won yet</span>' : '<span class="f-chip" style="color:var(--violet)">Secret</span>';
-      const elc = EL[d.el] || 'var(--gold)';
-      return `<div style="display:flex;align-items:baseline;gap:2q;flex-wrap:wrap"><span class="f-name">${esc(nm)}</span><span class="f-sub">${esc(ti)}</span></div>
-        <div style="display:flex;gap:2.6q;align-items:center;margin:1.4q 0 .9q">${st}${k && d.el && d.el !== 'every element' ? `<span class="f-chip" style="color:${elc}"><i class="f-dia" style="background:${elc}"></i>${esc(d.el)}</span>` : ''}${m && k ? `<span class="f-chip" style="color:var(--violet)">Main · ${esc(m.n)}</span>` : ''}</div>
-        <div class="f-info" style="max-width:80q">${line}</div>`; } },
-  acts: { pick(ui, id) { const S = ui.state, d = duelist(id); if (!own.duelist(S, d)) { ui.emit('sfx', { name: 'no' }); if (d.group === 'god') ui.toast({ color: '#ff8a4c', cap: 'The Court', title: own.known(S, d) ? 'Buy its use in the Deck Box first' : 'Beat this god first' }); else ui.toast({ color: '#ff8a4c', cap: 'Duelist', title: 'Beat them at their ring first' }); return; } S.duelist = id; S.load = null; ui.show('map', { mouth: mouthOf(S, id) }); } },
+    foot(S, ui) { const d = duelist(S.dInfo || S.dSelId || S.duelist), o = own.duelist(S, d); return dealt(foot(ui, [o ? ui.P('A', 'Ride') : '', o && own.door(S, 'wardrobe') ? ui.P('Y', 'Wardrobe') : '', ui.P('B', 'Back')], false), 5); },
+    head(S) { const C = D().duelists.map(d => castOf(S, d)).filter(Boolean), n = C.filter(c => c.st === 'own').length, r = C.filter(c => c.st === 'ready').length, c = C.filter(x => x.st === 'near').length;
+      return `<div class="cap">Choose your duelist</div><div class="ol-count">${n} riding with you${r ? ' · ' + r + ' ready to join' : ''}${c ? ' · ' + c + ' close' : ''}</div>`; },
+    /* the live rider of yours stands in the world; one not yet yours is its outline here, with the same light, a gold rim and a slow sway */
+    hero(S, ui) { const d = duelist(S.dInfo || S.dSelId || S.duelist), c = castOf(S, d); return !c || c.st === 'own' ? '' : `<div class="ol-big${c.st === 'ready' ? ' ready' : ''}"><div class="ol-f big">${olFig(ui, d.id, 58, c.p)}</div></div>`; },
+    info(S) { const d = duelist(S.dInfo || S.dSelId || S.duelist), c = castOf(S, d); if (!c) return '';
+      const said = d.line ? `<div class="line">“${esc(d.line)}”</div>` : '';
+      if (c.st === 'own') { const m = hasMain(d) ? mainOf(d) : null, elc = EL[d.el] || 'var(--gold)';
+        const line = d.group === 'god' ? 'A Court god rides as your duelist and starts a run with its own God summon.' : d.id === 'wend' ? '<i>He has no line. He is you.</i>' : d.id === 'senna' ? '<i>The second starter. The same coin ladder and boards as Wend, her own look and her own mouth.</i>' : `<i>“${esc(d.line || '')}”</i>`;
+        return `<div class="ol-say own"><div class="who">Riding with you</div><div style="display:flex;align-items:baseline;gap:1.6q;flex-wrap:wrap"><span class="f-name">${esc(d.name)}</span><span class="f-sub">${esc(d.title)}</span></div>
+          <div style="display:flex;gap:2.2q;align-items:center;flex-wrap:wrap;margin:1.2q 0 .9q">${d.el && d.el !== 'every element' ? `<span class="f-chip" style="color:${elc}"><i class="f-dia" style="background:${elc}"></i>${esc(d.el)}</span>` : ''}${m ? `<span class="f-chip" style="color:var(--violet)">Main · ${esc(m.n)}</span>` : ''}</div>
+          <div class="task">${line}</div></div>`; }
+      if (c.st === 'ready') { const short = (S.gold || 0) < c.price;
+        return `<div class="ol-say"><div class="who">Feat done</div>${said}<div class="task">${c.god ? 'Beaten in the Court.' : 'Beaten at their ring.'} Their use is for sale.</div>${olBlocks(1, 10, 'pb')}
+          <div class="go${short ? ' short' : ''}" data-f data-id="ol-go" data-act="wake:${d.id}">Wake · ${GOLD} ${c.price.toLocaleString('en-US')}</div>${short ? `<div class="num" style="margin-top:1q">You have ${GOLD} ${(S.gold || 0).toLocaleString('en-US')}</div>` : ''}</div>`; }
+      if (c.st === 'near') return `<div class="ol-say"><div class="who">${esc(c.at)}</div>${said}<div class="task">${esc(c.task)}</div>${olBlocks(c.p, 10, 'pb')}<div class="num">Step ${c.step} of ${c.steps}</div></div>`;
+      return `<div class="ol-say"><div class="who">Not met yet</div><div class="task">${esc(c.where)}</div></div>`; } },
+  acts: {
+    pick(ui, id, n) { if (tapOnly(ui, n)) return; const S = ui.state, d = duelist(id); if (!own.duelist(S, d)) { ui.emit('sfx', { name: 'no' }); return; } S.duelist = id; S.load = null; ui.show('map', { mouth: mouthOf(S, id) }); },
+    /* a done feat: its use is bought for gold here (the god's in the Deck Box too). The bridge copies it into the save when it hears woke */
+    wake(ui, id, n) { if (tapOnly(ui, n)) return; const S = ui.state, d = duelist(id), c = castOf(S, d); if (!c || c.st !== 'ready') return;
+      if ((S.gold || 0) < c.price) { ui.emit('sfx', { name: 'no' }); ui.shake(1); ui.toast({ color: '#ff8a4c', cap: 'Duelist', title: GOLD + ' ' + (c.price - (S.gold || 0)).toLocaleString('en-US') + ' short' }); return; }
+      S.unl = Object.assign({}, S.unl, { [(c.god ? 'god-' : 'duel-') + id]: true }); if (S.cast) S.cast = Object.assign({}, S.cast, { [id]: { st: 'own', p: 1 } });
+      ui.set({ gold: S.gold - c.price }); ui.emit('act', { screen: 'duelist', name: 'woke', arg: id }); ui.emit('sfx', { name: 'buy', arg: 'duelist' });
+      S.dSelId = S.dInfo = id; ui.show('duelist', { push: false, instant: true }); ui.flash('#e9c46a', .2);
+      const t = ui.el.querySelector('.ol-o[data-id="d-' + id + '"]'); if (t) ui.burstAt(t, { n: 44, color: '#e9c46a', power: 1.1 });
+      ui.toast({ color: '#e9c46a', art: 'd2-' + id, cap: 'Rides with you', title: d.name, big: true, burst: 24 }); } },
   keys: { Y(ui) { const S = ui.state, d = duelist(S.dSelId || S.duelist); if (own.door(S, 'wardrobe') && own.duelist(S, d)) { S.duelist = d.id; ui.show('looks'); } } } });
 
 function mapFace(m, t) { const P = DSUI.getSky('map:' + m.id + ':' + t), sk = P.sky, n = sk.length; let stops = []; sk.forEach((c, i) => { stops.push(`${c} ${Math.round(i / n * 62)}%`, `${c} ${Math.round((i + 1) / n * 62)}%`); });
@@ -579,12 +603,6 @@ DSUI.css += QS(`
 .dsui .fr-row.foc{height:12.4q;font-size:8.6q;color:var(--lbN);text-shadow:none;background:linear-gradient(var(--lbG) 0 86%,var(--lbGd) 86%);border-color:#000;margin-bottom:4.6q}
 .dsui .fr-row.foc i,.dsui .fr-row.foc small{display:block}
 .dsui.b .fr-row.foc i{scale:1.35}
-.dsui.look-b .f-colh{color:var(--lbSa);letter-spacing:0;text-transform:none;font-weight:700;text-shadow:.3q .3q 0 #000}       /* plain case, no spacing: the land names fit their columns at the phone's 9 px floor */
-.dsui.look-b .f-tile{background:var(--lbF);box-shadow:none;border:max(1.5px,.4q) solid #000;box-sizing:border-box}
-.dsui.look-b .f-tile.ghost{background:#120e24}
-.dsui.look-b .f-tile img.lock{filter:grayscale(1) brightness(.45) contrast(1.1);opacity:.9}
-.dsui.look-b .f-tile.foc{transform:translateY(-.8q);border-color:var(--lbG);box-shadow:0 0 0 max(1.5px,.35q) var(--lbG),.8q .8q 0 #000}
-.dsui.look-b .f-tile .tag{background:var(--lbS);color:var(--lbG)}
 .dsui.look-b .f-silhouette img{filter:grayscale(1) brightness(.3) contrast(1.15);opacity:.92;animation:fr-in .36s cubic-bezier(.2,1.3,.3,1) both,fr-fade .2s linear both}
 .dsui.look-b .f-name{display:inline-block;font:800 9q/1 var(--f-disp);color:var(--lbG);text-shadow:.7q .7q 0 #000;transform-origin:0 70%;animation:fr-stamp .26s cubic-bezier(.2,1.3,.3,1) both}
 .dsui.look-b .f-sub{font:700 3.4q/1 var(--f-num);color:var(--lbB);opacity:1;text-shadow:.4q .4q 0 #000}
@@ -622,6 +640,56 @@ DSUI.css += QS(`
 .dsui.look-b .fr-wait img.lock{filter:grayscale(1) brightness(.32) contrast(1.15)}
 .dsui.look-b .fr-wait .f-info{font-size:2.4q}
 .dsui.look-b .fr-wait .num{color:var(--lbB)!important;text-shadow:.3q .3q 0 #000}
+.dsui .ol-ridge{position:absolute;overflow:hidden;box-sizing:border-box;border:max(2px,.5q) solid #000;background:linear-gradient(#2a1c5a 0 14%,#5a2a86 14% 30%,#a8327e 30% 46%,#e2683a 46% 60%,#f0a45c 60% 72%,#f0c24b 72%)}
+.dsui .ol-ridge>i{position:absolute;display:block}
+.dsui .ol-ridge .sun{left:68.9%;top:41.8%;width:18.8q;height:18.8q;border-radius:50%;background:#f2e6cb;animation:ol-sun 9s ease-in-out infinite}
+.dsui .ol-ridge .d1{left:-4%;right:-4%;top:58.2%;height:50.6%;background:#5a2a66;clip-path:polygon(0 30%,12% 12%,24% 22%,38% 4%,52% 18%,66% 6%,80% 20%,92% 8%,100% 16%,100% 100%,0 100%)}
+.dsui .ol-ridge .d2{left:-4%;right:-4%;top:84.8%;height:25.3%;background:#17132a;clip-path:polygon(0 24%,18% 6%,36% 20%,55% 2%,74% 18%,90% 6%,100% 14%,100% 100%,0 100%)}
+.dsui .ol-f{position:absolute;cursor:pointer;outline:none;animation:ol-in .5s cubic-bezier(.2,.9,.3,1) both;animation-delay:calc(var(--dl,0ms) + 200ms)}
+.dsui .ol-f .ol-l{position:absolute;left:0;right:0;bottom:0;overflow:hidden;pointer-events:none;--c:#3b1c56}
+.dsui .ol-f .ol-l img{position:absolute;inset:auto;left:0;bottom:var(--s);width:100%;height:var(--s);object-fit:contain;object-position:50% 100%;filter:drop-shadow(0 var(--s) 0 var(--c));opacity:1;animation:none}
+.dsui .ol-f.near .ol-k,.dsui .ol-f.big .ol-k{--c:#120e24}
+.dsui .ol-f .ol-up{animation:ol-up .9s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--dl,0ms) + 450ms)}
+.dsui .ol-f.near .ol-up{animation:ol-up .9s cubic-bezier(.2,.8,.2,1) calc(var(--dl,0ms) + 450ms) both,ol-breathe 4.2s ease-in-out calc(var(--dl,0ms) + 1.4s) infinite}
+.dsui .ol-f.near{filter:drop-shadow(.45q 0 0 #120e24) drop-shadow(-.45q 0 0 #120e24) drop-shadow(0 -.45q 0 #120e24)}
+.dsui .ol-f.ready{animation:ol-in .5s cubic-bezier(.2,.9,.3,1) calc(var(--dl,0ms) + 200ms) both,ol-bob 1.43s ease-in-out calc(var(--dl,0ms) + 700ms) infinite}
+.dsui .ol-f.stepped{animation:ol-step .9s cubic-bezier(.2,.8,.2,1) calc(var(--dl,0ms) + 300ms) both}
+.dsui .ol-f.foc,.dsui .ol-f.near.foc{filter:drop-shadow(.45q 0 0 #f2e6cb) drop-shadow(-.45q 0 0 #f2e6cb) drop-shadow(0 -.45q 0 #f2e6cb) drop-shadow(0 .45q 0 #f2e6cb)}
+.dsui .ol-f .bar{position:absolute;left:50%;bottom:-1.9q;width:max-content;transform:translateX(-50%);display:flex;gap:.4q}
+.dsui .ol-f .bar b{position:static;display:block;flex:none;width:1.5q;height:1.1q;background:#3a3358;border:max(1px,.2q) solid #000}
+.dsui .ol-f .bar b.on{background:var(--lbG)}
+.dsui .ol-f .rdy{position:absolute;left:50%;top:-1.2q;transform:translateX(-50%);font:700 2.2q/1 var(--f-num);padding:.3q 1q .5q;background:var(--lbG);color:var(--lbN);border:max(1.5px,.4q) solid #000;white-space:nowrap;text-transform:uppercase}
+.dsui .ol-big{position:absolute;left:50%;bottom:0;width:58q;height:58q;margin-left:-29q;transform-origin:50% 100%;animation:ol-idle 4.8s ease-in-out infinite}
+.dsui .ol-big .ol-f{inset:0;cursor:default;animation:none;filter:drop-shadow(.45q 0 0 #f0c24b) drop-shadow(-.45q 0 0 #f0c24b) drop-shadow(0 -.45q 0 #f0c24b) drop-shadow(-1.4q 1.4q 0 rgba(8,5,20,.35))}
+.dsui .ol-big .ol-up{animation:ol-up .9s cubic-bezier(.2,.8,.2,1) .1s both,ol-breathe 4.2s ease-in-out 1s infinite}
+.dsui .ol-cap{font:700 2.3q/1 var(--f-num);color:var(--lbSa);letter-spacing:.03em;text-shadow:.3q .3q 0 #000}
+.dsui .ol-count{margin-top:.8q;font:700 3q/1.1 var(--f-num);color:var(--lbB);text-shadow:.4q .4q 0 #000}
+.dsui .ol-own{position:absolute;display:flex;flex-wrap:wrap;gap:1.2q}
+.dsui .ol-o{position:relative;flex:none;width:var(--t);height:var(--t);box-sizing:border-box;border:max(1.5px,.4q) solid #000;background:var(--lbF);cursor:pointer;outline:none;transition:transform .2s cubic-bezier(.2,.8,.2,1);animation:ol-deal .32s cubic-bezier(.2,1.2,.3,1) calc(var(--dl,0ms) + 260ms) both}
+.dsui .ol-o img{position:absolute;left:6%;top:4%;width:88%;height:94%;object-fit:contain;object-position:50% 100%}
+.dsui .ol-o.foc{transform:translateY(-.6q);border-color:var(--lbG);box-shadow:0 0 0 max(1.5px,.35q) var(--lbG),.8q .8q 0 #000}
+.dsui .ol-say{position:relative;box-sizing:border-box;padding:2q 2.4q 2.8q;background:linear-gradient(#262040 0 calc(100% - 1.2q),#0d0a1c calc(100% - 1.2q));border:max(2px,.4q) solid #000;box-shadow:inset 0 0 0 max(1.5px,.4q) var(--lbG);clip-path:polygon(0 1.6q,1.6q 1.6q,1.6q 0,calc(100% - 1.6q) 0,calc(100% - 1.6q) 1.6q,100% 1.6q,100% calc(100% - 1.6q),calc(100% - 1.6q) calc(100% - 1.6q),calc(100% - 1.6q) 100%,1.6q 100%,1.6q calc(100% - 1.6q),0 calc(100% - 1.6q));animation:fr-fade .25s linear both}
+.dsui .ol-say .who{font:700 2.3q/1.2 var(--f-num);color:var(--lbSa);letter-spacing:.03em;text-transform:uppercase}
+.dsui .ol-say .line{font:700 4q/1.04 var(--f-disp);color:var(--lbB);margin:.6q 0 1.2q}
+.dsui .ol-say .task{font:400 2.6q/1.32 var(--f-body);color:var(--lbB)}
+.dsui .ol-say .pb{display:flex;gap:.6q;margin:1.4q 0 .7q}
+.dsui .ol-say .pb b{position:static;display:block;flex:1;height:1.8q;background:#3a3358;border:max(1px,.2q) solid #000}
+.dsui .ol-say .pb b.on{background:var(--lbG)}
+.dsui .ol-say .num{font:700 2.5q/1 var(--f-num);color:var(--lbG)}
+.dsui .ol-say .go{display:inline-block;margin-top:1.4q;cursor:pointer;outline:none;font:700 2.9q/1 var(--f-num);padding:1q 2.4q 1.6q;border:max(2px,.4q) solid #000;background:linear-gradient(var(--lbG) 0 86%,var(--lbGd) 86%);color:var(--lbN)}
+.dsui .ol-say .go.foc{box-shadow:0 0 0 max(1.5px,.4q) var(--lbB),.8q .8q 0 #000}
+.dsui .ol-say .go.short{filter:saturate(.35) brightness(.75)}
+.dsui .ol-say.own .f-name{font-size:7q}
+@keyframes ol-sun{0%,100%{transform:translateY(0)}50%{transform:translateY(1q)}}
+@keyframes ol-in{from{opacity:0;transform:translateY(2q)}to{opacity:1;transform:none}}
+@keyframes ol-up{from{height:0}}
+@keyframes ol-breathe{0%,100%{opacity:1}50%{opacity:.84}}
+@keyframes ol-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-.8q)}}
+@keyframes ol-step{0%{opacity:.5;transform:translateY(-5q) scale(.55)}100%{opacity:1;transform:none}}
+@keyframes ol-idle{0%,100%{transform:rotate(-.8deg)}50%{transform:rotate(.8deg) translateY(-.4q)}}
+@keyframes ol-deal{from{opacity:0;transform:translateY(1.6q) scale(.9)}to{opacity:1;transform:none}}
+.dsui.reduce .ol-f,.dsui.reduce .ol-f *,.dsui.reduce .ol-big,.dsui.reduce .ol-ridge .sun,.dsui.reduce .ol-o,.dsui.reduce .ol-say{animation:none!important}
+.dsui .stage.fout .ol-big{animation:fr-out .14s ease-in both!important}
 `);
 /* ----- entering a run from land select (look spec "Front of the game"): the rest of the screen is dealt out and a night wall closes round the chosen land's arched
    window; the run begins behind it, so what changes is seen only through the window; then the window grows until it is the whole screen (950 ms) while the world

@@ -210,6 +210,7 @@ export function applyRun(meta, r) {
   if (r.map) {
     const rec = meta.maps[mapKey(r.map, r.difficulty, r.mode)] || (meta.maps[mapKey(r.map, r.difficulty, r.mode)] = { bestScore: 0, bestTime: 0, cleared: [] });
     if ((r.score || 0) > rec.bestScore) rec.bestScore = r.score;
+    if ((r.stagesCleared | 0) > (rec.stages | 0)) rec.stages = r.stagesCleared | 0;       // the most stages cleared there: 1 means the evening began, 2 the night (duelist select reads it)
     if (win) { if (!rec.bestTime || r.timeSurvived < rec.bestTime) rec.bestTime = r.timeSurvived; if (r.duelist && !rec.cleared.includes(r.duelist)) rec.cleared.push(r.duelist); if (r.mode === 'run') unlockAfterClear(meta, r.map, r.difficulty); }
   }
   return evaluateQuests(meta);
