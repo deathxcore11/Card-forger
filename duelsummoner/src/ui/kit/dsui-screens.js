@@ -713,13 +713,79 @@ function offerCard(ui, o, i, n, sel, keep, row) { const left = row ? 4 + i * 32 
     <div class="fd"></div></div>`; }
 function flipCard(ui, c) { const lad = c.dataset.lad ? c.dataset.lad.split(',') : [], ti = Math.max(0, lad.indexOf(c.dataset.r)), rib = c.querySelector('.rib'); c.classList.remove('deal'); c.classList.add('fu'); restart(c, 'up'); ui.emit('sfx', { name: 'flip' });
   for (let k = 1; k <= ti; k++) ui.after(330 + (k - 1) * 150, () => { c.className = c.className.replace(/\bt-\w\b/, tcl(lad[k])).replace(/\b(up|tick)\b/g, '').replace(/\s+/g, ' '); if (k >= 2) c.classList.add('foil'); if (rib) rib.textContent = RN[lad[k]]; restart(c, 'tick'); ui.emit('sfx', { name: 'rarity', arg: DSUI.rarityName(lad[k]), step: k });
-    ui.burstAt(c, { n: 4 + k * k * 5, color: RCOL[lad[k]], power: .6 + k * .25 }); if (k === ti && k >= 3) { ui.shake(k - 2); ui.flash(RCOL[lad[k]], .08 + k * .03); } }); }
+    ui.burstAt(c, { n: 4 + k * k * 5, color: RCOL[lad[k]], power: .6 + k * .25 }); if (k === ti && k >= 3) { ui.shake(k - 2); if (!c.classList.contains('ob')) ui.flash(RCOL[lad[k]], .08 + k * .03); } }); }       /* the block-cut card never flashes */
+/* ---------- the block-cut look (the owner's pick, 10 Dec: Gothic night screens, the beat's sunset rings for the big moments; Library duel-summoner/ui/look-1210/block-cut-look-spec.md).
+   A pick card is a stone slab with stepped corners. Its arch is a window onto a living dusk (bands that ripple like heat haze, stars, a sun, two dunes),
+   and the model stands in front of the card and leans out of it as the card sways. Rarity is the material: Common plain, Uncommon a teal stamp, Rare a gold edge,
+   Epic's art breaks out of the window, and the top rarities lose the window: the card fills with the sunset rings. Nothing glows and nothing flashes */
+function obCard(ui, o, i, n, sel, keep) { const lad = o.lad || [], tl = (o.t || '').length, top = keep ? lad[lad.length - 1] : lad[0], w = o.what === 'tribute' || o.what === 'exile' ? ' w-' + o.what : '';
+  const t = o.what === 'fuse' ? 't-f' : lad.length ? tcl(top) : w ? 't-c' : /^[curelm]$/.test(o.r || '') ? tcl(o.r) : 't-r', segs = String(o.line || '').split(' · '), tag = w ? (o.what === 'tribute' ? 'Tribute' : 'Exile') : segs[0], meta = w ? '' : segs.slice(1).join(' · ');
+  const cls = `card ob ${keep ? 'fu' : 'deal'} ${t}${keep && lad.length > 2 ? ' foil' : ''}${tl > 110 ? ' tll' : tl > 64 ? ' tl' : ''}${o.sold ? ' sold' : o.cant ? ' cant' : ''}${w}${String(o.n || '').length > 15 ? ' nl' : ''}${o.mods || o.chips ? ' md' : ''}`;
+  return `<div class="${cls}" data-f ${i === sel ? 'data-first' : ''} data-id="of${i}" data-set="${J({ ofSel: i })}" data-act="take:${i}" data-r="${o.r || ''}" data-lad="${lad.join(',')}" style="--i:${i};--elc:${o.elc || '#e9c46a'}">
+    <i class="ob-sh"></i><div class="ob-tl"><div class="ob-p"><i><canvas class="ob-rg"></canvas></i></div><i class="ob-st"></i><div class="ob-w"><canvas></canvas><i class="ob-sun"></i><i class="ob-far"></i><i class="ob-near"></i></div>
+    <div class="ob-a">${o.id ? ui.img(o.id) : ''}</div>
+    <div class="ob-b"><div class="ob-k"><b>${esc(tag)}</b><em><i></i><i></i><i></i><i></i><i></i></em></div><div class="ob-n">${esc(o.n)}</div>${meta ? `<div class="ob-m">${esc(meta)}</div>` : ''}<div class="ob-t">${esc(o.t)}</div>${o.mods ? `<div class="mods">${o.mods.map(([k, v]) => `<span class="${v < 0 ? 'dn' : ''}">${v > 0 ? '+' : '−'}${Math.abs(v)}% ${k}</span>`).join('')}</div>` : ''}${o.chips ? `<div class="mods">${o.chips.map((c, k) => `<span class="${k ? 'dn' : ''}">${esc(c)}</span>`).join('')}</div>` : ''}</div>
+    ${o.price != null ? `<div class="oc-p num">${o.sold ? 'Sold' : o.price + ' coins'}</div>` : ''}<div class="fd"></div></div><i class="ob-mk"></i></div>`; }
+/* the canvas drawings of the look, at a fraction of the screen's resolution: a canvas keeps its own buffer and redraws it each frame */
+const hex3 = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)], TAU = Math.PI * 2, BONE3 = [242, 230, 203];
+const OB_DUSK = ['#2a1c5a', '#5a2a86', '#a8327e', '#e2683a', '#f0a45c'].map(hex3);
+/* the ring palettes step up through the dusk and back down, so two neighbours are always close: sun for Fusions and the top rarities, night for bosses */
+const RING_PAL = { sun: ['#2a1c5a', '#5a2a86', '#a8327e', '#e2683a', '#f0a45c', '#f0c24b', '#f0a45c', '#e2683a', '#a8327e', '#5a2a86'].map(hex3), night: ['#17132a', '#2a1c5a', '#5a2a86', '#a8327e', '#c9523f', '#a8327e', '#5a2a86', '#2a1c5a'].map(hex3) };
+function fxBuf(cv, maxPx) { const cw = cv.clientWidth, ch = cv.clientHeight; if (!cw || !ch) return null; const px = Math.max(2, Math.sqrt(cw * ch / maxPx)), w = Math.max(12, Math.round(cw / px)), h = Math.max(12, Math.round(ch / px));
+  let o = cv._fx; if (!o || o.w !== w || o.h !== h) { cv.width = w; cv.height = h; const ctx = cv.getContext('2d'); o = cv._fx = { ctx, img: ctx.createImageData(w, h), w, h, px }; } return o; }
+const ringPulse = f => (f < .1 ? f / .1 : Math.exp(-(f - .1) * 4.5));       /* a soft rise and a slow settle */
+/* the big-moment loop on the music's beats t: the rings flow outward without ever stopping (half a band a beat) and breathe with the beat; band edges blend across one
+   drawn pixel; a faint six-way shimmer turns; every fourth beat a soft bone light rolls out and the field swells 2% (half that on the other beats). bw: band width in CSS px */
+function drawRings(o, t, pal, bw, cx, cy) { const B = bw / o.px, n = Math.floor(t), f = t - n, down = n % 4 === 0, k = ringPulse(f) * (down ? 1 : .5);
+  const off = (.5 * t + .07 * Math.sin(TAU * t)) * B, sc = 1 + .02 * k, rot = t * .12, R = Math.hypot(o.w, o.h) * .6, fr = f * R * 1.2, gw = B * .9, ga = down ? (1 - f) * .32 : 0;
+  const d = o.img.data, P = RING_PAL[pal] || RING_PAL.sun, L = P.length, edge = 1 / B, X = o.w * cx, Y = o.h * cy; let i = 0;
+  for (let y = 0; y < o.h; y++) for (let x = 0; x < o.w; x++) { const dx = (x - X) / sc, dy = (y - Y) / sc, r = Math.sqrt(dx * dx + dy * dy), v = (r - off) / B, kf = Math.floor(v), q = v - kf, a = ((kf % L) + L) % L, c = P[a];
+    let cr = c[0], cg = c[1], cb = c[2]; if (q > 1 - edge) { const m = (q - (1 - edge)) / edge, c2 = P[(a + 1) % L]; cr += (c2[0] - cr) * m; cg += (c2[1] - cg) * m; cb += (c2[2] - cb) * m; }
+    const sh = 1 + .035 * Math.cos(6 * Math.atan2(dy, dx) + rot); cr *= sh; cg *= sh; cb *= sh;
+    if (ga > 0) { const g = (r - fr) / gw, gl = ga * Math.exp(-g * g); cr += (BONE3[0] - cr) * gl; cg += (BONE3[1] - cg) * gl; cb += (BONE3[2] - cb) * gl; }
+    d[i++] = cr; d[i++] = cg; d[i++] = cb; d[i++] = 255; }
+  o.ctx.putImageData(o.img, 0, 0); }
+/* a card's window: the five dusk bands with edges that ripple like heat haze, and a few stars blinking in the top bands (t in seconds: the window is calm on purpose) */
+function drawDusk(o, t, seed) { if (!o.stars) { o.stars = []; for (let s = 0; s < 9; s++) o.stars.push([Math.floor((s * 37 + seed * 13) % o.w), Math.floor((s * 17 + seed * 7) % Math.max(1, o.h * .3)) + Math.round(o.h * .12), s * 1.7 + seed]); }
+  const d = o.img.data, sx = 97 / o.w, sy = 69 / o.h, bh = 69 / 5, e = 1.2 / bh; let i = 0;
+  for (let y = 0; y < o.h; y++) { const yy = y * sy; for (let x = 0; x < o.w; x++) { const u = x * sx, v = (yy + 2.4 * Math.sin(u * .11 + t * .55 + yy * .05) + 1.2 * Math.sin(u * .047 - t * .31)) / bh + .15 * Math.sin(t * .2);
+    const k = Math.max(0, Math.min(4, Math.floor(v))), q = v - Math.floor(v), c = OB_DUSK[k]; let r = c[0], g = c[1], b = c[2];
+    if (q > 1 - e && k < 4 && v >= 0) { const m = (q - (1 - e)) / e, c2 = OB_DUSK[k + 1]; r += (c2[0] - r) * m; g += (c2[1] - g) * m; b += (c2[2] - b) * m; }
+    d[i++] = r; d[i++] = g; d[i++] = b; d[i++] = 255; } }
+  for (const st of o.stars) { const a = .35 + .35 * Math.sin(t * .9 + st[2]), p = (st[1] * o.w + st[0]) * 4; d[p] += (242 - d[p]) * a; d[p + 1] += (230 - d[p + 1]) * a; d[p + 2] += (203 - d[p + 2]) * a; }
+  o.ctx.putImageData(o.img, 0, 0); }
+const stillUI = ui => ui.el.classList.contains('reduce') || !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+/* each frame on a pick: every card sways in 3D (about 5 degrees side to side, 3 up and down, each out of step) or leans toward the pointer or finger near it (up to 10);
+   the sun and the dunes slide against the tilt, the model with it, and its hard shadow slides across the card the other way, so the model reads as lifted off the card */
+function obLive(ui, now) { const el = ui.el, still = stillUI(ui), t = now / 1000, beats = ui.beats || t * 2;
+  if (!ui._obPtr) { const P = ui._obPtr = { x: 0, y: 0, at: -1e9 }; el.addEventListener('pointermove', e => { P.x = e.clientX; P.y = e.clientY; P.at = performance.now(); }, { passive: true }); el.addEventListener('pointerleave', () => { P.at = -1e9; }); }
+  const P = ui._obPtr, near = now - P.at < 2500;
+  el.querySelectorAll('.stage .card.ob').forEach((c, i) => { let s = c._ob; if (!s) s = c._ob = { tl: c.querySelector('.ob-tl'), sky: c.querySelector('.ob-w canvas'), sun: c.querySelector('.ob-sun'), far: c.querySelector('.ob-far'), near: c.querySelector('.ob-near'), art: c.querySelector('.ob-a img'), rg: c.querySelector('.ob-rg'), ph: i * 1.9, rx: 0, ry: 0, n: 0 };
+    if (s.n < 12 && !c.classList.contains('sq')) { const b = c.querySelector('.ob-b'); if (b && b.scrollHeight > b.clientHeight + 1) c.classList.add('sq'); }       /* words that still do not fit get a shorter window */
+    if (still && s.n > 3) return; const W = c.offsetWidth; if (!W) return; const k = W / 214, topR = /\bt-[lmf]\b/.test(c.className);
+    let tx = still ? 0 : Math.sin(t * .7 + s.ph) * 5.5, ty = still ? 0 : Math.cos(t * .52 + s.ph * 1.3) * 3.2;
+    if (near && !still) { const r = c.getBoundingClientRect(), dx = (P.x - (r.left + r.width / 2)) / r.width, dy = (P.y - (r.top + r.height / 2)) / r.height; if (Math.abs(dx) < 1.6 && Math.abs(dy) < 1.3) { tx = Math.max(-10, Math.min(10, dx * 12)); ty = Math.max(-8, Math.min(8, -dy * 10)); } }
+    s.ry += (tx - s.ry) * (still ? 1 : .08); s.rx += (ty - s.rx) * (still ? 1 : .08); const ry = s.ry, rx = s.rx, bob = still ? 0 : Math.sin(t * 1.3 + s.ph) * 2, f = v => (v * k).toFixed(2) + 'px';
+    s.tl.style.transform = `perspective(${Math.round(W * 4.2)}px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
+    if (s.sun) s.sun.style.transform = `translate(${f(-ry * .9)},${f(rx * .9 + (still ? 0 : Math.sin(t * .4 + s.ph) * 1.5))})`;
+    if (s.far) s.far.style.transform = `translate(${f(-ry * .55)},${f(rx * .4)})`;
+    if (s.near) s.near.style.transform = `translate(${f(-ry * .25)},${f(rx * .2)})`;
+    if (s.art) { s.art.style.transform = `translate(${f(ry * 1.7)},${f(-rx * 1.5 - bob - 3)})`; s.art.style.filter = `drop-shadow(${f(-ry * 1.5 + 5)} ${f(rx * 1.2 + 9 + bob)} 0 rgba(8,5,20,.55))`; }
+    if (topR) { const o = s.rg && fxBuf(s.rg, 9000); if (o) drawRings(o, beats, 'sun', 16 * k, .5, .58); }
+    else { const o = s.sky && fxBuf(s.sky, 7000); if (o) drawDusk(o, t, i); }
+    s.n++; }); }
+DSUI.look = { drawRings, drawDusk, fxBuf, still: stillUI, RING_PAL };
 function offerScreen(id, name, kind, title, capf, promptsf, own2) {
-  DSUI.define(id, { name, group: 'The run', kind: 'pause', world: () => 'court', sky: skyNow,
-    stage(S, ui) { const O = offerOf(S, kind), keep = !!(S.offer && S.offer.keep), row = O.length > 4, sel = Math.min(S.ofSel == null ? 1 : S.ofSel, O.length - 1), cards = O.map((o, i) => offerCard(ui, o, i, O.length, sel, keep, row)).join('');
+  DSUI.define(id, { name, group: 'The run', kind: 'pause', world: () => 'court', sky: skyNow, look: 'b',
+    /* block-cut: the title and the buttons down the left, the cards across the rest of the screen at their full size, the world dimmed behind */
+    stage(S, ui) { const O = offerOf(S, kind), keep = !!(S.offer && S.offer.keep), row = O.length > 4, sel = Math.min(S.ofSel == null ? 1 : S.ofSel, O.length - 1);
+      if (this.look === 'b') return `<div class="pk" style="--n:${row ? 4 : O.length}"><div class="pk-l"><div class="pk-h" data-in="name"><div class="pk-eb">${capf(S)}</div><div class="pk-tt">${esc((S.offer && S.offer.kind === kind && S.offer.title) || title)}</div></div><div class="prompts">${promptsf(S, ui)}</div></div>
+        <div class="pk-c${row ? ' orow' : ''}">${O.map((o, i) => obCard(ui, o, i, O.length, sel, keep)).join('')}</div></div>`;
+      const cards = O.map((o, i) => offerCard(ui, o, i, O.length, sel, keep, row)).join('');
       return `<div class="ctr" style="top:4q" data-in="name"><div class="cap gold" style="letter-spacing:.4em">${capf(S)}</div><div class="disp chroma" style="font-size:6.4q">${esc((S.offer && S.offer.kind === kind && S.offer.title) || title)}</div></div>
       ${row ? `<div class="orow" style="--n:${O.length}">${cards}<i class="orow-end"></i></div>` : cards}<div class="prompts" style="left:0;right:0;justify-content:center;bottom:5q">${promptsf(S, ui)}</div>`; },
     enter(ui) { this._busy = false; [...ui.el.querySelectorAll('.stage .card.deal')].forEach((c, i) => ui.after(520 + i * 260, () => flipCard(ui, c))); },
+    tick(ui, now) { if (this.look === 'b') obLive(ui, now); },
     /* the cards bounce gently on the band's beat while the music is muffled behind them: a quick lift of 0.9q and a soft landing, never longer than 70% of a beat (transform only, so the deal, flip and take keep their own translate and scale) */
     beat(ui) { if (ui.el.classList.contains('reduce') || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
       const lift = .9 * (ui.q || 8), ms = Math.min(380, .7 * ui.beatMs()), K = [0, .15, .3, .5, .75, 1].map(u => ({ offset: u, transform: 'translateY(' + (-lift * (u < .3 ? Math.sin(u / .3 * Math.PI / 2) : Math.cos((u - .3) / .7 * Math.PI / 2) ** 2)).toFixed(2) + 'px)' }));

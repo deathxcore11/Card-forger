@@ -181,6 +181,7 @@ function mount(el, opts) {
   function render() {
     const def = SCREENS[ui.cur]; if (!def) return; const S = ui.state;
     ['k-menu', 'k-world', 'k-pause'].forEach(c => el.classList.remove(c)); el.classList.add('k-' + (def.kind || 'menu'));
+    el.classList.toggle('look-b', def.look === 'b');       /* the block-cut look (Gothic night) on the screens that wear it: dsui-css.js look-b */
     /* in the game, a screen that lies over the run is clear glass: the world behind it is the game's own */
     el.classList.toggle('over', !!(opts.game && (def.world || def.over)));
     ui.bpm = def.bpm || 84; el.style.setProperty('--beat', (60 / ui.bpm).toFixed(3) + 's');
@@ -348,6 +349,7 @@ function mount(el, opts) {
     if (opts.fx !== false && D.world.hidden && !el.classList.contains('over') && now - fx.last > 48 && fx.img && el.offsetParent !== null) { fx.last = now; const def = SCREENS[ui.cur] || {}; drawSky(fx, (typeof def.sky === 'function' ? def.sky(ui.state) : def.sky) || 'evening', now / 1000, beats, Math.max(0, 1 - ph * 2.2)); }
     if (partsL.length || pdirty) drawParts(dt);
     if (demoOn && DSUI.demoTick) DSUI.demoTick(ui, dt, beats);
+    const cd = SCREENS[ui.cur]; if (cd && cd.tick && el.clientWidth > 0) cd.tick(ui, now, beats);       /* a screen's own drawing each frame (the look's living cards and rings), on the band's beats */
   }
   function setB(on) { el.classList.toggle('b', on); ui.companions.forEach(c => c.el.classList.toggle('b', on)); }
   function onBeat(bi) { ui.emit('beat', { beat: bi, bar: bi % 4 === 0 });
