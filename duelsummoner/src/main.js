@@ -373,6 +373,7 @@ function begin(mode, sel) {       // a short loading card first: the stage is dr
 // the Fusion show: the world holds for a moment while the new summon's name and its two parents cross the screen (violet is the Fusion colour; no full-screen flash)
 function fuseShow(id) {
   musicSting('fusion');
+  if (kit && kit.fusion) { const D = cardDef(id) || {}; if (kit.fusion(id, D.name, D.from)) return; }       // the kit's big moment: the beat's rings, the creature large, its name, its parents
   const el = $('fuseShow'); if (!el) return; const D = cardDef(id) || {}, pr = (D.from || []).map(x => (cardDef(x) || {}).name || x);
   el.innerHTML = '<i></i><small>FUSION</small><b>' + (D.name || 'Fusion') + '</b>' + (pr.length === 2 ? '<span>' + pr[0] + ' <em>+</em> ' + pr[1] + '</span>' : '');
   el.classList.remove('fu'); void el.offsetWidth; el.classList.add('fu'); clearTimeout(fuseShow.t); fuseShow.t = setTimeout(() => el.classList.remove('fu'), 1900);
@@ -776,7 +777,7 @@ function onEvent(type, a, b, c, data) {
   if (type === 'hurt' && !c) actors.riderShot(b ? 'hit_heavy' : 'hit_light');       // the rider's flinch, once, on the hit itself
   if (type === 'sleeve') actors.riderShot('sleeve_on');
   if (type === 'wire') actors.riderShot('wire_pin');       /* Rook lays a tripwire: he ducks and pins it, on top of the landing (animations thread, 5 Dec) */       /* a Sleeve picked: the rider slides it along the deck (animations thread, 5 Dec) */
-  if (type === 'bosscard') { const el = $('bosscard'); if (kit && kit.bossCard()) { /* the kit's boss bar slams the name */ } else if (el) { el.textContent = data; el.classList.add('on'); document.body.classList.add('cardon'); clearTimeout(el._t); el._t = setTimeout(() => { el.classList.remove('on'); document.body.classList.remove('cardon'); }, 2500); } }       // the stage boss's name, in the top third, 2.5 s
+  if (type === 'bosscard') { const el = $('bosscard'); if (kit && kit.bossCard(data)) { /* the kit's boss bar slams the name */ } else if (el) { el.textContent = data; el.classList.add('on'); document.body.classList.add('cardon'); clearTimeout(el._t); el._t = setTimeout(() => { el.classList.remove('on'); document.body.classList.remove('cardon'); }, 2500); } }       // the stage boss's name, in the top third, 2.5 s
   else if (type === 'bannerdrop') dropBanner(data);
   else if (type === 'banked') { rideBanked(data); schoolDid('banked'); }
   else if (type === 'flowup') { showBanner('FLOW x' + data); if (data >= 2) musicSting('gearUp', data); }

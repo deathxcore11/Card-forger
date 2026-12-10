@@ -176,6 +176,7 @@ export function mountKit(env) {
   setKitBanner((t, upd) => {       // the game's banners on the kit's own banner: one at a time, the game's queue keeps the timing
     if (t == null) { if (kb) kb.classList.remove('on'); kb = null; kbKind = ''; return; }
     if (!hudOn || ui.cur !== 'hud') return;
+    if (ui._mom && ui._mom.kind === 'boss' && ui._mom.name && String(t).includes(ui._mom.name)) { ui._mom.line(t); return; }       /* a boss arriving: its banner is the line under its name */
     const kind = String(t).replace(/[0-9]+/g, '#');       // the same banner again, or the same words with new numbers: the line changes, the banner does not start over
     if ((upd || kind === kbKind) && kb && kb.classList.contains('on')) { const n = kb.querySelector('.bt'); if (n && n.textContent !== t) n.textContent = t; return; }
     kbKind = kind;
@@ -232,6 +233,7 @@ export function mountKit(env) {
         if (scr === 'fusepick') { const re = o.type === 'reactor'; S.offer.cap = re ? 'Fuse, or overcharge your field' : 'Both parents are level 10'; S.offer.title = re ? 'Fusion Reactor' : 'Fusion'; }
         if (scr === 'altar') { const up = (ENCOUNTERS.altar && ENCOUNTERS.altar.tributeBonus) || 2; S.offer.cards.forEach((k, i) => { const c = o.cards[i], tr = c.kind === 'tribute'; k.lad = []; k.r = ''; k.what = tr ? 'tribute' : 'exile';
           k.line = tr ? (c.zone === 'spell' ? 'Your Sleeve' : 'Your summon') + ' · L' + (c.level | 0) : 'Never yours'; k.t = tr ? 'Give it up with its levels and free its ' + (c.zone === 'spell' ? 'slot' : 'zone') + '. The next card placed there starts ' + up + ' levels up.' : 'Gone from every offer for the rest of the run. Nothing on your field is lost.'; }); }
+        if (scr === 'fusepick') S.offer.cards.forEach((k, i) => { const D = cardDef(o.cards[i].id) || {}; k.parents = (D.from || []).map(p => ({ n: (cardDef(p) || {}).name || p, art: artOf({ id: p, kind: 'monster', to: 10 }, cardDef(p)) || '' })); });       /* the reveal shows the two cards given up */
         if (scr === 'finalpick') S.offer.cards.forEach((k, i) => { k.what = 'final'; k.line = o.cards[i].id === 'close' ? 'The run ends' : 'Then Overtime'; });
         if (scr === 'witness') { const press = o.cards.some(c => c.press); S.offer.cap = press ? 'The Press' : o.source && o.source.park ? 'Park prize' : 'Witness Stones'; S.offer.title = press ? 'Copy one you hold' : 'Take one, free'; } }
       S.ofSeed = (S.ofSeed || 0) + 1; if (!S.offer || !S.offer.keep) S.ofSel = scr === 'altar' ? 0 : 1;
@@ -293,6 +295,7 @@ export function mountKit(env) {
   ui.el.addEventListener('pointerup', e => { if (hudOn && ui.cur === 'hud' && ui.pad === 'touch' && e.target.closest && e.target.closest('[data-pause]') && env.pause) env.pause(); });       // on a touch screen the clock plate is the pause button (it wears a small pause mark there)
   let fedBoost = -1, fedSpecial = null, fedUse = null;
   const touchFeed = f => { if (!hudOn || ui.cur !== 'hud') { fedBoost = -1; fedSpecial = fedUse = null; return; } const b = Math.round(Math.max(0, Math.min(1, +f.boost || 0)) * 20) / 20, p = {}; if (b !== fedBoost) p.boost = fedBoost = b; if (!!f.special !== fedSpecial) p.specialOn = fedSpecial = !!f.special; if (p.boost !== undefined || p.specialOn !== undefined) ui.set(p); if (!!f.use !== fedUse) { fedUse = !!f.use; DSUI.touchUse(ui, fedUse ? 'USE' : ''); } };
+  ui.on('moment', e => document.body.classList.toggle('bmOn', !!e.on));       /* a big moment (a Fusion forming, a boss arriving): the page's own labels, hints and minimap step back with the HUD */
   ui.on('sfx', e => { if (env.sfx && !quiet) env.sfx(e.name, e.arg, e.step); });
   const title = DSUI.screens.title, kitDoor = title.acts.door;
   title.acts.door = (u, id) => {
@@ -327,7 +330,13 @@ export function mountKit(env) {
       else setHud(false);
     },
     frame(g) { if (on) setOn(false); if (!hudOn || ui.cur !== 'hud') run.show(g); run.frame(g); },       // called every frame of play: whatever came before, play has the HUD in front and no menu (checked here, not hoped for)
-    bossCard() { if (!hudOn) return false; ui.set({ bossCard: false }); requestAnimationFrame(() => ui.set({ bossCard: true })); clearTimeout(cardT); cardT = setTimeout(() => ui.set({ bossCard: false }), 2500); return true; },       // the stage boss's name slams on the kit's boss bar
+    bossCard(name) { if (!hudOn) return false;
+      const g = lastG, sp = g && (g.sp || []).find(x => x && x.alive && x.name === name), b = g ? bossKit(g) : {}, pic = sp ? sp.look || (sp.id ? 'b-ds-' + sp.id : '') : '';       /* the boss's own model, drawn once (a model with no picture draws nothing: no stand-in) */
+      if (name) DSUI.bigMoment(ui, { kind: 'boss', name, cap: b.bossName === name ? b.bossCap : 'Boss', art: pic });
+      ui.set({ bossCard: false }); requestAnimationFrame(() => ui.set({ bossCard: true })); clearTimeout(cardT); cardT = setTimeout(() => ui.set({ bossCard: false }), 2500); return true; },       // the stage boss's name slams on the kit's boss bar
+    fusion(id, name, from) { if (!hudOn || ui.cur !== 'hud') return false;       /* a Fusion forming in play: the big moment, its parents beside it */
+      const D = cardDef(id) || {}, F = (from || D.from || []).slice(0, 2);
+      DSUI.bigMoment(ui, { kind: 'fusion', name: name || D.name || 'Fusion', art: artOf({ id, kind: 'fusion', to: 1 }, D) || '', line: F.length === 2 ? F.map(p => (cardDef(p) || {}).name || p).join(' + ') : '', parents: F.map(p => ({ n: (cardDef(p) || {}).name || p, art: artOf({ id: p, kind: 'monster', to: 10 }, cardDef(p)) || '' })) }); return true; },
     wants: g => !!kitOfferScreen(g.offer),
     offer: g => run.offer(g),
     results(g, info) {       // the run is over: the kit's tally banks what the run picked up
