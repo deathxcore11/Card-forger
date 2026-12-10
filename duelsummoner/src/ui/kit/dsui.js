@@ -36,7 +36,7 @@ const MARKS = {
   ps:   { A: '✕', B: '○', X: '□', Y: '△', LB: 'L1', RB: 'R1', LT: 'L2', RT: 'R2', MENU: '≡', VIEW: '▭' },
   nin:  { A: 'B', B: 'A', X: 'Y', Y: 'X', LB: 'L', RB: 'R', LT: 'ZL', RT: 'ZR', MENU: '+', VIEW: '−' },
   keys: { A: 'Enter', B: 'Esc', X: 'X', Y: 'Y', LB: 'Q', RB: 'E', LT: 'Shift', RT: 'Space', MENU: 'P', VIEW: 'Tab' },
-  touch:{ A: '', B: '', X: '', Y: '', LB: '', RB: '', LT: '', RT: '', MENU: '', VIEW: '' }
+  touch:{ A: '', B: '', X: '', Y: '', LB: '‹', RB: '›', LT: '', RT: '', MENU: '', VIEW: '' }       /* on touch the face marks are colour dots; the tab-bar chips are the tap targets for the tabs, so they show which way they turn; the rest carry no mark (dsui-css.js) */
 };
 function padFamily(id) { id = String(id || '').toLowerCase();
   if (/054c|dualsense|dualshock|playstation/.test(id)) return 'ps';
@@ -167,6 +167,7 @@ function mount(el, opts) {
     el.style.setProperty('--qc', (q * (stack ? 1.5 : 1)).toFixed(3) + 'px');
     el.classList.toggle('fit-stack', stack); el.classList.toggle('fit-single', !stack); ui.stack_ = stack;
     el.classList.toggle('fit-short', ui.role !== 'companion' && !stack && H < 520);       /* a phone on its side: words that read at 4 px a q are too small there, so some screens draw them larger (dsui-css.js fit-short) */
+    el.classList.toggle('fit-small', ui.role !== 'companion' && q < 8);       /* a tablet, an open Fold or a small window: q under 8 px draws 1q words under 8 px, so the 9 px word floor is on there too (PC at 1600 x 900 and up is unchanged) */
     D.comp.classList.toggle('drawer', ui.role !== 'companion' && !ui.companions.length && !(stack && kindOf() !== 'world'));
     el.classList.toggle('has-drawer', D.comp.classList.contains('drawer'));
     const pw = Math.max(64, Math.round(W / 3)), ph = Math.max(36, Math.round(H / 3)); if (D.pfx.width !== pw || D.pfx.height !== ph) { D.pfx.width = pw; D.pfx.height = ph; }
@@ -204,7 +205,7 @@ function mount(el, opts) {
     if (opts.hero) opts.hero(slot && spec ? slot : null, spec, ui);
     else if (slot) slot.innerHTML = spec ? ui.img(spec.board ? 'board:' + spec.board : spec.model, 'position:absolute;inset:0;width:100%;height:100%;object-fit:contain') : ''; }
   function comp() { const def = SCREENS[ui.cur]; const html = def && def.comp ? Q(def.comp(ui.state, ui)) : '';
-    D.cols.innerHTML = html; if (!ui.companions.length) return;
+    D.cols.innerHTML = html; el.classList.toggle('no-comp', !html); if (!ui.companions.length) return;
     /* the Thor's lower screen also names the screen and carries its prompts, and they can be tapped there */
     const pr = [...el.querySelectorAll('.stage .prompts')].filter(p => getComputedStyle(p).display !== 'none').map(p => p.innerHTML).join('');
     ui.companions.forEach(c => { c.dom.cols.innerHTML = html; c.dom.chead.innerHTML = def ? `<span class="cap">${esc(def.group || '')}</span><span class="disp">${esc(def.name || '')}</span>` : ''; c.dom.cfoot.innerHTML = pr; c.collect(); }); }
