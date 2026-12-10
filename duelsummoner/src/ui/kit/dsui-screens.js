@@ -312,16 +312,50 @@ const ftabs = (ui, names, on, style) => `<div class="f-tabs" style="${style}" da
 const CT = ['Summons', 'Fusions', 'Items', 'Sleeves', 'Foes'];
 const NOPIC_FOE = new Set(['husk', 'runner', 'hound', 'seer', 'ram', 'bloat', 'scarab', 'moth', 'wight', 'keeper', 'wraith', 'crawler']);       // the old foes still waiting for a picture (BUILD-SPEC)
 const PAGE = 40;       // Items per page: four rows of ten cards
-DSUI.define('bestiary', { name: 'Collection', group: 'Home', kind: 'menu', over: true, back: backOr('title'),
-  list(S) { const t = S.bTab || 0, d = D();
-    if (t === 0) return d.summons.filter(s => s.el === ELS[S.bEl || 0]).map(s => ({ n: s.n, id: s.ids[0], r: s.r, sub: RN[s.r] + ' · ' + s.job + ' · ' + s.fam, t: s.t, found: own.summon(S, s), pic: true }));
-    if (t === 1) return d.fusions.filter(f => own.made(S, f)).map(f => ({ n: f.n, id: f.id, r: 'e', sub: 'Fusion · ' + f.el, t: f.t || '', found: true, pic: true }));
-    if (t === 2) return d.items.map((x, i) => ({ n: x.n, r: x.r, sub: RN[x.r] + ' item', t: x.t, found: own.item(S, i), id: x.id, pic: true })).slice((S.bEl || 0) * PAGE, (S.bEl || 0) * PAGE + PAGE);
-    if (t === 3) return d.spells.map((x, i) => ({ n: x.n, r: x.r, sub: RN[x.r] + ' Sleeve', t: x.t, found: own.spell(S, i), id: x.id, pic: true }));
-    return d.foes.map((x, i) => ({ n: x.n, id: x.id, sub: x.boss ? 'Boss' : 'Enemy · ' + x.sub, t: x.t, found: own.foe(S, i), pic: !NOPIC_FOE.has(x.id) })); },
+/* ---------- the card binder (Collection now; the Wardrobe and the Loadout wear it next): one living card big in the middle, its neighbours receding and dimming on
+   both sides, and under them a row of blocks that is the whole binder (gold found, dark not, the current one lifted). LEFT and RIGHT, a swipe, or a tap on a neighbour
+   or on the block row moves along it. A thing not found is its own outline (dark fill, thin gold rim) standing in its own card window, one shape per card: never a row
+   of small thumbnails, never a strip of outlines (the owner, 10 Dec). An entry: {n, id, r, found, pic, fus, k (tag), m (meta line), t (words), elc, bar ('fd' | 'fb' | '')} */
+const BD_NB = [[43, .66, .86], [72, .55, .7], [97, .46, .55]];       /* each step out from the middle: centre offset in q, size, brightness */
+function bdCard(ui, e, side, attrs, style) { const big = !side, nf = !e.found, rar = !nf && /^[curelm]$/.test(e.r || ''), t = nf ? 't-c' : e.fus ? 't-f' : rar ? tcl(e.r) : 't-c';
+  const art = !e.pic ? '<div class="bd-np">No picture<br>yet</div>' : nf ? (big ? ui.imgBig(e.id, '', 'bd-sil') : ui.img(e.id, '', 'bd-sil')) : big ? ui.imgBig(e.id, '', 'ob-sd') + ui.imgBig(e.id) : ui.img(e.id);
+  return `<div class="card ob fu ${t}${nf ? ' nf' : ''}${side ? ' bd-s' : ' bd-m'}" ${attrs} style="--elc:${e.elc || '#e9c46a'};${style}"><i class="ob-sh"></i><div class="ob-tl"><div class="ob-p"><i>${big ? '<canvas class="ob-rg"></canvas>' : ''}</i></div>
+    <div class="ob-w">${big ? '<canvas></canvas>' : ''}<i class="ob-sun"></i><i class="ob-far"></i><i class="ob-near"></i></div><div class="ob-a">${art}</div>
+    <div class="ob-b">${big ? `<div class="ob-k"><b>${esc(e.k || '')}</b>${rar ? '<em><i></i><i></i><i></i><i></i><i></i></em>' : ''}</div>` : ''}<div class="ob-n">${esc(nf ? 'Not found yet' : e.n)}</div>${big && e.m && !nf ? `<div class="ob-m">${esc(e.m)}</div>` : ''}${big ? `<div class="ob-t">${esc(nf ? e.nft || '' : e.t || '')}</div>` : ''}</div></div></div>`; }
+function binder(ui, L, sel) { if (!L.length) return ''; sel = Math.max(0, Math.min(L.length - 1, sel | 0)); const dir = ui._bdDir || 0; ui._bdDir = 0; let h = '';
+  for (let d = BD_NB.length; d >= 1; d--) for (const s of [-1, 1]) { const i = sel + s * d, e = L[i]; if (!e) continue; const [x, k, br] = BD_NB[d - 1];
+    h += bdCard(ui, e, true, `data-bi="${i}"`, `left:calc(50% + var(--bq) * ${(s * x - 23 * k).toFixed(2)});top:calc(44.5% - var(--bq) * ${(31.4 * k).toFixed(2)});width:calc(var(--bq) * ${(46 * k).toFixed(2)});height:calc(var(--bq) * ${(62.8 * k).toFixed(2)});filter:brightness(${br})`); }
+  h += bdCard(ui, L[sel], false, `data-f data-first data-id="bdm" data-adj="sel"`, `--bdd:${dir}`).replace('bd-m"', `bd-m${dir ? ' bd-in' : ''}"`);
+  return h + `<div class="bd-row" style="--n:${L.length}">${L.map((x, i) => `<i class="${x.bar || ''}${i === sel ? ' cur' : ''}"></i>`).join('')}</div>`; }
+/* a swipe across the binder, or a tap on a neighbour or on the block row, moves it. Caught before the kit's own tap, so the card under the finger is not chosen too */
+function bdWire(ui) { if (ui._bdW) return; ui._bdW = true; let p0 = null;
+  ui.el.addEventListener('pointerdown', e => { p0 = e.target.closest && e.target.closest('.stage .bdx') ? { x: e.clientX, y: e.clientY } : null; }, true);
+  ui.el.addEventListener('pointerup', e => { const def = DSUI.screens[ui.cur], p = p0; p0 = null; if (!p || !def || !def.bdTo || !e.target.closest('.stage .bdx')) return;
+    const dx = e.clientX - p.x, dy = e.clientY - p.y, far = Math.max(24, (ui.q || 4) * 5);
+    if (Math.abs(dx) > far && Math.abs(dx) > Math.abs(dy) * 1.3) { e.stopPropagation(); def.bdTo(ui, def.bdSel(ui.state) + (dx < 0 ? 1 : -1)); return; }
+    const row = e.target.closest('.bd-row'), nb = e.target.closest('[data-bi]'), de = e.target.closest('[data-ei]');
+    if (de && def.bdEl) { e.stopPropagation(); def.bdEl(ui, +de.dataset.ei); return; }
+    if (row) { e.stopPropagation(); const r = row.getBoundingClientRect(); def.bdTo(ui, Math.floor(Math.max(0, Math.min(.9999, (e.clientX - r.left) / r.width)) * row.children.length)); return; }
+    if (nb) { e.stopPropagation(); def.bdTo(ui, +nb.dataset.bi); } }, true); }
+/* move to entry i (key is the state's field): the new middle card slides in from the side it came from */
+function bdGo(ui, key, i, n, quiet) { const S = ui.state, was = S[key] | 0; i = Math.max(0, Math.min(n - 1, i)); if (!n || i === was) return false; S[key] = i; ui._bdDir = i > was ? 1 : -1; if (!quiet) { ui.refresh(); ui.emit('sfx', { name: 'move' }); } return true; }
+
+/* Collection in the look (approved 10 Dec, page version 12): plate tabs, element diamonds, a count of what is found (never "of 320"), the binder, Records and Back */
+const CT1 = ['summon', 'Fusion', 'item', 'sleeve', 'foe'], CTN = ['summons', 'Fusions', 'items', 'sleeves', 'foes'];
+function collB(S, ui) { return `<div class="bd-veil"></div><div class="bdx">
+    <div class="bd-top"><div class="bd-tabs"><span data-tabk="LB">${ui.g('LB')}</span>${CT.map((n, i) => `<span class="bd-tab${i === (S.bTab || 0) ? ' on' : ''}" data-f data-id="bt${i}" data-act="tab:${i}">${n}</span>`).join('')}<span data-tabk="RB">${ui.g('RB')}</span></div><div data-part="bdh" class="bd-h"></div></div>
+    <div data-part="bd" class="bd-c"></div></div><div class="bd-ft">${foot(ui, [ui.P('Y', 'Records'), ui.P('B', 'Back')], false)}</div>`; }
+DSUI.define('bestiary', { name: 'Collection', group: 'Home', kind: 'menu', over: true, look: 'b', back: backOr('title'),
+  /* all: the whole tab (the binder in the look has no pages); k, m, elc, fus and bar are the binder card's tag, meta line, element colour, Fusion and block */
+  list(S, all) { const t = S.bTab || 0, d = D(), B = f => f ? 'fd' : '';
+    if (t === 0) return d.summons.filter(s => s.el === ELS[S.bEl || 0]).map(s => { const f = own.summon(S, s); return { n: s.n, id: s.ids[0], r: s.r, sub: RN[s.r] + ' · ' + s.job + ' · ' + s.fam, t: s.t, found: f, pic: true, k: f ? 'Summon' : s.el, m: s.job + ' · ' + s.fam, elc: EL[s.el], bar: B(f) }; });
+    if (t === 1) return d.fusions.filter(f => own.made(S, f)).map(f => ({ n: f.n, id: f.id, r: 'e', sub: 'Fusion · ' + f.el, t: f.t || '', found: true, pic: true, k: 'Fusion', m: f.el, fus: true, bar: 'fd' }));
+    if (t === 2) { const L = d.items.map((x, i) => { const f = own.item(S, i); return { n: x.n, r: x.r, sub: RN[x.r] + ' item', t: x.t, found: f, id: x.id, pic: true, k: 'Item', m: RN[x.r], bar: B(f) }; }); return all ? L : L.slice((S.bEl || 0) * PAGE, (S.bEl || 0) * PAGE + PAGE); }
+    if (t === 3) return d.spells.map((x, i) => { const f = own.spell(S, i); return { n: x.n, r: x.r, sub: RN[x.r] + ' Sleeve', t: x.t, found: f, id: x.id, pic: true, k: 'Sleeve', m: RN[x.r], bar: B(f) }; });
+    return d.foes.map((x, i) => { const f = own.foe(S, i); return { n: x.n, id: x.id, sub: x.boss ? 'Boss' : 'Enemy · ' + x.sub, t: x.t, found: f, pic: !NOPIC_FOE.has(x.id), k: f ? (x.boss ? 'Boss' : 'Enemy') : 'Foe', m: x.boss ? '' : x.sub, bar: B(f) }; }); },
   counts(S) { const t = S.bTab || 0, d = D(), c = (a, f) => [a.filter(f).length, a.length];
     return t === 0 ? c(d.summons, s => own.summon(S, s)) : t === 1 ? c(d.fusions, f => own.made(S, f)) : t === 2 ? c(d.items, (x, i) => own.item(S, d.items.indexOf(x))) : t === 3 ? c(d.spells, (x) => own.spell(S, d.spells.indexOf(x))) : c(d.foes, x => own.foe(S, d.foes.indexOf(x))); },
-  stage(S, ui) { return `<div class="f-blur"></div><div class="abs" data-part="head" style="left:6q;top:5q"></div>${purse(S)}${ftabs(ui, CT, S.bTab || 0, 'left:6q;top:15.6q')}
+  stage(S, ui) { if (this.look === 'b') return collB(S, ui); return `<div class="f-blur"></div><div class="abs" data-part="head" style="left:6q;top:5q"></div>${purse(S)}${ftabs(ui, CT, S.bTab || 0, 'left:6q;top:15.6q')}
     <div data-part="grid"></div><div class="abs" data-part="side" style="left:112q;top:22q;width:60q"></div>
     ${foot(ui, [ui.P('A', 'Look', ''), ui.P('Y', 'Records'), ui.P('B', 'Back')], false)}`; },
   parts: {
@@ -332,12 +366,24 @@ DSUI.define('bestiary', { name: 'Collection', group: 'Home', kind: 'menu', over:
       if (!L.length) return h + `<div class="abs f-info" style="left:6q;top:27q;width:96q;color:var(--fg2)">You have not made a Fusion yet. Two summons at level 10 fuse into one in a run, and each one you make is kept here.</div>`;
       const w = 9.2, hh = t === 4 ? 10.6 : 12.6, g = .8;
       return h + L.map((x, i) => `<div class="f-card${x.found ? '' : ' unk'}" data-f ${i === sel ? 'data-first' : ''} data-id="b${i}" data-set="${J({ bSel: i })}" style="left:${6 + (i % 10) * (w + g)}q;top:${(t === 0 || t === 2 || t === 3 ? 27 : 22) + Math.floor(i / 10) * (hh + g)}q;width:${w}q;height:${hh}q;--rc:${x.found ? (x.r ? RCOL[x.r] : t === 1 ? '#b26bff' : 'rgba(233,196,106,.3)') : 'rgba(185,169,201,.18)'}">${x.pic ? ui.img(x.id, '', x.found ? '' : 'lock') : '<div class="f-nopic">No picture<br>yet</div>'}<div class="cn">${x.found ? esc(x.n) : '? ? ?'}</div></div>`).join(''); },
+    bdh(S) { const t = S.bTab || 0, f = DSUI.screens.bestiary.counts(S)[0];
+      return (t === 0 ? `<div class="bd-els">${ELS.map((e, i) => `<i class="bd-el${i === (S.bEl || 0) ? ' on" data-f data-id="bel" data-adj="el' : ''}" data-ei="${i}" style="--c:${EL[e]}"></i>`).join('')}<span>${ELS[S.bEl || 0]}</span></div>` : '') + `<div class="bd-ct">${f} ${f === 1 ? CT1[t] : CTN[t]} ${t === 1 ? 'made' : 'found'}</div>`; },
+    bd(S, ui) { const t = S.bTab || 0, L = DSUI.screens.bestiary.list(S, true).map(e => e.found ? e : Object.assign(e, { nft: (e.pic ? 'You can see its shape. ' : '') + 'Its name and page open when you ' + (t === 4 ? 'defeat it' : 'find it') + '.' }));
+      return L.length ? binder(ui, L, S.bSel) : `<div class="bd-none">You have not made a Fusion yet. Two summons at level 10 fuse into one in a run, and each one you make is kept here.</div>`; },
     side(S) { const t = S.bTab || 0, L = DSUI.screens.bestiary.list(S), e = L[Math.min(Math.max(0, L.length - 1), S.bSel || 0)]; if (!e) return '';
       return `<div class="cap" style="color:${e.found && e.r ? RCOL[e.r] : 'var(--fg2)'}">${e.found ? esc(e.sub) : 'Not found yet'}</div>
         <div class="disp ${e.found ? 'gold' : ''}" style="font-size:4.6q;margin-top:.8q;${e.found ? '' : 'color:var(--fg3)'}">${e.found ? esc(e.n) : '? ? ?'}</div>
         <div class="f-info" style="font-size:1.8q;margin-top:1q">${e.found ? esc(e.t) : (e.txt ? '' : 'You can see its shape. ') + 'Its name and page open when you ' + (t === 4 ? 'defeat it' : t === 1 ? 'make it' : 'find it') + '.'}</div>`; } },
   keys: { LB(ui) { DSUI.screens.bestiary.turn(ui, CT.length - 1); }, RB(ui) { DSUI.screens.bestiary.turn(ui, 1); }, Y(ui) { ui.emit('sfx', { name: 'tab' }); ui.show('records'); } },
-  turn(ui, by) { const S = ui.state; S.bTab = ((S.bTab || 0) + by) % CT.length; S.bSel = 0; S.bEl = 0; ui.emit('sfx', { name: 'tab' }); ui.show('bestiary', { instant: true, replace: true, push: false }); } });
+  turn(ui, by) { const S = ui.state; S.bTab = ((S.bTab || 0) + by) % CT.length; S.bSel = 0; S.bEl = 0; ui.emit('sfx', { name: 'tab' }); ui.show('bestiary', { instant: true, replace: true, push: false }); },
+  /* the binder in the look: LEFT and RIGHT on the middle card (the kit refreshes after), a swipe or a tap (bdWire), a tab plate tapped */
+  enter(ui) { if (this.look === 'b') bdWire(ui); },
+  tick(ui, now) { if (this.look === 'b') obLive(ui, now); },
+  bdSel: S => S.bSel | 0,
+  bdTo(ui, i) { bdGo(ui, 'bSel', i, this.list(ui.state, true).length); },
+  adjust(ui, k, by) { const S = ui.state; if (k === 'sel') bdGo(ui, 'bSel', (S.bSel | 0) + by, this.list(S, true).length, true); if (k === 'el') { S.bEl = ((S.bEl || 0) + by + ELS.length) % ELS.length; S.bSel = 0; } },
+  bdEl(ui, i) { const S = ui.state; if ((S.bTab || 0) !== 0 || i === (S.bEl || 0)) return; S.bEl = i; S.bSel = 0; ui.refresh(); ui.emit('sfx', { name: 'tab' }); },
+  acts: { tab(ui, i) { const S = ui.state; if (+i === (S.bTab || 0)) return; S.bTab = +i; S.bSel = 0; S.bEl = 0; ui.emit('sfx', { name: 'tab' }); ui.show('bestiary', { instant: true, replace: true, push: false }); } } });
 
 /* The Deck Box: Tasks (feats), The hand, The roster, The world, Upgrades. The menu shelf is gone: Bestiary, Quests, Wardrobe and Records are free from the start.
    Stakes and Oaths are on The world. A god's row stays hidden until that god is beaten. A board a feat earned still waits on one more shelf, Unlocks, while there is one to buy. */
@@ -991,7 +1037,7 @@ const stillUI = ui => ui.el.classList.contains('reduce') || !!(window.matchMedia
 function obLive(ui, now) { const el = ui.el, still = stillUI(ui), t = now / 1000, beats = ui.beats || t * 2, q = ui.q;
   if (!ui._obPtr) { const P = ui._obPtr = { x: 0, y: 0, at: -1e9 }; el.addEventListener('pointermove', e => { P.x = e.clientX; P.y = e.clientY; P.at = performance.now(); }, { passive: true }); el.addEventListener('pointerleave', () => { P.at = -1e9; }); }
   const P = ui._obPtr, near = !still && now - P.at < 2500, L = [];
-  el.querySelectorAll('.stage .card.ob').forEach((c, i) => { let s = c._ob; if (!s) s = c._ob = { c, tl: c.querySelector('.ob-tl'), sky: c.querySelector('.ob-w canvas'), sun: c.querySelector('.ob-sun'), far: c.querySelector('.ob-far'), near: c.querySelector('.ob-near'), art: c.querySelector('.ob-a img:not(.ob-sd)'), sd: c.querySelector('.ob-a img.ob-sd'), rg: c.querySelector('.ob-rg'), ph: i * 1.9, rx: 0, ry: 0, n: 0, i };
+  el.querySelectorAll('.stage .card.ob:not(.bd-s)').forEach((c, i) => { let s = c._ob; if (!s) s = c._ob = { c, tl: c.querySelector('.ob-tl'), sky: c.querySelector('.ob-w canvas'), sun: c.querySelector('.ob-sun'), far: c.querySelector('.ob-far'), near: c.querySelector('.ob-near'), art: c.querySelector('.ob-a img:not(.ob-sd)'), sd: c.querySelector('.ob-a img.ob-sd'), rg: c.querySelector('.ob-rg'), ph: i * 1.9, rx: 0, ry: 0, n: 0, i };
     if (still && s.n > 3) return; if (s.q !== q) { s.q = q; s.W = c.offsetWidth; if (s.sky) s.sky._q = null; if (s.rg) s.rg._q = null; }
     s.sq = false; if (s.n < 12 && !c.classList.contains('sq')) { const b = c.querySelector('.ob-b'); s.sq = !!b && b.scrollHeight > b.clientHeight + 1; }       /* words that still do not fit get a shorter window */
     s.rect = near ? c.getBoundingClientRect() : null; L.push(s); });
@@ -1194,6 +1240,16 @@ const parksBlock = S => (S.parks && S.parks.length ? `<div class="cap" style="ma
 /* Pause in the look (owner's yes 10 Dec 3:42 PM ET, look spec "Collection and Pause in the look"): the ride dimmed behind, the front menu's slanted panel with the clock, the time
    of day and the land over "Paused", the same rows as the front menu; on the right one plate with the run so far: the hand (bone cards, an open zone dark, a locked one not drawn),
    the Sleeves in use with what each gives, every item carried (the ride has no item row since 10 Dec 4:01 PM ET), then Defeated, Level and Gold picked up */
+/* the run's list on Pause shows whole rows only: when it is longer than the plate it is cut into pages between rows (a heading stays with its first row), and a plate under
+   it says how many more there are; a tap or A turns the page, and the last page leads back to the top. Measured once per screen size */
+function pzFit(ui) { const L = ui.el.querySelector('.stage .pzl'), mo = ui.el.querySelector('.stage .pz-more'); ui._pzQ = ui.q; if (!L || !mo) return;
+  const R = [...L.children].flatMap(n => n.classList.contains('pzi') ? [...n.children] : [n]); R.forEach(n => n.classList.remove('pz-off')); mo.classList.add('pz-off'); L._pg = null;
+  if (L.scrollHeight <= L.clientHeight + 1) return; mo.innerHTML = '<i></i>0 more'; mo.classList.remove('pz-off'); const H = L.clientHeight - 2; let pg = 0, top = R[0].offsetTop;
+  R.forEach((n, i) => { const lead = i > 0 && R[i - 1].classList.contains('pzk') && +R[i - 1].dataset.pg === pg && R[i - 1].offsetTop > top ? R[i - 1] : null;
+    if (n.offsetTop > top && n.offsetTop + n.offsetHeight - top > H) { pg++; top = (lead || n).offsetTop; if (lead) lead.dataset.pg = pg; } n.dataset.pg = pg; });
+  L._pg = { n: pg + 1, at: 0, R }; pzPage(L, mo, 0); }
+function pzPage(L, mo, at) { const P = L._pg; if (!P) return; P.at = at; P.R.forEach(n => n.classList.toggle('pz-off', +n.dataset.pg !== at)); L.scrollTop = 0;
+  const more = P.R.filter(n => n.classList.contains('pzr') && +n.dataset.pg > at).length; mo.innerHTML = at < P.n - 1 ? `<i></i>${more} more` : '<i class="up"></i>Back to the top'; }
 function pauseB(S, ui) { const rows = [['Resume', 'hud'], ['Options', 'options']].concat(own.door(S, 'bestiary') ? [['Collection', 'bestiary']] : [], [['Give up the run', 'results']]);
   const hand = [0, 1, 2, 3].filter(i => i < monsterZones(S)).map(i => { const h = zones(S)[i]; return h ? `<span class="pzc${h.main ? ' main' : ''}">${ui.img(hArt(h))}<b>${h.lv}</b></span>` : '<span class="pze"></span>'; }).join('');
   const sl = spells(S).filter(Boolean).map(t => { const c = spellOf(t.id); return `<div class="pzr">${ui.img(c.id)}<span>${esc(c.n)}</span><em>${spellAmt(t.id, spellTot(t))}</em><b>L${t.lv}</b></div>`; }).join('');
@@ -1204,10 +1260,12 @@ function pauseB(S, ui) { const rows = [['Resume', 'hud'], ['Options', 'options']
     <div class="fr-rows" style="top:28q">${rows.map(([n, go], i) => `<div class="fr-row" data-f ${i === 0 ? 'data-first' : ''} data-id="p${i}" data-act="go:${go}" data-deal style="--d:${i + 1}"><i></i><span>${n}</span></div>`).join('')}</div>
     ${S.sealCode ? `<div class="abs fr-cap pz-seal" data-deal style="--d:5;left:6q;bottom:13q">Seal Code ${esc(S.sealCode)}</div>` : ''}
     <div class="pzs" data-deal style="--d:2"><div class="pzl"><div class="pzk">Your hand</div><div class="pzh">${hand}</div>
-      ${sl ? `<div class="pzk">Sleeves</div>${sl}` : ''}${its ? `<div class="pzk">Items · ${S.items.length}</div><div class="pzi${S.items.length > 3 ? ' two' : ''}">${its}</div>` : ''}${parks ? `<div class="pzk">Parks</div>${parks}` : ''}</div>
+      ${sl ? `<div class="pzk">Sleeves</div>${sl}` : ''}${its ? `<div class="pzk">Items · ${S.items.length}</div><div class="pzi${S.items.length > 3 ? ' two' : ''}">${its}</div>` : ''}${parks ? `<div class="pzk">Parks</div>${parks}` : ''}</div><div class="pz-more pz-off" data-f data-id="pzm" data-act="more"></div>
       <div class="pzn"><div><span>Defeated</span><b>${S.kills | 0}</b></div><div><span>Level</span><b>${S.level | 0}</b></div><div><span>Gold picked up</span><b>${S.runGold | 0}</b></div>${own.has(S, 'stakes') ? `<div><span>Stakes</span><b>×${S.stakes}</b></div>` : ''}</div></div>
     ${dealt(foot(ui, [ui.P('A', 'Choose'), ui.P('B', 'Resume')], false), 6)}`; }
 DSUI.define('pause', { name: 'Pause', group: 'The run', kind: 'pause', world: () => 'court', sky: skyNow, look: 'b', front: 'menu',
+  enter(ui) { if (this.look === 'b') ui._pzQ = null; },
+  tick(ui) { if (this.look === 'b' && ui._pzQ !== ui.q) pzFit(ui); },
   stage(S, ui) { if (this.look === 'b') return pauseB(S, ui); return `<div class="abs" style="left:6q;top:6q" data-in><div class="cap"><span data-t="clock">${S.clock}</span> · ${TIMES[S.act || 0]} · ${esc(D().maps[mapIx(S.map)].name)}</div><div class="disp gold" style="font-size:8q">Paused</div></div>
     <div class="menu" style="left:6q;top:27q;width:50q">${[['Resume', 'hud'], ['Options', 'options']].concat(own.door(S, 'bestiary') ? [['Collection', 'bestiary']] : [], [['Give up the run', 'results']]).map(([n, go], i) => `<div class="mi" data-f ${i === 0 ? 'data-first' : ''} data-id="p${i}" data-act="go:${go}" data-in>${n}</div>`).join('')}</div>
     <div class="rq" style="left:64q;right:6q;top:6q;bottom:12q" data-in></div>
@@ -1218,7 +1276,8 @@ DSUI.define('pause', { name: 'Pause', group: 'The run', kind: 'pause', world: ()
     ${foot(ui, [ui.P('A', 'Choose', ''), ui.P('B', 'Resume')], true)}`; },
   comp(S, ui) { if (this.look === 'b') return S.parks && S.parks.length ? cb('Parks', parksBlock(S)) : '';       /* the run's plate holds the rest; the sample leads were the kit's own */
     return mapBlock(S) + cb('Leads', LEADS.map(([c, a, b, dd]) => `<div class="tl"><span><i style="display:inline-block;width:1.4q;height:1.4q;transform:rotate(45deg);background:${c};margin-right:1.2q"></i>${b}</span><span class="num">${dd}</span></div>`).join('')); },
-  acts: { go(ui, to) { if (to === 'hud') ui.show('hud', { push: false }); else if (to === 'results') { ui.state.won = false; ui.show('results', { push: false }); } else ui.show(to); } }, back(ui) { ui.show('hud', { push: false }); } });
+  acts: { go(ui, to) { if (to === 'hud') ui.show('hud', { push: false }); else if (to === 'results') { ui.state.won = false; ui.show('results', { push: false }); } else ui.show(to); },
+    more(ui) { const L = ui.el.querySelector('.stage .pzl'), mo = ui.el.querySelector('.stage .pz-more'); if (L && L._pg) { pzPage(L, mo, (L._pg.at + 1) % L._pg.n); ui.emit('sfx', { name: 'tab' }); } } }, back(ui) { ui.show('hud', { push: false }); } });
 
 /* ====================================================================== AFTER */
 DSUI.define('throat', { name: 'Stage clear: the tally', group: 'After', kind: 'world', over: true, sky: S => 'map:' + S.map + ':' + Math.min(2, (S.act || 0) + 1), bpm: 96,
