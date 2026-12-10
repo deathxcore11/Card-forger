@@ -517,9 +517,6 @@ function loadRider(id) {       // the duelist the menu shows: their model and th
 }
 function wearRider(id) { if (!id || !riderModel(id)) return; duelist = id; game.duelist = id;       // the duelist on the board now, in the skin and on the board they wear
   const W = worn(save.meta, id), look = W.suit > 0 ? riderModel(id, W.suit) : null; window.__dsBoardId = id + '-' + (W.board + 1); window.__dsLook = look; }
-/* the Wardrobe's try-on: the skin and board in focus (w = {suit, board}), or null for what the save wears. Only the look changes, never the duelist */
-let tryingOn = false;
-function tryRider(id, w) { if (!id || !riderModel(id)) return; const W = w || worn(save.meta, id), look = W.suit > 0 ? riderModel(id, W.suit) : null; if (look) loadMapModels([look]); window.__dsBoardId = id + '-' + (W.board + 1); window.__dsLook = look; }
 let freshSeals = [];
 initThumbs(renderer);
 const menus = initMenus({ kitMain: () => (kit ? kit.showTitle() : false), save, freshSeals: () => freshSeals, persist: () => writeSave(host, save), begin, bindSettings: () => { bindSettings(); },
@@ -730,7 +727,6 @@ const SD = createDirector({ play, now: () => (audio.ctx ? audio.ctx.currentTime 
     return { name: D.name, job: JOBOF[B && B.chain[0] ? B.chain[0].d : 'bite'] || 'melee', els: (B && B.els) || D.elements || [], tier: m ? formOf(id, m.level) + 1 : 1, rank: (B && B.rank) || 0, god: !!(D.god || D.tier === 'god'), secret: !!D.secret }; },
   hp: () => (game && game.p && game.p.maxHp ? game.p.hp / game.p.maxHp : 1), drive: () => (runSignal.mods || 0) / 4, loop: loopStart, preload, has: code => audio.takes.has(code) });
 kit = mountKit({ view: v => { menuView = Object.assign({}, menuView, v); if (v.duelist) { const pr = loadRider(v.duelist); if (pr && !riderReady) riderReady = pr; if (front.shown === null) wearRider(v.duelist); }
-    if ('wear' in v) { if (v.wear) { tryingOn = true; tryRider(menuView.duelist, v.wear); } else if (tryingOn) { tryingOn = false; tryRider(menuView.duelist, null); } }       /* the Wardrobe: the rider tries on the suit or board in focus, and wears its own again after */
     if (menuView.name === 'vista' && menuView.duelist && RUN_OPEN) { const id = mouthId(menuView.duelist, themeFor('desert', 0).time); if (id !== mouthPre) { mouthPre = id; loadMapModels([id]); } } },       /* land select: the duelist's mouth is loaded before the window is gone through (no wait, no cut) */ last: () => save.last || null, offerOpen: () => MODE === 'offer' && !!game.offer, offerAct: (name, i) => menu(name === 'take' ? takeCode(i) : name === 'banish' ? MENU_BANISH + 1 + i : name === 'redraw' ? MENU_REDRAW : name === 'pass' ? MENU_PASS : MENU_LEAVE), save, sel: () => menus.sel, persist: () => writeSave(host, save), begin, applySettings: () => { bindSettings(); },
   audio: () => audio, musicClock, sfx: (name, arg, step) => SD.ui(name, arg, step),
   touch: e => { if (touch) touch.event(e); }, pause: () => { if (MODE === 'play') setMode('pause'); },

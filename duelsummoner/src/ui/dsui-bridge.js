@@ -69,15 +69,12 @@ export function mountKit(env) {
   const clock = () => { const A = env.audio(), mc = env.musicClock(); if (!mc || !A.ctx) return null; return { bpm: mc.bpm, beats: (mc.bar || 0) * 4 + (A.ctx.currentTime - mc.startTime) * mc.bpm / 60 }; };
 
   // the world behind the front screens: each names its view (start, menu, duelist, vista) and the duelist it shows; the game's camera and rider follow (src/main.js menuCamera)
-  const VIEW = { start: 'start', title: 'menu', duelist: 'duelist', map: 'vista', loadout: 'vista', looks: 'duelist' }, SCREEN_FRONT = new Set(['start', 'title', 'duelist', 'map']);
+  const VIEW = { start: 'start', title: 'menu', duelist: 'duelist', map: 'vista', loadout: 'vista' }, SCREEN_FRONT = new Set(['start', 'title', 'duelist', 'map']);
   // focus: where the focused row or tile sits on the stage (0..1 each way), for the rider's head (src/view/frontCam.js). A front screen change names its view as it starts (navstart),
   // so the camera moves while the words are dealt out and in
   let focusAt = null;
   const pushView = to => { if (!ui || !env.view || ui.role !== 'primary') return; const cur = to || ui.cur; if (!cur) return; const S = ui.state, d = DSUI.data.duelists.find(x => x.id === (cur === 'duelist' ? S.dSelId || S.duelist : S.duelist));
-    const T = tryOn(cur, S, d); env.view({ name: VIEW[cur] || 'menu', duelist: d ? d.id : null, hide: (cur === 'duelist' && !!d && !own.duelist(S, d)) || !!(T && T.hide), focus: to ? null : focusAt, wear: T ? T.wear : null }); };
-  // the Wardrobe in the look: the rider in the world tries on the suit or board on the middle card; one not yours hides the rider (the kit draws its outline there)
-  const tryOn = (cur, S, d) => { const L = DSUI.screens.looks; if (cur !== 'looks' || !d || L.look !== 'b') return null; const f = L.focusItem(S), w = worn(meta(), d.id), on = f.board != null ? own.board(S, d, f.board) : own.suit(S, d, f.suit);
-    return { wear: { suit: f.suit != null ? f.suit : w.suit, board: f.board != null ? f.board : w.board }, hide: !on }; };
+    env.view({ name: VIEW[cur] || 'menu', duelist: d ? d.id : null, hide: cur === 'duelist' && !!d && !own.duelist(S, d), focus: to ? null : focusAt }); };
   ui = DSUI.mount(host, { shadow: true, game: true, art, bigArt: true, clock, state: {}, hero: (slot, spec, u) => { pushView();
     /* a screen with its own sky (Run results and the like) has no world behind it, so its one model is drawn as a picture in its slot, as the kit's gallery does */
     if (slot && spec && typeof spec === 'object' && !u.el.classList.contains('over')) slot.innerHTML = u.img(spec.board ? 'board:' + spec.board : spec.model, 'position:absolute;inset:0;width:100%;height:100%;object-fit:contain'); } });
@@ -91,7 +88,7 @@ export function mountKit(env) {
   own.map = (s, i) => { const m = DSUI.data.maps[i]; return !!m && mapOpen(meta(), gameMapId(m.id)); };
   own.diff = (s, i) => diffUnlocked(meta(), gameMapId(s.map), DIFFS[i] || 'easy');
   const known = own.known; own.known = (s, d) => duelistOpen(meta(), d.id) || known(s, d);
-  own.suit = (s, d, i) => suitOwned(meta(), d, i); own.board = (s, d, k) => boardOwned(meta(), d, k);       // the Wardrobe: what the save owns (src/core/wardrobe.js)
+  own.suit = (s, d, i) => suitOwned(meta(), d, i); own.board = (s, d, k) => boardOwned(meta(), d, k); own.suitEarned = (s, d, i) => suitEarned(meta(), d, i); own.suitPrice = (s, d, i) => suitPrice(d, i);       // the Wardrobe: what the save owns (src/core/wardrobe.js)
   // Collection: what the save has found. Summons by their name, items and Spells by their id, Fusions once made. No record is kept of which foes you have met, so the Foes tab lists every one.
   { const was = own.summon; own.summon = (s, sm) => was(s, sm) || ((S.summoned || {})[sm.n] | 0) > 0; }
   own.item = (s, i) => (meta().itemsFound || []).includes(DSUI.data.items[i].id.replace(/^it-/, ''));
