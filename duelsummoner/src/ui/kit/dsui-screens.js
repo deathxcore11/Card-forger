@@ -526,7 +526,7 @@ DSUI.define('duelist', { name: 'Duelist select', group: 'Before the run', kind: 
   acts: {
     pick(ui, id, n) { if (tapOnly(ui, n)) return; const S = ui.state, d = duelist(id); if (!own.duelist(S, d)) { ui.emit('sfx', { name: 'no' }); return; } S.duelist = id; S.load = null; ui.show('map', { mouth: mouthOf(S, id) }); },
     /* a done feat: its use is bought for gold here (the god's in the Deck Box too). The bridge copies it into the save when it hears woke */
-    wake(ui, id, n) { if (tapOnly(ui, n)) return; const S = ui.state, d = duelist(id), c = castOf(S, d); if (!c || c.st !== 'ready') return;
+    wake(ui, id, n) { if (n && n.dataset && n.dataset.id !== 'ol-go' && tapOnly(ui, n)) return;       /* the plate's Wake button acts on the first tap (only an outline's first tap just selects it) */ const S = ui.state, d = duelist(id), c = castOf(S, d); if (!c || c.st !== 'ready') return;
       if ((S.gold || 0) < c.price) { ui.emit('sfx', { name: 'no' }); ui.shake(1); ui.toast({ color: '#ff8a4c', cap: 'Duelist', title: GOLD + ' ' + (c.price - (S.gold || 0)).toLocaleString('en-US') + ' short' }); return; }
       S.unl = Object.assign({}, S.unl, { [(c.god ? 'god-' : 'duel-') + id]: true }); if (S.cast) S.cast = Object.assign({}, S.cast, { [id]: { st: 'own', p: 1 } });
       ui.set({ gold: S.gold - c.price }); ui.emit('act', { screen: 'duelist', name: 'woke', arg: id }); ui.emit('sfx', { name: 'buy', arg: 'duelist' });

@@ -156,8 +156,18 @@ export function mountKit(env) {
      <div class="hb hflow"><div class="hl-a"><span class="hlab">FLOW</span><span class="hnum" data-t="flowX">×1</span></div><span class="hf-p">${[0, 1, 2, 3, 4].map(i => `<i class="fpip" data-on="fp${i}:on"></i>`).join('')}</span><span class="hlab gold" data-t="rideLine"></span></div></div>
    <div class="abs" data-part="hand" style="left:0;bottom:0;width:76q;height:24q"></div>
    <div class="abs hsl" style="right:3q;bottom:2.4q;display:flex;flex-direction:column;align-items:flex-end;gap:1q"><div style="display:flex;gap:.6q" data-part="items"></div><div style="display:flex;gap:.8q" data-part="spells"></div></div>`;
+  /* the page's own lines over the ride meter (#prompt, and #fusion above it: index.html body.kit-hud) stand clear of the Flow plate, its combo line and, on a grind, the balance meter.
+     --lane: how far up from the bottom those reach, measured when the HUD is drawn, on a resize and when the balance meter shows or goes; --ph: the prompt's own height (0 when it is empty).
+     (10 Dec: a fixed 64 px put "Hold the ring" on the combo line on a phone on its side, and on a Fold the lines sat on the life and clock plates) */
+  let laneWas = -1, laneBal = null, phWas = -1;
+  const lane = () => { const f = ui.el.querySelector('.kride .hflow'), c = ui.el.querySelector('.kride .hcombo'), k = ui.el.querySelector('.kride .kbal'); if (!f || !c) return; const b = f.getBoundingClientRect(); if (!b.height) return;
+    const q = ui.q || 4, line = parseFloat(getComputedStyle(c).fontSize) * 1.2, bal = k && k.classList.contains('on') ? k.getBoundingClientRect().height + q * 2.3 : 0;       /* the combo line is kept even while it is empty, so the lines do not hop with every trick */
+    const v = Math.round(innerHeight - b.top + q * 1.4 + line + bal + 6); if (v !== laneWas) { laneWas = v; body.style.setProperty('--lane', v + 'px'); } };
+  const laneWatch = () => { lane(); const k = ui.el.querySelector('.kride .kbal'); if (k && k !== laneBal) { laneBal = k; new MutationObserver(lane).observe(k, { attributes: true, attributeFilter: ['class'] }); } };
+  window.addEventListener('resize', () => requestAnimationFrame(lane));
+  { const ps = document.getElementById('prompt'); if (ps && typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { const h = ps.offsetHeight; if (h !== phWas) { phWas = h; body.style.setProperty('--ph', h + 'px'); } }).observe(ps); }
   // the same id the pause screen and the offers return to: in a run it is the game's HUD, with no keys of its own (the sim reads the controls)
-  DSUI.define('hud', { name: 'In-run HUD', group: 'The run', kind: 'world', over: true, look: 'b', parts, edge: (St, u) => runEdge(St, u) + (DSUI.touchHTML ? DSUI.touchHTML(St, u) : ''), stage: () => '', keys: {}, back: noop, enter(u) { if (DSUI.touchBind) DSUI.touchBind(u); } });       // with the kit's touch layer (shown only while the thumbs are the input in hand)
+  DSUI.define('hud', { name: 'In-run HUD', group: 'The run', kind: 'world', over: true, look: 'b', parts, edge: (St, u) => runEdge(St, u) + (DSUI.touchHTML ? DSUI.touchHTML(St, u) : ''), stage: () => '', keys: {}, back: noop, enter(u) { if (DSUI.touchBind) DSUI.touchBind(u); requestAnimationFrame(laneWatch); } });       // with the kit's touch layer (shown only while the thumbs are the input in hand)
   window.addEventListener('touchstart', () => { if (ui.pad !== 'touch') ui.setPad('touch'); }, { passive: true, capture: true });       // a touch anywhere brings the touch marks and the touch layer back, also after a controller was in hand
   let prevHand = null, prevSpells = null, lastHand = '', lastSpells = '', lastG = null, resync = 0;
   const hudState = g => {
@@ -179,7 +189,9 @@ export function mountKit(env) {
       .fpip{display:block;width:${q(2.2)};height:${q(1.2)};transform:skewX(-20deg);background:rgba(9,6,15,.85);box-shadow:inset 0 0 0 ${q(.15)} var(--line);transition:background .2s}.fpip.on{background:var(--cyan);box-shadow:0 0 ${q(1)} var(--cyan)}
       .pz{display:none}.dsui.pad-touch .pz{display:inline-block;margin-left:${q(1.6)};font-size:${q(3)};padding:${q(.5)} ${q(1.4)};vertical-align:${q(.4)};box-shadow:inset 0 0 0 ${q(.25)} var(--gold-d);border-radius:${q(1)};color:var(--gold)}.dsui.pad-touch [data-pause]{pointer-events:auto}
       .banner.game .bt{font-size:${q(3)};max-width:${q(120)};margin:0 auto;line-height:1.15}.banner.game .orn{width:${q(30)}}`;
-    (ui.el.getRootNode() || document.head).appendChild(css); }
+    { const root = ui.el.getRootNode(); let done = false;       /* after the kit's own sheet: the kit's CSS is an adopted sheet, which comes after every <style> in the cascade, so a rule here with the same weight lost (the grind balance meter sat 75q down, off the screen, since 7580ee3) */
+      try { if (root && root.adoptedStyleSheets && root.adoptedStyleSheets.length) { const sh = new CSSStyleSheet(); sh.replaceSync(css.textContent); root.adoptedStyleSheets = [...root.adoptedStyleSheets, sh]; done = true; } } catch (e) {}
+      if (!done) (root || document.head).appendChild(css); } }
   let kb = null, kbKind = '', held = null;
   const kitBanner = (t, upd) => {       // the game's banners on the kit's own banner: one at a time, the game's queue keeps the timing
     if (t == null) { held = null; if (kb) kb.classList.remove('on'); kb = null; kbKind = ''; return; }
