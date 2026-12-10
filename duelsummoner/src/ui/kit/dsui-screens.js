@@ -15,6 +15,7 @@ const RCOL = { c: '#b9b2c8', u: '#56d6c9', r: '#ffd76b', e: '#ff5fae', l: '#fff3
 /* the two ladders (ITEM-07): an item is what it is, a summon's rarity is how that copy rolled */
 const LAD_ITEM = ['c', 'r', 'e', 'l'], LAD_ROLL = ['c', 'u', 'r', 'e', 'm'];
 const tcl = r => 't-' + String(r || 'c').toLowerCase();
+DSUI.RN = RN; DSUI.RCOL = RCOL;
 const restart = (n, cls) => { if (!n) return; n.classList.remove(cls); void n.offsetWidth; n.classList.add(cls); };
 const hype = (ui, col) => { ui.el.style.setProperty('--hy', col); ui.el.classList.add('hype'); };
 const DIFF = [['Easy', 'Morning', 'Bosses come to you. No duelist waits.'], ['Medium', 'Morning, evening', 'A duelist waits at their ring.'], ['Hard', 'Morning, evening, night', 'The secret duelist, the sky arena, then the Last Hand.']];
@@ -849,7 +850,7 @@ function hudEdge(S, ui, mini, noKit) {
    <div class="abs sh num" style="right:3q;top:3q;text-align:right"><div style="font-size:2.7q" class="gold"><span data-t="runGold">${S.runGold}</span> ${GOLD}</div><div style="font-size:2q"><span data-t="kills">${S.kills}</span> defeated</div>${own.has(S, 'stakes') ? `<div style="font-size:1.8q" class="ro">Stakes ×<span data-t="stakes">${S.stakes}</span></div>` : ''}
      <div class="prompt" data-k="MENU" style="margin-top:1.2q;justify-content:flex-end">${ui.g('MENU')}<span data-pt="Pause" data-tt="Pause">Pause</span></div></div>
    ${mini ? '' : '<div class="abs" data-part="hand" style="left:0;bottom:0;width:76q;height:24q"></div>'}
-   ${noKit ? '' : `<div class="abs" style="right:3q;bottom:2.4q;display:flex;flex-direction:column;align-items:flex-end;gap:1q"><div style="display:flex;gap:.6q" data-part="items"></div><div style="display:flex;gap:.8q" data-part="spells"></div></div>`}`; }
+   ${noKit ? '' : `<div class="abs hsl" style="right:3q;bottom:2.4q;display:flex;flex-direction:column;align-items:flex-end;gap:1q"><div style="display:flex;gap:.8q" data-part="spells"></div></div>`}`; }       /* no item row on the ride (owner's tap 10 Dec 4:01 PM ET): an item shows once as a toast when it is picked up, and the list lives in Pause */
 function hudStage(S, ui, bare) { const d = duelist(S.duelist);
   return `${[['#ff8a4c', 22, 14], ['#5ef2ff', 40, 18], ['#e9c46a', 62, 12], ['#ff5fae', 78, 22]].map(([c, x, hh]) => `<div class="lamp" style="--lc:${c};left:${x}%;top:${40 - hh}q;height:${hh}q"></div>`).join('')}
     <div class="trail" style="top:66q;width:11q;height:34q"></div>
@@ -1305,7 +1306,8 @@ const life = DSUI.life = {
     return i; } };
 /* what the game calls after a pick, so the HUD answers it */
 DSUI.took = (ui, o) => { const S = ui.state, mods = (o.mods || []).map(([k, v]) => (v > 0 ? '+' : '−') + Math.abs(v) + '% ' + k).join(' · ');
-  if (o.what === 'item') { if (S.items.length >= 6) S.items.shift(); S.items.push(o.id); ui.refresh('items'); ui.toast({ r: o.r, art: o.id, cap: RN[o.r] + ' item · yours', title: o.n, text: o.t, burst: 14, color: RCOL[o.r] }); }
+  if (o.what === 'item') { if (S.gameItems) return;       /* in a run the game's own item list makes the one toast for every item, wherever it came from (dsui-bridge.js) */
+    if (S.items.length >= 6) S.items.shift(); S.items.push(o.id); ui.refresh('items'); ui.toast({ r: o.r, art: o.id, cap: RN[o.r] + ' item · yours', title: o.n, text: o.t, burst: 14, color: RCOL[o.r] }); }
   else if (o.what === 'level' && zones(S)[o.ix]) { const h = zones(S)[o.ix], evo = !h.fus && (h.lv === 4 || h.lv === 7); life.level(ui, o.ix, o); if (!evo) ui.toast({ r: o.r, art: hArt(h), cap: RN[o.r] + ' roll · zone ' + ZN[o.ix], title: o.n + ' · L' + h.lv, text: mods, burst: 12, color: RCOL[o.r] }); }
   else if (o.what === 'new') { const i = life.summon(ui, { n: o.n, lv: 1, r: o.r }); if (i >= 0) ui.toast({ r: o.r, art: o.id, cap: RN[o.r] + ' roll · zone ' + ZN[i], title: o.n, text: mods || o.t, color: RCOL[o.r] }); }
   else if (o.what === 'spell') life.spell(ui, o.id, o);

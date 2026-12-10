@@ -280,7 +280,7 @@ function mount(el, opts) {
   /* ----- moving between screens: the mouth closes and opens */
   let showN = 0;       /* the count of screen changes asked for: a change still closing its lids is dropped when a newer one was asked for meanwhile */
   ui.show = (id, o) => { o = o || {}; if (!SCREENS[id]) return ui; const from = ui.cur, my = ++showN;
-    const go = () => { if (o.push !== false && from && !o.replace) ui.stack.push(from); timers.forEach(clearTimeout); timers = []; beatQ = []; el.classList.remove('hype'); D.mid.innerHTML = ''; clearTimeout(bannerT); D.banner.classList.remove('on'); if ((SCREENS[id].kind || 'menu') !== 'world') D.toasts.innerHTML = ''; ui.cur = id; render(); ui.emit('nav', { from, to: id }); if (o.then) o.then(ui); };
+    const go = () => { if (o.push !== false && from && !o.replace) ui.stack.push(from); timers.forEach(clearTimeout); timers = []; beatQ = []; el.classList.remove('hype'); D.mid.innerHTML = ''; clearTimeout(bannerT); D.banner.classList.remove('on'); if ((SCREENS[id].kind || 'menu') !== 'world') D.toasts.innerHTML = ''; else partsL.length = 0; ui.cur = id;       /* (back on the ride: a pick's sparks stop, they never carry over the rider: Hero lane) */ render(); ui.emit('nav', { from, to: id }); if (o.then) o.then(ui); };
     /* a pause-kind screen lies over the world: it comes and goes with the veil, not through the mouth */
     const kf = from && SCREENS[from] ? SCREENS[from].kind || 'menu' : '', kt = SCREENS[id].kind || 'menu', soft = (kt === 'pause' && kf !== 'menu') || (kf === 'pause' && kt === 'world');
     if (!from || o.instant || soft || el.classList.contains('reduce')) { go(); return ui; }

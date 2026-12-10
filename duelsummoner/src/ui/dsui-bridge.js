@@ -1,6 +1,6 @@
 // The UI kit (src/ui/kit, global DSUI) mounted over the game: the main menu, duelist and map select, the Deck Box, Options, the pause screen and the results.
 // The kit keeps its own state; this file fills it from the save and the run, and turns its 'act' events into the game's own actions.
-import { UPGRADE_KEYS, recordsFromSave, loreFromSave, kitStateFromSave, applyKitToSave, priceTable, optFromSettings, applyOpt, handFromField, spellsFromField, dressSpellForKit, hudValues, handOps, spellOps, handKey, spellKey, offerScreenFor, offerCardsFromGame, chestKindOf, chestLineOf, castFromSave } from './dsui-map.js';
+import { UPGRADE_KEYS, recordsFromSave, loreFromSave, kitStateFromSave, applyKitToSave, priceTable, optFromSettings, applyOpt, handFromField, spellsFromField, dressSpellForKit, hudValues, handOps, spellOps, handKey, spellKey, offerScreenFor, offerCardsFromGame, chestKindOf, chestLineOf, castFromSave, itemCode } from './dsui-map.js';
 import { ITEMS, BLESSINGS, liveItem } from '../data/items.js';
 import { cardDef } from '../sim/field.js';
 import { artOf, FINAL_CARDS } from '../view/offer.js';
@@ -80,7 +80,7 @@ export function mountKit(env) {
     if (slot && spec && typeof spec === 'object' && !u.el.classList.contains('over')) slot.innerHTML = u.img(spec.board ? 'board:' + spec.board : spec.model, 'position:absolute;inset:0;width:100%;height:100%;object-fit:contain'); } });
   if (inApp()) ui.setPad('touch');       // in the app the touch layer is up from the first frame (the app names a pad kind at boot even with no controller); a real pad press puts it away, the next touch brings it back
   DSUI.setSave(ui, 'new');
-  const S = ui.state;
+  const S = ui.state; S.gameItems = true;       // the game's item list makes the item toasts (kit DSUI.took leaves items to it)
 
   // ---- what the player may pick comes from the save
   const own = DSUI.own, DIFFS = DIFF_ORDER;
@@ -155,11 +155,11 @@ export function mountKit(env) {
        <div class="hcombo"><span data-t="rideTricks"></span> <b data-t="rideScore"></b> <em data-t="rideBank"></em></div></div>
      <div class="hb hflow"><div class="hl-a"><span class="hlab">FLOW</span><span class="hnum" data-t="flowX">×1</span></div><span class="hf-p">${[0, 1, 2, 3, 4].map(i => `<i class="fpip" data-on="fp${i}:on"></i>`).join('')}</span><span class="hlab gold" data-t="rideLine"></span></div></div>
    <div class="abs" data-part="hand" style="left:0;bottom:0;width:76q;height:24q"></div>
-   <div class="abs hsl" style="right:3q;bottom:2.4q;display:flex;flex-direction:column;align-items:flex-end;gap:1q"><div style="display:flex;gap:.6q" data-part="items"></div><div style="display:flex;gap:.8q" data-part="spells"></div></div>`;
+   <div class="abs hsl" style="right:3q;bottom:2.4q;display:flex;flex-direction:column;align-items:flex-end;gap:1q"><div style="display:flex;gap:.8q" data-part="spells"></div></div>`;       /* no item row (owner's tap 10 Dec 4:01 PM ET): each item shows once as a toast when picked up (run.show), the list lives in Pause */
   // the same id the pause screen and the offers return to: in a run it is the game's HUD, with no keys of its own (the sim reads the controls)
   DSUI.define('hud', { name: 'In-run HUD', group: 'The run', kind: 'world', over: true, look: 'b', parts, edge: (St, u) => runEdge(St, u) + (DSUI.touchHTML ? DSUI.touchHTML(St, u) : ''), stage: () => '', keys: {}, back: noop, enter(u) { if (DSUI.touchBind) DSUI.touchBind(u); } });       // with the kit's touch layer (shown only while the thumbs are the input in hand)
   window.addEventListener('touchstart', () => { if (ui.pad !== 'touch') ui.setPad('touch'); }, { passive: true, capture: true });       // a touch anywhere brings the touch marks and the touch layer back, also after a controller was in hand
-  let prevHand = null, prevSpells = null, lastHand = '', lastSpells = '', lastG = null, resync = 0;
+  let prevHand = null, prevSpells = null, lastHand = '', lastSpells = '', lastG = null, resync = 0, itemsG = null, itemsSeen = new Set();
   const hudState = g => {
     const hand = handFromField(g.field.monsters, dressMon), spells = spellsFromField(g.field.spells, dressSpell);
     return { hand, spells, hk: handKey(hand), sk: spellKey(spells) };
@@ -185,6 +185,7 @@ export function mountKit(env) {
   let kb = null, kbKind = '', held = null;
   const kitBanner = (t, upd) => {       // the game's banners on the kit's own banner: one at a time, the game's queue keeps the timing
     if (t == null) { held = null; if (kb) kb.classList.remove('on'); kb = null; kbKind = ''; return; }
+    if (lastG && (lastG.items || []).some(id => ITEMS[id] && String(t).startsWith(ITEMS[id].name + ': '))) return;       /* an item's own banner (sim addItem): the item's toast says it once */
     if (!hudOn || ui.cur !== 'hud') return;
     if (ui._mom && ui._mom.kind === 'boss' && ui._mom.name && String(t).includes(ui._mom.name)) { ui._mom.line(t); return; }       /* a boss arriving: its banner is the line under its name */
     if (ui._mom) { held = [t, upd]; if (kb) kb.classList.remove('on'); kb = null; kbKind = ''; return; }       /* a big moment has the screen: the banner waits and shows when it ends, if the game still holds it */
@@ -224,6 +225,8 @@ export function mountKit(env) {
         for (const o of ops) if (o.op === 'spell') { DSUI.life.spell(ui, o.id, o.fresh ? { step: o.tot, quiet: false } : { step: o.step }); anim = true; }
         prevSpells = h.spells; lastSpells = h.sk; S.spells = h.spells.map(m => (m ? Object.assign({}, m) : null)); if (!anim) ui.refresh('spells');
       }
+      { const fresh = itemsG !== g; if (fresh) { itemsG = g; itemsSeen = new Set(g.items || []); }       /* an item picked up: one toast in the toast lane, whatever gave it (a chest, a stone, the Broker, a park); its banner is not shown (kitBanner) */
+        for (const id of g.items || []) if (!itemsSeen.has(id)) { itemsSeen.add(id); const D = ITEMS[id]; if (!D) continue; const r = itemCode(D.rarity); ui.toast({ r, art: itemArt(id) || '', cap: DSUI.RN[r] + ' item · yours', title: D.name, text: D.text, burst: 14, color: DSUI.RCOL[r] }); } }
       const it = []; for (const id of g.items || []) { const a = itemArt(id); if (a && !it.includes(a)) it.push(a); }
       if (it.slice(0, 6).join() !== (S.items || []).join()) { S.items = it.slice(0, 6); ui.refresh('items'); }
     },

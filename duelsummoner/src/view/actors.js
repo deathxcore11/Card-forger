@@ -418,8 +418,8 @@ export class Actors {
     const ud = mesh.userData, fx = this.fx, y = mesh.position.y; ud.base = mesh.scale.x; ud.lv = m.level; ud.pulse = -9;
     if (this.fusionAt !== undefined && this.vt - this.fusionAt < 0.6) { ud.born = this.fusionAt + 1.0; ud.shock = 1; return; }
     ud.born = this.vt;
-    if (formSwap) { fx.moment('formswap', 'A', { flash: 0.55, shake: 0.3 }); fx.ring(x, y, z, 4, 0xffffff, 0.55); fx.ring(x, y, z, 2.4, 0xffd56a, 0.4); fx.burst(x, y + 1, z, 36, 0xffe9a0, 6, 5, 0.3, 0.7, 6); }
-    else { fx.ring(x, y, z, 2.4, 0xffd56a, 0.5); fx.burst(x, y + 0.5, z, 18, 0xffd56a, 2.5, 5, 0.22, 0.8, 4); }
+    if (formSwap) { fx.moment('formswap', 'A', { flash: 0.55, shake: 0.3 }); fx.ring(x, y, z, 4, 0xffffff, 0.55); fx.ring(x, y, z, 2.4, 0xffd56a, 0.4); fx.burst(x, y + 0.3, z, 36, 0xffe9a0, 6, 1.6, 0.24, 0.7, 8); }
+    else { fx.ring(x, y, z, 2.4, 0xffd56a, 0.5); fx.burst(x, y + 0.3, z, 18, 0xffd56a, 2.5, 1.4, 0.22, 0.7, 8); }
   }
   _shock(ud, x, y, z) {
     const fx = this.fx; ud.shock = 0; fx.moment('arrival', 'A', { flash: 0.65, shake: 0.7 }); fx.ring(x, y, z, 9, 0xffffff, 0.7); fx.ring(x, y, z, 5, 0xffb060, 0.5); fx.burst(x, y + 1, z, 60, 0xfff0c0, 9, 6, 0.32, 0.9, 7); fx.beam(x, y, z, 0xfff0c0, 0.9);
@@ -625,7 +625,7 @@ export class Actors {
       if (ud.shock && this.vt >= ud.born) this._shock(ud, x, y, z);
       let sxz = 1, sy = ud.breathe || 1; const as = t - (m._atkAt || -9);
       if (as >= 0 && as < 0.1) { const k = 1 - as / 0.1; sxz = 1 + 0.14 * k; sy = 1 - 0.16 * k; } else if (as >= 0.1 && as < 0.22) { const k = 1 - (as - 0.1) / 0.12; sxz = 1 - 0.08 * k; sy = 1 + 0.12 * k; }
-      if (m.level > ud.lv) { ud.lv = m.level; ud.pulse = this.vt; fx.ring(x, y, z, 2.6, 0xc9a3ff, 0.45); fx.burst(x, y + 0.8, z, 14, 0xd9b8ff, 2, 4, 0.2, 0.7, 3); }
+      if (m.level > ud.lv) { ud.lv = m.level; ud.pulse = this.vt; fx.ring(x, y, z, 2.6, 0xc9a3ff, 0.45); fx.burst(x, y + 0.3, z, 14, 0xd9b8ff, 2, 1.3, 0.2, 0.6, 8); }
       const pu = this.vt - ud.pulse; if (pu >= 0 && pu < 0.35) { const k = Math.sin(pu / 0.35 * Math.PI) * 0.18; sxz += k; sy += k; }
       if (fx.rm_) { sxz = 1; sy = 1; }
       const half = (g.oaths.small ? 0.5 : 1) * (m.colossus ? 1.5 : 1) * (m.ghost ? 0.85 : 1);       // Colossus Collar's Giant; a molted copy a little smaller
@@ -717,7 +717,7 @@ export class Actors {
     for (const c of g.chests) { if (c.open) continue; chLive.add(c); let m = this.chests.get(c); if (!m) { m = this._chestMesh(); if (c.kind === 'reactor') { m.traverse(o => { if (o.material && o.material.color) { o.material = o.material.clone(); o.material.color.setHex(0xb26bff); if (o.material.emissive) o.material.emissive.setHex(0x3a1560); } }); m.scale.multiplyScalar(1.25); m.userData.reactor = true; } this.chests.set(c, m); } if (m.userData.reactor) m.rotation.y = t * 1.2;       // a Fusion Reactor: the chest body in the Fusion violet, larger, turning
       m.position.set(c.x, c.y + Math.abs(Math.sin(t * 2 + c.x)) * 0.12, c.z); m.userData.seals.forEach((s, i) => { s.rotation.y = t * 2 + i; }); if (Math.random() < dt * 3) fx.spark(c.x + (Math.random() - 0.5) * 1.6, c.y + 1.2 + Math.random(), c.z + (Math.random() - 0.5), 0, 0.6, 0, c.kind === 'reactor' ? 0xb26bff : 0xffe08a, 0.22, 0.5); }
     for (const [c, m] of this.chests) if (!chLive.has(c)) {
-      if (c.open) { const q = m.position; fx.beam(q.x, q.y, q.z, 0xffe9a0, 0.9); fx.ring(q.x, q.y, q.z, 3.5, 0xffd56a, 0.5); fx.burst(q.x, q.y + 1, q.z, 26, 0xffd56a, 3, 5, 0.25, 0.9, 6); fx.cards(q.x, q.y + 0.5, q.z, 3); }
+      if (c.open) { const q = m.position; fx.beam(q.x, q.y, q.z, 0xffe9a0, 0.9); fx.ring(q.x, q.y, q.z, 3.5, 0xffd56a, 0.5); fx.burst(q.x, q.y + 0.3, q.z, 26, 0xffd56a, 3, 1.5, 0.22, 0.9, 6); fx.cards(q.x, q.y + 0.5, q.z, 3); }
       this.scene.remove(m); this.chests.delete(c);
     }
 
