@@ -69,9 +69,12 @@ export function mountKit(env) {
   const clock = () => { const A = env.audio(), mc = env.musicClock(); if (!mc || !A.ctx) return null; return { bpm: mc.bpm, beats: (mc.bar || 0) * 4 + (A.ctx.currentTime - mc.startTime) * mc.bpm / 60 }; };
 
   // the world behind the front screens: each names its view (start, menu, duelist, vista) and the duelist it shows; the game's camera and rider follow (src/main.js menuCamera)
-  const VIEW = { start: 'start', title: 'menu', duelist: 'duelist', map: 'vista', loadout: 'vista' };
-  const pushView = () => { if (!ui || !env.view || !ui.cur || ui.role !== 'primary') return; const S = ui.state, d = DSUI.data.duelists.find(x => x.id === (ui.cur === 'duelist' ? S.dSelId || S.duelist : S.duelist));
-    env.view({ name: VIEW[ui.cur] || 'menu', duelist: d ? d.id : null, hide: ui.cur === 'duelist' && !!d && !own.duelist(S, d) }); };
+  const VIEW = { start: 'start', title: 'menu', duelist: 'duelist', map: 'vista', loadout: 'vista' }, SCREEN_FRONT = new Set(['start', 'title', 'duelist', 'map']);
+  // focus: where the focused row or tile sits on the stage (0..1 each way), for the rider's head (src/view/frontCam.js). A front screen change names its view as it starts (navstart),
+  // so the camera moves while the words are dealt out and in
+  let focusAt = null;
+  const pushView = to => { if (!ui || !env.view || ui.role !== 'primary') return; const cur = to || ui.cur; if (!cur) return; const S = ui.state, d = DSUI.data.duelists.find(x => x.id === (cur === 'duelist' ? S.dSelId || S.duelist : S.duelist));
+    env.view({ name: VIEW[cur] || 'menu', duelist: d ? d.id : null, hide: cur === 'duelist' && !!d && !own.duelist(S, d), focus: to ? null : focusAt }); };
   ui = DSUI.mount(host, { shadow: true, game: true, art, clock, state: {}, hero: (slot, spec, u) => { pushView();
     /* a screen with its own sky (Run results and the like) has no world behind it, so its one model is drawn as a picture in its slot, as the kit's gallery does */
     if (slot && spec && typeof spec === 'object' && !u.el.classList.contains('over')) slot.innerHTML = u.img(spec.board ? 'board:' + spec.board : spec.model, 'position:absolute;inset:0;width:100%;height:100%;object-fit:contain'); } });
@@ -275,7 +278,11 @@ export function mountKit(env) {
   const startRun = () => {       // the kit's Ride: begin the run the player picked
     const duelist = duelistOpen(meta(), S.duelist) ? S.duelist : COURT_STARTERS[0], map = gameMapId(S.map), difficulty = DIFFS[S.diff] || 'easy';
     const oaths = (S.oaths || []).map(i => (typeof i === 'number' ? OATHS[i] : OATHS.find(o => o.id === i))).filter(o => o && oathOpen(meta(), o.id)).map(o => o.id);
-    setOn(false); env.begin('run', { duelist, difficulty, oaths, map });
+    const go = entry => { setOn(false); env.begin('run', { duelist, difficulty, oaths, map, entry: !!entry }); };
+    // from land select the run is entered through the chosen land's window (kit DSUI.frontEnter); from anywhere else (Play again, the Loadout) it begins as before
+    const mi = DSUI.data.maps.findIndex(m => m.id === S.map), md = DSUI.data.maps[mi];
+    if (ui.cur === 'map' && md && DSUI.frontEnter && DSUI.frontEnter(ui, { i: mi, name: md.name, cap: 'Morning · ' + (['Easy', 'Medium', 'Hard'][S.diff || 0]) }, () => go(true))) return;
+    go(false);
   };
   DSUI.startRun = () => startRun();
 
@@ -322,11 +329,15 @@ export function mountKit(env) {
     if (e.screen === 'results' && e.name === 'go' && e.arg === 'title') env.toMenu();
   });
   ui.on('nav', e => { if (e.from === 'deckbox' || e.from === 'options') sync(); });
+  ui.on('navstart', e => pushView(e.to));
+  ui.on('focus', n => { if (!SCREEN_FRONT.has(ui.cur)) return; const st = ui.dom.stage.getBoundingClientRect(), r = n.getBoundingClientRect(); if (!st.width) return; focusAt = [(r.left + r.width / 2 - st.left) / st.width, (r.top + r.height / 2 - st.top) / st.height]; if (env.view) env.view({ focus: focusAt }); });
   ui.on('nav', e => { pushView(); if (e.from === 'duelist' && e.to === 'map' && duelistOpen(meta(), S.duelist)) { save.last = Object.assign({}, save.last, { duelist: S.duelist }); env.persist(); } });       // the last duelist picked is the one the start screen shows next time
   // B on the pause screen resumes (the kit's own back); the title's back asks to leave, which a web page cannot do
   const api = {
     ui, get on() { return on; },
     showTitle,
+    hudIn() { if (DSUI.hudIn) DSUI.hudIn(ui); },
+    frontOpen() { if (ui._fe && DSUI.frontOpen) DSUI.frontOpen(ui); },       // the run is there behind the land's window (map built, opening placed): the window opens onto it       // the run is first seen (after its opening): the HUD plates slide in from their edges
     mode(m, g) {
       if (m !== 'play' && m !== 'offer') setHud(false);
       if (m === 'start') { if (!on) showTitle(); else if (!ui.cur) ui.show('start', { instant: true }); }

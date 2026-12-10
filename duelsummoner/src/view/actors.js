@@ -522,6 +522,9 @@ export class Actors {
     { const yr = rd.heading + rd.spin + (cast ? 0 : P.bodyYaw), Tt = this._tilt, fx = Math.sin(yr), fz = Math.cos(yr), nf = Tt ? Tt.nx * fx + Tt.nz * fz : 0, nr = Tt ? Tt.nx * fz - Tt.nz * fx : 0, tx = Tt ? Math.atan2(nf, Tt.ny) : 0, tz = Tt ? Math.asin(Math.max(-1, Math.min(1, -nr))) : 0;       // the ground's tilt for the rider's own yaw, with the pose's lean on top
       Rr.rotation.set(tx + (cast ? 0 : P.bodyPitch + comp * 0.5), yr, tz + (cast ? 0 : P.bodyRoll + (this._lean || 0) + sway)); }       // a cast pose holds the whole body (its own crouch, lean and trick poses); the card's flips stay the game's (P.roll, P.pitch, P.yaw, P.lift). With no cast pose: the knees give on a landing, the idle sway, the crouch while the ollie charges and the lean into a carve
     if (!cast) for (const n in P.parts) { const pg = B.p[n]; if (pg) for (const ax in P.parts[n]) pg.rotation[ax] = P.parts[n][ax]; }
+    { const h = B.p.head, mh = this.menuHead, k = this._mhd;       // the menus: the head turns toward the focused row or tile (main.js frontRiderOn), on top of the pose's own turn; a head the pose left alone this frame first loses last frame's turn
+      if (h && k && h.rotation.y === k[2] && h.rotation.x === k[3]) { h.rotation.y -= k[0]; h.rotation.x -= k[1]; }
+      if (h && mh) { h.rotation.y += mh[0]; h.rotation.x += mh[1]; this._mhd = [mh[0], mh[1], h.rotation.y, h.rotation.x]; } else this._mhd = null; }
   }
   // a one-shot on the rider (the hit when hurt): it plays once from its own beat, over the cruise
   riderShot(clip) { const g = this._g, rd = g && g.p && g.p.ride; if (!rd || !this._bRideOn) return false; return riderShot(rd, this._mem || (this._mem = {}), g.duelist, clip, { beat: window.__dsBeat || 0 }); }

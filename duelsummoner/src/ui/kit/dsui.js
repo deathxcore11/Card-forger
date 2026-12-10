@@ -135,9 +135,9 @@ function mount(el, opts) {
   const ui = { el, host, opts, state: Object.assign({}, DSUI.demoState ? DSUI.demoState() : {}, opts.state || {}), cur: null, stack: [], L: {}, companions: [], role: opts.role || 'primary', pad: 'xbox', bpm: 84 };
   el.classList.add('dsui', 'role-' + ui.role); el.tabIndex = 0;
   DSUI.mounts.add(el);
-  el.innerHTML = '<canvas class="fx"></canvas><img class="world" alt="" hidden><div class="veil"></div><div class="edge"><div class="in"></div></div><div class="stage"></div><canvas class="pfx"></canvas><div class="pops"><div class="toasts"></div><div class="banner"></div><div class="mid"></div></div><div class="flashv"></div><div class="comp"><div class="chead"></div><div class="cols"></div><div class="cfoot"></div></div><div class="scan"></div><div class="lids"><i></i><img class="maw" alt=""><i></i></div>';
+  el.innerHTML = '<canvas class="fx"></canvas><img class="world" alt="" hidden><div class="veil"></div><div class="fpan"></div><div class="edge"><div class="in"></div></div><div class="stage"></div><canvas class="pfx"></canvas><div class="pops"><div class="toasts"></div><div class="banner"></div><div class="mid"></div></div><div class="flashv"></div><div class="fe"></div><div class="comp"><div class="chead"></div><div class="cols"></div><div class="cfoot"></div></div><div class="scan"></div><div class="lids"><i></i><img class="maw" alt=""><i></i></div>';
   const $ = s => el.querySelector(s);
-  const D = { fx: $('canvas.fx'), world: $('img.world'), edge: $('.edge'), edgeIn: $('.edge>.in'), stage: $('.stage'), comp: $('.comp'), cols: $('.comp>.cols'), chead: $('.chead'), cfoot: $('.cfoot'), lids: $('.lids'), maw: $('.lids .maw'), pfx: $('canvas.pfx'), pops: $('.pops'), toasts: $('.toasts'), banner: $('.banner'), mid: $('.mid'), flashv: $('.flashv') };
+  const D = { fx: $('canvas.fx'), world: $('img.world'), edge: $('.edge'), edgeIn: $('.edge>.in'), stage: $('.stage'), comp: $('.comp'), cols: $('.comp>.cols'), chead: $('.chead'), cfoot: $('.cfoot'), lids: $('.lids'), maw: $('.lids .maw'), pfx: $('canvas.pfx'), fe: $('.fe'), pops: $('.pops'), toasts: $('.toasts'), banner: $('.banner'), mid: $('.mid'), flashv: $('.flashv') };
   ui.dom = D;
   const fx = { ctx: D.fx.getContext('2d'), w: 0, h: 0, img: null, last: 0 };
   let binds = {}, tally = [], tallyAt = 0, focusEl = null, t0 = performance.now(), lastBeat = -1, bOff = 0, raf = 0, dead = false, demoOn = false, lastT = 0, timers = [], beatQ = [], acc = 0, bannerT = 0, pdirty = false;
@@ -182,6 +182,7 @@ function mount(el, opts) {
     const def = SCREENS[ui.cur]; if (!def) return; const S = ui.state;
     ['k-menu', 'k-world', 'k-pause'].forEach(c => el.classList.remove(c)); el.classList.add('k-' + (def.kind || 'menu'));
     el.classList.toggle('look-b', def.look === 'b');       /* the block-cut look (Gothic night) on the screens that wear it: dsui-css.js look-b */
+    el.dataset.front = def.front || ''; D.stage.classList.remove('fout');       /* the front of the game (title, menu, duelist, land): the slanted panel's place (dsui-screens.js FRONT) */
     /* in the game, a screen that lies over the run is clear glass: the world behind it is the game's own */
     el.classList.toggle('over', !!(opts.game && (def.world || def.over)));
     ui.bpm = def.bpm || 84; el.style.setProperty('--beat', (60 / ui.bpm).toFixed(3) + 's');
@@ -197,8 +198,8 @@ function mount(el, opts) {
     D.comp.classList.remove('open');
     if (def.enter && ui.role === 'primary') def.enter(ui);
   }
-  function parts(only) { const def = SCREENS[ui.cur]; if (!def || !def.parts) return;
-    el.querySelectorAll('[data-part]').forEach(n => { if (only && n.dataset.part !== only) return; const f = def.parts[n.dataset.part]; if (f) n.innerHTML = Q(f(ui.state, ui)); }); }
+  function parts(only, again) { const def = SCREENS[ui.cur]; if (!def || !def.parts) return;
+    el.querySelectorAll('[data-part]').forEach(n => { if (only && n.dataset.part !== only) return; const f = def.parts[n.dataset.part]; if (f) { n.innerHTML = Q(f(ui.state, ui)); if (again) n.classList.add('redrawn'); } }); }       /* (redrawn: a part drawn again is there at once, not dealt in a second time) */
   /* one live model per screen: the screen marks a slot with data-hero and names the model in def.hero(S) */
   function heroes() { if (ui.role !== 'primary') return; { const w = SCREENS[ui.cur]; if (w && w.warm && opts.art) (w.warm(ui.state, ui) || []).forEach(id => ui.art(id)); }   /* pictures the next screen change will want */
     const def = SCREENS[ui.cur], slot = el.querySelector('[data-hero]'), spec = def && def.hero && slot ? def.hero(ui.state, ui) : null;
@@ -210,7 +211,7 @@ function mount(el, opts) {
     /* the Thor's lower screen also names the screen and carries its prompts, and they can be tapped there */
     const pr = [...el.querySelectorAll('.stage .prompts')].filter(p => getComputedStyle(p).display !== 'none').map(p => p.innerHTML).join('');
     ui.companions.forEach(c => { c.dom.cols.innerHTML = html; c.dom.chead.innerHTML = def ? `<span class="cap">${esc(def.group || '')}</span><span class="disp">${esc(def.name || '')}</span>` : ''; c.dom.cfoot.innerHTML = pr; c.collect(); }); }
-  ui.refresh = only => { const id = focusEl && focusEl.dataset.id; parts(only); comp(); if (!only) heroes(); collect(); if (id) { const n = el.querySelector(`[data-f][data-id="${id}"]`); if (n) focus(n, true); } };
+  ui.refresh = only => { const id = focusEl && focusEl.dataset.id; parts(only, true); comp(); if (!only) heroes(); collect(); if (id) { const n = el.querySelector(`[data-f][data-id="${id}"]`); if (n) focus(n, true); } };
   function collect() { binds = {};
     el.querySelectorAll('[data-t],[data-w],[data-sw],[data-sx],[data-on]').forEach(n => { for (const k of ['t', 'w', 'sw', 'sx', 'on']) { const key = n.dataset[k]; if (key != null) { const kk = k === 'on' ? key.split(':')[0] : key; (binds[kk] = binds[kk] || []).push([k, n, key]); } } });
     for (const k in binds) apply(k); }
@@ -281,6 +282,8 @@ function mount(el, opts) {
     /* a pause-kind screen lies over the world: it comes and goes with the veil, not through the mouth */
     const kf = from && SCREENS[from] ? SCREENS[from].kind || 'menu' : '', kt = SCREENS[id].kind || 'menu', soft = (kt === 'pause' && kf !== 'menu') || (kf === 'pause' && kt === 'world');
     if (!from || o.instant || soft || el.classList.contains('reduce')) { go(); return ui; }
+    /* the front of the game is one world: between its screens nothing closes. The words leave (140 ms, all at once) while the camera starts to move, then the next screen is dealt in */
+    if (SCREENS[from] && SCREENS[from].front && SCREENS[id].front) { ui.emit('navstart', { from, to: id }); D.stage.classList.add('fout'); setTimeout(() => { if (!dead && my === showN) go(); }, 150); return ui; }
     /* when a duelist is involved the mouth is their own face (DUEL-24): the screen says which with def.mouth(state) -> model id, or the caller with o.mouth.
        The face shows only if its picture is ready; if not, the plain lids close and the picture is warm for next time. */
     const mid = o.mouth || (SCREENS[id].mouth ? SCREENS[id].mouth(ui.state, ui) : null), src = mid && opts.art ? ui.art(mid) : '', face = !!src && src.length > 200;
@@ -297,8 +300,9 @@ function mount(el, opts) {
   /* ----- focus: one ring, moved by direction */
   function visible(n) { const r = n.getBoundingClientRect(); return r.width > 0 && r.height > 0; }
   function focusables() { return [...el.querySelectorAll('.stage [data-f],.edge [data-f]')].filter(visible); }
-  function focus(n, quiet) { if (focusEl) focusEl.classList.remove('foc'); focusEl = n; if (!n) return; n.classList.add('foc'); if (n.closest('.orow') && n.scrollIntoView) n.scrollIntoView({ block: 'nearest', inline: 'nearest' });       /* a card in a sliding row slides into view */
+  function focus(n, quiet) { if (focusEl) focusEl.classList.remove('foc'); focusEl = n; if (!n) return; n.classList.add('foc'); ui.emit('focus', n); if (n.closest('.orow') && n.scrollIntoView) n.scrollIntoView({ block: 'nearest', inline: 'nearest' });       /* a card in a sliding row slides into view */
     if (n.dataset.set && !quiet) { try { Object.assign(ui.state, JSON.parse(n.dataset.set)); } catch (e) {} ui.refresh(); }
+    if (!quiet && SCREENS[ui.cur] && SCREENS[ui.cur].moved) SCREENS[ui.cur].moved(ui, n);       /* a screen that follows the focus with something of its own (duelist select: the name after the new rider lands) */
     if (!quiet) ui.emit('sfx', { name: 'move' }); }
   function focusFirst() { focusEl = null; const f = focusables(); focus(f.find(n => n.hasAttribute('data-first')) || f[0] || null, true); }
   function move(dx, dy) { const f = focusables(); if (!f.length) return; if (!focusEl || !focusEl.isConnected) return focus(f[0]);

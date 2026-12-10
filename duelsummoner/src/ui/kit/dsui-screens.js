@@ -254,26 +254,26 @@ DSUI.css = (DSUI.css || '') + QS(`
 .f-zone img{position:absolute;left:10%;top:10%;width:80%;height:80%;transform:rotate(-45deg);object-fit:contain}
 `);
 const DBEAT = 84;
+const dealt = (html, d) => html.replace(/^<div class="prompts" style="/, `<div class="prompts" data-deal style="--d:${d};`);       /* a screen's prompts dealt in with the rest (the front of the game) */
 const mapName = S => D().maps[mapIx(S.map)].name.replace(/^The /, '');
 
-DSUI.define('start', { name: 'Start screen', group: 'Home', kind: 'menu', over: true, bpm: DBEAT,
+DSUI.define('start', { name: 'Start screen', group: 'Home', kind: 'menu', over: true, look: 'b', front: 'title', bpm: DBEAT,
   warm: S => [mouthOf(S, S.duelist)],
-  stage(S, ui) { return `<div class="f-scrim" style="background:radial-gradient(calc(var(--q)*213) calc(var(--q)*90) at ${XP(22)} 38%,rgba(11,7,20,.55),rgba(11,7,20,0) 60%),linear-gradient(0deg,rgba(11,7,20,.55),rgba(11,7,20,0) 30%)"></div>
-    <div class="abs" style="left:7q;top:12q"><div class="f-logo">Duel<br>Summoner</div><div class="f-rule" style="width:34q;margin:2.4q 0 1.6q"></div><div class="cap" style="letter-spacing:.42em">The Unfinished Duel</div></div>
-    <div class="abs f-press" data-f data-first data-id="press" data-act="go:title"><span class="f-pp">Press <b>A</b> to ride</span><span class="f-pt">Tap to ride</span></div>`; },
+  stage(S, ui) { return `<div class="abs fr-logo" data-deal style="--d:0;left:7q;top:9q">Duel<br>Summoner</div>
+    <div class="abs fr-sub" data-deal style="--d:2;left:7.6q;top:52q">The Unfinished Duel</div>
+    <div class="abs fr-go" data-f data-first data-id="press" data-act="go:title" data-deal style="--d:4;left:7.6q;top:70q"><span class="f-pp">Press <b>A</b> to ride</span><span class="f-pt">Tap to ride</span></div>`; },
   acts: { go(ui, to) { ui.show(to); } },
   back(ui) { ui.emit('act', { screen: 'title', name: 'leave-ask' }); } });
 
-DSUI.define('title', { name: 'Main menu', group: 'Home', kind: 'menu', over: true, bpm: DBEAT,
+DSUI.define('title', { name: 'Main menu', group: 'Home', kind: 'menu', over: true, look: 'b', front: 'menu', bpm: DBEAT,
   warm: S => [mouthOf(S, S.duelist)],
   stage(S, ui) { const can = deckCan(S);
     const items = [['Start', mapName(S) + ' · ' + DIFF[S.diff || 0][0], 'play', 'm-play'], ['Collection', 'Every summon, Fusion, item and Sleeve you find · Bestiary inside', 'go:bestiary', 'door-bestiary'],
       ['Deck Box', GOLD + ' ' + S.gold + (can ? ' · ' + can + ' to buy' : ''), 'go:deckbox', 'm-deck'], ['Options', 'Sound, controls, display', 'go:options', 'm-opt']];
-    return `<div class="f-scrim" style="background:linear-gradient(90deg,rgba(11,7,20,.72) ${XP(0)},rgba(11,7,20,.45) ${XP(34)},rgba(11,7,20,0) ${XP(58)}),linear-gradient(0deg,rgba(11,7,20,.5),rgba(11,7,20,0) 26%)"></div>
-    <div class="abs" style="left:6q;top:7q"><div class="f-logo" style="font-size:7.4q">Duel<br>Summoner</div></div>
-    ${purse(S)}
-    <div class="f-menu">${items.map(([nm, sub, act, id], i) => `<div class="f-mi" data-f ${i === 0 ? 'data-first' : ''} data-id="${id}" data-act="${act}">${nm}<small>${esc(sub)}</small></div>`).join('')}</div>
-    ${foot(ui, [ui.P('A', 'Choose'), ui.P('B', 'Back')], false)}`; },
+    return `<div class="abs fr-logo sm" data-deal style="--d:0;left:6q;top:6q">Duel<br>Summoner</div>
+    <div class="abs fr-purse num" data-deal style="--d:0;right:6q;top:5q">${GOLD} <span data-t="gold">${S.gold}</span></div>
+    <div class="fr-rows">${items.map(([nm, sub, act, id], i) => `<div class="fr-row" data-f ${i === 0 ? 'data-first' : ''} data-id="${id}" data-act="${act}" data-deal style="--d:${i + 1}"><i></i><span>${nm}</span><small>${esc(sub)}</small></div>`).join('')}</div>
+    ${dealt(foot(ui, [ui.P('A', 'Choose'), ui.P('B', 'Back')], false), 5)}`; },
   acts: { play(ui) { ui.state.mTab = 0; ui.show('duelist'); }, go(ui, to) { ui.show(to); },
     door(ui, id) { const S = ui.state, x = MENU.find(y => y[0] === id); if (!x || !own.has(S, id)) return; if (S.fresh) delete S.fresh[id]; ui.show(x[2]); } },
   back(ui) { ui.show('start', { push: false }); } });
@@ -473,29 +473,30 @@ DSUI.define('options', { name: 'Options', group: 'Home', kind: 'menu', over: tru
 const DG = { top: 24, sx: 6, sw: 9.2, gx: 2, cw: 8.1, cg: .9, rh: 10.6, rg: .9 };
 const COUNCIL = ['doorwright', 'lookingsky', 'tallyman', 'choir', 'kinginyellow'];
 const godState = (S, d) => (own.duelist(S, d) ? 'yours' : own.known(S, d) ? 'beaten' : 'hidden');
-DSUI.define('duelist', { name: 'Duelist select', group: 'Before the run', kind: 'menu', over: true, back: 'title', bpm: DBEAT,
+DSUI.define('duelist', { name: 'Duelist select', group: 'Before the run', kind: 'menu', over: true, look: 'b', front: 'duel', back: 'title', bpm: DBEAT,
   mouth: S => mouthOf(S, S.duelist),
   warm: S => [mouthOf(S, S.dSelId || S.duelist)],
-  stage(S, ui) { const DD = D().duelists, maps = D().maps, G = DG, mx = G.sx + G.sw + G.gx, sel = S.dSelId || S.duelist; let t = '';
-    const tile = (d, x, y, w, h, cls) => { const o = own.duelist(S, d), cs = d.group === 'god' ? godState(S, d) : null;
-      return `<div class="f-tile${o ? '' : cs === 'beaten' ? ' beaten' : ''}" data-f ${d.id === sel ? 'data-first' : ''} data-id="d-${d.id}" data-set="${J({ dSelId: d.id })}" data-act="pick:${d.id}" style="left:${x}q;top:${y}q;width:${w}q;height:${h}q">${ui.img('d2-' + d.id, '', o || cs === 'beaten' ? '' : 'lock')}${cs === 'beaten' ? '<span class="tag">Beaten</span>' : ''}</div>`; };
+  stage(S, ui) { const DD = D().duelists, maps = D().maps, G = DG, mx = G.sx + G.sw + G.gx, sel = S.dSelId || S.duelist; let t = ''; S.dInfo = sel;
+    const tile = (d, x, y, w, h, k) => { const o = own.duelist(S, d), cs = d.group === 'god' ? godState(S, d) : null;
+      return `<div class="f-tile${o ? '' : cs === 'beaten' ? ' beaten' : ' ghost'}" data-f ${d.id === sel ? 'data-first' : ''} data-id="d-${d.id}" data-set="${J({ dSelId: d.id })}" data-act="pick:${d.id}" data-deal style="--d:${(1 + k * .45).toFixed(2)};left:${x}q;top:${y}q;width:${w}q;height:${h}q">${ui.img('d2-' + d.id, '', o || cs === 'beaten' ? '' : 'lock')}${cs === 'beaten' ? '<span class="tag">Beaten</span>' : ''}</div>`; };
     const sh = (3 * G.rh + 2 * G.rg - G.rg) / 2;
-    t += `<div class="f-colh" style="left:${G.sx}q;top:${G.top - 2.6}q;width:${G.sw}q">Starters</div>` + tile(DD.find(d => d.id === 'wend'), G.sx, G.top, G.sw, sh) + tile(DD.find(d => d.id === 'senna'), G.sx, G.top + sh + G.rg, G.sw, sh);
-    maps.forEach((m, c) => { const x = mx + c * (G.cw + G.cg); t += `<div class="f-colh" style="left:${x}q;top:${G.top - 2.6}q;width:${G.cw}q">${esc(m.name.replace(/^The /, '').split(' ').pop())}</div>`;
-      m.rivals.forEach((nm, r) => { const d = DD.find(x2 => x2.name === nm); if (d) t += tile(d, x, G.top + r * (G.rh + G.rg), G.cw, G.rh); }); });
+    t += `<div class="f-colh" data-deal style="--d:1;left:${G.sx}q;top:${G.top - 2.6}q;width:${G.sw}q">Starters</div>` + tile(DD.find(d => d.id === 'wend'), G.sx, G.top, G.sw, sh, 0) + tile(DD.find(d => d.id === 'senna'), G.sx, G.top + sh + G.rg, G.sw, sh, 0);
+    maps.forEach((m, c) => { const x = mx + c * (G.cw + G.cg); t += `<div class="f-colh" data-deal style="--d:${(1 + (c + 1) * .45).toFixed(2)};left:${x}q;top:${G.top - 2.6}q;width:${G.cw}q">${esc(m.name.replace(/^The /, '').split(' ').pop())}</div>`;
+      m.rivals.forEach((nm, r) => { const d = DD.find(x2 => x2.name === nm); if (d) t += tile(d, x, G.top + r * (G.rh + G.rg), G.cw, G.rh, c + 1); }); });
     const gods = COUNCIL.map(id => DD.find(d => d.id === id)).filter(Boolean), shown = gods.filter(d => godState(S, d) !== 'hidden'), span = 8 * G.cw + 7 * G.cg, cw5 = 5 * G.cw + 4 * G.cg, cx = mx + (span - cw5) / 2, cy = G.top + 3 * (G.rh + G.rg) + 2.6;
-    if (shown.length) t += `<div class="f-colh" style="left:${cx}q;top:${cy - 2.6}q;width:${cw5}q;color:var(--gold)">The Court</div>`;
-    gods.forEach((d, i) => { if (godState(S, d) !== 'hidden') t += tile(d, cx + i * (G.cw + G.cg), cy, G.cw, G.rh); });       // a hidden god is not drawn at all
-    return `<div class="f-scrim" style="background:linear-gradient(90deg,rgba(11,7,20,.86) ${XP(0)},rgba(11,7,20,.74) ${XP(46)},rgba(11,7,20,.12) ${XP(64)},rgba(11,7,20,0) ${XP(75)}),linear-gradient(0deg,rgba(11,7,20,.55),rgba(11,7,20,0) 22%)"></div>
-    <div class="abs" data-part="head" style="left:6q;top:5.4q"></div>${t}
+    if (shown.length) t += `<div class="f-colh" data-deal style="--d:3;left:${cx}q;top:${cy - 2.6}q;width:${cw5}q;color:var(--gold)">The Court</div>`;
+    gods.forEach((d, i) => { if (godState(S, d) !== 'hidden') t += tile(d, cx + i * (G.cw + G.cg), cy, G.cw, G.rh, 4 + i); });       // a hidden god is not drawn at all
+    return `<div class="abs" data-part="head" data-deal style="--d:0;left:6q;top:5.4q"></div>${t}
     <div class="f-silhouette" data-part="hero" style="left:121q;top:28q;width:36q;height:58q"></div>
-    <div class="abs" data-part="info" style="left:6q;top:${cy + G.rh + 3.8}q;width:96q"></div>
+    <div class="abs" data-part="info" data-deal style="--d:3;left:6q;top:${shown.length ? cy + G.rh + 2.6 : cy - 1.4}q;width:96q"></div>
     <div data-part="foot">${DSUI.screens.duelist.parts.foot(S, ui)}</div>`; },
+  /* a new duelist rides in from the left once the old one has ridden out (main.js frontCam), so the name and line change after the landing */
+  moved(ui) { const S = ui.state; if (S.dInfo === (S.dSelId || S.duelist)) return; ui.after(ui.el.classList.contains('reduce') ? 0 : 560, () => { const now = S.dSelId || S.duelist; if (S.dInfo === now) return; S.dInfo = now; ui.refresh('info'); ui.refresh('hero'); }); },
   parts: {
-    foot(S, ui) { const d = duelist(S.dSelId || S.duelist), o = own.duelist(S, d); return foot(ui, [o ? ui.P('A', 'Ride') : '', o && own.door(S, 'wardrobe') ? ui.P('Y', 'Wardrobe') : '', ui.P('B', 'Back')], false); },
+    foot(S, ui) { const d = duelist(S.dSelId || S.duelist), o = own.duelist(S, d); return dealt(foot(ui, [o ? ui.P('A', 'Ride') : '', o && own.door(S, 'wardrobe') ? ui.P('Y', 'Wardrobe') : '', ui.P('B', 'Back')], false), 5); },
     head(S) { const n = D().duelists.filter(x => x.group !== 'god' && own.duelist(S, x)).length, tot = D().duelists.filter(x => x.group !== 'god').length; return `<div class="cap">Choose your duelist · <span class="num gold">${n}</span> of ${tot}</div>`; },
-    hero(S, ui) { const d = duelist(S.dSelId || S.duelist); return own.duelist(S, d) ? '' : ui.img('d2-' + d.id); },       // the live rider stands in the world; a duelist not yet won is a silhouette in its place
-    info(S) { const d = duelist(S.dSelId || S.duelist), o = own.duelist(S, d), k = own.known(S, d), cs = d.group === 'god' ? godState(S, d) : null, m = hasMain(d) ? mainOf(d) : null;
+    hero(S, ui) { const d = duelist(S.dInfo || S.dSelId || S.duelist); return own.duelist(S, d) ? '' : ui.img('d2-' + d.id); },       // the live rider stands in the world; a duelist not yet won is a dark ghost of its portrait in its place
+    info(S) { const d = duelist(S.dInfo || S.dSelId || S.duelist), o = own.duelist(S, d), k = own.known(S, d), cs = d.group === 'god' ? godState(S, d) : null, m = hasMain(d) ? mainOf(d) : null;
       const nm = k ? d.name : '? ? ?', ti = k ? d.title : d.group === 'secret' ? 'a secret duelist' : '';
       let line; const mapN = d.map && d.map !== 'every map' ? d.map : '';
       if (d.group === 'god') line = o ? 'Yours. A Court god rides as your duelist and starts a run with its own God summon.' : 'Beaten. Its use is in the Deck Box for ' + GOLD + ' 15000.';
@@ -513,26 +514,30 @@ DSUI.define('duelist', { name: 'Duelist select', group: 'Before the run', kind: 
 function mapFace(m, t) { const P = DSUI.getSky('map:' + m.id + ':' + t), sk = P.sky, n = sk.length; let stops = []; sk.forEach((c, i) => { stops.push(`${c} ${Math.round(i / n * 62)}%`, `${c} ${Math.round((i + 1) / n * 62)}%`); });
   return `background:linear-gradient(180deg,${stops.join(',')},${P.ridge} 62%,${P.ridge} 66%,${P.ground[1]} 66%,${P.ground[3]} 100%)`; }
 /* land select: the vista from 8 m up behind eight land cards that all fit the width, the difficulty row with its time-of-day pips under them, and who waits there on the right */
-const LAND = { x: 6, top: 13, g: 1.2, h: 33 }; LAND.w = (177.78 - 12 - 7 * LAND.g) / 8;
-DSUI.define('map', { name: 'Map and difficulty', group: 'Before the run', kind: 'menu', over: true, back: backOr('duelist'), bpm: DBEAT,
+const LAND = { x: 6, top: 10, g: 1.2, h: 43 }; LAND.w = (177.78 - 12 - 7 * LAND.g) / 8;
+/* a land's window in the block-cut look: the map's own sky at the chosen time of day in five rippling bands (DSUI.look.drawDusk), its sun, its ridge and its ground */
+const landPal = (m, t) => { const P = DSUI.getSky('map:' + m.id + ':' + t), c = P.skyC; return { bands: [c[1], c[2], c[3], c[4], c[5]], ridge: P.ridge, ground: P.ground[2], sun: P.disc, rim: P.rim }; };
+DSUI.define('map', { name: 'Map and difficulty', group: 'Before the run', kind: 'menu', over: true, look: 'b', front: 'land', back: backOr('duelist'), bpm: DBEAT,
   tab: S => (own.door(S, 'oaths') ? S.mTab || 0 : 0),
-  stage(S, ui) { return `<div class="f-scrim" style="background:linear-gradient(180deg,rgba(11,7,20,.55),rgba(11,7,20,.1) 40%,rgba(11,7,20,.72) 62%,rgba(11,7,20,.86))"></div>
-    <div class="abs cap" style="left:6q;top:6.2q">Choose the land</div>${own.door(S, 'oaths') ? tabsRow(ui, ['Maps', 'Oaths'], this.tab(S), 'right:30q;top:3.4q') : ''}${purse(S)}
+  stage(S, ui) { return `<div class="abs fr-cap" data-deal style="--d:0;left:6q;top:4.6q">Choose the land</div>${own.door(S, 'oaths') ? tabsRow(ui, ['Maps', 'Oaths'], this.tab(S), 'right:30q;top:3.4q') : ''}<div class="abs fr-purse num" data-deal style="--d:0;right:6q;top:3.6q">${GOLD} <span data-t="gold">${S.gold}</span></div>
     <div data-part="cards"></div><div data-part="lower"></div><div data-part="wait"></div>
-    <div class="prompts" style="left:6q;bottom:4.6q">${ui.P('A', 'Ride here')}${own.has(S, 'pool') ? ui.P('X', 'Loadout') : ''}${own.door(S, 'wardrobe') ? ui.P('Y', 'Wardrobe') : ''}${ui.P('B', 'Back')}</div>`; },
+    <div class="prompts" data-deal style="--d:13;left:6q;bottom:3.6q">${ui.P('A', 'Ride here')}${own.has(S, 'pool') ? ui.P('X', 'Loadout') : ''}${own.door(S, 'wardrobe') ? ui.P('Y', 'Wardrobe') : ''}${ui.P('B', 'Back')}</div>`; },
+  /* each frame: the reached lands' windows ripple (30 a second; still under Reduce motion) */
+  tick(ui, now) { const still = DSUI.look.still(ui); ui.el.querySelectorAll('.stage .fl-w canvas').forEach((cv, i) => { if (still && cv._n > 1) return; if (now - (cv._t || 0) < 32 && cv._n > 1) return; cv._t = now; cv._n = (cv._n || 0) + 1;
+    const o = DSUI.look.fxBuf(cv, 2600, ui); if (o) DSUI.look.drawDusk(o, still ? 0 : now / 1000, i + 3, cv._pal || (cv._pal = JSON.parse(cv.dataset.pal))); }); },
   parts: {
-    cards(S) { return D().maps.map((m, i) => { const o = own.map(S, i), sel = m.id === S.map, P = DSUI.getSky('map:' + m.id + ':' + (S.diff || 0));
-        return `<div class="f-land${o ? '' : ' sealed'}" data-f ${sel ? 'data-first' : ''} data-id="map${i}" data-set="${J({ map: m.id })}" data-act="ride:${i}" style="left:${LAND.x + i * (LAND.w + LAND.g)}q;top:${LAND.top}q;width:${LAND.w}q;height:${LAND.h}q">
-         ${o ? '<div class="f-scrim" style="background:linear-gradient(0deg,rgba(11,7,20,.92),rgba(11,7,20,.1) 60%)"></div>' : '<div class="seal"></div>'}
-         <div class="lt"><div class="cap"><i class="f-dia" style="background:${EL[m.el]};margin-right:.6q"></i>Map ${i + 1} · ${m.el}</div><div class="disp">${esc(m.name.replace(/^The /, ''))}</div>${o ? '' : `<div class="soon">Comes after ${esc(D().maps[0].name)}</div>`}</div></div>`; }).join(''); },
+    cards(S) { const t = S.diff || 0; return D().maps.map((m, i) => { const o = own.map(S, i), sel = m.id === S.map, P = landPal(m, t);
+        return `<div class="fl-card${o ? ' won' : ' shut'}${sel ? ' sel' : ''}" data-f ${sel ? 'data-first' : ''} data-id="map${i}" data-set="${J({ map: m.id })}" data-act="ride:${i}" data-deal style="--d:${i + 1};left:${LAND.x + i * (LAND.w + LAND.g)}q;top:${LAND.top}q;width:${LAND.w}q;height:${LAND.h}q">
+         <i class="fl-sd"></i><div class="fl-f"><div class="fl-w">${o ? `<canvas data-pal='${JSON.stringify(P.bands)}'></canvas><i class="fl-sun" style="background:${P.sun};box-shadow:0 0 0 .7q ${P.rim}"></i><i class="fl-far" style="background:${P.ridge}"></i><i class="fl-near" style="background:${P.ground}"></i>` : '<i class="fl-lock"></i>'}</div>
+         <div class="fl-k"><i class="f-dia" style="background:${EL[m.el]}"></i>Map ${i + 1} · ${m.el}</div><div class="fl-n">${esc(m.name.replace(/^The /, ''))}</div>${o ? '' : `<div class="fl-s">Comes after ${esc(D().maps[0].name)}</div>`}</div></div>`; }).join(''); },
     lower(S, ui) { if (DSUI.screens.map.tab(S) === 1) return `<div class="abs" style="left:6q;right:6q;top:50q;display:grid;grid-template-columns:repeat(4,1fr);gap:1.4q">${D().oaths.map((o, i) => { const on = (S.oaths || []).includes(i);
         return `<div class="rq rel ${on ? 'pulse' : ''}" data-f data-id="oath${i}" data-act="oath:${i}" style="padding:1.6q 2q;min-height:20q;padding-right:9q">${ui.img('oa-' + slugN(o.n.split(' ')[0]), 'position:absolute;right:.8q;top:1q;width:8q;height:8q' + (on ? '' : ';filter:grayscale(.5) brightness(.7)'))}<div style="display:flex;justify-content:space-between"><span class="disp ${on ? 'gold' : ''}" style="font-size:3q">${esc(o.n)}</span><span class="num ${on ? 'ro' : 'mut'}" style="font-size:1.7q">${on ? 'SWORN' : ''}</span></div><div class="f2" style="font-size:1.9q;margin-top:.6q">${esc(o.t)}</div><div class="gold" style="font-size:1.7q;margin-top:.6q">${esc(o.reward)}</div></div>`; }).join('')}</div>`;
       const dw = 32.4;
       return DIFF.map(([a, b, c], i) => { const o = own.diff(S, i), on = i === (S.diff || 0);
-        return `<div class="f-diff${o ? '' : ' off'}" data-f data-id="diff${i}" ${o ? `data-set="${J({ diff: i })}"` : ''} data-act="diff:${i}" style="left:${6 + i * (dw + 1.6)}q;top:56q;width:${dw}q;height:19q"><span class="pips">${TCOL.slice(0, i + 1).map(c2 => `<b style="background:${c2}"></b>`).join('')}</span>
+        return `<div class="f-diff${o ? '' : ' off'}${on ? ' on' : ''}" data-f data-id="diff${i}" ${o ? `data-set="${J({ diff: i })}"` : ''} data-act="diff:${i}" data-deal style="--d:${9 + i};left:${6 + i * (dw + 1.6)}q;top:56q;width:${dw}q;height:19q"><span class="pips">${TCOL.slice(0, i + 1).map(c2 => `<b style="background:${c2}"></b>`).join('')}</span>
           <div class="disp ${on ? 'gold' : ''}" style="font-size:4.4q">${a}</div><div class="cap" style="margin-top:1q;font-size:1.25q">${b}</div><div style="font:400 1.8q/1.35 var(--f-body);margin-top:1.2q;color:${o ? 'var(--fg)' : 'var(--fg3)'}">${o ? c : 'Beat ' + DIFF[i - 1][0] + ' here to open it.'}</div>${on ? '<div class="cap gold f-chosen" style="position:absolute;left:2.4q;bottom:1.6q;font-size:1.2q">Chosen</div>' : ''}</div>`; }).join(''); },
     wait(S, ui) { const m = D().maps[mapIx(S.map)]; if (DSUI.screens.map.tab(S) === 1) return '';
-      return `<div class="abs" style="left:112q;top:56q;width:59.8q"><div class="cap">Who waits in ${esc(m.name)}</div><div style="display:flex;gap:1.4q;margin-top:1.4q">${m.rivals.map(n => { const d = D().duelists.find(x => x.name === n); if (!d) return ''; const k = own.known(S, d) && (own.duelist(S, d) || d.group !== 'secret');
+      return `<div class="abs fr-wait" data-deal style="--d:12;left:112q;top:56q;width:59.8q"><div class="cap">Who waits in ${esc(m.name)}</div><div style="display:flex;gap:1.4q;margin-top:1.4q">${m.rivals.map(n => { const d = D().duelists.find(x => x.name === n); if (!d) return ''; const k = own.known(S, d) && (own.duelist(S, d) || d.group !== 'secret');
         return `<div style="flex:1;min-width:0;text-align:center"><div style="position:relative;height:12q;background:rgba(14,8,26,.5);box-shadow:inset 0 0 0 .12q rgba(233,196,106,.16)">${ui.img('d2-' + d.id, 'position:absolute;left:6%;top:6%;width:88%;height:88%;object-fit:contain', k ? '' : 'lock')}</div><div class="num" style="font-size:1.6q;margin-top:.7q;color:${own.duelist(S, d) ? 'var(--cyan)' : 'var(--fg2)'}">${k ? esc(d.name) : '?'}</div></div>`; }).join('')}</div>
         <div class="f-info" style="font-size:1.7q;margin-top:1.4q;color:var(--fg2)">${esc(m.what || '')}</div></div>`; } },
   acts: { ride(ui, i) { const S = ui.state; if (!own.map(S, +i)) { ui.emit('sfx', { name: 'no' }); ui.toast({ color: '#ff8a4c', cap: 'Land', title: 'Comes after ' + D().maps[0].name }); return; } S.map = D().maps[i].id; S.act = 0; DSUI.startRun(ui); },
@@ -540,6 +545,148 @@ DSUI.define('map', { name: 'Map and difficulty', group: 'Before the run', kind: 
     oath(ui, i) { const S = ui.state; S.oaths = S.oaths || []; const k = S.oaths.indexOf(+i); if (k < 0) S.oaths.push(+i); else S.oaths.splice(k, 1); ui.refresh(); } },
   keys: { LB(ui) { DSUI.screens.map.flip(ui); }, RB(ui) { DSUI.screens.map.flip(ui); }, Y(ui) { if (own.door(ui.state, 'wardrobe')) ui.show('looks'); }, X(ui) { if (own.has(ui.state, 'pool')) ui.show('loadout'); } },
   flip(ui) { const S = ui.state; if (!own.door(S, 'oaths')) return; S.mTab = S.mTab ? 0 : 1; ui.emit('sfx', { name: 'tab' }); ui.show('map', { instant: true, replace: true, push: false }); } });
+/* ----- the front of the game in the block-cut look (owner 10 Dec 12:30 PM ET; look spec "Front of the game"): the world behind, a slanted dark block panel behind the words
+   on the menu and duelist select (no soft scrim), and every piece dealt in from the left (340 ms with a small overshoot, 55 ms apart) and out together (140 ms) */
+DSUI.css += QS(`
+.dsui .fpan{display:none}
+.dsui.look-b .fpan{display:block;position:absolute;left:0;top:0;bottom:0;width:calc(var(--ex,0px) + 116q);background:#0d0a1cd6;clip-path:polygon(0 0,100% 0,84% 100%,0 100%);transform:translateX(-102%);transition:transform .45s cubic-bezier(.2,.8,.2,1);pointer-events:none}
+.dsui.look-b .fpan::before{content:"";position:absolute;left:0;top:0;bottom:0;right:1.6q;background:#211a3acc;clip-path:polygon(0 0,100% 0,84% 100%,0 100%)}
+.dsui.look-b[data-front=menu] .fpan{transform:translateX(calc(var(--ex,0px) + 76q - 100%))}
+.dsui.look-b[data-front=duel] .fpan{transform:none}
+@keyframes fr-in{0%{translate:-9q 0}100%{translate:0 0}}
+@keyframes fr-fade{0%{opacity:0}100%{opacity:1}}
+@keyframes fr-out{100%{opacity:0;translate:-9q 0}}
+@keyframes fr-stamp{0%{scale:1.4;opacity:0}60%{opacity:1}100%{scale:1;opacity:1}}
+.dsui.look-b .stage.enter [data-deal]{animation:fr-in .34s cubic-bezier(.2,1.2,.3,1) both,fr-fade .16s linear both;animation-delay:calc(var(--d,0) * 55ms + 110ms)}
+.dsui.look-b .stage .redrawn [data-deal],.dsui.look-b .stage [data-deal].redrawn{animation:none}
+.dsui.look-b .stage.fout [data-deal],.dsui.look-b .stage.fout .f-silhouette{animation:fr-out .14s ease-in both!important}
+.dsui.reduce .stage [data-deal],.dsui.reduce .stage .f-name,.dsui.reduce .f-silhouette img{animation:none!important}
+@media (prefers-reduced-motion:reduce){.dsui .stage [data-deal],.dsui .stage .f-name,.dsui .f-silhouette img,.dsui .fr-row i{animation:none!important}}
+.dsui .fr-logo{font:800 17q/.84 var(--f-disp);color:var(--lbG);text-shadow:1.1q 1.1q 0 #000;white-space:nowrap;pointer-events:none}
+.dsui .fr-logo.sm{font-size:8.6q;text-shadow:.6q .6q 0 #000}
+.dsui .fr-sub,.dsui .fr-cap{font:700 3q/1 var(--f-num);letter-spacing:.06em;text-transform:uppercase;color:var(--lbB);text-shadow:.45q .45q 0 #000}
+.dsui .fr-cap{color:var(--lbSa)}
+.dsui .fr-purse{font:700 3.6q/1 var(--f-num);color:var(--lbG);padding:1.4q 2.4q 1.9q;background:linear-gradient(#2b2547 0 84%,#15112a 84%);border:max(2px,.5q) solid #000}
+.dsui .fr-go{cursor:pointer;outline:none;padding:2.2q 4.6q 3q;font:700 4.4q/1 var(--f-num);color:var(--lbN);background:linear-gradient(var(--lbG) 0 84%,var(--lbGd) 84%);border:max(2px,.5q) solid #000;transition:filter .1s}
+.dsui .fr-go b{color:inherit}
+.dsui .fr-go .f-pt,.dsui.pad-touch .fr-go .f-pp{display:none}
+.dsui.pad-touch .fr-go .f-pt{display:inline}
+.dsui.b .fr-go{filter:brightness(1.16)}
+.dsui .fr-rows{position:absolute;left:6q;top:29q;display:flex;flex-direction:column;align-items:flex-start;gap:1.6q}
+.dsui .fr-row{position:relative;box-sizing:border-box;display:flex;align-items:center;gap:2.4q;height:10.4q;padding:0 4.4q 1.2q 3.4q;cursor:pointer;outline:none;font:700 7.4q/1 var(--f-disp);color:var(--lbB);text-shadow:.7q .7q 0 #000;border:max(2px,.5q) solid transparent;transition:background-color .1s}
+.dsui .fr-row i{display:none;flex:none;width:2.8q;height:2.8q;background:var(--lbN);transform:rotate(45deg);transition:scale .1s}
+.dsui .fr-row small{display:none;position:absolute;left:3.4q;top:100%;margin-top:.9q;white-space:nowrap;font:700 2.7q/1.2 var(--f-num);letter-spacing:.03em;text-transform:uppercase;color:var(--lbSa);text-shadow:.4q .4q 0 #000}
+.dsui .fr-row.foc{height:12.4q;font-size:8.6q;color:var(--lbN);text-shadow:none;background:linear-gradient(var(--lbG) 0 86%,var(--lbGd) 86%);border-color:#000;margin-bottom:4.6q}
+.dsui .fr-row.foc i,.dsui .fr-row.foc small{display:block}
+.dsui.b .fr-row.foc i{scale:1.35}
+.dsui.look-b .f-colh{color:var(--lbSa);letter-spacing:.06em;text-shadow:.3q .3q 0 #000}
+.dsui.look-b .f-tile{background:var(--lbF);box-shadow:none;border:max(1.5px,.4q) solid #000;box-sizing:border-box}
+.dsui.look-b .f-tile.ghost{background:#120e24}
+.dsui.look-b .f-tile img.lock{filter:grayscale(1) brightness(.45) contrast(1.1);opacity:.9}
+.dsui.look-b .f-tile.foc{transform:translateY(-.8q);border-color:var(--lbG);box-shadow:0 0 0 max(1.5px,.35q) var(--lbG),.8q .8q 0 #000}
+.dsui.look-b .f-tile .tag{background:var(--lbS);color:var(--lbG)}
+.dsui.look-b .f-silhouette img{filter:grayscale(1) brightness(.3) contrast(1.15);opacity:.92;animation:fr-in .36s cubic-bezier(.2,1.3,.3,1) both,fr-fade .2s linear both}
+.dsui.look-b .f-name{display:inline-block;font:800 9q/1 var(--f-disp);color:var(--lbG);text-shadow:.7q .7q 0 #000;transform-origin:0 70%;animation:fr-stamp .26s cubic-bezier(.2,1.3,.3,1) both}
+.dsui.look-b .f-sub{font:700 3.4q/1 var(--f-num);color:var(--lbB);opacity:1;text-shadow:.4q .4q 0 #000}
+.dsui.look-b .f-chip{font:700 2.4q/1 var(--f-num);letter-spacing:.04em;text-shadow:.35q .35q 0 #000}
+.dsui.look-b .f-info{font:400 3q/1.4 var(--f-body);color:var(--lbB);text-shadow:.35q .35q 0 #000}
+.dsui .fl-card{position:absolute;cursor:pointer;outline:none;transition:transform .2s cubic-bezier(.2,.8,.2,1)}
+.dsui .fl-card .fl-sd{position:absolute;left:1q;top:1q;right:-1q;bottom:-1q;background:#000000a6;transition:inset .2s}
+.dsui .fl-card .fl-f{position:absolute;inset:0;box-sizing:border-box;display:flex;flex-direction:column;gap:.6q;padding:22.6q 1.2q 1.2q 1.5q;background:linear-gradient(var(--lbF) 0 95%,var(--lbS) 95%);border:max(2px,.5q) solid #000}
+.dsui .fl-card.won .fl-f{border-color:var(--lbG)}
+.dsui .fl-card .fl-w{position:absolute;left:1.2q;right:1.2q;top:1.2q;height:20.4q;overflow:hidden;background:#120e24;clip-path:polygon(0 100%,0 34%,8% 34%,8% 22%,18% 22%,18% 12%,32% 12%,32% 4%,44% 4%,44% 0,56% 0,56% 4%,68% 4%,68% 12%,82% 12%,82% 22%,92% 22%,92% 34%,100% 34%,100% 100%)}
+.dsui .fl-card .fl-w canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.dsui .fl-card .fl-w i{position:absolute}
+.dsui .fl-sun{left:50%;top:50%;width:5.6q;height:5.6q;margin:-2.8q;border-radius:50%}
+.dsui .fl-far{left:-10%;right:-10%;bottom:0;height:44%;clip-path:polygon(0 60%,12% 38%,26% 52%,40% 22%,55% 48%,68% 30%,84% 50%,100% 28%,100% 100%,0 100%)}
+.dsui .fl-near{left:-10%;right:-10%;bottom:0;height:26%;clip-path:polygon(0 30%,18% 55%,34% 20%,52% 50%,70% 12%,86% 46%,100% 24%,100% 100%,0 100%)}
+.dsui .fl-lock{left:50%;top:56%;width:4.4q;height:3.8q;margin-left:-2.2q;background:var(--lbO);box-shadow:0 -1.9q 0 -.95q var(--lbO)}
+.dsui .fl-f>*{flex:none}
+.dsui .fl-k{font:700 1.9q/1.1 var(--f-num);color:var(--lbD);white-space:nowrap}
+.dsui .fl-k .f-dia{margin-right:.7q;vertical-align:.1q}
+.dsui .fl-n{font:800 3.1q/1 var(--f-disp);color:var(--lbB);text-shadow:.4q .4q 0 #000}
+.dsui .fl-s{font:500 1.9q/1.2 var(--f-body);color:var(--lbD)}
+.dsui .fl-card.shut .fl-n{color:var(--lbD)}
+.dsui .fl-card.sel .fl-n{color:var(--lbG)}
+.dsui .fl-card.foc{transform:translateY(-1.8q)}
+.dsui .fl-card.foc .fl-sd{inset:2.4q -1.6q -2.4q 1.6q}
+.dsui.look-b .f-diff{border-radius:0;box-shadow:none;background:linear-gradient(#262040 0 92%,#0d0a1c 92%);border:max(2px,.5q) solid #000;transition:transform .2s cubic-bezier(.2,.8,.2,1)}
+.dsui.look-b .f-diff.on{background:linear-gradient(var(--lbG) 0 92%,var(--lbGd) 92%)}
+.dsui.look-b .f-diff.on,.dsui.look-b .f-diff.on *{color:var(--lbN)!important;text-shadow:none}
+.dsui.look-b .f-diff .pips b{border-radius:0;border:max(1px,.25q) solid #000}
+.dsui.look-b .f-diff.foc{transform:translateY(-.8q);box-shadow:.8q .8q 0 #000}
+.dsui.look-b .f-diff.off{opacity:.55}
+.dsui.look-b .f-diff .f-chosen{display:none}
+.dsui.look-b .fr-wait .cap{color:var(--lbSa);letter-spacing:.06em;text-shadow:.3q .3q 0 #000}
+.dsui.look-b .fr-wait [style*="height:12q"]{background:var(--lbF)!important;box-shadow:none!important;border:max(1.5px,.4q) solid #000}
+.dsui.look-b .fr-wait img.lock{filter:grayscale(1) brightness(.32) contrast(1.15)}
+.dsui.look-b .fr-wait .f-info{font-size:2.4q}
+.dsui.look-b .fr-wait .num{color:var(--lbB)!important;text-shadow:.3q .3q 0 #000}
+`);
+/* ----- entering a run from land select (look spec "Front of the game"): the rest of the screen is dealt out and a night wall closes round the chosen land's arched
+   window; the run begins behind it, so what changes is seen only through the window; then the window grows until it is the whole screen (950 ms) while the world
+   settles from a slight zoom (main.js), and the place name holds for two bars with one ornament line. go() begins the run; the bridge calls DSUI.frontOpen when the
+   run is there. Reduce motion: no window, the run simply begins. Returns false when there is no window to go through */
+const ARCH = [[0, 1], [0, .34], [.08, .34], [.08, .22], [.18, .22], [.18, .12], [.32, .12], [.32, .04], [.44, .04], [.44, 0], [.56, 0], [.56, .04], [.68, .04], [.68, .12], [.82, .12], [.82, .22], [.92, .22], [.92, .34], [1, .34], [1, 1]];
+const archWall = (W, H, x, y, w, h) => 'polygon(evenodd,0 0,' + W + 'px 0,' + W + 'px ' + H + 'px,0 ' + H + 'px,0 0,' + ARCH.map(([a, b]) => (x + a * w).toFixed(1) + 'px ' + (y + b * h).toFixed(1) + 'px').join(',') + ',' + x.toFixed(1) + 'px ' + (y + h).toFixed(1) + 'px,0 0)';
+DSUI.frontEnter = (ui, o, go) => {
+  const el = ui.el, F = ui.dom.fe, card = el.querySelector('.stage .fl-card[data-id="map' + o.i + '"]'), win = card && card.querySelector('.fl-w');
+  if (!F || !card || !win || stillUI(ui)) return false;       /* the caller begins the run as before */
+  const er = el.getBoundingClientRect(), cr = card.getBoundingClientRect(), wr = win.getBoundingClientRect(), W = er.width, H = er.height;
+  const x = wr.left - er.left, y = wr.top - er.top, w = wr.width, h = wr.height;
+  const cl = card.cloneNode(true); cl.classList.remove('foc'); cl.classList.add('fe-card'); cl.removeAttribute('data-f'); cl.removeAttribute('data-deal');
+  Object.assign(cl.style, { left: (cr.left - er.left) + 'px', top: (cr.top - er.top) + 'px', width: cr.width + 'px', height: cr.height + 'px', transformOrigin: (x + w / 2 - (cr.left - er.left)) + 'px ' + (y + h / 2 - (cr.top - er.top)) + 'px' });
+  { const a = win.querySelector('canvas'), b = cl.querySelector('.fl-w canvas'); if (a && b && a.width) { b.width = a.width; b.height = a.height; b.getContext('2d').drawImage(a, 0, 0); } }       /* the window as it was, until the run is behind it */
+  { const f = cl.querySelector('.fl-f'), cs = getComputedStyle(card.querySelector('.fl-f')), face = document.createElement('i'); face.className = 'fe-face';       /* the card's face, with the same arched hole, on its own layer under the pane (a clip on the face itself would cut the pane out too), so once the painted pane fades the run is seen through it */
+    Object.assign(face.style, { backgroundColor: cs.backgroundColor, backgroundImage: cs.backgroundImage, clipPath: archWall(cr.width, cr.height, x - (cr.left - er.left), y - (cr.top - er.top), w, h) }); if (f) { f.style.background = 'none'; cl.insertBefore(face, f); } }
+  const wall = document.createElement('div'); wall.className = 'fe-wall'; wall.style.clipPath = archWall(W, H, x, y, w, h);
+  F.innerHTML = ''; F.appendChild(wall); F.appendChild(cl); F.classList.add('on'); el.classList.add('fe-on', 'hud-wait');
+  ui.dom.stage.classList.add('fout'); ui.emit('sfx', { name: 'ok' });
+  const E = ui._fe = { W, H, x, y, w, h, cl, wall, o, open: false };
+  setTimeout(go, 160); setTimeout(() => { if (ui._fe === E && !E.open) DSUI.frontDone(ui); }, 8000);       /* a run that never came: the wall does not stay */
+  return true; };
+DSUI.frontOpen = ui => { const E = ui._fe; if (!E || E.open) return; E.open = true; const F = ui.dom.fe, { W, H, x, y, w, h, cl, wall } = E, cx = x + w / 2, cy = y + h / 2;
+  const S = 1.03 * Math.max(cx / (cx - x), (W - cx) / (x + w - cx), (H - cy) / (y + h - cy), cy / Math.max(1, cy - (y + .34 * h)));       /* big enough that the arch's shoulders clear the top corners */
+  const ease = k => (k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2), len = 950, pane = cl.querySelector('.fl-w'), beat = ui.beatMs(); let t0 = 0;
+  function grow(now) { if (ui._fe !== E) return; const k = Math.min(1, (now - t0) / len), s = 1 + (S - 1) * ease(k);
+    wall.style.clipPath = archWall(W, H, cx - (cx - x) * s, cy - (cy - y) * s, w * s, h * s); cl.style.transform = 'scale(' + s.toFixed(4) + ')';
+    if (k < 1) { requestAnimationFrame(grow); return; }
+    wall.remove(); cl.remove(); E.named = true;
+    if (E.hud) { DSUI.frontDone(ui); DSUI.hudIn(ui); return; }       /* the run is already playable (it had no opening): the HUD now, no name */
+    const nm = E.nm = document.createElement('div'); nm.className = 'fe-name'; nm.innerHTML = DSUI.Q(`<div class="fe-k">${esc(E.o.cap || '')}</div><div class="fe-n">${esc(E.o.name || '')}</div><i class="fe-orn"></i>`); F.appendChild(nm);
+    setTimeout(() => { if (ui._fe !== E) return; nm.classList.add('out'); setTimeout(() => { if (ui._fe !== E) return; DSUI.frontDone(ui); }, 200); }, beat * 8); }
+  requestAnimationFrame(() => requestAnimationFrame(now => { if (ui._fe !== E) return; if (pane) pane.classList.add('fe-clear'); t0 = now; grow(now); }));       /* two frames: the run has drawn behind the pane before it fades */
+};
+DSUI.frontDone = ui => { const F = ui.dom.fe; ui._fe = null; if (F) { F.innerHTML = ''; F.classList.remove('on'); } ui.el.classList.remove('fe-on', 'hud-wait'); };
+/* the run's HUD plates slide in from their own edges when the run is first seen (life from the left, the clock from the top, Flow from the bottom, the keys from the right) */
+/* While a land's window is opening the HUD waits (hud-wait); asked for then, it comes when the window is open (a run with no opening), or the place name leaves first */
+DSUI.hudIn = ui => { const e = ui.el, E = ui._fe;
+  if (E) { if (!E.named) { E.hud = true; return; } if (E.nm) E.nm.classList.add('out'); setTimeout(() => { if (ui._fe === E) DSUI.frontDone(ui); DSUI.hudIn(ui); }, 160); return; }
+  e.classList.remove('hud-wait'); if (stillUI(ui)) return; e.classList.remove('hud-in'); void e.offsetWidth; e.classList.add('hud-in'); clearTimeout(ui._hudInT); ui._hudInT = setTimeout(() => e.classList.remove('hud-in'), 1300); };
+DSUI.css += QS(`
+.dsui .fe{position:absolute;inset:0;z-index:7;pointer-events:none;visibility:visible;display:none}
+.dsui .fe.on{display:block}
+.dsui .fe-wall{position:absolute;inset:0;background-color:#17132a;background-image:repeating-conic-gradient(#0000 0 25%,#0003 0 50%);background-size:4px 4px}
+.dsui .fe .fl-card.fe-card{position:absolute;margin:0;translate:none;animation:none;will-change:transform}
+.dsui .fe .fl-card.fe-card .fl-sd{display:none}
+.dsui .fe .fe-face{position:absolute;inset:0}
+.dsui .fe .fl-w{transition:opacity .15s linear}
+.dsui .fe .fl-w.fe-clear{opacity:0}
+.dsui .fe-name{position:absolute;left:0;right:0;top:6%;text-align:center;animation:fr-in .34s cubic-bezier(.2,1.2,.3,1) both,fr-fade .16s linear both}
+.dsui .fe-name.out{animation:fr-out .14s ease-in both}
+.dsui.hud-wait .edge{visibility:hidden}
+.dsui .fe-k{font:700 3.2q/1 var(--f-num);letter-spacing:.06em;text-transform:uppercase;color:#e3b06a;text-shadow:.5q .5q 0 #000}
+.dsui .fe-n{margin-top:1.2q;font:800 15q/1 var(--f-disp);color:#f2e6cb;text-shadow:1.1q 1.1q 0 #000}
+.dsui .fe-orn{display:block;margin:1.6q auto 0;width:52q;height:1.4q;background:linear-gradient(90deg,#f0c24b 0 44%,#0000 44% 47%,#e2683a 47% 53%,#0000 53% 56%,#f0c24b 56%);box-shadow:.5q .5q 0 #000}
+@keyframes fh-l{0%{translate:-34q 0}100%{translate:0 0}}
+@keyframes fh-t{0%{translate:0 -20q}100%{translate:0 0}}
+@keyframes fh-b{0%{translate:0 24q}100%{translate:0 0}}
+@keyframes fh-r{0%{translate:40q 0}100%{translate:0 0}}
+.dsui.hud-in .edge .hlife,.dsui.hud-in .edge .harea,.dsui.hud-in .edge .tc .tc-stick,.dsui.hud-in .edge .tc.lefty .tb{animation:fh-l .34s cubic-bezier(.2,1.2,.3,1) both}
+.dsui.hud-in .edge .hclock,.dsui.hud-in .edge .hcoin{animation:fh-t .34s cubic-bezier(.2,1.2,.3,1) 55ms both}
+.dsui.hud-in .edge .kride,.dsui.hud-in .edge [data-part=hand]{animation:fh-b .34s cubic-bezier(.2,1.2,.3,1) 110ms both}
+.dsui.hud-in .edge .hsl,.dsui.hud-in .edge .tc .tb,.dsui.hud-in .edge .tc.lefty .tc-stick{animation:fh-r .34s cubic-bezier(.2,1.2,.3,1) 165ms both}
+`);
 DSUI.define('looks', { name: 'Wardrobe: suit and board', group: 'Before the run', kind: 'menu', sky: skyMenu, back: backOr('title'),
   stage(S, ui) { const d = duelist(S.duelist); return `${head('What ' + esc(d.name) + ' rides in', 'Wardrobe')}<div data-part="lists"></div>
     <div class="halo" style="right:10q;bottom:6q;width:60q;height:14q;--hc:rgba(94,242,255,.3)"></div><div class="abs" data-hero style="right:2q;top:4q;width:72q;height:88q"></div>
@@ -751,9 +898,9 @@ function drawRings(o, t, pal, bw, cx, cy) { const B = bw / o.px, n = Math.floor(
     if (ga > 0) { const g = (r - fr) * igw, g2 = g * g; if (g2 < 9) { const gl = ga * Math.exp(-g2); cr += (BONE3[0] - cr) * gl; cg += (BONE3[1] - cg) * gl; cb += (BONE3[2] - cb) * gl; } }
     d[j++] = cr; d[j++] = cg; d[j++] = cb; d[j++] = 255; }
   o.ctx.putImageData(o.img, 0, 0); }
-/* a card's window: the five dusk bands with edges that ripple like heat haze, and a few stars blinking in the top bands (t in seconds: the window is calm on purpose).
+/* a card's window: the five dusk bands (or a land's own five: pal) with edges that ripple like heat haze, and a few stars blinking in the top bands (t in seconds: the window is calm on purpose).
    The ripple's waves are split into a part per column and a part per row, so no pixel takes a sine */
-function drawDusk(o, t, seed) { const W = o.w, H = o.h, sx = 97 / W, sy = 69 / H, bh = 69 / 5, ibh = 1 / bh, e = 1.2 / bh;
+function drawDusk(o, t, seed, pal) { const BD = pal || OB_DUSK, W = o.w, H = o.h, sx = 97 / W, sy = 69 / H, bh = 69 / 5, ibh = 1 / bh, e = 1.2 / bh;
   if (!o.rows) { o.rows = new Float32Array(H * 3); for (let y = 0; y < H; y++) { const yy = y * sy; o.rows[y * 3] = yy; o.rows[y * 3 + 1] = Math.cos(yy * .05); o.rows[y * 3 + 2] = Math.sin(yy * .05); }
     o.cs = new Float32Array(W); o.cc = new Float32Array(W); o.c2 = new Float32Array(W); o.stars = [];
     for (let s = 0; s < 9; s++) o.stars.push([Math.floor((s * 37 + seed * 13) % W), Math.floor((s * 17 + seed * 7) % Math.max(1, H * .3)) + Math.round(H * .12), s * 1.7 + seed]); }
@@ -761,8 +908,8 @@ function drawDusk(o, t, seed) { const W = o.w, H = o.h, sx = 97 / W, sy = 69 / H
   for (let x = 0; x < W; x++) { const u = x * sx, A = u * .11 + t * .55; cs[x] = 2.4 * Math.sin(A); cc[x] = 2.4 * Math.cos(A); c2[x] = 1.2 * Math.sin(u * .047 - t * .31); }
   const d = o.img.data; let i = 0;
   for (let y = 0; y < H; y++) { const yy = rows[y * 3], cb = rows[y * 3 + 1], sb = rows[y * 3 + 2];
-    for (let x = 0; x < W; x++) { const v = (yy + cs[x] * cb + cc[x] * sb + c2[x]) * ibh + c0, fv = Math.floor(v), k = fv < 0 ? 0 : fv > 4 ? 4 : fv, q = v - fv, c = OB_DUSK[k]; let r = c[0], g = c[1], b = c[2];
-      if (q > 1 - e && k < 4 && v >= 0) { const m = (q - (1 - e)) / e, n2 = OB_DUSK[k + 1]; r += (n2[0] - r) * m; g += (n2[1] - g) * m; b += (n2[2] - b) * m; }
+    for (let x = 0; x < W; x++) { const v = (yy + cs[x] * cb + cc[x] * sb + c2[x]) * ibh + c0, fv = Math.floor(v), k = fv < 0 ? 0 : fv > 4 ? 4 : fv, q = v - fv, c = BD[k]; let r = c[0], g = c[1], b = c[2];
+      if (q > 1 - e && k < 4 && v >= 0) { const m = (q - (1 - e)) / e, n2 = BD[k + 1]; r += (n2[0] - r) * m; g += (n2[1] - g) * m; b += (n2[2] - b) * m; }
       d[i++] = r; d[i++] = g; d[i++] = b; d[i++] = 255; } }
   for (const st of o.stars) { const a = .35 + .35 * Math.sin(t * .9 + st[2]), p = (st[1] * W + st[0]) * 4; d[p] += (242 - d[p]) * a; d[p + 1] += (230 - d[p + 1]) * a; d[p + 2] += (203 - d[p + 2]) * a; }
   o.ctx.putImageData(o.img, 0, 0); }
