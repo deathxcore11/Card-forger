@@ -158,7 +158,7 @@ function mount(el, opts) {
   ui.setPad = setPad;
 
   function fit() {
-    const W = el.clientWidth, H = el.clientHeight; if (!W || !H) return;
+    const W = el.clientWidth, H = el.clientHeight; ui.vis = !!(W && H); if (!W || !H) return;       /* ui.vis: drawn at all (a hidden mount draws no living cards), kept by the resize watch so no frame reads the layout */
     const q = ui.role === 'companion' ? H / 77 : Math.min(W / 177.78, H / 100);
     el.style.setProperty('--q', q.toFixed(3) + 'px'); ui.q = q;
     el.style.setProperty('--ex', Math.max(0, (W - q * 177.78) / 2).toFixed(1) + 'px'); el.style.setProperty('--ey', Math.max(0, H - q * 100).toFixed(1) + 'px');       /* what the window has beyond the 16:9 stage, each side: a scrim or blur reaches it so no seam shows at the stage edge */
@@ -349,7 +349,7 @@ function mount(el, opts) {
     if (opts.fx !== false && D.world.hidden && !el.classList.contains('over') && now - fx.last > 48 && fx.img && el.offsetParent !== null) { fx.last = now; const def = SCREENS[ui.cur] || {}; drawSky(fx, (typeof def.sky === 'function' ? def.sky(ui.state) : def.sky) || 'evening', now / 1000, beats, Math.max(0, 1 - ph * 2.2)); }
     if (partsL.length || pdirty) drawParts(dt);
     if (demoOn && DSUI.demoTick) DSUI.demoTick(ui, dt, beats);
-    const cd = SCREENS[ui.cur]; if (cd && cd.tick && el.clientWidth > 0) cd.tick(ui, now, beats);       /* a screen's own drawing each frame (the look's living cards and rings), on the band's beats */
+    const cd = SCREENS[ui.cur]; if (cd && cd.tick && ui.vis !== false) cd.tick(ui, now, beats);       /* a screen's own drawing each frame (the look's living cards and rings), on the band's beats */
   }
   function setB(on) { el.classList.toggle('b', on); ui.companions.forEach(c => c.el.classList.toggle('b', on)); }
   function onBeat(bi) { ui.emit('beat', { beat: bi, bar: bi % 4 === 0 });

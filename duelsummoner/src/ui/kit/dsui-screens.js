@@ -137,7 +137,7 @@ const fusePair = S => { if (!own.has(S, 'fusion')) return null; const z = zones(
 /* the kit's stand-in for the game's Fusion table: the named Fusion of the two if the Codex has one, or else one that has a model */
 function fusionFor(a, b) { const fs = D().fusions, hit = fs.find(f => a.n !== b.n && f.parents.includes(a.n) && f.parents.includes(b.n)); if (hit) return hit; const w = fs.filter(f => f.id); let h = 0; for (const c of a.n + b.n) h = (h * 31 + c.charCodeAt(0)) >>> 0; return w[h % w.length]; }
 function zoneHTML(S, ui, i, o) { o = o || {}; const h = zones(S)[i], pair = fusePair(S), rdy = !!pair && pair.includes(i);
-  const mid = (monsterZones(S) - 1) / 2, pos = o.rel ? 'position:relative;flex:none' : `left:${ZX(i)}q;bottom:${4.2 - Math.abs(i - mid) * .5}q;rotate:${(i - mid) * 2.2}deg`;
+  const mid = (monsterZones(S) - 1) / 2, pos = o.rel ? 'position:relative;flex:none' : `left:${ZX(i)}q;bottom:${4.2 - Math.abs(i - mid) * .5}q;rotate:${(i - mid) * 2.2}deg;--zi:${i}`;
   if (i >= monsterZones(S)) return `<div class="zone open lock" data-zone="${i}" style="${pos}"><div class="card zc back"><span class="zopen">Deck<br>Box</span></div><div class="zfoot"><span class="zn">${ZN[i]}</span><div class="zpips"></div></div></div>`;
   if (!h) return `<div class="zone open" data-zone="${i}" style="${pos}"><div class="card zc back"><span class="zopen">Open<br>zone</span></div><div class="zfoot"><span class="zn">${ZN[i]}</span><div class="zpips"></div></div><span class="zsay"></span></div>`;
   const lv = h.lv, tag = lv >= 10 ? 'MAX' : h.fus ? 'FUSION' : h.main ? 'MAIN' : ''; let pips = '';
@@ -610,7 +610,7 @@ const WORD = 'FIFTH', WORD_LINE = 'Four came. The plot is still open.';
 /* the parts of the HUD that change by whole pieces. ui.refresh('hand') redraws only that one.
    Left: the summon cards zone, four zones. Right: the Spell field, four Spell Zones, with the items over it (his words, 8:38 PM ET; all Spells since 8:59 PM) */
 const HUDPARTS = {
-  hand(S, ui) { const p = fusePair(S); return Array.from({ length: monsterZones(S) }, (_, i) => zoneHTML(S, ui, i)).join('') + (p ? `<div class="zlink" style="left:${ZX(p[0]) + 6}q;width:${ZX(p[1]) - ZX(p[0])}q"><b>Fuse</b></div>` : ''); },
+  hand(S, ui) { const p = fusePair(S); return Array.from({ length: monsterZones(S) }, (_, i) => zoneHTML(S, ui, i)).join('') + (p ? `<div class="zlink" style="left:${ZX(p[0]) + 6}q;width:${ZX(p[1]) - ZX(p[0])}q;--za:${p[0]};--zb:${p[1]}"><b>Fuse</b></div>` : ''); },
   spells(S, ui) { return Array.from({ length: spellZones(S) }, (_, i) => spellHTML(S, ui, i)).join(''); },
   items(S, ui) { return S.items.map((id, i) => `<span data-item="${i}" style="display:block">${ui.img(id, 'width:5.2q;height:5.2q;background:rgba(20,13,32,.75);border-radius:.6q')}</span>`).join(''); } };
 function hudEdge(S, ui, mini, noKit) {
@@ -1190,13 +1190,16 @@ const TB = [ /* id, label, mark, size in q, then the distance of its centre from
   ['ollie', 'OLLIE', 'A', 13.4, 14, 29, 14, 41], ['flip', 'FLIP', 'X', 10.6, 31.5, 22.5, 31.5, 34.5], ['grab', 'GRAB', 'B', 10.6, 27, 43, 27, 55], ['action', 'GRIND', 'Y', 10.6, 9.6, 47.6, 9.6, 59.6], ['boost', 'BOOST', 'RT', 9.6, 6.6, 63.4, 26, 69],
   ['spinl', '↺', 'LB', 7.4, 18, 62, 12.5, 72], ['spinr', '↻', 'RB', 7.4, 27, 66, 40, 69], ['revert', 'REV', 'LT', 7.4, 38.4, 44, 40.6, 52]];
 DSUI.touchState = { move: { x: 0, y: 0, mag: 0 }, down: { ollie: 0, flip: 0, grab: 0, action: 0, boost: 0, special: 0, spinl: 0, spinr: 0, revert: 0 } };
+/* each key's picture in the block-cut look (24 x 24, drawn as strokes): the turn keys by their turn, Grind's rail, Grab's hand, Boost's dash, Ollie's lift, Flip's card. Revert, Special and Use keep words */
+const TBI = { spinl: 'M5 12a7 7 0 1 0 7-7h-3M9 2 6 5l3 3', spinr: 'M19 12a7 7 0 1 1-7-7h3M15 2l3 3-3 3', boost: 'M4 12h14M12 6l6 6-6 6M4 6v12', action: 'M2 16h20M6 16V9h12v7', grab: 'M6 20V9M10 20V5M14 20V5M18 20V9M6 20h12', ollie: 'M12 20V5M5 12l7-7 7 7', flip: 'M5 5h10v14H5zM18 8l3 3-3 3' };
+DSUI.TOUCH_PICS = TBI;
 const tcPref = S => ({ hand: (S.opt || {}).tHand | 0, size: ((S.opt || {}).tSize == null ? 1 : (S.opt || {}).tSize) | 0, stick: (S.opt || {}).tStick | 0 });
 function touchHTML(S, ui) { const pf = tcPref(S);
   return `<div class="tc${pf.hand ? ' lefty' : ''} sz${pf.size}${pf.stick ? ' fixed' : ''}" data-tc>
     <div class="tc-z mv" data-tz="move"></div><div class="tc-z lk" data-tz="look"></div>
     <div class="tc-stick"><i class="tc-base"></i><i class="tc-knob"></i><span class="tc-hint">STEER</span></div>
     <div class="tc-look cap">LOOK · DRAG</div>
-    ${TB.map(([id, lab, mk, sz, r, b, lr, lb]) => `<div class="tb ${id}" data-tb="${id}" style="--sz:${sz}q;--r:${r}q;--b:${b}q;--lr:${lr}q;--lb:${lb}q"><i class="tbr"></i><b class="tbl">${id === 'action' ? esc(S.tAct || lab) : lab}</b>${id === 'boost' ? '<em class="tbc"><u data-sx="boost"></u></em>' : ''}</div>`).join('')}
+    ${TB.map(([id, lab, mk, sz, r, b, lr, lb]) => `<div class="tb ${id}" data-tb="${id}" style="--sz:${sz}q;--r:${r}q;--b:${b}q;--lr:${lr}q;--lb:${lb}q"><i class="tbr"></i>${TBI[id] ? `<svg class="tbi" viewBox="0 0 24 24"><path d="${TBI[id]}"/></svg>` : ''}<b class="tbl">${id === 'action' ? esc(S.tAct || lab) : lab}</b>${id === 'boost' ? '<em class="tbc"><u data-sx="boost"></u></em>' : ''}</div>`).join('')}
     <div class="tb special" data-tb="special" style="--sz:8q;--r:6.6q;--b:76q;--lr:8q;--lb:80q" data-on="specialOn:on"><i class="tbr"></i><b class="tbl">SPECIAL</b></div>
     <div class="tc-peek" data-peek></div></div>`; }
 DSUI.touchHTML = touchHTML;

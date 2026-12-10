@@ -137,23 +137,24 @@ export function mountKit(env) {
   const setHud = v => { hudBody.classList.toggle('kit-hud', v); host.inert = false; if (!v) hudOn = false; else hudOn = true; };       // the HUD holds the kit's touch layer, so the mount is never inert: its pieces take no pointer but the layer's own (index.html, body.kit-hud #dsui)
   let hudOn = false;
   const parts = DSUI.screens.hud.parts, noop = () => {};
-  const runEdge = (St, u) => `<div class="lowv" data-on="low:on"></div><div class="abs sh" style="left:3q;top:3q;width:38q">
-     <div style="display:flex;justify-content:space-between;align-items:baseline" class="num"><span class="em" style="font-size:1.9q;letter-spacing:.16em">LIFE</span><span style="font-size:2.7q"><span data-t="lp">${St.lp}</span><span class="mut" style="font-size:1.8q"> / <span data-t="lpMax">${St.lpMax}</span></span></span></div>
-     <div class="bar"><b data-w="lpPct" style="width:${St.lpPct}%"></b></div>
-     <div style="display:flex;gap:1q;align-items:center;margin-top:.9q"><span class="num gold" style="font-size:1.9q">LV <span data-t="level">${St.level}</span></span><div class="bar xp" style="flex:1;height:.9q"><b data-w="xpPct" style="width:${St.xpPct}%"></b></div></div>
-     <div class="cap" style="margin-top:1q;font-size:1.5q;color:var(--fg)" data-t="area">${St.area || ''}</div></div>
-   <div class="abs sh plate" data-pause style="left:50%;top:0;padding-top:2q;transform:translateX(-50%);text-align:center;width:40q"><div class="num" style="font-size:5q;line-height:1"><span data-t="clock">${St.clock}</span><span class="pz">II</span></div></div>
-   <div class="abs sh num kcoins" style="right:3q;top:3q;text-align:right"><div style="font-size:2.7q" class="gold"><span data-t="runGold">${St.runGold}</span> coins</div><div style="font-size:2q"><span data-t="kills">${St.kills}</span> defeated</div>${St.stakes > 0 ? `<div style="font-size:1.8q" class="ro">Stakes ×<span data-t="stakes">${St.stakes}</span></div>` : ''}</div>
-   <div class="abs sh kboss" data-on="bossOn:on" style="left:50%;top:9q;width:64q;transform:translateX(-50%);text-align:center"><div class="cap ro" style="font-size:1.4q" data-t="bossCap">${St.bossCap || ''}</div><div class="disp chroma kbn" data-on="bossCard:slam" style="font-size:3q;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" data-t="bossName">${St.bossName || ''}</div><div class="bar boss" style="height:1.6q;margin-top:1q"><b data-w="bossPct" style="width:${St.bossPct || 0}%"></b></div></div>
-   <div class="abs sh combo plate kride" data-on="rideOff:off" style="left:50%;bottom:2.4q;width:30q;padding:1q 2q;transform:translateX(-50%);text-align:center">
-     <div class="grind kbal" data-on="balOn:on"><div class="cap cy" style="text-align:center;font-size:1.3q;margin-bottom:.6q">Balance</div><div style="position:relative"><div class="trk"></div><div class="ndl" data-w="balPct" style="left:0;width:50%"></div></div></div>
-     <div style="display:flex;align-items:center;justify-content:center;gap:1.2q"><span class="cap cy" style="font-size:1.5q">Flow</span><span class="num chroma" style="font-size:3.4q;line-height:1" data-t="flowX">×1</span><span style="display:flex;gap:.5q">${[0, 1, 2, 3, 4].map(i => `<i class="fpip" data-on="fp${i}:on"></i>`).join('')}</span><span class="cap gold" style="font-size:1.4q" data-t="rideLine"></span></div>
-     <div class="cap ro" style="font-size:1.6q;margin-top:.5q;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" data-t="rideTricks"></div>
-     <div class="num" style="font-size:2.6q;line-height:1.1"><span data-t="rideScore"></span> <span class="gold" data-t="rideBank"></span></div></div>
+  /* block-cut (the owner's approved look, 10 Dec): stepped plates with a flat face and a darker side. Life top left (its number, ten burn blocks, the level and its bar), the clock
+     top centre (the sun, the time left, the stage's bar to the boss), coins top right; Flow the biggest plate at the bottom with the combo over it; the place name only on entry.
+     The kill count and Stakes live in Pause */
+  const runEdge = (St, u) => `<div class="lowv" data-on="low:on"></div>
+   <div class="abs hb hlife" data-on="low:low" style="left:3q;top:3q"><div class="hl-a"><span class="hlab">LIFE</span><span class="hnum" data-t="lp">${St.lp}</span></div>
+     <div class="hl-b"><span class="hlab dim">LEVEL <span data-t="level">${St.level}</span></span><div class="hseg"><b data-w="lpPct" style="width:${St.lpPct}%"></b></div><div class="hxp"><b data-w="xpPct" style="width:${St.xpPct}%"></b></div></div></div>
+   <div class="abs harea" data-on="areaOn:on" style="left:3q;top:21q" data-t="area">${St.area || ''}</div>
+   <div class="abs hb hclock plate" data-pause style="left:50%;top:2.4q;transform:translateX(-50%)"><div class="hc-r"><i class="hsun"></i><span class="hlab" data-t="clockL">${St.clockL || ''}</span><span class="hnum" data-t="clockN">${St.clockN || St.clock || ''}</span><span class="pz">II</span></div><div class="hstg"><b data-w="stagePct" style="width:${St.stagePct || 0}%"></b><i></i></div></div>
+   <div class="abs hb hcoin kcoins" style="right:3q;top:3q"><i class="hcn"></i><span class="hnum" data-t="runGold">${St.runGold}</span></div>
+   <div class="abs hb kboss" data-on="bossOn:on" style="left:50%;top:15.6q;width:64q;transform:translateX(-50%);text-align:center"><div class="hlab burn" data-t="bossCap">${St.bossCap || ''}</div><div class="kbn" data-on="bossCard:slam" data-t="bossName">${St.bossName || ''}</div><div class="hseg hboss"><b data-w="bossPct" style="width:${St.bossPct || 0}%"></b></div></div>
+   <div class="abs kride" data-on="rideOff:off" style="left:50%;bottom:2.4q;transform:translateX(-50%)">
+     <div class="hup"><div class="grind kbal" data-on="balOn:on"><div style="position:relative"><div class="trk"></div><div class="ndl" data-w="balPct" style="left:0;width:50%"></div></div></div>
+       <div class="hcombo"><span data-t="rideTricks"></span> <b data-t="rideScore"></b> <em data-t="rideBank"></em></div></div>
+     <div class="hb hflow"><div class="hl-a"><span class="hlab">FLOW</span><span class="hnum" data-t="flowX">×1</span></div><span class="hf-p">${[0, 1, 2, 3, 4].map(i => `<i class="fpip" data-on="fp${i}:on"></i>`).join('')}</span><span class="hlab gold" data-t="rideLine"></span></div></div>
    <div class="abs" data-part="hand" style="left:0;bottom:0;width:76q;height:24q"></div>
-   <div class="abs" style="right:3q;bottom:2.4q;display:flex;flex-direction:column;align-items:flex-end;gap:1q"><div style="display:flex;gap:.6q" data-part="items"></div><div style="display:flex;gap:.8q" data-part="spells"></div></div>`;
+   <div class="abs hsl" style="right:3q;bottom:2.4q;display:flex;flex-direction:column;align-items:flex-end;gap:1q"><div style="display:flex;gap:.6q" data-part="items"></div><div style="display:flex;gap:.8q" data-part="spells"></div></div>`;
   // the same id the pause screen and the offers return to: in a run it is the game's HUD, with no keys of its own (the sim reads the controls)
-  DSUI.define('hud', { name: 'In-run HUD', group: 'The run', kind: 'world', over: true, parts, edge: (St, u) => runEdge(St, u) + (DSUI.touchHTML ? DSUI.touchHTML(St, u) : ''), stage: () => '', keys: {}, back: noop, enter(u) { if (DSUI.touchBind) DSUI.touchBind(u); } });       // with the kit's touch layer (shown only while the thumbs are the input in hand)
+  DSUI.define('hud', { name: 'In-run HUD', group: 'The run', kind: 'world', over: true, look: 'b', parts, edge: (St, u) => runEdge(St, u) + (DSUI.touchHTML ? DSUI.touchHTML(St, u) : ''), stage: () => '', keys: {}, back: noop, enter(u) { if (DSUI.touchBind) DSUI.touchBind(u); } });       // with the kit's touch layer (shown only while the thumbs are the input in hand)
   window.addEventListener('touchstart', () => { if (ui.pad !== 'touch') ui.setPad('touch'); }, { passive: true, capture: true });       // a touch anywhere brings the touch marks and the touch layer back, also after a controller was in hand
   let prevHand = null, prevSpells = null, lastHand = '', lastSpells = '', lastG = null, resync = 0;
   const hudState = g => {
@@ -163,7 +164,11 @@ export function mountKit(env) {
   const setZones = g => {       // the zones the save owns, from the field (the kit counts them by what was bought)
     const U = S.unl || (S.unl = {}); ['mz2', 'mz3', 'mz4'].forEach((k, i) => { U[k] = g.field.monsters.length > i + 1; }); ['sz2', 'sz3', 'sz4'].forEach((k, i) => { U[k] = g.field.spells.length > i + 1; });
   };
-  const values = g => Object.assign(hudValues(g, { clock: runClock(g), area: (g.stageSpec && g.stageSpec.name) || '' }), bossKit(g), rideKit(g));
+  let areaWas = '', areaT = 0;       // the place name shows for five seconds when it changes (a run's start, the next stage), then the plate is gone
+  const values = g => { const area = (g.stageSpec && g.stageSpec.name) || '', now = performance.now(), clock = runClock(g), m = /^(STAGE \d+|DUEL ON)\s*(.*)$/.exec(clock), sp = g.stageSpec;
+    if (area !== areaWas) { areaWas = area; areaT = now; }
+    const stagePct = g.duelOn ? 100 : sp && sp.clock > 0 ? Math.round(Math.min(100, Math.max(0, (g.sc || 0) / sp.clock * 100)) * 10) / 10 : 0;       /* the stage's clock run down so far: the bar ends at the boss */
+    return Object.assign(hudValues(g, { clock, area }), { clockL: m ? m[1] : '', clockN: m ? m[2] : clock, stagePct, areaOn: !!area && now - areaT < 5000 }, bossKit(g), rideKit(g)); };
   // the pieces the kit's own HUD has no style for (the boss bar's slam, the ride meter's Flow pips, a game banner's long line), in the kit's tokens and q units
   { const css = document.createElement('style'), q = n => `calc(var(--q)*${n})`;
     css.textContent = `.kboss{opacity:0;transition:opacity .3s}.kboss.on{opacity:1}.kbn.slam{animation:dsui-slam .42s cubic-bezier(.2,1.5,.3,1) both;color:var(--ember)}
@@ -172,27 +177,29 @@ export function mountKit(env) {
       .pz{display:none}.dsui.pad-touch .pz{display:inline-block;margin-left:${q(1.6)};font-size:${q(3)};padding:${q(.5)} ${q(1.4)};vertical-align:${q(.4)};box-shadow:inset 0 0 0 ${q(.25)} var(--gold-d);border-radius:${q(1)};color:var(--gold)}.dsui.pad-touch [data-pause]{pointer-events:auto}
       .banner.game .bt{font-size:${q(3)};max-width:${q(120)};margin:0 auto;line-height:1.15}.banner.game .orn{width:${q(30)}}`;
     (ui.el.getRootNode() || document.head).appendChild(css); }
-  let kb = null, kbKind = '';
-  setKitBanner((t, upd) => {       // the game's banners on the kit's own banner: one at a time, the game's queue keeps the timing
-    if (t == null) { if (kb) kb.classList.remove('on'); kb = null; kbKind = ''; return; }
+  let kb = null, kbKind = '', held = null;
+  const kitBanner = (t, upd) => {       // the game's banners on the kit's own banner: one at a time, the game's queue keeps the timing
+    if (t == null) { held = null; if (kb) kb.classList.remove('on'); kb = null; kbKind = ''; return; }
     if (!hudOn || ui.cur !== 'hud') return;
     if (ui._mom && ui._mom.kind === 'boss' && ui._mom.name && String(t).includes(ui._mom.name)) { ui._mom.line(t); return; }       /* a boss arriving: its banner is the line under its name */
+    if (ui._mom) { held = [t, upd]; if (kb) kb.classList.remove('on'); kb = null; kbKind = ''; return; }       /* a big moment has the screen: the banner waits and shows when it ends, if the game still holds it */
     const kind = String(t).replace(/[0-9]+/g, '#');       // the same banner again, or the same words with new numbers: the line changes, the banner does not start over
     if ((upd || kind === kbKind) && kb && kb.classList.contains('on')) { const n = kb.querySelector('.bt'); if (n && n.textContent !== t) n.textContent = t; return; }
     kbKind = kind;
     quiet = true; try { kb = ui.banner({ title: t, tone: /boss|hunt|horde|wake|rises|gate|time is up/i.test(t) ? 'ember' : /flow/i.test(t) ? 'cyan' : 'gold', hold: 60000 }); } finally { quiet = false; } kb.classList.add('game');       // the game's banners kept their own sounds: the kit's banner sting is for the kit's moments
-  });
-  let cardT = 0, quiet = false;
+  };
+  setKitBanner(kitBanner);
+  let cardT = 0, quiet = false, bossUp = false;
   const run = {
     show(g) {
-      if (!g || !g.field) return; const fresh = lastG !== g; lastG = g; setZones(g); fromRun(g);
+      if (!g || !g.field) return; const fresh = lastG !== g; lastG = g; if (fresh) areaWas = ''; setZones(g); fromRun(g);
       const h = hudState(g); if (fresh || ui.cur !== 'hud') { prevHand = h.hand; prevSpells = h.spells; lastHand = h.hk; lastSpells = h.sk; }
       Object.assign(S, values(g), { act: 0 }); S.items = (S.items || []).slice(); if (fresh) S._fresh = true;
       setHud(true); if (ui.cur !== 'hud') ui.show('hud', { instant: true, push: false }); else ui.stay();       /* a menu page still on its way in is dropped: the run has the HUD */
     },
     frame(g) {
       if (!hudOn || ui.cur !== 'hud' || !g.field) return;
-      ui.set(values(g));
+      const v = values(g); ui.set(v); if (!!v.bossOn !== bossUp) { bossUp = !!v.bossOn; ui.el.classList.toggle('boss-up', bossUp); }       /* the boss's plate under the clock: the game's banners drop below it */
       const h = hudState(g);
       if (h.hk !== lastHand) {
         const ops = handOps(prevHand, h.hand); S.hand = prevHand.map(m => (m ? Object.assign({}, m) : null)); let anim = false;
@@ -295,7 +302,7 @@ export function mountKit(env) {
   ui.el.addEventListener('pointerup', e => { if (hudOn && ui.cur === 'hud' && ui.pad === 'touch' && e.target.closest && e.target.closest('[data-pause]') && env.pause) env.pause(); });       // on a touch screen the clock plate is the pause button (it wears a small pause mark there)
   let fedBoost = -1, fedSpecial = null, fedUse = null;
   const touchFeed = f => { if (!hudOn || ui.cur !== 'hud') { fedBoost = -1; fedSpecial = fedUse = null; return; } const b = Math.round(Math.max(0, Math.min(1, +f.boost || 0)) * 20) / 20, p = {}; if (b !== fedBoost) p.boost = fedBoost = b; if (!!f.special !== fedSpecial) p.specialOn = fedSpecial = !!f.special; if (p.boost !== undefined || p.specialOn !== undefined) ui.set(p); if (!!f.use !== fedUse) { fedUse = !!f.use; DSUI.touchUse(ui, fedUse ? 'USE' : ''); } };
-  ui.on('moment', e => document.body.classList.toggle('bmOn', !!e.on));       /* a big moment (a Fusion forming, a boss arriving): the page's own labels, hints and minimap step back with the HUD */
+  ui.on('moment', e => { document.body.classList.toggle('bmOn', !!e.on); if (!e.on && held) { const h = held; held = null; kitBanner(h[0], h[1]); } });       /* a big moment (a Fusion forming, a boss arriving): the page's own labels, hints and minimap step back with the HUD */
   ui.on('sfx', e => { if (env.sfx && !quiet) env.sfx(e.name, e.arg, e.step); });
   const title = DSUI.screens.title, kitDoor = title.acts.door;
   title.acts.door = (u, id) => {
