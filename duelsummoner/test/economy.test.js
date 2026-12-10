@@ -2,7 +2,6 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 import { Game } from '../src/sim/game.js'; import { newBot, botRecord } from '../tools/bot.mjs';
 import { perfectRun, potOf, takeGold, runGold, goldOut } from '../src/sim/econ.js';
 import { DECK_BOX } from '../src/data/meta.js'; import { GOD_PRICE } from '../src/data/court.js'; import { BOARD_PRICE } from '../src/core/wardrobe.js';
-import { chestPrice } from '../src/sim/world.js';
 const big = (seed, difficulty) => new Game(seed, { mode: 'run', duelist: 'kael', difficulty, terrain: 'open' });
 
 test('economy: the most a run can pay sits at the top of each mode (about 500, 1,410 and 3,460)', () => {
@@ -15,7 +14,7 @@ test('economy: an act pays from its pot; killing faster does not add to it; noth
   g.sc = 0; assert.equal(goldOut(g, 'kills'), 0, 'the kills share is dealt across the act'); assert.equal(goldOut(g, 'places'), Math.floor(P.places));
   g.sc = 720; let n = 0; for (let i = 0; i < 1000; i++) n += takeGold(g, 'kills', 3); assert.equal(n, Math.floor(P.kills), 'a wipe build empties the share and no more');
   g.t = 59; g.coinsGained = 500; assert.equal(runGold(g), 0); g.t = 180; assert.equal(runGold(g), 500 + 9, 'what was picked up and 3 gold a minute');
-  assert.equal(chestPrice(g), 0);
+  assert.ok(!('opened' in g.world), 'no chest count drives a price');
 });
 
 test('economy: a bot playing 3 minutes of Easy banks about what an early death should (Bible: 25), far from the 801 coins it once picked up', () => {

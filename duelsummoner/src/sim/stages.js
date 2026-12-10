@@ -419,12 +419,12 @@ export function descentTick(g, dt) {
   if (g.desc.t >= RUNSPEC.descentSeconds) swapStage(g);
 }
 function swapStage(g) {
-  const p = g.p, carried = g.chests.filter(c => !c.open).length, prevOpened = g.world.opened;
+  const p = g.p, carried = g.chests.filter(c => !c.open).length;
   g.scTotal += g.sc; g.stage++; g.desc = null;
   g.sp = []; g.chests = []; g.en.alive.fill(0); g.shots.alive.fill(0); g.pick.alive.fill(0);
   g.tele.forEach(o => { o.on = false; }); g.fx.forEach(o => { o.on = false; }); g.eb.forEach(o => { o.on = false; }); g.btraps.forEach(o => { o.on = false; });
   g.storm = null; g.offer = null; g.flow.valid = false;
-  initStage(g); loadStageMap(g, g.stage); if (g.v2) x4Stage(g);       /* Wildcard Crown */ g.world = buildWorld(g); if (g.map.big) streamWorld(g, 0); g.world.opened = Math.round(prevOpened * RUNSPEC.chestPriceCarry);
+  initStage(g); loadStageMap(g, g.stage); if (g.v2) x4Stage(g);       /* Wildcard Crown */ g.world = buildWorld(g); if (g.map.big) streamWorld(g, 0);
   p.sliding = false; p.dashT = 0;
   healP(g, (p.maxHp - p.hp) * RUNSPEC.descentHeal);
   g.field.redraws++;                                            // one free Redraw at the start of each stage

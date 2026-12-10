@@ -579,7 +579,7 @@ DSUI.css += QS(`
 .dsui .fr-row.foc{height:12.4q;font-size:8.6q;color:var(--lbN);text-shadow:none;background:linear-gradient(var(--lbG) 0 86%,var(--lbGd) 86%);border-color:#000;margin-bottom:4.6q}
 .dsui .fr-row.foc i,.dsui .fr-row.foc small{display:block}
 .dsui.b .fr-row.foc i{scale:1.35}
-.dsui.look-b .f-colh{color:var(--lbSa);letter-spacing:.06em;text-shadow:.3q .3q 0 #000}
+.dsui.look-b .f-colh{color:var(--lbSa);letter-spacing:0;text-transform:none;font-weight:700;text-shadow:.3q .3q 0 #000}       /* plain case, no spacing: the land names fit their columns at the phone's 9 px floor */
 .dsui.look-b .f-tile{background:var(--lbF);box-shadow:none;border:max(1.5px,.4q) solid #000;box-sizing:border-box}
 .dsui.look-b .f-tile.ghost{background:#120e24}
 .dsui.look-b .f-tile img.lock{filter:grayscale(1) brightness(.45) contrast(1.1);opacity:.9}
@@ -999,7 +999,7 @@ function offerScreen(id, name, kind, title, capf, promptsf, own2) {
 offerScreen('levelup', 'Level-up offer', 'level', 'Choose one', S => 'Level ' + S.level, (S, ui) => ui.P('A', 'Take') + (own.tool(S, 'redraw') ? ui.P('Y', 'Redraw · ' + S.redraws) : '') + (own.tool(S, 'exile') ? ui.P('X', 'Exile · ' + S.exiles) : '') + (own.tool(S, 'pass') ? ui.P('B', 'Pass') : ''));
 offerScreen('shrine', 'Shrine of blessings', 'shrine', 'The shrine answers', S => 'Shrine ring · one full lap', (S, ui) => ui.P('A', 'Take') + ui.P('B', 'Ride on'));
 /* a free item: the Witness Stones, a park's prize, the Press (a copy of one held); the game names which in S.offer.cap and S.offer.title */
-offerScreen('witness', 'Free item', 'item', 'Take one, free', S => (S.offer && S.offer.kind === 'item' && S.offer.cap) || 'Witness Stones', (S, ui) => ui.P('A', 'Take') + ui.P('B', 'Leave it for later'));
+offerScreen('witness', 'Item', 'item', 'Take one', S => (S.offer && S.offer.kind === 'item' && S.offer.cap) || 'Witness Stones', (S, ui) => ui.P('A', 'Take') + ui.P('B', 'Leave it for later'));
 /* the Relic Broker's stall: a buy keeps the stall open (the game sends the same screen again with that card sold), a sold or too-dear card says no */
 offerScreen('broker', 'Relic Broker', 'shop', 'The Relic Broker', S => 'Coins · ' + ((S.offer && S.offer.coins) || 0), (S, ui) => ui.P('A', 'Buy') + ui.P('B', 'Leave the stall'), {
   take(ui, i, node, o, def) { if (o.sold || o.cant) { ui.emit('sfx', { name: 'no' }); if (node) restart(node, 'nope'); return; }
@@ -1019,7 +1019,7 @@ DSUI.define('chest', { name: 'Chest: the climb', group: 'The run', kind: 'pause'
   cur(S) { const c = S.chest || {}, pool = D().items; return { k: CHESTS[(c.kind == null ? (S.ofSeed || 0) : c.kind) % 3], it: (c.item && pool.find(i => i.id === c.item)) || pool[((S.ofSeed || 0) * 13 + 3) % pool.length] }; },
   stage(S, ui) { const { k, it } = this.cur(S), full = S.items.length >= 6, pr = 'left:0;right:0;justify-content:center;bottom:5q';
     return `<div class="rvw ph-0">
-     <div class="abs" style="left:6q;top:6q" data-in><div class="cap">${esc(S.area)}</div><div class="disp gold" style="font-size:5.6q">${k.n}</div><div class="num gold" style="font-size:2.2q">Earned · ${k.how}</div></div>
+     <div class="abs" style="left:6q;top:6q" data-in><div class="cap">${esc(S.area)}</div><div class="disp gold" style="font-size:5.6q">${k.n}</div><div class="num gold" style="font-size:2.2q">${S.chest && S.chest.line ? esc(S.chest.line) : 'Earned · ' + k.how}</div></div>
      <div class="rv s0 t-c idle" style="left:60q;top:60q"><div class="rv-glow"></div><div class="rv-rays"></div><div class="rv-rays b"></div><div class="rv-beam"></div><div class="rv-chest">${ui.img(k.art)}</div><div class="rv-seam"></div><div class="rv-item">${ui.img(it.id)}</div><div class="rv-tier"></div><div class="rv-gems">${LAD_ITEM.map(r => `<b style="--gc:${RCOL[r]}"></b>`).join('')}</div></div>
      <div class="rv-info ${tcl(it.r)}" style="left:104q;top:26q;width:64q"><div class="rq rel" style="padding:4q 4.4q"><div class="cap" style="color:var(--rc);letter-spacing:.3em">${RN[it.r]} item</div><div class="disp gold" style="font-size:6q;margin:.6q 0 1.2q">${esc(it.n)}</div><p class="f2" style="font-size:2.5q;margin:0">${esc(it.t)}</p><div class="cap" style="margin-top:2.4q">${full ? 'Your six places are full' : 'Takes place ' + (S.items.length + 1) + ' of 6'}</div></div></div>
      <div class="prompts" data-ph="0" style="${pr}">${ui.P('A', 'Open')}${ui.P('B', 'Leave it')}</div>

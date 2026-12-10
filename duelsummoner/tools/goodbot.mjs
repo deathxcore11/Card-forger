@@ -63,7 +63,7 @@ function goal(g, bot) {
   const p = g.p, W = g.world, sk = bot.sk; if (!W) return null;
   const R2 = sk.roam * sk.roam; let best = null, bd = R2;
   const consider = o => { const dd = (o.x - p.x) ** 2 + (o.z - p.z) ** 2; if (dd < bd && !bot.skip.has(o)) { bd = dd; best = o; } };
-  for (const c of W.cchests || []) if (!c.open && (c.free || g.coins >= 30)) consider(c);
+  for (const c of W.cchests || []) if (!c.open) consider(c);       /* no chest is ever bought */
   for (const s of W.stones || []) if (!s.used) consider(s); for (const s of W.shrines || []) if (!s.done) consider(s);
   if (best) { const near = Math.hypot(best.x - p.x, best.z - p.z) < 3.5; if (near) { if (++bot.stay > 70) { bot.skip.add(best); bot.stay = 0; } } else bot.stay = 0; return { t: { x: best.x, z: best.z }, hold: near }; }
   if (g.tickN - bot.hdT > 60 * 14 || (bot.lastX !== undefined && Math.hypot(p.x - bot.lastX, p.z - bot.lastZ) < 0.5 && g.tickN - bot.hdT > 120)) {

@@ -105,7 +105,7 @@ export function X4_GUST(g) {
   const caught = []; for (let i = 0; i < e.max; i++) { if (!e.alive[i]) continue; const dx = e.x[i] - p.x, dz = e.z[i] - p.z, d2 = dx * dx + dz * dz; if (d2 < S.r * S.r && d2 > 1e-6) { const d = Math.sqrt(d2); if (!e.ace[i]) { e.x[i] += dx / d * S.push; e.z[i] += dz / d * S.push; } damageEnemy(g, i, S.dmg, { noChain: true, noCrit: true, elem: ELEMENTS.wind.bit }); caught.push(i); } }
   g.curSrc = prev; if (caught.length && has(g, 'trap-spring')) v2Trap(g, caught);       /* Gust Spring: the gust that took Gust Ward's place */ addFx(g, { type: 'ring', owner: 2, el: 'wind', x: p.x, y: p.y + 0.3, z: p.z, r: S.r, dur: 0.35, color: 0xe0f0e0 }); g.emit('gust', p.x, p.z, S.r);
 }
-// ---- a chest was opened (a chest, a paid chest or a park chest)
+// ---- a chest was opened (a Card Chest, a Sealed Chest or a park chest)
 export function x4Chest(g) { if (has(g, 'tithe-bowl')) x4(g).chests++; }
 // ---- a trick landed clean (Rally Flag drops its flag where you land)
 export function x4Land(g) { if (has(g, 'rally-flag')) { const p = g.p; x4(g).flag = { x: p.x, z: p.z, t: X4.flag.t }; addFx(g, { type: 'ring', owner: 2, x: p.x, y: p.y + 0.2, z: p.z, r: X4.flag.r, dur: 0.5, color: 0xe0b765 }); g.emit('rallyflag', p.x, p.z, 0); } }

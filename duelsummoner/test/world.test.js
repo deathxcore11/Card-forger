@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/sim/game.js';
 import { heightAt } from '../src/sim/terrain.js';
-import { chestPrice, breakVasesNear, nearestProp, useProp } from '../src/sim/world.js';
+import { shopPrice, breakVasesNear, nearestProp, useProp } from '../src/sim/world.js';
 import { addItem, addBlessing, buildOffer } from '../src/sim/field.js';
 import { ENCOUNTERS as E } from '../src/data/encounters.js';
 import { ITEMS } from '../src/data/items.js';
@@ -77,21 +77,20 @@ test('Shrine of Tribute: hold 5 s inside the ring; leaving pauses, then decays; 
   assert.ok(c0 < 3);
 });
 
-test('Card Chests: price rises with each chest, rarity is shown, you must be able to pay', () => {
-  const g = quiet(new Game(8)); const cs = g.world.cchests; const prices = [];
+test('Card Chests are never bought: each opens with no coins and costs nothing (owner, 10 Dec)', () => {
+  const g = quiet(new Game(8)); const cs = g.world.cchests;
   for (let k = 0; k < 4; k++) {
-    const c = cs[k]; at(g, c); const p = chestPrice(g); prices.push(p); g.coins = 0; useProp(g, nearestProp(g)); assert.equal(g.offer, null, 'cannot open without coins');
-    g.coins = 1000; useProp(g, nearestProp(g)); assert.ok(g.offer && g.offer.type === 'chest'); assert.equal(g.coins, 1000 - p); g.choose(0);
+    const c = cs[k]; at(g, c); g.coins = 0; const p = nearestProp(g); assert.ok(p && !/free|cost|coin/i.test(p.text), 'the prompt names no price: ' + (p && p.text));
+    useProp(g, p); assert.ok(g.offer && g.offer.type === 'chest', 'opens with 0 coins'); assert.equal(g.coins, 0); g.choose(0);
   }
-  assert.deepEqual(prices, [30, 66, 126, 210]); assert.equal(g.world.opened, 4);              // additive: 30, 66, 126, 210 (Medium)
+  assert.equal(g.chestsOpenedTotal, 4);
 });
 
-test('items change the run: armour, free chests, discount, regen, coins, luck, dash cooldown, air jump', () => {
+test('items change the run: armour, discount, regen, coins, luck, dash cooldown, air jump', () => {
   const g = quiet(new Game(9)); g.god = false;
   addItem(g, 'bronze-scale'); g.p.hp = 100; g.hurtPlayer(8); assert.equal(Math.round(g.p.hp), 93, '+1 armour');
   g.hurtPlayer(1); assert.ok(Math.abs(g.p.hp - (100 - 9 * 5 / 6)) < 1e-9, 'a small hit is cut by the same sixth, no flat floor: ' + g.p.hp);
-  addItem(g, 'jar-of-avarice'); g.world.opened = 4; assert.equal(chestPrice(g), 0, 'every 5th chest is free');
-  addItem(g, 'traders-seal'); g.world.opened = 1; assert.equal(chestPrice(g), Math.round(66 * 0.75));
+  addItem(g, 'traders-seal'); assert.equal(shopPrice(g, 60), 45, 'the Broker 25% cheaper');
   addItem(g, 'clay-heart'); assert.equal(g.p.maxHp, 115); addItem(g, 'bandaged-hand'); g.p.hp = 50; run(g, 5); assert.ok(g.p.hp >= 50.9, 'regen');
   addItem(g, 'travelling-cloak'); g.step(1 / 60, { ...idle, dash: true }); assert.ok(Math.abs(g.p.dashCd - 1.1 * 0.85) < 0.03);
   addItem(g, 'scarab-charm'); const c0 = g.coins; for (let i = 0; i < 20; i++) { g.pick.alive[i] = 1; g.pick.kind[i] = 1; g.pick.x[i] = g.p.x; g.pick.z[i] = g.p.z; g.pick.y[i] = g.p.y; g.pick.val[i] = 1; } run(g, 0.3);

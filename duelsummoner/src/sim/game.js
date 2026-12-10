@@ -270,8 +270,8 @@ export class Game {
     }
     if (!chest && prop) {
       this.prompt = prop.text;
-      const freeDrop = (prop.type === 'cchest' && prop.obj.free) || prop.type === 'stone';
-      if (!this.offer && ((cmd && cmd.use) || (this.opts.autoLoot && freeDrop && !(prop.obj.autoAt > this.t)))) { prop.obj.autoAt = this.t + 5; useProp(this, prop); return; }       // free drops open as you pass; anything with a price still asks
+      const rideOpen = prop.type === 'cchest' || prop.type === 'stone';
+      if (!this.offer && ((cmd && cmd.use) || (this.opts.autoLoot && rideOpen && !(prop.obj.autoAt > this.t)))) { prop.obj.autoAt = this.t + 5; useProp(this, prop); return; }       // every chest and Witness Stone opens as you pass (no chest is ever bought); a shrine, a broker or an altar still asks
     }
     if (!chest && !prop) { const st = storyNear(this); if (st) { this.prompt = '{use}: read'; if (cmd && cmd.use && !this.offer) readStory(this, st); return; } }       /* a story site's mark: the action button reads its line (src/sim/story.js) */
     if (!chest && !prop) for (const s of this.world.shrines) if (!s.done) { const dx2 = p.x - s.x, dz2 = p.z - s.z; if (dx2 * dx2 + dz2 * dz2 < 36) this.prompt = 'Hold the ring: ' + s.charge.toFixed(1) + ' / ' + 5 + ' s' + (s.charge > 0 && dx2 * dx2 + dz2 * dz2 > 20 ? ' (stay inside)' : ''); }
@@ -355,7 +355,7 @@ export class Game {
     for (let k = 0; k < n && ids.length; k++) { const id = ids.splice(Math.floor(this.rl() * ids.length), 1)[0], slot = this.field.spells.findIndex(x => !x); if (slot >= 0) this.field.spells[slot] = { id, level: 1, cd: 0, rootFx: 0 }; }
     recompute(this);
   }
-  runStats() { return { time: this.t, kills: this.kills, level: this.level, fusions: this.fusions, bossKilled: this.bossKilled, wardenKilled: this.wardenKilled, overtime: this.overtimeSeconds(), trapSet: this.trapEver, chests: this.world.opened, vases: this.vasesBroken }; }
+  runStats() { return { time: this.t, kills: this.kills, level: this.level, fusions: this.fusions, bossKilled: this.bossKilled, wardenKilled: this.wardenKilled, overtime: this.overtimeSeconds(), trapSet: this.trapEver, chests: this.chestsOpenedTotal || 0, vases: this.vasesBroken }; }
 
   results(ctx) { return runResults(this, ctx); }
   overtimeSeconds() { return this.lastHand ? this.lastHand.t : this.mode !== 'classic' ? (this.duelOn ? this.otT : this.ot2 ? this.ot2.t : 0) : Math.max(0, this.t - RUN.overtime.from); }

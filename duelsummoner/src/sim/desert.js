@@ -111,10 +111,10 @@ export function ruleDeath(g, i, K, x, y, z) {
     for (const s of [-1, 1]) { if (!spawnEnemy(g, 'urnSplitter', { x: x + s * 0.7, z })) continue; const j = g.lastSlot; e.gen[j] = gen + 1; e.hp[j] = e.mhp[j] = hp; e.size[j] = sz; e.fresh[j] = 0; }
     g.emit('split', x, z);
   } else if (K.rule === 'thief' && e.loot[i] > 0) dropPickup(g, PICK_COIN, x, y, z, Math.ceil(e.loot[i] * 2));       // all it stole, and as much again
-  else if (K.rule === 'mimic') { placeObject(g, 'cchest', { x, y, z, free: true }); g.event('banner', 'The Wrapped Mimic falls. Its chest is yours.'); }
+  else if (K.rule === 'mimic') { placeObject(g, 'cchest', { x, y, z }); g.event('banner', 'The Wrapped Mimic falls. Its chest is yours.'); }
 }
 
-// ---- the Wrapped Mimic: a paid chest that breathes ----
+// ---- the Wrapped Mimic: a chest at its spot that breathes ----
 export function mimicOut(g, c, bit) {
   c.open = true; c.gone = true;
   if (!spawnEnemy(g, 'wrappedMimic', { x: c.x, z: c.z })) return;

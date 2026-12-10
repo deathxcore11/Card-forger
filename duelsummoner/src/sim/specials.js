@@ -106,7 +106,7 @@ const credit = (g, sp) => { g.roleKills[sp.role || 'other']++; g.emit('elitefall
 function dropChest(g, x, y, z, sp) {
   if (sp && sp.park) { dropPickup(g, PICK_XP, x + 1.2, y, z, 30); parkFoeDrop(g, sp); return; }       // a park's elite or guardian: its own chest at its spot (src/sim/parkfoes.js)
   dropPickup(g, PICK_XP, x + 1.2, y, z, 30);
-  if (sp && sp.drop === 'card') { g.world.cchests.push({ x, y, z, open: false, rarity: 'rare', free: true }); g.event('banner', 'A Card Chest appears, free.'); g.emit('lootdrop', x, z); }
+  if (sp && sp.drop === 'card') { g.world.cchests.push({ x, y, z, open: false, rarity: 'rare', drop: true }); g.event('banner', 'A Card Chest drops.'); g.emit('lootdrop', x, z); }
   else { g.chests.push({ x, y, z, open: false, kind: 'sealed' }); g.event('banner', 'A sealed chest appears.'); g.emit('lootdrop', x, z); }
   if (g.opts.roster && sp && ((sp.role && sp.role !== 'elite') || g.rl() < REACTOR.eliteChance)) { g.chests.push({ x: x - 2.6, y, z: z + 1.2, open: false, kind: 'reactor' }); g.event('banner', 'A Fusion Reactor drops.'); g.emit('lootdrop', x - 2.6, z + 1.2); }       // every boss, and now and then an elite
 }

@@ -2,7 +2,7 @@
 const out = process.argv[2], b = await launch({ out, query: '?debug&seed=1' }); await b.send('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
 await b.evalIn(`(async()=>{ const D = window.__ds; D.pickDuelist('kael'); D.start(); await new Promise(r => setTimeout(r, 1500)); D.game.god = true; return 1; })()`);
 // item 6: a paid chest label, unaffordable then affordable
-console.log(await b.evalIn(`(async()=>{ const D = __ds, g = D.game, p = g.p; const c = g.world.cchests.find(c => !c.free && !c.trophy); p.x = c.x - 6; p.z = c.z; p.y = c.y; g.coins = 5; D.chase.reset(); D.input.yaw = Math.PI / 2; await new Promise(r => setTimeout(r, 600));
+console.log(await b.evalIn(`(async()=>{ const D = __ds, g = D.game, p = g.p; const c = g.world.cchests.find(c => !c.drop && !c.open); p.x = c.x - 6; p.z = c.z; p.y = c.y; g.coins = 5; D.chase.reset(); D.input.yaw = Math.PI / 2; await new Promise(r => setTimeout(r, 600));
   const read = () => [...document.querySelectorAll('.wtag')].filter(e => e.style.display !== 'none' && /Card Chest/.test(e.textContent)).map(e => e.textContent + ' | ' + e.className + ' | ' + getComputedStyle(e).color);
   const a = read(); g.coins = 200; await new Promise(r => setTimeout(r, 300)); const b2 = read(); return JSON.stringify({ poor: a, afford: b2 }); })()`));
 await b.shot('chest_label');

@@ -91,7 +91,7 @@ export class Minimap {
     c.fillStyle = '#e0452c'; const e = g.en; for (let i = 0; i < e.max; i++) if (e.alive[i] && ex(e.x[i], e.z[i])) c.fillRect(X(e.x[i]) - 1, X(e.z[i]) - 1, 2, 2);
     const W = g.world;
     if (W) {
-      for (const k of W.cchests || []) if (ex(k.x, k.z)) sq(k.x, k.z, k.open ? '#7a7a86' : k.free || k.trophy ? '#ffffff' : '#ffd23f', r0);          // chests
+      for (const k of W.cchests || []) if (ex(k.x, k.z)) sq(k.x, k.z, k.open ? '#7a7a86' : '#ffffff', r0);          // chests: white, as nothing in a chest is bought (owner, 10 Dec); grey once open
       if (W.relic && !W.relic.taken && ex(W.relic.x, W.relic.z)) {                                                           // the screen-clear relic: a white four-point star with a dark edge, 1.6 times a chest mark, only once the ground there is explored
       const cx = X(W.relic.x), cy = X(W.relic.z), R = r0 * 1.6 * 1.5, q = R * 0.28; c.beginPath(); c.moveTo(cx, cy - R); c.lineTo(cx + q, cy - q); c.lineTo(cx + R, cy); c.lineTo(cx + q, cy + q); c.lineTo(cx, cy + R); c.lineTo(cx - q, cy + q); c.lineTo(cx - R, cy); c.lineTo(cx - q, cy - q); c.closePath();
       c.fillStyle = '#ffffff'; c.fill(); c.lineWidth = 1.5; c.strokeStyle = '#1a1020'; c.stroke();
@@ -108,7 +108,7 @@ export class Minimap {
       const x = X(g.circle.x), z = X(g.circle.z), R = (big ? 7 : 4.5) * (1 + 0.15 * Math.sin(performance.now() / 180)); c.lineWidth = big ? 3 : 2; c.strokeStyle = '#1a0806'; c.beginPath(); c.arc(x, z, R + 1.5, 0, 7); c.stroke();
       c.strokeStyle = '#ff5a40'; c.beginPath(); c.arc(x, z, R, 0, 7); c.stroke(); c.fillStyle = '#ffd0c0'; c.beginPath(); c.arc(x, z, R * 0.35, 0, 7); c.fill();
     }
-    for (const ch of g.chests.concat(((g.world && g.world.cchests) || []).filter(k => k.trophy || k.free))) if (!ch.open) {       // every drop still on the ground is pinned, seen or not (owner, 28 Nov)
+    for (const ch of g.chests.concat(((g.world && g.world.cchests) || []).filter(k => k.drop))) if (!ch.open) {       // every drop still on the ground is pinned, seen or not (owner, 28 Nov)
       const cx = X(ch.x), cz = X(ch.z), q = big ? 1.7 : 1; c.fillStyle = (Math.floor(performance.now() / 350) % 2) ? '#ffe08a' : '#ff9d2a'; c.beginPath(); c.moveTo(cx, cz - 5 * q); c.lineTo(cx + 4 * q, cz); c.lineTo(cx, cz + 5 * q); c.lineTo(cx - 4 * q, cz); c.closePath(); c.fill(); c.lineWidth = 1; c.strokeStyle = '#000'; c.stroke();
     }
     if (g.pobj) for (const k of Object.keys(g.pobj.parks)) { const PS = g.pobj.parks[k], x = X(PS.x), z = X(PS.z), R = big ? 7 : 4;       // the park objectives: a park ridden this run is ringed in gold; a cleared one is stamped, a gold seal with a tick (on the overview too)

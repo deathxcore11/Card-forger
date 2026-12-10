@@ -47,7 +47,6 @@ import { updateEngine, setActorLight, makeSky, setShadeMask, E, MASK, setSunRing
 import { poolSpots } from './gen/road.js';
 import { lookFor, buildPaletteLUT, STAGE_LOOK as STAGE_LOOK_LIST } from './data/look.js';
 import { Bars } from './view/bars.js';
-import { chestPrice } from './sim/world.js';
 import { heightAt } from './sim/terrain.js';
 import { gameId } from './core/summonUnlocks.js';
 import { viewH as openViewH } from './gen/open/terrain.js';
@@ -789,7 +788,7 @@ function onEvent(type, a, b, c, data) {
   else if (type === 'banked') { rideBanked(data); schoolDid('banked'); }
   else if (type === 'flowup') { showBanner('FLOW x' + data); if (data >= 2) musicSting('gearUp', data); }
   else if (type === 'sealcrack') { sealToast.crack(); fx.ring(ip.x, ip.y + 1.2, ip.z, 2.4, 0xb8913f, 0.5); fx.burst(ip.x, ip.y + 1.4, ip.z, 14, 0xd8b86a, 2.6, 3.5, 0.16, 0.6, 5); }       // a feat broke an Oath seal: the Oath itself is named on the results screen
-  else if (type === 'banner') { if (/^This chest costs/.test(data)) tagPulse = performance.now() + 900; else showBanner(keyWords(data, inputMode())); }       // a refused chest pulses its price tag instead of a banner
+  else if (type === 'banner') showBanner(keyWords(data, inputMode()));
   else if (type === 'offer') { drawHud(game, true); setMode('offer'); showOfferX(); if (game.mode !== 'classic' && game.opts.terrain !== 'open' && (game.stage || 0) < 2) setTimeout(() => prewarmStage(game.seed, (game.stage || 0) + 1), 60); }       // the next stage is drawn while the player reads the offer
   else if (type === 'levelup') { host.haptic('levelup'); fx.ring(ip.x, ip.y, ip.z, game.big ? 9 : 3.2, 0xffd56a, 0.55); fx.burst(ip.x, ip.y + 1, ip.z, game.big ? 44 : 22, 0xffe08a, game.big ? 5 : 3, 6, 0.22, 0.8, 4); if (game.big) { fx.ring(ip.x, ip.y + 0.1, ip.z, 5, 0xfff2c0, 0.35); fx.shake(0.18); } }       // the level-up nova punches
   else if (type === 'hit') { actors.hitAt(b, c, data); juice.hit(b, heightAt(b, c) + 0.9, c, data >> 1, data & 1); const near = (b - ip.x) * (b - ip.x) + (c - ip.z) * (c - ip.z) < 2.6; fx.number(b, near ? ip.y + 3 : Math.min(heightAt(b, c), 40) + 1.7, c, a, data); }       // a number never sits on the duelist: from an enemy beside him it floats above his head       // at the target's own height, not a fixed 1.7 m
@@ -1019,16 +1018,16 @@ function landmarkTags() {
   const add = (o, text, cls, y) => { const dx = o.x - p.x, dz = o.z - p.z, d2 = dx * dx + dz * dz; if (d2 < 30 * 30 && !(d2 < 36 && game.prompt)) out.push({ x: o.x, y: (o.y || 0) + y, z: o.z, text, cls, d2 }); };       // within 6 m the hint line has taken over (Hold the ring, open, buy): the label would sit on the rider
   if (W) {
     const spentFor = o => { if (!doneAt.has(o)) doneAt.set(o, performance.now()); return performance.now() - doneAt.get(o) < 3000; };       // a 'used' label fades out after 3 s (the object keeps its used colour)
-    for (const s of W.stones || []) if (!s.used || spentFor(s)) add(s, s.used ? 'Witness Stone: used' : 'Witness Stone: 1 free item of 3', s.used ? 'spent' : 'free', 2.1);
+    for (const s of W.stones || []) if (!s.used || spentFor(s)) add(s, s.used ? 'Witness Stone: used' : 'Witness Stone: 1 item of 3', s.used ? 'spent' : 'free', 2.1);
     for (const s of W.shrines || []) if (!s.done || spentFor(s)) add(s, s.done ? 'Shrine of Tribute: done' : game.big ? (SHRINE_ASK[s.form] || SHRINE_ASK.stand) : 'Shrine of Tribute: hold the ring, pick a boon', s.done ? 'spent' : 'free', 2.4);
     if (W.broker) add(W.broker, 'Relic Broker: shop', 'shop', 2.6);
     if (W.altar && (!W.altar.used || spentFor(W.altar))) add(W.altar, W.altar.used ? 'Altar: used' : 'Altar of Tribute: banish or tribute', W.altar.used ? 'spent' : 'seal', 2.4);
-    for (const c of W.cchests || []) if (!c.open) { if (c.trophy || c.free) add(c, c.trophy ? 'Trophy Chest: free, open it' : 'Chest: free', 'free', 1.9); else { const pr = chestPrice(game); add(c, game.coins >= pr ? 'Card Chest: ' + pr + ' coins' : 'Card Chest: ' + pr + ', need ' + (pr - game.coins) + ' more', game.coins >= pr ? 'shop' : 'poor', 1.9); } }       // the price, gold when you can pay it and muted red when you cannot (the tier stays hidden)
+    for (const c of W.cchests || []) if (!c.open) add(c, c.trophy ? 'Trophy Chest' : 'Card Chest', 'free', 1.9);       // no chest is ever bought, so a chest's tag is its name alone (owner, 10 Dec)
   }
-  for (const c of game.chests) if (!c.open) add(c, c.kind === 'reactor' ? 'Fusion Reactor' : 'Sealed Chest: free item', 'free', 1.9);
+  for (const c of game.chests) if (!c.open) add(c, c.kind === 'reactor' ? 'Fusion Reactor' : 'Sealed Chest', 'free', 1.9);
   return out;
 }
-let bannerUp = false, tagPulse = 0; const mkV = new T.Vector3(); let mkUntil = 0;
+let bannerUp = false; const mkV = new T.Vector3(); let mkUntil = 0;
 // a tag whose anchor cannot be seen from the camera (a wall, a pylon, a trunk or a boulder on the line) is not drawn
 function tagBlocked(t) {
   const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z, N = 14, list = game.colliders ? game.colliders.list : null;
@@ -1051,7 +1050,7 @@ function drawTags() {
     const t = list[i]; tagV.set(t.x, t.y, t.z).project(camera); if (tagV.z > 1 || tagBlocked(t)) { el.style.display = 'none'; continue; }
     if (bannerUp && (1 - tagV.y) / 2 > 0.12 && (1 - tagV.y) / 2 < 0.31) { el.style.display = 'none'; continue; }       // world labels never draw inside the announcement lane
     { const px = (tagV.x * 0.5 + 0.5) * w, py = (-tagV.y * 0.5 + 0.5) * h; if (px < 14 || px > w - 14 || py < 14 || py > h - 14 || fx._underHud(px, py)) { el.style.display = 'none'; continue; } }       // a label is whole or absent: never cut at an edge, never over a HUD panel
-    el.style.display = 'block'; el.className = 'wtag ' + t.cls + (t.cls === 'poor' && performance.now() < tagPulse ? ' pulse' : ''); if (el.textContent !== t.text) el.textContent = t.text;
+    el.style.display = 'block'; el.className = 'wtag ' + t.cls; if (el.textContent !== t.text) el.textContent = t.text;
     const bw = el.offsetWidth, bh = el.offsetHeight, hw = bw / 2 + 10, L = Math.max(hw, Math.min(w - hw, (tagV.x * 0.5 + 0.5) * w)); let B = (-tagV.y * 0.5 + 0.5) * h;       // kept 10 px inside the screen edges; the box is L +- bw/2 across, B - bh to B down
     for (let k = 0; k <= placed.length; k++) { const hit = placed.find(r => L - bw / 2 < r.r + 4 && L + bw / 2 > r.l - 4 && B - bh < r.b + 3 && B > r.t - 3); if (!hit) break; B = hit.t - 3; }       // labels never lie on each other: nearest first keeps its place, a farther one stacks just above what it would cover
     if (B - bh < 14 || overHud(L - bw / 2, B - bh, L + bw / 2, B) || (bannerUp && B / h > 0.12 && (B - bh) / h < 0.31)) { el.style.display = 'none'; continue; }       // stacked off the top, onto a HUD panel or into the announcement lane: left out

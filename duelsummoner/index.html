@@ -61,7 +61,6 @@
   #hint { left:50%; top:14px; transform:translateX(-50%); color:var(--dim); font-size:var(--t); text-align:center; }
   #banner { left:50%; top:20%; transform:translateX(-50%); font-size:24px; color:var(--ink); text-align:center; opacity:0; transition:opacity .4s; max-width:70vw; font-size:clamp(18px, 3.2vh, 40px); }
   #banner.on { opacity:1; } #banner { text-wrap:balance; }
-  .wtag.pulse { animation:tagpulse .3s ease-in-out 3; } @keyframes tagpulse { 0%,100% { transform:translate(-50%,-100%) scale(1); } 50% { transform:translate(-50%,-100%) scale(1.25); background:#5a1a16; } } body.rm .wtag.pulse { animation:none; }
   #banner { max-height:12vh; overflow:hidden; }
   #bosscard { left:50%; top:2px; transform:translateX(-50%); max-height:8vh; padding:2px 44px; line-height:1.15; white-space:nowrap; font-size:clamp(16px, 3vh, 30px); color:#fff0c8; background:linear-gradient(90deg, #0d081000, #0d0810f0 15%, #0d0810f0 85%, #0d081000); text-shadow:0 2px 6px #000; opacity:0; transition:opacity .3s; pointer-events:none; letter-spacing:2px; }
   #bosscard.on { opacity:1; } body.cardon #bossname { visibility:hidden; }       /* the name shows once: on the card above the bar, not on the bar's own label */
@@ -486,7 +485,7 @@
   #clock { font-family:var(--serif) !important; font-weight:600; font-size:clamp(20px, 3.4vh, 38px) !important; letter-spacing:2px; color:var(--gold2) !important; text-shadow:0 2px 10px #000a; }
   #clock.bossSoon { color:#ff8a6a !important; }
   #strip span { display:inline-block; font-family:var(--sans); font-size:.72em; letter-spacing:1.4px; text-transform:uppercase; color:var(--gold); border:0 !important; background:none !important; padding:0 !important; }
-  #stakes:empty, #stakes.quiet { display:none; } #chestPrice { font-size:.8em; color:var(--dim); }
+  #stakes:empty, #stakes.quiet { display:none; }
   #rite div { font-size:.92em; } #rite .tick { display:inline-block; width:1.1em; margin-right:.4em; text-align:center; color:var(--gold); } #rite .done { color:#bfe6c4; opacity:.8; }
   #minimap { border-radius:50% !important; border:2px solid rgba(232,196,110,.75) !important; box-shadow:0 4px 14px #0008; width:136px !important; height:136px !important; top:auto !important; right:16px !important; bottom:16px !important; image-rendering:auto !important; }
   #devbar { display:none !important; } body[data-mode=pause] #devbar, body[data-mode=start] #devbar { display:flex !important; }
@@ -705,7 +704,7 @@ body.rm :is(#startScreen, #menuScreen, #offerScreen, #pauseScreen, #deadScreen),
   <div id="strip"></div>
   <div id="stakes"></div>
   <div class="kv">DEFEATED <span id="kills">0</span></div>
-  <div><span class="kv">COINS <span id="coins">0</span></span> <span id="chestPrice" class="dim"></span></div>
+  <div><span class="kv">COINS <span id="coins">0</span></span></div>
   <div id="nextEvent" style="color:var(--dim)"></div><div id="rite" style="text-align:right;line-height:1.45"></div>
 </div>
 <canvas class="hud" id="minimap" style="pointer-events:auto;cursor:pointer;right:16px;top:126px;width:168px;height:168px;border:2px solid var(--ink);background:#000a;image-rendering:pixelated"></canvas>
@@ -722,7 +721,7 @@ body.rm :is(#startScreen, #menuScreen, #offerScreen, #pauseScreen, #deadScreen),
 <div class="hud" id="stats"></div>
 <div id="tags"></div>
 <div id="mapOverlay"><div class="qlWrap"><div class="qlHead"><button id="qlClose" class="small">Close</button><div class="tabs" id="qlTabs"><button class="tab sel" data-qt="map">Map</button><button class="tab" data-qt="build">Build</button><button class="tab" data-qt="stats">Stats</button></div></div>
-<div id="qlMap"><canvas id="fullmap" width="640" height="640"></canvas><div class="qlLegend"><div><i style="background:#fff"></i>Free: Witness Stone (square), Shrine of Tribute (ring)</div><div><i style="background:#ffd23f"></i>Costs coins: chests and the Broker</div><div><i style="background:#c9a0ff"></i>Altar and seals</div><div><i style="background:#ff6a5a"></i>The Gate and danger</div><div><i style="background:#9a9aa2"></i>Already used</div><div class="dim">North is up. Dark ground is not explored yet; climb to see further.</div></div></div>
+<div id="qlMap"><canvas id="fullmap" width="640" height="640"></canvas><div class="qlLegend"><div><i style="background:#fff"></i>Chests, Witness Stones (square), Shrines of Tribute (ring)</div><div><i style="background:#ffd23f"></i>The Broker (costs coins)</div><div><i style="background:#c9a0ff"></i>Altar and seals</div><div><i style="background:#ff6a5a"></i>The Gate and danger</div><div><i style="background:#9a9aa2"></i>Already used</div><div class="dim">North is up. Dark ground is not explored yet; climb to see further.</div></div></div>
 <div id="qlBuild" class="panel" style="display:none"></div><div id="qlStats" class="panel" style="display:none"></div></div></div>
 <div class="hud" id="statPanel" style="display:none;left:50%;top:16%;transform:translateX(-50%);width:min(680px,92vw);background:#0d0810f0;border:2px solid #6b4fa0;padding:12px 16px;font-size:13px;line-height:1.5;max-height:64vh;overflow:auto;pointer-events:auto"></div>
 <div class="hud" id="itemsList" style="left:16px;bottom:14px;width:min(380px,28vw);color:#e0cfa8;line-height:1.4"></div>

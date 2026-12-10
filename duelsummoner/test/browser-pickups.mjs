@@ -8,7 +8,7 @@ await b.evalIn(`(async()=>{ const D = __ds; D.pickDuelist('kael'); D.start(); aw
 await b.evalIn(`(async()=>{ const D = __ds, g = D.game, { dropPickup } = await import('/src/sim/combat.js'); const p = g.p, yaw = D.input.yaw, fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = -fz, rz = fx; D.freeze && D.freeze(true);
   for (let k = 0; k < 9; k++) { const o = (k - 4) * 1.6; dropPickup(g, k + 3, p.x + fx * 8 + rx * o, p.y, p.z + fz * 8 + rz * o, 1); } for (const m of [g.pick]) for (let i = 0; i < m.max; i++) if (m.alive[i]) m.age[i] = -1e6; return 1; })()`);
 await wait(500); await b.shot('pk-row');
-await b.evalIn(`(async()=>{ const D = __ds, g = D.game, { openCardChest } = await import('/src/sim/world.js'); const c = g.world.cchests.find(q => q.free); g.forceChest = 'rare'; g.p.x = c.x; g.p.z = c.z; openCardChest(g, c); return 1; })()`);
+await b.evalIn(`(async()=>{ const D = __ds, g = D.game, { openCardChest } = await import('/src/sim/world.js'); const c = g.world.cchests.find(q => !q.open); g.forceChest = 'rare'; g.p.x = c.x; g.p.z = c.z; openCardChest(g, c); return 1; })()`);
 await wait(2500); await b.shot('pk-chest');
 await wait(2500); await b.shot('pk-chest2');
 console.log('errors', JSON.stringify(await b.evalIn('JSON.stringify((window.__errs||[]).slice(0,5))')));

@@ -112,7 +112,7 @@ import { spawnEnemy } from '../src/sim/enemies.js';
 function spawnEnemyAt(g, x, z) { return spawnEnemy(g, 'husk', { x, z }); }
 
 test('big world chests: a chest holds one item, its rarity rolled at opening (richer later), and taking it puts it in the build; level-ups stay cards', () => {
-  const g = mkBig(); g.god = true; const c = g.world.cchests.find(q => q.free); g.coins = 999; g.p.x = c.x; g.p.z = c.z;
+  const g = mkBig(); g.god = true; const c = g.world.cchests[0]; g.coins = 999; g.p.x = c.x; g.p.z = c.z;
   openCardChest(g, c); assert.ok(g.offer && g.offer.type === 'chest' && g.offer.itemChest && g.offer.cards.length === 1 && g.offer.cards[0].kind === 'item', 'one item');
   const id = g.offer.cards[0].id, rar = g.offer.reveal; assert.equal(ITEMS[id].rarity, rar); chooseCard(g, 0); assert.ok(g.items.includes(id) && c.open && !g.offer);
   const h = mkBig(); h.god = true; h.xp = 1e6; h.addXp(1); for (let i = 0; i < 3 && !h.offer; i++) h.step(STEP, IDLE); if (h.offer) assert.ok(h.offer.cards.every(q => q.kind !== 'item' && q.kind !== 'blessing'), 'level-up cards only: ' + h.offer.cards.map(q => q.kind));

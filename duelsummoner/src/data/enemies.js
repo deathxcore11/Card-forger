@@ -44,7 +44,7 @@ export const DESERT_KINDS = {
   burrower:   DS(20, 'Dune Burrower', 'Trickster', 'bloat', 1.38, { hp: 12, speed: 4.5, radius: 0.7, tell: 'A moving ripple in the sand', answer: 'Stand on rock, hit it as it surfaces', rule: 'burrow',
                 blast: { radius: 2.4, dmg: 12, fuse: 0.9, trigger: 2.4 } }),
   urnSplitter: DS(21, 'Urn Splitter', 'Trickster', 'husk', 1.44, { hp: 10, speed: 3.6, radius: 0.7, touch: 6, tell: 'Cracks glow before each split', answer: 'Kill it with one big hit, or freeze it', rule: 'split', split: { times: 2, hp: 0.5, size: 0.8 } }),
-  // never in the wave mix: it waits inside a paid chest on the desert (sim/desert.js) and comes out when the chest is hit or opened
+  // never in the wave mix: it waits inside a chest at its spot on the desert (sim/desert.js) and comes out when the chest is hit or opened
   wrappedMimic: DS(22, 'Wrapped Mimic', 'Trickster', 'husk', 0.84, { hp: 30, speed: 5.0, radius: 0.7, touch: 10, tell: 'The lid breathes', answer: 'Hit chests once before opening', rule: 'mimic', bite: 14 })
 };
 for (const k of Object.keys(KINDS)) { const K = KINDS[k]; K.scale = K.scale.map(v => v * FOE_K); K.reach *= FOE_K; if (K.hover) K.hover *= FOE_K; }       // the seven swarm kinds were drawn and reached against 1.8 m; the desert kinds above are already times FOE_K

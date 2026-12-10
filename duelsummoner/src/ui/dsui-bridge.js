@@ -1,6 +1,6 @@
 // The UI kit (src/ui/kit, global DSUI) mounted over the game: the main menu, duelist and map select, the Deck Box, Options, the pause screen and the results.
 // The kit keeps its own state; this file fills it from the save and the run, and turns its 'act' events into the game's own actions.
-import { UPGRADE_KEYS, recordsFromSave, loreFromSave, kitStateFromSave, applyKitToSave, priceTable, optFromSettings, applyOpt, handFromField, spellsFromField, dressSpellForKit, hudValues, handOps, spellOps, handKey, spellKey, offerScreenFor, offerCardsFromGame, chestKindOf } from './dsui-map.js';
+import { UPGRADE_KEYS, recordsFromSave, loreFromSave, kitStateFromSave, applyKitToSave, priceTable, optFromSettings, applyOpt, handFromField, spellsFromField, dressSpellForKit, hudValues, handOps, spellOps, handKey, spellKey, offerScreenFor, offerCardsFromGame, chestKindOf, chestLineOf } from './dsui-map.js';
 import { ITEMS, BLESSINGS, liveItem } from '../data/items.js';
 import { cardDef } from '../sim/field.js';
 import { artOf, FINAL_CARDS } from '../view/offer.js';
@@ -231,7 +231,7 @@ export function mountKit(env) {
       fromRun(g); S.level = g.level | 0; setHud(false);
       const rds = (o.freeRedraws || 0) + g.field.redraws, ban = g.field.banishes | 0, card = o.type === 'level' || o.type === 'chest';
       const U = S.unl || (S.unl = {}); U.redraw = card && !(g.field.noRedraw && !o.freeRedraws); U.exile = card && ban > 0; U.pass = o.type === 'level' && !g.field.noPass; S.redraws = rds; S.exiles = ban; banish = false;
-      if (scr === 'chest') { S.chest = { kind: chestKindOf(o.chest), item: 'it-' + o.cards[0].id }; S.chestRedraws = 0; S.offer = null; }
+      if (scr === 'chest') { S.chest = { kind: chestKindOf(o.chest), line: chestLineOf(o.chest), item: 'it-' + o.cards[0].id }; S.chestRedraws = 0; S.offer = null; }
       else { const look = c => { if (c.kind === 'final') { const F = FINAL_CARDS[c.id] || {}; return { name: F.name, text: F.text, art: finalArt(c) || '', zone: -1 }; }
           const D = c.kind === 'blessing' ? BLESSINGS[c.id] : c.kind === 'item' ? ITEMS[c.id] : c.kind === 'monster' || c.kind === 'fusion' ? cardDef(c.id) : SPELLS[c.id] || cardDef(c.id) || {};
           const zi = c.kind === 'monster' || c.kind === 'fusion' ? g.field.monsters.findIndex(m => m && m.id === c.id) : g.field.spells.findIndex(m => m && m.id === c.id);
@@ -245,7 +245,7 @@ export function mountKit(env) {
           k.line = tr ? (c.zone === 'spell' ? 'Your Sleeve' : 'Your summon') + ' · L' + (c.level | 0) : 'Never yours'; k.t = tr ? 'Give it up with its levels and free its ' + (c.zone === 'spell' ? 'slot' : 'zone') + '. The next card placed there starts ' + up + ' levels up.' : 'Gone from every offer for the rest of the run. Nothing on your field is lost.'; }); }
         if (scr === 'fusepick') S.offer.cards.forEach((k, i) => { const D = cardDef(o.cards[i].id) || {}; k.parents = (D.from || []).map(p => ({ n: (cardDef(p) || {}).name || p, art: artOf({ id: p, kind: 'monster', to: 10 }, cardDef(p)) || '' })); });       /* the reveal shows the two cards given up */
         if (scr === 'finalpick') S.offer.cards.forEach((k, i) => { k.what = 'final'; k.line = o.cards[i].id === 'close' ? 'The run ends' : 'Then Overtime'; });
-        if (scr === 'witness') { const press = o.cards.some(c => c.press); S.offer.cap = press ? 'The Press' : o.source && o.source.park ? 'Park prize' : 'Witness Stones'; S.offer.title = press ? 'Copy one you hold' : 'Take one, free'; } }
+        if (scr === 'witness') { const press = o.cards.some(c => c.press); S.offer.cap = press ? 'The Press' : o.source && o.source.park ? 'Park prize' : 'Witness Stones'; S.offer.title = press ? 'Copy one you hold' : 'Take one'; } }
       S.ofSeed = (S.ofSeed || 0) + 1; if (!S.offer || !S.offer.keep) S.ofSel = scr === 'altar' ? 0 : 1;
       setOn(true); ui.show(scr, { instant: !ui.cur || !!(S.offer && S.offer.keep), push: false }); return true;
     }

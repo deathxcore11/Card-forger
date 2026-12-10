@@ -13,7 +13,6 @@ export const RUNSPEC = {
   gateHoldSeconds: 3,        // hold E at an awake gate this long to start the fight early
   descentSeconds: 6, circleSeconds: 15, circleRadius: 3.5,
   descentHeal: 0.4,          // share of missing LP healed by the Descent
-  chestPriceCarry: 0.7,      // Card Chest prices fall back to this share at each stage
   tollEnrage: 1.3,           // damage multiplier of a gate boss started by the Toll Bell
   tollHunterEvery: 30, tollHunterCount: 6,
   dmgPerMinute: 0.06,
@@ -99,7 +98,7 @@ export const stagesFor = (mode, big, difficulty, acts) => { if (mode === 'quick'
 
 
 
-// Ace monsters: swarm enemies that carry a star crest, take much more to kill, and may drop a Trophy Chest (a free, open, glowing Card Chest). From the run recordings: the first
+// Ace monsters: swarm enemies that carry a star crest, take much more to kill, and may drop a Trophy Chest (an open, glowing Card Chest). From the run recordings: the first
 // crowned enemy shows about 1:24 into a stage and the first elite chest comes about 35 s later. The drop chance falls with every Trophy so they stay a treat.
 export const ACES = {
   from: 84, every: 40, max: 3,                         // first at 1:24 of the stage, then one every 40 s, never more than 3 alive
@@ -107,6 +106,10 @@ export const ACES = {
   trophy: { first: 0.35, decay: 0.07, min: 0.1 },      // chance an Ace drops a Trophy Chest: 35%, then 28%, 21% ... never below 10%
   rarity: [['rare', 0.6], ['epic', 0.3], ['legendary', 0.1]]
 };
+// Random chest drops (owner, 10 Dec: most chests are random or elite drops, few stand at set spots; none is ever bought). On the big desert any plain enemy
+// can drop a Card Chest: the first can come 4 minutes into the run, then one every 4 to 7 minutes of run clock (rolled from the loot stream), and while
+// two dropped ones still wait unopened the next waits 30 s more. Its tier is rolled when it is opened, from common up, like any Card Chest.
+export const RANDOM_CHEST = { first: 240, min: 240, span: 180, maxWaiting: 2, retry: 30 };
 
 
 

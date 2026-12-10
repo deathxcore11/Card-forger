@@ -101,7 +101,7 @@ export function v2Kill(g, i, cls) {
   if (V['overgrowth-seed'] && g.fx3 && g.fx3.venom[i] > 0) { const S = g.fx3, j = nearEnemy(g, x, z, 6, i); if (j >= 0) { S.venom[j] = Math.min(255, S.venom[j] + S.venom[i]); S.el[j] |= ELEMENTS.poison.bit; S.elT[j * 8 + 3] = FU.poisonT; if (!S.on[j]) { S.on[j] = 1; S.act.push(j); } addFx(g, { type: 'bolt', owner: 0, el: 'poison', x, y: e.y[i] + 0.6, z, x2: e.x[j], y2: e.y[j] + 0.6, z2: e.z[j], dur: 0.25, seed: j + 1, w: 0.08 }); } }       // Overgrowth Seed: the stacks jump on
   if (e.ace[i]) {
     if (V['trainers-treat'] && cls === 0) { const id = g.srcNames[g.curSrc], m = mons(g).find(q => q && q.id === id); if (m) gainLevel(g, m, 0.5); }
-    if (V['elite-bounty'] && ++s.aces % 3 === 0) { g.world.cchests.push({ x, y: e.y[i], z, open: false, rarity: null, free: true, trophy: true }); g.trophies = (g.trophies || 0) + 1; g.event('banner', 'Elite Bounty: a Trophy Chest drops.'); g.emit('trophy', x, e.y[i], z); }
+    if (V['elite-bounty'] && ++s.aces % 3 === 0) { g.world.cchests.push({ x, y: e.y[i], z, open: false, rarity: null, drop: true, trophy: true }); g.trophies = (g.trophies || 0) + 1; g.event('banner', 'Elite Bounty: a Trophy Chest drops.'); g.emit('trophy', x, e.y[i], z); }
   }
 }
 // things that happen to the duelist; 'heart' answers true when the heart became a Ward

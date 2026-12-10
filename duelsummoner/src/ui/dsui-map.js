@@ -172,6 +172,8 @@ export function offerCardsFromGame(o, look, elColour) {
 }
 // the chest's kind for the kit: 0 Card Chest, 1 Sealed Chest, 2 Trophy Chest
 export const chestKindOf = ch => (ch && ch.trophy ? 2 : ch && (ch.kind === 'sealed' || ch.guaranteed) ? 1 : 0);
+// the chest screen's line under its name: how this chest came to you (owner, 10 Dec: a chest is a drop or found at its spot, never bought)
+export const chestLineOf = ch => !ch ? '' : ch.park ? "Earned · the place's goal" : ch.seal ? 'Earned · a seal set lit' : ch.trophy ? 'Earned · an elite fell' : (ch.kind === 'sealed' || ch.guaranteed) ? 'Earned · the Word was spoken' : ch.drop ? 'Dropped · a foe fell' : 'Found · on the sand';
 
 // ---- Records (the kit's Records page) from the save: only what the game tracks. maps: the kit's map list ({id, name}); gameId turns a kit map id into the game's ----
 const MODE_N = ['Easy', 'Medium', 'Hard'], MODE_K = ['easy', 'medium', 'hard'];

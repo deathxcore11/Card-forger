@@ -1,11 +1,10 @@
 // The map's life: breakable vases, Witness Stones, the Relic Broker, Shrines of Tribute and Card Chests, placed each run from
 // authored regions (data/encounters.js). Every spot is standable, flat, spaced out and has at least three ways off it.
 import { mimicOut, mimicsNear } from './desert.js';
-import { v2Event, v2Price, v2Tick } from './items3.js';
+import { v2Event, v2Tick } from './items3.js';
 import { wireTick } from './wires.js';
 import { ENCOUNTERS as E } from '../data/encounters.js';
 import { shrineCourse } from '../gen/world/world.js';
-import { sealSpend } from './seals.js';
 import { cos, sin } from './dmath.js';
 import { K } from '../data/tuning.js';
 import { ITEMS, BLESSINGS } from '../data/items.js';
@@ -47,7 +46,7 @@ export function pickSpot(g, regions, taken, apart, tries = 300, accept) {
   return null;
 }
 
-export const emptyWorld = () => ({ wagers: [], vases: [], stones: [], broker: null, shrines: [], cchests: [], altar: null, relic: null, opened: 0, kills50: 0 });
+export const emptyWorld = () => ({ wagers: [], vases: [], stones: [], broker: null, shrines: [], cchests: [], altar: null, relic: null, kills50: 0 });
 
 // One screen-clear relic per stage on a seeded flat spot 45 to 130 m from the spawn (the same spot on a replay). Taking it clears every swarm enemy within 30 m and starts the Coin Rite frenzy.
 function placeRelic(g) {
@@ -62,7 +61,8 @@ function placeRelic(g) {
 export const RELIC = { radius: 30, pick: 2.2, frenzySeconds: 20 };
 
 // Placement API for a map generator: spawn one placeable object at a position. The sim owns the logic; the generator owns where.
-//   placeObject(g, 'vase', { x, y, z, banded })   'stone' | 'broker' | 'shrine' | { x, y, z }   'cchest' { x, y, z, rarity }
+//   placeObject(g, 'vase', { x, y, z, banded })   'stone' | 'broker' | 'shrine' | { x, y, z }   'cchest' { x, y, z, rarity, mimic }
+// No chest is ever bought (owner, 10 Dec): a chest is a drop or stands at its spot, and opens as it is ridden through. A generator's old 'free' flag is ignored.
 export function placeObject(g, type, s) {
   const W = g.world;
   if (type === 'vase') { W.vases.push({ x: s.x, y: s.y, z: s.z, alive: true, banded: !!s.banded, hp: 1 }); return W.vases[W.vases.length - 1]; }
@@ -71,7 +71,7 @@ export function placeObject(g, type, s) {
   if (type === 'broker') { if (g.oaths && g.oaths.pauper) return null; W.broker = { x: s.x, y: s.y, z: s.z, stock: pickStock(g) }; return W.broker; }
   if (type === 'shrine') { W.shrines.push(newShrine(g, s)); return W.shrines[W.shrines.length - 1]; }
   if (type === 'altar') { W.altar = { x: s.x, y: s.y, z: s.z, used: false }; return W.altar; }
-  if (type === 'cchest') { W.cchests.push({ x: s.x, y: s.y, z: s.z, open: false, free: !!s.free, rarity: s.rarity || E.cardChests.rarityByOrder[W.cchests.length] || 'common' }); if (s.mimic) { W.cchests[W.cchests.length - 1].mimic = true; W.mimics = true; } return W.cchests[W.cchests.length - 1]; }
+  if (type === 'cchest') { W.cchests.push({ x: s.x, y: s.y, z: s.z, open: false, rarity: s.rarity || E.cardChests.rarityByOrder[W.cchests.length] || 'common' }); if (s.mimic) { W.cchests[W.cchests.length - 1].mimic = true; W.mimics = true; } return W.cchests[W.cchests.length - 1]; }
   throw new Error('unknown placeable ' + type);
 }
 
@@ -120,13 +120,6 @@ function pickStock(g) {
   return out;
 }
 export const shopPrice = (g, base) => Math.max(1, Math.round(base * (1 - g.mods.shopDiscount)));
-export function chestPrice(g) {
-  if (g.big) return 0;       // gold is never spent in a run: a chest is won by reaching it (GOAL-15)
-  const C = E.cardChests, n = g.world.opened + 1;
-  if (g.mods.freeChestEvery && n % g.mods.freeChestEvery === 0) return 0;
-  let price = C.basePrice; for (let k = 0; k < g.world.opened; k++) { price += (C.step + C.stepGrowth * k) * (g.diff.priceMul || 1); if (price > C.cap) { price = C.cap; break; } }          // a plain loop: the same on every machine
-  return Math.max(1, Math.round(price * (1 - g.mods.shopDiscount) * v2Price(g)));
-}
 
 // ---- vases ----
 export function breakVase(g, v) {
@@ -249,19 +242,16 @@ function rollTier(g, c) {
 }
 export function openCardChest(g, c) {
   if (c.mimic) { mimicOut(g, c, true); return; }       // a Wrapped Mimic bites the opener
-  const price = c.free ? 0 : chestPrice(g);       // (Blood Purse opens a sealed park chest for health since the 5 Dec plan: src/sim/parkmarks.js)
-  if (g.coins < price) { g.event('banner', 'This chest costs ' + price + ' coins.'); return; }
-  const pay = () => { g.coins -= price; sealSpend(g, price); };
   if (g.big) {       // the big desert: a chest holds one item
     const o = itemChestOffer(g, c); if (!o) { g.event('banner', 'Nothing in this chest you could use.'); return; }
-    pay(); if (price > 0 && g.v2) v2Event(g, 'bought'); if (!c.free) g.world.opened++; g.chestsOpenedTotal++; g.offer = o; g.event('offer', null); return;
+    g.chestsOpenedTotal++; g.offer = o; g.event('offer', null); return;
   }
   if (!c.rolled) { c.base = c.rarity; c.rolled = rollTier(g, c); }                         // the tier is rolled now, from the seeded loot stream, and never shown before this
   let cards = buildOffer(g, c.rolled), ti = TIERS.indexOf(c.rolled);
   while (!cards.length && ti > 0) { ti--; cards = buildOffer(g, TIERS[ti]); }                 // a legendary roll with nothing legendary left to give steps down to what the chest can really hold
   c.rarity = c.rolled = TIERS[ti];
   if (!cards.length) { g.event('banner', 'Nothing in this chest you could use.'); return; }
-  pay(); if (price > 0 && g.v2) v2Event(g, 'bought'); if (!c.free) g.world.opened++; g.chestsOpenedTotal++;
+  g.chestsOpenedTotal++;
   g.offer = { type: 'chest', cards, leave: false, chest: c, floor: c.rarity, reveal: c.rarity, freeRedraws: g.metaMods.chestRedraws || 0 }; g.event('offer', null);
 }
 
@@ -269,8 +259,8 @@ export function openCardChest(g, c) {
 export function nearestProp(g) {
   const p = g.p, W = g.world, R = E.interactRange; let best = null, bd = R * R;
   const consider = (obj, type, text) => { const dx = obj.x - p.x, dz = obj.z - p.z, d = dx * dx + dz * dz; if (d < bd && Math.abs(obj.y - p.y) < 2.5) { bd = d; best = { obj, type, text }; } };
-  for (const c of W.cchests) if (!c.open) { const pr = c.free ? 0 : chestPrice(g); consider(c, 'cchest', '{use}: open the chest (' + (pr === 0 ? 'free' : pr + ' coins' + (g.coins < pr ? ', you have ' + g.coins : '')) + ')'); }
-  for (const s of W.stones) if (!s.used) consider(s, 'stone', '{use}: Witness Stone, take 1 free item of 3');
+  for (const c of W.cchests) if (!c.open) consider(c, 'cchest', '{use}: open the chest');
+  for (const s of W.stones) if (!s.used) consider(s, 'stone', '{use}: Witness Stone, take 1 item of 3');
   for (const s of W.wagers || []) if (!s.used) consider(s, 'wager', '{use}: Wager Shrine: a gift now, Stakes up 5 to 10%');
   if (W.broker) consider(W.broker, 'broker', '{use}: Relic Broker, buy from 3 items');
   if (g.campBroker) consider(g.campBroker, 'broker', '{use}: the camp\'s Broker, buy from 3 items');

@@ -9,7 +9,7 @@ import { RUN } from '../data/waves.js';
 import { FIELD_RULES, MARKS } from '../data/cards.js';
 import { heightAt, moveXZ } from './terrain.js';
 import { ELEMENTS } from '../data/elements.js';
-import { aceFell } from './aces.js';
+import { aceFell, randomChest } from './aces.js';
 import { rollRare } from './powerups.js';
 import { procEvent } from './procs.js';
 import { POWER } from '../data/powerups.js';
@@ -102,7 +102,7 @@ export function killEnemy(g, i) {
     if (g.rl() < RUN.heartChance) dropPickup(g, PICK_HEART, x - 0.6, y, z);
   }
   if (g.big && g.rl() < POWER.enemyChance) { const k = rollRare(g); if (k) dropPickup(g, k, x, y, z - 0.6); }       // the big desert: now and then a rare pickup from an ordinary kill
-  if (e.ace[i]) aceFell(g, x, y, z);                                          // a star-crested Ace: extra reward and a chance of a Trophy Chest
+  if (e.ace[i]) aceFell(g, x, y, z); else if (g.big) randomChest(g, x, y, z);                                          // a star-crested Ace: extra reward and a chance of a Trophy Chest
   if (kind === KINDS.bloat || kind.boom) { const s0 = g.nameSrc('blast'); explode(g, x, y, z, kind.blast.radius, kind.blast.dmg * g.dmgMul, kind.blast.dmg, 0xff9030, kind.boom ? kind.name : 'Sand Bloat'); g.curSrc = s0; }       // a hit with no source of its own is named (game.js nameSrc)
   if (kind.rule) ruleDeath(g, i, kind, x, y, z);
   if (e.mark[i] > 0 && g.mods.markExplode && g.markDepth < K.explodeDepth && capTake(g, CAP.MARK_EXPLODE)) { g.markDepth++; const s0 = g.nameSrc('mark-blast'); explode(g, x, y, z, g.mods.markExplode.radius, 0, g.mods.markExplode.dmg, 0xb070ff); g.curSrc = s0; g.markDepth--; }       // victims of a mark blast do not blast again (depth), and the bucket holds a tick's worth (K.explodeBudget)

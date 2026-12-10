@@ -3,7 +3,7 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 import { Game } from '../src/sim/game.js'; import { addItem, gainLevel } from '../src/sim/field.js';
 import { ITEMS } from '../src/data/items.js'; import { ITEMS3 } from '../src/data/items3.js';
 import { spawnEnemy } from '../src/sim/enemies.js'; import { damageEnemy, killEnemy } from '../src/sim/combat.js';
-import { v2Rate, v2Event, v2Tick, v2Attacked } from '../src/sim/items3.js'; import { chestPrice } from '../src/sim/world.js';
+import { v2Rate, v2Event, v2Tick, v2Attacked } from '../src/sim/items3.js';
 import { MARKS } from '../src/data/cards.js'; import { x4Land } from '../src/sim/items4.js';
 const mk = () => { const g = new Game(4711, { mode: 'run', duelist: 'kael', offers: false, terrain: 'open', difficulty: 'easy' }); g.god = true; g.spawnAcc = -1e9; return g; };
 const foe = (g, dx, hp) => { spawnEnemy(g, 'husk', { x: g.p.x + dx, z: g.p.z + 1 }); const i = g.lastSlot; g.en.hp[i] = hp || 4000; return i; };
@@ -27,7 +27,7 @@ test('items v2 damage: Glass Deck doubles and halves max health, Deep Purse, Tit
   let g = mk(); let i = foe(g, 3); const base = hit(g, i); const hp0 = g.p.maxHp;
   addItem(g, 'glass-deck'); assert.ok(Math.abs(hit(g, i) - base * 2) < 2e-3); assert.equal(g.p.maxHp, Math.ceil(hp0 / 2));
   g = mk(); i = foe(g, 3); addItem(g, 'deep-purse'); g.coins = 260; assert.ok(Math.abs(hit(g, i) - base * 1.10) < 2e-3);
-  g = mk(); i = foe(g, 3); g.world.opened = 3; addItem(g, 'tithe-bowl'); assert.equal(chestPrice(g), 0, 'nothing is bought in a run on the big desert'); v2Event(g, 'chest'); v2Event(g, 'chest'); assert.ok(Math.abs(hit(g, i) - base * 1.04) < 2e-3, 'Tithe Bowl (5 Dec): 2% a chest opened');
+  g = mk(); i = foe(g, 3); addItem(g, 'tithe-bowl'); v2Event(g, 'chest'); v2Event(g, 'chest'); assert.ok(Math.abs(hit(g, i) - base * 1.04) < 2e-3, 'Tithe Bowl (5 Dec): 2% a chest opened');
   g = mk(); i = foe(g, 3); addItem(g, 'heart-of-the-horde'); g.kills = 300; assert.ok(Math.abs(hit(g, i) - base * 1.03 / 1.015) < 2e-3);
   g = mk(); i = foe(g, 3); addItem(g, 'kindling-pouch'); g.en.burn[i] = 2; assert.ok(Math.abs(hit(g, i) - base * 1.15) < 2e-3);
   g = mk(); i = foe(g, 3); addItem(g, 'blood-ink'); assert.ok(Math.abs(hit(g, i) - base * 1.3) < 2e-3); const h = g.p.hp; v2Attacked(g, mon(g)); assert.equal(g.p.hp, h - 1); g.p.hp = g.p.maxHp * 0.1; assert.ok(Math.abs(hit(g, i) - base) < 2e-3); v2Attacked(g, mon(g)); assert.equal(g.p.hp, g.p.maxHp * 0.1);

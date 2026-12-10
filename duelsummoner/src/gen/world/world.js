@@ -27,8 +27,9 @@ const hsh = (s, a, b, c) => { let h = (s ^ Math.imul(a | 0, 374761393) ^ Math.im
 const r4 = (x, z) => sq(sq(x * x * x * x + z * z * z * z));
 const dist = (ax, az, bx, bz) => sq((ax - bx) * (ax - bx) + (az - bz) * (az - bz));
 // pocket kinds by weight (the first four are the free things of the stage, the broker is rare)
-const POCKETS2 = [['wager', 0.08], ['vases', 0.63], ['stone', 0.08], ['cchest', 0.08], ['shrine', 0.1], ['broker', 0.02], ['altar', 0.02]];
-const POCKETS = [['wager', 0.12], ['vases', 0.45], ['cchest', 0.13], ['shrine', 0.15], ['stone', 0.07], ['altar', 0.04], ['broker', 0.04]];
+// chests at set spots are few (owner, 10 Dec): most chests are drops (src/sim/world.js dropChest, Aces, elites, bosses), so a pocket is a chest rarely
+const POCKETS2 = [['wager', 0.08], ['vases', 0.69], ['stone', 0.08], ['cchest', 0.02], ['shrine', 0.1], ['broker', 0.02], ['altar', 0.02]];
+const POCKETS = [['wager', 0.12], ['vases', 0.55], ['cchest', 0.03], ['shrine', 0.15], ['stone', 0.07], ['altar', 0.04], ['broker', 0.04]];
 // blocks per cell by region type: [mesa p/count, wall, ruin]  (counts are lo..hi inclusive)
 const COUNTS = [[[0, 0, 0], [0, 0, 0], [0, 1, 0.15]], [[3, 4, 1], [0, 1, 0.6], [1, 2, 1]], [[0, 1, 0.1], [0, 0, 0], [0, 1, 0.3]], [[1, 2, 1], [0, 1, 0.5], [0, 1, 0.4]], [[0, 1, 0.4], [0, 0, 0], [4, 7, 1]], [[0, 1, 0.2], [0, 0, 0], [0, 1, 0.5]], [[0, 1, 0.5], [1, 1, 0.4], [0, 1, 0.3]]];
 
