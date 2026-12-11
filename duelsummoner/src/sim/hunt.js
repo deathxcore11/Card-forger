@@ -19,6 +19,7 @@ import PLAN from '../data/plans/desert.js';
 import { PARK_FILES } from '../data/parks/index.js';
 import { DUELISTS } from '../data/cards.js';
 import { duelMap, makeDuel } from './duel.js';
+import { tf } from './tomes.js';
 
 export const BELL = { loop: 40, tolls: [20, 22.5, 25, 27.5], fifth: 30 };
 export const HUNT = { id: 'nemesh', disc: 6, seat: 4, seat5: 5, plot: 6, hush: 0.5, verge: 2, end: 12, discs: 'desert-secret-05', seats: 'desert-secret-03', graves: 'desert-secret-02', road: 'The Grave Road' };
@@ -34,7 +35,16 @@ export const lastToll = clock => Math.floor((clock - BELL.tolls[3]) / BELL.loop)
 const near = (p, s, r) => { const dx = p.x - s.x, dz = p.z - s.z; return dx * dx + dz * dz < r * r; };
 const onRoad = (R, x, z) => { if (z < R.a || z > R.b) return false; const lane = R.parts.some(q => z >= q[0] && z <= q[1]); return Math.abs(x - R.x) <= (lane ? R.w / 2 + HUNT.verge : 50); };       // between two stretches the Road runs through a room: the room is the Road there
 export const huntOn = g => duelMap(g) && g.difficulty === 'hard' && !!DUELISTS[HUNT.id];
+// Juno's feat (UNLOCK-14): the Grave Road ridden end to end without leaving it or bailing, on any difficulty (the hunt below does the same on Hard in the morning)
+function graveRoadTick(g) {
+  if (g.tfRoadDone || !duelMap(g) || !DUELISTS[HUNT.id]) return;
+  const J = g.graveRun || (g.graveRun = { spots: huntSpots(), run: null }); if (!J.spots) { g.tfRoadDone = 1; return; }
+  const p = g.p, r = p.ride, R = J.spots.road, on = !!(r && r.on) && !(r.bailT > 0) && onRoad(R, p.x, p.z);
+  if (!on) { J.run = null; return; }
+  if (p.z <= R.a + HUNT.end) { if (J.run === 'n') { g.tfRoadDone = 1; tf(g, 'tfGraveRoad'); } else J.run = 's'; } else if (p.z >= R.b - HUNT.end) { if (J.run === 's') { g.tfRoadDone = 1; tf(g, 'tfGraveRoad'); } else J.run = 'n'; }
+}
 export function huntTick(g, dt) {
+  graveRoadTick(g);
   if (!huntOn(g)) return;
   const H = g.hunt || (g.hunt = { id: HUNT.id, step: 0, lost: false, discs: [0, 0, 0, 0], road: 0, seats: [0, 0, 0, 0], seat5: 0, air5: 0, open: false, sc: g.sc || 0, stage: g.stage, wasAir: false, airTricks: 0, n: 0, run: null });
   const M = H.spots || (H.spots = huntSpots()); if (!M) return;
