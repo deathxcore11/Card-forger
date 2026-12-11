@@ -1,7 +1,7 @@
 // ---------- Motion cast: Saba, Sunwarden (Ashen Orchard, Light). DESIGN ONLY. Parts: card trail legs torso armL armR head halo.
 // How she moves: blindfolded and statue-still. She does not look, she listens: the head tilts toward sounds, never turns to see. Her body
 // makes small exact moves that land on the beat and nothing else; the dawn bell on its pole does the dancing for her, swinging behind
-// her shoulder like a pendulum that keeps the Causeway's time. When she rings it, the body stays still and the bell goes the whole arc.
+// her shoulder like a pendulum that keeps the bar's time. When she rings it, the body stays still and the bell goes the whole arc.
 // Rig notes (seen on the sheets): the pole and bell are part of armR, the bell hanging behind her back shoulder. armR.rx > 0 swings the bell
 // back and up (the wind-up), armR.rx < 0 swings it forward (-1.4 out in front at chest height, -2.2 high in front: the toll at you),
 // armR.rz < 0 flings it out sideways. The broken sun (halo) spins slowly on its own; halo.s swells it. Her robe reaches the card, so

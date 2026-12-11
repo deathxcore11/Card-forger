@@ -2,7 +2,7 @@
 // The tasting vial is in armL (the front hand, held up at her lips at rest); a glowing flask hangs from armR (the back hand); the copper
 // still is on her back, part of the torso (its halo swells with fx.glow, and torso.sy makes it heave when it bubbles over).
 // How she moves: hunched and twitchy. Her bob sits on the off-beat like something bubbling, every move is a quick snap followed by a
-// full-body shudder (the taste), and the front hand almost never leaves her lips. Sporefen is slow; she is the jitter inside it.
+// full-body shudder (the taste), and the front hand almost never leaves her lips. she is the jitter inside the bar.
 (function (G) {
 'use strict';
 const M = G.DSMotion, { poses, merge, osc, TAU, PI } = M;

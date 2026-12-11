@@ -3167,7 +3167,7 @@ M.cast('thrum', {
 // The staff and its mushroom lamp are in armR (the back hand, at -x); the Bog Toad (pet) sits on the nose of the card at +x.
 // How she moves: a small gnome who bobs on every beat like the bog breathing. Busy, careful front hand (counting, patting, pointing);
 // the lamp swings a half beat behind her, and the toad copies whatever she does a beat late. The staff stays upright: it swings round
-// her shoulder (armR.ry) or is hoisted (armR.py), never tipped into the cap. Sporefen is slow (78/86/66): she is quick inside a slow bar.
+// her shoulder (armR.ry) or is hoisted (armR.py), never tipped into the cap. she is quick inside the bar, whatever the map's tempo.
 (function (G) {
 'use strict';
 const M = G.DSMotion, { poses, merge, osc, TAU, PI, at } = M;
@@ -3355,7 +3355,7 @@ M.cast('tessa', {
 // The tasting vial is in armL (the front hand, held up at her lips at rest); a glowing flask hangs from armR (the back hand); the copper
 // still is on her back, part of the torso (its halo swells with fx.glow, and torso.sy makes it heave when it bubbles over).
 // How she moves: hunched and twitchy. Her bob sits on the off-beat like something bubbling, every move is a quick snap followed by a
-// full-body shudder (the taste), and the front hand almost never leaves her lips. Sporefen is slow; she is the jitter inside it.
+// full-body shudder (the taste), and the front hand almost never leaves her lips. she is the jitter inside the bar.
 (function (G) {
 'use strict';
 const M = G.DSMotion, { poses, merge, osc, TAU, PI } = M;
@@ -3848,7 +3848,7 @@ M.cast('oren', {
 // ---------- Motion cast: Saba, Sunwarden (Ashen Orchard, Light). DESIGN ONLY. Parts: card trail legs torso armL armR head halo.
 // How she moves: blindfolded and statue-still. She does not look, she listens: the head tilts toward sounds, never turns to see. Her body
 // makes small exact moves that land on the beat and nothing else; the dawn bell on its pole does the dancing for her, swinging behind
-// her shoulder like a pendulum that keeps the Causeway's time. When she rings it, the body stays still and the bell goes the whole arc.
+// her shoulder like a pendulum that keeps the bar's time. When she rings it, the body stays still and the bell goes the whole arc.
 // Rig notes (seen on the sheets): the pole and bell are part of armR, the bell hanging behind her back shoulder. armR.rx > 0 swings the bell
 // back and up (the wind-up), armR.rx < 0 swings it forward (-1.4 out in front at chest height, -2.2 high in front: the toll at you),
 // armR.rz < 0 flings it out sideways. The broken sun (halo) spins slowly on its own; halo.s swells it. Her robe reaches the card, so
@@ -3991,7 +3991,7 @@ M.cast('saba', {
 })(typeof window !== 'undefined' ? window : globalThis);
 // ---------- Motion cast: Matins, the Dawn That Kneels (secret duelist of the secret map, Light). DESIGN ONLY.
 // Parts: card trail legs torso armL armR head halo wingAL wingAR wingBL wingBR wingCL wingCR.
-// How it moves: a seraph that has knelt on the Causeway for a thousand years, waiting for a morning that is always almost here. Everything
+// How it moves: a seraph that has knelt on the hidden road for a thousand years, waiting for a morning that is always almost here. Everything
 // it does is liturgy: slow, symmetrical, in order. Its six wings move like bells rung in a peal, top pair, middle pair, bottom pair, never all
 // at once unless something great is happening. Its helm (a half-risen sun) lifts toward the east and the light swells, and then it does not
 // rise, and the seraph kneels again. When it strikes it is sudden and total, like the sun finally breaking the horizon. Tempo 92/100/80.
