@@ -129,8 +129,44 @@ export function createDirector(o) {
     if (t - (S.slotT[slot] ?? -9) < 0.2) return; S.slotT[slot] = t; S.fireWin.push(t);
     let b = null; try { b = o.buildOf && o.buildOf(id); } catch (e) { b = null; } if (!b || !b.chain || !b.chain.length) { const P = place(x, z, -6); at('JB02', P, { at: lock(t, fightW()) }); return; }
     const big = b.rank ? R.rateRank[b.rank] || 0.6 : 1, P = place(x, z, -5 - Math.min(4, S.fireWin.length - 1)), start = lock(t, fightW());
+    const moved = b.chain.some(L => L && L.mv), c = clockAt(start), beat = c ? 60 / c.bpm / (c.rate || 1) : 0.5, st = gstep(c) || 0.12;
+    // the remade attacks (11 Dec): the carrier on the beat, the payload on the next eighth at least a quarter beat after the carrier's hit (half a beat on from a carrier on the beat:
+    // the off-beat), a third and fourth layer a grid step apart after that; once the sim sends 'payload' for the later layers itself, they play when it lands and fire() plays the carrier alone
+    const h0 = Math.max(start, t + 2 * MOUTH_PRE), pay = c ? c.startTime + Math.ceil((h0 + beat / 4 - c.startTime) / (beat / 2) - 1e-6) * (beat / 2) : h0 + 0.25;
+    const when = s => { const f = s.t - (s.layer | 0) * 0.12; return !moved ? layerAt(start, s.t) : s.layer ? (S.payloadSeen ? null : pay + (s.layer - 1) * st + f) : start + f; };
+    layers(attackSounds(b), P, big, when, slot);
+  }
+  function layers(list, P, big, when, slot) {
     const EL = new Set(Object.values(R.elementHit)), elOk = gap('el' + slot, 0.5);       // the element colour of a summon's attack at most twice a second, so its rhythm stays clear
-    for (const s of attackSounds(b)) if (s.cue && (!EL.has(s.cue) || elOk)) at(s.cue, P, { gain: s.gainDb - (EL.has(s.cue) ? 3 : 0), rate: big * (s.cue.startsWith('SF') ? 1.15 : 1), at: layerAt(start, s.t) });
+    for (const s of list) { if (!s.cue || (EL.has(s.cue) && !elOk)) continue; const T = when(s); if (T == null) continue;
+      if (s.tuned) { if (!kit(s.cue, now(), P, s.gainDb - 2, { hitAt: T, pri: 40 }) && s.d) at(s.d, P, { gain: s.gainDb, rate: big, at: T }); continue; }       // a move's own hit, tuned onto the chord at its hit (no rank rate: it would leave the key)
+      at(s.cue, P, { gain: s.gainDb - (EL.has(s.cue) ? 3 : 0), rate: big * (s.cue.startsWith('SF') ? 1.15 : 1), at: T }); }
+  }
+  // 'payload' (x, z, layer, id): the sim lands a fused attack's later layer (on the off-beat): that layer's move and element, now or on the fight's grid
+  function payload(x, z, layer, id) {
+    S.payloadSeen = true; const k = layer | 0; if (k < 1 || !gap('payload' + k, 0.05)) return; let b = null; try { b = o.buildOf && o.buildOf(id); } catch (e) { b = null; } if (!b || !b.chain || !b.chain[k]) return;
+    const T = lock(now(), fightW()), big = b.rank ? R.rateRank[b.rank] || 0.6 : 1;
+    layers(attackSounds(b).filter(s => s.layer === k), place(x, z, -6), big, s => T + (s.t - k * 0.12), 'p' + k);
+  }
+  // the 12 reactions of light and dark (11 Dec) and the ELEM-10 chord: each element sounds its own note, counted from the band's chord stacked in thirds (Earth the root, Ice the 3rd,
+  // Fire the 5th, Dark the 7th, Poison the 9th, Wind the 11th, Lightning the 13th, Light the root two octaves up), on its own instrument; a note a semitone above another sounding note
+  // that is not a tone of the band's chord leans: a grid step later it steps to the nearest chord tone.
+  const ELNOTE = { earth: [0, 'NT_BRASS'], ice: [2, 'NT_GLOCK'], fire: [4, 'NT_BRASS'], dark: [6, 'NT_CHOIR'], poison: [8, 'NT_PLUCK'], wind: [10, 'NT_HARP'], lightning: [12, 'NT_KALIMBA'], light: [14, 'NT_BELL'] };
+  const RXNEW = { 'solar flare': ['RX_SOLAR_FLARE', 'fire', 'light'], refract: ['RX_REFRACT', 'ice', 'light'], judgement: ['RX_JUDGEMENT', 'lightning', 'light'], purge: ['RX_PURGE', 'poison', 'light'],
+    aurora: ['RX_AURORA', 'wind', 'light'], gild: ['RX_GILD', 'earth', 'light'], ghostfire: ['RX_GHOSTFIRE', 'fire', 'dark'], gravefrost: ['RX_GRAVEFROST', 'ice', 'dark'],
+    'black arc': ['RX_BLACK_ARC', 'lightning', 'dark'], blight: ['RX_BLIGHT', 'poison', 'dark'], shroud: ['RX_SHROUD', 'wind', 'dark'], sinkhole: ['RX_SINKHOLE', 'earth', 'dark'] };
+  function elChord(els, T, P, g = -8) {
+    const kT = keyAt(T), K = kT && kT.scale ? kT : K0, c = clockAt(T), deg = c ? chordAt(T, c, K) : 0, sc = K.scale, n = sc.length, st = gstep(c) || 0.12;
+    const tone = j => K.root + sc[((deg + j) % n + n) % n] + 12 * Math.floor((deg + j) / n), base = near(tone(0), 55) - tone(0), H = harm(T).P;
+    const ms = els.filter(e => ELNOTE[e]).map(e => [tone(ELNOTE[e][0]) + base, ELNOTE[e][1]]), pcs = [...H, ...ms.map(([m]) => ((m % 12) + 12) % 12)];
+    for (const [m, v] of ms) { const p = ((m % 12) + 12) % 12; note(v, m, T, g, { bus: 'sfx', pan: P.pan });
+      if (!H.includes(p) && pcs.includes((p + 11) % 12)) { let best = null; for (let d = 1; d < 7 && best == null; d++) for (const q of [m - d, m + d]) if (best == null && H.includes(((q % 12) + 12) % 12)) best = q; note(v, best, T + st, g - 2, { bus: 'sfx', pan: P.pan }); } }
+  }
+  function reaction(x, z, name) {
+    const R2 = RXNEW[lc(name)]; if (!R2) return false; if (!gap('reaction', 0.06)) return true;
+    const t = now(), P = place(x, z, -2), T = lock(t + 2 * MOUTH_PRE, fightW());       // (the file's 30 ms lead fits before T at any tuning, so its hit and the notes meet)
+    if (!kit(R2[0], t, P, 0, { hitAt: T, pri: 60 })) at('SF037', P, { at: T });
+    if (gap('rxchord', 0.25)) elChord([R2[1], R2[2]], T, P, P.gain - 8); return true;
   }
   // a summon arrives, evolves or fuses: its own cry if it has one, else the job voice with its element textures, sized by form or rank
   function cry(id, extra = 0, rateMul = 1, t0 = 0) {
@@ -728,6 +764,8 @@ export function createDirector(o) {
     if (rideEvent(type, a, b, c, data)) return;
     if (type === 'land' || type === 'slam' || type === 'slamland' || type === 'parkland' || type === 'volley' || type === 'flourish' || type === 'banked') { S.landing.push({ type, a, b, c, data }); return; }       // one landing, one body: gathered and played in frame()
     if (type === 'fire') return fire(a, b, c, data);
+    if (type === 'payload') return payload(a, b, c, data);
+    if (type === 'reaction' && reaction(a, b, data)) return;
     if (type === 'hit') { S.hits.push({ x: b, z: c, f: data | 0, d: a }); return; }
     if (type === 'kill') { S.kills.push({ k: a | 0, x: b, z: c }); return; }
     if (type === 'pickup') {

@@ -5,6 +5,10 @@ export const SOUND_RULES = {
   delivery: { slash:'DL01', charge:'DL03', bolt:'DL04', beam:'DL05', lob:'DL06', burrow:'DL07', plant:'DL08', pulse:'DL10', seeker:'DL11', breath:'DL13', mark:'DL14',
               // engine has no thrust/aura/swarm; aliases kept so older data still sounds
               thrust:'DL02', aura:'DL09', swarm:'DL12' },
+  // the remade attacks (11 Dec, signature-attacks-1211): one hit per move, MV_* tuned files (the director tunes them onto the chord at the hit); the element hit still plays on top
+  move: { bite:'MV_FANG', slash:'MV_CLAW', sting:'MV_STINGER', charge:'MV_CHARGE', pounce:'MV_POUNCE', roll:'MV_WHEEL', tail:'MV_LASH', grip:'MV_GRIP', grab:'MV_GRIP',
+          bolt:'MV_LANCE', beam:'MV_RAY', breath:'MV_BREATH', spit:'MV_SPIT', swarm:'MV_SWARM', seeker:'MV_SEEKER', quills:'MV_QUILLS',
+          lob:'MV_MORTAR', dive:'MV_DIVE', drop:'MV_FALL', burrow:'MV_ERUPTION', pulse:'MV_NOVA', plant:'MV_TOTEM' },
   elementHit: { fire:'SF026', lightning:'SF030', ice:'SF031', poison:'SF032', wind:'SF033', earth:'SF034', light:'SF035', dark:'SF036' },
   elementCry: { fire:'CRE01', ice:'CRE02', lightning:'CRE03', poison:'CRE04', wind:'CRE05', earth:'CRE06', light:'CRE07', dark:'CRE08' },
   jobCry: { melee:'CRJ01', ranged:'CRJ02', area:'CRJ03', guard:'CRJ04', support:'CRJ05', trick:'CRJ06' },
@@ -33,11 +37,11 @@ export function attackSounds(a, R = SOUND_RULES) {
   const out = []; const gain = [0, -3, -5, -6];
   a.chain.forEach((L, i) => {
     const t = i * 0.12, g = gain[Math.min(i, 3)];
-    if (i && R.link[lc(a.chain[i - 1].link)]) out.push({ t, cue: R.link[lc(a.chain[i - 1].link)], gainDb: g - 6 });
-    out.push({ t, cue: R.delivery[lc(L.d)], gainDb: g });
-    out.push({ t, cue: R.elementHit[lc(L.el)], gainDb: g - 4 });
+    if (i && R.link[lc(a.chain[i - 1].link)]) out.push({ t, cue: R.link[lc(a.chain[i - 1].link)], gainDb: g - 6, layer: i });
+    const mv = L.mv && R.move[lc(L.mv)]; out.push(mv ? { t, cue: mv, gainDb: g, tuned: 1, layer: i, d: R.delivery[lc(L.d)] } : { t, cue: R.delivery[lc(L.d)], gainDb: g, layer: i });       // a move's own hit (d: today's delivery, if the pack lacks the file)
+    out.push({ t, cue: R.elementHit[lc(L.el)], gainDb: g - 4, layer: i });
   });
-  (a.riders || []).forEach(r => { const c = R.rider[lc(r.k || r)]; if (c) out.push({ t: 0.05, cue: c, gainDb: -8 }); });
+  (a.riders || []).forEach(r => { const c = R.rider[lc(r.k || r)]; if (c) out.push({ t: 0.05, cue: c, gainDb: -8, layer: 0 }); });
   if (a.twin) out.push(...out.slice().map(o => ({ ...o, t: o.t + 0.07, gainDb: o.gainDb - 3 })));
   return out;
 }
