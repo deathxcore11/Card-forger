@@ -131,7 +131,7 @@ function fightTick(g, S, dt) {
   if ((g.gateDown && g.gateDown === B) || godWon || !B.alive) { g.gateDown = null; skyWon(g, S); }
 }
 function skyWon(g, S) {
-  S.state = 'won'; S.wonAt = g.t; g.won = true; g.bossKilled = true; bossGold(g, true); g.roleKills.gate++;
+  S.state = 'won'; S.wonAt = g.t; g.won = true; g.bossKilled = true; g.bossAt = g.t; bossGold(g, true); g.roleKills.gate++;
   g.en.alive.fill(0); g.shades = []; g.shadeOn = false; for (const o of g.sp) o.alive = false;
   g.event('banner', 'The great boss falls. The run is won. Hold {use} on the gate in the middle to wake the Last Hand, or ride onto your card to go home.'); g.emit('gatedown', 9);
 }
