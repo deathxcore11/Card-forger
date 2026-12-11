@@ -243,7 +243,9 @@ export function buildOffer(g, minRarity, reroll) {
   const push = pairPush(g), allow = reroll || H.length < 2 || !(H[H.length - 1] && H[H.length - 2]) || push.relax;
   const dropUps = () => { for (let i = pool.length - 1; i >= 0; i--) if (isUp(pool[i])) pool.splice(i, 1); };
   const take = c => { out.push(c); const i = pool.indexOf(c); if (i >= 0) pool.splice(i, 1); if (isUp(c)) dropUps(); };
-  if (!allow) dropUps();
+  const shortOf = () => pool.filter(c => !isUp(c)).length + (f.monsters.some(m => !m) ? 0 : swapCards(g, []).length);       // the real cards a hand could hold without a summon's level
+  const relaxed = !allow && OFFER.purseOnlyShort && shortOf() < 2;       // the two-in-three rule never leaves a hand short: a Coin Purse is not a choice (owner, 10 Dec)
+  if (!allow && !relaxed) dropUps();
   if (push.length && minRarity) { const extra = candidates(g).find(c => c.id === push[0] && !c.isNew); if (extra && !pool.some(x => x.id === extra.id)) pool.push(extra); }       // a chest's rarity floor never hides the Fusion pair's upgrade
   const seen = g.upgSeen || (g.upgSeen = {}); g.offerN = (g.offerN || 0) + (reroll ? 0 : 1);
   if (!reroll && g.lastOffered) { const avoid = new Set(g.lastOffered), keep = pool.filter(c => !(c.isNew && avoid.has(c.id))); if (keep.length >= nOffer(g)) { pool.length = 0; pool.push(...keep); } }       // a new card you passed on does not come straight back
@@ -251,7 +253,7 @@ export function buildOffer(g, minRarity, reroll) {
   if (g.level >= OFFER.secondMonsterByLevel && !f.monsters.some(m => m && (m.id === D.second || (FUSIONS[m.id] && FUSIONS[m.id].from.includes(D.second))))) {
     const c = pool.find(x => x.id === D.second && x.isNew); if (c) take(c);
   }
-  if (OFFER.guaranteeMonsterUpgrade && allow && out.length < nOffer(g) && !out.some(isUp)) {
+  if (OFFER.guaranteeMonsterUpgrade && (allow || relaxed) && out.length < nOffer(g) && !out.some(isUp)) {
     const ups = pool.filter(x => x.kind === 'monster' && !x.isNew), pu = push.length ? ups.find(x => x.id === push[0]) : null;
     if (pu) take(pu); else if (ups.length) { let best = ups[0]; for (const u of ups) if ((seen[u.id] === undefined ? -1 : seen[u.id]) < (seen[best.id] === undefined ? -1 : seen[best.id])) best = u; take(best); }       // the guaranteed upgrade rotates to the monster offered longest ago
   }
@@ -263,7 +265,7 @@ export function buildOffer(g, minRarity, reroll) {
     take(tier[Math.floor(g.rl() * tier.length)]);
   }
   if (out.length < nOffer(g) && !minRarity) { const sw = swapCards(g, out); while (out.length < nOffer(g) && sw.length) out.push(sw.splice(Math.floor(g.rl() * sw.length), 1)[0]); }       // a level-up deals three: a full field is topped up with swap cards
-  if (!minRarity) for (let k = 0; out.length < nOffer(g); k++) { let r = rarityRoll(g); r = purseTier(out, r); const n = OFFER.coinCard[r] || OFFER.passCoins; out.push({ id: 'coins-' + k, kind: 'coins', isNew: false, rarity: r, amount: n, text: COIN_CARD.text + ' +' + n + ' coins.' }); }       // and what is still short is Coin Purses
+  if (!minRarity && !(OFFER.purseOnlyShort && out.length >= 2)) for (let k = 0; out.length < nOffer(g); k++) { let r = rarityRoll(g); r = purseTier(out, r); const n = OFFER.coinCard[r] || OFFER.passCoins; out.push({ id: 'coins-' + k, kind: 'coins', isNew: false, rarity: r, amount: n, text: COIN_CARD.text + ' +' + n + ' coins.' }); }       // and what is still short is Coin Purses
   const leashOnly = g.x4s && g.x4s.leash >= 0 && !f.monsters.some((x, k) => !x && k !== g.x4s.leash);       // Twin Leash: when its zone is the only one free, a new summon comes common
   for (const c of out) if (c.any) { const r = rollSummon(g.rl, g.mods.luck, (MONSTERS[c.id] || {}).job, minRarity === 'legendary' ? 'epic' : minRarity, rarityCtx(g), leashOnly ? 'common' : null); c.rarity = r.rarity; c.roll = r.mods; delete c.any; }       // each new summon dealt is its own copy: rarity from luck, then its modifiers
   for (const c of out) if (c.kind === 'monster' && !c.isNew) { const own = f.monsters.find(x => x && x.id === c.id); if (own && c.to > own.level) c.steps = levelSteps(g, own, c.to - own.level); }       // the level card names its step: each level-up rolls a rarity like a weapon

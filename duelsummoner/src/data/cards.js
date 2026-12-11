@@ -11,6 +11,7 @@ export const OFFER = {
   secondMonsterByLevel: 3,                                           // the duelist's partner monster is forced into an offer by here
   chestRarityFloor: 'rare',
   fusionPushAt: 3,                                                   // once one partner of a Fusion pair you field is this level, the pair's upgrades are offered in every offer (not 2 of 3), the lower partner first
+  purseOnlyShort: true,                                              // a Coin Purse fills only a hand with fewer than two real cards: two real cards stay a hand of two (owner, 11 Dec)
   guaranteeMonsterUpgrade: true                                       // every offer holds at least one upgrade for a monster you already field
 };
 // the run's pool (Bible LOAD-02, the owner 29 Nov 8:48 PM ET: "8 is the minimume and 14 is the top", then 8 to 16 at 9:34 PM): the summons switched on for a run, four on the field at a time

@@ -10,11 +10,11 @@ test('a rolled rarity with nothing in it falls back to the next one down: every 
   assert.equal(new Set(cards.map(c => c.id)).size, cards.length, 'no card twice');
 });
 
-test('exiling card after card: every offer dealt has three cards; once nothing is left a level-up deals Coin Purses, and taking one pays and closes it', async () => {
+test('exiling card after card: every offer dealt has three cards, or two real ones (11 Dec: a Coin Purse only fills a hand with fewer than two real cards); once nothing is left a level-up deals Coin Purses, and taking one pays and closes it', async () => {
   const { chooseCard } = await import('../src/sim/field.js'); const { OFFER } = await import('../src/data/cards.js');
   const g = mk(5); g.field.banishes = 1e6; g.pendingLevels = 1; g.offer = { type: 'level', cards: buildOffer(g), leave: false }; const coins0 = g.coins;
   const pool = c => c.kind !== 'coins';
-  let n = 0; for (; n < 400 && g.offer.cards.some(pool); n++) { assert.equal(g.offer.cards.length, OFFER.size, 'offer ' + n + ' deals ' + g.offer.cards.length); assert.ok(g.offer.cards.every(c => !g.field.banished.has(c.id)), 'an exiled card came back'); banish(g, g.offer.cards.findIndex(pool)); }
+  let n = 0; for (; n < 400 && g.offer.cards.some(pool); n++) { { const C = g.offer.cards, r = C.filter(pool).length; assert.ok(C.length === OFFER.size || (C.length === 2 && r === 2), 'offer ' + n + ' deals ' + C.length); } assert.ok(g.offer.cards.every(c => !g.field.banished.has(c.id)), 'an exiled card came back'); banish(g, g.offer.cards.findIndex(pool)); }
   assert.equal(candidates(g).length, 0, 'everything was exiled (after ' + n + ' exiles)');
   assert.ok(g.offer.cards.length === OFFER.size && g.offer.cards.every(c => c.kind === 'coins' && c.amount > 0), 'nothing left: Coin Purses ' + g.offer.cards.map(c => c.id + ':' + c.amount).join(', '));
   assert.equal(new Set(g.offer.cards.map(c => c.rarity)).size, g.offer.cards.length, 'no two Coin Purses of one tier in a hand: ' + g.offer.cards.map(c => c.rarity).join(', '));
