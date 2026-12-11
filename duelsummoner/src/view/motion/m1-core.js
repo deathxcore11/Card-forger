@@ -116,15 +116,24 @@ function rig(sp, opt) {
     halos: [], fol: {}, vel: { rx: 0, rz: 0, py: 0, px: 0 }, last: null };
   root.traverse(o => { if (o.isSprite) R.halos.push({ o, s: o.scale.x, op: o.material.opacity }); });
   if (opt.noSpin) { R.noSpin = {}; for (const n of opt.noSpin) R.noSpin[n] = 1; }
+  if (opt.fwd) { R.fwd = true; R.trailing = {};       // facing forward (the game, owner 10 Dec): the rig is not turned; apply() reads the groups' channels in the ride's frame (fwdFrame)
+    // cloth made to stream toward a sideways rider's tail (the model's -x: a scarf, a tail, a kite) is turned a quarter at its pivot, so it streams behind
+    for (const n in FOLLOW) { const q = parts[n]; if (!q || !(FOLLOW[n].k || FOLLOW[n].drift)) continue; const c = partCenter(q.o); if (c && c.x < -Math.max(Math.abs(c.z) * 1.5, 2 * U)) R.trailing[n] = -PI / 2; } }       // added after the model's own idle, which may set a part's turn outright
   return R;
 }
+// the middle of a part's blocks in its own frame (the part and everything under it), or null when it has none
+function partCenter(o) { try { return partCenter_(o); } catch (e) { return null; } }       // a THREE without boxes (a test's stand-in): no part is turned
+function partCenter_(o) { const T = G.THREE, b = new T.Box3(), inv = new T.Matrix4(), m4 = new T.Matrix4(); o.updateWorldMatrix(true, true); inv.copy(o.matrixWorld).invert();
+  o.traverse(m => { const g = m.geometry; if (!g) return; if (!g.boundingBox) g.computeBoundingBox(); b.union(g.boundingBox.clone().applyMatrix4(m4.multiplyMatrices(inv, m.matrixWorld))); });
+  return b.isEmpty() ? null : b.getCenter(new T.Vector3()); }
 const AXES = { rx: ['r', 'x'], ry: ['r', 'y'], rz: ['r', 'z'], px: ['p', 'x'], py: ['p', 'y'], pz: ['p', 'z'] };
 // put a channel object on the rig: every target goes back to rest, then the channels are added
 function apply(R, ch, dt, ctx) {
-  ctx = ctx || {};
+  ctx = ctx || {}; if (R.fwd) ch = fwdFrame(ch);
   for (const n in R.parts) { const q = R.parts[n]; q.o.position.copy(q.p); q.o.rotation.copy(q.r); q.o.scale.copy(q.s); }
   // a creature keeps its maker's own idle (wing beats, tail sway, sacs) as the bottom layer; the channels add on top
   if (R.anim) { try { R.anim(R.sp.p, (ctx.time || 0) * (ctx.reduce ? .5 : 1)); } catch (e) { R.anim = null; } }
+  if (R.trailing) for (const n in R.trailing) R.parts[n].o.rotation.y += R.trailing[n];
   for (const c in ch) {
     const d = c.indexOf('.'), n = c.slice(0, d), ax = c.slice(d + 1), q = R.parts[n]; if (!q) continue; const v = ch[c]; if (!v) continue;
     const A = AXES[ax];
@@ -157,10 +166,11 @@ function follow(R, ch, dt, ctx) {
   for (const n in FOLLOW) {
     const q = rp[n]; if (!q) continue; const F = FOLLOW[n], o = q.o, S = R.fol[n] || (R.fol[n] = { x: 0, z: 0, vx: 0, vz: 0 });
     if (F.k) {                                                 // a damped spring that lags the body, and streams back with speed and with rising
-      const tx = cl(-V.rx * .08 * F.k[0], -.6, .6), tz = cl(-V.rz * .08 * F.k[0] + V.py * .004 * F.k[1] + spd * .12 * F.k[1], -.8, .8);
+      const st = V.py * .004 * F.k[1] + spd * .12 * F.k[1], fw = R.fwd;       // st: the stream with speed and with rising, about the axis across the ride (z in the sideways frame, -x facing forward)
+      const tx = fw ? cl(-V.rx * .08 * F.k[0] - st, -.8, .8) : cl(-V.rx * .08 * F.k[0], -.6, .6), tz = fw ? cl(-V.rz * .08 * F.k[0], -.6, .6) : cl(-V.rz * .08 * F.k[0] + st, -.8, .8);
       if (dt > 0) { const kk = 60, dd = 9; S.vx += ((tx - S.x) * kk - S.vx * dd) * dt; S.vz += ((tz - S.z) * kk - S.vz * dd) * dt; S.x += S.vx * dt; S.z += S.vz * dt; }
       o.rotation.x += S.x * calm; o.rotation.z += S.z * calm;
-      if (F.sway) { o.rotation.y += F.sway[0] * Math.sin(ph * .5) * calm; o.rotation.z += F.sway[1] * Math.sin(ph + 1) * calm; }
+      if (F.sway) { o.rotation.y += F.sway[0] * Math.sin(ph * .5) * calm; const sw = F.sway[1] * Math.sin(ph + 1) * calm; if (R.fwd) o.rotation.x -= sw; else o.rotation.z += sw; }
     }
     if (F.flap) { const f = F.flap, live = (ch[n + '.rz'] == null && ch[n + '.ry'] == null) ? 1 : .3, up = cl(V.py * .01, -.5, .5);
       o.rotation.y += -f * (.18 + .22 * Math.max(0, Math.sin(ph))) * live * calm; o.rotation.z += f * (.08 * Math.sin(ph) - up * .4) * live * calm; }
@@ -168,8 +178,8 @@ function follow(R, ch, dt, ctx) {
     if (F.spin && !still) o.rotation.y += F.spin * (ctx.time || 0);
     if (F.hop) o.position.y += (Math.max(0, Math.sin(ph * .5)) * F.hop * 1.6 * calm + Math.max(0, -V.py * .02)) * (R.u || 1);
     if (F.bob) { o.position.y += Math.sin(ph * .5) * F.bob * calm * (R.u || 1); if (!still) o.rotation.y += .3 * (ctx.time || 0); }
-    if (F.pend) o.rotation.z += F.pend * Math.sin(ph * .5) * calm - V.rz * .02;
-    if (F.drift) { o.position.y += Math.sin(ph * .25) * F.drift * calm * (R.u || 1); o.position.z += Math.sin(ph * .125 + 1) * F.drift * calm * (R.u || 1); o.rotation.z += -spd * .2; }
+    if (F.pend) { if (R.fwd) o.rotation.x -= F.pend * Math.sin(ph * .5) * calm + V.rx * .02; else o.rotation.z += F.pend * Math.sin(ph * .5) * calm - V.rz * .02; }
+    if (F.drift) { const dz = Math.sin(ph * .125 + 1) * F.drift * calm * (R.u || 1); o.position.y += Math.sin(ph * .25) * F.drift * calm * (R.u || 1); if (R.fwd) { o.position.x -= dz; o.rotation.x += spd * .2; } else { o.position.z += dz; o.rotation.z += -spd * .2; } }
     if (F.lagPose) { const L = R.lagBuf || (R.lagBuf = []); L.push([ch['rider.py'] || 0, ch['rider.rx'] || 0, ch['rider.rz'] || 0]); if (L.length > 9) L.shift();
       const a = L[0]; o.position.y += a[0] * (R.u || 1); o.rotation.x += a[1]; o.rotation.z += a[2] + .03 * Math.sin(ph + 2); }
   }
@@ -182,6 +192,19 @@ function glow(R, ch, ctx) {
 }
 
 // ---------- the cast: style profiles and every character's clips
+// ---------- facing forward (the owner's pick, 10 Dec 2026: chest and eyes the way of travel, feet side by side on the board).
+// The clips stay written in the frame above (travel +x, the rider faces +z). A forward rig is not turned a quarter, so the body faces the way of travel,
+// and the groups' channels (lift, board, rider, upper, demo: the leans and slides along and across the ride) are turned into the model's own frame
+// (travel +z, the rider's right -x): a lean toward the nose stays a lean toward the nose. The parts (head, torso, arms, legs) are the body's own and keep
+// their channels. FACE.fwd also drops the shoulder look a sideways rider needs to see where it goes (ahead() in the shared moves).
+const FACE = { fwd: false }, GROUPS = { lift: 1, board: 1, rider: 1, upper: 1, demo: 1 };
+const ahead = S => FACE.fwd ? 0 : (S.stance || 1);
+function setFacing(fwd) { fwd = !!fwd; if (FACE.fwd === fwd) return; FACE.fwd = fwd; for (const id in CAST) CAST[id]._c = {}; }       // the clips are made again for the new frame
+function fwdFrame(ch) { const o = {};
+  for (const c in ch) { const d = c.indexOf('.'), n = c.slice(0, d), a = c.slice(d + 1), v = ch[c]; if (!GROUPS[n]) { o[c] = (o[c] || 0) + v; continue; }
+    const k = a === 'rx' ? 'rz' : a === 'rz' ? 'rx' : a === 'px' ? 'pz' : a === 'pz' ? 'px' : a, sg = a === 'rz' || a === 'pz' ? -1 : 1;
+    o[n + '.' + k] = (o[n + '.' + k] || 0) + v * sg; }
+  return o; }
 const CAST = {}, LIB = {}, CAT = [];
 // base generators: LIB[id] = {grp, name, gen(S) -> clip}. A cast entry may replace any clip (a clip object or a function (S, base) -> clip).
 function lib(id, grp, name, gen, meta) { LIB[id] = Object.assign({ id, grp, name, gen }, meta || {}); CAT.push(id); }
@@ -244,5 +267,5 @@ function driver(id, opt) {
 function events(c, t0, t1) { const out = []; if (!c || !c.ev) return out; for (const e of c.ev) { if (t1 >= t0 ? (e[0] > t0 && e[0] <= t1) : (e[0] > t0 || e[0] <= t1)) out.push(e); } return out; }
 
 G.DSMotion = { EASE, SH, at, keysAt, sample, fade, heldT, Beat, nextGrid, rig, apply, follow, FOLLOW, CAST, LIB, CAT, STYLE0, lib, cast, clip, clipsOf,
-  K, P, poses, merge, osc, driver, events, TAU, PI, cl, lerp, version: '2026-11-29' };
+  K, P, poses, merge, osc, driver, events, TAU, PI, cl, lerp, FACE, ahead, setFacing, version: '2026-11-29' };
 })(typeof window !== 'undefined' ? window : globalThis);

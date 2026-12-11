@@ -18,15 +18,17 @@ export function riderParts(rd, p, t, mem, cast, has, ctx) {
 }
 
 // ---- the rider on the rig (one per ride model) ----
-// The duelist models are built for a sideways stance: the card long on the model's x, travel along its +x, the rider facing its +z. The game's heading turns
-// a model's +z to the way of travel, so the rig's inner group is turned a quarter (STANCE) and the model's +x leads. The outer group keeps the game's own frame,
-// so the trick poses' body pitch and roll mean what they always did.
-export const STANCE = -Math.PI / 2;
+// The duelist models are built standing on their own card: the card long on the model's x, the rider facing its +z. The game's heading turns a model's +z
+// to the way of travel, and the rider rides facing forward (the owner's pick, 10 Dec 6:41 PM ET: chest and eyes the way of travel, feet side by side on
+// the board), so the rig is not turned (STANCE 0, it was a quarter turn for a sideways stance). The clips are written for a sideways rider; the runtime's
+// forward frame (DSMotion.setFacing, rig opt fwd) keeps their leans along and across the ride and drops the look over the front shoulder.
+export const STANCE = 0;
 // model: { root (the group whose children are the parts), p (parts by name), idle(t), unit (metres in one block: the model file's voxel, 0.06) }. Every move is written in blocks; unit scales them. Returns the rig, or null when the runtime or the cast is missing.
 export function makeRiderRig(model, cast) {
   if (!hasCast(cast) || !window.DSMotion.rig) return null;
   try {
-    const st = window.DSMotion.CAST[cast].style || {}, U = model.unit || 1, R = window.DSMotion.rig({ g: model.root, p: model.p, anim: (p, t) => model.idle(t) }, { anim: true, unit: U, noSpin: st.noSpin, feetY: model.p.card ? (model.p.legs ? model.p.legs.position.y : 2 * U) : 0 });
+    if (window.DSMotion.setFacing) window.DSMotion.setFacing(true);
+    const st = window.DSMotion.CAST[cast].style || {}, U = model.unit || 1, R = window.DSMotion.rig({ g: model.root, p: model.p, anim: (p, t) => model.idle(t) }, { anim: true, unit: U, noSpin: st.noSpin, fwd: true, feetY: model.p.card ? (model.p.legs ? model.p.legs.position.y : 2 * U) : 0 });
     R.parts.demo.r.y = STANCE; R.demo.rotation.y = STANCE;
     // the model's own card and trail: the game draws the rider's board and its trail, so the model's are hidden (two boards otherwise), and the feet are put on the game's board
     for (const n of ['card', 'trail']) if (model.p[n]) model.p[n].visible = false;

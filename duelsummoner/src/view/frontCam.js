@@ -9,20 +9,21 @@
 const D2R = Math.PI / 180;
 // per view: yaw round the map's view heading (degrees), dist back from the rider, eye above the rider's feet, the look target's height,
 // side (negative: the look target sits left of the rider, so the rider stands right of centre), ahead (the look target that far out along
-// the view), fov (degrees, vertical, for a 16:9 window) and turn: the board's heading from pointing at the camera, radians. A rider stands
-// sideways on the board, its front a quarter turn left of the board's nose, so pi/2 faces the camera square on; about 1.05 is three-quarter,
-// the face turned toward the left of the screen, where the words are
+// the view), fov (degrees, vertical, for a 16:9 window) and turn: the board's heading from pointing at the camera, radians. A rider faces
+// forward on the board (the owner's pick, 10 Dec 6:41 PM ET), its front the board's nose, so 0 faces the camera square on; about -0.52 is
+// three-quarter, the face turned toward the left of the screen, where the words are (the same face as the approved sideways front, a quarter turn less)
 export const FRONT_POSE = {
-  start: { yaw: -30, dist: 8, eye: 1.5, ly: 2.6, side: -3.6, ahead: 0, fov: 46, turn: 1.05 },
-  menu: { yaw: -24, dist: 6.4, eye: 1.45, ly: 2.25, side: -2.9, ahead: 0, fov: 44, turn: 1.0 },
-  duelist: { yaw: -46, dist: 5.1, eye: 1.55, ly: 1.6, side: -2.0, ahead: 0, fov: 42, turn: 1.15 },
-  vista: { yaw: 0, dist: 2.5, eye: 8, ly: -0.8, side: 0, ahead: 40, fov: 64, turn: 1.05 },
+  start: { yaw: -30, dist: 8, eye: 1.5, ly: 2.6, side: -3.6, ahead: 0, fov: 46, turn: -0.52 },
+  menu: { yaw: -24, dist: 6.4, eye: 1.45, ly: 2.25, side: -2.9, ahead: 0, fov: 44, turn: -0.57 },
+  duelist: { yaw: -46, dist: 5.1, eye: 1.55, ly: 1.6, side: -2.0, ahead: 0, fov: 42, turn: -0.42 },
+  vista: { yaw: 0, dist: 2.5, eye: 8, ly: -0.8, side: 0, ahead: 40, fov: 64, turn: -0.52 },
 };
+export const RIDE_TURN = 0.09;       // seconds: a duelist riding out or in turns its nose the way it goes, so it never slides across the screen sideways
 const KEYS = ['yaw', 'dist', 'eye', 'ly', 'side', 'ahead', 'fov', 'turn'];
 export const SWAP = { out: 0.2, in: 0.36, far: 7, wait: 1.6 };       // the duelist swap: seconds out and in, metres off to each side, the longest wait for a model to load
 export const ENTRY = { zoom: 0.9, len: 1.4 };       // entering a run: the field of view starts this much narrower and settles over len seconds
 
-export function frontState() { return { p: null, view: '', shown: null, swap: null, gone: false, t: 0, hy: 0, hp: 0, ox: 0, oz: 0, speed: 0 }; }
+export function frontState() { return { p: null, view: '', shown: null, swap: null, gone: false, t: 0, hy: 0, hp: 0, ox: 0, oz: 0, speed: 0, ride: 0 }; }
 
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const backOut = x => { const c = 1.1; x -= 1; return 1 + (c + 1) * x * x * x + c * x * x; };       // ends with one small overshoot: the bounce of a landing
@@ -49,7 +50,7 @@ export function frontStep(F, v, dt, reduce, ready) {
       else if (k >= 1 && (ready(want) || S.t > SWAP.wait)) { F.shown = want; S.ph = 'in'; S.t = 0; } }
     if (S.ph === 'back') { S.ph = 'in'; S.t = 0; }
     if (S.ph === 'in') { const k = clamp(S.t / SWAP.in, 0, 1); off = -SWAP.far * (1 - backOut(k)); F.speed = k < 0.7 ? 9 : 0; if (k >= 1) { F.swap = null; off = 0; } } }
-  F.off = off;
+  F.off = off; F.ride = reduce ? 0 : F.ride + ((F.swap ? 1 : 0) - (F.ride || 0)) * (1 - Math.exp(-dt / RIDE_TURN));
   // the head toward the focused row or tile: left on the screen turns it left, lower down tilts it down (smoothed, never a snap)
   const fc = v.focus || [0.3, 0.45], hy = clamp((fc[0] - 0.72) * 0.7, -0.38, 0.1), hp = clamp((fc[1] - 0.42) * 0.5, -0.18, 0.22), b = reduce ? 1 : 1 - Math.exp(-dt / 0.15);
   F.hy += (hy - F.hy) * b; F.hp += (hp - F.hp) * b;
@@ -67,7 +68,8 @@ export function frontCam(F, px, py, pz, h0, t, reduce) {
   const lx = px + rx * P.side + gx * P.ahead, ly = py + P.ly, lz = pz + rz * P.side + gz * P.ahead;
   // the rider: front three-quarter toward the camera and turned toward the words, with a slow breathing turn of about 7 degrees each way
   const toCam = Math.atan2(x - px, z - pz), sway = reduce ? 0 : Math.sin(t * Math.PI * 2 / 4.8) * 7 * D2R;
-  const face = toCam + P.turn + sway, swapping = !!F.swap;       // (three-quarter, the board's nose points to the right of the screen and a little toward the camera: riding out and in goes nearly along it)
+  const stand = toCam + P.turn + sway, swapping = !!F.swap, go = Math.atan2(rx, rz);       // three-quarter, the board's nose a little left of the camera; riding out and in (to the right of the screen) the nose turns the way it goes
+  let dw = go - stand; dw -= Math.round(dw / (2 * Math.PI)) * 2 * Math.PI; const face = stand + dw * (F.ride || 0);
   return { x, y, z, lx, ly, lz, fov: P.fov, face, dx: rx * (F.off || 0), dz: rz * (F.off || 0), speed: F.speed, headYaw: swapping ? 0 : F.hy, headPitch: swapping ? 0 : F.hp };
 }
 

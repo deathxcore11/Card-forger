@@ -12,7 +12,7 @@ function draw(id, n) {
   const model = BLOCKS[id]; if (!model || !R) return null; n = n || SIZE;
   if (!S) { S = new T.Scene(); S.add(new T.HemisphereLight(0xfff3d6, 0x5a4a78, 0.72)); const sun = new T.DirectionalLight(0xffe2b0, 0.5); sun.position.set(2.5, 4, 3); S.add(sun); cam = new T.PerspectiveCamera(30, 1, 0.01, 500); }
   const { rt, buf, cv } = target(n);
-  const geo = blockMerged(model, 0), M = blockMats(), mesh = new T.Mesh(geo, M.solid); geo.computeBoundingBox(); const bb = geo.boundingBox, c = bb.getCenter(new T.Vector3()), sz = bb.getSize(new T.Vector3()), dn = new T.Vector3(0.55, 0.38, 0.74), ri = new T.Vector3(0, 1, 0).cross(dn).normalize(), up = dn.clone().normalize().cross(ri), tf = Math.tan(15 * Math.PI / 180) / 1.05;
+  const geo = blockMerged(model, 0), M = blockMats(), mesh = new T.Mesh(geo, M.solid); faceCard(model, geo); geo.computeBoundingBox(); const bb = geo.boundingBox, c = bb.getCenter(new T.Vector3()), sz = bb.getSize(new T.Vector3()), dn = new T.Vector3(0.55, 0.38, 0.74), ri = new T.Vector3(0, 1, 0).cross(dn).normalize(), up = dn.clone().normalize().cross(ri), tf = Math.tan(15 * Math.PI / 180) / 1.05;
   const pa = geo.attributes.position.array, p = new T.Vector3(); let d = 0;
   for (let i = 0; i < pa.length; i += 3) { p.set(pa[i] - c.x, pa[i + 1] - c.y, pa[i + 2] - c.z); const z = p.dot(dn); d = Math.max(d, z + Math.abs(p.dot(ri)) / tf, z + Math.abs(p.dot(up)) / tf); }       // just far enough that every corner of the model is in the frame, with a small margin
   d = d || 1; S.add(mesh); cam.position.set(c.x + d * 0.55, c.y + d * 0.38, c.z + d * 0.74); cam.lookAt(c); cam.updateProjectionMatrix();
@@ -23,6 +23,14 @@ function draw(id, n) {
   for (let y = 0; y < n; y++) img.data.set(buf.subarray((n - 1 - y) * n * 4, (n - y) * n * 4), y * n * 4);       // the target reads bottom row first
   ctx.putImageData(img, 0, 0); return cv.toDataURL('image/png');
 }
+// a rider stands facing forward on its board (the owner's pick, 10 Dec 6:41 PM ET): in its picture the model's own card (and its trail) is turned a quarter
+// under the feet, so it runs the way the rider faces (the model's +z) and the feet stand side by side on it, as in the ride
+function faceCard(model, geo) {
+  const on = new Set(); model.parts.forEach((p, i) => { if (p.name === 'card' || p.name === 'trail') on.add(i); }); if (!on.size || !model.parts.some(p => p.name === 'card') || !model.parts.some(p => p.name === 'legs' || p.name === 'torso')) return;       // a rider only (a Sleeve's card model has no body)
+  const ci = model.parts.findIndex(p => p.name === 'card'), P = geo.attributes.position.array, N = geo.attributes.normal.array, A = geo.attributes.aPart.array;
+  let cx = 0, cz = 0, n = 0; for (let v = 0; v < A.length; v++) if (A[v] === ci) { cx += P[v * 3]; cz += P[v * 3 + 2]; n++; } if (!n) return; cx /= n; cz /= n;
+  for (let v = 0; v < A.length; v++) { if (!on.has(A[v])) continue; const k = v * 3, x = P[k] - cx, z = P[k + 2] - cz, nx = N[k], nz = N[k + 2]; P[k] = cx - z; P[k + 2] = cz + x; N[k] = -nz; N[k + 2] = nx; }
+  geo.attributes.position.needsUpdate = true; geo.attributes.normal.needsUpdate = true; }
 // the picture of model `id` into <img> `el` (now if it is ready, else when it has loaded); the img stays hidden if there is no such model
 export function thumbInto(el, id) {
   if (!R || !id) return; const have = cache.get(id); if (have) { el.src = have; el.hidden = false; return; }
