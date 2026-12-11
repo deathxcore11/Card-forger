@@ -56,7 +56,8 @@ export function botRecord(g, bot) {
     if (!target && bot.world && g.world && g.mode && g.mode !== 'classic' && !(g.gate && g.gate.awake) && !(g.sp.find(s => s.alive && !s.dead && s.role !== 'elite'))) {       // an elite wandering about does not stop shopping; a boss does       // a player who goes for the nearest free chest, shrine or stone within about 90 m
       let best = null, bd = (+process.env.BOT_REACH || 90) ** 2; const W = g.world, consider = (o, shrine) => { const d = (o.x - p.x) ** 2 + (o.z - p.z) ** 2; if (d < bd) { bd = d; best = o; bot.shrineT = shrine; } };
       for (const c of W.cchests) if (!c.open) consider(c, false);       /* no chest is ever bought */
-      if (W.broker && g.coins >= 30 && W.broker.stock.some(s => !s.sold && s.price <= g.coins)) consider(W.broker, false);       // an affordable Broker is a stop too for (const s of W.shrines) if (!s.done) consider(s, true); for (const s of W.stones) if (!s.used) consider(s, false);
+      // (the Broker is a skating challenge now, src/sim/broker.js, not a shop: the bot does not stop for it. The shrine and stone stops that sat at the end of this
+      // comment line never ran, since 29 Nov; they stay off so the bot plays as every recorded run did.)
       if (best) { target = best; hold = bot.shrineT && Math.hypot(best.x - p.x, best.z - p.z) < EN.shrines.radius - 0.8; bot.shopping = !bot.shrineT && Math.hypot(best.x - p.x, best.z - p.z) < (+process.env.BOT_SHOP || 40); } else bot.shopping = false;       // holding the price and within 40 m of a chest or the Broker: walk there and open it, whoever is chasing
     }
     if (!target && g.mode && g.mode !== 'classic' && g.sc >= 335 && g.gate && g.gate.state === 'closed' && !g.circle && !g.door) { target = { x: g.map.gate.x, z: g.map.gate.z }; hold = g.gate.awake && Math.hypot(target.x - p.x, target.z - p.z) < 3; }       // by about 5:35 the bot is at the gate, so it can walk in the moment it wakes

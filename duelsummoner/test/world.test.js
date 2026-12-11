@@ -57,13 +57,9 @@ test('Witness Stones: one free item from three, once per stone', () => {
   assert.notEqual(nearestProp(g) && nearestProp(g).obj, s, 'a used stone cannot be used again');
 });
 
-test('Relic Broker: fixed stock for the run, items cost coins, browse and come back', () => {
-  const g = quiet(new Game(6)); const b = g.world.broker; at(g, b); const stock0 = b.stock.map(s => s.id + s.price).join();
-  useProp(g, nearestProp(g)); assert.equal(g.offer.type, 'shop'); assert.equal(g.offer.cards.length, 3);
-  assert.equal(g.choose(0), false, 'no coins, no sale'); g.coins = 500;
-  const price = g.offer.cards[0].price, id = g.offer.cards[0].id; assert.ok(g.choose(0)); assert.equal(g.coins, 500 - price); assert.ok(g.items.includes(id));
-  assert.equal(g.choose(0), false, 'sold'); assert.ok(g.offer, 'the shop stays open'); g.leave();
-  useProp(g, nearestProp(g)); assert.equal(b.stock.map(s => s.id + s.price).join(), stock0, 'stock and prices are fixed for the run'); assert.equal(g.offer.cards[0].sold, true);
+test('Relic Broker: nothing is bought; the action button only points at the circle', () => {
+  const g = quiet(new Game(6)); const b = g.world.broker; at(g, b); assert.equal(b.stock, undefined, 'no stock');
+  useProp(g, nearestProp(g)); assert.equal(g.offer, null, 'no shop opens');
 });
 
 test('Shrine of Tribute: hold 5 s inside the ring; leaving pauses, then decays; reward is a stat blessing', () => {

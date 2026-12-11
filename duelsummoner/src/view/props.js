@@ -67,7 +67,7 @@ export class Props {
       const plinths = [];
       for (let k = 0; k < 3; k++) {
         const pl = new T.Mesh(new T.BoxGeometry(0.9, 0.8, 0.9), lambert(0xc8b890)); pl.position.set(-1.6 + k * 1.6, 0.4, 0.4); g.add(pl);
-        const it = new T.Mesh(new T.OctahedronGeometry(0.3, 0), basic(RARITY[ITEMS[b.stock[k].id].rarity])); it.position.set(-1.6 + k * 1.6, 1.3, 0.4); g.add(it); plinths.push(it); it.userData.dyn = true; it.visible = false;
+        const it = new T.Mesh(new T.OctahedronGeometry(0.3, 0), basic(0xc8b890)); it.position.set(-1.6 + k * 1.6, 1.3, 0.4); g.add(it); plinths.push(it); it.userData.dyn = true; it.visible = false;
       }
       bake(g); if (BLOCKS.broker) { const bg = blockGroup(BLOCKS.broker); bg.root.scale.setScalar(1.8 / BLOCKS.broker.size.y); bg.root.position.set(0, 0, -0.9); g.add(bg.root); }       // the block look: the Broker in the stall
       G.add(g); P.broker = { g, plinths };
@@ -147,7 +147,7 @@ export class Props {
       const used = o.s.used; gem(o.s.x, o.s.y + (used ? 1.1 : 1.4 + Math.sin(t * 2) * 0.1), o.s.z, used ? 0.6 : t * 2, 0.32 * (used ? 0.8 : 1), used ? 0x6a6872 : 0xffe07a);
     }
     if (g.world.relic && !g.world.relic.taken) { const R = g.world.relic; gem(R.x, R.y + 1.7 + Math.sin(t * 2.4) * 0.15, R.z, t * 2.4, 0.6, 0xffffff); }
-    if (P.broker) P.broker.plinths.forEach((m, k) => { const st = g.world.broker.stock[k], b = g.world.broker; if (!st.sold) gem(b.x - 1.6 + k * 1.6, b.y + 1.3 + Math.sin(t * 2 + k) * 0.06, b.z + 0.4, t * 2 + k, 0.3, RARITY[ITEMS[st.id].rarity]); });
+    if (P.broker) P.broker.plinths.forEach((m, k) => { const b = g.world.broker; if (b && b.ch && b.ch.s === 'run') gem(b.x - 1.6 + k * 1.6, b.y + 1.3 + Math.sin(t * 2 + k) * 0.06, b.z + 0.4, t * 2 + k, 0.3, RARITY[b.tier || 'common']); });
     for (const o of P.shrines) {
       const p = o.s.charge / E.shrines.hold;
       if (Math.abs(p - o.lastP) > 0.008) { o.lastP = p; o.fill.geometry.dispose(); o.fill.geometry = new T.RingGeometry(E.shrines.radius - 0.6, E.shrines.radius, 48, 1, 0, Math.max(0.01, p * Math.PI * 2)); }
