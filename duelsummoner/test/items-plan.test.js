@@ -20,7 +20,7 @@ test('no card throw: a minute of a run with the horde close never fires a shot f
 test('cut items: where the game ships, no chest, Witness Stone or quest deals an item the plan cut', () => {
   const cut = Object.keys(ITEMS).filter(id => !liveItem(id)); assert.ok(cut.length >= 110, 'the older items are marked cut: ' + cut.length);
   assert.ok(liveItem('dune-kite') && liveItem('canyon-spur') && liveItem('ruin-chalk'), 'the three land items stay');
-  for (const seed of [3, 9, 27]) { const g = app(seed); for (const t of ['common', 'rare', 'epic', 'legendary']) for (const id of itemPool(g, t)) assert.ok(liveItem(id) && artOk(g, id), id + ' dealt'); if (g.world.broker) for (const s of g.world.broker.stock) assert.ok(liveItem(s.id), s.id + ' at the Stones'); }
+  for (const seed of [3, 9, 27]) { const g = app(seed); for (const t of ['common', 'rare', 'epic', 'legendary']) for (const id of itemPool(g, t)) assert.ok(liveItem(id) && artOk(g, id), id + ' dealt'); }
   for (const q of QUESTS) if (q.reward && q.reward.item) assert.ok(liveItem(q.reward.item), q.id + ' hands out ' + q.reward.item);
 });
 

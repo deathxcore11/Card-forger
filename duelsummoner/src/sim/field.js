@@ -409,10 +409,6 @@ export function addBlessing(g, id, mult) { mult = mult || 1;
 export function chooseCard(g, idx) {
   const o = g.offer; if (!o || !o.cards[idx]) return false;
   const c = o.cards[idx];
-  if (o.type === 'shop') {                                           // the Broker: pay Coins, the offer stays open so you can browse
-    if (c.sold || g.coins < c.price || (ITEMS[c.id].unique && g.items.includes(c.id))) return false;
-    g.coins -= c.price; sealSpend(g, c.price); c.sold = true; c.stockRef.sold = true; addItem(g, c.id); if (g.v2) v2Took(g, c.id); return true;
-  }
   if (c.kind === 'item' || c.kind === 'blessing') g.emit(c.kind === 'item' ? 'item' : 'boon', ({ common: 0, rare: 1, epic: 2, legendary: 3 })[c.rarity || (ITEMS[c.id] || {}).rarity] | 0, 0, 0, c.id);       // the pick's sound: its rarity (a legendary item plays its own fanfare)
   if (c.kind === 'item') { addItem(g, c.id); if (g.v2) v2Took(g, c.id); if (o.itemChest) { procEvent(g, 'chest'); if (g.v2) v2Event(g, 'chest'); if (c.rarity === 'legendary') tf(g, 'tfLegendChests'); } }       // a legendary chest counts toward Gamble
   else if (c.kind === 'blessing') addBlessing(g, c.id, c.mult);
