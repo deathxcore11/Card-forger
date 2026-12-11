@@ -7,7 +7,7 @@ import { damageEnemy } from '../src/sim/combat.js';
 import { fusionState, statusOn, fusionTick, makeBuild } from '../src/sim/fusion.js';
 import { defaultMeta, applyRun, statValue } from '../src/core/meta.js';
 import { runResults } from '../src/sim/results.js';
-import { FEATS, altarWord } from '../src/data/unlockFeats.js';
+import { FEATS, altarWord, ALTAR_NAMES } from '../src/data/unlockFeats.js';
 import { DUELISTS } from '../src/data/cards.js';
 import { duelistState } from '../src/core/duelists.js';
 import { huntSpots, huntTick } from '../src/sim/hunt.js';
@@ -31,7 +31,7 @@ test('feats: the duelist screen says the feat, not a duel, for a locked duelist'
   for (const f of FEATS) { const st = duelistState(defaultMeta(), f.id); assert.equal(st.state, 'locked', f.id); assert.equal(st.line, f.short, f.id); }
   assert.ok(/Beat Nemesh|Find and beat Nemesh/.test(duelistState(defaultMeta(), 'nemesh').line), 'the hunt keeps its words');
 });
-test('altar words: each altar spells its own duelist\'s name; with no name it spells SUMMON', () => { assert.equal(altarWord('thrum'), 'THRUM'); assert.equal(altarWord('mossmere'), 'MOSSMERE'); assert.equal(altarWord(null), 'SUMMON'); assert.equal(altarWord(''), 'SUMMON'); });
+test('altar words: held (UNLOCK-16): every altar spells SUMMON until the new ways to wake a secret duelist are decided', () => { assert.equal(ALTAR_NAMES, false); assert.equal(altarWord('thrum'), 'SUMMON'); assert.equal(altarWord(), 'SUMMON'); });
 test('counters: Dust Husk kills, burn kills, enemies poisoned and frozen at once, elite kills and air time are counted by the sim and kept by the save', () => {
   const g = new Game(5, { mode: 'run', duelist: 'kael', offers: false, difficulty: 'easy' }); g.spawnAcc = -1e9; g.god = true; g.field.monsters.fill(null); g.en.alive.fill(0);
   const mk = (k, dx) => { spawnEnemy(g, k, { x: g.p.x + dx, z: g.p.z + 8 }); const i = g.lastSlot; g.en.hp[i] = 5; return i; };

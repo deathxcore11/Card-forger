@@ -13,4 +13,6 @@ export const FEATS = [
 ];
 export const FEAT_OF = Object.fromEntries(FEATS.map(f => [f.id, f]));
 // the word each altar spells (UNLOCK-14): its own duelist's name, else SUMMON (an altar with no duelist named wakes the map's first)
-export const altarWord = who => (who && /^[a-z]+$/.test(who) ? who.toUpperCase() : 'SUMMON');
+// HELD (Bible UNLOCK-16, Randall's call 11 Dec 3:35 PM ET): secret duelists are no longer woken by spelling their name, so every altar spells SUMMON again until the new ways are decided.
+export const ALTAR_NAMES = false;
+export const altarWord = who => (ALTAR_NAMES && who && /^[a-z]+$/.test(who) ? who.toUpperCase() : 'SUMMON');
