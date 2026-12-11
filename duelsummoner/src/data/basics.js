@@ -33,7 +33,9 @@ for (const b of BASICS) {
   ANSWERS[b.id] = [JOB_ANSWER[b.job] || JOB_ANSWER.Melee]; ROSTER_IDS.push(b.id);
 }
 // a starter whose element moved to the remade attacks: its card says what it does now (the Bible's row), and its level steps name the new move (ELEM-16: same steps, mapped)
-const STARTER_NOW = { 'cinder-hatchling': { text: 'Breathes a short fire cone; a Burning enemy passes its Burn to the nearest neighbour.', fxText: { 3: 'cone +0.75 m', 6: 'a second puff', 10: 'cone +1.75 m' } } };
+const STARTER_NOW = { 'cinder-hatchling': { text: 'Breathes a short fire cone; a Burning enemy passes its Burn to the nearest neighbour.', fxText: { 3: 'cone +0.75 m', 6: 'a second puff', 10: 'cone +1.75 m' } },
+  'rune-apprentice': { text: 'Spits marks onto 3 enemies; the next hit on a mark sets off a chain.' },
+  'sigil-familiar': { text: 'Fast homing strikes that set off every mark, brand and fuse they touch.', fxText: { 3: '+1 damage, a 5 m lightning ring every 4 s', 6: 'faster strikes', 10: '+2 damage, the ring grows to 6 m' } } };
 for (const id of Object.keys(STARTER_NOW)) if (MONSTERS[id] && sigActive(id, MONSTERS[id].elements[0])) Object.assign(MONSTERS[id], STARTER_NOW[id]);
 // the body files a summon needs (its three forms), for the view to fetch before it draws it
 export const bodyIds = id => { const D = MONSTERS[id]; if (!D && FUSIONS[id] && (FUSIONS[id].elder || FUSIONS[id].baked)) return [...new Set(FUSIONS[id].forms.map(f => f.modelId))];       /* an Elder Secret's baked body (es-*), or a named pair's (fx-*, god-*, sec-*) */

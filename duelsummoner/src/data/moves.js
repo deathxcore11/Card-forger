@@ -1,6 +1,6 @@
 // The summon attacks remade (the owner's yes, 11 Dec). A base summon's attack is a move (what its body does) + its element's status + one twist (what its card promises).
 // Damage and cooldown stay each summon's own numbers (src/data/attacks.gen.js); the move sets the shape, the twist the one extra thing. Keys only here: the words are the design data's.
-// Elements switch to the new attacks one at a time (SIG_ON), each after a balance sim; until then a summon keeps its old delivery, renamed to the move it is (LEGACY_D).
+// Elements switch to the new attacks one at a time (SIG_ON); fire had a balance sim, the rest get headless works-checks only (no balance tests on Map 1 until the owner's OK, 11 Dec). Until its element switches a summon keeps its old delivery, renamed to the move it is (LEGACY_D).
 import { SIG } from './sig.gen.js';
 import { ALIAS } from './roster.js';
 
@@ -71,7 +71,7 @@ const TW_RIDER = { split: ['split'], puddle: ['puddle'], pull: ['pull'], heal: [
 export const CC = { stop: 1, sleep: 2, flee: 3, wander: 4, turn: 5, convert: 6, lure: 7 };
 
 // the elements whose base summons attack the new way
-export const SIG_ON = new Set(['fire']);       // fire: 11 Dec (balance sim and goldens in its commit)
+export const SIG_ON = new Set(['fire', 'lightning']);       // fire: 11 Dec (balance sim and goldens in its commit); lightning: 11 Dec (headless checks only: no balance tests on Map 1 until the owner's OK)
 export const sigOf = id => SIG[id] || SIG[ALIAS[id]] || null;
 export const sigActive = (id, el) => SIG_ON.has(el) && !!sigOf(id);
 
