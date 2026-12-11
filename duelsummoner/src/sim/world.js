@@ -104,7 +104,7 @@ export function buildWorld(g) {
       W.vases.push({ x, y: h, z, alive: true, banded: g.rsp() < V.bandedChance, hp: V.hp });
     }
   }
-  if (g.oaths && g.oaths.pauper) W.broker = null;                          // Pauper Oath: no shop and no Broker
+  if (g.oaths && g.oaths.pauper) W.broker = null;                          // Pauper Oath: no Broker
   g.world = W; placeRelic(g);
   return W;
 }
