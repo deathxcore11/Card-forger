@@ -14,7 +14,7 @@ import { DECK_BOX } from '../data/meta.js';
 import { rewardText } from '../view/menus.js';
 import { summonMeta } from '../core/summonUnlocks.js';
 import { OATHS, MAPS } from '../data/progress.js';
-import { mapOpen, diffUnlocked, oathOpen, DIFF_ORDER, closestQuests, questProgress } from '../core/meta.js';
+import { mapRecord, mapOpen, diffUnlocked, oathOpen, DIFF_ORDER, closestQuests, questProgress } from '../core/meta.js';
 import { defaultFor } from './settings-schema.js';
 import { deviceClass } from './device.js';
 import { thumbInto, boardThumbInto, summonArt } from '../view/thumbs.js';
@@ -86,6 +86,7 @@ export function mountKit(env) {
   const own = DSUI.own, DIFFS = DIFF_ORDER;
   own.duelist = (s, d) => duelistOpen(meta(), d.id);
   own.map = (s, i) => { const m = DSUI.data.maps[i]; return !!m && mapOpen(meta(), gameMapId(m.id)); };
+  own.chal = (s, i) => { const m = DSUI.data.maps[i]; return !!m && (mapRecord(meta(), gameMapId(m.id), 'hard', 'run').cleared || []).length > 0; };       // Challenges open once the land and its boss are beaten on Hard: a won full run on Hard (it ends at the sky arena boss and the Last Hand)
   own.diff = (s, i) => diffUnlocked(meta(), gameMapId(s.map), DIFFS[i] || 'easy');
   const known = own.known; own.known = (s, d) => duelistOpen(meta(), d.id) || known(s, d);
   own.suit = (s, d, i) => suitOwned(meta(), d, i); own.board = (s, d, k) => boardOwned(meta(), d, k); own.suitEarned = (s, d, i) => suitEarned(meta(), d, i); own.suitPrice = (s, d, i) => suitPrice(d, i);       // the Wardrobe: what the save owns (src/core/wardrobe.js)
