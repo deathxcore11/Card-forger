@@ -1,0 +1,87 @@
+// The summon attacks remade (11 Dec): with every element switched on, each base summon fires its own move with its own twist, and each one hurts.
+// Crowd control (src/sim/enemies.js e.cc) holds, scares and turns enemies; the four the game began with keep their card's level extras on their new move.
+import './sig-all-on.mjs';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Game } from '../src/sim/game.js';
+import { spawnEnemy, updateEnemies } from '../src/sim/enemies.js';
+import { SIG } from '../src/data/sig.gen.js';
+import { MOVES, TWISTS, CC, TW, SIG_ON, sigOf } from '../src/data/moves.js';
+import { MONSTERS } from '../src/data/cards.js';
+import { ALIAS } from '../src/data/roster.js';
+import { makeBuild, fusionAttack, fusionState, putCC } from '../src/sim/fusion.js';
+import { damageEnemy } from '../src/sim/combat.js';
+
+const DT = 1 / 60, game = () => { const g = new Game(5, { mode: 'run', duelist: 'kael', offers: false, difficulty: 'easy' }); g.spawnAcc = -1e9; g.god = true; g.field.monsters.fill(null); return g; };
+const G = game();
+const pin = g => { const P0 = g.P0 || (g.P0 = { x: g.p.x, y: g.p.y, z: g.p.z }); g.p.x = P0.x; g.p.y = P0.y; g.p.z = P0.z; g.p.vx = g.p.vz = 0; if (g.p.ride) g.p.ride.speed = 0; };       // the duelist holds still (the board would roll away)
+const gameId = id => (MONSTERS[id] ? id : Object.keys(ALIAS).find(k => ALIAS[k] === id));
+const IDS = Object.keys(SIG).map(gameId);
+const reset = g => { pin(g); g.fx3 = null; g.en.alive.fill(0); g.shots.alive.fill(0); g.offer = null; g.over = false; g.p.hp = g.p.maxHp; };
+// a crowd of n husks round (cx, cz), sturdy enough to live through the test
+const crowd = (g, n, cx, cz, hp) => { const out = []; for (let k = 0; k < n; k++) { const a = k * 2.39996, r = 0.9 * Math.sqrt(k); spawnEnemy(g, 'husk', { x: cx + Math.cos(a) * r, z: cz + Math.sin(a) * r }); g.en.hp[g.lastSlot] = g.en.mhp[g.lastSlot] = hp || 1e5; g.en.spd[g.lastSlot] = 0; out.push(g.lastSlot); }       /* they stand (a knock still moves them) */ if (g.map.big) g.grid.center(g.p.x, g.p.z); g.grid.rebuild(g.en.max, g.en.x, g.en.z, g.en.alive); return out; };
+const hpSum = (g, list) => list.reduce((s, i) => s + (g.en.alive[i] ? g.en.hp[i] : 0), 0);
+// the summon attacks whenever its cooldown allows, for secs, beside a crowd 3 m ahead of it
+function fight(g, id, secs, level) {
+  reset(g); const x = g.p.x, z = g.p.z + 3, list = crowd(g, 12, x, z + 3), m = { id, x, y: g.p.y + 2.2, z, level: level || 1, cd: 0, init: true, vx: 0, vz: 0 };
+  g.field.monsters[0] = m; const h0 = hpSum(g, list); let casts = 0;
+  for (let n = 0; n < Math.round(secs * 60); n++) { m.x = x; m.z = z; m.cd -= DT; if (m.cd <= 0) { g.curSrc = g.srcIndex(id); if (fusionAttack(g, m)) { casts++; m.cd = makeBuild(id, 0, null).cd; } g.curSrc = 0; } g.offer = null; const t0 = g.t; g.step(DT, {}); assert.ok(g.t > t0, 'the game ticked'); pin(g); }
+  g.field.monsters[0] = null; return { lost: h0 - hpSum(g, list), casts, list, m };
+}
+
+test('all 320 base summons build as their row: their move, their twist, every move and every twist in use', () => {
+  assert.equal(IDS.length, 320); assert.ok(IDS.every(Boolean), 'every row is a summon in the game');
+  const mv = new Set(), tw = new Set();
+  for (const id of IDS) { const L = makeBuild(id, 0, null).chain[0], [m, t] = sigOf(id).split('|');
+    assert.equal(L.sig, true, id); assert.equal(L.mv, m, id); assert.equal(L.d, m, id); assert.equal(L.tw, t, id); assert.ok(MOVES[m], id + ' move ' + m); assert.ok(TWISTS.includes(t), id + ' twist ' + t); mv.add(m); tw.add(t); }
+  assert.equal(mv.size, 21, 'all 21 moves: ' + [...mv]); assert.equal(tw.size, 67, 'all 67 twists: ' + TWISTS.filter(t => !tw.has(t)));
+});
+
+test('every base summon attacks with its new move and hurts the crowd in front of it (no errors, no silent move)', () => {
+  const quiet = []; let g = G;
+  for (const [n, id] of IDS.entries()) { if (n && n % 40 === 0) g = game();       /* a fresh game every 40, so no stage clock runs out (a boss, a gate) under the test */
+    const r = fight(g, id, 3); assert.ok(r.casts > 0, id + ' never attacked'); if (!(r.lost > 0)) quiet.push(id + ' ' + sigOf(id)); }
+  assert.deepEqual(quiet, [], 'summons that hurt nothing in 3 s');
+});
+
+test('crowd control: a stopped enemy stands, a frightened one runs from the duelist, a sleeper wakes when hit', () => {
+  const g = game(); reset(g); const [a, b, c] = crowd(g, 3, g.p.x, g.p.z + 10); g.en.x[b] = g.p.x + 6; g.en.x[c] = g.p.x - 6;
+  g.en.spd[b] = 4; putCC(g, a, CC.stop, 2); putCC(g, b, CC.flee, 2); putCC(g, c, CC.sleep, 5);
+  const a0 = [g.en.x[a], g.en.z[a]], d0 = Math.hypot(g.en.x[b] - g.p.x, g.en.z[b] - g.p.z);
+  for (let n = 0; n < 60; n++) updateEnemies(g, DT);
+  assert.ok(Math.hypot(g.en.x[a] - a0[0], g.en.z[a] - a0[1]) < 0.05, 'stopped');
+  assert.ok(Math.hypot(g.en.x[b] - g.p.x, g.en.z[b] - g.p.z) > d0 + 1, 'ran away');
+  assert.equal(g.en.cc[c], CC.sleep); damageEnemy(g, c, 1, {}); assert.equal(g.en.cc[c], 0, 'a hit wakes it');
+});
+
+test('crowd control wears off', () => {
+  const g = G; reset(g); const [a] = crowd(g, 1, g.p.x, g.p.z + 10); putCC(g, a, CC.stop, 0.5);
+  for (let n = 0; n < 40; n++) updateEnemies(g, DT); assert.equal(g.en.cc[a], 0);
+});
+
+test('the four the game began with keep their card level extras on their new move (ELEM-16)', () => {
+  const G = game();
+  const W = makeBuild('ember-wyvern', 0, null).chain[0]; assert.equal(W.mv, 'bolt'); assert.equal(W.tw, 'pierce');
+  const H = makeBuild('cinder-hatchling', 0, null).chain[0]; assert.equal(H.mv, 'breath'); assert.equal(H.tw, 'spread');
+  const N = makeBuild('rune-apprentice', 0, null).chain[0]; assert.equal(N.mv, 'spit'); assert.equal(N.tw, 'mark');
+  const F = makeBuild('sigil-familiar', 0, null).chain[0]; assert.equal(F.mv, 'seeker'); assert.equal(F.tw, 'trigger');
+  // the Newt marks 3 at level 1 and 7 at level 10 (3 +1 +1 +2)
+  const marked = lv => { const r = fight(G, 'rune-apprentice', 0.6, lv); return r.list.filter(i => G.en.mark[i] > 0).length; };
+  assert.equal(marked(1), 3); assert.equal(marked(10), 7);
+  // the Hatchling puffs twice from level 6
+  const hurt = lv => fight(G, 'cinder-hatchling', 1, lv).lost; assert.ok(hurt(6) > hurt(5) * 1.5, 'a second puff at level 6');
+  // the Wyvern pierces further and reaches 6 m more from level 6
+  const reach = lv => { reset(G); const x = G.p.x, z = G.p.z, list = crowd(G, 1, x, z + 24), m = { id: 'ember-wyvern', x, y: G.p.y + 2.2, z, level: lv, cd: 0 }; G.field.monsters[0] = m; G.curSrc = G.srcIndex(m.id); const ok = fusionAttack(G, m); G.curSrc = 0; G.field.monsters[0] = null; return ok; };
+  assert.equal(reach(1), false, 'out of reach at 24 m'); assert.equal(reach(6), true, 'in reach at level 6');
+});
+
+test('SIG_ON is on for every element in this test only (the game ships with the elements switched one at a time)', () => { assert.equal(SIG_ON.size, 8); assert.ok(TW.combo.cut < 1); });
+
+test('a Fall that aims far lands on the farthest enemy it can see, not the densest group; a Lance that pierces goes through the whole line', () => {
+  const g = game(); reset(g); const x = g.p.x, z = g.p.z, near = crowd(g, 6, x, z + 6), [far] = crowd(g, 1, x, z + 16), m = { id: 'hail-owl', x, y: g.p.y + 2.2, z, level: 1, cd: 0 };
+  assert.equal(sigOf('hail-owl'), 'drop|far'); g.field.monsters[0] = m; g.curSrc = g.srcIndex(m.id); assert.ok(fusionAttack(g, m)); g.curSrc = 0;
+  const ev = fusionState(g).q.find(v => v.kind === 'burst'); assert.ok(ev, 'a fall is coming'); assert.ok(Math.hypot(ev.x - g.en.x[far], ev.z - g.en.z[far]) < 0.01, 'on the far one');
+  assert.ok(near.length === 6);
+  const L = makeBuild('reed-warbler', 0, null).chain[0]; assert.equal(L.mv + '|' + L.tw, 'bolt|pierce'); assert.equal(L.q.pierce, TW.pierce.n);
+  assert.equal(makeBuild('ember-wyvern', 0, null).chain[0].q.pierce, 2, 'the Ember Wyvern keeps its card: a line of three');
+});

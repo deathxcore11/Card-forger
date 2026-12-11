@@ -20,7 +20,8 @@ import { prismOf } from './fusion.js';
 import { colossusCd } from './items4.js';
 import { elemBits } from '../data/elements.js';
 import { roleTick } from './roles.js';
-import { openCast, fusionAttack, fusionTick, fusionCd as fusionCdOf } from './fusion.js';
+import { openCast, fusionAttack, fusionTick, fusionCd as fusionCdOf, buildOf } from './fusion.js';
+import { sigActive, TW } from '../data/moves.js';
 
 const pick = [];
 
@@ -89,7 +90,7 @@ export function updateMonsters(g, dt) {
     const onBeat = !!g.opts.beat; if (onBeat && !onGrid(g)) continue;       /* on the beat: a ready summon waits for the next sixteenth, and the wait is paid back below */
     const D = def(m.id), A = D.attack, cd = A.cd / (1 + g.mods.monsterRate) / (1 + modOf(m, 'tempo')) / (g.v2 ? 1 + v2Rate(g, m) : 1) / (g.rflow ? 1 + 0.05 * (g.rflow.step - 1) : 1) * (g.p.ride && g.p.ride.on && g.p.ride.speed > 12 ? 1.4 : 1) * colossusCd(m);       // Flow fuels the summons: +5% attack rate a Flow step; while the card goes fast they spend part of their time keeping up (attacks 1.4x apart)
     g.curSrc = g.srcIndex(m.id); g.curRM = m.rm || null;
-    if (g.fusionRule === 3 && (D.from || D.roster)) { if (fusionAttack(g, m)) { m.cd = onBeat ? Math.max(0, cd * fusionCdOf(m) / A.cd + m.cd) : cd * fusionCdOf(m) / A.cd; dart(g, m); if (g.v2) v2Attacked(g, m); g.emit('fire', m.x, m.z, k, m.id); } else m.cd = 0; }       // a Fusion fires by the layered rule, at its Line's rate
+    if (g.fusionRule === 3 && (D.from || D.roster || (D.joins && sigActive(m.id, D.elements[0])))) { if (fusionAttack(g, m)) { m.cd = onBeat ? Math.max(0, cd * fusionCdOf(m) / A.cd + m.cd) : cd * fusionCdOf(m) / A.cd; if (m.cmb) { m.cd *= TW.combo.cut; m.cmb = 0; } if (D.joins && param(m, 'wake') > 0) { const f = g.faceOf[m.id], len = param(m, 'length'); layWake(g, m, m.x + sin(f) * len, m.y, m.z + cos(f) * len, len, damageOf(m), elemBits(D.elements)); } dart(g, m); if (g.v2) v2Attacked(g, m); g.emit('fire', m.x, m.z, k, m.id); } else m.cd = 0; }       // a Fusion fires by the layered rule, at its Line's rate; so does a starter whose element moved to the remade attacks (it keeps its card's ember strip)
     else if ((D.joins && g.fusionRule === 3 && (g.curChain = openCast(g, m)), attack(g, m, D, A))) { m.cd = onBeat ? Math.max(0, cd + m.cd) : cd; dart(g, m); if (g.v2) v2Attacked(g, m); g.emit('fire', m.x, m.z, k, m.id); } else m.cd = 0;       /* 'fire' tells the view (sound) a summon attacked: slot k, its id */
     g.curSrc = 0; g.curRM = null; if (D.joins) g.curChain = -1;
   }
@@ -110,7 +111,7 @@ function sortie(g, m, k, tx, ty, tz, dt) {
   const kt = Math.min(1, dt * SORTIE.turn); m.vx += (vx - m.vx) * kt; m.vz += (vz - m.vz) * kt; m.x += m.vx * dt; m.z += m.vz * dt; m.y += (gy - m.y) * Math.min(1, dt * 4);
 }
 // how far from its target a summon holds: about 0.4 of its attack's reach, between 2.2 and 7 m (a breath or a claw goes close, a lobber stays back)
-function standOff(m) { const D = def(m.id), A = D && D.attack, r = A ? (param(m, 'range') || param(m, 'length') || A.range || 0) : 0, ring = param(m, 'ring'), so = r > 0 ? Math.max(2.2, Math.min(7, r * 0.4)) : 2.6; return ring > 0 ? Math.min(so, Math.max(2, ring * 0.5)) : so; }       // a summon with a ring round it (the Seal Ring) holds inside half its ring
+function standOff(m) { const D = def(m.id), A = D && D.attack, Q = D && D.joins && sigActive(m.id, D.elements[0]) ? buildOf(m.id).chain[0].q : null, r = Q ? (Q.range || Q.reach || 0) : A ? (param(m, 'range') || param(m, 'length') || A.range || 0) : 0, ring = param(m, 'ring'), so = r > 0 ? Math.max(2.2, Math.min(7, r * 0.4)) : 2.6; return ring > 0 ? Math.min(so, Math.max(2, ring * 0.5)) : so; }       // a summon with a ring round it (the Seal Ring) holds inside half its ring
 function dart(g, m) { if (!(m.tgt >= 0) || !g.en.alive[m.tgt]) return; const dx = g.en.x[m.tgt] - m.x, dz = g.en.z[m.tgt] - m.z, d = Math.sqrt(dx * dx + dz * dz) || 1; m.vx += dx / d * SORTIE.dart; m.vz += dz / d * SORTIE.dart; }       // a strike throws the summon a step at its target
 
 export function nearestSpecial(g, x, z, range) {

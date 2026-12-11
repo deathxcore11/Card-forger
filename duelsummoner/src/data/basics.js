@@ -6,6 +6,7 @@ import { MONSTERS, FUSIONS } from './cards.js';
 import { BASICS, ALIAS } from './roster.js';
 import { ATTACK_ROWS } from './attacks.gen.js';
 import { ANSWERS } from './answers.js';
+import { moveKit } from './moves.js';
 
 // the trick each roster summon answers, by its job (the four hand-made cards keep their own)
 const JOB_ANSWER = {
@@ -25,10 +26,10 @@ const taken = new Set(Object.keys(MONSTERS).concat(Object.keys(ALIAS || {}), Obj
 export const ROSTER_IDS = [];
 for (const b of BASICS) {
   if (MONSTERS[b.id] || taken.has(b.id)) continue;       // the four the game began with keep their hand-made cards
-  const q = ATTACK_ROWS[b.id]; if (!q) continue;
+  const q0 = ATTACK_ROWS[b.id]; if (!q0) continue; const q = moveKit(b.id, q0).q;       // its move's numbers (src/data/moves.js): a Touch move's reach is how close it holds
   const forms = FROM.map((lv, i) => ({ fromLevel: lv, modelId: (b.forms[i] && b.forms[i].model) || b.id + (i + 1), scale: SCALE[i], baked: true }));
   MONSTERS[b.id] = { name: b.name, type: TYPE[b.bodyFamily] || cap(b.bodyFamily || 'creature'), elements: [q.el || b.element], rarity: b.rarity || 'common', partner: b.partner, roster: true, job: b.job, role: b.role, roles: b.roles.slice(), forms,
-    text: b.text.replace(/\bLP\b/g, 'health') + '.', attack: { kind: LEGACY_KIND[q.d] || 'homing', dmg: q.dmg, cd: q.cd, range: q.range || 20, speed: q.speed || 26, length: q.range || 20, pierce: q.pierce || 0, splash: q.splash || 3, flight: q.flight || 0.7 }, fx: {}, fxText: {} };
+    text: b.text.replace(/\bLP\b/g, 'health') + '.', attack: { kind: LEGACY_KIND[q0.d] || 'homing', dmg: q.dmg, cd: q.cd, range: q.range || q.reach || 20, speed: q.speed || 26, length: q.range || q.reach || 20, pierce: q.pierce || 0, splash: q.splash || 3, flight: q.flight || 0.7 }, fx: {}, fxText: {} };
   ANSWERS[b.id] = [JOB_ANSWER[b.job] || JOB_ANSWER.Melee]; ROSTER_IDS.push(b.id);
 }
 // the body files a summon needs (its three forms), for the view to fetch before it draws it

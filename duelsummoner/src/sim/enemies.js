@@ -6,7 +6,8 @@ import { RUN } from '../data/waves.js';
 import { heightAt } from './terrain.js';
 import { resolveColliders } from './colliders.js';
 import { steerVec, walk, settle, lineClear } from './steer.js';
-import { addTele, killEnemy } from './combat.js';
+import { addTele, killEnemy, damageEnemy } from './combat.js';
+import { CC, TW } from '../data/moves.js';
 import { isDashing } from './player.js';
 import { MAP } from '../data/map.js';
 import { ACES } from '../data/stages.js';
@@ -34,7 +35,8 @@ export function makeEnemies(max) {
     mx: f(), mz: f(),                                           /* a pack member's march (sim/threat.js): the way it walks until the rider is close */
     out: new Uint8Array(max), oT: f(), oSide: f(), oShk: f(),   /* an outrider (sim/threat.js): its state (1 pace, 2 tell, 3 cut across, 4 fall back), a timer, its side, how shaken it is */
     relo: new Uint8Array(max),                                  /* counts each time this slot is put somewhere new (a spawn or a move ahead), so the view plays the climb out of the sand again and never slides a body across the map */
-    xS: new Uint8Array(max), xT: f(), gen: new Uint8Array(max), loot: f(), lx: f(), lz: f()       // the desert rules (sim/desert.js): a state, a timer, a split's generation, stolen coins, a locked landing spot
+    xS: new Uint8Array(max), xT: f(), gen: new Uint8Array(max), loot: f(), lx: f(), lz: f(),       // the desert rules (sim/desert.js): a state, a timer, a split's generation, stolen coins, a locked landing spot
+    cc: new Uint8Array(max), ccT: f(), ccX: f(), ccZ: f(), ccD: f()       // crowd control from a summon's twist (src/data/moves.js CC): its kind, seconds left, a point or heading, the damage it deals its own when turned
   };
 }
 export function enemyCount(e) { let c = 0; for (let i = 0; i < e.max; i++) c += e.alive[i]; return c; }
@@ -111,7 +113,7 @@ export function spawnEnemy(g, kindName, at) {
   e.alive[slot] = 1; e.kind[slot] = K.id; e.st[slot] = 0; e.stT[slot] = actOf(K) === SEER ? 1.2 : actOf(K) === GOLEM ? 2 : 0;
   const ot = K === KINDS.hunter ? Math.max(0, g.otStep || 0) : 0, O = RUN.overtime;
   e.mrg[slot] = 0; e.size[slot] = 1; e.ace[slot] = 0; e.slow[slot] = 0; e.fresh[slot] = 1; e.wind[slot] = 0; e.icpt[slot] = (!at && g.spawnAhead) || K.id === RUNNER || (g.roleOf && g.roleOf[K.id] === 'interceptor') ? 1 : 0; e.brace[slot] = 0; e.out[slot] = 0; g.spawnAhead = false; g.lastSlot = slot;
-  e.hp[slot] = K.hp * g.hpMul * pow(O.hpGrowth, ot); e.atk[slot] = 0.4; e.flash[slot] = 0; e.mark[slot] = 0; e.burn[slot] = 0; e.root[slot] = 0;
+  e.hp[slot] = K.hp * g.hpMul * pow(O.hpGrowth, ot); e.atk[slot] = 0.4; e.flash[slot] = 0; e.mark[slot] = 0; e.burn[slot] = 0; e.root[slot] = 0; e.cc[slot] = 0; e.ccT[slot] = 0;
   e.mhp[slot] = e.hp[slot]; e.xS[slot] = 0; e.xT[slot] = 0; e.gen[slot] = 0; e.loot[slot] = 0; if (K.rule) ruleSpawn(g, slot, K);
   e.spd[slot] = K.speed * (1 + (g.rsp() * 2 - 1) * CFG.enemy.speedJitter) * g.speedMul * Math.min(O.speedCap, pow(O.speedGrowth, ot));
   e.dx[slot] = 0; e.dz[slot] = 0; e.face[slot] = e.pface[slot] = 0;
@@ -157,6 +159,7 @@ export function updateEnemies(g, dt) {
     if (e.flash[i] > 0) e.flash[i] -= dt;
     if (e.burn[i] > 0) { const bd = e.burnDps[i] * dt; burnSum += bd < e.hp[i] ? bd : e.hp[i] > 0 ? e.hp[i] : 0; e.burn[i] -= dt; e.hp[i] -= bd; if (e.hp[i] <= 0) { killEnemy(g, i); continue; } }
     const rooted = e.root[i] > 0; if (rooted) e.root[i] -= dt;
+    if (e.cc[i]) { e.ccT[i] -= dt; if (e.ccT[i] <= 0) e.cc[i] = 0; } const held = e.cc[i];       // crowd control: it walks as the twist says and never strikes the duelist
 
     let dx = p.x - o.x, dz = p.z - o.z, d = Math.sqrt(dx * dx + dz * dz) || 0.001;
     if (!e.out[i] && lostFar(g, p, o.x, o.z, d) && (!g.big || g.reloAcc >= 1) && spotNear(g, spot)) {                // fell behind: back to a spawn spot
@@ -169,7 +172,8 @@ export function updateEnemies(g, dt) {
     if (kid === HUNTER && !rooted) { const fl = Math.min(K2.hunterBurst * CFG.player.speed * (1 + g.mods.move), Math.sqrt(p.vx * p.vx + p.vz * p.vz) * K2.chaseLead); if (fl > spd) spd = fl; }       // an Overtime hunter bursts to the duelist's real speed (up to 1.7x run speed)
     let touching = false;
 
-    if (e.out[i]) outriderAct(g, i, K, o, dt, d, rooted, mul);
+    if (held) ccMove(g, i, K, o, dt, rooted ? 0 : spd, dx, dz, d, held);
+    else if (e.out[i]) outriderAct(g, i, K, o, dt, d, rooted, mul);
     else if (!(K.rule && rulePre(g, i, K, o, dt, spd, dx, dz, d))) switch (kid) {
       case SCARAB: {                                                // flyer: ignores walls and height
         const k = Math.min(1, dt * 10);
@@ -278,7 +282,8 @@ export function updateEnemies(g, dt) {
 
     // touch damage: 0.9 s per enemy, plus the 0.25 s shared grace
     e.atk[i] -= dt; if (e.atk[i] < -1) e.atk[i] = -1;
-    if (e.ace[i] && K.touch > 0 && kid !== SCARAB) {                  // an Ace's melee gives a tell: a red ground disc for 0.5 s before it lands, and a pack of Aces can take at most a quarter of max LP in any second
+    if (held) { /* held by a twist: no strike */ }
+    else if (e.ace[i] && K.touch > 0 && kid !== SCARAB) {                  // an Ace's melee gives a tell: a red ground disc for 0.5 s before it lands, and a pack of Aces can take at most a quarter of max LP in any second
       if (e.st[i] === 1) {
         e.stT[i] -= dt;
         if (e.stT[i] <= 0) {
@@ -304,5 +309,21 @@ export function updateEnemies(g, dt) {
 import { moveXZ } from './terrain.js';
 const COL_O = { x: 0, z: 0, y: 0, vx: 0, vz: 0 };       // (one reused probe for the prop push, no allocation per tick)
 function walk2(o, px, pz, radius) { moveXZ(o, px, pz, radius, CFG.enemy.stepUp); }
+// crowd control (put on by a summon's twist, src/sim/fusion.js putCC): held (stunned, lifted, asleep) it stands; afraid it runs from the duelist; blind it wanders on a heading;
+// turned (confused, or converted to your side) it goes for the nearest other enemy and strikes it for e.ccD; lured it walks to the point (a taunting summon, a decoy)
+const CCB = new Int32Array(64);
+function ccMove(g, i, K, o, dt, spd, dx, dz, d, c) {
+  const e = g.en; if (c === CC.stop || c === CC.sleep || spd <= 0) return;
+  let ux = 0, uz = 0;
+  if (c === CC.flee) { ux = -dx / d; uz = -dz / d; }
+  else if (c === CC.wander) { ux = e.ccX[i]; uz = e.ccZ[i]; }
+  else { let tx = e.ccX[i], tz = e.ccZ[i];
+    if (c === CC.turn || c === CC.convert) { const nc = g.grid.query(o.x, o.z, 8, CCB); let best = -1, bd = 1e9;
+      for (let n = 0; n < nc; n++) { const j = CCB[n]; if (j === i || !e.alive[j] || e.cc[j] === CC.convert) continue; const ax = e.x[j] - o.x, az = e.z[j] - o.z, q = ax * ax + az * az; if (q < bd) { bd = q; best = j; } }
+      if (best < 0) return; tx = e.x[best]; tz = e.z[best];
+      if (bd < (K.reach + 1) * (K.reach + 1) && e.atk[i] <= 0 && e.ccD[i] > 0) { e.atk[i] = TW.confuse.every; const s0 = g.nameSrc('turned'); damageEnemy(g, best, e.ccD[i], { noChain: true, noCrit: true }); g.curSrc = s0; } }
+    const ax = tx - o.x, az = tz - o.z, l = Math.sqrt(ax * ax + az * az); if (l < 1.2) return; ux = ax / l; uz = az / l; }
+  walk2(o, ux * spd * dt, uz * spd * dt, K.radius); o.dx = ux; o.dz = uz;
+}
 
 

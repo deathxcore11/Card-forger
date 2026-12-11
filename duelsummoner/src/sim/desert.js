@@ -10,7 +10,7 @@ import { spawnEnemy } from './enemies.js';
 import { placeObject } from './world.js';
 import { knockOff } from './ride.js';
 
-const WIND = 16, RANGED = { bolt: 1, beam: 1, seeker: 1 };
+const WIND = 16, RANGED = { bolt: 1, beam: 1, seeker: 1, spit: 1, quills: 1, swarm: 1 }, MELEE = { charge: 1, slash: 1, bite: 1, sting: 1, grab: 1, pounce: 1, roll: 1, tail: 1 };       // the moves (src/data/moves.js): Shot and Touch; a Drop, a Ground move and a Breath are area
 const COL = [0xf08040, 0xffe060, 0x8fd8f0, 0x8ad048, 0xbfeee0, 0xc09050, 0xfff0b0, 0x8a5ac0];       // by element bit index: the summons' own element colours (sim/fusion.js)
 export const ELEMENT_COLOR = COL;
 
@@ -32,7 +32,7 @@ const dir = { x: 0, z: 0, ranged: false };
 function hitDir(g, i, o) {
   const e = g.en;
   if (o.kx !== undefined) { const l = Math.sqrt(o.kx * o.kx + o.kz * o.kz); if (l < 1e-6) return null; dir.x = o.kx / l; dir.z = o.kz / l; dir.ranged = !!o.shot; return dir; }
-  const H = g.hitFrom; if (!H || !H.d || !(RANGED[H.d] || H.d === 'charge' || H.d === 'claw')) return null;
+  const H = g.hitFrom; if (!H || !H.d || !(RANGED[H.d] || MELEE[H.d])) return null;
   const hx = e.x[i] - H.sx, hz = e.z[i] - H.sz, l = Math.sqrt(hx * hx + hz * hz); if (l < 1e-6) return null;
   dir.x = hx / l; dir.z = hz / l; dir.ranged = !!RANGED[H.d]; return dir;
 }

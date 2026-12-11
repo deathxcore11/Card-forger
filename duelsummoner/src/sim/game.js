@@ -322,6 +322,7 @@ export class Game {
     if (!SELF && this.mods.talisman && this.talismanCd <= 0) { this.talismanCd = Math.max(6, 20 / this.mods.talisman); this.event('banner', 'The Paper Talisman blocks the hit.'); this.emit('ward', n, bigF, 0, src || null); return false; }
     if (!SELF) n *= 1 - wardResist(this, elem || mapElement(this));
     if (!(flags & 5)) n *= 1 - guardMit(this.mods.armour * K.guardPerArmour);       // Guard points through the hyperbola: never a flat cut, never above the cap
+    if (!SELF && this.fxGuard) n = this.fxGuard(this, n);       // the summons' twists that answer a hit (absorb, store: src/sim/fusion.js twistGuard)
     if (!SELF && this.p.shield > 0) { const a = Math.min(this.p.shield, n); this.p.shield -= a; n -= a; this.emit('shield', a, this.p.shield, 0, src || null); }       // Blood Ledger's shield takes the hit first
     this.p.hp = SELF ? Math.max(Math.min(this.p.hp, 1), this.p.hp - n) : Math.max(0, this.p.hp - n);       // the 1 HP floor never raises LP already below 1
     src = src || 'unknown'; this.damageBy[src] = (this.damageBy[src] || 0) + n; this.lastSrc = src;
@@ -331,7 +332,8 @@ export class Game {
     onPlayerHurt(this, SELF);
     if (!SELF) onHitLanded(this);
     if (!SELF && this.big) { if (this.mods.thorns > 0) { const s0 = this.nameSrc('thorns'); explode(this, this.p.x, this.p.y, this.p.z, 3.5, 0, this.mods.thorns, 0xffb347, 'Thorns'); this.curSrc = s0; } if (this.procs && this.procs.length) procEvent(this, 'hurt'); } if (!SELF && this.v2) v2Event(this, 'hurt', elem | 0);
-    if (!SELF && this.p.hp <= 0) { this.over = true; this.killedBy = src; }
+    if (!SELF && this.fxGuard) this.fxThorns(this);       // the thorns twist
+    if (!SELF && this.p.hp <= 0 && !(this.fxGuard && this.fxSave(this))) { this.over = true; this.killedBy = src; }       // the revive twist saves one death a stage
     return true;
   }
   // the "when hurt" effects with no hit: Ouroboros Band sets them off when LP is spent (src/sim/items4.js spendLp)
