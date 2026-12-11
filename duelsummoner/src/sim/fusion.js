@@ -377,12 +377,46 @@ function starterLv(B, m) {
   const chain = B.chain.slice(); chain[0] = Object.assign({}, L, { q });
   return (T[lv] = Object.assign({}, B, { chain }));
 }
+// ---- a remade attack never stands idle by a boss or an elite (the specials, g.sp; the horde targets above are only g.en). With no enemy of the horde in its reach it
+// aims at the nearest special in reach; a build that marks (the Rune Newt's card) marks an unmarked one first even with the horde round it (fix list part 5, item 9).
+// A sleeper and a park's foe that is not fighting yet are left alone (the duelist wakes the one, chooses the other). An old shape keeps its old aim until its element switches.
+function reachOf(g, B, m) { const L = B.chain[0], q = L.q, d = L.d, M = MV[d] || {}, RM = g.curRM, sz = (B.size || 1) * (RM && RM.size ? 1 + RM.size : 1);
+  const R = (q.range || 10) * sz * (g.reachK || 1) * (RM && RM.reach ? 1 + RM.reach : 1) * (m.tReach ? 1 + m.tReach : 1);       // the same reach as cast's
+  if (d === 'bite' || d === 'sting' || d === 'grab') return (q.reach || M.reach) * (B.size || 1);
+  if (d === 'tail') return (q.radius || M.radius) * sz; if (d === 'pulse') return (q.radius || 5) * sz; if (d === 'quills') return (q.range || M.range) * sz;
+  if (d === 'roll') return Math.min(R, M.range); if (d === 'charge') return Math.min(R, 8); if (d === 'seeker') return R * 1.4;
+  if (d === 'plant') return F.totem.ahead + (q.radius || 5) * sz; if (d === 'slash') return F.claw.range * (B.size || 1) + 0.6;
+  return R; }
+function bossAim(g, B, m, x, z) {
+  if (!g.sp.length) return null; const r = reachOf(g, B, m), mk = !!B.T.mark; let best = null, bd = Infinity, free = null, fd = Infinity;
+  for (const sp of g.sp) { if (!sp.alive || sp.dead || sp.asleep || (sp.park && !sp.park.eng)) continue; const dx = sp.x - x, dz = sp.z - z, d = dx * dx + dz * dz, rr = r + (sp.radius || 1); if (d >= rr * rr) continue;
+    if (d < bd) { bd = d; best = sp; } if (mk && !(sp.mark > 0) && d < fd) { fd = d; free = sp; } }
+  if (free) return free; if (!best || nearestTo(g, x, z, r, -1, B) >= 0) return null; return best; }
+function bossCast(g, B, m, sp, x, y, z, lvl, sc) {
+  const L = B.chain[0], q = L.q, d = L.d, M = MV[d] || {}, col = COL[L.el], face = atan2(sp.x - x, sp.z - z), sy = (sp.y || heightAt(sp.x, sp.z)) + 1, S = fusionState(g);
+  const ctx = { lvl, sc: sc || 1, per: [], lp: 0, shard: 0, own: m, sx: x, sz: z }, dist = Math.sqrt((sp.x - x) ** 2 + (sp.z - z) ** 2);
+  if (d === 'plant') { const TT = F.totem; for (const o of S.totems) if (o.own === m && o.k === 0) return false; const px = x + sin(face) * TT.ahead, pz = z + cos(face) * TT.ahead;       // the Totem goes down between it and the boss
+    const T = { x: px, z: pz, t: TT.life, life: TT.life, cd: 0, B, k: 0, r: (q.radius || 5) * (B.size || 1), rate: q.cd, lvl, own: m, lp: 0, shard: 0, el: L.el }; S.totems.push(T); g.emit('fxtotem', px, pz, 0, T); g.faceOf[m.id] = face; return { face }; }
+  g.faceOf[m.id] = face; if (B.T.mark) sp.mark = Math.max(sp.mark || 0, MARKS.duration * lingerK(g));
+  if (CROWDED[d] || d === 'spit') {       // a Mortar, a Dive, a Fall, an Eruption and a Spit land on the boss as they land on a group: the same burst, the same delay
+    const dl = d === 'lob' ? (q.flight || M.flight || 0.7) : d === 'burrow' ? 0.3 : d === 'spit' ? Math.min(0.5, dist / (q.speed || M.speed)) : d === 'drop' || d === 'dive' ? M.delay : 0.35, r = (q.splash || q.radius || M.splash || M.radius || 3) * (B.size || 1);
+    if (d === 'drop') addFx(g, { type: 'ring', owner: 0, el: L.el, x: sp.x, y: heightAt(sp.x, sp.z) + 0.15, z: sp.z, r, dur: dl, color: col });
+    else if (d === 'dive') { m.leapX = sp.x; m.leapZ = sp.z; m.leapT = dl; }
+    else addFx(g, { type: 'bolt', owner: 0, el: L.el, x, y: y + 0.5, z, x2: sp.x, y2: sy, z2: sp.z, dur: Math.max(0.12, dl), color: col, seed: (g.t * 60) | 0 });
+    S.q.push({ t: g.t + dl, kind: 'burst', B, k: 0, x: sp.x, z: sp.z, r, lvl, sc: ctx.sc, root: d === 'burrow' ? 0.6 : 0, lp: 0, shard: 0, own: m, sx: x, sz: z });
+  } else {       // every other move lands its one hit on the boss (a Touch move lunges at it; the Warden's shield still blocks it from the front)
+    g.damageSpecial(sp, q.dmg * B.mult * lvl * ctx.sc * riderMul(g, B), x, z, { elem: bit(L.el) });
+    if (PAYS[d] || d === 'charge') { lunge(g, m, B, face); g.emit('swipe', x, z, 0); }
+    addFx(g, { type: 'bolt', owner: 0, el: L.el, x, y: y + 0.5, z, x2: sp.x, y2: sy, z2: sp.z, dur: 0.15, color: col, seed: (g.t * 60) | 0 });
+  }
+  if (B.chain.length > 1) later(g, B, 1, sp.x, sp.z, -1, ctx, F.layerDelay, 1, face, false);       // a Fusion's next layer goes off at the boss, as it would at its enemy
+  return { face }; }
 function attackAs(g, m) {
   let B = starterLv(buildFor(g, m.id), m), sc = 1, nx = null; if (B.tw.length) { nx = castTwists(g, B, m); B = nx.B; sc = nx.sc; }       // the twists that change this cast (copy, swap, count, store, absorb, build, beat, volley)
   if (g.fxBoostT > g.t && g.fxBoost !== m) sc *= TW.boost.mul;       // the boost twist: another summon's hit lit this one up
   const Fm = B.forms, lvl = lvlOf(m), d = B.chain[0].d, dir = DIRECTIONAL.includes(d), x = m.x, y = m.y - 0.6, z = m.z; let r;
   if (Fm.includes('Spiral')) { if (nearestTo(g, x, z, 30, -1) < 0) return false; const f = g.t * FORM.Spiral.turn; r = dir && d !== 'charge' ? cast(g, B, 0, x, y, z, -1, lvl, m, f, true, sc) : cast(g, B, 0, x + sin(f) * 4, y, z + cos(f) * 4, -1, lvl, null, f, true, sc); }       // a constant turning stream
-  else r = cast(g, B, 0, x, y, z, -1, lvl, m, undefined, false, sc);
+  else { const sp = B.chain[0].sig ? bossAim(g, B, m, x, z) : null; r = sp ? bossCast(g, B, m, sp, x, y, z, lvl, sc) : cast(g, B, 0, x, y, z, -1, lvl, m, undefined, false, sc); }
   if (!r) return false; const f = r.face;
   if (B.tw.length) afterCast(g, B, m, f, lvl, sc, x, y, z, nx);
   if (Fm.includes('Volley')) for (const s of [-1, 1]) { if (dir) cast(g, B, 0, x, y, z, -1, lvl, null, f + s * FORM.Volley.spread, true, FORM.Volley.scale * sc); else cast(g, B, 0, x + cos(f) * s * FORM.Volley.side, y, z - sin(f) * s * FORM.Volley.side, -1, lvl, null, f, false, FORM.Volley.scale * sc); }       // three wide
@@ -672,7 +706,7 @@ export function fusionTick(g, dt) {
         const s0 = g.nameSrc(zn.src || 'element-zone'); if (zn.pit !== undefined) { each(g, zn.x, zn.z, zn.r, -1, j => { if (e.ace[j] || zn.got.includes(j)) return; zn.got.push(j); putCC(g, j, CC.stop, TW.pit.stop); damageEnemy(g, j, zn.pit, { elem: bit(zn.el), noChain: true }); }); g.curSrc = s0; continue; }       // a pit: each enemy falls in once
         each(g, zn.x, zn.z, zn.r, -1, j => { if (S.zn[j] === S.tick && !(S.godUntil > g.t)) return; S.zn[j] = S.tick; g.inReact = zn.react | 0; damageEnemy(g, j, zn.dps * 0.25, { noCrit: true, elem: bit(zn.el), noChain: true }); if (e.alive[j] && zn.B && !(S.el[j] & bit(zn.el))) status(g, j, zn.el, zn.B, 1, zn.lvl); }); g.curSrc = s0; } g.inReact = 0; } }
   // the totems (lab simTick): each counts down and, once its wait is over and an enemy is within its reach, pulses on everything there with its layer (one cast a pulse: riders, links)
-  if (S.totems.length) { for (const T of S.totems) { T.t -= dt; T.cd -= dt; if (T.t <= 0 || T.cd > 0) continue; let any = false; each(g, T.x, T.z, T.r, -1, () => { any = true; }); if (!any) continue;
+  if (S.totems.length) { for (const T of S.totems) { T.t -= dt; T.cd -= dt; if (T.t <= 0 || T.cd > 0) continue; let any = false; each(g, T.x, T.z, T.r, -1, () => { any = true; }); if (!any && !T.k && T.B.chain[0].sig) eachSpecial(g, T.x, T.z, T.r, sp => { if (!sp.asleep) any = true; }); if (!any) continue;       /* a remade Totem pulses at a lone boss too */
       T.cd = T.rate; S.pulses++; const own = T.own, y = heightAt(T.x, T.z), cs = g.curSrc, ctx = { lvl: T.lvl, sc: 1, per: [], lp: T.lp, shard: T.shard, d: 'plant', own, ox: T.k === 0 && own ? own.x : undefined, oz: T.k === 0 && own ? own.z : undefined };       // sc 1: the lab's totem hits at full share, whatever cast planted it
       if (own && own.id && g.srcIndex) g.curSrc = g.srcIndex(own.id); else g.nameSrc('fusion-layer');
       addFx(g, { type: 'ring', owner: 0, el: T.el, x: T.x, y: y + 0.3, z: T.z, r: T.r, dur: 0.35, color: COL[T.el] }); g.emit('fxtotem', T.x, T.z, 1, T);

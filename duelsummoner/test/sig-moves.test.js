@@ -11,6 +11,7 @@ import { MONSTERS } from '../src/data/cards.js';
 import { ALIAS } from '../src/data/roster.js';
 import { makeBuild, fusionAttack, fusionState, putCC } from '../src/sim/fusion.js';
 import { damageEnemy } from '../src/sim/combat.js';
+import { startBoss } from '../src/sim/specials.js';
 
 const DT = 1 / 60, game = () => { const g = new Game(5, { mode: 'run', duelist: 'kael', offers: false, difficulty: 'easy' }); g.spawnAcc = -1e9; g.god = true; g.field.monsters.fill(null); return g; };
 const G = game();
@@ -44,6 +45,22 @@ test('every base summon attacks with its new move and hurts the crowd in front o
   assert.deepEqual(quiet, [], 'summons that hurt nothing in 3 s');
 });
 
+// a lone boss: the horde targets are only g.en, so before 11 Dec a remade summon stood idle beside a boss with no horde near (Mira's Rune Newt, fix list part 5 item 9)
+function bossFight(g, id, secs) {
+  reset(g); if (g.boss.state === 'idle') startBoss(g, true); const sp = g.sp.find(s => s.kind === 'pharaoh' && s.alive && !s.dead); g.sp.length = 0; g.sp.push(sp);
+  const x = g.p.x, z = g.p.z + 3, bx = x + 0.5, bz = z + (sp.radius || 1) + 1.2, m = { id, x, y: g.p.y + 2.2, z, level: 1, cd: 0, init: true, vx: 0, vz: 0 };
+  sp.hp = sp.maxHp = 1e9; sp.mark = 0; sp.asleep = false; g.field.monsters[0] = m; let casts = 0;
+  for (let n = 0; n < Math.round(secs * 60); n++) { m.x = x; m.z = z; sp.x = bx; sp.z = bz; g.boss.summonT = 1e9; g.en.alive.fill(0); m.cd -= DT;
+    if (m.cd <= 0) { g.curSrc = g.srcIndex(id); if (fusionAttack(g, m)) { casts++; m.cd = makeBuild(id, 0, null).cd; } g.curSrc = 0; } g.offer = null; g.step(DT, {}); pin(g); }
+  g.field.monsters[0] = null; return { lost: 1e9 - sp.hp, casts, marked: sp.mark > 0 };
+}
+test('a remade summon never stands idle by a lone boss: all 320 hurt a boss with no horde near, and the Rune Newt marks it', () => {
+  const idle = []; let g = game();
+  for (const [n, id] of IDS.entries()) { if (n && n % 40 === 0) g = game();
+    const r = bossFight(g, id, 2.5); if (!(r.casts > 0 && r.lost > 0)) idle.push(id + ' ' + sigOf(id) + ' casts ' + r.casts); if (id === 'rune-apprentice') assert.ok(r.marked, 'the Rune Newt marks the boss'); }
+  assert.deepEqual(idle, [], 'summons that left a lone boss untouched for 2.5 s');
+});
+
 test('crowd control: a stopped enemy stands, a frightened one runs from the duelist, a sleeper wakes when hit', () => {
   const g = game(); reset(g); const [a, b, c] = crowd(g, 3, g.p.x, g.p.z + 10); g.en.x[b] = g.p.x + 6; g.en.x[c] = g.p.x - 6;
   g.en.spd[b] = 4; putCC(g, a, CC.stop, 2); putCC(g, b, CC.flee, 2); putCC(g, c, CC.sleep, 5);
@@ -73,6 +90,11 @@ test('the four the game began with keep their card level extras on their new mov
   // the Wyvern pierces further and reaches 6 m more from level 6
   const reach = lv => { reset(G); const x = G.p.x, z = G.p.z, list = crowd(G, 1, x, z + 24), m = { id: 'ember-wyvern', x, y: G.p.y + 2.2, z, level: lv, cd: 0 }; G.field.monsters[0] = m; G.curSrc = G.srcIndex(m.id); const ok = fusionAttack(G, m); G.curSrc = 0; G.field.monsters[0] = null; return ok; };
   assert.equal(reach(1), false, 'out of reach at 24 m'); assert.equal(reach(6), true, 'in reach at level 6');
+  // the Familiar's lightning ring (level 3) still pulses round it on the new move: its own attack held back, the crowd round it still loses health
+  const ring = lv => { const g = game(); reset(g); const m = { id: 'sigil-familiar', x: g.p.x, y: g.p.y + 2.2, z: g.p.z, level: lv, cd: 1e9, init: false, vx: 0, vz: 0 }; g.field.monsters[0] = m;
+    let lost = 0; for (let n = 0; n < 6 * 60; n++) { pin(g); m.cd = 1e9; if (n % 60 === 0) { g.en.alive.fill(0); const L = crowd(g, 6, m.x, m.z, 500); g._L = L; g._h = hpSum(g, L); } g.offer = null; g.step(DT, {}); if (n % 60 === 59) lost += g._h - hpSum(g, g._L); }
+    return lost; };
+  assert.equal(ring(1), 0, 'no ring before level 3'); assert.ok(ring(3) > 0, 'the ring pulses from level 3');
 });
 
 test('SIG_ON is on for every element in this test only (the game ships with the elements switched one at a time)', () => { assert.equal(SIG_ON.size, 8); assert.ok(TW.combo.cut < 1); });
