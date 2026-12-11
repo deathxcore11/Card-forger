@@ -18,7 +18,7 @@ test('boon lines: three ranks add, the fourth take is the capstone, then the lin
   const d0 = g.mods.burnDps; addBlessing(g, 'fire', 2); assert.ok(Math.abs(g.mods.aff[0] - a0 - 0.70) < 1e-9, 'capstone +20% at x2'); assert.ok(Math.abs(g.mods.burnDps - d0 - 2) < 1e-9);
   addBlessing(g, 'fire', 1); assert.equal(lineHeld(g, 'fire'), 4, 'a finished line takes no fifth');
   const h = mk(), m0 = h.mods.monsterRate; addBlessing(h, 'pack', 1.4); assert.ok(h.mods.monsterRate > m0);
-  const k = mk(), r0 = k.mods.aff.slice(); addBlessing(k, 'reaction', 1); for (let i = 0; i < 8; i++) assert.ok(Math.abs(k.mods.aff[i] - r0[i] - 0.04) < 1e-9);
+  const k = mk(), r0 = k.mods.aff.slice(); addBlessing(k, 'reaction', 1); assert.ok(Math.abs(k.mods.reactDmg - 0.08) < 1e-9, 'Reaction line: +8% reaction damage'); for (let i = 0; i < 8; i++) assert.ok(Math.abs(k.mods.aff[i] - r0[i]) < 1e-9, 'no element damage');
 });
 
 test('boon lines: a ring deals them with the next rank on the card, shown on the kit', () => {

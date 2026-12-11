@@ -5,6 +5,7 @@ import { summonMeta, applySummonRun } from './summonUnlocks.js';
 import { DECK_BOX, STARTER, OLD_STARTER } from '../data/meta.js';
 import { TOME_LIST, FIRST_TOMES, OLD_SPELL_TOME } from '../data/tomes.js';
 const TF_BEST = new Set(TOME_LIST.filter(t => t.earn && t.earn.stat.startsWith('best.')).map(t => t.earn.stat.slice(5)));
+for (const k of ['tfPoisoned', 'tfFrozen']) TF_BEST.add(k);       // UNLOCK-14: the most enemies poisoned / frozen at once keep the best run, not a sum
 import { START_BOARDS } from '../data/boards.js';
 import { QUESTS } from '../data/quests.js';
 import { SYSTEMS, SYSTEM_BY_ID, ROSTER_START, LEGACY_FREE, LEGACY_MAP } from '../data/systems.js';
@@ -96,6 +97,7 @@ export function statValue(meta, stat) {
   if (kind === 'found') return (meta.itemsFound || []).length;
   if (kind === 'best') return meta.best[name] || 0;
   if (kind === 'key') return meta.keys[name] || 0;
+  if (kind === 'secret') return meta.secrets && meta.secrets[name] ? 1 : 0;       // a secret boss beaten (the Sleeping Ace opens Corvin)
   if (kind === 'oath') return meta.oathCount[name] || 0;
   if (kind === 'mastery') { if (name === 'any') return Math.max(0, ...Object.keys(meta.mastery).map(d => masteryRank(meta.mastery[d]).rank)); return masteryRank(meta.mastery[name]).rank; }
   return 0;                                                       // 'manual' and unknown stats cannot be earned yet
@@ -194,7 +196,8 @@ export function applyRun(meta, r) {
     const found = meta.itemsFound || (meta.itemsFound = []); for (const id of r.items || []) if (!found.includes(id)) found.push(id);
     if (win && r.mode === 'run' && (r.stagesCleared || 0) >= (meta.stagesOpen || 1)) meta.stagesOpen = Math.min(3, (meta.stagesOpen || 1) + 1);
   }
-  if (r.ride) { const R2 = r.ride; T.slams = (T.slams || 0) + (R2.slams || 0); T.grindSec = (T.grindSec || 0) + Math.floor(R2.grindSec || 0); T.sealSets = (T.sealSets || 0) + (R2.sealSets || 0); T.loops = (T.loops || 0) + (R2.loops || 0); mx('combo', R2.bestCombo); }       // the ride quests' counters
+  if (r.ride) { const R2 = r.ride; T.slams = (T.slams || 0) + (R2.slams || 0); T.grindSec = (T.grindSec || 0) + Math.floor(R2.grindSec || 0); T.airSec = (T.airSec || 0) + Math.floor(R2.airSec || 0); T.sealSets = (T.sealSets || 0) + (R2.sealSets || 0); T.loops = (T.loops || 0) + (R2.loops || 0); mx('combo', R2.bestCombo); }       // the ride quests' counters
+  T.elitesKilled = (T.elitesKilled || 0) + (r.elitesKilled || 0);       // UNLOCK-14: elite kills in total (Hale)
   T.kills += r.kills || 0; T.chests += r.chestsOpened || 0; T.vases += r.vasesBroken || 0; T.runs += 1; T.bossKills += r.bossKills || 0;
   T.stagesCleared = (T.stagesCleared || 0) + (r.stagesCleared || 0); T.fusions = (T.fusions || 0) + (r.fusions || 0); T.godFusions = (T.godFusions || 0) + (r.godFusions || 0); T.wardenKills = (T.wardenKills || 0) + (r.wardenKilled ? 1 : 0);
   mx('level', r.level); mx('timeSurvived', r.timeSurvived); mx('overtimeSeconds', r.overtimeSeconds); mx('trapsSet', r.trapsSet); mx('stagesCleared', r.stagesCleared); mx('tomeLevel', r.tomeLevel);

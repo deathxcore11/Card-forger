@@ -47,6 +47,7 @@ import { testTick } from './testdrop.js';
 import { parkObjTick } from './parkobj.js';
 import { arenaTick, riderUntargetable } from './arena.js';
 import { duelTick } from './duel.js';
+import { traitHurt } from './traits.js';
 import { huntTick } from './hunt.js';
 import { procEvent } from './procs.js';
 import '../data/feel.js';
@@ -321,12 +322,13 @@ export class Game {
     if (!SELF && this.wardHits > 0) { if (this.v2) x4Spikes(this, this.wardHits); this.wardHits--; tf(this, 'tfWardBlocks'); this.event('banner', 'The Ward blocks the hit.' + (this.wardHits ? ' ' + this.wardHits + ' left.' : '')); this.emit('ward', n, bigF, 0, src || null); onPipBreak(this); return false; }
     if (!SELF && this.mods.talisman && this.talismanCd <= 0) { this.talismanCd = Math.max(6, 20 / this.mods.talisman); this.event('banner', 'The Paper Talisman blocks the hit.'); this.emit('ward', n, bigF, 0, src || null); return false; }
     if (!SELF) n *= 1 - wardResist(this, elem || mapElement(this));
+    if (!SELF) n = traitHurt(this, n);       // Glacier: a fifth less while the rider grinds
     if (!(flags & 5)) n *= 1 - guardMit(this.mods.armour * K.guardPerArmour);       // Guard points through the hyperbola: never a flat cut, never above the cap
     if (!SELF && this.fxGuard) n = this.fxGuard(this, n);       // the summons' twists that answer a hit (absorb, store: src/sim/fusion.js twistGuard)
     if (!SELF && this.p.shield > 0) { const a = Math.min(this.p.shield, n); this.p.shield -= a; n -= a; this.emit('shield', a, this.p.shield, 0, src || null); }       // Blood Ledger's shield takes the hit first
     this.p.hp = SELF ? Math.max(Math.min(this.p.hp, 1), this.p.hp - n) : Math.max(0, this.p.hp - n);       // the 1 HP floor never raises LP already below 1
     src = src || 'unknown'; this.damageBy[src] = (this.damageBy[src] || 0) + n; this.lastSrc = src;
-    if (!SELF) { this.hitsTaken++; this.flash = 0.25; this.grace = CFG.enemy.grace; sealHit(this); }
+    if (!SELF) { this.hurtAt = this.t; this.hitsTaken++; this.flash = 0.25; this.grace = CFG.enemy.grace; sealHit(this); }
     this.emit('hurt', n, bigF, SELF ? 1 : 0, src);
     if (!SELF) { const pp = this.p, R = CFG.player.speed * (1 + this.mods.move), hs = Math.sqrt(pp.vx * pp.vx + pp.vz * pp.vz); if (hs > R) { const k = (R + (hs - R) * K.hopHitKeep) / hs; pp.vx *= k; pp.vz *= k; } pp.chain >>= 1; }       // a hit that lands takes half of the speed bonus
     onPlayerHurt(this, SELF);

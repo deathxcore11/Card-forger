@@ -36,7 +36,7 @@ export function runResults(g, ctx) {
     summonPeaks: (() => { const P = Object.assign({}, g.sumPeak || {}); for (const m of g.field.monsters) if (m && m.level > (P[m.id] || 0)) P[m.id] = m.level; return Object.keys(P).map(k => [k, P[k]]); })(), fusedPairs: (g.fusedPairs || []).slice(), clear3: (g.clear3 || []).slice(),
     godBeaten: g.godWon ? g.godWon.god : null, secretsBeaten: g.secrets ? g.secrets.won.slice() : [], duelsWon: (g.duelsWon || []).slice(), lastHand: g.lastHand ? { waves: g.lastHand.n, seconds: Math.round(g.lastHand.t) } : null,       // a secret boss beaten (sim/secret.js); the Last Hand (sim/sky.js)
      godMet: g.court ? g.court.god : null,       // the Court (sim/court-fight.js): the god this run met, and beat
-    level: g.level, wardenKilled: g.wardenKilled, elitesKilled: g.elitesKilled, vasesBroken: g.vasesBroken, ride: g.rflow ? { slams: g.rflow.slams || 0, bestCombo: g.rflow.best || 0, grindSec: g.rflow.grindSec || 0, sealSets: g.rflow.sets || 0, loops: g.rflow.loops || 0 } : null, starChips: g.starChips(), killedBy: g.killedBy,
+    level: g.level, wardenKilled: g.wardenKilled, elitesKilled: g.elitesKilled, vasesBroken: g.vasesBroken, ride: g.rflow ? { slams: g.rflow.slams || 0, bestCombo: g.rflow.best || 0, grindSec: g.rflow.grindSec || 0, sealSets: g.rflow.sets || 0, loops: g.rflow.loops || 0, airSec: g.rflow.airSec || 0 } : null, starChips: g.starChips(), killedBy: g.killedBy,
     ...(g.pobj ? { parks: { map: (g.opts && g.opts.map) || 'map', cleared: g.pobj.cleared.slice(), shards: g.pobj.shards.slice(), keepsakes: g.pobj.keepsakes.slice(), unlocks: (g.pobj.unlocks || []).slice() } } : {}),       // park objectives (src/sim/parkobj.js): only on a run that entered an objective park
   };
 }

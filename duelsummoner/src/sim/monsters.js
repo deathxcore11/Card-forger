@@ -1,4 +1,5 @@
 import { onGrid } from './beat.js';
+import { traitTempo } from './traits.js';
 import { K } from '../data/tuning.js';
 import { CAP, capReady, capTake } from './caps.js';
 import { takeBuf, freeBuf } from './scratch.js';
@@ -85,7 +86,7 @@ export function updateMonsters(g, dt) {
     if (g.world) propPush(g, m);       // a summon is pushed out of trunks and boulders as a body on the ground, whatever height it hovers at
     { const lx = m.x - tx, ly = m.y - ty, lz = m.z - tz, l2 = lx * lx + ly * ly + lz * lz, LEASH = 18; if (l2 > LEASH * LEASH) { const l = Math.sqrt(l2), s = LEASH / l; if (l > 40) { m.x = tx; m.y = ty; m.z = tz; m.px = tx; m.py = ty; m.pz = tz; } else { m.x = tx + lx * s; m.y = ty + ly * s; m.z = tz + lz * s; } } }       // the leash: a summon is never more than 18 m from its slot (it flies out to fight, see sortie), and after a teleport (stage change, gate) it simply arrives with them
     { const sr = param(m, 'ring'); if (sr > 0) { m.ringT = (m.ringT === undefined ? RING_EVERY : m.ringT) - dt; if (m.ringT <= 0 && g.nearest(m.x, m.z, sr * g.reachK) >= 0) { m.ringT = RING_EVERY; g.curSrc = g.srcIndex(m.id); splash(g, m.x, heightAt(m.x, m.z), m.z, sr, damageOf(m) * AREA_SHARE, elemBits(def(m.id).elements)); g.curSrc = 0; } else if (m.ringT <= 0) m.ringT = 0; } }       // the Seal Ring: a pulse around the Sigil Familiar every RING_EVERY s once an enemy is inside it (level 3 and up)
-    m.cd -= dt; if (m.lunge > 0) m.lunge -= dt;
+    m.cd -= dt * traitTempo(g, m, dt); if (m.lunge > 0) m.lunge -= dt;       // Candle's trait runs the clock faster
     if (m.cd > 0) continue;
     const onBeat = !!g.opts.beat; if (onBeat && !onGrid(g)) continue;       /* on the beat: a ready summon waits for the next sixteenth, and the wait is paid back below */
     const D = def(m.id), A = D.attack, cd = A.cd / (1 + g.mods.monsterRate) / (1 + modOf(m, 'tempo')) / (g.v2 ? 1 + v2Rate(g, m) : 1) / (g.rflow ? 1 + 0.05 * (g.rflow.step - 1) : 1) * (g.p.ride && g.p.ride.on && g.p.ride.speed > 12 ? 1.4 : 1) * colossusCd(m);       // Flow fuels the summons: +5% attack rate a Flow step; while the card goes fast they spend part of their time keeping up (attacks 1.4x apart)

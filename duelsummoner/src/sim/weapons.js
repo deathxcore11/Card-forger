@@ -1,4 +1,5 @@
 // Player-side projectiles (cards, fire lines, fireballs, homing bolts), enemy bolts, and pickups.
+import { traitShot, DRIFT } from './traits.js';
 import { v2Event } from './items3.js';
 import { purse } from './econ.js';
 import { CFG } from '../data/config.js';
@@ -23,14 +24,14 @@ export function makeShots(max) {
   const f = () => new Float32Array(max);
   return { max, alive: new Uint8Array(max), kind: new Uint8Array(max), flame: new Uint8Array(max), pierce: new Int8Array(max), nHit: new Uint8Array(max), hits: new Int32Array(max * MAXHITS),
     src: new Uint8Array(max), chain: new Int16Array(max).fill(-1), x: f(), y: f(), z: f(), vx: f(), vy: f(), vz: f(), life: f(), dmg: f(), splash: f(), tx: f(), tz: f(), t0: f(), dur: f(), target: new Int32Array(max), speed: f(),
-    px: f(), py: f(), pz: f() };
+    px: f(), py: f(), pz: f(), drift: new Uint8Array(max) };
 }
 export function makePickups(max) { return { max, alive: new Uint8Array(max), kind: new Uint8Array(max), val: new Float32Array(max), x: new Float32Array(max), y: new Float32Array(max), z: new Float32Array(max), age: new Float32Array(max), far: new Uint8Array(max), ht: new Float32Array(max).fill(-1), hd: new Float32Array(max) }; }
 export function makeBolts(max) { const a = []; for (let i = 0; i < max; i++) a.push({ on: false, x: 0, y: 0, z: 0, vx: 0, vz: 0, life: 0, dmg: 0, r: 0.9, px: 0, pz: 0 }); return a; }
 
 function slot(s) { for (let i = 0; i < s.max; i++) if (!s.alive[i]) return i; return -1; }
 function init(s, i, kind, x, y, z, flame, dmg) {
-  s.alive[i] = 1; s.kind[i] = kind; s.x[i] = s.px[i] = x; s.y[i] = s.py[i] = y; s.z[i] = s.pz[i] = z; s.flame[i] = flame | 0; s.dmg[i] = dmg; s.nHit[i] = 0; s.pierce[i] = 0; s.target[i] = -1; s.vx[i] = s.vy[i] = s.vz[i] = 0;
+  s.alive[i] = 1; s.kind[i] = kind; s.x[i] = s.px[i] = x; s.y[i] = s.py[i] = y; s.z[i] = s.pz[i] = z; s.flame[i] = flame | 0; s.dmg[i] = dmg; s.nHit[i] = 0; s.pierce[i] = 0; s.target[i] = -1; s.vx[i] = s.vy[i] = s.vz[i] = 0; if (s.drift) s.drift[i] = 0;
 }
 
 // straight shot at a point (card throw, fire line)
@@ -38,7 +39,7 @@ export function fireShot(g, kind, x, y, z, tx, ty, tz, speed, life, dmg, o) {
   const s = g.shots, i = slot(s); if (i < 0) return -1;
   o = o || {}; init(s, i, kind, x, y, z, o.flame, dmg); if (s.split) s.split[i] = 0; s.src[i] = g.curSrc; s.chain[i] = g.curChain >= 0 ? g.curChain : -1;       // a Fusion cast this shot carries (src/sim/fusion.js): its next layer fires from what it hits
   const dx = tx - x, dy = ty - y, dz = tz - z, l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
-  s.vx[i] = dx / l * speed; s.vy[i] = dy / l * speed; s.vz[i] = dz / l * speed; s.life[i] = life; s.pierce[i] = o.pierce || 0; s.speed[i] = speed; s.splash[i] = o.burst || 0;       // burst: a fire line's end burst radius (before Reach), dmg x BURST_SHARE
+  s.vx[i] = dx / l * speed; s.vy[i] = dy / l * speed; s.vz[i] = dz / l * speed; s.life[i] = life; s.pierce[i] = o.pierce || 0; s.speed[i] = speed; s.splash[i] = o.burst || 0; traitShot(g, s, i);       // (Seed Drift's shots drift: traits.js) burst: a fire line's end burst radius (before Reach), dmg x BURST_SHARE
   return i;
 }
 export function fireLob(g, x, y, z, tx, tz, flight, dmg, splash, flame) {
@@ -90,6 +91,7 @@ export function updateShots(g, dt) {
       }
       }
     }
+    if (s.drift[i] && kind !== KIND_LOB) { const n = g.nearest(s.x[i], s.z[i], DRIFT.r); if (n >= 0) { const dx = e.x[n] - s.x[i], dz = e.z[n] - s.z[i], l = Math.sqrt(dx * dx + dz * dz) || 1, sp = Math.sqrt(s.vx[i] * s.vx[i] + s.vz[i] * s.vz[i]) || 1, k = Math.min(1, DRIFT.turn * dt); s.vx[i] += (dx / l * sp - s.vx[i]) * k; s.vz[i] += (dz / l * sp - s.vz[i]) * k; } }       // Seed Drift: the shot turns toward the nearest enemy
     s.x[i] += s.vx[i] * dt; s.y[i] += s.vy[i] * dt; s.z[i] += s.vz[i] * dt;
     if (s.life[i] <= 0 || s.y[i] < heightAt(s.x[i], s.z[i])) { if (s.life[i] > 0 && g.big) g.emit('chip', s.x[i], s.z[i], 3, g.map.regionAt ? g.map.regionAt(s.x[i], s.z[i]).type : -1); s.alive[i] = 0; endBurst(g, s, i); continue; }       // a shot that ends on rock or a wall knocks chips off it
     if (kind !== KIND_HOMING && g.colliders && g.colliders.big) { const c = solidAt(g.colliders, s.x[i], s.z[i], 0.25); if (c && s.y[i] < c.top + 0.2) {       // a standing prop is in the way: a breakable one is smashed and takes one pierce (or the shot), anything else stops the shot
