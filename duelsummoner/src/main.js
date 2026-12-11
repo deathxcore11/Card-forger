@@ -781,7 +781,7 @@ function onEvent(type, a, b, c, data) {
   if (type === 'parkin' || type === 'objdone' || type === 'objlit' || type === 'parkclear' || type === 'parktime') pov.event(type, a, b, c, data);
   rideFx.event(type, a, b, c, data, game.p);
   if (type === 'showstopper' || type === 'stopper' || type === 'rolemoment' || type === 'rolemend') showStop.event(game, type, a, b, c, data);
-  if (type === 'fire') fusionFx.onFire(game, a, b, c, data); else if (type === 'reaction') fusionFx.onReaction(game, a, b, data); else if (type === 'fxrider') fusionFx.onRider(game, a, b, c, data); else if (type === 'fxtotem') fusionFx.onTotem(game, a, b, c, data);
+  if (type === 'fire') fusionFx.onFire(game, a, b, c, data); else if (type === 'reaction') fusionFx.onReaction(game, a, b, data); else if (type === 'fxrider') fusionFx.onRider(game, a, b, c, data); else if (type === 'fxtotem') fusionFx.onTotem(game, a, b, c, data); else if (type === 'fxtwist') fusionFx.onTwist(game, a, b, c, data);
   if (type === 'hurt' && !c) actors.riderShot(b ? 'hit_heavy' : 'hit_light');       // the rider's flinch, once, on the hit itself
   if (type === 'sleeve') actors.riderShot('sleeve_on');
   if (type === 'wire') actors.riderShot('wire_pin');       /* Rook lays a tripwire: he ducks and pins it, on top of the landing (animations thread, 5 Dec) */       /* a Sleeve picked: the rider slides it along the deck (animations thread, 5 Dec) */
