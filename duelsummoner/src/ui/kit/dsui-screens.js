@@ -1870,9 +1870,42 @@ DSUI.touchBind = ui => { const root = ui.el.querySelector('[data-tc]'); if (!roo
     else if (p.t === 'l') { ui.emit('touch', { k: 'look', dx: (e.clientX - p.x) / R(), dy: (e.clientY - p.y) / R() });       /* screen pixels, so the left hand turns the same way */ p.x = e.clientX; p.y = e.clientY; } });
   const up = e => { const p = ptr[e.pointerId]; if (!p) return; delete ptr[e.pointerId];
     if (p.t === 'tap') { const zn = p.node; if (e.type === 'pointerup') { if (zn.classList.contains('zlink')) { const q = fusePair(S0()); if (q && ui.opts.game) openPeek('f', 0, zn); else if (q) { ui.emit('touch', { k: 'fuse', a: q[0], b: q[1] }); DSUI.life.fuse(ui, q[0], q[1]); } }       /* in the game the rules make a Fusion only from an offer, so the link says so; the kit's own demo plays the merge */ else if (zn.dataset.zone != null) openPeek('z', +zn.dataset.zone, zn); else if (zn.dataset.item != null) openPeek('i', +zn.dataset.item, zn); else openPeek('s', +zn.dataset.spell, zn); } return; }
-    if (p.t === 'b') { btn(p.id, 0); const n = root.querySelector(`[data-tb="${p.id}"]`); if (n) n.classList.remove('down'); }
+    if (p.t === 'b') { btn(p.id, 0); const n = root.querySelector(`[data-tb="${p.id}"]`); if (n) { n.classList.remove('down'); DSUI.hudWake(ui, n); } }       /* a key let go stays solid 1.3 s, then fades to glass */
     else if (p.t === 'm') { setMove(0, 0); stk.classList.remove('on'); knob.style.transform = ''; } else if (p.t === 'l') root.classList.remove('looking'); };
   ui.el.addEventListener('pointerup', up); ui.el.addEventListener('pointercancel', up); };
+/* ---------- the see-through ride HUD (owner's tap 10 Dec 9:21 PM ET; look spec "See-through ride HUD"). On the ride the BODY of each plate (life, timer, gold,
+   Flow), every touch key and the minimap ground are glass: body alpha --ga .42, edge alpha --ge .75. Numbers, bars, icons and words stay whole with a 1 px
+   dark edge; OLLIE and a ready SPECIAL keep 15% more body; the summon card's paper lightens, its art stays solid. A plate or key wakes solid for 1.3 s
+   when it matters (a hit taken, Flow changes, a key held: class wk, DSUI.hudWake) and fades back over 250 ms; with Reduce motion it snaps. The edge is a
+   ring (evenodd: the outer shape less the face's shape), so the glass is not darkened by a black plate under the face. Sizes and places do not change. */
+try { if (typeof CSS !== 'undefined' && CSS.registerProperty) for (const name of ['--ga', '--ge']) CSS.registerProperty({ name, syntax: '<number>', inherits: true, initialValue: '1' }); } catch (e) { /* registered already, or no Houdini: the values still apply, only the fade is a cut */ }
+DSUI.hudWake = (ui, sel, ms) => { const n = typeof sel === 'string' ? ui.el.querySelector(sel) : sel; if (!n) return; n.classList.add('wk'); clearTimeout(n._wk); n._wk = setTimeout(() => n.classList.remove('wk'), ms || 1300); };
+DSUI.css += QS(`
+.dsui.look-b.k-world{--ga:.42;--ge:.75;--ti:max(2px,.7q);
+  --hring:polygon(evenodd,0 var(--hn),var(--hn) var(--hn),var(--hn) 0,calc(100% - var(--hn)) 0,calc(100% - var(--hn)) var(--hn),100% var(--hn),100% calc(100% - var(--hn)),calc(100% - var(--hn)) calc(100% - var(--hn)),calc(100% - var(--hn)) 100%,var(--hn) 100%,var(--hn) calc(100% - var(--hn)),0 calc(100% - var(--hn)),0 var(--hn),
+    2px calc(2px + var(--hn)),2px calc(100% - 2px - var(--hn)),calc(2px + var(--hn)) calc(100% - 2px - var(--hn)),calc(2px + var(--hn)) calc(100% - 2px),calc(100% - 2px - var(--hn)) calc(100% - 2px),calc(100% - 2px - var(--hn)) calc(100% - 2px - var(--hn)),calc(100% - 2px) calc(100% - 2px - var(--hn)),calc(100% - 2px) calc(2px + var(--hn)),calc(100% - 2px - var(--hn)) calc(2px + var(--hn)),calc(100% - 2px - var(--hn)) 2px,calc(2px + var(--hn)) 2px,calc(2px + var(--hn)) calc(2px + var(--hn)),2px calc(2px + var(--hn)));
+  --tring:polygon(evenodd,30% 0,70% 0,100% 30%,100% 70%,70% 100%,30% 100%,0 70%,0 30%,30% 0,
+    calc(var(--ti) + (100% - 2 * var(--ti)) * .3) var(--ti),calc(var(--ti) + (100% - 2 * var(--ti)) * .7) var(--ti),calc(100% - var(--ti)) calc(var(--ti) + (100% - 2 * var(--ti)) * .3),calc(100% - var(--ti)) calc(var(--ti) + (100% - 2 * var(--ti)) * .7),
+    calc(var(--ti) + (100% - 2 * var(--ti)) * .7) calc(100% - var(--ti)),calc(var(--ti) + (100% - 2 * var(--ti)) * .3) calc(100% - var(--ti)),var(--ti) calc(var(--ti) + (100% - 2 * var(--ti)) * .7),var(--ti) calc(var(--ti) + (100% - 2 * var(--ti)) * .3),calc(var(--ti) + (100% - 2 * var(--ti)) * .3) var(--ti))}
+.dsui.look-b .hb{background:none;transition:--ga .25s,--ge .25s}
+.dsui.look-b .hb:not(.abs){position:relative}
+.dsui.look-b .hb.wk,.dsui.look-b .hb.kboss{--ga:1;--ge:1;transition:none}
+.dsui.look-b .hb::before{background:linear-gradient(color-mix(in srgb,var(--hf) calc(var(--ga) * 100%),transparent) 0 calc(100% - 1.1q),color-mix(in srgb,var(--hs) calc(var(--ga) * 100%),transparent) 0)}
+.dsui.look-b .hb::after{content:"";position:absolute;inset:0;z-index:-1;clip-path:var(--hring);background:rgba(0,0,0,var(--ge));pointer-events:none}
+.dsui.look-b .hseg,.dsui.look-b .hxp,.dsui.look-b .hstg{background:color-mix(in srgb,#3a2f4a calc(var(--ga) * 80%),transparent)}
+.dsui.look-b .hf-p .fpip:not(.on){background:color-mix(in srgb,#2b2547 calc(var(--ga) * 80%),transparent)}
+.dsui.look-b.k-world .hb .hnum,.dsui.look-b.k-world .hb .hlab,.dsui.look-b .tb .tbl{text-shadow:1px 0 0 #000,-1px 0 0 #000,0 1px 0 #000,0 -1px 0 #000}
+.dsui.look-b .tb,.dsui.look-b .tb.ollie,.dsui.look-b .tb.flip,.dsui.look-b .tb.grab,.dsui.look-b .tb.action,.dsui.look-b .tb.boost,.dsui.look-b .tb.spinl,.dsui.look-b .tb.spinr,.dsui.look-b .tb.revert,.dsui.look-b .tb.special.on,.dsui.look-b .tb.action.use{background:none;transition:scale .08s,filter .08s,--ga .25s,--ge .25s}
+.dsui.look-b .tb.down,.dsui.look-b .tb.wk,.dsui.look-b .tb.action.use{--ga:1;--ge:1;transition:scale .08s,filter .08s}
+.dsui.look-b .tb::after{content:"";position:absolute;inset:0;z-index:-1;clip-path:var(--tring);background:rgba(0,0,0,var(--ge));pointer-events:none}
+.dsui.look-b .tb::before{background:linear-gradient(color-mix(in srgb,#2b2547 calc(var(--ga) * 100%),transparent) 0 82%,color-mix(in srgb,#15112a calc(var(--ga) * 100%),transparent) 82%)}
+.dsui.look-b .tb.ollie::before{background:linear-gradient(color-mix(in srgb,var(--lbG) calc((var(--ga) * .85 + .15) * 100%),transparent) 0 84%,color-mix(in srgb,#a87f1f calc((var(--ga) * .85 + .15) * 100%),transparent) 84%)}
+.dsui.look-b .tb.special.on::before{background:linear-gradient(color-mix(in srgb,#a8327e calc((var(--ga) * .85 + .15) * 100%),transparent) 0 82%,color-mix(in srgb,#5a2a86 calc((var(--ga) * .85 + .15) * 100%),transparent) 82%)}
+.dsui.look-b .tb.action.use::before{background:linear-gradient(var(--lbB) 0 82%,#b9a67e 82%)}
+.dsui.look-b .tb .tbi{filter:drop-shadow(1px 0 0 #000) drop-shadow(-1px 0 0 #000) drop-shadow(0 1px 0 #000) drop-shadow(0 -1px 0 #000)}
+.dsui.look-b.k-world .zone .zc{background:linear-gradient(color-mix(in srgb,#f2e6cb calc((var(--ga) * .6 + .4) * 100%),transparent) 0 calc(100% - 1.1q),color-mix(in srgb,#b9a67e calc((var(--ga) * .6 + .4) * 100%),transparent) 0)}
+.dsui.look-b.reduce .hb,.dsui.look-b.reduce .tb{transition:none}
+`);
 DSUI.touchUse = (ui, label) => { ui.state.tAct = label ? 'USE' : 'GRIND'; const t = ui.el.querySelector('.tb.action .tbl'); if (t) t.textContent = ui.state.tAct; const n = ui.el.querySelector('.tb.action'); if (n) n.classList.toggle('use', !!label); };
 
 /* the pages of the Home group lie over the blurred last-map world, like the Loadout (BUILD-SPEC: all pages share the same look) */

@@ -4,6 +4,10 @@ import { MAP } from '../data/map.js';
 import { heightAt, WALL } from '../sim/terrain.js';
 import { exploredAt, FOG_CELL, FOG_TILE, tileKey } from '../sim/fog.js';
 
+// the see-through ride HUD (owner's tap 10 Dec 9:21 PM ET): under the kit's ride HUD the small map's ground is glass (the HUD's body alpha .42: unlit ground
+// at .9 of it, lit ground at .7 of it plus .3), while the dots, the arrow and the marks stay whole. The big map screen stays solid.
+export const MAP_GLASS = 0.42;
+const glassA = () => (typeof document !== 'undefined' && document.body && document.body.classList.contains('kit-hud') ? MAP_GLASS : 1);
 const SIZE = 168, TEX = 220, TIER = [[168, 138, 88], [196, 166, 108], [214, 190, 132], [226, 208, 158], [236, 224, 186], [244, 238, 214]];
 
 function paintBase(size, map) {
@@ -60,9 +64,9 @@ export class Minimap {
     f.track = true; const a = f.added; for (let k = 0; k < a.length; k += 2) this._cellPaint(g, a[k], a[k + 1]); a.length = 0;
   }
   // the small map's unexplored ground: the same shading, dimmed, so the window is a readable picture of the land and not a black square (tiles painted one a frame)
-  _dim(c, size, g, cx, cz, win, s) {
+  _dim(c, size, g, cx, cz, win, s, A = 1) {
     const T = FOG_TILE * FOG_CELL, D = this.dimT || (this.dimT = new Map()), x0 = Math.floor((cx - win / 2) / T), x1 = Math.floor((cx + win / 2) / T), z0 = Math.floor((cz - win / 2) / T), z1 = Math.floor((cz + win / 2) / T); let made = 0;
-    c.save(); c.translate(size / 2 - cx * s, size / 2 - cz * s); c.imageSmoothingEnabled = true; c.globalAlpha = 0.42;
+    c.save(); c.translate(size / 2 - cx * s, size / 2 - cz * s); c.imageSmoothingEnabled = true; c.globalAlpha = 0.42 * (A < 1 ? A * 0.7 + 0.3 : 1);
     for (let tz = z0; tz <= z1; tz++) for (let tx = x0; tx <= x1; tx++) { const key = tileKey(tx, tz); let t = D.get(key);
       if (!t && made < 1) { made++; const cv = document.createElement('canvas'); cv.width = cv.height = FOG_TILE; const cc = cv.getContext('2d'), m = this.map; for (let j = 0; j < FOG_TILE; j++) for (let i = 0; i < FOG_TILE; i++) { const x = tx * T + (i + 0.5) * FOG_CELL, z = tz * T + (j + 0.5) * FOG_CELL, h = m.viewFn(x, z); let r, gg, b; if (h > 33) { r = 40; gg = 28; b = 22; } else { const tr = TIER[Math.max(0, Math.min(5, Math.floor(h / 4)))], sh = Math.max(-0.28, Math.min(0.28, (m.viewFn(x - 4, z - 3) - m.viewFn(x + 4, z + 3)) * 0.07)); r = tr[0] * (1 + sh); gg = tr[1] * (1 + sh); b = tr[2] * (1 + sh); } cc.fillStyle = 'rgb(' + (r | 0) + ',' + (gg | 0) + ',' + (b | 0) + ')'; cc.fillRect(i, j, 1, 1); } t = { cv }; D.set(key, t); }
       if (t) c.drawImage(t.cv, tx * T * s, tz * T * s, T * s, T * s); }
@@ -72,9 +76,9 @@ export class Minimap {
   _renderBig(c, size, g, yaw, big) {
     this._syncTiles(g); const f = g.fog, b = f.bb; let cx = g.p.x, cz = g.p.z, win = 360;
     if (big) { const x0 = Math.min(b[0], g.p.x - 150), x1 = Math.max(b[2], g.p.x + 150), z0 = Math.min(b[1], g.p.z - 150), z1 = Math.max(b[3], g.p.z + 150); win = Math.min(33000, Math.max(800, Math.max(x1 - x0, z1 - z0) * 1.15)); cx = (x0 + x1) / 2; cz = (z0 + z1) / 2; }
-    const s = size / win; c.fillStyle = 'rgb(12,10,18)'; c.fillRect(0, 0, size, size); if (!big) this._dim(c, size, g, cx, cz, win, s); c.save(); c.translate(size / 2 - cx * s, size / 2 - cz * s); c.imageSmoothingEnabled = true; const T = FOG_TILE * FOG_CELL;
+    const s = size / win, A = big ? 1 : glassA(); c.clearRect(0, 0, size, size); c.globalAlpha = A < 1 ? A * 0.9 : 1; c.fillStyle = 'rgb(12,10,18)'; c.fillRect(0, 0, size, size); c.globalAlpha = 1; if (!big) this._dim(c, size, g, cx, cz, win, s, A); c.save(); c.translate(size / 2 - cx * s, size / 2 - cz * s); c.imageSmoothingEnabled = true; c.globalAlpha = A < 1 ? A * 0.7 + 0.3 : 1; const T = FOG_TILE * FOG_CELL;
     for (const t of this.tiles.values()) { const x = t.tx * T, z = t.tz * T; if (x + T < cx - win / 2 || x > cx + win / 2 || z + T < cz - win / 2 || z > cz + win / 2) continue; c.drawImage(t.cv, x * s, z * s, T * s, T * s); }
-    c.imageSmoothingEnabled = false; this._icons(c, size, g, yaw, big, { s }); c.restore();
+    c.globalAlpha = 1; c.imageSmoothingEnabled = false; this._icons(c, size, g, yaw, big, { s }); c.restore();
   }
   _fog(g) {
     const f = g.fog; if (!f) return null; if (this.tiny.width !== f.n) this.tiny.width = this.tiny.height = f.n;
@@ -120,9 +124,9 @@ export class Minimap {
     c.fillStyle = '#fff'; c.fill(); c.lineWidth = 1.5; c.strokeStyle = '#000'; c.stroke(); c.restore();
   }
   _render(c, size, base, g, yaw, big) {
-    c.imageSmoothingEnabled = false; c.drawImage(base, 0, 0, size, size);
-    const fog = this._fog(g); if (fog) { c.imageSmoothingEnabled = true; c.drawImage(fog, 0, 0, size, size); c.imageSmoothingEnabled = false; }
-    this._icons(c, size, g, yaw, big);
+    const A = big ? 1 : glassA(); c.clearRect(0, 0, size, size); c.globalAlpha = A < 1 ? A * 0.7 + 0.3 : 1; c.imageSmoothingEnabled = false; c.drawImage(base, 0, 0, size, size);
+    const fog = this._fog(g); if (fog) { c.globalAlpha = A < 1 ? A * 0.9 : 1; c.imageSmoothingEnabled = true; c.drawImage(fog, 0, 0, size, size); c.imageSmoothingEnabled = false; }
+    c.globalAlpha = 1; this._icons(c, size, g, yaw, big);
   }
   draw(g, yaw) { if (this.map && this.map.big) this._renderBig(this.ctx, SIZE, g, yaw, false); else if (this.base) this._render(this.ctx, SIZE, this.base, g, yaw, false); }
   drawFull(canvas, g, yaw) {

@@ -199,17 +199,18 @@ export function mountKit(env) {
     quiet = true; try { kb = ui.banner({ title: t, tone: /boss|hunt|horde|wake|rises|gate|time is up/i.test(t) ? 'ember' : /flow/i.test(t) ? 'cyan' : 'gold', hold: 60000 }); } finally { quiet = false; } kb.classList.add('game');       // the game's banners kept their own sounds: the kit's banner sting is for the kit's moments
   };
   setKitBanner(kitBanner);
-  let cardT = 0, quiet = false, bossUp = false;
+  let cardT = 0, quiet = false, bossUp = false, wakeLp = null, wakeFx = null;
   const run = {
     show(g) {
-      if (!g || !g.field) return; const fresh = lastG !== g; lastG = g; if (fresh) areaWas = ''; setZones(g); fromRun(g);
+      if (!g || !g.field) return; const fresh = lastG !== g; lastG = g; if (fresh) { areaWas = ''; wakeLp = wakeFx = null; } setZones(g); fromRun(g);
       const h = hudState(g); if (fresh || ui.cur !== 'hud') { prevHand = h.hand; prevSpells = h.spells; lastHand = h.hk; lastSpells = h.sk; }
       Object.assign(S, values(g), { act: 0 }); S.items = (S.items || []).slice(); if (fresh) S._fresh = true;
       setHud(true); if (ui.cur !== 'hud') ui.show('hud', { instant: true, push: false }); else ui.stay();       /* a menu page still on its way in is dropped: the run has the HUD */
     },
     frame(g) {
       if (!hudOn || ui.cur !== 'hud' || !g.field) return;
-      const v = values(g); ui.set(v); if (!!v.bossOn !== bossUp) { bossUp = !!v.bossOn; ui.el.classList.toggle('boss-up', bossUp); }       /* the boss's plate under the clock: the game's banners drop below it */
+      const v = values(g); ui.set(v); if (DSUI.hudWake) { if (wakeLp != null && v.lp < wakeLp) DSUI.hudWake(ui, '.hlife'); if (wakeFx != null && v.flowX !== wakeFx) DSUI.hudWake(ui, '.hflow'); } wakeLp = v.lp; wakeFx = v.flowX;       /* the see-through HUD: a hit wakes the life plate, a Flow change the Flow plate */
+      if (!!v.bossOn !== bossUp) { bossUp = !!v.bossOn; ui.el.classList.toggle('boss-up', bossUp); }       /* the boss's plate under the clock: the game's banners drop below it */
       const h = hudState(g);
       if (h.hk !== lastHand) {
         const ops = handOps(prevHand, h.hand); S.hand = prevHand.map(m => (m ? Object.assign({}, m) : null)); let anim = false;
