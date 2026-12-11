@@ -208,8 +208,10 @@ function mount(el, opts) {
     if (slot) slot.classList.toggle('lock', !!(spec && spec.lock));
     if (opts.hero) opts.hero(slot && spec ? slot : null, spec, ui);
     else if (slot) slot.innerHTML = spec ? ui.img(spec.board ? 'board:' + spec.board : spec.model, 'position:absolute;inset:0;width:100%;height:100%;object-fit:contain') : ''; }
-  function comp() { const def = SCREENS[ui.cur]; const html = def && def.comp ? Q(def.comp(ui.state, ui)) : '';
-    D.cols.innerHTML = html; el.classList.toggle('no-comp', !html); if (!ui.companions.length) return;
+  /* a screen in the block-cut look says everything on its stage: its old-look panel is not drawn under it (an open Fold's stacked panel, the drawer). The Thor's lower screen still takes it */
+  function comp() { const def = SCREENS[ui.cur], lb = !!def && def.look === 'b'; if (lb && !ui.companions.length) { D.cols.innerHTML = ''; el.classList.add('no-comp'); return; }
+    const html = def && def.comp ? Q(def.comp(ui.state, ui)) : '';
+    D.cols.innerHTML = lb ? '' : html; el.classList.toggle('no-comp', lb || !html); if (!ui.companions.length) return;
     /* the Thor's lower screen also names the screen and carries its prompts, and they can be tapped there */
     const pr = [...el.querySelectorAll('.stage .prompts')].filter(p => getComputedStyle(p).display !== 'none').map(p => p.innerHTML).join('');
     ui.companions.forEach(c => { c.dom.cols.innerHTML = html; c.dom.chead.innerHTML = def ? `<span class="cap">${esc(def.group || '')}</span><span class="disp">${esc(def.name || '')}</span>` : ''; c.dom.cfoot.innerHTML = pr; c.collect(); }); }

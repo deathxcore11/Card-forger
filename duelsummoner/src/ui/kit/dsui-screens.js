@@ -523,6 +523,7 @@ DSUI.css += UQ(`
 .dsui .gx-o .ov{min-width:34u;text-align:center}
 .dsui .gx-o.sel{border-color:var(--lbG);box-shadow:0 0 0 max(1px,2u) var(--lbG);z-index:2}
 `) + QS(`
+.dsui.no-comp .vw{display:none}
 .dsui.look-b .grow{position:relative;isolation:isolate;background:#000;clip-path:var(--hstp);box-shadow:none!important;padding:1.6q 3.4q 2.2q 2.4q}
 .dsui.look-b .grow::before{content:"";position:absolute;left:2px;top:2px;right:2px;bottom:2px;z-index:-1;clip-path:var(--hstp);background:linear-gradient(90deg,var(--lbG) 0 .9q,transparent 0),linear-gradient(#211a3a 0 calc(100% - 1q),#0d0a1c 0)}
 .dsui.look-b .grow .chroma{color:var(--lbB);text-shadow:-.3q .35q 0 rgba(8,5,20,.7)}
@@ -1598,8 +1599,8 @@ DSUI.define('results', { name: 'Run results', group: 'After', kind: 'pause', loo
       <div class="rs-gold" data-tally><span>Gold banked</span><b class="rs-st" data-count="${kept}" data-pre="+">0</b></div></div></div>
      ${NR.length ? `<div class="rs-n" data-in><div class="rs-k">Nearly there</div>${NR.map(([a, b, v]) => `<div class="rs-t"><div class="rs-th"><span>${esc(a)}</span><b>${Math.round(v * 100)}%</b></div><div class="rs-tx">${esc(b)}</div><div class="rs-sg">${Array.from({ length: 10 }, (_, k) => `<i${k < Math.floor(v * 10 + 1e-6) ? ' class="on"' : ''}></i>`).join('')}</div></div>`).join('')}</div>` : ''}</div>
     <div class="prompts rs-pr">${ui.P('A', 'Choose', '')}${S.tally ? '' : ui.P('X', 'Win or fall', 'Win or fall')}<span class="vw">${ui.P('VIEW', 'Details')}</span></div>`; },
-  comp(S, ui) { const f = D().foes[0]; return (S.won ? cb('You won', `<p class="f2" style="font-size:2.3q;margin:0">The last Mouth closes behind you. On Hard the gate in the sky arena stays open for the Last Hand.</p>`) : cb('What ended it', `<div style="display:flex;gap:2q;align-items:center">${ui.img(f.id, 'width:16q;height:16q')}<div><div class="disp" style="font-size:3.6q">${esc(f.n)} swarm</div><div class="mut" style="font-size:2.1q">Around ${esc(S.area)}.</div></div></div>`)) +
-      cb('New in the Bestiary', `<div style="display:flex;gap:1.2q">${D().foes.slice(1, 4).map(x => ui.img(x.id, 'width:12q;height:12q;background:#140d20')).join('')}</div>`) + cb('Gold', tl('Picked up this run', '+ ' + (S._bank || 0)) + tl('Lost by falling', 'nothing') + tl('In the Deck Box now', GOLD + ' ' + S.gold)); },
+  /* (the game keeps no record of what ended a run or what it met first, so the panel says only what it knows: the old "What ended it" and "New in the Bestiary" were the kit's stand-ins) */
+  comp(S) { return (S.won ? cb('You won', `<p class="f2" style="font-size:2.3q;margin:0">The last Mouth closes behind you. On Hard the gate in the sky arena stays open for the Last Hand.</p>`) : '') + cb('Gold', tl('Picked up this run', '+ ' + (S._bank || 0)) + tl('Lost by falling', 'nothing') + tl('In the Deck Box now', GOLD + ' ' + S.gold)); },
   /* the tally banks everything the run picked up, won or lost (ECON-02) */
   enter(ui) { const S = ui.state; if (S.runGold > 0) { S._bank = S.runGold; S.gold = (S.gold || 0) + S.runGold; S.runGold = 0; ui.emit('act', { screen: 'results', name: 'banked', arg: S._bank }); ui.refresh(); } },
   acts: { go(ui, a) { if (a === 'again') DSUI.startRun(ui); else ui.show(a, { push: false }); } }, keys: { X(ui) { if (ui.state.tally) return; ui.state.won = !ui.state.won; ui.show('results', { instant: true, push: false }); } }, back: 'title' });       // (X flips won and fell in the gallery only: a real run's results say what happened)
