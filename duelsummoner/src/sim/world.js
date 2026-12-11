@@ -11,7 +11,7 @@ import { ITEMS, BLESSINGS } from '../data/items.js';
 import { rollTier as rarityTier, rarityCtx, RARITY } from '../data/rarity.js';       // every rarity roll's odds, clock and luck
 import { heightAt } from './terrain.js';
 import { dropPickup, addFx, killEnemy, PICK_COIN, PICK_XP, PICK_HEART } from './combat.js';
-import { buildOffer, candidates, itemChestOffer, artOk, lineHeld } from './field.js';
+import { buildOffer, dealOrder, candidates, itemChestOffer, artOk, lineHeld } from './field.js';
 import { nextRank, rankLabel, lineSays } from '../data/boonlines.js';
 import { payGold } from './econ.js';
 import { powerTick, rollPickup } from './powerups.js';
@@ -251,7 +251,7 @@ export function openCardChest(g, c) {
   while (!cards.length && ti > 0) { ti--; cards = buildOffer(g, TIERS[ti]); }                 // a legendary roll with nothing legendary left to give steps down to what the chest can really hold
   c.rarity = c.rolled = TIERS[ti];
   if (!cards.length) { g.event('banner', 'Nothing in this chest you could use.'); return; }
-  g.chestsOpenedTotal++;
+  g.chestsOpenedTotal++; dealOrder(g, cards);
   g.offer = { type: 'chest', cards, leave: false, chest: c, floor: c.rarity, reveal: c.rarity, freeRedraws: g.metaMods.chestRedraws || 0 }; g.event('offer', null);
 }
 

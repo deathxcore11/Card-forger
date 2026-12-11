@@ -296,8 +296,18 @@ function withFusion(g, cards) {
   const fc = { id: ready[0], kind: 'fusion', isNew: true, to: 1, rarity: 'epic' };
   return [fc].concat(cards.slice(0, Math.max(0, nOffer(g) - 1)));
 }
+// the order a hand is dealt in (owner, 10 Dec: "summons always first"): buildOffer takes the forced and guaranteed cards first, so a summon's level sat in
+// the first spot of nearly every hand. The real cards are laid out in a shuffled order; a ready Fusion stays first (28 Nov) and Coin Purses stay last.
+// The order comes from a hash of the run's seed and the moment, never from a random stream, so what is dealt and every stream stay as they were.
+export function dealOrder(g, cards) {
+  const f = g.field || {}, head = cards.length && cards[0].kind === 'fusion' ? 1 : 0; let end = cards.length; while (end > head && cards[end - 1].kind === 'coins') end--;
+  let h = ((g.seed | 0) ^ Math.imul((g.offerN | 0) + 1, 0x9E3779B1) ^ Math.imul((g.level | 0) + 7, 0x85EBCA6B) ^ Math.imul(((f.redraws | 0) << 4) + (f.banishes | 0) + 1, 0xC2B2AE35)) >>> 0;
+  const next = () => { h ^= h << 13; h >>>= 0; h ^= h >>> 17; h ^= h << 5; h >>>= 0; return h / 4294967296; };
+  for (let i = end - 1; i > head; i--) { const j = head + Math.floor(next() * (i - head + 1)), t = cards[i]; cards[i] = cards[j]; cards[j] = t; }
+  return cards;
+}
 export function openLevelOffer(g) {
-  const cards = withFusion(g, buildOffer(g)); if (g.v2) v2Sleeve(g, cards);
+  const cards = dealOrder(g, withFusion(g, buildOffer(g))); if (g.v2) v2Sleeve(g, cards);
   if (!cards.length) { passGold(g, OFFER.passCoins); g.pendingLevels--; g.event('banner', 'Nothing to offer. +' + OFFER.passCoins + ' coins.'); return; }
   g.offer = { type: 'level', cards, leave: false };
   g.event('offer', null);
@@ -328,7 +338,7 @@ export function openChest(g, chest) {
   const ready = fusionsReady(g);
   if (ready.length) { g.offer = { type: 'fusion', cards: ready.map(id => ({ id, kind: 'fusion', isNew: true, to: 1, rarity: 'epic' })), leave: true, chest }; }
   else if (g.big) { const o = itemChestOffer(g, chest); if (!o) { g.event('banner', 'The chest holds nothing you could use.'); return; } g.offer = o; }
-  else { const cards = buildOffer(g, OFFER.chestRarityFloor); if (!cards.length) { g.event('banner', 'The chest is empty of anything you can use.'); return; } g.offer = { type: 'chest', cards, leave: true, chest }; }
+  else { const cards = dealOrder(g, buildOffer(g, OFFER.chestRarityFloor)); if (!cards.length) { g.event('banner', 'The chest is empty of anything you can use.'); return; } g.offer = { type: 'chest', cards, leave: true, chest }; }
   g.event('offer', null);
 }
 
@@ -422,7 +432,7 @@ export function redraw(g) {
 function reoffer(g, o) {
   const floor = o.floor || (o.type === 'chest' ? OFFER.chestRarityFloor : undefined);
   let cards = buildOffer(g, floor, true); if (!cards.length && floor) cards = buildOffer(g, undefined, true); if (o.type === 'level') cards = withFusion(g, cards);
-  if (cards.length) { o.cards = cards; return true; }
+  if (cards.length) { o.cards = dealOrder(g, cards); return true; }
   if (o.type === 'level') { passGold(g, OFFER.passCoins); g.pendingLevels--; g.event('banner', 'Nothing left to offer. +' + OFFER.passCoins + ' coins.'); } else g.event('banner', 'Nothing left in the chest you can use.');
   g.offer = null; g.event('offer-closed', null); return true;
 }
