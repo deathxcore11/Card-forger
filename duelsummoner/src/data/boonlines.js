@@ -5,6 +5,8 @@
 const r1 = n => Math.round(n * 10) / 10;
 const AFF = { fire: 0, lightning: 1, ice: 2, poison: 3, wind: 4, earth: 5, light: 6, dark: 7 };
 export const LINE_RANKS = 3;                  // ranks 1 to 3, then the capstone as the fourth take
+// HELD (11 Dec 12:49 PM ET, from the Bible thread): the element lines' status steps (LEDGER-12 b) wait for the drafts thread's version and Randall's yes. The sim reads the step mods
+// (durIce ... curseJump, src/sim/fusion.js durOf and the capstone hooks) and they stay 0 until a line sets them; Fire keeps its own steps.
 const el = (id, name, extra, capExtra) => ({ name, el: id, aff: AFF[id], rank: { aff: 0.10, mods: extra ? extra.mods : {} }, cap: { aff: 0.20, mods: capExtra ? capExtra.mods : {} },
   says: (m, cap) => '+' + r1((cap ? 20 : 10) * m) + '% ' + name + ' damage' + ((cap ? capExtra : extra) ? ', ' + (cap ? capExtra : extra).say(m) : '') + '.' });
 export const BOON_LINES = {
@@ -18,7 +20,7 @@ export const BOON_LINES = {
   dark:        el('dark', 'Dark'),
   pack:        { name: 'Pack', rank: { mods: { monsterRate: 0.06 } }, cap: { mods: { drillMon: 0.15 } }, says: (m, cap) => cap ? 'Summons deal ' + r1(15 * m) + '% more damage.' : 'Summons attack ' + r1(6 * m) + '% faster.' },
   'card-storm':{ name: 'Card Storm', rank: { mods: { sleeveLuck: 0.08 } }, cap: { mods: { sleeveBoost: 0.10 } }, says: (m, cap) => cap ? 'Every Sleeve\'s stat +' + r1(10 * m) + '%.' : 'Sleeve level-ups roll ' + r1(8 * m) + '% luckier.' },       /* feeds Sleeves (Randall's yes, 5 Dec 5:59 PM ET) */
-  reaction:    { name: 'Reaction', aff: 'all', rank: { aff: 0.04, mods: {} }, cap: { aff: 0.10, mods: {} }, says: (m, cap) => '+' + r1((cap ? 10 : 4) * m) + '% damage in every element.' },
+  reaction:    { name: 'Reaction', rank: { mods: { reactDmg: 0.08 } }, cap: { mods: { reactTwice: 1 } }, says: (m, cap) => cap ? 'Every 5th reaction goes off twice.' : 'Reactions deal ' + r1(8 * m) + '% more damage.' },
   pain:        { name: 'Pain', rank: { mods: { thorns: 8 } }, cap: { mods: { killHeal: 2 } }, says: (m, cap) => cap ? 'Every 20th kill heals ' + Math.round(2 * m) + ' LP.' : 'Being hurt bursts ' + Math.round(8 * m) + ' damage back.' },
   greed:       { name: 'Greed', rank: { mods: { coinMult: 0.05 } }, cap: { mods: { luck: 0.05 } }, says: (m, cap) => cap ? '+' + r1(5 * m) + '% luck.' : '+' + r1(5 * m) + '% gold picked up.' },
   mark:        { name: 'Mark', rank: { mods: { markBonus: 0.08, markDur: 0.5 } }, cap: { mods: { markBonus: 0.20 } }, says: (m, cap) => cap ? 'Marked enemies take ' + r1(20 * m) + '% more.' : 'Marked enemies take ' + r1(8 * m) + '% more; marks last ' + r1(0.5 * m) + ' s longer.' }

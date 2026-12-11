@@ -63,7 +63,7 @@ Object.assign(BLESSINGS, {
   precision:  { big: true, name: 'Boon of Precision', text: '+4% crit chance.', fmt: m => '+' + r1(4 * m) + '% crit chance.', mods: { crit: 0.04 } },
   ferocity:   { big: true, name: 'Boon of Ferocity', text: 'Crits hit 20% harder.', fmt: m => 'Crits hit ' + r1(20 * m) + '% harder.', mods: { critDmg: 0.20 } },
   agility:    { big: true, name: 'Boon of Agility', text: 'Dash cooldown 8% shorter.', fmt: m => 'Dash cooldown ' + r1(8 * m) + '% shorter.', mods: { dashCd: 0.08 } },
-  reaching:   { big: true, name: 'Boon of Reach', text: 'Area attacks cover 8% more ground.', fmt: m => 'Area attacks cover ' + r1(8 * m) + '% more ground.', mods: { reach: 0.08 } },
+  reaching:   { big: true, name: 'Boon of Breadth', text: 'Area attacks cover 8% more ground.', fmt: m => 'Area attacks cover ' + r1(8 * m) + '% more ground.', mods: { reach: 0.08 } },
   plunder:    { big: true, name: 'Boon of Plunder', text: '+10% coins.', fmt: m => '+' + r1(10 * m) + '% coins.', mods: { coinMult: 0.10 } },
   keensight:  { big: true, name: 'Boon of Keen Sight', text: 'See 12% further across the fog.', fmt: m => 'See ' + r1(12 * m) + '% further across the fog.', mods: { sight: 0.12 } },
   magnetism:  { big: true, name: 'Boon of Magnetism', text: '+15% pickup range.', fmt: m => '+' + r1(15 * m) + '% pickup range.', mods: { pickup: 0.15 } },

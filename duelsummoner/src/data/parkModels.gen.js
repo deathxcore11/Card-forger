@@ -31,7 +31,7 @@ export const PARK_MODELS = {
   "bl-precision": {"id":"bl-precision","name":"Boon of Precision","cat":"items","w":0.9,"d":0.18,"h":1.26,"ride":null,"kinds":[],"art":true,"shape":false},
   "bl-quake": {"id":"bl-quake","name":"Boon of the Quake","cat":"items","w":0.78,"d":0.66,"h":0.72,"ride":null,"kinds":[],"art":true,"shape":false},
   "bl-rails": {"id":"bl-rails","name":"Boon of Rails","cat":"items","w":1.2,"d":0.42,"h":0.9,"ride":null,"kinds":[],"art":true,"shape":false},
-  "bl-reaching": {"id":"bl-reaching","name":"Boon of Reach","cat":"items","w":0.54,"d":0.42,"h":1.38,"ride":null,"kinds":[],"art":true,"shape":false},
+  "bl-reaching": {"id":"bl-reaching","name":"Boon of Breadth","cat":"items","w":0.54,"d":0.42,"h":1.38,"ride":null,"kinds":[],"art":true,"shape":false},
   "bl-reaction": {"id":"bl-reaction","name":"Reaction line","cat":"items","w":0.9,"d":0.24,"h":1.26,"ride":null,"kinds":[],"art":true,"shape":false},
   "bl-renewal": {"id":"bl-renewal","name":"Blessing of Renewal","cat":"items","w":0.78,"d":0.66,"h":1.26,"ride":null,"kinds":[],"art":true,"shape":false},
   "bl-swiftness": {"id":"bl-swiftness","name":"Blessing of Swiftness","cat":"items","w":1.2,"d":0.06,"h":1.14,"ride":null,"kinds":[],"art":true,"shape":false},
