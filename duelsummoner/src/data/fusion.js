@@ -95,7 +95,16 @@ export const RX12 = {
   'Black Arc': { hops: 6, r: 6, dmg: 1 },                             // a chain that jumps only to Cursed enemies within 6 m, up to 6 times, at full damage every jump
   Blight: { mul: 2 },                                                 // the Venom doubles now and may stack to twice the cap; while Cursed it does not run out
   Shroud: { r: 3.5, t: 4, wander: 0.6 },                              // a dark cloud: what stands in it is Cursed and wanders
-  Sinkhole: { r: 2.5, t: 3, hold: 1.5, pull: 5.5, speed: 6, dmg: 0.6 } };       // a pit: each enemy that falls in is held, hit once and Cursed; those within 5.5 m are dragged toward it
+  Sinkhole: { r: 2.5, t: 3, hold: 1.5, pull: 5.5, speed: 6, dmg: 0.6, crush: 0.03, crushMost: 0.15 } };       // a pit: each enemy that falls in is held, hit once and Cursed; those within 5.5 m are dragged toward it; what is in it stays Cursed, and when it closes it crushes them for 3% of their max health for each enemy in it (15% at most)
+// D2 (ledger fixes, Randall's yes 11 Dec): a second beat for eight reactions, tied to their own two statuses, so no two pairs end the same way (numbers are starting values)
+export const RX_BEAT2 = {
+  Permafrost: { r: 3, t: 3 },              // the ground stays icy 3 s and Chills each enemy that crosses it, once
+  Overgrowth: { venom: 2 },                // while held by its roots, an enemy's Venom ticks twice as fast
+  Sandstorm: { r: 3 },                     // the sand scours: those it pins are Shredded (the shred twist: 4 s, 25% more from every hit)
+  Magnetise: { after: 0.6, r: 3.5, dmg: 0.5 },       // when the pull ends, one arc runs through the clump: every enemy in it once at 50% of a burst
+  Steam: { perChill: 1 },                  // each Chill on an enemy in the steam is spent, and its Burn lasts 1 s longer for each
+  Overload: { stagger: 1 },                // a power cut: those caught are Staggered 1 s and left Burning
+  Thunderhead: { r: 4, t: 3, every: 1, dmg: 0.5 } };       // the cloud stays 3 s and strikes one Charged or lifted enemy under it a second, at 50% of a burst
 export function reactionOf(a, b) { if (a === b) return null; const k = [a, b].sort().join('+'); return REACTIONS[k] || (RX_NEW[k] && SIG_ON.has(a) && SIG_ON.has(b) ? RX_NEW[k] : a === 'light' || b === 'light' ? 'Prism' : a === 'dark' || b === 'dark' ? 'Hex' : null); }
 
 // Show-stoppers: the move of each element. A Fusion fires one show-stopper, made of the moves of all the elements it carries at once (FUS-15).

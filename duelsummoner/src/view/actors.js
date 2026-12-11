@@ -39,6 +39,7 @@ import { boardSpec, makeBoard } from './boards.js';
 import { SleeveView } from './sleeves.js';
 import { drawWires } from './wires.js';
 import { makeRiderRig, poseRider, riderShot, restParts } from './motion.js';
+import { rigSummon, summonAttack, poseSummon } from './summonmotion.js';       // a summon's body acts out its own move when it attacks (ATK-23 rule 4)
 import { RIDE } from '../sim/ride.js';
 import { rideCtx } from './ridectx.js';
 // the block look (?blocks=1): which block model draws which game actor (index.json ids). An actor with no entry, or whose file is missing, keeps its current look.
@@ -336,7 +337,23 @@ export class Actors {
   throwEnemy(x, z, heading) { const L = this._thrown || (this._thrown = []); let o = L.find(q => !q.on); if (!o) { if (L.length >= 12) return; const m = BLOCKS.husk ? this._blk('husk', 1.25 * FOE_K, 'y', true) : new T.Mesh(new T.BoxGeometry(0.8, 1.2, 0.6), lambert(0x6a5a48)); this.scene.add(m); o = { m }; L.push(o); }
     const s = 14, side = (Math.random() - 0.5) * 6; o.on = true; o.x = x; o.z = z; o.y = heightGround(x, z) + 0.3; o.vx = Math.sin(heading) * s + Math.cos(heading) * side; o.vz = Math.cos(heading) * s - Math.sin(heading) * side; o.vy = 7 + Math.random() * 3; o.rx = (Math.random() - 0.5) * 18; o.rz = (Math.random() - 0.5) * 18; o.ax = 0; o.az = 0; o.m.visible = true; }
   _thrownTick(dt) { for (const o of this._thrown || []) { if (!o.on) continue; o.vy -= 26 * dt; o.x += o.vx * dt; o.y += o.vy * dt; o.z += o.vz * dt; o.ax += o.rx * dt; o.az += o.rz * dt; const gy = heightGround(o.x, o.z); if (o.y <= gy && o.vy < 0) { o.on = false; o.m.visible = false; this.fx.burst(o.x, gy + 0.3, o.z, 14, 0xd9b872, 3, 3, 0.3, 0.5, 8); continue; } o.m.position.set(o.x, o.y, o.z); o.m.rotation.set(o.ax, Math.atan2(o.vx, o.vz), o.az); } }
-  _blkAnimate(t) { if (!this._blks) return; for (const b of this._blks) { if (!b.g.parent) { this._blks.delete(b); continue; } if (b.g.visible && b.g.parent.visible !== false) animateBlocks(b.id, b.bg, t + b.ph); } }       // every block actor in the scene, from its baked hints
+  _blkAnimate(t) { if (!this._blks) return; for (const b of this._blks) { if (!b.g.parent) { this._blks.delete(b); continue; } if (b.mot) continue; if (b.g.visible && b.g.parent.visible !== false) animateBlocks(b.id, b.bg, t + b.ph); } }       // every block actor in the scene, from its baked hints
+  // a Pounce or a Dive (the sim sets m.leapX, m.leapZ, m.leapT when it casts one, src/sim/fusion.js): the body goes to the spot and comes back.
+  // Pounce: a low leap that lands as the hit lands (leapT s). Dive: it climbs first, then plunges onto the group. After the hit it holds a moment, then springs home.
+  // Returns where to draw it this frame, or null when it is not leaping. The sim's own place for it (beside the rider) is never changed.
+  _leap(m, ud, x, z, y, g) {
+    const key = m.leapT > 0 ? m.leapX + ',' + m.leapZ + ',' + m.leapT : null, now = this.vt;
+    if (key && key !== ud.lpKey && m.cd > 0) { ud.lpKey = key; ud.lp = { t0: now, dl: Math.max(0.15, m.leapT), tx: m.leapX, tz: m.leapZ, dive: m.leapT > 0.35, landed: false }; }
+    const L = ud.lp; if (!L) return null; const HOLD = 0.14, BACK = 0.32, s = now - L.t0, gyT = heightGround(L.tx, L.tz) + 0.15;
+    if (s > L.dl + HOLD + BACK || this.fx.rm_ && s > L.dl) { ud.lp = null; return null; }
+    const ease = u => u * u * (3 - 2 * u); let w, lift;
+    if (s < L.dl) { const u = s / L.dl;
+      if (L.dive) { w = u < 0.55 ? 0.2 * ease(u / 0.55) : 0.2 + 0.8 * ease((u - 0.55) / 0.45); lift = u < 0.55 ? 5.5 * Math.sin(u / 0.55 * Math.PI / 2) : 5.5 * (1 - (u - 0.55) / 0.45) * (1 - (u - 0.55) / 0.45); }       // up first, then the plunge
+      else { w = ease(u); lift = Math.sin(Math.PI * u) * 1.5; } }       // a low arc
+    else if (s < L.dl + HOLD) { w = 1; lift = 0; if (!L.landed) { L.landed = true; this.fx.burst(L.tx, gyT, L.tz, 8, 0xd8c08a, 2.6, 1.4, 0.22, 0.45, 8); if (L.dive) this.fx.shake(0.06); } }       // it lands: a puff of dust (the hit's own ring and look are the attack's)
+    else { const u = (s - L.dl - HOLD) / BACK; w = 1 - ease(u); lift = Math.sin(Math.PI * u) * 1.1; }       // springs home
+    return { x: x + (L.tx - x) * w, z: z + (L.tz - z) * w, y: y + (gyT - y) * w + lift };
+  }
   _monsterMesh(id, form) {
     let g;
     const size = summonSize(!!FUSIONS[id], form);                      // metres: form 1 / 2 / 3 = 0.5x / 1x / 2x the duelist, Fusions 2x to 3x
@@ -579,10 +596,11 @@ export class Actors {
       let formSwap = false;
       if (mesh && mesh.userData.pending && summonReady(m.id)) { this.scene.remove(mesh); mesh = null; }       // its body has arrived
       if (mesh && mesh.userData.formIdx !== form) { this.scene.remove(mesh); mesh = null; formSwap = true; }          // crossing level 5 or 10 swaps the model
-      const lg = m.lunge > 0 ? Math.sin(Math.PI * (1 - m.lunge / 0.22)) * 1.6 * (m.lungeK || 1) : 0, x = pl(m.px, m.x, a) + (m.lungeX || 0) * lg, z = pl(m.pz, m.z, a) + (m.lungeZ || 0) * lg;       // a Fusion's claws: the summon lunges 1.6 m at what it swipes, then springs back
+      const lg = m.lunge > 0 ? Math.sin(Math.PI * (1 - m.lunge / 0.22)) * 1.6 * (m.lungeK || 1) : 0; let x = pl(m.px, m.x, a) + (m.lungeX || 0) * lg, z = pl(m.pz, m.z, a) + (m.lungeZ || 0) * lg;       // a Fusion's claws: the summon lunges 1.6 m at what it swipes, then springs back
       if (!mesh) { mesh = this._monsterMesh(m.id, form); this.monsters.set(m, mesh); mesh.position.set(x, heightGround(x, z), z); this._enter(mesh, m, formSwap, g, x, z); }
       let y = pl(m.py, m.y, a);
       const ud = mesh.userData;
+      { const L = this._leap(m, ud, pl(m.px, m.x, a), pl(m.pz, m.z, a), y, g); if (L) { x = L.x; z = L.z; y = L.y; } }       // a Pounce or a Dive: the body goes to the spot and back
       if (ud.walk) y = heightGround(x, z) + Math.abs(Math.sin(t * 7 + k)) * 0.08;      // the Hatchling walks beside you
       else y += 0;
       mesh.position.set(x, y, z);
@@ -613,7 +631,10 @@ export class Actors {
         mesh.position.y += (Math.sin(t * 1.7 + k * 2.1) * 0.05 + sh * 0.06) * sz * calm; ud.breathe = 1 + Math.sin(t * 2.3 + k * 1.3) * 0.018 * calm;
       }
       if (tuneHit) { const D = MONSTERS[m.id] || FUSIONS[m.id], el = D && D.elements && D.elements[0], hx = el && RAMP[el] ? ownColour(el) : 0xf3e3c2, sz = (mesh.userData.size || 1.4); for (let q = 0; q < 4; q++) { const an = q * 1.5708 + t; fx.spark(x + Math.cos(an) * sz * 0.5, y + sz * (0.4 + 0.2 * q), z + Math.sin(an) * sz * 0.5, Math.cos(an) * 0.8, 1.2, Math.sin(an) * 0.8, hx, 0.22, 0.45); } }
-      if (m.cd > (m._lastCdV || 0) + 0.2) { m._atkAt = t; if (ud.breath) this._breath(mesh, m, g); }
+      if (ud.blk && ud.mot === undefined) ud.mot = rigSummon(mesh, m.id);       // (once: null when the body has no parts or the runtime is off)
+      const beatNow = window.__dsBeat === undefined ? this.vt * 1.4 : window.__dsBeat;
+      if (m.cd > (m._lastCdV || 0) + 0.2) { m._atkAt = t; if (ud.breath) this._breath(mesh, m, g); if (ud.mot) summonAttack(ud.mot, beatNow); }
+      if (ud.mot) poseSummon(ud.mot, t, dt, beatNow, window.__dsBpm || 84, !!window.__dsCalm);
       m._lastCdV = m.cd;
       if (ud.glow) { const per = ud.glowPeriod || 1.6, lo = ud.glowPeriod ? 0.6 : 0.7, atk = t - (m._atkAt || -9) < 0.3 ? 0.5 : 0; ud.glow.material.color.setRGB(1, 0.45, 0.1).multiplyScalar(Math.min(1.5, lo + (1 - lo) * (0.5 + 0.5 * Math.sin(t * Math.PI * 2 / per)) + atk)); }
       if (ud.staff) {                                                   // idle bob, robe sway, staff raises on cast
