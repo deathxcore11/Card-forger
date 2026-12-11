@@ -682,17 +682,20 @@ body.rm :is(#startScreen, #menuScreen, #offerScreen, #pauseScreen, #deadScreen),
   var target = 0, shown = 0, t0 = performance.now(), finishing = false, gone = false, ready = false, opening = false, openT = 0, settleT = 0;
   addEventListener('resize', layout); layout();
   function kMax() { var cx = wx + ww / 2, cy = wy + wh / 2; return 1.15 * Math.max(W / (.4 * ww) * 1.0, cy / (cy - wy), (H - cy) / (wy + wh - cy) * 1.0, W / ww * 1.2); }
-  var KM = 0, REDUCE = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  var stageN = -1, rise = .6, posted = false, KM = 0, REDUCE = matchMedia('(prefers-reduced-motion:reduce)').matches;
   function ease(t) { return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
   function tick(now) { if (gone) return;
     shown += (target - shown) * 0.14; if (Math.abs(target - shown) < 0.002) shown = target;
-    sun.style.transform = 'translateY(' + ((1 - shown) * 0.6 * wh).toFixed(1) + 'px)';
-    if (!opening && ready && shown >= 1) { if (!settleT) settleT = now; if (now - settleT > 300 && now - t0 >= 1000) { opening = true; openT = now; KM = kMax(); el.classList.add('open'); } }
+    var goal = stageN >= 0 ? [.6, .46, .29, .13, 0][stageN] : (1 - shown) * .6; rise += (goal - rise) * .14; if (Math.abs(goal - rise) < .002) rise = goal;
+    sun.style.transform = 'translateY(' + (rise * wh).toFixed(1) + 'px)';
+    if (!posted && window.DSHost && DSHost.post) { posted = true; try { DSHost.post(JSON.stringify({ k: 'bootup' })); } catch (e) {} }
+    if (!opening && ready && shown >= 1 && (stageN < 0 || stageN >= 4)) { if (!settleT) settleT = now; if (now - settleT > 300 && now - t0 >= 1000) { opening = true; openT = now; KM = kMax(); el.classList.add('open'); } }
     if (opening) { var u = REDUCE ? 1 : Math.min(1, (now - openT) / 900); hole(1 + (KM - 1) * ease(u)); if (u >= 1) { gone = true; el.classList.add('out'); el.style.display = 'none'; return; } }
     requestAnimationFrame(tick); }
   requestAnimationFrame(tick);
   window.DSBoot = { step: function (label, p) { if (gone) return; if (label) stepEl.textContent = label; if (p !== undefined) target = Math.max(target, Math.min(1, p)); },
     done: function () { if (finishing) return; finishing = true; target = 1; ready = true; setTimeout(function () { shown = 1; }, 2500); },
+    stage: function (n) { n = Math.max(0, Math.min(4, n | 0)); if (n > stageN) stageN = n; },   /* the app's native layer reports 0..4; the sun then stands at 120/92/58/26/0 px of a 200 px window */
     progress: function () { return shown; } };
 })();
 </script></div>
