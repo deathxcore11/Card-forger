@@ -51,7 +51,7 @@ export const MV = {
 // the twists' numbers (t: seconds, share: a part of the attack's own hit, r: metres)
 export const TW = {
   pierce: { n: 9, behind: 6, share: 0.6 }, return: { delay: 0.35, share: 0.7 }, bounce: { n: 3, r: 6, falloff: 0.7 }, volley: { spread: 0.35, side: 4, share: 0.45 },
-  crowd: { rad: 2.5 }, orbit: { n: 2, r: 3.5, life: 3, speed: 2.4, share: 0.25, every: 0.5 }, trail: { every: 2, len: 10, r: 1.2, t: 2, share: 0.3 }, grow: { k: 0.6, at: 12 },
+  crowd: { rad: 2.5, per: 0.08, cap: 0.8, stag: 0.1, stagCap: 1 }, orbit: { n: 2, r: 3.5, life: 3, speed: 2.4, share: 0.25, every: 0.5 }, trail: { every: 2, len: 10, r: 1.2, t: 2, share: 0.3 }, grow: { k: 0.6, at: 12 },
   echo: { delay: 0.25, r: 2, share: 0.5 }, fuse: { delay: 1, r: 2.5, now: 0.5, burst: 1 }, store: { cap: 5, idle: 1, hurt: 2, per: 0.3 }, count: { n: 4, mul: 2.5 },
   build: { per: 0.12, cap: 5, gap: 2 }, beat: { mul: 2, win: 0.25 }, combo: { cut: 0.25 }, time: { r: 4, slow: 1.5, stop: 0.6 },
   linger: { r: 3, t: 4, share: 0.3 }, trap: { life: 6, r: 2.5, near: 1.5, share: 1, cap: 3, ahead: 4 }, wall: { len: 6, t: 4, push: 6, w: 0.9 },

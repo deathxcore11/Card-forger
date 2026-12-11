@@ -48,7 +48,7 @@ export const FUSION = {
 };
 
 // What each move is called in an attack's name (src/data/moves.js; a layer carries its own word as nm, since an old Seeker row still reads Swarm)
-import { MOVES } from './moves.js';
+import { MOVES, famOf } from './moves.js';
 export const LAYER_NAME = Object.assign(Object.fromEntries(Object.entries(MOVES).map(([k, v]) => [k, v[1]])), { mark: 'Brand' });
 
 // The kits: each creature's own attack as a layer. The four playable basics use the game's own numbers (src/data/cards.js); the rest are from the lab, for the roster, keyed by roster name.
@@ -95,6 +95,15 @@ export const LINK = { echo: { scale: 0.8, again: 0.5 }, kill: { scale: 1.6, dela
 export const FORMS = ['Volley', 'Mirror', 'Storm', 'Giant', 'Spiral', 'Orbit'];
 export const FORM = { Volley: { spread: 0.42, side: 4, scale: 0.6 }, Mirror: { dist: 17, scale: 0.7 }, Storm: { n: 3, scale: 0.55 }, Giant: { mult: 2.2, cd: 1.8, size: 1.5 }, Spiral: { mult: 0.5, cd: 0.45, turn: 2.6 }, Orbit: { n: 3, r: 5.5, scale: 0.8 } };
 export const hashKey = s => { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; };
+// THE JOINS (the remade attacks, the owner's yes 11 Dec): how a later layer fires from the layer before, by the two moves' families, Touch / Shot / Drop / Ground
+// (src/data/moves.js). They replace the hashed links once both layers are remade (sig); until then a layer keeps its hashed link. A third and fourth layer join the layer before them.
+// From a hit (fusion.js link): combo, imprint, snare (the hit spot), recoil (on through the far side), launch (thrown up, it comes down as the next), spearhead, branch (the first hit only).
+// From where the carrier ends or lands (cast carry): flare (a half beat later), seed (a beam: along its line), hatch, crater, shrapnel (a star), cluster (a ring of small ones).
+// From the middle of a Ground move (groundLink): turret (aimed at the nearest), beacon (on its edge), bloom (again in its middle, in waves).
+export const JOIN = { Touch: { Touch: 'combo', Shot: 'recoil', Drop: 'launch', Ground: 'imprint' }, Shot: { Touch: 'spearhead', Shot: 'branch', Drop: 'flare', Ground: 'seed' },
+  Drop: { Touch: 'hatch', Shot: 'shrapnel', Drop: 'cluster', Ground: 'crater' }, Ground: { Touch: 'snare', Shot: 'turret', Drop: 'beacon', Ground: 'bloom' } };
+export const JOINS = { launch: { delay: 0.45, lift: 0.45 }, branch: { spread: 0.6 }, flare: { delay: 0.36 }, seed: { n: 3 }, shrapnel: { dirs: 5 }, cluster: { n: 3, ring: 3, scale: 0.6 }, beacon: { n: 3 }, bloom: { n: 2, gap: 0.36 } };
+export const joinOf = (a, b) => (a.sig && b.sig ? JOIN[famOf(a.mv)][famOf(b.mv)] : null);
 export const pickLink = (carrier, key) => (MOVING.includes(carrier) ? ['hit', 'end', 'trail', 'kill'] : ['hit', 'nova', 'echo', 'kill'])[hashKey(key) % 4];
 // the lab's names for the playable Fusions, so a pair hashes to the same links here as in the lab
 export const LAB_KEY = { 'twinflare-tyrant': 'tyrant', 'astral-magus': 'strix' };

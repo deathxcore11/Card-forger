@@ -85,3 +85,26 @@ test('a Fall that aims far lands on the farthest enemy it can see, not the dense
   const L = makeBuild('reed-warbler', 0, null).chain[0]; assert.equal(L.mv + '|' + L.tw, 'bolt|pierce'); assert.equal(L.q.pierce, TW.pierce.n);
   assert.equal(makeBuild('ember-wyvern', 0, null).chain[0].q.pierce, 2, 'the Ember Wyvern keeps its card: a line of three');
 });
+
+test('crowd on a move that already aims at the densest group: the bigger the group it lands in, the harder (+8% an enemy, up to +80%); an Earth one Staggers longer', () => {
+  const g = game(), hurt = n => { reset(g); const x = g.p.x, z = g.p.z, list = crowd(g, n, x, z + 8), m = { id: 'pyroclast-condor', x, y: g.p.y + 2.2, z, level: 1, cd: 0 }; g.field.monsters[0] = m;
+    g.curSrc = g.srcIndex(m.id); fusionAttack(g, m); g.curSrc = 0; for (let k = 0; k < 60; k++) { g.step(DT, {}); pin(g); } g.field.monsters[0] = null; return (list.length * 1e5 - hpSum(g, list)) / n; };
+  assert.equal(sigOf('pyroclast-condor'), 'drop|crowd'); assert.equal(TW.crowd.per, 0.08); assert.equal(TW.crowd.cap, 0.8);
+  const one = hurt(1), ten = hurt(10); assert.ok(ten > one * 1.3, 'each one in a crowd of ten takes more: ' + one.toFixed(2) + ' vs ' + ten.toFixed(2));
+});
+
+test('the 16 joins: a Fusion of two remade summons joins by their move families, and the second layer goes off from where the join says', async () => {
+  const { JOIN } = await import('../src/data/fusion.js'), { famOf } = await import('../src/data/moves.js'), { cast } = await import('../src/sim/fusion.js');
+  const by = {}; for (const id of IDS) { const f = famOf(makeBuild(id, 0, null).chain[0].mv); (by[f] = by[f] || []).push(id); }
+  const g = game(), fired = [];
+  for (const A of Object.keys(JOIN)) for (const Bf of Object.keys(JOIN[A])) {
+    let ok = false, tried = [];
+    for (const a of by[A].slice(0, 6)) { for (const b of by[Bf].slice(3, 9)) { if (a === b) continue; const B = makeBuild('jt-' + a + '-' + b, 1, [makeBuild(a, 0, null), makeBuild(b, 0, null)]);
+      assert.equal(B.chain[1].link, JOIN[A][Bf], a + ' + ' + b);
+      reset(g); const x = g.p.x, z = g.p.z, list = crowd(g, 14, x, z + 6), m = { id: a, x, y: g.p.y + 2.2, z, level: 1, cd: 0 }; g.field.monsters[0] = m; let seen = false;
+      if (cast(g, B, 0, x, m.y - 0.6, z, -1, 1, m)) for (let n = 0; n < 150 && !seen; n++) { if (fusionState(g).q.some(v => v.kind === 'layer' && v.k === 1)) seen = true; g.step(DT, {}); pin(g); }
+      g.field.monsters[0] = null; tried.push(a + '+' + b); if (seen) { ok = true; break; } }
+      if (ok) break; }
+    assert.ok(ok, JOIN[A][Bf] + ': the second layer never went off (' + tried.slice(0, 4).join(', ') + ')'); fired.push(JOIN[A][Bf]); }
+  assert.equal(fired.length, 16);
+});

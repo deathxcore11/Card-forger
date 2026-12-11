@@ -5,7 +5,7 @@
 // Basic monsters keep their own attacks (src/sim/monsters.js); this file runs only for Fusions and only while g.fusionRule is 3.
 import { smashProps } from './smash.js';
 import { solidAt } from './colliders.js';
-import { FUSION as F, kitOf, REACT_KIND, STOPPERS, reactionOf, FORMS, FORM, LINK, DIRECTIONAL, hashKey, pickLink, LAB_KEY } from '../data/fusion.js';
+import { FUSION as F, kitOf, REACT_KIND, STOPPERS, reactionOf, FORMS, FORM, LINK, DIRECTIONAL, hashKey, pickLink, LAB_KEY, joinOf, JOINS } from '../data/fusion.js';
 import { FUSIONS, MONSTERS, MARKS } from '../data/cards.js';
 import { ELEMENTS } from '../data/elements.js';
 import { KIND_LIST } from '../data/enemies.js';
@@ -33,7 +33,7 @@ const bit = el => (ELEMENTS[el] ? ELEMENTS[el].bit : 0), cap = s => s ? s[0].toU
 export function makeBuild(id, rank, parents, capAdd) {
   let chain; const key = LAB_KEY[id] || id, forms = [], cap0 = F.layerCap[rank], capN = cap0 + (capAdd || 0);
   if (parents) { chain = parents[0].chain.slice(); const over = [];
-    for (const l of parents[1].chain) { if (chain.length < capN) chain.push({ ...l, link: pickLink(chain[chain.length - 1].d, key + chain.length), extra: chain.length >= cap0 || undefined }); else over.push(l); }       // Graftwright's Needle: a layer past the rank's cap is kept, marked extra (it hits at 30%)       // each graft's layer gets its link from the carrier before it
+    for (const l of parents[1].chain) { if (chain.length < capN) chain.push({ ...l, link: joinOf(chain[chain.length - 1], l) || pickLink(chain[chain.length - 1].d, key + chain.length), extra: chain.length >= cap0 || undefined }); else over.push(l); }       // Graftwright's Needle: a layer past the rank's cap is kept, marked extra (it hits at 30%)       // each graft's layer gets its link from the carrier before it
     // FUS-16: nothing is dropped. A layer past the cap, and the echoes a parent already carried, become echoes on the last layer: they add its element and riders
     const echoes = []; for (const p of parents) for (const l of p.chain) for (const ec of l.echoes || []) echoes.push(ec);
     for (const l of over) echoes.push({ el: l.el, riders: (l.q && l.q.riders) || [], tw: l.tw ? [l.tw] : [] });
@@ -207,9 +207,20 @@ function link(g, B, k, i, x, z, ctx, dead) {
   const N = B.chain[k + 1]; if (!N) return;
   const lk = N.link || 'hit', per = ctx.per || (ctx.per = []), n = per[k] | 0, lim = (F.fireFrom[k + 1] === undefined ? 1 : F.fireFrom[k + 1]) + (keyOf(B, 'lightning') ? 1 : 0), face = atan2(x - g.p.x, z - g.p.z);
   if (lk === 'hit' && n < lim) { per[k] = n + 1; later(g, B, k + 1, x, z, i, ctx, F.layerDelay, 1, face, false); }
+  else if (AT_HIT[lk] && n < lim) { per[k] = n + 1; later(g, B, k + 1, x, z, -1, ctx, F.layerDelay, 1, face, false); }       // combo (a second strike on it), imprint (on the spot it struck), snare (what entered it)
+  else if (lk === 'recoil' && n < lim) { per[k] = n + 1; later(g, B, k + 1, x, z, i, ctx, F.layerDelay, 1, ctx.sx === undefined ? face : atan2(x - ctx.sx, z - ctx.sz), true); }       // on out through the far side
+  else if (lk === 'launch' && n < lim) { per[k] = n + 1; putCC(g, i, CC.stop, JOINS.launch.lift, 1, 0); later(g, B, k + 1, x, z, -1, ctx, JOINS.launch.delay, 1, face, false); }       // flung up (ccX 1: thrown up, for the view), it comes down as the next layer
+  else if ((lk === 'spearhead' || (END_JOIN[lk] && !ENDS[B.chain[k].d])) && n < 1) { per[k] = 1; later(g, B, k + 1, x, z, -1, ctx, F.layerDelay, 1, face, false); }       // the first hit only (a Swarm or Quills has no end to flare from)
+  else if (lk === 'branch' && n < 1) { per[k] = 1; const a = ctx.sx === undefined ? face : atan2(x - ctx.sx, z - ctx.sz); for (const s of [-1, 1]) later(g, B, k + 1, x, z, i, ctx, F.layerDelay, 1, a + s * JOINS.branch.spread, true); }
   else if (lk === 'echo' && n < 1) { per[k] = 1; later(g, B, k + 1, x, z, i, ctx, F.layerDelay, LINK.echo.scale, face, false); later(g, B, k + 1, x, z, i, ctx, F.layerDelay + LINK.echo.again, LINK.echo.scale, face, false); }
   else if (lk === 'kill' && dead && n < lim + LINK.kill.extra) { per[k] = n + 1; later(g, B, k + 1, x, z, i, ctx, LINK.kill.delay, LINK.kill.scale, face, false); }
 }
+const AT_HIT = { combo: 1, imprint: 1, snare: 1 }, END_JOIN = { flare: 1, seed: 1, hatch: 1, crater: 1, shrapnel: 1, cluster: 1 }, ENDS = { bolt: 1, seeker: 1, lob: 1, charge: 1, beam: 1, breath: 1, spit: 1, dive: 1, drop: 1, burrow: 1, roll: 1 };       // ENDS: the moves that end or land somewhere (cast carry)
+// a Ground move's joins, from its middle: turret (the next layer aimed at the nearest), beacon (it comes down on the edge), bloom (again in the middle, in waves)
+function groundLink(g, B, k, x, z, r, ctx) { const N = B.chain[k + 1]; if (!N) return; const nl = N.link, face = atan2(x - g.p.x, z - g.p.z);
+  if (nl === 'turret') later(g, B, k + 1, x, z, -1, ctx, F.layerDelay, 1, face, false);
+  else if (nl === 'beacon') for (let s = 0; s < JOINS.beacon.n; s++) { const a = face + s * 6.2832 / JOINS.beacon.n; later(g, B, k + 1, x + sin(a) * r, z + cos(a) * r, -1, ctx, F.layerDelay, 1, a, false); }
+  else if (nl === 'bloom') for (let s = 0; s < JOINS.bloom.n; s++) later(g, B, k + 1, x, z, -1, ctx, F.layerDelay + s * JOINS.bloom.gap, 1, face, false); }
 function later(g, B, k, x, z, skip, ctx, dt, sc, face, fixed) { fusionState(g).q.push({ t: g.t + dt, kind: 'layer', B, k, x, z, skip, lvl: ctx.lvl, sc: (ctx.sc || 1) * sc, face, fixed, lp: ctx.lp, shard: ctx.shard, own: ctx.own }); }
 // a shot fired by layer 1 landed (src/sim/combat.js calls this while g.curChain names the cast)
 export function chainHit(g, h, i, x, z, dead) {
@@ -267,7 +278,13 @@ export function cast(g, B, k, x, y, z, skip, lvl, m, face, fixed, sc) {
   // the carrier's own links for the next layer: where a moving carrier ends its flight, along its path, or a nova at once from where it stands
   const carry = (len, flight) => { if (!N) return; const fx = ux(), fz = uz();
     if (nl === 'end') later(g, B, k + 1, x + fx * len, z + fz * len, -1, ctx, F.layerDelay + flight, 1, face, true);
-    else if (nl === 'trail') for (let s = 1; s <= LINK.trail.n; s++) { const dd = Math.min(len, s * LINK.trail.every); later(g, B, k + 1, x + fx * dd, z + fz * dd, -1, ctx, F.layerDelay + flight * dd / Math.max(1, len), 1, face + (s % 2 ? 1.5708 : -1.5708), true); } };
+    else if (nl === 'trail') for (let s = 1; s <= LINK.trail.n; s++) { const dd = Math.min(len, s * LINK.trail.every); later(g, B, k + 1, x + fx * dd, z + fz * dd, -1, ctx, F.layerDelay + flight * dd / Math.max(1, len), 1, face + (s % 2 ? 1.5708 : -1.5708), true); }
+    else if (END_JOIN[nl]) { const ex = x + fx * len, ez = z + fz * len, t0 = F.layerDelay + flight;       /* the joins from where it ends or lands (src/data/fusion.js JOIN) */
+      if (nl === 'flare') later(g, B, k + 1, ex, ez, -1, ctx, t0 + JOINS.flare.delay, 1, face, false);
+      else if (nl === 'seed' && d === 'beam') for (let s = 1; s <= JOINS.seed.n; s++) later(g, B, k + 1, x + fx * len * s / JOINS.seed.n, z + fz * len * s / JOINS.seed.n, -1, ctx, t0, 1, face, false);
+      else if (nl === 'shrapnel') for (let s = 0; s < JOINS.shrapnel.dirs; s++) later(g, B, k + 1, ex, ez, -1, ctx, t0, 1, face + s * 6.2832 / JOINS.shrapnel.dirs, true);
+      else if (nl === 'cluster') for (let s = 0; s < JOINS.cluster.n; s++) { const a = face + s * 6.2832 / JOINS.cluster.n; later(g, B, k + 1, ex + sin(a) * JOINS.cluster.ring, ez + cos(a) * JOINS.cluster.ring, -1, ctx, t0, JOINS.cluster.scale, a, false); }
+      else later(g, B, k + 1, ex, ez, -1, ctx, t0, 1, face, false); } };       // seed, hatch, crater: right where it ends
   const nova = () => { if (nl !== 'nova') return; if (DIRECTIONAL.includes(N.d)) { const n = k ? LINK.nova.layerDirs : LINK.nova.dirs; for (let s = 0; s < n; s++) later(g, B, k + 1, x, z, -1, ctx, F.layerDelay, 1, face + s * 6.2832 / n, true); }
     else for (let s = 0; s < 3; s++) { const a = face + s * 2.0944; later(g, B, k + 1, x + sin(a) * LINK.nova.ring, z + cos(a) * LINK.nova.ring, -1, ctx, F.layerDelay, 1, a, true); } };
   const line = (len, w) => { const fx = ux(), fz = uz(); each(g, x + fx * len / 2, z + fz * len / 2, len / 2 + w, skip, j => { const ax = e.x[j] - x, az = e.z[j] - z, al = ax * fx + az * fz, pe = Math.abs(ax * fz - az * fx); if (al > -0.5 && al < len && pe < w) hit(g, B, k, j, ctx); });
@@ -282,11 +299,11 @@ export function cast(g, B, k, x, y, z, skip, lvl, m, face, fixed, sc) {
     else { fireLob(g, x, y, z, tx, tz, q.flight || 0.7, dmg, (q.splash || 3) * sz, el); carry(dist, q.flight || 0.7); }
     g.curChain = c0; nova(); if (m) g.faceOf[m.id] = face; return { face };
   }
-  if (d === 'bolt' || d === 'beam' || d === 'charge') { if (aim(R) < 0 && (me || !fixed && !k)) return false; const len = d === 'charge' ? Math.min(R, 8) : R; line(len, d === 'charge' ? 1.4 : 1.1); if (d !== 'beam') carry(len, 0); nova(); return { face }; }
+  if (d === 'bolt' || d === 'beam' || d === 'charge') { if (aim(R) < 0 && (me || !fixed && !k)) return false; const len = d === 'charge' ? Math.min(R, 8) : R; line(len, d === 'charge' ? 1.4 : 1.1); carry(len, 0); nova(); return { face }; }       // (a beam's hashed link is never end or trail: it is not a moving carrier)
   if (d === 'seeker') { if (aim(R * 1.4) < 0) return false; addFx(g, { type: 'bolt', owner: 0, el: L.el, x, y: y + 0.6, z, x2: e.x[t], y2: e.y[t] + 0.9, z2: e.z[t], dur: 0.15, color: col, seed: t }); hit(g, B, k, t, ctx); carry(Math.sqrt((e.x[t] - x) ** 2 + (e.z[t] - z) ** 2), 0.1); nova(); return { face }; }
   if (d === 'lob' || d === 'burrow') { let tx, tz; if (d === 'burrow' && !k) { if (me) { t = densestTo(g, x, z, R, q.radius || 3); if (t < 0) return false; tx = e.x[t]; tz = e.z[t]; face = atan2(tx - x, tz - z); } else { tx = x; tz = z; } }       // the lab's first-layer Eruption (sim.js cast 'drop'): the summon's own under the densest group in range, a form's copy where it stands
     else if (aim(k ? 9 : R) >= 0) { tx = e.x[t]; tz = e.z[t]; } else if (fixed) { tx = x + ux() * 6; tz = z + uz() * 6; } else return false; const r = (q.splash || q.radius || 3) * sz, fl = d === 'burrow' ? 0.3 : 0.35;
-    fusionState(g).q.push({ t: g.t + fl, kind: 'burst', B, k, x: tx, z: tz, r, lvl, sc: ctx.sc, root: d === 'burrow' ? 0.6 : 0, lp: ctx.lp, shard: ctx.shard, own: ctx.own }); if (d === 'lob') carry(Math.sqrt((tx - x) ** 2 + (tz - z) ** 2), fl); nova(); return { face }; }
+    fusionState(g).q.push({ t: g.t + fl, kind: 'burst', B, k, x: tx, z: tz, r, lvl, sc: ctx.sc, root: d === 'burrow' ? 0.6 : 0, lp: ctx.lp, shard: ctx.shard, own: ctx.own }); carry(Math.sqrt((tx - x) ** 2 + (tz - z) ** 2), fl); nova(); return { face }; }       /* a burrow's hashed link is never end or trail */
   // ---- the remade moves (src/data/moves.js MV): one enemy (Fang, Stinger, Grip), a leap (Pounce), a plunge (Dive), a fall (Fall), a roll (Wheel), a whip (Lash), a glob (Spit), helpers (Swarm), spines (Quills) ----
   if (d === 'bite' || d === 'sting' || d === 'grab') { const M = MV[d], r = (k ? M.layer : (q.reach || M.reach)) * (B.size || 1); if (pick(r) < 0) return false;
     if (me) lunge(g, m, B, face);
@@ -321,14 +338,14 @@ export function cast(g, B, k, x, y, z, skip, lvl, m, face, fixed, sc) {
   if (d === 'mark') { const pick = []; each(g, x, z, k ? 8 : R, skip, (j, dx, dz) => { if (e.mark[j] <= 0) pick.push([dx * dx + dz * dz, j]); }); if (!pick.length) return false; pick.sort((a, b) => a[0] - b[0]);
     for (const [, j] of pick.slice(0, k ? 3 : q.marks)) { e.mark[j] = (MARKS.duration + (g.mods ? g.mods.markDur : 0)) * lingerK(g); addFx(g, { type: 'bolt', owner: 0, el: L.el, x, y: y + 0.4, z, x2: e.x[j], y2: e.y[j] + 0.9, z2: e.z[j], dur: 0.12, color: col, seed: j }); hit(g, B, k, j, ctx); } nova(); return { face }; }
   if (d === 'breath') { if (aim(R) < 0 && me) return false; const fx = ux(), fz = uz(), ca = cos((q.arc || 60) / 2 * 0.0174533);
-    each(g, x, z, R, skip, (j, dx, dz) => { const dd = Math.sqrt(dx * dx + dz * dz) || 1; if ((dx * fx + dz * fz) / dd > ca) hit(g, B, k, j, ctx); }); spLine(g, B, k, x, z, fx, fz, R, R * 0.5, ctx); addFx(g, { type: 'fan', owner: 0, el: L.el, x, y, z, r: R, arc: q.arc || 60, dx: fx, dz: fz, dur: 0.25, color: col }); nova(); return { face }; }
+    each(g, x, z, R, skip, (j, dx, dz) => { const dd = Math.sqrt(dx * dx + dz * dz) || 1; if ((dx * fx + dz * fz) / dd > ca) hit(g, B, k, j, ctx); }); spLine(g, B, k, x, z, fx, fz, R, R * 0.5, ctx); addFx(g, { type: 'fan', owner: 0, el: L.el, x, y, z, r: R, arc: q.arc || 60, dx: fx, dz: fz, dur: 0.25, color: col }); carry(R, 0); nova(); return { face }; }
   if (d === 'plant') {       // a Totem (lab sim.js cast 'plant'): it stands where it is planted and pulses from fusionTick
     const TT = F.totem, S = fusionState(g), own = ctx.own; let px = x, pz = z;
     if (me) { for (const o of S.totems) if (o.own === own && o.k === 0) return false; if (nearestTo(g, x, z, TT.find, -1, B) < 0) return false; const f = facing(g, m, face); px = x + sin(f) * TT.ahead; pz = z + cos(f) * TT.ahead; }       // the summon's own: one at a time, ahead of it, once anything is near
     else { let n = 0; for (const o of S.totems) if (o.own === own) n++; if (n >= TT.cap) return false; }
     const T = { x: px, z: pz, t: k ? TT.layerLife : TT.life, life: k ? TT.layerLife : TT.life, cd: 0, B, k, r: (q.radius || 5) * sz, rate: k ? TT.layerRate : q.cd, lvl, own, lp: ctx.lp, shard: ctx.shard, el: L.el };
     S.totems.push(T); g.emit('fxtotem', px, pz, 0, T); nova(); return { face }; }       // (the view draws it: 0 planted, 1 a pulse)
-  if (d === 'pulse') { const r = (q.radius || 5) * sz; let any = false; each(g, x, z, r, skip, () => { any = true; }); if (!any && me) return false; addFx(g, { type: 'ring', owner: 0, el: L.el, x, y, z, r, dur: 0.35, color: col }); each(g, x, z, r, skip, j => hit(g, B, k, j, ctx)); spHit(g, B, k, x, z, r, ctx, 1); nova(); return { face }; }
+  if (d === 'pulse') { const r = (q.radius || 5) * sz; let any = false; each(g, x, z, r, skip, () => { any = true; }); if (!any && me) return false; addFx(g, { type: 'ring', owner: 0, el: L.el, x, y, z, r, dur: 0.35, color: col }); each(g, x, z, r, skip, j => hit(g, B, k, j, ctx)); spHit(g, B, k, x, z, r, ctx, 1); groundLink(g, B, k, x, z, r, ctx); nova(); return { face }; }
   // claws: from the summon, a real melee swipe in front with a lunge and a knock (a velocity, not a jump); as a later layer, phantom claws rake all round the point
   const C = F.claw, lk = !k && g.v2 ? lungeMul(g) : 1, r = (k ? C.layerRange : C.range) * (B.size || 1) * lk, arc = k ? 6.3 : C.arc;       // Lunge Spur: twice as far, through everything in the arc
   if (!k) { if (aim(r + 0.6) < 0 && me) return false; if (m) { m.lunge = C.lunge; m.lungeK = lk; m.lungeX = ux(); m.lungeZ = uz(); g.faceOf[m.id] = face; if (B.riders.includes('blood')) { if (g.p && !g.god) g.p.hp = Math.max(1, g.p.hp - F.rider.bloodCost); g.emit('fxrider', m.x, m.z, face, 'blood'); } } }       // blood: the summon's own claw costs 1 LP (never the last)
@@ -429,7 +446,9 @@ function runEvent(g, S, ev) {
   const p = g.p, e = g.en;
   if (ev.kind === 'again') { const m = ev.m; if (m && g.field.monsters.includes(m)) cast(g, ev.B, 0, m.x, m.y - 0.6, m.z, -1, ev.lvl, m, undefined, false, ev.sc); return; }       // Twin-Core and Aftershock: the summon's own attack again, aimed afresh
   if (ev.kind === 'layer') { g.castTag = (ev.lp ? 1 : 0) | (ev.shard ? 2 : 0); g.fxOwn = ev.own; cast(g, ev.B, ev.k, ev.x, heightAt(ev.x, ev.z) + 1, ev.z, ev.skip, ev.lvl, null, ev.face, ev.fixed, ev.sc); g.castTag = 0; g.fxOwn = undefined; return; }
-  if (ev.kind === 'burst') { const ctx = { lvl: ev.lvl, sc: ev.sc || 1, per: [], lp: ev.lp, shard: ev.shard, knot: ev.knot, own: ev.own, sx: ev.sx, sz: ev.sz }; addFx(g, { type: 'ring', owner: 0, el: ev.B.chain[ev.k].el, x: ev.x, y: heightAt(ev.x, ev.z) + 0.3, z: ev.z, r: ev.r, dur: 0.35, color: COL[ev.B.chain[ev.k].el] }); each(g, ev.x, ev.z, ev.r, -1, (j, dx, dz) => { if (ev.root) e.root[j] = Math.max(e.root[j], ev.root * holdK(g)); hit(g, ev.B, ev.k, j, ctx); if (ev.knock && e.alive[j] && !e.ace[j]) knock(g, j, dx, dz, ev.knock); }); spHit(g, ev.B, ev.k, ev.x, ev.z, ev.r, ctx, 1); return; }
+  if (ev.kind === 'burst') { const ctx = { lvl: ev.lvl, sc: ev.sc || 1, per: [], lp: ev.lp, shard: ev.shard, knot: ev.knot, own: ev.own, sx: ev.sx, sz: ev.sz }, BD = ev.B.chain[ev.k].d; let stag = 0;
+    if (ev.B.T && ev.B.T.crowd && CROWDED[BD]) { let n = 0; each(g, ev.x, ev.z, ev.r, -1, () => { n++; }); ctx.sc *= 1 + Math.min(TW.crowd.cap, TW.crowd.per * n); if (ev.B.chain[ev.k].el === 'earth') stag = Math.min(TW.crowd.stagCap, TW.crowd.stag * n); }       /* the crowd twist on a move that already aims at the densest group: the bigger the group it lands in, the harder (an Earth one Staggers longer) */
+    addFx(g, { type: 'ring', owner: 0, el: ev.B.chain[ev.k].el, x: ev.x, y: heightAt(ev.x, ev.z) + 0.3, z: ev.z, r: ev.r, dur: 0.35, color: COL[ev.B.chain[ev.k].el] }); each(g, ev.x, ev.z, ev.r, -1, (j, dx, dz) => { if (ev.root) e.root[j] = Math.max(e.root[j], ev.root * holdK(g)); hit(g, ev.B, ev.k, j, ctx); if (stag && e.alive[j] && e.root[j] > 0) e.root[j] += stag * holdK(g); if (ev.knock && e.alive[j] && !e.ace[j]) knock(g, j, dx, dz, ev.knock); }); spHit(g, ev.B, ev.k, ev.x, ev.z, ev.r, ctx, 1); return; }
   if (ev.kind === 'twring') { burstAt(g, ev.B, ev.k, ev.x, ev.z, ev.r, { lvl: ev.lvl, sc: ev.sc, own: ev.own }, ev.share, -1); return; }       // an echo or a fuse going off
   if (ev.kind === 'swallow') { const sub = { lvl: ev.lvl, sc: ev.sc, per: [], sub: 1, own: ev.own }; for (const j of ev.ids) if (e.alive[j]) { e.cc[j] = 0; knock(g, j, ev.fx, ev.fz, TW.swallow.throw); hit(g, ev.B, ev.k, j, sub, TW.swallow.share); } return; }       // spat back out along the attack, as a hit
   if (ev.kind === 'stopper') { g.emit('stopper', g.p.x, g.p.z, ev.zone | 0, ev.god ? 1 : 0); if (ev.god) godAttack(g, S, ev); else playStopper(g, S, ev); return; }
@@ -447,7 +466,7 @@ function runEvent(g, S, ev) {
 // ---- the remade attacks: moves and twists (src/data/moves.js MV, TW; the owner's yes, 11 Dec) ----
 // A build carries the twists of every base summon in it (B.tw, and B.T to look one up); both carry into a Fusion. A summon that kept its old attack carries none, so none of
 // this runs for it. The twists that are an old rider under its own name (split, puddle, pull, heal, coin, blood, elite, laststand) run as riders above.
-const ONE = { bite: 1, sting: 1, grab: 1, spit: 1, seeker: 1 };       // the one-enemy moves: pierce carries on behind the enemy
+const ONE = { bite: 1, sting: 1, grab: 1, spit: 1, seeker: 1 }, CROWDED = { lob: 1, burrow: 1, dive: 1, drop: 1 };       // CROWDED: the moves that already aim at the densest group       // the one-enemy moves: pierce carries on behind the enemy
 const PAYS = { slash: 1, bite: 1, sting: 1, grab: 1, pounce: 1, roll: 1, tail: 1 };       // the body goes there and pays the blood rider in its lunge
 const subOf = ctx => ({ lvl: ctx.lvl, sc: ctx.sc || 1, per: [], sub: 1, own: ctx.own });       // a small extra hit: damage and element only
 // the summon's lunge (a one-enemy move, a leap, a roll, a whip): the view throws the body at it; the blood rider costs 1 LP here
@@ -657,7 +676,7 @@ export function fusionTick(g, dt) {
       T.cd = T.rate; S.pulses++; const own = T.own, y = heightAt(T.x, T.z), cs = g.curSrc, ctx = { lvl: T.lvl, sc: 1, per: [], lp: T.lp, shard: T.shard, d: 'plant', own, ox: T.k === 0 && own ? own.x : undefined, oz: T.k === 0 && own ? own.z : undefined };       // sc 1: the lab's totem hits at full share, whatever cast planted it
       if (own && own.id && g.srcIndex) g.curSrc = g.srcIndex(own.id); else g.nameSrc('fusion-layer');
       addFx(g, { type: 'ring', owner: 0, el: T.el, x: T.x, y: y + 0.3, z: T.z, r: T.r, dur: 0.35, color: COL[T.el] }); g.emit('fxtotem', T.x, T.z, 1, T);
-      each(g, T.x, T.z, T.r, -1, j => hit(g, T.B, T.k, j, ctx)); spHit(g, T.B, T.k, T.x, T.z, T.r, ctx, 1); g.curSrc = cs; }
+      each(g, T.x, T.z, T.r, -1, j => hit(g, T.B, T.k, j, ctx)); spHit(g, T.B, T.k, T.x, T.z, T.r, ctx, 1); groundLink(g, T.B, T.k, T.x, T.z, T.r, ctx); g.curSrc = cs; }
     S.totems = S.totems.filter(T => T.t > 0); }
   // the spines rider (lab tick): crowded by three enemies within 3 m, the summon fires eight spines all round, every 2 s (each spine pierces once)
   if (g.field) for (const m of g.field.monsters) { if (!m || !(FUSIONS[m.id] && FUSIONS[m.id].from || MONSTERS[m.id] && MONSTERS[m.id].roster)) continue; const B = buildFor(g, m.id); if (!B.riders.includes('spines')) continue;
