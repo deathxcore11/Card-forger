@@ -74,7 +74,7 @@ export function mountKit(env) {
   // so the camera moves while the words are dealt out and in
   let focusAt = null;
   const pushView = to => { if (!ui || !env.view || ui.role !== 'primary') return; const cur = to || ui.cur; if (!cur) return; const S = ui.state, d = DSUI.data.duelists.find(x => x.id === (cur === 'duelist' ? S.dSelId || S.duelist : S.duelist));
-    env.view({ name: VIEW[cur] || 'menu', duelist: d ? d.id : null, hide: cur === 'duelist' && !!d && !own.duelist(S, d), focus: to ? null : focusAt }); };
+    env.view({ name: VIEW[cur] || 'menu', duelist: d ? d.id : null, hide: cur === 'start' || cur === 'title' || (cur === 'duelist' && !!d && (!own.duelist(S, d) || !!S.dDark)), focus: to ? null : focusAt }); };
   ui = DSUI.mount(host, { shadow: true, game: true, art, bigArt: true, clock, state: {}, hero: (slot, spec, u) => { pushView();
     /* a screen with its own sky (Run results and the like) has no world behind it, so its one model is drawn as a picture in its slot, as the kit's gallery does */
     if (slot && spec && typeof spec === 'object' && !u.el.classList.contains('over')) slot.innerHTML = u.img(spec.board ? 'board:' + spec.board : spec.model, 'position:absolute;inset:0;width:100%;height:100%;object-fit:contain'); } });

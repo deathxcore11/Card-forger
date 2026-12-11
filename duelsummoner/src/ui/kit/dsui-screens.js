@@ -248,28 +248,28 @@ DSUI.css = (DSUI.css || '') + QS(`
 .f-zone span{position:absolute;inset:0;display:grid;place-items:center;transform:rotate(-45deg);font:600 1.6q/1 var(--f-num);color:var(--fg2)}
 .f-zone img{position:absolute;left:10%;top:10%;width:80%;height:80%;transform:rotate(-45deg);object-fit:contain}
 `);
+
 const DBEAT = 84;
 const dealt = (html, d) => html.replace(/^<div class="prompts" style="/, `<div class="prompts" data-deal style="--d:${d};`);       /* a screen's prompts dealt in with the rest (the front of the game) */
 const mapName = S => D().maps[mapIx(S.map)].name.replace(/^The /, '');
 
 DSUI.define('start', { name: 'Start screen', group: 'Home', kind: 'menu', over: true, look: 'b', front: 'title', bpm: DBEAT,
   warm: S => [mouthOf(S, S.duelist)],
-  stage(S, ui) { return `<div class="abs fr-logo" data-deal style="--d:0;left:7q;top:9q">Duel<br>Summoner</div>
-    <div class="abs fr-sub" data-deal style="--d:2;left:7.6q;top:52q">The Unfinished Duel</div>
-    <div class="abs fr-go" data-f data-first data-id="press" data-act="go:title" data-deal style="--d:4;left:7.6q;top:70q"><span class="f-pp">Press <b>A</b> to ride</span><span class="f-pt">Tap to ride</span></div>`; },
+  stage(S, ui) { return `<div class="ux"><div class="ux-shade"></div><div class="ux-in"><div class="ux-name" data-deal style="--d:0">Duel<br>Summoner</div><div class="ux-sub" data-deal style="--d:1">THE UNFINISHED DUEL</div>
+    <div class="ux-tap" data-f data-first data-id="press" data-act="go:title"><span data-deal style="--d:3"><b>A</b><i class="u-p">Press A to start</i><i class="u-t" style="font-style:normal">Tap to start</i></span></div></div></div>`; },
   acts: { go(ui, to) { ui.show(to); } },
   back(ui) { ui.emit('act', { screen: 'title', name: 'leave-ask' }); } });
 
 DSUI.define('title', { name: 'Main menu', group: 'Home', kind: 'menu', over: true, look: 'b', front: 'menu', bpm: DBEAT,
   warm: S => [mouthOf(S, S.duelist)],
   stage(S, ui) { const can = deckCan(S);
-    const items = [['Start', mapName(S) + ' · ' + DIFF[S.diff || 0][0], 'play', 'm-play'], ['Collection', 'Every summon, Fusion, item and Sleeve you find · Bestiary inside', 'go:bestiary', 'door-bestiary'],
-      ['Deck Box', GOLD + ' ' + S.gold + (can ? ' · ' + can + ' to buy' : ''), 'go:deckbox', 'm-deck'], ['Options', 'Sound, controls, display', 'go:options', 'm-opt']];
-    return `<div class="abs fr-logo sm" data-deal style="--d:0;left:6q;top:6q">Duel<br>Summoner</div>
-    <div class="abs fr-purse num" data-deal style="--d:0;right:6q;top:5q">${GOLD} <span data-t="gold">${S.gold}</span></div>
-    <div class="fr-rows">${items.map(([nm, sub, act, id], i) => `<div class="fr-row" data-f ${i === 0 ? 'data-first' : ''} data-id="${id}" data-act="${act}" data-deal style="--d:${i + 1}"><i></i><span>${nm}</span><small>${esc(sub)}</small></div>`).join('')}</div>
-    ${dealt(foot(ui, [ui.P('A', 'Choose'), ui.P('B', 'Back')], false), 5)}`; },
-  acts: { play(ui) { ui.state.mTab = 0; ui.show('duelist'); }, go(ui, to) { ui.show(to); },
+    const items = [['Play', mapName(S) + ' · ' + DIFF[S.diff || 0][0], 'play', 'm-play'], ['Collection', '', 'go:bestiary', 'door-bestiary'],
+      ['Deck Box', can ? can + ' to buy' : '', 'go:deckbox', 'm-deck'], ['Options', '', 'go:options', 'm-opt']];
+    return `<div class="ux"><div class="ux-shade"></div><div class="ux-in"><div class="ux-name">Duel<br>Summoner</div><div class="ux-sub">THE UNFINISHED DUEL</div>
+    <div class="ux-gold" data-deal style="--d:0">${gxGold(S)}</div>
+    <div class="ux-list">${items.map(([nm, sub, act, id], i) => `<div class="ux-pl${i === 0 ? ' pri' : ''}" data-f ${i === 0 ? 'data-first' : ''} data-id="${id}" data-act="${act}" data-deal style="--d:${i + 1}"><span>${nm}</span>${sub ? `<em>${esc(sub)}</em>` : ''}</div>`).join('')}</div></div></div>
+    `; },
+  acts: { play(ui) { ui.state.mTab = 0; ui.state.dDark = false; ui.show('duelist'); }, go(ui, to) { ui.show(to); },
     door(ui, id) { const S = ui.state, x = MENU.find(y => y[0] === id); if (!x || !own.has(S, id)) return; if (S.fresh) delete S.fresh[id]; ui.show(x[2]); } },
   back(ui) { ui.show('start', { push: false }); } });
 
@@ -420,6 +420,58 @@ DSUI.css += UQ(`
 @keyframes gxSun{0%,100%{transform:translateY(0)}50%{transform:translateY(6u)}}
 @keyframes gxBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4u)}}
 `);
+/* ----- start screens, screens 2 and 3 of the start (owner's yes 11 Dec 12:53 and 1:53 PM ET, look page "menu0" and "Character select, screen 3"): the live world with no panel,
+   drawn in u (one pixel at 960 x 411) on the same grid as the menus. A soft left shade only. */
+const SCSS = UQ(`
+.dsui .ux{position:absolute;z-index:4;top:calc(var(--ey,0px) * -.5);bottom:calc(var(--ey,0px) * -.5);left:calc(var(--ex,0px) * -1);right:calc(var(--ex,0px) * -1);overflow:hidden;color:var(--lbB);pointer-events:none;
+  --u:min(calc((var(--q) * 177.78 + var(--ex,0px) * 2) / 960),calc((var(--q) * 100 + var(--ey,0px)) / 411))}
+.dsui .ux [data-f],.dsui .ux .ux-btn,.dsui .ux .ux-t{pointer-events:auto}
+.dsui .ux-shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(23,19,42,.55) 0,rgba(23,19,42,0) 38%)}
+.dsui .ux-in{position:absolute;top:0;bottom:0;left:calc(50% - var(--u) * 480);width:calc(var(--u) * 960)}
+.dsui .ux-name{position:absolute;left:32u;top:22u;font:800 46u/.92 var(--f-disp);color:#f2e6cb;text-shadow:3u 3u 0 rgba(23,19,42,.8)}
+.dsui .ux-sub{position:absolute;left:34u;top:120u;font:700 max(9px,11u)/1 var(--f-num);letter-spacing:.2em;color:#e3b06a;text-shadow:1u 1u 0 #000}
+.dsui .ux-tap{position:absolute;inset:0;cursor:pointer;outline:none}
+.dsui .ux-tap span{position:absolute;left:50%;bottom:32u;translate:-50% 0;box-sizing:border-box;height:32u;padding:0 18u 3u;display:flex;align-items:center;gap:8u;font:700 max(11px,13u)/1 var(--f-num);color:#f2e6cb;background:rgba(23,19,42,.78);border:max(1px,2u) solid #000;animation:uxBreathe 2.4s ease-in-out infinite;white-space:nowrap}
+.dsui .ux-tap b{display:none;width:20u;height:20u;border-radius:50%;background:#58a85a;border:max(1px,2u) solid #000;color:#000;font-size:11u;align-items:center;justify-content:center}
+.dsui.pad-pad .ux-tap b{display:flex}
+.dsui .ux-tap .u-t,.dsui.pad-pad .ux-tap .u-t{display:inline}
+.dsui .ux-tap .u-p{display:none}.dsui.pad-pad .ux-tap .u-p{display:inline}.dsui.pad-pad .ux-tap .u-t{display:none}
+@keyframes uxBreathe{0%,100%{opacity:.75}50%{opacity:1}}
+.dsui .ux-list{position:absolute;left:32u;top:180u;width:208u;display:flex;flex-direction:column;gap:8u}
+.dsui .ux-pl{box-sizing:border-box;height:32u;padding:0 14u 3u;display:flex;align-items:center;gap:8u;font:700 max(11px,13u)/1 var(--f-num);color:#f2e6cb;background:linear-gradient(#262040 0 calc(100% - 3u),#0d0a1c 0);border:max(1px,2u) solid #000;cursor:pointer;white-space:nowrap}
+.dsui .ux-pl em{margin-left:auto;font:700 max(8px,9u)/1 var(--f-num);font-style:normal;letter-spacing:.06em;text-transform:uppercase;color:#b9b2cf;overflow:hidden;text-overflow:ellipsis}
+.dsui .ux-pl.pri{color:#17132a;background:linear-gradient(var(--lbG) 0 calc(100% - 3u),var(--lbGd) 0)}
+.dsui .ux-pl.pri em{color:#5a4410}
+.dsui .ux [data-f].foc.ux-pl,.dsui .ux [data-f].foc.ux-b{outline:max(2px,2u) solid var(--lbC);outline-offset:max(1px,2u)}
+.dsui.pad-touch .ux [data-f].foc{outline:none}
+.dsui .ux-gold{position:absolute;right:32u;top:16u}
+.dsui .ux-steps{position:absolute;left:32u;top:16u;display:flex;gap:8u;align-items:center}
+.dsui .ux-steps span{box-sizing:border-box;height:32u;padding:0 14u 3u;display:flex;align-items:center;font:700 max(11px,13u)/1 var(--f-num);color:#8d86a8;background:rgba(23,19,42,.7);border:max(1px,2u) solid #000}
+.dsui .ux-steps span.on{color:#17132a;background:linear-gradient(var(--lbG) 0 calc(100% - 3u),var(--lbGd) 0)}
+.dsui .ux-steps i{width:8u;height:8u;background:#4a4560;transform:rotate(45deg)}
+.dsui .ux-count{position:absolute;right:32u;top:16u;height:32u;display:flex;align-items:center;gap:6u;font:700 max(11px,13u)/1 var(--f-num);color:#b9b2cf;white-space:nowrap}
+.dsui .ux-count b{font-size:22u;color:#f2e6cb}
+.dsui .ux-col{position:absolute;left:28u;top:56u;width:104u;bottom:55u;box-sizing:border-box;padding:4u;overflow-x:hidden;overflow-y:auto;scrollbar-width:none;display:flex;flex-direction:column;gap:8u}
+.dsui .ux-col::-webkit-scrollbar{display:none}
+.dsui .ux-col .gx-t{flex:none}
+.dsui .ux-col .gx-t.sel{transform:translateX(4u)}
+.dsui .ux-plate{position:absolute;left:604u;bottom:59u;width:324u;box-sizing:border-box;border:max(1px,2u) solid #000;background:linear-gradient(#211a3a 0 calc(100% - 7u),#0d0a1c 0);padding:16u 18u 24u}
+.dsui .ux-plate .who{font:700 max(9px,11u)/1 var(--f-num);letter-spacing:.04em;color:#e3b06a;display:flex}
+.dsui .ux-plate .who b{color:#17132a;background:#e2683a;padding:2u 8u 3u}
+.dsui .ux-pname{margin:12u 0 0;font:800 30u/1 var(--f-disp);color:#f2e6cb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dsui .ux-ptitle{font:700 max(9px,11u)/1 var(--f-num);letter-spacing:.04em;color:#b9b2cf;margin-top:6u;text-transform:uppercase}
+.dsui .ux-pline{margin:12u 0 0;font:italic 400 max(12px,14u)/1.4 var(--f-body);color:#d8d0e8}
+.dsui .ux-pkit{margin-top:12u;font:700 max(9px,11u)/1 var(--f-num);letter-spacing:.04em;color:#c7a6ff;text-transform:uppercase}
+.dsui .ux-ft{position:absolute;left:32u;right:32u;bottom:16u;display:flex;gap:8u;align-items:center}
+.dsui .ux-b{box-sizing:border-box;height:32u;padding:0 16u 3u;display:flex;align-items:center;font:700 max(11px,13u)/1 var(--f-num);color:#f2e6cb;background:linear-gradient(#262040 0 calc(100% - 3u),#0d0a1c 0);border:max(1px,2u) solid #000;cursor:pointer;white-space:nowrap}
+.dsui .ux-b.sec{color:#e3b06a}
+.dsui .ux-b.pri{margin-left:auto;color:#17132a;background:linear-gradient(var(--lbG) 0 calc(100% - 3u),var(--lbGd) 0)}
+.dsui .ux-b.gap{margin-left:auto}
+.dsui .ux-b.gap+.ux-b.pri{margin-left:0}
+@media (prefers-reduced-motion:reduce){.dsui .ux-tap span{animation:none}}
+`);
+DSUI.css = (DSUI.css || '') + SCSS;
+
 /* ----- plates on the same grid (owner 10 Dec 6:41 and 6:47 PM ET, page versions 16 and 17, "grid3" and "grid4"; look spec "Deck Box on the grid", "Quests, Records, Stakes
    and Options on the grid"): where the wall had tiles, two columns of plates (267 wide) in the same body, the same detail panel on the right. A plate is its name (14), a line
    of words (13, the 92-tall plates only), then a ten-block bar or a small-caps state; a gold tag once it is done or yours. The list is a part, so a refresh keeps its scroll.
@@ -795,26 +847,41 @@ function olRow(S, ui) { const DD = D().duelists, sel = S.dSelId || S.duelist, ro
   return `<div class="ol-ridge" data-deal style="--d:1;left:${OL.x}q;top:${OL.y}q;width:${OL.w}q;height:${OL.h}q">${t}</div>
     <div class="abs cap ol-cap" data-deal style="--d:2;left:6q;top:${OL.y + OL.h + 2.4}q">Riding with you</div>
     <div class="ol-own" data-deal style="--d:2;left:6q;top:${OL.y + OL.h + 5.8}q;width:60q">${tiles}</div>`; }
-DSUI.define('duelist', { name: 'Duelist select', group: 'Before the run', kind: 'menu', over: true, look: 'b', front: 'duel', back: 'title', bpm: DBEAT,
+/* character select (owner's yes 11 Dec 1:53 PM ET, "Character select, screen 3"): the world behind with no panel, the runner you picked big on the sand (the game's own live rider, three-quarter, with the idle sway),
+   one column of the runners you have, and one plate: name, title, the line, the kit. "Who waits in the dark" opens the outlines strip below (the approved 10 Dec screen) and B comes back here. */
+const csKit = d => { const m = hasMain(d) ? mainOf(d) : null; return [d.el && d.el !== 'every element' ? d.el : '', m ? 'Main · ' + m.n : ''].filter(Boolean).join(' · '); };
+const csLine = d => d.group === 'god' ? 'A Court god rides as your duelist and starts a run with its own God summon.' : d.id === 'wend' ? 'He has no line. He is you.' : d.id === 'senna' ? 'The second starter. The same coin ladder and boards as Wend, her own look and her own mouth.' : d.line ? '\u201c' + d.line + '\u201d' : '';
+const csCol = (S, ui) => { const sel = S.dSelId || S.duelist; return D().duelists.filter(d => own.duelist(S, d)).map(d => `<div class="gx-t fd${d.id === sel ? ' sel' : ''}" data-f ${d.id === sel ? 'data-first' : ''} data-id="d-${d.id}" data-set="${J({ dSelId: d.id })}" data-act="pick:${d.id}"><span class="w"></span>${ui.img('d2-' + d.id)}</div>`).join(''); };
+const csPlate = S => { const d = duelist(S.dInfo || S.dSelId || S.duelist), kit = csKit(d), line = csLine(d);
+  return `<div class="who"><b>RIDING WITH YOU</b></div><div class="ux-pname">${esc(d.name)}</div>${d.title ? `<div class="ux-ptitle">${esc(d.title)}</div>` : ''}${line ? `<p class="ux-pline">${esc(line)}</p>` : ''}${kit ? `<div class="ux-pkit">${esc(kit)}</div>` : ''}`; };
+DSUI.define('duelist', { name: 'Duelist select', group: 'Before the run', kind: 'menu', over: true, look: 'b', front: 'duel', bpm: DBEAT,
+  back(ui) { if (ui.state.dDark) { ui.state.dDark = false; ui.show('duelist', { push: false, instant: true }); } else ui.show('title'); },
   mouth: S => mouthOf(S, S.duelist),
   warm: S => [mouthOf(S, S.dSelId || S.duelist)],
   stage(S, ui) { S.dInfo = S.dSelId || S.duelist;
-    return `<div class="abs" data-part="head" data-deal style="--d:0;left:6q;top:4.4q"></div>${olRow(S, ui)}
+    if (!S.dDark) { const d = duelist(S.dInfo), o = own.door(S, 'wardrobe');
+      return `<div class="ux"><div class="ux-shade"></div><div class="ux-in"><div data-part="head"></div><div class="ux-col" data-part="col" data-deal style="--d:1"></div>
+        <div class="ux-plate" data-part="info" data-deal style="--d:3"></div><div data-part="hero"></div>
+        <div class="ux-ft" data-deal style="--d:5"><div class="ux-b" data-f data-id="cs-back" data-act="back">Back</div>${o ? '<div class="ux-b sec" data-f data-id="cs-ward" data-act="ward">Wardrobe</div>' : ''}<div class="ux-b sec gap" data-f data-id="cs-dark" data-act="dark">Who waits in the dark</div><div class="ux-b pri" data-f data-id="cs-go" data-act="ride">Choose land</div></div></div></div>`; }
+    return `<div class="ux"><div class="ux-shade" style="background:linear-gradient(rgba(23,19,42,.78),rgba(23,19,42,.45) 70%,rgba(23,19,42,.2))"></div></div><div class="abs" data-part="head" data-deal style="--d:0;left:6q;top:4.4q"></div>${olRow(S, ui)}
     <div class="f-silhouette" data-part="hero" style="left:121q;top:28q;width:36q;height:58q"></div>
     <div class="abs ol-plate" data-part="info" data-deal style="--d:3;left:68q;top:${OL.y + OL.h + 3}q;width:46q"></div>
     <div data-part="foot">${DSUI.screens.duelist.parts.foot(S, ui)}</div>`; },
   /* a new rider of yours rides in from the left once the old one has ridden out (main.js frontCam), so the plate changes after the landing; an outline speaks at once */
   moved(ui, n) { const S = ui.state; if (n && n.dataset) { S._tapId = n.dataset.id; S._tapAt = performance.now(); }
+    if (!S.dDark) ui.el.querySelectorAll('.ux-col .gx-t').forEach(t => t.classList.toggle('sel', t.dataset.id === 'd-' + (S.dSelId || S.duelist)));
     if (S.dInfo === (S.dSelId || S.duelist)) return; const d = duelist(S.dSelId || S.duelist), c = castOf(S, d);
     if (!c || c.st !== 'own') { S.dInfo = d.id; ui.refresh('info'); ui.refresh('hero'); ui.refresh('foot'); return; }
     ui.after(ui.el.classList.contains('reduce') ? 0 : 560, () => { const now = S.dSelId || S.duelist; if (S.dInfo === now) return; S.dInfo = now; ui.refresh('info'); ui.refresh('hero'); ui.refresh('foot'); }); },
   parts: {
     foot(S, ui) { const d = duelist(S.dInfo || S.dSelId || S.duelist), o = own.duelist(S, d); return dealt(foot(ui, [o ? ui.P('A', 'Ride') : '', o && own.door(S, 'wardrobe') ? ui.P('Y', 'Wardrobe') : '', ui.P('B', 'Back')], false), 5); },
-    head(S) { const C = D().duelists.map(d => castOf(S, d)).filter(Boolean), n = C.filter(c => c.st === 'own').length, r = C.filter(c => c.st === 'ready').length, c = C.filter(x => x.st === 'near').length;
+    col: csCol,
+    head(S) { if (!S.dDark) { const n = D().duelists.filter(d => own.duelist(S, d)).length; return `<div class="ux-steps" data-deal style="--d:0"><span class="on">Runner</span><i></i><span>Land</span></div><div class="ux-count" data-deal style="--d:0"><b>${n}</b>&nbsp;RIDING WITH YOU</div>`; }
+      const C = D().duelists.map(d => castOf(S, d)).filter(Boolean), n = C.filter(c => c.st === 'own').length, r = C.filter(c => c.st === 'ready').length, c = C.filter(x => x.st === 'near').length;
       return `<div class="cap">Choose your duelist</div><div class="ol-count">${n} riding with you${r ? ' · ' + r + ' ready to join' : ''}${c ? ' · ' + c + ' close' : ''}</div>`; },
     /* the live rider of yours stands in the world; one not yet yours is its outline here, with the same light, a gold rim and a slow sway */
-    hero(S, ui) { const d = duelist(S.dInfo || S.dSelId || S.duelist), c = castOf(S, d); return !c || c.st === 'own' ? '' : `<div class="ol-big${c.st === 'ready' ? ' ready' : ''}"><div class="ol-f big">${olFig(ui, d.id, 58, c.p)}</div></div>`; },
-    info(S) { const d = duelist(S.dInfo || S.dSelId || S.duelist), c = castOf(S, d); if (!c) return '';
+    hero(S, ui) { if (!S.dDark) return ''; const d = duelist(S.dInfo || S.dSelId || S.duelist), c = castOf(S, d); return !c || c.st === 'own' ? '' : `<div class="ol-big${c.st === 'ready' ? ' ready' : ''}"><div class="ol-f big">${olFig(ui, d.id, 58, c.p)}</div></div>`; },
+    info(S) { if (!S.dDark) return csPlate(S); const d = duelist(S.dInfo || S.dSelId || S.duelist), c = castOf(S, d); if (!c) return '';
       const said = d.line ? `<div class="line">“${esc(d.line)}”</div>` : '';
       if (c.st === 'own') { const m = hasMain(d) ? mainOf(d) : null, elc = EL[d.el] || 'var(--gold)';
         const line = d.group === 'god' ? 'A Court god rides as your duelist and starts a run with its own God summon.' : d.id === 'wend' ? '<i>He has no line. He is you.</i>' : d.id === 'senna' ? '<i>The second starter. The same coin ladder and boards as Wend, her own look and her own mouth.</i>' : `<i>“${esc(d.line || '')}”</i>`;
@@ -827,6 +894,10 @@ DSUI.define('duelist', { name: 'Duelist select', group: 'Before the run', kind: 
       if (c.st === 'near') return `<div class="ol-say"><div class="who">${esc(c.at)}</div>${said}<div class="task">${esc(c.task)}</div>${olBlocks(c.p, 10, 'pb')}<div class="num">Step ${c.step} of ${c.steps}</div></div>`;
       return `<div class="ol-say"><div class="who">Not met yet</div><div class="task">${esc(c.where)}</div></div>`; } },
   acts: {
+    dark(ui) { ui.state.dDark = true; ui.show('duelist', { push: false, instant: true }); },
+    ride(ui) { const S = ui.state, id = S.dSelId || S.duelist; DSUI.screens.duelist.acts.pick(ui, id); },
+    ward(ui) { DSUI.screens.duelist.keys.Y(ui); },
+    back(ui) { DSUI.screens.duelist.back(ui); },
     pick(ui, id, n) { if (tapOnly(ui, n)) return; const S = ui.state, d = duelist(id); if (!own.duelist(S, d)) { ui.emit('sfx', { name: 'no' }); return; } S.duelist = id; S.load = null; ui.show('map', { mouth: mouthOf(S, id) }); },
     /* a done feat: its use is bought for gold here (the god's in the Deck Box too). The bridge copies it into the save when it hears woke */
     wake(ui, id, n) { if (n && n.dataset && n.dataset.id !== 'ol-go' && tapOnly(ui, n)) return;       /* the plate's Wake button acts on the first tap (only an outline's first tap just selects it) */ const S = ui.state, d = duelist(id), c = castOf(S, d); if (!c || c.st !== 'ready') return;
@@ -882,7 +953,7 @@ DSUI.css += QS(`
 .dsui.look-b .fpan{display:block;position:absolute;left:0;top:0;bottom:0;width:calc(var(--ex,0px) + 116q);background:#0d0a1cd6;clip-path:polygon(0 0,100% 0,84% 100%,0 100%);transform:translateX(-102%);transition:transform .45s cubic-bezier(.2,.8,.2,1);pointer-events:none}
 .dsui.look-b .fpan::before{content:"";position:absolute;left:0;top:0;bottom:0;right:1.6q;background:#211a3acc;clip-path:polygon(0 0,100% 0,84% 100%,0 100%)}
 .dsui.look-b[data-front=menu] .fpan{transform:translateX(calc(var(--ex,0px) + 76q - 100%))}
-.dsui.look-b[data-front=duel] .fpan{transform:none}
+.dsui.look-b[data-front=menu] .fpan,.dsui.look-b[data-front=duel] .fpan{display:none}
 @keyframes fr-in{0%{translate:-9q 0}100%{translate:0 0}}
 @keyframes fr-fade{0%{opacity:0}100%{opacity:1}}
 @keyframes fr-out{100%{opacity:0;translate:-9q 0}}
