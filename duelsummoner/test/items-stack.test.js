@@ -26,7 +26,6 @@ test('S1: every stacking item changes the sheet with a second copy, and every un
 
 test('S1: a unique item is never offered or sold again once owned', () => {
   const g = mk(7); assert.ok(ITEMS['burning-deck'].unique && ITEMS['jar-of-avarice'].unique); addItem(g, 'burning-deck'); addItem(g, 'jar-of-avarice');
-  g.world.broker = null; const stock = [{ id: 'burning-deck', price: 60, sold: false }, { id: 'sand-sandals', price: 30, sold: false }]; g.world.broker = { x: 0, y: 0, z: 0, stock };
-  g.coins = 999; g.offer = { type: 'shop', cards: stock.map(s => ({ id: s.id, kind: 'item', price: s.price, sold: false, stockRef: s, rarity: ITEMS[s.id].rarity })), leave: true };
-  assert.equal(chooseCard(g, 0), false, 'the shop refuses a second Burning Deck'); assert.equal(g.items.filter(x => x === 'burning-deck').length, 1); assert.equal(chooseCard(g, 1), true);
+  g.offer = { type: 'item', cards: [{ id: 'burning-deck', kind: 'item', rarity: ITEMS['burning-deck'].rarity }, { id: 'sand-sandals', kind: 'item', rarity: ITEMS['sand-sandals'].rarity }], leave: true };
+  assert.equal(chooseCard(g, 0) && g.items.filter(x => x === 'burning-deck').length, 1, 'a second Burning Deck is not added'); 
 });

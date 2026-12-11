@@ -68,7 +68,7 @@ export function placeObject(g, type, s) {
   if (type === 'vase') { W.vases.push({ x: s.x, y: s.y, z: s.z, alive: true, banded: !!s.banded, hp: 1 }); return W.vases[W.vases.length - 1]; }
   if (type === 'wager') { W.wagers.push({ x: s.x, y: s.y, z: s.z, used: false }); return W.wagers[W.wagers.length - 1]; }
   if (type === 'stone') { W.stones.push({ x: s.x, y: s.y, z: s.z, used: false }); return W.stones[W.stones.length - 1]; }
-  if (type === 'broker') { if (g.oaths && g.oaths.pauper) return null; W.broker = { x: s.x, y: s.y, z: s.z, stock: pickStock(g) }; return W.broker; }
+  if (type === 'broker') { if (g.oaths && g.oaths.pauper) return null; W.broker = { x: s.x, y: s.y, z: s.z, tier: 'common' }; return W.broker; }
   if (type === 'shrine') { W.shrines.push(newShrine(g, s)); return W.shrines[W.shrines.length - 1]; }
   if (type === 'altar') { W.altar = { x: s.x, y: s.y, z: s.z, used: false }; return W.altar; }
   if (type === 'cchest') { W.cchests.push({ x: s.x, y: s.y, z: s.z, open: false, rarity: s.rarity || E.cardChests.rarityByOrder[W.cchests.length] || 'common' }); if (s.mimic) { W.cchests[W.cchests.length - 1].mimic = true; W.mimics = true; } return W.cchests[W.cchests.length - 1]; }
@@ -92,7 +92,7 @@ export function buildWorld(g) {
   { const s = put(pickSpot(g, E.altar.regions, taken, E.minSpacing)); if (s) W.altar = { ...s, used: false }; }
   const farFrom = (list, d) => (x, z) => list.every(q => (q.x - x) ** 2 + (q.z - z) ** 2 >= d * d);
   for (let i = 0; i < E.witnessStones.count; i++) { const s = put(pickSpot(g, E.witnessStones.regions, taken, E.minSpacing, 400, farFrom(W.stones, E.witnessStones.minApart))); if (s) W.stones.push({ ...s, used: false }); }
-  { const s = put(pickSpot(g, E.broker.regions, taken, E.minSpacing)); if (s) W.broker = { ...s, stock: pickStock(g) }; }
+  { const s = put(pickSpot(g, E.broker.regions, taken, E.minSpacing)); if (s) W.broker = { ...s, tier: 'common' }; }
   for (let i = 0; i < E.shrines.count; i++) { const s = put(pickSpot(g, E.shrines.regions, taken, E.minSpacing, 400, farFrom(W.shrines, E.shrines.minApart))); if (s) W.shrines.push(newShrine(g, s)); }
   const V = E.vases;
   for (let c = 0; c < V.clusters; c++) {
@@ -109,16 +109,6 @@ export function buildWorld(g) {
   return W;
 }
 
-function pickStock(g) {
-  const ids = Object.keys(ITEMS).filter(id => artOk(g, id) && (g.big || !ITEMS[id].big) && (!g.unlockedItems || g.unlockedItems.has(id)) && !(ITEMS[id].unique && g.items.includes(id))), W = E.broker.rarityWeights, out = [];
-  const pool = ids.slice();
-  while (out.length < E.broker.stock && pool.length) {
-    const tot = pool.reduce((a, id) => a + (W[ITEMS[id].rarity] || 1), 0); let r = g.rl() * tot, pick = pool[0];
-    for (const id of pool) { r -= W[ITEMS[id].rarity] || 1; if (r < 0) { pick = id; break; } }
-    pool.splice(pool.indexOf(pick), 1); out.push({ id: pick, price: ITEMS[pick].price, sold: false });
-  }
-  return out;
-}
 export const shopPrice = (g, base) => Math.max(1, Math.round(base * (1 - g.mods.shopDiscount)));
 
 // ---- vases ----
@@ -224,11 +214,14 @@ function openStone(g, stone) {
   g.offer = { type: 'item', cards: itemCards(g, pick), leave: true, source: stone }; g.event('offer', null);
 }
 // a camp's Broker (src/sim/parkfoes.js): the same shop as the map's vendor, its three items rolled once when the rider first rides into the camp; none under the Pauper Oath
-export function campBroker(g, x, y, z) { if (g.oaths && g.oaths.pauper) return null; return { x, y, z, stock: pickStock(g), camp: true }; }
-function openShop(g, B) {
-  B = B || g.world.broker;
-  g.offer = { type: 'shop', cards: B.stock.map(s => ({ id: s.id, kind: 'item', isNew: true, to: 1, rarity: ITEMS[s.id].rarity, price: shopPrice(g, s.price), sold: s.sold || !!(ITEMS[s.id].unique && g.items.includes(s.id)), stockRef: s })), leave: true };
-  g.event('offer', null);
+export function campBroker(g, x, y, z) { if (g.oaths && g.oaths.pauper) return null; return { x, y, z, tier: 'common', camp: true }; }
+// the Broker's pick (GOAL-19, src/sim/broker.js): 1 of 3 items of the tier the attempt reached; nothing is bought, and no luck lifts the tier
+export function brokerOffer(g, B, tier) {
+  const owned = new Set(g.items), TI = ['common', 'rare', 'epic', 'legendary'], ok = r => Object.keys(ITEMS).filter(id => artOk(g, id) && (g.big || !ITEMS[id].big) && !(ITEMS[id].unique && owned.has(id)) && ITEMS[id].rarity === r && (!g.unlockedItems || g.unlockedItems.has(id)));
+  let ids = ok(tier), ti = TI.indexOf(tier); while (ids.length < 1 && ti > 0) ids = ok(TI[--ti]);       // a tier with nothing left steps down
+  const pick = []; while (pick.length < 3 && ids.length) pick.push(ids.splice(Math.floor(g.rl() * ids.length), 1)[0]);
+  if (!pick.length) return false;
+  g.offer = { type: 'item', cards: itemCards(g, pick), leave: true, source: B, broker: tier }; g.event('offer', null); return true;
 }
 // One landmark, two clearly labelled actions. Shown before committing: what is lost and what carries forward.
 function openAltar(g, altar) {
@@ -270,8 +263,8 @@ export function nearestProp(g) {
   for (const c of W.cchests) if (!c.open) consider(c, 'cchest', '{use}: open the chest');
   for (const s of W.stones) if (!s.used) consider(s, 'stone', '{use}: Witness Stone, take 1 item of 3');
   for (const s of W.wagers || []) if (!s.used) consider(s, 'wager', '{use}: Wager Shrine: a gift now, Stakes up 5 to 10%');
-  if (W.broker) consider(W.broker, 'broker', '{use}: Relic Broker, buy from 3 items');
-  if (g.campBroker) consider(g.campBroker, 'broker', '{use}: the camp\'s Broker, buy from 3 items');
+  if (W.broker) consider(W.broker, 'broker', 'Relic Broker: skate round him for 30 s');
+  if (g.campBroker) consider(g.campBroker, 'broker', 'the camp\'s Broker: skate round him for 30 s');
   if (W.altar && !W.altar.used) consider(W.altar, 'altar', '{use}: Altar of Tribute (Banish a card, or Tribute one from your field)');
   return best;
 }
@@ -279,7 +272,7 @@ export function useProp(g, hit) {
   if (hit.type === 'cchest') openCardChest(g, hit.obj);
   else if (hit.type === 'stone') openStone(g, hit.obj);
   else if (hit.type === 'wager') { if (wager(g, hit.obj)) { const o = itemChestOffer(g, { free: true, kind: 'sealed' }); if (o) { g.offer = o; g.event('offer', null); } else if (g.big) payGold(g, 'places', 60); else g.coins += 60; } }
-  else if (hit.type === 'broker') openShop(g, hit.obj);
+  else if (hit.type === 'broker') g.event('banner', 'Skate round the Broker: land a trick inside his circle and you have 30 s.');
   else if (hit.type === 'altar') openAltar(g, hit.obj);
 }
 

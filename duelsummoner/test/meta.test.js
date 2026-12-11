@@ -1,4 +1,5 @@
-﻿import test from 'node:test';
+﻿import { brokerOffer } from '../src/sim/world.js';
+import test from 'node:test';
 import assert from 'node:assert/strict';
 import { defaultMeta, deckMods, simMeta, buyUpgrade, upgradeCost, applyRun, rankOf } from '../src/core/meta.js';
 import { Game } from '../src/sim/game.js';
@@ -38,7 +39,7 @@ test('Card Library: locked cards and items never appear; a quest unlocks them', 
 });
 
 test('items are filtered by unlocks too (stone and broker)', () => {
-  const m = defaultMeta(); for (let seed = 1; seed <= 20; seed++) { const g = new Game(seed, { meta: simMeta(m) }); for (const s of g.world.broker.stock) assert.ok(STARTER.items.includes(s.id), s.id + ' locked'); }
+  const m = defaultMeta(); for (let seed = 1; seed <= 20; seed++) { const g = new Game(seed, { meta: simMeta(m) }); const B = g.world.broker; for (const t of ['common', 'rare', 'epic', 'legendary']) { g.offer = null; if (brokerOffer(g, B, t)) for (const c of g.offer.cards) assert.ok(STARTER.items.includes(c.id), c.id + ' locked'); } }
 });
 
 test('quests are data: tab, rarity, goal, stat and a reward on every entry', () => {

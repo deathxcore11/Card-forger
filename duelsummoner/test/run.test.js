@@ -153,7 +153,7 @@ test('a generator can place objects through the API on an empty world', () => {
   const g = new Game(3, { world: 'none' }); assert.equal(g.world.vases.length, 0);
   const { placeObject, nearestProp } = await_world;
   placeObject(g, 'stone', { x: 5, y: 0, z: 5 }); placeObject(g, 'cchest', { x: -5, y: 0, z: 5, rarity: 'rare' }); placeObject(g, 'shrine', { x: 0, y: 0, z: -9 }); placeObject(g, 'broker', { x: 9, y: 0, z: 0 }); placeObject(g, 'vase', { x: 2, y: 0, z: 2, banded: true });
-  assert.equal(g.world.stones.length, 1); assert.equal(g.world.broker.stock.length, 3); assert.equal(g.world.cchests[0].rarity, 'rare');
+  assert.equal(g.world.stones.length, 1); assert.ok(g.world.broker && g.world.broker.tier === 'common'); assert.equal(g.world.cchests[0].rarity, 'rare');
   g.p.x = 5; g.p.z = 5; assert.equal(nearestProp(g).type, 'stone');
 });
 

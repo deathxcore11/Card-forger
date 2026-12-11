@@ -75,7 +75,7 @@ test('a camp: riding in heals the descent\'s share of the missing life once per 
   ride(g, P, 0, -40, 2); p.hp = p.maxHp * 0.5; const hp0 = p.hp; ride(g, P, 0, 20 - CAMP.r - 3, 3); assert.equal(p.hp, hp0, 'outside the ring: nothing');
   ride(g, P, 0, 20 - CAMP.r + 1, 2); assert.ok(Math.abs(p.hp - (hp0 + (p.maxHp - hp0) * RUNSPEC.descentHeal)) < 1e-6, 'healed by ' + RUNSPEC.descentHeal + ' of the missing life: ' + p.hp); assert.ok(ev.some(e => e[0] === 'camprest'));
   const hp1 = p.hp; ride(g, P, 0, 20, 30); assert.equal(p.hp, hp1, 'once per visit');
-  const hit = nearestProp(g); assert.ok(hit && hit.type === 'broker', 'the Broker is here'); useProp(g, hit); assert.equal(g.offer && g.offer.type, 'shop', 'the shop opens'); g.offer = null;
+  const hit = nearestProp(g); assert.ok(hit && hit.type === 'broker', 'the Broker is here'); useProp(g, hit); assert.equal(g.offer, null, 'no shop: the Broker is a skating challenge');
   ride(g, P, 0, -40, 3); assert.equal(g.campBroker, null, 'gone with the camp'); ride(g, P, 300, 0, 3); p.hp = p.maxHp * 0.5; ride(g, P, 0, 20, 2); assert.ok(p.hp > p.maxHp * 0.5, 'a new visit rests again');
 });
 
