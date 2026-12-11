@@ -21,6 +21,8 @@ export const FRONT_POSE = {
 export const RIDE_TURN = 0.09;       // seconds: a duelist riding out or in turns its nose the way it goes, so it never slides across the screen sideways
 const KEYS = ['yaw', 'dist', 'eye', 'ly', 'side', 'ahead', 'fov', 'turn'];
 export const SWAP = { out: 0.2, in: 0.36, far: 7, wait: 1.6 };       // the duelist swap: seconds out and in, metres off to each side, the longest wait for a model to load
+export const ROLL = 0.9;       // character select: the runner rolls in from the right on its board over this many seconds (the spec's 0.9 s)
+export const DRIFT = Math.PI / 18;       // the start and the menu: the camera drifts slowly, about 18 seconds each way
 export const ENTRY = { zoom: 0.9, len: 1.4 };       // entering a run: the field of view starts this much narrower and settles over len seconds
 
 export function frontState() { return { p: null, view: '', shown: null, swap: null, gone: false, t: 0, hy: 0, hp: 0, ox: 0, oz: 0, speed: 0, ride: 0 }; }
@@ -36,14 +38,17 @@ export function frontStep(F, v, dt, reduce, ready) {
   const T = FRONT_POSE[v.name] || FRONT_POSE.start, slow = v.name === 'vista' || F.view === 'vista';
   if (!F.p || reduce) { F.p = {}; for (const k of KEYS) F.p[k] = T[k]; }
   else { const a = 1 - Math.exp(-dt / (slow ? 0.3 : 0.22)); for (const k of KEYS) F.p[k] += (T[k] - F.p[k]) * a; }
-  F.view = v.name;
+  const prev = F.view; F.view = v.name;
   // the duelist: the old one rides out to the right, the new one rides in from the left once its model is there, and lands with a small bounce.
   // Land select (the vista): the rider rides out of the frame and stays out (F.gone: the caller hides the model), and rides back in after
   const want = v.duelist || F.shown, away = v.name === 'vista';
   if (F.shown === null || reduce) { F.shown = want; F.swap = null; F.gone = away; }
   else if ((want !== F.shown || away) && !F.swap) F.swap = { ph: 'out', t: 0 };
+  if (!reduce && !F.swap && v.name === 'duelist' && (prev === 'start' || prev === 'menu')) F.swap = { ph: 'roll', t: 0 };       // first sight of the runner after the menu: it rolls in from the right
   let off = 0; F.speed = 0; if (!reduce) F.gone = false;
-  if (F.swap) { const S = F.swap; S.t += dt;
+  F.dir = 1;
+  if (F.swap && F.swap.ph === 'roll') { const S = F.swap; S.t += dt; const k = clamp(S.t / ROLL, 0, 1); off = SWAP.far * (1 - backOut(k)); F.speed = k < 0.8 ? 9 : 0; F.dir = -1; if (k >= 1) { F.swap = null; off = 0; F.speed = 0; } }
+  else if (F.swap) { const S = F.swap; S.t += dt;
     if (S.ph === 'out') { const k = clamp(S.t / SWAP.out, 0, 1); off = SWAP.far * k * k; F.speed = k < 1 ? 9 : 0;
       if (k >= 1 && away) { S.t = SWAP.out; F.gone = true; }       // held out of the frame while land select is up
       else if (k >= 1 && want === F.shown) S.ph = 'back';       // asked for the one that just left: it comes straight back
@@ -61,14 +66,14 @@ export function frontStep(F, v, dt, reduce, ready) {
 // menu looks); t: seconds (the slow drift). Returns the camera's place and look target, its fov, the rider's heading, the draw offset of the
 // rider (x, z, metres, for the swap) and the head's turn (yaw, pitch, radians on the head, from the pose's own).
 export function frontCam(F, px, py, pz, h0, t, reduce) {
-  const P = F.p, fx = Math.sin(h0), fz = Math.cos(h0), drift = reduce ? 0 : Math.sin(t * 0.11), a = (P.yaw + drift * 5) * D2R, d = P.dist + (reduce ? 0 : Math.sin(t * 0.07) * 0.35);
+  const P = F.p, fx = Math.sin(h0), fz = Math.cos(h0), drift = reduce ? 0 : Math.sin(t * (F.view === 'start' || F.view === 'menu' ? DRIFT : 0.11)), a = (P.yaw + drift * 5) * D2R, d = P.dist + (reduce ? 0 : Math.sin(t * 0.07) * 0.35);
   const ca = Math.cos(a), sa = Math.sin(a), bx = -fx * d, bz = -fz * d, ox = bx * ca + bz * sa, oz = -bx * sa + bz * ca;       // the camera's offset behind the rider, turned round the up axis by the yaw
   const x = px + ox, y = py + P.eye + (reduce ? 0 : Math.sin(t * 0.3) * 0.15 * clamp((P.eye - 2) / 6, 0, 1)), z = pz + oz;
   const ol = Math.hypot(ox, oz) || 1, gx = -ox / ol, gz = -oz / ol, rx = -gz, rz = gx;       // the way the camera looks (level) and its right
   const lx = px + rx * P.side + gx * P.ahead, ly = py + P.ly, lz = pz + rz * P.side + gz * P.ahead;
   // the rider: front three-quarter toward the camera and turned toward the words, with a slow breathing turn of about 7 degrees each way
   const toCam = Math.atan2(x - px, z - pz), sway = reduce ? 0 : Math.sin(t * Math.PI * 2 / 4.8) * 7 * D2R;
-  const stand = toCam + P.turn + sway, swapping = !!F.swap, go = Math.atan2(rx, rz);       // three-quarter, the board's nose a little left of the camera; riding out and in (to the right of the screen) the nose turns the way it goes
+  const stand = toCam + P.turn + sway, swapping = !!F.swap, go = Math.atan2(rx * (F.dir || 1), rz * (F.dir || 1));       // three-quarter, the board's nose a little left of the camera; riding out and in (to the right of the screen) the nose turns the way it goes
   let dw = go - stand; dw -= Math.round(dw / (2 * Math.PI)) * 2 * Math.PI; const face = stand + dw * (F.ride || 0);
   return { x, y, z, lx, ly, lz, fov: P.fov, face, dx: rx * (F.off || 0), dz: rz * (F.off || 0), speed: F.speed, headYaw: swapping ? 0 : F.hy, headPitch: swapping ? 0 : F.hp };
 }
