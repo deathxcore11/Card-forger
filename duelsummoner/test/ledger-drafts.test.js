@@ -4,10 +4,9 @@ import './sig-all-on.mjs';
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { Game } from '../src/sim/game.js'; import { spawnEnemy } from '../src/sim/enemies.js';
 import { addBlessing, addItem, recompute } from '../src/sim/field.js';
-import { BLESSINGS, ITEMS, landPipSec, lineLinks } from '../src/data/items.js';
+import { BLESSINGS, ITEMS, landPipSec, comboWinSec } from '../src/data/items.js';
 import { fusionState, statusOn, makeBuild, knock, fusionTick } from '../src/sim/fusion.js';
 import { damageEnemy } from '../src/sim/combat.js';
-import { lineMul } from '../src/sim/ride.js';
 import { gildedRingOffer } from '../src/sim/world.js';
 import { traitDmg, traitDeath, famOf } from '../src/sim/traits.js';
 import { MONSTERS } from '../src/data/cards.js';
@@ -22,10 +21,11 @@ const hurt = (g, i, n = 100) => { const h = g.en.hp[i]; damageEnemy(g, i, n, { n
 test('D1: Swiftness, Plenty, Keen Sight and the socket boon are gone; the two riding boons are in', () => {
   for (const id of ['swiftness', 'plenty', 'keensight', 'socket']) assert.equal(BLESSINGS[id], undefined, id);
   for (const id of ['cleanlanding', 'longline']) assert.ok(BLESSINGS[id].ride && BLESSINGS[id].big, id);
-  assert.deepEqual([1, 1.5, 2, 3].map(landPipSec), [8, 5.5, 4, 3]); assert.deepEqual([1, 1.5, 2, 3].map(lineLinks), [1, 1, 2, 3]);
+  assert.deepEqual([1, 1.5, 2, 3].map(landPipSec), [8, 5.5, 4, 3]); assert.deepEqual([1, 1.5, 2, 3].map(comboWinSec), [0.4, 0.6, 0.8, 1.2]);
 });
-test('D1: the Long Line raises the top of the line, and by rarity', () => {
-  const g = mk(), r = { chainUp: 20 }, a = lineMul(r, g); addBlessing(g, 'longline', 3); assert.ok(lineMul(r, g) > a); assert.ok(Math.abs(lineMul(r, g) - a - 0.15 * 3) < 1e-9);
+test('D1: the Long Line holds the combo open longer on the ground, by rarity', async () => {
+  const { CTRL } = await import('../src/sim/ride.js'); const g = mk(); assert.equal(g.mods.comboWin, 0); addBlessing(g, 'longline', 3); assert.ok(Math.abs(g.mods.comboWin - 1.2) < 1e-9, 'Legendary +1.2 s over ' + CTRL.comboT);
+  const h = mk(); addBlessing(h, 'longline', 1.5); assert.ok(Math.abs(h.mods.comboWin - 0.6) < 1e-9);
 });
 test('D3 D4: the items exist, one copy each, at the drafted rarities', () => {
   const want = { 'appraisers-loupe': 'rare', 'masons-trowel': 'common', 'trap-layers-spool': 'rare', 'long-lever': 'common', 'rebound-coil': 'rare', 'fourth-socket': 'legendary' };

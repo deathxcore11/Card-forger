@@ -33,14 +33,14 @@ export const PLANNED_ITEMS = ['Summoner\'s Chalk', 'Mirror Shard', 'Soul Lantern
 const r1 = n => Math.round(n * 10) / 10;
 // D1 (11 Dec): the Clean Landing's wait by rarity multiplier (Common 8 s, Rare 5.5, Epic 4, Legendary 3) and the Long Line's links (+1, +1, +2, +3)
 export const landPipSec = m => (m >= 3 ? 3 : m >= 2 ? 4 : m >= 1.5 ? 5.5 : 8);
-export const lineLinks = m => Math.max(1, Math.floor(m + 1e-9));
+export const comboWinSec = m => Math.round(0.4 * m * 10) / 10;       // +0.4 s Common, +0.6 Rare, +0.8 Epic, +1.2 Legendary
 export const BLESSINGS = {
   might:     { name: 'Blessing of Might', text: '+10% damage.', fmt: m => '+' + r1(10 * m) + '% damage.', mods: { dmgMult: 0.10 } },
   cleanlanding: { big: true, ride: true, name: 'Boon of the Clean Landing', text: 'A landing without a bail gives a shield pip, at most one per 8 s.', fmt: m => 'A landing without a bail gives a shield pip, at most one per ' + landPipSec(m) + ' s.', mods: { landPip: 1 } },
   vigor:     { name: 'Blessing of Vigor', text: '+20 max health and heal 20.', fmt: m => '+' + Math.round(20 * m) + ' max health and heal ' + Math.round(20 * m) + '.', mods: { maxLp: 20 }, heal: 20 },
   haste:     { name: 'Blessing of Haste', text: 'Your monsters attack 10% faster.', fmt: m => 'Your monsters attack ' + r1(10 * m) + '% faster.', mods: { monsterRate: 0.10 } },
   guard:     { name: 'Blessing of the Guard', text: '+1 armour.', fmt: m => '+' + Math.round(m) + ' armour.', mods: { armour: 1 } },
-  longline:  { big: true, ride: true, name: 'Boon of the Long Line', text: 'Your line can run one link longer before its pay stops climbing.', fmt: m => 'Your line can run ' + lineLinks(m) + ' more link' + (lineLinks(m) > 1 ? 's' : '') + ' before its pay stops climbing.', mods: { lineMax: 1 } },
+  longline:  { big: true, ride: true, name: 'Boon of the Long Line', text: 'Your combo stays open 0.4 s longer on the ground.', fmt: m => 'Your combo stays open ' + comboWinSec(m) + ' s longer on the ground.', mods: { comboWin: 0.4 } },
   renewal:   { name: 'Blessing of Renewal', text: 'Regain 1 health every 4 s.', fmt: m => 'Regain 1 health every ' + r1(4 / m) + ' s.', mods: { regen: 0.25 } }
 };
 

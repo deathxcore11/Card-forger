@@ -62,12 +62,13 @@ export const makeRide = () => ({ on: false, heading: 0, speed: 0, crouch: 0, jum
   grind: null, manual: false, bal: 0, bailT: 0, combo: newCombo(), lastLandVy: 0, revertT: 0, sparkT: 0, rvy: 0, specialReady: false });
 export const newCombo = () => ({ pts: 0, names: {}, n: 0, list: [], seals: {} });
 export const comboValue = c => Math.round(c.pts * Math.max(1, Object.keys(c.names).length));
-export const lineMul = (r, g) => 1 + BOWL.chainStep * Math.min(BOWL.chainMax + (g && g.mods ? Math.floor((g.mods.lineMax || 0) + 1e-9) : 0), Math.max(0, (r.chainUp || 0) - 1));       // Boon of the Long Line: the top of the line climbs further
+export const lineMul = r => 1 + BOWL.chainStep * Math.min(BOWL.chainMax, Math.max(0, (r.chainUp || 0) - 1));
+const comboWin = g => CTRL.comboT + ((g.mods && g.mods.comboWin) || 0);       // Boon of the Long Line: the combo stays open longer on the ground
 const endLine = (g, r) => { if (r.chain > 0) g.event('lineend', r.chain); r.chain = 0; r.chainUp = 0; r.chainSig = ''; };
 const AUTO = { 'Lip Air': 1, 'Big Air': 1, 'Crest Launch': 1, Vert: 1, Quarter: 1 };       // what the ground does for the rider: these never count as the trick of a link
 function addTrick(g, r, name, base) {
   const c = r.combo, k = c.names[name] || 0; let v = base; for (let i = 0; i < k; i++) v *= 0.75;
-  c.names[name] = k + 1; c.pts += v; c.n++; c.list.push(name); if (c.list.length > 6) c.list.shift(); r.comboT = CTRL.comboT; g.event('trick', name); if (!AUTO[name]) boundFolio(g);       /* Oren's Bound Folio */       // every new trick refills the 2.5 s combo timer
+  c.names[name] = k + 1; c.pts += v; c.n++; c.list.push(name); if (c.list.length > 6) c.list.shift(); r.comboT = comboWin(g); g.event('trick', name); if (!AUTO[name]) boundFolio(g);       /* Oren's Bound Folio */       // every new trick refills the 2.5 s combo timer
 }
 // a named gap cleared in the air (a park's gap mark, src/sim/parkmarks.js): one trick of its own name, worth a flip's points (no gap value is set in the Bible; the first named trick's weight), the combo's rules as for any trick; returns what it added
 export function gapTrick(g, r, name) { const before = r.combo.pts; addTrick(g, r, name, POINTS.flip); return Math.round(r.combo.pts - before); }
@@ -92,7 +93,7 @@ function specialTick(g, r, F, flipP, grabP, grindP, specialP) {
   addTrick(g, r, SPECIALS[key], (POINTS.flip + POINTS.grab) * (typeof RIDE.specialMul === 'number' ? RIDE.specialMul : 3)); r.combo.special = true; r.specialName = SPECIALS[key]; r.specialT = 0.9; F.meter = 0; r.dirT = null; g.emit('special', g.p.x, g.p.z, 0); return true;
 }
 function bank(g, r) {
-  const special = !!r.combo.special, n = r.combo.n, v = Math.round(comboValue(r.combo) * lineMul(r, g)), F = flowOf(g); r.combo = newCombo(); if (v <= 0) return;
+  const special = !!r.combo.special, n = r.combo.n, v = Math.round(comboValue(r.combo) * lineMul(r)), F = flowOf(g); r.combo = newCombo(); if (v <= 0) return;
   if (g.mods.landPip > 0 && (g.t - (g.landPipAt === undefined ? -1e9 : g.landPipAt)) >= landPipSec(g.mods.landPip)) { g.landPipAt = g.t; giveWard(g, 'landing'); }       // Boon of the Clean Landing: a banked landing gives a shield pip, at most one per its wait
   const fill = g.v2 ? x4Bank(g, v, n) : 1, top = g.v2 ? flowTop(g) : 5;       // the 5 Dec items: Lone Wolf fills Flow faster, Ledger of Lines and Overture Reed count the line, Rally Flag drops; Phoenix Board holds Flow at x4
   F.meter = Math.min(1, (F.meter || 0) + v * (RIDE.meterPerPoint || 1 / 2500)); r.bankSpecial = special;
@@ -123,7 +124,7 @@ export const rideBank = g => { const r = g.p.ride; if (r) bank(g, r); };
 export function knockOff(g) { const r = g.p.ride; if (!r || !r.on || r.bailT > 0) return false; bail(g, r, 'netted'); return true; }       // the Net Thrower's net: a rider on the card is knocked off; one already bailing is not
 function bail(g, r, why) {
   if (g.v2 && phoenix(g, why)) { r.manual = false; r.grabbing = false; r.flipT = 0; r.spin = 0; bank(g, r); return; }       // Phoenix Board: once a stage the bail is caught, the card lands clean and the combo banks
-  const pts = Math.round(comboValue(r.combo) * lineMul(r, g)), X = x4Bail(g, r, why, pts);       // the bail family: Soft Wheels keeps some of the combo, Catch Breath holds Flow, Scar Ledger drops two steps, Spite Bell fires
+  const pts = Math.round(comboValue(r.combo) * lineMul(r)), X = x4Bail(g, r, why, pts);       // the bail family: Soft Wheels keeps some of the combo, Catch Breath holds Flow, Scar Ledger drops two steps, Spite Bell fires
   endLine(g, r); r.vertPark = false;
   if (r.sealRun && Object.keys(r.sealRun).length) { r.sealRun = {}; litOf(g).ver++; } r.combo = newCombo(); r.grind = null; r.grindOwed = null;       // a bail puts the lit seal stones out
   r.manual = false; r.grabbing = false; r.flipT = 0; r.spin = 0; r.bailT = RIDE.bailT; r.speed *= 0.35; r.crouch = 0;
@@ -176,7 +177,7 @@ export function rideTick(g, dt, cmd, mx, mz, hasInput) {
     // pulling the stick back brakes (no carve): below 7 m/s the duelist steps off and runs
     if (r.chain > 0) { r.chainT -= dt; if (r.chainT <= 0) endLine(g, r); }       // the bowl line runs out on the ground
     if (r.revertHold > 0 && !r.manual) { r.revertHold -= dt; if (r.revertHold <= 0) bank(g, r); }       // a Revert held the combo open: with no manual and no new pop in that time it banks
-    if (flick && !r.manual && comboValue(r.combo) > 0) startManual(r, true);       // up-down or down-up on the ground with a combo open: a manual
+    if (flick && !r.manual && comboValue(r.combo) > 0) startManual(g, r, true);       // up-down or down-up on the ground with a combo open: a manual
     if (r.sl180) { const S = r.sl180; S.t -= dt; r.speed = Math.max(0, S.v * S.t / CTRL.slide180T); if (S.t <= 0) { r.sl180 = null; r.heading += 3.141592653589793; r.speed = S.v * CTRL.slide180Keep; } step(g, p, r, dt); if (p.grounded) groundFollow(g, p, r, dt); return true; }       // the 180 slide: the card slides on to a stop, then rides out the other way
     if (r.arc) r.vertG = Math.max(r.vertG || 0, 1.5); if (r.vertG > 0) r.vertG -= dt;       // on a transition, and for 1.5 s after it or after a lip air or a wall turn, the stick behind is never the brake
     if (r.vertG > 0 && !r.manual && hasInput && (mx * sin(r.heading) + mz * cos(r.heading)) < -0.5) { mx = -mx; mz = -mz; }       /* the card has just been turned round by a wall: a stick still held the way that was forward steers along the travel as it did before the turn (it used to carve the card round to face it; with the true stop it would park the rider in the middle of a pump) */
@@ -199,7 +200,7 @@ export function rideTick(g, dt, cmd, mx, mz, hasInput) {
       if (r.pushPh > 0) { r.pushPh -= dt; r.push = r.pushPh > 0 ? Math.max(0, Math.min(1, sin(3.141592653589793 * (1 - r.pushPh / HALT.stroke)))) : 0; } else r.push = 0; }       // one push stroke about every 0.9 s while the card is being pushed up to its speed: a pulse for the rider's pose (the speed itself is the same smooth push as ever)
     if (cmd.jump && !back && !r.manual && r.speed < RIDE.crouchTo * wk) acc += RIDE.crouchPush;       // crouched (the jump held): the card digs in and runs up to its true top
     const top = RIDE.top * (1 + g.mods.move * 0.5); r.speed = Math.max(fwd ? Math.min(r.speed, RIDE.holdMin) : 0, Math.min(top, r.speed + acc * dt)); if (fwd && r.speed < RIDE.holdMin) r.speed = Math.min(RIDE.holdMin, r.speed + RIDE.push * 2 * dt);       // the stick held forward kicks along: a dune climb never drops the rider below 8.5 m/s
-    if (revertPress && !r.manual && comboValue(r.combo) > 0) startManual(r, false);       // the manual button on the ground, with a combo open: a manual
+    if (revertPress && !r.manual && comboValue(r.combo) > 0) startManual(g, r, false);       // the manual button on the ground, with a combo open: a manual
     if (cmd.grab && !r.manual) { if (!r.pslide) { r.pslide = true; addTrick(g, r, 'Powerslide', 120); } r.speed = Math.max(0, r.speed - CTRL.powerslideBrake * dt); if (hasInput) { const want = atan2(mx, mz), d = wrapA(want - r.heading), lim = CTRL.powerslideTurn * dt; r.heading += d > lim ? lim : d < -lim ? -lim : d; } } else r.pslide = false;       // grab on the ground: a Powerslide, a sharp drift that kills speed
     if (r.manual) { manualTick(g, p, r, dt, cmd, jumpPress, hasInput ? mx * ax + mz * az : 0); if (!r.manual) return true; }
     if ((grindPress || (usePress && !/\{use\}/.test(g.prompt || ''))) && !r.manual && trySnap(g, p, r, cmd, true, true)) return true;       // GRIND pressed on the ground beside a rail, a ledge or a lip: the card hops onto it
@@ -374,7 +375,7 @@ function groundFollow(g, p, r, dt) {
   if (kick && r.rvy > 3) { p.vy = r.rvy; r.lastLandVy = 0; addTrick(g, r, 'Kicker', 80); g.emit('ollie', 3, 0, 0); return; }       // off a path kicker's lip: all the climb, and it counts as the world's kickers do
   if (r.rvy > 3 && r.speed > 13) { p.vy *= 1.15; addTrick(g, r, 'Crest Launch', POINTS.crest); g.emit('crest', p.x, p.z, 0); }       // a dune crest taken fast throws the card up a little more, and counts
 }
-const startManual = (r, flick) => { r.manual = true; r.manualFlick = !!flick; r.bal = 0; r.manualT = 0; r.comboT = CTRL.comboT; r.revertHold = 0; r.manFwdIgn = true; r.manRep = (r.combo.names.Manual || 0); };       // (a stick already held forward as the manual starts does not tip it: it counts once it has been let go)
+const startManual = (g, r, flick) => { r.manual = true; r.manualFlick = !!flick; r.bal = 0; r.manualT = 0; r.comboT = comboWin(g); r.revertHold = 0; r.manFwdIgn = true; r.manRep = (r.combo.names.Manual || 0); };       // (a stick already held forward as the manual starts does not tip it: it counts once it has been let go)
 function land(g, p, r, cmd) { r.climbTop = undefined; if (r.vert) r.vertG = 1.5;       /* (down from a lip air: the 1.5 s run from the landing, not from the pop) */ r.revertHold = 0; if (r.vertOut !== undefined) { r.heading = r.vertOut; r.vertOut = undefined; }
   if (r.dive) { r.speed = Math.max(r.speed, r.dive.keep); r.dive = null; } r.airJ = 0; if (F3(g)) { const v = fifthTick(g, p, r, true); if (v) addTrick(g, r, 'The Fifth', v); }
   p.grounded = true; r.landSnap = true; r.rvy = 0; const vy = r.lastLandVy || p.vy; p.vy = 0; const hop = r.chain > 0 && !r.vert && r.airT < 0.45 && r.combo.n === 0;       // a short hop off a bowl wall or a roller is not the end of a bowl line
@@ -392,10 +393,10 @@ function land(g, p, r, cmd) { r.climbTop = undefined; if (r.vert) r.vertG = 1.5;
   if (sloppy) { r.combo.pts *= RIDE.sloppyPay; r.stumbleT = 0.35; g.emit('stumble', p.x, p.z, rem); }
   if (r.vert) { r.vert = false; const tricked = r.combo.n > (r.vertN || 0), onArc = r.vertTan > 0 && !!arcAt(g, p), k = tricked ? BOWL.pump : onArc ? ARC.clean : BOWL.keep, cap = onArc ? Math.max(r.vertKeep || 0, RIDE.crouchTo) : RIDE.top;       /* (back on an arc clean: all the speed taken up the wall and 3% more, 6% after a trick, up to the crouch's own top: each pass can go a little higher, to a cap) */ r.speed = Math.min(cap, Math.max(r.speed, (r.vertKeep || 0) * k)); r.vertBack = r.speed; r.vertKeep = 0; } else r.vertBack = 0;       // back down a wall: the speed taken up it comes back, so two walls are a half pipe; a trick in that air pumps a little more
   if (r.slamDrop) { r.slamDrop = false; r.iT = CTRL.iframes; p.iframeT = r.iT; const R2 = CTRL.slamClear * CTRL.slamClear; for (const b of g.eb || []) if (b.on && (b.x - p.x) * (b.x - p.x) + (b.z - p.z) * (b.z - p.z) < R2) b.on = false; g.emit('slamdrop', p.x, p.z, 0); }       // a Slam Drop lands: i-frames, and the enemy shots near it are wiped (the slam itself fires as the combo banks)
-  let rev = false; if (r.revertT > 0 && vy < -4) { addTrick(g, r, 'Revert', POINTS.revert); r.revertT = 0; rev = true; r.revertSlideT = 0.3; if (cmd.revert) { startManual(r, false); return; } }       // a revert chains into a manual while the button is held
+  let rev = false; if (r.revertT > 0 && vy < -4) { addTrick(g, r, 'Revert', POINTS.revert); r.revertT = 0; rev = true; r.revertSlideT = 0.3; if (cmd.revert) { startManual(g, r, false); return; } }       // a revert chains into a manual while the button is held
   if (letGo) r.manualHold = true;       // the slide still held from the grab is not a manual
-  if (r.manualArm !== undefined && r.clk - r.manualArm < 0.4) { r.manualArm = undefined; startManual(r, true); return; }       // flicked just before landing: land into a manual
-  if ((cmd.revert || (cmd.slide && !letGo)) && comboValue(r.combo) > 0) { startManual(r, false); return; }       // the manual button held on landing: a manual, the combo stays open (C held still works)
+  if (r.manualArm !== undefined && r.clk - r.manualArm < 0.4) { r.manualArm = undefined; startManual(g, r, true); return; }       // flicked just before landing: land into a manual
+  if ((cmd.revert || (cmd.slide && !letGo)) && comboValue(r.combo) > 0) { startManual(g, r, false); return; }       // the manual button held on landing: a manual, the combo stays open (C held still works)
   if (halves >= 2) answerTrick(g, 'spin', p.x, p.y, p.z); if (bigAir) answerTrick(g, 'air', p.x, p.y, p.z);
   if (bigAir && g.mods.duneAir > 0 && g.map.regionAt && g.map.regionAt(p.x, p.z).type === 0) { const k = 1 + 0.6 * g.mods.duneAir, s0 = g.nameSrc('dune-kite'); explode(g, p.x, p.y, p.z, 6 * k, 0, 14 * k, 0xf3c978, 'Dune Kite'); g.curSrc = s0; g.emit('slam', p.x, p.z, 6 * k); }       // Dune Kite
   { const ax = sin(r.heading), az = cos(r.heading), down = (heightAt(p.x, p.z) - heightAt(p.x + ax * 2, p.z + az * 2)) / 2, fall = atan2(-(vy || 0), Math.max(1, r.speed)), slope = atan2(down, 1), mis = Math.abs(fall - slope) * 57.3;       // AI v1 feel table: the angle between the fall and the ground along the travel
@@ -415,7 +416,7 @@ function manualTick(g, p, r, dt, cmd, jumpPress, along) {
   if (r.manualFlick) { if (jumpPress) { r.manual = false; r.manualFlick = false; addTrick(g, r, 'Manual', POINTS.manualPerSecond * (r.manualT || 0)); r.crouch = 0.001; return; } }       // a flick manual ends with an ollie, the combo still open
   else if (!cmd.slide && !cmd.revert) { r.manual = false; addTrick(g, r, 'Manual', POINTS.manualPerSecond * (r.manualT || 0)); bank(g, r); return; }
   const mt0 = r.manualT || 0; r.manualT = mt0 + dt; if (Math.floor(r.manualT) > Math.floor(mt0)) answerTrick(g, 'manual', p.x, p.y, p.z);
-  r.comboT = CTRL.comboT;       // a manual holds the combo open; the balance is what ends it
+  r.comboT = comboWin(g);       // a manual holds the combo open; the balance is what ends it
   if (r.manFwdIgn && !(along > 0.5)) r.manFwdIgn = false; const inp = r.manFwdIgn || Math.abs(along) < 0.3 ? 0 : along;
   { const k = Math.min(MANUAL.growCap, Math.max(0, r.manualT - MANUAL.calm)), ez = (g.opts && g.opts.rideAssist ? GRIND.assist : 1) * balanceK(g), rp = 1 + MANUAL.repeat * Math.min(MANUAL.repeatCap, r.manRep || 0);
     if (r.manualT > MANUAL.calm / rp) r.bal += (r.bal * (MANUAL.lean + MANUAL.leanGrow * k) - Math.abs(sin(r.manualT * 2.3)) * (MANUAL.sway + MANUAL.swayGrow * k)) * ez * rp * dt;       // (it sags back onto the tail in pulses, so the hold is a push forward)
@@ -447,7 +448,7 @@ function trySnap(g, p, r, cmd, down, press) {
   const rp = chain ? r.grindRep || 0 : (r.combo.gr || 0); if (!chain) r.combo.gr = rp + 1; r.grindRep = rp;       // how many grinds this combo already holds: each makes the next tip faster
   r.grind = { rep: rp, s, t: best.t, L: best.L, dir, run: chain ? r.grindRun || 0 : 0, speed: Math.max(6, Math.abs(along) * GRIND.keepAlong + hs * (1 - GRIND.keepAlong)) * (1 + (g.mods.grindSpeed || 0)), time: chain && r.grindOwed ? r.grindOwed[2] : 0, name: chain && r.grindOwed ? r.grindOwed[0] : GRINDS[cmd.f > 0.4 ? 1 : cmd.f < -0.4 ? 2 : Math.abs(cmd.r || 0) > 0.4 ? 3 : 0] };
   if (F3(g) && !chain) { const pace = FEEL3.pace * (1 + (g.mods.grindSpeed || 0)); if (r.grind.speed > pace) { const sur = r.grind.speed - pace; r.grind.speed = pace + FEEL3.keep * sur; r.grind.store = (1 - FEEL3.keep) * sur; } } r.airJ = 0;
-  if (r.grind.name === 'Nosegrind' && !chain) r.grind.speed *= CTRL.nosegrindSpeed; r.comboT = CTRL.comboT;       // a new rail refills the combo timer; a Nosegrind is faster
+  if (r.grind.name === 'Nosegrind' && !chain) r.grind.speed *= CTRL.nosegrindSpeed; r.comboT = comboWin(g);       // a new rail refills the combo timer; a Nosegrind is faster
   r.grindOwed = null; if (!chain) r.bal = 0; r.flipT = 0; r.grabbing = false; p.vy = 0; p.grounded = false; g.emit('grind', 1, 0, 0);
   if (s[6] === 'card') { const L = litOf(g), key = s[7] + ',' + s[8]; if (!L.cards[key]) { L.cards[key] = [(s[0] + s[3]) / 2, s[1], (s[2] + s[5]) / 2]; L.ver++; addTrick(g, r, 'Lit Card', POINTS.cardLit); g.emit('cardlit', L.cards[key][0], L.cards[key][2], s[1]); } }       // a stone card lights for good the first time it is ground
   return true;
@@ -455,7 +456,7 @@ function trySnap(g, p, r, cmd, down, press) {
 function grindTick(g, p, r, dt, cmd, jumpPress) {
   const G = r.grind, s = G.s, ux = (s[3] - s[0]) / G.L, uz = (s[5] - s[2]) / G.L, slope = (s[4] - s[1]) / G.L * G.dir;
   G.speed = Math.max(4, Math.min(RIDE.top, G.speed + (-slope * 12 - 0.35) * dt)); G.t += G.dir * G.speed * dt / G.L; G.time += dt;
-  r.comboT = CTRL.comboT; G.run = (G.run || 0) + dt; r.grindRun = G.run;       // a rail holds the combo open; the balance is what ends it
+  r.comboT = comboWin(g); G.run = (G.run || 0) + dt; r.grindRun = G.run;       // a rail holds the combo open; the balance is what ends it
   { const rp = 1 + GRIND.repeat * Math.min(GRIND.repeatCap, G.rep || 0), k = Math.min(GRIND.growCap, Math.max(0, G.run - GRIND.calm / rp)), ez = (g.opts && g.opts.rideAssist ? GRIND.assist : 1) * rp * balanceK(g);
     if (G.run > GRIND.calm / rp) r.bal += (r.bal * (GRIND.lean + GRIND.leanGrow * k) + sin(G.run * 1.9) * (GRIND.sway + GRIND.swayGrow * k)) * ez * dt;
     r.bal += (cmd.r || 0) * GRIND.fix * dt; }
@@ -535,7 +536,7 @@ function pop(g, p, r, ux, uz, park, A) {
   { const timed = park && r.relT !== undefined && r.clk - r.relT < 0.6, add = timed ? 2 * RIDE.gravity * (RIDE.popLo + (RIDE.popHi - RIDE.popLo) * (r.relK || 0)) * ARC.stack : 0; if (up || add) p.vy = Math.sqrt(p.vy * p.vy + up + add); r.relT = undefined; }       // the jump let go on the way up the wall: its ollie stacks on the lip's own launch (half its height: the lip already throws the card a rider and more over the coping); ridden off with nothing let go, the card still goes up, lower
   const hn = hx * ux + hz * uz, h0 = r.heading; if (park && hn < 0.85) r.heading = atan2(hx - 2 * hn * ux, hz - 2 * hn * uz); else r.heading += 3.141592653589793; flipStick(g, r, h0); if (park) { r.vertOut = r.heading; r.heading = atan2(-ux, -uz); }       // the launch lock: over the lip the card goes straight up the wall's own line (no drift along the lip) and falls back into the transition; it rides out on vertOut when it lands       // a park lip air taken near square comes straight back down the same line (the back-and-forth of a bowl); a glancing one comes off the wall the way a ball would, on along the bowl
   r.speed *= park ? 0.14 : 0.2; if (A) r.speed = A.vert ? ARC.drift : ARC.drift70; r.vertTan = A ? Math.sqrt(1 - A.cos * A.cos) / (A.cos > 0.03 ? A.cos : 0.03) : 0;       /* (for the view: the slope of the wall the card left, so it stays square to it over the lip) */ r.lastLandVy = 0; r.vertPark = park; if (park) r.rvy = 0;
-  if (park) { const c = r.combo; c.pts += POINTS.lip; c.n++; c.list.push('Lip Air'); if (c.list.length > 6) c.list.shift(); r.comboT = CTRL.comboT; g.event('trick', 'Lip Air'); } else addTrick(g, r, 'Quarter', POINTS.vert);       // a park wall's own lift: a few points and a line in the list, never a trick of its own (it does not multiply the combo)
+  if (park) { const c = r.combo; c.pts += POINTS.lip; c.n++; c.list.push('Lip Air'); if (c.list.length > 6) c.list.shift(); r.comboT = comboWin(g); g.event('trick', 'Lip Air'); } else addTrick(g, r, 'Quarter', POINTS.vert);       // a park wall's own lift: a few points and a line in the list, never a trick of its own (it does not multiply the combo)
   g.emit('ollie', 2, 0, 0); if (park) g.emit('lipair', p.x, p.z, r.vertKeep); return true;
 }
 // the way out of any hole in a skate place (owner's rule: no slope ever traps the rider): rolling at a wall too tall to float over (more than 1.4 m, up to CLIMB.max) with the jump held,
