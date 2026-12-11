@@ -1,14 +1,15 @@
 // The family traits (SUM-02, LEDGER-12 f; Randall's yes 11 Dec): every base summon of a family carries the family's one shared trait, and each trait is one rule here.
 // The words are the plan's (src/data/roster-plan.gen.js families[].trait, shown on the card by roster.js familyTrait). Numbers the words leave open are TRAIT below, starting values.
 // Built so far: every written trait except Shadow ("cannot be targeted": a summon has no hit points and nothing targets it) and Fossil ("return after being knocked out": a summon is never knocked out).
-// Core and Song have no trait written: waiting on the owner's yes to the drafts. Only a base summon carries a trait; a Fusion, God or Secret does not.
+// Core and Song: D5 (his yes 11 Dec 1:04 PM ET). Only a base summon carries a trait; a Fusion, God or Secret does not.
 // Pure sim: no browser, no clock, no random of its own (the combat stream is the caller's).
 import { rosterOf } from '../data/roster.js';
 import { heightAt } from './terrain.js';
 import { solidAt } from './colliders.js';
 import { CC } from '../data/moves.js';
 import { each, fusionState, putCC } from './fusion.js';
-import { dropPickup, PICK_COIN, damageEnemy } from './combat.js';
+import { dropPickup, PICK_COIN, damageEnemy, setChainGrow } from './combat.js';
+import { BEAT } from './beat.js';
 import { healP } from './items4.js';
 
 export const TRAIT = {
@@ -17,6 +18,8 @@ export const TRAIT = {
   glacier: { cut: 0.2 }, snowfall: { more: 2 }, 'crystal-cave': { share: 0.15, r: 2.6 }, dawn: { mul: 1.25, secs: 60 }, stars: { per: 0.01, cap: 0.3 },
   'temple-bell': { pips: 1 }, grave: { per: 0.01, every: 50, cap: 0.3 }, moon: { strong: 1.2, weak: 0.9, cycle: 20 }, nightmare: { mul: 1.25 },
   mountain: { mul: 1.2, rise: 1 }, dune: { slow: 0.15, drop: 0.5, keep: 4, r: 1.6, max: 10 }, swamp: { slow: 0.10 }, garden: { every: 40, heal: 1 },
+  'core-fire': { mul: 1.2 }, 'core-lightning': { grow: 1.1 }, 'core-ice': { mul: 1.15 }, 'core-light': {}, 'core-dark': { lp: 1, gap: 2 }, 'core-earth': { secs: 2 }, 'core-poison': {}, 'core-wind': { more: 0.3 }, song: { mul: 1.15, span: 0.125 },
+  shadow: { secs: 1, every: 5 }, fossil: { rest: 20 },
   fang: { capMul: 2 }, flock: { per: 0.04 }, twister: { mul: 1.2 }, 'seed-drift': { r: 9, turn: 3.2 }, fungus: { r: 2.4, t: 4 }, 'frozen-sea': {}, 'stained-glass': {}
 };
 const FAM = new Map();
@@ -47,6 +50,9 @@ export function traitDmg(g, own, i) {
     case 'flock': n = 1 + T.per * onField(g, 'flock', own); break;
     case 'twister': n = (sm & ELB.wind) ? T.mul : 1; break;
     case 'thunder-drum': n = g.fxLoud === own ? T.mul : 1; break;
+    case 'core-fire': n = (sm & ELB.fire) || (e.burn && e.burn[i] > 0) ? 1 : T.mul; break;       // D5: the opener rewards a fresh enemy
+    case 'core-ice': n = ((sm & ELB.ice) && e.root[i] > 0) ? T.mul : 1; break;       // Frozen enemies take 15% more
+    case 'song': { const B = g.beat; if (B) { const f = (B.pos / BEATSUB) % 1; n = (f < T.span || f > 1 - T.span) ? T.mul : 1; } break; }       // hits on the beat
     default: n = 1;
   }
   return n;
@@ -65,23 +71,26 @@ export const traitCastEnd = g => { g.fxLoud = null; };
 // a landed hit (fusion.js hit): Thunder Drum's louder third attack Staggers; Frozen Sea's first hit on an enemy Chills; Gem drops a chip on a crit; Stained Glass adds a second element
 export function traitHit(g, B, own, i, crit, status, lvl) {
   const fam = famOfM(own); if (!fam) return; const e = g.en, S = fusionState(g);
+  if (fam === 'shadow') { if (e.alive[i] && !(e.shyCd[i] > 0)) { e.shy[i] = TRAIT.shadow.secs; e.shyCd[i] = TRAIT.shadow.every; } return; }       // SUM-14: it cannot target you for 1 s, once per enemy every 5 s
   if (fam === 'thunder-drum' && g.fxLoud === own && e.alive[i]) putCC(g, i, CC.stop, TRAIT['thunder-drum'].stop);
   else if (fam === 'frozen-sea') { if (!S.fs[i] && e.alive[i]) { S.fs[i] = 1; status(g, i, 'ice', B, 0, lvl); } }
   else if (fam === 'gem') { if (crit) dropPickup(g, PICK_COIN, e.x[i], e.y[i], e.z[i], 1); }
   else if (fam === 'stained-glass' && e.alive[i]) { const own0 = B.chain[0].el; let second = null; if (g.field) for (const m of g.field.monsters) { if (!m || m === own) continue; const D = rosterOf(m.id); const el = D && D.element; if (el && el !== own0) { second = el; break; } } if (second) status(g, i, second, B, 1, lvl); }
 }
 // a status was just put on enemy i by `own` (fusion.js status): Snowfall's Chill lasts longer; Swamp's Venom slows; Fang's Venom stacks higher; Garden heals as it poisons
-export function traitStatusLen(g, own, el) { return famOfM(own) === 'snowfall' && el === 'ice' ? TRAIT.snowfall.more : 0; }
+export function traitStatusLen(g, own, el) { const f = famOfM(own); return f === 'snowfall' && el === 'ice' ? TRAIT.snowfall.more : f === 'core-wind' && el === 'wind' ? TRAIT['core-wind'].more : 0; }
 export const traitVenomCap = (g, own, cap) => (famOfM(own) === 'fang' ? cap * TRAIT.fang.capMul : cap);
 export function traitPoisoned(g, own, i, fresh) {
   const fam = famOfM(own); if (!fam) return;
   if (fam === 'swamp') fusionState(g).swp[i] = 1;
+  else if (fam === 'core-poison' && fresh) { const S = fusionState(g); S.venom[i] = Math.min(255, S.venom[i] + 1); }       // D5: the first poison an enemy takes from them is two stacks
   else if (fam === 'garden' && fresh) { g.gardenN = (g.gardenN | 0) + 1; if (g.gardenN % TRAIT.garden.every === 0) healP(g, TRAIT.garden.heal); }
 }
 // an enemy died (fusion.js onDeath, before its statuses are cleared)
 export function traitDeath(g, B, own, i, x, z, lvl) {
   const fam = famOfM(own); if (!fam) return; const S = fusionState(g), e = g.en;
-  if (fam === 'crystal-cave' && (S.el[i] & ELB.ice) && e.root[i] > 0) { const T = TRAIT['crystal-cave'], d = e.mhp[i] * T.share; each(g, x, z, T.r, i, j => damageEnemy(g, j, d, { noCrit: true, noChain: true, elem: ELB.ice })); }
+  if (fam === 'core-dark' && (S.el[i] & ELB.dark) && (g.coreDarkAt === undefined || g.t - g.coreDarkAt >= TRAIT['core-dark'].gap)) { g.coreDarkAt = g.t; healP(g, TRAIT['core-dark'].lp); }       // D5: a Cursed kill gives 1 LP, at most once per 2 s
+  else if (fam === 'crystal-cave' && (S.el[i] & ELB.ice) && e.root[i] > 0) { const T = TRAIT['crystal-cave'], d = e.mhp[i] * T.share; each(g, x, z, T.r, i, j => damageEnemy(g, j, d, { noCrit: true, noChain: true, elem: ELB.ice })); }
   else if (fam === 'fungus' && (S.el[i] & ELB.poison)) { const T = TRAIT.fungus; S.zones.push({ x, z, r: T.r, t: T.t, dps: 0, el: 'poison', B: null, lvl, cloud: ['poison'] }); }
 }
 // every tick: Dune's sand trail and Swamp's slow, written as a share of speed on the enemies they hold (enemies.js reads e.slowK once and clears it)
@@ -98,7 +107,22 @@ export function traitTick(g, dt) {
 // a park ring or a chest was used (field.js chooseCard): Temple Bell gives a shield pip (a Ward block)
 export function traitRing(g) { if (g.field && onField(g, 'temple-bell')) g.wardHits = (g.wardHits | 0) + TRAIT['temple-bell'].pips; }
 // the damage the player takes: Glacier takes a fifth off while the rider grinds
+// Fossil (SUM-14): once a stage, a hit that would end you leaves you at 1 LP, and the Fossil summon rests (stops attacking) for 20 s
+export function traitSave(g) {
+  if (!g.field || g.fossilStage === (g.stageN | 0)) return false;
+  for (const m of g.field.monsters) if (m && !(m.rest > 0) && famOf(m.id) === 'fossil') { g.fossilStage = g.stageN | 0; m.rest = TRAIT.fossil.rest; g.p.hp = 1; g.event('banner', 'The Fossil takes the blow and rests.'); return true; }
+  return false;
+}
 export function traitHurt(g, n) { const r = g.p.ride; return r && r.grind && onField(g, 'glacier') ? n * (1 - TRAIT.glacier.cut) : n; }
 // Seed Drift: a shot fired by its summon turns a little toward the nearest enemy each tick (weapons.js updateShots reads s.drift)
 export function traitShot(g, s, i) { if (s.drift && famOfM(ownerOf(g)) === 'seed-drift') s.drift[i] = 1; }
 export const DRIFT = TRAIT['seed-drift'];
+const BEATSUB = BEAT.sub;
+// Core Lightning: each jump of a chain it starts hits 10% harder than the one before (combat.js chain reads it)
+setChainGrow(g => (famOfM(ownerOf(g)) === 'core-lightning' ? TRAIT['core-lightning'].grow : 1));
+// a status was just put on enemy i (fusion.js status), after the timer is set: Core Light's Reveal also Reveals the nearest enemy; Core Earth's Stagger amplifies for 2 s
+export function traitApplied(g, B, own, i, el, wasEl, status, lvl, depth) {
+  const fam = famOfM(own); if (!fam) return; const e = g.en, S = fusionState(g);
+  if (fam === 'core-light' && el === 'light' && depth === 0) { let best = -1, bd = 1e18; for (let j = 0; j < e.max; j++) { if (j === i || !e.alive[j]) continue; const dx = e.x[j] - e.x[i], dz = e.z[j] - e.z[i], d = dx * dx + dz * dz; if (d < bd && d < 144) { bd = d; best = j; } } if (best >= 0 && !(S.el[best] & ELB.light)) status(g, best, 'light', B, 2, lvl); }
+  else if (fam === 'core-earth' && el === 'earth') S.erT[i] = g.t + TRAIT['core-earth'].secs;
+}

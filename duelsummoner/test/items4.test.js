@@ -22,7 +22,7 @@ const put = (g, k, id, level) => { g.field.monsters[k] = { id, level: level || 1
 test('the 5 Dec items: every planned new id is in the data, dealt, with a line; a legendary is one copy', () => {
   const ids = [...PLAN.REWORKED, ...PLAN.BAIL, ...PLAN.ROLE, ...PLAN.CONVERTERS, ...PLAN.NEW_LEGENDARIES, ...PLAN.TO_CODE.filter(id => id !== 'aspect-vial')];
   for (const id of ids) { assert.ok(ITEMS4[id], id + ' in items4'); assert.ok(liveItem(id), id + ' dealt'); assert.ok(ITEMS[id].text && !/card throw|undefined/i.test(ITEMS[id].text), id); if (ITEMS[id].rarity === 'legendary') assert.ok(ITEMS[id].unique, id); }
-  assert.equal(Object.values(ITEMS).filter(x => liveItem(Object.keys(ITEMS).find(k => ITEMS[k] === x)) && x.rarity === 'legendary').length, 21, '21 legendaries in all');
+  assert.equal(Object.values(ITEMS).filter(x => liveItem(Object.keys(ITEMS).find(k => ITEMS[k] === x)) && x.rarity === 'legendary').length, 22, '22 legendaries in all');
 });
 
 test('every 5 Dec item at once: twenty seconds of riding and fighting, nothing throws', () => {

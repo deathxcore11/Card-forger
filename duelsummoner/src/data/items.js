@@ -31,13 +31,16 @@ export const PLANNED_ITEMS = ['Summoner\'s Chalk', 'Mirror Shard', 'Soul Lantern
 
 // text(m): the blessing's line at a rarity multiplier m (1, 1.5, 2, 3)
 const r1 = n => Math.round(n * 10) / 10;
+// D1 (11 Dec): the Clean Landing's wait by rarity multiplier (Common 8 s, Rare 5.5, Epic 4, Legendary 3) and the Long Line's links (+1, +1, +2, +3)
+export const landPipSec = m => (m >= 3 ? 3 : m >= 2 ? 4 : m >= 1.5 ? 5.5 : 8);
+export const lineLinks = m => Math.max(1, Math.floor(m + 1e-9));
 export const BLESSINGS = {
   might:     { name: 'Blessing of Might', text: '+10% damage.', fmt: m => '+' + r1(10 * m) + '% damage.', mods: { dmgMult: 0.10 } },
-  swiftness: { name: 'Blessing of Swiftness', text: '+8% move speed.', fmt: m => '+' + r1(8 * m) + '% move speed.', mods: { move: 0.08 } },
+  cleanlanding: { big: true, ride: true, name: 'Boon of the Clean Landing', text: 'A landing without a bail gives a shield pip, at most one per 8 s.', fmt: m => 'A landing without a bail gives a shield pip, at most one per ' + landPipSec(m) + ' s.', mods: { landPip: 1 } },
   vigor:     { name: 'Blessing of Vigor', text: '+20 max health and heal 20.', fmt: m => '+' + Math.round(20 * m) + ' max health and heal ' + Math.round(20 * m) + '.', mods: { maxLp: 20 }, heal: 20 },
   haste:     { name: 'Blessing of Haste', text: 'Your monsters attack 10% faster.', fmt: m => 'Your monsters attack ' + r1(10 * m) + '% faster.', mods: { monsterRate: 0.10 } },
   guard:     { name: 'Blessing of the Guard', text: '+1 armour.', fmt: m => '+' + Math.round(m) + ' armour.', mods: { armour: 1 } },
-  plenty:    { name: 'Blessing of Plenty', text: '+15% XP.', fmt: m => '+' + r1(15 * m) + '% XP.', mods: { xp: 0.15 } },
+  longline:  { big: true, ride: true, name: 'Boon of the Long Line', text: 'Your line can run one link longer before its pay stops climbing.', fmt: m => 'Your line can run ' + lineLinks(m) + ' more link' + (lineLinks(m) > 1 ? 's' : '') + ' before its pay stops climbing.', mods: { lineMax: 1 } },
   renewal:   { name: 'Blessing of Renewal', text: 'Regain 1 health every 4 s.', fmt: m => 'Regain 1 health every ' + r1(4 / m) + ' s.', mods: { regen: 0.25 } }
 };
 
@@ -65,7 +68,6 @@ Object.assign(BLESSINGS, {
   agility:    { big: true, name: 'Boon of Agility', text: 'Dash cooldown 8% shorter.', fmt: m => 'Dash cooldown ' + r1(8 * m) + '% shorter.', mods: { dashCd: 0.08 } },
   reaching:   { big: true, name: 'Boon of Breadth', text: 'Area attacks cover 8% more ground.', fmt: m => 'Area attacks cover ' + r1(8 * m) + '% more ground.', mods: { reach: 0.08 } },
   plunder:    { big: true, name: 'Boon of Plunder', text: '+10% coins.', fmt: m => '+' + r1(10 * m) + '% coins.', mods: { coinMult: 0.10 } },
-  keensight:  { big: true, name: 'Boon of Keen Sight', text: 'See 12% further across the fog.', fmt: m => 'See ' + r1(12 * m) + '% further across the fog.', mods: { sight: 0.12 } },
   magnetism:  { big: true, name: 'Boon of Magnetism', text: '+15% pickup range.', fmt: m => '+' + r1(15 * m) + '% pickup range.', mods: { pickup: 0.15 } },
   // ride boons (card riding plan section 11)
   pop:        { big: true, ride: true, name: 'Boon of the Pop', text: 'Ollies go 8% higher.', fmt: m => 'Ollies go ' + r1(8 * m) + '% higher.', mods: { ridePop: 0.08 } },
@@ -74,7 +76,6 @@ Object.assign(BLESSINGS, {
   flowkeep:   { big: true, ride: true, name: 'Boon of Flow', text: 'Flow holds 2 s longer before it falls.', fmt: m => 'Flow holds ' + r1(2 * m) + ' s longer.', mods: { flowHold: 2 } },
   quake:      { big: true, ride: true, name: 'Boon of the Quake', text: 'Landing slams reach 10% further.', fmt: m => 'Slams reach ' + r1(10 * m) + '% further.', mods: { slamSize: 0.10 } },
   rails:      { big: true, ride: true, name: 'Boon of Rails', text: 'Grinds run 8% faster.', fmt: m => 'Grinds run ' + r1(8 * m) + '% faster.', mods: { grindSpeed: 0.08 } },
-  socket:     { big: true, socket: true, name: 'Boon of the Fourth Socket', text: 'Your strongest summon opens a fourth modifier slot.', fmt: m => 'Your strongest summon opens a fourth modifier slot.', mods: {} }       // no Boon of Tempo: it sped up the card throw, and the duelist never attacks (5 Dec)
 });
 // the 14 boon lines (src/data/boonlines.js): taken again for the next rank, then the capstone
 import { lineBlessings } from './boonlines.js';

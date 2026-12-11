@@ -7,10 +7,11 @@ import { smashProps } from './smash.js';
 import { solidAt } from './colliders.js';
 import { FUSION as F, kitOf, REACT_KIND, RX12, RX_BEAT2, STOPPERS, reactionOf, FORMS, FORM, LINK, DIRECTIONAL, hashKey, pickLink, LAB_KEY, joinOf, JOINS } from '../data/fusion.js';
 import { FUSIONS, MONSTERS, MARKS } from '../data/cards.js';
-import { ELEMENTS } from '../data/elements.js';
+import { ELEMENTS, elemBits } from '../data/elements.js';
 import { KIND_LIST } from '../data/enemies.js';
 import { CFG } from '../data/config.js';
 import { damageEnemy, addFx, dropPickup, PICK_XP, chainFrom } from './combat.js';
+import { damageOf, def } from './field.js';
 import { fireShot, fireLob, fireHoming, KIND_FIRE } from './weapons.js';
 import { monsterMul } from './ledger.js';
 import { powerOf } from '../data/summonMods.js';
@@ -23,7 +24,7 @@ import { crownFirst, extraScale, reactTimes, godAt, godDur, meterKill, mutationO
 import { lingerK, holdK, spreadChance, echoK, overtureK, tf, tfBest } from './tomes.js';
 import { moveKit, MV, TW, CC } from '../data/moves.js';
 import { BEAT } from './beat.js';
-import { traitDmg, traitCastStart, traitCastEnd, traitHit, traitStatusLen, traitVenomCap, traitPoisoned, traitDeath, traitTick, ownerOf } from './traits.js';
+import { traitDmg, traitCastStart, traitCastEnd, traitHit, traitStatusLen, traitVenomCap, traitPoisoned, traitDeath, traitTick, traitApplied, ownerOf } from './traits.js';
 
 const ELS = ['fire', 'lightning', 'ice', 'poison', 'wind', 'earth', 'light', 'dark'], EI = Object.fromEntries(ELS.map((e, i) => [e, i]));
 const COL = { fire: 0xf08040, ice: 0x8fd8f0, lightning: 0xffe060, poison: 0x8ad048, wind: 0xbfeee0, earth: 0xc09050, light: 0xfff0b0, dark: 0x8a5ac0 };
@@ -105,13 +106,13 @@ export function fusionState(g) {
   const n = g.en.max;
   g.fx3 = { casts: [], ci: 0, q: [], zones: [], bank: F.reactPerSec, loopCd: 0, meter: 0, kills0: g.kills | 0, elites0: g.elitesKilled | 0, reactions: 0, reactBy: {}, stoppers: 0, stopperNames: [], tick: 0, zoneT: 0, fling: 0, totems: [], pulses: 0,
     on: new Uint8Array(n), act: [], el: new Uint8Array(n), elT: new Float32Array(n * 8), rc: new Float32Array(n), venom: new Uint8Array(n), venomAcc: new Float32Array(n), chill: new Uint8Array(n), flask: new Uint8Array(n), shard: 8, kvx: new Float32Array(n), kvz: new Float32Array(n), zn: new Int32Array(n), maxLayer: 0,
-    fs: new Uint8Array(n), swp: new Uint8Array(n), shred: new Float32Array(n), lnkG: new Int32Array(n), lnkT: new Float32Array(n), lnkN: 0, helpers: [], traps: [], walls: [], gild: new Float32Array(n), ghost: new Uint8Array(n), blight: new Uint8Array(n), og: new Float32Array(n) }, installTwistHooks(g);       // the twists' state: shred and link timers, helpers, traps, walls
+    fs: new Uint8Array(n), swp: new Uint8Array(n), pushT: new Float32Array(n), erT: new Float32Array(n), levT: new Float32Array(n), shred: new Float32Array(n), lnkG: new Int32Array(n), lnkT: new Float32Array(n), lnkN: 0, helpers: [], traps: [], walls: [], gild: new Float32Array(n), ghost: new Uint8Array(n), blight: new Uint8Array(n), og: new Float32Array(n) }, installTwistHooks(g);       // the twists' state: shred and link timers, helpers, traps, walls
   return g.fx3;
 }
 const track = (S, i) => { if (!S.on[i]) { S.on[i] = 1; S.act.push(i); } };
-function clear(S, i) { S.fs[i] = 0; S.swp[i] = 0; S.gild[i] = 0; S.ghost[i] = 0; S.blight[i] = 0; S.og[i] = 0; S.shred[i] = 0; S.lnkT[i] = 0; S.flask[i] = 0; S.on[i] = 0; S.el[i] = 0; S.rc[i] = 0; S.venom[i] = 0; S.venomAcc[i] = 0; S.chill[i] = 0; S.kvx[i] = 0; S.kvz[i] = 0; for (let k = 0; k < 8; k++) S.elT[i * 8 + k] = 0; }
+function clear(S, i) { S.erT[i] = 0; S.pushT[i] = 0; S.levT[i] = 0; S.fs[i] = 0; S.swp[i] = 0; S.gild[i] = 0; S.ghost[i] = 0; S.blight[i] = 0; S.og[i] = 0; S.shred[i] = 0; S.lnkT[i] = 0; S.flask[i] = 0; S.on[i] = 0; S.el[i] = 0; S.rc[i] = 0; S.venom[i] = 0; S.venomAcc[i] = 0; S.chill[i] = 0; S.kvx[i] = 0; S.kvz[i] = 0; for (let k = 0; k < 8; k++) S.elT[i * 8 + k] = 0; }
 // a knock: a velocity on the enemy that falls off, never a jump to a new spot
-export function knock(g, i, dx, dz, speed) { const S = fusionState(g), l = Math.sqrt(dx * dx + dz * dz) || 1; if (g.en.ace[i]) speed *= 0.4; S.kvx[i] += dx / l * speed; S.kvz[i] += dz / l * speed; track(S, i); }
+export function knock(g, i, dx, dz, speed) { const S = fusionState(g), l = Math.sqrt(dx * dx + dz * dz) || 1; if (g.en.ace[i]) speed *= 0.4; S.pushT[i] = 0.8; if (g.v2 && g.v2['long-lever']) { speed *= 1.4; S.levT[i] = 2; } S.kvx[i] += dx / l * speed; S.kvz[i] += dz / l * speed; track(S, i); }       // Long Lever: 40% further, and pushed enemies take 10% more for 2 s (items3.js); pushT: Rebound Coil's window
 
 // every enemy within r of (x, z), skip excepted
 export function each(g, x, z, r, skip, fn) { const e = g.en, buf = takeBuf(), c = g.grid.query(x, z, r, buf); for (let k = 0; k < c; k++) { const j = buf[k]; if (j === skip || !e.alive[j]) continue; const dx = e.x[j] - x, dz = e.z[j] - z; if (dx * dx + dz * dz < r * r) fn(j, dx, dz); } freeBuf(); }
@@ -246,10 +247,11 @@ export function chainHit(g, h, i, x, z, dead) {
 
 // ---- elements and reactions ----
 export { status as statusOn };       // (tests: put one element on one enemy)
-const durOf = (g, el) => { const M = g.mods; return (el === 'ice' ? M.durIce : el === 'lightning' ? M.durLightning : el === 'poison' ? M.durPoison : el === 'wind' ? M.durWind : el === 'earth' ? M.durEarth : el === 'light' ? M.durLight : el === 'dark' ? M.durDark : 0) || 0; };
+const durOf = (g, el) => { const M = g.mods; return (el === 'light' && g.v2 && g.v2['appraisers-loupe'] ? 1 : 0) + (el === 'ice' ? M.durIce : el === 'lightning' ? M.durLightning : el === 'poison' ? M.durPoison : el === 'wind' ? M.durWind : el === 'earth' ? M.durEarth : el === 'light' ? M.durLight : el === 'dark' ? M.durDark : 0) || 0; };
 function status(g, i, el, B, depth, lvl, knot) {
   const S = fusionState(g), e = g.en, b = bit(el), had = S.el[i] & ~b; track(S, i);
   const wasEl = S.el[i] & b; S.el[i] |= b; S.elT[i * 8 + EI[el]] = ((el === 'poison' ? F.poisonT : F.statusT) + durOf(g, el) + traitStatusLen(g, ownerOf(g), el)) * lingerK(g);       // Linger: every status lasts longer; durOf: the element line's rank (LEDGER-12 b)
+  traitApplied(g, B, ownerOf(g), i, el, wasEl, status, lvl, depth);       // D5: Core Light's second Reveal, Core Earth's amplifier
   const V = g.v2;
   if (el === 'ice') { S.chill[i]++; if (g.mods.iceCap > 0 && ((g.iceHits = (g.iceHits | 0) + 1) % 4) === 0) S.chill[i] += 2;       // Ice capstone: every 4th Ice hit adds two Chills
     if (S.chill[i] >= (keyOf(B, 'ice') ? 2 : 3) + (V && V['frost-mirror'] ? 1 : 0)) { e.root[i] = Math.max(e.root[i], 2 * holdK(g)); S.chill[i] = 0; tf(g, 'tfRoots'); } }       // Hold: roots last longer
@@ -693,7 +695,7 @@ function helper(g, B, x, z, ctx, own, kind, a, k) {
 }
 // helpers, traps and walls, each tick
 function groundTick(g, S, dt) {
-  const e = g.en, cs = g.curSrc;
+  const e = g.en, cs = g.curSrc, gk = g.v2 && g.v2['masons-trowel'] ? 1 / 1.4 : 1;       // Mason's Trowel: ground effects last 40% longer (they count down slower)
   for (const H of S.helpers) { H.t -= dt; H.cd -= dt; if (H.t <= 0) continue; const o = H.own; if (o && o.id && g.srcIndex) g.curSrc = g.srcIndex(o.id);
     if (H.kind === 'orbit') { if (!o || !g.field.monsters.includes(o)) { H.t = 0; continue; } H.a += TW.orbit.speed * dt; H.x = o.x + sin(H.a) * TW.orbit.r; H.z = o.z + cos(H.a) * TW.orbit.r; H.y = o.y;
       if (H.cd > 0) continue; let any = false; each(g, H.x, H.z, 1.2, -1, j => { any = true; hit(g, H.B, 0, j, H.ctx, H.share); }); if (any) H.cd = TW.orbit.every; continue; }
@@ -701,10 +703,10 @@ function groundTick(g, S, dt) {
     H.x += dx / d * st; H.z += dz / d * st; H.y = e.y[j] + 1;
     if (d < 1.1 && H.cd <= 0) { H.cd = MV.swarm.every; H.hits--; hit(g, H.B, H.k, j, H.ctx, H.share); if (H.hits <= 0) H.t = 0; } }
   if (S.helpers.length) S.helpers = S.helpers.filter(H => H.t > 0);
-  for (const T of S.traps) { T.t -= dt; if (T.t <= 0) continue; let any = false; each(g, T.x, T.z, TW.trap.near, -1, () => { any = true; }); if (!any) continue;
+  for (const T of S.traps) { T.t -= dt * gk; if (T.t <= 0) continue; let any = false; each(g, T.x, T.z, TW.trap.near, -1, () => { any = true; }); if (!any) continue;
     T.t = 0; if (T.own && T.own.id && g.srcIndex) g.curSrc = g.srcIndex(T.own.id); burstAt(g, T.B, 0, T.x, T.z, TW.trap.r, T.ctx, TW.trap.share, -1); g.emit('fxtwist', T.x, T.z, 1, 'trap'); }
   if (S.traps.length) S.traps = S.traps.filter(T => T.t > 0);
-  for (const W of S.walls) { W.t -= dt; if (W.t <= 0) continue; const px = -W.nz, pz = W.nx, hl = TW.wall.len / 2, inW = (x, z) => { const ax = x - W.x, az = z - W.z; return Math.abs(ax * px + az * pz) < hl && Math.abs(ax * W.nx + az * W.nz) < TW.wall.w; };
+  for (const W of S.walls) { W.t -= dt * gk; if (W.t <= 0) continue; const px = -W.nz, pz = W.nx, hl = TW.wall.len / 2, inW = (x, z) => { const ax = x - W.x, az = z - W.z; return Math.abs(ax * px + az * pz) < hl && Math.abs(ax * W.nx + az * W.nz) < TW.wall.w; };
     each(g, W.x, W.z, hl + 1, -1, j => { if (inW(e.x[j], e.z[j])) knock(g, j, W.nx, W.nz, TW.wall.push); });       // what walks into the wall is put back out on the far side
     if (g.eb) for (const b of g.eb) if (b.on && inW(b.x, b.z)) b.on = false; }       // and it stops shots
   if (S.walls.length) S.walls = S.walls.filter(W => W.t > 0);
@@ -775,6 +777,20 @@ const tmp = { x: 0, y: 0, z: 0 };
 // the source a queued event's hits are logged under (src/sim/game.js nameSrc): the show-stopper's moves; a later layer, a burst, a repeat, an echo or a swallow under the summon or Fusion
 // that cast it, as its helpers, traps and Totems are (before 11 Dec all of them went to 'fusion-layer', so a base summon's Spit, Dive, Fall, Mortar and Eruption counted as a Fusion's)
 const EV_SRC = { rxArc: 'reaction', stopper: 'show-stopper', godAll: 'show-stopper', hitAt: 'show-stopper', ringAt: 'show-stopper', beamAt: 'show-stopper', layer: 'fusion-layer', burst: 'fusion-layer', again: 'fusion-layer' };
+// Trap-Layer's Spool (D4): the first time an enemy stands in a ground effect, the nearest summon's first hit lands on it at 30%, once per enemy per effect
+function spool(g, zn, j) {
+  const seen = zn.seen || (zn.seen = new Set()); if (seen.has(j) || !g.field) return; seen.add(j);
+  const e = g.en; let best = null, bd = 1e18; for (const m of g.field.monsters) { if (!m || m.x === undefined) continue; const dx = m.x - e.x[j], dz = m.z - e.z[j], d = dx * dx + dz * dz; if (d < bd) { bd = d; best = m; } }
+  if (!best) return; const s0 = g.curSrc; if (g.srcIndex) g.curSrc = g.srcIndex(best.id);
+  damageEnemy(g, j, damageOf(best) * 0.3, { elem: elemBits(def(best.id).elements), noChain: true, noCrit: true }); g.curSrc = s0;
+}
+// Rebound Coil (D4): a pushed enemy that runs into another deals 8% of its max health (at most 300) to the one it hits; both are Staggered 0.5 s; once a push
+function rebound(g, S, i) {
+  const e = g.en, buf = takeBuf(), c = g.grid.query(e.x[i], e.z[i], 1.6, buf); let hitJ = -1;
+  for (let k = 0; k < c; k++) { const j = buf[k]; if (j === i || !e.alive[j]) continue; const dx = e.x[j] - e.x[i], dz = e.z[j] - e.z[i]; if (dx * dx + dz * dz < 1.2) { hitJ = j; break; } }
+  freeBuf(); if (hitJ < 0) return; S.pushT[i] = 0;
+  putCC(g, i, CC.stop, 0.5); putCC(g, hitJ, CC.stop, 0.5); damageEnemy(g, hitJ, Math.min(300, e.mhp[hitJ] * 0.08), { noCrit: true, noChain: true });
+}
 export function fusionTick(g, dt) {
   const S = fusionState(g), e = g.en;
   S.bank = Math.min(F.reactPerSec, S.bank + F.reactPerSec * dt); S.shard = Math.min(8, S.shard + 8 * dt); S.fling = Math.max(0, S.fling - 6 * dt); if (S.loopCd > 0) S.loopCd -= dt;
@@ -790,6 +806,8 @@ export function fusionTick(g, dt) {
     if (S.el[i] & 8) nPoison++; if ((S.el[i] & 4) && e.root[i] > 0) nFrozen++;
     if (S.og[i] > 0) S.og[i] -= dt;
     if (S.venom[i] > 0 && (S.el[i] & bit('poison'))) { S.venomAcc[i] += S.venom[i] * F.venom * dt * (g.v2 && g.v2['overgrowth-seed'] ? 0.75 : 1) * (S.og[i] > 0 && e.root[i] > 0 ? RX_BEAT2.Overgrowth.venom : 1); if (S.venomAcc[i] >= 1) { const v = S.venomAcc[i], s0 = g.nameSrc('venom'); S.venomAcc[i] = 0; damageEnemy(g, i, v, { noCrit: true, elem: bit('poison') }); g.curSrc = s0; if (!e.alive[i]) { clear(S, i); continue; } } }
+    if (S.pushT[i] > 0) S.pushT[i] -= dt; if (S.levT[i] > 0) S.levT[i] -= dt;
+    if (g.v2 && g.v2['rebound-coil'] && S.pushT[i] > 0 && S.kvx[i] * S.kvx[i] + S.kvz[i] * S.kvz[i] > 16) rebound(g, S, i);
     if (S.kvx[i] || S.kvz[i]) { tmp.x = e.x[i]; tmp.y = e.y[i]; tmp.z = e.z[i]; moveXZ(tmp, S.kvx[i] * dt, S.kvz[i] * dt, KIND_LIST[e.kind[i]].radius, CFG.enemy.stepUp); e.x[i] = tmp.x; e.z[i] = tmp.z;
       { const v2 = S.kvx[i] * S.kvx[i] + S.kvz[i] * S.kvz[i]; if (v2 > 36 && g.colliders) { const c = solidAt(g.colliders, e.x[i], e.z[i], KIND_LIST[e.kind[i]].radius); if (c) { const v = Math.sqrt(v2); if (c.brk) smashProps(g, e.x[i], e.z[i], KIND_LIST[e.kind[i]].radius + 0.2); else { S.kvx[i] *= -0.3; S.kvz[i] *= -0.3; g.emit('chip', e.x[i], e.z[i], v); } { const s0 = g.nameSrc('knockback'); damageEnemy(g, i, 4 + v * 0.6, { noChain: true, noCrit: true }); g.curSrc = s0; } if (!e.alive[i]) { clear(S, i); continue; } } } }       // weight: an enemy thrown into a prop breaks it, thrown into rock it stops dead; both hurt
       const f = Math.max(0, 1 - F.knockDecay * dt); S.kvx[i] *= f; S.kvz[i] *= f; if (S.kvx[i] * S.kvx[i] + S.kvz[i] * S.kvz[i] < 0.04) S.kvx[i] = S.kvz[i] = 0; }
@@ -800,7 +818,7 @@ export function fusionTick(g, dt) {
   S.act.length = w; traitTick(g, dt);       // Dune's sand trail and Swamp's slow (src/sim/traits.js)
   if (nPoison) tfBest(g, 'tfPoisoned', nPoison); if (nFrozen) tfBest(g, 'tfFrozen', nFrozen);
   // ground zones: an enemy standing in several takes only the strongest; they hurt four times a second
-  if (S.zones.length) { S.zoneT -= dt; for (const zn of S.zones) { zn.t -= dt; if (zn.gt > 0) { zn.x += zn.vx * dt; zn.z += zn.vz * dt; zn.gt -= dt; if (zn.gt <= 0) zn.vx = zn.vz = 0; } } for (const zn of S.zones) if (zn.t <= 0 && zn.crush && !zn.shut) { zn.shut = 1; sinkClose(g, S, zn); } S.zones = S.zones.filter(zn => zn.t > 0); if (S.moving) S.moving = S.moving.filter(zn => zn.t > 0 && zn.gt > 0);
+  if (S.zones.length) { S.zoneT -= dt; for (const zn of S.zones) { zn.t -= dt * (g.v2 && g.v2['masons-trowel'] ? 1 / 1.4 : 1); if (zn.gt > 0) { zn.x += zn.vx * dt; zn.z += zn.vz * dt; zn.gt -= dt; if (zn.gt <= 0) zn.vx = zn.vz = 0; } } for (const zn of S.zones) if (zn.t <= 0 && zn.crush && !zn.shut) { zn.shut = 1; sinkClose(g, S, zn); } S.zones = S.zones.filter(zn => zn.t > 0); if (S.moving) S.moving = S.moving.filter(zn => zn.t > 0 && zn.gt > 0);
     if (S.zoneT <= 0) { S.zoneT = 0.25; S.tick++; S.zones.sort((a, b) => b.dps - a.dps);
       for (const zn of S.zones) { if (zn.cloud) { each(g, zn.x, zn.z, zn.r, -1, j => { for (const q of zn.cloud) { S.el[j] |= bit(q); S.elT[j * 8 + EI[q]] = Math.max(S.elT[j * 8 + EI[q]], F.statusT); if (q === 'poison' && !S.venom[j]) S.venom[j] = 1; } track(S, j); if (zn.slow) e.slow[j] = Math.max(e.slow[j], 0.3); if (zn.push) knock(g, j, zn.vx || 0, zn.vz || 0, zn.push); if (zn.wander) { const a = j * 2.39996 + zn.x; putCC(g, j, CC.wander, zn.wander, sin(a), cos(a)); } }); continue; }       // (weather: it slows what stands in it; Aurora pushes along its drift; Shroud: each wanders its own way)
         if (zn.icy) { each(g, zn.x, zn.z, zn.r, -1, j => { if (zn.got.includes(j)) return; zn.got.push(j); status(g, j, 'ice', zn.B, 1, zn.lvl); }); continue; }       // Permafrost's icy ground: a Chill for each that crosses it, once
@@ -808,9 +826,9 @@ export function fusionTick(g, dt) {
           const s1 = g.nameSrc('reaction'); g.inReact = 1; const by = e.y[best]; g.emit('reaction2', e.x[best], e.z[best], 0, 'Thunderhead'); addFx(g, { type: 'bolt', owner: 0, el: 'lightning', x: e.x[best], y: by + 9, z: e.z[best], x2: e.x[best], y2: by + 0.9, z2: e.z[best], dur: 0.2, seed: best + 1, w: 0.18 }); damageEnemy(g, best, zn.strike, { elem: bit('lightning') | bit('wind'), noChain: true }); g.inReact = 0; g.curSrc = s1; continue; }
         const s0 = g.nameSrc(zn.src || 'element-zone'); if (zn.pit !== undefined) { g.inReact = zn.react | 0; if (zn.curse) each(g, zn.x, zn.z, zn.r, -1, j => { S.el[j] |= bit('dark'); S.elT[j * 8 + EI.dark] = Math.max(S.elT[j * 8 + EI.dark], F.statusT); track(S, j); });       /* Sinkhole: what is inside stays Cursed */ each(g, zn.x, zn.z, zn.r, -1, j => { if (e.ace[j] || zn.got.includes(j)) return; zn.got.push(j); putCC(g, j, CC.stop, zn.hold || TW.pit.stop); damageEnemy(g, j, zn.pit, { elem: bit(zn.el), noChain: true }); if (zn.curse && e.alive[j]) { S.el[j] |= bit('dark'); S.elT[j * 8 + EI.dark] = Math.max(S.elT[j * 8 + EI.dark], F.statusT); track(S, j); } });
           if (zn.pull) each(g, zn.x, zn.z, zn.pull, -1, (j, dx, dz) => { if (dx * dx + dz * dz > zn.r * zn.r * 0.25) knock(g, j, -dx, -dz, zn.speed); }); g.curSrc = s0; continue; }       // a pit: each enemy falls in once (Sinkhole: held longer, Cursed, and those near dragged in)
-        each(g, zn.x, zn.z, zn.r, -1, j => { if (S.zn[j] === S.tick && !(S.godUntil > g.t)) return; S.zn[j] = S.tick; g.inReact = zn.react | 0; damageEnemy(g, j, zn.dps * 0.25, { noCrit: true, elem: bit(zn.el), noChain: true }); if (e.alive[j] && zn.B && !(S.el[j] & bit(zn.el))) status(g, j, zn.el, zn.B, 1, zn.lvl); }); g.curSrc = s0; } g.inReact = 0; } }
+        each(g, zn.x, zn.z, zn.r, -1, j => { if (S.zn[j] === S.tick && !(S.godUntil > g.t)) return; S.zn[j] = S.tick; if (g.v2 && g.v2['trap-layers-spool']) spool(g, zn, j); g.inReact = zn.react | 0; damageEnemy(g, j, zn.dps * 0.25, { noCrit: true, elem: bit(zn.el), noChain: true }); if (e.alive[j] && zn.B && !(S.el[j] & bit(zn.el))) status(g, j, zn.el, zn.B, 1, zn.lvl); }); g.curSrc = s0; } g.inReact = 0; } }
   // the totems (lab simTick): each counts down and, once its wait is over and an enemy is within its reach, pulses on everything there with its layer (one cast a pulse: riders, links)
-  if (S.totems.length) { for (const T of S.totems) { T.t -= dt; T.cd -= dt; if (T.t <= 0 || T.cd > 0) continue; let any = false; each(g, T.x, T.z, T.r, -1, () => { any = true; }); if (!any && !T.k && T.B.chain[0].sig) eachSpecial(g, T.x, T.z, T.r, sp => { if (!sp.asleep) any = true; }); if (!any) continue;       /* a remade Totem pulses at a lone boss too */
+  if (S.totems.length) { for (const T of S.totems) { T.t -= dt * (g.v2 && g.v2['masons-trowel'] ? 1 / 1.4 : 1); T.cd -= dt; if (T.t <= 0 || T.cd > 0) continue; let any = false; each(g, T.x, T.z, T.r, -1, () => { any = true; }); if (!any && !T.k && T.B.chain[0].sig) eachSpecial(g, T.x, T.z, T.r, sp => { if (!sp.asleep) any = true; }); if (!any) continue;       /* a remade Totem pulses at a lone boss too */
       T.cd = T.rate; S.pulses++; const own = T.own, y = heightAt(T.x, T.z), cs = g.curSrc, ctx = { lvl: T.lvl, sc: 1, per: [], lp: T.lp, shard: T.shard, d: 'plant', own, ox: T.k === 0 && own ? own.x : undefined, oz: T.k === 0 && own ? own.z : undefined };       // sc 1: the lab's totem hits at full share, whatever cast planted it
       if (own && own.id && g.srcIndex) g.curSrc = g.srcIndex(own.id); else g.nameSrc('fusion-layer');
       addFx(g, { type: 'ring', owner: 0, el: T.el, x: T.x, y: y + 0.3, z: T.z, r: T.r, dur: 0.35, color: COL[T.el] }); g.emit('fxtotem', T.x, T.z, 1, T);

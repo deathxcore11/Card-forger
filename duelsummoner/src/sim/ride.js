@@ -26,7 +26,8 @@ import { MONSTERS, FUSIONS, formOf } from '../data/cards.js';
 import { elemBits } from '../data/elements.js';
 import { splash } from './weapons.js';
 import { fifthTick } from './fifth.js';
-import { x4Bank, x4Bail, flowTop, phoenix } from './items4.js';
+import { x4Bank, x4Bail, flowTop, phoenix, giveWard } from './items4.js';
+import { landPipSec } from '../data/items.js';
 import { balanceK, tfBest } from './tomes.js';
 import { boundFolio } from './field.js';
 import { layWire } from './wires.js';
@@ -61,7 +62,7 @@ export const makeRide = () => ({ on: false, heading: 0, speed: 0, crouch: 0, jum
   grind: null, manual: false, bal: 0, bailT: 0, combo: newCombo(), lastLandVy: 0, revertT: 0, sparkT: 0, rvy: 0, specialReady: false });
 export const newCombo = () => ({ pts: 0, names: {}, n: 0, list: [], seals: {} });
 export const comboValue = c => Math.round(c.pts * Math.max(1, Object.keys(c.names).length));
-export const lineMul = r => 1 + BOWL.chainStep * Math.min(BOWL.chainMax, Math.max(0, (r.chainUp || 0) - 1));
+export const lineMul = (r, g) => 1 + BOWL.chainStep * Math.min(BOWL.chainMax + (g && g.mods ? Math.floor((g.mods.lineMax || 0) + 1e-9) : 0), Math.max(0, (r.chainUp || 0) - 1));       // Boon of the Long Line: the top of the line climbs further
 const endLine = (g, r) => { if (r.chain > 0) g.event('lineend', r.chain); r.chain = 0; r.chainUp = 0; r.chainSig = ''; };
 const AUTO = { 'Lip Air': 1, 'Big Air': 1, 'Crest Launch': 1, Vert: 1, Quarter: 1 };       // what the ground does for the rider: these never count as the trick of a link
 function addTrick(g, r, name, base) {
@@ -91,7 +92,8 @@ function specialTick(g, r, F, flipP, grabP, grindP, specialP) {
   addTrick(g, r, SPECIALS[key], (POINTS.flip + POINTS.grab) * (typeof RIDE.specialMul === 'number' ? RIDE.specialMul : 3)); r.combo.special = true; r.specialName = SPECIALS[key]; r.specialT = 0.9; F.meter = 0; r.dirT = null; g.emit('special', g.p.x, g.p.z, 0); return true;
 }
 function bank(g, r) {
-  const special = !!r.combo.special, n = r.combo.n, v = Math.round(comboValue(r.combo) * lineMul(r)), F = flowOf(g); r.combo = newCombo(); if (v <= 0) return;
+  const special = !!r.combo.special, n = r.combo.n, v = Math.round(comboValue(r.combo) * lineMul(r, g)), F = flowOf(g); r.combo = newCombo(); if (v <= 0) return;
+  if (g.mods.landPip > 0 && (g.t - (g.landPipAt === undefined ? -1e9 : g.landPipAt)) >= landPipSec(g.mods.landPip)) { g.landPipAt = g.t; giveWard(g, 'landing'); }       // Boon of the Clean Landing: a banked landing gives a shield pip, at most one per its wait
   const fill = g.v2 ? x4Bank(g, v, n) : 1, top = g.v2 ? flowTop(g) : 5;       // the 5 Dec items: Lone Wolf fills Flow faster, Ledger of Lines and Overture Reed count the line, Rally Flag drops; Phoenix Board holds Flow at x4
   F.meter = Math.min(1, (F.meter || 0) + v * (RIDE.meterPerPoint || 1 / 2500)); r.bankSpecial = special;
   F.idle = 0; F.xp += v * fill; F.banked += v; if (v > F.best) F.best = v;
@@ -121,7 +123,7 @@ export const rideBank = g => { const r = g.p.ride; if (r) bank(g, r); };
 export function knockOff(g) { const r = g.p.ride; if (!r || !r.on || r.bailT > 0) return false; bail(g, r, 'netted'); return true; }       // the Net Thrower's net: a rider on the card is knocked off; one already bailing is not
 function bail(g, r, why) {
   if (g.v2 && phoenix(g, why)) { r.manual = false; r.grabbing = false; r.flipT = 0; r.spin = 0; bank(g, r); return; }       // Phoenix Board: once a stage the bail is caught, the card lands clean and the combo banks
-  const pts = Math.round(comboValue(r.combo) * lineMul(r)), X = x4Bail(g, r, why, pts);       // the bail family: Soft Wheels keeps some of the combo, Catch Breath holds Flow, Scar Ledger drops two steps, Spite Bell fires
+  const pts = Math.round(comboValue(r.combo) * lineMul(r, g)), X = x4Bail(g, r, why, pts);       // the bail family: Soft Wheels keeps some of the combo, Catch Breath holds Flow, Scar Ledger drops two steps, Spite Bell fires
   endLine(g, r); r.vertPark = false;
   if (r.sealRun && Object.keys(r.sealRun).length) { r.sealRun = {}; litOf(g).ver++; } r.combo = newCombo(); r.grind = null; r.grindOwed = null;       // a bail puts the lit seal stones out
   r.manual = false; r.grabbing = false; r.flipT = 0; r.spin = 0; r.bailT = RIDE.bailT; r.speed *= 0.35; r.crouch = 0;

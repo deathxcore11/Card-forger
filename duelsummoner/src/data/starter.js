@@ -7,7 +7,7 @@ export const STARTER = {
   items: ['tamers-whistle', 'kindling-pouch', 'thorn-bracer', 'deep-purse', 'marking-chalk', 'grind-wax', 'flint-chip', 'static-sock', 'frost-pebble', 'chest-bell', 'vase-dust', 'rally-flag', 'heart-crumb', 'egg-warmer', 'spare-sleeve',
     'split-sigil', 'glass-leash', 'elite-bounty', 'heart-locket', 'split-deck', 'tithe-bowl', 'dune-kite', 'canyon-spur', 'ruin-chalk',
     'golden-ring', 'blood-ink', 'hollow-egg', 'blood-ledger', 'heart-of-the-horde', 'loop-seal'],
-  boons: ['might', 'swiftness', 'vigor', 'guard'],
+  boons: ['might', 'cleanlanding', 'vigor', 'guard'],
   pickups: [2, 3, 4, 5, 7, 9],
   duelists: ['wend', 'senna'],       // the two free duelists (DUEL-13, DUEL-35); Kael and every other duelist are won on their maps
   stages: 1
@@ -16,6 +16,6 @@ export const STARTER = {
 export const OLD_STARTER = {
   cards: ['ember-wyvern', 'cinder-hatchling', 'rune-apprentice', 'sigil-familiar', 'swift-draw', 'collectors-eye', 'heart-of-the-cards', 'runners-sash', 'gust-ward'],
   items: ['worn-duel-glove', 'sand-sandals', 'cracked-hourglass', 'scarab-charm', 'clay-heart', 'lucky-coin', 'whetstone-tablet', 'travelling-cloak', 'lodestone', 'bandaged-hand', 'bronze-scale', 'dueling-boots'],
-  boons: ['might', 'swiftness', 'vigor', 'haste', 'guard', 'plenty', 'renewal'],
+  boons: ['might', 'cleanlanding', 'vigor', 'haste', 'guard', 'longline', 'renewal'],
   duelists: ['kael', 'mira']
 };

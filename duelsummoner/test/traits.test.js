@@ -19,7 +19,7 @@ const husk = (g, dx, dz) => { spawnEnemy(g, 'husk', { x: g.p.x + dx, z: g.p.z + 
 test('traits: the families with a written trait have a base summon, and the cast that cannot be built is said', () => {
   const need = Object.keys(TRAIT); for (const f of need) assert.ok(OF[f], 'a base summon of ' + f);
   for (const f of ['shadow', 'moon', 'fossil']) assert.ok(OF[f], f + ' has summons');
-  assert.equal(famOf('ember-wyvern'), 'core-fire'); assert.equal(TRAIT['core-fire'], undefined, 'Core has no trait written');
+  assert.equal(famOf('ember-wyvern'), 'core-fire'); assert.ok(TRAIT['core-fire'] && TRAIT.song, 'Core and Song carry a trait (D5)');
 });
 test('traits: damage traits multiply the summon\'s hit when their condition holds, and only then', () => {
   const g = mk(), i = husk(g, 6, 0), S = fusionState(g);

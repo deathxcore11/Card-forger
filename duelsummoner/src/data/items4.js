@@ -82,5 +82,12 @@ export const ITEMS4 = {
   'lunge-spur': it('Lunge Spur', 'rare', 'Melee summons lunge twice as far, and the lunge passes through enemies and hits each one.'),
   'split-deck': it('Split Deck', 'common', 'Every fifth Sleeve level-up is taken twice.'),
   'egg-warmer': it('Egg Warmer', 'common', 'Summons below level 5 grow 30% faster: each level-up card they take gives a third more.'),
-  'spare-sleeve': it('Spare Link', 'common', 'Chains jump to 1 more enemy.')
+  'spare-sleeve': it('Spare Link', 'common', 'Chains jump to 1 more enemy.'),
+  // the 11 Dec ledger drafts (Randall's yes 1:04 PM ET; Bible ITEM-08): the Reveal payoff, ground effects and push, the one thing that opens slot 4
+  'appraisers-loupe': it('Appraiser\'s Loupe', 'rare', 'Revealed enemies take 15% more from every summon that is not Light, and Reveal lasts 1 s longer.'),
+  'masons-trowel': it('Mason\'s Trowel', 'common', 'Ground effects (pools, totems, trails, walls) last 40% longer.'),
+  'trap-layers-spool': it('Ground-Layer\'s Spool', 'rare', 'The first time an enemy enters a ground effect, the nearest summon\'s first hit lands on it at 30% (once per enemy per effect).'),
+  'long-lever': it('Long Lever', 'common', 'Push goes 40% further and pushed enemies take 10% more for 2 s.'),
+  'rebound-coil': it('Rebound Coil', 'rare', 'A pushed enemy that hits another enemy deals 8% of its max health to the one it hits (at most 300), and both are Staggered for 0.5 s.'),
+  'fourth-socket': it('Fourth Socket', 'legendary', 'Opens a fourth modifier slot on every summon in hand. Nothing else does.')
 };

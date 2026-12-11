@@ -74,7 +74,7 @@ export function initRun(g) {
 export function jumpToStage(g, i) { if (i >= g.stages.length) g.stages = stagesFor(g.mode, g.big, g.difficulty, i + 1);       /* a tool may jump past the difficulty's last act: the list is widened to reach it */ g.stage = i; initStage(g); loadStageMap(g, i); g.world = buildWorld(g); if (g.map.big) streamWorld(g, 0); }
 function initStage(g) {
   const S = g.stageSpec = (() => { const S0 = g.stages[g.stage], TB = g.opts.theme && THEMES[g.opts.theme] && THEMES[g.opts.theme].enemies && THEMES[g.opts.theme].enemies.bosses, nm = TB && TB[Math.min(g.stage, TB.length - 1)]; return nm && S0.gate && S0.gate.name !== nm ? (g.stages[g.stage] = Object.assign({}, S0, { gate: Object.assign({}, S0.gate, { name: nm }) })) : S0; })();       // the stage boss carries the map's own boss name
-  g.sc = 0; g.stageKills0 = g.kills; g.evState = S.timeline.map(() => 0); g.evSpot = S.timeline.map(() => ({ x: 0, y: 0, z: 0 }));
+  g.sc = 0; g.stageN = (g.stageN | 0) + 1; g.stageKills0 = g.kills; g.evState = S.timeline.map(() => 0); g.evSpot = S.timeline.map(() => ({ x: 0, y: 0, z: 0 }));
   g.gate = { state: 'closed', awake: false, hold: 0, early: false, toll: false };
   g.aceT = 0; g.fog = makeFog(); g.bDown = false; g.gateDown = null; g.circle = null; g.altar = null; g.stagePrompt = '';
   g.boss = { state: 'idle', early: false, phase: 1 };

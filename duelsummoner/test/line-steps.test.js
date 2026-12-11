@@ -6,7 +6,7 @@ import { spawnEnemy } from '../src/sim/enemies.js';
 import { makeBuild, fusionState, statusOn } from '../src/sim/fusion.js';
 import { damageEnemy } from '../src/sim/combat.js';
 
-const HELD = true;       // the element lines' steps are held (11 Dec 12:49 PM ET): their tests wait with them
+const HELD = false;       // the element lines' steps are held (11 Dec 12:49 PM ET): their tests wait with them
 const test = (name, fn) => (HELD && !/Reaction/.test(name) ? run.skip(name, fn) : run(name, fn));
 const mk = () => { const g = new Game(5, { mode: 'run', duelist: 'kael', offers: false, difficulty: 'easy' }); g.spawnAcc = -1e9; g.god = true; g.field.monsters.fill(null); g.en.alive.fill(0); return g; };
 const husk = (g, dx, dz) => { spawnEnemy(g, 'husk', { x: g.p.x + dx, z: g.p.z + dz }); const i = g.lastSlot; g.en.hp[i] = g.en.mhp[i] = 1e6; return i; };
