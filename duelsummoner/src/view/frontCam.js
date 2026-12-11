@@ -15,7 +15,7 @@ const D2R = Math.PI / 180;
 export const FRONT_POSE = {
   start: { yaw: -30, dist: 8, eye: 1.5, ly: 2.6, side: -3.6, ahead: 0, fov: 46, turn: -0.52 },
   menu: { yaw: -24, dist: 6.4, eye: 1.45, ly: 2.25, side: -2.9, ahead: 0, fov: 44, turn: -0.57 },
-  duelist: { yaw: -46, dist: 5.1, eye: 1.55, ly: 1.6, side: -2.0, ahead: 0, fov: 42, turn: -0.42 },
+  duelist: { yaw: -20, dist: 3.5, eye: 1.3, ly: 1.15, side: 0.7, ahead: 0, fov: 42, turn: -0.5 },       // character select (11 Dec): the runner stands big left of centre, the plate on the right
   vista: { yaw: 0, dist: 2.5, eye: 8, ly: -0.8, side: 0, ahead: 40, fov: 64, turn: -0.52 },
 };
 export const RIDE_TURN = 0.09;       // seconds: a duelist riding out or in turns its nose the way it goes, so it never slides across the screen sideways
