@@ -39,7 +39,7 @@ export function mountKit(env) {
   { const P = priceTable(), keep = new Set(Object.keys(P.sys)); const U = DSUI.unlocks;
     for (const d of DSUI.data.duelists || []) (d.boards || []).forEach((b, k) => { b.coins = boardPrice(d, k); });
     for (let i = U.length - 1; i >= 0; i--) { const u = U[i]; if (/^god-/.test(u.id)) { u.cost = GOD_PRICE; continue; } if (/^beat-/.test(u.id)) continue; if (keep.has(u.id)) u.cost = P.sys[u.id]; else U.splice(i, 1); }
-    DSUI.data.deck.forEach((u, i) => { if (P.deck[i]) u.costs = P.deck[i]; const D = DECK_BOX[UPGRADE_KEYS[i]]; if (D) { u.n = D.name; u.t = D.text; } });       /* names and words from the game's own Deck Box too (5 Dec: Opening Hand said Spell) */
+    DSUI.data.deck.forEach((u, i) => { if (P.deck[i]) u.costs = P.deck[i]; const D = DECK_BOX[UPGRADE_KEYS[i]]; if (!u.model) u.model = 'db-' + String(u.n).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); if (D) { u.n = D.name; u.t = D.text; } });       /* its model keeps the kit's name (db-coin-gain for Gold gain) */       /* names and words from the game's own Deck Box too (5 Dec: Opening Hand said Spell) */
     for (const u of U) if (u.need) u.need = u.need.filter(n => keep.has(n) || /^(beat|god)-/.test(n)); }
   // the Spells are the game's tomes (5 Dec): the kit's list and its units come from src/data/tomes.js, so a zone shows the stat it lifts and its total
   if (DSUI.SPELL) { for (const k of Object.keys(DSUI.SPELL)) delete DSUI.SPELL[k]; for (const t of TOME_LIST) DSUI.SPELL['cd-' + t.id] = kitUnit(t.id); }
@@ -96,7 +96,10 @@ export function mountKit(env) {
   own.foe = () => true;
   own.made = (s, f) => { const m = summonMeta(meta()), seen = new Set((m.fusionsSeen || []).concat(Object.keys(m.sumBest || {}).filter(id => m.sumBest[id] > 0))); return [...seen].some(id => FUSIONS[id] && FUSIONS[id].name === f.n); };
   // Deck Box, Tasks shelf: the feats closest to done, from the save. A feat pays out the moment it is done (src/core/meta.js evaluateQuests).
-  DSUI.tasksNow = () => closestQuests(meta(), 12).map(({ q }) => ({ n: q.name, t: q.text, reward: rewardText(q.reward), p: questProgress(meta(), q) / q.goal }));
+  // An outfit prize is named and drawn from the duelist's own suits (the game's words say only "Unlocks an outfit")
+  const suitOfOutfit = id => { for (const d of DSUI.data.duelists || []) { const s = (d.suits || []).find(x => x.id === 'd2-' + id); if (s) return s; } return null; };
+  DSUI.tasksNow = () => closestQuests(meta(), 12).map(({ q }) => { const o = q.reward && q.reward.outfit, s = o ? suitOfOutfit(o) : null;
+    return { n: q.name, t: q.text, reward: rewardText(q.reward) + (s ? ': ' + s.n : ''), pic: s ? s.id : null, p: questProgress(meta(), q) / q.goal }; });
   const dOf = id => DSUI.data.duelists.find(x => x.id === id);
   const wardrobeState = () => { const m = meta(), suit = {}, board = {}, bought = {}; for (const d of DSUI.data.duelists) { const w = worn(m, d.id); suit[d.id] = w.suit; board[d.id] = w.board; for (let k = 1; k < d.boards.length; k++) if (boardOwned(m, d, k)) bought['board:' + d.id + ':' + k] = true; }
     return { suit, board, bought, earned: earnedBoards(m, DSUI.data.duelists) }; };

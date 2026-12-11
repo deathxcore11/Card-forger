@@ -28,6 +28,7 @@ const all = S => S.save === 'all';
 const GOLD = '◈';
 const gw = t => String(t == null ? '' : t).replace(/Star Chips?/g, 'gold').replace(/\bCoins\b/g, 'Gold').replace(/\bcoins\b/g, 'gold').replace(/\bCoin\b/g, 'Gold').replace(/\bcoin\b/g, 'gold');
 DSUI.goldWords = d => { if (!d || d._gold) return d; const f = (L, keys) => (L || []).forEach(x => keys.forEach(k => { if (typeof x[k] === 'string') x[k] = gw(x[k]); }));
+  (d.deck || []).forEach(x => { if (!x.model) x.model = 'db-' + String(x.n).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); });       /* an upgrade's model keeps the name it was made under (db-coin-gain for Gold gain) */
   f(d.deck, ['n', 't']); f(d.oaths, ['t', 'reward']); f(d.quests, ['t', 'reward']); f(d.items, ['t']); f(d.boons, ['t']); f(d.summons, ['t']); f(d.foes, ['t']); (d.duelists || []).forEach(x => f(x.boards, ['earn', 'look'])); d._gold = true; return d; };
 /* quests that speak of Traps are from before CARD-08: the kit leaves them out until the Codex is redone */
 const questList = () => D().quests.filter(q => !/\bTraps?\b/.test(q.n + ' ' + q.t + ' ' + (q.reward || '')));
@@ -300,13 +301,14 @@ const doorSub = (S, id) => (id === 'bestiary' ? (all(S) ? 320 : 8) + ' / 320' : 
 function unlArt(S, id) { const d = duelist(S.duelist), m = mainOf(d), u = unl(id) || {}, fs = D().fusions.filter(f => f.id), foes = D().foes, o2 = D().summons.filter(s => s.own && s.n !== m.n);
   if (/^god-/.test(id)) return { img: 'd2-' + id.slice(4) };
   if (/^mz/.test(id)) return { mark: ZN[+id[2] - 1], cls: 'zc' }; if (/^sz/.test(id)) return { mark: ZN[+id[2] - 1], cls: 'hex' }; if (u.num) return { mark: u.num, cls: 'zc' };
-  const img = { bestiary: m.ids[m.ids.length - 1], quests: 'gem', wardrobe: suitOf(S, d).id, records: 'chestTrophy', stakes: (foes.find(f => f.boss) || foes[0]).id, oaths: mouthOf(S, S.duelist), fusion: fs.length ? fs[0].id : 'it-chimera-key', pass: 'ui-pass', redraw: 'ui-redraw', exile: 'ui-exile',
+  const img = { bestiary: m.ids[m.ids.length - 1], quests: 'gem', wardrobe: suitOf(S, d).id, records: 'chestTrophy', stakes: (foes.find(f => f.boss) || foes[0]).id, oaths: 'oa-' + slugN(((D().oaths || [])[0] || { n: 'glass' }).n.split(' ')[0]), fusion: fs.length ? fs[0].id : 'it-chimera-key', pass: 'ui-pass', redraw: 'ui-redraw', exile: 'ui-exile',
     pool: (o2[0] || m).ids[0], three: 'it-chimera-key', pin: fs.length ? fs[fs.length - 1].id : 'gem', four: fs.length > 2 ? fs[2].id : 'gem', pin2: fs.length > 1 ? fs[fs.length - 2].id : 'gem', press: (D().items[2] || D().items[0]).id, natives: (D().summons.find(s => !s.own) || m).ids[0], echo: (foes.filter(f => f.boss)[1] || foes[0]).id, ring: 'coin' }[id];
   return { img: img || 'gem' }; }
 function shelfRows(S, sh) {
   if (sh < 4) return UNL.filter(u => u.sh === sh && u.sh >= 0 && !(/^god-/.test(u.id) && !all(S) && !own.has(S, 'beat-' + u.id.slice(4)) && !own.has(S, u.id))).map(u => { const nd = (u.need || []).find(k => !own.has(S, k)); return { kind: sh === 0 || u.id === 'pool' ? 'door' : 'unl', id: u.id, n: u.n, t: u.t, cost: u.cost, has: own.has(S, u.id), need: nd || null, art: unlArt(S, u.id) }; });
-  if (sh === 4) return D().deck.map((u, i) => { const r = (S.ranks || {})[i] || 0, nd = UPNEED[u.n]; return { kind: 'up', id: i, n: u.n, t: u.t, cost: r < 5 ? u.costs[r] : 0, has: r >= 5, rank: r, need: nd && !own.has(S, nd) ? nd : null }; });
+  if (sh === 4) return D().deck.map((u, i) => { const r = (S.ranks || {})[i] || 0, nd = UPNEED[u.n]; return { kind: 'up', id: i, n: u.n, t: u.t, cost: r < 5 ? u.costs[r] : 0, has: r >= 5, rank: r, need: nd && !own.has(S, nd) ? nd : null, model: upModel(u) }; });
   return (S.earned || []).filter(e => !(S.bought || {})['board:' + e.d + ':' + e.k]).map(e => { const d = duelist(e.d), b = d.boards[e.k]; return { kind: 'board', id: 'board:' + e.d + ':' + e.k, n: b.n, t: b.earn, cost: b.coins, has: false, art: { img: 'board:' + b.id }, r: b.r, who: d.name }; }); }
+const upModel = u => u.model || (u.model = 'db-' + slugN(u.n));       /* set where the words turn to gold (DSUI.goldWords), before any rename */
 /* what a row waits for: another purchase, or a god to be beaten */
 const needName = k => /^beat-/.test(k) ? 'beating ' + unl(k).n.replace(/ beaten$/, '') : unl(k).n;
 const canBuy = (S, r) => !r.has && !r.need && r.cost <= S.gold;
@@ -442,7 +444,7 @@ function prizeOf(txt) { const s = String(txt || ''), g = s.match(/([\d,]+)\s*(go
 const gxPrize = (ui, z) => `<div class="gx-win"><i class="sun"></i><i class="d1"></i><i class="d2"></i></div>${z && z.gold ? `<div class="gx-coin"><i></i><i></i><i></i><u>${esc(z.gold)}</u></div>`
   : `${z && z.img ? `<div class="gx-art${z.cap ? ' cp' : ''}">${ui.imgBig(z.img)}</div>` : ''}${z && z.cap ? `<div class="gx-cap">${esc(z.cap)}</div>` : ''}`}`;
 /* the panel of a task or a quest: prize, TASK or QUEST chip with its state and bar, name, the game's words, and the one button: dark until it is done, then gold */
-function gxTaskDet(ui, r, chip) { if (!r) return ''; const p = Math.max(0, Math.min(1, r.p || 0)), done = p >= 1, z = prizeOf(r.reward);
+function gxTaskDet(ui, r, chip) { if (!r) return ''; const p = Math.max(0, Math.min(1, r.p || 0)), done = p >= 1, z = prizeOf(r.reward); if (r.pic && !z.gold && !z.img) z.img = r.pic;
   return `${gxPrize(ui, z)}<div class="gx-meta"><span class="chip" style="--c:var(--lbU)">${chip}</span><span class="st">${done ? 'Done' : p > 0 ? 'Under way' : 'Not started'}</span>${gxBlocks(p, 10, 'gx-bar')}</div>
     <div class="gx-name">${esc(r.n)}</div><p class="gx-text go">${esc(r.words || r.t || '')}</p>
     <div class="gx-go${done ? '' : ' wait'}" data-f data-id="gg" data-act="go">${done ? 'Claim' + (z.gold ? ' ' + esc(z.gold) + ' gold' : '') : 'Not done yet'}</div>`; }
@@ -576,7 +578,7 @@ const DTABS = ['Tasks', 'The hand', 'The roster', 'The world', 'Upgrades'];
 const dkTabs = S => DTABS.concat((S.earned || []).some(e => !(S.bought || {})['board:' + e.d + ':' + e.k]) ? ['Unlocks'] : []);
 const DSAYS = ['A feat pays out the moment it is done. The ones closest to done are listed first.', 'Bought once. It works in every run after.', 'Bought once, in order. A bigger roster makes more Fusions possible.', 'Bought once. The maps can do it from your next run.', 'Five ranks each. A refund gives every gold piece back, always.', 'A feat earned it. Gold puts it to use.'];
 function taskRows(S) { const src = (DSUI.tasksNow && DSUI.tasksNow()) || S.tasks || questList().slice(0, 12).map((q, i) => ({ n: q.n, t: q.t, reward: q.reward, p: all(S) ? 1 : i === 0 ? 1 : (i * 23 % 40) / 100 }));
-  return src.map(q => ({ kind: 'task', id: 'task:' + q.n, n: q.n, t: q.t + (q.reward ? ' Reward: ' + q.reward : ''), words: q.t, reward: q.reward, p: q.p, has: q.p >= 1 })); }
+  return src.map(q => ({ kind: 'task', id: 'task:' + q.n, n: q.n, t: q.t + (q.reward ? ' Reward: ' + q.reward : ''), words: q.t, reward: q.reward, pic: q.pic || null, p: q.p, has: q.p >= 1 })); }
 function dkRows(S, t) { if (t === 0) return taskRows(S); if (t === 3) return shelfRows(S, 0).filter(r => r.id === 'stakes' || r.id === 'oaths').concat(shelfRows(S, 3)); return shelfRows(S, t); }
 /* Deck Box on the grid (owner 10 Dec 6:41 PM ET, page version 16 "grid3"): the shelves as plate tabs, the gold on the right edge. Tasks: the feats closest to done first,
    each a plate with a ten-block bar and a gold DONE tag; the picked one on the right with its prize in the window and one button, dark until it is done. The other shelves on
@@ -588,7 +590,7 @@ function dkPlate(S, r) { if (r.kind === 'task') { const p = Math.max(0, Math.min
   const tag = r.has ? (r.kind === 'up' ? 'Max' : r.kind === 'door' ? 'Open' : 'Yours') : '', price = r.has ? '' : r.need != null ? 'After ' + dkNeed(r) : GOLD + ' ' + r.cost, pc = r.need != null || r.cost > S.gold ? 'mut' : '';
   return r.kind === 'up' ? { n: r.n, p: r.rank / 5, nb: 5, r: price, rc: pc, tag } : { n: r.n, low: price, lowc: pc, tag }; }
 const RANKN = ['0', 'I', 'II', 'III', 'IV', 'V'];
-function dkShelfDet(S, ui, t, r) { const name = dkTabs(S)[t], wide = r.kind === 'board', img = r.kind === 'up' ? 'db-' + slugN(r.n) : r.art && r.art.img;
+function dkShelfDet(S, ui, t, r) { const name = dkTabs(S)[t], wide = r.kind === 'board', img = r.kind === 'up' ? r.model : r.art && r.art.img;
   const art = img ? `<div class="gx-art">${(wide ? ui.img : ui.imgBig)(img)}</div>` : r.art && r.art.mark ? `<div class="gx-mk">${esc(r.art.mark)}</div>` : '';
   const st = r.has ? (r.kind === 'up' ? 'Rank 5 of 5' : r.kind === 'door' ? 'Open' : 'Yours') : r.need != null ? 'Comes after ' + needName(r.need) : r.kind === 'up' ? 'Rank ' + r.rank + ' of 5' : GOLD + ' ' + r.cost;
   const go = r.id === 'stakes' && r.has ? ['Open', ''] : r.has ? null : r.need != null ? ['Not yet', ' wait'] : r.cost > S.gold ? ['Short by ' + GOLD + ' ' + (r.cost - S.gold), ' wait'] : [(r.kind === 'up' ? 'Rank ' + RANKN[r.rank + 1] : 'Buy') + ' · ' + GOLD + ' ' + r.cost, ''];
