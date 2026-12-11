@@ -319,7 +319,7 @@ export function shrineRide(g, p, r, dt) {
       const on = r.grind && r.grind.s[6] === 'ring' && Math.abs(r.grind.s[7] - s.x) < 1.5 && Math.abs(r.grind.s[8] - s.z) < 1.5;
       if (on) { const a = atan2(dz, dx); if (s.rLast !== undefined && s.rIdle < 0.8) s.ra += wrapPi(a - s.rLast); else s.ra = 0; s.rLast = a; s.rIdle = 0;
         const laps = Math.floor(Math.abs(s.ra) / TWO_PI); s.charge = Math.max(s.charge, Math.min(0.98, Math.abs(s.ra) / TWO_PI) * 5);
-        if (laps >= 1 && !s.lap1) { s.lap1 = true; g.event('banner', 'Ring Shrine: a full lap. Another clean lap lifts it.'); }
+        if (laps >= 1 && !s.lap1) { s.lap1 = true; g.event('banner', 'A full lap of the Ring Shrine. Another clean lap lifts it.'); }
         if (laps >= 2) rideShrineDone(g, s, shrineTier(g), true, 'Two laps'); }
       else { s.rIdle = (s.rIdle || 0) + dt; if (s.lap1 && s.rIdle > 0.8) rideShrineDone(g, s, shrineTier(g), false, 'A lap'); }
     } else if (C.kind === 'bowl') {       // three laps ridden inside the marker stones (6 to 16 m out) within 20 s; under 12 s lifts the tier

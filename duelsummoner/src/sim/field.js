@@ -341,8 +341,8 @@ export function openChest(g, chest) {
   if (chest.kind === 'reactor') { g.offer = { type: 'reactor', cards: fusionsReady(g).map(id => ({ id, kind: 'fusion', isNew: true, to: 1, rarity: 'epic' })).concat([{ id: 'overcharge', kind: 'overcharge', isNew: true, to: 1, rarity: 'rare' }]), leave: true, chest }; g.event('offer', null); return; }
   const ready = fusionsReady(g);
   if (ready.length) { g.offer = { type: 'fusion', cards: ready.map(id => ({ id, kind: 'fusion', isNew: true, to: 1, rarity: 'epic' })), leave: true, chest }; }
-  else if (g.big) { const o = itemChestOffer(g, chest); if (!o) { g.event('banner', 'The chest holds nothing you could use.'); return; } g.offer = o; }
-  else { const cards = dealOrder(g, buildOffer(g, OFFER.chestRarityFloor)); if (!cards.length) { g.event('banner', 'The chest is empty of anything you can use.'); return; } g.offer = { type: 'chest', cards, leave: true, chest }; }
+  else if (g.big) { const o = itemChestOffer(g, chest); if (!o) { g.event('banner', 'Nothing in this chest you can use.'); return; } g.offer = o; }
+  else { const cards = dealOrder(g, buildOffer(g, OFFER.chestRarityFloor)); if (!cards.length) { g.event('banner', 'Nothing in this chest you can use.'); return; } g.offer = { type: 'chest', cards, leave: true, chest }; }
   g.event('offer', null);
 }
 
@@ -438,7 +438,7 @@ function reoffer(g, o) {
   const floor = o.floor || (o.type === 'chest' ? OFFER.chestRarityFloor : undefined);
   let cards = buildOffer(g, floor, true); if (!cards.length && floor) cards = buildOffer(g, undefined, true); if (o.type === 'level') cards = withFusion(g, cards);
   if (cards.length) { o.cards = dealOrder(g, cards); return true; }
-  if (o.type === 'level') { passGold(g, OFFER.passCoins); g.pendingLevels--; g.event('banner', 'Nothing left to offer. +' + OFFER.passCoins + ' Tribute.'); } else g.event('banner', 'Nothing left in the chest you can use.');
+  if (o.type === 'level') { passGold(g, OFFER.passCoins); g.pendingLevels--; g.event('banner', 'Nothing left to offer. +' + OFFER.passCoins + ' Tribute.'); } else g.event('banner', 'Nothing in this chest you can use.');
   g.offer = null; g.event('offer-closed', null); return true;
 }
 export function banish(g, idx) {

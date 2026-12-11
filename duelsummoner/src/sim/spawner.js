@@ -28,7 +28,7 @@ export function updateSpawner(g, dt) {
   g.otStep = k;
   g.dmgMul = (1 + RUN.enemyDamagePerMinute * Math.max(0, t - RUN.enemyDamageFrom) / 60) * (k >= 0 ? pow(O.dmgGrowth, k + 1) : 1);
   if (k >= 0) {                                                        // Overtime: hunters, stronger every step, no cap on the scaling
-    if (!f.overtime) { f.overtime = true; g.event('banner', 'OVERTIME. Hunters grow stronger every 30 seconds.'); }
+    if (!f.overtime) { f.overtime = true; g.event('banner', 'Overtime. Hunters grow stronger every 30 s.'); }
     g.otAcc = (g.otAcc || 0) + (O.baseRate + O.rateStep * k) * dt;
     while (g.otAcc >= 1) { g.otAcc -= 1; if (enemyCount(g.en) < RUN.maxAlive) spawnEnemy(g, 'hunter'); }
   }

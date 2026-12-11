@@ -124,7 +124,7 @@ export const flowTop = g => (has(g, 'phoenix-board') ? X4.phoenixCap : 5);
 // ---- the ride: Phoenix Board catches the first bail of a stage (not a net: that is a knock-off, not a bail of the rider's own). True when it caught this one.
 export function phoenix(g, why) {
   if (!has(g, 'phoenix-board') || why === 'netted') return false; const s = x4(g), stage = g.stagesCleared | 0; if (s.phoenix === stage) return false;
-  s.phoenix = stage; g.event('banner', 'Phoenix Board: the bail is caught.'); g.emit('phoenix', g.p.x, g.p.z, 0); return true;
+  s.phoenix = stage; g.event('banner', 'Phoenix Board catches the bail.'); g.emit('phoenix', g.p.x, g.p.z, 0); return true;
 }
 // ---- the ride: a bail. Returns { keep: points to bank, steps: Flow steps to drop }
 export const STEADY_CAP = 0.75;       // Soft Wheels and the Steady tome together never keep more than three quarters of the combo
@@ -133,7 +133,7 @@ export function x4Bail(g, r, why, pts) {
   let steps = 1, keep = 0;
   { const share = (V['soft-wheels'] ? Math.min(X4.softWheelsMax, X4.softWheels * count(g, 'soft-wheels')) : 0) + st; if (share > 0) keep = Math.round(pts * Math.min(STEADY_CAP, share)); }       // Soft Wheels and Steady
   if (V['scar-ledger']) { s.scarN++; s.scar += s.scar >= X4.scar.past ? X4.scar.after : X4.scar.add; steps = 2; }
-  if (V['catch-breath'] && g.t - s.breathT >= X4.catchBreath) { s.breathT = g.t; steps = 0; g.event('banner', 'Catch Breath: Flow holds.'); }
+  if (V['catch-breath'] && g.t - s.breathT >= X4.catchBreath) { s.breathT = g.t; steps = 0; g.event('banner', 'Catch Breath holds your Flow.'); }
   if (V['spite-bell']) { for (const m of mons(g)) if (m) m.cd = 0; s.spiteT = X4.spite.t; g.emit('spitebell', g.p.x, g.p.z, 0); }
   if (V['ledger-of-lines']) s.ledger = Math.max(0, s.ledger - X4.ledger.bail);
   return { keep, steps };
@@ -183,7 +183,7 @@ export const healMul = (g, light) => (has(g, 'ouroboros-band') ? X4.ouroboros : 
 // Dawn Lens: healing the duelist could not use charges the lens
 export function overheal(g, n) { if (!has(g, 'dawn-lens') || n <= 0) return; const s = x4(g); s.dawn += n; if (s.dawn < X4.dawn.full) return; s.dawn = 0; const e = g.en; let fired = 0;
   for (const m of mons(g)) { if (!m || !(def(m.id).elements || []).includes('light')) continue; const j = nearEnemy(g, m.x, m.z, 30, -1); if (j < 0) continue; fired++; addFx(g, { type: 'bolt', owner: 0, el: 'light', x: m.x, y: m.y, z: m.z, x2: e.x[j], y2: e.y[j] + 0.9, z2: e.z[j], dur: 0.3, seed: j + 3, w: 0.16, color: 0xfff0b0 }); damageEnemy(g, j, damageOf(m) * 2, { elem: ELEMENTS.light.bit, noChain: true }); }
-  if (fired) g.event('banner', 'Dawn Lens: every Light summon fires.'); }
+  if (fired) g.event('banner', 'Dawn Lens makes every Light summon fire.'); }
 
 // ---- the field: what the items change on the zones (runs after every recompute, from v2Build)
 export function x4Build(g) {
@@ -212,14 +212,14 @@ export function x4Tier(g, m, from, to) {
 export function x4Spell(g) {
   const V = g.v2; if (!V) return 0; const s = x4(g); let again = 0;
   if (V['living-grimoire']) for (const m of mons(g)) if (m && m.level >= 10) m.grimoire = X4.grimoire;
-  if (V['split-deck'] && ++s.splitN >= X4.splitDeck) { s.splitN = 0; again = 1; g.event('banner', 'Split Deck: the Sleeve is taken twice.'); }
+  if (V['split-deck'] && ++s.splitN >= X4.splitDeck) { s.splitN = 0; again = 1; g.event('banner', 'Split Deck takes the Sleeve twice.'); }
   return again;
 }
 // a stage began (Wildcard Crown re-rolls every summon's modifiers a rarity higher)
 export function x4Stage(g) {
   if (!has(g, 'wildcard-crown')) return; let n = 0;
   for (const m of mons(g)) { if (!m) continue; const up = SUMMON_TIERS[Math.min(SUMMON_TIERS.length - 1, SUMMON_TIERS.indexOf(m.rar || 'common') + 1)], r = rollSummon(g.rl, g.mods.luck, (MONSTERS[m.id] || {}).job, null, null, up); m.rar = up; m.rm = r.mods; n++; }
-  if (n) { g.event('banner', 'Wildcard Crown: every summon re-rolls, a rarity higher.'); g.emit('wildcard', g.p.x, g.p.z, n); }
+  if (n) { g.event('banner', 'Wildcard Crown re-rolls every summon, a rarity higher.'); g.emit('wildcard', g.p.x, g.p.z, n); }
 }
 export const hordeMul = g => (has(g, 'reapers-bargain') ? 1 + X4.reaper.denser : 1);
 // a wall Stonewake Idol raised stops an enemy bolt
@@ -233,7 +233,7 @@ export function x4Tick(g, dt) {
   const V = g.v2; if (!V) return; const s = x4(g), p = g.p, e = g.en, r = ride(g); s.procN = 0; s.wisps = 0;
   if (s.flag && s.flag.t > 0) s.flag.t -= dt; if (s.spiteT > 0) s.spiteT -= dt;
   if (s.lift) for (let i = 0; i < e.max; i++) if (s.lift[i] > 0) s.lift[i] -= dt;
-  if (V['rail-ward']) { if (r && r.grind) { s.railT += dt; if (s.railT >= X4.railWard) { s.railT -= X4.railWard; giveWard(g, 'rail-ward'); g.event('banner', 'Rail Ward: a Ward.'); } } }
+  if (V['rail-ward']) { if (r && r.grind) { s.railT += dt; if (s.railT >= X4.railWard) { s.railT -= X4.railWard; giveWard(g, 'rail-ward'); g.event('banner', 'Rail Ward gives you a Ward.'); } } }
   if (V['sandstorm-mantle'] && atTop(g)) for (let i = 0; i < e.max; i++) { if (!e.alive[i]) continue; const dx = e.x[i] - p.x, dz = e.z[i] - p.z; if (dx * dx + dz * dz < X4.mantleR * X4.mantleR) e.slow[i] = Math.max(e.slow[i], X4.mantleSlow * holdK(g)); }
   if (V['pit-seal']) { s.sealT -= dt; if (s.sealT <= 0) for (const m of mons(g)) { if (!m || !isHold(m)) continue; const near = []; for (let i = 0; i < e.max; i++) { if (!e.alive[i]) continue; const dx = e.x[i] - m.x, dz = e.z[i] - m.z; if (dx * dx + dz * dz < X4.pitSeal.r * X4.pitSeal.r) near.push(i); }
     if (near.length >= X4.pitSeal.crowd) { s.sealT = X4.pitSeal.every; const prev = g.curSrc; g.curSrc = g.srcIndex('pit-seal'); addFx(g, { type: 'ring', owner: 0, el: 'earth', x: m.x, y: p.y + 0.2, z: m.z, r: X4.pitSeal.r, dur: 0.6, color: 0xe0b765 }); for (const i of near) { e.root[i] = Math.max(e.root[i], X4.pitSeal.root * holdK(g)); tf(g, 'tfRoots'); damageEnemy(g, i, X4.pitSeal.dmg, { noChain: true }); } g.curSrc = prev; g.emit('pitseal', m.x, m.z, near.length); if (has(g, 'trap-spring')) v2Trap(g, near); break; }       /* Hold lengthens the root; Spell Spring: the seal that took Pit of Seals' place */ } }

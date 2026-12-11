@@ -156,7 +156,7 @@ function setProg(g, Z, f) {
 }
 function fireCheck(g, S, PS, Z, i, E) {
   if (Z.done) return;
-  if (Z.sign === 'boon') { if (!Z.lit && Z.prog >= 1) { Z.lit = true; g.emit('objlit', Z.x, Z.z, i, PS.key); g.event('banner', 'The boon is yours. Keep going: each extra lap lifts it.'); }
+  if (Z.sign === 'boon') { if (!Z.lit && Z.prog >= 1) { Z.lit = true; g.emit('objlit', Z.x, Z.z, i, PS.key); g.event('banner', 'The boon is yours. Each extra lap lifts it.'); }
     if (Z.lit && (Z.prog >= 1 + PARKOBJ.boonLift || E.bail)) fire(g, S, PS, Z, i); return; }
   if (Z.sign === 'pick3') { if (Z.prog >= 1) fire(g, S, PS, Z, i); return; }
   if (Z.prog >= 1) fire(g, S, PS, Z, i);
@@ -180,7 +180,7 @@ function fire(g, S, PS, Z, i) {
     case 'press': S.queue.push({ type: 'press' }); break;
     case 'wager': { const lo = STAKES.wager[0], hi = STAKES.wager[1], add = lo + Math.floor(g.rl() * (hi - lo + 1)); g.stakesAdd = (g.stakesAdd || 0) + add; g.wagersTaken = (g.wagersTaken | 0) + 1; g.stakes = stakesOf(g);
       const gold = g.big ? payGold(g, 'places', PARKOBJ.wagerGold) : purse(g, PARKOBJ.wagerGold); g.event('banner', 'Wager: ' + gold + ' Tribute now, Stakes +' + add + '% for the run.'); break; }
-    case 'echo': g.bossEcho = (g.bossEcho | 0) + 1; g.event('banner', 'Boss echo: the next boss comes with its echo, and a second boss chest.'); break;
+    case 'echo': g.bossEcho = (g.bossEcho | 0) + 1; g.event('banner', 'Boss echo. The next boss brings its echo and a second chest.'); break;
     case 'draw': { const n = drawPickups(g); let m = 0; for (const k of Object.keys(S.parks)) for (const q of S.parks[k].pickups) if (q.item === 'coin' && !q.taken && q.fly < 0) { q.fly = 0; m++; }
       g.event('banner', 'The Draw: ' + (n + m) + ' Tribute and crystals fly to you.'); break; }
   }
@@ -192,7 +192,7 @@ function openOffer(g, q) {
   if (q.type === 'pick') {       // an item: step 1 one, step 2 a choice of two, step 3 a choice of three; each card's tier rolled like a chest's
     const ids = [], cards = []; for (let k = 0; k < q.n; k++) { let ti = TIERS.indexOf(rollItemTier(g, { kind: 'chest' })), pool = []; while (ti >= 0 && !(pool = itemPool(g, TIERS[ti]).filter(id => !ids.includes(id))).length) ti--;
       if (!pool.length) for (ti = 0; ti < 4 && !pool.length; ti++) pool = itemPool(g, TIERS[ti]).filter(id => !ids.includes(id)); if (!pool.length) break; const id = pool[Math.floor(g.rl() * pool.length)]; ids.push(id); cards.push({ id, kind: 'item', isNew: true, to: 1, rarity: ITEMS[id].rarity }); }
-    if (!cards.length) { g.event('banner', 'Nothing left the park could give you.'); return; }
+    if (!cards.length) { g.event('banner', 'This place has nothing left to give.'); return; }
     g.offer = { type: 'item', cards, leave: true, source: { park: true } }; g.event('offer', null); return; }
   if (q.type === 'press') {       // a second copy of one item held (a unique item has no copy); the plate's tier is rolled, and the held items at or under it are pressed first
     const tier = TIERS.indexOf(rollItemTier(g, { kind: 'sealed' })), held = [...new Set(g.items || [])].filter(id => ITEMS[id] && !ITEMS[id].unique), under = held.filter(id => TIERS.indexOf(ITEMS[id].rarity) <= tier), from = (under.length ? under : held).slice(), pick = [];
@@ -221,7 +221,7 @@ function take(g, S, PS, k) {
       const top = g.v2 ? flowTop(g) : 5; while (F.step < top && F.xp >= FLOW.need[F.step]) { F.xp -= FLOW.need[F.step]; F.step++; g.event('flowup', F.step); } if (F.step >= top) F.xp = Math.min(F.xp, FLOW.need[top - 1]);
       g.emit('parkpick', k.x, k.z, H.n, 'hoop'); break; }
     case 'shard': { if (!S.shards.includes(k.sid)) S.shards.push(k.sid); const n = PS.shardsHad + PS.pickups.filter(q => q.item === 'shard' && q.taken && q.visit).length; g.emit('parkpick', k.x, k.z, Math.min(3, n), 'shard');
-      if (n >= PARKOBJ.shards) g.event('banner', 'Three card shards: the summon is yours to buy.'); break; }
+      if (n >= PARKOBJ.shards) g.event('banner', 'Three card shards. You can buy the summon now.'); break; }
     case 'hourglass': if (PS.secs) PS.clock += PARKOBJ.hourglass; g.emit('parkpick', k.x, k.z, 0, 'hourglass'); break;
     case 'letter': { const L = PS.pickups.filter(q => q.item === 'letter').sort((a, b) => a.order - b.order), n = L.filter(q => q.taken).length, all = n >= L.length;
       g.emit('parkpick', k.x, k.z, all ? -1 : n, 'letter'); g.event('banner', L.map(q => (q.taken ? q.ch.toUpperCase() : '_')).join(' '));
@@ -246,7 +246,7 @@ function flyTick(g, S, dt) {
 // ---- the clock of a timed park, and the park's cleared state ----
 function clockTick(g, S, PS, dt) {
   if (!PS.secs || PS.cleared) return; PS.clock -= dt;
-  if (PS.clock <= 0) { g.emit('parktime', 0, 0, 0, PS.key); g.event('banner', 'Time. The park starts again.'); restartVisit(g, PS); PS.clock = PS.secs; }
+  if (PS.clock <= 0) { g.emit('parktime', 0, 0, 0, PS.key); g.event('banner', 'Time. The place starts again.'); restartVisit(g, PS); PS.clock = PS.secs; }
 }
 function restartVisit(g, PS) {
   for (const Z of PS.zones) if (!Z.done) { Z.prog = 0; Z.q = 0; Z.a = 0; Z.t = 0; Z.k = 0; Z.best = 0; Z.live = 0; Z.lit = false; Z.pend = false; Z.prev = null; Z.bailed = false; }
