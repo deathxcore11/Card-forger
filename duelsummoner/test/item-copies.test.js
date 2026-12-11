@@ -28,3 +28,10 @@ test('copies: a Pick 1 of 3 card for a held item shows the next copy, and the Pr
   pickOffer(g, 1, {}); const c = g.offer.cards[0]; assert.equal(c.id, 'grind-wax'); assert.equal(c.isNew, false); assert.equal(c.to, 2); g.offer = null;
   const P = newPress(0, 0, 0); P.plate = 'legendary'; assert.equal(pressOffer(g, P), true); assert.ok(g.offer.cards.some(x => x.id === 'grind-wax' && x.to === 2 && x.press), 'the Press offers the second copy');
 });
+
+test('copies: the offer card line says how many you hold and what the next copy acts as', async () => {
+  const { offerCardsFromGame } = await import('../src/ui/dsui-map.js');
+  const line = c => offerCardsFromGame({ type: 'item', cards: [c] }, () => ({ name: 'n', text: 't', art: 'a' }), () => null)[0].line;
+  assert.equal(line({ id: 'grind-wax', kind: 'item', isNew: true, to: 1, rarity: 'common' }), 'Item');
+  assert.equal(line({ id: 'grind-wax', kind: 'item', isNew: false, to: 3, rarity: 'common' }), 'Item · you hold 2 · next ×2.5');
+});
