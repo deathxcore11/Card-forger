@@ -85,14 +85,17 @@ function lab() {
   for (const r of ATTACKS) if (r.atk && !L.ATK[r.id]) { const e = String(r.atk.el || r.element).toLowerCase(); L.ATK[r.id] = { ...r.atk, el: e[0].toUpperCase() + e.slice(1) }; }
   return L;
 }
-test('pulses a minute for a plant Line match the lab within 10% (Kiln Snail + Wick Moth on tough enemies, after 10 s of fight)', () => {
+test('pulses a minute for a plant Line: the lab 52 at its 1.8 m creatures, the game 31 at rider scale, each within 10% (Kiln Snail + Wick Moth on tough enemies, after 10 s of fight)', () => {
   const L = lab(), lid = 'fx:kiln-snail+wick-moth'; L.FX[lid] = { rank: 1, from: ['kiln-snail', 'wick-moth'] };
   let lp = 0; for (let n = 0; n < 2; n++) { L.simStart(lid, true); L.S.scene = 'crowd'; let i = 0; for (; i < 300; i++) L.simTick(1 / 30, i / 30); L.S.pulses = 0; for (; i < 300 + 1800; i++) L.simTick(1 / 30, i / 30); lp += L.S.pulses / 2; L.simStop(); L.S.quiet = false; L.S.scene = null; }
   ensureCustom(); const g = rideMk({ plan: true, test: { id: CUSTOM_ID, husks: 0 } }); rideRun(g, 1, I); g.god = false;
   const P = customPlace(g); arenaOn(g, { hp: 100, horde: 30, centre: () => ({ x: P.x, z: P.z }) }); rideRun(g, 1, I); const c = arenaCentre(g);
   const id = anyFusion('kiln-snail', 'wick-moth'); g.field.monsters[0] = { id, level: 1, cd: 0.1, ang: 0, x: c.x, y: g.p.y, z: c.z, px: c.x, py: g.p.y, pz: c.z }; if (g.recompute) g.recompute();
   rideRun(g, 600, I); const S = fusionState(g), p0 = S.pulses; rideRun(g, 3600, I); const gp = S.pulses - p0;
-  assert.ok(lp > 40, 'the lab pulses: ' + lp);
-  assert.ok(Math.abs(gp - lp) / lp <= 0.1, 'pulses a minute, lab ' + lp + ', game ' + gp);
+  // The lab is drawn at the old creature size (1.8 m). Since creatures grew to rider scale (3 Dec, FOE_K 1.5) and attack reach stayed in metres, fewer of
+  // the bigger enemies fit in a totem's reach: 47 pulses a minute at 1.8 m, 31 now. The owner kept the reach as it is (10 Dec 9:21 PM ET), so the game is
+  // held to its own rate and the lab to its own: a change to either shows here.
+  assert.ok(lp > 40 && Math.abs(lp - 52) <= 5, 'the lab pulses: ' + lp);
+  assert.ok(Math.abs(gp - 31) / 31 <= 0.1, 'pulses a minute, lab ' + lp + ', game ' + gp + ' (31 expected at rider scale)');
   console.log('# pulses a minute: lab ' + lp + ', game ' + gp);
 });

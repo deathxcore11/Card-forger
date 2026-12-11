@@ -7,6 +7,7 @@
 // Left out are only the seeded flatten pads (the run's start and free chest, and the pockets the seed deals into a cell): the seed picks those, they are not part of the fixed world,
 // so the run's ground differs from this one only within a pad's reach (rOut, 8 to 26 m) of a pad.
 import { bigMap } from './map.js';
+import { sq } from './world.js';
 import { placeSpec, MAT } from './places.js';
 import { moveOp, moveMesh, groundStep } from '../../sim/parkformat.js';
 import { PLANS } from '../../data/plans/index.js';
@@ -94,7 +95,7 @@ export function areaRecord(id, opts) {
       for (const m of sp.marks || []) { const o = Object.assign({}, m, { place: q[0] }); if (isFinite(m.u)) o.u = r2(m.u + e.u); if (isFinite(m.v)) o.v = r2(m.v + e.v); o.y = r2((isFinite(m.y) ? m.y : 0) + e.y); if (isFinite(m.face)) o.face = r2((((m.face * 180 / Math.PI) % 360) + 360) % 360); marks.push(o); } }
     places.push(e);
   }
-  const neighbours = LINKS.filter(l => l.includes(a.id)).map(l => { const b = AREAS.find(q => q.id === (l[0] === a.id ? l[1] : l[0])), dx = b.cx - a.cx, dz = b.cz - a.cz; return { id: b.id, name: b.name, side: sideOf(dx, dz), du: dx, dv: dz, dist: Math.round(Math.hypot(dx, dz)) }; });
+  const neighbours = LINKS.filter(l => l.includes(a.id)).map(l => { const b = AREAS.find(q => q.id === (l[0] === a.id ? l[1] : l[0])), dx = b.cx - a.cx, dz = b.cz - a.cz; return { id: b.id, name: b.name, side: sideOf(dx, dz), du: dx, dv: dz, dist: Math.round(sq(dx * dx + dz * dz)) }; });
   const core = PLAN.core, cell = PLAN.cell, mountain = [];       // the sides within one cell of the hand-built map's edge (constraint 8 wants a mountain ring edge there; not built)
   if (a.cx + a.A >= core - cell) mountain.push('+u'); if (a.cx - a.A <= -(core - cell)) mountain.push('-u'); if (a.cz + a.B >= core - cell) mountain.push('+v'); if (a.cz - a.B <= -(core - cell)) mountain.push('-v');
   return {

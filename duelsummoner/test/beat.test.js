@@ -4,7 +4,7 @@ import { Game } from '../src/sim/game.js';
 import { encodeTempo, isTempo, BEAT } from '../src/sim/beat.js';
 import { hashHex } from '../src/sim/hash.js';
 // the beat clock (owner 29 Nov: "The entire game is the music"; sound thread 29 Nov: rates stay in shots a second, each shot waits for the grid, the band's phase is an input)
-const mk = beat => { const g = new Game(7, { duelist: 'kael', mode: 'run', world: 'regions', terrain: 'open', card: true, difficulty: 'easy', offers: false, beat, bpm: 84 }); g.god = true; return g; };
+const mk = (beat, seed = 7) => { const g = new Game(seed, { duelist: 'kael', mode: 'run', world: 'regions', terrain: 'open', card: true, difficulty: 'easy', offers: false, beat, bpm: 84 }); g.god = true; return g; };
 const C = { f: 0.6, r: 0.25, yaw: 0.4 };
 function fires(g, secs) { const at = []; let seen = g.evHead; for (let i = 0; i < secs * 60; i++) { g.step(1 / 60, C); for (; seen < g.evHead; seen++) { const k = seen & (g.evCap - 1); if (g.evType[k] === 'fire') at.push(g.t); } } return at; }
 
@@ -13,8 +13,11 @@ test('beat: every summon shot lands on a sixteenth of the beat clock', () => {
   for (const t of at) { const x = t / step, off = (x - Math.round(x)) * step; assert.ok(Math.abs(off) <= 1 / 60 + 1e-9, 'shot at ' + t + ' is ' + off + ' s off the grid'); }
 });
 
-test('beat: damage does not move with the music: shots in 120 s match the free-running rate within 4%', () => {
-  const a = fires(mk(false), 120).length, b = fires(mk(true), 120).length; assert.ok(a > 80, 'enough shots to judge: ' + a); assert.ok(Math.abs(b - a) / a < 0.04, 'free ' + a + ' vs on the beat ' + b); console.log('# shots free', a, 'on the beat', b);
+// Summed over four seeds: since Easy's stage 1 thinned out (2 Dec) one seed alone swings about 7% either way with where the enemies happen to be
+// (seeds 7, 1, 2, 3, 4, 5 on Easy: +1.9% in all; on Medium -1.3%), so a single seed judged the world, not the beat.
+test('beat: damage does not move with the music: shots in 120 s over four seeds match the free-running rate within 4%', () => {
+  let a = 0, b = 0; for (const s of [7, 1, 2, 3]) { a += fires(mk(false, s), 120).length; b += fires(mk(true, s), 120).length; }
+  assert.ok(a > 320, 'enough shots to judge: ' + a); assert.ok(Math.abs(b - a) / a < 0.04, 'free ' + a + ' vs on the beat ' + b); console.log('# shots free', a, 'on the beat', b);
 });
 
 test('beat: a tempo record re-anchors bpm and phase, is not read as a menu choice, and replays to the same state', () => {

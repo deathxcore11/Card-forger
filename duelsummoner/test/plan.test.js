@@ -17,9 +17,12 @@ test('plan: the land is the designed ground inside the core, level with each roo
   for (const e of [0, 256]) for (let t = -1500; t <= 1500; t += 23) for (const [x, z, dx, dz] of [[t, -1408 - e, 0, -1], [t, 1408 + e, 0, 1], [-1408 - e, t, -1, 0], [1408 + e, t, 1, 0]]) { const a = W.baseH(x - dx * 0.05, z - dz * 0.05), b = W.baseH(x + dx * 0.05, z + dz * 0.05); assert.ok(Math.abs(a - b) < 0.35, 'no seam where the fade ' + (e ? 'ends' : 'starts') + ' at ' + x + ',' + z + ': ' + a.toFixed(2) + ' to ' + b.toFixed(2)); }
 });
 
-test('plan: the run starts outside the bell court south gate facing north up the Grave Road; no seeded drops, landmarks, kill bowl or start park inside the map', () => {
-  const g = mk(5), W = g.map.world, P = W.parks.byId['desert-the-heralds-court'];
-  assert.ok(Math.abs(g.map.spawn.x - P.x) < 1 && g.map.spawn.z < P.z - P.B && g.map.spawn.z > P.z - P.B - 12, 'at the south gate: ' + JSON.stringify(g.map.spawn));
+// the drop (owner, 2 Dec: "the middle square is always the starting zone", runs drop at its centre): the nearest clear, dry, flat ground to (0, 0),
+// facing north; it replaced the plan's first start (outside the bell court's south gate) in a74a947
+test('plan: the run drops on the nearest clear ground to the centre of the middle square, facing north; no seeded drops, landmarks, kill bowl or start park inside the map', () => {
+  const g = mk(5), W = g.map.world, sp = g.map.spawn, d = Math.sqrt(sp.x * sp.x + sp.z * sp.z);
+  assert.ok(d <= 240 && Math.abs(sp.x) < 384 && Math.abs(sp.z) < 384, 'in the middle square, near its centre: ' + JSON.stringify(sp));
+  assert.equal(W.parks.near(sp.x, sp.z, 10).length, 0, 'clear of every room');
   assert.ok(Math.abs(W.startYaw - Math.PI) < 0.05, 'facing north: ' + W.startYaw);
   assert.equal(W.drops.length, 0); assert.ok(!W.killBowl); assert.equal(W.parks.forced.length, 0);
   for (let j = -2; j <= 1; j++) for (let i = -2; i <= 1; i++) assert.equal(W.landmark(i, j), null, 'no landmark ' + i + ',' + j);

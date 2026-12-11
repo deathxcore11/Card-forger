@@ -57,5 +57,5 @@ test('the kit says Sleeve too: its 27 entries are "<Stat> Sleeve", and the Deck 
   const r = {}; new Function('globalThis', 'window', src('ui/kit/dsui-data.js'))(r, r); const d = r.DSUI.data;
   assert.equal(d.spells.length, 27); for (const s of d.spells) { assert.equal(s.kind, 'Sleeve'); assert.equal(s.n, SPELLS[s.id.replace(/^cd-/, '')].name); }
   assert.ok(!d.deck.some(u => /\bSpells?\b/.test(u.n + ' ' + u.t)), 'no Deck Box row says Spell');
-  assert.match(src('ui/dsui-bridge.js'), /const D = DECK_BOX\[UPGRADE_KEYS\[i\]\]; if \(D\) \{ u\.n = D\.name; u\.t = D\.text; \}/);
+  assert.match(src('ui/dsui-bridge.js'), /const D = DECK_BOX\[UPGRADE_KEYS\[i\]\];[^\n]*? if \(D\) \{ u\.n = D\.name; u\.t = D\.text; \}/);
 });

@@ -10,7 +10,7 @@ test('without the board engine the ride card stays (no board is chosen)', () => 
 });
 test('the board the main loop asks for: ?board=k or ?board=id, else the starter, and an Epic gets its shimmer code', () => {
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
-  assert.match(main, /loadBoards\(\)\.then/); assert.match(main, /actors\.onBoard = id => SD\.board\(id\)/); assert.match(main, /loop: loopStart, preload \}/);
+  assert.match(main, /loadBoards\(\)\.then/); assert.match(main, /actors\.onBoard = id => SD\.board\(id\)/); assert.match(main, /loop: loopStart, preload[,}\s]/);
   assert.match(main, /SD\.board\(actors\._board3 \? actors\._board3\.id : null\)/, 'run start and restart set the shimmer again');
   assert.equal(epicCode('kael-10'), 'EP_KAEL_10'); assert.equal(epicCode('kael-1'), null); assert.equal(epicCode('doorwright-3'), 'EP_DOORWRIGHT_3');
 });

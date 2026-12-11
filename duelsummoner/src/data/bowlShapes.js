@@ -2,6 +2,7 @@
 // Each shape gives a closed coping line in metres around its own centre (u across, v along),
 // sized to the rider (2.7 m tall): depth is the dig in metres, the coping is the ground's edge.
 // bowlOp() lays one out as a park 'sweep' op (profile quarter, dug in, one coping grind line round its lip).
+import { sin, cos } from '../sim/dmath.js';       // maps and the ride read these outlines: no platform sine (test/purity.test.js)
 const r2 = x => Math.round(x * 100) / 100;
 // a closed band round a centre line (a few points): each side offset by w with mitred joins, square ends (their corners rounded by the sweep)
 function band(line, w) {
@@ -22,14 +23,14 @@ export const BOWLS = {
   clover: { name: 'Cloverleaf', note: 'Four round pockets round one floor, a hip between each: lines in every direction.', depth: 3,
     pts: P([[0, -8, 6], [10, -19], [19, -10], [8, 0, 6], [19, 10], [10, 19], [0, 8, 6], [-10, 19], [-19, 10], [-8, 0, 6], [-19, -10], [-10, -19]], 7) },
   snake: { name: 'Snake run', note: 'A long winding run that swings left and right: a flowing line from one end to the other.', depth: 3,
-    pts: () => band(Array.from({ length: 7 }, (_, i) => [-36 + i * 12, 6 * Math.sin(i / 6 * Math.PI * 2.5)]), 7.5).map(([u, v]) => [r2(u), r2(v), undefined, 6]) },
+    pts: () => band(Array.from({ length: 7 }, (_, i) => [-36 + i * 12, 6 * sin(i / 6 * Math.PI * 2.5)]), 7.5).map(([u, v]) => [r2(u), r2(v), undefined, 6]) },
   deep: { name: 'Deep round bowl', note: 'A big deep round bowl with a flat bottom, a little longer than wide: steep walls and real vert at the top.', depth: 3.6,
-    pts: P(Array.from({ length: 16 }, (_, i) => { const a = i / 16 * Math.PI * 2; return [15 * Math.cos(a), 13 * Math.sin(a)]; }), 7) },
+    pts: P(Array.from({ length: 16 }, (_, i) => { const a = i / 16 * Math.PI * 2; return [15 * cos(a), 13 * sin(a)]; }), 7) },
 };
 export const BOWL_KEYS = Object.keys(BOWLS);
 // one bowl as a park sweep op at (cu, cv), turned rot quarter turns counter-clockwise
 export function bowlOp(key, cu, cv, rot = 0, depth) {
-  const B = BOWLS[key]; if (!B) return null; const D = depth || B.depth, a = rot * Math.PI / 2, c = Math.cos(a), s = Math.sin(a);
+  const B = BOWLS[key]; if (!B) return null; const D = depth || B.depth, a = rot * Math.PI / 2, c = cos(a), s = sin(a);
   const pts = B.pts().map(([u, v, , r]) => [r2(cu + u * c - v * s), r2(cv + u * s + v * c), D, r]);
   return ['sweep', pts, 1, -D, D, 0, null, 3, 'inner', { profile: 'quarter', dig: true, r: 2 }];
 }

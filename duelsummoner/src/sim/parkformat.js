@@ -8,6 +8,7 @@
 //   moveOp(op, du, dv, dy), moveMesh(m, du, dv, dy)   an op or a mesh entry moved (not turned) in the park frame: how an area lays its places into its own ops (src/gen/world/areas.js)
 import { makePlaceFrom, placeSpec, sizeFaults, sizeRules, CRUISE, PART_T, MAT, poolDepthAt, evalLocal, MODE_SIM, sweepBuild, sweepBandAt, SWEEP_PROFILES, PATH_DEF, kitTopAt } from '../gen/world/places.js';
 import { MAP_SHAPES } from '../data/shapes/index.js';
+import { sin as dsin, cos as dcos } from './dmath.js';
 import { PARK_MODELS } from '../data/parkModels.gen.js';
 import { PROP_BODIES } from '../data/propBodies.gen.js';
 import { bodyless } from '../data/propBodyRule.js';
@@ -19,7 +20,7 @@ import { PLAYER_BUILD } from '../core/devgate.js';
 import { parkObjectives, objectiveFit } from './parkobjformat.js';
 
 export const FORMAT_V = 1;
-const r2 = v => Math.round(v * 100) / 100, TAU = 6.283185307179586, D2R = Math.PI / 180;
+const r2 = v => Math.round(v * 100) / 100, TAU = 6.283185307179586, D2R = Math.PI / 180, TAN60 = 1.7320508075688767;       // TAN60: the value Math.tan(60 degrees) gave here, as a constant (src/sim does no platform maths)
 const LIMIT = { A: [8, 400], ops: 6000, props: 2000, marks: 2000, mesh: 20000 };
 
 // ---------- the ops: every kind places.js builds, argument by argument ----------
@@ -143,7 +144,7 @@ export function propOps(pr, M, mapId, pal) {
   else if (tintC && kits) out.warn.push('col "' + colW + '": a model that rides its own shape is drawn without it');
   if (typeof pr.trim === 'string' && pr.trim && pr.trim !== 'off' && !styleKeys(mapId, pal).trim.includes(pr.trim)) out.warn.push('trim "' + pr.trim + '" is not a trim (' + styleKeys(mapId, pal).trim.join(', ') + '): drawn without it');
   if (M.danger) { const r = rect(-M.w / 2, -M.d / 2, M.w / 2, M.d / 2); add(['ledge', ...r, r2(y + 0.02), MAT.sand], { surf: M.danger }); out.danger = { id: pr.id, danger: M.danger, u: r2(pr.u), v: r2(pr.v), u0: r[0], v0: r[1], u1: r[2], v1: r[3], y: r2(y + 0.02), art: art }; }       // a danger tile: its look only (the hazard comes later); with no baked art its surface is drawn in its liquid's look (src/gen/world/liquids.js)
-  else if (!brk && !formId && !ridden && !kits && art && PROP_BODIES[drawId] && !bodyless(drawId, M)) { const ra = offQ ? rot * Math.PI / 180 : 0, bc = offQ ? Math.cos(ra) : kc, bs = offQ ? Math.sin(ra) : ks;       /* its own shape as round posts (src/data/propBodies.gen.js), turned as the model is drawn: what is seen is hit, an arch keeps its opening, a wall is solid end to end */
+  else if (!brk && !formId && !ridden && !kits && art && PROP_BODIES[drawId] && !bodyless(drawId, M)) { const ra = offQ ? rot * Math.PI / 180 : 0, bc = offQ ? dcos(ra) : kc, bs = offQ ? dsin(ra) : ks;       /* its own shape as round posts (src/data/propBodies.gen.js), turned as the model is drawn: what is seen is hit, an arch keeps its opening, a wall is solid end to end */
     for (const b of PROP_BODIES[drawId]) add(['solid', r2(pr.u + (b[0] * bc - b[1] * bs) * s), r2(pr.v + (b[0] * bs + b[1] * bc) * s), y, r2(Math.min(20, Math.max(0.1, b[2] * s))), r2(Math.min(60, Math.max(0.1, b[3] * s)))]); }
   else if (!brk && !formId && !ridden && !kits && art && !PROP_BODIES[drawId] && !bodyless(drawId, M) && M.h * s >= 2.2 && !/arch/.test(pr.id)) add(['solid', r2(pr.u), r2(pr.v), y, r2(Math.max(0.3, Math.min(2.5, Math.min(M.w, M.d) * s * 0.3))), r2(M.h * s)]);       // a tall model with no ride blocks: a round solid at its middle, so what is seen is hit
   if (!art && M.danger) out.warn.push('has no art baked into the game yet: its tile is drawn in the ' + M.danger + ' look');       // (a model with no file at all: out.missing, a model-missing fault and a red marker)
@@ -240,7 +241,7 @@ function groundFault(G, rec, err, warn) {
   const st = groundStep(rec.A, rec.B), nu = Math.round(2 * rec.A / st) + 1, nv = Math.round(2 * rec.B / st) + 1;
   if (G.step !== st || G.nu !== nu || G.nv !== nv) warn('ground', 'ground is ' + G.nu + ' x ' + G.nv + ' at step ' + G.step + ' m; the level editor\'s grid for this park is ' + nu + ' x ' + nv + ' at step ' + st + ' m, and its brush starts a new flat grid over any other');
   if ((G.nu - 1) * G.step > 2 * rec.A + 0.01 || (G.nv - 1) * G.step > 2 * rec.B + 0.01) warn('ground', 'ground reaches past the park\'s north or east edge: cut there');
-  let worst = 0, at = null; const lim = G.step * Math.tan(60 * D2R);
+  let worst = 0, at = null; const lim = G.step * TAN60;
   for (let j = 0; j < G.nv; j++) for (let i = 0; i < G.nu; i++) { const c = j * G.nu + i, h = G.h[c]; for (const n of [i + 1 < G.nu ? c + 1 : -1, j + 1 < G.nv ? c + G.nu : -1]) if (n >= 0) { const d = Math.abs(G.h[n] - h); if (d > worst) { worst = d; at = [r2(-rec.A + i * G.step), r2(-rec.B + j * G.step)]; } } }
   if (worst > lim) warn('ground-steep', 'the ground rises ' + r2(worst) + ' m over one ' + G.step + ' m cell (steeper than 60 degrees): a wall of sand the card cannot ride', { at });
   return { step: G.step, nu: G.nu, nv: G.nv, h: G.h.slice() };
@@ -276,7 +277,7 @@ const IN = { '-u': [1, 0], '+u': [-1, 0], '-v': [0, 1], '+v': [0, -1] };
 // what stands at (u, v) that the rider cannot be put in or ride into from y0: a wall, a raised block more than 1 m over y0, or a round post
 function blockAt(P, u, v, y0) {
   if (Math.abs(u) > P.A || Math.abs(v) > P.B) return null;
-  for (const q of P.solids || []) if (Math.hypot(u - q.u, v - q.v) < q.r + 0.3 && q.y + q.h > y0 + 1) return 'a post';
+  for (const q of P.solids || []) if (Math.sqrt((u - q.u) * (u - q.u) + (v - q.v) * (v - q.v)) < q.r + 0.3 && q.y + q.h > y0 + 1) return 'a post';
   const e = evalLocal(P, u, v, MODE_SIM), p = e.part; if (!p) return null;
   if (p.t === T.wall) return 'a wall'; if (p.t === T.sweep && e.fence) return 'a sweep\'s invisible wall'; if (p.t === T.sweep && p.sw.pro === 'wall' && e.h > y0 + 1) return 'a path wall'; if ((p.t === T.ledge || p.t === T.ring || p.t === T.kit) && e.h > y0 + 1) return 'a ' + T_NAME[p.t] + ' ' + r2(e.h - y0) + ' m high';
   return null;
@@ -438,7 +439,7 @@ function sweepArgs(a, i, push, warn) {
   if (band || pro === 'funbox') { if (a[7] !== undefined && a[7] !== null && a[7] !== 'inner') warn('sweep', 'side is not used by a ' + pro + (pro === 'funbox' ? ' (its banks always face out)' : ' (it is centred on the path)')); }
   if (pro === 'rail' && (H > 3 || a[0].some(q => q[2] > 3))) warn('sweep', 'a rail over 3 m high: out of reach from the ground');
   if (pro === 'ledge' && (H > 1.4 || a[0].some(q => q[2] > 1.4))) warn('sweep', 'a ledge over 1.4 m high is a block: the card does not float up onto it');
-  { let tot = 0; for (let j = 1; j < a[0].length; j++) { const p0 = a[0][j - 1], p1 = a[0][j], d = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]); tot += d; if (d >= 0.05 && d < 0.5) warn('sweep', 'points ' + (j - 1) + ' and ' + j + ' are ' + r2(d) + ' m apart: a span under 0.5 m (its corners cannot round there)', { at: [r2(p1[0]), r2(p1[1])] }); }
+  { let tot = 0; for (let j = 1; j < a[0].length; j++) { const p0 = a[0][j - 1], p1 = a[0][j], d = Math.sqrt((p1[0] - p0[0]) * (p1[0] - p0[0]) + (p1[1] - p0[1]) * (p1[1] - p0[1])); tot += d; if (d >= 0.05 && d < 0.5) warn('sweep', 'points ' + (j - 1) + ' and ' + j + ' are ' + r2(d) + ' m apart: a span under 0.5 m (its corners cannot round there)', { at: [r2(p1[0]), r2(p1[1])] }); }
     const min = { rail: 3, ledge: 3, stairs: 1.5, bank: 2, kicker: 2, wall: 1, funbox: 0, quarter: 0 }[pro]; if (!closed && tot < min) warn('sweep', 'the path is ' + r2(tot) + ' m long: too short for a ' + pro + ' (' + min + ' m or more)'); }
   const S = sweepBuild(a[0], closed, a[2] || 0, H, { R, lip: a[5], deck: a[6], side: a[7], wall: o.wall, r: o.r, profile: pro, wide: o.wide, run: o.run, ease: o.ease, rise: o.rise });
   if (pro === 'stairs' && !S.empty) { const rise = S.stRise, tread = S.len / S.steps; if (S.steps && Math.abs((S.station[S.station.length - 1][1] - S.station[0][1])) > 0.05) { if (tread < 0.25) warn('sweep', 'stairs ' + S.steps + ' steps over ' + r2(S.len) + ' m: treads of ' + r2(tread) + ' m, under 0.25 m (steeper than stairs ride well)'); else if (rise / tread > 0.84) warn('sweep', 'stairs steeper than 40 degrees (' + r2(rise) + ' m risers on ' + r2(tread) + ' m treads)'); }

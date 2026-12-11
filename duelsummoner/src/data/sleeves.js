@@ -3,6 +3,7 @@
 // Each slot has its own spot (src/view/sleeves.js): slot 1 wraps the deck, slot 2 lights the underglow and its ground pool, slot 3 braids round the board's
 // own trail, slot 4 sends motes round the rider. One colour per family; violet stays for summons and Fusions, and no sleeve uses red (enemy warnings).
 import { TOME_LIST } from './tomes.js';
+import { exp } from '../sim/dmath.js';
 
 // the six families: base is the light, glow the bright edge (Bargain is near-black, so its light is the bone glow)
 export const SLEEVE_FAMILIES = {
@@ -44,7 +45,7 @@ export const rollOfStep = mul => (mul >= 1.9 ? 'mythic' : mul >= 1.5 ? 'epic' : 
 export function sleeveBeats(beat, reduce) {
   if (reduce) return [0, 0, 0, 0];
   const b = beat || 0, bf = b - Math.floor(b), bi = ((Math.floor(b) % 4) + 4) % 4;
-  const kick = Math.exp(-bf * 5), bar = bi === 0 ? Math.exp(-bf * 2.4) : 0, snare = bi % 2 === 1 ? Math.exp(-bf * 5) : 0, off = Math.exp(-((bf + 0.5) % 1) * 5);
+  const kick = exp(-bf * 5), bar = bi === 0 ? exp(-bf * 2.4) : 0, snare = bi % 2 === 1 ? exp(-bf * 5) : 0, off = exp(-((bf + 0.5) % 1) * 5);
   return [bar, kick, snare, off];
 }
 // the families held in the four slots: { family: [slot indexes] }. Two or more of one family are tied by a thread of its light; four show its crest. Look only.

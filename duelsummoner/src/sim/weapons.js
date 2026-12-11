@@ -142,7 +142,7 @@ export function splash(g, x, y, z, r, dmg, flame) {
 // Split Sigil: a shot's first hit splits it in two, each half at 55%, neither splitting again nor hitting that enemy
 function splitOff(g, s, i, j) {
   const sp = s.split || (s.split = new Uint8Array(s.max)); sp[i] = 1; const prev = g.curSrc, pc = g.curChain, v = s.speed[i] || Math.sqrt(s.vx[i] * s.vx[i] + s.vz[i] * s.vz[i]) || 20; g.curSrc = s.src[i]; g.curChain = -1;
-  for (const a of [0.45, -0.45]) { const c = Math.cos(a), sn = Math.sin(a), vx = s.vx[i] * c + s.vz[i] * sn, vz = s.vz[i] * c - s.vx[i] * sn, k = fireShot(g, s.kind[i], s.x[i], s.y[i], s.z[i], s.x[i] + vx, s.y[i] + s.vy[i], s.z[i] + vz, v, Math.max(0.35, s.life[i]), s.dmg[i] * X4.splitSigil, { flame: s.flame[i] });
+  for (const a of [0.45, -0.45]) { const c = cos(a), sn = sin(a), vx = s.vx[i] * c + s.vz[i] * sn, vz = s.vz[i] * c - s.vx[i] * sn, k = fireShot(g, s.kind[i], s.x[i], s.y[i], s.z[i], s.x[i] + vx, s.y[i] + s.vy[i], s.z[i] + vz, v, Math.max(0.35, s.life[i]), s.dmg[i] * X4.splitSigil, { flame: s.flame[i] });
     if (k >= 0) { sp[k] = 1; s.hits[k * MAXHITS] = j; s.nHit[k] = 1; } }
   g.curSrc = prev; g.curChain = pc;
 }
