@@ -13,7 +13,7 @@ export function wager(g, shrine) {
   const lo = STAKES.wager[0], hi = STAKES.wager[1], add = lo + Math.floor(g.rl() * (hi - lo + 1)); shrine.used = true; g.stakesAdd = (g.stakesAdd || 0) + add; g.wagersTaken = (g.wagersTaken | 0) + 1;
   g.stakes = stakesOf(g);
   g.event('banner', 'The Wager Shrine takes its price: Stakes +' + add + '%.');
-  if (g.rl() < 0.5) payGold(g, 'places', 35), g.event('banner', 'Coins fall out of the sand.');
+  if (g.rl() < 0.5) payGold(g, 'places', 35), g.event('banner', 'Tribute spills out of the sand.');
   else { g.world.wagerItem = shrine; return true; }       // the caller opens a free item offer
   return false;
 }

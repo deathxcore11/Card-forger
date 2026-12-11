@@ -20,7 +20,7 @@ export const BOON_LINES = {
   'card-storm':{ name: 'Card Storm', rank: { mods: { sleeveLuck: 0.08 } }, cap: { mods: { sleeveBoost: 0.10 } }, says: (m, cap) => cap ? 'Every Sleeve\'s stat +' + r1(10 * m) + '%.' : 'Sleeve level-ups roll ' + r1(8 * m) + '% luckier.' },       /* feeds Sleeves (Randall's yes, 5 Dec 5:59 PM ET) */
   reaction:    { name: 'Reaction', rank: { mods: { reactDmg: 0.08 } }, cap: { mods: { reactTwice: 1 } }, says: (m, cap) => cap ? 'Every 5th reaction goes off twice.' : 'Reactions deal ' + r1(8 * m) + '% more damage.' },
   pain:        { name: 'Pain', rank: { mods: { thorns: 8 } }, cap: { mods: { killHeal: 2 } }, says: (m, cap) => cap ? 'Every 20th kill heals ' + Math.round(2 * m) + ' LP.' : 'Being hurt bursts ' + Math.round(8 * m) + ' damage back.' },
-  greed:       { name: 'Greed', rank: { mods: { coinMult: 0.05 } }, cap: { mods: { luck: 0.05 } }, says: (m, cap) => cap ? '+' + r1(5 * m) + '% luck.' : '+' + r1(5 * m) + '% gold picked up.' },
+  greed:       { name: 'Greed', rank: { mods: { coinMult: 0.05 } }, cap: { mods: { luck: 0.05 } }, says: (m, cap) => cap ? '+' + r1(5 * m) + '% luck.' : '+' + r1(5 * m) + '% Tribute picked up.' },
   mark:        { name: 'Mark', rank: { mods: { markBonus: 0.08, markDur: 0.5 } }, cap: { mods: { markBonus: 0.20 } }, says: (m, cap) => cap ? 'Marked enemies take ' + r1(20 * m) + '% more.' : 'Marked enemies take ' + r1(8 * m) + '% more; marks last ' + r1(0.5 * m) + ' s longer.' }
 };
 // the take after `held` takes: 1-3 a rank, 4 the capstone, 0 when the line is finished

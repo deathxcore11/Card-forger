@@ -67,7 +67,7 @@ export function parkObjectives(rec, warn) {
     }
   });
   const count = k => pickups.filter(q => q.item === k).length, at0 = { mark: -1 };
-  if (count('coin') > PARKOBJ.goldPark) W('pickup-gold', count('coin') + ' gold coins in one park: over ' + PARKOBJ.goldPark + ', the places share of the first act\'s pot (the rest pays nothing once the pot is out)', at0);
+  if (count('coin') > PARKOBJ.goldPark) W('pickup-gold', count('coin') + ' Tribute in one park: over ' + PARKOBJ.goldPark + ', the places share of the first act\'s pot (the rest pays nothing once the pot is out)', at0);
   if (count('shard') && count('shard') !== PARKOBJ.shards) W('pickup-shards', count('shard') + ' card shards: a park holds ' + PARKOBJ.shards + ' (the third makes its summon buyable)', at0);
   let secs = null; if (rec && rec.secs !== undefined && rec.secs !== null) { if (isNum(rec.secs) && rec.secs > 0) secs = rec.secs; else W('park-secs', 'secs ' + JSON.stringify(rec.secs) + ' is not a positive number of seconds: the park is not timed', at0); }
   if (count('hourglass') && !secs) W('pickup-hourglass', 'an Hourglass in a park with no secs: it adds time only to a timed park', at0);

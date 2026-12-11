@@ -5,7 +5,7 @@ export const FEATS = [
   { id: 'straw',  stat: 'total.runs',          goal: 3,    rarity: 'Plain',  name: 'Three Runs In',        text: 'Finish 3 runs.', short: 'Finish 3 runs.' },
   { id: 'brann',  stat: 'total.slams',         goal: 300,  rarity: 'Plain',  name: 'Stone Dropper',        text: 'Land 300 landing slams in total.', short: 'Land 300 landing slams.' },
   { id: 'juno',   stat: 'total.tfGraveRoad',   goal: 1,    rarity: 'Bright', name: 'The Long Post Road',   text: 'Ride the Grave Road end to end without leaving it or bailing.', short: 'Ride the Grave Road end to end, no bail.' },
-  { id: 'pell',   stat: 'total.tfWagers',      goal: 3,    rarity: 'Bright', name: 'Called Every Bluff',   text: 'Win a Wager 3 times in total.', short: 'Win the Dealer\'s Gap wager 3 times.' },
+  { id: 'pell',   stat: 'total.tfWagers',      goal: 3,    rarity: 'Bright', name: 'Called Every Bluff',   text: 'Win the Dealer\'s Gap wager 3 times.', short: 'Win the Dealer\'s Gap wager 3 times.' },
   { id: 'vesh',   stat: 'total.tfHuskKills',   goal: 1000, rarity: 'Bright', name: 'A Hollow Welcome',     text: 'Defeat 1,000 Dust Husks in total.', short: 'Defeat 1,000 Dust Husks.' },
   { id: 'corvin', stat: 'secret.sleeping-ace', goal: 1,    rarity: 'Gilded', name: 'Woke the Old Ace',     text: 'Dig among the Great Spine\'s bones and beat the Sleeping Ace.', short: 'Dig in the Great Spine and beat the Sleeping Ace.' },
   { id: 'oren',   stat: 'best.tomeLevel',      goal: 30,   rarity: 'Gilded', name: 'Bound to Win',         text: 'Take one Sleeve to level 30 in one run.', short: 'Take one Sleeve to level 30 in one run.' },

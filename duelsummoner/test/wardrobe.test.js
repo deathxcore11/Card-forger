@@ -24,5 +24,5 @@ test('Records reads the save: map bests, the Court, the last runs and the totals
   const save = { meta: defaultMeta() }; win(save.meta, { score: 4321 }); win(save.meta, { result: 'loss', score: 99 }); save.meta.totals.gold = 1234; save.meta.court = { beaten: { choir: 'hard' } };
   const R = recordsFromSave(save, [{ id: 'open-desert', name: 'The Open Desert' }, { id: 'ashen-orchard', name: 'Ashen Orchard' }], id => (id === 'open-desert' ? 'ruins' : id), i => i === 0, { choir: 'The Choir Below', tallyman: 'The Tallyman' });
   assert.equal(R.rows[0].v, 'Easy'); assert.match(R.rows[0].sub, /4,321/); assert.ok(R.rows[1].off);
-  assert.equal(R.rows[2].v, '1 of 2'); assert.equal(R.rows.at(-1).v, '1 won'); assert.deepEqual(R.side.find(r => r[0] === 'Gold banked in all'), ['Gold banked in all', '1,234']);
+  assert.equal(R.rows[2].v, '1 of 2'); assert.equal(R.rows.at(-1).v, '1 won'); assert.deepEqual(R.side.find(r => r[0] === 'Tribute banked in all'), ['Tribute banked in all', '1,234']);
 });

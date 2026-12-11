@@ -41,9 +41,9 @@ export const metOn = (id, difficulty) => { const u = DUELISTS[id] && DUELISTS[id
 export function lockLine(id) {
   const D = DUELISTS[id], u = D && D.unlock; if (!u) return '';
   if (u.how === 'start') return 'Yours from the first run.';
-  if (u.how === 'court') return 'Beat it in the Court Beyond the Seal, then ' + u.price.toLocaleString('en-US') + ' gold.';
+  if (u.how === 'court') return 'Beat it in the Court Beyond the Seal, then ' + u.price.toLocaleString('en-US') + ' Tribute.';
   if (FEAT_OF[id]) return FEAT_OF[id].short;       // a feat opens it (UNLOCK-14)
   if (!u.built) return u.mapName;
   const who = D.name.split(',')[0], where = u.mapName.replace(/^The /, 'the ');
-  return (u.how === 'hunt' ? 'Find and beat ' + who + ' in ' + where + ' on Hard' : 'Beat ' + who + ' in ' + where + ' on ' + DIFF_NAME[u.difficulty] + (u.difficulty === 'medium' ? ' or Hard' : '')) + ', then ' + u.price.toLocaleString('en-US') + ' gold.';
+  return (u.how === 'hunt' ? 'Find and beat ' + who + ' in ' + where + ' on Hard' : 'Beat ' + who + ' in ' + where + ' on ' + DIFF_NAME[u.difficulty] + (u.difficulty === 'medium' ? ' or Hard' : '')) + ', then ' + u.price.toLocaleString('en-US') + ' Tribute.';
 }

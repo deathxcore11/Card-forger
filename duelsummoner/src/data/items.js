@@ -7,7 +7,7 @@ export const ITEMS = {
   'surveyors-lens':    { name: "Surveyor's Lens", rarity: 'common', price: 30, text: 'Your area attacks cover 10% more ground. Stacks, up to +150% with every source.', mods: { reach: 0.10 } },
   'sand-sandals':      { name: 'Sand Sandals', rarity: 'common', price: 30, text: '+6% move speed.', mods: { move: 0.06 } },
   'cracked-hourglass': { name: 'Cracked Hourglass', rarity: 'common', price: 30, text: 'Cut: it sped up Spells that went off, and nothing recharges since the Sleeves.', mods: {} },
-  'scarab-charm':      { name: 'Scarab Charm', rarity: 'common', price: 30, text: '+15% coins.', mods: { coinMult: 0.15 } },
+  'scarab-charm':      { name: 'Scarab Charm', rarity: 'common', price: 30, text: '+15% Tribute.', mods: { coinMult: 0.15 } },
   'clay-heart':        { name: 'Clay Heart', rarity: 'common', price: 30, text: '+15 max health.', mods: { maxLp: 15 } },
   'lucky-coin':        { name: 'Lucky Coin', rarity: 'common', price: 30, text: '+5% luck: better rarities in offers.', mods: { luck: 0.05 } },
   'whetstone-tablet':  { name: 'Whetstone Tablet', rarity: 'common', price: 30, text: '+5% crit chance.', mods: { crit: 0.05 } },
@@ -67,7 +67,7 @@ Object.assign(BLESSINGS, {
   ferocity:   { big: true, name: 'Boon of Ferocity', text: 'Crits hit 20% harder.', fmt: m => 'Crits hit ' + r1(20 * m) + '% harder.', mods: { critDmg: 0.20 } },
   agility:    { big: true, name: 'Boon of Agility', text: 'Dash cooldown 8% shorter.', fmt: m => 'Dash cooldown ' + r1(8 * m) + '% shorter.', mods: { dashCd: 0.08 } },
   reaching:   { big: true, name: 'Boon of Breadth', text: 'Area attacks cover 8% more ground.', fmt: m => 'Area attacks cover ' + r1(8 * m) + '% more ground.', mods: { reach: 0.08 } },
-  plunder:    { big: true, name: 'Boon of Plunder', text: '+10% coins.', fmt: m => '+' + r1(10 * m) + '% coins.', mods: { coinMult: 0.10 } },
+  plunder:    { big: true, name: 'Boon of Plunder', text: '+10% Tribute.', fmt: m => '+' + r1(10 * m) + '% Tribute.', mods: { coinMult: 0.10 } },
   magnetism:  { big: true, name: 'Boon of Magnetism', text: '+15% pickup range.', fmt: m => '+' + r1(15 * m) + '% pickup range.', mods: { pickup: 0.15 } },
   // ride boons (card riding plan section 11)
   pop:        { big: true, ride: true, name: 'Boon of the Pop', text: 'Ollies go 8% higher.', fmt: m => 'Ollies go ' + r1(8 * m) + '% higher.', mods: { ridePop: 0.08 } },

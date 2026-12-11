@@ -5,7 +5,7 @@ export const DECK_BOX = {
   moveSpeed:   { name: 'Move speed', text: '+2% move speed a rank', cost: [20, 70, 220, 580, 1360], per: { move: 0.02 } },
   pickupRange: { name: 'Pickup range', text: '+10% pickup range a rank', cost: [20, 40, 160, 450, 1040], per: { pickup: 0.10 } },
   xpGain:      { name: 'XP gain', text: '+4% XP a rank', cost: [30, 80, 270, 680, 1520], per: { xp: 0.04 } },
-  coinGain:    { name: 'Coin gain', text: '+5% coins a rank', cost: [20, 60, 200, 500, 1200], per: { coinMult: 0.05 } },
+  coinGain:    { name: 'Tribute gain', text: '+5% Tribute a rank', cost: [20, 60, 200, 500, 1200], per: { coinMult: 0.05 } },
   luck:        { name: 'Luck', text: '+2% luck a rank', cost: [30, 80, 270, 680, 1520], per: { luck: 0.02 } },
   armour:      { name: 'Armour', text: '+1 armour at ranks 2 and 4', cost: [40, 100, 330, 800, 1760], perRank: [{}, { armour: 1 }, {}, { armour: 1 }, {}] },
   redraws:     { name: 'Redraws', text: '+1 Redraw at ranks 2 and 4', cost: [40, 100, 300, 750, 1680], perRank: [{}, { redraws: 1 }, {}, { redraws: 1 }, {}] },

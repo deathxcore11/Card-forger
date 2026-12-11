@@ -85,7 +85,7 @@ function layerShot(g, m, src, k, color) {
   addFx(g, { type: 'bolt', owner: 0, el: els[0] || null, x: m.x, y: m.y, z: m.z, x2: e.x[i], y2: e.y[i] + 0.9, z2: e.z[i], dur: 0.22, seed: i + 5, w: 0.09, color });
   damageEnemy(g, i, (src.dmg !== undefined ? src.dmg : damageOf(src)) * k, { noChain: true, elem: elemBits(els) }); g.curSrc = prev;
 }
-// a summon attacked: Grudge Knot's charge is spent by the Answer creature's attack; Twin Clasp, Living Grimoire and Tribute Altar add their layers
+// a summon attacked: Grudge Knot's charge is spent by the Answer summon's attack; Twin Clasp, Living Grimoire and Tribute Altar add their layers
 export function x4Attacked(g, m) {
   const V = g.v2, s = x4(g); if (s.grudge && s.grudge.hit === m) s.grudge = null; if (s.layering) return; s.layering = true;
   try {
@@ -189,7 +189,7 @@ export function overheal(g, n) { if (!has(g, 'dawn-lens') || n <= 0) return; con
 export function x4Build(g) {
   const V = g.v2, f = g.field; if (!V || !f || !f.monsters) return; const s = x4(g), want = zonesAdd(g), had = s.zonesAdded | 0;
   for (let k = had; k < want; k++) { f.monsters.push(null); if (f.bonusM) f.bonusM.push(0); if (V['twin-leash'] && !(s.leash >= 0) && (k === want - 1 || !V['fifth-hand'])) s.leash = f.monsters.length - 1; }       // Fifth Hand, Twin Leash: a zone more
-  if (want > had) { s.zonesAdded = want; if (f.monsters.length >= 2 && f.noFusion && f.fusionSys) f.noFusion = false; g.event('banner', 'A Monster Zone opens.'); }
+  if (want > had) { s.zonesAdded = want; if (f.monsters.length >= 2 && f.noFusion && f.fusionSys) f.noFusion = false; g.event('banner', 'A Summon slot opens.'); }
   if (V['colossus-collar'] && !s.colossus) { let best = null; for (const m of f.monsters) if (m && (!best || damageOf(m) > damageOf(best))) best = m;       // Colossus Collar: the strongest summon becomes the Giant, once
     if (best) { s.colossus = best.id; best.colossus = FORM.Giant.mult; g.event('banner', 'Colossus Collar: ' + def(best.id).name + ' takes the Giant form.'); g.emit('colossus', best.x, best.z, 0); } }
 }

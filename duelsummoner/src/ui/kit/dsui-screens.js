@@ -26,7 +26,7 @@ const all = S => S.save === 'all';
    and the tally banks all of it. Nothing is bought inside a run: a place pays for its goal.
    The Codex still says coins and Star Chips in places, so the data is worded as gold once, where it comes in. */
 const GOLD = '◈';
-const gw = t => String(t == null ? '' : t).replace(/Star Chips?/g, 'gold').replace(/\bCoins\b/g, 'Gold').replace(/\bcoins\b/g, 'gold').replace(/\bCoin\b/g, 'Gold').replace(/\bcoin\b/g, 'gold');
+const gw = t => String(t == null ? '' : t).replace(/Star Chips?/g, 'Tribute').replace(/\b[Cc]oins?\b/g, 'Tribute').replace(/\b(\d[\d,]*) gold\b/g, '$1 Tribute').replace(/\bGold\b(?! [A-Z])/g, 'Tribute');
 DSUI.goldWords = d => { if (!d || d._gold) return d; const f = (L, keys) => (L || []).forEach(x => keys.forEach(k => { if (typeof x[k] === 'string') x[k] = gw(x[k]); }));
   (d.deck || []).forEach(x => { if (!x.model) x.model = 'db-' + String(x.n).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); });       /* an upgrade's model keeps the name it was made under (db-coin-gain for Gold gain) */
   f(d.deck, ['n', 't']); f(d.oaths, ['t', 'reward']); f(d.quests, ['t', 'reward']); f(d.items, ['t']); f(d.boons, ['t']); f(d.summons, ['t']); f(d.foes, ['t']); (d.duelists || []).forEach(x => f(x.boards, ['earn', 'look'])); d._gold = true; return d; };
@@ -66,13 +66,13 @@ function loreHTML(S, name, found) { const L = D().lore, e = L && L.lines[slug(na
 const slugN = n => String(n).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');       /* a Deck Box row's or an Oath's name as its model id (db-max-lp, oa-glass) */
 const SHELF = ['The menu', 'The hand', 'The roster', 'The world', 'Upgrades', 'Unlocks'];
 const UNL = [
-  { sh: 0, id: 'bestiary', n: 'Bestiary', t: 'Every creature, Fusion, item and enemy you have met.', cost: 50 },
+  { sh: 0, id: 'bestiary', n: 'Bestiary', t: 'Every summon, Fusion, item and enemy you have met.', cost: 50 },
   { sh: 0, id: 'quests', n: 'Quests', t: 'What to chase next, and what each feat opens.', cost: 100 },
   { sh: 0, id: 'wardrobe', n: 'Wardrobe', t: 'Suits and boards for the duelists you have won.', cost: 250 },
   { sh: 0, id: 'records', n: 'Records', t: 'Your best ride on every map.', cost: 300 },
   { sh: 0, id: 'stakes', n: 'Stakes', t: 'The Stakes number and the Wager Shrines: more enemies, and more of everything they drop.', cost: 500 },
   { sh: 0, id: 'oaths', n: 'Oaths', t: 'Swear a hard rule before a run, for a bigger score.', cost: 800 },
-  { sh: 1, id: 'mz2', n: 'Summon Zone II', t: 'A second summon rides beside your main creature.', cost: 50 },
+  { sh: 1, id: 'mz2', n: 'Summon Zone II', t: 'A second summon rides beside your main summon.', cost: 50 },
   { sh: 1, id: 'mz3', n: 'Summon Zone III', t: 'A third summon rides with you.', cost: 150, need: ['mz2'] },
   { sh: 1, id: 'mz4', n: 'Summon Zone IV', t: 'The full hand of four.', cost: 450, need: ['mz3'] },
   { sh: 1, id: 'fusion', n: 'Fusion', t: 'Two level 10 summons become one. The Fuse card joins the level-up deal.', cost: 300, need: ['mz2'] },
@@ -125,7 +125,7 @@ const openZone = S => zones(S).findIndex((h, i) => !h && i < monsterZones(S));
 const spells = S => [0, 1, 2, 3].map(i => (i < spellZones(S) && S.spells && S.spells[i]) || null);
 /* the Spells: the one stat, the size of a common step, and its unit.
    The roll on a level card multiplies that step (CARD-08). A new save has three Spell Zones and the fourth is unlocked */
-const SPELL = { 'cd-tome-might': ['Damage', 7, '%', 0], 'cd-tome-tempo': ['Attack speed', 5, '%', 0], 'cd-tome-reach': ['Range', 6, '%', 0], 'cd-tome-width': ['Size', 8, '%', 0], 'cd-tome-growth': ['Damage per level', 4, '%', 0], 'cd-tome-edge': ['Crit chance', 3, '%', 0], 'cd-tome-ruin': ['Crit damage', 12, '%', 0], 'cd-tome-linger': ['Status time', 8, '%', 0], 'cd-tome-brand': ['Mark damage', 6, '%', 0], 'cd-tome-heart': ['Life Points', 12, '', 0], 'cd-tome-pull': ['Pickup range', 15, '%', 0], 'cd-tome-luck': ['Luck', 3, '%', 0], 'cd-tome-affinity': ['Kinship', 5, '%', 1], 'cd-tome-chain': ['Chain jumps', 0.33, ' jumps', 1], 'cd-tome-spread': ['Status spread', 8, '%', 1], 'cd-tome-echo': ['Echo layers', 3, '%', 1], 'cd-tome-bulwark': ['Ward', 8, '%', 1], 'cd-tome-mend': ['Mend', 6, '%', 1], 'cd-tome-grudge': ['Answer', 8, '%', 1], 'cd-tome-hold': ['Root time', 6, '%', 1], 'cd-tome-overture': ['Show-stopper charge', 5, '%', 1], 'cd-tome-flow': ['Flow hold', 0.3, ' s', 1], 'cd-tome-balance': ['Balance', 5, '%', 1], 'cd-tome-steady': ['Combo kept', 4, '%', 1], 'cd-tome-toll': ['Toll damage', 10, '%', 1], 'cd-tome-gamble': ['Damage', 7, '%', 1], 'cd-tome-dread': ['Enemies, XP, gold', 5, '%', 1] };   /* the 27 tomes of the 5 Dec plan (the game fills this from src/data/tomes.js); the fourth number 1 is a tome opened by its feat */
+const SPELL = { 'cd-tome-might': ['Damage', 7, '%', 0], 'cd-tome-tempo': ['Attack speed', 5, '%', 0], 'cd-tome-reach': ['Range', 6, '%', 0], 'cd-tome-width': ['Size', 8, '%', 0], 'cd-tome-growth': ['Damage per level', 4, '%', 0], 'cd-tome-edge': ['Crit chance', 3, '%', 0], 'cd-tome-ruin': ['Crit damage', 12, '%', 0], 'cd-tome-linger': ['Status time', 8, '%', 0], 'cd-tome-brand': ['Mark damage', 6, '%', 0], 'cd-tome-heart': ['Life Points', 12, '', 0], 'cd-tome-pull': ['Pickup range', 15, '%', 0], 'cd-tome-luck': ['Luck', 3, '%', 0], 'cd-tome-affinity': ['Kinship', 5, '%', 1], 'cd-tome-chain': ['Chain jumps', 0.33, ' jumps', 1], 'cd-tome-spread': ['Status spread', 8, '%', 1], 'cd-tome-echo': ['Echo layers', 3, '%', 1], 'cd-tome-bulwark': ['Ward', 8, '%', 1], 'cd-tome-mend': ['Mend', 6, '%', 1], 'cd-tome-grudge': ['Answer', 8, '%', 1], 'cd-tome-hold': ['Root time', 6, '%', 1], 'cd-tome-overture': ['Show-stopper charge', 5, '%', 1], 'cd-tome-flow': ['Flow hold', 0.3, ' s', 1], 'cd-tome-balance': ['Balance', 5, '%', 1], 'cd-tome-steady': ['Combo kept', 4, '%', 1], 'cd-tome-toll': ['Toll damage', 10, '%', 1], 'cd-tome-gamble': ['Damage', 7, '%', 1], 'cd-tome-dread': ['Enemies, XP, Tribute', 5, '%', 1] };   /* the 27 tomes of the 5 Dec plan (the game fills this from src/data/tomes.js); the fourth number 1 is a tome opened by its feat */
 const RMULT = { c: 1, u: 1.2, r: 1.4, e: 1.6, m: 2 };       /* the tome step by rarity (src/data/tomes.js TOME_MUL, decided 29 Nov) */
 const spellPool = S => D().spells.filter(c => SPELL[c.id] && (!S || all(S) || !SPELL[c.id][3]));
 const spellStat = id => (SPELL[id] || ['Power', 5, '%'])[0], spellStep = (id, r) => Math.round((SPELL[id] || ['', 5])[1] * (RMULT[r] || 1) * 10) / 10;
@@ -176,7 +176,7 @@ const moreZones = (n, what) => n >= 4 ? '' : `<div class="brow mut" data-more><s
 function buildBlock(S, ui) { const z = zones(S);
   const mz = monsterZones(S), sz = spellZones(S);
   return cb('Summon zones · ' + z.filter(Boolean).length + ' of ' + mz, z.slice(0, mz).map((h, i) => { const n = `<span class="num gold" style="width:2.6q;font-size:1.7q;flex:none">${ZN[i]}</span>`; if (!h) return `<div class="brow mut">${n}<span>Open zone</span></div>`;
-      return `<div class="brow">${n}${ui.img(hArt(h), '')}<span class="bn"><span>${esc(h.n)}${h.fus ? ' <span class="vi">· Fusion</span>' : h.main ? ' <span class="mut">· main</span>' : ''}</span><small>${RN[h.r || 'c']} roll · ${h.lv >= 10 ? 'ready to fuse' : h.lv >= 8 ? 'last form' : h.lv >= 5 ? 'second form' : 'first form'}</small></span><span class="num ${h.lv >= 10 ? 'gold' : ''}">L${h.lv}</span></div>`; }).join('') + moreZones(mz, 'Monster Zone')) +
+      return `<div class="brow">${n}${ui.img(hArt(h), '')}<span class="bn"><span>${esc(h.n)}${h.fus ? ' <span class="vi">· Fusion</span>' : h.main ? ' <span class="mut">· main</span>' : ''}</span><small>${RN[h.r || 'c']} roll · ${h.lv >= 10 ? 'ready to fuse' : h.lv >= 8 ? 'last form' : h.lv >= 5 ? 'second form' : 'first form'}</small></span><span class="num ${h.lv >= 10 ? 'gold' : ''}">L${h.lv}</span></div>`; }).join('') + moreZones(mz, 'Summon slot')) +
   cb('Sleeve slots · ' + spells(S).filter(Boolean).length + ' of ' + sz, Array.from({ length: sz }, (_, i) => spellRow(S, ui, i)).join('') + moreZones(sz, 'Sleeve slot')) +
   cb('Items ' + S.items.length + ' of 6', `<div style="display:flex;gap:1q;flex-wrap:wrap">${S.items.map(id => ui.img(id, 'width:6.4q;height:6.4q;background:#1b1229')).join('')}</div>`); }
 
@@ -295,7 +295,7 @@ DSUI.define('quests', { name: 'Quests', group: 'Home', kind: 'menu', sky: skyMen
 /* The Deck Box: everything is bought here, with gold, between runs. Six shelves (ECON-07, PROPOSED).
    The menu: a new item on the main menu. The hand: zones, Fusion and the verbs of a level-up. The roster: places 9 to 16. The world: what the maps can do.
    Upgrades: ranks you keep, with every gold piece back on a refund. Unlocks: the use of a thing a feat earned (UNLOCK-02); S.earned = [{d: duelist id, k: board number}] comes from the game. */
-const SHELF_SAYS = ['Bought once. It is on the main menu for good.', 'Bought once. It works in every run after.', 'Bought once, in order. A bigger roster makes more Fusions possible.', 'Bought once. The maps can do it from your next run.', 'Five ranks each. A refund gives every gold piece back, always.', 'A feat earned it. Gold puts it to use.'];
+const SHELF_SAYS = ['Bought once. It is on the main menu for good.', 'Bought once. It works in every run after.', 'Bought once, in order. A bigger roster makes more Fusions possible.', 'Bought once. The maps can do it from your next run.', 'Five ranks each. A refund gives all the Tribute back, always.', 'An achievement earned it. Tribute puts it to use.'];
 const UPNEED = { Redraws: 'redraw', Exiles: 'exile' };
 const doorSub = (S, id) => (id === 'bestiary' ? (all(S) ? 320 : 8) + ' / 320' : id === 'quests' ? (all(S) ? 6 : 1) + ' ready' : id === 'pool' ? 'roster of ' + loadOf(S).length : id === 'wardrobe' ? esc(duelist(S.duelist).name) : id === 'records' ? (all(S) ? '8 maps' : '1 map') : id === 'stakes' ? 'best ×' + (all(S) ? '4.6' : '1.2') : ((S.oaths || []).length || 'none') + ' sworn');
 /* the picture on a shelf tile: {img} is one of our pictures, {mark} is a numeral on a card back or a rune */
@@ -524,7 +524,7 @@ const gxPlateList = (L, key, sel, none) => L.length ? L.map((e, i) => gxPlate(e,
 const gxPlates = (ui, o) => `<div class="gx nr pl"><div class="gx-in">${o.head}<div class="gx-count">${gxGold(ui.state)}</div>
     <div class="gx-grid pl${o.big ? ' big' : ''}" data-part="${o.list || 'gxl'}"></div><div class="gx-sb"><i></i></div>
     <div class="gx-det${o.det ? ' ' + o.det : ''}" data-part="gxd"></div><div class="gx-ft">${o.foot}</div></div></div>`;
-/* a prize, from the game's own reward words: gold ("60 gold"; the kit's own data still says Star Chips), or the picture of the card, item or duelist it unlocks */
+/* a prize, from the game's own reward words: gold ("60 Tribute"; the kit's own data still says Star Chips), or the picture of the card, item or duelist it unlocks */
 function prizeOf(txt) { const s = String(txt || ''), g = s.match(/([\d,]+)\s*(gold|Star Chips)/i); if (g) return { gold: g[1], cap: s };
   const m = s.match(/^(?:Unlocks )?(card|item|duelist)s?:\s*(.+?)\.?$/i); if (!m) return { cap: s };
   const k = m[1].toLowerCase(), n = m[2].trim(), d = D(), by = (a, f) => (a || []).find(x => (x.n || x.name) === n);
@@ -537,7 +537,7 @@ const gxPrize = (ui, z) => `<div class="gx-win"><i class="sun"></i><i class="d1"
 function gxTaskDet(ui, r, chip) { if (!r) return ''; const p = Math.max(0, Math.min(1, r.p || 0)), done = p >= 1, z = prizeOf(r.reward); if (r.pic && !z.gold && !z.img) z.img = r.pic;
   return `${gxPrize(ui, z)}<div class="gx-meta"><span class="chip" style="--c:var(--lbU)">${chip}</span><span class="st">${done ? 'Done' : p > 0 ? 'Under way' : 'Not started'}</span>${gxBlocks(p, 10, 'gx-bar')}</div>
     <div class="gx-name">${esc(r.n)}</div><p class="gx-text go">${esc(r.words || r.t || '')}</p>
-    <div class="gx-go${done ? '' : ' wait'}" data-f data-id="gg" data-act="go">${done ? 'Claim' + (z.gold ? ' ' + esc(z.gold) + ' gold' : '') : 'Not done yet'}</div>`; }
+    <div class="gx-go${done ? '' : ' wait'}" data-f data-id="gg" data-act="go">${done ? 'Claim' + (z.gold ? ' ' + esc(z.gold) + ' Tribute' : '') : 'Not done yet'}</div>`; }
 DSUI.css += UQ(`
 .dsui .gx-grid.pl{width:552u;grid-template-columns:repeat(2,267u);grid-auto-rows:52u}
 .dsui .gx-grid.pl.big{grid-auto-rows:92u}
@@ -667,7 +667,7 @@ DSUI.define('bestiary', { name: 'Collection', group: 'Home', kind: 'menu', over:
    Stakes and Oaths are on The world. A god's row stays hidden until that god is beaten. A board a feat earned still waits on one more shelf, Unlocks, while there is one to buy. */
 const DTABS = ['Tasks', 'The hand', 'The roster', 'The world', 'Upgrades'];
 const dkTabs = S => DTABS.concat((S.earned || []).some(e => !(S.bought || {})['board:' + e.d + ':' + e.k]) ? ['Unlocks'] : []);
-const DSAYS = ['A feat pays out the moment it is done. The ones closest to done are listed first.', 'Bought once. It works in every run after.', 'Bought once, in order. A bigger roster makes more Fusions possible.', 'Bought once. The maps can do it from your next run.', 'Five ranks each. A refund gives every gold piece back, always.', 'A feat earned it. Gold puts it to use.'];
+const DSAYS = ['A feat pays out the moment it is done. The ones closest to done are listed first.', 'Bought once. It works in every run after.', 'Bought once, in order. A bigger roster makes more Fusions possible.', 'Bought once. The maps can do it from your next run.', 'Five ranks each. A refund gives all the Tribute back, always.', 'An achievement earned it. Tribute puts it to use.'];
 function taskRows(S) { const src = (DSUI.tasksNow && DSUI.tasksNow()) || S.tasks || questList().slice(0, 12).map((q, i) => ({ n: q.n, t: q.t, reward: q.reward, p: all(S) ? 1 : i === 0 ? 1 : (i * 23 % 40) / 100 }));
   return src.map(q => ({ kind: 'task', id: 'task:' + q.n, n: q.n, t: q.t + (q.reward ? ' Reward: ' + q.reward : ''), words: q.t, reward: q.reward, pic: q.pic || null, p: q.p, has: q.p >= 1 })); }
 function dkRows(S, t) { if (t === 0) return taskRows(S); if (t === 3) return shelfRows(S, 0).filter(r => r.id === 'stakes' || r.id === 'oaths').concat(shelfRows(S, 3)); return shelfRows(S, t); }
@@ -694,7 +694,7 @@ DSUI.define('deckbox', { name: 'Deck Box', group: 'Home', kind: 'menu', over: tr
   tab: S => Math.min(S.dkTab || 0, dkTabs(S).length - 1),
   ...gxHooks('dkSel', ui => DSUI.screens.deckbox.acts.go(ui)),
   stage(S, ui) { const t = DSUI.screens.deckbox.tab(S); if (this.look === 'b') return dkG(S, ui);
-    return `<div class="f-blur"></div>${head('Everything in the game is bought with gold', 'Deck Box')}${purse(S)}${ftabs(ui, dkTabs(S).map((n, i) => { const k = i ? dkRows(S, i).filter(r => canBuy(S, r)).length : 0; return n + (k ? ' · ' + k : ''); }), t, 'left:6q;top:15.6q')}
+    return `<div class="f-blur"></div>${head('Everything in the game is bought with Tribute', 'Deck Box')}${purse(S)}${ftabs(ui, dkTabs(S).map((n, i) => { const k = i ? dkRows(S, i).filter(r => canBuy(S, r)).length : 0; return n + (k ? ' · ' + k : ''); }), t, 'left:6q;top:15.6q')}
     <div data-part="rows"></div><div class="abs" data-part="side" style="left:112q;top:22q;width:60q"></div>
     ${foot(ui, [ui.P('A', t === 0 ? 'Claim' : 'Buy')].concat(t === 4 ? [ui.P('Y', 'Refund all')] : [], [ui.P('B', 'Back')]), false)}`; },
   parts: {
@@ -800,14 +800,14 @@ ledger('records', 'Records', 'Your bests, on one page', S => { const a = all(S),
     return { n: m.name, v: lv ? MODES[lv - 1] : 'not cleared', sub: 'Best run, by mode: ' + (a ? MODES.slice(0, lv).map((x, k) => x[0] + ' ' + run(k).split(' ·')[0]).join(' · ') : 'Easy 12,480'), more: MODES.map((x, k) => ['Best run · ' + x, run(k)]).concat([['Best combo in a place', (a ? 48220 - i * 3100 : 12480).toLocaleString('en-US')], ['Best line in a place', (a ? 9400 - i * 480 : 2200).toLocaleString('en-US')]]) }; });
   const last = [['Best combo, per place', a ? '80 places' : '3 places', [['The best combo and the best line of every place you have ridden', ''], ['Top place', a ? 'The Herald\'s Court' : 'The Four Graves']]], ['The Last Hand', a ? '412,600' : 'not reached', [['Best score', a ? '412,600' : 'none yet'], ['Reached on', 'Hard only']]], ['The last 20 runs', a ? '14 won' : '1 fell', [['Runs shown', a ? '20' : '1'], ['Won', a ? '14' : '0'], ['Fell', a ? '6' : '1'], ['Longest', a ? '36:00' : '3:39']]]];
   return rows.concat(last.map(([n, v, more]) => ({ n, v, sub: more.filter(m => m[1]).map(m => m[0] + ' ' + m[1]).join(' · ') || more[0][0], more }))); },
-  S => ({ cap: 'All your rides', rows: [['Runs', all(S) ? '212' : '1'], ['Gold banked in all', GOLD + ' ' + (all(S) ? '148,300' : '61')], ['Fusions made', all(S) ? '96' : '0']] }));
+  S => ({ cap: 'All your rides', rows: [['Runs', all(S) ? '212' : '1'], ['Tribute banked in all', GOLD + ' ' + (all(S) ? '148,300' : '61')], ['Fusions made', all(S) ? '96' : '0']] }));
 ledger('stakes', 'Stakes', 'More enemies, and more of everything they drop', S => [
   { n: 'It starts from the difficulty', v: 'at the start', sub: 'A harder difficulty begins a run with higher Stakes.', more: [['Hard', 'starts highest'], ['Easy', 'starts lowest']] },
   { n: 'It climbs as you ride', v: '+2% a minute', sub: 'Every minute you stay alive, the band plays for more.', more: [['Each minute', '+2%'], ['Enemies, at the most', 'six times']] },
   { n: 'A Wager Shrine', v: 'a jump', sub: 'Stake at the gold mark, land the one line, collect at the prize.', more: [['The hard line', 'the full jump'], ['The safer line', 'pays less'], ['On the Open Desert', '2 shrines']] },
   { n: 'A risk item', v: 'while you hold it', sub: 'Some items raise the Stakes for as long as they ride with you.', more: [['Lasts', 'while you hold it']] },
   { n: 'High Flow', v: 'while it lasts', sub: 'Keep the combo alive and the Stakes stay up.', more: [['Lasts', 'while the Flow is high']] },
-  { n: 'What it pays', v: 'everything', sub: 'More XP, gold, drops, rarity and score, along with more enemies.', more: [['XP and gold', 'more'], ['Drops and rarity', 'more'], ['Score', 'more']] }],
+  { n: 'What it pays', v: 'everything', sub: 'More XP, Tribute, drops, rarity and score, along with more enemies.', more: [['XP and Tribute', 'more'], ['Drops and rarity', 'more'], ['Score', 'more']] }],
   S => ({ cap: 'Your highest', rows: [['Easy', '×' + (all(S) ? '3.1' : '1.2')], ['Medium', all(S) ? '×4.0' : 'not ridden'], ['Hard', all(S) ? '×4.6' : 'not ridden']] }));
 
 /* Options: the three tabs and rows the owner approved (UI-09). Every row is one the game reads. */
@@ -1215,11 +1215,11 @@ const WT = ['Suits', 'Boards'];
 function gxWard(S) { const d = duelist(S.duelist), ws = (S.suit && S.suit[d.id]) || 0, wb = (S.board && S.board[d.id]) || 0;
   if (S.wTab === 1) return d.boards.map((b, k) => { const o = own.board(S, d, k), er = !o && isEarned(S, d, k);
     return { id: 'board:' + b.id, wide: true, lit: o || er, n: b.n, tag: o ? '' : GOLD + ' ' + b.coins, chip: 'Board', st: k === wb ? 'Riding' : RN[b.r] + ' board · ' + (o ? 'yours' : er ? 'earned' : 'not yours yet'),
-      t: o ? b.look || '' : er ? 'Earned. It waits in the Deck Box: ' + b.coins + ' gold.' : 'Earn it: ' + b.earn + ' Then ' + b.coins + ' gold in the Deck Box.', go: o && k !== wb ? 'Ride it' : '' }; });
+      t: o ? b.look || '' : er ? 'Earned. It waits in the Deck Box: ' + b.coins + ' Tribute.' : 'Earn it: ' + b.earn + ' Then ' + b.coins + ' Tribute in the Deck Box.', go: o && k !== wb ? 'Ride it' : '' }; });
   return d.suits.map((x, i) => { const o = own.suit(S, d, i), master = i === d.suits.length - 1, er = !o && !master && own.suitEarned(S, d, i), p = own.suitPrice(S, d, i),
       kc = master ? 'Master skin' : i ? (x.tier ? x.tier[0].toUpperCase() + x.tier.slice(1) + ' outfit' : 'Outfit') : 'Base look';
     return { id: x.id, lit: o || er, n: x.n, tag: er ? GOLD + ' ' + p : '', chip: 'Suit', st: i === ws ? 'Wearing' : kc + ' · ' + (o ? 'yours' : er ? 'earned' : 'not yours yet'),
-      t: o ? 'Yours.' : er ? 'Earned. Yours for ' + p + ' gold.' : master ? 'Opens when you own all of ' + d.name + "'s outfits and all ten boards." : 'Win ' + i + ' run' + (i > 1 ? 's' : '') + ' as ' + d.name + ' to earn it.',
+      t: o ? 'Yours.' : er ? 'Earned. Yours for ' + p + ' Tribute.' : master ? 'Opens when you own all of ' + d.name + "'s outfits and all ten boards." : 'Win ' + i + ' run' + (i > 1 ? 's' : '') + ' as ' + d.name + ' to earn it.',
       go: o ? (i === ws ? '' : 'Wear') : er ? 'Buy · ' + GOLD + ' ' + p : '' }; }); }
 function wardG(S, ui) { const d = duelist(S.duelist); if (!S._wKeep) { S.wTab = 0; S.wSel = (S.suit && S.suit[d.id]) || 0; } S._wKeep = false;
   return gxWall(ui, { key: 'wSel', L: gxWard(S), head: gxTabs(ui, WT, S.wTab || 0, 'wtab'), tall: true, foot: ui.P('B', 'Back') }); }
@@ -1243,7 +1243,7 @@ DSUI.define('looks', { name: 'Wardrobe: suit and board', group: 'Before the run'
     name(S) { const d = duelist(S.duelist), f = DSUI.screens.looks.focusItem(S);
       if (f.board != null) { const b = d.boards[f.board], o = own.board(S, d, f.board); return `<span class="cap" style="color:${RCOL[b.r]}">${RN[b.r]} board ${f.board + 1} of 10</span> <span class="disp" style="font-size:3.4q;margin-left:1.4q">${esc(b.n)}</span><div class="f2" style="font-size:1.9q;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${o ? esc(b.look || 'Yours.') : (isEarned(S, d, f.board) ? 'Earned. It waits in the Deck Box: ' + b.coins + ' gold.' : 'Earn it: ' + esc(b.earn) + ' Then ' + b.coins + ' gold in the Deck Box.')}</div>`; }
       const s = d.suits[f.suit], o = own.suit(S, d, f.suit), master = f.suit === d.suits.length - 1; const kc = master ? 'Master skin' : f.suit ? (s.tier ? s.tier[0].toUpperCase() + s.tier.slice(1) + ' outfit ' : 'Outfit ') + f.suit : 'Base look';
-      return `${kc.toLowerCase() === String(s.n).toLowerCase() ? '' : `<span class="cap ${master ? 'ro' : ''}"${s.tier ? ` style="color:${TIERCOL[s.tier]}"` : ''}>${kc}</span> `}<span class="disp" style="font-size:3.4q;${kc.toLowerCase() === String(s.n).toLowerCase() ? '' : 'margin-left:1.4q'}">${esc(s.n)}</span><div class="f2" style="font-size:1.9q">${o ? 'Yours.' : master ? 'Opens when you own all of ' + esc(d.name) + "'s outfits and all ten boards." : 'Earned on a map, then bought with gold.'}</div>`; } },
+      return `${kc.toLowerCase() === String(s.n).toLowerCase() ? '' : `<span class="cap ${master ? 'ro' : ''}"${s.tier ? ` style="color:${TIERCOL[s.tier]}"` : ''}>${kc}</span> `}<span class="disp" style="font-size:3.4q;${kc.toLowerCase() === String(s.n).toLowerCase() ? '' : 'margin-left:1.4q'}">${esc(s.n)}</span><div class="f2" style="font-size:1.9q">${o ? 'Yours.' : master ? 'Opens when you own all of ' + esc(d.name) + "'s outfits and all ten boards." : 'Earned on a map, then bought with Tribute.'}</div>`; } },
   hero(S) { const d = duelist(S.duelist), f = DSUI.screens.looks.focusItem(S); return f.board != null ? { board: d.boards[f.board].id } : { model: d.suits[f.suit].id, lock: !own.suit(S, d, f.suit) }; },
   comp(S) { if (this.look === 'b') return '';       /* the wall's panel says it all; on a Fold a panel under the stage would put the stage at the top */
     const d = duelist(S.duelist), f = DSUI.screens.looks.focusItem(S);
@@ -1293,14 +1293,14 @@ DSUI.define('loadout', { name: 'Loadout', group: 'Before the run', kind: 'menu',
         <div class="f-info" style="font-size:1.65q;margin-top:1q;color:var(--fg2)">Found in the run. A Sleeve is one stat for every summon, and it levels each time you take it again.</div>`; } },
   acts: { go(ui) { const S = ui.state; DSUI.screens.loadout.acts.toggle(ui, S.ldSel | 0); gxRetag(ui, gxLoad(S)); }, tile(ui) { DSUI.screens.loadout.gxTile(ui); },
     el(ui, i) { const S = ui.state; if (+i === (S.ldEl || 0)) return; S.ldEl = +i; S.ldSel = 0; S._ldKeep = true; ui._gxRail = true; ui.emit('sfx', { name: 'tab' }); ui.show('loadout', { instant: true, replace: true, push: false }); },
-    toggle(ui, i) { const S = ui.state, s = DSUI.screens.loadout.list(S)[i], ld = loadOf(S), no = t => { ui.emit('sfx', { name: 'no' }); if (t) ui.toast({ color: '#ff8a4c', cap: 'The roster', title: t }); }; if (s && s.n === ld[0]) return no('Your main creature always rides'); if (!s || !own.summon(S, s)) return no('Not found yet');
+    toggle(ui, i) { const S = ui.state, s = DSUI.screens.loadout.list(S)[i], ld = loadOf(S), no = t => { ui.emit('sfx', { name: 'no' }); if (t) ui.toast({ color: '#ff8a4c', cap: 'The roster', title: t }); }; if (s && s.n === ld[0]) return no('Your main summon always rides'); if (!s || !own.summon(S, s)) return no('Not found yet');
       const k = ld.indexOf(s.n), cap = rosterMax(S); if (k >= 0) { ld.splice(k, 1); if (ld.length < 8) ui.toast({ color: '#ff8a4c', cap: 'The roster', title: 'Switch on ' + (8 - ld.length) + ' more to ride' }); } else if (ld.length < cap) ld.push(s.n); else return no(cap < 16 ? 'Your roster holds ' + cap + '. More places are in the Deck Box' : '16 is the most'); S.load = ld.slice(1); S.loadSet = true; ui.refresh(); } },
   keys: { MENU(ui) { if (loadOf(ui.state).length < 8) { ui.emit('sfx', { name: 'no' }); ui.toast({ color: '#ff8a4c', cap: 'The roster', title: 'Switch on at least 8' }); return; } DSUI.startRun(ui); } },
   back(ui) { if (loadOf(ui.state).length < 8) { ui.emit('sfx', { name: 'no' }); ui.toast({ color: '#ff8a4c', cap: 'The roster', title: 'Switch on at least 8' }); return; } backOr('title')(ui); } });
 
 /* ====================================================================== THE RUN */
 const PLACES = ["The Herald's Court", "The Arbiter's Seat", 'The Twin Jackals', 'The Caravan Pit', 'The Twin Cisterns', 'The Oasis Kidney', 'The Clover Tomb', 'The Dry Aqueduct', 'The Four Graves'];
-const LEADS = [['#ff8a4c', 'Elite den', 'Grave Herald waits', '220 m'], ['#5ef2ff', 'The Word', 'The Four Graves', '340 m'], ['#e9c46a', 'Rest camp', 'The lit brazier', '410 m'], ['#ff5fae', 'Story', 'The Blank Face', '650 m'], ['#9ff2c8', 'Chest', 'Sealed chest', '180 m']];
+const LEADS = [['#ff8a4c', 'Elite den', 'Grave Herald waits', '220 m'], ['#5ef2ff', 'The Word', 'The Four Graves', '340 m'], ['#e9c46a', 'Rest camp', 'The lit brazier', '410 m'], ['#ff5fae', 'Story', 'The Blank Face', '650 m'], ['#9ff2c8', 'Chest', 'Chest', '180 m']];
 DSUI.define('intro', { name: 'Stage start and area names', group: 'The run', kind: 'world', world: S => 'temple', sky: skyNow,
   stage(S, ui) { const m = D().maps[mapIx(S.map)];
     return `<div class="ctr sh" style="top:9q" data-in="name"><div class="cap gold" style="letter-spacing:.4em">${esc(m.name)} · ${TIMES[S.act || 0]}</div><span class="orn"></span><div class="disp chroma" style="font-size:9.6q">${esc(S.area)}</div><span class="orn"></span></div>
@@ -1342,7 +1342,7 @@ function hudStage(S, ui, bare) { const d = duelist(S.duelist);
     <div class="trail" style="top:66q;width:11q;height:34q"></div>
     <div class="abs float" style="left:50%;top:38q;width:34q;height:34q;margin-left:-17q">${ui.img(suitOf(S, d).id, 'width:100%')}</div>
     <div class="abs" id="dsui-dmg" style="inset:0;pointer-events:none"></div>
-    ${bare ? '' : `<div class="prompts" style="left:calc(50% + 12q);top:46q;background:rgba(9,6,15,.72);padding:.9q 1.6q">${ui.P('Y', 'Open · Card Chest', 'Open chest')}</div>`}
+    ${bare ? '' : `<div class="prompts" style="left:calc(50% + 12q);top:46q;background:rgba(9,6,15,.72);padding:.9q 1.6q">${ui.P('Y', 'Open · Chest', 'Open chest')}</div>`}
     <div class="grind" data-on="grindOn:on"><div class="cap cy" style="text-align:center;font-size:1.4q;margin-bottom:1.2q">Balance · <span data-t="grindPay">${esc(S.grindPay)}</span></div><div style="position:relative"><div class="trk"></div><div class="ndl" data-w="grindPct" style="left:0;width:${S.grindPct}%"></div></div></div>
     <div class="abs sh combo plate" data-on="comboOff:off" style="left:50%;bottom:6q;padding:1q 6q;transform:translateX(-50%);text-align:center"><div class="cap ro" style="font-size:1.6q" data-t="comboTricks">${esc(S.comboTricks)}</div><div class="num chroma" style="font-size:4.2q"><span data-t="comboScore">${S.comboScore}</span> <span class="cy">×<span data-t="comboMult">${S.comboMult}</span></span></div></div>`; }
 DSUI.define('hud', { name: 'In-run HUD', group: 'The run', kind: 'world', world: () => 'court', sky: skyNow, star: true, parts: HUDPARTS,
@@ -1388,7 +1388,7 @@ DSUI.sampleOffer = (S, kind) => { const d = D(), seed = S.ofSeed || 0, R = rnd(s
   if (kind === 'shop') return DSUI.sampleOffer(S, 'item').map((o, i) => Object.assign(o, { line: 'Item', price: 40 + 25 * i, sold: i === 2, cant: i === 1 }));
   if (kind === 'fuse') return DSUI.sampleOffer(S, 'level').map(o => Object.assign(o, { line: 'Fusion', r: 'e', lad: ['c', 'u', 'r', 'e'], mods: null, chips: null }));
   if (kind === 'final') return [['Close the Vault', 'The run ends', 'Bank the win and go to the results.', 'e'], ['Duel On', 'Then Overtime', 'The win is banked first. Then Overtime: endless hunters, a captain every 60 s, and the only place God Fusions can form.', 'l']].map(([n, line, t, r], i) => ({ id: i ? 'cd-final-duelon' : 'cd-final-close', n, line, t, r, lad: [r], elc: '#e9c46a', what: 'final' }));
-  if (kind === 'altar') return DSUI.sampleOffer(S, 'level').map((o, i) => Object.assign(o, { line: i ? 'Exile' : 'Tribute', t: i ? 'Gone from every offer for the rest of the run. Nothing on your field is lost.' : 'Give it up with its levels and free its zone. The next card placed there starts 2 levels up.', lad: [], r: '', mods: null, chips: null, what: i ? 'exile' : 'tribute' }));
+  if (kind === 'altar') return DSUI.sampleOffer(S, 'level').map((o, i) => Object.assign(o, { line: i ? 'Exile' : 'Tribute', t: i ? 'Gone from every offer for the rest of the run. Nothing on your field is lost.' : 'Let it go to empty the slot. The next summon placed there starts 2 levels up.', lad: [], r: '', mods: null, chips: null, what: i ? 'exile' : 'tribute' }));
   if (kind === 'shrine') return [0, 1, 2].map(i => { const b = d.boons[(seed * 3 + i * 5) % d.boons.length]; return { id: b.id, n: b.n, line: 'Blessing', t: b.t, r: 'r', elc: '#ffd27a', what: 'boon' }; });
   const z = zones(S), up = [0, 1, 2, 3].filter(i => z[i] && z[i].lv < 10), fz = openZone(S), pair = fusePair(S), tm = spells(S), ft = tm.findIndex((t, i) => !t && i < spellZones(S)), out = [], used = [];
   const lvCard = i => { const a = z[i], s = summon(a.n), to = a.lv + 1, r = rollR(R);
@@ -1568,7 +1568,7 @@ offerScreen('finalpick', 'The Final Altar', 'final', 'The Final Altar', S => 'Vi
 offerScreen('altar', 'Altar of Tribute', 'altar', 'Altar of Tribute', S => 'Tribute one of yours, or exile one', (S, ui) => ui.P('A', 'Choose') + ui.P('B', 'Leave it for later'));
 
 /* a chest is earned, never bought: each kind says what earned it */
-const CHESTS = [{ art: 'chestCard', n: 'Card Chest', how: "the place's goal", say: "You met the place's goal" }, { art: 'chestSealed', n: 'Sealed Chest', how: 'the Word was spoken', say: 'The Word was spoken' }, { art: 'chestTrophy', n: 'Trophy Chest', how: 'an elite fell', say: 'An elite fell' }];
+const CHESTS = [{ art: 'chestCard', n: 'Chest', how: "the place's goal", say: "You met the place's goal" }, { art: 'chestSealed', n: 'Chest', how: 'the Word was spoken', say: 'The Word was spoken' }, { art: 'chestTrophy', n: 'Chest', how: 'an elite fell', say: 'An elite fell' }];
 /* the chest opening as a big moment (owner's yes 10 Dec 3:31 PM ET; look spec "Chest opening as a big moment"): the world dimmed, the sunset rings flowing on the right,
    the chest three times its old size bobbing slowly over a hard ground shadow, how it was earned and its name at title size on the left, a gold Open, and a dark
    Leave it only where the game lets a chest be left (S.chest.leave; the desert's item chests cannot be). Open throws the item out of the chest as a face-down card onto
@@ -1643,7 +1643,7 @@ DSUI.define('fusion', { name: 'Fusion', group: 'The run', kind: 'pause', sky: 'v
     <div class="ctr" style="bottom:12q" data-in="name"><div class="cap vi" style="letter-spacing:.4em">Fusion · ${(f.els && f.els.length ? f.els : [f.el]).filter(Boolean).join(' + ') || 'two become one'}</div><div class="disp chroma" style="font-size:8q">${esc(f.n)}</div><div class="f2" style="font-size:2.3q">${esc(names.length === 2 ? names.join(' L10 + ') + ' L10' : 'Two level 10 summons')}. Two zones become one${p ? ', and zone ' + ZN[Math.max(S.fuNow.a, S.fuNow.b)] + ' opens' : ''}.</div></div>
     <div class="prompts" style="left:0;right:0;justify-content:center;bottom:4q">${ui.P('A', 'Fuse')}${p ? '' : ui.P('X', 'Another')}${ui.P('B', 'Not now')}</div><div data-f data-first data-act="fuse" style="position:absolute;left:50.9q;top:2q;width:76q;height:66q;opacity:0"></div>`; },
   hero(S) { return { model: fid(DSUI.screens.fusion.pick(S)) }; },
-  comp(S) { const f = DSUI.screens.fusion.pick(S); return cb('New creature', `<div class="disp vi" style="font-size:4.6q">${esc(f.n)}</div><p class="f2" style="font-size:2.3q">${esc(f.t || 'Something neither of them was.')}</p>`) + cb('What it keeps', tl('First parent\'s attack', 'kept') + tl('Second parent\'s attack', 'kept') + tl('A new layer', 'added', 'vi') + tl('Its sound', 'a chord of both')) + cb('', tl('Starts again at', 'level 1') + tl('Its zone', 'the lower of the two') + tl('The other zone', 'opens') + tl('Fuses again', 'at level 10')); },
+  comp(S) { const f = DSUI.screens.fusion.pick(S); return cb('New summon', `<div class="disp vi" style="font-size:4.6q">${esc(f.n)}</div><p class="f2" style="font-size:2.3q">${esc(f.t || 'Something neither of them was.')}</p>`) + cb('What it keeps', tl('First parent\'s attack', 'kept') + tl('Second parent\'s attack', 'kept') + tl('A new layer', 'added', 'vi') + tl('Its sound', 'a chord of both')) + cb('', tl('Starts again at', 'level 1') + tl('Its zone', 'the lower of the two') + tl('The other zone', 'opens') + tl('Fuses again', 'at level 10')); },
   acts: { fuse(ui) { const S = ui.state, def = DSUI.screens.fusion, f = def.pick(S), p = S.fuNow && def.now(S) ? [S.fuNow.a, S.fuNow.b] : fusePair(S); S.fuNow = null; ui.show('hud', { push: false, then: () => { if (p) ui.after(260, () => DSUI.life.fuse(ui, p[0], p[1], f)); } }); } },
   keys: { X(ui) { if (ui.state.fuNow) return; ui.state.fuSel = ((ui.state.fuSel || 0) + 1) % D().fusions.length; ui.show('fusion', { instant: true, push: false }); } }, back(ui) { ui.state.fuNow = null; ui.show('hud', { push: false }); } });
 
@@ -1684,7 +1684,7 @@ DSUI.define('meet', { name: 'Duelist at their ring', group: 'The run', kind: 'wo
     <div class="abs sh" style="left:6q;right:6q;bottom:8q" data-in><div class="cap gold" style="letter-spacing:.3em">${esc(d.name)} · ${esc(d.title)}</div><div class="disp" style="font-size:5q;margin-top:.8q;line-height:1.1">“${esc(d.line)}”</div></div>
     <div class="prompts" style="right:6q;top:6q;flex-direction:column;align-items:flex-end;gap:1.6q">${ui.P('Y', 'Duel')}${ui.P('X', 'Who else waits here')}${ui.P('B', 'Ride on')}</div><div data-f data-first data-act="duel" style="position:absolute;left:48.9q;top:4q;width:80q;height:72q;opacity:0"></div>`; },
   hero(S) { return { model: 'd2-' + DSUI.screens.meet.who(S).id }; },
-  comp(S, ui) { const d = DSUI.screens.meet.who(S), m = mainOf(d); return cb('Their main creature', `<div style="display:flex;gap:2.4q;align-items:center"><div style="width:14q;flex:none">${card(ui, m.ids[m.ids.length - 1], 'position:relative;width:100%', { r: 'r', el: m.el, form: 3 })}</div><div><div class="disp" style="font-size:3.6q">${esc(m.n)}</div><div class="f2" style="font-size:2q">${d.group === 'secret' ? 'A secret duelist fields four.' : 'One creature, and it is strong.'}</div></div></div>`) +
+  comp(S, ui) { const d = DSUI.screens.meet.who(S), m = mainOf(d); return cb('Their main summon', `<div style="display:flex;gap:2.4q;align-items:center"><div style="width:14q;flex:none">${card(ui, m.ids[m.ids.length - 1], 'position:relative;width:100%', { r: 'r', el: m.el, form: 3 })}</div><div><div class="disp" style="font-size:3.6q">${esc(m.n)}</div><div class="f2" style="font-size:2q">${d.group === 'secret' ? 'A secret duelist fields four.' : 'One creature, and it is strong.'}</div></div></div>`) +
       cb('The stakes', tl('Win', 'they are yours to ride as', 'gold') + tl('Lose', 'the run ends', 'em')) + (d.idle ? cb('While they wait', `<p class="f2" style="font-size:2.1q;margin:0">${esc(d.idle)}</p>`) : '') + (d.hint ? cb('On Hard they hint', `<p class="mut" style="font-size:2.1q;margin:0;font-style:italic">${esc(d.hint)}</p>`) : ''); },
   acts: { duel(ui) { ui.show('boss', { push: false }); } }, keys: { Y(ui) { ui.show('boss', { push: false }); }, X(ui) { ui.state.meetIx = ((ui.state.meetIx || 0) + 1) % 3; ui.show('meet', { instant: true, push: false }); } }, back(ui) { ui.show('hud', { push: false }); } });
 /* Meeting a duelist in a run (the owner's tap 11 Dec 10:23 AM ET, "Show it, then the duel starts"; look spec "Meeting a duelist on the layout"): the same figure and words plate over
@@ -1762,7 +1762,7 @@ DSUI.define('pause', { name: 'Pause', group: 'The run', kind: 'pause', world: ()
     <div class="abs" style="left:68q;right:10q;top:9q"><div class="cap">Summon zones</div><div style="display:flex;gap:2q;margin-top:1.2q">${[0, 1, 2, 3].map(i => zoneHTML(S, ui, i, { rel: true })).join('')}
        <div style="flex:1;min-width:0;margin-left:1q"><div class="cap">Items · ${S.items.length} of 6</div><div style="display:flex;gap:.8q;margin-top:1q;flex-wrap:wrap">${S.items.map(id => ui.img(id, 'width:7.4q;height:7.4q;background:#140d20')).join('')}</div></div></div>
      <div class="cap" style="margin-top:2.2q">Sleeve slots · each is one stat for every summon</div><div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 4q;margin-top:.8q">${[0, 1, 2, 3].map(i => spellRow(S, ui, i)).join('')}</div>
-     <div style="margin-top:1.6q;display:grid;grid-template-columns:1fr 1fr;gap:0 4q">${tl('Defeated', S.kills)}${tl('Gold picked up', S.runGold)}${tl('Level', S.level)}${own.has(S, 'stakes') ? tl('Stakes', '×' + S.stakes) : ''}</div>${parksBlock(S)}</div>
+     <div style="margin-top:1.6q;display:grid;grid-template-columns:1fr 1fr;gap:0 4q">${tl('Defeated', S.kills)}${tl('Tribute picked up', S.runGold)}${tl('Level', S.level)}${own.has(S, 'stakes') ? tl('Stakes', '×' + S.stakes) : ''}</div>${parksBlock(S)}</div>
     ${foot(ui, [ui.P('A', 'Choose', ''), ui.P('B', 'Resume')], true)}`; },
   comp(S, ui) { if (this.look === 'b') return S.parks && S.parks.length ? cb('Parks', parksBlock(S)) : '';       /* the run's plate holds the rest; the sample leads were the kit's own */
     return mapBlock(S) + cb('Leads', LEADS.map(([c, a, b, dd]) => `<div class="tl"><span><i style="display:inline-block;width:1.4q;height:1.4q;transform:rotate(45deg);background:${c};margin-right:1.2q"></i>${b}</span><span class="num">${dd}</span></div>`).join('')); },
@@ -1771,9 +1771,9 @@ DSUI.define('pause', { name: 'Pause', group: 'The run', kind: 'pause', world: ()
 
 /* ====================================================================== AFTER */
 DSUI.define('throat', { name: 'Stage clear: the tally', group: 'After', kind: 'world', over: true, sky: S => 'map:' + S.map + ':' + Math.min(2, (S.act || 0) + 1), bpm: 96,
-  stage(S, ui) { const doors = [[D().boons[0].id, 'A boon', D().boons[0].n], ['it-chimera-key', 'A Reactor charge', 'Fuse sooner'], ['coin', 'Gold', '+150']];
+  stage(S, ui) { const doors = [[D().boons[0].id, 'A boon', D().boons[0].n], ['it-chimera-key', 'A Reactor charge', 'Fuse sooner'], ['coin', 'Tribute', '+150']];
     return `<div class="abs sh" style="left:6q;top:8q;width:72q"><div class="cap gold" style="letter-spacing:.3em" data-in>${TIMES[S.act || 0]} cleared</div><div class="disp chroma" style="font-size:7q;margin-bottom:2q" data-in="name">The Stone Arbiter falls</div>
-     ${[['Defeated', S.kills], ['Longest combo', 12480], ['Places done', 6], ['Chests', 4], ['Gold picked up', S.runGold]].map(([a, b]) => `<div class="tl" data-tally style="font-size:2.8q"><span>${a}</span><span class="num" data-count="${b}">0</span></div>`).join('')}</div>
+     ${[['Defeated', S.kills], ['Longest combo', 12480], ['Places done', 6], ['Chests', 4], ['Tribute picked up', S.runGold]].map(([a, b]) => `<div class="tl" data-tally style="font-size:2.8q"><span>${a}</span><span class="num" data-count="${b}">0</span></div>`).join('')}</div>
     <div class="abs" style="right:6q;top:10q;display:flex;gap:2.6q">${doors.map(([m, a, b], i) => `<div data-f ${i === 0 ? 'data-first' : ''} data-id="door${i}" data-act="door:${i}" data-in="drop" style="width:24q;height:56q;position:relative;background:linear-gradient(180deg,#2c1b44,#0f0a18);border-radius:1q;box-shadow:0 0 0 .3q var(--gold-d)">${ui.img(m, 'width:100%;margin-top:4q')}<div class="abs" style="bottom:2.4q;left:2q;right:2q"><div class="cap">${a}</div><div class="disp" style="font-size:3.2q;line-height:1.05">${esc(b)}</div></div></div>`).join('')}</div>
     <div class="abs cap" style="right:6q;top:69q;width:78q;text-transform:none;letter-spacing:.02em;font-size:2.2q;text-align:right">You keep riding. Steer through one door to take it.</div>`; },
   comp: (S, ui) => mapBlock(S) + cb('Next act', tl('Time', TIMES[Math.min(2, (S.act || 0) + 1)]) + tl('Band', '96 beats a minute') + tl('Your build', 'carries over')),
@@ -1794,7 +1794,7 @@ DSUI.define('results', { name: 'Run results', group: 'After', kind: 'pause', loo
      ${NR.length ? `<div class="rs-n" data-in><div class="rs-k">Nearly there</div>${NR.map(([a, b, v]) => `<div class="rs-t"><div class="rs-th"><span>${esc(a)}</span><b>${Math.round(v * 100)}%</b></div><div class="rs-tx">${esc(b)}</div><div class="rs-sg">${Array.from({ length: 10 }, (_, k) => `<i${k < Math.floor(v * 10 + 1e-6) ? ' class="on"' : ''}></i>`).join('')}</div></div>`).join('')}</div>` : ''}</div>
     <div class="prompts rs-pr">${ui.P('A', 'Choose', '')}${S.tally ? '' : ui.P('X', 'Win or fall', 'Win or fall')}<span class="vw">${ui.P('VIEW', 'Details')}</span></div>`; },
   /* (the game keeps no record of what ended a run or what it met first, so the panel says only what it knows: the old "What ended it" and "New in the Bestiary" were the kit's stand-ins) */
-  comp(S) { return (S.won ? cb('You won', `<p class="f2" style="font-size:2.3q;margin:0">The last Mouth closes behind you. On Hard the gate in the sky arena stays open for the Last Hand.</p>`) : '') + cb('Gold', tl('Picked up this run', '+ ' + (S._bank || 0)) + tl('Lost by falling', 'nothing') + tl('In the Deck Box now', GOLD + ' ' + S.gold)); },
+  comp(S) { return (S.won ? cb('You won', `<p class="f2" style="font-size:2.3q;margin:0">The last Mouth closes behind you. On Hard the gate in the sky arena stays open for the Last Hand.</p>`) : '') + cb('Tribute', tl('Picked up this run', '+ ' + (S._bank || 0)) + tl('Lost by falling', 'nothing') + tl('In the Deck Box now', GOLD + ' ' + S.gold)); },
   /* the tally banks everything the run picked up, won or lost (ECON-02) */
   enter(ui) { const S = ui.state; if (S.runGold > 0) { S._bank = S.runGold; S.gold = (S.gold || 0) + S.runGold; S.runGold = 0; ui.emit('act', { screen: 'results', name: 'banked', arg: S._bank }); ui.refresh(); } },
   acts: { go(ui, a) { if (a === 'again') DSUI.startRun(ui); else ui.show(a, { push: false }); } }, keys: { X(ui) { if (ui.state.tally) return; ui.state.won = !ui.state.won; ui.show('results', { instant: true, push: false }); } }, back: 'title' });       // (X flips won and fell in the gallery only: a real run's results say what happened)
@@ -1837,7 +1837,7 @@ const life = DSUI.life = {
     fx(c, 'zin', 600);
     if (ti > 0 && !still(ui)) { c.className = c.className.replace(/\bt-\w\b/, 't-c').replace(/\bfoil\b/, '');
       for (let k = 1; k <= ti; k++) ui.after(560 + k * 170, () => { if (!c.isConnected) return; c.className = c.className.replace(/\bt-\w\b/, tcl(LAD_ROLL[k])); if (k >= 2) c.classList.add('foil'); fx(c, 'tick', 300); ui.burstAt(c, { n: 4 + k * k * 4, color: RCOL[LAD_ROLL[k]], power: .5 + k * .2 }); ui.emit('sfx', { name: 'rarity', arg: DSUI.rarityName(LAD_ROLL[k]), step: k }); if (k === ti && k >= 3) ui.shake(k - 2); }); }
-    ui.after(still(ui) ? 0 : 430, () => { ring(z, col, 2.6); ui.burstAt(c, { n: 26, colors: [col, '#ffffff', '#b26bff'], power: .9 }); say(z, h.main ? 'Main creature' : 'Summoned', col); });
+    ui.after(still(ui) ? 0 : 430, () => { ring(z, col, 2.6); ui.burstAt(c, { n: 26, colors: [col, '#ffffff', '#b26bff'], power: .9 }); say(z, h.main ? 'Main summon' : 'Summoned', col); });
     return ix; },
   fire(ui, ix) { const z = zEl(ui, ix), c = z && z.querySelector('.zc'); if (c) restart(c, 'fire'); },
   level(ui, ix, o) { o = o || {}; const S = ui.state; S.hand = zones(S); const h = S.hand[ix]; if (!h || h.lv >= 10) return;
@@ -1899,9 +1899,9 @@ function needPair(ui) { const S = ui.state; S.hand = zones(S); if (fusePair(S)) 
 /* A place pays for its goal, never for gold (his words, 9:21 PM ET). The four kinds of goal and what each earns. The HUD shows the one you are in:
    its words (goal), how far along (goalPct, 0 to 100) and what it earns (goalPay). The game sets the three values; the kit's run walks them. */
 const GOALS = [
-  { pay: 'Card Chest', art: 'chestCard', say: p => 'Score ' + (Math.round(p * 2) * 100).toLocaleString('en-US') + ' of 20,000', done: 'The score is made', got: 'A Card Chest drops' },
+  { pay: 'Chest', art: 'chestCard', say: p => 'Score ' + (Math.round(p * 2) * 100).toLocaleString('en-US') + ' of 20,000', done: 'The score is made', got: 'A chest drops' },
   { pay: 'An item copy', art: 'it-chimera-key', say: p => 'Defeat ' + Math.round(p * .6) + ' of 60 here', done: 'The place is swept', got: 'It copies one of your items' },
-  { pay: 'Trophy Chest', art: 'chestTrophy', say: p => 'Outlast the elite · 0:' + String(Math.max(0, 45 - Math.round(p * .45))).padStart(2, '0'), done: 'The elite falls', got: 'Its Trophy Chest drops' },
+  { pay: 'Chest', art: 'chestTrophy', say: p => 'Outlast the elite · 0:' + String(Math.max(0, 45 - Math.round(p * .45))).padStart(2, '0'), done: 'The elite falls', got: 'Its chest drops' },
   { pay: 'A boon', art: 'gem', say: p => 'Ring lap · ' + Math.round(p) + '%', done: 'The ring is closed', got: 'The shrine answers' }];
 DSUI.goals = GOALS;
 const goalSet = (ui, k, pct) => { const g = GOALS[k % GOALS.length]; ui.state.goalK = k % GOALS.length; ui.set({ goal: g.say(pct), goalPct: Math.round(pct), goalPay: g.pay }); };
@@ -1934,7 +1934,7 @@ const MOMENTS = [
   { id: 'bell', n: 'A bell tolls', rule: 'RUN-04', run(ui) { const S = ui.state; let i = [0, 1, 2, 3].find(k => !S['toll' + k]); if (i == null) { ui.set({ toll0: false, toll1: false, toll2: false, toll3: false }); i = 0; } ui.set({ ['toll' + i]: true });
       ui.banner({ tone: 'rose', cap: 'The ' + ORD[i] + ' bell', title: ARRIVE[i][0], sub: ARRIVE[i][1] }); ui.burstAt(ui.el.querySelectorAll('.bell')[i], { n: 16, color: '#e9c46a', power: .6 }); } },
   { id: 'boss', n: 'The boss comes', rule: 'RUN-05', run(ui) { const S = ui.state; ui.set({ toll0: true, toll1: true, toll2: true, toll3: true, clock: '0:00' }); ui.banner({ tone: 'ember', slam: true, cap: 'Four tolls. On the fifth, a footstep', title: D().maps[mapIx(S.map)].boss, hold: ui.beatMs() * 6 }); ui.shake(3); ui.flash('#ff8a4c', .22); ui.burst(88.9, 30, { n: 70, colors: ['#ff8a4c', '#ffd76b', '#ffffff'], power: 1.4 }); } },
-  { id: 'elite', n: 'An elite falls, its chest drops', rule: 'GOAL-12', run: ui => ui.toast({ color: '#ff8a4c', art: 'chestTrophy', cap: 'Elite down', title: 'Its Trophy Chest drops', text: 'Ride through it to take it.', burst: 18 }) },
+  { id: 'elite', n: 'An elite falls, its chest drops', rule: 'GOAL-12', run: ui => ui.toast({ color: '#ff8a4c', art: 'chestTrophy', cap: 'Elite down', title: 'Its chest drops', text: 'Ride through it to take it.', burst: 18 }) },
   { id: 'letter', n: 'A letter of the Word', rule: 'GOAL-04', run(ui) { const S = ui.state; let i = [0, 1, 2, 3, 4].find(k => !S['w' + k]); if (i == null) { ui.set({ w0: false, w1: false, w2: false, w3: false, w4: false }); i = 0; } ui.set({ ['w' + i]: true }); ui.burstAt(ui.el.querySelectorAll('.word b')[i], { n: 14, color: '#e9c46a', power: .6 });
       if (i === 4) { ui.banner({ cap: 'The Word is spoken', title: WORD, sub: WORD_LINE }); ui.flash('#e9c46a', .16); ui.atBeat(4, () => ui.toast({ color: '#e9c46a', art: 'chestSealed', cap: 'The Word', title: 'A chest drops', text: 'Ride through it to take it.', burst: 18 })); }
       else ui.toast({ color: '#e9c46a', cap: 'The Word · ' + (i + 1) + ' of 5', title: WORD.split('').map((c, k) => (k <= i ? c : '·')).join(' '), text: i === 3 ? 'The fifth turns above the empty place.' : '' }); } },
@@ -1946,11 +1946,11 @@ const MOMENTS = [
   { id: 'combo', n: 'A combo is banked', rule: 'UI-06', run(ui) { const S = ui.state; ui.toast({ color: '#ff5fae', cap: 'Combo banked · ×' + S.comboMult, title: S.comboScore, text: S.comboTricks, burst: 20 }); } },
   { id: 'stakes', n: 'Stakes rise', rule: 'RUN-21', req: 'stakes', run(ui) { const S = ui.state, v = (Math.min(6, +S.stakes + .2)).toFixed(1); ui.set({ stakes: v }); ui.toast({ color: '#ff5fae', cap: 'Stakes', title: '×' + v, text: 'More enemies. More of everything.', burst: 10 }); } },
   { id: 'low', n: 'Life is low', rule: 'SUM-01', run(ui) { ui.state._low = 6; ui.set({ low: true, lp: 18, lpPct: 18 }); ui.shake(2); } },
-  { id: 'feat', n: 'A feat is done', rule: 'UNLOCK-03', run(ui) { const L = questList(), q = L[Math.floor(Math.random() * L.length)]; ui.toast({ color: '#e9c46a', big: true, art: 'gem', cap: 'Feat done', title: q.n, text: q.reward, burst: 30, hold: 5200 }); } },
+  { id: 'feat', n: 'A feat is done', rule: 'UNLOCK-03', run(ui) { const L = questList(), q = L[Math.floor(Math.random() * L.length)]; ui.toast({ color: '#e9c46a', big: true, art: 'gem', cap: 'Achievement', title: q.n, text: q.reward, burst: 30, hold: 5200 }); } },
   { id: 'duelist', n: 'A duelist is won', rule: 'RUN-03', run(ui) { const S = ui.state, m = D().maps[mapIx(S.map)], d = D().duelists.find(x => x.name === m.rivals[0]) || D().duelists[1];
-      const n = ui.pop(`<div class="grow" style="box-shadow:inset .5q 0 0 var(--gold)"><div style="width:22q;height:26q;flex:none;position:relative">${ui.img('d2-' + d.id, 'position:absolute;inset:0;width:100%;height:100%;object-fit:contain')}</div><div><div class="cap gold" style="letter-spacing:.3em">Duel won · ${esc(d.title)}</div><div class="disp chroma" style="font-size:6.4q">${esc(d.name)} is yours</div><div class="f2" style="font-size:2.1q">Buy their use with gold in the Deck Box, then ride as them.</div></div></div>`, ui.beatMs() * 9);
+      const n = ui.pop(`<div class="grow" style="box-shadow:inset .5q 0 0 var(--gold)"><div style="width:22q;height:26q;flex:none;position:relative">${ui.img('d2-' + d.id, 'position:absolute;inset:0;width:100%;height:100%;object-fit:contain')}</div><div><div class="cap gold" style="letter-spacing:.3em">Duel won · ${esc(d.title)}</div><div class="disp chroma" style="font-size:6.4q">${esc(d.name)} is yours</div><div class="f2" style="font-size:2.1q">Buy their use with Tribute in the Deck Box, then ride as them.</div></div></div>`, ui.beatMs() * 9);
       ui.burstAt(n, { n: 90, colors: ['#e9c46a', '#ffffff', '#ff5fae'], power: 1.4 }); ui.flash('#e9c46a', .2); ui.shake(2); ui.emit('sfx', { name: 'won' }); } },
-  { id: 'board', n: 'A board is earned', rule: 'BOARD', run(ui) { const S = ui.state, d = duelist(S.duelist), k = 2 + Math.floor(Math.random() * 7), b = d.boards[k]; if (!isEarned(S, d, k)) S.earned = (S.earned || []).concat([{ d: d.id, k }]); ui.toast({ r: b.r.toLowerCase(), ladder: ['c', 'u', 'r', 'e'], names: RN, capTail: ' board · earned', art: 'board:' + b.id, title: b.n, text: 'It waits in the Deck Box: ' + b.coins + ' gold.', big: true, hold: 5200 }); } },
+  { id: 'board', n: 'A board is earned', rule: 'BOARD', run(ui) { const S = ui.state, d = duelist(S.duelist), k = 2 + Math.floor(Math.random() * 7), b = d.boards[k]; if (!isEarned(S, d, k)) S.earned = (S.earned || []).concat([{ d: d.id, k }]); ui.toast({ r: b.r.toLowerCase(), ladder: ['c', 'u', 'r', 'e'], names: RN, capTail: ' board · earned', art: 'board:' + b.id, title: b.n, text: 'It waits in the Deck Box: ' + b.coins + ' Tribute.', big: true, hold: 5200 }); } },
   { id: 'bestiary', n: 'New in the Bestiary', rule: 'UNLOCK-03', req: 'bestiary', run(ui) { const f = D().foes[1 + Math.floor(Math.random() * (D().foes.length - 1))]; ui.toast({ color: '#b26bff', art: f.id, cap: 'New in the Bestiary', title: f.n, text: f.sub || '' }); } }
 ];
 DSUI.moments = MOMENTS;
@@ -1975,7 +1975,7 @@ DSUI.saveState = save => { const a = save === 'all', o = { gold: a ? 2400 : 61, 
 DSUI.demoState = () => Object.assign({ save: 'all', duelist: 'wend', map: 'open-desert', diff: 0, act: 0, suit: {}, board: {}, ranks: { 0: 2, 2: 3, 4: 1 }, opt: DSUI.optDefaults(),
   lp: 86, lpMax: 100, lpPct: 86, xpPct: 42, level: 20, clock: '8:21', toll0: true, toll1: true, toll2: false, toll3: false, runGold: 673, kills: 811, stakes: '1.8', area: "The Herald's Court", lead: 'The Word · The Four Graves · 340 m',
   comboOff: false, comboTricks: 'Kickflip · 50-50 · Revert', comboScore: '12,480', comboMult: 4, sc0: .2, sc1: .7, sc2: .45, sc3: 0, _t: 501,
-  w0: true, w1: true, w2: false, w3: false, w4: false, goal: 'Score 12,400 of 20,000', goalPct: 62, goalPay: 'Card Chest', goalK: 0, low: false, grindOn: false, grindPct: 50, grindPay: '+120',
+  w0: true, w1: true, w2: false, w3: false, w4: false, goal: 'Score 12,400 of 20,000', goalPct: 62, goalPay: 'Chest', goalK: 0, low: false, grindOn: false, grindPct: 50, grindPay: '+120',
   goalN: 1 }, DSUI.demoRun('all'), DSUI.saveState('all'));
 DSUI.setSave = (ui, save) => { const S = ui.state; S.save = save; Object.assign(S, DSUI.demoRun(save), DSUI.saveState(save)); if (save !== 'all') { S.duelist = 'wend'; S.dSelId = 'wend'; S.map = 'open-desert'; S.diff = 0; S.suit = {}; S.board = {}; S.load = null; S.lSel = null; S.bSel = 0; S.oaths = []; }
   ui.show(ui.cur || 'title', { instant: true, push: false }); };

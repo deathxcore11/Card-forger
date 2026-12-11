@@ -17,7 +17,7 @@ export const STAT_INFO = [
   { id: STAT.DASHCD, label: 'Dash recovery', mod: 'dashCd', unit: 'pct' },
   { id: STAT.LIFT, label: 'Lift (air jumps)', mod: 'airJumps', unit: 'flat' },
   { id: STAT.MAG, label: 'Magnet (pickup range)', mod: 'pickup', unit: 'pct' },
-  { id: STAT.GREED, label: 'Greed (coin gain)', mod: 'coinMult', unit: 'pct' },
+  { id: STAT.GREED, label: 'Greed (gold gain)', mod: 'coinMult', unit: 'pct' },
   { id: STAT.INSIGHT, label: 'Insight (XP gain)', mod: 'xp', unit: 'pct' },
   { id: STAT.BARGAIN, label: 'Bargain (shop prices)', mod: 'shopDiscount', unit: 'pct' },
   { id: STAT.FORT, label: 'Fortune (luck)', mod: 'luck', unit: 'pct' },
