@@ -47,8 +47,9 @@ export const FUSION = {
     pull: { r: 5, share: 0.12 }, heal: 0.01, coin: 0.3, jump: { r: 6 }, spines: { near: 3, crowd: 3, every: 2, n: 8, range: 7, scale: 0.5 } }       // heal: a share of max health a kill (the lab: 1 LP of 100)
 };
 
-// What each delivery is called in an attack's name, and what it does as a later layer
-export const LAYER_NAME = { bolt: 'Lance', lob: 'Mortar', mark: 'Brand', seeker: 'Swarm', cone: 'Breath', plant: 'Totem', dash: 'Charge', pulse: 'Nova', beam: 'Ray', bite: 'Claw', drop: 'Eruption' };
+// What each move is called in an attack's name (src/data/moves.js; a layer carries its own word as nm, since an old Seeker row still reads Swarm)
+import { MOVES } from './moves.js';
+export const LAYER_NAME = Object.assign(Object.fromEntries(Object.entries(MOVES).map(([k, v]) => [k, v[1]])), { mark: 'Brand' });
 
 // The kits: each creature's own attack as a layer. The four playable basics use the game's own numbers (src/data/cards.js); the rest are from the lab, for the roster, keyed by roster name.
 export const KITS = {
@@ -86,9 +87,9 @@ export const KEYSTONES = { fire: 'Wildfire: when a burning enemy dies, its fire 
   poison: 'Rot: venom stacks to 40, not 20', wind: 'Eye of the storm: every attack drags the crowd toward it', earth: 'Aftershock: every attack repeats at 40%', light: 'Lens: light crits half the time, not a quarter', dark: 'Debt: cursed enemies take 45% more, not 20%' };
 
 // ---- v4: links and forms (lab version 4, 27 Nov) ----
-// LINKS: how a later layer fires from the one before. A moving carrier (bolt, seeker, lob, dash) uses hit, end, trail or kill; a standing one uses hit, nova, echo or kill.
+// LINKS: how a later layer fires from the one before. A moving carrier (bolt, seeker, lob, charge) uses hit, end, trail or kill; a standing one uses hit, nova, echo or kill.
 // The choice is the carrier's delivery plus a hash of the pair, so the same pair always gives the same attack.
-export const MOVING = ['bolt', 'seeker', 'lob', 'dash'], DIRECTIONAL = ['bolt', 'seeker', 'beam', 'cone', 'dash'];
+export const MOVING = ['bolt', 'seeker', 'lob', 'charge'], DIRECTIONAL = ['bolt', 'seeker', 'beam', 'breath', 'charge'];
 export const LINK = { echo: { scale: 0.8, again: 0.5 }, kill: { scale: 1.6, delay: 0.05, extra: 1 }, trail: { n: 3, every: 4 }, nova: { dirs: 5, layerDirs: 3, ring: 4.5 } };
 // FORMS: a fusion of two fusions gets up to two, from a hash of its id
 export const FORMS = ['Volley', 'Mirror', 'Storm', 'Giant', 'Spiral', 'Orbit'];

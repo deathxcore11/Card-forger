@@ -58,7 +58,9 @@ import { Composite } from './view/composite.js';
 import { OWN as OWN_NS } from './view/ownfx.js';
 const OWN_UNI = OWN_NS.uni;
 import { MONSTERS, FUSIONS, formOf } from './data/cards.js';
-import { buildOf } from './sim/fusion.js';
+import { buildOf, moveOfSummon } from './sim/fusion.js';
+import { famOf } from './data/moves.js';
+if (typeof window !== 'undefined' && window.DSMotion) window.DSMotion.moveOf = moveOfSummon;       /* a summon's body acts out its own move (the motion library builds its attack clip from it) */
 import { RIDER_IDS, COURT_GODS, riderModel } from './data/court.js';
 import { courtArm, startGodFight, godDeck, godToMeet, courtOpenFor } from './sim/court-fight.js';
 import { courtMeta } from './core/court.js';
@@ -716,7 +718,7 @@ let lastBlockTick = 0;
 const groundY = (x, z) => Math.min(heightAt(x, z), 40);       // the one ground height for marks drawn on the map (view only: sim events carry no y)
 // ---- sound: the game's events to the pack's cues (codes from design/art-book/audio.mjs and the pack's README; the mix rules are in mix.json) ----
 // ---- sound: the sound thread's director (src/view/sound-director.js) picks every cue, where it sits, when it lands and how crowds thin; this only feeds it the sim's events ----
-const _sdV = new T.Vector3(), JOBOF = { bite: 'melee', dash: 'melee', bolt: 'ranged', beam: 'ranged', seeker: 'ranged', lob: 'area', drop: 'area', pulse: 'area', cone: 'area', plant: 'guard', mark: 'trick' };
+const _sdV = new T.Vector3(), JOBOF = { Touch: 'melee', Shot: 'ranged', Drop: 'area', Ground: 'area', plant: 'guard', mark: 'trick', breath: 'area' };       /* by the move's family (src/data/moves.js); a Totem guards, an old Brand tricks, a Breath is an area */
 const DUELTELL = ['RV05', 'RV04', 'RV09', 'RV10'];       // dueltell kind (src/sim/duel.js): 0 a thrown line (0.7 s tell), 1 a marked ring, 2 the show-stopper (1.5 s), 3 a summon called back (1.2 s)
 const MAPKEY = { desert: 'desert', ash: 'ashen', 'ashen-orchard': 'ashen', 'frostbound-archive': 'frost', 'kite-steppe': 'steppe', 'stormglass-flats': 'storm', sporefen: 'fen', 'dawn-causeway': 'dawn', 'starless-vault': 'vault' };
 const heraldOnField = () => { const L = game && game.sp; if (!L) return null; for (const s of L) if (s.id === 'herald' && s.hp > 0) return s; return null; };       // the desert's 3:00 elite, the Grave Herald, while he lives (his bell is the bell in the music)
@@ -724,7 +726,7 @@ const SD = createDirector({ play, now: () => (audio.ctx ? audio.ctx.currentTime 
   herald: () => { const h = heraldOnField(); return h ? { x: h.x, z: h.z } : null; },
   listener: () => { camera.getWorldDirection(_sdV); return { x: ip.x, z: ip.z, rightX: -_sdV.z, rightZ: _sdV.x }; },
   cryOf: id => { const D = MONSTERS[id] || FUSIONS[id]; if (!D) return null; let B = null; try { B = buildOf(id); } catch (e) { /* not a build */ } const m = game && game.field && (game.field.monsters || []).find(q => q && q.id === id);
-    return { name: D.name, job: JOBOF[B && B.chain[0] ? B.chain[0].d : 'bite'] || 'melee', els: (B && B.els) || D.elements || [], tier: m ? formOf(id, m.level) + 1 : 1, rank: (B && B.rank) || 0, god: !!(D.god || D.tier === 'god'), secret: !!D.secret }; },
+    return { name: D.name, job: (B && B.chain[0] ? JOBOF[B.chain[0].d] || JOBOF[famOf(B.chain[0].d)] : null) || 'melee', els: (B && B.els) || D.elements || [], tier: m ? formOf(id, m.level) + 1 : 1, rank: (B && B.rank) || 0, god: !!(D.god || D.tier === 'god'), secret: !!D.secret }; },
   hp: () => (game && game.p && game.p.maxHp ? game.p.hp / game.p.maxHp : 1), drive: () => (runSignal.mods || 0) / 4, loop: loopStart, preload, has: code => audio.takes.has(code) });
 kit = mountKit({ view: v => { menuView = Object.assign({}, menuView, v); if (v.duelist) { const pr = loadRider(v.duelist); if (pr && !riderReady) riderReady = pr; if (front.shown === null) wearRider(v.duelist); }
     if (menuView.name === 'vista' && menuView.duelist && RUN_OPEN) { const id = mouthId(menuView.duelist, themeFor('desert', 0).time); if (id !== mouthPre) { mouthPre = id; loadMapModels([id]); } } },       /* land select: the duelist's mouth is loaded before the window is gone through (no wait, no cut) */ last: () => save.last || null, offerOpen: () => MODE === 'offer' && !!game.offer, offerAct: (name, i) => menu(name === 'take' ? takeCode(i) : name === 'banish' ? MENU_BANISH + 1 + i : name === 'redraw' ? MENU_REDRAW : name === 'pass' ? MENU_PASS : MENU_LEAVE), save, sel: () => menus.sel, persist: () => writeSave(host, save), begin, applySettings: () => { bindSettings(); },

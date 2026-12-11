@@ -5,7 +5,7 @@
 // Basic monsters keep their own attacks (src/sim/monsters.js); this file runs only for Fusions and only while g.fusionRule is 3.
 import { smashProps } from './smash.js';
 import { solidAt } from './colliders.js';
-import { FUSION as F, kitOf, LAYER_NAME, REACT_KIND, STOPPERS, reactionOf, FORMS, FORM, LINK, DIRECTIONAL, hashKey, pickLink, LAB_KEY } from '../data/fusion.js';
+import { FUSION as F, kitOf, REACT_KIND, STOPPERS, reactionOf, FORMS, FORM, LINK, DIRECTIONAL, hashKey, pickLink, LAB_KEY } from '../data/fusion.js';
 import { FUSIONS, MONSTERS, MARKS } from '../data/cards.js';
 import { ELEMENTS } from '../data/elements.js';
 import { KIND_LIST } from '../data/enemies.js';
@@ -21,6 +21,7 @@ import { purse } from './econ.js';
 import { LINE_RANKS } from '../data/boonlines.js';
 import { crownFirst, extraScale, reactTimes, godAt, godDur, meterKill, mutationOdds, rotBloom, x4Root, healP, lungeMul, roll } from './items4.js';
 import { lingerK, holdK, spreadChance, echoK, overtureK, tf } from './tomes.js';
+import { moveKit } from '../data/moves.js';
 
 const ELS = ['fire', 'lightning', 'ice', 'poison', 'wind', 'earth', 'light', 'dark'], EI = Object.fromEntries(ELS.map((e, i) => [e, i]));
 const COL = { fire: 0xf08040, ice: 0x8fd8f0, lightning: 0xffe060, poison: 0x8ad048, wind: 0xbfeee0, earth: 0xc09050, light: 0xfff0b0, dark: 0x8a5ac0 };
@@ -39,7 +40,7 @@ export function makeBuild(id, rank, parents, capAdd) {
     for (const f of parents[0].forms) forms.push(f);
     if (parents[0].rank >= 1 && parents[1].rank >= 1) { const f = FORMS[hashKey(key) % FORMS.length]; if (!forms.includes(f) && forms.length < 2) forms.push(f); }       // a fusion of two fusions takes a form
     for (const f of parents[1].forms) if (!forms.includes(f) && forms.length < 2) forms.push(f); }
-  else { const q = kitOf(id) || { d: 'bite', dmg: 2, cd: 1, el: 'earth' }; chain = [{ d: q.d, q, el: q.el }]; }
+  else { const K = moveKit(id, kitOf(id) || { d: 'bite', dmg: 2, cd: 1, el: 'earth' }), q = K.q; chain = [{ d: K.d, mv: K.mv, nm: K.nm, tw: K.tw, q, el: q.el }]; }       // its move (src/data/moves.js): the engine's delivery, what the body acts out, its word in a name
   const els = []; for (const p of parents || [{ els: [chain[0].el] }]) for (const e of p.els) if (!els.includes(e) && els.length < 4) els.push(e);
   for (const ec of chain[chain.length - 1].echoes || []) if (!els.includes(ec.el) && els.length < 4) els.push(ec.el);
   const riders = []; for (const p of parents || [{ riders: chain[0].q.riders || [] }]) for (const r of p.riders || []) if (!riders.includes(r) && riders.length < 5) riders.push(r);       // the riders: the Line's, then the graft's, at most five (lab atkOf)
@@ -72,7 +73,7 @@ export function mutated(B, m) {
   r.order = r.els.slice(); r.extra = extraOf(r.chain, r.els); r.name = nameOf(r.chain, r.els, r.forms); return r;
 }
 // the attack's name from its chain: its forms, the reaction its first two elements make (or its element), then the later layers last to first, then the Line's own
-export function nameOf(chain, els, forms) { const rx = els.length > 1 ? reactionOf(els[0], els[1]) : null; return (forms || []).concat([rx || cap(els[0])], chain.slice(1).reverse().map(l => LAYER_NAME[l.d]), [LAYER_NAME[chain[0].d]]).join(' '); }
+export function nameOf(chain, els, forms) { const rx = els.length > 1 ? reactionOf(els[0], els[1]) : null; return (forms || []).concat([rx || cap(els[0])], chain.slice(1).reverse().map(l => l.nm), [chain[0].nm]).join(' '); }
 const BUILDS = {}, NEEDLE = {};
 // Graftwright's Needle: the same Fusion with one more layer than its rank allows (its parents keep their own chains)
 export function needleOf(id) { if (NEEDLE[id]) return NEEDLE[id]; const D = FUSIONS[id]; return NEEDLE[id] = D && D.from ? makeBuild(id, D.rank || 1, D.from.map(buildOf), 1) : buildOf(id); }
@@ -87,6 +88,8 @@ export function buildFor(g, id) {
   const got = B.els.filter(el => B.key !== el && (held[el] | 0) > LINE_RANKS); if (!got.length) return B;
   let T = KEYX.get(B); if (!T) KEYX.set(B, T = {}); const k = got.join(); return T[k] || (T[k] = Object.assign({}, B, { keyx: got }));
 }
+// the move a summon's body acts out (the motion library's DSMotion.moveOf hook): its Line's first move; null for anything that is not a summon
+export const moveOfSummon = id => (MONSTERS[id] || FUSIONS[id] ? buildOf(id).chain[0].mv : null);
 export function buildOf(id) {
   if (BUILDS[id]) return BUILDS[id];
   const D = FUSIONS[id]; return BUILDS[id] = D && D.from ? makeBuild(id, D.rank || 1, D.from.map(buildOf)) : makeBuild(id, 0, null);
@@ -269,14 +272,14 @@ export function cast(g, B, k, x, y, z, skip, lvl, m, face, fixed, sc) {
     else { fireLob(g, x, y, z, tx, tz, q.flight || 0.7, dmg, (q.splash || 3) * sz, el); carry(dist, q.flight || 0.7); }
     g.curChain = c0; nova(); if (m) g.faceOf[m.id] = face; return { face };
   }
-  if (d === 'bolt' || d === 'beam' || d === 'dash') { if (aim(R) < 0 && (me || !fixed && !k)) return false; const len = d === 'dash' ? Math.min(R, 8) : R; line(len, d === 'dash' ? 1.4 : 1.1); if (d !== 'beam') carry(len, 0); nova(); return { face }; }
+  if (d === 'bolt' || d === 'beam' || d === 'charge') { if (aim(R) < 0 && (me || !fixed && !k)) return false; const len = d === 'charge' ? Math.min(R, 8) : R; line(len, d === 'charge' ? 1.4 : 1.1); if (d !== 'beam') carry(len, 0); nova(); return { face }; }
   if (d === 'seeker') { if (aim(R * 1.4) < 0) return false; addFx(g, { type: 'bolt', owner: 0, el: L.el, x, y: y + 0.6, z, x2: e.x[t], y2: e.y[t] + 0.9, z2: e.z[t], dur: 0.15, color: col, seed: t }); hit(g, B, k, t, ctx); carry(Math.sqrt((e.x[t] - x) ** 2 + (e.z[t] - z) ** 2), 0.1); nova(); return { face }; }
-  if (d === 'lob' || d === 'drop') { let tx, tz; if (d === 'drop' && !k) { if (me) { t = densestTo(g, x, z, R, q.radius || 3); if (t < 0) return false; tx = e.x[t]; tz = e.z[t]; face = atan2(tx - x, tz - z); } else { tx = x; tz = z; } }       // the lab's first-layer Eruption (sim.js cast 'drop'): the summon's own under the densest group in range, a form's copy where it stands
-    else if (aim(k ? 9 : R) >= 0) { tx = e.x[t]; tz = e.z[t]; } else if (fixed) { tx = x + ux() * 6; tz = z + uz() * 6; } else return false; const r = (q.splash || q.radius || 3) * sz, fl = d === 'drop' ? 0.3 : 0.35;
-    fusionState(g).q.push({ t: g.t + fl, kind: 'burst', B, k, x: tx, z: tz, r, lvl, sc: ctx.sc, root: d === 'drop' ? 0.6 : 0, lp: ctx.lp, shard: ctx.shard, own: ctx.own }); if (d === 'lob') carry(Math.sqrt((tx - x) ** 2 + (tz - z) ** 2), fl); nova(); return { face }; }
+  if (d === 'lob' || d === 'burrow') { let tx, tz; if (d === 'burrow' && !k) { if (me) { t = densestTo(g, x, z, R, q.radius || 3); if (t < 0) return false; tx = e.x[t]; tz = e.z[t]; face = atan2(tx - x, tz - z); } else { tx = x; tz = z; } }       // the lab's first-layer Eruption (sim.js cast 'drop'): the summon's own under the densest group in range, a form's copy where it stands
+    else if (aim(k ? 9 : R) >= 0) { tx = e.x[t]; tz = e.z[t]; } else if (fixed) { tx = x + ux() * 6; tz = z + uz() * 6; } else return false; const r = (q.splash || q.radius || 3) * sz, fl = d === 'burrow' ? 0.3 : 0.35;
+    fusionState(g).q.push({ t: g.t + fl, kind: 'burst', B, k, x: tx, z: tz, r, lvl, sc: ctx.sc, root: d === 'burrow' ? 0.6 : 0, lp: ctx.lp, shard: ctx.shard, own: ctx.own }); if (d === 'lob') carry(Math.sqrt((tx - x) ** 2 + (tz - z) ** 2), fl); nova(); return { face }; }
   if (d === 'mark') { const pick = []; each(g, x, z, k ? 8 : R, skip, (j, dx, dz) => { if (e.mark[j] <= 0) pick.push([dx * dx + dz * dz, j]); }); if (!pick.length) return false; pick.sort((a, b) => a[0] - b[0]);
     for (const [, j] of pick.slice(0, k ? 3 : q.marks)) { e.mark[j] = (MARKS.duration + (g.mods ? g.mods.markDur : 0)) * lingerK(g); addFx(g, { type: 'bolt', owner: 0, el: L.el, x, y: y + 0.4, z, x2: e.x[j], y2: e.y[j] + 0.9, z2: e.z[j], dur: 0.12, color: col, seed: j }); hit(g, B, k, j, ctx); } nova(); return { face }; }
-  if (d === 'cone') { if (aim(R) < 0 && me) return false; const fx = ux(), fz = uz(), ca = cos((q.arc || 60) / 2 * 0.0174533);
+  if (d === 'breath') { if (aim(R) < 0 && me) return false; const fx = ux(), fz = uz(), ca = cos((q.arc || 60) / 2 * 0.0174533);
     each(g, x, z, R, skip, (j, dx, dz) => { const dd = Math.sqrt(dx * dx + dz * dz) || 1; if ((dx * fx + dz * fz) / dd > ca) hit(g, B, k, j, ctx); }); addFx(g, { type: 'fan', owner: 0, el: L.el, x, y, z, r: R, arc: q.arc || 60, dx: fx, dz: fz, dur: 0.25, color: col }); nova(); return { face }; }
   if (d === 'plant') {       // a Totem (lab sim.js cast 'plant'): it stands where it is planted and pulses from fusionTick
     const TT = F.totem, S = fusionState(g), own = ctx.own; let px = x, pz = z;
@@ -305,7 +308,7 @@ function S0(g, H) { const S = fusionState(g), h = S.ci; S.casts[h] = H; S.ci = (
 export function fusionAttack(g, m) { const o0 = g.fxOwn; g.fxOwn = m; try { return attackAs(g, m); } finally { g.fxOwn = o0; } }       // fxOwn: whose casts these are (a form's copies and the satellites too), so each summon's totems are its own
 function attackAs(g, m) {
   const B = buildFor(g, m.id), Fm = B.forms, lvl = lvlOf(m), d = B.chain[0].d, dir = DIRECTIONAL.includes(d), x = m.x, y = m.y - 0.6, z = m.z; let r;
-  if (Fm.includes('Spiral')) { if (nearestTo(g, x, z, 30, -1) < 0) return false; const f = g.t * FORM.Spiral.turn; r = dir && d !== 'dash' ? cast(g, B, 0, x, y, z, -1, lvl, m, f, true) : cast(g, B, 0, x + sin(f) * 4, y, z + cos(f) * 4, -1, lvl, null, f, true); }       // a constant turning stream
+  if (Fm.includes('Spiral')) { if (nearestTo(g, x, z, 30, -1) < 0) return false; const f = g.t * FORM.Spiral.turn; r = dir && d !== 'charge' ? cast(g, B, 0, x, y, z, -1, lvl, m, f, true) : cast(g, B, 0, x + sin(f) * 4, y, z + cos(f) * 4, -1, lvl, null, f, true); }       // a constant turning stream
   else r = cast(g, B, 0, x, y, z, -1, lvl, m);
   if (!r) return false; const f = r.face;
   if (Fm.includes('Volley')) for (const s of [-1, 1]) { if (dir) cast(g, B, 0, x, y, z, -1, lvl, null, f + s * FORM.Volley.spread, true, FORM.Volley.scale); else cast(g, B, 0, x + cos(f) * s * FORM.Volley.side, y, z - sin(f) * s * FORM.Volley.side, -1, lvl, null, f, false, FORM.Volley.scale); }       // three wide

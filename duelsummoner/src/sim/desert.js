@@ -32,7 +32,7 @@ const dir = { x: 0, z: 0, ranged: false };
 function hitDir(g, i, o) {
   const e = g.en;
   if (o.kx !== undefined) { const l = Math.sqrt(o.kx * o.kx + o.kz * o.kz); if (l < 1e-6) return null; dir.x = o.kx / l; dir.z = o.kz / l; dir.ranged = !!o.shot; return dir; }
-  const H = g.hitFrom; if (!H || !H.d || !(RANGED[H.d] || H.d === 'dash' || H.d === 'claw')) return null;
+  const H = g.hitFrom; if (!H || !H.d || !(RANGED[H.d] || H.d === 'charge' || H.d === 'claw')) return null;
   const hx = e.x[i] - H.sx, hz = e.z[i] - H.sz, l = Math.sqrt(hx * hx + hz * hz); if (l < 1e-6) return null;
   dir.x = hx / l; dir.z = hz / l; dir.ranged = !!RANGED[H.d]; return dir;
 }

@@ -2,7 +2,7 @@
 // One pure function set turns any monster, attack or fusion into cue names. Cue name = file name in ogg/ (add _N for a take, pick at random).
 // Tags are compared lower-case, so pass job/element/delivery through .toLowerCase().
 export const SOUND_RULES = {
-  delivery: { bite:'DL01', dash:'DL03', bolt:'DL04', beam:'DL05', lob:'DL06', drop:'DL07', plant:'DL08', pulse:'DL10', seeker:'DL11', cone:'DL13', mark:'DL14',
+  delivery: { slash:'DL01', charge:'DL03', bolt:'DL04', beam:'DL05', lob:'DL06', burrow:'DL07', plant:'DL08', pulse:'DL10', seeker:'DL11', breath:'DL13', mark:'DL14',
               // engine has no thrust/aura/swarm; aliases kept so older data still sounds
               thrust:'DL02', aura:'DL09', swarm:'DL12' },
   elementHit: { fire:'SF026', lightning:'SF030', ice:'SF031', poison:'SF032', wind:'SF033', earth:'SF034', light:'SF035', dark:'SF036' },

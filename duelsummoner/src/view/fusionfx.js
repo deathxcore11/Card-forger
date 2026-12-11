@@ -66,13 +66,13 @@ export class FusionFx {
   // one layer's delivery look at (x, y, z); face: the heading when it fires without a target
   deliver(g, L, x, y, z, face, k, B) {
     this.tally('cast:' + L.d); const d = L.d, q = L.q || {}, el = L.el, J = this.juice, fx = this.fx, sz = (B && B.size || 1) * (k ? 0.65 : 1);
-    if (d === 'dash') { const R = (q.range || 10) * sz, t = this.nearest(g, x, z, R); let ux, uz; if (t >= 0) { const dx = g.en.x[t] - x, dz = g.en.z[t] - z, l = Math.hypot(dx, dz) || 1; ux = dx / l; uz = dz / l; } else if (face !== null && face !== undefined) { ux = Math.sin(face); uz = Math.cos(face); } else return;
+    if (d === 'charge') { const R = (q.range || 10) * sz, t = this.nearest(g, x, z, R); let ux, uz; if (t >= 0) { const dx = g.en.x[t] - x, dz = g.en.z[t] - z, l = Math.hypot(dx, dz) || 1; ux = dx / l; uz = dz / l; } else if (face !== null && face !== undefined) { ux = Math.sin(face); uz = Math.cos(face); } else return;
       const len = Math.min(R, 8), gy0 = this.gy(x, z); J.beam(x, gy0 + 0.35, z, x + ux * len, this.gy(x + ux * len, z + uz * len) + 0.35, z + uz * len, el, body(el), 0.5);       // the charge's ground streak
       for (let s = 1; s <= 4; s++) { const f = s / 4, px = x + ux * len * f, pz = z + uz * len * f; J.debris(px, this.gy(px, pz) + 0.1, pz, 2, 0x8f8372, 3, 0.18); fx.sparkEl(px, this.gy(px, pz) + 0.6, pz, -ux * 2, 1.5, -uz * 2, ROW[el] || 0, 0.22, 0.35); }       // dust kicked up along it, afterimage sparks
       J.ring(x + ux * len, this.gy(x + ux * len, z + uz * len) + 0.1, z + uz * len, 1.4, el, body(el), 0.25); return; }
     if (d === 'plant') return;       // the totem itself is drawn from the sim's 'fxtotem' event, where it really stands (onTotem)
-    if (k > 0 && (d === 'drop' || d === 'lob')) { const R = k ? 9 : (q.range || 10) * sz, t = this.nearest(g, x, z, R); let tx, tz; if (t >= 0) { tx = g.en.x[t]; tz = g.en.z[t]; } else if (face !== null && face !== undefined) { tx = x + Math.sin(face) * 6; tz = z + Math.cos(face) * 6; } else return;
-      const r = (q.splash || q.radius || 3) * sz, fl = d === 'drop' ? 0.3 : 0.35; this._tell(g, tx, tz, r, el, fl, d); if (d === 'lob') J.beam(tx, this.gy(tx, tz) + 9, tz, tx, this.gy(tx, tz) + 0.5, tz, el, body(el), 0.28); return; }       // the mark on the ground before it lands (a later-layer Mortar also falls as a streak)
+    if (k > 0 && (d === 'burrow' || d === 'lob')) { const R = k ? 9 : (q.range || 10) * sz, t = this.nearest(g, x, z, R); let tx, tz; if (t >= 0) { tx = g.en.x[t]; tz = g.en.z[t]; } else if (face !== null && face !== undefined) { tx = x + Math.sin(face) * 6; tz = z + Math.cos(face) * 6; } else return;
+      const r = (q.splash || q.radius || 3) * sz, fl = d === 'burrow' ? 0.3 : 0.35; this._tell(g, tx, tz, r, el, fl, d); if (d === 'lob') J.beam(tx, this.gy(tx, tz) + 9, tz, tx, this.gy(tx, tz) + 0.5, tz, el, body(el), 0.28); return; }       // the mark on the ground before it lands (a later-layer Mortar also falls as a streak)
   }
   // a totem ('fxtotem': x, z, c, T; c 0 planted, 1 a pulse; T the sim's totem, read only): a post in its element for its lifetime (the lab's box: 1.1 m by 2.2 m, a later layer's 0.7 by 1.4)
   // with a bright core, stones at its foot; each pulse lights its head and throws sparks out over its reach (the pulse ring itself is the sim's ring)
@@ -85,7 +85,7 @@ export class FusionFx {
     const n = big ? 12 : 8; for (let j = 0; j < n; j++) { const a = j / n * 6.2832 + g.t; fx.sparkEl(x + Math.cos(a) * 0.5, y + h * 0.8, z + Math.sin(a) * 0.5, Math.cos(a) * T.r * 2.2, 1.5, Math.sin(a) * T.r * 2.2, ROW[el] || 0, 0.22, 0.42); }
   }
   tally(k) { this.drawn[k] = (this.drawn[k] | 0) + 1; }
-  _tell(g, x, z, r, el, fl, d) { this.tally('tell:' + d); const y = this.gy(x, z); this.juice.ring(x, y + 0.06, z, r, el, body(el), fl + 0.05); this.later.push({ t: g.t + fl, kind: d === 'drop' ? 'erupt' : 'none', x, z, r, el }); }
+  _tell(g, x, z, r, el, fl, d) { this.tally('tell:' + d); const y = this.gy(x, z); this.juice.ring(x, y + 0.06, z, r, el, body(el), fl + 0.05); this.later.push({ t: g.t + fl, kind: d === 'burrow' ? 'erupt' : 'none', x, z, r, el }); }
   _erupt(x, z, r, el) { this.tally('erupt'); const J = this.juice, n = 6; for (let j = 0; j < n; j++) { const a = j / n * 6.2832 + Math.random() * 0.5, rr = r * (0.3 + Math.random() * 0.5); J.spike(x + Math.cos(a) * rr, z + Math.sin(a) * rr, 0.45, 1.6 + Math.random() * 1.6, j % 2 ? col(el) : body(el), 0.55, j * 0.015); }
     this.fx.burstEl(x, this.gy(x, z) + 0.3, z, 16, ROW[el] || 0, 2.5, 9, 0.24, 0.6, 12); }       // the eruption: rock (or ice, or light) thrown up through the ring
 
@@ -109,7 +109,7 @@ export class FusionFx {
       else if (w.kind === 'twin' && w.m && g.field.monsters.includes(w.m)) { const m = w.m; this.tally('mut:twin-shot'); this.fx.ring(m.x, m.y - 0.6, m.z, 1.3, col(w.el), 0.25); this.fx.ring(m.x, m.y - 0.6, m.z, 0.8, 0xffffff, 0.2); } }       // Twin-Core's second shot: a double ring on the summon as it goes
     for (const ev of S.q) { if (this.seen.has(ev)) continue; this.seen.add(ev);
       if (ev.kind === 'layer') this.later.push({ t: ev.t, kind: 'layer', ev });
-      else if (ev.kind === 'burst' && ev.B && ev.B.chain[ev.k] && !this._near(ev)) { const L = ev.B.chain[ev.k]; this._tell(g, ev.x, ev.z, ev.r, L.el, Math.max(0.05, ev.t - g.t), L.d === 'drop' ? 'drop' : 'lob'); }
+      else if (ev.kind === 'burst' && ev.B && ev.B.chain[ev.k] && !this._near(ev)) { const L = ev.B.chain[ev.k]; this._tell(g, ev.x, ev.z, ev.r, L.el, Math.max(0.05, ev.t - g.t), L.d === 'burrow' ? 'burrow' : 'lob'); }
       else if (ev.kind === 'stopper' && ev.el === 'wind') this.later.push({ t: ev.t, kind: 'cyclone', T: 1.2, x: g.p.x, z: g.p.z });
       else if (ev.kind === 'again' && ev.B && ev.B.twin && ev.sc === FD.twin.scale) this.later.push({ t: ev.t, kind: 'twin', m: ev.m, el: ev.B.chain[0].el }); }
     if (this.later.length > 300) this.later.splice(0, this.later.length - 300);
