@@ -180,12 +180,14 @@ export function updateWorld(g, dt) {
 // ---- offers from encounters ----
 function itemCards(g, ids) { return ids.map(id => ({ id, kind: 'item', isNew: true, to: 1, rarity: ITEMS[id].rarity })); }
 // a shrine rolls its three blessings and their rarities when it is placed (seeded), so the circle can show the best one and a declined shrine offers the same three again
+// D6 (11 Dec): a plain boon's Legendary is x2, the riding boons keep x3
+const boonMult = (id, rar) => { const m = E.shrines.rarity.mult[rar]; return BLESSINGS[id] && BLESSINGS[id].ride ? m : Math.min(m, 2); };
 function newShrine(g, s) {
   const R = E.shrines.rarity, ids = Object.keys(BLESSINGS).filter(k => (g.big || !BLESSINGS[k].big) && (BLESSINGS[k].line || !g.unlockedBoons || g.unlockedBoons.has(k))), pick = [];       // the boon lines are open from the first run (their feats are not built)
   // each boon's tier comes from the one rarity table (src/data/rarity.js): it grows richer with the run's clock and the stage, like a chest's
   const ctx = rarityCtx(g);
   while (pick.length < E.shrines.choices && ids.length) pick.push(ids.splice(Math.floor(g.rl() * ids.length), 1)[0]);
-  const cards = pick.map(id => { const rar = rarityTier('boon', ctx, g.rl); return { id, kind: 'blessing', isNew: true, to: 1, rarity: rar, mult: R.mult[rar] }; });
+  const cards = pick.map(id => { const rar = rarityTier('boon', ctx, g.rl); return { id, kind: 'blessing', isNew: true, to: 1, rarity: rar, mult: boonMult(id, rar) }; });
   const best = cards.reduce((b, c) => (R.order.indexOf(c.rarity) > R.order.indexOf(b) ? c.rarity : b), R.order[0]);
   return { x: s.x, y: s.y, z: s.z, charge: 0, idle: 0, done: false, cards, best, form: s.form || (g.big ? shrineCourse(s.x, s.z).kind : 'stand') };       // form: stand (charged only by standing in it), ring, gate, bowl, spire or pipe (each also charged by riding its course)
 }
@@ -193,15 +195,21 @@ function newShrine(g, s) {
 export function rideShrineDone(g, s, minRar, bump, how) {
   if (s.done) return; const R = E.shrines.rarity, O = R.order, lo = minRar ? O.indexOf(minRar) : 0;
   const top = O.indexOf(RARITY.liftTop);       // the lap's lift stops at RARITY.liftTop: it never makes an Epic or a Legendary
-  for (const c of s.cards) { let i = Math.max(O.indexOf(c.rarity), lo); if (bump && i < top) i++; c.rarity = O[i]; c.mult = R.mult[O[i]]; }
+  for (const c of s.cards) { let i = Math.max(O.indexOf(c.rarity), lo); if (bump && i < top) i++; c.rarity = O[i]; c.mult = boonMult(c.id, O[i]); }
   s.best = s.cards.reduce((b, c) => (O.indexOf(c.rarity) > O.indexOf(b) ? c.rarity : b), O[0]); s.done = true; s.charge = E.shrines.hold; s.ridden = true;
   g.event('banner', how + ': the shrine answers your riding.'); g.emit('shrineride', s.x, s.z, O.indexOf(s.best)); openBlessing(g, s);
 }
 // a park's Boon zone (src/sim/parkobj.js): three boons rolled as a shrine's, each lifted a tier per extra lap (up to RARITY.liftTop, as a ridden shrine's lap), offered at once
 export function parkBoon(g, x, y, z, lift, moon) {
   const s = newShrine(g, { x, y, z, form: 'ring' }), R = E.shrines.rarity, O = R.order, top = O.indexOf(RARITY.liftTop);
-  for (const c of s.cards) { let i = O.indexOf(c.rarity); for (let k = 0; k < (lift | 0) && i < top; k++) i++; if (moon && i < O.length - 1) i++; c.rarity = O[i]; c.mult = R.mult[O[i]]; }       // Full Moon Seal: one rarity more, past the laps' top
+  for (const c of s.cards) { let i = O.indexOf(c.rarity); for (let k = 0; k < (lift | 0) && i < top; k++) i++; if (moon && i < O.length - 1) i++; c.rarity = O[i]; c.mult = boonMult(c.id, O[i]); }       // Full Moon Seal: one rarity more, past the laps' top
   s.done = true; s.park = true; g.emit('shrineride', x, z, O.indexOf(s.cards.reduce((b, c) => (O.indexOf(c.rarity) > O.indexOf(b) ? c.rarity : b), O[0]))); openBlessing(g, s);
+}
+// the Gilded Ring's offer (D6): three boons, each Epic (80%) or Legendary (20%); the ring itself is not placed in the world yet
+export function gildedRingOffer(g, x, y, z) {
+  const s = newShrine(g, { x, y, z, form: 'ring' }), R = E.shrines.rarity;
+  for (const c of s.cards) { c.rarity = g.rl() < 0.2 ? 'legendary' : 'epic'; c.mult = boonMult(c.id, c.rarity); }
+  s.best = s.cards.some(c => c.rarity === 'legendary') ? 'legendary' : 'epic'; s.done = true; s.gilded = true; openBlessing(g, s); return s;
 }
 function openBlessing(g, shrine) {
   const cards = []; for (const c of shrine.cards) { if (!BLESSINGS[c.id].line) { cards.push({ ...c }); continue; } const rank = nextRank(lineHeld(g, c.id)); if (rank) cards.push({ ...c, rank, lineLabel: rankLabel(c.id, rank), text: lineSays(c.id, rank, c.mult) }); }       // a line card shows the rank it gives; a finished line is not dealt

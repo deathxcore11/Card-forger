@@ -46,7 +46,8 @@ export function damageEnemy(g, i, dmg, o) {
   let cls = g.srcClassOf[g.curSrc]; if (cls === undefined) cls = g.srcClassOf[g.curSrc] = sourceClass(g.srcNames[g.curSrc]);
   const b2 = cls >= 0 ? sourceBracket(g.mods.drill[cls]) : 1, b8 = g.otStep > 0 ? overtimeBracket(g.otStep) : 1;
   let b3 = 1; if (el) { let sum = 0, cnt = 0; for (let k = 0; k < 8; k++) if (el & (1 << k)) { sum += g.mods.aff[k]; cnt++; } b3 = affinityBracket(sum / cnt); }
-  if (g.fx3 && g.fx3.el[i]) { const sm = g.fx3.el[i], M = g.mods; if ((sm & 16) && M.liftMore) d *= 1 + M.liftMore; if ((sm & 32) && M.staggerMore) d *= 1 + M.staggerMore; }       // the Wind and Earth capstones: lifted and Staggered enemies take more
+  if (g.fx3 && g.fx3.el[i]) { const sm = g.fx3.el[i], M = g.mods; if ((sm & 16) && M.liftMore) d *= 1 + M.liftMore; if ((sm & 32) && M.staggerMore) d *= 1 + M.staggerMore; }
+  if (g.fx3 && g.fx3.erT[i] > g.t) d *= 1.12;       // Core Earth (D5): an enemy a Core Earth summon Staggered takes 12% more from every summon for 2 s       // the Wind and Earth capstones: lifted and Staggered enemies take more
   d *= b4 * b1 * b2 * b3 * b8; if (g.v2) d *= v2Hit(g, i, el, cls, dmg);                                                    // brackets 4, 1 (knee), 2, 3 and 8: add within a bracket, multiply across
   let crit = 0;
   if (!o.noCrit && (g.rc() < FIELD_RULES.critChance + g.mods.crit + (o.critAdd || 0) + (g.fx3 && (g.fx3.el[i] & 64) ? g.mods.revealCrit || 0 : 0) || (g.v2 && v2Crit(g, i, cls)))) {       /* critAdd: the crit twist */ d *= Math.min(K.critCap, K.critBase + g.mods.critDmg); crit = 1; g.lastCrit = 1; if (g.procs && g.procs.length) procEvent(g, 'crit', { x: e.x[i], y: e.y[i], z: e.z[i] }); }
@@ -72,8 +73,9 @@ export function damageEnemy(g, i, dmg, o) {
 }
 
 // lightning: arc to the nearest other enemy within a few metres for a fraction of the damage
+var chainGrow = null; export function setChainGrow(fn) { chainGrow = fn; }       // Core Lightning (D5): sim/traits.js says how much harder each jump hits
 function chain(g, from, x, z, dmg, hops) {
-  const C = ELEMENTS.lightning.chain, e = g.en; let y = e.y[from];
+  const C = ELEMENTS.lightning.chain, e = g.en; let y = e.y[from]; const grow = chainGrow ? chainGrow(g) : 1;
   for (let h = 0; h < (hops || 1); h++) {       // one jump, or more with the Conductor Rod (a later jump may come back to an enemy already hit)
     const buf = takeBuf(), n = g.grid.query(x, z, C.radius, buf);
     let best = -1, bd = C.radius * C.radius;
@@ -84,7 +86,7 @@ function chain(g, from, x, z, dmg, hops) {
     addFx(g, { type: 'bolt', owner: 0, el: 'lightning', x: x, y: y + 0.9, z: z, x2: bx, y2: by + 0.9, z2: bz, dur: 0.3, seed: best + 1, w: 0.12 });       // the link arc: the record carries the source point as well as the target
     addFx(g, { type: 'ring', owner: 0, el: 'lightning', x: bx, y: by + 0.5, z: bz, r: 1.0, dur: 0.2, color: 0x7fe8ff });
     damageEnemy(g, best, dmg, { noCrit: true, noChain: true }); if (!e.alive[best]) tf(g, 'tfChainKills');       // a chain kill counts toward the Chain tome
-    from = best; x = bx; y = by; z = bz; dmg *= C.falloff;
+    from = best; x = bx; y = by; z = bz; dmg *= C.falloff * grow;
   }
 }
 export const chainFrom = chain;

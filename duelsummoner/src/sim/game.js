@@ -47,7 +47,7 @@ import { testTick } from './testdrop.js';
 import { parkObjTick } from './parkobj.js';
 import { arenaTick, riderUntargetable } from './arena.js';
 import { duelTick } from './duel.js';
-import { traitHurt } from './traits.js';
+import { traitSave, traitHurt } from './traits.js';
 import { huntTick } from './hunt.js';
 import { procEvent } from './procs.js';
 import '../data/feel.js';
@@ -335,7 +335,7 @@ export class Game {
     if (!SELF) onHitLanded(this);
     if (!SELF && this.big) { if (this.mods.thorns > 0) { const s0 = this.nameSrc('thorns'); explode(this, this.p.x, this.p.y, this.p.z, 3.5, 0, this.mods.thorns, 0xffb347, 'Thorns'); this.curSrc = s0; } if (this.procs && this.procs.length) procEvent(this, 'hurt'); } if (!SELF && this.v2) v2Event(this, 'hurt', elem | 0);
     if (!SELF && this.fxGuard) this.fxThorns(this);       // the thorns twist
-    if (!SELF && this.p.hp <= 0 && !(this.fxGuard && this.fxSave(this))) { this.over = true; this.killedBy = src; }       // the revive twist saves one death a stage
+    if (!SELF && this.p.hp <= 0 && !(this.fxGuard && this.fxSave(this)) && !traitSave(this)) { this.over = true; this.killedBy = src; }       // the revive twist saves one death a stage
     return true;
   }
   // the "when hurt" effects with no hit: Ouroboros Band sets them off when LP is spent (src/sim/items4.js spendLp)

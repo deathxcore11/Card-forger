@@ -42,16 +42,15 @@ test('level-up in the sim: picking an owned summon level card applies the step i
 test('4th slot: a Legendary item opens it on every summon in hand, rolled at the summon\'s band, any stat', () => {
   const g = mk(); g.field.monsters[1] = { id: g.field.monsters[0].id, level: 1, rar: 'mythic', rm: { power: 0.3 } }; g.field.monsters[0].rar = 'common';
   assert.ok(g.field.monsters.every(m => !m || !m.slot4));
-  const id = Object.keys(ITEMS).find(k => ITEMS[k].rarity === 'legendary' && !ITEMS[k].big === false); addItem(g, id);
+  addItem(g, 'fourth-socket');       // D7 (11 Dec): only the Fourth Socket opens it
   for (const m of g.field.monsters) if (m) { assert.ok(m.slot4, 'opened'); const R = SUMMON_RARITY[m.rar || 'common']; assert.ok(m.slot4.v >= R.lo - 1e-9 && m.slot4.v <= R.hi + 1e-9); assert.equal(m.slot4.src, 'item'); assert.ok(modLines(m.rm, m.slot4).pop().gold); }
   const s = g.field.monsters[1].slot4; recompute(g); assert.deepEqual(g.field.monsters[1].slot4, s, 'opens once');
   const n0 = mk(); addItem(n0, Object.keys(ITEMS).find(k => ITEMS[k].rarity === 'rare')); assert.ok(!n0.field.monsters[0].slot4, 'a lesser item opens nothing');
 });
 
-test('4th slot: a boon opens it on one summon (the strongest; no pick screen yet)', () => {
-  assert.ok(BLESSINGS.socket && BLESSINGS.socket.socket);
-  const g = mk(), a = g.field.monsters[0]; a.rm = { power: 0.01 }; g.field.monsters[1] = { id: a.id, level: 9, rar: 'rare', rm: { power: 0.2 } };
-  addBlessing(g, 'socket', 1); assert.ok(g.field.monsters[1].slot4 && g.field.monsters[1].slot4.src === 'boon'); assert.ok(!a.slot4);
+test('4th slot: the socket boon is gone (D7); no other Legendary opens it', () => {
+  assert.equal(BLESSINGS.socket, undefined);
+  const g = mk(); addItem(g, Object.keys(ITEMS).find(k => ITEMS[k].rarity === 'legendary' && k !== 'fourth-socket' && ITEMS[k].v2)); assert.ok(g.field.monsters.every(m => !m || !m.slot4));
 });
 
 test('fusion: best value per stat, but only the best three modifiers; a 4th slot carries over', () => {

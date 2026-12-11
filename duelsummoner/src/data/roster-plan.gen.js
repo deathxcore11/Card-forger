@@ -8,56 +8,56 @@ export const PLAN = {
    "id": "core-fire",
    "name": "Core",
    "element": "fire",
-   "trait": "",
+   "trait": "Their hit on an enemy that is not Burning deals 20% more.",
    "core": true
   },
   {
    "id": "core-lightning",
    "name": "Core",
    "element": "lightning",
-   "trait": "",
+   "trait": "Each jump of a chain they start hits 10% harder than the one before.",
    "core": true
   },
   {
    "id": "core-ice",
    "name": "Core",
    "element": "ice",
-   "trait": "",
+   "trait": "Frozen enemies take 15% more from them.",
    "core": true
   },
   {
    "id": "core-light",
    "name": "Core",
    "element": "light",
-   "trait": "",
+   "trait": "The Reveal they apply also Reveals the nearest enemy to the target.",
    "core": true
   },
   {
    "id": "core-dark",
    "name": "Core",
    "element": "dark",
-   "trait": "",
+   "trait": "Each Cursed enemy they kill gives you 1 LP, at most once per 2 s.",
    "core": true
   },
   {
    "id": "core-earth",
    "name": "Core",
    "element": "earth",
-   "trait": "",
+   "trait": "Enemies they Stagger take 12% more from every summon for 2 s.",
    "core": true
   },
   {
    "id": "core-poison",
    "name": "Core",
    "element": "poison",
-   "trait": "",
+   "trait": "The first time they poison an enemy it takes 2 stacks, not 1.",
    "core": true
   },
   {
    "id": "core-wind",
    "name": "Core",
    "element": "wind",
-   "trait": "",
+   "trait": "A lift they cause lasts 0.3 s longer.",
    "core": true
   },
   {
@@ -166,7 +166,7 @@ export const PLAN = {
    "id": "shadow",
    "name": "Shadow",
    "element": "dark",
-   "trait": "Cannot be targeted for 1 second after attacking."
+   "trait": "Enemies they hit cannot target you for 1 s, once per enemy every 5 s."
   },
   {
    "id": "moon",
@@ -196,7 +196,7 @@ export const PLAN = {
    "id": "fossil",
    "name": "Fossil",
    "element": "earth",
-   "trait": "Return once per stage, 20 seconds after being knocked out."
+   "trait": "Once a stage, a hit that would end you leaves you at 1 LP, and the Fossil summon rests (stops attacking) for 20 s."
   },
   {
    "id": "dune",
@@ -250,7 +250,7 @@ export const PLAN = {
    "id": "song",
    "name": "Song",
    "element": "wind",
-   "trait": ""
+   "trait": "Their hits on the beat deal 15% more."
   }
  ],
  "basics": [

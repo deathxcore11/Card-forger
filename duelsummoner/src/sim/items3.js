@@ -63,6 +63,8 @@ export function v2Hit(g, i, el, cls, raw) {
   if (V['deep-purse']) k *= 1 + 0.01 * Math.floor(g.coins / 25);
   if (V['trick-trophy'] && p.ride && p.ride.combo) k *= 1 + 0.01 * (p.ride.combo.n || 0);
   if (V['kindling-pouch'] && e.burn[i] > 0 && !(el & ELEMENTS.fire.bit)) k *= 1.15;
+  if (V['appraisers-loupe'] && g.fx3 && (g.fx3.el[i] & 64) && !(el & 64)) k *= 1.15;       // Appraiser's Loupe: Revealed enemies take 15% more from everything that is not Light
+  if (V['long-lever'] && g.fx3 && g.fx3.levT[i] > 0) k *= 1.1;       // Long Lever: a pushed enemy takes 10% more for 2 s
   if (cls === 0) {
     if (V['tamers-whistle'] && s.whistle && s.whistle.has(g.srcNames[g.curSrc])) k *= 1.12;
     if (V['blood-ink'] && p.hp > p.maxHp * 0.2) k *= 1.3;
