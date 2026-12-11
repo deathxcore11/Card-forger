@@ -4,7 +4,7 @@ export const PICK = { XP: 0, COIN: 1, HEART: 2, GREAT: 3, PURSE: 4, LODE: 5, STO
 export const POWERUPS = {
   2:  { id: 'heart', model: 'pk-heart',   name: 'Heart',        text: 'Heal 25.',                                   tier: 'common', color: 0xff5a7a },
   3:  { id: 'great', model: 'pk-great-heart',   name: 'Great Heart',  text: 'Heal 60.',                                   tier: 'rare',   color: 0xff8aa0 },
-  4:  { id: 'purse', model: 'pk-coin-purse',   name: 'Coin Purse',   text: 'A fistful of coins.',                        tier: 'common', color: 0xf0c040 },
+  4:  { id: 'purse', model: 'pk-coin-purse',   name: 'Coin Purse',   text: 'A fistful of gold.',                        tier: 'common', color: 0xf0c040 },
   5:  { id: 'lode', model: 'pk-lodestar',    name: 'Lodestar',     text: 'Pulls every XP crystal to you.',             tier: 'common', color: 0xc8f6ff },
   6:  { id: 'stop', model: 'pk-stopped-sand',    name: 'Stopped Sand', text: 'Freezes every enemy for 5 s.',               tier: 'rare',   color: 0xa8d8ff },
   7:  { id: 'wind', model: 'pk-wind-step',    name: 'Wind Step',    text: 'Double speed for 8 s.',                      tier: 'rare',   color: 0x7dffb0 },

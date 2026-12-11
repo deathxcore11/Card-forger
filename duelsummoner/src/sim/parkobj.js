@@ -182,7 +182,7 @@ function fire(g, S, PS, Z, i) {
       const gold = g.big ? payGold(g, 'places', PARKOBJ.wagerGold) : purse(g, PARKOBJ.wagerGold); g.event('banner', 'Wager: ' + gold + ' gold now, Stakes +' + add + '% for the run.'); break; }
     case 'echo': g.bossEcho = (g.bossEcho | 0) + 1; g.event('banner', 'Boss echo: the next boss comes with its echo, and a second boss chest.'); break;
     case 'draw': { const n = drawPickups(g); let m = 0; for (const k of Object.keys(S.parks)) for (const q of S.parks[k].pickups) if (q.item === 'coin' && !q.taken && q.fly < 0) { q.fly = 0; m++; }
-      g.event('banner', 'The Draw: ' + (n + m) + ' coins and crystals fly to you.'); break; }
+      g.event('banner', 'The Draw: ' + (n + m) + ' gold and crystals fly to you.'); break; }
   }
   parkCheck(g, S, PS);
 }

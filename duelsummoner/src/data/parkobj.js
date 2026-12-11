@@ -10,7 +10,7 @@ export const SIGNS = {
   press: { name: 'The Press', col: 0xc8955a, dark: 0x6b4a26, sound: 'press', model: 'pp-sign-press', gives: 'A second copy of one item you hold.', best: ['hold'] },
   wager: { name: 'Wager', col: 0xff7a45, dark: 0x8a2a14, sound: 'wager', model: 'pp-sign-wager', gives: 'Gold at once, and the Stakes rise for the rest of the run.', best: ['gap'] },
   echo: { name: 'Boss echo', col: 0xe0506a, dark: 0x6e1427, sound: 'echo', model: 'pp-sign-echo', gives: 'The next boss comes with its echo, a second body at 60%, and drops a second boss chest.', best: ['survive'] },
-  draw: { name: 'The Draw', col: 0x55d6c8, dark: 0x1b6f6d, sound: 'draw', model: 'pp-sign-draw', gives: 'Every coin and XP crystal left on the map flies to you.', best: ['pump', 'airs'] }
+  draw: { name: 'The Draw', col: 0x55d6c8, dark: 0x1b6f6d, sound: 'draw', model: 'pp-sign-draw', gives: 'All gold and XP crystals left on the map fly to you.', best: ['pump', 'airs'] }
 };
 export const SIGN_IDS = Object.keys(SIGNS);
 

@@ -9,15 +9,15 @@ export const SHELVES = [
   { id: 'roster', name: 'The roster', text: 'How many summons you may bring. It starts at 8 and ends at 16.' }
 ];
 export const SYSTEMS = [
-  F('bestiary', 'menu', 'The Bestiary', 'A page of every creature you have found.', 50),
+  F('bestiary', 'menu', 'The Bestiary', 'A page of every summon you have found.', 50),
   F('quests', 'menu', 'Quests', 'Goals that unlock cards, items and looks.', 100),
   F('wardrobe', 'menu', 'The Wardrobe', 'Boards and skins.', 250),
   F('records', 'menu', 'Records', 'Your bests: each place, each map, your last runs.', 300),
   F('stakes', 'menu', 'Stakes', 'Raise the stakes of a run for a better reward.', 500),
   F('oaths', 'menu', 'Oaths', 'Swear a vow before a run.', 800),
-  F('mz2', 'hand', 'Second Monster Zone', 'Field a second summon.', 50),
-  F('mz3', 'hand', 'Third Monster Zone', 'Field a third summon.', 150, ['mz2']),
-  F('mz4', 'hand', 'Fourth Monster Zone', 'Field a fourth summon.', 450, ['mz3']),
+  F('mz2', 'hand', 'Second Summon slot', 'Field a second summon.', 50),
+  F('mz3', 'hand', 'Third Summon slot', 'Field a third summon.', 150, ['mz2']),
+  F('mz4', 'hand', 'Fourth Summon slot', 'Field a fourth summon.', 450, ['mz3']),
   F('sz2', 'hand', 'Second Sleeve slot', 'Wear a second Sleeve.', 80),
   F('sz3', 'hand', 'Third Sleeve slot', 'Wear a third Sleeve.', 250, ['sz2']),
   F('sz4', 'hand', 'Fourth Sleeve slot', 'Wear a fourth Sleeve.', 750, ['sz3']),

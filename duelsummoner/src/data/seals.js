@@ -6,7 +6,7 @@ export const SEALS = {
   small:  { riddle: 'Topple the gate while your first friend is still small.', feat: 'Defeat a gate boss after 3:00 of the stage while your starting summon is still level 1.' },
   still:  { riddle: 'A stage crossed on feet that never dash.', feat: 'Clear a stage of at least 6:00 without dashing once.' },
   blind:  { riddle: 'Know the land without unrolling the map.', feat: 'Finish a stage of at least 6:00 without opening the full map.' },
-  pauper: { riddle: 'Leave every coin where it lies.', feat: 'Clear a stage of at least 6:00 spending 0 coins.' },
+  pauper: { riddle: 'Leave every piece of gold where it lies.', feat: 'Clear a stage of at least 6:00 spending no gold.' },
   swift:  { riddle: 'Three stages before the sand runs out.', feat: 'Clear all 3 stages in under 25 minutes (the Oath itself still asks for 20).' },
   peace:  { riddle: 'Let your friends do the killing.', feat: 'Your summons land 300 kills before you land 50 yourself in one run.' }
 };

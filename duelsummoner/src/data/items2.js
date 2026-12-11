@@ -5,7 +5,7 @@ const pc = v => Math.round(v * 100) + '%', n1 = v => Math.round(v * 10) / 10;
 const STAT_TEXT = {
   duneAir: v => 'Big air over the dune sea: a second slam where you land, ' + Math.round(60 * v) + '% bigger.', canyonVert: v => 'Each vert in a canyon heals ' + Math.round(3 * v) + ' and holds Flow 1 s longer.', ruinGrind: v => 'Grinding in a ruin field: sparks hit ' + Math.round(80 * v) + '% harder and reach 1 m further.',
   cardRate: v => 'Card throw ' + pc(v) + ' faster.', monsterRate: v => 'Your monsters attack ' + pc(v) + ' faster.', reach: v => 'Area attacks cover ' + pc(v) + ' more ground.', move: v => '+' + pc(v) + ' move speed.',
-  coinMult: v => '+' + pc(v) + ' coins.', maxLp: v => '+' + v + ' max health.', luck: v => '+' + pc(v) + ' luck: better rarities.', crit: v => '+' + pc(v) + ' crit chance.',
+  coinMult: v => '+' + pc(v) + ' gold.', maxLp: v => '+' + v + ' max health.', luck: v => '+' + pc(v) + ' luck: better rarities.', crit: v => '+' + pc(v) + ' crit chance.',
   critDmg: v => 'Crits hit ' + pc(v) + ' harder.', dashCd: v => 'Dash cooldown ' + pc(v) + ' shorter.', dash: v => 'Dash goes ' + pc(v) + ' further.', pickup: v => '+' + pc(v) + ' pickup range.', regen: v => 'Regain 1 health every ' + n1(1 / v) + ' s.',
   armour: v => '+' + v + ' armour.', airJumps: v => '+' + v + ' air jump' + (v > 1 ? 's' : '') + '.', bossDmg: v => '+' + pc(v) + ' damage to elites and bosses.', dmgMult: v => '+' + pc(v) + ' damage.', xp: v => '+' + pc(v) + ' XP.',
   shopDiscount: v => 'Shop prices ' + pc(v) + ' lower.', drillCard: v => 'Card throw +' + pc(v) + ' damage.', drillMon: v => 'Monsters +' + pc(v) + ' damage.', drillTrap: v => 'Spells that go off: +' + pc(v) + ' damage.', drillSpell: v => 'Spells +' + pc(v) + ' damage.',
@@ -16,7 +16,7 @@ const COND_TEXT = { lowhp: 'Below 35% health', full: 'At full health', still: 'S
 function fxText(f, n) {
   const o = [];
   if (f.nova) o.push('burst for ' + f.nova.dmg + ' in ' + f.nova.r + ' m'); if (f.heal) o.push('heal ' + f.heal); if (f.healPct) o.push(f.healPct >= 1 ? 'refill your health' : 'heal ' + pc(f.healPct)); if (f.ward) o.push('gain ' + f.ward + ' Ward');
-  if (f.coins) o.push('gain ' + f.coins + ' coins'); if (f.xp) o.push('gain ' + f.xp + ' XP'); if (f.haste) o.push(pc(f.haste.amt) + ' faster for ' + f.haste.t + ' s'); if (f.might) o.push('+' + pc(f.might.amt) + ' damage for ' + f.might.t + ' s');
+  if (f.coins) o.push('gain ' + f.coins + ' gold'); if (f.xp) o.push('gain ' + f.xp + ' XP'); if (f.haste) o.push(pc(f.haste.amt) + ' faster for ' + f.haste.t + ' s'); if (f.might) o.push('+' + pc(f.might.amt) + ' damage for ' + f.might.t + ' s');
   if (f.stop) o.push('stop the enemies for ' + f.stop.t + ' s'); if (f.pickup) o.push(f.pickup.kind ? 'drop a pickup' : 'drop a rare pickup'); if (f.magnet) o.push('pull every crystal to you'); if (f.dashReset) o.push('refund your dash'); if (f.rumour) o.push('get a Rumour Shard');
   void n; return o.join(' and ');
 }

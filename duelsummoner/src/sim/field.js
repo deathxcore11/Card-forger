@@ -50,12 +50,12 @@ export const monsterMax = id => (isFused(id) ? LEVELS.fusedMax : LEVELS.monsterM
 export const trapOrSpell = id => SPELLS[id];
 // the Fusion Reactor (owner, 28 Nov): a rarer drop from bosses and now and then an elite. It offers every Fusion that is ready, a Fusion of a Fusion included (that one only here), and an Overcharge so it is never wasted
 export const REACTOR = { eliteChance: 0.15, overchargeCoins: 60 };
-const REACTOR_CARDS = { overcharge: { name: 'Overcharge', kind: 'oneshot', rarity: 'rare', text: 'Every summon on your field gains a level. With every summon at its cap: ' + 60 + ' coins.' } };
+const REACTOR_CARDS = { overcharge: { name: 'Overcharge', kind: 'oneshot', rarity: 'rare', text: 'Every summon on your field gains a level. With every summon at its cap: ' + 60 + ' gold.' } };
 export const isNested = id => { const F = FUSIONS[id]; return !!(F && F.from && F.from.some(p => FUSIONS[p])); };
 export function cardDef(id) { return MONSTERS[id] || FUSIONS[id] || SPELLS[id] || REACTOR_CARDS[id] || (isCoins(id) ? COIN_CARD : undefined); }
 // the Coin Purse card (owner, 9 Dec): with every zone and Sleeve slot taken, a level-up has spots nothing can fill (no new Sleeve without a free slot);
 // each becomes a Coin Purse, the run's own coin purse pickup, paying coins by the tier it rolls (OFFER.coinCard). Ids coins-0, coins-1 ... one a spot
-export const COIN_CARD = { name: 'Coin Purse', kind: 'coins', rarity: 'common', text: 'A fistful of coins.', art: 'pk-coin-purse' };
+export const COIN_CARD = { name: 'Coin Purse', kind: 'coins', rarity: 'common', text: 'A fistful of gold.', art: 'pk-coin-purse' };
 const COIN_TIERS = Object.keys(OFFER.coinCard);
 // one hand never deals two Coin Purses of the same tier: a tier already in the hand steps up to the next free one (down only from the top); no extra roll, so the rest of the run's luck is unchanged
 export function purseTier(out, r) {
@@ -267,7 +267,7 @@ export function buildOffer(g, minRarity, reroll) {
     take(tier[Math.floor(g.rl() * tier.length)]);
   }
   if (out.length < nOffer(g) && !minRarity) { const sw = swapCards(g, out); while (out.length < nOffer(g) && sw.length) out.push(sw.splice(Math.floor(g.rl() * sw.length), 1)[0]); }       // a level-up deals three: a full field is topped up with swap cards
-  if (!minRarity && !(OFFER.purseOnlyShort && out.length >= 2)) for (let k = 0; out.length < nOffer(g); k++) { let r = rarityRoll(g); r = purseTier(out, r); const n = OFFER.coinCard[r] || OFFER.passCoins; out.push({ id: 'coins-' + k, kind: 'coins', isNew: false, rarity: r, amount: n, text: COIN_CARD.text + ' +' + n + ' coins.' }); }       // and what is still short is Coin Purses
+  if (!minRarity && !(OFFER.purseOnlyShort && out.length >= 2)) for (let k = 0; out.length < nOffer(g); k++) { let r = rarityRoll(g); r = purseTier(out, r); const n = OFFER.coinCard[r] || OFFER.passCoins; out.push({ id: 'coins-' + k, kind: 'coins', isNew: false, rarity: r, amount: n, text: COIN_CARD.text + ' +' + n + ' gold.' }); }       // and what is still short is Coin Purses
   const leashOnly = g.x4s && g.x4s.leash >= 0 && !f.monsters.some((x, k) => !x && k !== g.x4s.leash);       // Twin Leash: when its zone is the only one free, a new summon comes common
   for (const c of out) if (c.any) { const r = rollSummon(g.rl, g.mods.luck, (MONSTERS[c.id] || {}).job, minRarity === 'legendary' ? 'epic' : minRarity, rarityCtx(g), leashOnly ? 'common' : null); c.rarity = r.rarity; c.roll = r.mods; delete c.any; }       // each new summon dealt is its own copy: rarity from luck, then its modifiers
   for (const c of out) if (c.kind === 'monster' && !c.isNew) { const own = f.monsters.find(x => x && x.id === c.id); if (own && c.to > own.level) c.steps = levelSteps(g, own, c.to - own.level); }       // the level card names its step: each level-up rolls a rarity like a weapon
@@ -312,7 +312,7 @@ export function dealOrder(g, cards) {
 }
 export function openLevelOffer(g) {
   const cards = dealOrder(g, withFusion(g, buildOffer(g))); if (g.v2) v2Sleeve(g, cards);
-  if (!cards.length) { passGold(g, OFFER.passCoins); g.pendingLevels--; g.event('banner', 'Nothing to offer. +' + OFFER.passCoins + ' coins.'); return; }
+  if (!cards.length) { passGold(g, OFFER.passCoins); g.pendingLevels--; g.event('banner', 'Nothing to offer. +' + OFFER.passCoins + ' gold.'); return; }
   g.offer = { type: 'level', cards, leave: false };
   g.event('offer', null);
 }
@@ -358,7 +358,7 @@ function applyCard(g, c) {
   if (c.kind !== 'fusion' && c.kind !== 'overcharge' && !g.cardsPicked.includes(c.id)) g.cardsPicked.push(c.id);
   const D0 = MONSTERS[c.id] || FUSIONS[c.id]; if (D0 && D0.elements) g.elementsUsed |= elemBits(D0.elements);
   if (c.kind === 'fusion') { doFusion(g, c.id); return; }
-  if (c.kind === 'overcharge') { let n = 0; for (const m of f.monsters) if (m && m.level < monsterMax(m.id)) { const before = formOf(m.id, m.level); m.level++; levelGrow(g, m, 1); evolve(g, m, before); n++; } if (!n) g.coins += REACTOR.overchargeCoins; recompute(g); g.event('banner', n ? 'Overcharge: ' + n + ' summon' + (n > 1 ? 's gain' : ' gains') + ' a level.' : 'Overcharge: +' + REACTOR.overchargeCoins + ' coins.'); return; }
+  if (c.kind === 'overcharge') { let n = 0; for (const m of f.monsters) if (m && m.level < monsterMax(m.id)) { const before = formOf(m.id, m.level); m.level++; levelGrow(g, m, 1); evolve(g, m, before); n++; } if (!n) g.coins += REACTOR.overchargeCoins; recompute(g); g.event('banner', n ? 'Overcharge: ' + n + ' summon' + (n > 1 ? 's gain' : ' gains') + ' a level.' : 'Overcharge: +' + REACTOR.overchargeCoins + ' gold.'); return; }
   if (c.kind === 'monster') {
     const m = f.monsters.find(x => x && x.id === c.id);
     if (m) { const before = formOf(m.id, m.level), from = m.level; m.level = c.to; levelGrow(g, m, c.to - from, c.steps); evolve(g, m, before); if (g.v2) v2Event(g, 'tier', { m, from, to: m.level }); if (g.v2) { const w = eggWarm(g, { level: from }) - 1; if (w > 0) gainLevel(g, m, w * (c.to - from)); } } else {       // Egg Warmer: a third more under level 5
@@ -418,7 +418,7 @@ export function chooseCard(g, idx) {
   else if (c.kind === 'blessing') addBlessing(g, c.id, c.mult);
   else if (c.kind === 'banish') { g.field.banished.add(c.id); g.event('banner', cardDef(c.id).name + ' will no longer be offered.'); }
   else if (c.kind === 'tribute') tributeCard(g, c);
-  else if (c.kind === 'coins') { const k = passGold(g, c.amount | 0); g.event('banner', COIN_CARD.name + ': +' + k + ' coins.'); }
+  else if (c.kind === 'coins') { const k = passGold(g, c.amount | 0); g.event('banner', COIN_CARD.name + ': +' + k + ' gold.'); }
   else applyCard(g, c);
   if (o.type === 'level') g.pendingLevels--;
   if (o.type === 'blessing' || o.chest || o.itemChest) traitRing(g);       // Temple Bell: a ring or a chest gives a shield pip
@@ -438,7 +438,7 @@ function reoffer(g, o) {
   const floor = o.floor || (o.type === 'chest' ? OFFER.chestRarityFloor : undefined);
   let cards = buildOffer(g, floor, true); if (!cards.length && floor) cards = buildOffer(g, undefined, true); if (o.type === 'level') cards = withFusion(g, cards);
   if (cards.length) { o.cards = dealOrder(g, cards); return true; }
-  if (o.type === 'level') { passGold(g, OFFER.passCoins); g.pendingLevels--; g.event('banner', 'Nothing left to offer. +' + OFFER.passCoins + ' coins.'); } else g.event('banner', 'Nothing left in the chest you can use.');
+  if (o.type === 'level') { passGold(g, OFFER.passCoins); g.pendingLevels--; g.event('banner', 'Nothing left to offer. +' + OFFER.passCoins + ' gold.'); } else g.event('banner', 'Nothing left in the chest you can use.');
   g.offer = null; g.event('offer-closed', null); return true;
 }
 export function banish(g, idx) {

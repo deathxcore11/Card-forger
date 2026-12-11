@@ -26,7 +26,7 @@ export const TOME_LIST = [
   T('echo', 'Echo', 0.03, '%', 'Layers past the Fusion cap hit harder', { stat: 'total.tfQuads', goal: 1, text: 'Make a Fusion of four summons.' }),
   T('bulwark', 'Bulwark', 0.08, '%', 'Ward shields hold more and burn back harder', { stat: 'total.tfWardBlocks', goal: 200, text: 'Block 200 hits with Wards.' }),
   T('mend', 'Mend', 0.06, '%', 'Mend pulses heal more and come sooner', { stat: 'total.tfMendHeal', goal: 2000, text: 'Heal 2,000 with Mend.' }),
-  T('grudge', 'Grudge', 0.08, '%', 'Answer creatures hit back harder', { stat: 'total.tfAnswerKills', goal: 100, text: 'Defeat 100 enemies with Answer creatures.' }),
+  T('grudge', 'Grudge', 0.08, '%', 'Answer summons hit back harder', { stat: 'total.tfAnswerKills', goal: 100, text: 'Defeat 100 enemies with Answer summons.' }),
   T('hold', 'Hold', 0.06, '%', 'Roots and slows last longer', { stat: 'total.tfRoots', goal: 500, text: 'Root 500 enemies.' }),
   T('overture', 'Overture', 0.05, '%', 'Show-stoppers charge faster', { stat: 'total.tfStoppers', goal: 20, text: 'Fire 20 show-stoppers.' }),
   T('flow', 'Flow', 0.3, 's', 'Flow holds longer before it falls', { stat: 'best.tfFlow', goal: 5, text: 'Reach Flow x5.' }),
