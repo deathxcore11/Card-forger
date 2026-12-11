@@ -17,9 +17,9 @@ const runs = (diff, opts) => Array.from({ length: N }, (_, i) => sampleRun(diff,
 const all = s => s.rows.find(r => r.source === 'ALL');
 const rng = seed => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 
-test('rarity: a warmed-up stage 1 Medium chest is the Bible table (Gold 62/30/7/1, Elite 40/38/18/4)', () => {
+test('rarity: a warmed-up stage 1 Medium chest is the Bible table (Gold 62/30/7/1, better Chest 0/79/19/2)', () => {
   const warm = { minute: 30, stage: 0, difficulty: 'medium', luck: 0 };
-  for (const [src, want] of [['chest', [62, 30, 7, 1]], ['elite', [40, 38, 18, 4]]]) { const o = tierOdds(src, warm); TIERS.forEach((k, i) => assert.ok(Math.abs(o[k] * 100 - want[i]) < 1e-9, src + ' ' + k)); }
+  for (const [src, want] of [['chest', [62, 30, 7, 1]], ['elite', [0, 79, 19, 2]]]) { const o = tierOdds(src, warm); TIERS.forEach((k, i) => assert.ok(Math.abs(o[k] * 100 - want[i]) < 1e-9, src + ' ' + k)); }
 });
 
 test('rarity: the clock opens Epics after 3:00 and Legendaries after 6:00; before that they are near zero', () => {

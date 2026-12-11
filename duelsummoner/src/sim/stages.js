@@ -442,9 +442,9 @@ function swapStage(g) {
 // ---- the run flow v2 (owner, 27 Nov; design/run-structure-v2.md), on with g.flow2 (the big desert; opts.flow 'v2'):
 // the stage clock (12 minutes) brings the hordes and, at set marks, the elites and mini bosses, who come to you; when the clock ends the stage boss hunts you with its own adds;
 // it falls and a portal opens at a seeded spot 120 to 200 m away (a red wind guides you within 60 m); Overtime starts at once: enemy health +22% every 30 s, XP and score
-// rising with it, the Toll Shades after two minutes; walk into the portal to go down. Stage 3 has no portal: endless Overtime until death, scored.
+// rising with it, the Toll Shades 20 s after the boss falls (RUN-38); walk into the portal to go down. Stage 3 has no portal: endless Overtime until death, scored.
 // The door, the gate wake and the Toll Bell are left in place for flow v1.
-const OT2 = { hpStep: 1.22, stepSeconds: 30, xpPerStep: 0.1, shadesAfter: 120, crowd: 1.5, portalMin: 120, portalMax: 200, huntDist: 38 };
+const OT2 = { hpStep: 1.22, stepSeconds: 30, xpPerStep: 0.1, shadesAfter: 20, crowd: 1.5, portalMin: 120, portalMax: 200, huntDist: 38 };
 export const FLOW2 = OT2;
 function flow2Tick(g, dt) {
   const S = g.stageSpec, G = g.gate;

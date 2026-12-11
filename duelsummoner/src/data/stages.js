@@ -121,7 +121,7 @@ const BIG = [
   { clock: 720, gateWake: 600, doorRise: [480, 600], waves: { offset: 150, scale: 330 / 720 }, t: [180, 385, 565] },
   { clock: 720, gateWake: 600, doorRise: [480, 600], waves: { offset: 220, scale: 260 / 720 }, t: [205, 430, 640] }
 ];
-export const STAGES_BIG = STAGES.map((s, i) => Object.assign({}, s, { clock: BIG[i].clock, gateWake: BIG[i].gateWake, doorRise: BIG[i].doorRise, waves: BIG[i].waves, big: true, timeline: s.timeline.map((e, k) => Object.assign({}, e, { t: BIG[i].t[k], hpScale: e.hpScale * [0.6, 0.12, 0.25][k] })) }));       // elites and mini bosses fall in about 4 to 8 s to a stage-appropriate build (measured with the skilled bot: 12 s, 57 s and 33 s before)
+export const STAGES_BIG = STAGES.map((s, i) => Object.assign({}, s, { name: ['Morning', 'Evening', 'Night'][i] || s.name, clock: BIG[i].clock, gateWake: BIG[i].gateWake, doorRise: BIG[i].doorRise, waves: BIG[i].waves, big: true, timeline: s.timeline.map((e, k) => Object.assign({}, e, { t: BIG[i].t[k], hpScale: e.hpScale * [0.6, 0.12, 0.25][k] })) }));       // elites and mini bosses fall in about 4 to 8 s to a stage-appropriate build (measured with the skilled bot: 12 s, 57 s and 33 s before)
 export const BIG_PACE = 7 / 12;
 
 // How much harder the big desert's first stage is than the same difficulty's base numbers (multipliers on DIFFICULTY; gate multiplies the stage boss's HP).
