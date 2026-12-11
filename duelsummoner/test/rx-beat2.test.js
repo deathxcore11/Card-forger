@@ -64,3 +64,12 @@ test('Sinkhole: what is in the pit stays Cursed, and when it closes it crushes t
   run(g, RX12.Sinkhole.t); const k = Math.min(RX12.Sinkhole.crushMost, RX12.Sinkhole.crush * 3);
   [a, b, c].forEach((i, n) => assert.ok(h[n] - g.en.hp[i] >= 1000 * k - 1e-6, 'crushed: ' + (h[n] - g.en.hp[i])));
 });
+
+test('the view hears four second beats as a reaction2 event with the reaction\'s name: icy ground, a Thunderhead strike, the Magnetise arc, the Sinkhole crush', () => {
+  const heard = g => { const n = []; const em = g.emit.bind(g); g.emit = (ty, a, b, c, d) => { if (ty === 'reaction2') n.push(d); return em(ty, a, b, c, d); }; return n; };
+  { const g = mk(), [a] = put(g, [[0, 0]]), n = heard(g); applyStatus(g, a, 'earth', B); applyStatus(g, a, 'ice', B); assert.deepEqual(n, ['Permafrost']); }
+  { const g = mk(), [a] = put(g, [[0, 0], [2, 0]]), n = heard(g); applyStatus(g, a, 'earth', B); applyStatus(g, a, 'lightning', B); assert.deepEqual(n, []); run(g, RX_BEAT2.Magnetise.after + 0.1); assert.deepEqual(n, ['Magnetise']); }
+  { const g = mk(), [a, b] = put(g, [[0, 0], [3.6, 0]]), S = fusionState(g), n = heard(g); applyStatus(g, a, 'lightning', B); applyStatus(g, b, 'lightning', B); applyStatus(g, a, 'wind', B);
+    S.elT[b * 8 + 1] = 9; S.el[a] &= ~ELEMENTS.lightning.bit; S.elT[a * 8 + 1] = 0; run(g, 2.2); assert.ok(n.length >= 2 && n.every(x => x === 'Thunderhead'), n.join()); }
+  { const g = mk(), [a] = put(g, [[0, 0], [0.8, 0]], 1000), n = heard(g); applyStatus(g, a, 'earth', B); applyStatus(g, a, 'dark', B); run(g, RX12.Sinkhole.t + 0.5); assert.deepEqual(n, ['Sinkhole']); }
+});
