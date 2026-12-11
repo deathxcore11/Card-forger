@@ -430,7 +430,7 @@ function swapStage(g) {
   g.field.redraws++;                                            // one free Redraw at the start of each stage
   const sp0 = g.map.spawn;
   for (let i = 0; i < carried; i++) { const x = sp0.x + 2 + i * 1.6, z = sp0.z + 2; g.chests.push({ x, y: heightAt(x, z), z, open: false, kind: 'sealed' }); }   // carried Sealed Chests
-  g.event('banner', 'Stage ' + (g.stage + 1) + ': ' + g.stageSpec.name + '. Run code ' + g.sealCode);
+  g.event('banner', g.stageSpec.name + '. Run code ' + g.sealCode);
   g.emit('stage', g.stage + 1);
 }
 
