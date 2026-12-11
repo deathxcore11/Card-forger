@@ -14,7 +14,7 @@ import { DECK_BOX } from '../data/meta.js';
 import { rewardText } from '../view/menus.js';
 import { summonMeta } from '../core/summonUnlocks.js';
 import { OATHS, MAPS } from '../data/progress.js';
-import { mapOpen, diffUnlocked, oathOpen, DIFF_ORDER, closestQuests, questProgress } from '../core/meta.js';
+import { mapRecord, mapOpen, diffUnlocked, oathOpen, DIFF_ORDER, closestQuests, questProgress } from '../core/meta.js';
 import { defaultFor } from './settings-schema.js';
 import { deviceClass } from './device.js';
 import { thumbInto, boardThumbInto, summonArt } from '../view/thumbs.js';
@@ -69,7 +69,7 @@ export function mountKit(env) {
   const clock = () => { const A = env.audio(), mc = env.musicClock(); if (!mc || !A.ctx) return null; return { bpm: mc.bpm, beats: (mc.bar || 0) * 4 + (A.ctx.currentTime - mc.startTime) * mc.bpm / 60 }; };
 
   // the world behind the front screens: each names its view (start, menu, duelist, vista) and the duelist it shows; the game's camera and rider follow (src/main.js menuCamera)
-  const VIEW = { start: 'start', title: 'menu', duelist: 'duelist', map: 'vista', loadout: 'vista' }, SCREEN_FRONT = new Set(['start', 'title', 'duelist', 'map']);
+  const VIEW = { start: 'start', title: 'menu', duelist: 'duelist', board: 'duelist', outfit: 'duelist', map: 'vista', loadout: 'vista' }, SCREEN_FRONT = new Set(['start', 'title', 'duelist', 'board', 'outfit', 'map']);
   // focus: where the focused row or tile sits on the stage (0..1 each way), for the rider's head (src/view/frontCam.js). A front screen change names its view as it starts (navstart),
   // so the camera moves while the words are dealt out and in
   let focusAt = null;
@@ -86,6 +86,7 @@ export function mountKit(env) {
   const own = DSUI.own, DIFFS = DIFF_ORDER;
   own.duelist = (s, d) => duelistOpen(meta(), d.id);
   own.map = (s, i) => { const m = DSUI.data.maps[i]; return !!m && mapOpen(meta(), gameMapId(m.id)); };
+  own.chal = (s, i) => { const m = DSUI.data.maps[i]; return !!m && (mapRecord(meta(), gameMapId(m.id), 'hard', 'run').cleared || []).length > 0; };       // Challenges open once the land and its boss are beaten on Hard: a won full run on Hard (it ends at the sky arena boss and the Last Hand)
   own.diff = (s, i) => diffUnlocked(meta(), gameMapId(s.map), DIFFS[i] || 'easy');
   const known = own.known; own.known = (s, d) => duelistOpen(meta(), d.id) || known(s, d);
   own.suit = (s, d, i) => suitOwned(meta(), d, i); own.board = (s, d, k) => boardOwned(meta(), d, k); own.suitEarned = (s, d, i) => suitEarned(meta(), d, i); own.suitPrice = (s, d, i) => suitPrice(d, i);       // the Wardrobe: what the save owns (src/core/wardrobe.js)
@@ -341,7 +342,7 @@ export function mountKit(env) {
   ui.on('nav', e => { if (e.from === 'deckbox' || e.from === 'options') sync(); });
   ui.on('navstart', e => pushView(e.to));
   ui.on('focus', n => { if (!SCREEN_FRONT.has(ui.cur)) return; const st = ui.dom.stage.getBoundingClientRect(), r = n.getBoundingClientRect(); if (!st.width) return; focusAt = [(r.left + r.width / 2 - st.left) / st.width, (r.top + r.height / 2 - st.top) / st.height]; if (env.view) env.view({ focus: focusAt }); });
-  ui.on('nav', e => { pushView(); if (e.from === 'duelist' && e.to === 'map' && duelistOpen(meta(), S.duelist)) { save.last = Object.assign({}, save.last, { duelist: S.duelist }); env.persist(); } });       // the last duelist picked is the one the start screen shows next time
+  ui.on('nav', e => { pushView(); if (e.from === 'duelist' && e.to === 'board' && duelistOpen(meta(), S.duelist)) { save.last = Object.assign({}, save.last, { duelist: S.duelist }); env.persist(); } });       // the last duelist picked is the one the start screen shows next time
   // B on the pause screen resumes (the kit's own back); the title's back asks to leave, which a web page cannot do
   const api = {
     ui, get on() { return on; },

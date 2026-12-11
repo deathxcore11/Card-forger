@@ -12,7 +12,7 @@
 //   - a Fusion's mutation on the summon: Twin-Core two cores turning round it (and a double ring when its second shot goes), Prismatic a mote turning through its elements.
 // Cost: no new draw calls (it feeds the existing pools: juice particles, rings and spikes, fx sparks, the enemy status attribute and the own-effect areas).
 import { buildOf, buildFor } from '../sim/fusion.js';
-import { REACT_KIND, REACTIONS, FUSION as FD } from '../data/fusion.js';
+import { REACT_KIND, REACTIONS, RX_NEW, FUSION as FD } from '../data/fusion.js';
 import { RAMP } from '../data/fxramp.js';
 import { ownColour } from './fxcolour.js';
 import { FUSIONS, MONSTERS } from '../data/cards.js';
@@ -22,7 +22,7 @@ const ELS = ['fire', 'lightning', 'ice', 'poison', 'wind', 'earth', 'light', 'da
 const CODE = { ice: 1, poison: 2, wind: 3, earth: 4, light: 5, dark: 6 };                    // the body status looks (src/view/status.js)
 const ROW = { fire: 0, ice: 1, lightning: 2, poison: 3, wind: 4, earth: 5, light: 6, dark: 7 };     // the effect ramp rows (fx.sparkEl)
 const PRI = ['ice', 'dark', 'poison', 'earth', 'wind', 'light'];
-const PAIR = {}; for (const k of Object.keys(REACTIONS)) PAIR[REACTIONS[k]] = k.split('+'); PAIR.Prism = ['light', 'light']; PAIR.Hex = ['dark', 'dark'];
+const PAIR = {}; for (const T of [REACTIONS, RX_NEW]) for (const k of Object.keys(T)) PAIR[T[k]] = k.split('+'); PAIR.Prism = ['light', 'light']; PAIR.Hex = ['dark', 'dark'];       // (the 12 of light and dark draw in their pair's colours by their kind's look until their own looks are made)
 const col = el => ownColour(el), body = el => (RAMP[el] || RAMP.fire)[2];
 
 export class FusionFx {
