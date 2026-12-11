@@ -25,7 +25,7 @@ import { atan2, cos, sin } from './dmath.js';
 import { wakeAltar } from './duel.js';
 import { hazardsOf, marksState, dangerTick, checkTick, chestTick, gapTick, sweptNear } from './parkmarks.js';
 import { openChest } from './field.js';
-import { WORD } from '../data/parkobj.js';
+import { altarWord } from '../data/unlockFeats.js';
 import { foesState, foesEnter, foesLeave, foesTick } from './parkfoes.js';
 
 const TAU = 6.283185307179586, PI = 3.141592653589793, TIERS = ['common', 'rare', 'epic', 'legendary'];
@@ -225,7 +225,7 @@ function take(g, S, PS, k) {
     case 'hourglass': if (PS.secs) PS.clock += PARKOBJ.hourglass; g.emit('parkpick', k.x, k.z, 0, 'hourglass'); break;
     case 'letter': { const L = PS.pickups.filter(q => q.item === 'letter').sort((a, b) => a.order - b.order), n = L.filter(q => q.taken).length, all = n >= L.length;
       g.emit('parkpick', k.x, k.z, all ? -1 : n, 'letter'); g.event('banner', L.map(q => (q.taken ? q.ch.toUpperCase() : '_')).join(' '));
-      if (all && PS.altar && !PS.altar.woke) { PS.altar.woke = true; const D = wakeAltar(g, PS.altar.who, PS.altar.x, PS.altar.z); g.emit('parkword', PS.altar.x, PS.altar.z, D ? 1 : 0, WORD);
+      if (all && PS.altar && !PS.altar.woke) { PS.altar.woke = true; const D = wakeAltar(g, PS.altar.who, PS.altar.x, PS.altar.z); const WORD = altarWord(PS.altar.who); g.emit('parkword', PS.altar.x, PS.altar.z, D ? 1 : 0, WORD);
         g.event('banner', D ? WORD.toUpperCase() + '. The altar opens: ' + D.name + ' rises and waits for you.' : WORD.toUpperCase() + ' spelled.'); }
       break; }
     case 'keepsake': if (!S.keepsakes.includes(k.sid)) S.keepsakes.push(k.sid); g.emit('parkpick', k.x, k.z, 0, 'keepsake'); g.event('banner', 'A keepsake, kept for good.'); break;

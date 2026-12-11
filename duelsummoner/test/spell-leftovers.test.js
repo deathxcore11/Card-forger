@@ -56,7 +56,7 @@ test('the nine creatures say what their attacks do, and the Song family trait ha
   const nine = ['echo-bat', 'lantern-carp', 'glass-frog', 'whistle-marmot', 'lyre-lizard'];
   for (const id of nine) { assert.ok(!/\bSpells?\b|\bTraps?\b/.test(MONSTERS[id].text), id); assert.match(MONSTERS[id].text, /ray at the nearest enemy/, id); }
   for (const n of ['Echo Wing', 'Sootfin Lantern', 'Tilework Frog', 'Swan Song']) { const f = FUSION_LIST.find(x => x.name === n); assert.ok(f && !/\bSpells?\b/.test(f.text), n); }
-  assert.equal(FAMILIES.find(f => f.id === 'song').trait, '');
+  assert.ok(!/\bSpells?\b/.test(FAMILIES.find(f => f.id === 'song').trait), 'the Song trait (D5) has no Spell line');
   for (const f of FUSION_LIST) assert.ok(!/\bSpells?\b/.test(f.text), f.id + ' still says Spell');
   for (const id of Object.keys(MONSTERS)) if (MONSTERS[id].roster) assert.ok(!/\bSpells?\b/.test(MONSTERS[id].text || ''), id + ' still says Spell');
 });

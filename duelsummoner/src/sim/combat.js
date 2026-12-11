@@ -23,6 +23,7 @@ import { ECON } from '../data/economy.js';
 import { healP, chainAdd } from './items4.js';
 import { lingerK, tf } from './tomes.js';
 
+const KILL_KEY = ['', 'tfKillLightning', 'tfKillIce', 'tfKillPoison', 'tfKillWind', 'tfKillEarth', 'tfKillLight', 'tfKillDark'];
 export const PICK_XP = 0, PICK_COIN = 1, PICK_HEART = 2;
 const tmp = { x: 0, y: 0, z: 0 };
 
@@ -45,9 +46,11 @@ export function damageEnemy(g, i, dmg, o) {
   let cls = g.srcClassOf[g.curSrc]; if (cls === undefined) cls = g.srcClassOf[g.curSrc] = sourceClass(g.srcNames[g.curSrc]);
   const b2 = cls >= 0 ? sourceBracket(g.mods.drill[cls]) : 1, b8 = g.otStep > 0 ? overtimeBracket(g.otStep) : 1;
   let b3 = 1; if (el) { let sum = 0, cnt = 0; for (let k = 0; k < 8; k++) if (el & (1 << k)) { sum += g.mods.aff[k]; cnt++; } b3 = affinityBracket(sum / cnt); }
+  if (g.fx3 && g.fx3.el[i]) { const sm = g.fx3.el[i], M = g.mods; if ((sm & 16) && M.liftMore) d *= 1 + M.liftMore; if ((sm & 32) && M.staggerMore) d *= 1 + M.staggerMore; }
+  if (g.fx3 && g.fx3.erT[i] > g.t) d *= 1.12;       // Core Earth (D5): an enemy a Core Earth summon Staggered takes 12% more from every summon for 2 s       // the Wind and Earth capstones: lifted and Staggered enemies take more
   d *= b4 * b1 * b2 * b3 * b8; if (g.v2) d *= v2Hit(g, i, el, cls, dmg);                                                    // brackets 4, 1 (knee), 2, 3 and 8: add within a bracket, multiply across
   let crit = 0;
-  if (!o.noCrit && (g.rc() < FIELD_RULES.critChance + g.mods.crit + (o.critAdd || 0) || (g.v2 && v2Crit(g, i, cls)))) {       /* critAdd: the crit twist */ d *= Math.min(K.critCap, K.critBase + g.mods.critDmg); crit = 1; g.lastCrit = 1; if (g.procs && g.procs.length) procEvent(g, 'crit', { x: e.x[i], y: e.y[i], z: e.z[i] }); }
+  if (!o.noCrit && (g.rc() < FIELD_RULES.critChance + g.mods.crit + (o.critAdd || 0) + (g.fx3 && (g.fx3.el[i] & 64) ? g.mods.revealCrit || 0 : 0) || (g.v2 && v2Crit(g, i, cls)))) {       /* critAdd: the crit twist */ d *= Math.min(K.critCap, K.critBase + g.mods.critDmg); crit = 1; g.lastCrit = 1; if (g.procs && g.procs.length) procEvent(g, 'crit', { x: e.x[i], y: e.y[i], z: e.z[i] }); }
   if (BD) { const x1 = b1 - 1, x2 = b2 - 1, x3 = b3 - 1, x4 = b4 - 1, x5 = crit ? K.critBase - 1 : 0, x8 = b8 - 1, tot = x1 + x2 + x3 + x4 + x5 + x8; if (tot > 1e-9) { const sh = d / tot; BD[1] += sh * x1; BD[2] += sh * x2; BD[3] += sh * x3; BD[4] += sh * x4; BD[5] += sh * x5; BD[8] += sh * x8; } }       // where the damage came from, for the end-of-run screen (each bracket's share of the extra damage; no logs, so it stays inside the sim's maths rule)
   { const land = d < e.hp[i] ? d : e.hp[i] > 0 ? e.hp[i] : 0; g.logDealt(land, d - land); if (g.effTap) g.effTap(land); }       /* the log keeps the damage that landed, overkill apart (g.overkill); effTap: measuring only (tools/balancesim.mjs) */ if (el) { const T = g.elTally || (g.elTally = new Float64Array(8)); T[31 - Math.clz32(el & -el)] += d; }       // which element has dealt the most this run (a Totem Carrier resists it)
   e.hp[i] -= d; e.flash[i] = 0.07; g.emit('hit', d, e.x[i], e.z[i], crit | (el << 1));       // flags for the view: bit 0 crit, bits 1+ element mask
@@ -70,8 +73,9 @@ export function damageEnemy(g, i, dmg, o) {
 }
 
 // lightning: arc to the nearest other enemy within a few metres for a fraction of the damage
+var chainGrow = null; export function setChainGrow(fn) { chainGrow = fn; }       // Core Lightning (D5): sim/traits.js says how much harder each jump hits
 function chain(g, from, x, z, dmg, hops) {
-  const C = ELEMENTS.lightning.chain, e = g.en; let y = e.y[from];
+  const C = ELEMENTS.lightning.chain, e = g.en; let y = e.y[from]; const grow = chainGrow ? chainGrow(g) : 1;
   for (let h = 0; h < (hops || 1); h++) {       // one jump, or more with the Conductor Rod (a later jump may come back to an enemy already hit)
     const buf = takeBuf(), n = g.grid.query(x, z, C.radius, buf);
     let best = -1, bd = C.radius * C.radius;
@@ -82,7 +86,7 @@ function chain(g, from, x, z, dmg, hops) {
     addFx(g, { type: 'bolt', owner: 0, el: 'lightning', x: x, y: y + 0.9, z: z, x2: bx, y2: by + 0.9, z2: bz, dur: 0.3, seed: best + 1, w: 0.12 });       // the link arc: the record carries the source point as well as the target
     addFx(g, { type: 'ring', owner: 0, el: 'lightning', x: bx, y: by + 0.5, z: bz, r: 1.0, dur: 0.2, color: 0x7fe8ff });
     damageEnemy(g, best, dmg, { noCrit: true, noChain: true }); if (!e.alive[best]) tf(g, 'tfChainKills');       // a chain kill counts toward the Chain tome
-    from = best; x = bx; y = by; z = bz; dmg *= C.falloff;
+    from = best; x = bx; y = by; z = bz; dmg *= C.falloff * grow;
   }
 }
 export const chainFrom = chain;
@@ -90,7 +94,9 @@ export const chainFrom = chain;
 export function killEnemy(g, i) {
   const e = g.en; if (!e.alive[i]) return;
   if ((g.fx3 && g.fx3.el[i]) || e.burn[i] > 0 || e.mark[i] > 0) tf(g, 'tfStatusKills');       // it died carrying a status: toward the Spread tome
+  { const sm = g.fx3 ? g.fx3.el[i] : 0; if (e.kind[i] === 0) tf(g, 'tfHuskKills'); if (e.burn[i] > 0 || (sm & 1)) tf(g, 'tfBurnKills'); if (sm) for (let k = 1; k < 8; k++) if (sm & (1 << k)) tf(g, KILL_KEY[k]); }       // UNLOCK-14 counters: Dust Husks, enemies that died burning, and a status kill of each other element
   e.alive[i] = 0; g.kills++; g.emit('kill', e.kind[i], e.x[i], e.z[i]); if (g.killBy) g.killBy[g.curSrc] = (g.killBy[g.curSrc] || 0) + 1;
+  if (g.fxDie && (g.fx3.gild[i] > 0 || g.fx3.ghost[i])) g.fxDie(g, i);       // a gilded enemy drops a coin, Ghostfire jumps (src/sim/fusion.js rxDie)
   if (g.v2) { let c0 = g.srcClassOf[g.curSrc]; if (c0 === undefined) c0 = g.srcClassOf[g.curSrc] = sourceClass(g.srcNames[g.curSrc]); v2Kill(g, i, c0); }
   if (g.big) { if (g.mods.killHeal > 0 && g.kills % 20 === 0) healP(g, g.mods.killHeal); if (g.procs && g.procs.length) procEvent(g, 'kill', { x: e.x[i], y: e.y[i], z: e.z[i] }); } { let cl = g.srcClassOf[g.curSrc]; if (cl === undefined) cl = g.srcClassOf[g.curSrc] = sourceClass(g.srcNames[g.curSrc]); sealKill(g, cl); }
   if (g.mods.bell && g.kills % Math.max(10, Math.floor(K.bellEvery / g.mods.bell)) === 0 && capTake(g, CAP.BELL)) { const prev = g.curSrc; g.curSrc = g.srcIndex('graveyard-bell'); explode(g, e.x[i], e.y[i], e.z[i], 4, 0, K.bellBase, 0xc0c0ff); g.curSrc = prev; }       // Graveyard Bell: its own source, so the toll is the same whoever landed the kill
@@ -120,6 +126,7 @@ export function dropPickup(g, kind, x, y, z, val) {
 
 // ---- explosions: hurt the duelist (if pDmg) and every enemy and elite in range (if eDmg) ----
 export function explode(g, x, y, z, r, pDmg, eDmg, color, src) {
+  g.blastT = g.t;       // Volcano's trait: an explosion just went off
   if (!(pDmg > 0)) r *= g.reachK;       // Reach scales the player's own area bursts (the Locket nova, the Graveyard Bell, Mark blasts); a hostile blast (it hurts the duelist) never grows
   addFx(g, { type: 'ring', owner: pDmg > 0 ? 1 : 0, x, y, z, r, dur: src === 'Landing slam' ? 0.4 : 0.45, color: color || 0xff9030, vr: src === 'Landing slam' ? 6 : 0 });       // vr: the landing slam is drawn no wider than 6 m (view only; the hit is still its full radius)
   const p = g.p;

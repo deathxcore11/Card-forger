@@ -9,6 +9,7 @@
 // reward: { chips: n } | { card: id } | { item: id } | { duelist: id } | { outfit: id } | { regalia: id }
 import { OATHS } from './progress.js';
 import { ladderQuests } from './quests2.js';
+import { FEATS } from './unlockFeats.js';
 
 export const QUEST_TABS = ['Duelists', 'Monsters', 'Sleeves', 'Items', 'Riding', 'General', 'Oaths', 'Mastery', 'Regalia'];
 export const RARITIES = ['Plain', 'Bright', 'Gilded', 'Radiant', 'Mythic'];
@@ -41,9 +42,10 @@ const core = [
   q('magus', 'Monsters', 'Astral', 'Summon an Astral Magus.', 'Bright', 'key.dsfu:astral-magus', 1, { chips: 40 }),
   q('trapset', 'Sleeves', 'Deep Study', 'Take a Sleeve to level 10 in one run.', 'Plain', 'best.tomeLevel', 10, { chips: 15 }),
   q('godfuse', 'Monsters', 'Beyond Fusion', 'Make a God Fusion.', 'Mythic', 'total.godFusions', 1, { chips: 400 }),
-  q('duelist-vesh', 'Duelists', 'A Hollow Welcome', 'Clear a stage on Hard.', 'Gilded', 'best.hardStages', 1, { duelist: 'vesh' }),
-  q('duelist-oren', 'Duelists', 'Bound to Win', 'Clear both acts on Medium.', 'Gilded', 'best.mediumFull', 1, { duelist: 'oren' }),
-  q('duelist-mira', 'Duelists', 'Runes Aplenty', 'Use Kael to finish 3 runs.', 'Plain', 'key.dsdu:kael', 3, { duelist: 'mira' })
+  // the duelists a feat opens (UNLOCK-14, src/data/unlockFeats.js): each is one quest that hands the duelist over
+  ...FEATS.map(f => q('duelist-' + f.id, 'Duelists', f.name, f.text, f.rarity, f.stat, f.goal, { duelist: f.id }))
+
+
 ];
 // every Oath is its own quest: keep it once (finish a run with it sworn and every stage cleared)
 const oathQuests = OATHS.map(o => q('oath-' + o.id, 'Oaths', o.name, 'Clear a run while keeping the ' + o.name + ': ' + o.text, o.reward.chips >= 50 ? 'Gilded' : 'Bright', 'oath.' + o.id, 1, o.reward));

@@ -26,7 +26,8 @@ import { MONSTERS, FUSIONS, formOf } from '../data/cards.js';
 import { elemBits } from '../data/elements.js';
 import { splash } from './weapons.js';
 import { fifthTick } from './fifth.js';
-import { x4Bank, x4Bail, flowTop, phoenix } from './items4.js';
+import { x4Bank, x4Bail, flowTop, phoenix, giveWard } from './items4.js';
+import { landPipSec } from '../data/items.js';
 import { balanceK, tfBest } from './tomes.js';
 import { boundFolio } from './field.js';
 import { layWire } from './wires.js';
@@ -61,7 +62,7 @@ export const makeRide = () => ({ on: false, heading: 0, speed: 0, crouch: 0, jum
   grind: null, manual: false, bal: 0, bailT: 0, combo: newCombo(), lastLandVy: 0, revertT: 0, sparkT: 0, rvy: 0, specialReady: false });
 export const newCombo = () => ({ pts: 0, names: {}, n: 0, list: [], seals: {} });
 export const comboValue = c => Math.round(c.pts * Math.max(1, Object.keys(c.names).length));
-export const lineMul = r => 1 + BOWL.chainStep * Math.min(BOWL.chainMax, Math.max(0, (r.chainUp || 0) - 1));
+export const lineMul = (r, g) => 1 + BOWL.chainStep * Math.min(BOWL.chainMax + (g && g.mods ? Math.floor((g.mods.lineMax || 0) + 1e-9) : 0), Math.max(0, (r.chainUp || 0) - 1));       // Boon of the Long Line: the top of the line climbs further
 const endLine = (g, r) => { if (r.chain > 0) g.event('lineend', r.chain); r.chain = 0; r.chainUp = 0; r.chainSig = ''; };
 const AUTO = { 'Lip Air': 1, 'Big Air': 1, 'Crest Launch': 1, Vert: 1, Quarter: 1 };       // what the ground does for the rider: these never count as the trick of a link
 function addTrick(g, r, name, base) {
@@ -91,7 +92,8 @@ function specialTick(g, r, F, flipP, grabP, grindP, specialP) {
   addTrick(g, r, SPECIALS[key], (POINTS.flip + POINTS.grab) * (typeof RIDE.specialMul === 'number' ? RIDE.specialMul : 3)); r.combo.special = true; r.specialName = SPECIALS[key]; r.specialT = 0.9; F.meter = 0; r.dirT = null; g.emit('special', g.p.x, g.p.z, 0); return true;
 }
 function bank(g, r) {
-  const special = !!r.combo.special, n = r.combo.n, v = Math.round(comboValue(r.combo) * lineMul(r)), F = flowOf(g); r.combo = newCombo(); if (v <= 0) return;
+  const special = !!r.combo.special, n = r.combo.n, v = Math.round(comboValue(r.combo) * lineMul(r, g)), F = flowOf(g); r.combo = newCombo(); if (v <= 0) return;
+  if (g.mods.landPip > 0 && (g.t - (g.landPipAt === undefined ? -1e9 : g.landPipAt)) >= landPipSec(g.mods.landPip)) { g.landPipAt = g.t; giveWard(g, 'landing'); }       // Boon of the Clean Landing: a banked landing gives a shield pip, at most one per its wait
   const fill = g.v2 ? x4Bank(g, v, n) : 1, top = g.v2 ? flowTop(g) : 5;       // the 5 Dec items: Lone Wolf fills Flow faster, Ledger of Lines and Overture Reed count the line, Rally Flag drops; Phoenix Board holds Flow at x4
   F.meter = Math.min(1, (F.meter || 0) + v * (RIDE.meterPerPoint || 1 / 2500)); r.bankSpecial = special;
   F.idle = 0; F.xp += v * fill; F.banked += v; if (v > F.best) F.best = v;
@@ -121,7 +123,7 @@ export const rideBank = g => { const r = g.p.ride; if (r) bank(g, r); };
 export function knockOff(g) { const r = g.p.ride; if (!r || !r.on || r.bailT > 0) return false; bail(g, r, 'netted'); return true; }       // the Net Thrower's net: a rider on the card is knocked off; one already bailing is not
 function bail(g, r, why) {
   if (g.v2 && phoenix(g, why)) { r.manual = false; r.grabbing = false; r.flipT = 0; r.spin = 0; bank(g, r); return; }       // Phoenix Board: once a stage the bail is caught, the card lands clean and the combo banks
-  const pts = Math.round(comboValue(r.combo) * lineMul(r)), X = x4Bail(g, r, why, pts);       // the bail family: Soft Wheels keeps some of the combo, Catch Breath holds Flow, Scar Ledger drops two steps, Spite Bell fires
+  const pts = Math.round(comboValue(r.combo) * lineMul(r, g)), X = x4Bail(g, r, why, pts);       // the bail family: Soft Wheels keeps some of the combo, Catch Breath holds Flow, Scar Ledger drops two steps, Spite Bell fires
   endLine(g, r); r.vertPark = false;
   if (r.sealRun && Object.keys(r.sealRun).length) { r.sealRun = {}; litOf(g).ver++; } r.combo = newCombo(); r.grind = null; r.grindOwed = null;       // a bail puts the lit seal stones out
   r.manual = false; r.grabbing = false; r.flipT = 0; r.spin = 0; r.bailT = RIDE.bailT; r.speed *= 0.35; r.crouch = 0;
@@ -221,7 +223,7 @@ export function rideTick(g, dt, cmd, mx, mz, hasInput) {
   }
   if (F3(g) && jumpPress && !r.grind) { const B = F0(g), b0 = B.boost === undefined ? 1 : B.boost; if ((r.airJ || 0) < (g.mods.airJumps | 0) && b0 >= FEEL3.airCost) { B.boost = b0 - FEEL3.airCost; r.airJ = (r.airJ || 0) + 1; p.vy = Math.max(p.vy, Math.sqrt(2 * RIDE.gravity * FEEL3.airH)); r.slamDrop = false; r.dive = null; addTrick(g, r, 'Air Jump', 50); g.emit('ollie', 2, 0, 0); } }       /* Pay: an air jump spends the charge */
   if (r.dive) { const D = r.dive, dx = D.x - p.x, dz = D.z - p.z, d = Math.sqrt(dx * dx + dz * dz), dy = p.y - D.y, vv = -p.vy, tf = dy > 0 ? (Math.sqrt(vv * vv + 2 * RIDE.gravity * dy) - vv) / RIDE.gravity : 0.05; if (d > 0.3) r.heading = atan2(dx, dz); r.speed = Math.min(D.keep * 2 + 12, d / Math.max(0.05, tf)); }       /* Dive: the drop steers onto the line it picked */
-  r.sl180 = null; r.charge = 0; r.airT += dt; if (hasInput && (mx * sin(r.heading) + mz * cos(r.heading)) < -0.5) r.speed = Math.max(0, r.speed - RIDE.brake * 0.5 * dt);       // pulling back in the air still slows the card
+  r.sl180 = null; r.charge = 0; r.airT += dt; if (g.rflow) g.rflow.airSec = (g.rflow.airSec || 0) + dt; if (hasInput && (mx * sin(r.heading) + mz * cos(r.heading)) < -0.5) r.speed = Math.max(0, r.speed - RIDE.brake * 0.5 * dt);       // pulling back in the air still slows the card
   if (hasInput) { const want = atan2(mx, mz), lock = r.vertOut !== undefined, d = wrapA(want - (lock ? r.vertOut : r.heading)), lim = RIDE.airTurn * dt, st = d > lim ? lim : d < -lim ? -lim : d; if (lock) r.vertOut += st; else r.heading += st; }       // over a park lip the card is locked to the wall's own line: the stick only aims the ride back down
   if (r.flipT > 0) { r.flipT = Math.max(0, r.flipT - dt); r.flipK = 1 - r.flipT / RIDE.flipTime; }
   const twoDirs = r.dirT && r.dirT.filter(t0 => r.clk - t0 < 0.35).length >= 2;

@@ -21,7 +21,7 @@ const other = all.filter(id => MONSTERS[id].elements[0] !== EL && SIG_ON.has(MON
 const offEl = all.filter(id => !SIG_ON.has(MONSTERS[id].elements[0])).sort();
 console.log(`${EL}: ${mine.length} remade summons; partners from ${other.length} switched, ${offEl.length} not switched`);
 
-const hurt = {}; let bad = 0; const fusedAll = [];
+const hurt = {}; let bad = 0; const fusedAll = [], rxAll = {};       // rxAll: the reactions that went off, by name, over all runs
 for (let r = 0; r < RUNS; r++) {
   const seed = 1000 + r, g = new Game(seed, gameOpts(DIFF, metaFor('full'), 'kael')), bot = newGoodBot('avg', seed);
   const partner = r % 3 === 2 && offEl.length ? offEl[r % offEl.length] : (other.length ? other[r % other.length] : mine[(r * 3 + 3) % mine.length]);
@@ -54,9 +54,11 @@ for (let r = 0; r < RUNS; r++) {
   fusedAll.push(...fused.map(id => [id, (eff[id] || 0) + (g.t - (fusedAt[id] || g.t) < 30 ? 1 : 0)]));
   const res0 = 'placed at ' + Math.round(tPlaced) + ' s, ', res = res0 + (err ? 'ERROR ' + err : nan ? 'NaN ' + nan : (g.won ? 'won' : g.over ? 'fell' : 'ran') + ' at ' + (g.t / 60).toFixed(1) + ' min');
   if (err || nan) bad++;
-  console.log(`run ${r} seed ${seed}: ${res}; summons ${pick.map(id => id + '=' + Math.round(eff[id] || 0)).join(' ')}; fusions ${fdmg.join(' ') || 'none'}`);
+  const rx = (g.fx3 && g.fx3.reactBy) || {}; for (const k in rx) rxAll[k] = (rxAll[k] || 0) + rx[k];
+  console.log(`run ${r} seed ${seed}: ${res}; summons ${pick.map(id => id + '=' + Math.round(eff[id] || 0)).join(' ')}; fusions ${fdmg.join(' ') || 'none'}; reactions ${Object.entries(rx).map(([k, n]) => k + ' ' + n).join(', ') || 'none'}`);
 }
 const quiet = Object.entries(hurt).filter(([id, d]) => MONSTERS[id].elements[0] === EL && d <= 0).map(([id]) => id);
 const qf = fusedAll.filter(([, d]) => d <= 0).map(([id]) => id);
 console.log(`\n${EL}: runs ${RUNS}, errors/NaN ${bad}; ${Object.keys(hurt).filter(id => MONSTERS[id].elements[0] === EL).length} of its summons fielded, ${quiet.length} dealt nothing${quiet.length ? ' (' + quiet.join(', ') + ')' : ''}; ${fusedAll.length} Fusions made, ${qf.length} dealt nothing${qf.length ? ' (' + qf.join(', ') + ')' : ''}`);
+console.log(`reactions over all runs: ${Object.entries(rxAll).sort((a, b) => b[1] - a[1]).map(([k, n]) => k + ' ' + n).join(', ') || 'none'}`);
 process.exit(bad ? 1 : 0);

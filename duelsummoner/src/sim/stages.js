@@ -74,7 +74,7 @@ export function initRun(g) {
 export function jumpToStage(g, i) { if (i >= g.stages.length) g.stages = stagesFor(g.mode, g.big, g.difficulty, i + 1);       /* a tool may jump past the difficulty's last act: the list is widened to reach it */ g.stage = i; initStage(g); loadStageMap(g, i); g.world = buildWorld(g); if (g.map.big) streamWorld(g, 0); }
 function initStage(g) {
   const S = g.stageSpec = (() => { const S0 = g.stages[g.stage], TB = g.opts.theme && THEMES[g.opts.theme] && THEMES[g.opts.theme].enemies && THEMES[g.opts.theme].enemies.bosses, nm = TB && TB[Math.min(g.stage, TB.length - 1)]; return nm && S0.gate && S0.gate.name !== nm ? (g.stages[g.stage] = Object.assign({}, S0, { gate: Object.assign({}, S0.gate, { name: nm }) })) : S0; })();       // the stage boss carries the map's own boss name
-  g.sc = 0; g.evState = S.timeline.map(() => 0); g.evSpot = S.timeline.map(() => ({ x: 0, y: 0, z: 0 }));
+  g.sc = 0; g.stageN = (g.stageN | 0) + 1; g.stageKills0 = g.kills; g.evState = S.timeline.map(() => 0); g.evSpot = S.timeline.map(() => ({ x: 0, y: 0, z: 0 }));
   g.gate = { state: 'closed', awake: false, hold: 0, early: false, toll: false };
   g.aceT = 0; g.fog = makeFog(); g.bDown = false; g.gateDown = null; g.circle = null; g.altar = null; g.stagePrompt = '';
   g.boss = { state: 'idle', early: false, phase: 1 };
@@ -203,7 +203,7 @@ function gateCleared(g, sp) {
   const spot = goodSpot(g, sp, last ? sp.x : sp.x + 8, last ? sp.z + 6 : sp.z);
   if (last && skyFor(g)) { skyArm(g, spot.x, spot.z); g.event('banner', S.gate.name + ' falls.'); }       // Hard: the great boss waits in the sky (RUN-27)
   else if (last) {
-    g.won = true; g.bossKilled = true; g.altar = { x: spot.x, z: spot.z, used: false }; courtArm(g, spot.x, spot.z);
+    g.won = true; g.bossKilled = true; g.bossAt = g.t; g.altar = { x: spot.x, z: spot.z, used: false }; courtArm(g, spot.x, spot.z);
     g.event('banner', S.gate.name + ' falls. VICTORY. The Final Altar rises.');
   } else {
     g.circle = { x: spot.x, z: spot.z, t: g.openFlow ? 1e9 : RUNSPEC.circleSeconds };
@@ -482,9 +482,9 @@ function startHunt(g) {
 // the boss fell: a portal opens (not on the last stage) and Overtime starts at once
 function bossFell2(g, sp, last) {
   const S = g.stageSpec;
-  g.ot2 = { t: 0, shades: false, endless: last };
+  g.bossAt = g.t; g.ot2 = { t: 0, shades: false, endless: last };       // (bossAt: Dawn's trait, the minute after a boss)
   if (last && skyFor(g)) { g.ot2 = null; skyArm(g, sp.x, sp.z); return; }       // Hard: the last Mouth and the sky arena (sim/sky.js), not endless Overtime here
-  if (last) { g.won = true; g.bossKilled = true; courtArm(g, sp.x, sp.z); g.event('banner', S.gate.name + ' falls. Endless Overtime: stay alive, the score keeps climbing.'); return; }
+  if (last) { g.won = true; g.bossKilled = true; g.bossAt = g.t; courtArm(g, sp.x, sp.z); g.event('banner', S.gate.name + ' falls. Endless Overtime: stay alive, the score keeps climbing.'); return; }
   const at = { x: 0, y: 0, z: 0 }; if (!openSpot(g, sp.x, sp.z, OT2.portalMin, OT2.portalMax, 17, at)) { at.x = sp.x + OT2.portalMin; at.z = sp.z; }
   g.circle = { x: at.x, z: at.z, t: 1e9, portal: true };
   g.event('banner', S.gate.name + ' falls. A portal opens ' + Math.round(Math.sqrt((at.x - g.p.x) * (at.x - g.p.x) + (at.z - g.p.z) * (at.z - g.p.z))) + ' m away. Overtime: the longer you stay, the more it pays.');

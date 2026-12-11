@@ -1,4 +1,5 @@
 // The field: 4 Monster Zones and 4 shared Spell and Trap Zones, level-up offers, Redraw / Banish / Pass, and Fusion.
+import { traitRing } from './traits.js';
 import { v2Build, v2Event, v2Egg, v2MaxHp, v2Bell, v2BellUsed, v2Took, v2Sleeve } from './items3.js';
 import { MONSTERS, FUSIONS, SPELLS, DUELISTS, OFFER, LEVELS, FIELD_RULES, XP, formOf } from '../data/cards.js';
 import { rollSummon, mergeMods, mergeSlot4, rollSlot4, rollLevelStep, applyStep, stepText, powerOf, modOf, SUMMON_TIERS } from '../data/summonMods.js';
@@ -88,9 +89,9 @@ function levelGrow(g, m, n, steps) {
 }
 // opens the gold 4th slot on one summon: one modifier at its own band, any stat
 export function openSocket(g, m, src) { if (!m || m.slot4) return false; m.slot4 = Object.assign(rollSlot4(g.rl, m.rar || 'common'), { src }); return true; }
-// a Legendary item opens the 4th slot on every summon in hand (also on one that arrives later); runs after every recompute
+// the Fourth Socket item (D7, 11 Dec) opens the 4th slot on every summon in hand (also on one that arrives later); nothing else does; runs after every recompute
 function syncSockets(g) {
-  if (!g.rl || !g.items || !g.field || !g.items.some(id => ITEMS[id] && ITEMS[id].rarity === 'legendary')) return;
+  if (!g.rl || !g.items || !g.field || !g.items.includes('fourth-socket')) return;
   for (const m of g.field.monsters) if (m && !m.slot4) openSocket(g, m, 'item');
 }
 // a boon opens it on one summon. There is no pick screen yet, so the strongest summon in hand takes it
@@ -100,7 +101,8 @@ function recomputeStats(g) {
   v2Build(g);
   const f = g.field, M = { reach: 0, burnDps: 0, burnDur: 0, markDur: 0, markBonus: 0, move: 0, dash: 0, maxLp: 0, pickup: 0, xp: 0, markExplode: null, monsterRate: 0,
     sleeveLuck: 0, sleeveBoost: 0, coinMult: 0, luck: 0, crit: 0, dashCd: 0, regen: 0, armour: 0, airJumps: 0, bossDmg: 0, shopDiscount: 0, talisman: 0, freeChestEvery: 0, bell: 0, dmgMult: 0, drill: [0, 0, 0, 0, 0], aff: [0, 0, 0, 0, 0, 0, 0, 0], toll: 0, locket: 0,
-    stakes: 0, critDmg: 0, drillMon: 0, drillTrap: 0, drillSpell: 0, jumpH: 0, killHeal: 0, heartMul: 0, vaseLuck: 0, sight: 0, thorns: 0, ridePop: 0, rideBal: 0, rideSpin: 0, flowHold: 0, slamSize: 0, grindSpeed: 0, duneAir: 0, canyonVert: 0, ruinGrind: 0 };
+    stakes: 0, critDmg: 0, drillMon: 0, drillTrap: 0, drillSpell: 0, jumpH: 0, killHeal: 0, heartMul: 0, vaseLuck: 0, sight: 0, thorns: 0, ridePop: 0, rideBal: 0, rideSpin: 0, flowHold: 0, slamSize: 0, grindSpeed: 0, duneAir: 0, canyonVert: 0, ruinGrind: 0,
+    durIce: 0, durLightning: 0, durPoison: 0, durWind: 0, durEarth: 0, durLight: 0, durDark: 0, iceCap: 0, chargeChain: 0, venomCap: 0, liftMore: 0, staggerMore: 0, revealCrit: 0, curseJump: 0, landPip: 0, lineMax: 0, reactDmg: 0, reactTwice: 0 };
   const WHOLE = { armour: 1, maxLp: 1, airJumps: 1 };
   const addMods = (mods, mul) => { mul = mul || 1; for (const k of Object.keys(mods)) if (k in M && typeof M[k] === 'number') M[k] += WHOLE[k] ? Math.round(mods[k] * mul) : mods[k] * mul; };
   if (g.metaMods) addMods(g.metaMods);
@@ -419,6 +421,7 @@ export function chooseCard(g, idx) {
   else if (c.kind === 'coins') { const k = passGold(g, c.amount | 0); g.event('banner', COIN_CARD.name + ': +' + k + ' coins.'); }
   else applyCard(g, c);
   if (o.type === 'level') g.pendingLevels--;
+  if (o.type === 'blessing' || o.chest || o.itemChest) traitRing(g);       // Temple Bell: a ring or a chest gives a shield pip
   if (o.source && (o.type === 'item' || o.type === 'altar')) o.source.used = true;
   if (o.chest) o.chest.open = true;
   g.offer = null; g.event('offer-closed', null);

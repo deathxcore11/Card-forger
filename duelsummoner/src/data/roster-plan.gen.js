@@ -8,56 +8,56 @@ export const PLAN = {
    "id": "core-fire",
    "name": "Core",
    "element": "fire",
-   "trait": "",
+   "trait": "Their hit on an enemy that is not Burning deals 20% more.",
    "core": true
   },
   {
    "id": "core-lightning",
    "name": "Core",
    "element": "lightning",
-   "trait": "",
+   "trait": "Each jump of a chain they start hits 10% harder than the one before.",
    "core": true
   },
   {
    "id": "core-ice",
    "name": "Core",
    "element": "ice",
-   "trait": "",
+   "trait": "Frozen enemies take 15% more from them.",
    "core": true
   },
   {
    "id": "core-light",
    "name": "Core",
    "element": "light",
-   "trait": "",
+   "trait": "The Reveal they apply also Reveals the nearest enemy to the target.",
    "core": true
   },
   {
    "id": "core-dark",
    "name": "Core",
    "element": "dark",
-   "trait": "",
+   "trait": "Each Cursed enemy they kill gives you 1 LP, at most once per 2 s.",
    "core": true
   },
   {
    "id": "core-earth",
    "name": "Core",
    "element": "earth",
-   "trait": "",
+   "trait": "Enemies they Stagger take 12% more from every summon for 2 s.",
    "core": true
   },
   {
    "id": "core-poison",
    "name": "Core",
    "element": "poison",
-   "trait": "",
+   "trait": "The first time they poison an enemy it takes 2 stacks, not 1.",
    "core": true
   },
   {
    "id": "core-wind",
    "name": "Core",
    "element": "wind",
-   "trait": "",
+   "trait": "A lift they cause lasts 0.3 s longer.",
    "core": true
   },
   {
@@ -88,7 +88,7 @@ export const PLAN = {
    "id": "storm-cloud",
    "name": "Storm Cloud",
    "element": "lightning",
-   "trait": "Their attacks hit 20% harder on Chilled or wet enemies."
+   "trait": "Their attacks hit 20% harder on Chilled enemies and on enemies standing in a pool."
   },
   {
    "id": "magnet",
@@ -112,7 +112,7 @@ export const PLAN = {
    "id": "glacier",
    "name": "Glacier",
    "element": "ice",
-   "trait": "Take 20% less damage while standing still."
+   "trait": "Take 20% less damage while you grind."
   },
   {
    "id": "snowfall",
@@ -154,7 +154,7 @@ export const PLAN = {
    "id": "temple-bell",
    "name": "Temple Bell",
    "element": "light",
-   "trait": "Gain a shield pip each time a shrine or chest is used."
+   "trait": "Gain a shield pip each time a park ring or chest is used."
   },
   {
    "id": "grave",
@@ -166,7 +166,7 @@ export const PLAN = {
    "id": "shadow",
    "name": "Shadow",
    "element": "dark",
-   "trait": "Cannot be targeted for 1 second after attacking."
+   "trait": "Enemies they hit cannot target you for 1 s, once per enemy every 5 s."
   },
   {
    "id": "moon",
@@ -178,7 +178,7 @@ export const PLAN = {
    "id": "nightmare",
    "name": "Nightmare",
    "element": "dark",
-   "trait": "Feared enemies take 25% more from them."
+   "trait": "Feared or Cursed enemies take 25% more from them."
   },
   {
    "id": "mountain",
@@ -196,7 +196,7 @@ export const PLAN = {
    "id": "fossil",
    "name": "Fossil",
    "element": "earth",
-   "trait": "Return once per stage, 20 seconds after being knocked out."
+   "trait": "Once a stage, a hit that would end you leaves you at 1 LP, and the Fossil summon rests (stops attacking) for 20 s."
   },
   {
    "id": "dune",
@@ -250,7 +250,7 @@ export const PLAN = {
    "id": "song",
    "name": "Song",
    "element": "wind",
-   "trait": ""
+   "trait": "Their hits on the beat deal 15% more."
   }
  ],
  "basics": [
@@ -456,7 +456,7 @@ export const PLAN = {
    "have": false,
    "element": "ice",
    "rarity": "uncommon",
-   "job": "Guard",
+   "job": "Melee",
    "text": "Belly slam, taunts, frozen enemies near it shatter",
    "partner": "snowshoe-hare",
    "model": "",
@@ -794,7 +794,7 @@ export const PLAN = {
    "have": false,
    "element": "poison",
    "rarity": "epic",
-   "job": "Support",
+   "job": "Trick",
    "text": "Poisoned enemies attack each other",
    "partner": "zephyr-jelly",
    "model": "",
@@ -1080,7 +1080,7 @@ export const PLAN = {
    "have": false,
    "element": "wind",
    "rarity": "rare",
-   "job": "Support",
+   "job": "Ranged",
    "text": "Screeches a quick wind ray at the nearest enemy, knocking it back",
    "partner": "leaf-glider",
    "model": "",
@@ -1542,7 +1542,7 @@ export const PLAN = {
    "element": "lightning",
    "family": "storm-cloud",
    "rarity": "common",
-   "job": "Support",
+   "job": "Trick",
    "text": "Rains on a patch: enemies there are wet and chain farther",
    "partner": "nimbus-sheep",
    "into": "raincoat-ram",
@@ -2312,7 +2312,7 @@ export const PLAN = {
    "element": "ice",
    "family": "frozen-sea",
    "rarity": "epic",
-   "job": "Guard",
+   "job": "Melee",
    "text": "Arms hold up to four enemies at once",
    "partner": "polar-squid",
    "into": "hoarfrost-kraken",
@@ -2662,7 +2662,7 @@ export const PLAN = {
    "element": "light",
    "family": "stained-glass",
    "rarity": "common",
-   "job": "Support",
+   "job": "Ranged",
    "text": "Flicks a quick light ray at the nearest enemy; the hit splits into three small shots",
    "partner": "mosaic-beetle",
    "into": "tilework-frog",
@@ -3054,7 +3054,7 @@ export const PLAN = {
    "element": "dark",
    "family": "shadow",
    "rarity": "uncommon",
-   "job": "Support",
+   "job": "Trick",
    "text": "Dims the arena: enemies see half as far",
    "partner": "penumbra-panther",
    "into": "blackout-panther",
@@ -3124,7 +3124,7 @@ export const PLAN = {
    "element": "dark",
    "family": "moon",
    "rarity": "common",
-   "job": "Guard",
+   "job": "Trick",
    "text": "Pulls enemies in at high tide, pushes at low",
    "partner": "crescent-hare",
    "into": "tidal-hare",
@@ -3236,7 +3236,7 @@ export const PLAN = {
    "element": "dark",
    "family": "nightmare",
    "rarity": "common",
-   "job": "Support",
+   "job": "Trick",
    "text": "Counted by enemies, who fall asleep",
    "partner": "jitter-spider",
    "into": "sleepwalker",
@@ -3838,7 +3838,7 @@ export const PLAN = {
    "element": "poison",
    "family": "swamp",
    "rarity": "uncommon",
-   "job": "Guard",
+   "job": "Trick",
    "text": "Snaps anything that enters its mud",
    "partner": "fen-crocodile",
    "into": "deathroll-snapper",
@@ -3922,7 +3922,7 @@ export const PLAN = {
    "element": "poison",
    "family": "fungus",
    "rarity": "common",
-   "job": "Guard",
+   "job": "Area",
    "text": "Shelf fungus shell that grows wider",
    "partner": "truffle-hog",
    "into": "shelf-hog",
@@ -4496,7 +4496,7 @@ export const PLAN = {
    "element": "wind",
    "family": "seed-drift",
    "rarity": "uncommon",
-   "job": "Support",
+   "job": "Ranged",
    "text": "Cloud that carries your statuses to new enemies",
    "partner": "thistledown-chick",
    "into": "carried-chick",
@@ -4566,7 +4566,7 @@ export const PLAN = {
    "element": "wind",
    "family": "song",
    "rarity": "common",
-   "job": "Support",
+   "job": "Trick",
    "text": "Whistles a quick wind ray at the nearest enemy, knocking it back",
    "partner": "reed-warbler",
    "into": "piercing-whistle",
@@ -4650,7 +4650,7 @@ export const PLAN = {
    "element": "wind",
    "family": "song",
    "rarity": "rare",
-   "job": "Support",
+   "job": "Ranged",
    "text": "Strums a quick wind ray at the nearest enemy, knocking it back",
    "partner": "aria-swan",
    "into": "swan-song",

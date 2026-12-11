@@ -122,9 +122,9 @@ import { ITEMS as ALL_ITEMS, BLESSINGS as ALL_BOONS, ITEM_CAPS, liveItem } from 
 import { addItem } from '../src/sim/field.js';
 import { procEvent, procTick } from '../src/sim/procs.js';
 
-test('big world catalog: 230 items in the data (the 5 Dec plan added 55), 115 of them dealt (27 common, 39 rare, 28 epic, 21 legendary), 22 boons (16 and 6 ride boons) and the 14 boon lines, every item reads and works', () => {
+test('big world catalog: 236 items in the data (the 5 Dec plan added 55, the 11 Dec ledger drafts 6), 123 of them dealt (29 common, 42 rare, 28 epic, 22 legendary), 20 boons (12 plain and 8 ride boons) and the 14 boon lines, every item reads and works', () => {
   const c = { common: 0, rare: 0, epic: 0, legendary: 0 }, live = { common: 0, rare: 0, epic: 0, legendary: 0 }; for (const [id, it] of Object.entries(ALL_ITEMS)) { c[it.rarity]++; if (liveItem(id)) live[it.rarity]++; }
-  assert.deepEqual(c, { common: 72, rare: 76, epic: 51, legendary: 31 }); assert.deepEqual(live, { common: 27, rare: 39, epic: 28, legendary: 21 }); assert.equal(Object.keys(ALL_BOONS).length, 22 + 14);       /* Boon of Tempo left on 5 Dec with the card throw */ assert.equal(Object.values(ALL_BOONS).filter(b => b.line).length, 14); assert.equal(Object.values(ALL_BOONS).filter(b => b.ride).length, 6);
+  assert.deepEqual(c, { common: 74, rare: 79, epic: 51, legendary: 32 }); assert.deepEqual(live, { common: 29, rare: 42, epic: 28, legendary: 22 }); assert.equal(Object.keys(ALL_BOONS).length, 20 + 14);       /* Boon of Tempo left on 5 Dec with the card throw */ assert.equal(Object.values(ALL_BOONS).filter(b => b.line).length, 14); assert.equal(Object.values(ALL_BOONS).filter(b => b.ride).length, 8);
   for (const [id, it] of Object.entries(ALL_ITEMS)) { assert.ok(it.name && it.text && it.fam && it.price > 0, id); assert.ok(!/undefined|NaN/.test(it.text), id + ': ' + it.text); if (it.rarity === 'legendary') assert.ok(it.unique, id + ' single only'); }
   for (const id of Object.keys(ALL_BOONS)) { const b = ALL_BOONS[id]; assert.ok(b.name && b.text && b.fmt(1) && b.mods, id); }
   const g = mkBig(); g.god = true; g.spawnAcc = -1e9;
@@ -152,7 +152,7 @@ import { OLD_SPELL_TOME } from '../src/data/tomes.js';
 test('unlock ladder: a fresh save starts small (the 2 free duelists, 16 cards (4 summons and the 12 first-run tomes), 30 items (ITEM-03), 4 boons, 6 pickups, Easy, stage 1), and the first ten runs unlock something almost every time', () => {
   const m = defaultMeta(); assert.deepEqual([m.duelists.length, m.unlockedCards.length, m.unlockedItems.length, m.unlockedBoons.length, m.unlockedPickups.length, m.stagesOpen], [2, 16, 30, 4, 6, 1]); assert.deepEqual(m.duelists, ['wend', 'senna']);       /* the two free duelists */ assert.equal(m.diffUnlock.ruins, undefined);
   const sm = simMeta(m); assert.deepEqual([sm.boons.length, sm.pickups.length, sm.stagesOpen], [4, 6, 1]);
-  const total = ITEMS_COUNT(); assert.equal(total, 230);
+  const total = ITEMS_COUNT(); assert.equal(total, 236);
   // ten short runs: about 1.5 minutes, 80 kills, a few vases and chests, some pickups, a boon now and then, never a win
   let unlockedRuns = 0, firstTen = [];
   for (let run = 1; run <= 10; run++) { const done = applyRun(m, { game: 'ds', big: true, mode: 'run', map: 'ruins', difficulty: 'easy', result: 'loss', timeSurvived: 90 + run * 15, kills: 60 + run * 25, vasesBroken: 5 + run, chestsOpened: 2, pickups: 3, boons: run % 3 === 0 ? 1 : 0, doorsFound: 0, stagesCleared: 0, items: ['sand-sandals', 'brass-ring', 'spyglass'.slice(0, 0) || 'bronze-scale'], duelist: 'kael', keys: [], oathsKept: [], level: 5 + run }); const gained = done.filter(q => q.reward && (q.reward.item || q.reward.boon || q.reward.pickup || q.reward.card)).length; firstTen.push(gained); if (gained > 0) unlockedRuns++; }
@@ -175,7 +175,7 @@ test('unlock ladder: a save from before the ladder keeps everything it owned (ca
   const host = { save: { load: () => old, write: () => true } }, s = loadSave(host);
   assert.equal(s.v, SV); for (const c of old.meta.unlockedCards) assert.ok(s.meta.unlockedCards.includes(OLD_SPELL_TOME[c] || c), c);       /* an old Spell comes back as the tome that took its place (5 Dec) */ for (const c of old.meta.unlockedItems) assert.ok(s.meta.unlockedItems.includes(c), c);
   assert.ok(s.meta.duelists.includes('vesh') && s.meta.duelists.includes('mira') && !s.meta.duelists.includes('kael'));       /* Kael was only the default: he is won now (1 Dec) */ assert.equal(s.meta.stagesOpen, 3);
-  for (const b of ['might', 'swiftness', 'vigor', 'haste', 'guard', 'plenty', 'renewal']) assert.ok(s.meta.unlockedBoons.includes(b), b);
+  for (const b of ['might', 'cleanlanding', 'vigor', 'haste', 'guard', 'longline', 'renewal']) assert.ok(s.meta.unlockedBoons.includes(b), b);
   assert.equal(s.meta.unlockedItems.length, 3 + STARTER.items.length, 'an old save keeps its own items and, since the older items left the game on 5 Dec, holds the 30 starting items too'); assert.equal(s.meta.totals.runs, 9);
   const young = { v: 3, starChips: 0, runs: 0, records: {}, settings: {}, meta: { unlockedCards: ['ember-wyvern'], unlockedItems: ['worn-duel-glove'], duelists: ['kael', 'mira'], totals: { runs: 0 }, questsDone: [], maps: {}, deck: {}, oathCount: {} } };
   const y = loadSave({ save: { load: () => young, write: () => true } }); assert.equal(y.meta.stagesOpen, 1); assert.deepEqual(y.meta.duelists, ['wend', 'senna']); assert.equal(y.meta.unlockedItems.length, 1 + STARTER.items.length);

@@ -11,6 +11,7 @@ import { MONSTERS } from '../src/data/cards.js';
 import { ALIAS } from '../src/data/roster.js';
 import { makeBuild, fusionAttack, fusionState, putCC } from '../src/sim/fusion.js';
 import { damageEnemy } from '../src/sim/combat.js';
+import { FUSION } from '../src/data/fusion.js';
 import { startBoss } from '../src/sim/specials.js';
 
 const DT = 1 / 60, game = () => { const g = new Game(5, { mode: 'run', duelist: 'kael', offers: false, difficulty: 'easy' }); g.spawnAcc = -1e9; g.god = true; g.field.monsters.fill(null); return g; };
@@ -66,6 +67,13 @@ test('a base summon\'s queued hits (a Spit, a Dive, a Fall, a Mortar, an Eruptio
   for (const mv of ['spit', 'dive', 'drop', 'lob', 'burrow', 'pounce']) { const id = IDS.find(i => makeBuild(i, 0, null).chain[0].d === mv); assert.ok(id, 'a summon with ' + mv);
     const got = {}; g.effTap = d => { const k = g.srcNames[g.curSrc]; got[k] = (got[k] || 0) + d; }; fight(g, id, 3); g.effTap = null;
     assert.ok(got[id] > 0, id + ' (' + mv + ') is credited with its hits: ' + JSON.stringify(got)); assert.ok(!got['fusion-layer'], id + ' (' + mv + '): nothing under fusion-layer'); }
+});
+
+test('a remade attack with the elite twist hits an Ace harder (the Frost Lynx\'s Pounce lands after its leap)', () => {
+  const g = game(); assert.equal(makeBuild('frost-lynx', 0, null).chain[0].d, 'pounce'); const hurt = ace => { reset(g); const x = g.p.x, z = g.p.z + 3, [i] = crowd(g, 1, x, z + 4); g.en.ace[i] = ace; const h0 = g.en.hp[i];
+    const m = { id: 'frost-lynx', x, y: g.p.y + 2.2, z, level: 1, cd: 0, init: true, vx: 0, vz: 0 }; g.field.monsters[0] = m; g.curSrc = g.srcIndex('frost-lynx'); assert.ok(fusionAttack(g, m), 'it pounces'); g.curSrc = 0;
+    for (let n = 0; n < 40; n++) { m.x = x; m.z = z; g.offer = null; g.step(DT, {}); pin(g); } g.field.monsters[0] = null; return h0 - g.en.hp[i]; };
+  const plain = hurt(0), ace = hurt(1); assert.ok(plain > 0, 'the Pounce lands: ' + plain); assert.ok(ace > plain * 1.2, 'an Ace takes more: ' + plain.toFixed(2) + ' then ' + ace.toFixed(2));
 });
 
 test('crowd control: a stopped enemy stands, a frightened one runs from the duelist, a sleeper wakes when hit', () => {
@@ -141,4 +149,14 @@ test('the 16 joins: a Fusion of two remade summons joins by their move families,
 test('a pure pair of remade summons has its element\'s keystone from Fusion rank, a mixed pair only at Epic', () => {
   const b = id => makeBuild(id, 0, null), P = makeBuild('pp', 1, [b('ember-wyvern'), b('cinder-hatchling')]), M = makeBuild('pm', 1, [b('ember-wyvern'), b('rune-apprentice')]);
   assert.deepEqual(P.els, ['fire']); assert.equal(P.key, 'fire', 'Wildfire at Fusion rank'); assert.equal(M.key, null);
+});
+
+test('a Claw or a Charge goes only at an enemy within its reach: never at one just past it (the swing or run that met nothing)', () => {
+  const claws = IDS.filter(id => sigOf(id).startsWith('slash|')), runs = IDS.filter(id => sigOf(id).startsWith('charge|') && makeBuild(id, 0, null).chain[0].q.range > 8.5); assert.ok(claws.length >= 5 && runs.length >= 3, 'claw and charge summons: ' + claws.length + ', ' + runs.length);
+  for (const id of claws.concat(runs)) for (const [d, swings] of claws.includes(id) ? [[FUSION.claw.range + 0.3, false], [FUSION.claw.range - 0.5, true]] : [[8.4, false], [6, true]]) {
+    const g = game(); reset(g); const x = g.p.x, z = g.p.z + 3, m = { id, x, y: g.p.y + 2.2, z, level: 1, cd: 0, init: true, vx: 0, vz: 0 }; g.field.monsters[0] = m;
+    spawnEnemy(g, 'husk', { x, z: z + d }); const i = g.lastSlot; g.en.hp[i] = g.en.mhp[i] = 1e5; g.grid.rebuild(g.en.max, g.en.x, g.en.z, g.en.alive);
+    const hp0 = g.en.hp[i], r = fusionAttack(g, m); for (let n = 0; n < 30; n++) { m.x = x; m.z = z; g.step(DT, {}); }
+    assert.equal(!!r, swings, id + ' at ' + d.toFixed(1) + ' m: ' + (swings ? 'swings' : 'holds its swing'));
+    if (swings) assert.ok(g.en.hp[i] < hp0, id + ' hurts what it swings at'); }
 });

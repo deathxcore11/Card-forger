@@ -48,7 +48,7 @@ export const FUSION = {
 };
 
 // What each move is called in an attack's name (src/data/moves.js; a layer carries its own word as nm, since an old Seeker row still reads Swarm)
-import { MOVES, famOf } from './moves.js';
+import { MOVES, famOf, SIG_ON } from './moves.js';
 export const LAYER_NAME = Object.assign(Object.fromEntries(Object.entries(MOVES).map(([k, v]) => [k, v[1]])), { mark: 'Brand' });
 
 // The kits: each creature's own attack as a layer. The four playable basics use the game's own numbers (src/data/cards.js); the rest are from the lab, for the roster, keyed by roster name.
@@ -77,8 +77,35 @@ export const KITS = {
 export const REACTIONS = { 'fire+ice': 'Steam', 'fire+lightning': 'Overload', 'fire+poison': 'Blast', 'fire+wind': 'Firestorm', 'earth+fire': 'Magma', 'ice+lightning': 'Shatter', 'ice+poison': 'Preserve', 'ice+wind': 'Blizzard', 'earth+ice': 'Permafrost',
   'lightning+poison': 'Conduct', 'lightning+wind': 'Thunderhead', 'earth+lightning': 'Magnetise', 'poison+wind': 'Miasma', 'earth+poison': 'Overgrowth', 'earth+wind': 'Sandstorm', 'dark+light': 'Eclipse' };
 export const REACT_KIND = { Steam: 'burst', Overload: 'burst', Blast: 'burst', Shatter: 'burst', Eclipse: 'burst', Thunderhead: 'burst', Magma: 'zone', Firestorm: 'spread', Miasma: 'spread', Blizzard: 'spread', Conduct: 'spread', Prism: 'spread',
-  Permafrost: 'hold', Overgrowth: 'hold', Sandstorm: 'hold', Magnetise: 'pull', Preserve: 'keep', Hex: 'keep' };
-export function reactionOf(a, b) { if (a === b) return null; const k = [a, b].sort().join('+'); return REACTIONS[k] || (a === 'light' || b === 'light' ? 'Prism' : a === 'dark' || b === 'dark' ? 'Hex' : null); }
+  Permafrost: 'hold', Overgrowth: 'hold', Sandstorm: 'hold', Magnetise: 'pull', Preserve: 'keep', Hex: 'keep',
+  'Solar Flare': 'burst', Refract: 'spread', Judgement: 'burst', Purge: 'burst', Aurora: 'zone', Gild: 'hold', Ghostfire: 'keep', Gravefrost: 'burst', 'Black Arc': 'spread', Blight: 'keep', Shroud: 'zone', Sinkhole: 'pull' };       // (the 12 below: the kind is only the look the view falls back on; the rules run them by name, RX12)
+// The 12 reactions of light and dark (ATK-22, decided 11 Dec): they replace the Prism and Hex fallbacks once both elements of the pair are remade (SIG_ON in src/data/moves.js); until then the old fallback stands.
+export const RX_NEW = { 'fire+light': 'Solar Flare', 'ice+light': 'Refract', 'light+lightning': 'Judgement', 'light+poison': 'Purge', 'light+wind': 'Aurora', 'earth+light': 'Gild',
+  'dark+fire': 'Ghostfire', 'dark+ice': 'Gravefrost', 'dark+lightning': 'Black Arc', 'dark+poison': 'Blight', 'dark+wind': 'Shroud', 'dark+earth': 'Sinkhole' };
+// their numbers: starting values (no balance tests on Map 1); dmg is x a burst reaction (reactDmg x the Line's layer-1 number)
+export const RX12 = {
+  'Solar Flare': { r: 3.5, dmg: 1 },                                  // a white-hot flash: the Burning in it are Revealed, and its hit on everything in it always crits
+  Refract: { rays: 3, len: 8, w: 0.9, per: 3, dmg: 0.6 },             // 3 rays out of the enemy, each hits the first 3 on its line and Chills them
+  Judgement: { dmg: 1.5, hops: 3 },                                   // a pillar on the enemy, then a chain of 3 jumps; every hit of it crits
+  Purge: { r: 3.2, dmg: 0.5, heal: 0.005, most: 3 },                  // each Venomed enemy near: its Venom lands at once as one hit and is spent; you heal 0.5% of max health for each (at most 3)
+  Aurora: { r: 3, t: 4, speed: 2.5, push: 3 },                        // a curtain that drifts away from you: Reveals and pushes what it passes
+  Gild: { t: 1.5 },                                                   // a gold statue for 1.5 s (an Ace 0.6 s); killed while gilded, a coin
+  Ghostfire: { jumps: 4, r: 6 },                                      // the Burn holds while Cursed; on death fire and Curse jump to the nearest within 6 m, 4 times at most
+  Gravefrost: { r: 3.2, dmg: 0.6 },                                   // it Freezes now and bursts: shards hit and Curse those within 3.2 m
+  'Black Arc': { hops: 6, r: 6, dmg: 1 },                             // a chain that jumps only to Cursed enemies within 6 m, up to 6 times, at full damage every jump
+  Blight: { mul: 2 },                                                 // the Venom doubles now and may stack to twice the cap; while Cursed it does not run out
+  Shroud: { r: 3.5, t: 4, wander: 0.6 },                              // a dark cloud: what stands in it is Cursed and wanders
+  Sinkhole: { r: 2.5, t: 3, hold: 1.5, pull: 5.5, speed: 6, dmg: 0.6, crush: 0.03, crushMost: 0.15 } };       // a pit: each enemy that falls in is held, hit once and Cursed; those within 5.5 m are dragged toward it; what is in it stays Cursed, and when it closes it crushes them for 3% of their max health for each enemy in it (15% at most)
+// D2 (ledger fixes, Randall's yes 11 Dec): a second beat for eight reactions, tied to their own two statuses, so no two pairs end the same way (numbers are starting values)
+export const RX_BEAT2 = {
+  Permafrost: { r: 3, t: 3 },              // the ground stays icy 3 s and Chills each enemy that crosses it, once
+  Overgrowth: { venom: 2 },                // while held by its roots, an enemy's Venom ticks twice as fast
+  Sandstorm: { r: 3 },                     // the sand scours: those it pins are Shredded (the shred twist: 4 s, 25% more from every hit)
+  Magnetise: { after: 0.6, r: 3.5, dmg: 0.5 },       // when the pull ends, one arc runs through the clump: every enemy in it once at 50% of a burst
+  Steam: { perChill: 1 },                  // each Chill on an enemy in the steam is spent, and its Burn lasts 1 s longer for each
+  Overload: { stagger: 1 },                // a power cut: those caught are Staggered 1 s and left Burning
+  Thunderhead: { r: 4, t: 3, every: 1, dmg: 0.5 } };       // the cloud stays 3 s and strikes one Charged or lifted enemy under it a second, at 50% of a burst
+export function reactionOf(a, b) { if (a === b) return null; const k = [a, b].sort().join('+'); return REACTIONS[k] || (RX_NEW[k] && SIG_ON.has(a) && SIG_ON.has(b) ? RX_NEW[k] : a === 'light' || b === 'light' ? 'Prism' : a === 'dark' || b === 'dark' ? 'Hex' : null); }
 
 // Show-stoppers: the move of each element. A Fusion fires one show-stopper, made of the moves of all the elements it carries at once (FUS-15).
 export const STOPPERS = { fire: 'Meteor Rain', ice: 'Glacier', lightning: 'Thunderstorm', poison: 'Plague Bloom', wind: 'Cyclone', earth: 'Faultline', light: 'Sunlance', dark: 'Eclipse' };

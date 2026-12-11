@@ -56,7 +56,7 @@ test('map records, chips multipliers and Oath quests', () => {
   const rec = mapRecord(m, 'ruins', 'hard', 'run'); assert.equal(rec.bestScore, 5000); assert.equal(rec.bestTime, 1500); assert.deepEqual(rec.cleared, ['kael']);
   applyRun(m, { duelist: 'mira', map: 'ruins', difficulty: 'hard', mode: 'run', result: 'win', stagesCleared: 3, score: 4000, timeSurvived: 1400, kills: 10 });
   const r2 = mapRecord(m, 'ruins', 'hard', 'run'); assert.equal(r2.bestScore, 5000); assert.equal(r2.bestTime, 1400); assert.deepEqual(r2.cleared, ['kael', 'mira']);
-  assert.ok(m.questsDone.includes('oath-glass')); assert.ok(m.duelists.includes('vesh'), 'clearing a stage on Hard unlocks Vesh'); assert.equal(mapRecord(m, 'ruins', 'hard', 'quick').bestScore, 0);
+  assert.ok(m.questsDone.includes('oath-glass')); assert.ok(!m.duelists.includes('vesh'), 'clearing a stage on Hard no longer opens Vesh (UNLOCK-14: 1,000 Dust Husks does, test/unlock-feats.test.js)'); assert.equal(mapRecord(m, 'ruins', 'hard', 'quick').bestScore, 0);
 });
 test('quest tracker: the four closest to done, with progress', () => {
   const m = defaultMeta(); applyRun(m, { kills: 450, level: 14, result: 'loss', duelist: 'kael' });
