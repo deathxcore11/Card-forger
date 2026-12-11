@@ -1508,10 +1508,39 @@ DSUI.define('fusion', { name: 'Fusion', group: 'The run', kind: 'pause', sky: 'v
   acts: { fuse(ui) { const S = ui.state, def = DSUI.screens.fusion, f = def.pick(S), p = S.fuNow && def.now(S) ? [S.fuNow.a, S.fuNow.b] : fusePair(S); S.fuNow = null; ui.show('hud', { push: false, then: () => { if (p) ui.after(260, () => DSUI.life.fuse(ui, p[0], p[1], f)); } }); } },
   keys: { X(ui) { if (ui.state.fuNow) return; ui.state.fuSel = ((ui.state.fuSel || 0) + 1) % D().fusions.length; ui.show('fusion', { instant: true, push: false }); } }, back(ui) { ui.state.fuNow = null; ui.show('hud', { push: false }); } });
 
-DSUI.define('meet', { name: 'Duelist at their ring', group: 'The run', kind: 'world', world: () => 'evening', sky: S => 'map:' + S.map + ':1', bpm: 96,
+/* Meeting a duelist on the layout (the owner's yes 11 Dec, look page version 19 "meet"; look spec "Meeting a duelist on the layout"): the world stays behind, no glow. The
+   duelist's own picture stands big left of centre on the sand (286 tall at 960x411), three-quarter to you, with a hard shadow and a slow idle, as on the duelist select. The
+   words sit where every detail panel sits (x604-928, bottom on the body line y352): a DUELIST chip and NAME · TITLE in small caps, then the line at title size arriving a word
+   at a time. A tall screen gives the figure its spare height (--gw), as the detail windows do. Ride on sits where Back sits; Who else waits here, then Duel (the one gold button) end at the right. The same words and the same three choices as before */
+const mtWords = t => esc(t).split(' ').map(w => `<span>${w}</span>`).join(' ');
+DSUI.css += UQ(`
+.dsui .gx.open{background:none}
+.dsui .mt-sh{position:absolute;left:calc(168u - var(--gw) * .33);bottom:24u;width:calc(190u + var(--gw) * .66);height:14u;background:rgba(23,19,42,.45);clip-path:polygon(8% 0,92% 0,100% 100%,0 100%)}
+.dsui .mt-who{position:absolute;left:calc(125u - var(--gw) * .5);bottom:30u;width:calc(286u + var(--gw));height:calc(286u + var(--gw));transform-origin:50% 100%;animation:mtIdle 4.8s ease-in-out infinite;pointer-events:none}
+.dsui .mt-who img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;object-position:50% 100%;filter:drop-shadow(-8u 8u 0 rgba(23,19,42,.35))}
+.dsui .mt-tap{position:absolute;left:calc(150u - var(--gw) * .4);bottom:30u;width:calc(236u + var(--gw) * .8);height:calc(286u + var(--gw));cursor:pointer}
+.dsui .gx .mt-tap.foc{outline:none !important}
+.dsui .mt-plate{position:absolute;left:572u;bottom:59u;width:324u;box-sizing:border-box;border:max(1px,2u) solid #000;background:linear-gradient(#211a3a 0 calc(100% - 7u),#0d0a1c 0);padding:18u 18u 26u}
+.dsui .mt-plate .who{display:flex;align-items:center;gap:8u;font:700 max(9px,11u)/1 var(--f-num);letter-spacing:.04em;color:var(--lbSa);text-transform:uppercase;white-space:nowrap;overflow:hidden}
+.dsui .mt-plate .who b{flex:none;padding:2u 8u 3u;font:inherit;color:#17132a;background:var(--lbU)}
+.dsui .mt-line{margin:16u 0 0;font:800 30u/1.12 var(--f-disp);color:var(--lbB)}
+.dsui .mt-line span{opacity:0;transition:opacity .3s}
+.dsui .mt-line span.on,.dsui.reduce .mt-line span{opacity:1}
+.dsui .gx-ft.r{left:auto;right:0}
+.dsui.look-b .gx .prompt.pri{color:#17132a;background:linear-gradient(var(--lbG) 0 calc(100% - 3u),var(--lbGd) 0)}
+.dsui.reduce .mt-who{animation:none}
+@keyframes mtIdle{0%,100%{transform:perspective(600px) rotateY(-7deg) translateY(0)}25%{transform:perspective(600px) rotateY(0deg) translateY(-5u)}50%{transform:perspective(600px) rotateY(7deg) translateY(0)}75%{transform:perspective(600px) rotateY(0deg) translateY(-5u)}}
+`);
+DSUI.define('meet', { name: 'Duelist at their ring', group: 'The run', kind: 'world', world: () => 'evening', sky: S => 'map:' + S.map + ':1', bpm: 96, look: 'b',
   who(S) { const m = D().maps[mapIx(S.map)]; return D().duelists.find(d => d.name === m.rivals[(S.act || 0) > 1 ? 1 : (S.meetIx || 0) % 3]) || D().duelists[1]; },
   mouth(S) { return mouthOf(S, this.who(S).id); },
+  /* the line comes in a word at a time (all at once with Reduce motion) */
+  enter(ui) { const sp = ui.el.querySelectorAll('.stage .mt-line span'); if (!sp.length) return; if (ui.el.classList.contains('reduce')) { sp.forEach(n => n.classList.add('on')); return; }
+    let i = 0; const step = () => { if (i < sp.length && sp[i].isConnected) { sp[i++].classList.add('on'); ui.after(170, step); } }; ui.after(260, step); },
   stage(S, ui) { const d = this.who(S);
+    if (this.look === 'b') return `<div class="gx open mt"><div class="gx-in"><i class="mt-sh"></i><div class="mt-who">${ui.imgBig('d2-' + d.id)}</div><div class="mt-tap" data-f data-first data-act="duel"></div>
+      <div class="mt-plate"><div class="who"><b>Duelist</b>${esc(d.name)} · ${esc(d.title)}</div><p class="mt-line">${mtWords('“' + d.line + '”')}</p></div>
+      <div class="gx-ft">${ui.P('B', 'Ride on')}</div><div class="gx-ft r">${ui.P('X', 'Who else waits here')}${ui.P('Y', 'Duel').replace('class="prompt', 'class="prompt pri')}</div></div></div>`;
     return `<div class="halo" style="left:58.9q;top:8q;width:60q;height:60q;--hc:rgba(255,216,74,.4)"></div><div class="abs" data-hero style="left:48.9q;top:4q;width:80q;height:72q"></div>
     <div class="abs sh" style="left:6q;right:6q;bottom:8q" data-in><div class="cap gold" style="letter-spacing:.3em">${esc(d.name)} · ${esc(d.title)}</div><div class="disp" style="font-size:5q;margin-top:.8q;line-height:1.1">“${esc(d.line)}”</div></div>
     <div class="prompts" style="right:6q;top:6q;flex-direction:column;align-items:flex-end;gap:1.6q">${ui.P('Y', 'Duel')}${ui.P('X', 'Who else waits here')}${ui.P('B', 'Ride on')}</div><div data-f data-first data-act="duel" style="position:absolute;left:48.9q;top:4q;width:80q;height:72q;opacity:0"></div>`; },
