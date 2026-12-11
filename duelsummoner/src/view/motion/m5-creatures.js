@@ -40,7 +40,7 @@ const MOVES = {
   lob: ['Mortar', 'drop'], dive: ['Dive', 'drop'], drop: ['Fall', 'drop'], burrow: ['Eruption', 'drop'], pulse: ['Nova', 'ground'], plant: ['Totem', 'ground']
 };
 // the old delivery names map onto a move until the game hands over each summon's own
-const DMOVE = { bite: 'bite', dash: 'charge', bolt: 'bolt', lob: 'lob', cone: 'breath', beam: 'beam', pulse: 'pulse', plant: 'plant', mark: 'seeker', seeker: 'seeker', drop: 'drop' };
+const DMOVE = { bite: 'slash', dash: 'charge', bolt: 'bolt', lob: 'lob', cone: 'breath', beam: 'beam', pulse: 'pulse', plant: 'plant', mark: 'bolt', seeker: 'seeker', drop: 'burrow' };       // the old bite was the claw arc, the old drop the eruption, the old Brand a bolt
 function moveSet(parts, F, pl) {
   const fly = pl === 'fly' || pl === 'swim', soft = pl === 'blob' || pl === 'shell', E = (o, r, f) => each(parts, r, f), h = (r) => has(parts, r);
   const air = fly ? 3 + F.lift : 0, snap = F.ease === 'h' ? 'h' : 'i';
