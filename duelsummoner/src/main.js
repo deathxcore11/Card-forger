@@ -1014,18 +1014,19 @@ export function pickAndUse(cx, cy) {
 const tagEls = [], tagV = new T.Vector3();
 const doneAt = new Map();
 const SHRINE_ASK = { stand: 'Shrine: stand in the ring, pick a boon', ring: 'Ring Shrine: grind a lap of the ring rail (or stand in it)', gate: 'Gate Shrine: ride through all five arches in one go (or stand in it)', bowl: 'Bowl Shrine: ride three laps inside the stones (or stand in it)', spire: 'Spire Shrine: air past the needle above its gold band (or stand in it)', pipe: 'Pipe Shrine: ride a loop of its full pipe (or stand in it)' };
+const CHEST_REACH = 10;       /* a chest's name shows only within reach (10 m, under a second at speed); from further it is found by its column of light (src/view/column.js) and its pin on the map */
 function landmarkTags() {
   const W = game.world, p = game.p, out = [];
-  const add = (o, text, cls, y) => { const dx = o.x - p.x, dz = o.z - p.z, d2 = dx * dx + dz * dz; if (d2 < 30 * 30 && !(d2 < 36 && game.prompt)) out.push({ x: o.x, y: (o.y || 0) + y, z: o.z, text, cls, d2 }); };       // within 6 m the hint line has taken over (Hold the ring, open, buy): the label would sit on the rider
+  const add = (o, text, cls, y, r = 30) => { const dx = o.x - p.x, dz = o.z - p.z, d2 = dx * dx + dz * dz; if (d2 < r * r && !(d2 < 36 && game.prompt)) out.push({ x: o.x, y: (o.y || 0) + y, z: o.z, text, cls, d2 }); };       // within 6 m the hint line has taken over (Hold the ring, open, buy): the label would sit on the rider
   if (W) {
     const spentFor = o => { if (!doneAt.has(o)) doneAt.set(o, performance.now()); return performance.now() - doneAt.get(o) < 3000; };       // a 'used' label fades out after 3 s (the object keeps its used colour)
     for (const s of W.stones || []) if (!s.used || spentFor(s)) add(s, s.used ? 'Witness Stone: used' : 'Witness Stone: 1 item of 3', s.used ? 'spent' : 'free', 2.1);
     for (const s of W.shrines || []) if (!s.done || spentFor(s)) add(s, s.done ? 'Shrine of Tribute: done' : game.big ? (SHRINE_ASK[s.form] || SHRINE_ASK.stand) : 'Shrine of Tribute: hold the ring, pick a boon', s.done ? 'spent' : 'free', 2.4);
     if (W.broker) add(W.broker, 'Relic Broker: shop', 'shop', 2.6);
     if (W.altar && (!W.altar.used || spentFor(W.altar))) add(W.altar, W.altar.used ? 'Altar: used' : 'Altar of Tribute: banish or tribute', W.altar.used ? 'spent' : 'seal', 2.4);
-    for (const c of W.cchests || []) if (!c.open) add(c, c.trophy ? 'Trophy Chest' : 'Card Chest', 'free', 1.9);       // no chest is ever bought, so a chest's tag is its name alone (owner, 10 Dec)
+    for (const c of W.cchests || []) if (!c.open) add(c, c.trophy ? 'Trophy Chest' : 'Card Chest', 'free', 1.9, CHEST_REACH);       // no chest is ever bought, so a chest's tag is its name alone (owner, 10 Dec)
   }
-  for (const c of game.chests) if (!c.open) add(c, c.kind === 'reactor' ? 'Fusion Reactor' : 'Sealed Chest', 'free', 1.9);
+  for (const c of game.chests) if (!c.open) add(c, c.kind === 'reactor' ? 'Fusion Reactor' : 'Sealed Chest', 'free', 1.9, CHEST_REACH);
   return out;
 }
 let bannerUp = false; const mkV = new T.Vector3(); let mkUntil = 0;

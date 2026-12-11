@@ -3,6 +3,7 @@ import { ENCOUNTERS as E } from '../data/encounters.js';
 import { seeMap } from './seethrough.js';
 import { ITEMS } from '../data/items.js';
 import { BLOCKS, blockGroup, animateBlocks } from './models.js';
+import { lightColumn } from './column.js';
 
 const T = window.THREE;
 const lambert = (c, x) => new T.MeshLambertMaterial(Object.assign({ color: c, flatShading: true }, x || {}));
@@ -99,14 +100,14 @@ export class Props {
     const OPEN = !!this.openMap;       // the open desert: a warm wood chest with a lit top, readable from 30 m
     const lit = { pos: [], nor: [], col: [], hide: [] }, unlit = { pos: [], nor: [], col: [], hide: [] }, M = new T.Matrix4(), R = new T.Matrix4(), col = new T.Color();
     world.cchests.forEach((c, ci) => {
-      const cid = c.trophy ? 'chestTrophy' : 'chestCard'; if (BLOCKS[cid]) { const bg = blockGroup(BLOCKS[cid]), s = 1.5 / BLOCKS[cid].size.x; bg.root.scale.setScalar(s); bg.root.position.set(c.x, c.y, c.z); { const S = this._spawn; bg.root.rotation.y = S ? Math.atan2(S.x - c.x, S.z - c.z) : 0; } bg.root.userData.bc = { c, bg, id: cid }; animateBlocks(cid, bg, 0, { open: !!c.open }); if (c.trophy) { const beam = new T.Mesh(new T.CylinderGeometry(0.28, 0.5, 18, 8, 1, true), new T.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.4, depthWrite: false, side: T.DoubleSide })); beam.position.set(c.x, c.y + 9, c.z); this.G.add(beam); this.chestMeshes.push(beam); beam.userData.c = c; } this.G.add(bg.root); this.chestMeshes.push(bg.root); this.chestRange[ci] = []; return; }       // the block look (?blocks=1): the sealed chest facing the spawn (nothing new stored), its lid opens when the chest does
+      const cid = c.trophy ? 'chestTrophy' : 'chestCard'; if (BLOCKS[cid]) { const bg = blockGroup(BLOCKS[cid]), s = 1.5 / BLOCKS[cid].size.x; bg.root.scale.setScalar(s); bg.root.position.set(c.x, c.y, c.z); { const S = this._spawn; bg.root.rotation.y = S ? Math.atan2(S.x - c.x, S.z - c.z) : 0; } bg.root.userData.bc = { c, bg, id: cid }; animateBlocks(cid, bg, 0, { open: !!c.open }); this._column(c); this.G.add(bg.root); this.chestMeshes.push(bg.root); this.chestRange[ci] = []; return; }       // the block look (?blocks=1): the sealed chest facing the spawn (nothing new stored), its lid opens when the chest does
       const piece = (geo, x, y, z, hex, un, rx, when) => {       // when: 'c' shows only while closed, 'o' only while open, none always
         const hv = when === 'c' ? (c.open ? 1 : 0) : when === 'o' ? (c.open ? 0 : 1) : 0; M.makeTranslation(c.x + x, c.y + y, c.z + z); if (rx) { R.makeRotationX(rx); M.multiply(R); } const g2 = geo.toNonIndexed(); g2.applyMatrix4(M); col.setHex(hex); const o = un ? unlit : lit, st = o.pos.length / 3, p = g2.attributes.position, n = g2.attributes.normal; for (let i = 0; i < p.count; i++) { o.pos.push(p.getX(i), p.getY(i), p.getZ(i)); if (n) o.nor.push(n.getX(i), n.getY(i), n.getZ(i)); o.col.push(col.r, col.g, col.b); o.hide.push(hv); } return [un ? 1 : 0, st, p.count, when || '']; };
       const lid = c.trophy ? piece(new T.BoxGeometry(1.6, 0.35, 1.1), 0, 1.25, -0.55, 0xeee4c8, false, -1.1) : piece(new T.BoxGeometry(1.6, 0.35, 1.1), 0, 1.05, 0, OPEN ? 0xc98a4a : 0x2a2026, false, 0, 'c');
       this.chestRange[ci] = [piece(new T.BoxGeometry(1.5, 0.9, 1.0), 0, 0.45, 0, c.trophy ? 0xd9cdb0 : OPEN ? 0xb4703a : 0x2a2026, false), lid, piece(new T.BoxGeometry(1.7, 0.18, 1.2), 0, 0.8, 0, 0xe0b765, true)];       // an opened chest keeps its body and its gold band
       if (!c.trophy) { this.chestRange[ci].push(piece(new T.BoxGeometry(1.6, 0.35, 1.1), 0, 1.25, -0.55, OPEN ? 0xc98a4a : 0x2a2026, false, -1.1, 'o'));       // the lid thrown back
         const ch = [piece(new T.BoxGeometry(0.14, 1.4, 1.14), -0.45, 0.78, 0, 0xe0b765, true, 0, 'c'), piece(new T.BoxGeometry(0.14, 1.4, 1.14), 0.45, 0.78, 0, 0xe0b765, true, 0, 'c')]; this.chestRange[ci].push(...ch); if (OPEN) this.chestRange[ci].push(piece(new T.BoxGeometry(1.5, 0.06, 1.0), 0, 1.24, 0, 0xf6d9a2, false, 0, 'c')); }       // black lacquer body with two gold chains (gold is reserved for things you can use)
-      if (c.trophy) { const beam = new T.Mesh(new T.CylinderGeometry(0.28, 0.5, 18, 8, 1, true), basic(0xffd27a, { transparent: true, opacity: 0.4, depthWrite: false, side: T.DoubleSide })); beam.position.set(c.x, c.y + 9, c.z); this.G.add(beam); this.chestMeshes.push(beam); beam.userData.c = c; }
+      this._column(c);
     });
     const hide = (mat) => { mat.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('void main() {', 'attribute float aHide;\nvoid main() {').replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed *= 1.0 - aHide;'); }; return mat; };
     for (const [o, mat] of [[lit, hide(new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }))], [unlit, hide(new T.MeshBasicMaterial({ vertexColors: true }))]]) {
@@ -115,11 +116,17 @@ export class Props {
     }
     this.chestOpen = world.cchests.map(c => !!c.open);
   }
+  /* every chest not yet opened stands in a column of gold light (a Trophy Chest's is the taller), so it is found by its light, not by a label over the world (round 2 review, item 8).
+     Neutral gold, never the tier; the merged chest meshes cannot move, so a column is a mesh of its own */
+  _column(c) { const col = lightColumn(c.trophy ? 18 : 11, c.trophy ? 0.34 : 0.26, 0xffd27a); col.position.set(c.x, c.y, c.z); this.G.add(col); this.chestMeshes.push(col); col.userData.c = c; }
   _syncChests(world, t) {
     const sets = [null, null]; for (const m of this.chestMeshes) if (m.userData.set !== undefined) sets[m.userData.set] = m;
     world.cchests.forEach((c, ci) => { const open = !!c.open; if (open === this.chestOpen[ci]) return; this.chestOpen[ci] = open; for (const [which, st, n, when] of this.chestRange[ci]) { const m = sets[which]; if (!m) continue; const a = m.geometry.attributes.aHide, hv = c.gone ? 1 : when === 'c' ? (open ? 1 : 0) : when === 'o' ? (open ? 0 : 1) : 0; for (let i = 0; i < n; i++) a.array[st + i] = hv; a.needsUpdate = true; } });
     for (const m of this.chestMeshes) if (m.userData.bc) { const c = m.userData.bc.c; animateBlocks(m.userData.bc.id, m.userData.bc.bg, t, { open: !!c.open }); m.visible = !c.gone; if (c.mimic && !c.open) m.scale.y = m.scale.x * (1 + 0.06 * Math.max(0, Math.sin(t * 2.2))); }       // a Wrapped Mimic's chest breathes; once it is out, the chest is gone
-    for (const m of this.chestMeshes) if (m.userData.c) { m.visible = !m.userData.c.open; m.material.opacity = (0.3 + 0.12 * Math.sin(t * 3)) * (this.cam ? Math.max(0.1, Math.min(1, (Math.hypot(this.cam.x - m.position.x, this.cam.z - m.position.z) - 3) / 12)) : 1); }
+    for (const m of this.chestMeshes) if (m.userData.c) { m.visible = !m.userData.c.open; m.userData.fade((0.82 + 0.18 * Math.sin(t * 2.4)) * (this.cam ? Math.max(0.12, Math.min(1, (Math.hypot(this.cam.x - m.position.x, this.cam.z - m.position.z) - 3) / 12)) : 1)); }
+    /* a chest that drops in the run (an elite's Trophy Chest) falls the last 4 m and bounces once where it lands; its column comes down with it */
+    for (const m of this.chestMeshes) { const c = m.userData.bc ? m.userData.bc.c : m.userData.c; if (!c || !c.drop) continue; const L = this._landT || (this._landT = new WeakMap()); if (!L.has(c)) L.set(c, t); const a = t - L.get(c);       /* kept by chest, not by mesh: the meshes are rebuilt when another chest drops */
+      m.position.y = c.y + (a < 0.34 ? 4 * (1 - (a / 0.34) ** 2) : a < 0.7 ? 0.55 * (1 - ((a - 0.52) / 0.18) ** 2) : 0); }
   }
 
   update(g) {
