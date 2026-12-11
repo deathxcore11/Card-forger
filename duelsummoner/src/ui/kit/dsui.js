@@ -308,10 +308,11 @@ function mount(el, opts) {
     if (!quiet) ui.emit('sfx', { name: 'move' }); }
   function focusFirst() { focusEl = null; const f = focusables(); focus(f.find(n => n.hasAttribute('data-first')) || f[0] || null, true); }
   function move(dx, dy) { const f = focusables(); if (!f.length) return; if (!focusEl || !focusEl.isConnected) return focus(f[0]);
-    const a = focusEl.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2; let best = null, bs = 1e9;
+    const a = focusEl.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2; let best = null, bs = 1e9, wide = null, ws = 1e9;
     for (const n of f) { if (n === focusEl) continue; const r = n.getBoundingClientRect(), x = r.left + r.width / 2 - ax, y = r.top + r.height / 2 - ay;
-      const p = x * dx + y * dy, c = Math.abs(x * dy) + Math.abs(y * dx); if (p <= 2) continue; const s = p + c * 2.4; if (s < bs) { bs = s; best = n; } }
-    if (best) focus(best); }
+      const p = x * dx + y * dy, c = Math.abs(x * dy) + Math.abs(y * dx); if (p <= 2) continue; const s = p + c * 2.4;
+      if (c <= p * 3) { if (s < bs) { bs = s; best = n; } } else if (s < ws) { ws = s; wide = n; } }       /* a step goes to the nearest thing that way (within a cone), and only off to the side when nothing is that way */
+    if (best || wide) focus(best || wide); }
   function activate(n) { if (!n) return; const def = SCREENS[ui.cur];
     ui.emit('sfx', { name: 'ok' });
     if (n.dataset.act) { const [name, arg] = n.dataset.act.split(':'); ui.emit('act', { screen: ui.cur, name, arg }); if (def.acts && def.acts[name]) def.acts[name](ui, arg, n); }

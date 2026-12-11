@@ -295,9 +295,8 @@ export function mountKit(env) {
   const doors = { bestiary: () => env.legacy('library'), pool: () => env.legacy('library', 'Loadout'), quests: () => env.legacy('quests') };
   // ---- Records: the kit's page, filled from the save (src/ui/dsui-map.js recordsFromSave)
   const records = () => recordsFromSave(save, DSUI.data.maps, gameMapId, i => own.map(S, i), GOD_NAMES);
-  const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   if (DSUI.ledger) DSUI.ledger('records', 'Records', 'Your bests, on one page', () => records().rows,
-    () => `<section class="cb"><div class="cap" style="margin-bottom:1q">All your rides</div>${records().side.map(([a, b]) => `<div class="tl"><span>${esc(a)}</span><span class="num">${esc(b)}</span></div>`).join('')}</section>`);
+    () => ({ cap: 'All your rides', rows: records().side }));       // the kit draws it: the last plate on the grid, a box on the old page
   // ---- the Wardrobe: wearing is saved; an earned skin is bought here with gold, an earned board on the Deck Box's shelf
   { const L = DSUI.screens.looks, A = L.acts = Object.assign({}, L.acts), nope = (u, title) => { u.emit('sfx', { name: 'no' }); if (title) u.toast({ color: '#ff8a4c', cap: 'Wardrobe', title }); };
     A.suit = (u, i) => { i = +i; const d = dOf(S.duelist); if (!d) return;

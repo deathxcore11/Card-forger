@@ -39,7 +39,7 @@ const summon = n => D().summons.find(s => s.n === n);
 const formId = (s, lv) => s.ids[Math.min(s.ids.length - 1, lv >= 8 ? 2 : lv >= 5 ? 1 : 0)];
 /* what a save owns. 'new' is a fresh save: Wend, the Open Desert on Easy, eight summons. 'all' is everything */
 const own = {
-  /* Wend and Senna are the two starters. A Court god is a silhouette until you have beaten it (the game sets S.unl['beat-<god>']), and it is played only once its use is bought in the Deck Box for gold (DUEL-36, ECON-16, both PROPOSED; CALL-40 is Randall's) */
+  /* Wend and Senna are the two starters. A Court god is a silhouette until you have beaten it (the game sets S.unl['beat-<god>']), and it is played only once its use is bought in the Deck Box for gold (DUEL-36, ECON-16, both PROPOSED; CALL-40 is the owner's) */
   duelist: (S, d) => all(S) || d.group === 'start' || (d.group === 'god' && !!(S.unl || {})['god-' + d.id]),
   known: (S, d) => d.group === 'god' ? all(S) || !!(S.unl || {})['beat-' + d.id] : (all(S) || d.group !== 'secret'),
   suit: (S, d, i) => all(S) || i === 0, suitEarned: (S, d, i) => all(S) || i === 0, suitPrice: (S, d, i) => 0,
@@ -272,14 +272,23 @@ DSUI.define('title', { name: 'Main menu', group: 'Home', kind: 'menu', over: tru
     door(ui, id) { const S = ui.state, x = MENU.find(y => y[0] === id); if (!x || !own.has(S, id)) return; if (S.fresh) delete S.fresh[id]; ui.show(x[2]); } },
   back(ui) { ui.show('start', { push: false }); } });
 
-DSUI.define('quests', { name: 'Quests', group: 'Home', kind: 'menu', sky: skyMenu, back: backOr('title'),
-  stage(S, ui) { const qs = questList().slice(0, 8);
+/* Quests on the grid (owner 10 Dec 6:47 PM ET, page version 17 "grid4"): the same feats as the Deck Box's Tasks, closest to done first, on big plates (name, the game's
+   words, a ten-block bar, DONE); the picked one on the right with its prize and the one button. The detail always shows, so there is no Details button */
+const questClaim = (ui, r) => { if (!r) return; if (Math.max(0, Math.min(1, r.p || 0)) >= 1) return ui.toast({ color: '#e9c46a', cap: 'Done', title: r.n, text: 'Its reward was paid when you finished it.' });
+  ui.emit('sfx', { name: 'no' }); ui.shake(1); };
+DSUI.define('quests', { name: 'Quests', group: 'Home', kind: 'menu', sky: skyMenu, look: 'b', back: backOr('title'),
+  ...gxHooks('qsel', ui => DSUI.screens.quests.acts.go(ui)),
+  parts: { gxl(S) { const L = taskRows(S), sel = Math.max(0, Math.min(L.length - 1, S.qsel | 0)); S.qsel = sel;
+      return gxPlateList(L.map(r => { const p = Math.max(0, Math.min(1, r.p || 0)); return { n: r.n, t: r.words, p, tag: p >= 1 ? 'Done' : '' }; }), 'qsel', sel, 'Every feat is done.'); },
+    gxd(S, ui) { const L = taskRows(S); return gxTaskDet(ui, L[Math.max(0, Math.min(L.length - 1, S.qsel | 0))], 'Quest'); } },
+  acts: { tile(ui) { DSUI.screens.quests.gxTile(ui); }, go(ui) { questClaim(ui, taskRows(ui.state)[ui.state.qsel | 0]); } },
+  stage(S, ui) { if (this.look === 'b') return gxPlates(ui, { head: '<div class="gx-title">Quests</div>', big: true, foot: ui.P('B', 'Back') }); const qs = questList().slice(0, 8);
     return `${head('What to chase next', 'Quests')}${purse(S)}
     <div class="abs" style="left:6q;right:6q;top:20q;display:grid;grid-template-columns:1fr 1fr;gap:1.4q 3q">${qs.map((q, i) => { const p = all(S) ? (i < 6 ? 1 : (.25 + (i * 37 % 60) / 100)) : (i === 0 ? 1 : (i * 23 % 40) / 100); const done = p >= 1;
       return `<div class="rq rel ${done ? 'pulse' : ''}" data-f ${i === 0 ? 'data-first' : ''} data-id="q${i}" data-set="${J({ qsel: i })}" data-act="claim:${i}" data-in style="padding:1.6q 2.4q"><div style="display:flex;justify-content:space-between;gap:2q"><span class="disp" style="font-size:2.9q">${esc(q.n)}</span><span class="num ${done ? 'gold' : 'mut'}" style="font-size:1.9q">${done ? 'CLAIM' : Math.round(p * 100) + '%'}</span></div>
        <div class="f2" style="font-size:1.9q;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(q.t)}</div><div class="bar xp" style="height:.8q;margin-top:.8q"><b style="width:${Math.min(100, p * 100)}%"></b></div></div>`; }).join('')}</div>
     ${foot(ui, [ui.P('A', 'Claim', ''), ui.P('B', 'Back')], true)}`; },
-  comp(S) { const q = questList()[S.qsel || 0]; return cb('Quest', `<div class="disp gold" style="font-size:4.6q">${esc(q.n)}</div><p class="f2" style="font-size:2.3q">${esc(q.t)}</p>`) + cb('Pays', tl('Reward', esc(q.reward || 'gold')) + tl('Kind', esc(q.sub || 'General'))); } });
+  comp(S) { if (this.look === 'b') return ''; const q = questList()[S.qsel || 0]; return cb('Quest', `<div class="disp gold" style="font-size:4.6q">${esc(q.n)}</div><p class="f2" style="font-size:2.3q">${esc(q.t)}</p>`) + cb('Pays', tl('Reward', esc(q.reward || 'gold')) + tl('Kind', esc(q.sub || 'General'))); } });
 
 /* The Deck Box: everything is bought here, with gold, between runs. Six shelves (ECON-07, PROPOSED).
    The menu: a new item on the main menu. The hand: zones, Fusion and the verbs of a level-up. The roster: places 9 to 16. The world: what the maps can do.
@@ -336,13 +345,13 @@ function gxThumb(g) { const sb = g.nextElementSibling, th = sb && sb.firstElemen
   if (over > 1) { const h = g.clientHeight / g.scrollHeight; th.style.height = (h * 100).toFixed(2) + '%'; th.style.top = (g.scrollTop / over * (1 - h) * 100).toFixed(2) + '%'; } }
 function gxEnter(ui) { ui._gxRail = false; const g = ui.el.querySelector('.stage .gx-grid'); if (!g) return; g._sel = -1; g.addEventListener('scroll', () => gxThumb(g), { passive: true }); gxThumb(g); }
 function gxSync(ui, key) { const g = ui.el.querySelector('.stage .gx-grid'); if (!g) return; const sel = ui.state[key] | 0; if (g._sel === sel) return; const first = g._sel < 0; g._sel = sel;
-  [...g.children].forEach((t, i) => t.classList.toggle('sel', i === sel)); const t = g.children[sel]; if (!t || !t.classList.contains('gx-t')) return gxThumb(g);
+  [...g.children].forEach((t, i) => t.classList.toggle('sel', i === sel)); const t = g.children[sel]; if (!t || !t.matches('.gx-t,.gx-p,.gx-o')) return gxThumb(g);
   const pad = t.offsetHeight * .1, top = t.offsetTop - pad, bot = t.offsetTop + t.offsetHeight + pad; if (top < g.scrollTop) g.scrollTop = top; else if (bot > g.scrollTop + g.clientHeight) g.scrollTop = first ? top : bot - g.clientHeight; gxThumb(g); }
 function gxRetag(ui, L) { const g = ui.el.querySelector('.stage .gx-grid'); if (!g) return; L.forEach((e, i) => { const t = g.children[i]; if (!t) return; t.classList.toggle('fd', !!e.lit); const im = t.querySelector('img'); if (im) im.classList.toggle('gx-dim', !e.lit);
   let m = t.querySelector('em'); if (!e.tag) { if (m) m.remove(); return; } if (!m) { m = document.createElement('em'); t.appendChild(m); } m.textContent = e.tag; }); }
 /* the hooks every wall shares: a tap that focused a tile only picks it (the kit focuses, then activates, on one tap) */
-const gxHooks = (key, act) => ({ moved(ui) { ui._gxFresh = true; Promise.resolve().then(() => { ui._gxFresh = false; }); },
-  tick(ui) { if (this.look === 'b') gxSync(ui, key); }, enter(ui) { if (this.look === 'b') gxEnter(ui); }, gxTile(ui) { if (!ui._gxFresh && ui.pad !== 'touch') act(ui); } });
+function gxHooks(key, act) { return { moved(ui) { ui._gxFresh = true; Promise.resolve().then(() => { ui._gxFresh = false; }); },
+  tick(ui) { if (this.look === 'b') gxSync(ui, key); }, enter(ui) { if (this.look === 'b') gxEnter(ui); }, gxTile(ui) { if (!ui._gxFresh && ui.pad !== 'touch') act(ui); } }; }       /* a declaration: Quests, above, takes it too */
 DSUI.css += UQ(`
 .dsui .gx{position:absolute;z-index:4;top:calc(var(--ey,0px) * -.5);bottom:calc(var(--ey,0px) * -.5);left:calc(var(--ex,0px) * -1);right:calc(var(--ex,0px) * -1);overflow:hidden;background:#17132a;color:var(--lbB);
   --u:min(calc((var(--q) * 177.78 + var(--ex,0px) * 2) / 960),calc((var(--q) * 100 + var(--ey,0px)) / 411));
@@ -353,7 +362,7 @@ DSUI.css += UQ(`
 .dsui.pad-touch .gx-tabs [data-tabk]{display:none}
 .dsui .gx-tab{box-sizing:border-box;height:32u;padding:0 14u 3u;display:flex;align-items:center;font:700 max(11px,13u)/1 var(--f-num);color:#b9b2cf;background:linear-gradient(#262040 0 calc(100% - 3u),#0d0a1c 0);border:max(1px,2u) solid #000;cursor:pointer;white-space:nowrap}
 .dsui .gx-tab.on{color:#17132a;background:linear-gradient(var(--lbG) 0 calc(100% - 3u),var(--lbGd) 0)}
-.dsui .gx [data-f].foc:not(.gx-t){outline:max(2px,2u) solid var(--lbC);outline-offset:max(1px,2u)}
+.dsui .gx [data-f].foc:not(.gx-t):not(.gx-p):not(.gx-o){outline:max(2px,2u) solid var(--lbC);outline-offset:max(1px,2u)}
 .dsui.pad-touch .gx [data-f].foc{outline:none}
 .dsui .gx-title{position:absolute;left:0;top:14u;height:32u;display:flex;align-items:center;font:800 30u/1 var(--f-disp);color:var(--lbB)}
 .dsui .gx-count{position:absolute;right:0;top:16u;height:32u;display:flex;align-items:center;gap:6u;font:700 max(11px,13u)/1 var(--f-num);color:#b9b2cf;white-space:nowrap}
@@ -405,9 +414,120 @@ DSUI.css += UQ(`
 .dsui .gx-det.tall .gx-name{top:calc(266u + var(--gw))}
 .dsui .gx-det.tall .gx-text{top:calc(300u + var(--gw))}
 .dsui .gx-ft{position:absolute;left:0;bottom:16u;display:flex;gap:8u}
-.dsui.look-b .gx .prompt{box-sizing:border-box;min-height:0;height:32u;padding:0 16u 3u;gap:8u;font:700 max(11px,13u)/1 var(--f-num);letter-spacing:0;color:var(--lbB);background:linear-gradient(#262040 0 calc(100% - 3u),#0d0a1c 0);border:max(1px,2u) solid #000;text-shadow:none}
+.dsui.look-b .gx .prompt{box-sizing:border-box;min-height:0;box-shadow:none;height:32u;padding:0 16u 3u;gap:8u;font:700 max(11px,13u)/1 var(--f-num);letter-spacing:0;color:var(--lbB);background:linear-gradient(#262040 0 calc(100% - 3u),#0d0a1c 0);border:max(1px,2u) solid #000;text-shadow:none}
 @keyframes gxSun{0%,100%{transform:translateY(0)}50%{transform:translateY(6u)}}
 @keyframes gxBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4u)}}
+`);
+/* ----- plates on the same grid (owner 10 Dec 6:41 and 6:47 PM ET, page versions 16 and 17, "grid3" and "grid4"; look spec "Deck Box on the grid", "Quests, Records, Stakes
+   and Options on the grid"): where the wall had tiles, two columns of plates (267 wide) in the same body, the same detail panel on the right. A plate is its name (14), a line
+   of words (13, the 92-tall plates only), then a ten-block bar or a small-caps state; a gold tag once it is done or yours. The list is a part, so a refresh keeps its scroll.
+   e: n, t (words), st (small caps after the name), p and nb (the bar: share done and how many blocks), r and rc (small caps right of the bar), low and lowc (small caps
+   where the bar would be), tag (the gold tag), dim (a sealed land), flat (it only explains: no tap) */
+const gxBlocks = (p, n, cls) => { n = n || 10; const on = Math.round(Math.max(0, Math.min(1, p || 0)) * n); return `<span class="${cls || 'pb'}">${Array.from({ length: n }, (_, i) => `<i${i < on ? ' class="on"' : ''}></i>`).join('')}</span>`; };
+const gxGold = S => `<span class="gx-gold"><i></i><span data-t="gold">${S.gold | 0}</span></span>`;
+const gxPlate = (e, i, sel, key) => `<div class="gx-p${e.dim ? ' dim' : ''}${e.flat ? ' flat' : ''}${e.r ? ' hr' : ''}${e.tag ? ' tg' : ''}${!e.flat && i === sel ? ' sel' : ''}"${e.flat ? '' : ` data-f ${i === sel ? 'data-first' : ''} data-id="p${i}" data-set="${J({ [key]: i })}" data-act="tile:${i}"`}>
+  <div class="h"><b>${esc(e.n)}</b>${e.st ? `<u>${esc(e.st)}</u>` : ''}</div>${e.t ? `<p>${esc(e.t)}</p>` : ''}${e.p != null ? gxBlocks(e.p, e.nb) : ''}${e.r ? `<s class="r ${e.rc || ''}">${esc(e.r)}</s>` : ''}${e.low ? `<s class="${e.lowc || ''}">${esc(e.low)}</s>` : ''}${e.tag ? `<em>${esc(e.tag)}</em>` : ''}</div>`;
+const gxPlateList = (L, key, sel, none) => L.length ? L.map((e, i) => gxPlate(e, i, sel, key)).join('') : `<div class="gx-none">${esc(none || '')}</div>`;
+/* o: head (tabs or a title, a part or not), big (92-tall plates), key, list (the part that draws the plates), foot. The gold count is the header's right edge */
+const gxPlates = (ui, o) => `<div class="gx nr pl"><div class="gx-in">${o.head}<div class="gx-count">${gxGold(ui.state)}</div>
+    <div class="gx-grid pl${o.big ? ' big' : ''}" data-part="${o.list || 'gxl'}"></div><div class="gx-sb"><i></i></div>
+    <div class="gx-det${o.det ? ' ' + o.det : ''}" data-part="gxd"></div><div class="gx-ft">${o.foot}</div></div></div>`;
+/* a prize, from the game's own reward words: gold ("60 gold"; the kit's own data still says Star Chips), or the picture of the card, item or duelist it unlocks */
+function prizeOf(txt) { const s = String(txt || ''), g = s.match(/([\d,]+)\s*(gold|Star Chips)/i); if (g) return { gold: g[1], cap: s };
+  const m = s.match(/^(?:Unlocks )?(card|item|duelist)s?:\s*(.+?)\.?$/i); if (!m) return { cap: s };
+  const k = m[1].toLowerCase(), n = m[2].trim(), d = D(), by = (a, f) => (a || []).find(x => (x.n || x.name) === n);
+  const id = k === 'card' ? ((by(d.spells) || {}).id || ((by(d.summons) || {}).ids || [])[0]) : k === 'item' ? (by(d.items) || {}).id : (by(d.duelists) ? 'd2-' + by(d.duelists).id : null);
+  return { img: id || null, cap: s }; }
+/* the art window with its prize: a stack of gold with the amount over it, or the picture with the reward's words on a plate */
+const gxPrize = (ui, z) => `<div class="gx-win"><i class="sun"></i><i class="d1"></i><i class="d2"></i></div>${z && z.gold ? `<div class="gx-coin"><i></i><i></i><i></i><u>${esc(z.gold)}</u></div>`
+  : `${z && z.img ? `<div class="gx-art${z.cap ? ' cp' : ''}">${ui.imgBig(z.img)}</div>` : ''}${z && z.cap ? `<div class="gx-cap">${esc(z.cap)}</div>` : ''}`}`;
+/* the panel of a task or a quest: prize, TASK or QUEST chip with its state and bar, name, the game's words, and the one button: dark until it is done, then gold */
+function gxTaskDet(ui, r, chip) { if (!r) return ''; const p = Math.max(0, Math.min(1, r.p || 0)), done = p >= 1, z = prizeOf(r.reward);
+  return `${gxPrize(ui, z)}<div class="gx-meta"><span class="chip" style="--c:var(--lbU)">${chip}</span><span class="st">${done ? 'Done' : p > 0 ? 'Under way' : 'Not started'}</span>${gxBlocks(p, 10, 'gx-bar')}</div>
+    <div class="gx-name">${esc(r.n)}</div><p class="gx-text go">${esc(r.words || r.t || '')}</p>
+    <div class="gx-go${done ? '' : ' wait'}" data-f data-id="gg" data-act="go">${done ? 'Claim' + (z.gold ? ' ' + esc(z.gold) + ' gold' : '') : 'Not done yet'}</div>`; }
+DSUI.css += UQ(`
+.dsui .gx-grid.pl{width:552u;grid-template-columns:repeat(2,267u);grid-auto-rows:52u}
+.dsui .gx-grid.pl.big{grid-auto-rows:92u}
+.dsui .gx.pl .gx-sb{left:550u}
+.dsui .gx-p{position:relative;box-sizing:border-box;border:max(1px,2u) solid #000;background:linear-gradient(#262040 0 calc(100% - 5u),#0d0a1c 0);cursor:pointer;transition:transform .16s cubic-bezier(.2,.9,.3,1)}
+.dsui .gx-p.flat{cursor:default}
+.dsui .gx-p.dim{background:linear-gradient(#1c1733 0 calc(100% - 5u),#0d0a1c 0)}
+.dsui .gx-p.sel{border-color:var(--lbG);box-shadow:0 0 0 max(1px,2u) var(--lbG);transform:translateY(-3u);z-index:2}
+.dsui .gx-p .h{position:absolute;left:12u;right:12u;top:8u;display:flex;align-items:baseline;gap:8u}
+.dsui .gx-grid.big .gx-p .h{top:11u}
+.dsui .gx-p .h b{flex:1;min-width:0;font:600 max(12px,14u)/1.15 var(--f-body);color:var(--lbB);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dsui .gx-p.tg .h{right:56u}
+.dsui .gx-p .h u{flex:none;text-decoration:none;font:700 max(9px,11u)/1 var(--f-num);letter-spacing:.04em;color:#b9b2cf;text-transform:uppercase}
+.dsui .gx-p p{position:absolute;left:12u;right:12u;top:31u;margin:0;font:400 max(11px,13u)/1.3 var(--f-body);color:#b9b2cf;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.dsui .gx-p.dim .h b{color:#8d86a8}
+.dsui .gx-p.dim p{color:#7d7698}
+.dsui .gx-p .pb{position:absolute;left:12u;right:12u;top:29u;display:flex;gap:3u}
+.dsui .gx-p.hr .pb{right:110u}
+.dsui .gx-grid.big .gx-p .pb{top:68u}
+.dsui .gx-p .pb i,.dsui .gx-bar i{flex:1;display:block;height:7u;background:#3a3358;border:max(1px,1u) solid #000}
+.dsui .gx-p .pb i.on,.dsui .gx-bar i.on{background:var(--lbSa)}
+.dsui .gx-p s{position:absolute;left:12u;top:29u;text-decoration:none;font:700 max(9px,11u)/1 var(--f-num);letter-spacing:.04em;color:var(--lbSa);text-transform:uppercase;white-space:nowrap}
+.dsui .gx-p s.r{left:auto;right:12u;top:27u}
+.dsui .gx-grid.big .gx-p s{top:68u}
+.dsui .gx-p s.mut{color:#8d86a8}
+.dsui .gx-p em{position:absolute;right:-2u;top:-2u;font:700 max(9px,10u)/1 var(--f-num);font-style:normal;color:#17132a;background:var(--lbG);border:max(1px,2u) solid #000;padding:2u 5u 3u;white-space:nowrap;text-transform:uppercase}
+.dsui .gx-gold{display:inline-flex;align-items:center;gap:6u;box-sizing:border-box;height:28u;padding:0 10u 3u 8u;font:700 max(11px,13u)/1 var(--f-num);color:#17132a;background:linear-gradient(var(--lbG) 0 calc(100% - 4u),var(--lbGd) 0);border:max(1px,2u) solid #000}
+.dsui .gx-gold i{display:block;width:10u;height:10u;background:#17132a;transform:rotate(45deg)}
+.dsui .gx-meta .gx-bar{flex:1;max-width:150u;margin-left:auto;display:flex;gap:3u}
+.dsui .gx-meta .gx-bar i{height:9u}
+.dsui .gx-go.wait{color:#8d86a8;background:linear-gradient(#262040 0 calc(100% - 3u),#0d0a1c 0)}
+.dsui .gx-coin{position:absolute;left:50%;top:calc(86u + var(--gw) * .6);width:120u;height:104u;translate:-50% 0;animation:gxBob 4.6s ease-in-out infinite;pointer-events:none}
+.dsui .gx-coin i{position:absolute;left:0;display:block;box-sizing:border-box;width:120u;height:26u;background:linear-gradient(var(--lbG) 0 70%,var(--lbGd) 0);border:max(1px,2u) solid #000;box-shadow:-6u 7u 0 rgba(8,5,20,.5)}
+.dsui .gx-coin i:nth-child(1){bottom:0}
+.dsui .gx-coin i:nth-child(2){bottom:24u;left:8u}
+.dsui .gx-coin i:nth-child(3){bottom:48u;left:-4u}
+.dsui .gx-coin u{position:absolute;left:0;right:0;bottom:78u;text-align:center;text-decoration:none;font:700 30u/1 var(--f-num);color:var(--lbB);text-shadow:-2u 2u 0 rgba(8,5,20,.6)}
+.dsui .gx-cap{position:absolute;left:50%;top:calc(170u + var(--gw));translate:-50% 0;max-width:300u;box-sizing:border-box;padding:3u 8u 4u;font:700 max(10px,11u)/1.2 var(--f-num);letter-spacing:.04em;color:var(--lbB);background:#0d0a1c;border:max(1px,2u) solid #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-transform:uppercase}
+.dsui .gx-art.cp img{bottom:26u}
+.dsui .gx-mk{position:absolute;left:0;right:0;top:calc(70u + var(--gw) * .5);text-align:center;font:800 96u/1 var(--f-disp);color:var(--lbB);text-shadow:-6u 7u 0 rgba(8,5,20,.5);animation:gxBob 4.6s ease-in-out infinite;pointer-events:none}
+.dsui .gx-lines{position:absolute;left:0;right:0;margin:0;font:400 max(11px,13u)/1.35 var(--f-body);color:#d8d0e8}
+.dsui .gx-lines div{display:flex;justify-content:space-between;gap:12u;padding:2u 0 3u;border-bottom:max(1px,1u) solid #262040}
+.dsui .gx-lines span{color:#b9b2cf}
+.dsui .gx-lines p{margin:0;font-size:max(12px,14u);line-height:1.4}
+.dsui .gx-lines b{font:700 max(11px,13u)/1.35 var(--f-num);color:var(--lbB);text-align:right;white-space:nowrap}
+.dsui .gx-dl.low .gx-win{top:0;height:calc(150u + var(--gw))}
+.dsui .gx-dl.low .gx-meta{top:calc(162u + var(--gw))}
+.dsui .gx-dl.low .gx-name{top:calc(188u + var(--gw))}
+.dsui .gx-dl.low .gx-lines{top:calc(228u + var(--gw))}
+.dsui .gx-dl.bare .gx-meta{top:0}
+.dsui .gx-dl.bare .gx-name{top:26u}
+.dsui .gx-dl.bare .gx-lines{top:66u}
+.dsui .gx-dl{position:absolute;inset:0}
+.dsui .gx-dl.flow{display:flex;flex-direction:column;overflow-x:hidden;overflow-y:auto;scrollbar-width:none;overscroll-behavior:contain}
+.dsui .gx-dl.flow::-webkit-scrollbar{display:none}
+.dsui .gx-dl.flow > *{position:static;flex:none}
+.dsui .gx.op .gx-det{top:16u}
+.dsui .gx-dl.flow .gx-text{margin-top:10u}
+.dsui .gx-legend{margin-top:16u}
+.dsui .gx-legend h6{margin:0 0 6u;font:700 max(9px,11u)/1 var(--f-num);letter-spacing:.04em;color:#b9b2cf;text-transform:uppercase}
+.dsui .gx-legend div{display:flex;align-items:flex-start;gap:10u;font:400 max(11px,13u)/1.45 var(--f-body);color:#d8d0e8}
+.dsui .gx-legend div b{flex:0 0 84u;font:700 max(9px,11u)/calc(max(11px,13u) * 1.45) var(--f-num);letter-spacing:.04em;color:var(--lbSa);text-transform:uppercase}
+.dsui .gx-legend .gk{flex:0 0 44u;display:flex;font-style:normal}
+.dsui .gx-grid.gx-rows{top:58u;width:552u;display:flex;flex-direction:column;gap:0}
+.dsui .gx-o{flex:none;position:relative;box-sizing:border-box;height:32u;margin-top:-2u;padding:0 6u 3u 12u;display:flex;align-items:center;border:max(1px,2u) solid #000;background:linear-gradient(#262040 0 calc(100% - 5u),#0d0a1c 0);cursor:pointer}
+.dsui .gx-o:first-child{margin-top:0}
+.dsui .gx-o > b{flex:1;min-width:0;font:600 max(12px,14u)/1 var(--f-body);color:var(--lbB);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dsui .gx-o > span{flex:none;display:flex;align-items:center;gap:4u;font:700 max(11px,13u)/1 var(--f-num);color:var(--lbSa)}
+.dsui .gx-o s{display:flex;align-items:center;justify-content:center;width:28u;height:26u;text-decoration:none;font:700 max(14px,18u)/1 var(--f-num);color:#b9b2cf;cursor:pointer}
+.dsui .gx-o .ob{display:flex;gap:2u;margin:0 6u 0 2u}
+.dsui .gx-o .ob i{display:block;width:12u;height:7u;background:#3a3358;border:max(1px,1u) solid #000}
+.dsui .gx-o .ob i.on{background:var(--lbSa)}
+.dsui .gx-o .ov{min-width:34u;text-align:center}
+.dsui .gx-o.sel{border-color:var(--lbG);box-shadow:0 0 0 max(1px,2u) var(--lbG);z-index:2}
+`) + QS(`
+.dsui.look-b .grow{position:relative;isolation:isolate;background:#000;clip-path:var(--hstp);box-shadow:none!important;padding:1.6q 3.4q 2.2q 2.4q}
+.dsui.look-b .grow::before{content:"";position:absolute;left:2px;top:2px;right:2px;bottom:2px;z-index:-1;clip-path:var(--hstp);background:linear-gradient(90deg,var(--lbG) 0 .9q,transparent 0),linear-gradient(#211a3a 0 calc(100% - 1q),#0d0a1c 0)}
+.dsui.look-b .grow .chroma{color:var(--lbB);text-shadow:-.3q .35q 0 rgba(8,5,20,.7)}
+.dsui.look-b .grow .cap{color:var(--lbSa)}
+.dsui .gx-pw{position:relative;flex:none;width:15q;height:15q;overflow:hidden;background:linear-gradient(#2a1c5a 0 20%,#5a2a86 20% 40%,#a8327e 40% 60%,#e2683a 60% 80%,#f0a45c 80%);clip-path:polygon(0 100%,0 26%,8% 26%,8% 14%,20% 14%,20% 6%,34% 6%,34% 0,66% 0,66% 6%,80% 6%,80% 14%,92% 14%,92% 26%,100% 26%,100% 100%)}
+.dsui .gx-pw img{position:absolute;left:50%;bottom:4%;translate:-50% 0;width:auto;height:auto;max-width:88%;max-height:84%}
+.dsui .gx-pw .mk{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center;padding-bottom:1.6q;font:800 7q/1 var(--f-disp);color:var(--lbB);text-shadow:-.4q .5q 0 rgba(8,5,20,.6)}
 `);
 /* Collection on the wall (owner 10 Dec 5:43 PM ET): plate tabs and the found count (never a total) on top, the element rail for summons, the wall, the picked one on the right;
    Back and Records in the footer. It has no gold button: the game has no page to open for one yet */
@@ -456,15 +576,40 @@ const DTABS = ['Tasks', 'The hand', 'The roster', 'The world', 'Upgrades'];
 const dkTabs = S => DTABS.concat((S.earned || []).some(e => !(S.bought || {})['board:' + e.d + ':' + e.k]) ? ['Unlocks'] : []);
 const DSAYS = ['A feat pays out the moment it is done. The ones closest to done are listed first.', 'Bought once. It works in every run after.', 'Bought once, in order. A bigger roster makes more Fusions possible.', 'Bought once. The maps can do it from your next run.', 'Five ranks each. A refund gives every gold piece back, always.', 'A feat earned it. Gold puts it to use.'];
 function taskRows(S) { const src = (DSUI.tasksNow && DSUI.tasksNow()) || S.tasks || questList().slice(0, 12).map((q, i) => ({ n: q.n, t: q.t, reward: q.reward, p: all(S) ? 1 : i === 0 ? 1 : (i * 23 % 40) / 100 }));
-  return src.map(q => ({ kind: 'task', id: 'task:' + q.n, n: q.n, t: q.t + (q.reward ? ' Reward: ' + q.reward : ''), p: q.p, has: q.p >= 1 })); }
+  return src.map(q => ({ kind: 'task', id: 'task:' + q.n, n: q.n, t: q.t + (q.reward ? ' Reward: ' + q.reward : ''), words: q.t, reward: q.reward, p: q.p, has: q.p >= 1 })); }
 function dkRows(S, t) { if (t === 0) return taskRows(S); if (t === 3) return shelfRows(S, 0).filter(r => r.id === 'stakes' || r.id === 'oaths').concat(shelfRows(S, 3)); return shelfRows(S, t); }
-DSUI.define('deckbox', { name: 'Deck Box', group: 'Home', kind: 'menu', over: true, back: backOr('title'),
+/* Deck Box on the grid (owner 10 Dec 6:41 PM ET, page version 16 "grid3"): the shelves as plate tabs, the gold on the right edge. Tasks: the feats closest to done first,
+   each a plate with a ten-block bar and a gold DONE tag; the picked one on the right with its prize in the window and one button, dark until it is done. The other shelves on
+   the same plates: a price or what it waits for, the five ranks of an upgrade as blocks, a gold tag once it is yours. A feat pays out the moment it is done in the game, so
+   a done task leaves the list there; Claim says so */
+const dkNeed = r => r.kind === 'up' ? unl(r.need).n : needName(r.need).replace(/^(Summon Zone|Sleeve slot) /, 'Zone ').replace(/^Roster place /, 'place ');
+const dkTabNames = S => dkTabs(S).map((n, i) => { const k = i ? dkRows(S, i).filter(r => canBuy(S, r)).length : 0; return n + (k ? ' · ' + k : ''); });
+function dkPlate(S, r) { if (r.kind === 'task') { const p = Math.max(0, Math.min(1, r.p || 0)); return { n: r.n, p, tag: p >= 1 ? 'Done' : '' }; }
+  const tag = r.has ? (r.kind === 'up' ? 'Max' : r.kind === 'door' ? 'Open' : 'Yours') : '', price = r.has ? '' : r.need != null ? 'After ' + dkNeed(r) : GOLD + ' ' + r.cost, pc = r.need != null || r.cost > S.gold ? 'mut' : '';
+  return r.kind === 'up' ? { n: r.n, p: r.rank / 5, nb: 5, r: price, rc: pc, tag } : { n: r.n, low: price, lowc: pc, tag }; }
+const RANKN = ['0', 'I', 'II', 'III', 'IV', 'V'];
+function dkShelfDet(S, ui, t, r) { const name = dkTabs(S)[t], wide = r.kind === 'board', img = r.kind === 'up' ? 'db-' + slugN(r.n) : r.art && r.art.img;
+  const art = img ? `<div class="gx-art">${(wide ? ui.img : ui.imgBig)(img)}</div>` : r.art && r.art.mark ? `<div class="gx-mk">${esc(r.art.mark)}</div>` : '';
+  const st = r.has ? (r.kind === 'up' ? 'Rank 5 of 5' : r.kind === 'door' ? 'Open' : 'Yours') : r.need != null ? 'Comes after ' + needName(r.need) : r.kind === 'up' ? 'Rank ' + r.rank + ' of 5' : GOLD + ' ' + r.cost;
+  const go = r.id === 'stakes' && r.has ? ['Open', ''] : r.has ? null : r.need != null ? ['Not yet', ' wait'] : r.cost > S.gold ? ['Short by ' + GOLD + ' ' + (r.cost - S.gold), ' wait'] : [(r.kind === 'up' ? 'Rank ' + RANKN[r.rank + 1] : 'Buy') + ' · ' + GOLD + ' ' + r.cost, ''];
+  return `<div class="gx-win"><i class="sun"></i><i class="d1"></i><i class="d2"></i></div>${art}
+    <div class="gx-meta"><span class="chip" style="--c:var(--lbU)">${esc(name)}</span><span class="st">${esc(st)}</span>${r.kind === 'up' ? gxBlocks(r.rank / 5, 5, 'gx-bar') : ''}</div>
+    <div class="gx-name">${esc(r.n)}</div><p class="gx-text${go ? ' go' : ''}">${esc(r.kind === 'board' ? r.who + ' · ' + RN[r.r] + ' board. ' + r.t : r.t)}</p>
+    ${go ? `<div class="gx-go${go[1]}" data-f data-id="gg" data-act="go">${esc(go[0])}</div>` : ''}`; }
+const dkG = (S, ui) => gxPlates(ui, { head: '<div data-part="gxh"></div>', foot: ui.P('B', 'Back') + (DSUI.screens.deckbox.tab(S) === 4 ? ui.P('Y', 'Refund all') : '') });
+DSUI.define('deckbox', { name: 'Deck Box', group: 'Home', kind: 'menu', over: true, look: 'b', back: backOr('title'),
   tab: S => Math.min(S.dkTab || 0, dkTabs(S).length - 1),
-  stage(S, ui) { const t = DSUI.screens.deckbox.tab(S);
+  ...gxHooks('dkSel', ui => DSUI.screens.deckbox.acts.go(ui)),
+  stage(S, ui) { const t = DSUI.screens.deckbox.tab(S); if (this.look === 'b') return dkG(S, ui);
     return `<div class="f-blur"></div>${head('Everything in the game is bought with gold', 'Deck Box')}${purse(S)}${ftabs(ui, dkTabs(S).map((n, i) => { const k = i ? dkRows(S, i).filter(r => canBuy(S, r)).length : 0; return n + (k ? ' · ' + k : ''); }), t, 'left:6q;top:15.6q')}
     <div data-part="rows"></div><div class="abs" data-part="side" style="left:112q;top:22q;width:60q"></div>
     ${foot(ui, [ui.P('A', t === 0 ? 'Claim' : 'Buy')].concat(t === 4 ? [ui.P('Y', 'Refund all')] : [], [ui.P('B', 'Back')]), false)}`; },
   parts: {
+    gxh(S, ui) { return gxTabs(ui, dkTabNames(S), DSUI.screens.deckbox.tab(S), 'tab'); },
+    gxl(S) { const t = DSUI.screens.deckbox.tab(S), L = dkRows(S, t), sel = Math.max(0, Math.min(L.length - 1, S.dkSel | 0)); S.dkSel = sel;
+      return gxPlateList(L.map(r => dkPlate(S, r)), 'dkSel', sel, t ? 'Nothing is waiting. When a feat earns you a board, it comes here to be bought.' : 'Every feat is done.'); },
+    gxd(S, ui) { const t = DSUI.screens.deckbox.tab(S), L = dkRows(S, t), r = L[Math.max(0, Math.min(L.length - 1, S.dkSel | 0))]; if (!r) return '';
+      return r.kind === 'task' ? gxTaskDet(ui, r, 'Task') : dkShelfDet(S, ui, t, r); },
     rows(S) { const t = DSUI.screens.deckbox.tab(S), L = dkRows(S, t), sel = Math.min(Math.max(0, L.length - 1), S.dkSel || 0), two = L.length > 10, per = two ? Math.ceil(L.length / 2) : L.length, cw = two ? 50 : 104, top = 24, rh = Math.min(6.6, (87 - top) / Math.max(1, per));
       if (!L.length) return `<div class="abs f-info" style="left:6q;top:27q;width:96q;color:var(--fg2)">Nothing is waiting. When a feat earns you a board, it comes here to be bought.</div>`;
       const price = r => r.kind === 'task' ? (r.has ? '<span>Done</span>' : `<span class="mut">${Math.round(r.p * 100)}%</span>`) : r.has ? `<span>${r.kind === 'up' ? 'Max' : r.kind === 'door' ? 'Open' : 'Yours'}</span>` : r.need != null ? `<span class="mut">after ${esc(r.kind === 'up' ? unl(r.need).n : needName(r.need).replace(/^(Summon Zone|Sleeve slot) /, 'Zone ').replace(/^Roster place /, 'place '))}</span>` : `<span class="${r.cost <= S.gold ? '' : 'mut'}">${GOLD} ${r.cost}</span>`;
@@ -476,7 +621,10 @@ DSUI.define('deckbox', { name: 'Deck Box', group: 'Home', kind: 'menu', over: tr
         ${r.kind === 'task' ? `<div class="f-prog"><b style="width:${Math.min(100, r.p * 100)}%"></b></div>` : ''}
         ${r.kind !== 'task' && !r.has ? `<div class="f-info" style="font-size:1.8q;margin-top:2q">${r.need != null ? 'Comes after ' + esc(needName(r.need)) + '. ' : ''}${r.cost > S.gold ? 'Short by ' + GOLD + ' ' + (r.cost - S.gold) : 'Left after: ' + GOLD + ' ' + (S.gold - r.cost)}</div>` : ''}
         <div class="f-info" style="font-size:1.6q;margin-top:2.4q;color:var(--fg2)">${DSAYS[t]}</div>`; } },
-  acts: { buy(ui, i, node) { const S = ui.state, t = DSUI.screens.deckbox.tab(S), r = dkRows(S, t)[i]; if (!r) return; const no = m => { ui.emit('sfx', { name: 'no' }); ui.shake(1); if (m) ui.toast({ color: '#ff8a4c', cap: 'Deck Box', title: m }); };
+  acts: { tab(ui, i) { const S = ui.state; if (+i === DSUI.screens.deckbox.tab(S)) return; S.dkTab = +i; S.dkSel = 0; ui.emit('sfx', { name: 'tab' }); ui.show('deckbox', { instant: true, replace: true, push: false }); },
+    tile(ui) { DSUI.screens.deckbox.gxTile(ui); },
+    go(ui) { const S = ui.state; DSUI.screens.deckbox.acts.buy(ui, S.dkSel | 0, ui.el.querySelector('.stage .gx-p.sel') || ui.el.querySelector('.stage .gx-go')); },
+    buy(ui, i, node) { const S = ui.state, t = DSUI.screens.deckbox.tab(S), r = dkRows(S, t)[i]; if (!r) return; const no = m => { ui.emit('sfx', { name: 'no' }); ui.shake(1); if (m) ui.toast({ color: '#ff8a4c', cap: 'Deck Box', title: m }); };
       if (r.kind === 'task') return r.has ? ui.toast({ color: '#e9c46a', cap: 'Done', title: r.n, text: 'Its reward was paid when you finished it.' }) : no('Not done yet');
       if (r.has) { if (r.id === 'stakes') { ui.emit('sfx', { name: 'tab' }); return ui.show('stakes'); } if (r.id === 'oaths') return ui.toast({ color: '#e9c46a', cap: 'Oaths', title: 'Swear them on the land screen' }); return no(); }
       if (r.need != null) return no(/^beat-/.test(r.need) ? 'Beat the god first' : 'Buy ' + unl(r.need).n + ' first'); if (S.gold < r.cost) return no(GOLD + ' ' + (r.cost - S.gold) + ' short');
@@ -485,9 +633,9 @@ DSUI.define('deckbox', { name: 'Deck Box', group: 'Home', kind: 'menu', over: tr
       else S.bought = Object.assign({}, S.bought, { [r.id]: true });
       Object.assign(S, DSUI.charges(S)); ui.set({ gold: S.gold - r.cost }); ui.emit('act', { screen: 'deckbox', name: 'bought', arg: r.kind + ':' + r.id }); ui.emit('sfx', { name: 'buy', arg: r.kind });
       ui.burstAt(node, { n: r.kind === 'up' ? 18 : 44, color: '#e9c46a', power: r.kind === 'up' ? .7 : 1.1 });
-      if (r.kind !== 'up') { ui.flash('#e9c46a', .2); ui.shake(1); const pic = r.art.img ? ui.img(r.art.img) : `<span class="dkm ${r.art.cls} on" style="width:100%;height:100%;font-size:6q">${r.art.mark}</span>`;
-        const n = ui.pop(`<div class="grow"><div class="card t-m foil unl">${pic}</div><div><div class="cap vi" style="letter-spacing:.3em">${r.kind === 'board' ? 'Yours to ride' : 'Unlocked'}</div><div class="disp chroma" style="font-size:5.4q">${esc(r.n)}</div><div class="f2" style="font-size:2.1q">${r.kind === 'board' ? 'Wear it in the Wardrobe.' : 'It works from your next run.'}</div></div></div>`, ui.beatMs() * 6);
-        ui.burstAt(n, { n: 70, colors: ['#e9c46a', '#ffffff', '#b26bff', '#5ef2ff'], power: 1.3 }); }
+      if (r.kind !== 'up') { ui.flash('#e9c46a', .2); ui.shake(1); const lb = ui.el.classList.contains('look-b'), pic = r.art.img ? ui.img(r.art.img) : lb ? `<span class="mk">${esc(r.art.mark)}</span>` : `<span class="dkm ${r.art.cls} on" style="width:100%;height:100%;font-size:6q">${r.art.mark}</span>`;
+        const n = ui.pop(`<div class="grow">${lb ? `<div class="gx-pw">${pic}</div>` : `<div class="card t-m foil unl">${pic}</div>`}<div><div class="cap vi" style="letter-spacing:.3em">${r.kind === 'board' ? 'Yours to ride' : 'Unlocked'}</div><div class="disp chroma" style="font-size:5.4q">${esc(r.n)}</div><div class="f2" style="font-size:2.1q">${r.kind === 'board' ? 'Wear it in the Wardrobe.' : 'It works from your next run.'}</div></div></div>`, ui.beatMs() * 6);
+        ui.burstAt(n, { n: 70, colors: lb ? ['#f0c24b', '#f2e6cb', '#e3b06a'] : ['#e9c46a', '#ffffff', '#b26bff', '#5ef2ff'], power: 1.3 }); }
       if (r.kind === 'board') ui.show('deckbox', { instant: true, replace: true, push: false }); else ui.refresh(); } },
   refund(ui) { const S = ui.state; if (DSUI.screens.deckbox.tab(S) !== 4) return; let back = 0; D().deck.forEach((u, i) => { for (let k = 0; k < ((S.ranks || {})[i] || 0); k++) back += u.costs[k]; }); if (!back) return ui.emit('sfx', { name: 'no' }); S.ranks = {}; Object.assign(S, DSUI.charges(S)); ui.set({ gold: S.gold + back }); ui.emit('act', { screen: 'deckbox', name: 'refund', arg: back }); ui.refresh(); },
   keys: { LB(ui) { DSUI.screens.deckbox.turn(ui, dkTabs(ui.state).length - 1); }, RB(ui) { DSUI.screens.deckbox.turn(ui, 1); }, Y(ui) { DSUI.screens.deckbox.refund(ui); }, X(ui) { DSUI.screens.deckbox.refund(ui); } },
@@ -523,11 +671,34 @@ DSUI.charges = S => { const rk = n => (S.ranks || {})[D().deck.findIndex(u => u.
 
 /* Records and Stakes: two plain ledgers behind their doors. What they hold is PROPOSED here until the Bible says (Records: no rule yet. Stakes: RUN-21). */
 DSUI.ledger = (...a) => ledger(...a);       /* the game fills Records from the save (src/ui/dsui-bridge.js) */
+/* side(S): {cap, rows: [[words, number]]} (or, from an older bridge, its HTML) */
+const sideHTML = sd => typeof sd === 'string' ? sd : sd ? cb(esc(sd.cap), sd.rows.map(([a, b]) => tl(esc(a), esc(b))).join('')) : '';
+const gxLines = more => `<div class="gx-lines">${(more || []).map(([a, b]) => `<div><span>${esc(a)}</span>${b ? `<b>${esc(b)}</b>` : ''}</div>`).join('')}</div>`;
+/* Records and Stakes on the grid (owner 10 Dec 6:47 PM ET, page version 17 "grid4"): a title and the gold, big plates (name, a state in small caps, a line of words).
+   Records: a land you can ride is a bright plate, a sealed land a dark one with how to break its seal; the picked land's window and its bests on the right, a page of
+   numbers for the rest, and the side's totals as the last plate. Nothing to press. Stakes only explains: its plates take no tap, and "What it pays" stands in the panel.
+   (Its old "Your highest" numbers were the kit's own stand-ins, the game keeps no such record, so the grid leaves them out, as the approved page did.) */
+function ledgerList(id, rows, side, S) { const L = rows(S).slice(); if (id === 'records') { const sd = side(S); if (sd && typeof sd === 'object') L.push({ n: sd.cap, v: '', sub: sd.rows.slice(0, 3).map(([a, b]) => a + ' ' + b).join(' · '), more: sd.rows }); } return L; }
+const WIN = '<div class="gx-win{u}"><i class="sun"></i><i class="d1"></i><i class="d2"></i></div>';
+function ledgerDet(id, L, sel, ui) {
+  if (id === 'stakes') { const r = L.find(x => x.n === 'What it pays'); if (!r) return ''; return `${WIN.replace('{u}', '')}<div class="gx-coin"><i></i><i></i><i></i></div>
+    <div class="gx-meta"><span class="chip" style="--c:var(--lbU)">Stakes</span><span class="st">${esc(r.n)}</span></div><div class="gx-name">${esc(r.v.charAt(0).toUpperCase() + r.v.slice(1))}</div><p class="gx-text">${esc(r.sub)}</p>`; }
+  const r = L[sel]; if (!r) return ''; const meta = chip => `<div class="gx-meta"><span class="chip" style="--c:var(--lbU)">${chip}</span><span class="st">${esc(r.v)}</span></div>`;
+  if (sel < D().maps.length) return `<div class="gx-dl low">${WIN.replace('{u}', r.off ? ' unk' : '')}${meta('Land')}<div class="gx-name${r.off ? ' unk' : ''}">${esc(r.n)}</div>${r.off ? `<div class="gx-lines"><p>${esc(r.sub)}</p></div>` : gxLines(r.more)}</div>`;
+  return `<div class="gx-dl bare">${meta('Records')}<div class="gx-name">${esc(r.n)}</div>${gxLines(r.more)}</div>`; }
 function ledger(id, name, cap, rows, side) {
-  DSUI.define(id, { name, group: 'Home', kind: 'menu', sky: skyMenu, back: backOr('title'),
-    stage(S, ui) { const L = rows(S), sel = Math.min(L.length - 1, S[id + 'Sel'] || 0);
+  DSUI.define(id, { name, group: 'Home', kind: 'menu', sky: skyMenu, look: 'b', back: backOr('title'),
+    ...(id === 'stakes' ? { enter(ui) { if (this.look === 'b') gxEnter(ui); } } : gxHooks(id + 'Sel', () => {})),       /* Stakes has nothing to pick */
+    parts: {
+      gxl(S) { const L = ledgerList(id, rows, side, S); if (id === 'stakes') return gxPlateList(L.filter(r => r.n !== 'What it pays').map(r => ({ n: r.n, t: r.sub, low: r.v, flat: true })), '', -1);
+        const sel = Math.max(0, Math.min(L.length - 1, S[id + 'Sel'] | 0)); S[id + 'Sel'] = sel;
+        return gxPlateList(L.map(r => ({ n: r.n, t: r.sub, st: r.v, dim: r.off })), id + 'Sel', sel); },
+      gxd(S, ui) { const L = ledgerList(id, rows, side, S); return ledgerDet(id, L, Math.max(0, Math.min(L.length - 1, S[id + 'Sel'] | 0)), ui); } },
+    acts: { tile() {} },
+    stage(S, ui) { if (this.look === 'b') return gxPlates(ui, { head: `<div class="gx-title">${esc(name)}</div>`, big: true, foot: ui.P('B', 'Back') });
+      const L = rows(S), sel = Math.min(L.length - 1, S[id + 'Sel'] || 0);
       return `${head(cap, name)}${purse(S)}<div class="abs" style="left:6q;right:6q;top:20q;display:grid;grid-template-columns:1fr 1fr;gap:1.4q 3q">${L.map((r, i) => `<div class="rq rel" data-f ${i === sel ? 'data-first' : ''} data-id="${id}${i}" data-set="${J({ [id + 'Sel']: i })}" data-in style="padding:1.6q 2.4q;${r.off ? 'opacity:.5' : ''}"><div style="display:flex;justify-content:space-between;gap:2q;align-items:baseline"><span class="disp" style="font-size:2.9q">${esc(r.n)}</span><span class="num ${r.off ? 'mut' : 'gold'}" style="font-size:2.1q">${esc(r.v)}</span></div><div class="f2" style="font-size:1.9q;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.sub)}</div></div>`).join('')}</div>${foot(ui, [ui.P('B', 'Back')], true)}`; },
-    comp(S) { const L = rows(S), r = L[Math.min(L.length - 1, S[id + 'Sel'] || 0)]; return cb(name, `<div class="disp gold" style="font-size:4.6q">${esc(r.n)}</div><p class="f2" style="font-size:2.3q">${esc(r.sub)}</p>`) + cb('', r.more.map(([a, b]) => tl(a, esc(b))).join('')) + side(S); } }); }
+    comp(S) { if (this.look === 'b') return ''; const L = rows(S), r = L[Math.min(L.length - 1, S[id + 'Sel'] || 0)]; return cb(name, `<div class="disp gold" style="font-size:4.6q">${esc(r.n)}</div><p class="f2" style="font-size:2.3q">${esc(r.sub)}</p>`) + cb('', r.more.map(([a, b]) => tl(a, esc(b))).join('')) + sideHTML(side(S)); } }); }
 /* Records (ECON-07): your bests on one page. Each map's best run by mode, each place's best combo and line, the Last Hand's best score, the tallies of the last 20 runs. Later the daily seed and your own ghost (STUDIO-10) */
 const MODES = ['Easy', 'Medium', 'Hard'];
 ledger('records', 'Records', 'Your bests, on one page', S => { const a = all(S), rows = D().maps.map((m, i) => { const o = own.map(S, i), lv = a ? 3 - (i > 5 ? 1 : 0) - (i > 2 ? 1 : 0) : (o ? 1 : 0);
@@ -536,7 +707,7 @@ ledger('records', 'Records', 'Your bests, on one page', S => { const a = all(S),
     return { n: m.name, v: lv ? MODES[lv - 1] : 'not cleared', sub: 'Best run, by mode: ' + (a ? MODES.slice(0, lv).map((x, k) => x[0] + ' ' + run(k).split(' ·')[0]).join(' · ') : 'Easy 12,480'), more: MODES.map((x, k) => ['Best run · ' + x, run(k)]).concat([['Best combo in a place', (a ? 48220 - i * 3100 : 12480).toLocaleString('en-US')], ['Best line in a place', (a ? 9400 - i * 480 : 2200).toLocaleString('en-US')]]) }; });
   const last = [['Best combo, per place', a ? '80 places' : '3 places', [['The best combo and the best line of every place you have ridden', ''], ['Top place', a ? 'The Herald\'s Court' : 'The Four Graves']]], ['The Last Hand', a ? '412,600' : 'not reached', [['Best score', a ? '412,600' : 'none yet'], ['Reached on', 'Hard only']]], ['The last 20 runs', a ? '14 won' : '1 fell', [['Runs shown', a ? '20' : '1'], ['Won', a ? '14' : '0'], ['Fell', a ? '6' : '1'], ['Longest', a ? '36:00' : '3:39']]]];
   return rows.concat(last.map(([n, v, more]) => ({ n, v, sub: more.filter(m => m[1]).map(m => m[0] + ' ' + m[1]).join(' · ') || more[0][0], more }))); },
-  S => cb('All your rides', tl('Runs', all(S) ? '212' : '1') + tl('Gold banked in all', GOLD + ' ' + (all(S) ? '148,300' : '61')) + tl('Fusions made', all(S) ? '96' : '0')));
+  S => ({ cap: 'All your rides', rows: [['Runs', all(S) ? '212' : '1'], ['Gold banked in all', GOLD + ' ' + (all(S) ? '148,300' : '61')], ['Fusions made', all(S) ? '96' : '0']] }));
 ledger('stakes', 'Stakes', 'More enemies, and more of everything they drop', S => [
   { n: 'It starts from the difficulty', v: 'at the start', sub: 'A harder difficulty begins a run with higher Stakes.', more: [['Hard', 'starts highest'], ['Easy', 'starts lowest']] },
   { n: 'It climbs as you ride', v: '+2% a minute', sub: 'Every minute you stay alive, the band plays for more.', more: [['Each minute', '+2%'], ['Enemies, at the most', 'six times']] },
@@ -544,29 +715,46 @@ ledger('stakes', 'Stakes', 'More enemies, and more of everything they drop', S =
   { n: 'A risk item', v: 'while you hold it', sub: 'Some items raise the Stakes for as long as they ride with you.', more: [['Lasts', 'while you hold it']] },
   { n: 'High Flow', v: 'while it lasts', sub: 'Keep the combo alive and the Stakes stay up.', more: [['Lasts', 'while the Flow is high']] },
   { n: 'What it pays', v: 'everything', sub: 'More XP, gold, drops, rarity and score, along with more enemies.', more: [['XP and gold', 'more'], ['Drops and rarity', 'more'], ['Score', 'more']] }],
-  S => cb('Your highest', tl('Easy', '×' + (all(S) ? '3.1' : '1.2')) + tl('Medium', all(S) ? '×4.0' : 'not ridden') + tl('Hard', all(S) ? '×4.6' : 'not ridden')));
+  S => ({ cap: 'Your highest', rows: [['Easy', '×' + (all(S) ? '3.1' : '1.2')], ['Medium', all(S) ? '×4.0' : 'not ridden'], ['Hard', all(S) ? '×4.6' : 'not ridden']] }));
 
-/* Options: the three tabs and rows Randall approved (UI-09). Every row is one the game reads. */
+/* Options: the three tabs and rows the owner approved (UI-09). Every row is one the game reads. */
 const OPT = [
   ['Controls', [['camSpeed', 'Camera speed', 'slider', 'How fast the camera turns, for the input you are using now.'], ['invert', 'Invert camera', ['Off', 'On'], 'Flips up and down on the camera.'], ['follow', 'Camera follow', ['Off', 'Smooth', 'Tight'], 'How closely the camera swings behind the card.'], ['vibe', 'Vibration', ['Off', 'On'], 'Controller rumble. Pads only.'], ['icons', 'Button icons', ['Automatic', 'Letters', 'Shapes', 'Positions'], 'Which marks the prompts show. Automatic follows the pad in your hand.'], ['assist', 'Riding assist', ['Off', 'On'], 'Touch only: the card steers a little toward rails and ramps.'], ['tHand', 'Touch hand', ['Right', 'Left'], 'Touch only: which thumb holds the buttons. Left swaps the two sides.'], ['tSize', 'Touch buttons', ['Small', 'Medium', 'Large'], 'Touch only: how big the buttons are.'], ['tStick', 'Touch stick', ['Floating', 'Fixed'], 'Touch only: floating puts the stick where your thumb lands. Fixed keeps it in the corner.']]],
   ['Sound', [['vMaster', 'Master', 'slider', 'Everything.'], ['vMusic', 'Music', 'slider', 'The band.'], ['vFx', 'Effects', 'slider', 'Battle, riding, the world and rewards together.'], ['vMenu', 'Menus', 'slider', 'Clicks, cards and the mouth.']]],
   ['Visual', [['gfx', 'Graphics', ['Low', 'Medium', 'High'], 'How much the world draws.'], ['fps', 'Frame rate', ['30', '60', '120'], '120 where the screen allows it.'], ['fov', 'Field of view', 'slider', 'How wide the camera sees.'], ['shake', 'Screen shake', ['Off', 'Low', 'Full'], 'How hard big hits move the camera.'], ['fxop', 'Effects', ['Auto', '100%', '75%', '50%', '25%'], 'Auto fades your summons\' effects as they pile up. Boss tells, warnings and rails never fade.'], ['dmg', 'Damage numbers', ['Off', 'On'], 'The numbers over enemies.'], ['marker', 'Player marker', ['Off', 'On'], 'A ring under your card in a crowd.'], ['reduce', 'Reduce motion', ['Off', 'On'], 'Calms pulses, flashes and screen changes.']]]
 ];
-DSUI.define('options', { name: 'Options', group: 'Home', kind: 'menu', over: true,
-  stage(S, ui) { return `<div class="f-blur"></div>${head('Every row here changes the game', 'Options')}${ftabs(ui, OPT.map(o => o[0]), S.oTab || 0, 'left:6q;top:15.6q')}
+/* the guide on Options' right side: what each button does on the card, by touch or by pad */
+const TOUCH_GUIDE = [['Left thumb', 'Steer, anywhere on the left. Sideways in the air spins.'], ['Right thumb', 'Drag the empty right side to look around.'], ['OLLIE', 'Hold to load the pop.'], ['FLIP', 'Flips the card.'], ['GRAB', 'Grab. Down and grab in the air is the Slam Drop.'], ['GRIND', 'Reads USE when something near answers it.'], ['BOOST', 'Spends the charge.'], ['SPECIAL', 'Shows only when it is ready.'], ['Tap a card', 'Peek at a summon or Sleeve in a run.']];
+const PAD_GUIDE = [['A', 'Ollie (hold to load the pop)'], ['X', 'Flip'], ['B', 'Grab'], ['Y', 'Action when something answers, or Grind'], ['LB', 'Spin left'], ['RB', 'Spin right'], ['LT', 'Revert and manual'], ['RT', 'Boost'], ['MENU', 'Pause'], ['VIEW', 'Map and build']];
+/* Options on the grid (owner 10 Dec 6:47 PM ET, page version 17 "grid4"): the three tabs; every setting a full-width row changed in place with its arrows (a slider is a
+   ten-block bar and its number); the picked one on the right with its words and the guide. Back and Reset tab in the footer, no gold button. A tap on a row picks it,
+   a tap on an arrow changes it; with a pad, left and right change the picked row and A steps it on */
+const optRow = (S, [k, n, kind], i, sel) => { const v = S.opt[k], ar = (d, c) => `<s data-f data-id="o${k}${d < 0 ? '-' : '+'}" data-adj="${k}" data-set="${J({ oSel: i })}" data-act="${d < 0 ? 'dn' : 'up'}:${k}">${c}</s>`;
+  return `<div class="gx-o${i === sel ? ' sel' : ''}" data-f ${i === sel ? 'data-first' : ''} data-id="o${k}" data-adj="${k}" data-set="${J({ oSel: i })}" data-act="step:${k}"><b>${n}</b><span>${ar(-1, '‹')}${kind === 'slider' ? gxBlocks(v / 100, 10, 'ob') + `<span class="ov">${v}</span>` : `<span class="ov">${kind[v]}</span>`}${ar(1, '›')}</span></div>`; };
+const optG = (S, ui) => `<div class="gx nr pl op"><div class="gx-in">${gxTabs(ui, OPT.map(o => o[0]), S.oTab || 0, 'otab')}<div class="gx-grid gx-rows" data-part="gxl"></div><div class="gx-sb"><i></i></div>
+  <div class="gx-det" data-part="gxd"></div><div class="gx-ft">${ui.P('B', 'Back')}${ui.P('Y', 'Reset tab')}</div></div></div>`;
+DSUI.define('options', { name: 'Options', group: 'Home', kind: 'menu', over: true, look: 'b',
+  ...gxHooks('oSel', () => {}),
+  stage(S, ui) { if (this.look === 'b') return optG(S, ui); return `<div class="f-blur"></div>${head('Every row here changes the game', 'Options')}${ftabs(ui, OPT.map(o => o[0]), S.oTab || 0, 'left:6q;top:15.6q')}
     <div data-part="rows"></div><div class="abs" data-part="side" style="left:112q;top:22q;width:60q"></div>
     ${foot(ui, [ui.P('A', 'Change'), ui.P('Y', 'Reset tab'), ui.P('B', 'Back')], false)}`; },
-  parts: { rows(S) { const rows = OPT[S.oTab || 0][1], top = 24, rh = Math.min(6.6, 62 / rows.length);
+  parts: {
+    gxl(S) { const rows = OPT[S.oTab || 0][1], sel = Math.max(0, Math.min(rows.length - 1, S.oSel | 0)); S.oSel = sel; return rows.map((r, i) => optRow(S, r, i, sel)).join(''); },
+    gxd(S, ui) { const tab = OPT[S.oTab || 0], r = tab[1][S.oSel | 0] || tab[1][0], touch = ui.pad === 'touch';
+      return `<div class="gx-dl flow"><div class="gx-name">${r[1]}</div><p class="gx-text">${r[3]}</p><div class="gx-legend"><h6>${touch ? 'On the card · touch' : 'On the card'}</h6>${(touch ? TOUCH_GUIDE : PAD_GUIDE).map(([b, w]) => `<div>${touch ? `<b>${b}</b>` : `<i class="gk">${ui.g(b)}</i>`}<span>${w}</span></div>`).join('')}</div></div>`; },
+    rows(S) { const rows = OPT[S.oTab || 0][1], top = 24, rh = Math.min(6.6, 62 / rows.length);
       return rows.map(([k, n, kind], i) => { const v = S.opt[k];
         return `<div class="f-row" data-f ${i === 0 ? 'data-first' : ''} data-id="o${k}" data-adj="${k}" data-set="${J({ oSel: i })}" data-act="step:${k}" style="left:6q;top:${top + i * rh}q;width:100q;height:${rh - .4}q"><div class="l"><div class="disp">${n}</div></div><div class="r num">${kind === 'slider' ? `<span class="f-sl"><i><b style="width:${v}%"></b></i><span style="min-width:3.4q;text-align:right">${v}</span></span>` : `<span class="mut">‹</span><span>${kind[v]}</span><span class="mut">›</span>`}</div></div>`; }).join(''); },
     side(S, ui) { const tab = OPT[S.oTab || 0], r = tab[1][S.oSel || 0] || tab[1][0];
       return `<div class="cap">${tab[0]}</div><div class="disp gold" style="font-size:4.6q;margin-top:.8q">${r[1]}</div><div class="f-info" style="font-size:1.8q;margin-top:1.2q">${r[3]}</div>
-        <div class="cap" style="margin-top:3.4q;margin-bottom:1.4q">${ui.pad === 'touch' ? 'On the card · touch' : 'On the card'}</div>${ui.pad === 'touch' ? [['Left thumb', 'Steer, anywhere on the left. Sideways in the air spins.'], ['Right thumb', 'Drag the empty right side to look around.'], ['OLLIE', 'Hold to load the pop.'], ['FLIP', 'Flips the card.'], ['GRAB', 'Grab. Down and grab in the air is the Slam Drop.'], ['GRIND', 'Reads USE when something near answers it.'], ['BOOST', 'Spends the charge.'], ['SPECIAL', 'Shows only when it is ready.'], ['Tap a card', 'Peek at a summon or Sleeve in a run.']].map(([b, t]) => `<div class="f-ctl"><span class="gold num" style="display:inline-block;min-width:13q;font-size:1.6q;letter-spacing:.08em">${b}</span><span>${t}</span></div>`).join('') : [['A', 'Ollie (hold to load the pop)'], ['X', 'Flip'], ['B', 'Grab'], ['Y', 'Action when something answers, or Grind'], ['LB', 'Spin left'], ['RB', 'Spin right'], ['LT', 'Revert and manual'], ['RT', 'Boost'], ['MENU', 'Pause'], ['VIEW', 'Map and build']].map(([b, t]) => `<div class="f-ctl">${ui.g(b)}<span>${t}</span></div>`).join('')}`; } },
+        <div class="cap" style="margin-top:3.4q;margin-bottom:1.4q">${ui.pad === 'touch' ? 'On the card · touch' : 'On the card'}</div>${ui.pad === 'touch' ? TOUCH_GUIDE.map(([b, t]) => `<div class="f-ctl"><span class="gold num" style="display:inline-block;min-width:13q;font-size:1.6q;letter-spacing:.08em">${b}</span><span>${t}</span></div>`).join('') : PAD_GUIDE.map(([b, t]) => `<div class="f-ctl">${ui.g(b)}<span>${t}</span></div>`).join('')}`; } },
   adjust(ui, k, dir) { const S = ui.state, row = OPT[S.oTab || 0][1].find(r => r[0] === k); if (!row) return;
     if (row[2] === 'slider') S.opt[k] = Math.max(0, Math.min(100, S.opt[k] + dir * 5)); else S.opt[k] = (S.opt[k] + dir + row[2].length) % row[2].length;
     if (k === 'reduce') ui.reduce(S.opt[k] === 1); ui.emit('act', { screen: 'options', name: 'set', arg: k + '=' + S.opt[k] }); },
-  acts: { step(ui, k) { DSUI.screens.options.adjust(ui, k, 1); ui.refresh(); } },
-  comp(S) { const r = OPT[S.oTab || 0][1][S.oSel || 0] || OPT[S.oTab || 0][1][0]; return cb(OPT[S.oTab || 0][0], `<div class="disp gold" style="font-size:4.4q">${r[1]}</div><p class="f2" style="font-size:2.4q">${r[3]}</p>`) + cb('', `<p class="mut" style="font-size:2.1q;margin:0">Every row here changes the game. Rows the game does not read are not shown.</p>`); },
+  acts: { step(ui, k) { const O = DSUI.screens.options; if (O.look === 'b' && (ui._gxFresh || ui.pad === 'touch')) return; O.adjust(ui, k, 1); ui.refresh(); },       /* on the grid a tap on a row picks it; its arrows change it */
+    dn(ui, k) { DSUI.screens.options.adjust(ui, k, -1); ui.refresh(); ui.emit('sfx', { name: 'tick' }); }, up(ui, k) { DSUI.screens.options.adjust(ui, k, 1); ui.refresh(); ui.emit('sfx', { name: 'tick' }); },
+    otab(ui, i) { const S = ui.state; if (+i === (S.oTab || 0)) return; S.oTab = +i; S.oSel = 0; ui.emit('sfx', { name: 'tab' }); ui.show('options', { instant: true, replace: true, push: false }); } },
+  comp(S) { if (this.look === 'b') return ''; const r = OPT[S.oTab || 0][1][S.oSel || 0] || OPT[S.oTab || 0][1][0]; return cb(OPT[S.oTab || 0][0], `<div class="disp gold" style="font-size:4.4q">${r[1]}</div><p class="f2" style="font-size:2.4q">${r[3]}</p>`) + cb('', `<p class="mut" style="font-size:2.1q;margin:0">Every row here changes the game. Rows the game does not read are not shown.</p>`); },
   keys: { LB(ui) { ui.state.oTab = ((ui.state.oTab || 0) + 2) % 3; ui.state.oSel = 0; ui.show('options', { instant: true, push: false }); }, RB(ui) { ui.state.oTab = ((ui.state.oTab || 0) + 1) % 3; ui.state.oSel = 0; ui.show('options', { instant: true, push: false }); },
     Y(ui) { const S = ui.state, D0 = S.optDef || DSUI.optDefaults();       /* Reset tab: the rows of this tab go back to the defaults (the game's own for this device, S.optDef), each one sent like a change so the game hears it */
       for (const [k] of OPT[S.oTab || 0][1]) if (D0[k] !== undefined && S.opt[k] !== D0[k]) { S.opt[k] = D0[k]; if (k === 'reduce') ui.reduce(D0[k] === 1); ui.emit('act', { screen: 'options', name: 'set', arg: k + '=' + D0[k] }); }
@@ -1685,5 +1873,5 @@ DSUI.touchBind = ui => { const root = ui.el.querySelector('[data-tc]'); if (!roo
 DSUI.touchUse = (ui, label) => { ui.state.tAct = label ? 'USE' : 'GRIND'; const t = ui.el.querySelector('.tb.action .tbl'); if (t) t.textContent = ui.state.tAct; const n = ui.el.querySelector('.tb.action'); if (n) n.classList.toggle('use', !!label); };
 
 /* the pages of the Home group lie over the blurred last-map world, like the Loadout (BUILD-SPEC: all pages share the same look) */
-['quests', 'looks', 'records', 'stakes'].forEach(id => { const sc = DSUI.screens[id]; if (!sc || sc.kind === 'world') return; const st = sc.stage; sc.over = true; if (st) sc.stage = function (S, ui) { return '<div class="f-blur"></div>' + st.call(sc, S, ui); }; });
+['quests', 'looks', 'records', 'stakes'].forEach(id => { const sc = DSUI.screens[id]; if (!sc || sc.kind === 'world') return; const st = sc.stage; sc.over = true; if (st) sc.stage = function (S, ui) { return (sc.look === 'b' ? '' : '<div class="f-blur"></div>') + st.call(sc, S, ui); }; });       /* the grid's ground is opaque: no blur under it */
 })(typeof globalThis !== 'undefined' ? globalThis : window);
