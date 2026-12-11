@@ -2,7 +2,7 @@
 // meta.wardrobe = { wear: {duelist: {suit, board}}, suits: ['<duelist>:<i>' bought], boards: ['<duelist>:<k>' bought] }.
 // A thing is EARNED first, then BOUGHT with gold: boards on the Deck Box's Unlocks shelf (the kit's own rows), skins in the Wardrobe.
 // What this build can tell from the save:
-//   boards: k 0 comes with the character; "Clear <map>" (as the character when it says so), "Clear any map on Hard as ...", "Clear all eight maps on Hard as ...",
+//   boards: k 0 comes with the character; "Clear <map>" (as the character when it says so), "Clear any map on Hard as ...", "Clear all three maps on Hard as ...",
 //           "Ride one N combo as ..." and "Snap N enemies on your tripwires in one run as ..." are read from the map records, the character's best combo and best snaps. Any other rule is not tracked yet, so that board stays locked.
 //   skins:  the Bible leaves how a skin is earned open ("earned on a map"). Read here as: skin i (1 to 9) is earned by winning i runs as that character.
 //           Prices are the Bible's recommended ladder (ECON-17): 300 Common, 1,000 Uncommon, 3,000 Rare, 10,000 for a god's Epic. The master skin (10) is never bought:
@@ -20,7 +20,7 @@ const mapByName = text => MAPS.find(m => text.toLowerCase().startsWith(m.name.to
 // is board k of duelist d (the kit's entry: {id, boards: [{earn, coins}]}) earned in this save? false when its rule is not one this build tracks
 export function boardEarned(meta, d, k) {
   if (k === 0) return true; const b = d.boards[k]; if (!b) return false; const t = String(b.earn || ''), who = / as [A-Z]/.test(t) ? d.id : null;
-  if (/^Clear all eight maps on Hard/.test(t)) return MAPS.every(m => clearedBy(meta, m.id, who, ['hard']));
+  if (/^Clear all three maps on Hard/.test(t)) return MAPS.every(m => clearedBy(meta, m.id, who, ['hard']));
   if (/^Clear any map on Hard/.test(t)) return MAPS.some(m => clearedBy(meta, m.id, who, ['hard']));
   let m = /^Clear (.+)$/.exec(t); if (m) { const map = mapByName(m[1]); return !!map && clearedBy(meta, map.id, who); }
   m = /^Ride one ([\d,]+) combo/.exec(t); if (m) return (((meta.mastery || {})[d.id] || {}).combo || 0) >= +m[1].replace(/,/g, '');

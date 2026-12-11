@@ -1,4 +1,4 @@
-// ---------- Motion cast: Mira, Rune Scribe (Stormglass Flats rival, Lightning). DESIGN ONLY. Parts: card trail legs torso armL armR head ringA.
+// ---------- Motion cast: Mira, Rune Scribe (Frostbound Archive rival, Lightning). DESIGN ONLY. Parts: card trail legs torso armL armR head ringA.
 // How she moves: quick and exact, like a pen stroke. Small sharp moves that land on the beat and stop dead; the lightning quill (in the front
 // hand, armL) is always writing something, the bare tattooed back arm (armR) rests on the hip or offers itself as the page. Her orbiting pages
 // (ringA) are her mood: they tighten when she hides, rise and spread when she is pleased, scatter when she is hit. Tempo 118/126/108: snap.

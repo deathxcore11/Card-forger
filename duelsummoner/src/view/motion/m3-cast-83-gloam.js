@@ -1,4 +1,4 @@
-// ---------- Motion cast: Gloam, the Star Eater (SECRET duelist, Starless Vault, Dark). DESIGN ONLY.
+// ---------- Motion cast: Gloam, the Star Eater (SECRET duelist, the secret map, Dark). DESIGN ONLY.
 // Parts: card trail legs torso armL armR pet head ringA wingL wingR hindL hindR. armL/armR each hold an upper and a lower arm; pet is the black star.
 // How it moves: weightless and patient. It does not ride the card so much as hang over it on slow wingbeats, one beat to a stroke, the hind
 // wings a hair behind the fore wings. Every so often it shivers into a fast moth flutter. It never lets go of the black star (the last one,

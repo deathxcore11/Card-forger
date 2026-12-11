@@ -1,4 +1,4 @@
-// ---------- Motion cast: Oren, Page Binder (Dawn Causeway, Light). DESIGN ONLY. Parts: card trail legs torso armL armR head.
+// ---------- Motion cast: Oren, Page Binder (Frostbound Archive, Light). DESIGN ONLY. Parts: card trail legs torso armL armR head.
 // How he moves: an old scholar who reads as he rides. Stooped a little over the page, head down, everything a touch late and deliberate,
 // as if he finishes the sentence before he does the thing. The staff is his third leg: it taps the card on the downbeat, takes his weight
 // on a landing, raps for silence, and the caged sun at its top flares when he is suddenly, briefly spry. Tempo 92/100/80: ceremonial, unhurried.

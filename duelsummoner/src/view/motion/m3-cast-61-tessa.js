@@ -1,4 +1,4 @@
-// ---------- Motion cast: Tessa, Beast Warden (Sporefen, Poison). DESIGN ONLY. Parts: card trail legs torso armL armR head pet.
+// ---------- Motion cast: Tessa, Beast Warden (Ashen Orchard, Poison). DESIGN ONLY. Parts: card trail legs torso armL armR head pet.
 // The staff and its mushroom lamp are in armR (the back hand, at -x); the Bog Toad (pet) sits on the nose of the card at +x.
 // How she moves: a small gnome who bobs on every beat like the bog breathing. Busy, careful front hand (counting, patting, pointing);
 // the lamp swings a half beat behind her, and the toad copies whatever she does a beat late. The staff stays upright: it swings round

@@ -1,4 +1,4 @@
-// ---------- Motion cast: Quill, Venom Apothecary (Sporefen, Poison). DESIGN ONLY. Parts: card trail legs torso armL armR head.
+// ---------- Motion cast: Quill, Venom Apothecary (Ashen Orchard, Poison). DESIGN ONLY. Parts: card trail legs torso armL armR head.
 // The tasting vial is in armL (the front hand, held up at her lips at rest); a glowing flask hangs from armR (the back hand); the copper
 // still is on her back, part of the torso (its halo swells with fx.glow, and torso.sy makes it heave when it bubbles over).
 // How she moves: hunched and twitchy. Her bob sits on the off-beat like something bubbling, every move is a quick snap followed by a

@@ -1,4 +1,4 @@
-// ---------- Motion cast: Saba, Sunwarden (Dawn Causeway, Light). DESIGN ONLY. Parts: card trail legs torso armL armR head halo.
+// ---------- Motion cast: Saba, Sunwarden (Ashen Orchard, Light). DESIGN ONLY. Parts: card trail legs torso armL armR head halo.
 // How she moves: blindfolded and statue-still. She does not look, she listens: the head tilts toward sounds, never turns to see. Her body
 // makes small exact moves that land on the beat and nothing else; the dawn bell on its pole does the dancing for her, swinging behind
 // her shoulder like a pendulum that keeps the Causeway's time. When she rings it, the body stays still and the bell goes the whole arc.

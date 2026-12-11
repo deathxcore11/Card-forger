@@ -1,4 +1,4 @@
-// ---------- Motion cast: Tether, the Kite Dragon (Kite Steppe secret duelist, Wind). DESIGN ONLY. Parts: card trail legs torso armL armR head wingL wingR tail.
+// ---------- Motion cast: Tether, the Kite Dragon (Frostbound Archive secret duelist, Wind). DESIGN ONLY. Parts: card trail legs torso armL armR head wingL wingR tail.
 // How it moves: a festival kite the wind took, silk and paper on cane, and it never settles. It weighs nothing: every hold is a hover that
 // drifts in a slow figure eight (lift.rz on one cycle, lift.rx on two), every landing barely touches and floats up again. Moves start in
 // the sails and end in the tail of paper discs, which writes the wind behind it. The painted mask has eyes on springs: whenever the head stops

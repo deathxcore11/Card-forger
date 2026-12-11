@@ -1,4 +1,4 @@
-// ---------- Motion cast: Matins, the Dawn That Kneels (Dawn Causeway secret duelist, Light). DESIGN ONLY.
+// ---------- Motion cast: Matins, the Dawn That Kneels (secret duelist of the secret map, Light). DESIGN ONLY.
 // Parts: card trail legs torso armL armR head halo wingAL wingAR wingBL wingBR wingCL wingCR.
 // How it moves: a seraph that has knelt on the Causeway for a thousand years, waiting for a morning that is always almost here. Everything
 // it does is liturgy: slow, symmetrical, in order. Its six wings move like bells rung in a peal, top pair, middle pair, bottom pair, never all
