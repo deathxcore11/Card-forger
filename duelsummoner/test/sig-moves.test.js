@@ -61,6 +61,13 @@ test('a remade summon never stands idle by a lone boss: all 320 hurt a boss with
   assert.deepEqual(idle, [], 'summons that left a lone boss untouched for 2.5 s');
 });
 
+test('a base summon\'s queued hits (a Spit, a Dive, a Fall, a Mortar, an Eruption, a Pounce) count as its own, not as a Fusion\'s later layer', () => {
+  const g = game();
+  for (const mv of ['spit', 'dive', 'drop', 'lob', 'burrow', 'pounce']) { const id = IDS.find(i => makeBuild(i, 0, null).chain[0].d === mv); assert.ok(id, 'a summon with ' + mv);
+    const got = {}; g.effTap = d => { const k = g.srcNames[g.curSrc]; got[k] = (got[k] || 0) + d; }; fight(g, id, 3); g.effTap = null;
+    assert.ok(got[id] > 0, id + ' (' + mv + ') is credited with its hits: ' + JSON.stringify(got)); assert.ok(!got['fusion-layer'], id + ' (' + mv + '): nothing under fusion-layer'); }
+});
+
 test('crowd control: a stopped enemy stands, a frightened one runs from the duelist, a sleeper wakes when hit', () => {
   const g = game(); reset(g); const [a, b, c] = crowd(g, 3, g.p.x, g.p.z + 10); g.en.x[b] = g.p.x + 6; g.en.x[c] = g.p.x - 6;
   g.en.spd[b] = 4; putCC(g, a, CC.stop, 2); putCC(g, b, CC.flee, 2); putCC(g, c, CC.sleep, 5);

@@ -677,12 +677,13 @@ function afterCast(g, B, m, f, lvl, sc, x, y, z, nx) {
 
 // ---- the tick: queued layers and moves, statuses, zones, knocks, the meter ----
 const tmp = { x: 0, y: 0, z: 0 };
-// the source a queued event's hits are logged under (src/sim/game.js nameSrc): the show-stopper's moves, or a Fusion's later layers, its bursts and its repeats
+// the source a queued event's hits are logged under (src/sim/game.js nameSrc): the show-stopper's moves; a later layer, a burst, a repeat, an echo or a swallow under the summon or Fusion
+// that cast it, as its helpers, traps and Totems are (before 11 Dec all of them went to 'fusion-layer', so a base summon's Spit, Dive, Fall, Mortar and Eruption counted as a Fusion's)
 const EV_SRC = { stopper: 'show-stopper', godAll: 'show-stopper', hitAt: 'show-stopper', ringAt: 'show-stopper', beamAt: 'show-stopper', layer: 'fusion-layer', burst: 'fusion-layer', again: 'fusion-layer' };
 export function fusionTick(g, dt) {
   const S = fusionState(g), e = g.en;
   S.bank = Math.min(F.reactPerSec, S.bank + F.reactPerSec * dt); S.shard = Math.min(8, S.shard + 8 * dt); S.fling = Math.max(0, S.fling - 6 * dt); if (S.loopCd > 0) S.loopCd -= dt;
-  if (S.q.length) { const due = S.q.filter(v => v.t <= g.t); if (due.length) { S.q = S.q.filter(v => v.t > g.t); for (const v of due) { const s0 = g.nameSrc(EV_SRC[v.kind] || 'fusion-layer'); runEvent(g, S, v); g.curSrc = s0; } } }
+  if (S.q.length) { const due = S.q.filter(v => v.t <= g.t); if (due.length) { S.q = S.q.filter(v => v.t > g.t); for (const v of due) { const s0 = g.curSrc, o = v.own || v.m, nm = EV_SRC[v.kind] || 'fusion-layer'; if (!s0) g.curSrc = g.srcIndex(nm === 'fusion-layer' && o && o.id ? o.id : nm); runEvent(g, S, v); g.curSrc = s0; } } }
   // statuses and knocks, on the enemies that carry any
   let w = 0;
   for (let n = 0; n < S.act.length; n++) {
