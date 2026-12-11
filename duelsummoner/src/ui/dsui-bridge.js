@@ -7,7 +7,7 @@ import { artOf, FINAL_CARDS } from '../view/offer.js';
 import { ART_IDS } from '../data/itemArt.gen.js';
 import { runClock, bossKit, rideKit, setKitBanner } from '../view/hud.js';
 import { pauseRows } from '../view/parkObjText.js';
-import { MONSTERS, FUSIONS, SPELLS } from '../data/cards.js';
+import { MONSTERS, FUSIONS, SPELLS, DUELISTS } from '../data/cards.js';
 import { ENCOUNTERS } from '../data/encounters.js';
 import { TOME_LIST, kitUnit } from '../data/tomes.js';
 import { DECK_BOX } from '../data/meta.js';
@@ -199,7 +199,7 @@ export function mountKit(env) {
     quiet = true; try { kb = ui.banner({ title: t, tone: /boss|hunt|horde|wake|rises|gate|time is up/i.test(t) ? 'ember' : /flow/i.test(t) ? 'cyan' : 'gold', hold: 60000 }); } finally { quiet = false; } kb.classList.add('game');       // the game's banners kept their own sounds: the kit's banner sting is for the kit's moments
   };
   setKitBanner(kitBanner);
-  let cardT = 0, quiet = false, bossUp = false, wakeLp = null, wakeFx = null;
+  let cardT = 0, quiet = false, bossUp = false, wakeLp = null, wakeFx = null, meetM = null, meetLater = [];
   const run = {
     show(g) {
       if (!g || !g.field) return; const fresh = lastG !== g; lastG = g; if (fresh) { areaWas = ''; wakeLp = wakeFx = null; } setZones(g); fromRun(g);
@@ -361,8 +361,14 @@ export function mountKit(env) {
     frame(g) { if (on) setOn(false); if (!hudOn || ui.cur !== 'hud') run.show(g); run.frame(g); },       // called every frame of play: whatever came before, play has the HUD in front and no menu (checked here, not hoped for)
     bossCard(name) { if (!hudOn) return false;
       const g = lastG, sp = g && (g.sp || []).find(x => x && x.alive && x.name === name), b = g ? bossKit(g) : {}, pic = sp ? sp.look || (sp.id ? 'b-ds-' + sp.id : '') : '';       /* the boss's own model, drawn once (a model with no picture draws nothing: no stand-in) */
-      if (name) DSUI.bigMoment(ui, { kind: 'boss', name, cap: b.bossName === name ? b.bossCap : 'Boss', art: pic });
+      if (meetM && meetM.name === name) { meetM.end(); meetM = null; }       /* a duelist's duel starting right after their meeting: the meeting was the big moment, the name only slams on the boss bar */
+      else if (name) DSUI.bigMoment(ui, { kind: 'boss', name, cap: b.bossName === name ? b.bossCap : 'Boss', art: pic });
       ui.set({ bossCard: false }); requestAnimationFrame(() => ui.set({ bossCard: true })); clearTimeout(cardT); cardT = setTimeout(() => ui.set({ bossCard: false }), 2500); return true; },       // the stage boss's name slams on the kit's boss bar
+    meet(id) { if (!hudOn || !DSUI.meetMoment) return false;       /* a duelist met in a run (sim duelmeet): their figure and line over the ride, no buttons; the duel starting (duelon) ends it */
+      const D0 = DUELISTS[id], d = dOf(id); if (!D0 || !D0.line) return false; const [nm, ti] = String(D0.name).split(',');
+      meetLater = []; meetM = DSUI.meetMoment(ui, { id, name: nm.trim(), title: d && d.title ? d.title : (ti || '').trim(), line: D0.line }); return true; },
+    meetEnd() { if (meetM) { meetM.end(); meetM = null; } const l = meetLater; meetLater = []; return l; },       /* the banners that waited for the duel (a Hard hint), for the game to show now */
+    meeting(text) { if (!meetM || !meetM.live()) return false; if (!meetM.says(text)) meetLater.push(text); return true; },       /* the meeting's own line, which the game also banners, is on the plate; any other banner (a Hard hint) waits for the duel to start: the game's queue would let it lapse behind the meeting */
     fusion(id, name, from) { if (!hudOn || ui.cur !== 'hud') return false;       /* a Fusion forming in play: the big moment, its parents beside it */
       const D = cardDef(id) || {}, F = (from || D.from || []).slice(0, 2);
       DSUI.bigMoment(ui, { kind: 'fusion', name: name || D.name || 'Fusion', art: artOf({ id, kind: 'fusion', to: 1 }, D) || '', line: F.length === 2 ? F.map(p => (cardDef(p) || {}).name || p).join(' + ') : '', parents: F.map(p => ({ n: (cardDef(p) || {}).name || p, art: artOf({ id: p, kind: 'monster', to: 10 }, cardDef(p)) || '' })) }); return true; },

@@ -8,7 +8,7 @@ import { emptyRecord } from '../src/sim/input.js';
 import { runResults } from '../src/sim/results.js';
 import { defaultMeta, simMeta, applyRun } from '../src/core/meta.js';
 import { duelMeta, duelistState } from '../src/core/duelists.js';
-import { DUEL, duelistsFor, rivalRings, ringFor } from '../src/sim/duel.js';
+import { DUEL, duelistsFor, rivalRings, ringFor, meetSecs } from '../src/sim/duel.js';
 import { heightAt } from '../src/sim/terrain.js';
 
 const mk = (seed, difficulty, meta) => { const g = new Game(seed, { mode: 'run', difficulty, duelist: 'kael', offers: false, terrain: 'open', plan: true, theme: 'desert', flow: 'v2', meta: meta ? simMeta(meta) : undefined }); g.god = true; g.spawnAcc = -1e9; return g; };
@@ -41,7 +41,9 @@ test('a duel: nothing starts until the button; the lore moment; the main creatur
   goTo(g, D.x + 2, D.z); run(g, 30); assert.equal(D.state, 'wait', 'they do not come to you, and standing there starts nothing'); assert.ok(/\{use\}: duel Brann/.test(g.stagePrompt));
   log(g); run(g, 1, { buttons: 8 }); assert.equal(D.state, 'meet'); let L = log(g);
   const mt = L.find(e => e.type === 'duelmeet'); assert.deepEqual([mt.c, mt.data], [0, 'brann']); assert.ok(L.some(e => e.type === 'banner' && /Four stones/.test(e.data)), 'its one line');
-  run(g, Math.round(DUEL.meet * SEC) - 10); assert.equal(D.state, 'meet'); assert.ok(!g.sp.some(o => o.kind === 'dsummon'));
+  // the meeting holds until its line is out a word at a time plus a short beat (the owner's tap 11 Dec), never less than before
+  assert.ok(D.meetT >= DUEL.meet && D.meetT < 6, 'the meeting holds ' + D.meetT + ' s'); assert.ok(meetSecs({ line: 'One two three four five six seven eight nine ten eleven twelve' }) > meetSecs({ line: 'One two' }), 'a longer line holds longer');
+  run(g, Math.round(D.meetT * SEC) - 10); assert.equal(D.state, 'meet'); assert.ok(!g.sp.some(o => o.kind === 'dsummon'));
   run(g, 12); assert.equal(D.state, 'duel'); L = log(g);
   const call = L.find(e => e.type === 'duelcall'); assert.deepEqual([call.c, call.data], [0, 'pebble-golemling'], 'the main creature first');
   const B = D.sp, add = D.adds[0]; assert.equal(B.look, 'd2-brann'); assert.equal(add.card, 'pebble-golemling'); assert.equal(g.duelK, DUEL.horde, 'the horde thins to a third in the ring');
@@ -56,7 +58,7 @@ test('a duel: nothing starts until the button; the lore moment; the main creatur
   goTo(g, D.cx + DUEL.ringR + 20, D.cz); run(g, Math.round(DUEL.outSec * SEC) + 5); assert.equal(D.state, 'wait'); assert.ok(!g.sp.some(o => o.alive && (o.kind === 'duelist' || o.kind === 'dsummon')));
   assert.ok(log(g).some(e => e.type === 'duelfree')); assert.equal(g.duelK, 1); const left = D.hp; assert.ok(left > 0 && left < B.maxHp);
   // come back and win
-  goTo(g, D.x + 2, D.z); run(g, 2); run(g, 1, { buttons: 8 }); run(g, Math.round(DUEL.meet * SEC) + 3); assert.equal(D.state, 'duel'); assert.ok(D.sp.hp <= left + 1e-6 && D.sp.hp < D.sp.maxHp, 'it comes back with the life it had, not healed');
+  goTo(g, D.x + 2, D.z); run(g, 2); run(g, 1, { buttons: 8 }); run(g, Math.round(D.meetT * SEC) + 3); assert.equal(D.state, 'duel'); assert.ok(D.sp.hp <= left + 1e-6 && D.sp.hp < D.sp.maxHp, 'it comes back with the life it had, not healed');
   for (const a of D.adds) damageSpecial(g, a, a.maxHp * 50, a.x, a.z, { noCrit: true }); run(g, 2);
   g.t = Math.max(g.t, 61); const gold0 = g.starChips(); log(g);
   for (let k = 0; k < 400 && D.sp; k++) damageSpecial(g, D.sp, D.sp.maxHp, D.sp.x, D.sp.z, { noCrit: true });
@@ -68,7 +70,7 @@ test('a duel: nothing starts until the button; the lore moment; the main creatur
 });
 test('a duel is fair: every move has a tell of 0.6 s or more, at most two shots in the air, and no hit takes more than a quarter of your life', () => {
   const g = mk(43, 'hard'); g.god = false; g.p.maxHp = g.p.hp = 40; jumpToStage(g, 2); run(g, 2); quiet(g); const D = g.duels.list[0]; assert.equal(D.id, 'pell'); assert.equal(D.mouth, 'mouth-pell-n');
-  goTo(g, D.x + 2, D.z); run(g, 2); log(g); run(g, 1, { buttons: 8 }); assert.ok(log(g).some(e => e.type === 'duelmeet' && e.c === 1), 'on Hard the duelist also drops its hint'); run(g, Math.round(DUEL.meet * SEC) + 3);
+  goTo(g, D.x + 2, D.z); run(g, 2); log(g); run(g, 1, { buttons: 8 }); assert.ok(log(g).some(e => e.type === 'duelmeet' && e.c === 1), 'on Hard the duelist also drops its hint'); run(g, Math.round(D.meetT * SEC) + 3);
   assert.ok(DUEL.tell >= 0.6 && DUEL.ringTell >= 0.6 && DUEL.showTell >= 0.6 && DUEL.resummonTell >= 0.6);
   let worst = 0, most = 0, tells = 0, hurt = 0;
   for (let k = 0; k < 50 * SEC && D.state === 'duel' && !g.over; k++) {

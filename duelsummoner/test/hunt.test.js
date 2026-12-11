@@ -54,7 +54,7 @@ test('morning, evening, night: each thing done answers once; then his mouth open
   // you have to activate it; he says his piece; four summons one by one, the main creature first
   const run = (n, buttons) => { for (let i = 0; i < n; i++) { g.spawnAcc = -1e9; g.en.alive.fill(0); g.evState.fill(2); g.sc = Math.min(g.sc, 300); const r = emptyRecord(); r.buttons = buttons || 0; g.p.x = D.x + 1; g.p.z = D.z; g.p.y = heightAt(g.p.x, g.p.z); g.p.grounded = true; g.p.vx = g.p.vz = g.p.vy = 0; g.tick(r); } };
   g.p.ride = null; run(30); assert.equal(D.state, 'wait'); run(1, 8); assert.equal(D.state, 'meet'); L = log(g); assert.ok(L.some(e => e.type === 'banner' && /who was the fifth/.test(e.data)), 'his piece');
-  run(Math.round(DUEL.meet * 60) + 2); assert.equal(D.state, 'duel'); assert.equal(D.adds.length, 1); assert.equal(D.adds[0].card, 'sx-nemesh-riddle-cub');
+  run(Math.round(D.meetT * 60) + 2); assert.equal(D.state, 'duel'); assert.equal(D.adds.length, 1); assert.equal(D.adds[0].card, 'sx-nemesh-riddle-cub');
   run(Math.round(DUEL.dealEvery * 60 * 3) + 10); assert.deepEqual(D.adds.map(a => a.card), DUELISTS.nemesh.summons, 'four summons, one every two bars');
   assert.deepEqual(log(g).filter(e => e.type === 'duelcall').map(e => e.c), [0, 1, 2, 3]);
   const hp = D.sp.hp; damageSpecial(g, D.sp, 500, D.sp.x, D.sp.z, { noCrit: true }); assert.equal(D.sp.hp, hp, 'behind four living summons nothing reaches him');

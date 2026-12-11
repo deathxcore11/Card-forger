@@ -25,7 +25,7 @@ import { addTele, addFx } from './combat.js';
 import { body } from './court-fight.js';
 
 export const DUEL = {
-  ringR: 30, horde: 1 / 3, guard: 0.25, reach: 5, meet: 2.5, dealEvery: 4, breakAt: [0.66, 0.33], breakSec: 3, resummon: 12, resummonTell: 1.2,
+  ringR: 30, horde: 1 / 3, guard: 0.25, reach: 5, meet: 2.5, word: 0.17, wordLead: 0.26, wordFade: 0.3, meetBeat: 0.8, dealEvery: 4, breakAt: [0.66, 0.33], breakSec: 3, resummon: 12, resummonTell: 1.2,
   tell: 0.7, ringTell: 1.1, ringR2: 4, shots: 2, shotSpeed: 16, shotLife: 2.2, hitCap: 0.25, outSec: 4, leaveSec: 3, showEvery: 40, showTell: 1.5, showR: 6,
   size: 2.2, radius: 1.1, keep: 12, speed: 6, orbit: 0.5, cd: 2.8, addSize: 2.6, addKeep: 8, addSpeed: 5, addCd: 3.4, fallBack: 12,
   // planned, by which duelist it is: its life as a share of the act's boss, each summon's as a share of its own, the level its summons stand at, and how hard a hit lands (of the boss's blade)
@@ -89,7 +89,7 @@ function tickOne(g, D, dt) {
     D.useWas = use; return;
   }
   D.useWas = use;
-  if (D.state === 'meet') { D.t += dt; fallBack(g, D, dt); g.grace = Math.max(g.grace || 0, 0.2); if (D.t >= DUEL.meet) begin(g, D); return; }
+  if (D.state === 'meet') { D.t += dt; fallBack(g, D, dt); g.grace = Math.max(g.grace || 0, 0.2); if (D.t >= (D.meetT || DUEL.meet)) begin(g, D); return; }
   if (D.state === 'won') { D.t += dt; if (D.t >= DUEL.leaveSec) { D.state = 'left'; g.emit('duelleave', D.x, D.z, D.act, D.id); } return; }
   if (D.state !== 'duel') return;
   if (!D.sp || !D.sp.alive) { letGo(g, D); return; }       // the act's boss swept the field: the duel is off, and it waits again
@@ -109,9 +109,13 @@ function fallBack(g, D, dt) {
   for (let i = 0; i < e.max; i++) { if (!e.alive[i]) continue; const dx = e.x[i] - D.cx, dz = e.z[i] - D.cz, d = Math.sqrt(dx * dx + dz * dz); if (d >= R || d < 1e-6) continue;
     const st = Math.min(R - d, DUEL.fallBack * dt), x = e.x[i] + dx / d * st, z = e.z[i] + dz / d * st, h = heightAt(x, z); if (h < 50) { e.x[i] = x; e.z[i] = z; e.y[i] = h; } }
 }
+// how long the meeting holds (the owner's tap 11 Dec 10:23 AM ET): its line a word at a time, as the kit's plate shows it (src/ui/kit/dsui-screens.js DSUI.meetMoment:
+// the first word at wordLead, then one every word s, each fading in over wordFade), plus a short beat; never less than DUEL.meet. A Hard hint is a banner after it, as before.
+const words = s => (s ? String(s).split(' ').length : 0);
+export const meetSecs = D0 => { const n = words(D0.line); return n ? Math.max(DUEL.meet, DUEL.wordLead + (n - 1) * DUEL.word + DUEL.wordFade + DUEL.meetBeat) : DUEL.meet; };
 function meet(g, D) {
   const D0 = DUELISTS[D.id], hard = g.difficulty === 'hard' && !!D0.hint;
-  D.state = 'meet'; D.t = 0; g.stagePrompt = '';
+  D.state = 'meet'; D.t = 0; g.stagePrompt = ''; D.meetT = meetSecs(D0);
   g.emit('duelmeet', D.x, D.z, hard ? 1 : 0, D.id);
   if (D0.line) g.event('banner', D.name + ': "' + D0.line + '"'); if (hard) g.event('banner', D.name + ': "' + D0.hint + '"');
 }

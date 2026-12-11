@@ -1548,6 +1548,27 @@ DSUI.define('meet', { name: 'Duelist at their ring', group: 'The run', kind: 'wo
   comp(S, ui) { const d = DSUI.screens.meet.who(S), m = mainOf(d); return cb('Their main creature', `<div style="display:flex;gap:2.4q;align-items:center"><div style="width:14q;flex:none">${card(ui, m.ids[m.ids.length - 1], 'position:relative;width:100%', { r: 'r', el: m.el, form: 3 })}</div><div><div class="disp" style="font-size:3.6q">${esc(m.n)}</div><div class="f2" style="font-size:2q">${d.group === 'secret' ? 'A secret duelist fields four.' : 'One creature, and it is strong.'}</div></div></div>`) +
       cb('The stakes', tl('Win', 'they are yours to ride as', 'gold') + tl('Lose', 'the run ends', 'em')) + (d.idle ? cb('While they wait', `<p class="f2" style="font-size:2.1q;margin:0">${esc(d.idle)}</p>`) : '') + (d.hint ? cb('On Hard they hint', `<p class="mut" style="font-size:2.1q;margin:0;font-style:italic">${esc(d.hint)}</p>`) : ''); },
   acts: { duel(ui) { ui.show('boss', { push: false }); } }, keys: { Y(ui) { ui.show('boss', { push: false }); }, X(ui) { ui.state.meetIx = ((ui.state.meetIx || 0) + 1) % 3; ui.show('meet', { instant: true, push: false }); } }, back(ui) { ui.show('hud', { push: false }); } });
+/* Meeting a duelist in a run (the owner's tap 11 Dec 10:23 AM ET, "Show it, then the duel starts"; look spec "Meeting a duelist on the layout"): the same figure and words plate over
+   the ride, the line a word at a time, no buttons; the game holds the meeting until the line is out plus a short beat (src/sim/duel.js DUEL.word, wordLead: the same 170 and 260 ms
+   as here) and then starts the duel on its own, which ends this. The HUD steps back as for a big moment; a Hard hint is the game's banner once the duel starts.
+   DSUI.meetMoment(ui, {id, name, title, line, ms}) returns {says(text), live(), end(now)} */
+DSUI.css += UQ(`
+.dsui .bm.meetm,.dsui .bm.meetm *{pointer-events:none}
+.dsui .bm.meetm{z-index:6}
+.dsui .bm.meetm .gx{top:0;bottom:0;left:0;right:0}
+.dsui.mt-on .edge .in>.tc{opacity:.2;transition:opacity .25s}
+`);
+DSUI.meetMoment = (ui, o) => { const el = ui.el; if (ui._mom) ui._mom.end(true);
+  const m = document.createElement('div'); m.className = 'bm meetm'; ui.dom.edge.after(m);       /* over the touch keys (z 5), which step back under it and still take a touch */
+  m.innerHTML = DSUI.Q(`<div class="gx open mt"><div class="gx-in"><i class="mt-sh"></i><div class="mt-who">${ui.imgBig('d2-' + o.id)}</div>
+    <div class="mt-plate"><div class="who"><b>Duelist</b>${esc(o.name)}${o.title ? ' · ' + esc(o.title) : ''}</div><p class="mt-line">${mtWords('“' + o.line + '”')}</p></div></div></div>`);
+  let done = false; const sp = m.querySelectorAll('.mt-line span'), said = o.name + ': "' + o.line + '"';
+  const end = now => { if (done) return; done = true; el.classList.remove('bm-on', 'mt-on'); if (ui._mom === api) { ui._mom = null; ui.emit('moment', { on: false, kind: 'meet' }); } if (now) { m.remove(); return; } m.classList.remove('on'); setTimeout(() => m.remove(), 360); };
+  const api = { kind: 'meet', name: o.name, says: t => !done && t === said, live: () => !done, end: now => end(now) };
+  ui._mom = api; el.classList.add('bm-on', 'mt-on'); ui.emit('moment', { on: true, kind: 'meet' });
+  requestAnimationFrame(() => { m.classList.add('on'); if (el.classList.contains('reduce')) { sp.forEach(n => n.classList.add('on')); return; } const t0 = performance.now(); let i = 0; const step = () => { if (done) return; const n = Math.min(sp.length, Math.floor((performance.now() - t0 - 260) / 170) + 1); while (i < n) sp[i++].classList.add('on'); if (i < sp.length) setTimeout(step, 40); }; setTimeout(step, 260); });       /* by the clock, not by steps: a slow frame never puts the words behind the game's hold */
+  setTimeout(() => end(), o.ms || 12000);       /* only if the game never says the duel began */
+  return api; };
 
 DSUI.define('boss', { name: 'Boss from the sky', group: 'The run', kind: 'world', world: () => 'night', sky: S => 'map:' + S.map + ':2', bpm: 102,
   who: S => D().foes.filter(f => f.boss)[(S.bossIx || 0) % D().foes.filter(f => f.boss).length],
