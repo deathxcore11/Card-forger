@@ -101,19 +101,11 @@ import { applyRun } from '../src/core/meta.js';
 test('castFromSave: a fresh save owns the starters only; the desert rivals wait far until their difficulty opens', () => {
   const m = freshSave().meta, C = castFromSave(m);
   assert.equal(C.wend.st, 'own'); assert.equal(C.senna.st, 'own');
-  assert.equal(C.brann.st, 'far'); assert.match(C.brann.where, /from Medium up\. Win on Easy there to open it\./);
-  assert.equal(C.pell.st, 'far'); assert.match(C.pell.where, /on Hard\. Win on Medium there to open it\./);
+  assert.equal(C.brann.st, 'far'); assert.match(C.brann.where, /^Brann\. /);
+  assert.equal(C.pell.st, 'far'); assert.match(C.pell.where, /^Pell\. /);       // feat duelists (UNLOCK-14) read their feat, not a difficulty step
   assert.equal(C.nemesh.st, 'far'); assert.match(C.nemesh.where, /^Hidden somewhere in /);
   for (const v of Object.values(C)) assert.ok(v.p >= 0 && v.p <= 1);
   assert.equal(Object.values(C).filter(v => v.st === 'ready').length, 0);       // nothing is ready on a fresh save, no god shows before it is beaten
-});
-test('castFromSave: the steps climb from the save (difficulty open, evening reached, beaten = ready at the game price)', () => {
-  const m = freshSave().meta; m.diffUnlock = { ruins: ['medium'] };
-  let c = castFromSave(m).brann; assert.equal(c.st, 'near'); assert.equal(c.step, 1); assert.match(c.task, /^Reach the evening on Medium or Hard/);
-  applyRun(m, { map: 'ruins', difficulty: 'medium', mode: 'run', result: 'loss', stagesCleared: 1, duelist: 'wend' });
-  c = castFromSave(m).brann; assert.equal(c.step, 2); assert.ok(Math.abs(c.p - 2 / 3) < 1e-9); assert.match(c.task, /^Beat them at their ring/);
-  applyRun(m, { map: 'ruins', difficulty: 'medium', mode: 'run', result: 'loss', stagesCleared: 0, duelsWon: ['brann'] });
-  c = castFromSave(m).brann; assert.equal(c.st, 'ready'); assert.equal(c.price, 500);
 });
 test('applyRun keeps the most stages cleared on the map record', () => {
   const m = freshSave().meta;
@@ -135,4 +127,10 @@ test('chestLineOf says how a chest came, never free, never a price', () => {
   const cases = [[{ park: true }, "You met the place's goal"], [{ seal: true }, 'A seal set lit'], [{ trophy: true }, 'An elite fell'], [{ kind: 'sealed' }, 'The Word was spoken'], [{ guaranteed: true }, 'The Word was spoken'], [{ drop: true }, 'A foe dropped it'], [{}, 'Found on the sand']];
   for (const [ch, want] of cases) { const s = chestLineOf(ch); assert.equal(s, want); assert.ok(!/free|price|coin|gold|\d|·/i.test(s), s); }
   assert.equal(chestLineOf(null), '');
+});
+
+test('castFromSave: a feat duelist reads "<Name>. <feat>" with its count while locked, "<Name> unlocked. <feat text>" with the price once done', () => {
+  const m = freshSave().meta; m.totals.slams = 212; let C = castFromSave(m);
+  assert.ok(/^Brann\. Land 300 landing slams\.$/.test(C.brann.where), C.brann.where); assert.equal(C.brann.count, '212 of 300'); assert.equal(C.brann.st, 'far');
+  m.totals.slams = 300; C = castFromSave(m); assert.equal(C.brann.st, 'ready'); assert.ok(/^Brann unlocked\. Land 300 landing slams in total\.$/.test(C.brann.where), C.brann.where);
 });

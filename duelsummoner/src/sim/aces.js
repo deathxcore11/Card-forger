@@ -5,6 +5,8 @@ import { rollRare } from './powerups.js';
 import { POWER } from '../data/powerups.js';
 import { dropPickup, PICK_XP, PICK_COIN } from './combat.js';
 
+// ENEMY-10: an Ace is an Elite (one name, a crown); so is the Overtime Hunter Captain (a special with role 'elite'). Spawns and drops are unchanged.
+export const isElite = (g, i) => !!g.en.ace[i];
 export const aliveAces = g => { const e = g.en; let n = 0; for (let i = 0; i < e.max; i++) if (e.alive[i] && e.ace[i]) n++; return n; };
 export function trophyChance(g) { const T = ACES.trophy; return Math.max(T.min, T.first - T.decay * (g.trophies || 0)); }
 export function aceFell(g, x, y, z) {

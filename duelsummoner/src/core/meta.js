@@ -15,7 +15,7 @@ export function defaultMeta() {
   return {
     deck: {}, unlockedCards: STARTER.cards.slice(), unlockedItems: STARTER.items.slice(), unlockedBoons: STARTER.boons.slice(), unlockedPickups: STARTER.pickups.slice(), itemsFound: [], stagesOpen: STARTER.stages, questsDone: [],
     totals: { kills: 0, chests: 0, vases: 0, runs: 0, bossKills: 0, stagesCleared: 0, fusions: 0, godFusions: 0, wardenKills: 0, minutes: 0, doorsFound: 0, deaths: 0, pickups: 0, boons: 0 },
-    boards: START_BOARDS.slice(), board: 'plain-back',
+    boards: START_BOARDS.slice(), board: 'plain-back', challenges: {},
     best: {}, keys: {}, oathCount: {}, mastery: {}, maps: {}, duelists: STARTER.duelists.slice(), outfits: [], regalia: [], libraryOff: [], diffUnlock: {}, oathsOpen: [], systems: [], shelf: 1, buys: 0, starters: 2
   };
 }
@@ -197,6 +197,7 @@ export function applyRun(meta, r) {
     if (win && r.mode === 'run' && (r.stagesCleared || 0) >= (meta.stagesOpen || 1)) meta.stagesOpen = Math.min(3, (meta.stagesOpen || 1) + 1);
   }
   if (r.ride) { const R2 = r.ride; T.slams = (T.slams || 0) + (R2.slams || 0); T.grindSec = (T.grindSec || 0) + Math.floor(R2.grindSec || 0); T.airSec = (T.airSec || 0) + Math.floor(R2.airSec || 0); T.sealSets = (T.sealSets || 0) + (R2.sealSets || 0); T.loops = (T.loops || 0) + (R2.loops || 0); mx('combo', R2.bestCombo); }       // the ride quests' counters
+  if (r.challenge && r.challenge.done) { const C = meta.challenges || (meta.challenges = {}), m = C[r.map || 'ruins'] || (C[r.map || 'ruins'] = {}); if (!m[r.challenge.id]) { m[r.challenge.id] = true; T.challenges = (T.challenges || 0) + 1; } }       // UNLOCK-17: a Challenge done is an Achievement
   T.elitesKilled = (T.elitesKilled || 0) + (r.elitesKilled || 0);       // UNLOCK-14: elite kills in total (Hale)
   T.kills += r.kills || 0; T.chests += r.chestsOpened || 0; T.vases += r.vasesBroken || 0; T.runs += 1; T.bossKills += r.bossKills || 0;
   T.stagesCleared = (T.stagesCleared || 0) + (r.stagesCleared || 0); T.fusions = (T.fusions || 0) + (r.fusions || 0); T.godFusions = (T.godFusions || 0) + (r.godFusions || 0); T.wardenKills = (T.wardenKills || 0) + (r.wardenKilled ? 1 : 0);
@@ -227,3 +228,9 @@ export function applyParks(meta, P) {
 }
 export const parkFeat = (meta, map) => ((meta.parksCleared && meta.parksCleared[map]) || []).length;
 export { MAPS, DUELIST_INFO, MASTERY };
+
+// UNLOCK-17: a map's Challenges open once the run was won on Hard there (its sky arena boss beaten); the hunt for its secret duelist opens after that AND every listed Challenge is done
+export const hardWon = (meta, map) => { const r = mapRecord(meta, map, 'hard', 'run'); return (r.bestTime || 0) > 0 || (r.cleared || []).length > 0; };
+export const challengesOpen = (meta, map) => hardWon(meta, map);
+export const challengeDone = (meta, map, id) => !!(meta.challenges && meta.challenges[map] && meta.challenges[map][id]);
+export const huntOpen = (meta, map, ids) => hardWon(meta, map) && (ids || []).every(id => challengeDone(meta, map, id));

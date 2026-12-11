@@ -20,6 +20,8 @@ import { PARK_FILES } from '../data/parks/index.js';
 import { DUELISTS } from '../data/cards.js';
 import { duelMap, makeDuel } from './duel.js';
 import { tf } from './tomes.js';
+import { huntOpen } from '../core/meta.js';
+import { challengesOf } from '../data/challenges.js';
 
 export const BELL = { loop: 40, tolls: [20, 22.5, 25, 27.5], fifth: 30 };
 export const HUNT = { id: 'nemesh', disc: 6, seat: 4, seat5: 5, plot: 6, hush: 0.5, verge: 2, end: 12, discs: 'desert-secret-05', seats: 'desert-secret-03', graves: 'desert-secret-02', road: 'The Grave Road' };
@@ -37,7 +39,8 @@ export function huntSpots() {
 export const lastToll = clock => Math.floor((clock - BELL.tolls[3]) / BELL.loop) * BELL.loop + BELL.tolls[3];
 const near = (p, s, r) => { const dx = p.x - s.x, dz = p.z - s.z; return dx * dx + dz * dz < r * r; };
 const onRoad = (R, x, z) => { if (z < R.a || z > R.b) return false; const lane = R.parts.some(q => z >= q[0] && z <= q[1]); return Math.abs(x - R.x) <= (lane ? R.w / 2 + HUNT.verge : 50); };       // between two stretches the Road runs through a room: the room is the Road there
-export const huntOn = g => duelMap(g) && g.difficulty === 'hard' && !!DUELISTS[HUNT.id];
+// UNLOCK-17/16: with a save in the run, the hunt is on only after the Hard win and the map's Challenges (a run with no save, as the tools and tests make, keeps it on)
+export const huntOn = g => duelMap(g) && g.difficulty === 'hard' && !!DUELISTS[HUNT.id] && (!(g.opts.meta && g.opts.meta.maps) || huntOpen(g.opts.meta, g.opts.map || 'ruins', challengesOf(g.opts.map || 'ruins').map(c => c.id)));
 // Juno's feat (UNLOCK-14): the Grave Road ridden end to end without leaving it or bailing, on any difficulty (the hunt below does the same on Hard in the morning)
 function graveRoadTick(g) {
   if (g.tfRoadDone || !duelMap(g) || !DUELISTS[HUNT.id]) return;

@@ -409,7 +409,7 @@ function overtime(g, dt) {
   g.huntT -= dt;
   if (g.huntT <= 0) {
     g.huntT = 60;
-    if (spotNear(g, spot)) spawnSpecial(g, { role: 'captain', id: 'captain', name: 'Hunter Captain', engine: 'warden', hpScale: 0.8 + 0.3 * k, drop: 'sealed' }, spot);
+    if (spotNear(g, spot)) spawnSpecial(g, { role: 'elite', id: 'captain', name: 'Elite', engine: 'warden', hpScale: 0.8 + 0.3 * k, drop: 'sealed' }, spot);
   }
 }
 

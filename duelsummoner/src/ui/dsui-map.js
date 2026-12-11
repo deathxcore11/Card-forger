@@ -3,11 +3,12 @@
 import { TOMES, kitTotal } from '../data/tomes.js';
 import { DECK_BOX } from '../data/meta.js';
 import { SYSTEMS, SYSTEM_BY_ID } from '../data/systems.js';
-import { hasSystem, diffUnlocked, mapRecord, mapOpen } from '../core/meta.js';
+import { hasSystem, diffUnlocked, mapRecord, mapOpen, statValue } from '../core/meta.js';
 import { courtMeta, duelistOpen } from '../core/court.js';
 import { duelMeta } from '../core/duelists.js';
 import { DUELISTS } from '../data/cards.js';
 import { CAST } from '../data/duelists.js';
+import { FEAT_OF } from '../data/unlockFeats.js';
 import { MAPS } from '../data/progress.js';
 import { COURT_GODS, COURT_STARTERS } from '../data/court.js';
 
@@ -193,6 +194,13 @@ export function castFromSave(meta) {
     const u = (DUELISTS[c.id] && DUELISTS[c.id].unlock) || {};
     if (duelistOpen(meta, c.id)) { out[c.id] = { st: 'own', p: 1 }; continue; }
     if (u.how === 'court') { if (court.beaten[c.id]) out[c.id] = { st: 'ready', p: 1, price: u.price, god: true }; continue; }
+    const feat = FEAT_OF[c.id], who = String(c.name || c.id).split(',')[0];
+    if (feat) {       // a feat duelist (UNLOCK-14): locked it reads "<Name>. <feat>" with the count; done, "<Name> unlocked. <feat text>" and the Tribute price
+      const have = Math.min(feat.goal, Math.floor(statValue(meta, feat.stat))), done = have >= feat.goal || !!M.earned[c.id];
+      out[c.id] = done ? { st: 'ready', p: 1, price: u.price, where: who + ' unlocked. ' + feat.text }
+        : { st: 'far', p: have / feat.goal, step: 0, where: who + '. ' + feat.short, count: feat.goal > 1 ? have.toLocaleString('en-US') + ' of ' + feat.goal.toLocaleString('en-US') : '' };
+      continue;
+    }
     if (M.earned[c.id]) { out[c.id] = { st: 'ready', p: 1, price: u.price }; continue; }
     const where = String(u.mapName || c.mapName || '').replace(/^The /, 'the '), map = MAPS.find(m => m.theme === u.map), mid = map && map.id;
     if (u.how !== 'duel' || !u.built || !mid || !mapOpen(meta, mid)) { out[c.id] = { st: 'far', p: 0, step: 0, where: u.how === 'hunt' && u.built ? 'Hidden somewhere in ' + where + '. Found on Hard, by the hints its two duelists give.' : 'Waits in ' + where + '.' }; continue; }
