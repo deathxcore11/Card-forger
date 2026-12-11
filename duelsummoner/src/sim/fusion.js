@@ -362,7 +362,8 @@ export function cast(g, B, k, x, y, z, skip, lvl, m, face, fixed, sc) {
     else { fireLob(g, x, y, z, tx, tz, q.flight || 0.7, dmg, (q.splash || 3) * sz, el); carry(dist, q.flight || 0.7); }
     g.curChain = c0; nova(); if (m) g.faceOf[m.id] = face; return { face };
   }
-  if (d === 'bolt' || d === 'beam' || d === 'charge') { if (aim(R) < 0 && (me || !fixed && !k)) return false; const len = d === 'charge' ? Math.min(R, 8) : R; line(len, d === 'charge' ? 1.4 : 1.1); carry(len, 0); nova(); return { face }; }       // (a beam's hashed link is never end or trail: it is not a moving carrier)
+  if (d === 'bolt' || d === 'beam' || d === 'charge') { const len = d === 'charge' ? Math.min(R, 8) : R; if (aim(len) < 0 && (me || !fixed && !k)) return false;       // a Charge aims only as far as it runs (until 11 Dec it aimed at its 12 m range and ran 8)
+    line(len, d === 'charge' ? 1.4 : 1.1); carry(len, 0); nova(); return { face }; }       // (a beam's hashed link is never end or trail: it is not a moving carrier)
   if (d === 'seeker') { if (aim(R * 1.4) < 0) return false; addFx(g, { type: 'bolt', owner: 0, el: L.el, x, y: y + 0.6, z, x2: e.x[t], y2: e.y[t] + 0.9, z2: e.z[t], dur: 0.15, color: col, seed: t }); hit(g, B, k, t, ctx); carry(Math.sqrt((e.x[t] - x) ** 2 + (e.z[t] - z) ** 2), 0.1); nova(); return { face }; }
   if (d === 'lob' || d === 'burrow') { let tx, tz; if (d === 'burrow' && !k) { if (me) { t = densestTo(g, x, z, R, q.radius || 3); if (t < 0) return false; tx = e.x[t]; tz = e.z[t]; face = atan2(tx - x, tz - z); } else { tx = x; tz = z; } }       // the lab's first-layer Eruption (sim.js cast 'drop'): the summon's own under the densest group in range, a form's copy where it stands
     else if (aim(k ? 9 : R) >= 0) { tx = e.x[t]; tz = e.z[t]; } else if (fixed) { tx = x + ux() * 6; tz = z + uz() * 6; } else return false; const r = (q.splash || q.radius || 3) * sz, fl = d === 'burrow' ? 0.3 : 0.35;
@@ -409,9 +410,10 @@ export function cast(g, B, k, x, y, z, skip, lvl, m, face, fixed, sc) {
     const T = { x: px, z: pz, t: k ? TT.layerLife : TT.life, life: k ? TT.layerLife : TT.life, cd: 0, B, k, r: (q.radius || 5) * sz, rate: k ? TT.layerRate : q.cd, lvl, own, lp: ctx.lp, shard: ctx.shard, el: L.el };
     S.totems.push(T); g.emit('fxtotem', px, pz, 0, T); nova(); return { face }; }       // (the view draws it: 0 planted, 1 a pulse)
   if (d === 'pulse') { const r = (q.radius || 5) * sz; let any = false; each(g, x, z, r, skip, () => { any = true; }); if (!any && me) return false; addFx(g, { type: 'ring', owner: 0, el: L.el, x, y, z, r, dur: 0.35, color: col }); each(g, x, z, r, skip, j => hit(g, B, k, j, ctx)); spHit(g, B, k, x, z, r, ctx, 1); groundLink(g, B, k, x, z, r, ctx); nova(); return { face }; }
-  // claws: from the summon, a real melee swipe in front with a lunge and a knock (a velocity, not a jump); as a later layer, phantom claws rake all round the point
+  // claws: from the summon, a real melee swipe in front with a lunge and a knock (a velocity, not a jump); as a later layer, phantom claws rake all round the point.
+  // It swings only at an enemy within its reach (until 11 Dec it aimed 0.6 m further than it hit, so most swings at an enemy coming in met nothing)
   const C = F.claw, lk = !k && g.v2 ? lungeMul(g) : 1, r = (k ? C.layerRange : C.range) * (B.size || 1) * lk, arc = k ? 6.3 : C.arc;       // Lunge Spur: twice as far, through everything in the arc
-  if (!k) { if (aim(r + 0.6) < 0 && me) return false; if (m) { m.lunge = C.lunge; m.lungeK = lk; m.lungeX = ux(); m.lungeZ = uz(); g.faceOf[m.id] = face; if (B.riders.includes('blood')) { if (g.p && !g.god) g.p.hp = Math.max(1, g.p.hp - F.rider.bloodCost); g.emit('fxrider', m.x, m.z, face, 'blood'); } } }       // blood: the summon's own claw costs 1 LP (never the last)
+  if (!k) { if (aim(r) < 0 && me) return false; if (m) { m.lunge = C.lunge; m.lungeK = lk; m.lungeX = ux(); m.lungeZ = uz(); g.faceOf[m.id] = face; if (B.riders.includes('blood')) { if (g.p && !g.god) g.p.hp = Math.max(1, g.p.hp - F.rider.bloodCost); g.emit('fxrider', m.x, m.z, face, 'blood'); } } }       // blood: the summon's own claw costs 1 LP (never the last)
   const fx = ux(), fz = uz(), ca = cos(arc / 2);
   each(g, x, z, r, skip, (j, dx, dz) => { const dd = Math.sqrt(dx * dx + dz * dz) || 1; if (arc < 6.2 && (dx * fx + dz * fz) / dd < ca) return; hit(g, B, k, j, ctx, j === t ? 1 : 0.7); if (e.alive[j] && !e.ace[j]) knock(g, j, dx, dz, k ? C.layerKnock : C.knock); });
   if (!k) eachSpecial(g, x, z, r, sp => g.damageSpecial(sp, q.dmg * B.mult * lvl * ctx.sc, x, z, { elem: el }));
@@ -448,7 +450,7 @@ function reachOf(g, B, m) { const L = B.chain[0], q = L.q, d = L.d, M = MV[d] ||
   if (d === 'bite' || d === 'sting' || d === 'grab') return (q.reach || M.reach) * (B.size || 1);
   if (d === 'tail') return (q.radius || M.radius) * sz; if (d === 'pulse') return (q.radius || 5) * sz; if (d === 'quills') return (q.range || M.range) * sz;
   if (d === 'roll') return Math.min(R, M.range); if (d === 'charge') return Math.min(R, 8); if (d === 'seeker') return R * 1.4;
-  if (d === 'plant') return F.totem.ahead + (q.radius || 5) * sz; if (d === 'slash') return F.claw.range * (B.size || 1) + 0.6;
+  if (d === 'plant') return F.totem.ahead + (q.radius || 5) * sz; if (d === 'slash') return F.claw.range * (B.size || 1);
   return R; }
 function bossAim(g, B, m, x, z) {
   if (!g.sp.length) return null; const r = reachOf(g, B, m), mk = !!B.T.mark; let best = null, bd = Infinity, free = null, fd = Infinity;
