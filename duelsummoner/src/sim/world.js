@@ -8,6 +8,7 @@ import { shrineCourse } from '../gen/world/world.js';
 import { cos, sin } from './dmath.js';
 import { K } from '../data/tuning.js';
 import { ITEMS, BLESSINGS } from '../data/items.js';
+import { canTake, itemCard } from './copies.js';
 import { rollTier as rarityTier, rarityCtx, RARITY } from '../data/rarity.js';       // every rarity roll's odds, clock and luck
 import { heightAt } from './terrain.js';
 import { dropPickup, addFx, killEnemy, PICK_COIN, PICK_XP, PICK_HEART } from './combat.js';
@@ -168,7 +169,7 @@ export function updateWorld(g, dt) {
 }
 
 // ---- offers from encounters ----
-function itemCards(g, ids) { return ids.map(id => ({ id, kind: 'item', isNew: true, to: 1, rarity: ITEMS[id].rarity })); }
+function itemCards(g, ids) { return ids.map(id => itemCard(g, id)); }
 // a shrine rolls its three blessings and their rarities when it is placed (seeded), so the circle can show the best one and a declined shrine offers the same three again
 // D6 (11 Dec): a plain boon's Legendary is x2, the riding boons keep x3
 const boonMult = (id, rar) => { const m = E.shrines.rarity.mult[rar]; return BLESSINGS[id] && BLESSINGS[id].ride ? m : Math.min(m, 2); };
@@ -212,7 +213,7 @@ function openBlessing(g, shrine) {
 }
 // the Broker's pick (GOAL-19, src/sim/broker.js): 1 of 3 items of the tier the attempt reached; nothing is bought, and no luck lifts the tier
 export function brokerOffer(g, B, tier) {
-  const owned = new Set(g.items), TI = ['common', 'rare', 'epic', 'legendary'], ok = r => Object.keys(ITEMS).filter(id => artOk(g, id) && (g.big || !ITEMS[id].big) && !(ITEMS[id].unique && owned.has(id)) && ITEMS[id].rarity === r && (!g.unlockedItems || g.unlockedItems.has(id)));
+  const owned = new Set(g.items), TI = ['common', 'rare', 'epic', 'legendary'], ok = r => Object.keys(ITEMS).filter(id => artOk(g, id) && (g.big || !ITEMS[id].big) && canTake(g, id) && ITEMS[id].rarity === r && (!g.unlockedItems || g.unlockedItems.has(id)));
   let ids = ok(tier), ti = TI.indexOf(tier); while (ids.length < 1 && ti > 0) ids = ok(TI[--ti]);       // a tier with nothing left steps down
   const pick = []; while (pick.length < 3 && ids.length) pick.push(ids.splice(Math.floor(g.rl() * ids.length), 1)[0]);
   if (!pick.length) return false;

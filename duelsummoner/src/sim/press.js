@@ -2,10 +2,11 @@
 // It stands at every camp (the Level Builder's camp mark, where the Broker's old shop was: src/sim/parkfoes.js) and wherever a park places its press sign
 // (src/sim/parkobj.js). Hold its light while your summons make the kill count; leaving the light resets the count.
 // The plate: rolled once, on the first pressing, on the Elite table (the seed and your luck: rollItemTier). Strict: only an item you hold at or under the plate's
-// rarity is pressed, never one above it. A unique item has no second copy. A Legendary plate (every Legendary item is one-copy) presses Epic or lower and gives
+// rarity is pressed, never one above it, and only one still under its copy cap (ITEM-01: Commons 5, Rares 3, the rest one copy: src/sim/copies.js). A Legendary plate presses Epic or lower and gives
 // both of its pressings at once, two picks. Two pressings, then the plate cracks. With nothing of yours at or under the plate, the pressing is kept for later.
 // Events: presslit (x, z, plate 0..3, uses left)  a pressing is earned    presscrack (x, z, 0, 0)  the plate cracked
 import { ITEMS } from '../data/items.js';
+import { canTake, itemCard } from './copies.js';
 import { rollItemTier } from './field.js';
 
 export const PRESS = { uses: 2, kills: 10, light: 8, dy: 6 };
@@ -16,9 +17,9 @@ export function pressPlate(g, P) { if (!P.plate) P.plate = rollItemTier(g, { kin
 export const pressTop = plate => (plate === 'legendary' ? 'epic' : plate);
 // the items a pressing offers: every held item at or under the plate (no unique item), at most three, drawn from the seeded loot stream
 export function pressCards(g, P) {
-  const top = TIERS.indexOf(pressTop(pressPlate(g, P))), from = [...new Set(g.items || [])].filter(id => ITEMS[id] && !ITEMS[id].unique && TIERS.indexOf(ITEMS[id].rarity) <= top), pick = [];
+  const top = TIERS.indexOf(pressTop(pressPlate(g, P))), from = [...new Set(g.items || [])].filter(id => ITEMS[id] && canTake(g, id) && TIERS.indexOf(ITEMS[id].rarity) <= top), pick = [];
   while (pick.length < 3 && from.length) pick.push(from.splice(Math.floor(g.rl() * from.length), 1)[0]);
-  return pick.map(id => ({ id, kind: 'item', isNew: false, to: g.items.filter(x => x === id).length + 1, rarity: ITEMS[id].rarity, press: true }));
+  return pick.map(id => Object.assign(itemCard(g, id), { press: true }));
 }
 // the light was held: queue the pressings it earns (one, or both on a Legendary plate) on `queue` (the park objectives' offer queue); returns how many
 export function pressEarn(g, P, queue) {

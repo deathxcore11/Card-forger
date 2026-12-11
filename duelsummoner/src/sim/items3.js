@@ -1,6 +1,7 @@
 // The rules of the new-design chest items (src/data/items3.js). Each item is single-only, so a rule is on or off: g.v2 holds the ids owned (null when none), g.v2s the run's counters.
 // The sim calls in at a few points: v2Rate (a summon's attack rate), v2Attacked (a summon attacked), v2Hit / v2Crit / v2After (a hit on an enemy), v2Kill, v2Event (hurt, dash, chest, vase,
 // heart, coin, bought, tier, trick) and v2Tick. Numbers are the design's first guesses (design/items-v2.js) and are not balanced.
+import { kOf, every, everyN, CHANCE_CAP } from './copies.js';
 import { ITEMS } from '../data/items.js';
 import { payGold } from './econ.js';
 import { ELEMENTS, elemBits } from '../data/elements.js';
@@ -33,10 +34,10 @@ const shares = (a, b) => { const A = def(a).elements || [], B = def(b).elements 
 export function v2Rate(g, m) {
   const V = g.v2; if (!V) return 0; const s = g.v2s, p = g.p; let r = 0;
   const dx = m.x - p.x, dz = m.z - p.z, d2 = dx * dx + dz * dz;
-  if (V['grind-wax'] && p.ride && p.ride.grind) r += 0.2;
-  if (V['heart-crumb'] && s.crumbT > 0) r += 0.15;
-  if (V['opening-bell'] && g.sc !== undefined && g.sc < 20) r += 0.25;
-  if (V['glass-leash']) { if (d2 < 36) r += 0.25; else if (d2 > 196) r -= 0.1; }
+  if (V['grind-wax'] && p.ride && p.ride.grind) r += 0.2 * kOf(g, 'grind-wax');
+  if (V['heart-crumb'] && s.crumbT > 0) r += 0.15 * kOf(g, 'heart-crumb');
+  if (V['opening-bell'] && g.sc !== undefined && g.sc < 20) r += 0.25 * kOf(g, 'opening-bell');
+  if (V['glass-leash']) { if (d2 < 36) r += 0.25 * kOf(g, 'glass-leash'); else if (d2 > 196) r -= 0.1; }
   if (V['storm-jar'] && (def(m.id).elements || []).includes('lightning')) r -= 0.15;
   if (V['riders-covenant']) { const st = g.rflow ? Math.min(5, g.rflow.step) : 1; r += -0.15 + (st - 1) / 4 * 0.75; }
   r += x4Rate(g, m);
@@ -45,7 +46,7 @@ export function v2Rate(g, m) {
 // a summon has just attacked
 export function v2Attacked(g, m) {
   const V = g.v2; if (!V) return; const s = g.v2s, p = g.p; x4Attacked(g, m);
-  if (V['flint-chip'] && ++s.flintN >= 8) { s.flintN = 0; s.flint = 1; }
+  if (V['flint-chip'] && ++s.flintN >= everyN(g, 'flint-chip', 8)) { s.flintN = 0; s.flint = 1; }
   if (V['blood-ink'] && p.hp > p.maxHp * 0.2) { p.hp = Math.max(1, p.hp - 1); spendLp(g, 1); }
   if (V['storm-jar'] && s.jar > 0 && !s.jarOut) { const i = nearEnemy(g, m.x, m.z, 30, -1); if (i >= 0) { const e = g.en, n = s.jar, prev = g.curSrc; s.jar = 0; s.jarOut = true; g.event('itemfx', 'storm-jar'); g.curSrc = g.srcIndex(m.id); addFx(g, { type: 'ring', owner: 0, el: 'lightning', x: m.x, y: m.y, z: m.z, r: 1.2, dur: 0.3, color: 0x7fe8ff }); addFx(g, { type: 'bolt', owner: 0, el: 'lightning', x: m.x, y: m.y, z: m.z, x2: e.x[i], y2: e.y[i] + 0.9, z2: e.z[i], dur: 0.3, seed: i + 1, w: 0.12 }); const d = damageOf(m) * 0.6; damageEnemy(g, i, d, { noCrit: true, noChain: true }); if (n > 1 && e.alive[i]) chainFrom(g, i, e.x[i], e.z[i], d * ELEMENTS.lightning.chain.falloff, n - 1); g.curSrc = prev; s.jarOut = false; } }       // Storm Jar: every stored jump goes at once
   if (V['chorus-horn'] && !s.busy) {
@@ -60,13 +61,13 @@ export function v2Hit(g, i, el, cls, raw) {
   const V = g.v2; if (!V) return 1; const s = g.v2s, e = g.en, p = g.p; let k = 1; s.raw = raw;
   if (V['glass-deck']) k *= 2;
   if (V['heart-of-the-horde']) { const n = Math.floor(g.kills / 100); k *= (1 + 0.01 * n) / (1 + 0.005 * n); }
-  if (V['deep-purse']) k *= 1 + 0.01 * Math.floor(g.coins / 25);
-  if (V['trick-trophy'] && p.ride && p.ride.combo) k *= 1 + 0.01 * (p.ride.combo.n || 0);
-  if (V['kindling-pouch'] && e.burn[i] > 0 && !(el & ELEMENTS.fire.bit)) k *= 1.15;
-  if (V['appraisers-loupe'] && g.fx3 && (g.fx3.el[i] & 64) && !(el & 64)) k *= 1.15;       // Appraiser's Loupe: Revealed enemies take 15% more from everything that is not Light
-  if (V['long-lever'] && g.fx3 && g.fx3.levT[i] > 0) k *= 1.1;       // Long Lever: a pushed enemy takes 10% more for 2 s
+  if (V['deep-purse']) k *= 1 + 0.01 * kOf(g, 'deep-purse') * Math.floor(g.coins / 25);
+  if (V['trick-trophy'] && p.ride && p.ride.combo) k *= 1 + 0.01 * kOf(g, 'trick-trophy') * (p.ride.combo.n || 0);
+  if (V['kindling-pouch'] && e.burn[i] > 0 && !(el & ELEMENTS.fire.bit)) k *= 1 + 0.15 * kOf(g, 'kindling-pouch');
+  if (V['appraisers-loupe'] && g.fx3 && (g.fx3.el[i] & 64) && !(el & 64)) k *= 1 + 0.15 * kOf(g, 'appraisers-loupe');       // Appraiser's Loupe: Revealed enemies take 15% more from everything that is not Light
+  if (V['long-lever'] && g.fx3 && g.fx3.levT[i] > 0) k *= 1 + 0.1 * kOf(g, 'long-lever');       // Long Lever: a pushed enemy takes 10% more for 2 s
   if (cls === 0) {
-    if (V['tamers-whistle'] && s.whistle && s.whistle.has(g.srcNames[g.curSrc])) k *= 1.12;
+    if (V['tamers-whistle'] && s.whistle && s.whistle.has(g.srcNames[g.curSrc])) k *= 1 + 0.12 * kOf(g, 'tamers-whistle');
     if (V['blood-ink'] && p.hp > p.maxHp * 0.2) k *= 1.3;
   }
   return k * x4Hit(g, i, el, cls);
@@ -81,11 +82,11 @@ export function v2Crit(g, i, cls) {
 // after the hit has landed
 export function v2After(g, i, d, el, cls, x, z, dead, fresh, crit) {
   const V = g.v2; if (!V) return; const s = g.v2s, e = g.en;
-  if (V['frost-pebble'] && fresh && !dead) e.slow[i] = holdK(g);       // Hold: slows last longer too
+  if (V['frost-pebble'] && fresh && !dead) e.slow[i] = holdK(g) * kOf(g, 'frost-pebble');       // Hold: slows last longer too
   x4After(g, i, d, el, cls, x, z, dead, crit);
   if (cls !== 0) return;
   if (s.flint && V['flint-chip'] && !dead) { s.flint = 0; e.burn[i] = Math.max(e.burn[i], 2); e.burnDps[i] = Math.max(e.burnDps[i], ELEMENTS.fire.burn.dps + (g.mods.burnDps || 0)); addFx(g, { type: 'ring', owner: 0, el: 'fire', x, y: e.y[i] + 0.5, z, r: 0.9, dur: 0.2, color: 0xff8a30 }); }
-  if (s.sock && V['static-sock']) { s.sock = 0; chainFrom(g, i, x, z, d * ELEMENTS.lightning.chain.falloff, 1); }
+  if (s.sock && V['static-sock']) { s.sock = 0; chainFrom(g, i, x, z, d * ELEMENTS.lightning.chain.falloff, Math.round(kOf(g, 'static-sock'))); }
 }
 // Kindling Crown: burn piles up on an Ace and lasts half as long on the rest (called where a fire hit sets the burn)
 export function v2Burn(g, i, dur, dps) {
@@ -96,14 +97,14 @@ export function v2Burn(g, i, dur, dps) {
 export function v2Kill(g, i, cls) {
   const V = g.v2; if (!V) return; const s = g.v2s, e = g.en, x = e.x[i], z = e.z[i], marked = e.mark[i] > 0; x4Kill(g, i, cls);
   if (marked) {
-    if (V['bounty-tag']) { if (g.big) payGold(g, 'places', 2); else { g.coins += 2; g.coinsGained = (g.coinsGained || 0) + 2; } }
+    if (V['bounty-tag']) { const b = Math.round(2 * kOf(g, 'bounty-tag')); if (g.big) payGold(g, 'places', b); else { g.coins += b; g.coinsGained = (g.coinsGained || 0) + b; } }
     if (V['marking-chalk']) { const j = nearEnemy(g, x, z, 6, i, q => e.mark[q] <= 0); if (j >= 0) markOne(g, j); }
     if (V['echo-bell'] && !s.busy && s.raw > 0) { const j = nearEnemy(g, x, z, 14, i, q => e.mark[q] > 0); if (j >= 0) { s.busy = true; const raw = s.raw; addFx(g, { type: 'bolt', owner: 0, el: null, x, y: e.y[i] + 0.9, z, x2: e.x[j], y2: e.y[j] + 0.9, z2: e.z[j], dur: 0.25, seed: j + 1, w: 0.1 }); damageEnemy(g, j, raw, { noCrit: true, noChain: true }); s.busy = false; } }
   }
   if (V['overgrowth-seed'] && g.fx3 && g.fx3.venom[i] > 0) { const S = g.fx3, j = nearEnemy(g, x, z, 6, i); if (j >= 0) { S.venom[j] = Math.min(255, S.venom[j] + S.venom[i]); S.el[j] |= ELEMENTS.poison.bit; S.elT[j * 8 + 3] = FU.poisonT; if (!S.on[j]) { S.on[j] = 1; S.act.push(j); } addFx(g, { type: 'bolt', owner: 0, el: 'poison', x, y: e.y[i] + 0.6, z, x2: e.x[j], y2: e.y[j] + 0.6, z2: e.z[j], dur: 0.25, seed: j + 1, w: 0.08 }); } }       // Overgrowth Seed: the stacks jump on
   if (e.ace[i]) {
-    if (V['trainers-treat'] && cls === 0) { const id = g.srcNames[g.curSrc], m = mons(g).find(q => q && q.id === id); if (m) gainLevel(g, m, 0.5); }
-    if (V['elite-bounty'] && ++s.aces % 3 === 0) { g.world.cchests.push({ x, y: e.y[i], z, open: false, rarity: null, drop: true, trophy: true }); g.trophies = (g.trophies || 0) + 1; g.event('banner', 'Elite Bounty drops a chest.'); g.emit('trophy', x, e.y[i], z); }
+    if (V['trainers-treat'] && cls === 0) { const id = g.srcNames[g.curSrc], m = mons(g).find(q => q && q.id === id); if (m) gainLevel(g, m, 0.5 * kOf(g, 'trainers-treat')); }
+    if (V['elite-bounty'] && ++s.aces % everyN(g, 'elite-bounty', 3) === 0) { g.world.cchests.push({ x, y: e.y[i], z, open: false, rarity: null, drop: true, trophy: true }); g.trophies = (g.trophies || 0) + 1; g.event('banner', 'Elite Bounty drops a chest.'); g.emit('trophy', x, e.y[i], z); }
   }
 }
 // things that happen to the duelist; 'heart' answers true when the heart became a Ward
@@ -119,11 +120,11 @@ export function v2Event(g, on, a) {
     case 'chest': if (V['chest-bell']) { allNow(g); g.event('itemfx', 'chest-bell'); } x4Chest(g); break;
     case 'vase': if (V['vase-dust'] && a) { const i = nearEnemy(g, a.x, a.z, 30, -1); if (i >= 0) markOne(g, i); } break;
     case 'heart': if (V['heart-crumb']) s.crumbT = 4; if (V['heart-locket'] && p.hp >= p.maxHp - 0.01) { g.wardHits = Math.min(6, (g.wardHits | 0) + 1); return true; } break;
-    case 'coin': if (V['lucky-tooth']) { s.coins += a; while (s.coins >= 50) { s.coins -= 50; s.crit++; } } break;
+    case 'coin': if (V['lucky-tooth']) { s.coins += a; const n = everyN(g, 'lucky-tooth', 50); while (s.coins >= n) { s.coins -= n; s.crit++; } } break;
     case 'tier': {       // a = { m, from, to }: a summon's level changed
       x4Tier(g, a.m, a.from, a.to); const tier = L => (L >= 10 ? 3 : L >= 5 ? 2 : 1); if (tier(a.to) <= tier(a.from)) break;
-      if (V['tier-ribbon']) healP(g, 10);
-      if (V['growth-ring'] && !s.growing) { s.growing = true; for (const q of mons(g)) if (q && q !== a.m && shares(q.id, a.m.id)) gainLevel(g, q, 0.5); s.growing = false; }
+      if (V['tier-ribbon']) healP(g, 10 * kOf(g, 'tier-ribbon'));
+      if (V['growth-ring'] && !s.growing) { s.growing = true; for (const q of mons(g)) if (q && q !== a.m && shares(q.id, a.m.id)) gainLevel(g, q, 0.5 * kOf(g, 'growth-ring')); s.growing = false; }
       break;
     }
     case 'trick':
@@ -138,7 +139,7 @@ export const v2SkipLevel = g => { const s = g.v2s; if (g.v2 && g.v2['hollow-egg'
 export const v2Clock = g => (g.v2 && g.v2['sealed-hourglass'] ? 0.8 : 1);
 export const v2Price = () => 1;       // no item changes a price since the 5 Dec plan (Tithe Bowl grows with chests now)
 export const v2MaxHp = (g, hp) => (g.v2 && g.v2['glass-deck'] ? Math.max(1, Math.ceil(hp * 0.5)) : hp);
-export const v2Hops = g => (g.v2 && g.v2['conductor-rod'] ? 3 : 0);
+export const v2Hops = g => Math.round(3 * kOf(g, 'conductor-rod'));
 
 // Seventh Bell: once a stage, a Fusion may take one parent at level 7
 export const v2Bell = g => !!(g.v2 && g.v2['seventh-bell'] && state(g).bell !== (g.stagesCleared | 0));
@@ -169,14 +170,14 @@ export function v2Tick(g, dt) {
   if (s.crumbT > 0) s.crumbT -= dt; if (s.slamCd > 0) s.slamCd -= dt;
   if (V['crown-of-many']) { let L = 1; for (const m of mons(g)) if (m && m.level > L) L = m.level; for (const m of mons(g)) if (m) m.lvShare = Math.min(L, monsterMax(m.id)); }       // Crown of Many: damage at the highest level on the field
   if (V['stray-card']) {       // Stray Card: every 20 s a loose card circles the duelist; the first enemy it touches is marked
-    if (!s.stray) { s.strayT = (s.strayT || 0) + dt; if (s.strayT >= 20) { s.strayT = 0; s.stray = { a: 0, x: p.x, y: p.y + 1, z: p.z }; } }
+    if (!s.stray) { s.strayT = (s.strayT || 0) + dt; if (s.strayT >= every(g, 'stray-card', 20)) { s.strayT = 0; s.stray = { a: 0, x: p.x, y: p.y + 1, z: p.z }; } }
     else { const c = s.stray; c.a += dt * 2.6; c.x = p.x + sin(c.a) * 2.6; c.z = p.z + cos(c.a) * 2.6; c.y = p.y + 1; const i = nearEnemy(g, c.x, c.z, 1.1, -1, j => g.en.mark[j] <= 0); if (i >= 0) { markOne(g, i); addFx(g, { type: 'ring', owner: 2, x: c.x, y: g.en.y[i] + 0.5, z: c.z, r: 1.2, dur: 0.35, color: 0xe0b765 }); s.stray = null; } }
   }
   if (s.pausing) { s.pauseT -= dt; if (s.pauseT <= 0) { s.pausing = false; for (const m of mons(g)) if (m) m.cd += 1; } }       // Slam Bell: the creatures pause for a second after the volley
   const sp = Math.sqrt(p.vx * p.vx + p.vz * p.vz);
   if (V['tamers-whistle']) { s.whT -= dt; if (s.whT <= 0) { s.whT = 0.5; const M = mons(g), set = new Set(); for (let i = 0; i < M.length; i++) { if (!M[i]) continue; if ((M[i - 1] && shares(M[i].id, M[i - 1].id)) || (M[i + 1] && shares(M[i].id, M[i + 1].id))) set.add(M[i].id); } s.whistle = set; } }
   if (V['rail-echo']) {
-    if (p.ride && p.ride.grind) { s.railD += Math.max(sp, p.ride.grind.speed || 0) * dt; if (s.railD >= 2) { s.railD -= 2; const prev = g.curSrc; for (const m of mons(g)) if (m) { g.curSrc = g.srcIndex(m.id); splash(g, p.x, p.y, p.z, 2.5, damageOf(m), elemBits(def(m.id).elements)); } g.curSrc = prev; } }
+    if (p.ride && p.ride.grind) { s.railD += Math.max(sp, p.ride.grind.speed || 0) * dt; const step = every(g, 'rail-echo', 2); if (s.railD >= step) { s.railD -= step; const prev = g.curSrc; for (const m of mons(g)) if (m) { g.curSrc = g.srcIndex(m.id); splash(g, p.x, p.y, p.z, 2.5, damageOf(m), elemBits(def(m.id).elements)); } g.curSrc = prev; } }
     else s.railD = 0;
   }
   x4Tick(g, dt);

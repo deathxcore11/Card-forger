@@ -4,7 +4,7 @@ import './sig-all-on.mjs';
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { Game } from '../src/sim/game.js'; import { spawnEnemy } from '../src/sim/enemies.js';
 import { addBlessing, addItem, recompute } from '../src/sim/field.js';
-import { BLESSINGS, ITEMS, landPipSec, comboWinSec } from '../src/data/items.js';
+import { BLESSINGS, ITEMS, landPipSec, comboWinSec, itemCap } from '../src/data/items.js';
 import { fusionState, statusOn, makeBuild, knock, fusionTick } from '../src/sim/fusion.js';
 import { damageEnemy } from '../src/sim/combat.js';
 import { gildedRingOffer } from '../src/sim/world.js';
@@ -27,9 +27,9 @@ test('D1: the Long Line holds the combo open longer on the ground, by rarity', a
   const { CTRL } = await import('../src/sim/ride.js'); const g = mk(); assert.equal(g.mods.comboWin, 0); addBlessing(g, 'longline', 3); assert.ok(Math.abs(g.mods.comboWin - 1.2) < 1e-9, 'Legendary +1.2 s over ' + CTRL.comboT);
   const h = mk(); addBlessing(h, 'longline', 1.5); assert.ok(Math.abs(h.mods.comboWin - 0.6) < 1e-9);
 });
-test('D3 D4: the items exist, one copy each, at the drafted rarities', () => {
+test('D3 D4: the items exist at the drafted rarities, with their ITEM-01 copies', () => {
   const want = { 'appraisers-loupe': 'rare', 'masons-trowel': 'common', 'trap-layers-spool': 'rare', 'long-lever': 'common', 'rebound-coil': 'rare', 'fourth-socket': 'legendary' };
-  for (const [id, r] of Object.entries(want)) { assert.equal(ITEMS[id].rarity, r, id); assert.ok(ITEMS[id].unique && ITEMS[id].v2, id); }
+  for (const [id, r] of Object.entries(want)) { assert.equal(ITEMS[id].rarity, r, id); assert.ok(ITEMS[id].v2, id); assert.equal(itemCap(id), r === 'legendary' ? 1 : r === 'common' ? 5 : 3, id + ': copies by ITEM-01'); }
 });
 test('D3: the Loupe makes a Revealed enemy take 15% more from a summon that is not Light, and Reveal lasts 1 s longer', () => {
   const g = mk(), i = husk(g, 6, 0); statusOn(g, i, 'light', B(), 0, 1); const t0 = fusionState(g).elT[i * 8 + 6]; const base = hurt(g, i);

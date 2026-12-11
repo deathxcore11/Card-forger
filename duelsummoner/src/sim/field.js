@@ -19,6 +19,7 @@ import { RECIPES, TIERS, ELEMENTS } from '../data/elements.js';
 import { fuseRoles, primaryRole } from '../data/roles.js';
 import { elderOf, rosterOf, FUSION_LIST, GODS, SECRETS } from '../data/roster.js';
 import { ITEMS, BLESSINGS, ITEM_CAPS, liveItem } from '../data/items.js';
+import { canTake, itemCard, copyEff } from './copies.js';
 import { addLineTake, nextRank, rankLabel, lineSays } from '../data/boonlines.js';
 import { payGold } from './econ.js';
 import { mutationFor } from './fusion.js';
@@ -110,7 +111,8 @@ function recomputeStats(g) {
   const src = {};                                                                   // stat mod key -> [[source name, value], ...]
   const note = (key, name, v) => { if (v && STAT_BY_MOD[key]) (src[key] || (src[key] = [])).push([name, v]); };
   if (g.metaMods) for (const k of Object.keys(g.metaMods)) note(k, 'Deck Box', g.metaMods[k]);
-  for (const id of (g.items || [])) { addMods(ITEMS[id].mods); for (const k of Object.keys(ITEMS[id].mods)) note(k, ITEMS[id].name, ITEMS[id].mods[k]); }
+  const nth = {}; for (const id of (g.items || [])) { const n = nth[id] = (nth[id] | 0) + 1; addMods(ITEMS[id].mods, liveItem(id) && n > 1 ? copyEff(n) - copyEff(n - 1) : 1);       // a live item's later copies by the falling returns (ITEM-01)
+    for (const k of Object.keys(ITEMS[id].mods)) note(k, ITEMS[id].name, ITEMS[id].mods[k]); }
   const lineN = {};
   (g.blessings || []).forEach((id, i) => { const m = (g.blessingMult && g.blessingMult[i]) || 1; if (BLESSINGS[id].line) { lineN[id] = (lineN[id] | 0) + 1; addLineTake(M, id, lineN[id], m); return; } addMods(BLESSINGS[id].mods, m); for (const k of Object.keys(BLESSINGS[id].mods)) note(k, BLESSINGS[id].name, WHOLE[k] ? Math.round(BLESSINGS[id].mods[k] * m) : BLESSINGS[id].mods[k] * m); });
   tomeStats(g, M, note);       // the Spells are tomes (5 Dec): one stat each, for every summon and its Fusions (src/sim/tomes.js)
@@ -338,11 +340,11 @@ export function rollItemTier(g, chest) {
 // to deal the whole planned pool. Cut items (5 Dec plan) are never dealt where the game ships (the app and the balance sim set itemArt); the old test modes keep their old pools.
 export const itemHasArt = id => ART_IDS.has('it-' + id);
 export const artOk = (g, id) => !(g.opts && g.opts.itemArt) || (liveItem(id) && (g.opts.itemArt === 'all' || itemHasArt(id)));
-export function itemPool(g, tier) { return Object.keys(ITEMS).filter(id => (g.big || !ITEMS[id].big) && artOk(g, id) && ITEMS[id].rarity === tier && !(ITEMS[id].unique && g.items.includes(id)) && (!g.unlockedItems || g.unlockedItems.has(id))); }
+export function itemPool(g, tier) { return Object.keys(ITEMS).filter(id => (g.big || !ITEMS[id].big) && artOk(g, id) && ITEMS[id].rarity === tier && canTake(g, id) && (!g.unlockedItems || g.unlockedItems.has(id))); }
 // Pick 1 of 3 (the score sign, and the Witness Stones: src/sim/pockets.js): an item; step 1 one, step 2 a choice of two, step 3 a choice of three; each card's tier rolled like a chest's
 export function pickOffer(g, n, source) {
   const ids = [], cards = []; for (let k = 0; k < n; k++) { let ti = TIERS4.indexOf(rollItemTier(g, { kind: 'chest' })), pool = []; while (ti >= 0 && !(pool = itemPool(g, TIERS4[ti]).filter(id => !ids.includes(id))).length) ti--;
-    if (!pool.length) for (ti = 0; ti < 4 && !pool.length; ti++) pool = itemPool(g, TIERS4[ti]).filter(id => !ids.includes(id)); if (!pool.length) break; const id = pool[Math.floor(g.rl() * pool.length)]; ids.push(id); cards.push({ id, kind: 'item', isNew: true, to: 1, rarity: ITEMS[id].rarity }); }
+    if (!pool.length) for (ti = 0; ti < 4 && !pool.length; ti++) pool = itemPool(g, TIERS4[ti]).filter(id => !ids.includes(id)); if (!pool.length) break; const id = pool[Math.floor(g.rl() * pool.length)]; ids.push(id); cards.push(itemCard(g, id)); }
   if (!cards.length) { g.event('banner', 'This place has nothing left to give.'); return false; }
   g.offer = { type: 'item', cards, leave: true, source }; g.event('offer', null); return true;
 }
@@ -352,7 +354,7 @@ export function itemChestOffer(g, chest) {
   let ti = TIERS4.indexOf(chest.rolled), ids = itemPool(g, TIERS4[ti]); while (!ids.length && ti > 0) { ti--; ids = itemPool(g, TIERS4[ti]); }
   if (!ids.length) for (ti = 0; ti < 4 && !ids.length; ti++) ids = itemPool(g, TIERS4[ti]);
   if (!ids.length) return null; const id = ids[Math.floor(g.rl() * ids.length)], tier = ITEMS[id].rarity; chest.rarity = chest.rolled = tier;
-  return { type: 'chest', itemChest: true, cards: [{ id, kind: 'item', isNew: true, to: 1, rarity: tier }], leave: false, chest, reveal: tier };
+  return { type: 'chest', itemChest: true, cards: [itemCard(g, id)], leave: false, chest, reveal: tier };
 }
 export function openChest(g, chest) {
   if (chest.kind === 'reactor') { g.offer = { type: 'reactor', cards: fusionsReady(g).map(id => ({ id, kind: 'fusion', isNew: true, to: 1, rarity: 'epic' })).concat([{ id: 'overcharge', kind: 'overcharge', isNew: true, to: 1, rarity: 'rare' }]), leave: true, chest }; g.event('offer', null); return; }
@@ -417,7 +419,7 @@ export function tributeCard(g, c) {
   list[c.index] = null; bonus[c.index] = (bonus[c.index] || 0) + E_ALTAR.tributeBonus;
   recompute(g); g.event('banner', cardDef(c.id).name + ' is given up. The next card in that zone starts +' + E_ALTAR.tributeBonus + ' levels.');
 }
-export function addItem(g, id) { if (ITEMS[id].unique && g.items.includes(id)) return false; g.items.push(id); recompute(g); g.event('banner', ITEMS[id].name + ': ' + ITEMS[id].text); return true; }
+export function addItem(g, id) { if (!canTake(g, id)) return false; g.items.push(id); recompute(g); g.event('banner', ITEMS[id].name + ': ' + ITEMS[id].text); return true; }
 export const lineHeld = (g, id) => (g.blessings || []).reduce((n, b) => n + (b === id ? 1 : 0), 0);       // takes of one boon line so far this run
 export function addBlessing(g, id, mult) { mult = mult || 1;
   if (BLESSINGS[id].line) { const rank = nextRank(lineHeld(g, id)); if (!rank) return; g.blessings.push(id); (g.blessingMult || (g.blessingMult = [])).push(mult); recompute(g); g.event('banner', rankLabel(id, rank) + '. ' + lineSays(id, rank, mult)); return; }
