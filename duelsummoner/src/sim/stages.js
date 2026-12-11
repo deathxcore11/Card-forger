@@ -444,7 +444,7 @@ function swapStage(g) {
 // it falls and a portal opens at a seeded spot 120 to 200 m away (a red wind guides you within 60 m); Overtime starts at once: enemy health +22% every 30 s, XP and score
 // rising with it, the Toll Shades 20 s after the boss falls (RUN-38); walk into the portal to go down. Stage 3 has no portal: endless Overtime until death, scored.
 // The door, the gate wake and the Toll Bell are left in place for flow v1.
-const OT2 = { hpStep: 1.22, stepSeconds: 30, xpPerStep: 0.1, shadesAfter: 20, crowd: 1.5, portalMin: 120, portalMax: 200, huntDist: 38 };
+const OT2 = { hpStep: 1.22, stepSeconds: 30, xpPerStep: 0.1, shadesAfter: 20, crowd: 1.5, portalMin: 30, portalMax: 50, huntDist: 38 };
 export const FLOW2 = OT2;
 function flow2Tick(g, dt) {
   const S = g.stageSpec, G = g.gate;
@@ -485,7 +485,7 @@ function bossFell2(g, sp, last) {
   g.bossAt = g.t; g.ot2 = { t: 0, shades: false, endless: last };       // (bossAt: Dawn's trait, the minute after a boss)
   if (last && skyFor(g)) { g.ot2 = null; skyArm(g, sp.x, sp.z); return; }       // Hard: the last Mouth and the sky arena (sim/sky.js), not endless Overtime here
   if (last) { g.won = true; g.bossKilled = true; g.bossAt = g.t; courtArm(g, sp.x, sp.z); g.event('banner', S.gate.name + ' falls. Endless Overtime: stay alive, the score keeps climbing.'); return; }
-  const at = { x: 0, y: 0, z: 0 }; if (!openSpot(g, sp.x, sp.z, OT2.portalMin, OT2.portalMax, 17, at)) { at.x = sp.x + OT2.portalMin; at.z = sp.z; }
+  const at = { x: 0, y: 0, z: 0 }; if (!openSpot(g, g.p.x, g.p.z, OT2.portalMin, OT2.portalMax, 17, at)) { at.x = g.p.x + OT2.portalMin; at.z = g.p.z; }       // RUN-36: the Mouth rises 30 to 50 m from the rider, where the boss fell
   g.circle = { x: at.x, z: at.z, t: 1e9, portal: true };
   g.event('banner', S.gate.name + ' falls. A portal opens ' + Math.round(Math.sqrt((at.x - g.p.x) * (at.x - g.p.x) + (at.z - g.p.z) * (at.z - g.p.z))) + ' m away. Overtime: the longer you stay, the more it pays.');
 }
