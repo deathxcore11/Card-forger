@@ -2173,7 +2173,7 @@ M.cast('hush', {
   }
 });
 })(typeof window !== 'undefined' ? window : globalThis);
-// ---------- Motion cast: Juno, Storm Courier (Kite Steppe, Wind). DESIGN ONLY. Parts: card trail legs torso armL armR head scarf kite.
+// ---------- Motion cast: Juno, Storm Courier (The Open Desert, Wind). DESIGN ONLY. Parts: card trail legs torso armL armR head scarf kite.
 // How she moves: small, quick and light as a blown letter. She bounces on the off-beats, pops far higher than her size, and lets the kite
 // carry her: every big move starts with the kite taking the wind and ends with the tall bent hat and the scarf whipping after her.
 // Seen on the sheets: her back arm (armR) is tucked into the jacket and mailbag (almost nothing of it is left after the parts are deduped), so she
@@ -2352,7 +2352,7 @@ M.cast('juno', {
   }
 });
 })(typeof window !== 'undefined' ? window : globalThis);
-// ---------- Motion cast: Straw, Practice Duelist (Kite Steppe, rival). DESIGN ONLY. Parts: card (the barn door) trail legs (the post) torso head arm.
+// ---------- Motion cast: Straw, Practice Duelist (The Open Desert, rival). DESIGN ONLY. Parts: card (the barn door) trail legs (the post) torso head arm.
 // How it moves: it does not. Nobody has seen it move. The barn door floats, creaks and flips under it, the crow on the back end of the
 // crossbar hops, pecks and caws (the crow is part of 'arm', so the crossbar dips and rocks with the bird's weight), and Straw itself stays
 // as rigid as a post. When it does change pose it happens between one frame and the next (ease 'h': held, then stepped), as if you had
@@ -2494,7 +2494,7 @@ const def = M.cast('straw', {
 });
 for (const id of M.CAT) if (!def.clips[id]) def.clips[id] = crossbar;
 })(typeof window !== 'undefined' ? window : globalThis);
-// ---------- Motion cast: Tether, the Kite Dragon (Kite Steppe secret duelist, Wind). DESIGN ONLY. Parts: card trail legs torso armL armR head wingL wingR tail.
+// ---------- Motion cast: Tether, the Kite Dragon (Frostbound Archive secret duelist, Wind). DESIGN ONLY. Parts: card trail legs torso armL armR head wingL wingR tail.
 // How it moves: a festival kite the wind took, silk and paper on cane, and it never settles. It weighs nothing: every hold is a hover that
 // drifts in a slow figure eight (lift.rz on one cycle, lift.rx on two), every landing barely touches and floats up again. Moves start in
 // the sails and end in the tail of paper discs, which writes the wind behind it. The painted mask has eyes on springs: whenever the head stops
@@ -2683,7 +2683,7 @@ M.cast('tether', {
   }
 });
 })(typeof window !== 'undefined' ? window : globalThis);
-// ---------- Motion cast: Mira, Rune Scribe (Stormglass Flats rival, Lightning). DESIGN ONLY. Parts: card trail legs torso armL armR head ringA.
+// ---------- Motion cast: Mira, Rune Scribe (Frostbound Archive rival, Lightning). DESIGN ONLY. Parts: card trail legs torso armL armR head ringA.
 // How she moves: quick and exact, like a pen stroke. Small sharp moves that land on the beat and stop dead; the lightning quill (in the front
 // hand, armL) is always writing something, the bare tattooed back arm (armR) rests on the hip or offers itself as the page. Her orbiting pages
 // (ringA) are her mood: they tighten when she hides, rise and spread when she is pleased, scatter when she is hit. Tempo 118/126/108: snap.
@@ -2840,7 +2840,7 @@ M.cast('mira', {
   }
 });
 })(typeof window !== 'undefined' ? window : globalThis);
-// ---------- Motion cast: Hale, Mark Hunter (Stormglass Flats rival, Lightning). DESIGN ONLY. Parts: card trail legs torso armL armR bow head cape.
+// ---------- Motion cast: Hale, Mark Hunter (Frostbound Archive rival, Lightning). DESIGN ONLY. Parts: card trail legs torso armL armR bow head cape.
 // How he moves: a dwarf built low and square. Feet planted, knees always bent, short hard moves with no wasted travel; a hunter's stillness
 // broken by sudden snaps of the head. Everything he does he does with the harpoon crossbow ready. He lands like a dropped anvil and pops
 // short and hard. The bow is its own part (it does not follow the hands), so every pose that moves the hands moves the bow with them:
@@ -2993,7 +2993,7 @@ M.cast('hale', {
   }
 });
 })(typeof window !== 'undefined' ? window : globalThis);
-// ---------- Motion cast: Thrum, the Storm That Keeps Time (Stormglass Flats secret duelist, Lightning). DESIGN ONLY. Parts: card trail legs torso pend armL armR head.
+// ---------- Motion cast: Thrum, the Storm That Keeps Time (The Open Desert secret duelist, Lightning). DESIGN ONLY. Parts: card trail legs torso pend armL armR head.
 // How it moves: metronomic. Every move lands dead on the beat and nothing moves between beats that does not have to: a sharp tick down on the
 // beat, a slow rise after, holds in between. Huge and heavy, but exact. It counts in threes (its line: "One, two, three"). Its forearms are
 // drums: DR() brings them together in front of the belly to be struck. The copper pendulum on its chest (pend) is the heart of it: the engine
@@ -3163,11 +3163,11 @@ M.cast('thrum', {
   }
 });
 })(typeof window !== 'undefined' ? window : globalThis);
-// ---------- Motion cast: Tessa, Beast Warden (Sporefen, Poison). DESIGN ONLY. Parts: card trail legs torso armL armR head pet.
+// ---------- Motion cast: Tessa, Beast Warden (Ashen Orchard, Poison). DESIGN ONLY. Parts: card trail legs torso armL armR head pet.
 // The staff and its mushroom lamp are in armR (the back hand, at -x); the Bog Toad (pet) sits on the nose of the card at +x.
 // How she moves: a small gnome who bobs on every beat like the bog breathing. Busy, careful front hand (counting, patting, pointing);
 // the lamp swings a half beat behind her, and the toad copies whatever she does a beat late. The staff stays upright: it swings round
-// her shoulder (armR.ry) or is hoisted (armR.py), never tipped into the cap. Sporefen is slow (78/86/66): she is quick inside a slow bar.
+// her shoulder (armR.ry) or is hoisted (armR.py), never tipped into the cap. she is quick inside the bar, whatever the map's tempo.
 (function (G) {
 'use strict';
 const M = G.DSMotion, { poses, merge, osc, TAU, PI, at } = M;
@@ -3351,11 +3351,11 @@ M.cast('tessa', {
   }
 });
 })(typeof window !== 'undefined' ? window : globalThis);
-// ---------- Motion cast: Quill, Venom Apothecary (Sporefen, Poison). DESIGN ONLY. Parts: card trail legs torso armL armR head.
+// ---------- Motion cast: Quill, Venom Apothecary (Ashen Orchard, Poison). DESIGN ONLY. Parts: card trail legs torso armL armR head.
 // The tasting vial is in armL (the front hand, held up at her lips at rest); a glowing flask hangs from armR (the back hand); the copper
 // still is on her back, part of the torso (its halo swells with fx.glow, and torso.sy makes it heave when it bubbles over).
 // How she moves: hunched and twitchy. Her bob sits on the off-beat like something bubbling, every move is a quick snap followed by a
-// full-body shudder (the taste), and the front hand almost never leaves her lips. Sporefen is slow; she is the jitter inside it.
+// full-body shudder (the taste), and the front hand almost never leaves her lips. she is the jitter inside the bar.
 (function (G) {
 'use strict';
 const M = G.DSMotion, { poses, merge, osc, TAU, PI } = M;
@@ -3509,7 +3509,7 @@ M.cast('quill', {
   }
 });
 })(typeof window !== 'undefined' ? window : globalThis);
-// ---------- Motion cast: Mossmere, the Rot Stag (Sporefen secret duelist, Poison). DESIGN ONLY. Parts: card trail legs torso cape armL armR head ringA.
+// ---------- Motion cast: Mossmere, the Rot Stag (Ashen Orchard secret duelist, Poison). DESIGN ONLY. Parts: card trail legs torso cape armL armR head ringA.
 // The bog-oak staff with the caged wisp is in armL (the front hand, at +x); its foot rests on the card. The back hand (armR) trails roots.
 // ringA is the cloud of spores turning round him; cape is the moss cloak; the spore heart is in the torso (fx.glow swells its halo).
 // How he moves: hardly at all, and that is the menace. A slow, deep sway like a drowned tree in current, the skull tilting the way a stag
@@ -3678,7 +3678,7 @@ M.cast('mossmere', {
   }
 });
 })(typeof window !== 'undefined' ? window : globalThis);
-// ---------- Motion cast: Oren, Page Binder (Dawn Causeway, Light). DESIGN ONLY. Parts: card trail legs torso armL armR head.
+// ---------- Motion cast: Oren, Page Binder (Frostbound Archive, Light). DESIGN ONLY. Parts: card trail legs torso armL armR head.
 // How he moves: an old scholar who reads as he rides. Stooped a little over the page, head down, everything a touch late and deliberate,
 // as if he finishes the sentence before he does the thing. The staff is his third leg: it taps the card on the downbeat, takes his weight
 // on a landing, raps for silence, and the caged sun at its top flares when he is suddenly, briefly spry. Tempo 92/100/80: ceremonial, unhurried.
@@ -3845,10 +3845,10 @@ M.cast('oren', {
   }
 });
 })(typeof window !== 'undefined' ? window : globalThis);
-// ---------- Motion cast: Saba, Sunwarden (Dawn Causeway, Light). DESIGN ONLY. Parts: card trail legs torso armL armR head halo.
+// ---------- Motion cast: Saba, Sunwarden (Ashen Orchard, Light). DESIGN ONLY. Parts: card trail legs torso armL armR head halo.
 // How she moves: blindfolded and statue-still. She does not look, she listens: the head tilts toward sounds, never turns to see. Her body
 // makes small exact moves that land on the beat and nothing else; the dawn bell on its pole does the dancing for her, swinging behind
-// her shoulder like a pendulum that keeps the Causeway's time. When she rings it, the body stays still and the bell goes the whole arc.
+// her shoulder like a pendulum that keeps the bar's time. When she rings it, the body stays still and the bell goes the whole arc.
 // Rig notes (seen on the sheets): the pole and bell are part of armR, the bell hanging behind her back shoulder. armR.rx > 0 swings the bell
 // back and up (the wind-up), armR.rx < 0 swings it forward (-1.4 out in front at chest height, -2.2 high in front: the toll at you),
 // armR.rz < 0 flings it out sideways. The broken sun (halo) spins slowly on its own; halo.s swells it. Her robe reaches the card, so
@@ -3989,9 +3989,9 @@ M.cast('saba', {
   }
 });
 })(typeof window !== 'undefined' ? window : globalThis);
-// ---------- Motion cast: Matins, the Dawn That Kneels (Dawn Causeway secret duelist, Light). DESIGN ONLY.
+// ---------- Motion cast: Matins, the Dawn That Kneels (secret duelist of the secret map, Light). DESIGN ONLY.
 // Parts: card trail legs torso armL armR head halo wingAL wingAR wingBL wingBR wingCL wingCR.
-// How it moves: a seraph that has knelt on the Causeway for a thousand years, waiting for a morning that is always almost here. Everything
+// How it moves: a seraph that has knelt on the hidden road for a thousand years, waiting for a morning that is always almost here. Everything
 // it does is liturgy: slow, symmetrical, in order. Its six wings move like bells rung in a peal, top pair, middle pair, bottom pair, never all
 // at once unless something great is happening. Its helm (a half-risen sun) lifts toward the east and the light swells, and then it does not
 // rise, and the seraph kneels again. When it strikes it is sudden and total, like the sun finally breaking the horizon. Tempo 92/100/80.
@@ -4169,7 +4169,7 @@ M.cast('matins', {
   }
 });
 })(typeof window !== 'undefined' ? window : globalThis);
-// ---------- Motion cast: Vesh, the Skeleton King (Starless Vault, Dark). DESIGN ONLY. Parts: card trail legs torso armL armR held head.
+// ---------- Motion cast: Vesh, the Skeleton King (The Open Desert, Dark). DESIGN ONLY. Parts: card trail legs torso armL armR held head.
 // How he moves: a dead king with all the time in the world, because he is still on his one more turn. Upright, chin high, leaning back as if
 // a throne were under him, everything slow and stately; his bones rattle when he laughs or is struck, and the crown slips. His front (left)
 // hand does all the gesturing. Where his right hand was, the card he would have played floats in cold fire: it follows the stump, turns over
@@ -4372,7 +4372,7 @@ const def = {
     if (hasRot(b.tr, 'armR', .25) || hasRot(b.tr, 'torso', .15)) def.clips[id] = (S, base) => fin(base); } }
 M.cast('vesh', def);
 })(typeof window !== 'undefined' ? window : globalThis);
-// ---------- Motion cast: Corvin, Gravekeeper (Starless Vault, Dark). DESIGN ONLY. Parts: card trail legs torso armL armR head.
+// ---------- Motion cast: Corvin, Gravekeeper (The Open Desert, Dark). DESIGN ONLY. Parts: card trail legs torso armL armR head.
 // How he moves: still as a headstone, then a crow. He stands bolt upright in his long coat, leans on the lantern pole, and almost nothing
 // moves, until the beak snaps round to one side as if somebody said his name. Bows and leans come from the ankles, stiff as a plank: he has
 // no give in the knees and wants none. The lantern is his only flourish: it sways, it is raised to see you by, and it is lowered over the
@@ -4558,7 +4558,7 @@ const def = {
     if (hasRot(b.tr, 'torso', .12) || hasRot(b.tr, 'upper', .25)) def.clips[id] = (S, base) => stiff(base); } }
 M.cast('corvin', def);
 })(typeof window !== 'undefined' ? window : globalThis);
-// ---------- Motion cast: Gloam, the Star Eater (SECRET duelist, Starless Vault, Dark). DESIGN ONLY.
+// ---------- Motion cast: Gloam, the Star Eater (SECRET duelist, the secret map, Dark). DESIGN ONLY.
 // Parts: card trail legs torso armL armR pet head ringA wingL wingR hindL hindR. armL/armR each hold an upper and a lower arm; pet is the black star.
 // How it moves: weightless and patient. It does not ride the card so much as hang over it on slow wingbeats, one beat to a stroke, the hind
 // wings a hair behind the fore wings. Every so often it shivers into a fast moth flutter. It never lets go of the black star (the last one,

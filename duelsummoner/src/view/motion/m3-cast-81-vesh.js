@@ -1,4 +1,4 @@
-// ---------- Motion cast: Vesh, the Skeleton King (Starless Vault, Dark). DESIGN ONLY. Parts: card trail legs torso armL armR held head.
+// ---------- Motion cast: Vesh, the Skeleton King (The Open Desert, Dark). DESIGN ONLY. Parts: card trail legs torso armL armR held head.
 // How he moves: a dead king with all the time in the world, because he is still on his one more turn. Upright, chin high, leaning back as if
 // a throne were under him, everything slow and stately; his bones rattle when he laughs or is struck, and the crown slips. His front (left)
 // hand does all the gesturing. Where his right hand was, the card he would have played floats in cold fire: it follows the stump, turns over

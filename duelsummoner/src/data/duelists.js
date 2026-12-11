@@ -1,4 +1,4 @@
-// The whole cast as DUELISTS entries (Bible DUEL-11, DUEL-16, DUEL-24, DUEL-26, DUEL-27; chapter 18 for the prices): Wend and Senna, the 16 duelists of the eight maps,
+// The whole cast as DUELISTS entries (Bible DUEL-11, DUEL-16, DUEL-24, DUEL-26, DUEL-27; chapter 18 for the prices): Wend and Senna, the 16 rivals,
 // the 8 secret duelists and the 5 gods. Each carries its d2- model, its mouth, its main summon (the one it starts a run with and fields first in a duel) and how it is
 // unlocked: earned by beating it on its map, then its use is bought with gold. The words (line, idle, hint, lore; a secret duelist's hunt and four summons) are the
 // duelist thread's, in duelists.gen.js (tools/duelist-data.mjs). Who rides free from the first second is not decided here (data/starter.js, core/court.js).
@@ -10,20 +10,23 @@ import { STARTER_SUMMON, GOD_PRICE } from './court.js';
 import { CAST } from './duelists.gen.js';
 export { CAST };
 
-// the eight maps in their order, by the game's theme id; a map's duelists can be earned only where its duels are built
-export const CAST_MAPS = ['desert', 'ashen-orchard', 'frostbound-archive', 'kite-steppe', 'stormglass-flats', 'sporefen', 'dawn-causeway', 'starless-vault'];
+// the maps in their order (MAP-30: three and the secret map), by the game's theme id; a map's duelists can be earned only where its duels are built
+export const CAST_MAPS = ['desert', 'ashen-orchard', 'frostbound-archive', 'secret'];
 export const DUEL_MAPS = ['desert'];
-// gold for a duelist's use (chapter 18): 500 for a rival of the first two maps up to 2,000 for one of the last two (a step every two maps: 44,000 for the 24), 3,000 for a secret duelist
-export const RIVAL_PRICE = [500, 500, 1000, 1000, 1500, 1500, 2000, 2000], SECRET_PRICE = 3000, SECRET_SUMMON_PRICE = 500;
+// Tribute for a duelist's use (chapter 18: 44,000 for the 24): 500 to 2,000 for a rival, 3,000 for a secret duelist. The ladder was a step every two of the old eight maps;
+// when the rivals moved to the three maps (UNLOCK-14) each kept the price it had, so nothing a player pays changed. A new ladder for three maps is the Bible's call.
+export const RIVAL_PRICE_OF = { brann: 500, pell: 500, kael: 500, sorrel: 500, ilse: 1000, rook: 1000, juno: 1000, straw: 1000,
+  mira: 1500, hale: 1500, tessa: 1500, quill: 1500, oren: 2000, saba: 2000, vesh: 2000, corvin: 2000 };
+export const RIVAL_PRICE = [500, 2000], SECRET_PRICE = 3000, SECRET_SUMMON_PRICE = 500;       // the cheapest and the dearest rival
 // the difficulty a duelist is met and earned on (DUEL-24): the first from Medium up, the second and the secret on Hard
-export const MEET_ON = { 1: 'medium', 2: 'hard', 3: 'hard' };
+export const MEET_ON = { 1: 'medium', 2: 'hard', 3: 'hard', 4: 'hard' };
 const DIFF_NAME = { medium: 'Medium', hard: 'Hard' }, DIFFS = ['easy', 'medium', 'hard'];
 
 export const CAST_BY_ID = Object.fromEntries(CAST.map(d => [d.id, d]));
 function unlockOf(d) {
   if (d.group === 'start') return { how: 'start', price: 0 };
   if (d.group === 'god') return { how: 'court', price: GOD_PRICE };
-  return { how: d.group === 'secret' ? 'hunt' : 'duel', map: d.map, mapName: d.mapName, difficulty: MEET_ON[d.order], price: d.group === 'secret' ? SECRET_PRICE : RIVAL_PRICE[CAST_MAPS.indexOf(d.map)], built: DUEL_MAPS.includes(d.map) };
+  return { how: d.group === 'secret' ? 'hunt' : 'duel', map: d.map, mapName: d.mapName, difficulty: MEET_ON[d.order], price: d.group === 'secret' ? SECRET_PRICE : RIVAL_PRICE_OF[d.id], built: DUEL_MAPS.includes(d.map) };
 }
 for (const d of CAST) {
   const had = DUELISTS[d.id] || {}, main = d.main || STARTER_SUMMON[d.id] || had.start;
