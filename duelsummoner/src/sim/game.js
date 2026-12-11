@@ -269,7 +269,7 @@ export class Game {
     let chest = null, bd = 9;
     for (const c of this.chests) { if (c.open) continue; const dx = c.x - p.x, dz = c.z - p.z, d = dx * dx + dz * dz; if (d < bd) { bd = d; chest = c; } }
     if (chest) {
-      this.prompt = chest.kind === 'reactor' ? '{use}: the Fusion Reactor' : '{use}: open the chest' + (fusionsReady(this).length ? ' (a Fusion is ready!)' : '');
+      this.prompt = chest.kind === 'reactor' ? '{use}: the Fusion Reactor' : '{use}: open the chest' + (!this.big && fusionsReady(this).length ? ' (a Fusion is ready!)' : '');
       if (!this.offer && ((cmd && cmd.use) || (this.opts.autoLoot && !(chest.autoAt > this.t)))) { chest.autoAt = this.t + 5; this.autoOpening = !(cmd && cmd.use); openChest(this, chest); this.autoOpening = false; return; }       // loot is ridden through (owner, 28 Nov): passing a drop opens it, no button and no stopping; one left unpicked waits 5 s before it offers again
     }
     if (!chest && prop) {

@@ -293,7 +293,7 @@ export function swapCards(g, have) {
   return out;
 }
 
-// two summons at their cap: the level-up that follows offers their Fusion, first in the row (owner, 28 Nov); a chest still offers it too
+// two summons at their cap: the level-up that follows offers their Fusion, first in the row (owner, 28 Nov); on the big desert a chest no longer does (CARD-01, 11 Dec)
 function withFusion(g, cards) {
   const ready = fusionsReady(g).filter(id => !isNested(id)); if (!ready.length || cards.some(c => c.kind === 'fusion')) return cards;       // a third parent is added at a Reactor, never here
   const fc = { id: ready[0], kind: 'fusion', isNew: true, to: 1, rarity: 'epic' };
@@ -328,6 +328,13 @@ export function rollItemTier(g, chest) {
 export const itemHasArt = id => ART_IDS.has('it-' + id);
 export const artOk = (g, id) => !(g.opts && g.opts.itemArt) || (liveItem(id) && (g.opts.itemArt === 'all' || itemHasArt(id)));
 export function itemPool(g, tier) { return Object.keys(ITEMS).filter(id => (g.big || !ITEMS[id].big) && artOk(g, id) && ITEMS[id].rarity === tier && !(ITEMS[id].unique && g.items.includes(id)) && (!g.unlockedItems || g.unlockedItems.has(id))); }
+// Pick 1 of 3 (the score sign, and the Witness Stones: src/sim/pockets.js): an item; step 1 one, step 2 a choice of two, step 3 a choice of three; each card's tier rolled like a chest's
+export function pickOffer(g, n, source) {
+  const ids = [], cards = []; for (let k = 0; k < n; k++) { let ti = TIERS4.indexOf(rollItemTier(g, { kind: 'chest' })), pool = []; while (ti >= 0 && !(pool = itemPool(g, TIERS4[ti]).filter(id => !ids.includes(id))).length) ti--;
+    if (!pool.length) for (ti = 0; ti < 4 && !pool.length; ti++) pool = itemPool(g, TIERS4[ti]).filter(id => !ids.includes(id)); if (!pool.length) break; const id = pool[Math.floor(g.rl() * pool.length)]; ids.push(id); cards.push({ id, kind: 'item', isNew: true, to: 1, rarity: ITEMS[id].rarity }); }
+  if (!cards.length) { g.event('banner', 'This place has nothing left to give.'); return false; }
+  g.offer = { type: 'item', cards, leave: true, source }; g.event('offer', null); return true;
+}
 // the offer a chest opens: one item of the rolled tier (a tier with nothing left steps down); null when there is nothing at all
 export function itemChestOffer(g, chest) {
   if (!chest.rolled) chest.rolled = rollItemTier(g, chest);
@@ -338,7 +345,7 @@ export function itemChestOffer(g, chest) {
 }
 export function openChest(g, chest) {
   if (chest.kind === 'reactor') { g.offer = { type: 'reactor', cards: fusionsReady(g).map(id => ({ id, kind: 'fusion', isNew: true, to: 1, rarity: 'epic' })).concat([{ id: 'overcharge', kind: 'overcharge', isNew: true, to: 1, rarity: 'rare' }]), leave: true, chest }; g.event('offer', null); return; }
-  const ready = fusionsReady(g);
+  const ready = g.big ? [] : fusionsReady(g);       // CARD-01 (his tap 11 Dec 4:53 PM ET): on the big desert a chest gives items only, never a Fusion; a Fusion comes from a level-up
   if (ready.length) { g.offer = { type: 'fusion', cards: ready.map(id => ({ id, kind: 'fusion', isNew: true, to: 1, rarity: 'epic' })), leave: true, chest }; }
   else if (g.big) { const o = itemChestOffer(g, chest); if (!o) { g.event('banner', 'Nothing in this chest you can use.'); return; } g.offer = o; }
   else { const cards = dealOrder(g, buildOffer(g, OFFER.chestRarityFloor)); if (!cards.length) { g.event('banner', 'Nothing in this chest you can use.'); return; } g.offer = { type: 'chest', cards, leave: true, chest }; }

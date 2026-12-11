@@ -198,8 +198,9 @@ import { stakesOf, stakesDensity, stakesFrac, STAKES } from '../src/sim/stakes.j
 import { nearestProp, useProp, placeObject } from '../src/sim/world.js';
 test('stakes: it starts at 0, climbs 2% a minute, a Wager Shrine adds 5 to 10 and pays at once, risk items raise it, one legendary lowers it, it carries over, density is 1 + stakes/100 up to 6x', () => {
   const g = mkBig(); g.god = true; g.stakes = stakesOf(g); assert.equal(g.stakes, 0); g.sc = 600; assert.ok(Math.abs(stakesOf(g) - 20) < 1e-9);
-  g.sc = 0; const w = placeObject(g, 'wager', { x: g.p.x, y: g.p.y, z: g.p.z }); g.world.cchests.length = 0; const hit = nearestProp(g); assert.equal(hit.type, 'wager'); const coins0 = g.coins; useProp(g, hit);
-  assert.ok(g.stakesAdd >= 5 && g.stakesAdd <= 10 && w.used); assert.ok(g.coins > coins0 || (g.offer && g.offer.cards.length === 1), 'a gift now');
+  g.sc = 0; const w = placeObject(g, 'wager', { x: g.p.x, y: g.p.y, z: g.p.z }); g.world.cchests.length = 0; const hit = nearestProp(g); assert.ok(!hit || hit.type !== 'wager', 'no button: the Wager is ridden (src/sim/pockets.js)');
+  const coins0 = g.coins; g.p.ride = g.p.ride || {}; g.p.ride.on = true; pocketTick(g, 1 / 60); assert.ok(g.stakesAdd >= 5 && g.stakesAdd <= 10 && w.staked, 'riding over the gold mark stakes it');
+  g.p.grounded = false; pocketTick(g, 1 / 60); g.p.x += POCKET.gap + 1; pocketLand(g, 'clean'); assert.ok(w.used && g.coins > coins0, 'a long clean air pays the Gap\'s prize');
   addItem(g, 'sun-disc'); g.stakes = stakesOf(g); assert.ok(g.stakes >= g.stakesAdd + 10 - 1e-9); addItem(g, 'phoenix-sigil'); const low = stakesOf(g); assert.ok(low < g.stakes, 'the legendary lowers it'); assert.ok(low >= 0);
   g.stakesAdd = 1e6; g.stakes = stakesOf(g); assert.equal(g.stakes, STAKES.cap); assert.equal(stakesDensity(g), 6); assert.equal(stakesFrac(g), 1);
   const h = new Game(4711, { mode: 'run', duelist: 'kael', offers: false, terrain: 'open', difficulty: 'easy', meta: Object.assign(simMeta(defaultMeta()), { stagesOpen: 3 }) }); h.stakesAdd = 40; jumpToStage(h, 1); assert.equal(h.stakesAdd, 40, 'carried to the next stage');
@@ -207,3 +208,4 @@ test('stakes: it starts at 0, climbs 2% a minute, a Wager Shrine adds 5 to 10 an
   const risk = Object.values(ALL_ITEMS).filter(i => i.risk); assert.ok(risk.length >= 8, 'risk items ' + risk.length);
 });
 import { jumpToStage } from '../src/sim/stages.js';
+import { pocketTick, pocketLand, POCKET } from '../src/sim/pockets.js';

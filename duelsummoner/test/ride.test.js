@@ -137,7 +137,7 @@ test('landforms: a canyon half-pipe wall sends the card up (vert) and it comes b
   assert.ok(vert, 'went vert'); assert.ok(!bail, 'no bail'); assert.ok(took > 5 && back >= took * 0.9, 'the speed taken up the wall comes back on the way down (a pipe, not a dead stop): ' + took.toFixed(1) + ' up, ' + back.toFixed(1) + ' back');
   assert.ok(W.landSites(1, sp.x - 6000, sp.z - 6000, sp.x + 6000, sp.z + 6000).length > 0, 'bowls'); assert.ok(W.landSites(2, sp.x - 6000, sp.z - 6000, sp.x + 6000, sp.z + 6000).length > 0, 'step-downs');
 });
-test('ride shrines: a Ring Shrine charges from two laps grinded (a Common lifted to Rare, Rare or better at Flow x3); a Gate Shrine from its five arches threaded; standing on foot still charges at base tier', async () => {
+test('ride shrines: a Ring Shrine charges from two laps grinded (a Common lifted to Rare, Rare or better at Flow x3); a Gate Shrine from its five arches threaded; standing on foot no longer charges it', async () => {
   const { shrineCourse } = await import('../src/gen/world/world.js'); const { placeObject } = await import('../src/sim/world.js');
   // find a spot whose course is a ring, and one that is a gate
   let ringAt = null, gateAt = null; for (let i = 0; i < 400 && (!ringAt || !gateAt); i++) { const x = 40 + i * 0.37, z = 60; const k = shrineCourse(x, z).kind; if (k === 'ring' && !ringAt) ringAt = [x, z]; if (k === 'gate' && !gateAt) gateAt = [x, z]; }
@@ -150,7 +150,7 @@ test('ride shrines: a Ring Shrine charges from two laps grinded (a Common lifted
     g.p.ride = undefined; place(g, s.x, s.z, 12); run(g, 2, { ...I, f: 1 }); const r = g.p.ride; r.on = true; const { shrineRide } = await import('../src/sim/ride.js');
     for (let d = 6; d <= 54; d += 0.5) { g.p.x = s.x + A0.ux * d; g.p.z = s.z + A0.uz * d; g.p.y = heightAt(g.p.x, g.p.z); shrineRide(g, g.p, r, 1 / 60); }
     assert.ok(s.done && s.ridden, 'gate shrine charged: ' + s.gn); }
-  { const g = mk(); g.world.shrines.length = 0; const s = placeObject(g, 'shrine', { x: g.p.x + 3, y: g.p.y, z: g.p.z }); g.p.ride = undefined; run(g, 400); assert.ok(s.done && !s.ridden, 'on foot: charged by standing'); }
+  { const g = mk(); g.world.shrines.length = 0; const s = placeObject(g, 'shrine', { x: g.p.x + 3, y: g.p.y, z: g.p.z }); g.p.ride = undefined; run(g, 400); assert.ok(s.form !== 'stand' && !s.done && s.charge === 0, 'on foot: a course shrine is never charged by standing (one boon ring, 11 Dec)'); }
 });
 test('landforms 2: full pipes stand in ridge and ruin regions and loop the card at 13 m/s or more; two great drops near the start, each a shelf, a cliff and a landing slope', async () => {
   const { pipesNear } = await import('../src/sim/rails.js'); const g = mk(), W = g.map.world, sp = W.spawn; let P = null;

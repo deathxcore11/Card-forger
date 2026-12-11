@@ -8,7 +8,7 @@ export const BROKER = { radius: 12, sec: 30, bailCost: 3, tiers: [['legendary', 
 const ORDER = ['common', 'rare', 'epic', 'legendary'];
 export const tierFor = pts => { for (const [name, need] of BROKER.tiers) if (pts >= need) return name; return 'common'; };
 export const newChallenge = () => ({ s: 'idle', t: 0, pts: 0, tier: 'common' });
-const brokers = g => { const out = []; if (g.world && g.world.broker) out.push(g.world.broker); if (g.campBroker && !out.includes(g.campBroker)) out.push(g.campBroker); return out; };
+const brokers = g => (g.world && g.world.broker ? [g.world.broker] : []);       // the map's one Broker a stage (a camp holds the Press now: src/sim/press.js)
 const inside = (g, B) => { const dx = B.x - g.p.x, dz = B.z - g.p.z; return dx * dx + dz * dz <= BROKER.radius * BROKER.radius && Math.abs((B.y || 0) - g.p.y) < 8; };
 const ch = B => B.ch || (B.ch = newChallenge());
 function finish(g, B) {

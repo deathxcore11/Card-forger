@@ -154,7 +154,7 @@ test('a generator can place objects through the API on an empty world', () => {
   const { placeObject, nearestProp } = await_world;
   placeObject(g, 'stone', { x: 5, y: 0, z: 5 }); placeObject(g, 'cchest', { x: -5, y: 0, z: 5, rarity: 'rare' }); placeObject(g, 'shrine', { x: 0, y: 0, z: -9 }); placeObject(g, 'broker', { x: 9, y: 0, z: 0 }); placeObject(g, 'vase', { x: 2, y: 0, z: 2, banded: true });
   assert.equal(g.world.stones.length, 1); assert.ok(g.world.broker && g.world.broker.tier === 'common'); assert.equal(g.world.cchests[0].rarity, 'rare');
-  g.p.x = 5; g.p.z = 5; assert.equal(nearestProp(g).type, 'stone');
+  g.p.x = 9; g.p.z = 0; assert.equal(nearestProp(g).type, 'broker');       // (a Witness Stone is ridden now, with no button: src/sim/pockets.js)
 });
 
 

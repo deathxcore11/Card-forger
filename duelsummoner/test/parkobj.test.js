@@ -152,12 +152,12 @@ test('the ride north from the gate: in the park, three hoops chained into Flow (
   const F = flowOf(g); assert.ok(F.step > step0 || F.xp - xp0 >= 900 - 1, 'Flow took 150 + 300 + 450');
   assert.deepEqual(g.pobj.parks['test-objectives'].pickups.filter(k => k.taken).map(k => k.id), ['hoop0', 'hoop1', 'hoop2']);
 });
-test('The Press: 4 s on the long ledge fires it; its card copies an item held', () => {
+test('The Press: 4 s on the long ledge fires it; its card copies an item held, and its light can be held again for the second pressing', () => {
   const g = mk(), P = parkOf(g, 'test-objectives'), L = listen(g); const id = Object.keys(ITEMS).find(k => !ITEMS[k].unique && ITEMS[k].rarity === 'common'); g.items.push(id);
   put(g, P, 31, -36, { grind: true, y: 0.9 }); tick(g, 190);
   const Z = g.pobj.parks['test-objectives'].zones.find(z => z.sign === 'press'); assert.ok(!Z.done && Z.prog > 0.75 && Z.prog < 0.8, 'three quarters in 3 s');
   assert.deepEqual(named(L, 'zonefill').map(e => e[1]), [1, 2, 3], 'a ring quarter each quarter');
-  tick(g, 61); assert.ok(Z.done); const done = named(L, 'objdone'); assert.equal(done.length, 1); assert.equal(done[0][4].sign, 'press');
+  tick(g, 61); assert.ok(Z.fired && Z.press && Z.press.uses === 1, 'one pressing made, one left (two, then the plate cracks)'); const done = named(L, 'objdone'); assert.equal(done.length, 1); assert.equal(done[0][4].sign, 'press');
   assert.ok(g.offer && g.offer.type === 'item' && g.offer.source.park && g.offer.cards.every(c => c.press && g.items.includes(c.id)), 'a copy of a held item');
 });
 test('Wager: the Sign Gap cleared in one clean air fires it: gold now and the Stakes up', () => {
