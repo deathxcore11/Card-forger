@@ -8,7 +8,6 @@ import '../data/basics.js';
 import '../data/court.js';       // the Court's summons and Wend, Senna and the five gods join MONSTERS and DUELISTS (the Court's summons are owned only once won)       // the whole roster joins MONSTERS (offered only in a game made with { roster: true })
 import '../data/duelists.js';       // the rest of the cast joins DUELISTS: the 16 duelists of the maps and the 8 secret duelists, each with its model, mouth, main summon and words
 import { BOARDS } from '../data/boards.js';
-import { sealSpend } from './seals.js';
 import { addFx } from './combat.js';
 import { monsterMul, knee } from './ledger.js';
 import { STAT_BY_MOD } from '../data/stats.js';
@@ -100,7 +99,7 @@ export function recompute(g) { recomputeStats(g); syncSockets(g); }
 function recomputeStats(g) {
   v2Build(g);
   const f = g.field, M = { reach: 0, burnDps: 0, burnDur: 0, markDur: 0, markBonus: 0, move: 0, dash: 0, maxLp: 0, pickup: 0, xp: 0, markExplode: null, monsterRate: 0,
-    sleeveLuck: 0, sleeveBoost: 0, coinMult: 0, luck: 0, crit: 0, dashCd: 0, regen: 0, armour: 0, airJumps: 0, bossDmg: 0, shopDiscount: 0, talisman: 0, freeChestEvery: 0, bell: 0, dmgMult: 0, drill: [0, 0, 0, 0, 0], aff: [0, 0, 0, 0, 0, 0, 0, 0], toll: 0, locket: 0,
+    sleeveLuck: 0, sleeveBoost: 0, coinMult: 0, luck: 0, crit: 0, dashCd: 0, regen: 0, armour: 0, airJumps: 0, bossDmg: 0, talisman: 0, freeChestEvery: 0, bell: 0, dmgMult: 0, drill: [0, 0, 0, 0, 0], aff: [0, 0, 0, 0, 0, 0, 0, 0], toll: 0, locket: 0,
     stakes: 0, critDmg: 0, drillMon: 0, drillTrap: 0, drillSpell: 0, jumpH: 0, killHeal: 0, heartMul: 0, vaseLuck: 0, sight: 0, thorns: 0, ridePop: 0, rideBal: 0, rideSpin: 0, flowHold: 0, slamSize: 0, grindSpeed: 0, duneAir: 0, canyonVert: 0, ruinGrind: 0,
     durIce: 0, durLightning: 0, durPoison: 0, durWind: 0, durEarth: 0, durLight: 0, durDark: 0, iceCap: 0, chargeChain: 0, venomCap: 0, liftMore: 0, staggerMore: 0, revealCrit: 0, curseJump: 0, landPip: 0, comboWin: 0, reactDmg: 0, reactTwice: 0 };
   const WHOLE = { armour: 1, maxLp: 1, airJumps: 1 };

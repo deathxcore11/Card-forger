@@ -1,8 +1,8 @@
 // The stat sheet: every player stat by id, how it is shown, and which run modifier feeds it. Content stays written as the modifier keys the
 // sim already uses (data/items.js, cards.js, meta.js); the sheet maps each key to its stat so one panel can show the whole product with its sources
 // ("Might +35% = Blessing of Might 10% + Toll of Ash 21% ..."). Display scale turns a stored fraction into the shown percentage.
-export const STAT = { MIGHT: 0, HUNTER: 1, KEEN: 2, TEMPO: 3, LP: 4, GUARD: 5, REGEN: 6, WARD: 7, STRIDE: 8, DASHCD: 9, LIFT: 10, MAG: 11, GREED: 12, INSIGHT: 13, BARGAIN: 14, FORT: 15, MARKD: 16, BURN: 17, REACH: 18 };       // no Draw: the duelist never attacks (5 Dec), so there is no card throw rate
-export const STAT_N = 19;       /* no Rewind row: nothing recharges since the Spells became Sleeves (5 Dec) */
+export const STAT = { MIGHT: 0, HUNTER: 1, KEEN: 2, TEMPO: 3, LP: 4, GUARD: 5, REGEN: 6, WARD: 7, STRIDE: 8, DASHCD: 9, LIFT: 10, MAG: 11, GREED: 12, INSIGHT: 13, FORT: 14, MARKD: 15, BURN: 16, REACH: 17 };       // no Draw: the duelist never attacks (5 Dec), so there is no card throw rate
+export const STAT_N = 18;       /* no Rewind row: nothing recharges since the Spells became Sleeves (5 Dec) */
 // mod: the key in g.mods; unit: pct (fraction shown as %), flat (a number), lps (per second); ceiling: the bracket's asymptote or cap, when it has one
 export const STAT_INFO = [
   { id: STAT.MIGHT, label: 'Might', mod: 'dmgMult', unit: 'pct', ceiling: 'bracket 1, up to x3.5' },
@@ -19,7 +19,6 @@ export const STAT_INFO = [
   { id: STAT.MAG, label: 'Magnet (pickup range)', mod: 'pickup', unit: 'pct' },
   { id: STAT.GREED, label: 'Greed (gold gain)', mod: 'coinMult', unit: 'pct' },
   { id: STAT.INSIGHT, label: 'Insight (XP gain)', mod: 'xp', unit: 'pct' },
-  { id: STAT.BARGAIN, label: 'Bargain (shop prices)', mod: 'shopDiscount', unit: 'pct' },
   { id: STAT.FORT, label: 'Fortune (luck)', mod: 'luck', unit: 'pct' },
   { id: STAT.MARKD, label: 'Mark Depth', mod: 'markBonus', unit: 'pct' },
   { id: STAT.BURN, label: 'Burn (damage a second)', mod: 'burnDps', unit: 'flat' },
@@ -27,7 +26,7 @@ export const STAT_INFO = [
 ];
 // the panel's groups: survival, offence, tempo and rates, movement, pickups and economy
 export const STAT_GROUPS = [['Survival', [STAT.LP, STAT.GUARD, STAT.REGEN, STAT.WARD]], ['Offence', [STAT.MIGHT, STAT.HUNTER, STAT.KEEN, STAT.BURN, STAT.MARKD, STAT.REACH]], ['Rates', [STAT.TEMPO]],
-  ['Movement', [STAT.STRIDE, STAT.DASHCD, STAT.LIFT]], ['Pickups and economy', [STAT.MAG, STAT.INSIGHT, STAT.GREED, STAT.BARGAIN, STAT.FORT]]];
+  ['Movement', [STAT.STRIDE, STAT.DASHCD, STAT.LIFT]], ['Pickups and economy', [STAT.MAG, STAT.INSIGHT, STAT.GREED, STAT.FORT]]];
 export const STAT_BY_MOD = Object.fromEntries(STAT_INFO.map(s => [s.mod, s]));
 export function fmtStat(s, v) {
   if (s.unit === 'pct') return (v >= 0 ? '+' : '') + Math.round(v * 1000) / 10 + '%';

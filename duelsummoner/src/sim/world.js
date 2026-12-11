@@ -109,7 +109,6 @@ export function buildWorld(g) {
   return W;
 }
 
-export const shopPrice = (g, base) => Math.max(1, Math.round(base * (1 - g.mods.shopDiscount)));
 
 // ---- vases ----
 export function breakVase(g, v) {

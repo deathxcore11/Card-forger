@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/sim/game.js';
 import { heightAt } from '../src/sim/terrain.js';
-import { shopPrice, breakVasesNear, nearestProp, useProp } from '../src/sim/world.js';
+import { breakVasesNear, nearestProp, useProp } from '../src/sim/world.js';
 import { addItem, addBlessing, buildOffer } from '../src/sim/field.js';
 import { ENCOUNTERS as E } from '../src/data/encounters.js';
 import { ITEMS } from '../src/data/items.js';
@@ -86,7 +86,6 @@ test('items change the run: armour, discount, regen, coins, luck, dash cooldown,
   const g = quiet(new Game(9)); g.god = false;
   addItem(g, 'bronze-scale'); g.p.hp = 100; g.hurtPlayer(8); assert.equal(Math.round(g.p.hp), 93, '+1 armour');
   g.hurtPlayer(1); assert.ok(Math.abs(g.p.hp - (100 - 9 * 5 / 6)) < 1e-9, 'a small hit is cut by the same sixth, no flat floor: ' + g.p.hp);
-  addItem(g, 'traders-seal'); assert.equal(shopPrice(g, 60), 45, 'the Broker 25% cheaper');
   addItem(g, 'clay-heart'); assert.equal(g.p.maxHp, 115); addItem(g, 'bandaged-hand'); g.p.hp = 50; run(g, 5); assert.ok(g.p.hp >= 50.9, 'regen');
   addItem(g, 'travelling-cloak'); g.step(1 / 60, { ...idle, dash: true }); assert.ok(Math.abs(g.p.dashCd - 1.1 * 0.85) < 0.03);
   addItem(g, 'scarab-charm'); const c0 = g.coins; for (let i = 0; i < 20; i++) { g.pick.alive[i] = 1; g.pick.kind[i] = 1; g.pick.x[i] = g.p.x; g.pick.z[i] = g.p.z; g.pick.y[i] = g.p.y; g.pick.val[i] = 1; } run(g, 0.3);

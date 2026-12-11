@@ -1,4 +1,5 @@
 // Player-side projectiles (cards, fire lines, fireballs, homing bolts), enemy bolts, and pickups.
+import { sealPick } from './seals.js';
 import { traitShot, DRIFT } from './traits.js';
 import { v2Event } from './items3.js';
 import { purse } from './econ.js';
@@ -204,6 +205,7 @@ export function updatePickups(g, dt) {
     if (snap || (d < CFG.xp.pick && (Math.abs(p.y + 1 - m.y[i]) < 2.5 || flying))) {
       m.alive[i] = 0; g.emit('pickup', m.kind[i], m.val[i]);
       addFx(g, { type: 'ring', owner: 2, x: m.x[i], y: m.y[i] - 0.3, z: m.z[i], r: 0.9, dur: 0.25, color: m.kind[i] === PICK_XP ? 0x46e0ff : m.kind[i] >= 3 && POWERUPS[m.kind[i]] ? POWERUPS[m.kind[i]].color : 0xe0b765 });   // sparkle on collect
+      if (m.kind[i] === PICK_COIN) sealPick(g);
       if (m.kind[i] === PICK_XP) g.addXp(m.val[i]);
       else if (m.kind[i] === PICK_COIN && g.big) { const w = purse(g, m.val[i] || 1); if (g.v2) v2Event(g, 'coin', w); }       // gold: the bonuses add and stop at +50%; Flow does not raise it
       else if (m.kind[i] === PICK_COIN) { g.coinFrac += (m.val[i] || 1) * (1 + g.mods.coinMult) * (g.rflow ? 1 + (g.rflow.step - 1) * 0.3 : 1); const w = Math.floor(g.coinFrac); g.coins += w; g.coinsGained = (g.coinsGained || 0) + w; g.coinFrac -= w; if (g.v2) v2Event(g, 'coin', w); }

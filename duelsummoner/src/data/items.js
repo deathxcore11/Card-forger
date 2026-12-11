@@ -18,14 +18,13 @@ export const ITEMS = {
   'dueling-boots':     { name: 'Dueling Boots', rarity: 'common', price: 30, text: '+1 air jump.', mods: { airJumps: 1 } },
   'hunters-mark':      { name: "Hunter's Mark", rarity: 'rare', price: 60, text: '+25% damage to elites and bosses.', mods: { bossDmg: 0.25 } },
   'burning-deck':      { name: 'Burning Deck', rarity: 'rare', price: 60, text: 'Your card throw sets enemies on fire.', mods: { cardBurn: 1 }, unique: true },
-  'traders-seal':      { name: "Trader's Seal", rarity: 'rare', price: 60, text: 'Shop prices 25% lower.', mods: { shopDiscount: 0.25 } },
   'paper-talisman':    { name: 'Paper Talisman', rarity: 'rare', price: 60, text: 'Blocks one hit every 20 s.', mods: { talisman: 1 } },
   'jar-of-avarice':    { name: 'Jar of Avarice', rarity: 'rare', price: 60, text: 'Every 5th chest is free.', mods: { freeChestEvery: 5 }, unique: true },
   'graveyard-bell':    { name: 'Graveyard Bell', rarity: 'rare', price: 60, text: 'Every 50th kill explodes for 10 damage in 4 m.', mods: { bell: 1 } }
 };
 // Items stack: a second Sand Sandals adds another +6%. Ceilings on the summed stat keep copies sensible (the stat panel shows the raw sum and the capped value).
 // Items marked unique:true are single-only (a second copy would do nothing or work against you) and are never offered again once owned.
-export const ITEM_CAPS = { critDmg: 3.0, jumpH: 1.0, heartMul: 3.0, vaseLuck: 3.0, sight: 1.5, thorns: 300, killHeal: 30, reach: 1.5, move: 1.0, crit: 0.6, dashCd: 0.6, shopDiscount: 0.6, luck: 0.5, airJumps: 3, bossDmg: 1.0, regen: 3, coinMult: 2.0 };
+export const ITEM_CAPS = { critDmg: 3.0, jumpH: 1.0, heartMul: 3.0, vaseLuck: 3.0, sight: 1.5, thorns: 300, killHeal: 30, reach: 1.5, move: 1.0, crit: 0.6, dashCd: 0.6, luck: 0.5, airJumps: 3, bossDmg: 1.0, regen: 3, coinMult: 2.0 };
 export const PLANNED_ITEMS = ['Summoner\'s Chalk', 'Mirror Shard', 'Soul Lantern', 'Twin Seal Ring', 'Crown of the Hollow King', 'Sandglass of Haste',
   'Polymer Flask', 'Tome Binder', "Summoner's Whistle", 'Field Banner', 'Eye of the Sealed One', 'Deck of Fate'];
 
@@ -51,7 +50,7 @@ for (const k of Object.keys(MORE_ITEMS)) ITEMS[k] = Object.assign({ big: true },
 for (const k of Object.keys(ITEMS3)) ITEMS[k] = Object.assign({ big: true }, ITEMS3[k]);       // the coded new-design items (the new Echo Bell takes the place of the old one)
 import { ITEMS4 } from './items4.js';
 for (const k of Object.keys(ITEMS4)) ITEMS[k] = Object.assign({ big: true }, ITEMS4[k]);       // the 5 Dec items plan: reworks (they take the place of the older entries), the bail and role items, the converters, the legendaries
-const OLD_FAM = { 'thornbound-locket': 'defence', 'worn-duel-glove': 'card', 'surveyors-lens': 'spell', 'sand-sandals': 'move', 'cracked-hourglass': 'trap', 'scarab-charm': 'economy', 'clay-heart': 'defence', 'lucky-coin': 'risk', 'whetstone-tablet': 'card', 'travelling-cloak': 'move', 'lodestone': 'explore', 'bandaged-hand': 'defence', 'bronze-scale': 'defence', 'dueling-boots': 'move', 'hunters-mark': 'card', 'burning-deck': 'card', 'traders-seal': 'economy', 'paper-talisman': 'defence', 'jar-of-avarice': 'economy', 'graveyard-bell': 'spell' };
+const OLD_FAM = { 'thornbound-locket': 'defence', 'worn-duel-glove': 'card', 'surveyors-lens': 'spell', 'sand-sandals': 'move', 'cracked-hourglass': 'trap', 'scarab-charm': 'economy', 'clay-heart': 'defence', 'lucky-coin': 'risk', 'whetstone-tablet': 'card', 'travelling-cloak': 'move', 'lodestone': 'explore', 'bandaged-hand': 'defence', 'bronze-scale': 'defence', 'dueling-boots': 'move', 'hunters-mark': 'card', 'burning-deck': 'card', 'paper-talisman': 'defence', 'jar-of-avarice': 'economy', 'graveyard-bell': 'spell' };
 for (const k of Object.keys(OLD_FAM)) ITEMS[k].fam = OLD_FAM[k];
 // the 5 Dec items plan (owner's yes, 2:07 PM): the older items leave the game. Only the approved items (fam v2) and the three land items are dealt; every
 // other older item is marked cut and no chest, quest, Witness Stone or codex shows it. Its data stays so an old save or replay still reads.

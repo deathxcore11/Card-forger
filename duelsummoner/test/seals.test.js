@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/sim/game.js';
-import { sealStageStart, sealHit, sealDash, sealSpend, sealMapOpened, sealKill, sealGateCleared } from '../src/sim/seals.js';
+import { sealStageStart, sealHit, sealDash, sealPick, sealMapOpened, sealKill, sealGateCleared } from '../src/sim/seals.js';
 import { SEALS } from '../src/data/seals.js';
 import { OATHS } from '../src/data/progress.js';
 import { defaultMeta, applyRun, oathOpen, migrateSeals } from '../src/core/meta.js';
@@ -11,7 +11,7 @@ const mk = (o = {}) => { const g = new Game(11, Object.assign({ mode: 'run', due
 const cracked = g => g.sealT.cracked.slice().sort();
 // a stage that earns only what the test names: everything else is spoiled (hit 10 s ago, dashed, opened the map, spent coins, gate woken late, summon leveled up)
 const stage = (g, o = {}) => { sealStageStart(g); const S = g.sealT.stage; g.sc = o.sc === undefined ? 600 : o.sc; g.gateOpenedAt = o.gate === undefined ? 400 : o.gate; g.t = o.t === undefined ? 1800 : o.t; g.stagesCleared = o.cleared === undefined ? 1 : o.cleared;
-  S.lastHitSc = o.hit === undefined ? g.sc - 10 : o.hit; S.dashes = o.dashes === undefined ? 1 : o.dashes; S.mapOpened = o.map === undefined ? true : o.map; S.spent = o.spent === undefined ? 5 : o.spent; g.field.monsters[0].level = o.level === undefined ? 2 : o.level; sealGateCleared(g, !!o.last); return g; };
+  S.lastHitSc = o.hit === undefined ? g.sc - 10 : o.hit; S.dashes = o.dashes === undefined ? 1 : o.dashes; S.mapOpened = o.map === undefined ? true : o.map; S.picked = o.picked === undefined ? 5 : o.picked; g.field.monsters[0].level = o.level === undefined ? 2 : o.level; sealGateCleared(g, !!o.last); return g; };
 
 test('seals: every Oath has a riddle and a feat in one table', () => { for (const o of OATHS) assert.ok(SEALS[o.id] && SEALS[o.id].riddle && SEALS[o.id].feat, o.id); assert.equal(Object.keys(SEALS).length, OATHS.length); });
 
@@ -41,7 +41,7 @@ test('seal Blind: a stage without opening the full map', () => {
 });
 
 test('seal Pauper: a stage spending 0 coins (chest and shop spending both count, and a new stage starts fresh)', () => {
-  assert.deepEqual(cracked(stage(mk(), { spent: 0 })), ['pauper']); const h = mk(); sealSpend(h, 30); assert.equal(h.sealT.stage.spent, 30); sealStageStart(h); assert.equal(h.sealT.stage.spent, 0, 'a new stage starts at 0');
+  assert.deepEqual(cracked(stage(mk(), { picked: 0 })), ['pauper']); const h = mk(); sealPick(h); assert.equal(h.sealT.stage.picked, 1); sealStageStart(h); assert.equal(h.sealT.stage.picked, 0, 'a new stage starts at 0');
 });
 
 test('seal Swift: all 3 stages in under 25 minutes', () => {
@@ -89,6 +89,6 @@ test('seals: at most two seals break from one stage clear, the first two in tabl
   const g = mk(); stage(g, { sc: 700, hit: 100, gate: 100, level: 1, dashes: 0, map: false, spent: 0 });
   assert.deepEqual(g.sealT.cracked, ['glass', 'hasty'], 'five or more feats met: only the first two in table order');
   assert.equal(g.events.filter(e => e[0] === 'sealcrack').length, 2);
-  sealStageStart(g); const S = g.sealT.stage; S.lastHitSc = 690; S.dashes = 0; S.mapOpened = false; S.spent = 0; g.sc = 700; g.gateOpenedAt = 100; g.field.monsters[0].level = 1; sealGateCleared(g, false);
+  sealStageStart(g); const S = g.sealT.stage; S.lastHitSc = 690; S.dashes = 0; S.mapOpened = false; S.picked = 0; g.sc = 700; g.gateOpenedAt = 100; g.field.monsters[0].level = 1; sealGateCleared(g, false);
   assert.deepEqual(g.sealT.cracked, ['glass', 'hasty', 'small', 'still'], 'the next clear breaks the next two that are met');
 });

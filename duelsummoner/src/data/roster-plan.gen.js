@@ -7961,7 +7961,7 @@ export const PLAN = {
   {
    "id": "greed",
    "name": "Greed",
-   "push": "Coins held and coins spent",
+   "push": "Tribute held",
    "capstone": "Coins also count as XP"
   },
   {
@@ -8013,7 +8013,7 @@ export const PLAN = {
     "Tithe Bowl"
    ],
    "why": "Damage grows with every coin and every chest",
-   "counter": "Coin Thief Scarabs, rising chest prices"
+   "counter": "Coin Thief Scarabs"
   },
   {
    "name": "The Zoo",

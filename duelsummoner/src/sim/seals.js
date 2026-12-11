@@ -2,11 +2,11 @@
 // A crack emits 'sealcrack' with the Oath id (the view shows "A seal cracks..."), and the id is listed in the run report so the results screen and the save can unseal it.
 import { SEAL_LIMITS as L } from '../data/seals.js';
 
-export function sealInit(g) { g.sealT = { cracked: [], summonKills: 0, handKills: 0, stage: { dashes: 0, spent: 0, mapOpened: false, lastHitSc: -1 } }; }
-export function sealStageStart(g) { if (g.sealT) g.sealT.stage = { dashes: 0, spent: 0, mapOpened: false, lastHitSc: -1 }; }
+export function sealInit(g) { g.sealT = { cracked: [], summonKills: 0, handKills: 0, stage: { dashes: 0, picked: 0, mapOpened: false, lastHitSc: -1 } }; }
+export function sealStageStart(g) { if (g.sealT) g.sealT.stage = { dashes: 0, picked: 0, mapOpened: false, lastHitSc: -1 }; }
 export function sealHit(g) { if (g.sealT) g.sealT.stage.lastHitSc = g.sc || 0; }
 export function sealDash(g) { if (g.sealT) g.sealT.stage.dashes++; }
-export function sealSpend(g, coins) { if (g.sealT && coins > 0) g.sealT.stage.spent += coins; }
+export function sealPick(g) { if (g.sealT) g.sealT.stage.picked++; }       // a Tribute pickup taken this stage (the Pauper seal: pick up none)
 export function sealMapOpened(g) { if (g.sealT) g.sealT.stage.mapOpened = true; }
 const normal = g => g.mode === 'run' && !g.oathList.length;       // a normal run: a full run with no Oath sworn
 function crack(g, id) { const T = g.sealT; if (!T || !normal(g) || T.cracked.includes(id)) return; T.cracked.push(id); g.event('sealcrack', id); }
@@ -24,7 +24,7 @@ export function sealGateCleared(g, last) {
   if (m0 && m0.level === 1 && sc >= L.smallMinSeconds) met.push('small');
   if (long && S.dashes === 0) met.push('still');
   if (long && !S.mapOpened) met.push('blind');
-  if (long && S.spent === 0) met.push('pauper');
+  if (long && S.picked === 0) met.push('pauper');
   if (last && g.stagesCleared >= 3 && g.t < L.swiftSeconds) met.push('swift');
   let n = 0; for (const id of met) { if (n >= L.maxPerClear) break; if (!T.cracked.includes(id)) { crack(g, id); n++; } }
 }

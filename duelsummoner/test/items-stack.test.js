@@ -8,8 +8,8 @@ test('S1: a second copy of a stacking item changes the stat sheet; ceilings stop
   const g = mk(3); addItem(g, 'sand-sandals'); const one = g.mods.move; addItem(g, 'sand-sandals'); const two = g.mods.move;
   assert.ok(Math.abs(two - one * 2) < 1e-9, 'two Sand Sandals give twice the speed: ' + one + ' then ' + two); assert.equal(g.items.filter(x => x === 'sand-sandals').length, 2);
   for (let i = 0; i < 40; i++) addItem(g, 'sand-sandals'); assert.equal(g.mods.move, ITEM_CAPS.move, 'capped at the ceiling'); assert.ok(g.mods.raw.move > ITEM_CAPS.move, 'the raw sum is kept for the stat panel');
-  for (let i = 0; i < 20; i++) { addItem(g, 'traders-seal'); addItem(g, 'travelling-cloak'); addItem(g, 'whetstone-tablet'); addItem(g, 'dueling-boots'); }
-  assert.equal(g.mods.shopDiscount, ITEM_CAPS.shopDiscount); assert.equal(g.mods.dashCd, ITEM_CAPS.dashCd); assert.equal(g.mods.crit, ITEM_CAPS.crit); assert.equal(g.mods.airJumps, ITEM_CAPS.airJumps);
+  for (let i = 0; i < 20; i++) { addItem(g, 'travelling-cloak'); addItem(g, 'whetstone-tablet'); addItem(g, 'dueling-boots'); }
+  assert.equal(g.mods.dashCd, ITEM_CAPS.dashCd); assert.equal(g.mods.crit, ITEM_CAPS.crit); assert.equal(g.mods.airJumps, ITEM_CAPS.airJumps);
 });
 
 test('S1: every stacking item changes the sheet with a second copy, and every unique item refuses one', () => {
