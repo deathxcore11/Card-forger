@@ -6344,6 +6344,77 @@ const JOB = { husk: 'swarm', runner: 'swarm', hound: 'rusher', scarab: 'flyer', 
 // a channel for every part of a role: fn(name, side) -> value or track
 function each(parts, role, fn) { const o = {}; for (const n of parts) if (ROLE(n) === role) { const v = fn(n, side(n)); if (v != null) for (const k in v) o[n + '.' + k] = v[k]; } return o; }
 const has = (parts, r) => parts.some(n => ROLE(n) === r);
+// ---------- the 21 summon moves (the owner's yes, 11 Dec: "build all of it"). Each summon acts its own move out with its own body.
+// Clip ids are 'atk_' + the move key (atk_bite ... atk_plant). Every one is 2 beats, waits for the beat, and releases on beat 1 (t .5):
+// 'tell' at the start, 'attack' with the move key at the release (the carrier leaves on the beat; the game's payload lands on the off-beat
+// and the reaction on the next beat, look rule 3). A summon's own move is also its 'attack' clip. A Fusion plays its carrier's move.
+const MOVES = {
+  bite: ['Fang', 'touch'], slash: ['Claw', 'touch'], sting: ['Stinger', 'touch'], charge: ['Charge', 'touch'], pounce: ['Pounce', 'touch'], roll: ['Wheel', 'touch'], tail: ['Lash', 'touch'], grab: ['Grip', 'touch'],
+  bolt: ['Lance', 'shot'], beam: ['Ray', 'shot'], breath: ['Breath', 'shot'], spit: ['Spit', 'shot'], swarm: ['Swarm', 'shot'], seeker: ['Seeker', 'shot'], quills: ['Quills', 'shot'],
+  lob: ['Mortar', 'drop'], dive: ['Dive', 'drop'], drop: ['Fall', 'drop'], burrow: ['Eruption', 'drop'], pulse: ['Nova', 'ground'], plant: ['Totem', 'ground']
+};
+// the old delivery names map onto a move until the game hands over each summon's own
+const DMOVE = { bite: 'bite', dash: 'charge', bolt: 'bolt', lob: 'lob', cone: 'breath', beam: 'beam', pulse: 'pulse', plant: 'plant', mark: 'seeker', seeker: 'seeker', drop: 'drop' };
+function moveSet(parts, F, pl) {
+  const fly = pl === 'fly' || pl === 'swim', soft = pl === 'blob' || pl === 'shell', E = (o, r, f) => each(parts, r, f), h = (r) => has(parts, r);
+  const air = fly ? 3 + F.lift : 0, snap = F.ease === 'h' ? 'h' : 'i';
+  // what each body does with its parts; a body without the part leans its whole self into the move instead
+  const jawOpen = v => ({ ...E(0, 'jaw', () => ({ rx: v })), ...(h('jaw') ? {} : E(0, 'head', () => ({ sy: v * .25 }))) });
+  const M2 = {
+    bite: [{ 'rider.rx': -.3, 'rider.pz': -3, 'rider.sy': .1, ...E(0, 'head', () => ({ rx: -.45 })), ...jawOpen(.9) },
+      { 'rider.pz': 12, 'rider.rx': .35, 'rider.sy': -.12, 'rider.sz': .15, ...E(0, 'head', () => ({ rx: .35 })), ...jawOpen(-.05), ...E(0, 'claw', (n, s) => ({ ry: s * -.5 })) }, 'o', .6, 'Rears back, jaws wide, and snaps shut a body-length ahead.'],
+    slash: [{ 'rider.ry': .55, 'rider.rz': .15, ...E(0, 'arm', (n, s) => ({ rx: 1.4, rz: s * .6 })), ...E(0, 'claw', (n, s) => ({ rx: 1, ry: s * .5 })), ...E(0, 'wing', (n, s) => ({ rz: s * .9 })), ...E(0, 'head', () => ({ ry: -.3 })) },
+      { 'rider.ry': -.6, 'rider.rz': -.2, 'rider.pz': 6, ...E(0, 'arm', (n, s) => ({ rx: -1.3, rz: s * -.4 })), ...E(0, 'claw', (n, s) => ({ rx: -.8, ry: s * -.6 })), ...E(0, 'wing', (n, s) => ({ rz: s * -.6 })), ...E(0, 'head', () => ({ ry: .35 })) }, 'o', .6, 'Winds its whole side back and rakes across in one sweep.'],
+    sting: [{ 'rider.rx': -.2, 'rider.pz': -2, ...E(0, 'tail', () => ({ rx: -1.1 })), ...E(0, 'head', () => ({ rx: -.2 })), ...(h('tail') ? {} : { 'rider.sz': -.15 }) },
+      { 'rider.rx': .25, 'rider.pz': 4, ...E(0, 'tail', () => ({ rx: .9 })), ...E(0, 'head', () => ({ rx: .15 })), ...(h('tail') ? {} : { 'rider.sz': .3, 'rider.pz': 10 }) }, 'h', .58, 'Cocks the tail over its back and drives it down to a point.'],
+    charge: [{ 'rider.rx': -.15, 'rider.pz': -5, 'rider.sy': -.1, 'rider.sz': -.1, ...E(0, 'head', () => ({ rx: .4 })), ...E(0, 'leg', () => ({ rx: -.5 })), ...E(0, 'wing', (n, s) => ({ rz: s * -.5 })) },
+      { 'rider.rx': .4, 'rider.pz': 30, 'rider.sz': .3, 'rider.sy': -.12, 'fx.trail': 1, ...E(0, 'head', () => ({ rx: .5 })), ...E(0, 'leg', () => ({ rx: .7 })), ...E(0, 'wing', (n, s) => ({ rz: s * -.4 })) }, 'o', .7, 'Paws back, head down, and runs straight through the line.'],
+    pounce: [{ 'rider.py': fly ? air : -3, 'rider.sy': -.25, 'rider.sx': .12, 'rider.rx': -.2, ...E(0, 'leg', () => ({ rx: -.7 })), ...E(0, 'arm', () => ({ rx: .9 })), ...E(0, 'head', () => ({ rx: -.2 })) },
+      { 'rider.py': fly ? air + 2 : 2, 'rider.pz': 22, 'rider.rx': .5, 'rider.sy': .1, ...E(0, 'leg', () => ({ rx: .6 })), ...E(0, 'arm', () => ({ rx: -1.4 })), ...E(0, 'claw', () => ({ rx: -.6 })), ...E(0, 'jaw', () => ({ rx: .7 })) }, 'o', .62, 'Crouches low and lands on its target in one arc, claws first.', { 'rider.py': fly ? air + 9 : 9, 'rider.pz': 11, 'rider.rx': -.1 }],
+    roll: [{ 'rider.sy': -.2, 'rider.sx': .1, 'rider.rx': -.6, ...E(0, 'head', () => ({ rx: 1 })), ...E(0, 'tail', () => ({ rx: 1 })), ...E(0, 'leg', () => ({ rx: 1.2 })), ...E(0, 'arm', () => ({ rx: 1.2 })), ...E(0, 'wing', (n, s) => ({ rz: s * -1 })) },
+      { 'rider.rx': TAU * 2 - .6, 'rider.pz': 26, 'rider.py': soft ? 0 : 1, 'fx.trail': 1, ...E(0, 'head', () => ({ rx: 1 })), ...E(0, 'tail', () => ({ rx: 1 })), ...E(0, 'leg', () => ({ rx: 1.2 })), ...E(0, 'arm', () => ({ rx: 1.2 })), ...E(0, 'wing', (n, s) => ({ rz: s * -1 })) }, 'l', .78, 'Curls into a ball and rolls through, two turns to the beat.'],
+    tail: [{ 'rider.ry': -1.1, ...E(0, 'tail', () => ({ ry: 1, rx: -.2 })), ...E(0, 'head', () => ({ ry: .4 })) },
+      { 'rider.ry': TAU - .1, ...E(0, 'tail', () => ({ ry: -.6, rx: .1 })), ...E(0, 'head', () => ({ ry: -.2 })) }, 'o', .6, 'Turns its back and whips the tail round in a full circle.'],
+    grab: [{ 'rider.sx': .12, 'rider.rx': -.15, ...E(0, 'arm', (n, s) => ({ rx: 1.1, rz: s * 1.1 })), ...E(0, 'claw', (n, s) => ({ ry: s * .8 })), ...jawOpen(1), ...(soft ? { 'rider.sx': .3, 'rider.sy': -.15 } : {}) },
+      { 'rider.pz': 10, 'rider.rx': .2, 'rider.sx': -.08, ...E(0, 'arm', (n, s) => ({ rx: -.9, rz: s * -.5 })), ...E(0, 'claw', (n, s) => ({ ry: s * -.6 })), ...jawOpen(0), ...(soft ? { 'rider.sx': -.2, 'rider.sy': .2, 'rider.pz': 12 } : {}) }, 'o', .75, 'Opens wide and closes round its target, and holds.'],
+    bolt: [{ 'rider.rx': -.25, 'rider.pz': -2, 'fx.glow': 1, ...E(0, 'head', () => ({ rx: -.3 })), ...E(0, 'arm', () => ({ rx: 1.4 })), ...jawOpen(.4) },
+      { 'rider.rx': .05, 'rider.pz': -5, 'rider.sz': -.1, ...E(0, 'head', () => ({ rx: .1 })), ...E(0, 'arm', () => ({ rx: -1.5 })), ...jawOpen(.8) }, 'h', .58, 'Draws back and throws one straight shot; the kick shoves it back a step.'],
+    beam: [{ 'rider.py': air + 1, 'rider.rx': -.2, 'fx.glow': 1.5, ...E(0, 'head', () => ({ rx: -.25 })), ...E(0, 'arm', () => ({ rx: 1 })), ...E(0, 'wing', (n, s) => ({ rz: s * 1.1 })), ...jawOpen(.3) },
+      { 'rider.py': air + 2, 'rider.rx': 0, 'rider.pz': -2, 'rider.s': .06, 'fx.glow': 2, ...E(0, 'head', () => ({ rx: 0 })), ...E(0, 'arm', () => ({ rx: -1.5 })), ...E(0, 'wing', (n, s) => ({ rz: s * 1.2 })), ...jawOpen(.9) }, 'b', .85, 'Gathers light, then holds one steady line, braced against it.'],
+    breath: [{ 'rider.rx': -.3, 'rider.sy': .1, 'rider.s': .06, ...E(0, 'head', () => ({ rx: -.5, ry: -.35 })), ...jawOpen(.2), ...E(0, 'sac', () => ({ s: .4 })) },
+      { 'rider.rx': .15, 'rider.pz': 3, ...E(0, 'head', () => ({ rx: .25, ry: .35 })), ...jawOpen(1), ...E(0, 'sac', () => ({ s: -.1 })), ...E(0, 'wing', (n, s) => ({ rz: s * .5 })) }, 'o', .85, 'Fills its chest, then sweeps a wide cone left to right.'],
+    spit: [{ 'rider.rx': -.35, 'rider.sy': .12, ...E(0, 'head', () => ({ rx: -.6 })), ...E(0, 'neck', () => ({ rx: -.4 })), ...jawOpen(0), ...E(0, 'sac', () => ({ s: .35 })) },
+      { 'rider.rx': .3, 'rider.pz': 4, 'rider.sy': -.06, ...E(0, 'head', () => ({ rx: .45 })), ...E(0, 'neck', () => ({ rx: .3 })), ...jawOpen(.6), ...E(0, 'sac', () => ({ s: -.15 })) }, 'h', .58, 'Head back, cheeks full, and a snap forward that spits the glob.'],
+    swarm: [{ 'rider.sy': -.1, 'rider.sx': .1, 'fx.glow': .8, ...E(0, 'wing', (n, s) => ({ rz: s * .9 })), ...E(0, 'orbit', () => ({ s: .3 })), ...E(0, 'head', () => ({ rx: -.15 })) },
+      { 'rider.sy': .12, 'rider.sx': -.06, 'rider.rz': .1, ...E(0, 'wing', (n, s) => ({ rz: s * -.5 })), ...E(0, 'orbit', () => ({ s: .5 })), ...jawOpen(.5) }, 'o', .85, 'Shudders all over and lets a cloud of small ones loose.'],
+    seeker: [{ 'rider.ry': -.5, 'rider.py': air + 2, ...E(0, 'head', () => ({ ry: .6, rx: -.1 })), ...E(0, 'wing', (n, s) => ({ rz: s * .8 })), ...E(0, 'arm', () => ({ rx: 1 })) },
+      { 'rider.ry': .35, 'rider.py': air + 3, ...E(0, 'head', () => ({ ry: -.3, rx: .1 })), ...E(0, 'wing', (n, s) => ({ rz: s * -.3 })), ...E(0, 'arm', () => ({ rx: -1.3 })), ...jawOpen(.5) }, 'o', .65, 'Looks the target out first, then turns and lets its seekers go.'],
+    quills: [{ 'rider.s': -.08, 'rider.sy': -.12, 'rider.rx': .15, ...E(0, 'head', () => ({ rx: .5 })), ...E(0, 'tail', () => ({ rx: .6 })), ...E(0, 'shell', () => ({ s: -.08 })) },
+      { 'rider.s': .22, 'rider.sy': .05, 'rider.rx': -.1, ...E(0, 'head', () => ({ rx: -.3 })), ...E(0, 'tail', () => ({ rx: -.5 })), ...E(0, 'wing', (n, s) => ({ rz: s * 1.3 })), ...E(0, 'shell', () => ({ s: .2 })) }, 'h', .62, 'Hunches tight, then bristles out and throws spines all round.'],
+    lob: [{ 'rider.rx': -.45, 'rider.sy': -.12, 'rider.pz': -2, ...E(0, 'head', () => ({ rx: -.6 })), ...E(0, 'arm', () => ({ rx: 2.2 })), ...E(0, 'tail', () => ({ rx: -.8 })), ...jawOpen(.2) },
+      { 'rider.rx': .3, 'rider.py': air + 3, 'rider.sy': .08, ...E(0, 'head', () => ({ rx: .1 })), ...E(0, 'arm', () => ({ rx: -2.4 })), ...E(0, 'tail', () => ({ rx: .5 })), ...jawOpen(.8) }, 'o', .62, 'Heaves back and hurls one high, slow shell up and over.'],
+    dive: [{ 'rider.py': air + 6, 'rider.rx': -.5, ...E(0, 'wing', (n, s) => ({ rz: s * 1.2 })), ...E(0, 'head', () => ({ rx: -.3 })) },
+      { 'rider.py': 2, 'rider.pz': 18, 'rider.rx': .7, 'rider.sy': -.2, 'fx.trail': 1, ...E(0, 'wing', (n, s) => ({ rz: s * -.6 })), ...E(0, 'head', () => ({ rx: .5 })) }, 'i', .66, 'Climbs, turns over at the top, and drops onto the spot head first.', { 'rider.py': air + 14, 'rider.pz': 6, 'rider.rx': .3 }],
+    drop: [{ 'rider.py': air + 2, 'rider.rx': -.4, 'rider.sy': .12, 'fx.glow': 1, ...E(0, 'arm', () => ({ rx: 2.8 })), ...E(0, 'wing', (n, s) => ({ rz: s * 1.3 })), ...E(0, 'head', () => ({ rx: -.7 })) },
+      { 'rider.py': air - 1, 'rider.rx': .25, 'rider.sy': -.15, ...E(0, 'arm', () => ({ rx: -.6 })), ...E(0, 'wing', (n, s) => ({ rz: s * -.4 })), ...E(0, 'head', () => ({ rx: .4 })) }, 'h', .62, 'Reaches to the sky to call it, then pulls it down hard.'],
+    burrow: [{ 'rider.py': -6, 'rider.sy': -.3, 'rider.sx': .1, 'rider.rx': .4, 'fx.dim': .3, ...E(0, 'head', () => ({ rx: .6 })), ...E(0, 'arm', () => ({ rx: -.8 })), ...E(0, 'claw', () => ({ rx: -.8 })) },
+      { 'rider.py': 4, 'rider.pz': 10, 'rider.sy': .2, 'rider.rx': -.4, ...E(0, 'head', () => ({ rx: -.4 })), ...E(0, 'arm', () => ({ rx: 1.8 })), ...E(0, 'claw', () => ({ rx: 1 })), ...jawOpen(.8) }, 'o', .62, 'Digs in where it stands and bursts up under its target.', { 'rider.py': -10, 'rider.pz': 6, 'rider.s': -.4, 'fx.dim': .6 }],
+    pulse: [{ 'rider.s': -.1, 'rider.sy': -.15, 'rider.py': air - 1, 'fx.glow': 1.5, ...E(0, 'wing', (n, s) => ({ rz: s * -.6 })), ...E(0, 'arm', (n, s) => ({ rz: s * -.6, rx: .4 })), ...E(0, 'head', () => ({ rx: .4 })), ...E(0, 'orbit', () => ({ s: -.3 })) },
+      { 'rider.s': .25, 'rider.sy': .1, 'rider.py': air + 1, 'fx.glow': 2.5, ...E(0, 'wing', (n, s) => ({ rz: s * 1.3 })), ...E(0, 'arm', (n, s) => ({ rz: s * 1.3 })), ...E(0, 'head', () => ({ rx: -.3 })), ...E(0, 'orbit', () => ({ s: .6 })) }, 'o', .62, 'Pulls everything in tight, then bursts out in a ring.'],
+    plant: [{ 'rider.py': air + 4, 'rider.rx': -.3, 'rider.sy': .12, ...E(0, 'arm', () => ({ rx: 2 })), ...E(0, 'claw', () => ({ rx: 1 })), ...E(0, 'head', () => ({ rx: -.3 })), ...E(0, 'tail', () => ({ rx: -.6 })) },
+      { 'rider.py': air - 3, 'rider.rx': .45, 'rider.sy': -.25, 'rider.sx': .15, ...E(0, 'arm', () => ({ rx: -.7 })), ...E(0, 'claw', () => ({ rx: -.7 })), ...E(0, 'head', () => ({ rx: .5 })), ...E(0, 'tail', () => ({ rx: .6 })) }, 'h', .7, 'Rises and stamps down to plant its totem in the ground.']
+  };
+  const O = {};
+  for (const k in M2) {
+    const [wind, strike, ea, hold, note, mid] = M2[k], nm = MOVES[k][0];
+    const ks = [[0, {}], [.35, wind, snap]]; if (mid) ks.push([.44, mid, 'o']); ks.push([.5, strike, ea === 'l' ? 'i' : ea], [hold, strike, 's'], [1, {}, 'e']);
+    const tr = poses(ks);
+    if (k === 'roll') tr['rider.rx'] = [[0, 0, 's'], [.35, -.6, snap], [.5, PI, 'i'], [.78, TAU * 2, 'l'], [.79, TAU * 2, 's'], [.791, 0, 'l'], [1, 0, 's']];       // two whole turns, and the end wraps to the same angle: no turning back
+    if (k === 'roll') tr['rider.py'] = [[0, 0, 's'], [.35, 3, 's'], [.5, 16, 'o'], [.593, 4, 'i'], [.687, 16, 'o'], [.78, 4, 'i'], [1, 0, 'e']];       // lifted by its height when upside down, so it turns about its middle tr['rider.s'] = [[0, 0, 's'], [.35, -.15, 's'], [.5, -.25, 's'], [.78, -.25, 's'], [1, 0, 'e']];       // turns about its middle, not its feet
+    O['atk_' + k] = { name: 'Attack: ' + nm, move: k, family: MOVES[k][1], len: 2, q: 'beat', tr, ev: [[0, 'tell', k], [.5, 'attack', k]], note: note + ' The move leaves on the beat.' };
+  }
+  return O;
+}
 // ---------- the moves
 function summonSet(parts, F, info) {
   const pl = plan(parts), fly = pl === 'fly' || pl === 'swim', a = F.amp, r = F.rate, C = {};
@@ -6369,24 +6440,11 @@ function summonSet(parts, F, info) {
   C.move = { name: 'Move', len: 2, loop: true, q: 'beat', mood: true, tr: moveTr, note: { fly: 'Wing beats, on the beat.', swim: 'It swims through the air, tail driving.', scuttle: 'Scuttles: legs in waves.', biped: 'Bounding on its arms.', blob: 'Squashes and stretches along.', shell: 'Rolls and hops in its shell.', beast: 'Bounding, on the beat.' }[pl] };
   C.follow = { name: 'Follow the rider', len: 8, loop: true, q: 'bar', tr: merge(moveTr, { 'demo.ry': [[0, 0], [1, TAU, 'l']], 'demo.px': osc(18, 1, .25), 'demo.pz': osc(18, 1, 0) }), note: 'Circles round its duelist between attacks.' };
   // the attack, by how the game delivers it. Wind-up, the strike on the beat, recover. The strike lands at t .5 (beat 1 of 2).
-  const d = info.d || 'bite', wind = { 'rider.rx': -.25, 'rider.py': fly ? 3 : 0, 'rider.sy': .08, ...each(parts, 'head', () => ({ rx: -.35 })), ...each(parts, 'jaw', () => ({ rx: .1 })), ...each(parts, 'wing', (n, s) => ({ rz: s * .9 })), ...each(parts, 'arm', () => ({ rx: .8 })), ...each(parts, 'claw', () => ({ rx: .6 })) };
-  const STR = {
-    bite: { 'rider.pz': 10, 'rider.rx': .3, 'rider.sy': -.1, ...each(parts, 'head', () => ({ rx: .3 })), ...each(parts, 'jaw', () => ({ rx: .9 })), ...each(parts, 'arm', () => ({ rx: -1.2 })), ...each(parts, 'claw', (n, s) => ({ ry: s * -.5, rx: -.4 })) },
-    dash: { 'rider.pz': 26, 'rider.rx': .35, 'rider.sz': .25, 'rider.sy': -.12, ...each(parts, 'wing', (n, s) => ({ rz: s * -.4 })), ...each(parts, 'head', () => ({ rx: .2 })) },
-    bolt: { 'rider.pz': -3, 'rider.rx': -.1, ...each(parts, 'head', () => ({ rx: .1 })), ...each(parts, 'jaw', () => ({ rx: .7 })), ...each(parts, 'arm', () => ({ rx: -1.4 })) },
-    lob: { 'rider.py': 3, 'rider.rx': -.2, ...each(parts, 'head', () => ({ rx: -.5 })), ...each(parts, 'jaw', () => ({ rx: .7 })), ...each(parts, 'arm', () => ({ rx: -2.2 })) },
-    cone: { 'rider.pz': 3, 'rider.rx': .15, ...each(parts, 'head', () => ({ rx: .25, ry: .0 })), ...each(parts, 'jaw', () => ({ rx: 1 })), ...each(parts, 'wing', (n, s) => ({ rz: s * .5 })) },
-    beam: { 'rider.py': 2, 'rider.rx': -.05, 'rider.s': .08, ...each(parts, 'head', () => ({ rx: 0 })), ...each(parts, 'jaw', () => ({ rx: .8 })), ...each(parts, 'arm', () => ({ rx: -1.5 })), ...each(parts, 'wing', (n, s) => ({ rz: s * 1.1 })) },
-    pulse: { 'rider.py': -1, 'rider.s': .2, 'rider.sy': -.15, ...each(parts, 'wing', (n, s) => ({ rz: s * 1.2 })), ...each(parts, 'arm', (n, s) => ({ rz: s * 1.2 })), ...each(parts, 'orbit', () => ({ s: .4 })) },
-    plant: { 'rider.py': -2, 'rider.sy': -.2, 'rider.sx': .12, ...each(parts, 'head', () => ({ rx: .4 })), ...each(parts, 'arm', () => ({ rx: -.6 })), ...each(parts, 'claw', () => ({ rx: -.6 })) },
-    mark: { 'rider.ry': .3, ...each(parts, 'head', () => ({ rx: .1, ry: -.4 })), ...each(parts, 'tail', () => ({ ry: .8 })), ...each(parts, 'arm', (n, s) => ({ rx: s > 0 ? -1.6 : 0 })) },
-    seeker: { 'rider.py': 4, 'rider.ry': -.4, ...each(parts, 'head', () => ({ ry: .6 })), ...each(parts, 'jaw', () => ({ rx: .6 })), ...each(parts, 'wing', (n, s) => ({ rz: s * .8 })) },
-    drop: { 'rider.py': 10, 'rider.rx': .5, ...each(parts, 'head', () => ({ rx: .6 })), ...each(parts, 'wing', (n, s) => ({ rz: s * -.3 })), ...each(parts, 'arm', () => ({ rx: -2.6 })) }
-  };
-  const strike = STR[d] || STR.bite;
-  C.attack = { name: 'Attack: ' + ({ bite: 'bite', dash: 'dash', bolt: 'bolt', lob: 'lob', cone: 'breath cone', beam: 'beam', pulse: 'pulse', plant: 'plant', mark: 'mark', seeker: 'seekers', drop: 'drop' }[d] || d), len: 2, q: 'beat',
-    tr: poses([[0, {}], [.35, wind, F.ease === 'h' ? 'h' : 'i'], [.5, strike, d === 'bite' || d === 'dash' || d === 'drop' ? 'o' : 'b'], [d === 'beam' ? .8 : .62, strike, 's'], [1, {}, 'e']]),
-    ev: [[.5, 'attack', d]], note: 'Winds up on the beat before, and the ' + d + ' lands on the beat. The game fires it on its own cooldown, waiting for the next sixteenth.' };
+  const d = info.d || 'bite';
+  // its own move (the game hands it over as info.move; until then the delivery stands in), acted out by its own body: see moveSet
+  const own = MOVES[info.move] ? info.move : DMOVE[d] || 'bite', set = moveSet(parts, F, pl);
+  C.attack = Object.assign({}, set['atk_' + own], { name: 'Attack: ' + MOVES[own][0] + ' (its own move)' });
+  Object.assign(C, set);
   C.hit = { name: 'Hit', len: .75, q: 'now', add: true, tr: poses([[0, {}], [.15, { 'rider.rx': -.3, 'rider.pz': -3, 'rider.sy': -.08, 'fx.dim': .4, ...each(parts, 'head', () => ({ rx: -.4 })) }, 'o'], [1, {}, 'e']]), ev: [[.05, 'hit']], note: 'Knocked back a step and dimmed for a moment. Never a flash.' };
   C.death = { name: 'Death', len: 2, q: 'now', keepEnd: true, tr: poses([[0, {}], [.15, { 'rider.rx': -.4, 'rider.py': 3, 'rider.s': .1, 'fx.dim': .3 }, 'o'], [.6, { 'rider.rx': .9, 'rider.rz': .5, 'rider.py': -4, 'rider.s': -.4, 'fx.dim': .7 }, 'i'], [1, { 'rider.rx': 1.2, 'rider.rz': .6, 'rider.py': -8, 'rider.s': -.99, 'fx.dim': 1 }, 'i']]),
     ev: [[.6, 'ko']], note: 'Rears, tips and falls apart into its blocks.' };
@@ -6457,7 +6515,8 @@ function info(id) {
   const m = /^[enb]-([a-z]{2})-/.exec(id); if (m) el = MAPEL[m[1]] || el;
   if (/^[en]-[a-z]{2}-[a-z]+$/.test(id) && !/^[en]-ds-/.test(id)) job = id.split('-').pop(); else if (JOB[id]) job = JOB[id]; else if (row && /Swarm|Rusher|Shooter|Charger|Exploder|Flyer|Controller|Support|Shielded|Trickster/.test(row.sub || '')) job = /Swarm|Rusher|Shooter|Charger|Exploder|Flyer|Controller|Support|Shielded|Trickster/.exec(row.sub)[0].toLowerCase();
   const kind = d.kind === 'boss' ? 'boss' : d.kind === 'enemy' ? 'enemy' : d.kind === 'prop' ? 'prop' : 'summon';
-  return { id, name: d.name, kind, el: String(el || (kind === 'summon' ? 'earth' : 'earth')).toLowerCase(), job, d: dl, family: row ? row.sub : '' };
+  const base = id.replace(/^hm-/, '').replace(/-?\d+$/, ''), mv = (M.moveOf && (M.moveOf(id) || M.moveOf(base))) || null;       // a summon's move is kept by its base id: kiln-snail1 and hm-kiln-snail-2 are both kiln-snail
+  return { id, name: d.name, kind, move: mv, el: String(el || (kind === 'summon' ? 'earth' : 'earth')).toLowerCase(), job, d: dl, family: row ? row.sub : '' };
 }
 // make (once) the cast entry for a creature model
 function creature(id, parts) {
@@ -6465,10 +6524,10 @@ function creature(id, parts) {
   const clips = I.kind === 'prop' && M.BOSSOWN && M.BOSSOWN[id] ? {} : I.kind === 'boss' ? bossSet(parts, F, I) : I.kind === 'enemy' ? enemySet(parts, F, I) : summonSet(parts, F, I);       // a prop (the arena portal) has only the moves it is given
   if (M.BOSSOWN && M.BOSSOWN[id]) { const O = M.BOSSOWN[id](parts, I); for (const k of ['slam', 'sweep', 'beam', 'charge']) if (!O[k]) delete clips[k]; Object.assign(clips, O); }       // a boss with moves of its own (m3-cast-96-desert-bosses.js and later maps): they replace the shared ones of the same name
   const C = M.cast(key, { name: I.name, creature: true, info: I, plan: plan(parts), clips: {}, about: 'A ' + plan(parts) + ', ' + I.el + ': it ' + F.note + '.' });
-  for (const k in clips) C._c[k] = Object.assign({ id: k, grp: k === 'idle' || k === 'move' || k === 'follow' || k === 'elite' || k === 'enraged' ? 'Idle and move' : /attack|tell|slam|sweep|beam|charge|combo/.test(k) ? 'Attack' : /hit|stagger|death|defeat/.test(k) ? 'Hit' : 'Arrive and grow', own: true }, clips[k]);
+  for (const k in clips) C._c[k] = Object.assign({ id: k, grp: k === 'idle' || k === 'move' || k === 'follow' || k === 'elite' || k === 'enraged' ? 'Idle and move' : /^atk_|attack|tell|slam|sweep|beam|charge|combo/.test(k) ? 'Attack' : /hit|stagger|death|defeat/.test(k) ? 'Hit' : 'Arrive and grow', own: true }, clips[k]);
   C.list = Object.keys(clips); return C;
 }
-M.creature = creature; M.creatureInfo = info; M.creaturePlan = plan; M.ELF = ELF;
+M.creature = creature; M.MOVES = MOVES; M.summonMoves = (parts, el) => moveSet(parts, ELF[el] || ELF.earth, plan(parts)); M.creatureInfo = info; M.creaturePlan = plan; M.ELF = ELF;
 const clipsOf0 = M.clipsOf; M.clipsOf = id => { const C = M.CAST[id]; if (C && C.creature) return C.list.map(k => C._c[k]); return clipsOf0(id); };
 })(typeof window !== 'undefined' ? window : globalThis);
 // ---------- Duel Summoner motion: the game's side (29 Nov 2026). DESIGN ONLY until the owner says yes; the builder thread puts it in the game.
