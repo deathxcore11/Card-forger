@@ -15,7 +15,7 @@ export const RARITY = {
   // the warmed-up odds of each source, in parts of 100
   tables: {
     chest: { common: 62, rare: 30, epic: 7, legendary: 1 },       // a plain chest won at a place (the Bible's Gold table)
-    elite: { common: 40, rare: 38, epic: 18, legendary: 4 },      // an elite's Trophy, a sealed chest, a Wager's prize, the gate's chests (the Bible's Elite table)
+    elite: { common: 0, rare: 79, epic: 19, legendary: 2 },      // the better Chest (ITEM-09, 11 Dec: it was 40/38/18/4): an elite's Trophy, a sealed chest, a Wager's prize, the gate's chests (the Bible's Elite table)
     boon: { common: 58, rare: 32, epic: 8, legendary: 2 },        // each of a ring's three boons
     card: { common: 66, rare: 31.5, epic: 2.3, legendary: 0.2 }   // the tier a level-up slot asks for (Spells carry their own rarity; this picks which). Forty or more slots a stage, so it is the leanest
   },
