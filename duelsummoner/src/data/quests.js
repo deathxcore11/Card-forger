@@ -25,7 +25,7 @@ const core = [
   q('warden', 'General', 'Shieldbreaker', 'Defeat the Sealed Warden.', 'Bright', 'total.wardenKills', 1, { card: 'storm-of-cards' }),
   q('pharaoh', 'General', 'The Last Round', 'Defeat a gate boss (or the Hollow King).', 'Gilded', 'total.bossKills', 1, { card: 'second-wind' }),
   q('survive6', 'General', 'Long Duel', 'Survive 6:00 in one run.', 'Plain', 'best.timeSurvived', 360, { item: 'hunters-mark' }),
-  q('chests10', 'Items', 'Collector', 'Open 10 chests in total.', 'Plain', 'total.chests', 10, { chips: 20 }),       // Tribute (the chips field is Tribute); Trader's Seal is gone with the shop, so it pays the Plain rate (CUT_PAY)
+  q('chests10', 'Items', 'Collector', 'Open 10 chests in total.', 'Plain', 'total.chests', 10, { chips: 20 }),
   q('vases40', 'Items', 'Clay Breaker', 'Break 40 vases in total.', 'Plain', 'total.vases', 40, { item: 'graveyard-bell' }),
   q('overtime2', 'General', 'Overtime', 'Survive 2:00 of Overtime.', 'Gilded', 'best.overtimeSeconds', 120, { item: 'paper-talisman' }),
   q('noTrap', 'Sleeves', 'Bare Hands', 'Defeat a gate boss with no Sleeve on.', 'Radiant', 'best.bareBossKill', 1, { item: 'burning-deck' }),

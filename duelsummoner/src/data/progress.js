@@ -43,7 +43,7 @@ export const OATHS = [
   { id: 'small', name: 'Small Oath', text: 'Your duelist and summons are half size.', reward: { chips: 15 }, scorePct: 5 },
   { id: 'still', name: 'Still Oath', text: 'No dashing.', reward: { chips: 30 }, scorePct: 10 },
   { id: 'blind', name: 'Blind Oath', text: 'The minimap and boss plates are hidden.', reward: { chips: 25 }, scorePct: 10 },
-  { id: 'pauper', name: 'Pauper Oath', text: 'No shop and no Broker.', reward: { chips: 25 }, scorePct: 10 },
+  { id: 'pauper', name: 'Pauper Oath', text: 'No Broker.', reward: { chips: 25 }, scorePct: 10 },
   { id: 'swift', name: 'Swift Oath', text: 'Clear all 3 stages in under 20 minutes.', reward: { chips: 50 }, scorePct: 15, swiftSeconds: 1200 },
   { id: 'peace', name: 'Peace Oath', text: 'You deal no damage yourself for the first 3 minutes (your cards stay in your hand).', reward: { chips: 30 }, scorePct: 10, peaceSeconds: 180 }
 ];
