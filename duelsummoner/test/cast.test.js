@@ -40,8 +40,8 @@ test('the cast: the words are the duelist thread\'s (court-meet-lines.json, secr
 });
 test('the cast: earned on its map, then bought with gold; a map whose duels are not built shows only its name; the free starters are not changed here', () => {
   const meta = defaultMeta(), free = meta.duelists.slice(); assert.deepEqual(free, STARTER.duelists);
-  assert.deepEqual(duelistState(meta, 'brann'), { state: 'locked', price: 500, line: 'Beat Brann in the Open Desert on Medium or Hard, then 500 gold.', map: 'The Open Desert', built: true });
-  assert.deepEqual(duelistState(meta, 'juno'), { state: 'locked', price: 1000, line: 'Kite Steppe', map: 'Kite Steppe', built: false });
+  assert.deepEqual(duelistState(meta, 'brann'), { state: 'locked', price: 500, line: 'Land 300 landing slams.', map: 'The Open Desert', built: true });
+  assert.deepEqual(duelistState(meta, 'juno'), { state: 'locked', price: 1000, line: 'Ride the Grave Road end to end, no bail.', map: 'Kite Steppe', built: false });       // (UNLOCK-14: a feat names itself; Brann is still earned by beating him too)
   assert.equal(lockLine('nemesh'), 'Find and beat Nemesh in the Open Desert on Hard, then 3,000 gold.'); assert.equal(duelistState(meta, 'wend').state, 'open');
   assert.equal(buyDuelist(meta, 'brann', 9999), -1, 'not before it is earned');
   assert.deepEqual(earnDuelist(meta, 'pell', 'medium'), { duelist: null, summons: [] }, 'Pell is earned on Hard only');
