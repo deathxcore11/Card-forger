@@ -179,10 +179,10 @@ function fire(g, S, PS, Z, i) {
     case 'pick3': S.queue.push({ type: 'pick', n: Math.max(1, Math.min(3, Math.floor(Z.prog * 3 + 1e-9))) }); break;
     case 'press': S.queue.push({ type: 'press' }); break;
     case 'wager': { const lo = STAKES.wager[0], hi = STAKES.wager[1], add = lo + Math.floor(g.rl() * (hi - lo + 1)); g.stakesAdd = (g.stakesAdd || 0) + add; g.wagersTaken = (g.wagersTaken | 0) + 1; g.stakes = stakesOf(g);
-      const gold = g.big ? payGold(g, 'places', PARKOBJ.wagerGold) : purse(g, PARKOBJ.wagerGold); g.event('banner', 'Wager: ' + gold + ' gold now, Stakes +' + add + '% for the run.'); break; }
+      const gold = g.big ? payGold(g, 'places', PARKOBJ.wagerGold) : purse(g, PARKOBJ.wagerGold); g.event('banner', 'Wager: ' + gold + ' Tribute now, Stakes +' + add + '% for the run.'); break; }
     case 'echo': g.bossEcho = (g.bossEcho | 0) + 1; g.event('banner', 'Boss echo: the next boss comes with its echo, and a second boss chest.'); break;
     case 'draw': { const n = drawPickups(g); let m = 0; for (const k of Object.keys(S.parks)) for (const q of S.parks[k].pickups) if (q.item === 'coin' && !q.taken && q.fly < 0) { q.fly = 0; m++; }
-      g.event('banner', 'The Draw: ' + (n + m) + ' gold and crystals fly to you.'); break; }
+      g.event('banner', 'The Draw: ' + (n + m) + ' Tribute and crystals fly to you.'); break; }
   }
   parkCheck(g, S, PS);
 }
@@ -197,7 +197,7 @@ function openOffer(g, q) {
   if (q.type === 'press') {       // a second copy of one item held (a unique item has no copy); the plate's tier is rolled, and the held items at or under it are pressed first
     const tier = TIERS.indexOf(rollItemTier(g, { kind: 'sealed' })), held = [...new Set(g.items || [])].filter(id => ITEMS[id] && !ITEMS[id].unique), under = held.filter(id => TIERS.indexOf(ITEMS[id].rarity) <= tier), from = (under.length ? under : held).slice(), pick = [];
     while (pick.length < 3 && from.length) pick.push(from.splice(Math.floor(g.rl() * from.length), 1)[0]);
-    if (!pick.length) { const gold = g.big ? payGold(g, 'places', PARKOBJ.wagerGold) : purse(g, PARKOBJ.wagerGold); g.event('banner', 'The Press has nothing of yours to copy: ' + gold + ' gold instead.'); return; }
+    if (!pick.length) { const gold = g.big ? payGold(g, 'places', PARKOBJ.wagerGold) : purse(g, PARKOBJ.wagerGold); g.event('banner', 'The Press has nothing of yours to copy: ' + gold + ' Tribute instead.'); return; }
     g.offer = { type: 'item', cards: pick.map(id => ({ id, kind: 'item', isNew: false, to: (g.items.filter(x => x === id).length) + 1, rarity: ITEMS[id].rarity, press: true })), leave: true, source: { park: true } }; g.event('offer', null); }
 }
 // ---- pickups ----

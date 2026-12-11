@@ -12,7 +12,7 @@ export function aceFell(g, x, y, z) {
   if (g.big && g.rl() < POWER.aceChance) { const k = rollRare(g); if (k) dropPickup(g, k, x, y, z + 0.8); }       // a crowned enemy: half the time a rare pickup
   if (g.rl() < trophyChance(g)) {
     g.world.cchests.push({ x, y, z, open: false, rarity: null, drop: true, trophy: true }); g.trophies = (g.trophies || 0) + 1; g.emit('lootdrop', x, z);       // its tier is rolled when it is opened, never before
-    g.event('banner', 'An elite falls. A Sealed Chest drops.'); g.emit('trophy', x, y, z);
+    g.event('banner', 'An elite falls. A chest drops.'); g.emit('trophy', x, y, z);
   }
 }
 // a plain enemy's random Card Chest (RANDOM_CHEST): at most one each 4 to 7 minutes of run clock, dropped where it fell

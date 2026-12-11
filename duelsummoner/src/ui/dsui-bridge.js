@@ -308,7 +308,7 @@ export function mountKit(env) {
       if (!suitOwned(meta(), d, i)) {
         if (i === d.suits.length - 1) return nope(u, 'Own every other skin and all ten boards first');
         if (!suitEarned(meta(), d, i)) return nope(u, 'Win ' + i + ' run' + (i > 1 ? 's' : '') + ' as ' + d.name + ' to earn it');
-        const left = buySuit(meta(), d, i, save.starChips); if (left < 0) return nope(u, (suitPrice(d, i) - save.starChips) + ' gold short');
+        const left = buySuit(meta(), d, i, save.starChips); if (left < 0) return nope(u, (suitPrice(d, i) - save.starChips) + ' Tribute short');
         save.starChips = left; S.gold = left; u.emit('sfx', { name: 'buy', arg: 'unl' }); u.toast({ color: '#e9c46a', cap: 'Bought', title: d.suits[i].n }); }
       wear(meta(), d, 'suit', i); Object.assign(S, wardrobeState()); env.persist(); u.refresh(); };
     A.board = (u, k) => { k = +k; const d = dOf(S.duelist); if (!d) return; if (!boardOwned(meta(), d, k)) return nope(u, boardEarnedText(d, k));

@@ -59,7 +59,7 @@ function describe(c, g) {
   if (c.kind === 'banish') { const D = cardDef(c.id); return { D: { name: D.name, text: 'EXILE: remove this unowned card from every future offer this run.' }, kind: 'Altar action: BANISH', lv: 'Nothing on your field is lost.', fx: '' }; }
   if (c.kind === 'tribute') { const D = cardDef(c.id); return { D: { name: D.name, text: 'TRIBUTE: give up this card (level ' + c.level + ') and free its zone.' }, kind: 'Altar action: TRIBUTE', lv: 'Lost: the card and its levels. Carries forward: the next card placed in that zone starts +2 levels.', fx: '' }; }
   if (c.kind === 'final') return { D: FINAL_CARDS[c.id] || FINAL_CARDS.close, kind: 'Final Altar', lv: '', fx: '' };
-  if (c.kind === 'coins') return { D: { name: 'Coin Purse', text: c.text }, kind: 'Gold', lv: '+' + (c.amount | 0) + ' gold', fx: '' };
+  if (c.kind === 'coins') return { D: { name: 'Coin Purse', text: c.text }, kind: 'Tribute', lv: '+' + (c.amount | 0) + ' Tribute', fx: '' };
   if (c.kind === 'item') { const D = ITEMS[c.id]; return { D, kind: 'Item (passive, no slot)', lv: c.price !== undefined ? '' : 'Yours for the rest of the run', fx: '' }; }
   if (c.kind === 'blessing') return { D: { name: BLESSINGS[c.id].name, text: c.text ? c.text : BLESSINGS[c.id].fmt ? BLESSINGS[c.id].fmt(c.mult || 1) : BLESSINGS[c.id].text }, kind: 'Stat blessing', lv: 'Permanent for this run', fx: '' };
   const D = cardDef(c.id), kind = c.kind === 'fusion' ? 'Fusion' : c.kind === 'monster' ? D.type : 'Sleeve';

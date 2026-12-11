@@ -34,12 +34,12 @@ export const TOME_LIST = [
   T('steady', 'Steady', 0.04, '%', 'Part of your open combo is kept when you bail', { stat: 'total.tfBails', goal: 50, text: 'Bail 50 times.' }),
   T('toll', 'Toll', 0.10, '%', 'More damage, and every 5 s it costs 3% of your health', { stat: 'best.tfLowWin', goal: 1, text: 'Clear a stage below 20% health.' }),
   T('gamble', 'Gamble', 0.07, '%', 'Each level rolls anywhere from half to double a Might step', { stat: 'total.tfLegendChests', goal: 3, text: 'Open 3 legendary chests.' }),
-  T('dread', 'Dread', 0.05, '%', 'More enemies, and more XP and gold (+4% each a step)', { stat: 'total.tfWagers', goal: 1, text: 'Clear a Wager.' })
+  T('dread', 'Dread', 0.05, '%', 'More enemies, and more XP and Tribute (+4% each a step)', { stat: 'total.tfWagers', goal: 1, text: 'Clear a Wager.' })
 ];
 // the stat's short name, for the zone tiles and the HUD ("Damage +35% for every summon")
 const SHORT = { might: 'Damage', tempo: 'Attack speed', reach: 'Range', width: 'Size', growth: 'Damage per level', edge: 'Crit chance', ruin: 'Crit damage', linger: 'Status time', brand: 'Mark damage',
   heart: 'Life Points', pull: 'Pickup range', luck: 'Luck', affinity: 'Kinship', chain: 'Chain jumps', spread: 'Status spread', echo: 'Echo layers', bulwark: 'Ward', mend: 'Mend', grudge: 'Answer',
-  hold: 'Root time', overture: 'Show-stopper charge', flow: 'Flow hold', balance: 'Balance', steady: 'Combo kept', toll: 'Toll damage', gamble: 'Damage', dread: 'Enemies, XP, gold' };
+  hold: 'Root time', overture: 'Show-stopper charge', flow: 'Flow hold', balance: 'Balance', steady: 'Combo kept', toll: 'Toll damage', gamble: 'Damage', dread: 'Enemies, XP, Tribute' };
 for (const t of TOME_LIST) t.short = SHORT[t.stat];
 export const TOMES = Object.fromEntries(TOME_LIST.map(t => [t.id, t]));
 export const FIRST_TOMES = TOME_LIST.filter(t => !t.earn).map(t => t.id);
@@ -71,7 +71,7 @@ export const kitTotal = (id, sum) => { const t = TOMES[id], v = tomeValue(id, su
 export function cardText(id) {
   const t = TOMES[id], amt = t.unit === '%' ? '+' + pct(t.step) + '%' : t.unit === 'n' ? '+' + t.step : t.unit === 's' ? '+' + t.step + ' s' : '';
   if (t.stat === 'gamble') return 'Summon damage: each level rolls anywhere from +' + pct(t.step / 2) + '% to +' + pct(t.step * 2) + '%. Up to level ' + TOME_MAX + '.';
-  if (t.stat === 'dread') return 'More enemies, +' + pct(t.step) + '% a level (up to +' + pct(DREAD.enemyCap) + '%), and +' + pct(DREAD.xp) + '% XP and gold a level. A rarer card is a bigger step. Up to level ' + TOME_MAX + '.';
+  if (t.stat === 'dread') return 'More enemies, +' + pct(t.step) + '% a level (up to +' + pct(DREAD.enemyCap) + '%), and +' + pct(DREAD.xp) + '% XP and Tribute a level. A rarer card is a bigger step. Up to level ' + TOME_MAX + '.';
   return (t.unit === 'jump' ? t.what + '.' : t.what + ': ' + amt + ' a level.') + ' A rarer card is a bigger step. Up to level ' + TOME_MAX + '.';
 }
 // the whole tome as held: "Summon damage +35%"

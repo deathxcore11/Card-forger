@@ -171,7 +171,7 @@ export function offerCardsFromGame(o, look, elColour) {
     const d = look(c) || {}, L = summonCard(c) ? LADDER : LADDER_ITEM, r = summonCard(c) ? rollCode(c.rarity) : itemCode(c.rarity), lad = L.slice(0, L.indexOf(r) + 1), z = d.zone >= 0 ? ZN[d.zone] : '';
     const spell = c.kind === 'spell' || c.kind === 'trap' || c.kind === 'oneshot';
     const line = c.kind === 'blessing' ? (c.lineLabel || 'Blessing') : c.kind === 'fusion' ? 'Fusion' : c.kind === 'monster' ? (c.isNew ? 'New summon' + (z ? ' · takes zone ' + z : '') : 'Summon' + (z ? ' · zone ' + z : '') + ' · L' + Math.max(1, (c.to | 0) - 1) + ' → L' + (c.to | 0))
-      : spell ? (c.isNew ? 'Sleeve · new' : 'Sleeve') + (z ? ' · slot ' + z : '') + (c.to > 1 ? ' · L' + (c.to - 1) + ' → L' + c.to : '') : c.kind === 'item' ? 'Item' : c.kind === 'coins' ? 'Gold · +' + (c.amount | 0) : c.kind === 'overcharge' ? 'Overcharge' : String(c.kind || '');
+      : spell ? (c.isNew ? 'Sleeve · new' : 'Sleeve') + (z ? ' · slot ' + z : '') + (c.to > 1 ? ' · L' + (c.to - 1) + ' → L' + c.to : '') : c.kind === 'item' ? 'Item' : c.kind === 'coins' ? 'Tribute · +' + (c.amount | 0) : c.kind === 'overcharge' ? 'Overcharge' : String(c.kind || '');
     const swap = c.swapFor ? (c.kind === 'monster' ? 'New summon' : 'New Sleeve') + ' · replaces ' + (d.swapName || (c.kind === 'monster' ? 'zone ' : 'slot ') + z) : '';       // a swap card (a full field): what it puts out is on the card
     return { id: d.art || '', n: d.name || String(c.id), line: swap || line, t: oneSentence(c.text || d.text), r, lad: c.kind === 'blessing' ? [] : lad, elc: (elColour && elColour(d.el)) || (c.kind === 'blessing' ? '#ffd27a' : '#e9c46a'), what: 'pick' };
   });
@@ -225,6 +225,6 @@ export function recordsFromSave(save, maps, gameId, isOpen, godNames) {
   const L = meta.recent || [], w = L.filter(r => r.won).length;
   rows.push({ n: L.length > 1 ? 'The last ' + L.length + ' runs' : 'The last run', v: L.length ? w + ' won' : 'none yet', sub: L.length ? w + ' won · ' + (L.length - w) + ' fell · longest ' + clockOf(Math.max(...L.map(r => r.seconds))) : 'Ride a run to start the list.', more: [['Runs shown', String(L.length)], ['Won', String(w)], ['Fell', String(L.length - w)], ['Longest', clockOf(Math.max(0, ...L.map(r => r.seconds)))], ['Best score', num(Math.max(0, ...L.map(r => r.score)))]] });
   const T = meta.totals || {};
-  const side = [['Runs', num(T.runs)], ['Gold banked in all', num(T.gold)], ['Fusions made', num(T.fusions)], ['God Fusions', num(T.godFusions)], ['Defeated', num(T.kills)], ['Bosses felled', num(T.bossKills)], ['Stages cleared', num(T.stagesCleared)], ['Chests opened', num(T.chests)]];
+  const side = [['Runs', num(T.runs)], ['Tribute banked in all', num(T.gold)], ['Fusions made', num(T.fusions)], ['God Fusions', num(T.godFusions)], ['Defeated', num(T.kills)], ['Bosses felled', num(T.bossKills)], ['Stages cleared', num(T.stagesCleared)], ['Chests opened', num(T.chests)]];
   return { rows, side };
 }

@@ -10,7 +10,7 @@ export const SIGNS = {
   press: { name: 'The Press', col: 0xc8955a, dark: 0x6b4a26, sound: 'press', model: 'pp-sign-press', gives: 'A second copy of one item you hold.', best: ['hold'] },
   wager: { name: 'Wager', col: 0xff7a45, dark: 0x8a2a14, sound: 'wager', model: 'pp-sign-wager', gives: 'Gold at once, and the Stakes rise for the rest of the run.', best: ['gap'] },
   echo: { name: 'Boss echo', col: 0xe0506a, dark: 0x6e1427, sound: 'echo', model: 'pp-sign-echo', gives: 'The next boss comes with its echo, a second body at 60%, and drops a second boss chest.', best: ['survive'] },
-  draw: { name: 'The Draw', col: 0x55d6c8, dark: 0x1b6f6d, sound: 'draw', model: 'pp-sign-draw', gives: 'All gold and XP crystals left on the map fly to you.', best: ['pump', 'airs'] }
+  draw: { name: 'The Draw', col: 0x55d6c8, dark: 0x1b6f6d, sound: 'draw', model: 'pp-sign-draw', gives: 'All Tribute and XP crystals left on the map fly to you.', best: ['pump', 'airs'] }
 };
 export const SIGN_IDS = Object.keys(SIGNS);
 
@@ -30,7 +30,7 @@ export const GOAL_IDS = Object.keys(GOALS);
 
 // The six pickups. col: its colour; model: its voxel model (map 1 models, assets/models/maps). A pickup is centred on its middle.
 export const PICKUPS = {
-  coin: { name: 'Gold coin', col: 0xe0b765, model: 'pp-pk-coin', text: 'Gold, kept on death' },
+  coin: { name: 'Tribute', col: 0xe0b765, model: 'pp-pk-coin', text: 'Gold, kept on death' },
   token: { name: 'Park token', col: 0x55d6c8, model: 'pp-pk-token', text: 'The last one clears the park' },
   hoop: { name: 'Hoop', col: 0xf0d080, model: 'pp-pk-hoop', text: 'Ride through; a chain within about 3 s feeds Flow' },
   shard: { name: 'Card shard', col: 0xf4ecd8, model: 'pp-pk-shard', text: 'Three per park; the third makes its summon buyable' },

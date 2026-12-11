@@ -20,7 +20,7 @@ export function collectPowerup(g, kind, val) {
   const say = t => g.event('banner', def.name + ': ' + t);
   switch (kind) {
     case PICK.GREAT: healP(g, POWER.healGreat * (1 + g.mods.heartMul)); say('healed.'); break;
-    case PICK.PURSE: if (g.big) { const w = payGold(g, 'places', val > 1 ? val : POWER.purseCoins); say('+' + w + ' gold.'); break; } { g.coinFrac += (val > 1 ? val : POWER.purseCoins) * (1 + g.mods.coinMult); const w = Math.floor(g.coinFrac); g.coins += w; g.coinsGained = (g.coinsGained | 0) + w; g.coinFrac -= w; say('+' + w + ' gold.'); break; }
+    case PICK.PURSE: if (g.big) { const w = payGold(g, 'places', val > 1 ? val : POWER.purseCoins); say('+' + w + ' Tribute.'); break; } { g.coinFrac += (val > 1 ? val : POWER.purseCoins) * (1 + g.mods.coinMult); const w = Math.floor(g.coinFrac); g.coins += w; g.coinsGained = (g.coinsGained | 0) + w; g.coinFrac -= w; say('+' + w + ' Tribute.'); break; }
     case PICK.LODE: { const m = g.pick; for (let i = 0; i < m.max; i++) if (m.alive[i] && m.kind[i] === PICK.XP) { m.far[i] = 1; if (m.age[i] < 1.6) m.age[i] = 1.6; } say('every crystal comes to you.'); break; }
     case PICK.STOP: g.stopT = POWER.stopSeconds; say('the enemies stand still.'); break;
     case PICK.WIND: g.windT = POWER.windSeconds; say('you are swift.'); break;

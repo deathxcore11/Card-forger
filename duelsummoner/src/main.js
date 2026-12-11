@@ -691,7 +691,7 @@ function results() {
   }
   $('dSeals').innerHTML = freshSeals.length && ended ? freshSeals.map(id => '<div class="unseal"><span class="sealBig"><i></i><i></i></span><span class="unsealTxt"><b>' + (OATH_BY_ID[id] ? OATH_BY_ID[id].name : id) + ' unsealed</b><br>' + (OATH_BY_ID[id] ? OATH_BY_ID[id].text : '') + '<br><span class="dim">' + (SEALS[id] ? SEALS[id].feat : '') + '</span></span></div>').join('') : '';
   { const el = $('dSummons'), ns = (lastNewSummons || []); if (el) el.innerHTML = ns.length ? '<b>New summon' + (ns.length > 1 ? 's' : '') + ' unlocked</b> ' + ns.map((id, i) => { const b = BASICS.find(x => x.id === id) || {}, g = gameId(id); return '<span class="newSum" style="--n:' + i + ';--ec:' + (SUM_COL[b.element] || '#E8C46E') + '"><img alt="" hidden data-art="' + (b.id ? summonArt(b, 0) : '') + '">' + ((cardDef(g) || {}).name || b.name || id) + '</span>'; }).join('') : ''; if (el) for (const im of el.querySelectorAll('img[data-art]')) thumbInto(im, im.dataset.art); let n = 0; for (const c of $('deadScreen').children) c.style.setProperty('--n', n++); }
-  $('dQuests').textContent = unlocked.length ? unlocked.map(q => q.reward.duelist ? q.reward.duelist[0].toUpperCase() + q.reward.duelist.slice(1) + ' unlocked. ' + q.text : 'Feat done: ' + q.name + ' (' + (q.reward.chips ? '+' + q.reward.chips + ' gold' : 'unlocked ' + (q.reward.card || q.reward.item || q.reward.duelist || q.reward.outfit || q.reward.regalia)) + ')' + '.').join(' ') : '';
+  $('dQuests').textContent = unlocked.length ? unlocked.map(q => q.reward.duelist ? q.reward.duelist[0].toUpperCase() + q.reward.duelist.slice(1) + ' unlocked. ' + q.text : 'Achievement: ' + q.name + ' (' + (q.reward.chips ? '+' + q.reward.chips + ' Tribute' : 'unlocked ' + (q.reward.card || q.reward.item || q.reward.duelist || q.reward.outfit || q.reward.regalia)) + ')' + '.').join(' ') : '';
   $('resTitle').textContent = game.bossKilled ? 'VICTORY' : game.ended ? 'RUN ENDED' : 'DEFEATED';
   $('dTime').textContent = clock(game.t); countUp('dLevel', game.level); countUp('dKills', game.kills); countUp('dFusions', game.fusions);
   $('dOvertime').textContent = clock(game.overtimeSeconds()); countUp('dChips', Math.floor(game.starChips() * (game.big ? 1 : DIFF_CHIPS[game.difficulty] || 1))); countUp('dScore', game.score()); $('dDiff').textContent = DIFFICULTY[game.difficulty].name + (game.mode === 'quick' ? ' (Quick Duel)' : ''); $('dBest').textContent = clock(save.records[duelist] ? save.records[duelist].bestTime : 0) + (info.newBest ? '  NEW BEST' : '');
@@ -1029,9 +1029,9 @@ function landmarkTags() {
     for (const s of W.shrines || []) if (!s.done || spentFor(s)) add(s, s.done ? 'Shrine of Tribute: done' : game.big ? (SHRINE_ASK[s.form] || SHRINE_ASK.stand) : 'Shrine of Tribute: hold the ring, pick a boon', s.done ? 'spent' : 'free', 2.4);
     if (W.broker) add(W.broker, 'Relic Broker: shop', 'shop', 2.6);
     if (W.altar && (!W.altar.used || spentFor(W.altar))) add(W.altar, W.altar.used ? 'Altar: used' : 'Altar of Tribute: banish or tribute', W.altar.used ? 'spent' : 'seal', 2.4);
-    for (const c of W.cchests || []) if (!c.open) add(c, c.trophy ? 'Sealed Chest' : 'Chest', 'free', 1.9, CHEST_REACH);       // no chest is ever bought, so a chest's tag is its name alone (owner, 10 Dec)
+    for (const c of W.cchests || []) if (!c.open) add(c, c.trophy ? 'Chest' : 'Chest', 'free', 1.9, CHEST_REACH);       // no chest is ever bought, so a chest's tag is its name alone (owner, 10 Dec)
   }
-  for (const c of game.chests) if (!c.open) add(c, c.kind === 'reactor' ? 'Fusion Reactor' : 'Sealed Chest', 'free', 1.9, CHEST_REACH);
+  for (const c of game.chests) if (!c.open) add(c, c.kind === 'reactor' ? 'Fusion Reactor' : 'Chest', 'free', 1.9, CHEST_REACH);
   return out;
 }
 let bannerUp = false; const mkV = new T.Vector3(); let mkUntil = 0;
