@@ -68,6 +68,13 @@ test('a base summon\'s queued hits (a Spit, a Dive, a Fall, a Mortar, an Eruptio
     assert.ok(got[id] > 0, id + ' (' + mv + ') is credited with its hits: ' + JSON.stringify(got)); assert.ok(!got['fusion-layer'], id + ' (' + mv + '): nothing under fusion-layer'); }
 });
 
+test('a remade attack with the elite twist hits an Ace harder (the Frost Lynx\'s Pounce lands after its leap)', () => {
+  const g = game(); assert.equal(makeBuild('frost-lynx', 0, null).chain[0].d, 'pounce'); const hurt = ace => { reset(g); const x = g.p.x, z = g.p.z + 3, [i] = crowd(g, 1, x, z + 4); g.en.ace[i] = ace; const h0 = g.en.hp[i];
+    const m = { id: 'frost-lynx', x, y: g.p.y + 2.2, z, level: 1, cd: 0, init: true, vx: 0, vz: 0 }; g.field.monsters[0] = m; g.curSrc = g.srcIndex('frost-lynx'); assert.ok(fusionAttack(g, m), 'it pounces'); g.curSrc = 0;
+    for (let n = 0; n < 40; n++) { m.x = x; m.z = z; g.offer = null; g.step(DT, {}); pin(g); } g.field.monsters[0] = null; return h0 - g.en.hp[i]; };
+  const plain = hurt(0), ace = hurt(1); assert.ok(plain > 0, 'the Pounce lands: ' + plain); assert.ok(ace > plain * 1.2, 'an Ace takes more: ' + plain.toFixed(2) + ' then ' + ace.toFixed(2));
+});
+
 test('crowd control: a stopped enemy stands, a frightened one runs from the duelist, a sleeper wakes when hit', () => {
   const g = game(); reset(g); const [a, b, c] = crowd(g, 3, g.p.x, g.p.z + 10); g.en.x[b] = g.p.x + 6; g.en.x[c] = g.p.x - 6;
   g.en.spd[b] = 4; putCC(g, a, CC.stop, 2); putCC(g, b, CC.flee, 2); putCC(g, c, CC.sleep, 5);

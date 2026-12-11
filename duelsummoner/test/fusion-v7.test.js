@@ -1,5 +1,6 @@
 // Lab Version 7 rules the game now runs (src/sim/fusion.js, numbers in src/data/fusion.js; the lab's code is src/lab/fusion.js and design/fusion-lab/sim.js):
 // the mutation roll and what Twin-Core and Prismatic do, riders, the Fire, Earth and Wind keystones, the lab's naming rule, and the named pairs' baked bodies.
+import './sig-all-off.mjs';       // the Lab v7 rules on the old shapes (Frost Lynx's old claw is the elite example); the remade attacks: test/sig-moves.test.js
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
