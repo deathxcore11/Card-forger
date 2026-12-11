@@ -194,6 +194,17 @@ export class FusionFx {
       if (bl) fx.spark(x + (Math.random() - 0.5) * 0.9, y + 0.3, z + (Math.random() - 0.5) * 0.9, 0, 1.2, 0, Math.random() < 0.5 ? 0x4a8a2a : 0x7a3aa8, 0.26, 0.6);
       this.tally(k ? 'cc:' + k : gi ? 'held:gild' : gh ? 'held:ghost' : 'held:blight'); }
   }
+  // ---- the second beats (ATK-24, the sim's 'reaction2': x, z, name): Permafrost lays icy ground (the frost stands in _rxZone), Thunderhead strikes one enemy from its cloud,
+  // Magnetise runs one arc through the clump where the pull was, Sinkhole crushes as the pit closes. Each in its two elements' shapes (ELEM-11).
+  onBeat2(g, x, z, name) {
+    const J = this.juice, fx = this.fx, y = this.gy(x, z);
+    if (name === 'Permafrost') { J.ring(x, y + 0.06, z, 2.8, 'ice', body('ice'), 0.45); for (let j = 0; j < 6; j++) { const a = j * 1.0472 + 0.3; J.spike(x + Math.cos(a) * 1.6, z + Math.sin(a) * 1.6, 0.35, 0.5, j % 2 ? col('ice') : col('earth'), 0.6, j * 0.02); } }       // frost spreads over the stones
+    else if (name === 'Thunderhead') { J.burst(x, y + 6, z, 'wind', 8, 0.8); J.flash(x, y + 1, z, 0xffffff, 2.2, 0.12); J.burst(x, y + 0.8, z, 'lightning', 8, 1); }       // the cloud's strike (the bolt is the sim's)
+    else if (name === 'Magnetise') { J.flash(x, y + 1, z, col('lightning'), 2.4, 0.14); J.debris(x, y + 0.2, z, 8, 0x8a6238, 3, 0.22); J.burst(x, y + 0.8, z, 'lightning', 10, 1.1); }       // the clump snaps: stone chips and one crack of light
+    else if (name === 'Sinkhole') { J.blast(x, y, z, 2.5, 'earth', body('earth'), 0.35); J.burst(x, y + 0.6, z, 'dark', 18, 1.2); this.fx.shake && this.fx.shake(0.08); }       // the pit shuts on what is in it
+    else return;
+    this.tally('beat2:' + name);
+  }
   // ---- the 12 new reactions' own looks (ATK-22; the sim: rx12 in src/sim/fusion.js). Each is made only of its two elements' shapes and colours (ELEM-11),
   // and keeps the shared word and spray (main.js). Aurora, Shroud and Sinkhole also stand as zones while they last (_zones).
   _rx12(g, x, z, name) {
@@ -284,6 +295,7 @@ export class FusionFx {
       for (let j = 0; j < 2; j++) { const s = (Math.random() * 2 - 1) * r, x = zn.x + px * s, z = zn.z + pz * s; fx.spark(x, y + 0.3 + Math.random() * 2.5, z, 0, 2.6, 0, j ? 0x9fffd8 : 0xfffbe8, 0.26, 0.6); } }
     else if (zn.rx === 'Shroud') { own.area(zn.x, y + 0.08, zn.z, r, 0x5a2aa0, true, 0, 1, 0, f * 0.7);
       for (let j = 0; j < 2; j++) { const a = Math.random() * 6.2832; fx.sparkEl(zn.x + Math.cos(a) * r, y + 0.5 + Math.random() * 1.5, zn.z + Math.sin(a) * r, -Math.cos(a) * r * 1.6 - Math.sin(a) * 2, 0, -Math.sin(a) * r * 1.6 + Math.cos(a) * 2, ROW.dark, 0.3, 0.5); } }
+    else if (zn.rx === 'Permafrost') { own.area(zn.x, y + 0.08, zn.z, r, col('ice'), true, 0, 1, 0, f * 0.55); if (Math.random() < 0.4) { const a = Math.random() * 6.2832, d = Math.random() * r; fx.spark(zn.x + Math.cos(a) * d, y + 0.15, zn.z + Math.sin(a) * d, 0, 0.4, 0, 0xf2fdff, 0.2, 0.5); } }       // the icy ground: a pale sheet with glints while it lasts
     else if (zn.rx === 'Sinkhole') { own.area(zn.x, y + 0.08, zn.z, r, 0x2a1440, true, 0, 1, 0, f); own.area(zn.x, y + 0.1, zn.z, r, col('earth'), false, 0, 1, 0, f);
       if (Math.random() < 0.6) { const a = Math.random() * 6.2832; fx.spark(zn.x + Math.cos(a) * r, y + 0.3, zn.z + Math.sin(a) * r, -Math.cos(a) * 2.5, -0.5, -Math.sin(a) * 2.5, Math.random() < 0.5 ? 0x8a6238 : 0xb070ff, 0.24, 0.45); } }
     else return false;
