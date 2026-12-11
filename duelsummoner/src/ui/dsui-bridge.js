@@ -69,7 +69,7 @@ export function mountKit(env) {
   const clock = () => { const A = env.audio(), mc = env.musicClock(); if (!mc || !A.ctx) return null; return { bpm: mc.bpm, beats: (mc.bar || 0) * 4 + (A.ctx.currentTime - mc.startTime) * mc.bpm / 60 }; };
 
   // the world behind the front screens: each names its view (start, menu, duelist, vista) and the duelist it shows; the game's camera and rider follow (src/main.js menuCamera)
-  const VIEW = { start: 'start', title: 'menu', duelist: 'duelist', map: 'vista', loadout: 'vista' }, SCREEN_FRONT = new Set(['start', 'title', 'duelist', 'map']);
+  const VIEW = { start: 'start', title: 'menu', duelist: 'duelist', board: 'duelist', outfit: 'duelist', map: 'vista', loadout: 'vista' }, SCREEN_FRONT = new Set(['start', 'title', 'duelist', 'board', 'outfit', 'map']);
   // focus: where the focused row or tile sits on the stage (0..1 each way), for the rider's head (src/view/frontCam.js). A front screen change names its view as it starts (navstart),
   // so the camera moves while the words are dealt out and in
   let focusAt = null;
@@ -341,7 +341,7 @@ export function mountKit(env) {
   ui.on('nav', e => { if (e.from === 'deckbox' || e.from === 'options') sync(); });
   ui.on('navstart', e => pushView(e.to));
   ui.on('focus', n => { if (!SCREEN_FRONT.has(ui.cur)) return; const st = ui.dom.stage.getBoundingClientRect(), r = n.getBoundingClientRect(); if (!st.width) return; focusAt = [(r.left + r.width / 2 - st.left) / st.width, (r.top + r.height / 2 - st.top) / st.height]; if (env.view) env.view({ focus: focusAt }); });
-  ui.on('nav', e => { pushView(); if (e.from === 'duelist' && e.to === 'map' && duelistOpen(meta(), S.duelist)) { save.last = Object.assign({}, save.last, { duelist: S.duelist }); env.persist(); } });       // the last duelist picked is the one the start screen shows next time
+  ui.on('nav', e => { pushView(); if (e.from === 'duelist' && e.to === 'board' && duelistOpen(meta(), S.duelist)) { save.last = Object.assign({}, save.last, { duelist: S.duelist }); env.persist(); } });       // the last duelist picked is the one the start screen shows next time
   // B on the pause screen resumes (the kit's own back); the title's back asks to leave, which a web page cannot do
   const api = {
     ui, get on() { return on; },
