@@ -5,7 +5,7 @@
 // Basic monsters keep their own attacks (src/sim/monsters.js); this file runs only for Fusions and only while g.fusionRule is 3.
 import { smashProps } from './smash.js';
 import { solidAt } from './colliders.js';
-import { FUSION as F, kitOf, REACT_KIND, RX12, STOPPERS, reactionOf, FORMS, FORM, LINK, DIRECTIONAL, hashKey, pickLink, LAB_KEY, joinOf, JOINS } from '../data/fusion.js';
+import { FUSION as F, kitOf, REACT_KIND, RX12, RX_BEAT2, STOPPERS, reactionOf, FORMS, FORM, LINK, DIRECTIONAL, hashKey, pickLink, LAB_KEY, joinOf, JOINS } from '../data/fusion.js';
 import { FUSIONS, MONSTERS, MARKS } from '../data/cards.js';
 import { ELEMENTS } from '../data/elements.js';
 import { KIND_LIST } from '../data/enemies.js';
@@ -104,11 +104,11 @@ export function fusionState(g) {
   const n = g.en.max;
   g.fx3 = { casts: [], ci: 0, q: [], zones: [], bank: F.reactPerSec, loopCd: 0, meter: 0, kills0: g.kills | 0, elites0: g.elitesKilled | 0, reactions: 0, reactBy: {}, stoppers: 0, stopperNames: [], tick: 0, zoneT: 0, fling: 0, totems: [], pulses: 0,
     on: new Uint8Array(n), act: [], el: new Uint8Array(n), elT: new Float32Array(n * 8), rc: new Float32Array(n), venom: new Uint8Array(n), venomAcc: new Float32Array(n), chill: new Uint8Array(n), flask: new Uint8Array(n), shard: 8, kvx: new Float32Array(n), kvz: new Float32Array(n), zn: new Int32Array(n), maxLayer: 0,
-    shred: new Float32Array(n), lnkG: new Int32Array(n), lnkT: new Float32Array(n), lnkN: 0, helpers: [], traps: [], walls: [], gild: new Float32Array(n), ghost: new Uint8Array(n), blight: new Uint8Array(n) }, installTwistHooks(g);       // the twists' state: shred and link timers, helpers, traps, walls
+    shred: new Float32Array(n), lnkG: new Int32Array(n), lnkT: new Float32Array(n), lnkN: 0, helpers: [], traps: [], walls: [], gild: new Float32Array(n), ghost: new Uint8Array(n), blight: new Uint8Array(n), og: new Float32Array(n) }, installTwistHooks(g);       // the twists' state: shred and link timers, helpers, traps, walls
   return g.fx3;
 }
 const track = (S, i) => { if (!S.on[i]) { S.on[i] = 1; S.act.push(i); } };
-function clear(S, i) { S.gild[i] = 0; S.ghost[i] = 0; S.blight[i] = 0; S.shred[i] = 0; S.lnkT[i] = 0; S.flask[i] = 0; S.on[i] = 0; S.el[i] = 0; S.rc[i] = 0; S.venom[i] = 0; S.venomAcc[i] = 0; S.chill[i] = 0; S.kvx[i] = 0; S.kvz[i] = 0; for (let k = 0; k < 8; k++) S.elT[i * 8 + k] = 0; }
+function clear(S, i) { S.gild[i] = 0; S.ghost[i] = 0; S.blight[i] = 0; S.og[i] = 0; S.shred[i] = 0; S.lnkT[i] = 0; S.flask[i] = 0; S.on[i] = 0; S.el[i] = 0; S.rc[i] = 0; S.venom[i] = 0; S.venomAcc[i] = 0; S.chill[i] = 0; S.kvx[i] = 0; S.kvz[i] = 0; for (let k = 0; k < 8; k++) S.elT[i * 8 + k] = 0; }
 // a knock: a velocity on the enemy that falls off, never a jump to a new spot
 export function knock(g, i, dx, dz, speed) { const S = fusionState(g), l = Math.sqrt(dx * dx + dz * dz) || 1; if (g.en.ace[i]) speed *= 0.4; S.kvx[i] += dx / l * speed; S.kvz[i] += dz / l * speed; track(S, i); }
 
@@ -265,11 +265,23 @@ function status(g, i, el, B, depth, lvl, knot) {
   else if (kind === 'hold') each(g, x, z, 3, -1, j => { e.root[j] = Math.max(e.root[j], 1.6 * holdK(g)); tf(g, 'tfRoots'); });
   else if (kind === 'pull') each(g, x, z, 5, i, (j, dx, dz) => knock(g, j, -dx, -dz, 8));
   else for (let k = 0; k < 8; k++) if (S.el[i] & (1 << k)) S.elT[i * 8 + k] = 9;
+  if (RX_BEAT2[name]) beat2(g, S, B, name, x, y, z, base * F.reactDmg, lvl);       // D2: its second beat
   if (B.loop && (S.loopCd <= 0 || god)) { S.loopCd = F.loopCd; each(g, x, z, 3, -1, j => { damageEnemy(g, j, base * F.loop, { elem: bit(el), noChain: true }); if (e.alive[j]) for (const q of B.els) status(g, j, q, B, depth + 1, lvl); }); }       // one level deeper, so the depth guard ends the chain even while a God Attack lifts the cooldown
   }
   g.inReact--; g.curSrc = s0;
 }
 
+// D2 (ledger fixes, 11 Dec): the second beat of eight reactions, after their first (src/data/fusion.js RX_BEAT2); rd: a burst reaction's hit. Sinkhole's is in its zone (fusionTick).
+function beat2(g, S, B, name, x, y, z, rd, lvl) {
+  const e = g.en, X = RX_BEAT2[name];
+  if (name === 'Permafrost') S.zones.push({ x, z, r: X.r, t: X.t, dps: 0, el: 'ice', icy: 1, got: [], B, lvl, rx: name });       // the ground stays icy: it Chills each enemy that crosses it, once
+  else if (name === 'Overgrowth') each(g, x, z, 3, -1, j => { if (e.root[j] > 0) { S.og[j] = e.root[j]; track(S, j); } });       // held by the roots, its Venom ticks faster (fusionTick)
+  else if (name === 'Sandstorm') each(g, x, z, X.r, -1, j => { S.shred[j] = Math.max(S.shred[j], TW.shred.t); track(S, j); });       // the sand scours: Shredded
+  else if (name === 'Magnetise') S.q.push({ t: g.t + X.after, kind: 'rxArc', x, z, r: X.r, n: rd * X.dmg });       // when the pull ends, one arc through the clump
+  else if (name === 'Steam') each(g, x, z, 3.2, -1, j => { if (!(S.chill[j] > 0)) return; e.burn[j] = Math.max(e.burn[j], 0) + S.chill[j] * X.perChill; if (!(e.burnDps[j] > 0)) e.burnDps[j] = ELEMENTS.fire.burn.dps + g.mods.burnDps; S.chill[j] = 0; });       // Chill melts into Burn
+  else if (name === 'Overload') each(g, x, z, 3.2, -1, j => { e.root[j] = Math.max(e.root[j], X.stagger * holdK(g)); if (!(e.burn[j] > 0)) { e.burn[j] = (ELEMENTS.fire.burn.dur + g.mods.burnDur) * lingerK(g); e.burnDps[j] = ELEMENTS.fire.burn.dps + g.mods.burnDps; } });       // a power cut: Staggered and left Burning
+  else if (name === 'Thunderhead') S.zones.push({ x, z, r: X.r, t: X.t, dps: 0, el: 'lightning', strike: rd * X.dmg, every: X.every, st: 0, rx: name });       // the cloud stays and strikes (fusionTick)
+}
 // Venom's ceiling on enemy i: Overgrowth Seed lifts it (255), the Rot keystone doubles it, and a Blighted enemy while Cursed takes twice its build's cap
 function venomCap(g, B, S, i) { const V = g.v2, c = V && V['overgrowth-seed'] ? 255 : keyOf(B, 'poison') ? F.venomCapKey : F.venomCap; return S.blight[i] && (S.el[i] & bit('dark')) ? Math.min(255, c * RX12.Blight.mul) : c; }
 // ---- the 12 reactions of light and dark (ATK-22; src/data/fusion.js RX_NEW, numbers RX12) ----
@@ -310,7 +322,7 @@ function rx12(g, S, B, name, i, x, y, z, rd, lvl, depth) {
       damageEnemy(g, best, rd * X.dmg, { elem: bit('lightning') | DB, noChain: true }); } }
   else if (name === 'Blight') { S.blight[i] = 1; S.venom[i] = Math.min(venomCap(g, B, S, i), Math.max(1, S.venom[i] * X.mul)); put(i, 'poison', F.poisonT); }       // the Venom doubles now, may stack to twice the cap, and does not run out while Cursed (fusionTick)
   else if (name === 'Shroud') S.zones.push({ x, z, r: X.r, t: X.t, dps: 0, el: 'dark', B: null, lvl, cloud: ['dark'], wander: X.wander, rx: name });       // a dark cloud: what stands in it is Cursed, loses sight of you and wanders
-  else if (name === 'Sinkhole') S.zones.push({ x, z, r: X.r, t: X.t, dps: 0, el: 'earth', pit: rd * X.dmg, got: [], hold: X.hold, curse: 1, pull: X.pull, speed: X.speed, react: 1, rx: name });       // a pit: what falls in is held, hit once and Cursed; those near are dragged toward it
+  else if (name === 'Sinkhole') S.zones.push({ x, z, r: X.r, t: X.t, dps: 0, el: 'earth', pit: rd * X.dmg, got: [], hold: X.hold, curse: 1, pull: X.pull, speed: X.speed, react: 1, crush: X.crush, crushMost: X.crushMost, rx: name });       // a pit: what falls in is held, hit once and Cursed; those near are dragged toward it
 }
 // the nearest live enemy within r of (x, z) that is not in done
 function nearestOut(g, x, z, r, done) { let best = -1, bd = r * r; each(g, x, z, r, -1, (j, dx, dz) => { if (done.includes(j)) return; const d = dx * dx + dz * dz; if (d < bd) { bd = d; best = j; } }); return best; }
@@ -318,6 +330,9 @@ function nearestOut(g, x, z, r, done) { let best = -1, bd = r * r; each(g, x, z,
 function rxHold(g, S, i) { const e = g.en; if (!(S.el[i] & bit('dark'))) { S.ghost[i] = 0; S.blight[i] = 0; return; }
   if (S.ghost[i]) { const o = i * 8 + EI.fire; S.el[i] |= bit('fire'); if (S.elT[o] < 0.5) S.elT[o] = 0.5; if (!(e.burn[i] > 0.5)) { e.burn[i] = 0.5; if (!(e.burnDps[i] > 0)) e.burnDps[i] = ELEMENTS.fire.burn.dps + g.mods.burnDps; } }
   if (S.blight[i] && (S.el[i] & bit('poison'))) { const o = i * 8 + EI.poison; if (S.elT[o] < 0.5) S.elT[o] = 0.5; } }
+// Sinkhole closes (D2): it crushes each enemy still in it for crush of its max health for every enemy in it, at most crushMost
+function sinkClose(g, S, zn) { const e = g.en, in_ = []; each(g, zn.x, zn.z, zn.r, -1, j => { if (!e.ace[j]) in_.push(j); }); if (!in_.length) return; const k = Math.min(zn.crushMost, zn.crush * in_.length), s0 = g.nameSrc('reaction'); g.inReact = 1;
+  for (const j of in_) if (e.alive[j]) damageEnemy(g, j, e.mhp[j] * k, { elem: bit('earth') | bit('dark'), noChain: true }); g.inReact = 0; g.curSrc = s0; addFx(g, { type: 'ring', owner: 0, el: 'dark', x: zn.x, y: heightAt(zn.x, zn.z) + 0.2, z: zn.z, r: zn.r, dur: 0.35, color: COL.dark }); }
 // an enemy died by any hit (src/sim/combat.js killEnemy, through g.fxDie): Gild's coin, Ghostfire's jump. Its statuses are still on it.
 function rxDie(g, i) {
   const S = g.fx3, e = g.en, x = e.x[i], z = e.z[i];
@@ -544,6 +559,7 @@ function godAttack(g, S, ev) {
 function runEvent(g, S, ev) {
   const p = g.p, e = g.en;
   if (ev.kind === 'again') { const m = ev.m; if (m && g.field.monsters.includes(m)) cast(g, ev.B, 0, m.x, m.y - 0.6, m.z, -1, ev.lvl, m, undefined, false, ev.sc); return; }       // Twin-Core and Aftershock: the summon's own attack again, aimed afresh
+  if (ev.kind === 'rxArc') { let px = ev.x, pz = ev.z; g.inReact = 1; each(g, ev.x, ev.z, ev.r, -1, j => { addFx(g, { type: 'bolt', owner: 0, el: 'lightning', x: px, y: heightAt(px, pz) + 1, z: pz, x2: e.x[j], y2: e.y[j] + 0.9, z2: e.z[j], dur: 0.2, seed: j + 1, w: 0.1 }); px = e.x[j]; pz = e.z[j]; damageEnemy(g, j, ev.n, { elem: bit('lightning') | bit('earth'), noChain: true }); }); g.inReact = 0; return; }       // Magnetise's arc through the clump (D2)
   if (ev.kind === 'layer') { g.castTag = (ev.lp ? 1 : 0) | (ev.shard ? 2 : 0); g.fxOwn = ev.own; const r = cast(g, ev.B, ev.k, ev.x, heightAt(ev.x, ev.z) + 1, ev.z, ev.skip, ev.lvl, null, ev.face, ev.fixed, ev.sc); g.castTag = 0; g.fxOwn = undefined;
     if (r && ev.k >= 1) g.emit('payload', ev.x, ev.z, ev.k, ev.B.id); return; }       // a later layer went off: its move's sound plays now (src/view/sound-director.js payload)
   if (ev.kind === 'burst') { const ctx = { lvl: ev.lvl, sc: ev.sc || 1, per: [], lp: ev.lp, shard: ev.shard, knot: ev.knot, own: ev.own, sx: ev.sx, sz: ev.sz }, BD = ev.B.chain[ev.k].d; let stag = 0;
@@ -745,7 +761,7 @@ function afterCast(g, B, m, f, lvl, sc, x, y, z, nx) {
 const tmp = { x: 0, y: 0, z: 0 };
 // the source a queued event's hits are logged under (src/sim/game.js nameSrc): the show-stopper's moves; a later layer, a burst, a repeat, an echo or a swallow under the summon or Fusion
 // that cast it, as its helpers, traps and Totems are (before 11 Dec all of them went to 'fusion-layer', so a base summon's Spit, Dive, Fall, Mortar and Eruption counted as a Fusion's)
-const EV_SRC = { stopper: 'show-stopper', godAll: 'show-stopper', hitAt: 'show-stopper', ringAt: 'show-stopper', beamAt: 'show-stopper', layer: 'fusion-layer', burst: 'fusion-layer', again: 'fusion-layer' };
+const EV_SRC = { rxArc: 'reaction', stopper: 'show-stopper', godAll: 'show-stopper', hitAt: 'show-stopper', ringAt: 'show-stopper', beamAt: 'show-stopper', layer: 'fusion-layer', burst: 'fusion-layer', again: 'fusion-layer' };
 export function fusionTick(g, dt) {
   const S = fusionState(g), e = g.en;
   S.bank = Math.min(F.reactPerSec, S.bank + F.reactPerSec * dt); S.shard = Math.min(8, S.shard + 8 * dt); S.fling = Math.max(0, S.fling - 6 * dt); if (S.loopCd > 0) S.loopCd -= dt;
@@ -758,20 +774,24 @@ export function fusionTick(g, dt) {
     if (S.rc[i] > 0) S.rc[i] -= dt;
     if (S.ghost[i] || S.blight[i]) rxHold(g, S, i); if (S.gild[i] > 0) S.gild[i] -= dt;       // Ghostfire's Burn and Blight's Venom do not run out while Cursed
     for (let k = 0; k < 8; k++) { const o = i * 8 + k; if (S.elT[o] > 0) { S.elT[o] -= dt; if (S.elT[o] <= 0) { S.el[i] &= ~(1 << k); if (k === EI.poison) S.venom[i] = 0; } } }
-    if (S.venom[i] > 0 && (S.el[i] & bit('poison'))) { S.venomAcc[i] += S.venom[i] * F.venom * dt * (g.v2 && g.v2['overgrowth-seed'] ? 0.75 : 1); if (S.venomAcc[i] >= 1) { const v = S.venomAcc[i], s0 = g.nameSrc('venom'); S.venomAcc[i] = 0; damageEnemy(g, i, v, { noCrit: true, elem: bit('poison') }); g.curSrc = s0; if (!e.alive[i]) { clear(S, i); continue; } } }
+    if (S.og[i] > 0) S.og[i] -= dt;
+    if (S.venom[i] > 0 && (S.el[i] & bit('poison'))) { S.venomAcc[i] += S.venom[i] * F.venom * dt * (g.v2 && g.v2['overgrowth-seed'] ? 0.75 : 1) * (S.og[i] > 0 && e.root[i] > 0 ? RX_BEAT2.Overgrowth.venom : 1); if (S.venomAcc[i] >= 1) { const v = S.venomAcc[i], s0 = g.nameSrc('venom'); S.venomAcc[i] = 0; damageEnemy(g, i, v, { noCrit: true, elem: bit('poison') }); g.curSrc = s0; if (!e.alive[i]) { clear(S, i); continue; } } }
     if (S.kvx[i] || S.kvz[i]) { tmp.x = e.x[i]; tmp.y = e.y[i]; tmp.z = e.z[i]; moveXZ(tmp, S.kvx[i] * dt, S.kvz[i] * dt, KIND_LIST[e.kind[i]].radius, CFG.enemy.stepUp); e.x[i] = tmp.x; e.z[i] = tmp.z;
       { const v2 = S.kvx[i] * S.kvx[i] + S.kvz[i] * S.kvz[i]; if (v2 > 36 && g.colliders) { const c = solidAt(g.colliders, e.x[i], e.z[i], KIND_LIST[e.kind[i]].radius); if (c) { const v = Math.sqrt(v2); if (c.brk) smashProps(g, e.x[i], e.z[i], KIND_LIST[e.kind[i]].radius + 0.2); else { S.kvx[i] *= -0.3; S.kvz[i] *= -0.3; g.emit('chip', e.x[i], e.z[i], v); } { const s0 = g.nameSrc('knockback'); damageEnemy(g, i, 4 + v * 0.6, { noChain: true, noCrit: true }); g.curSrc = s0; } if (!e.alive[i]) { clear(S, i); continue; } } } }       // weight: an enemy thrown into a prop breaks it, thrown into rock it stops dead; both hurt
       const f = Math.max(0, 1 - F.knockDecay * dt); S.kvx[i] *= f; S.kvz[i] *= f; if (S.kvx[i] * S.kvx[i] + S.kvz[i] * S.kvz[i] < 0.04) S.kvx[i] = S.kvz[i] = 0; }
     if (S.shred[i] > 0) S.shred[i] -= dt; if (S.lnkT[i] > 0) S.lnkT[i] -= dt;
-    if (!S.el[i] && !S.kvx[i] && !S.kvz[i] && S.rc[i] <= 0 && !(S.shred[i] > 0) && !(S.lnkT[i] > 0) && !(S.gild[i] > 0)) { S.on[i] = 0; continue; }
+    if (!S.el[i] && !S.kvx[i] && !S.kvz[i] && S.rc[i] <= 0 && !(S.shred[i] > 0) && !(S.lnkT[i] > 0) && !(S.gild[i] > 0) && !(S.og[i] > 0)) { S.on[i] = 0; continue; }
     S.act[w++] = i;
   }
   S.act.length = w;
   // ground zones: an enemy standing in several takes only the strongest; they hurt four times a second
-  if (S.zones.length) { S.zoneT -= dt; for (const zn of S.zones) { zn.t -= dt; if (zn.gt > 0) { zn.x += zn.vx * dt; zn.z += zn.vz * dt; zn.gt -= dt; if (zn.gt <= 0) zn.vx = zn.vz = 0; } } S.zones = S.zones.filter(zn => zn.t > 0); if (S.moving) S.moving = S.moving.filter(zn => zn.t > 0 && zn.gt > 0);
+  if (S.zones.length) { S.zoneT -= dt; for (const zn of S.zones) { zn.t -= dt; if (zn.gt > 0) { zn.x += zn.vx * dt; zn.z += zn.vz * dt; zn.gt -= dt; if (zn.gt <= 0) zn.vx = zn.vz = 0; } } for (const zn of S.zones) if (zn.t <= 0 && zn.crush && !zn.shut) { zn.shut = 1; sinkClose(g, S, zn); } S.zones = S.zones.filter(zn => zn.t > 0); if (S.moving) S.moving = S.moving.filter(zn => zn.t > 0 && zn.gt > 0);
     if (S.zoneT <= 0) { S.zoneT = 0.25; S.tick++; S.zones.sort((a, b) => b.dps - a.dps);
       for (const zn of S.zones) { if (zn.cloud) { each(g, zn.x, zn.z, zn.r, -1, j => { for (const q of zn.cloud) { S.el[j] |= bit(q); S.elT[j * 8 + EI[q]] = Math.max(S.elT[j * 8 + EI[q]], F.statusT); if (q === 'poison' && !S.venom[j]) S.venom[j] = 1; } track(S, j); if (zn.slow) e.slow[j] = Math.max(e.slow[j], 0.3); if (zn.push) knock(g, j, zn.vx || 0, zn.vz || 0, zn.push); if (zn.wander) { const a = j * 2.39996 + zn.x; putCC(g, j, CC.wander, zn.wander, sin(a), cos(a)); } }); continue; }       // (weather: it slows what stands in it; Aurora pushes along its drift; Shroud: each wanders its own way)
-        const s0 = g.nameSrc(zn.src || 'element-zone'); if (zn.pit !== undefined) { g.inReact = zn.react | 0; each(g, zn.x, zn.z, zn.r, -1, j => { if (e.ace[j] || zn.got.includes(j)) return; zn.got.push(j); putCC(g, j, CC.stop, zn.hold || TW.pit.stop); damageEnemy(g, j, zn.pit, { elem: bit(zn.el), noChain: true }); if (zn.curse && e.alive[j]) { S.el[j] |= bit('dark'); S.elT[j * 8 + EI.dark] = Math.max(S.elT[j * 8 + EI.dark], F.statusT); track(S, j); } });
+        if (zn.icy) { each(g, zn.x, zn.z, zn.r, -1, j => { if (zn.got.includes(j)) return; zn.got.push(j); status(g, j, 'ice', zn.B, 1, zn.lvl); }); continue; }       // Permafrost's icy ground: a Chill for each that crosses it, once
+        if (zn.strike !== undefined) { zn.st -= 0.25; if (zn.st > 0) continue; let best = -1, bd = Infinity; each(g, zn.x, zn.z, zn.r, -1, (j, dx, dz) => { const d = dx * dx + dz * dz; if (d < bd && ((S.el[j] & bit('lightning')) || (e.cc[j] === CC.stop && e.ccX[j] === 1))) { bd = d; best = j; } }); if (best < 0) continue; zn.st = zn.every;       /* Thunderhead: one Charged or lifted enemy under it a second */
+          const s1 = g.nameSrc('reaction'); g.inReact = 1; const by = e.y[best]; addFx(g, { type: 'bolt', owner: 0, el: 'lightning', x: e.x[best], y: by + 9, z: e.z[best], x2: e.x[best], y2: by + 0.9, z2: e.z[best], dur: 0.2, seed: best + 1, w: 0.18 }); damageEnemy(g, best, zn.strike, { elem: bit('lightning') | bit('wind'), noChain: true }); g.inReact = 0; g.curSrc = s1; continue; }
+        const s0 = g.nameSrc(zn.src || 'element-zone'); if (zn.pit !== undefined) { g.inReact = zn.react | 0; if (zn.curse) each(g, zn.x, zn.z, zn.r, -1, j => { S.el[j] |= bit('dark'); S.elT[j * 8 + EI.dark] = Math.max(S.elT[j * 8 + EI.dark], F.statusT); track(S, j); });       /* Sinkhole: what is inside stays Cursed */ each(g, zn.x, zn.z, zn.r, -1, j => { if (e.ace[j] || zn.got.includes(j)) return; zn.got.push(j); putCC(g, j, CC.stop, zn.hold || TW.pit.stop); damageEnemy(g, j, zn.pit, { elem: bit(zn.el), noChain: true }); if (zn.curse && e.alive[j]) { S.el[j] |= bit('dark'); S.elT[j * 8 + EI.dark] = Math.max(S.elT[j * 8 + EI.dark], F.statusT); track(S, j); } });
           if (zn.pull) each(g, zn.x, zn.z, zn.pull, -1, (j, dx, dz) => { if (dx * dx + dz * dz > zn.r * zn.r * 0.25) knock(g, j, -dx, -dz, zn.speed); }); g.curSrc = s0; continue; }       // a pit: each enemy falls in once (Sinkhole: held longer, Cursed, and those near dragged in)
         each(g, zn.x, zn.z, zn.r, -1, j => { if (S.zn[j] === S.tick && !(S.godUntil > g.t)) return; S.zn[j] = S.tick; g.inReact = zn.react | 0; damageEnemy(g, j, zn.dps * 0.25, { noCrit: true, elem: bit(zn.el), noChain: true }); if (e.alive[j] && zn.B && !(S.el[j] & bit(zn.el))) status(g, j, zn.el, zn.B, 1, zn.lvl); }); g.curSrc = s0; } g.inReact = 0; } }
   // the totems (lab simTick): each counts down and, once its wait is over and an enemy is within its reach, pulses on everything there with its layer (one cast a pulse: riders, links)
