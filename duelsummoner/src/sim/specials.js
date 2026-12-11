@@ -35,7 +35,7 @@ export function spawnIdols(g) {
   const S = SPECIALS.idol, a = make('idol', 'Twin Jackal Idol', S, 0, 0, 0), b = make('idol', 'Twin Jackal Idol', S, 0, 0, 0);
   if (!spotNear(g, spot)) { spot.x = g.p.x + 25; spot.z = g.p.z; spot.y = heightAt(spot.x, spot.z); }
   for (const [s, off] of [[a, -1.2], [b, 1.2]]) { s.x = s.px = spot.x + off; s.z = s.pz = spot.z; s.y = s.py = heightAt(s.x, s.z); s.hp = s.maxHp = S.hp * g.hpMul; }
-  a.twin = b; b.twin = a; b.guard = true; a.hurt0 = a.hp; g.sp.push(a, b); g.event('banner', 'The Twin Jackal Idols hunt you. Fell both within 10 seconds.');
+  a.twin = b; b.twin = a; b.guard = true; a.hurt0 = a.hp; g.sp.push(a, b); g.event('banner', 'The Twin Jackal Idols hunt you. Fell both within 10 s.');
 }
 // A timed stage event (elite or timed boss) at a spot chosen when it was announced. engine decides which existing fight plays it.
 // a sleeper wakes when the duelist comes within 18 m or when it is hit; its health is set from the stage clock at that moment
@@ -49,7 +49,7 @@ export function spawnSpecial(g, ev, at, quiet) {
   if (ev.engine === 'idols') {
     const S = SPECIALS.idol, a = make('idol', ev.name, S, 0, 0, 0), b = make('idol', ev.name, S, 0, 0, 0);
     for (const [s, off] of [[a, -1.2], [b, 1.2]]) { s.x = s.px = at.x + off; s.z = s.pz = at.z; s.y = s.py = heightAt(s.x, s.z); s.hp = s.maxHp = S.hp * hpm; tag(s); }
-    a.twin = b; b.twin = a; b.guard = true; a.hurt0 = a.hp; g.sp.push(a, b); if (!quiet) g.event('banner', ev.name + ' hunt you. Fell both within 10 seconds.');
+    a.twin = b; b.twin = a; b.guard = true; a.hurt0 = a.hp; g.sp.push(a, b); if (!quiet) g.event('banner', ev.name + ' hunt you. Fell both within 10 s.');
     if (ev.role === 'bossA' || ev.role === 'bossB') echoBoss(g, a);
   } else {
     const S = SPECIALS.warden, sp = make('warden', ev.name, S, at.x, at.y, at.z); sp.hp = sp.maxHp = S.hp * hpm; tag(sp);
@@ -107,7 +107,7 @@ function dropChest(g, x, y, z, sp) {
   if (sp && sp.park) { dropPickup(g, PICK_XP, x + 1.2, y, z, 30); parkFoeDrop(g, sp); return; }       // a park's elite or guardian: its own chest at its spot (src/sim/parkfoes.js)
   dropPickup(g, PICK_XP, x + 1.2, y, z, 30);
   if (sp && sp.drop === 'card') { g.world.cchests.push({ x, y, z, open: false, rarity: 'rare', drop: true }); g.event('banner', 'A chest drops.'); g.emit('lootdrop', x, z); }
-  else { g.chests.push({ x, y, z, open: false, kind: 'sealed' }); g.event('banner', 'A sealed chest appears.'); g.emit('lootdrop', x, z); }
+  else { g.chests.push({ x, y, z, open: false, kind: 'sealed' }); g.event('banner', 'A chest appears.'); g.emit('lootdrop', x, z); }
   if (g.opts.roster && sp && ((sp.role && sp.role !== 'elite') || g.rl() < REACTOR.eliteChance)) { g.chests.push({ x: x - 2.6, y, z: z + 1.2, open: false, kind: 'reactor' }); g.event('banner', 'A Fusion Reactor drops.'); g.emit('lootdrop', x - 2.6, z + 1.2); }       // every boss, and now and then an elite
 }
 
@@ -122,12 +122,12 @@ function onDeath(g, sp) {
       sp.alive = false; tw.alive = false; tw.dead = false; g.elitesKilled++; credit(g, sp); dropChest(g, sp.x, sp.y, sp.z, sp);
       g.event('banner', 'Both idols are broken.'); if (sp.role === 'bossB') g.bDown = true;
     } else if (!tw.alive) { sp.alive = false; }
-    else { sp.dead = true; sp.hp = 0; sp.reviveT = SPECIALS.idol.reviveSeconds; g.event('banner', 'Fell the other twin within 10 seconds.'); }
+    else { sp.dead = true; sp.hp = 0; sp.reviveT = SPECIALS.idol.reviveSeconds; g.event('banner', 'Fell the other twin within 10 s.'); }
   } else if (sp.kind === 'pharaoh' && sp.role === 'gate') {
     sp.alive = false; g.boss.state = 'dead'; g.elitesKilled++; g.gateDown = sp; credit(g, sp); g.event('banner', sp.name + ' falls.');
   } else if (sp.kind === 'pharaoh') {
     sp.alive = false; g.boss.state = 'dead'; g.elitesKilled++; credit(g, sp); g.bossKilled = true; g.won = true;
-    g.event('banner', 'The Hollow King falls. VICTORY. Overtime goes on: pause to end the run.');
+    g.event('banner', 'The Hollow King falls. You win. Overtime goes on. Pause to end the run.');
     g.en.alive.fill(0);
   }
 }
@@ -199,7 +199,7 @@ export function updateSpecials(g, dt) {
       const I = g.mode !== 'classic' && g.diff ? g.diff.idol : null, spd = I ? I.speed : S.speed, bite = I ? I.bite : S.bite;      // difficulty table: bite and speed
       const tw = sp.twin;
       if (tw && (tw.dead || !tw.alive)) sp.guard = false;       // alone: it attacks
-      else if (tw && !sp.guard && sp.hurt0 - sp.hp >= sp.maxHp * S.swapAt) { sp.guard = true; tw.guard = false; tw.hurt0 = tw.hp; g.event('banner', 'The idols swap: the other one attacks.'); g.emit('idolswap', tw.x, tw.z); }       // hurt: they swap
+      else if (tw && !sp.guard && sp.hurt0 - sp.hp >= sp.maxHp * S.swapAt) { sp.guard = true; tw.guard = false; tw.hurt0 = tw.hp; g.event('banner', 'The idols swap. The other one attacks.'); g.emit('idolswap', tw.x, tw.z); }       // hurt: they swap
       if (sp.guard && tw) {       // the guard keeps between the duelist and its twin, and does not bite
         load(sp); const gx = tw.x + (p.x - tw.x) * 0.35, gz = tw.z + (p.z - tw.z) * 0.35, ux = gx - sp.x, uz = gz - sp.z, ul = Math.sqrt(ux * ux + uz * uz);
         if (ul > 0.6) walk(g, o, ux / ul, uz / ul, spd * 0.8, dt, Math.min(sp.radius, SCALE.walkRadiusCap), CFG.enemy.stepUp); settle(o, dt); store(sp); sp.face = atan2(dx, dz); continue;

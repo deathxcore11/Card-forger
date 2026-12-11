@@ -78,7 +78,7 @@ export function foesTick(g, S, PS, P, dt) {
   if (PS.camps.length) {
     let near = null;
     for (const C of PS.camps) { const dx = p.x - C.x, dz = p.z - C.z; if (dx * dx + dz * dz > CAMP.r * CAMP.r || Math.abs(p.y - C.y) > CAMP.dy) continue; near = C;
-      if (!C.used) { C.used = true; const lost = p.maxHp - p.hp, heal = healP(g, lost * RUNSPEC.descentHeal); g.emit('camprest', C.x, C.z, heal, PS.key); g.event('banner', 'The camp: you rest.' + (heal > 0 ? ' +' + Math.round(heal) + ' life.' : '')); } }
+      if (!C.used) { C.used = true; const lost = p.maxHp - p.hp, heal = healP(g, lost * RUNSPEC.descentHeal); g.emit('camprest', C.x, C.z, heal, PS.key); g.event('banner', 'You rest at the camp.' + (heal > 0 ? ' +' + Math.round(heal) + ' life.' : '')); } }
     if (near && !near.broker) near.broker = campBroker(g, near.x, near.y, near.z);
     g.campBroker = near && near.broker || null;
   }

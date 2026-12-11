@@ -244,14 +244,14 @@ function rollTier(g, c) {
 export function openCardChest(g, c) {
   if (c.mimic) { mimicOut(g, c, true); return; }       // a Wrapped Mimic bites the opener
   if (g.big) {       // the big desert: a chest holds one item
-    const o = itemChestOffer(g, c); if (!o) { g.event('banner', 'Nothing in this chest you could use.'); return; }
+    const o = itemChestOffer(g, c); if (!o) { g.event('banner', 'Nothing in this chest you can use.'); return; }
     g.chestsOpenedTotal++; g.offer = o; g.event('offer', null); return;
   }
   if (!c.rolled) { c.base = c.rarity; c.rolled = rollTier(g, c); }                         // the tier is rolled now, from the seeded loot stream, and never shown before this
   let cards = buildOffer(g, c.rolled), ti = TIERS.indexOf(c.rolled);
   while (!cards.length && ti > 0) { ti--; cards = buildOffer(g, TIERS[ti]); }                 // a legendary roll with nothing legendary left to give steps down to what the chest can really hold
   c.rarity = c.rolled = TIERS[ti];
-  if (!cards.length) { g.event('banner', 'Nothing in this chest you could use.'); return; }
+  if (!cards.length) { g.event('banner', 'Nothing in this chest you can use.'); return; }
   g.chestsOpenedTotal++; dealOrder(g, cards);
   g.offer = { type: 'chest', cards, leave: false, chest: c, floor: c.rarity, reveal: c.rarity, freeRedraws: g.metaMods.chestRedraws || 0 }; g.event('offer', null);
 }

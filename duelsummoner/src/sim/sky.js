@@ -39,7 +39,7 @@ export const skyFor = g => g.mode === 'run' && g.difficulty === 'hard';
 export function skyArm(g, x, z) {
   if (g.sky) return false;
   g.sky = { state: 'mouth', x, z };
-  g.event('banner', 'The last Mouth opens. Ride into it: the great boss waits in the sky.'); g.emit('skymouth', x, z);
+  g.event('banner', 'The last Mouth opens. Ride in. The great boss waits in the sky.'); g.emit('skymouth', x, z);
   return true;
 }
 // the arena's place, not yet laid anywhere: a run that can reach the sky makes it at its start (initRun, behind the run's opening), so the entry only lays it (the pipe ring's
@@ -124,7 +124,7 @@ function fightTick(g, S, dt) {
   else for (const s of S.seals) {
     if (s.done) continue;
     if (near(p, s.x, s.z, SKY.sealR) && tricking(p)) s.hold += dt; else s.hold = Math.max(0, s.hold - dt);
-    if (s.hold >= SKY.sealHold) { s.done = true; S.broken++; B.sealK = 1; S.open = S.broken >= S.seals.length ? 0 : SKY.openSec; g.event('banner', 'A seal breaks! ' + B.name + ' is open.'); g.emit('skyseal', 0, s.x, s.z); break; }
+    if (s.hold >= SKY.sealHold) { s.done = true; S.broken++; B.sealK = 1; S.open = S.broken >= S.seals.length ? 0 : SKY.openSec; g.event('banner', 'A seal breaks. ' + B.name + ' is open.'); g.emit('skyseal', 0, s.x, s.z); break; }
   }
   if (!S.broken && !g.shadeOn && S.t >= SKY.shadesAt) startShades(g);       // it cannot be waited out
   const godWon = g.court && g.court.state === 'won';
@@ -133,7 +133,7 @@ function fightTick(g, S, dt) {
 function skyWon(g, S) {
   S.state = 'won'; S.wonAt = g.t; g.won = true; g.bossKilled = true; g.bossAt = g.t; bossGold(g, true); g.roleKills.gate++;
   g.en.alive.fill(0); g.shades = []; g.shadeOn = false; for (const o of g.sp) o.alive = false;
-  g.event('banner', 'The great boss falls. The run is won. Hold {use} on the gate in the middle to wake the Last Hand, or ride onto your card to go home.'); g.emit('gatedown', 9);
+  g.event('banner', 'The great boss falls. You win. Hold {use} on the middle gate to wake the Last Hand, or ride onto your card to go home.'); g.emit('gatedown', 9);
 }
 function wonTick(g, S, dt) {
   const p = g.p, cmd = g._cmd, bars = barsNow(g);

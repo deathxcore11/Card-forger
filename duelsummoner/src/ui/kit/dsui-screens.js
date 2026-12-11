@@ -67,7 +67,7 @@ const slugN = n => String(n).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/
 const SHELF = ['The menu', 'The hand', 'The roster', 'The world', 'Upgrades', 'Unlocks'];
 const UNL = [
   { sh: 0, id: 'bestiary', n: 'Bestiary', t: 'Every summon, Fusion, item and enemy you have met.', cost: 50 },
-  { sh: 0, id: 'quests', n: 'Quests', t: 'What to chase next, and what each feat opens.', cost: 100 },
+  { sh: 0, id: 'quests', n: 'Quests', t: 'What to chase next, and what each achievement opens.', cost: 100 },
   { sh: 0, id: 'wardrobe', n: 'Wardrobe', t: 'Suits and boards for the duelists you have won.', cost: 250 },
   { sh: 0, id: 'records', n: 'Records', t: 'Your best ride on every map.', cost: 300 },
   { sh: 0, id: 'stakes', n: 'Stakes', t: 'The Stakes number and the Wager Shrines: more enemies, and more of everything they drop.', cost: 500 },
@@ -281,7 +281,7 @@ const questClaim = (ui, r) => { if (!r) return; if (Math.max(0, Math.min(1, r.p 
 DSUI.define('quests', { name: 'Quests', group: 'Home', kind: 'menu', sky: skyMenu, look: 'b', back: backOr('title'),
   ...gxHooks('qsel', ui => DSUI.screens.quests.acts.go(ui)),
   parts: { gxl(S) { const L = taskRows(S), sel = Math.max(0, Math.min(L.length - 1, S.qsel | 0)); S.qsel = sel;
-      return gxPlateList(L.map(r => { const p = Math.max(0, Math.min(1, r.p || 0)); return { n: r.n, t: r.words, p, tag: p >= 1 ? 'Done' : '' }; }), 'qsel', sel, 'Every feat is done.'); },
+      return gxPlateList(L.map(r => { const p = Math.max(0, Math.min(1, r.p || 0)); return { n: r.n, t: r.words, p, tag: p >= 1 ? 'Done' : '' }; }), 'qsel', sel, 'Every achievement is done.'); },
     gxd(S, ui) { const L = taskRows(S); return gxTaskDet(ui, L[Math.max(0, Math.min(L.length - 1, S.qsel | 0))], 'Quest'); } },
   acts: { tile(ui) { DSUI.screens.quests.gxTile(ui); }, go(ui) { questClaim(ui, taskRows(ui.state)[ui.state.qsel | 0]); } },
   stage(S, ui) { if (this.look === 'b') return gxPlates(ui, { head: '<div class="gx-title">Quests</div>', big: true, foot: ui.P('B', 'Back') }); const qs = questList().slice(0, 8);
@@ -667,7 +667,7 @@ DSUI.define('bestiary', { name: 'Collection', group: 'Home', kind: 'menu', over:
    Stakes and Oaths are on The world. A god's row stays hidden until that god is beaten. A board a feat earned still waits on one more shelf, Unlocks, while there is one to buy. */
 const DTABS = ['Tasks', 'The hand', 'The roster', 'The world', 'Upgrades'];
 const dkTabs = S => DTABS.concat((S.earned || []).some(e => !(S.bought || {})['board:' + e.d + ':' + e.k]) ? ['Unlocks'] : []);
-const DSAYS = ['A feat pays out the moment it is done. The ones closest to done are listed first.', 'Bought once. It works in every run after.', 'Bought once, in order. A bigger roster makes more Fusions possible.', 'Bought once. The maps can do it from your next run.', 'Five ranks each. A refund gives all the Tribute back, always.', 'An achievement earned it. Tribute puts it to use.'];
+const DSAYS = ['An achievement pays out the moment it is done. The closest ones come first.', 'Bought once. It works in every run after.', 'Bought once, in order. A bigger roster makes more Fusions possible.', 'Bought once. The maps can do it from your next run.', 'Five ranks each. A refund gives all the Tribute back, always.', 'An achievement earned it. Tribute puts it to use.'];
 function taskRows(S) { const src = (DSUI.tasksNow && DSUI.tasksNow()) || S.tasks || questList().slice(0, 12).map((q, i) => ({ n: q.n, t: q.t, reward: q.reward, p: all(S) ? 1 : i === 0 ? 1 : (i * 23 % 40) / 100 }));
   return src.map(q => ({ kind: 'task', id: 'task:' + q.n, n: q.n, t: q.t + (q.reward ? ' Reward: ' + q.reward : ''), words: q.t, reward: q.reward, pic: q.pic || null, p: q.p, has: q.p >= 1 })); }
 function dkRows(S, t) { if (t === 0) return taskRows(S); if (t === 3) return shelfRows(S, 0).filter(r => r.id === 'stakes' || r.id === 'oaths').concat(shelfRows(S, 3)); return shelfRows(S, t); }
@@ -700,11 +700,11 @@ DSUI.define('deckbox', { name: 'Deck Box', group: 'Home', kind: 'menu', over: tr
   parts: {
     gxh(S, ui) { return gxTabs(ui, dkTabNames(S), DSUI.screens.deckbox.tab(S), 'tab'); },
     gxl(S) { const t = DSUI.screens.deckbox.tab(S), L = dkRows(S, t), sel = Math.max(0, Math.min(L.length - 1, S.dkSel | 0)); S.dkSel = sel;
-      return gxPlateList(L.map(r => dkPlate(S, r)), 'dkSel', sel, t ? 'Nothing is waiting. When a feat earns you a board, it comes here to be bought.' : 'Every feat is done.'); },
+      return gxPlateList(L.map(r => dkPlate(S, r)), 'dkSel', sel, t ? 'Nothing is waiting. When an achievement earns you a board, it comes here to be bought.' : 'Every achievement is done.'); },
     gxd(S, ui) { const t = DSUI.screens.deckbox.tab(S), L = dkRows(S, t), r = L[Math.max(0, Math.min(L.length - 1, S.dkSel | 0))]; if (!r) return '';
       return r.kind === 'task' ? gxTaskDet(ui, r, 'Task') : dkShelfDet(S, ui, t, r); },
     rows(S) { const t = DSUI.screens.deckbox.tab(S), L = dkRows(S, t), sel = Math.min(Math.max(0, L.length - 1), S.dkSel || 0), two = L.length > 10, per = two ? Math.ceil(L.length / 2) : L.length, cw = two ? 50 : 104, top = 24, rh = Math.min(6.6, (87 - top) / Math.max(1, per));
-      if (!L.length) return `<div class="abs f-info" style="left:6q;top:27q;width:96q;color:var(--fg2)">Nothing is waiting. When a feat earns you a board, it comes here to be bought.</div>`;
+      if (!L.length) return `<div class="abs f-info" style="left:6q;top:27q;width:96q;color:var(--fg2)">Nothing is waiting. When an achievement earns you a board, it comes here to be bought.</div>`;
       const price = r => r.kind === 'task' ? (r.has ? '<span>Done</span>' : `<span class="mut">${Math.round(r.p * 100)}%</span>`) : r.has ? `<span>${r.kind === 'up' ? 'Max' : r.kind === 'door' ? 'Open' : 'Yours'}</span>` : r.need != null ? `<span class="mut">after ${esc(r.kind === 'up' ? unl(r.need).n : needName(r.need).replace(/^(Summon Zone|Sleeve slot) /, 'Zone ').replace(/^Roster place /, 'place '))}</span>` : `<span class="${r.cost <= S.gold ? '' : 'mut'}">${GOLD} ${r.cost}</span>`;
       return L.map((r, i) => { const c = two ? Math.floor(i / per) : 0, k = two ? i % per : i;
         return `<div class="f-row${r.has ? ' done' : ''}${r.need != null ? ' need' : ''}" data-f ${i === sel ? 'data-first' : ''} data-id="k${t}-${i}" data-set="${J({ dkSel: i })}" data-act="buy:${i}" style="left:${6 + c * (cw + 2)}q;top:${top + k * rh}q;width:${cw}q;height:${rh - .4}q"><div class="l"><div class="disp">${esc(r.n)}</div>${two ? '' : `<div class="t">${esc(r.kind === 'board' ? r.who + ' · ' + RN[r.r] + ' board' : r.t)}</div>`}</div><div class="r num">${r.kind === 'up' ? `<span class="f-pips">${[1, 2, 3, 4, 5].map(n => `<b class="${n <= r.rank ? 'on' : ''}"></b>`).join('')}</span>` : ''}${price(r)}</div></div>`; }).join(''); },
@@ -887,7 +887,7 @@ function olRow(S, ui) { const DD = D().duelists, sel = S.dSelId || S.duelist, ro
     <div class="ol-own" data-deal style="--d:2;left:6q;top:${OL.y + OL.h + 5.8}q;width:60q">${tiles}</div>`; }
 /* character select (owner's yes 11 Dec 1:53 PM ET, "Character select, screen 3"): the world behind with no panel, the runner you picked big on the sand (the game's own live rider, three-quarter, with the idle sway),
    one column of the runners you have, and one plate: name, title, the line, the kit. "Who waits in the dark" opens the outlines strip below (the approved 10 Dec screen) and B comes back here. */
-const CSTEPS = ['Runner', 'Board', 'Outfit', 'Map'];
+const CSTEPS = ['Duelist', 'Board', 'Outfit', 'Map'];
 const csSteps = cur => `<div class="ux-steps" data-deal style="--d:0">${CSTEPS.map((n, i) => (i ? '<i></i>' : '') + `<span${i === cur ? ' class="on"' : ''}>${n}</span>`).join('')}</div>`;
 const csKit = d => { const m = hasMain(d) ? mainOf(d) : null; return [d.el && d.el !== 'every element' ? d.el : '', m ? 'Main · ' + m.n : ''].filter(Boolean).join(' · '); };
 const csLine = d => d.group === 'god' ? 'A Court god rides as your duelist and starts a run with its own God summon.' : d.id === 'wend' ? 'He has no line. He is you.' : d.id === 'senna' ? 'The second starter. The same coin ladder and boards as Wend, her own look and her own mouth.' : d.line ? '\u201c' + d.line + '\u201d' : '';
@@ -1301,7 +1301,7 @@ DSUI.define('loadout', { name: 'Loadout', group: 'Before the run', kind: 'menu',
 /* ====================================================================== THE RUN */
 const PLACES = ["The Herald's Court", "The Arbiter's Seat", 'The Twin Jackals', 'The Caravan Pit', 'The Twin Cisterns', 'The Oasis Kidney', 'The Clover Tomb', 'The Dry Aqueduct', 'The Four Graves'];
 const LEADS = [['#ff8a4c', 'Elite den', 'Grave Herald waits', '220 m'], ['#5ef2ff', 'The Word', 'The Four Graves', '340 m'], ['#e9c46a', 'Rest camp', 'The lit brazier', '410 m'], ['#ff5fae', 'Story', 'The Blank Face', '650 m'], ['#9ff2c8', 'Chest', 'Chest', '180 m']];
-DSUI.define('intro', { name: 'Stage start and area names', group: 'The run', kind: 'world', world: S => 'temple', sky: skyNow,
+DSUI.define('intro', { name: 'Stage start and place names', group: 'The run', kind: 'world', world: S => 'temple', sky: skyNow,
   stage(S, ui) { const m = D().maps[mapIx(S.map)];
     return `<div class="ctr sh" style="top:9q" data-in="name"><div class="cap gold" style="letter-spacing:.4em">${esc(m.name)} · ${TIMES[S.act || 0]}</div><span class="orn"></span><div class="disp chroma" style="font-size:9.6q">${esc(S.area)}</div><span class="orn"></span></div>
     <div class="abs" style="left:0;right:0;bottom:11q;display:flex;justify-content:center;gap:2q">${LEADS.map(([c, a, b, dd], i) => `<div data-in="drop" data-f ${i === 2 ? 'data-first' : ''} data-id="lead${i}" data-act="lead:${i}" style="width:20q;height:28q;position:relative;background:linear-gradient(180deg,#2c1b44,#0f0a18);border-radius:1q;box-shadow:0 0 0 .3q ${c},0 0 2.4q ${c}66;margin-top:${[2, .6, 0, .6, 2][i]}q;transform:rotate(${[-6, -3, 0, 3, 6][i]}deg);padding:1.8q"><div class="cap" style="color:${c};font-size:1.4q">${a}</div><div class="disp" style="font-size:3q;margin-top:1q;line-height:1.05">${b}</div><div class="num f2 abs" style="bottom:1.6q;left:1.8q;font-size:1.8q">${dd}</div><b class="abs" style="right:1.8q;bottom:1.6q;width:1.2q;height:6q;background:linear-gradient(0deg,transparent,${c});box-shadow:0 0 1q ${c}"></b></div>`).join('')}</div>
@@ -1748,7 +1748,7 @@ function pauseB(S, ui) { const rows = [['Resume', 'hud'], ['Options', 'options']
   return `<div class="abs fr-cap" data-deal style="--d:0;left:6q;top:5q"><span data-t="clock">${S.clock}</span> · ${TIMES[S.act || 0]} · ${esc(D().maps[mapIx(S.map)].name)}</div>
     <div class="abs fr-logo sm" data-deal style="--d:0;left:6q;top:9.6q">Paused</div>
     <div class="fr-rows" style="top:28q">${rows.map(([n, go], i) => `<div class="fr-row" data-f ${i === 0 ? 'data-first' : ''} data-id="p${i}" data-act="go:${go}" data-deal style="--d:${i + 1}"><i></i><span>${n}</span></div>`).join('')}</div>
-    ${S.sealCode ? `<div class="abs fr-cap pz-seal" data-deal style="--d:5;left:6q;bottom:13q">Seal Code ${esc(S.sealCode)}</div>` : ''}
+    ${S.sealCode ? `<div class="abs fr-cap pz-seal" data-deal style="--d:5;left:6q;bottom:13q">Run code ${esc(S.sealCode)}</div>` : ''}
     <div class="pzs" data-deal style="--d:2"><div class="pzl"><div class="pzk">Your hand</div><div class="pzh">${hand}</div>
       ${sl ? `<div class="pzk">Sleeves</div>${sl}` : ''}${its ? `<div class="pzk">Items · ${S.items.length}</div><div class="pzi${S.items.length > 3 ? ' two' : ''}">${its}</div>` : ''}${parks ? `<div class="pzk">Parks</div>${parks}` : ''}</div><div class="pz-more pz-off" data-f data-id="pzm" data-act="more"></div>
       <div class="pzn"><div><span>Defeated</span><b>${S.kills | 0}</b></div><div><span>Level</span><b>${S.level | 0}</b></div><div><span>Gold picked up</span><b>${S.runGold | 0}</b></div>${own.has(S, 'stakes') ? `<div><span>Stakes</span><b>×${S.stakes}</b></div>` : ''}</div></div>

@@ -68,7 +68,7 @@ export function initRun(g) {
   g.skyT = skyFor(g) ? skyTemplate() : null;       // the sky arena's place made now, behind the run's opening, and laid when the run enters it (sim/sky.js)
   g.flow2 = g.big && g.opts.flow === 'v2'; g.swiftChips = 0; g.duelOn = false; g.otT = 0; g.desc = null; g.chestsOpenedTotal = 0; g.heat = 1;
   initStage(g); loadStageMap(g, 0); g.world = buildWorld(g); if (g.map.big) streamWorld(g, 0);
-  g.event('banner', g.stageSpec.name + '. Seal Code ' + g.sealCode);
+  g.event('banner', g.stageSpec.name + '. Run code ' + g.sealCode);
 }
 // For tools, tests and golden scenes: restart the stage machine at stage i (the build and the clock total carry as they are).
 export function jumpToStage(g, i) { if (i >= g.stages.length) g.stages = stagesFor(g.mode, g.big, g.difficulty, i + 1);       /* a tool may jump past the difficulty's last act: the list is widened to reach it */ g.stage = i; initStage(g); loadStageMap(g, i); g.world = buildWorld(g); if (g.map.big) streamWorld(g, 0); }
@@ -150,10 +150,10 @@ function fusionGuard(g, dt) {
   const ready = fusionsReady(g).length > 0, gd = g.fusionGuard, at = { x: 0, y: 0, z: 0 };
   if (!ready) { if (gd) { g.chests = g.chests.filter(c => !c.guaranteed || c.open); g.fusionGuard = null; } return; }
   const add = (lo, hi) => { if (placeNear(g, lo, hi, at)) { const c = { x: at.x, y: at.y, z: at.z, open: false, kind: 'sealed', guaranteed: true }; g.chests.push(c); g.emit('fusionchest', 0, at.x, at.z); return c; } return null; };
-  if (!gd) { const c = add(8, 14); if (c) { g.fusionGuard = { t: 0, second: false }; g.event('banner', 'A Fusion is ready. A chest has appeared nearby: open it.'); } return; }
+  if (!gd) { const c = add(8, 14); if (c) { g.fusionGuard = { t: 0, second: false }; g.event('banner', 'A Fusion is ready. Open the chest nearby.'); } return; }
   if (g.chests.some(c => c.guaranteed && !c.open)) {
     gd.t += dt;
-    if (gd.t >= 45 && !gd.second) { gd.second = true; if (add(5, 9)) g.event('banner', 'Another chest has appeared closer.'); }
+    if (gd.t >= 45 && !gd.second) { gd.second = true; if (add(5, 9)) g.event('banner', 'Another chest, closer.'); }
   }
 }
 
@@ -257,8 +257,8 @@ function altarTick(g) {
 export function finalChoice(g, i) {
   const c = g.offer && g.offer.cards[i]; if (!c) return false;
   g.offer = null; g.altar.used = true;
-  if (c.id === 'close') { g.over = true; g.event('banner', 'The Vault is closed. Win banked.'); }
-  else { g.duelOn = true; g.otT = 0; g.huntT = 0; g.otAcc = 0; g.flags.overtime = true; g.event('banner', 'DUEL ON. Hunters grow stronger every 30 seconds.'); }
+  if (c.id === 'close') { g.over = true; g.event('banner', 'The Vault is closed. The win is banked.'); }
+  else { g.duelOn = true; g.otT = 0; g.huntT = 0; g.otAcc = 0; g.flags.overtime = true; g.event('banner', 'Duel on. Hunters grow stronger every 30 s.'); }
   return true;
 }
 
@@ -324,7 +324,7 @@ const SURGE = { first: 70, calmLo: 60, calmHi: 90, lenLo: 25, lenHi: 35, hi: 3.0
 function surgePlan(g) { const P = g.surgeP || (g.surgeP = { next: SURGE.first, on: false, end: 0, ann: false, n: 0 }); return P; }
 function surgeMul(g) {
   const P = surgePlan(g), t = g.sc, h = k => { let x = (Math.imul((g.seed | 0) ^ Math.imul(g.stage + 3, 0x9E3779B1) ^ Math.imul(P.n + 1, 0x85EBCA6B), 0x27D4EB2F) >>> 0) / 4294967296; return k * x; };
-  if (!P.on) { if (!P.ann && t >= P.next - 2) { P.ann = true; g.event('banner', 'THE SAND STIRS'); g.emit('surge', 0); } if (t >= P.next) { P.on = true; P.ann = false; P.end = t + SURGE.lenLo + h(SURGE.lenHi - SURGE.lenLo); } }
+  if (!P.on) { if (!P.ann && t >= P.next - 2) { P.ann = true; g.event('banner', 'The sand stirs.'); g.emit('surge', 0); } if (t >= P.next) { P.on = true; P.ann = false; P.end = t + SURGE.lenLo + h(SURGE.lenHi - SURGE.lenLo); } }
   else if (t >= P.end) { P.on = false; P.n++; P.next = t + SURGE.calmLo + h(SURGE.calmHi - SURGE.calmLo); }
   const early = t < SURGE.earlyEnd ? 1 + (SURGE.early - 1) * (1 - t / SURGE.earlyEnd) : 1;
   return (P.on ? SURGE.hi : SURGE.lo) * early;
@@ -430,7 +430,7 @@ function swapStage(g) {
   g.field.redraws++;                                            // one free Redraw at the start of each stage
   const sp0 = g.map.spawn;
   for (let i = 0; i < carried; i++) { const x = sp0.x + 2 + i * 1.6, z = sp0.z + 2; g.chests.push({ x, y: heightAt(x, z), z, open: false, kind: 'sealed' }); }   // carried Sealed Chests
-  g.event('banner', 'Stage ' + (g.stage + 1) + ': ' + g.stageSpec.name + '. Seal Code ' + g.sealCode);
+  g.event('banner', 'Stage ' + (g.stage + 1) + ': ' + g.stageSpec.name + '. Run code ' + g.sealCode);
   g.emit('stage', g.stage + 1);
 }
 

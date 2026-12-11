@@ -35,8 +35,8 @@ export function collectPowerup(g, kind, val) {
 }
 // before the door has risen it rises 30 s sooner; after, the shard gives the bearing and the distance
 function rumour(g) {
-  const d = g.door; if (!d) { g.event('banner', 'Rumour Shard: nothing here to find.'); return; }
-  if (d.state === 'hidden') { d.shards = (d.shards | 0) + 1; g.event('banner', 'Rumour Shard: the sand whispers. The door will rise sooner.'); return; }
+  const d = g.door; if (!d) { g.event('banner', 'The Rumour Shard finds nothing here.'); return; }
+  if (d.state === 'hidden') { d.shards = (d.shards | 0) + 1; g.event('banner', 'The Rumour Shard stirs the sand. The door will rise sooner.'); return; }
   const dx = g.map.gate.x - g.p.x, dz = g.map.gate.z - g.p.z, L = Math.sqrt(dx * dx + dz * dz), names = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'];
   let a = atan2(dz, dx); if (a < 0) a += 6.283185307; g.event('banner', 'Rumour Shard: the door lies ' + names[Math.round(a / 0.785398) % 8] + ', about ' + Math.round(L / 10) * 10 + ' m.');
 }

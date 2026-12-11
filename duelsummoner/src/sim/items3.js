@@ -134,7 +134,7 @@ export function v2Event(g, on, a) {
   return false;
 }
 export const v2Egg = g => { const s = g.v2s; if (g.v2 && g.v2['hollow-egg'] && s.egg) { s.egg = 0; return 5; } return 1; };       // Hollow Egg: the next summon arrives at level 5
-export const v2SkipLevel = g => { const s = g.v2s; if (g.v2 && g.v2['hollow-egg'] && s.skip) { s.skip = 0; return true; } const X = g.x4s; if (X && X.chimeraSkip > 0) { X.chimeraSkip--; g.event('banner', 'Chimera Heart: the Fusion takes this level-up.'); return true; } return false; };       // ... and the next level-up is skipped (Chimera Heart: one for each Fusion)
+export const v2SkipLevel = g => { const s = g.v2s; if (g.v2 && g.v2['hollow-egg'] && s.skip) { s.skip = 0; return true; } const X = g.x4s; if (X && X.chimeraSkip > 0) { X.chimeraSkip--; g.event('banner', 'Chimera Heart gives this level-up to the Fusion.'); return true; } return false; };       // ... and the next level-up is skipped (Chimera Heart: one for each Fusion)
 export const v2Clock = g => (g.v2 && g.v2['sealed-hourglass'] ? 0.8 : 1);
 export const v2Price = () => 1;       // no item changes a price since the 5 Dec plan (Tithe Bowl grows with chests now)
 export const v2MaxHp = (g, hp) => (g.v2 && g.v2['glass-deck'] ? Math.max(1, Math.ceil(hp * 0.5)) : hp);
@@ -142,7 +142,7 @@ export const v2Hops = g => (g.v2 && g.v2['conductor-rod'] ? 3 : 0);
 
 // Seventh Bell: once a stage, a Fusion may take one parent at level 7
 export const v2Bell = g => !!(g.v2 && g.v2['seventh-bell'] && state(g).bell !== (g.stagesCleared | 0));
-export function v2BellUsed(g) { if (!v2Bell(g)) return; state(g).bell = g.stagesCleared | 0; g.event('banner', 'Seventh Bell: a Fusion three levels early.'); }
+export function v2BellUsed(g) { if (!v2Bell(g)) return; state(g).bell = g.stagesCleared | 0; g.event('banner', 'Seventh Bell. A Fusion, three levels early.'); }
 // Mirror Card: an item taken brings a copy of one rarity lower (a common brings none)
 const TIER = ['common', 'rare', 'epic', 'legendary'];
 export function v2Took(g, id) {

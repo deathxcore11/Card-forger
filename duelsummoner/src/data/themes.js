@@ -14,7 +14,7 @@ export const THEMES = {
     setpieces: ['k-sunken-aqueduct', 'k-card-tomb-bowl', 'k-great-spine', 'k-ruined-plaza', 'k-spire-oasis', 'k-beam-riverbed', 'k-sunken-gate', 'k-stepped-mesa', 'k-card-slalom', 'k-seal-shrine', 'k-buried-arena', 'k-obelisk-field', 'k-caravan-wreck', 'k-card-lighthouse', 'k-duelists-tomb'], central: 'k-duelists-tomb',
     far: ['f-spire', 'f-ribcage', 'f-gate', 'f-head', 'f-mesa-city', 'f-aqueduct'], farRange: 'f-range', farColours: { sun: 0xc9925e, shade: 0x7d5a78, dark: 0x5e4560 },
     dressing: { density: 0.3, plants: 'warm', kit: ['w-boulder-a', 'w-boulder-b', 'w-boulder-c', 'w-palm', 'w-palm-pair', 'w-deadtree', 'w-column', 'w-column-broken', 'w-wall', 'w-arch', 'w-obelisk', 'w-skull', 'w-ribs', 'w-tent', 'w-cart', 'w-well', 'w-sarcophagus', 'w-banner', 'w-statue-feet'] },       // about 70% less clutter than before (world v3), plants tinted to the warm and violet palette
-    enemies: { swarm: ['Dust Husk', 'Sand Skitter', 'Shard Bat'], elite: ['Dune Golem', 'Glass Scorpion', 'Mirage Caster'], ace: ['Ace Dust Husk'], bosses: ['The Stone Arbiter'],
+    enemies: { swarm: ['Dust Husk', 'Sand Skitter', 'Shard Bat'], elite: ['Dune Golem', 'Glass Scorpion', 'Mirage Caster'], ace: ['Elite Dust Husk'], bosses: ['The Stone Arbiter'],
       night: { swarm: ['Grave Husk', 'Sand Wraith'], elite: ['Lantern Scorpion'] }, roles: { 'Sand Skitter': 'interceptor', 'Sand Wraith': 'blocker', 'Glass Scorpion': 'shooter' } },
     music: 'MU03', ambience: 'AM_DESERT', sting: 'MP01',
     times: {
@@ -37,7 +37,7 @@ export const THEMES = {
     setpieces: ['cinder-forge', 'slag-terraces', 'broken-furnace', 'obsidian-slalom', 'ember-shrine-ring'],
     far: ['cardSpire', 'colossusHead', 'sunkenGate', 'ribcage'], farColours: { sun: 0x4a3a3a, shade: 0x1e1418, dark: 0xff5a20 },
     dressing: { density: 0.25, plants: 'charred' },
-    enemies: { swarm: ['Cinder Husk', 'Ember Mite'], elite: ['Slag Golem', 'Ash Caster'], ace: ['Ace Cinder Husk'], bosses: ['The Forge Warden'], night: { swarm: ['Coal Wraith'] }, roles: { 'Ember Mite': 'interceptor', 'Coal Wraith': 'blocker' } },
+    enemies: { swarm: ['Cinder Husk', 'Ember Mite'], elite: ['Slag Golem', 'Ash Caster'], ace: ['Elite Cinder Husk'], bosses: ['The Forge Warden'], night: { swarm: ['Coal Wraith'] }, roles: { 'Ember Mite': 'interceptor', 'Coal Wraith': 'blocker' } },
     music: 'MU04', ambience: 'AM_ASHEN', sting: 'MP02',
     times: {
       morning: { sun: { color: 0xffb890, k: 0.5, elev: 0.25 }, hemi: [0xb0a0a0, 0x3a2a2a, 0.7], sky: [0x6a6a78, 0xc8a090, 0x7a6a66], fog: [50, 220],
