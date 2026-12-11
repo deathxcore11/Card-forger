@@ -26,7 +26,10 @@ export const HUNT = { id: 'nemesh', disc: 6, seat: 4, seat5: 5, plot: 6, hush: 0
 const Q = id => PLAN.places.find(q => q[0] === id), SP = id => (PARK_FILES.desert || []).find(s => s.id === id);
 const five = id => { const q = Q(id), s = SP(id), F = s && s.fives && s.fives[0]; if (!q || !F) return null; const at = k => ({ x: q[2] + F.pts[k][0], z: q[3] + F.pts[k][2] }); return { four: F.pts.map((_, k) => k).filter(k => k !== F.missing).map(at), fifth: at(F.missing) }; };
 // where the hunt's things stand: { discs: [4], seats: [4], seat5, plot, road: { x, a, b, w, parts: [[a, b]] } }
+// the desert's squares (src/sim/squares.js) put the hunt's discs, seats, plot and the Grave Road in a square's own marks: they replace the old places' (null: the old places)
+let SQUARE = null; export const setHuntSquares = s => { SQUARE = s; };
 export function huntSpots() {
+  if (SQUARE) return SQUARE;
   const D = five(HUNT.discs), S = five(HUNT.seats), G = five(HUNT.graves), R = PLAN.roads.filter(r => r.lane === HUNT.road && r.axis === 'z'); if (!D || !S || !G || !R.length) return null;
   return { discs: D.four, seats: S.four, seat5: S.fifth, plot: G.fifth, road: { x: R[0].at, a: Math.min(...R.map(r => r.a)), b: Math.max(...R.map(r => r.b)), w: R[0].w, parts: R.map(r => [r.a, r.b]) } };
 }
