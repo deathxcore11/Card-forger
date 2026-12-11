@@ -221,7 +221,11 @@ function groundLink(g, B, k, x, z, r, ctx) { const N = B.chain[k + 1]; if (!N) r
   if (nl === 'turret') later(g, B, k + 1, x, z, -1, ctx, F.layerDelay, 1, face, false);
   else if (nl === 'beacon') for (let s = 0; s < JOINS.beacon.n; s++) { const a = face + s * 6.2832 / JOINS.beacon.n; later(g, B, k + 1, x + sin(a) * r, z + cos(a) * r, -1, ctx, F.layerDelay, 1, a, false); }
   else if (nl === 'bloom') for (let s = 0; s < JOINS.bloom.n; s++) later(g, B, k + 1, x, z, -1, ctx, F.layerDelay + s * JOINS.bloom.gap, 1, face, false); }
-function later(g, B, k, x, z, skip, ctx, dt, sc, face, fixed) { fusionState(g).q.push({ t: g.t + dt, kind: 'layer', B, k, x, z, skip, lvl: ctx.lvl, sc: (ctx.sc || 1) * sc, face, fixed, lp: ctx.lp, shard: ctx.shard, own: ctx.own }); }
+function later(g, B, k, x, z, skip, ctx, dt, sc, face, fixed) { fusionState(g).q.push({ t: onBeatT(g, g.t + dt, k), kind: 'layer', B, k, x, z, skip, lvl: ctx.lvl, sc: (ctx.sc || 1) * sc, face, fixed, lp: ctx.lp, shard: ctx.shard, own: ctx.own }); }
+// on the music (ATK-23), only while the sim keeps the beat clock (opts.beat, src/sim/beat.js): a Fusion's second layer lands on the next eighth at least a quarter beat after
+// the hit that set it off (the off-beat, after a carrier on the beat), a third and fourth on the next sixteenth after their own wait. Without the clock, the fixed wait stands.
+function onBeatT(g, t, k) { const C = g.beat; if (!C || !g.opts || !g.opts.beat || k < 1 || !(C.bpm > 0)) return t; const st = 60 / (C.bpm * BEAT.sub), p = C.pos + (t - g.t) / st;
+  let q = Math.ceil(p - 1e-6); if (k === 1) { q = Math.max(q, Math.ceil(C.pos + 1 - 1e-6)); if (q % 2) q++; } return g.t + (q - C.pos) * st; }
 // a shot fired by layer 1 landed (src/sim/combat.js calls this while g.curChain names the cast)
 export function chainHit(g, h, i, x, z, dead) {
   const S = fusionState(g), H = S.casts[h]; if (!H) return; const B = H.B;
@@ -538,7 +542,8 @@ function godAttack(g, S, ev) {
 function runEvent(g, S, ev) {
   const p = g.p, e = g.en;
   if (ev.kind === 'again') { const m = ev.m; if (m && g.field.monsters.includes(m)) cast(g, ev.B, 0, m.x, m.y - 0.6, m.z, -1, ev.lvl, m, undefined, false, ev.sc); return; }       // Twin-Core and Aftershock: the summon's own attack again, aimed afresh
-  if (ev.kind === 'layer') { g.castTag = (ev.lp ? 1 : 0) | (ev.shard ? 2 : 0); g.fxOwn = ev.own; cast(g, ev.B, ev.k, ev.x, heightAt(ev.x, ev.z) + 1, ev.z, ev.skip, ev.lvl, null, ev.face, ev.fixed, ev.sc); g.castTag = 0; g.fxOwn = undefined; return; }
+  if (ev.kind === 'layer') { g.castTag = (ev.lp ? 1 : 0) | (ev.shard ? 2 : 0); g.fxOwn = ev.own; const r = cast(g, ev.B, ev.k, ev.x, heightAt(ev.x, ev.z) + 1, ev.z, ev.skip, ev.lvl, null, ev.face, ev.fixed, ev.sc); g.castTag = 0; g.fxOwn = undefined;
+    if (r && ev.k >= 1) g.emit('payload', ev.x, ev.z, ev.k, ev.B.id); return; }       // a later layer went off: its move's sound plays now (src/view/sound-director.js payload)
   if (ev.kind === 'burst') { const ctx = { lvl: ev.lvl, sc: ev.sc || 1, per: [], lp: ev.lp, shard: ev.shard, knot: ev.knot, own: ev.own, sx: ev.sx, sz: ev.sz }, BD = ev.B.chain[ev.k].d; let stag = 0;
     if (ev.B.T && ev.B.T.crowd && CROWDED[BD]) { let n = 0; each(g, ev.x, ev.z, ev.r, -1, () => { n++; }); ctx.sc *= 1 + Math.min(TW.crowd.cap, TW.crowd.per * n); if (ev.B.chain[ev.k].el === 'earth') stag = Math.min(TW.crowd.stagCap, TW.crowd.stag * n); }       /* the crowd twist on a move that already aims at the densest group: the bigger the group it lands in, the harder (an Earth one Staggers longer) */
     addFx(g, { type: 'ring', owner: 0, el: ev.B.chain[ev.k].el, x: ev.x, y: heightAt(ev.x, ev.z) + 0.3, z: ev.z, r: ev.r, dur: 0.35, color: COL[ev.B.chain[ev.k].el] }); each(g, ev.x, ev.z, ev.r, -1, (j, dx, dz) => { if (ev.root) e.root[j] = Math.max(e.root[j], ev.root * holdK(g)); hit(g, ev.B, ev.k, j, ctx); if (stag && e.alive[j] && e.root[j] > 0) e.root[j] += stag * holdK(g); if (ev.knock && e.alive[j] && !e.ace[j]) knock(g, j, dx, dz, ev.knock); }); spHit(g, ev.B, ev.k, ev.x, ev.z, ev.r, ctx, 1); return; }
