@@ -26,9 +26,12 @@ export const SECRET_AREAS = [
 const SPEC = {}; for (const s of PARK_FILES.desert || []) SPEC[s.id] = s;
 const PLACE = {}; for (const q of PLAN.places) PLACE[q[0]] = q;
 const PLAN_Y = 11;
+// the squares' own marks (src/sim/squares.js): a secret area's spot as a point in a square, in place of the old place's corner (null: the old places)
+let SQ_AT = null; export const setSecretSquares = m => { SQ_AT = m; };
 // the hidden spot of an area: from the place's middle toward its corner, the first flat standable ground on the place's own level
 export function secretSpot(A) {
-  const q = PLACE[A.place], S = SPEC[A.place]; if (!q || !S) return null;
+  const pt = SQ_AT && SQ_AT[A.id];
+  const q = pt ? [0, 0, pt.x, pt.z, 0, heightAt(pt.x, pt.z) - PLAN_Y] : PLACE[A.place], S = pt ? { A: 0, B: 0 } : SPEC[A.place]; if (!q || !S) return null;
   const lvl = q[5] + PLAN_Y, x0 = q[2] + A.dir[0] * S.A, z0 = q[3] + A.dir[1] * S.B;
   const flat = (x, z) => { const h = heightAt(x, z); if (h >= 38 || Math.abs(h - lvl) > 2.5) return null; for (const [a, b] of [[1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5]]) if (Math.abs(heightAt(x + a, z + b) - h) > 0.3) return null; return h; };
   for (let r = 0; r <= 30; r += 1.5) for (let k = 0; k < (r ? 12 : 1); k++) { const x = x0 + cos(k * 0.5236) * r, z = z0 + sin(k * 0.5236) * r, h = flat(x, z); if (h !== null) return { x, y: h, z }; }
@@ -47,7 +50,7 @@ export function secretTick(g, dt) {
   for (const A of SECRET_AREAS) {
     if (T.woke[A.id]) continue;
     if (A.ask === 'wintwice') { if (g.gap && g.gap.wins >= SECRET.gapWins) wakeSecret(g, A, secretSpot(A) || gapSpots().prize); continue; }       // the Dealer comes on the second win, wherever the rider stands
-    const q = PLACE[A.place]; if (!q) continue; const dx0 = p.x - q[2], dz0 = p.z - q[3]; if (dx0 * dx0 + dz0 * dz0 > 300 * 300) continue;
+    const pt = SQ_AT && SQ_AT[A.id], q = pt ? [0, 0, pt.x, pt.z] : PLACE[A.place]; if (!q) continue; const dx0 = p.x - q[2], dz0 = p.z - q[3]; if (dx0 * dx0 + dz0 * dz0 > 300 * 300) continue;
     let s = T.at[A.id]; if (s === undefined) s = T.at[A.id] = secretSpot(A); if (!s) continue;
     const dx = p.x - s.x, dz = p.z - s.z, d2 = dx * dx + dz * dz; if (d2 > SECRET.r * SECRET.r || Math.abs(p.y - s.y) > 3) { s.dig = 0; continue; }
     if (askMet(g, A, s, dt)) wakeSecret(g, A, s);
