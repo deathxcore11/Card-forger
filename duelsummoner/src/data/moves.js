@@ -71,7 +71,7 @@ const TW_RIDER = { split: ['split'], puddle: ['puddle'], pull: ['pull'], heal: [
 export const CC = { stop: 1, sleep: 2, flee: 3, wander: 4, turn: 5, convert: 6, lure: 7 };
 
 // the elements whose base summons attack the new way
-export const SIG_ON = new Set(['fire', 'lightning', 'ice', 'poison', 'wind']);       // fire: 11 Dec (balance sim and goldens in its commit); lightning, ice, poison, wind: 11 Dec (headless checks only: no balance tests on Map 1 until the owner's OK)
+export const SIG_ON = new Set(['fire', 'lightning', 'ice', 'poison', 'wind', 'earth']);       // fire: 11 Dec (balance sim and goldens in its commit); lightning, ice, poison, wind, earth: 11 Dec (headless checks only: no balance tests on Map 1 until the owner's OK)
 export const sigOf = id => SIG[id] || SIG[ALIAS[id]] || null;
 export const sigActive = (id, el) => SIG_ON.has(el) && !!sigOf(id);
 
