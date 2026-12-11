@@ -5,7 +5,8 @@ import { MONSTERS, FUSIONS, SPELLS, DUELISTS, OFFER, LEVELS, FIELD_RULES, XP, fo
 import { rollSummon, mergeMods, mergeSlot4, rollSlot4, rollLevelStep, applyStep, stepText, powerOf, modOf, SUMMON_TIERS } from '../data/summonMods.js';
 import { rollTier, rarityCtx, RARITY } from '../data/rarity.js';       // every rarity roll's odds, clock and luck
 import '../data/basics.js';
-import '../data/court.js';       // the Court's summons and Wend, Senna and the five gods join MONSTERS and DUELISTS (the Court's summons are owned only once won)       // the whole roster joins MONSTERS (offered only in a game made with { roster: true })
+import '../data/court.js';
+import { SECRET_WAKES } from '../data/secretWakes.js';       // the Court's summons and Wend, Senna and the five gods join MONSTERS and DUELISTS (the Court's summons are owned only once won)       // the whole roster joins MONSTERS (offered only in a game made with { roster: true })
 import '../data/duelists.js';       // the rest of the cast joins DUELISTS: the 16 duelists of the maps and the 8 secret duelists, each with its model, mouth, main summon and words
 import { BOARDS } from '../data/boards.js';
 import { addFx } from './combat.js';
@@ -200,6 +201,16 @@ export function doFusion(g, id) {
   g.fusions++; if (leaves(id) >= 4) tf(g, 'tfQuads'); { const k = fusionKind(id); if (k === 'god') g.godFusions++; else if (k === 'secret') g.secretFusions++; }       // the score's God and Secret terms and the save's God Fusion count read these
   g.fusionIds.push(id); recompute(g); g.event('banner', FUSIONS[id].name + ' is summoned!'); g.event('summon', id); g.event('fused', id);
   return true;
+}
+// a secret duelist's opening (UNLOCK-16, src/data/secretWakes.js): a run as Thrum starts with the Fusion of his Pendulum Mantis and Rod Heron already made, both brought to the
+// Fusion level first so the Fusion is the one any run would make. The others' openings are data only (their maps are not made). Returns true when an opening was applied.
+export function wakeOpening(g) {
+  const W = SECRET_WAKES[g.field && g.field.duelist], O = W && W.opening; if (!O || !O.built || O.kind !== 'fusion') return false;
+  const f = g.field, [a, b] = O.parents, FL = FIELD_RULES.fusionLevel, ia = f.monsters.findIndex(m => m && m.id === a); if (ia < 0 || !MONSTERS[b]) return false;
+  const ib = f.monsters.findIndex((m, i) => !m && i !== ia); if (ib < 0) return false;
+  f.monsters[ia].level = FL; f.monsters[ib] = newMonster(b, FL, g.rcos); f.monsters[ib].rar = f.monsters[ia].rar;
+  const id = anyFusion(a, b); if (!id || !doFusion(g, id)) { f.monsters[ib] = null; return false; }
+  g.event('banner', 'Thrum keeps time: the run opens with ' + FUSIONS[id].name + ' already made.'); return true;
 }
 // what a Fusion is: 'god' when the roster names it a God (two named Fusions), 'secret' for a Secret (two Gods) or an Elder Secret (two Court God summons of different gods), else 'fusion'
 export function fusionKind(id) { const D = FUSIONS[id]; if (!D) return null; if (D.elder) return 'secret'; const N = D.named ? rosterOf(D.named) : null; return N && (N.kind === 'god' || N.kind === 'secret') ? N.kind : 'fusion'; }

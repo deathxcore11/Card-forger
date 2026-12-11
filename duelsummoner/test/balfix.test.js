@@ -105,7 +105,7 @@ test('5b. riding into a big enemy at speed is labelled with that enemy (it read 
 });
 
 test('6. a Special banked within 6 s of a chorus strike does not strike again (the Special skipped the chorus gate)', () => {
-  const g = rideGame(), [x, z] = flatSpot(g), F = flowOf(g); assert.ok(g.field.monsters.some(Boolean), 'a summon to strike');
+  const g = rideGame(), [x, z] = flatSpot(g), F = flowOf(g); g.world.stones = []; assert.ok(g.field.monsters.some(Boolean), 'a summon to strike'); // a Witness Stone near the spot would open a pick
   const special = () => { put(g, x, z, 14, PI, 6, 0); F.meter = 1; rideRun(g, 1, { ...I, special: true }); assert.ok(g.p.ride.combo.special, 'the Special went off'); fall(g, I); return saw(g, 'volley'); };
   assert.equal(special(), true, 'the first Special strikes');
   assert.equal(special(), false, 'a second one a moment later waits for the gate');

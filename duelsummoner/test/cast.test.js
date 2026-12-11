@@ -20,7 +20,7 @@ test('the cast: 2 starters, 16 duelists of the maps (Vesh and Oren among them), 
     assert.equal(D.model, 'd2-' + d.id); assert.ok(NEW_MODEL_IDS.has(D.model), D.model + ' is a baked body'); assert.equal(D.mouth, 'mouth-' + d.id); assert.ok(D.mouthName);
     assert.ok(MONSTERS[D.start], d.id + ' main ' + D.start); assert.ok(!mains.has(D.start), D.start + ' is the main of one duelist only'); mains.add(D.start);
     assert.ok(D.lore && D.idle, d.id + ' has its lore and its idle'); if (d.group !== 'start') assert.ok(D.line, d.id + ' has a line');
-    const g = new Game(3, { mode: 'run', duelist: d.id, offers: false, difficulty: 'easy' }); assert.equal(g.field.monsters[0].id, D.start, d.id + ' starts a run with its main summon'); }
+    const g = new Game(3, { mode: 'run', duelist: d.id, offers: false, difficulty: 'easy' }); if (d.id === 'thrum') assert.deepEqual(g.fusionIds, ['fx:' + D.start + '+sx-thrum-rod-heron'], 'Thrum opens with his main already fused (UNLOCK-16)'); else assert.equal(g.field.monsters[0].id, D.start, d.id + ' starts a run with its main summon'); }
   assert.deepEqual([DUELISTS.brann.start, DUELISTS.pell.start, DUELISTS.nemesh.start, DUELISTS.wend.start, DUELISTS.kael.start, DUELISTS.mira.start], ['pebble-golemling', 'coin-crab', 'sx-nemesh-riddle-cub', 'dust-lark', 'ember-wyvern', 'rune-apprentice']);
   assert.equal(mouthOf('pell', 2), 'mouth-pell-n'); assert.equal(mouthOf('brann', 1), 'mouth-brann-e');
 });

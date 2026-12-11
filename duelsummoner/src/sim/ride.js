@@ -33,6 +33,7 @@ import { boundFolio } from './field.js';
 import { layWire } from './wires.js';
 import { brokerBank, brokerBail } from './broker.js';
 import { pocketBank, pocketBail, pocketLand } from './pockets.js';
+import { thrumLand } from './wake.js';
 
 export const RIDE = { mountAt: 10.5, dismountAt: 7, top: 24, push: 6, pushTo: 12.5, friction: 0.55, soft: 2.2, downhill: 10, carve: 2.6, airTurn: 1.0, crouchMax: 0.5, popLo: 2.2, popHi: 4.5,
   snap: 2.4, flipTime: 0.42, spinRate: 9.42, landTol: 0.52, bailT: 0.6, revertWin: 0.28, balDrift: 0.9, balFix: 2.6, sparkR: 2.5, sparkDmg: 7, sparkEvery: 0.2, gravity: 28, kickRun: 0.4, kickTo: 12.5, brake: 16, holdMin: 8.5, crouchPush: 9, crouchTo: 26, sloppyTol: 1.396, sloppyKeep: 0.8, sloppyPay: 0.5, fallToSpeed: 0.8, wallTall: 1.6 };       // wallTall: a wall ride needs a wall that stands this far over the card (a ledge or a kerb brushed in the air is not a wall)
@@ -390,7 +391,7 @@ function land(g, p, r, cmd) { r.climbTop = undefined; if (r.vert) r.vertG = 1.5;
   const why = r.grabbing ? 'grab' : r.flipT > 0.1 ? 'flip' : 'angle';       // a flip with 0.1 s or less to go finishes on touchdown (the feel pass: the finish grace)
   if (!clean && g.v2 && phoenix(g, why)) { clean = true; r.grabbing = false; }       // Phoenix Board: the bad landing is caught and lands clean
  r.spin = 0; r.flipT = 0; r.airT = 0;       // (the reason is read before the flip clock is cleared)
-  r.landKind = clean ? (sloppy ? 'sloppy' : 'clean') : 'bail'; r.landKindT = 1.2; g.event('landing', r.landKind); pocketLand(g, r.landKind);
+  r.landKind = clean ? (sloppy ? 'sloppy' : 'clean') : 'bail'; r.landKindT = 1.2; g.event('landing', r.landKind); pocketLand(g, r.landKind); thrumLand(g, r.landKind);
   if (!clean) { r.vert = false; r.vertKeep = 0; bail(g, r, why); return; }
   if (sloppy) { r.combo.pts *= RIDE.sloppyPay; r.stumbleT = 0.35; g.emit('stumble', p.x, p.z, rem); }
   if (r.vert) { r.vert = false; const tricked = r.combo.n > (r.vertN || 0), onArc = r.vertTan > 0 && !!arcAt(g, p), k = tricked ? BOWL.pump : onArc ? ARC.clean : BOWL.keep, cap = onArc ? Math.max(r.vertKeep || 0, RIDE.crouchTo) : RIDE.top;       /* (back on an arc clean: all the speed taken up the wall and 3% more, 6% after a trick, up to the crouch's own top: each pass can go a little higher, to a cap) */ r.speed = Math.min(cap, Math.max(r.speed, (r.vertKeep || 0) * k)); r.vertBack = r.speed; r.vertKeep = 0; } else r.vertBack = 0;       // back down a wall: the speed taken up it comes back, so two walls are a half pipe; a trick in that air pumps a little more

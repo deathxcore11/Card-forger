@@ -39,7 +39,7 @@ export function pocketTick(g, dt) {
 function wagerLose(g, s, why) { s.used = true; s.staked = false; g.emit('wagerlost', g.p.x, g.p.z); g.event('banner', why + ' The stake is lost.'); }
 export function pocketLand(g, kind) {
   const W = g.world, p = g.p; if (!W) return;
-  for (const s of W.wagers || []) { if (s.used || !s.staked || !s.air) continue; const span = Math.hypot(p.x - s.air.x, p.z - s.air.z); s.air = null;
+  for (const s of W.wagers || []) { if (s.used || !s.staked || !s.air) continue; const dx = p.x - s.air.x, dz = p.z - s.air.z, span = Math.sqrt(dx * dx + dz * dz); s.air = null;
     if (kind === 'bail') { wagerLose(g, s, 'A bail.'); continue; }
     if (span < POCKET.safeGap) continue; const safe = span < POCKET.gap; s.used = true; s.staked = false; payGold(g, 'places', safe ? GAP.paySafe : GAP.pay); tf(g, 'tfWagers');       // a Wager won counts toward the Dread tome, as the Gap's does
     g.emit('wagerwon', p.x, p.z, safe ? 1 : 0, 0); g.event('banner', safe ? 'The short air pays, and pays less.' : 'The bet is won. The prize is yours.'); }

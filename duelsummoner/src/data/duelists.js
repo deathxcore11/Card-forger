@@ -2,6 +2,7 @@
 // the 8 secret duelists and the 5 gods. Each carries its d2- model, its mouth, its main summon (the one it starts a run with and fields first in a duel) and how it is
 // unlocked: earned by beating it on its map, then its use is bought with gold. The words (line, idle, hint, lore; a secret duelist's hunt and four summons) are the
 // duelist thread's, in duelists.gen.js (tools/duelist-data.mjs). Who rides free from the first second is not decided here (data/starter.js, core/court.js).
+import { SECRET_WAKES } from './secretWakes.js';
 import { FEAT_OF } from './unlockFeats.js';
 import { MONSTERS, DUELISTS } from './cards.js';
 import './basics.js';
@@ -32,6 +33,8 @@ for (const d of CAST) {
     model: d.model, mouth: d.mouth, mouthName: d.mouthName, rideStyle: had.rideStyle || (d.card ? { name: d.card, text: d.trait } : null), passive: d.passive,
     line: d.line, idle: d.idle, hint: d.hint, lore: d.lore, hunt: d.hunt || null, summons: d.summons || null, unlock: unlockOf(d) });
 }
+// the four secret duelists with a way of their own (UNLOCK-16): earned on their way's map, which the lock line names; built only where the way runs (src/data/secretWakes.js)
+for (const [id, W] of Object.entries(SECRET_WAKES)) { const D = DUELISTS[id]; if (D && D.unlock) Object.assign(D.unlock, { map: W.map, mapName: W.mapName, built: !!W.built, wake: true }); }
 // a map's three: { first, second, secret } (ids), or null for a map with none
 export function duelistsOf(map) { const L = CAST.filter(d => d.map === map), at = n => (L.find(d => d.order === n) || {}).id || null; return L.length ? { first: at(1), second: at(2), secret: at(3) } : null; }
 // the mouth a duelist comes through at a time of day (act 0 morning, 1 evening, 2 night)
