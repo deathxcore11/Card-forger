@@ -22,7 +22,7 @@ import { procTick, procEvent } from './procs.js';
 import { ACES } from '../data/stages.js';
 import { answerTrick } from './answers.js';
 import { splash } from './weapons.js';
-import { healP } from './items4.js';
+import { healP, fullMoon } from './items4.js';
 
 const DEG = Math.PI / 180;
 
@@ -183,14 +183,14 @@ function newShrine(g, s) {
 }
 // ONE BOON RING (his tap 11 Dec 4:53 PM ET): a ridden shrine (ring, gate, bowl, spire, pipe: sim/ride.js) and a park's Boon zone (src/sim/parkobj.js) pay by the same rule.
 // Flow x3 or more makes every boon at least Rare, Flow x5 at least Epic (shrineTier); each clean extra lap lifts each one a tier, up to RARITY.liftTop (Rare: a lap never makes an Epic
-// or a Legendary); Full Moon Seal adds one tier past that top. The Legendary multiplier is x2, x3 for the riding boons (boonMult, BOON-05).
+// or a Legendary); Full Moon Seal adds one tier past that top, on every ring: a park zone filled or a shrine ridden without a bail (Bible v127). The Legendary multiplier is x2, x3 for the riding boons (boonMult, BOON-05).
 export function ringPay(s, minRar, lifts, moon) {
   const O = E.shrines.rarity.order, lo = minRar ? O.indexOf(minRar) : 0, top = O.indexOf(RARITY.liftTop);
   for (const c of s.cards) { let i = Math.max(O.indexOf(c.rarity), lo); for (let k = 0; k < (lifts | 0) && i < top; k++) i++; if (moon && i < O.length - 1) i++; c.rarity = O[i]; c.mult = boonMult(c.id, O[i]); }
   s.best = s.cards.reduce((b, c) => (O.indexOf(c.rarity) > O.indexOf(b) ? c.rarity : b), O[0]); return s;
 }
 export function rideShrineDone(g, s, minRar, bump, how) {
-  if (s.done) return; ringPay(s, minRar, bump ? 1 : 0, false); s.done = true; s.charge = E.shrines.hold; s.ridden = true;
+  if (s.done) return; ringPay(s, minRar, bump ? 1 : 0, !!(g.v2 && fullMoon(g) && !s.bailed)); s.done = true; s.charge = E.shrines.hold; s.ridden = true;
   g.event('banner', how + ': the shrine answers your riding.'); g.emit('shrineride', s.x, s.z, E.shrines.rarity.order.indexOf(s.best)); openBlessing(g, s);
 }
 // a park's Boon zone: three boons rolled as a shrine's, then paid by the ring's one rule (minRar: the rider's Flow floor when the zone fired)

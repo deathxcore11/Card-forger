@@ -128,7 +128,7 @@ export function knockOff(g) { const r = g.p.ride; if (!r || !r.on || r.bailT > 0
 function bail(g, r, why) {
   if (g.v2 && phoenix(g, why)) { r.manual = false; r.grabbing = false; r.flipT = 0; r.spin = 0; bank(g, r); return; }       // Phoenix Board: once a stage the bail is caught, the card lands clean and the combo banks
   const pts = Math.round(comboValue(r.combo) * lineMul(r)), X = x4Bail(g, r, why, pts);       // the bail family: Soft Wheels keeps some of the combo, Catch Breath holds Flow, Scar Ledger drops two steps, Spite Bell fires
-  endLine(g, r); r.vertPark = false; brokerBail(g); pocketBail(g);
+  endLine(g, r); r.vertPark = false; brokerBail(g); pocketBail(g); shrineBail(g);
   if (r.sealRun && Object.keys(r.sealRun).length) { r.sealRun = {}; litOf(g).ver++; } r.combo = newCombo(); r.grind = null; r.grindOwed = null;       // a bail puts the lit seal stones out
   r.manual = false; r.grabbing = false; r.flipT = 0; r.spin = 0; r.bailT = RIDE.bailT; r.speed *= 0.35; r.crouch = 0;
   const F = flowOf(g); for (let k = X ? X.steps : 1; k > 0 && F.step > 1; k--) { F.step--; g.event('flowdown', F.step); } F.xp = 0; F.idle = 0; g.emit('bail', g.p.x, g.p.z, 0); g.event('bailed', why || '');
@@ -315,6 +315,8 @@ export function shrineTier(g) { const st = flowOf(g).step; return st >= 5 ? 'epi
 export function rollersTick(g, dt) {
   for (const L of g.world.rollers || []) { if (L.t <= 0) continue; L.t -= dt; const k = Math.max(0, L.t / 4); L.x += L.vx * k * dt; L.z += L.vz * k * dt; L.y = heightAt(L.x, L.z); L.spin += 9 * k * dt; const e = g.en; for (let i = 0; i < e.max; i++) { if (!e.alive[i]) continue; const dx = e.x[i] - L.x, dz = e.z[i] - L.z; if (dx * dx + dz * dz < 5) { const s0 = g.nameSrc('rolling-log'); damageEnemy(g, i, 12 * dt * 10, { noCrit: true }); g.curSrc = s0; } } }
 }
+// Full Moon Seal on a ridden shrine (one boon ring, Bible v127): a bail near a shrine already being ridden spoils its moon tier
+function shrineBail(g) { const p = g.p; for (const s of (g.world && g.world.shrines) || []) { if (s.done || s.form === 'stand' || !(s.charge > 0)) continue; const dx = p.x - s.x, dz = p.z - s.z; if (dx * dx + dz * dz <= 70 * 70) s.bailed = true; } }
 export function shrineRide(g, p, r, dt) {
   for (const s of g.world.shrines || []) {
     if (s.done || s.form === 'stand') continue; const dx = p.x - s.x, dz = p.z - s.z; if (dx * dx + dz * dz > 70 * 70) continue; const C = s.course || (s.course = shrineCourse(s.x, s.z));

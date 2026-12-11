@@ -33,3 +33,11 @@ test('boon lines: a ring deals them with the next rank on the card, shown on the
   const kit = offerCardsFromGame(g.offer, x => ({ name: BLESSINGS[x.id].name, text: BLESSINGS[x.id].text, art: artOf(x) }), () => null).find(k => k.id === 'bl-' + c.id);
   assert.ok(kit, 'the kit card wears bl-' + c.id); assert.equal(kit.line, oc.lineLabel); assert.equal(kit.t, oc.text);
 });
+
+test('one boon ring: Full Moon Seal lifts a ridden shrine a tier too, unless the rider bailed while riding it (Bible v127)', () => {
+  const g = mk(); g.v2 = { 'full-moon-seal': 1 };
+  const [a, b] = g.world.shrines.filter(s => s.form !== 'stand'); assert.ok(a && b, 'two course shrines');
+  for (const s of [a, b]) for (const c of s.cards) c.rarity = 'common';
+  rideShrineDone(g, a, null, false, 'A lap'); assert.ok(a.cards.every(c => c.rarity === 'rare'), 'moon: Common to Rare'); g.offer = null;
+  b.bailed = true; rideShrineDone(g, b, null, false, 'A lap'); assert.ok(b.cards.every(c => c.rarity === 'common'), 'a bail spoils the moon');
+});
