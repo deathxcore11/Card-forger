@@ -1,6 +1,7 @@
 // The lab's Totem and its aim, in the game (src/sim/fusion.js, numbers FUSION.totem in src/data/fusion.js; the lab: design/fusion-lab/sim.js cast 'plant', 'lob', 'drop' and the totem loop in simTick).
 // A plant Line plants a totem 2.5 m ahead of the summon that stands 8 s and pulses every kit cd (1.2 s for the Kiln Snail) while an enemy is in its reach; the summon plants no other while it stands.
 // A plant as a later layer leaves a 3 s totem that pulses every 0.8 s, at most five standing. A first-layer lob (and the summon's own drop) aims at the densest group in range, not the nearest enemy.
+import './sig-all-off.mjs';       // the older shapes, which fire examples here (the remade attacks: test/sig-moves.test.js)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';

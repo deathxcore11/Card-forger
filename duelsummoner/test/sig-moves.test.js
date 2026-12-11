@@ -108,3 +108,8 @@ test('the 16 joins: a Fusion of two remade summons joins by their move families,
     assert.ok(ok, JOIN[A][Bf] + ': the second layer never went off (' + tried.slice(0, 4).join(', ') + ')'); fired.push(JOIN[A][Bf]); }
   assert.equal(fired.length, 16);
 });
+
+test('a pure pair of remade summons has its element\'s keystone from Fusion rank, a mixed pair only at Epic', () => {
+  const b = id => makeBuild(id, 0, null), P = makeBuild('pp', 1, [b('ember-wyvern'), b('cinder-hatchling')]), M = makeBuild('pm', 1, [b('ember-wyvern'), b('rune-apprentice')]);
+  assert.deepEqual(P.els, ['fire']); assert.equal(P.key, 'fire', 'Wildfire at Fusion rank'); assert.equal(M.key, null);
+});

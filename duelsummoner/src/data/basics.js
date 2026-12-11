@@ -6,7 +6,7 @@ import { MONSTERS, FUSIONS } from './cards.js';
 import { BASICS, ALIAS } from './roster.js';
 import { ATTACK_ROWS } from './attacks.gen.js';
 import { ANSWERS } from './answers.js';
-import { moveKit } from './moves.js';
+import { moveKit, sigActive } from './moves.js';
 
 // the trick each roster summon answers, by its job (the four hand-made cards keep their own)
 const JOB_ANSWER = {
@@ -32,6 +32,9 @@ for (const b of BASICS) {
     text: b.text.replace(/\bLP\b/g, 'health') + '.', attack: { kind: LEGACY_KIND[q0.d] || 'homing', dmg: q.dmg, cd: q.cd, range: q.range || q.reach || 20, speed: q.speed || 26, length: q.range || q.reach || 20, pierce: q.pierce || 0, splash: q.splash || 3, flight: q.flight || 0.7 }, fx: {}, fxText: {} };
   ANSWERS[b.id] = [JOB_ANSWER[b.job] || JOB_ANSWER.Melee]; ROSTER_IDS.push(b.id);
 }
+// a starter whose element moved to the remade attacks: its card says what it does now (the Bible's row), and its level steps name the new move (ELEM-16: same steps, mapped)
+const STARTER_NOW = { 'cinder-hatchling': { text: 'Breathes a short fire cone; a Burning enemy passes its Burn to the nearest neighbour.', fxText: { 3: 'cone +0.75 m', 6: 'a second puff', 10: 'cone +1.75 m' } } };
+for (const id of Object.keys(STARTER_NOW)) if (MONSTERS[id] && sigActive(id, MONSTERS[id].elements[0])) Object.assign(MONSTERS[id], STARTER_NOW[id]);
 // the body files a summon needs (its three forms), for the view to fetch before it draws it
 export const bodyIds = id => { const D = MONSTERS[id]; if (!D && FUSIONS[id] && (FUSIONS[id].elder || FUSIONS[id].baked)) return [...new Set(FUSIONS[id].forms.map(f => f.modelId))];       /* an Elder Secret's baked body (es-*), or a named pair's (fx-*, god-*, sec-*) */
   return D && D.roster ? D.forms.filter(f => f.baked).map(f => f.modelId) : []; };

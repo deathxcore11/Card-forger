@@ -51,7 +51,7 @@ export function makeBuild(id, rank, parents, capAdd) {
   const A = parents ? parents[0] : null; let mult = F.rankMul[rank] * F.gameTier[rank], cd = A ? A.cd : chain[0].q.cd, size = 1;
   if (forms.includes('Giant')) { mult *= FORM.Giant.mult; size = FORM.Giant.size; if (!A.forms.includes('Giant')) cd *= FORM.Giant.cd; }       // one huge slow version
   if (forms.includes('Spiral')) { mult *= FORM.Spiral.mult; if (!A.forms.includes('Spiral')) cd *= FORM.Spiral.cd; }       // a constant turning stream
-  return { id, rank, chain, els, riders, tw, T: Object.fromEntries(tw.map(t => [t, 1])), extra: extraOf(chain, els), forms, mult, cd, size, order: els.slice(), loop: rank >= 3, key: rank >= 4 ? els[0] : null, twin: false, mut: null, name: nameOf(chain, els, forms) };
+  return { id, rank, chain, els, riders, tw, T: Object.fromEntries(tw.map(t => [t, 1])), extra: extraOf(chain, els), forms, mult, cd, size, order: els.slice(), loop: rank >= 3, key: rank >= 4 || (rank >= 1 && els.length === 1 && chain.every(l => l.sig)) ? els[0] : null, twin: false, mut: null, name: nameOf(chain, els, forms) };
 }
 // the elements a build carries that none of its layers fire: layer 1's hits put them on too (lab atkOf r.extra)
 const extraOf = (chain, els) => els.filter(e => !chain.some(l => l.el === e));
@@ -81,7 +81,7 @@ const BUILDS = {}, NEEDLE = {};
 // Graftwright's Needle: the same Fusion with one more layer than its rank allows (its parents keep their own chains)
 export function needleOf(id) { if (NEEDLE[id]) return NEEDLE[id]; const D = FUSIONS[id]; return NEEDLE[id] = D && D.from ? makeBuild(id, D.rank || 1, D.from.map(buildOf), 1) : buildOf(id); }
 const MUTS = {};
-// FUS-20: an Epic's keystone is its Line's element (B.key); a build also holds the keystone of every element whose boon line the run took to its capstone, if the build carries that element (B.keyx)
+// FUS-20: an Epic's keystone is its Line's element (B.key); a pure pair of remade summons (one element through every layer) has it from Fusion rank (the remade attacks, 11 Dec); a build also holds the keystone of every element whose boon line the run took to its capstone, if the build carries that element (B.keyx)
 const keyOf = (B, el) => B.key === el || (!!B.keyx && B.keyx.includes(el));
 const KEYX = new WeakMap();
 export function buildFor(g, id) {

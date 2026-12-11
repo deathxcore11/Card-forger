@@ -1,4 +1,5 @@
 // The fusion rule v3/v4 (src/sim/fusion.js, numbers in src/data/fusion.js): layer caps, damage shares, links, forms and the limits.
+import './sig-all-off.mjs';       // the older shapes, which fire examples here (the remade attacks: test/sig-moves.test.js)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/sim/game.js';
