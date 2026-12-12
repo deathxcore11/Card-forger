@@ -32,7 +32,7 @@ export function runCase({ seed = 1, element = 'fire', hand = null, difficulty = 
   const hp0 = g.p.maxHp; recompute(g); if (g.p.maxHp > hp0) g.p.hp = g.p.maxHp;
   const bot = newGoodBot(skill, seed);
   // damage that landed, by source (overkill left out), as balancesim counts it
-  const eff = {}; g.effTap = d => { const k = g.srcNames[g.curSrc]; eff[k] = (eff[k] || 0) + d; };
+  const eff = {}, sideMin = [], SIDE = new Set(['summons', 'fusions', 'burn', 'elements']); g.effTap = d => { const k = g.srcNames[g.curSrc]; eff[k] = (eff[k] || 0) + d; if (SIDE.has(sourceClass(k))) { const m = Math.floor(g.t / 60); sideMin[m] = (sideMin[m] || 0) + d; } };       // sideMin: the summons' side (summons, Fusions, burn, element zones) by sim minute, so cases of different length compare on the same minutes
   // statuses: every 6 ticks, of the live enemies within 25 m of the rider, how many carry each element's status (fire also counts a Burn on the enemy)
   const E = g.en, S = fusionState(g), EL = Object.keys(ELEMENTS), seen = Object.fromEntries(EL.map(k => [k, 0])); let near = 0;
   // time to kill: from the first sample an enemy is seen hurt to the sample it is gone (0.1 s steps); bosses and elites are read from g.sp
@@ -74,7 +74,7 @@ export function runCase({ seed = 1, element = 'fire', hand = null, difficulty = 
     seed, difficulty, element: el0, hand: g.field.monsters.filter(Boolean).map(m => m.id + ':' + m.level), items, notTaken, sleeves: sleeves.map(s => s.id + ':' + s.level), clock: ck || 0,
     result: g.stage !== act0 ? 'clear' : g.over ? 'death' : 'timeout', simMin: r1(simMin), killedBy: g.over ? (g.killedBy || null) : null,
     hpEnd: Math.round(g.p.hp), maxHp: Math.round(g.p.maxHp), lpLost: Math.round(Object.values(g.damageBy || {}).reduce((a, b) => a + b, 0)),
-    kills: g.kills, killsPerMin: r1(g.kills / Math.max(1 / 60, simMin)), dmgPerMin: Math.round(total / Math.max(1 / 60, simMin)), byClass,
+    sideByMin: Array.from(sideMin, v => Math.round(v || 0)), kills: g.kills, killsPerMin: r1(g.kills / Math.max(1 / 60, simMin)), dmgPerMin: Math.round(total / Math.max(1 / 60, simMin)), byClass,
     ttkMed: r1(med(ttk) || 0), ttkP90: r1(ttk.length ? [...ttk].sort((a, b) => a - b)[Math.floor(ttk.length * 0.9)] : 0), statusShare, ownStatus: el0 ? statusShare[el0] : null,
     gateTtk: gate.length ? gate[gate.length - 1].ttk : null, eliteTtkMed: r1(med(elites.map(b => b.ttk)) || 0), elites: elites.length,
     reactions: (g.fx3 && g.fx3.reactions) | 0, sigOn: [...SIG_ON].length, offersRefused, forced, forcedBy, fusionsTaken, fusions: g.fusions | 0, wallSec: r1((performance.now() - w0) / 1000)
