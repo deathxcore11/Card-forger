@@ -72,17 +72,18 @@ const UNL = [
   { sh: 0, id: 'records', n: 'Records', t: 'Your best ride on every map.', cost: 300 },
   { sh: 0, id: 'stakes', n: 'Stakes', t: 'The Stakes number and the Wager Shrines: more enemies, and more of everything they drop.', cost: 500 },
   { sh: 0, id: 'oaths', n: 'Oaths', t: 'Swear a hard rule before a run, for a bigger score.', cost: 800 },
-  { sh: 1, id: 'mz2', n: 'Summon Zone II', t: 'A second summon rides beside your main summon.', cost: 50 },
-  { sh: 1, id: 'mz3', n: 'Summon Zone III', t: 'A third summon rides with you.', cost: 150, need: ['mz2'] },
-  { sh: 1, id: 'mz4', n: 'Summon Zone IV', t: 'The full hand of four.', cost: 450, need: ['mz3'] },
+  { sh: 1, id: 'mz2', n: 'Second Summon slot', t: 'Field a second summon.', cost: 50 },
+  { sh: 1, id: 'mz3', n: 'Third Summon slot', t: 'Field a third summon.', cost: 150, need: ['mz2'] },
+  { sh: 1, id: 'mz4', n: 'Fourth Summon slot', t: 'Field a fourth summon.', cost: 450, need: ['mz3'] },
   { sh: 1, id: 'fusion', n: 'Fusion', t: 'Two level 10 summons become one. The Fuse card joins the level-up deal.', cost: 300, need: ['mz2'] },
-  { sh: 1, id: 'sz2', n: 'Sleeve slot II', t: 'A second Sleeve rides with you.', cost: 80 },
-  { sh: 1, id: 'sz3', n: 'Sleeve slot III', t: 'A third Sleeve.', cost: 250, need: ['sz2'] },
-  { sh: 1, id: 'sz4', n: 'Sleeve slot IV', t: 'The full set of four Sleeves.', cost: 750, need: ['sz3'] },
+  { sh: 1, id: 'sz2', n: 'Second Sleeve slot', t: 'Wear a second Sleeve.', cost: 80 },
+  { sh: 1, id: 'sz3', n: 'Third Sleeve slot', t: 'Wear a third Sleeve.', cost: 250, need: ['sz2'] },
+  { sh: 1, id: 'sz4', n: 'Fourth Sleeve slot', t: 'Wear a fourth Sleeve.', cost: 750, need: ['sz3'] },
   { sh: 1, id: 'pass', n: 'Pass', t: 'Take nothing from a level-up and ride on.', cost: 100 },
   { sh: 1, id: 'redraw', n: 'Redraw', t: 'Deal a level-up again. Two a run.', cost: 200 },
   { sh: 1, id: 'exile', n: 'Exile', t: 'Deal a level-up again, and the cards you sent away stay away. One a run.', cost: 300 },
-  { sh: 1, id: 'pool', n: 'The pool switch', t: 'Choose which of your roster a run deals from. The Loadout joins the main menu.', cost: 400 },
+  { sh: 1, id: 'pool', n: 'Offer Pool Switch', t: 'Switch items and Sleeves off in the Collection, so your runs never offer them. Stays until you change it.', cost: 400 },
+  { sh: 1, id: 'mustpick', n: 'Must Pick', t: 'Choose one item and one Sleeve your runs always bring. The item comes in your first Chest of its rarity; the Sleeve at your first level-up with room.', cost: 300, need: ['pool'], isNew: true },
   { sh: 1, id: 'three', n: 'The three-way', t: 'A Reactor fuses three summons at once.', cost: 1000, need: ['fusion', 'mz3'] },
   { sh: 1, id: 'pin', n: 'Pin a God', t: 'Mark one God as your plan, and keep its recipe in view.', cost: 1500, need: ['fusion'] },
   { sh: 1, id: 'four', n: 'The Full Hand', t: 'All four summons fuse into one.', cost: 3000, need: ['three', 'mz4'] },
@@ -2104,4 +2105,310 @@ DSUI.touchUse = (ui, label) => { ui.state.tAct = label ? 'USE' : 'GRIND'; const 
 
 /* the pages of the Home group lie over the blurred last-map world, like the Loadout (BUILD-SPEC: all pages share the same look) */
 ['quests', 'looks', 'records', 'stakes'].forEach(id => { const sc = DSUI.screens[id]; if (!sc || sc.kind === 'world') return; const st = sc.stage; sc.over = true; if (st) sc.stage = function (S, ui) { return (sc.look === 'b' ? '' : '<div class="f-blur"></div>') + st.call(sc, S, ui); }; });       /* the grid's ground is opaque: no blur under it */
+/* ----- Collection = Unlocks, with run switches (UNLOCK-18: owner's tap "Yes, build all of it" 12 Dec 11:47 AM ET; mock https://claude.ai/artifact/V3hVJ8WpuMQvjehAdTrrJ7,
+   builder brief Library duel-summoner/ui/unlocks-1212/builder-brief.md). Tabs Duelists, Summons, Sleeves, Items, Boards; Fusions and Foes keep their pages (gxColl above).
+   The same grid at 960 x 411 and on the open fold: the rail at x32 (one diamond a group, a tap jumps to it), the wall x76-576 of 92 tiles in groups with headers, the
+   detail from x604, the footer Back, Clear (n), the switch summary and the primary button bottom right. Rarity is the material: Rare a foil edge, Epic breaks out of its
+   tile, Legendary's sunset fills it. Locked is a dark shape with no name; the light climbs it in bone, gold and sunburn bands as the feat fills. Gold is only the
+   selection marker, the primary button and the name in the detail. The game fills Items and Sleeves (DSUI.collModel) and does the switches (DSUI.collAct);
+   without the game (the kit's own gallery) the kit's data stands in. */
+const UT = ['Duelists', 'Summons', 'Sleeves', 'Items', 'Boards', 'Fusions', 'Foes'], UT_OLD = { 5: 1, 6: 4 };       /* Fusions and Foes are the old tabs 1 and 4 */
+const MATC = { c: '#8d86a8', r: '#f0c24b', e: '#b26bff', l: '#e2683a' };
+const uTab = S => Math.max(0, Math.min(UT.length - 1, S.uTab == null ? 3 : S.uTab | 0));
+DSUI.RULE = { off: 'Never offered in your runs.', mustItem: r => 'Your first ' + r + ' Chest gives it.', mustSleeve: 'Offered at your first level-up with room.', starter: 'A starter: always on. Can be your Must.',
+  noMust: 'Epic and Legendary items can’t be a Must.', tool: 'Buy the Offer Pool Switch in the Deck Box.', toolMust: 'Buy Must Pick in the Deck Box to set a Must.', on: 'Offered as normal in your runs.' };
+/* the kit's own stand-in for the game's model (gallery only): owned by own.item / own.spell, switches in S.sw */
+function uDemo(S, kind) { const d = D(), sw = S.sw || {}, L = kind === 'items' ? d.items : d.spells, R = ['c', 'r', 'e', 'l'], N = { c: 'Common', r: 'Rare', e: 'Epic', l: 'Legendary' };
+  const ent = (x, i) => { const o = kind === 'items' ? own.item(S, i) : own.spell(S, i); return { id: x.id.replace(/^(it|cd)-/, ''), art: x.id, n: x.n, rar: x.r, text: x.t, owned: o, ready: !o && i % 9 === 4, p: o ? 1 : (i * 37 % 10) / 10, task: 'Find it in a run.', count: '', sw: o ? sw[x.id] || 'on' : null, starter: i < 2, why: o ? { off: i < 2 ? 'starter' : null, must: kind === 'items' && /[el]/.test(x.r) ? 'rarity' : null } : null, price: 150, earned: '' }; };
+  return kind === 'items' ? R.map(r => ({ key: r, label: N[r], mat: r, tiles: L.map(ent).filter(e => e.rar === r) })) : [{ key: 'all', label: 'Sleeves', color: '#e9c46a', tiles: L.map(ent) }]; }
+/* the groups of a tab: { key, label, sub, color or mat (the rail diamond), tiles: [entry] } */
+function uGroups(S) { const t = uTab(S), d = D();
+  if (t === 2 || t === 3) { const k = t === 3 ? 'items' : 'sleeves', G = DSUI.collModel ? DSUI.collModel(k) : uDemo(S, k);
+    return G.map(g => ({ ...g, sub: g.tiles.filter(e => e.owned).length + ' yours' + (g.tiles.some(e => e.sw === 'off') ? ' · ' + g.tiles.filter(e => e.sw === 'off').length + ' off' : ''), tiles: g.tiles.map(e => ({ ...e, kind: k === 'items' ? 'item' : 'sleeve', unk: !e.owned && !e.ready })) })).filter(g => g.tiles.length); }
+  if (t === 1) return ELS.map(el => { const L = d.summons.filter(s => s.el === el).map(s => { const o = own.summon(S, s), inf = (DSUI.summonInfo && DSUI.summonInfo(s.n)) || {};
+      return { kind: 'summon', id: s.n, art: s.ids[0], n: s.n, rar: s.r === 'u' ? 'c' : s.r, text: s.t, owned: o, ready: false, p: o ? 1 : inf.p || 0, task: inf.task || 'Unlocked by play.', count: inf.count || '', unk: !o, sub2: s.job + ' · ' + s.fam }; });
+    return { key: el, label: el[0].toUpperCase() + el.slice(1), color: EL[el], sub: L.filter(e => e.owned).length + ' yours', tiles: L }; });
+  if (t === 0) { const C = S.cast || {}, G = [['start', 'Starters'], ['rival', 'Rivals'], ['secret', 'Sealed']];
+    return G.map(([g, label]) => { let hint = false; const L = d.duelists.filter(x => x.group === g).map(x => { const c = C[x.id] || {}, o = own.duelist(S, x);
+      if (g === 'secret' && !o) { const h = !hint && c.st !== 'far' ? (hint = true, x.hint || '') : ''; return { kind: 'duelist', id: x.id, art: 'd2-' + x.id, n: '? ? ?', plate: true, unk: true, owned: false, ready: c.st === 'ready', p: 0, task: h || 'Its name is sealed.', count: '' }; }
+      return { kind: 'duelist', id: x.id, art: 'd2-' + x.id, n: x.name, owned: o, ready: !o && c.st === 'ready', flat: !o && c.st !== 'ready', p: o ? 1 : c.p || 0, text: x.title, task: c.where || '', count: c.count || '', price: c.price, unk: false }; });
+      return { key: g, label, color: '#8d86a8', sub: L.filter(e => e.owned).length + ' yours', tiles: L }; }).filter(g => g.tiles.length); }
+  if (t === 4) return d.duelists.filter(x => own.duelist(S, x) && x.group !== 'god').map(x => ({ key: x.id, label: x.name, color: '#8d86a8', tiles: (x.boards || []).map((b, k) => { const o = own.board(S, x, k), er = !o && isEarned(S, x, k);
+      return { kind: 'board', id: 'board:' + x.id + ':' + k, art: 'board:' + b.id, wide: true, n: o || er ? b.n : '? ? ?', rar: ({ c: 'c', u: 'c', r: 'r', e: 'e', l: 'l' })[b.r] || 'c', text: b.look || '', owned: o, ready: er, p: o || er ? 1 : 0, task: b.earn || '', count: '', price: b.coins, unk: !o && !er }; }) }))
+    .map(g => ({ ...g, sub: g.tiles.filter(e => e.owned).length + ' yours' })).filter(g => g.tiles.length);
+  return []; }
+const uFlat = G => G.reduce((a, g) => a.concat(g.tiles), []);
+const uReadyN = (S, t) => { const s = S.uTab; S.uTab = t; const n = uFlat(uGroups(S)).filter(e => e.ready).length; S.uTab = s; return n; };
+/* a tile: the slab, the arch window, the model (lit, or dark with the light climbing it), the marks */
+const uMark = e => e.sw === 'must' ? '<b class="umk must" title="Must"></b>' : e.sw === 'off' ? '<b class="umk off" title="Off"></b>' : '';
+function uArt(ui, e, big) { const im = (big && !e.wide ? ui.imgBig : ui.img)(e.art, '', 'ua'); if (e.owned || e.ready) return `<span class="ulc${e.sw === 'off' ? ' grey' : ''}">${im}</span>`;
+  if (e.flat) return `<span class="ulc dk">${im}</span>`; return `<span class="ulc dk" style="--p:${Math.max(0, Math.min(1, e.p || 0)).toFixed(3)}">${im}<i class="ult"></i></span>`; }
+const uTile = (ui, e, i, sel) => `<div class="ul-t m-${e.rar || 'c'}${e.owned || e.ready ? ' own' : ''}${e.plate ? ' plate' : ''}${e.flat ? ' flat' : ''}${e.wide ? ' wide' : ''}${i === sel ? ' sel' : ''}" data-f ${i === sel ? 'data-first' : ''} data-id="u${i}" data-set="${J({ uSel: i, uMsg: null, uArm: 0 })}" data-act="tile:${i}">
+  <span class="us"></span>${e.plate ? '<span class="uq">? ? ?</span>' : `<span class="uw"></span>${uArt(ui, e)}`}${e.flat ? `<span class="unm">${esc(e.n)}</span>` : ''}${e.ready ? '<span class="urd">READY</span>' : ''}${uMark(e)}</div>`;
+function uWall(S, ui) { const G = uGroups(S), sel = Math.max(0, Math.min(uFlat(G).length - 1, S.uSel | 0)); S.uSel = sel; let i = 0;
+  return G.map((g, gi) => `<div class="ul-g${g.tiles.length <= 2 ? ' short' : ''}" data-g="${gi}"><div class="ul-gh"><b>${esc(g.label)}</b><span>${esc(g.sub || '')}</span></div><div class="ul-gt">${g.tiles.map(e => uTile(ui, e, i++, sel)).join('')}</div></div>`).join('') || '<div class="gx-none">Nothing here yet.</div>'; }
+const uRail = (S, ui) => { const G = uGroups(S); return G.length > 1 ? `<div class="ul-rail">${G.map((g, gi) => `<i data-f data-id="ur${gi}" data-act="jump:${gi}" class="${g.mat ? 'm-' + g.mat : ''}" style="--c:${g.color || MATC[g.mat] || '#8d86a8'}" title="${esc(g.label)}"></i>`).join('')}</div>` : ''; };
+const uSel = S => { const L = uFlat(uGroups(S)); return L[Math.max(0, Math.min(L.length - 1, S.uSel | 0))] || null; };
+const KIND = { item: 'Item', sleeve: 'Sleeve', summon: 'Summon', duelist: 'Duelist', board: 'Board' };
+const RNI = { c: 'Common', r: 'Rare', e: 'Epic', l: 'Legendary' };
+function uRule(S, e) { const R = DSUI.RULE; if (S.uMsg) return S.uMsg; if (!e || !e.sw) return null;
+  if (e.sw === 'off') return { t: R.off }; if (e.sw === 'must') return { t: e.kind === 'item' ? R.mustItem(RNI[e.rar]) : R.mustSleeve };
+  if (e.starter) return { t: R.starter }; if (e.why && e.why.must === 'rarity') return { t: R.noMust }; if (e.why && e.why.off === 'tool') return { t: R.tool }; return { t: R.on }; }
+function uDet(S, ui) { const e = uSel(S); if (!e) return ''; const lit = e.owned || e.ready, p = lit ? 1 : Math.max(0, Math.min(1, e.p || 0));
+  const st = e.ready ? 'READY' : !lit ? 'LOCKED' : e.sw ? e.sw.toUpperCase() : 'YOURS', chip = KIND[e.kind] || 'Item', sub = e.kind === 'summon' ? e.sub2 : e.kind === 'duelist' ? '' : RNI[e.rar] || '';
+  const sw = e.owned && e.sw ? `<div class="ul-swl"><b>IN YOUR RUNS</b><span>STAYS UNTIL YOU CHANGE IT</span></div><div class="ul-sw">${['off', 'on', 'must'].map(k => { const dis = k !== 'on' && e.why && e.why[k];
+    return `<span class="ul-sb${e.sw === k ? ' on' : ''}${dis ? ' dis' : ''}" data-f data-id="us-${k}" data-act="sw:${k}">${k[0].toUpperCase() + k.slice(1)}</span>`; }).join('')}</div>` : '';
+  const task = !e.owned && e.task ? `<div class="ul-task"><div><span>${esc(e.task)}</span>${e.count ? `<b>${esc(e.count)}</b>` : ''}</div>${gxBlocks(p, 10, 'ul-bar')}</div>` : '';
+  const R = uRule(S, e);
+  return `<div class="ul-win${lit ? '' : ' unk'}" style="--sun:${(1 - p).toFixed(3)}"><i class="sky"></i><i class="sun"><u></u></i><i class="far"></i><i class="near"></i>
+    <div class="ul-art${e.wide ? ' wide' : ''}">${e.plate ? '<span class="uq">? ? ?</span>' : uArt(ui, e, true)}</div>
+    <div class="ul-chips"><span class="k" style="--c:${e.kind === 'summon' ? EL[ELS.find(x => (uGroups(S).find(g => g.tiles.includes(e)) || {}).key === x)] || '#f2e6cb' : e.kind === 'sleeve' ? (uGroups(S).find(g => g.tiles.includes(e)) || {}).color || '#f2e6cb' : '#f2e6cb'}">${chip}</span><span class="s">${esc(sub)}</span><span class="st${e.ready || e.sw === 'must' ? ' hi' : ''}">${st}</span></div></div>
+    <div class="ul-info"><div class="ul-name${lit || e.flat ? '' : ' unk'}">${esc(e.unk ? '? ? ?' : e.n)}</div>${lit && e.text ? `<p class="ul-text">${esc(e.text)}</p>` : ''}${task}${sw}
+    ${R ? `<div class="ul-rule">${R.cls ? `<span class="${R.cls}">` : '<span>'}${esc(R.t)}</span>${R.undo ? '<span class="ul-undo" data-f data-id="uundo" data-act="undo">Undo</span>' : ''}</div>` : ''}
+    ${e.owned && e.earned ? `<div class="ul-earn"><b>EARNED</b><span>${esc(e.earned)}</span></div>` : ''}</div>`; }
+function uFoot(S, ui) { const t = uTab(S), e = uSel(S), sw = t === 2 || t === 3, F = sw && DSUI.collFoot ? DSUI.collFoot(t === 3 ? 'items' : 'sleeves') : sw ? { clear: 0, summary: '' } : null;
+  const clear = F && F.clear ? `<span class="ul-b${S.uArm ? ' arm' : ''}" data-f data-id="uclr" data-act="clear">${S.uArm ? 'Clear all ' + F.clear + '?' : 'Clear (' + F.clear + ')'}</span>` : '';
+  const sum = F && F.summary ? `<span class="ul-sum"><b>SWITCHES</b><span>${esc(F.summary)}</span></span>` : '<span class="ul-sum"></span>';
+  const go = e && e.ready ? (e.kind === 'duelist' ? ['Wake at duelist select', ''] : e.price != null && e.price > (S.gold | 0) ? ['Need ' + GOLD + ' ' + (e.price - (S.gold | 0)) + ' more', ' wait'] : ['Claim' + (e.price != null ? ' · ' + GOLD + ' ' + e.price : ''), '']) : null;
+  return `<span class="ul-b" data-f data-id="uback" data-act="back">Back</span>${clear}${sum}${go ? `<span class="ul-b pri${go[1]}" data-f data-id="ugo" data-act="claim">${esc(go[0])}</span>` : ''}`; }
+const collU = (S, ui) => `<div class="gx ul"><div class="gx-in"><div class="ul-title">Collection</div><div data-part="uh"></div><div class="gx-count">${gxGold(S)}</div><div data-part="ur"></div>
+  <div class="ul-wall" data-part="uw"></div><div class="gx-sb"><i></i></div><div class="ul-det" data-part="ud"></div><div class="ul-ft" data-part="uf"></div></div></div>`;
+const uTabs = (S, ui) => `<div class="gx-tabs ul-tabs"><span data-tabk="LB">${ui.g('LB')}</span>${UT.map((n, i) => { const k = i < 5 ? uReadyN(S, i) : 0; return `<span class="gx-tab${i === uTab(S) ? ' on' : ''}" data-f data-id="ut${i}" data-act="utab:${i}">${n}${k ? ' · ' + k : ''}</span>`; }).join('')}<span data-tabk="RB">${ui.g('RB')}</span></div>`;
+/* the light climbs the model's own shape: its mask is the picture itself, set once the picture has drawn (the probe fills it after the first frame) */
+/* where the model stands in its picture, top and bottom as shares of the height (its own alpha), kept per picture */
+const SPAN = new Map();
+function uSpan(im) { if (!im.naturalHeight || im.src.length < 200) return null; if (SPAN.has(im.src)) return SPAN.get(im.src);
+  let v = null; try { const w = im.naturalWidth, h = im.naturalHeight, c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.drawImage(im, 0, 0); const d = x.getImageData(0, 0, w, h).data; let t = -1, b = -1;
+    for (let y = 0; y < h && t < 0; y++) for (let k = 0; k < w; k++) if (d[(y * w + k) * 4 + 3] > 24) { t = y; break; }
+    for (let y = h - 1; y >= 0 && b < 0; y--) for (let k = 0; k < w; k++) if (d[(y * w + k) * 4 + 3] > 24) { b = y + 1; break; }
+    if (t >= 0 && b > t) v = [(t / h).toFixed(3), (b / h).toFixed(3)]; } catch (e) { v = null; }
+  SPAN.set(im.src, v); return v; }
+function uMasks(ui) { for (const im of ui.el.querySelectorAll('.stage .ulc.dk img')) { const lt = im.nextElementSibling; if (!lt) continue; const box = [im.offsetLeft, im.offsetTop, im.offsetWidth, im.offsetHeight].join();
+  if (lt._src !== im.src) { lt._src = im.src; const u = 'url("' + im.src + '")'; lt.style.webkitMaskImage = u; lt.style.maskImage = u; const v = uSpan(im); if (v) { lt.style.setProperty('--t', v[0]); lt.style.setProperty('--b', v[1]); } }
+  if (lt._box !== box) { lt._box = box; Object.assign(lt.style, { left: im.offsetLeft + 'px', top: im.offsetTop + 'px', width: im.offsetWidth + 'px', height: im.offsetHeight + 'px' }); } } }       /* the light sits on the picture's own box, so its bands measure the model, not the cell */
+function uScroll(ui) { const w = ui.el.querySelector('.stage .ul-wall'), t = w && w.querySelector('.ul-t.sel'); if (!w || !t || w._sel === t) return; w._sel = t;
+  const a = t.offsetTop + t.parentNode.offsetTop - w.offsetTop, top = t.getBoundingClientRect().top - w.getBoundingClientRect().top + w.scrollTop; if (top < w.scrollTop + 8) w.scrollTop = top - 26; else if (top + t.offsetHeight > w.scrollTop + w.clientHeight - 8) w.scrollTop = top + t.offsetHeight - w.clientHeight + 12; void a; gxThumb(w); }
+/* the old page, kept for the old look and for Fusions and Foes */
+const bOld = DSUI.screens.bestiary, oldStage = bOld.stage, oldTick = bOld.tick, oldEnter = bOld.enter;
+bOld.stage = function (S, ui) { if (this.look !== 'b') return oldStage.call(this, S, ui); const t = uTab(S); if (t >= 5) { S.bTab = UT_OLD[t]; return collG(S, ui).replace('<div class="gx-in">', '<div class="gx-in"><div class="ul-title">Collection</div>').replace(/<div class="gx-tabs">[\s\S]*?<\/div>/, uTabs(S, ui)); } return collU(S, ui); };
+Object.assign(bOld.parts, { uh: uTabs, ur: uRail, uw: uWall, ud: uDet, uf: uFoot });
+bOld.tick = function (ui) { if (this.look === 'b' && uTab(ui.state) < 5) { uMasks(ui); uScroll(ui); return; } if (oldTick) oldTick.call(this, ui); };
+bOld.enter = function (ui) { const w = ui.el.querySelector('.stage .ul-wall'); if (w) { w._sel = null; w.addEventListener('scroll', () => gxThumb(w), { passive: true }); return; } if (oldEnter) oldEnter.call(this, ui); };
+const uShow = ui => ui.show('bestiary', { instant: true, replace: true, push: false });
+const uTurn = (ui, by) => { const S = ui.state; S.uTab = (uTab(S) + by + UT.length) % UT.length; S.uSel = 0; S.bSel = 0; S.bEl = 0; S.uMsg = null; S.uArm = 0; ui.emit('sfx', { name: 'tab' }); uShow(ui); };
+bOld.keys.LB = ui => uTurn(ui, -1); bOld.keys.RB = ui => uTurn(ui, 1);
+bOld.keys.X = ui => { const t = uTab(ui.state); if (t === 2 || t === 3) bOld.acts.clear(ui); };
+const uDo = (ui, name, id) => { const S = ui.state, r = DSUI.collAct ? DSUI.collAct(name, id) : uDemoAct(S, name, id);
+  if (r && r.no) { ui.emit('sfx', { name: 'no' }); ui.shake(1); } else ui.emit('sfx', { name: name === 'claim' ? 'buy' : 'tick' });
+  S.uMsg = r && r.msg ? r.msg : null; if (r && r.gold != null) ui.set({ gold: r.gold }); ui.refresh(); return r; };
+function uDemoAct(S, name, id) { const sw = S.sw || (S.sw = {}); if (name === 'off' || name === 'on' || name === 'must') { const was = Object.keys(sw).find(k => sw[k] === 'must' && name === 'must'); if (was) sw[was] = 'on'; sw['it-' + id] = sw['cd-' + id] = name; return { msg: was ? { t: 'Your old Must is no longer your Must.', undo: true } : null }; } if (name === 'clear') { S.sw = {}; return { msg: { t: 'Every switch is On again.', undo: true } }; } return null; }
+Object.assign(bOld.acts, {
+  utab(ui, i) { const S = ui.state; if (+i === uTab(S)) return; S.uTab = +i; S.uSel = 0; S.bSel = 0; S.bEl = 0; S.uMsg = null; S.uArm = 0; ui.emit('sfx', { name: 'tab' }); uShow(ui); },
+  jump(ui, gi) { const S = ui.state, G = uGroups(S); let i = 0; for (let k = 0; k < +gi; k++) i += G[k].tiles.length; S.uSel = i; S.uMsg = null; ui.refresh(); const w = ui.el.querySelector('.stage .ul-wall'), g = w && w.querySelector('[data-g="' + gi + '"]'); if (g) { w.scrollTop = g.offsetTop - w.offsetTop; w._sel = w.querySelector('.ul-t.sel'); } },
+  sw(ui, k) { const e = uSel(ui.state); if (!e || !e.owned || !e.sw) return; if (e.sw === k) return; uDo(ui, k, e.id); },
+  undo(ui) { uDo(ui, 'undo'); ui.state.uMsg = null; ui.refresh(); },
+  clear(ui) { const S = ui.state; if (!S.uArm) { S.uArm = 1; ui.emit('sfx', { name: 'tick' }); ui.refresh(); return; } S.uArm = 0; uDo(ui, 'clear', uTab(S) === 3 ? 'item' : 'sleeve'); },
+  back(ui) { ui.back(); },
+  claim(ui) { const S = ui.state, e = uSel(S); if (!e || !e.ready) return; if (e.kind === 'duelist') { ui.emit('sfx', { name: 'tab' }); S.dSelId = e.id; return ui.show('duelist'); }
+    if (e.price != null && e.price > (S.gold | 0)) { ui.emit('sfx', { name: 'no' }); ui.shake(1); return; }
+    if (e.kind === 'board') { S.bought = Object.assign({}, S.bought, { [e.id]: true }); ui.set({ gold: (S.gold | 0) - (e.price | 0) }); ui.emit('act', { screen: 'deckbox', name: 'bought', arg: 'board:' + e.id }); ui.emit('sfx', { name: 'buy', arg: 'board' }); return uShow(ui); }
+    const r = uDo(ui, 'claim', e.id); if (r && !r.no) { const n = ui.el.querySelector('.stage .ul-t.sel'); ui.burstAt(n, { n: 44, colors: ['#f0c24b', '#f2e6cb', '#e3b06a'], power: 1.1 }); uShow(ui); } } });
+DSUI.css += UQ(`
+.dsui .gx.ul .gx-count{top:16u}
+.dsui .ul-title{position:absolute;left:0;top:13u;height:34u;display:flex;align-items:center;font:800 30u/1 var(--f-disp);color:#f2e6cb}
+.dsui .ul-tabs,.dsui .gx.ul .gx-tabs{left:150u;gap:6u}
+.dsui .ul-tabs .gx-tab,.dsui .gx.ul .gx-tab{padding:0 10u 3u}
+.dsui .ul-rail{position:absolute;left:0;top:64u;width:28u;display:flex;flex-direction:column;gap:8u}
+.dsui .ul-rail i{position:relative;display:block;width:28u;height:28u;cursor:pointer}
+.dsui .ul-rail i::before{content:"";position:absolute;left:6u;top:6u;width:16u;height:16u;box-sizing:border-box;border:max(1px,2u) solid var(--c);transform:rotate(45deg);background:#17132a}
+.dsui .ul-rail i.m-r::before{border-color:#f0c24b #a8742a #a8742a #f0c24b}
+.dsui .ul-rail i.m-e::before{border:0;background:linear-gradient(135deg,#5a2a86 0 33%,#a8327e 33% 66%,#e2683a 66%)}
+.dsui .ul-rail i.m-l::before{border:max(1px,2u) solid #f0c24b;background:linear-gradient(135deg,#5a2a86 0 25%,#a8327e 25% 50%,#e2683a 50% 75%,#f0a45c 75%)}
+.dsui .ul-rail i:not([class])::before,.dsui .ul-rail i[class=""]::before{background:var(--c);border-color:#0d0a1c}
+.dsui .ul-wall{position:absolute;left:40u;top:56u;width:512u;bottom:55u;box-sizing:border-box;padding:4u 4u 18u;overflow-x:hidden;overflow-y:auto;scrollbar-width:none;overscroll-behavior:contain;display:flex;flex-wrap:wrap;gap:18u 10u;align-content:flex-start}
+.dsui .ul-wall::-webkit-scrollbar{display:none}
+.dsui .gx.ul .gx-sb{left:556u}
+.dsui .ul-g{flex:0 0 100%}
+.dsui .ul-g.short{flex:0 0 auto}
+.dsui .ul-gh{height:18u;display:flex;align-items:baseline;gap:8u;white-space:nowrap;overflow:hidden;margin-bottom:6u}
+.dsui .ul-gh b{font:700 max(11px,13u)/1 var(--f-num);color:#f2e6cb}
+.dsui .ul-gh span{font:500 max(10px,12u)/1 var(--f-num);color:#8a82a6}
+.dsui .ul-gt{display:flex;flex-wrap:wrap;gap:12u 10u}
+.dsui .ul-t{position:relative;flex:none;width:92u;height:92u;cursor:pointer;transition:transform .16s cubic-bezier(.2,.9,.3,1)}
+.dsui .ul-t .us{position:absolute;inset:0;background:linear-gradient(#262040 0 calc(100% - 4u),#0d0a1c 0);clip-path:polygon(0 4u,4u 4u,4u 0,calc(100% - 4u) 0,calc(100% - 4u) 4u,100% 4u,100% calc(100% - 4u),calc(100% - 4u) calc(100% - 4u),calc(100% - 4u) 100%,4u 100%,4u calc(100% - 4u),0 calc(100% - 4u))}
+.dsui .ul-t .uw{position:absolute;left:8u;right:8u;top:8u;bottom:12u;background:linear-gradient(#100c20 0 25%,#140f26 25% 50%,#17122b 50% 75%,#1b1530 75%);clip-path:polygon(0 100%,0 30%,10% 30%,10% 16%,24% 16%,24% 6%,40% 6%,40% 0,60% 0,60% 6%,76% 6%,76% 16%,90% 16%,90% 30%,100% 30%,100% 100%)}
+.dsui .ul-t.own .uw{background:linear-gradient(#2a1c5a 0 20%,#3b2270 20% 40%,#5a2a86 40% 60%,#7a2c84 60% 80%,#a8327e 80%)}
+.dsui .ul-t.m-r.own .us{box-shadow:inset 3u 3u 0 #f0c24b,inset -3u -3u 0 #a8742a}
+.dsui .ul-t.m-r .us::after{content:"";position:absolute;inset:0;box-shadow:inset 3u 3u 0 #f0c24b,inset -3u -7u 0 #a8742a}
+.dsui .ul-t.m-r:not(.own) .us::after{opacity:.35}
+.dsui .ul-t.m-l.own .uw{left:0;right:0;top:0;bottom:4u;clip-path:none;background:linear-gradient(#2a1c5a 0 18%,#5a2a86 18% 36%,#a8327e 36% 54%,#e2683a 54% 72%,#f0a45c 72%)}
+.dsui .ul-t .ulc{position:absolute;left:50%;bottom:16u;translate:-50% 0;display:block;line-height:0}
+.dsui .ul-t .ulc img{display:block;width:auto;height:auto;max-width:74u;max-height:60u}
+.dsui .ul-t.m-e.own .ulc img{max-width:84u;max-height:86u}
+.dsui .ul-t.wide .ulc img{max-width:80u;max-height:52u}
+.dsui .ulc.dk img{filter:brightness(0) invert(22%) sepia(35%) saturate(320%) hue-rotate(215deg) brightness(.85)}
+.dsui .ulc.grey img{filter:grayscale(1) brightness(.45)}
+.dsui .ulc .ult{position:absolute;left:0;top:0;width:0;height:0;--t:0;--b:1;background:linear-gradient(to bottom,#e2683a 0 calc((var(--t) + (var(--b) - var(--t)) * .333) * 100%),#f0c24b 0 calc((var(--t) + (var(--b) - var(--t)) * .667) * 100%),#f2e6cb 0);-webkit-mask-size:100% 100%;mask-size:100% 100%;clip-path:inset(calc((var(--t) + (1 - var(--p,0)) * (var(--b) - var(--t))) * 100%) 0 0 0)}
+.dsui .ul-t .uq,.dsui .ul-art .uq{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:700 max(11px,13u)/1 var(--f-num);letter-spacing:.2em;color:#5e5878}
+.dsui .ul-t.plate .us{background:linear-gradient(#1b1530 0 calc(100% - 4u),#0d0a1c 0)}
+.dsui .ul-t .unm{position:absolute;left:4u;right:4u;bottom:6u;font:700 max(9px,10u)/1 var(--f-num);color:#b9b2cf;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dsui .ul-t.flat .ulc{bottom:20u}
+.dsui .ul-t .urd{position:absolute;left:4u;right:4u;bottom:4u;height:16u;background:#e3b06a;color:#17132a;font:700 max(9px,11u)/16u var(--f-num);text-align:center;letter-spacing:.06em}
+.dsui .ul-t .umk{position:absolute;left:4u;top:4u;width:20u;height:20u;box-sizing:border-box}
+.dsui .ul-t .umk.must{left:2u;top:2u;width:24u;height:24u;display:flex;align-items:center;justify-content:center;font:800 13u/1 var(--f-num);color:#17132a;background:#0d0a1c;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+.dsui .ul-t .umk.must::before{content:"";position:absolute;inset:2.5u;background:#e3b06a;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+.dsui .ul-t .umk.must{isolation:isolate}
+.dsui .ul-t .umk.must::after{content:"!";position:relative}
+.dsui .ul-t .umk.off{background:#0d0a1c;border:max(1px,2u) solid #f2e6cb;background-image:linear-gradient(135deg,transparent calc(50% - 1.3u),#f2e6cb calc(50% - 1.3u) calc(50% + 1.3u),transparent calc(50% + 1.3u))}
+.dsui .ul-t.sel{transform:translateY(-4u);z-index:2;filter:drop-shadow(4u 4u 0 #0d0a1c)}
+.dsui .ul-t.sel::after{content:"";position:absolute;left:34u;bottom:-12u;width:24u;height:6u;background:var(--lbG)}
+.dsui .gx.ul [data-f].foc:not(.ul-t){outline:max(2px,2u) solid var(--lbC);outline-offset:max(1px,2u)}
+.dsui.pad-touch .gx.ul [data-f].foc{outline:none}
+.dsui .gx .ul-t.foc,.dsui .gx .hr-t.foc{outline:none !important}
+.dsui .ul-det{position:absolute;left:572u;top:56u;width:324u;bottom:56u}
+.dsui .ul-win{position:absolute;left:0;right:0;top:0;height:calc(108u + var(--gw));overflow:hidden;clip-path:polygon(0 100%,0 24%,6% 24%,6% 14%,16% 14%,16% 6%,30% 6%,30% 0,70% 0,70% 6%,84% 6%,84% 14%,94% 14%,94% 24%,100% 24%,100% 100%)}
+.dsui .ul-win i{position:absolute;display:block}
+.dsui .ul-win .sky{inset:0;background:linear-gradient(#2a1c5a 0 20%,#5a2a86 20% 40%,#a8327e 40% 60%,#e2683a 60% 80%,#f0a45c 80%)}
+.dsui .ul-win .sun{right:14%;top:calc(16% + var(--sun,0) * 46%);width:52u;height:52u;border-radius:50%;background:#f0c24b;box-shadow:0 0 0 4u #a8327e,0 0 0 7u #f0c24b,0 0 0 11u #a8327e,0 0 0 13u #f0c24b;transition:top .9s ease-out}
+.dsui .ul-win .far{left:-5%;right:-5%;bottom:22u;height:34%;background:#4a2378;clip-path:polygon(0 50%,14% 28%,28% 44%,44% 14%,60% 40%,74% 22%,88% 42%,100% 20%,100% 100%,0 100%)}
+.dsui .ul-win .near{left:0;right:0;bottom:0;height:30u;background:#211a3a}
+.dsui .ul-win.unk .sky{background:linear-gradient(#0d0a1c 0 20%,#100c20 20% 40%,#140f26 40% 60%,#17122b 60% 80%,#1b1530 80%)}
+.dsui .ul-win.unk .far{background:#17132a}
+.dsui .ul-art{position:absolute;left:0;right:0;top:0;bottom:24u;pointer-events:none}
+.dsui .ul-art .ulc{position:absolute;left:50%;bottom:0;translate:-50% 0;line-height:0;animation:gxBob 4.6s ease-in-out infinite}
+.dsui .ul-art .ulc img{display:block;width:auto;height:auto;max-width:min(300u,calc(220u + var(--gw)));max-height:calc(88u + var(--gw));filter:drop-shadow(-6u 6u 0 rgba(8,5,20,.55))}
+.dsui .ul-art .ulc.dk img{filter:brightness(0) invert(22%) sepia(35%) saturate(320%) hue-rotate(215deg) brightness(.85)}
+.dsui .ul-art .ulc.grey img{filter:grayscale(1) brightness(.45)}
+.dsui .ul-chips{position:absolute;left:8u;right:8u;bottom:5u;height:18u;display:flex;align-items:center;gap:8u}
+.dsui .ul-chips .k{padding:2u 7u 3u;font:700 max(9px,11u)/1 var(--f-num);text-transform:uppercase;color:#17132a;background:var(--c)}
+.dsui .ul-chips .s{font:600 max(9px,11u)/1 var(--f-num);color:#d8d0e8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dsui .ul-chips .st{margin-left:auto;padding:2u 7u 3u;font:700 max(9px,11u)/1 var(--f-num);color:#f2e6cb;background:#0d0a1c}
+.dsui .ul-chips .st.hi{color:#17132a;background:#e3b06a}
+.dsui .ul-info{position:absolute;left:0;right:0;top:calc(114u + var(--gw));display:flex;flex-direction:column;gap:7u}
+.dsui .ul-name{font:800 28u/1 var(--f-disp);color:var(--lbG);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dsui .ul-name.unk{font:700 22u/1 var(--f-num);letter-spacing:.2em;color:#8d86a8}
+.dsui .ul-text{margin:0;font:400 max(11px,13u)/1.35 var(--f-body);color:#f2e6cb;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.dsui .ul-task>div{display:flex;gap:10u;align-items:flex-start;font:400 max(11px,13u)/1.3 var(--f-body);color:#f2e6cb}
+.dsui .ul-task>div span{flex:1}
+.dsui .ul-task>div b{font:700 max(11px,13u)/1.3 var(--f-num);color:#e3b06a;white-space:nowrap}
+.dsui .ul-bar{display:flex;gap:3u;margin-top:5u}
+.dsui .ul-bar i{flex:1;height:8u;background:#262040}
+.dsui .ul-bar i.on{background:#e3b06a}
+.dsui .ul-swl{display:flex;justify-content:space-between;font:700 max(8px,10u)/1 var(--f-num);letter-spacing:.06em;color:#b9b2c8}
+.dsui .ul-swl span{font-weight:500;color:#8a82a6}
+.dsui .ul-sw{display:flex;gap:4u}
+.dsui .ul-sb{flex:1;height:max(36px,44u);display:flex;align-items:center;justify-content:center;font:700 max(12px,14u)/1 var(--f-num);color:#f2e6cb;background:#262040;cursor:pointer}
+.dsui .ul-sb.on{color:#17132a;background:#f2e6cb}
+.dsui .ul-sw .ul-sb.on:last-child{background:#e3b06a}
+.dsui .ul-sb.dis{color:#5e5878;background:#1d1834}
+.dsui .ul-rule{display:flex;align-items:center;gap:8u;min-height:28u;font:400 max(11px,13u)/1.3 var(--f-body);color:#b9b2c8}
+.dsui .ul-rule>span:first-child{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dsui .ul-undo{flex:none;height:28u;padding:0 12u;display:flex;align-items:center;background:#262040;color:#f2e6cb;font:700 max(11px,12u)/1 var(--f-num);cursor:pointer}
+.dsui .ul-earn{display:none;gap:10u;align-items:center;padding-top:8u;border-top:1px solid #2b2448;font:400 max(11px,13u)/1.3 var(--f-body);color:#b9b2c8}
+.dsui .ul-earn b{font:700 max(8px,10u)/1 var(--f-num);letter-spacing:.06em;color:#8a82a6}
+@media (max-aspect-ratio:3/2){.dsui .ul-earn{display:flex}}
+.dsui .ul-ft{position:absolute;left:0;right:0;bottom:16u;height:32u;display:flex;gap:8u;align-items:center}
+.dsui .ul-b{box-sizing:border-box;height:32u;padding:0 16u 3u;display:flex;align-items:center;font:700 max(11px,13u)/1 var(--f-num);color:#f2e6cb;background:linear-gradient(#262040 0 calc(100% - 3u),#0d0a1c 0);cursor:pointer;white-space:nowrap}
+.dsui .ul-b.arm{color:#17132a;background:linear-gradient(#e2683a 0 calc(100% - 3u),#8a3414 0)}
+.dsui .ul-b.pri{margin-left:auto;color:#17132a;background:linear-gradient(var(--lbG) 0 calc(100% - 3u),var(--lbGd) 0)}
+.dsui .ul-b.pri.wait{color:#8d86a8;background:linear-gradient(#262040 0 calc(100% - 3u),#0d0a1c 0);cursor:default}
+.dsui .ul-sum{flex:1;min-width:0;display:flex;align-items:center;gap:8u;margin-left:4u;overflow:hidden}
+.dsui .ul-sum b{flex:none;font:700 max(9px,11u)/1 var(--f-num);letter-spacing:.06em;color:#b9b2c8;box-shadow:inset 0 0 0 1px #3a3358;padding:4u 8u}
+.dsui .ul-sum span{font:400 max(11px,13u)/1 var(--f-body);color:#f2e6cb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dsui.reduce .ul-win .sun,.dsui.reduce .ul-art .ulc{transition:none;animation:none}
+@media (prefers-reduced-motion:reduce){.dsui .ul-win .sun{transition:none}.dsui .ul-art .ulc{animation:none}}
+`);
+
+/* ----- Deck Box, "Hand and roster" (UNLOCK-18, owner's tap 12 Dec 11:47 AM ET; mock DeckBox.png): The hand and The roster become one tab of tiles in rows. Summon slots,
+   Sleeve slots, the level-up tools, the run switches, then the roster: the places you own with summon art, "+1" (the next place and its price) and one shut FURTHER ON
+   plate. Never numbered empty boxes, which would tell a total. An empty slot is fanned cards with the last one empty and lifted. One tile size, 92; tools are stepped
+   octagons 92 x 72. The footer: Back, and "Buy · ◆ n" (or "Need ◆ n more"; on an owned switch "Set switches", which opens the Collection on Items). */
+const HR_VIS = S => [0, 1, 3, 4].concat(dkTabs(S).length > 5 ? [5] : []);       /* The roster (2) lives inside Hand and roster (1) */
+const HR_NAME = { 1: 'Hand and roster' };
+const HR_ORD = ['First', 'Second', 'Third', 'Fourth'];
+function hrGroups(S) { const H = shelfRows(S, 1), by = id => H.find(r => r.id === id), L = loadOf(S), sm = n => (summon(n) || {}).ids, sp = D().spells;
+  const slot = (k, i) => { if (i === 0) return { kind: 'slot', id: k + '1', n: HR_ORD[0] + (k === 'mz' ? ' Summon slot' : ' Sleeve slot'), t: k === 'mz' ? 'Your main summon rides here.' : 'Wear one Sleeve.', has: true, art: k === 'mz' ? (sm(L[0]) || [])[0] : (sp[0] || {}).id };
+    const r = by(k + (i + 1)); if (!r) return null; const art = r.has ? (k === 'mz' ? (sm(L[i]) || [])[0] : (sp[i] || {}).id) : null; return { ...r, kind: 'slot', art }; };
+  const G = [{ label: 'Summon slots', sub: 'what you field in a run', tiles: [0, 1, 2, 3].map(i => slot('mz', i)).filter(Boolean) },
+    { label: 'Sleeve slots', sub: 'what you wear in a run', tiles: [0, 1, 2, 3].map(i => slot('sz', i)).filter(Boolean) },
+    { label: 'Level-up tools', sub: '', tiles: ['fusion', 'redraw', 'exile', 'pass'].map(by).filter(Boolean).map(r => ({ ...r, kind: 'tool' })) },
+    { label: 'Run switches', sub: 'set in the Collection', tiles: ['pool', 'mustpick'].map(by).filter(Boolean).map(r => ({ ...r, kind: 'tool', sw: true })) }];
+  const R = shelfRows(S, 2), owned = 8 + R.filter(r => r.has).length, next = R.find(r => !r.has), ros = [];
+  for (let i = 0; i < owned; i++) ros.push({ kind: 'place', id: 'place' + i, n: 'Roster place ' + (i + 1), t: 'A summon a run deals from.', has: true, art: (sm(L[i]) || [])[0] || null });
+  if (next) ros.push({ ...next, kind: 'next', n: 'One more roster place', t: 'One more summon in the roster a run deals from.' }, { kind: 'further', id: 'further', n: 'Further on', t: 'More places open after this one.', has: false, flat: true });
+  G.push({ label: 'Roster', sub: 'summons a run deals from', tiles: ros }); return G; }
+const hrFlat = S => hrGroups(S).reduce((a, g) => a.concat(g.tiles), []);
+const hrSel = S => { const L = hrFlat(S); return L[Math.max(0, Math.min(L.length - 1, S.hrSel | 0))] || null; };
+const hrTag = (S, r) => r.has ? (r.kind === 'tool' ? '<span class="hr-y">Yours</span>' : '') : r.flat ? '' : r.need != null ? `<span class="hr-y">After ${esc(r.kind === 'slot' ? 'slot ' + (+String(r.need).slice(2)) : unl(r.need).n)}</span>` : `<span class="hr-p">${GOLD} ${r.cost}</span>`;
+const hrFan = () => '<span class="hr-fan"><i></i><i></i><i></i></span>';
+function hrTile(S, ui, r, i, sel) { const pic = r.art ? ui.img(r.art, '', '') : '';
+  const inner = r.kind === 'tool' ? `<span class="hr-on">${esc(r.n)}</span>` : r.kind === 'further' ? '<span class="hr-fo">FURTHER ON</span>' : r.kind === 'next' ? '<span class="hr-plus">+1</span>' : r.has ? `<span class="ulc">${pic}</span>` : hrFan();
+  return `<div class="hr-t ${r.kind}${r.has ? ' own' : ''}${r.need != null && !r.has ? ' need' : ''}${i === sel ? ' sel' : ''}" data-f ${i === sel ? 'data-first' : ''} data-id="h${i}" data-set="${J({ hrSel: i })}" data-act="tile:${i}"><span class="us"></span>${r.kind === 'tool' || r.kind === 'further' ? '' : '<span class="uw"></span>'}${inner}${hrTag(S, r)}</div>`; }
+function hrWall(S, ui) { const G = hrGroups(S), n = G.reduce((a, g) => a + g.tiles.length, 0), sel = Math.max(0, Math.min(n - 1, S.hrSel | 0)); S.hrSel = sel; let i = 0;
+  return G.map(g => `<div class="ul-g"><div class="ul-gh"><b>${esc(g.label)}</b><span>${esc(g.sub)}</span></div><div class="ul-gt">${g.tiles.map(r => hrTile(S, ui, r, i++, sel)).join('')}</div></div>`).join(''); }
+function hrDet(S, ui) { const r = hrSel(S); if (!r) return ''; const st = r.has ? 'YOURS' : r.flat ? 'LATER' : r.need != null ? 'NOT YET' : r.cost > (S.gold | 0) ? 'SHORT' : 'CAN BUY';
+  const chip = r.kind === 'slot' ? 'Slot' : r.kind === 'tool' ? (r.sw ? 'Run switch' : 'Tool') : 'Roster';
+  const need = r.need != null && !r.has ? 'Needs ' + (unl(r.need) || {}).n + '.' : r.kind === 'slot' && !r.has && /[34]$/.test(r.id) ? 'Needs ' + (unl(r.id.slice(0, 2) + (+r.id[2] - 1)) || {}).n + ' (yours).' : '';
+  const art = r.art ? `<div class="ul-art"><span class="ulc">${ui.imgBig(r.art)}</span></div>` : r.kind === 'tool' ? `<div class="ul-art"><span class="hr-big">${esc(r.n)}</span></div>` : r.kind === 'further' ? '' : `<div class="ul-art">${r.kind === 'next' ? '<span class="hr-big">+1</span>' : '<span class="hr-fan big"><i></i><i></i><i></i></span>'}</div>`;
+  return `<div class="ul-win${r.has ? '' : ' unk'}" style="--sun:${r.has ? 0 : .7}"><i class="sky"></i><i class="sun"></i><i class="far"></i><i class="near"></i>${art}
+    <div class="ul-chips"><span class="k" style="--c:#f2e6cb">${chip}</span><span class="s"></span><span class="st${st === 'CAN BUY' ? ' hi' : ''}">${st}</span></div></div>
+    <div class="ul-info"><div class="ul-name">${esc(r.n)}</div><p class="ul-text all">${esc(r.t || '')}</p>${need ? `<div class="ul-rule"><span>${esc(need)}</span></div>` : ''}${r.isNew && !r.has ? '<div class="ul-rule"><span class="hr-new">New</span></div>' : ''}</div>`; }
+function hrFoot(S, ui) { const r = hrSel(S); let go = null;
+  if (r && r.has && r.sw) go = ['Set switches', ''];
+  else if (r && !r.has && !r.flat && r.cost != null) go = r.need != null ? ['Buy ' + (unl(r.need) || {}).n + ' first', ' wait'] : r.cost > (S.gold | 0) ? ['Need ' + GOLD + ' ' + (r.cost - (S.gold | 0)) + ' more', ' wait'] : ['Buy · ' + GOLD + ' ' + r.cost, ''];
+  return `<span class="ul-b" data-f data-id="hback" data-act="back">Back</span><span class="ul-sum"></span>${go ? `<span class="ul-b pri${go[1]}" data-f data-id="hgo" data-act="hbuy">${esc(go[0])}</span>` : ''}`; }
+const hrTabs = (S, ui) => `<div class="gx-tabs ul-tabs"><span data-tabk="LB">${ui.g('LB')}</span>${HR_VIS(S).map(i => { const k = i ? dkRows(S, i).filter(r => canBuy(S, r)).length + (i === 1 ? dkRows(S, 2).filter(r => canBuy(S, r)).length : 0) : 0;
+  return `<span class="gx-tab${i === DSUI.screens.deckbox.tab(S) ? ' on' : ''}" data-f data-id="gt${i}" data-act="tab:${i}">${HR_NAME[i] || dkTabs(S)[i]}${k ? ' · ' + k : ''}</span>`; }).join('')}<span data-tabk="RB">${ui.g('RB')}</span></div>`;
+{ const dk = DSUI.screens.deckbox, oTab = dk.tab, oStage = dk.stage, oTick = dk.tick, oEnter = dk.enter;
+  dk.tab = S => { const t = oTab(S); return t === 2 ? 1 : t; };
+  dk.stage = function (S, ui) { if (this.look !== 'b') return oStage.call(this, S, ui); const t = dk.tab(S);
+    if (t !== 1) return oStage.call(this, S, ui).replace('<div data-part="gxh"></div>', '<div class="ul-title">Deck Box</div><div data-part="hh"></div>');
+    return `<div class="gx ul"><div class="gx-in"><div class="ul-title">Deck Box</div><div data-part="hh"></div><div class="gx-count">${gxGold(S)}</div>
+      <div class="ul-wall hr" data-part="hw"></div><div class="gx-sb"><i></i></div><div class="ul-det" data-part="hd"></div><div class="ul-ft" data-part="hf"></div></div></div>`; };
+  Object.assign(dk.parts, { hh: hrTabs, hw: hrWall, hd: hrDet, hf: hrFoot });
+  dk.tick = function (ui) { if (this.look === 'b' && dk.tab(ui.state) === 1) return uScroll(ui); if (oTick) oTick.call(this, ui); };
+  dk.enter = function (ui) { const w = ui.el.querySelector('.stage .ul-wall'); if (w) { w._sel = null; w.addEventListener('scroll', () => gxThumb(w), { passive: true }); return; } if (oEnter) oEnter.call(this, ui); };
+  dk.turn = (ui, by) => { const S = ui.state, V = HR_VIS(S), k = V.indexOf(dk.tab(S)); S.dkTab = V[(k + by + V.length) % V.length]; S.dkSel = 0; S.hrSel = 0; ui.emit('sfx', { name: 'tab' }); ui.show('deckbox', { instant: true, replace: true, push: false }); };
+  dk.keys.LB = ui => dk.turn(ui, -1); dk.keys.RB = ui => dk.turn(ui, 1);
+  const oTile = dk.acts.tile, oGo = dk.acts.go;
+  dk.acts.tile = function (ui, i, n) { if (dk.tab(ui.state) === 1) { if (!ui._gxFresh && ui.pad !== 'touch') dk.acts.hbuy(ui); return; } return oTile.call(this, ui, i, n); };
+  dk.acts.go = function (ui) { if (dk.tab(ui.state) === 1) return dk.acts.hbuy(ui); return oGo.call(this, ui); };
+  dk.acts.back = ui => ui.back();
+  dk.acts.hbuy = ui => { const S = ui.state, r = hrSel(S); if (!r) return;
+    if (r.has && r.sw) { S.uTab = 3; S.uSel = 0; ui.emit('sfx', { name: 'tab' }); return ui.show('bestiary'); }
+    const t = r.kind === 'next' ? 2 : 1, i = dkRows(S, t).findIndex(x => x.id === r.id); if (i < 0) return; dk.acts.buy(ui, i, ui.el.querySelector('.stage .hr-t.sel'));
+    if (dk.tab(S) !== 1) S.dkTab = 1; ui.show('deckbox', { instant: true, replace: true, push: false }); };
+  /* buy() reads the rows of the tab on show: the roster's "+1" is bought on its own shelf, then the tab comes back */
+  const oBuy = dk.acts.buy; dk.acts.buy = function (ui, i, node) { const S = ui.state, keep = S.dkTab; if (dk.tab(S) === 1 && node && node.classList.contains('next')) S.dkTab = 2; try { return oBuy.call(this, ui, i, node); } finally { S.dkTab = keep; } };
+}
+DSUI.css += UQ(`
+.dsui .ul-wall.hr .ul-gt{gap:12u 10u}
+.dsui .hr-t{position:relative;flex:none;width:92u;height:92u;cursor:pointer;transition:transform .16s cubic-bezier(.2,.9,.3,1)}
+.dsui .hr-t .us{position:absolute;inset:0;background:linear-gradient(#262040 0 calc(100% - 4u),#0d0a1c 0);clip-path:polygon(0 4u,4u 4u,4u 0,calc(100% - 4u) 0,calc(100% - 4u) 4u,100% 4u,100% calc(100% - 4u),calc(100% - 4u) calc(100% - 4u),calc(100% - 4u) 100%,4u 100%,4u calc(100% - 4u),0 calc(100% - 4u))}
+.dsui .hr-t .uw{position:absolute;left:8u;right:8u;top:8u;bottom:12u;background:linear-gradient(#100c20 0 25%,#140f26 25% 50%,#17122b 50% 75%,#1b1530 75%);clip-path:polygon(0 100%,0 30%,10% 30%,10% 16%,24% 16%,24% 6%,40% 6%,40% 0,60% 0,60% 6%,76% 6%,76% 16%,90% 16%,90% 30%,100% 30%,100% 100%)}
+.dsui .hr-t.own .uw{background:linear-gradient(#2a1c5a 0 20%,#3b2270 20% 40%,#5a2a86 40% 60%,#7a2c84 60% 80%,#a8327e 80%)}
+.dsui .hr-t .ulc{position:absolute;left:50%;bottom:14u;translate:-50% 0;line-height:0}
+.dsui .hr-t .ulc img{display:block;width:auto;height:auto;max-width:74u;max-height:62u}
+.dsui .hr-t.tool{height:72u;margin-top:10u}
+.dsui .hr-t.tool .us{background:#262040;clip-path:polygon(0 16u,8u 16u,8u 8u,16u 8u,16u 0,calc(100% - 16u) 0,calc(100% - 16u) 8u,calc(100% - 8u) 8u,calc(100% - 8u) 16u,100% 16u,100% calc(100% - 16u),calc(100% - 8u) calc(100% - 16u),calc(100% - 8u) calc(100% - 8u),calc(100% - 16u) calc(100% - 8u),calc(100% - 16u) 100%,16u 100%,16u calc(100% - 8u),8u calc(100% - 8u),8u calc(100% - 16u),0 calc(100% - 16u))}
+.dsui .hr-t.tool.own .us{background:#3b2a66}
+.dsui .hr-on{position:absolute;left:6u;right:6u;top:14u;font:700 max(11px,13u)/1.15 var(--f-num);color:#f2e6cb;text-align:center}
+.dsui .hr-p{position:absolute;left:4u;right:4u;bottom:4u;height:16u;background:#e3b06a;color:#17132a;font:700 max(9px,11u)/16u var(--f-num);text-align:center}
+.dsui .hr-y{position:absolute;left:4u;right:4u;bottom:6u;font:600 max(9px,10u)/1 var(--f-num);color:#8a82a6;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dsui .hr-fan{position:absolute;left:50%;bottom:26u;width:40u;height:30u;translate:-50% 0}
+.dsui .hr-fan i{position:absolute;bottom:0;width:18u;height:26u;box-sizing:border-box;background:#3a3358;border:max(1px,2u) solid #0d0a1c}
+.dsui .hr-fan i:nth-child(1){left:0}.dsui .hr-fan i:nth-child(2){left:8u;background:#4a4560}
+.dsui .hr-fan i:nth-child(3){left:20u;bottom:4u;background:#0d0a1c;border-color:#f0c24b}
+.dsui .hr-t.need .hr-fan i:nth-child(3){border-color:#4a4560}
+.dsui .hr-fan.big{bottom:34u;transform:scale(2);transform-origin:50% 100%}
+.dsui .ul-text.all{display:block}
+.dsui .hr-plus{position:absolute;left:0;right:0;top:32u;font:800 22u/1 var(--f-num);color:#f2e6cb;text-align:center}
+.dsui .hr-t.further .us{background:#100c20}
+.dsui .hr-fo{position:absolute;left:4u;right:4u;top:40u;font:700 max(8px,10u)/1 var(--f-num);letter-spacing:.08em;color:#5e5878;text-align:center}
+.dsui .hr-t.sel{transform:translateY(-4u);z-index:2;filter:drop-shadow(4u 4u 0 #0d0a1c)}
+.dsui .hr-t.sel::after{content:"";position:absolute;left:34u;bottom:-12u;width:24u;height:6u;background:var(--lbG)}
+.dsui .hr-big{position:absolute;left:0;right:0;bottom:40u;font:800 34u/1 var(--f-disp);color:#f2e6cb;text-align:center;text-shadow:3u 3u 0 #0d0a1c}
+.dsui .hr-new{padding:2u 8u 3u;background:#e3b06a;color:#17132a;font:700 max(9px,11u)/1 var(--f-num);letter-spacing:.06em;text-transform:uppercase;flex:none !important}
+`);
+
 })(typeof globalThis !== 'undefined' ? globalThis : window);

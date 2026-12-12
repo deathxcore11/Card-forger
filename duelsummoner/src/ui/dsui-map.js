@@ -12,6 +12,11 @@ import { CAST } from '../data/duelists.js';
 import { FEAT_OF } from '../data/unlockFeats.js';
 import { MAPS } from '../data/progress.js';
 import { COURT_GODS, COURT_STARTERS } from '../data/court.js';
+import { ITEMS as ITEMS_M, liveItem as liveItemM } from '../data/items.js';
+import { SLEEVE_FAMILIES, sleeveFamily } from '../data/sleeves.js';
+import { QUESTS as QUESTS_M } from '../data/quests.js';
+import { questProgress as qProg, claimPrice, isReady } from '../core/meta.js';
+import { switchOf, refuse, isStarter, setCount, switchSummary } from '../core/switches.js';
 
 export const UPGRADE_KEYS = Object.keys(DECK_BOX);       // the kit's twelve upgrades stand in the same order, so a rank is stored by position
 export const SYSTEM_IDS = SYSTEMS.map(s => s.id);
@@ -237,3 +242,24 @@ export function recordsFromSave(save, maps, gameId, isOpen, godNames) {
   const side = [['Runs', num(T.runs)], ['Tribute banked in all', num(T.gold)], ['Fusions made', num(T.fusions)], ['God Fusions', num(T.godFusions)], ['Defeated', num(T.kills)], ['Bosses felled', num(T.bossKills)], ['Stages cleared', num(T.stagesCleared)], ['Chests opened', num(T.chests)]];
   return { rows, side };
 }
+
+// ---- the Collection's Items and Sleeves tabs (UNLOCK-18, Randall's tap 12 Dec 11:47 AM ET): one model per tab, in groups (items by rarity, Sleeves by family).
+// Each entry: id, art (the kit's picture id), n, rar ('c','r','e','l'), text, owned, ready (feat done, waits for Claim), p (share of the feat done), task, count,
+// sw ('off','on','must'; owned only), starter, why ({ off, must }: null when allowed, else the reason from core/switches.js refuse), price (Claim)
+const RAR1 = { common: 'c', rare: 'r', epic: 'e', legendary: 'l' };
+const featOf = (kind, id) => QUESTS_M.find(q => q.reward && q.reward[kind] === id) || null;
+function switchEntry(meta, kind, id, n, rar, text, art) {
+  const own = kind === 'item' ? (meta.unlockedItems || []).includes(id) : (meta.unlockedCards || []).includes(id), ready = !own && isReady(meta, id), q = featOf(kind === 'item' ? 'item' : 'card', id);
+  const have = q ? (ready ? q.goal : qProg(meta, q)) : 0, goal = q ? q.goal : 0;
+  return { id, art, n, rar, text, owned: own, ready, p: own || ready ? 1 : goal ? have / goal : 0, task: q ? q.text : 'Not earned yet.', count: goal ? have.toLocaleString('en-US') + ' / ' + goal.toLocaleString('en-US') : '',
+    sw: own ? switchOf(meta, id) : null, starter: isStarter(id), why: own ? { off: refuse(meta, id, 'off'), must: refuse(meta, id, 'must') } : null, price: ready ? claimPrice(id) : null, earned: q ? q.text : '' };
+}
+export function collectionModel(meta, kind) {
+  if (kind === 'items') return ['common', 'rare', 'epic', 'legendary'].map(r => ({ key: r, label: r[0].toUpperCase() + r.slice(1), mat: RAR1[r],
+    tiles: Object.keys(ITEMS_M).filter(id => liveItemM(id) && ITEMS_M[id].rarity === r).map(id => switchEntry(meta, 'item', id, ITEMS_M[id].name, RAR1[r], ITEMS_M[id].text, 'it-' + id)) }));
+  if (kind === 'sleeves') return Object.keys(SLEEVE_FAMILIES).map(f => ({ key: f, label: SLEEVE_FAMILIES[f].name, color: f === 'bargain' ? SLEEVE_FAMILIES[f].glow : SLEEVE_FAMILIES[f].base,
+    tiles: Object.keys(TOMES).filter(id => sleeveFamily(id) === f).map(id => switchEntry(meta, 'sleeve', id, TOMES[id].card, 'c', TOMES[id].what, 'cd-' + id)) }));
+  return [];
+}
+// the footer: "Clear (n)" and "Must: A, B · n off"
+export const collectionFooter = (meta, kind) => ({ clear: setCount(meta, kind === 'items' ? 'item' : 'sleeve'), summary: switchSummary(meta, id => (ITEMS_M[id] ? ITEMS_M[id].name : TOMES[id] ? TOMES[id].card : id)) });

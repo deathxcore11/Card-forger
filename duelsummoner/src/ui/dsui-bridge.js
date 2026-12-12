@@ -1,5 +1,11 @@
 // The UI kit (src/ui/kit, global DSUI) mounted over the game: the main menu, duelist and map select, the Deck Box, Options, the pause screen and the results.
 // The kit keeps its own state; this file fills it from the save and the run, and turns its 'act' events into the game's own actions.
+import { collectionModel, collectionFooter } from './dsui-map.js';
+import { setSwitch, clearSwitches, restoreSwitches, snapshot } from '../core/switches.js';
+import { claim } from '../core/meta.js';
+import { BASICS } from '../data/roster.js';
+import { summonProgress, summonLine } from '../core/summonUnlocks.js';
+import { TOMES } from '../data/tomes.js';
 import { UPGRADE_KEYS, recordsFromSave, loreFromSave, kitStateFromSave, applyKitToSave, priceTable, optFromSettings, applyOpt, handFromField, spellsFromField, dressSpellForKit, hudValues, handOps, spellOps, handKey, spellKey, offerScreenFor, offerCardsFromGame, chestKindOf, chestLineOf, castFromSave, itemCode } from './dsui-map.js';
 import { ITEMS, BLESSINGS, liveItem } from '../data/items.js';
 import { cardDef } from '../sim/field.js';
@@ -329,6 +335,25 @@ export function mountKit(env) {
     kitDoor(u, id);
   };
   DSUI.screens.pause.back = () => { setOn(false); env.resume(); };
+  // ---- the Collection's Items and Sleeves (UNLOCK-18): the model, the footer, and the switches and Claim done on the save (src/core/switches.js), with one Undo
+  DSUI.collModel = kind => collectionModel(meta(), kind);
+  DSUI.collFoot = kind => collectionFooter(meta(), kind);
+  const nameOf = id => (ITEMS[id] ? ITEMS[id].name : TOMES[id] ? TOMES[id].card : id);
+  const WHY = { tool: 'Buy the Offer Pool Switch in the Deck Box.', toolMust: 'Buy Must Pick in the Deck Box to set a Must.', starter: 'A starter: always on. Can be your Must.', rarity: 'Epic and Legendary items can’t be a Must.', floor: 'One of these has to stay on.' };
+  let undoSnap = null;
+  DSUI.collAct = (name, id) => {
+    const m = meta();
+    if (name === 'undo') { if (undoSnap) { restoreSwitches(m, undoSnap); undoSnap = null; env.persist(); } return null; }
+    if (name === 'claim') { sync(); const g = claim(m, Math.floor(save.starChips || 0), id); if (g === null) return { no: true }; save.starChips = g; env.persist(); return { gold: g, msg: { t: nameOf(id) + ' is yours.' } }; }
+    if (name === 'clear') { const snap = clearSwitches(m, id); undoSnap = snap; env.persist(); return { msg: { t: 'Every switch is On again.', undo: true } }; }
+    const snap = snapshot(m), r = setSwitch(m, id, name);
+    if (!r.ok) return { no: true, msg: { t: r.why === 'tool' && name === 'must' ? WHY.toolMust : WHY[r.why] || WHY.tool } };
+    undoSnap = snap; env.persist();
+    return { msg: r.replaced ? { t: nameOf(r.replaced) + ' is no longer your Must.', undo: true } : { t: name === 'off' ? 'Never offered in your runs.' : name === 'must' ? (ITEMS[id] ? 'Your first ' + ITEMS[id].rarity[0].toUpperCase() + ITEMS[id].rarity.slice(1) + ' Chest gives it.' : 'Offered at your first level-up with room.') : 'Offered as normal in your runs.', undo: true } };
+  };
+  // a locked summon's feat on its Collection page (src/core/summonUnlocks.js), by the kit's name for it
+  { const byName = new Map(BASICS.map(b => [b.name, b.id]));
+    DSUI.summonInfo = n => { const id = byName.get(n); if (!id) return null; const [have, need] = summonProgress(meta(), id); return { p: need ? have / need : 0, task: summonLine(id), count: need > 1 ? have + ' / ' + need : '' }; }; }
   ui.on('act', e => {
     if (e.screen === 'deckbox') { sync(); return; }
     if (e.screen === 'duelist' && e.name === 'woke') { sync(); S.cast = castFromSave(meta()); return; }       // a duelist's use bought on duelist select (the kit sends woke once its gold and row are set)
