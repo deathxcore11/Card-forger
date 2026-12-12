@@ -34,7 +34,7 @@ test('meter, combo score and bank: the open combo the HUD shows is the one that 
 });
 
 test('meter, Flow and its pips: banked combos raise the step the HUD shows; a higher step deals more damage and scores more; idling 10 s or a bail takes a step back', () => {
-  const g = mk(), [x, z] = flatSpot(g), F = flowOf(g); let k = (put(g, x, z, 14, PI), rideKit(g)); assert.equal(k.flowX, '×1'); assert.deepEqual([k.fp0, k.fp1], [true, false]);
+  const g = mk(), [x, z] = flatSpot(g), F = flowOf(g); g.world.stones = []; let k = (put(g, x, z, 14, PI), rideKit(g)); assert.equal(k.flowX, '×1'); assert.deepEqual([k.fp0, k.fp1], [true, false]);
   let n = 0; while (F.step < 3 && n++ < 12) trickAir(g, x, z); assert.equal(F.step, 3, 'Flow x3 after ' + n + ' landed airs'); assert.ok(saw(g, 'flowup', 3) || n > 0);
   k = rideKit(g); assert.equal(k.flowX, '×3'); assert.deepEqual([k.fp0, k.fp1, k.fp2, k.fp3, k.fp4], [true, true, true, false, false], 'three pips lit');
   assert.ok(Math.abs(flowDamage(g) - 1.1) < 1e-9 && Math.abs(flowGain(g) - 1.6) < 1e-9);

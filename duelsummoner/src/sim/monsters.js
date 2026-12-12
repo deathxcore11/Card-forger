@@ -1,6 +1,7 @@
 import { onGrid } from './beat.js';
 import { traitTempo } from './traits.js';
 import { K } from '../data/tuning.js';
+import { copyEff } from './copies.js';
 import { CAP, capReady, capTake } from './caps.js';
 import { takeBuf, freeBuf } from './scratch.js';
 // What the monsters on your field do each tick, plus Traps and one-shot Spells. Every number comes from data/cards.js.
@@ -206,7 +207,7 @@ export function onPlayerHurt(g, self) {
   if (self) capTake(g, CAP.HURT_SELF);
   locketNova(g);
 }
-const copyEff = n => 1 + (K.copyCap - 1) * (n - 1) / ((n - 1) + K.copyK);        // n copies act as 1, 2, 2.5, 2.8 ... toward x4
+// (copyEff: src/sim/copies.js) n copies act as 1, 2, 2.5, 2.8 ... toward x4
 function locketNova(g) {
   const guard = g.mods.armour * K.guardPerArmour, base = K.locketPerGuard * Math.min(guard, K.locketGuardCap) * copyEff(g.mods.locket);
   if (base <= 0) return;

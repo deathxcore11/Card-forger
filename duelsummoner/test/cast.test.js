@@ -20,17 +20,18 @@ test('the cast: 2 starters, 16 duelists of the maps (Vesh and Oren among them), 
     assert.equal(D.model, 'd2-' + d.id); assert.ok(NEW_MODEL_IDS.has(D.model), D.model + ' is a baked body'); assert.equal(D.mouth, 'mouth-' + d.id); assert.ok(D.mouthName);
     assert.ok(MONSTERS[D.start], d.id + ' main ' + D.start); assert.ok(!mains.has(D.start), D.start + ' is the main of one duelist only'); mains.add(D.start);
     assert.ok(D.lore && D.idle, d.id + ' has its lore and its idle'); if (d.group !== 'start') assert.ok(D.line, d.id + ' has a line');
-    const g = new Game(3, { mode: 'run', duelist: d.id, offers: false, difficulty: 'easy' }); assert.equal(g.field.monsters[0].id, D.start, d.id + ' starts a run with its main summon'); }
+    const g = new Game(3, { mode: 'run', duelist: d.id, offers: false, difficulty: 'easy' }); if (d.id === 'thrum') assert.deepEqual(g.fusionIds, ['fx:' + D.start + '+sx-thrum-rod-heron'], 'Thrum opens with his main already fused (UNLOCK-16)'); else assert.equal(g.field.monsters[0].id, D.start, d.id + ' starts a run with its main summon'); }
   assert.deepEqual([DUELISTS.brann.start, DUELISTS.pell.start, DUELISTS.nemesh.start, DUELISTS.wend.start, DUELISTS.kael.start, DUELISTS.mira.start], ['pebble-golemling', 'coin-crab', 'sx-nemesh-riddle-cub', 'dust-lark', 'ember-wyvern', 'rune-apprentice']);
   assert.equal(mouthOf('pell', 2), 'mouth-pell-n'); assert.equal(mouthOf('brann', 1), 'mouth-brann-e');
 });
-test('the cast: three a map, the first earned from Medium, the second and the secret on Hard; a secret duelist has a four-step hunt and four summons', () => {
-  assert.deepEqual(duelistsOf('desert'), { first: 'brann', second: 'pell', secret: 'nemesh' });
-  for (const m of CAST_MAPS) { const T = duelistsOf(m); assert.ok(T && T.first && T.second && T.secret, m);
+test('the cast: two world-duel rivals and a hunted secret a map (the secret map: its hunted secret only), the first earned from Medium, the second and the secret on Hard; a secret duelist has a four-step hunt and four summons', () => {
+  assert.deepEqual(duelistsOf('desert'), { first: 'brann', second: 'pell', secret: 'nemesh' }); assert.deepEqual(CAST_MAPS, ['desert', 'ashen-orchard', 'frostbound-archive', 'secret'], 'MAP-30');
+  assert.deepEqual(duelistsOf('secret'), { first: null, second: null, secret: 'matins' }); assert.equal(duelistsOf('kite-steppe'), null, 'a cut map has no duelists');
+  for (const m of CAST_MAPS.filter(m => m !== 'secret')) { const T = duelistsOf(m); assert.ok(T && T.first && T.second && T.secret, m);
     assert.deepEqual([DUELISTS[T.first].unlock.difficulty, DUELISTS[T.second].unlock.difficulty, DUELISTS[T.secret].unlock.difficulty], ['medium', 'hard', 'hard']);
     const S = DUELISTS[T.secret]; assert.equal(S.hunt.length, 4); assert.equal(S.summons.length, 4); assert.equal(S.summons[0], S.start); for (const id of S.summons) assert.ok(MONSTERS[id] && /^sx-/.test(id)); }
   assert.ok(!metOn('brann', 'easy') && metOn('brann', 'medium') && metOn('brann', 'hard') && !metOn('pell', 'medium') && metOn('pell', 'hard') && !metOn('wend', 'hard'));
-  assert.equal(CAST.filter(d => d.group === 'rival').reduce((a, d) => a + DUELISTS[d.id].unlock.price, 0) + 8 * SECRET_PRICE, 44000, 'the 24 cost 44,000 in all'); assert.deepEqual([RIVAL_PRICE[0], RIVAL_PRICE[7]], [500, 2000]);
+  assert.equal(CAST.filter(d => d.group === 'rival').reduce((a, d) => a + DUELISTS[d.id].unlock.price, 0) + 8 * SECRET_PRICE, 44000, 'the 24 cost 44,000 in all'); assert.deepEqual([RIVAL_PRICE[0], RIVAL_PRICE[1]], [500, 2000]);
 });
 test('the cast: the words are the duelist thread\'s (court-meet-lines.json, secret-duelists-data.json)', { skip: !json('court-meet-lines.json') }, () => {
   const M = json('court-meet-lines.json').duelists, S = json('secret-duelists-data.json').duelists;
@@ -41,7 +42,7 @@ test('the cast: the words are the duelist thread\'s (court-meet-lines.json, secr
 test('the cast: earned on its map, then bought with gold; a map whose duels are not built shows only its name; the free starters are not changed here', () => {
   const meta = defaultMeta(), free = meta.duelists.slice(); assert.deepEqual(free, STARTER.duelists);
   assert.deepEqual(duelistState(meta, 'brann'), { state: 'locked', price: 500, line: 'Land 300 landing slams.', map: 'The Open Desert', built: true });
-  assert.deepEqual(duelistState(meta, 'juno'), { state: 'locked', price: 1000, line: 'Ride the Grave Road end to end, no bail.', map: 'Kite Steppe', built: false });       // (UNLOCK-14: a feat names itself; Brann is still earned by beating him too)
+  assert.deepEqual(duelistState(meta, 'juno'), { state: 'locked', price: 1000, line: 'Ride the Grave Road end to end, no bail.', map: 'The Open Desert', built: true });       // (UNLOCK-14: a feat names itself; Brann is still earned by beating him too)
   assert.equal(lockLine('nemesh'), 'Find and beat Nemesh in the Open Desert on Hard, then 3,000 Tribute.'); assert.equal(duelistState(meta, 'wend').state, 'open');
   assert.equal(buyDuelist(meta, 'brann', 9999), -1, 'not before it is earned');
   assert.deepEqual(earnDuelist(meta, 'pell', 'medium'), { duelist: null, summons: [] }, 'Pell is earned on Hard only');

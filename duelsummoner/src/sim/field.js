@@ -5,7 +5,8 @@ import { MONSTERS, FUSIONS, SPELLS, DUELISTS, OFFER, LEVELS, FIELD_RULES, XP, fo
 import { rollSummon, mergeMods, mergeSlot4, rollSlot4, rollLevelStep, applyStep, stepText, powerOf, modOf, SUMMON_TIERS } from '../data/summonMods.js';
 import { rollTier, rarityCtx, RARITY } from '../data/rarity.js';       // every rarity roll's odds, clock and luck
 import '../data/basics.js';
-import '../data/court.js';       // the Court's summons and Wend, Senna and the five gods join MONSTERS and DUELISTS (the Court's summons are owned only once won)       // the whole roster joins MONSTERS (offered only in a game made with { roster: true })
+import '../data/court.js';
+import { SECRET_WAKES } from '../data/secretWakes.js';       // the Court's summons and Wend, Senna and the five gods join MONSTERS and DUELISTS (the Court's summons are owned only once won)       // the whole roster joins MONSTERS (offered only in a game made with { roster: true })
 import '../data/duelists.js';       // the rest of the cast joins DUELISTS: the 16 duelists of the maps and the 8 secret duelists, each with its model, mouth, main summon and words
 import { BOARDS } from '../data/boards.js';
 import { addFx } from './combat.js';
@@ -18,6 +19,7 @@ import { RECIPES, TIERS, ELEMENTS } from '../data/elements.js';
 import { fuseRoles, primaryRole } from '../data/roles.js';
 import { elderOf, rosterOf, FUSION_LIST, GODS, SECRETS } from '../data/roster.js';
 import { ITEMS, BLESSINGS, ITEM_CAPS, liveItem } from '../data/items.js';
+import { canTake, itemCard, copyEff } from './copies.js';
 import { addLineTake, nextRank, rankLabel, lineSays } from '../data/boonlines.js';
 import { payGold } from './econ.js';
 import { mutationFor } from './fusion.js';
@@ -109,7 +111,8 @@ function recomputeStats(g) {
   const src = {};                                                                   // stat mod key -> [[source name, value], ...]
   const note = (key, name, v) => { if (v && STAT_BY_MOD[key]) (src[key] || (src[key] = [])).push([name, v]); };
   if (g.metaMods) for (const k of Object.keys(g.metaMods)) note(k, 'Deck Box', g.metaMods[k]);
-  for (const id of (g.items || [])) { addMods(ITEMS[id].mods); for (const k of Object.keys(ITEMS[id].mods)) note(k, ITEMS[id].name, ITEMS[id].mods[k]); }
+  const nth = {}; for (const id of (g.items || [])) { const n = nth[id] = (nth[id] | 0) + 1; addMods(ITEMS[id].mods, liveItem(id) && n > 1 ? copyEff(n) - copyEff(n - 1) : 1);       // a live item's later copies by the falling returns (ITEM-01)
+    for (const k of Object.keys(ITEMS[id].mods)) note(k, ITEMS[id].name, ITEMS[id].mods[k]); }
   const lineN = {};
   (g.blessings || []).forEach((id, i) => { const m = (g.blessingMult && g.blessingMult[i]) || 1; if (BLESSINGS[id].line) { lineN[id] = (lineN[id] | 0) + 1; addLineTake(M, id, lineN[id], m); return; } addMods(BLESSINGS[id].mods, m); for (const k of Object.keys(BLESSINGS[id].mods)) note(k, BLESSINGS[id].name, WHOLE[k] ? Math.round(BLESSINGS[id].mods[k] * m) : BLESSINGS[id].mods[k] * m); });
   tomeStats(g, M, note);       // the Spells are tomes (5 Dec): one stat each, for every summon and its Fusions (src/sim/tomes.js)
@@ -200,6 +203,16 @@ export function doFusion(g, id) {
   g.fusions++; if (leaves(id) >= 4) tf(g, 'tfQuads'); { const k = fusionKind(id); if (k === 'god') g.godFusions++; else if (k === 'secret') g.secretFusions++; }       // the score's God and Secret terms and the save's God Fusion count read these
   g.fusionIds.push(id); recompute(g); g.event('banner', FUSIONS[id].name + ' is summoned!'); g.event('summon', id); g.event('fused', id);
   return true;
+}
+// a secret duelist's opening (UNLOCK-16, src/data/secretWakes.js): a run as Thrum starts with the Fusion of his Pendulum Mantis and Rod Heron already made, both brought to the
+// Fusion level first so the Fusion is the one any run would make. The others' openings are data only (their maps are not made). Returns true when an opening was applied.
+export function wakeOpening(g) {
+  const W = SECRET_WAKES[g.field && g.field.duelist], O = W && W.opening; if (!O || !O.built || O.kind !== 'fusion') return false;
+  const f = g.field, [a, b] = O.parents, FL = FIELD_RULES.fusionLevel, ia = f.monsters.findIndex(m => m && m.id === a); if (ia < 0 || !MONSTERS[b]) return false;
+  const ib = f.monsters.findIndex((m, i) => !m && i !== ia); if (ib < 0) return false;
+  f.monsters[ia].level = FL; f.monsters[ib] = newMonster(b, FL, g.rcos); f.monsters[ib].rar = f.monsters[ia].rar;
+  const id = anyFusion(a, b); if (!id || !doFusion(g, id)) { f.monsters[ib] = null; return false; }
+  g.event('banner', 'Thrum keeps time: the run opens with ' + FUSIONS[id].name + ' already made.'); return true;
 }
 // what a Fusion is: 'god' when the roster names it a God (two named Fusions), 'secret' for a Secret (two Gods) or an Elder Secret (two Court God summons of different gods), else 'fusion'
 export function fusionKind(id) { const D = FUSIONS[id]; if (!D) return null; if (D.elder) return 'secret'; const N = D.named ? rosterOf(D.named) : null; return N && (N.kind === 'god' || N.kind === 'secret') ? N.kind : 'fusion'; }
@@ -293,7 +306,7 @@ export function swapCards(g, have) {
   return out;
 }
 
-// two summons at their cap: the level-up that follows offers their Fusion, first in the row (owner, 28 Nov); a chest still offers it too
+// two summons at their cap: the level-up that follows offers their Fusion, first in the row (owner, 28 Nov); on the big desert a chest no longer does (CARD-01, 11 Dec)
 function withFusion(g, cards) {
   const ready = fusionsReady(g).filter(id => !isNested(id)); if (!ready.length || cards.some(c => c.kind === 'fusion')) return cards;       // a third parent is added at a Reactor, never here
   const fc = { id: ready[0], kind: 'fusion', isNew: true, to: 1, rarity: 'epic' };
@@ -328,18 +341,25 @@ export function rollItemTier(g, chest) {
 // to deal the whole planned pool. Cut items (5 Dec plan) are never dealt where the game ships (the app and the balance sim set itemArt); the old test modes keep their old pools.
 export const itemHasArt = id => ART_IDS.has('it-' + id);
 export const artOk = (g, id) => !(g.opts && g.opts.itemArt) || (liveItem(id) && (g.opts.itemArt === 'all' || itemHasArt(id)));
-export function itemPool(g, tier) { return Object.keys(ITEMS).filter(id => (g.big || !ITEMS[id].big) && artOk(g, id) && ITEMS[id].rarity === tier && !(ITEMS[id].unique && g.items.includes(id)) && (!g.unlockedItems || g.unlockedItems.has(id))); }
+export function itemPool(g, tier) { return Object.keys(ITEMS).filter(id => (g.big || !ITEMS[id].big) && artOk(g, id) && ITEMS[id].rarity === tier && canTake(g, id) && (!g.unlockedItems || g.unlockedItems.has(id))); }
+// Pick 1 of 3 (the score sign, and the Witness Stones: src/sim/pockets.js): an item; step 1 one, step 2 a choice of two, step 3 a choice of three; each card's tier rolled like a chest's
+export function pickOffer(g, n, source) {
+  const ids = [], cards = []; for (let k = 0; k < n; k++) { let ti = TIERS4.indexOf(rollItemTier(g, { kind: 'chest' })), pool = []; while (ti >= 0 && !(pool = itemPool(g, TIERS4[ti]).filter(id => !ids.includes(id))).length) ti--;
+    if (!pool.length) for (ti = 0; ti < 4 && !pool.length; ti++) pool = itemPool(g, TIERS4[ti]).filter(id => !ids.includes(id)); if (!pool.length) break; const id = pool[Math.floor(g.rl() * pool.length)]; ids.push(id); cards.push(itemCard(g, id)); }
+  if (!cards.length) { g.event('banner', 'This place has nothing left to give.'); return false; }
+  g.offer = { type: 'item', cards, leave: true, source }; g.event('offer', null); return true;
+}
 // the offer a chest opens: one item of the rolled tier (a tier with nothing left steps down); null when there is nothing at all
 export function itemChestOffer(g, chest) {
   if (!chest.rolled) chest.rolled = rollItemTier(g, chest);
   let ti = TIERS4.indexOf(chest.rolled), ids = itemPool(g, TIERS4[ti]); while (!ids.length && ti > 0) { ti--; ids = itemPool(g, TIERS4[ti]); }
   if (!ids.length) for (ti = 0; ti < 4 && !ids.length; ti++) ids = itemPool(g, TIERS4[ti]);
   if (!ids.length) return null; const id = ids[Math.floor(g.rl() * ids.length)], tier = ITEMS[id].rarity; chest.rarity = chest.rolled = tier;
-  return { type: 'chest', itemChest: true, cards: [{ id, kind: 'item', isNew: true, to: 1, rarity: tier }], leave: false, chest, reveal: tier };
+  return { type: 'chest', itemChest: true, cards: [itemCard(g, id)], leave: false, chest, reveal: tier };
 }
 export function openChest(g, chest) {
   if (chest.kind === 'reactor') { g.offer = { type: 'reactor', cards: fusionsReady(g).map(id => ({ id, kind: 'fusion', isNew: true, to: 1, rarity: 'epic' })).concat([{ id: 'overcharge', kind: 'overcharge', isNew: true, to: 1, rarity: 'rare' }]), leave: true, chest }; g.event('offer', null); return; }
-  const ready = fusionsReady(g);
+  const ready = g.big ? [] : fusionsReady(g);       // CARD-01 (his tap 11 Dec 4:53 PM ET): on the big desert a chest gives items only, never a Fusion; a Fusion comes from a level-up
   if (ready.length) { g.offer = { type: 'fusion', cards: ready.map(id => ({ id, kind: 'fusion', isNew: true, to: 1, rarity: 'epic' })), leave: true, chest }; }
   else if (g.big) { const o = itemChestOffer(g, chest); if (!o) { g.event('banner', 'Nothing in this chest you can use.'); return; } g.offer = o; }
   else { const cards = dealOrder(g, buildOffer(g, OFFER.chestRarityFloor)); if (!cards.length) { g.event('banner', 'Nothing in this chest you can use.'); return; } g.offer = { type: 'chest', cards, leave: true, chest }; }
@@ -400,7 +420,7 @@ export function tributeCard(g, c) {
   list[c.index] = null; bonus[c.index] = (bonus[c.index] || 0) + E_ALTAR.tributeBonus;
   recompute(g); g.event('banner', cardDef(c.id).name + ' is given up. The next card in that zone starts +' + E_ALTAR.tributeBonus + ' levels.');
 }
-export function addItem(g, id) { if (ITEMS[id].unique && g.items.includes(id)) return false; g.items.push(id); recompute(g); g.event('banner', ITEMS[id].name + ': ' + ITEMS[id].text); return true; }
+export function addItem(g, id) { if (!canTake(g, id)) return false; g.items.push(id); recompute(g); g.event('banner', ITEMS[id].name + ': ' + ITEMS[id].text); return true; }
 export const lineHeld = (g, id) => (g.blessings || []).reduce((n, b) => n + (b === id ? 1 : 0), 0);       // takes of one boon line so far this run
 export function addBlessing(g, id, mult) { mult = mult || 1;
   if (BLESSINGS[id].line) { const rank = nextRank(lineHeld(g, id)); if (!rank) return; g.blessings.push(id); (g.blessingMult || (g.blessingMult = [])).push(mult); recompute(g); g.event('banner', rankLabel(id, rank) + '. ' + lineSays(id, rank, mult)); return; }

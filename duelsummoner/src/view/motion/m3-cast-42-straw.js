@@ -1,4 +1,4 @@
-// ---------- Motion cast: Straw, Practice Duelist (Kite Steppe, rival). DESIGN ONLY. Parts: card (the barn door) trail legs (the post) torso head arm.
+// ---------- Motion cast: Straw, Practice Duelist (The Open Desert, rival). DESIGN ONLY. Parts: card (the barn door) trail legs (the post) torso head arm.
 // How it moves: it does not. Nobody has seen it move. The barn door floats, creaks and flips under it, the crow on the back end of the
 // crossbar hops, pecks and caws (the crow is part of 'arm', so the crossbar dips and rocks with the bird's weight), and Straw itself stays
 // as rigid as a post. When it does change pose it happens between one frame and the next (ease 'h': held, then stepped), as if you had

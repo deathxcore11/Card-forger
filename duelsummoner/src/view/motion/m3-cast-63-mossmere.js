@@ -1,4 +1,4 @@
-// ---------- Motion cast: Mossmere, the Rot Stag (Sporefen secret duelist, Poison). DESIGN ONLY. Parts: card trail legs torso cape armL armR head ringA.
+// ---------- Motion cast: Mossmere, the Rot Stag (Ashen Orchard secret duelist, Poison). DESIGN ONLY. Parts: card trail legs torso cape armL armR head ringA.
 // The bog-oak staff with the caged wisp is in armL (the front hand, at +x); its foot rests on the card. The back hand (armR) trails roots.
 // ringA is the cloud of spores turning round him; cape is the moss cloak; the spore heart is in the torso (fx.glow swells its halo).
 // How he moves: hardly at all, and that is the menace. A slow, deep sway like a drowned tree in current, the skull tilting the way a stag

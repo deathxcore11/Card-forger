@@ -1,4 +1,4 @@
-// ---------- Motion cast: Juno, Storm Courier (Kite Steppe, Wind). DESIGN ONLY. Parts: card trail legs torso armL armR head scarf kite.
+// ---------- Motion cast: Juno, Storm Courier (The Open Desert, Wind). DESIGN ONLY. Parts: card trail legs torso armL armR head scarf kite.
 // How she moves: small, quick and light as a blown letter. She bounces on the off-beats, pops far higher than her size, and lets the kite
 // carry her: every big move starts with the kite taking the wind and ends with the tall bent hat and the scarf whipping after her.
 // Seen on the sheets: her back arm (armR) is tucked into the jacket and mailbag (almost nothing of it is left after the parts are deduped), so she

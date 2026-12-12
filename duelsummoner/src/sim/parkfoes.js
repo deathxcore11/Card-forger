@@ -9,7 +9,8 @@
 //   enemy zone     { k: 'enemyzone', r: 24, wave }  in a run, while the rider is in the park the horde's spawns come from inside the ring (zoneSpawn, called by stages.js spawner) and are of the
 //                  wave's kind (husks: husks, scarabs: scarabs, mixed: the stage's own mix, none: nothing spawns in that park). In a Test Drop, a small steady trickle of that wave kind.
 //   camp           { k: 'camp' }  riding within CAMP.r of it heals the rider by a rest's share of the missing life (RUNSPEC.descentHeal, the Descent's: the game's only rest) once per visit, and
-//                  puts a Broker at the camp for the action button (src/sim/world.js campBroker, the same shop the map's vendor opens).
+//                  holds the Press (src/sim/press.js; his tap 11 Dec 4:53 PM ET, where the Broker's old shop stood): stay in its light (PRESS.light) while your summons make PRESS.kills
+//                  kills and it presses a second copy of an item you hold; leaving the light resets the count; two pressings, then the plate cracks.
 //   meeting spot   { k: 'duelmeet' }  src/sim/duel.js rivalRings counts a built place's mark as a rival ring for a run; a Test Drop wakes the map's first duelist there (wakeAltar) to be met.
 //   boss landing   { k: 'bossarrive' }  startBoss (src/sim/specials.js) lands the stage's gate boss there (bossArrival). A Test Drop has no gate boss: it does nothing there.
 // Events (view and sound): parkfoe (x, z, 1 guardian | 0 elite, key) a foe stands at its spot   parkfoefall (x, z, 1 guardian | 0 elite, key)  it fell, its chest is down   camprest (x, z, healed, key)
@@ -19,7 +20,7 @@ import { heightAt } from './terrain.js';
 import { spawnSpecial } from './specials.js';
 import { spawnEnemy, enemyCount } from './enemies.js';
 import { wakeAltar } from './duel.js';
-import { campBroker } from './world.js';
+import { PRESS, newPress, pressEarn } from './press.js';
 import { STAGES, RUNSPEC } from '../data/stages.js';
 import { cos, sin } from './dmath.js';
 import { healP } from './items4.js';
@@ -35,7 +36,7 @@ export function foesState(P, PO) {
   return {
     foes: (PO.foes || []).map(F => { const w = at(F.u, F.v); return { id: F.id, i: F.i, kind: F.kind, who: F.who, r: F.r, leash: F.leash, chest: F.chest, unlock: F.unlock, x: w[0], z: w[1], made: false, sp: null }; }),
     ezones: (PO.ezones || []).map(Z => { const w = at(Z.u, Z.v); return { i: Z.i, x: w[0], z: w[1], r: Z.r, wave: Z.wave }; }),
-    camps: (PO.camps || []).map(C => { const w = at(C.u, C.v); return { id: C.id, i: C.i, x: w[0], y: P.hc + (C.y !== null ? C.y : 0), z: w[1], used: false, broker: null }; }),
+    camps: (PO.camps || []).map(C => { const w = at(C.u, C.v), y = P.hc + (C.y !== null ? C.y : 0); return { id: C.id, i: C.i, x: w[0], y, z: w[1], used: false, press: newPress(w[0], y, w[1]) }; }),
     meets: (PO.meets || []).map(M => { const w = at(M.u, M.v); return { i: M.i, x: w[0], z: w[1], made: false }; })
   };
 }
@@ -71,16 +72,18 @@ export function foesEnter(g, S, PS) {
   for (const F of PS.foes) if (!F.made) spawnFoe(g, PS, F);
   if (g.opts && g.opts.test) for (const M of PS.meets) if (!M.made) { M.made = true; const D = wakeAltar(g, null, M.x, M.z); if (D) { g.emit('parkmeet', M.x, M.z, 0, PS.key); g.event('banner', D.name + ' waits here to be met.'); } break; }       // (a run has its rings: duel.js rivalRings)
 }
-export function foesLeave(g, S) { S.ezones = null; g.campBroker = null; }
+export function foesLeave(g, S, PS) { S.ezones = null; if (PS) for (const C of PS.camps) C.press.k = 0; }       // leaving the park leaves the Press's light
 
-export function foesTick(g, S, PS, P, dt) {
+export function foesTick(g, S, PS, P, dt, E) {
   const p = g.p;
   if (PS.camps.length) {
     let near = null;
     for (const C of PS.camps) { const dx = p.x - C.x, dz = p.z - C.z; if (dx * dx + dz * dz > CAMP.r * CAMP.r || Math.abs(p.y - C.y) > CAMP.dy) continue; near = C;
       if (!C.used) { C.used = true; const lost = p.maxHp - p.hp, heal = healP(g, lost * RUNSPEC.descentHeal); g.emit('camprest', C.x, C.z, heal, PS.key); g.event('banner', 'You rest at the camp.' + (heal > 0 ? ' +' + Math.round(heal) + ' life.' : '')); } }
-    if (near && !near.broker) near.broker = campBroker(g, near.x, near.y, near.z);
-    g.campBroker = near && near.broker || null;
+    for (const C of PS.camps) { const X = C.press; if (X.cracked) continue; const dx = p.x - C.x, dz = p.z - C.z, lit = dx * dx + dz * dz <= PRESS.light * PRESS.light && Math.abs(p.y - C.y) <= PRESS.dy;
+      if (!lit) { if (X.k) g.emit('pressfill', C.x, C.z, 0, 0); X.k = 0; continue; }       // leaving the light resets the count
+      const was = X.k; X.k += E && E.kills ? E.kills.length : 0; if (X.k !== was) g.emit('pressfill', C.x, C.z, Math.min(X.k, PRESS.kills), PRESS.kills);
+      if (X.k >= PRESS.kills) { pressEarn(g, X, S.queue); g.event('banner', X.cracked ? 'The Press is ready: its last pressing.' : 'The Press is ready: a second copy of an item you hold.'); } }
   }
   if (PS.ezones.length && g.opts && g.opts.test) {       // a Test Drop: the wave trickles in so the zone can be tried (a run's own horde comes from zoneSpawn)
     S.trickT = (S.trickT || 0) + dt; if (S.trickT >= TRICKLE.every) { S.trickT = 0; const Z = PS.ezones[(S.trickN || 0) % PS.ezones.length]; S.trickN = (S.trickN || 0) + 1;

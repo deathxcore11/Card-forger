@@ -32,6 +32,8 @@ import { balanceK, tfBest } from './tomes.js';
 import { boundFolio } from './field.js';
 import { layWire } from './wires.js';
 import { brokerBank, brokerBail } from './broker.js';
+import { pocketBank, pocketBail, pocketLand } from './pockets.js';
+import { thrumLand } from './wake.js';
 
 export const RIDE = { mountAt: 10.5, dismountAt: 7, top: 24, push: 6, pushTo: 12.5, friction: 0.55, soft: 2.2, downhill: 10, carve: 2.6, airTurn: 1.0, crouchMax: 0.5, popLo: 2.2, popHi: 4.5,
   snap: 2.4, flipTime: 0.42, spinRate: 9.42, landTol: 0.52, bailT: 0.6, revertWin: 0.28, balDrift: 0.9, balFix: 2.6, sparkR: 2.5, sparkDmg: 7, sparkEvery: 0.2, gravity: 28, kickRun: 0.4, kickTo: 12.5, brake: 16, holdMin: 8.5, crouchPush: 9, crouchTo: 26, sloppyTol: 1.396, sloppyKeep: 0.8, sloppyPay: 0.5, fallToSpeed: 0.8, wallTall: 1.6 };       // wallTall: a wall ride needs a wall that stands this far over the card (a ledge or a kerb brushed in the air is not a wall)
@@ -117,7 +119,7 @@ function bank(g, r) {
     else if (T === 3 || r.lastLoopT > g.t - 2) { r.echo = { t: 0.35, x: p.x, y: p.y, z: p.z, rad, dmg: dmg * 0.6 }; g.emit('slamland', p.x, p.z, 3); } g.curSrc = s0; }
   // every summon on the field strikes at once with the landing (their cooldowns end now)
   if (g.field && g.field.monsters && (r.bankSpecial || v >= 600) && !((r.volleyT || -9) > g.t - 6)) { r.volleyT = g.t; g.chorusN = (g.chorusN || 0) + 1; let n = 0; for (const m of g.field.monsters) if (m) { m.cd = Math.min(m.cd, 0); n++; } if (n) g.emit('volley', p.x, p.z, v); }       // the chorus strike: a combo of 600 or more (two or three tricks) or a Special, at most every 6 s (a Special shares the gate: RIDE-07 makes a landed combo the strike, and no rule lets a Special skip its wait)
-  g.score2 = (g.score2 || 0) + v * F.step; g.emit('slam', p.x, p.z, rad); g.event('banked', v); brokerBank(g, v);
+  g.score2 = (g.score2 || 0) + v * F.step; g.emit('slam', p.x, p.z, rad); g.event('banked', v); brokerBank(g, v); pocketBank(g, v);
 }
 // for the tests and tools: a bail or a bank of the open combo, as the ride does them
 export const rideBail = (g, why) => { const r = g.p.ride; if (r) bail(g, r, why || 'balance'); };
@@ -126,7 +128,7 @@ export function knockOff(g) { const r = g.p.ride; if (!r || !r.on || r.bailT > 0
 function bail(g, r, why) {
   if (g.v2 && phoenix(g, why)) { r.manual = false; r.grabbing = false; r.flipT = 0; r.spin = 0; bank(g, r); return; }       // Phoenix Board: once a stage the bail is caught, the card lands clean and the combo banks
   const pts = Math.round(comboValue(r.combo) * lineMul(r)), X = x4Bail(g, r, why, pts);       // the bail family: Soft Wheels keeps some of the combo, Catch Breath holds Flow, Scar Ledger drops two steps, Spite Bell fires
-  endLine(g, r); r.vertPark = false; brokerBail(g);
+  endLine(g, r); r.vertPark = false; brokerBail(g); pocketBail(g); shrineBail(g);
   if (r.sealRun && Object.keys(r.sealRun).length) { r.sealRun = {}; litOf(g).ver++; } r.combo = newCombo(); r.grind = null; r.grindOwed = null;       // a bail puts the lit seal stones out
   r.manual = false; r.grabbing = false; r.flipT = 0; r.spin = 0; r.bailT = RIDE.bailT; r.speed *= 0.35; r.crouch = 0;
   const F = flowOf(g); for (let k = X ? X.steps : 1; k > 0 && F.step > 1; k--) { F.step--; g.event('flowdown', F.step); } F.xp = 0; F.idle = 0; g.emit('bail', g.p.x, g.p.z, 0); g.event('bailed', why || '');
@@ -308,11 +310,13 @@ function runThrough(g, p, r) {
 }
 // ---- shrines you ride (plan section 10): Ring Shrine, one lap of its ring rail grinded (a second lap lifts the tier); Gate Shrine, its five arches threaded in one go
 const TWO_PI = 6.283185307179586, wrapPi = a => (a > 3.141592653589793 ? a - TWO_PI : a < -3.141592653589793 ? a + TWO_PI : a);
-function shrineTier(g) { const st = flowOf(g).step; return st >= 5 ? 'epic' : st >= 3 ? 'rare' : null; }
+export function shrineTier(g) { const st = flowOf(g).step; return st >= 5 ? 'epic' : st >= 3 ? 'rare' : null; }       // the boon ring's Flow floor (a ridden shrine's and a park Boon zone's alike)
 // rolling logs: roll for 4 s, slowing, flattening enemies in the way
 export function rollersTick(g, dt) {
   for (const L of g.world.rollers || []) { if (L.t <= 0) continue; L.t -= dt; const k = Math.max(0, L.t / 4); L.x += L.vx * k * dt; L.z += L.vz * k * dt; L.y = heightAt(L.x, L.z); L.spin += 9 * k * dt; const e = g.en; for (let i = 0; i < e.max; i++) { if (!e.alive[i]) continue; const dx = e.x[i] - L.x, dz = e.z[i] - L.z; if (dx * dx + dz * dz < 5) { const s0 = g.nameSrc('rolling-log'); damageEnemy(g, i, 12 * dt * 10, { noCrit: true }); g.curSrc = s0; } } }
 }
+// Full Moon Seal on a ridden shrine (one boon ring, Bible v127): a bail near a shrine already being ridden spoils its moon tier
+function shrineBail(g) { const p = g.p; for (const s of (g.world && g.world.shrines) || []) { if (s.done || s.form === 'stand' || !(s.charge > 0)) continue; const dx = p.x - s.x, dz = p.z - s.z; if (dx * dx + dz * dz <= 70 * 70) s.bailed = true; } }
 export function shrineRide(g, p, r, dt) {
   for (const s of g.world.shrines || []) {
     if (s.done || s.form === 'stand') continue; const dx = p.x - s.x, dz = p.z - s.z; if (dx * dx + dz * dz > 70 * 70) continue; const C = s.course || (s.course = shrineCourse(s.x, s.z));
@@ -389,7 +393,7 @@ function land(g, p, r, cmd) { r.climbTop = undefined; if (r.vert) r.vertG = 1.5;
   const why = r.grabbing ? 'grab' : r.flipT > 0.1 ? 'flip' : 'angle';       // a flip with 0.1 s or less to go finishes on touchdown (the feel pass: the finish grace)
   if (!clean && g.v2 && phoenix(g, why)) { clean = true; r.grabbing = false; }       // Phoenix Board: the bad landing is caught and lands clean
  r.spin = 0; r.flipT = 0; r.airT = 0;       // (the reason is read before the flip clock is cleared)
-  r.landKind = clean ? (sloppy ? 'sloppy' : 'clean') : 'bail'; r.landKindT = 1.2; g.event('landing', r.landKind);
+  r.landKind = clean ? (sloppy ? 'sloppy' : 'clean') : 'bail'; r.landKindT = 1.2; g.event('landing', r.landKind); pocketLand(g, r.landKind); thrumLand(g, r.landKind);
   if (!clean) { r.vert = false; r.vertKeep = 0; bail(g, r, why); return; }
   if (sloppy) { r.combo.pts *= RIDE.sloppyPay; r.stumbleT = 0.35; g.emit('stumble', p.x, p.z, rem); }
   if (r.vert) { r.vert = false; const tricked = r.combo.n > (r.vertN || 0), onArc = r.vertTan > 0 && !!arcAt(g, p), k = tricked ? BOWL.pump : onArc ? ARC.clean : BOWL.keep, cap = onArc ? Math.max(r.vertKeep || 0, RIDE.crouchTo) : RIDE.top;       /* (back on an arc clean: all the speed taken up the wall and 3% more, 6% after a trick, up to the crouch's own top: each pass can go a little higher, to a cap) */ r.speed = Math.min(cap, Math.max(r.speed, (r.vertKeep || 0) * k)); r.vertBack = r.speed; r.vertKeep = 0; } else r.vertBack = 0;       // back down a wall: the speed taken up it comes back, so two walls are a half pipe; a trick in that air pumps a little more

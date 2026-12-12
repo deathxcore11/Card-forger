@@ -1,4 +1,4 @@
-// ---------- Motion cast: Thrum, the Storm That Keeps Time (Stormglass Flats secret duelist, Lightning). DESIGN ONLY. Parts: card trail legs torso pend armL armR head.
+// ---------- Motion cast: Thrum, the Storm That Keeps Time (The Open Desert secret duelist, Lightning). DESIGN ONLY. Parts: card trail legs torso pend armL armR head.
 // How it moves: metronomic. Every move lands dead on the beat and nothing moves between beats that does not have to: a sharp tick down on the
 // beat, a slow rise after, holds in between. Huge and heavy, but exact. It counts in threes (its line: "One, two, three"). Its forearms are
 // drums: DR() brings them together in front of the belly to be struck. The copper pendulum on its chest (pend) is the heart of it: the engine

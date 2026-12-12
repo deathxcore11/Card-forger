@@ -287,7 +287,7 @@ function bandTempo() { const mc = musicClock(); if (!mc || !audio.ctx || !mc.bpm
 const PROOF = devParam('proof') !== null;       /* the speed rules test on the bell court (src/view/proofcard.js); #proof on the hosted copy */
 const game = new Game(/[?&]seed=(\d+)/.test(DQ) ? +/[?&]seed=(\d+)/.exec(DQ)[1] : MENU_SEED, { duelist, mode: 'run', world: withProps ? 'regions' : 'none', sample: /[?&]sample=1/.test(DQ), terrain: 'open', roster: !/[?&]roster=0/.test(DQ), theme: BOOT_THEME, card: !/[?&]foot=1/.test(DQ), flow: /[?&]flow=1/.test(DQ) ? 'v1' : 'v2', arch: RUN_ARCH || MENU_ARCH, gym: !TEST && /[?&]gym=1/.test(DQ), test: TEST, plan: !!TEST || !/[?&]plan=0/.test(DQ), feel3: PROOF || /[?&]feel3=1/.test(DQ), beat: /[?&]beat=1/.test(DQ) });       /* the hand-built map where one exists (src/data/plans); ?plan=0 for the seeded rooms */
 const MENU_TIME = { easy: 0, medium: 1, hard: 2 }[(LAST && LAST.diff) || 'easy'] | 0;       // SCR-39 (11 Dec): the menu's world is morning for Easy, evening for Medium, night for Hard (the difficulty last played)
-if (MENU_TIME > 0 && !TEST && game.stages && game.stages.length > MENU_TIME) { try { jumpToStage(game, MENU_TIME); } catch (e) { console.warn('menu world: no later time of day', e.message); } }       // the menu world is the last map at the time of day it was last ridden
+if (MENU_TIME > 0 && !TEST && game.stages) { try { jumpToStage(game, MENU_TIME); } catch (e) { console.warn('menu world: no later time of day', e.message); } }       // the menu world is the last map at the time of day it was last ridden (the menu game has 2 stages; jumpToStage widens the list, so Hard reaches night)
 // the test drop: every new run starts at the drop point; T, the pad's Select (View) or the on-screen button puts the rider back there at once
 function testReset() { if (!TEST || MODE !== 'play') return; const d = testDrop(game); if (d) { input.yaw = d.yaw; input.pitch = 0; chase.reset(); } }
 if (TEST) { const r0 = game.reset.bind(game), btn = testResetButton(testReset); game.reset = (...a) => { r0(...a); if (!testDrop(game)) { btn.textContent = 'NO PLACE ' + TEST.id; console.warn('test drop: the plan has no place ' + TEST.id); } }; window.addEventListener('keydown', e => { if (e.code === 'KeyT' && !e.repeat) testReset(); }); }
@@ -1023,14 +1023,14 @@ export function pickAndUse(cx, cy) {
 // Landmark tags: a short label over every landmark you are close to, saying what it is and what it gives, so nothing has to be guessed. Spent ones turn grey and stay.
 const tagEls = [], tagV = new T.Vector3();
 const doneAt = new Map();
-const SHRINE_ASK = { stand: 'Shrine: stand in the ring, pick a boon', ring: 'Ring Shrine: grind a lap of the ring rail (or stand in it)', gate: 'Gate Shrine: ride through all five arches in one go (or stand in it)', bowl: 'Bowl Shrine: ride three laps inside the stones (or stand in it)', spire: 'Spire Shrine: air past the needle above its gold band (or stand in it)', pipe: 'Pipe Shrine: ride a loop of its full pipe (or stand in it)' };
+const SHRINE_ASK = { stand: 'Shrine: stand in the ring, pick a boon', ring: 'Ring Shrine: grind a lap of the ring rail', gate: 'Gate Shrine: ride through all five arches in one go', bowl: 'Bowl Shrine: ride three laps inside the stones', spire: 'Spire Shrine: air past the needle above its gold band', pipe: 'Pipe Shrine: ride a loop of its full pipe' };
 const CHEST_REACH = 10;       /* a chest's name shows only within reach (10 m, under a second at speed); from further it is found by its column of light (src/view/column.js) and its pin on the map */
 function landmarkTags() {
   const W = game.world, p = game.p, out = [];
   const add = (o, text, cls, y, r = 30) => { const dx = o.x - p.x, dz = o.z - p.z, d2 = dx * dx + dz * dz; if (d2 < r * r && !(d2 < 36 && game.prompt)) out.push({ x: o.x, y: (o.y || 0) + y, z: o.z, text, cls, d2 }); };       // within 6 m the hint line has taken over (Hold the ring, open, buy): the label would sit on the rider
   if (W) {
     const spentFor = o => { if (!doneAt.has(o)) doneAt.set(o, performance.now()); return performance.now() - doneAt.get(o) < 3000; };       // a 'used' label fades out after 3 s (the object keeps its used colour)
-    for (const s of W.stones || []) if (!s.used || spentFor(s)) add(s, s.used ? 'Witness Stone: used' : 'Witness Stone: 1 item of 3', s.used ? 'spent' : 'free', 2.1);
+    for (const s of W.stones || []) if (!s.used || spentFor(s)) add(s, s.used ? 'Witness Stone: used' : 'Witness Stone: build score in its ring for 1 of 3', s.used ? 'spent' : 'free', 2.1);
     for (const s of W.shrines || []) if (!s.done || spentFor(s)) add(s, s.done ? 'Shrine of Tribute: done' : game.big ? (SHRINE_ASK[s.form] || SHRINE_ASK.stand) : 'Shrine of Tribute: hold the ring, pick a boon', s.done ? 'spent' : 'free', 2.4);
     if (W.broker) add(W.broker, 'The Broker', 'shop', 2.6);       /* no longer a shop (GOAL-19): his name alone; his hat shows the tier */
     if (W.altar && (!W.altar.used || spentFor(W.altar))) add(W.altar, W.altar.used ? 'Altar: used' : 'Altar of Tribute: banish or tribute', W.altar.used ? 'spent' : 'seal', 2.4);

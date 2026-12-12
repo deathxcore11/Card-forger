@@ -6,6 +6,7 @@ import { breakVasesNear, nearestProp, useProp } from '../src/sim/world.js';
 import { addItem, addBlessing, buildOffer } from '../src/sim/field.js';
 import { ENCOUNTERS as E } from '../src/data/encounters.js';
 import { ITEMS } from '../src/data/items.js';
+import { pocketBank, pocketBail, pocketTick, POCKET } from '../src/sim/pockets.js';
 
 const idle = { f: 0, r: 0, yaw: 0, jump: false, dash: false, slide: false, use: false };
 const quiet = g => { g.spawnAcc = -1e9; g.golemT = 1e9; g.flags.warden = g.flags.idols = true; g.boss.state = 'dead'; g.field.monsters.fill(null); g.cardT = 1e9; return g; };
@@ -49,12 +50,15 @@ test('vases break from a card shot or a dash, and drop coins, XP and sometimes a
   breakVasesNear(g, 0, 0, 0.5); assert.ok(g.pick.kind.filter((k, i) => g.pick.alive[i] && k === 2).length > hearts0, 'a banded vase always drops a heart');
 });
 
-test('Witness Stones: one free item from three, once per stone', () => {
+// Witness Stones folded into Pick 1 of 3 (his tap 11 Dec 4:53 PM ET, src/sim/pockets.js): no button and nothing free; score banked inside the ring pays 1, 1 of 2 or 1 of 3
+test('Witness Stones: score banked inside the ring earns Pick 1 of 3; a bail empties it; leaving after step 1 still pays; once per stone', () => {
   const g = quiet(new Game(5)); const s = g.world.stones[0]; at(g, s);
-  const hit = nearestProp(g); assert.equal(hit.type, 'stone'); useProp(g, hit);
-  assert.equal(g.offer.type, 'item'); assert.equal(g.offer.cards.length, 3); assert.ok(g.offer.cards.every(c => c.kind === 'item'));
+  assert.ok(!nearestProp(g) || nearestProp(g).obj !== s, 'no button at a stone');
+  pocketBank(g, POCKET.stoneN / 2); pocketBail(g); assert.equal(s.pts, 0, 'a bail empties the ring'); assert.equal(g.offer, null);
+  pocketBank(g, POCKET.stoneN); assert.equal(g.offer && g.offer.type, 'item'); assert.equal(g.offer.cards.length, 3, 'three steps: a choice of three'); assert.ok(g.offer.cards.every(c => c.kind === 'item'));
   const id = g.offer.cards[0].id; assert.ok(g.choose(0)); assert.ok(g.items.includes(id)); assert.equal(s.used, true);
-  assert.notEqual(nearestProp(g) && nearestProp(g).obj, s, 'a used stone cannot be used again');
+  pocketBank(g, POCKET.stoneN); assert.equal(g.offer, null, 'a used stone pays once');
+  const s2 = g.world.stones[1]; at(g, s2); pocketBank(g, POCKET.stoneN * 0.4); g.p.x += POCKET.stoneR + 5; pocketTick(g, 1 / 60); assert.equal(g.offer && g.offer.cards.length, 1, 'leaving after step 1 pays one item'); assert.ok(s2.used);
 });
 
 test('Relic Broker: nothing is bought; the action button only points at the circle', () => {

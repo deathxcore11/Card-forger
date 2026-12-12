@@ -8,6 +8,8 @@ import { parkResults } from '../src/sim/parkobj.js';
 import { damageSpecial, startBoss } from '../src/sim/specials.js';
 import { rivalRings, duelTick } from '../src/sim/duel.js';
 import { bossArrival, zoneSpawn, CAMP } from '../src/sim/parkfoes.js';
+import { PRESS } from '../src/sim/press.js';
+import { ITEMS } from '../src/data/items.js';
 import { nearestProp, useProp } from '../src/sim/world.js';
 import { enemyCount } from '../src/sim/enemies.js';
 import { RUNSPEC } from '../src/data/stages.js';
@@ -70,13 +72,33 @@ test('an enemy zone: a Test Drop trickles its wave kind inside the ring; none sp
   g.pobj.ezones[0].wave = 'mixed'; assert.equal(zoneSpawn(g, 'runner').kind, 'runner', 'mixed: the stage\'s own mix'); g.pobj.ezones[0].wave = 'none'; assert.deepEqual(zoneSpawn(g, 'husk'), { none: true }); g.pobj.ezones = null; assert.equal(zoneSpawn(g, 'husk'), null, 'in no zone: the horde as always');
 });
 
-test('a camp: riding in heals the descent\'s share of the missing life once per visit, and the camp\'s Broker answers the action button', () => {
+test('a camp: riding in heals the descent\'s share of the missing life once per visit, and it holds the Press, not the Broker', () => {
   const { g, P, ev } = load(rec([{ k: 'camp', u: 0, v: 20 }])); const p = g.p; g.god = false;
   ride(g, P, 0, -40, 2); p.hp = p.maxHp * 0.5; const hp0 = p.hp; ride(g, P, 0, 20 - CAMP.r - 3, 3); assert.equal(p.hp, hp0, 'outside the ring: nothing');
   ride(g, P, 0, 20 - CAMP.r + 1, 2); assert.ok(Math.abs(p.hp - (hp0 + (p.maxHp - hp0) * RUNSPEC.descentHeal)) < 1e-6, 'healed by ' + RUNSPEC.descentHeal + ' of the missing life: ' + p.hp); assert.ok(ev.some(e => e[0] === 'camprest'));
   const hp1 = p.hp; ride(g, P, 0, 20, 30); assert.equal(p.hp, hp1, 'once per visit');
-  const hit = nearestProp(g); assert.ok(hit && hit.type === 'broker', 'the Broker is here'); useProp(g, hit); assert.equal(g.offer, null, 'no shop: the Broker is a skating challenge');
-  ride(g, P, 0, -40, 3); assert.equal(g.campBroker, null, 'gone with the camp'); ride(g, P, 300, 0, 3); p.hp = p.maxHp * 0.5; ride(g, P, 0, 20, 2); assert.ok(p.hp > p.maxHp * 0.5, 'a new visit rests again');
+  const hit = nearestProp(g); assert.ok(!hit || hit.type !== 'broker', 'no Broker at the camp'); assert.equal(g.campBroker, undefined);
+  ride(g, P, 300, 0, 3); p.hp = p.maxHp * 0.5; ride(g, P, 0, 20, 2); assert.ok(p.hp > p.maxHp * 0.5, 'a new visit rests again');
+});
+// the Press at a camp (his tap 11 Dec 4:53 PM ET, src/sim/press.js): hold its light while the summons make the kill count; strict plate; two pressings, then it cracks
+const ofTier = t => Object.keys(ITEMS).filter(id => ITEMS[id].rarity === t && !ITEMS[id].unique && !ITEMS[id].cut);       // (11 Dec: only five live items are not one-copy: 2 Common, 3 Rare)
+test('a camp\'s Press: kills made while in its light earn a pressing; leaving resets the count; strict plate; two pressings, then the plate cracks', () => {
+  const { g, P, ev } = load(rec([{ k: 'camp', u: 0, v: 20 }])); const w = toWorld(P, 0, 20), kill = n => { for (let k = 0; k < n; k++) g.emit('kill', 0, w[0], w[1]); };
+  const c = ofTier('common')[0], e = ofTier('rare')[0]; g.items.push(c, e); g.forceChest = 'common';
+  ride(g, P, 0, 20, 2); kill(PRESS.kills - 1); ride(g, P, 0, 20, 1); assert.equal(g.offer, null, 'one kill short');
+  ride(g, P, 0, 20 + PRESS.light + 4, 1); ride(g, P, 0, 20, 1); kill(1); ride(g, P, 0, 20, 2); assert.equal(g.offer, null, 'leaving the light reset the count');
+  kill(PRESS.kills); ride(g, P, 0, 20, 2); assert.ok(g.offer && g.offer.cards.length === 1 && g.offer.cards[0].id === c && g.offer.cards[0].press, 'a Common plate presses the Common, never the Rare');
+  assert.ok(ev.some(x => x[0] === 'presslit')); g.offer = null;
+  kill(PRESS.kills); ride(g, P, 0, 20, 2); assert.ok(g.offer && g.offer.cards[0].press, 'the second pressing'); assert.ok(ev.some(x => x[0] === 'presscrack'), 'then the plate cracks'); g.offer = null;
+  kill(PRESS.kills * 2); ride(g, P, 0, 20, 3); assert.equal(g.offer, null, 'a cracked plate presses nothing');
+});
+test('a Legendary plate presses Epic or lower and gives both pressings at once; nothing under the plate keeps the pressing', () => {
+  const { g, P } = load(rec([{ k: 'camp', u: 0, v: 20 }])); const w = toWorld(P, 0, 20), kill = n => { for (let k = 0; k < n; k++) g.emit('kill', 0, w[0], w[1]); };
+  const e = ofTier('rare')[0]; g.items.push(e); g.forceChest = 'legendary';
+  ride(g, P, 0, 20, 2); kill(PRESS.kills); ride(g, P, 0, 20, 2); assert.ok(g.offer && g.offer.cards[0].id === e, 'a Rare is pressed under a Legendary plate'); g.offer = null; ride(g, P, 0, 20, 2); assert.ok(g.offer && g.offer.cards[0].id === e, 'and the second pick comes at once'); g.offer = null;
+  const h = load(rec([{ k: 'camp', u: 0, v: 20 }])), w2 = toWorld(h.P, 0, 20); h.g.items.push(ofTier('rare')[0]); h.g.forceChest = 'common';
+  ride(h.g, h.P, 0, 20, 2); for (let k = 0; k < PRESS.kills; k++) h.g.emit('kill', 0, w2[0], w2[1]); ride(h.g, h.P, 0, 20, 2); assert.equal(h.g.offer, null, 'nothing at or under a Common plate');
+  const C = h.g.pobj.parks[Object.keys(h.g.pobj.parks)[0]].camps[0].press; assert.equal(C.uses, 2, 'the pressing is kept'); assert.ok(!C.cracked);
 });
 
 test('a duelist meeting spot: in a Test Drop the map\'s first duelist waits there to be met; in a run it is a rival ring the seed can pick', () => {

@@ -11,9 +11,9 @@ import { placeSpec, toLocal, toWorld } from '../gen/world/places.js';
 import { parkObjectives, insideZone, pickupLocalY } from './parkobjformat.js';
 import { rideArcs } from './ridearcs.js';
 import { SIGNS, PARKOBJ, RIDER_MID } from '../data/parkobj.js';
-import { RIDE, FLOW, flowOf, comboValue, lineMul } from './ride.js';
+import { RIDE, FLOW, flowOf, comboValue, lineMul, shrineTier } from './ride.js';
 import { ITEMS } from '../data/items.js';
-import { rollItemTier, itemPool } from './field.js';
+import { rollItemTier, itemPool, pickOffer } from './field.js';
 import { parkBoon } from './world.js';
 import { payGold, purse } from './econ.js';
 import { STAKES, stakesOf } from './stakes.js';
@@ -27,6 +27,7 @@ import { hazardsOf, marksState, dangerTick, checkTick, chestTick, gapTick, swept
 import { openChest } from './field.js';
 import { altarWord } from '../data/unlockFeats.js';
 import { foesState, foesEnter, foesLeave, foesTick } from './parkfoes.js';
+import { newPress, pressEarn, pressOffer } from './press.js';
 
 const TAU = 6.283185307179586, PI = 3.141592653589793, TIERS = ['common', 'rare', 'epic', 'legendary'];
 const wrapA = a => { while (a > PI) a -= TAU; while (a < -PI) a += TAU; return a; };
@@ -93,7 +94,7 @@ export function parkObjTick(g, dt) {
   const key = P ? parkKey(P) : null;
   if (key !== S.cur) { if (S.cur) leavePark(g, S, S.parks[S.cur]); S.cur = key; if (P) enterPark(g, S, S.parks[key] || setupPark(g, S, P), P); }
   const PS = key ? S.parks[key] : null;
-  if (PS && P) { dangerTick(g, S, PS, P, dt); const a0 = [S.px, S.py + RIDER_MID, S.pz], b0 = [p.x, p.y + RIDER_MID, p.z]; checkTick(g, S, PS, P, a0, b0); chestTick(g, S, PS, P, a0, b0); gapTick(g, S, PS, P, r); foesTick(g, S, PS, P, dt); zonesTick(g, S, PS, P, r, dt, E); pickupsTick(g, S, PS, P, dt); clockTick(g, S, PS, dt); }
+  if (PS && P) { dangerTick(g, S, PS, P, dt); const a0 = [S.px, S.py + RIDER_MID, S.pz], b0 = [p.x, p.y + RIDER_MID, p.z]; checkTick(g, S, PS, P, a0, b0); chestTick(g, S, PS, P, a0, b0); gapTick(g, S, PS, P, r); foesTick(g, S, PS, P, dt, E); zonesTick(g, S, PS, P, r, dt, E); pickupsTick(g, S, PS, P, dt); clockTick(g, S, PS, dt); }
   flyTick(g, S, dt);
   if (!g.offer && S.queue.length) openOffer(g, S.queue.shift());
   S.px = p.x; S.py = p.y; S.pz = p.z; S.wasAir = !p.grounded; S.air = r && !p.grounded ? Math.max(S.air || 0, r.airT || 0) : 0;       // (the air's length is read on the tick it lands, before this clears it)
@@ -113,13 +114,14 @@ function leavePark(g, S, PS) {
   if (!PS) return;
   for (let i = 0; i < PS.zones.length; i++) { const Z = PS.zones[i]; if (Z.in) leaveZone(g, S, PS, Z, i); }
   if (PS.secs && !PS.cleared) restartVisit(g, PS);       // a timed park: what this visit took comes back with the clock
-  g.emit('parkin', PS.x, PS.z, 0, PS.key); foesLeave(g, S);
+  g.emit('parkin', PS.x, PS.z, 0, PS.key); foesLeave(g, S, PS);
 }
 // ---- zones ----
 function zonesTick(g, S, PS, P, r, dt, E) {
   const p = g.p, L = toLocal(P, p.x, p.z), u = L[0], v = L[1], grounded = p.grounded, landed = !!E.land, clean = E.land === 'clean' || E.land === 'sloppy';
   for (let i = 0; i < PS.zones.length; i++) {
-    const Z = PS.zones[i]; if (Z.done) continue;
+    const Z = PS.zones[i]; if (Z.done && !(Z.press && Z.press.uses > 0)) continue;
+    if (Z.done) { Z.done = false; Z.prog = 0; Z.q = 0; Z.k = 0; Z.t = 0; Z.in = false; }       // the Press's second pressing: the light is held again, from no kills
     const ins = insideZone(Z, P, u, v);
     if (E.bail && ins && !Z.lit && Z.sign === 'boon') Z.bailed = true;       // (Full Moon Seal: a boon filled with no bail inside it comes a rarity higher)
     if (ins && !Z.in) { Z.in = true; Z.prev = null; }
@@ -172,12 +174,12 @@ function wakeRing(g, P, Z) {       // survive: the ring wakes two hunters at its
 }
 // ---- rewards ----
 function fire(g, S, PS, Z, i) {
-  if (Z.done) return; Z.done = true; Z.in = false; const p = g.p;
+  if (Z.done) return; Z.done = true; Z.fired = true; Z.in = false; const p = g.p;
   g.emit('objdone', i, 0, 0, { key: PS.key, sign: Z.sign });
   switch (Z.sign) {
-    case 'boon': S.queue.push({ type: 'boon', x: p.x, y: p.y, z: p.z, lift: Math.max(0, Math.min(PARKOBJ.boonLift, Math.floor(Z.prog + 1e-9) - 1)), moon: !!(g.v2 && fullMoon(g) && !Z.bailed) }); break;
+    case 'boon': S.queue.push({ type: 'boon', x: p.x, y: p.y, z: p.z, lift: Math.max(0, Math.min(PARKOBJ.boonLift, Math.floor(Z.prog + 1e-9) - 1)), moon: !!(g.v2 && fullMoon(g) && !Z.bailed), floor: shrineTier(g) }); break;       // the Flow floor, as a ridden shrine's
     case 'pick3': S.queue.push({ type: 'pick', n: Math.max(1, Math.min(3, Math.floor(Z.prog * 3 + 1e-9))) }); break;
-    case 'press': S.queue.push({ type: 'press' }); break;
+    case 'press': pressEarn(g, Z.press || (Z.press = newPress(Z.x, p.y, Z.z)), S.queue); break;       // two pressings, then the plate cracks (src/sim/press.js)
     case 'wager': { const lo = STAKES.wager[0], hi = STAKES.wager[1], add = lo + Math.floor(g.rl() * (hi - lo + 1)); g.stakesAdd = (g.stakesAdd || 0) + add; g.wagersTaken = (g.wagersTaken | 0) + 1; g.stakes = stakesOf(g);
       const gold = g.big ? payGold(g, 'places', PARKOBJ.wagerGold) : purse(g, PARKOBJ.wagerGold); g.event('banner', 'Wager: ' + gold + ' Tribute now, Stakes +' + add + '% for the run.'); break; }
     case 'echo': g.bossEcho = (g.bossEcho | 0) + 1; g.event('banner', 'Boss echo. The next boss brings its echo and a second chest.'); break;
@@ -188,17 +190,9 @@ function fire(g, S, PS, Z, i) {
 }
 function openOffer(g, q) {
   if (q.type === 'chest') { openChest(g, q.size === 'super' ? { kind: 'sealed', park: true } : { kind: 'park', free: true, park: true }); return; }       // a super chest pays like the game's sealed chest (the Elite table), a lesser like its free chest (the Chest table)
-  if (q.type === 'boon') { parkBoon(g, q.x, q.y, q.z, q.lift, q.moon); return; }
-  if (q.type === 'pick') {       // an item: step 1 one, step 2 a choice of two, step 3 a choice of three; each card's tier rolled like a chest's
-    const ids = [], cards = []; for (let k = 0; k < q.n; k++) { let ti = TIERS.indexOf(rollItemTier(g, { kind: 'chest' })), pool = []; while (ti >= 0 && !(pool = itemPool(g, TIERS[ti]).filter(id => !ids.includes(id))).length) ti--;
-      if (!pool.length) for (ti = 0; ti < 4 && !pool.length; ti++) pool = itemPool(g, TIERS[ti]).filter(id => !ids.includes(id)); if (!pool.length) break; const id = pool[Math.floor(g.rl() * pool.length)]; ids.push(id); cards.push({ id, kind: 'item', isNew: true, to: 1, rarity: ITEMS[id].rarity }); }
-    if (!cards.length) { g.event('banner', 'This place has nothing left to give.'); return; }
-    g.offer = { type: 'item', cards, leave: true, source: { park: true } }; g.event('offer', null); return; }
-  if (q.type === 'press') {       // a second copy of one item held (a unique item has no copy); the plate's tier is rolled, and the held items at or under it are pressed first
-    const tier = TIERS.indexOf(rollItemTier(g, { kind: 'sealed' })), held = [...new Set(g.items || [])].filter(id => ITEMS[id] && !ITEMS[id].unique), under = held.filter(id => TIERS.indexOf(ITEMS[id].rarity) <= tier), from = (under.length ? under : held).slice(), pick = [];
-    while (pick.length < 3 && from.length) pick.push(from.splice(Math.floor(g.rl() * from.length), 1)[0]);
-    if (!pick.length) { const gold = g.big ? payGold(g, 'places', PARKOBJ.wagerGold) : purse(g, PARKOBJ.wagerGold); g.event('banner', 'The Press has nothing of yours to copy: ' + gold + ' Tribute instead.'); return; }
-    g.offer = { type: 'item', cards: pick.map(id => ({ id, kind: 'item', isNew: false, to: (g.items.filter(x => x === id).length) + 1, rarity: ITEMS[id].rarity, press: true })), leave: true, source: { park: true } }; g.event('offer', null); }
+  if (q.type === 'boon') { parkBoon(g, q.x, q.y, q.z, q.lift, q.moon, q.floor); return; }
+  if (q.type === 'pick') { pickOffer(g, q.n, { park: true }); return; }
+  if (q.type === 'press') { pressOffer(g, q.press); return; }       // the Press (src/sim/press.js): strict plate, two pressings
 }
 // ---- pickups ----
 function pickupsTick(g, S, PS, P, dt) {
@@ -255,7 +249,7 @@ function restartVisit(g, PS) {
 }
 // cleared: every token taken (a park with tokens), else every zone fired
 function parkCheck(g, S, PS, byToken) {
-  if (PS.cleared) return; const ok = PS.tokens > 0 ? PS.left <= 0 : PS.zones.length > 0 && PS.zones.every(Z => Z.done); if (!ok) return;
+  if (PS.cleared) return; const ok = PS.tokens > 0 ? PS.left <= 0 : PS.zones.length > 0 && PS.zones.every(Z => Z.fired); if (!ok) return;
   PS.cleared = true; if (!S.cleared.includes(PS.key)) S.cleared.push(PS.key);
   g.emit('parkclear', PS.x, PS.z, byToken ? 1 : 0, PS.key); g.event('banner', PS.name + ' cleared.');
 }

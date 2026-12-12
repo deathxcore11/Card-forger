@@ -31,7 +31,7 @@ import { updateMonsters, updateTraps, onPlayerHurt } from './monsters.js';
 import { chainHit } from './fusion.js';
 import { wardResist, mapElement, onHitLanded, onPipBreak } from './roles.js';
 import { aiHit } from './enemies.js';
-import { makeField, recompute, xpNeeded, openLevelOffer, openChest, chooseCard, redraw, banish, pass, leaveChest, fusionsReady } from './field.js';
+import { makeField, recompute, xpNeeded, openLevelOffer, openChest, chooseCard, redraw, banish, pass, leaveChest, fusionsReady, wakeOpening } from './field.js';
 import { MAP } from '../data/map.js';
 import { buildWorld, emptyWorld, updateWorld, nearestProp, useProp } from './world.js';
 import { makeFog, revealFog } from './fog.js';
@@ -52,6 +52,7 @@ import { arenaTick, riderUntargetable } from './arena.js';
 import { duelTick } from './duel.js';
 import { traitSave, traitHurt } from './traits.js';
 import { huntTick } from './hunt.js';
+import { thrumTick } from './wake.js';
 import { procEvent } from './procs.js';
 import '../data/feel.js';
 import { spawnEnemy as spawnE, enemyCount as countE } from './enemies.js';
@@ -122,6 +123,7 @@ export class Game {
     this.srcNames = ['other']; this.srcClassOf = []; this.bracketDmg = new Float64Array(10); this.curSrc = 0; this.markDepth = 0; this.dealtLog = {}; this.overkill = 0; this.fusionGuard = null; this.curChain = -1; this.fusionRule = this.opts && this.opts.fusionRule === 2 ? 2 : 3; this.fxHit = chainHit; this.aiHitFn = aiHit;       // the fusion rule: 3 = layered chains (src/sim/fusion.js); 2 = each Fusion's own fixed attack
     this.chestsOpenedTotal = 0; this.stagesCleared = 0; this.stageFacts = []; this.swiftChips = 0; this.duelOn = false; this.stagePrompt = ''; this.bDown = false; this.gateDown = null; this.desc = null; this.circle = null; this.altar = null; this.heat = 1;
     this.intro = this.opts.intro > 0 ? { t: 0, len: +this.opts.intro } : null;       // the run's opening (LOAD-08, the summoner's mouth): the world waits until the view ends it or its length runs out (opts.intro, seconds; 0 or unset: no wait, as every test and bot runs)
+    if (this.mode !== 'classic') wakeOpening(this);       // a secret duelist's opening (Thrum: a Fusion already made; src/data/secretWakes.js)
     initRun(this);                                                  // opts.mode: 'classic' (default, one 8:00 stage), 'run' (three stages) or 'quick' (Quick Duel)
   }
 
@@ -241,7 +243,7 @@ export class Game {
     { const p = this.p; if (p.heldT > 0) { p.heldT -= dt; p.x = p.heldX; p.z = p.heldZ; p.vx = p.vz = 0; if (p.ride) p.ride.speed = 0; } if (p.netT > 0) p.netT -= dt; }       // the Abyss Hand's hold; a net on foot
     if (this.p.hp > this.p.maxHp) this.p.hp = this.p.maxHp;
 
-    if (this.opts.test) testTick(this); else if (this.opts.gym) gymTick(this, dt); else if (this.mode === 'classic') updateSpawner(this, dt); else { updateStages(this, dt); secretTick(this, dt); duelTick(this, dt); huntTick(this, dt); placeTick(this, dt); brokerTick(this, dt); challengeTick(this, dt); }       // the ride gym has no stage clock: 40 husks that come back
+    if (this.opts.test) testTick(this); else if (this.opts.gym) gymTick(this, dt); else if (this.mode === 'classic') updateSpawner(this, dt); else { updateStages(this, dt); secretTick(this, dt); duelTick(this, dt); huntTick(this, dt); thrumTick(this); placeTick(this, dt); brokerTick(this, dt); challengeTick(this, dt); }       // the ride gym has no stage clock: 40 husks that come back
     if (this.arena && this.arena.on) arenaTick(this, dt);       // the bench arena (dev only, src/sim/arena.js): the anchor pinned at the centre, the horde topped up from the edge
     updateEnemies(this, dt);
     updateSpecials(this, dt);
@@ -269,7 +271,7 @@ export class Game {
     let chest = null, bd = 9;
     for (const c of this.chests) { if (c.open) continue; const dx = c.x - p.x, dz = c.z - p.z, d = dx * dx + dz * dz; if (d < bd) { bd = d; chest = c; } }
     if (chest) {
-      this.prompt = chest.kind === 'reactor' ? '{use}: the Fusion Reactor' : '{use}: open the chest' + (fusionsReady(this).length ? ' (a Fusion is ready!)' : '');
+      this.prompt = chest.kind === 'reactor' ? '{use}: the Fusion Reactor' : '{use}: open the chest' + (!this.big && fusionsReady(this).length ? ' (a Fusion is ready!)' : '');
       if (!this.offer && ((cmd && cmd.use) || (this.opts.autoLoot && !(chest.autoAt > this.t)))) { chest.autoAt = this.t + 5; this.autoOpening = !(cmd && cmd.use); openChest(this, chest); this.autoOpening = false; return; }       // loot is ridden through (owner, 28 Nov): passing a drop opens it, no button and no stopping; one left unpicked waits 5 s before it offers again
     }
     if (!chest && prop) {

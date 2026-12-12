@@ -1,4 +1,4 @@
-// ---------- Motion cast: Corvin, Gravekeeper (Starless Vault, Dark). DESIGN ONLY. Parts: card trail legs torso armL armR head.
+// ---------- Motion cast: Corvin, Gravekeeper (The Open Desert, Dark). DESIGN ONLY. Parts: card trail legs torso armL armR head.
 // How he moves: still as a headstone, then a crow. He stands bolt upright in his long coat, leans on the lantern pole, and almost nothing
 // moves, until the beak snaps round to one side as if somebody said his name. Bows and leans come from the ankles, stiff as a plank: he has
 // no give in the knees and wants none. The lantern is his only flourish: it sways, it is raised to see you by, and it is lowered over the

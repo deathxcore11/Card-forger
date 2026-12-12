@@ -8,6 +8,7 @@ import { shrineCourse } from '../gen/world/world.js';
 import { cos, sin } from './dmath.js';
 import { K } from '../data/tuning.js';
 import { ITEMS, BLESSINGS } from '../data/items.js';
+import { canTake, itemCard } from './copies.js';
 import { rollTier as rarityTier, rarityCtx, RARITY } from '../data/rarity.js';       // every rarity roll's odds, clock and luck
 import { heightAt } from './terrain.js';
 import { dropPickup, addFx, killEnemy, PICK_COIN, PICK_XP, PICK_HEART } from './combat.js';
@@ -15,13 +16,14 @@ import { buildOffer, dealOrder, candidates, itemChestOffer, artOk, lineHeld } fr
 import { nextRank, rankLabel, lineSays } from '../data/boonlines.js';
 import { payGold } from './econ.js';
 import { powerTick, rollPickup } from './powerups.js';
-import { wager, stakesOf } from './stakes.js';
+import { stakesOf } from './stakes.js';
+import { pocketTick } from './pockets.js';
 import { discoverTick } from './discover.js';
 import { procTick, procEvent } from './procs.js';
 import { ACES } from '../data/stages.js';
 import { answerTrick } from './answers.js';
 import { splash } from './weapons.js';
-import { healP } from './items4.js';
+import { healP, fullMoon } from './items4.js';
 
 const DEG = Math.PI / 180;
 
@@ -144,7 +146,7 @@ export function updateWorld(g, dt) {
   const p = g.p, S = E.shrines;
   for (const s of g.world.shrines) {
     if (s.done) continue;
-    const dx = p.x - s.x, dz = p.z - s.z, inside = !(p.ride && p.ride.on) && dx * dx + dz * dz < S.radius * S.radius && Math.abs(p.y - s.y) < 2;       // standing in it (on foot) charges it at base tier; riding charges it by its course (sim/ride.js)
+    const dx = p.x - s.x, dz = p.z - s.z, inside = s.form === 'stand' && !(p.ride && p.ride.on) && dx * dx + dz * dz < S.radius * S.radius && Math.abs(p.y - s.y) < 2;       // one boon ring (his tap 11 Dec 4:53 PM ET): a shrine with a course is charged only by riding it (sim/ride.js); only the old flat arena's plain stand is stood in
     if (inside) { s.idle = 0; s.charge = Math.min(S.hold, s.charge + dt); }
     else { s.idle += dt; if (s.idle > S.leaveGrace && s.charge > 0) s.charge = Math.max(0, s.charge - S.decayPerSecond * dt); }
     if (s.charge >= S.hold) { s.done = true; g.event('banner', 'The shrine accepts your tribute.'); openBlessing(g, s); }
@@ -156,7 +158,7 @@ export function updateWorld(g, dt) {
     g.frenzyT = RELIC.frenzySeconds; g.emit('relic', R.x, R.z, n); g.event('banner', 'Screen cleared: ' + n + ' defeated. The Coin Rite begins.');
   }
   if (g.frenzyT > 0) g.frenzyT = Math.max(0, g.frenzyT - dt);
-  arenaSeals(g, dt);
+  arenaSeals(g, dt); pocketTick(g, dt);       // the Wager Shrines and Witness Stones are ridden (src/sim/pockets.js)
   powerTick(g, dt); if (g.big) { procTick(g, dt); v2Tick(g, dt); wireTick(g, dt); g.stakes = stakesOf(g); discoverTick(g); }
   if (g.mods.toll > 0) {                                                  // the Toll tome: pay a share of current LP every few seconds, never below 1
     g.tollT -= dt;
@@ -167,7 +169,7 @@ export function updateWorld(g, dt) {
 }
 
 // ---- offers from encounters ----
-function itemCards(g, ids) { return ids.map(id => ({ id, kind: 'item', isNew: true, to: 1, rarity: ITEMS[id].rarity })); }
+function itemCards(g, ids) { return ids.map(id => itemCard(g, id)); }
 // a shrine rolls its three blessings and their rarities when it is placed (seeded), so the circle can show the best one and a declined shrine offers the same three again
 // D6 (11 Dec): a plain boon's Legendary is x2, the riding boons keep x3
 const boonMult = (id, rar) => { const m = E.shrines.rarity.mult[rar]; return BLESSINGS[id] && BLESSINGS[id].ride ? m : Math.min(m, 2); };
@@ -180,19 +182,22 @@ function newShrine(g, s) {
   const best = cards.reduce((b, c) => (R.order.indexOf(c.rarity) > R.order.indexOf(b) ? c.rarity : b), R.order[0]);
   return { x: s.x, y: s.y, z: s.z, charge: 0, idle: 0, done: false, cards, best, form: s.form || (g.big ? shrineCourse(s.x, s.z).kind : 'stand') };       // form: stand (charged only by standing in it), ring, gate, bowl, spire or pipe (each also charged by riding its course)
 }
-// a shrine charged by riding its course: Flow x3 or more makes every boon at least rare, Flow x5 at least epic, and a clean extra lap lifts each one tier up to RARITY.liftTop (Rare)
-export function rideShrineDone(g, s, minRar, bump, how) {
-  if (s.done) return; const R = E.shrines.rarity, O = R.order, lo = minRar ? O.indexOf(minRar) : 0;
-  const top = O.indexOf(RARITY.liftTop);       // the lap's lift stops at RARITY.liftTop: it never makes an Epic or a Legendary
-  for (const c of s.cards) { let i = Math.max(O.indexOf(c.rarity), lo); if (bump && i < top) i++; c.rarity = O[i]; c.mult = boonMult(c.id, O[i]); }
-  s.best = s.cards.reduce((b, c) => (O.indexOf(c.rarity) > O.indexOf(b) ? c.rarity : b), O[0]); s.done = true; s.charge = E.shrines.hold; s.ridden = true;
-  g.event('banner', how + ': the shrine answers your riding.'); g.emit('shrineride', s.x, s.z, O.indexOf(s.best)); openBlessing(g, s);
+// ONE BOON RING (his tap 11 Dec 4:53 PM ET): a ridden shrine (ring, gate, bowl, spire, pipe: sim/ride.js) and a park's Boon zone (src/sim/parkobj.js) pay by the same rule.
+// Flow x3 or more makes every boon at least Rare, Flow x5 at least Epic (shrineTier); each clean extra lap lifts each one a tier, up to RARITY.liftTop (Rare: a lap never makes an Epic
+// or a Legendary); Full Moon Seal adds one tier past that top, on every ring: a park zone filled or a shrine ridden without a bail (Bible v127). The Legendary multiplier is x2, x3 for the riding boons (boonMult, BOON-05).
+export function ringPay(s, minRar, lifts, moon) {
+  const O = E.shrines.rarity.order, lo = minRar ? O.indexOf(minRar) : 0, top = O.indexOf(RARITY.liftTop);
+  for (const c of s.cards) { let i = Math.max(O.indexOf(c.rarity), lo); for (let k = 0; k < (lifts | 0) && i < top; k++) i++; if (moon && i < O.length - 1) i++; c.rarity = O[i]; c.mult = boonMult(c.id, O[i]); }
+  s.best = s.cards.reduce((b, c) => (O.indexOf(c.rarity) > O.indexOf(b) ? c.rarity : b), O[0]); return s;
 }
-// a park's Boon zone (src/sim/parkobj.js): three boons rolled as a shrine's, each lifted a tier per extra lap (up to RARITY.liftTop, as a ridden shrine's lap), offered at once
-export function parkBoon(g, x, y, z, lift, moon) {
-  const s = newShrine(g, { x, y, z, form: 'ring' }), R = E.shrines.rarity, O = R.order, top = O.indexOf(RARITY.liftTop);
-  for (const c of s.cards) { let i = O.indexOf(c.rarity); for (let k = 0; k < (lift | 0) && i < top; k++) i++; if (moon && i < O.length - 1) i++; c.rarity = O[i]; c.mult = boonMult(c.id, O[i]); }       // Full Moon Seal: one rarity more, past the laps' top
-  s.done = true; s.park = true; g.emit('shrineride', x, z, O.indexOf(s.cards.reduce((b, c) => (O.indexOf(c.rarity) > O.indexOf(b) ? c.rarity : b), O[0]))); openBlessing(g, s);
+export function rideShrineDone(g, s, minRar, bump, how) {
+  if (s.done) return; ringPay(s, minRar, bump ? 1 : 0, !!(g.v2 && fullMoon(g) && !s.bailed)); s.done = true; s.charge = E.shrines.hold; s.ridden = true;
+  g.event('banner', how + ': the shrine answers your riding.'); g.emit('shrineride', s.x, s.z, E.shrines.rarity.order.indexOf(s.best)); openBlessing(g, s);
+}
+// a park's Boon zone: three boons rolled as a shrine's, then paid by the ring's one rule (minRar: the rider's Flow floor when the zone fired)
+export function parkBoon(g, x, y, z, lift, moon, minRar) {
+  const s = ringPay(newShrine(g, { x, y, z, form: 'ring' }), minRar || null, lift, moon);
+  s.done = true; s.park = true; g.emit('shrineride', x, z, E.shrines.rarity.order.indexOf(s.best)); openBlessing(g, s);
 }
 // the Gilded Ring's offer (D6): three boons, each Epic (80%) or Legendary (20%); the ring itself is not placed in the world yet
 export function gildedRingOffer(g, x, y, z) {
@@ -206,17 +211,9 @@ function openBlessing(g, shrine) {
   g.offer = { type: 'blessing', cards, leave: true, source: shrine };
   g.event('offer', null);
 }
-function openStone(g, stone) {
-  const owned = new Set(g.items), ids = Object.keys(ITEMS).filter(id => artOk(g, id) && (g.big || !ITEMS[id].big) && !(ITEMS[id].unique && owned.has(id)) && ITEMS[id].rarity === 'common' && (!g.unlockedItems || g.unlockedItems.has(id))), pick = [];
-  while (pick.length < E.witnessStones.choices && ids.length) pick.push(ids.splice(Math.floor(g.rl() * ids.length), 1)[0]);
-  if (!pick.length) { g.event('banner', 'The stones have nothing left to offer you.'); return; }
-  g.offer = { type: 'item', cards: itemCards(g, pick), leave: true, source: stone }; g.event('offer', null);
-}
-// a camp's Broker (src/sim/parkfoes.js): the same shop as the map's vendor, its three items rolled once when the rider first rides into the camp; none under the Pauper Oath
-export function campBroker(g, x, y, z) { if (g.oaths && g.oaths.pauper) return null; return { x, y, z, tier: 'common', camp: true }; }
 // the Broker's pick (GOAL-19, src/sim/broker.js): 1 of 3 items of the tier the attempt reached; nothing is bought, and no luck lifts the tier
 export function brokerOffer(g, B, tier) {
-  const owned = new Set(g.items), TI = ['common', 'rare', 'epic', 'legendary'], ok = r => Object.keys(ITEMS).filter(id => artOk(g, id) && (g.big || !ITEMS[id].big) && !(ITEMS[id].unique && owned.has(id)) && ITEMS[id].rarity === r && (!g.unlockedItems || g.unlockedItems.has(id)));
+  const owned = new Set(g.items), TI = ['common', 'rare', 'epic', 'legendary'], ok = r => Object.keys(ITEMS).filter(id => artOk(g, id) && (g.big || !ITEMS[id].big) && canTake(g, id) && ITEMS[id].rarity === r && (!g.unlockedItems || g.unlockedItems.has(id)));
   let ids = ok(tier), ti = TI.indexOf(tier); while (ids.length < 1 && ti > 0) ids = ok(TI[--ti]);       // a tier with nothing left steps down
   const pick = []; while (pick.length < 3 && ids.length) pick.push(ids.splice(Math.floor(g.rl() * ids.length), 1)[0]);
   if (!pick.length) return false;
@@ -260,17 +257,12 @@ export function nearestProp(g) {
   const p = g.p, W = g.world, R = E.interactRange; let best = null, bd = R * R;
   const consider = (obj, type, text) => { const dx = obj.x - p.x, dz = obj.z - p.z, d = dx * dx + dz * dz; if (d < bd && Math.abs(obj.y - p.y) < 2.5) { bd = d; best = { obj, type, text }; } };
   for (const c of W.cchests) if (!c.open) consider(c, 'cchest', '{use}: open the chest');
-  for (const s of W.stones) if (!s.used) consider(s, 'stone', '{use}: Witness Stone, take 1 item of 3');
-  for (const s of W.wagers || []) if (!s.used) consider(s, 'wager', '{use}: Wager Shrine: a gift now, Stakes up 5 to 10%');
   if (W.broker) consider(W.broker, 'broker', 'Relic Broker: skate round him for 30 s');
-  if (g.campBroker) consider(g.campBroker, 'broker', 'the camp\'s Broker: skate round him for 30 s');
   if (W.altar && !W.altar.used) consider(W.altar, 'altar', '{use}: Altar of Tribute (Banish a card, or Tribute one from your field)');
   return best;
 }
 export function useProp(g, hit) {
   if (hit.type === 'cchest') openCardChest(g, hit.obj);
-  else if (hit.type === 'stone') openStone(g, hit.obj);
-  else if (hit.type === 'wager') { if (wager(g, hit.obj)) { const o = itemChestOffer(g, { free: true, kind: 'sealed' }); if (o) { g.offer = o; g.event('offer', null); } else if (g.big) payGold(g, 'places', 60); else g.coins += 60; } }
   else if (hit.type === 'broker') g.event('banner', 'Skate round the Broker: land a trick inside his circle and you have 30 s.');
   else if (hit.type === 'altar') openAltar(g, hit.obj);
 }

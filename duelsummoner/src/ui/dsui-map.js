@@ -1,5 +1,6 @@
 // What the UI kit (src/ui/kit) and the game's save say to each other. Pure: no DOM, no kit. The kit keeps its own state (gold, unl, ranks, opt);
 // these functions fill it from the save and carry what the player bought or set back into the save.
+import { copyEff } from '../sim/copies.js';       // ITEM-01: a held item's card shows the copies and the next copy's strength
 import { TOMES, kitTotal } from '../data/tomes.js';
 import { DECK_BOX } from '../data/meta.js';
 import { SYSTEMS, SYSTEM_BY_ID } from '../data/systems.js';
@@ -172,7 +173,7 @@ export function offerCardsFromGame(o, look, elColour) {
     const d = look(c) || {}, L = summonCard(c) ? LADDER : LADDER_ITEM, r = summonCard(c) ? rollCode(c.rarity) : itemCode(c.rarity), lad = L.slice(0, L.indexOf(r) + 1), z = d.zone >= 0 ? ZN[d.zone] : '';
     const spell = c.kind === 'spell' || c.kind === 'trap' || c.kind === 'oneshot';
     const line = c.kind === 'blessing' ? (c.lineLabel || 'Blessing') : c.kind === 'fusion' ? 'Fusion' : c.kind === 'monster' ? (c.isNew ? 'New summon' + (z ? ' · takes zone ' + z : '') : 'Summon' + (z ? ' · zone ' + z : '') + ' · L' + Math.max(1, (c.to | 0) - 1) + ' → L' + (c.to | 0))
-      : spell ? (c.isNew ? 'Sleeve · new' : 'Sleeve') + (z ? ' · slot ' + z : '') + (c.to > 1 ? ' · L' + (c.to - 1) + ' → L' + c.to : '') : c.kind === 'item' ? 'Item' : c.kind === 'coins' ? 'Tribute · +' + (c.amount | 0) : c.kind === 'overcharge' ? 'Overcharge' : String(c.kind || '');
+      : spell ? (c.isNew ? 'Sleeve · new' : 'Sleeve') + (z ? ' · slot ' + z : '') + (c.to > 1 ? ' · L' + (c.to - 1) + ' → L' + c.to : '') : c.kind === 'item' ? 'Item' + (c.to > 1 ? ' · you hold ' + (c.to - 1) + ' · next ×' + +copyEff(c.to).toFixed(1) : '') : c.kind === 'coins' ? 'Tribute · +' + (c.amount | 0) : c.kind === 'overcharge' ? 'Overcharge' : String(c.kind || '');
     const swap = c.swapFor ? (c.kind === 'monster' ? 'New summon' : 'New Sleeve') + ' · replaces ' + (d.swapName || (c.kind === 'monster' ? 'zone ' : 'slot ') + z) : '';       // a swap card (a full field): what it puts out is on the card
     return { id: d.art || '', n: d.name || String(c.id), line: swap || line, t: oneSentence(c.text || d.text), r, lad: c.kind === 'blessing' ? [] : lad, elc: (elColour && elColour(d.el)) || (c.kind === 'blessing' ? '#ffd27a' : '#e9c46a'), what: 'pick' };
   });

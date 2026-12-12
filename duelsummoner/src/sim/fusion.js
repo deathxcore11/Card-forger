@@ -3,6 +3,7 @@
 // Two elements on one enemy react, within limits: one reaction per enemy a second, a few a second for the whole build, only the strongest ground zone hurts.
 // Kills fill the show-stopper meter; when it is full, a build with a Fusion fires one big move for each element it carries, back to back.
 // Basic monsters keep their own attacks (src/sim/monsters.js); this file runs only for Fusions and only while g.fusionRule is 3.
+import { kOf, every, everyN, CHANCE_CAP } from './copies.js';
 import { smashProps } from './smash.js';
 import { solidAt } from './colliders.js';
 import { FUSION as F, kitOf, REACT_KIND, RX12, RX_BEAT2, STOPPERS, reactionOf, FORMS, FORM, LINK, DIRECTIONAL, hashKey, pickLink, LAB_KEY, joinOf, JOINS } from '../data/fusion.js';
@@ -112,7 +113,7 @@ export function fusionState(g) {
 const track = (S, i) => { if (!S.on[i]) { S.on[i] = 1; S.act.push(i); } };
 function clear(S, i) { S.erT[i] = 0; S.pushT[i] = 0; S.levT[i] = 0; S.fs[i] = 0; S.swp[i] = 0; S.gild[i] = 0; S.ghost[i] = 0; S.blight[i] = 0; S.og[i] = 0; S.shred[i] = 0; S.lnkT[i] = 0; S.flask[i] = 0; S.on[i] = 0; S.el[i] = 0; S.rc[i] = 0; S.venom[i] = 0; S.venomAcc[i] = 0; S.chill[i] = 0; S.kvx[i] = 0; S.kvz[i] = 0; for (let k = 0; k < 8; k++) S.elT[i * 8 + k] = 0; }
 // a knock: a velocity on the enemy that falls off, never a jump to a new spot
-export function knock(g, i, dx, dz, speed) { const S = fusionState(g), l = Math.sqrt(dx * dx + dz * dz) || 1; if (g.en.ace[i]) speed *= 0.4; S.pushT[i] = 0.8; if (g.v2 && g.v2['long-lever']) { speed *= 1.4; S.levT[i] = 2; } S.kvx[i] += dx / l * speed; S.kvz[i] += dz / l * speed; track(S, i); }       // Long Lever: 40% further, and pushed enemies take 10% more for 2 s (items3.js); pushT: Rebound Coil's window
+export function knock(g, i, dx, dz, speed) { const S = fusionState(g), l = Math.sqrt(dx * dx + dz * dz) || 1; if (g.en.ace[i]) speed *= 0.4; S.pushT[i] = 0.8; if (g.v2 && g.v2['long-lever']) { speed *= 1 + 0.4 * kOf(g, 'long-lever'); S.levT[i] = 2; } S.kvx[i] += dx / l * speed; S.kvz[i] += dz / l * speed; track(S, i); }       // Long Lever: 40% further, and pushed enemies take 10% more for 2 s (items3.js); pushT: Rebound Coil's window
 
 // every enemy within r of (x, z), skip excepted
 export function each(g, x, z, r, skip, fn) { const e = g.en, buf = takeBuf(), c = g.grid.query(x, z, r, buf); for (let k = 0; k < c; k++) { const j = buf[k]; if (j === skip || !e.alive[j]) continue; const dx = e.x[j] - x, dz = e.z[j] - z; if (dx * dx + dz * dz < r * r) fn(j, dx, dz); } freeBuf(); }
@@ -247,7 +248,7 @@ export function chainHit(g, h, i, x, z, dead) {
 
 // ---- elements and reactions ----
 export { status as statusOn };       // (tests: put one element on one enemy)
-const durOf = (g, el) => { const M = g.mods; return (el === 'light' && g.v2 && g.v2['appraisers-loupe'] ? 1 : 0) + (el === 'ice' ? M.durIce : el === 'lightning' ? M.durLightning : el === 'poison' ? M.durPoison : el === 'wind' ? M.durWind : el === 'earth' ? M.durEarth : el === 'light' ? M.durLight : el === 'dark' ? M.durDark : 0) || 0; };
+const durOf = (g, el) => { const M = g.mods; return (el === 'light' ? kOf(g, 'appraisers-loupe') : 0) + (el === 'ice' ? M.durIce : el === 'lightning' ? M.durLightning : el === 'poison' ? M.durPoison : el === 'wind' ? M.durWind : el === 'earth' ? M.durEarth : el === 'light' ? M.durLight : el === 'dark' ? M.durDark : 0) || 0; };
 function status(g, i, el, B, depth, lvl, knot) {
   const S = fusionState(g), e = g.en, b = bit(el), had = S.el[i] & ~b; track(S, i);
   const wasEl = S.el[i] & b; S.el[i] |= b; S.elT[i * 8 + EI[el]] = ((el === 'poison' ? F.poisonT : F.statusT) + durOf(g, el) + traitStatusLen(g, ownerOf(g), el)) * lingerK(g);       // Linger: every status lasts longer; durOf: the element line's rank (LEDGER-12 b)
@@ -695,7 +696,7 @@ function helper(g, B, x, z, ctx, own, kind, a, k) {
 }
 // helpers, traps and walls, each tick
 function groundTick(g, S, dt) {
-  const e = g.en, cs = g.curSrc, gk = g.v2 && g.v2['masons-trowel'] ? 1 / 1.4 : 1;       // Mason's Trowel: ground effects last 40% longer (they count down slower)
+  const e = g.en, cs = g.curSrc, gk = trowelK(g);       // Mason's Trowel: ground effects last 40% longer (they count down slower)
   for (const H of S.helpers) { H.t -= dt; H.cd -= dt; if (H.t <= 0) continue; const o = H.own; if (o && o.id && g.srcIndex) g.curSrc = g.srcIndex(o.id);
     if (H.kind === 'orbit') { if (!o || !g.field.monsters.includes(o)) { H.t = 0; continue; } H.a += TW.orbit.speed * dt; H.x = o.x + sin(H.a) * TW.orbit.r; H.z = o.z + cos(H.a) * TW.orbit.r; H.y = o.y;
       if (H.cd > 0) continue; let any = false; each(g, H.x, H.z, 1.2, -1, j => { any = true; hit(g, H.B, 0, j, H.ctx, H.share); }); if (any) H.cd = TW.orbit.every; continue; }
@@ -782,15 +783,16 @@ function spool(g, zn, j) {
   const seen = zn.seen || (zn.seen = new Set()); if (seen.has(j) || !g.field) return; seen.add(j);
   const e = g.en; let best = null, bd = 1e18; for (const m of g.field.monsters) { if (!m || m.x === undefined) continue; const dx = m.x - e.x[j], dz = m.z - e.z[j], d = dx * dx + dz * dz; if (d < bd) { bd = d; best = m; } }
   if (!best) return; const s0 = g.curSrc; if (g.srcIndex) g.curSrc = g.srcIndex(best.id);
-  damageEnemy(g, j, damageOf(best) * 0.3, { elem: elemBits(def(best.id).elements), noChain: true, noCrit: true }); g.curSrc = s0;
+  damageEnemy(g, j, damageOf(best) * 0.3 * (kOf(g, 'trap-layers-spool') || 1), { elem: elemBits(def(best.id).elements), noChain: true, noCrit: true }); g.curSrc = s0;
 }
 // Rebound Coil (D4): a pushed enemy that runs into another deals 8% of its max health (at most 300) to the one it hits; both are Staggered 0.5 s; once a push
 function rebound(g, S, i) {
   const e = g.en, buf = takeBuf(), c = g.grid.query(e.x[i], e.z[i], 1.6, buf); let hitJ = -1;
   for (let k = 0; k < c; k++) { const j = buf[k]; if (j === i || !e.alive[j]) continue; const dx = e.x[j] - e.x[i], dz = e.z[j] - e.z[i]; if (dx * dx + dz * dz < 1.2) { hitJ = j; break; } }
   freeBuf(); if (hitJ < 0) return; S.pushT[i] = 0;
-  putCC(g, i, CC.stop, 0.5); putCC(g, hitJ, CC.stop, 0.5); damageEnemy(g, hitJ, Math.min(300, e.mhp[hitJ] * 0.08), { noCrit: true, noChain: true });
+  putCC(g, i, CC.stop, 0.5); putCC(g, hitJ, CC.stop, 0.5); damageEnemy(g, hitJ, Math.min(300 * (kOf(g, 'rebound-coil') || 1), e.mhp[hitJ] * 0.08 * (kOf(g, 'rebound-coil') || 1)), { noCrit: true, noChain: true });
 }
+const trowelK = g => 1 / (1 + 0.4 * kOf(g, 'masons-trowel'));       // Mason's Trowel: ground effects last 40% longer a copy, by the falling returns
 export function fusionTick(g, dt) {
   const S = fusionState(g), e = g.en;
   S.bank = Math.min(F.reactPerSec, S.bank + F.reactPerSec * dt); S.shard = Math.min(8, S.shard + 8 * dt); S.fling = Math.max(0, S.fling - 6 * dt); if (S.loopCd > 0) S.loopCd -= dt;
@@ -818,7 +820,7 @@ export function fusionTick(g, dt) {
   S.act.length = w; traitTick(g, dt);       // Dune's sand trail and Swamp's slow (src/sim/traits.js)
   if (nPoison) tfBest(g, 'tfPoisoned', nPoison); if (nFrozen) tfBest(g, 'tfFrozen', nFrozen);
   // ground zones: an enemy standing in several takes only the strongest; they hurt four times a second
-  if (S.zones.length) { S.zoneT -= dt; for (const zn of S.zones) { zn.t -= dt * (g.v2 && g.v2['masons-trowel'] ? 1 / 1.4 : 1); if (zn.gt > 0) { zn.x += zn.vx * dt; zn.z += zn.vz * dt; zn.gt -= dt; if (zn.gt <= 0) zn.vx = zn.vz = 0; } } for (const zn of S.zones) if (zn.t <= 0 && zn.crush && !zn.shut) { zn.shut = 1; sinkClose(g, S, zn); } S.zones = S.zones.filter(zn => zn.t > 0); if (S.moving) S.moving = S.moving.filter(zn => zn.t > 0 && zn.gt > 0);
+  if (S.zones.length) { S.zoneT -= dt; for (const zn of S.zones) { zn.t -= dt * trowelK(g); if (zn.gt > 0) { zn.x += zn.vx * dt; zn.z += zn.vz * dt; zn.gt -= dt; if (zn.gt <= 0) zn.vx = zn.vz = 0; } } for (const zn of S.zones) if (zn.t <= 0 && zn.crush && !zn.shut) { zn.shut = 1; sinkClose(g, S, zn); } S.zones = S.zones.filter(zn => zn.t > 0); if (S.moving) S.moving = S.moving.filter(zn => zn.t > 0 && zn.gt > 0);
     if (S.zoneT <= 0) { S.zoneT = 0.25; S.tick++; S.zones.sort((a, b) => b.dps - a.dps);
       for (const zn of S.zones) { if (zn.cloud) { each(g, zn.x, zn.z, zn.r, -1, j => { for (const q of zn.cloud) { S.el[j] |= bit(q); S.elT[j * 8 + EI[q]] = Math.max(S.elT[j * 8 + EI[q]], F.statusT); if (q === 'poison' && !S.venom[j]) S.venom[j] = 1; } track(S, j); if (zn.slow) e.slow[j] = Math.max(e.slow[j], 0.3); if (zn.push) knock(g, j, zn.vx || 0, zn.vz || 0, zn.push); if (zn.wander) { const a = j * 2.39996 + zn.x; putCC(g, j, CC.wander, zn.wander, sin(a), cos(a)); } }); continue; }       // (weather: it slows what stands in it; Aurora pushes along its drift; Shroud: each wanders its own way)
         if (zn.icy) { each(g, zn.x, zn.z, zn.r, -1, j => { if (zn.got.includes(j)) return; zn.got.push(j); status(g, j, 'ice', zn.B, 1, zn.lvl); }); continue; }       // Permafrost's icy ground: a Chill for each that crosses it, once
@@ -828,7 +830,7 @@ export function fusionTick(g, dt) {
           if (zn.pull) each(g, zn.x, zn.z, zn.pull, -1, (j, dx, dz) => { if (dx * dx + dz * dz > zn.r * zn.r * 0.25) knock(g, j, -dx, -dz, zn.speed); }); g.curSrc = s0; continue; }       // a pit: each enemy falls in once (Sinkhole: held longer, Cursed, and those near dragged in)
         each(g, zn.x, zn.z, zn.r, -1, j => { if (S.zn[j] === S.tick && !(S.godUntil > g.t)) return; S.zn[j] = S.tick; if (g.v2 && g.v2['trap-layers-spool']) spool(g, zn, j); g.inReact = zn.react | 0; damageEnemy(g, j, zn.dps * 0.25, { noCrit: true, elem: bit(zn.el), noChain: true }); if (e.alive[j] && zn.B && !(S.el[j] & bit(zn.el))) status(g, j, zn.el, zn.B, 1, zn.lvl); }); g.curSrc = s0; } g.inReact = 0; } }
   // the totems (lab simTick): each counts down and, once its wait is over and an enemy is within its reach, pulses on everything there with its layer (one cast a pulse: riders, links)
-  if (S.totems.length) { for (const T of S.totems) { T.t -= dt * (g.v2 && g.v2['masons-trowel'] ? 1 / 1.4 : 1); T.cd -= dt; if (T.t <= 0 || T.cd > 0) continue; let any = false; each(g, T.x, T.z, T.r, -1, () => { any = true; }); if (!any && !T.k && T.B.chain[0].sig) eachSpecial(g, T.x, T.z, T.r, sp => { if (!sp.asleep) any = true; }); if (!any) continue;       /* a remade Totem pulses at a lone boss too */
+  if (S.totems.length) { for (const T of S.totems) { T.t -= dt * trowelK(g); T.cd -= dt; if (T.t <= 0 || T.cd > 0) continue; let any = false; each(g, T.x, T.z, T.r, -1, () => { any = true; }); if (!any && !T.k && T.B.chain[0].sig) eachSpecial(g, T.x, T.z, T.r, sp => { if (!sp.asleep) any = true; }); if (!any) continue;       /* a remade Totem pulses at a lone boss too */
       T.cd = T.rate; S.pulses++; const own = T.own, y = heightAt(T.x, T.z), cs = g.curSrc, ctx = { lvl: T.lvl, sc: 1, per: [], lp: T.lp, shard: T.shard, d: 'plant', own, ox: T.k === 0 && own ? own.x : undefined, oz: T.k === 0 && own ? own.z : undefined };       // sc 1: the lab's totem hits at full share, whatever cast planted it
       if (own && own.id && g.srcIndex) g.curSrc = g.srcIndex(own.id); else g.nameSrc('fusion-layer');
       addFx(g, { type: 'ring', owner: 0, el: T.el, x: T.x, y: y + 0.3, z: T.z, r: T.r, dur: 0.35, color: COL[T.el] }); g.emit('fxtotem', T.x, T.z, 1, T);

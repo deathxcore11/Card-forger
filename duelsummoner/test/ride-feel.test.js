@@ -43,7 +43,7 @@ test('g. grind: the button takes a rail 3.5 m to the side from the ground, and a
 });
 
 test('h. combo glue: a Revert holds the combo open about half a second (then it banks), and an up-down flick in that time rides it on as a manual', () => {
-  const g = mk(), [x, z] = flatSpot(g), F = flowOf(g); let r = revertLanding(g, x, z, { revert: true });
+  const g = mk(); g.world.stones.length = 0; const [x, z] = flatSpot(g), F = flowOf(g); let r = revertLanding(g, x, z, { revert: true });       // (the flat spot is 3 m from a Witness Stone, which now pays a pick for score banked there)
   assert.ok(r.combo.list.includes('Revert') && !r.manual && !(r.bailT > 0), r.combo.list.join()); assert.equal(F.banked | 0, 0, 'not banked on touchdown'); const open = comboValue(r.combo); assert.ok(open > 0);
   run(g, 20, I); assert.equal(F.banked | 0, 0, 'still open a third of a second later'); assert.ok(comboValue(r.combo) >= open);
   run(g, 20, I); assert.ok(F.banked >= open, 'banked once the half second ran out: ' + F.banked); assert.ok(saw(g, 'banked'));

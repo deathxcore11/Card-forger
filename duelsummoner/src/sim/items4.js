@@ -1,6 +1,7 @@
 // The rules of the 5 Dec items plan (src/data/items4.js): the reworked older items, the bail family, the Fusion role items, the stat converters and the
 // legendaries. g.v2 holds the ids owned (a stacking item holds its count); g.x4s the run's counters. items3.js calls in at its own hooks (rate, hit, after,
 // kill, event, tick); the ride (bail, bank), the park zones, the Fusion engine and the field call the rest where they happen.
+import { kOf, every, everyN, CHANCE_CAP } from './copies.js';
 import { ITEMS } from '../data/items.js';
 import { X4 } from '../data/items4.js';
 import { ELEMENTS, elemBits } from '../data/elements.js';
@@ -38,26 +39,26 @@ export function roll(g, p, r) {
 // ---- a summon's attack rate (added, like Tempo)
 export function x4Rate(g, m) {
   const V = g.v2, s = x4(g); let r = 0;
-  if (V['rally-flag'] && s.flag && s.flag.t > 0) { const dx = m.x - s.flag.x, dz = m.z - s.flag.z; if (dx * dx + dz * dz < X4.flag.r * X4.flag.r) r += X4.flag.rate; }
-  if (V['spite-bell'] && s.spiteT > 0) r += X4.spite.rate;
-  if (V['wheel-bearing']) r += X4.bearing * Math.min(1, speedOf(g) / X4.top);
+  if (V['rally-flag'] && s.flag && s.flag.t > 0) { const dx = m.x - s.flag.x, dz = m.z - s.flag.z; if (dx * dx + dz * dz < X4.flag.r * X4.flag.r) r += X4.flag.rate * kOf(g, 'rally-flag'); }
+  if (V['spite-bell'] && s.spiteT > 0) r += X4.spite.rate * kOf(g, 'spite-bell');
+  if (V['wheel-bearing']) r += X4.bearing * kOf(g, 'wheel-bearing') * Math.min(1, speedOf(g) / X4.top);
   if (V['stonewake-idol'] && (def(m.id).elements || []).includes('earth')) r += X4.stonewake.rate;
   return r;
 }
 // ---- a hit's damage multiplier (cls 0: a summon's hit)
 export function x4Hit(g, i, el, cls) {
   const V = g.v2, s = x4(g), r = ride(g), p = g.p; let k = 1;
-  if (V['tithe-bowl']) k *= 1 + X4.tithe * s.chests;
+  if (V['tithe-bowl']) k *= 1 + X4.tithe * kOf(g, 'tithe-bowl') * s.chests;
   if (V['scar-ledger']) k *= 1 + s.scar;
   if (cls !== 0) return k;
   if (V['crown-of-cards']) k *= 1 + X4.crown.all;
-  if (V['manual-pose'] && r && r.manual) k *= 1 + X4.manual;
-  if (atTop(g)) { if (V['runners-resolve']) k *= 1 + X4.resolve; if (V['sandstorm-mantle']) k *= 1 + X4.mantle; }
-  if (V['updraft-charm'] && r && !p.grounded) k *= 1 + X4.updraft;
-  if (V['kite-string'] && s.lift && s.lift[i] > 0) k *= 1 + X4.kite.bonus;
+  if (V['manual-pose'] && r && r.manual) k *= 1 + X4.manual * kOf(g, 'manual-pose');
+  if (atTop(g)) { if (V['runners-resolve']) k *= 1 + X4.resolve * kOf(g, 'runners-resolve'); if (V['sandstorm-mantle']) k *= 1 + X4.mantle; }
+  if (V['updraft-charm'] && r && !p.grounded) k *= 1 + X4.updraft * kOf(g, 'updraft-charm');
+  if (V['kite-string'] && s.lift && s.lift[i] > 0) k *= 1 + X4.kite.bonus * kOf(g, 'kite-string');
   if (V['fifth-hand']) k *= 1 - X4.fifthHand;
   if (V['ledger-of-lines']) k *= 1 + s.ledger;
-  if (V['grudge-knot'] && s.grudge && s.grudge.on) { const m = srcMon(g); if (m && rolesOf(m.id).includes('Answer')) { k *= 1 + X4.grudge; s.grudge.hit = m; } }
+  if (V['grudge-knot'] && s.grudge && s.grudge.on) { const m = srcMon(g); if (m && rolesOf(m.id).includes('Answer')) { k *= 1 + X4.grudge * kOf(g, 'grudge-knot'); s.grudge.hit = m; } }
   return k;
 }
 // ---- after a hit landed on enemy i (crit: it was a crit)
@@ -102,7 +103,7 @@ export function x4Tribute(g, m) {
 // Shell Fragment: a gust pushes every enemy within 5 m back 3 m and hits it for 4
 export function X4_GUST(g) {
   const p = g.p, e = g.en, S = X4.shell, prev = g.curSrc; g.curSrc = g.srcIndex('shell-fragment');
-  const caught = []; for (let i = 0; i < e.max; i++) { if (!e.alive[i]) continue; const dx = e.x[i] - p.x, dz = e.z[i] - p.z, d2 = dx * dx + dz * dz; if (d2 < S.r * S.r && d2 > 1e-6) { const d = Math.sqrt(d2); if (!e.ace[i]) { e.x[i] += dx / d * S.push; e.z[i] += dz / d * S.push; } damageEnemy(g, i, S.dmg, { noChain: true, noCrit: true, elem: ELEMENTS.wind.bit }); caught.push(i); } }
+  const caught = []; for (let i = 0; i < e.max; i++) { if (!e.alive[i]) continue; const dx = e.x[i] - p.x, dz = e.z[i] - p.z, d2 = dx * dx + dz * dz; if (d2 < S.r * S.r && d2 > 1e-6) { const d = Math.sqrt(d2); if (!e.ace[i]) { e.x[i] += dx / d * S.push; e.z[i] += dz / d * S.push; } damageEnemy(g, i, S.dmg * kOf(g, 'shell-fragment'), { noChain: true, noCrit: true, elem: ELEMENTS.wind.bit }); caught.push(i); } }
   g.curSrc = prev; if (caught.length && has(g, 'trap-spring')) v2Trap(g, caught);       /* Gust Spring: the gust that took Gust Ward's place */ addFx(g, { type: 'ring', owner: 2, el: 'wind', x: p.x, y: p.y + 0.3, z: p.z, r: S.r, dur: 0.35, color: 0xe0f0e0 }); g.emit('gust', p.x, p.z, S.r);
 }
 // ---- a chest was opened (a Card Chest, a Sealed Chest or a park chest)
@@ -114,7 +115,7 @@ export function x4Land(g) { if (has(g, 'rally-flag')) { const p = g.p; x4(g).fla
 export function x4Bank(g, v, n) {
   const V = g.v2; if (!V) return 1; const s = x4(g); let fill = 1;
   if (V['ledger-of-lines']) { const add = X4.ledger.add * v / X4.ledger.per; s.ledger += s.ledger >= X4.ledger.soft ? add * 0.5 : add; }
-  if (V['lone-wolf'] && nearEnemy(g, g.p.x, g.p.z, X4.loneR, -1) < 0) fill *= 1 + X4.lone;
+  if (V['lone-wolf'] && nearEnemy(g, g.p.x, g.p.z, X4.loneR, -1) < 0) fill *= 1 + X4.lone * kOf(g, 'lone-wolf');
   if (V['overture-reed'] && n > 0 && g.fx3) g.fx3.trickMeter = (g.fx3.trickMeter || 0) + n * X4.overture.trick * (V['echo-chamber'] ? X4.echoChamber.meter : 1);
   if (v > 0) x4Land(g);
   return fill;
@@ -133,14 +134,14 @@ export function x4Bail(g, r, why, pts) {
   let steps = 1, keep = 0;
   { const share = (V['soft-wheels'] ? Math.min(X4.softWheelsMax, X4.softWheels * count(g, 'soft-wheels')) : 0) + st; if (share > 0) keep = Math.round(pts * Math.min(STEADY_CAP, share)); }       // Soft Wheels and Steady
   if (V['scar-ledger']) { s.scarN++; s.scar += s.scar >= X4.scar.past ? X4.scar.after : X4.scar.add; steps = 2; }
-  if (V['catch-breath'] && g.t - s.breathT >= X4.catchBreath) { s.breathT = g.t; steps = 0; g.event('banner', 'Catch Breath holds your Flow.'); }
+  if (V['catch-breath'] && g.t - s.breathT >= every(g, 'catch-breath', X4.catchBreath)) { s.breathT = g.t; steps = 0; g.event('banner', 'Catch Breath holds your Flow.'); }
   if (V['spite-bell']) { for (const m of mons(g)) if (m) m.cd = 0; s.spiteT = X4.spite.t; g.emit('spitebell', g.p.x, g.p.z, 0); }
   if (V['ledger-of-lines']) s.ledger = Math.max(0, s.ledger - X4.ledger.bail);
   return { keep, steps };
 }
 // ---- the park zones: a boon zone's fill from banked points, and what a bail leaves of it
 export const zoneFill = g => 1 + X4.sealChalk * Math.min(X4.sealChalkMax, count(g, 'seal-chalk'));
-export const zoneBailKeep = g => (has(g, 'seal-wax') ? X4.sealWax : 0);
+export const zoneBailKeep = g => Math.min(CHANCE_CAP, X4.sealWax * kOf(g, 'seal-wax'));
 export const fullMoon = g => has(g, 'full-moon-seal');
 
 // ---- the Fusion engine
@@ -155,13 +156,13 @@ export const mutationOdds = (g, M) => (has(g, 'gods-thumbprint') ? { prism: X4.t
 export function rotBloom(g, i, stacks, perStack) { if (!has(g, 'rot-bloom') || stacks <= 0 || !roll(g, X4.rot.chance, g.rc())) return 0; const d = stacks * perStack * (g.en.ace[i] ? X4.rot.boss : 1); g.emit('rotbloom', g.en.x[i], g.en.z[i], stacks); return d; }
 
 // ---- the duelist's Wards and hurts
-export const wardResistAdd = g => (has(g, 'ember-ward') ? X4.emberWard.resist : 0);       // on top of the Ward role's cut (src/sim/roles.js wardResist)
-export const emberWardMul = g => (has(g, 'ember-ward') ? X4.emberWard.mul : 1);
-export const spikedThorns = g => (has(g, 'spiked-ward') ? X4.spiked * (g.wardHits | 0) : 0);
+export const wardResistAdd = g => Math.min(CHANCE_CAP, X4.emberWard.resist * kOf(g, 'ember-ward'));       // on top of the Ward role's cut (src/sim/roles.js wardResist)
+export const emberWardMul = g => (has(g, 'ember-ward') ? 1 + (X4.emberWard.mul - 1) * kOf(g, 'ember-ward') : 1);
+export const spikedThorns = g => X4.spiked * kOf(g, 'spiked-ward') * (g.wardHits | 0);
 export const spikedElems = g => (has(g, 'spiked-ward') ? elemBits(roleElements(g, 'Ward')) : 0);
 // Spiked Ward: a Ward blocks a hit, and thorns hit back round you for 10 a Ward held, with the Ward creatures' elements
 export function x4Spikes(g, held) {
-  if (!has(g, 'spiked-ward') || held <= 0) return; const p = g.p, e = g.en, n = X4.spiked * held, el = spikedElems(g), prev = g.curSrc; g.curSrc = g.srcIndex('spiked-ward');
+  if (!has(g, 'spiked-ward') || held <= 0) return; const p = g.p, e = g.en, n = X4.spiked * kOf(g, 'spiked-ward') * held, el = spikedElems(g), prev = g.curSrc; g.curSrc = g.srcIndex('spiked-ward');
   for (let i = 0; i < e.max; i++) { if (!e.alive[i]) continue; const dx = e.x[i] - p.x, dz = e.z[i] - p.z; if (dx * dx + dz * dz < 3.5 * 3.5) damageEnemy(g, i, n, { elem: el, noChain: true, noCrit: true }); }
   g.curSrc = prev; addFx(g, { type: 'ring', owner: 2, el: elName(el), x: p.x, y: p.y + 0.3, z: p.z, r: 3.5, dur: 0.3, color: 0xd0c0a0 }); g.emit('spikes', p.x, p.z, n);
 }
@@ -171,7 +172,7 @@ export function x4Mend(g) { if (!has(g, 'field-dressing')) return; const p = g.p
 // LP spent (Blood Ink, a Toll, Blood Purse): Blood Ledger pays it back as a shield, Ouroboros Band sets off the "when hurt" effects
 export function spendLp(g, n) {
   if (n <= 0) return; const V = g.v2, s = x4(g);
-  if (V && V['blood-ledger']) s.shieldQ.push({ t: g.t + X4.bloodLedger, n });
+  if (V && V['blood-ledger']) s.shieldQ.push({ t: g.t + every(g, 'blood-ledger', X4.bloodLedger), n });
   if (V && V['ouroboros-band'] && !s.ouro && g.hurtEffects && g.t - (s.ouroT === undefined ? -1e9 : s.ouroT) >= X4.ouroCd) { s.ouro = true; s.ouroT = g.t; try { g.hurtEffects(); } finally { s.ouro = false; } }       // at most once a second (Blood Ink spends a point an attack)
 }
 // every heal of the duelist goes through here: Ouroboros Band halves it, Dawn Lens takes 30% from a Light heal and keeps what overflowed full LP. Returns what was healed.
@@ -198,21 +199,21 @@ export const offerExtra = g => (has(g, 'twin-forge') ? 1 : 0);
 export const stepsPerLevel = g => (has(g, 'twin-forge') ? 2 : 1);
 export const keepAllMods = g => has(g, 'chimera-heart');
 export const zonesAdd = g => (has(g, 'fifth-hand') ? 1 : 0) + (has(g, 'twin-leash') ? 1 : 0);
-export const eggWarm = (g, m) => (has(g, 'egg-warmer') && m.level < X4.eggWarmer.below ? 1 + X4.eggWarmer.xp : 1);
-export const chainAdd = g => (has(g, 'spare-sleeve') ? X4.spareSleeve : 0) + chainJumps(g);       // Spare Link, and the Chain tome's jump every 3 steps
+export const eggWarm = (g, m) => (has(g, 'egg-warmer') && m.level < X4.eggWarmer.below ? 1 + X4.eggWarmer.xp * kOf(g, 'egg-warmer') : 1);
+export const chainAdd = g => Math.round(X4.spareSleeve * kOf(g, 'spare-sleeve')) + chainJumps(g);       // Spare Link, and the Chain tome's jump every 3 steps
 export const lungeMul = g => (has(g, 'lunge-spur') ? X4.lungeSpur : 1);
 export const splitShot = g => has(g, 'split-sigil');
 // a level changed on summon m (Molting Stone, Mentor's Collar)
 export function x4Tier(g, m, from, to) {
   const V = g.v2, tier = L => (L >= 10 ? 3 : L >= 5 ? 2 : 1);
-  if (V['molting-stone'] && tier(to) === 3 && tier(from) < 3 && !m.ghost) { const gh = { id: m.id, level: m.level, cd: 0.4, ang: 0, x: m.x, y: m.y, z: m.z, px: m.x, py: m.y, pz: m.z, ghost: X4.molting, rar: m.rar, rm: Object.assign({}, m.rm), slot4: m.slot4 }; (g.ghosts || (g.ghosts = [])).push(gh); g.event('banner', def(m.id).name + ' sheds a copy of itself.'); g.emit('molt', m.x, m.z, 0); }       // Molting Stone: a copy at its level, for 20 s
-  if (V['mentors-collar'] && tier(to) === 3 && to > from && !x4(g).mentoring) { let low = null; for (const q of mons(g)) if (q && q !== m && q.level < monsterMax(q.id) && (!low || q.level < low.level)) low = q; if (low) { x4(g).mentoring = true; gainLevel(g, low, X4.mentor); x4(g).mentoring = false; } }
+  if (V['molting-stone'] && tier(to) === 3 && tier(from) < 3 && !m.ghost) { const gh = { id: m.id, level: m.level, cd: 0.4, ang: 0, x: m.x, y: m.y, z: m.z, px: m.x, py: m.y, pz: m.z, ghost: X4.molting * kOf(g, 'molting-stone'), rar: m.rar, rm: Object.assign({}, m.rm), slot4: m.slot4 }; (g.ghosts || (g.ghosts = [])).push(gh); g.event('banner', def(m.id).name + ' sheds a copy of itself.'); g.emit('molt', m.x, m.z, 0); }       // Molting Stone: a copy at its level, for 20 s
+  if (V['mentors-collar'] && tier(to) === 3 && to > from && !x4(g).mentoring) { let low = null; for (const q of mons(g)) if (q && q !== m && q.level < monsterMax(q.id) && (!low || q.level < low.level)) low = q; if (low) { x4(g).mentoring = true; gainLevel(g, low, X4.mentor * kOf(g, 'mentors-collar')); x4(g).mentoring = false; } }
 }
 // a Spell levelled up (Living Grimoire, Split Deck). Returns how many more times it is taken.
 export function x4Spell(g) {
   const V = g.v2; if (!V) return 0; const s = x4(g); let again = 0;
   if (V['living-grimoire']) for (const m of mons(g)) if (m && m.level >= 10) m.grimoire = X4.grimoire;
-  if (V['split-deck'] && ++s.splitN >= X4.splitDeck) { s.splitN = 0; again = 1; g.event('banner', 'Split Deck takes the Sleeve twice.'); }
+  if (V['split-deck'] && ++s.splitN >= everyN(g, 'split-deck', X4.splitDeck)) { s.splitN = 0; again = 1; g.event('banner', 'Split Deck takes the Sleeve twice.'); }
   return again;
 }
 // a stage began (Wildcard Crown re-rolls every summon's modifiers a rarity higher)
@@ -233,10 +234,10 @@ export function x4Tick(g, dt) {
   const V = g.v2; if (!V) return; const s = x4(g), p = g.p, e = g.en, r = ride(g); s.procN = 0; s.wisps = 0;
   if (s.flag && s.flag.t > 0) s.flag.t -= dt; if (s.spiteT > 0) s.spiteT -= dt;
   if (s.lift) for (let i = 0; i < e.max; i++) if (s.lift[i] > 0) s.lift[i] -= dt;
-  if (V['rail-ward']) { if (r && r.grind) { s.railT += dt; if (s.railT >= X4.railWard) { s.railT -= X4.railWard; giveWard(g, 'rail-ward'); g.event('banner', 'Rail Ward gives you a Ward.'); } } }
+  if (V['rail-ward']) { if (r && r.grind) { s.railT += dt; const rw = every(g, 'rail-ward', X4.railWard); if (s.railT >= rw) { s.railT -= rw; giveWard(g, 'rail-ward'); g.event('banner', 'Rail Ward gives you a Ward.'); } } }
   if (V['sandstorm-mantle'] && atTop(g)) for (let i = 0; i < e.max; i++) { if (!e.alive[i]) continue; const dx = e.x[i] - p.x, dz = e.z[i] - p.z; if (dx * dx + dz * dz < X4.mantleR * X4.mantleR) e.slow[i] = Math.max(e.slow[i], X4.mantleSlow * holdK(g)); }
   if (V['pit-seal']) { s.sealT -= dt; if (s.sealT <= 0) for (const m of mons(g)) { if (!m || !isHold(m)) continue; const near = []; for (let i = 0; i < e.max; i++) { if (!e.alive[i]) continue; const dx = e.x[i] - m.x, dz = e.z[i] - m.z; if (dx * dx + dz * dz < X4.pitSeal.r * X4.pitSeal.r) near.push(i); }
-    if (near.length >= X4.pitSeal.crowd) { s.sealT = X4.pitSeal.every; const prev = g.curSrc; g.curSrc = g.srcIndex('pit-seal'); addFx(g, { type: 'ring', owner: 0, el: 'earth', x: m.x, y: p.y + 0.2, z: m.z, r: X4.pitSeal.r, dur: 0.6, color: 0xe0b765 }); for (const i of near) { e.root[i] = Math.max(e.root[i], X4.pitSeal.root * holdK(g)); tf(g, 'tfRoots'); damageEnemy(g, i, X4.pitSeal.dmg, { noChain: true }); } g.curSrc = prev; g.emit('pitseal', m.x, m.z, near.length); if (has(g, 'trap-spring')) v2Trap(g, near); break; }       /* Hold lengthens the root; Spell Spring: the seal that took Pit of Seals' place */ } }
+    if (near.length >= X4.pitSeal.crowd) { s.sealT = every(g, 'pit-seal', X4.pitSeal.every); const prev = g.curSrc; g.curSrc = g.srcIndex('pit-seal'); addFx(g, { type: 'ring', owner: 0, el: 'earth', x: m.x, y: p.y + 0.2, z: m.z, r: X4.pitSeal.r, dur: 0.6, color: 0xe0b765 }); for (const i of near) { e.root[i] = Math.max(e.root[i], X4.pitSeal.root * holdK(g)); tf(g, 'tfRoots'); damageEnemy(g, i, X4.pitSeal.dmg, { noChain: true }); } g.curSrc = prev; g.emit('pitseal', m.x, m.z, near.length); if (has(g, 'trap-spring')) v2Trap(g, near); break; }       /* Hold lengthens the root; Spell Spring: the seal that took Pit of Seals' place */ } }
   for (let k = s.walls.length - 1; k >= 0; k--) if ((s.walls[k].t -= dt) <= 0) s.walls.splice(k, 1);
   for (let k = s.shieldQ.length - 1; k >= 0; k--) if (g.t >= s.shieldQ[k].t) { p.shield = Math.min(p.maxHp, (p.shield || 0) + s.shieldQ[k].n); s.shieldQ.splice(k, 1); }
   if (s.husks.length) { let best = null; for (const m of mons(g)) if (m && (!best || damageOf(m) > damageOf(best))) best = m; const prev = g.curSrc; g.curSrc = g.srcIndex('gravediggers-spade');

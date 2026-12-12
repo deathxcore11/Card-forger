@@ -58,6 +58,14 @@ export const KEEP_OLD = ['dune-kite', 'canyon-spur', 'ruin-chalk'];
 for (const k of KEEP_OLD) ITEMS[k].v2 = true;
 for (const k of Object.keys(ITEMS)) if (!ITEMS[k].v2) ITEMS[k].cut = true;
 export const liveItem = id => !!(ITEMS[id] && ITEMS[id].v2 && !ITEMS[id].cut);
+// COPIES (ITEM-01, his tap 11 Dec 6:12 PM ET): a live Common stacks to a ceiling of 5, a live Rare to 3, Epics and Legendaries stay one copy. Each copy is worth a bit
+// less (src/sim/copies.js: 1, 2, 2.5, 2.8, toward 4). These Commons and Rares stay one copy because a second copy would add nothing (an on/off rule, or a slot):
+export const ONE_COPY = ['full-moon-seal', 'chest-bell', 'thorn-bracer', 'marksmans-wax', 'reaction-flask', 'anchor-chain', 'twin-leash', 'card-sharps-sleeve', 'heart-locket',
+  'prism-lens', 'echo-bell', 'trap-spring', 'vase-dust', 'landing-pad', 'field-dressing', 'lunge-spur', 'split-sigil'];
+export const COPY_CAP = { common: 5, rare: 3 };
+for (const k of Object.keys(ITEMS)) { const d = ITEMS[k]; if (!liveItem(k) || !COPY_CAP[d.rarity]) continue; if (ONE_COPY.includes(k)) { d.unique = true; delete d.stack; } else { d.unique = false; d.stack = Math.min(d.stack || COPY_CAP[d.rarity], COPY_CAP[d.rarity]); } }
+// how many copies of an item a run may hold (a cut older item keeps its old rule: one if unique, else no cap)
+export const itemCap = id => { const d = ITEMS[id]; return !d ? 0 : d.unique ? 1 : (d.stack || Infinity); };
 
 // ---- nine more boons for the big desert (sixteen in all): one stat each, its size rolled by the shrine's tier
 Object.assign(BLESSINGS, {

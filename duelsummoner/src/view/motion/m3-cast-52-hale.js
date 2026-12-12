@@ -1,4 +1,4 @@
-// ---------- Motion cast: Hale, Mark Hunter (Stormglass Flats rival, Lightning). DESIGN ONLY. Parts: card trail legs torso armL armR bow head cape.
+// ---------- Motion cast: Hale, Mark Hunter (Frostbound Archive rival, Lightning). DESIGN ONLY. Parts: card trail legs torso armL armR bow head cape.
 // How he moves: a dwarf built low and square. Feet planted, knees always bent, short hard moves with no wasted travel; a hunter's stillness
 // broken by sudden snaps of the head. Everything he does he does with the harpoon crossbow ready. He lands like a dropped anvil and pops
 // short and hard. The bow is its own part (it does not follow the hands), so every pose that moves the hands moves the bow with them:

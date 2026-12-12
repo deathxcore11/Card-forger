@@ -1,7 +1,7 @@
 // The second batch of new-design items (17 more, 28 Nov): each rule checked by numbers in the sim.
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { Game } from '../src/sim/game.js'; import { addItem, chooseCard, fusionsReady } from '../src/sim/field.js';
-import { ITEMS } from '../src/data/items.js'; import { ITEMS3 } from '../src/data/items3.js';
+import { ITEMS, itemCap, ONE_COPY } from '../src/data/items.js'; import { ITEMS3 } from '../src/data/items3.js';
 import { spawnEnemy } from '../src/sim/enemies.js'; import { damageEnemy, killEnemy } from '../src/sim/combat.js';
 import { v2Tick, v2Attacked, v2Trap, v2Sleeve, v2Took, v2Rate } from '../src/sim/items3.js';
 import { makeBuild, buildOf, fusionState } from '../src/sim/fusion.js';
@@ -11,9 +11,9 @@ const foe = (g, dx, hp, dz) => { spawnEnemy(g, 'husk', { x: g.p.x + dx, z: g.p.z
 const mon = g => g.field.monsters.find(Boolean);
 const NEW = ['graftwrights-needle', 'razor-deck', 'seventh-bell', 'spectrum-seal', 'loop-seal', 'crown-of-many', 'mirror-card', 'storm-jar', 'frost-mirror', 'overgrowth-seed', 'tailwind-feather', 'blood-purse', 'prism-lens', 'reaction-flask', 'card-sharps-sleeve', 'trap-spring', 'stray-card'];
 
-test('items v2 batch 2: 57 coded, the 17 new ones are single-only with a line and a price; all at once for ten seconds throws nothing', () => {
+test('items v2 batch 2: 57 coded, the 17 new ones have a line, a price and their ITEM-01 copies; all at once for ten seconds throws nothing', () => {
   assert.equal(Object.keys(ITEMS3).length, 57);
-  for (const id of NEW) { const it = ITEMS[id]; assert.ok(it && it.v2 && it.unique && it.price > 0 && it.text, id); assert.ok(!/\bLP\b|undefined/.test(it.text), id); }
+  for (const id of NEW) { const it = ITEMS[id]; assert.ok(it && it.v2 && it.price > 0 && it.text, id); assert.equal(itemCap(id), it.rarity === 'epic' || it.rarity === 'legendary' || ONE_COPY.includes(id) ? 1 : it.rarity === 'common' ? 5 : 3, id + ': copies by ITEM-01'); assert.ok(!/\bLP\b|undefined/.test(it.text), id); }
   const g = mk(); for (const id of Object.keys(ITEMS3)) assert.ok(addItem(g, id), id);
   for (let k = 0; k < 10; k++) foe(g, 2 + k, 40);
   for (let i = 0; i < 600; i++) g.step(1 / 60, { f: 1, r: 0, yaw: 0, jump: i % 50 === 0, dash: i % 90 === 0, slide: false, use: false, hold: false });

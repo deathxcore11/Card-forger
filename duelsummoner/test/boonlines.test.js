@@ -1,3 +1,4 @@
+import { rideShrineDone } from '../src/sim/world.js';
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { Game } from '../src/sim/game.js'; import { addBlessing, lineHeld } from '../src/sim/field.js';
 import { BLESSINGS } from '../src/data/items.js'; import { BOON_LINES, LINE_RANKS } from '../src/data/boonlines.js';
@@ -26,10 +27,17 @@ test('boon lines: a ring deals them with the next rank on the card, shown on the
   for (let seed = 1; seed < 60 && !s; seed++) { g = new Game(seed, { mode: 'run', duelist: 'kael', offers: false, terrain: 'open', difficulty: 'easy' }); s = g.world.shrines.find(x => x.cards.some(c => BLESSINGS[c.id].line)); }
   assert.ok(s, 'some ring on the open desert deals a line');
   const c = s.cards.find(x => BLESSINGS[x.id].line); addBlessing(g, c.id, 1);
-  g.p.x = s.x; g.p.z = s.z; g.p.y = s.y; const idle = { f: 0, r: 0, yaw: 0, jump: false, dash: false, slide: false, use: false };
-  for (let t = 0; t < 8 && !g.offer; t += 1 / 60) g.step(1 / 60, idle);
+  rideShrineDone(g, s, null, false, 'A lap');       // (one boon ring, 11 Dec: a course shrine is ridden, never stood in; test/ride.test.js rides the courses)
   assert.equal(g.offer && g.offer.type, 'blessing'); const oc = g.offer.cards.find(x => x.id === c.id);
   assert.equal(oc.rank, 2); assert.match(oc.lineLabel, /line · rank 2 of 3$/);
   const kit = offerCardsFromGame(g.offer, x => ({ name: BLESSINGS[x.id].name, text: BLESSINGS[x.id].text, art: artOf(x) }), () => null).find(k => k.id === 'bl-' + c.id);
   assert.ok(kit, 'the kit card wears bl-' + c.id); assert.equal(kit.line, oc.lineLabel); assert.equal(kit.t, oc.text);
+});
+
+test('one boon ring: Full Moon Seal lifts a ridden shrine a tier too, unless the rider bailed while riding it (Bible v127)', () => {
+  const g = mk(); g.v2 = { 'full-moon-seal': 1 };
+  const [a, b] = g.world.shrines.filter(s => s.form !== 'stand'); assert.ok(a && b, 'two course shrines');
+  for (const s of [a, b]) for (const c of s.cards) c.rarity = 'common';
+  rideShrineDone(g, a, null, false, 'A lap'); assert.ok(a.cards.every(c => c.rarity === 'rare'), 'moon: Common to Rare'); g.offer = null;
+  b.bailed = true; rideShrineDone(g, b, null, false, 'A lap'); assert.ok(b.cards.every(c => c.rarity === 'common'), 'a bail spoils the moon');
 });
