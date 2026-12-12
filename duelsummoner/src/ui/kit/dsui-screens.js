@@ -152,10 +152,10 @@ function zoneHTML(S, ui, i, o) { o = o || {}; const h = zones(S)[i], pair = fuse
 function spellHTML(S, ui, i, o) { o = o || {}; const t = spells(S)[i];
   if (!t) return i >= spellZones(S) ? `<div class="tw open lock" data-spell="${i}"><div class="tz"><div class="rune"><span class="tzn">✕</span></div></div><span class="tt">locked</span></div>` : `<div class="tw open" data-spell="${i}"><div class="tz"><div class="rune"><span class="tzn">${ZN[i]}</span></div></div>${o.rel ? '' : '<span class="tt">open</span>'}<span class="zsay"></span></div>`;
   const c = spellOf(t.id);
-  return `<div class="tw" data-spell="${i}"><div class="tz"><div class="rune">${ui.img(c.id)}</div></div><span class="tk">${t.lv}</span><span class="tt">${spellAmt(t.id, spellTot(t))}</span><span class="zsay"></span></div>`; }
+  return `<div class="tw" data-spell="${i}"><div class="tz"><div class="rune">${ui.img(c.id)}</div></div><span class="tk">${t.mx ? 'MAX' : t.lv}</span><span class="tt">${spellAmt(t.id, spellTot(t))}</span><span class="zsay"></span></div>`; }
 /* one line for a Spell in a list: its name, its one stat, its total so far and its level */
 function spellRow(S, ui, i) { const t = spells(S)[i], z = `<span class="num gold" style="width:2.6q;font-size:1.7q;flex:none">${ZN[i]}</span>`; if (!t) return `<div class="brow mut">${z}<span>${i >= spellZones(S) ? 'Locked · the Deck Box opens it' : 'Open zone'}</span></div>`; const c = spellOf(t.id);
-  return `<div class="brow">${z}${ui.img(c.id, '')}<span class="bn"><span>${esc(c.n)}</span><small>${esc(spellStat(t.id))} ${spellAmt(t.id, spellTot(t))} for every summon</small></span><span class="num gold">L${t.lv}</span></div>`; }
+  return `<div class="brow">${z}${ui.img(c.id, '')}<span class="bn"><span>${esc(c.n)}</span><small>${esc(spellStat(t.id))} ${spellAmt(t.id, spellTot(t))} for every summon</small></span><span class="num gold">${t.mx ? 'MAX' : 'L' + t.lv}</span></div>`; }
 DSUI.zones = zones; DSUI.spells = spells; DSUI.SPELL = SPELL; DSUI.spellPool = spellPool; DSUI.fusePair = fusePair; DSUI.fusionFor = fusionFor;
 const skyNow = S => 'map:' + S.map + ':' + (S.act || 0);
 const skyMenu = S => 'map:' + S.map + ':' + (S.diff || 0);
@@ -2104,7 +2104,7 @@ function peekHTML(S, ui, kind, i) {
     const s = summon(h.n) || {}; return `<div class="cap" style="color:${EL[hEl(h)] || '#fff'}">Zone ${ZN[i]} · ${esc(hEl(h))} · ${h.main ? 'main' : h.fus ? 'Fusion' : 'summon'}</div><div class="pk-n">${esc(h.n)} <span class="num gold">L${h.lv}</span></div><div class="pk-t">${esc(h.t || s.t || '')}</div><div class="pk-p">${Array.from({ length: 10 }, (_, k) => `<b class="${k < h.lv ? 'on' : ''}"></b>`).join('')}</div>`; }
   if (kind === 'i') { const it = D().items.find(x => x.id === (S.items || [])[i]); return it ? `<div class="cap">Item</div><div class="pk-n">${esc(it.n)}</div><div class="pk-t">${esc(it.t || '')}</div>` : ''; }
   const t = spells(S)[i]; if (!t) return `<div class="cap">Sleeve slot ${ZN[i]} · ${i >= spellZones(S) ? 'locked' : 'open'}</div><div class="pk-t">${i >= spellZones(S) ? 'The Deck Box opens it.' : 'The next Sleeve a level-up deals lands here.'}</div>`;
-  const c = spellOf(t.id); return `<div class="cap">Sleeve slot ${ZN[i]}</div><div class="pk-n">${esc(c.n)} <span class="num gold">L${t.lv}</span></div><div class="pk-t">${esc(spellStat(t.id))} ${spellAmt(t.id, spellTot(t))} for every summon.</div>`; }
+  const c = spellOf(t.id); return `<div class="cap">Sleeve slot ${ZN[i]}</div><div class="pk-n">${esc(c.n)} <span class="num gold">${t.mx ? 'MAX' : 'L' + t.lv}</span></div><div class="pk-t">${esc(spellStat(t.id))} ${spellAmt(t.id, spellTot(t))} for every summon.</div>`; }
 DSUI.touchBind = ui => { const root = ui.el.querySelector('[data-tc]'); if (!root || root._b) return; root._b = 1;
   if (!ui.state.tAct) ui.state.tAct = 'GRIND';
   const T = DSUI.touchState, S0 = () => ui.state, stk = root.querySelector('.tc-stick'), knob = root.querySelector('.tc-knob'), hint = root.querySelector('.tc-hint');

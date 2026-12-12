@@ -136,7 +136,7 @@ export function mountKit(env) {
   const finalArt = c => (ART_IDS.has('cd-final-' + c.id) ? 'cd-final-' + c.id : null);       // the Final Altar's pictures (models thread); until both land the old screen keeps it
   const kitOfferScreen = o => offerScreenFor(o, id => !!itemArt(id), c => (c.kind === 'final' ? !!finalArt(c) : !!artOf(c, c.kind === 'monster' || c.kind === 'fusion' ? cardDef(c.id) : null)));       // which kit screen shows the game's offer (null: the old screen keeps it); offer() and wants() must agree
   function fromRun(g) {
-    S.hand = handFromField(g.field.monsters, dressMon); S.spells = spellsFromField(g.field.spells, dressSpell);
+    S.hand = handFromField(g.field.monsters, dressMon); S.spells = spellsFromField(g.field.spells, x => dressSpell(x, g));
     const items = {}; for (const id of g.items || []) if (itemArt(id)) items[itemArt(id)] = 1; S.items = Object.keys(items);       /* every item carried: Pause lists them all (no ride row since 10 Dec) */
     S.sealCode = g.sealCode || '';       /* the map's code: off the stage banner, on Pause */
     Object.assign(S, { kills: g.kills | 0, level: g.level | 0, runGold: g.coins | 0, stakes: Math.round(g.stakes || 0) / 100 });
@@ -172,7 +172,7 @@ export function mountKit(env) {
   window.addEventListener('touchstart', () => { if (ui.pad !== 'touch') ui.setPad('touch'); }, { passive: true, capture: true });       // a touch anywhere brings the touch marks and the touch layer back, also after a controller was in hand
   let prevHand = null, prevSpells = null, lastHand = '', lastSpells = '', lastG = null, resync = 0, itemsG = null, itemsSeen = new Set();
   const hudState = g => {
-    const hand = handFromField(g.field.monsters, dressMon), spells = spellsFromField(g.field.spells, dressSpell);
+    const hand = handFromField(g.field.monsters, dressMon), spells = spellsFromField(g.field.spells, x => dressSpell(x, g));
     return { hand, spells, hk: handKey(hand), sk: spellKey(spells) };
   };
   const setZones = g => {       // the zones the save owns, from the field (the kit counts them by what was bought)

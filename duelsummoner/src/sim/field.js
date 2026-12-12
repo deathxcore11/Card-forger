@@ -31,6 +31,7 @@ import { X4 } from '../data/items4.js';
 import { teachTier, teachFusion, teachAltar, teachSummonIn } from './teach.js';
 import { healP, offerExtra, stepsPerLevel, keepAllMods, eggWarm, x4Spell, x4, x4Tribute } from './items4.js';
 import { tomeStats, tomeStep, tf, leaves } from './tomes.js';
+import { sleeveLevelDead } from './sleeveCaps.js';
 import { TOMES, stepLine, BOUND_PAGES } from '../data/tomes.js';
 const E_ALTAR = ENCOUNTERS.altar;
 
@@ -236,7 +237,7 @@ export function candidates(g, minRarity, open) {
   for (const id of Object.keys(FUSIONS)) { const m = f.monsters.find(x => x && x.id === id); if (m && m.level < LEVELS.fusedMax) push(id, 'monster', false, m.level + 1); }
   for (const id of Object.keys(SPELLS)) {
     const s = f.spells.find(x => x && x.id === id);
-    if (s) { if (s.level < LEVELS.spellMax) push(id, 'spell', false, s.level + 1); } else if (freeS) push(id, 'spell', true, Math.min(LEVELS.spellMax, 1 + bonusFree(f.spells, f.bonusS)));
+    if (s) { if (s.level < LEVELS.spellMax && !sleeveLevelDead(g, id)) push(id, 'spell', false, s.level + 1); } else if (freeS && !sleeveLevelDead(g, id)) push(id, 'spell', true, Math.min(LEVELS.spellMax, 1 + bonusFree(f.spells, f.bonusS)));       /* a Sleeve whose stat is full is never dealt (Bible 7.2, src/sim/sleeveCaps.js) */
   }
   return c;
 }
@@ -388,7 +389,7 @@ export function openChest(g, chest) {
 // Oren's Bound Folio: every hundredth trick (BOUND_PAGES.every) his oldest Sleeve rolls a free level-up, a step like a picked card's (Card Storm's luck counts)
 export function boundFolio(g) {
   const f = g.field; if (!f || f.duelist !== 'oren') return false; g.folioN = (g.folioN | 0) + 1; if (g.folioN % BOUND_PAGES.every) return false;
-  let s = null, at = 1e9; f.spells.forEach((x, k) => { const b = x ? (x.born === undefined ? k : x.born) : 1e9; if (x && TOMES[x.id] && x.level < LEVELS.spellMax && b < at) { at = b; s = x; } }); if (!s) return false;
+  let s = null, at = 1e9; f.spells.forEach((x, k) => { const b = x ? (x.born === undefined ? k : x.born) : 1e9; if (x && TOMES[x.id] && x.level < LEVELS.spellMax && !sleeveLevelDead(g, x.id) && b < at) { at = b; s = x; } }); if (!s) return false;
   const st = tomeStep(g, s.id); if (s.sum === undefined) s.sum = s.level; s.level += 1; s.sum += st.mul; recompute(g);
   g.event('banner', 'Bound Folio: ' + TOMES[s.id].card + ' rolls a free level (' + st.rarity + ').'); return true;
 }

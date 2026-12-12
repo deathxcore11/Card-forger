@@ -7,6 +7,7 @@ import { CFG } from '../data/config.js';
 import { clock } from '../core/util.js';
 import { MONSTERS, FUSIONS, SPELLS, FIELD_RULES, LEVELS, formOf } from '../data/cards.js';
 import { fusionsReady } from '../sim/field.js';
+import { sleeveMaxed } from '../sim/sleeveCaps.js';       // a Sleeve whose stat is full reads MAX
 import { STAT_INFO, STAT_GROUPS, fmtStat } from '../data/stats.js';
 import { mightBracket, targetBracket, critMul } from '../sim/ledger.js';
 import { K } from '../data/tuning.js';
@@ -150,7 +151,7 @@ export function drawHud(g, force) {
       const el = $('sz' + i); el.className = 'zone st' + (s ? ' full' : '');
       if (!s) { el.innerHTML = 'empty<b>SLEEVE</b>'; return; }
       const D = SPELLS[s.id] || { name: s.id };
-      el.innerHTML = '<span style="color:#fff3d0;font-weight:bold">' + D.name + '</span><b>SLEEVE  L' + s.level + ' of ' + LEVELS.spellMax + '</b>';
+      el.innerHTML = '<span style="color:#fff3d0;font-weight:bold">' + D.name + '</span><b>SLEEVE  ' + (sleeveMaxed(g, s.id) ? 'MAX' : 'L' + s.level + ' of ' + LEVELS.spellMax) + '</b>';
     });
   }
   // the text lines below change at most a few times a second: refresh them four times a second, not every frame

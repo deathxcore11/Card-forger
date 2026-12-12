@@ -129,11 +129,12 @@ export function phoenix(g, why) {
   s.phoenix = stage; g.event('banner', 'Phoenix Board catches the bail.'); g.emit('phoenix', g.p.x, g.p.z, 0); return true;
 }
 // ---- the ride: a bail. Returns { keep: points to bank, steps: Flow steps to drop, flowKeep: share of the new step's Flow meter kept (Steady, CARD-13) }
-export const STEADY_CAP = 0.75;       // Soft Wheels and the Steady tome together never keep more than three quarters of the combo
+import { STEADY_CAP, softWheelsShare } from './sleeveCaps.js';       // Soft Wheels and the Steady tome together never keep more than three quarters of the combo
+export { STEADY_CAP };
 export function x4Bail(g, r, why, pts) {
   const V = g.v2, st = steadyKeep(g); tf(g, 'tfBails'); const flowKeep = Math.min(STEADY_CAP, st); if (!V) return { keep: st > 0 ? Math.round(pts * flowKeep) : 0, steps: 1, flowKeep }; const s = x4(g);
   let steps = 1, keep = 0;
-  { const share = (V['soft-wheels'] ? Math.min(X4.softWheelsMax, X4.softWheels * count(g, 'soft-wheels')) : 0) + st; if (share > 0) keep = Math.round(pts * Math.min(STEADY_CAP, share)); }       // Soft Wheels and Steady
+  { const share = softWheelsShare(g) + st; if (share > 0) keep = Math.round(pts * Math.min(STEADY_CAP, share)); }       // Soft Wheels and Steady
   if (V['scar-ledger']) { s.scarN++; s.scar += s.scar >= X4.scar.past ? X4.scar.after : X4.scar.add; steps = 2; }
   if (V['catch-breath'] && g.t - s.breathT >= every(g, 'catch-breath', X4.catchBreath)) { s.breathT = g.t; steps = 0; g.event('banner', 'Catch Breath holds your Flow.'); }
   if (V['spite-bell']) { for (const m of mons(g)) if (m) m.cd = 0; s.spiteT = X4.spite.t; g.emit('spitebell', g.p.x, g.p.z, 0); }

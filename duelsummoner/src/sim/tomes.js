@@ -6,8 +6,9 @@ import { rarityCtx } from '../data/rarity.js';
 import { ELEMENTS } from '../data/elements.js';
 import { MONSTERS, FUSIONS } from '../data/cards.js';
 
-// ceilings on what tomes add (the stats that already have one keep it: crit, crit damage, width, pickup, tempo's knee)
-export const TOME_CAPS = { tReach: 1.0, linger: 2.0, hold: 2.0, spread: 1, steady: 0.75, bulwark: 1.0 };
+// ceilings on what tomes add (src/sim/sleeveCaps.js holds them with every other Sleeve ceiling: a Sleeve at one shows MAX and leaves the level-up offers)
+import { TOME_CAPS } from './sleeveCaps.js';
+export { TOME_CAPS };
 
 // the step a tome card rolls: a rarity, as a summon's level step does, and the rarity sets the size (TOME_MUL). Gamble rolls x0.5 to x2 instead.
 const GAMBLE_TIER = mul => (mul >= TOME_MUL.mythic ? 'mythic' : mul >= TOME_MUL.epic ? 'epic' : mul >= TOME_MUL.rare ? 'rare' : mul >= TOME_MUL.uncommon ? 'uncommon' : 'common');

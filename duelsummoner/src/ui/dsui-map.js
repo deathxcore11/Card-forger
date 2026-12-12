@@ -2,6 +2,7 @@
 // these functions fill it from the save and carry what the player bought or set back into the save.
 import { copyEff } from '../sim/copies.js';       // ITEM-01: a held item's card shows the copies and the next copy's strength
 import { TOMES, kitTotal } from '../data/tomes.js';
+import { sleeveMaxed } from '../sim/sleeveCaps.js';
 import { DECK_BOX } from '../data/meta.js';
 import { SYSTEMS, SYSTEM_BY_ID } from '../data/systems.js';
 import { hasSystem, diffUnlocked, mapRecord, mapOpen, statValue } from '../core/meta.js';
@@ -115,10 +116,10 @@ export const spellKitTotal = (id, sum) => kitTotal(id, sum);
 // spells the kit has no picture or unit for stay out of its zones (the old text line names them); the rest keep their order
 export function spellsFromField(spells, dress) {
   const out = [null, null, null, null]; let n = 0;
-  for (const s of spells || []) { if (!s || n > 3) continue; const d = dress(s); if (!d || !d.id) continue; out[n++] = { id: d.id, lv: Math.max(1, s.level | 0 || 1), tot: d.tot }; }
+  for (const s of spells || []) { if (!s || n > 3) continue; const d = dress(s); if (!d || !d.id) continue; out[n++] = { id: d.id, lv: Math.max(1, s.level | 0 || 1), tot: d.tot, ...(d.mx ? { mx: 1 } : {}) }; }
   return out;
 }
-export const dressSpellForKit = s => { const id = spellKitId(s.id); return id ? { id, tot: spellKitTotal(s.id, s.sum === undefined ? s.level : s.sum) } : null; };       // the sum of the steps held
+export const dressSpellForKit = (s, g) => { const id = spellKitId(s.id); return id ? { id, tot: spellKitTotal(s.id, s.sum === undefined ? s.level : s.sum), mx: !!(g && sleeveMaxed(g, s.id)) } : null; };       // mx: its stat is full, the zone reads MAX (src/sim/sleeveCaps.js)       // the sum of the steps held
 
 // ---- the run HUD: values for ui.set, and what changed in the zones since the last frame ----
 export function hudValues(g, text) {
@@ -148,7 +149,7 @@ export function spellOps(prev, next) {
   return ops;
 }
 export const handKey = h => h.map(m => (m ? m.n + ':' + m.lv + ':' + m.id : '-')).join('|');
-export const spellKey = h => h.map(m => (m ? m.id + ':' + m.lv : '-')).join('|');
+export const spellKey = h => h.map(m => (m ? m.id + ':' + m.lv + (m.mx ? 'M' : '') : '-')).join('|');
 
 // ---- level-up, shrine and chest offers: which ones the kit shows, and the cards it is given ----
 const LADDER = ['c', 'u', 'r', 'e', 'm'], ROLL = { common: 'c', uncommon: 'u', rare: 'r', epic: 'e', legendary: 'm', mythic: 'm' };

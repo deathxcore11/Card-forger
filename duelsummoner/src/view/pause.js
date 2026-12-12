@@ -7,6 +7,7 @@ import { STAT_INFO, STAT_GROUPS, fmtStat } from '../data/stats.js';
 import { DIFFICULTY } from '../data/stages.js';
 import { MAPS } from '../data/progress.js';
 import { fusionsReady } from '../sim/field.js';
+import { sleeveMaxed } from '../sim/sleeveCaps.js';       // a Sleeve whose stat is full reads MAX
 import { thumbInto, summonArt } from './thumbs.js';
 import { rollsHtml } from './rolls.js';
 import { clock } from '../core/util.js';
@@ -28,16 +29,16 @@ function monsterTile(m) {
   const f = formOf(m.id, m.level), art = summonArt(m.id, m.level);       // the summon's own model at its form, as on the level-up cards
   return '<div class="ptile mon">' + (art ? '<img class="pmArt" alt="" hidden data-art="' + art + '">' : '') + '<span class="pform">' + ROMAN[formOf(m.id, m.level)] + '</span><b>' + esc(D.name) + '</b><span class="plv">' + (m.rar ? '<i class="rar ' + m.rar + '">' + m.rar + '</i> &middot; ' : '') + 'Level ' + m.level + '</span>' + pips(m.level, LEVELS.monsterMax) + (D.from ? '<small>Fusion</small>' : '') + (m.rm ? rollsHtml(m.rm, m.slot4) : '') + '</div>';
 }
-function spellTile(s) {
+function spellTile(s, g) {
   if (!s) return '<div class="ptile empty">Sleeve<br><small>empty</small></div>';
   const D = SPELLS[s.id]; if (!D) return '<div class="ptile empty">Sleeve<br><small>empty</small></div>';
-  return '<div class="ptile st"><b>' + esc(D.name) + '</b><span class="plv">Sleeve &middot; Level ' + s.level + ' of ' + LEVELS.spellMax + '</span><small>' + esc(heldLine(s.id, s.sum === undefined ? s.level : s.sum)) + '</small></div>';       // a tome: its level and the stat it gives now
+  return '<div class="ptile st"><b>' + esc(D.name) + '</b><span class="plv">Sleeve &middot; ' + (sleeveMaxed(g, s.id) ? 'MAX' : 'Level ' + s.level + ' of ' + LEVELS.spellMax) + '</span><small>' + esc(heldLine(s.id, s.sum === undefined ? s.level : s.sum)) + '</small></div>';       // a tome: its level and the stat it gives now
 }
 export function pauseMat(g) {
   const cnt = {}; for (const id of g.items) cnt[id] = (cnt[id] || 0) + 1;
   const items = Object.keys(cnt).map(id => '<span class="pitem" title="' + esc(ITEMS[id].text || '') + '">' + esc(ITEMS[id].name) + (cnt[id] > 1 ? '<em>x' + cnt[id] + '</em>' : '') + '</span>').join('') || '<span class="dim">No items yet</span>';
   const ex = [...(g.field.banished || [])].map(id => { const D = MONSTERS[id] || FUSIONS[id] || SPELLS[id]; return '<span class="pexile">' + esc(D ? D.name : id) + '</span>'; }).join('');
-  return { header: pauseHeader(g), monsters: g.field.monsters.map(monsterTile).join(''), spells: g.field.spells.map(spellTile).join(''), items: '<div class="pitems">' + items + '</div>' + (ex ? '<div class="pexiled"><small>Exiled</small>' + ex + '</div>' : '') };
+  return { header: pauseHeader(g), monsters: g.field.monsters.map(monsterTile).join(''), spells: g.field.spells.map(s => spellTile(s, g)).join(''), items: '<div class="pitems">' + items + '</div>' + (ex ? '<div class="pexiled"><small>Exiled</small>' + ex + '</div>' : '') };
 }
 export function matHtml(g) { const m = pauseMat(g); return '<div class="pmHeader">' + m.header + '</div><div class="pmRow m">' + m.monsters + '</div><div class="pmRow s">' + m.spells + '</div>' + m.items; }
 export function statRows(g, all) {
