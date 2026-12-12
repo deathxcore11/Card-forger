@@ -1,10 +1,11 @@
 // The unlock ladder of the big desert: every item, boon and pickup a fresh save does not start with is its own quest, made here from the catalog so none is forgotten and the pace is one curve.
 // A new player gets something on almost every run for the first ten runs (the first goals are 1 run, 2 runs, 3 runs, 60 kills, 8 vases ...) and the full game takes about 40 to 60 hours (the last goals are 100+ runs and
-// tens of thousands of kills). Ten measures are dealt round-robin so every kind of play unlocks something; the legendary items wait on ten feats of their own.
+// tens of thousands of kills). Ten measures are dealt round-robin over the boons and pickups; every item has its own teaching task (ITEM_TASKS below, UNLOCK-19).
 import { ITEMS, BLESSINGS, liveItem } from './items.js';
 import { STARTER } from './starter.js';
 import { POWERUPS } from './powerups.js';
 import { BOARDS } from './boards.js';
+import { TEACH } from './teach.js';
 
 const METRICS = [
   { stat: 'total.runs',        a: 1,  end: 200,     text: g => 'Finish ' + g + ' run' + (g > 1 ? 's' : '') + '.', name: 'Another Run' },
@@ -43,6 +44,117 @@ function ordered(rarity, skip) {
 const ipow = (r, k) => { let v = 1; for (let i = 0; i < k; i++) v *= r; return v; };       // integer powers by multiplication (no Math.pow in data)
 const ratioFor = (x, m) => { let lo = 1, hi = x; for (let i = 0; i < 80; i++) { const mid = (lo + hi) / 2; if (ipow(mid, m) < x) lo = mid; else hi = mid; } return (lo + hi) / 2; };       // the m-th root of x by bisection
 const goalsOf = (m, n) => { const out = [], r = ratioFor(m.end / (m.a * 5), Math.max(1, n - 5)); for (let k = 0; k < n; k++) { let v = k < 5 ? m.a * (k + 1) : m.a * 5 * ipow(r, k - 4); v = Math.round(v); if (v <= (out[k - 1] || 0)) v = (out[k - 1] || 0) + 1; out.push(v); } return out; };
+// ---- the item unlock tasks (UNLOCK-19, DECIDED by Randall's tap 12 Dec 2:01 PM ET "Yes, use the full list"; Library duel-summoner/bible/design/item-tasks-1212/item-unlock-tasks-1212.md).
+// Every locked item's task makes the player do the thing the item rewards, before owning it, so the unlock is the lesson. A task never names its own item (a locked tile is "? ? ?").
+// [item id, stat, goal, text]. In the text {n} is the goal, {nw} the goal as a word, {t} the goal in seconds as time, {s} a plural s; {open} {lone} {few} {early} read src/data/teach.js.
+// The goals are set from headless pace runs (tools/unlockpace.mjs) into the windows: Commons in the first ten runs, Rares about 3-20 h, Epics 20-40 h, Legendaries 30-60 h.
+export const ITEM_TASKS = [
+  ["trainers-treat", "total.elitesKilled", 3, "Defeat {n} Elite{s}."],
+  ["landing-pad", "total.tricks", 100, "Land {n} tricks in total."],
+  ["lucky-tooth", "total.tribute", 1000, "Pick up {n} Tribute in total."],
+  ["tier-ribbon", "total.tierUps", 3, "Raise a summon to a new tier {n} time{s}."],
+  ["opening-bell", "total.openKills", 20, "Defeat {n} enemies in a stage's first {open} seconds, in total."],
+  ["bounty-tag", "total.markKills", 30, "Defeat {n} marked enemies in total."],
+  ["shell-fragment", "total.hitsTaken", 40, "Take {n} hits in total."],
+  ["stray-card", "total.marked", 50, "Mark {n} enemies in total."],
+  ["soft-wheels", "total.tfBails", 5, "Bail {n} time{s}."],
+  ["catch-breath", "best.tfFlow", 3, "Reach Flow x{n}."],
+  ["seal-chalk", "total.boons", 3, "Take {n} boon{s} from shrines."],
+  ["masons-trowel", "total.groundKills", 100, "Defeat {n} enemies with ground effects."],
+  ["long-lever", "total.pushes", 150, "Push {n} enemies."],
+  ["echo-bell", "total.markKills", 300, "Defeat {n} marked enemies in total."],
+  ["runners-resolve", "best.topSpeedSec", 120, "Ride at top speed for {t} in one run."],
+  ["lone-wolf", "total.loneSec", 180, "Ride {t} in total with no enemy within {lone} metres."],
+  ["conductor-rod", "total.tfChainKills", 100, "Defeat {n} enemies with chain jumps."],
+  ["trick-trophy", "best.comboTricks", 10, "Land a combo of {n} tricks."],
+  ["marksmans-wax", "total.marked", 500, "Mark {n} enemies in total."],
+  ["growth-ring", "best.tfElement4", 1, "Field four summons of one element."],
+  ["rail-echo", "total.grindSec", 120, "Grind for {t} in total."],
+  ["prism-lens", "total.beamKills", 200, "Defeat {n} enemies with beams."],
+  ["reaction-flask", "total.reactions", 300, "Set off {n} reactions in total."],
+  ["card-sharps-sleeve", "best.level", 25, "Reach level {n} in one run."],
+  ["trap-spring", "total.gustCaught", 100, "Catch {n} enemies in the gust you make when hurt. (Opens once you own the item that makes that gust.)"],
+  ["manual-pose", "total.manualSec", 60, "Hold manuals for {t} in total."],
+  ["rail-ward", "best.tfGrindSec", 30, "Grind for {t} in one run."],
+  ["seal-wax", "total.boons", 10, "Take {n} boons from shrines."],
+  ["spite-bell", "total.tfBails", 30, "Bail {n} times."],
+  ["ember-ward", "total.tfWardBlocks", 50, "Block {n} hits with Wards."],
+  ["field-dressing", "total.tfMendHeal", 500, "Heal {n} with Mend."],
+  ["grudge-knot", "total.tfAnswerKills", 50, "Defeat {n} enemies with Answer summons."],
+  ["anchor-chain", "total.tfRoots", 200, "Root {n} enemies."],
+  ["pit-seal", "best.holdCrowd", 8, "Gather {n} enemies round one Hold summon at once."],
+  ["updraft-charm", "total.airSec", 180, "Spend {t} in the air in total."],
+  ["kite-string", "total.tfKillWind", 300, "Defeat {n} enemies with Wind."],
+  ["wheel-bearing", "total.topSpeedSec", 300, "Ride at top speed for {t} in total."],
+  ["spiked-ward", "best.wardsHeld", 3, "Hold {n} Wards at once."],
+  ["full-moon-seal", "total.cleanZones", 5, "Fill {n} boon zones without a bail."],
+  ["twin-leash", "best.commonLevel", 10, "Raise a common summon to level {n}."],
+  ["molting-stone", "total.tier3", 5, "Raise {n} summons to tier three in total."],
+  ["mentors-collar", "best.tier3Field", 2, "Have {nw} tier three summons on the field at once."],
+  ["lunge-spur", "total.meleeKills", 300, "Defeat {n} enemies with melee summons."],
+  ["appraisers-loupe", "total.revealKills", 200, "Defeat {n} revealed enemies."],
+  ["trap-layers-spool", "total.groundKills", 400, "Defeat {n} enemies with ground effects."],
+  ["rebound-coil", "total.pushes", 1000, "Push {n} enemies in total."],
+  ["crown-of-cards", "total.fusions", 25, "Make {n} Fusions."],
+  ["sandstorm-mantle", "total.topSpeedSec", 1200, "Ride at top speed for {t} in total."],
+  ["glass-deck", "best.fewHitStage", 1, "Clear a stage taking {few} hits or fewer."],
+  ["sealed-hourglass", "best.overtimeSeconds", 60, "Survive {t} past the stage clock in one run."],
+  ["slam-bell", "total.slams", 3000, "Bank {n} landing slams in total."],
+  ["kindling-crown", "total.burnElites", 10, "Defeat {n} Elites while they burn."],
+  ["crown-of-many", "best.level", 30, "Reach level {n} in one run."],
+  ["mirror-card", "found.items", 40, "Find {n} different items."],
+  ["storm-jar", "total.tfKillLightning", 2000, "Defeat {n} enemies with Lightning."],
+  ["frost-mirror", "total.tfKillIce", 2000, "Defeat {n} enemies with Ice."],
+  ["overgrowth-seed", "total.tfKillPoison", 2000, "Defeat {n} enemies with Poison."],
+  ["tailwind-feather", "total.tfKillWind", 2000, "Defeat {n} enemies with Wind."],
+  ["blood-purse", "total.chests", 150, "Open {n} Chests."],
+  ["scar-ledger", "total.tfBails", 150, "Bail {n} times."],
+  ["phoenix-board", "best.combo", 20000, "Bank a combo worth {n} in one go."],
+  ["echo-chamber", "total.tfQuads", 3, "Make a Fusion of four summons {n} time{s}."],
+  ["overture-reed", "total.tfStoppers", 50, "Fire {n} show-stoppers."],
+  ["rot-bloom", "best.poisonStack", 20, "Put {n} poison stacks on one enemy."],
+  ["shatter-crits", "total.crits", 3000, "Land {n} crits."],
+  ["chimera-key", "total.chimeras", 5, "Make {n} chimeras."],
+  ["ouroboros-band", "best.tfLowWin", 1, "Clear a stage below 20% health."],
+  ["stonewake-idol", "total.tfKillEarth", 2000, "Defeat {n} enemies with Earth."],
+  ["dawn-lens", "total.tfKillLight", 2000, "Defeat {n} enemies with Light."],
+  ["gravediggers-spade", "total.tfKillDark", 2000, "Defeat {n} enemies with Dark."],
+  ["riders-covenant", "best.flow5Sec", 60, "Hold Flow x5 for {t}."],
+  ["chorus-horn", "total.kills", 50000, "Defeat {n} enemies in total."],
+  ["graftwrights-needle", "total.tfQuads", 10, "Make a Fusion of four summons {n} times."],
+  ["razor-deck", "total.crits", 15000, "Land {n} crits."],
+  ["seventh-bell", "best.earlyFusion", 1, "Make a Fusion in a stage's first {early} minutes."],
+  ["spectrum-seal", "best.elementsRun", 8, "Use all eight elements in one run."],
+  ["fifth-hand", "best.fiveField", 1, "Clear a stage with five summons on the field. (Opens once you own an item that opens a fifth Summon slot.)"],
+  ["eclipse-crown", "total.godFusions", 1, "Make a God Fusion."],
+  ["chimera-heart", "total.fusions", 150, "Make {n} Fusions."],
+  ["ledger-of-lines", "best.combo", 60000, "Bank a combo worth {n} in one go."],
+  ["wildcard-crown", "best.modRarity", 4, "Give a summon a Legendary modifier."],
+  ["reapers-bargain", "best.postBossKills", 1000, "Defeat {n} enemies after a stage boss falls, in one run."],
+  ["twin-forge", "best.level", 40, "Reach level {n} in one run."],
+  ["second-spark", "total.tfStatusKills", 10000, "Defeat {n} enemies that carry a status."],
+  ["wisp-lantern", "best.kills", 2500, "Defeat {n} enemies in one run."],
+  ["twin-sleeve", "best.tier3Field", 4, "Have {nw} tier three summons on the field at once."],
+  ["living-grimoire", "best.tomeLevel", 20, "Raise a Sleeve to level {n}."],
+  ["tribute-altar", "total.altarGifts", 1, "Give up a level 10 summon at an Altar of Tribute."],
+  ["gods-thumbprint", "total.mutations", 10, "Get {n} mutations when you fuse."],
+  ["colossus-collar", "best.oneSummonShare", 50, "Deal half of a stage's damage with one summon."],
+  ["fourth-socket", "best.fullMods", 4, "Fill every modifier slot on {nw} summons at once."],
+];
+// the two tasks that open only once another item is yours (no locked name is shown)
+export const ITEM_TASK_AFTER = { 'trap-spring': 'shell-fragment', 'fifth-hand': 'twin-leash' };
+const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+const num = n => n.toLocaleString('en-US');
+export function timeText(sec) { const m = Math.floor(sec / 60), s = sec % 60, part = (v, w) => v + ' ' + w + (v === 1 ? '' : 's'); return m && s ? part(m, 'minute') + ' ' + part(s, 'second') : m ? part(m, 'minute') : part(s, 'second'); }
+export function taskText(t, goal) {
+  return t.replace(/\{(\w+)\}/g, (all, k) => k === 'n' ? num(goal) : k === 'nw' ? (WORDS[goal] || num(goal)) : k === 't' ? timeText(goal) : k === 's' ? (goal === 1 ? '' : 's') : k === 'open' ? String(TEACH.openSec) : k === 'lone' ? String(TEACH.loneR) : k === 'few' ? String(TEACH.fewHits) : k === 'early' ? String(TEACH.earlySec / 60) : all);
+}
+const RAR_WORD = { common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary' }, RAR_TAB = { common: 'Plain', rare: 'Bright', epic: 'Gilded', legendary: 'Mythic' };
+// the quest for one item, from its row (its name is the rarity only, so the Tasks shelf never shows a locked item's name)
+export function itemTask(id) {
+  const row = ITEM_TASKS.find(r => r[0] === id); if (!row || !ITEMS[id]) return null; const r = ITEMS[id].rarity;
+  return Object.assign({ id: 'unlock-item-' + id, tab: 'Items', name: 'Hidden ' + RAR_WORD[r] + ' item', text: taskText(row[3], row[2]), rarity: RAR_TAB[r], stat: row[1], goal: row[2], reward: { item: id } }, ITEM_TASK_AFTER[id] ? { after: ITEM_TASK_AFTER[id] } : {});
+}
 export function ladderQuests(skip) {
   skip = skip || new Set();
   const targets = [];
@@ -55,9 +167,10 @@ export function ladderQuests(skip) {
   targets.forEach(([kind, id, rarity], i) => {
     const mi = i % METRICS.length, m = METRICS[mi], goal = goals[mi][used[mi]++];
     const label = kind === 'item' ? ITEMS[id].name : kind === 'boon' ? BLESSINGS[id].name : POWERUPS[id].name;
+    const task = kind === 'item' ? itemTask(id) : null; if (task) { out.push(task); return; }       // an item: its teaching task (UNLOCK-19). The round-robin still deals over every target, so the boons' and pickups' goals stay as they were
     out.push({ id: 'unlock-' + kind + '-' + id, tab: kind === 'item' ? 'Items' : 'General', name: m.name + ': ' + label, text: m.text(goal), rarity, stat: m.stat, goal, reward: { [kind]: id } });
   });
-  ordered('legendary', skip).forEach((id, i) => { const L = LEGEND[i % LEGEND.length]; out.push({ id: 'unlock-item-' + id, tab: 'Items', name: L[2] + ': ' + ITEMS[id].name, text: L[3], rarity: 'Mythic', stat: L[0], goal: L[1], reward: { item: id } }); });
+  ordered('legendary', skip).forEach((id, i) => { const task = itemTask(id); if (task) { out.push(task); return; } const L = LEGEND[i % LEGEND.length]; out.push({ id: 'unlock-item-' + id, tab: 'Items', name: L[2] + ': ' + ITEMS[id].name, text: L[3], rarity: 'Mythic', stat: L[0], goal: L[1], reward: { item: id } }); });
   // the ride quests: ride boons, land items and boards, dealt round-robin over the five riding measures
   const rt = []; for (const id of Object.keys(BLESSINGS)) if (BLESSINGS[id].ride && !STARTER.boons.includes(id)) rt.push(['boon', id, 'Plain']); for (const id of Object.keys(ITEMS)) if (isRideItem(id) && !STARTER.items.includes(id)) rt.push(['item', id, 'Bright']); for (const id of Object.keys(BOARDS)) if (!BOARDS[id].start) rt.push(['board', id, 'Bright']);
   const rper = RIDE_METRICS.map((m, mi) => Math.ceil((rt.length - mi) / RIDE_METRICS.length)), rgoals = RIDE_METRICS.map((m, mi) => goalsOf(m, rper[mi])), rused = RIDE_METRICS.map(() => 0);

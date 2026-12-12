@@ -116,11 +116,13 @@ export function statValue(meta, stat) {
   if (kind === 'mastery') { if (name === 'any') return Math.max(0, ...Object.keys(meta.mastery).map(d => masteryRank(meta.mastery[d]).rank)); return masteryRank(meta.mastery[name]).rank; }
   return 0;                                                       // 'manual' and unknown stats cannot be earned yet
 }
+// a task that waits on another item (UNLOCK-19: Gust Spring after Shell Fragment, Fifth Hand after Twin Leash) opens once that item is owned
+export const questOpen = (meta, q) => !q.after || (meta.unlockedItems || []).includes(q.after);
 export const questProgress = (meta, q) => Math.min(q.goal, statValue(meta, q.stat));
 export const questDone = (meta, q) => meta.questsDone.includes(q.id);
 // the quests closest to done (for the pinned tracker): not done, earnable, ordered by share complete
 export function closestQuests(meta, n) {
-  return QUESTS.filter(q => !questDone(meta, q) && q.stat !== 'manual').map(q => ({ q, frac: questProgress(meta, q) / q.goal })).sort((a, b) => b.frac - a.frac || a.q.goal - b.q.goal).slice(0, n);
+  return QUESTS.filter(q => !questDone(meta, q) && questOpen(meta, q) && q.stat !== 'manual').map(q => ({ q, frac: questProgress(meta, q) / q.goal })).sort((a, b) => b.frac - a.frac || a.q.goal - b.q.goal).slice(0, n);
 }
 function grant(meta, q) {
   const r = q.reward || {};
@@ -136,7 +138,7 @@ function grant(meta, q) {
 }
 export function evaluateQuests(meta) {
   const done = [];
-  for (const q of QUESTS) { if (questDone(meta, q) || statValue(meta, q.stat) < q.goal) continue; meta.questsDone.push(q.id); grant(meta, q); done.push(q); }
+  for (const q of QUESTS) { if (questDone(meta, q) || !questOpen(meta, q) || statValue(meta, q.stat) < q.goal) continue; meta.questsDone.push(q.id); grant(meta, q); done.push(q); }
   return done;
 }
 export function questFor(kind, id) { return QUESTS.find(q => q.reward && q.reward[kind] === id); }
@@ -218,6 +220,7 @@ export function applyRun(meta, r) {
   T.stagesCleared = (T.stagesCleared || 0) + (r.stagesCleared || 0); T.fusions = (T.fusions || 0) + (r.fusions || 0); T.godFusions = (T.godFusions || 0) + (r.godFusions || 0); T.wardenKills = (T.wardenKills || 0) + (r.wardenKilled ? 1 : 0);
   mx('level', r.level); mx('timeSurvived', r.timeSurvived); mx('overtimeSeconds', r.overtimeSeconds); mx('trapsSet', r.trapsSet); mx('stagesCleared', r.stagesCleared); mx('tomeLevel', r.tomeLevel);
   if ((r.bossKills || 0) > 0 && !(r.spellsSet > 0)) B.bareBossKill = 1;       // Bare Hands: a gate boss with no Spell set
+  if (r.teach) { for (const k of Object.keys(r.teach.t || {})) T[k] = (T[k] || 0) + (r.teach.t[k] || 0); for (const k of Object.keys(r.teach.b || {})) mx(k, r.teach.b[k]); }       // the item unlock tasks' counters (UNLOCK-19, src/sim/teach.js)
   for (const k of Object.keys(r.tf || {})) if (TF_BEST.has(k)) mx(k, r.tf[k]); else T[k] = (T[k] || 0) + (r.tf[k] || 0);       // the earned tomes' counters: a best keeps the best run, a total adds up
   if (r.difficulty === 'hard') mx('hardStages', r.stagesCleared); if (r.difficulty === 'medium' && r.mode === 'run' && (r.stagesCleared || 0) >= 2) B.mediumFull = 1;       /* Medium is two acts (RUN-23) */
   for (const k of r.keys || []) meta.keys[k] = (meta.keys[k] || 0) + 1;

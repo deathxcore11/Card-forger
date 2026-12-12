@@ -22,6 +22,7 @@ import { takeGold } from './econ.js';
 import { ECON } from '../data/economy.js';
 import { healP, chainAdd } from './items4.js';
 import { lingerK, tf } from './tomes.js';
+import { teachKill, teachCrit } from './teach.js';
 
 const KILL_KEY = ['', 'tfKillLightning', 'tfKillIce', 'tfKillPoison', 'tfKillWind', 'tfKillEarth', 'tfKillLight', 'tfKillDark'];
 export const PICK_XP = 0, PICK_COIN = 1, PICK_HEART = 2;
@@ -50,7 +51,7 @@ export function damageEnemy(g, i, dmg, o) {
   if (g.fx3 && g.fx3.erT[i] > g.t) d *= 1.12;       // Core Earth (D5): an enemy a Core Earth summon Staggered takes 12% more from every summon for 2 s       // the Wind and Earth capstones: lifted and Staggered enemies take more
   d *= b4 * b1 * b2 * b3 * b8; if (g.v2) d *= v2Hit(g, i, el, cls, dmg);                                                    // brackets 4, 1 (knee), 2, 3 and 8: add within a bracket, multiply across
   let crit = 0;
-  if (!o.noCrit && (g.rc() < FIELD_RULES.critChance + g.mods.crit + (o.critAdd || 0) + (g.fx3 && (g.fx3.el[i] & 64) ? g.mods.revealCrit || 0 : 0) || (g.v2 && v2Crit(g, i, cls)))) {       /* critAdd: the crit twist */ d *= Math.min(K.critCap, K.critBase + g.mods.critDmg); crit = 1; g.lastCrit = 1; if (g.procs && g.procs.length) procEvent(g, 'crit', { x: e.x[i], y: e.y[i], z: e.z[i] }); }
+  if (!o.noCrit && (g.rc() < FIELD_RULES.critChance + g.mods.crit + (o.critAdd || 0) + (g.fx3 && (g.fx3.el[i] & 64) ? g.mods.revealCrit || 0 : 0) || (g.v2 && v2Crit(g, i, cls)))) {       /* critAdd: the crit twist */ d *= Math.min(K.critCap, K.critBase + g.mods.critDmg); crit = 1; g.lastCrit = 1; teachCrit(g); if (g.procs && g.procs.length) procEvent(g, 'crit', { x: e.x[i], y: e.y[i], z: e.z[i] }); }
   if (BD) { const x1 = b1 - 1, x2 = b2 - 1, x3 = b3 - 1, x4 = b4 - 1, x5 = crit ? K.critBase - 1 : 0, x8 = b8 - 1, tot = x1 + x2 + x3 + x4 + x5 + x8; if (tot > 1e-9) { const sh = d / tot; BD[1] += sh * x1; BD[2] += sh * x2; BD[3] += sh * x3; BD[4] += sh * x4; BD[5] += sh * x5; BD[8] += sh * x8; } }       // where the damage came from, for the end-of-run screen (each bracket's share of the extra damage; no logs, so it stays inside the sim's maths rule)
   { const land = d < e.hp[i] ? d : e.hp[i] > 0 ? e.hp[i] : 0; g.logDealt(land, d - land); if (g.effTap) g.effTap(land); }       /* the log keeps the damage that landed, overkill apart (g.overkill); effTap: measuring only (tools/balancesim.mjs) */ if (el) { const T = g.elTally || (g.elTally = new Float64Array(8)); T[31 - Math.clz32(el & -el)] += d; }       // which element has dealt the most this run (a Totem Carrier resists it)
   e.hp[i] -= d; e.flash[i] = 0.07; g.emit('hit', d, e.x[i], e.z[i], crit | (el << 1));       // flags for the view: bit 0 crit, bits 1+ element mask
@@ -93,6 +94,7 @@ export const chainFrom = chain;
 
 export function killEnemy(g, i) {
   const e = g.en; if (!e.alive[i]) return;
+  teachKill(g, i);       // the item unlock tasks' kill counters (src/sim/teach.js)
   if ((g.fx3 && g.fx3.el[i]) || e.burn[i] > 0 || e.mark[i] > 0) tf(g, 'tfStatusKills');       // it died carrying a status: toward the Spread tome
   { const sm = g.fx3 ? g.fx3.el[i] : 0; if (e.kind[i] === 0) tf(g, 'tfHuskKills'); if (e.burn[i] > 0 || (sm & 1)) tf(g, 'tfBurnKills'); if (sm) for (let k = 1; k < 8; k++) if (sm & (1 << k)) tf(g, KILL_KEY[k]); }       // UNLOCK-14 counters: Dust Husks, enemies that died burning, and a status kill of each other element
   e.alive[i] = 0; g.kills++; g.emit('kill', e.kind[i], e.x[i], e.z[i]); if (g.killBy) g.killBy[g.curSrc] = (g.killBy[g.curSrc] || 0) + 1;

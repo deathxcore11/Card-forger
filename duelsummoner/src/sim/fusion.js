@@ -25,6 +25,7 @@ import { crownFirst, extraScale, reactTimes, godAt, godDur, meterKill, mutationO
 import { lingerK, holdK, spreadChance, echoK, overtureK, tf, tfBest } from './tomes.js';
 import { moveKit, MV, TW, CC } from '../data/moves.js';
 import { BEAT } from './beat.js';
+import { teachMark, teachPush, teachReaction, teachPoison } from './teach.js';
 import { traitDmg, traitCastStart, traitCastEnd, traitHit, traitStatusLen, traitVenomCap, traitPoisoned, traitDeath, traitTick, traitApplied, ownerOf } from './traits.js';
 
 const ELS = ['fire', 'lightning', 'ice', 'poison', 'wind', 'earth', 'light', 'dark'], EI = Object.fromEntries(ELS.map((e, i) => [e, i]));
@@ -113,7 +114,7 @@ export function fusionState(g) {
 const track = (S, i) => { if (!S.on[i]) { S.on[i] = 1; S.act.push(i); } };
 function clear(S, i) { S.erT[i] = 0; S.pushT[i] = 0; S.levT[i] = 0; S.fs[i] = 0; S.swp[i] = 0; S.gild[i] = 0; S.ghost[i] = 0; S.blight[i] = 0; S.og[i] = 0; S.shred[i] = 0; S.lnkT[i] = 0; S.flask[i] = 0; S.on[i] = 0; S.el[i] = 0; S.rc[i] = 0; S.venom[i] = 0; S.venomAcc[i] = 0; S.chill[i] = 0; S.kvx[i] = 0; S.kvz[i] = 0; for (let k = 0; k < 8; k++) S.elT[i * 8 + k] = 0; }
 // a knock: a velocity on the enemy that falls off, never a jump to a new spot
-export function knock(g, i, dx, dz, speed) { const S = fusionState(g), l = Math.sqrt(dx * dx + dz * dz) || 1; if (g.en.ace[i]) speed *= 0.4; S.pushT[i] = 0.8; if (g.v2 && g.v2['long-lever']) { speed *= 1 + 0.4 * kOf(g, 'long-lever'); S.levT[i] = 2; } S.kvx[i] += dx / l * speed; S.kvz[i] += dz / l * speed; track(S, i); }       // Long Lever: 40% further, and pushed enemies take 10% more for 2 s (items3.js); pushT: Rebound Coil's window
+export function knock(g, i, dx, dz, speed) { const S = fusionState(g), l = Math.sqrt(dx * dx + dz * dz) || 1; if (g.en.ace[i]) speed *= 0.4; teachPush(g, !(S.pushT[i] > 0)); S.pushT[i] = 0.8; if (g.v2 && g.v2['long-lever']) { speed *= 1 + 0.4 * kOf(g, 'long-lever'); S.levT[i] = 2; } S.kvx[i] += dx / l * speed; S.kvz[i] += dz / l * speed; track(S, i); }       // Long Lever: 40% further, and pushed enemies take 10% more for 2 s (items3.js); pushT: Rebound Coil's window
 
 // every enemy within r of (x, z), skip excepted
 export function each(g, x, z, r, skip, fn) { const e = g.en, buf = takeBuf(), c = g.grid.query(x, z, r, buf); for (let k = 0; k < c; k++) { const j = buf[k]; if (j === skip || !e.alive[j]) continue; const dx = e.x[j] - x, dz = e.z[j] - z; if (dx * dx + dz * dz < r * r) fn(j, dx, dz); } freeBuf(); }
@@ -256,7 +257,7 @@ function status(g, i, el, B, depth, lvl, knot) {
   const V = g.v2;
   if (el === 'ice') { S.chill[i]++; if (g.mods.iceCap > 0 && ((g.iceHits = (g.iceHits | 0) + 1) % 4) === 0) S.chill[i] += 2;       // Ice capstone: every 4th Ice hit adds two Chills
     if (S.chill[i] >= (keyOf(B, 'ice') ? 2 : 3) + (V && V['frost-mirror'] ? 1 : 0)) { e.root[i] = Math.max(e.root[i], 2 * holdK(g)); S.chill[i] = 0; tf(g, 'tfRoots'); } }       // Hold: roots last longer
-  else if (el === 'poison') { S.venom[i] = Math.min(Math.min(255, traitVenomCap(g, ownerOf(g), venomCap(g, B, S, i) + Math.round(g.mods.venomCap || 0))), S.venom[i] + 1); traitPoisoned(g, ownerOf(g), i, !wasEl);       // Overgrowth Seed: no ceiling; Blight: twice the cap while Cursed
+  else if (el === 'poison') { S.venom[i] = Math.min(Math.min(255, traitVenomCap(g, ownerOf(g), venomCap(g, B, S, i) + Math.round(g.mods.venomCap || 0))), S.venom[i] + 1); teachPoison(g, S.venom[i]); traitPoisoned(g, ownerOf(g), i, !wasEl);       // Overgrowth Seed: no ceiling; Blight: twice the cap while Cursed
     if (V) { const d = rotBloom(g, i, S.venom[i], F.venom * F.poisonT); if (d > 0) { S.venom[i] = 0; S.venomAcc[i] = 0; addFx(g, { type: 'ring', owner: 0, el: 'poison', x: e.x[i], y: e.y[i] + 0.4, z: e.z[i], r: 1.8, dur: 0.35, color: COL.poison }); damageEnemy(g, i, d, { elem: b, noChain: true, noCrit: true }); if (!e.alive[i]) return; } } }       // Rot Bloom: every stack at once
   else if (el === 'earth') { if (!(e.root[i] > 0)) tf(g, 'tfRoots'); e.root[i] = Math.max(e.root[i], 0.5 * holdK(g)); if (V) x4Root(g, i, 'earth'); }       // Stonewake Idol: a stone wall where an Earth hit roots
   else if (el === 'wind') { if (V && V['tailwind-feather'] && knot) { const dx = knot[0] - e.x[i], dz = knot[1] - e.z[i]; if (dx * dx + dz * dz > 0.5) knock(g, i, dx, dz, 6); } else knock(g, i, e.x[i] - g.p.x, e.z[i] - g.p.z, 5); }       // Tailwind Feather: wind draws into a knot
@@ -265,7 +266,7 @@ function status(g, i, el, B, depth, lvl, knot) {
   const god = S.godUntil > g.t;       // a God Attack lifts ELEM-02's per-enemy and per-build reaction limits
   if (!had || (!god && S.rc[i] > 0) || depth >= 2 || (!god && S.bank < 1)) return;
   const others = ELS.filter(o => had & bit(o)), o = others[Math.floor(g.rc() * others.length) % others.length], name = reactionOf(el, o); if (!name) return;
-  S.rc[i] = F.reactEvery; if (!god) S.bank--; S.reactions++; S.reactBy[name] = (S.reactBy[name] | 0) + 1;
+  S.rc[i] = F.reactEvery; if (!god) S.bank--; S.reactions++; teachReaction(g); S.reactBy[name] = (S.reactBy[name] | 0) + 1;
   const kind = REACT_KIND[name], x = e.x[i], y = e.y[i], z = e.z[i], col = COL[el], base = B.chain[0].q.dmg * B.mult * lvl;
   addFx(g, { type: 'ring', owner: 0, el, x, y: y + 0.2, z, r: kind === 'spread' ? 4 : 3.2, dur: 0.35, color: col }); g.emit('reaction', x, z, 0, name);
   const first = !S.flask[i], times = (V && V['reaction-flask'] && first ? 2 : 1) * (V ? reactTimes(g, i) : 1) * (g.mods.reactTwice > 0 && !first && S.reactions % 5 === 0 ? 2 : 1); S.flask[i] = 1;       // Reaction line capstone: every 5th reaction goes off twice (the first on an enemy is the Flask's)       // Anchor Chain: a rooted or frozen enemy takes it twice       // Reaction Flask: the first reaction on an enemy goes off twice
@@ -290,7 +291,7 @@ function status(g, i, el, B, depth, lvl, knot) {
 // D2 (ledger fixes, 11 Dec): the second beat of eight reactions, after their first (src/data/fusion.js RX_BEAT2); rd: a burst reaction's hit. Sinkhole's is in its zone (fusionTick).
 function beat2(g, S, B, name, x, y, z, rd, lvl) {
   const e = g.en, X = RX_BEAT2[name];
-  if (name === 'Permafrost') { S.zones.push({ x, z, r: X.r, t: X.t, dps: 0, el: 'ice', icy: 1, got: [], B, lvl, rx: name }); g.emit('reaction2', x, z, 0, name); }       // the ground stays icy: it Chills each enemy that crosses it, once
+  if (name === 'Permafrost' && !g.inIcy) { S.zones.push({ x, z, r: X.r, t: X.t, dps: 0, el: 'ice', icy: 1, got: [], B, lvl, rx: name }); g.emit('reaction2', x, z, 0, name); }       // the ground stays icy: it Chills each enemy that crosses it, once
   else if (name === 'Overgrowth') each(g, x, z, 3, -1, j => { if (e.root[j] > 0) { S.og[j] = e.root[j]; track(S, j); } });       // held by the roots, its Venom ticks faster (fusionTick)
   else if (name === 'Sandstorm') each(g, x, z, X.r, -1, j => { S.shred[j] = Math.max(S.shred[j], TW.shred.t); track(S, j); });       // the sand scours: Shredded
   else if (name === 'Magnetise') S.q.push({ t: g.t + X.after, kind: 'rxArc', x, z, r: X.r, n: rd * X.dmg });       // when the pull ends, one arc through the clump
@@ -336,7 +337,7 @@ function rx12(g, S, B, name, i, x, y, z, rd, lvl, depth) {
     for (let h = 0; h < X.hops; h++) { let best = -1, bd = X.r * X.r; each(g, fx, fz, X.r, -1, (j, dx, dz) => { if (!(S.el[j] & DB) || done.includes(j)) return; const d = dx * dx + dz * dz; if (d < bd) { bd = d; best = j; } }); if (best < 0) break; done.push(best);
       addFx(g, { type: 'bolt', owner: 0, el: 'dark', x: fx, y: fy + 0.9, z: fz, x2: e.x[best], y2: e.y[best] + 0.9, z2: e.z[best], dur: 0.3, color: COL.dark, seed: best + 1, w: 0.12 }); fx = e.x[best]; fy = e.y[best]; fz = e.z[best];
       damageEnemy(g, best, rd * X.dmg, { elem: bit('lightning') | DB, noChain: true }); } }
-  else if (name === 'Blight') { S.blight[i] = 1; S.venom[i] = Math.min(venomCap(g, B, S, i), Math.max(1, S.venom[i] * X.mul)); put(i, 'poison', F.poisonT); }       // the Venom doubles now, may stack to twice the cap, and does not run out while Cursed (fusionTick)
+  else if (name === 'Blight') { S.blight[i] = 1; S.venom[i] = Math.min(venomCap(g, B, S, i), Math.max(1, S.venom[i] * X.mul)); teachPoison(g, S.venom[i]); put(i, 'poison', F.poisonT); }       // the Venom doubles now, may stack to twice the cap, and does not run out while Cursed (fusionTick)
   else if (name === 'Shroud') S.zones.push({ x, z, r: X.r, t: X.t, dps: 0, el: 'dark', B: null, lvl, cloud: ['dark'], wander: X.wander, rx: name });       // a dark cloud: what stands in it is Cursed, loses sight of you and wanders
   else if (name === 'Sinkhole') S.zones.push({ x, z, r: X.r, t: X.t, dps: 0, el: 'earth', pit: rd * X.dmg, got: [], hold: X.hold, curse: 1, pull: X.pull, speed: X.speed, react: 1, crush: X.crush, crushMost: X.crushMost, rx: name });       // a pit: what falls in is held, hit once and Cursed; those near are dragged toward it
 }
@@ -431,7 +432,7 @@ export function cast(g, B, k, x, y, z, skip, lvl, m, face, fixed, sc) {
       if (best >= 0) hit(g, B, k, best, ctx, M.share); addFx(g, { type: 'bolt', owner: 0, el: L.el, x, y: y + 0.4, z, x2: x + fx * rr, y2: y + 0.4, z2: z + fz * rr, dur: 0.12, color: col, seed: s }); }
     spHit(g, B, k, x, z, rr, ctx, M.share); nova(); return { face }; }
   if (d === 'mark') { const pick = []; each(g, x, z, k ? 8 : R, skip, (j, dx, dz) => { if (e.mark[j] <= 0) pick.push([dx * dx + dz * dz, j]); }); if (!pick.length) return false; pick.sort((a, b) => a[0] - b[0]);
-    for (const [, j] of pick.slice(0, k ? 3 : q.marks)) { e.mark[j] = (MARKS.duration + (g.mods ? g.mods.markDur : 0)) * lingerK(g); addFx(g, { type: 'bolt', owner: 0, el: L.el, x, y: y + 0.4, z, x2: e.x[j], y2: e.y[j] + 0.9, z2: e.z[j], dur: 0.12, color: col, seed: j }); hit(g, B, k, j, ctx); } nova(); return { face }; }
+    for (const [, j] of pick.slice(0, k ? 3 : q.marks)) { teachMark(g, j); e.mark[j] = (MARKS.duration + (g.mods ? g.mods.markDur : 0)) * lingerK(g); addFx(g, { type: 'bolt', owner: 0, el: L.el, x, y: y + 0.4, z, x2: e.x[j], y2: e.y[j] + 0.9, z2: e.z[j], dur: 0.12, color: col, seed: j }); hit(g, B, k, j, ctx); } nova(); return { face }; }
   if (d === 'breath') { if (aim(R) < 0 && me) return false; const fx = ux(), fz = uz(), ca = cos((q.arc || 60) / 2 * 0.0174533);
     each(g, x, z, R, skip, (j, dx, dz) => { const dd = Math.sqrt(dx * dx + dz * dz) || 1; if ((dx * fx + dz * fz) / dd > ca) hit(g, B, k, j, ctx); }); spLine(g, B, k, x, z, fx, fz, R, R * 0.5, ctx); addFx(g, { type: 'fan', owner: 0, el: L.el, x, y, z, r: R, arc: q.arc || 60, dx: fx, dz: fz, dur: 0.25, color: col }); carry(R, 0); nova(); return { face }; }
   if (d === 'plant') {       // a Totem (lab sim.js cast 'plant'): it stands where it is planted and pulses from fusionTick
@@ -586,7 +587,7 @@ function runEvent(g, S, ev) {
   if (ev.kind === 'stopper') { g.emit('stopper', g.p.x, g.p.z, ev.zone | 0, ev.god ? 1 : 0); if (ev.god) godAttack(g, S, ev); else playStopper(g, S, ev); return; }
   if (ev.kind === 'godAll') { addFx(g, { type: 'ring', owner: 0, el: ev.el, x: p.x, y: p.y + 0.3, z: p.z, r: ev.R, dur: 0.6, color: COL[ev.el] }); hurtAll(g, p.x, p.z, ev.R, ev.n, ev.el, null, ev.B, ev.carry); return; }
   let x = ev.x, z = ev.z;
-  if (ev.pick) { const list = []; each(g, p.x, p.z, 30, -1, j => list.push(j)); if (!list.length) return; const j = list[Math.floor(g.rc() * list.length) % list.length]; x = e.x[j]; z = e.z[j]; if (ev.mark) e.mark[j] = MARKS.duration * lingerK(g); }
+  if (ev.pick) { const list = []; each(g, p.x, p.z, 30, -1, j => list.push(j)); if (!list.length) return; const j = list[Math.floor(g.rc() * list.length) % list.length]; x = e.x[j]; z = e.z[j]; if (ev.mark) { teachMark(g, j); e.mark[j] = MARKS.duration * lingerK(g); } }
   if (ev.kind === 'hitAt') { addFx(g, { type: 'ring', owner: 0, el: ev.el, x, y: heightAt(x, z) + 0.3, z, r: ev.r, dur: 0.4, color: COL[ev.el] }); hurtAll(g, x, z, ev.r, ev.n, ev.el, ev.root ? j => { e.root[j] = Math.max(e.root[j], ev.root * holdK(g)); } : null, ev.B, ev.carry); return; }
   if (ev.kind === 'ringAt') { const R = ev.R, r = ev.r || R + 3;
     addFx(g, { type: 'ring', owner: 0, el: ev.el, x: p.x, y: p.y + 0.3, z: p.z, r: R || r, dur: 0.45, color: COL[ev.el] });
@@ -654,7 +655,7 @@ function twistHit(g, B, k, i, x, z, ctx, n, dead) {
     if (T.confuse) putCC(g, i, CC.turn, TW.confuse.t, 0, 0, base * TW.confuse.share);
     if (T.convert && own && !(own.cvT > g.t)) { own.cvT = g.t + TW.convert.t; putCC(g, i, CC.convert, TW.convert.t, 0, 0, base * TW.convert.share); }       // one on your side at a time
     if (T.interrupt && (e.wind[i] !== 0 || e.st[i] === 1)) { e.wind[i] = 0; e.st[i] = 0; e.atk[i] = Math.max(e.atk[i], 0.5); }
-    if (T.mark && (!L.q.marks || first)) { e.mark[i] = Math.max(e.mark[i], MARKS.duration * lingerK(g)); if (L.q.marks > 1) for (const j of nearN(g, x, z, TW.mark.r, i, L.q.marks - 1)) e.mark[j] = Math.max(e.mark[j], MARKS.duration * lingerK(g)); }       // the Rune Newt spits its card's marks (3, more by level) round the one it hit
+    if (T.mark && (!L.q.marks || first)) { teachMark(g, i); e.mark[i] = Math.max(e.mark[i], MARKS.duration * lingerK(g)); if (L.q.marks > 1) for (const j of nearN(g, x, z, TW.mark.r, i, L.q.marks - 1)) { teachMark(g, j); e.mark[j] = Math.max(e.mark[j], MARKS.duration * lingerK(g)); } }       // the Rune Newt spits its card's marks (3, more by level) round the one it hit
     if (T.shred) { S.shred[i] = TW.shred.t; if (e.brace[i]) e.brace[i] = 0; track(S, i); }
     if (T.shatter && (S.el[i] & bit('ice')) && e.root[i] > 0) { e.root[i] = 0; burstAt(g, B, k, x, z, TW.shatter.r, ctx, TW.shatter.share, i, 'ice'); }
     if (T.trigger && marked) { e.mark[i] = 0; burstAt(g, B, k, x, z, TW.trigger.r, ctx, TW.trigger.share, -1); for (const v of S.q) if (v.fuse && (v.x - x) ** 2 + (v.z - z) ** 2 < 9) v.t = g.t; }       // sets off a mark and the fuses near it
@@ -704,6 +705,7 @@ function groundTick(g, S, dt) {
     H.x += dx / d * st; H.z += dz / d * st; H.y = e.y[j] + 1;
     if (d < 1.1 && H.cd <= 0) { H.cd = MV.swarm.every; H.hits--; hit(g, H.B, H.k, j, H.ctx, H.share); if (H.hits <= 0) H.t = 0; } }
   if (S.helpers.length) S.helpers = S.helpers.filter(H => H.t > 0);
+  g.teachGround = 1;       // traps and walls are ground effects (Mason's Trowel's task)
   for (const T of S.traps) { T.t -= dt * gk; if (T.t <= 0) continue; let any = false; each(g, T.x, T.z, TW.trap.near, -1, () => { any = true; }); if (!any) continue;
     T.t = 0; if (T.own && T.own.id && g.srcIndex) g.curSrc = g.srcIndex(T.own.id); burstAt(g, T.B, 0, T.x, T.z, TW.trap.r, T.ctx, TW.trap.share, -1); g.emit('fxtwist', T.x, T.z, 1, 'trap'); }
   if (S.traps.length) S.traps = S.traps.filter(T => T.t > 0);
@@ -820,10 +822,11 @@ export function fusionTick(g, dt) {
   S.act.length = w; traitTick(g, dt);       // Dune's sand trail and Swamp's slow (src/sim/traits.js)
   if (nPoison) tfBest(g, 'tfPoisoned', nPoison); if (nFrozen) tfBest(g, 'tfFrozen', nFrozen);
   // ground zones: an enemy standing in several takes only the strongest; they hurt four times a second
+  g.teachGround = 1;       // kills in the zones and totems below are ground-effect kills (Mason's Trowel's task, src/sim/teach.js)
   if (S.zones.length) { S.zoneT -= dt; for (const zn of S.zones) { zn.t -= dt * trowelK(g); if (zn.gt > 0) { zn.x += zn.vx * dt; zn.z += zn.vz * dt; zn.gt -= dt; if (zn.gt <= 0) zn.vx = zn.vz = 0; } } for (const zn of S.zones) if (zn.t <= 0 && zn.crush && !zn.shut) { zn.shut = 1; sinkClose(g, S, zn); } S.zones = S.zones.filter(zn => zn.t > 0); if (S.moving) S.moving = S.moving.filter(zn => zn.t > 0 && zn.gt > 0);
     if (S.zoneT <= 0) { S.zoneT = 0.25; S.tick++; S.zones.sort((a, b) => b.dps - a.dps);
-      for (const zn of S.zones) { if (zn.cloud) { each(g, zn.x, zn.z, zn.r, -1, j => { for (const q of zn.cloud) { S.el[j] |= bit(q); S.elT[j * 8 + EI[q]] = Math.max(S.elT[j * 8 + EI[q]], F.statusT); if (q === 'poison' && !S.venom[j]) S.venom[j] = 1; } track(S, j); if (zn.slow) e.slow[j] = Math.max(e.slow[j], 0.3); if (zn.push) knock(g, j, zn.vx || 0, zn.vz || 0, zn.push); if (zn.wander) { const a = j * 2.39996 + zn.x; putCC(g, j, CC.wander, zn.wander, sin(a), cos(a)); } }); continue; }       // (weather: it slows what stands in it; Aurora pushes along its drift; Shroud: each wanders its own way)
-        if (zn.icy) { each(g, zn.x, zn.z, zn.r, -1, j => { if (zn.got.includes(j)) return; zn.got.push(j); status(g, j, 'ice', zn.B, 1, zn.lvl); }); continue; }       // Permafrost's icy ground: a Chill for each that crosses it, once
+      for (const zn of S.zones.slice()) { if (zn.cloud) {       /* a pass over the zones as they stood: one a reaction lays during the pass (Permafrost's icy ground chilling into another Permafrost) starts next pass. Until 12 Dec it joined the same pass, and icy ground laying icy ground could grow without end inside one tick (a run ran out of memory, save 2 run 7 of tools/unlockpace.mjs) */ each(g, zn.x, zn.z, zn.r, -1, j => { for (const q of zn.cloud) { S.el[j] |= bit(q); S.elT[j * 8 + EI[q]] = Math.max(S.elT[j * 8 + EI[q]], F.statusT); if (q === 'poison' && !S.venom[j]) S.venom[j] = 1; } track(S, j); if (zn.slow) e.slow[j] = Math.max(e.slow[j], 0.3); if (zn.push) knock(g, j, zn.vx || 0, zn.vz || 0, zn.push); if (zn.wander) { const a = j * 2.39996 + zn.x; putCC(g, j, CC.wander, zn.wander, sin(a), cos(a)); } }); continue; }       // (weather: it slows what stands in it; Aurora pushes along its drift; Shroud: each wanders its own way)
+        if (zn.icy) { each(g, zn.x, zn.z, zn.r, -1, j => { if (zn.got.includes(j)) return; zn.got.push(j); g.inIcy = 1; status(g, j, 'ice', zn.B, 1, zn.lvl); g.inIcy = 0; }); continue; }       // Permafrost's icy ground: a Chill for each that crosses it, once (a Permafrost it sets off lays no more icy ground: 12 Dec, icy ground laying icy ground ran a run out of memory)
         if (zn.strike !== undefined) { zn.st -= 0.25; if (zn.st > 0) continue; let best = -1, bd = Infinity; each(g, zn.x, zn.z, zn.r, -1, (j, dx, dz) => { const d = dx * dx + dz * dz; if (d < bd && ((S.el[j] & bit('lightning')) || (e.cc[j] === CC.stop && e.ccX[j] === 1))) { bd = d; best = j; } }); if (best < 0) continue; zn.st = zn.every;       /* Thunderhead: one Charged or lifted enemy under it a second */
           const s1 = g.nameSrc('reaction'); g.inReact = 1; const by = e.y[best]; g.emit('reaction2', e.x[best], e.z[best], 0, 'Thunderhead'); addFx(g, { type: 'bolt', owner: 0, el: 'lightning', x: e.x[best], y: by + 9, z: e.z[best], x2: e.x[best], y2: by + 0.9, z2: e.z[best], dur: 0.2, seed: best + 1, w: 0.18 }); damageEnemy(g, best, zn.strike, { elem: bit('lightning') | bit('wind'), noChain: true }); g.inReact = 0; g.curSrc = s1; continue; }
         const s0 = g.nameSrc(zn.src || 'element-zone'); if (zn.pit !== undefined) { g.inReact = zn.react | 0; if (zn.curse) each(g, zn.x, zn.z, zn.r, -1, j => { S.el[j] |= bit('dark'); S.elT[j * 8 + EI.dark] = Math.max(S.elT[j * 8 + EI.dark], F.statusT); track(S, j); });       /* Sinkhole: what is inside stays Cursed */ each(g, zn.x, zn.z, zn.r, -1, j => { if (e.ace[j] || zn.got.includes(j)) return; zn.got.push(j); putCC(g, j, CC.stop, zn.hold || TW.pit.stop); damageEnemy(g, j, zn.pit, { elem: bit(zn.el), noChain: true }); if (zn.curse && e.alive[j]) { S.el[j] |= bit('dark'); S.elT[j * 8 + EI.dark] = Math.max(S.elT[j * 8 + EI.dark], F.statusT); track(S, j); } });
@@ -836,6 +839,7 @@ export function fusionTick(g, dt) {
       addFx(g, { type: 'ring', owner: 0, el: T.el, x: T.x, y: y + 0.3, z: T.z, r: T.r, dur: 0.35, color: COL[T.el] }); g.emit('fxtotem', T.x, T.z, 1, T);
       each(g, T.x, T.z, T.r, -1, j => hit(g, T.B, T.k, j, ctx)); spHit(g, T.B, T.k, T.x, T.z, T.r, ctx, 1); groundLink(g, T.B, T.k, T.x, T.z, T.r, ctx); g.curSrc = cs; }
     S.totems = S.totems.filter(T => T.t > 0); }
+  g.teachGround = 0;
   // the spines rider (lab tick): crowded by three enemies within 3 m, the summon fires eight spines all round, every 2 s (each spine pierces once)
   if (g.field) for (const m of g.field.monsters) { if (!m || !(FUSIONS[m.id] && FUSIONS[m.id].from || MONSTERS[m.id] && MONSTERS[m.id].roster)) continue; const B = buildFor(g, m.id); if (!B.riders.includes('spines')) continue;
     const SP = F.rider.spines; m.spT = (m.spT || 0) - dt; if (m.spT > 0) continue; let n = 0; each(g, m.x, m.z, SP.near, -1, () => { n++; }); if (n < SP.crowd) continue; m.spT = SP.every;
@@ -844,7 +848,7 @@ export function fusionTick(g, dt) {
       on.sort((p, q) => p[0] - q[0]); for (const [, j] of on.slice(0, 2)) hit(g, B, 0, j, ctx, SP.scale);
       addFx(g, { type: 'bolt', owner: 0, el: B.chain[0].el, x: m.x, y: m.y - 0.6, z: m.z, x2: m.x + ux * SP.range, y2: m.y - 0.6, z2: m.z + uz * SP.range, dur: 0.12, color: COL[B.chain[0].el], seed: s }); }
     g.curSrc = s0; g.emit('fxrider', m.x, m.z, g.field.monsters.indexOf(m), 'spines'); }
-  if (S.helpers.length || S.traps.length || S.walls.length) groundTick(g, S, dt);
+  if (S.helpers.length || S.traps.length || S.walls.length) { groundTick(g, S, dt); g.teachGround = 0; }
   if (g.field) twistTick(g, S, dt);
   // the meter: kills fill it (an elite counts more); full, it fires once a Fusion is on the field
   const dk = (g.kills | 0) - S.kills0, de = (g.elitesKilled | 0) - S.elites0; S.kills0 = g.kills | 0; S.elites0 = g.elitesKilled | 0;

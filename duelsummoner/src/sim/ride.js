@@ -8,6 +8,7 @@
 // the jump just before a head-on wall in the air bounces back off it; up, up, release is a Boost Pop (test/ride-feel.test.js).
 // Flow (section 2): steps x1 to x5 fed by banked combos, one step lost after about 10 s without one. It multiplies damage (x1 to x2), XP and coins (x1 to x3) and score (x1 to x5), and adds 5% Stakes a step above 1.
 // Every banked landing slams: a shockwave of 4 to 14 m whose damage comes from the combo just banked (capped by the Flow step). Grinding throws sparks that hurt enemies within 2.5 m of the rail.
+import { teachBank } from './teach.js';
 import { reachable } from './stream.js';
 import { CFG } from '../data/config.js';
 import { heightAt, moveXZ } from './terrain.js';
@@ -98,6 +99,7 @@ function specialTick(g, r, F, flipP, grabP, grindP, specialP) {
 function bank(g, r) {
   const special = !!r.combo.special, n = r.combo.n, v = Math.round(comboValue(r.combo) * lineMul(r)), F = flowOf(g); r.combo = newCombo(); if (v <= 0) return;
   if (g.mods.landPip > 0 && (g.t - (g.landPipAt === undefined ? -1e9 : g.landPipAt)) >= landPipSec(g.mods.landPip)) { g.landPipAt = g.t; giveWard(g, 'landing'); }       // Boon of the Clean Landing: a banked landing gives a shield pip, at most one per its wait
+  teachBank(g, n);       // tricks landed, and the most in one combo (the item unlock tasks, src/sim/teach.js)
   const fill = g.v2 ? x4Bank(g, v, n) : 1, top = g.v2 ? flowTop(g) : 5;       // the 5 Dec items: Lone Wolf fills Flow faster, Ledger of Lines and Overture Reed count the line, Rally Flag drops; Phoenix Board holds Flow at x4
   F.meter = Math.min(1, (F.meter || 0) + v * (RIDE.meterPerPoint || 1 / 2500)); r.bankSpecial = special;
   F.idle = 0; F.xp += v * fill; F.banked += v; if (v > F.best) F.best = v;

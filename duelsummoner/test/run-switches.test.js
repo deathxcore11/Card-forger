@@ -81,7 +81,7 @@ test('Must Sleeve: dealt at the first level-up with a free Sleeve slot, once', a
   const seen = []; for (let k = 0; k < 6; k++) { g.offer = null; g.pendingLevels = 1; openLevelOffer(g); if (g.offer) seen.push(g.offer.mustSleeve ? 1 : 0); } assert.ok(!seen.includes(1), 'not forced again after it was passed');
 });
 test('Claim: a finished feat makes an item ready; Claim pays its price by rarity; Must Pick is sold for 300 after the Offer Pool Switch', () => {
-  const q = QUESTS.find(x => x.reward && x.reward.item && x.stat === 'best.timeSurvived'), m = defaultMeta(); m.best.timeSurvived = q.goal; evaluateQuests(m);
+  const q = QUESTS.find(x => x.reward && x.reward.item && x.stat === 'best.level'), m = defaultMeta(); m.best.level = q.goal; evaluateQuests(m);       // (an item task since UNLOCK-19: Reach level N in one run)
   const id = q.reward.item; assert.ok(!m.unlockedItems.includes(id), 'the feat does not give it'); assert.ok(m.ready.includes(id));
   const p = claimPrice(id); assert.equal(claim(m, p - 1, id), null, 'short of Tribute'); assert.equal(claim(m, p + 5, id), 5); assert.ok(m.unlockedItems.includes(id)); assert.ok(!m.ready.includes(id));
   const t = tools('pool'); assert.equal(buySystem(t, 300, 'mustpick'), 0); const u = tools(); assert.equal(buySystem(u, 999, 'mustpick'), null, 'needs the Offer Pool Switch');

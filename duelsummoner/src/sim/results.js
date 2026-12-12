@@ -2,6 +2,7 @@
 import { challengeResult } from './challenge.js';
 import { hashHex } from './hash.js';
 import { OATH_BY_ID } from '../data/progress.js';
+import { teachResults } from './teach.js';
 export const RESULTS_SCHEMA = 1, BUILD_VERSION = '0.3.6';
 
 // damage dealt per source per run minute, rounded: { 'ember-wyvern': [0, 12, 40, ...], 'card-throw': [...] }
@@ -30,6 +31,7 @@ export function runResults(g, ctx) {
     heat: ctx.heat || 0, duelist: g.duelist, kills: g.kills, bossKills: g.bossKilled ? 1 : 0, levelUps: g.levelUps,
     fusions: g.fusions, godFusions: g.godFusions, secretFusions: g.secretFusions, reactionsByType: {},
     chestsOpened: g.chestsOpenedTotal, trapsFired: g.trapsFired, trapsSet: g.trapsSet, spellsSet: g.spellsSet | 0, tomeLevel: g.field.spells.reduce((n, x) => Math.max(n, x ? x.level : 0), 0), maxMonstersOnField: g.maxMonsters,
+    teach: teachResults(g),       // the item unlock tasks' counters (UNLOCK-19, src/sim/teach.js): t adds to the save's totals, b keeps its bests
     tf: Object.assign({}, g.tf || {}, g.rflow && g.rflow.grindSec ? { tfGrindSec: Math.floor(g.rflow.grindSec) } : {}),       // the counters that earn the fifteen earned tomes (src/sim/tomes.js)
     gateOpenedAt: g.gateOpenedAt, oaths: g.oathList.slice(), oathsKept: oathsKept(g), sealsCracked: g.sealT ? g.sealT.cracked.slice() : [], map: (g.opts && g.opts.map) || 'ruins', stagesCleared: g.stagesCleared, stageFacts: g.stageFacts, mode: g.mode, difficulty: g.difficulty, score: g.score(), stateHash: hashHex(g), damagePerMinute: dealtOf(g), keys,
     // extras this build also reports

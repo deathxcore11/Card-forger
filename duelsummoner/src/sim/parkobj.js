@@ -7,6 +7,7 @@
 //   parkin (x, z, 1 | 0, key)  in or out of an objective park     zonefill (q 1..4, 0, 0, sign)  a zone's ring fills a quarter     objlit (x, z, i, key)  a boon goal met (it keeps counting)
 //   objdone (i, 0, 0, { key, sign })  a zone fired                 parkpick (x, z, n, kind)  a token, hoop, shard, hourglass or keepsake taken (the coin stays pickup (1))
 //   parkclear (x, z, 0, key)  a park cleared                       parktime (secs, 0, 0, key)  a timed park's clock ran out
+import { teachCleanZone } from './teach.js';
 import { placeSpec, toLocal, toWorld } from '../gen/world/places.js';
 import { parkObjectives, insideZone, pickupLocalY } from './parkobjformat.js';
 import { rideArcs } from './ridearcs.js';
@@ -177,7 +178,7 @@ function fire(g, S, PS, Z, i) {
   if (Z.done) return; Z.done = true; Z.fired = true; Z.in = false; const p = g.p;
   g.emit('objdone', i, 0, 0, { key: PS.key, sign: Z.sign });
   switch (Z.sign) {
-    case 'boon': S.queue.push({ type: 'boon', x: p.x, y: p.y, z: p.z, lift: Math.max(0, Math.min(PARKOBJ.boonLift, Math.floor(Z.prog + 1e-9) - 1)), moon: !!(g.v2 && fullMoon(g) && !Z.bailed), floor: shrineTier(g) }); break;       // the Flow floor, as a ridden shrine's
+    case 'boon': if (!Z.bailed) teachCleanZone(g); S.queue.push({ type: 'boon', x: p.x, y: p.y, z: p.z, lift: Math.max(0, Math.min(PARKOBJ.boonLift, Math.floor(Z.prog + 1e-9) - 1)), moon: !!(g.v2 && fullMoon(g) && !Z.bailed), floor: shrineTier(g) }); break;       // the Flow floor, as a ridden shrine's
     case 'pick3': S.queue.push({ type: 'pick', n: Math.max(1, Math.min(3, Math.floor(Z.prog * 3 + 1e-9))) }); break;
     case 'press': pressEarn(g, Z.press || (Z.press = newPress(Z.x, p.y, Z.z)), S.queue); break;       // two pressings, then the plate cracks (src/sim/press.js)
     case 'wager': { const lo = STAKES.wager[0], hi = STAKES.wager[1], add = lo + Math.floor(g.rl() * (hi - lo + 1)); g.stakesAdd = (g.stakesAdd || 0) + add; g.wagersTaken = (g.wagersTaken | 0) + 1; g.stakes = stakesOf(g);

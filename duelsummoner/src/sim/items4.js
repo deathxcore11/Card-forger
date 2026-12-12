@@ -16,6 +16,7 @@ import { sin, cos } from './dmath.js';
 import { applyStatus, buildOf } from './fusion.js';
 import { v2Trap } from './items3.js';
 import { holdK, chainJumps, steadyKeep, tf } from './tomes.js';
+import { teachGust } from './teach.js';
 
 export const has = (g, id) => !!(g.v2 && g.v2[id]);
 export const count = (g, id) => (g.v2 && g.v2[id]) | 0;
@@ -104,7 +105,7 @@ export function x4Tribute(g, m) {
 export function X4_GUST(g) {
   const p = g.p, e = g.en, S = X4.shell, prev = g.curSrc; g.curSrc = g.srcIndex('shell-fragment');
   const caught = []; for (let i = 0; i < e.max; i++) { if (!e.alive[i]) continue; const dx = e.x[i] - p.x, dz = e.z[i] - p.z, d2 = dx * dx + dz * dz; if (d2 < S.r * S.r && d2 > 1e-6) { const d = Math.sqrt(d2); if (!e.ace[i]) { e.x[i] += dx / d * S.push; e.z[i] += dz / d * S.push; } damageEnemy(g, i, S.dmg * kOf(g, 'shell-fragment'), { noChain: true, noCrit: true, elem: ELEMENTS.wind.bit }); caught.push(i); } }
-  g.curSrc = prev; if (caught.length && has(g, 'trap-spring')) v2Trap(g, caught);       /* Gust Spring: the gust that took Gust Ward's place */ addFx(g, { type: 'ring', owner: 2, el: 'wind', x: p.x, y: p.y + 0.3, z: p.z, r: S.r, dur: 0.35, color: 0xe0f0e0 }); g.emit('gust', p.x, p.z, S.r);
+  g.curSrc = prev; teachGust(g, caught.length); if (caught.length && has(g, 'trap-spring')) v2Trap(g, caught);       /* Gust Spring: the gust that took Gust Ward's place */ addFx(g, { type: 'ring', owner: 2, el: 'wind', x: p.x, y: p.y + 0.3, z: p.z, r: S.r, dur: 0.35, color: 0xe0f0e0 }); g.emit('gust', p.x, p.z, S.r);
 }
 // ---- a chest was opened (a Card Chest, a Sealed Chest or a park chest)
 export function x4Chest(g) { if (has(g, 'tithe-bowl')) x4(g).chests++; }

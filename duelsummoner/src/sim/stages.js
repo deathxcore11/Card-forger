@@ -1,6 +1,7 @@
 // The stage machine: a run is Stage 1, 2 and 3 (or one Quick Duel stage). Each stage has a clock, an elite and two timed bosses on a
 // timeline, a gate that wakes, a gate boss, then a Descent Circle to the next stage (Stage 3: the Final Altar). Pure and deterministic.
 // Everything tunable lives in data/stages.js. See design/run-structure.md (draft v1).
+import { teachStageStart, teachStageClear } from './teach.js';
 import { bossGold } from './econ.js';
 import { familyOf } from '../core/summonUnlocks.js';
 import { v2Clock } from './items3.js';
@@ -74,7 +75,7 @@ export function initRun(g) {
 export function jumpToStage(g, i) { if (i >= g.stages.length) g.stages = stagesFor(g.mode, g.big, g.difficulty, i + 1);       /* a tool may jump past the difficulty's last act: the list is widened to reach it */ g.stage = i; initStage(g); loadStageMap(g, i); g.world = buildWorld(g); if (g.map.big) streamWorld(g, 0); }
 function initStage(g) {
   const S = g.stageSpec = (() => { const S0 = g.stages[g.stage], TB = g.opts.theme && THEMES[g.opts.theme] && THEMES[g.opts.theme].enemies && THEMES[g.opts.theme].enemies.bosses, nm = TB && TB[Math.min(g.stage, TB.length - 1)]; return nm && S0.gate && S0.gate.name !== nm ? (g.stages[g.stage] = Object.assign({}, S0, { gate: Object.assign({}, S0.gate, { name: nm }) })) : S0; })();       // the stage boss carries the map's own boss name
-  g.sc = 0; g.stageN = (g.stageN | 0) + 1; g.stageKills0 = g.kills; g.evState = S.timeline.map(() => 0); g.evSpot = S.timeline.map(() => ({ x: 0, y: 0, z: 0 }));
+  g.sc = 0; teachStageStart(g); g.stageN = (g.stageN | 0) + 1; g.stageKills0 = g.kills; g.evState = S.timeline.map(() => 0); g.evSpot = S.timeline.map(() => ({ x: 0, y: 0, z: 0 }));
   g.gate = { state: 'closed', awake: false, hold: 0, early: false, toll: false };
   g.aceT = 0; g.fog = makeFog(); g.bDown = false; g.gateDown = null; g.circle = null; g.altar = null; g.stagePrompt = '';
   g.boss = { state: 'idle', early: false, phase: 1 };
@@ -190,7 +191,7 @@ function goodSpot(g, sp, wx, wz) {
 }
 function gateCleared(g, sp) {
   const S = g.stageSpec, G = g.gate, p = g.p, last = g.stage >= g.stages.length - 1;
-  G.state = 'done'; g.stagesCleared++; g.afterGate = 0; sealGateCleared(g, last); if (g.big) bossGold(g);       // the act's boss: its fountain on the tally
+  teachStageClear(g); G.state = 'done'; g.stagesCleared++; g.afterGate = 0; sealGateCleared(g, last); if (g.big) bossGold(g);       // the act's boss: its fountain on the tally
   if (p.hp < 0.2 * p.maxHp) tfBest(g, 'tfLowWin', 1); if ((g.wagersTaken | 0) > (g.tfWagerSeen | 0)) { tf(g, 'tfWagers'); g.tfWagerSeen = g.wagersTaken | 0; }       // toward the Toll tome (a clear below 20% health) and Dread (a Wager taken and the stage cleared)
   { const n = {}; for (const m of g.field.monsters) { const fam = m && familyOf(m.id); if (fam) n[fam] = (n[fam] || 0) + 1; } for (const k of Object.keys(n)) if (n[k] >= 3) (g.clear3 || (g.clear3 = [])).push(k); }       // a stage cleared with three of one family on the field (an unlock rule)
   g.stageFacts.push({ stage: g.stage + 1, id: S.id, seconds: Math.round(g.sc), kills: g.kills - g.killsAtStage, gateOpenedAt: Math.round(g.gateOpenedAt), early: G.early, toll: G.toll, level: g.level });

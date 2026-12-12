@@ -106,7 +106,7 @@ export function mountKit(env) {
   // An outfit prize is named and drawn from the duelist's own suits (the game's words say only "Unlocks an outfit")
   const suitOfOutfit = id => { for (const d of DSUI.data.duelists || []) { const s = (d.suits || []).find(x => x.id === 'd2-' + id); if (s) return s; } return null; };
   DSUI.tasksNow = () => closestQuests(meta(), 12).map(({ q }) => { const o = q.reward && q.reward.outfit, s = o ? suitOfOutfit(o) : null;
-    return { n: q.name, t: q.text, reward: rewardText(q.reward) + (s ? ': ' + s.n : ''), pic: s ? s.id : null, p: questProgress(meta(), q) / q.goal }; });
+    return { n: q.name, t: q.text, reward: (q.reward && q.reward.item ? 'Unlocks an item' : rewardText(q.reward)) + (s ? ': ' + s.n : ''),       /* a locked item is never named before it is earned (UNLOCK-19) */ pic: s ? s.id : null, p: questProgress(meta(), q) / q.goal }; });
   const dOf = id => DSUI.data.duelists.find(x => x.id === id);
   const wardrobeState = () => { const m = meta(), suit = {}, board = {}, bought = {}; for (const d of DSUI.data.duelists) { const w = worn(m, d.id); suit[d.id] = w.suit; board[d.id] = w.board; for (let k = 1; k < d.boards.length; k++) if (boardOwned(m, d, k)) bought['board:' + d.id + ':' + k] = true; }
     return { suit, board, bought, earned: earnedBoards(m, DSUI.data.duelists) }; };

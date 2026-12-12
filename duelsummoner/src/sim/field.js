@@ -27,6 +27,7 @@ const passGold = (g, n) => { if (g.big) return payGold(g, 'places', n); g.coins 
 import { ENCOUNTERS } from '../data/encounters.js';
 import { elemBits } from '../data/elements.js';
 import { X4 } from '../data/items4.js';
+import { teachTier, teachFusion, teachAltar, fieldBest } from './teach.js';
 import { healP, offerExtra, stepsPerLevel, keepAllMods, eggWarm, x4Spell, x4, x4Tribute } from './items4.js';
 import { tomeStats, tomeStep, tf, leaves } from './tomes.js';
 import { TOMES, stepLine, BOUND_PAGES } from '../data/tomes.js';
@@ -199,7 +200,7 @@ export function doFusion(g, id) {
   { const pa = f.monsters[ia], pb = f.monsters[ib], nm = newMonster(id, TIERS[r.tier].startLevel, g.rcos); nm.rm = mergeMods(pa.rm, pb.rm, g.v2 && keepAllMods(g)); if (g.v2 && keepAllMods(g)) x4(g).chimeraSkip = (x4(g).chimeraSkip | 0) + 1;       /* Chimera Heart: every modifier, and the next level-up is the price */ { const s4 = mergeSlot4(pa.slot4, pb.slot4); if (s4) nm.slot4 = s4; } nm.rar = SUMMON_TIERS[Math.max(SUMMON_TIERS.indexOf(pa.rar || 'common'), SUMMON_TIERS.indexOf(pb.rar || 'common'))]; if (pa.colossus || pb.colossus) nm.colossus = pa.colossus || pb.colossus;       /* Colossus Collar: the Giant stays a Giant */ f.monsters[Math.min(ia, ib)] = nm; } f.monsters[Math.max(ia, ib)] = null;      // takes one zone, frees the other
   if (g.v2 && (g.sumPeak[r.a] < FIELD_RULES.fusionLevel || g.sumPeak[r.b] < FIELD_RULES.fusionLevel)) v2BellUsed(g);
   if (f.firstFusionAt < 0) f.firstFusionAt = g.t;
-  mutationFor(g, id);       // the lab's mutation roll (80% standard, 15% Twin-Core, 5% Prismatic), once per Fusion per run, from the run's fusion dice
+  teachFusion(g, id, !!mutationFor(g, id));       // the item unlock tasks (chimeras, mutations, an early Fusion: src/sim/teach.js); the lab's mutation roll (80% standard, 15% Twin-Core, 5% Prismatic), once per Fusion per run, from the run's fusion dice
   g.fusions++; if (leaves(id) >= 4) tf(g, 'tfQuads'); { const k = fusionKind(id); if (k === 'god') g.godFusions++; else if (k === 'secret') g.secretFusions++; }       // the score's God and Secret terms and the save's God Fusion count read these
   g.fusionIds.push(id); recompute(g); g.event('banner', FUSIONS[id].name + ' is summoned!'); g.event('summon', id); g.event('fused', id);
   return true;
@@ -395,11 +396,11 @@ function applyCard(g, c) {
   if (c.kind === 'overcharge') { let n = 0; for (const m of f.monsters) if (m && m.level < monsterMax(m.id)) { const before = formOf(m.id, m.level); m.level++; levelGrow(g, m, 1); evolve(g, m, before); n++; } if (!n) g.coins += REACTOR.overchargeCoins; recompute(g); g.event('banner', n ? 'Overcharge: ' + n + ' summon' + (n > 1 ? 's gain' : ' gains') + ' a level.' : 'Overcharge: +' + REACTOR.overchargeCoins + ' Tribute.'); return; }
   if (c.kind === 'monster') {
     const m = f.monsters.find(x => x && x.id === c.id);
-    if (m) { const before = formOf(m.id, m.level), from = m.level; m.level = c.to; levelGrow(g, m, c.to - from, c.steps); evolve(g, m, before); if (g.v2) v2Event(g, 'tier', { m, from, to: m.level }); if (g.v2) { const w = eggWarm(g, { level: from }) - 1; if (w > 0) gainLevel(g, m, w * (c.to - from)); } } else {       // Egg Warmer: a third more under level 5
+    if (m) { const before = formOf(m.id, m.level), from = m.level; m.level = c.to; levelGrow(g, m, c.to - from, c.steps); evolve(g, m, before); teachTier(g, m, from, m.level); if (g.v2) v2Event(g, 'tier', { m, from, to: m.level }); if (g.v2) { const w = eggWarm(g, { level: from }) - 1; if (w > 0) gainLevel(g, m, w * (c.to - from)); } } else {       // Egg Warmer: a third more under level 5
       const zok = k => !(g.x4s && g.x4s.leash === k && (c.rarity || 'common') !== 'common');       // Twin Leash's zone holds only a common summon
       let i = f.monsters.findIndex((x, k) => !x && f.bonusM[k] > 0 && zok(k)); if (i < 0) i = f.monsters.findIndex((x, k) => !x && zok(k));
       if (i < 0 && c.swap >= 0 && f.monsters[c.swap] && f.monsters[c.swap].id === c.swapFor) { i = c.swap; f.monsters[i] = null; }       // a swap card: the summon it names leaves its zone
-      if (i >= 0) { const start = Math.min(monsterMax(c.id), Math.max(1 + f.bonusM[i], g.v2 ? v2Egg(g) : 1)); f.bonusM[i] = 0; f.monsters[i] = newMonster(c.id, start, g.rcos); if (c.roll) { f.monsters[i].rar = c.rarity; f.monsters[i].rm = c.roll; } g.event('summon', c.id); if (start > 1) g.event('banner', def(c.id).name + ' starts at level ' + start + ' (Tribute).'); }
+      if (i >= 0) { const start = Math.min(monsterMax(c.id), Math.max(1 + f.bonusM[i], g.v2 ? v2Egg(g) : 1)); f.bonusM[i] = 0; f.monsters[i] = newMonster(c.id, start, g.rcos); if (c.roll) { f.monsters[i].rar = c.rarity; f.monsters[i].rm = c.roll; } fieldBest(g); g.event('summon', c.id); if (start > 1) g.event('banner', def(c.id).name + ' starts at level ' + start + ' (Tribute).'); }
     }
   } else if (c.kind === 'spell' || c.kind === 'trap') {
     const s = f.spells.find(x => x && x.id === c.id), mul = c.mul || 1, hp0 = g.p.maxHp;
@@ -418,7 +419,7 @@ function applyCard(g, c) {
 // a part of a level from an item (Trainer's Treat, Growth Ring): two halves make a level, up to the summon's top level
 export function gainLevel(g, m, amt) {
   m.frac = (m.frac || 0) + amt;
-  while (m.frac >= 1 && m.level < monsterMax(m.id)) { m.frac -= 1; const before = formOf(m.id, m.level), from = m.level; m.level++; levelGrow(g, m, 1); evolve(g, m, before); g.event('banner', def(m.id).name + ' grows to level ' + m.level + '.'); if (g.v2) v2Event(g, 'tier', { m, from, to: m.level }); }
+  while (m.frac >= 1 && m.level < monsterMax(m.id)) { m.frac -= 1; const before = formOf(m.id, m.level), from = m.level; m.level++; levelGrow(g, m, 1); evolve(g, m, before); g.event('banner', def(m.id).name + ' grows to level ' + m.level + '.'); teachTier(g, m, from, m.level); if (g.v2) v2Event(g, 'tier', { m, from, to: m.level }); }
 }
 function evolve(g, m, before) {
   if (formOf(m.id, m.level) === 2 && !g.fullForms.includes(m.id)) g.fullForms.push(m.id);          // reached its full form (unlock key dsfull:<monster>)
@@ -430,7 +431,7 @@ function evolve(g, m, before) {
 // Altar of Tribute: give up a fielded card, free its zone, and the next card placed there starts +2 levels
 export function tributeCard(g, c) {
   const f = g.field, list = c.zone === 'monster' ? f.monsters : f.spells, bonus = c.zone === 'monster' ? f.bonusM : f.bonusS;
-  if (c.zone === 'monster' && g.v2) x4Tribute(g, list[c.index]);       // Tribute Altar
+  if (c.zone === 'monster') teachAltar(g, list[c.index]); if (c.zone === 'monster' && g.v2) x4Tribute(g, list[c.index]);       // Tribute Altar
   list[c.index] = null; bonus[c.index] = (bonus[c.index] || 0) + E_ALTAR.tributeBonus;
   recompute(g); g.event('banner', cardDef(c.id).name + ' is given up. The next card in that zone starts +' + E_ALTAR.tributeBonus + ' levels.');
 }

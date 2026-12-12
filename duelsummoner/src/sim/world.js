@@ -1,5 +1,6 @@
 // The map's life: breakable vases, Witness Stones, the Relic Broker, Shrines of Tribute and Card Chests, placed each run from
 // authored regions (data/encounters.js). Every spot is standable, flat, spaced out and has at least three ways off it.
+import { teachTick, teachCleanZone } from './teach.js';
 import { mimicOut, mimicsNear } from './desert.js';
 import { v2Event, v2Tick } from './items3.js';
 import { wireTick } from './wires.js';
@@ -159,7 +160,7 @@ export function updateWorld(g, dt) {
   }
   if (g.frenzyT > 0) g.frenzyT = Math.max(0, g.frenzyT - dt);
   arenaSeals(g, dt); pocketTick(g, dt);       // the Wager Shrines and Witness Stones are ridden (src/sim/pockets.js)
-  powerTick(g, dt); if (g.big) { procTick(g, dt); v2Tick(g, dt); wireTick(g, dt); g.stakes = stakesOf(g); discoverTick(g); }
+  powerTick(g, dt); if (g.big) { procTick(g, dt); v2Tick(g, dt); teachTick(g, dt); wireTick(g, dt); g.stakes = stakesOf(g); discoverTick(g); }
   if (g.mods.toll > 0) {                                                  // the Toll tome: pay a share of current LP every few seconds, never below 1
     g.tollT -= dt;
     if (g.tollT <= 0) { g.tollT = K.tollEverySec; g.hurtPlayer(Math.max(1, Math.round(p.hp * K.tollPct)), false, 'Toll', 1); }
@@ -191,7 +192,7 @@ export function ringPay(s, minRar, lifts, moon) {
   s.best = s.cards.reduce((b, c) => (O.indexOf(c.rarity) > O.indexOf(b) ? c.rarity : b), O[0]); return s;
 }
 export function rideShrineDone(g, s, minRar, bump, how) {
-  if (s.done) return; ringPay(s, minRar, bump ? 1 : 0, !!(g.v2 && fullMoon(g) && !s.bailed)); s.done = true; s.charge = E.shrines.hold; s.ridden = true;
+  if (s.done) return; if (!s.bailed) teachCleanZone(g); ringPay(s, minRar, bump ? 1 : 0, !!(g.v2 && fullMoon(g) && !s.bailed)); s.done = true; s.charge = E.shrines.hold; s.ridden = true;
   g.event('banner', how + ': the shrine answers your riding.'); g.emit('shrineride', s.x, s.z, E.shrines.rarity.order.indexOf(s.best)); openBlessing(g, s);
 }
 // a park's Boon zone: three boons rolled as a shrine's, then paid by the ring's one rule (minRar: the rider's Flow floor when the zone fired)
