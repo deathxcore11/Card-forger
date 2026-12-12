@@ -143,20 +143,25 @@ test('big world items: stat items change the stat, procs fire on their trigger, 
   const t = mkBig(); t.god = true; addItem(t, 'old-hourglass'); for (let i = 0; i < 46 * 60; i++) t.step(STEP, IDLE); assert.ok(t.stopT > 0 || t.sc > 45, 'the sand stops every 45 s');
 });
 
-import { defaultMeta, applyRun, simMeta, migrateLadder } from '../src/core/meta.js';
+import { defaultMeta, applyRun, simMeta, migrateLadder, evaluateQuests } from '../src/core/meta.js';
+import { readFileSync } from 'node:fs';
 import { loadSave, freshSave as freshSave4, SAVE_VERSION as SV } from '../src/core/save.js';
 import { QUESTS } from '../src/data/quests.js';
 import { STARTER } from '../src/data/starter.js';
 import { OLD_SPELL_TOME } from '../src/data/tomes.js';
 
-test('unlock ladder: a fresh save starts small (the 2 free duelists, 16 cards (4 summons and the 12 first-run tomes), 30 items (ITEM-03), 4 boons, 6 pickups, Easy, stage 1), and the first ten runs unlock something almost every time', () => {
+test('unlock ladder: a fresh save starts small (the 2 free duelists, 16 cards (4 summons and the 12 first-run tomes), 30 items (ITEM-03), 4 boons, 6 pickups, Easy, stage 1), and the weak bot first ten runs unlock something almost every time, the Commons by run 10', () => {
   const m = defaultMeta(); assert.deepEqual([m.duelists.length, m.unlockedCards.length, m.unlockedItems.length, m.unlockedBoons.length, m.unlockedPickups.length, m.stagesOpen], [2, 16, 30, 4, 6, 1]); assert.deepEqual(m.duelists, ['wend', 'senna']);       /* the two free duelists */ assert.equal(m.diffUnlock.ruins, undefined);
   const sm = simMeta(m); assert.deepEqual([sm.boons.length, sm.pickups.length, sm.stagesOpen], [4, 6, 1]);
   const total = ITEMS_COUNT(); assert.equal(total, 232);
-  // ten short runs: about 1.5 minutes, 80 kills, a few vases and chests, some pickups, a boon now and then, never a win
-  let unlockedRuns = 0, firstTen = [];
-  for (let run = 1; run <= 10; run++) { const done = applyRun(m, { game: 'ds', big: true, mode: 'run', map: 'ruins', difficulty: 'easy', result: 'loss', timeSurvived: 90 + run * 15, kills: 60 + run * 25, vasesBroken: 5 + run, chestsOpened: 2, pickups: 3, boons: run % 3 === 0 ? 1 : 0, doorsFound: 0, stagesCleared: 0, items: ['sand-sandals', 'brass-ring', 'spyglass'.slice(0, 0) || 'bronze-scale'], duelist: 'kael', keys: [], oathsKept: [], level: 5 + run }); const gained = done.filter(q => q.reward && (q.reward.item || q.reward.boon || q.reward.pickup || q.reward.card)).length; firstTen.push(gained); if (gained > 0) unlockedRuns++; }
-  assert.ok(unlockedRuns >= 8, 'runs with an unlock in the first ten: ' + unlockedRuns + ' ' + firstTen);
+  // the first ten runs of four weak-bot saves (tools/unlockpace.mjs --skill weak, 12 Dec; measured, not made up): the save's value of every item task stat after each run.
+  // Until UNLOCK-19 this used ten invented 1.5-minute runs; the item tasks now read counters those runs never reported (r.teach), so the measured runs replace them.
+  const F = JSON.parse(readFileSync(new URL('./fixtures/weak-bot-first-ten.json', import.meta.url), 'utf8')); let saves = 0;
+  for (const rows of F.saves) { const s = defaultMeta(); let unlockedRuns = 0, prev = 0;
+    for (const st of rows) { for (const k of Object.keys(st)) { const [a, b] = k.split('.'); if (a === 'total') s.totals[b] = st[k]; else if (a === 'best') s.best[b] = st[k]; else if (a === 'found') s.itemsFound = Array.from({ length: st[k] }, (_, n) => 'found-' + n); }
+      evaluateQuests(s); if (s.ready.length > prev) unlockedRuns++; prev = s.ready.length; }
+    const commons = s.ready.filter(id => ALL_ITEMS[id] && ALL_ITEMS[id].rarity === 'common').length; if (unlockedRuns >= 7 && commons >= 10) saves++; }
+  assert.ok(saves >= 3, 'saves with an unlock in 7 of the first ten runs and 10 of 13 Commons by run 10: ' + saves + ' of 4');
 });
 function ITEMS_COUNT() { return Object.keys(ALL_ITEMS).length; }
 

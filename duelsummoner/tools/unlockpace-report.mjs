@@ -17,20 +17,25 @@ const landAt = (rows, stat, goal) => { for (const r of rows) if ((r.stats[stat] 
 // a save's value of stat at hour h (the last run that ended by then)
 const valueAt = (rows, stat, h) => { let v = 0; for (const r of rows) { if (r.hours > h) break; v = r.stats[stat] || 0; } return v; };
 const runHour = (rows, n) => (rows[n - 1] ? rows[n - 1].hours : null);
-const nice = v => { if (v < 20) return Math.max(1, Math.round(v)); const p = Math.pow(10, Math.floor(Math.log10(v)) - 1); return Math.round(v / p) * p; };       // two significant figures
+const nice = v => { if (v < 20) return Math.max(1, Math.floor(v)); const p = Math.pow(10, Math.floor(Math.log10(v)) - 1); return Math.floor(v / p) * p; };       // two significant figures, rounded down (rounding up put some goals past half the saves)
 const out = [];
 for (const rar of ['common', 'rare', 'epic', 'legendary']) {
   const rows = ITEM_TASKS.filter(r => ITEMS[r[0]].rarity === rar).map(([id, stat, goal]) => ({ id, stat, goal, h: med(saves.map(s => { const x = landAt(s, stat, goal); return x ? x.hours : 999; })), run: med(saves.map(s => { const x = landAt(s, stat, goal); return x ? x.run : 999; })) }));
   rows.sort((a, b) => a.h - b.h);
   rows.forEach((r, i) => {
     const f = (i + 0.5) / rows.length, target = rar === 'common' ? med(saves.map(s => runHour(s, 1 + Math.round(f * 9)))) : WIN[rar][0] + f * (WIN[rar][1] - WIN[rar][0]);
-    let goal = r.goal; if (!FIXED.has(r.stat)) { const v = med(saves.map(s => valueAt(s, r.stat, target))); if (v > 0) goal = nice(v); }
+    let goal = r.goal; if (!FIXED.has(r.stat)) {       // the goal (two significant figures) whose median landing hour is nearest the target; a best plateaus, so a value-at-the-hour goal is not enough
+      const hourOf = v => med(saves.map(s => { const x = landAt(s, r.stat, v); return x ? x.hours : 999; }));
+      const cands = [...new Set(saves.flatMap(s => s.map(x => nice(x.stats[r.stat] || 0))).filter(v => v > 0))];
+      const lo = rar === 'common' ? 0 : WIN[rar][0], hi = rar === 'common' ? med(saves.map(s => runHour(s, 10))) : WIN[rar][1], inWin = h => h >= lo && h <= hi;
+      let best = null, bd = Infinity, bin = false; for (const c of cands) { const h = hourOf(c); if (h === 999) continue; const w = inWin(h), d = Math.abs(h - target); if ((w && !bin) || (w === bin && (d < bd || (d === bd && c > best)))) { bd = d; best = c; bin = w; } }
+      if (best !== null && (bin || r.h !== 999)) goal = best; else r.keep = true; }       // nothing lands in the window and the bot never reaches the first guess: the first guess stays (a human ride or a better bot must set it)
     const nh = med(saves.map(s => { const x = landAt(s, r.stat, goal); return x ? x.hours : 999; })), nr = med(saves.map(s => { const x = landAt(s, r.stat, goal); return x ? x.run : 999; }));
-    out.push({ id: r.id, rarity: rar, stat: r.stat, oldGoal: r.goal, oldHour: r.h, oldRun: r.run, target: Math.round(target * 10) / 10, goal, hour: nh, run: nr, fixed: FIXED.has(r.stat) });
+    out.push({ id: r.id, rarity: rar, keep: !!r.keep, stat: r.stat, oldGoal: r.goal, oldHour: r.h, oldRun: r.run, target: Math.round(target * 10) / 10, goal, hour: nh, run: nr, fixed: FIXED.has(r.stat) });
   });
 }
 const f1 = v => (v === 999 ? 'never' : v === null ? '-' : (Math.round(v * 10) / 10).toString());
 console.log('| Item | Stat | First guess | lands (h / run) | New count | lands (h / run) | Window target h |');
 console.log('|---|---|---|---|---|---|---|');
-for (const r of out) console.log(`| ${ITEMS[r.id].name} | ${r.stat} | ${r.oldGoal.toLocaleString('en-US')} | ${f1(r.oldHour)} / ${f1(r.oldRun)} | ${r.fixed ? 'fixed ' : ''}${r.goal.toLocaleString('en-US')} | ${f1(r.hour)} / ${f1(r.run)} | ${f1(r.target)} |`);
+for (const r of out) console.log(`| ${ITEMS[r.id].name} | ${r.stat} | ${r.oldGoal.toLocaleString('en-US')} | ${f1(r.oldHour)} / ${f1(r.oldRun)} | ${r.fixed ? 'fixed ' : r.keep ? 'kept ' : ''}${r.goal.toLocaleString('en-US')} | ${f1(r.hour)} / ${f1(r.run)} | ${f1(r.target)} |`);
 if (outJ) writeFileSync(outJ, JSON.stringify(out, null, 1));
