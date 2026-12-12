@@ -386,7 +386,7 @@ DSUI.css += UQ(`
 .dsui .gx-t.fd .w{background:linear-gradient(#5a2a86 0 30%,#a8327e 30% 55%,#e2683a 55% 78%,#f0a45c 78%)}
 .dsui .gx-t img{position:absolute;left:50%;bottom:14u;translate:-50% 0;width:auto;height:auto;max-width:74u;max-height:58u;pointer-events:none}
 .dsui .gx img.gx-grey,.dsui .ux-col img.gx-grey,.dsui .gx-art img.gx-grey{filter:grayscale(1) brightness(.5) contrast(.9)}
-.dsui .gx img.gx-dim{filter:brightness(0) invert(15%) sepia(100%) saturate(200%) hue-rotate(210deg) brightness(120%)}
+.dsui .gx img.gx-dim,.dsui .ux-col img.gx-dim{filter:brightness(0) invert(15%) sepia(100%) saturate(200%) hue-rotate(210deg) brightness(120%)}
 .dsui .gx-t.sel{border-color:var(--lbG);box-shadow:0 0 0 max(1px,2u) var(--lbG);transform:translateY(-3u);z-index:2}
 .dsui .gx-t em{position:absolute;right:-2u;top:-2u;font:700 max(9px,10u)/1 var(--f-num);font-style:normal;color:#17132a;background:var(--lbG);border:max(1px,2u) solid #000;padding:2u 5u 3u;white-space:nowrap}
 .dsui .gx-none{grid-column:1 / -1;max-width:440u;padding-top:8u;font:400 max(12px,14u)/1.4 var(--f-body);color:#d8d0e8}
