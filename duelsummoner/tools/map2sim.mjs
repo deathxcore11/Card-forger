@@ -7,7 +7,7 @@
 //   import { runCase } from './map2sim.mjs'
 //   node tools/map2sim.mjs --element fire --seed 1 [--difficulty hard] [--level 4] [--item id,id] [--sleeve tome-might:10] [--maxmin 20] [--clock 330]
 import { startMap2, handOf } from './map2start.mjs';
-import { newGoodBot, goodRecord } from './goodbot.mjs';
+import { newGoodBot, goodRecord, cardValue } from './goodbot.mjs';
 import { sourceClass } from './balancesim.mjs';
 import { MENU_PASS, MENU_LEAVE, takeCode } from '../src/sim/input.js';
 import { addItem, recompute } from '../src/sim/field.js';
@@ -22,15 +22,17 @@ export const CLOCK = { hard: 720, medium: 720 };       // hard: 720 s in seeds 1
 const r1 = v => Math.round(v * 10) / 10;
 const med = a => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y), k = s.length >> 1; return s.length % 2 ? s[k] : (s[k - 1] + s[k]) / 2; };
 
-export function runCase({ seed = 1, element = 'fire', hand = null, difficulty = 'hard', level = 4, items = [], sleeves = [], maxMin = 20, clock = null, skill = 'avg', fuse = false }) {
+export function runCase({ seed = 1, element = 'fire', hand = null, difficulty = 'hard', level = 4, items = [], sleeves = [], maxMin = 20, clock = null, skill = 'avg', fuse = false, grow = false, chests = false }) {
   const w0 = performance.now();
   const g = startMap2(seed, { element, hand: hand || handOf(element), difficulty, level });
   const ck = clock !== null ? clock : CLOCK[difficulty]; if (ck) g.scTotal = ck;
+  if (grow && g.unlockedSummons) for (const m of g.field.monsters) if (m) g.unlockedSummons.add(m.id);       // --grow: the hand's summons count as unlocked (a save that holds them has them), so their level-up cards can be dealt; without this only Sleeves are offered
   const notTaken = [];
   for (const id of items) { if (addItem(g, id)) { if (g.v2) v2Took(g, id); } else notTaken.push(id); }
   sleeves.forEach(({ id, level: lv }, k) => { if (!TOMES[id]) throw new Error('no Sleeve ' + id); g.field.spells[k] = { id, level: lv, sum: lv, cd: 0, rootFx: 0, born: k }; });
   const hp0 = g.p.maxHp; recompute(g); if (g.p.maxHp > hp0) g.p.hp = g.p.maxHp;
   const bot = newGoodBot(skill, seed);
+  const log = [], ev0 = g.event.bind(g); g.event = (k, v) => { if (k === 'banner' && typeof v === 'string' && /Shade|descend|gate|Gate|Descent|portal/i.test(v) && log.length < 12) log.push(r1(g.t / 60) + ' ' + v.slice(0, 50)); return ev0(k, v); };       // round 2: when the gate, the Toll Shades and the descent happened
   // damage that landed, by source (overkill left out), as balancesim counts it
   const eff = {}, sideMin = [], SIDE = new Set(['summons', 'fusions', 'burn', 'elements']); g.effTap = d => { const k = g.srcNames[g.curSrc]; eff[k] = (eff[k] || 0) + d; if (SIDE.has(sourceClass(k))) { const m = Math.floor(g.t / 60); sideMin[m] = (sideMin[m] || 0) + d; } };       // sideMin: the summons' side (summons, Fusions, burn, element zones) by sim minute, so cases of different length compare on the same minutes
   // statuses: every 6 ticks, of the live enemies within 25 m of the rider, how many carry each element's status (fire also counts a Burn on the enemy)
@@ -38,15 +40,21 @@ export function runCase({ seed = 1, element = 'fire', hand = null, difficulty = 
   // time to kill: from the first sample an enemy is seen hurt to the sample it is gone (0.1 s steps); bosses and elites are read from g.sp
   const hurtAt = new Float64Array(E.max).fill(-1), ttk = []; const bosses = []; const bossSeen = new Map();
   const LIM = 60 * 60 * maxMin, act0 = g.stage;
-  let offersRefused = 0, forced = 0, fusionsTaken = 0; const forcedBy = {};
+  let offersRefused = 0, forced = 0, fusionsTaken = 0, levelsTaken = 0, summonUps = 0, chestsTaken = 0, gateFell = null; const forcedBy = {};
   while (!g.over && g.stage === act0 && g.tickN < LIM + 1e9 && g.t < maxMin * 60) {
     let rec;
     if (g.offer) {       // refuse it: pass a level, leave a chest or shrine; one that can be neither is closed by the harness (counted)
       rec = goodRecord(g, bot); const o = g.offer, fi = fuse ? o.cards.findIndex(c => c.kind === 'fusion') : -1;       // --fuse: a Fusion card is taken (the cases whose item needs a Fusion), nothing else
+      if (chests && o.chest) { chestsTaken++; g.tick(rec); continue; }       // --chests (round 2): a chest is opened and its item taken by the bot's own pick (the cases whose item pays on chests)
+      if (grow && o.type === 'level' && fi < 0) {       // a level-up is the bot's own pick among the cards that keep the hand as set: a Sleeve or a level for a summon already in the hand (no new summon, no Fusion)
+        let bi = -1, bv = -1e9; o.cards.forEach((c, i) => { if (c.sold || c.kind === 'fusion' || (c.kind === 'monster' && c.isNew) || (c.kind !== 'monster' && c.kind !== 'spell')) return; const v = cardValue(g, c); if (v > bv) { bv = v; bi = i; } });
+        if (bi >= 0) { rec.menu = takeCode(bi); levelsTaken++; if (o.cards[bi].kind === 'monster') summonUps++; g.tick(rec); continue; }
+      }       // --grow (round 2): a level-up is taken by the bot's own pick (tools/goodbot.mjs), so the run gains Sleeves like a real one and can live through the act; chests, shrines and shops are still refused
       rec.menu = fi >= 0 ? takeCode(fi) : o.type === 'level' && !g.field.noPass ? MENU_PASS : o.leave ? MENU_LEAVE : 0; if (fi >= 0) fusionsTaken++;
       if (!rec.menu) { forcedBy[o.type] = (forcedBy[o.type] || 0) + 1; if (o.chest) o.chest.open = true; g.offer = null; g.event('offer-closed', null); forced++; rec.menu = 0; } else offersRefused++;
     } else rec = goodRecord(g, bot);
     g.tick(rec);
+    if (gateFell === null && g.gate && g.gate.state === 'done') gateFell = r1(g.t / 60);       // round 2: the act's boss is down (the portal opens); a death after this is the bot not reaching the portal
     if (g.tickN % 6 === 0) {
       const px = g.p.x, pz = g.p.z;
       for (let i = 0; i < E.max; i++) {
@@ -72,12 +80,12 @@ export function runCase({ seed = 1, element = 'fire', hand = null, difficulty = 
   const gate = bosses.filter(b => b.role === 'gate'), elites = bosses.filter(b => b.role !== 'gate' && b.ttk !== null);
   return {
     seed, difficulty, element: el0, hand: g.field.monsters.filter(Boolean).map(m => m.id + ':' + m.level), items, notTaken, sleeves: sleeves.map(s => s.id + ':' + s.level), clock: ck || 0,
-    result: g.stage !== act0 ? 'clear' : g.over ? 'death' : 'timeout', simMin: r1(simMin), killedBy: g.over ? (g.killedBy || null) : null,
-    hpEnd: Math.round(g.p.hp), maxHp: Math.round(g.p.maxHp), lpLost: Math.round(Object.values(g.damageBy || {}).reduce((a, b) => a + b, 0)),
+    result: g.stage !== act0 ? 'clear' : g.over ? 'death' : 'timeout', gateFellMin: gateFell, diedAfterGate: !!(g.over && gateFell !== null), simMin: r1(simMin), killedBy: g.over ? (g.killedBy || null) : null,
+    hpEnd: Math.round(g.p.hp), maxHp: Math.round(g.p.maxHp), lpLost: Math.round(Object.values(g.damageBy || {}).reduce((a, b) => a + b, 0)), hurtBy: Object.entries(g.damageBy || {}).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => k + ':' + Math.round(v)),
     sideByMin: Array.from(sideMin, v => Math.round(v || 0)), kills: g.kills, killsPerMin: r1(g.kills / Math.max(1 / 60, simMin)), dmgPerMin: Math.round(total / Math.max(1 / 60, simMin)), byClass,
     ttkMed: r1(med(ttk) || 0), ttkP90: r1(ttk.length ? [...ttk].sort((a, b) => a - b)[Math.floor(ttk.length * 0.9)] : 0), statusShare, ownStatus: el0 ? statusShare[el0] : null,
     gateTtk: gate.length ? gate[gate.length - 1].ttk : null, eliteTtkMed: r1(med(elites.map(b => b.ttk)) || 0), elites: elites.length,
-    reactions: (g.fx3 && g.fx3.reactions) | 0, sigOn: [...SIG_ON].length, offersRefused, forced, forcedBy, fusionsTaken, fusions: g.fusions | 0, wallSec: r1((performance.now() - w0) / 1000)
+    reactions: (g.fx3 && g.fx3.reactions) | 0, sigOn: [...SIG_ON].length, offersRefused, forced, forcedBy, fusionsTaken, levelsTaken, summonUps, chestsTaken, coins: Math.round(g.coinsGained || 0), itemsEnd: g.items.length, reactionsN: (g.fx3 && g.fx3.reactions) | 0, level: g.level, sleevesEnd: (g.field.spells || []).filter(Boolean).map(t => t.id + ':' + t.level), fusions: g.fusions | 0, log, wallSec: r1((performance.now() - w0) / 1000)
   };
 }
 
@@ -88,5 +96,5 @@ if (process.argv[1] && process.argv[1].endsWith('map2sim.mjs')) {
   let element = val('--element', 'fire'), hand = val('--hand', '') ? val('--hand', '').split(',') : null;
   if (element === 'mixed') { hand = hand || ['fire', 'ice', 'lightning', 'poison'].map(e => handOf(e)[0]); element = 'fire'; }
   if (a.includes('--sigoff')) { hand = hand || handOf(element); SIG_ON.delete(element); }
-  console.log(JSON.stringify(runCase({ element, hand, seed: +val('--seed', 1), difficulty: val('--difficulty', 'hard'), level: +val('--level', 4), items, sleeves, maxMin: +val('--maxmin', 20), fuse: a.includes('--fuse'), clock: a.includes('--clock') ? +val('--clock', 0) : null })));
+  console.log(JSON.stringify(runCase({ element, hand, seed: +val('--seed', 1), difficulty: val('--difficulty', 'hard'), level: +val('--level', 4), items, sleeves, maxMin: +val('--maxmin', 20), fuse: a.includes('--fuse'), grow: a.includes('--grow'), chests: a.includes('--chests'), clock: a.includes('--clock') ? +val('--clock', 0) : null })));
 }
