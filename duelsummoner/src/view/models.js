@@ -87,7 +87,6 @@ const rot = (g, ax, a) => { if (g) g.rotation[ax] = a; };
 const lift = (g, dy) => { if (g) g.position.y = g.userData.rest.pos.y + dy; };
 export const BLOCK_ANIM = {
   husk: (p, t, v) => { const a = Math.sin(t * 3); rot(p.armL, 'x', 0.4 * a); rot(p.armR, 'x', -0.4 * a); rot(p.root, 'z', 0.07 * a); rot(p.head, 'z', 0.12 * Math.sin(t * 1.5)); lift(p.root, 0.6 * Math.abs(a) * v); },
-  chestSealed: (p, t, v, s) => { rot(p.lid, 'x', s && s.open ? -1.25 : 0); }
 };
 // one animator for every version 2 model, from its baked hints (FORMAT.md version 2). With a = speed * time + phase, about the part's axis through its pivot:
 // 1 flap: 0.15 * sign(amp) + amp * sin(a) | 2 sway: amp * sin(a) | 3 open: amp * max(0, sin(a))^2 | 4 spin: speed * time | 5 pulse: scale 1 + amp * max(0, sin(a)) | 6 bob: amp blocks * sin(a) along the axis.

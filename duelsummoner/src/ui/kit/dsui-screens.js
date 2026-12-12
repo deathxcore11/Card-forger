@@ -302,7 +302,7 @@ const doorSub = (S, id) => (id === 'bestiary' ? (all(S) ? 320 : 8) + ' / 320' : 
 function unlArt(S, id) { const d = duelist(S.duelist), m = mainOf(d), u = unl(id) || {}, fs = D().fusions.filter(f => f.id), foes = D().foes, o2 = D().summons.filter(s => s.own && s.n !== m.n);
   if (/^god-/.test(id)) return { img: 'd2-' + id.slice(4) };
   if (/^mz/.test(id)) return { mark: ZN[+id[2] - 1], cls: 'zc' }; if (/^sz/.test(id)) return { mark: ZN[+id[2] - 1], cls: 'hex' }; if (u.num) return { mark: u.num, cls: 'zc' };
-  const img = { bestiary: m.ids[m.ids.length - 1], quests: 'gem', wardrobe: suitOf(S, d).id, records: 'chestTrophy', stakes: (foes.find(f => f.boss) || foes[0]).id, oaths: 'oa-' + slugN(((D().oaths || [])[0] || { n: 'glass' }).n.split(' ')[0]), fusion: fs.length ? fs[0].id : 'it-chimera-key', pass: 'ui-pass', redraw: 'ui-redraw', exile: 'ui-exile',
+  const img = { bestiary: m.ids[m.ids.length - 1], quests: 'gem', wardrobe: suitOf(S, d).id, records: 'chestRich', stakes: (foes.find(f => f.boss) || foes[0]).id, oaths: 'oa-' + slugN(((D().oaths || [])[0] || { n: 'glass' }).n.split(' ')[0]), fusion: fs.length ? fs[0].id : 'it-chimera-key', pass: 'ui-pass', redraw: 'ui-redraw', exile: 'ui-exile',
     pool: (o2[0] || m).ids[0], three: 'it-chimera-key', pin: fs.length ? fs[fs.length - 1].id : 'gem', four: fs.length > 2 ? fs[2].id : 'gem', pin2: fs.length > 1 ? fs[fs.length - 2].id : 'gem', press: (D().items[2] || D().items[0]).id, natives: (D().summons.find(s => !s.own) || m).ids[0], echo: (foes.filter(f => f.boss)[1] || foes[0]).id, ring: 'coin' }[id];
   return { img: img || 'gem' }; }
 function shelfRows(S, sh) {
@@ -1568,7 +1568,7 @@ offerScreen('finalpick', 'The Final Altar', 'final', 'The Final Altar', S => 'Vi
 offerScreen('altar', 'Altar of Tribute', 'altar', 'Altar of Tribute', S => 'Tribute one of yours, or exile one', (S, ui) => ui.P('A', 'Choose') + ui.P('B', 'Leave it for later'));
 
 /* a chest is earned, never bought: each kind says what earned it */
-const CHESTS = [{ art: 'chestCard', n: 'Chest', how: "the place's goal", say: "You met the place's goal" }, { art: 'chestSealed', n: 'Chest', how: 'the Word was spoken', say: 'The Word was spoken' }, { art: 'chestTrophy', n: 'Chest', how: 'an elite fell', say: 'An elite fell' }];
+const CHESTS = [{ art: 'chestCard', n: 'Chest', how: "the place's goal", say: "You met the place's goal" }, { art: 'chestRich', n: 'Chest', how: 'the Word was spoken', say: 'The Word was spoken' }, { art: 'chestRich', n: 'Chest', how: 'an elite fell', say: 'An elite fell' }];       /* one Chest (ITEM-09): the better Chest is the Chest model in its richer palette */
 /* the chest opening as a big moment (owner's yes 10 Dec 3:31 PM ET; look spec "Chest opening as a big moment"): the world dimmed, the sunset rings flowing on the right,
    the chest three times its old size bobbing slowly over a hard ground shadow, how it was earned and its name at title size on the left, a gold Open, and a dark
    Leave it only where the game lets a chest be left (S.chest.leave; the desert's item chests cannot be). Open throws the item out of the chest as a face-down card onto
@@ -1901,7 +1901,7 @@ function needPair(ui) { const S = ui.state; S.hand = zones(S); if (fusePair(S)) 
 const GOALS = [
   { pay: 'Chest', art: 'chestCard', say: p => 'Score ' + (Math.round(p * 2) * 100).toLocaleString('en-US') + ' of 20,000', done: 'The score is made', got: 'A chest drops' },
   { pay: 'An item copy', art: 'it-chimera-key', say: p => 'Defeat ' + Math.round(p * .6) + ' of 60 here', done: 'The place is swept', got: 'It copies one of your items' },
-  { pay: 'Chest', art: 'chestTrophy', say: p => 'Outlast the elite · 0:' + String(Math.max(0, 45 - Math.round(p * .45))).padStart(2, '0'), done: 'The elite falls', got: 'Its chest drops' },
+  { pay: 'Chest', art: 'chestRich', say: p => 'Outlast the elite · 0:' + String(Math.max(0, 45 - Math.round(p * .45))).padStart(2, '0'), done: 'The elite falls', got: 'Its chest drops' },
   { pay: 'A boon', art: 'gem', say: p => 'Ring lap · ' + Math.round(p) + '%', done: 'The ring is closed', got: 'The shrine answers' }];
 DSUI.goals = GOALS;
 const goalSet = (ui, k, pct) => { const g = GOALS[k % GOALS.length]; ui.state.goalK = k % GOALS.length; ui.set({ goal: g.say(pct), goalPct: Math.round(pct), goalPay: g.pay }); };
@@ -1934,9 +1934,9 @@ const MOMENTS = [
   { id: 'bell', n: 'A bell tolls', rule: 'RUN-04', run(ui) { const S = ui.state; let i = [0, 1, 2, 3].find(k => !S['toll' + k]); if (i == null) { ui.set({ toll0: false, toll1: false, toll2: false, toll3: false }); i = 0; } ui.set({ ['toll' + i]: true });
       ui.banner({ tone: 'rose', cap: 'The ' + ORD[i] + ' bell', title: ARRIVE[i][0], sub: ARRIVE[i][1] }); ui.burstAt(ui.el.querySelectorAll('.bell')[i], { n: 16, color: '#e9c46a', power: .6 }); } },
   { id: 'boss', n: 'The boss comes', rule: 'RUN-05', run(ui) { const S = ui.state; ui.set({ toll0: true, toll1: true, toll2: true, toll3: true, clock: '0:00' }); ui.banner({ tone: 'ember', slam: true, cap: 'Four tolls. On the fifth, a footstep', title: D().maps[mapIx(S.map)].boss, hold: ui.beatMs() * 6 }); ui.shake(3); ui.flash('#ff8a4c', .22); ui.burst(88.9, 30, { n: 70, colors: ['#ff8a4c', '#ffd76b', '#ffffff'], power: 1.4 }); } },
-  { id: 'elite', n: 'An elite falls, its chest drops', rule: 'GOAL-12', run: ui => ui.toast({ color: '#ff8a4c', art: 'chestTrophy', cap: 'Elite down', title: 'Its chest drops', text: 'Ride through it to take it.', burst: 18 }) },
+  { id: 'elite', n: 'An elite falls, its chest drops', rule: 'GOAL-12', run: ui => ui.toast({ color: '#ff8a4c', art: 'chestRich', cap: 'Elite down', title: 'Its chest drops', text: 'Ride through it to take it.', burst: 18 }) },
   { id: 'letter', n: 'A letter of the Word', rule: 'GOAL-04', run(ui) { const S = ui.state; let i = [0, 1, 2, 3, 4].find(k => !S['w' + k]); if (i == null) { ui.set({ w0: false, w1: false, w2: false, w3: false, w4: false }); i = 0; } ui.set({ ['w' + i]: true }); ui.burstAt(ui.el.querySelectorAll('.word b')[i], { n: 14, color: '#e9c46a', power: .6 });
-      if (i === 4) { ui.banner({ cap: 'The Word is spoken', title: WORD, sub: WORD_LINE }); ui.flash('#e9c46a', .16); ui.atBeat(4, () => ui.toast({ color: '#e9c46a', art: 'chestSealed', cap: 'The Word', title: 'A chest drops', text: 'Ride through it to take it.', burst: 18 })); }
+      if (i === 4) { ui.banner({ cap: 'The Word is spoken', title: WORD, sub: WORD_LINE }); ui.flash('#e9c46a', .16); ui.atBeat(4, () => ui.toast({ color: '#e9c46a', art: 'chestRich', cap: 'The Word', title: 'A chest drops', text: 'Ride through it to take it.', burst: 18 })); }
       else ui.toast({ color: '#e9c46a', cap: 'The Word · ' + (i + 1) + ' of 5', title: WORD.split('').map((c, k) => (k <= i ? c : '·')).join(' '), text: i === 3 ? 'The fifth turns above the empty place.' : '' }); } },
   { id: 'goal', n: 'Score goal step', rule: 'GOAL-07', run(ui) { const S = ui.state; S._goal = ((S._goal || 0) % 3) + 1; if (S._goal === 3) return goalDone(ui, 0); goalSet(ui, 0, S._goal * 33); ui.toast({ color: '#5ef2ff', cap: 'Score goal · step ' + S._goal + ' of 3', title: ['One clean line', 'Three times that'][S._goal - 1], text: 'Keep the combo inside the place.', burst: 12 + S._goal * 8 }); } },
   { id: 'earned', n: "A place's goal is done", rule: 'ECON-02', run(ui) { const S = ui.state; S._gk = ((S._gk == null ? -1 : S._gk) + 1) % 3; goalDone(ui, [2, 0][S._gk % 2]); } },

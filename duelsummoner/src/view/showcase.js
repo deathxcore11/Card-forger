@@ -3,6 +3,7 @@
 // One small WebGL canvas is reused: showcaseInto() moves it into a slot, and it stops drawing as soon as it leaves the page.
 import { BLOCKS, loadMapModels, blockGroup, animateBlocks } from './models.js';
 import { beat } from './audio.js';
+import { RICH_CHEST, modelOf, richGroup } from './lookswap.js';
 const T = window.THREE;
 let R = null, S = null, cam = null, cv = null, cur = null, plinth = null, ring = null, glow = null, raf = 0, last = 0, drag = null, spin = 0, want = '';
 const reduce = () => document.body.classList.contains('rm') || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -63,7 +64,7 @@ export function stageInto(slot, spec, colour) {
     const ids = [spec.solo, spec.base, spec.rise].concat(spec.orbit || []).filter(Boolean);
     loadMapModels(ids).then(() => {
       if (want !== key || (cur && cur.key === key)) return;
-      const pivot = new T.Group(), mk = (id, tall, wide) => { if (!BLOCKS[id]) return null; const bg = blockGroup(BLOCKS[id]); fit(bg, tall, wide); const g = new T.Group(); g.add(bg.root); pivot.add(g); return { id, bg, g }; };
+      const pivot = new T.Group(), mk = (id, tall, wide) => { const src = modelOf(id); if (!BLOCKS[src]) return null; const bg = blockGroup(BLOCKS[src]); if (id === RICH_CHEST) richGroup(bg.root); fit(bg, tall, wide); const g = new T.Group(); g.add(bg.root); pivot.add(g); return { id, bg, g }; };
       const C = { key, pivot, t0: performance.now() / 1000, base: null, rise: null, orbit: [] };
       if (spec.solo) { C.rise = mk(spec.solo, 1.5, 1.9); }
       else { C.base = spec.base ? mk(spec.base, 1.15, 1.6) : null; if (spec.rise) C.rise = mk(spec.rise, 0.95, 1.1); for (const id of spec.orbit || []) { const o = mk(id, 0.6, 0.7); if (o) C.orbit.push(o); } }
