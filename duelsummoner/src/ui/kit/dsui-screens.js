@@ -332,7 +332,7 @@ const PAGE = 40;       // Items per page: four rows of ten cards
 const UQ = s => s.replace(/(-?\d*\.?\d+)u\b/g, 'calc(var(--u)*$1)');
 const gxTabs = (ui, names, on, act) => `<div class="gx-tabs"><span data-tabk="LB">${ui.g('LB')}</span>${names.map((n, i) => `<span class="gx-tab${i === on ? ' on' : ''}" data-f data-id="gt${i}" data-act="${act}:${i}">${n}</span>`).join('')}<span data-tabk="RB">${ui.g('RB')}</span></div>`;
 const gxRail = (ui, cur) => { const rf = ui._gxRail; return `<div class="gx-rail">${ELS.map((e, i) => `<i class="${i === cur ? 'on' : ''}" data-f data-id="ge${i}" ${rf && i === cur ? 'data-first' : ''} data-act="el:${i}" style="--c:${EL[e]}"></i>`).join('')}</div>`; };
-const gxTile = (ui, e, i, sel, key, rf) => `<div class="gx-t${e.lit ? ' fd' : ''}${i === sel ? ' sel' : ''}" data-f ${i === sel && !rf ? 'data-first' : ''} data-id="g${i}" data-set="${J({ [key]: i })}" data-act="tile:${i}"><span class="w"></span>${e.pic === false ? '' : ui.img(e.id, '', e.lit ? '' : 'gx-dim')}${e.tag ? `<em>${esc(e.tag)}</em>` : ''}</div>`;
+const gxTile = (ui, e, i, sel, key, rf) => `<div class="gx-t${e.lit ? ' fd' : ''}${i === sel ? ' sel' : ''}" data-f ${i === sel && !rf ? 'data-first' : ''} data-id="g${i}" data-set="${J({ [key]: i })}" data-act="tile:${i}"><span class="w"></span>${e.pic === false ? '' : ui.img(e.id, '', e.lit ? '' : e.er ? 'gx-grey' : 'gx-dim')}${e.tag ? `<em>${esc(e.tag)}</em>` : ''}</div>`;
 /* o: key (the state's selection), L (the entries), head (tabs or a title), rail, foot (the footer prompts), tall (the Wardrobe's taller window), none (words for an empty wall) */
 function gxWall(ui, o) { const S = ui.state, n = o.L.length, sel = Math.max(0, Math.min(n - 1, S[o.key] | 0)), rf = ui._gxRail; S[o.key] = sel;
   return `<div class="gx${o.rail ? '' : ' nr'}"><div class="gx-in">${o.head}<div class="gx-count" data-part="gxc"></div>${o.rail || ''}
@@ -340,7 +340,7 @@ function gxWall(ui, o) { const S = ui.state, n = o.L.length, sel = Math.max(0, M
     <div class="gx-det${o.tall ? ' tall' : ''}" data-part="gxd"></div><div class="gx-ft">${o.foot}</div></div></div>`; }
 /* e: id, pic, wide (a board: its picture is not drawn at 2x), lit, chip, chipc, st, n, unk (the name is hidden), t, go (the gold button's words) */
 const gxDet = (ui, e) => !e ? '' : `<div class="gx-win${e.lit ? '' : ' unk'}"><i class="sun"></i><i class="d1"></i><i class="d2"></i></div>
-  <div class="gx-art">${e.pic === false ? '' : (e.wide ? ui.img : ui.imgBig)(e.id, '', e.lit ? '' : 'gx-sil')}</div>
+  <div class="gx-art">${e.pic === false ? '' : (e.wide ? ui.img : ui.imgBig)(e.id, '', e.lit ? '' : e.er ? 'gx-grey' : 'gx-sil')}</div>
   <div class="gx-meta"><span class="chip" style="--c:${e.chipc || '#b9b2cf'}">${esc(e.chip)}</span><span class="st">${esc(e.st)}</span></div>
   <div class="gx-name${e.unk ? ' unk' : ''}">${esc(e.n)}</div><p class="gx-text${e.go ? ' go' : ''}">${esc(e.t || '')}</p>${e.go ? `<div class="gx-go" data-f data-id="gg" data-act="go">${esc(e.go)}</div>` : ''}`;
 /* after a show: the picked tile in view and the scroll mark; each frame: the picked tile follows the selection; a tile's lights and tag after a change (gxRetag) */
@@ -350,7 +350,7 @@ function gxEnter(ui) { ui._gxRail = false; const g = ui.el.querySelector('.stage
 function gxSync(ui, key) { const g = ui.el.querySelector('.stage .gx-grid'); if (!g) return; const sel = ui.state[key] | 0; if (g._sel === sel) return; const first = g._sel < 0; g._sel = sel;
   [...g.children].forEach((t, i) => t.classList.toggle('sel', i === sel)); const t = g.children[sel]; if (!t || !t.matches('.gx-t,.gx-p,.gx-o')) return gxThumb(g);
   const pad = t.offsetHeight * .1, top = t.offsetTop - pad, bot = t.offsetTop + t.offsetHeight + pad; if (top < g.scrollTop) g.scrollTop = top; else if (bot > g.scrollTop + g.clientHeight) g.scrollTop = first ? top : bot - g.clientHeight; gxThumb(g); }
-function gxRetag(ui, L) { const g = ui.el.querySelector('.stage .gx-grid'); if (!g) return; L.forEach((e, i) => { const t = g.children[i]; if (!t) return; t.classList.toggle('fd', !!e.lit); const im = t.querySelector('img'); if (im) im.classList.toggle('gx-dim', !e.lit);
+function gxRetag(ui, L) { const g = ui.el.querySelector('.stage .gx-grid'); if (!g) return; L.forEach((e, i) => { const t = g.children[i]; if (!t) return; t.classList.toggle('fd', !!e.lit); const im = t.querySelector('img'); if (im) { im.classList.toggle('gx-dim', !e.lit && !e.er); im.classList.toggle('gx-grey', !e.lit && !!e.er); }
   let m = t.querySelector('em'); if (!e.tag) { if (m) m.remove(); return; } if (!m) { m = document.createElement('em'); t.appendChild(m); } m.textContent = e.tag; }); }
 /* the hooks every wall shares: a tap that focused a tile only picks it (the kit focuses, then activates, on one tap) */
 function gxHooks(key, act) { return { moved(ui) { ui._gxFresh = true; Promise.resolve().then(() => { ui._gxFresh = false; }); },
@@ -385,6 +385,7 @@ DSUI.css += UQ(`
 .dsui .gx-t .w{position:absolute;left:8u;right:8u;top:8u;height:66u;background:#100c20;clip-path:polygon(0 100%,0 30%,10% 30%,10% 16%,24% 16%,24% 6%,40% 6%,40% 0,60% 0,60% 6%,76% 6%,76% 16%,90% 16%,90% 30%,100% 30%,100% 100%)}
 .dsui .gx-t.fd .w{background:linear-gradient(#5a2a86 0 30%,#a8327e 30% 55%,#e2683a 55% 78%,#f0a45c 78%)}
 .dsui .gx-t img{position:absolute;left:50%;bottom:14u;translate:-50% 0;width:auto;height:auto;max-width:74u;max-height:58u;pointer-events:none}
+.dsui .gx img.gx-grey,.dsui .ux-col img.gx-grey,.dsui .gx-art img.gx-grey{filter:grayscale(1) brightness(.5) contrast(.9)}
 .dsui .gx img.gx-dim{filter:brightness(0) invert(15%) sepia(100%) saturate(200%) hue-rotate(210deg) brightness(120%)}
 .dsui .gx-t.sel{border-color:var(--lbG);box-shadow:0 0 0 max(1px,2u) var(--lbG);transform:translateY(-3u);z-index:2}
 .dsui .gx-t em{position:absolute;right:-2u;top:-2u;font:700 max(9px,10u)/1 var(--f-num);font-style:normal;color:#17132a;background:var(--lbG);border:max(1px,2u) solid #000;padding:2u 5u 3u;white-space:nowrap}
@@ -897,12 +898,12 @@ const csPlate = S => { const d = duelist(S.dInfo || S.dSelId || S.duelist), kit 
 DSUI.define('duelist', { name: 'Duelist select', group: 'Before the run', kind: 'menu', over: true, look: 'b', front: 'duel', bpm: DBEAT,
   back(ui) { if (ui.state.dDark) { ui.state.dDark = false; ui.show('duelist', { push: false, instant: true }); } else ui.show('title'); },
   mouth: S => mouthOf(S, S.duelist),
-  warm: S => [mouthOf(S, S.dSelId || S.duelist)],
+  warm: S => [mouthOf(S, S.dSelId || S.duelist)].concat(own.duelist(S, duelist(S.dSelId || S.duelist)) ? duelist(S.dSelId || S.duelist).boards.map(b => 'board:' + b.id) : []),
   stage(S, ui) { S.dInfo = S.dSelId || S.duelist;
     if (!S.dDark) { const d = duelist(S.dInfo), o = own.door(S, 'wardrobe');
       return `<div class="ux"><div class="ux-shade"></div><div class="ux-in"><div data-part="head"></div><div class="ux-col" data-part="col" data-deal style="--d:1"></div>
-        <div class="ux-plate" data-part="info" data-deal style="--d:3"></div><div data-part="hero"></div>
-        <div class="ux-ft" data-deal style="--d:5"><div class="ux-b" data-f data-id="cs-back" data-act="back">Back</div>${o ? '<div class="ux-b sec" data-f data-id="cs-ward" data-act="ward">Wardrobe</div>' : ''}<div class="ux-b sec gap" data-f data-id="cs-dark" data-act="dark">Who waits in the dark</div><div class="ux-b pri" data-f data-id="cs-go" data-act="ride">Choose board</div></div></div></div>`; }
+        <div data-part="hero"></div>
+        <div class="ux-ft" data-deal style="--d:5"><div class="ux-b" data-f data-id="cs-back" data-act="back">Back</div>${o ? '<div class="ux-b sec" data-f data-id="cs-ward" data-act="ward">Wardrobe</div>' : ''}<div class="ux-b pri gap" data-f data-id="cs-go" data-act="ride">Choose board</div></div></div></div>`; }
     return `<div class="ux"><div class="ux-shade" style="background:linear-gradient(rgba(23,19,42,.78),rgba(23,19,42,.45) 70%,rgba(23,19,42,.2))"></div></div><div class="abs" data-part="head" data-deal style="--d:0;left:6q;top:4.4q"></div>${olRow(S, ui)}
     <div class="f-silhouette" data-part="hero" style="left:121q;top:28q;width:36q;height:58q"></div>
     <div class="abs ol-plate" data-part="info" data-deal style="--d:3;left:68q;top:${OL.y + OL.h + 3}q;width:46q"></div>
@@ -958,15 +959,16 @@ const wardPick = kind => { const board = kind === 'board', next = board ? 'outfi
   const owned = (S, i) => { const d = duelist(S.duelist); return board ? own.board(S, d, i) : own.suit(S, d, i); };
   DSUI.define(kind, { name: board ? 'Board' : 'Outfit', group: 'Before the run', kind: 'menu', over: true, look: 'b', front: 'duel', bpm: DBEAT,
     back(ui) { ui.show(board ? 'duelist' : 'board', { push: false }); },
+    warm: S => board ? duelist(S.duelist).suits.map(x => x.id) : [],
     stage(S, ui) { if (S._wFor !== kind + S.duelist) { S._wFor = kind + S.duelist; S.wSel = worn(S); }
       return `<div class="ux"><div class="ux-shade"></div><div class="ux-in"><div data-part="head"></div><div class="ux-col" data-part="col" data-deal style="--d:1"></div><div class="ux-plate" data-part="info" data-deal style="--d:3"></div>
         <div class="ux-ft" data-part="ft" data-deal style="--d:5"></div></div></div>`; },
     moved(ui) { const S = ui.state, i = sel(S); if (owned(S, i) && i !== worn(S)) DSUI.screens.looks.acts[board ? 'board' : 'suit'](ui, i); },
     parts: {
-      head(S) { return `${csSteps(board ? 1 : 2)}<div class="ux-count" data-deal style="--d:0"><b>${L(S).filter(e => e.lit).length}</b>&nbsp;${board ? 'BOARDS' : 'OUTFITS'} IN REACH</div>`; },
-      col(S, ui) { const l = L(S), w = worn(S), c = sel(S); return l.map((e, i) => gxTile(ui, Object.assign({}, e, { tag: i === w ? 'WORN' : e.tag }), i, c, 'wSel').replace(/<\/div>$/, `<u class="ux-cap">${esc(e.n)}</u></div>`)).join(''); },
-      info(S) { const e = L(S)[sel(S)]; if (!e) return ''; const o = owned(S, sel(S)), w = sel(S) === worn(S);
-        return `<div class="who"><b>${w ? 'WORN' : o ? 'YOURS' : 'NOT YET YOURS'}</b></div><div class="ux-pname">${esc(e.n)}</div><div class="ux-ptitle">${esc(e.st)}</div><p class="ux-pline" style="font-style:normal">${esc(e.t || '')}</p>`; },
+      head(S) { const n = L(S).filter(e => e.lit).length; return `${csSteps(board ? 1 : 2)}<div class="ux-count" data-deal style="--d:0"><b>${n}</b>&nbsp;${board ? 'BOARD' : 'OUTFIT'}${n === 1 ? '' : 'S'} YOURS</div>`; },
+      col(S, ui) { const l = L(S), w = worn(S), c = sel(S); return l.map((e, i) => gxTile(ui, e, i, c, 'wSel').replace(/<\/div>$/, `<u class="ux-cap">${esc(e.n)}</u></div>`)).join(''); },
+      info(S) { const e = L(S)[sel(S)]; if (!e) return ''; const o = owned(S, sel(S));
+        return `<div class="who"><b>${o ? 'YOURS' : e.er ? 'EARNED' : 'NOT YET YOURS'}</b></div><div class="ux-pname">${esc(e.n)}</div><div class="ux-ptitle">${esc(e.st)}</div><p class="ux-pline" style="font-style:normal">${esc(e.t || '')}</p>`; },
       ft(S) { const e = L(S)[sel(S)] || {}, buy = !board && /^Buy/.test(e.go || '');
         return `<div class="ux-b" data-f data-id="w-back" data-act="back">Back</div>${buy ? `<div class="ux-b pri" data-f data-id="w-go" data-act="buy">${esc(e.go)}</div>` : `<div class="ux-b pri" data-f data-id="w-go" data-act="next">Choose ${next}</div>`}`; } },
     acts: { tile(ui) { }, back(ui) { DSUI.screens[kind].back(ui); }, next(ui) { ui.show(next); }, buy(ui) { DSUI.screens.looks.acts.suit(ui, sel(ui.state)); } } }); };
@@ -1214,11 +1216,11 @@ const WT = ['Suits', 'Boards'];
 /* a suit or board not yours keeps its name, as the Wardrobe always showed it; only its window goes dark */
 function gxWard(S) { const d = duelist(S.duelist), ws = (S.suit && S.suit[d.id]) || 0, wb = (S.board && S.board[d.id]) || 0;
   if (S.wTab === 1) return d.boards.map((b, k) => { const o = own.board(S, d, k), er = !o && isEarned(S, d, k);
-    return { id: 'board:' + b.id, wide: true, lit: o || er, n: b.n, tag: o ? '' : GOLD + ' ' + b.coins, chip: 'Board', st: k === wb ? 'Riding' : RN[b.r] + ' board · ' + (o ? 'yours' : er ? 'earned' : 'not yours yet'),
+    return { id: 'board:' + b.id, wide: true, lit: o, er, n: b.n, tag: o ? '' : GOLD + ' ' + b.coins, chip: 'Board', st: k === wb ? 'Riding' : RN[b.r] + ' board · ' + (o ? 'yours' : er ? 'earned' : 'not yours yet'),
       t: o ? b.look || '' : er ? 'Earned. It waits in the Deck Box: ' + b.coins + ' Tribute.' : 'Earn it: ' + b.earn + ' Then ' + b.coins + ' Tribute in the Deck Box.', go: o && k !== wb ? 'Ride it' : '' }; });
   return d.suits.map((x, i) => { const o = own.suit(S, d, i), master = i === d.suits.length - 1, er = !o && !master && own.suitEarned(S, d, i), p = own.suitPrice(S, d, i),
       kc = master ? 'Master skin' : i ? (x.tier ? x.tier[0].toUpperCase() + x.tier.slice(1) + ' outfit' : 'Outfit') : 'Base look';
-    return { id: x.id, lit: o || er, n: x.n, tag: er ? GOLD + ' ' + p : '', chip: 'Suit', st: i === ws ? 'Wearing' : kc + ' · ' + (o ? 'yours' : er ? 'earned' : 'not yours yet'),
+    return { id: x.id, lit: o, er, n: x.n, tag: er ? GOLD + ' ' + p : '', chip: 'Suit', st: i === ws ? 'Wearing' : kc + ' · ' + (o ? 'yours' : er ? 'earned' : 'not yours yet'),
       t: o ? 'Yours.' : er ? 'Earned. Yours for ' + p + ' Tribute.' : master ? 'Opens when you own all of ' + d.name + "'s outfits and all ten boards." : 'Win ' + i + ' run' + (i > 1 ? 's' : '') + ' as ' + d.name + ' to earn it.',
       go: o ? (i === ws ? '' : 'Wear') : er ? 'Buy · ' + GOLD + ' ' + p : '' }; }); }
 function wardG(S, ui) { const d = duelist(S.duelist); if (!S._wKeep) { S.wTab = 0; S.wSel = (S.suit && S.suit[d.id]) || 0; } S._wKeep = false;
