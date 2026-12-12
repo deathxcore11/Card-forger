@@ -663,9 +663,10 @@ private fun Hero(m: BenchModel, a: BenchActions, compact: Boolean, ui: BenchUi, 
                         craft?.let { HeroGhost(it.label, it.onClick, gold = true, enabled = it.enabled) }
                         for (h in a.heroActions) HeroGhost(h.label, h.onClick)
                     } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        a.save?.let { SaveButton(m, it, a.saveLabel, Modifier.weight(1.25f)) }
-                        craft?.let { HeroGhost(it.label, it.onClick, Modifier.weight(1f), gold = true, enabled = it.enabled) }
-                        for (h in a.heroActions) HeroGhost(h.label, h.onClick, Modifier.weight(1f))
+                        // Each button's share of the row follows its word (Randall 12 Dec: "War Chest" was cut to "War Ches"); the gold one stays widest.
+                        a.save?.let { SaveButton(m, it, a.saveLabel, Modifier.weight(heroShare(a.saveLabel, primary = true))) }
+                        craft?.let { HeroGhost(it.label, it.onClick, Modifier.weight(heroShare(it.label)), gold = true, enabled = it.enabled) }
+                        for (h in a.heroActions) HeroGhost(h.label, h.onClick, Modifier.weight(heroShare(h.label)))
                     }
                 }
             } else {
@@ -747,16 +748,25 @@ private fun StatBox(m: BenchModel, a: BenchActions, ui: BenchUi) {
     }
 }
 
+/** A hero button's share of its row: its word's length plus its padding, the gold one a little more. */
+internal fun heroShare(label: String, primary: Boolean = false): Float = label.length + 3f + if (primary) 3f else 0f
+
+/** A stat's label as drawn: capitals, one line per part (the parts are joined by " · "), so a long one never breaks mid-part. */
+internal fun statLabelLines(label: String): List<String> = label.uppercase().split(" · ").map { it.trim() }.filter { it.isNotEmpty() }
+
+/** A stat cell's share of the box: its longest label line, so "SOME UNPRICED" keeps one line. */
+internal fun statShare(label: String): Float = maxOf(1f, (statLabelLines(label).maxOfOrNull { it.length } ?: 0) / 8f)
+
 @Composable
 private fun RowScope.StatCell(value: String, label: String, color: Color, divider: Boolean, onClick: (() -> Unit)? = null) =
-    Column(Modifier.weight(maxOf(1f, (label.split(' ').maxOfOrNull { it.length } ?: 0) / 8f)).fillMaxHeight().heightIn(min = 48.dp).then(if (onClick != null) Modifier.clickable(onClick = onClick).semantics { role = Role.Button } else Modifier)
+    Column(Modifier.weight(statShare(label)).fillMaxHeight().heightIn(min = 48.dp).then(if (onClick != null) Modifier.clickable(onClick = onClick).semantics { role = Role.Button } else Modifier)
         .drawBehind { if (divider) drawLine(B.Line, Offset(0f, size.height * .2f), Offset(0f, size.height * .8f), 1.dp.toPx()) }.padding(horizontal = 4.dp, vertical = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         val i = value.indexOf('/')
         Text(buildAnnotatedString { append(if (i > 0) value.take(i) else value)
             if (i > 0) withStyle(SpanStyle(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFB9B9B2))) { append(value.drop(i)) } },
             style = f(17f, 800, color, line = 20f).copy(fontFeatureSettings = "tnum"), maxLines = 1, softWrap = false)
-        if (label.isNotEmpty()) Text(label.uppercase(), style = f(11f, 700, Color(0xFFC8C8C0), line = 13f, track = .03f), textAlign = TextAlign.Center)
+        if (label.isNotEmpty()) Text(statLabelLines(label).joinToString("\n") { it.replace(' ', '\u00A0') }, style = f(11f, 700, Color(0xFFC8C8C0), line = 13f, track = .03f), textAlign = TextAlign.Center)
     }
 
 @Composable

@@ -1708,6 +1708,9 @@ internal object StageModes {
     /** The game behind [mode], or null for a Magic mode. */
     fun game(mode: String): AdventureGame? = Adventures.get(mode)?.takeIf { it.ready }
 
+    /** The header's title with no deck to show. With decks saved, none is ready for Quick Play (it needs every card in the Trunk): "No deck yet" was untrue (Randall 12 Dec). */
+    fun noDeckTitle(hasDecks: Boolean) = if (hasDecks) "No deck ready" else "No deck yet"
+
     /** Quick Play plays the shown deck (or opens the lobby with none); the others open their screens (a game launches). */
     fun play(mode: String, deck: HomeDeck?, act: PlayHomeActions) = when (mode) {
         "quick" -> if (deck != null) act.play(deck.id) else act.mode("quick")
@@ -1813,7 +1816,7 @@ private fun HandHeader(d: PlayHomeData, story: PlayRules.Act?, mode: String, wid
         mode == "story" -> (story?.let { a -> listOf("STORY", "ACT ${a.act}", a.years.uppercase()).filter { it.isNotBlank() }.joinToString(" · ") } ?: "STORY") to (story?.name ?: "Story")
         mode == "social" -> "FRIENDS" to if (phone) "Against a friend" else "Your deck against theirs"
         mode == "practice" && !phone -> "PRACTICE" to "You pick both decks"
-        else -> (deck?.let { listOf("YOUR DECK", it.format.uppercase(), if (it.count > 0) "${it.count}" else "").filter { s -> s.isNotBlank() }.joinToString(" · ") } ?: "YOUR DECK") to (deck?.name ?: "No deck yet")
+        else -> (deck?.let { listOf("YOUR DECK", it.format.uppercase(), if (it.count > 0) "${it.count}" else "").filter { s -> s.isNotBlank() }.joinToString(" · ") } ?: "YOUR DECK") to (deck?.name ?: StageModes.noDeckTitle(d.lastDeck != null))
     }
     // Pick a deck: the Magic deck modes, on one screen (on two, Y on the bottom case does it; the top has no prompts).
     val pick = mode in DECK_MODES && !dual
@@ -2048,7 +2051,7 @@ private fun DenQuests(d: PlayHomeData, act: PlayHomeActions) {
         Box(Modifier.size(width = 56.dp, height = 40.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF121318))) {
             if (deck?.cover != null) Art(deck.cover, Modifier.matchParentSize(), BiasAlignment(0f, -.4f)) }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(deck?.name ?: "No deck yet", style = TextStyle(fontFamily = P.Sans, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = P.Ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(deck?.name ?: StageModes.noDeckTitle(d.lastDeck != null), style = TextStyle(fontFamily = P.Sans, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = P.Ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (deck != null) Text(listOf(deck.format, "${deck.count} cards").filter { it.isNotBlank() }.joinToString(" · "), style = TextStyle(fontFamily = P.Sans, fontSize = 13.sp, color = Color(0xFFC8CCD6)), maxLines = 1)
         }
         Text(if (deck != null) "Change deck" else "Pick a deck", style = TextStyle(fontFamily = P.Sans, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFFF2CF7E)))
