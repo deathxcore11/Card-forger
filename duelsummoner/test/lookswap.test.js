@@ -28,3 +28,8 @@ test('the crown: one small coloured block mesh, built once', () => {
   const c = L.crownGeometry(); assert.equal(c, L.crownGeometry()); assert.ok(c.attributes.position.count > 100 && c.attributes.color.count === c.attributes.position.count);
   c.computeBoundingBox(); const b = c.boundingBox; assert.ok(b.max.x - b.min.x < 1 && b.max.y - b.min.y < 0.6);
 });
+test('one Chest: the better Chest\'s picture is the Chest model, and no Trophy or Sealed chest art is asked for anywhere', async () => {
+  assert.equal(L.modelOf(L.RICH_CHEST), 'chestCard'); assert.equal(L.modelOf('chestCard'), 'chestCard');
+  const { readFileSync, readdirSync } = await import('node:fs'); const walk = d => readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(d + '/' + e.name) : /\.m?js$/.test(e.name) ? [d + '/' + e.name] : []);
+  const bad = walk(new URL('../src', import.meta.url).pathname).filter(f => /chestTrophy|chestSealed/.test(readFileSync(f, 'utf8'))); assert.deepEqual(bad, []);
+});

@@ -5,6 +5,8 @@
 const T = window.THREE;
 
 export const BETTER_CHEST_SCALE = 1.15;       // "a little bigger"
+// the better Chest's picture and stage model (the chest opening, Records, toasts): one name, drawn from the Chest model in the richer palette (thumbs.js, showcase.js)
+export const RICH_CHEST = 'chestRich', modelOf = id => (id === RICH_CHEST ? 'chestCard' : id);
 const hsl = { h: 0, s: 0, l: 0 }, cc = new T.Color();
 // the richer palette, one colour at a time: browns (wood) turn to a deep wine lacquer, golds get brighter and fuller, darks and every other colour stay
 export function richHex(hex) {

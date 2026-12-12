@@ -14,6 +14,7 @@ import { takeCode, MENU_REDRAW, MENU_PASS, MENU_LEAVE, MENU_BANISH } from '../si
 const $ = id => document.getElementById(id);
 import { playReveal } from './reveal.js';
 import { stageInto } from './showcase.js';
+import { isBetterChest, RICH_CHEST } from './lookswap.js';
 const revealed = new WeakSet();
 let busy = false, openOffer = null, openedAt = 0;
 // Input guard: for 0.3 s after an offer opens, and for as long as a picked card is flying, every key, click, touch and pad press is ignored, so a click or jump from the fight cannot take or banish a card
@@ -148,7 +149,7 @@ const RIM = { common: '#E8C46E', rare: '#6FC3FF', epic: '#C08BFF', legendary: '#
 const BASE = { item: 'stonecard', shop: 'broker', blessing: 'shrine', altar: 'bowls', final: 'bowls', reactor: 'sealstone', fusion: 'sealstone', chest: 'chestCard' };
 function setStage(g, o) {
   let slot = $('offerStage'); if (!slot) { slot = document.createElement('div'); slot.id = 'offerStage'; $('offerCards').before(slot); }
-  const ch = o.chest || {}, base = o.type === 'chest' ? (ch.trophy ? 'chestTrophy' : ch.kind === 'sealed' ? 'chestSealed' : 'chestCard') : BASE[o.type];
+  const ch = o.chest || {}, base = o.type === 'chest' ? (isBetterChest(ch) ? RICH_CHEST : 'chestCard') : BASE[o.type];       /* one Chest (ITEM-09): the better one in its richer palette */
   const arts = o.cards.map(c => artOf(c, c.kind === 'monster' || c.kind === 'fusion' ? cardDef(c.id) : null)).filter(Boolean);
   const top = o.cards.reduce((a, c) => ['common', 'rare', 'epic', 'legendary'].indexOf(c.rarity) > ['common', 'rare', 'epic', 'legendary'].indexOf(a) ? c.rarity : a, 'common');
   const on = !!base && window.innerHeight >= 520; slot.hidden = !on; slot.className = o.type; $('offerScreen').classList.toggle('staged', on); if (!on) return;

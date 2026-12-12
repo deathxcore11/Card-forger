@@ -2,6 +2,7 @@
 // A model is fetched when first asked for, drawn once with the game's renderer into a small target from a three-quarter view, and kept as a data URL.
 import { BLOCKS, loadMapModels, blockMerged, blockMats } from './models.js';
 import { loadBoards, boardSpec } from './boards.js';
+import { RICH_CHEST, modelOf, richGroup } from './lookswap.js';
 const T = window.THREE, SIZE = 192, cache = new Map(), waiting = new Map();
 let R = null, S = null, cam = null; const TG = new Map();       // a target per picture size: SIZE, and twice that for a picture shown large ('<id>@2x': a big moment's creature or chest)
 const target = n => { let t = TG.get(n); if (!t) { t = { rt: new T.WebGLRenderTarget(n, n), buf: new Uint8Array(n * n * 4), cv: document.createElement('canvas') }; t.cv.width = t.cv.height = n; TG.set(n, t); } return t; };
@@ -9,10 +10,10 @@ export function initThumbs(renderer) { R = renderer; }
 let fuseArt = null;       // actors.js hands in how a Fusion's body is made: { leaves(id) the parent body ids to load, build(id) fuses it into BLOCKS['fx_' + id] }
 export function setFusionArt(f) { fuseArt = f; }
 function draw(id, n) {
-  const model = BLOCKS[id]; if (!model || !R) return null; n = n || SIZE;
+  const model = BLOCKS[modelOf(id)]; if (!model || !R) return null; n = n || SIZE;       /* chestRich: the Chest model in the better Chest's palette (ITEM-09) */
   if (!S) { S = new T.Scene(); S.add(new T.HemisphereLight(0xfff3d6, 0x5a4a78, 0.72)); const sun = new T.DirectionalLight(0xffe2b0, 0.5); sun.position.set(2.5, 4, 3); S.add(sun); cam = new T.PerspectiveCamera(30, 1, 0.01, 500); }
   const { rt, buf, cv } = target(n);
-  const geo = blockMerged(model, 0), M = blockMats(), mesh = new T.Mesh(geo, M.solid); faceCard(model, geo); geo.computeBoundingBox(); const bb = geo.boundingBox, c = bb.getCenter(new T.Vector3()), sz = bb.getSize(new T.Vector3()), dn = new T.Vector3(0.55, 0.38, 0.74), ri = new T.Vector3(0, 1, 0).cross(dn).normalize(), up = dn.clone().normalize().cross(ri), tf = Math.tan(15 * Math.PI / 180) / 1.05;
+  const geo = blockMerged(model, 0), M = blockMats(), mesh = new T.Mesh(geo, M.solid); if (id === RICH_CHEST) richGroup(mesh); faceCard(model, geo); geo.computeBoundingBox(); const bb = geo.boundingBox, c = bb.getCenter(new T.Vector3()), sz = bb.getSize(new T.Vector3()), dn = new T.Vector3(0.55, 0.38, 0.74), ri = new T.Vector3(0, 1, 0).cross(dn).normalize(), up = dn.clone().normalize().cross(ri), tf = Math.tan(15 * Math.PI / 180) / 1.05;
   const pa = geo.attributes.position.array, p = new T.Vector3(); let d = 0;
   for (let i = 0; i < pa.length; i += 3) { p.set(pa[i] - c.x, pa[i + 1] - c.y, pa[i + 2] - c.z); const z = p.dot(dn); d = Math.max(d, z + Math.abs(p.dot(ri)) / tf, z + Math.abs(p.dot(up)) / tf); }       // just far enough that every corner of the model is in the frame, with a small margin
   d = d || 1; S.add(mesh); cam.position.set(c.x + d * 0.55, c.y + d * 0.38, c.z + d * 0.74); cam.lookAt(c); cam.updateProjectionMatrix();
@@ -37,7 +38,7 @@ export function thumbInto(el, id) {
   if (cache.has(id)) return;       // known missing
   let L = waiting.get(id); if (L) { L.push(el); return; } L = [el]; waiting.set(id, L);
   const big = /@2x$/.test(id), mid = big ? id.slice(0, -3) : id, n = big ? SIZE * 2 : SIZE;
-  const fx = mid.startsWith('fx_') && fuseArt, need = fx ? fuseArt.leaves(mid.slice(3)) : [mid];       // a Fusion's fused body: its parents' bodies load first, then the body is fused (the field's own rule)
+  const fx = mid.startsWith('fx_') && fuseArt, need = fx ? fuseArt.leaves(mid.slice(3)) : [modelOf(mid)];       // a Fusion's fused body: its parents' bodies load first, then the body is fused (the field's own rule)
   loadMapModels(need).then(() => { let url = null; try { if (fx) fuseArt.build(mid.slice(3)); url = draw(mid, n) || (fx && need[0] ? draw(need[0], n) : null); }       /* no fused body (the block runtime is missing): its first parent's body, never a blank card */ catch (e) { console.warn('thumb', id, e.message); } cache.set(id, url); waiting.delete(id); if (url) for (const q of L) { q.src = url; q.hidden = false; } });
 }
 // A board's picture (the Wardrobe, the Deck Box, a board toast): the boards engine's own board for id ('wend-3'), drawn once from above its near side, without its trail
