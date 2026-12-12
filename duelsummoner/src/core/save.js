@@ -1,5 +1,6 @@
 // One local save file with a version number, written after every run (and, later, every purchase).
 // records are kept per duelist: longest time survived, most kills, highest level.
+import { migrateSwitches } from './switches.js';
 import { defaultMeta, migrateDiffUnlock, migrateSeals, migrateLadder, migrateSystems, migrateStarters, migrateTomes } from './meta.js';
 import { STARTER } from '../data/starter.js';
 export const SAVE_VERSION = 4;       // v4: the unlock ladder (stagesOpen, unlockedBoons, unlockedPickups, itemsFound), migrated so an older save keeps everything it owned; v3: difficulty unlock order       // v3: difficulty unlock order (meta.diffUnlock, migrated from the map records)
@@ -26,6 +27,7 @@ function withDefaults(s) {                                           // older sa
   if (hadLadder || !((had.totals || {}).runs > 0 || (had.questsDone || []).length > 0)) { for (const c of STARTER.cards) if (!out.meta.unlockedCards.includes(c)) out.meta.unlockedCards.push(c); for (const c of STARTER.items) if (!out.meta.unlockedItems.includes(c)) out.meta.unlockedItems.push(c); }       // a fresh or current save gains the starter lists; an old one keeps exactly what it had
   for (const c of STARTER.items) if (!out.meta.unlockedItems.includes(c)) out.meta.unlockedItems.push(c);       // 5 Dec: the older items left the game, so every save holds the 30 starting items (ITEM-03), whatever it owned before
   migrateTomes(out.meta);       // 5 Dec: the old Spells became tomes
+  migrateSwitches(out.meta);       // 12 Dec (UNLOCK-18): a starter switched off before the lock is On again, and no rarity or Sleeve pool is left all Off
   out.meta.starters = had.starters; migrateStarters(out.meta);       // the free duelists are Wend and Senna (a save from before gives Kael back)
   return out;
 }

@@ -45,8 +45,6 @@ export const OATHS = [
 ];
 export const OATH_BY_ID = Object.fromEntries(OATHS.map(o => [o.id, o]));
 
-// Card Library: how many cards must stay in the offer pool
-export const LIBRARY_MIN = 6;
 // "useful stats": which stats lift a card (the Ledger stat names), by monster attack kind; Spells and Traps list their own
 export const USEFUL_BY_ATTACK = {
   line: ['Might', 'Tempo', 'Reach', 'Volley', 'Drill: Monster'], lob: ['Might', 'Tempo', 'Reach', 'Drill: Monster'], mark: ['Mark Depth', 'Resonance', 'Tempo', 'Hunter'],

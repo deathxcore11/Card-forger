@@ -25,8 +25,11 @@ export const SYSTEMS = [
   F('pass', 'hand', 'Pass', 'Skip a level-up and take a little gold for it.', 100),
   F('redraw', 'hand', 'Redraw', 'Deal a level-up again. Two a run, more from the Redraws upgrade.', 100),       // 200 until 5 Dec
   F('exile', 'hand', 'Exile', 'Ban a card from the rest of the run. The offer is dealt again, so the level-up is never lost.', 150),       // 300 until 5 Dec
-  F('pool', 'hand', 'Offer Pool Switch', 'Turn cards and items off in the Bestiary before a run, so your offers stay lean.', 400, ['bestiary'])
+  F('pool', 'hand', 'Offer Pool Switch', 'Switch items and Sleeves off in the Collection, so your runs never offer them. Stays until you change it.', 400, ['bestiary']),       // 400: ECON-07 (Bible thread, 12 Dec)
+  F('mustpick', 'hand', 'Must Pick', 'Choose one item and one Sleeve your runs always bring. The item comes in your first Chest of its rarity; the Sleeve at your first level-up with room.', 300, ['pool'])       // UNLOCK-18 (12 Dec); 300 is a stand-in like every price
 ];
+// Claim (UNLOCK-01, UNLOCK-18): what a ready item or Sleeve costs, by rarity. The Bible's UNLOCK-11 table (bible/src/data-unlocks.json "price"), a stand-in like every price
+export const UNLOCK_PRICE = { common: 150, rare: 500, epic: 1500, legendary: 5000 };
 const ROSTER_PRICE = { 9: 150, 10: 250, 11: 400, 12: 600, 13: 1000, 14: 1500, 15: 2500, 16: 4000 };
 for (let n = 9; n <= 16; n++) SYSTEMS.push(F('r' + n, 'roster', 'Roster slot ' + n, 'Bring ' + n + ' summons into a run.', ROSTER_PRICE[n], n > 9 ? ['r' + (n - 1)] : []));
 export const SYSTEM_BY_ID = Object.fromEntries(SYSTEMS.map(s => [s.id, s]));

@@ -1,7 +1,7 @@
 // The menu screens: main menu, duelist select, map select with Oaths, Card Library, Quests, Settings. Plain placeholder styling; everything
 // shown comes from data (src/data/progress.js, quests.js, cards.js, items.js) and the saved progress (src/core/meta.js).
 import { devOn } from '../core/devgate.js';
-import { DUELIST_INFO, DUELIST_ORDER, MASTERY, MAPS, DIFF_CHIPS, OATHS, OATH_BY_ID, masteryRank, USEFUL_BY_ATTACK, USEFUL_BY_ELEMENT, LIBRARY_MIN } from '../data/progress.js';
+import { DUELIST_INFO, DUELIST_ORDER, MASTERY, MAPS, DIFF_CHIPS, OATHS, OATH_BY_ID, masteryRank, USEFUL_BY_ATTACK, USEFUL_BY_ELEMENT } from '../data/progress.js';
 import { BOARDS, START_BOARDS } from '../data/boards.js';
 import { QUESTS, QUEST_TABS, RARITY_COLOUR } from '../data/quests.js';
 import { DIFFICULTY, DIFFICULTIES } from '../data/stages.js';
@@ -38,8 +38,8 @@ const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'
 const clockText = s => { s = Math.floor(s || 0); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 const bar = (frac, label) => '<div class="bar2"><i style="width:' + Math.round(Math.max(0, Math.min(1, frac)) * 100) + '%"></i><span>' + (label || '') + '</span></div>';
 const initial = id => (DUELIST_INFO[id] ? DUELIST_INFO[id].name[0] : '?');
-export const rewardText = r => !r ? '' : r.chips ? r.chips + ' Tribute' : r.card ? 'Unlocks card: ' + (MONSTERS[r.card] || SPELLS[r.card] || { name: r.card }).name : r.item ? 'Unlocks item: ' + (ITEMS[r.item] ? ITEMS[r.item].name : r.item) :
-  r.duelist ? 'Unlocks duelist: ' + DUELIST_INFO[r.duelist].name : r.boon ? 'Unlocks boon: ' + (BLESSINGS[r.boon] ? BLESSINGS[r.boon].name : r.boon) : r.pickup !== undefined ? 'Unlocks pickup: ' + (POWERUPS[r.pickup] ? POWERUPS[r.pickup].name : r.pickup) : r.outfit ? 'Unlocks an outfit' : r.regalia ? 'Unlocks Regalia' : '';
+import { rewardText } from '../core/rewardText.js';
+export { rewardText };
 const STAT_LABEL = { reach: 'Reach', burnDps: 'Burn', burnDur: 'Burn', markDur: 'Mark Depth', markBonus: 'Mark Depth', move: 'Stride', dash: 'Dash', maxLp: 'Max LP', pickup: 'Magnet', xp: 'Insight', coinMult: 'Greed', luck: 'Fortune', armour: 'Guard', crit: 'Keen', dmgMult: 'Might', bossDmg: 'Hunter', monsterRate: 'Tempo', regen: 'Renewal' };
 
 export function initMenus(env) {
@@ -177,7 +177,7 @@ export function initMenus(env) {
     for (const t of root().querySelectorAll('[data-tab]')) t.onclick = () => { note = ''; showLibrary(t.dataset.tab); };
     for (const t of root().querySelectorAll('[data-cell]')) t.onclick = () => { libSel = t.dataset.cell; libForm = ''; showLibrary(); };
     for (const t of root().querySelectorAll('[data-el]')) t.onclick = () => { libEl = t.dataset.el; showLibrary(); };
-    for (const c of root().querySelectorAll('[data-id]')) c.onchange = () => { const ok = setCardEnabled(mt, c.dataset.id, c.checked); note = ok ? '' : 'At least ' + LIBRARY_MIN + ' must stay in the pool.'; persist(); showLibrary(); };
+    for (const c of root().querySelectorAll('[data-id]')) c.onchange = () => { const ok = setCardEnabled(mt, c.dataset.id, c.checked); note = ok ? '' : 'A starter stays on, and each rarity keeps one on.'; persist(); showLibrary(); };
     $('libBack').onclick = () => { note = ''; showMain(); };
   }
 

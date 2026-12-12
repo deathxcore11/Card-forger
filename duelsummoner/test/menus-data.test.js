@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/sim/game.js';
-import { OATHS, OATH_BY_ID, masteryRank, MASTERY, DIFF_CHIPS, LIBRARY_MIN } from '../src/data/progress.js';
+import { OATHS, OATH_BY_ID, masteryRank, MASTERY, DIFF_CHIPS } from '../src/data/progress.js';
 import { defaultMeta, applyRun, closestQuests, setCardEnabled, simMeta, masteryOf, mapRecord, outfitUnlocked, statValue } from '../src/core/meta.js';
 import { QUESTS } from '../src/data/quests.js';
 import { packReplay } from '../src/core/replay.js';
@@ -63,9 +63,8 @@ test('quest tracker: the four closest to done, with progress', () => {
   const top = closestQuests(m, 4); assert.equal(top.length, 4); assert.ok(top[0].frac >= top[3].frac); assert.ok(top.some(t => t.q.id === 'husks500') && top.some(t => t.q.id === 'level15'));
   assert.equal(statValue(m, 'total.kills'), 450);
 });
-test('Card Library: a card can be switched off, at least LIBRARY_MIN stay on, and it leaves the offer pool', () => {
-  const m = defaultMeta(); assert.equal(setCardEnabled(m, 'tome-tempo', false), false, 'the switch is a tool that is bought first'); m.systems = ['pool']; assert.equal(setCardEnabled(m, 'tome-tempo', false), true); assert.ok(!simMeta(m).cards.includes('tome-tempo'));
-  const total = m.unlockedCards.length + m.unlockedItems.length; let off = 1;
-  for (const id of m.unlockedCards.concat(m.unlockedItems)) { if (id === 'tome-tempo') continue; if (setCardEnabled(m, id, false)) off++; }
-  assert.equal(total - off, LIBRARY_MIN, 'exactly the minimum stays on'); assert.equal(setCardEnabled(m, 'tome-tempo', true), true);
+test('Card Library: an earned card can be switched off once the tool is bought, a starter never, and it leaves the offer pool (run switches: test/run-switches.test.js)', () => {
+  const m = defaultMeta(); m.unlockedCards.push('tome-chain'); assert.equal(setCardEnabled(m, 'tome-chain', false), false, 'the switch is a tool that is bought first'); m.systems = ['pool'];
+  assert.equal(setCardEnabled(m, 'tome-tempo', false), false, 'a starter Sleeve is never Off'); assert.equal(setCardEnabled(m, 'tome-chain', false), true); assert.ok(!simMeta(m).cards.includes('tome-chain'));
+  assert.equal(setCardEnabled(m, 'tome-chain', true), true); assert.ok(simMeta(m).cards.includes('tome-chain'));
 });

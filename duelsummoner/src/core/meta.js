@@ -9,14 +9,18 @@ for (const k of ['tfPoisoned', 'tfFrozen']) TF_BEST.add(k);       // UNLOCK-14: 
 import { START_BOARDS } from '../data/boards.js';
 import { QUESTS } from '../data/quests.js';
 import { SYSTEMS, SYSTEM_BY_ID, ROSTER_START, LEGACY_FREE, LEGACY_MAP } from '../data/systems.js';
-import { MASTERY, masteryRank, MAPS, DUELIST_INFO, LIBRARY_MIN } from '../data/progress.js';
+import { MASTERY, masteryRank, MAPS, DUELIST_INFO } from '../data/progress.js';
+import { switchKind, setSwitch, isStarter, runMust } from './switches.js';
+import { UNLOCK_PRICE } from '../data/systems.js';
+import { ITEMS } from '../data/items.js';
+import { SPELLS } from '../data/cards.js';
 
 export function defaultMeta() {
   return {
     deck: {}, unlockedCards: STARTER.cards.slice(), unlockedItems: STARTER.items.slice(), unlockedBoons: STARTER.boons.slice(), unlockedPickups: STARTER.pickups.slice(), itemsFound: [], stagesOpen: STARTER.stages, questsDone: [],
     totals: { kills: 0, chests: 0, vases: 0, runs: 0, bossKills: 0, stagesCleared: 0, fusions: 0, godFusions: 0, wardenKills: 0, minutes: 0, doorsFound: 0, deaths: 0, pickups: 0, boons: 0 },
     boards: START_BOARDS.slice(), board: 'plain-back', challenges: {},
-    best: {}, keys: {}, oathCount: {}, mastery: {}, maps: {}, duelists: STARTER.duelists.slice(), outfits: [], regalia: [], libraryOff: [], diffUnlock: {}, oathsOpen: [], systems: [], shelf: 1, buys: 0, starters: 2
+    best: {}, keys: {}, oathCount: {}, mastery: {}, maps: {}, duelists: STARTER.duelists.slice(), outfits: [], regalia: [], libraryOff: [], must: { item: null, sleeve: null }, ready: [], diffUnlock: {}, oathsOpen: [], systems: [], shelf: 1, buys: 0, starters: 2
   };
 }
 export const rankOf = (meta, key) => Math.min(5, meta.deck[key] || 0);
@@ -31,22 +35,32 @@ export function deckMods(meta) {
   }
   return m;
 }
-// what the sim receives. Cards the player switched off in the Card Library stay out of the offer pool.
+// what the sim receives. Items and Sleeves switched Off (core/switches.js) stay out of the offer pool; the Musts that stand ride along as opts.meta.must,
+// so a run code and a replay (Game.replayRaw keeps opts.meta) deal the same run again
 export function simMeta(meta) {
-  const off = new Set(meta.libraryOff || []);
-  return { court: courtMeta(meta).summons.slice(), summons: summonMeta(meta).summons.slice(), roster: rosterSize(meta), systems: systemFlags(meta), mods: deckMods(meta), cards: meta.unlockedCards.filter(c => !off.has(c)), items: meta.unlockedItems.filter(c => !off.has(c)), deck: Object.assign({}, meta.deck), boons: (meta.unlockedBoons || STARTER.boons).slice(), pickups: (meta.unlockedPickups || STARTER.pickups).slice(), stagesOpen: meta.stagesOpen || 3, secrets: Object.keys(meta.secrets || {}), duels: Object.keys((meta.duels && meta.duels.earned) || {}), ...(meta.shards && meta.shards.length ? { shards: meta.shards.slice() } : {}), ...(meta.keepsakes && meta.keepsakes.length ? { keepsakes: meta.keepsakes.slice() } : {}) };       // (shards and keepsakes found in earlier runs are not placed again)
+  const off = new Set(meta.libraryOff || []), must = runMust(meta);
+  return { court: courtMeta(meta).summons.slice(), summons: summonMeta(meta).summons.slice(), roster: rosterSize(meta), systems: systemFlags(meta), mods: deckMods(meta), cards: meta.unlockedCards.filter(c => !off.has(c)), items: meta.unlockedItems.filter(c => !off.has(c)), deck: Object.assign({}, meta.deck), boons: (meta.unlockedBoons || STARTER.boons).slice(), pickups: (meta.unlockedPickups || STARTER.pickups).slice(), stagesOpen: meta.stagesOpen || 3, secrets: Object.keys(meta.secrets || {}), duels: Object.keys((meta.duels && meta.duels.earned) || {}), ...(meta.shards && meta.shards.length ? { shards: meta.shards.slice() } : {}), ...(meta.keepsakes && meta.keepsakes.length ? { keepsakes: meta.keepsakes.slice() } : {}), ...(must ? { must } : {}) };       // (shards and keepsakes found in earlier runs are not placed again)
 }
-// switching a card off is refused when fewer than LIBRARY_MIN would stay on
+// the old on/off switch, kept for the old Card Library page: an item or a Sleeve goes through the run switches (starters never Off, the per-rarity and Sleeve floor);
+// any other card (a summon) only keeps the starter lock. Switching anything off is a tool bought first (the Offer Pool Switch)
 export function setCardEnabled(meta, id, on) {
+  if (switchKind(id)) { if (on && (meta.must || {}).item !== id && (meta.must || {}).sleeve !== id) return setSwitch(meta, id, 'on').ok; if (on) return true; return setSwitch(meta, id, 'off').ok; }
   const off = new Set(meta.libraryOff || []);
-  if (!on && meta.systems && !meta.systems.includes('pool')) return false;       // switching cards out is a tool that has to be bought first
-  if (on) off.delete(id); else {
-    const enabled = meta.unlockedCards.concat(meta.unlockedItems).filter(c => !off.has(c));
-    if (!enabled.includes(id)) return true;
-    if (enabled.length - 1 < LIBRARY_MIN) return false;
-    off.add(id);
-  }
+  if (!on && meta.systems && !meta.systems.includes('pool')) return false;
+  if (on) off.delete(id); else { if (isStarter(id)) return false; off.add(id); }
   meta.libraryOff = Array.from(off); return true;
+}
+
+// ---- Claim (UNLOCK-01, Randall 1 Dec 11:22 AM ET; UNLOCK-18): a finished feat makes an item or a Sleeve ready; Claim pays its Tribute price and it is yours.
+// The price is by rarity (data/systems.js UNLOCK_PRICE); a Sleeve is a common card in the game's data (data/cards.js SPELLS)
+export const readyOf = meta => meta.ready || (meta.ready = []);
+export const isReady = (meta, id) => readyOf(meta).includes(id);
+export function claimPrice(id) { const r = ITEMS[id] ? ITEMS[id].rarity : SPELLS[id] ? SPELLS[id].rarity : null; return r && UNLOCK_PRICE[r] != null ? UNLOCK_PRICE[r] : null; }
+export function claim(meta, gold, id) {                    // returns the new gold, or null when it cannot be claimed
+  const c = claimPrice(id); if (!isReady(meta, id) || c === null || gold < c) return null;
+  meta.ready = readyOf(meta).filter(x => x !== id);
+  if (ITEMS[id]) { if (!meta.unlockedItems.includes(id)) meta.unlockedItems.push(id); } else if (!meta.unlockedCards.includes(id)) meta.unlockedCards.push(id);
+  meta.buys = (meta.buys || 0) + 1; return gold - c;
 }
 
 export function upgradeCost(meta, key) { const r = rankOf(meta, key); return r >= 5 ? null : DECK_BOX[key].cost[r]; }
@@ -110,8 +124,9 @@ export function closestQuests(meta, n) {
 }
 function grant(meta, q) {
   const r = q.reward || {};
-  if (r.card && !meta.unlockedCards.includes(r.card)) meta.unlockedCards.push(r.card);
-  if (r.item && !meta.unlockedItems.includes(r.item)) meta.unlockedItems.push(r.item);
+  const wait = id => { const L = readyOf(meta); if (!L.includes(id)) L.push(id); };       // an item or a Sleeve waits for Claim (its price); nothing else changed
+  if (r.card && !meta.unlockedCards.includes(r.card)) { if (switchKind(r.card) === 'sleeve') wait(r.card); else meta.unlockedCards.push(r.card); }
+  if (r.item && !meta.unlockedItems.includes(r.item)) wait(r.item);
   if (r.boon) { const b = meta.unlockedBoons || (meta.unlockedBoons = []); if (!b.includes(r.boon)) b.push(r.boon); }
   if (r.pickup) { const b = meta.unlockedPickups || (meta.unlockedPickups = []); if (!b.includes(r.pickup)) b.push(r.pickup); }
   if (r.duelist && !meta.duelists.includes(r.duelist)) meta.duelists.push(r.duelist);

@@ -323,10 +323,21 @@ export function dealOrder(g, cards) {
   return cards;
 }
 export function openLevelOffer(g) {
-  const cards = dealOrder(g, withFusion(g, buildOffer(g))); if (g.v2) v2Sleeve(g, cards);
+  const cards = dealOrder(g, withFusion(g, buildOffer(g))); if (g.v2) v2Sleeve(g, cards); const must = mustSleeve(g, cards);
   if (!cards.length) { passGold(g, OFFER.passCoins); g.pendingLevels--; g.event('banner', 'Nothing to offer. +' + OFFER.passCoins + ' Tribute.'); return; }
-  g.offer = { type: 'level', cards, leave: false };
+  g.offer = { type: 'level', cards, leave: false, ...(must ? { mustSleeve: must } : {}) };
   g.event('offer', null);
+}
+// Must Sleeve (UNLOCK-18): the save's Must Sleeve is dealt as one card of the normal offer at the first level-up with a free Sleeve slot; once dealt (taken or
+// passed) it is not forced again. It takes the place of the last real card (a ready Fusion stays first, Coin Purses stay last), so the offer is never bigger.
+function mustSleeve(g, cards) {
+  const M = g.opts && g.opts.meta && g.opts.meta.must, id = M && M.sleeve, f = g.field; if (!id || g.mustSleeveDone || !f.spells.some(s => !s)) return null;
+  if (f.spells.some(s => s && s.id === id) || f.banished.has(id)) { g.mustSleeveDone = true; return null; }
+  g.mustSleeveDone = true; if (cards.some(c => c.id === id)) return id;
+  const c = candidates(g).find(x => x.id === id && x.isNew); if (!c) return null;
+  let at = cards.length; while (at > 0 && cards[at - 1].kind === 'coins') at--;
+  if (at > 0 && cards[at - 1].kind !== 'fusion' && cards.length >= nOffer(g)) cards[at - 1] = Object.assign({}, c, { must: true }); else cards.splice(at, 0, Object.assign({}, c, { must: true }));
+  return id;
 }
 // ---- the big desert's chests: one item each ----
 const TIERS4 = ['common', 'rare', 'epic', 'legendary'];
@@ -354,8 +365,11 @@ export function itemChestOffer(g, chest) {
   if (!chest.rolled) chest.rolled = rollItemTier(g, chest);
   let ti = TIERS4.indexOf(chest.rolled), ids = itemPool(g, TIERS4[ti]); while (!ids.length && ti > 0) { ti--; ids = itemPool(g, TIERS4[ti]); }
   if (!ids.length) for (ti = 0; ti < 4 && !ids.length; ti++) ids = itemPool(g, TIERS4[ti]);
-  if (!ids.length) return null; const id = ids[Math.floor(g.rl() * ids.length)], tier = ITEMS[id].rarity; chest.rarity = chest.rolled = tier;
-  return { type: 'chest', itemChest: true, cards: [itemCard(g, id)], leave: false, chest, reveal: tier };
+  if (!ids.length) return null; let id = ids[Math.floor(g.rl() * ids.length)]; const tier = ITEMS[id].rarity; chest.rarity = chest.rolled = tier;
+  // Must item (UNLOCK-18): the first Chest of the run whose roll lands on the Must's rarity gives it in place of the drawn pick. The roll and the loot stream are untouched
+  const M = g.opts && g.opts.meta && g.opts.meta.must, must = M && M.item; let isMust = false;
+  if (must && !g.mustItemDone && ITEMS[must] && ITEMS[must].rarity === tier) { g.mustItemDone = true; if (ids.includes(must)) { id = must; isMust = true; } }
+  return { type: 'chest', itemChest: true, cards: [itemCard(g, id)], leave: false, chest, reveal: tier, ...(isMust ? { must: true } : {}) };
 }
 export function openChest(g, chest) {
   if (chest.kind === 'reactor') { g.offer = { type: 'reactor', cards: fusionsReady(g).map(id => ({ id, kind: 'fusion', isNew: true, to: 1, rarity: 'epic' })).concat([{ id: 'overcharge', kind: 'overcharge', isNew: true, to: 1, rarity: 'rare' }]), leave: true, chest }; g.event('offer', null); return; }

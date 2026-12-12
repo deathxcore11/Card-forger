@@ -30,8 +30,8 @@ test('a fresh save opens the 12 first-run tomes; every earned tome has its own S
 });
 
 test('an old save keeps what it owned: each old Spell it held opens the tome that took its place', () => {
-  const m = defaultMeta(); m.unlockedCards = ['ember-wyvern', 'toll-of-ash', 'pit-of-seals', 'swift-draw', 'second-wind']; m.stagesOpen = 1; m.totals.runs = 3; m.libraryOff = ['deep-marks'];
-  const s = loadSave({ save: { load: () => ({ v: SAVE_VERSION, meta: m, settings: {} }) } }), out = s.meta.unlockedCards; assert.deepEqual(s.meta.libraryOff, ['tome-brand'], 'a Spell switched off stays off as its tome');
+  const m = defaultMeta(); m.unlockedCards = ['ember-wyvern', 'toll-of-ash', 'pit-of-seals', 'swift-draw', 'second-wind']; m.stagesOpen = 1; m.totals.runs = 3; m.libraryOff = ['deep-marks', 'toll-of-ash'];
+  const s = loadSave({ save: { load: () => ({ v: SAVE_VERSION, meta: m, settings: {} }) } }), out = s.meta.unlockedCards; assert.deepEqual(s.meta.libraryOff, ['tome-toll'], 'a Spell switched off stays off as its tome; a starter tome (Brand) is On again (UNLOCK-18)');
   for (const id of ['tome-toll', 'tome-hold']) assert.ok(out.includes(id), id); for (const id of FIRST_TOMES) assert.ok(out.includes(id), id);
   for (const id of Object.keys(OLD_SPELL_TOME)) assert.ok(!out.includes(id), id + ' left the save');
 });
@@ -80,12 +80,12 @@ test('Balance, Boon of Poise and Still Back finally slow the drift; Steady keeps
   const before = b.rflow ? b.rflow.banked || 0 : 0; rideBail(b, 'balance'); assert.ok((b.rflow.banked || 0) - before >= 199, 'Steady keeps 20% of the combo: ' + ((b.rflow.banked || 0) - before));
 });
 
-test('the earn counters reach the save, and a done feat opens its tome', () => {
+test('the earn counters reach the save, and a done feat makes its tome ready to Claim (UNLOCK-18)', () => {
   const m = defaultMeta(); assert.ok(!m.unlockedCards.includes('tome-chain'));
   applyRun(m, { result: 'loss', kills: 0, tf: { tfChainKills: 300, tfBails: 20, tfFlow: 5 } }); assert.equal(m.totals.tfChainKills, 300); assert.equal(m.best.tfFlow, 5);
-  assert.ok(m.unlockedCards.includes('tome-flow'), 'Flow x5 opens Flow'); assert.ok(!m.unlockedCards.includes('tome-chain'));
+  assert.ok(m.ready.includes('tome-flow') && !m.unlockedCards.includes('tome-flow'), 'Flow x5 makes Flow ready'); assert.ok(!m.ready.includes('tome-chain'));
   applyRun(m, { result: 'loss', kills: 0, tf: { tfChainKills: 200, tfFlow: 3 } }); assert.equal(m.totals.tfChainKills, 500); assert.equal(m.best.tfFlow, 5, 'a best keeps the best');
-  assert.ok(m.unlockedCards.includes('tome-chain'), '500 chain kills open Chain');
+  assert.ok(m.ready.includes('tome-chain'), '500 chain kills make Chain ready');
   const g = mk(); g.p.ride = Object.assign(makeRide(), { on: true, speed: 10 }); g.p.ride.combo.pts = 100; rideBail(g, 'balance'); assert.equal(g.tf.tfBails, 1, 'a bail is counted');
   const r = g.results ? g.results({}) : null; if (r) assert.equal(r.tf.tfBails, 1, 'the run hands the counters to the save');
 });
