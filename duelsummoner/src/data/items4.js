@@ -14,7 +14,7 @@ export const X4 = {
   updraft: 0.3, kite: { t: 1, bonus: 0.5 }, bearing: 0.3, spiked: 10, rot: { chance: 0.05, boss: 0.5 }, shatter: { r: 4, dmg: 0.4 }, sealChalk: 0.1, sealChalkMax: 4,
   fifthHand: 0.15, eclipseDur: 2, ledger: { per: 10000, add: 0.01, bail: 0.03, soft: 1.0 }, reaper: { every: 100, denser: 0.3 }, wisp: { dmg: 0.3, r: 14, cap: 12 }, procCap: 40,
   twinSleeve: 0.6, grimoire: 0.35, tribute: 0.35, thumb: { prism: 0.2, twin: 0.3 }, colossus: 1, chimeraKey: 0.5, ouroboros: 0.5, ouroCd: 1, stonewake: { wall: 3, r: 2.6, rate: -0.15 },
-  dawn: { full: 30, heal: 0.7 }, spade: { t: 8, max: 6, dps: 0.5, r: 2.5 }, bloodLedger: 5, splitSigil: 0.55, molting: 20, mentor: 0.2, lungeSpur: 2, splitDeck: 5, eggWarmer: { below: 5, xp: 0.3 }, spareSleeve: 1
+  dawn: { full: 30, heal: 0.7 }, spade: { t: 8, max: 6, dps: 0.5, r: 2.5 }, bloodLedger: 5, splitSigil: 0.55, molting: 20, mentor: 0.2, lungeSpur: 1.4, splitDeck: 5, eggWarmer: { below: 5, xp: 0.3 }, spareSleeve: 1
 };
 
 export const ITEMS4 = {
@@ -79,7 +79,7 @@ export const ITEMS4 = {
   'split-sigil': it('Split Sigil', 'rare', 'A shot splits in two on its first hit. Each half hits at 55%.'),
   'molting-stone': it('Molting Stone', 'rare', 'A summon that reaches tier three sheds a copy of itself that fights beside you for 20 seconds.'),
   'mentors-collar': it('Mentor\'s Collar', 'rare', 'Each level-up of a tier three summon gives your lowest summon a fifth of a level.'),
-  'lunge-spur': it('Lunge Spur', 'rare', 'Melee summons lunge twice as far, and the lunge passes through enemies and hits each one.'),
+  'lunge-spur': it('Lunge Spur', 'rare', 'Melee summons lunge 40% farther, and the lunge passes through enemies and hits each one.'),
   'split-deck': it('Split Deck', 'common', 'Every fifth Sleeve level-up is taken twice.'),
   'egg-warmer': it('Egg Warmer', 'common', 'Summons below level 5 grow 30% faster: each level-up card they take gives a third more.'),
   'spare-sleeve': it('Spare Link', 'common', 'Chains jump to 1 more enemy.'),
