@@ -470,6 +470,28 @@ const SCSS = UQ(`
 .dsui .ux-b.pri{margin-left:auto;color:#17132a;background:linear-gradient(var(--lbG) 0 calc(100% - 3u),var(--lbGd) 0)}
 .dsui .ux-b.gap{margin-left:auto}
 .dsui .ux-b.gap+.ux-b.pri{margin-left:0}
+.dsui .cs-g{position:absolute;left:32u;top:60u;width:288u;height:292u;box-sizing:border-box;border:max(1px,2u) solid #000;background:rgba(23,19,42,.92);padding:9u 6u 9u 9u;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#4a4560 transparent;display:grid;grid-template-columns:repeat(4,62u);gap:6u;align-content:start}
+.dsui .cs-g .gx-t{width:62u;height:62u}.dsui .cs-g .gx-t .w{left:4u;right:4u;top:4u;height:42u}.dsui .cs-g .gx-t img{left:50%;top:2u;bottom:auto;translate:-50% 0;width:46u;height:46u;max-width:none;max-height:none;object-fit:contain}
+.dsui .cs-g .ux-cap{position:absolute;left:0;right:0;bottom:3u;font:700 max(7px,8.5u)/1 var(--f-num);text-align:center;text-decoration:none;white-space:nowrap;overflow:hidden;color:#f2e6cb}.dsui .cs-g .gx-t:not(.fd) .ux-cap{color:#7d6d99}
+.dsui .cs-g img.gx-dim{filter:brightness(0) invert(15%) sepia(100%) saturate(200%) hue-rotate(210deg) brightness(120%)}
+.dsui .cs-seal{position:absolute;left:23u;top:17u;width:12u;height:12u;border:max(1px,2u) solid #4a4560;transform:rotate(45deg)}
+.dsui .cs-big{position:absolute;left:330u;top:66u;width:260u;height:280u}.dsui .cs-big img{width:100%;height:100%;object-fit:contain;filter:brightness(0) drop-shadow(max(1px,1.5u) 0 0 var(--lbG)) drop-shadow(min(-1px,-1.5u) 0 0 var(--lbG)) drop-shadow(0 max(1px,1.5u) 0 var(--lbG)) drop-shadow(0 min(-1px,-1.5u) 0 var(--lbG));opacity:.92}
+.dsui .cs-plate{top:60u;bottom:59u;padding:14u 16u 16u;display:flex;flex-direction:column;gap:9u;overflow:hidden}
+.dsui .cs-hd{display:flex;justify-content:space-between;align-items:flex-start;gap:8u}.dsui .cs-nm{min-width:0}.dsui .cs-plate .ux-pname{margin:0}
+.dsui .cs-el{flex:none;display:inline-flex;align-items:center;gap:5u;height:20u;padding:0 7u;font:700 max(9px,11u)/1 var(--f-num);border:max(1px,2u) solid #000;background:#17132a;color:var(--c)}.dsui .cs-el i{width:6u;height:6u;transform:rotate(45deg);background:var(--c)}
+.dsui .cs-box{padding:7u 8u;background:#17132a;border:max(1px,2u) solid #000}.dsui .cs-main{display:flex;gap:10u;align-items:center}.dsui .cs-mi{width:40u;height:40u;object-fit:contain;flex:none}
+.dsui .cs-ml{font:700 max(9px,12u)/1 var(--f-num);color:var(--violet);letter-spacing:.03em}.dsui .cs-ml b{color:#f2e6cb}.dsui .cs-mt{margin-top:4u;font:400 max(11px,12u)/1.3 var(--f-body);color:#cfc4e6}
+.dsui .cs-lab{display:flex;justify-content:space-between;align-items:baseline;gap:8u;font:700 max(9px,11u)/1 var(--f-num);letter-spacing:.06em;color:#e3b06a;text-transform:uppercase}.dsui .cs-lab em{font-style:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-transform:none;letter-spacing:0}
+.dsui .cs-chips{margin-top:5u;display:flex;gap:4u}
+.dsui .cs-chip{position:relative;width:24u;height:24u;box-sizing:border-box;border:max(1px,2u) solid #000;background:linear-gradient(135deg,var(--c1) 50%,var(--c2) 50%);cursor:pointer;display:flex;align-items:center;justify-content:center}
+.dsui .cs-chip.er{filter:grayscale(1) brightness(.6)}.dsui .cs-chip.no{background:#100c20}.dsui .cs-chip.on{border-color:var(--lbG);box-shadow:0 0 0 max(1px,1u) var(--lbG)}
+.dsui .cs-chip .cs-src{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}.dsui .cs-lock{width:8u;height:6u;margin-top:3u;background:#4a4560;position:relative}.dsui .cs-lock::before{content:"";position:absolute;left:1.5u;top:-5u;width:3u;height:4u;border:max(1px,1.5u) solid #4a4560;border-bottom:0;border-radius:3u 3u 0 0}
+.dsui .ux [data-f].foc.cs-chip{outline:max(2px,2u) solid var(--lbC);outline-offset:max(1px,1u)}
+.dsui .cs-say{margin:0;font:400 max(11px,12u)/1.35 var(--f-body);color:#cfc4e6}.dsui .cs-say b{color:#f2e6cb;font-weight:500}.dsui .cs-say.mut{color:#a99fbd}
+.dsui .cs-hint{font:italic 400 max(12px,13u)/1.4 var(--f-body);color:#cfc4e6}
+.dsui .cs-step{display:flex;gap:8u;align-items:flex-start;padding:7u 8u;background:#17132a;border:max(1px,2u) solid #000;font:400 max(11px,12.5u)/1.3 var(--f-body);color:#f1e9ff}.dsui .cs-box1{width:12u;height:12u;flex:none;margin-top:2u;border:max(1px,2u) solid #4a4560;box-sizing:border-box}.dsui .cs-step.done .cs-box1{background:var(--lbG);border-color:#000}
+.dsui .cs-prog{margin-top:5u;display:flex;align-items:center;gap:8u;font:700 max(9px,11u)/1 var(--f-num);color:#b9b2cf}.dsui .cs-bar{flex:1;height:6u;background:#0d0a1c;border:1px solid #000}.dsui .cs-bar i{display:block;height:100%;background:var(--lbG)}
+.dsui .cs-wake{align-self:flex-start;margin-left:0}
 .dsui .ux-lands{position:absolute;left:28u;top:56u;width:572u;height:192u;box-sizing:border-box;padding:4u;display:flex;gap:10u;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;pointer-events:auto}
 .dsui .ux-lands::-webkit-scrollbar{display:none}
 .dsui .ux-lc{position:relative;flex:none;box-sizing:border-box;width:120u;height:176u;border:max(1px,2u) solid #000;background:linear-gradient(#262040 0 calc(100% - 5u),#0d0a1c 0);cursor:pointer;transition:transform .16s cubic-bezier(.2,.9,.3,1)}
@@ -888,41 +910,82 @@ function olRow(S, ui) { const DD = D().duelists, sel = S.dSelId || S.duelist, ro
     <div class="ol-own" data-deal style="--d:2;left:6q;top:${OL.y + OL.h + 5.8}q;width:60q">${tiles}</div>`; }
 /* character select (owner's yes 11 Dec 1:53 PM ET, "Character select, screen 3"): the world behind with no panel, the runner you picked big on the sand (the game's own live rider, three-quarter, with the idle sway),
    one column of the runners you have, and one plate: name, title, the line, the kit. "Who waits in the dark" opens the outlines strip below (the approved 10 Dec screen) and B comes back here. */
-const CSTEPS = ['Duelist', 'Board', 'Outfit', 'Map'];
+const CSTEPS = ['Duelist', 'Map'];
 const csSteps = cur => `<div class="ux-steps" data-deal style="--d:0">${CSTEPS.map((n, i) => (i ? '<i></i>' : '') + `<span${i === cur ? ' class="on"' : ''}>${n}</span>`).join('')}</div>`;
 const csKit = d => { const m = hasMain(d) ? mainOf(d) : null; return [d.el && d.el !== 'every element' ? d.el : '', m ? 'Main · ' + m.n : ''].filter(Boolean).join(' · '); };
 const csLine = d => d.group === 'god' ? 'A Court god rides as your duelist and starts a run with its own God summon.' : d.id === 'wend' ? 'He has no line. He is you.' : d.id === 'senna' ? 'The second starter. The same coin ladder and boards as Wend, her own look and her own mouth.' : d.line ? '\u201c' + d.line + '\u201d' : '';
-const csCol = (S, ui) => { const sel = S.dSelId || S.duelist; return D().duelists.filter(d => own.duelist(S, d)).map(d => `<div class="gx-t fd${d.id === sel ? ' sel' : ''}" data-f ${d.id === sel ? 'data-first' : ''} data-id="d-${d.id}" data-set="${J({ dSelId: d.id })}" data-act="pick:${d.id}"><span class="w"></span>${ui.img('d2-' + d.id)}</div>`).join(''); };
-const csPlate = S => { const d = duelist(S.dInfo || S.dSelId || S.duelist), kit = csKit(d), line = csLine(d);
-  return `<div class="who"><b>RIDING WITH YOU</b></div><div class="ux-pname">${esc(d.name)}</div>${d.title ? `<div class="ux-ptitle">${esc(d.title)}</div>` : ''}${line ? `<p class="ux-pline">${esc(line)}</p>` : ''}${kit ? `<div class="ux-pkit">${esc(kit)}</div>` : ''}`; };
+/* duelist select (owner's tap 12 Dec 9:36 AM ET "Yes, build it", mock-up https://claude.ai/artifact/5i1aswpJhrBcWUDcbTd5ZT, after Megabonk's character select):
+   a grid on the left of every duelist in the cast order. Yours in the sunset window; a rival not yet yours is its dark shape; a secret duelist not yet yours is a sealed
+   tile with no face and no name; a Court god is not drawn until it is yours. No totals. The panel on the right: name, title, element; yours adds the main summon and the
+   Outfit and Board rows as two-colour chips (the colours are read off each look's own picture), a rival adds its steps from the save, a secret only the game's hint */
+const csList = S => D().duelists.filter(d => d.group !== 'god' || own.duelist(S, d));
+const csCol = (S, ui) => { const sel = S.dSelId || S.duelist; return csList(S).map(d => { const o = own.duelist(S, d), sealed = !o && d.group === 'secret';
+  return `<div class="gx-t cs-t${o ? ' fd' : ''}${sealed ? ' seal' : ''}${d.id === sel ? ' sel' : ''}" data-f ${d.id === sel ? 'data-first' : ''} data-id="d-${d.id}" data-set="${J({ dSelId: d.id })}"${o ? ` data-act="pick:${d.id}"` : ''}><span class="w"></span>${sealed ? '<i class="cs-seal"></i>' : ui.img('d2-' + d.id, '', o ? '' : 'gx-dim')}<u class="ux-cap">${sealed ? '? ? ?' : esc(d.name)}</u></div>`; }).join(''); };
+/* a chip's two colours, read once from its picture when the picture has drawn (tick); until then the rarity colour */
+const CHIPC = new Map();
+function chipRead(img) { try { const c = chipRead.cv || (chipRead.cv = document.createElement('canvas')); c.width = c.height = 24; const x = c.getContext('2d', { willReadFrequently: true }); x.clearRect(0, 0, 24, 24); x.drawImage(img, 0, 0, 24, 24);
+  const p = x.getImageData(0, 0, 24, 24).data, B = new Map(); for (let i = 0; i < p.length; i += 4) { if (p[i + 3] < 200) continue; const k = (p[i] >> 4) << 8 | (p[i + 1] >> 4) << 4 | (p[i + 2] >> 4), b = B.get(k) || [0, 0, 0, 0]; b[0]++; b[1] += p[i]; b[2] += p[i + 1]; b[3] += p[i + 2]; B.set(k, b); }
+  const L = [...B.values()].map(b => { const r = b[1] / b[0], g = b[2] / b[0], u = b[3] / b[0], mx = Math.max(r, g, u), mn = Math.min(r, g, u); return { c: [r, g, u], w: b[0] * (.3 + (mx ? (mx - mn) / mx : 0) * mx / 255) }; }).sort((a, b) => b.w - a.w);
+  if (!L.length) return null; const a = L[0].c, far = L.find(e => Math.hypot(e.c[0] - a[0], e.c[1] - a[1], e.c[2] - a[2]) > 70) || L[1] || L[0], hex = c => '#' + c.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
+  return [hex(a), hex(far.c)]; } catch (e) { return null; } }
+function chipTick(ui) { if (ui._csChips === 0) return; let left = 0; ui.el.querySelectorAll('.stage .cs-chip img').forEach(im => { const id = im.dataset.art, ch = im.parentNode; if (ch.dataset.c) return;
+  const have = CHIPC.get(id); if (have) { ch.style.setProperty('--c1', have[0]); ch.style.setProperty('--c2', have[1]); ch.dataset.c = '1'; return; }
+  if (!im.complete || im.naturalWidth < 8) { left++; return; } const c = chipRead(im); if (c) { CHIPC.set(id, c); ch.style.setProperty('--c1', c[0]); ch.style.setProperty('--c2', c[1]); } ch.dataset.c = '1'; }); ui._csChips = left; }
+const csLooks = (S, d) => { const ws = (S.suit && S.suit[d.id]) || 0, wb = (S.board && S.board[d.id]) || 0, last = d.suits.length - 1;
+  const suits = d.suits.map((x, i) => { const o = own.suit(S, d, i), er = !o && i !== last && own.suitEarned(S, d, i), p = own.suitPrice(S, d, i);
+    return { k: 's', i, id: x.id, n: x.n, o, er, on: i === ws, col: i ? TIERCOL[x.tier] || '#ff5fae' : '#f2e6cb', tier: i === last ? 'Master skin' : i ? (x.tier ? x.tier[0].toUpperCase() + x.tier.slice(1) + ' outfit' : 'Outfit') : 'Base look',
+      say: o ? (i === ws ? 'Wearing it.' : 'Yours. Tap to wear it.') : er ? 'Earned. Yours for ' + GOLD + ' ' + p.toLocaleString('en-US') + ' Tribute: tap to buy.' : i === last ? 'Opens when you own every other outfit and all ten boards.' : 'Win ' + i + ' run' + (i > 1 ? 's' : '') + ' as ' + d.name + ' to earn it.' }; });
+  const boards = d.boards.map((b, k) => { const o = own.board(S, d, k), er = !o && isEarned(S, d, k);
+    return { k: 'b', i: k, id: 'board:' + b.id, n: b.n, o, er, on: k === wb, col: RCOL[b.r], tier: RN[b.r] + ' board',
+      say: o ? (k === wb ? 'Riding it.' : 'Yours. Tap to ride it.') : er ? 'Earned. It waits in the Deck Box: ' + GOLD + ' ' + b.coins + ' Tribute.' : 'Earn it: ' + b.earn }; });
+  return { suits, boards }; };
+const csChip = (ui, c, foc) => `<div class="cs-chip${c.o ? '' : c.er ? ' er' : ' no'}${c.on ? ' on' : ''}" data-f data-id="cs-${c.k}${c.i}" data-set="${J({ csF: c.k + c.i })}" data-act="${c.k === 's' ? 'suit' : 'board'}:${c.i}" style="--c1:${c.col};--c2:#4a4560" title="${esc(c.n)}">${ui.img(c.id, '', 'cs-src')}${c.o || c.er ? '' : '<i class="cs-lock"></i>'}</div>`;
+const csPlate = (S, ui) => { const d = duelist(S.dInfo || S.dSelId || S.duelist), o = own.duelist(S, d), sealed = !o && d.group === 'secret', c = castOf(S, d) || {}, elc = EL[String(d.el).toLowerCase()] || 'var(--lbG)';
+  const head = `<div class="cs-hd"><div class="cs-nm"><div class="ux-pname">${sealed ? '? ? ?' : esc(d.name)}</div><div class="ux-ptitle">${sealed ? 'A secret duelist' : esc(d.title || '')}</div></div>${sealed ? '' : d.el && d.el !== 'every element' ? `<span class="cs-el" style="--c:${elc}"><i></i>${esc(d.el)}</span>` : '<span class="cs-el" style="--c:#f2e6cb"><i></i>Every element</span>'}</div>`;
+  if (sealed) return head + `<div class="cs-box cs-hint">${esc(c.where || 'Hidden somewhere. Its two duelists know where.')}</div><p class="cs-say mut">No name, no face and no outfits until you find them.</p>`;
+  if (!o) { const bar = p => `<span class="cs-bar"><i style="width:${Math.round((p || 0) * 100)}%"></i></span>`;
+    const step1 = c.st === 'near' ? `<div class="cs-step"><b class="cs-box1"></b><div><div>${esc(c.task)}</div><div class="cs-prog">${bar(c.p)}<span>Step ${c.step} of ${c.steps}</span></div></div></div>`
+      : c.st === 'ready' ? `<div class="cs-step done"><b class="cs-box1"></b><div>${esc(c.where || (c.god ? 'Beaten in the Court.' : 'Beaten at their ring.'))}</div></div>`
+      : `<div class="cs-step"><b class="cs-box1"></b><div><div>${esc(String(c.where || '').replace(new RegExp('^' + d.name + '\\. '), ''))}</div>${c.count ? `<div class="cs-prog">${bar(c.p)}<span>${esc(c.count)}</span></div>` : ''}</div></div>`;
+    const wake = c.st === 'ready' ? `<div class="ux-b pri cs-wake" data-f data-id="ol-go" data-act="wake:${d.id}">Wake ${esc(d.name)} · ${GOLD} ${(c.price || 0).toLocaleString('en-US')}</div>` : `<div class="cs-step"><b class="cs-box1"></b><div>Wake ${esc(d.name)} with Tribute.</div></div>`;
+    return head + `<div class="cs-lab">To ride with ${esc(d.name)}</div>${step1}${wake}${d.passive ? `<p class="cs-say mut">${esc(d.passive)}</p>` : ''}`; }
+  const m = hasMain(d) ? mainOf(d) : null, sm = m && summon(m.n), L = csLooks(S, d), f = String(S.csF || ''), fl = f[0] === 'b' ? L.boards : L.suits, fc = fl[+f.slice(1)] || L.suits.find(x => x.on) || L.suits[0];
+  const ws = L.suits.find(x => x.on) || L.suits[0], wb = L.boards.find(x => x.on) || L.boards[0];
+  return head + (m ? `<div class="cs-box cs-main">${ui.img(m.ids[0], '', 'cs-mi')}<div><div class="cs-ml">MAIN SUMMON · <b>${esc(m.n)}</b></div><div class="cs-mt">${esc(sm ? (sm.job ? sm.job + '. ' : '') + sm.t + '.' : '')}</div></div></div>` : '')
+    + `<div class="cs-row"><div class="cs-lab"><span>Outfit</span><em style="color:${ws.col}">${esc(ws.n)}</em></div><div class="cs-chips">${L.suits.map(x => csChip(ui, x)).join('')}</div></div>`
+    + `<div class="cs-row"><div class="cs-lab"><span>Board</span><em style="color:${wb.col}">${esc(wb.n)}</em></div><div class="cs-chips">${L.boards.map(x => csChip(ui, x)).join('')}</div></div>`
+    + `<p class="cs-say"><b>${esc(fc.n)}</b> · ${esc(fc.tier)}. ${esc(fc.say)}</p>`; };
 DSUI.define('duelist', { name: 'Duelist select', group: 'Before the run', kind: 'menu', over: true, look: 'b', front: 'duel', bpm: DBEAT,
   back(ui) { if (ui.state.dDark) { ui.state.dDark = false; ui.show('duelist', { push: false, instant: true }); } else ui.show('title'); },
   mouth: S => mouthOf(S, S.duelist),
-  warm: S => [mouthOf(S, S.dSelId || S.duelist)].concat(own.duelist(S, duelist(S.dSelId || S.duelist)) ? duelist(S.dSelId || S.duelist).boards.map(b => 'board:' + b.id) : []),
+  warm: S => { const d = duelist(S.dSelId || S.duelist); return [mouthOf(S, d.id)].concat(own.duelist(S, d) ? d.suits.map(x => x.id).concat(d.boards.map(b => 'board:' + b.id)) : []); },
+  tick(ui) { if (!ui.state.dDark) chipTick(ui); },
+  enter(ui) { ui._csChips = -1; },
   stage(S, ui) { S.dInfo = S.dSelId || S.duelist;
     if (!S.dDark) { const d = duelist(S.dInfo), o = own.door(S, 'wardrobe');
-      return `<div class="ux"><div class="ux-shade"></div><div class="ux-in"><div data-part="head"></div><div class="ux-col" data-part="col" data-deal style="--d:1"></div>
-        <div data-part="hero"></div>
-        <div class="ux-ft" data-deal style="--d:5"><div class="ux-b" data-f data-id="cs-back" data-act="back">Back</div>${o ? '<div class="ux-b sec" data-f data-id="cs-ward" data-act="ward">Wardrobe</div>' : ''}<div class="ux-b pri gap" data-f data-id="cs-go" data-act="ride">Choose board</div></div></div></div>`; }
+      return `<div class="ux"><div class="ux-shade"></div><div class="ux-in"><div data-part="head"></div><div class="cs-g" data-part="col" data-deal style="--d:1"></div>
+        <div class="ux-plate cs-plate" data-part="info" data-deal style="--d:3"></div><div data-part="hero"></div>
+        <div class="ux-ft" data-part="foot"></div></div></div>`; }
     return `<div class="ux"><div class="ux-shade" style="background:linear-gradient(rgba(23,19,42,.78),rgba(23,19,42,.45) 70%,rgba(23,19,42,.2))"></div></div><div class="abs" data-part="head" data-deal style="--d:0;left:6q;top:4.4q"></div>${olRow(S, ui)}
     <div class="f-silhouette" data-part="hero" style="left:121q;top:28q;width:36q;height:58q"></div>
     <div class="abs ol-plate" data-part="info" data-deal style="--d:3;left:68q;top:${OL.y + OL.h + 3}q;width:46q"></div>
     <div data-part="foot">${DSUI.screens.duelist.parts.foot(S, ui)}</div>`; },
   /* a new rider of yours rides in from the left once the old one has ridden out (main.js frontCam), so the plate changes after the landing; an outline speaks at once */
   moved(ui, n) { const S = ui.state; if (n && n.dataset) { S._tapId = n.dataset.id; S._tapAt = performance.now(); }
-    if (!S.dDark) ui.el.querySelectorAll('.ux-col .gx-t').forEach(t => t.classList.toggle('sel', t.dataset.id === 'd-' + (S.dSelId || S.duelist)));
+    if (!S.dDark) { const f = n && n.dataset && n.dataset.id || ''; if (/^cs-[sb]\d/.test(f)) { ui.refresh('info'); return; } }
+    if (!S.dDark) ui.el.querySelectorAll('.cs-g .gx-t').forEach(t => t.classList.toggle('sel', t.dataset.id === 'd-' + (S.dSelId || S.duelist)));
     if (S.dInfo === (S.dSelId || S.duelist)) return; const d = duelist(S.dSelId || S.duelist), c = castOf(S, d);
     if (!c || c.st !== 'own') { S.dInfo = d.id; ui.refresh('info'); ui.refresh('hero'); ui.refresh('foot'); return; }
     ui.after(ui.el.classList.contains('reduce') ? 0 : 560, () => { const now = S.dSelId || S.duelist; if (S.dInfo === now) return; S.dInfo = now; ui.refresh('info'); ui.refresh('hero'); ui.refresh('foot'); }); },
   parts: {
-    foot(S, ui) { const d = duelist(S.dInfo || S.dSelId || S.duelist), o = own.duelist(S, d); return dealt(foot(ui, [o ? ui.P('A', 'Ride') : '', o && own.door(S, 'wardrobe') ? ui.P('Y', 'Wardrobe') : '', ui.P('B', 'Back')], false), 5); },
+    foot(S, ui) { const d = duelist(S.dInfo || S.dSelId || S.duelist), o = own.duelist(S, d); if (!S.dDark) return `<div class="ux-b" data-f data-id="cs-back" data-act="back">Back</div>${o ? `<div class="ux-b pri" data-f data-id="cs-go" data-act="ride">Ride as ${esc(d.name)}</div>` : ''}`; return dealt(foot(ui, [o ? ui.P('A', 'Ride') : '', o && own.door(S, 'wardrobe') ? ui.P('Y', 'Wardrobe') : '', ui.P('B', 'Back')], false), 5); },
     col: csCol,
-    head(S) { if (!S.dDark) { const n = D().duelists.filter(d => own.duelist(S, d)).length; return `${csSteps(0)}<div class="ux-count" data-deal style="--d:0"><b>${n}</b>&nbsp;RIDING WITH YOU</div>`; }
+    head(S) { if (!S.dDark) return csSteps(0);       /* no count (owner 12 Dec 9:37 AM ET: "not needed") */
       const C = D().duelists.map(d => castOf(S, d)).filter(Boolean), n = C.filter(c => c.st === 'own').length, r = C.filter(c => c.st === 'ready').length, c = C.filter(x => x.st === 'near').length;
       return `<div class="cap">Choose your duelist</div><div class="ol-count">${n} riding with you${r ? ' · ' + r + ' ready to join' : ''}${c ? ' · ' + c + ' close' : ''}</div>`; },
     /* the live rider of yours stands in the world; one not yet yours is its outline here, with the same light, a gold rim and a slow sway */
-    hero(S, ui) { if (!S.dDark) return ''; const d = duelist(S.dInfo || S.dSelId || S.duelist), c = castOf(S, d); return !c || c.st === 'own' ? '' : `<div class="ol-big${c.st === 'ready' ? ' ready' : ''}"><div class="ol-f big">${olFig(ui, d.id, 58, c.p)}</div></div>`; },
-    info(S) { if (!S.dDark) return csPlate(S); const d = duelist(S.dInfo || S.dSelId || S.duelist), c = castOf(S, d); if (!c) return '';
+    hero(S, ui) { if (!S.dDark) { const d = duelist(S.dInfo || S.dSelId || S.duelist); return own.duelist(S, d) || d.group === 'secret' || d.group === 'god' ? '' : `<div class="cs-big">${ui.imgBig('d2-' + d.id, '', 'gx-sil')}</div>`; } const d = duelist(S.dInfo || S.dSelId || S.duelist), c = castOf(S, d); return !c || c.st === 'own' ? '' : `<div class="ol-big${c.st === 'ready' ? ' ready' : ''}"><div class="ol-f big">${olFig(ui, d.id, 58, c.p)}</div></div>`; },
+    info(S, ui) { if (!S.dDark) return csPlate(S, ui); const d = duelist(S.dInfo || S.dSelId || S.duelist), c = castOf(S, d); if (!c) return '';
       const said = d.line ? `<div class="line">“${esc(d.line)}”</div>` : '';
       if (c.st === 'own') { const m = hasMain(d) ? mainOf(d) : null, elc = EL[d.el] || 'var(--gold)';
         const line = d.group === 'god' ? 'A Court god rides as your duelist and starts a run with its own God summon.' : d.id === 'wend' ? '<i>He has no line. He is you.</i>' : d.id === 'senna' ? '<i>The second starter. The same coin ladder and boards as Wend, her own look and her own mouth.</i>' : `<i>“${esc(d.line || '')}”</i>`;
@@ -939,14 +1002,17 @@ DSUI.define('duelist', { name: 'Duelist select', group: 'Before the run', kind: 
     ride(ui) { const S = ui.state, id = S.dSelId || S.duelist; DSUI.screens.duelist.acts.pick(ui, id); },
     ward(ui) { DSUI.screens.duelist.keys.Y(ui); },
     back(ui) { DSUI.screens.duelist.back(ui); },
-    pick(ui, id, n) { if (tapOnly(ui, n)) return; const S = ui.state, d = duelist(id); if (!own.duelist(S, d)) { ui.emit('sfx', { name: 'no' }); return; } S.duelist = id; S.load = null; S.dDark = false; ui.show('board', { mouth: mouthOf(S, id) }); },
+    pick(ui, id, n) { if (tapOnly(ui, n) || (n && n.dataset && /^d-/.test(n.dataset.id) && ui.state._tapId === n.dataset.id && performance.now() - (ui.state._tapAt || 0) < 150)) return;       /* a click or tap on a tile only chooses it (the panel shows its looks); a second one, A, or Ride goes on */ const S = ui.state, d = duelist(id); if (!own.duelist(S, d)) { ui.emit('sfx', { name: 'no' }); return; } S.duelist = id; S.load = null; S.dDark = false; S.csF = ''; ui.show('map', { mouth: mouthOf(S, id) }); },
+    /* a chip: yours is worn at once, an earned outfit is bought then worn (the bridge), anything else only speaks on the panel (no toast over the grid) */
+    suit(ui, i) { const S = ui.state, d = duelist(S.dSelId || S.duelist); S.duelist = d.id; S.csF = 's' + i; if (own.suit(S, d, +i) || (+i !== d.suits.length - 1 && own.suitEarned(S, d, +i))) DSUI.screens.looks.acts.suit(ui, +i); else ui.emit('sfx', { name: 'no' }); ui.refresh('info'); },
+    board(ui, k) { const S = ui.state, d = duelist(S.dSelId || S.duelist); S.duelist = d.id; S.csF = 'b' + k; if (own.board(S, d, +k)) DSUI.screens.looks.acts.board(ui, +k); else ui.emit('sfx', { name: 'no' }); ui.refresh('info'); },
     /* a done feat: its use is bought for gold here (the god's in the Deck Box too). The bridge copies it into the save when it hears woke */
     wake(ui, id, n) { if (n && n.dataset && n.dataset.id !== 'ol-go' && tapOnly(ui, n)) return;       /* the plate's Wake button acts on the first tap (only an outline's first tap just selects it) */ const S = ui.state, d = duelist(id), c = castOf(S, d); if (!c || c.st !== 'ready') return;
       if ((S.gold || 0) < c.price) { ui.emit('sfx', { name: 'no' }); ui.shake(1); ui.toast({ color: '#ff8a4c', cap: 'Duelist', title: GOLD + ' ' + (c.price - (S.gold || 0)).toLocaleString('en-US') + ' short' }); return; }
       S.unl = Object.assign({}, S.unl, { [(c.god ? 'god-' : 'duel-') + id]: true }); if (S.cast) S.cast = Object.assign({}, S.cast, { [id]: { st: 'own', p: 1 } });
       ui.set({ gold: S.gold - c.price }); ui.emit('act', { screen: 'duelist', name: 'woke', arg: id }); ui.emit('sfx', { name: 'buy', arg: 'duelist' });
       S.dSelId = S.dInfo = id; ui.show('duelist', { push: false, instant: true }); ui.flash('#e9c46a', .2);
-      const t = ui.el.querySelector('.ol-o[data-id="d-' + id + '"]'); if (t) ui.burstAt(t, { n: 44, color: '#e9c46a', power: 1.1 });
+      const t = ui.el.querySelector('.cs-g [data-id="d-' + id + '"]') || ui.el.querySelector('.ol-o[data-id="d-' + id + '"]'); if (t) ui.burstAt(t, { n: 44, color: '#e9c46a', power: 1.1 });
       ui.toast({ color: '#e9c46a', art: 'd2-' + id, cap: 'Rides with you', title: d.name, big: true, burst: 24 }); } },
   keys: { Y(ui) { const S = ui.state, d = duelist(S.dSelId || S.duelist); if (own.door(S, 'wardrobe') && own.duelist(S, d)) { S.duelist = d.id; ui.show('looks'); } } } });
 
@@ -980,10 +1046,10 @@ function mapFace(m, t) { const P = DSUI.getSky('map:' + m.id + ':' + t), sk = P.
 const LAND = { x: 6, top: 10, g: 1.2, h: 43 }; LAND.w = (177.78 - 12 - 7 * LAND.g) / 8;
 /* a land's window in the block-cut look: the map's own sky at the chosen time of day in five rippling bands (DSUI.look.drawDusk), its sun, its ridge and its ground */
 const landPal = (m, t) => { const P = DSUI.getSky('map:' + m.id + ':' + t), c = P.skyC; return { bands: [c[1], c[2], c[3], c[4], c[5]], ridge: P.ridge, ground: P.ground[2], sun: P.disc, rim: P.rim }; };
-DSUI.define('map', { name: 'Map and difficulty', group: 'Before the run', kind: 'menu', over: true, look: 'b', front: 'land', back: backOr('outfit'), bpm: DBEAT,
+DSUI.define('map', { name: 'Map and difficulty', group: 'Before the run', kind: 'menu', over: true, look: 'b', front: 'land', back: backOr('duelist'), bpm: DBEAT,
   tab: S => (own.door(S, 'oaths') ? S.mTab || 0 : 0),
   stage(S, ui) { const oa = DSUI.screens.map.tab(S) === 1;
-    return `<div class="ux"><div class="ux-shade"></div><div class="ux-in">${csSteps(3)}<div class="ux-gold" data-deal style="--d:0;right:${own.door(S, 'oaths') ? 150 : 32}u">${gxGold(S)}</div>
+    return `<div class="ux"><div class="ux-shade"></div><div class="ux-in">${csSteps(1)}<div class="ux-gold" data-deal style="--d:0;right:${own.door(S, 'oaths') ? 150 : 32}u">${gxGold(S)}</div>
     ${own.door(S, 'oaths') ? `<div style="position:absolute;right:32u;top:16u;pointer-events:auto">${tabsRow(ui, ['Maps', 'Oaths'], this.tab(S), 'position:static')}</div>` : ''}
     ${oa ? '' : '<div class="ux-lands" data-part="cards"></div><div class="ux-wait" data-part="wait"></div><div class="ux-det" data-part="lower"></div>'}
     ${oa ? '<div data-part="lower"></div>' : ''}
