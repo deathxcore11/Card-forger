@@ -42,7 +42,7 @@ const mean = a => (a.length ? a.reduce((s, v) => s + v, 0) / a.length : 0);
 
 // recs: { id: Level Builder record }; slots: { slotIndex: id }. Returns { plan, placed: [{slot, id, x, z, y, removed}], faults: [{id, text}] }; a record the validator refuses is left out and said.
 export function squarePlan(recs, slots, base) {
-  base = base || PLANS.desert; const faults = [], placed = [], keep = { places: base.places.slice(), reserved: base.reserved.slice(), rollers: base.rollers.slice(), great: base.great.slice(), roads: base.roads.slice(), trails: base.trails.slice() };
+  base = base || PLANS.desert; const faults = [], placed = [], specs = [], keep = { places: base.places.slice(), reserved: base.reserved.slice(), rollers: base.rollers.slice(), great: base.great.slice(), roads: base.roads.slice(), trails: base.trails.slice() };
   const add = [], keys = new Set(); for (const id of Object.values(slots)) { const r = recs[id]; if (r && Array.isArray(r.notes)) for (const n of r.notes) { const m = NOTE_RE.exec(n.text || ''); if (m) keys.add(m[1]); } }
   const huntHeld = ['nemesh.disc', 'nemesh.seat', 'nemesh.seat5', 'nemesh.plot', 'graveroad.a', 'graveroad.b'].every(k => keys.has(k)), roadHeld = huntHeld;
   const pinned = new Set([GAP.place, ...SECRET_AREAS.filter(a => a.id !== 'unsealed' && a.id !== 'sleeping-ace').map(a => a.place)]);       // what no square holds stays where it is
@@ -56,16 +56,16 @@ export function squarePlan(recs, slots, base) {
         const y = Math.round(mean(gone.map(q => q[5])) * 4) / 4;       // the old rooms' mean level: the square sits where the ground was
     keep.places = keep.places.filter(q => !inSquare(c, q[2], q[3]) || pinned.has(q[0])); keep.reserved = keep.reserved.filter(r => !inSquare(c, r.x, r.z)); keep.rollers = keep.rollers.filter(r => !inSquare(c, r[0], r[1])); keep.great = keep.great.filter(g => !inSquare(c, g[0], g[1]));
     keep.roads = keep.roads.filter(r => (r.lane === PINNED_ROAD && !roadHeld) || !(r.axis === 'z' ? inSquare(c, r.at, (r.a + r.b) / 2) && Math.abs(r.a - c.z) <= half && Math.abs(r.b - c.z) <= half : inSquare(c, (r.a + r.b) / 2, r.at) && Math.abs(r.a - c.x) <= half && Math.abs(r.b - c.x) <= half));
-    add.push([B.spec.id, 'park', c.x, c.z, 0, y]); addPlace(B.spec); placed.push({ slot: k, id: B.spec.id, x: c.x, z: c.z, y, removed: gone.map(q => q[0]), pinned: base.places.filter(q => inSquare(c, q[2], q[3]) && pinned.has(q[0])).map(q => ({ id: q[0], u: q[2] - c.x, v: q[3] - c.z })) });
+    add.push([B.spec.id, 'park', c.x, c.z, 0, y]); addPlace(B.spec); specs.push(B.spec); placed.push({ slot: k, id: B.spec.id, x: c.x, z: c.z, y, removed: gone.map(q => q[0]), pinned: base.places.filter(q => inSquare(c, q[2], q[3]) && pinned.has(q[0])).map(q => ({ id: q[0], u: q[2] - c.x, v: q[3] - c.z })) });
   }
   const places = keep.places.concat(add), have = new Set(places.map(q => q[0]));
   const plan = Object.assign({}, base, keep, { places, starts: base.starts.filter(s => have.has(s.at)) });
-  return { plan, placed, faults };
+  return { plan, placed, faults, specs };
 }
 
 // the run switch (OFF unless called): put the squares into a run's options before `new Game(seed, opts)`: opts.planObj is the desert plan with the squares, opts.plan the plan flag. recs: { id: record },
 // read by the caller (node: the *-d2.json files in src/data/squares; the page: fetched). Returns the report of squarePlan so the caller can say what was left out.
 export function squaresInto(opts, recs, slots, baked) {
-  if (baked) { opts.plan = true; opts.mapId = opts.mapId || 'desert'; opts.planObj = baked.plan; opts.squares = true; baked.taken = wireUnlocks(baked.spots); return baked; }       // the plan made once at build time (tools/squares-records.mjs): boot only wires the unlock marks
+  if (baked) { for (const sp of baked.specs) addPlace(sp); opts.plan = true; opts.mapId = opts.mapId || 'desert'; opts.planObj = baked.plan; opts.squares = true; baked.taken = wireUnlocks(baked.spots); return baked; }       // the plan made once at build time (tools/squares-records.mjs): boot only wires the unlock marks
   const R = squarePlan(recs, slots); opts.plan = true; opts.mapId = opts.mapId || 'desert'; opts.planObj = R.plan; opts.squares = true; R.taken = wireUnlocks(unlockSpots(recs, R.placed)); return R;
 }
