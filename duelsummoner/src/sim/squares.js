@@ -65,6 +65,7 @@ export function squarePlan(recs, slots, base) {
 
 // the run switch (OFF unless called): put the squares into a run's options before `new Game(seed, opts)`: opts.planObj is the desert plan with the squares, opts.plan the plan flag. recs: { id: record },
 // read by the caller (node: the *-d2.json files in src/data/squares; the page: fetched). Returns the report of squarePlan so the caller can say what was left out.
-export function squaresInto(opts, recs, slots) {
+export function squaresInto(opts, recs, slots, baked) {
+  if (baked) { opts.plan = true; opts.mapId = opts.mapId || 'desert'; opts.planObj = baked.plan; opts.squares = true; baked.taken = wireUnlocks(baked.spots); return baked; }       // the plan made once at build time (tools/squares-records.mjs): boot only wires the unlock marks
   const R = squarePlan(recs, slots); opts.plan = true; opts.mapId = opts.mapId || 'desert'; opts.planObj = R.plan; opts.squares = true; R.taken = wireUnlocks(unlockSpots(recs, R.placed)); return R;
 }

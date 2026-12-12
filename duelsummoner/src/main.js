@@ -127,7 +127,7 @@ import { Ambient } from './view/ambient.js';
 import { nearestProp } from './sim/world.js';
 import { squaresInto } from './sim/squares.js';
 import { SQUARE_SLOTS } from './data/squares/index.js';
-import { SQUARE_RECS } from './data/squares/records.gen.js';
+import { SQUARES_BAKED } from './data/squares/baked.gen.js';
 import { DIFFICULTY } from './data/stages.js';
 import { KIND_LIST } from './data/enemies.js';
 // one UI scale for every menu and offer screen: the layout is designed for about 1440 x 820 and zoomed up as a whole on bigger screens (never down: phones and foldables keep their own layout)
@@ -289,7 +289,7 @@ function bandTempo() { const mc = musicClock(); if (!mc || !audio.ctx || !mc.bpm
   if (!send) return 0; tempoAt = now; return encodeTempo(bpmSim, ph); }
 const PROOF = devParam('proof') !== null;       /* the speed rules test on the bell court (src/view/proofcard.js); #proof on the hosted copy */
 const GAME_OPTS = { duelist, mode: 'run', world: withProps ? 'regions' : 'none', sample: /[?&]sample=1/.test(DQ), terrain: 'open', roster: !/[?&]roster=0/.test(DQ), theme: BOOT_THEME, card: !/[?&]foot=1/.test(DQ), flow: /[?&]flow=1/.test(DQ) ? 'v1' : 'v2', arch: RUN_ARCH || MENU_ARCH, gym: !TEST && /[?&]gym=1/.test(DQ), test: TEST, plan: !!TEST || !/[?&]plan=0/.test(DQ), feel3: PROOF || /[?&]feel3=1/.test(DQ), beat: /[?&]beat=1/.test(DQ) };
-if (!TEST && !/[?&]squares=0/.test(DQ)) squaresInto(GAME_OPTS, SQUARE_RECS, SQUARE_SLOTS);       /* the desert's five squares are the ground (Randall: Good, 11 Dec); ?squares=0 for the plain desert */
+if (!TEST && !/[?&]squares=0/.test(DQ)) squaresInto(GAME_OPTS, null, SQUARE_SLOTS, SQUARES_BAKED);       /* the desert's five squares are the ground (Randall: Good, 11 Dec); ?squares=0 for the plain desert */
 const game = new Game(/[?&]seed=(\d+)/.test(DQ) ? +/[?&]seed=(\d+)/.exec(DQ)[1] : MENU_SEED, GAME_OPTS);       /* the hand-built map where one exists (src/data/plans); ?plan=0 for the seeded rooms */
 const MENU_TIME = { easy: 0, medium: 1, hard: 2 }[(LAST && LAST.diff) || 'easy'] | 0;       // SCR-39 (11 Dec): the menu's world is morning for Easy, evening for Medium, night for Hard (the difficulty last played)
 if (MENU_TIME > 0 && !TEST && game.stages) { try { jumpToStage(game, MENU_TIME); } catch (e) { console.warn('menu world: no later time of day', e.message); } }       // the menu world is the last map at the time of day it was last ridden (the menu game has 2 stages; jumpToStage widens the list, so Hard reaches night)
