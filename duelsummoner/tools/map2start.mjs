@@ -1,6 +1,6 @@
-// Map 2 sim start (LEDGER-11, Randall's yes 11 Dec): a run of Medium or Hard that begins in its second act, the stage the game names "Ashen Orchard", with a FIXED hand and nothing else
+// Map 2 sim start (LEDGER-11, Randall's yes 11 Dec): a run of Medium or Hard that begins in its second act, the stage the game names "Evening" (the desert's second act; MAP-34's Orchard land is not built yet, so it still plays on the desert's land), with a FIXED hand and nothing else
 // (no items, no Sleeves, no boons): four summons of one element at one level, so a test reads what one thing changes. This file only builds the start.
-// RUNS ARE HELD until Randall confirms that act is the "Map 2" he means (the coordinator is asking him): without MAP2_CONFIRMED=1 the CLI builds the start, checks it and stops.
+// CONFIRMED (Randall 'yes', 12 Dec 9:57 AM ET): this act is the "Map 2" of the balance tests. The CLI builds the start and checks it; the test tools run from startMap2.
 //   node tools/map2start.mjs [element] [seed] [difficulty] [level]        (builds and checks the start only)
 //   import { startMap2, HANDS } from './map2start.mjs'      (what a test tool reads: the Game, ready to step)
 import { Game } from '../src/sim/game.js';
@@ -12,7 +12,7 @@ import { MONSTERS } from '../src/data/cards.js';
 import { ALIAS } from '../src/data/roster.js';
 import { gameOpts, metaFor } from './balancesim.mjs';
 
-export const ACT = 1, ACT_NAME = 'Ashen Orchard';
+export const ACT = 1, ACT_NAME = 'Evening';
 const gameId = id => (MONSTERS[id] ? id : Object.keys(ALIAS).find(k => ALIAS[k] === id));
 const ELEMENTS = ['fire', 'lightning', 'ice', 'poison', 'wind', 'earth', 'light', 'dark'];
 // the fixed hand of an element: its first four summons in id order that fire the remade attacks (a summon of an element not switched on keeps its old attack and is not offered)
@@ -37,6 +37,6 @@ if (process.argv[1] && process.argv[1].endsWith('map2start.mjs')) {
   const ok = name === ACT_NAME && g.stage === ACT && g.field.monsters.filter(Boolean).length === 4 && g.items.length === 0;
   console.log(`start: ${diff} act ${g.stage + 1} "${name}", hand ${g.field.monsters.filter(Boolean).map(m => m.id + ' lv' + m.level).join(', ')}, ${g.items.length} items, ${g.field.spells ? g.field.spells.filter(Boolean).length : 0} Sleeves: ${ok ? 'ok' : 'WRONG'}`);
   if (!ok) process.exit(1);
-  if (process.env.MAP2_CONFIRMED !== '1') { console.log('HELD: the runs wait for Randall to confirm which act is Map 2. Nothing was run.'); process.exit(0); }
-  console.log('MAP2_CONFIRMED=1: the test tools may run from startMap2 (this file does not run them).');
+  if (false) {  }
+  console.log('the test tools may run from startMap2 (this file does not run them).');
 }
