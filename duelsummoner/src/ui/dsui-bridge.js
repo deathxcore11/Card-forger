@@ -172,11 +172,12 @@ export function mountKit(env) {
   const setZones = g => {       // the zones the save owns, from the field (the kit counts them by what was bought)
     const U = S.unl || (S.unl = {}); ['mz2', 'mz3', 'mz4'].forEach((k, i) => { U[k] = g.field.monsters.length > i + 1; }); ['sz2', 'sz3', 'sz4'].forEach((k, i) => { U[k] = g.field.spells.length > i + 1; });
   };
-  let areaWas = '', areaT = 0;       // the place name shows for five seconds when it changes (a run's start, the next stage), then the plate is gone
-  const values = g => { const area = (g.stageSpec && g.stageSpec.name) || '', now = performance.now(), clock = runClock(g), m = /^(STAGE \d+|DUEL ON)\s*(.*)$/.exec(clock), sp = g.stageSpec;
-    if (area !== areaWas) { areaWas = area; areaT = now; }
+  let areaWas = '', areaT = 0, placeNm = '', placeT = -1e9, wasPlace = false;       // the place name shows for five seconds when it changes (a run's start, the next stage), then the plate is gone
+  const PLACE_MS = () => Math.max(3200, Math.min(6000, 8 * ui.beatMs()));       /* UI-11: a Place's name holds for two bars of the band, then slides out */
+  const values = g => { const now = performance.now(), hold = PLACE_MS(), placeOn = !!placeNm && now - placeT < hold, placeText = !!placeNm && now - placeT < hold + 900, area = placeText ? placeNm : (g.stageSpec && g.stageSpec.name) || '' /* the name stays on the plate while it slides out */, clock = runClock(g), m = /^(STAGE \d+|DUEL ON)\s*(.*)$/.exec(clock), sp = g.stageSpec;
+    if (area !== areaWas) { const back = wasPlace && !placeText; areaWas = area; wasPlace = placeText; areaT = placeText ? placeT : back ? -1e9 : now; }       /* back to the stage's name after a Place: it does not show again */
     const stagePct = g.duelOn ? 100 : sp && sp.clock > 0 ? Math.round(Math.min(100, Math.max(0, (g.sc || 0) / sp.clock * 100)) * 10) / 10 : 0;       /* the stage's clock run down so far: the bar ends at the boss */
-    return Object.assign(hudValues(g, { clock, area }), { clockL: m ? m[1] : '', clockN: m ? m[2] : clock, stagePct, areaOn: !!area && now - areaT < 5000 }, bossKit(g), rideKit(g)); };
+    return Object.assign(hudValues(g, { clock, area }), { clockL: m ? m[1] : '', clockN: m ? m[2] : clock, stagePct, areaOn: placeText ? placeOn : !!area && now - areaT < 5000 }, bossKit(g), rideKit(g)); };
   // the pieces the kit's own HUD has no style for (the boss bar's slam, the ride meter's Flow pips, a game banner's long line), in the kit's tokens and q units
   { const css = document.createElement('style'), q = n => `calc(var(--q)*${n})`;
     css.textContent = `.kboss{opacity:0;transition:opacity .3s}.kboss.on{opacity:1}.kbn.slam{animation:dsui-slam .42s cubic-bezier(.2,1.5,.3,1) both;color:var(--ember)}
@@ -203,7 +204,7 @@ export function mountKit(env) {
   let cardT = 0, quiet = false, bossUp = false, wakeLp = null, wakeFx = null, meetM = null, meetLater = [];
   const run = {
     show(g) {
-      if (!g || !g.field) return; const fresh = lastG !== g; lastG = g; if (fresh) { areaWas = ''; wakeLp = wakeFx = null; } setZones(g); fromRun(g);
+      if (!g || !g.field) return; const fresh = lastG !== g; lastG = g; if (fresh) { areaWas = ''; placeNm = ''; placeT = -1e9; wasPlace = false; wakeLp = wakeFx = null; } setZones(g); fromRun(g);
       const h = hudState(g); if (fresh || ui.cur !== 'hud') { prevHand = h.hand; prevSpells = h.spells; lastHand = h.hk; lastSpells = h.sk; }
       Object.assign(S, values(g), { act: 0 }); S.items = (S.items || []).slice(); if (fresh) S._fresh = true;
       setHud(true); if (ui.cur !== 'hud') ui.show('hud', { instant: true, push: false }); else ui.stay();       /* a menu page still on its way in is dropped: the run has the HUD */
@@ -365,6 +366,7 @@ export function mountKit(env) {
       if (meetM && meetM.name === name) { meetM.end(); meetM = null; }       /* a duelist's duel starting right after their meeting: the meeting was the big moment, the name only slams on the boss bar */
       else if (name) DSUI.bigMoment(ui, { kind: 'boss', name, cap: b.bossName === name ? b.bossCap : 'Boss', art: pic });
       ui.set({ bossCard: false }); requestAnimationFrame(() => ui.set({ bossCard: true })); clearTimeout(cardT); cardT = setTimeout(() => ui.set({ bossCard: false }), 2500); return true; },       // the stage boss's name slams on the kit's boss bar
+    place(name) { if (!hudOn || !name) return false; const nm = String(name); ui.atBeat(1, () => { placeNm = nm; placeT = performance.now(); }); return true; },       /* UI-11: entering a Place (sim placeEnter): its name slides in on the next beat on the area plate (left, under the life plate, never over the duelist) */
     meet(id) { if (!hudOn || !DSUI.meetMoment) return false;       /* a duelist met in a run (sim duelmeet): their figure and line over the ride, no buttons; the duel starting (duelon) ends it */
       const D0 = DUELISTS[id], d = dOf(id); if (!D0 || !D0.line) return false; const [nm, ti] = String(D0.name).split(',');
       meetLater = []; meetM = DSUI.meetMoment(ui, { id, name: nm.trim(), title: d && d.title ? d.title : (ti || '').trim(), line: D0.line }); return true; },

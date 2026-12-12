@@ -41,6 +41,7 @@ import { drawWires } from './wires.js';
 import { makeRiderRig, poseRider, riderShot, restParts } from './motion.js';
 import { rigSummon, summonAttack, poseSummon } from './summonmotion.js';       // a summon's body acts out its own move when it attacks (ATK-23 rule 4)
 import { RIDE } from '../sim/ride.js';
+import { isBetterChest, richGroup, richHex, BETTER_CHEST_SCALE, crownGeometry, crownMaterial } from './lookswap.js';
 import { rideCtx } from './ridectx.js';
 // the block look (?blocks=1): which block model draws which game actor (index.json ids). An actor with no entry, or whose file is missing, keeps its current look.
 export const BLK_ENEMY = { 0: 'husk', 1: 'runner', 2: 'seer', 3: 'ram', 4: 'bloat', 5: 'scarab', 6: 'hunter' };
@@ -165,7 +166,8 @@ export class Actors {
     this.marks = instanced(new T.OctahedronGeometry(0.22, 0), basic(0xc090ff), CFG.enemy.max); scene.add(this.marks);
     this.orbit = instanced(new T.CylinderGeometry(0.17, 0.17, 0.05, 12), basic(0xffd23f), 10); this.orbit.count = 0; scene.add(this.orbit);
     { const cg = new T.Group(), face = new T.Mesh(new T.BoxGeometry(0.46, 0.66, 0.03), basic(0xf2e6c4)), rim = new T.Mesh(new T.BoxGeometry(0.52, 0.72, 0.02), basic(0xd9a640)), pip = new T.Mesh(new T.BoxGeometry(0.16, 0.16, 0.04), basic(0xe0b765)); pip.rotation.z = Math.PI / 4; cg.add(rim, face, pip); cg.visible = false; scene.add(cg); this.stray = cg; }          // Stray Card: the loose card that circles the duelist          // the Coin Rite: ten coins circling the duelist
-    this.crests = instanced(new T.OctahedronGeometry(0.3, 0), basic(0xffd23f), 24); scene.add(this.crests); this.aceCol = new T.Color(1, 0.86, 0.5);          // the star crest of an Ace monster, and its gold tint
+    this.crests = instanced(crownGeometry(), crownMaterial(), 24); scene.add(this.crests); this.aceCol = new T.Color(1, 0.86, 0.5);          // the crown of an Elite of the horde (an Ace, ENEMY-10), and its gold tint
+    this.spCrowns = new Map(); this._crownMat = crownMaterial();          // the crown each elite among the specials wears (a den's elite, the Hunter Captain, a Court add)
 
     this.cards = instanced(new T.BoxGeometry(0.5, 0.05, 0.7), basic(0xf3e3c2), CFG.card.max + 64);
     this.fire = instanced(new T.OctahedronGeometry(0.3, 0), basic(0xffffff), CFG.card.max + 64); this.fire.instanceColor = new T.InstancedBufferAttribute(new Float32Array((CFG.card.max + 64) * 3), 3);       // tinted per shot: amber for fire and plain shots, the element's own colour for the rest (a Fusion's or a roster summon's bolt)
@@ -418,13 +420,13 @@ export class Actors {
     this.scene.add(g); return g;
   }
 
-  _chestMesh() {
-    if (BLOCKS.chestCard) { const g = this._blk('chestCard', 1.4, 'max', false); g.userData.seals = []; this.scene.add(g); return g; }       // the block look
-    const g = new T.Group();
-    const b = new T.Mesh(new T.BoxGeometry(1.6, 1.0, 1.1), lambert(0x7a5a3a)); b.position.y = 0.5;
-    const lid = new T.Mesh(new T.BoxGeometry(1.7, 0.4, 1.2), lambert(0x9a7a4a)); lid.position.y = 1.2;
-    const s1 = new T.Mesh(new T.OctahedronGeometry(0.25, 0), basic(0xe8c56a)), s2 = s1.clone(); s1.position.set(-0.45, 0.8, 0.62); s2.position.set(0.45, 0.8, 0.62);
-    g.add(b, lid, s1, s2); g.userData.seals = [s1, s2]; g.scale.setScalar(SCALE.chest);        // larger than life so it reads from the gameplay camera
+  _chestMesh(rich) {       // rich: the better Chest (ITEM-09), the same Chest in its richer palette and a little bigger
+    if (BLOCKS.chestCard) { const g = this._blk('chestCard', 1.4 * (rich ? BETTER_CHEST_SCALE : 1), 'max', false); if (rich) richGroup(g); g.userData.seals = []; this.scene.add(g); return g; }       // the block look
+    const g = new T.Group(), hx = h => (rich ? richHex(h) : h);
+    const b = new T.Mesh(new T.BoxGeometry(1.6, 1.0, 1.1), lambert(hx(0x7a5a3a))); b.position.y = 0.5;
+    const lid = new T.Mesh(new T.BoxGeometry(1.7, 0.4, 1.2), lambert(hx(0x9a7a4a))); lid.position.y = 1.2;
+    const s1 = new T.Mesh(new T.OctahedronGeometry(0.25, 0), basic(hx(0xe8c56a))), s2 = s1.clone(); s1.position.set(-0.45, 0.8, 0.62); s2.position.set(0.45, 0.8, 0.62);
+    g.add(b, lid, s1, s2); g.userData.seals = [s1, s2]; g.scale.setScalar(SCALE.chest * (rich ? BETTER_CHEST_SCALE : 1));        // larger than life so it reads from the gameplay camera
     this.scene.add(g); return g;
   }
 
@@ -713,7 +715,7 @@ export class Actors {
         d.position.set(x + Math.sin(face) * 0.62 * sc[0], y + 1.05 * FOE_K + bob, z + Math.cos(face) * 0.62 * sc[0]); d.scale.set(1, 1, 1); d.updateMatrix(); k.eye.setMatrixAt(n, d.matrix);
       }
       counts[ki]++;
-      if (e.ace[i] && cc < 24) { d.position.set(x, y + 2.1 * mgs + 0.4 + Math.sin(t * 3 + i) * 0.08, z); d.rotation.set(0, t * 2.4 + i, 0); d.scale.set(1, 1.5, 1); d.updateMatrix(); this.crests.setMatrixAt(cc++, d.matrix); }
+      if (e.ace[i] && cc < 24) { d.position.set(x, y + 2.1 * mgs + 0.35 + Math.sin(t * 3 + i) * 0.06, z); d.rotation.set(0.12 * Math.sin(t * 2 + i), t * 0.9 + i, 0); d.scale.setScalar(Math.max(1, mgs * 0.9)); d.updateMatrix(); this.crests.setMatrixAt(cc++, d.matrix); }
       if (e.mark[i] > 0) { d.position.set(x, y + 2.3 + Math.sin(t * 4) * 0.1, z); d.rotation.set(0, t * 3, 0); d.scale.set(1, 1.4, 1); d.updateMatrix(); this.marks.setMatrixAt(mc.n++, d.matrix); }
     }
     this._nearN = nearN; this._pops(dt, counts); this._corpses(dt, counts); if (this._hits) this._hits.length = 0;
@@ -731,12 +733,17 @@ export class Actors {
       mesh.position.set(x, y, z); mesh.rotation.y = turnLerp(sp.pface, sp.face, a);
       mesh.rotation.z = sp.dead ? Math.PI / 2 : 0; mesh.position.y = y + (sp.dead ? 0.8 : 0);
       mesh.userData.parts.forEach(m => { if (m.material && m.material.color) m.material.emissive = sp.flash > 0 ? this._white : this._black; });
+      if (sp.role === 'elite' && !sp.dead) {       /* ENEMY-10: every elite wears a crown, floating just over its head and turning slowly; sized to the body, never a label */
+        let cr = this.spCrowns.get(sp); if (!cr) { const k = mesh.scale.x || 1, bb = new T.Box3().setFromObject(mesh), top = (bb.max.y - mesh.position.y) / k; cr = new T.Mesh(crownGeometry(), this._crownMat); cr.frustumCulled = false; cr.userData.top = isFinite(top) && top > 0.5 ? top : 2; cr.userData.s = Math.max(1, Math.min(2.4, cr.userData.top / 2.2)); this.scene.add(cr); this.spCrowns.set(sp, cr); }
+        const k = mesh.scale.x || 1; cr.visible = mesh.visible !== false; cr.position.set(x, mesh.position.y + cr.userData.top * k + 0.3 + Math.sin(t * 3) * 0.06, z); cr.rotation.set(0.12 * Math.sin(t * 2), t * 0.9, 0); cr.scale.setScalar(cr.userData.s * Math.min(1, k / (mesh.userData.base || 1)));
+      } else if (this.spCrowns.has(sp)) { this.scene.remove(this.spCrowns.get(sp)); this.spCrowns.delete(sp); }
     }
     for (const [sp, mesh] of this.specials) if (!spLive.has(sp)) { this.scene.remove(mesh); this.specials.delete(sp); }
+    for (const [sp, cr] of this.spCrowns) if (!spLive.has(sp)) { this.scene.remove(cr); this.spCrowns.delete(sp); }
 
     // chests
     const chLive = this._chLive || (this._chLive = new Set()); chLive.clear();
-    for (const c of g.chests) { if (c.open) continue; chLive.add(c); let m = this.chests.get(c); if (!m) { m = this._chestMesh(); if (c.kind === 'reactor') { m.traverse(o => { if (o.material && o.material.color) { o.material = o.material.clone(); o.material.color.setHex(0xb26bff); if (o.material.emissive) o.material.emissive.setHex(0x3a1560); } }); m.scale.multiplyScalar(1.25); m.userData.reactor = true; } { const col = lightColumn(11, 0.26, c.kind === 'reactor' ? 0xb26bff : 0xffd27a); col.scale.setScalar(1 / m.scale.x); m.add(col); m.userData.col = col; } this.chests.set(c, m); }       /* found by its column of light, not by a label (src/view/column.js) */ if (m.userData.reactor) m.rotation.y = t * 1.2;       // a Fusion Reactor: the chest body in the Fusion violet, larger, turning
+    for (const c of g.chests) { if (c.open) continue; chLive.add(c); let m = this.chests.get(c); if (!m) { m = this._chestMesh(c.kind !== 'reactor' && isBetterChest(c)); if (c.kind === 'reactor') { m.traverse(o => { if (o.material && o.material.color) { o.material = o.material.clone(); o.material.color.setHex(0xb26bff); if (o.material.emissive) o.material.emissive.setHex(0x3a1560); } }); m.scale.multiplyScalar(1.25); m.userData.reactor = true; } { const col = lightColumn(11, 0.26, c.kind === 'reactor' ? 0xb26bff : 0xffd27a); col.scale.setScalar(1 / m.scale.x); m.add(col); m.userData.col = col; } this.chests.set(c, m); }       /* found by its column of light, not by a label (src/view/column.js) */ if (m.userData.reactor) m.rotation.y = t * 1.2;       // a Fusion Reactor: the chest body in the Fusion violet, larger, turning
       m.position.set(c.x, c.y + Math.abs(Math.sin(t * 2 + c.x)) * 0.12, c.z); if (m.userData.col) m.userData.col.userData.fade((0.82 + 0.18 * Math.sin(t * 2.4)) * Math.max(0.12, Math.min(1, (Math.hypot(g.p.x - c.x, g.p.z - c.z) - 3) / 12))); m.userData.seals.forEach((s, i) => { s.rotation.y = t * 2 + i; }); if (Math.random() < dt * 3) fx.spark(c.x + (Math.random() - 0.5) * 1.6, c.y + 1.2 + Math.random(), c.z + (Math.random() - 0.5), 0, 0.6, 0, c.kind === 'reactor' ? 0xb26bff : 0xffe08a, 0.22, 0.5); }
     for (const [c, m] of this.chests) if (!chLive.has(c)) {
       if (c.open) { const q = m.position; fx.beam(q.x, q.y, q.z, 0xffe9a0, 0.9); fx.ring(q.x, q.y, q.z, 3.5, 0xffd56a, 0.5); fx.burst(q.x, q.y + 0.3, q.z, 26, 0xffd56a, 3, 1.5, 0.22, 0.9, 6); fx.cards(q.x, q.y + 0.5, q.z, 3); }

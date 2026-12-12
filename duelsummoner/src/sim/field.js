@@ -318,9 +318,10 @@ export function openLevelOffer(g) {
 }
 // ---- the big desert's chests: one item each ----
 const TIERS4 = ['common', 'rare', 'epic', 'legendary'];
+export const isBetterChest = chest => !!chest && (chest.kind === 'sealed' || !!chest.trophy || !!chest.guaranteed);       // the better Chest (ITEM-09): an elite's Trophy, a sealed chest, a Wager's prize; the view draws it in its richer look
 export function rollItemTier(g, chest) {
   if (g.forceChest) return g.forceChest;       // test hook only
-  const sealed = chest && (chest.kind === 'sealed' || chest.trophy || chest.guaranteed);       // an elite's Trophy, a sealed chest, a Wager's prize: the Elite table
+  const sealed = isBetterChest(chest);       // the better Chest rolls the Elite table
   return rollTier(sealed ? 'elite' : 'chest', rarityCtx(g, (g.stakes || 0) * RARITY.stakesLuck), g.rl);       // the odds, the clock and the stage are all in src/data/rarity.js
 }
 // the app offers only items that have their own picture (opts.itemArt): a chest never shows a card without one (owner, 28 Nov). The picture is the item's it- model
