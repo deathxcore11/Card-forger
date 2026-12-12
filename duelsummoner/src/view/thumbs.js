@@ -7,6 +7,11 @@ const T = window.THREE, SIZE = 192, cache = new Map(), waiting = new Map();
 let R = null, S = null, cam = null; const TG = new Map();       // a target per picture size: SIZE, and twice that for a picture shown large ('<id>@2x': a big moment's creature or chest)
 const target = n => { let t = TG.get(n); if (!t) { t = { rt: new T.WebGLRenderTarget(n, n), buf: new Uint8Array(n * n * 4), cv: document.createElement('canvas') }; t.cv.width = t.cv.height = n; TG.set(n, t); } return t; };
 export function initThumbs(renderer) { R = renderer; }
+// the draws wait their turn: each one renders, reads the pixels back and encodes a PNG on the main thread, so a screen that asks for many at once
+// (Board to Outfit: every outfit of the duelist) used to draw them all in one go and freeze the menu. Now the draws share about 6 ms a frame, at least one each frame
+const jobs = [], raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : f => setTimeout(f, 16); let pumping = false;
+function pump() { const t0 = performance.now(); do { const j = jobs.shift(); try { j(); } catch (e) { console.warn('thumb job', e.message); } } while (jobs.length && performance.now() - t0 < 6); if (jobs.length) raf(pump); else pumping = false; }
+function later(fn) { jobs.push(fn); if (!pumping) { pumping = true; raf(pump); } }
 let fuseArt = null;       // actors.js hands in how a Fusion's body is made: { leaves(id) the parent body ids to load, build(id) fuses it into BLOCKS['fx_' + id] }
 export function setFusionArt(f) { fuseArt = f; }
 function draw(id, n) {
@@ -39,7 +44,7 @@ export function thumbInto(el, id) {
   let L = waiting.get(id); if (L) { L.push(el); return; } L = [el]; waiting.set(id, L);
   const big = /@2x$/.test(id), mid = big ? id.slice(0, -3) : id, n = big ? SIZE * 2 : SIZE;
   const fx = mid.startsWith('fx_') && fuseArt, need = fx ? fuseArt.leaves(mid.slice(3)) : [modelOf(mid)];       // a Fusion's fused body: its parents' bodies load first, then the body is fused (the field's own rule)
-  loadMapModels(need).then(() => { let url = null; try { if (fx) fuseArt.build(mid.slice(3)); url = draw(mid, n) || (fx && need[0] ? draw(need[0], n) : null); }       /* no fused body (the block runtime is missing): its first parent's body, never a blank card */ catch (e) { console.warn('thumb', id, e.message); } cache.set(id, url); waiting.delete(id); if (url) for (const q of L) { q.src = url; q.hidden = false; } });
+  loadMapModels(need).then(() => later(() => { let url = null; try { if (fx) fuseArt.build(mid.slice(3)); url = draw(mid, n) || (fx && need[0] ? draw(need[0], n) : null); }       /* no fused body (the block runtime is missing): its first parent's body, never a blank card */ catch (e) { console.warn('thumb', id, e.message); } cache.set(id, url); waiting.delete(id); if (url) for (const q of L) { q.src = url; q.hidden = false; } }));
 }
 // A board's picture (the Wardrobe, the Deck Box, a board toast): the boards engine's own board for id ('wend-3'), drawn once from above its near side, without its trail
 const BW_ = 288, BH_ = 160; let brt = null, bS = null, bcam = null, bbuf = null, bcv = null;
@@ -63,7 +68,7 @@ export function boardThumbInto(el, id) {
   const key = 'board:' + id; if (!R || !id) return; const have = cache.get(key); if (have) { el.src = have; el.hidden = false; return; }
   if (cache.has(key)) return;
   let L = waiting.get(key); if (L) { L.push(el); return; } L = [el]; waiting.set(key, L);
-  loadBoards().then(ok => { let url = null; if (ok) try { const ch = String(id).replace(/-\d+$/, ''), sp = boardSpec(ch, id); url = sp && sp.id === id ? drawBoard(sp) : null; } catch (e) { console.warn('board thumb', id, e.message); }
-    cache.set(key, url); waiting.delete(key); if (url) for (const q of L) { q.src = url; q.hidden = false; } });
+  loadBoards().then(ok => later(() => { let url = null; if (ok) try { const ch = String(id).replace(/-\d+$/, ''), sp = boardSpec(ch, id); url = sp && sp.id === id ? drawBoard(sp) : null; } catch (e) { console.warn('board thumb', id, e.message); }
+    cache.set(key, url); waiting.delete(key); if (url) for (const q of L) { q.src = url; q.hidden = false; } }));
 }
 export { HAND_BODY, summonArt } from '../data/summonArt.js';
