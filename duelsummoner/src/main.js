@@ -400,6 +400,7 @@ function beginNow(mode, sel) {
   ended = false; plateIdol = false; sigils.length = 0; lastFusions = 0; holdT = 0; seenSp.clear(); fx.push = 0; capBurstDone = false; tb.on = false; tb.fired = false; fx.dir.newRun(); fx.stopB.log.length = 0; fx.stopB.last = -1e9; fx.stopLog.length = 0; game.opts.meta = simMeta(save.meta); bars.reset(); mouthWant(); game.reset(/[?&]seed=(\d+)/.test(DQ) ? +/[?&]seed=(\d+)/.exec(DQ)[1] : Date.now() & 0xffff, duelist); game.acc = 0; input.yaw = 0; input.pitch = 0; startYawDue = true; chase.reset(); input.keys = {};
   for (const m of actors.monsters.values()) scene.remove(m); actors.monsters.clear();
   for (const m of actors.specials.values()) scene.remove(m); actors.specials.clear();
+  for (const m of actors.spCrowns.values()) scene.remove(m); actors.spCrowns.clear();       /* the elites' crowns go with them */
   for (const m of actors.chests.values()) scene.remove(m); actors.chests.clear();
   if (skyFor(game)) skyPrep();       // a run that can reach the sky arena: its place made now, behind the loading card, so the last Mouth only lays it (view/skyview.js)
   drawHud(game, true); setMode('play'); lock();
@@ -755,6 +756,7 @@ function soundFor(type, a, b, c, data) {
   if (type === 'line') { const r = game && game.p && game.p.ride; SD.event('line', data, r ? r.chainUp | 0 : 0, BOWL.chainMax + 1); return; }       // the bowl line's pay step and its top: the ride ladder climbs exactly with the multiplier
   if (type === 'dueltell') { const code = DUELTELL[c | 0], P = SD.place(a, b, 0); if (code && P.gain > -32) play(code, { pan: P.pan, lp: P.lp, wet: P.wet, gain: P.gain }); return; }       // a world duelist's tell, placed and at once (the pack's rival cues, made to the duel's own tell lengths)
   if (type === 'slide180') { play('SF010', { gain: -4 }); return; }
+  if (type === 'placeEnter') { SD.event('placename', 0, 0, 0, data); return; }       /* UI-11: the sound director's Place chime (PL_PLACE), tuned to the band's chord and landed on the next beat */
   if (type === 'parkin' || type === 'objlit') return;       // (park objectives: the view sends the beacons and the card's figure; zonefill and parkpick go on to the director)       // the Powerslide 180: the pack's slide (the carve's spray loop goes on under it)
   SD.event(type, a, b, c, data);
 }
@@ -791,6 +793,8 @@ function onEvent(type, a, b, c, data) {
   else if (type === 'banked') { rideBanked(data); schoolDid('banked'); }
   else if (type === 'flowup') { showBanner('FLOW x' + data); if (data >= 2) musicSting('gearUp', data); }
   else if (type === 'sealcrack') { sealToast.crack(); fx.ring(ip.x, ip.y + 0.2, ip.z, 2.4, 0xb8913f, 0.5); fx.burst(ip.x, ip.y + 0.2, ip.z, 14, 0xd8b86a, 3, 1.2, 0.16, 0.6, 8); }       // a feat broke an Oath seal: the Oath itself is named on the results screen
+  else if (type === 'placeEnter') { if (kit && kit.place) kit.place(data); }       /* UI-11: the Place's name slides in on the next beat (the kit's area plate), the chime is in soundFor */
+  else if (type === 'brokerTier' || type === 'brokerStart') { const B = game.world && game.world.broker, hx = [0xd9cfb8, 0x4f9bf0, 0xb06cf0, 0xffbf2a][c | 0] || 0xd9cfb8; if (B) { fx.ring(B.x, B.y + 2.2, B.z, 1.6 + (c | 0) * 0.4, hx, 0.5); fx.burst(B.x, B.y + 2.3, B.z, 10 + 6 * (c | 0), hx, 2.5, 1.2, 0.2, 0.7, 6); } }       /* GOAL-19: his hat changes colour as a mark is reached; a small pop at the hat says it changed */
   else if (type === 'duelmeet') { if (kit && kit.meet) kit.meet(data); }       /* a duelist met: the kit shows the meeting over the ride until the duel begins */
   else if (type === 'duelon') { if (kit && kit.meetEnd) kit.meetEnd().forEach(t => onEvent('banner', 0, 0, 0, t)); }       /* the meeting ends as the duel starts, and a banner that waited for it (a Hard hint) shows now */
   else if (type === 'banner' && kit && kit.meeting && kit.meeting(data)) { /* the meeting's own line is on its plate; any other banner waits for the duel */ }
@@ -1028,7 +1032,7 @@ function landmarkTags() {
     const spentFor = o => { if (!doneAt.has(o)) doneAt.set(o, performance.now()); return performance.now() - doneAt.get(o) < 3000; };       // a 'used' label fades out after 3 s (the object keeps its used colour)
     for (const s of W.stones || []) if (!s.used || spentFor(s)) add(s, s.used ? 'Witness Stone: used' : 'Witness Stone: 1 item of 3', s.used ? 'spent' : 'free', 2.1);
     for (const s of W.shrines || []) if (!s.done || spentFor(s)) add(s, s.done ? 'Shrine of Tribute: done' : game.big ? (SHRINE_ASK[s.form] || SHRINE_ASK.stand) : 'Shrine of Tribute: hold the ring, pick a boon', s.done ? 'spent' : 'free', 2.4);
-    if (W.broker) add(W.broker, 'The Broker', 'shop', 2.6);
+    if (W.broker) add(W.broker, 'The Broker', 'shop', 2.6);       /* no longer a shop (GOAL-19): his name alone; his hat shows the tier */
     if (W.altar && (!W.altar.used || spentFor(W.altar))) add(W.altar, W.altar.used ? 'Altar: used' : 'Altar of Tribute: banish or tribute', W.altar.used ? 'spent' : 'seal', 2.4);
     for (const c of W.cchests || []) if (!c.open) add(c, c.trophy ? 'Chest' : 'Chest', 'free', 1.9, CHEST_REACH);       // no chest is ever bought, so a chest's tag is its name alone (owner, 10 Dec)
   }
