@@ -6,7 +6,9 @@
 //   - stays on: it steers against the lean until the rail runs out (a rail in pieces is one rail), and hops only for a red tell or a finished shrine;
 //   - is not perfect: about every 4 s of grinding it looks away (avg), for 0.3 to 0.7 s, more often in a crowd, so long grinds can tip into a bail
 //     (that is what Balance and Steady are about, and what a real rider does);
-//   - rides the shrines that are ridden: a Ring Shrine's ring rail (two laps, then off) and a Bowl Shrine's three laps inside its stones.
+//   - rides the shrines that are ridden: a Ring Shrine's ring rail (two laps, then off) and a Bowl Shrine's three laps inside its stones, within 120 m.
+//     (Round 3: shrines stream in a few hundred metres off, so it met almost none; with the reach at 400 m it tried a Bowl Shrine 10 times and never
+//     finished the three laps in 20 s, and bailed far more. Shrine riding is not good enough yet to read Full Moon Seal.)
 // Everything it decides uses its own generator, so the sim's streams are never touched. stats() reads what it did.
 import { railsNear } from '../src/sim/rails.js';
 import { shrineCourse } from '../src/gen/world/world.js';
