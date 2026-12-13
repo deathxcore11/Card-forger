@@ -1,6 +1,6 @@
 // The family traits (SUM-02, LEDGER-12 f; Randall's yes 11 Dec): every base summon of a family carries the family's one shared trait, and each trait is one rule here.
 // The words are the plan's (src/data/roster-plan.gen.js families[].trait, shown on the card by roster.js familyTrait). Numbers the words leave open are TRAIT below, starting values.
-// Built so far: every written trait except Shadow ("cannot be targeted": a summon has no hit points and nothing targets it) and Fossil ("return after being knocked out": a summon is never knocked out).
+// Built: every written trait. Shadow (SUM-14): an enemy a Shadow summon hits cannot target the rider for 1 s, its aimed shots included (enemies.js). Fossil (SUM-14): traitSave. Seed Drift: traitShot and traitDrift.
 // Core and Song: D5 (his yes 11 Dec 1:04 PM ET). Only a base summon carries a trait; a Fusion, God or Secret does not.
 // Pure sim: no browser, no clock, no random of its own (the combat stream is the caller's).
 import { rosterOf } from '../data/roster.js';
@@ -8,7 +8,7 @@ import { heightAt } from './terrain.js';
 import { solidAt } from './colliders.js';
 import { CC } from '../data/moves.js';
 import { each, fusionState, putCC } from './fusion.js';
-import { dropPickup, PICK_COIN, damageEnemy, setChainGrow } from './combat.js';
+import { dropPickup, PICK_COIN, damageEnemy, setChainGrow, addFx } from './combat.js';
 import { BEAT } from './beat.js';
 import { healP } from './items4.js';
 
@@ -20,7 +20,7 @@ export const TRAIT = {
   mountain: { mul: 1.2, rise: 1 }, dune: { slow: 0.15, drop: 0.5, keep: 4, r: 1.6, max: 10 }, swamp: { slow: 0.10 }, garden: { every: 40, heal: 1 },
   'core-fire': { mul: 1.2 }, 'core-lightning': { grow: 1.1 }, 'core-ice': { mul: 1.15 }, 'core-light': {}, 'core-dark': { lp: 1, gap: 2 }, 'core-earth': { secs: 2 }, 'core-poison': {}, 'core-wind': { more: 0.3 }, song: { mul: 1.15, span: 0.125 },
   shadow: { secs: 1, every: 5 }, fossil: { rest: 20 },
-  fang: { capMul: 2 }, flock: { per: 0.04 }, twister: { mul: 1.2 }, 'seed-drift': { r: 9, turn: 3.2 }, fungus: { r: 2.4, t: 4 }, 'frozen-sea': {}, 'stained-glass': {}
+  fang: { capMul: 2 }, flock: { per: 0.04 }, twister: { mul: 1.2 }, 'seed-drift': { r: 9, turn: 3.2, min: 0.6, streak: 0.25 }, fungus: { r: 2.4, t: 4 }, 'frozen-sea': {}, 'stained-glass': {}
 };
 const FAM = new Map();
 export function famOf(id) { let f = FAM.get(id); if (f === undefined) { const r = rosterOf(id); f = r && r.kind === 'basic' && r.family ? r.family : ''; FAM.set(id, f); } return f; }
@@ -117,6 +117,19 @@ export function traitHurt(g, n) { const r = g.p.ride; return r && r.grind && onF
 // Seed Drift: a shot fired by its summon turns a little toward the nearest enemy each tick (weapons.js updateShots reads s.drift)
 export function traitShot(g, s, i) { if (s.drift && famOfM(ownerOf(g)) === 'seed-drift') s.drift[i] = 1; }
 export const DRIFT = TRAIT['seed-drift'];
+// Seed Drift on the remade moves (13 Dec): of the eight Seed Drift summons only the Dandelion Mouse fires a travelling shot, and that one is a Seeker that homes already,
+// so the rule above never had a shot to turn. Their other shots are strikes that fly or fall to a point and land after a beat (src/sim/fusion.js 'burst': a Spit, a Dive,
+// a Fall, a Pounce, a Mortar). Such a strike from a Seed Drift summon drifts in flight onto the enemy nearest the point it was aimed at, within DRIFT.r, and a wind streak
+// shows the drift. Slash and Roll hit at once and have nothing in flight to drift. Event: seeddrift (from x, from z, 0, { x, z }) for the view and the sound.
+export function traitDrift(g, ev, color) {
+  if (famOfM(ev.own) !== 'seed-drift' || !g.en) return false;
+  const n = g.nearest(ev.x, ev.z, DRIFT.r); if (n < 0) return false;
+  const e = g.en, x0 = ev.x, z0 = ev.z, dx = e.x[n] - x0, dz = e.z[n] - z0; if (dx * dx + dz * dz < DRIFT.min * DRIFT.min) return false;
+  ev.x = e.x[n]; ev.z = e.z[n];
+  addFx(g, { type: 'bolt', owner: 0, el: 'wind', x: x0, y: heightAt(x0, z0) + 1.2, z: z0, x2: ev.x, y2: e.y[n] + 0.9, z2: ev.z, dur: DRIFT.streak, color, seed: n });
+  g.emit('seeddrift', x0, z0, 0, { x: ev.x, z: ev.z }); g.seedDrifts = (g.seedDrifts | 0) + 1;
+  return true;
+}
 const BEATSUB = BEAT.sub;
 // Core Lightning: each jump of a chain it starts hits 10% harder than the one before (combat.js chain reads it)
 setChainGrow(g => (famOfM(ownerOf(g)) === 'core-lightning' ? TRAIT['core-lightning'].grow : 1));

@@ -26,7 +26,7 @@ import { lingerK, holdK, spreadChance, echoK, overtureK, tf, tfBest } from './to
 import { moveKit, MV, TW, CC } from '../data/moves.js';
 import { BEAT } from './beat.js';
 import { teachMark, teachPush, teachReaction, teachPoison } from './teach.js';
-import { traitDmg, traitCastStart, traitCastEnd, traitHit, traitStatusLen, traitVenomCap, traitPoisoned, traitDeath, traitTick, traitApplied, ownerOf } from './traits.js';
+import { traitDmg, traitCastStart, traitCastEnd, traitHit, traitStatusLen, traitVenomCap, traitPoisoned, traitDeath, traitTick, traitApplied, ownerOf, traitDrift } from './traits.js';
 
 const ELS = ['fire', 'lightning', 'ice', 'poison', 'wind', 'earth', 'light', 'dark'], EI = Object.fromEntries(ELS.map((e, i) => [e, i]));
 const COL = { fire: 0xf08040, ice: 0x8fd8f0, lightning: 0xffe060, poison: 0x8ad048, wind: 0xbfeee0, earth: 0xc09050, light: 0xfff0b0, dark: 0x8a5ac0 };
@@ -582,7 +582,7 @@ function runEvent(g, S, ev) {
   if (ev.kind === 'rxArc') { let px = ev.x, pz = ev.z; g.emit('reaction2', ev.x, ev.z, 0, 'Magnetise'); g.inReact = 1; each(g, ev.x, ev.z, ev.r, -1, j => { addFx(g, { type: 'bolt', owner: 0, el: 'lightning', x: px, y: heightAt(px, pz) + 1, z: pz, x2: e.x[j], y2: e.y[j] + 0.9, z2: e.z[j], dur: 0.2, seed: j + 1, w: 0.1 }); px = e.x[j]; pz = e.z[j]; damageEnemy(g, j, ev.n, { elem: bit('lightning') | bit('earth'), noChain: true }); }); g.inReact = 0; return; }       // Magnetise's arc through the clump (D2)
   if (ev.kind === 'layer') { g.castTag = (ev.lp ? 1 : 0) | (ev.shard ? 2 : 0); g.fxOwn = ev.own; const r = cast(g, ev.B, ev.k, ev.x, heightAt(ev.x, ev.z) + 1, ev.z, ev.skip, ev.lvl, null, ev.face, ev.fixed, ev.sc); g.castTag = 0; g.fxOwn = undefined;
     if (r && ev.k >= 1) g.emit('payload', ev.x, ev.z, ev.k, ev.B.id); return; }       // a later layer went off: its move's sound plays now (src/view/sound-director.js payload)
-  if (ev.kind === 'burst') { const ctx = { lvl: ev.lvl, sc: ev.sc || 1, per: [], lp: ev.lp, shard: ev.shard, knot: ev.knot, own: ev.own, sx: ev.sx, sz: ev.sz }, BD = ev.B.chain[ev.k].d; let stag = 0;
+  if (ev.kind === 'burst') { traitDrift(g, ev, COL.wind); const ctx = { lvl: ev.lvl, sc: ev.sc || 1, per: [], lp: ev.lp, shard: ev.shard, knot: ev.knot, own: ev.own, sx: ev.sx, sz: ev.sz }, BD = ev.B.chain[ev.k].d; let stag = 0;
     if (ev.B.T && ev.B.T.crowd && CROWDED[BD]) { let n = 0; each(g, ev.x, ev.z, ev.r, -1, () => { n++; }); ctx.sc *= 1 + Math.min(TW.crowd.cap, TW.crowd.per * n); if (ev.B.chain[ev.k].el === 'earth') stag = Math.min(TW.crowd.stagCap, TW.crowd.stag * n); }       /* the crowd twist on a move that already aims at the densest group: the bigger the group it lands in, the harder (an Earth one Staggers longer) */
     addFx(g, { type: 'ring', owner: 0, el: ev.B.chain[ev.k].el, x: ev.x, y: heightAt(ev.x, ev.z) + 0.3, z: ev.z, r: ev.r, dur: 0.35, color: COL[ev.B.chain[ev.k].el] }); each(g, ev.x, ev.z, ev.r, -1, (j, dx, dz) => { if (ev.root) e.root[j] = Math.max(e.root[j], ev.root * holdK(g)); hit(g, ev.B, ev.k, j, ctx); if (stag && e.alive[j] && e.root[j] > 0) e.root[j] += stag * holdK(g); if (ev.knock && e.alive[j] && !e.ace[j]) knock(g, j, dx, dz, ev.knock); }); spHit(g, ev.B, ev.k, ev.x, ev.z, ev.r, ctx, 1); return; }
   if (ev.kind === 'twring') { burstAt(g, ev.B, ev.k, ev.x, ev.z, ev.r, { lvl: ev.lvl, sc: ev.sc, own: ev.own }, ev.share, -1); return; }       // an echo or a fuse going off

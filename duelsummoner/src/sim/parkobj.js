@@ -219,6 +219,7 @@ function take(g, S, PS, k) {
       if (n >= PARKOBJ.shards) g.event('banner', 'Three card shards. You can buy the summon now.'); break; }
     case 'hourglass': if (PS.secs) PS.clock += PARKOBJ.hourglass; g.emit('parkpick', k.x, k.z, 0, 'hourglass'); break;
     case 'letter': { const L = PS.pickups.filter(q => q.item === 'letter').sort((a, b) => a.order - b.order), n = L.filter(q => q.taken).length, all = n >= L.length;
+      if (all) g.wordsRead = (g.wordsRead | 0) + 1;       // a Word read (the Tallyman's way in counts them: src/sim/court-ways.js)
       g.emit('parkpick', k.x, k.z, all ? -1 : n, 'letter'); g.event('banner', L.map(q => (q.taken ? q.ch.toUpperCase() : '_')).join(' '));
       if (all && PS.altar && !PS.altar.woke) { PS.altar.woke = true; const D = wakeAltar(g, PS.altar.who, PS.altar.x, PS.altar.z); const WORD = altarWord(PS.altar.who); g.emit('parkword', PS.altar.x, PS.altar.z, D ? 1 : 0, WORD);
         g.event('banner', D ? WORD.toUpperCase() + '. The altar opens: ' + D.name + ' rises and waits for you.' : WORD.toUpperCase() + ' spelled.'); }

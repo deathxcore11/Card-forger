@@ -7,14 +7,13 @@ import { emptyRecord } from '../src/sim/input.js';
 import { runResults } from '../src/sim/results.js';
 import { defaultMeta, simMeta, applyRun } from '../src/core/meta.js';
 import { courtMeta } from '../src/core/court.js';
-import { godToMeet, godDeck, courtOpenFor } from '../src/sim/court-fight.js';
+import { godToMeet, godDeck } from '../src/sim/court-fight.js';
 
 const run = (g, n) => { for (let i = 0; i < n; i++) g.tick(emptyRecord()); };
-test('the god a run meets: the four in order, the King last; the Court opens on every map cleared on Hard', () => {
+test('the god a run meets: the four in order, the King last (the Court opens by its ways in now: test/court-ways.test.js)', () => {
   assert.equal(godToMeet({}), 'doorwright'); assert.equal(godToMeet({ doorwright: 'hard', lookingsky: 'hard' }), 'tallyman');
   assert.equal(godToMeet({ doorwright: 'hard', lookingsky: 'hard', tallyman: 'hard', choir: 'hard' }), 'kinginyellow');
   assert.equal(godDeck('choir')[0], 'cg-choir-drowned-bell'); assert.equal(godDeck('choir').length, 4);
-  assert.ok(!courtOpenFor(['a', 'b'], m => m === 'a')); assert.ok(courtOpenFor(['a', 'b'], () => true));
 });
 test('a god fight starts after the last boss on Hard, deals its summons by act, and a win records the unlock', () => {
   const meta = defaultMeta(), g = new Game(5, { oldGen: true, mode: 'run', difficulty: 'hard', duelist: 'kael', offers: false, court: 'doorwright', meta: simMeta(meta) }); g.god = true;
