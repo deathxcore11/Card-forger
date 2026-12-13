@@ -10,7 +10,7 @@
 import { MAT, SIM_MAT, MAT_NAME } from './places.js';
 import { activePalette, defaultPaletteFor, compilePalette, lookNames } from './palette.js';
 
-export const STYLE_MAPS = ['desert'];       // the maps with a palette of their own; any other map reads the desert's and is warned
+export const STYLE_MAPS = ['desert', 'ashen-orchard'];       // the maps with a palette of their own (each in src/data/palettes); any other map reads the desert's and is warned
 export const TINT_K = 0.45;       // how strongly a col is laid over the surface's own colour
 // the old MAT names of a surf word, as palette mats
 const OLD_SURF = { pave: 'paving', pave2: 'worn-paving', terr: 'terrace', step: 'steps', stone: 'stone', ledge: 'ledge-stone', pool: 'pool-tile', chan: 'channel', sand: 'sand', soil: 'dark-soil', metal: 'metal', wood: 'wood' };
