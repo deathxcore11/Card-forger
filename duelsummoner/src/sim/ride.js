@@ -99,7 +99,7 @@ function specialTick(g, r, F, flipP, grabP, grindP, specialP) {
 function bank(g, r) {
   const special = !!r.combo.special, n = r.combo.n, v = Math.round(comboValue(r.combo) * lineMul(r)), F = flowOf(g); r.combo = newCombo(); if (v <= 0) return;
   if (g.mods.landPip > 0 && (g.t - (g.landPipAt === undefined ? -1e9 : g.landPipAt)) >= landPipSec(g.mods.landPip)) { g.landPipAt = g.t; giveWard(g, 'landing'); }       // Boon of the Clean Landing: a banked landing gives a shield pip, at most one per its wait
-  teachBank(g, n);       // tricks landed, and the most in one combo (the item unlock tasks, src/sim/teach.js)
+  teachBank(g, n, v);       // tricks landed, and the most in one combo (the item unlock tasks, src/sim/teach.js)
   const fill = g.v2 ? x4Bank(g, v, n) : 1, top = g.v2 ? flowTop(g) : 5;       // the 5 Dec items: Lone Wolf fills Flow faster, Ledger of Lines and Overture Reed count the line, Rally Flag drops; Phoenix Board holds Flow at x4
   F.meter = Math.min(1, (F.meter || 0) + v * (RIDE.meterPerPoint || 1 / 2500)); r.bankSpecial = special;
   F.idle = 0; F.xp += v * fill; F.banked += v; if (v > F.best) F.best = v;

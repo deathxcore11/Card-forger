@@ -27,7 +27,7 @@ const passGold = (g, n) => { if (g.big) return payGold(g, 'places', n); g.coins 
 import { ENCOUNTERS } from '../data/encounters.js';
 import { elemBits } from '../data/elements.js';
 import { X4 } from '../data/items4.js';
-import { teachTier, teachFusion, teachAltar, fieldBest } from './teach.js';
+import { teachTier, teachFusion, teachAltar, teachSummonIn } from './teach.js';
 import { healP, offerExtra, stepsPerLevel, keepAllMods, eggWarm, x4Spell, x4, x4Tribute } from './items4.js';
 import { tomeStats, tomeStep, tf, leaves } from './tomes.js';
 import { TOMES, stepLine, BOUND_PAGES } from '../data/tomes.js';
@@ -400,7 +400,7 @@ function applyCard(g, c) {
       const zok = k => !(g.x4s && g.x4s.leash === k && (c.rarity || 'common') !== 'common');       // Twin Leash's zone holds only a common summon
       let i = f.monsters.findIndex((x, k) => !x && f.bonusM[k] > 0 && zok(k)); if (i < 0) i = f.monsters.findIndex((x, k) => !x && zok(k));
       if (i < 0 && c.swap >= 0 && f.monsters[c.swap] && f.monsters[c.swap].id === c.swapFor) { i = c.swap; f.monsters[i] = null; }       // a swap card: the summon it names leaves its zone
-      if (i >= 0) { const start = Math.min(monsterMax(c.id), Math.max(1 + f.bonusM[i], g.v2 ? v2Egg(g) : 1)); f.bonusM[i] = 0; f.monsters[i] = newMonster(c.id, start, g.rcos); if (c.roll) { f.monsters[i].rar = c.rarity; f.monsters[i].rm = c.roll; } fieldBest(g); g.event('summon', c.id); if (start > 1) g.event('banner', def(c.id).name + ' starts at level ' + start + ' (Tribute).'); }
+      if (i >= 0) { const start = Math.min(monsterMax(c.id), Math.max(1 + f.bonusM[i], g.v2 ? v2Egg(g) : 1)); f.bonusM[i] = 0; f.monsters[i] = newMonster(c.id, start, g.rcos); if (c.roll) { f.monsters[i].rar = c.rarity; f.monsters[i].rm = c.roll; } teachSummonIn(g, f.monsters[i]); g.event('summon', c.id); if (start > 1) g.event('banner', def(c.id).name + ' starts at level ' + start + ' (Tribute).'); }
     }
   } else if (c.kind === 'spell' || c.kind === 'trap') {
     const s = f.spells.find(x => x && x.id === c.id), mul = c.mul || 1, hp0 = g.p.maxHp;

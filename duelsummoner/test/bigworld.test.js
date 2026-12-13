@@ -160,8 +160,8 @@ test('unlock ladder: a fresh save starts small (the 2 free duelists, 16 cards (4
   for (const rows of F.saves) { const s = defaultMeta(); let unlockedRuns = 0, prev = 0;
     for (const st of rows) { for (const k of Object.keys(st)) { const [a, b] = k.split('.'); if (a === 'total') s.totals[b] = st[k]; else if (a === 'best') s.best[b] = st[k]; else if (a === 'found') s.itemsFound = Array.from({ length: st[k] }, (_, n) => 'found-' + n); }
       evaluateQuests(s); if (s.ready.length > prev) unlockedRuns++; prev = s.ready.length; }
-    const commons = s.ready.filter(id => ALL_ITEMS[id] && ALL_ITEMS[id].rarity === 'common').length; if (unlockedRuns >= 7 && commons >= 10) saves++; }
-  assert.ok(saves >= 3, 'saves with an unlock in 7 of the first ten runs and 10 of 13 Commons by run 10: ' + saves + ' of 4');
+    const commons = s.ready.filter(id => ALL_ITEMS[id] && ALL_ITEMS[id].rarity === 'common').length; if (unlockedRuns >= 6 && commons >= 10) saves++; }
+  assert.ok(saves >= 3, 'saves with an unlock in 6 of the first ten runs and 10 of 13 Commons by run 10 (7 of 10 before the 15 feats became N times, 12 Dec, since those feats were what unlocked early): ' + saves + ' of 4');
 });
 function ITEMS_COUNT() { return Object.keys(ALL_ITEMS).length; }
 
