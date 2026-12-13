@@ -1,6 +1,7 @@
 // The Court Beyond the Seal and the two starters (Bible DUEL-33, DUEL-36, DUEL-37, DUEL-42): Wend and Senna ride from the first minute; a god is played once it is beaten and its use is bought.
 // Registers the duelists, Dawn Wren (Senna's main), the 20 Court God summons and the 34 secret summons as playable cards. The names, elements, jobs and texts are the Library's;
 // the attack NUMBERS are the job's own template (the same one the roster's basics get), not tuned: the Bible's numbers for these are still open.
+import { KIT_TEXT } from './starterkit.js';
 import { MONSTERS, DUELISTS } from './cards.js';
 import { ANSWERS } from './answers.js';
 import { COURT_GODS, COURT_STARTERS, COURT_SKINS, COURT_SUMMONS, SECRET_SUMMONS } from './court.gen.js';
@@ -39,8 +40,8 @@ for (const s of COURT_SUMMONS) { add(s.id, s.name, s.element, s.job, 'court', s.
 // the duelists: Wend's main is the basic Dust Lark (DUEL-27; the Library's second Dust Lark is only its look in his house), Senna's Dawn Wren, a god's its starting God summon
 export const STARTER_SUMMON = { wend: 'dust-lark', senna: 'sx-senna-dawn-wren' };
 for (const g of COURT_GODS) STARTER_SUMMON[g] = COURT_SUMMONS.find(s => s.god === g && s.starting).id;
-DUELISTS.wend = { name: 'Wend, the Latecomer', start: STARTER_SUMMON.wend, second: null, court: 'starter', rideStyle: { name: 'Every Road', text: 'He rides every map as his own.' } };
-DUELISTS.senna = { name: 'Senna, the Forerunner', start: STARTER_SUMMON.senna, second: null, court: 'starter', rideStyle: { name: 'Forerunner', text: 'She rides a little ahead, singing.' } };
+DUELISTS.wend = { name: 'Wend, the Latecomer', start: STARTER_SUMMON.wend, second: null, court: 'starter', rideStyle: { name: KIT_TEXT.wend.card, text: KIT_TEXT.wend.trait }, passive: KIT_TEXT.wend.passive };       // kits: src/sim/starterkits.js (13 Dec)
+DUELISTS.senna = { name: 'Senna, the Forerunner', start: STARTER_SUMMON.senna, second: null, court: 'starter', rideStyle: { name: KIT_TEXT.senna.card, text: KIT_TEXT.senna.trait }, passive: KIT_TEXT.senna.passive };
 for (const g of COURT_GODS) DUELISTS[g] = { name: GOD_NAMES[g], start: STARTER_SUMMON[g], second: null, court: 'god', rideStyle: { name: 'The Court', text: 'A god of the Court Beyond the Seal.' } };
 
 // what a god's beaten-ness opens (DUEL-37): its starting God summon on any win; the other three on Hard

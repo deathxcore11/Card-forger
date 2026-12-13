@@ -1,4 +1,4 @@
-// The desert's eight duelist kits (Bible ch.10, DUEL-24; UNLOCK-14 homes): each duelist's ride card trait and passive, as the duelist data words them
+// The duelists' kits: the desert's eight (below) and the two starters, Wend and Senna (STARTER_KIT). Bible ch.10, DUEL-24; UNLOCK-14 homes: each duelist's ride card trait and passive, as the duelist data words them
 // (src/data/duelists.gen.js card / trait / passive). Brann, Pell, Juno, Straw, Vesh and Corvin are the Bible's words; Nemesh and Thrum were drafted on 13 Dec and
 // taken by Randall's tap the same day ("Yes, build both as drafted", 9:46 AM ET). Kael (ride.js), Rook (wires.js, tomes.js), Mira (ride.js) and Oren (field.js) keep
 // their own older hooks.
@@ -48,6 +48,17 @@ export const KIT = {
 };
 export const KIT_IDS = Object.keys(KIT);
 
+// The two starters' kits (Bible DUEL-15, DUEL-35; Randall's tap "Yes, as drafted" 13 Dec 9:31 AM ET; built by "Deep polish Duel Summoner" in 79f71a10 as starterkits.js,
+// folded in here so the ride has one set of hooks). Equal in every number: Wend, the Latecomer, is paid for finishing, Senna, the Forerunner, for starting.
+//   Wend, Blank Card.  Arrives Late: a clean landing that ends a grind or manual gives 25% more Flow.  The One Who Arrives: for 3 s after a clean landing, summons attack 10% faster.
+//   Senna, Folded Card. Gone Ahead: the first trick of every combo gives 25% more Flow.  First Light: for 3 s after a combo starts, summons attack 10% faster.
+// "Clean landing" is a bank (src/sim/ride.js bank: every clean landing, a manual set down, a line closed); a sloppy landing is still clean, a bail never banks.
+import { STARTER_KIT, KIT_TEXT } from '../data/starterkit.js';       // (data, so src/data/court.js can read the words without loading the sim)
+export { STARTER_KIT, KIT_TEXT };
+// the attack-speed share the starters' passive gives now (kitRate folds it in)
+export const kitHaste = g => (g.kitHasteT !== undefined && g.t < g.kitHasteT ? STARTER_KIT.haste : 0);
+const haste = g => { g.kitHasteT = g.t + STARTER_KIT.hasteSec; };
+
 const who = g => (g.field && g.field.duelist) || '';
 const is = (g, id) => who(g) === id;
 const K = g => g.kitS || (g.kitS = { junoStep: 1, junoAt: -1e9, riddle: -1, riddleT: 0, dblSrc: -1, dblUntil: -1, bar: -1, saved: -1, flips: 0 });
@@ -66,14 +77,18 @@ export const kitTop = g => (is(g, 'juno') ? 1 + KIT.juno.top : veshLow(g) ? 1 + 
 // the spin rate's multiplier (ride.js): Brann's heavy card
 export const kitSpin = g => (is(g, 'brann') ? KIT.brann.spin : 1);
 // a trick was added to the open combo (ride.js addTrick), worth v: Pell's coin, Nemesh's fifth trick. What they add counts toward Flow only (c.kitFlow), paid when it lands.
-export function kitTrick(g, c, name, v) {
-  const d = who(g); if (d !== 'pell' && d !== 'nemesh') return;
+export function kitTrick(g, c, name, v, auto) {
+  const d = who(g);
+  if (d === 'senna') { if (c.n === 1) { c.first = v; haste(g); } return; }       // Senna: the first trick of a combo, the ground's own included
+  if (auto || (d !== 'pell' && d !== 'nemesh')) return;
   if (d === 'pell') { const S = K(g); S.flips++; if (hash(g.seed | 0, S.flips) & 1) { c.kitFlow = (c.kitFlow || 0) + v; c.heads = (c.heads | 0) + 1; } }
   else if ((c.own = (c.own | 0) + 1) % KIT.nemesh.every === 0) { c.kitFlow = (c.kitFlow || 0) + v; c.tablet = true; }
 }
 // a combo banked (ride.js bank): the Flow it adds beyond its own (v is its value, fill the items' Flow fill). c is the combo that just landed.
 export function kitBankFlow(g, c, v, fill) {
   const d = who(g); let x = 0;
+  if (d === 'wend') { haste(g); return (c.gr > 0 || !!c.names.Manual)       /* c.gr: the grinds this combo holds (ride.js grind start) */ ? v * fill * STARTER_KIT.flow : 0; }
+  if (d === 'senna') return c.first > 0 && c.pts > 0 ? v * fill * STARTER_KIT.flow * Math.min(1, c.first / c.pts) : 0;
   if ((d === 'pell' || d === 'nemesh') && c.kitFlow > 0) x += c.kitFlow * Math.max(1, Object.keys(c.names).length) * fill;       // the trick's own share, as the combo counts it
   if (d === 'straw') x += v * fill * (KIT.straw.flow - 1);
   if (d === 'thrum' && onTheBeat(g)) x += v * fill * KIT.thrum.beatFlow;
@@ -109,7 +124,8 @@ export function kitDmg(g) {
 }
 // the attack rate's multiplier (monsters.js): Juno's Tailwind, the best Flow step held in the last 3 s
 export function kitRate(g) {
-  if (!is(g, 'juno')) return 1; const S = K(g), st = g.rflow ? g.rflow.step : 1;
+  const d = who(g); if (d === 'wend' || d === 'senna') return 1 + kitHaste(g);
+  if (d !== 'juno') return 1; const S = K(g), st = g.rflow ? g.rflow.step : 1;
   if (st >= S.junoStep) { S.junoStep = st; S.junoAt = g.t; } else if (g.t - S.junoAt > KIT.juno.keep) { S.junoStep = st; S.junoAt = g.t; }
   return 1 + KIT.juno.rate * (S.junoStep - 1);
 }

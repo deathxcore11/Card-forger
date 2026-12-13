@@ -41,7 +41,7 @@ for (const d0 of CAST) {
   if (!MONSTERS[main]) throw new Error('duelist ' + d.id + ': no main summon ' + main);
   DUELISTS[d.id] = Object.assign({ second: null }, had, {
     name: had.court ? had.name : d.name + ', ' + d.title, start: main, group: d.group, map: d.map, mapName: d.mapName, order: d.order, element: d.element,
-    model: d.model, mouth: d.mouth, mouthName: d.mouthName, rideStyle: had.rideStyle || (d.card ? { name: d.card, text: d.trait } : null), passive: d.passive,
+    model: d.model, mouth: d.mouth, mouthName: d.mouthName, rideStyle: had.rideStyle || (d.card ? { name: d.card, text: d.trait } : null), passive: d.passive || had.passive || '',
     line: d.line, idle: d.idle, hint: d.hint, lore: d.lore, hunt: d.hunt || null, summons: d.summons || null, unlock: unlockOf(d) });
 }
 // the four secret duelists with a way of their own (UNLOCK-16): earned on their way's map, which the lock line names; built only where the way runs (src/data/secretWakes.js)

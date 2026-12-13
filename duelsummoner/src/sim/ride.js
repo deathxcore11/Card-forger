@@ -73,7 +73,7 @@ const endLine = (g, r) => { if (r.chain > 0) g.event('lineend', r.chain); r.chai
 const AUTO = { 'Lip Air': 1, 'Big Air': 1, 'Crest Launch': 1, Vert: 1, Quarter: 1 };       // what the ground does for the rider: these never count as the trick of a link
 function addTrick(g, r, name, base) {
   const c = r.combo, k = c.names[name] || 0; let v = base; for (let i = 0; i < k; i++) v *= 0.75;
-  c.names[name] = k + 1; c.pts += v; c.n++; c.list.push(name); if (c.list.length > 6) c.list.shift(); r.comboT = comboWin(g); g.event('trick', name); if (!AUTO[name]) boundFolio(g); if (!AUTO[name]) kitTrick(g, c, name, v);       /* the desert duelists' card traits (src/sim/kits.js) */       /* Oren's Bound Folio */       // every new trick refills the 2.5 s combo timer
+  c.names[name] = k + 1; c.pts += v; c.n++; c.list.push(name); if (c.list.length > 6) c.list.shift(); r.comboT = comboWin(g); g.event('trick', name); if (!AUTO[name]) boundFolio(g); kitTrick(g, c, name, v, !!AUTO[name]);       /* Oren's Bound Folio; the duelists' card traits (src/sim/kits.js) */       // every new trick refills the 2.5 s combo timer
 }
 // a named gap cleared in the air (a park's gap mark, src/sim/parkmarks.js): one trick of its own name, worth a flip's points (no gap value is set in the Bible; the first named trick's weight), the combo's rules as for any trick; returns what it added
 export function gapTrick(g, r, name) { const before = r.combo.pts; addTrick(g, r, name, POINTS.flip); return Math.round(r.combo.pts - before); }
@@ -103,7 +103,7 @@ function bank(g, r) {
   teachBank(g, n, v);       // tricks landed, and the most in one combo (the item unlock tasks, src/sim/teach.js)
   const fill = g.v2 ? x4Bank(g, v, n) : 1, top = g.v2 ? flowTop(g) : 5;       // the 5 Dec items: Lone Wolf fills Flow faster, Ledger of Lines and Overture Reed count the line, Rally Flag drops; Phoenix Board holds Flow at x4
   F.meter = Math.min(1, (F.meter || 0) + v * (RIDE.meterPerPoint || 1 / 2500)); r.bankSpecial = special;
-  F.idle = 0; F.xp += v * fill + kitBankFlow(g, c0, v, fill); F.banked += v; if (v > F.best) F.best = v;
+  F.idle = 0; F.xp += v * fill + kitBankFlow(g, c0, v, fill); F.banked += v;       /* + the duelist's card trait (src/sim/kits.js) */ if (v > F.best) F.best = v;
   if (g.big && v >= ECON.linePoints) { const p = g.p, h = r.heading || 0; g.coinShare = 'lines'; dropPickup(g, PICK_COIN, p.x + sin(h) * 4, p.y, p.z + cos(h) * 4, Math.floor(v / ECON.linePoints)); g.coinShare = null; }       // a landed line throws its gold ahead of the card
   while (F.step < top && F.xp >= FLOW.need[F.step]) { F.xp -= FLOW.need[F.step]; F.step++; g.event('flowup', F.step); tfBest(g, 'tfFlow', F.step); }       // the best Flow earns the Flow tome
   if (F.step >= top) F.xp = Math.min(F.xp, FLOW.need[top - 1]);
