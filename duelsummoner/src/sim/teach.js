@@ -45,17 +45,17 @@ export function teachPoison(g, n) { tb(g, 'poisonStack', n); }
 export function teachAltar(g, m) { if (m && m.level >= 10) tt(g, 'altarGifts'); }
 export function teachCleanZone(g) { tt(g, 'cleanZones'); }
 // a combo banked: n tricks landed in it
-export function teachBank(g, n) { if (n > 0) { tt(g, 'tricks', n); tb(g, 'comboTricks', n); } }
+export function teachBank(g, n, v) { if (n > 0) { tt(g, 'tricks', n); tb(g, 'comboTricks', n); } if (v >= TEACH.bigCombo) tt(g, 'bigCombos'); }
 // a summon's level changed from -> to
 export function teachTier(g, m, from, to) {
   if (tier(to) > tier(from)) { tt(g, 'tierUps', tier(to) - tier(from)); if (tier(to) === 3) tt(g, 'tier3'); }
-  if ((m.rar || 'common') === 'common' && !FUSIONS[m.id]) tb(g, 'commonLevel', m.level);
+  if ((m.rar || 'common') === 'common' && !FUSIONS[m.id]) { tb(g, 'commonLevel', m.level); if (from < 10 && to >= 10) tt(g, 'common10'); }
   fieldBest(g);
 }
 // a Fusion made (field.js fuse): chimera, mutation, early in the stage
 export function teachFusion(g, id, mutated) {
   const D = FUSIONS[id]; if (D && D.any && !D.elder) tt(g, 'chimeras'); if (mutated) tt(g, 'mutations');
-  if (g.sc !== undefined && g.sc < TEACH.earlySec) tb(g, 'earlyFusion', 1);
+  if (g.sc !== undefined && g.sc < TEACH.earlySec) { tb(g, 'earlyFusion', 1); tt(g, 'earlyFusions'); }
   fieldBest(g);
 }
 // what the field holds right now: tier three summons, full modifier slots, the best modifier rarity
@@ -63,18 +63,22 @@ export function fieldBest(g) {
   let t3 = 0, full = 0, rar = 0;
   for (const m of mons(g)) { if (!m) continue; if (m.level >= 10) t3++; const n = Object.keys(m.rm || {}).filter(k => k !== 'power').length; if (n >= SLOTS) full++; const r = SUMMON_TIERS.indexOf(m.rar || 'common'); if (r > rar) rar = r; }
   tb(g, 'tier3Field', t3); tb(g, 'fullMods', full); tb(g, 'modRarity', rar);
+  const s = st(g), was = s.t3 | 0; s.t3 = t3; if (t3 >= TEACH.tier3Pair && was < TEACH.tier3Pair) tt(g, 'tier3Pairs'); if (t3 >= TEACH.tier3Quad && was < TEACH.tier3Quad) tt(g, 'tier3Quads');
 }
+// a summon placed on the field (field.js): a Legendary roll counts (Wildcard Crown)
+export function teachSummonIn(g, m) { if (m && m.rar === 'mythic') tt(g, 'legendMods'); fieldBest(g); }
 // a stage begins (stages.js): its hits and its damage start from here
 export function teachStageStart(g) { const s = st(g); s.hits0 = g.hitsTaken | 0; s.dealt0 = dealtSums(g); }
 function dealtSums(g) { const o = {}; for (const k of Object.keys(g.dealtLog || {})) { let v = 0; for (const x of g.dealtLog[k]) v += x || 0; o[k] = v; } return o; }
 // a stage cleared (stages.js gateCleared)
 export function teachStageClear(g) {
   const s = st(g);
-  if ((g.hitsTaken | 0) - s.hits0 <= TEACH.fewHits) tb(g, 'fewHitStage', 1);
-  if (mons(g).filter(Boolean).length >= TEACH.fiveField) tb(g, 'fiveField', 1);
+  if ((g.hitsTaken | 0) - s.hits0 <= TEACH.fewHits) { tb(g, 'fewHitStage', 1); tt(g, 'fewHitStages'); }
+  if (mons(g).filter(Boolean).length >= TEACH.fiveField) { tb(g, 'fiveField', 1); tt(g, 'fiveFieldStages'); }
+  if (g.p && g.p.hp < TEACH.lowHp * g.p.maxHp) tt(g, 'lowClears');
   const now = dealtSums(g), was = s.dealt0 || {}; let tot = 0, top = 0;
   for (const k of Object.keys(now)) { const d = now[k] - (was[k] || 0); if (d <= 0) continue; tot += d; if (isMon(k) && d > top) top = d; }
-  if (tot > 0) tb(g, 'oneSummonShare', Math.floor(100 * top / tot));
+  if (tot > 0) { const pc = Math.floor(100 * top / tot); tb(g, 'oneSummonShare', pc); if (pc >= TEACH.share) tt(g, 'oneSummonStages'); }
   if (s.bossK < 0) s.bossK = g.kills | 0;       // Reaper's Bargain: the kills after the first stage boss falls
   s.hits0 = g.hitsTaken | 0; s.dealt0 = now;
 }
@@ -87,10 +91,10 @@ export function teachTick(g, dt) {
     if (r.manual) tt(g, 'manualSec', w);
     if (g.nearest && g.nearest(p.x, p.z, TEACH.loneR) < 0) tt(g, 'loneSec', w);
   }
-  if (g.rflow && g.rflow.step >= 5) { s.flow5 += w; tb(g, 'flow5Sec', s.flow5); } else s.flow5 = 0;
-  tb(g, 'wardsHeld', g.wardHits | 0);
+  if (g.rflow && g.rflow.step >= 5) { const was = s.flow5; s.flow5 += w; tb(g, 'flow5Sec', s.flow5); if (was < TEACH.flow5Hold && s.flow5 >= TEACH.flow5Hold) tt(g, 'flow5Holds'); } else s.flow5 = 0;
+  { const wh = g.wardHits | 0; tb(g, 'wardsHeld', wh); if (wh >= TEACH.wardsAtOnce && !(s.wardsUp)) tt(g, 'wardsFull'); s.wardsUp = wh >= TEACH.wardsAtOnce; }
   if (g.grid && g.en) for (const m of mons(g)) { if (!m || !rolesOf(m.id).includes('Hold')) continue; const buf = takeBuf(), n = g.grid.query(m.x, m.z, TEACH.holdR, buf), e = g.en; let c = 0;
-    for (let k = 0; k < n; k++) { const i = buf[k]; if (!e.alive[i]) continue; const dx = e.x[i] - m.x, dz = e.z[i] - m.z; if (dx * dx + dz * dz < TEACH.holdR * TEACH.holdR) c++; } freeBuf(); tb(g, 'holdCrowd', c); }
+    for (let k = 0; k < n; k++) { const i = buf[k]; if (!e.alive[i]) continue; const dx = e.x[i] - m.x, dz = e.z[i] - m.z; if (dx * dx + dz * dz < TEACH.holdR * TEACH.holdR) c++; } freeBuf(); tb(g, 'holdCrowd', c); if (c >= TEACH.holdCrowd && !m.tCrowd) tt(g, 'holdCrowds'); m.tCrowd = c >= TEACH.holdCrowd; }
 }
 // the run's counters for the save: { t: totals to add, b: bests to keep }. Time counters are whole seconds.
 export function teachResults(g) {
@@ -98,7 +102,7 @@ export function teachResults(g) {
   for (const k of Object.keys(s.t)) t[k] = /Sec$/.test(k) ? Math.floor(s.t[k]) : s.t[k];
   for (const k of Object.keys(s.b)) b[k] = /Sec$/.test(k) ? Math.floor(s.b[k]) : s.b[k];
   t.hitsTaken = g.hitsTaken | 0; b.kills = g.kills | 0;
-  let n = 0; for (let k = 0; k < 8; k++) if ((g.elementsUsed | 0) & (1 << k)) n++; b.elementsRun = n;
+  let n = 0; for (let k = 0; k < 8; k++) if ((g.elementsUsed | 0) & (1 << k)) n++; b.elementsRun = n; if (n >= 8) t.rainbowRuns = 1;
   if (s.bossK >= 0) b.postBossKills = (g.kills | 0) - s.bossK;
   return { t, b };
 }

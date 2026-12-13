@@ -1,4 +1,4 @@
-// UNLOCK-19 (Randall's tap 12 Dec 2:01 PM ET, "Yes, use the full list"): every locked item's unlock task teaches the item, and the 41 new counters behind them.
+// UNLOCK-19 (Randall's tap 12 Dec 2:01 PM ET, "Yes, use the full list"): every locked item's unlock task teaches the item, and the new counters behind them. Randall's tap 12 Dec 5:44 PM ET ("Yes, make them N times"): the 15 one-time feats count up.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -11,7 +11,7 @@ import { TEACH } from '../src/data/teach.js';
 import * as T from '../src/sim/teach.js';
 
 const locked = Object.keys(ITEMS).filter(id => liveItem(id) && !STARTER.items.includes(id));
-const NEW = ['total.tricks', 'total.tribute', 'total.tierUps', 'total.openKills', 'total.markKills', 'total.hitsTaken', 'total.marked', 'total.groundKills', 'total.pushes', 'best.topSpeedSec', 'total.loneSec', 'best.comboTricks', 'total.beamKills', 'total.reactions', 'total.gustCaught', 'total.manualSec', 'best.holdCrowd', 'total.topSpeedSec', 'best.wardsHeld', 'total.cleanZones', 'best.commonLevel', 'total.tier3', 'best.tier3Field', 'total.meleeKills', 'total.revealKills', 'best.fewHitStage', 'total.burnElites', 'best.poisonStack', 'total.crits', 'total.chimeras', 'best.flow5Sec', 'best.earlyFusion', 'best.elementsRun', 'best.fiveField', 'best.modRarity', 'best.postBossKills', 'best.kills', 'total.altarGifts', 'total.mutations', 'best.oneSummonShare', 'best.fullMods'];
+const NEW = ['total.tricks', 'total.tribute', 'total.tierUps', 'total.openKills', 'total.markKills', 'total.hitsTaken', 'total.marked', 'total.groundKills', 'total.pushes', 'best.topSpeedSec', 'total.loneSec', 'best.comboTricks', 'total.beamKills', 'total.reactions', 'total.gustCaught', 'total.manualSec', 'total.topSpeedSec', 'total.cleanZones', 'total.tier3', 'total.meleeKills', 'total.revealKills', 'total.burnElites', 'best.poisonStack', 'total.crits', 'total.chimeras', 'best.postBossKills', 'best.kills', 'total.altarGifts', 'total.mutations', 'best.fullMods', 'total.wardsFull', 'total.holdCrowds', 'total.common10', 'total.tier3Pairs', 'total.tier3Quads', 'total.fewHitStages', 'total.lowClears', 'total.earlyFusions', 'total.oneSummonStages', 'total.rainbowRuns', 'total.fiveFieldStages', 'total.legendMods', 'total.bigCombos', 'total.flow5Holds'];
 
 test('one teaching task for each of the 91 locked items, and the item quests are those tasks', () => {
   assert.equal(locked.length, 91);
@@ -36,10 +36,10 @@ test('the words: numbers, times and the thresholds from data/teach.js', () => {
   assert.ok(!/\{\w+\}/.test(QUESTS.map(x => x.text).join(' ')), 'no placeholder left in any task');
 });
 
-test('every stat a task reads is written somewhere: the 41 new counters by src/sim/teach.js, the rest by the save today', () => {
+test('every stat a task reads is written somewhere: the 44 new counters by src/sim/teach.js, the rest by the save today', () => {
   const sim = readdirSync(new URL('../src/sim/', import.meta.url)).filter(f => f.endsWith('.js')).map(f => readFileSync(new URL('../src/sim/' + f, import.meta.url), 'utf8')).join('\n') + readFileSync(new URL('../src/core/meta.js', import.meta.url), 'utf8');
   const stats = new Set(ITEM_TASKS.map(r => r[1])), newUsed = NEW.filter(s => stats.has(s));
-  assert.equal(new Set(NEW).size, 41); assert.equal(newUsed.length, 41, 'every new counter is used by a task');
+  assert.equal(new Set(NEW).size, 44); assert.equal(newUsed.length, 44, 'every new counter is used by a task');
   for (const s of stats) { const name = s.split('.')[1]; if (s === 'found.items') continue; assert.ok(sim.includes("'" + name + "'") || sim.includes('.' + name) || sim.includes(name + ':'), s + ' is never counted'); }
 });
 
@@ -53,7 +53,7 @@ test('the run report\'s counters reach the save: totals add, bests keep the best
 
 test('Gust Spring and Fifth Hand open only once Shell Fragment and Twin Leash are yours', () => {
   assert.deepEqual(ITEM_TASK_AFTER, { 'trap-spring': 'shell-fragment', 'fifth-hand': 'twin-leash' });
-  const m = defaultMeta(); m.totals.gustCaught = 1e6; m.best.fiveField = 1;
+  const m = defaultMeta(); m.totals.gustCaught = 1e6; m.totals.fiveFieldStages = 1e6;
   evaluateQuests(m); assert.ok(!m.ready.includes('trap-spring')); assert.ok(!m.ready.includes('fifth-hand'));
   assert.ok(!closestQuests(m, 500).some(x => x.q.id === 'unlock-item-trap-spring'), 'a closed task is not on the Tasks shelf');
   m.unlockedItems.push('shell-fragment', 'twin-leash'); evaluateQuests(m);
@@ -88,9 +88,40 @@ test('a stage cleared: few hits, five on the field, one summon\'s share, and the
   const g = fake(); g.field.monsters = [{ id: 'ember-wyvern' }, {}, {}, {}, {}]; g.dealtLog = { 'ember-wyvern': [10], 'card-throw': [5] };
   T.teachStageStart(g); g.dealtLog = { 'ember-wyvern': [10, 70], 'card-throw': [5, 30] }; g.hitsTaken = TEACH.fewHits; g.kills = 50; T.teachStageClear(g);
   assert.equal(g.teach.b.fewHitStage, 1); assert.equal(g.teach.b.fiveField, 1); assert.equal(g.teach.b.oneSummonShare, 70);
+  assert.equal(g.teach.t.fewHitStages, 1); assert.equal(g.teach.t.fiveFieldStages, 1); assert.equal(g.teach.t.oneSummonStages, 1);
   g.hitsTaken = 100; g.kills = 1250; const r = T.teachResults(g); assert.equal(r.b.postBossKills, 1200); assert.equal(r.t.hitsTaken, 100); assert.equal(r.b.kills, 1250);
 });
-test('a stage cleared after too many hits does not count', () => { const g = fake(); T.teachStageStart(g); g.hitsTaken = TEACH.fewHits + 1; T.teachStageClear(g); assert.ok(!g.teach.b.fewHitStage); });
+test('a stage cleared after too many hits does not count', () => { const g = fake(); T.teachStageStart(g); g.hitsTaken = TEACH.fewHits + 1; T.teachStageClear(g); assert.ok(!g.teach.b.fewHitStage); assert.ok(!g.teach.t.fewHitStages); });
+
+// ---- the 15 feats now count every time (Randall's tap 12 Dec 5:44 PM ET, "Yes, make them N times") ----
+test('the feat tasks read a total that grows each time, never a one-time best', () => {
+  const feats = { 'spiked-ward': 'wardsFull', 'pit-seal': 'holdCrowds', 'twin-leash': 'common10', 'mentors-collar': 'tier3Pairs', 'glass-deck': 'fewHitStages', 'ouroboros-band': 'lowClears', 'seventh-bell': 'earlyFusions', 'colossus-collar': 'oneSummonStages', 'tribute-altar': 'altarGifts', 'spectrum-seal': 'rainbowRuns', 'fifth-hand': 'fiveFieldStages', 'wildcard-crown': 'legendMods', 'twin-sleeve': 'tier3Quads', 'phoenix-board': 'bigCombos', 'riders-covenant': 'flow5Holds' };
+  for (const [id, k] of Object.entries(feats)) { const r = ITEM_TASKS.find(x => x[0] === id); assert.equal(r[1], 'total.' + k, id); assert.ok(r[2] >= 2, id + ' asks more than once'); }
+  const m = defaultMeta(); applyRun(m, { result: 'loss', kills: 0, teach: { t: { lowClears: 2 }, b: {} } }); applyRun(m, { result: 'loss', kills: 0, teach: { t: { lowClears: 3 }, b: {} } });
+  assert.equal(statValue(m, 'total.lowClears'), 5);
+});
+test('a stage cleared below a fifth of health counts; a healthy one does not', () => {
+  const g = fake(); g.p.maxHp = 100; g.p.hp = 19; T.teachStageStart(g); T.teachStageClear(g); g.p.hp = 60; T.teachStageStart(g); T.teachStageClear(g);
+  assert.equal(g.teach.t.lowClears, 1);
+});
+test('a big combo, an early Fusion, a common summon reaching level 10 and a Legendary modifier each count', () => {
+  const g = fake(); T.teachBank(g, 5, TEACH.bigCombo); T.teachBank(g, 5, TEACH.bigCombo - 1); assert.equal(g.teach.t.bigCombos, 1);
+  g.sc = TEACH.earlySec - 1; T.teachFusion(g, 'x', false); T.teachFusion(g, 'x', false); g.sc = TEACH.earlySec + 1; T.teachFusion(g, 'x', false); assert.equal(g.teach.t.earlyFusions, 2);
+  const a = { id: 'x', level: 10, rar: 'common', rm: {} }; g.field.monsters = [a]; T.teachTier(g, a, 9, 10); T.teachTier(g, a, 10, 11); assert.equal(g.teach.t.common10, 1);
+  T.teachSummonIn(g, { id: 'y', rar: 'mythic', rm: {} }); T.teachSummonIn(g, { id: 'z', rar: 'rare', rm: {} }); assert.equal(g.teach.t.legendMods, 1);
+});
+test('tier three pairs and fours count when the field crosses them, not every frame', () => {
+  const g = fake(), t3 = () => ({ id: 'x', level: 20, rar: 'common', rm: {} });
+  g.field.monsters = [t3(), t3()]; T.fieldBest(g); T.fieldBest(g); g.field.monsters = [t3(), t3(), t3(), t3()]; T.fieldBest(g); T.fieldBest(g);
+  g.field.monsters = [t3()]; T.fieldBest(g); g.field.monsters = [t3(), t3()]; T.fieldBest(g);
+  assert.equal(g.teach.t.tier3Pairs, 2); assert.equal(g.teach.t.tier3Quads, 1);
+});
+test('Wards held and Flow x5 count once per stretch', () => {
+  const g = fake(); g.en.max = 0; g.wardHits = TEACH.wardsAtOnce; for (let i = 0; i < 8; i++) T.teachTick(g, TEACH.sampleSec);
+  g.wardHits = 0; T.teachTick(g, TEACH.sampleSec); g.wardHits = TEACH.wardsAtOnce; T.teachTick(g, TEACH.sampleSec); assert.equal(g.teach.t.wardsFull, 2);
+  g.rflow = { step: 5 }; for (let i = 0; i < (TEACH.flow5Hold + 5) / TEACH.sampleSec; i++) T.teachTick(g, TEACH.sampleSec); assert.equal(g.teach.t.flow5Holds, 1);
+});
+test('a run that used all eight elements counts one rainbow run', () => { const g = fake(); g.elementsUsed = 255; assert.equal(T.teachResults(g).t.rainbowRuns, 1); g.elementsUsed = 127; assert.ok(!T.teachResults(g).t.rainbowRuns); });
 
 // ---- headless: a short real run fills the counters (bot-played; not a human ride) ----
 test('headless: a real run of the big desert reports the counters', async () => {
