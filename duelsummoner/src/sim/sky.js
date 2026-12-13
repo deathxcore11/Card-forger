@@ -80,9 +80,10 @@ export function enterSky(g) {
   [p.x, p.z] = W(SKY_CARD.u, SKY_CARD.v); p.y = heightAt(p.x, p.z); p.vx = p.vz = p.vy = 0; p.grounded = true; S.safe = { x: p.x, z: p.z }; S.card = { x: p.x, z: p.z };
   S.seals = SKY_SEALS.map(q => { const [x, z] = W(q.u, q.v); return { x, z, y: heightAt(x, z), ask: q.ask, hold: 0, done: false }; });
   S.gate = { x: S.cx, z: S.cz, hold: 0 }; S.state = 'fight'; S.t = 0; S.open = 0; S.broken = 0; S.falls = 0; S.cardArmed = false;
-  // the boss: a Court god when the run carries one, else the map's great boss whole (BOSS-06)
-  if (g.opts && g.opts.court) {
-    g.court = { god: g.opts.court, state: 'gate', x: S.cx, z: S.cz + 14, y: heightAt(S.cx, S.cz + 14), act: 0 }; startGodFight(g); S.boss = g.court.sp;
+  // the boss: a Court god when the run carries one (a test's opts.court, or a way in done in this run, src/sim/court-ways.js UNLOCK-15), else the map's great boss whole (BOSS-06)
+  const god = (g.opts && g.opts.court) || (g.courtWay && g.courtWay.god);
+  if (god) {
+    g.court = { god, state: 'gate', x: S.cx, z: S.cz + 14, y: heightAt(S.cx, S.cz + 14), act: 0 }; startGodFight(g); S.boss = g.court.sp;
   } else {
     const G = g.stageSpec.gate; g.boss = { state: 'idle', early: false, phase: 1 };
     startBoss(g, false, Object.assign({}, G, { id: 'arbiter', name: 'The Stone Arbiter', hp: G.hp * SKY.bossHp }));

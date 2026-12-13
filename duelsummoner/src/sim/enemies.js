@@ -191,6 +191,7 @@ export function updateEnemies(g, dt) {
         const S = K.shot;
         if (e.st[i] === 1) { aimN++;                               // telegraph: stand still, then fire along the locked line
           e.stT[i] -= dt;
+          if (e.shy[i] > 0) { e.st[i] = 0; e.stT[i] = Math.max(e.shy[i], 0.1); break; }       // Shadow (SUM-14): a shot it was aiming at the rider is dropped, and it aims again once it can see them
           if (e.stT[i] <= 0) { if (K.rule === 'lob') (g.lobs || (g.lobs = [])).push({ x: e.lx[i], y: heightAt(e.lx[i], e.lz[i]), z: e.lz[i], t: K.lob.flight, r: K.lob.radius, dmg: S.dmg * mul, src: K.name });       // a stone lobbed onto the mark drawn when it began to whirl
             else g.fireBolt(o.x, o.y + 1.0, o.z, e.ax[i] * S.speed, e.az[i] * S.speed, S.life, S.dmg * mul, S.radius, K.as ? K.name : 'Glass Seer bolt', K.rule === 'net' ? 1 : K.rule === 'pierce' ? 2 : 0);
             if (K.desert) g.emit('foe', o.x, o.z, kid0, 'act');
@@ -201,7 +202,7 @@ export function updateEnemies(g, dt) {
         steerVec(g, o, p.x, p.y, p.z, sv);
         if (d > S.keepMax) walk(g, o, sv.x, sv.z, spd, dt, K.radius, E.stepUp);
         else if (d < S.keepMin) walk(g, o, -dx / d, -dz / d, spd, dt, K.radius, E.stepUp);
-        if (e.stT[i] <= 0 && d < S.range && (g.aimPrev | 0) + aimNew < TOKENS.ranged && lineClear(o.x, o.z, p.x, p.z, o.y)) { aimNew++;       // at most TOKENS.ranged shooters aiming at once
+        if (e.stT[i] <= 0 && !(e.shy[i] > 0) && d < S.range && (g.aimPrev | 0) + aimNew < TOKENS.ranged && lineClear(o.x, o.z, p.x, p.z, o.y)) { aimNew++;       // at most TOKENS.ranged shooters aiming at once
           { const tl = Math.min(K2.leadCap, S.telegraph + d / S.speed), lx = dx + p.vx * tl, lz = dz + p.vz * tl, ll = Math.sqrt(lx * lx + lz * lz) || 1; e.ax[i] = lx / ll; e.az[i] = lz / ll; }       // the bolt leads the duelist's real velocity
           e.st[i] = 1; e.stT[i] = S.telegraph; if (K.desert) g.emit('foe', o.x, o.z, kid0, 'tell');
           if (K.rule === 'lob') { const tl = S.telegraph + K.lob.flight; e.lx[i] = p.x + p.vx * tl * 0.5; e.lz[i] = p.z + p.vz * tl * 0.5; addTele(g.tele, { type: 1, x: e.lx[i], y: heightAt(e.lx[i], e.lz[i]), z: e.lz[i], r: K.lob.radius, dur: tl, color: 0xff7a20 }); }       // the landing mark, from the whirl to the landing
