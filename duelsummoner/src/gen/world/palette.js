@@ -16,7 +16,7 @@ export const DANGER_NAMES = ['quicksand', 'embers', 'tar', 'scarab-nest'];
 export const ROLE_NAMES = ['stone', 'trim', 'cloth', 'wood', 'metal', 'plant', 'glow'];
 export const FIXTURE_NAMES = ['gold', 'goldDark', 'iron', 'arch', 'archRim', 'urn', 'urnDark', 'fire', 'fireHi', 'water', 'waterHi'];       // (and statue: two colours)
 export const MAT_FIELDS = ['joint', 'dark', 'light', 'wall', 'band', 'bandHi'];       // the single colours a mat may carry besides its tones
-const MAP_DEFAULT = { desert: 'open-desert' };
+const MAP_DEFAULT = { desert: 'open-desert', 'ashen-orchard': 'ashen-orchard' };
 
 // a colour word: '#rgb', '#rrggbb' or a 24-bit number -> number; undefined for anything else
 export function colorOf(v) {

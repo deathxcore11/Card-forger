@@ -5,6 +5,7 @@
 import { PLANS } from '../data/plans/index.js';
 import { buildPark } from './parkformat.js';
 import { addPlace } from '../gen/world/places.js';
+import { rowLevel } from '../gen/world/bands.js';
 import { CELL, STEP, slotCentre } from '../data/layoutDesert.js';
 import { HUNT, setHuntSquares } from './hunt.js';
 import { SECRET_AREAS, setSecretSquares } from './secret.js';
@@ -53,7 +54,7 @@ export function squarePlan(recs, slots, base) {
     const id = slots[k], rec = recs[id]; if (!rec) { faults.push({ id, text: 'no record for slot ' + k }); continue; }
     const B = buildPark(rec); if (!B.ok) { faults.push({ id, text: B.faults.filter(f => f.level === 'error').map(f => f.text).slice(0, 3).join('; ') }); continue; }
     const c = squareCentre(k), gone = keep.places.filter(q => inSquare(c, q[2], q[3]) && !pinned.has(q[0]));
-        const y = Math.round(mean(gone.map(q => q[5])) * 4) / 4;       // the old rooms' mean level: the square sits where the ground was
+    const y = base.land && base.land.bands ? rowLevel(base.land.bands, Math.floor(k / 3)) : Math.round(mean(gone.map(q => q[5])) * 4) / 4;       // a stepped 3x3 (bands.js): the square sits on its row's terrace; else the old rooms' mean level, where the ground was
     keep.places = keep.places.filter(q => !inSquare(c, q[2], q[3]) || pinned.has(q[0])); keep.reserved = keep.reserved.filter(r => !inSquare(c, r.x, r.z)); keep.rollers = keep.rollers.filter(r => !inSquare(c, r[0], r[1])); keep.great = keep.great.filter(g => !inSquare(c, g[0], g[1]));
     keep.roads = keep.roads.filter(r => (r.lane === PINNED_ROAD && !roadHeld) || !(r.axis === 'z' ? inSquare(c, r.at, (r.a + r.b) / 2) && Math.abs(r.a - c.z) <= half && Math.abs(r.b - c.z) <= half : inSquare(c, (r.a + r.b) / 2, r.at) && Math.abs(r.a - c.x) <= half && Math.abs(r.b - c.x) <= half));
     add.push([B.spec.id, 'park', c.x, c.z, 0, y]); addPlace(B.spec); specs.push(B.spec); placed.push({ slot: k, id: B.spec.id, x: c.x, z: c.z, y, removed: gone.map(q => q[0]), pinned: base.places.filter(q => inSquare(c, q[2], q[3]) && pinned.has(q[0])).map(q => ({ id: q[0], u: q[2] - c.x, v: q[3] - c.z })) });
