@@ -2,11 +2,13 @@
 // id: { name, cat (park maker group), w, d, h (footprint metres: x, z, height), ride (ride blocks in metres, model origin at its foot centre, +z front), kinds, art (baked into the game's assets), shape (rides its own height grid), breakable, knock, danger, editorOnly, breakOf, lookOf (a shape look of that model) }
 export const PARK_MODELS = {
   "ao-k-charcoal-stacks": {"id":"ao-k-charcoal-stacks","name":"The Charcoal Stacks","cat":"kits","w":58.5,"d":50.5,"h":50.5,"ride":null,"kinds":["shape"],"art":true,"shape":true},
+  "ao-k-cinder-falls": {"id":"ao-k-cinder-falls","name":"Cinder Falls","cat":"kits","w":50.5,"d":28.5,"h":47,"ride":null,"kinds":["shape"],"art":true,"shape":true},
   "ao-k-fallen-giant": {"id":"ao-k-fallen-giant","name":"The Fallen Giant","cat":"kits","w":108.5,"d":62,"h":48.5,"ride":null,"kinds":["shape"],"art":true,"shape":true},
   "ao-k-great-kiln": {"id":"ao-k-great-kiln","name":"The Great Kiln","cat":"kits","w":80.5,"d":48.5,"h":56,"ride":null,"kinds":["shape"],"art":true,"shape":true},
   "ao-k-greenhouse": {"id":"ao-k-greenhouse","name":"The Glass Greenhouse","cat":"kits","w":90.5,"d":30.5,"h":43.5,"ride":null,"kinds":["shape"],"art":true,"shape":true},
   "ao-k-harvest-tower": {"id":"ao-k-harvest-tower","name":"The Harvest Tower","cat":"kits","w":30.5,"d":21.5,"h":55,"ride":null,"kinds":["shape"],"art":true,"shape":true},
   "ao-k-mill-wheel": {"id":"ao-k-mill-wheel","name":"The Mill Wheel","cat":"kits","w":113.5,"d":36,"h":42.5,"ride":null,"kinds":["shape"],"art":true,"shape":true},
+  "ao-k-smokehouse-row": {"id":"ao-k-smokehouse-row","name":"Smokehouse Row","cat":"kits","w":72.5,"d":15.5,"h":56,"ride":null,"kinds":["shape"],"art":true,"shape":true},
   "b-ds-arbiter": {"id":"b-ds-arbiter","name":"The Stone Arbiter","cat":"figures","w":3.18,"d":1.86,"h":4.74,"ride":null,"kinds":[],"art":true,"shape":false},
   "b-ds-jackals": {"id":"b-ds-jackals","name":"Twin Jackal Idols","cat":"figures","w":1.14,"d":3.66,"h":3.78,"ride":null,"kinds":[],"art":true,"shape":false},
   "bl-agility": {"id":"bl-agility","name":"Boon of Agility","cat":"items","w":0.78,"d":1.32,"h":0.66,"ride":null,"kinds":[],"art":true,"shape":false},
