@@ -3,7 +3,7 @@
 // dropped at the start. Sandbox (the default): the test drop's run (no stage clock, no offers, no enemies) with no summons. Marks and props are carried on the place as given.
 import { makePlaceFrom, placeSpec, PLACE_NAMES, toLocal, toWorld } from '../gen/world/places.js';
 import { TEST_PLANS } from '../data/plans/index.js';
-import { MAP_SHAPES } from '../data/shapes/index.js';
+import { KIT_SHAPES } from '../data/shapes/index.js';
 import { buildPark } from './parkformat.js';
 import { setActivePalette } from '../gen/world/palette.js';
 import { testDrop } from './testdrop.js';
@@ -19,7 +19,7 @@ let builds = 0;
 
 // the place 'custom' and its test world, made once (an empty sand lot until a park comes)
 export function ensureCustom() {
-  if (!placeSpec(CUSTOM_ID)) makePlaceFrom(JSON.parse(JSON.stringify(EMPTY)), { shapeOf: id => MAP_SHAPES.desert[id] || null });
+  if (!placeSpec(CUSTOM_ID)) makePlaceFrom(JSON.parse(JSON.stringify(EMPTY)), { shapeOf: id => KIT_SHAPES[id] || null });
   if (!TEST_PLANS[CUSTOM_ID]) TEST_PLANS[CUSTOM_ID] = { map: 'test', cell: 256, core: 384, fade: 320, places: [[CUSTOM_ID, 'park', 0, 0, 0, 0]], reserved: [], roads: [], trails: [], rollers: [], great: [], starts: [{ name: 'The park', at: CUSTOM_ID, side: '-v' }], land: { flat: 0 } };
   return placeSpec(CUSTOM_ID);
 }

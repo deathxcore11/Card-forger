@@ -6,7 +6,7 @@
 import { readFileSync, readdirSync, writeFileSync, existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import vm from 'node:vm';
-import { MAP_SHAPES } from '../src/data/shapes/index.js';
+import { KIT_SHAPES, ORCHARD_LANDMARKS } from '../src/data/shapes/index.js';
 
 const ROOT = new URL('..', import.meta.url).pathname, [zipDir, genDir, ...genFiles] = process.argv.slice(2);
 if (!zipDir || !genDir) { console.error('usage: node tools/park-models.mjs <zip dir> <gen dir> [gen files]'); process.exit(1); }
@@ -24,14 +24,14 @@ for (const f of GEN) { const src = readFileSync(join(genDir, f), 'utf8'); for (l
 const FOOT = {};
 for (const d of readdirSync(zipDir)) { const p = join(zipDir, d, 'index.json'); if (!statSync(join(zipDir, d)).isDirectory() || !existsSync(p)) continue; for (const m of JSON.parse(readFileSync(p, 'utf8'))) FOOT[m.id] = m; }
 const GAME = {}; for (const m of JSON.parse(readFileSync(join(ROOT, 'assets/models/maps/index.json'), 'utf8'))) GAME[m.id] = m;
-const SH = MAP_SHAPES.desert, ART = id => existsSync(join(ROOT, 'assets/models/maps', id + '.ewv3'));       // art: the baked model file is in the game's assets
+const SH = KIT_SHAPES, ART = id => existsSync(join(ROOT, 'assets/models/maps', id + '.ewv3'));       // art: the baked model file is in the game's assets
 
 // the category a model is listed under in the park maker (the mechanics spec's groups)
 const CAT = [
   ['danger', id => /^pp-danger-/.test(id)],
   ['marks', (id, w) => /^pin-/.test(id) || w.group === 'mechanic' || !!w.editorOnly],
   ['riding', id => /^p-/.test(id)],
-  ['kits', id => /^k-/.test(id)],
+  ['kits', id => /^(ao-)?k-/.test(id)],
   ['breakables', (id, w) => !!(w.breakable || w.knock || DEFS[id + '-break']) || id === 'urn'],
   ['buildings', id => /pyramid|mastaba|burial-vault|house|watchtower|temple-front|gatehouse|market-row|tomb-face|w-wall|w-arch|w-well|w-steps|w-tent$|rock-arch/.test(id)],
   ['trees', id => /palm|tree|tamarisk|deadtree/.test(id)],
@@ -45,7 +45,7 @@ const shapeFoot = sh => { let h = 0; const bin = Buffer.from(sh.rle, 'base64'); 
 
 const out = {};
 // the game's own map 1 models (the 77 the park pieces list counts): scenery, small set pieces, riding pieces, landmark kits. The far skyline (f-*) comes only through the panel's extra list, under skyline.
-const OLD = new Set([...Object.keys(GAME).filter(id => /^(w-|p-|k-)/.test(id) && (GAME[id].map === 'open-desert')), 'urn', 'stonecard', 'goldstatue', ...Object.keys(SH).filter(id => /^(w-|p-|k-)/.test(id))]);
+const OLD = new Set([...Object.keys(GAME).filter(id => /^(w-|p-|k-)/.test(id) && (GAME[id].map === 'open-desert')), 'urn', 'stonecard', 'goldstatue', ...Object.keys(SH).filter(id => /^(w-|p-|k-)/.test(id)), ...ORCHARD_LANDMARKS]);       // (the Ashen Orchard landmarks, 13 Dec: map 2 kits a 3x3 square may place)
 for (const id of [...OLD].sort()) {
   const g = GAME[id], fp = g ? g.footprint : null, f = fp ? { w: r2(fp.width), d: r2(fp.depth), h: r2(fp.height) } : SH[id] ? shapeFoot(SH[id]) : null; if (!f) continue;
   out[id] = { id, name: (g && g.name) || id, cat: catOf(id, {}), w: f.w, d: f.d, h: f.h, ride: null, kinds: SH[id] ? ['shape'] : [], art: ART(id), shape: !!SH[id] };
