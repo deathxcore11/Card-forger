@@ -7,7 +7,7 @@
 //   buildPark(rec)       the place spec the game builds (props turned into ops by their ride blocks, styles resolved per map, the ground grid laid as the floor) and the faults
 //   moveOp(op, du, dv, dy), moveMesh(m, du, dv, dy)   an op or a mesh entry moved (not turned) in the park frame: how an area lays its places into its own ops (src/gen/world/areas.js)
 import { makePlaceFrom, placeSpec, sizeFaults, sizeRules, CRUISE, PART_T, MAT, poolDepthAt, evalLocal, MODE_SIM, sweepBuild, sweepBandAt, SWEEP_PROFILES, PATH_DEF, kitTopAt } from '../gen/world/places.js';
-import { MAP_SHAPES } from '../data/shapes/index.js';
+import { KIT_SHAPES } from '../data/shapes/index.js';
 import { sin as dsin, cos as dcos } from './dmath.js';
 import { PARK_MODELS } from '../data/parkModels.gen.js';
 import { PROP_BODIES } from '../data/propBodies.gen.js';
@@ -133,7 +133,7 @@ export function propOps(pr, M, mapId, pal) {
     else if (k === 'steps' && Array.isArray(b)) { for (const e of b.slice().sort((p, q2) => (p[1] || 0) - (q2[1] || 0))) { if (!num(e) || e.length < 2 || !(e[0] > 0)) { out.warn.push('ride block steps [' + e + '] has no square half size (a curved tier?): not ridden yet'); continue; } add(['ledge', ...rect(-e[0], -e[0], e[0], e[0]), H(e[1]), MAT.stone]); } }
     else out.warn.push('ride block ' + k + ' is not a kind the park loader knows: not ridden');
   }
-  const ridden = out.ops.length > 0 && !brk, kits = !brk && !ridden && M.shape && MAP_SHAPES.desert[pr.id];
+  const ridden = out.ops.length > 0 && !brk, kits = !brk && !ridden && M.shape && KIT_SHAPES[pr.id];
   if (formId) add(s !== 1 ? ['form', formId, r2(pr.u), r2(pr.v), r2(rot), y, s] : ['form', formId, r2(pr.u), r2(pr.v), r2(rot), y]);
   if (offQ && (ridden || kits || M.danger)) out.warn.push('turned ' + rot + ' degrees: its ride blocks and look stand at the nearest quarter turn (' + q * 90 + ')');       // (scenery with nothing to ride stands at its own angle)
   if (kits) { if (s !== 1) out.warn.push('rides its own shape at scale 1 (scale ' + s + ' is for the look only)'); add(s !== 1 ? ['kit', pr.id, r2(pr.u), r2(pr.v), kr, y, s] : ['kit', pr.id, r2(pr.u), r2(pr.v), kr, y]); }       // (the kit op draws its own look, at s)
@@ -166,7 +166,7 @@ function argFault(a, v, rec, push) {
     case 'mat': if (!Object.values(MAT).includes(v)) bad('is ' + JSON.stringify(v) + ', not a MAT number'); return;
     case 'flag': if (!(v === 0 || v === 1 || v === true || v === false)) bad('is not 0, 1, true or false'); return;
     case 'type': if (!a.of.includes(v)) bad('is "' + v + '", not one of ' + a.of.join(', ')); return;
-    case 'id': if (typeof v !== 'string' || !MAP_SHAPES.desert[v]) bad('"' + v + '" is not a model that rides its own shape'); return;
+    case 'id': if (typeof v !== 'string' || !KIT_SHAPES[v]) bad('"' + v + '" is not a model that rides its own shape'); return;
     case 'form': if (typeof v !== 'string' || !PROP_FORMS[v]) bad('"' + v + '" is not a model ridden as its own ground'); return;
     case 'pt': if (!Array.isArray(v) || v.length !== 3 || !v.every(isNum)) return bad('is not [u, y, v]'); if (Math.abs(v[0]) > A0 + 0.01 || Math.abs(v[2]) > B0 + 0.01) push('outside', a.n + ' [' + v + '] is outside the park'); return;
     case 'uv': if (!Array.isArray(v) || v.length !== 2 || !v.every(isNum)) bad('is not [u, v]'); return;
@@ -451,7 +451,7 @@ function sweepArgs(a, i, push, warn) {
 // a place built from a spec under a scratch id (never on any map's list); null when it cannot be built
 function buildPlace(sp, asDesigned) {
   try { const live = placeSpec(sp.id); if (live) { for (const k of Object.keys(live)) delete live[k]; Object.assign(live, sp); }
-    return makePlaceFrom(live || sp, { shapeOf: id => MAP_SHAPES.desert[id] || null, asDesigned }); } catch (e) { return null; }
+    return makePlaceFrom(live || sp, { shapeOf: id => KIT_SHAPES[id] || null, asDesigned }); } catch (e) { return null; }
 }
 const evalAt = (P, u, v) => evalLocal(P, Math.max(-P.A, Math.min(P.A, u)), Math.max(-P.B, Math.min(P.B, v)), MODE_SIM).h;       // the ground of the park's own ops under a point (a wall counts as its top)
 // the palette words of a map, for list().parkStyle
