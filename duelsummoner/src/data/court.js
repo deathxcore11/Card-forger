@@ -40,7 +40,7 @@ for (const s of COURT_SUMMONS) { add(s.id, s.name, s.element, s.job, 'court', s.
 // the duelists: Wend's main is the basic Dust Lark (DUEL-27; the Library's second Dust Lark is only its look in his house), Senna's Dawn Wren, a god's its starting God summon
 export const STARTER_SUMMON = { wend: 'dust-lark', senna: 'sx-senna-dawn-wren' };
 for (const g of COURT_GODS) STARTER_SUMMON[g] = COURT_SUMMONS.find(s => s.god === g && s.starting).id;
-DUELISTS.wend = { name: 'Wend, the Latecomer', start: STARTER_SUMMON.wend, second: null, court: 'starter', rideStyle: { name: KIT_TEXT.wend.card, text: KIT_TEXT.wend.trait }, passive: KIT_TEXT.wend.passive };       // kits: src/sim/starterkits.js (13 Dec)
+DUELISTS.wend = { name: 'Wend, the Latecomer', start: STARTER_SUMMON.wend, second: null, court: 'starter', rideStyle: { name: KIT_TEXT.wend.card, text: KIT_TEXT.wend.trait }, passive: KIT_TEXT.wend.passive };       // kits: src/sim/kits.js (numbers and words: src/data/starterkit.js) (13 Dec)
 DUELISTS.senna = { name: 'Senna, the Forerunner', start: STARTER_SUMMON.senna, second: null, court: 'starter', rideStyle: { name: KIT_TEXT.senna.card, text: KIT_TEXT.senna.trait }, passive: KIT_TEXT.senna.passive };
 for (const g of COURT_GODS) DUELISTS[g] = { name: GOD_NAMES[g], start: STARTER_SUMMON[g], second: null, court: 'god', rideStyle: { name: 'The Court', text: 'A god of the Court Beyond the Seal.' } };
 
