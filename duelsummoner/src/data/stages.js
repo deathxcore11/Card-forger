@@ -114,12 +114,12 @@ export const RANDOM_CHEST = { first: 240, min: 240, span: 180, maxWaiting: 2, re
 
 
 
-// ---- The big streamed desert (terrain 'open'): three stages of 12 minutes. The exit door rises near the duelist between doorRise[0] and doorRise[1] on the clock (seeded), hidden behind a ridge or mesa where it can be.
+// ---- The big streamed desert (terrain 'open'): three stages of 12 minutes. RUN-35 (Randall, 1 Dec): the 3:00 elite stays, the two timed mini-bosses come at 5:00 and 8:00, the stage boss at 12:00. The exit door rises near the duelist between doorRise[0] and doorRise[1] on the clock (seeded), hidden behind a ridge or mesa where it can be.
 // The wave tables are stretched over the longer clock (offset + scale x clock ends at the same table time as before), stages 2 and 3 start further in. paceK turns run minutes into the old per-stage pace for enemy strength and crystal value, so a 12 minute stage is as hard per fraction of the clock as the old 7 minute one.
 const BIG = [
-  { clock: 720, gateWake: 600, doorRise: [480, 600], waves: { offset: 0, scale: 480 / 720 }, t: [180, 385, 565] },
-  { clock: 720, gateWake: 600, doorRise: [480, 600], waves: { offset: 150, scale: 330 / 720 }, t: [180, 385, 565] },
-  { clock: 720, gateWake: 600, doorRise: [480, 600], waves: { offset: 220, scale: 260 / 720 }, t: [205, 430, 640] }
+  { clock: 720, gateWake: 600, doorRise: [480, 600], waves: { offset: 0, scale: 480 / 720 }, t: [180, 300, 480] },
+  { clock: 720, gateWake: 600, doorRise: [480, 600], waves: { offset: 150, scale: 330 / 720 }, t: [180, 300, 480] },
+  { clock: 720, gateWake: 600, doorRise: [480, 600], waves: { offset: 220, scale: 260 / 720 }, t: [205, 300, 480] }
 ];
 export const STAGES_BIG = STAGES.map((s, i) => Object.assign({}, s, { name: ['Morning', 'Evening', 'Night'][i] || s.name, clock: BIG[i].clock, gateWake: BIG[i].gateWake, doorRise: BIG[i].doorRise, waves: BIG[i].waves, big: true, timeline: s.timeline.map((e, k) => Object.assign({}, e, { t: BIG[i].t[k], hpScale: e.hpScale * [0.6, 0.12, 0.25][k] })) }));       // elites and mini bosses fall in about 4 to 8 s to a stage-appropriate build (measured with the skilled bot: 12 s, 57 s and 33 s before)
 export const BIG_PACE = 7 / 12;

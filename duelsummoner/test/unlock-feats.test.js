@@ -9,23 +9,32 @@ import { defaultMeta, applyRun, statValue } from '../src/core/meta.js';
 import { runResults } from '../src/sim/results.js';
 import { FEATS, altarWord, ALTAR_NAMES } from '../src/data/unlockFeats.js';
 import { DUELISTS } from '../src/data/cards.js';
-import { duelistState } from '../src/core/duelists.js';
+import { duelistState, buyDuelist } from '../src/core/duelists.js';
 import { huntSpots, huntTick } from '../src/sim/hunt.js';
 import { heightAt } from '../src/sim/terrain.js';
 import { emptyRecord } from '../src/sim/input.js';
 
 const rep = o => Object.assign({ duelist: 'wend', map: 'desert', difficulty: 'easy', mode: 'run', result: 'loss', kills: 5, stagesCleared: 0, timeSurvived: 60 }, o);
+// UNLOCK-14 + UNLOCK-01: a feat EARNS the rival; its use is then bought with Tribute (the feat used to hand it over free, fixed 13 Dec)
+const earnedOf = (m, id) => duelistState(m, id).state === 'earned';
 test('feats: each desert duelist opens when its stat reaches its goal, and not before', () => {
   const m = defaultMeta(); assert.deepEqual(FEATS.map(f => f.id), ['straw', 'brann', 'juno', 'pell', 'vesh', 'corvin', 'oren', 'mira']);
-  for (const f of FEATS) assert.ok(!m.duelists.includes(f.id), f.id + ' is not in a fresh save');
-  applyRun(m, rep({})); applyRun(m, rep({})); assert.ok(!m.duelists.includes('straw')); applyRun(m, rep({})); assert.ok(m.duelists.includes('straw'), 'Straw: the 3rd run');
-  applyRun(m, rep({ ride: { slams: 299 } })); assert.ok(!m.duelists.includes('brann')); applyRun(m, rep({ ride: { slams: 1 } })); assert.ok(m.duelists.includes('brann'), 'Brann: 300 slams in total');
-  applyRun(m, rep({ tf: { tfGraveRoad: 1 } })); assert.ok(m.duelists.includes('juno'), 'Juno: the Grave Road');
-  applyRun(m, rep({ tf: { tfWagers: 2 } })); assert.ok(!m.duelists.includes('pell')); applyRun(m, rep({ tf: { tfWagers: 1 } })); assert.ok(m.duelists.includes('pell'), 'Pell: 3 wagers won');
-  applyRun(m, rep({ tf: { tfHuskKills: 999 } })); assert.ok(!m.duelists.includes('vesh')); applyRun(m, rep({ tf: { tfHuskKills: 1 } })); assert.ok(m.duelists.includes('vesh'), 'Vesh: 1,000 Dust Husks');
-  applyRun(m, rep({ tomeLevel: 29 })); assert.ok(!m.duelists.includes('oren')); applyRun(m, rep({ tomeLevel: 30 })); assert.ok(m.duelists.includes('oren'), 'Oren: a Sleeve to level 30');
-  applyRun(m, rep({ ride: { grindSec: 599 } })); assert.ok(!m.duelists.includes('mira')); applyRun(m, rep({ ride: { grindSec: 1 } })); assert.ok(m.duelists.includes('mira'), 'Mira: 10 minutes of grind in total');
-  assert.ok(!m.duelists.includes('corvin')); applyRun(m, rep({ secretsBeaten: ['sleeping-ace'] })); assert.ok(m.duelists.includes('corvin'), 'Corvin: the Sleeping Ace beaten');
+  for (const f of FEATS) assert.ok(!earnedOf(m, f.id), f.id + ' is not in a fresh save');
+  applyRun(m, rep({})); applyRun(m, rep({})); assert.ok(!earnedOf(m, 'straw')); applyRun(m, rep({})); assert.ok(earnedOf(m, 'straw'), 'Straw: the 3rd run');
+  applyRun(m, rep({ ride: { slams: 299 } })); assert.ok(!earnedOf(m, 'brann')); applyRun(m, rep({ ride: { slams: 1 } })); assert.ok(earnedOf(m, 'brann'), 'Brann: 300 slams in total');
+  applyRun(m, rep({ tf: { tfGraveRoad: 1 } })); assert.ok(earnedOf(m, 'juno'), 'Juno: the Grave Road');
+  applyRun(m, rep({ tf: { tfWagers: 2 } })); assert.ok(!earnedOf(m, 'pell')); applyRun(m, rep({ tf: { tfWagers: 1 } })); assert.ok(earnedOf(m, 'pell'), 'Pell: 3 wagers won');
+  applyRun(m, rep({ tf: { tfHuskKills: 999 } })); assert.ok(!earnedOf(m, 'vesh')); applyRun(m, rep({ tf: { tfHuskKills: 1 } })); assert.ok(earnedOf(m, 'vesh'), 'Vesh: 1,000 Dust Husks');
+  applyRun(m, rep({ tomeLevel: 29 })); assert.ok(!earnedOf(m, 'oren')); applyRun(m, rep({ tomeLevel: 30 })); assert.ok(earnedOf(m, 'oren'), 'Oren: a Sleeve to level 30');
+  applyRun(m, rep({ ride: { grindSec: 599 } })); assert.ok(!earnedOf(m, 'mira')); applyRun(m, rep({ ride: { grindSec: 1 } })); assert.ok(earnedOf(m, 'mira'), 'Mira: 10 minutes of grind in total');
+  assert.ok(!earnedOf(m, 'corvin')); applyRun(m, rep({ secretsBeaten: ['sleeping-ace'] })); assert.ok(earnedOf(m, 'corvin'), 'Corvin: the Sleeping Ace beaten');
+});
+test('feats: a done feat makes the rival buyable, not owned, and buying it with Tribute adds it to the riders', () => {
+  const m = defaultMeta(); for (let i = 0; i < 3; i++) applyRun(m, rep({}));
+  assert.ok(!m.duelists.includes('straw'), 'the feat does not hand Straw over');
+  const st = duelistState(m, 'straw'); assert.equal(st.state, 'earned'); assert.ok(st.price > 0, 'Straw has a Tribute price');
+  assert.equal(buyDuelist(m, 'straw', st.price - 1), -1, 'short of Tribute: refused');
+  assert.equal(buyDuelist(m, 'straw', st.price + 5), 5, 'bought'); assert.ok(m.duelists.includes('straw')); assert.equal(duelistState(m, 'straw').state, 'open');
 });
 test('feats: the duelist screen says the feat, not a duel, for a locked duelist', () => {
   for (const f of FEATS) { const st = duelistState(defaultMeta(), f.id); assert.equal(st.state, 'locked', f.id); assert.equal(st.line, f.short, f.id); }

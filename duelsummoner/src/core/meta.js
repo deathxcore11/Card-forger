@@ -1,5 +1,5 @@
 // Meta rules (pure, testable): Deck Box ranks to run modifiers, quest progress and rewards, mastery, map records, unlock sets, buying upgrades.
-import { earnDuelist } from './duelists.js';
+import { earnDuelist, duelMeta } from './duelists.js';
 import { courtMeta, beatGod } from './court.js';
 import { summonMeta, applySummonRun } from './summonUnlocks.js';
 import { DECK_BOX, STARTER, OLD_STARTER } from '../data/meta.js';
@@ -131,7 +131,7 @@ function grant(meta, q) {
   if (r.item && !meta.unlockedItems.includes(r.item)) wait(r.item);
   if (r.boon) { const b = meta.unlockedBoons || (meta.unlockedBoons = []); if (!b.includes(r.boon)) b.push(r.boon); }
   if (r.pickup) { const b = meta.unlockedPickups || (meta.unlockedPickups = []); if (!b.includes(r.pickup)) b.push(r.pickup); }
-  if (r.duelist && !meta.duelists.includes(r.duelist)) meta.duelists.push(r.duelist);
+  if (r.duelist && !meta.duelists.includes(r.duelist)) { const M = duelMeta(meta); if (!M.earned[r.duelist]) M.earned[r.duelist] = 'feat'; }       // UNLOCK-14: a feat earns a rival, its use is then bought with Tribute on duelist select (UNLOCK-01)
   if (r.outfit && !meta.outfits.includes(r.outfit)) meta.outfits.push(r.outfit);
   if (r.regalia && !meta.regalia.includes(r.regalia)) meta.regalia.push(r.regalia);
   if (r.board) { const b = meta.boards || (meta.boards = START_BOARDS.slice()); if (!b.includes(r.board)) b.push(r.board); }
