@@ -1,4 +1,5 @@
 // Damage, status effects, explosions, drops and the little pools the view draws (telegraphs, effects).
+import { kitDmg, kitKill } from './kits.js';
 import { smashProps } from './smash.js';
 import { K } from '../data/tuning.js';
 import { sealKill } from './seals.js';
@@ -49,7 +50,8 @@ export function damageEnemy(g, i, dmg, o) {
   let b3 = 1; if (el) { let sum = 0, cnt = 0; for (let k = 0; k < 8; k++) if (el & (1 << k)) { sum += g.mods.aff[k]; cnt++; } b3 = affinityBracket(sum / cnt); }
   if (g.fx3 && g.fx3.el[i]) { const sm = g.fx3.el[i], M = g.mods; if ((sm & 16) && M.liftMore) d *= 1 + M.liftMore; if ((sm & 32) && M.staggerMore) d *= 1 + M.staggerMore; }
   if (g.fx3 && g.fx3.erT[i] > g.t) d *= 1.12;       // Core Earth (D5): an enemy a Core Earth summon Staggered takes 12% more from every summon for 2 s       // the Wind and Earth capstones: lifted and Staggered enemies take more
-  d *= b4 * b1 * b2 * b3 * b8; if (g.v2) d *= v2Hit(g, i, el, cls, dmg);                                                    // brackets 4, 1 (knee), 2, 3 and 8: add within a bracket, multiply across
+  d *= b4 * b1 * b2 * b3 * b8; if (g.v2) d *= v2Hit(g, i, el, cls, dmg);
+  if (cls === 0 && g.field && g.field.duelist) d *= kitDmg(g);       // the desert duelists' passives on summon hits (src/sim/kits.js)                                                    // brackets 4, 1 (knee), 2, 3 and 8: add within a bracket, multiply across
   let crit = 0;
   if (!o.noCrit && (g.rc() < FIELD_RULES.critChance + g.mods.crit + (o.critAdd || 0) + (g.fx3 && (g.fx3.el[i] & 64) ? g.mods.revealCrit || 0 : 0) || (g.v2 && v2Crit(g, i, cls)))) {       /* critAdd: the crit twist */ d *= Math.min(K.critCap, K.critBase + g.mods.critDmg); crit = 1; g.lastCrit = 1; teachCrit(g); if (g.procs && g.procs.length) procEvent(g, 'crit', { x: e.x[i], y: e.y[i], z: e.z[i] }); }
   if (BD) { const x1 = b1 - 1, x2 = b2 - 1, x3 = b3 - 1, x4 = b4 - 1, x5 = crit ? K.critBase - 1 : 0, x8 = b8 - 1, tot = x1 + x2 + x3 + x4 + x5 + x8; if (tot > 1e-9) { const sh = d / tot; BD[1] += sh * x1; BD[2] += sh * x2; BD[3] += sh * x3; BD[4] += sh * x4; BD[5] += sh * x5; BD[8] += sh * x8; } }       // where the damage came from, for the end-of-run screen (each bracket's share of the extra damage; no logs, so it stays inside the sim's maths rule)
@@ -97,6 +99,7 @@ export function killEnemy(g, i) {
   teachKill(g, i);       // the item unlock tasks' kill counters (src/sim/teach.js)
   if ((g.fx3 && g.fx3.el[i]) || e.burn[i] > 0 || e.mark[i] > 0) tf(g, 'tfStatusKills');       // it died carrying a status: toward the Spread tome
   { const sm = g.fx3 ? g.fx3.el[i] : 0; if (e.kind[i] === 0) tf(g, 'tfHuskKills'); if (e.burn[i] > 0 || (sm & 1)) tf(g, 'tfBurnKills'); if (sm) for (let k = 1; k < 8; k++) if (sm & (1 << k)) tf(g, KILL_KEY[k]); }       // UNLOCK-14 counters: Dust Husks, enemies that died burning, and a status kill of each other element
+  kitKill(g, i);       // Corvin's souls, Nemesh's riddle (src/sim/kits.js)
   e.alive[i] = 0; g.kills++; g.emit('kill', e.kind[i], e.x[i], e.z[i]); if (g.killBy) g.killBy[g.curSrc] = (g.killBy[g.curSrc] || 0) + 1;
   if (g.fxDie && (g.fx3.gild[i] > 0 || g.fx3.ghost[i])) g.fxDie(g, i);       // a gilded enemy drops a coin, Ghostfire jumps (src/sim/fusion.js rxDie)
   if (g.v2) { let c0 = g.srcClassOf[g.curSrc]; if (c0 === undefined) c0 = g.srcClassOf[g.curSrc] = sourceClass(g.srcNames[g.curSrc]); v2Kill(g, i, c0); }

@@ -1,4 +1,5 @@
 // The rules of a run. No drawing, no DOM: the view reads this state, tests and the run simulator drive it directly.
+import { kitBeat, kitTick, kitSave } from './kits.js';
 import { runGold } from './econ.js';
 import { v2Event, v2SkipLevel } from './items3.js';
 import { x4Spikes } from './items4.js';
@@ -104,7 +105,7 @@ export class Game {
     this.unlockedCards = meta ? new Set(meta.cards) : null; this.unlockedSummons = meta && meta.summons ? new Set(meta.roster ? meta.summons.slice(0, meta.roster) : meta.summons) : null;       /* the roster: 8 summons on a new save, up to 16 once bought; with no picker yet, the first ones owned */ if (this.unlockedSummons) { const DD = DUELISTS[this.duelist]; if (DD && DD.start) this.unlockedSummons.add(DD.start); for (const id of meta.court || []) this.unlockedSummons.add(id); }       /* the duelist's own main summon is always theirs; Court God summons won from a god sit outside the roster's size */ this.pool = poolOk(this.opts.pool) ? new Set(this.opts.pool) : null;       /* the summons switched on for this run (LOAD-02, 8 to 14); none given, or a wrong count, deals from every unlocked summon as before */ this.unlockedItems = meta ? new Set(meta.items) : null;       // ITEM-03: 30 items from the start (STARTER.items), the rest open through the unlock ladder (data/quests2.js)
     this.unlockedBoons = meta && meta.boons ? new Set(meta.boons) : null; this.unlockedPickups = meta && meta.pickups ? new Set(meta.pickups) : null;
     this.wardenKilled = false; this.trapEver = false;
-    this.field = makeField(this.duelist, this.rcos); this.fog = makeFog();
+    this.field = makeField(this.duelist, this.rcos, seed); if (this.unlockedSummons && this.field.start) this.unlockedSummons.add(this.field.start);       /* Straw's random starter is in this run's pool */ this.fog = makeFog();
     this.field.redraws += this.metaMods.redraws || 0; this.field.banishes += this.metaMods.banishes || 0;
     { const S = meta && meta.systems, f = this.field; if (S) { if (!S.redraw) { f.redraws = 0; f.noRedraw = true; } if (!S.exile) f.banishes = 0; if (!S.pass) f.noPass = true; const nM = 1 + (S.mz2 ? 1 : 0) + (S.mz3 ? 1 : 0) + (S.mz4 ? 1 : 0), nS = 1 + (S.sz2 ? 1 : 0) + (S.sz3 ? 1 : 0) + (S.sz4 ? 1 : 0); f.monsters.length = nM; f.bonusM.length = nM; f.spells.length = nS; f.bonusS.length = nS; if (!S.fusion || nM < 2) f.noFusion = true; f.fusionSys = !!S.fusion; } }       /* what a save has not bought yet in the Deck Box (src/data/systems.js): a new save has one Monster Zone, one Spell Zone, and no Redraw, Exile, Pass or Fusion */
     if (this.metaMods.startLevel) this.field.monsters[0].level = Math.min(10, 1 + this.metaMods.startLevel);
@@ -233,13 +234,13 @@ export class Game {
     if (mapKey() !== this.map.key) { loadMap(this.map); this.syncGrid(); this.flow.rebuild(); }                   // the terrain is one global: reload if another game changed it
     this._snap();
     this.t += dt; this.tickN++;
-    if (this.opts.beat) beatTick(this, dt);
+    if (this.opts.beat || kitBeat(this)) beatTick(this, dt);       // Thrum's kit keeps time with the music grid off too
     if (this.mode !== 'classic' && this.desc) { descentTick(this, dt); return; }                 // the Descent: the world waits
     if (this.map.big) this.grid.center(this.p.x, this.p.z); this.grid.rebuild(e.max, e.x, e.z, e.alive);
     if (this.map.big && !(this.sky && this.sky.rails)) streamWorld(this);       // (the sky arena: the land below is not streamed)
     this.flowT -= dt;
     if (this.flowT <= 0 || !this.flow.valid) { this.flow.update(this.p.x, this.p.z); this.flowT = CFG.path.refresh; }
-    updatePlayer(this, dt, cmd);
+    updatePlayer(this, dt, cmd); kitTick(this, dt);       // the desert duelists' kits (src/sim/kits.js)
     { const p = this.p; if (p.heldT > 0) { p.heldT -= dt; p.x = p.heldX; p.z = p.heldZ; p.vx = p.vz = 0; if (p.ride) p.ride.speed = 0; } if (p.netT > 0) p.netT -= dt; }       // the Abyss Hand's hold; a net on foot
     if (this.p.hp > this.p.maxHp) this.p.hp = this.p.maxHp;
 
@@ -340,7 +341,7 @@ export class Game {
     if (!SELF) onHitLanded(this);
     if (!SELF && this.big) { if (this.mods.thorns > 0) { const s0 = this.nameSrc('thorns'); explode(this, this.p.x, this.p.y, this.p.z, 3.5, 0, this.mods.thorns, 0xffb347, 'Thorns'); this.curSrc = s0; } if (this.procs && this.procs.length) procEvent(this, 'hurt'); } if (!SELF && this.v2) v2Event(this, 'hurt', elem | 0);
     if (!SELF && this.fxGuard) this.fxThorns(this);       // the thorns twist
-    if (!SELF && this.p.hp <= 0 && !(this.fxGuard && this.fxSave(this)) && !traitSave(this)) { this.over = true; this.killedBy = src; }       // the revive twist saves one death a stage
+    if (!SELF && this.p.hp <= 0 && !(this.fxGuard && this.fxSave(this)) && !traitSave(this) && !kitSave(this)) { this.over = true; this.killedBy = src; }       // the revive twist saves one death a stage
     return true;
   }
   // the "when hurt" effects with no hit: Ouroboros Band sets them off when LP is spent (src/sim/items4.js spendLp)

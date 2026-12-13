@@ -28,8 +28,16 @@ function unlockOf(d) {
   if (d.group === 'god') return { how: 'court', price: GOD_PRICE };
   return { how: d.group === 'secret' ? 'hunt' : 'duel', map: d.map, mapName: d.mapName, difficulty: MEET_ON[d.order], price: d.group === 'secret' ? SECRET_PRICE : RIVAL_PRICE_OF[d.id], built: DUEL_MAPS.includes(d.map) };
 }
-for (const d of CAST) {
-  const had = DUELISTS[d.id] || {}, main = d.main || STARTER_SUMMON[d.id] || had.start;
+// kit words decided after the Codex was made (13 Dec, Randall's taps in "Build the desert rivals' kits"; built in src/sim/kits.js). They stand over the generated words.
+export const KIT_WORDS = {
+  nemesh: { card: 'Five-Face Tablet', trait: 'Every fifth trick in a combo counts double toward Flow, and that landing slam Staggers what it hits.',
+    passive: 'Riddle: every 20 s the toughest enemy near you is named. The summon that kills it hits twice as hard with its next attack.' },
+  thrum: { card: 'Metronome', trait: 'A landing on the beat gives 50% more Flow.',
+    passive: 'Keeps Time: summons hit 25% harder on beats one and three, and every fourth bar a bolt strikes the biggest enemy near you and chains.' },
+  corvin: { passive: 'Last Rites: when a summon leaves the field, swapped out or given up, it fights on for 5 s as a shade at double attack speed.' }
+};
+for (const d0 of CAST) {
+  const d = KIT_WORDS[d0.id] ? Object.assign({}, d0, KIT_WORDS[d0.id]) : d0, had = DUELISTS[d.id] || {}, main = d.main || STARTER_SUMMON[d.id] || had.start;
   if (!MONSTERS[main]) throw new Error('duelist ' + d.id + ': no main summon ' + main);
   DUELISTS[d.id] = Object.assign({ second: null }, had, {
     name: had.court ? had.name : d.name + ', ' + d.title, start: main, group: d.group, map: d.map, mapName: d.mapName, order: d.order, element: d.element,

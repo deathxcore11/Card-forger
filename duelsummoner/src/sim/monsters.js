@@ -1,5 +1,6 @@
 import { onGrid } from './beat.js';
 import { traitTempo } from './traits.js';
+import { kitRate, kitCast, kitShades, KIT } from './kits.js';
 import { K } from '../data/tuning.js';
 import { copyEff } from './copies.js';
 import { CAP, capReady, capTake } from './caps.js';
@@ -75,8 +76,9 @@ export function updateMonsters(g, dt) {
   const p = g.p, f = g.field;
   updateWakes(g, dt);
   if (g.fusionRule === 3) { fusionTick(g, dt); roleTick(g, dt); }
-  for (let k = 0; k < f.monsters.length; k++) {
-    const m = f.monsters[k]; if (!m) continue;
+  const nZ = f.monsters.length, sh = kitShades(g);
+  for (let k = 0; k < nZ + sh.length; k++) {
+    const m = k < nZ ? f.monsters[k] : sh[k - nZ].m; if (!m) continue;       // after the zones: Corvin's shades, which fight on for a while (src/sim/kits.js)
     m.px = m.x; m.py = m.y; m.pz = m.z;
     // fixed slots beside the duelist, relative to the camera yaw (right, left, then wider and a step back): a summon never sits on the camera line over the duelist, and none overlap each other
     const cy = g.camYaw || 0, fx0 = -sin(cy), fz0 = -cos(cy), rx0 = -fz0, rz0 = fx0, rid = p.ride && p.ride.on, R = bodyR(m), inn = k >= 2 ? f.monsters[k % 2] : null, clear = rid ? 2.2 : 1.6, side = (k % 2 ? -1 : 1) * (k < 2 ? clear + R : clear + (inn ? 2 * bodyR(inn) + 0.8 : 0.8) + R),       /* slots are spaced by the bodies' real sizes (rider scale: a full-form summon is 5.4 m, a Fusion up to 8.1 m), so none stands in another or in the rider */ ahead = (rid ? (k < 2 ? -0.8 : -2) : (k < 2 ? 0.8 : -0.6)) + Math.max(0, R - 1.2);       /* a big body flies further forward, in view beside the rider and never against the camera behind them */       // on the card the summons fly wider and a little behind, never over the rider's head
@@ -88,11 +90,11 @@ export function updateMonsters(g, dt) {
     { const lx = m.x - tx, ly = m.y - ty, lz = m.z - tz, l2 = lx * lx + ly * ly + lz * lz, LEASH = 18; if (l2 > LEASH * LEASH) { const l = Math.sqrt(l2), s = LEASH / l; if (l > 40) { m.x = tx; m.y = ty; m.z = tz; m.px = tx; m.py = ty; m.pz = tz; } else { m.x = tx + lx * s; m.y = ty + ly * s; m.z = tz + lz * s; } } }       // the leash: a summon is never more than 18 m from its slot (it flies out to fight, see sortie), and after a teleport (stage change, gate) it simply arrives with them
     { const sr = param(m, 'ring'); if (sr > 0) { m.ringT = (m.ringT === undefined ? RING_EVERY : m.ringT) - dt; if (m.ringT <= 0 && g.nearest(m.x, m.z, sr * g.reachK) >= 0) { m.ringT = RING_EVERY; g.curSrc = g.srcIndex(m.id); splash(g, m.x, heightAt(m.x, m.z), m.z, sr, damageOf(m) * AREA_SHARE, elemBits(def(m.id).elements)); g.curSrc = 0; } else if (m.ringT <= 0) m.ringT = 0; } }       // the Seal Ring: a pulse around the Sigil Familiar every RING_EVERY s once an enemy is inside it (level 3 and up)
     if (m.rest > 0) { m.rest -= dt; continue; }       // Fossil (SUM-14): the summon rests after it saved you
-    m.cd -= dt * traitTempo(g, m, dt); if (m.lunge > 0) m.lunge -= dt;       // Candle's trait runs the clock faster
+    m.cd -= dt * traitTempo(g, m, dt) * (m.shadeT > 0 ? KIT.corvin.rate : 1); if (m.lunge > 0) m.lunge -= dt;       // Candle's trait runs the clock faster
     if (m.cd > 0) continue;
     const onBeat = !!g.opts.beat; if (onBeat && !onGrid(g)) continue;       /* on the beat: a ready summon waits for the next sixteenth, and the wait is paid back below */
-    const D = def(m.id), A = D.attack, cd = A.cd / (1 + g.mods.monsterRate) / (1 + modOf(m, 'tempo')) / (g.v2 ? 1 + v2Rate(g, m) : 1) / (g.rflow ? 1 + 0.05 * (g.rflow.step - 1) : 1) * (g.p.ride && g.p.ride.on && g.p.ride.speed > 12 ? 1.4 : 1) * colossusCd(m);       // Flow fuels the summons: +5% attack rate a Flow step; while the card goes fast they spend part of their time keeping up (attacks 1.4x apart)
-    g.curSrc = g.srcIndex(m.id); g.curRM = m.rm || null;
+    const D = def(m.id), A = D.attack, cd = A.cd / (1 + g.mods.monsterRate) / (1 + modOf(m, 'tempo')) / (g.v2 ? 1 + v2Rate(g, m) : 1) / (g.rflow ? 1 + 0.05 * (g.rflow.step - 1) : 1) / kitRate(g) * (g.p.ride && g.p.ride.on && g.p.ride.speed > 12 ? 1.4 : 1) * colossusCd(m);       // Flow fuels the summons: +5% attack rate a Flow step; while the card goes fast they spend part of their time keeping up (attacks 1.4x apart)
+    g.curSrc = g.srcIndex(m.id); g.curRM = m.rm || null; kitCast(g, m);       // Juno's Tailwind above; Nemesh's riddle reward on this attack (src/sim/kits.js)
     if (g.fusionRule === 3 && (D.from || D.roster || (D.joins && sigActive(m.id, D.elements[0])))) { if (fusionAttack(g, m)) { m.cd = onBeat ? Math.max(0, cd * fusionCdOf(m) / A.cd + m.cd) : cd * fusionCdOf(m) / A.cd; if (m.cmb) { m.cd *= TW.combo.cut; m.cmb = 0; } if (D.joins && param(m, 'wake') > 0) { const f = g.faceOf[m.id], len = param(m, 'length'); layWake(g, m, m.x + sin(f) * len, m.y, m.z + cos(f) * len, len, damageOf(m), elemBits(D.elements)); } dart(g, m); if (g.v2) v2Attacked(g, m); g.emit('fire', m.x, m.z, k, m.id); } else m.cd = 0; }       // a Fusion fires by the layered rule, at its Line's rate; so does a starter whose element moved to the remade attacks (it keeps its card's ember strip)
     else if ((D.joins && g.fusionRule === 3 && (g.curChain = openCast(g, m)), attack(g, m, D, A))) { m.cd = onBeat ? Math.max(0, cd + m.cd) : cd; dart(g, m); if (g.v2) v2Attacked(g, m); g.emit('fire', m.x, m.z, k, m.id); } else m.cd = 0;       /* 'fire' tells the view (sound) a summon attacked: slot k, its id */
     g.curSrc = 0; g.curRM = null; if (D.joins) g.curChain = -1;

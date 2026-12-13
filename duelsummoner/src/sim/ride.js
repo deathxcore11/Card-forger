@@ -35,6 +35,7 @@ import { layWire } from './wires.js';
 import { brokerBank, brokerBail } from './broker.js';
 import { pocketBank, pocketBail, pocketLand } from './pockets.js';
 import { thrumLand } from './wake.js';
+import { kitTrick, kitBankFlow, kitSlam, kitBailSteps, kitKeepsCard, kitTop, kitSpin } from './kits.js';
 
 export const RIDE = { mountAt: 10.5, dismountAt: 7, top: 24, push: 6, pushTo: 12.5, friction: 0.55, soft: 2.2, downhill: 10, carve: 2.6, airTurn: 1.0, crouchMax: 0.5, popLo: 2.2, popHi: 4.5,
   snap: 2.4, flipTime: 0.42, spinRate: 9.42, landTol: 0.52, bailT: 0.6, revertWin: 0.28, balDrift: 0.9, balFix: 2.6, sparkR: 2.5, sparkDmg: 7, sparkEvery: 0.2, gravity: 28, kickRun: 0.4, kickTo: 12.5, brake: 16, holdMin: 8.5, crouchPush: 9, crouchTo: 26, sloppyTol: 1.396, sloppyKeep: 0.8, sloppyPay: 0.5, fallToSpeed: 0.8, wallTall: 1.6 };       // wallTall: a wall ride needs a wall that stands this far over the card (a ledge or a kerb brushed in the air is not a wall)
@@ -72,7 +73,7 @@ const endLine = (g, r) => { if (r.chain > 0) g.event('lineend', r.chain); r.chai
 const AUTO = { 'Lip Air': 1, 'Big Air': 1, 'Crest Launch': 1, Vert: 1, Quarter: 1 };       // what the ground does for the rider: these never count as the trick of a link
 function addTrick(g, r, name, base) {
   const c = r.combo, k = c.names[name] || 0; let v = base; for (let i = 0; i < k; i++) v *= 0.75;
-  c.names[name] = k + 1; c.pts += v; c.n++; c.list.push(name); if (c.list.length > 6) c.list.shift(); r.comboT = comboWin(g); g.event('trick', name); if (!AUTO[name]) boundFolio(g);       /* Oren's Bound Folio */       // every new trick refills the 2.5 s combo timer
+  c.names[name] = k + 1; c.pts += v; c.n++; c.list.push(name); if (c.list.length > 6) c.list.shift(); r.comboT = comboWin(g); g.event('trick', name); if (!AUTO[name]) boundFolio(g); if (!AUTO[name]) kitTrick(g, c, name, v);       /* the desert duelists' card traits (src/sim/kits.js) */       /* Oren's Bound Folio */       // every new trick refills the 2.5 s combo timer
 }
 // a named gap cleared in the air (a park's gap mark, src/sim/parkmarks.js): one trick of its own name, worth a flip's points (no gap value is set in the Bible; the first named trick's weight), the combo's rules as for any trick; returns what it added
 export function gapTrick(g, r, name) { const before = r.combo.pts; addTrick(g, r, name, POINTS.flip); return Math.round(r.combo.pts - before); }
@@ -97,19 +98,19 @@ function specialTick(g, r, F, flipP, grabP, grindP, specialP) {
   addTrick(g, r, SPECIALS[key], (POINTS.flip + POINTS.grab) * (typeof RIDE.specialMul === 'number' ? RIDE.specialMul : 3)); r.combo.special = true; r.specialName = SPECIALS[key]; r.specialT = 0.9; F.meter = 0; r.dirT = null; g.emit('special', g.p.x, g.p.z, 0); return true;
 }
 function bank(g, r) {
-  const special = !!r.combo.special, n = r.combo.n, v = Math.round(comboValue(r.combo) * lineMul(r)), F = flowOf(g); r.combo = newCombo(); if (v <= 0) return;
+  const c0 = r.combo, special = !!r.combo.special, n = r.combo.n, v = Math.round(comboValue(r.combo) * lineMul(r)), F = flowOf(g); r.combo = newCombo(); if (v <= 0) return;
   if (g.mods.landPip > 0 && (g.t - (g.landPipAt === undefined ? -1e9 : g.landPipAt)) >= landPipSec(g.mods.landPip)) { g.landPipAt = g.t; giveWard(g, 'landing'); }       // Boon of the Clean Landing: a banked landing gives a shield pip, at most one per its wait
   teachBank(g, n, v);       // tricks landed, and the most in one combo (the item unlock tasks, src/sim/teach.js)
   const fill = g.v2 ? x4Bank(g, v, n) : 1, top = g.v2 ? flowTop(g) : 5;       // the 5 Dec items: Lone Wolf fills Flow faster, Ledger of Lines and Overture Reed count the line, Rally Flag drops; Phoenix Board holds Flow at x4
   F.meter = Math.min(1, (F.meter || 0) + v * (RIDE.meterPerPoint || 1 / 2500)); r.bankSpecial = special;
-  F.idle = 0; F.xp += v * fill; F.banked += v; if (v > F.best) F.best = v;
+  F.idle = 0; F.xp += v * fill + kitBankFlow(g, c0, v, fill); F.banked += v; if (v > F.best) F.best = v;
   if (g.big && v >= ECON.linePoints) { const p = g.p, h = r.heading || 0; g.coinShare = 'lines'; dropPickup(g, PICK_COIN, p.x + sin(h) * 4, p.y, p.z + cos(h) * 4, Math.floor(v / ECON.linePoints)); g.coinShare = null; }       // a landed line throws its gold ahead of the card
   while (F.step < top && F.xp >= FLOW.need[F.step]) { F.xp -= FLOW.need[F.step]; F.step++; g.event('flowup', F.step); tfBest(g, 'tfFlow', F.step); }       // the best Flow earns the Flow tome
   if (F.step >= top) F.xp = Math.min(F.xp, FLOW.need[top - 1]);
   r.specialReady = F.step === 5;
   // the landing slam: radius and damage from the combo just banked, capped by the Flow step
   const p = g.p, rad = Math.min(FLOW.slamR[1], FLOW.slamR[0] + v / 900) * (1 + (g.mods.slamSize || 0)), dmg = Math.min(FLOW.slamCapPerStep * F.step, 6 + v / FLOW.slamDiv);
-  { const s0 = g.nameSrc('landing-slam'); explode(g, p.x, p.y, p.z, rad, 0, dmg, 0xffd56a, 'Landing slam'); g.curSrc = s0; } F.slams++;       // named, so the results screen and the balance sim can tell the slam from 'other'
+  { const s0 = g.nameSrc('landing-slam'); explode(g, p.x, p.y, p.z, rad, 0, dmg, 0xffd56a, 'Landing slam'); g.curSrc = s0; } F.slams++; kitSlam(g, c0, p.x, p.z, rad);       // Brann's and Nemesh's slams Stagger       // named, so the results screen and the balance sim can tell the slam from 'other'
   for (const L of g.world.rollers || []) { const dx = L.x - p.x, dz = L.z - p.z, d = Math.sqrt(dx * dx + dz * dz); if (d < rad + 3 && L.t <= 0) { const k = (dx * L.az - dz * L.ax) >= 0 ? 1 : -1; L.vx = -L.az * k * 9; L.vz = L.ax * k * 9; L.t = 4; L.vx += dx / (d || 1) * 2; L.vz += dz / (d || 1) * 2; g.emit('rolllog', L.x, L.z, 0); } }       // a log near the slam rolls away, across its length
   if (g.field && g.field.duelist === 'kael') { g.curSrc = g.srcIndex('ember-rider'); splash(g, p.x, p.y, p.z, rad * 0.7, 3 + F.step, 1); g.curSrc = 0; }       // Kael's ride style, Ember Rider: the slam leaves the ground burning
   layWire(g, r.heading || 0);       /* Rook's ride style, Tripwire: the landing leaves a tripwire across his line (src/sim/wires.js) */
@@ -126,14 +127,14 @@ function bank(g, r) {
 // for the tests and tools: a bail or a bank of the open combo, as the ride does them
 export const rideBail = (g, why) => { const r = g.p.ride; if (r) bail(g, r, why || 'balance'); };
 export const rideBank = g => { const r = g.p.ride; if (r) bank(g, r); };
-export function knockOff(g) { const r = g.p.ride; if (!r || !r.on || r.bailT > 0) return false; bail(g, r, 'netted'); return true; }       // the Net Thrower's net: a rider on the card is knocked off; one already bailing is not
+export function knockOff(g) { const r = g.p.ride; if (!r || !r.on || r.bailT > 0 || kitKeepsCard(g)) return false; bail(g, r, 'netted'); return true; }       // the Net Thrower's net: a rider on the card is knocked off; one already bailing is not
 function bail(g, r, why) {
   if (g.v2 && phoenix(g, why)) { r.manual = false; r.grabbing = false; r.flipT = 0; r.spin = 0; bank(g, r); return; }       // Phoenix Board: once a stage the bail is caught, the card lands clean and the combo banks
   const pts = Math.round(comboValue(r.combo) * lineMul(r)), X = x4Bail(g, r, why, pts);       // the bail family: Soft Wheels keeps some of the combo, Catch Breath holds Flow, Scar Ledger drops two steps, Spite Bell fires
   endLine(g, r); r.vertPark = false; brokerBail(g); pocketBail(g); shrineBail(g);
   if (r.sealRun && Object.keys(r.sealRun).length) { r.sealRun = {}; litOf(g).ver++; } r.combo = newCombo(); r.grind = null; r.grindOwed = null;       // a bail puts the lit seal stones out
   r.manual = false; r.grabbing = false; r.flipT = 0; r.spin = 0; r.bailT = RIDE.bailT; r.speed *= 0.35; r.crouch = 0;
-  const F = flowOf(g); for (let k = X ? X.steps : 1; k > 0 && F.step > 1; k--) { F.step--; g.event('flowdown', F.step); } F.xp = 0; F.idle = 0; g.emit('bail', g.p.x, g.p.z, 0); g.event('bailed', why || '');
+  const F = flowOf(g); for (let k = (X ? X.steps : 1) + kitBailSteps(g); k > 0 && F.step > 1; k--) { F.step--; g.event('flowdown', F.step); } F.xp = 0; F.idle = 0; g.emit('bail', g.p.x, g.p.z, 0); g.event('bailed', why || '');
   if (X && X.flowKeep > 0 && F.step < (g.v2 ? flowTop(g) : 5)) F.xp = Math.round(X.flowKeep * FLOW.need[F.step]);       // CARD-13: Steady keeps that share of the Flow meter of the step the bail leaves (Catch Breath, Scar Ledger pick the step)
   if (X && X.keep > 0) { F.banked += X.keep; g.score2 = (g.score2 || 0) + X.keep * F.step; g.event('banked', X.keep); g.event('banner', X.keep + ' points kept.'); }       // Soft Wheels, the Steady tome
 }
@@ -205,7 +206,7 @@ export function rideTick(g, dt, cmd, mx, mz, hasInput) {
     { const pushing = !back && !r.manual && !cmd.jump && (RIDE.pushMax !== undefined ? r.speed < RIDE.pushTo * wk || (fwd && r.speed < RIDE.pushMax * wk) : fwd && r.speed < RIDE.pushTo * wk); r.pushT = (r.pushT || 0) - dt; if (pushing && r.pushT <= 0) { r.pushT = HALT.strokeEvery; r.pushPh = HALT.stroke; }
       if (r.pushPh > 0) { r.pushPh -= dt; r.push = r.pushPh > 0 ? Math.max(0, Math.min(1, sin(3.141592653589793 * (1 - r.pushPh / HALT.stroke)))) : 0; } else r.push = 0; }       // one push stroke about every 0.9 s while the card is being pushed up to its speed: a pulse for the rider's pose (the speed itself is the same smooth push as ever)
     if (cmd.jump && !back && !r.manual && r.speed < RIDE.crouchTo * wk) acc += RIDE.crouchPush;       // crouched (the jump held): the card digs in and runs up to its true top
-    const top = RIDE.top * (1 + g.mods.move * 0.5); r.speed = Math.max(fwd ? Math.min(r.speed, RIDE.holdMin) : 0, Math.min(top, r.speed + acc * dt)); if (fwd && r.speed < RIDE.holdMin) r.speed = Math.min(RIDE.holdMin, r.speed + RIDE.push * 2 * dt);       // the stick held forward kicks along: a dune climb never drops the rider below 8.5 m/s
+    const top = RIDE.top * (1 + g.mods.move * 0.5) * kitTop(g); r.speed = Math.max(fwd ? Math.min(r.speed, RIDE.holdMin) : 0, Math.min(top, r.speed + acc * dt)); if (fwd && r.speed < RIDE.holdMin) r.speed = Math.min(RIDE.holdMin, r.speed + RIDE.push * 2 * dt);       // the stick held forward kicks along: a dune climb never drops the rider below 8.5 m/s
     if (revertPress && !r.manual && comboValue(r.combo) > 0) startManual(g, r, false);       // the manual button on the ground, with a combo open: a manual
     if (cmd.grab && !r.manual) { if (!r.pslide) { r.pslide = true; addTrick(g, r, 'Powerslide', 120); } r.speed = Math.max(0, r.speed - CTRL.powerslideBrake * dt); if (hasInput) { const want = atan2(mx, mz), d = wrapA(want - r.heading), lim = CTRL.powerslideTurn * dt; r.heading += d > lim ? lim : d < -lim ? -lim : d; } } else r.pslide = false;       // grab on the ground: a Powerslide, a sharp drift that kills speed
     if (r.manual) { manualTick(g, p, r, dt, cmd, jumpPress, hasInput ? mx * ax + mz * az : 0); if (!r.manual) return true; }
@@ -243,7 +244,7 @@ export function rideTick(g, dt, cmd, mx, mz, hasInput) {
     if (d === 2 && p.vy < 0 && grabPress) { r.slamDrop = true; p.vy = Math.min(p.vy, CTRL.slamDropVy); addTrick(g, r, 'Slam Drop', 250); g.emit('ollie', 3, 0, 0); if (F3(g)) r.dive = diveTarget(g, p, r); }       // down + grab on the way down: a Slam Drop, straight down
     else { r.grabbing = true; r.grabT = 0; r.grabName = GRABS[d < 0 ? 3 : d]; } }
   if (r.grabbing) { if (cmd.slide || cmd.grab) r.grabT += dt; else { r.grabbing = false; const k = r.grabName === 'Method' ? 1.6 : r.grabName === 'Indy' ? 1.2 : 1; addTrick(g, r, r.grabName, (POINTS.grab + POINTS.grabPerSecond * r.grabT) * k); answerTrick(g, 'grab', p.x, p.y, p.z); } }       // Method: huge Flow (and it must be let go early enough: a held grab bails); Indy a little more
-  const sx = cmd.r || 0; if (cmd.spin) r.spin += (cmd.spin > 0 ? 1 : -1) * RIDE.spinRate * (1 + (g.mods.rideSpin || 0)) * dt; else if (sx * sx > 0.36 && !hasForward(cmd) && !r.wall) r.spin += (sx > 0 ? 1 : -1) * RIDE.spinRate * (1 + (g.mods.rideSpin || 0)) * dt;       // the shoulders spin (pad), or the stick left or right
+  const sx = cmd.r || 0; if (cmd.spin) r.spin += (cmd.spin > 0 ? 1 : -1) * RIDE.spinRate * (1 + (g.mods.rideSpin || 0)) * kitSpin(g) * dt; else if (sx * sx > 0.36 && !hasForward(cmd) && !r.wall) r.spin += (sx > 0 ? 1 : -1) * RIDE.spinRate * (1 + (g.mods.rideSpin || 0)) * kitSpin(g) * dt;       // the shoulders spin (pad), or the stick left or right
   if (false && usePress && r.specialReady && F.step === 5) { r.specialReady = false; addTrick(g, r, 'Royal Flush', POINTS.special); explode(g, p.x, p.y, p.z, 16, 0, 120, 0xfff2c0, 'Royal Flush'); F.step = 1; F.xp = 0; for (const q of g.field.monsters) if (q) q.cd = 0; g.emit('volley', p.x, p.z, 9); g.emit('special', p.x, p.z, 0); }
   // grind: auto-snap onto a rail while coming down, or with use
   if ((usePress || grindPress || (!(g.opts && g.opts.autoGrind === false) && !(r.clk < (r.noSnap || 0)))) && trySnap(g, p, r, cmd, usePress || grindPress || p.vy <= 1.5, usePress || grindPress)) return true;       // auto-grind as the card comes down, unless switched off (then GRIND snaps it)
@@ -410,7 +411,7 @@ function land(g, p, r, cmd) { r.climbTop = undefined; if (r.vert) r.vertG = 1.5;
   { const ax = sin(r.heading), az = cos(r.heading), down = (heightAt(p.x, p.z) - heightAt(p.x + ax * 2, p.z + az * 2)) / 2, fall = atan2(-(vy || 0), Math.max(1, r.speed)), slope = atan2(down, 1), mis = Math.abs(fall - slope) * 57.3;       // AI v1 feel table: the angle between the fall and the ground along the travel
     if (r.vertBack > 0 && arcAt(g, p)) { r.speed = r.vertBack * (sloppy ? RIDE.sloppyKeep : 1); r.vertBack = 0; } else {       // back down onto an arc from its own lip: the speed taken up the wall and no more (the wall is steep enough that the fall would otherwise all run out as speed)
     r.speed *= down > 0.15 && mis < 20 ? 1.03 : mis < 35 ? 0.85 : 0.7; if (sloppy) r.speed *= RIDE.sloppyKeep;
-    else if (down > 0.05 && mis < 35 && vy < 0) r.speed = Math.min(Math.max(r.speed, RIDE.top * (1 + g.mods.move * 0.5)), r.speed + -vy * down / Math.sqrt(1 + down * down) * RIDE.fallToSpeed);       // a clean landing in a transition: the fall runs out along the slope as speed
+    else if (down > 0.05 && mis < 35 && vy < 0) r.speed = Math.min(Math.max(r.speed, RIDE.top * (1 + g.mods.move * 0.5) * kitTop(g)), r.speed + -vy * down / Math.sqrt(1 + down * down) * RIDE.fallToSpeed);       // a clean landing in a transition: the fall runs out along the slope as speed
     if (r.vertBack > r.speed) r.speed = r.vertBack; r.vertBack = 0; } }       // along a downslope: all the speed and a little more; under 35 degrees off: 85%; worse: 70%, never a bail       // a landing on a downslope, along it, keeps all its speed
   F0(g).boost = Math.min(1, (F0(g).boost || 0) + comboValue(r.combo) * LAUNCH.boostPerPoint);       // landed tricks fill the boost
   { const e = g.en, tricked = Object.keys(r.combo.names).length > 0; if (tricked) for (let i = 0; i < e.max; i++) { if (!e.alive[i] || SMALL[e.kind[i]]) continue; const dx = e.x[i] - p.x, dz = e.z[i] - p.z; if (dx * dx + dz * dz < 9) { e.brace[i] = 0; e.root[i] = 0; const s0 = g.nameSrc('brace-break'); damageEnemy(g, i, 60, { kx: dx, kz: dz, knock: 4 }); g.curSrc = s0; addTrick(g, r, 'Brace Break', 300); g.emit('bracebreak', e.x[i], e.z[i], 0); g.emit('knock', e.x[i], e.z[i], r.heading); } } }       // a trick landed on a big body breaks its brace and throws it
