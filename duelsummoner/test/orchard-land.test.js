@@ -7,6 +7,7 @@ import { bandLevel, rowLevel } from '../src/gen/world/bands.js';
 import { ORCHARD_PLAN, PLANS } from '../src/data/plans/index.js';
 import { squarePlan } from '../src/sim/squares.js';
 import { makeWorld } from '../src/gen/world/world.js';
+import { resolveStyle } from '../src/gen/world/parkstyle.js';
 
 test('orchard palette: the seed compiles clean, is built in and is the orchard map\'s default; the desert keeps its own', () => {
   const raw = JSON.parse(readFileSync(new URL('../tools/palette-seed/ashen-orchard.json', import.meta.url), 'utf8')), c = compilePalette(raw);
@@ -14,6 +15,8 @@ test('orchard palette: the seed compiles clean, is built in and is the orchard m
   assert.ok(paletteIds().includes('ashen-orchard') && paletteIds().includes('open-desert'));
   assert.equal(defaultPaletteFor('ashen-orchard'), paletteById('ashen-orchard')); assert.equal(defaultPaletteFor('desert'), paletteById('open-desert'));
   assert.equal(paletteById('ashen-orchard').map, 'ashen-orchard', 'the palette names the game\'s map id, so parkstyle matches it');
+  const st = resolveStyle({ mat: 'sand', col: 'teal', trim: 'gold' }, 'ashen-orchard'); assert.deepEqual(st.warn, [], 'an orchard record styles in its own palette, not the desert\'s');
+  assert.equal(st.tintC, paletteById('ashen-orchard').cols.teal); assert.notEqual(st.tintC, paletteById('open-desert').cols.teal);
   assert.deepEqual(Object.keys(paletteById('ashen-orchard').mats).sort(), Object.keys(paletteById('open-desert').mats).sort(), 'the same mat names as the desert');
 });
 
