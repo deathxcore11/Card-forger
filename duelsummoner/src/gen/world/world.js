@@ -7,6 +7,7 @@ import { vnoise, duneH, blockProf as prof, qOf, bankOf, reachOf, block, sstep, r
 import { makeParks } from './parks.js';
 import { placesFor, roomsFor, placeExact, placeSmoothAt, MODE_SIM, placeSpec } from './places.js';
 import { PLANS, TEST_PLANS } from '../../data/plans/index.js';
+import { bandLevel } from './bands.js';
 const TAU = 6.283185307179586;
 // a boon shrine's riding course (plan section 10), pure from its place: a Ring Shrine has a stone ring rail round the altar (16 pieces at 6.2 m), a Gate Shrine a line of five arches leading in
 export function shrineCourse(x, z) { const k = ((Math.floor(x * 7 + z * 13) % 1000) + 1000) % 1000, kind = ['ring', 'gate', 'bowl', 'spire', 'pipe'][k % 5], a = k / 1000 * 6.283185307179586, ux = cosA(a), uz = sinA(a), ring = [], arches = [], marks = [];
@@ -48,7 +49,7 @@ export function makeWorld(seedLo, stageIndex, opts) {
     const n = PLAN.land.n[0] * PLAN.land.n[1], u8 = new Uint8Array(n * 2); let o = 0; for (let i = 0; i + 3 < s.length && o < u8.length; i += 4) { const v = (T[s.charCodeAt(i)] << 18) | (T[s.charCodeAt(i + 1)] << 12) | (T[s.charCodeAt(i + 2)] << 6) | T[s.charCodeAt(i + 3)]; u8[o++] = (v >> 16) & 255; if (o < u8.length && s[i + 2] !== '=') u8[o++] = (v >> 8) & 255; if (o < u8.length && s[i + 3] !== '=') u8[o++] = v & 255; }
     PL_H = new Float64Array(n); for (let k = 0; k < n; k++) { const v = u8[2 * k] | (u8[2 * k + 1] << 8); PL_H[k] = (v > 32767 ? v - 65536 : v) / 100; } return PL_H; };
   const cr = (a, b, c, d, t) => b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));       /* Catmull-Rom: smooth between the 8 m samples, through every one */
-  const planLand = (x, z) => { if (PLAN.land.flat !== undefined) return PLAN_Y + PLAN.land.flat; const G = planGrid(), L = PLAN.land, nx = L.n[0], nz = L.n[1], fx = (x - L.x0) / L.step, fz = (z - L.z0) / L.step, i = Math.floor(fx), j = Math.floor(fz), tx = fx - i, tz = fz - j, at = (a, b) => G[Math.min(nz - 1, Math.max(0, b)) * nx + Math.min(nx - 1, Math.max(0, a))];
+  const planLand = (x, z) => { if (PLAN.land.flat !== undefined) return PLAN_Y + PLAN.land.flat; if (PLAN.land.bands) return PLAN_Y + bandLevel(PLAN.land.bands, x, z); const G = planGrid(), L = PLAN.land, nx = L.n[0], nz = L.n[1], fx = (x - L.x0) / L.step, fz = (z - L.z0) / L.step, i = Math.floor(fx), j = Math.floor(fz), tx = fx - i, tz = fz - j, at = (a, b) => G[Math.min(nz - 1, Math.max(0, b)) * nx + Math.min(nx - 1, Math.max(0, a))];
     const row = b => cr(at(i - 1, b), at(i, b), at(i + 1, b), at(i + 2, b), tx); return PLAN_Y + cr(row(j - 1), row(j), row(j + 1), row(j + 2), tz); };
   const planOut = (x, z) => (x < 0 ? -x : x) > (z < 0 ? -z : z) ? (x < 0 ? -x : x) - PLAN.core : (z < 0 ? -z : z) - PLAN.core;       /* metres outside the core square (negative inside) */
   W.planLand = PLAN ? planLand : null; W.planOut = PLAN ? planOut : null;

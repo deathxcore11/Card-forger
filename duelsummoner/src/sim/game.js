@@ -53,6 +53,7 @@ import { arenaTick, riderUntargetable } from './arena.js';
 import { duelTick } from './duel.js';
 import { traitSave, traitHurt } from './traits.js';
 import { huntTick } from './hunt.js';
+import { courtWaysTick } from './court-ways.js';
 import { thrumTick } from './wake.js';
 import { procEvent } from './procs.js';
 import '../data/feel.js';
@@ -244,7 +245,7 @@ export class Game {
     { const p = this.p; if (p.heldT > 0) { p.heldT -= dt; p.x = p.heldX; p.z = p.heldZ; p.vx = p.vz = 0; if (p.ride) p.ride.speed = 0; } if (p.netT > 0) p.netT -= dt; }       // the Abyss Hand's hold; a net on foot
     if (this.p.hp > this.p.maxHp) this.p.hp = this.p.maxHp;
 
-    if (this.opts.test) testTick(this); else if (this.opts.gym) gymTick(this, dt); else if (this.mode === 'classic') updateSpawner(this, dt); else { updateStages(this, dt); secretTick(this, dt); duelTick(this, dt); huntTick(this, dt); thrumTick(this); placeTick(this, dt); brokerTick(this, dt); challengeTick(this, dt); }       // the ride gym has no stage clock: 40 husks that come back
+    if (this.opts.test) testTick(this); else if (this.opts.gym) gymTick(this, dt); else if (this.mode === 'classic') updateSpawner(this, dt); else { updateStages(this, dt); secretTick(this, dt); duelTick(this, dt); huntTick(this, dt); thrumTick(this); placeTick(this, dt); brokerTick(this, dt); challengeTick(this, dt); courtWaysTick(this, dt); }       // the ride gym has no stage clock: 40 husks that come back
     if (this.arena && this.arena.on) arenaTick(this, dt);       // the bench arena (dev only, src/sim/arena.js): the anchor pinned at the centre, the horde topped up from the edge
     updateEnemies(this, dt);
     updateSpecials(this, dt);

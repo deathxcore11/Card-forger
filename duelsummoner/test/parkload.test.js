@@ -54,7 +54,7 @@ test('style: surf, tint and trim words resolved per map; unknown words fall back
   R = resolveStyle({ surf: 6 }, 'desert'); assert.equal(R.mat, MAT.pool, 'the editor sends MAT numbers');
   R = resolveStyle({ surf: 'marble', tint: 'violet', trim: 'pink' }, 'desert'); assert.equal(R.mat, undefined); assert.equal(R.tintC, undefined); assert.equal(R.trim, undefined); assert.equal(R.warn.length, 3);
   R = resolveStyle({ surf: 'quicksand' }, 'desert'); assert.equal(R.danger, 'quicksand'); assert.equal(R.mat, MAT.sand); assert.ok(R.tintC > 0);
-  R = resolveStyle({ surf: 'stone' }, 'ashen-orchard'); assert.equal(R.mat, MAT.stone); assert.ok(/no palette of its own/.test(R.warn[0]), 'another map reads the desert palette, with a warning');
+  R = resolveStyle({ surf: 'stone' }, 'frostbound-archive'); assert.equal(R.mat, MAT.stone); assert.ok(/no palette of its own/.test(R.warn[0]), 'another map reads the desert palette, with a warning'); assert.deepEqual(resolveStyle({ surf: 'stone' }, 'ashen-orchard').warn, [], 'the orchard has its own (13 Dec)');
   const rec = lot({ ops: [['flat', -40, -40, 40, 40, 0, 8], ['flat', -10, -10, 10, 10, 0.5, 1, { surf: 'ledge', tint: 'ember' }], ['bank', -30, -30, -20, -20, 1, 1, 0, 1, { mat: 4, tint: 'gold' }], ['flat', 20, 20, 30, 30, 0.5, 1]], style: { 3: { surf: 'pool', trim: 'teal' }, 0: { tint: 'nope' } } });
   const B = buildPark(rec); assert.ok(B.ok, JSON.stringify(errs(B.faults))); assert.ok(B.faults.some(f => f.code === 'style' && /unknown tint "nope"/.test(f.text)));
   const P = makePlaceFrom(Object.assign({}, B.spec, { id: '_styletest' }), {});

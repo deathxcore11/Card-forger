@@ -62,8 +62,7 @@ import { buildOf, moveOfSummon } from './sim/fusion.js';
 import { famOf } from './data/moves.js';
 if (typeof window !== 'undefined' && window.DSMotion) window.DSMotion.moveOf = moveOfSummon;       /* a summon's body acts out its own move (the motion library builds its attack clip from it) */
 import { RIDER_IDS, COURT_GODS, riderModel } from './data/court.js';
-import { courtArm, startGodFight, godDeck, godToMeet, courtOpenFor } from './sim/court-fight.js';
-import { courtMeta } from './core/court.js';
+import { courtArm, startGodFight, godDeck } from './sim/court-fight.js';
 import { worn } from './core/wardrobe.js';
 import { bodyIds } from './data/basics.js';
 import { RAMP } from './data/fxramp.js';
@@ -399,8 +398,8 @@ function beginNow(mode, sel) {
   save.last = { duelist, map: game.opts.map, diff: game.opts.difficulty, time: 0 }; writeSave(host, save);       // what the start screen and the menus show next time: this duelist in this map
   { const owned = save.meta.boards || ['plain-back', 'sun-back', 'tide-back']; game.opts.board = owned.includes(save.meta.board) ? save.meta.board : 'plain-back'; }       // the card back you ride       // Card Riding landing assist: on for touch (Flow x1 and x2 only)
   if (!diffUnlocked(save.meta, game.opts.map, game.opts.difficulty)) { game.opts.difficulty = 'easy'; if (save.settings.difficulty !== 'easy' && !diffUnlocked(save.meta, game.opts.map, save.settings.difficulty)) save.settings.difficulty = 'easy'; }       // a locked difficulty can never be the one played (debug starts and old saves included)
-  { const q = (/[?&]court=([a-z]+)/.exec(DQ) || [])[1], open = courtOpenFor(MAPS_ALL.map(m => m.id), id => (mapRecord(save.meta, id, 'hard', 'run').cleared || []).length > 0);       // the Court: met after the night's boss on Hard once every map is cleared on Hard (?court=<god> to meet one in any run)
-    game.opts.court = COURT_GODS.includes(q) ? q : game.opts.difficulty === 'hard' && open ? godToMeet(courtMeta(save.meta).beaten, Date.now() & 0xffff) : null;
+  { const q = (/[?&]court=([a-z]+)/.exec(DQ) || [])[1];       // the Court: a god is met only in a Hard run where its own way in is done (src/sim/court-ways.js, UNLOCK-15; its summons load then, onEvent courtway). ?court=<god> meets one in any run
+    game.opts.court = COURT_GODS.includes(q) ? q : null;
     if (game.opts.court) loadMapModels(godDeck(game.opts.court)); }       // its four Court God summons, loaded long before the fight
   ended = false; plateIdol = false; sigils.length = 0; lastFusions = 0; holdT = 0; seenSp.clear(); fx.push = 0; capBurstDone = false; tb.on = false; tb.fired = false; fx.dir.newRun(); fx.stopB.log.length = 0; fx.stopB.last = -1e9; fx.stopLog.length = 0; game.opts.meta = simMeta(save.meta); bars.reset(); mouthWant(); game.reset(/[?&]seed=(\d+)/.test(DQ) ? +/[?&]seed=(\d+)/.exec(DQ)[1] : Date.now() & 0xffff, duelist); game.acc = 0; input.yaw = 0; input.pitch = 0; startYawDue = true; chase.reset(); input.keys = {};
   for (const m of actors.monsters.values()) scene.remove(m); actors.monsters.clear();
@@ -791,6 +790,7 @@ function onEvent(type, a, b, c, data) {
   if (type === 'showstopper' || type === 'stopper' || type === 'rolemoment' || type === 'rolemend') showStop.event(game, type, a, b, c, data);
   if (type === 'fire') fusionFx.onFire(game, a, b, c, data); else if (type === 'reaction') fusionFx.onReaction(game, a, b, data); else if (type === 'fxrider') fusionFx.onRider(game, a, b, c, data); else if (type === 'fxtotem') fusionFx.onTotem(game, a, b, c, data); else if (type === 'fxtwist') fusionFx.onTwist(game, a, b, c, data); else if (type === 'reaction2') fusionFx.onBeat2(game, a, b, data);
   if (type === 'hurt' && !c) actors.riderShot(b ? 'hit_heavy' : 'hit_light');       // the rider's flinch, once, on the hit itself
+  if (type === 'courtway' && data) loadMapModels(godDeck(data));       // a Court way in was done (UNLOCK-15): the god's four summons load while the run goes on to the sky arena
   if (type === 'sleeve') actors.riderShot('sleeve_on');
   if (type === 'wire') actors.riderShot('wire_pin');       /* Rook lays a tripwire: he ducks and pins it, on top of the landing (animations thread, 5 Dec) */       /* a Sleeve picked: the rider slides it along the deck (animations thread, 5 Dec) */
   if (type === 'bosscard') { const el = $('bosscard'); if (kit && kit.bossCard(data)) { /* the kit's boss bar slams the name */ } else if (el) { el.textContent = data; el.classList.add('on'); document.body.classList.add('cardon'); clearTimeout(el._t); el._t = setTimeout(() => { el.classList.remove('on'); document.body.classList.remove('cardon'); }, 2500); } }       // the stage boss's name, in the top third, 2.5 s
