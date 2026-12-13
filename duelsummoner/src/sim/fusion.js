@@ -26,6 +26,7 @@ import { lingerK, holdK, spreadChance, echoK, overtureK, tf, tfBest } from './to
 import { moveKit, MV, TW, CC } from '../data/moves.js';
 import { BEAT } from './beat.js';
 import { teachMark, teachPush, teachReaction, teachPoison } from './teach.js';
+import { kitTaunt } from './kits.js';
 import { traitDmg, traitCastStart, traitCastEnd, traitHit, traitStatusLen, traitVenomCap, traitPoisoned, traitDeath, traitTick, traitApplied, ownerOf, traitDrift } from './traits.js';
 
 const ELS = ['fire', 'lightning', 'ice', 'poison', 'wind', 'earth', 'light', 'dark'], EI = Object.fromEntries(ELS.map((e, i) => [e, i]));
@@ -725,7 +726,7 @@ function twistTick(g, S, dt) {
   for (const m of g.field.monsters) { const B = twOf(g, m); if (!B) continue; const T = B.T;
     if (T.store && (m.store || 0) < TW.store.cap && nearestTo(g, m.x, m.z, 20, -1) < 0) m.store = Math.min(TW.store.cap, (m.store || 0) + TW.store.idle * dt);
     if (T.taunt) { m.tauT = (m.tauT || 0) - dt; if (m.tauT <= 0) { m.tauT = TW.taunt.every; const at = [[m.x, m.z]]; for (const o of S.totems) if (o.own === m) at.push([o.x, o.z]);
-      for (const [px, pz] of at) each(g, px, pz, TW.taunt.r, -1, j => putCC(g, j, CC.lure, TW.taunt.t, px, pz)); g.emit('fxtwist', m.x, m.z, 0, 'taunt'); } }
+      for (const [px, pz] of at) each(g, px, pz, TW.taunt.r * kitTaunt(g), -1, j => putCC(g, j, CC.lure, TW.taunt.t, px, pz)); g.emit('fxtwist', m.x, m.z, 0, 'taunt'); } }
     if ((T.absorb || T.reflect) && g.eb) for (const b of g.eb) { if (!b.on) continue; const r2 = TW.reflect.r * TW.reflect.r; if ((b.x - m.x) ** 2 + (b.z - m.z) ** 2 > r2 && (b.x - p.x) ** 2 + (b.z - p.z) ** 2 > r2) continue; b.on = false;
       if (T.reflect) { const j = nearestTo(g, b.x, b.z, 20, -1); if (j >= 0) { const cs = g.curSrc; if (g.srcIndex) g.curSrc = g.srcIndex(m.id); fireShot(g, KIND_FIRE, b.x, b.y, b.z, e.x[j], e.y[j] + 0.9, e.z[j], 30, 1, B.chain[0].q.dmg * B.mult * lvlOf(m), { flame: bit(B.chain[0].el) }); g.curSrc = cs; } }
       else m.abs = Math.min(TW.absorb.cap, (m.abs | 0) + 1);
