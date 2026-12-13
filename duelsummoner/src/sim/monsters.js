@@ -1,3 +1,4 @@
+import { kitHaste } from './starterkits.js';
 import { onGrid } from './beat.js';
 import { traitTempo } from './traits.js';
 import { K } from '../data/tuning.js';
@@ -91,7 +92,7 @@ export function updateMonsters(g, dt) {
     m.cd -= dt * traitTempo(g, m, dt); if (m.lunge > 0) m.lunge -= dt;       // Candle's trait runs the clock faster
     if (m.cd > 0) continue;
     const onBeat = !!g.opts.beat; if (onBeat && !onGrid(g)) continue;       /* on the beat: a ready summon waits for the next sixteenth, and the wait is paid back below */
-    const D = def(m.id), A = D.attack, cd = A.cd / (1 + g.mods.monsterRate) / (1 + modOf(m, 'tempo')) / (g.v2 ? 1 + v2Rate(g, m) : 1) / (g.rflow ? 1 + 0.05 * (g.rflow.step - 1) : 1) * (g.p.ride && g.p.ride.on && g.p.ride.speed > 12 ? 1.4 : 1) * colossusCd(m);       // Flow fuels the summons: +5% attack rate a Flow step; while the card goes fast they spend part of their time keeping up (attacks 1.4x apart)
+    const D = def(m.id), A = D.attack, cd = A.cd / (1 + g.mods.monsterRate) / (1 + kitHaste(g)) / (1 + modOf(m, 'tempo')) / (g.v2 ? 1 + v2Rate(g, m) : 1) / (g.rflow ? 1 + 0.05 * (g.rflow.step - 1) : 1) * (g.p.ride && g.p.ride.on && g.p.ride.speed > 12 ? 1.4 : 1) * colossusCd(m);       // Flow fuels the summons: +5% attack rate a Flow step; while the card goes fast they spend part of their time keeping up (attacks 1.4x apart)
     g.curSrc = g.srcIndex(m.id); g.curRM = m.rm || null;
     if (g.fusionRule === 3 && (D.from || D.roster || (D.joins && sigActive(m.id, D.elements[0])))) { if (fusionAttack(g, m)) { m.cd = onBeat ? Math.max(0, cd * fusionCdOf(m) / A.cd + m.cd) : cd * fusionCdOf(m) / A.cd; if (m.cmb) { m.cd *= TW.combo.cut; m.cmb = 0; } if (D.joins && param(m, 'wake') > 0) { const f = g.faceOf[m.id], len = param(m, 'length'); layWake(g, m, m.x + sin(f) * len, m.y, m.z + cos(f) * len, len, damageOf(m), elemBits(D.elements)); } dart(g, m); if (g.v2) v2Attacked(g, m); g.emit('fire', m.x, m.z, k, m.id); } else m.cd = 0; }       // a Fusion fires by the layered rule, at its Line's rate; so does a starter whose element moved to the remade attacks (it keeps its card's ember strip)
     else if ((D.joins && g.fusionRule === 3 && (g.curChain = openCast(g, m)), attack(g, m, D, A))) { m.cd = onBeat ? Math.max(0, cd + m.cd) : cd; dart(g, m); if (g.v2) v2Attacked(g, m); g.emit('fire', m.x, m.z, k, m.id); } else m.cd = 0;       /* 'fire' tells the view (sound) a summon attacked: slot k, its id */

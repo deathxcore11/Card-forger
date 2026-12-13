@@ -8,6 +8,7 @@
 // the jump just before a head-on wall in the air bounces back off it; up, up, release is a Boost Pop (test/ride-feel.test.js).
 // Flow (section 2): steps x1 to x5 fed by banked combos, one step lost after about 10 s without one. It multiplies damage (x1 to x2), XP and coins (x1 to x3) and score (x1 to x5), and adds 5% Stakes a step above 1.
 // Every banked landing slams: a shockwave of 4 to 14 m whose damage comes from the combo just banked (capped by the Flow step). Grinding throws sparks that hurt enemies within 2.5 m of the rail.
+import { kitTrick, kitBank } from './starterkits.js';
 import { teachBank } from './teach.js';
 import { reachable } from './stream.js';
 import { CFG } from '../data/config.js';
@@ -72,6 +73,7 @@ const endLine = (g, r) => { if (r.chain > 0) g.event('lineend', r.chain); r.chai
 const AUTO = { 'Lip Air': 1, 'Big Air': 1, 'Crest Launch': 1, Vert: 1, Quarter: 1 };       // what the ground does for the rider: these never count as the trick of a link
 function addTrick(g, r, name, base) {
   const c = r.combo, k = c.names[name] || 0; let v = base; for (let i = 0; i < k; i++) v *= 0.75;
+  kitTrick(g, c, v);       /* Senna's Gone Ahead and First Light (src/sim/starterkits.js) */
   c.names[name] = k + 1; c.pts += v; c.n++; c.list.push(name); if (c.list.length > 6) c.list.shift(); r.comboT = comboWin(g); g.event('trick', name); if (!AUTO[name]) boundFolio(g);       /* Oren's Bound Folio */       // every new trick refills the 2.5 s combo timer
 }
 // a named gap cleared in the air (a park's gap mark, src/sim/parkmarks.js): one trick of its own name, worth a flip's points (no gap value is set in the Bible; the first named trick's weight), the combo's rules as for any trick; returns what it added
@@ -97,12 +99,12 @@ function specialTick(g, r, F, flipP, grabP, grindP, specialP) {
   addTrick(g, r, SPECIALS[key], (POINTS.flip + POINTS.grab) * (typeof RIDE.specialMul === 'number' ? RIDE.specialMul : 3)); r.combo.special = true; r.specialName = SPECIALS[key]; r.specialT = 0.9; F.meter = 0; r.dirT = null; g.emit('special', g.p.x, g.p.z, 0); return true;
 }
 function bank(g, r) {
-  const special = !!r.combo.special, n = r.combo.n, v = Math.round(comboValue(r.combo) * lineMul(r)), F = flowOf(g); r.combo = newCombo(); if (v <= 0) return;
+  const c0 = r.combo, special = !!r.combo.special, n = r.combo.n, v = Math.round(comboValue(r.combo) * lineMul(r)), F = flowOf(g); r.combo = newCombo(); if (v <= 0) return;
   if (g.mods.landPip > 0 && (g.t - (g.landPipAt === undefined ? -1e9 : g.landPipAt)) >= landPipSec(g.mods.landPip)) { g.landPipAt = g.t; giveWard(g, 'landing'); }       // Boon of the Clean Landing: a banked landing gives a shield pip, at most one per its wait
   teachBank(g, n, v);       // tricks landed, and the most in one combo (the item unlock tasks, src/sim/teach.js)
   const fill = g.v2 ? x4Bank(g, v, n) : 1, top = g.v2 ? flowTop(g) : 5;       // the 5 Dec items: Lone Wolf fills Flow faster, Ledger of Lines and Overture Reed count the line, Rally Flag drops; Phoenix Board holds Flow at x4
   F.meter = Math.min(1, (F.meter || 0) + v * (RIDE.meterPerPoint || 1 / 2500)); r.bankSpecial = special;
-  F.idle = 0; F.xp += v * fill; F.banked += v; if (v > F.best) F.best = v;
+  F.idle = 0; F.xp += v * fill + kitBank(g, c0, v * fill); F.banked += v;       /* + the starters' trait, Wend's Arrives Late or Senna's Gone Ahead (src/sim/starterkits.js) */ if (v > F.best) F.best = v;
   if (g.big && v >= ECON.linePoints) { const p = g.p, h = r.heading || 0; g.coinShare = 'lines'; dropPickup(g, PICK_COIN, p.x + sin(h) * 4, p.y, p.z + cos(h) * 4, Math.floor(v / ECON.linePoints)); g.coinShare = null; }       // a landed line throws its gold ahead of the card
   while (F.step < top && F.xp >= FLOW.need[F.step]) { F.xp -= FLOW.need[F.step]; F.step++; g.event('flowup', F.step); tfBest(g, 'tfFlow', F.step); }       // the best Flow earns the Flow tome
   if (F.step >= top) F.xp = Math.min(F.xp, FLOW.need[top - 1]);
