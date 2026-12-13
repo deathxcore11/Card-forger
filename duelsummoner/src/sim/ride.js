@@ -134,6 +134,7 @@ function bail(g, r, why) {
   if (r.sealRun && Object.keys(r.sealRun).length) { r.sealRun = {}; litOf(g).ver++; } r.combo = newCombo(); r.grind = null; r.grindOwed = null;       // a bail puts the lit seal stones out
   r.manual = false; r.grabbing = false; r.flipT = 0; r.spin = 0; r.bailT = RIDE.bailT; r.speed *= 0.35; r.crouch = 0;
   const F = flowOf(g); for (let k = X ? X.steps : 1; k > 0 && F.step > 1; k--) { F.step--; g.event('flowdown', F.step); } F.xp = 0; F.idle = 0; g.emit('bail', g.p.x, g.p.z, 0); g.event('bailed', why || '');
+  if (X && X.flowKeep > 0 && F.step < (g.v2 ? flowTop(g) : 5)) F.xp = Math.round(X.flowKeep * FLOW.need[F.step]);       // CARD-13: Steady keeps that share of the Flow meter of the step the bail leaves (Catch Breath, Scar Ledger pick the step)
   if (X && X.keep > 0) { F.banked += X.keep; g.score2 = (g.score2 || 0) + X.keep * F.step; g.event('banked', X.keep); g.event('banner', X.keep + ' points kept.'); }       // Soft Wheels, the Steady tome
 }
 

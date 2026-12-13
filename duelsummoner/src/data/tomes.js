@@ -31,7 +31,7 @@ export const TOME_LIST = [
   T('overture', 'Overture', 0.05, '%', 'Show-stoppers charge faster', { stat: 'total.tfStoppers', goal: 20, text: 'Fire 20 show-stoppers.' }),
   T('flow', 'Flow', 0.3, 's', 'Flow holds longer before it falls', { stat: 'best.tfFlow', goal: 5, text: 'Reach Flow x5.' }),
   T('balance', 'Balance', 0.05, '%', 'Grind and manual balance drift slower', { stat: 'best.tfGrindSec', goal: 60, text: 'Grind for 60 s in one run.' }),
-  T('steady', 'Steady', 0.04, '%', 'Part of your open combo is kept when you bail', { stat: 'total.tfBails', goal: 50, text: 'Bail 50 times.' }),
+  T('steady', 'Steady', 0.04, '%', 'Part of your open combo is kept when you bail, and that share of your Flow too', { stat: 'total.tfBails', goal: 50, text: 'Bail 50 times.' }),
   T('toll', 'Toll', 0.10, '%', 'More damage, and every 5 s it costs 3% of your health', { stat: 'best.tfLowWin', goal: 1, text: 'Clear a stage below 20% health.' }),
   T('gamble', 'Gamble', 0.07, '%', 'Each level rolls anywhere from half to double a Might step', { stat: 'total.tfLegendChests', goal: 3, text: 'Open 3 legendary chests.' }),
   T('dread', 'Dread', 0.05, '%', 'More enemies, and more XP and Tribute (+4% each a step)', { stat: 'total.tfWagers', goal: 1, text: 'Clear a Wager.' })
