@@ -2,14 +2,14 @@
 // objective marks (Boon, Wager, Pick 1 of 3, the Press) are live in a run. Headless only: the rider is put in the zone and the score is fed as banked events; nothing was ridden.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 import { squaresInto } from '../src/sim/squares.js';
-import { SQUARE_FILES, SQUARE_SLOTS, SQUARE_REV } from '../src/data/squares/index.js';
+import { SQUARE_FILES, SQUARE_SLOTS, squareFile } from '../src/data/squares/index.js';
 import { setHuntSquares } from '../src/sim/hunt.js';
 import { setSecretSquares } from '../src/sim/secret.js';
 import { objectivesOf } from '../src/sim/parkobj.js';
 import { toWorld } from '../src/gen/world/places.js';
 import { Game } from '../src/sim/game.js'; import { put, run, I } from './ride-rig.mjs';
 
-const recs = {}; for (const f of SQUARE_FILES) { const r = JSON.parse(readFileSync(new URL('../src/data/squares/' + f + '-' + SQUARE_REV + '.json', import.meta.url), 'utf8')); recs[r.id] = r; }
+const recs = {}; for (const f of SQUARE_FILES) { const r = JSON.parse(readFileSync(new URL('../src/data/squares/' + squareFile(f), import.meta.url), 'utf8')); recs[r.id] = r; }
 const boot = () => { const o = { mode: 'run', duelist: 'kael', offers: false, difficulty: 'hard', card: true, terrain: 'open', tidy: false, big: true }; squaresInto(o, recs, SQUARE_SLOTS); const g = new Game(3, o); g.god = true; g.spawnAcc = -1e9; g.ev = []; return g; };
 test.after(() => { setHuntSquares(null); setSecretSquares(null); });
 

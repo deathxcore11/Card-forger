@@ -2,12 +2,12 @@
 // tick, nothing was ridden on a real run and nothing was seen. The records are the Library's Claude squares (src/data/squares).
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 import { squaresInto, squarePlan, unlockSpots, wireUnlocks } from '../src/sim/squares.js';
-import { SQUARE_FILES, SQUARE_SLOTS, SQUARE_REV } from '../src/data/squares/index.js';
+import { SQUARE_FILES, SQUARE_SLOTS, squareFile } from '../src/data/squares/index.js';
 import { huntSpots, setHuntSquares, huntTick } from '../src/sim/hunt.js';
 import { SECRET_AREAS, secretSpot, setSecretSquares } from '../src/sim/secret.js';
 import { Game } from '../src/sim/game.js'; import { put, run, I } from './ride-rig.mjs';
 
-const recs = {}; for (const f of SQUARE_FILES) { const r = JSON.parse(readFileSync(new URL('../src/data/squares/' + f + '-' + SQUARE_REV + '.json', import.meta.url), 'utf8')); recs[r.id] = r; }
+const recs = {}; for (const f of SQUARE_FILES) { const r = JSON.parse(readFileSync(new URL('../src/data/squares/' + squareFile(f), import.meta.url), 'utf8')); recs[r.id] = r; }
 const opts = () => ({ mode: 'run', duelist: 'kael', offers: false, difficulty: 'hard', card: true, terrain: 'open', tidy: false, big: true });
 const boot = () => { const o = opts(), R = squaresInto(o, recs, SQUARE_SLOTS), g = new Game(3, o); g.god = true; g.spawnAcc = -1e9; g.ev = []; return { g, R }; };
 test.after(() => { setHuntSquares(null); setSecretSquares(null); });
