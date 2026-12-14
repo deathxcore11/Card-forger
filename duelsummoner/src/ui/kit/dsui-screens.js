@@ -434,7 +434,7 @@ const SCSS = UQ(`
 .dsui .ux-name{position:absolute;left:32u;top:22u;font:800 46u/.92 var(--f-disp);color:#f2e6cb;text-shadow:3u 3u 0 rgba(23,19,42,.8)}
 .dsui .ux-sub{position:absolute;left:34u;top:120u;font:700 max(9px,11u)/1 var(--f-num);letter-spacing:.2em;color:#e3b06a;text-shadow:1u 1u 0 #000}
 .dsui .ux-tap{position:absolute;inset:0;cursor:pointer;outline:none}
-.dsui .ux-tap span{position:absolute;left:50%;bottom:32u;translate:-50% 0;box-sizing:border-box;height:32u;padding:0 18u 3u;display:flex;align-items:center;gap:8u;font:700 max(11px,13u)/1 var(--f-num);color:#f2e6cb;background:rgba(23,19,42,.78);border:max(1px,2u) solid #000;animation:uxBreathe 2.4s ease-in-out infinite;white-space:nowrap}
+.dsui .ux-tap span{position:absolute;left:0;right:0;margin-inline:auto;width:max-content;bottom:32u;box-sizing:border-box;height:32u;padding:0 18u 3u;display:flex;align-items:center;gap:8u;font:700 max(11px,13u)/1 var(--f-num);color:#f2e6cb;background:rgba(23,19,42,.78);border:max(1px,2u) solid #000;animation:uxBreathe 2.4s ease-in-out infinite;white-space:nowrap}
 .dsui .ux-tap b{display:none;width:20u;height:20u;border-radius:50%;background:#58a85a;border:max(1px,2u) solid #000;color:#000;font-size:11u;align-items:center;justify-content:center}
 .dsui.pad-pad .ux-tap b{display:flex}
 .dsui .ux-tap .u-t,.dsui.pad-pad .ux-tap .u-t{display:inline}
