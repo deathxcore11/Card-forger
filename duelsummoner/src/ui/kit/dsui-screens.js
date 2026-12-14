@@ -965,7 +965,7 @@ const csPlate = (S, ui) => { const d = duelist(S.dInfo || S.dSelId || S.duelist)
   return head + (m ? `<div class="cs-box cs-main">${ui.img(m.ids[0], '', 'cs-mi')}<div><div class="cs-ml">MAIN SUMMON · <b>${esc(m.n)}</b></div><div class="cs-mt">${esc(sm ? (sm.job ? sm.job + '. ' : '') + sm.t + '.' : '')}</div></div></div>` : '')
     + `<div class="cs-row"><div class="cs-lab"><span>Outfit</span><em style="color:${ws.col}">${esc(ws.n)}</em></div><div class="cs-chips">${L.suits.map(x => csChip(ui, x)).join('')}</div></div>`
     + `<div class="cs-row"><div class="cs-lab"><span>Board</span><em style="color:${wb.col}">${esc(wb.n)}</em></div><div class="cs-chips">${L.boards.map(x => csChip(ui, x)).join('')}</div></div>`
-    + `<p class="cs-say"><b>${esc(fc.n)}</b> · ${esc(fc.tier)}. ${esc(fc.say)}</p>`; };
+    + `<p class="cs-say"><b>${esc(fc.n)}</b> · ${fc.tier.toLowerCase() === fc.n.toLowerCase() ? '' : esc(fc.tier) + '. '}${esc(fc.say)}</p>`; };       /* a look named for its kind (the Base look) says it once */
 DSUI.define('duelist', { name: 'Duelist select', group: 'Before the run', kind: 'menu', over: true, look: 'b', front: 'duel', bpm: DBEAT,
   back(ui) { if (ui.state.dDark) { ui.state.dDark = false; ui.show('duelist', { push: false, instant: true }); } else ui.show('title'); },
   mouth: S => mouthOf(S, S.duelist),
