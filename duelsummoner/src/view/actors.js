@@ -37,6 +37,7 @@ function fusedOf(id, depth = 0) {
 import { trickPose } from './trickpose.js';
 import { boardSpec, makeBoard } from './boards.js';
 import { SleeveView } from './sleeves.js';
+import { kitShades } from '../sim/kits.js';
 import { drawWires } from './wires.js';
 import { makeRiderRig, poseRider, riderShot, restParts } from './motion.js';
 import { rigSummon, summonAttack, poseSummon } from './summonmotion.js';       // a summon's body acts out its own move when it attacks (ATK-23 rule 4)
@@ -592,7 +593,8 @@ export class Actors {
     // monsters on the field
     const live = this._live || (this._live = new Set()); live.clear();
     const tuneHit = (this.tune || 0) > 0.55 && (this._tuneWas || 0) <= 0.55; this._tuneWas = this.tune || 0;       // a note of the tune: each summon sheds a few sparks of its element, so they sing with the melody (main.js sets tune from musicAccents)
-    (g.ghosts && g.ghosts.length ? g.field.monsters.concat(g.ghosts) : g.field.monsters).forEach((m, k) => {       // (g.ghosts: Molting Stone's copies, drawn as their card)
+    const shd = kitShades(g), drawList = (g.ghosts && g.ghosts.length) || shd.length ? g.field.monsters.concat(g.ghosts || [], shd.map(s => s.m)) : g.field.monsters;       // (g.ghosts: Molting Stone's copies, drawn as their card; Corvin's shades: a summon that left fights on, src/sim/kits.js)
+    drawList.forEach((m, k) => {
       if (!m) return; live.add(m);
       let mesh = this.monsters.get(m); const form = formOf(m.id, m.level);
       let formSwap = false;
@@ -652,6 +654,7 @@ export class Actors {
       if (m.level > ud.lv) { ud.lv = m.level; ud.pulse = this.vt; fx.ring(x, y, z, 2.6, 0xc9a3ff, 0.45); fx.burst(x, y + 0.3, z, 14, 0xd9b8ff, 2, 1.3, 0.2, 0.6, 8); }
       const pu = this.vt - ud.pulse; if (pu >= 0 && pu < 0.35) { const k = Math.sin(pu / 0.35 * Math.PI) * 0.18; sxz += k; sy += k; }
       if (fx.rm_) { sxz = 1; sy = 1; }
+      if (m.shadeT > 0) this._shade(mesh, m.shadeT);       /* Corvin's Last Rites: the summon's own body, see-through violet, fading in its last 0.6 s */
       const half = (g.oaths.small ? 0.5 : 1) * (m.colossus ? 1.5 : 1) * (m.ghost ? 0.85 : 1);       // Colossus Collar's Giant; a molted copy a little smaller
       mesh.scale.set(ud.base * sxz * su * half, ud.base * sy * su * half, ud.base * sxz * su * half);
     });
@@ -800,6 +803,12 @@ export class Actors {
     this._sand(g);
   }
 
+  // a shade (Corvin's Last Rites, src/sim/kits.js): the body keeps its shape and moves, drawn unlit in see-through violet; its own materials, so it fades alone
+  _shade(mesh, left) {
+    const ud = mesh.userData; if (!ud.shadeMats) { const solid = new T.MeshBasicMaterial({ vertexColors: true, color: 0xb89cff, transparent: true, opacity: 0.68, depthWrite: false }), glow = new T.MeshBasicMaterial({ vertexColors: true, color: 0xe6dcff, transparent: true, opacity: 0.8, depthWrite: false });
+      ud.shadeMats = [solid, glow]; mesh.traverse(o => { if (!o.isMesh || !o.material) return; let M = o.material.type === 'MeshBasicMaterial' && !o.isSkinnedMesh ? glow : solid; if (o.isSkinnedMesh) { M = solid.clone(); M.skinning = true; ud.shadeMats.push(M); } else if (!o.geometry.attributes.color) { M = M.clone(); M.vertexColors = false; ud.shadeMats.push(M); } o.material = M; }); ud.shadeOp = ud.shadeMats.map(M => M.opacity); }       /* (a rigged body skins; a body without vertex colours is tinted flat) */
+    const k = Math.min(1, left / 0.6); ud.shadeMats.forEach((M, i) => { M.opacity = ud.shadeOp[i] * k; });
+  }
   _updateGhosts() {                                              // the two parents of a Fusion spiral into each other before the new monster lands
     if (!this.ghosts.length) return;
     if (this._ghostFresh) { let cx = 0, cz = 0; for (const m of this.ghosts) { cx += m.userData.sx; cz += m.userData.sz; } this._gc = [cx / this.ghosts.length, cz / this.ghosts.length]; this._ghostFresh = false; }
