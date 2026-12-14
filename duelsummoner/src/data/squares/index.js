@@ -6,3 +6,13 @@ export const SQUARE_REVS = { 'spine-ridge': 'd3', 'tomb-field': 'd3', 'cistern-b
 export const squareFile = f => f + '-' + SQUARE_REVS[f] + '.json';
 const sid = f => 'claude-' + f + '-' + SQUARE_REVS[f];
 export const SQUARE_SLOTS = { 0: sid('spine-ridge'), 1: sid('tomb-field'), 5: sid('cistern-baths'), 6: sid('aqueduct-run'), 8: sid('duel-floor') };
+// Ashen Orchard's seven (MAP-34; the owner approved their draft 3 dressing 14 Dec 8:57 AM ET), records in orchard/<file>-<rev>.json. Slots in reading order: the hub (4) and the Great Kiln yard (7) stay the owner's.
+export const ORCHARD_SQUARE_FILES = ['ash-drifts', 'harvest-tower', 'mill-wheel-run', 'burnt-terraces', 'ember-hedge', 'dry-channels', 'cider-cellar'];
+export const ORCHARD_SQUARE_REVS = { 'ash-drifts': 'd3', 'harvest-tower': 'd3', 'mill-wheel-run': 'd3', 'burnt-terraces': 'd3', 'ember-hedge': 'd3', 'dry-channels': 'd3', 'cider-cellar': 'd3' };
+const oid = f => 'claude-' + f + '-' + ORCHARD_SQUARE_REVS[f];
+export const ORCHARD_SQUARE_SLOTS = { 0: oid('ash-drifts'), 1: oid('harvest-tower'), 2: oid('mill-wheel-run'), 3: oid('burnt-terraces'), 5: oid('ember-hedge'), 6: oid('dry-channels'), 8: oid('cider-cellar') };
+// every map's squares: files, revisions, slots and where their records lie beside this file (tools/squares-records.mjs bakes each set; the page takes its map's)
+export const SQUARE_SETS = {
+  desert: { files: SQUARE_FILES, revs: SQUARE_REVS, slots: SQUARE_SLOTS, dir: '' },
+  'ashen-orchard': { files: ORCHARD_SQUARE_FILES, revs: ORCHARD_SQUARE_REVS, slots: ORCHARD_SQUARE_SLOTS, dir: 'orchard/' } };
+export const setFile = (set, f) => set.dir + f + '-' + set.revs[f] + '.json';

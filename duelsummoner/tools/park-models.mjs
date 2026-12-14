@@ -45,7 +45,7 @@ const shapeFoot = sh => { let h = 0; const bin = Buffer.from(sh.rle, 'base64'); 
 
 const out = {};
 // the game's own map 1 models (the 77 the park pieces list counts): scenery, small set pieces, riding pieces, landmark kits. The far skyline (f-*) comes only through the panel's extra list, under skyline.
-const OLD = new Set([...Object.keys(GAME).filter(id => /^(w-|p-|k-)/.test(id) && (GAME[id].map === 'open-desert')), 'urn', 'stonecard', 'goldstatue', ...Object.keys(SH).filter(id => /^(w-|p-|k-)/.test(id)), ...ORCHARD_LANDMARKS]);       // (the Ashen Orchard landmarks, 13 Dec: map 2 kits a 3x3 square may place)
+const OLD = new Set([...Object.keys(GAME).filter(id => /^(w-|p-|k-)/.test(id) && (GAME[id].map === 'open-desert')), 'urn', 'stonecard', 'goldstatue', ...Object.keys(SH).filter(id => /^(w-|p-|k-)/.test(id)), ...ORCHARD_LANDMARKS, ...Object.keys(GAME).filter(id => /^ao-w-/.test(id) && GAME[id].map === 'ashen-orchard')]);       // (the Ashen Orchard landmarks, 13 Dec: map 2 kits a 3x3 square may place; and its scenery, ao-w-, 14 Dec)
 for (const id of [...OLD].sort()) {
   const g = GAME[id], fp = g ? g.footprint : null, f = fp ? { w: r2(fp.width), d: r2(fp.depth), h: r2(fp.height) } : SH[id] ? shapeFoot(SH[id]) : null; if (!f) continue;
   out[id] = { id, name: (g && g.name) || id, cat: catOf(id, {}), w: f.w, d: f.d, h: f.h, ride: null, kinds: SH[id] ? ['shape'] : [], art: ART(id), shape: !!SH[id] };

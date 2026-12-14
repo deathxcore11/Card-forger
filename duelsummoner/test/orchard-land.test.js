@@ -37,5 +37,5 @@ test('orchard squares: a square sits on its row\'s terrace, the world reads the 
   assert.deepEqual(S.placed.map(p => [p.slot, p.y]), [[1, 15], [7, -15]]); assert.equal(S.plan.map, 'ashen-orchard');
   const W = makeWorld(3, 0, { mapId: 'ashen-orchard', plan: true, planObj: ORCHARD_PLAN, landform: 'terraces' });
   assert.equal(W.planLand(300, 896) - W.planLand(300, 0), 15); assert.equal(W.planLand(300, 0) - W.planLand(300, -896), 15);
-  assert.equal(PLANS['ashen-orchard'], undefined, 'no run picks the orchard plan by map id yet');
+  assert.equal(PLANS['ashen-orchard'], ORCHARD_PLAN, 'a run on the orchard picks its plan by map id (14 Dec: the squares are in)');
 });
