@@ -359,14 +359,15 @@ function gxHooks(key, act) { return { moved(ui) { ui._gxFresh = true; Promise.re
 DSUI.css += UQ(`
 .dsui .gx{position:absolute;z-index:4;top:calc(var(--ey,0px) * -.5);bottom:calc(var(--ey,0px) * -.5);left:calc(var(--ex,0px) * -1);right:calc(var(--ex,0px) * -1);overflow:hidden;background:#17132a;color:var(--lbB);
   --u:min(calc((var(--q) * 177.78 + var(--ex,0px) * 2) / 960),calc((var(--q) * 100 + var(--ey,0px)) / 411));
-  --gy:max(0px,calc(var(--q) * 100 + var(--ey,0px) - var(--u) * 411));--gw:min(var(--gy),230u)}
+  --gy:max(0px,calc(var(--q) * 100 + var(--ey,0px) - var(--u) * 411));--gw:min(var(--gy),230u);--gk:calc(1 + (var(--hg,1) - 1) * .5)}
 .dsui .gx-in{position:absolute;top:0;bottom:0;left:calc(50% - var(--u) * 448);width:calc(var(--u) * 896)}
 .dsui .gx-tabs{position:absolute;left:0;top:16u;display:flex;align-items:center;gap:8u}
 .dsui .gx-tabs [data-tabk]{display:flex;align-items:center;cursor:pointer}
 .dsui.pad-touch .gx-tabs [data-tabk]{display:none}
 .dsui .gx-tab{box-sizing:border-box;height:32u;padding:0 14u 3u;display:flex;align-items:center;font:700 max(11px,13u)/1 var(--f-num);color:#b9b2cf;background:linear-gradient(#262040 0 calc(100% - 3u),#0d0a1c 0);border:max(1px,2u) solid #000;cursor:pointer;white-space:nowrap}
 .dsui .gx-tab.on{color:#17132a;background:linear-gradient(var(--lbG) 0 calc(100% - 3u),var(--lbGd) 0)}
-.dsui .gx [data-f].foc:not(.gx-t):not(.gx-p):not(.gx-o){outline:max(2px,2u) solid var(--lbC);outline-offset:max(1px,2u)}
+.dsui .gx [data-f].foc:not(.gx-t):not(.gx-p):not(.gx-o){outline:none;box-shadow:inset 0 0 0 max(2px,2u) #f2d58a}
+.dsui .gx .gx-tab.on.foc,.dsui .gx .gx-go:not(.wait).foc{box-shadow:inset 0 0 0 max(2px,2u) #17132a}
 .dsui.pad-touch .gx [data-f].foc{outline:none}
 .dsui .gx-title{position:absolute;left:0;top:14u;height:32u;display:flex;align-items:center;font:800 30u/1 var(--f-disp);color:var(--lbB)}
 .dsui .gx-count{position:absolute;right:0;top:16u;height:32u;display:flex;align-items:center;gap:6u;font:700 max(11px,13u)/1 var(--f-num);color:#b9b2cf;white-space:nowrap}
@@ -409,7 +410,7 @@ DSUI.css += UQ(`
 .dsui .gx-meta .st{min-width:0;font:700 max(9px,11u)/1 var(--f-num);letter-spacing:.04em;color:#b9b2cf;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dsui .gx-name{position:absolute;left:0;right:0;top:calc(234u + var(--gw));font:800 30u/1.05 var(--f-disp);color:var(--lbB);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dsui .gx-name.unk{font-family:var(--f-num);color:#8d86a8}
-.dsui .gx-text{position:absolute;left:0;right:0;top:calc(272u + var(--gw));margin:0;font:400 max(12px,14u)/1.4 var(--f-body);color:#d8d0e8}
+.dsui .gx-text{position:absolute;left:0;right:0;top:calc(272u + var(--gw));margin:0;font:400 max(12px,calc(14u * var(--gk,1)))/1.4 var(--f-body);color:#d8d0e8}
 .dsui .gx-text.go{right:132u}
 .dsui .gx-go{position:absolute;right:0;bottom:0;box-sizing:border-box;height:32u;padding:0 16u 3u;display:flex;align-items:center;font:700 max(11px,13u)/1 var(--f-num);color:#17132a;background:linear-gradient(var(--lbG) 0 calc(100% - 3u),var(--lbGd) 0);border:max(1px,2u) solid #000;cursor:pointer;white-space:nowrap}
 .dsui .gx-det.tall .gx-win{top:30u;height:calc(200u + var(--gw))}
@@ -566,29 +567,29 @@ function gxTaskDet(ui, r, chip) { if (!r) return ''; const p = Math.max(0, Math.
     <div class="gx-name">${esc(r.n)}</div><p class="gx-text go">${esc(r.words || r.t || '')}</p>
     <div class="gx-go${done ? '' : ' wait'}" data-f data-id="gg" data-act="go">${done ? 'Claim' + (z.gold ? ' ' + esc(z.gold) + ' Tribute' : '') : 'Not done yet'}</div>`; }
 DSUI.css += UQ(`
-.dsui .gx-grid.pl{width:552u;grid-template-columns:repeat(2,267u);grid-auto-rows:52u}
-.dsui .gx-grid.pl.big{grid-auto-rows:92u}
+.dsui .gx-grid.pl{width:552u;grid-template-columns:repeat(2,267u);grid-auto-rows:calc(52u * var(--hg,1))}
+.dsui .gx-grid.pl.big{grid-auto-rows:calc(92u * var(--hg,1))}
 .dsui .gx.pl .gx-sb{left:550u}
 .dsui .gx-p{position:relative;box-sizing:border-box;border:max(1px,2u) solid #000;background:linear-gradient(#262040 0 calc(100% - 5u),#0d0a1c 0);cursor:pointer;transition:transform .16s cubic-bezier(.2,.9,.3,1)}
 .dsui .gx-p.flat{cursor:default}
 .dsui .gx-p.dim{background:linear-gradient(#1c1733 0 calc(100% - 5u),#0d0a1c 0)}
 .dsui .gx-p.sel{border-color:var(--lbG);box-shadow:0 0 0 max(1px,2u) var(--lbG);transform:translateY(-3u);z-index:2}
-.dsui .gx-p .h{position:absolute;left:12u;right:12u;top:8u;display:flex;align-items:baseline;gap:8u}
-.dsui .gx-grid.big .gx-p .h{top:11u}
-.dsui .gx-p .h b{flex:1;min-width:0;font:600 max(12px,14u)/1.15 var(--f-body);color:var(--lbB);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dsui .gx-p .h{position:absolute;left:12u;right:12u;top:calc(8u * var(--hg,1));display:flex;align-items:baseline;gap:8u}
+.dsui .gx-grid.big .gx-p .h{top:calc(11u * var(--hg,1))}
+.dsui .gx-p .h b{flex:1;min-width:0;font:600 max(12px,calc(14u * var(--gk,1)))/1.15 var(--f-body);color:var(--lbB);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dsui .gx-p.tg .h{right:56u}
-.dsui .gx-p .h u{flex:none;text-decoration:none;font:700 max(9px,11u)/1 var(--f-num);letter-spacing:.04em;color:#b9b2cf;text-transform:uppercase}
-.dsui .gx-p p{position:absolute;left:12u;right:12u;top:31u;margin:0;font:400 max(11px,13u)/1.3 var(--f-body);color:#b9b2cf;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.dsui .gx-p .h u{flex:none;text-decoration:none;font:700 max(9px,calc(11u * var(--gk,1)))/1 var(--f-num);letter-spacing:.04em;color:#b9b2cf;text-transform:uppercase}
+.dsui .gx-p p{position:absolute;left:12u;right:12u;top:calc(31u * var(--hg,1));margin:0;font:400 max(11px,calc(13u * var(--gk,1)))/1.3 var(--f-body);color:#b9b2cf;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .dsui .gx-p.dim .h b{color:#8d86a8}
 .dsui .gx-p.dim p{color:#7d7698}
-.dsui .gx-p .pb{position:absolute;left:12u;right:12u;top:29u;display:flex;gap:3u}
+.dsui .gx-p .pb{position:absolute;left:12u;right:12u;top:calc(29u * var(--hg,1));display:flex;gap:3u}
 .dsui .gx-p.hr .pb{right:110u}
-.dsui .gx-grid.big .gx-p .pb{top:68u}
+.dsui .gx-grid.big .gx-p .pb{top:calc(68u * var(--hg,1))}
 .dsui .gx-p .pb i,.dsui .gx-bar i{flex:1;display:block;height:7u;background:#3a3358;border:max(1px,1u) solid #000}
 .dsui .gx-p .pb i.on,.dsui .gx-bar i.on{background:var(--lbSa)}
-.dsui .gx-p s{position:absolute;left:12u;top:29u;text-decoration:none;font:700 max(9px,11u)/1 var(--f-num);letter-spacing:.04em;color:var(--lbSa);text-transform:uppercase;white-space:nowrap}
-.dsui .gx-p s.r{left:auto;right:12u;top:27u}
-.dsui .gx-grid.big .gx-p s{top:68u}
+.dsui .gx-p s{position:absolute;left:12u;top:calc(29u * var(--hg,1));text-decoration:none;font:700 max(9px,calc(11u * var(--gk,1)))/1 var(--f-num);letter-spacing:.04em;color:var(--lbSa);text-transform:uppercase;white-space:nowrap}
+.dsui .gx-p s.r{left:auto;right:12u;top:calc(27u * var(--hg,1))}
+.dsui .gx-grid.big .gx-p s{top:calc(68u * var(--hg,1))}
 .dsui .gx-p s.mut{color:#8d86a8}
 .dsui .gx-p em{position:absolute;right:-2u;top:-2u;font:700 max(9px,10u)/1 var(--f-num);font-style:normal;color:#17132a;background:var(--lbG);border:max(1px,2u) solid #000;padding:2u 5u 3u;white-space:nowrap;text-transform:uppercase}
 .dsui .gx-gold{display:inline-flex;align-items:center;gap:6u;box-sizing:border-box;height:28u;padding:0 10u 3u 8u;font:700 max(11px,13u)/1 var(--f-num);color:#17132a;background:linear-gradient(var(--lbG) 0 calc(100% - 4u),var(--lbGd) 0);border:max(1px,2u) solid #000}
@@ -624,15 +625,15 @@ DSUI.css += UQ(`
 .dsui .gx.op .gx-det{top:16u}
 .dsui .gx-dl.flow .gx-text{margin-top:10u}
 .dsui .gx-legend{margin-top:16u}
-.dsui .gx-legend h6{margin:0 0 6u;font:700 max(9px,11u)/1 var(--f-num);letter-spacing:.04em;color:#b9b2cf;text-transform:uppercase}
-.dsui .gx-legend div{display:flex;align-items:flex-start;gap:10u;font:400 max(11px,13u)/1.45 var(--f-body);color:#d8d0e8}
-.dsui .gx-legend div b{flex:0 0 84u;font:700 max(9px,11u)/calc(max(11px,13u) * 1.45) var(--f-num);letter-spacing:.04em;color:var(--lbSa);text-transform:uppercase}
+.dsui .gx-legend h6{margin:0 0 6u;font:700 max(9px,calc(11u * var(--gk,1)))/1 var(--f-num);letter-spacing:.04em;color:#b9b2cf;text-transform:uppercase}
+.dsui .gx-legend div{display:flex;align-items:flex-start;gap:10u;font:400 max(11px,calc(13u * var(--gk,1)))/1.45 var(--f-body);color:#d8d0e8}
+.dsui .gx-legend div b{flex:0 0 84u;font:700 max(9px,calc(11u * var(--gk,1)))/calc(max(11px,calc(13u * var(--gk,1))) * 1.45) var(--f-num);letter-spacing:.04em;color:var(--lbSa);text-transform:uppercase}
 .dsui .gx-legend .gk{flex:0 0 44u;display:flex;font-style:normal}
 .dsui .gx-grid.gx-rows{top:58u;width:552u;display:flex;flex-direction:column;gap:0}
-.dsui .gx-o{flex:none;position:relative;box-sizing:border-box;height:32u;margin-top:-2u;padding:0 6u 3u 12u;display:flex;align-items:center;border:max(1px,2u) solid #000;background:linear-gradient(#262040 0 calc(100% - 5u),#0d0a1c 0);cursor:pointer}
+.dsui .gx-o{flex:none;position:relative;box-sizing:border-box;height:calc(32u * var(--hg,1));margin-top:-2u;padding:0 6u 3u 12u;display:flex;align-items:center;border:max(1px,2u) solid #000;background:linear-gradient(#262040 0 calc(100% - 5u),#0d0a1c 0);cursor:pointer}
 .dsui .gx-o:first-child{margin-top:0}
-.dsui .gx-o > b{flex:1;min-width:0;font:600 max(12px,14u)/1 var(--f-body);color:var(--lbB);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dsui .gx-o > span{flex:none;display:flex;align-items:center;gap:4u;font:700 max(11px,13u)/1 var(--f-num);color:var(--lbSa)}
+.dsui .gx-o > b{flex:1;min-width:0;font:600 max(12px,calc(14u * var(--gk,1)))/1 var(--f-body);color:var(--lbB);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dsui .gx-o > span{flex:none;display:flex;align-items:center;gap:4u;font:700 max(11px,calc(13u * var(--gk,1)))/1 var(--f-num);color:var(--lbSa)}
 .dsui .gx-o s{display:flex;align-items:center;justify-content:center;width:28u;height:26u;text-decoration:none;font:700 max(14px,18u)/1 var(--f-num);color:#b9b2cf;cursor:pointer}
 .dsui .gx-o .ob{display:flex;gap:2u;margin:0 6u 0 2u}
 .dsui .gx-o .ob i{display:block;width:12u;height:7u;background:#3a3358;border:max(1px,1u) solid #000}
