@@ -89,6 +89,7 @@ import { showOffer, offerKey, offerGuard } from './view/offer.js';
 import { loadPuffTexture, loadBlocks, blocksOn } from './view/models.js';
 import { FEEL } from './data/feel.js';
 import { feelPanel } from './view/feelpanel.js';
+import { KitFx } from './view/kitfx.js';
 import { FusionFx } from './view/fusionfx.js';
 import { ShowStopperFx } from './view/showstopper.js';
 import { RideFx } from './view/ridefx.js';
@@ -305,6 +306,7 @@ const juice = new Juice(scene, (x, z) => heightAt(x, z), n => fx.shake(n)); juic
 const groundLife = new GroundLife(scene); const skyLife = new SkyLife(scene);       // small life on the ground of the open world: tufts, stones, flowers, shards (view only)
 const actors = new Actors(scene, assets, fx); actors.ownCtx = { camera, renderer };
 const showStop = new ShowStopperFx(fx, juice, actors);       // the show-stopper and God Attack looks, the status signatures and the role cues: src/view/showstopper.js
+const kitFx = new KitFx(fx, juice);       /* the duelists' kits on screen (src/view/kitfx.js): the sim's 'kit' events and the passives that have none */
 const fusionFx = new FusionFx(fx, juice, actors);       // the attack rule's looks the sim's own records do not draw (statuses, zones, Charge, Totem, Eruption, reaction kinds): src/view/fusionfx.js
 // the approved boards (level editor DUEL-10, DUEL-21, DUEL-22): the rider stands on the character's own board in place of the ride card once the board
 // engine has loaded (src/view/boards.js); ?board=3 (k) or ?board=kael-10 (id) picks one to look at, else the character's Common starter (no board picker yet)
@@ -402,7 +404,7 @@ function beginNow(mode, sel) {
   { const q = (/[?&]court=([a-z]+)/.exec(DQ) || [])[1];       // the Court: a god is met only in a Hard run where its own way in is done (src/sim/court-ways.js, UNLOCK-15; its summons load then, onEvent courtway). ?court=<god> meets one in any run
     game.opts.court = COURT_GODS.includes(q) ? q : null;
     if (game.opts.court) loadMapModels(godDeck(game.opts.court)); }       // its four Court God summons, loaded long before the fight
-  ended = false; plateIdol = false; sigils.length = 0; lastFusions = 0; holdT = 0; seenSp.clear(); fx.push = 0; capBurstDone = false; tb.on = false; tb.fired = false; fx.dir.newRun(); fx.stopB.log.length = 0; fx.stopB.last = -1e9; fx.stopLog.length = 0; game.opts.meta = simMeta(save.meta); bars.reset(); mouthWant(); game.reset(/[?&]seed=(\d+)/.test(DQ) ? +/[?&]seed=(\d+)/.exec(DQ)[1] : Date.now() & 0xffff, duelist); game.acc = 0; input.yaw = 0; input.pitch = 0; startYawDue = true; chase.reset(); input.keys = {};
+  kitFx.reset(); ended = false; plateIdol = false; sigils.length = 0; lastFusions = 0; holdT = 0; seenSp.clear(); fx.push = 0; capBurstDone = false; tb.on = false; tb.fired = false; fx.dir.newRun(); fx.stopB.log.length = 0; fx.stopB.last = -1e9; fx.stopLog.length = 0; game.opts.meta = simMeta(save.meta); bars.reset(); mouthWant(); game.reset(/[?&]seed=(\d+)/.test(DQ) ? +/[?&]seed=(\d+)/.exec(DQ)[1] : Date.now() & 0xffff, duelist); game.acc = 0; input.yaw = 0; input.pitch = 0; startYawDue = true; chase.reset(); input.keys = {};
   for (const m of actors.monsters.values()) scene.remove(m); actors.monsters.clear();
   for (const m of actors.specials.values()) scene.remove(m); actors.specials.clear();
   for (const m of actors.spCrowns.values()) scene.remove(m); actors.spCrowns.clear();       /* the elites' crowns go with them */
@@ -789,6 +791,7 @@ function onEvent(type, a, b, c, data) {
   if (type === 'parkin' || type === 'objdone' || type === 'objlit' || type === 'parkclear' || type === 'parktime') pov.event(type, a, b, c, data);
   rideFx.event(type, a, b, c, data, game.p);
   if (type === 'showstopper' || type === 'stopper' || type === 'rolemoment' || type === 'rolemend') showStop.event(game, type, a, b, c, data);
+  if (type === 'kit') kitFx.event(game, a, b, c, data); else if (type === 'slam') kitFx.slam(game, a, b, c); else if (type === 'banked') kitFx.banked(game);
   if (type === 'fire') fusionFx.onFire(game, a, b, c, data); else if (type === 'reaction') fusionFx.onReaction(game, a, b, data); else if (type === 'fxrider') fusionFx.onRider(game, a, b, c, data); else if (type === 'fxtotem') fusionFx.onTotem(game, a, b, c, data); else if (type === 'fxtwist') fusionFx.onTwist(game, a, b, c, data); else if (type === 'reaction2') fusionFx.onBeat2(game, a, b, data);
   if (type === 'hurt' && !c) actors.riderShot(b ? 'hit_heavy' : 'hit_light');       // the rider's flinch, once, on the hit itself
   if (type === 'courtway' && data) loadMapModels(godDeck(data));       // a Court way in was done (UNLOCK-15): the god's four summons load while the run goes on to the sky arena
@@ -1184,7 +1187,7 @@ function frame(now) {
   { const B = beat(), rm = save.settings.reduceMotion; blitMat.uniforms.uVibeT.value = (performance.now() / 1000 * 0.03) % 1; document.documentElement.style.setProperty('--beat', rm ? '0' : B.pulse.toFixed(2)); { const U = blitMat.uniforms, on = MODE === 'play' && game.p && save.settings.vision !== false && !(arenaV && arenaV.on); if (arenaV && arenaV.on) U.uVis.value = 0; U.uVis.value += ((on ? (rm ? 0.3 : 0.62) : (MODE !== 'play' && save.settings.vision !== false ? (rm ? 0.12 : 0.26) : 0)) - U.uVis.value) * 0.05; /* the menus keep a quiet share of the vision look behind them */ U.uVisT.value = (performance.now() / 1000) % 2000; if (MODE === 'play' && game.p) U.uVisP.value.set(game.p.x, game.p.z);       /* the vision's centre and the mist's (groundfx.js MIST_GLSL) */ juice.motes(on ? game.p.x : 0, on ? game.p.y : 0, on ? game.p.z : 0, U.uVisT.value, on ? U.uVis.value / 0.62 : 0, camera.position.x, camera.position.y, camera.position.z, MODE === 'play' && !!game.p); const pl = MODE === 'play' && game.p; WT.value = U.uVisT.value; setMist(curTheme, pl ? heightAt(game.p.x, game.p.z) : 0, U.uVisT.value, pl && game.map && game.map.big && !(arenaV && arenaV.on)); if (pl && detailLevel() !== 'low') groundLife.update(game.p.x, game.p.z, dtReal || 0.016); if (pl) skyLife.update(game.p.x, game.p.z, dtReal || 0.016, heightAt); if (pl) { const gy = heightAt(game.p.x, game.p.z); groundTrack(game.p.x, game.p.z, game.p.y - gy < 0.2, dtReal || 0.016); { const PK = game.map && game.map.world && game.map.world.parks; setGroundParks(PK ? PK.near(camera.position.x, camera.position.z, 260).sort((p1, p2) => ((p1.x - camera.position.x) ** 2 + (p1.z - camera.position.z) ** 2) - ((p2.x - camera.position.x) ** 2 + (p2.z - camera.position.z) ** 2)) : []); } } } }       // the vision look: flowing colour over the land, contour light bands and floating motes, none of it on the beat (owner, 2 Dec: no world-wide beat look); --beat stays for the UI's own glow
   sunBeat();       // the one beat left in the world: the sky's light swells a little on the beat, by Flow and speed (view/beatvis.js)
   muffle(muffleWanted(MODE)); offerBounce();       // a pick-3 offer or the pause screen: the music muffled, the offer cards bounce on the beat
-  if (MODE === 'play') { fusionFx.frame(game, Math.min(0.05, dtReal || 0.016)); showStop.frame(game, Math.min(0.05, dtReal || 0.016)); } blitMat.uniforms.uDim.value = MODE === 'play' ? showStop.dim : 0;
+  if (MODE === 'play') { kitFx.frame(game, Math.min(0.05, dtReal || 0.016)); fusionFx.frame(game, Math.min(0.05, dtReal || 0.016)); showStop.frame(game, Math.min(0.05, dtReal || 0.016)); } blitMat.uniforms.uDim.value = MODE === 'play' ? showStop.dim : 0;
   juice.focus = arenaV && arenaV.on ? null : game.p; for (const o of game.fx || []) if (o.on) juice.rec(o); juice.amount = save.settings.reduceMotion ? 0.4 : 1; juice.update(Math.min(0.05, dtReal || 0.016));
   if (!(arenaV && arenaV.on)) rideFx.frame(game, Math.min(0.1, dtReal || 0.016));
   fx.update(dtReal, camera);
@@ -1248,7 +1251,7 @@ const DS_HOOKS = {
   fitHud, minimap, props, game, input, chase, fusionFx, showStop, touch, pickAndUse, threads, ambient, toggleMap, mapIsOpen: () => mapOpen, cfg: CFG, camera, scene, actors, assets, prof,
   mode: () => MODE, SD,
   beatVis: () => ({ sunP: E.sunP.value, muffleOn: !!audio.muffleOn, lowpass: audio.muffleF ? audio.muffleF.frequency.value : null, musicGain: audio.muffleG ? audio.muffleG.gain.value : null, sunDir: E.sunD.value.toArray(), sunOn: E.sunOn.value }),       // test hook: the sun's swell and the music's muffle (view/beatvis.js)
-  start: begin, begin, results, setMode, menus, fx, onEvent, save,
+  kitFx, start: begin, begin, results, setMode, menus, fx, onEvent, save,
   pickDuelist, freeze: v => { frozen = !!v; }, signal: runSignal, audio,
   yaw: v => { input.yaw = v; },
   drive: (secs, cmd) => { const c = Object.assign({ f: 0, r: 0, yaw: input.yaw, jump: false, dash: false, slide: false, use: false }, cmd || {}); for (let t = 0; t < secs && !game.over && !game.offer; t += 1 / 60) game.step(1 / 60, c); drainEvents(); if (game.over && MODE === 'play') results(); drawHud(game, true); },
