@@ -1,5 +1,6 @@
 // Menu layout sweep (owner 14 Dec, "even padding, nothing cut"): shows each menu screen and each of its tabs at W x H and lists every piece of text that
 // sits tighter than its card's padding, is cut by a clip or an ellipsis, crosses the screen edge, or is crossed by another box. Needs the game served (node serve.mjs, PORT).
+// Padding is measured on the pictures (ink, not code boxes): python3 tools/menu-ink.py <shot.png> <shot.boxes.json> lists each card's ink gap top, bottom, left, right.
 // W=840 H=360 NAME=phone DIR=<out> [SHOTS=1] [SCREENS=map,title] node tools/menu-sweep.cjs   (writes <out>/<NAME>.txt; exits 1 when the Map step has a fault)
 const { chromium } = require('playwright'); const fs = require('fs');
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -41,7 +42,7 @@ const SCREENS = (process.env.SCREENS || 'title,duelist,map,bestiary,deckbox,opti
           for (let x = el; x && x !== st; x = x.parentElement) { const c = getComputedStyle(x); const r = x.getBoundingClientRect();
             if (/(hidden|clip)/.test(c.overflow + c.overflowX + c.overflowY) && x !== el && (tr.r > r.right + 1 || tr.b > r.bottom + 1 || tr.l < r.left - 1 || tr.t < r.top - 1)) { why.push('clipped by ' + name(x)); break; }
             if (boxy(x)) { home = x; const pill = r.height < lh * 2.6; const mh = Math.min(tr.l - r.left, r.right - tr.r), mv = Math.min(tr.t - r.top, r.bottom - tr.b);
-              if (mh < (pill ? 3 : 6) || mv < (pill ? 0 : 5)) why.push('tight in ' + name(x) + ' (' + Math.round(mh) + 'px across, ' + Math.round(mv) + 'px down)'); break; } }
+              if (mh < (pill ? 3 : 6) || mv < (pill ? -1 : 0)) why.push('tight in ' + name(x) + ' (' + Math.round(mh) + 'px across, ' + Math.round(mv) + 'px down)'); break; } }
           for (const b of boxes) { if (b.e === home || b.e.contains(el) || el.contains(b.e) || (home && home.contains(b.e))) continue; const r = b.r;
             if (r.left < tr.r - 1 && r.right > tr.l + 1 && r.top < tr.b - 1 && r.bottom > tr.t + 1) { why.push('crossed by ' + name(b.e)); break; } }
           if (why.length) res.push(s.slice(0, 40) + ' [' + name(el) + ']: ' + why.join(', '));
@@ -49,6 +50,7 @@ const SCREENS = (process.env.SCREENS || 'title,duelist,map,bestiary,deckbox,opti
         return [...new Set(res)]; });
       const tag = sc + (ntab ? '#' + t : '');
       if (SHOTS) await page.screenshot({ path: `${dir}/${N}-${tag}.png` });
+      if (SHOTS) fs.writeFileSync(`${dir}/${N}-${tag}.boxes.json`, JSON.stringify(await page.evaluate(() => { const st = window.__dsKit.el.querySelector('.stage'); return [...st.querySelectorAll('.ux-lc,.ux-df,.ux-wait,.gx-p,.ux-plate')].map(e => { const r = e.getBoundingClientRect(); return { c: e.className, t: e.textContent.trim().slice(0, 20), l: r.left, top: r.top, r: r.right, b: r.bottom }; }); })));
       out.push('== ' + tag + ' (' + bad.length + ')'); bad.forEach(b => out.push('   ' + b));
     }
   }

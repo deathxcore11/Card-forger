@@ -20,7 +20,7 @@ const restart = (n, cls) => { if (!n) return; n.classList.remove(cls); void n.of
 const hype = (ui, col) => { ui.el.style.setProperty('--hy', col); ui.el.classList.add('hype'); };
 const DIFF = [['Easy', 'Morning', 'Bosses come to you. No duelist waits.'], ['Medium', 'Morning, evening', 'A duelist waits at their ring.'], ['Hard', 'Morning, evening, night', 'The secret duelist, the sky arena, then the Last Hand.']];
 const TIMES = ['Morning', 'Evening', 'Night'], TCOL = ['#ffd27a', '#ff7a8a', '#6f8aff'];
-const esc = DSUI.esc, J = o => esc(JSON.stringify(o));
+const esc = DSUI.esc, J = o => esc(JSON.stringify(o)), keepW = s => esc(s).replace(/(\S+-\S+)/g, '<span class="nw">$1</span>');       /* keepW: a hyphenated word stays whole on its line ("half-buried" never breaks as "half- / buried") */
 const all = S => S.save === 'all';
 /* Gold is the one currency (his words, 29 Nov 9:21 PM ET; ECON-02). S.gold is the bank. S.runGold is what this run has picked up so far,
    and the tally banks all of it. Nothing is bought inside a run: a place pays for its goal.
@@ -345,10 +345,14 @@ const gxDet = (ui, e) => !e ? '' : `<div class="gx-win${e.lit ? '' : ' unk'}"><i
   <div class="gx-meta"><span class="chip" style="--c:${e.chipc || '#b9b2cf'}">${esc(e.chip)}</span><span class="st">${esc(e.st)}</span></div>
   <div class="gx-name${e.unk ? ' unk' : ''}">${esc(e.n)}</div><p class="gx-text${e.go ? ' go' : ''}">${esc(e.t || '')}</p>${e.go ? `<div class="gx-go" data-f data-id="gg" data-act="go">${esc(e.go)}</div>` : ''}`;
 /* after a show: the picked tile in view and the scroll mark; each frame: the picked tile follows the selection; a tile's lights and tag after a change (gxRetag) */
-function gxThumb(g) { const sb = g.nextElementSibling, th = sb && sb.firstElementChild; if (!th) return; const over = g.scrollHeight - g.clientHeight; sb.style.visibility = over > 1 ? '' : 'hidden';
+function gxThumb(g) { const sb = g.nextElementSibling, th = sb && sb.firstElementChild; if (!th) return; const over = g.scrollHeight - g.clientHeight; sb.style.visibility = over > 1 ? '' : 'hidden'; g.classList.toggle('more', over > 1 && g.scrollTop < over - 2);
   if (over > 1) { const h = g.clientHeight / g.scrollHeight; th.style.height = (h * 100).toFixed(2) + '%'; th.style.top = (g.scrollTop / over * (1 - h) * 100).toFixed(2) + '%'; } }
 function gxEnter(ui) { ui._gxRail = false; const g = ui.el.querySelector('.stage .gx-grid'); if (!g) return; g._sel = -1; g.addEventListener('scroll', () => gxThumb(g), { passive: true }); gxThumb(g); }
-function gxSync(ui, key) { const g = ui.el.querySelector('.stage .gx-grid'); if (!g) return; const sel = ui.state[key] | 0; if (g._sel === sel) return; const first = g._sel < 0; g._sel = sel;
+/* a scrolling wall or list shows whole rows only (owner 14 Dec, "nothing cut"): its height snaps to the rows that fit, so no tile or plate is cut by the footer */
+function gxSnap(g) { const k = innerWidth + 'x' + innerHeight + ':' + g.children.length + ':' + g.className; if (g._snap === k) return; g._snap = k; g.style.height = ''; g.style.bottom = '';
+  const t = g.querySelector('.gx-t,.gx-p,.gx-o'); if (!t || g.scrollHeight <= g.clientHeight + 1) return; const c = getComputedStyle(g), pt = parseFloat(c.paddingTop) || 0, pb = parseFloat(c.paddingBottom) || 0, gap = parseFloat(c.rowGap) || 0, rh = t.offsetHeight;
+  if (!(rh > 0)) return; const n = Math.max(1, Math.floor((g.clientHeight - pt - pb + gap) / (rh + gap))); g.style.bottom = 'auto'; g.style.height = (n * (rh + gap) - gap + pt + pb) + 'px'; gxThumb(g); }
+function gxSync(ui, key) { const g = ui.el.querySelector('.stage .gx-grid'); if (!g) return; gxSnap(g); const sel = ui.state[key] | 0; if (g._sel === sel) return; const first = g._sel < 0; g._sel = sel;
   [...g.children].forEach((t, i) => t.classList.toggle('sel', i === sel)); const t = g.children[sel]; if (!t || !t.matches('.gx-t,.gx-p,.gx-o')) return gxThumb(g);
   const pad = t.offsetHeight * .1, top = t.offsetTop - pad, bot = t.offsetTop + t.offsetHeight + pad; if (top < g.scrollTop) g.scrollTop = top; else if (bot > g.scrollTop + g.clientHeight) g.scrollTop = first ? top : bot - g.clientHeight; gxThumb(g); }
 function gxRetag(ui, L) { const g = ui.el.querySelector('.stage .gx-grid'); if (!g) return; L.forEach((e, i) => { const t = g.children[i]; if (!t) return; t.classList.toggle('fd', !!e.lit); const im = t.querySelector('img'); if (im) { im.classList.toggle('gx-dim', !e.lit && !e.er); im.classList.toggle('gx-grey', !e.lit && !!e.er); }
@@ -359,7 +363,7 @@ function gxHooks(key, act) { return { moved(ui) { ui._gxFresh = true; Promise.re
 DSUI.css += UQ(`
 .dsui .gx{position:absolute;z-index:4;top:calc(var(--ey,0px) * -.5);bottom:calc(var(--ey,0px) * -.5);left:calc(var(--ex,0px) * -1);right:calc(var(--ex,0px) * -1);overflow:hidden;background:#17132a;color:var(--lbB);
   --u:min(calc((var(--q) * 177.78 + var(--ex,0px) * 2) / 960),calc((var(--q) * 100 + var(--ey,0px)) / 411));
-  --gy:max(0px,calc(var(--q) * 100 + var(--ey,0px) - var(--u) * 411));--gw:min(var(--gy),230u);--gk:calc(1 + (var(--hg,1) - 1) * .5);--pad:max(8px,12u);--padP:max(10px,16u)}
+  --gy:max(0px,calc(var(--q) * 100 + var(--ey,0px) - var(--u) * 411));--gw:min(var(--gy),230u);--gk:calc(1 + (var(--hg,1) - 1) * .5);--pad:max(8px,calc(12u * var(--hg,1)));--padP:max(10px,calc(16u * var(--hg,1)))}
 .dsui .gx-in{position:absolute;top:0;bottom:0;left:calc(50% - var(--u) * 448);width:calc(var(--u) * 896)}
 .dsui .gx-tabs{position:absolute;left:0;top:16u;display:flex;align-items:center;gap:8u}
 .dsui .gx-tabs [data-tabk]{display:flex;align-items:center;cursor:pointer}
@@ -429,7 +433,7 @@ DSUI.css += UQ(`
 const SCSS = UQ(`
 .dsui .ux{position:absolute;z-index:4;top:calc(var(--ey,0px) * -.5);bottom:calc(var(--ey,0px) * -.5);left:calc(var(--ex,0px) * -1);right:calc(var(--ex,0px) * -1);overflow:hidden;color:var(--lbB);pointer-events:none;
   --u:min(calc((var(--q) * 177.78 + var(--ex,0px) * 2) / 960),calc((var(--q) * 100 + var(--ey,0px)) / 411));
-  --gk:calc(1 + (var(--hg,1) - 1) * .5);--pad:max(8px,12u);--padP:max(10px,16u)}
+  --gk:calc(1 + (var(--hg,1) - 1) * .5);--pad:max(8px,calc(12u * var(--hg,1)));--padP:max(10px,calc(16u * var(--hg,1)))}
 .dsui .ux [data-f],.dsui .ux .ux-btn,.dsui .ux .ux-t{pointer-events:auto}
 .dsui .ux-shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(23,19,42,.55) 0,rgba(23,19,42,0) 38%)}
 .dsui .ux-in{position:absolute;top:0;bottom:0;left:calc(50% - var(--u) * 480);width:calc(var(--u) * 960)}
@@ -498,9 +502,11 @@ const SCSS = UQ(`
 .dsui .cs-step{display:flex;gap:8u;align-items:flex-start;padding:7u 8u;background:#17132a;border:max(1px,2u) solid #000;font:400 max(11px,12.5u)/1.3 var(--f-body);color:#f1e9ff}.dsui .cs-box1{width:12u;height:12u;flex:none;margin-top:2u;border:max(1px,2u) solid #4a4560;box-sizing:border-box}.dsui .cs-step.done .cs-box1{background:var(--lbG);border-color:#000}
 .dsui .cs-prog{margin-top:5u;display:flex;align-items:center;gap:8u;font:700 max(9px,11u)/1 var(--f-num);color:#b9b2cf}.dsui .cs-bar{flex:1;height:6u;background:#0d0a1c;border:1px solid #000}.dsui .cs-bar i{display:block;height:100%;background:var(--lbG)}
 .dsui .cs-wake{align-self:flex-start;margin-left:0}
-.dsui .ux-mapl{position:absolute;left:32u;top:60u;width:324u;bottom:59u;display:flex;flex-direction:column;justify-content:center;gap:12u}       /* the Map step (owner 14 Dec, "centred and balanced, nothing cut"): the lands and who waits in the left column, the difficulties in the right, mirrored like duelist select */
-.dsui .ux-lands{position:relative;flex:0 1 calc(200u * var(--hg,1));min-height:0;display:flex;gap:10u;pointer-events:auto}
-.dsui .ux-lc{position:relative;flex:1 1 0;min-width:0;box-sizing:border-box;padding:var(--pad) var(--pad) calc(var(--pad) + 5u);display:flex;flex-direction:column;gap:6u;border:max(1px,2u) solid #000;background:linear-gradient(#262040 0 calc(100% - 5u),#0d0a1c 0);cursor:pointer;transition:transform .16s cubic-bezier(.2,.9,.3,1)}
+.dsui .nw{white-space:nowrap}
+.dsui [data-fit]{text-wrap:balance}       /* no lone word on a last line */
+.dsui .ux-mapl{position:absolute;left:32u;top:60u;width:324u;bottom:59u;display:flex;flex-direction:column;justify-content:space-between;gap:12u}       /* the Map step (owner 14 Dec, "centred and balanced, nothing cut"): the lands and who waits in the left column, the difficulties in the right, mirrored like duelist select */
+.dsui .ux-lands{position:relative;flex:0 1 calc(200u * var(--hg,1) * var(--hg,1));min-height:0;display:flex;gap:10u;pointer-events:auto}
+.dsui .ux-lc{position:relative;flex:1 1 0;min-width:0;box-sizing:border-box;padding:var(--pad);display:flex;flex-direction:column;gap:6u;border:max(1px,2u) solid #000;background:linear-gradient(#262040 0 calc(100% - 5u),#0d0a1c 0);cursor:pointer;transition:transform .16s cubic-bezier(.2,.9,.3,1)}
 .dsui .ux-lc.won{border-color:#000;box-shadow:inset 0 0 0 max(1px,2u) #8f6e34}
 .dsui .ux-lc.sel{border-color:var(--lbG);box-shadow:0 0 0 max(1px,2u) var(--lbG),inset 0 0 0 max(1px,2u) var(--lbG);transform:translateY(-4u)}
 .dsui .ux-lc .fl-w{position:relative;flex:1 1 auto;min-height:36u;overflow:hidden;background:#120e24;clip-path:polygon(0 100%,0 26%,6% 26%,6% 14%,16% 14%,16% 6%,30% 6%,30% 0,70% 0,70% 6%,84% 6%,84% 14%,94% 14%,94% 26%,100% 26%,100% 100%)}
@@ -515,24 +521,24 @@ const SCSS = UQ(`
 .dsui .ux-lc .fl-door i{position:relative;flex:1;background:repeating-linear-gradient(#3a3358 0 calc(25% - 2u),#0d0a1c 0 25%),#3a3358;box-shadow:inset max(1px,2u) 0 0 #4a4560}
 .dsui .ux-lc .fl-door i:last-child{background:repeating-linear-gradient(#332d50 0 calc(25% - 2u),#0d0a1c 0 25%),#332d50;box-shadow:inset min(-1px,-2u) 0 0 #262040}
 .dsui .ux-lc .fl-lock{z-index:1;left:50%;top:58%;width:18u;height:18u;margin:-9u;background:#8f6e34;border:max(1px,2u) solid #0d0a1c;transform:rotate(45deg);box-shadow:inset 0 0 0 max(1px,3u) #5a4426}
-.dsui .ux-lc b{flex:none;display:block;font:800 calc(17u * var(--gk,1))/1.05 var(--f-disp);color:#f2e6cb;white-space:nowrap;overflow:hidden}
-.dsui .ux-lc small{flex:none;display:block;max-height:2.5em;overflow:hidden;font:700 max(8px,calc(10u * var(--gk,1)))/1.25 var(--f-num);letter-spacing:.04em;text-transform:uppercase;color:#b9b2cf}
+.dsui .ux-lc b{flex:none;display:block;font:800 max(15px,calc(18u * var(--hg,1)))/1 var(--f-disp);color:#f2e6cb;white-space:nowrap;overflow:hidden}
+.dsui .ux-lc small{flex:none;display:block;max-height:2.5em;overflow:hidden;font:700 max(11px,calc(10u * var(--hg,1)))/1.25 var(--f-num);letter-spacing:.04em;text-transform:uppercase;color:#b9b2cf}
 .dsui .ux-lc.shut b{color:#8d86a8}
 .dsui .ux-cap{position:absolute;left:5u;right:5u;bottom:3u;text-decoration:none;font:700 max(8px,9u)/1 var(--f-num);color:#d8d0e8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
-.dsui .ux-wait{position:relative;flex:none;box-sizing:border-box;padding:var(--pad) var(--pad) calc(var(--pad) + 4u);border:max(1px,2u) solid #000;background:linear-gradient(#211a3acc 0 calc(100% - 4u),#0d0a1c 0)}       /* a panel of its own, so its words never sit on the bright land */
-.dsui .ux-wait .cap{font:700 max(9px,calc(11u * var(--gk,1)))/1 var(--f-num);letter-spacing:.04em;color:#e3b06a;text-transform:uppercase;white-space:nowrap;overflow:hidden}
+.dsui .ux-wait{position:relative;flex:none;box-sizing:border-box;padding:var(--pad);border:max(1px,2u) solid #000;background:linear-gradient(#211a3a 0 calc(100% - 4u),#0d0a1c 0)}       /* a panel of its own, so its words never sit on the bright land */
+.dsui .ux-wait .cap{font:700 max(11px,calc(11u * var(--hg,1)))/1 var(--f-num);letter-spacing:.04em;color:#e3b06a;text-transform:uppercase;white-space:nowrap;overflow:hidden}
 .dsui .ux-wr{display:flex;gap:8u;margin-top:8u}
 .dsui .ux-wr div{flex:1 1 0;min-width:0;max-width:75u;text-align:center}
-.dsui .ux-wr .ph{position:relative;height:calc(48u * var(--hg,1) * var(--hg,1));background:#100c20;border:max(1px,2u) solid #000}
+.dsui .ux-wr .ph{position:relative;height:calc(40u * var(--hg,1) * var(--hg,1));background:#100c20;border:max(1px,2u) solid #000}
 .dsui .ux-wr .ph img{position:absolute;left:6%;top:6%;width:88%;height:88%;object-fit:contain}
-.dsui .ux-wr em{display:block;margin-top:4u;font:700 max(9px,calc(10u * var(--gk,1)))/1.2 var(--f-num);font-style:normal;color:#b9b2cf;white-space:nowrap;overflow:hidden}
-.dsui .ux-wl{margin-top:8u;max-height:2.7em;overflow:hidden;font:400 max(11px,calc(13u * var(--gk,1)))/1.35 var(--f-body);color:#d8d0e8;text-shadow:0 1px 2px #0d0a1c}
-.dsui .ux-det{position:absolute;left:604u;top:60u;width:324u;bottom:59u;display:flex;flex-direction:column;justify-content:center;gap:8u}
-.dsui .ux-df{position:relative;flex:1 1 0;min-height:0;max-height:calc(84u * var(--hg,1));box-sizing:border-box;padding:var(--pad) var(--pad) calc(var(--pad) + 4u);display:flex;flex-direction:column;justify-content:center;gap:5u;border:max(1px,2u) solid #000;background:linear-gradient(#262040 0 calc(100% - 4u),#0d0a1c 0);cursor:pointer}
+.dsui .ux-wr em{display:block;margin-top:4u;font:700 max(11px,calc(10u * var(--hg,1)))/1.2 var(--f-num);font-style:normal;color:#b9b2cf;white-space:nowrap;overflow:hidden}
+.dsui .ux-wl{margin-top:8u;max-height:2.5em;overflow:hidden;font:400 max(12px,calc(13u * var(--hg,1)))/1.25 var(--f-body);color:#d8d0e8;text-shadow:0 1px 2px #0d0a1c}
+.dsui .ux-det{position:absolute;left:604u;top:60u;width:324u;bottom:59u;display:flex;flex-direction:column;justify-content:space-between;gap:8u}       /* both columns run from the header line to the footer line on every screen; a tall screen spaces the plates out */
+.dsui .ux-df{position:relative;flex:none;box-sizing:border-box;padding:var(--pad);display:flex;flex-direction:column;justify-content:center;gap:calc(6u * var(--hg,1));border:max(1px,2u) solid #000;background:linear-gradient(#262040 0 calc(100% - 4u),#0d0a1c 0);cursor:pointer}
 .dsui .ux-df .hd{display:flex;align-items:baseline;gap:10u;min-width:0}
-.dsui .ux-df b{flex:none;display:block;font:800 calc(20u * var(--gk,1))/1 var(--f-disp);color:#f2e6cb}
-.dsui .ux-df small{flex:1 1 auto;min-width:0;display:block;white-space:nowrap;overflow:hidden;font:700 max(8px,calc(10u * var(--gk,1)))/1.2 var(--f-num);letter-spacing:.04em;color:#e3b06a;text-transform:uppercase}
-.dsui .ux-df p{margin:0;min-height:0;max-height:2.6em;overflow:hidden;font:400 max(10px,calc(12u * var(--gk,1)))/1.25 var(--f-body);color:#d8d0e8}
+.dsui .ux-df b{flex:none;display:block;margin-top:-.22em;font:800 calc(20u * var(--hg,1))/1 var(--f-disp);color:#f2e6cb}       /* (-.22em: the display face's ascent sits above its capitals, so its ink starts a pad from the top like every other edge) */
+.dsui .ux-df small{flex:1 1 auto;min-width:0;display:block;white-space:nowrap;overflow:hidden;font:700 max(11px,calc(10u * var(--hg,1)))/1 var(--f-num);letter-spacing:.04em;color:#e3b06a;text-transform:uppercase}
+.dsui .ux-df p{margin:0;min-height:0;max-height:2.4em;overflow:hidden;font:400 max(12px,calc(12u * var(--hg,1)))/1.2 var(--f-body);color:#d8d0e8}
 .dsui .ux-df .pips{flex:none;align-self:center;display:flex;gap:4u}
 .dsui .ux-df .pips i{display:block;width:8u;height:8u;background:var(--c)}
 .dsui .ux-df.sel{border-color:var(--lbG);box-shadow:0 0 0 max(1px,2u) var(--lbG)}
@@ -540,8 +546,11 @@ const SCSS = UQ(`
 .dsui .ux-ft.mf > .ux-b:first-child{justify-self:start}
 .dsui .ux-ft.mf .ftm{display:flex;gap:8u}
 .dsui .ux-ft.mf > .ux-b.pri{justify-self:end;margin-left:0}
-.dsui .ux-df.off{opacity:.6;cursor:default}
-.dsui .ux-df.off b,.dsui .ux-df.off p{color:#8d86a8}
+.dsui .ux-df.off{cursor:default;background:linear-gradient(#1c1733 0 calc(100% - 4u),#0d0a1c 0)}
+.dsui .ux-df.off b{color:#a9a2c6}
+.dsui .ux-df.off small{color:#b89a6a}
+.dsui .ux-df.off p{color:#cfc8e2}
+.dsui .ux-df.off .pips i{opacity:.55}
 .dsui .ux-df.off.pl{pointer-events:none}
 @media (prefers-reduced-motion:reduce){.dsui .ux-tap span{animation:none}}
 `);
@@ -576,28 +585,28 @@ function gxTaskDet(ui, r, chip) { if (!r) return ''; const p = Math.max(0, Math.
     <div class="gx-name">${esc(r.n)}</div><p class="gx-text go">${esc(r.words || r.t || '')}</p>
     <div class="gx-go${done ? '' : ' wait'}" data-f data-id="gg" data-act="go">${done ? 'Claim' + (z.gold ? ' ' + esc(z.gold) + ' Tribute' : '') : 'Not done yet'}</div>`; }
 DSUI.css += UQ(`
-.dsui .gx-grid.pl{width:552u;grid-template-columns:repeat(2,267u);grid-auto-rows:calc(56u * var(--hg,1))}
+.dsui .gx-grid.pl{width:552u;grid-template-columns:repeat(2,267u);grid-auto-rows:calc(40u * var(--hg,1) + 13u)}
 .dsui .gx-grid.pl.big{grid-auto-rows:calc(96u * var(--hg,1))}
 .dsui .gx.pl .gx-sb{left:550u}
 .dsui .gx-p{position:relative;box-sizing:border-box;border:max(1px,2u) solid #000;background:linear-gradient(#262040 0 calc(100% - 5u),#0d0a1c 0);cursor:pointer;transition:transform .16s cubic-bezier(.2,.9,.3,1)}
 .dsui .gx-p.flat{cursor:default}
 .dsui .gx-p.dim{background:linear-gradient(#1c1733 0 calc(100% - 5u),#0d0a1c 0)}
 .dsui .gx-p.sel{border-color:var(--lbG);box-shadow:0 0 0 max(1px,2u) var(--lbG);transform:translateY(-3u);z-index:2}
-.dsui .gx-p .h{position:absolute;left:var(--pad);right:var(--pad);top:calc(var(--pad) * var(--hg,1));display:flex;align-items:baseline;gap:8u}
-.dsui .gx-grid.big .gx-p .h{top:calc(var(--pad) * var(--hg,1))}
+.dsui .gx-p .h{position:absolute;left:var(--pad);right:var(--pad);top:calc(var(--pad) - 3u * var(--hg,1));display:flex;align-items:baseline;gap:8u}
+.dsui .gx-grid.big .gx-p .h{top:calc(var(--pad) - 3u * var(--hg,1))}
 .dsui .gx-p .h b{flex:1;min-width:0;font:600 max(12px,calc(14u * var(--gk,1)))/1.15 var(--f-body);color:var(--lbB);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dsui .gx-p.tg .h{right:56u}
 .dsui .gx-p .h u{flex:none;text-decoration:none;font:700 max(9px,calc(11u * var(--gk,1)))/1 var(--f-num);letter-spacing:.04em;color:#b9b2cf;text-transform:uppercase}
-.dsui .gx-p p{position:absolute;left:var(--pad);right:var(--pad);top:calc(34u * var(--hg,1));margin:0;font:400 max(11px,calc(13u * var(--gk,1)))/1.3 var(--f-body);color:#b9b2cf;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.dsui .gx-p p{position:absolute;left:var(--pad);right:var(--pad);top:calc(31u * var(--hg,1));margin:0;font:400 max(11px,calc(13u * var(--gk,1)))/1.3 var(--f-body);color:#b9b2cf;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .dsui .gx-p.dim .h b{color:#8d86a8}
 .dsui .gx-p.dim p{color:#7d7698}
-.dsui .gx-p .pb{position:absolute;left:var(--pad);right:var(--pad);top:calc(33u * var(--hg,1));display:flex;gap:3u}
+.dsui .gx-p .pb{position:absolute;left:var(--pad);right:var(--pad);top:calc(30u * var(--hg,1));display:flex;gap:3u}
 .dsui .gx-p.hr .pb{right:calc(var(--pad) + 98u)}
 .dsui .gx-grid.big .gx-p .pb{top:auto;bottom:calc(var(--pad) + 5u)}
 .dsui .gx-p .pb i,.dsui .gx-bar i{flex:1;display:block;height:7u;background:#3a3358;border:max(1px,1u) solid #000}
 .dsui .gx-p .pb i.on,.dsui .gx-bar i.on{background:var(--lbSa)}
-.dsui .gx-p s{position:absolute;left:var(--pad);top:calc(33u * var(--hg,1));text-decoration:none;font:700 max(9px,calc(11u * var(--gk,1)))/1 var(--f-num);letter-spacing:.04em;color:var(--lbSa);text-transform:uppercase;white-space:nowrap}
-.dsui .gx-p s.r{left:auto;right:var(--pad);top:calc(31u * var(--hg,1))}
+.dsui .gx-p s{position:absolute;left:var(--pad);top:calc(30u * var(--hg,1));text-decoration:none;font:700 max(9px,calc(11u * var(--gk,1)))/1 var(--f-num);letter-spacing:.04em;color:var(--lbSa);text-transform:uppercase;white-space:nowrap}
+.dsui .gx-p s.r{left:auto;right:var(--pad);top:calc(28u * var(--hg,1))}
 .dsui .gx-grid.big .gx-p s{top:auto;bottom:calc(var(--pad) + 4u)}
 .dsui .gx-p s.mut{color:#8d86a8}
 .dsui .gx-p em{position:absolute;right:-2u;top:-2u;font:700 max(9px,10u)/1 var(--f-num);font-style:normal;color:#17132a;background:var(--lbG);border:max(1px,2u) solid #000;padding:2u 5u 3u;white-space:nowrap;text-transform:uppercase}
@@ -1088,11 +1097,11 @@ DSUI.define('map', { name: 'Map and difficulty', group: 'Before the run', kind: 
         return `<div class="rq rel ${on ? 'pulse' : ''}" data-f data-id="oath${i}" data-act="oath:${i}" style="padding:1.6q 2q;min-height:20q;padding-right:9q">${ui.img('oa-' + slugN(o.n.split(' ')[0]), 'position:absolute;right:.8q;top:1q;width:8q;height:8q' + (on ? '' : ';filter:grayscale(.5) brightness(.7)'))}<div style="display:flex;justify-content:space-between"><span class="disp ${on ? 'gold' : ''}" style="font-size:3q">${esc(o.n)}</span><span class="num ${on ? 'ro' : 'mut'}" style="font-size:1.7q">${on ? 'SWORN' : ''}</span></div><div class="f2" style="font-size:1.9q;margin-top:.6q">${esc(o.t)}</div><div class="gold" style="font-size:1.7q;margin-top:.6q">${esc(o.reward)}</div></div>`; }).join('')}</div>`;
       const mi = mapIx(S.map), chal = own.chal(S, mi);
       return DIFF.map(([a, b, c], i) => { const o = own.diff(S, i), on = i === (S.diff || 0);
-        return `<div class="ux-df${o ? '' : ' off'}${on ? ' sel' : ''}" data-f data-id="diff${i}" ${o ? `data-set="${J({ diff: i })}"` : ''} data-act="dpick:${i}" data-deal style="--d:${9 + i}"><div class="hd"><b>${a}</b><small data-fit>${b}</small><span class="pips">${TCOL.slice(0, i + 1).map(c2 => `<i style="--c:${c2}"></i>`).join('')}</span></div><p data-fit>${o ? esc(c) : 'Beat ' + DIFF[i - 1][0] + ' here to open it.'}</p></div>`; }).join('') +
+        return `<div class="ux-df${o ? '' : ' off'}${on ? ' sel' : ''}" data-f data-id="diff${i}" ${o ? `data-set="${J({ diff: i })}"` : ''} data-act="dpick:${i}" data-deal style="--d:${9 + i}"><div class="hd"><b>${a}</b><small data-fit>${b}</small><span class="pips">${TCOL.slice(0, i + 1).map(c2 => `<i style="--c:${c2}"></i>`).join('')}</span></div><p data-fit>${o ? keepW(c) : 'Beat ' + DIFF[i - 1][0] + ' here to open it.'}</p></div>`; }).join('') +
         `<div class="ux-df${chal ? '' : ' off pl'}" data-deal style="--d:12"><div class="hd"><b>Challenges</b><small data-fit>${chal ? 'Open' : 'Shut'}</small></div><p data-fit>${chal ? 'You beat this land and its boss on Hard. No challenge is set yet.' : 'Beat this land and its boss on Hard to open it.'}</p></div>`; },
     wait(S, ui) { const m = D().maps[mapIx(S.map)]; if (DSUI.screens.map.tab(S) === 1) return '';
       return `<div class="ux-wi" data-deal style="--d:12"><div class="cap">Who waits in ${esc(m.name)}</div><div class="ux-wr">${m.rivals.map(n => { const d = D().duelists.find(x => x.name === n); if (!d) return ''; const k = own.known(S, d) && (own.duelist(S, d) || d.group !== 'secret');
-        return `<div><div class="ph">${ui.img('d2-' + d.id, '', k ? '' : 'lock')}</div><em>${k ? esc(d.name) : '?'}</em></div>`; }).join('')}</div><div class="ux-wl" data-fit>${esc(m.what || '')}</div></div>`; } },
+        return `<div><div class="ph">${ui.img('d2-' + d.id, '', k ? '' : 'lock')}</div><em>${k ? esc(d.name) : '?'}</em></div>`; }).join('')}</div><div class="ux-wl" data-fit>${keepW(m.what || '')}</div></div>`; } },
   acts: { pick(ui, i) { const S = ui.state; if (!own.map(S, +i)) { ui.emit('sfx', { name: 'no' }); ui.toast({ color: '#ff8a4c', cap: 'Land', title: 'Clear ' + D().maps[Math.max(0, i - 1)].name + ' first' }); } },
     dpick(ui, i) { if (!own.diff(ui.state, +i)) ui.emit('sfx', { name: 'no' }); },
     go(ui) { const S = ui.state, i = mapIx(S.map); if (!own.map(S, i) || !own.diff(S, S.diff || 0)) { ui.emit('sfx', { name: 'no' }); return; } S.act = 0; DSUI.startRun(ui); },
@@ -2314,6 +2323,7 @@ DSUI.css += UQ(`
 .dsui .ul-rail i:not([class])::before,.dsui .ul-rail i[class=""]::before{background:var(--c);border-color:#0d0a1c}
 .dsui .ul-wall{position:absolute;left:40u;top:56u;width:512u;bottom:55u;box-sizing:border-box;padding:4u 4u 18u;overflow-x:hidden;overflow-y:auto;scrollbar-width:none;overscroll-behavior:contain;display:flex;flex-wrap:wrap;gap:18u 10u;align-content:flex-start}
 .dsui .ul-wall::-webkit-scrollbar{display:none}
+.dsui .ul-wall.more{-webkit-mask-image:linear-gradient(#000 calc(100% - 40u),transparent);mask-image:linear-gradient(#000 calc(100% - 40u),transparent)}       /* a wall with more below fades out at its foot instead of cutting a row in half */
 .dsui .gx.ul .gx-sb{left:556u}
 .dsui .ul-g{flex:0 0 100%}
 .dsui .ul-g.short{flex:0 0 auto}
