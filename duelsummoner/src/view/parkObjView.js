@@ -29,6 +29,7 @@ const RING_FS = `uniform vec3 uC; uniform float uFill; uniform float uA; uniform
 
 export function createParkObjView(o) {
   const { scene, groundY, sound, beat, fx } = o, calm = o.calm || (() => false), V = new Map();
+  const root = new T.Group(); root.name = 'parkObjects'; scene.add(root);       // everything of the parks' in one group, so the menus can keep it out of their view (show)
   const col = new T.Color();
   // ---- the page: the card and the tracker ----
   const st = document.createElement('style'); st.textContent = PARK_CSS; document.head.appendChild(st);
@@ -47,7 +48,7 @@ export function createParkObjView(o) {
     const halo = new T.Mesh(new T.PlaneGeometry(1, 1), new T.ShaderMaterial({ vertexShader: HALO_VS, fragmentShader: HALO_FS, uniforms: { uC: { value: col.clone() }, uA: { value: 0.55 } }, transparent: true, depthWrite: false, blending: T.AdditiveBlending })); halo.renderOrder = 6;
     const id = S.model, sg = new T.Group(), mats = ownMats(); let model = null;
     if (BLOCKS[id]) { const bg = blockGroup(BLOCKS[id], 0, mats), C = centreOf(id); bg.root.position.set(-C.c.x, -C.c.y, -C.c.z); sg.add(bg.root); model = bg; }
-    halo.position.z = -0.6; sg.add(halo); g.add(sg); g.position.set(Z.x, y0, Z.z); scene.add(g);
+    halo.position.z = -0.6; sg.add(halo); g.add(sg); g.position.set(Z.x, y0, Z.z); root.add(g);
     return { g, sg, core, glow, halo, mats, model, y0, x: Z.x, z: Z.z, sign, snd: S.sound, size: model ? Math.max(centreOf(id).s.x, centreOf(id).s.y) : 5, lit: true, k: 1, sent: false };
   }
   function pickup(k) {
@@ -56,7 +57,7 @@ export function createParkObjView(o) {
     else { const m = new T.Mesh(new T.IcosahedronGeometry(0.5, 0), new T.MeshBasicMaterial({ color: P.col, transparent: true })); g.add(m); }
     const inner = g; const outer = new T.Group(); outer.add(inner);
     if (k.item === 'hoop') { const n = new T.Vector3(k.n[0], k.n[1], k.n[2]).normalize(); outer.quaternion.setFromUnitVectors(new T.Vector3(0, 0, 1), n); }
-    outer.position.set(k.x, k.y, k.z); scene.add(outer);
+    outer.position.set(k.x, k.y, k.z); root.add(outer);
     return { g: outer, inner, mats, item: k.item, ph: (k.x * 0.37 + k.z * 0.61) % 6.28, gone: -1, k };
   }
   function ring(PS, Z) {       // the ground meter: a band round the zone that follows the ground, and the sign's ground glyph at its middle
@@ -66,9 +67,9 @@ export function createParkObjView(o) {
     for (let i = 0; i < N; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
     const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setAttribute('aT', new T.Float32BufferAttribute(aT, 1)); geo.setAttribute('aE', new T.Float32BufferAttribute(aE, 1)); geo.setIndex(idx);
     col.setHex(SIGNS[Z.sign].col); const mat = new T.ShaderMaterial({ vertexShader: RING_VS, fragmentShader: RING_FS, uniforms: { uC: { value: col.clone() }, uFill: { value: 0 }, uA: { value: 0 }, uP: { value: 0 } }, transparent: true, depthWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 });
-    const mesh = new T.Mesh(geo, mat); mesh.renderOrder = 3; mesh.frustumCulled = false; scene.add(mesh);
+    const mesh = new T.Mesh(geo, mat); mesh.renderOrder = 3; mesh.frustumCulled = false; root.add(mesh);
     const gid = 'pp-sign-' + Z.sign + '-ground'; let glyph = null;
-    if (BLOCKS[gid]) { const bg = blockGroup(BLOCKS[gid], 0, ownMats()), C = centreOf(gid), s = Math.min(1.6, Math.max(0.8, R / 8)); bg.root.position.set(-C.c.x, -C.c.y + C.s.y / 2, -C.c.z); const gg = new T.Group(); gg.add(bg.root); gg.scale.setScalar(s); gg.position.set(Z.x, groundY(Z.x, Z.z) + 0.04, Z.z); scene.add(gg);
+    if (BLOCKS[gid]) { const bg = blockGroup(BLOCKS[gid], 0, ownMats()), C = centreOf(gid), s = Math.min(1.6, Math.max(0.8, R / 8)); bg.root.position.set(-C.c.x, -C.c.y + C.s.y / 2, -C.c.z); const gg = new T.Group(); gg.add(bg.root); gg.scale.setScalar(s); gg.position.set(Z.x, groundY(Z.x, Z.z) + 0.04, Z.z); root.add(gg);
       for (const q of ['q1', 'q2', 'q3', 'q4']) if (bg.p[q]) bg.p[q].visible = false; glyph = { g: gg, bg, shown: 0, pop: [0, 0, 0, 0] }; }
     return { mesh, mat, glyph, a: 0 };
   }
@@ -80,17 +81,17 @@ export function createParkObjView(o) {
     if (!PS) v.specPicks = pickupsOf(P);
     // chests (the standing marker's model, drawn here so an opened one can go): where the mark puts it, over the ground
     for (const c of PO.chests || []) { const id = 'pp-chest-' + c.size, w = toWorld(P, c.u, c.v), g = new T.Group(), mats = ownMats(); if (!BLOCKS[id]) continue;
-      const bg = blockGroup(BLOCKS[id], 0, mats), C = centreOf(id); bg.root.position.set(-C.c.x, -C.c.y + C.s.y / 2, -C.c.z); g.add(bg.root); g.position.set(w[0], c.y !== null ? P.hc + c.y : groundY(w[0], w[1]), w[1]); scene.add(g);
+      const bg = blockGroup(BLOCKS[id], 0, mats), C = centreOf(id); bg.root.position.set(-C.c.x, -C.c.y + C.s.y / 2, -C.c.z); g.add(bg.root); g.position.set(w[0], c.y !== null ? P.hc + c.y : groundY(w[0], w[1]), w[1]); root.add(g);
       v.chests.push({ g, mats, i: v.chests.length, gone: -1 }); }
     return v;
   }
   function drop(v) {
-    for (const b of v.beacons) { scene.remove(b.g); b.core.geometry.dispose(); b.glow.geometry.dispose(); b.core.material.dispose(); b.glow.material.dispose(); b.halo.geometry.dispose(); b.halo.material.dispose(); b.mats.solid.dispose(); b.mats.glow.dispose(); }
-    for (const q of v.pickups) { scene.remove(q.g); q.mats.solid.dispose(); q.mats.glow.dispose(); }
-    for (const q of v.chests) { scene.remove(q.g); q.mats.solid.dispose(); q.mats.glow.dispose(); }
+    for (const b of v.beacons) { root.remove(b.g); b.core.geometry.dispose(); b.glow.geometry.dispose(); b.core.material.dispose(); b.glow.material.dispose(); b.halo.geometry.dispose(); b.halo.material.dispose(); b.mats.solid.dispose(); b.mats.glow.dispose(); }
+    for (const q of v.pickups) { root.remove(q.g); q.mats.solid.dispose(); q.mats.glow.dispose(); }
+    for (const q of v.chests) { root.remove(q.g); q.mats.solid.dispose(); q.mats.glow.dispose(); }
     for (const k of Object.keys(v.rings)) dropRing(v.rings[k]);
   }
-  function dropRing(R) { scene.remove(R.mesh); R.mesh.geometry.dispose(); R.mat.dispose(); if (R.glyph) scene.remove(R.glyph.g); }
+  function dropRing(R) { root.remove(R.mesh); R.mesh.geometry.dispose(); R.mat.dispose(); if (R.glyph) root.remove(R.glyph.g); }
   const send = (b, on) => { if (sound) sound('beacon', b.x, b.z, on ? 1 : 0, b.snd); b.sent = on; };
   // ---- each frame ----
   let tAcc = 0, uiT = 0;
@@ -116,7 +117,7 @@ export function createParkObjView(o) {
         const lv = 0.3 + 0.7 * b.k; b.mats.solid.color.setRGB(lv, lv * (0.95 + 0.05 * b.k), lv * (0.9 + 0.1 * b.k)); b.mats.glow.color.setScalar(0.25 + 0.75 * b.k); }
       // pickups: the sim's (positions, taken, the Draw's flight) once the park is visited, else the park's own marks
       const picks = PS ? PS.pickups : v.specPicks;
-      if (picks && v.pickups.length !== picks.length) { for (const q of v.pickups) scene.remove(q.g); v.pickups = picks.map(k => { const q = pickup(k); if (k.taken) { q.g.visible = false; q.gone = 9; } return q; }); }
+      if (picks && v.pickups.length !== picks.length) { for (const q of v.pickups) root.remove(q.g); v.pickups = picks.map(k => { const q = pickup(k); if (k.taken) { q.g.visible = false; q.gone = 9; } return q; }); }
       if (picks) for (let i = 0; i < picks.length; i++) { const k = picks[i], q = v.pickups[i]; if (!q) continue; q.k = k;
         if (k.taken && q.gone < 0) { q.gone = 0; if (fx) fx.burst(q.g.position.x, q.g.position.y, q.g.position.z, 10, PICKUPS[k.item].col, 5, 2, 0.35, 0.6, 4); }
         if (!k.taken && q.gone >= 0) { q.gone = -1; q.g.visible = true; q.g.scale.setScalar(1); q.mats.solid.opacity = q.mats.glow.opacity = 1; }       // (a timed park's restart puts its tokens back)
@@ -157,5 +158,5 @@ export function createParkObjView(o) {
   // after the sound's room is set again (its beacons are cleared then): every lit beacon is sent once more
   function relight() { for (const v of V.values()) for (const b of v.beacons) if (b.lit) send(b, true); }
   const hasObjectives = (P) => !!(P && objectivesOf(P));
-  return { update(game, dt, camera) { lastGame = game; update(game, dt, camera); }, event, relight, hasObjectives, reset() { for (const v of V.values()) drop(v); V.clear(); hideUi(); } };
+  return { update(game, dt, camera) { lastGame = game; update(game, dt, camera); }, show(on) { root.visible = !!on; }, event, relight, hasObjectives, reset() { for (const v of V.values()) drop(v); V.clear(); hideUi(); } };
 }
