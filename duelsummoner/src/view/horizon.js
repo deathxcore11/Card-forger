@@ -17,9 +17,10 @@ function farHaze(mat, base, glow) {
 }
 const FT = { value: 0 }, GLOW = { c: { value: new T.Color() }, k: { value: 0 } };
 const R0 = 2000, DEPTH = 1400, NA = 1080, NR = 16, TAU = Math.PI * 2, D2R = Math.PI / 180;
-// the carved faces' frames (data/skyVibe.js MOUNTAIN_FACE), in units: a row is a temple front of niches L wide at rr metres out (the row's step sets the unit), pilasters
-// pil wide, end crags crag wide, the foot foot units under the frame's level, the cornice at cornice, each sun disc disc across from discY; a single face stands rr out at k of its old size
-const TEMPLE = { rr: 2200, L: 48, pil: 2.6, crag: 14, foot: 24, cornice: 34, disc: 18.8, discY: 11, head: 0.9 }, SINGLE = { rr: 2130, k: 0.75 };
+// the carved faces' frames (data/skyVibe.js MOUNTAIN_FACE), in units: a row is a carved cliff of heads L apart at rr metres out (the row's step sets the unit), end crags
+// crag wide, the forecourt foot units under the frame's level, the cliff's crest at top at the ends and rise more over the middle, each head's round recess disc in radius round
+// discY cut back to recess, the heads at head of their first size; a single face stands rr out at k of its old size
+const TEMPLE = { rr: 2200, L: 48, crag: 14, foot: 24, top: 46, rise: 10, disc: 23.6, discY: 12, recess: -9, head: 1.1 }, SINGLE = { rr: 2130, k: 0.75 };
 
 // map: the big map (rangeH); colour(x, z, y, nx, ny, nz): the ground's colour rule; baseY: the land's level; seed: the run seed; theme: the map theme (far kits)
 export function buildHorizon(map, colour, baseY, seed, theme) {
@@ -50,8 +51,9 @@ export function buildHorizon(map, colour, baseY, seed, theme) {
   if (FC && FC.row) { const R = FC.row, n = R.n || 5, mid0 = (n - 1) / 2, S = TEMPLE.rr * R.step * D2R / TEMPLE.L, foot = baseY - 4, y0 = foot + TEMPLE.foot * S, ts = [];
     for (let k = 0; k < n; k++) ts.push((R.az0 + (k - mid0) * R.step) * D2R);
     const half = (TEMPLE.L / 2 + TEMPLE.crag) * S / TEMPLE.rr;
-    FP = { row: true, ts, S, rr: TEMPLE.rr, foot, y0, t0: ts[0] - half, t1: ts[n - 1] + half, cutR: TEMPLE.rr + 6.8 * S, raiseR: TEMPLE.rr + 12 * S, raiseY: y0 + (TEMPLE.cornice + 7) * S,
-      blank: R.blank !== undefined ? ts[R.blank] : null, blankHalf: (TEMPLE.L / 2 - TEMPLE.pil) * S / TEMPLE.rr, sight: (y0 + 11 * S - baseY) / (TEMPLE.rr + 6 * S) }; }       /* sight: the slope of the line from the eye over the blank niche's wall: behind that face the land stays under it, so the sun sets into a clean notch, never behind a row of teeth */
+    FP = { row: true, ts, S, rr: TEMPLE.rr, foot, y0, t0: ts[0] - half, t1: ts[n - 1] + half, cutR: TEMPLE.rr + 6.8 * S, raiseR: TEMPLE.rr + 14 * S,
+      blank: R.blank !== undefined ? ts[R.blank] : null, blankHalf: (TEMPLE.L / 2 - 3) * S / TEMPLE.rr, sight: (y0 + 11 * S - baseY) / (TEMPLE.rr + 2 * S) };
+    const c0 = (ts[0] + ts[n - 1]) / 2, h0 = (ts[n - 1] - ts[0]) / 2 + half; FP.topAt = ta => { const x = Math.min(1, Math.abs(wrap(ta - c0)) / h0); return TEMPLE.top + TEMPLE.rise * (1 - x * x); }; }       /* the crest: highest over the middle of the row, falling off to its ends */       /* sight: the slope of the line from the eye over the blank niche's wall: behind that face the land stays under it, so the sun sets into a clean notch, never behind a row of teeth */
   else if (FC) { const n0 = Math.max(1, kitPlan.length), t = (kitPlan.length ? deg(kitPlan[0].t) / 57.3 : rf() * TAU) + Math.PI / n0 + (rf() - 0.5) * 0.2, S = FC.h / 27 * SINGLE.k, foot = baseY - 4, half = 31 * S / SINGLE.rr;
     FP = { row: false, ts: [t], S, rr: SINGLE.rr, foot, y0: foot + 6 * S, t0: t - half, t1: t + half, cutR: SINGLE.rr + 3 * S, raiseR: Infinity, blank: null }; }       // a single face: between two landmarks as before, at the foot of the range now
   const wrap = d => d - Math.round(d / TAU) * TAU, spanOff = t => (FP ? Math.max(0, Math.abs(wrap(t - (FP.t0 + FP.t1) / 2)) - (FP.t1 - FP.t0) / 2) : 1);       // radians outside the faces' span (0 inside it)
@@ -63,7 +65,7 @@ export function buildHorizon(map, colour, baseY, seed, theme) {
       if (rr < FP.cutR) y += (Math.min(y, FP.foot - 6) - y) * w;       // quarried away in front of the faces: their forecourt, under the land
       else { const bw = FP.blank === null ? 1 : ss(FP.blankHalf * 0.8, FP.blankHalf * 1.25, Math.abs(wrap(ta - FP.blank))), y1 = y;
         if (bw < 1) y += (Math.min(y1, baseY + rr * FP.sight - 2 * FP.S) - y1) * w * (1 - bw);
-        if (rr >= FP.raiseR) { const up = FP.raiseY + (8 * vn(x / 90, z / 90) + 26 * (rr - FP.raiseR) / DEPTH) * FP.S * (1 - 0.6 * ss(0.85, 1, tr)); y += (Math.max(y1, up) - y1) * w * bw; } } } }       // behind a temple front the range stands over its cornice; behind the blank face it stays low, the sky open for the sun
+        if (rr >= FP.raiseR) { const pk = vn(x / 260 + 7.1, z / 260 - 3.3), up = FP.y0 + (FP.topAt(ta) - 3) * FP.S + (8 * vn(x / 90, z / 90) + (28 + 52 * pk * pk) * ss(0, 0.45, (rr - FP.raiseR) / DEPTH)) * FP.S * (1 - 0.6 * ss(0.85, 1, tr));       /* the mountain goes on up behind the carving to summits and saddles of its own, so its real ridge stands over the cliff */ y += (Math.max(y1, up) - y1) * w * bw; } } } }       // behind a temple front the range stands over its cornice; behind the blank face it stays low, the sky open for the sun
     H[r * (NA + 1) + a] = y; }
   const at = (a, r) => H[Math.max(0, Math.min(NR, r)) * (NA + 1) + ((a % NA) + NA) % NA];
   const N = (a, r) => { const [x, z] = P(a, r), [xa, za] = P(a + 1, r), [xb, zb] = P(a - 1, r), [xc, zc] = P(a, r + 1), [xd, zd] = P(a, r - 1);
@@ -107,32 +109,37 @@ export function buildHorizon(map, colour, baseY, seed, theme) {
   // the carved faces (data/skyVibe.js MOUNTAIN_FACE), in the places planned above. Every box is shaded by the way its faces turn (tops lit, sides darker,
   // undersides darkest), so the carving reads from 2 km in flat light; it is the range's own rock, dressed smoother where it was cut. Eyes burn after sundown.
   if (FC) {
-    const hz = (theme && theme.now && theme.now.sky && theme.now.sky[1]) || 0xe8d6b0, eyesK = theme && theme.now && theme.now.eyes !== undefined ? theme.now.eyes : night ? 1 : dusk ? 1 : 0, shade = night ? (FC.row ? 0.5 : 0.34) : dusk ? 0.78 : 1;
+    const eyesK = theme && theme.now && theme.now.eyes !== undefined ? theme.now.eyes : night ? 1 : dusk ? 1 : 0;
     const mixC = (c, h2, t2) => { const m = sft => Math.round(((c >> sft) & 255) * (1 - t2) + ((h2 >> sft) & 255) * t2); return (m(16) << 16) | (m(8) << 8) | m(0); }, kC = (c, k) => { const m = sft => Math.min(255, Math.round(((c >> sft) & 255) * k)); return (m(16) << 16) | (m(8) << 8) | m(0); };
-    const pick = (v, i) => (Array.isArray(v) ? v[i % v.length] : v) || 0, Bf = new Builder(), Be = new Builder(), Bd = new Builder(), tone = (c, k) => mixC(kC(c, shade * k), night ? 0x1c2448 : hz, 0.3);
+    const pick = (v, i) => (Array.isArray(v) ? v[i % v.length] : v) || 0, Bf = new Builder(), Be = new Builder(), Bd = new Builder();
     // a frame at angle t, rr out, S metres a unit, its level y0: u across, y up, w toward the middle of the map. radial: every corner lies on the ray from the
     // middle through its own angle, so two frames side by side share their edge exactly (a temple front's niches meet with no overlap and no gap)
     const frame = (t, rr, S, y0, radial) => { const fx = -Math.cos(t), fz = -Math.sin(t), rx = -fz, rz = fx, cx = Math.cos(t) * rr, cz = Math.sin(t) * rr;
       const Wp = (u, y, w) => { const uu = radial ? u * (1 - w * S / rr) : u; return [cx + (rx * uu + fx * w) * S, y0 + y * S, cz + (rz * uu + fz * w) * S]; };
-      const box = (B, u0, u1, ya, yb, w0, w1, col0, glow) => { const col = glow ? col0 : tone(col0, 1), c = [Wp(u0, ya, w0), Wp(u1, ya, w0), Wp(u1, ya, w1), Wp(u0, ya, w1), Wp(u0, yb, w0), Wp(u1, yb, w0), Wp(u1, yb, w1), Wp(u0, yb, w1)], F = [fx, 0, fz], Rr = [rx, 0, rz], k = glow ? [1, 1, 1, 1, 1] : [1.12, 1.0, 0.74, 0.74, 0.55];
-        B.quad(c[4], c[5], c[6], c[7], [0, 1, 0], kC(col, k[0])); B.quad(c[3], c[2], c[6], c[7], F, kC(col, k[1])); B.quad(c[0], c[3], c[7], c[4], [-Rr[0], 0, -Rr[2]], kC(col, k[2])); B.quad(c[1], c[2], c[6], c[5], Rr, kC(col, k[3])); B.quad(c[0], c[1], c[5], c[4], [-F[0], 0, -F[2]], kC(col, k[4])); B.quad(c[0], c[1], c[2], c[3], [0, -1, 0], kC(col, 0.45)); };
-      const rock = colour(cx, cz, 220, fx * 0.6, 0.8, fz * 0.6);       // the carving is the range's own rock: lit faces, the rock, the shadow in the cuts
-      return { fx, fz, cx, cz, Wp, box, rock, lit: kC(rock, 1.16), mid: rock, dark: kC(rock, 0.42) }; };
+      const box = (B, u0, u1, ya, yb, w0, w1, col, glow) => { const c = [Wp(u0, ya, w0), Wp(u1, ya, w0), Wp(u1, ya, w1), Wp(u0, ya, w1), Wp(u0, yb, w0), Wp(u1, yb, w0), Wp(u1, yb, w1), Wp(u0, yb, w1)], F = [fx, 0, fz], Rr = [rx, 0, rz], k = glow ? [1, 1, 1, 1, 1] : [1.06, 1.0, 0.82, 0.82, 0.66];
+        B.quad(c[4], c[5], c[6], c[7], [0, 1, 0], kC(col, k[0])); B.quad(c[3], c[2], c[6], c[7], F, kC(col, k[1])); B.quad(c[0], c[3], c[7], c[4], [-Rr[0], 0, -Rr[2]], kC(col, k[2])); B.quad(c[1], c[2], c[6], c[5], Rr, kC(col, k[3])); B.quad(c[0], c[1], c[5], c[4], [-F[0], 0, -F[2]], kC(col, k[4])); B.quad(c[0], c[1], c[2], c[3], [0, -1, 0], kC(col, glow ? 1 : 0.7)); };       // (lit by the range's own sun and hazed by its air: only a touch of shade is baked in, so a cut reads at 2 km)
+      const rc = (u, y, w, k) => { const p = Wp(u, y, w); return kC(colour(p[0], p[2], p[1] - baseY + 11, fx * 0.75, 0.55, fz * 0.75), k); };       // the range's own colour at that height (its bands of rock), on a cliff facing the middle
+      const rock = rc(0, 10, 0, 1.08), lum = c => ((c >> 16) & 255) * 0.3 + ((c >> 8) & 255) * 0.59 + (c & 255) * 0.11, l0 = lum(rc(0, 10, 0, 1)), band = y => lum(rc(0, y, 0, 1)) / Math.max(1, l0);       // band(y): the strata's own light and dark at that height, run through the faces too       // the carving (dressed a little paler than the cliff where it was cut) is the range's own rock: lit faces, the rock, the shadow in the cuts
+      return { fx, fz, cx, cz, Wp, box, rc, band: radial ? band : null, rock, lit: kC(rock, 1.12), mid: rock, dark: kC(rock, 0.5) }; };
     // a head (g: its scale, dw: how far back it sits, cw: the crown's spires, the middle one and the rest): a brow over deep sockets, a long nose, cheekbones,
     // a set mouth, a beard in bands, a crown of rock spires on its band
-    const head = (F, idx, lamp, eyeB, g, dw, cw) => { const { rock, lit, mid, dark } = F, b = (B, u0, u1, ya, yb, w0, w1, col, glow) => F.box(B, u0 * g, u1 * g, ya * g, yb * g, w0 + dw, w1 + dw, col, glow);
-      b(Bf, -10, 10, -2, 22, -3, -0.4, kC(rock, 1.06));       // the face plane, dressed smoother than the rock round it
+    const head = (F, idx, lamp, eyeB, g, dw, cw, wb = -3, wear = 0) => { const { rock, lit, mid, dark } = F, b = (B, u0, u1, ya, yb, w0, w1, col, glow) => F.box(B, u0 * g, u1 * g, ya * g, yb * g, w0 + dw, w1 + dw, glow || !F.band ? col : kC(col, F.band((ya + yb) / 2 * g)), glow);
+      for (let y = -2; y < 22 - 0.01; y += 2) { const ym = y + 1, hw = ym < 7 ? 7.6 + (ym + 2) / 9 * 2.4 : ym > 17 ? 10 - (ym - 17) / 5 * 1.4 : 10;       // the face in courses, rounded: a narrower jaw, the temples drawn in, the sides turning back into the rock
+        b(Bf, -hw, hw, y, y + 2, wb, -1.3, kC(rock, 1.0)); b(Bf, -hw + 1.7, hw - 1.7, y, y + 2, -1.3, -0.4, kC(rock, 1.06)); }
+      if (wear & 2) { let u = -6.5 + rf() * 2; for (let y = 21; y > 0; y -= 1.4) { b(Bf, u, u + 0.32, y - 1.4, y, -0.4, -0.3, kC(dark, 0.55)); u += (rf() - 0.35) * 1.3; } }       // a crack down the face along the rock's own bedding
       for (let k = 0; k < 4; k++) b(Bf, -9.5 + k * 0.4, 9.5 - k * 0.4, 16 + k * 1.4, 17.4 + k * 1.4, -0.4, 0.5 - k * 0.15, k & 1 ? kC(lit, 0.93) : lit);       // the forehead in courses
       b(Bf, -8.6, 8.6, 12.9, 13.8, -0.4, 2.2, kC(dark, 0.8));       // its shadow line
       for (const sd of [-1, 1]) { const a0 = sd < 0 ? -7.2 : 1.6, a1 = sd < 0 ? -1.6 : 7.2;
         b(Bf, a0, a1, 10.2, 12.9, -0.4, 0.05, kC(dark, 0.55));       // the deep sockets
         b(eyeB ? eyeB : lamp ? Be : Bd, a0 + 1.0, a1 - 1.0, 11.0, 12.2, 0.05, 0.4, eyeB || lamp ? FC.eye : kC(dark, 0.4), eyeB || lamp);       // the eyes: dark stone by day, burning after sundown (in a row each face's eyes are their own mesh, so the bells can kindle them one by one)
         b(Bf, sd < 0 ? -8.8 : 4.4, sd < 0 ? -4.4 : 8.8, 7.6, 10.2, -0.4, 1.5, lit); b(Bf, sd < 0 ? -8.6 : 4.0, sd < 0 ? -4.0 : 8.6, 5.0, 7.6, -0.4, 0.7, kC(mid, 0.82)); }       // the cheekbones and the hollows under them
-      b(Bf, -1.5, 1.5, 6.4, 13.8, -0.4, 2.6, lit); b(Bf, -2.4, 2.4, 5.4, 7.0, -0.4, 3.6, kC(lit, 0.97)); b(Bf, -2.0, -0.6, 5.0, 5.6, 2.0, 3.0, kC(dark, 0.5)); b(Bf, 0.6, 2.0, 5.0, 5.6, 2.0, 3.0, kC(dark, 0.5));       // the nose and its nostrils
+      if (wear & 1) { b(Bf, -1.5, 1.5, 8.6, 13.8, -0.4, 2.6, lit); b(Bf, -1.9, 1.9, 5.4, 8.6, -0.4, 0.9, kC(mid, 0.8)); b(Bf, -1.2, 1.4, 6.2, 8.4, 0.9, 1.4, kC(dark, 0.75)); b(Bf, 2.2, 6.4, 6.6, 9.2, -0.4, -0.15, kC(mid, 0.78)); }       // the nose broken off long ago, the old break darker, a scar across the cheek
+      else { b(Bf, -1.5, 1.5, 6.4, 13.8, -0.4, 2.6, lit); b(Bf, -2.4, 2.4, 5.4, 7.0, -0.4, 3.6, kC(lit, 0.97)); }
+      if (!(wear & 1)) b(Bf, -2.0, -0.6, 5.0, 5.6, 2.0, 3.0, kC(dark, 0.5)); if (!(wear & 1)) b(Bf, 0.6, 2.0, 5.0, 5.6, 2.0, 3.0, kC(dark, 0.5));       // the nose and its nostrils
       b(Bf, -5.5, 5.5, 4.2, 5.0, -0.4, 1.6, lit); b(Bf, -5, 5, 3.3, 4.2, -0.4, 0.1, kC(dark, 0.5)); b(Bf, -5.8, 5.8, 2.2, 3.3, -0.4, 1.4, kC(lit, 0.9));       // the lips and the shut mouth
       if (pick(FC.beard, idx)) for (let k = 0; k < 6; k++) b(Bf, -6.2 + k * 0.7, 6.2 - k * 0.7, -3 - k * 1.5, 2.2 - k * 1.5, -0.4, 1.6 - k * 0.12, k & 1 ? kC(mid, 0.85) : lit);       // the beard in bands
-      const crown = pick(FC.crown, idx); for (let k = 0; k < crown; k++) { const u = crown > 1 ? -8 + k * 16 / (crown - 1) : 0, hh = k === (crown >> 1) ? cw[0] : cw[1]; for (let j = 0; j < 5; j++) b(Bf, u - 1.8 + j * 0.34, u + 1.8 - j * 0.34, 22.6 + j * hh / 5, 22.6 + (j + 1) * hh / 5, -2.6, 0.1 - j * 0.25, j & 1 ? mid : lit); }       // the crown: rock spires (one alone stands in the middle)
-      b(Bf, -10.6, 10.6, 21.4, 23, -3.2, 0.9, kC(lit, 1.04)); b(Bf, -10.2, 10.2, 21.0, 21.4, -3, 0.7, kC(dark, 0.7)); };       // the crown's band and its shadow
+      const crown = pick(FC.crown, idx); for (let k = 0; k < crown; k++) { const u = crown > 1 ? -8 + k * 16 / (crown - 1) : 0, hh = k === (crown >> 1) ? cw[0] : cw[1]; for (let j = 0; j < 5; j++) b(Bf, u - 1.8 + j * 0.34, u + 1.8 - j * 0.34, 22.6 + j * hh / 5, 22.6 + (j + 1) * hh / 5, wb, 0.1 - j * 0.25, j & 1 ? mid : lit); }       // the crown: rock spires (one alone stands in the middle)
+      b(Bf, -10.6, 10.6, 21.4, 23, wb, 0.9, kC(lit, 1.04)); b(Bf, -10.2, 10.2, 21.0, 21.4, wb, 0.7, kC(dark, 0.7)); };       // the crown's band and its shadow
     // the face never cut: a smooth dressed head of stone, rounded in courses, no brow, no eyes, no mouth
     const blankHead = (F, g, dw) => { for (let k = 0; k < 9; k++) { const y = -1 + k * 2.6, hw = 9.6 * Math.sqrt(Math.max(0.05, 1 - ((y - 10) / 13) * ((y - 10) / 13))); F.box(Bf, -hw * g, hw * g, y * g, (y + 2.6) * g, -3 + dw, 0.2 + 0.5 * Math.sqrt(Math.max(0, hw / 9.6)) + dw, kC(F.mid, k & 1 ? 1.02 : 1.08)); } };
     // one great face alone (every map but the desert): a stepped rock massif rising out of the forecourt with shoulders falling away each side, the face cut into its front
@@ -140,44 +147,52 @@ export function buildHorizon(map, colour, baseY, seed, theme) {
       for (let i = 0; i < 10; i++) { const hw = 24 - i * 2 + rf() * 3, du = (rf() - 0.5) * 3, top = 2 + i * 2.9 + rf() * 2, col = kC(rock, 0.92 + rf() * 0.14); box(Bf, du - hw, du + hw, -9, top, -22 + rf() * 4, -1.6 - rf() * 1.4, col); }       // the massif: rough strata of the range's own rock, each a little off the last, its foot in the forecourt
       for (const sd of [-1, 1]) for (let i = 0; i < 7; i++) { const a = 11 + i * 2.4 + rf() * 1.5, wdt = 2 + rf() * 2.5, top = 28 - i * 3.4 + rf() * 5; box(Bf, sd < 0 ? -a - wdt : a, sd < 0 ? -a : a + wdt, -9, top, -10 - rf() * 6, -0.6 - rf() * 2.4, kC(rock, 0.9 + rf() * 0.2)); }       // crags and spires falling away down both shoulders
       head(F, 0, lamp, null, 1, 0, [12, 8]); };
-    // a temple front (the desert's Four Graves, map design v4): the sealers' heads cut into the range side by side, each in its own niche between pilasters under
-    // one cornice; a sun disc carved on the niche's back wall round the head with clear stone between them (the crown inside the gold ring); the shoulders rising
-    // out of the rock and the sealed door of the grave under them; a terrace and two steps down to the forecourt. The fifth niche was never finished: its head
-    // left blank, its door open, no cornice over it, so the sun rises and sets in it. Old work: chipped cornice blocks, fallen dentils, cracks, rubble, drifted sand.
-    const L2 = TEMPLE.L / 2, PI2 = L2 - TEMPLE.pil, CO = TEMPLE.cornice;
+    // the Four Graves (map design v4; owner 14 Dec: "have it realistically blend in the mountain like someone carved it"): no built front, no wall, no stone of
+    // another colour. The sealers' heads are cut out of the living rock of the range, side by side: the mountain's own strata run through the cliff and the faces
+    // (the colour the range has at that height, lit by the same sun, hazed by the same air) and its ridge stands unbroken over them, highest over the middle.
+    // Each head stands in a deep round recess cut into the cliff, the overhang over it throwing its shade down, the sun ring left standing as a raised rim of rock
+    // with a groove of old gold in it that the bells light (rims never touch), the shoulders rough, the grave's small door at their foot half under the sand,
+    // the spoil of the cutting fallen in fans of blocks, the old cliff streaked with desert varnish, a crack across one face, the nose long broken off another.
+    // The fifth was never cut: a rough empty recess under a blank head, the cliff stopped low over it, so the sun rises and sets in the notch.
+    const L2 = TEMPLE.L / 2, FOOT = -TEMPLE.foot, RW = TEMPLE.recess;
     const niche = (k, t, blank, lamp, eyeB, haloB, first, last) => {
-      const F = frame(t, FP.rr, FP.S, FP.y0, true), { box, rock, lit, mid, dark } = F, dress = kC(rock, 1.06), sand = colour(F.cx, F.cz, 12, 0, 1, 0);
-      box(Bf, -L2, L2, -30, blank ? 12 : CO, -30, -6, kC(dress, 0.8));       // the niche's back wall: the range cut flat and dressed, deep into the mountain (the blank niche only to the shoulders: over it, open sky)
-      if (blank) for (let i = 0; i < 5; i++) { const a = -PI2 + i * PI2 * 0.4; box(Bf, a, a + PI2 * 0.4, 12, 12.6 + rf() * 2.2, -30, -6.6 - rf() * 1.5, kC(rock, 0.86 + rf() * 0.12)); }       // where the cutting stopped: rough rock
-      box(Bf, -L2, L2, -30, -20, -6, 6, dress); box(Bf, -L2, L2, -30, -21.3, 6, 9, kC(dress, 0.96)); box(Bf, -L2, L2, -30, -22.6, 9, 12, kC(dress, 0.92));       // the terrace and two steps down to the forecourt
-      for (const sd of [-1, 1]) { const a = sd < 0 ? -L2 : PI2, b = sd < 0 ? -PI2 : L2, ca = sd < 0 ? -L2 : PI2 - 0.6, cb = sd < 0 ? -PI2 + 0.6 : L2;       // the pilasters: two niches side by side each cut their half of the one between them
-        for (let y = -17.4, i = 0; y < CO - 3 - 0.01; y += 3, i++) box(Bf, a, b, y, Math.min(CO - 3, y + 3), -6, -1.2, kC(dress, i & 1 ? 1.04 : 1.1)); box(Bf, ca, cb, -20, -17.4, -6, -0.6, kC(dress, 1.03)); box(Bf, ca, cb, CO - 3, CO, -6, -0.6, lit);       // its shaft in courses, base and capital
-        if (blank) box(Bf, ca, cb, CO, CO + 3.5, -6.6, -0.5, kC(dress, 1.02)); }       // the cornice stops at the open niche's pilasters
-      if (!blank) { box(Bf, -PI2 + 0.6, PI2 - 0.6, CO - 0.6, CO, -6, -1.0, kC(dark, 0.8));       // the shadow under the cornice
-        for (let a = -PI2 + 1.3; a + 1.5 < PI2 - 0.7; a += 3) if (rf() > 0.08) box(Bf, a, a + 1.5, CO - 1.6, CO - 0.6, -6, -1.6, kC(dress, 0.92));       // its dentils, a few fallen
-        for (let i = 0; i < 8; i++) { const a = -L2 + i * TEMPLE.L / 8, chip = rf() < 0.22 ? 0.8 + rf() * 1.3 : 0; box(Bf, a, a + TEMPLE.L / 8, CO, CO + 3.5 - chip, -6.6, -0.5, kC(dress, 1.02 + (rf() - 0.5) * 0.08)); }       // the cornice in blocks, some chipped
-        for (let i = 0; i < 4; i++) { const a = -L2 + i * TEMPLE.L / 4; box(Bf, a, a + TEMPLE.L / 4, CO + 3.5, CO + 5 + rf() * 5, -30, -8 - rf() * 3, kC(rock, 0.88 + rf() * 0.16)); } }       // the mountain over the cut: rough rock set back from the cornice
-      if (!blank) for (const sd of [-1, 1]) { const Rc = TEMPLE.disc * 1.13; let u1 = PI2;       // the niche's head: a stepped arch of dressed blocks corbelled in over the disc, each step clear of the rays
-        for (let i = 0; i < 9; i++) { const u0 = PI2 - 1.5 * (i + 1), y0 = TEMPLE.discY + Math.sqrt(Math.max(0, Rc * Rc - u0 * u0)) + 0.8; if (y0 >= CO - 3.4) break; box(Bf, sd < 0 ? -u1 : u0, sd < 0 ? -u0 : u1, y0, CO - 3, -6, -2.6, kC(dress, i & 1 ? 0.98 : 1.03)); u1 = u0; } }
-      if (FC.halo && !blank && haloB) {       // the sun disc carved on the back wall (map design v4): a slab-cut disc, stone rays long and short by turns, a key-pattern ring of old gold that the bells light
-        const H = FC.halo, r = TEMPLE.disc, cy = TEMPLE.discY, Fn = [F.fx, 0, F.fz], P = (rad, a) => [Math.cos(a) * rad, cy + Math.sin(a) * rad], NS = 32;
-        const seg = (B, r0, r1, a0, a1, w, col) => { const p0 = P(r0, a0), p1 = P(r1, a0), p2 = P(r1, a1), p3 = P(r0, a1); B.quad(F.Wp(p0[0], p0[1], w), F.Wp(p1[0], p1[1], w), F.Wp(p2[0], p2[1], w), F.Wp(p3[0], p3[1], w), Fn, col); };
-        for (let i = 0; i < NS; i++) { const a0 = i / NS * TAU, a1 = (i + 1) / NS * TAU; seg(Bf, 0, r * 0.55, a0, a1, -5.6, tone(H.stone, 0.96 + 0.08 * rf())); seg(Bf, r * 0.55, r, a0, a1, -5.6, tone(H.stone, (i & 1 ? 0.9 : 1.02) + 0.06 * rf())); }       // the disc, cut in blocks
-        const nr = H.rays || 16; for (let i = 0; i < nr; i++) { if (rf() < 0.08) continue; const a = i / nr * TAU, hw = TAU / nr * 0.22, Lr = i & 1 ? 1.045 : 1.075; seg(Bf, r * 0.98, r * Lr, a - hw, a + hw * 0.6, -5.65, tone(H.stone, 1.08)); seg(Bf, r * Lr, r * (Lr + 0.035), a - hw * 0.5, a + hw * 0.3, -5.65, tone(H.stone, 1.18)); }       // the stone rays (one or two worn away), a lit edge on each tip
-        for (let i = 0; i < NS; i++) { const a0 = i / NS * TAU, a1 = (i + 1) / NS * TAU; seg(haloB, r * 0.82, r * 0.855, a0, a1, -5.45, H.lit); seg(haloB, r * 0.94, r * 0.975, a0, a1, -5.45, H.lit);       // the two gold lines
-          const am = (a0 + a1) / 2, tw = (a1 - a0) * 0.22; if (i & 1) seg(haloB, r * 0.855, r * 0.91, am - tw, am + tw, -5.45, H.lit); else seg(haloB, r * 0.885, r * 0.94, am - tw, am + tw, -5.45, H.lit); } }       // the key teeth, locking between the lines
-      box(Bf, -4.6, 4.6, -9, -1.2, -5.8, -2.4, kC(mid, 0.72));       // the neck, in shadow
-      if (blank) { box(Bf, -15, 15, -20, -8, -6, -1.0, kC(rock, 0.95)); box(Bf, -11, 11, -8, -6.2, -6, -1.8, kC(rock, 0.9)); blankHead(F, TEMPLE.head, -0.6); }       // rough shoulders, never dressed, and the blank head
-      else { box(Bf, -15, 15, -20, -11, -6, -0.8, kC(dress, 1.06)); box(Bf, -12.5, 12.5, -11, -8, -6, -1.4, kC(dress, 1.1)); box(Bf, -8.5, 8.5, -8, -6.4, -6, -2, kC(dress, 1.14)); box(Bf, -9.2, 9.2, -8.5, -7.7, -2.2, -1.2, kC(lit, 0.96));       // the shoulders rising out of the rock, a carved collar
-        head(F, k, lamp, eyeB, TEMPLE.head, -0.6, [4.4, 3.2]); }       // the sealer's head, its crown low enough to stand inside the gold ring
-      box(Bf, -3.3, 3.3, -20, -13.6, blank ? -0.95 : -0.85, -0.7, kC(dark, 0.42)); box(Bf, -4.4, -3.3, -20, -12.8, -0.8, 0, lit); box(Bf, 3.3, 4.4, -20, -12.8, -0.8, 0, lit); box(Bf, -4.8, 4.8, -13.6, -12.6, -0.8, 0.25, kC(lit, 1.04));       // the door of the grave, its jambs and lintel
-      if (!blank) for (let j = 0; j < 6; j++) { const yy = -19.8 + j, q = (yy + 0.5 + 16.8) / 3.2, hw = 2.9 * Math.sqrt(Math.max(0, 1 - q * q)); box(Bf, -hw, hw, yy, yy + 1, -0.7, 0.7, kC(mid, j & 1 ? 0.9 : 0.97)); }       // the seal stone rolled across it
-      else for (let j = 0; j < 3; j++) { const u = 5.5 + j * 2.6 + rf(), s = 0.8 + rf() * 0.6; box(Bf, u - s, u + s, -20, -20 + s, 1.5 + j * 0.9, 1.5 + j * 0.9 + s * 1.4, kC(mid, 0.9 + rf() * 0.1)); }       // the open grave: the pieces of its broken seal on the terrace
-      { const sd = rf() < 0.5 ? -1 : 1, x = sd < 0 ? -L2 + 0.7 + rf() * 1.1 : PI2 + 0.5 + rf() * 1.1, y1 = 4 + rf() * 14; box(Bf, x, x + 0.22, y1, y1 + 4 + rf() * 6, -1.26, -1.14, kC(dark, 0.7)); }       // a crack down a pilaster
-      for (let i = 0; i < 5; i++) { const s = 0.7 + rf() * 1.2, u = (rf() < 0.5 ? -1 : 1) * (5.8 + rf() * (L2 - 9)), w = 1.6 + rf() * 3; box(Bf, u - s, u + s, -20, -20 + s * (0.6 + rf() * 0.5), w - s * 0.8, w + s * 0.8, kC(dress, 0.85 + rf() * 0.18)); }       // fallen blocks on the terrace
-      for (let i = 0; i < 2; i++) { const u0 = -L2 + 3 + rf() * (TEMPLE.L - 16), wd = 6 + rf() * 7; for (let j = 0; j < 3; j++) box(Bf, u0 + j * 1.2, u0 + wd - j * 1.2, -30, -24 + j * 0.6, 12, 15 - j * 1.1, kC(sand, 1 - j * 0.03)); }       // sand drifted against the steps
-      for (const sd of [-1, 1]) { if ((sd < 0 && !first) || (sd > 0 && !last)) continue;       // the range's own crags at each end of the front, falling away into the hills
-        for (let i = 0; i < 8; i++) { const a = L2 + i * 1.75 + rf() * 0.6, wdt = 2.4 + rf() * 2.2, tp = CO + 10 - i * 5.2 + rf() * 4; box(Bf, sd < 0 ? -a - wdt : a, sd < 0 ? -a : a + wdt, -30, tp, -30, -3 - rf() * 3 + i * 0.6, kC(rock, 0.86 + rf() * 0.2)); } } };
+      const F = frame(t, FP.rr, FP.S, FP.y0, true), { box, rc, lit, mid, dark } = F, R = TEMPLE.disc, DY = TEMPLE.discY, sand = colour(F.cx, F.cz, 12, 0, 1, 0), fronts = [];
+      const inField = (u, y) => !blank && Math.hypot(u, y - DY) < R + 0.4, top = blank ? 11 : FP.topAt(t);
+      const rock = (u0, u1, y0, y1, w1, k0) => { box(Bf, u0, u1, y0, y1, -40, w1, rc((u0 + u1) / 2, (y0 + y1) / 2, w1, k0)); fronts.push([u0, u1, y0, y1, w1]); };
+      // the cliff in strata, each band broken across into blocks of different depth; over the recesses it leans back into the mountain, its crest ragged
+      for (let y = FOOT - 2; y < top - 0.01;) { const hg = Math.min(top - y, 2.2 + rf() * 2.6), lean = Math.max(0, y - (DY + R + 4)) * 0.6; let u = -L2;
+        while (u < L2 - 0.01) { const wd = Math.min(L2 - u, 4 + rf() * 9), ym = y + hg / 2; if (!inField(u + wd / 2, ym)) rock(u, u + wd, y, y + hg, -1.2 - rf() * 1.8 - lean, 0.9 + rf() * 0.14); u += wd; }
+        y += hg; }
+      { let u = -L2; while (u < L2 - 0.01) { const wd = Math.min(L2 - u, 3 + rf() * 6), lean = Math.max(0, top - (DY + R + 4)) * 0.6; if (blank ? Math.abs(u + wd / 2) > 4 || rf() < 0.5 : true) rock(u, u + wd, top - 0.5, top + (blank ? 0.4 + rf() * 2.2 : -1 + rf() * 7), -3 - rf() * 3 - lean, 0.86 + rf() * 0.14); u += wd; } }       // the crest: never a level line
+      if (blank) { for (let y = FOOT + 4; y < 9; y += 2.4) { const hw = 13 + rf() * 3; box(Bf, -hw, hw, y, y + 2.4, -40, RW + 1 + rf() * 1.4, rc(0, y, RW, 0.78 + rf() * 0.08)); } }       // the fifth's recess: begun, rough, never finished
+      else {
+        // the recess: the cliff cut back round the head in courses, deepest in the shade of the overhang and down its far side
+        for (let y = DY - R; y < DY + R - 0.01; y += 1.6) { const yc = Math.min(Math.abs(y - DY), Math.abs(y + 1.6 - DY)), hw = Math.sqrt(Math.max(0, R * R - yc * yc)) + 0.3, sh = 0.84 - 0.24 * ss(DY + R * 0.2, DY + R, y + 0.8);
+          box(Bf, -hw, 0, y, y + 1.6, -40, RW, rc(0, y, RW, sh * 0.9 + (rf() - 0.5) * 0.04)); box(Bf, 0, hw, y, y + 1.6, -40, RW, rc(0, y, RW, sh + (rf() - 0.5) * 0.04)); }
+        // the sun ring: a rim of rock left standing proud of the recess, stepped like the rest of the cutting, and the groove of old gold cut along it
+        const C = 1.2; for (let y = DY - R; y < DY + R; y += C) for (let u = -R; u < R; u += C) { const d = Math.hypot(u + C / 2, y + C / 2 - DY); if (d > R * 0.885 && d < R * 0.975) box(Bf, u, u + C, y, y + C, RW, RW + 1.5, rc(u, y, RW + 1.5, 1.0 + (rf() - 0.5) * 0.06)); }
+        if (FC.halo && haloB) { const H = FC.halo, Fn = [F.fx, 0, F.fz], NS = 64, P = (rad, a) => [Math.cos(a) * rad, DY + Math.sin(a) * rad];
+          for (let i = 0; i < NS; i++) { const a0 = i / NS * TAU, a1 = (i + 1) / NS * TAU, p0 = P(R * 0.915, a0), p1 = P(R * 0.945, a0), p2 = P(R * 0.945, a1), p3 = P(R * 0.915, a1); haloB.quad(F.Wp(p0[0], p0[1], RW + 1.52), F.Wp(p1[0], p1[1], RW + 1.52), F.Wp(p2[0], p2[1], RW + 1.52), F.Wp(p3[0], p3[1], RW + 1.52), Fn, H.lit); } }
+        for (let i = 0; i < 5; i++) { const a = -18 + i * 7.2 + (rf() - 0.5) * 1.5; rock(a, a + 7.8, DY + R + 0.4 + rf() * 0.6, DY + R + 4 + rf() * 2.5, 0.4 + rf() * 1.4, 0.8 + rf() * 0.1); } }       // the overhang: the mountain's brow jutting over the recess
+      // the shoulders, never dressed: rough courses narrowing up to the neck, a collar cut on the sealers; the head stands out of the recess on them
+      let f0 = -1;
+      for (let j = 0; j < 5; j++) { const hg = (-FOOT - 7) / 5, y = FOOT + j * hg, hw = 17 - j * 1.6 + rf() * 1.4, dj = (rf() - 0.5) * 1.2, fw = 0.4 - j * 0.35 - rf() * 0.4; if (!j) f0 = fw; box(Bf, -hw + dj, hw + dj, y, y + hg, RW, fw, rc(0, y, fw, 0.92 + rf() * 0.12)); }
+      box(Bf, -5, 5, -9, 0, RW, -2.4, kC(mid, 0.72));       // the neck, in shadow
+      if (blank) blankHead(F, TEMPLE.head, -0.6);
+      else { box(Bf, -10, 10, -8.5, -7.7, RW, -1.2, kC(lit, 0.96)); head(F, k, lamp, eyeB, TEMPLE.head, 0, [4.4, 3.2], RW, pick(FC.wear, k)); }       // the collar and the sealer's head, its crown inside the ring
+      // the door of the grave at the foot of the shoulders, small: the opening, its jambs and lintel cut proud, the seal stone across it (the fifth's broken open); sand half over it
+      const dy = FOOT + 5.4; box(Bf, -2.8, 2.8, FOOT, dy, f0 - 0.4, f0 + 0.06, kC(dark, 0.42)); box(Bf, -3.7, -2.8, FOOT, dy + 0.7, f0 - 0.4, f0 + 0.6, lit); box(Bf, 2.8, 3.7, FOOT, dy + 0.7, f0 - 0.4, f0 + 0.6, lit); box(Bf, -4.1, 4.1, dy, dy + 0.9, f0 - 0.4, f0 + 0.85, kC(lit, 1.04));
+      if (!blank) for (let j = 0; j < 5; j++) { const yy = FOOT + 0.2 + j, q = (yy + 0.5 - FOOT - 2.7) / 2.7, hw = 2.5 * Math.sqrt(Math.max(0, 1 - q * q)); box(Bf, -hw, hw, yy, yy + 1, f0 + 0.06, f0 + 1.2, kC(mid, j & 1 ? 0.9 : 0.97)); }
+      else for (let j = 0; j < 3; j++) { const u = 5 + j * 2.4 + rf(), s = 0.8 + rf() * 0.6; box(Bf, u - s, u + s, FOOT, FOOT + s, f0 + 2 + j * 0.9, f0 + 2 + j * 0.9 + s * 1.4, kC(mid, 0.9 + rf() * 0.1)); }
+      { const sd = rf() < 0.5 ? -1 : 1, hi = 2.2 + rf() * 1.4; for (let j = 0; j < 4; j++) box(Bf, sd < 0 ? -8 + j * 0.9 : -1.5 + j * 0.4, sd < 0 ? 1.5 - j * 0.4 : 8 - j * 0.9, FOOT - 2, FOOT + hi - j * 0.55, f0 + j * 1.6, f0 + 4 + j * 1.6, kC(sand, 1 - j * 0.03)); }       // the sand banked against the door, deeper on one side
+      // the spoil of the cutting: fans of fallen blocks out from the foot of the cliff (the door's way kept clear), every one on the sand, and sand drifted over their feet
+      for (let i = 0; i < 22; i++) { const s = 0.7 + rf() * 2.3, u = (rf() - 0.5) * 2 * (L2 - 2), w = f0 + 1 + rf() * 12; if (Math.abs(u) < 6 && w < f0 + 6) continue; const h = s * (0.5 + rf() * 0.7) * (1.4 - (w - f0) / 13); box(Bf, u - s, u + s, FOOT - 2, FOOT + Math.max(0.4, h), w - s * 0.9, w + s * 0.9, kC(mixC(rc(u, FOOT, w, 0.9 + rf() * 0.14), sand, Math.min(0.6, (w - f0) / 16)), 1)); }
+      for (let i = 0; i < 3; i++) { const u0 = -L2 + 2 + rf() * (TEMPLE.L - 14), wd = 6 + rf() * 9; for (let j = 0; j < 3; j++) box(Bf, u0 + j * 1.2, u0 + wd - j * 1.2, FOOT - 3, FOOT + 1.4 - j * 0.45, f0 + 2 + j * 1.5, f0 + 11 - j * 1.1, kC(sand, 1 - j * 0.03)); }
+      // desert varnish: dark streaks run down the old cliff from its ledges, following each block's own face
+      for (let i = 0; i < 12; i++) { const u = (rf() - 0.5) * 2 * (L2 - 1), y1 = 2 + rf() * (top - 4), y0 = y1 - 5 - rf() * 14, hw = 0.2 + rf() * 0.35; if (inField(u, y1) || inField(u, y0) || inField(u, (y0 + y1) / 2)) continue;
+        for (const f of fronts) if (f[0] < u - hw && f[1] > u + hw && f[3] > y0 && f[2] < y1) box(Bf, u - hw, u + hw, Math.max(f[2], y0), Math.min(f[3], y1), f[4], f[4] + 0.08, rc(u, f[2], f[4], 0.6)); }
+      for (const sd of [-1, 1]) { if ((sd < 0 && !first) || (sd > 0 && !last)) continue;       // untouched rock at each end, falling back and away into the range
+        for (let i = 0; i < 9; i++) { const a = L2 + i * 1.7 + rf() * 0.6, wdt = 2.4 + rf() * 2.2, tp = FP.topAt(t) + 2 - i * 5.4 + rf() * 4; rock(sd < 0 ? -a - wdt : a, sd < 0 ? -a : a + wdt, FOOT - 6, tp, -2 - rf() * 3 - i * 1.2, 0.86 + rf() * 0.2); } } };
     if (FP.row) {       // the row (the desert: four sealers and the fifth face left blank, the sun rising and setting in the blank one)
       const R = FC.row, n = FP.ts.length, lamps = Math.round(eyesK * (n - (R.blank !== undefined ? 1 : 0)) + 0.01), EB = [];
       for (let k = 0; k < n; k++) { const t = FP.ts[k], blank = k === R.blank, order = R.kindle ? R.kindle.indexOf(k) : k, lamp = !blank && order >= 0 && order < lamps, eb = !blank && order >= 0 ? new Builder() : null, hb = eb && FC.halo ? new Builder() : null; if (eb) EB.push({ B: eb, H: hb, order, base: lamp ? 1 : 0.12 }); niche(k, t, blank, lamp, eb, hb, k === 0, k === n - 1); list.push({ kind: blank ? 'blank face' : 'face', deg: deg(t), h: FC.h }); }
@@ -204,7 +219,7 @@ export function buildHorizon(map, colour, baseY, seed, theme) {
         if (ring && K.sun) { const ts = hush ? K.sun.low : K.sun.base + K.sun.step * BS.n; BS.sun = BS.sun < 0 ? ts : BS.sun + Math.max(-up, Math.min(up, ts - BS.sun)); ring(BS.sun); } };
     }
     else { single(FP.ts[0], eyesK > 0); list.push({ kind: 'face', deg: deg(FP.ts[0]), h: FC.h }); }
-    const fm = new T.MeshBasicMaterial({ vertexColors: true, fog: false }); for (const B of [Bf, Bd]) { const face = new T.Mesh(B.mesh(false).geometry, fm); face.frustumCulled = false; group.add(face); }
+    for (const B of [Bf, Bd]) { const face = B.mesh(false); farHaze(face.material, baseY - 10); face.frustumCulled = false; group.add(face); }       // the range's own material: the same sun, the same haze
     const em = new T.MeshBasicMaterial({ vertexColors: true, fog: false }); const eyes = new T.Mesh(Be.mesh(false).geometry, em); eyes.frustumCulled = false; group.add(eyes); }
   group.userData.list = list; group.userData.follow = cam => { group.position.x = cam.x; group.position.z = cam.z; const still = document.body.classList.contains('rm'); if (!still) { FT.value = performance.now() / 1000; if (group.userData.mist) group.userData.mist.offset.x = FT.value * 0.0016 * group.userData.mistV; }       /* (reduce motion: the falls, the glow and the mist hold still) */ const q = map.edgeQ ? map.edgeQ(cam.x, cam.z) : -1e9, t = Math.max(0, Math.min(1, (q + 4200) / 800)), k = t * t * (3 - 2 * t); group.position.y = -700 * k; group.visible = k < 1; };       // within about 4 km of the real ring (drawn by view/openMesh.js) the horizon range sinks away below the land, so near the edge only the real mountains stand
   return group;
