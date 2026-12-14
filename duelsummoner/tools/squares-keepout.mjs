@@ -4,8 +4,8 @@ import { readFileSync } from 'node:fs';
 import { squarePlan, PINNED_ROAD } from '../src/sim/squares.js';
 import { PARK_FILES } from '../src/data/parks/index.js';
 import { PLANS } from '../src/data/plans/index.js';
-import { SQUARE_FILES, SQUARE_SLOTS } from '../src/data/squares/index.js';
-const recs = {}; for (const f of SQUARE_FILES) { const r = JSON.parse(readFileSync(new URL('../src/data/squares/' + f + '-d2.json', import.meta.url), 'utf8')); recs[r.id] = r; }
+import { SQUARE_FILES, SQUARE_SLOTS, SQUARE_REV } from '../src/data/squares/index.js';
+const recs = {}; for (const f of SQUARE_FILES) { const r = JSON.parse(readFileSync(new URL('../src/data/squares/' + f + '-' + SQUARE_REV + '.json', import.meta.url), 'utf8')); recs[r.id] = r; }
 const S = squarePlan(recs, SQUARE_SLOTS); const SP = id => (PARK_FILES.desert || []).find(s => s.id === id);
 for (const p of S.placed) {
   const r = recs[p.id]; console.log(p.id, 'slot', p.slot, 'pinned places:', p.pinned.map(q => q.id + ' (' + q.u + ', ' + q.v + ')').join(', ') || 'none');

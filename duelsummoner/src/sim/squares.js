@@ -10,9 +10,10 @@ import { CELL, STEP, slotCentre } from '../data/layoutDesert.js';
 import { HUNT, setHuntSquares } from './hunt.js';
 import { SECRET_AREAS, setSecretSquares } from './secret.js';
 import { GAP } from './gap.js';
+import { SQUARE_SLOTS } from '../data/squares/index.js';
 
 // the squares by slot (reading order NW N NE W Hub E SW S SE): Claude's five (coordinator, 11 Dec), each record under src/data/squares/<id>.js
-export const CLAUDE_SLOTS = { 0: 'claude-spine-ridge-d2', 1: 'claude-tomb-field-d2', 5: 'claude-cistern-baths-d2', 6: 'claude-aqueduct-run-d2', 8: 'claude-duel-floor-d2' };
+export const CLAUDE_SLOTS = SQUARE_SLOTS;
 export const squareCentre = i => { const c = slotCentre(i); return { x: c.x, z: -c.z }; };       // slotCentre has z south; the plan has z north
 const half = CELL / 2;
 // the old places the unlocks stand on (the Nemesh hunt's discs, seats and graves, the secret areas, the Dealer's Gap) and the Grave Road: these are PINNED, they stay where they are inside a square
@@ -65,7 +66,7 @@ export function squarePlan(recs, slots, base) {
 }
 
 // the run switch (OFF unless called): put the squares into a run's options before `new Game(seed, opts)`: opts.planObj is the desert plan with the squares, opts.plan the plan flag. recs: { id: record },
-// read by the caller (node: the *-d2.json files in src/data/squares; the page: fetched). Returns the report of squarePlan so the caller can say what was left out.
+// read by the caller (node: the *-<SQUARE_REV>.json files in src/data/squares; the page: fetched). Returns the report of squarePlan so the caller can say what was left out.
 export function squaresInto(opts, recs, slots, baked) {
   if (baked) { for (const sp of baked.specs) addPlace(sp); opts.plan = true; opts.mapId = opts.mapId || 'desert'; opts.planObj = baked.plan; opts.squares = true; baked.taken = wireUnlocks(baked.spots); return baked; }       // the plan made once at build time (tools/squares-records.mjs): boot only wires the unlock marks
   const R = squarePlan(recs, slots); opts.plan = true; opts.mapId = opts.mapId || 'desert'; opts.planObj = R.plan; opts.squares = true; R.taken = wireUnlocks(unlockSpots(recs, R.placed)); return R;
