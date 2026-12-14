@@ -11,7 +11,7 @@ export const SKY_VIBE = {
       kindle: { mode: 'flare', eyes: [0, 0], halo: [0.05, 0.4], decay: 1.4, low: 0, ramp: 0.4, back: 1 } },
     evening: { sun: { dir: [90, 11.5], r: 0.065, halo: 1, c: 0x07040a, style: 'blacksun', ring: 0xffdc90, ray: 0xff9a30, rays: 24, ringK: 0.45 }, vortex: { dir: [110, 42], a: 0x2a3a9a, b: 0xff7a2a, arms: 3, k: 0.62 }, bursts: { k: 0.45, c: 0xffe2c0 },
       kindle: { mode: 'hold', eyes: [0.12, 1], halo: [0.1, 1], low: 0.03, ramp: 0.4, back: 7.5, sun: { base: 0.45, step: 0.13, low: 0.3 } } },       // The black sun: a dark disc with a burning ring behind the blank face
-    night: { vortex: { dir: [110, 34], a: 0x14206e, b: 0x5a7aff, arms: 4, k: 0.78 }, bursts: { k: 1, c: 0xfff0d8 }, moon: { dir: [90, 25], r: 0.12, l: 0xf4ecd8, s: 0xb0a088, k: 1 },
+    night: { vortex: { dir: [110, 34], a: 0x14206e, b: 0x5a7aff, arms: 4, k: 0.78 }, bursts: { k: 1, c: 0xfff0d8 }, moon: { dir: [101, 23], r: 0.09, l: 0xf4ecd8, s: 0xb0a088, k: 1 },
       kindle: { mode: 'flare', eyes: [1, 1], halo: [0.45, 1], decay: 2.2, low: 0.06, ramp: 0.25, back: 0.8 } },
   },
   // the kiln country: ember spirals round the low sun, a slow fire-orange galaxy at night over the chimney row, a harvest moon
