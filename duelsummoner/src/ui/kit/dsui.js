@@ -170,7 +170,8 @@ function mount(el, opts) {
     el.classList.toggle('fit-stack', stack); el.classList.toggle('fit-single', !stack); ui.stack_ = stack;
     el.classList.toggle('fit-short', ui.role !== 'companion' && !stack && H < 520);
     { const uh = H / Math.min(W / 960, H / 411), hk = ui.role === 'companion' || stack ? 1 : Math.max(1, Math.min(1.4, uh / 411)); el.style.setProperty('--hk', hk.toFixed(3)); el.style.setProperty('--hg', (ui.role === 'companion' ? 1 : Math.max(1, Math.min(1.4, uh / 411))).toFixed(3)); }       /* --hk: how much larger a front screen's title and list draw (a tablet or an open fold: they grow into the height the 960 x 411 frame leaves; a phone keeps the approved size) */       /* a phone on its side: words that read at 4 px a q are too small there, so some screens draw them larger (dsui-css.js fit-short) */
-    el.classList.toggle('fit-small', ui.role !== 'companion' && q < 8);       /* a tablet, an open Fold or a small window: q under 8 px draws 1q words under 8 px, so the 9 px word floor is on there too (PC at 1600 x 900 and up is unchanged) */
+    el.classList.toggle('fit-small', ui.role !== 'companion' && q < 8);
+    fitSoon();       /* a tablet, an open Fold or a small window: q under 8 px draws 1q words under 8 px, so the 9 px word floor is on there too (PC at 1600 x 900 and up is unchanged) */
     D.comp.classList.toggle('drawer', ui.role !== 'companion' && !ui.companions.length && !(stack && kindOf() !== 'world'));
     el.classList.toggle('has-drawer', D.comp.classList.contains('drawer'));
     const pw = Math.max(64, Math.round(W / 3)), ph = Math.max(36, Math.round(H / 3)); if (D.pfx.width !== pw || D.pfx.height !== ph) { D.pfx.width = pw; D.pfx.height = ph; }
@@ -202,7 +203,14 @@ function mount(el, opts) {
     if (def.enter && ui.role === 'primary') def.enter(ui);
   }
   function parts(only, again) { const def = SCREENS[ui.cur]; if (!def || !def.parts) return;
-    el.querySelectorAll('[data-part]').forEach(n => { if (only && n.dataset.part !== only) return; const f = def.parts[n.dataset.part]; if (f) { n.innerHTML = Q(f(ui.state, ui)); if (again) n.classList.add('redrawn'); } }); }       /* (redrawn: a part drawn again is there at once, not dealt in a second time) */
+    el.querySelectorAll('[data-part]').forEach(n => { if (only && n.dataset.part !== only) return; const f = def.parts[n.dataset.part]; if (f) { n.innerHTML = Q(f(ui.state, ui)); if (again) n.classList.add('redrawn'); } }); fitSoon(); }       /* (redrawn: a part drawn again is there at once, not dealt in a second time) */
+  /* the text-fit rule (owner 14 Dec: words never hug or cross the edge of their card, and every card keeps the same inner padding, --pad): words marked data-fit
+     step down in size (6% a step, to 70% at most) until they sit inside their own box. Run after a draw, a part's redraw and a resize, and again once the fonts are in */
+  let fitT = 0; function fitSoon() { if (fitT) return; fitT = (root.requestAnimationFrame || (f => setTimeout(f, 16)))(() => { fitT = 0; textFit(); }); }
+  function textFit() { el.querySelectorAll('.stage [data-fit]').forEach(n => { n.style.fontSize = ''; let f = parseFloat(getComputedStyle(n).fontSize); const f0 = f; if (!f) return;
+    for (let k = 0; k < 7 && (n.scrollHeight > n.clientHeight + 1 || n.scrollWidth > n.clientWidth + 1) && f > f0 * .72; k++) { f *= .94; n.style.fontSize = f.toFixed(2) + 'px'; } }); }
+  ui.textFit = textFit;
+  if (root.document && root.document.fonts && root.document.fonts.ready) root.document.fonts.ready.then(() => fitSoon());
   /* one live model per screen: the screen marks a slot with data-hero and names the model in def.hero(S) */
   function heroes() { if (ui.role !== 'primary') return; { const w = SCREENS[ui.cur]; if (w && w.warm && opts.art) (w.warm(ui.state, ui) || []).forEach(id => ui.art(id)); }   /* pictures the next screen change will want */
     const def = SCREENS[ui.cur], slot = el.querySelector('[data-hero]'), spec = def && def.hero && slot ? def.hero(ui.state, ui) : null;

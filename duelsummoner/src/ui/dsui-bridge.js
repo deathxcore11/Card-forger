@@ -31,6 +31,7 @@ import { COURT_STARTERS } from '../data/court.js';
 import { GOD_NAMES, GOD_PRICE } from '../data/court.js';
 import { suitOwned, boardOwned, suitEarned, suitPrice, buySuit, buyBoard, wear, worn, earnedBoards, wardrobeMeta, boardPrice } from '../core/wardrobe.js';
 import { inApp } from '../core/appbridge.js';
+import { DEV, exposeDev } from '../core/devgate.js';
 
 const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 const KIT_MAP = { ruins: 'open-desert' }, GAME_MAP = { 'open-desert': 'ruins' };       // the kit calls the first map by its name; every other id is the same
@@ -86,6 +87,7 @@ export function mountKit(env) {
     if (slot && spec && typeof spec === 'object' && !u.el.classList.contains('over')) slot.innerHTML = u.img(spec.board ? 'board:' + spec.board : spec.model, 'position:absolute;inset:0;width:100%;height:100%;object-fit:contain'); } });
   if (inApp()) ui.setPad('touch');       // in the app the touch layer is up from the first frame (the app names a pad kind at boot even with no controller); a real pad press puts it away, the next touch brings it back
   DSUI.setSave(ui, 'new');
+  if (DEV) exposeDev('__dsKit', ui);       /* a test hook on dev pages only (tools/menu-sweep.cjs shows each screen through it) */
   const S = ui.state; S.gameItems = true;       // the game's item list makes the item toasts (kit DSUI.took leaves items to it)
 
   // ---- what the player may pick comes from the save

@@ -359,7 +359,7 @@ function gxHooks(key, act) { return { moved(ui) { ui._gxFresh = true; Promise.re
 DSUI.css += UQ(`
 .dsui .gx{position:absolute;z-index:4;top:calc(var(--ey,0px) * -.5);bottom:calc(var(--ey,0px) * -.5);left:calc(var(--ex,0px) * -1);right:calc(var(--ex,0px) * -1);overflow:hidden;background:#17132a;color:var(--lbB);
   --u:min(calc((var(--q) * 177.78 + var(--ex,0px) * 2) / 960),calc((var(--q) * 100 + var(--ey,0px)) / 411));
-  --gy:max(0px,calc(var(--q) * 100 + var(--ey,0px) - var(--u) * 411));--gw:min(var(--gy),230u);--gk:calc(1 + (var(--hg,1) - 1) * .5)}
+  --gy:max(0px,calc(var(--q) * 100 + var(--ey,0px) - var(--u) * 411));--gw:min(var(--gy),230u);--gk:calc(1 + (var(--hg,1) - 1) * .5);--pad:max(8px,12u);--padP:max(10px,16u)}
 .dsui .gx-in{position:absolute;top:0;bottom:0;left:calc(50% - var(--u) * 448);width:calc(var(--u) * 896)}
 .dsui .gx-tabs{position:absolute;left:0;top:16u;display:flex;align-items:center;gap:8u}
 .dsui .gx-tabs [data-tabk]{display:flex;align-items:center;cursor:pointer}
@@ -428,7 +428,8 @@ DSUI.css += UQ(`
    drawn in u (one pixel at 960 x 411) on the same grid as the menus. A soft left shade only. */
 const SCSS = UQ(`
 .dsui .ux{position:absolute;z-index:4;top:calc(var(--ey,0px) * -.5);bottom:calc(var(--ey,0px) * -.5);left:calc(var(--ex,0px) * -1);right:calc(var(--ex,0px) * -1);overflow:hidden;color:var(--lbB);pointer-events:none;
-  --u:min(calc((var(--q) * 177.78 + var(--ex,0px) * 2) / 960),calc((var(--q) * 100 + var(--ey,0px)) / 411))}
+  --u:min(calc((var(--q) * 177.78 + var(--ex,0px) * 2) / 960),calc((var(--q) * 100 + var(--ey,0px)) / 411));
+  --gk:calc(1 + (var(--hg,1) - 1) * .5);--pad:max(8px,12u);--padP:max(10px,16u)}
 .dsui .ux [data-f],.dsui .ux .ux-btn,.dsui .ux .ux-t{pointer-events:auto}
 .dsui .ux-shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(23,19,42,.55) 0,rgba(23,19,42,0) 38%)}
 .dsui .ux-in{position:absolute;top:0;bottom:0;left:calc(50% - var(--u) * 480);width:calc(var(--u) * 960)}
@@ -460,7 +461,7 @@ const SCSS = UQ(`
 .dsui .ux-col::-webkit-scrollbar{display:none}
 .dsui .ux-col .gx-t{flex:none}
 .dsui .ux-col .gx-t.sel{transform:translateX(4u)}
-.dsui .ux-plate{position:absolute;left:604u;bottom:59u;width:324u;box-sizing:border-box;border:max(1px,2u) solid #000;background:linear-gradient(#211a3a 0 calc(100% - 7u),#0d0a1c 0);padding:16u 18u 24u}
+.dsui .ux-plate{position:absolute;left:604u;bottom:59u;width:324u;box-sizing:border-box;border:max(1px,2u) solid #000;background:linear-gradient(#211a3a 0 calc(100% - 7u),#0d0a1c 0);padding:var(--padP) var(--padP) calc(var(--padP) + 7u)}
 .dsui .ux-plate .who{font:700 max(9px,11u)/1 var(--f-num);letter-spacing:.04em;color:#e3b06a;display:flex}
 .dsui .ux-plate .who b{color:#17132a;background:#e2683a;padding:2u 8u 3u}
 .dsui .ux-pname{margin:12u 0 0;font:800 30u/1 var(--f-disp);color:#f2e6cb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -497,40 +498,48 @@ const SCSS = UQ(`
 .dsui .cs-step{display:flex;gap:8u;align-items:flex-start;padding:7u 8u;background:#17132a;border:max(1px,2u) solid #000;font:400 max(11px,12.5u)/1.3 var(--f-body);color:#f1e9ff}.dsui .cs-box1{width:12u;height:12u;flex:none;margin-top:2u;border:max(1px,2u) solid #4a4560;box-sizing:border-box}.dsui .cs-step.done .cs-box1{background:var(--lbG);border-color:#000}
 .dsui .cs-prog{margin-top:5u;display:flex;align-items:center;gap:8u;font:700 max(9px,11u)/1 var(--f-num);color:#b9b2cf}.dsui .cs-bar{flex:1;height:6u;background:#0d0a1c;border:1px solid #000}.dsui .cs-bar i{display:block;height:100%;background:var(--lbG)}
 .dsui .cs-wake{align-self:flex-start;margin-left:0}
-.dsui .ux-lands{position:absolute;left:28u;top:56u;width:572u;height:192u;box-sizing:border-box;padding:4u;display:flex;gap:10u;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;pointer-events:auto}
-.dsui .ux-lands::-webkit-scrollbar{display:none}
-.dsui .ux-lc{position:relative;flex:none;box-sizing:border-box;width:120u;height:176u;border:max(1px,2u) solid #000;background:linear-gradient(#262040 0 calc(100% - 5u),#0d0a1c 0);cursor:pointer;transition:transform .16s cubic-bezier(.2,.9,.3,1)}
+.dsui .ux-mapl{position:absolute;left:32u;top:60u;width:324u;bottom:59u;display:flex;flex-direction:column;justify-content:center;gap:12u}       /* the Map step (owner 14 Dec, "centred and balanced, nothing cut"): the lands and who waits in the left column, the difficulties in the right, mirrored like duelist select */
+.dsui .ux-lands{position:relative;flex:0 1 calc(200u * var(--hg,1));min-height:0;display:flex;gap:10u;pointer-events:auto}
+.dsui .ux-lc{position:relative;flex:1 1 0;min-width:0;box-sizing:border-box;padding:var(--pad) var(--pad) calc(var(--pad) + 5u);display:flex;flex-direction:column;gap:6u;border:max(1px,2u) solid #000;background:linear-gradient(#262040 0 calc(100% - 5u),#0d0a1c 0);cursor:pointer;transition:transform .16s cubic-bezier(.2,.9,.3,1)}
 .dsui .ux-lc.won{border-color:#000;box-shadow:inset 0 0 0 max(1px,2u) #8f6e34}
 .dsui .ux-lc.sel{border-color:var(--lbG);box-shadow:0 0 0 max(1px,2u) var(--lbG),inset 0 0 0 max(1px,2u) var(--lbG);transform:translateY(-4u)}
-.dsui .ux-lc .fl-w{position:absolute;left:8u;right:8u;top:8u;height:100u;overflow:hidden;background:#120e24;clip-path:polygon(0 100%,0 26%,6% 26%,6% 14%,16% 14%,16% 6%,30% 6%,30% 0,70% 0,70% 6%,84% 6%,84% 14%,94% 14%,94% 26%,100% 26%,100% 100%)}
+.dsui .ux-lc .fl-w{position:relative;flex:1 1 auto;min-height:36u;overflow:hidden;background:#120e24;clip-path:polygon(0 100%,0 26%,6% 26%,6% 14%,16% 14%,16% 6%,30% 6%,30% 0,70% 0,70% 6%,84% 6%,84% 14%,94% 14%,94% 26%,100% 26%,100% 100%)}
 .dsui .ux-lc .fl-w canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .dsui .ux-lc .fl-w i{position:absolute}
 .dsui .ux-lc .fl-sun{left:50%;top:50%;width:34u;height:34u;margin:-17u;border-radius:50%}
 .dsui .ux-lc .fl-far{left:-10%;right:-10%;bottom:0;height:44%;clip-path:polygon(0 60%,12% 38%,26% 52%,40% 22%,55% 48%,68% 30%,84% 50%,100% 28%,100% 100%,0 100%)}
 .dsui .ux-lc .fl-near{left:-10%;right:-10%;bottom:0;height:26%;clip-path:polygon(0 30%,18% 55%,34% 20%,52% 50%,70% 12%,86% 46%,100% 24%,100% 100%,0 100%)}
-.dsui .ux-lc.shut .fl-w canvas,.dsui .ux-lc.shut .fl-w i:not(.fl-lock):not(.fl-door){filter:saturate(.55) brightness(.42)}
-.dsui .ux-lc .fl-door{inset:0;background:linear-gradient(90deg,transparent 49%,rgba(0,0,0,.55) 49% 51%,transparent 51%)}
-.dsui .ux-lc .fl-lock{z-index:1;left:50%;top:56%;width:22u;height:19u;margin-left:-11u;background:#4a4560;box-shadow:0 -9u 0 -5u #4a4560}
-.dsui .ux-lc b{position:absolute;left:10u;right:8u;top:116u;font:800 17u/1 var(--f-disp);color:#f2e6cb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dsui .ux-lc small{position:absolute;left:10u;right:8u;top:142u;font:700 max(8px,10u)/1.2 var(--f-num);letter-spacing:.04em;text-transform:uppercase;color:#b9b2cf}
+.dsui .ux-lc.shut .fl-w canvas,.dsui .ux-lc.shut .fl-w i:not(.fl-lock):not(.fl-door):not(.fl-door i){filter:saturate(.4) brightness(.32)}
+/* the land not reached yet: a sealed stone door under the arch, two leaves of cut blocks and a dim gold seal across the seam */
+.dsui .ux-lc .fl-door{left:12%;right:12%;top:22%;bottom:0;display:flex;gap:2u;background:#0d0a1c;padding:2u 2u 0}
+.dsui .ux-lc .fl-door i{position:relative;flex:1;background:repeating-linear-gradient(#3a3358 0 calc(25% - 2u),#0d0a1c 0 25%),#3a3358;box-shadow:inset max(1px,2u) 0 0 #4a4560}
+.dsui .ux-lc .fl-door i:last-child{background:repeating-linear-gradient(#332d50 0 calc(25% - 2u),#0d0a1c 0 25%),#332d50;box-shadow:inset min(-1px,-2u) 0 0 #262040}
+.dsui .ux-lc .fl-lock{z-index:1;left:50%;top:58%;width:18u;height:18u;margin:-9u;background:#8f6e34;border:max(1px,2u) solid #0d0a1c;transform:rotate(45deg);box-shadow:inset 0 0 0 max(1px,3u) #5a4426}
+.dsui .ux-lc b{flex:none;display:block;font:800 calc(17u * var(--gk,1))/1.05 var(--f-disp);color:#f2e6cb;white-space:nowrap;overflow:hidden}
+.dsui .ux-lc small{flex:none;display:block;max-height:2.5em;overflow:hidden;font:700 max(8px,calc(10u * var(--gk,1)))/1.25 var(--f-num);letter-spacing:.04em;text-transform:uppercase;color:#b9b2cf}
 .dsui .ux-lc.shut b{color:#8d86a8}
 .dsui .ux-cap{position:absolute;left:5u;right:5u;bottom:3u;text-decoration:none;font:700 max(8px,9u)/1 var(--f-num);color:#d8d0e8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
-.dsui .ux-wait{position:absolute;left:32u;top:252u;width:540u}
-.dsui .ux-wait .cap{font:700 max(9px,11u)/1 var(--f-num);letter-spacing:.04em;color:#e3b06a;text-transform:uppercase}
+.dsui .ux-wait{position:relative;flex:none;box-sizing:border-box;padding:var(--pad) var(--pad) calc(var(--pad) + 4u);border:max(1px,2u) solid #000;background:linear-gradient(#211a3acc 0 calc(100% - 4u),#0d0a1c 0)}       /* a panel of its own, so its words never sit on the bright land */
+.dsui .ux-wait .cap{font:700 max(9px,calc(11u * var(--gk,1)))/1 var(--f-num);letter-spacing:.04em;color:#e3b06a;text-transform:uppercase;white-space:nowrap;overflow:hidden}
 .dsui .ux-wr{display:flex;gap:8u;margin-top:8u}
-.dsui .ux-wr div{width:64u;text-align:center}
-.dsui .ux-wr .ph{position:relative;height:56u;background:#100c20;border:max(1px,2u) solid #000}
+.dsui .ux-wr div{flex:1 1 0;min-width:0;max-width:75u;text-align:center}
+.dsui .ux-wr .ph{position:relative;height:calc(48u * var(--hg,1) * var(--hg,1));background:#100c20;border:max(1px,2u) solid #000}
 .dsui .ux-wr .ph img{position:absolute;left:6%;top:6%;width:88%;height:88%;object-fit:contain}
-.dsui .ux-wr em{display:block;margin-top:4u;font:700 max(9px,10u)/1 var(--f-num);font-style:normal;color:#b9b2cf;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dsui .ux-wl{margin-top:8u;font:400 max(11px,13u)/1.35 var(--f-body);color:#d8d0e8}
-.dsui .ux-det{position:absolute;left:604u;top:60u;width:324u;display:flex;flex-direction:column;gap:8u}
-.dsui .ux-df{position:relative;box-sizing:border-box;height:64u;padding:8u 12u;border:max(1px,2u) solid #000;background:linear-gradient(#262040 0 calc(100% - 4u),#0d0a1c 0);cursor:pointer}
-.dsui .ux-df b{display:block;font:800 22u/1 var(--f-disp);color:#f2e6cb}
-.dsui .ux-df small{display:block;margin-top:5u;font:700 max(8px,10u)/1 var(--f-num);letter-spacing:.04em;color:#e3b06a;text-transform:uppercase}
-.dsui .ux-df p{margin:4u 0 0;font:400 max(10px,12u)/1.25 var(--f-body);color:#d8d0e8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dsui .ux-df .pips{position:absolute;right:12u;top:12u;display:flex;gap:4u}
+.dsui .ux-wr em{display:block;margin-top:4u;font:700 max(9px,calc(10u * var(--gk,1)))/1.2 var(--f-num);font-style:normal;color:#b9b2cf;white-space:nowrap;overflow:hidden}
+.dsui .ux-wl{margin-top:8u;max-height:2.7em;overflow:hidden;font:400 max(11px,calc(13u * var(--gk,1)))/1.35 var(--f-body);color:#d8d0e8;text-shadow:0 1px 2px #0d0a1c}
+.dsui .ux-det{position:absolute;left:604u;top:60u;width:324u;bottom:59u;display:flex;flex-direction:column;justify-content:center;gap:8u}
+.dsui .ux-df{position:relative;flex:1 1 0;min-height:0;max-height:calc(84u * var(--hg,1));box-sizing:border-box;padding:var(--pad) var(--pad) calc(var(--pad) + 4u);display:flex;flex-direction:column;justify-content:center;gap:5u;border:max(1px,2u) solid #000;background:linear-gradient(#262040 0 calc(100% - 4u),#0d0a1c 0);cursor:pointer}
+.dsui .ux-df .hd{display:flex;align-items:baseline;gap:10u;min-width:0}
+.dsui .ux-df b{flex:none;display:block;font:800 calc(20u * var(--gk,1))/1 var(--f-disp);color:#f2e6cb}
+.dsui .ux-df small{flex:1 1 auto;min-width:0;display:block;white-space:nowrap;overflow:hidden;font:700 max(8px,calc(10u * var(--gk,1)))/1.2 var(--f-num);letter-spacing:.04em;color:#e3b06a;text-transform:uppercase}
+.dsui .ux-df p{margin:0;min-height:0;max-height:2.6em;overflow:hidden;font:400 max(10px,calc(12u * var(--gk,1)))/1.25 var(--f-body);color:#d8d0e8}
+.dsui .ux-df .pips{flex:none;align-self:center;display:flex;gap:4u}
 .dsui .ux-df .pips i{display:block;width:8u;height:8u;background:var(--c)}
 .dsui .ux-df.sel{border-color:var(--lbG);box-shadow:0 0 0 max(1px,2u) var(--lbG)}
+.dsui .ux-ft.mf{display:grid;grid-template-columns:1fr auto 1fr}
+.dsui .ux-ft.mf > .ux-b:first-child{justify-self:start}
+.dsui .ux-ft.mf .ftm{display:flex;gap:8u}
+.dsui .ux-ft.mf > .ux-b.pri{justify-self:end;margin-left:0}
 .dsui .ux-df.off{opacity:.6;cursor:default}
 .dsui .ux-df.off b,.dsui .ux-df.off p{color:#8d86a8}
 .dsui .ux-df.off.pl{pointer-events:none}
@@ -567,29 +576,29 @@ function gxTaskDet(ui, r, chip) { if (!r) return ''; const p = Math.max(0, Math.
     <div class="gx-name">${esc(r.n)}</div><p class="gx-text go">${esc(r.words || r.t || '')}</p>
     <div class="gx-go${done ? '' : ' wait'}" data-f data-id="gg" data-act="go">${done ? 'Claim' + (z.gold ? ' ' + esc(z.gold) + ' Tribute' : '') : 'Not done yet'}</div>`; }
 DSUI.css += UQ(`
-.dsui .gx-grid.pl{width:552u;grid-template-columns:repeat(2,267u);grid-auto-rows:calc(52u * var(--hg,1))}
-.dsui .gx-grid.pl.big{grid-auto-rows:calc(92u * var(--hg,1))}
+.dsui .gx-grid.pl{width:552u;grid-template-columns:repeat(2,267u);grid-auto-rows:calc(56u * var(--hg,1))}
+.dsui .gx-grid.pl.big{grid-auto-rows:calc(96u * var(--hg,1))}
 .dsui .gx.pl .gx-sb{left:550u}
 .dsui .gx-p{position:relative;box-sizing:border-box;border:max(1px,2u) solid #000;background:linear-gradient(#262040 0 calc(100% - 5u),#0d0a1c 0);cursor:pointer;transition:transform .16s cubic-bezier(.2,.9,.3,1)}
 .dsui .gx-p.flat{cursor:default}
 .dsui .gx-p.dim{background:linear-gradient(#1c1733 0 calc(100% - 5u),#0d0a1c 0)}
 .dsui .gx-p.sel{border-color:var(--lbG);box-shadow:0 0 0 max(1px,2u) var(--lbG);transform:translateY(-3u);z-index:2}
-.dsui .gx-p .h{position:absolute;left:12u;right:12u;top:calc(8u * var(--hg,1));display:flex;align-items:baseline;gap:8u}
-.dsui .gx-grid.big .gx-p .h{top:calc(11u * var(--hg,1))}
+.dsui .gx-p .h{position:absolute;left:var(--pad);right:var(--pad);top:calc(var(--pad) * var(--hg,1));display:flex;align-items:baseline;gap:8u}
+.dsui .gx-grid.big .gx-p .h{top:calc(var(--pad) * var(--hg,1))}
 .dsui .gx-p .h b{flex:1;min-width:0;font:600 max(12px,calc(14u * var(--gk,1)))/1.15 var(--f-body);color:var(--lbB);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dsui .gx-p.tg .h{right:56u}
 .dsui .gx-p .h u{flex:none;text-decoration:none;font:700 max(9px,calc(11u * var(--gk,1)))/1 var(--f-num);letter-spacing:.04em;color:#b9b2cf;text-transform:uppercase}
-.dsui .gx-p p{position:absolute;left:12u;right:12u;top:calc(31u * var(--hg,1));margin:0;font:400 max(11px,calc(13u * var(--gk,1)))/1.3 var(--f-body);color:#b9b2cf;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.dsui .gx-p p{position:absolute;left:var(--pad);right:var(--pad);top:calc(34u * var(--hg,1));margin:0;font:400 max(11px,calc(13u * var(--gk,1)))/1.3 var(--f-body);color:#b9b2cf;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .dsui .gx-p.dim .h b{color:#8d86a8}
 .dsui .gx-p.dim p{color:#7d7698}
-.dsui .gx-p .pb{position:absolute;left:12u;right:12u;top:calc(29u * var(--hg,1));display:flex;gap:3u}
-.dsui .gx-p.hr .pb{right:110u}
-.dsui .gx-grid.big .gx-p .pb{top:calc(68u * var(--hg,1))}
+.dsui .gx-p .pb{position:absolute;left:var(--pad);right:var(--pad);top:calc(33u * var(--hg,1));display:flex;gap:3u}
+.dsui .gx-p.hr .pb{right:calc(var(--pad) + 98u)}
+.dsui .gx-grid.big .gx-p .pb{top:auto;bottom:calc(var(--pad) + 5u)}
 .dsui .gx-p .pb i,.dsui .gx-bar i{flex:1;display:block;height:7u;background:#3a3358;border:max(1px,1u) solid #000}
 .dsui .gx-p .pb i.on,.dsui .gx-bar i.on{background:var(--lbSa)}
-.dsui .gx-p s{position:absolute;left:12u;top:calc(29u * var(--hg,1));text-decoration:none;font:700 max(9px,calc(11u * var(--gk,1)))/1 var(--f-num);letter-spacing:.04em;color:var(--lbSa);text-transform:uppercase;white-space:nowrap}
-.dsui .gx-p s.r{left:auto;right:12u;top:calc(27u * var(--hg,1))}
-.dsui .gx-grid.big .gx-p s{top:calc(68u * var(--hg,1))}
+.dsui .gx-p s{position:absolute;left:var(--pad);top:calc(33u * var(--hg,1));text-decoration:none;font:700 max(9px,calc(11u * var(--gk,1)))/1 var(--f-num);letter-spacing:.04em;color:var(--lbSa);text-transform:uppercase;white-space:nowrap}
+.dsui .gx-p s.r{left:auto;right:var(--pad);top:calc(31u * var(--hg,1))}
+.dsui .gx-grid.big .gx-p s{top:auto;bottom:calc(var(--pad) + 4u)}
 .dsui .gx-p s.mut{color:#8d86a8}
 .dsui .gx-p em{position:absolute;right:-2u;top:-2u;font:700 max(9px,10u)/1 var(--f-num);font-style:normal;color:#17132a;background:var(--lbG);border:max(1px,2u) solid #000;padding:2u 5u 3u;white-space:nowrap;text-transform:uppercase}
 .dsui .gx-gold{display:inline-flex;align-items:center;gap:6u;box-sizing:border-box;height:28u;padding:0 10u 3u 8u;font:700 max(11px,13u)/1 var(--f-num);color:#17132a;background:linear-gradient(var(--lbG) 0 calc(100% - 4u),var(--lbGd) 0);border:max(1px,2u) solid #000}
@@ -630,7 +639,7 @@ DSUI.css += UQ(`
 .dsui .gx-legend div b{flex:0 0 84u;font:700 max(9px,calc(11u * var(--gk,1)))/calc(max(11px,calc(13u * var(--gk,1))) * 1.45) var(--f-num);letter-spacing:.04em;color:var(--lbSa);text-transform:uppercase}
 .dsui .gx-legend .gk{flex:0 0 44u;display:flex;font-style:normal}
 .dsui .gx-grid.gx-rows{top:58u;width:552u;display:flex;flex-direction:column;gap:0}
-.dsui .gx-o{flex:none;position:relative;box-sizing:border-box;height:calc(32u * var(--hg,1));margin-top:-2u;padding:0 6u 3u 12u;display:flex;align-items:center;border:max(1px,2u) solid #000;background:linear-gradient(#262040 0 calc(100% - 5u),#0d0a1c 0);cursor:pointer}
+.dsui .gx-o{flex:none;position:relative;box-sizing:border-box;height:calc(32u * var(--hg,1));margin-top:-2u;padding:0 2u 3u var(--pad);display:flex;align-items:center;border:max(1px,2u) solid #000;background:linear-gradient(#262040 0 calc(100% - 5u),#0d0a1c 0);cursor:pointer}
 .dsui .gx-o:first-child{margin-top:0}
 .dsui .gx-o > b{flex:1;min-width:0;font:600 max(12px,calc(14u * var(--gk,1)))/1 var(--f-body);color:var(--lbB);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dsui .gx-o > span{flex:none;display:flex;align-items:center;gap:4u;font:700 max(11px,calc(13u * var(--gk,1)))/1 var(--f-num);color:var(--lbSa)}
@@ -1062,9 +1071,9 @@ DSUI.define('map', { name: 'Map and difficulty', group: 'Before the run', kind: 
   stage(S, ui) { const oa = DSUI.screens.map.tab(S) === 1;
     return `<div class="ux"><div class="ux-shade"></div><div class="ux-in">${csSteps(1)}<div class="ux-gold" data-deal style="--d:0;right:${own.door(S, 'oaths') ? 150 : 32}u">${gxGold(S)}</div>
     ${own.door(S, 'oaths') ? `<div style="position:absolute;right:32u;top:16u;pointer-events:auto">${tabsRow(ui, ['Maps', 'Oaths'], this.tab(S), 'position:static')}</div>` : ''}
-    ${oa ? '' : '<div class="ux-lands" data-part="cards"></div><div class="ux-wait" data-part="wait"></div><div class="ux-det" data-part="lower"></div>'}
+    ${oa ? '' : '<div class="ux-mapl"><div class="ux-lands" data-part="cards"></div><div class="ux-wait" data-part="wait"></div></div><div class="ux-det" data-part="lower"></div>'}
     ${oa ? '<div data-part="lower"></div>' : ''}
-    <div class="ux-ft" data-deal style="--d:5"><div class="ux-b" data-f data-id="m-back" data-act="back">Back</div>${own.has(S, 'pool') ? '<div class="ux-b sec" data-f data-id="m-load" data-act="load">Loadout</div>' : ''}${own.door(S, 'wardrobe') ? '<div class="ux-b sec" data-f data-id="m-ward" data-act="ward">Wardrobe</div>' : ''}<div class="ux-b pri" data-f data-id="m-go" data-act="go">Ride here</div></div></div></div>`; },
+    <div class="ux-ft mf" data-deal style="--d:5"><div class="ux-b" data-f data-id="m-back" data-act="back">Back</div><div class="ftm">${own.has(S, 'pool') ? '<div class="ux-b sec" data-f data-id="m-load" data-act="load">Loadout</div>' : ''}${own.door(S, 'wardrobe') ? '<div class="ux-b sec" data-f data-id="m-ward" data-act="ward">Wardrobe</div>' : ''}</div><div class="ux-b pri" data-f data-id="m-go" data-act="go">Ride here</div></div></div></div>`; },
   /* each frame: the reached lands' windows ripple (30 a second; still under Reduce motion) */
   tick(ui, now) { const still = DSUI.look.still(ui); ui.el.querySelectorAll('.stage .fl-w canvas').forEach((cv, i) => { if ((still || cv.classList.contains('still')) && cv._n > 1) return; if (now - (cv._t || 0) < 32 && cv._n > 1) return; cv._t = now; cv._n = (cv._n || 0) + 1;
     const o = DSUI.look.fxBuf(cv, 2600, ui); if (o) DSUI.look.drawDusk(o, still ? 0 : now / 1000, i + 3, cv._pal || (cv._pal = JSON.parse(cv.dataset.pal))); }); },
@@ -1073,17 +1082,17 @@ DSUI.define('map', { name: 'Map and difficulty', group: 'Before the run', kind: 
     cards(S) { const t = S.diff || 0, M = D().maps, nx = M.findIndex((m, i) => !own.map(S, i)), L = M.map((m, i) => i).filter(i => own.map(S, i) || i === nx);
       return L.map((i, j) => { const m = M[i], o = own.map(S, i), sel = m.id === S.map, P = landPal(m, t);
         return `<div class="ux-lc${o ? ' won' : ' shut'}${sel ? ' sel' : ''}" data-f ${sel ? 'data-first' : ''} data-id="map${i}" ${o ? `data-set="${J({ map: m.id })}"` : ''} data-act="pick:${i}" data-deal style="--d:${j + 1}">
-         <div class="fl-w"><canvas${o ? '' : ' class="still"'} data-pal='${JSON.stringify(P.bands)}'></canvas><i class="fl-sun" style="background:${P.sun};box-shadow:0 0 0 7px ${P.rim}"></i><i class="fl-far" style="background:${P.ridge}"></i><i class="fl-near" style="background:${P.ground}"></i>${o ? '' : '<i class="fl-door"></i><i class="fl-lock"></i>'}</div>
-         ${o ? `<b>${esc(m.name.replace(/^The /, ''))}</b><small>Map ${i + 1} · ${esc(m.el)}</small>` : `<b>Further on</b><small>Clear ${esc(M[i - 1].name.replace(/^The /, ''))} to open it</small>`}</div>`; }).join(''); },
+         <div class="fl-w"><canvas${o ? '' : ' class="still"'} data-pal='${JSON.stringify(P.bands)}'></canvas><i class="fl-sun" style="background:${P.sun};box-shadow:0 0 0 7px ${P.rim}"></i><i class="fl-far" style="background:${P.ridge}"></i><i class="fl-near" style="background:${P.ground}"></i>${o ? '' : '<i class="fl-door"><i></i><i></i></i><i class="fl-lock"></i>'}</div>
+         ${o ? `<b data-fit>${esc(m.name.replace(/^The /, ''))}</b><small data-fit>Map ${i + 1} · ${esc(m.el)}</small>` : `<b data-fit>Further on</b><small data-fit>Clear ${esc(M[i - 1].name.replace(/^The /, ''))} to open it</small>`}</div>`; }).join(''); },
     lower(S, ui) { if (DSUI.screens.map.tab(S) === 1) return `<div class="abs" style="left:6q;right:6q;top:20q;display:grid;grid-template-columns:repeat(4,1fr);gap:1.4q">${D().oaths.map((o, i) => { const on = (S.oaths || []).includes(i);
         return `<div class="rq rel ${on ? 'pulse' : ''}" data-f data-id="oath${i}" data-act="oath:${i}" style="padding:1.6q 2q;min-height:20q;padding-right:9q">${ui.img('oa-' + slugN(o.n.split(' ')[0]), 'position:absolute;right:.8q;top:1q;width:8q;height:8q' + (on ? '' : ';filter:grayscale(.5) brightness(.7)'))}<div style="display:flex;justify-content:space-between"><span class="disp ${on ? 'gold' : ''}" style="font-size:3q">${esc(o.n)}</span><span class="num ${on ? 'ro' : 'mut'}" style="font-size:1.7q">${on ? 'SWORN' : ''}</span></div><div class="f2" style="font-size:1.9q;margin-top:.6q">${esc(o.t)}</div><div class="gold" style="font-size:1.7q;margin-top:.6q">${esc(o.reward)}</div></div>`; }).join('')}</div>`;
       const mi = mapIx(S.map), chal = own.chal(S, mi);
       return DIFF.map(([a, b, c], i) => { const o = own.diff(S, i), on = i === (S.diff || 0);
-        return `<div class="ux-df${o ? '' : ' off'}${on ? ' sel' : ''}" data-f data-id="diff${i}" ${o ? `data-set="${J({ diff: i })}"` : ''} data-act="dpick:${i}" data-deal style="--d:${9 + i}"><span class="pips">${TCOL.slice(0, i + 1).map(c2 => `<i style="--c:${c2}"></i>`).join('')}</span><b>${a}</b><small>${b}</small><p>${o ? esc(c) : 'Beat ' + DIFF[i - 1][0] + ' here to open it.'}</p></div>`; }).join('') +
-        `<div class="ux-df${chal ? '' : ' off pl'}" data-deal style="--d:12"><b>Challenges</b><small>${chal ? 'Open' : 'Shut'}</small><p>${chal ? 'You beat this land and its boss on Hard. No challenge is set yet.' : 'Opens once this land and its boss are beaten on Hard.'}</p></div>`; },
+        return `<div class="ux-df${o ? '' : ' off'}${on ? ' sel' : ''}" data-f data-id="diff${i}" ${o ? `data-set="${J({ diff: i })}"` : ''} data-act="dpick:${i}" data-deal style="--d:${9 + i}"><div class="hd"><b>${a}</b><small data-fit>${b}</small><span class="pips">${TCOL.slice(0, i + 1).map(c2 => `<i style="--c:${c2}"></i>`).join('')}</span></div><p data-fit>${o ? esc(c) : 'Beat ' + DIFF[i - 1][0] + ' here to open it.'}</p></div>`; }).join('') +
+        `<div class="ux-df${chal ? '' : ' off pl'}" data-deal style="--d:12"><div class="hd"><b>Challenges</b><small data-fit>${chal ? 'Open' : 'Shut'}</small></div><p data-fit>${chal ? 'You beat this land and its boss on Hard. No challenge is set yet.' : 'Beat this land and its boss on Hard to open it.'}</p></div>`; },
     wait(S, ui) { const m = D().maps[mapIx(S.map)]; if (DSUI.screens.map.tab(S) === 1) return '';
-      return `<div data-deal style="--d:12"><div class="cap">Who waits in ${esc(m.name)}</div><div class="ux-wr">${m.rivals.map(n => { const d = D().duelists.find(x => x.name === n); if (!d) return ''; const k = own.known(S, d) && (own.duelist(S, d) || d.group !== 'secret');
-        return `<div><div class="ph">${ui.img('d2-' + d.id, '', k ? '' : 'lock')}</div><em>${k ? esc(d.name) : '?'}</em></div>`; }).join('')}</div><div class="ux-wl">${esc(m.what || '')}</div></div>`; } },
+      return `<div class="ux-wi" data-deal style="--d:12"><div class="cap">Who waits in ${esc(m.name)}</div><div class="ux-wr">${m.rivals.map(n => { const d = D().duelists.find(x => x.name === n); if (!d) return ''; const k = own.known(S, d) && (own.duelist(S, d) || d.group !== 'secret');
+        return `<div><div class="ph">${ui.img('d2-' + d.id, '', k ? '' : 'lock')}</div><em>${k ? esc(d.name) : '?'}</em></div>`; }).join('')}</div><div class="ux-wl" data-fit>${esc(m.what || '')}</div></div>`; } },
   acts: { pick(ui, i) { const S = ui.state; if (!own.map(S, +i)) { ui.emit('sfx', { name: 'no' }); ui.toast({ color: '#ff8a4c', cap: 'Land', title: 'Clear ' + D().maps[Math.max(0, i - 1)].name + ' first' }); } },
     dpick(ui, i) { if (!own.diff(ui.state, +i)) ui.emit('sfx', { name: 'no' }); },
     go(ui) { const S = ui.state, i = mapIx(S.map); if (!own.map(S, i) || !own.diff(S, S.diff || 0)) { ui.emit('sfx', { name: 'no' }); return; } S.act = 0; DSUI.startRun(ui); },
