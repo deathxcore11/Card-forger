@@ -15,7 +15,7 @@ const D2R = Math.PI / 180;
 export const FRONT_POSE = {
   start: { yaw: -30, dist: 8, eye: 1.5, ly: 2.6, side: -1.8, ahead: 0, fov: 46, turn: -0.52 },
   menu: { yaw: -24, dist: 6.4, eye: 1.45, ly: 2.25, side: -1.2, ahead: 0, fov: 44, turn: -0.57 },
-  duelist: { yaw: -20, dist: 4.0, eye: 1.45, ly: 1.25, side: 0.8, ahead: 0, fov: 42, turn: -0.5 },       // character select (11 Dec): the runner stands big left of centre, the plate on the right
+  duelist: { yaw: -20, dist: 6.0, eye: 1.45, ly: 1.5, side: 0, ahead: 0, fov: 42, turn: -0.5 },       // character select: the runner stands whole between the two panels (main.js frameRider fits it to the screen; owner, 14 Dec)
   vista: { yaw: 0, dist: 2.5, eye: 8, ly: -0.8, side: 0, ahead: 40, fov: 64, turn: -0.52 },
 };
 export const RIDE_TURN = 0.09;       // seconds: a duelist riding out or in turns its nose the way it goes, so it never slides across the screen sideways
@@ -25,7 +25,7 @@ export const ROLL = 0.9;       // character select: the runner rolls in from the
 export const DRIFT = Math.PI / 18;       // the start and the menu: the camera drifts slowly, about 18 seconds each way
 export const ENTRY = { zoom: 0.9, len: 1.4 };       // entering a run: the field of view starts this much narrower and settles over len seconds
 
-export function frontState() { return { p: null, view: '', shown: null, swap: null, gone: false, t: 0, hy: 0, hp: 0, ox: 0, oz: 0, speed: 0, ride: 0 }; }
+export function frontState() { return { p: null, view: '', shown: null, swap: null, gone: false, t: 0, hy: 0, hp: 0, ox: 0, oz: 0, speed: 0, ride: 0, adj: { k: 1, s: 0, l: 0 } }; }       // adj: the framing the screen asks for on top of the pose (main.js frameRider: distance times k, look target s metres right and l up)
 
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const backOut = x => { const c = 1.1; x -= 1; return 1 + (c + 1) * x * x * x + c * x * x; };       // ends with one small overshoot: the bounce of a landing
@@ -66,11 +66,11 @@ export function frontStep(F, v, dt, reduce, ready) {
 // menu looks); t: seconds (the slow drift). Returns the camera's place and look target, its fov, the rider's heading, the draw offset of the
 // rider (x, z, metres, for the swap) and the head's turn (yaw, pitch, radians on the head, from the pose's own).
 export function frontCam(F, px, py, pz, h0, t, reduce) {
-  const P = F.p, fx = Math.sin(h0), fz = Math.cos(h0), drift = reduce ? 0 : Math.sin(t * (F.view === 'start' || F.view === 'menu' ? DRIFT : 0.11)), a = (P.yaw + drift * 5) * D2R, d = P.dist + (reduce ? 0 : Math.sin(t * 0.07) * 0.35);
+  const P = F.p, fx = Math.sin(h0), fz = Math.cos(h0), still = reduce || F.view === 'duelist', A = F.adj || { k: 1, s: 0, l: 0 }, drift = still ? 0 : Math.sin(t * (F.view === 'start' || F.view === 'menu' ? DRIFT : 0.11)), a = (P.yaw + drift * 5) * D2R, d = (P.dist + (still ? 0 : Math.sin(t * 0.07) * 0.35)) * A.k;       // duelist select holds still: the rider stays centred between the panels (owner, 14 Dec)
   const ca = Math.cos(a), sa = Math.sin(a), bx = -fx * d, bz = -fz * d, ox = bx * ca + bz * sa, oz = -bx * sa + bz * ca;       // the camera's offset behind the rider, turned round the up axis by the yaw
   const x = px + ox, y = py + P.eye + (reduce ? 0 : Math.sin(t * 0.3) * 0.15 * clamp((P.eye - 2) / 6, 0, 1)), z = pz + oz;
   const ol = Math.hypot(ox, oz) || 1, gx = -ox / ol, gz = -oz / ol, rx = -gz, rz = gx;       // the way the camera looks (level) and its right
-  const lx = px + rx * P.side + gx * P.ahead, ly = py + P.ly, lz = pz + rz * P.side + gz * P.ahead;
+  const sd = P.side + A.s, lx = px + rx * sd + gx * P.ahead, ly = py + P.ly + A.l, lz = pz + rz * sd + gz * P.ahead;
   // the rider: front three-quarter toward the camera and turned toward the words, with a slow breathing turn of about 7 degrees each way
   const toCam = Math.atan2(x - px, z - pz), sway = reduce ? 0 : Math.sin(t * Math.PI * 2 / 4.8) * 7 * D2R;
   const stand = toCam + P.turn + sway, swapping = !!F.swap, go = Math.atan2(rx * (F.dir || 1), rz * (F.dir || 1));       // three-quarter, the board's nose a little left of the camera; riding out and in (to the right of the screen) the nose turns the way it goes

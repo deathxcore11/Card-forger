@@ -432,7 +432,8 @@ const SCSS = UQ(`
 .dsui .ux-shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(23,19,42,.55) 0,rgba(23,19,42,0) 38%)}
 .dsui .ux-in{position:absolute;top:0;bottom:0;left:calc(50% - var(--u) * 480);width:calc(var(--u) * 960)}
 .dsui .ux-name{position:absolute;left:32u;top:22u;font:800 46u/.92 var(--f-disp);color:#f2e6cb;text-shadow:3u 3u 0 rgba(23,19,42,.8)}
-.dsui .ux-sub{position:absolute;left:34u;top:120u;font:700 max(9px,11u)/1 var(--f-num);letter-spacing:.2em;color:#e3b06a;text-shadow:1u 1u 0 #000}
+.dsui .ux-name{transform:scale(var(--hk,1));transform-origin:0 0}
+.dsui .ux-sub{position:absolute;left:34u;top:calc(22u + 98u * var(--hk,1));font:700 max(9px,11u)/1 var(--f-num);letter-spacing:.2em;color:#e3b06a;text-shadow:1u 1u 0 #000}
 .dsui .ux-tap{position:absolute;inset:0;cursor:pointer;outline:none}
 .dsui .ux-tap span{position:absolute;left:0;right:0;margin-inline:auto;width:max-content;bottom:32u;box-sizing:border-box;height:32u;padding:0 18u 3u;display:flex;align-items:center;gap:8u;font:700 max(11px,13u)/1 var(--f-num);color:#f2e6cb;background:rgba(23,19,42,.78);border:max(1px,2u) solid #000;animation:uxBreathe 2.4s ease-in-out infinite;white-space:nowrap}
 .dsui .ux-tap b{display:none;width:20u;height:20u;border-radius:50%;background:#58a85a;border:max(1px,2u) solid #000;color:#000;font-size:11u;align-items:center;justify-content:center}
@@ -440,15 +441,15 @@ const SCSS = UQ(`
 .dsui .ux-tap .u-t,.dsui.pad-pad .ux-tap .u-t{display:inline}
 .dsui .ux-tap .u-p{display:none}.dsui.pad-pad .ux-tap .u-p{display:inline}.dsui.pad-pad .ux-tap .u-t{display:none}
 @keyframes uxBreathe{0%,100%{opacity:.75}50%{opacity:1}}
-.dsui .ux-list{position:absolute;left:32u;top:180u;width:208u;display:flex;flex-direction:column;gap:8u}
+.dsui .ux-list{position:absolute;left:32u;top:calc(22u + 158u * var(--hk,1));transform:scale(var(--hk,1));transform-origin:0 0;width:232u;display:flex;flex-direction:column;gap:8u;gap:round(nearest,calc(var(--u) * 8),8px)}       /* (its gaps on the 8 px grid) */
 .dsui .ux-pl{box-sizing:border-box;height:32u;padding:0 14u 3u;display:flex;align-items:center;gap:8u;font:700 max(11px,13u)/1 var(--f-num);color:#f2e6cb;background:linear-gradient(#262040 0 calc(100% - 3u),#0d0a1c 0);border:max(1px,2u) solid #000;cursor:pointer;white-space:nowrap}
-.dsui .ux-pl em{margin-left:auto;font:700 max(8px,9u)/1 var(--f-num);font-style:normal;letter-spacing:.06em;text-transform:uppercase;color:#b9b2cf;overflow:hidden;text-overflow:ellipsis}
+.dsui .ux-pl em{margin-left:auto;font:700 max(10px,10u)/1 var(--f-num);font-style:normal;letter-spacing:.06em;text-transform:uppercase;color:#b9b2cf;overflow:hidden;text-overflow:ellipsis}
 .dsui .ux-pl.pri{color:#17132a;background:linear-gradient(var(--lbG) 0 calc(100% - 3u),var(--lbGd) 0)}
 .dsui .ux-pl.pri em{color:#5a4410}
-.dsui .ux [data-f].foc.ux-pl,.dsui .ux [data-f].foc.ux-b{outline:max(2px,2u) solid var(--lbC);outline-offset:max(1px,2u)}
+.dsui .ux [data-f].foc.ux-pl,.dsui .ux [data-f].foc.ux-b{outline:none;box-shadow:inset 0 0 0 max(2px,2u) #f2d58a}.dsui .ux [data-f].foc.ux-pl.pri,.dsui .ux [data-f].foc.ux-b.pri{box-shadow:inset 0 0 0 max(2px,2u) #17132a}       /* the focus ring in the palette and inside the plate's own edges, so the focused plate is never wider than the rest (owner's review desk, 14 Dec) */
 .dsui.pad-touch .ux [data-f].foc{outline:none}
-.dsui .ux-gold{position:absolute;right:32u;top:16u}
-.dsui .ux-steps{position:absolute;left:32u;top:16u;display:flex;gap:8u;align-items:center}
+.dsui .ux-gold{position:absolute;right:32u;top:16u}.dsui .ux-gold .gx-gold{height:32u}
+.dsui .ux-steps{position:absolute;left:0;right:0;top:16u;display:flex;gap:8u;align-items:center;justify-content:center}       /* centred over the middle, so the screen balances either side of it (owner, 14 Dec) */
 .dsui .ux-steps span{box-sizing:border-box;height:32u;padding:0 14u 3u;display:flex;align-items:center;font:700 max(11px,13u)/1 var(--f-num);color:#8d86a8;background:rgba(23,19,42,.7);border:max(1px,2u) solid #000}
 .dsui .ux-steps span.on{color:#17132a;background:linear-gradient(var(--lbG) 0 calc(100% - 3u),var(--lbGd) 0)}
 .dsui .ux-steps i{width:8u;height:8u;background:#4a4560;transform:rotate(45deg)}
@@ -468,10 +469,12 @@ const SCSS = UQ(`
 .dsui .ux-ft{position:absolute;left:32u;right:32u;bottom:16u;display:flex;gap:8u;align-items:center}
 .dsui .ux-b{box-sizing:border-box;height:32u;padding:0 16u 3u;display:flex;align-items:center;font:700 max(11px,13u)/1 var(--f-num);color:#f2e6cb;background:linear-gradient(#262040 0 calc(100% - 3u),#0d0a1c 0);border:max(1px,2u) solid #000;cursor:pointer;white-space:nowrap}
 .dsui .ux-b.sec{color:#e3b06a}
+.dsui.fit-short .ux-b,.dsui.fit-short .ux-steps span{height:max(34px,32u);font-size:max(13px,13u)}.dsui.fit-short .cs-g .ux-cap{font-size:max(8px,8.5u)}.dsui.fit-short .ux-pline{font-size:max(13px,14u)}       /* a phone on its side: the buttons and words a thumb and an eye need (owner, 14 Dec: "crampt") */
 .dsui .ux-b.pri{margin-left:auto;color:#17132a;background:linear-gradient(var(--lbG) 0 calc(100% - 3u),var(--lbGd) 0)}
 .dsui .ux-b.gap{margin-left:auto}
 .dsui .ux-b.gap+.ux-b.pri{margin-left:0}
-.dsui .cs-g{position:absolute;left:32u;top:60u;width:288u;height:292u;box-sizing:border-box;border:max(1px,2u) solid #000;background:rgba(23,19,42,.92);padding:9u 6u 9u 9u;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#4a4560 transparent;display:grid;grid-template-columns:repeat(4,62u);gap:6u;align-content:start}
+.dsui .cs-g{position:absolute;left:32u;top:60u;width:324u;bottom:59u;box-sizing:border-box;border:max(1px,2u) solid #000;background:rgba(23,19,42,.92);padding:9u 6u 9u 9u;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#4a4560 transparent;display:grid;grid-template-columns:repeat(var(--gc,4),var(--gt,62u));gap:6u;align-content:center;justify-content:center}
+.dsui .cs-g[style*="--gt"] .gx-t{--u:calc(var(--gt) / 62)}
 .dsui .cs-g .gx-t{width:62u;height:62u}.dsui .cs-g .gx-t .w{left:4u;right:4u;top:4u;height:42u}.dsui .cs-g .gx-t img{left:50%;top:2u;bottom:auto;translate:-50% 0;width:46u;height:46u;max-width:none;max-height:none;object-fit:contain}
 .dsui .cs-g .ux-cap{position:absolute;left:0;right:0;bottom:3u;font:700 max(7px,8.5u)/1 var(--f-num);text-align:center;text-decoration:none;white-space:nowrap;overflow:hidden;color:#f2e6cb}.dsui .cs-g .gx-t:not(.fd) .ux-cap{color:#7d6d99}
 .dsui .cs-g img.gx-dim{filter:brightness(0) invert(15%) sepia(100%) saturate(200%) hue-rotate(210deg) brightness(120%)}
@@ -929,6 +932,12 @@ function chipRead(img) { try { const c = chipRead.cv || (chipRead.cv = document.
   const L = [...B.values()].map(b => { const r = b[1] / b[0], g = b[2] / b[0], u = b[3] / b[0], mx = Math.max(r, g, u), mn = Math.min(r, g, u); return { c: [r, g, u], w: b[0] * (.3 + (mx ? (mx - mn) / mx : 0) * mx / 255) }; }).sort((a, b) => b.w - a.w);
   if (!L.length) return null; const a = L[0].c, far = L.find(e => Math.hypot(e.c[0] - a[0], e.c[1] - a[1], e.c[2] - a[2]) > 70) || L[1] || L[0], hex = c => '#' + c.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
   return [hex(a), hex(far.c)]; } catch (e) { return null; } }
+/* the duelist wall fits its panel on every screen (owner, 14 Dec: "all these menus need to scale correctly for its screen"): the most columns and the biggest tiles that show
+   every row whole, never a row cut off at the panel's foot (a phone on its side: five across; a tablet or an open fold: four, larger) */
+function gridFit(ui) { const g = ui.el.querySelector('.stage .cs-g'); if (!g) return; const n = g.querySelectorAll('.gx-t').length, W = g.clientWidth, H = g.clientHeight, key = n + 'x' + W + 'x' + H; if (!n || !W || !H || g._fit === key) return; g._fit = key;
+  const cs = getComputedStyle(g), px = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight), py = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom), gap = parseFloat(cs.columnGap) || 0; let best = 0, bc = 4;
+  for (let c = 3; c <= 6; c++) { const rows = Math.ceil(n / c), t = Math.min((W - px - (c - 1) * gap) / c, (H - py - (rows - 1) * gap) / rows); if (t > best + 0.5) { best = t; bc = c; } }
+  g.style.setProperty('--gc', bc); g.style.setProperty('--gt', Math.floor(best) + 'px'); }
 function chipTick(ui) { if (ui._csChips === 0) return; let left = 0; ui.el.querySelectorAll('.stage .cs-chip img').forEach(im => { const id = im.dataset.art, ch = im.parentNode; if (ch.dataset.c) return;
   const have = CHIPC.get(id); if (have) { ch.style.setProperty('--c1', have[0]); ch.style.setProperty('--c2', have[1]); ch.dataset.c = '1'; return; }
   if (!im.complete || im.naturalWidth < 8) { left++; return; } const c = chipRead(im); if (c) { CHIPC.set(id, c); ch.style.setProperty('--c1', c[0]); ch.style.setProperty('--c2', c[1]); } ch.dataset.c = '1'; }); ui._csChips = left; }
@@ -960,7 +969,7 @@ DSUI.define('duelist', { name: 'Duelist select', group: 'Before the run', kind: 
   back(ui) { if (ui.state.dDark) { ui.state.dDark = false; ui.show('duelist', { push: false, instant: true }); } else ui.show('title'); },
   mouth: S => mouthOf(S, S.duelist),
   warm: S => { const d = duelist(S.dSelId || S.duelist); return [mouthOf(S, d.id)].concat(own.duelist(S, d) ? d.suits.map(x => x.id).concat(d.boards.map(b => 'board:' + b.id)) : []); },
-  tick(ui) { if (!ui.state.dDark) chipTick(ui); },
+  tick(ui) { if (!ui.state.dDark) { chipTick(ui); gridFit(ui); } },
   enter(ui) { ui._csChips = -1; },
   stage(S, ui) { S.dInfo = S.dSelId || S.duelist;
     if (!S.dDark) { const d = duelist(S.dInfo), o = own.door(S, 'wardrobe');

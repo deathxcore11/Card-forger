@@ -518,10 +518,23 @@ function menuCamera(tc) {
   window.__dsHideRider = (!!menuView.hide && front.shown === menuView.duelist) || front.gone;       // a duelist not yet won: its place holds the kit's dark ghost of its portrait; land select: ridden out of the frame
   const C = frontNow = frontCam(front, pc.x, pc.y, pc.z, menuHeading(), tc, rm), rd = pc.ride;
   if (rd && rd.on) { rd.heading = C.face; rd.speed = C.speed; } pc.face = C.face;
-  camera.position.set(C.x, C.y, C.z); camera.lookAt(C.lx, C.ly, C.lz); menuFov = C.fov;
+  camera.position.set(C.x, C.y, C.z); camera.lookAt(C.lx, C.ly, C.lz); menuFov = C.fov; frameRider(pc);
   { const W = window.innerWidth, Hh = window.innerHeight, h2 = W * 9 / 16;       // a screen taller than 16:9 draws the kit's stage at the top; the world fills that stage (same width of view, centred on it), not the whole canvas
     if (Hh > h2 + 2) { menuFov = 2 * Math.atan(Math.tan(C.fov * Math.PI / 360) * Hh / h2) * 180 / Math.PI; camera.setViewOffset(W, Hh, 0, (Hh - h2) / 2, W, Hh); menuOff = true; } else if (menuOff) { camera.clearViewOffset(); menuOff = false; } }
 }
+// duelist select: the rider stands whole in the gap between the two panels, centred in it, as tall as the gap allows (owner, 14 Dec: "rider is not centered in a way
+// that's scaled right and in view of the screen"). Where the rider lands on the screen is measured each frame against the panels and the framing eased toward it, so it
+// fits a phone, a tablet or an open fold and any layout the kit draws, never a pose tuned for one screen
+const RIDER_H = 3.0, frameV = new T.Vector3();
+function frameRider(pc) { const A = front.adj; if (menuView.name !== 'duelist' || !kit) { A.k += (1 - A.k) * 0.1; A.s *= 0.9; A.l *= 0.9; return; } if (front.swap) return;
+  const g = document.querySelector('.dsui .stage .cs-g'), pl = document.querySelector('.dsui .stage .cs-plate'); if (!g || !pl) return;
+  const a = g.getBoundingClientRect(), b = pl.getBoundingClientRect(), W = window.innerWidth, H = window.innerHeight; if (!a.width || !b.width || b.left <= a.right) return;
+  const top = Math.min(a.top, b.top), bot = Math.max(a.bottom, b.bottom), want = Math.min(0.88 * (bot - top), 0.85 * (b.left - a.right) / 0.62), cx = (a.right + b.left) / 2, cy = (top + bot) / 2;
+  camera.updateMatrixWorld(); const pr = y => { frameV.set(pc.x, y, pc.z).project(camera); return [(frameV.x + 1) / 2 * W, (1 - frameV.y) / 2 * H]; };
+  const f = pr(pc.y - 0.05), h = pr(pc.y + RIDER_H), hs = f[1] - h[1]; if (!(hs > 4) || frameV.z > 1) return;
+  const mpp = RIDER_H / hs, k = 0.15;       // metres a pixel at the rider; eased: a fifth of the way a frame or so
+  A.k = Math.max(0.4, Math.min(3, A.k * Math.pow(hs / want, k)));
+  A.l -= ((f[1] + h[1]) / 2 - cy) * mpp * k; A.s += ((f[0] + h[0]) / 2 - cx) * mpp * k; }
 // the rider as the menu draws it: moved aside while a duelist rides out or in (the sim's own rider is put back right after the actors are drawn)
 function frontRiderOn() { const C = frontNow, p = game.p; actors.menuHead = MODE === 'start' && C ? [C.headYaw, C.headPitch] : null; if (MODE !== 'start' || !C || !p || (!C.dx && !C.dz)) return null;
   const keep = { x: p.x, z: p.z, px: p.px, pz: p.pz }; p.x += C.dx; p.px += C.dx; p.z += C.dz; p.pz += C.dz; return () => Object.assign(p, keep); }
