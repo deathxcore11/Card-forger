@@ -39,6 +39,7 @@ const COUNTS = [[[0, 0, 0], [0, 0, 0], [0, 1, 0.15]], [[3, 4, 1], [0, 1, 0.6], [
 const GYM_LAY = [[36, 4, 0], [-40, 6, 0], [0, 22, 0], [-26, -8, 1.5708], [0, 80, 3.1416], [44, 50, 0], [-46, 52, 0.6], [-70, -6, 1.5708], [70, 30, 0.8], [0, 112, 0]];
 export function makeWorld(seedLo, stageIndex, opts) {
   const seed = ((seedLo >>> 0) ^ Math.imul(stageIndex + 1, 0x85EBCA6B)) >>> 0, rr = rngOf(seed ^ 0xC0FFEE), wind = rr() * TAU, WP = { wind };
+  const START_CLEAR = 30;       // metres round the drop kept free of dead trees and cacti (dressCell)
   const W = { seed, wind, stage: stageIndex, regionNames: REGION, extra: [], tidy: !(opts && opts.tidy === false) };       // tidy (owner, 28 Nov 9:57 PM ET: "still random set dressings and things to skate on"): no loose riding pieces or made props on the open land, see dressCell
   if (opts && opts.gym) W.gym = { x: 0, z: 0, r: 110, edge: 150 };
   W.landform = (opts && opts.landform) || 'dunes';       // the map theme's landform style (src/data/themes.js): dunes, terraces, ... (themes-v1)       // the ride gym (?gym=1): a flat 200 m arena round (0, 0) with set pieces, see gymH and the gym dressing
@@ -451,6 +452,9 @@ export function makeWorld(seedLo, stageIndex, opts) {
       for (const k of Object.keys(D)) if (Array.isArray(D[k])) D[k] = D[k].filter(q => { const x = Array.isArray(q) ? q[0] : q.x, z = Array.isArray(q) ? (q.length > 2 && typeof q[2] === 'number' ? q[2] : q[1]) : q.z; return !inside(x, z); });
       if (Math.floor(G.x / Q) === qx && Math.floor(G.z / Q) === qz) { const v = G.z - 30, y = gy(G.x, v);
         D.kickers.push([r2(G.x - 6), r2(y), r2(v), 1, 0, 9, 9, 2.6]); D.poles.push([r2(G.x + 6.5), r2(y + 0.7), r2(v), r2(G.x + 16.5), r2(y + 0.7), r2(v)]); D.kickers.push([r2(G.x + 30), r2(y), r2(v), 1, 0, 9, 9, 2.6]); D.quarters.push([r2(G.x + 55), r2(y), r2(v), 1, 0, 12]); } }       // the gym's line runs east 30 m south of the centre
+    if (W.spawn) { const S0 = W.spawn, rr = START_CLEAR * START_CLEAR, near = q => (q[0] - S0.x) * (q[0] - S0.x) + (q[2] - S0.z) * (q[2] - S0.z) < rr, gone = new Set();       // the start stands clear: no dead tree and no cactus within START_CLEAR m of the drop, so the opening view and the menu
+      for (const k of ['dead', 'cacti']) D[k] = D[k].filter(q => { if (!near(q)) return true; gone.add(q[0] + ',' + q[2]); return false; });       // (src/main.js menuCamera) look over open ground (owner, 14 Dec: a boulder sat in the menu's camera). Taken out after the whole cell
+      if (gone.size) D.solid = D.solid.filter(q => !gone.has(q[0] + ',' + q[2])); }       // is dressed, so nothing else in it moves; their solids go with them, a park's never
     return D;
   };
   W.cellOf = (x, z) => cell(Math.floor(x / Q), Math.floor(z / Q));
