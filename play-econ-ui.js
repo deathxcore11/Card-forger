@@ -88,7 +88,7 @@ export function boosterMarkup({code = '', name = '', facts = null, big = false, 
   // Wherever the site carries the set's real wrapper photo (the one the 3D opener wears), the pack on the page is that photo
   // (Randall 16 Nov: "the pack grid doesn't follow the new packs"); the drawn wrapper below comes back if the photo fails.
   const real = realPhotoCode('mtg', {code});
-  const photo = real ? `<img class="pe-booster-photo" src="./assets/packs/real/${esc(real)}.webp" alt="" loading="lazy" decoding="async" onerror="this.parentNode.classList.remove('pe-booster--real');this.remove()">` : '';
+  const photo = real ? `<img class="pe-booster-photo" src="./assets/packs/real/${esc(real)}.webp" alt="" loading="lazy" decoding="async" onerror="this.parentNode?.classList?.remove('pe-booster--real');this.remove()">` : '';
   return `<span class="pe-booster${real ? ' pe-booster--real' : ''}${big ? ' pe-booster--big' : ''}${mini ? ' pe-booster--mini' : ''}${collector ? ' pe-booster--collector' : ''}" aria-hidden="true"${f.art ? ` style="--art:url('${esc(f.art)}')"` : ''}><span class="pe-booster-art"></span><span class="pe-booster-band"><span class="pe-booster-icon" style="--icon:url('${esc(icon)}')"></span><b>${esc(label)}</b><small>${collector ? 'Collector booster' : 'Play booster'}</small></span><span class="pe-booster-sheen"></span>${photo}</span>`;
 }
 
