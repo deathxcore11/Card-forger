@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {syncDecideSheet} from './views.js';
+import {homeValueModel, homeValue} from './home-ui.js';
 
 // Part A: the exact input that showed the fault (one card, one deck, one wishlist entry), run through the real sheet.
 const one = {collection: [{id: 'c1', name: 'Lightning Bolt', qty: 1}], decks: [{id: 'd1', name: 'Burn', format: 'Modern', cards: [{name: 'Lightning Bolt', qty: 1}]}], wishlist: [{name: 'Fireblast', qty: 1}], lastSavedAt: '2026-12-15T17:00:00.000Z'};
@@ -26,8 +27,24 @@ assert(offer0.includes('0 decks'), 'sync sheet: an empty state keeps "0 decks"')
 const choose = syncDecideSheet({kind: 'choose', cloud: {data: two, updated_at: '2026-12-15T17:00:00.000Z'}}, one);
 assert(choose.includes('<b>1 card</b>') && choose.includes('<b>2 cards</b>'), 'sync sheet: both sides show their own count');
 
+// Part B: Home's value card. A real browser walk with one card and one deck read "1 cards" and "1 decks" under the two
+// counts, and a repaint that only changes the numbers must keep the words in step.
+const hv1 = homeValueModel({total: 0, copies: 1, decks: 1, unpriced: 1});
+assert.equal(hv1.copiesLabel, 'card', 'Home value: one card reads "card"');
+assert.equal(hv1.decksLabel, 'deck', 'Home value: one deck reads "deck"');
+const hv2 = homeValueModel({total: 0, copies: 2, decks: 0});
+assert.equal(hv2.copiesLabel, 'cards', 'Home value: two cards keep the plural');
+assert.equal(hv2.decksLabel, 'decks', 'Home value: no decks keeps "decks"');
+const hvHtml = homeValue({game: 'mtg', total: 0, copies: 1, decks: 1, unpriced: 1});
+assert(hvHtml.includes('<b data-value-copies>1</b><span data-value-copies-label>card</span>'), 'Home value markup: "1 card"');
+assert(hvHtml.includes('<b data-value-decks>1</b><span data-value-decks-label>deck</span>'), 'Home value markup: "1 deck"');
+
 // Part C: every place that was changed. GONE is a piece of the old code, HERE the piece that replaced it.
 const GONE = [
+  ["home-ui.js","<span>cards</span>"],
+  ["home-ui.js","<span>decks</span>"],
+  ["home-ui.js","'main-deck cards' : 'cards'"],
+  ["app.js","<b>${t.copies}</b><span>cards</span>"],
   ["views.js","<b>${x.copies.toLocaleString()} cards</b>"],
   ["views.js","different · ${x.decks} decks · ${x.wishlist} wishlist"],
   ["tcg.js","${g === \"mtg\" ? mtgCopies : v.copies} cards · ${decks} decks</small>"],
@@ -151,6 +168,13 @@ const GONE = [
   ["tcg.js","status(`Loading ${ids.length} cards…`)"]
 ];
 const HERE = [
+  ["home-ui.js","<span data-value-copies-label>${model.copiesLabel}</span>"],
+  ["home-ui.js","<span data-value-decks-label>${model.decksLabel}</span>"],
+  ["home-ui.js","[['copies-label', 'copiesLabel'], ['decks-label', 'decksLabel']]"],
+  ["home-ui.js","} · ${n} ${game === 'ygo' ? 'main-deck ' : ''}card${n === 1 ? '' : 's'}</p>"],
+  ["home-ui.js","} · ${count} ${game === 'ygo' ? 'main-deck ' : ''}card${count === 1 ? '' : 's'} · Edited"],
+  ["home-ui.js","} · ${count} ${game === 'ygo' ? 'main-deck ' : ''}card${count === 1 ? '' : 's'}</small>"],
+  ["app.js","<b>${t.copies}</b><span>${t.copies === 1 ? \"card\" : \"cards\"}</span>"],
   ["views.js","<b>${x.copies.toLocaleString()} card${x.copies === 1 ? \"\" : \"s\"}</b>"],
   ["views.js","different · ${x.decks} deck${x.decks === 1 ? \"\" : \"s\"} · ${x.wishlist} wishlist"],
   ["tcg.js","${((n) => `${n} card${n === 1 ? \"\" : \"s\"}`)(g === \"mtg\" ? mtgCopies : v.copies)} · ${decks} deck${decks === 1 ? \"\" : \"s\"}</small>"],
@@ -265,7 +289,7 @@ const HERE = [
   ["app.js","`; ${plan.open} slot${plan.open === 1 ? \"\" : \"s\"} still open`"],
   ["app.js","`${((n) => `${n} card${n === 1 ? \"\" : \"s\"}`)(picked.length)} added to ${d.name}.`"],
   ["app.js","`${((n) => `${n} card${n === 1 ? \"\" : \"s\"}`)(picked.length)} added to your wishlist.`"],
-  ["app.js","`Add ${((n) => `${n} card${n === 1 ? \"\" : \"s\"}`)(sumQty(picked))} to your collection as cards you own?`"],
+  ["app.js","`Add ${((n) => `${n} ${n === 1 ? \"card to your collection as a card\" : \"cards to your collection as cards\"}`)(sumQty(picked))} you own?`"],
   ["app.js","}, { msg: `${((n) => `${n} card${n === 1 ? \"\" : \"s\"}`)(sumQty(picked))} added to your collection.` });"],
   ["app.js","compared with ${((n) => `${n} list${n === 1 ? \"\" : \"s\"}`)(data.decks.length)} from ${((n) => `${n} event${n === 1 ? \"\" : \"s\"}`)(data.coverage?.events || 0)}"],
   ["app.js","`${((n) => `${n} ${n === 1 ? \"candidate\" : \"candidates\"}`)(c.loaded)} checked. ${F.plan.open ? F.plan.open + (F.plan.open === 1 ? \" slot\" : \" slots\") + \" still open — try"],

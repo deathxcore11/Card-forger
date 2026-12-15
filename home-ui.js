@@ -66,11 +66,11 @@ export function homeValueModel({ total, copies = 0, decks = 0, unpriced = 0, his
   const note = !copies ? 'Ready for your first card' : allMissing || !known ? 'Value unavailable' : unpriced ? 'Known subtotal' : 'Estimated value · USD';
   const coverage = unpriced ? ` · ${Number(unpriced).toLocaleString()} unpriced` : '';
   const movement = change ? `${change.direction === 'up' ? '↑ +' : change.direction === 'down' ? '↓ −' : '↔ '}${usd(Math.abs(change.delta))} · ${change.direction === 'flat' ? 'unchanged' : 'total change'} since ${displayDate(change.date)}` : '';
-  return { amount, note: note + coverage, copies: Number(copies).toLocaleString(), decks: Number(decks).toLocaleString(), movement, direction: change?.direction || '', explanation: movement ? 'Collection-total change includes copies, recorded values and available prices. Not market-only returns.' : '' };
+  return { amount, note: note + coverage, copies: Number(copies).toLocaleString(), decks: Number(decks).toLocaleString(), copiesLabel: Number(copies) === 1 ? 'card' : 'cards', decksLabel: Number(decks) === 1 ? 'deck' : 'decks', movement, direction: change?.direction || '', explanation: movement ? 'Collection-total change includes copies, recorded values and available prices. Not market-only returns.' : '' };
 }
 export function homeValue(options) {
   const model = homeValueModel(options), game = options.game || 'mtg';
-  return `<section class="home-value" data-home-value="${esc(game)}" aria-label="${esc(GAMES[game]?.short || '')} collection at a glance"><button class="home-value-main" data-act="go" data-to="${esc(options.valueRoute || '#collection/value')}"><span class="eyebrow">Your collection</span><strong data-value-amount>${model.amount}</strong><span class="home-value-note" data-value-note>${esc(model.note)}</span><span class="home-value-movement ${model.direction}" data-value-movement${model.movement ? '' : ' hidden'} title="${esc(model.explanation)}">${esc(model.movement)}</span><span class="home-sr-only" data-value-explanation>${esc(model.explanation)}</span></button><div class="home-value-counts"><button data-act="go" data-to="#collection"><b data-value-copies>${model.copies}</b><span>cards</span></button><button data-act="go" data-to="#decks"><b data-value-decks>${model.decks}</b><span>decks</span></button></div></section>`;
+  return `<section class="home-value" data-home-value="${esc(game)}" aria-label="${esc(GAMES[game]?.short || '')} collection at a glance"><button class="home-value-main" data-act="go" data-to="${esc(options.valueRoute || '#collection/value')}"><span class="eyebrow">Your collection</span><strong data-value-amount>${model.amount}</strong><span class="home-value-note" data-value-note>${esc(model.note)}</span><span class="home-value-movement ${model.direction}" data-value-movement${model.movement ? '' : ' hidden'} title="${esc(model.explanation)}">${esc(model.movement)}</span><span class="home-sr-only" data-value-explanation>${esc(model.explanation)}</span></button><div class="home-value-counts"><button data-act="go" data-to="#collection"><b data-value-copies>${model.copies}</b><span data-value-copies-label>${model.copiesLabel}</span></button><button data-act="go" data-to="#decks"><b data-value-decks>${model.decks}</b><span data-value-decks-label>${model.decksLabel}</span></button></div></section>`;
 }
 // Update leaf text only: never replace a focused button or unrelated Home UI.
 export function refreshHomeValue(game, root, options, documentRef = globalThis.document) {
@@ -80,6 +80,11 @@ export function refreshHomeValue(game, root, options, documentRef = globalThis.d
   const model = homeValueModel(options);
   for (const field of ['amount', 'note', 'copies', 'decks', 'movement', 'explanation']) {
     const leaf = node.querySelector(`[data-value-${field}]`);
+    if (leaf && leaf.textContent !== model[field]) leaf.textContent = model[field];
+  }
+  // The word under each count follows its number ("1 card", "2 cards"), also when only the number is repainted.
+  for (const [hook, field] of [['copies-label', 'copiesLabel'], ['decks-label', 'decksLabel']]) {
+    const leaf = node.querySelector(`[data-value-${hook}]`);
     if (leaf && leaf.textContent !== model[field]) leaf.textContent = model[field];
   }
   const movement = node.querySelector('[data-value-movement]');
@@ -99,12 +104,12 @@ export function homeResume(game, formatName = deck => deck.format) {
     pickedDecks.set(game, picked.id);
     const n = (game === 'mtg' ? picked.cards : picked.zones?.main || []).reduce((total, row) => total + (Number(row.qty) || 0), 0);
     const to = `#${game === 'mtg' ? 'deck' : 'tdeck'}/${encodeURIComponent(picked.id)}/cards`;
-    return `<section class="home-resume home-resume-pick" data-home-resume="${game}" data-home-deck-pick="${esc(picked.id)}" aria-label="One of your decks"><div><h2>${esc(picked.name || 'Untitled deck')}</h2><p>${esc(formatName(picked) || GAMES[game].short)} · ${n} ${game === 'ygo' ? 'main-deck cards' : 'cards'}</p></div><button type="button" class="home-resume-open home-card-hit" data-act="go" data-to="${esc(to)}" aria-label="Open ${esc(picked.name || 'deck')}"></button></section>`;
+    return `<section class="home-resume home-resume-pick" data-home-resume="${game}" data-home-deck-pick="${esc(picked.id)}" aria-label="One of your decks"><div><h2>${esc(picked.name || 'Untitled deck')}</h2><p>${esc(formatName(picked) || GAMES[game].short)} · ${n} ${game === 'ygo' ? 'main-deck ' : ''}card${n === 1 ? '' : 's'}</p></div><button type="button" class="home-resume-open home-card-hit" data-act="go" data-to="${esc(to)}" aria-label="Open ${esc(picked.name || 'deck')}"></button></section>`;
   }
   if (!recent) return `<section class="home-resume home-resume-empty" data-home-resume="${game}" aria-label="Resume a deck"><div><p>${decks.length ? 'Choose a deck to pick up where you left off.' : 'No saved decks yet.'}</p></div><button type="button" class="link" data-act="go" data-to="#decks">${decks.length ? 'Choose a deck' : 'Open Decks'}</button></section>`;
   const { deck, at } = recent, count = (game === 'mtg' ? deck.cards : deck.zones?.main || []).reduce((total, row) => total + (Number(row.qty) || 0), 0);
   const route = `#${game === 'mtg' ? 'deck' : 'tdeck'}/${encodeURIComponent(deck.id)}/cards`;
-  return `<section class="home-resume" data-home-resume="${game}" data-resume-deck="${esc(deck.id)}" aria-label="Resume your last-worked deck"><div><p class="eyebrow">Last worked on</p><h2>${esc(deck.name)}</h2><p>${esc(formatName(deck) || GAMES[game].short)} · ${count} ${game === 'ygo' ? 'main-deck cards' : 'cards'} · Edited <time datetime="${esc(at)}">${esc(displayDate(at))}</time></p></div><button type="button" class="home-resume-open home-card-hit" data-act="go" data-to="${esc(route)}" aria-label="Resume ${esc(deck.name)}"></button></section>`;
+  return `<section class="home-resume" data-home-resume="${game}" data-resume-deck="${esc(deck.id)}" aria-label="Resume your last-worked deck"><div><p class="eyebrow">Last worked on</p><h2>${esc(deck.name)}</h2><p>${esc(formatName(deck) || GAMES[game].short)} · ${count} ${game === 'ygo' ? 'main-deck ' : ''}card${count === 1 ? '' : 's'} · Edited <time datetime="${esc(at)}">${esc(displayDate(at))}</time></p></div><button type="button" class="home-resume-open home-card-hit" data-act="go" data-to="${esc(route)}" aria-label="Resume ${esc(deck.name)}"></button></section>`;
 }
 
 // A few real personal decks, without running Power, construction or provider
@@ -120,7 +125,7 @@ export function homeDeckShelf(game, describe = deck => ({ format: deck.format })
     const info = describe(deck), rows = game === 'mtg' ? deck.cards : deck.zones?.main;
     const count = (rows || []).reduce((n, row) => n + (Number(row.qty) || 0), 0);
     const route = `#${game === 'mtg' ? 'deck' : 'tdeck'}/${encodeURIComponent(deck.id)}/cards`;
-    return `<button type="button" class="home-personal-deck" data-home-personal-deck="${esc(deck.id)}" data-act="go" data-to="${esc(route)}"><span class="home-personal-art" aria-hidden="true">${art(deck)}</span><span class="home-personal-copy"><b>${esc(deck.name || 'Untitled deck')}</b><small>${esc(info.format || GAMES[game].short)} · ${count} ${game === 'ygo' ? 'main-deck cards' : 'cards'}</small></span></button>`;
+    return `<button type="button" class="home-personal-deck" data-home-personal-deck="${esc(deck.id)}" data-act="go" data-to="${esc(route)}"><span class="home-personal-art" aria-hidden="true">${art(deck)}</span><span class="home-personal-copy"><b>${esc(deck.name || 'Untitled deck')}</b><small>${esc(info.format || GAMES[game].short)} · ${count} ${game === 'ygo' ? 'main-deck ' : ''}card${count === 1 ? '' : 's'}</small></span></button>`;
   }).join('');
   return `<section class="home-saved-decks" data-home-decks="${game}" aria-label="Your saved decks"><div class="home-shelf-heading"><h2>Your decks</h2><button class="link small" data-act="go" data-to="#decks">All decks</button></div><div class="home-personal-grid">${lead}${others}</div></section>`;
 }

@@ -6306,7 +6306,7 @@ function drawDeckImport() {
   const rows = V.rowsFor(d),
     t = rows.reduce((a, r) => ({ copies: a.copies + r.qty, covered: a.covered + r.covered, missing: a.missing + r.missing, gap: a.gap + (r.price ?? 0) * r.missing }), { copies: 0, covered: 0, missing: 0, gap: 0 }),
     unresolved = rows.filter((r) => !meta(r.name));
-  $("#dImpResults").innerHTML = `<div class="kpis small"><div class="kpi"><b>${t.copies}</b><span>cards</span></div><div class="kpi"><b>${t.covered}</b><span>you own</span></div><div class="kpi"><b>${usd(t.gap, 0)}</b><span>to finish</span></div></div>
+  $("#dImpResults").innerHTML = `<div class="kpis small"><div class="kpi"><b>${t.copies}</b><span>${t.copies === 1 ? "card" : "cards"}</span></div><div class="kpi"><b>${t.covered}</b><span>you own</span></div><div class="kpi"><b>${usd(t.gap, 0)}</b><span>to finish</span></div></div>
   ${dImp.side?.length ? `<p class="muted small">${hasCommander(d.format) ? `${sumQty(dImp.side)} sideboard cards left out (Commander has no sideboard).` : `+ ${sumQty(dImp.side)}-card sideboard, saved with the deck.`}</p>` : ""}
   ${dImp.excluded ? `<p class="muted small">${dImp.excluded} maybeboard cards left out.</p>` : ""}
   ${dImp.errors.length ? `<div class="note warn">${dImp.errors.length} lines skipped: ${dImp.errors.slice(0, 3).map((e) => esc("line " + e.line)).join(", ")}</div>` : ""}
@@ -7140,7 +7140,7 @@ A.ideaOwn = async () => {
   const commit=scopedCommit();
   const picked = ideaPicked();
   if (!picked.length) return toast("Tick the cards you own.");
-  if (!await ask(`Add ${((n) => `${n} card${n === 1 ? "" : "s"}`)(sumQty(picked))} to your collection as cards you own?`)) return;
+  if (!await ask(`Add ${((n) => `${n} ${n === 1 ? "card to your collection as a card" : "cards to your collection as cards"}`)(sumQty(picked))} you own?`)) return;
   await commit((s) => {
     for (const c of picked) s.collection.push({ id: uid(), name: c.name, qty: c.qty, set: "", collectorNumber: "", finish: "nonfoil", language: "en", condition: "Near Mint", location: "", reserved: 0, printingId: null, printingVerified: false, nameVerified: !!meta(c.name), raw: { acquisition: "Added from deck idea" } });
   }, { msg: `${((n) => `${n} card${n === 1 ? "" : "s"}`)(sumQty(picked))} added to your collection.` });
