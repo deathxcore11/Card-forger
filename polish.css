@@ -812,3 +812,25 @@ body.glass :is(.guide-along-row, .guide-link) { background: linear-gradient(160d
   #content .home-meta-card:not(.home-meta-empty) .home-meta-copy { padding-top: 34px; }
   #content .home-meta-stage .home-meta-card .community-art .community-art-caption { max-width: calc(100% - 24px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
+/* Nothing pinned to the bottom of the screen may sit on the bottom menu (15 Dec 2026, the same kind as the 15 Nov report
+   of a message covering a button and the menu). The menu shows up to 1199px wide, but these rules still assumed it
+   ended at 700 or 900, and the pop-up message had lost its offset altogether. Measured in a browser on the live code:
+   the message sat 18px from the bottom at every width, hid Collection, Search and Decks for about four seconds and took
+   their taps; from 701 to 1199 the Collection selection tray stuck behind the menu, and from 900 to 1199 the Compare
+   tray lay on it. Only a message on the main page moves: inside an open sheet or dialog it lives in that dialog and
+   keeps its place, the Scan screen keeps its own rules, and nothing changes during a match. */
+@media(max-width:1199px){
+ body:where(:not([data-view="scan"]):not(.practice-table-open)) :where(#app)>#toast{bottom:calc(var(--nav-h) + env(safe-area-inset-bottom) + 14px)}
+ body:where(:not(.practice-table-open)) .cs-challenge-letter{bottom:calc(var(--nav-h) + env(safe-area-inset-bottom) + 14px)}
+}
+@media(min-width:701px) and (max-width:1199px){.batch-tray{bottom:calc(var(--nav-h) + env(safe-area-inset-bottom) + 18px)}}
+@media(min-width:900px) and (max-width:1199px){.compare-tray{bottom:calc(90px + env(safe-area-inset-bottom))}}
+/* While one of those trays is up, the message sits above the tray, never on its buttons (it covered Move, Add to deck,
+   Wishlist and Compare). The selection tray is two rows of buttons on a phone and one row from 600 wide. */
+body:has(:where(#content) .batch-tray) :where(#app)>#toast{bottom:94px}
+body.choosing-compare :where(#app)>#toast{bottom:112px}
+@media(max-width:1199px){
+ body:has(:where(#content) .batch-tray) :where(#app)>#toast{bottom:calc(var(--nav-h) + env(safe-area-inset-bottom) + 94px)}
+ body.choosing-compare :where(#app)>#toast{bottom:calc(env(safe-area-inset-bottom) + 178px)}
+}
+@media(max-width:700px){body:has(:where(#content) .batch-tray) :where(#app)>#toast{bottom:218px}}
