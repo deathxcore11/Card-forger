@@ -5721,6 +5721,7 @@ body[data-game="ygo"] .card-grid .tile-chrome { aspect-ratio: 59 / 86; }
 .wc-draw>h3{margin:0 0 10px}
 .wc-open svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px;margin-right:6px}
 .wc-open{border-color:rgba(232,206,135,.55)!important;color:#e8ce87!important}
+:root[data-theme="light"] .wc-open{border-color:#67440780!important;color:#674407!important}
 .war-chest-dialog{width:min(560px,94vw);max-height:calc(100dvh - 2*max(40px,env(safe-area-inset-top,0px),env(safe-area-inset-bottom,0px)));padding:0;border:0;border-radius:26px;background:transparent;overflow:auto}
 .war-chest-dialog::backdrop{background:#06070acc;backdrop-filter:blur(10px)}
 .war-chest-dialog .war-chest{padding-top:64px}
