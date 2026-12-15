@@ -222,8 +222,10 @@ export function mtgConstructedPower(deck, catalog, key, size = 60) {
     .map(([k, re]) => [k, qty(spells.filter((r) => re.test(text(r.c))))])
     .sort((a, b) => b[1] - a[1]);
   const theme = themes[0][1] >= 8 * scale ? themes[0][0] : null;
+  // A low curve that wins with creatures and direct damage together is Aggro (Burn): its burn spells are threats, not answers.
+  const burnAggro = burn >= 12 * scale && creatures + burn >= 20 * scale;
   const plan =
-    avg <= 2.4 && creatures >= 14 * scale ? "Aggro"
+    avg <= 2.4 && (creatures >= 14 * scale || burnAggro) ? "Aggro"
     : interaction >= 12 * scale && creatures <= 12 * scale ? "Control"
     : (ramp >= 7 * scale && big >= 4 * scale) || theme === "Landfall" ? "Ramp"
     : "Midrange";
