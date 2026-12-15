@@ -38,7 +38,7 @@ import { buildMapMesh } from './view/mapMesh.js';
 import { chooseStartYaw } from './view/startview.js';
 import { frontState, frontStep, frontCam, frontEntryZoom, FRONT_POSE } from './view/frontCam.js';
 import { jumpToStage } from './sim/stages.js';
-import { loadVortex, buildMouth, poseMouth, disposeMouth } from './view/mouthintro.js';
+import { loadVortex, vortexReady, buildMouth, poseMouth, disposeMouth } from './view/mouthintro.js';
 import { mouthId, seenKey, mouthTimeline, playLength, timeAt, mouthSpot, riderAt, camAt, smooth } from './view/mouthplan.js';
 import { prewarmStage } from './gen/v2/stagemap.js';
 import { buildGateSeal } from './view/gateseal.js';
@@ -316,6 +316,7 @@ const fusionFx = new FusionFx(fx, juice, actors);       // the attack rule's loo
 // engine has loaded (src/view/boards.js); ?board=3 (k) or ?board=kael-10 (id) picks one to look at, else the character's Common starter (no board picker yet)
 { const q = devParam('board'); window.__dsBoardId = q ? (/^\d+$/.test(q) ? +q : q) : null; }
 const BOARDS_READY = loadBoards().then(ok => { if (ok) shadeBoards(scene); });
+if (RUN_OPEN) loadVortex();       /* the opening's vortex comes in with the menu (the menu already draws the face), so a run's opening never finds it missing */
 let _bBar = 0, _bLast = 0;       /* the beat as one running count (bars x 4 + beat + phase) for the board's face */
 function boardBeat() { const b = beat(); if (b.bar < _bLast) _bBar++; _bLast = b.bar; return _bBar * 4 + b.bar + b.ph; }
 // the sky's light on the beat (owner, 2 Dec: "a quiet treat on the horizon"): the sun disc or the moon swells a little on the band's beat, by how full the Flow meter is and how fast the rider goes
@@ -456,7 +457,7 @@ function mouthFrame(dt) {
   const p = game.p;
   if (!I.m) {
     I.wait += dt; const M = BLOCKS_M[I.id];
-    if (!M || !curTheme || viewMapKey !== game.map.key) { if (I.wait > 2) mouthEnd(); return; }
+    if (!M || !vortexReady() || !curTheme || viewMapKey !== game.map.key) { if (I.wait > (I.hold !== undefined ? 90 : 2)) mouthEnd(); return; }       /* (a dev still waits for a slow machine's load) */
     I.m = buildMouth(M, I.duelist, I.time, (curTheme.now && curTheme.now.ground) || curTheme.ground); if (!I.m) { mouthEnd(); return; }
     const free = (x, z) => { const col = game.colliders; if (col && col.ensure) col.ensure(x - 2, z - 2, x + 2, z + 2); return !(col && solidAtCol(col, x, z, 0.4)) && Math.abs(heightAt(x, z) - p.y) < 1.6; };
     const S = I.spot = mouthSpot(p.x, p.z, input.yaw, free); I.sx = p.x; I.sz = p.z; I.sy = p.y;

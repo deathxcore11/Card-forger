@@ -9,6 +9,7 @@ const T = window.THREE;
 
 const SINK = 190;       // blocks the face stands below the ground before it rises and after it sinks
 let VORTEX = null, vortexAsk = null;
+export const vortexReady = () => !!(VORTEX && VORTEX.hole);       /* the opening waits for this as it waits for the face (the face can be in first: the menu draws it) */
 export function loadVortex() { return vortexAsk || (vortexAsk = fetch('assets/models/mouths/mouth-vortex.json').then(r => (r.ok ? r.json() : null)).then(j => { VORTEX = j; return j; }).catch(() => null)); }
 
 const VS = 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
