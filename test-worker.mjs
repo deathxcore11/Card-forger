@@ -4,11 +4,13 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 
 // Preview build settings are explicit and isolated, not copied credentials or
-// production resource identifiers. Owner testing-mode quotas stay unchanged.
+// production resource identifiers. Launch limits (owner's choice, 7 Dec 2026):
+// 20 new condition-price cards a day per player, 600 a day and 12,000 a month in
+// total; request caps are a backstop at twice that, since a cold card takes two.
 {
   const config=JSON.parse(readFileSync(new URL('./wrangler.jsonc',import.meta.url),'utf8').replace(/^\s*\/\/.*$/gm,''));
   assert.equal(config.name,'cardforge2');
-  assert.deepEqual(config.vars,{TCGPLAYER_WEB_TEST:'true',AI_LIMITS_ENABLED:'false',CONDITION_OWNER_ID:'94ea20a0-f250-4815-8391-de48dd14df98',CONDITION_DAILY_LIMIT:'60',CONDITION_MONTHLY_LIMIT:'900',CONDITION_MINUTE_LIMIT:'8'});
+  assert.deepEqual(config.vars,{TCGPLAYER_WEB_TEST:'true',AI_LIMITS_ENABLED:'false',CONDITION_OWNER_ID:'94ea20a0-f250-4815-8391-de48dd14df98',CONDITION_DAILY_LIMIT:'1200',CONDITION_MONTHLY_LIMIT:'24000',CONDITION_MINUTE_LIMIT:'8',CONDITION_CARD_DAILY_LIMIT:'600',CONDITION_CARD_MONTHLY_LIMIT:'12000',CONDITION_PLAYER_DAILY_LIMIT:'20'});
   assert.deepEqual(Object.keys(config.previews).sort(),['durable_objects','vars']);
   const {CONDITION_OWNER_ID,...publicCaps}=config.vars;
   assert.deepEqual(config.previews.vars,publicCaps,'Preview does not gain the production owner exemption');

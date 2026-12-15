@@ -1,3 +1,12 @@
+# Every page and file (pre-launch audit 7 Dec 2026). The camera stays allowed for the card scanner and the
+# microphone for voice questions; nothing else on the site may ask for device features. No other site may frame ours.
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: SAMEORIGIN
+  Permissions-Policy: camera=(self), microphone=(self), geolocation=(), payment=(), usb=(), serial=()
+  Strict-Transport-Security: max-age=31536000
+
 # Cloudflare static asset headers. The Android app (its own origin) streams music from the website,
 # so the audio files answer any origin; they are public and never carry cookies.
 /assets/audio/*

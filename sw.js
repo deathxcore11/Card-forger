@@ -1,11 +1,10 @@
-const CACHE = "cardforge-shell-native-04114-43232-v604";
+const CACHE = "cardforge-shell-native-04123-43241-v613";
 const ASSETS = [
   "./assets/fonts/fonts.css",
   "./play-forge-feature.js",
   "./audio.js",
   "./audio-loops.js",
   "./play-table-audio.js",
-  "./planeswalk-audio.js",
   "./play-update-gate.js",
   "./play-precon-formats.js",
   "./play-forge-cpu-policy.js",
@@ -294,7 +293,6 @@ const ASSETS = [
   "./auth-storage.js",
   "./cloud.js",
   "./app-errors.js",
-  "./planeswalk-cloud.js",
   "./password-auth.js",
   "./auth-form.js",
   "./config.js",

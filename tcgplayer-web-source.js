@@ -1,12 +1,12 @@
 // Experimental reader for the public data loaded by TCGplayer product pages.
 // No account cookies, developer keys, challenges, or HTML price guessing.
-import {TcgplayerConditionSource} from './tcgplayer-condition-source.js';
+import {TcgplayerConditionSource,CALLER_LIMITS} from './tcgplayer-condition-source.js';
 const DAY=86400000,RETAIN=30*DAY;
 const DETAILS='https://mp-search-api.tcgplayer.com/v2/product/';
 const PRICES='https://mpgateway.tcgplayer.com/v1/pricepoints/marketprice/skus/search';
 const CONDITIONS=['Near Mint','Lightly Played','Moderately Played','Heavily Played','Damaged'];
 const validId=v=>/^[1-9]\d{0,11}$/.test(String(v||''));
-const failure=(reason='tcgplayer_web_error',details={})=>({status:['app_budget','tcgplayer_rate'].includes(reason)?'rate_limited':'unavailable',reason,...details});
+const failure=(reason='tcgplayer_web_error',details={})=>({status:[...CALLER_LIMITS,'tcgplayer_rate'].includes(reason)?'rate_limited':'unavailable',reason,...details});
 export const tcgplayerWebConfigured=env=>env?.TCGPLAYER_WEB_TEST==='true';
 
 export function webConditionVariants(product,catalog,prices,checkedAt=Date.now()){
@@ -26,8 +26,8 @@ export function webConditionVariants(product,catalog,prices,checkedAt=Date.now()
 // Reuse the shared app budget and TCGplayer cooldown, including owner handling.
 // A public reader never becomes a way around a paused TCGplayer connection.
 export class TcgplayerWebSource extends TcgplayerConditionSource {
- async webRequest(url,options,owner){
-  await this.reserve(owner);
+ async webRequest(url,options,owner,ticket){
+  await this.reserve(owner,ticket);
   const step=url===PRICES?'prices':'catalog';
   // Workers rejects redirect:'error' before sending a request. Manual mode
   // returns redirects unchanged; the non-2xx guard below still rejects them.
@@ -44,10 +44,10 @@ export class TcgplayerWebSource extends TcgplayerConditionSource {
   if(!r.headers.get('Content-Type')?.toLowerCase().includes('application/json'))throw failure('tcgplayer_web_error',{webDiagnostic:{step,result:'unexpected_content',httpStatus:r.status}});
   try{return await r.json();}catch{throw failure('tcgplayer_web_error',{webDiagnostic:{step,result:'invalid_json',httpStatus:r.status}});}
  }
- async webCatalog(product,owner){
+ async webCatalog(product,owner,ticket){
   const key='tcg-web-catalog:'+product,old=await this.storage.get(key);
   if(old&&Date.now()-old.cachedAt<7*DAY)return old.catalog;
-  const catalog=await this.webRequest(DETAILS+product+'/details',{},owner);
+  const catalog=await this.webRequest(DETAILS+product+'/details',{},owner,ticket);
   if(String(catalog?.productId)!==String(product)||!Array.isArray(catalog.skus)||catalog.skus.length>500)throw failure('tcgplayer_web_error',{webDiagnostic:{step:'catalog',result:'unexpected_schema'}});
   // Persist only identity fields, never the product-wide reference/listing price.
   const compact={productId:catalog.productId,productLineId:catalog.productLineId,skus:catalog.skus.map(s=>({sku:s.sku,condition:s.condition,variant:s.variant,language:s.language}))};
@@ -55,7 +55,7 @@ export class TcgplayerWebSource extends TcgplayerConditionSource {
   if(!await this.storage.getAlarm())await this.storage.setAlarm(Date.now()+DAY);
   return compact;
  }
- async load(product,category,owner=false){
+ async load(product,category,owner=false,ticket){
   if(!tcgplayerWebConfigured(this.env))return {status:'not_configured'};
   if(!validId(product)||![1,2,3].includes(Number(category)))return {status:'unmapped'};
   const key='tcg-web-product:'+product,now=Date.now(),old=await this.storage.get(key);
@@ -64,18 +64,18 @@ export class TcgplayerWebSource extends TcgplayerConditionSource {
   const withSaved=result=>old?.category===Number(category)&&now-old.cachedAt<RETAIN?{...result,...old,stale:true,complete:false}:result;
   if(recent?.category===Number(category)&&recent.nextRetryAt>now)return withSaved(recent.result);
   try{
-   const catalog=await this.webCatalog(product,owner);
+   const catalog=await this.webCatalog(product,owner,ticket);
    if(Number(catalog.productLineId)!==Number(category))return {status:'unmapped'};
    const ids=[...new Set(catalog.skus.map(s=>s.sku).filter(validId))],prices=[];
    for(let i=0;i<ids.length;i+=100){
-    const batch=await this.webRequest(PRICES,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({skuIds:ids.slice(i,i+100)})},owner);
+    const batch=await this.webRequest(PRICES,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({skuIds:ids.slice(i,i+100)})},owner,ticket);
     if(!Array.isArray(batch)||batch.length>500)throw failure('tcgplayer_web_error',{webDiagnostic:{step:'prices',result:'unexpected_schema'}});prices.push(...batch);
    }
    const checkedAt=Date.now(),{variants,complete}=webConditionVariants(product,catalog,prices,checkedAt);
    const data={category:Number(category),cachedAt:checkedAt,complete,source:'TCGplayer',method:'public-web-test',data:[{tcgplayerId:String(product),variants}]};
    await this.storage.put(key,data);await this.storage.delete(failureKey);return {status:'available',...data};
   }catch(error){
-   const result=['app_budget','tcgplayer_rate','tcgplayer_auth','tcgplayer_web_access','tcgplayer_web_error'].includes(error?.reason)?error:failure();
+   const result=[...CALLER_LIMITS,'tcgplayer_rate','tcgplayer_auth','tcgplayer_web_access','tcgplayer_web_error'].includes(error?.reason)?error:failure();
    if(result.reason==='tcgplayer_web_error'){
     // Share a short failure result too: repeated visitors must not exhaust the
     // allowance while a source is unavailable. This never clears provider pauses.

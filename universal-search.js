@@ -37,7 +37,6 @@ export const APP_PAGES=[
  ['Deck ideas','#decks/ideas','ideas build from my cards suggestions'],
  ['Meta decks','#decks/inspiration','meta tournament top decks competitive'],
  ['Play','#play','play match quick play practice cpu game'],
- ['Planeswalk','planeswalk.html','planeswalk adventure roguelike run campaign'],
  ['Sets','#sets','sets expansions releases'],
  ['Wiki','#wiki','wiki glossary keywords mechanics'],
  ['Rules','#rules','rules comprehensive rules judge'],

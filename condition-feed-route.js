@@ -54,15 +54,30 @@ export function pokemonConditionPrintings(v,{bare=false,cardId=''}={}){
 }
 // Only the Auth server's verified user ID can grant the owner's exemption.
 // Query parameters, client headers and editable profile metadata grant nothing.
-export async function conditionOwner(request,env,fetchImpl=fetch){
- const id=env.CONDITION_OWNER_ID,authorization=request?.headers?.get('Authorization');
- if(!id||!authorization||!/^Bearer [A-Za-z0-9._-]+$/.test(authorization)||authorization.length>8192)return false;
+async function verifiedUser(request,env,fetchImpl){
+ const authorization=request?.headers?.get('Authorization');
+ if(!authorization||!/^Bearer [A-Za-z0-9._-]+$/.test(authorization)||authorization.length>8192)return null;
  try{
   const url=(env.SUPABASE_URL||SUPABASE.url).replace(/\/$/,'')+'/auth/v1/user';
   const response=await fetchImpl(url,{headers:{apikey:env.SUPABASE_ANON_KEY||SUPABASE.key,Authorization:authorization},signal:AbortSignal.timeout(8000)});
-  if(!response.ok)return false;
-  const user=await response.json();return user.id===id&&!!user.email_confirmed_at&&!user.is_anonymous;
- }catch{return false;}
+  if(!response.ok)return null;
+  const user=await response.json();return user?.id&&user.email_confirmed_at&&!user.is_anonymous?user:null;
+ }catch{return null;}
+}
+const scramble=async text=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text)))].slice(0,8).map(b=>b.toString(16).padStart(2,'0')).join('');
+// Who is asking, for the daily per-player count. A confirmed account counts as
+// itself on every device; anyone else counts by internet address. Both are kept
+// only as a short scrambled code, and the address code changes every day.
+export async function conditionCaller(request,env,fetchImpl=fetch){
+ const user=env.CONDITION_OWNER_ID||request?.headers?.get('Authorization')?await verifiedUser(request,env,fetchImpl):null;
+ const owner=!!(env.CONDITION_OWNER_ID&&user?.id===env.CONDITION_OWNER_ID);
+ const address=request?.headers?.get('CF-Connecting-IP')||'',day=new Date(Date.now()).toISOString().slice(0,10);
+ const player=user?'u:'+await scramble('player:'+user.id):address?'ip:'+await scramble('address:'+day+':'+address):'';
+ return {owner,player};
+}
+export async function conditionOwner(request,env,fetchImpl=fetch){
+ if(!env.CONDITION_OWNER_ID)return false;
+ return (await conditionCaller(request,env,fetchImpl)).owner;
 }
 export async function conditionFeedRoute(url,env,ctx,fetchImpl=fetch,{request}={}){
  const game=url.searchParams.get('game'),id=url.searchParams.get('id')||'';
@@ -123,18 +138,22 @@ export async function conditionFeedRoute(url,env,ctx,fetchImpl=fetch,{request}={
   if(!/^[A-Za-z ]{2,30}$/.test(language))return empty('unmapped','Language is not supported.');
   // Durable cache and atomic caps prevent each visitor or edge region spending a new credit.
   const stub=env.CONDITION_PRICES.get(env.CONDITION_PRICES.idFromName('shared-condition-prices'));
-  const owner=await conditionOwner(request,env,fetchImpl);
-  const cacheUrl='https://condition-cache/?product='+product+'&category='+{mtg:1,ygo:2,ptcg:3}[game],cacheOptions={headers:owner?{'X-Condition-Owner':'verified'}:{}};
+  const {owner,player}=await conditionCaller(request,env,fetchImpl);
+  const cacheUrl='https://condition-cache/?product='+product+'&category='+{mtg:1,ygo:2,ptcg:3}[game],cacheOptions={headers:{...(owner?{'X-Condition-Owner':'verified'}:{}),...(player?{'X-Condition-Player':player}:{})}};
   let data=await (await stub.fetch(cacheUrl,cacheOptions)).json();
   let quotes=normalizeConditionVariants(data,product,printings,language,data.cachedAt||Date.now());
   // A complete product response may not cover this language/finish. Ask the
   // backup once for all conditions; the primary result is already cached.
   if(data.status==='available'&&data.providers?.justtcg==='standby'&&quotes.length<CONDITIONS.length){
-   data=await (await stub.fetch(cacheUrl+'&fallback=1',cacheOptions)).json();
+   data=await (await stub.fetch(cacheUrl+'&fallback=1',data.playerCharged?{headers:{...cacheOptions.headers,'X-Condition-Charged':'1'}}:cacheOptions)).json();
    quotes=normalizeConditionVariants(data,product,printings,language,data.cachedAt||Date.now());
   }
   if(data.status!=='available'){
-   const messages={provider_rate:'JustTCG is temporarily limiting requests. Saved quotes remain available.',provider_daily:'JustTCG reports its daily request allowance is used. It resets at midnight UTC.',provider_monthly:'JustTCG reports its monthly request allowance is used. Check the provider plan and billing reset.',provider_shared_limit:'JustTCG blocked this request under its shared-hosting Free tier protection. This can happen even when your own lookup allowance remains.',provider_auth:'JustTCG rejected the connected API key or subscription. Check the provider connection.',app_budget:owner?'Condition pricing is temporarily busy. Try again shortly.':'The app’s shared lookup allowance has been reached. Sign in to the owner account for owner access.'};
+   const messages={provider_rate:'JustTCG is temporarily limiting requests. Saved quotes remain available.',provider_daily:'JustTCG reports its daily request allowance is used. It resets at midnight UTC.',provider_monthly:'JustTCG reports its monthly request allowance is used. Check the provider plan and billing reset.',provider_shared_limit:'JustTCG blocked this request under its shared-hosting Free tier protection. This can happen even when your own lookup allowance remains.',provider_auth:'JustTCG rejected the connected API key or subscription. Check the provider connection.',app_budget:'Condition pricing is busy right now. Saved prices still show. Try again in a minute.'};
+   const perPlayer=Number(env.CONDITION_PLAYER_DAILY_LIMIT??20);
+   messages.player_budget=`You have looked up ${Number.isFinite(perPlayer)?Math.max(0,Math.floor(perPlayer)):20} new condition prices today. Saved prices still show, and you can look up more after midnight UTC.`;
+   messages.app_daily='Condition price lookups are used up for today. Saved prices still show, and new lookups open again after midnight UTC.';
+   messages.app_monthly='Condition price lookups are used up for this month. Saved prices still show, and new lookups open again on the 1st.';
    messages.tcgplayer_auth='TCGplayer rejected the configured API connection. Saved prices remain available.';
    messages.tcgplayer_rate='TCGplayer is temporarily limiting requests. Saved prices remain available.';
    messages.tcgplayer_web_access='TCGplayer did not allow this web price request. Saved prices remain available.';
