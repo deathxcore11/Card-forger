@@ -643,8 +643,10 @@ export function decksMarkup(snapshot, {check = null, precon = {}, deckEmblem = n
     ${statusLine(snapshot)}</section>`;
 }
 
+// The signed-out page carries the title of the screen that was asked for, the same words its own header uses.
+const GATE_TITLE = { shop: 'Merchant', packs: 'Packs', collection: 'Trunk', decks: 'Decks', deck: 'Decks', finder: 'Decks', finderDeck: 'Decks', deeds: 'Achievements' };
 export function econScreenMarkup(view, snapshot, ui = {}) {
-  if (!purse(snapshot?.state)) return `<section class="play-menu pe-screen" aria-labelledby="playTitle"><header class="pl-head pe-head"><button class="pl-back" data-act="playHome" aria-label="Back to Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><div class="pl-head-title"><p class="eyebrow">Play</p><h1 id="playTitle" tabindex="-1">Your Play collection</h1></div></header><div class="pe-empty"><h2>${snapshot?.loading ? 'Opening your binder…' : 'Sign in to start collecting'}</h2>${snapshot?.loading ? '' : '<p>Your Play collection, coins and seals live with your account.</p><button class="btn" data-act="menu">Sign in</button>'}</div>${statusLine(snapshot)}</section>`;
+  if (!purse(snapshot?.state)) return `<section class="play-menu pe-screen" aria-labelledby="playTitle"><header class="pl-head pe-head"><button class="pl-back" data-act="playHome" aria-label="Back to Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><div class="pl-head-title"><p class="eyebrow">Play</p><h1 id="playTitle" tabindex="-1">${GATE_TITLE[view] || 'Your Play collection'}</h1></div></header><div class="pe-empty"><h2>${snapshot?.loading ? 'Opening your binder…' : 'Sign in to start collecting'}</h2>${snapshot?.loading ? '' : '<p>Your Play collection, coins and seals live with your account.</p><button class="btn" data-act="menu">Sign in</button>'}</div>${statusLine(snapshot)}</section>`;
   if (view === 'shop') return shopMarkup(snapshot, ui);
   if (view === 'packs') return packsMarkup(snapshot, ui);
   if (view === 'collection') return collectionMarkup(snapshot, ui);
