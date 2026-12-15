@@ -155,6 +155,8 @@ export async function ygoMeta({ fetchImpl = globalThis.fetch, now = Date.now(), 
     get("api/meta/ygo/decks?offset=40", YGO_UP.decks(40)).catch(() => []),
     server ? { results: [] } : get("api/meta/ygo/top?since=" + since, YGO_UP.top(since)).catch(() => ({ results: [] })),
   ]);
+  // Names for cover cards, only where this same snapshot's most-played list names the card.
+  const coverNames = new Map(((top && top.results) || []).filter((r) => r && r.card_number && r.name).map((r) => [String(r.card_number), String(r.name)]));
   const seenDecks = new Set();
   const decks = [...(Array.isArray(p0) ? p0 : []), ...(Array.isArray(p1) ? p1 : []), ...(Array.isArray(p2) ? p2 : [])]
     .filter((d) => { if (!d?.main_deck || !d.deckNum || seenDecks.has(String(d.deckNum))) return false; seenDecks.add(String(d.deckNum)); const date = sourceDate(d.submit_date); return !date || Date.parse(date) <= now && now - Date.parse(date) <= 90 * 864e5; })
@@ -173,6 +175,7 @@ export async function ygoMeta({ fetchImpl = globalThis.fetch, now = Date.now(), 
       extra: ids(d.extra_deck),
       side: ids(d.side_deck),
       cover: String(d.cover_card || ""),
+      coverName: coverNames.get(String(d.cover_card || "")) || "",
       url: d.pretty_url ? "https://ygoprodeck.com/deck/" + d.pretty_url : "",
     }));
   // Share by deck name, as the event reported it.
