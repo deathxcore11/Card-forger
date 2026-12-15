@@ -369,6 +369,7 @@ export function mountKit(env) {
   });
   ui.on('nav', e => { if (e.from === 'deckbox' || e.from === 'options') sync(); });
   ui.on('navstart', e => pushView(e.to));
+  ui.on('navstart', e => { if (e.to !== 'map' && e.to !== 'duelist') return; const d = DUELISTS[ui.state.dSelId || ui.state.duelist] || DUELISTS.kael; if (d.start) art(summonArt(d.start, 1)); });       /* (the field's own rule: src/sim/field.js makeField) */       /* the run's first summon card is drawn while the player picks a map, so the hand never starts on a blank card (review desk item 6) */
   ui.on('focus', n => { if (!SCREEN_FRONT.has(ui.cur)) return; const st = ui.dom.stage.getBoundingClientRect(), r = n.getBoundingClientRect(); if (!st.width) return; focusAt = [(r.left + r.width / 2 - st.left) / st.width, (r.top + r.height / 2 - st.top) / st.height]; if (env.view) env.view({ focus: focusAt }); });
   ui.on('nav', e => { pushView(); if (e.from === 'duelist' && e.to === 'board' && duelistOpen(meta(), S.duelist)) { save.last = Object.assign({}, save.last, { duelist: S.duelist }); env.persist(); } });       // the last duelist picked is the one the start screen shows next time
   // B on the pause screen resumes (the kit's own back); the title's back asks to leave, which a web page cannot do

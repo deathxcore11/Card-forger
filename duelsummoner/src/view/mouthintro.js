@@ -22,6 +22,7 @@ void main(){if(vUv.y<uCut)discard;vec2 cell=floor(vUv*vec2(40.,52.));vec2 p=(cel
  float e=smoothstep(1.,.86,r);gl_FragColor=vec4(c*e*uO,1.);}`;
 let haloTex = null;
 function halo() { if (haloTex) return haloTex; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.4, 'rgba(255,255,255,.35)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return (haloTex = new T.CanvasTexture(c)); }
+const _cl = new T.Vector3();
 const rgb = n => new T.Vector3(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
 const mixc = (a, b, k) => { const f = s => Math.round(((a >> s) & 255) + (((b >> s) & 255) - ((a >> s) & 255)) * k); return (f(16) << 16) | (f(8) << 8) | f(0); };
 
@@ -78,22 +79,35 @@ function mouthFX(parent, id, opt) {
   return { update, dispose() { for (const [, sp] of flares) sp.material.dispose(); L.dispose(); } };
 }
 
-// ---- the ground breaking: dust thrown up round the base and small stones that arc out and fall, as the face rises and as it sinks (blocks, on the ground)
+// ---- the ground breaking: first a plume of sand thrown up at the spot (the first beat reads as the sand stirring, not as litter), then dust round the base and
+// small stones that arc out, land and shrink away, as the face rises and as it sinks (blocks, in the map's own sand colours). Nothing is drawn within 3.5 m of the
+// camera, so the camera never flies through a block as it falls in
 function groundFX(parent, scale, c1, c2) {
-  const L = blockLayer(parent, scale, 420);
-  function burst(t, t0, t1, n, seed) {
+  const L = blockLayer(parent, scale, 520), cam = new T.Vector3(), near = 3.5 / scale; let camOn = false;
+  const put = (x, y, z, sx, sy, sz, c, ry) => { if (camOn && Math.hypot(x - cam.x, y - cam.y, z - cam.z) < near + sx) return; L.put(true, x, y, z, sx, sy, sz, c, ry); };
+  function burst(t, t0, t1, n, seed, life0) {
     if (t < t0 || t > t1 + 1.6) return;
     for (let i = 0; i < n; i++) {
-      const born = t0 + hh(i, seed) * (t1 - t0); if (t < born) continue; const ag = t - born, an = hh(i, seed + 1) * TAU, R0 = 30 + hh(i, seed + 2) * 14, q = hh(i, seed + 3), stone = i % 4 === 0, life = stone ? 1.5 : 1.3;
+      const born = t0 + hh(i, seed) * (t1 - t0); if (t < born) continue; const ag = t - born, an = hh(i, seed + 1) * TAU, R0 = 30 + hh(i, seed + 2) * 14, q = hh(i, seed + 3), stone = i % 4 === 0 && born > t0 + 0.35 * (t1 - t0), life = (stone ? 1.5 : 1.3) * (life0 || 1);
       if (ag > life) continue;
-      const x0 = Math.cos(an) * R0, z0 = Math.sin(an) * R0 * 0.55 + 6, out = stone ? 16 + q * 14 : 8 + q * 10, vy = stone ? 34 + q * 22 : 16 + q * 12, g = stone ? 60 : 9;
+      const x0 = Math.cos(an) * R0, z0 = Math.sin(an) * R0 * 0.55 + 6, out = stone ? 16 + q * 14 : 8 + q * 10, vy = stone ? 34 + q * 22 : 16 + q * 12, g = stone ? 60 : 9, fade = Math.min(1, (life - ag) / (life * 0.3));       // the last 30% of a life shrinks to nothing: no block pops away
       const x = x0 + Math.cos(an) * out * ag, z = z0 + Math.sin(an) * out * ag * 0.7, y = vy * ag - 0.5 * g * ag * ag; if (y < -1) continue;
-      if (stone) { const k = 1.1 + q * 1.3; put(x, Math.max(0.5, y), z, k, k * 0.8, k, i % 3 ? c2 : c1, ag * 4 + q * 6); }
+      if (stone) { const k = (1.1 + q * 1.3) * fade; put(x, Math.max(0.5, y), z, k, k * 0.8, k, i % 3 ? c2 : c1, ag * 4 + q * 6); }
       else { const k = (2.2 + q * 2.6) * (1 + ag * 1.4) * (1 - ag / life * 0.7); put(x, y + k * 0.4, z, k, k * 0.8, k, i % 2 ? c1 : c2); }
     }
   }
-  const put = (x, y, z, sx, sy, sz, c, ry) => L.put(true, x, y, z, sx, sy, sz, c, ry);
-  return { update(t, TM) { L.begin(); burst(t, 0.05, TM.part, 150, 11); burst(t, TM.shut, TM.sunk - 0.4, 110, 23); L.end(); }, dispose: () => L.dispose() };
+  function plume(t, t0, t1, n, seed) {       // sand stirring at the spot before anything shows: low puffs welling up out of a widening ring
+    if (t < t0 || t > t1 + 1.2) return;
+    for (let i = 0; i < n; i++) {
+      const born = t0 + hh(i, seed) * (t1 - t0); if (t < born) continue; const ag = t - born, life = 1.1 + hh(i, seed + 4) * 0.5; if (ag > life) continue;
+      const an = hh(i, seed + 1) * TAU, R0 = 6 + hh(i, seed + 2) * 30 * Math.min(1, (born - t0) / (t1 - t0) + 0.3), q = hh(i, seed + 3), u = ag / life;
+      const x = Math.cos(an) * (R0 + ag * 6), z = Math.sin(an) * (R0 + ag * 6) * 0.6 + 4, y = (14 + q * 20) * ag - 5 * ag * ag, k = (4.2 + q * 4) * (1 + u * 1.6) * (1 - u * u);
+      put(x, y + k * 0.4, z, k, k * 0.7, k, i % 3 ? c1 : c2);
+    }
+  }
+  return { update(t, TM, camLocal) {
+    camOn = !!camLocal; if (camOn) cam.copy(camLocal).multiplyScalar(1 / scale);
+    L.begin(); plume(t, 0, TM.part * 0.7, 90, 31); burst(t, TM.part * 0.25, TM.part, 150, 11); burst(t, TM.shut, TM.shut + 0.45 * (TM.sunk - TM.shut), 110, 23, 0.85); L.end(); }, dispose: () => L.dispose() };
 }
 
 // the mouth's meshes: the face with its hole, the two lips, the vortex disc behind the hole, a soft glow in front of it, its own effects and the ground breaking.
@@ -107,19 +121,19 @@ export function buildMouth(model, duelist, time, ground) {
   disc.position.set(0, (H.MY - H.pivot - 0.5) * v, 0); p.face.add(disc);
   const glow = new T.Sprite(new T.SpriteMaterial({ map: halo(), color: cols[3], blending: T.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 })); glow.scale.set(150 * v, 150 * v, 1); glow.position.set(0, (H.MY - H.pivot) * v, 18 * v); p.face.add(glow);
   const group = new T.Group(); group.add(bg.root);
-  const G = ground || {}, dark = tod === 'n' ? 0.5 : tod === 'm' ? 0 : 0.15, c1 = mixc(G.lit || 0xd8b878, 0, dark), c2 = mixc(G.lee || 0x9a7448, 0, dark + 0.1);
+  const G = ground || {}, dark = tod === 'n' ? 0.5 : tod === 'm' ? 0 : 0.15, c1 = mixc(G.lit || 0xd8b878, 0, dark), c2 = mixc(mixc(G.lit || 0xd8b878, 0x6a4422, 0.38), 0, dark);       /* both sand: the map's lee colour is a cool shadow tone and read as grey-blue rubble */
   const fx = mouthFX(bg.root, duelist, { scale: H.P * v, vortex: cols }), dirt = groundFX(group, H.P * v, c1, c2);
   return { group, bg, p, disc, glow, fx, dirt, v, H, tod, rest: { u: p.lipU.userData.rest.pos.clone(), l: p.lipL.userData.rest.pos.clone() } };
 }
 
 // poses the mouth at its timeline time t (TL from mouthplan.mouthTimeline); returns faceAt's numbers (open, up, ground shake)
-export function poseMouth(m, t, TL, reduce) {
+export function poseMouth(m, t, TL, reduce, camWorld) {
   const v = m.v, H = m.H, F = faceAt(t, TL, reduce);
   m.bg.root.position.set(F.shake * v, -SINK * v * (1 - F.up) - F.drop * v, 0);
   m.p.lipU.position.set(m.rest.u.x, m.rest.u.y + F.open * (H.MH + 5) * v, m.rest.u.z - F.open * 32 * v);
   m.p.lipL.position.set(m.rest.l.x, m.rest.l.y - F.open * (H.MY + 8) * v, m.rest.l.z);
   m.disc.material.uniforms.uO.value = F.open; m.disc.material.uniforms.uT.value = t; m.glow.material.opacity = F.open * (m.tod === 'n' ? 1 : m.tod === 'm' ? 0.6 : 0.9);
-  m.fx.update(t, TL); m.dirt.update(t, TL);
+  m.fx.update(t, TL); m.dirt.update(t, TL, camWorld ? m.group.worldToLocal(_cl.copy(camWorld)) : null);
   return F;
 }
 export function disposeMouth(m) { if (!m) return; m.fx.dispose(); m.dirt.dispose(); m.disc.geometry.dispose(); m.disc.material.dispose(); m.glow.material.dispose(); if (m.group.parent) m.group.parent.remove(m.group); }

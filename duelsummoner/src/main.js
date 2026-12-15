@@ -470,7 +470,7 @@ function mouthFrame(dt) {
   I.c = I.hold !== undefined ? I.hold : Math.min(I.len, I.c + dt); const TL = I.TL, t = I.t = timeAt(I.c, I.mode, TL); window.__dsMouthT = I.c;
   if (!I.opened && t >= TL.open - 0.03) { I.opened = true; SD.ui('mouth-open', I.id); const nm = $('mouthName'); if (nm && I.mode !== 'cut' && !(kit && kit.ui && kit.ui._fe)) nm.classList.add('on'); }       // (entered through a land's window, the kit's own place name is up)       // the open hit, on the downbeat the cue puts at open
   if (!I.shut && t >= TL.shut - 0.03) { I.shut = true; SD.ui('mouth-shut', I.id); const nm = $('mouthName'); if (nm) nm.classList.remove('on'); }       // the lips meet
-  I.pose = poseMouth(I.m, t, TL, I.rm || I.mode === 'cut'); I.rider = riderAt(t, TL);
+  I.pose = poseMouth(I.m, t, TL, I.rm || I.mode === 'cut', camera.position); I.rider = riderAt(t, TL);
   if (I.c >= I.len) { mouthEnd(); return; }       // the camera is already the run camera: nothing moves at the hand-over
 }
 const _mq = new T.Quaternion(), _mL = new T.Vector3(), _mo = new T.PerspectiveCamera(), _mS = new T.Vector3();       // (_mo: a camera, so lookAt points its -z at the target)
@@ -482,7 +482,12 @@ function mouthCam() {
   const n = I.rm || I.mode === 'cut' ? 0 : I.pose.ground, tt = performance.now() / 1000, j = n * 0.045;       // the soft ground shake: a slow, smooth wobble, never a jolt
   _mo.position.set(I.sx + S.dx * C.d + rx * C.side + j * Math.sin(tt * 31), I.sy + C.h + j * Math.sin(tt * 37 + 1.3), I.sz + S.dz * C.d + rz * C.side + j * Math.sin(tt * 29 + 2.1));
   _mS.set(g.x, g.y + 4.2 + C.lift * 0.8, g.z); _mL.set(g.x + S.dx * R.z, I.sy + 1.2 + R.y * 0.5, g.z + S.dz * R.z); _mS.lerp(_mL, C.look); _mo.lookAt(_mS);
-  camera.position.lerpVectors(_mo.position, camera.position, C.fall); _mq.copy(camera.quaternion); camera.quaternion.copy(_mo.quaternion).slerp(_mq, C.fall);       // the fall: from the intro camera into the run camera, which it equals at the end
+  if (C.fall <= 0) camera.position.copy(_mo.position);
+  else {       // the fall circles round the rider (radius and height eased, the shorter way round), so the camera never cuts through the rider on its way behind them
+    const ax = _mo.position.x - I.sx, az = _mo.position.z - I.sz, bx = camera.position.x - I.sx, bz = camera.position.z - I.sz, ra = Math.hypot(ax, az), rb = Math.hypot(bx, bz), a0 = Math.atan2(ax, az);
+    let da = Math.atan2(bx, bz) - a0; da = Math.atan2(Math.sin(da), Math.cos(da)); const f = C.fall, an = a0 + da * f, r = ra + (rb - ra) * f;
+    camera.position.set(I.sx + Math.sin(an) * r, _mo.position.y + (camera.position.y - _mo.position.y) * f, I.sz + Math.cos(an) * r); }
+  _mq.copy(camera.quaternion); camera.quaternion.copy(_mo.quaternion).slerp(_mq, C.fall);       // the fall: from the intro camera into the run camera, which it equals at the end
 }
 // the rider as the view draws it: out of the vortex on the card; the sim's own rider is put back right after the actors are drawn
 let mouthRide = null;

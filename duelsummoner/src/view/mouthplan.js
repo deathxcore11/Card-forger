@@ -11,7 +11,7 @@ export { sm as smooth };
 // the timeline of one mouth, from its sound's hit times (src/data/mouthcues.js): the face rises to part, the lips open by open, the card gathers in the
 // vortex from open - 0.2 and leaves on ride, landing on the spawn at land; the lips close from close and meet on shut, the face is gone at sunk; the camera
 // falls in behind the rider from shut to sunk, which is the end
-export function mouthTimeline(id) { const c = mouthCue(String(id || '').replace(/^mouth-/, '')); return Object.assign(c, { gather: c.open - 0.2, land: c.ride + 1.4, fall: c.shut, end: c.sunk }); }
+export function mouthTimeline(id) { const c = mouthCue(String(id || '').replace(/^mouth-/, '')); return Object.assign(c, { gather: c.open - 0.2, land: c.ride + 1.4, fall: c.shut + 0.5 * (c.sunk - c.shut), end: c.sunk + 0.45 }); }       /* the camera falls in only once the face is half down, and ends after it is gone: it never passes through the face (review desk item 5) */
 
 // how the opening's own clock (c, seconds since it started) maps onto the mouth's timeline (t):
 //  full: the whole mouth, as the sound times it (about 8.2 s); reduce (Reduce motion): the same, twice as fast, no shudder or shake;
@@ -42,10 +42,11 @@ export function riderAt(t, TL) {
 }
 
 // the intro camera in the mouth's frame, before it falls in: d metres out from the spawn (away from the mouth), h up, side to the right; look: 0 at the
-// face, 1 at the rider; lift: the once-only rise that shows the faces and the sky; fall: 0 the intro camera, 1 the run camera (smooth, so it ends exactly there)
+// face, 1 at the rider (it stops halfway, so the face keeps its top in frame); lift: the once-only rise that shows the faces and the sky; fall: 0 the intro camera, 1 the run camera (smooth, so it ends exactly there)
 export function camAt(t, TL, reduce) {
   const dolly = sm(t / TL.open), lift = reduce ? 0 : 1.7 * Math.pow(Math.sin(Math.PI * Math.max(0, Math.min(1, (t - TL.part) / (TL.close + 0.4 - TL.part)))), 2);
-  return { d: 7.2 - 1.8 * dolly, h: 1.7 + lift, side: 2.1 - 0.5 * dolly, lift, look: sm((t - TL.ride + 0.25) / (TL.land - TL.ride + 0.5)), fall: sm((t - TL.fall) / (TL.end - TL.fall)) };
+  const o = sm((t - TL.gather) / (TL.land - TL.gather + 0.3));       // as the card rides out the camera swings out to the side and back: the rider crosses clear of the face, and the whole face stays in frame with headroom
+  return { d: 7.2 - 1.8 * dolly + 1.1 * o, h: 1.7 + lift + 0.6 * o, side: 2.1 - 0.5 * dolly + 3.8 * o, lift, look: 0.5 * o, fall: sm((t - TL.fall) / (TL.end - TL.fall)) };
 }
 
 // the face's own movement: rise and sink (0 to 1 up), lips open (0 to 1), and its shudder in blocks: on the way up and down, a judder on each of the four

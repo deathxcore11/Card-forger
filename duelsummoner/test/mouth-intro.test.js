@@ -48,7 +48,7 @@ test('every mouth model id has its hit times, and the phases run in order', () =
   assert.equal(mouthId('wend', 'morning'), 'mouth-wend-m'); assert.equal(mouthId('senna', 'night'), 'mouth-senna-n'); assert.equal(seenKey('ruins', 'evening'), 'ruins|evening');
   assert.ok(Object.keys(MOUTH_CUES).length >= 93);
   for (const k of Object.keys(MOUTH_CUES)) { const T = mouthTimeline('mouth-' + k);
-    assert.ok(T.rise === 0 && T.part > 0 && T.part < T.open && T.gather < T.ride && T.ride < T.land && T.land < T.close && T.close < T.shut && T.shut < T.sunk && T.end === T.sunk, k);
+    assert.ok(T.rise === 0 && T.part > 0 && T.part < T.open && T.gather < T.ride && T.ride < T.land && T.land < T.close && T.close < T.shut && T.shut < T.sunk && T.fall > T.shut && T.fall < T.sunk && T.end > T.sunk, k);
     assert.equal(T.knocks.length, 4, k); assert.ok(T.knocks.every(x => x < T.part), k); }
   const W = mouthTimeline('mouth-wend-m'); assert.equal(W.open, 2.4); assert.equal(W.ride, 3.8286);       // the cue sheet's own times, not a shared default
   const D = mouthTimeline('mouth-nobody-e'); assert.equal(D.ride, 3.65);       // a face with no cue keeps the default timeline
@@ -56,7 +56,7 @@ test('every mouth model id has its hit times, and the phases run in order', () =
 
 test('the opening clock: full follows the cue, Reduce motion is half as long, the cut is 2 s and still shows the face open and the card out', () => {
   const T = mouthTimeline('mouth-wend-e');
-  assert.ok(Math.abs(playLength('full', T) - 8.1813) < 1e-9); assert.ok(Math.abs(playLength('reduce', T) - T.end / 2) < 1e-9); assert.equal(playLength('cut', T), CUT_LEN);
+  assert.ok(Math.abs(playLength('full', T) - 8.6313) < 1e-9); assert.ok(Math.abs(playLength('reduce', T) - T.end / 2) < 1e-9); assert.equal(playLength('cut', T), CUT_LEN);
   for (const mode of ['full', 'reduce', 'cut']) { let last = -1; const L = playLength(mode, T); for (let c = 0; c <= L + 1e-9; c += 0.01) { const t = timeAt(c, mode, T); assert.ok(t >= last - 1e-9, mode + ' runs forward'); last = t; } assert.ok(Math.abs(timeAt(L, mode, T) - T.end) < 1e-6, mode + ' ends at the end'); }
   const cut = c => timeAt(c, 'cut', T); assert.ok(cut(0.45) >= T.open - 1e-9, 'open by 0.45 s'); assert.ok(cut(1.45) >= T.land - 1e-9, 'the card has landed by 1.45 s');
   assert.ok(faceAt(cut(1.0), T, true).open > 0.99, 'the mouth is open while the card rides out');
