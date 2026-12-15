@@ -65,7 +65,7 @@ export function ownDeckFits(deck, pool) {
     counts.set(r.name, (counts.get(r.name) || 0) + q);
     if (!pool.has(String(r.name).toLowerCase())) outside.push(r.name);
   }
-  if (total < 60) return {ok: false, reason: `${total} cards. Story decks need 60.`};
+  if (total < 60) return {ok: false, reason: `${total} card${total === 1 ? "" : "s"}. Story decks need 60.`};
   if ([...counts.values()].some(q => q > 4)) return {ok: false, reason: 'More than 4 copies of a card.'};
   if (outside.length) return {ok: false, reason: `${outside.length} card${outside.length === 1 ? ' is' : 's are'} from outside this act, like ${outside[0]}.`};
   return {ok: true, reason: ''};

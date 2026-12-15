@@ -335,9 +335,9 @@ export function mtgConstructedPower(deck, catalog, key, size = 60) {
     cards: offPlan.slice(0, 8).map((x) => ({ name: `${x.r.name} — ${x.why}`, qty: x.r.qty })),
     why: offN ? `${offN} card${offN === 1 ? "" : "s"} work against a ${plan.toLowerCase()} plan: ${offPlan.slice(0, 3).map((x) => `${x.r.name} (${x.why})`).join("; ")}. Swap them for cards that do what the deck is trying to do.` : `No recognized conflicts with a ${plan.toLowerCase()} plan. This does not establish that every ability is supported or that the deck executes competitively.` });
   if (lin) parts.push({ ...part("Critical", `Critical mass · ${lin.name}`, `${lin.enablers} ${lin.unit}`, `${lin.target}+`, lin.enablers / lin.target, 10, "Linear decks get better with every matching card and fall apart below a threshold."),
-    why: lin.enablers >= lin.target ? `${lin.enablers} ${lin.unit} feed ${lin.payoffs} payoffs: dense enough that the payoffs work most games.` : `${lin.payoffs} cards pay off ${lin.unit}, but only ${lin.enablers} are in the deck. Linear decks need about ${lin.target}; below that the payoffs are blank cards half the time.` });
+    why: lin.enablers >= lin.target ? `${lin.enablers} ${lin.unit} feed ${lin.payoffs} payoffs: dense enough that the payoffs work most games.` : `${lin.payoffs} ${lin.payoffs === 1 ? "card pays" : "cards pay"} off ${lin.unit}, but only ${lin.enablers} ${lin.enablers === 1 ? "is" : "are"} in the deck. Linear decks need about ${lin.target}; below that the payoffs are blank cards half the time.` });
   else if (plan === "Midrange" && !theme) parts.push({ ...part("Value", "Card advantage", value, Math.round(10 * scale), value / (10 * scale), 8, "Good-stuff midrange wins by out-valuing: cards that replace themselves or answer something while adding a body."),
-    why: `${value} cards generate extra value (draw, enters-the-battlefield removal or tokens, planeswalkers). Midrange with no synergy needs about ${Math.round(10 * scale)} to grind the opponent out.` });
+    why: `${value} ${value === 1 ? "card generates" : "cards generate"} extra value (draw, enters-the-battlefield removal or tokens, planeswalkers). Midrange with no synergy needs about ${Math.round(10 * scale)} to grind the opponent out.` });
   caps.push(offN / Math.max(1, nSpell) > 0.3 ? { key: "Plan", max: 62, label: "No clear plan", why: `${offN} of ${nSpell} spells pull against the ${plan.toLowerCase()} plan. A deck that tries to do two things does neither well.` } : null);
   caps.push(lin && lin.enablers < lin.target * 0.7 ? { key: "Critical", max: 66, label: "Below critical mass", why: `Built around ${lin.unit} with only ${lin.enablers} of them: the ${lin.payoffs} payoffs do little most games.` } : null);
   if (colors.length > 0) parts.push(part("Colors", "Color sources", colors.map((k) => `${k} ${Math.round(src[k] || 0)}`).join(" · "), "enough per color", colorRatio, 8, "Main colors want about 14 sources in 60 cards, splashes about 9. "+sourceNote));
@@ -373,14 +373,14 @@ export function mtgConstructedPower(deck, catalog, key, size = 60) {
   const names = (re) => evidence(spells.filter((r) => re.test(text(r.c))));
   const ev = { Mana: evidence(lands), Interaction: evidence(spells.filter(r => cardProfile(r.c).interaction.effective)), Flow: evidence(flowRows), Threats: evidence(spells.filter((r) => /Creature|Planeswalker/.test(type(r.c)))), Consistency: evidence(spells.filter((r) => r.qty <= 2 && !legendary(r.c))), Curve: evidence(spells.filter((r) => Number(r.c.cmc) >= 5)) };
   const whyOf = {
-    Mana: Math.abs(nLand - idealLands) <= 1 ? `${nLand} lands is close to the rough ${idealLands}-land estimate for this curve${theme === "Landfall" ? "; landfall also rewards additional lands" : ""}. Only ${cheapHelp} copies provide mapped help at two mana or less; paid alternatives are costed separately.` : nLand < idealLands ? `${nLand} lands for an average spell cost of ${avg.toFixed(2)}: the rough curve estimate is ${idealLands}, suggesting a risk of missed land drops.` : `${nLand} lands against a rough ${idealLands}-land curve estimate. Check mana sinks and actual games before cutting lands; this is not a validated optimum.`,
+    Mana: Math.abs(nLand - idealLands) <= 1 ? `${nLand} lands is close to the rough ${idealLands}-land estimate for this curve${theme === "Landfall" ? "; landfall also rewards additional lands" : ""}. Only ${cheapHelp} ${cheapHelp === 1 ? "copy provides" : "copies provide"} mapped help at two mana or less; paid alternatives are costed separately.` : nLand < idealLands ? `${nLand} lands for an average spell cost of ${avg.toFixed(2)}: the rough curve estimate is ${idealLands}, suggesting a risk of missed land drops.` : `${nLand} lands against a rough ${idealLands}-land curve estimate. Check mana sinks and actual games before cutting lands; this is not a validated optimum.`,
     Curve: `Spells average ${avg.toFixed(2)} mana; a ${plan.toLowerCase()} deck wants ${T.curve} or less. The 5+ drops listed are the first to look at.`,
     Consistency: `Only ${Math.round(redundancy * 100)}% of spells are 3–4-ofs. The 1–2-ofs listed show up in a minority of games.`,
     Interaction: `${hardInteraction} answer copies and ${tempoInteraction} temporary-interaction copies (${interaction} effective units). ${plan} uses a rough target of ${Math.round(T.inter * scale)}; tap and airbend buy time but do not permanently remove a threat.`,
     Threats: `${threats} ${plan === "Control" ? "win conditions" : "threats"}${threatQ < 0.95 ? ` (creatures counted by quality: ${Math.round(threatQ * 100)}% of a fair rate)` : ""}${burn ? `, with ${burn} burn spells counted as half a threat each` : ""}; about ${Math.round(T.threats * scale)} keeps pressure on after removal.`,
     Flow: `${flow} supported draw/selection copies, about ${effectiveFlow.toFixed(1)} effective units after mapped costs and conditions. Cycling/channel require discarding the card and paying their own cost, not its creature casting cost; absent mandatory sacrifice fodder is excluded.`,
     Colors: `Color sources: ${colors.map((k) => `${k} ${Math.round(src[k] || 0)}`).join(", ")}. A main color wants about 14 sources in 60 and a splash about 9. ${sourceNote}`,
-    Synergy: `${themeCount} cards feed the ${theme?.toLowerCase()} plan; about ${Math.round(10 * scale)} makes it reliable.`,
+    Synergy: `${themeCount} ${themeCount === 1 ? "card feeds" : "cards feed"} the ${theme?.toLowerCase()} plan; about ${Math.round(10 * scale)} makes it reliable.`,
   };
   for (const x of parts) {
     if (ev[x.key]) x.cards = ev[x.key];
@@ -554,7 +554,7 @@ export function ygoPower(rows, f = {}) {
     { ...part("Focus", lead ? "Focus · " + lead[0] : "Archetype focus", Math.round(focus * 100) + "%", "35%+", focus / 0.35, 6, "Most competitive decks are built around one archetype's engine."),
       why: lead ? `${lead[0]} is ${Math.round(focus * 100)}% of the deck. Below about a third, the engine doesn't show up reliably.` : "No archetype holds the deck together, so cards rarely search or support each other." },
     { ...part("Bricks", "Dead draws", q(bricks) + q(garnets), "≤ 2", 1 - Math.max(0, q(bricks) + q(garnets) - 2) / 6, 6, "Cards that do nothing when drawn: big monsters you can't summon, or cards meant to be sent from the Deck."),
-      cards: evidence([...bricks, ...garnets]), why: `${q(bricks) + q(garnets)} cards are dead in hand. ${P(S("brick"))} of hands have two of them and no starter.` },
+      cards: evidence([...bricks, ...garnets]), why: `${((n) => n === 1 ? "1 card is" : `${n} cards are`)(q(bricks) + q(garnets))} dead in hand. ${P(S("brick"))} of hands have two of them and no starter.` },
   ];
   // Decks whose main deck summons from the Extra Deck (Xyz, Rank-Up, Fusion, Synchro, Link) are
   // crippled without one; for them an empty Extra Deck is a major hole, not a minor gap.
@@ -607,7 +607,7 @@ export function ygoPower(rows, f = {}) {
     unknown,
     starterEvidence,
     stats: { N, E, starters: q(starters), extenders: q(extenders), handtraps: q(hts), negates: q(negs), breakers: q(breakers), startOdds: S("open"), second: S("second"), engine: q(engine), nonEngine: q(nonEngine) },
-    profile: [["Engine", `${q(engine)} cards`], ["Non-engine", `${q(nonEngine)} cards`], ["Starters", q(starters)], ["Unverified search", q(conditionalSearch)], ["Hand traps", q(hts)], ["Extra Deck", Number.isFinite(f.extra)?`${E}/${f.extra||0}`:`${E} · no size cap`]],
+    profile: [["Engine", `${((n) => `${n} card${n === 1 ? "" : "s"}`)(q(engine))}`], ["Non-engine", `${((n) => `${n} card${n === 1 ? "" : "s"}`)(q(nonEngine))}`], ["Starters", q(starters)], ["Unverified search", q(conditionalSearch)], ["Hand traps", q(hts)], ["Extra Deck", Number.isFinite(f.extra)?`${E}/${f.extra||0}`:`${E} · no size cap`]],
     sims: [
       { label: "Going first: opens a starter", p: S("open"), target: 0.88, note: `${firstTurnCards} cards; format-specific first-turn scenario` },
       { label: "Going first: starter + interaction", p: S("full"), target: 0.6, note: `${firstTurnCards} cards; format-specific first-turn scenario` },
@@ -817,11 +817,11 @@ export function ptcgPower(rows, f = {}) {
     .sort((a, b) => b.p - a.p);
   const thin = lines.filter((l) => l.thin);
   const parts = [
-    { ...part("Size", "Deck size", N, 60, N === 60 ? 1 : 0, 8, "Pokémon decks are exactly 60 cards."), why: `${N} cards. The deck must be exactly 60 to be legal.` },
+    { ...part("Size", "Deck size", N, 60, N === 60 ? 1 : 0, 8, "Pokémon decks are exactly 60 cards."), why: `${N} card${N === 1 ? "" : "s"}. The deck must be exactly 60 to be legal.` },
     { ...part("Basics", "Basic Pokémon", basics, "10–14", 1 - Math.max(0, mull - 0.12) / 0.25, 10, `${Pc(mull)} of opening hands have no Basic (a mulligan).`),
       cards: evidence(by("basic")), why: `${basics} Basics means ${Pc(mull)} of games start with a mulligan, giving your opponent free cards. Most lists play 10–14.` },
     { ...part("Draw", "Draw power", Math.round(effectiveDraw*10)/10, 8, effectiveDraw / 8, 14, "Draw-source equivalents, adjusted for shared Ability limits and supported Energy prerequisites. An estimate, not cards drawn per turn.", "Draw"),
-      cards: evidence(draws), why: `${q(draws)} copies with supported draw effects provide about ${effectiveDraw.toFixed(1)} draw-source equivalents after shared-use limits and Energy prerequisites. Multiple copies improve access, but a shared once-per-turn Ability does not provide an independent use per copy. Other activation conditions still need playtesting.` },
+      cards: evidence(draws), why: `${((n) => n === 1 ? "1 copy with supported draw effects provides" : `${n} copies with supported draw effects provide`)(q(draws))} about ${effectiveDraw.toFixed(1)} draw-source equivalents after shared-use limits and Energy prerequisites. Multiple copies improve access, but a shared once-per-turn Ability does not provide an independent use per copy. Other activation conditions still need playtesting.` },
     { ...part("Start", "Turn-1 draw or search", Pc(S("out")), "90%+", S("out") / 0.9, 10, "Share of games with a draw or search card in your first 8 cards (after mulligans and Prizes)."),
       why: `${Pc(1 - S("out"))} of games start with no draw or search card at all, so you're stuck with your opening hand.` },
     { ...part("Search", "Search", q(searches), 8, q(searches) / 8, 12, "Ultra Ball, Nest Ball, Buddy-Buddy Poffin and search Abilities find your attackers on time."),

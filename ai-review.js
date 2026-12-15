@@ -117,7 +117,7 @@ export function deckFacts(game, rows, p) {
   if (m?.deck) f.push(`Closest tournament list: ${m.archetype || m.deck.name}, ${pct(m.sim || 0)} similar, ${m.deck.place || ''} at ${m.deck.event || 'an event'}${m.missing?.length ? '. That list plays these you don\'t: ' + names(m.missing, 10) : ''}${m.extra?.length ? '. You play these it doesn\'t: ' + names(m.extra, 10) : ''}`);
   if (p.ctx?.coreMissing?.length) f.push('Core cards of the archetype missing: ' + names(p.ctx.coreMissing));
   if (p.ctx?.field?.length) f.push('Field: ' + p.ctx.field.slice(0, 6).map(x => `${x.name} ${pct(x.share || 0)}`).join(', '));
-  for (const a of p.strategicRisk?.axes || []) f.push(`Exposed to hate: ${a.label} (${a.copies} copies: ${names(a.cards, 5)})${a.threats?.length ? '; answers seen in the field: ' + names(a.threats, 4) : ''}`);
+  for (const a of p.strategicRisk?.axes || []) f.push(`Exposed to hate: ${a.label} (${a.copies} ${a.copies === 1 ? "copy" : "copies"}: ${names(a.cards, 5)})${a.threats?.length ? '; answers seen in the field: ' + names(a.threats, 4) : ''}`);
   if (p.upgrades?.adds?.length) f.push('Same-archetype lists also play: ' + names(p.upgrades.adds, 8));
   for (const i of p.readiness?.issues || []) f.push('Deck check: ' + i);
   return f.slice(0, 90);

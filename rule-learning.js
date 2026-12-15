@@ -87,7 +87,7 @@ function renderBook(root){
  const state=stateFor(root);if(!state.pack)return;
  const hits=searchRulebook(state.pack,state.query,state.doc,state.chapter),box=root.querySelector('[data-rule-results]');
  box.innerHTML=hits.slice(0,state.limit).map(e=>`<details ${state.query&&normalizeRuleId(e.id)===normalizeRuleId(state.query)?'open':''}><summary><b>${esc(e.title)}</b><small>${esc(state.pack.sources[e.doc].title)} · ${esc(state.pack.sources[e.doc].date)} · PDF page ${e.page}</small></summary><p class="rule-source-text">${ruleEntryText(e.text,state.pack.game)}</p>${ruleReferenceButton(entryReference(state.game,e.id,e.title),'Open this exact rule')}${sourceLink(state.pack.sources[e.doc],e.page)}</details>`).join('')||'<p class="muted">No matching rules. Try a shorter term or another book.</p>';
- root.querySelector('[data-rule-result-count]').textContent=`${hits.length} results · showing ${Math.min(state.limit,hits.length)}`;root.querySelector('[data-rule-more]').hidden=hits.length<=state.limit;
+ root.querySelector('[data-rule-result-count]').textContent=`${((n) => `${n} result${n === 1 ? "" : "s"}`)(hits.length)} · showing ${Math.min(state.limit,hits.length)}`;root.querySelector('[data-rule-more]').hidden=hits.length<=state.limit;
 }
 async function openBook(root,trigger){
  const state=stateFor(root),g=root.dataset.game,seq=++state.seq,notice=root.querySelector('[data-rule-notice]');state.libraryTrigger=trigger||state.libraryTrigger;showView(root,state,'library');notice.textContent='Opening the reference…';root.querySelector('[data-rule-book-retry]').hidden=true;reveal(root.querySelector('[data-library-heading]'));

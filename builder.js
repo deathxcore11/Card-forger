@@ -374,7 +374,7 @@ function buildDeckOnce({ format, seeds = [], base = [], catalog, available = () 
       const n=Math.min(maxCopies(c)-qtyOf(c),needPolicy.target-placed,landTarget-landsIn());
       for(let k=n;k>=1;k--)if(canAfford(costFor(c,qtyOf(c),qtyOf(c)+k))){put(c,k,`${need.subtype} for ${lead?.name||seeds[0]?.name}`);placed+=k;if(!makes(c))colorless+=k;break;}
     }
-    if(placed<needPolicy.minimum)warnings.push(`Only ${placed} ${need.subtype} lands could be added from the loaded, legal and affordable cards; ${lead?.name||seeds[0]?.name} needs ${need.subtype}s.`);
+    if(placed<needPolicy.minimum)warnings.push(`Only ${placed} ${need.subtype} land${placed === 1 ? "" : "s"} could be added from the loaded, legal and affordable cards; ${lead?.name||seeds[0]?.name} needs ${need.subtype}s.`);
   }
   const cardConditions=commanderCardConditions(lead||seeds[0]),primaryNeeds=primaryInputRequirements(lead||seeds[0]),conditionBoost=c=>(cardConditions.some(condition=>condition.matches(c))?8:0)+primaryNeeds.reduce((n,need)=>n+(need.match(c)?8*need.priority(c):0),0);
   const needBoost=c=>landNeeds.reduce((n,need)=>n+landSubtypeRoles(c,need.subtype).reduce((s,r)=>s+({fetch:8,grant:8,tutor:5,setup:3,payoff:4}[r.kind]||0),0),0);
@@ -637,7 +637,7 @@ function buildDeckOnce({ format, seeds = [], base = [], catalog, available = () 
       let take=0;
       for(let n=wanted;n>=1;n--)if(canAfford(costFor(c,qtyOf(c),qtyOf(c)+n),0,false)){take=n;break;}
       if(take)put(c,take,stock(c.name)>=qtyOf(c)+take?"Basic land you own":unitCost(c)===null?"Unpriced basic land; cost unverified":"Basic mana source");
-      if(take<wanted)warnings.push(`${wanted-take} ${name} copies could not be added within the verified purchase budget.`);
+      if(take<wanted)warnings.push(`${((n) => `${n} ${name} ${n === 1 ? "copy" : "copies"}`)(wanted-take)} could not be added within the verified purchase budget.`);
     }
   }
 
@@ -654,7 +654,7 @@ function buildDeckOnce({ format, seeds = [], base = [], catalog, available = () 
     const seedKept=seeds.every(seed=>isLand(seed)||economical.cards.some(r=>cardKey(r.name)===cardKey(seed.name)));
     if(seedKept && economical.open<open)return economical;
   }
-  if (open) warnings.push(`${open} slots still open — raise the budget or add more cards to your collection.`);
+  if (open) warnings.push(`${open} slot${open === 1 ? "" : "s"} still open — raise the budget or add more cards to your collection.`);
   if(spent>budget+1e-6)warnings.push("Existing or required cards exceed the requested purchase budget; this is not an under-budget deck.");
   if (unknown) warnings.push(`${unknown} card${unknown > 1 ? "s have" : " has"} no current price.`);
   if(unknown)warnings.push("Purchase cost is unverified; unknown quotes are not free cards.");

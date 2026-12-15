@@ -46,7 +46,7 @@ export function inspectCommanderCardConditions(rows,{commander='',atLeastOne}={}
  for(const condition of commanderCardConditions(lead)){
   const matches=library.filter(r=>condition.matches(r.card)),copies=quantity(matches),seen=Math.min(N,condition.seen),access=N?atLeastOne(N,copies,seen):0,
    status=library.some(r=>!r.card||!printedType(r.card))?'unverified':copies===0?'insufficient':access<.6?'partial':'supported';
-  groups.push({kind:condition.kind,label:condition.label,source:'commander',status,copies,library:N,seen,access,cards:matches.map(r=>({name:r.name||r.card.name,qty:r.qty})),evidence:condition.evidence,summary:copies+' eligible library copies; '+Math.round(access*100)+'% chance of at least one in '+seen+' cards. '+condition.limitation});
+  groups.push({kind:condition.kind,label:condition.label,source:'commander',status,copies,library:N,seen,access,cards:matches.map(r=>({name:r.name||r.card.name,qty:r.qty})),evidence:condition.evidence,summary:copies+(copies===1?' eligible library copy; ':' eligible library copies; ')+Math.round(access*100)+'% chance of at least one in '+seen+' cards. '+condition.limitation});
   if(!copies)issues.push(condition.label+': no eligible library cards found for the printed commander ability.');
   else if(status!=='supported')notes.push(condition.label+': '+Math.round(access*100)+'% access, below the declared 60% coverage target; this ability remains '+status+'.');
   notes.push(condition.limitation);

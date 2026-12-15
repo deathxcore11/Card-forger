@@ -188,7 +188,7 @@ function reasonsFor(game, me, op, log) {
     const a = median(L.map((g) => g.base)), b = median(L.map((g) => g.opBase)), sm = avg(L.map((g) => g.slowMe)), so = avg(L.map((g) => g.slowOp));
     return [
       a === b ? `Both decks close around turn ${a} on their own.` : a < b ? `You're faster: you close around turn ${a}, they need until turn ${b}.` : `They're faster: they close around turn ${b}, you need until turn ${a}.`,
-      sm >= 0.4 ? `Their ${op.inter} answers cost you about ${sm.toFixed(1)} turn${sm >= 1.5 ? "s" : ""} per game.` : `Their interaction (${op.inter} cards) barely slows you.`,
+      sm >= 0.4 ? `Their ${op.inter} answers cost you about ${sm.toFixed(1)} turn${sm >= 1.5 ? "s" : ""} per game.` : `Their interaction (${op.inter} card${op.inter === 1 ? "" : "s"}) barely slows you.`,
       so >= 0.4 ? `Your ${me.inter} answers cost them about ${so.toFixed(1)} turn${so >= 1.5 ? "s" : ""}.` : me.inter < 6 ? `You have little interaction (${me.inter}) to slow them down.` : `Your answers rarely slow their clock.`,
     ];
   }

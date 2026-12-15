@@ -455,7 +455,7 @@ export function gameBinders(active = game()) {
     const v = g === "mtg" ? null : collectionValue(g),
       mtgCopies = g === "mtg" ? S.state.collection.reduce((a, e) => a + e.qty, 0) : 0,
       decks = g === "mtg" ? S.state.decks.length : gs(g).decks.length;
-    return `<button class="game-choice gc-${g}" style="--game-color:${GAME_COLOR[g]}" data-act="setGame" data-game="${g}" aria-pressed="${g===active}"><span class="game-choice-icon">${GAME_ICON[g]}</span><span><b>${esc(GAMES[g].name)}</b><small>${g === "mtg" ? mtgCopies : v.copies} cards · ${decks} decks</small></span><span class="game-choice-check" aria-hidden="true">${g===active ? ICON.check : ""}</span></button>`;
+    return `<button class="game-choice gc-${g}" style="--game-color:${GAME_COLOR[g]}" data-act="setGame" data-game="${g}" aria-pressed="${g===active}"><span class="game-choice-icon">${GAME_ICON[g]}</span><span><b>${esc(GAMES[g].name)}</b><small>${((n) => `${n} card${n === 1 ? "" : "s"}`)(g === "mtg" ? mtgCopies : v.copies)} · ${decks} deck${decks === 1 ? "" : "s"}</small></span><span class="game-choice-check" aria-hidden="true">${g===active ? ICON.check : ""}</span></button>`;
   }).join("")}</section>`;
 }
 
@@ -859,7 +859,7 @@ export function tcgCardSheet(c, sctx = {}) {
         <span class="print-prices"><a class="pp buy" href="${esc(safeHref(s.url || `https://www.tcgplayer.com/search/yugioh/product?productLineName=yugioh&q=${encodeURIComponent(s.code+' '+s.rarity)}`))}" target="_blank" rel="noopener noreferrer" aria-label="Buy the ${esc(s.code)} printing">Buy</a><span class="pwp"><small>reference</small>${s.quotes?.length ? s.quotes.map(q=>`<span class="printing-quote"><small>${esc(q.edition)} · ${referenceLabel(referenceQuote(q)?.kind)}</small>${usd(referenceQuote(q)?.value)}</span>`).join("") : s.price ? usd(s.price) : "Unavailable"}</span></span>
       </div>`,
             )
-            .join("")}</div><p class="foot">${c.sets.length} printings, priciest first. Thumbnails are reference art; inspect the seller’s edition and rarity. Tap a printing to open its set.</p>`
+            .join("")}</div><p class="foot">${((n) => `${n} printing${n === 1 ? "" : "s"}`)(c.sets.length)}, priciest first. Thumbnails are reference art; inspect the seller’s edition and rarity. Tap a printing to open its set.</p>`
     : "";
   const prices =
     g === "ptcg"
@@ -878,7 +878,7 @@ export function tcgCardSheet(c, sctx = {}) {
   <div class="cs-overview-head" data-overview-only ${tab === "overview" ? "" : "hidden"}>${emblemChips(g, c)}
   <div class="cs-meta">
     ${tcgDetailSetSummary(c,sctx)}
-    ${!c.set && c.archetype ? `<button class="link small card-archetype" data-act="tArchetype" data-name="${esc(c.archetype)}">${esc(c.archetype)} · Archetype · ${c.sets?.length || 0} printings ›</button>` : ""}
+    ${!c.set && c.archetype ? `<button class="link small card-archetype" data-act="tArchetype" data-name="${esc(c.archetype)}">${esc(c.archetype)} · Archetype · ${((n) => `${n} printing${n === 1 ? "" : "s"}`)(c.sets?.length || 0)} ›</button>` : ""}
     ${compactPriceSummary(g,c,buyContext(g,c,sctx,S.state),p.usd==null?lastQuote(g,c):null)}
   </div></div>
   ${panel("overview", tab, (g==='ygo'?ygoPreviewSelectors(c,sctx):'')+overview)}
@@ -1456,7 +1456,7 @@ export function tcgDeck(id) {
     actions:[
       {label:"War Chest",primary:true,attrs:`data-act="tDeckTab" data-deck="${esc(d.id)}" data-id="playtest"`},
       {label:`Export ${SOURCES[g].exportExt === "ydk" ? ".ydk" : "list"}`,attrs:`data-act="tDeckExport" data-id="${esc(d.id)}"`},{label:"Game Night",attrs:`data-act="gameNight"`}],
-    status:`${buildCheck && (!buildCheck.ready || !buildCheck.purchaseEstimateVerified || buildCheck.summoningReview.length) ? `<p class="small warn-text ds-status">${buildCheck.open ? `Incomplete draft: ${buildCheck.open} slots remain. ` : !buildCheck.legalChecked ? "Draft: deck checks still need review. " : buildCheck.missingRequiredSeeds.length ? `Draft: required build-around card missing: ${esc(buildCheck.missingRequiredSeeds.map(s => s.name).join(", "))}. ` : buildCheck.missingEnergy ? `Draft: ${buildCheck.missingEnergy} intended Energy copies are still missing. ` : !buildCheck.ready ? "Draft: the requested purchase budget is not verified. " : ""}${buildCheck.summoningReview.length ? `${buildCheck.coreRouteUnverified ? `${buildCheck.ready ? "Complete list" : "Draft"}, core route unverified` : `${buildCheck.ready ? "Complete list" : "Draft"} · Extra Deck summoning needs review`}. ${esc(buildCheck.summoningReview.map(x => x.explanation).join(" "))} ` : ""}${buildCheck.unpricedPurchaseCopies ? `Known purchase subtotal only; ${buildCheck.unpricedPurchaseCopies} missing copies are unpriced. Total purchase cost is unverified, not free.` : ""}</p>` : ""}`})}
+    status:`${buildCheck && (!buildCheck.ready || !buildCheck.purchaseEstimateVerified || buildCheck.summoningReview.length) ? `<p class="small warn-text ds-status">${buildCheck.open ? `Incomplete draft: ${buildCheck.open} ${buildCheck.open === 1 ? "slot remains" : "slots remain"}. ` : !buildCheck.legalChecked ? "Draft: deck checks still need review. " : buildCheck.missingRequiredSeeds.length ? `Draft: required build-around card missing: ${esc(buildCheck.missingRequiredSeeds.map(s => s.name).join(", "))}. ` : buildCheck.missingEnergy ? `Draft: ${buildCheck.missingEnergy} intended Energy copies are still missing. ` : !buildCheck.ready ? "Draft: the requested purchase budget is not verified. " : ""}${buildCheck.summoningReview.length ? `${buildCheck.coreRouteUnverified ? `${buildCheck.ready ? "Complete list" : "Draft"}, core route unverified` : `${buildCheck.ready ? "Complete list" : "Draft"} · Extra Deck summoning needs review`}. ${esc(buildCheck.summoningReview.map(x => x.explanation).join(" "))} ` : ""}${buildCheck.unpricedPurchaseCopies ? `Known purchase subtotal only; ${buildCheck.unpricedPurchaseCopies} missing copies are unpriced. Total purchase cost is unverified, not free.` : ""}</p>` : ""}`})}
   <nav class="tabs" role="tablist">${[["cards", "Cards", "cardStack"], ["rules", "Rules", "book"], ["insights", "Power", "trophy"], ["playtest", "War Chest", "random"]].map(([id, l, icon]) => `<button role="tab" aria-selected="${tab === id}" class="${tab === id ? "on" : ""}" data-act="tDeckTab" data-deck="${esc(d.id)}" data-id="${id}">${labelIcon(icon)}${l}</button>`).join("")}</nav>
   <div class="deck-body">${tab === "rules" ? interactiveRules(g, {format:d.format}) : tab === "insights" ? tcgPowerPage(g, d, f, s) : tab === "playtest" ? warChestMarkup({deck:{id:d.id,name:d.name},resume:chestResume(g)}) + `<section class="wc-draw" id="chestDraw"><h3>Draw a hand</h3>${deckPlaytest(g, d, f)}</section>` : tab === "versions" ? deckVersions(g, d) : deckCardsTab(g, d, f, s, issues)}</div>`;
 }
@@ -1514,7 +1514,7 @@ function deckCardsTab(g, d, f, s, issues) {
       }`;
     })
     .join(""),{controls:false})}
-  <section class="panel">${s.total ? `<div class="row between"><span>${s.total - s.owned} cards to get</span><b>${usd(s.buy)}${s.unknown ? ` + ${s.unknown} unpriced` : ""}</b></div>` : ""}
+  <section class="panel">${s.total ? `<div class="row between"><span>${((n) => `${n} card${n === 1 ? "" : "s"}`)(s.total - s.owned)} to get</span><b>${usd(s.buy)}${s.unknown ? ` + ${s.unknown} unpriced` : ""}</b></div>` : ""}
   <div class="actions wrap">${g === "ptcg" && s.total > s.owned ? `<button class="btn small" data-act="tDeckCheapest" data-id="${esc(d.id)}" title="Same cards, cheapest legal printings">Cheapest printings</button>` : ""}${s.total > s.owned ? `<button class="btn ghost small" data-act="tDeckCopyMissing" data-id="${esc(d.id)}">${actionIcon("bag")}<span>Buy on TCGplayer</span></button>` : ""}<button class="btn ghost small" data-act="tDeckExport" data-id="${esc(d.id)}">↓ Export ${SOURCES[g].exportExt === "ydk" ? ".ydk" : "list"}</button><button class="btn ghost small" data-act="tDeckRefresh" data-id="${esc(d.id)}">⟳ Refresh prices</button></div>
   <p class="foot">Owned counts every copy in your ${esc(GAMES[g].short)} collection${g === "ptcg" ? " (Pokémon by exact card; Trainers and Energy by name)" : ""}. Prices are daily market estimates.</p></section>`;
 }
@@ -1668,7 +1668,7 @@ function deckInsights(g, d, f, s, inPage = false) {
       const fr = (cardOf(g, r.cardId)?.frame || "other").replace("_pendulum", "");
       extraKinds[fr] = (extraKinds[fr] || 0) + r.qty;
     }
-    return `${powerHtml}<section class="panel"><h3>Main Deck · ${N} cards</h3>${bars([["Monsters", count("Monster"), N], ["Spells", count("Spell"), N], ["Traps", count("Trap"), N]])}
+    return `${powerHtml}<section class="panel"><h3>Main Deck · ${N} card${N === 1 ? "" : "s"}</h3>${bars([["Monsters", count("Monster"), N], ["Spells", count("Spell"), N], ["Traps", count("Trap"), N]])}
       ${Object.keys(extraKinds).length ? `<p class="small">Extra Deck: ${Object.entries(extraKinds).map(([k, n]) => `${n} ${esc(k[0].toUpperCase() + k.slice(1))}`).join(" · ")}</p>` : ""}</section>
     <section class="panel"><h3>Monster levels</h3>${levelChart(levels)}<p class="foot">Level 5–6 monsters need 1 Tribute, 7+ need 2, unless their text says otherwise.</p></section>
     <section class="panel"><h3>Card by card</h3>
@@ -1685,7 +1685,7 @@ function deckInsights(g, d, f, s, inPage = false) {
     energyTypes = new Set(main.filter((x) => x.c?.category === "Energy").flatMap((x) => (x.c.basicEnergy ? [x.r.name.replace(/^Basic | Energy$/g, "")] : ["Special"]))),
     needTypes = [...new Set(main.flatMap((x) => x.c?.attackCosts || []))].filter((t) => !energyTypes.has(t)),
     mull = 1 - atLeastOne(N, basics, 7);
-  return `${powerHtml}<section class="panel"><h3>${N} cards</h3>${bars([["Pokémon", cat("Pokemon"), N], ["Trainers", cat("Trainer"), N], ["Energy", cat("Energy"), N]])}<p class="foot">Many competitive decks run roughly 12–20 Pokémon, 30–40 Trainers and 8–14 Energy — a guideline, not a rule.</p></section>
+  return `${powerHtml}<section class="panel"><h3>${N} card${N === 1 ? "" : "s"}</h3>${bars([["Pokémon", cat("Pokemon"), N], ["Trainers", cat("Trainer"), N], ["Energy", cat("Energy"), N]])}<p class="foot">Many competitive decks run roughly 12–20 Pokémon, 30–40 Trainers and 8–14 Energy — a guideline, not a rule.</p></section>
   <section class="panel"><h3>Opening hand</h3>
     <p><b>${basics}</b> Basic Pokémon → <b class="${mull > 0.2 ? "warn-text" : "ok-text"}">${pctTxt(mull)}</b> chance an opening 7 has none (a mulligan; your opponent may draw a card).</p>
     ${broken.length ? `<div class="note warn">${broken.map((x) => `${esc(x.r.name)} evolves from <b>${esc(x.c.evolveFrom)}</b>, which isn’t in the deck${x.c.stage === "Stage2" && hasCandy ? " (Rare Candy can skip it, but you still need the Basic)" : ""}.`).join("<br>")}</div>` : `<p class="small ok-text">✓ Every evolution has the card it evolves from.</p>`}
@@ -1705,7 +1705,7 @@ function deckPlaytest(g, d, f) {
   const h = S.ui.thand?.deckId === d.id ? S.ui.thand : null,
     N = (d.zones.main || []).reduce((a, r) => a + r.qty, 0);
   const hand = h ? `<div class="hand">${h.hand.map((id) => `<button class="hand-card" data-act="tCard" data-id="${esc(id)}">${imgTag(cardOf(g, id))}</button>`).join("")}</div>` : "";
-  return `<section class="panel"><div class="row between"><h3>Sample hand</h3><span class="muted small">${N} cards</span></div>
+  return `<section class="panel"><div class="row between"><h3>Sample hand</h3><span class="muted small">${N} card${N === 1 ? "" : "s"}</span></div>
     <div class="actions wrap">${g === "ygo" ? `<button class="btn" data-act="tDraw" data-deck="${esc(d.id)}" data-n="5">Going first (5)</button><button class="btn ghost" data-act="tDraw" data-deck="${esc(d.id)}" data-n="6">Going second (6)</button>` : `<button class="btn" data-act="tDraw" data-deck="${esc(d.id)}" data-n="7">Draw opening 7</button>`}<button class="btn ghost" data-act="tDrawOne" ${h?.library.length ? "" : "disabled"}>Draw a card</button></div>
     ${h ? `<p class="small">${h.hand.length} in hand${h.mulls ? ` · ${h.mulls} mulligan${h.mulls > 1 ? "s" : ""} (no Basic Pokémon) — your opponent may draw ${h.mulls}` : ""}${h.prizes ? ` · ${h.prizes.length} Prize cards set aside` : ""} · ${h.library.length} left in deck</p>${hand}${h.prizes ? `<details class="small"><summary>Peek at Prizes</summary><div class="hand">${h.prizes.map((id) => `<button class="hand-card" data-act="tCard" data-id="${esc(id)}">${imgTag(cardOf(g, id))}</button>`).join("")}</div></details>` : ""}` : `<p class="muted small">${g === "ygo" ? "Shuffles the Main Deck and draws your opening hand." : "Shuffles, draws 7, mulligans automatically if there’s no Basic Pokémon, then sets aside 6 Prize cards."}</p>`}
   </section>`;
@@ -1773,7 +1773,7 @@ function deckVersions(g, d) {
     ${vs.length ? `<div class="list">${vs.map((v) => {
       const df = diffZones(v.zones, d.zones),
         n = ["main", "extra", "side"].reduce((a, z) => a + (v.zones[z] || []).reduce((b, r) => b + r.qty, 0), 0);
-      return `<div class="version"><div class="row between"><b>${esc(v.label)}</b><small class="muted">${esc(new Date(v.at).toLocaleString())} · ${n} cards</small></div>
+      return `<div class="version"><div class="row between"><b>${esc(v.label)}</b><small class="muted">${esc(new Date(v.at).toLocaleString())} · ${n} card${n === 1 ? "" : "s"}</small></div>
         ${(() => { try { const f = formatOf(g, d.format), a = shownPower(tcgPower(g, { ...d, zones: v.zones, id: d.id + ":v" + v.id }, f, (x) => cardOf(g, x))), b = shownPower(tcgPower(g, d, f, (x) => cardOf(g, x))); return `<p class="small">Power then <b>${a ?? "Unavailable"}</b> → now <b class="${a == null || b == null ? "" : b > a ? "up" : b < a ? "down" : ""}">${b ?? "Unavailable"}</b></p>`; } catch { return ""; } })()}
         <p class="small">${df.added.length || df.removed.length ? `Since then: <span class="up">+${df.added.reduce((a, r) => a + r.qty, 0)}</span> <span class="down">−${df.removed.reduce((a, r) => a + r.qty, 0)}</span>` : "Same as now."}</p>
         ${df.added.length || df.removed.length ? `<details class="small"><summary>What changed</summary>${df.added.map((r) => `<div class="up">+${r.qty} ${esc(r.name)}</div>`).join("")}${df.removed.map((r) => `<div class="down">−${r.qty} ${esc(r.name)}</div>`).join("")}</details>` : ""}
@@ -2030,7 +2030,7 @@ export function tcgSet() {
   ${contents.completeness!=="complete"&&all.length?`<p class="set-coverage-note" role="status">${esc(setCoverageText(contents,total,all.length,source))} <button class="link small" data-act="tSetRetry" ${U.busy?'disabled':''}>${U.busy?'Refreshing…':'Refresh card list'}</button></p>`:""}
   <div class="set-card-toolbar"><div class="searchbar"><input type="search" value="${esc(U.q||'')}" placeholder="Search this set by name or number" data-input="tSetQ" aria-label="Search this set" autocomplete="off"></div>
   <div class="set-controls">${segmented("tSetFilter",U.filter,[["all","All"],["owned","Owned"],["missing","Missing"]])}${facets.rarities.length?`<select data-change="tSetRarity" aria-label="Rarity">${options([["","All rarities"],...facets.rarities.map(x=>[x,x])],U.rarity||"")}</select>`:""}${g==="ygo"?`<select data-change="tSetEdition" aria-label="Edition">${options([["","All editions"],["1st-edition","First Edition"],["unlimited","Unlimited"],["limited","Limited"]],U.edition||"")}</select>`:""}${facets.finishes.length?`<select data-change="tSetFinish" aria-label="${g==="ptcg"?'Version':'Finish'}">${options([["",g==="ptcg"?"All versions":"All finishes"],...facets.finishes.map(x=>[x,setFinishLabel(x)])],U.finish||"")}</select>`:""}<select data-change="tSetSort" aria-label="Sort">${options(sortOptions,sortOptions.some(([key])=>key===U.sort)?U.sort:"name")}</select>${viewControl(g,"set")}</div></div>
-  ${!U.busy&&!U.error&&!all.length?`<section class="panel mu-empty"><div class="mu-empty-mark" aria-hidden="true">◇</div><h3>No card list for this release yet</h3><p class="muted">${source} has not returned cards for ${esc(info?.name||"this release")}. This does not mean the release contains zero cards.</p><button class="btn ghost" data-act="tSetRetry">Try again</button></section>`:`<div class="list-bar set-results"><p class="muted small" role="status">${U.busy?"Loading cards and prices…":`${list.length} cards`}</p></div>`}
+  ${!U.busy&&!U.error&&!all.length?`<section class="panel mu-empty"><div class="mu-empty-mark" aria-hidden="true">◇</div><h3>No card list for this release yet</h3><p class="muted">${source} has not returned cards for ${esc(info?.name||"this release")}. This does not mean the release contains zero cards.</p><button class="btn ghost" data-act="tSetRetry">Try again</button></section>`:`<div class="list-bar set-results"><p class="muted small" role="status">${U.busy?"Loading cards and prices…":`${((n) => `${n} card${n === 1 ? "" : "s"}`)(list.length)}`}</p></div>`}
   ${g==='ygo'&&all.length?`<details class="set-coverage-note"><summary>Price details</summary><p>Each card shows its most common rarity in this release, priced at 1st Edition when quoted. Borders follow the lowest displayed reference; saved cards use their own condition and edition.${U.priceStatus==='unavailable'?' <span role="status">The price source is unavailable. Existing references are shown where available.</span>':''}</p></details>`:''}
   ${remainingDetails&&!U.busy&&!U.detailsBusy&&U.detailsTried===U.generation+':'+U.id?`<p class="set-coverage-note">${remainingDetails} ${remainingDetails===1?'card is':'cards are'} missing rarity and version details. <button class="link small" data-act="tSetDetails">Try again</button></p>`:''}
   ${all.length&&!list.length?empty("No cards match","Try another name or number, or clear your filters."):""}
@@ -2196,7 +2196,7 @@ export function tcgSharedPage(sd) {
   return `<section class="deck-hero">${g === "ptcg" && cover ? pokemonArtCrop(cover, "hero-art") : imgTag(cover, "hero-art", true)}<div class="hero-shade"></div><div class="hero-body">
     <div class="row between"><button class="icon light" data-act="go" data-to="#home" aria-label="Home">←</button><span class="chip dark">Shared ${esc(GAMES[g].short)} deck</span></div>
     <h1>${esc(sd.name)}</h1><p><span class="chip dark">${esc(f.name)}</span>${sd.author ? ` · by <b>${esc(sd.author)}</b>` : ""}</p>
-    <div class="hero-stats"><span><b>${total}</b>cards</span><span><b>${total ? Math.round((own / total) * 100) : 0}%</b>you own</span><span><b>${usd(cost, 0)}</b>to finish</span><span><b class="${issues.length ? "warn-text" : ""}">${issues.length ? deckCheckLabel(issues) : "Legal"}</b>${esc(f.name)}</span></div></div></section>
+    <div class="hero-stats"><span><b>${total}</b>card${total === 1 ? "" : "s"}</span><span><b>${total ? Math.round((own / total) * 100) : 0}%</b>you own</span><span><b>${usd(cost, 0)}</b>to finish</span><span><b class="${issues.length ? "warn-text" : ""}">${issues.length ? deckCheckLabel(issues) : "Legal"}</b>${esc(f.name)}</span></div></div></section>
   <div class="actions wrap share-actions"><button class="btn" data-act="tSharedBuild">Make my version</button></div>
   ${sd.about ? `<section class="panel"><h3>About this deck</h3><p class="about">${esc(sd.about)}</p></section>` : ""}
   ${issues.length ? `<section class="panel issues-panel"><h3>Rules check (${esc(f.name)})</h3><ul class="issues">${issues.map((i) => `<li>${esc(i.text)}</li>`).join("")}</ul></section>` : ""}
@@ -3062,7 +3062,7 @@ export function registerTcg(c) {
       if(issues.length)return null;const after=tcgPower(G,next,f,id=>cardOf(G,id));const afterPower=shownPower(after);return {r,after,afterPower,delta:afterPower == null || beforePower == null ? null : afterPower-beforePower};
     }).filter(Boolean).sort((a,b)=>comparePower(b.after,a.after));
     const actions=ranked.map(({r,after,afterPower,delta})=>`<button class="btn ghost" data-act="tUpgradeSwap" data-deck="${esc(d.id)}" data-in="${esc(card.id)}" data-out="${esc(r.cardId)}" data-zone="${zone}">Cut 1× ${esc(r.name)} → ${esc(card.name)} <span class="small ${delta>0?"ok-text":delta<0?"warn-text":"muted"}">Power ${beforePower ?? "Unavailable"} → ${afterPower ?? "Unavailable"}${delta == null ? "" : ` · ${delta>0?"+":""}${delta.toFixed(1)}`}${after.engine?.unmappedNeeds?` · ${after.engine.unmappedNeeds} unrecognized requirements`:""}</span></button>`).join('');
-    openSheet(`<div class="sheet-head"><h2>Review upgrade</h2><button class="icon" data-act="closeSheet" aria-label="Close">✕</button></div><p>Add 1× <b>${esc(card.name)}</b> to ${esc(d.name)}.</p><p class="muted small">${total} cards in ${zone}. Ranked with the same Power and engine checks as your deck. A neutral or lower estimate is a trade-off, not a claimed upgrade. Choose one copy to cut. Each swap preserves the count and saves a version you can restore.</p><div class="card-action-list">${actions}</div>${Number.isFinite(target)&&total<target?`<button class="btn" data-act="tDeckAdd" data-deck="${esc(d.id)}" data-id="${esc(card.id)}">Fill one open slot (${target-total} open)</button>`:''}`,{type:'upgrade',id:card.id});
+    openSheet(`<div class="sheet-head"><h2>Review upgrade</h2><button class="icon" data-act="closeSheet" aria-label="Close">✕</button></div><p>Add 1× <b>${esc(card.name)}</b> to ${esc(d.name)}.</p><p class="muted small">${total} card${total === 1 ? "" : "s"} in ${zone}. Ranked with the same Power and engine checks as your deck. A neutral or lower estimate is a trade-off, not a claimed upgrade. Choose one copy to cut. Each swap preserves the count and saves a version you can restore.</p><div class="card-action-list">${actions}</div>${Number.isFinite(target)&&total<target?`<button class="btn" data-act="tDeckAdd" data-deck="${esc(d.id)}" data-id="${esc(card.id)}">Fill one open slot (${target-total} open)</button>`:''}`,{type:'upgrade',id:card.id});
   };
   A.tUpgradeSwap = async t => {
     const commit=captureCommit(),mutate=scopedMutate(commit);
@@ -3498,7 +3498,7 @@ export function registerTcg(c) {
     if (G === "ygo") {
       const need = [...new Set([...(d.main || []), ...(d.extra || []), ...(d.side || [])])].filter((id) => !cardOf("ygo", id));
       if (need.length) {
-        status(`Loading ${need.length} cards…`);
+        status(`Loading ${need.length} card${need.length === 1 ? "" : "s"}…`);
         (await SOURCES.ygo.byIds(need)).forEach(remember);
       }
       for (const z of ["main", "extra", "side"]) for (const id of d[z] || []) if (cardOf("ygo", id)) put(z, cardOf("ygo", id), 1);
@@ -4043,7 +4043,7 @@ export function registerTcg(c) {
       load = async (status) => {
         const need = [...new Set([...meta.decks.flatMap((x) => [...x.main, ...x.extra]), ...(d.side || [])])].filter((id) => needsCardRefresh("ygo", cardOf("ygo", id)) || price(cardOf("ygo", id)) == null);
         if (need.length) {
-          status(`Loading ${need.length} cards…`);
+          status(`Loading ${need.length} card${need.length === 1 ? "" : "s"}…`);
           (await SOURCES.ygo.byIds(need)).forEach(remember);
         }
         return { failed: [...new Set([...d.main,...d.extra])].filter(id => needsCardRefresh("ygo", cardOf("ygo", id)) || price(cardOf("ygo", id)) == null).map(id => cardOf("ygo", id)?.name || id) };
@@ -4268,7 +4268,7 @@ export function registerTcg(c) {
     const cards=(d.zones.main||[]).map(r=>{const c=cardOf(G,r.cardId);return {name:c?.name||r.cardId,image:artworkSources(c).find(u=>u.startsWith('https://'))};}),
       count=Object.values(d.zones||{}).flat().reduce((n,r)=>n+(Number(r.qty)||0),0),attrs=`data-id="${esc(d.id)}"`;
     openSheet(
-      `<div class="context-menu context-deck">${contextHeader({kind:G==='ptcg'?'Pokémon deck':'Yu-Gi-Oh! deck',name:d.name,meta:[formatOf(G,d.format).name,`${count} cards`].join(' · '),art:deckBoxMarkup(d,{game:G,images:cards.map(c=>c.image)})})}
+      `<div class="context-menu context-deck">${contextHeader({kind:G==='ptcg'?'Pokémon deck':'Yu-Gi-Oh! deck',name:d.name,meta:[formatOf(G,d.format).name,`${count} card${count === 1 ? "" : "s"}`].join(' · '),art:deckBoxMarkup(d,{game:G,images:cards.map(c=>c.image)})})}
       ${deckContextShortcuts(d.id,true)}
       <details class="context-edit"><summary>${ICON.settings}<span>Edit deck<small>Name, format & appearance</small></span>${ICON.chevron}</summary><div class="context-edit-body">
       <div class="grid2"><label class="span2">Name<input id="tDmName" maxlength="100" value="${esc(d.name)}"></label><label class="span2">Format<select id="tDmFormat">${options(formatsOf(G).map((f) => [f.id, f.name]), d.format)}</select></label></div>
@@ -4436,7 +4436,7 @@ export function registerTcg(c) {
       let missed = [];
       if (ydk) {
         const ids = [...new Set([...ydk.main, ...ydk.extra, ...ydk.side])];
-        status(`Loading ${ids.length} cards…`);
+        status(`Loading ${ids.length} card${ids.length === 1 ? "" : "s"}…`);
         await ensureMany(G, ids, (n) => status(`Loading cards ${n}/${ids.length}…`));
         for (const z of ["main", "extra", "side"])
           for (const id of ydk[z]) {
@@ -4486,7 +4486,7 @@ export function registerTcg(c) {
       requireComplete(r.rows,r.missed);
       await mutate((st) => {
         for (const { card, qty } of r.rows) st.collection.push({ id: uid(), cardId: card.id, name: card.name, key: SOURCES[G].ownKey(card), qty, printing: "", rarity: "", variant: "", condition: "Near Mint", location: "", addedAt: new Date().toISOString() });
-      }, { msg: `Added ${r.rows.length} cards.${r.missed.length ? ` Not found: ${r.missed.slice(0, 3).join(", ")}` : ""}` });
+      }, { msg: `Added ${((n) => `${n} card${n === 1 ? "" : "s"}`)(r.rows.length)}.${r.missed.length ? ` Not found: ${r.missed.slice(0, 3).join(", ")}` : ""}` });
       closeSheet();
     } catch (e) {
       status(e.message);

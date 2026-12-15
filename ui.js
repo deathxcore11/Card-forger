@@ -136,7 +136,7 @@ export function curveChart(a, b = null, labels = ["0", "1", "2", "3", "4", "5", 
   return `<div class="curve ${b ? "dual" : ""}">${labels
     .map(
       (l, i) =>
-        `<div class="curve-col"><div class="curve-bars">${b ? `<span class="cb old" style="height:${((b[i] || 0) / max) * 100}%" title="Before: ${b[i] || 0}"><em>${b[i] || ""}</em></span>` : ""}<span class="cb" style="height:${((a[i] || 0) / max) * 100}%" title="${a[i] || 0} cards"><em>${a[i] || ""}</em></span></div><small>${l}</small></div>`,
+        `<div class="curve-col"><div class="curve-bars">${b ? `<span class="cb old" style="height:${((b[i] || 0) / max) * 100}%" title="Before: ${b[i] || 0}"><em>${b[i] || ""}</em></span>` : ""}<span class="cb" style="height:${((a[i] || 0) / max) * 100}%" title="${((n) => `${n} card${n === 1 ? "" : "s"}`)(a[i] || 0)}"><em>${a[i] || ""}</em></span></div><small>${l}</small></div>`,
     )
     .join("")}</div>`;
 }

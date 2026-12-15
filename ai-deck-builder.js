@@ -247,7 +247,7 @@ export async function prepareMtgDeck(args,x) {
  for(const c of requiredCards)if(!draft.cards.some(r=>cardKey(r.name)===cardKey(c.name)))issues.push({kind:'required',text:`Required card ${c.name} is missing.`});
  for(const r of draft.cards)if(excludedKeys.has(cardKey(r.name)))issues.push({kind:'excluded',text:`Excluded card ${r.name} was selected.`});
  for(const r of draft.cards)if(!fitsTypeRestrictions(catalog[cardKey(r.name)],args))issues.push({kind:'creature-type',text:`${r.name} does not satisfy the requested creature-type restriction or its card types are unverified.`});
- if(basis==='owned'&&pricing.ownedCopies<sumQty(draft.cards))issues.push({kind:'ownership',text:`${sumQty(draft.cards)-pricing.ownedCopies} copies are not available in your saved collection.`});
+ if(basis==='owned'&&pricing.ownedCopies<sumQty(draft.cards))issues.push({kind:'ownership',text:`${((n) => n === 1 ? "1 copy is" : `${n} copies are`)(sumQty(draft.cards)-pricing.ownedCopies)} not available in your saved collection.`});
  const estimate=basis==='total'?pricing.totalEstimate:pricing.purchaseEstimate,withinBudget=estimate!==null&&(exclusive?estimate<limit-1e-9:estimate<=limit+1e-6);
  if(estimate===null)candidateWarnings.push('Some selected cards have no current quote. The budget is not verified.');
  else if(!withinBudget)candidateWarnings.push(`The ${basis==='total'?'whole-deck':'purchase'} estimate exceeds your budget. This is not an under-budget recommendation.`);

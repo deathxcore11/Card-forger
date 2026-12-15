@@ -42,7 +42,7 @@ function planText(p) {
     const base = String(p.plan || "Midrange").split(" · ")[0],
       theme = String(p.plan || "").split(" · ")[1];
     const st = p.stats || {};
-    return `A ${esc(p.plan || base)} deck: it wants to ${MTG_PLAN[base] || MTG_PLAN.Midrange}${theme ? `, using a ${theme.toLowerCase()} theme to get more out of each card` : ""}. ${st.lands ? `It runs ${st.lands} lands for spells averaging ${Number(st.avg || 0).toFixed(2)} mana, with ${st.interaction ?? 0} ways to interact and ${st.flow ?? 0} card-flow pieces.` : ""}`;
+    return `A ${esc(p.plan || base)} deck: it wants to ${MTG_PLAN[base] || MTG_PLAN.Midrange}${theme ? `, using a ${theme.toLowerCase()} theme to get more out of each card` : ""}. ${st.lands ? `It runs ${((n) => `${n} land${n === 1 ? "" : "s"}`)(st.lands)} for spells averaging ${Number(st.avg || 0).toFixed(2)} mana, with ${((n) => `${n} ${n === 1 ? "way" : "ways"}`)(st.interaction ?? 0)} to interact and ${((n) => `${n} card-flow ${n === 1 ? "piece" : "pieces"}`)(st.flow ?? 0)}.` : ""}`;
   }
   if (g === "ygo") {
     const st = cardsOf(p, "Starters"), ex = cardsOf(p, "Extenders"), it = cardsOf(p, "Interaction"), br = cardsOf(p, "Removal", 2);

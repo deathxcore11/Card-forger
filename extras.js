@@ -282,7 +282,7 @@ export function deckReview(deck, catalog, collection = [], decks = []) {
       n = Math.abs(v.target - v.count);
     out.push({
       level: "warn",
-      title: f.exact ? `${v.count}/${v.target} cards` : `${v.count} cards — ${f.name} needs ${v.target}+`,
+      title: f.exact ? `${v.count}/${v.target} cards` : `${v.count} card${v.count === 1 ? "" : "s"} — ${f.name} needs ${v.target}+`,
       detail: short
         ? `${n} empty slot${n > 1 ? "s" : ""} in the list. (Separate from cards you still need to buy — those are in Buy.)`
         : `${n} card${n > 1 ? "s" : ""} over the ${v.target}-card limit.`,
@@ -304,13 +304,13 @@ export function deckReview(deck, catalog, collection = [], decks = []) {
       if (part.key === "Lands") {
         const diff = part.count - part.target;
         if (Math.abs(diff) >= 4)
-          out.push({ level: "warn", heuristic: true, title: `${part.count} lands`, detail: `Most ${f.size}-card decks run about ${part.target}. ${diff < 0 ? "Fewer lands means more missed land drops." : "Extra lands means fewer spells to draw."}`, action: { act: "deckTab", id: "engine", label: "See test games" } });
+          out.push({ level: "warn", heuristic: true, title: `${part.count} land${part.count === 1 ? "" : "s"}`, detail: `Most ${f.size}-card decks run about ${part.target}. ${diff < 0 ? "Fewer lands means more missed land drops." : "Extra lands means fewer spells to draw."}`, action: { act: "deckTab", id: "engine", label: "See test games" } });
       } else if (["Ramp", "Draw", "Removal"].includes(part.key) && part.ratio < 0.75)
         out.push({ level: "warn", heuristic: true, title: `Light on ${part.key.toLowerCase()}`, detail: `${part.count} found; a common guideline is about ${part.target}. ${part.hint}`, action: { act: "findRole", role: part.key, label: `Find ${part.key.toLowerCase()} cards` } });
     }
     const m = manaBase(deck, catalog, p.pips, p.mana);
     if (m.tooManyTapped)
-      out.push({ level: "warn", heuristic: true, title: `${m.tapped.length} lands always enter tapped`, detail: "Each can cost you a play in the early turns.", cards: [...new Set(m.tapped)], action: { act: "deckTab", id: "engine", label: "See mana base" } });
+      out.push({ level: "warn", heuristic: true, title: `${((n) => n === 1 ? "1 land always enters" : `${n} lands always enter`)(m.tapped.length)} tapped`, detail: "Each can cost you a play in the early turns.", cards: [...new Set(m.tapped)], action: { act: "deckTab", id: "engine", label: "See mana base" } });
     else if (m.basicCount >= 6 && m.off)
       out.push({ level: "warn", heuristic: true, title: "Review your basic-land split", ...manaBaseExplanation(m), action: { act: "deckTab", id: "engine", label: "See mana details" } });
   }

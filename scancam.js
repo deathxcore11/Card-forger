@@ -462,7 +462,7 @@ export function scanView(g, gameName) {
   ${!live||s.camOn?`<p class="scan-status-line" id="scanStatus" role="status">${esc(s.status||(s.camOn?'Move closer until the name and bottom number are clear. Keep all four edges visible.':'Capture first. Review only what needs checking.'))}</p>`:''}</section>
   ${batchTray(s)}${scanConfirmation(s.confirm?.game||g,s,p)}
   ${!live?`<p class="scan-disclosure">Finish and condition are not detected from a photo. ${p.finishConfirmed?`Batch finish: ${esc(finishLabel(g,null,p.finish))}.`:'Choose the finish during review, or set a batch default in settings.'}</p>`:''}
-  ${list.length?`<details class="scan-legacy-session"><summary>${sessionCount(list)} cards in your previous scan list</summary>${sessionPanel(g,p,list)}</details>`:''}</div>`;
+  ${list.length?`<details class="scan-legacy-session"><summary>${((n) => `${n} card${n === 1 ? "" : "s"}`)(sessionCount(list))} in your previous scan list</summary>${sessionPanel(g,p,list)}</details>`:''}</div>`;
 }
 
 export async function settleLimited(items, fn, n = 6) {

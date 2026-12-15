@@ -312,12 +312,12 @@ export function validateYgo(deck, cardOf, f) {
     main = count("main"),
     extra = count("extra"),
     side = count("side");
-  if (main < f.main[0] || main > f.main[1]) issues.push({ level: "bad", text: `Main Deck has ${main} cards; ${f.name} needs ${ygoZoneRange(f,'main')}.` });
+  if (main < f.main[0] || main > f.main[1]) issues.push({ level: "bad", text: `Main Deck has ${main} card${main === 1 ? "" : "s"}; ${f.name} needs ${ygoZoneRange(f,'main')}.` });
   if (extra > f.extra) issues.push({ level: "bad", text: `Extra Deck has ${extra}; the limit is ${f.extra}.` });
   if (side > f.side) issues.push({ level: "bad", text: `Side Deck has ${side}; the limit is ${f.side}.` });
   if(f.note)issues.push({level:"pending",text:f.note});
   if (f.id === 'goat') {
-    if (side > 0 && side < 15) issues.push({level:'pending',text:`GOAT Side Deck has ${side} cards: original rules use 0 or 15, while many events relax this. The intended Side Deck variant has not been verified.`});
+    if (side > 0 && side < 15) issues.push({level:'pending',text:`GOAT Side Deck has ${side} card${side === 1 ? "" : "s"}: original rules use 0 or 15, while many events relax this. The intended Side Deck variant has not been verified.`});
     issues.push({level:'warn',text:'GOAT uses original organizer rules with no Main/Fusion maximum; online-platform caps and event variants are not assumed. Historical pool and ban status come from the card provider.'});
   }
   if (f.id === 'speed') {

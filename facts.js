@@ -45,7 +45,7 @@ export function ygoFacts(c) {
   if (!c) return f;
   if (m.ocgDate && m.tcgDate && m.ocgDate !== m.tcgDate) {
     const days = Math.round((Date.parse(m.tcgDate) - Date.parse(m.ocgDate)) / 864e5);
-    f.push(days > 0 ? `Released in Japan (OCG) on ${longDate(m.ocgDate)}, and reached the TCG ${days >= 60 ? Math.round(days / 30) + " months" : days + " days"} later.` : `Released in the TCG on ${longDate(m.tcgDate)}, ${-days} days before Japan (OCG).`);
+    f.push(days > 0 ? `Released in Japan (OCG) on ${longDate(m.ocgDate)}, and reached the TCG ${days >= 60 ? Math.round(days / 30) + " months" : days + (days === 1 ? " day" : " days")} later.` : `Released in the TCG on ${longDate(m.tcgDate)}, ${-days} ${-days === 1 ? "day" : "days"} before Japan (OCG).`);
   } else if (m.tcgDate || m.ocgDate) f.push(`First released on ${longDate(m.tcgDate || m.ocgDate)}${yearsAgo(m.tcgDate || m.ocgDate)}.`);
   if (c.sets?.length > 1) {
     const names = new Set(c.sets.map((s) => s.name));

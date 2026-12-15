@@ -73,7 +73,7 @@ export function stuffRowMarkup(snapshot) {
   return `<div class="pe-row" role="group" aria-label="Your Play collection">
     ${tile('shop', 'Merchant', 'Packs, seals and more')}
     ${tile('packs', 'Packs', p.packs ? `${n(p.packs)} waiting` : 'All opened', p.packs ? `<span class="pe-badge" aria-hidden="true">${n(p.packs)}</span>` : '')}
-    ${tile('collection', 'Collection', `${n(owned)} cards`)}
+    ${tile('collection', 'Collection', `${n(owned)} card${owned === 1 ? '' : 's'}`)}
     ${tile('decks', 'Decks', decks ? `${n(decks)} ${decks === 1 ? 'deck' : 'decks'}` : 'Build your first')}
   </div>`;
 }
@@ -240,7 +240,7 @@ function filterBar(ui = {}, {sets = [], shown = 0} = {}) {
         <p class="pe-filter-h">Rarity</p><div class="pe-rarity-tabs" role="group" aria-label="Rarity">${[['', 'All'], ['common', 'Common'], ['uncommon', 'Uncommon'], ['rare', 'Rare'], ['mythic', 'Mythic']].map(([k, l]) => `<button data-act="playEconRarity" data-econ-rarity="${k}" aria-pressed="${(ui.rarity || '') === k}">${l}</button>`).join('')}</div>
         ${sets.length >= 2 ? `<p class="pe-filter-h">Set</p>${setSelect(ui, sets)}` : ''}
         <p class="pe-filter-h">Sort</p><select class="pe-sort" data-change="playEconSort" aria-label="Sort cards">${PLAY_SORTS.map(([k, l]) => `<option value="${k}"${(ui.sort || '') === k ? ' selected' : ''}>${l}</option>`).join('')}</select>
-        <div class="pe-filter-foot"><button class="btn ghost small" data-act="playEconClearFilter" data-econ-key="all">Reset</button><button class="btn small pe-filter-done" data-act="playEconCloseFilters">Show ${n(shown)} cards</button></div>
+        <div class="pe-filter-foot"><button class="btn ghost small" data-act="playEconClearFilter" data-econ-key="all">Reset</button><button class="btn small pe-filter-done" data-act="playEconCloseFilters">Show ${n(shown)} card${shown === 1 ? "" : "s"}</button></div>
       </div></details></div>
     <div class="pe-color-tabs" role="group" aria-label="Colour">${COLORS.map(([k, l]) => `<button class="pe-mana pe-mana--${k}" data-act="playEconColor" data-econ-color="${k}" aria-pressed="${ui.color === k}" aria-label="${l}" title="${l}"><img class="pe-mana-sym" src="${symbolUrl(k)}" alt="" aria-hidden="true" loading="lazy" decoding="async"></button>`).join('')}</div>
     ${on ? `<div class="pe-chips" role="group" aria-label="Filters on">${chips.map(([k, l]) => `<button class="pe-chip" data-act="playEconClearFilter" data-econ-key="${k}" aria-label="Remove ${esc(l)}">${esc(l)}<span aria-hidden="true">×</span></button>`).join('')}</div>` : ''}</div>`;
@@ -399,7 +399,7 @@ export function deckBuilderMarkup(snapshot, ui = {}) {
   // Deck screen redraw (Randall 18 Nov): one button row under the deck's numbers, gold Save and a quiet Craft all, as in the app.
   // The seals the deck still needs stay in the deck panel as its last line.
   const craftLabel = ui.crafting ? 'Crafting…' : ui.craftArmed ? `Craft ${plan.craftable} now` : plan.craftable < plan.missing ? `Craft ${plan.craftable} of ${plan.missing}` : 'Craft all';
-  const craftAll = plan.missing ? `<div class="pe-craft-all-bar"><b class="pe-need-n">${plan.missing} to craft</b><span class="pe-craft-need" aria-label="Missing ${plan.missing} cards">${SEALS.filter(s => plan.need[s.key]).map(s => `<span class="pe-cost${plan.need[s.key] > plan.have[s.key] ? ' pe-cost--short' : ''}" title="${plan.need[s.key]} ${s.label}${plan.need[s.key] > 1 ? 's' : ''} needed, ${plan.have[s.key]} owned">${sealIcon(s.key)}${plan.have[s.key]}/${plan.need[s.key]}</span>`).join('')}</span></div>` : '';
+  const craftAll = plan.missing ? `<div class="pe-craft-all-bar"><b class="pe-need-n">${plan.missing} to craft</b><span class="pe-craft-need" aria-label="Missing ${plan.missing} card${plan.missing === 1 ? '' : 's'}">${SEALS.filter(s => plan.need[s.key]).map(s => `<span class="pe-cost${plan.need[s.key] > plan.have[s.key] ? ' pe-cost--short' : ''}" title="${plan.need[s.key]} ${s.label}${plan.need[s.key] > 1 ? 's' : ''} needed, ${plan.have[s.key]} owned">${sealIcon(s.key)}${plan.have[s.key]}/${plan.need[s.key]}</span>`).join('')}</span></div>` : '';
   return `<section class="play-menu pe-screen pe-builder-screen" aria-labelledby="playDeckTitle">
     ${deckShell({game: 'mtg', source: 'play', art, title: edit.name || 'New Play deck',
       back: `<button class="icon light" data-act="playEconView" data-econ-view="decks" aria-label="Back to Play decks">←</button>`,
@@ -424,7 +424,7 @@ export function deckBuilderMarkup(snapshot, ui = {}) {
       <section class="pe-build-pool" aria-label="Card pool"${bench.open ? ' data-filters="1"' : ''}>
         ${segmented('playEconPool', mode, [['mine', 'Your cards', 'cardStack'], ['all', 'All cards', 'search'], ['lands', 'Lands']])}
         ${mode === 'lands' ? landPicker(lp, state.wallet || {}, landUse, deck, landOf) : `${benchBar(ui, bf, colors, benchSets, !!bench.open)}
-        <p class="pe-count" role="status">${shelfMode ? 'A set at a time, newest first' : mode === 'all' ? (ui.pool?.busy ? 'Looking through every card…' : `${n(tiles.length)}${ui.pool?.more ? '+' : ''} ${esc(edit.format || 'Standard')} cards`) : `${n(tiles.length)} of ${n(mineAll.length)} cards`}</p>
+        <p class="pe-count" role="status">${shelfMode ? 'A set at a time, newest first' : mode === 'all' ? (ui.pool?.busy ? 'Looking through every card…' : `${n(tiles.length)}${ui.pool?.more ? '+' : ''} ${esc(edit.format || 'Standard')} card${tiles.length === 1 && !ui.pool?.more ? '' : 's'}`) : `${n(tiles.length)} of ${n(mineAll.length)} cards`}</p>
         ${poolBody}
         ${mode === 'all' && !shelfMode && ui.pool?.more && !ui.pool?.busy ? '<button class="btn ghost pe-pool-more" data-act="playEconPoolMore">More cards</button>' : ''}
         ${bench.open ? benchPanel(bf, colors, {shown, more: shownMore, sets: benchSets, mode}) : ''}`}
@@ -543,7 +543,7 @@ function oneShelf(c, key) {
   const cells = list ? list.map((x, i) => { const t = poolTile(x), wait = (i < 8 ? i * 60 : 0) - age, up = wait < -600;
     const why = key === 'fit' ? `<span class="pe-dshelf-why">${esc(SHELF_ROLES.find(r => t.type.includes(r)) || t.type.split(' —')[0])}</span>` : '';
     return `<div class="pe-dshelf-cell${up ? ' is-up' : ''}"><div class="pe-flip"${up ? '' : ` style="animation-delay:${wait}ms"`}><div class="pe-flip-face">${tile(t)}</div><div class="pe-flip-back" aria-hidden="true"></div></div>${why}</div>`; }).join('')
-      + (list.length < all.length ? `<div class="pe-dshelf-cell"><button class="pe-dshelf-all" data-act="playShelfAll" data-shelf="${esc(key)}">All ${n(all.length)}${got.more ? '+' : ''} cards in ${esc(code)}</button></div>` : '') : backs(6);
+      + (list.length < all.length ? `<div class="pe-dshelf-cell"><button class="pe-dshelf-all" data-act="playShelfAll" data-shelf="${esc(key)}">All ${n(all.length)}${got.more ? '+' : ''} card${all.length === 1 && !got.more ? '' : 's'} in ${esc(code)}</button></div>` : '') : backs(6);
   return `<section class="pe-dshelf${gold ? ' pe-dshelf--fit' : ''}" data-shelf="${esc(key)}"${got?.error ? ` data-shelf-pending="${esc(key)}"` : list ? '' : ` data-shelf-pending="${esc(key)}" aria-busy="true"`} aria-label="${label}">
       <header class="pe-dshelf-head"><b>${esc(title)}</b>${code ? `<span class="pe-dshelf-code">${esc(code)}</span>` : ''}<span class="pe-dshelf-meta">${esc([meta, count].filter(Boolean).join(' · '))}</span></header>
       ${got?.error ? `<p class="pe-dshelf-note">${esc(got.error)}</p>` : `<div class="pe-dshelf-row" data-shelf-row="${esc(key)}">${cells}</div>`}</section>`;
@@ -631,7 +631,7 @@ function importPanel(snapshot, check) {
     ${short ? `<div class="pe-shortfall">
       <p>${formats.length === 1 ? `Legal in <b>${esc(formats[0])}</b>.` : formats.length ? 'Legal in more than one format. Which is it for?' : 'Not legal in any format as listed, so it is saved as Casual.'}</p>
       ${formats.length > 1 ? `<div class="pe-format-pick" role="group" aria-label="Format">${formats.map(f => `<button data-act="playEconImportFormat" data-econ-format="${esc(f)}" aria-pressed="${pick === f}">${esc(f)}</button>`).join('')}</div>` : ''}
-      ${short.complete ? '<p class="pe-ready">Every card is in your Trunk.</p>' : `<p>To finish it, stamp ${short.missing.reduce((t, m) => t + m.need, 0)} cards:</p><span class="pe-costs">${sealsLine(short)}</span><ul class="pe-missing">${short.missing.slice(0, 60).map(m => `<li>${sealIcon(m.seal)}<span>${m.need} × ${esc(m.name)}</span></li>`).join('')}</ul>`}
+      ${short.complete ? '<p class="pe-ready">Every card is in your Trunk.</p>' : `<p>To finish it, stamp ${((n) => `${n} card${n === 1 ? "" : "s"}`)(short.missing.reduce((t, m) => t + m.need, 0))}:</p><span class="pe-costs">${sealsLine(short)}</span><ul class="pe-missing">${short.missing.slice(0, 60).map(m => `<li>${sealIcon(m.seal)}<span>${m.need} × ${esc(m.name)}</span></li>`).join('')}</ul>`}
       <div class="pe-import-save"><input data-input="playEconImportName" maxlength="80" placeholder="Deck name" aria-label="Deck name" value="${esc(check.name || '')}"><button class="btn" data-act="playEconSaveDeck" ${snapshot.busy || (formats.length > 1 && !pick) ? 'disabled' : ''}>Save deck</button></div></div>` : ''}`;
 }
 export function decksMarkup(snapshot, {check = null, precon = {}, deckEmblem = null} = {}) {

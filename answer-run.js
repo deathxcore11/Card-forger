@@ -181,7 +181,7 @@ async function answerOne(plan,tools,io={}){
    const hues=top.colors!=null?[...top.colors].map(c=>({w:'white',u:'blue',b:'black',r:'red',g:'green'})[c]).join(', ')||'colourless':'';
    const facets={
     cost:usd(top.costToFinish)?`About ${usd(top.costToFinish)} to finish; you own ${top.ownedPercent}% of it.`:top.listUnavailable?'Its list is not available, so there is no price.':'Some of its cards have no price right now, so there is no total.',
-    own:top.ownedPercent!=null?`You own ${top.ownedPercent}% of it${top.missingCopies?', '+top.missingCopies+' cards short':''}.`:'Its list is not available, so the app cannot compare it with your cards.',
+    own:top.ownedPercent!=null?`You own ${top.ownedPercent}% of it${top.missingCopies?', '+top.missingCopies+(top.missingCopies===1?' card':' cards')+' short':''}.`:'Its list is not available, so the app cannot compare it with your cards.',
     colors:hues?'Its colours: '+hues+'.':g==='mtg'?'Its card colours could not be loaded right now.':'This game has no deck colours.',
     place:top.best?'Best finish: '+top.best+'.':'The feed has no finish for it.',
     popular:`${field.charAt(0).toUpperCase()+field.slice(1)}.`,
@@ -223,7 +223,7 @@ async function answerOne(plan,tools,io={}){
   }
   if(tool==='my_collection'){
    const r=await tools.my_collection(args);
-   if(pick==='total'){if(!r.copies)return miss('Your collection is empty in this game.');return {ok:true,say:`Your collection is worth ${usd(r.totalValue)||'an unknown amount'} across ${r.copies} cards${r.unpriced?`, with ${r.unpriced} not priced`:''}.`,items:(r.cards||[]).slice(0,1).map(c=>cardItem(g,c)),more:[],moreLabel:'',buttons:[{label:'Open Value',route:'#collection/value'}],source:'Your saved cards and conditions',note:r.cards?.[0]?'Most valuable: '+r.cards[0].name+(usd(r.cards[0].value)?' '+usd(r.cards[0].value):''):''};}
+   if(pick==='total'){if(!r.copies)return miss('Your collection is empty in this game.');return {ok:true,say:`Your collection is worth ${usd(r.totalValue)||'an unknown amount'} across ${r.copies} card${r.copies===1?'':'s'}${r.unpriced?`, with ${r.unpriced} not priced`:''}.`,items:(r.cards||[]).slice(0,1).map(c=>cardItem(g,c)),more:[],moreLabel:'',buttons:[{label:'Open Value',route:'#collection/value'}],source:'Your saved cards and conditions',note:r.cards?.[0]?'Most valuable: '+r.cards[0].name+(usd(r.cards[0].value)?' '+usd(r.cards[0].value):''):''};}
    const cards=r.cards||[];if(!cards.length)return miss('Your collection is empty in this game.');
    const top=cards[0],label=pick==='newest'?'the card you added last':pick==='price-asc'?'your least valuable card':'your most valuable card';
    return {ok:true,strong:top.name,say:`is ${label}${pick!=='newest'&&usd(top.value)?' at '+usd(top.value):''}.`,items:[cardItem(g,top)],more:cards.slice(1,args.limit>1?5:1).map(c=>cardItem(g,c)),moreLabel:'Then',buttons:[{label:'Open the card',item:cardItem(g,top)},{label:'Open Value',route:'#collection/value'}],source:'Your saved cards and conditions'};

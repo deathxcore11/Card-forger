@@ -223,7 +223,7 @@ export function trunkDeck({format, ownedCards = [], factOf = () => null, build, 
     if (!d.open) break;
   }
   if (!best) return null;
-  return {key: 'trunk:' + format, trunk: true, name: 'Forged from your Trunk', source: 'Deck Forge', detail: best.open ? `${best.open} slots to fill` : 'Every card is yours', size: rules.size, format, commander: best.commander || '', cards: best.cards.map(r => ({name: r.name, qty: r.qty})), open: best.open};
+  return {key: 'trunk:' + format, trunk: true, name: 'Forged from your Trunk', source: 'Deck Forge', detail: best.open ? `${best.open} slot${best.open === 1 ? "" : "s"} to fill` : 'Every card is yours', size: rules.size, format, commander: best.commander || '', cards: best.cards.map(r => ({name: r.name, qty: r.qty})), open: best.open};
 }
 
 const pips = colors => colors.length ? colors.map(k => `<img class="pf-pip" src="${symbolUrl(k)}" alt="${k}" width="22" height="22">`).join('') : `<img class="pf-pip" src="${symbolUrl('C')}" alt="Colorless" width="22" height="22">`;
@@ -262,7 +262,7 @@ export function finderRowMarkup(row, {arch = null, enter = false, pop = false, i
   const variantRow = x => `<li class="pf-variant"><span class="pf-variant-name"><button class="pf-open" data-act="playFinderOpen" data-finder-key="${esc(x.list.key)}"><b>${esc(x.list.name || 'Deck')}</b></button>${x.list.detail ? `<small>${esc(x.list.detail)}</small>` : ''}</span><span class="pf-variant-own" title="${x.have} of ${x.size} cards owned"><b>${x.have}/${x.size}</b><i class="pf-meter" aria-hidden="true"><i style="width:${Math.round(x.share * 100)}%"></i></i></span>${statusMarkup(x, {mini: true})}<button class="btn ghost pf-variant-use" data-act="playFinderUse" data-finder-key="${esc(x.list.key)}" aria-label="Build ${esc(x.list.name || 'this list')}">Build</button></li>`;
   return `<article class="pf-row${enter ? ' pf-row--enter' : ''}" data-status="${esc(row.status)}" style="--pf-art:url('${esc(row.cover)}');--pf-i:${index}">
     <header class="pf-head"><div class="pf-title">${pips(row.colors)}<h3><button class="pf-open" data-act="playFinderOpen" data-finder-key="${esc(row.key)}">${esc(title)}</button></h3>${arch?.size > 1 ? `<span class="pf-arch-count" title="${arch.size} tournament lists in this archetype">${arch.size}</span>` : ''}<small>${esc(sub)}</small></div>
-      <div class="pf-own" title="${row.cardsHave} of ${row.size} cards ready${row.open ? `, ${row.open} slots to fill` : ''}"><b>${row.cardsHave}/${row.size}</b><span>owned</span><i class="pf-meter" aria-hidden="true"><i style="width:${Math.round(row.share * 100)}%"></i></i></div>
+      <div class="pf-own" title="${row.cardsHave} of ${row.size} cards ready${row.open ? `, ${row.open} slot${row.open === 1 ? "" : "s"} to fill` : ''}"><b>${row.cardsHave}/${row.size}</b><span>owned</span><i class="pf-meter" aria-hidden="true"><i style="width:${Math.round(row.share * 100)}%"></i></i></div>
       <div class="pf-state">${statusMarkup({status: row.status, cost: row.shortfall.seals, short: row.short, slots: row.open}, {pop})}</div>
       <button class="btn pf-use" data-act="playFinderUse" data-finder-key="${esc(row.key)}">${row.complete ? 'Use deck' : 'Build it'}</button></header>
     <div class="pf-groups">${row.groups.map(g => `<section class="pf-group"><h4>${esc(g.label)} <span>${g.count}</span></h4><div class="pf-cards">${g.cards.map(cardChip).join('')}</div></section>`).join('')}</div>

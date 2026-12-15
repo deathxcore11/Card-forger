@@ -34,7 +34,7 @@ export function readSpan(n,now=new Date()){
  let m=n.match(/\b(?:since|from|in|than(?: in)?) (january|february|march|april|may|june|july|august|september|october|november|december)\b/);
  if(m){const i=MONTHS.indexOf(m[1]),y=now.getUTCFullYear()-(i>now.getUTCMonth()?1:0);return {since:iso(new Date(Date.UTC(y,i,1))),label:'since '+m[1].charAt(0).toUpperCase()+m[1].slice(1),used:m[0]};}
  m=n.match(/\b(?:(?:in|over|for|than) )?(?:the )?(?:last|past) (\d{1,3}) days?\b|\b(\d{1,3}) days? ago\b/);
- if(m){const k=Math.max(1,Math.min(400,Number(m[1]||m[2])));return {since:ago(k),label:'past '+k+' days',used:m[0]};}
+ if(m){const k=Math.max(1,Math.min(400,Number(m[1]||m[2])));return {since:ago(k),label:'past '+k+(k===1?' day':' days'),used:m[0]};}
  for(const [re,k,label] of [[/\b(?:since |than )?(?:today|yesterday|overnight)\b/,1,'since yesterday'],[/\b(?:(?:in|over|for|than|since) )?(?:this|the last|last|the past|past|a) week\b|\bweekly\b|\ba week ago\b/,7,'past week'],[/\b(?:(?:in|over|for|than|since) )?(?:this|the last|last|the past|past|a) month\b|\bmonthly\b|\ba month ago\b/,30,'past month'],[/\b(?:(?:in|over|for|than|since) )?(?:this|the last|last|the past|past|a) year\b|\ba year ago\b/,365,'past year'],[/\b(?:lately|recently)\b/,7,'past week']]){
   m=n.match(re);if(m)return {since:ago(k),label,used:m[0]};}
  return {since:ago(7),label:'past week',used:''};
