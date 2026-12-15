@@ -226,3 +226,12 @@ export function restoreDisclosures(root,state){
  if(!state)return;
  for(const [key,node] of disclosureKeys(root))if(state.has(key))node.open=state.get(key);
 }
+
+// When this device last saved, short enough for one settings line: "Dec 15, 6:25 PM" this year, "Dec 15, 2025" for an older save.
+export const savedStamp = (at, now = new Date(), locale) => {
+  const d = new Date(at);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.getFullYear() === now.getFullYear()
+    ? d.toLocaleString(locale, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
+    : d.toLocaleDateString(locale, { year: "numeric", month: "short", day: "numeric" });
+};

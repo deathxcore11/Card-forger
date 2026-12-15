@@ -63,6 +63,9 @@
 .c-open[open]>summary .c-chev{transform:rotate(90deg)}
 .c-open-body{padding:6px 18px 14px;display:grid;gap:10px}
 .c-open.settings-disclosure,.c-open.account-delete{margin:0;padding:0;border:0;background:none;box-shadow:none}
+/* A danger disclosure in the list is a list line like any other: full width, the chevron at the right. */
+.c-open.account-delete{width:auto;max-width:none;border-radius:0}
+.c-open.account-delete>summary.c-line{display:flex;padding:6px 14px 6px 18px;margin:0}
 .c-status{margin:0 18px;font-size:13px;color:var(--muted)}
 .c-status:empty{display:none}
 .c-block{padding:4px 18px 8px}

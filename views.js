@@ -1,7 +1,7 @@
 import {warChestMarkup,chestResume,CHEST_ICON} from './war-chest.js';
 import {deckViewer,deckCardAttrs,deckShell} from './deck-viewer.js';
 import {discoverCardMarkup,artistCredit} from './card-discovery.js';
-import {versionsMarkup,releaseDot} from './release-status.js';
+import {versionsMarkup} from './release-status.js';
 import {mtgWikiPageMarkup,mtgWikiCredit} from './mtg-wiki-ui.js';
 import {setAtmosphere,packButton} from './set-experience.js';
 import {motionTiltOn} from './mobile-tilt.js';
@@ -46,7 +46,7 @@ import {collectionSortControls,compareCollectionRows} from "./collection-sort.js
 import { hapticsOn } from "./feel.js";
 import { audioSettings } from "./audio.js";
 import { tradePanel } from "./trade.js";
-import { skeletonGrid, cardBleed } from "./ui.js";
+import { skeletonGrid, cardBleed, savedStamp } from "./ui.js";
 import { pickBanner, bannerHead } from "./collection-banner.js";
 import { searchFanMarkup } from "./search-fan.js";
 import { trackedQuote, priceHistoryHtml, alertsPanel, alertStatus } from "./pricehist.js";
@@ -2079,7 +2079,7 @@ export function settings({popup=false}={}) {
   // values only. The web has no match preferences, so it has no Gameplay section; the app adds one.
   const st = S.state, tab = normalizeSettingsTab(S.ui.settingsTab),account=cloudInfo(),saveCopy=settingsSaveCopy(account,st,S.ui.saveFeedback);
   const recoveryNotice = cloudInfo().status?.recoveryNotice;
-  const savedAt = st.lastSavedAt ? new Date(st.lastSavedAt).toLocaleString() : "";
+  const savedAt = st.lastSavedAt ? savedStamp(st.lastSavedAt) : "";
   const a = audioSettings(), root = globalThis.document?.documentElement;
   const theme = normalizeTheme(root?.dataset.theme || readTheme()), size = normalizeGridSize(root?.dataset.gridSize || readGridSize()),
     pinch = root?.dataset.gridPinch === 'on' || (!root?.dataset.gridPinch && readGridPinch());
@@ -2118,7 +2118,7 @@ export function settings({popup=false}={}) {
     + `<p id="storageActionStatus" class="settings-operation-status c-status" role="status" aria-live="polite"></p>`
     + cHead('Reset')
     + cOpen({id:'reset', name:'Reset data and demo collection', danger:true, cls:'settings-disclosure settings-danger account-delete', icon:'warn', body:`<div class="actions wrap"><button class="btn ghost danger" data-act="reset">Clear this device</button><button class="btn ghost" data-act="loadExample">Replace with demo cards</button></div>`})
-    + cHead('Install or update CardStashy') + `<div class="c-block">${releaseDot()}${installCardMarkup(brandStaticMark())}</div>`);
+    + cHead('Install or update CardStashy') + `<div class="c-block">${installCardMarkup(brandStaticMark())}</div>`);
   const help = cSection('info', tab, cHead('This app')
     + `<div class="c-block">${versionsMarkup()}</div>`
     + cGo({id:'tour', name:'Replay tutorials', act:'replayTour', icon:'play', extra:'data-tour="1"'}).replace('class="c-line c-go"', 'class="c-line c-go settings-tour"')

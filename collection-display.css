@@ -33,7 +33,8 @@
 @media (max-width: 480px) {
   body[data-view="collection"] #content.view-compact .display-list > .lot:not(:has(> .batch-mark)) { grid-template-columns: 52px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 12px; row-gap: 6px; padding: 8px 10px; align-items: center; }
   body[data-view="collection"] #content.view-compact .display-list > .lot:not(:has(> .batch-mark)) > .lot-art { grid-row: 1 / span 2; align-self: start; width: 52px; height: 73px; min-width: 0; }
-  body[data-view="collection"] #content.view-compact .display-list > .lot:not(:has(> .batch-mark)) > .lot-art .img-missing { font-size: 9px; line-height: 1.15; padding: 2px; overflow-wrap: anywhere; text-align: center; }
+  body[data-view="collection"] #content.view-compact .display-list > .lot:not(:has(> .batch-mark)) > .lot-art .img-missing { font-size: 9px; line-height: 1.15; padding: 2px; text-align: center; }
+  body[data-view="collection"] #content.view-compact .display-list > .lot:not(:has(> .batch-mark)) > .lot-art .img-missing small { display: none; }
   body[data-view="collection"] #content.view-compact .display-list > .lot:not(:has(> .batch-mark)) > .lot-info { align-self: end; gap: 1px; min-width: 0; }
   body[data-view="collection"] #content.view-compact .display-list > .lot:not(:has(> .batch-mark)) > .lot-info .lot-name { font-size: 15px; }
   body[data-view="collection"] #content.view-compact .display-list > .lot:not(:has(> .batch-mark)) > .lot-info .tag { padding: 1px 6px; font-size: 11px; }

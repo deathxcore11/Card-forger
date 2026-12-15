@@ -464,13 +464,16 @@ details.ds-note-tag{border-radius:14px}details.ds-note-tag>summary{cursor:pointe
 .ds-hero:is([data-deck-source="play"],[data-deck-source="mine"]) .deck-hero-eyebrow .chip+.chip::before{content:"·";margin:0 7px;color:#aab0bd}
 .ds-hero:is([data-deck-source="play"],[data-deck-source="mine"]) .deck-hero-eyebrow .review-badge{margin-left:10px}
 .ds-hero:is([data-deck-source="play"],[data-deck-source="mine"]) .ds-foot::before{display:none}
-.ds-hero:is([data-deck-source="play"],[data-deck-source="mine"]) .ds-stats{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:0;align-items:stretch;max-width:720px;margin:0 18px 16px;padding:0;border:1px solid #ffffff24;border-radius:14px;background:#0b0e15c7;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.ds-hero:is([data-deck-source="play"],[data-deck-source="mine"]) .ds-stats{display:grid;grid-auto-flow:column;grid-auto-columns:auto;gap:0;align-items:stretch;max-width:720px;margin:0 18px 16px;padding:0;border:1px solid #ffffff24;border-radius:14px;background:#0b0e15c7;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 .ds-hero:is([data-deck-source="play"],[data-deck-source="mine"]) .ds-stat{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:56px;padding:10px 6px;text-align:center}
 .ds-hero:is([data-deck-source="play"],[data-deck-source="mine"]) .ds-stat+.ds-stat{border-left:1px solid #ffffff1a}
 .ds-hero:is([data-deck-source="play"],[data-deck-source="mine"]) .ds-stat b{font-size:18px}
 .ds-hero:is([data-deck-source="play"],[data-deck-source="mine"]) .ds-stat span{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;line-height:1.25;color:#cfd4de}
 .ds-hero:is([data-deck-source="play"],[data-deck-source="mine"]) .ds-stat:last-child:not(:first-child){margin-left:0}
 .ds-hero:is([data-deck-source="play"],[data-deck-source="mine"]) button.ds-stat b{min-width:0;padding:0;border:0;background:none}
+/* One line per part of a label ("to finish" / "some unpriced"); a cell with a long part takes more of the box, so no part breaks. */
+.ds-hero:is([data-deck-source="play"],[data-deck-source="mine"]) .ds-stat-part{display:block}
+.ds-hero:is([data-deck-source="play"],[data-deck-source="mine"]) .ds-stat-sep{display:none}
 .ds-hero:is([data-deck-source="play"],[data-deck-source="mine"])+.ds-head .ds-actions{flex-wrap:nowrap;max-width:620px}
 .ds-hero:is([data-deck-source="play"],[data-deck-source="mine"])+.ds-head .ds-actions>.btn,.ds-hero:is([data-deck-source="play"],[data-deck-source="mine"])+.ds-head .ds-actions .deck-coach-action>.btn{min-height:48px;border-radius:999px;font-size:15px;flex:1 1 0;min-width:0}
 .ds-hero:is([data-deck-source="play"],[data-deck-source="mine"])+.ds-head .ds-actions>.ds-primary{flex:1.25 1 0;min-width:0}
