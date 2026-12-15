@@ -12,7 +12,7 @@ S.catalog['shared zone card']=card;
 const deck={id:'zones',name:'Separate quantities',format:'Standard',cards:[{name:card.name,qty:2}],side:[{name:card.name,qty:1}],versions:[]};
 S.state.decks=[deck];S.state.activeDeck=deck.id;S.ui.deckId=deck.id;S.ui.deckTab='cards';S.ui.q.deck='';S.ui.deckFilter='all';
 const html=deckPage();
-assert.match(html,/2\/60<\/b><span>cards · 1 sideboard/);
+assert.match(html,/2\/60<\/b><span><span class="ds-stat-part">cards<\/span><span class="ds-stat-sep"> · <\/span><span class="ds-stat-part">1 sideboard<\/span><\/span>/);
 assert.match(html,/58 slots remain/);
 assert.match(html,/data-deck-name="Shared zone card" data-deck-qty="2" data-deck-zone="main"/);
 assert.match(html,/data-deck-name="Shared zone card" data-deck-qty="1" data-deck-zone="side"/);

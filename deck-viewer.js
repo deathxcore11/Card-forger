@@ -137,8 +137,10 @@ export function wireDeckViewKeyboard(root=globalThis.document){
 // actions: [{label,attrs,primary,disabled,html}] (html passes a prepared control through).
 export function deckShell({game,source='mine',art='',artHtml='',title='',back='',menu='',badge='',format='',legality='',line='',stats=[],owned=null,actions=[],versions='',status='',lead=''}){
  const hero=artHtml||(art?`<img class="hero-art" src="${esc(art)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:'');
- // A stat label breaks only between its " · " parts (one line per part in the box), never inside one.
- const statLabel=l=>esc(l).split(' · ').map(p=>`<span class="ds-stat-part">${p}</span>`).join('<span class="ds-stat-sep"> · </span>');
+ // In the boxed header (your own decks and Play decks) a stat label breaks only between its " · "
+ // parts, one line per part, never inside one. Every other source keeps the plain label.
+ const boxed=source==='mine'||source==='play';
+ const statLabel=l=>{const text=esc(l),parts=text.split(' · ');return boxed&&parts.length>1?parts.map(p=>`<span class="ds-stat-part">${p}</span>`).join('<span class="ds-stat-sep"> · </span>'):text;};
  const stat=s=>{const tag=s.attrs?'button':'span';return `<${tag} class="ds-stat${s.tone?' '+esc(s.tone):''}${s.cls?' '+esc(s.cls):''}" ${s.attrs?'type="button" '+s.attrs:''}><b>${s.value}</b><span>${statLabel(s.label)}</span>${s.more||''}</${tag}>`;};
  const act=a=>a.html||`<button type="button" class="btn${a.primary?' ds-primary':' ghost'}" ${a.attrs||''} ${a.disabled?'disabled':''}>${a.label}</button>`;
  const pct=Number.isFinite(owned)?Math.round(Math.min(1,Math.max(0,owned))*100):null;

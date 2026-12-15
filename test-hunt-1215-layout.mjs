@@ -17,12 +17,18 @@ const html = deckShell({game: 'mtg', source: 'mine', title: 'Boros Burn', stats:
   {value: '$103+', label: 'to finish · some unpriced'}, {value: '56', label: 'power', attrs: 'data-act="deckTab" data-id="engine"'}]});
 assert(html.includes('<span class="ds-stat-part">to finish</span><span class="ds-stat-sep"> · </span><span class="ds-stat-part">some unpriced</span>'), 'label splits into parts');
 assert(html.includes('<span class="ds-stat-part">cards</span><span class="ds-stat-sep"> · </span><span class="ds-stat-part">15 sideboard</span>'));
-assert(html.includes('<span><span class="ds-stat-part">owned</span></span>'), 'single part has no separator');
+assert(html.includes('<b>4/75</b><span>owned</span>'), 'a one-part label stays plain');
 const plain = s => s.replace(/<[^>]*>/g, '');
-assert(html.split('ds-stat-part').length > 5);
+assert.equal(html.split('ds-stat-part').length, 5, 'two labels, two parts each');
 assert(plain(html.slice(html.indexOf('$103+'))).startsWith('$103+to finish · some unpriced'), 'other sources still read "to finish · some unpriced"');
 const evil = deckShell({game: 'mtg', source: 'mine', title: 't', stats: [{value: '1', label: 'a<b · c'}]});
 assert(evil.includes('a&lt;b') && !evil.includes('a<b'), 'label with < is escaped');
+// Other deck sources have no box: their markup stays exactly as it was.
+const metaHtml = deckShell({game: 'mtg', source: 'meta', title: 'Boros Burn', stats: [{value: '$103+', label: 'to finish · some unpriced'}, {value: '4/75', label: 'owned'}]});
+assert(metaHtml.includes('<b>$103+</b><span>to finish · some unpriced</span>'), 'meta source keeps the plain label');
+assert(!metaHtml.includes('ds-stat-part'), 'no part markup outside the box');
+const playHtml = deckShell({game: 'mtg', source: 'play', title: 't', stats: [{value: '60', label: 'cards · 15 sideboard'}]});
+assert(playHtml.includes('<span class="ds-stat-part">cards</span><span class="ds-stat-sep"> · </span><span class="ds-stat-part">15 sideboard</span>'), 'Play decks get the parts too');
 const box = ':is([data-deck-source="play"],[data-deck-source="mine"])';
 assert(dvCss.includes(`.ds-hero${box} .ds-stats{`), 'stats box rule');
 const boxRule = dvCss.slice(dvCss.indexOf(`.ds-hero${box} .ds-stats{`)); 
