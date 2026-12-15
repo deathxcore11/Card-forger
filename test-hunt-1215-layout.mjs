@@ -35,6 +35,11 @@ const boxRule = dvCss.slice(dvCss.indexOf(`.ds-hero${box} .ds-stats{`));
 assert(boxRule.slice(0, boxRule.indexOf('}')).includes('grid-auto-columns:auto'), 'box columns take their width from content');
 assert(dvCss.includes(`.ds-hero${box} .ds-stat-part{display:block}`));
 assert(dvCss.includes(`.ds-hero${box} .ds-stat-sep{display:none}`));
+// Seen at 768 and 1280 wide: the box has room there, so a label keeps its one line and its "·" (stacking is for narrow boxes only).
+const wide = dvCss.slice(dvCss.indexOf('@media(min-width:700px){\n .ds-hero' + box + ' .ds-stat-part,'));
+assert(wide.startsWith('@media(min-width:700px){'), 'wide-screen rule for the stat labels');
+assert(wide.slice(0, wide.indexOf('\n}')).includes(`.ds-hero${box} .ds-stat-part,.ds-hero${box} .ds-stat-sep{display:inline}`), 'parts and separator sit in one line on a wide screen');
+assert(wide.slice(0, wide.indexOf('\n}')).includes(`.ds-hero${box} .ds-stat span{white-space:nowrap}`), 'and the label cannot break inside a part');
 
 // B1
 const mq = polish.slice(polish.lastIndexOf('@media (max-width: 599px) {'));
