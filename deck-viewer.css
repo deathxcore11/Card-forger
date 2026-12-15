@@ -483,3 +483,23 @@ details.ds-note-tag{border-radius:14px}details.ds-note-tag>summary{cursor:pointe
 }
 @media(max-width:520px){.ds-hero:is([data-deck-source="play"],[data-deck-source="mine"]) .ds-stat{padding:10px 3px}.ds-hero:is([data-deck-source="play"],[data-deck-source="mine"]) .ds-stat span{letter-spacing:.02em}}
 @media(max-width:520px){.ds-hero:is([data-deck-source="play"],[data-deck-source="mine"]) .deck-hero-eyebrow .review-badge{margin-left:0}}
+/* The header's tag line on a phone (15 Dec 2026). Long format names make it wrap, so it now breaks only between tags and a line
+   never starts with the "·" separator: every tag keeps its separator inside its own box on the left and is pulled left by the
+   separator's width (--ds-sep: the 17px dot box plus the tag's own 4px gap); the line clips that strip at its left edge and the
+   gap between two things on one line gives the width back. The name column also keeps its own width, so a long tag or status
+   wraps inside the column instead of running under the menu button, and a status that wraps keeps a tidy shape (17px is half
+   of its 34px height, so a one-line status looks as before). CSS only: the app reads this markup. */
+@media(max-width:520px){
+ .ds-hero:is([data-deck-source="play"],[data-deck-source="mine"]) .deck-hero-id{grid-template-columns:minmax(0,1fr)}
+ .ds-hero:is([data-deck-source="play"],[data-deck-source="mine"]) .deck-hero-eyebrow .review-badge{max-width:100%;border-radius:17px;text-align:start;text-wrap:balance}
+ /* The "Incomplete draft" note opens under its tag. It was wider than the room to the right of the tag (16 + 14 + 44 + 12px
+    lie to the left of it, 14 + 16px to the right of the header's inside edge) and ran off the screen. */
+ .ds-hero .ds-note-pop{width:min(320px,calc(100vw - 118px))}
+}
+@supports (overflow-x:clip){@media(max-width:520px){
+ .ds-hero:is([data-deck-source="play"],[data-deck-source="mine"]) .deck-hero-eyebrow{--ds-sep:21px;column-gap:var(--ds-sep);overflow-x:clip}
+ .ds-hero:is([data-deck-source="play"],[data-deck-source="mine"]) .deck-hero-eyebrow .chip{margin-left:calc(var(--ds-sep) * -1);white-space:normal}
+ .ds-hero:is([data-deck-source="play"],[data-deck-source="mine"]) .deck-hero-eyebrow .chip::before,
+ .ds-hero:is([data-deck-source="play"],[data-deck-source="mine"]) .deck-hero-eyebrow .chip+.chip::before{content:"·";flex:none;width:calc(var(--ds-sep) - 4px);margin:0;text-align:center;color:#aab0bd}
+ .ds-hero:is([data-deck-source="play"],[data-deck-source="mine"]) .deck-hero-eyebrow .review-badge:focus-visible{outline-offset:-2px}
+}}
