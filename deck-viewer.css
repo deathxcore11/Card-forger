@@ -488,6 +488,26 @@ details.ds-note-tag{border-radius:14px}details.ds-note-tag>summary{cursor:pointe
  .ds-hero:is([data-deck-source="play"],[data-deck-source="mine"])+.ds-head .ds-actions>.ds-primary{flex-basis:0}
 }
 @media(max-width:520px){.ds-hero:is([data-deck-source="play"],[data-deck-source="mine"]) .ds-stat{padding:10px 3px}.ds-hero:is([data-deck-source="play"],[data-deck-source="mine"]) .ds-stat span{letter-spacing:.02em}}
+/* The number box on a small phone (15 Dec 2026). Four numbers with their longest labels ("15 sideboard", "to finish · some
+   unpriced", "power unavailable"), or a Commander deck's "100/100", need more room than a 360 to 411px screen has, so a
+   label went onto three lines again and a long word could stick out of its cell. All inside the same box:
+   1. With "some unpriced" in the box, "power unavailable" takes its own two lines ("power" / "unavailable") instead of an
+      equal share of the room, so the price label keeps the width it needs. It lay on two lines there already.
+   2. Under 412px a cell gives up 1px of side padding and a label its letter gap; from 392px down to 360px the numbers ease
+      from 18px to 16px and the labels from 11px to 10px.
+   3. A box with five numbers (a Play deck) never makes a cell narrower than its longest word.
+   CSS only: the app reads this markup. */
+@media(max-width:699px){
+ .ds-hero:is([data-deck-source="play"],[data-deck-source="mine"]) .ds-stats:has(>.ds-stat:nth-child(5)){grid-auto-columns:minmax(min-content,auto)}
+}
+@media(max-width:429px){
+ .ds-hero:is([data-deck-source="play"],[data-deck-source="mine"]) .ds-stats:has(>.ds-stat:nth-child(3) .ds-stat-part) button.ds-stat>span{max-width:min-content}
+}
+@media(max-width:411px){
+ .ds-hero:is([data-deck-source="play"],[data-deck-source="mine"]) .ds-stat{padding:10px 2px}
+ .ds-hero:is([data-deck-source="play"],[data-deck-source="mine"]) .ds-stat b{font-size:clamp(16px,calc(16px + (100vw - 360px) * .0625),18px)}
+ .ds-hero:is([data-deck-source="play"],[data-deck-source="mine"]) .ds-stat span{font-size:clamp(10px,calc(10px + (100vw - 360px) * .03125),11px);letter-spacing:0}
+}
 @media(max-width:520px){.ds-hero:is([data-deck-source="play"],[data-deck-source="mine"]) .deck-hero-eyebrow .review-badge{margin-left:0}}
 /* The header's tag line on a phone (15 Dec 2026). Long format names make it wrap, so it now breaks only between tags and a line
    never starts with the "·" separator: every tag keeps its separator inside its own box on the left and is pulled left by the
