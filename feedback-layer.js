@@ -24,3 +24,32 @@ export function mountFeedback(node){
  return node;
 }
 export function removeFeedback(node){if(!node)return;managed.delete(node);node.dataset.feedbackDone='true';node.remove();}
+// A message must not rise under the finger. It shows above the bottom menu, where a list's rows stand, and it takes
+// taps: the second of two quick taps on a row's minus button landed on the message's Undo and took the first one back
+// (seen 16 Dec 2026 at 360 wide: pressed at 222,689; the message rose to 72,655-288,721, its Undo at 211,668-271,708).
+// coversTap says whether a message's box, with the path it rises through, comes within a finger's reach of a press
+// made a moment ago. A press older than that is not a finger still at work there.
+export const TAP_FRESH_MS=1500,TAP_REACH=24;
+export function coversTap(box,tap,now,{fresh=TAP_FRESH_MS,reach=TAP_REACH}={}){
+ if(!box||!tap)return false;
+ const age=now-tap.at;if(!(age>=0&&age<=fresh))return false;
+ return tap.x>=box.left-reach&&tap.x<=box.right+reach&&tap.y>=box.top-reach&&tap.y<=box.bottom+reach;
+}
+let pressed=null;
+const clock=()=>globalThis.performance?.now?.()??Date.now();
+// The last press: where, when, and whether it was made on the message itself (its Undo button).
+export function notePress(e,at=clock()){pressed={x:e.clientX,y:e.clientY,at,own:!!e.target?.closest?.('#toast')};}
+globalThis.document?.addEventListener?.('pointerdown',e=>notePress(e),{capture:true,passive:true});
+// Should the message that is about to show stand at the top of the page instead of rising from its foot?
+// Only a message on the main page that rises from the foot is asked: inside a sheet or dialog, in the scanner (its
+// message is part of the page there) and where the message already shows at the top, the answer is no.
+// wasTop: where the message stood until now. A press on the message itself is answered where the message was.
+export function messageAtTop(node,{wasTop=false,view=globalThis,now=clock()}={}){
+ if(!pressed||node?.parentElement?.id!=='app'||!node.getBoundingClientRect||!view.getComputedStyle)return false;
+ const age=now-pressed.at;if(pressed.own)return wasTop&&age>=0&&age<=TAP_FRESH_MS;
+ const cs=view.getComputedStyle(node);if(cs.position!=='fixed')return false;
+ const r=node.getBoundingClientRect();if(!r.width||r.top+r.height/2<(view.innerHeight||0)/2)return false;
+ // The box is read as the message starts to rise: its resting place is higher by what is left of the rise.
+ let rise=0;try{rise=new view.DOMMatrixReadOnly(cs.transform==='none'?undefined:cs.transform).m42||0;}catch{}
+ return coversTap({left:r.left,right:r.right,top:Math.min(r.top,r.top-rise),bottom:Math.max(r.bottom,r.bottom-rise)},pressed,now);
+}

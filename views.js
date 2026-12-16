@@ -7,7 +7,7 @@ import {setAtmosphere,packButton} from './set-experience.js';
 import {motionTiltOn} from './mobile-tilt.js';
 import {priceOriginBadge,priceOriginNote} from './price-origin.js';
 import {browseSets,setBrowserControls,setBrowserRows,setBrowserDetail} from './set-browser.js';
-import {magicOwnedCard} from './magic-owned-detail.js';
+import {magicOwnedCard,magicOwnedPicture,anyPrintingTag,ANY_ART,ANY_SPOKEN} from './magic-owned-detail.js';
 import {myPrintingPrice} from './mtg-tcgprice.js';
 import {renderMagicMatchups} from './magic-matchups-ui.js';
 import {buildMatchupPlan} from './matchup-plan.js';
@@ -868,11 +868,13 @@ export function collectionList() {
         return `<div class="lot wanted" data-tier="${t.key}" style="--i:${Math.min(i, 24)};${tierStyle(t)}"><button class="lot-art" ${finishAttrs('mtg',c,{priceFinish:e.wanted.finish})} data-act="card" data-name="${esc(e.name)}" aria-label="Open ${esc(e.name)} (on your wishlist, not owned)">${img(cardImage(c), e.name)}${c ? tileChrome("mtg", c) : ""}<span class="want-tag" aria-hidden="true">${actionIcon("heart")}Wishlist</span></button><div class="lot-info"><button class="lot-name" data-act="card" data-name="${esc(e.name)}">${esc(e.name)}</button><span class="lot-sub"><span class="want-chip">${e.wanted.need > 1 ? `Need ${e.wanted.need}` : "Not owned"}</span>${manaCost(c)}${S.state.decks.some((d) => d.cards.some((x) => key(x.name) === key(e.name))) ? "<span>In a deck</span>" : ""}</span></div><div class="lot-side"><span class="price">${usd(p === null ? null : p * e.wanted.need)}</span><span class="want-actions"><button class="btn small want-got" data-act="own" data-name="${esc(e.name)}">＋ Got it</button><button class="want-x" data-act="wishRemove" data-id="${esc(e.wanted.id)}" aria-label="Remove ${esc(e.name)} from wishlist">×</button></span></div></div>`;
       }
       const c = magicOwnedCard(e,st.printings?.[e.printingId]),
-        valuation=lotValuation(e,S.catalog,st.printings), unit = valuation.price;
+        valuation=lotValuation(e,S.catalog,st.printings), unit = valuation.price,
+        // A copy saved by name only borrows the catalog's picture for its name, and nothing else (magic-owned-detail.js).
+        pic = magicOwnedPicture(e,c,meta(e.name));
 
       const t = tierOf("mtg", c?.rarity, unit);
       return `<div class="lot" data-tier="${t.key}" style="--i:${Math.min(i, 24)};${tierStyle(t)}">${selectionMark("mtg",e.id)}
-        <button class="lot-art" ${finishAttrs('mtg',e.printingVerified?c:null,{priceFinish:e.finish||'nonfoil'})} data-act="card" data-name="${esc(e.name)}" data-entry="${esc(e.id)}" aria-label="Open ${esc(e.name)}">${img(cardImage(c), e.name)}${c ? tileChrome("mtg", c) : ""}${tierGem(t)}</button>
+        <button class="lot-art" ${finishAttrs('mtg',e.printingVerified?c:null,{priceFinish:e.finish||'nonfoil'})} data-act="card" data-name="${esc(e.name)}" data-entry="${esc(e.id)}" aria-label="Open ${esc(e.name)}${pic.anyPrinting ? ANY_SPOKEN : ""}">${img(cardImage(pic.card), e.name, pic.anyPrinting ? ANY_ART : "")}${c ? tileChrome("mtg", c) : ""}${pic.anyPrinting ? anyPrintingTag() : ""}${tierGem(t)}</button>
         <div class="lot-info"><button class="lot-name" data-act="card" data-name="${esc(e.name)}" data-entry="${esc(e.id)}">${esc(e.name)}${rowEmblem("mtg", c)} ${setBadge(c || {set:e.set,set_name:e.setName,collector_number:e.collectorNumber}, {physical:true,unspecified:!e.set&&!e.printingVerified})}</button>
           <span class="lot-sub">${manaCost(c)}<span>${esc((e.set || e.setName || "Any printing").toUpperCase())}${e.collectorNumber ? " #" + esc(e.collectorNumber) : ""}${e.finish !== "nonfoil" ? ` · <b class="foil">${esc(e.finish)}</b>` : ""}${e.location ? " · " + esc(e.location) : ""}</span></span>
           ${e.lookupFailed ? `<button class="tag warn" data-act="editLot" data-id="${esc(e.id)}">Not found — tap to fix name</button>` : !c ? `<span class="tag muted">Exact printing unavailable</span>` : ""}
@@ -890,7 +892,7 @@ function collectionValueView() {
   const st = S.state,
     v = collectionValue(st.collection, S.catalog, st.printings, st.decks),
     spareCopies = sumQty(v.spare), spareUnpriced = sumQty(v.spare.filter(t=>t.value===null)),
-    rows = st.collection.map(entry => ({entry, card:magicOwnedCard(entry,st.printings?.[entry.printingId]), unit:lotPrice(entry,S.catalog,st.printings),valuation:lotValuation(entry,S.catalog,st.printings)}));
+    rows = st.collection.map(entry => ({entry, card:magicOwnedCard(entry,st.printings?.[entry.printingId]), standard:meta(entry.name), unit:lotPrice(entry,S.catalog,st.printings),valuation:lotValuation(entry,S.catalog,st.printings)}));
   if (!st.collection.length && !st.valueHistory?.length) return empty("No value to track yet", "Add cards to start recording your collection’s value over time.");
   return `<div ${valuePageAttrs("mtg")}>
   ${valuePageOverview({game:"mtg",value:v,history:st.valueHistory || [],rows})}
@@ -1312,7 +1314,7 @@ function deckCards(d, t, curve = null) {
   const fill = short ? (d.format === "Commander" ? `<button class="btn ghost" data-act="deckTab" data-id="upgrade">Fill ${((n) => `${n} slot${n === 1 ? "" : "s"}`)(target - mainCopies)}</button>` : `<button class="btn ghost" data-act="formatSearch">Find ${esc(formatOf(d).name)} cards</button>`) : "";
   const need = t.missing ? `<b>${t.missing}</b> not in your collection yet` : "Every listed card is in your collection";
   return `${curve ? deckCurve(curve, S.ui.deckMana || []) : ""}<div class="deck-toolbar">
-    <input type="search" value="${esc(S.ui.q.deck)}" placeholder="Search this deck" data-input="deckSearch" aria-label="Search deck">
+    <input type="search" value="${esc(S.ui.q.deck)}" placeholder="Search" data-input="deckSearch" aria-label="Search deck">
     <div class="deck-chips" role="group" aria-label="Show">${chips}</div>
     <select class="deck-group" data-change="deckSort" aria-label="Group by">${options([["type", "By type"], ["mv", "By mana value"], ["role", "By role"], ["price", "By price"]], S.ui.deckSort)}</select>
     <button type="button" class="deck-add-toggle" data-act="deckAddToggle" aria-expanded="false" aria-controls="deckAddRow" title="Add a card">+ Add</button>
@@ -1919,8 +1921,10 @@ function deckPlaytest(d) {
     notes = S.state.notes.filter((n) => n.deckId === d.id).slice().reverse(),
     wins = notes.filter((n) => n.result === "Win").length,
     losses = notes.filter((n) => n.result === "Loss").length;
+  // The three buttons share a wrapping row: once a hand is drawn ("New hand") they are 340px wide, and "Draw a card"
+  // ran 10px past the edge of a 360px phone.
   return `${lifePanel()}<section class="panel"><div class="row between"><h3>Opening hand</h3><span class="muted small">${odds === null ? "" : pct(odds) + " of hands have 3+ lands"}</span></div>
-  <div class="actions"><button class="btn" data-act="draw7" ${total < 7 ? "disabled" : ""}>${hand ? "New hand" : "Draw 7"}</button><button class="btn ghost" data-act="mull" ${hand ? "" : "disabled"}>Mulligan</button><button class="btn ghost" data-act="drawOne" ${hand?.library.length ? "" : "disabled"}>Draw a card</button></div>
+  <div class="actions wrap"><button class="btn" data-act="draw7" ${total < 7 ? "disabled" : ""}>${hand ? "New hand" : "Draw 7"}</button><button class="btn ghost" data-act="mull" ${hand ? "" : "disabled"}>Mulligan</button><button class="btn ghost" data-act="drawOne" ${hand?.library.length ? "" : "disabled"}>Draw a card</button></div>
   ${hand ? `<p class="small">${((n) => `${n} land${n === 1 ? "" : "s"}`)(hand.hand.filter((n) => isLand(meta(n))).length)} · turn ${Math.max(1, hand.hand.length - 6)}${hand.mulls ? ` · mulligan ${hand.mulls} (bottom ${hand.mulls})` : ""}</p><div class="hand">${hand.hand.map((n) => `<button class="hand-card" data-act="card" data-name="${esc(n)}">${img(cardImage(meta(n)), n, "card-img")}</button>`).join("")}</div>` : `<p class="muted small">${total < 7 ? "Add more cards to draw a hand." : "The commander stays in the command zone."}</p>`}
   </section>
   <section class="panel"><div class="row between"><h3>Game log</h3><span class="chip">${wins}W · ${losses}L</span></div>

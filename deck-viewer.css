@@ -423,6 +423,9 @@ details.ds-note-tag{border-radius:14px}details.ds-note-tag>summary{cursor:pointe
  .deck-body[data-tab=cards] .deck-curve-bar em{font-size:10px}
  .deck-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;margin:10px 0 8px}
  .deck-toolbar>input[type=search]{grid-column:1;min-width:0;min-height:44px}
+ /* The browser keeps room for the clear button even while the box is empty; on a folded Fold (320 to 344 wide) that room
+    cut the box's own word. The button comes back with the first letter typed. */
+ .deck-toolbar>input[type=search]:placeholder-shown::-webkit-search-cancel-button{display:none}
  .deck-toolbar>.deck-group{grid-column:2;max-width:120px;min-height:44px}
  .deck-toolbar>.deck-add-toggle{grid-column:3;min-height:44px;padding-inline:12px;white-space:nowrap}
  .deck-toolbar>.deck-chips{grid-column:1/3;display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:6px;min-width:0}
@@ -510,11 +513,13 @@ details.ds-note-tag{border-radius:14px}details.ds-note-tag>summary{cursor:pointe
 }
 @media(max-width:520px){.ds-hero:is([data-deck-source="play"],[data-deck-source="mine"]) .deck-hero-eyebrow .review-badge{margin-left:0}}
 /* The header's tag line on a phone (15 Dec 2026). Long format names make it wrap, so it now breaks only between tags and a line
-   never starts with the "·" separator: every tag keeps its separator inside its own box on the left and is pulled left by the
-   separator's width (--ds-sep: the 17px dot box plus the tag's own 4px gap); the line clips that strip at its left edge and the
-   gap between two things on one line gives the width back. The name column also keeps its own width, so a long tag or status
-   wraps inside the column instead of running under the menu button, and a status that wraps keeps a tidy shape (17px is half
-   of its 34px height, so a one-line status looks as before). CSS only: the app reads this markup. */
+   never starts with the "·" separator: every tag carries its separator just outside its own box on the left, in the gap
+   between two things on one line (--ds-sep: a 17px dot box and 4px of air before the words); for the first tag of a line that
+   place lies past the line's left edge, and the line clips it. The tag's own box holds only its words (16 Dec 2026: while the
+   separator sat inside the box, the first tag of every line reached past the edge and the dark backing the glass theme gives a
+   tag was cut square there). The name column also keeps its own width, so a long tag or status wraps inside the column instead
+   of running under the menu button, and a status that wraps keeps a tidy shape (17px is half of its 34px height, so a
+   one-line status looks as before). CSS only: the app reads this markup. */
 @media(max-width:520px){
  .ds-hero:is([data-deck-source="play"],[data-deck-source="mine"]) .deck-hero-id{grid-template-columns:minmax(0,1fr)}
  .ds-hero:is([data-deck-source="play"],[data-deck-source="mine"]) .deck-hero-eyebrow .review-badge{max-width:100%;border-radius:17px;text-align:start;text-wrap:balance}
@@ -524,8 +529,41 @@ details.ds-note-tag{border-radius:14px}details.ds-note-tag>summary{cursor:pointe
 }
 @supports (overflow-x:clip){@media(max-width:520px){
  .ds-hero:is([data-deck-source="play"],[data-deck-source="mine"]) .deck-hero-eyebrow{--ds-sep:21px;column-gap:var(--ds-sep);overflow-x:clip}
- .ds-hero:is([data-deck-source="play"],[data-deck-source="mine"]) .deck-hero-eyebrow .chip{margin-left:calc(var(--ds-sep) * -1);white-space:normal}
+ .ds-hero:is([data-deck-source="play"],[data-deck-source="mine"]) .deck-hero-eyebrow .chip{position:relative;white-space:normal}
  .ds-hero:is([data-deck-source="play"],[data-deck-source="mine"]) .deck-hero-eyebrow .chip::before,
- .ds-hero:is([data-deck-source="play"],[data-deck-source="mine"]) .deck-hero-eyebrow .chip+.chip::before{content:"·";flex:none;width:calc(var(--ds-sep) - 4px);margin:0;text-align:center;color:#aab0bd}
+ .ds-hero:is([data-deck-source="play"],[data-deck-source="mine"]) .deck-hero-eyebrow .chip+.chip::before{content:"·";position:absolute;top:0;right:calc(100% + 4px);width:calc(var(--ds-sep) - 4px);margin:0;text-align:center;color:#aab0bd}
  .ds-hero:is([data-deck-source="play"],[data-deck-source="mine"]) .deck-hero-eyebrow .review-badge:focus-visible{outline-offset:-2px}
 }}
+/* The buttons under a deck's header on a phone (16 Dec 2026). Since the row was told to stay on one line up to 700px wide
+   (0.4.95, written for "Practice | War Chest | Share"), the box under the header grew as wide as its buttons' labels and pushed
+   them off the page, with the Original / Budget / My cards switch below them. Seen at 344 to 412 wide: a meta deck's row is
+   430px wide ("Magic Online event" cut by the screen edge), a shared deck's 417px, and on a deck the builder made the row also
+   holds the plan and power chips and the budget field, so "Save deck" was 30px wide with its label spilling out and "Rebuild"
+   was off the screen. A Yu-Gi-Oh! or Pokémon deck of one's own stuck out by up to 28px ("Game Night").
+   1. The box under the header is never wider than the page, so the switch always fits.
+   2. On a phone the row may wrap again, and a button is never narrower than its label with 6px each side. A button's share of
+      a row is counted as before (from a 22px base, 30px for the gold one: what the old 10px and 14px side padding came to), so a
+      row that fitted keeps its sizes to the pixel; in a row that did not, the long label takes what it needs from the others.
+      The Practice plate squeezes as it always has.
+   3. Under 480px wide three buttons with long labels cannot share a row (a meta deck, a shared deck, a wiki deck): the gold
+      one takes the first line and the other two share the second, as this row did on phones before 0.4.95. A deck of one's
+      own and a Play deck keep their one row. Two buttons (Budget) stay side by side.
+   CSS only: the app reads this markup. */
+.ds-head{grid-template-columns:minmax(0,1fr)}
+@media(max-width:700px){
+ .ds-hero[data-deck-source]+.ds-head .ds-actions{flex-wrap:wrap}
+ .ds-hero[data-deck-source]+.ds-head .ds-actions>.btn:not(.cs-plate){min-width:auto;padding-inline:6px;flex-basis:22px}
+ .ds-hero[data-deck-source]+.ds-head .ds-actions>.ds-primary:not(.cs-plate){flex-basis:30px}
+ .ds-hero[data-deck-source]+.ds-head .ds-actions>.deck-coach-action>.btn{min-width:auto;padding-inline:6px}
+}
+@media(max-width:479px){
+ .ds-hero:not([data-deck-source="play"],[data-deck-source="mine"])+.ds-head .ds-actions:has(>.btn:nth-child(3))>.ds-primary{flex-basis:100%}
+}
+/* "Retry prices" in the price line is a label: the sentence before it squeezed it onto two lines on a phone ("Retry" /
+   "prices"). It stays whole, and where the line has no room for both it goes under the sentence, flush with it. */
+.ds-retry{white-space:nowrap}
+@media(max-width:699px){.ds-stat:has(>.ds-retry){flex-wrap:wrap}.ds-stat>.ds-retry{margin-left:0}}
+/* Plan and Power on a deck the builder made: beside its four chips the POWER label left "Max" alone on a third line up to
+   385 wide (the label and the four chips need 352px on one line; the row has 326px at 360). On those phones each label
+   stands above its chips, as "Budget ($)" stands above its field, and the four Power chips share one line (298px). */
+@media(max-width:389px){.ds-actions>.deck-budget-quick>span{flex-basis:100%}}

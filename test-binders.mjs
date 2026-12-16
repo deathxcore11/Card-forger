@@ -57,7 +57,7 @@ console.log('PASS: game-aware binder filters, overlapping ownership, fluid edge 
   assert.deepEqual(turns[1],[1,undefined],'the → key turns forward');
   off();
 }
-const {binderFavorites,coverImages,binderCover,MAX_FAVORITES}=await import('./binders.js');
+const {binderFavorites,coverImages,binderCover,starMessage,MAX_FAVORITES}=await import('./binders.js');
 assert.deepEqual(binderFavorites({featured:'a'}),['a'],'older single-feature binders keep their cover card');
 assert.equal(binderFavorites({favorites:Array.from({length:12},(_,i)=>'f'+i)}).length,MAX_FAVORITES);
 const pics=Array.from({length:12},(_,i)=>({entry:{id:'c'+i,name:'C'+i},image:'https://example.test/img'+i}));
@@ -80,7 +80,7 @@ const fixtureRows=game=>Array.from({length:14},(_,i)=>({game,entry:{id:`lot-${i}
 function coverHarness(game,favorites=['missing-lot']){
  const allRows=fixtureRows(game),b={id:'binder',game,title:'Rare cards',rule:'rare',favorites:[...favorites]},S={state:{settings:{game,binders:[b],favorites:['unrelated-setting']},collection:allRows.map(r=>r.entry)},ui:{sheetCtx:{type:'binder',binder:'binder',game,page:0}}};
  const events=[],toasts=[];let revision=0,mode='',pending,queue=Promise.resolve();
- const context={A:{},S,T:{game:()=>S.state.settings.game},binderById:id=>S.state.settings.binders.find(b=>b.id===id),binderRows:()=>allRows,binderMatches,binderFavorites,binderCoverState,MAX_FAVORITES,navigationStamp:()=>revision,navigationCurrent:r=>r===revision,
+ const context={A:{},S,T:{game:()=>S.state.settings.game},binderById:id=>S.state.settings.binders.find(b=>b.id===id),binderRows:()=>allRows,binderMatches,binderFavorites,binderCoverState,starMessage,MAX_FAVORITES,navigationStamp:()=>revision,navigationCurrent:r=>r===revision,
   scopedCommit:()=>(fn,options)=>{const transaction=async()=>{if(mode==='cancel')return false;if(mode==='before')await new Promise(r=>pending=r);if(!options.guard(S.state))return;const before=structuredClone(S.state),result=fn(S.state);events.push({options,before});if(mode==='after')await new Promise(r=>pending=r);return result;};const result=queue.then(transaction);queue=result.catch(()=>{});return result;},render:()=>events.push('render'),showBinder:data=>{S.ui.sheetCtx=data;events.push('show');},toast:text=>toasts.push(text)};
  vm.createContext(context);vm.runInContext(coverActions,context);
  return {context,S,b,allRows,events,toasts,click:id=>context.A.featureBinderCard({dataset:{entry:id}}),clear:id=>context.A.clearUnavailableBinderFavorites({dataset:{binder:id??'binder'}}),mode:m=>mode=m,release:()=>pending(),leave:()=>{revision++;S.ui.sheetCtx=null;}};
@@ -108,7 +108,13 @@ for(const game of ['mtg','ptcg','ygo']){
  mergeRows[10].entry.stackOrigins=[{id:'lot-0'}];assert.deepEqual(binderCoverState({...binder,favorites:['lot-0']},mergeRows).favorites,['lot-0'],'exact surviving ID wins over an origin alias');
  const readOnly=binderPage(filtered,'Shared',0,'next',binder,{readOnly:true});assert.doesNotMatch(readOnly,/featureBinderCard|clearUnavailableBinderFavorites|saved cover selection/);
  const h=coverHarness(game),inventory=JSON.stringify(h.S.state.collection),general=JSON.stringify(h.S.state.settings.favorites);
- await h.click('lot-10');assert.deepEqual(Array.from(h.b.favorites),['missing-lot','lot-10']);assert.match(h.toasts.at(-1),/1\/9/);
+ await h.click('lot-10');assert.deepEqual(Array.from(h.b.favorites),['missing-lot','lot-10']);assert.match(h.toasts.at(-1),/1\/9/);assert.equal(h.toasts.at(-1),'On the cover · 1/9');
+ // 16 Dec 2026: the owner's own Magic copy with no confirmed printing cannot show on a cover (a cover never borrows a
+ // picture), so its star is not told "On the cover": it holds its slot and waits for its printing.
+ {const w=coverHarness(game,[]);w.allRows[10].owned=true;await w.click('lot-10');assert.deepEqual(Array.from(w.b.favorites),['lot-10']);
+  assert.equal(w.toasts.at(-1),game==='mtg'?'Starred · 1/9. It shows on the cover once its exact printing is picked.':'On the cover · 1/9',game);
+  assert.equal(coverImages(w.allRows.filter(r=>binderMatches(r,w.b)),w.b.favorites,w.allRows).some(c=>c.starred),game!=='mtg',game+': the message matches what the cover shows');
+  await w.click('lot-10');assert.equal(w.toasts.at(-1),'Removed from the cover.');}
  assert.match(binderPage(h.allRows.filter(r=>binderMatches(r,h.b)),'Rare cards',1,'next',h.b),/★ 1\/9 on cover/);
  const reload=JSON.parse(JSON.stringify(h.b));assert.deepEqual(binderCoverState(reload,filtered).favorites,['lot-10']);assert.deepEqual(binderCoverState(reload,filtered).unavailable,['missing-lot']);
  await h.click('lot-10');assert.deepEqual(Array.from(h.b.favorites),['missing-lot']);

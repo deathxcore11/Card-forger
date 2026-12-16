@@ -11,7 +11,9 @@ import { configureAiAuth, invalidateAiAuth } from './ai-auth.js';
 import {openPackPreview,ptcgSetRarities,trimPackArt} from './pack-preview.js';
 import {loadMtgBooster,mtgBoosterCards} from './mtg-boosters.js';
 // Booster pack photos trim to the pack itself wherever they appear.
-document.addEventListener('load',e=>{if(e.target?.matches?.('img[data-pack-art]')&&!e.target.closest?.('.pack-generic,.pack-custom'))trimPackArt(e.target);},true);
+// A pack photo is trimmed of its studio background when it loads, and marked data-shown once the picture in place is final
+// (not about to be swapped for its trimmed copy): the styles keep it out of sight until then.
+document.addEventListener('load',e=>{const t=e.target;if(!t?.matches?.('img[data-pack-art]'))return;if(!t.closest?.('.pack-generic,.pack-custom'))trimPackArt(t);if(!t.dataset.trimming)t.dataset.shown='1';},true);
 import {dailyDetails,todaySetMarkup,todayPackMarkup} from './home-today.js';
 import {syncDesktopPlayEntries,playDeviceGate,watchPlayDeviceEligibility} from './desktop-play.js';
 import {createPlaySetup} from './play-setup.js';
@@ -52,7 +54,8 @@ import {selectPreviewFinish} from './finish-preview.js';
 import {deckBoxMarkup,deckBoxFields,readDeckBox,createDeckBoxTransitions} from './deck-box.js';
 import {setAccountScope} from './account-scope.js';
 import {createAccountWorkspaces} from './account-workspaces.js';
-import {mountFeedback} from './feedback-layer.js';
+import {mountFeedback,messageAtTop} from './feedback-layer.js';
+import {readRowHeights,keepRowHeights} from './row-heights.js';
 import {playSourceEntries,createPlayDeckSaver} from './play-deck-sources.js';
 import {chooseQuickOpponent} from './play-quick-match.js';
 import {quickStreak} from './play-match-record.js';
@@ -105,7 +108,7 @@ import {artworkHTML,artworkSources} from './artwork.js';
 import {bannerPin} from './collection-banner.js';
 import {attachAutomaticBrowse} from './auto-browse.js';
 import { createPrintingPicker } from "./printing-picker.js";
-import {magicOwnedDetail,magicOwnedCard,magicOwnedCurrent,magicOwnedContext,magicOwnedNotice} from './magic-owned-detail.js';
+import {magicOwnedDetail,magicOwnedCard,magicOwnedCurrent,magicOwnedContext,magicOwnedNotice,magicOwnedPicture} from './magic-owned-detail.js';
 import { createScannerPrintingPicker } from "./scanner-printing.js";
 import { createScannerLookup } from "./scanner-lookup.js";
 import {SheetHistory,BROWSE_TYPES,sheetKey} from "./sheet-history.js";
@@ -117,7 +120,7 @@ import { locationPicker, rememberLocation, chooseLocation } from "./collection-l
 import { captureAuthFields, restoreAuthFields, authFeedback, togglePassword, syncPasswordRules } from "./auth-form.js";
 import { formatUpgrades, applyFormatSwap } from "./format-upgrades.js";
 import { cutToTarget } from "./deck-safety.js";
-import { binderPage, binderMatches, BINDER_COLORS, attachBinderDrag, animateTurn, binderFavorites, binderCoverState, coverImages, MAX_FAVORITES } from "./binders.js";
+import { binderPage, binderMatches, BINDER_COLORS, attachBinderDrag, animateTurn, binderFavorites, binderCoverState, coverImages, starMessage, MAX_FAVORITES } from "./binders.js";
 // CardStashy controller: persistence, routing, sheets and every user action.
 // Screens live in views.js; deck/collection math in core.js, planner.js,
 // strategy.js, deck-flow.js and insights.js.
@@ -134,7 +137,7 @@ import { playedAlongside } from "./guide.js";
 import { mtgPairQueries, rankPairs, edhPop } from "./pairing.js";
 import { nextFact } from "./facts.js";
 import { S, STORAGE, CATALOG_RECORD, RECOVERY, blank, uid, meta, inv, deckById, currentDeck, priceOf, cacheCard, slim } from "./store.js";
-import { $, $$, esc, safeHref, usd, img, art, cardImage, options, segmented, customBudget, registerSetIcons, captureDisclosures, restoreDisclosures } from "./ui.js";
+import { $, $$, esc, safeHref, usd, img, art, cardImage, options, segmented, customBudget, registerSetIcons, captureDisclosures, restoreDisclosures, storageSize, pendingScans } from "./ui.js";
 import * as V from "./views.js";
 import { refreshCheapest, cheapestKnown, findCheapestPrinting } from "./mtg-cheap.js";
 import { readRecord, writeRecord, writeRecords, persistenceStatus, requestPersistence } from "./storage.js";
@@ -800,10 +803,13 @@ function toast(text, { undo = false } = {}) {
   t.setAttribute("role","status");t.setAttribute("aria-live","polite");
   t.innerHTML = `${ok ? TOAST_OK : ""}<span>${esc(text)}</span>${undo ? `<button class="toast-undo" data-act="undo">Undo</button>` : ""}`;
   t.classList.toggle("ok", ok);
-  t.classList.remove("show");
+  const wasTop = t.classList.contains("toast-top");
+  t.classList.remove("show", "toast-top");
   void t.offsetWidth;
   t.classList.toggle("has-action", undo);
   t.classList.add("show");
+  // Never under the finger: where the message would rise onto the spot just pressed, it shows at the top instead.
+  t.classList.toggle("toast-top", messageAtTop(t, { wasTop }));
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => t.classList.remove("show", "has-action"), undo || /^Backup prepared/.test(text) ? 7000 : 3800);
 }
@@ -1202,39 +1208,55 @@ function render() {
   };
   if (g !== "mtg" && ui.view === "deck") ui.view = "decks";
   if (ui.view === "home") setTimeout(() => navigationCurrent(screen) && heroArt(g), 0);
-  $("#content").className="";
+  // The page's view class (Gallery, Compact, List) goes on with the new content, in the same step. It used to be
+  // cleared here and set again at the end of this function, and in between the new page was laid out once without
+  // it (restoring the focus asks for a layout): in the plain list's sizes, whatever view was chosen.
+  const displayAreaNow=()=>["deck","tdeck"].includes(ui.view)?"deck":ui.view === "search"?"search":ui.view === "set"?"set":ui.view === "collection" && (g === "mtg" ? ui.collTab === "wishlist" : T.ui(g).coll.tab === "wishlist")?"wishlist":ui.view === "collection" && (g === "mtg" ? ui.collTab === "cards" : !T.ui(g).coll.tab || T.ui(g).coll.tab === "cards")?"collection":null;
+  const viewClassNow=()=>{const area=displayAreaNow();return area ? "view-"+modeFor(g,area) : "";};
   if (ui.view === "rules") {
+    $("#content").className="";
     $("#content").innerHTML = rulesPage(g, ui.rules[g] || (ui.rules[g] = { list: "", busy: false, error: "", data: {} }));
     restoreDisclosures(content,disclosureStates.get(disclosureKey));
     return;
   }
   if (ui.view === "shared" && ui.shared.deck?.game) {
+    $("#content").className="";
     $("#content").innerHTML = T.tcgSharedPage(ui.shared.deck);
     restoreDisclosures(content,disclosureStates.get(disclosureKey));
     return;
   }
   deckBoxTransitions.beforeRender();
   const loadedArt=collectLoadedArt($("#content"));
-  $("#content").innerHTML = (g !== "mtg" && tcgViews[ui.view] ? tcgViews[ui.view] : views[ui.view] || V.home)();
+  const pageHtml=(g !== "mtg" && tcgViews[ui.view] ? tcgViews[ui.view] : views[ui.view] || V.home)();
+  // A redraw of the same page in the same view: each new row is told the height of the row it replaces (row-heights.js).
+  const viewClass=viewClassNow(),sameView=previousDisclosureKey===disclosureKey&&([...(content?.classList||[])].find(c=>c.startsWith("view-"))||"")===viewClass;
+  const rowHeights=sameView?readRowHeights(content):null;
+  $("#content").className=viewClass;
+  $("#content").innerHTML = pageHtml;
+  keepRowHeights($("#content"),rowHeights);
   reuseLoadedArt($("#content"),loadedArt);
   deckBoxTransitions.afterRender();
   if(g==="mtg"&&ui.view==="play")afterHandRender(mode=>A.playStageMode({dataset:{stageMode:mode}}));
   syncDesktopPlayEntries(g);
   // A deck page's Practice button opens the Practice table, so the server engine warms while the page is open.
   if(g==="mtg"&&document.querySelector('[data-act="deckPlayCpu"]:not([hidden]):not(:disabled)'))warmForgeEngine(playSetup.snapshot());
+  // The "New here?" guide goes on top before the focus is restored (that asks for a layout). It used to be added
+  // after: the page was laid out once without it, then it pushed the whole page down, and the browser held on to
+  // the first layout, so every redraw left a new player's list higher on the screen by the guide's height (127px
+  // at 360 wide, seen 16 Dec 2026).
+  const guideKey={collection:"save",decks:"build",scan:"scan"}[ui.view];
+  if(guideKey)content.insertAdjacentHTML?.("afterbegin",guidePrompt(guideKey));
   restoreDisclosures(content,disclosureStates.get(disclosureKey));
   content.dataset.disclosureKey=disclosureKey;
   restoreSearchFocus(content,searchFocus);
   placeGlobalSearch(g,ui.view);
   if(ui.view==="wiki")currentWikiPage()?.mount();
-  const guideKey={collection:"save",decks:"build",scan:"scan"}[ui.view];
-  if(guideKey)content.insertAdjacentHTML?.("afterbegin",guidePrompt(guideKey));
   if(introPending)setTimeout(safeIntro,100);
   restoreSectionTabRail(content,priorSectionRail);
   if (ui.view === "home") { const appBanner=appUpdateBanner(); if(appBanner) content.insertAdjacentHTML("afterbegin",appBanner); refreshHomeCommunity(g, content).catch(() => {}); }
   if(!cloudInfo().user){restoreAuthFields(document,authFields);for(const field of document.querySelectorAll('#signupPassword,#resetPassword'))syncPasswordRules(field,document);}
   for(const {id,value} of profileFields){const field=$("#"+id);if(field)field.value=value;}
-  const displayArea=["deck","tdeck"].includes(ui.view)?"deck":ui.view === "search"?"search":ui.view === "set"?"set":ui.view === "collection" && (g === "mtg" ? ui.collTab === "wishlist" : T.ui(g).coll.tab === "wishlist")?"wishlist":ui.view === "collection" && (g === "mtg" ? ui.collTab === "cards" : !T.ui(g).coll.tab || T.ui(g).coll.tab === "cards")?"collection":null;
+  const displayArea=displayAreaNow();
   $("#content").className=displayArea ? "view-"+modeFor(g,displayArea) : "";
   syncDeckViewers();
   if (comparison.active && comparison.game !== g) { comparison.cancel(); updateCompareTray(); }
@@ -3516,7 +3538,8 @@ function binderRows(game, location = null) {
   return collection.filter(entry=>location === null || String(entry.location || "").trim()===location).map(entry=>{
     const c = game === "mtg" ? magicOwnedCard(entry,S.state.printings?.[entry.printingId]) : T.cardOf(game,entry.cardId);
     const variant = c?.variants?.find(v=>v.key===entry.variant);
-    return {entry,card:c,game,owned:true,image:game === "mtg" ? cardImage(c) : variant?.image || c?.image || "",version:variant?.label || entry.variantLabel || [entry.set || c?.set?.id,entry.finish,entry.edition].filter(Boolean).join(" · ")};
+    // standard: the catalog's card for the name. A pocket borrows its picture for a copy saved by name only (binders.js pocketPicture).
+    return {entry,card:c,game,owned:true,standard:game === "mtg" ? meta(entry.name) : null,image:game === "mtg" ? cardImage(c) : variant?.image || c?.image || "",version:variant?.label || entry.variantLabel || [entry.set || c?.set?.id,entry.finish,entry.edition].filter(Boolean).join(" · ")};
   });
 }
 const binderById = id => (S.state.settings.binders || []).find(b=>b.id===id);
@@ -3595,7 +3618,7 @@ A.featureBinderCard = async t => {
   }});
   if(!saved||!current())return;
   render();showBinder({...data},"next",true);
-  toast(remove?"Removed from the cover.":`On the cover · ${plan.count}/${MAX_FAVORITES}`);
+  toast(remove?"Removed from the cover.":starMessage(rows.find(r=>r.entry.id===id),plan.count));
 };
 A.clearUnavailableBinderFavorites = async t => {
   const commit=scopedCommit(),screen=navigationStamp(),data=S.ui.sheetCtx,b=binderById(data?.binder);
@@ -3790,7 +3813,8 @@ A.card = async (t) => {
   if(ctx.entryId){
     let owned=magicOwnedDetail(S.state,ctx.entryId,name);
     if(!owned.identity)return toast(owned.reason);
-    Object.assign(ctx,magicOwnedContext(owned));
+    // anyPrinting: this copy's tile wears the catalog's picture for its name, so the notice must not say no artwork is borrowed.
+    Object.assign(ctx,magicOwnedContext(owned),{anyPrinting:magicOwnedPicture(owned.entry,null,meta(owned.entry?.name)).anyPrinting});
     if(owned.status!=='ready'){
       openSheet(magicOwnedNotice(ctx),ctx);
       if(owned.status!=='loading')return;
@@ -4765,8 +4789,10 @@ A.openSetPack = async () => {
  // Today's pack guarantees the Card of the Day on its first opening each day; after that it opens with the
  // set's normal pull rates like any other pack.
  const dayKey=want&&`cardstashy-today-pack:${game}:${want.date}:${want.id}`;let firstToday=!!want;try{if(dayKey&&localStorage.getItem(dayKey))firstToday=false;}catch{}
- const found=firstToday&&want?.game===game?cards.find(c=>String(c.id)===String(want.id))||(game==='mtg'?cards.find(c=>c.name===want.name)||want.card||null:null):null,featured=found&&want.rarity?{...found,featuredRarity:want.rarity}:found;
- try{openPackPreview({game,set,cards,featured,booster,hydrate:game==='ptcg'?c=>T.SOURCES.ptcg.get(String(c.id),{prices:true}):null,complete:game==='mtg'?screen.cards.length===set.card_count:screen.contents?.completeness==='complete',isCurrent,
+ // The Card of the Day is also the picture of today's stand-in pack, on every opening (Home's pack shows it all day).
+ const dayCard=want?.game===game?cards.find(c=>String(c.id)===String(want.id))||(game==='mtg'?cards.find(c=>c.name===want.name)||want.card||null:null):null;
+ const found=firstToday?dayCard:null,featured=found&&want.rarity?{...found,featuredRarity:want.rarity}:found;
+ try{openPackPreview({game,set,cards,featured,standIn:dayCard,booster,hydrate:game==='ptcg'?c=>T.SOURCES.ptcg.get(String(c.id),{prices:true}):null,complete:game==='mtg'?screen.cards.length===set.card_count:screen.contents?.completeness==='complete',isCurrent,
   // A pulled card opens on its card page in the printing and finish that came out of the pack.
   onDetails:(c,pulled={})=>game==='mtg'?A.card({dataset:{name:c.name,...(pulled.finish?{setFinish:pulled.finish}:{})},printing:c}):A.tCard({dataset:{game,id:String(c.id),setId:set.id,...(pulled.priceFinish?{setVariant:pulled.priceFinish}:{}),...(game==='ygo'&&c.setContext?.printing?{printing:c.setContext.printing.code+'::'+c.setContext.printing.rarity}:{})}}),
   onWishlist:async cards=>{if(!isCurrent())throw Error("Your workspace changed. Please reopen the preview.");const saved=await commit(state=>{const st=game==='mtg'?state:state.tcg[game];for(const c of cards){const exists=st.wishlist.some(w=>game==='mtg'?key(w.name)===key(c.name):String(w.cardId)===String(c.id));if(!exists)st.wishlist.push({id:uid(),name:c.name,...(game==='mtg'?{finish:'nonfoil'}:{cardId:String(c.id)}),qty:1,addedAt:new Date().toISOString()});}return true;},{enrich:false,guard:()=>isCurrent(),scope});if(saved!==true)throw Error("Your workspace changed. Reopen this preview.");},
@@ -4978,7 +5004,8 @@ attachDeckArtDrag({canDrop:()=>(S.ui.view==='deck'||S.ui.view==='tdeck')&&docume
  onDrop:el=>safely((async()=>{const ref=await resolveActionCard(el);if(!ref)return;const target=deckCoverTarget(ref),image=bannerImage(ref.game,ref.card);
   if(!target)return;if(!/^(https:\/\/|img\/)/.test(String(image||'')))return toast('This card has no artwork to use.');
   await saveDeckCover(ref,target,image,{undo:`${ref.card.name} is the deck art.`});haptic('success');})())});
-A.quickArtwork=()=>{if(!quickCard)return;const ref=quickCard,pinned=!ref.play&&S.state.settings.collectionBanner?.[ref.game],canPin=!ref.play&&!!bannerPin(ref.game,ref.card,bannerImage(ref.game,ref.card)),coverTarget=deckCoverTarget(ref),coverImage=bannerImage(ref.game,ref.card),canCover=!!coverTarget&&/^(https:\/\/|img\/)/.test(String(coverImage||''));openSheet(`<div class="sheet-head"><h2>Use artwork as…</h2><button class="icon" data-act="closeSheet">✕</button></div><div class="actions"><button class="btn" data-act="quickArtworkAvatar">Avatar</button><button class="btn ghost" data-act="quickArtworkHeader">Profile header</button>${canCover?'<button class="btn ghost" data-act="quickArtworkDeckCover">Deck cover</button>':''}${canPin?'<button class="btn ghost" data-act="quickArtworkBanner">Collection banner</button>':''}</div>${coverTarget?.set?'<p class="artwork-banner-reset"><button class="link" data-act="quickArtworkDeckCoverReset">Use the automatic deck cover again</button></p>':''}${pinned?'<p class="artwork-banner-reset"><button class="link" data-act="quickArtworkBannerRotate">Change the banner every hour again</button></p>':''}`,{type:"artwork-actions"});A.quickArtworkAvatar=()=>profilePicker.open({card:ref.card,game:ref.game});A.quickArtworkHeader=()=>headerPicker.open({card:ref.card,game:ref.game});
+// Up to four buttons share a wrapping row: side by side, three already reach 416px, past the edge of every phone.
+A.quickArtwork=()=>{if(!quickCard)return;const ref=quickCard,pinned=!ref.play&&S.state.settings.collectionBanner?.[ref.game],canPin=!ref.play&&!!bannerPin(ref.game,ref.card,bannerImage(ref.game,ref.card)),coverTarget=deckCoverTarget(ref),coverImage=bannerImage(ref.game,ref.card),canCover=!!coverTarget&&/^(https:\/\/|img\/)/.test(String(coverImage||''));openSheet(`<div class="sheet-head"><h2>Use artwork as…</h2><button class="icon" data-act="closeSheet">✕</button></div><div class="actions wrap"><button class="btn" data-act="quickArtworkAvatar">Avatar</button><button class="btn ghost" data-act="quickArtworkHeader">Profile header</button>${canCover?'<button class="btn ghost" data-act="quickArtworkDeckCover">Deck cover</button>':''}${canPin?'<button class="btn ghost" data-act="quickArtworkBanner">Collection banner</button>':''}</div>${coverTarget?.set?'<p class="artwork-banner-reset"><button class="link" data-act="quickArtworkDeckCoverReset">Use the automatic deck cover again</button></p>':''}${pinned?'<p class="artwork-banner-reset"><button class="link" data-act="quickArtworkBannerRotate">Change the banner every hour again</button></p>':''}`,{type:"artwork-actions"});A.quickArtworkAvatar=()=>profilePicker.open({card:ref.card,game:ref.game});A.quickArtworkHeader=()=>headerPicker.open({card:ref.card,game:ref.game});
  A.quickArtworkBanner=async()=>{const pin=bannerPin(ref.game,ref.card,bannerImage(ref.game,ref.card));if(!pin)return toast('This card has no artwork to use.');await commit(st=>{st.settings.collectionBanner={...(st.settings.collectionBanner||{}),[ref.game]:pin};},{enrich:false,recordDeckWork:false,observeValue:false});closeSheet();toast(`${ref.card.name} is your Collection banner.`);};
  A.quickArtworkDeckCover=async()=>{if(!canCover)return;await saveDeckCover(ref,coverTarget,coverImage);closeSheet();toast(`${ref.card.name} is the deck art.`);};
  A.quickArtworkDeckCoverReset=async()=>{if(!coverTarget)return;await saveDeckCover(ref,coverTarget,null);closeSheet();toast(`${coverTarget.name} uses its automatic cover again.`);};
@@ -8020,9 +8047,9 @@ async function storageDetail() {
   try {
     const s=await persistenceStatus(),images=await cachedImages().catch(()=>({available:false,count:0}));
     if(!el?.isConnected||generation!==accountGeneration||(cloudInfo().user?.id||null)!==owner)return;
-    el.textContent=`${s.usage!==undefined?`${(s.usage/1048576).toFixed(1)} MB used by this site`:'Storage estimate unavailable'}${s.quota?` · about ${(s.quota/1048576).toFixed(0)} MB allowed`:''}. ${s.persistent?'Browser cleanup protection is enabled.':s.persistent===false?'Device data may be removed by the browser under storage pressure.':'Browser cleanup protection could not be checked.'}`;
+    el.textContent=`${s.usage!==undefined?`${storageSize(s.usage)} used by this site`:'Storage estimate unavailable'}${s.quota?` · about ${storageSize(s.quota,0)} allowed`:''}. ${s.persistent?'Browser cleanup protection is enabled.':s.persistent===false?'Device data may be removed by the browser under storage pressure.':'Browser cleanup protection could not be checked.'}`;
     let text='Unavailable',batch='Unavailable';
-    try{text=`~${(localStorageFootprint()*2/1048576).toFixed(1)} MB`;const scan=batchStorageSummary();batch=`${scan.count} pending · ~${(scan.chars*2/1048576).toFixed(1)} MB`;}catch{}
+    try{text=`~${storageSize(localStorageFootprint()*2)}`;const scan=batchStorageSummary();batch=pendingScans(scan.count,scan.chars*2);}catch{}
     if(breakdown?.isConnected)breakdown.innerHTML=`<div><span>Pending scan captures</span><b>${esc(batch)}</b></div><div><span>Local browser data</span><b>${esc(text)}</b></div><div><span>Downloaded images</span><b>${images.available?images.count+' cached':'Unavailable'}</b></div><p class="foot">Sizes are estimates. Pending scans use a separate browser limit from total site storage. Other accounts’ pending scans are preserved.</p>`;
   } catch {if(el?.isConnected)el.textContent='Storage details are unavailable. Your saved data has not been changed.';}
 }

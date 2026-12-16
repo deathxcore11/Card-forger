@@ -336,7 +336,8 @@ const HERE = [
   ["answer-run.js","top.missingCopies+(top.missingCopies===1?' card':' cards')+' short'"],
   ["answer-run.js","across ${r.copies} card${r.copies===1?'':'s'}${r.unpriced"],
   ["answer-search.js","label:'past '+k+(k===1?' day':' days')"],
-  ["binders.js","${row.entry.qty} ${row.entry.qty === 1 ? \"copy\" : \"copies\"}\""],
+  // 16 Dec 2026: the pocket's spoken name now ends with the "Any printing" note for a copy saved by name only.
+  ["binders.js","${row.entry.qty} ${row.entry.qty === 1 ? \"copy\" : \"copies\"}${pocketPicture(row).anyPrinting ? ANY_SPOKEN : \"\"}\""],
   ["builder.js","`Only ${placed} ${need.subtype} land${placed === 1 ? \"\" : \"s\"} could be added"],
   ["builder.js","`${((n) => `${n} ${name} ${n === 1 ? \"copy\" : \"copies\"}`)(wanted-take)} could not be added"],
   ["builder.js","`${open} slot${open === 1 ? \"\" : \"s\"} still open — raise"],
