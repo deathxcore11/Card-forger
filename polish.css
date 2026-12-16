@@ -834,3 +834,12 @@ body.choosing-compare :where(#app)>#toast{bottom:112px}
  body.choosing-compare :where(#app)>#toast{bottom:calc(env(safe-area-inset-bottom) + 178px)}
 }
 @media(max-width:700px){body:has(:where(#content) .batch-tray) :where(#app)>#toast{bottom:218px}}
+/* A bar pinned just above the bottom menu stands where the message would show: the Play lobby's deck bar (Inspect and
+   Play) and the "apply swaps" summary of a deck's Fill panel. Moving the message up off the menu (above) put it on those
+   bars' buttons for about four seconds, and Play itself raises one ("Choose both Practice decks first."). While such a
+   bar is on the page the message shows at the top, as it already does in Scan while its selection bar is open: under
+   the header on a deck page, and in the Play lobby in the header's empty middle, so it does not lie on the screen's
+   title either. The summary also kept its 12px from the bottom between 900 and 1199px, which is behind the menu. */
+body:has(:where(#content) :is(.pl-startbar,.sticky-summary,.sticky-bar)) :where(#app)>#toast{bottom:auto;top:calc(env(safe-area-inset-top) + 76px)}
+body:has(:where(#content) .pl-startbar) :where(#app)>#toast{top:calc(env(safe-area-inset-top) + 8px)}
+@media(min-width:900px) and (max-width:1199px){.sticky-bar,.sticky-summary{bottom:calc(var(--nav-h) + env(safe-area-inset-bottom) + 8px)}}

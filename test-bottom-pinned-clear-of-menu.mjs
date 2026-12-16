@@ -3,6 +3,7 @@
 // Collection, Search and Decks for about four seconds (a tap on Collection was swallowed). From 701 to 1199 the Collection
 // selection tray stuck behind the menu, from 900 to 1199 the Compare tray lay on it, and a friend's challenge letter lay on it
 // up to 1199. With a tray up the message also covered the tray's buttons. The repair is CSS only, so this test pins the rules.
+// Section 6 adds the bars pinned just above the menu (the Play lobby's deck bar, the Fill panel's swap summary).
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 
@@ -56,5 +57,26 @@ assert(/\.compare-tray \{ position:fixed; z-index:45; bottom:calc\(90px \+ env\(
 
 // 5. The message is still mounted where the CSS expects it.
 assert(feedback.includes("el.id==='toast'&&host===document.body?(document.getElementById('app')||host):host"), 'feedback-layer.js must still put the message on #app for the main page');
+
+// 6. A bar pinned just above the bottom menu (seen 15 Dec 2026, after the message moved up off the menu: it then lay on the
+// Play lobby's deck bar and covered "Play" for four seconds at 360 to 1024 wide, and on the Fill panel's swap summary, which
+// also sat 52px behind the menu from 900 to 1199). While such a bar is on the page the message shows at the top instead.
+const playJs = read('play-menu.js'), viewsJs = read('views.js');
+const barMsg = one('body:has(:where(#content) :is(.pl-startbar,.sticky-summary,.sticky-bar)) :where(#app)>#toast', '', 'bottom:auto;top:calc(env(safe-area-inset-top) + 76px)');
+const playMsg = one('body:has(:where(#content) .pl-startbar) :where(#app)>#toast', '', 'top:calc(env(safe-area-inset-top) + 8px)');
+assert(playMsg.i > barMsg.i, 'the Play lobby\'s own place for the message (the header\'s empty middle) must come after the shared rule: both weigh the same, so the later one wins');
+const menuMsg = all('body:where(:not([data-view="scan"]):not(.practice-table-open)) :where(#app)>#toast')[0];
+const trayMsgs = all('body:has(:where(#content) .batch-tray) :where(#app)>#toast');
+assert(barMsg.i > menuMsg.i && trayMsgs.every(r => barMsg.i > r.i), 'the pinned-bar rule comes after the menu and tray rules for the message, so its "bottom:auto" is the one that counts');
+one('.sticky-bar,.sticky-summary', '@media(min-width:900px) and (max-width:1199px)', 'bottom:calc(var(--nav-h) + env(safe-area-inset-bottom) + 8px)');
+// What those rules look for is still what the pages draw.
+assert(playJs.includes('<div class="pl-startbar pl-deckbar" data-testid="deckBar">'), 'the Play lobby\'s deck bar still carries .pl-startbar (the message rule looks for it)');
+assert(playJs.includes('<div class="pl-startbar">'), 'the pod lobby\'s start bar still carries .pl-startbar');
+assert(viewsJs.includes('<div class="sticky-summary" id="upSummary">'), 'the Fill panel\'s swap summary still carries .sticky-summary');
+assert(/\.pl-deckbar\{flex-wrap:nowrap;position:sticky;bottom:calc\(var\(--nav-h,0px\) \+ env\(safe-area-inset-bottom\)\);/.test(play), 'the Play deck bar is still pinned just above the menu (that is why the message cannot show there)');
+assert(/\.sticky-bar, \.sticky-summary \{\n  position: sticky; bottom: calc\(var\(--nav-h\) \+ env\(safe-area-inset-bottom\) \+ 8px\);/.test(style), '.sticky-bar and .sticky-summary keep their base place above the menu');
+assert(style.includes('@media (min-width: 900px) { .sticky-bar, .sticky-summary { bottom: 12px; } }'), 'style.css still drops the bars to 12px from 900px (right from 1200px, where the menu is gone; polish.css holds them above the menu up to 1199px)');
+// The Scan screen keeps its own stronger rules: a pinned-bar rule must stay weaker than them.
+assert(!/body:has\([^)]*scan[^{]*pl-startbar/.test(polish), 'the pinned-bar rule does not name the Scan screen');
 
 console.log('bottom-pinned-clear-of-menu: ok');
