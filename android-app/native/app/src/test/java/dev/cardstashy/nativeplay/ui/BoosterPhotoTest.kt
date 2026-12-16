@@ -52,4 +52,30 @@ class BoosterPhotoTest {
         java.io.File("build/booster-photo/macr-src.png").outputStream().use { src.compress(Bitmap.CompressFormat.PNG, 100, it) }
         java.io.File("build/booster-photo/macr-trim.png").outputStream().use { t.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
+
+    /** 0.4.124 on Randall's phone (16 Dec): the set page's Open Pack simulator (Ascended Heroes) still tore the drawn pack. */
+    @Test fun theSimulatorAsksForThePhoto() {
+        val j = com.google.gson.JsonParser.parseString("""{"game":"ptcg","code":"me02.5","name":"Ascended Heroes","picks":[],
+            "sources":["https://cardstashy.com/img/pack/ptcg.jpg?name=Ascended%20Heroes","https://assets.tcgdex.net/en/me/me02.5/logo.webp"],
+            "template":{"art":"https://cardstashy.com/assets/packs/art/ptcg-me02.5.webp","x":50,"y":40,"logo":"","sub":""},
+            "shop":{"lines":[],"title":"","text":"","failTitle":"","failText":"","ok":"","cancel":"","url":""}}""").asJsonObject
+        val pack = simPack(j)
+        assertEquals(listOf("https://cardstashy.com/img/pack/ptcg.jpg?name=Ascended%20Heroes"), BoosterPhotos.of(pack))
+    }
+
+    /** 16 Dec: TCGdex answered 503 for Ascended Heroes' cards (pack cards and card page blank); the site's own copy stands in. */
+    @Test fun aTcgdexPictureHasTheSitesCopyBehindIt() {
+        fun alt(u: String) = dev.cardstashy.nativeplay.art.CardArt.TcgdexFallback.fallback(okhttp3.HttpUrl.Companion.run { u.toHttpUrl() })?.toString()
+        assertEquals("https://cardstashy.com/img/ptcg/l/me02.5-065.jpg?v=2", alt("https://assets.tcgdex.net/en/me/me02.5/065/high.webp"))
+        assertEquals("https://cardstashy.com/img/ptcg/s/sv08-123.jpg?v=2", alt("https://assets.tcgdex.net/en/sv/sv08/123/low.webp"))
+        assertEquals(null, alt("https://assets.tcgdex.net/en/me/me02.5/logo.webp"))
+        assertEquals(null, alt("https://cards.scryfall.io/normal/front/a/b/ab.jpg"))
+    }
+
+    /** The real client, live: a card picture from TCGdex arrives whether TCGdex answers or not (skipped without the network). */
+    @Test fun theLiveCardPictureArrives() {
+        val r = runCatching { dev.cardstashy.nativeplay.art.CardArt.client.newCall(okhttp3.Request.Builder().url("https://assets.tcgdex.net/en/me/me02.5/065/high.webp").build()).execute() }.getOrNull()
+        assumeTrue(r != null)
+        r!!.use { println("LIVECARD ${it.code} ${it.request.url} ${it.header("Content-Type")} ${it.body?.bytes()?.size}"); assertEquals(200, it.code) }
+    }
 }

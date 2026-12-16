@@ -26,6 +26,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okio.Path.Companion.toOkioPath
 import java.io.File
@@ -51,9 +52,30 @@ object CardArt {
     val client: OkHttpClient by lazy {
         // OkHttp lets 5 calls per host run at once by default: a match's 300 pictures all come from one host, so the art
         // gate's 12 slots were really 5 (T1, Thor run 10 Nov: 15 s of art). One HTTP/2 connection carries them all.
-        OkHttpClient.Builder().dispatcher(okhttp3.Dispatcher().apply { maxRequests = 64; maxRequestsPerHost = 16 }).addNetworkInterceptor { chain ->
+        OkHttpClient.Builder().dispatcher(okhttp3.Dispatcher().apply { maxRequests = 64; maxRequestsPerHost = 16 }).addInterceptor(TcgdexFallback).addNetworkInterceptor { chain ->
             chain.proceed(chain.request().newBuilder().header("User-Agent", UA).header("Accept", "image/avif,image/webp,image/*,*/*;q=0.8").build())
         }.build()
+    }
+    /**
+     * A Pokémon picture from TCGdex that does not load (Randall 16 Dec: TCGdex answered 503 for every card, and the pack's cards
+     * and the card page were blank while the set grid, which lists more pictures, was fine) comes from the site's own copy
+     * instead, the last picture artwork.js tries: /img/ptcg/l|s/<card id>.jpg.
+     */
+    internal object TcgdexFallback : okhttp3.Interceptor {
+        private val PATH = Regex("^/[a-z-]+/[^/]+/([^/]+)/([^/]+)/(high|low)\\.(webp|png|jpg)$")
+        fun fallback(url: okhttp3.HttpUrl): okhttp3.HttpUrl? {
+            if (url.host != "assets.tcgdex.net") return null
+            val m = PATH.find(url.encodedPath) ?: return null
+            val (set, num, q) = m.destructured
+            return "https://cardstashy.com/img/ptcg/${if (q == "high") "l" else "s"}/${java.net.URLEncoder.encode("$set-$num", "UTF-8")}.jpg?v=2".toHttpUrlOrNull()
+        }
+        override fun intercept(chain: okhttp3.Interceptor.Chain): okhttp3.Response {
+            val alt = fallback(chain.request().url) ?: return chain.proceed(chain.request())
+            val first = try { chain.proceed(chain.request()) } catch (e: java.io.IOException) { null }
+            if (first != null && first.isSuccessful) return first
+            first?.close()
+            return chain.proceed(chain.request().newBuilder().url(alt).build())
+        }
     }
     private lateinit var indexFile: File
     // Forge-spelled name (lower case) -> [full card image URL, art crop URL].
