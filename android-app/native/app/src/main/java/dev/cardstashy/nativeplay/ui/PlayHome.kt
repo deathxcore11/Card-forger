@@ -591,6 +591,8 @@ fun Booster(code: String, name: String?, modifier: Modifier = Modifier, mini: Bo
     // The pack the opener tears is the set's real wrapper photo wherever the app carries one (Randall 16 Nov: "the pack grid
     // doesn't follow the new packs"), so every pack on a page looks like the pack that opens.
     if (template && !HomeTest.noPictures && !brand && RealBooster(code, label, modifier, collector, fill)) return
+    // Then the real booster's web photo (pack-preview.js packArtUrl), as the site does; the drawn template only when it has none.
+    if (template && !HomeTest.noPictures && !brand && !collector && BoosterPhotos.Draw(listOf(BoosterPhotos.url("mtg", code, label)), modifier)) return
     // Without a photo: the template with the set's art under its window (Randall 5 Nov: the Shop showed the old painted art),
     // wherever the set has template art; its painted wrapper only until that art is in.
     if (template && !HomeTest.noPictures && !brand && PackTemplate.art(LocalContext.current, code) != null) {
