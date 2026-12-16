@@ -46,7 +46,7 @@ export function parseRedditListing(game, listing, now = Date.now(), sourceId = r
     const gallerySized = gallery && ([...(gallery.p || [])].reverse().find(r => r.x <= 960)?.u || gallery.s?.u);
     const image = img(sized?.url) || img(gallerySized) || (p.post_hint === 'image' ? img(p.url) : '') || img(p.thumbnail);
     const self = pulseText(p.selftext, 150);
-    rows.push({ id: url, sourceId, game, kind: 'news', category: 'Community', scope: flair, title, summary: [self, `${compact(score)} upvotes · ${compact(comments)} comments`].filter(Boolean).join(' · '),
+    rows.push({ id: url, sourceId, game, kind: 'news', category: 'Community', scope: flair, title, summary: [self, `${compact(score)} ${score === 1 ? 'upvote' : 'upvotes'} · ${compact(comments)} ${comments === 1 ? 'comment' : 'comments'}`].filter(Boolean).join(' · '),
       url, source: source.name, sourceUrl: source.url, publishedAt: iso(created), dateLabel: 'Posted', fetchedAt: iso(now), image, pulse: hotness(score, comments, newsy, created, now) });
   }
   return rows.sort((a, b) => b.pulse - a.pulse).slice(0, MAX_REDDIT);

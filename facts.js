@@ -22,7 +22,7 @@ export function mtgFacts(c, prints = null) {
     if (c.released_at) f.push(`This version comes from ${c.set_name}, released ${longDate(c.released_at)}.`);
     const known = [...prints, c].filter(p => /^\d{4}-\d{2}-\d{2}$/.test(p.released_at || ""));
     const first = known.sort((a, b) => a.released_at.localeCompare(b.released_at))[0];
-    if (first) f.push(`Earliest printing in the loaded results: ${first.set_name} (${year(first.released_at)}). ${new Set(prints.map(p => p.id || `${p.set}:${p.collector_number}`)).size} printings loaded; this may not include the full release history.`);
+    if (first) f.push(`Earliest printing in the loaded results: ${first.set_name} (${year(first.released_at)}). ${((n) => `${n} printing${n === 1 ? "" : "s"}`)(new Set(prints.map(p => p.id || `${p.set}:${p.collector_number}`)).size)} loaded; this may not include the full release history.`);
   } else if (c.reprint === false && c.released_at) f.push(`This is its first printing: ${c.set_name}, released ${longDate(c.released_at)}${yearsAgo(c.released_at)}.`);
   else if (c.released_at) f.push(`This version comes from ${c.set_name}, released ${longDate(c.released_at)}.`);
   if (c.artist) f.push(`Illustrated by ${c.artist}.`);
@@ -45,7 +45,7 @@ export function ygoFacts(c) {
   if (!c) return f;
   if (m.ocgDate && m.tcgDate && m.ocgDate !== m.tcgDate) {
     const days = Math.round((Date.parse(m.tcgDate) - Date.parse(m.ocgDate)) / 864e5);
-    f.push(days > 0 ? `Released in Japan (OCG) on ${longDate(m.ocgDate)}, and reached the TCG ${days >= 60 ? Math.round(days / 30) + " months" : days + " days"} later.` : `Released in the TCG on ${longDate(m.tcgDate)}, ${-days} days before Japan (OCG).`);
+    f.push(days > 0 ? `Released in Japan (OCG) on ${longDate(m.ocgDate)}, and reached the TCG ${days >= 60 ? Math.round(days / 30) + " months" : days + (days === 1 ? " day" : " days")} later.` : `Released in the TCG on ${longDate(m.tcgDate)}, ${-days} ${-days === 1 ? "day" : "days"} before Japan (OCG).`);
   } else if (m.tcgDate || m.ocgDate) f.push(`First released on ${longDate(m.tcgDate || m.ocgDate)}${yearsAgo(m.tcgDate || m.ocgDate)}.`);
   if (c.sets?.length > 1) {
     const names = new Set(c.sets.map((s) => s.name));

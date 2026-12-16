@@ -1,13 +1,13 @@
 import {warChestMarkup,chestResume,CHEST_ICON} from './war-chest.js';
 import {deckViewer,deckCardAttrs,deckShell} from './deck-viewer.js';
 import {discoverCardMarkup,artistCredit} from './card-discovery.js';
-import {versionsMarkup,releaseDot} from './release-status.js';
+import {versionsMarkup} from './release-status.js';
 import {mtgWikiPageMarkup,mtgWikiCredit} from './mtg-wiki-ui.js';
 import {setAtmosphere,packButton} from './set-experience.js';
 import {motionTiltOn} from './mobile-tilt.js';
 import {priceOriginBadge,priceOriginNote} from './price-origin.js';
 import {browseSets,setBrowserControls,setBrowserRows,setBrowserDetail} from './set-browser.js';
-import {magicOwnedCard} from './magic-owned-detail.js';
+import {magicOwnedCard,magicOwnedPicture,anyPrintingTag,ANY_ART,ANY_SPOKEN} from './magic-owned-detail.js';
 import {myPrintingPrice} from './mtg-tcgprice.js';
 import {renderMagicMatchups} from './magic-matchups-ui.js';
 import {buildMatchupPlan} from './matchup-plan.js';
@@ -46,7 +46,7 @@ import {collectionSortControls,compareCollectionRows} from "./collection-sort.js
 import { hapticsOn } from "./feel.js";
 import { audioSettings } from "./audio.js";
 import { tradePanel } from "./trade.js";
-import { skeletonGrid, cardBleed } from "./ui.js";
+import { skeletonGrid, cardBleed, savedStamp } from "./ui.js";
 import { pickBanner, bannerHead } from "./collection-banner.js";
 import { searchFanMarkup } from "./search-fan.js";
 import { trackedQuote, priceHistoryHtml, alertsPanel, alertStatus } from "./pricehist.js";
@@ -156,8 +156,8 @@ function mtgNext(d, copies) {
     eyebrow: "Continue your deck",
     title: esc(d.name),
     art: coverOf(d),
-    stats: [[`${main}/${f.size}`, f.name], [`${t.missing}`, "missing copies"], [`${usd(t.pricedGap, 0)}${t.unpriced ? "+" : ""}`, "to finish"], [r.length ? `${r.length}` : "✓", r.length ? "to review" : "reviewed"]],
-    text: r.length ? `Next: ${esc(r[0].title)}` : t.missing ? "Nothing to review — get the missing copies to finish." : main < f.size ? `${f.size - main} slots still open.` : "Complete. Playtest it or start another.",
+    stats: [[`${main}/${f.size}`, f.name], [`${t.missing}`, t.missing === 1 ? "missing copy" : "missing copies"], [`${usd(t.pricedGap, 0)}${t.unpriced ? "+" : ""}`, "to finish"], [r.length ? `${r.length}` : "✓", r.length ? "to review" : "reviewed"]],
+    text: r.length ? `Next: ${esc(r[0].title)}` : t.missing ? "Nothing to review — get the missing copies to finish." : main < f.size ? `${((n) => `${n} slot${n === 1 ? "" : "s"}`)(f.size - main)} still open.` : "Complete. Playtest it or start another.",
     actions: `<button class="btn" data-act="go" data-to="#deck/${esc(d.id)}/cards">Open deck</button>${t.missing ? `<button class="btn ghost" data-act="go" data-to="#deck/${esc(d.id)}/shop">Shop missing</button>` : ""}`,
   });
 }
@@ -276,7 +276,7 @@ export function search() {
     <label>Set code<input value="${esc(f.set || "")}" placeholder="e.g. FDN" maxlength="6" data-change="dbFilter" data-field="set" autocapitalize="characters"></label>
     </div><p class="foot">The search box also takes Scryfall syntax, e.g. <code>t:angel o:draw id&lt;=w</code>.</p></details>
   </details>
-  ${db.results.length ? `<div class="row between"><span class="muted small">${db.total.toLocaleString()} cards${f.own ? ` · ${shown.length} ${f.own === "owned" ? "owned" : "not owned"} among loaded cards` : ""}</span><button class="link small" data-act="dbSave">☆ Save this search</button></div>` : ""}
+  ${db.results.length ? `<div class="row between"><span class="muted small">${db.total.toLocaleString()} card${db.total === 1 ? "" : "s"}${f.own ? ` · ${shown.length} ${f.own === "owned" ? "owned" : "not owned"} among loaded cards` : ""}</span><button class="link small" data-act="dbSave">☆ Save this search</button></div>` : ""}
   ${db.error ? `<div class="note warn">${esc(db.error)}</div>` : db.note && db.results.length ? `<p class="small muted">${esc(db.note)}</p>` : ""}
   ${f.own && db.results.length && !shown.length ? `<p class="small muted">None of the loaded cards are ${f.own === "owned" ? "in your collection" : "missing from your collection"}. ${db.next ? "Load more, or " : ""}<button class="link small" data-act="dbChip" data-field="own">show all</button>.</p>` : ""}
   ${db.busy && !db.results.length ? skeletonGrid() : ""}
@@ -372,7 +372,7 @@ function mtgCardMeta(c) {
 function playMetaStats(play, name) {
   const rows = (play.meta?.(name) || []).slice(0, 3);
   if (!rows.length) return "";
-  return `<div class="play-card-meta" role="group" aria-label="In current tournament lists">${rows.map((m) => `<button class="play-card-meta-row" data-act="playCardDecks" data-format="${esc(m.format)}" data-name="${esc(name)}" aria-label="${esc(m.format)}: in ${m.lists} of ${m.total} lists. Most played in ${esc(m.top)}. Find decks with it."><b>${Math.max(1, Math.round(m.share * 100))}%</b><span>${esc(m.format)}</span><small>${esc(m.top)}</small></button>`).join("")}</div>`;
+  return `<div class="play-card-meta" role="group" aria-label="In current tournament lists">${rows.map((m) => `<button class="play-card-meta-row" data-act="playCardDecks" data-format="${esc(m.format)}" data-name="${esc(name)}" aria-label="${esc(m.format)}: in ${m.lists} of ${m.total} list${m.total === 1 ? "" : "s"}. Most played in ${esc(m.top)}. Find decks with it."><b>${Math.max(1, Math.round(m.share * 100))}%</b><span>${esc(m.format)}</span><small>${esc(m.top)}</small></button>`).join("")}</div>`;
 }
 // Builder open: add or take out copies of this card; Craft 1 to 4 copies with seals.
 function playEditActions(play, name, shown, craftOnly = null) {
@@ -423,7 +423,7 @@ function playGetPanel(play, name, shown) {
   return `<section class="play-get" aria-label="Get this card in Play">
     ${playOwnLine(play, name, shown)}
     ${n < 4 ? `<div class="play-get-block"><h3>Craft with seals</h3>${play.craft?.(name, shown)?.room ? playEditActions(play, name, shown, true) : st ? stamp(1, "Stamp it", false) : `<p class="muted small">This printing can't be stamped. Try another printing on Overview.</p>`}</div>` : ""}
-    ${(st?.canFoil || holo?.can) ? `<div class="play-get-block"><h3>Holo</h3>${st?.canFoil ? stamp(st.holoCost, "Stamp holo", true) : `<button class="btn ghost" data-act="playCardHolo" data-oracle="${esc(holo.oracle)}" ${holo.afford ? "" : "disabled"}>Make holo · ${holo.cost} ${esc(holo.seal)} seals</button>`}</div>` : ""}
+    ${(st?.canFoil || holo?.can) ? `<div class="play-get-block"><h3>Holo</h3>${st?.canFoil ? stamp(st.holoCost, "Stamp holo", true) : `<button class="btn ghost" data-act="playCardHolo" data-oracle="${esc(holo.oracle)}" ${holo.afford ? "" : "disabled"}>Make holo · ${holo.cost} ${esc(holo.seal)} seal${holo.cost === 1 ? "" : "s"}</button>`}</div>` : ""}
     ${set ? `<div class="play-get-block"><h3>Packs and precons</h3><div class="ca-main"><button class="btn${n < 4 ? "" : " ghost"}" data-act="playCardGet" data-name="${esc(name)}" data-code="${esc(set)}">Its pack at the Merchant</button><button class="btn ghost" data-act="playLensSet" data-code="${esc(set)}">See the whole set</button>${n < 4 ? `<button class="btn ghost" data-act="playCardPrecon" data-name="${esc(name)}" data-code="${esc(set)}">Find it in a precon</button>` : ""}</div></div>` : ""}
     ${(() => { const m = playMetaStats(play, name); return m ? `<div class="play-get-block"><h3>Decks that run it</h3>${m}</div>` : ""; })()}
   </section>`;
@@ -637,7 +637,7 @@ export function setPage() {
     <select data-change="setRarity" aria-label="Rarity">${options([["all", "All rarities"], ...rarities.map((r) => [r, RARITY[r] || r])], st.rarity)}</select>
     ${facets.finishes.length?`<select data-change="setFinish" aria-label="Finish">${options([["all","All finishes"],...facets.finishes.map(f=>[f,({nonfoil:"Nonfoil",foil:"Foil",etched:"Etched"})[f]||f])],st.finish||"all")}</select>`:""}
     <select data-change="setSort" aria-label="Sort">${options([["number", "Set order"], ...(lens ? [] : [["price", "Price: high to low"]]), ["name", "Name"], ["set","Set"], ["rarity","Rarity"], ["finish","Finish"]], st.sort)}</select>${viewControl("mtg", "set")}</div></div>
-  <div class="list-bar set-results"><p class="muted small">${st.busy ? `Loading ${all.length ? all.length + " of " + (st.total || "…") : ""} cards…` : all.length ? `${list.length.toLocaleString()} cards` : ""}</p></div>
+  <div class="list-bar set-results"><p class="muted small">${st.busy ? `Loading ${all.length ? all.length + " of " + (st.total || "…") : ""} cards…` : all.length ? `${list.length.toLocaleString()} card${list.length === 1 ? "" : "s"}` : ""}</p></div>
   <div class="card-grid set-grid">${list
     .slice(0, st.limit)
     .map((c) => {
@@ -681,7 +681,7 @@ function tierCard(t, i, mode, tierList = null) {
     cost: t.cost, unknown: t.unknown, difficulty: t.difficulty, power, powerUnavailable: power == null, powerKind: t.powerKind, engine: power == null ? null : t.engine, complete,
     sizeText: `${t.total}/${t.size} cards`, owned: t.total ? t.owned / t.total : 0,
     evidence: t.proven ? `Tournament candidate · ${t.label}` : "", warnings: t.warnings.filter((w) => !/slots? still open/.test(w)),
-    notes: (t.preparedByAsk ? `<p class="small muted">${esc(t.buildAround)}${t.commander ? ` · Commander: ${esc(t.commander)}` : ""} · ${t.lands} lands. ${esc(t.commanderReason || "")}. ${t.budgetBasis === "total" ? "Whole-deck budget" : t.budgetBasis === "owned" ? "Owned cards only" : "Purchase budget"}: ${t.budget===Infinity?"unlimited":usd(t.budget)}.</p><p class="small ${t.withinBudget?"muted":"warn-text"}">Whole-deck estimate: ${t.totalEstimate===null?`${usd(t.pricedSubtotal)} priced subtotal + ${t.unpricedCopies} unpriced copies`:usd(t.totalEstimate)}. To buy: ${t.purchaseEstimate===null?`${usd(t.pricedPurchaseSubtotal)} priced subtotal + ${t.unpricedPurchaseCopies} unpriced copies`:usd(t.purchaseEstimate)}. Includes basic lands; excludes tax and shipping. Estimates, not checkout totals. Prices and owned counts are a snapshot${t.preparedAt?` from ${esc(t.preparedAt.slice(0,16).replace("T"," "))} UTC`:""}; ask again to refresh.</p>` : "") + budgetComparisonHtml(t, i, "tierAlternative") + (tierList ? draftPath(tierList, i, tierLabel) : ""),
+    notes: (t.preparedByAsk ? `<p class="small muted">${esc(t.buildAround)}${t.commander ? ` · Commander: ${esc(t.commander)}` : ""} · ${t.lands} land${t.lands === 1 ? "" : "s"}. ${esc(t.commanderReason || "")}. ${t.budgetBasis === "total" ? "Whole-deck budget" : t.budgetBasis === "owned" ? "Owned cards only" : "Purchase budget"}: ${t.budget===Infinity?"unlimited":usd(t.budget)}.</p><p class="small ${t.withinBudget?"muted":"warn-text"}">Whole-deck estimate: ${t.totalEstimate===null?`${usd(t.pricedSubtotal)} priced subtotal + ${t.unpricedCopies} unpriced ${t.unpricedCopies === 1 ? "copy" : "copies"}`:usd(t.totalEstimate)}. To buy: ${t.purchaseEstimate===null?`${usd(t.pricedPurchaseSubtotal)} priced subtotal + ${t.unpricedPurchaseCopies} unpriced ${t.unpricedPurchaseCopies === 1 ? "copy" : "copies"}`:usd(t.purchaseEstimate)}. Includes basic lands; excludes tax and shipping. Estimates, not checkout totals. Prices and owned counts are a snapshot${t.preparedAt?` from ${esc(t.preparedAt.slice(0,16).replace("T"," "))} UTC`:""}; ask again to refresh.</p>` : "") + budgetComparisonHtml(t, i, "tierAlternative") + (tierList ? draftPath(tierList, i, tierLabel) : ""),
     open: shown,
     groups: ["Creatures", "Spells", "Lands", "Other"].map((name) => ({ name, rows: groups[name] })),
     toggle: `data-act="tierToggle" data-i="${i}"`,
@@ -716,9 +716,9 @@ export function buildSheet() {
 function fillAnyPanel(d, fm, count) {
   const B = S.ui.build,
     tiers = B.fillDeck === d.id ? B.results.__fill : null;
-  return `<section class="panel"><p class="eyebrow">${esc(fm.name)}</p><button class="btn ghost" data-act="optimizeMtgDeck">Compare budget builds</button><h2>${count < fm.size ? `Fill ${fm.size - count} open slots` : "Complete this list"}</h2>
+  return `<section class="panel"><p class="eyebrow">${esc(fm.name)}</p><button class="btn ghost" data-act="optimizeMtgDeck">Compare budget builds</button><h2>${count < fm.size ? `Fill ${((n) => `${n} open slot${n === 1 ? "" : "s"}`)(fm.size - count)}` : "Complete this list"}</h2>
   <p class="muted small">Keeps every card you chose, then completes the deck with ${esc(fm.name)}-legal cards in its colors — your cards first, then the best affordable ones. One version per budget.</p>
-  ${count > fm.size ? `<div class="notice warn">${count - fm.size} cards above the ${fm.size}-card consistency target. <button class="btn ghost small" data-act="reviewTrim">Review cuts</button></div>` : ""}
+  ${count > fm.size ? `<div class="notice warn">${((n) => `${n} card${n === 1 ? "" : "s"}`)(count - fm.size)} above the ${fm.size}-card consistency target. <button class="btn ghost small" data-act="reviewTrim">Review cuts</button></div>` : ""}
   ${count === fm.size ? `<button class="btn" data-act="suggestFormatUpgrades" ${B.busy ? "disabled" : ""}>Find paired upgrades</button><p class="muted small">Same-role spell swaps within your $${esc(d.budget ?? 25)} purchase budget. Suggestions are heuristics, not measured win rates.</p>` : ""}
   ${B.fillDeck === d.id && B.formatSwaps?.length ? `<div class="list">${B.formatSwaps.map((swap,i)=>`<article class="panel"><div class="swap-art-pair"><div>${img(art(meta(swap.cardOut)),swap.cardOut,"mini-art")}<small class="muted">OUT</small><b>${esc(swap.cardOut)}</b></div><span aria-hidden="true">→</span><div>${img(art(meta(swap.cardIn)),swap.cardIn,"mini-art")}<small class="ok-text">IN</small><b>${esc(swap.cardIn)}</b></div></div><p class="small muted">${esc(swap.reason)}</p><button class="btn ghost small" data-act="applyFormatUpgrade" data-i="${i}">Swap 1 copy · ${usd(swap.cost)} to buy</button></article>`).join("")}</div>` : ""}
   <div class="actions"><button class="btn" data-act="fillAny" ${B.busy || count > fm.size ? "disabled" : ""}>${B.busy && B.fillDeck === d.id ? "Building…" : tiers ? "↻ Rebuild" : "Build versions"}</button></div>
@@ -806,7 +806,7 @@ function collectionCards(wantedOnly = false) {
   if (!st.collection.length && !wanted.length)
     return empty("Start with the cards in front of you", "Add one card, scan it, or import a ManaBox / Moxfield / CSV export. Nothing counts as owned until you add it.", `<button class="btn" data-act="addCard">Add a card</button><button class="btn ghost" data-act="importCollection">Import a list</button>`);
   const value = collectionValue(st.collection, S.catalog, st.printings, []);
-  return `<p class="summary-line"><b>${sumQty(st.collection)}</b> copies · ${((n) => `<b>${n}</b> name${n === 1 ? "" : "s"}`)(new Set(st.collection.map((e) => key(e.name))).size)} · <b data-count="${Math.round(value.total)}" data-money="1">${usd(value.total, 0)}</b>${value.unpriced ? ` <span class="muted">(${value.unpriced} unpriced)</span>` : ""}${wanted.length ? ` · <b>${wanted.length}</b> on wishlist` : ""}</p>
+  return `<p class="summary-line">${((n) => `<b>${n}</b> ${n === 1 ? "copy" : "copies"}`)(sumQty(st.collection))} · ${((n) => `<b>${n}</b> name${n === 1 ? "" : "s"}`)(new Set(st.collection.map((e) => key(e.name))).size)} · <b data-count="${Math.round(value.total)}" data-money="1">${usd(value.total, 0)}</b>${value.unpriced ? ` <span class="muted">(${value.unpriced} unpriced)</span>` : ""}${wanted.length ? ` · <b>${wanted.length}</b> on wishlist` : ""}</p>
   <div class="coll-tools"><div class="collection-primary-tools">${collectionSortControls('mtg',S.ui.collSort,S.ui.collDirection)}<input type="search" value="${esc(S.ui.q.coll)}" placeholder="Search name, set, binder…" data-input="collSearch" aria-label="Search collection"></div><div class="filter-pills"><select data-change="collFilter" aria-label="Filter">${options([["all", "Owned + wishlist"], ["owned", "Owned only"], ["wanted", "Wishlist"], ["meta", "★ Meta & staples"], ["spare", "Not in a deck"], ["review", "Printing to review"], ["foil", "Foils"], ["unpriced", "Unpriced"]], S.ui.collFilter)}</select></div></div>
   <div id="collList">${collectionList()}</div>`;
 }
@@ -868,11 +868,13 @@ export function collectionList() {
         return `<div class="lot wanted" data-tier="${t.key}" style="--i:${Math.min(i, 24)};${tierStyle(t)}"><button class="lot-art" ${finishAttrs('mtg',c,{priceFinish:e.wanted.finish})} data-act="card" data-name="${esc(e.name)}" aria-label="Open ${esc(e.name)} (on your wishlist, not owned)">${img(cardImage(c), e.name)}${c ? tileChrome("mtg", c) : ""}<span class="want-tag" aria-hidden="true">${actionIcon("heart")}Wishlist</span></button><div class="lot-info"><button class="lot-name" data-act="card" data-name="${esc(e.name)}">${esc(e.name)}</button><span class="lot-sub"><span class="want-chip">${e.wanted.need > 1 ? `Need ${e.wanted.need}` : "Not owned"}</span>${manaCost(c)}${S.state.decks.some((d) => d.cards.some((x) => key(x.name) === key(e.name))) ? "<span>In a deck</span>" : ""}</span></div><div class="lot-side"><span class="price">${usd(p === null ? null : p * e.wanted.need)}</span><span class="want-actions"><button class="btn small want-got" data-act="own" data-name="${esc(e.name)}">＋ Got it</button><button class="want-x" data-act="wishRemove" data-id="${esc(e.wanted.id)}" aria-label="Remove ${esc(e.name)} from wishlist">×</button></span></div></div>`;
       }
       const c = magicOwnedCard(e,st.printings?.[e.printingId]),
-        valuation=lotValuation(e,S.catalog,st.printings), unit = valuation.price;
+        valuation=lotValuation(e,S.catalog,st.printings), unit = valuation.price,
+        // A copy saved by name only borrows the catalog's picture for its name, and nothing else (magic-owned-detail.js).
+        pic = magicOwnedPicture(e,c,meta(e.name));
 
       const t = tierOf("mtg", c?.rarity, unit);
       return `<div class="lot" data-tier="${t.key}" style="--i:${Math.min(i, 24)};${tierStyle(t)}">${selectionMark("mtg",e.id)}
-        <button class="lot-art" ${finishAttrs('mtg',e.printingVerified?c:null,{priceFinish:e.finish||'nonfoil'})} data-act="card" data-name="${esc(e.name)}" data-entry="${esc(e.id)}" aria-label="Open ${esc(e.name)}">${img(cardImage(c), e.name)}${c ? tileChrome("mtg", c) : ""}${tierGem(t)}</button>
+        <button class="lot-art" ${finishAttrs('mtg',e.printingVerified?c:null,{priceFinish:e.finish||'nonfoil'})} data-act="card" data-name="${esc(e.name)}" data-entry="${esc(e.id)}" aria-label="Open ${esc(e.name)}${pic.anyPrinting ? ANY_SPOKEN : ""}">${img(cardImage(pic.card), e.name, pic.anyPrinting ? ANY_ART : "")}${c ? tileChrome("mtg", c) : ""}${pic.anyPrinting ? anyPrintingTag() : ""}${tierGem(t)}</button>
         <div class="lot-info"><button class="lot-name" data-act="card" data-name="${esc(e.name)}" data-entry="${esc(e.id)}">${esc(e.name)}${rowEmblem("mtg", c)} ${setBadge(c || {set:e.set,set_name:e.setName,collector_number:e.collectorNumber}, {physical:true,unspecified:!e.set&&!e.printingVerified})}</button>
           <span class="lot-sub">${manaCost(c)}<span>${esc((e.set || e.setName || "Any printing").toUpperCase())}${e.collectorNumber ? " #" + esc(e.collectorNumber) : ""}${e.finish !== "nonfoil" ? ` · <b class="foil">${esc(e.finish)}</b>` : ""}${e.location ? " · " + esc(e.location) : ""}</span></span>
           ${e.lookupFailed ? `<button class="tag warn" data-act="editLot" data-id="${esc(e.id)}">Not found — tap to fix name</button>` : !c ? `<span class="tag muted">Exact printing unavailable</span>` : ""}
@@ -890,7 +892,7 @@ function collectionValueView() {
   const st = S.state,
     v = collectionValue(st.collection, S.catalog, st.printings, st.decks),
     spareCopies = sumQty(v.spare), spareUnpriced = sumQty(v.spare.filter(t=>t.value===null)),
-    rows = st.collection.map(entry => ({entry, card:magicOwnedCard(entry,st.printings?.[entry.printingId]), unit:lotPrice(entry,S.catalog,st.printings),valuation:lotValuation(entry,S.catalog,st.printings)}));
+    rows = st.collection.map(entry => ({entry, card:magicOwnedCard(entry,st.printings?.[entry.printingId]), standard:meta(entry.name), unit:lotPrice(entry,S.catalog,st.printings),valuation:lotValuation(entry,S.catalog,st.printings)}));
   if (!st.collection.length && !st.valueHistory?.length) return empty("No value to track yet", "Add cards to start recording your collection’s value over time.");
   return `<div ${valuePageAttrs("mtg")}>
   ${valuePageOverview({game:"mtg",value:v,history:st.valueHistory || [],rows})}
@@ -998,8 +1000,8 @@ function tournamentPanel() {
       when = new Date(data.fetchedAt || M.at).toLocaleDateString([], { month: "short", day: "numeric" });
     const counts =
       c.challenges !== undefined
-        ? `${c.challenges} Challenge${c.challenges === 1 ? "" : "s"} (${c.players.toLocaleString()} entries, ${c.challengeLists} ranked lists published)${c.leagues ? ` + ${c.leagueLists} League 5-0 lists from ${c.leagues} League${c.leagues === 1 ? "" : "s"} (field size not published)` : ""}`
-        : `${c.events} event${c.events === 1 ? "" : "s"}${c.players ? ` · ${c.players.toLocaleString()} entries` : ""} · ${data.decks.length} published list${data.decks.length === 1 ? "" : "s"}`;
+        ? `${c.challenges} Challenge${c.challenges === 1 ? "" : "s"} (${c.players.toLocaleString()} ${c.players === 1 ? "entry" : "entries"}, ${c.challengeLists} ranked list${c.challengeLists === 1 ? "" : "s"} published)${c.leagues ? ` + ${c.leagueLists} League 5-0 list${c.leagueLists === 1 ? "" : "s"} from ${c.leagues} League${c.leagues === 1 ? "" : "s"} (field size not published)` : ""}`
+        : `${c.events} event${c.events === 1 ? "" : "s"}${c.players ? ` · ${c.players.toLocaleString()} ${c.players === 1 ? "entry" : "entries"}` : ""} · ${data.decks.length} published list${data.decks.length === 1 ? "" : "s"}`;
     body = `<details class="meta-source"><summary>${esc(label)} · last ${data.days} days · ${esc(String(data.source).replace(/\s*\(.*\)$/, ""))} · updated ${esc(when)}${data.stale ? " · <span class=\"warn-text\">last good data</span>" : ""}</summary><p>Tournament-backed: ${counts}. ${esc(data.shareNote || "Shares are of the published lists shown here — not overall popularity or win rate.")}${data.labelNote ? " " + esc(data.labelNote) : ""}</p></details>
       ${
         data.decks.length || data.archetypes.length
@@ -1090,7 +1092,7 @@ function finderPanel() {
     <label class="check span-all"><input type="checkbox" data-change="finderBasics" ${F.basics ? "checked" : ""}> Assume I have basic lands <span class="muted">(lands are listed separately)</span></label>
     <label class="span-all">Commander or deck<input type="search" value="${esc(F.q)}" placeholder="e.g. Atraxa, tokens" data-input="finderSearch" autocomplete="off"></label>
   </div>
-  <div class="row between wrap"><span class="muted small">${all.length ? `${list.length} of ${all.length} decks` : "No decks checked yet"}${F.msg ? " · " + esc(F.msg) : ""}</span><button class="btn ghost small" data-act="finderPrecons" ${F.busy ? "disabled" : ""}>${F.busy ? "Checking…" : F.precons.length ? "Check 10 more precons" : "Check the 10 newest precons"}</button></div>
+  <div class="row between wrap"><span class="muted small">${all.length ? `${list.length} of ${all.length} deck${all.length === 1 ? "" : "s"}` : "No decks checked yet"}${F.msg ? " · " + esc(F.msg) : ""}</span><button class="btn ghost small" data-act="finderPrecons" ${F.busy ? "disabled" : ""}>${F.busy ? "Checking…" : F.precons.length ? "Check 10 more precons" : "Check the 10 newest precons"}</button></div>
   <div class="finder-list">${list
     .slice(0, F.limit)
     .map((x) => {
@@ -1220,13 +1222,13 @@ export function deckPage() {
     badge:"My deck",
     format:`<span class="chip dark" title="${esc(sizeLabel(fm))}${fm.note ? " · " + esc(fm.note) : ""}">Magic · ${esc(fm.name)}</span>${fm.commander ? colorDots(meta(d.commander)) : ""}${d.locked ? '<span class="chip dark">Assembled</span>' : ""}`,
     // Brief 4: the incomplete-draft note is a tag beside "to review"; a tap shows the details under it.
-    legality:reviewBadge(d) + (mainCopies < target ? (() => { const warns = (d.buildDiagnostics?.warnings || []).slice(0, 2); return warns.length ? `<details class="ds-note-tag warn"><summary>Incomplete draft</summary><div class="ds-note-pop"><p class="small"><b>Incomplete draft: ${target - mainCopies} slots remain</b></p>${warns.map(w => `<p class="small">${esc(w)}</p>`).join("")}</div></details>` : `<span class="ds-note-tag warn" title="Incomplete draft: ${target - mainCopies} slots remain">Incomplete draft</span>`; })() : ""),
+    legality:reviewBadge(d) + (mainCopies < target ? (() => { const warns = (d.buildDiagnostics?.warnings || []).slice(0, 2); return warns.length ? `<details class="ds-note-tag warn"><summary>Incomplete draft</summary><div class="ds-note-pop"><p class="small"><b>Incomplete draft: ${((n) => `${n} ${n === 1 ? "slot remains" : "slots remain"}`)(target - mainCopies)}</b></p>${warns.map(w => `<p class="small">${esc(w)}</p>`).join("")}</div></details>` : `<span class="ds-note-tag warn" title="Incomplete draft: ${((n) => `${n} ${n === 1 ? "slot remains" : "slots remain"}`)(target - mainCopies)}">Incomplete draft</span>`; })() : ""),
     line:fm.commander ? `<span class="deck-hero-commander">${esc(d.commander || "No commander yet")}</span>` : "",
     stats:[
       {value:`${mainCopies}/${target}`,label:"cards"+(sideCopies ? ` · ${sideCopies} sideboard` : ""),tone:countOk ? "" : "warn"},
       {value:`${t.covered}/${t.copies}`,label:"owned"},
       // An incomplete draft has empty slots, so a purchase total would mislead.
-      mainCopies < target ? {value:`${target - mainCopies}`,label:"open slots",tone:"warn"} : {value:usd(t.pricedGap, 0)+(t.unpriced ? "+" : ""),label:t.unpriced ? "to finish · some unpriced" : "to finish"},
+      mainCopies < target ? {value:`${target - mainCopies}`,label:target - mainCopies === 1 ? "open slot" : "open slots",tone:"warn"} : {value:usd(t.pricedGap, 0)+(t.unpriced ? "+" : ""),label:t.unpriced ? "to finish · some unpriced" : "to finish"},
       {value:power ?? "—",label:power == null ? "power unavailable" : "power",attrs:`data-act="deckTab" data-id="engine"${deckBracket(d) != null ? ` data-bracket="${deckBracket(d)}"` : ""}`}],
     owned:t.copies ? t.covered / t.copies : 0,
     actions:[
@@ -1309,10 +1311,10 @@ function deckCards(d, t, curve = null) {
   const target = formatOf(d).size, mainCopies = sumQty(d.cards), short = mainCopies < target;
   const filter = DECK_CHIPS.some(([id]) => id === S.ui.deckFilter) ? S.ui.deckFilter : "all";
   const chips = DECK_CHIPS.filter(([id]) => id !== "missing" || t.missing).map(([id, label]) => `<button type="button" class="deck-chip${id === filter ? " on" : ""}" data-act="deckChip" data-id="${id}" aria-pressed="${id === filter}">${label}${id === "missing" ? ` <b>${t.missing}</b>` : ""}</button>`).join("");
-  const fill = short ? (d.format === "Commander" ? `<button class="btn ghost" data-act="deckTab" data-id="upgrade">Fill ${target - mainCopies} slots</button>` : `<button class="btn ghost" data-act="formatSearch">Find ${esc(formatOf(d).name)} cards</button>`) : "";
+  const fill = short ? (d.format === "Commander" ? `<button class="btn ghost" data-act="deckTab" data-id="upgrade">Fill ${((n) => `${n} slot${n === 1 ? "" : "s"}`)(target - mainCopies)}</button>` : `<button class="btn ghost" data-act="formatSearch">Find ${esc(formatOf(d).name)} cards</button>`) : "";
   const need = t.missing ? `<b>${t.missing}</b> not in your collection yet` : "Every listed card is in your collection";
   return `${curve ? deckCurve(curve, S.ui.deckMana || []) : ""}<div class="deck-toolbar">
-    <input type="search" value="${esc(S.ui.q.deck)}" placeholder="Search this deck" data-input="deckSearch" aria-label="Search deck">
+    <input type="search" value="${esc(S.ui.q.deck)}" placeholder="Search" data-input="deckSearch" aria-label="Search deck">
     <div class="deck-chips" role="group" aria-label="Show">${chips}</div>
     <select class="deck-group" data-change="deckSort" aria-label="Group by">${options([["type", "By type"], ["mv", "By mana value"], ["role", "By role"], ["price", "By price"]], S.ui.deckSort)}</select>
     <button type="button" class="deck-add-toggle" data-act="deckAddToggle" aria-expanded="false" aria-controls="deckAddRow" title="Add a card">+ Add</button>
@@ -1609,7 +1611,7 @@ function powerHub(d, pw, p, issues) {
   const breaks = (C.pressure || []).slice(0, 2).map((x) => `<p class="pwp-text"><b>${esc(x.threat.replace(/^Something shuts off your /, "").replace(/^./, (ch) => ch.toUpperCase()))}.</b> ${esc(x.impact)} ${esc(x.backup)}</p>`).join("");
   const mt = metaInfo.match;
   const fieldCard = `<section class="pwp-card"><div class="pwp-row"><h3>Against the field</h3>${M.all?.length ? `<small>2,000 games each${even < 0.5 ? " · four-player pods" : ""}</small>` : ""}</div>${mt ? `<p class="pwp-text">Closest tournament list: <b>${esc(mt.archetype)}</b>, ${Math.round(mt.sim * 100)}% the same.</p>` : ""}${M.none ? `<p class="pwp-text">${esc(M.none)}</p>` : M.busy ? `<p class="pwp-text" role="status">${esc(M.busy)}</p>` : M.load ? (M.error ? `<p class="pwp-text warn-text">${esc(M.error)}</p><button class="btn ghost pwp-btn" data-act="muRun">Try again</button>` : `<p class="pwp-text" role="status">Simulating against the decks winning right now…</p>`) : [...M.all].sort((x, y) => (y.share || 0) - (x.share || 0)).slice(0, 5).map(oppRow).join("")}${breaks ? `<h3>Where it can break</h3>${breaks}` : ""}<button class="btn ghost pwp-btn" data-act="amOpen" data-tab="setup">Pick any other deck</button></section>`;
-  const coachSwaps = C.swaps.length ? [...C.swaps].sort((x, y) => y.after - y.before - (x.after - x.before)).slice(0, 4).map((x) => `<div class="pwp-sw pwp-own"><span class="o">${esc(x.cut)}</span><i>→</i><span class="n">${esc(x.add)}</span><small>${esc(x.why)}</small><em>Power ${x.before} → ${x.after}</em><button class="btn ghost pwp-btn" data-act="coachSwap" data-cut="${esc(x.cut)}" data-add="${esc(x.add)}">Swap 1 copy</button></div>`).join("") : C.busy ? `<p class="pwp-text" role="status">Trying swaps from the cards you own…</p>` : `<p class="pwp-text">No card you own raises this deck's Power right now.</p>`;
+  const coachSwaps = C.swaps.length ? [...C.swaps].sort((x, y) => y.after - y.before - (x.after - x.before)).slice(0, 4).map((x) => `<div class="pwp-sw pwp-own"><span class="o">${esc(x.cut)}</span><i>→</i><span class="n">${esc(x.add)}</span><small>${esc(x.why)}</small>${x.before != null && x.after != null ? `<em>Power ${x.before} → ${x.after}</em>` : ""}<button class="btn ghost pwp-btn" data-act="coachSwap" data-cut="${esc(x.cut)}" data-add="${esc(x.add)}">Swap 1 copy</button></div>`).join("") : C.busy ? `<p class="pwp-text" role="status">Trying swaps from the cards you own…</p>` : `<p class="pwp-text">No card you own raises this deck's Power right now.</p>`;
   const fromLists = C.field && (C.field.core.length || C.field.missing.length) ? `<p class="pwp-text">Tournament lists like this one also play: ${esc([...new Set([...C.field.core, ...C.field.missing])].filter((n) => !C.swaps.some((x) => x.add === n)).slice(0, 6).join(", "))}.</p>` : "";
   const ownHead = `<div class="pwp-row"><h3>Upgrades</h3><small>from cards you own</small></div>${coachSwaps}${fromLists}`;
   // Upgrades.
@@ -1636,10 +1638,10 @@ function deckEngine(d) {
   const pw = mtgPower(d);
   const fm0 = formatOf(d);
   if (fm0.commander && !canLead(meta(d.commander), fm0)) return commanderPicker(d);
-  return `${p.unknown ? `<div class="note warn">${p.unknown} cards have no card data yet, so they aren’t counted. <button class="link" data-act="refreshDeck">Load card data</button></div>` : ""}${powerHub(d, pw, p, issues)}
+  return `${p.unknown ? `<div class="note warn">${p.unknown} ${p.unknown === 1 ? "card has" : "cards have"} no card data yet, so ${p.unknown === 1 ? "it isn’t" : "they aren’t"} counted. <button class="link" data-act="refreshDeck">Load card data</button></div>` : ""}${powerHub(d, pw, p, issues)}
   ${d.format === "Commander" ? `<details class="pwp-more"><summary>Why Bracket ${bracketEstimate(d, S.catalog).bracket}</summary>${bracketPanel(d)}</details>` : ""}
   <details class="pwp-more"><summary>Mana base and payment</summary>${manaBasePanel(d, p)}</details>
-  ${issues.length ? `<details class="pwp-more"><summary>${issues.length} rules checks to fix</summary><ul class="issues">${issues.slice(0, 40).map((i) => `<li>${esc(i.text)}</li>`).join("")}</ul></details>` : ""}`;
+  ${issues.length ? `<details class="pwp-more"><summary>${issues.length} rules check${issues.length === 1 ? "" : "s"} to fix</summary><ul class="issues">${issues.slice(0, 40).map((i) => `<li>${esc(i.text)}</li>`).join("")}</ul></details>` : ""}`;
 }
 
 const nameLinks = (names, d) =>
@@ -1653,7 +1655,7 @@ function bracketPanel(d) {
   return `<section class="panel bracket-panel"><div class="bracket-head"><span class="bracket-num b${b.bracket}" aria-hidden="true">${b.bracket}</span><div><p class="eyebrow">Commander bracket estimate</p><h2>Bracket ${b.bracket} · ${esc(b.name)}</h2><p class="muted small">${esc(b.text)}</p></div></div>
   <div class="bracket-scale" role="img" aria-label="Bracket ${b.bracket} of 5">${[1, 2, 3, 4, 5].map((n) => `<span class="${n === b.bracket ? "on" : n < b.bracket ? "past" : ""}">${n}</span>`).join("")}</div>
   <p class="small">${b.reasons.length ? "Why: " + esc(b.reasons.join(" · ")) + "." : "No Game Changers, mass land denial or stacked tutors and extra turns found."}${b.lower.length ? ` To reach bracket ${b.bracket - 1}: ${esc(b.lower.join(", "))}.` : ""}</p>
-  ${b.unknown ? `<p class="small warn-text">${b.unknown} cards have no card data yet and weren’t checked.</p>` : ""}
+  ${b.unknown ? `<p class="small warn-text">${b.unknown} ${b.unknown === 1 ? "card has" : "cards have"} no card data yet and ${b.unknown === 1 ? "wasn’t" : "weren’t"} checked.</p>` : ""}
   <details><summary class="small"><b>What CardStashy counted</b></summary>
     ${line("Game Changers", f.gameChangers)}${line("Tutors", f.tutors)}${line("Extra turns", f.extraTurns)}${line("Mass land denial", f.landDenial)}${line("Fast mana", f.fastMana, "(not a bracket rule, but it speeds a deck up)")}
     ${Object.values(f).every((l) => !l.length) ? '<p class="muted small">Nothing flagged.</p>' : ""}
@@ -1670,7 +1672,7 @@ export function manaBasePanel(d, p) {
       return `<div class="mb-row">${sym(x.color)}<span>${esc(x.land)}</span><span class="num">${x.now}</span><span class="num muted">→</span><span class="num"><b>${x.want}</b></span><span class="num small ${diff ? (diff > 0 ? "up" : "down") : "muted"}">${diff ? signed(diff) : "ok"}</span></div>`;
     })
     .join("");
-  return `<section class="panel"><div class="row between"><h3>Mana base</h3><span class="muted small">${m.lands} lands · ${m.basicCount} basic</span></div>
+  return `<section class="panel"><div class="row between"><h3>Mana base</h3><span class="muted small">${m.lands} land${m.lands === 1 ? "" : "s"} · ${m.basicCount} basic</span></div>
   ${m.basicCount && m.canSuggest && rows ? `<p class="muted small">${esc(manaBaseExplanation(m).detail)}</p><div class="mb-table"><div class="mb-row head"><span></span><span>Basic</span><span class="num">Now</span><span></span><span class="num">Suggested</span><span></span></div>${rows}</div>${m.off ? "" : '<p class="small ok-text">No substantial basic-land change suggested by this guideline.</p>'}` : `<p class="muted small">${m.basicCount ? "No basic-land split recommended: " + (p.mana.complete ? "the modeled costs have no required colored payment." : "alternative or unsupported costs need a casting plan first.") : "No basic lands in this list, so there is nothing to rebalance."}</p>`}
   ${p.mana.notes.length ? `<div class="small mana-payment-notes"><b>Payment choices and limits</b><ul>${p.mana.notes.map(n => `<li>${esc(n)}</li>`).join("")}</ul></div>` : ""}
   ${p.mana.cards.length ? `<details class="small"><summary>Cards counted in this estimate</summary><ul>${p.mana.cards.map(c => `<li>${c.qty}× ${nameLinks([c.name], d)} · ${esc(c.cost || "no mana cost")}</li>`).join("")}</ul></details>` : ""}
@@ -1732,7 +1734,7 @@ function deckUpgrade(d) {
 function fillPanel(d, open) {
   const F = S.ui.fill,
     plan = F.deckId === d.id ? F.plan : null;
-  return `<section class="panel"><p class="eyebrow">Step 1</p><h2>Fill ${open} open slots</h2><p class="muted small">Keeps your picks and fills what the deck is short on, cards you own first. Budget covers what you'd buy.</p>
+  return `<section class="panel"><p class="eyebrow">Step 1</p><h2>Fill ${open} open slot${open === 1 ? "" : "s"}</h2><p class="muted small">Keeps your picks and fills what the deck is short on, cards you own first. Budget covers what you'd buy.</p>
   <div class="chips">${[0, 10, 25, 50, 100].map((n) => `<button class="chip pick ${F.budget === n ? "on" : ""}" data-act="fillBudget" data-v="${n}">${n ? "$" + n : "Owned only"}</button>`).join("")}</div>
   <label class="custom-budget">Custom purchase budget ($)<input type="number" min="0" max="100000" step="0.01" value="${F.budget}" data-change="fillCustom" aria-label="Custom slot-filling budget"></label>
   <div class="grid2"><label>Target lands<input type="number" min="30" max="42" value="${F.lands}" data-change="fill" data-field="lands"></label><label class="check"><input type="checkbox" data-change="fill" data-field="simple" ${F.simple ? "checked" : ""}> Prefer simpler cards</label></div>
@@ -1751,7 +1753,7 @@ function fillResults(d, plan) {
     .map((a) => `<button class="mini-row" data-act="card" data-name="${esc(a.name)}"><span class="ellip">${a.qty > 1 ? a.qty + "× " : ""}${esc(a.name)} <span class="muted small">· ${esc(a.reason)}</span></span><b>${a.available > 0 ? "owned" : usd(a.price)}</b></button>`)
     .join("")}</div>
   ${plan.warnings.filter((w) => !/heuristic/i.test(w)).map((w) => `<p class="small warn-text">${esc(w)}</p>`).join("")}
-  <button class="btn block" data-act="fillApply">Add ${sumQty(plan.additions)} cards to deck</button><p class="foot">A version of your current list is saved first, so you can compare or undo.</p>`;
+  <button class="btn block" data-act="fillApply">Add ${((n) => `${n} card${n === 1 ? "" : "s"}`)(sumQty(plan.additions))} to deck</button><p class="foot">A version of your current list is saved first, so you can compare or undo.</p>`;
 }
 
 function impactCells(a, b, { cost = null, trade = null } = {}) {
@@ -1904,7 +1906,7 @@ function deckVersions(d) {
   <section class="panel"><div class="row between"><h3>History</h3><button class="btn ghost small" data-act="snapshot">Save current</button></div><div class="list compact">${versions
     .slice()
     .reverse()
-    .map((v) => `<div class="mini-row"><span class="ellip"><b>${esc(v.label)}</b> <span class="muted small">${new Date(v.date).toLocaleString()} · ${sumQty(v.cards)} cards${v.spent ? " · " + usd(v.spent) + " planned" : ""}</span></span><span class="row"><button class="link small" data-act="restoreVer" data-id="${esc(v.id)}">Restore</button><button class="link small danger" data-act="deleteVer" data-id="${esc(v.id)}" aria-label="Delete version">✕</button></span></div>`)
+    .map((v) => `<div class="mini-row"><span class="ellip"><b>${esc(v.label)}</b> <span class="muted small">${new Date(v.date).toLocaleString()} · ${((n) => `${n} card${n === 1 ? "" : "s"}`)(sumQty(v.cards))}${v.spent ? " · " + usd(v.spent) + " planned" : ""}</span></span><span class="row"><button class="link small" data-act="restoreVer" data-id="${esc(v.id)}">Restore</button><button class="link small danger" data-act="deleteVer" data-id="${esc(v.id)}" aria-label="Delete version">✕</button></span></div>`)
     .join("")}</div></section>`;
 }
 
@@ -1919,9 +1921,11 @@ function deckPlaytest(d) {
     notes = S.state.notes.filter((n) => n.deckId === d.id).slice().reverse(),
     wins = notes.filter((n) => n.result === "Win").length,
     losses = notes.filter((n) => n.result === "Loss").length;
+  // The three buttons share a wrapping row: once a hand is drawn ("New hand") they are 340px wide, and "Draw a card"
+  // ran 10px past the edge of a 360px phone.
   return `${lifePanel()}<section class="panel"><div class="row between"><h3>Opening hand</h3><span class="muted small">${odds === null ? "" : pct(odds) + " of hands have 3+ lands"}</span></div>
-  <div class="actions"><button class="btn" data-act="draw7" ${total < 7 ? "disabled" : ""}>${hand ? "New hand" : "Draw 7"}</button><button class="btn ghost" data-act="mull" ${hand ? "" : "disabled"}>Mulligan</button><button class="btn ghost" data-act="drawOne" ${hand?.library.length ? "" : "disabled"}>Draw a card</button></div>
-  ${hand ? `<p class="small">${hand.hand.filter((n) => isLand(meta(n))).length} lands · turn ${Math.max(1, hand.hand.length - 6)}${hand.mulls ? ` · mulligan ${hand.mulls} (bottom ${hand.mulls})` : ""}</p><div class="hand">${hand.hand.map((n) => `<button class="hand-card" data-act="card" data-name="${esc(n)}">${img(cardImage(meta(n)), n, "card-img")}</button>`).join("")}</div>` : `<p class="muted small">${total < 7 ? "Add more cards to draw a hand." : "The commander stays in the command zone."}</p>`}
+  <div class="actions wrap"><button class="btn" data-act="draw7" ${total < 7 ? "disabled" : ""}>${hand ? "New hand" : "Draw 7"}</button><button class="btn ghost" data-act="mull" ${hand ? "" : "disabled"}>Mulligan</button><button class="btn ghost" data-act="drawOne" ${hand?.library.length ? "" : "disabled"}>Draw a card</button></div>
+  ${hand ? `<p class="small">${((n) => `${n} land${n === 1 ? "" : "s"}`)(hand.hand.filter((n) => isLand(meta(n))).length)} · turn ${Math.max(1, hand.hand.length - 6)}${hand.mulls ? ` · mulligan ${hand.mulls} (bottom ${hand.mulls})` : ""}</p><div class="hand">${hand.hand.map((n) => `<button class="hand-card" data-act="card" data-name="${esc(n)}">${img(cardImage(meta(n)), n, "card-img")}</button>`).join("")}</div>` : `<p class="muted small">${total < 7 ? "Add more cards to draw a hand." : "The commander stays in the command zone."}</p>`}
   </section>
   <section class="panel"><div class="row between"><h3>Game log</h3><span class="chip">${wins}W · ${losses}L</span></div>
   <div class="log-form"><select id="logResult" aria-label="Result">${options([["Win", "Win"], ["Loss", "Loss"], ["Learning game", "Learning"]], "Win")}</select><input id="logTurn" type="number" min="1" max="40" placeholder="Turn" aria-label="Ending turn"><input id="logNote" placeholder="What worked or stalled?" maxlength="1000" aria-label="Note"><button class="btn" data-act="logGame">Save</button></div>
@@ -1965,7 +1969,7 @@ function deckShop(d, t) {
       return `<div class="lot"><button class="lot-art" data-act="card" data-name="${esc(r.name)}" data-deck="${esc(d.id)}">${img(art(c), r.name)}</button><div class="lot-info"><button class="lot-name" data-act="card" data-name="${esc(r.name)}" data-deck="${esc(d.id)}">${esc(r.name)}</button><span class="lot-sub">Need ${r.missing}${S.state.priceChoices?.[key(r.name)] ? " · " + esc(S.state.priceChoices[key(r.name)].label) : ""}</span></div><div class="lot-side"><button class="price buy-link" data-act="buyCard" data-name="${esc(r.name)}" data-deck="${esc(d.id)}" aria-label="Buy ${esc(r.name)}">${r.price === null ? "Unknown" : usd(r.price * r.missing)} ›</button></div></div>`;
     })
     .join("")}</div>
-  <section class="panel">${costBlock(sub, total, d.budget, "deck budget")}${t.unpriced ? `<p class="small warn-text">${t.unpriced} copies have no price and aren’t included.</p>` : ""}
+  <section class="panel">${costBlock(sub, total, d.budget, "deck budget")}${t.unpriced ? `<p class="small warn-text">${t.unpriced} ${t.unpriced === 1 ? "copy has" : "copies have"} no price and ${t.unpriced === 1 ? "isn’t" : "aren’t"} included.</p>` : ""}
   <div class="actions wrap"><button class="btn" data-act="copyShopping" data-src="deck">${actionIcon("bag")}<span>Buy on TCGplayer</span></button><button class="btn ghost" data-act="exportMissing">↓ .txt</button><button class="btn ghost" data-act="acquire">I got cards</button><button class="btn ghost" data-act="proxies" data-scope="missing">🖨 Print proxies of missing</button></div>
   <p class="foot">Tap a card → Printings to price a specific edition. Reference prices from Scryfall; check the seller’s condition and shipping.</p></section>`;
 }
@@ -2049,7 +2053,7 @@ export function accountPanel() {
 export function syncDecideSheet(p, local) {
   const L = summarize(local),
     C = p.cloud ? summarize(p.cloud.data) : null,
-    side = (title, x, extra) => `<div class="sync-side"><p class="eyebrow">${title}</p><b>${x.copies.toLocaleString()} cards</b><span class="small">${x.names.toLocaleString()} different · ${x.decks} decks · ${x.wishlist} wishlist</span><span class="small muted">${extra}</span></div>`;
+    side = (title, x, extra) => `<div class="sync-side"><p class="eyebrow">${title}</p><b>${x.copies.toLocaleString()} card${x.copies === 1 ? "" : "s"}</b><span class="small">${x.names.toLocaleString()} different · ${x.decks} deck${x.decks === 1 ? "" : "s"} · ${x.wishlist} wishlist</span><span class="small muted">${extra}</span></div>`;
   if (p.kind === "offer")
     return `<div class="sheet-head"><h2>Save this device to your account?</h2><button class="icon" data-act="closeSheet" aria-label="Close">✕</button></div>
     <p class="muted small">Your account is empty. Upload what’s on this device so it’s available everywhere you sign in.</p>
@@ -2079,7 +2083,7 @@ export function settings({popup=false}={}) {
   // values only. The web has no match preferences, so it has no Gameplay section; the app adds one.
   const st = S.state, tab = normalizeSettingsTab(S.ui.settingsTab),account=cloudInfo(),saveCopy=settingsSaveCopy(account,st,S.ui.saveFeedback);
   const recoveryNotice = cloudInfo().status?.recoveryNotice;
-  const savedAt = st.lastSavedAt ? new Date(st.lastSavedAt).toLocaleString() : "";
+  const savedAt = st.lastSavedAt ? savedStamp(st.lastSavedAt) : "";
   const a = audioSettings(), root = globalThis.document?.documentElement;
   const theme = normalizeTheme(root?.dataset.theme || readTheme()), size = normalizeGridSize(root?.dataset.gridSize || readGridSize()),
     pinch = root?.dataset.gridPinch === 'on' || (!root?.dataset.gridPinch && readGridPinch());
@@ -2118,7 +2122,7 @@ export function settings({popup=false}={}) {
     + `<p id="storageActionStatus" class="settings-operation-status c-status" role="status" aria-live="polite"></p>`
     + cHead('Reset')
     + cOpen({id:'reset', name:'Reset data and demo collection', danger:true, cls:'settings-disclosure settings-danger account-delete', icon:'warn', body:`<div class="actions wrap"><button class="btn ghost danger" data-act="reset">Clear this device</button><button class="btn ghost" data-act="loadExample">Replace with demo cards</button></div>`})
-    + cHead('Install or update CardStashy') + `<div class="c-block">${releaseDot()}${installCardMarkup(brandStaticMark())}</div>`);
+    + cHead('Install or update CardStashy') + `<div class="c-block">${installCardMarkup(brandStaticMark())}</div>`);
   const help = cSection('info', tab, cHead('This app')
     + `<div class="c-block">${versionsMarkup()}</div>`
     + cGo({id:'tour', name:'Replay tutorials', act:'replayTour', icon:'play', extra:'data-tour="1"'}).replace('class="c-line c-go"', 'class="c-line c-go settings-tour"')
@@ -2149,10 +2153,10 @@ export function ideaSheet(idea, deck, open, sel) {
   return `<div class="sheet-head"><h2>${esc(idea.commander.name)}</h2><button class="icon" data-act="closeSheet" aria-label="Close">✕</button></div>
   <div class="idea-hero">${img(art(idea.commander), idea.commander.name)}<span class="chip dark">${esc(idea.plan)}</span></div>
   <div class="impact"><div class="imp"><small>Cards</small><b>${t.copies}/100</b></div><div class="imp"><small>You own</small><b>${t.covered}</b></div><div class="imp"><small>${t.unpriced ? "Known purchase subtotal" : "Listed cards to buy"}</small><b>${usd(t.pricedGap, 0)}${t.unpriced ? "+" : ""}</b></div><div class="imp"><small>${shownPower(p) == null ? "Power unavailable" : "Power"}</small><b>${shownPower(p) ?? "—"}</b></div></div>
-  ${t.unpriced ? `<p class="small warn-text">${t.unpriced} missing card copies have no purchase price. Total purchase cost is unverified, not free.</p>` : ""}
+  ${t.unpriced ? `<p class="small warn-text">${t.unpriced} missing card ${t.unpriced === 1 ? "copy has" : "copies have"} no purchase price. Total purchase cost is unverified, not free.</p>` : ""}
   <p class="eyebrow">Build it with</p>
   <button class="btn block" data-act="ideaSaveAll" ${open.busy || open.error ? "disabled" : ""}>${saveLabel}</button>
-  ${!complete ? `<div class="note warn">${!sizeComplete ? t.copies < 100 ? `${100-t.copies} slots remain` : `${t.copies-100} cards over the limit` : "Deck legality or card-data checks need review"}. This is ${sizeComplete ? "an unchecked" : "an incomplete"} draft, not a finished deck. Power is unavailable until the list is complete and checked. ${landCount} lands are currently listed.</div>` : ""}
+  ${!complete ? `<div class="note warn">${!sizeComplete ? t.copies < 100 ? `${((n) => `${n} slot${n === 1 ? " remains" : "s remain"}`)(100-t.copies)}` : `${((n) => `${n} card${n === 1 ? "" : "s"}`)(t.copies-100)} over the limit` : "Deck legality or card-data checks need review"}. This is ${sizeComplete ? "an unchecked" : "an incomplete"} draft, not a finished deck. Power is unavailable until the list is complete and checked. ${landCount === 1 ? "1 land is" : `${landCount} lands are`} currently listed.</div>` : ""}
   ${(open.diagnostics?.warnings || []).map(w => `<p class="small warn-text">${esc(w)}</p>`).join("")}
   <div class="chips">${[Infinity, 0, 25, 50, 100].map((n) => `<button class="chip pick ${open.budget === n ? "on" : ""}" data-act="ideaBudget" data-v="${n}" ${open.busy ? "disabled" : ""}>${n === Infinity ? "No purchase cap" : n ? "+ $" + n + " of new cards" : "Only my cards"}</button>`).join("")}</div>
   <div class="custom-budget-row"><label>Custom purchase budget ($)<input id="ideaCustomBudget" type="number" min="0" max="100000" step="0.01" value="${open.budget === Infinity ? "" : open.budget}" placeholder="Blank = no cap" ${open.busy?"disabled":""}></label><button class="btn ghost" data-act="ideaCustomBudget" ${open.busy?"disabled":""}>Build with this budget</button></div>

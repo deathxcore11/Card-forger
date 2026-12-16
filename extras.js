@@ -207,7 +207,7 @@ export function manaBaseExplanation(m) {
     colors = needed.map(manaColorName).join(" / ");
   return {
     cards: contributors.map(c => c.name),
-    detail: `Current basics: ${split("now")}. Suggested guideline: ${split("want")}.${examples ? ` Estimated ${colors || "colored"} payment comes from ${examples}${contributors.length > 4 ? ` and ${contributors.length - 4} other cards` : ""}.` : ""} This estimates casting-cost symbols, not a requirement or a full mana-source check.`,
+    detail: `Current basics: ${split("now")}. Suggested guideline: ${split("want")}.${examples ? ` Estimated ${colors || "colored"} payment comes from ${examples}${contributors.length > 4 ? ` and ${((n) => `${n} other card${n === 1 ? "" : "s"}`)(contributors.length - 4)}` : ""}.` : ""} This estimates casting-cost symbols, not a requirement or a full mana-source check.`,
   };
 }
 
@@ -242,7 +242,7 @@ export function proxySheetHTML(title, cards) {
 .pc{width:63mm;height:88mm;outline:0.2mm dashed #999;overflow:hidden;position:relative}.pc img{width:100%;height:100%;object-fit:cover;display:block}
 .pc.txt{padding:4mm;display:flex;flex-direction:column;gap:2mm;border:0.6mm solid #111;border-radius:3mm}.pc.txt i{font-style:normal;color:#555}.pc.txt em{font-style:normal;font-weight:600;border-bottom:0.3mm solid #999;padding-bottom:1mm}.pc.txt p{white-space:pre-wrap;margin:0;font-size:9pt}
 @media print{.bar{display:none}.page{padding:0}}
-</style></head><body><div class="bar"><b>${escAttr(title)}</b><span>${cards.length} cards · ${pages.length} page${pages.length === 1 ? "" : "s"} · playtest proxies, not for sale</span><button onclick="print()">Print</button></div>${pages.join("")}</body></html>`;
+</style></head><body><div class="bar"><b>${escAttr(title)}</b><span>${cards.length} card${cards.length === 1 ? "" : "s"} · ${pages.length} page${pages.length === 1 ? "" : "s"} · playtest proxies, not for sale</span><button onclick="print()">Print</button></div>${pages.join("")}</body></html>`;
 }
 
 /* ---------- Life tracker ---------- */
@@ -282,7 +282,7 @@ export function deckReview(deck, catalog, collection = [], decks = []) {
       n = Math.abs(v.target - v.count);
     out.push({
       level: "warn",
-      title: f.exact ? `${v.count}/${v.target} cards` : `${v.count} cards — ${f.name} needs ${v.target}+`,
+      title: f.exact ? `${v.count}/${v.target} cards` : `${v.count} card${v.count === 1 ? "" : "s"} — ${f.name} needs ${v.target}+`,
       detail: short
         ? `${n} empty slot${n > 1 ? "s" : ""} in the list. (Separate from cards you still need to buy — those are in Buy.)`
         : `${n} card${n > 1 ? "s" : ""} over the ${v.target}-card limit.`,
@@ -292,7 +292,7 @@ export function deckReview(deck, catalog, collection = [], decks = []) {
   group("color", "bad", "1 card is outside your commander’s colors", "# cards are outside your commander’s colors", "Every card must fit the commander’s color identity.");
   group("legality", "bad", `1 card isn’t legal in ${f.name}`, `# cards aren’t legal in ${f.name}`, `Banned or not legal in ${f.name} according to Scryfall’s latest card data.`);
   group("singleton", "bad", "1 card has too many copies", "# cards have too many copies", `${f.name} allows one copy of each card except basic lands and cards that say otherwise.`);
-  group("copies", "bad", "1 card has too many copies", "# cards have too many copies", f.legality === "vintage" ? "Vintage allows four copies, and one of each restricted card." : `${f.name} allows ${f.copies} copies except basic lands.`);
+  group("copies", "bad", "1 card has too many copies", "# cards have too many copies", f.legality === "vintage" ? "Vintage allows four copies, and one of each restricted card." : `${f.name} allows ${f.copies} ${f.copies === 1 ? "copy" : "copies"} except basic lands.`);
   const unknown = names("unverified");
   if (unknown.length)
     out.push({ level: "warn", title: `${unknown.length} card${unknown.length > 1 ? "s have" : " has"} no card data`, detail: "They can’t be checked or counted until they’re looked up. Check spelling if a refresh doesn’t fix it.", cards: unknown, action: { act: "refreshDeck", label: "Load card data" } });
@@ -304,13 +304,13 @@ export function deckReview(deck, catalog, collection = [], decks = []) {
       if (part.key === "Lands") {
         const diff = part.count - part.target;
         if (Math.abs(diff) >= 4)
-          out.push({ level: "warn", heuristic: true, title: `${part.count} lands`, detail: `Most ${f.size}-card decks run about ${part.target}. ${diff < 0 ? "Fewer lands means more missed land drops." : "Extra lands means fewer spells to draw."}`, action: { act: "deckTab", id: "engine", label: "See test games" } });
+          out.push({ level: "warn", heuristic: true, title: `${part.count} land${part.count === 1 ? "" : "s"}`, detail: `Most ${f.size}-card decks run about ${part.target}. ${diff < 0 ? "Fewer lands means more missed land drops." : "Extra lands means fewer spells to draw."}`, action: { act: "deckTab", id: "engine", label: "See test games" } });
       } else if (["Ramp", "Draw", "Removal"].includes(part.key) && part.ratio < 0.75)
         out.push({ level: "warn", heuristic: true, title: `Light on ${part.key.toLowerCase()}`, detail: `${part.count} found; a common guideline is about ${part.target}. ${part.hint}`, action: { act: "findRole", role: part.key, label: `Find ${part.key.toLowerCase()} cards` } });
     }
     const m = manaBase(deck, catalog, p.pips, p.mana);
     if (m.tooManyTapped)
-      out.push({ level: "warn", heuristic: true, title: `${m.tapped.length} lands always enter tapped`, detail: "Each can cost you a play in the early turns.", cards: [...new Set(m.tapped)], action: { act: "deckTab", id: "engine", label: "See mana base" } });
+      out.push({ level: "warn", heuristic: true, title: `${((n) => n === 1 ? "1 land always enters" : `${n} lands always enter`)(m.tapped.length)} tapped`, detail: "Each can cost you a play in the early turns.", cards: [...new Set(m.tapped)], action: { act: "deckTab", id: "engine", label: "See mana base" } });
     else if (m.basicCount >= 6 && m.off)
       out.push({ level: "warn", heuristic: true, title: "Review your basic-land split", ...manaBaseExplanation(m), action: { act: "deckTab", id: "engine", label: "See mana details" } });
   }

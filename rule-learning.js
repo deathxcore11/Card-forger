@@ -87,7 +87,7 @@ function renderBook(root){
  const state=stateFor(root);if(!state.pack)return;
  const hits=searchRulebook(state.pack,state.query,state.doc,state.chapter),box=root.querySelector('[data-rule-results]');
  box.innerHTML=hits.slice(0,state.limit).map(e=>`<details ${state.query&&normalizeRuleId(e.id)===normalizeRuleId(state.query)?'open':''}><summary><b>${esc(e.title)}</b><small>${esc(state.pack.sources[e.doc].title)} · ${esc(state.pack.sources[e.doc].date)} · PDF page ${e.page}</small></summary><p class="rule-source-text">${ruleEntryText(e.text,state.pack.game)}</p>${ruleReferenceButton(entryReference(state.game,e.id,e.title),'Open this exact rule')}${sourceLink(state.pack.sources[e.doc],e.page)}</details>`).join('')||'<p class="muted">No matching rules. Try a shorter term or another book.</p>';
- root.querySelector('[data-rule-result-count]').textContent=`${hits.length} results · showing ${Math.min(state.limit,hits.length)}`;root.querySelector('[data-rule-more]').hidden=hits.length<=state.limit;
+ root.querySelector('[data-rule-result-count]').textContent=`${((n) => `${n} result${n === 1 ? "" : "s"}`)(hits.length)} · showing ${Math.min(state.limit,hits.length)}`;root.querySelector('[data-rule-more]').hidden=hits.length<=state.limit;
 }
 async function openBook(root,trigger){
  const state=stateFor(root),g=root.dataset.game,seq=++state.seq,notice=root.querySelector('[data-rule-notice]');state.libraryTrigger=trigger||state.libraryTrigger;showView(root,state,'library');notice.textContent='Opening the reference…';root.querySelector('[data-rule-book-retry]').hidden=true;reveal(root.querySelector('[data-library-heading]'));
@@ -128,7 +128,7 @@ export function attachRuleLearning(root=document){
  });
  root.addEventListener('input',event=>{
   const input=event.target,scope=input.closest?.('[data-learning-root]');if(!scope||handledEvents.has(event))return;handledEvents.add(event);
-  if(input.matches('[data-learn-search]')){let count=0;const q=input.value.toLowerCase().trim();for(const t of scope.querySelectorAll('[data-learn-topic],[data-learn-keyword]')){t.hidden=!q.split(/\s+/).every(w=>t.dataset.search.includes(w));if(!t.hidden&&t.matches('[data-learn-topic]'))count++;}scope.querySelector('[data-learn-count]').textContent=count+' topics';scope.querySelector('[data-learn-empty]').hidden=count>0;}
+  if(input.matches('[data-learn-search]')){let count=0;const q=input.value.toLowerCase().trim();for(const t of scope.querySelectorAll('[data-learn-topic],[data-learn-keyword]')){t.hidden=!q.split(/\s+/).every(w=>t.dataset.search.includes(w));if(!t.hidden&&t.matches('[data-learn-topic]'))count++;}scope.querySelector('[data-learn-count]').textContent=count+(count===1?' topic':' topics');scope.querySelector('[data-learn-empty]').hidden=count>0;}
   else if(input.matches('[data-rule-search]')){const state=stateFor(scope);if(state.pack){state.query=input.value;state.limit=25;renderBook(scope);}}
  });
  root.addEventListener('keydown',event=>{if(event.key!=='Escape')return;const scope=event.target.closest?.('[data-learning-root]');if(scope&&stateFor(scope).view==='source'&&!handledEvents.has(event)){handledEvents.add(event);event.preventDefault();event.stopPropagation();closeRuleReference(scope);}});

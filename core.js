@@ -175,8 +175,8 @@ export function validateDeck(deck, catalog, entries, decks = []) {
     issues.push({
       kind: "count",
       text: f.exact
-        ? `${count}/${target} cards. ${count < target ? target - count + " slots remain." : count - target + " cards over."}`
-        : `${count} cards. ${f.name} needs at least ${target}; ${target - count} to go.`,
+        ? `${count}/${target} cards. ${count < target ? target - count + (target - count === 1 ? " slot remains." : " slots remain.") : count - target + (count - target === 1 ? " card over." : " cards over.")}`
+        : `${count} card${count === 1 ? "" : "s"}. ${f.name} needs at least ${target}; ${target - count} to go.`,
     });
   if (f.commander) {
     if(f.id==="paupercommander"&&comm&&typeof comm.pdhCommander!=="boolean")issues.push({kind:"unverified",text:"Commander eligibility has not been verified for Pauper Commander."});
@@ -217,7 +217,7 @@ export function validateDeck(deck, catalog, entries, decks = []) {
     const limit = effectiveCopyLimit(m, f);
     if (c.qty > limit) issues.push({
       kind: limit === 1 && legal !== "restricted" ? "singleton" : "copies",
-      text: c.name + (legal === "restricted" ? ": restricted in " + f.name + " — one copy only." : `: more than ${limit} copies.`),
+      text: c.name + (legal === "restricted" ? ": restricted in " + f.name + " — one copy only." : `: more than ${limit} ${limit === 1 ? "copy" : "copies"}.`),
     });
   }
   // Format-specific zone/declaration checks are identical on the deck and Power pages.

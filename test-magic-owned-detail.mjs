@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import {magicOwnedDetail,magicOwnedCard,magicOwnedCurrent,magicOwnedContext,magicOwnedNotice} from './magic-owned-detail.js';
+import {magicOwnedDetail,magicOwnedCard,magicOwnedCurrent,magicOwnedContext,magicOwnedNotice,magicOwnedPicture} from './magic-owned-detail.js';
 import {selectedFinish,matchingLot} from './pricing-presentation.js';
 import {SheetHistory,sheetKey} from './sheet-history.js';
 import {binderPage,binderArtCard} from './binders.js';
@@ -23,7 +23,7 @@ const lots=[lot('etched',chishiro,'etched'),lot('worn',chishiro,'etched',{condit
 const makeState=()=>({collection:structuredClone(lots),printings:Object.fromEntries([chishiro,base,extended,second].map(c=>[c.id,structuredClone(c)])),decks:[],priceChoices:{unrelated:{price:99}},myPrices:{preserve:{price:7}}});
 const pending=[];let revision=0,game='mtg',cacheWrites=0,extras=0;const renders=[],notices=[],body={innerHTML:'',scrollTop:0,scrollTo(){}};
 const S={state:makeState(),ui:{view:'collection',sheetCtx:null,set:{cards:[]}}};
-const h={S,A:{},T:{game:()=>game},navigationStamp:()=>revision,navigationCurrent:r=>r===revision,$:q=>q==='#sheet'?{open:true}:body,location:{hash:'#collection'},currentDeck:()=>null,key:s=>String(s||'').toLowerCase(),selectedFinish,magicOwnedDetail,magicOwnedCard,magicOwnedCurrent,magicOwnedContext,magicOwnedNotice,slim:c=>c,meta:n=>n===chishiro.name?base:secondBase,resolve:()=>{throw Error('Owned entry must not resolve by name');},api:path=>new Promise((resolve,reject)=>pending.push({path,resolve,reject})),openSheet:(html,ctx)=>{S.ui.sheetCtx=ctx;body.innerHTML=html;},V:{cardSheet:(c,ctx)=>{renders.push({c,ctx});return c.id;},buySheet:ctx=>ctx.print.id},loadCardExtras:()=>extras++,refreshSheet:()=>{body.innerHTML=S.ui.sheetCtx.print?S.ui.sheetCtx.print.id:magicOwnedNotice(S.ui.sheetCtx);},toast:s=>notices.push(s),esc:String,cacheCard:()=>{cacheWrites++;throw Error('Owned details must not write name cache');},saveCatalogSoon:()=>{throw Error('No catalog writes');},ensureTcgPrices(){},scopedCommit:()=>async fn=>fn(S.state),recordQuote(){},quoteModel:()=>({}),URLSearchParams,URL};
+const h={S,A:{},T:{game:()=>game},navigationStamp:()=>revision,navigationCurrent:r=>r===revision,$:q=>q==='#sheet'?{open:true}:body,location:{hash:'#collection'},currentDeck:()=>null,key:s=>String(s||'').toLowerCase(),selectedFinish,magicOwnedDetail,magicOwnedCard,magicOwnedCurrent,magicOwnedContext,magicOwnedNotice,magicOwnedPicture,slim:c=>c,meta:n=>n===chishiro.name?base:secondBase,resolve:()=>{throw Error('Owned entry must not resolve by name');},api:path=>new Promise((resolve,reject)=>pending.push({path,resolve,reject})),openSheet:(html,ctx)=>{S.ui.sheetCtx=ctx;body.innerHTML=html;},V:{cardSheet:(c,ctx)=>{renders.push({c,ctx});return c.id;},buySheet:ctx=>ctx.print.id},loadCardExtras:()=>extras++,refreshSheet:()=>{body.innerHTML=S.ui.sheetCtx.print?S.ui.sheetCtx.print.id:magicOwnedNotice(S.ui.sheetCtx);},toast:s=>notices.push(s),esc:String,cacheCard:()=>{cacheWrites++;throw Error('Owned details must not write name cache');},saveCatalogSoon:()=>{throw Error('No catalog writes');},ensureTcgPrices(){},scopedCommit:()=>async fn=>fn(S.state),recordQuote(){},quoteModel:()=>({}),URLSearchParams,URL};
 vm.createContext(h);vm.runInContext(section('A.card = async','// Full card (flavor text'),h);
 const before=JSON.stringify(S.state);
 for(const entry of lots){await h.A.card({dataset:{entry:entry.id,name:entry.name}});const opened=renders.at(-1);assert.equal(opened.c.id,entry.printingId);assert.equal(opened.ctx.priceFinish,entry.finish);assert.equal(opened.ctx.entryId,entry.id);assert.equal(opened.ctx.condition,entry.condition);assert.equal(matchingLot('mtg',opened.c,opened.ctx,S.state)?.id,entry.id);assert.equal(opened.c.image_uris.normal,'https://fixture.invalid/'+entry.printingId+'.jpg');}
@@ -51,11 +51,17 @@ for(const candidate of [undefined,base,{...chishiro,name:'Wrong name'},{...chish
  const row={owned:true,game:'mtg',entry:noManual,card:candidate,image:base.image_uris.normal};
  assert(!binderArtCard(row).image_uris.normal,'owned binder may not use cached fallback image');
  assert.doesNotMatch(binderPage([row],'Saved copies'),/fixture\.invalid/);
+ // 16 Dec 2026: only a copy saved by name only may wear the catalog's picture. One that names its printing never does,
+ // even when its row carries the catalog's card.
+ assert.deepEqual(magicOwnedPicture(noManual,magicOwnedCard(noManual,candidate),base),{card:null,anyPrinting:false});
+ assert(!binderArtCard({...row,standard:base},{pocket:true}).image_uris.normal,'a pocket of a copy that names its printing borrows nothing');
+ assert.doesNotMatch(binderPage([{...row,standard:base}],'Saved copies'),/fixture\.invalid|Any printing/);
  const manual={...noManual,manualValue:0,manualValueCondition:'Near Mint'};assert.equal(lotPrice(manual,catalog,printings),0,'valid explicit zero stays zero');
  const quote={printingId:noManual.printingId,finish:'etched',language:'en',condition:'Near Mint',currency:'USD',price:.3};
  assert.equal(lotPrice({...noManual,conditionQuotes:[quote]},catalog,printings),.3,'exact saved condition quote survives absent cache');
  assert.equal(lotPrice({...noManual,conditionQuotes:[{...quote,printingId:base.id}]},catalog,printings),null);
  assert.doesNotMatch(valueTopLots({game:'mtg',rows:[{entry:manual,card:candidate,unit:0}]}),/fixture\.invalid/);
+ assert.doesNotMatch(valueTopLots({game:'mtg',rows:[{entry:manual,card:candidate,standard:base,unit:0}]}),/fixture\.invalid|Any printing/);
 }
 const unpricedEtched={...chishiro,prices:{usd:'99',usd_foil:'88',usd_etched:null}};
 assert.equal(lotPrice(noManual,catalog,{[chishiro.id]:unpricedEtched}),null,'no etched quote cannot become nonfoil/foil');
@@ -144,4 +150,12 @@ const history=new SheetHistory();const contexts=lots.slice(0,4).map(e=>magicOwne
 for(let i=1;i<contexts.length;i++){assert.notEqual(sheetKey(contexts[i-1]),sheetKey(contexts[i]));assert(history.push({ctx:contexts[i-1]},contexts[i]));}
 for(let i=contexts.length-2;i>=0;i--)assert.equal(history.pop().ctx.entryId,contexts[i].entryId);
 assert.equal(cacheWrites,0);assert.equal(JSON.stringify(S.state),before);
+// 16 Dec 2026: a copy saved by name only wears the catalog's picture on its tile under "Any printing". The notice its
+// tap opens (the real handler) says so, where a copy that names its printing still reads that nothing is substituted.
+S.state.collection.push({id:'byname',name:chishiro.name,qty:1,set:'',collectorNumber:'',setName:'',finish:'nonfoil',language:'en',condition:'Near Mint',printingId:null,printingVerified:false,nameVerified:true});
+{const count=renders.length;await h.A.card({dataset:{entry:'byname',name:chishiro.name}});assert.equal(renders.length,count,'no card sheet opens for a copy without a printing');
+ assert.equal(S.ui.sheetCtx.anyPrinting,true);assert.match(body.innerHTML,/standard picture, marked “Any printing”/);assert.match(body.innerHTML,/No other printing’s price is substituted/);assert.doesNotMatch(body.innerHTML,/artwork or price/);
+ const named=S.state.collection.at(-1);named.set='NEC';await h.A.card({dataset:{entry:'byname',name:chishiro.name}});
+ assert.equal(S.ui.sheetCtx.anyPrinting,false,'a copy that names a set borrows nothing');assert.match(body.innerHTML,/No other printing’s artwork or price is substituted/);}
+S.state.collection.pop();assert.equal(JSON.stringify(S.state),before);
 console.log('PASS: actual owned Magic click, exact fetch, conflicts/stale guards, two card families, duplicate lots, binder/Value provenance, long-press quantity scope, buy-return, history and zero saved-data mutation.');

@@ -1,4 +1,4 @@
-import {magicOwnedCard} from './magic-owned-detail.js';
+import {magicOwnedCard,magicOwnedPicture,magicNeedsReview,ANY_PRINTING,ANY_ART,ANY_SPOKEN} from './magic-owned-detail.js';
 import {artworkHTML,artworkSources} from './artwork.js';
 // Visual binders are views of collection locations, never extra owned copies.
 import { esc } from './ui.js';
@@ -12,13 +12,33 @@ export function binderGroups(rows) {
   }
   return [...groups.values()].sort((a,b)=>a.title.localeCompare(b.title));
 }
-export function binderArtCard(row){
+// A pocket shows one card and names it in its caption, so a copy saved by name only may wear the catalog's picture
+// for its name there, under "Any printing" (owner's decision, 16 Dec 2026; magic-owned-detail.js magicOwnedPicture).
+// row.standard is that catalog card, set where the rows are built. A cover's window has no caption: it never borrows.
+export const pocketPicture=row=>row?.owned&&(row.game==='mtg'||!row.game)?magicOwnedPicture(row.entry,magicOwnedCard(row.entry,row.card),row.standard):{card:null,anyPrinting:false};
+const pocketArtwork=row=>artworkHTML(binderArtCard(row,{pocket:true}),pocketPicture(row).anyPrinting?'binder-card-art '+ANY_ART:'binder-card-art',true);
+// The pocket's line holds about sixteen letters on a phone: after "Any printing" a plain nonfoil is not repeated
+// ("Any printing · n…"). A foil or etched copy says so where the line has room for the whole word: the finish is one
+// piece that drops out of the one-line box when it does not fit (polish.css .any-version), so no word is ever cut.
+// The line's text stays "Any printing · foil" for the app, which reads this markup.
+const pocketVersion=row=>{
+ if(!pocketPicture(row).anyPrinting)return `<small>${esc(row.version || '')}</small>`;
+ const finish=row.version==='nonfoil'?'':row.version || '';
+ return finish?`<small class="any-version"><span>${ANY_PRINTING}</span> <span class="any-finish">· ${esc(finish)}</span></small>`:`<small>${ANY_PRINTING}</small>`;
+};
+export function binderArtCard(row,{pocket=false}={}){
  const ownedMagic=row.owned&&(row.game==='mtg'||!row.game);
- const c=(ownedMagic?magicOwnedCard(row.entry,row.card):row.card) || {}, fallback=ownedMagic?'':row.image, variant=c.variants?.find(v=>v.key===row.entry?.variant);
+ const c=(ownedMagic?magicOwnedCard(row.entry,row.card) || (pocket?pocketPicture(row).card:null):row.card) || {}, fallback=ownedMagic?'':row.image, variant=c.variants?.find(v=>v.key===row.entry?.variant);
  return {...c,image_uris:{...c.image_uris,normal:c.image_uris?.normal || ((row.game==='mtg'||!row.game)?fallback:'')},game:row.game,id:c.id || row.entry?.cardId || '',name:row.entry?.name || c.name || '',image:variant?.image || c.image || fallback || '',imageLarge:variant?.imageLarge || variant?.image || c.imageLarge || fallback || c.image || ''};
 }
 // Up to nine starred cards show through the clear cover, like the first page of a real binder.
 export const MAX_FAVORITES = 9;
+// What the page says after a star. A cover's windows carry no caption to mark a borrowed picture, so they show only
+// cards with a confirmed printing: a starred copy without one holds its slot and waits. It used to be told it was
+// "On the cover" while the cover showed other cards.
+export const starMessage = (row, count, max = MAX_FAVORITES) => row?.owned && (row.game === 'mtg' || !row.game) && magicNeedsReview(row.entry)
+  ? `Starred · ${count}/${max}. It shows on the cover once its exact printing is picked.`
+  : `On the cover · ${count}/${max}`;
 export const binderFavorites = (b) => [...new Set([...(Array.isArray(b?.favorites) ? b.favorites : []), ...(b?.featured && !(b?.favorites || []).length ? [b.featured] : [])])].slice(0, MAX_FAVORITES);
 // Resolve saved cover references without changing stored selections. A card/printing
 // ID or name is not a lot ID; only an exact lot or unique recorded stack origin
@@ -66,9 +86,9 @@ export function binderShelf(rows,game,custom=[]) {
 const pocketFinish=row=>{const g=row.game||'mtg',e=row.entry||{};if(!row.owned||(g==='mtg'&&!e.printingVerified))return '';try{return finishAttrs(g,binderArtCard(row),entryFinishContext(g,e,row.card),'card');}catch{return '';}};
 export function binderPage(rows,title,page=0,direction='next',binder=null,{readOnly=false,cardAttrs=null,collectionRows=rows}={}) {
   const pages=Math.max(1,Math.ceil(rows.length/9)), at=Math.max(0,Math.min(pages-1,Number(page)||0)), shown=rows.slice(at*9,at*9+9), {favorites:fav,unavailable}=binderCoverState(binder,rows,collectionRows);
-  const pocket=row=>{const on=fav.includes(row.entry.id);return `<div class="stash-pocket${on?" starred":""}"><button class="pocket-open" ${cardAttrs?cardAttrs(row):`data-entry="${esc(row.entry.id)}" data-act="${row.game==='mtg'?'card':'tCard'}" ${row.game==='mtg'?`data-name="${esc(row.entry.name)}"`:`data-id="${esc(row.entry.cardId)}"`}`} aria-label="${esc(row.entry.name)}, ${row.entry.qty} copies"><span class="pocket-image" ${pocketFinish(row)}>${artworkHTML(binderArtCard(row),"binder-card-art",true)}<span class="pocket-glint"></span></span><span class="pocket-caption"><b>${esc(row.entry.name)}</b><small>${esc(row.version || '')}</small></span><span class="pocket-qty">×${row.entry.qty}</span></button>${binder&&!readOnly?`<button class="pocket-star ${on?"on":""}" data-act="featureBinderCard" data-entry="${esc(row.entry.id)}" aria-label="${on?"Remove":"Show"} ${esc(row.entry.name)} ${on?"from":"on"} the binder cover" aria-pressed="${on}">★</button>`:""}</div>`;};
+  const pocket=row=>{const on=fav.includes(row.entry.id);return `<div class="stash-pocket${on?" starred":""}"><button class="pocket-open" ${cardAttrs?cardAttrs(row):`data-entry="${esc(row.entry.id)}" data-act="${row.game==='mtg'?'card':'tCard'}" ${row.game==='mtg'?`data-name="${esc(row.entry.name)}"`:`data-id="${esc(row.entry.cardId)}"`}`} aria-label="${esc(row.entry.name)}, ${row.entry.qty} ${row.entry.qty === 1 ? "copy" : "copies"}${pocketPicture(row).anyPrinting ? ANY_SPOKEN : ""}"><span class="pocket-image" ${pocketFinish(row)}>${pocketArtwork(row)}<span class="pocket-glint"></span></span><span class="pocket-caption"><b>${esc(row.entry.name)}</b>${pocketVersion(row)}</span><span class="pocket-qty">×${row.entry.qty}</span></button>${binder&&!readOnly?`<button class="pocket-star ${on?"on":""}" data-act="featureBinderCard" data-entry="${esc(row.entry.id)}" aria-label="${on?"Remove":"Show"} ${esc(row.entry.name)} ${on?"from":"on"} the binder cover" aria-pressed="${on}">★</button>`:""}</div>`;};
   // The pages either side sit underneath, so dragging a page reveals the real next/previous page.
-  const under=(dir)=>{const p=at+dir;if(p<0||p>=pages)return "";const list=rows.slice(p*9,p*9+9);return `<div class="stash-under" data-under="${dir}" aria-hidden="true" hidden>${Array.from({length:9},(_,i)=>list[i]?`<span class="stash-pocket under-pocket"><span class="pocket-image">${artworkHTML(binderArtCard(list[i]),"binder-card-art",true)}</span></span>`:`<span class="stash-pocket empty-pocket"></span>`).join("")}</div>`;};
+  const under=(dir)=>{const p=at+dir;if(p<0||p>=pages)return "";const list=rows.slice(p*9,p*9+9);return `<div class="stash-under" data-under="${dir}" aria-hidden="true" hidden>${Array.from({length:9},(_,i)=>list[i]?`<span class="stash-pocket under-pocket"><span class="pocket-image">${pocketArtwork(list[i])}</span></span>`:`<span class="stash-pocket empty-pocket"></span>`).join("")}</div>`;};
   const dots=pages>1&&pages<=12?`<span class="stash-dots" aria-hidden="true">${Array.from({length:pages},(_,i)=>`<i class="${i===at?"on":""}"></i>`).join("")}</span>`:"";
   return `<div class="sheet-head"><div><p class="eyebrow">CARDSTASHY BINDER</p><h2>${esc(title)}</h2></div><button class="icon" data-act="closeSheet" aria-label="Close binder">✕</button></div><div class="stash-page-tools">${binder&&!readOnly?`<button class="btn ghost small" data-act="editBinder" data-binder="${esc(binder.id)}">Binder options</button>`:"<span></span>"}<span class="stash-page-count">${rows.length} card${rows.length===1?"":"s"} · page ${at+1} of ${pages}${binder&&!readOnly?` · ★ ${fav.length}/${MAX_FAVORITES} on cover`:""}</span></div>${binder&&!readOnly&&unavailable.length?`<div class="binder-cover-notice" role="status"><p class="foot">${unavailable.length} saved cover selection${unavailable.length===1?" is":"s are"} unavailable in this binder. Kept saved, using ${unavailable.length} of ${MAX_FAVORITES} cover slots.</p><button class="btn ghost small" data-act="clearUnavailableBinderFavorites" data-binder="${esc(binder.id)}">Remove unavailable cover selections</button><p class="foot">Only these cover selections are removed. Your cards stay in the collection.</p></div>`:""}<section ${binder?.color?`style="--binder:${esc(binder.color)}"`:""} class="stash-open-book" aria-label="Binder page ${at+1} of ${pages}"><div class="stash-rings" aria-hidden="true"><i></i><i></i><i></i></div>${under(1)}${under(-1)}<div class="stash-pocket-page" data-direction="${esc(direction)}">${Array.from({length:9},(_,i)=>shown[i]?pocket(shown[i]):`<div class="stash-pocket empty-pocket" aria-label="Empty pocket"><span aria-hidden="true">◇</span></div>`).join('')}<button class="binder-page-edge previous" data-page-edge="-1" ${at===0?'disabled':''} aria-label="Turn to the previous page"></button><button class="binder-page-edge next" data-page-edge="1" ${at===pages-1?'disabled':''} aria-label="Turn to the next page"><span class="page-curl" aria-hidden="true"></span></button></div></section><div class="stash-turn-bar"><button class="btn ghost" data-act="binderPage" data-page="${at-1}" ${at===0?'disabled':''} aria-label="Previous binder page">‹ Back</button>${dots}<button class="btn ghost" data-act="binderPage" data-page="${at+1}" ${at===pages-1?'disabled':''} aria-label="Next binder page">Next ›</button></div>${!rows.length?'<p class="muted center">No cards here yet. Add cards to your collection to fill these pockets.</p>':''}${binder?.rule==='set'&&!readOnly?`<button class="btn ghost small" data-act="go" data-to="#set/${encodeURIComponent(binder.value)}">View set checklist & missing cards →</button>`:""}<p class="foot">Swipe the page (or use ← →) to turn it. ${binder&&!readOnly?`Star up to ${MAX_FAVORITES} cards to show them through the cover. `:""}Each pocket is one collection entry; tap a card for details.</p>`;
 }

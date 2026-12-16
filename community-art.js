@@ -43,7 +43,9 @@ export function communityDeckArtwork(game, deck) {
   if (game === 'ygo') {
     const id = numericId(deck.cover);
     if (!id || ![...rows(deck.main), ...rows(deck.extra), ...rows(deck.side)].some(row => numericId(row) === id)) return null;
-    return { ...base, name: `Yu-Gi-Oh! card ${id}`, cardId: id };
+    // The feed lists cards by number. A name is shown only when the feed itself supplies it;
+    // a number is never shown as a name.
+    return { ...base, name: cleanName(deck.coverName), cardId: id };
   }
   const name = cleanName(deck.cover);
   // MTGO supplies names, not printing IDs. An exact-name art endpoint is safer

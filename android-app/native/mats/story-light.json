@@ -1,0 +1,631 @@
+{
+ "story-a1-glade": {
+  "name": "Llanowar Glade at Dawn",
+  "act": 1,
+  "slot": "normal",
+  "rays": {
+   "color": "#FFC86E",
+   "alpha": 0.3,
+   "to": 470,
+   "slant": 260,
+   "list": [
+    [
+     220,
+     100
+    ],
+    [
+     320,
+     60
+    ],
+    [
+     95,
+     70
+    ]
+   ]
+  },
+  "motes": 14,
+  "glints": [
+   [
+    400,
+    130,
+    900,
+    60,
+    22
+   ]
+  ],
+  "leaves": {
+   "count": 5,
+   "sway": 14,
+   "edges": [
+    [
+     16,
+     180
+    ],
+    [
+     1450,
+     1650
+    ]
+   ]
+  },
+  "glows": [
+   {
+    "x": 150,
+    "y": 810,
+    "r": 55,
+    "color": "#6E2896",
+    "alpha": 0.3
+   }
+  ],
+  "secret": [
+   1530,
+   725
+  ],
+  "battles": [
+   1,
+   2,
+   3
+  ],
+  "master": [
+   1672,
+   941
+  ],
+  "layers": [
+   "story-a1-glade-ray.png",
+   "story-a1-glade-firefly.png"
+  ]
+ },
+ "story-a1-serendib": {
+  "name": "Serendib and the Bottle",
+  "act": 1,
+  "slot": "normal",
+  "rays": {
+   "color": "#FFB45A",
+   "alpha": 0.3,
+   "to": 470,
+   "slant": 300,
+   "list": [
+    [
+     105,
+     90
+    ],
+    [
+     250,
+     60
+    ]
+   ]
+  },
+  "motes": 14,
+  "glints": [
+   [
+    980,
+    15,
+    120,
+    90,
+    10
+   ],
+   [
+    300,
+    330,
+    500,
+    40,
+    10
+   ]
+  ],
+  "leaves": {
+   "count": 0,
+   "sway": 0,
+   "edges": []
+  },
+  "glows": [
+   {
+    "x": 1560,
+    "y": 265,
+    "r": 40,
+    "color": "#FF7828",
+    "alpha": 0.7,
+    "flicker": true
+   },
+   {
+    "x": 1545,
+    "y": 795,
+    "r": 22,
+    "color": "#FF9632",
+    "alpha": 0.6,
+    "flicker": true
+   },
+   {
+    "x": 100,
+    "y": 830,
+    "r": 40,
+    "color": "#966EE6",
+    "alpha": 0.5
+   }
+  ],
+  "secret": [
+   100,
+   830
+  ],
+  "battles": [
+   4,
+   6
+  ],
+  "smoke": [
+   {
+    "x": 1520,
+    "y": 230,
+    "color": "#D7B9D7",
+    "rise": 120
+   }
+  ],
+  "wisps": [
+   [
+    720,
+    20,
+    600,
+    80,
+    "#D7B9E6"
+   ]
+  ],
+  "motesBox": [
+   60,
+   200,
+   1000,
+   600
+  ],
+  "master": [
+   1672,
+   941
+  ],
+  "layers": [
+   "story-a1-serendib-smoke.png",
+   "story-a1-serendib-flame.png"
+  ]
+ },
+ "story-a1-kroog": {
+  "name": "Kroog's Factories (Brothers' War)",
+  "act": 1,
+  "slot": "boss",
+  "rays": {
+   "color": "#FFBE64",
+   "alpha": 0.3,
+   "to": 470,
+   "slant": 300,
+   "list": [
+    [
+     140,
+     80
+    ],
+    [
+     285,
+     50
+    ]
+   ]
+  },
+  "motes": 14,
+  "glints": [
+   [
+    1200,
+    790,
+    150,
+    22,
+    10
+   ]
+  ],
+  "leaves": {
+   "count": 5,
+   "sway": 14,
+   "edges": [
+    [
+     16,
+     180
+    ],
+    [
+     1450,
+     1650
+    ]
+   ]
+  },
+  "glows": [
+   {
+    "x": 1280,
+    "y": 860,
+    "r": 60,
+    "color": "#FF7828",
+    "alpha": 0.8,
+    "flicker": true
+   },
+   {
+    "x": 1010,
+    "y": 70,
+    "r": 30,
+    "color": "#FF8C3C",
+    "alpha": 0.4,
+    "flicker": true
+   },
+   {
+    "x": 150,
+    "y": 800,
+    "r": 50,
+    "color": "#963CAA",
+    "alpha": 0.3
+   }
+  ],
+  "secret": [
+   1280,
+   790
+  ],
+  "battles": [
+   5,
+   7,
+   8,
+   9
+  ],
+  "smoke": [
+   {
+    "x": 980,
+    "y": 45,
+    "color": "#787069",
+    "rise": 120
+   },
+   {
+    "x": 870,
+    "y": 55,
+    "color": "#787069",
+    "rise": 120
+   },
+   {
+    "x": 1040,
+    "y": 60,
+    "color": "#787069",
+    "rise": 120
+   }
+  ],
+  "flyers": {
+   "box": [
+    560,
+    30,
+    300,
+    80
+   ],
+   "count": 3,
+   "color": "#1E1A18"
+  },
+  "master": [
+   1672,
+   941
+  ],
+  "layers": [
+   "story-a1-kroog-steam.png",
+   "story-a1-kroog-forge-glow.png"
+  ]
+ },
+ "story-a2-sarpadia": {
+  "name": "Sarpadian Crossing",
+  "act": 2,
+  "slot": "normal",
+  "battles": [
+   1,
+   2,
+   3
+  ],
+  "master": [
+   1672,
+   941
+  ],
+  "rays": {
+   "color": "#FFC86E",
+   "alpha": 0.3,
+   "to": 470,
+   "slant": 200,
+   "list": []
+  },
+  "motes": 12,
+  "glints": [
+   [
+    300,
+    40,
+    700,
+    70,
+    6
+   ]
+  ],
+  "leaves": {
+   "count": 0,
+   "sway": 0,
+   "edges": []
+  },
+  "glows": [
+   {
+    "x": 1280,
+    "y": 52,
+    "r": 40,
+    "color": "#FF7828",
+    "alpha": 0.7,
+    "flicker": true
+   }
+  ],
+  "smoke": [
+   {
+    "x": 1285,
+    "y": 45,
+    "color": "#6E6464",
+    "rise": 120
+   }
+  ],
+  "wisps": [
+   [
+    200,
+    520,
+    1100,
+    220,
+    "#AFC0B8"
+   ]
+  ],
+  "motesBox": [
+   40,
+   300,
+   300,
+   500
+  ],
+  "layers": [
+   "story-a2-sarpadia-church-fire.png",
+   "story-a2-sarpadia-spore.png"
+  ],
+  "secret": [
+   72,
+   350
+  ]
+ },
+ "story-a2-court": {
+  "name": "Tetsuo's Court and the Thrull Pits",
+  "act": 2,
+  "slot": "normal",
+  "battles": [
+   4,
+   5
+  ],
+  "master": [
+   1672,
+   941
+  ],
+  "rays": {
+   "color": "#C8B48C",
+   "alpha": 0.15,
+   "to": 470,
+   "slant": 120,
+   "list": [
+    [
+     490,
+     120
+    ],
+    [
+     1186,
+     120
+    ]
+   ]
+  },
+  "motes": 12,
+  "glints": [
+   [
+    1450,
+    150,
+    200,
+    60,
+    3
+   ]
+  ],
+  "leaves": {
+   "count": 0,
+   "sway": 0,
+   "edges": []
+  },
+  "glows": [
+   {
+    "x": 80,
+    "y": 100,
+    "r": 40,
+    "color": "#FFAA46",
+    "alpha": 0.7,
+    "flicker": true
+   },
+   {
+    "x": 582,
+    "y": 34,
+    "r": 26,
+    "color": "#FFAA46",
+    "alpha": 0.6,
+    "flicker": true
+   },
+   {
+    "x": 1300,
+    "y": 34,
+    "r": 26,
+    "color": "#FFAA46",
+    "alpha": 0.6,
+    "flicker": true
+   },
+   {
+    "x": 1580,
+    "y": 840,
+    "r": 70,
+    "color": "#FF7828",
+    "alpha": 0.5,
+    "flicker": true
+   }
+  ],
+  "motesBox": [
+   300,
+   200,
+   1000,
+   500
+  ],
+  "layers": [
+   "story-a2-court-lantern-glow.png"
+  ],
+  "secret": [
+   1500,
+   300
+  ]
+ },
+ "story-a2-deck": {
+  "name": "The Deck, Played Out",
+  "act": 2,
+  "slot": "normal",
+  "battles": [
+   6,
+   7
+  ],
+  "master": [
+   1672,
+   941
+  ],
+  "rays": {
+   "color": "#B4C8E6",
+   "alpha": 0.25,
+   "to": 470,
+   "slant": 260,
+   "list": [
+    [
+     140,
+     120
+    ]
+   ]
+  },
+  "motes": 12,
+  "glints": [
+   [
+    20,
+    380,
+    90,
+    140,
+    5
+   ],
+   [
+    1620,
+    560,
+    90,
+    110,
+    5
+   ]
+  ],
+  "leaves": {
+   "count": 0,
+   "sway": 0,
+   "edges": []
+  },
+  "glows": [
+   {
+    "x": 1464,
+    "y": 96,
+    "r": 26,
+    "color": "#FFAA46",
+    "alpha": 0.8,
+    "flicker": true
+   },
+   {
+    "x": 1408,
+    "y": 156,
+    "r": 22,
+    "color": "#FFAA46",
+    "alpha": 0.7,
+    "flicker": true
+   }
+  ],
+  "motesBox": [
+   100,
+   200,
+   1300,
+   600
+  ],
+  "layers": [
+   "story-a2-deck-candle-flame.png"
+  ],
+  "secret": [
+   900,
+   60
+  ]
+ },
+ "story-a2-lair": {
+  "name": "The Last Elder Dragon's Lair",
+  "act": 2,
+  "slot": "boss",
+  "battles": [
+   8
+  ],
+  "master": [
+   1672,
+   941
+  ],
+  "rays": {
+   "color": "#FFC86E",
+   "alpha": 0.3,
+   "to": 470,
+   "slant": 200,
+   "list": []
+  },
+  "motes": 12,
+  "glints": [
+   [
+    0,
+    0,
+    1300,
+    130,
+    14
+   ]
+  ],
+  "leaves": {
+   "count": 0,
+   "sway": 0,
+   "edges": []
+  },
+  "glows": [
+   {
+    "x": 1420,
+    "y": 165,
+    "r": 50,
+    "color": "#FF9646",
+    "alpha": 0.6,
+    "flicker": true
+   },
+   {
+    "x": 1600,
+    "y": 680,
+    "r": 70,
+    "color": "#FF5A1E",
+    "alpha": 0.5,
+    "flicker": true
+   },
+   {
+    "x": 60,
+    "y": 700,
+    "r": 60,
+    "color": "#FF5A1E",
+    "alpha": 0.4,
+    "flicker": true
+   }
+  ],
+  "layers": [
+   "story-a2-lair-dragon-cloud.png",
+   "story-a2-lair-throne-ember.png"
+  ],
+  "wisps": [
+   [
+    100,
+    10,
+    1250,
+    130,
+    "#9AA0C8"
+   ]
+  ],
+  "secret": [
+   600,
+   60
+  ],
+  "motesBox": [
+   40,
+   200,
+   600,
+   600
+  ]
+ }
+}

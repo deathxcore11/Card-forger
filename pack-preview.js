@@ -23,6 +23,9 @@ import {catchLight} from './foil-fx.js';
 import {packArtSources,packTemplateArt} from './pack-wrappers.js';
 import {pack3dCode,realPhotoCode,mountPack3D} from './pack3d.js';
 import {tiltCoordinates,motionTiltOn} from './mobile-tilt.js';
+// The classes that say which pack a wrapper is drawn as (flat photo, drawn template with its logo or set code, old custom
+// wrapper, or the plain fallback). The torn pack copies them from the sealed one.
+const PACK_LOOK=['pack-photo','pack-tpl','pack-has-logo','pack-has-sub','pack-custom','pack-generic'];
 // A discovery sampler. No collation, print-run odds, purchases or ownership are implied.
 export function sampleSetCards(cards,count=10,random=packRandom){
  const pool=[...new Map(cards.filter(c=>c?.id&&c.name).map(c=>[String(c.id),c])).values()];
@@ -220,10 +223,14 @@ export function trimPackArt(img){
   const cw=r-l+1,ch=b-t+1;if(cw<w*.3||ch<h*.3||cw*ch>w*h*.94)return;
   const o=document.createElement('canvas'),sx=W/w,sy=H/h;o.width=Math.round(cw*sx);o.height=Math.round(ch*sy);
   o.getContext('2d').drawImage(img,l*sx,t*sy,cw*sx,ch*sy,0,0,o.width,o.height);
-  o.toBlob(blob=>{if(!blob||!img.isConnected)return;const url=URL.createObjectURL(blob);
+  // data-trimming marks the short time between the photo's own load and its trimmed copy taking its place. A pack photo
+  // is shown once it is final (data-shown, set by the page's load listener in app.js, or here if no copy can be made), so
+  // the untrimmed photo never shows first and jumps.
+  img.dataset.trimming='1';
+  o.toBlob(blob=>{delete img.dataset.trimming;if(!blob||!img.isConnected){img.dataset.shown='1';return;}const url=URL.createObjectURL(blob);
    // Once decoded the picture no longer needs its object URL; release it so long sessions don't accumulate them.
    const done=()=>URL.revokeObjectURL(url);img.addEventListener('load',done,{once:true});img.addEventListener('error',done,{once:true});img.src=url;img.dataset.trimmed='1';},'image/png');
- }catch{}
+ }catch{delete img.dataset.trimming;}
 }
 // The real booster pack for this set (TCGplayer product art, served same-origin by the worker).
 export function packArtUrl(game,set={}){
@@ -285,7 +292,7 @@ const setEmblems=(game,set)=>game==='mtg'&&/^[a-z0-9]{2,8}$/i.test(set.code||'')
 // reverse holo can be drawn. booster: a Magic set's real booster sheets ({data, cards} from mtg-boosters.js).
 // variant 'play': a Play pack (play-progression.md). The server has already rolled it (drawn); no price is
 // read, shown or used for any feel, there is no wishlist or shop, and "again" asks onNext for the next banked pack.
-export function openPackPreview({game,set,cards,complete=false,featured=null,hydrate=null,booster=null,onDetails,onWishlist,onBuy,isCurrent=()=>true,variant='',drawn=null,onNext=null,note='',onLand=null}){
+export function openPackPreview({game,set,cards,complete=false,featured=null,standIn=null,hydrate=null,booster=null,onDetails,onWishlist,onBuy,isCurrent=()=>true,variant='',drawn=null,onNext=null,note='',onLand=null}){
  const play=variant==='play';if(play){featured=null;hydrate=null;}
  // A set page tags its cards with the release they were listed under; only a Yu-Gi-Oh! printing needs
  // it. Elsewhere that unverified tag would hide the pulled card's foil, so the pack goes without it.
@@ -304,8 +311,21 @@ export function openPackPreview({game,set,cards,complete=false,featured=null,hyd
  const reduce=()=>!!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
  const cardArt=c=>game==='mtg'?cardImage(c,'normal'):c.imageLarge||c.image||'';
  const tplArt=packTemplateArt(game,set);
- const fallback=setArtworkSources(game,set,picks[0]),sources=[...packArtSources(game,set,packArtUrl(game,set)),...fallback].filter(Boolean);
- let revealed=new Set(),focus=0,ctxs=packFinishes(game,picks),disposed=false,busy=false;
+ // The stand-in pictures, for a set with no pack picture or when none loads, are the ones Home's stand-in pack is built from
+ // (todayPackMarkup): the set's product shot where the site serves one (Magic), then a card. Today's pack ends with the Card
+ // of the Day on every opening (standIn), the card Home shows, so the two are one pack; any other pack ends with its first
+ // card. The set's own art is not listed: Home does not have it, the photo route has already tried a Yu-Gi-Oh! set's image,
+ // and a Pokémon set's logo is no picture of a pack (it showed cropped where Home showed the card).
+ const fallback=setArtworkSources(game,{...set,image:''},standIn||featured||picks[0]),packPics=packArtSources(game,set,packArtUrl(game,set)).filter(Boolean),sources=[...packPics,...fallback].filter(Boolean);
+ // The pack is the REAL booster wherever a photo of it loads (Randall 15 Dec: the photo is "the good one", the drawn wrapper
+ // "a place holder"). The drawn wrapper waits behind the photos and shows only when none of them loads; its pictures load only
+ // then. Home's pack (home-today.js todayPackMarkup) picks in this same order, so one pack wears one picture.
+ const tplClass=tplArt?`pack-tpl${tplArt.logo?' pack-has-logo':''}${tplArt.sub?' pack-has-sub':''}`:'',tplFirst=!!tplArt&&!packPics.length;
+ // While a web photo of the booster loads and its studio background is trimmed (trimPackArt), the pack's place stays empty,
+ // as the 3D pack's does: no blank pack that turns into the photo, and no photo that jumps when its trimmed copy arrives.
+ // A set with a bundled real photo shows that one (3D or flat) and does not wait.
+ const waitPhoto=!!packPics.length&&!realPhotoCode(game,set);
+ let revealed=new Set(),focus=0,ctxs=packFinishes(game,picks),disposed=false,busy=false,tornHome=null;
  // The featured hit comes out in its foil when it has one (a Pokémon set list carries no variants, so its
  // foil is picked again once the full card loads).
  const featuredFinish=c=>packHitFinish(game,c);
@@ -314,22 +334,29 @@ export function openPackPreview({game,set,cards,complete=false,featured=null,hyd
  const back=`<span class="pack-card-back" data-back="${esc(game)}">${brandStaticMark()}<img class="pack-back-img" src="/img/back/${esc(game)}.jpg" alt="" decoding="async" onerror="this.remove()"></span>`;
  const hand=()=>picks.map((c,i)=>{return `<button class="pack-card" data-pack="reveal" data-index="${i}" data-hold-card style="--i:${i}" aria-label="Card ${i+1}, face down" aria-pressed="false">${back}<span class="pack-card-front"><img data-pack-src="${esc(setImageUrl(cardArt(c)))}" src="${esc(setImageUrl(cardArt(c)))}" decoding="async" alt="" referrerpolicy="no-referrer" onerror="this.hidden=true"></span></button>`;}).join('');
  dialog.innerHTML=`<header class="pack-header"><div class="pack-title">${(([first,...rest])=>first?`<img class="pack-emblem" data-game="${esc(game)}" src="${esc(first)}" data-alt="${esc(rest.join(' '))}" alt="" referrerpolicy="no-referrer" onerror="const n=this.dataset.alt.split(' ').filter(Boolean);if(n.length){this.src=n.shift();this.dataset.alt=n.join(' ')}else this.remove()">`:'')(setEmblems(game,set))}<h2>${esc(set.name)}</h2><p class="pack-explanation">${play?esc(note||'Added to your Play collection.'):booster?'Free preview drawn from this set’s real booster sheets and pull rates (MTGJSON). Nothing is added to your collection.':'Free preview with approximate pull rates, not a real booster. Nothing is added to your collection.'}</p></div><div class="pack-header-tools"><button type="button" class="pack-mute" data-pack="mute" aria-label="Pack sounds" aria-pressed="false" title="Sounds"></button><button type="button" class="pack-tilt" title="Tilt your device to move the foil light" hidden>Enable tilt</button><button class="icon" data-pack="close" aria-label="Close pack">✕</button></div></header>
-<div class="pack-sealed"><button class="pack-wrapper${sources[0]?.startsWith('./assets/packs/')?' pack-custom':''}${tplArt?' pack-tpl':''}${tplArt?.logo?' pack-has-logo':''}${tplArt?.sub?' pack-has-sub':''}" data-pack="open" aria-label="Open the ${esc(set.name)} pack"><span class="pack-body"><span class="pack-wrap-art">${tplArt?`<span class="pack-tpl-win" aria-hidden="true"><img class="pack-tpl-art" src="${esc(tplArt.art.startsWith('./assets/')?tplArt.art:safeHref(tplArt.art))}" alt="" referrerpolicy="no-referrer" decoding="async" style="--fx:${tplArt.x}%;--fy:${tplArt.y}%" onerror="const w=this.closest('.pack-wrapper');w.classList.remove('pack-tpl');const o=w.querySelector('img[data-pack-art]');if(o)o.hidden=false"></span><img class="pack-tpl-frame" src="./assets/packs/pack-template.webp" alt="" aria-hidden="true">`:''}${sources.length?`<img data-pack-art${tplArt?' hidden loading="lazy"':''} src="${esc(safeHref(setImageUrl(sources[0])))}" data-sources="${esc(JSON.stringify(sources))}" alt="" referrerpolicy="no-referrer" onerror="const s=JSON.parse(this.dataset.sources),i=(+this.dataset.i||0)+1;if(s[i]){this.dataset.i=i;this.src=s[i];this.closest('.pack-wrapper').classList.add('pack-generic');}else this.hidden=true">`:''}<span class="pack-wrap-brand">${tplArt?.logo?`<img class="pack-tpl-logo" src="${esc(safeHref(tplArt.logo))}" alt="" referrerpolicy="no-referrer" decoding="async" onerror="this.closest('.pack-wrapper').classList.remove('pack-has-logo');this.remove()">`:''}${brandStaticMark()}<b>${esc(set.name)}</b>${tplArt?.sub?`<small class="pack-tpl-sub">${esc(tplArt.sub)}</small>`:''}</span></span><span class="pack-crimp top"></span><span class="pack-crimp bottom"></span><span class="pack-sheen"></span><span class="pack-slice"></span><span class="pack-flash"></span></span></button></div>
+<div class="pack-sealed"><button class="pack-wrapper${sources[0]?.startsWith('./assets/packs/')?' pack-custom':''}${tplFirst?' '+tplClass:''}${waitPhoto?' pack-wait':''}" data-pack="open"${tplArt?` data-tpl="${tplClass}"`:''} aria-label="Open the ${esc(set.name)} pack"><span class="pack-body"><span class="pack-wrap-art">${tplArt?`<span class="pack-tpl-win" aria-hidden="true"><img class="pack-tpl-art" src="${esc(tplArt.art.startsWith('./assets/')?tplArt.art:safeHref(tplArt.art))}" alt="" loading="lazy" referrerpolicy="no-referrer" decoding="async" style="--fx:${tplArt.x}%;--fy:${tplArt.y}%" onerror="const w=this.closest('.pack-wrapper');if(w){w.classList.remove('pack-tpl','pack-has-logo','pack-has-sub');const o=w.querySelector('img[data-pack-art]'),s=o?JSON.parse(o.dataset.sources):[],i=o?(+o.dataset.i||0)+1:0;if(o&&s[i]){o.dataset.i=i;o.src=s[i];o.hidden=false}else if(o)o.hidden=true;w.classList.add('pack-generic')}"></span><img class="pack-tpl-frame" src="./assets/packs/pack-template.webp" alt="" loading="lazy" aria-hidden="true">`:''}${sources.length?`<img data-pack-art${tplFirst?' hidden loading="lazy" data-i="-1" data-drawn="1"':''} src="${esc(safeHref(setImageUrl(sources[0])))}" data-sources="${esc(JSON.stringify(sources))}" data-packs="${packPics.length}" alt="" referrerpolicy="no-referrer" onerror="const s=JSON.parse(this.dataset.sources),i=(+this.dataset.i||0)+1,n=+this.dataset.packs,w=this.closest('.pack-wrapper');if(w&&w.dataset.tpl&&!this.dataset.drawn&&i>=n){this.dataset.drawn='1';this.hidden=true;w.classList.remove('pack-generic');w.classList.add(...w.dataset.tpl.split(' '));return}if(s[i]){this.dataset.i=i;this.src=s[i];if(i>=n)w?.classList.add('pack-generic');}else this.hidden=true">`:''}<span class="pack-wrap-brand">${tplArt?.logo?`<img class="pack-tpl-logo" src="${esc(safeHref(tplArt.logo))}" alt="" loading="lazy" referrerpolicy="no-referrer" decoding="async" onerror="this.closest('.pack-wrapper')?.classList.remove('pack-has-logo');this.remove()">`:''}${brandStaticMark()}<b>${esc(set.name)}</b>${tplArt?.sub?`<small class="pack-tpl-sub">${esc(tplArt.sub)}</small>`:''}</span></span><span class="pack-crimp top"></span><span class="pack-crimp bottom"></span><span class="pack-sheen"></span><span class="pack-slice"></span><span class="pack-flash"></span></span></button></div>
 <div class="pack-content" hidden><div class="pack-focus"><button class="pack-focus-card" data-pack="focus" data-hold-card aria-label="Card 1"><i class="pack-backlight" aria-hidden="true"></i><i class="pack-frame" aria-hidden="true"></i><span class="pack-face" data-finish-surface="pack"><img alt="" referrerpolicy="no-referrer"><i class="fx-catch" aria-hidden="true"></i></span>${back}<i class="pack-rays" aria-hidden="true"></i></button><p class="pack-focus-meta" aria-live="polite"><b></b><span class="pack-rarity"></span></p></div><div class="pack-hand" role="group" aria-label="Cards in this pack" style="--pack-n:${picks.length}">${hand()}</div>
 <div class="pack-actions"><button class="btn ghost pack-reveal-all" data-pack="reveal-all">Reveal all</button>${play?'':`<div class="pack-tools" role="group" aria-label="This pack"><button class="pack-tool" data-pack="wish" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg><span>Wishlist all</span></button><button class="pack-tool" data-pack="buy" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14l-1.4 9.2a2 2 0 0 1-2 1.8H8.4a2 2 0 0 1-2-1.8z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg><span>Shop list</span></button></div>`}${play&&!onNext?'':`<button class="btn pack-again" data-pack="again">${play?'Open the next pack':'Open a new pack'}</button>`}</div></div><p class="pack-status" role="status" aria-live="polite"></p>`;
  document.body.append(dialog);dialog.tabIndex=-1;dialog.showModal();dialog.focus({preventScroll:true});
+ // The wait ends when the photo is in place (loaded, and not about to be swapped for its trimmed copy), when it fails (the
+ // next picture or the drawn pack then shows as it loads), or after 2.5 s on a slow connection.
+ {const w=dialog.querySelector('.pack-wrapper.pack-wait'),img=w?.querySelector('img[data-pack-art]');if(w){const show=()=>w.classList.remove('pack-wait');
+  img?.addEventListener('load',()=>{if(!img.dataset.trimming)show();});img?.addEventListener('error',show);setTimeout(show,2500);if(!img)show();}}
  // Every Magic set with a real wrapper photo opens as the 3D pack (Randall 15 Nov). While it loads the pack's place stays empty,
- // so the 2D pack never shows first and swaps; if the browser has no WebGL or the photo fails, the 2D pack comes back.
- // A flat-only set (a cardboard box) shows its real photo as the 2D pack, so it looks like its tile.
- {const flat=realPhotoCode(game,set),w=dialog.querySelector('.pack-wrapper');if(flat&&!pack3dCode(game,set)&&w){const img=new Image();img.className='pack-photo-img';img.alt='';img.decoding='async';
-  img.onload=()=>{w.style.aspectRatio=String(img.naturalWidth/img.naturalHeight);};img.onerror=()=>{w.classList.remove('pack-photo');img.remove();};img.src=`./assets/packs/real/${flat}.webp`;
-  w.classList.add('pack-photo');w.querySelector('.pack-body')?.prepend(img);}}
- let p3d=null;{const code=pack3dCode(game,set),w=dialog.querySelector('.pack-wrapper');if(code&&w&&globalThis.WebGLRenderingContext){w.classList.add('pack-3d','pack-3d-wait');
-  const back2d=()=>{p3d=null;w.classList.remove('pack-3d','pack-3d-wait');w.style.removeProperty('aspect-ratio');};
+ // so the 2D pack never shows first and swaps. A flat-only set (a cardboard box) shows its real photo as the 2D pack, so it
+ // looks like its tile. So does a set whose 3D pack cannot run (no WebGL, or the model fails): Home and the tiles show that
+ // photo, and one pack wears one picture (Randall 15 Dec). Only when the photo itself fails does the drawn 2D pack come back.
+ const photo2d=(w,code)=>{if(!w||!code||disposed||w.querySelector('.pack-photo-img'))return;const img=new Image();img.className='pack-photo-img';img.alt='';img.decoding='async';
+  img.onload=()=>{w.style.aspectRatio=String(img.naturalWidth/img.naturalHeight);};img.onerror=()=>{w.classList.remove('pack-photo');w.style.removeProperty('aspect-ratio');img.remove();};img.src=`./assets/packs/real/${code}.webp`;
+  w.classList.add('pack-photo');w.querySelector('.pack-body')?.prepend(img);};
+ let p3d=null;{const flat=realPhotoCode(game,set),code=pack3dCode(game,set),w=dialog.querySelector('.pack-wrapper');
+  if(flat&&w&&!(code&&globalThis.WebGLRenderingContext))photo2d(w,flat);
+  else if(code&&w){w.classList.add('pack-3d','pack-3d-wait');
+  const back2d=()=>{p3d=null;w.classList.remove('pack-3d','pack-3d-wait');w.style.removeProperty('aspect-ratio');photo2d(w,code);};
   mountPack3D(w.querySelector('.pack-body'),code,{still:reduce()}).then(c=>{if(!c)return back2d();if(disposed)return c.dispose();
    p3d=c;w.style.aspectRatio=String(c.aspect);w.classList.remove('pack-3d-wait');c.onLost=()=>{c.dispose();back2d();};}).catch(back2d);}}
  // Parallax: the art layer slides against the frame as the pointer moves or the phone tilts (rigid layers, clipped to the window).
- {const tpl=dialog.querySelector('.pack-wrapper.pack-tpl,.pack-wrapper.pack-3d');if(tpl&&!reduce()){let raf=0,px=0,py=0,origin=null;
+ {const tpl=dialog.querySelector('.pack-wrapper.pack-tpl,.pack-wrapper[data-tpl],.pack-wrapper.pack-3d');if(tpl&&!reduce()){let raf=0,px=0,py=0,origin=null;
   const paint=()=>{raf=0;tpl.style.setProperty('--px',px.toFixed(3));tpl.style.setProperty('--py',py.toFixed(3));p3d?.drift(px,py);};
   const set=(x,y)=>{px=Math.max(-1,Math.min(1,x));py=Math.max(-1,Math.min(1,y));if(!raf)raf=requestAnimationFrame(paint);};
   const move=e=>{const r=tpl.getBoundingClientRect();set((e.clientX-r.left)/r.width*2-1,(e.clientY-r.top)/r.height*2-1);};
@@ -432,13 +459,24 @@ export function openPackPreview({game,set,cards,complete=false,featured=null,hyd
  const timers=new Set();let opening=false,skipDeal=null;
  const later=(fn,ms)=>{const t=setTimeout(()=>{timers.delete(t);if(!disposed)fn();},ms);timers.add(t);};
  const quiet=()=>{for(const t of timers)clearTimeout(t);timers.clear();cancelHaptics();unCharge?.();dialog.classList.remove('pack-spotlight');};
- const open=()=>{if(opening||disposed||!dialog.querySelector('.pack-content').hidden)return;opening=true;const w=dialog.querySelector('.pack-wrapper');
+ const open=()=>{if(opening||disposed||!dialog.querySelector('.pack-content').hidden||dialog.querySelector('.pack-wrapper.pack-wait'))return;opening=true;const w=dialog.querySelector('.pack-wrapper');
   const done=()=>{opening=false;const from=w.getBoundingClientRect(),motion=!reduce();
-   // The torn pack stays where it was while the cards fly out of its open top, then sinks away.
-   let ghost=null;if(motion){ghost=w.cloneNode(true);ghost.className='pack-wrapper pack-ghost'+(p3d?' pack-3d':'')+(w.classList.contains('pack-photo')?' pack-photo':'');ghost.removeAttribute('data-pack');ghost.setAttribute('aria-hidden','true');ghost.tabIndex=-1;
+   // The torn pack stays where it was while the cards fly out of its open top, then sinks away. It is the same pack, so it
+   // keeps the sealed pack's look (a drawn pack lost its frame classes here, so a brand mark popped up on a Yu-Gi-Oh! pack
+   // and a Pokémon pack's logo turned into text) and it takes the sealed pack's own pictures. A copy of a picture is
+   // another picture: it loads again, and a trimmed web photo cannot (its address is released once shown), so the copy
+   // fell back to another picture, or to the drawn pack, while the cards flew out; a copied emblem points at the sealed
+   // pack's colours, which stop painting once that pack is hidden. The pictures go home when the torn pack leaves.
+   let ghost=null;if(motion){const body=w.querySelector('.pack-body'),gbody=body.cloneNode(false),moved=[],pics='.pack-wrap-art,.pack-photo-img';
+    ghost=w.cloneNode(false);ghost.append(gbody);
+    for(const el of [...body.children]){if(el.matches('.pack-3d-canvas'))continue;
+     if(el.matches(pics)){let next=el.nextElementSibling;while(next?.matches(pics))next=next.nextElementSibling;moved.push([el,next]);gbody.append(el);}
+     else gbody.append(el.cloneNode(true));}
+    tornHome=()=>{tornHome=null;for(const [el,next] of moved)body.insertBefore(el,next?.parentNode===body?next:null);};
+    ghost.className=['pack-wrapper','pack-ghost',...(p3d?['pack-3d']:[]),...PACK_LOOK.filter(c=>w.classList.contains(c))].join(' ');ghost.removeAttribute('data-pack');ghost.setAttribute('aria-hidden','true');ghost.tabIndex=-1;
     Object.assign(ghost.style,{position:'fixed',left:from.left+'px',top:from.top+'px',width:from.width+'px',height:from.height+'px',margin:'0'});dialog.append(ghost);
-    // The 3D pack itself moves into the ghost (a cloned canvas would be blank), its strip gone; it goes home when the ghost does.
-    if(p3d){ghost.querySelector('.pack-3d-canvas')?.remove();p3d.moveTo(ghost.querySelector('.pack-body'));}}
+    // The 3D pack itself moves into the ghost too (its strip gone); it goes home when the ghost does.
+    if(p3d)p3d.moveTo(gbody);}
    w.classList.remove('tearing');dialog.querySelector('.pack-sealed').hidden=true;dialog.querySelector('.pack-content').hidden=false;dialog.classList.add('pack-dealt','pack-dealing');show(0);focusCard.focus({preventScroll:true});
    if(!motion){dialog.classList.remove('pack-dealing');return;}
    dialog.classList.add('pack-flying');
@@ -463,8 +501,8 @@ export function openPackPreview({game,set,cards,complete=false,featured=null,hyd
      else{appSound('PACK-005',{volume:.55,rate:1+i*.02,gap:0});haptic('pack-deal');}},i*gap+fly-40);});
    // Rotating or unfolding mid-deal moves the layout away from the pack's old place: the torn pack just goes.
    const home3d=()=>p3d?.reset(w.querySelector('.pack-body'));
-   const dropGhost=()=>{home3d();ghost.remove();};addEventListener('resize',dropGhost,{once:true});
-   ghost.animate([{transform:'none',opacity:1},{transform:'none',opacity:1,offset:Math.min(.8,(n*gap)/(last+260))},{transform:'translateY(36%) scale(.9)',opacity:0}],{duration:last+260,easing:'cubic-bezier(.45,0,.55,1)',fill:'forwards'}).finished.catch(()=>{}).then(()=>{removeEventListener('resize',dropGhost);home3d();ghost.remove();});
+   const dropGhost=()=>{home3d();tornHome?.();ghost.remove();};addEventListener('resize',dropGhost,{once:true});
+   ghost.animate([{transform:'none',opacity:1},{transform:'none',opacity:1,offset:Math.min(.8,(n*gap)/(last+260))},{transform:'translateY(36%) scale(.9)',opacity:0}],{duration:last+260,easing:'cubic-bezier(.45,0,.55,1)',fill:'forwards'}).finished.catch(()=>{}).then(()=>{removeEventListener('resize',dropGhost);home3d();tornHome?.();ghost.remove();});
    // The big card comes up once the hand has landed, face down and ready to turn over.
    focusCard.classList.add('pack-await');
    const landed=()=>{if(!dialog.classList.contains('pack-flying'))return;dialog.classList.remove('pack-flying','pack-dealing');focusCard.classList.remove('pack-await');focusCard.classList.add('pack-rising');later(()=>focusCard.classList.remove('pack-rising'),480);};
@@ -549,7 +587,7 @@ export function openPackPreview({game,set,cards,complete=false,featured=null,hyd
   // A new pack is a new sealed pack: it waits to be torn open, rather than dealing straight away.
   if(action==='again'){let next=null;if(play){busy=true;b.disabled=true;try{next=await onNext?.();}catch(error){status.textContent=error?.message||'Could not open the next pack.';}finally{busy=false;b.disabled=false;}if(!next?.picks?.length){if(!status.textContent)status.textContent='No more packs to open.';return;}const land=landing();if(land?.length)onLand(land);drawn=next.picks;set=next.set||set;}
    quiet();opening=false;picks=draw();ctxs=packFinishes(game,picks);fill();revealed=new Set();dialog.classList.remove('pack-done','pack-dealt');handEl.innerHTML=hand();wireHold();for(const x of dialog.querySelectorAll('[data-pack="wish"],[data-pack="buy"]'))x.disabled=true;status.textContent='';
-   dialog.querySelector('.pack-content').hidden=true;const sealed=dialog.querySelector('.pack-sealed');sealed.hidden=false;sealed.querySelector('.pack-wrapper')?.classList.remove('tearing');p3d?.reset(sealed.querySelector('.pack-body'));sealed.querySelector('.pack-wrapper')?.focus({preventScroll:true});return;}
+   dialog.querySelector('.pack-content').hidden=true;const sealed=dialog.querySelector('.pack-sealed');tornHome?.();sealed.hidden=false;sealed.querySelector('.pack-wrapper')?.classList.remove('tearing');p3d?.reset(sealed.querySelector('.pack-body'));sealed.querySelector('.pack-wrapper')?.focus({preventScroll:true});return;}
   if(['wish','buy'].includes(action)&&revealed.size===picks.length){
    busy=true;b.disabled=true;try{if(action==='wish'){await onWishlist(picks);status.textContent='Saved to your wishlist.';b.textContent='On wishlist';}
     else await onBuy(picks);

@@ -76,7 +76,7 @@ export function playHomeMarkup({econ = null, facts = null, signedIn = false, mod
     <div class="pe-home-duo pd-home-duo">${todayPanel(econ)}${deedsPanel(econ)}</div>
     <div class="pe-home-duo">${shelf('Your packs', viewLink('packs', 'All packs'), packs, 'peHomePacks')}${forgeMarkup(econ, {compact: true})}</div>
     <div class="pe-home-duo">${shelf('Your decks', viewLink('decks', 'All decks'), deckRow, 'peHomeDecks')}
-    ${shelf('Your collection', viewLink('collection', `${n(owned)} cards`), setRow || `<p class="pe-home-empty">Open a pack and your first set starts filling in.</p>`, 'peHomeColl')}</div>
+    ${shelf('Your collection', viewLink('collection', `${n(owned)} card${owned === 1 ? "" : "s"}`), setRow || `<p class="pe-home-empty">Open a pack and your first set starts filling in.</p>`, 'peHomeColl')}</div>
     ${shopRow ? shelf('Merchant', viewLink('shop', 'Every set'), shopRow, 'peHomeShop') : ''}
   </section>`;
 }

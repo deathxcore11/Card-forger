@@ -353,8 +353,8 @@ export function archiveRecordMarkup(a) {
     <dl>${row('Format', a.format)}${row('Why it won', a.why)}${row('How to beat it', a.beat)}${row('What came next', a.after)}</dl></aside>`;
 }
 // What a battle pays, in words: era packs for your side, the villain's signature card for theirs.
-export const rewardText = (rw = {}, set = '') => rw.card ? `${esc(rw.card.name)}${rw.coins ? ` and ${rw.coins} coins` : ''}`
-  : `${rw.packs || 1} ${esc(SET_NAMES[set] || set.toUpperCase())} ${(rw.packs || 1) > 1 ? 'packs' : 'pack'}${rw.coins ? ` and ${rw.coins} coins` : ''}`;
+export const rewardText = (rw = {}, set = '') => rw.card ? `${esc(rw.card.name)}${rw.coins ? ` and ${rw.coins} ${rw.coins === 1 ? 'coin' : 'coins'}` : ''}`
+  : `${rw.packs || 1} ${esc(SET_NAMES[set] || set.toUpperCase())} ${(rw.packs || 1) > 1 ? 'packs' : 'pack'}${rw.coins ? ` and ${rw.coins} ${rw.coins === 1 ? 'coin' : 'coins'}` : ''}`;
 export function storyBattleMarkup({act, data, battle: b, progress, econ, ui = {}, ownDecks = [], avatarUrl = '', listHtml = ''}) {
   const rec = progress.battles?.[b.id] || {}, villainOpen = battleCleared(progress, b.id), seat = villainOpen && ui.seat === 'villain' ? 'villain' : 'hero';
   const mine = b[seat], theirs = b[seat === 'hero' ? 'villain' : 'hero'];
@@ -376,8 +376,8 @@ export function storyBattleMarkup({act, data, battle: b, progress, econ, ui = {}
   const count = deck => deck.cards.reduce((t, r) => t + (Number(r.qty) || 0), 0);
   const deckCard = ({id, name, art, sub, ok = true, reason = ''}) => `<button type="button" class="home-personal-deck st-deck-opt" data-act="storyDeckPick" data-story-deck="${esc(id)}" aria-pressed="${(ui.deck || 'loaner') === id}"${(ui.deck || 'loaner') === id ? ` aria-expanded="${listOpen}" aria-controls="stDeckList"` : ''} ${ok ? '' : 'disabled'}><span class="home-personal-art" aria-hidden="true">${art ? `<img src="${esc(art)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}</span><span class="home-personal-copy"><b>${esc(name)}</b><small>${esc(ok ? sub : reason)}</small></span>${(ui.deck || 'loaner') === id ? '<span class="st-deck-chev" aria-hidden="true"></span>' : ''}</button>`;
   const loanLead = lead(mine.deck);
-  const picks = [deckCard({id: 'loaner', name: mine.deck.name, art: loanLead?.id ? cropOf(loanLead.id) : '', sub: `Story deck · ${count(mine.deck)} cards`}),
-    ...(ownDecks.length ? ownDecks.map(d => deckCard({id: d.id, name: d.name, art: d.art || '', sub: `Your deck · ${count(d)} cards`, ok: d.fits.ok, reason: d.fits.reason})) : [])].join('');
+  const picks = [deckCard({id: 'loaner', name: mine.deck.name, art: loanLead?.id ? cropOf(loanLead.id) : '', sub: `Story deck · ${((n) => `${n} card${n === 1 ? "" : "s"}`)(count(mine.deck))}`}),
+    ...(ownDecks.length ? ownDecks.map(d => deckCard({id: d.id, name: d.name, art: d.art || '', sub: `Your deck · ${((n) => `${n} card${n === 1 ? "" : "s"}`)(count(d))}`, ok: d.fits.ok, reason: d.fits.reason})) : [])].join('');
   // Their list stays secret until you've beaten them; after that you can play their side too.
   const listSide = villainOpen && ui.listSide === 'theirs' ? 'theirs' : 'mine';
   const learn = (b.teaches || []).filter(t => LESSONS[t]);

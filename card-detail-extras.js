@@ -17,7 +17,7 @@ export function detailSetSummary({identity,action='',progress}){
  return `<${tag} class="cd-set card-set-summary"${action?` type="button" ${action}`:''}><span class="card-set-identity">${identity}</span>${detailSetProgress(progress,true)}</${tag}>`;
 }
 export function detailOwnedSummary(total){
- return `<span class="card-owned-summary" aria-label="${Number(total)||0} total copies in your collection">Owned · ${Number(total)||0}</span>`;
+ return `<span class="card-owned-summary" aria-label="${Number(total)||0} total ${(Number(total)||0) === 1 ? "copy" : "copies"} in your collection">Owned · ${Number(total)||0}</span>`;
 }
 export function miniPrintingMarkup({game,card,cards=[],catalogue=[],projectCard,busy=false,error='',more=null}){
  const rows=printingRows(game,cards,{source:card,catalogue,projectCard}),seen=new Set(),items=[];

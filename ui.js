@@ -42,8 +42,10 @@ const remember = (url, c) => {
   return url;
 };
 export const rememberPrice = (url, price) => (url && price != null && priceByUrl.set(url, Number(price)), url);
+// any-art: a picture borrowed for a copy saved by name only (magic-owned-detail.js). The ring follows a picture's
+// remembered price, and that price belongs to the borrowed printing, not to the copy.
 export const tierRing = (url, cls = "") => {
-  if (!url || /\b(?:cs-art|hero-art|hh-art|zoom|cover|nc-)/.test(cls)) return "";
+  if (!url || /\b(?:cs-art|hero-art|hh-art|zoom|cover|nc-|any-art)/.test(cls)) return "";
   const p = priceByUrl.get(url);
   if (p == null) return "";
   const t = tierOf("", "", p);
@@ -77,7 +79,7 @@ export function img(url, alt, cls = "") {
   const sources = fullCardSources.get(url);
   if (sources?.length) return `<img class="${esc(cls)}" src="${esc(url)}"${tierRing(url, cls)} data-art-sources="${esc(JSON.stringify(sources))}" data-art-index="0" alt="${esc(alt)}" loading="lazy" decoding="async" referrerpolicy="no-referrer">`;
   return url
-    ? `<img class="${cls}" src="${esc(url)}"${tierRing(url, cls)} alt="${esc(alt)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.hidden=true;this.insertAdjacentHTML('afterend','<span class=&quot;${cls} img-missing&quot; role=&quot;img&quot; aria-label=&quot;Artwork unavailable&quot;>◇<small>Art unavailable</small></span>')">`
+    ? `<img class="${cls}" src="${esc(url)}"${tierRing(url, cls)} alt="${esc(alt)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.hidden=true;if(this.parentNode)this.insertAdjacentHTML('afterend','<span class=&quot;${cls} img-missing&quot; role=&quot;img&quot; aria-label=&quot;Artwork unavailable&quot;>◇<small>Art unavailable</small></span>')">`
     : `<span class="${cls} img-missing" role="img" aria-label="Artwork unavailable">◇<small>Art unavailable</small></span>`;
 }
 
@@ -136,7 +138,7 @@ export function curveChart(a, b = null, labels = ["0", "1", "2", "3", "4", "5", 
   return `<div class="curve ${b ? "dual" : ""}">${labels
     .map(
       (l, i) =>
-        `<div class="curve-col"><div class="curve-bars">${b ? `<span class="cb old" style="height:${((b[i] || 0) / max) * 100}%" title="Before: ${b[i] || 0}"><em>${b[i] || ""}</em></span>` : ""}<span class="cb" style="height:${((a[i] || 0) / max) * 100}%" title="${a[i] || 0} cards"><em>${a[i] || ""}</em></span></div><small>${l}</small></div>`,
+        `<div class="curve-col"><div class="curve-bars">${b ? `<span class="cb old" style="height:${((b[i] || 0) / max) * 100}%" title="Before: ${b[i] || 0}"><em>${b[i] || ""}</em></span>` : ""}<span class="cb" style="height:${((a[i] || 0) / max) * 100}%" title="${((n) => `${n} card${n === 1 ? "" : "s"}`)(a[i] || 0)}"><em>${a[i] || ""}</em></span></div><small>${l}</small></div>`,
     )
     .join("")}</div>`;
 }
@@ -226,3 +228,24 @@ export function restoreDisclosures(root,state){
  if(!state)return;
  for(const [key,node] of disclosureKeys(root))if(state.has(key))node.open=state.get(key);
 }
+
+// When this device last saved, short enough for the value of one settings line on a 344-wide screen (146px in 14px bold):
+// "10:32 PM" for a save today, "Dec 15" for an earlier day this year, "Dec 15, 2025" for an older save. With the day and the
+// time together ("Dec 16, 10:32 PM") the line read "Saved Dec 16, 10:3…".
+export const savedStamp = (at, now = new Date(), locale) => {
+  const d = new Date(at);
+  if (Number.isNaN(d.getTime())) return "";
+  const sameYear = d.getFullYear() === now.getFullYear();
+  if (sameYear && d.getMonth() === now.getMonth() && d.getDate() === now.getDate()) return d.toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" });
+  return d.toLocaleDateString(locale, sameYear ? { month: "short", day: "numeric" } : { year: "numeric", month: "short", day: "numeric" });
+};
+
+// A size for the storage lines in Settings: megabytes under 1024, gigabytes from there. The browser's allowance is often
+// ten gigabytes or more, and "about 10240 MB allowed" read like a mistake; it now reads "about 10 GB allowed".
+export const storageSize = (bytes, digits = 1) => {
+  const mb = Math.max(0, Number(bytes) || 0) / 1048576;
+  if (+mb.toFixed(digits) < 1024) return `${mb.toFixed(digits)} MB`;
+  return `${(mb / 1024).toFixed(1).replace(/\.0$/, "")} GB`;
+};
+// Scan captures waiting to be read: their count, and their size only while there are some ("0 pending · ~0.0 MB" said nothing twice).
+export const pendingScans = (count, bytes) => `${count} pending${count > 0 ? ` · ~${storageSize(bytes)}` : ""}`;

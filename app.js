@@ -11,7 +11,9 @@ import { configureAiAuth, invalidateAiAuth } from './ai-auth.js';
 import {openPackPreview,ptcgSetRarities,trimPackArt} from './pack-preview.js';
 import {loadMtgBooster,mtgBoosterCards} from './mtg-boosters.js';
 // Booster pack photos trim to the pack itself wherever they appear.
-document.addEventListener('load',e=>{if(e.target?.matches?.('img[data-pack-art]')&&!e.target.closest?.('.pack-generic,.pack-custom'))trimPackArt(e.target);},true);
+// A pack photo is trimmed of its studio background when it loads, and marked data-shown once the picture in place is final
+// (not about to be swapped for its trimmed copy): the styles keep it out of sight until then.
+document.addEventListener('load',e=>{const t=e.target;if(!t?.matches?.('img[data-pack-art]'))return;if(!t.closest?.('.pack-generic,.pack-custom'))trimPackArt(t);if(!t.dataset.trimming)t.dataset.shown='1';},true);
 import {dailyDetails,todaySetMarkup,todayPackMarkup} from './home-today.js';
 import {syncDesktopPlayEntries,playDeviceGate,watchPlayDeviceEligibility} from './desktop-play.js';
 import {createPlaySetup} from './play-setup.js';
@@ -52,7 +54,8 @@ import {selectPreviewFinish} from './finish-preview.js';
 import {deckBoxMarkup,deckBoxFields,readDeckBox,createDeckBoxTransitions} from './deck-box.js';
 import {setAccountScope} from './account-scope.js';
 import {createAccountWorkspaces} from './account-workspaces.js';
-import {mountFeedback} from './feedback-layer.js';
+import {mountFeedback,messageAtTop} from './feedback-layer.js';
+import {readRowHeights,keepRowHeights} from './row-heights.js';
 import {playSourceEntries,createPlayDeckSaver} from './play-deck-sources.js';
 import {chooseQuickOpponent} from './play-quick-match.js';
 import {quickStreak} from './play-match-record.js';
@@ -105,7 +108,7 @@ import {artworkHTML,artworkSources} from './artwork.js';
 import {bannerPin} from './collection-banner.js';
 import {attachAutomaticBrowse} from './auto-browse.js';
 import { createPrintingPicker } from "./printing-picker.js";
-import {magicOwnedDetail,magicOwnedCard,magicOwnedCurrent,magicOwnedContext,magicOwnedNotice} from './magic-owned-detail.js';
+import {magicOwnedDetail,magicOwnedCard,magicOwnedCurrent,magicOwnedContext,magicOwnedNotice,magicOwnedPicture} from './magic-owned-detail.js';
 import { createScannerPrintingPicker } from "./scanner-printing.js";
 import { createScannerLookup } from "./scanner-lookup.js";
 import {SheetHistory,BROWSE_TYPES,sheetKey} from "./sheet-history.js";
@@ -117,7 +120,7 @@ import { locationPicker, rememberLocation, chooseLocation } from "./collection-l
 import { captureAuthFields, restoreAuthFields, authFeedback, togglePassword, syncPasswordRules } from "./auth-form.js";
 import { formatUpgrades, applyFormatSwap } from "./format-upgrades.js";
 import { cutToTarget } from "./deck-safety.js";
-import { binderPage, binderMatches, BINDER_COLORS, attachBinderDrag, animateTurn, binderFavorites, binderCoverState, coverImages, MAX_FAVORITES } from "./binders.js";
+import { binderPage, binderMatches, BINDER_COLORS, attachBinderDrag, animateTurn, binderFavorites, binderCoverState, coverImages, starMessage, MAX_FAVORITES } from "./binders.js";
 // CardStashy controller: persistence, routing, sheets and every user action.
 // Screens live in views.js; deck/collection math in core.js, planner.js,
 // strategy.js, deck-flow.js and insights.js.
@@ -134,7 +137,7 @@ import { playedAlongside } from "./guide.js";
 import { mtgPairQueries, rankPairs, edhPop } from "./pairing.js";
 import { nextFact } from "./facts.js";
 import { S, STORAGE, CATALOG_RECORD, RECOVERY, blank, uid, meta, inv, deckById, currentDeck, priceOf, cacheCard, slim } from "./store.js";
-import { $, $$, esc, safeHref, usd, img, art, cardImage, options, segmented, customBudget, registerSetIcons, captureDisclosures, restoreDisclosures } from "./ui.js";
+import { $, $$, esc, safeHref, usd, img, art, cardImage, options, segmented, customBudget, registerSetIcons, captureDisclosures, restoreDisclosures, storageSize, pendingScans } from "./ui.js";
 import * as V from "./views.js";
 import { refreshCheapest, cheapestKnown, findCheapestPrinting } from "./mtg-cheap.js";
 import { readRecord, writeRecord, writeRecords, persistenceStatus, requestPersistence } from "./storage.js";
@@ -613,7 +616,7 @@ async function autoEnrich() {
     trackValue();
     await save();
     const bad = S.state.collection.filter((e) => e.lookupFailed).length;
-    setSaveStatus(bad ? `${bad} cards not found` : "Cards up to date", bad ? "bad" : "ok");
+    setSaveStatus(bad ? `${bad} card${bad === 1 ? "" : "s"} not found` : "Cards up to date", bad ? "bad" : "ok");
   } catch (e) {
     setSaveStatus("Lookup paused", "bad");
   } finally {
@@ -800,10 +803,13 @@ function toast(text, { undo = false } = {}) {
   t.setAttribute("role","status");t.setAttribute("aria-live","polite");
   t.innerHTML = `${ok ? TOAST_OK : ""}<span>${esc(text)}</span>${undo ? `<button class="toast-undo" data-act="undo">Undo</button>` : ""}`;
   t.classList.toggle("ok", ok);
-  t.classList.remove("show");
+  const wasTop = t.classList.contains("toast-top");
+  t.classList.remove("show", "toast-top");
   void t.offsetWidth;
   t.classList.toggle("has-action", undo);
   t.classList.add("show");
+  // Never under the finger: where the message would rise onto the spot just pressed, it shows at the top instead.
+  t.classList.toggle("toast-top", messageAtTop(t, { wasTop }));
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => t.classList.remove("show", "has-action"), undo || /^Backup prepared/.test(text) ? 7000 : 3800);
 }
@@ -1202,39 +1208,55 @@ function render() {
   };
   if (g !== "mtg" && ui.view === "deck") ui.view = "decks";
   if (ui.view === "home") setTimeout(() => navigationCurrent(screen) && heroArt(g), 0);
-  $("#content").className="";
+  // The page's view class (Gallery, Compact, List) goes on with the new content, in the same step. It used to be
+  // cleared here and set again at the end of this function, and in between the new page was laid out once without
+  // it (restoring the focus asks for a layout): in the plain list's sizes, whatever view was chosen.
+  const displayAreaNow=()=>["deck","tdeck"].includes(ui.view)?"deck":ui.view === "search"?"search":ui.view === "set"?"set":ui.view === "collection" && (g === "mtg" ? ui.collTab === "wishlist" : T.ui(g).coll.tab === "wishlist")?"wishlist":ui.view === "collection" && (g === "mtg" ? ui.collTab === "cards" : !T.ui(g).coll.tab || T.ui(g).coll.tab === "cards")?"collection":null;
+  const viewClassNow=()=>{const area=displayAreaNow();return area ? "view-"+modeFor(g,area) : "";};
   if (ui.view === "rules") {
+    $("#content").className="";
     $("#content").innerHTML = rulesPage(g, ui.rules[g] || (ui.rules[g] = { list: "", busy: false, error: "", data: {} }));
     restoreDisclosures(content,disclosureStates.get(disclosureKey));
     return;
   }
   if (ui.view === "shared" && ui.shared.deck?.game) {
+    $("#content").className="";
     $("#content").innerHTML = T.tcgSharedPage(ui.shared.deck);
     restoreDisclosures(content,disclosureStates.get(disclosureKey));
     return;
   }
   deckBoxTransitions.beforeRender();
   const loadedArt=collectLoadedArt($("#content"));
-  $("#content").innerHTML = (g !== "mtg" && tcgViews[ui.view] ? tcgViews[ui.view] : views[ui.view] || V.home)();
+  const pageHtml=(g !== "mtg" && tcgViews[ui.view] ? tcgViews[ui.view] : views[ui.view] || V.home)();
+  // A redraw of the same page in the same view: each new row is told the height of the row it replaces (row-heights.js).
+  const viewClass=viewClassNow(),sameView=previousDisclosureKey===disclosureKey&&([...(content?.classList||[])].find(c=>c.startsWith("view-"))||"")===viewClass;
+  const rowHeights=sameView?readRowHeights(content):null;
+  $("#content").className=viewClass;
+  $("#content").innerHTML = pageHtml;
+  keepRowHeights($("#content"),rowHeights);
   reuseLoadedArt($("#content"),loadedArt);
   deckBoxTransitions.afterRender();
   if(g==="mtg"&&ui.view==="play")afterHandRender(mode=>A.playStageMode({dataset:{stageMode:mode}}));
   syncDesktopPlayEntries(g);
   // A deck page's Practice button opens the Practice table, so the server engine warms while the page is open.
   if(g==="mtg"&&document.querySelector('[data-act="deckPlayCpu"]:not([hidden]):not(:disabled)'))warmForgeEngine(playSetup.snapshot());
+  // The "New here?" guide goes on top before the focus is restored (that asks for a layout). It used to be added
+  // after: the page was laid out once without it, then it pushed the whole page down, and the browser held on to
+  // the first layout, so every redraw left a new player's list higher on the screen by the guide's height (127px
+  // at 360 wide, seen 16 Dec 2026).
+  const guideKey={collection:"save",decks:"build",scan:"scan"}[ui.view];
+  if(guideKey)content.insertAdjacentHTML?.("afterbegin",guidePrompt(guideKey));
   restoreDisclosures(content,disclosureStates.get(disclosureKey));
   content.dataset.disclosureKey=disclosureKey;
   restoreSearchFocus(content,searchFocus);
   placeGlobalSearch(g,ui.view);
   if(ui.view==="wiki")currentWikiPage()?.mount();
-  const guideKey={collection:"save",decks:"build",scan:"scan"}[ui.view];
-  if(guideKey)content.insertAdjacentHTML?.("afterbegin",guidePrompt(guideKey));
   if(introPending)setTimeout(safeIntro,100);
   restoreSectionTabRail(content,priorSectionRail);
   if (ui.view === "home") { const appBanner=appUpdateBanner(); if(appBanner) content.insertAdjacentHTML("afterbegin",appBanner); refreshHomeCommunity(g, content).catch(() => {}); }
   if(!cloudInfo().user){restoreAuthFields(document,authFields);for(const field of document.querySelectorAll('#signupPassword,#resetPassword'))syncPasswordRules(field,document);}
   for(const {id,value} of profileFields){const field=$("#"+id);if(field)field.value=value;}
-  const displayArea=["deck","tdeck"].includes(ui.view)?"deck":ui.view === "search"?"search":ui.view === "set"?"set":ui.view === "collection" && (g === "mtg" ? ui.collTab === "wishlist" : T.ui(g).coll.tab === "wishlist")?"wishlist":ui.view === "collection" && (g === "mtg" ? ui.collTab === "cards" : !T.ui(g).coll.tab || T.ui(g).coll.tab === "cards")?"collection":null;
+  const displayArea=displayAreaNow();
   $("#content").className=displayArea ? "view-"+modeFor(g,displayArea) : "";
   syncDeckViewers();
   if (comparison.active && comparison.game !== g) { comparison.cancel(); updateCompareTray(); }
@@ -1826,7 +1848,7 @@ A.playEconTitles=()=>{econUi.titleOpen=true;refreshPlayMenu();};
 A.playEconTitlesClose=()=>{econUi.titleOpen=false;refreshPlayMenu();};
 A.playEconTitlePick=t=>{saveTitle(t.dataset.title||'');econUi.titleOpen=false;refreshPlayMenu();};
 // A claim lands like a reward: a jingle and haptic at the button, then the coins, seals and packs fly into the purse (reward-flight.js).
-A.playEconClaim=async t=>{const {econKind:kind,econId:id,econStep:step}=t.dataset;const from=t.getBoundingClientRect(),before=purse(playEcon.snapshot().state);try{const out=await playEcon.claim(kind,id,step===undefined?undefined:Number(step));slToast(out.style);t.closest('.pd-card,.pd-quest')?.classList.add('struck');rewardFlight({from,delta:out.delta||{},before,big:kind==='ach'||kind==='weekly-all'});const d=out.delta||{},bits=[d.coins&&d.coins+' coins',d.packs?.length&&d.packs.length+(d.packs.length===1?' pack':' packs'),...Object.entries(d.seals||{}).map(([k,v])=>v+' '+({c:'common',u:'uncommon',r:'rare',m:'mythic'})[k]+(v===1?' seal':' seals')),d.xp&&d.xp+' XP'].filter(Boolean);toast(bits.length?'Claimed: '+bits.join(', ')+'.':'Claimed.');}catch{}};
+A.playEconClaim=async t=>{const {econKind:kind,econId:id,econStep:step}=t.dataset;const from=t.getBoundingClientRect(),before=purse(playEcon.snapshot().state);try{const out=await playEcon.claim(kind,id,step===undefined?undefined:Number(step));slToast(out.style);t.closest('.pd-card,.pd-quest')?.classList.add('struck');rewardFlight({from,delta:out.delta||{},before,big:kind==='ach'||kind==='weekly-all'});const d=out.delta||{},bits=[d.coins&&d.coins+(d.coins===1?' coin':' coins'),d.packs?.length&&d.packs.length+(d.packs.length===1?' pack':' packs'),...Object.entries(d.seals||{}).map(([k,v])=>v+' '+({c:'common',u:'uncommon',r:'rare',m:'mythic'})[k]+(v===1?' seal':' seals')),d.xp&&d.xp+' XP'].filter(Boolean);toast(bits.length?'Claimed: '+bits.join(', ')+'.':'Claimed.');}catch{}};
 // The result banner's goals are the account's own server quests, with this match already counted:
 // today's two quests and the weekly closest to done. Practice moves no quest, so it shows none.
 function resultGoals(m){
@@ -1854,7 +1876,7 @@ const econPick=c=>({id:c.id,oracle_id:c.oracle_id,name:c.name,rarity:c.rarity,se
 // A Collector pack says so up front: a surprise one (an ordinary pack that turned) gets the bigger line.
 const econPicks=out=>{const picks=out.pack.contents.map(econPick);if(out.pack.collector){picks.collector=true;picks.surprise=!!out.pack.surprise;}if(out.pack.god)picks.godPack=true;return picks;};
 const econCollector=out=>out?.pack?.god?'God pack! Every card is a holo rare or mythic.':out?.pack?.surprise?'Collector pack surprise! Every card is holo.':out?.pack?.collector?'Collector pack: every card is holo.':'';
-const econOpened=out=>{const bits=[];const sb=out.sealBonus||{};for(const [k,label] of [['c','common'],['u','uncommon'],['r','rare'],['m','mythic']])if(sb[k])bits.push('+1 '+label+' seal');if(out.landStyles?.length)bits.push('+'+out.landStyles.length+' land style'+(out.landStyles.length>1?'s':''));if(out.duplicateCoins)bits.push('+'+out.duplicateCoins+' coins from extra copies');return bits.join(' · ');};
+const econOpened=out=>{const bits=[];const sb=out.sealBonus||{};for(const [k,label] of [['c','common'],['u','uncommon'],['r','rare'],['m','mythic']])if(sb[k])bits.push('+1 '+label+' seal');if(out.landStyles?.length)bits.push('+'+out.landStyles.length+' land style'+(out.landStyles.length>1?'s':''));if(out.duplicateCoins)bits.push('+'+out.duplicateCoins+(out.duplicateCoins===1?' coin':' coins')+' from extra copies');return bits.join(' · ');};
 // Opened cards fly into the Trunk one after another, each with a small tick (the app's add-to-collection flight).
 const econLand=list=>list.slice(0,15).forEach((f,i)=>setTimeout(()=>{flyToCollection(f);haptic('tick');},i*85));
 // The server rolls the pack before anything can show, so the pack shakes and glows right away while it does.
@@ -3516,7 +3538,8 @@ function binderRows(game, location = null) {
   return collection.filter(entry=>location === null || String(entry.location || "").trim()===location).map(entry=>{
     const c = game === "mtg" ? magicOwnedCard(entry,S.state.printings?.[entry.printingId]) : T.cardOf(game,entry.cardId);
     const variant = c?.variants?.find(v=>v.key===entry.variant);
-    return {entry,card:c,game,owned:true,image:game === "mtg" ? cardImage(c) : variant?.image || c?.image || "",version:variant?.label || entry.variantLabel || [entry.set || c?.set?.id,entry.finish,entry.edition].filter(Boolean).join(" · ")};
+    // standard: the catalog's card for the name. A pocket borrows its picture for a copy saved by name only (binders.js pocketPicture).
+    return {entry,card:c,game,owned:true,standard:game === "mtg" ? meta(entry.name) : null,image:game === "mtg" ? cardImage(c) : variant?.image || c?.image || "",version:variant?.label || entry.variantLabel || [entry.set || c?.set?.id,entry.finish,entry.edition].filter(Boolean).join(" · ")};
   });
 }
 const binderById = id => (S.state.settings.binders || []).find(b=>b.id===id);
@@ -3595,7 +3618,7 @@ A.featureBinderCard = async t => {
   }});
   if(!saved||!current())return;
   render();showBinder({...data},"next",true);
-  toast(remove?"Removed from the cover.":`On the cover · ${plan.count}/${MAX_FAVORITES}`);
+  toast(remove?"Removed from the cover.":starMessage(rows.find(r=>r.entry.id===id),plan.count));
 };
 A.clearUnavailableBinderFavorites = async t => {
   const commit=scopedCommit(),screen=navigationStamp(),data=S.ui.sheetCtx,b=binderById(data?.binder);
@@ -3676,11 +3699,11 @@ A.amImportPreview=async()=>{
   $('#amImportPreview').innerHTML=noticeHtml;
   const names=[...parsed.cards,...(parsed.side||[])].map(row=>row.name);if(parsed.commander)names.push(parsed.commander);
   $('#amImportStatus').textContent='Matching card names…';await resolveNames(names);if(!matchupImportCurrent(token)||(token.revision||0)!==inputRevision||$('#amImportText').value!==inputText||$('#amImportName').value!==inputName)return;
-  const missing=names.filter(name=>!meta(name)?.type_line);if(missing.length){const distinct=[...new Set(missing)];throw Error(`Could not verify complete card data for ${distinct.length} names: ${distinct.slice(0,12).join('; ')}${distinct.length>12?'; and '+(distinct.length-12)+' more':''}. Check the names or try Preview & match again. No opponent was selected.`);}
+  const missing=names.filter(name=>!meta(name)?.type_line);if(missing.length){const distinct=[...new Set(missing)];throw Error(`Could not verify complete card data for ${distinct.length} name${distinct.length === 1 ? "" : "s"}: ${distinct.slice(0,12).join('; ')}${distinct.length>12?'; and '+(distinct.length-12)+' more':''}. Check the names or try Preview & match again. No opponent was selected.`);}
   const opponent={...parsed,name:inputName.trim()||'Pasted opponent',format:token.format,provenance:{kind:'import',source:'Your pasted list'}};
   buildMatchupRequest({deck:currentDeck(),opponent,lookup:meta,mode:matchupState(currentDeck()).mode});
   token.opponent=opponent;
-  $('#amImportPreview').innerHTML=noticeHtml+`<p>${sumQty(parsed.cards)} main-deck cards · ${sumQty(parsed.side||[])} sideboard cards</p><div class="list compact">${parsed.cards.map(row=>`<div class="mini-row">${row.qty} × ${esc(row.name)}</div>`).join('')}</div>`;
+  $('#amImportPreview').innerHTML=noticeHtml+`<p>${((n) => `${n} main-deck card${n === 1 ? "" : "s"}`)(sumQty(parsed.cards))} · ${((n) => `${n} sideboard card${n === 1 ? "" : "s"}`)(sumQty(parsed.side||[]))}</p><div class="list compact">${parsed.cards.map(row=>`<div class="mini-row">${row.qty} × ${esc(row.name)}</div>`).join('')}</div>`;
   $('#amImportStatus').textContent='Names matched. Review the list and any format warnings before using it. Matching names does not verify format legality.';$('#amImportUse').disabled=false;
  }catch(error){if(matchupImportCurrent(token))$('#amImportStatus').textContent=error.message;}finally{token.busy=false;}
 };
@@ -3790,7 +3813,8 @@ A.card = async (t) => {
   if(ctx.entryId){
     let owned=magicOwnedDetail(S.state,ctx.entryId,name);
     if(!owned.identity)return toast(owned.reason);
-    Object.assign(ctx,magicOwnedContext(owned));
+    // anyPrinting: this copy's tile wears the catalog's picture for its name, so the notice must not say no artwork is borrowed.
+    Object.assign(ctx,magicOwnedContext(owned),{anyPrinting:magicOwnedPicture(owned.entry,null,meta(owned.entry?.name)).anyPrinting});
     if(owned.status!=='ready'){
       openSheet(magicOwnedNotice(ctx),ctx);
       if(owned.status!=='loading')return;
@@ -4074,7 +4098,7 @@ async function runBuild() {
     }
     tiers=variantsFrom(budgetNotes(tiers.map(t=>t&&asShown(t)),budgets),budgets,d=>difficultyOf(d.cards.map(r=>{const c=meta(r.name);return {qty:r.qty,text:!c || /\bLand\b/.test(c.type_line || '')?null:c.oracle_text || (c.card_faces || []).map(x=>x.oracle_text || '').join(' ')};})));
     B.results[f.name]=tiers.filter(Boolean).map((winner,i)=>{const d=winner;return {...d,owned:d.cards.reduce((n,r)=>n+Math.min(r.qty,B.avail(r.name)),0)};});
-    B.msg = `${B.results[f.name].length} budget versions · compared ${candidates.length} decks using Power, legality and purchase cost. Prices are known eligible quotes from checked printings, not a complete market search.`;
+    B.msg = `${((n) => `${n} budget version${n === 1 ? "" : "s"}`)(B.results[f.name].length)} · compared ${((n) => `${n} deck${n === 1 ? "" : "s"}`)(candidates.length)} using Power, legality and purchase cost. Prices are known eligible quotes from checked printings, not a complete market search.`;
   } catch (e) {
     B.msg = e.message;
     B.error = true;
@@ -4148,7 +4172,7 @@ A.helpOpen=t=>{const id=t?.dataset?.id||'start';if(!INFO_TOPICS.some(x=>x.id===i
 A.infoGo=t=>{const topic=INFO_TOPICS.find(x=>x.id===t.dataset.id);if(!topic)return;if(topic.id==='tabletop')return A.tabletop();if(topic.route==='#settings')return A.settingsTab({dataset:{id:'account'}});settingsPopup.close();go(topic.route);};
 document.addEventListener('compositionend',e=>{if(e.target?.id==='playDeckSearch')I.playDeckSearch(e.target);});
 document.addEventListener('input',e=>{if(e.target.matches?.('#signupPassword,#resetPassword'))syncPasswordRules(e.target,e.target.closest('.account')||document);});
-document.addEventListener('input',e=>{if(e.target.id!=='infoQuery')return;const matches=new Set(findInfo(e.target.value).map(t=>t.id)),root=e.target.closest('.info-centre');root.querySelectorAll('[data-info-topic]').forEach(n=>n.hidden=!matches.has(n.dataset.infoTopic));root.querySelector('#infoCount').textContent=matches.size+' topics';root.querySelector('.info-empty').hidden=matches.size>0;});
+document.addEventListener('input',e=>{if(e.target.id!=='infoQuery')return;const matches=new Set(findInfo(e.target.value).map(t=>t.id)),root=e.target.closest('.info-centre');root.querySelectorAll('[data-info-topic]').forEach(n=>n.hidden=!matches.has(n.dataset.infoTopic));root.querySelector('#infoCount').textContent=matches.size+(matches.size===1?' topic':' topics');root.querySelector('.info-empty').hidden=matches.size>0;});
 // Ask AI: the in-app assistant. Its tools are the app's own functions, run here on the device.
 let askTools = null;
 askNavigation=createAskNavigation({sheetKey,
@@ -4367,7 +4391,7 @@ A.tierSaveAll = async () => {
   const B = S.ui.build,
     tiers = B.results[B.format] || [];
   const ds = tiers.map((t) => generatedDeck(t, B.seed));
-  await commit((s) => s.decks.push(...ds), { msg: `Saved ${ds.length} decks to My decks.` });
+  await commit((s) => s.decks.push(...ds), { msg: `Saved ${((n) => `${n} deck${n === 1 ? "" : "s"}`)(ds.length)} to My decks.` });
 };
 // Non-Commander decks: complete the current list at several budgets.
 A.suggestFormatUpgrades = async () => {
@@ -4639,7 +4663,7 @@ A.finderPrecons = async (format) => {
     render();
     await resolveNames(F.precons.flatMap((p) => p.cards.map((c) => c.name)));
     await writeRecord(PRECON_RECORD, { at: new Date().toISOString(), decks: F.precons }).catch(() => {});
-    F.msg = next.length ? `${F.precons.length} precons checked` : F.msg;
+    F.msg = next.length ? `${F.precons.length} precon${F.precons.length === 1 ? "" : "s"} checked` : F.msg;
   } catch (e) {
     F.msg = "Couldn’t reach MTGJSON (" + e.message + ")";
   } finally {
@@ -4765,8 +4789,10 @@ A.openSetPack = async () => {
  // Today's pack guarantees the Card of the Day on its first opening each day; after that it opens with the
  // set's normal pull rates like any other pack.
  const dayKey=want&&`cardstashy-today-pack:${game}:${want.date}:${want.id}`;let firstToday=!!want;try{if(dayKey&&localStorage.getItem(dayKey))firstToday=false;}catch{}
- const found=firstToday&&want?.game===game?cards.find(c=>String(c.id)===String(want.id))||(game==='mtg'?cards.find(c=>c.name===want.name)||want.card||null:null):null,featured=found&&want.rarity?{...found,featuredRarity:want.rarity}:found;
- try{openPackPreview({game,set,cards,featured,booster,hydrate:game==='ptcg'?c=>T.SOURCES.ptcg.get(String(c.id),{prices:true}):null,complete:game==='mtg'?screen.cards.length===set.card_count:screen.contents?.completeness==='complete',isCurrent,
+ // The Card of the Day is also the picture of today's stand-in pack, on every opening (Home's pack shows it all day).
+ const dayCard=want?.game===game?cards.find(c=>String(c.id)===String(want.id))||(game==='mtg'?cards.find(c=>c.name===want.name)||want.card||null:null):null;
+ const found=firstToday?dayCard:null,featured=found&&want.rarity?{...found,featuredRarity:want.rarity}:found;
+ try{openPackPreview({game,set,cards,featured,standIn:dayCard,booster,hydrate:game==='ptcg'?c=>T.SOURCES.ptcg.get(String(c.id),{prices:true}):null,complete:game==='mtg'?screen.cards.length===set.card_count:screen.contents?.completeness==='complete',isCurrent,
   // A pulled card opens on its card page in the printing and finish that came out of the pack.
   onDetails:(c,pulled={})=>game==='mtg'?A.card({dataset:{name:c.name,...(pulled.finish?{setFinish:pulled.finish}:{})},printing:c}):A.tCard({dataset:{game,id:String(c.id),setId:set.id,...(pulled.priceFinish?{setVariant:pulled.priceFinish}:{}),...(game==='ygo'&&c.setContext?.printing?{printing:c.setContext.printing.code+'::'+c.setContext.printing.rarity}:{})}}),
   onWishlist:async cards=>{if(!isCurrent())throw Error("Your workspace changed. Please reopen the preview.");const saved=await commit(state=>{const st=game==='mtg'?state:state.tcg[game];for(const c of cards){const exists=st.wishlist.some(w=>game==='mtg'?key(w.name)===key(c.name):String(w.cardId)===String(c.id));if(!exists)st.wishlist.push({id:uid(),name:c.name,...(game==='mtg'?{finish:'nonfoil'}:{cardId:String(c.id)}),qty:1,addedAt:new Date().toISOString()});}return true;},{enrich:false,guard:()=>isCurrent(),scope});if(saved!==true)throw Error("Your workspace changed. Reopen this preview.");},
@@ -4978,7 +5004,8 @@ attachDeckArtDrag({canDrop:()=>(S.ui.view==='deck'||S.ui.view==='tdeck')&&docume
  onDrop:el=>safely((async()=>{const ref=await resolveActionCard(el);if(!ref)return;const target=deckCoverTarget(ref),image=bannerImage(ref.game,ref.card);
   if(!target)return;if(!/^(https:\/\/|img\/)/.test(String(image||'')))return toast('This card has no artwork to use.');
   await saveDeckCover(ref,target,image,{undo:`${ref.card.name} is the deck art.`});haptic('success');})())});
-A.quickArtwork=()=>{if(!quickCard)return;const ref=quickCard,pinned=!ref.play&&S.state.settings.collectionBanner?.[ref.game],canPin=!ref.play&&!!bannerPin(ref.game,ref.card,bannerImage(ref.game,ref.card)),coverTarget=deckCoverTarget(ref),coverImage=bannerImage(ref.game,ref.card),canCover=!!coverTarget&&/^(https:\/\/|img\/)/.test(String(coverImage||''));openSheet(`<div class="sheet-head"><h2>Use artwork as…</h2><button class="icon" data-act="closeSheet">✕</button></div><div class="actions"><button class="btn" data-act="quickArtworkAvatar">Avatar</button><button class="btn ghost" data-act="quickArtworkHeader">Profile header</button>${canCover?'<button class="btn ghost" data-act="quickArtworkDeckCover">Deck cover</button>':''}${canPin?'<button class="btn ghost" data-act="quickArtworkBanner">Collection banner</button>':''}</div>${coverTarget?.set?'<p class="artwork-banner-reset"><button class="link" data-act="quickArtworkDeckCoverReset">Use the automatic deck cover again</button></p>':''}${pinned?'<p class="artwork-banner-reset"><button class="link" data-act="quickArtworkBannerRotate">Change the banner every hour again</button></p>':''}`,{type:"artwork-actions"});A.quickArtworkAvatar=()=>profilePicker.open({card:ref.card,game:ref.game});A.quickArtworkHeader=()=>headerPicker.open({card:ref.card,game:ref.game});
+// Up to four buttons share a wrapping row: side by side, three already reach 416px, past the edge of every phone.
+A.quickArtwork=()=>{if(!quickCard)return;const ref=quickCard,pinned=!ref.play&&S.state.settings.collectionBanner?.[ref.game],canPin=!ref.play&&!!bannerPin(ref.game,ref.card,bannerImage(ref.game,ref.card)),coverTarget=deckCoverTarget(ref),coverImage=bannerImage(ref.game,ref.card),canCover=!!coverTarget&&/^(https:\/\/|img\/)/.test(String(coverImage||''));openSheet(`<div class="sheet-head"><h2>Use artwork as…</h2><button class="icon" data-act="closeSheet">✕</button></div><div class="actions wrap"><button class="btn" data-act="quickArtworkAvatar">Avatar</button><button class="btn ghost" data-act="quickArtworkHeader">Profile header</button>${canCover?'<button class="btn ghost" data-act="quickArtworkDeckCover">Deck cover</button>':''}${canPin?'<button class="btn ghost" data-act="quickArtworkBanner">Collection banner</button>':''}</div>${coverTarget?.set?'<p class="artwork-banner-reset"><button class="link" data-act="quickArtworkDeckCoverReset">Use the automatic deck cover again</button></p>':''}${pinned?'<p class="artwork-banner-reset"><button class="link" data-act="quickArtworkBannerRotate">Change the banner every hour again</button></p>':''}`,{type:"artwork-actions"});A.quickArtworkAvatar=()=>profilePicker.open({card:ref.card,game:ref.game});A.quickArtworkHeader=()=>headerPicker.open({card:ref.card,game:ref.game});
  A.quickArtworkBanner=async()=>{const pin=bannerPin(ref.game,ref.card,bannerImage(ref.game,ref.card));if(!pin)return toast('This card has no artwork to use.');await commit(st=>{st.settings.collectionBanner={...(st.settings.collectionBanner||{}),[ref.game]:pin};},{enrich:false,recordDeckWork:false,observeValue:false});closeSheet();toast(`${ref.card.name} is your Collection banner.`);};
  A.quickArtworkDeckCover=async()=>{if(!canCover)return;await saveDeckCover(ref,coverTarget,coverImage);closeSheet();toast(`${ref.card.name} is the deck art.`);};
  A.quickArtworkDeckCoverReset=async()=>{if(!coverTarget)return;await saveDeckCover(ref,coverTarget,null);closeSheet();toast(`${coverTarget.name} uses its automatic cover again.`);};
@@ -5927,7 +5954,7 @@ A.loadAllData = async (t) => {
         }
       }
     });
-    msg(`${r.total - r.failed.length} cards loaded${r.failed.length ? `, ${r.failed.length} not found: ${r.failed.slice(0, 5).join(", ")}` : ""}.`);
+    msg(`${((n) => `${n} card${n === 1 ? "" : "s"}`)(r.total - r.failed.length)} loaded${r.failed.length ? `, ${r.failed.length} not found: ${r.failed.slice(0, 5).join(", ")}` : ""}.`);
   } finally {
     done();
   }
@@ -5943,7 +5970,7 @@ A.refreshPrices = async (t) => {
     if(!r.total)return toast("No cards to refresh.");
     if(r.refreshed){
       render();
-      toast(`Price data refreshed for ${r.refreshed} ${r.refreshed===1?'card':'cards'}.${r.failed?` ${r.failed} ${r.failed===1?'lookup':'lookups'} failed; saved prices were kept.`:''}${r.skipped?` ${r.skipped} cards were not checked.`:''}`);
+      toast(`Price data refreshed for ${r.refreshed} ${r.refreshed===1?'card':'cards'}.${r.failed?` ${r.failed} ${r.failed===1?'lookup':'lookups'} failed; saved prices were kept.`:''}${r.skipped?` ${r.skipped} ${r.skipped===1?'card was':'cards were'} not checked.`:''}`);
     }else toast("Couldn’t refresh prices. Saved prices have been kept.");
   } catch {
     if(current())toast("Couldn’t finish refreshing prices. Please try again.");
@@ -6068,15 +6095,15 @@ function drawImport() {
   $("#impError").textContent = "";
   const sel = impDraft.lots.filter((e) => e.include !== false);
   $("#impApply").disabled = impBusy || !sel.length || sel.some((e) => !e.name);
-  $("#impApply").textContent = `Import ${sumQty(sel)} cards`;
-  $("#impPreview").innerHTML = `<p class="small"><b>${impDraft.total}</b> copies · ${impDraft.lots.length} rows${impDraft.errors.length ? ` · <span class="warn-text">${impDraft.errors.length} lines skipped</span> <button class="link small" data-act="impErrors">download</button>` : ""} · ${esc(impDraft.source)}</p>
+  $("#impApply").textContent = `Import ${((n) => `${n} card${n === 1 ? "" : "s"}`)(sumQty(sel))}`;
+  $("#impPreview").innerHTML = `<p class="small">${((n) => `<b>${n}</b> ${n === 1 ? "copy" : "copies"}`)(impDraft.total)} · ${((n) => `${n} row${n === 1 ? "" : "s"}`)(impDraft.lots.length)}${impDraft.errors.length ? ` · <span class="warn-text">${((n) => `${n} line${n === 1 ? "" : "s"}`)(impDraft.errors.length)} skipped</span> <button class="link small" data-act="impErrors">download</button>` : ""} · ${esc(impDraft.source)}</p>
   ${impDraft.repeated ? `<div class="note warn">You imported this exact file before. Importing again adds these cards a second time. Use “Replace earlier import” if they’re the same physical cards.</div>` : ""}
-  ${impDraft.overlappingLots ? `<div class="note warn">${impDraft.overlappingLots} rows match cards already in your collection — they may be the same physical cards.</div>` : ""}
+  ${impDraft.overlappingLots ? `<div class="note warn">${((n) => n === 1 ? "1 row matches a card" : `${n} rows match cards`)(impDraft.overlappingLots)} already in your collection — ${impDraft.overlappingLots === 1 ? "it may be the same physical card" : "they may be the same physical cards"}.</div>` : ""}
   <div class="actions"><button class="btn ghost small" data-act="impVerify" ${impBusy ? "disabled" : ""}>${impBusy ? "Checking…" : "Check names & printings"}</button></div>
   <div class="list compact">${impDraft.lots
     .slice(0, 400)
     .map((e, i) => `<label class="mini-row"><span class="row"><input type="checkbox" data-change="impUse" data-i="${i}" ${e.include !== false ? "checked" : ""}><span class="ellip">${e.qty}× ${esc(e.name || "Unknown")} <span class="muted small">${esc(e.set || "")} ${esc(e.collectorNumber || "")} ${e.finish !== "nonfoil" ? esc(e.finish) : ""}</span></span></span><span class="muted small">${esc(e.review || "")}</span>${e.candidates?.length ? `<select data-change="impPrinting" data-i="${i}"><option value="">Pick printing</option>${e.candidates.map((c, j) => `<option value="${j}">${esc(c.set.toUpperCase())} #${esc(c.collector_number)}</option>`).join("")}</select>` : ""}</label>`)
-    .join("")}${impDraft.lots.length > 400 ? `<p class="muted small">…and ${impDraft.lots.length - 400} more rows.</p>` : ""}</div>`;
+    .join("")}${impDraft.lots.length > 400 ? `<p class="muted small">…and ${((n) => `${n} more row${n === 1 ? "" : "s"}`)(impDraft.lots.length - 400)}.</p>` : ""}</div>`;
 }
 C.impUse = (t) => {
   impDraft.lots[Number(t.dataset.i)].include = t.checked;
@@ -6143,7 +6170,7 @@ A.impApply = async () => {
         s.printings = { ...s.printings, ...(S.pendingPrintings || {}) };
         s.example = false;
       },
-      { msg: `${sumQty(rows)} cards imported.`, recovery: mode === "replace-all", guard: (s) => !applied(s) }, // checked inside the serialized write
+      { msg: `${((n) => `${n} card${n === 1 ? "" : "s"}`)(sumQty(rows))} imported.`, recovery: mode === "replace-all", guard: (s) => !applied(s) }, // checked inside the serialized write
     );
     if(saved===false||!mutationCurrent(scope))return;
     S.pendingPrintings = null;
@@ -6306,10 +6333,10 @@ function drawDeckImport() {
   const rows = V.rowsFor(d),
     t = rows.reduce((a, r) => ({ copies: a.copies + r.qty, covered: a.covered + r.covered, missing: a.missing + r.missing, gap: a.gap + (r.price ?? 0) * r.missing }), { copies: 0, covered: 0, missing: 0, gap: 0 }),
     unresolved = rows.filter((r) => !meta(r.name));
-  $("#dImpResults").innerHTML = `<div class="kpis small"><div class="kpi"><b>${t.copies}</b><span>cards</span></div><div class="kpi"><b>${t.covered}</b><span>you own</span></div><div class="kpi"><b>${usd(t.gap, 0)}</b><span>to finish</span></div></div>
+  $("#dImpResults").innerHTML = `<div class="kpis small"><div class="kpi"><b>${t.copies}</b><span>${t.copies === 1 ? "card" : "cards"}</span></div><div class="kpi"><b>${t.covered}</b><span>you own</span></div><div class="kpi"><b>${usd(t.gap, 0)}</b><span>to finish</span></div></div>
   ${dImp.side?.length ? `<p class="muted small">${hasCommander(d.format) ? `${sumQty(dImp.side)} sideboard cards left out (Commander has no sideboard).` : `+ ${sumQty(dImp.side)}-card sideboard, saved with the deck.`}</p>` : ""}
-  ${dImp.excluded ? `<p class="muted small">${dImp.excluded} maybeboard cards left out.</p>` : ""}
-  ${dImp.errors.length ? `<div class="note warn">${dImp.errors.length} lines skipped: ${dImp.errors.slice(0, 3).map((e) => esc("line " + e.line)).join(", ")}</div>` : ""}
+  ${dImp.excluded ? `<p class="muted small">${((n) => `${n} maybeboard card${n === 1 ? "" : "s"}`)(dImp.excluded)} left out.</p>` : ""}
+  ${dImp.errors.length ? `<div class="note warn">${((n) => `${n} line${n === 1 ? "" : "s"}`)(dImp.errors.length)} skipped: ${dImp.errors.slice(0, 3).map((e) => esc("line " + e.line)).join(", ")}</div>` : ""}
   ${unresolved.length ? `<div class="note warn">Not recognized: ${unresolved.slice(0, 8).map((r) => esc(r.name)).join(", ")}${unresolved.length > 8 ? "…" : ""}. You can save anyway and fix them later.</div>` : ""}
   <div class="list compact">${rows
     .sort((a, b) => a.name.localeCompare(b.name))
@@ -6342,7 +6369,7 @@ A.dImpPreview = async () => {
       const legends = dImp.cards.filter((c) => canLead(meta(c.name), formatOf($("#dImpFormat").value)));
       if (legends.length === 1) $("#dImpCommander").value = meta(legends[0].name).name;
     }
-    $("#dImpStatus").textContent = r.failed.length ? `${r.failed.length} names weren’t found.` : "Matched against your collection.";
+    $("#dImpStatus").textContent = r.failed.length ? `${((n) => `${n} name${n === 1 ? " wasn’t" : "s weren’t"}`)(r.failed.length)} found.` : "Matched against your collection.";
     btn();
   } catch (e) {
     dImp = null;
@@ -6412,7 +6439,7 @@ A.deckMenu = (t) => {
   const d = currentDeck();if(!d)return;
   const count=(d.cards||[]).reduce((n,r)=>n+(Number(r.qty)||0),0),images=(d.cards||[]).map(r=>cardImage(meta(r.name))).filter(Boolean);
   openSheet(
-    `<div class="context-menu context-deck">${contextHeader({kind:'Magic deck',name:d.name,meta:[formatOf(d.format).name,`${count} cards`].join(' · '),art:deckBoxMarkup(d,{images})})}
+    `<div class="context-menu context-deck">${contextHeader({kind:'Magic deck',name:d.name,meta:[formatOf(d.format).name,`${count} card${count === 1 ? "" : "s"}`].join(' · '),art:deckBoxMarkup(d,{images})})}
     ${deckContextShortcuts(d.id)}
     <details class="context-edit"><summary>${ICON.settings}<span>Edit deck<small>Name, format, budget & appearance</small></span>${ICON.chevron}</summary><div class="context-edit-body">
     <div class="grid2"><label class="span2">Name<input id="dmName" maxlength="100" value="${esc(d.name)}"></label><label class="span2">Format${formatSelect("dmFormat", d.format)}</label><label>Budget $<input id="dmBudget" type="number" min="0" value="${d.budget ?? 25}"></label><label>Focus<select id="dmStrategy">${options(["Auto", "Tokens", "Dragons", "Graveyard", "Spells", "Artifacts", "Lifegain", "Landfall", "Creature"].map((x) => [x, x]), d.strategy || "Auto")}</select></label></div>
@@ -6571,7 +6598,7 @@ A.refreshDeck = async (t) => {
   try {
     const r = await resolveNames(d.cards.map((c) => c.name), (m) => toast(m), true);
     await editDeck((x) => ({ ...x, cards: x.cards.map((c) => ({ ...c, name: r.matched.get(key(c.name)) || c.name })) }), { recordDeckWork: false });
-    toast(r.failed.length ? `${r.failed.length} cards not found: ${r.failed.slice(0, 3).join(", ")}` : "Card data and prices refreshed.");
+    toast(r.failed.length ? `${((n) => `${n} card${n === 1 ? "" : "s"}`)(r.failed.length)} not found: ${r.failed.slice(0, 3).join(", ")}` : "Card data and prices refreshed.");
   } finally {
     done();
   }
@@ -6718,7 +6745,7 @@ A.acqConfirm = async (t) => {
         }
         s.example = false;
       },
-      { msg: `${sumQty(picked)} cards added to your collection.` },
+      { msg: `${((n) => `${n} card${n === 1 ? "" : "s"}`)(sumQty(picked))} added to your collection.` },
     );
     if(saved===false||!mutationCurrent(scope))return;
     closeSheet();
@@ -7069,7 +7096,7 @@ A.ideaBudget = async (t) => {
     o.diagnostics = { ...plan.diagnostics, candidateLoads: loaded, warnings: plan.warnings.filter(w => !/heuristic|measured win rates/i.test(w)) };
     if (loaded.failed) o.diagnostics.warnings.push(`${loaded.failed} card-data lookups failed. Retry data before assuming the budget is the problem.`);
     o.custom = { ...idea.deck, budget: budget === Infinity ? null : budget, budgetBasis: "purchase", cards: plan.deck.cards, buildDiagnostics: o.diagnostics };
-    o.msg = `${plan.open ? "Incomplete draft" : "Complete 100-card list"}: ${plan.cost == null ? "purchase cost unverified" : `${usd(plan.cost)} for new copies currently listed`}${plan.open ? `; ${plan.open} slots still open` : ""}. Purchase budget: ${budget === Infinity ? "no cap" : usd(budget)}.`;
+    o.msg = `${plan.open ? "Incomplete draft" : "Complete 100-card list"}: ${plan.cost == null ? "purchase cost unverified" : `${usd(plan.cost)} for new copies currently listed`}${plan.open ? `; ${plan.open} slot${plan.open === 1 ? "" : "s"} still open` : ""}. Purchase budget: ${budget === Infinity ? "no cap" : usd(budget)}.`;
   } catch (e) {
     o.error = e.message || "The deck could not be built.";
     o.msg = `Build failed: ${o.error} No completed list is available to save.`;
@@ -7123,7 +7150,7 @@ A.ideaToDeck = async () => {
     let deck = withSnapshot(s.decks[i], "Before adding from an idea");
     for (const c of picked) if (!deck.cards.some((x) => key(x.name) === key(c.name))) deck = mergeDeckCard(deck, c.name, c.qty);
     s.decks[i] = deck;
-  }, { msg: `${picked.length} cards added to ${d.name}.` });
+  }, { msg: `${((n) => `${n} card${n === 1 ? "" : "s"}`)(picked.length)} added to ${d.name}.` });
 };
 A.ideaWish = async () => {
   const commit=scopedCommit();
@@ -7134,16 +7161,16 @@ A.ideaWish = async () => {
       const own = inventory(s.collection, c.name, s.decks).available;
       if (!s.wishlist.some((w) => key(w.name) === key(c.name))) s.wishlist.push({ id: uid(), name: c.name, qty: own + c.qty, finish: "nonfoil" });
     }
-  }, { msg: `${picked.length} cards added to your wishlist.` });
+  }, { msg: `${((n) => `${n} card${n === 1 ? "" : "s"}`)(picked.length)} added to your wishlist.` });
 };
 A.ideaOwn = async () => {
   const commit=scopedCommit();
   const picked = ideaPicked();
   if (!picked.length) return toast("Tick the cards you own.");
-  if (!await ask(`Add ${sumQty(picked)} cards to your collection as cards you own?`)) return;
+  if (!await ask(`Add ${((n) => `${n} ${n === 1 ? "card to your collection as a card" : "cards to your collection as cards"}`)(sumQty(picked))} you own?`)) return;
   await commit((s) => {
     for (const c of picked) s.collection.push({ id: uid(), name: c.name, qty: c.qty, set: "", collectorNumber: "", finish: "nonfoil", language: "en", condition: "Near Mint", location: "", reserved: 0, printingId: null, printingVerified: false, nameVerified: !!meta(c.name), raw: { acquisition: "Added from deck idea" } });
-  }, { msg: `${sumQty(picked)} cards added to your collection.` });
+  }, { msg: `${((n) => `${n} card${n === 1 ? "" : "s"}`)(sumQty(picked))} added to your collection.` });
 };
 A.ideaBuy = () => {
   const d = ideaDeck(),
@@ -7212,7 +7239,7 @@ A.mtgProven = (t) => {
     key: d.key,
     title: d.name,
     sub: `${esc(d.place)} · ${esc(d.event)} · ${d.players} players${d.player ? " · " + esc(d.player) : ""}${d.record ? " · " + esc(d.record) : ""}${d.date ? " · " + esc(d.date) : ""}`,
-    evidence: `Tournament-backed · ${esc(label)} · last ${data.days} days · compared with ${data.decks.length} lists from ${data.coverage?.events || 0} events · ${esc(data.source)}`,
+    evidence: `Tournament-backed · ${esc(label)} · last ${data.days} days · compared with ${((n) => `${n} list${n === 1 ? "" : "s"}`)(data.decks.length)} from ${((n) => `${n} event${n === 1 ? "" : "s"}`)(data.coverage?.events || 0)} · ${esc(data.source)}`,
     attribution: `${{ "Magic Online (official decklists)": `Decklist from <a href="https://www.mtgo.com/decklists" target="_blank" rel="noopener">Magic Online</a> (Wizards of the Coast).`, "MTGTop8 (competitive Commander)": `Decklist from <a href="https://www.mtgtop8.com/format?f=cEDH" target="_blank" rel="noopener">MTGTop8</a>; most events are reported through TopDeck.gg.` }[data.source] || `Data provided by <a href="https://topdeck.gg" target="_blank" rel="noopener">TopDeck.gg</a>.`} Prices are Scryfall’s TCGplayer estimates.`,
     sourceUrl: d.url || d.eventUrl,
     formatLabel: `Magic · ${label}`,
@@ -7294,7 +7321,7 @@ A.loadPrecons = async () => {
   try {
     const j = await fetchJSON("https://mtgjson.com/api/v5/DeckList.json");
     P.index = (j.data || []).filter((d) => typeof d.fileName === "string" && typeof d.name === "string");
-    P.msg = `${P.index.length} products. Search by the name on the box.`;
+    P.msg = `${P.index.length} product${P.index.length === 1 ? "" : "s"}. Search by the name on the box.`;
   } catch (e) {
     P.msg = "Couldn’t reach MTGJSON (" + e.message + "). You can still upload a precon’s .json or text list with “Save a deck idea”.";
   } finally {
@@ -7400,7 +7427,7 @@ A.fillRun = async () => {
     const c = await loadCandidates(d, F.budget || 0.5, msg);
     F.plan = completionPlan(d, S.state.collection, S.state.decks, S.catalog, { budget: F.budget, landTarget: F.lands, preferOwned: true, simple: F.simple, price: c => priceOf(c.name) });
     F.plan.base = JSON.stringify(d.cards);
-    F.msg = `${c.loaded} candidates checked. ${F.plan.open ? F.plan.open + " slots still open — try a bigger budget." : "Review, then add."}`;
+    F.msg = `${((n) => `${n} ${n === 1 ? "candidate" : "candidates"}`)(c.loaded)} checked. ${F.plan.open ? F.plan.open + (F.plan.open === 1 ? " slot" : " slots") + " still open — try a bigger budget." : "Review, then add."}`;
   } catch (e) {
     F.msg = e.message;
   } finally {
@@ -7427,7 +7454,7 @@ A.fillApply = async () => {
     d = currentDeck();
   if (!F.plan || F.deckId !== d.id) return;
   if (F.plan.base !== JSON.stringify(d.cards)) return toast("The deck changed — run the recommendation again.");
-  const label = `Filled ${sumQty(F.plan.additions)} slots (${F.budget ? "$" + F.budget : "owned only"})`;
+  const label = `Filled ${((n) => `${n} slot${n === 1 ? "" : "s"}`)(sumQty(F.plan.additions))} (${F.budget ? "$" + F.budget : "owned only"})`;
   await editDeck((x) => withSnapshot({ ...withSnapshot(x, "Before filling slots"), cards: F.plan.deck.cards }, label, { spent: F.plan.cost || 0 }), { msg: "Cards added. Compare in Versions." });
   F.plan = null;
   S.ui.versions = { a: null, b: "current" };
@@ -7475,7 +7502,7 @@ A.upRun = async () => {
       U.plans[b] = plan;
     }
     U.base = JSON.stringify(d.cards);
-    U.msg = `${c.loaded} candidates compared${r.failed.length || c.failed ? " (some lookups failed)" : ""}. Read each cut before applying.`;
+    U.msg = `${c.loaded} candidate${c.loaded === 1 ? "" : "s"} compared${r.failed.length || c.failed ? " (some lookups failed)" : ""}. Read each cut before applying.`;
   } catch (e) {
     U.msg = e.message;
   } finally {
@@ -7866,7 +7893,7 @@ A.restoreRecovery=async t=>{
   const current=()=>!accountLocked&&generation===accountGeneration&&(cloudInfo().user?.id||null)===owner;
   const item=await recoverySnapshot(t.dataset.id);if(!item)return toast('That recovery copy is not available in this account.');
   const summary=recoverySummary(item.state);
-  if(!await ask(`Restore ${summary.copies} card copies, ${summary.decks} decks and ${summary.wishlist} wishlist entries across all games from ${new Date(item.createdAt).toLocaleString()}? ${owner?"This replaces this account's current workspace and will sync to your other devices.":"This replaces the guest workspace on this device only."} Your current workspace will be saved as another recovery copy first.`))return;
+  if(!await ask(`Restore ${summary.copies} card ${summary.copies === 1 ? "copy" : "copies"}, ${summary.decks} deck${summary.decks === 1 ? "" : "s"} and ${summary.wishlist} wishlist ${summary.wishlist === 1 ? "entry" : "entries"} across all games from ${new Date(item.createdAt).toLocaleString()}? ${owner?"This replaces this account's current workspace and will sync to your other devices.":"This replaces the guest workspace on this device only."} Your current workspace will be saved as another recovery copy first.`))return;
   try{
     if(await replaceWorkspace(item.state,{recovery:true,guard:current,notify:true,stamp:true,kind:'recovery-restore'})===false)return;
     render();toast('Recovery copy restored. Your previous workspace remains in Recovery.');
@@ -7881,7 +7908,7 @@ async function readBackup(file) {
 C.checkBackup = async (t) => {
   try {
     const { next } = await readBackup(t.files[0]);
-    $("#backupCheck").textContent = `✓ Valid backup: ${recoverySummary(next).copies} card copies, ${recoverySummary(next).decks} decks across all games, exported ${next.exportedAt ? new Date(next.exportedAt).toLocaleString() : "date unknown"}.`;
+    $("#backupCheck").textContent = `✓ Valid backup: ${((s) => `${s.copies} card ${s.copies === 1 ? "copy" : "copies"}, ${s.decks} deck${s.decks === 1 ? "" : "s"}`)(recoverySummary(next))} across all games, exported ${next.exportedAt ? new Date(next.exportedAt).toLocaleString() : "date unknown"}.`;
   } catch (e) {
     $("#backupCheck").textContent = "✕ Not a valid backup: " + e.message;
   }
@@ -7891,7 +7918,7 @@ C.restoreBackup = async (t) => {
   const current=()=>!accountLocked&&cloudInfo().user?.id===owner&&accountGeneration===generation;
   try {
     const { next, cache } = await readBackup(t.files[0]);
-    if (!await ask(`Replace the workspace across all games with ${recoverySummary(next).copies} card copies and ${recoverySummary(next).decks} decks from this backup? ${owner?"The restored workspace will sync to your other devices.":"This changes guest data on this device only."} Your current data is saved as a recovery copy first.`)) return;
+    if (!await ask(`Replace the workspace across all games with ${((s) => `${s.copies} card ${s.copies === 1 ? "copy" : "copies"} and ${s.decks} deck${s.decks === 1 ? "" : "s"}`)(recoverySummary(next))} from this backup? ${owner?"The restored workspace will sync to your other devices.":"This changes guest data on this device only."} Your current data is saved as a recovery copy first.`)) return;
     if(!current())return;
     for (const [k, c] of Object.entries(cache)) if (!S.catalog[k]) S.catalog[k] = slim(c);
     S.catalogDirty = true;
@@ -7911,7 +7938,7 @@ A.undoRestore = async () => {
   if(!current())return;
   if (!raw) return toast("No recovery copy yet.");
   const next = normalize(raw);
-  if (!await ask(`Switch to the recovery copy saved ${next.lastSavedAt?new Date(next.lastSavedAt).toLocaleString():"at an unknown date"} across all games (${recoverySummary(next).copies} card copies, ${recoverySummary(next).decks} decks)? ${owner?"The restored workspace will sync to your other devices.":"This changes guest data on this device only."} What you have now is saved as another recovery copy first.`)) return;
+  if (!await ask(`Switch to the recovery copy saved ${next.lastSavedAt?new Date(next.lastSavedAt).toLocaleString():"at an unknown date"} across all games (${((s) => `${s.copies} card ${s.copies === 1 ? "copy" : "copies"}, ${s.decks} deck${s.decks === 1 ? "" : "s"}`)(recoverySummary(next))})? ${owner?"The restored workspace will sync to your other devices.":"This changes guest data on this device only."} What you have now is saved as another recovery copy first.`)) return;
   if(await replaceWorkspace(next, { recovery: true, guard:current, notify:true, stamp:true, kind:"restore" })===false)return;
   render();
   toast("Recovery copy restored.");
@@ -8020,9 +8047,9 @@ async function storageDetail() {
   try {
     const s=await persistenceStatus(),images=await cachedImages().catch(()=>({available:false,count:0}));
     if(!el?.isConnected||generation!==accountGeneration||(cloudInfo().user?.id||null)!==owner)return;
-    el.textContent=`${s.usage!==undefined?`${(s.usage/1048576).toFixed(1)} MB used by this site`:'Storage estimate unavailable'}${s.quota?` · about ${(s.quota/1048576).toFixed(0)} MB allowed`:''}. ${s.persistent?'Browser cleanup protection is enabled.':s.persistent===false?'Device data may be removed by the browser under storage pressure.':'Browser cleanup protection could not be checked.'}`;
+    el.textContent=`${s.usage!==undefined?`${storageSize(s.usage)} used by this site`:'Storage estimate unavailable'}${s.quota?` · about ${storageSize(s.quota,0)} allowed`:''}. ${s.persistent?'Browser cleanup protection is enabled.':s.persistent===false?'Device data may be removed by the browser under storage pressure.':'Browser cleanup protection could not be checked.'}`;
     let text='Unavailable',batch='Unavailable';
-    try{text=`~${(localStorageFootprint()*2/1048576).toFixed(1)} MB`;const scan=batchStorageSummary();batch=`${scan.count} pending · ~${(scan.chars*2/1048576).toFixed(1)} MB`;}catch{}
+    try{text=`~${storageSize(localStorageFootprint()*2)}`;const scan=batchStorageSummary();batch=pendingScans(scan.count,scan.chars*2);}catch{}
     if(breakdown?.isConnected)breakdown.innerHTML=`<div><span>Pending scan captures</span><b>${esc(batch)}</b></div><div><span>Local browser data</span><b>${esc(text)}</b></div><div><span>Downloaded images</span><b>${images.available?images.count+' cached':'Unavailable'}</b></div><p class="foot">Sizes are estimates. Pending scans use a separate browser limit from total site storage. Other accounts’ pending scans are preserved.</p>`;
   } catch {if(el?.isConnected)el.textContent='Storage details are unavailable. Your saved data has not been changed.';}
 }

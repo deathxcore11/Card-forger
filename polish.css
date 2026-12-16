@@ -299,6 +299,7 @@ body.glass .chip.dark:not(.on):not(.pick.on) { background-color: #0000008c; bord
 
 /* Fix pass (audit 28 Oct): one guide banner look, Ask in dark glass, Collection on one row, a small condition chip. */
 .context-guide{border-color:var(--glass-line,var(--line));background:linear-gradient(160deg,#ffffff0b,#fff0 45%),var(--glass,var(--panel));backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.context-guide .link{white-space:nowrap}
 body[data-view="scan"] #content>.context-guide{margin:12px 14px 0}
 :root:not([data-theme="light"]) :is(.ask-launch,.home-ai-submit){color:#f6e7c4;background:radial-gradient(circle at 35% 30%,#ffffff1f,transparent 55%),#14161ccc;border:1px solid #e8b95b8c;box-shadow:inset 0 1px 0 #ffffff1a,0 0 0 3px #e8b95b14,0 6px 18px #0006;animation:none}
 :root:not([data-theme="light"]) :is(.ask-launch,.home-ai-submit):hover{color:#fff4d6;border-color:#f6dfa8}
@@ -728,6 +729,10 @@ body.glass :is(.guide-along-row, .guide-link) { background: linear-gradient(160d
 #sheetBody > .cs-bleed > .soft { -webkit-mask-image: linear-gradient(180deg, #000 calc(var(--hero-h) - 10px), transparent calc(var(--hero-h) + 130px)); mask-image: linear-gradient(180deg, #000 calc(var(--hero-h) - 10px), transparent calc(var(--hero-h) + 130px)); }
 #sheetBody > .cs-bleed > .soft .cs-bleed-fit { filter: blur(6px) saturate(1.15) brightness(.9); }
 #sheetBody > .cs-bleed::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 0, transparent calc(var(--hero-h) * .45), #0a0b1047 calc(var(--hero-h) * .85), #0a0b1061 var(--hero-h), #0a0b1099 calc(var(--hero-h) + 70px), #0a0b10a8 calc(var(--hero-h) + 220px), #0a0b10b3 100%); }
+/* Light theme: the art behind a card page fades to the sheet's light colour, not to dark, so the dark text on the first panels stays readable. */
+:root[data-theme="light"] #sheetBody > .cs-bleed::after { background: linear-gradient(180deg, transparent 0, transparent calc(var(--hero-h) * .45), #f6f9fd66 calc(var(--hero-h) * .85), #f6f9fdb3 var(--hero-h), #f6f9fde0 calc(var(--hero-h) + 70px), #f6f9fdeb calc(var(--hero-h) + 220px), #f6f9fdf2 100%); }
+:root[data-theme="light"] #sheetBody > .cs-bleed > .cs-bleed-glow > :is(img, .pk-crop) { filter: blur(40px) saturate(1.25) brightness(1.05); }
+:root[data-theme="light"] #sheetBody > .cs-bleed > .frost .cs-bleed-fit { filter: blur(18px) saturate(1.2) brightness(1); }
 /* A card page's art waits for its picture, then comes in once (app.js settleSheetArt): the header art and its glass
    together, the big card on its own. The glass shares the header's entrance too, so it never shows ahead of the art. */
 #sheetBody[data-settling~="art"] > .cs-bleed > span, #sheetBody[data-settling~="art"] > .cs-banner > .cs-hero > .cs-art, #sheetBody[data-settling~="card"] .cd-img .cd-zoom { opacity: 0; }
@@ -802,3 +807,122 @@ body.glass :is(.guide-along-row, .guide-link) { background: linear-gradient(160d
 .answer-card .answer-fact { margin:0; display:flex; flex-direction:column; gap:2px; }
 .answer-card .answer-fact small { font-size:10px; font-weight:800; letter-spacing:.1em; text-transform:uppercase; color:var(--muted); }
 .answer-card .answer-fact b { font-size:19px; line-height:1.25; color:var(--gold); overflow-wrap:anywhere; }
+/* Home meta card on a phone: the art credit keeps its own line above the words (as on the news card and the empty card), so it never sits on the eyebrow. */
+@media (max-width: 599px) {
+  #content .home-meta-card:not(.home-meta-empty) .home-meta-copy { padding-top: 34px; }
+  #content .home-meta-stage .home-meta-card .community-art .community-art-caption { max-width: calc(100% - 24px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+/* Nothing pinned to the bottom of the screen may sit on the bottom menu (15 Dec 2026, the same kind as the 15 Nov report
+   of a message covering a button and the menu). The menu shows up to 1199px wide, but these rules still assumed it
+   ended at 700 or 900, and the pop-up message had lost its offset altogether. Measured in a browser on the live code:
+   the message sat 18px from the bottom at every width, hid Collection, Search and Decks for about four seconds and took
+   their taps; from 701 to 1199 the Collection selection tray stuck behind the menu, and from 900 to 1199 the Compare
+   tray lay on it. Only a message on the main page moves: inside an open sheet or dialog it lives in that dialog and
+   keeps its place, the Scan screen keeps its own rules, and nothing changes during a match. */
+@media(max-width:1199px){
+ body:where(:not([data-view="scan"]):not(.practice-table-open)) :where(#app)>#toast{bottom:calc(var(--nav-h) + env(safe-area-inset-bottom) + 14px)}
+ body:where(:not(.practice-table-open)) .cs-challenge-letter{bottom:calc(var(--nav-h) + env(safe-area-inset-bottom) + 14px)}
+}
+@media(min-width:701px) and (max-width:1199px){.batch-tray{bottom:calc(var(--nav-h) + env(safe-area-inset-bottom) + 18px)}}
+@media(min-width:900px) and (max-width:1199px){.compare-tray{bottom:calc(90px + env(safe-area-inset-bottom))}}
+/* While one of those trays is up, the message sits above the tray, never on its buttons (it covered Move, Add to deck,
+   Wishlist and Compare). The selection tray is two rows of buttons on a phone and one row from 600 wide. */
+body:has(:where(#content) .batch-tray) :where(#app)>#toast{bottom:94px}
+body.choosing-compare :where(#app)>#toast{bottom:112px}
+@media(max-width:1199px){
+ body:has(:where(#content) .batch-tray) :where(#app)>#toast{bottom:calc(var(--nav-h) + env(safe-area-inset-bottom) + 94px)}
+ body.choosing-compare :where(#app)>#toast{bottom:calc(env(safe-area-inset-bottom) + 178px)}
+}
+@media(max-width:700px){body:has(:where(#content) .batch-tray) :where(#app)>#toast{bottom:218px}}
+/* A bar pinned just above the bottom menu stands where the message would show: the Play lobby's deck bar (Inspect and
+   Play) and the "apply swaps" summary of a deck's Fill panel. Moving the message up off the menu (above) put it on those
+   bars' buttons for about four seconds, and Play itself raises one ("Choose both Practice decks first."). While such a
+   bar is on the page the message shows at the top, as it already does in Scan while its selection bar is open: under
+   the header on a deck page, and in the Play lobby in the header's empty middle, so it does not lie on the screen's
+   title either. The summary also kept its 12px from the bottom between 900 and 1199px, which is behind the menu. */
+body:has(:where(#content) :is(.pl-startbar,.sticky-summary,.sticky-bar)) :where(#app)>#toast{bottom:auto;top:calc(env(safe-area-inset-top) + 76px)}
+body:has(:where(#content) .pl-startbar) :where(#app)>#toast{top:calc(env(safe-area-inset-top) + 8px)}
+@media(min-width:900px) and (max-width:1199px){.sticky-bar,.sticky-summary{bottom:calc(var(--nav-h) + env(safe-area-inset-bottom) + 8px)}}
+/* A label on two lines where its neighbours sit on one (bug hunt, 15 Dec 2026; found by reading every tab, chip and
+   button in a browser at 344, 360 and 390 wide). The tabs of these two strips share their row in equal parts, and the
+   longest label did not fit its part although the row had room for all of them on one line: "Meta decks" broke at 344
+   and 360 wide (the three Decks tabs need 282px, the row has 308px at 344), "Create account" at 344 (the two need
+   201px, the row has 258px). Kept on one line, the long tab takes the few pixels it needs from its neighbours and the
+   row keeps its height. At 320 wide the Decks tabs still fit, by 2px (282px in a row of 284px); under that the row is
+   too narrow, so there a label may wrap as before. */
+@media (min-width: 320px) { .seg > button[data-act="decksTab"], .auth-tabs > button { white-space: nowrap; } }
+/* The line above the search results: the count is a sentence and may wrap; the link beside it is a label, and the
+   sentence squeezed it onto two lines on every phone in Yu-Gi-Oh! and Pokémon ("Save this" / "search"). */
+.row.between > .link:is([data-act="tSaveSearch"], [data-act="dbSave"]) { flex: none; white-space: nowrap; }
+/* "Try a turn" on a deck's Rules page: the six step buttons stood three in a row from 381px wide, but three in a row
+   hold their labels on one line only from 480 ("2. Upkeep & draw" needs 126px; at 390 wide a button was 101px, at 430
+   it was 115px). Up to there they stand two in a row, as they already did on the narrowest phones. */
+@media (max-width: 479px) { .rule-learning .learn-step-rail { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Two tab rows that ran off the right edge on a phone (bug hunt, 16 Dec 2026; read on the live site at 344 to 430 wide).
+   Settings: the five sections need 337px at their 8px side room and the row has 312px at 360 wide, so the last one read "HEL".
+   Up to 385 wide the tabs now share the row: each grows by the same amount from a 3px side room, which comes to about 6px a
+   side at 360 and to about the old 8px at 385. Under 331 wide the row is too narrow for the five words and scrolls as before.
+   The red dot for unread release notes keeps to its word, Data: with the tabs this close its 5px lead-in left it midway
+   between DATA and HELP at 344 wide, where it could be read as Help's. */
+@media (max-width: 385px) { .c-settings .settings-tabs button { flex: 1 0 auto; padding-inline: 3px; } .c-settings .settings-tabs .release-dot { margin-inline-start: 0; } }
+/* Sets: the four release families need 396px with their icons and the row has 300px at 360 wide, so "All sets" lay wholly
+   off the screen with nothing to show it was there (in Yu-Gi-Oh! and Pokémon not even a cut letter). On a phone these tabs
+   now go without their icons, as the card page's tabs do, and share the row from a 3px side room: all four are on screen
+   from 320 wide (7px a side at 344, 9px at 360). Only the Sets page's row: Play's Achievements and set Format rows are
+   built from the same strip, hold up to 13 tabs and scroll by design, so they keep their icons and their side room. */
+@media (max-width: 480px) { .set-browser-quick[aria-label="Release families"] > button .label-ico { display: none; } .set-browser-quick[aria-label="Release families"] > button { padding-inline: 3px; } }
+/* A pop-up message is centred from the screen's middle (left: 50%), and a box placed that way sizes itself in the room
+   to the right of that point: half the screen. So on a phone no message could be wider than half the screen (179px at
+   360 wide), whatever its max-width allows (336px there): "−1 Counterspell" with its Undo button wrapped onto two
+   lines, and a sentence stood four lines tall over the page. A message now takes the width its words need, up to that
+   max-width. The Settings dialog and the scanner give their message a width of their own, and keep it. */
+#toast { width: max-content; }
+/* A single word too long for the message breaks inside the box, but only where the box cannot hold it: under 360
+   wide. The longest name in the game is one word of 31 letters (Asmoranomardicadaistinaculdacar); beside Undo it
+   pushed the button 7px out through the box's edge on a 344px phone. From 360 wide the box (336px) holds that word
+   whole on its own line with Undo beside it, 9px inside the box's edge (seen 16 Dec 2026), so there the word stays
+   whole: breaking it at every width split the name over three lines at 360, where the page's rule is that no label
+   breaks inside a word. The scanner's message already breaks such a word. */
+@media (max-width: 359.98px) { #toast > span { min-width: 0; overflow-wrap: anywhere; } }
+/* A message never rises under the finger (16 Dec 2026). Lifted off the bottom menu, it shows where a list's last rows
+   stand, and it takes taps: at 360 wide the second of two quick taps on a row's minus button landed on the message's
+   Undo button, which had risen under the finger, and the first tap was taken back (four copies stayed four). Where a
+   message would rise onto the spot just pressed, the page gives it this class and it shows under the header instead,
+   the place it already has on pages with a bar pinned at the foot. The scanner and a practice table keep their own
+   places, and a message inside a sheet or dialog is not moved. */
+html body:not([data-view="scan"]):not(.practice-table-open) #app > #toast.toast-top { bottom: auto; top: calc(env(safe-area-inset-top) + 76px); }
+/* A binder pocket's star stands on the picture's lower right corner and reaches down toward the card's name. Its foot
+   stood 4.3px inside the name's line, and the tallest letters begin 2.3px down that line, so the star covered the
+   tops of a name's last letters wherever the name reached under it ("The One Ring", "Lightning B…": 288 covered
+   pixels over nine pockets at three pixels a point, measured on the live site at 360 wide). Four pixels higher, its
+   foot stops where the name's line begins, two pixels short of those letters.
+   Only up to 540 wide. There a pocket's picture is at most 182.5px tall (measured at each width), and the star at
+   its old height already hides the whole of a creature's power and toughness, so the lift costs nothing. On a wider
+   screen the picture grows to 261px, the old star only touches the foot of those numbers, and four pixels higher it
+   hid their lower third ("15/15", a planeswalker's loyalty: seen at 1280 wide). So from 541 wide the star keeps its
+   old place. */
+@media (max-width: 540px) { .pocket-star { bottom: 35px; } }
+/* A copy saved by name only shows the card's standard picture (owner's decision, 16 Dec 2026). Where the picture
+   is large enough to carry words (Gallery) the mark sits on it, in the Wishlist mark's dress, at the lower left:
+   over the borrowed card's own collector line, and clear of the power and toughness box a centred mark covers.
+   The mark is sized from the picture it sits on (.any-mark is the picture's own box): at a fixed 10px it was 96px
+   wide and covered the whole foot of the 103px pictures of the Small card size, power box and all. Its type, its
+   side room and its place now keep their share of the picture's width up to their full sizes, which a picture
+   reaches at 148px wide, so the mark ends about 73% of the way across at the widest. The plain sizes written first
+   are for a browser without container units; there the mark may not pass the picture's edge either.
+   In Gallery the mark says what the row's "Exact printing unavailable" line says, so that line rests while the mark
+   shows. Beside a small thumbnail (Compact, List) the row's own line already reads "ANY PRINTING", so the mark is
+   not repeated there. */
+.any-mark { position: absolute; inset: 0; z-index: 3; container-type: inline-size; pointer-events: none; }
+.any-tag { position: absolute; left: 6px; left: clamp(3px, 4.1cqi, 6px); bottom: 4px; bottom: clamp(2px, 2.7cqi, 4px); max-width: calc(100% - 12px); overflow: hidden; text-overflow: ellipsis; padding: 1px 8px; padding-inline: clamp(4px, 5.4cqi, 8px); border-radius: 99px; font-size: 10px; font-size: clamp(6.8px, 7.3cqi, 10px); line-height: 1.3; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; background: rgba(10, 10, 16, .82); color: #e8e2d2; box-shadow: inset 0 0 0 1px rgba(232, 226, 210, .34); }
+.display-list:not(.view-gallery *) .any-mark { display: none; }
+#content.view-gallery .display-list .lot:has(.any-mark) .lot-info > .tag.muted { display: none; }
+/* A binder pocket's line under the name holds about sixteen letters on a phone. For a copy saved by name only it
+   reads "Any printing", then the finish of a foil or etched copy where the line has room for the whole of it
+   ("Any printing · foil" needs 71px of the 74px line at 360 wide). Where it has not (69px at 344 wide; "etched"
+   needs 87px, more than any phone's pocket) the finish wraps as one piece under the line, out of the one-line box,
+   and the line reads "Any printing": no word is cut. The box stays one line tall on purpose: a third caption line
+   makes the pocket taller, and the star is placed from the pocket's foot, so it would slide over the names of
+   that whole row. */
+.pocket-caption small.any-version { white-space: normal; line-height: 1.45; max-height: 1.45em; }
+.pocket-caption small.any-version > span { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: top; }

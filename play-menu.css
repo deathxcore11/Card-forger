@@ -1720,6 +1720,20 @@ body.practice-table-open .ach-toast{top:calc(env(safe-area-inset-top,0px) + 12px
 .pe-booster--real::before,.pe-booster--real::after,.pe-booster--real>.pe-booster-art,.pe-booster--real>.pe-booster-band,.pe-booster--real>.pe-booster-sheen{display:none}
 .pe-booster-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:50% 100%;filter:drop-shadow(0 14px 18px #000a)}
 .pe-booster--real.pe-booster--collector .pe-booster-photo{filter:drop-shadow(0 0 10px #c9a4ff99) drop-shadow(0 14px 18px #000a)}
+/* A set without a bundled photo wears, in this order, the pack that opens (pack-preview.js): the web photo of its real booster,
+   in the opener's own pack shape (sets-ui.css .pack-wrap-art) and trimmed the same way; the wrapper the opener draws around
+   the set's own art (sets-ui.css .pack-tpl) when the server has no photo; the tile's own wrapper when that art cannot load
+   either. Each stands on the tile's foot like a bundled photo, and the drawn wrapper's name scales with the tile. A web
+   photo shows once it is final (data-shown, app.js), so its untrimmed copy never does. */
+.pe-booster.pe-booster--web,.pe-booster.pe-booster--tpl{background:none;box-shadow:none;overflow:visible;border-radius:0}
+.pe-booster--web::before,.pe-booster--web::after,.pe-booster--web>.pe-booster-art,.pe-booster--web>.pe-booster-band,.pe-booster--web>.pe-booster-sheen,.pe-booster--tpl::before,.pe-booster--tpl::after,.pe-booster--tpl>.pe-booster-art,.pe-booster--tpl>.pe-booster-band,.pe-booster--tpl>.pe-booster-sheen{display:none}
+.pe-booster:not(.pe-booster--web)>.pe-booster-web,.pe-booster:not(.pe-booster--tpl)>.pe-booster-tpl{display:none}
+.pe-booster-web{position:absolute;bottom:0;left:50%;height:100%;aspect-ratio:400/734;transform:translateX(-50%);filter:drop-shadow(0 14px 18px #000a)}
+.pe-booster-web>.pack-wrap-art{background:none}
+.pe-booster-web img:not([data-shown]){visibility:hidden}
+.pe-booster-tpl{position:absolute;left:0;right:0;bottom:0;aspect-ratio:2/3;container-type:inline-size;filter:drop-shadow(0 14px 18px #000a)}
+.pe-booster-tpl .pack-wrap-brand{font-size:8px;font-size:5.3cqw;gap:2px;gap:1.5cqw}
+.pe-booster--web.pe-booster--collector .pe-booster-web,.pe-booster--tpl.pe-booster--collector .pe-booster-tpl{filter:drop-shadow(0 0 10px #c9a4ff99) drop-shadow(0 14px 18px #000a)}
 /* Land styles (play-econ-ui.js landPicker, Randall 16 Nov 2026): the styles of one basic land where the card grid was. */
 .pe-basic i{position:absolute;right:6px;bottom:5px;font-style:normal;font-weight:800;font-size:11px;color:var(--gold);text-shadow:0 1px 6px #000}
 .pe-basic.on{border-color:var(--gold);box-shadow:0 0 0 2px rgba(229,196,126,.35)}

@@ -5154,6 +5154,21 @@ body[data-view="home"] #content > #homeHero.home-art-header{background:none}
 .today-pack .pack-crimp-band.top{top:0}.today-pack .pack-crimp-band.bottom{bottom:0}
 .today-pack.pack-generic .pack-crimp-band,.today-pack.pack-art-unavailable .pack-crimp-band{display:block}
 .today-pack.pack-generic>img{inset:9% 0;height:82%;object-position:50% 18%;filter:saturate(1.1) contrast(1.05)}
+/* Home's daily pack and the pack that opens are one pack with one picture (Randall 15 Dec: Home showed the web photo of the real
+   booster, the opener a drawn pack; the photo is "the good one", the drawn pack "a place holder"). Both show the real photo
+   wherever one loads. Only when none does, Home draws the opener's wrapper around the set's own art (sets-ui.css .pack-tpl)
+   at its own size: that wrapper is 2:3 with its own foil and outline, so the photo's backing, round corners and game-colour
+   foil step aside and the sheen keeps to the wrapper's outline; the words on its band scale with the pack's width. A photo
+   shows once it is final (data-shown, app.js), so its untrimmed copy never shows first and jumps. */
+.today-pack>img[data-pack-art]:not([data-shown]){visibility:hidden}
+.today-pack{--today-pack-w:64px}
+@media(min-width:900px){.today-pack{--today-pack-w:76px}}
+.today-pack.pack-tpl{aspect-ratio:2/3;border-radius:0;background:none}
+.today-pack.pack-tpl>.today-pack-wrap,.today-pack:not(.pack-tpl)>.today-pack-tpl{display:none}
+.today-pack.pack-tpl::after{-webkit-mask:url(./assets/packs/pack-template.webp) center/100% 100% no-repeat,url(./assets/packs/pack-window.png) center/100% 100% no-repeat;mask:url(./assets/packs/pack-template.webp) center/100% 100% no-repeat,url(./assets/packs/pack-window.png) center/100% 100% no-repeat}
+.today-pack.pack-tpl .pack-wrap-brand{font-size:calc(var(--today-pack-w)*.053);gap:calc(var(--today-pack-w)*.015)}
+.today-pack.pack-has-sub .pack-wrap-brand{gap:calc(var(--today-pack-w)*.022)}
+.today-pack.pack-has-sub .pack-wrap-brand>b{font-size:calc(var(--today-pack-w)*.05)}
 
 .release-dot{display:inline-block;flex:none;width:8px;height:8px;border-radius:50%;background:#ef5261;box-shadow:0 0 0 2px var(--surface);margin-inline:5px}.profile-menu>.release-dot{position:absolute;top:4px;right:2px;width:10px;height:10px}.settings-release{margin:16px 0;padding:12px 0;border-block:1px solid var(--line)}.settings-release h3{font-size:1rem;margin:0}.settings-release summary{padding-block:12px;min-height:44px;cursor:pointer}.settings-release li{margin-block:8px}
 /* Brand actions stay consistent across game accents. Artwork supplies character. */
@@ -5721,6 +5736,7 @@ body[data-game="ygo"] .card-grid .tile-chrome { aspect-ratio: 59 / 86; }
 .wc-draw>h3{margin:0 0 10px}
 .wc-open svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px;margin-right:6px}
 .wc-open{border-color:rgba(232,206,135,.55)!important;color:#e8ce87!important}
+:root[data-theme="light"] .wc-open{border-color:#67440780!important;color:#674407!important}
 .war-chest-dialog{width:min(560px,94vw);max-height:calc(100dvh - 2*max(40px,env(safe-area-inset-top,0px),env(safe-area-inset-bottom,0px)));padding:0;border:0;border-radius:26px;background:transparent;overflow:auto}
 .war-chest-dialog::backdrop{background:#06070acc;backdrop-filter:blur(10px)}
 .war-chest-dialog .war-chest{padding-top:64px}

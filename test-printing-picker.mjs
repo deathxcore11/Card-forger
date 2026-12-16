@@ -94,7 +94,7 @@ try {
  C.printingPickerFilter({dataset:{field:'finish'},value:'foil'});
  resolveFirst({cards:[mtg],nextCursor:'page-2',complete:false});await pending;
  assert.equal(controller.state.rows.length,3);assert.equal(controller.state.filters.finish,'foil');
- assert.match(html,/Load more matching printings/);assert.match(html,/1 versions shown/);
+ assert.match(html,/Load more matching printings/);assert.match(html,/1 version shown/);
  C.printingPickerFilter({dataset:{field:'rarity'},value:'mythic'});assert.match(html,/0 versions shown/);assert.match(html,/Load more matching printings/);
  A.printingPickerClear();assert.equal(controller.state.filters.finish,'');
  const more=A.printingPickerMore();C.printingPickerFilter({dataset:{field:'sort'},value:'price-low'});

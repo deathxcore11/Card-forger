@@ -33,7 +33,7 @@ export function matchupProvenance(opponent){
 function status(s){return `${s.error?`<p class="note warn am-error" role="alert">${esc(s.error)}</p>`:''}${s.busy?`<div class="panel am-working" role="status">${mark}<div><b>${esc(s.message||s.msg||'Preparing your matchup…')}</b><p class="small muted">Nothing is saved or changed.</p></div><button class="btn ghost small" data-act="amCancel">Cancel</button></div>`:''}`;}
 function deckLink(deck,label,side,format){
  const art=imageURL(deck.art||deck.image||''),rows=deck.cards||deck.main||[];
- return `<button class="mini-row art-row am-deck-link" data-act="amOpen" data-tab="decks" data-side="${side}">${deckBoxMarkup({...deck,id:deck.id||'matchup-'+side},{images:art?[art]:[]})}<span><small class="muted">${esc(label)}</small><b>${esc(deck.name||label)}</b><small class="muted">${esc(format)} · ${count(rows)} cards${deck.side?.length?` · ${count(deck.side)} sideboard`:''}</small></span></button>`;
+ return `<button class="mini-row art-row am-deck-link" data-act="amOpen" data-tab="decks" data-side="${side}">${deckBoxMarkup({...deck,id:deck.id||'matchup-'+side},{images:art?[art]:[]})}<span><small class="muted">${esc(label)}</small><b>${esc(deck.name||label)}</b><small class="muted">${esc(format)} · ${((n) => `${n} card${n === 1 ? "" : "s"}`)(count(rows))}${deck.side?.length?` · ${count(deck.side)} sideboard`:''}</small></span></button>`;
 }
 // The deck's existing art hero already surrounds this tab. This is only a compact
 // invitation/status panel; setup, long decklists and analysis belong in the shared sheet.

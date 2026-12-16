@@ -115,7 +115,7 @@ async function builtAnswer(plan,tools,io,{r,fmt,lead}){
   if(!b||b.error)return {...first,building:false,finish:undefined,rows:[],note:(b?.unavailable?'':'The deck builder could not finish this one: ')+(b?.error||'no deck came back')+skipped};
   const cards=b.cards.filter(c=>!c.land).sort((p,q)=>q.qty-p.qty||(q.price||0)-(p.price||0)),shown=cards.slice(0,6),rest=cards.slice(6).reduce((n,c)=>n+c.qty,0);
   const made=b.colors!=null?colourWords([...b.colors],b.colors.length===1):'',off=made&&hue&&made!==hue&&!(hue.split('-').length===made.split('-').length&&hue.split('-').every(x=>made.includes(x.replace('mono-',''))));
-  const title=[made||hue,theme,b.format,'deck'].filter(Boolean).join(' '),rows=[{label:title.charAt(0).toUpperCase()+title.slice(1),value:`${b.total} cards · ${b.lands} lands${b.estimate!=null?' · about $'+Math.round(b.estimate):''}`,tone:'good'},
+  const title=[made||hue,theme,b.format,'deck'].filter(Boolean).join(' '),rows=[{label:title.charAt(0).toUpperCase()+title.slice(1),value:`${b.total} card${b.total===1?'':'s'} · ${b.lands} land${b.lands===1?'':'s'}${b.estimate!=null?' · about $'+Math.round(b.estimate):''}`,tone:'good'},
    ...shown.map(c=>({label:c.name,value:'×'+c.qty})),...(rest?[{label:'and '+rest+' more card'+(rest===1?'':'s'),value:''}]:[])];
   const checks=!b.complete?'The list is not complete; open it to see what is missing.':!b.legal?'The builder flags a legality problem in it; open it to see which.':!b.satisfied?'The builder marks some of its own checks as not met; open the deck to see them.':'';
   return {...first,building:false,finish:undefined,say:' The deck builder made this one:',rows,
@@ -181,7 +181,7 @@ async function answerOne(plan,tools,io={}){
    const hues=top.colors!=null?[...top.colors].map(c=>({w:'white',u:'blue',b:'black',r:'red',g:'green'})[c]).join(', ')||'colourless':'';
    const facets={
     cost:usd(top.costToFinish)?`About ${usd(top.costToFinish)} to finish; you own ${top.ownedPercent}% of it.`:top.listUnavailable?'Its list is not available, so there is no price.':'Some of its cards have no price right now, so there is no total.',
-    own:top.ownedPercent!=null?`You own ${top.ownedPercent}% of it${top.missingCopies?', '+top.missingCopies+' cards short':''}.`:'Its list is not available, so the app cannot compare it with your cards.',
+    own:top.ownedPercent!=null?`You own ${top.ownedPercent}% of it${top.missingCopies?', '+top.missingCopies+(top.missingCopies===1?' card':' cards')+' short':''}.`:'Its list is not available, so the app cannot compare it with your cards.',
     colors:hues?'Its colours: '+hues+'.':g==='mtg'?'Its card colours could not be loaded right now.':'This game has no deck colours.',
     place:top.best?'Best finish: '+top.best+'.':'The feed has no finish for it.',
     popular:`${field.charAt(0).toUpperCase()+field.slice(1)}.`,
@@ -191,7 +191,7 @@ async function answerOne(plan,tools,io={}){
    const subject={kind:'meta',game:g,format:g==='mtg'?args.format:r.format,key:top.key,name:top.name};
    if(pick==='about'){
     const f=plan.call.facet,rows=f==='list'?(top.cards||[]).map(c=>({label:c.name,value:'×'+c.qty+(c.owned?' · you own '+Math.min(c.owned,c.qty):'')})):[];
-    const text=f==='list'&&rows.length?`plays ${top.cardCount} cards. Its most played:`:f==='other'?say:facets[f]||"Search can't answer that about this deck yet.";
+    const text=f==='list'&&rows.length?`plays ${top.cardCount} card${top.cardCount===1?'':'s'}. Its most played:`:f==='other'?say:facets[f]||"Search can't answer that about this deck yet.";
     return {ok:true,subject,strong:top.name,say:f==='list'&&rows.length||f==='other'?text:': '+text,rows,items:items.slice(0,1),more:[],buttons:[{label:'Open the deck',item:items[0]}],source};
    }
    const vs=plan.call.opponent?[{ask:'against '+plan.call.opponent,text:`Search can't rank decks by how they do against ${plan.call.opponent} yet, so this is by play share.`}]:null;
@@ -218,12 +218,12 @@ async function answerOne(plan,tools,io={}){
    const r=await tools.list_sets(args),set=s=>({kind:'set',game:g,ref:String(s.id||s.code),label:s.name});
    if(pick==='upcoming'){const s=r.upcoming?.[0];if(!s)return miss('The app has no upcoming set listed yet.');return {ok:true,strong:s.name,say:`is the next set, due ${longDate(s.date)}.`,items:[set(s)],more:r.upcoming.slice(1,3).map(set),moreLabel:'After that',buttons:[{label:'Open the set',item:set(s)}],source:'Set list'};}
    const s=pick==='newest'?r.latestReleased||r.sets?.[0]:r.sets?.[0];if(!s)return miss('No set by that name.');
-   const say=pick==='date'?(s.status==='upcoming'?`comes out ${longDate(s.date)}.`:`came out ${longDate(s.date)}.`):pick==='count'?`has ${s.cards} cards.`:pick==='newest'?`is the newest set, released ${longDate(s.date)}.`:pick==='oldest'?`is the oldest set, released ${longDate(s.date)}.`:`is the biggest set with ${s.cards} cards.`;
+   const say=pick==='date'?(s.status==='upcoming'?`comes out ${longDate(s.date)}.`:`came out ${longDate(s.date)}.`):pick==='count'?`has ${s.cards} card${s.cards===1?'':'s'}.`:pick==='newest'?`is the newest set, released ${longDate(s.date)}.`:pick==='oldest'?`is the oldest set, released ${longDate(s.date)}.`:`is the biggest set with ${s.cards} card${s.cards===1?'':'s'}.`;
    return {ok:true,strong:s.name,say,items:[set(s)],more:[],buttons:[{label:'Open the set',item:set(s)}],source:'Set list'};
   }
   if(tool==='my_collection'){
    const r=await tools.my_collection(args);
-   if(pick==='total'){if(!r.copies)return miss('Your collection is empty in this game.');return {ok:true,say:`Your collection is worth ${usd(r.totalValue)||'an unknown amount'} across ${r.copies} cards${r.unpriced?`, with ${r.unpriced} not priced`:''}.`,items:(r.cards||[]).slice(0,1).map(c=>cardItem(g,c)),more:[],moreLabel:'',buttons:[{label:'Open Value',route:'#collection/value'}],source:'Your saved cards and conditions',note:r.cards?.[0]?'Most valuable: '+r.cards[0].name+(usd(r.cards[0].value)?' '+usd(r.cards[0].value):''):''};}
+   if(pick==='total'){if(!r.copies)return miss('Your collection is empty in this game.');return {ok:true,say:`Your collection is worth ${usd(r.totalValue)||'an unknown amount'} across ${r.copies} card${r.copies===1?'':'s'}${r.unpriced?`, with ${r.unpriced} not priced`:''}.`,items:(r.cards||[]).slice(0,1).map(c=>cardItem(g,c)),more:[],moreLabel:'',buttons:[{label:'Open Value',route:'#collection/value'}],source:'Your saved cards and conditions',note:r.cards?.[0]?'Most valuable: '+r.cards[0].name+(usd(r.cards[0].value)?' '+usd(r.cards[0].value):''):''};}
    const cards=r.cards||[];if(!cards.length)return miss('Your collection is empty in this game.');
    const top=cards[0],label=pick==='newest'?'the card you added last':pick==='price-asc'?'your least valuable card':'your most valuable card';
    return {ok:true,strong:top.name,say:`is ${label}${pick!=='newest'&&usd(top.value)?' at '+usd(top.value):''}.`,items:[cardItem(g,top)],more:cards.slice(1,args.limit>1?5:1).map(c=>cardItem(g,c)),moreLabel:'Then',buttons:[{label:'Open the card',item:cardItem(g,top)},{label:'Open Value',route:'#collection/value'}],source:'Your saved cards and conditions'};
@@ -248,7 +248,7 @@ async function answerOne(plan,tools,io={}){
     const row=(i,tone)=>{const m=i.text.match(/^(.{2,60}?): (.+)$/);return m?{label:m[1],value:m[2].replace(/\.$/,''),tone}:{label:'',value:i.text.replace(/\.$/,''),tone};};
     const rows=[...bad.map(i=>row(i,'bad')),...un.slice(0,bad.length?3:8).map(i=>row(i,'warn'))].slice(0,12);
     const more=bad.length+un.length-rows.length;
-    const say=bad.length?`: not yet. ${bad.length} thing${bad.length===1?'':'s'} to fix for ${r.format}.`:un.length?`: nothing breaks ${r.format}, but ${un.length} check${un.length===1?'':'s'} could not be finished.`:`: yes. All ${r.cards} cards are legal in ${r.format}.`;
+    const say=bad.length?`: not yet. ${bad.length} thing${bad.length===1?'':'s'} to fix for ${r.format}.`:un.length?`: nothing breaks ${r.format}, but ${un.length} check${un.length===1?'':'s'} could not be finished.`:(r.cards===1?`: yes. The 1 card is legal in ${r.format}.`:`: yes. All ${r.cards} cards are legal in ${r.format}.`);
     const note=[more>0?`And ${more} more in the deck's own rules review.`:'',pick==='rotate'?'The app has no rotation dates, so this is what is legal today, not what leaves next.':'',...notes.slice(0,1).map(i=>i.text)].filter(Boolean).join(' ');
     return {ok:true,subject,strong:r.deck.name,say,rows,note,items:[deck(r.deck)],more:[],buttons:[open],source:`The app's ${r.format} deck rules · card legality from the card data`};
    }
@@ -257,7 +257,7 @@ async function answerOne(plan,tools,io={}){
    const rows=[{label:'Add '+r.addCopies+' card'+(r.addCopies===1?'':'s'),value:[r.ownedCopies?'you own '+r.ownedCopies:'',bill].filter(Boolean).join(' · ')||'none'},...r.add.slice(0,5).map(c=>({label:'+ '+c.qty+' '+c.name,value:c.owned>=c.qty?'you own it':c.price!=null?usd(c.price*(c.qty-c.owned)):'no price'})),
     {label:'Cut '+r.cutCopies+' card'+(r.cutCopies===1?'':'s'),value:r.cut.slice(0,3).map(c=>c.qty+' '+c.name).join(', ')+(r.cut.length>3?' and '+(r.cut.length-3)+' more':'')}];
    return {ok:true,subject,strong:r.deck.name,say:` shares ${r.percent}% of its cards with ${r.target.name}, the closest ${r.target.format} tournament list${r.target.best?' ('+r.target.best+')':''}.`,meter:{pct:r.percent,label:r.percent+'% of the way to '+r.target.name},rows,
-    note:r.add.length>5?`${r.add.length-5} more cards to add are in that deck's list.`:'',items:[deck(r.deck)],more:[],buttons:[open,...(r.target.key?[{label:'Open '+r.target.name,item:{kind:'meta',game:g,ref:r.target.key,label:r.target.name}}]:[])],source:'Counted against this week\'s tournament lists. It does not say which deck wins.'};
+    note:r.add.length>5?(r.add.length-5===1?`1 more card to add is in that deck's list.`:`${r.add.length-5} more cards to add are in that deck's list.`):'',items:[deck(r.deck)],more:[],buttons:[open,...(r.target.key?[{label:'Open '+r.target.name,item:{kind:'meta',game:g,ref:r.target.key,label:r.target.name}}]:[])],source:'Counted against this week\'s tournament lists. It does not say which deck wins.'};
   }
   if(tool==='deck_matchup'){
    const r=await tools.deck_matchup(args),deck=d=>({kind:'deck',game:g,ref:String(d.id),label:d.name}),metaItem=x=>({kind:'meta',game:g,ref:x.key||x.name,label:x.name});
@@ -270,7 +270,7 @@ async function answerOne(plan,tools,io={}){
    if(pick==='beats'){
     // From the other decks' side: the lists this one does worst against.
     const by=[...r.field].sort((a,b)=>a.win-b.win),top=by[0];
-    if(top.win>=50)return {ok:true,strong:r.deck.name,say:` is not behind against any of the ${r.field.length} most played ${r.deck.format} decks in the app's simulation. Its closest matchup is ${top.name} (${top.win}%).`,rows:by.slice(0,3).map(x=>row(x,true)),items:[],more:[],buttons:[],source:src};
+    if(top.win>=50)return {ok:true,strong:r.deck.name,say:` is not behind against any of the ${r.field.length} most played ${r.deck.format} deck${r.field.length===1?'':'s'} in the app's simulation. Its closest matchup is ${top.name} (${top.win}%).`,rows:by.slice(0,3).map(x=>row(x,true)),items:[],more:[],buttons:[],source:src};
     return {ok:true,strong:top.name,say:` does best against ${r.deck.name} in the app's simulation: it wins ${100-top.win}% of simulated games.`,rows:by.slice(1,4).filter(x=>x.win<50).map(x=>row(x,true)),items:[metaItem(top)],more:[],buttons:[{label:'Open '+top.name,item:metaItem(top)}],source:src};
    }
    const subject={kind:'mydeck',game:g,name:r.deck.name.toLowerCase()},open={label:'Open the deck',item:deck(r.deck)};
@@ -279,7 +279,7 @@ async function answerOne(plan,tools,io={}){
     return {ok:true,subject,strong:r.deck.name,say:` wins ${x.win}% of simulated games against ${x.name}. On the play ${x.onPlay}%, on the draw ${x.onDraw}%.`,meter:{pct:x.win,label:x.win+'% against '+x.name},rows:r.field.slice(1).map(y=>row(y)),note:(x.reasons||[]).slice(0,2).join(' '),items:[deck(r.deck)],more:[],buttons:[open,{label:'Open '+x.name,item:metaItem(x)}],source:src};
    }
    const by=[...r.field].sort((a,b)=>a.win-b.win),ahead=r.field.filter(x=>x.win>=50).length;
-   return {ok:true,subject,strong:r.deck.name,say:` is ahead against ${ahead} of the ${r.field.length} most played ${r.deck.format} decks in the app's simulation. Its hardest matchup is ${by[0].name} (${by[0].win}%).`,rows:by.slice(0,5).map(x=>row(x)),note:r.skipped?`${r.skipped} list${r.skipped===1?'':'s'} could not be loaded and ${r.skipped===1?'is':'are'} not counted.`:'',items:[deck(r.deck)],more:[],buttons:[open],source:src};
+   return {ok:true,subject,strong:r.deck.name,say:` is ahead against ${ahead} of the ${r.field.length} most played ${r.deck.format} deck${r.field.length===1?'':'s'} in the app's simulation. Its hardest matchup is ${by[0].name} (${by[0].win}%).`,rows:by.slice(0,5).map(x=>row(x)),note:r.skipped?`${r.skipped} list${r.skipped===1?'':'s'} could not be loaded and ${r.skipped===1?'is':'are'} not counted.`:'',items:[deck(r.deck)],more:[],buttons:[open],source:src};
   }
   if(tool==='meta_trend'){
    const r=await tools.meta_trend(args),d=x=>{const t=Date.parse(x);if(!Number.isFinite(t))return String(x||'');const y=new Date(t);return y.getUTCDate()+' '+MONTHS[y.getUTCMonth()].slice(0,3);};

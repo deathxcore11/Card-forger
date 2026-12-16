@@ -5,7 +5,7 @@
 import {SEALS, FORGE_STEPS, forgeRatio, masteryLevel, deckShortfall, deckRules, copyCap, copiesLeft, isBasicLand, PLAY_FORMATS, ownedByName, preconQuote, scryfallImage, isCollectorPack} from './play-econ-rules.js';
 import {cardGroup, cardFact} from './play-econ-cards.js';
 import {setRowContent, setYearSections} from './set-list-ui.js';
-import {segmented, setIconUrl, img, manaCost, symbolUrl, bar} from './ui.js';
+import {segmented, setIconUrl, img, manaCost, symbolUrl, bar, safeHref} from './ui.js';
 import {rowEmblem} from './importance.js';
 import {finishAttrs} from './finish-preview.js';
 import {tileChrome} from './tiles.js';
@@ -16,6 +16,9 @@ import {BENCH, emptyBench, benchKeeps, benchSorted, benchChips, benchCount, benc
 import {labelIcon} from './icons.js';
 import {secretLairImage, secretLairOfferPrice} from './play-secret-lair.js';
 import {realPhotoCode} from './pack3d.js';
+import {packTemplateArt} from './pack-wrappers.js';
+import {packArtUrl} from './pack-preview.js';
+import {brandStaticMark} from './brand.js';
 import {LAND_TYPES, LAND_KINDS, LAND_SORTS, landCraftSeal, landStyleImage, sortLandStyles, deckLandStyle, ownedLandStyles} from './land-styles.js';
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const n = v => Number(v || 0).toLocaleString('en-US');
@@ -47,7 +50,7 @@ export function purseMarkup(snapshot, {level = true} = {}) {
   const p = purse(snapshot?.state);
   if (!p) return '';
   return `<nav class="pe-purse" aria-label="Your Play rewards">${econDefs}
-    <button class="pe-purse-item pe-purse-coins" data-act="playEconView" data-econ-view="shop" aria-label="${n(p.coins)} coins. Open the Merchant">${coinIcon()}<b>${n(p.coins)}</b></button>
+    <button class="pe-purse-item pe-purse-coins" data-act="playEconView" data-econ-view="shop" aria-label="${n(p.coins)} ${p.coins === 1 ? 'coin' : 'coins'}. Open the Merchant">${coinIcon()}<b>${n(p.coins)}</b></button>
     <button class="pe-purse-item pe-purse-seals" data-act="playEconView" data-econ-view="shop" data-econ-focus="press" aria-label="Seals: ${SEALS.map(s => p.seals[s.key] + ' ' + s.rarity).join(', ')}. Open the seal press">${SEALS.map(s => `<span class="pe-seal-count">${sealIcon(s.key)}<b>${n(p.seals[s.key])}</b></span>`).join('')}</button>
     <button class="pe-purse-item pe-purse-packs${p.packs ? ' pe-glow' : ''}" data-act="playEconView" data-econ-view="packs" aria-label="${p.packs} unopened ${p.packs === 1 ? 'pack' : 'packs'}. Open packs">${packIcon}<b>${n(p.packs)}</b></button>
     ${level ? levelMarkup(snapshot) : ''}
@@ -73,7 +76,7 @@ export function stuffRowMarkup(snapshot) {
   return `<div class="pe-row" role="group" aria-label="Your Play collection">
     ${tile('shop', 'Merchant', 'Packs, seals and more')}
     ${tile('packs', 'Packs', p.packs ? `${n(p.packs)} waiting` : 'All opened', p.packs ? `<span class="pe-badge" aria-hidden="true">${n(p.packs)}</span>` : '')}
-    ${tile('collection', 'Collection', `${n(owned)} cards`)}
+    ${tile('collection', 'Collection', `${n(owned)} card${owned === 1 ? '' : 's'}`)}
     ${tile('decks', 'Decks', decks ? `${n(decks)} ${decks === 1 ? 'deck' : 'decks'}` : 'Build your first')}
   </div>`;
 }
@@ -88,8 +91,18 @@ export function boosterMarkup({code = '', name = '', facts = null, big = false, 
   // Wherever the site carries the set's real wrapper photo (the one the 3D opener wears), the pack on the page is that photo
   // (Randall 16 Nov: "the pack grid doesn't follow the new packs"); the drawn wrapper below comes back if the photo fails.
   const real = realPhotoCode('mtg', {code});
-  const photo = real ? `<img class="pe-booster-photo" src="./assets/packs/real/${esc(real)}.webp" alt="" loading="lazy" decoding="async" onerror="this.parentNode.classList.remove('pe-booster--real');this.remove()">` : '';
-  return `<span class="pe-booster${real ? ' pe-booster--real' : ''}${big ? ' pe-booster--big' : ''}${mini ? ' pe-booster--mini' : ''}${collector ? ' pe-booster--collector' : ''}" aria-hidden="true"${f.art ? ` style="--art:url('${esc(f.art)}')"` : ''}><span class="pe-booster-art"></span><span class="pe-booster-band"><span class="pe-booster-icon" style="--icon:url('${esc(icon)}')"></span><b>${esc(label)}</b><small>${collector ? 'Collector booster' : 'Play booster'}</small></span><span class="pe-booster-sheen"></span>${photo}</span>`;
+  const photo = real ? `<img class="pe-booster-photo" src="./assets/packs/real/${esc(real)}.webp" alt="" loading="lazy" decoding="async" onerror="this.parentNode?.classList?.remove('pe-booster--real');this.remove()">` : '';
+  // A set without a bundled photo opens, in this order, as the web photo of its real booster wherever the server has one, as
+  // the wrapper drawn around the set's own art (packTemplateArt: Battle for Zendikar, Dragons of Tarkir, Magic Origins…), or
+  // as a stand-in (pack-preview.js). Its tile follows the same order, so the pack on the page is the pack that opens
+  // (Randall 15 Dec: "two diff packs"; the real photo is "the good one", the drawn one "a place holder"). The web photo sits
+  // in the opener's own pack shape and is trimmed the same way (img[data-pack-art], app.js). If it cannot load the drawn
+  // wrapper takes its place, and if that art cannot load either, the tile's own drawn wrapper comes back.
+  const webSrc = real ? '' : safeHref(packArtUrl('mtg', {code, name: label})), web = webSrc && webSrc !== '#' ? webSrc : '';
+  const tplArt = real ? null : packTemplateArt('mtg', {code}), tplSrc = tplArt ? safeHref(tplArt.art) : '', tpl = tplSrc && tplSrc !== '#' ? tplArt : null;
+  const webPhoto = web ? `<span class="pe-booster-web"><span class="pack-wrap-art"><img data-pack-art src="${esc(web)}" data-sources="${esc(JSON.stringify([web]))}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="const b=this.closest('.pe-booster');this.closest('.pe-booster-web')?.remove();if(b){b.classList.remove('pe-booster--web');if(b.querySelector('.pe-booster-tpl'))b.classList.add('pe-booster--tpl')}"></span></span>` : '';
+  const drawn = tpl ? `<span class="pe-booster-tpl pack-tpl"><span class="pack-wrap-art"><span class="pack-tpl-win"><img class="pack-tpl-art" src="${esc(tplSrc)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" style="--fx:${tpl.x}%;--fy:${tpl.y}%" onerror="this.closest('.pe-booster')?.classList.remove('pe-booster--tpl');this.closest('.pe-booster-tpl')?.remove()"></span><img class="pack-tpl-frame" src="./assets/packs/pack-template.webp" alt="" loading="lazy"><span class="pack-wrap-brand">${brandStaticMark()}<b>${esc(label)}</b></span></span></span>` : '';
+  return `<span class="pe-booster${real ? ' pe-booster--real' : web ? ' pe-booster--web' : tpl ? ' pe-booster--tpl' : ''}${big ? ' pe-booster--big' : ''}${mini ? ' pe-booster--mini' : ''}${collector ? ' pe-booster--collector' : ''}" aria-hidden="true"${f.art ? ` style="--art:url('${esc(f.art)}')"` : ''}><span class="pe-booster-art"></span><span class="pe-booster-band"><span class="pe-booster-icon" style="--icon:url('${esc(icon)}')"></span><b>${esc(label)}</b><small>${collector ? 'Collector booster' : 'Play booster'}</small></span><span class="pe-booster-sheen"></span>${photo}${webPhoto}${drawn}</span>`;
 }
 
 // The Forge (play-progression.md): seals climb one rarity at a time, common to mythic. Each step shows
@@ -100,7 +113,7 @@ export function forgeMarkup(snapshot, {compact = false} = {}) {
   const row = to => {
     const from = FORGE_STEPS[to], ratio = forgeRatio(s?.config, to), have = w['seal_' + from] | 0, can = Math.min(10, Math.floor(have / ratio)), lit = can ? ratio : have % ratio;
     return `<div class="pe-forge-row${can ? ' ready' : ''}">
-      <span class="pe-forge-in" role="img" aria-label="${n(have)} ${rar(from)} seals; ${ratio} make one ${rar(to)} seal">${Array.from({length: ratio}, (_, i) => sealIcon(from, i < lit ? 'on' : 'off')).join('')}</span>
+      <span class="pe-forge-in" role="img" aria-label="${n(have)} ${rar(from)} ${have === 1 ? 'seal' : 'seals'}; ${ratio} make one ${rar(to)} seal">${Array.from({length: ratio}, (_, i) => sealIcon(from, i < lit ? 'on' : 'off')).join('')}</span>
       <span class="pe-forge-arrow" aria-hidden="true"></span>
       <span class="pe-forge-out">${sealIcon(to)}</span>
       <span class="pe-forge-text"><b>${rar(to)} seal</b><small>${can ? `${can} ready to forge` : `${ratio - have} more ${rar(from)} needed`}</small></span>
@@ -240,7 +253,7 @@ function filterBar(ui = {}, {sets = [], shown = 0} = {}) {
         <p class="pe-filter-h">Rarity</p><div class="pe-rarity-tabs" role="group" aria-label="Rarity">${[['', 'All'], ['common', 'Common'], ['uncommon', 'Uncommon'], ['rare', 'Rare'], ['mythic', 'Mythic']].map(([k, l]) => `<button data-act="playEconRarity" data-econ-rarity="${k}" aria-pressed="${(ui.rarity || '') === k}">${l}</button>`).join('')}</div>
         ${sets.length >= 2 ? `<p class="pe-filter-h">Set</p>${setSelect(ui, sets)}` : ''}
         <p class="pe-filter-h">Sort</p><select class="pe-sort" data-change="playEconSort" aria-label="Sort cards">${PLAY_SORTS.map(([k, l]) => `<option value="${k}"${(ui.sort || '') === k ? ' selected' : ''}>${l}</option>`).join('')}</select>
-        <div class="pe-filter-foot"><button class="btn ghost small" data-act="playEconClearFilter" data-econ-key="all">Reset</button><button class="btn small pe-filter-done" data-act="playEconCloseFilters">Show ${n(shown)} cards</button></div>
+        <div class="pe-filter-foot"><button class="btn ghost small" data-act="playEconClearFilter" data-econ-key="all">Reset</button><button class="btn small pe-filter-done" data-act="playEconCloseFilters">Show ${n(shown)} card${shown === 1 ? "" : "s"}</button></div>
       </div></details></div>
     <div class="pe-color-tabs" role="group" aria-label="Colour">${COLORS.map(([k, l]) => `<button class="pe-mana pe-mana--${k}" data-act="playEconColor" data-econ-color="${k}" aria-pressed="${ui.color === k}" aria-label="${l}" title="${l}"><img class="pe-mana-sym" src="${symbolUrl(k)}" alt="" aria-hidden="true" loading="lazy" decoding="async"></button>`).join('')}</div>
     ${on ? `<div class="pe-chips" role="group" aria-label="Filters on">${chips.map(([k, l]) => `<button class="pe-chip" data-act="playEconClearFilter" data-econ-key="${k}" aria-label="Remove ${esc(l)}">${esc(l)}<span aria-hidden="true">×</span></button>`).join('')}</div>` : ''}</div>`;
@@ -399,12 +412,12 @@ export function deckBuilderMarkup(snapshot, ui = {}) {
   // Deck screen redraw (Randall 18 Nov): one button row under the deck's numbers, gold Save and a quiet Craft all, as in the app.
   // The seals the deck still needs stay in the deck panel as its last line.
   const craftLabel = ui.crafting ? 'Crafting…' : ui.craftArmed ? `Craft ${plan.craftable} now` : plan.craftable < plan.missing ? `Craft ${plan.craftable} of ${plan.missing}` : 'Craft all';
-  const craftAll = plan.missing ? `<div class="pe-craft-all-bar"><b class="pe-need-n">${plan.missing} to craft</b><span class="pe-craft-need" aria-label="Missing ${plan.missing} cards">${SEALS.filter(s => plan.need[s.key]).map(s => `<span class="pe-cost${plan.need[s.key] > plan.have[s.key] ? ' pe-cost--short' : ''}" title="${plan.need[s.key]} ${s.label}${plan.need[s.key] > 1 ? 's' : ''} needed, ${plan.have[s.key]} owned">${sealIcon(s.key)}${plan.have[s.key]}/${plan.need[s.key]}</span>`).join('')}</span></div>` : '';
+  const craftAll = plan.missing ? `<div class="pe-craft-all-bar"><b class="pe-need-n">${plan.missing} to craft</b><span class="pe-craft-need" aria-label="Missing ${plan.missing} card${plan.missing === 1 ? '' : 's'}">${SEALS.filter(s => plan.need[s.key]).map(s => `<span class="pe-cost${plan.need[s.key] > plan.have[s.key] ? ' pe-cost--short' : ''}" title="${plan.need[s.key]} ${s.label}${plan.need[s.key] > 1 ? 's' : ''} needed, ${plan.have[s.key]} owned">${sealIcon(s.key)}${plan.have[s.key]}/${plan.need[s.key]}</span>`).join('')}</span></div>` : '';
   return `<section class="play-menu pe-screen pe-builder-screen" aria-labelledby="playDeckTitle">
     ${deckShell({game: 'mtg', source: 'play', art, title: edit.name || 'New Play deck',
       back: `<button class="icon light" data-act="playEconView" data-econ-view="decks" aria-label="Back to Play decks">←</button>`,
       badge: 'Play deck', format: `<span class="chip dark">Magic</span><span class="chip dark">${esc(edit.format || 'Standard')}</span>`,
-      stats: [{value: `${count}/${rules.size}`, label: 'cards', tone: ok ? '' : 'warn'}, ...(plan.missing ? [{value: plan.missing, label: 'to craft', tone: 'warn'}] : []), {value: creatures, label: 'creatures'}, {value: lands, label: 'lands'}, {value: avg, label: 'average mana value'}],
+      stats: [{value: `${count}/${rules.size}`, label: 'cards', tone: ok ? '' : 'warn'}, ...(plan.missing ? [{value: plan.missing, label: 'to craft', tone: 'warn'}] : []), {value: creatures, label: creatures === 1 ? 'creature' : 'creatures'}, {value: lands, label: lands === 1 ? 'land' : 'lands'}, {value: avg, label: 'average mana value'}],
       actions: [{label: edit.busy ? 'Saving…' : 'Save', primary: true, attrs: 'data-act="playEconSaveEdit"', disabled: !!edit.busy || !count},
         plan.missing ? {html: `<button type="button" class="btn ghost pe-craft-all" data-act="playCraftAll" ${!plan.craftable || snapshot.busy || ui.crafting ? 'disabled' : ''}>${craftLabel}</button>`} : null]}).replace('<h1>', '<h1 id="playDeckTitle" tabindex="-1">')}
     <div class="pe-builder">
@@ -424,7 +437,7 @@ export function deckBuilderMarkup(snapshot, ui = {}) {
       <section class="pe-build-pool" aria-label="Card pool"${bench.open ? ' data-filters="1"' : ''}>
         ${segmented('playEconPool', mode, [['mine', 'Your cards', 'cardStack'], ['all', 'All cards', 'search'], ['lands', 'Lands']])}
         ${mode === 'lands' ? landPicker(lp, state.wallet || {}, landUse, deck, landOf) : `${benchBar(ui, bf, colors, benchSets, !!bench.open)}
-        <p class="pe-count" role="status">${shelfMode ? 'A set at a time, newest first' : mode === 'all' ? (ui.pool?.busy ? 'Looking through every card…' : `${n(tiles.length)}${ui.pool?.more ? '+' : ''} ${esc(edit.format || 'Standard')} cards`) : `${n(tiles.length)} of ${n(mineAll.length)} cards`}</p>
+        <p class="pe-count" role="status">${shelfMode ? 'A set at a time, newest first' : mode === 'all' ? (ui.pool?.busy ? 'Looking through every card…' : `${n(tiles.length)}${ui.pool?.more ? '+' : ''} ${esc(edit.format || 'Standard')} card${tiles.length === 1 && !ui.pool?.more ? '' : 's'}`) : `${n(tiles.length)} of ${n(mineAll.length)} cards`}</p>
         ${poolBody}
         ${mode === 'all' && !shelfMode && ui.pool?.more && !ui.pool?.busy ? '<button class="btn ghost pe-pool-more" data-act="playEconPoolMore">More cards</button>' : ''}
         ${bench.open ? benchPanel(bf, colors, {shown, more: shownMore, sets: benchSets, mode}) : ''}`}
@@ -543,7 +556,7 @@ function oneShelf(c, key) {
   const cells = list ? list.map((x, i) => { const t = poolTile(x), wait = (i < 8 ? i * 60 : 0) - age, up = wait < -600;
     const why = key === 'fit' ? `<span class="pe-dshelf-why">${esc(SHELF_ROLES.find(r => t.type.includes(r)) || t.type.split(' —')[0])}</span>` : '';
     return `<div class="pe-dshelf-cell${up ? ' is-up' : ''}"><div class="pe-flip"${up ? '' : ` style="animation-delay:${wait}ms"`}><div class="pe-flip-face">${tile(t)}</div><div class="pe-flip-back" aria-hidden="true"></div></div>${why}</div>`; }).join('')
-      + (list.length < all.length ? `<div class="pe-dshelf-cell"><button class="pe-dshelf-all" data-act="playShelfAll" data-shelf="${esc(key)}">All ${n(all.length)}${got.more ? '+' : ''} cards in ${esc(code)}</button></div>` : '') : backs(6);
+      + (list.length < all.length ? `<div class="pe-dshelf-cell"><button class="pe-dshelf-all" data-act="playShelfAll" data-shelf="${esc(key)}">All ${n(all.length)}${got.more ? '+' : ''} card${all.length === 1 && !got.more ? '' : 's'} in ${esc(code)}</button></div>` : '') : backs(6);
   return `<section class="pe-dshelf${gold ? ' pe-dshelf--fit' : ''}" data-shelf="${esc(key)}"${got?.error ? ` data-shelf-pending="${esc(key)}"` : list ? '' : ` data-shelf-pending="${esc(key)}" aria-busy="true"`} aria-label="${label}">
       <header class="pe-dshelf-head"><b>${esc(title)}</b>${code ? `<span class="pe-dshelf-code">${esc(code)}</span>` : ''}<span class="pe-dshelf-meta">${esc([meta, count].filter(Boolean).join(' · '))}</span></header>
       ${got?.error ? `<p class="pe-dshelf-note">${esc(got.error)}</p>` : `<div class="pe-dshelf-row" data-shelf-row="${esc(key)}">${cells}</div>`}</section>`;
@@ -631,7 +644,7 @@ function importPanel(snapshot, check) {
     ${short ? `<div class="pe-shortfall">
       <p>${formats.length === 1 ? `Legal in <b>${esc(formats[0])}</b>.` : formats.length ? 'Legal in more than one format. Which is it for?' : 'Not legal in any format as listed, so it is saved as Casual.'}</p>
       ${formats.length > 1 ? `<div class="pe-format-pick" role="group" aria-label="Format">${formats.map(f => `<button data-act="playEconImportFormat" data-econ-format="${esc(f)}" aria-pressed="${pick === f}">${esc(f)}</button>`).join('')}</div>` : ''}
-      ${short.complete ? '<p class="pe-ready">Every card is in your Trunk.</p>' : `<p>To finish it, stamp ${short.missing.reduce((t, m) => t + m.need, 0)} cards:</p><span class="pe-costs">${sealsLine(short)}</span><ul class="pe-missing">${short.missing.slice(0, 60).map(m => `<li>${sealIcon(m.seal)}<span>${m.need} × ${esc(m.name)}</span></li>`).join('')}</ul>`}
+      ${short.complete ? '<p class="pe-ready">Every card is in your Trunk.</p>' : `<p>To finish it, stamp ${((n) => `${n} card${n === 1 ? "" : "s"}`)(short.missing.reduce((t, m) => t + m.need, 0))}:</p><span class="pe-costs">${sealsLine(short)}</span><ul class="pe-missing">${short.missing.slice(0, 60).map(m => `<li>${sealIcon(m.seal)}<span>${m.need} × ${esc(m.name)}</span></li>`).join('')}</ul>`}
       <div class="pe-import-save"><input data-input="playEconImportName" maxlength="80" placeholder="Deck name" aria-label="Deck name" value="${esc(check.name || '')}"><button class="btn" data-act="playEconSaveDeck" ${snapshot.busy || (formats.length > 1 && !pick) ? 'disabled' : ''}>Save deck</button></div></div>` : ''}`;
 }
 export function decksMarkup(snapshot, {check = null, precon = {}, deckEmblem = null} = {}) {
@@ -643,8 +656,10 @@ export function decksMarkup(snapshot, {check = null, precon = {}, deckEmblem = n
     ${statusLine(snapshot)}</section>`;
 }
 
+// The signed-out page carries the title of the screen that was asked for, the same words its own header uses.
+const GATE_TITLE = { shop: 'Merchant', packs: 'Packs', collection: 'Trunk', decks: 'Decks', deck: 'Decks', finder: 'Decks', finderDeck: 'Decks', deeds: 'Achievements' };
 export function econScreenMarkup(view, snapshot, ui = {}) {
-  if (!purse(snapshot?.state)) return `<section class="play-menu pe-screen" aria-labelledby="playTitle"><header class="pl-head pe-head"><button class="pl-back" data-act="playHome" aria-label="Back to Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><div class="pl-head-title"><p class="eyebrow">Play</p><h1 id="playTitle" tabindex="-1">Your Play collection</h1></div></header><div class="pe-empty"><h2>${snapshot?.loading ? 'Opening your binder…' : 'Sign in to start collecting'}</h2>${snapshot?.loading ? '' : '<p>Your Play collection, coins and seals live with your account.</p><button class="btn" data-act="menu">Sign in</button>'}</div>${statusLine(snapshot)}</section>`;
+  if (!purse(snapshot?.state)) return `<section class="play-menu pe-screen" aria-labelledby="playTitle"><header class="pl-head pe-head"><button class="pl-back" data-act="playHome" aria-label="Back to Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><div class="pl-head-title"><p class="eyebrow">Play</p><h1 id="playTitle" tabindex="-1">${GATE_TITLE[view] || 'Your Play collection'}</h1></div></header><div class="pe-empty"><h2>${snapshot?.loading ? 'Opening your binder…' : 'Sign in to start collecting'}</h2>${snapshot?.loading ? '' : '<p>Your Play collection, coins and seals live with your account.</p><button class="btn" data-act="menu">Sign in</button>'}</div>${statusLine(snapshot)}</section>`;
   if (view === 'shop') return shopMarkup(snapshot, ui);
   if (view === 'packs') return packsMarkup(snapshot, ui);
   if (view === 'collection') return collectionMarkup(snapshot, ui);
