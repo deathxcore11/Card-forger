@@ -149,7 +149,9 @@ class CollRow(val id: String, val name: String, val wanted: Boolean, val tier: S
               /** workbench-ui.js selectionMark: null when Select is off; else whether this lot is ticked. */
               val mark: Boolean? = null,
               /** A Yu-Gi-Oh! or Pokémon lot's finish (tcg.js .lot-art data-finish-model): what its foil is drawn from. */
-              val tcgFinish: TcgFinish? = null)
+              val tcgFinish: TcgFinish? = null,
+              /** magic-owned-detail.js anyPrintingTag: "Any printing" on a copy saved by name only, which wears the catalog's picture for its name. */
+              val anyPrinting: String = "")
 /** workbench-ui.js selectionTray: "n selected", the four actions (disabled with none ticked) and Clear. */
 class CollTray(val count: String, val buttons: List<CollTrayButton>, val clear: String)
 class CollTrayButton(val kind: String, val label: String, val disabled: Boolean)
@@ -219,7 +221,7 @@ class CollectionCardsModel(val game: CardGame, val title: String, val banner: St
                                 cs?.s("rarity") ?: "common", cs?.s("title") ?: "", svg(c.o("imp"))) }, r.s("wantTag"), r.s("cardId"),
                         r.objs("pieces").map { x -> CollPiece(x.s("k"), x.s("t"), x.b("b"), x.b("s"), x.b("strong"), x.s("tone"), x.b("set"), svg(x.o("icon")),
                             x.s("src"), x.s("alt").ifBlank { x.s("label") }, x.b("ink"), x.s("title")) },
-                        mark = r.o("mark")?.b("on"), tcgFinish = TcgFinish.of(r.o("tcgFinish")))
+                        mark = r.o("mark")?.b("on"), tcgFinish = TcgFinish.of(r.o("tcgFinish")), anyPrinting = r.s("anyPrinting"))
                 }, j.s("none"), more?.s("label"), more?.get("count")?.asInt ?: 0,
                 j.o("glyphs")?.entrySet()?.mapNotNull { (k, v) -> svg(v.takeIf { it.isJsonObject }?.asJsonObject)?.let { k to it } }?.toMap().orEmpty(),
                 j.o("select")?.s("label") ?: "", j.s("mode").ifBlank { "compact" },
@@ -1218,8 +1220,9 @@ private fun GalleryLot(r: CollRow, act: CollectionCardsActions, wide: Boolean, r
     // Select: the ring round the tile, and the tick over the picture's corner (16 up and left of it, on its dark plate).
     Box(modifier.selectRing(r.mark, GoldC)) {
     Column(Modifier.fillMaxWidth().selectTap(r, act), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        TierFrame(r.tier, reduced, Modifier.fillMaxWidth().lotPad(r, act).clickable { act.open(r) }.semantics { contentDescription = if (r.mark != null) r.name else "Open ${r.name}" }, blur = 18f) { framed ->
-            Box(Modifier.fillMaxSize().padding(if (framed) 3.75.dp else 0.dp)) { RowPicture(r, Modifier.fillMaxSize(), RoundedCornerShape(percent = 4)) }
+        TierFrame(r.tier, reduced, Modifier.fillMaxWidth().lotPad(r, act).clickable { act.open(r) }.semantics { contentDescription = (if (r.mark != null) r.name else "Open ${r.name}") + (if (r.anyPrinting.isNotBlank()) ", " + r.anyPrinting.lowercase() else "") }, blur = 18f) { framed ->
+            Box(Modifier.fillMaxSize().padding(if (framed) 3.75.dp else 0.dp)) { RowPicture(r, Modifier.fillMaxSize(), RoundedCornerShape(percent = 4))
+                if (r.anyPrinting.isNotBlank()) AnyMark(r.anyPrinting) }
             r.chrome?.let { c -> TileDock(c.emb, c.set, c.rarity, c.title, c.imp, Modifier.align(Alignment.BottomStart).padding(start = 4.dp, end = 4.dp, bottom = 2.dp)) }
         }
         GalleryName(r, act, wide, sans(15f, 600, Ink, lh = 1.25f), Modifier.then(if (on) Modifier.background(SelectTint, RoundedCornerShape(8.dp)) else Modifier).padding(horizontal = 2.dp))
@@ -1306,6 +1309,28 @@ private fun GalleryWanted(r: CollRow, act: CollectionCardsActions, wide: Boolean
             Text(r.price, style = sans(14f, 700, Ink.copy(alpha = .25f)))
             WantActions(r, act, glyphs, got = 30.dp, gotPad = 10.dp, gotSize = 13f, x = 28.dp, xSize = 16f)
         }
+    }
+}
+
+/**
+ * .any-mark / .any-tag (polish.css, 16 Dec): the picture's own box, the pill at its lower left in the Wishlist mark's dress, sized from
+ * the picture's width (cqi = 1 % of it): left 4.1 (3-6), foot 2.7 (2-4), side room 5.4 (4-8), type 7.3 (6.8-10), 800 tracked .08 em,
+ * upper case, #e8e2d2 on rgba(10, 10, 16, .82) with a .34 hairline inside; never wider than the picture less 12, cut with an ellipsis.
+ * Gallery only: beside a small thumbnail the row's own line already reads "ANY PRINTING".
+ */
+@Composable
+private fun AnyMark(text: String) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val q = maxWidth.value / 100f
+        fun c(v: Float, lo: Float, hi: Float) = (v * q).coerceIn(lo, hi)
+        val fs = c(7.3f, 6.8f, 10f)
+        Text(text.uppercase(), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            style = sans(fs, 800, Color(0xFFE8E2D2), lh = 1.3f, ls = fs * .08f),
+            modifier = Modifier.align(Alignment.BottomStart).padding(start = c(4.1f, 3f, 6f).dp, bottom = c(2.7f, 2f, 4f).dp)
+                .widthIn(max = (maxWidth - 12.dp).coerceAtLeast(0.dp))
+                .clip(RoundedCornerShape(99.dp)).background(Color(0xD10A0A10)).border(1.dp, Color(0x57E8E2D2), RoundedCornerShape(99.dp))
+                .padding(horizontal = c(5.4f, 4f, 8f).dp, vertical = 1.dp)
+                .clearAndSetSemantics { })
     }
 }
 

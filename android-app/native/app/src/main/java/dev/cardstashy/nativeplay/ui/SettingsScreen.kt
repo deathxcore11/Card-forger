@@ -701,6 +701,7 @@ private fun ConsoleNote(text: String, foot: Boolean = false) =
 /** This build's notes: short, plain, what a player would notice. */
 internal const val NEWEST_NOTES = 5
 internal val WHATS_NEW = listOf(
+    "Collection" to "Collection: a Magic card you added by name only now shows the card\u2019s picture, marked Any printing, until you pick its exact printing; its price and set stay blank until then. Opening it says what to do instead of showing an empty page.",
     "Decks" to "Decks: the War Chest button shows its whole name, the price line under a deck stays on two lines, and Play says No deck ready (not No deck yet) when your saved decks are not ready for Quick Play.",
     "Play" to "Matches start again: the card rules were out of date. If that ever happens again the table says so in plain words instead of hanging on Preparing the table, and the app fetches fresh rules for your next match.",
     "Friends" to "Friends: report a player from their profile or their friend request (you can block them at the same time), friends are found by exact username only, Help has the open-source licences, and if Duel Summoner or Lost Memories stops, the app stays open and offers to start it again.",

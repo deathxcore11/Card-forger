@@ -27,7 +27,7 @@ import {collection as collectionPage, decks as decksView, deckPage as deckView, 
 import {loadMagicPrintingPage, mergeMagicCards, searchQuery, rankByName, magicFilterError, hasMagicSearchQuery, magicSearchSpec, scryfallSearchPath} from 'WEB/catalog-tools.js';
 import {search as searchView, mtgFilterChips, compareSheet as compareSheetView} from 'WEB/views.js';
 import {tcgCompareSheet} from 'WEB/tcgcompare.js';
-import {magicOwnedDetail, magicOwnedContext, magicOwnedCurrent, magicOwnedCard} from 'WEB/magic-owned-detail.js';
+import {magicOwnedDetail, magicOwnedContext, magicOwnedCurrent, magicOwnedCard, magicOwnedPicture, magicOwnedNotice} from 'WEB/magic-owned-detail.js';
 import {scanView, registerScanner} from 'WEB/scancam.js';
 import {addScannedEntry} from 'WEB/collection-stack.js';
 import {createScannerLookup} from 'WEB/scanner-lookup.js';
@@ -35,7 +35,7 @@ import {mtgCollector, nameCandidates, textPhrases} from 'WEB/scan.js';
 import {cloudInfo} from 'WEB/cloud.js';
 import {createMtgWikiPageController, mtgWikiPageMarkup} from 'WEB/mtg-wiki-ui.js';
 import {sharedBinderRows, sharedBinderValue, sharedDeckCopy, showcaseItem, repairOwnShowcase} from 'WEB/community-profile.js';
-import {binderPage, coverImages, binderMatches, binderFavorites, binderCoverState, BINDER_COLORS, MAX_FAVORITES} from 'WEB/binders.js';
+import {binderPage, coverImages, binderMatches, binderFavorites, binderCoverState, starMessage, BINDER_COLORS, MAX_FAVORITES} from 'WEB/binders.js';
 import {selectPreviewFinish, finishAttrs} from 'WEB/finish-preview.js';
 import {selectedFinish, quoteForContext, conditionBuyLink} from 'WEB/pricing-presentation.js';
 import {conditionName, conditionValue, conditionPriceHtml, conditionManualPlaceholder, lastKnownConditionQuote, conditionQuoteTiming} from 'WEB/condition-value.js';
@@ -345,6 +345,9 @@ function lotRow(n) {
     // The copy's printing when it shows a finish: the app draws that foil from it (finish-preview.js reads the same record).
     print: finish && finish.key && finish.key !== 'nonfoil' && finish.printingId ? S.state.printings?.[finish.printingId] || null : null,
     chrome: lotChrome(n), wantTag: text(one(art, cls('want-tag'))),
+    // magic-owned-detail.js anyPrintingTag: a copy saved by name only wears the catalog's picture under this mark ("Any printing";
+    // owner's decision, 16 Dec 2026). Empty for every other lot. Gallery draws it; the list views keep the row's own line.
+    anyPrinting: text(one(one(art, cls('any-mark')), cls('any-tag'))),
     // workbench-ui.js selectionMark: while Select is on, the lot's tick (checked when it is chosen).
     mark: (() => { const i = one(n, x => x.tag === 'input' && x.attrs['data-change'] === 'batchToggle'); return i ? {on: i.attrs.checked !== undefined, aria: i.attrs['aria-label'] || ''} : null; })()};
 }
@@ -679,7 +682,8 @@ function binderRows(game, location = null) {
   return collection.filter(entry => location === null || String(entry.location || '').trim() === location).map(entry => {
     const c = game === 'mtg' ? magicOwnedCard(entry, S.state.printings?.[entry.printingId]) : tcgCardOf(game, entry.cardId);
     const variant = c?.variants?.find(v => v.key === entry.variant);
-    return {entry, card: c, game, owned: true, image: game === 'mtg' ? cardImage(c) : variant?.image || c?.image || '', version: variant?.label || entry.variantLabel || [entry.set || c?.set?.id, entry.finish, entry.edition].filter(Boolean).join(' · ')};
+    // standard: the catalog's card for the name. A pocket borrows its picture for a copy saved by name only (binders.js pocketPicture).
+    return {entry, card: c, game, owned: true, standard: game === 'mtg' ? meta(entry.name) : null, image: game === 'mtg' ? cardImage(c) : variant?.image || c?.image || '', version: variant?.label || entry.variantLabel || [entry.set || c?.set?.id, entry.finish, entry.edition].filter(Boolean).join(' · ')};
   });
 }
 const binderById = id => (S.state.settings.binders || []).find(b => b.id === id);
@@ -1143,7 +1147,8 @@ function cardOpen(o) {
   if (entryId) {
     const owned = magicOwnedDetail(S.state, entryId, name);
     if (!owned.identity) { ctx.ownedNotice = owned.reason; ctx.blocked = true; return ctx; }
-    Object.assign(ctx, magicOwnedContext(owned));
+    // app.js A.card: anyPrinting, this copy's tile wears the catalog's picture for its name, so the notice says so.
+    Object.assign(ctx, magicOwnedContext(owned), {anyPrinting: magicOwnedPicture(owned.entry, null, meta(owned.entry?.name)).anyPrinting});
     if (owned.status === 'loading') ctx.ownedLoading = owned.identity;
     else if (owned.status !== 'ready') ctx.blocked = true;
   }
@@ -1994,10 +1999,17 @@ function pricesModel(p) {
           value: one(ref, cls('printing-quote')) ? '' : text({kids: (ref?.kids || []).filter(k => k.tag !== 'small')})}; })}} : {})} : null,
   };
 }
+// magic-owned-detail.js magicOwnedNotice: the sheet a saved copy opens when its exact printing cannot be shown. Its warning, the
+// line under it and its buttons, read from the site's markup: "Retry exact printing" only when a printing is on record (not ownedReview).
+function ownedNoticeModel(ctx) {
+  const t = tree(magicOwnedNotice(ctx));
+  return {warn: text(one(t, cls('warn'))), line: text(one(t, x => x.tag === 'p' && cls('muted')(x))),
+    buttons: all(one(t, cls('actions')), tagIs('button')).map(b => ({act: b.attrs['data-act'] || '', label: text(b), entry: b.attrs['data-entry'] || b.attrs['data-id'] || ''}))};
+}
 function cardPageModel(ctx) {
   if (!ctx) return {missing: true};
   const c = ctx.print || meta(ctx.name);
-  if (ctx.blocked || !c) return {name: ctx.name, notice: ctx.ownedNotice || '', loading: !ctx.blocked, deck: ctx.deckId || ''};
+  if (ctx.blocked || !c) return {name: ctx.name, notice: ctx.ownedNotice || '', loading: !ctx.blocked, deck: ctx.deckId || '', owned: ctx.blocked && ctx.entryId ? ownedNoticeModel(ctx) : null};
   const m = sheetModel(tree(cardView(c, ctx)));
   if (m.overview?.card) m.overview.card.printingsShown = ctx.print?.id || c.id || '';
   const buy = buyCtx && buyCtx.back === ctx && S.ui.sheetCtx === buyCtx ? buyModel(buyCtx) : null, jump = ctx.jump || '', toast = ctx.toast || ''; delete ctx.jump; delete ctx.toast;
@@ -3259,7 +3271,7 @@ const writeActs = {
       if (!remove && references.length >= MAX_FAVORITES) { refused = unavailable.length ? `All ${MAX_FAVORITES} saved cover slots are used, including ${unavailable.length} unavailable. Unstar a card or remove unavailable cover selections first.` : `A cover shows up to ${MAX_FAVORITES} cards. Unstar one first.`; return false; }
       plan = {next: remove ? references.filter(x => x !== id) : [...references, id], count: favorites.length + (remove ? -1 : 1)}; return true;
     }});
-    const said = refused || (saved ? (remove ? 'Removed from the cover.' : `On the cover · ${plan.count}/${MAX_FAVORITES}`) : '');
+    const said = refused || (saved ? (remove ? 'Removed from the cover.' : starMessage(rows.find(r => r.entry.id === id), plan.count)) : '');
     if (said) toasts.push({text: said, undo: false});
   },
   // app.js A.clearUnavailableBinderFavorites: only the cover choices whose cards are gone are dropped.

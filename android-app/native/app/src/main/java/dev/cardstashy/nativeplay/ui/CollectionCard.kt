@@ -421,6 +421,7 @@ fun CollectionCardSheet(m: CollectionCardModel, act: CollectionCardActions, onBa
                         "guide" -> add("guide" to @Composable { GuidePanel(m, act, gutter) })
                         "prices" -> add("prices" to @Composable { m.prices?.let { PricesPanel(it, act, gutter, screenW, screenH) } })
                         else -> {
+                            m.owned?.let { n -> add("owned" to @Composable { OwnedNoticePanel(m.name, n, gutter) }) }
                             add("head" to @Composable { OverviewHead(m, act, big, gutter) })
                             add("overview" to @Composable { m.overview?.let { Overview(m, it, act, sheetW - gutter * 2 > 600.dp, gutter) { zoom = true } } })
                         }
@@ -2247,3 +2248,20 @@ private fun PrintingsBody(p: CardPrintings, act: CollectionCardActions) {
     }
 }
 
+/**
+ * magic-owned-detail.js magicOwnedNotice: a saved copy whose exact printing cannot be shown opens this, not an empty page. The card's
+ * name, the warning, the line under it, and Review saved copy (app.js A.editLot: the add sheet, drawn by the app). The site's
+ * "Retry exact printing" reopens the same copy; it is only offered for a copy with a printing on record, and here it closes nothing
+ * new, so the app leaves it to Review saved copy.
+ */
+@Composable
+private fun OwnedNoticePanel(name: String, n: OwnedNotice, gutter: Dp) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = gutter).padding(top = 64.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(name.ifBlank { "Saved card" }, style = sans(22f, 700, Ink, lh = 1.25f))
+        if (n.warn.isNotBlank()) Status(n.warn)
+        if (n.line.isNotBlank()) Text(n.line, style = sans(13f, 400, Mute, lh = 1.5f))
+        n.buttons.filter { it.act == "editLot" && it.entry.isNotBlank() }.forEach { b ->
+            Ghost(b.label, null) { CollectionWrites.openAdd(com.google.gson.JsonObject().apply { addProperty("entry", b.entry) }) }
+        }
+    }
+}

@@ -109,11 +109,16 @@ class TcgPrint(val press: CardPress?, val thumb: String, val name: String, val t
 class CardBuySheet(val title: String, val back: String, val thumb: String, val name: String, val setIcon: String, val setTitle: String, val setRarity: String, val setName: String,
               val line: String, val version: List<String>?, val prices: CardPrices?, val actions: List<CardPress>, val foot: String)
 
+/** The saved copy's notice: its warning, the line under it, and its buttons (editLot: Review saved copy; card: Retry exact printing). */
+class OwnedNotice(val warn: String, val line: String, val buttons: List<OwnedNoticeButton>)
+class OwnedNoticeButton(val act: String, val label: String, val entry: String)
 class CollectionCardModel(val name: String, val deck: String, val entry: String, val tab: String, val notice: String?, val loading: Boolean, val head: CardHead?, val tabs: List<CollTab>,
                           val emblems: List<CardEmblem>, val set: CardSetSummary?, val price: CardPrice?, val overview: CardOverview?, val meta: List<List<CardBlock>>, val metaFoot: String,
                           val guide: List<CardSection>, val shown: JsonObject?, val busy: Boolean, val glyphs: Map<String, SiteSvg>, val prices: CardPrices? = null,
                           val game: CardGame = CardGame.MTG, val id: String = "", val setId: String = "", val archetype: CardPress? = null,
-                          val buy: CardBuySheet? = null, val jump: String = "", val toast: String = "") {
+                          val buy: CardBuySheet? = null, val jump: String = "", val toast: String = "",
+                          /** magic-owned-detail.js magicOwnedNotice: a saved copy whose exact printing cannot be shown (null otherwise). */
+                          val owned: OwnedNotice? = null) {
     companion object {
         private fun JsonObject.s(k: String) = get(k)?.takeIf { it.isJsonPrimitive }?.asString ?: ""
         private fun JsonObject.b(k: String) = get(k)?.takeIf { it.isJsonPrimitive }?.asBoolean ?: false
@@ -239,7 +244,8 @@ class CollectionCardModel(val name: String, val deck: String, val entry: String,
                 j.o("buy")?.let { b -> val st = b.o("set"); val v = b.o("version")
                     CardBuySheet(b.s("title"), b.s("back"), b.s("thumb"), b.s("name"), st?.s("icon").orEmpty(), st?.s("title").orEmpty(), st?.s("rarity").orEmpty(), st?.s("name").orEmpty(),
                         b.s("line"), v?.let { listOf(it.s("eyebrow"), it.s("title"), it.s("line"), it.s("foot")) }, prices(b.o("prices")), presses(b.objs("actions")), b.s("foot")) },
-                j.s("jump"), j.s("toast"))
+                j.s("jump"), j.s("toast"),
+                j.o("owned")?.let { o -> OwnedNotice(o.s("warn"), o.s("line"), o.objs("buttons").map { b -> OwnedNoticeButton(b.s("act"), b.s("label"), b.s("entry")) }) })
         }
     }
 }
