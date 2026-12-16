@@ -54,7 +54,8 @@ import {selectPreviewFinish} from './finish-preview.js';
 import {deckBoxMarkup,deckBoxFields,readDeckBox,createDeckBoxTransitions} from './deck-box.js';
 import {setAccountScope} from './account-scope.js';
 import {createAccountWorkspaces} from './account-workspaces.js';
-import {mountFeedback} from './feedback-layer.js';
+import {mountFeedback,messageAtTop} from './feedback-layer.js';
+import {readRowHeights,keepRowHeights} from './row-heights.js';
 import {playSourceEntries,createPlayDeckSaver} from './play-deck-sources.js';
 import {chooseQuickOpponent} from './play-quick-match.js';
 import {quickStreak} from './play-match-record.js';
@@ -802,10 +803,13 @@ function toast(text, { undo = false } = {}) {
   t.setAttribute("role","status");t.setAttribute("aria-live","polite");
   t.innerHTML = `${ok ? TOAST_OK : ""}<span>${esc(text)}</span>${undo ? `<button class="toast-undo" data-act="undo">Undo</button>` : ""}`;
   t.classList.toggle("ok", ok);
-  t.classList.remove("show");
+  const wasTop = t.classList.contains("toast-top");
+  t.classList.remove("show", "toast-top");
   void t.offsetWidth;
   t.classList.toggle("has-action", undo);
   t.classList.add("show");
+  // Never under the finger: where the message would rise onto the spot just pressed, it shows at the top instead.
+  t.classList.toggle("toast-top", messageAtTop(t, { wasTop }));
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => t.classList.remove("show", "has-action"), undo || /^Backup prepared/.test(text) ? 7000 : 3800);
 }
@@ -1204,39 +1208,55 @@ function render() {
   };
   if (g !== "mtg" && ui.view === "deck") ui.view = "decks";
   if (ui.view === "home") setTimeout(() => navigationCurrent(screen) && heroArt(g), 0);
-  $("#content").className="";
+  // The page's view class (Gallery, Compact, List) goes on with the new content, in the same step. It used to be
+  // cleared here and set again at the end of this function, and in between the new page was laid out once without
+  // it (restoring the focus asks for a layout): in the plain list's sizes, whatever view was chosen.
+  const displayAreaNow=()=>["deck","tdeck"].includes(ui.view)?"deck":ui.view === "search"?"search":ui.view === "set"?"set":ui.view === "collection" && (g === "mtg" ? ui.collTab === "wishlist" : T.ui(g).coll.tab === "wishlist")?"wishlist":ui.view === "collection" && (g === "mtg" ? ui.collTab === "cards" : !T.ui(g).coll.tab || T.ui(g).coll.tab === "cards")?"collection":null;
+  const viewClassNow=()=>{const area=displayAreaNow();return area ? "view-"+modeFor(g,area) : "";};
   if (ui.view === "rules") {
+    $("#content").className="";
     $("#content").innerHTML = rulesPage(g, ui.rules[g] || (ui.rules[g] = { list: "", busy: false, error: "", data: {} }));
     restoreDisclosures(content,disclosureStates.get(disclosureKey));
     return;
   }
   if (ui.view === "shared" && ui.shared.deck?.game) {
+    $("#content").className="";
     $("#content").innerHTML = T.tcgSharedPage(ui.shared.deck);
     restoreDisclosures(content,disclosureStates.get(disclosureKey));
     return;
   }
   deckBoxTransitions.beforeRender();
   const loadedArt=collectLoadedArt($("#content"));
-  $("#content").innerHTML = (g !== "mtg" && tcgViews[ui.view] ? tcgViews[ui.view] : views[ui.view] || V.home)();
+  const pageHtml=(g !== "mtg" && tcgViews[ui.view] ? tcgViews[ui.view] : views[ui.view] || V.home)();
+  // A redraw of the same page in the same view: each new row is told the height of the row it replaces (row-heights.js).
+  const viewClass=viewClassNow(),sameView=previousDisclosureKey===disclosureKey&&([...(content?.classList||[])].find(c=>c.startsWith("view-"))||"")===viewClass;
+  const rowHeights=sameView?readRowHeights(content):null;
+  $("#content").className=viewClass;
+  $("#content").innerHTML = pageHtml;
+  keepRowHeights($("#content"),rowHeights);
   reuseLoadedArt($("#content"),loadedArt);
   deckBoxTransitions.afterRender();
   if(g==="mtg"&&ui.view==="play")afterHandRender(mode=>A.playStageMode({dataset:{stageMode:mode}}));
   syncDesktopPlayEntries(g);
   // A deck page's Practice button opens the Practice table, so the server engine warms while the page is open.
   if(g==="mtg"&&document.querySelector('[data-act="deckPlayCpu"]:not([hidden]):not(:disabled)'))warmForgeEngine(playSetup.snapshot());
+  // The "New here?" guide goes on top before the focus is restored (that asks for a layout). It used to be added
+  // after: the page was laid out once without it, then it pushed the whole page down, and the browser held on to
+  // the first layout, so every redraw left a new player's list higher on the screen by the guide's height (127px
+  // at 360 wide, seen 16 Dec 2026).
+  const guideKey={collection:"save",decks:"build",scan:"scan"}[ui.view];
+  if(guideKey)content.insertAdjacentHTML?.("afterbegin",guidePrompt(guideKey));
   restoreDisclosures(content,disclosureStates.get(disclosureKey));
   content.dataset.disclosureKey=disclosureKey;
   restoreSearchFocus(content,searchFocus);
   placeGlobalSearch(g,ui.view);
   if(ui.view==="wiki")currentWikiPage()?.mount();
-  const guideKey={collection:"save",decks:"build",scan:"scan"}[ui.view];
-  if(guideKey)content.insertAdjacentHTML?.("afterbegin",guidePrompt(guideKey));
   if(introPending)setTimeout(safeIntro,100);
   restoreSectionTabRail(content,priorSectionRail);
   if (ui.view === "home") { const appBanner=appUpdateBanner(); if(appBanner) content.insertAdjacentHTML("afterbegin",appBanner); refreshHomeCommunity(g, content).catch(() => {}); }
   if(!cloudInfo().user){restoreAuthFields(document,authFields);for(const field of document.querySelectorAll('#signupPassword,#resetPassword'))syncPasswordRules(field,document);}
   for(const {id,value} of profileFields){const field=$("#"+id);if(field)field.value=value;}
-  const displayArea=["deck","tdeck"].includes(ui.view)?"deck":ui.view === "search"?"search":ui.view === "set"?"set":ui.view === "collection" && (g === "mtg" ? ui.collTab === "wishlist" : T.ui(g).coll.tab === "wishlist")?"wishlist":ui.view === "collection" && (g === "mtg" ? ui.collTab === "cards" : !T.ui(g).coll.tab || T.ui(g).coll.tab === "cards")?"collection":null;
+  const displayArea=displayAreaNow();
   $("#content").className=displayArea ? "view-"+modeFor(g,displayArea) : "";
   syncDeckViewers();
   if (comparison.active && comparison.game !== g) { comparison.cancel(); updateCompareTray(); }

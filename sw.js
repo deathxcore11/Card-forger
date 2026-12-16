@@ -135,6 +135,7 @@ const ASSETS = [
   "./vendor/supabase-js-2.110.0.js",
   "./scryfall-client.js",
   "./feedback-layer.js",
+  "./row-heights.js",
   "./deck-box.js",
   "./shared-deck-view.js",
   "./finish-preview.js",

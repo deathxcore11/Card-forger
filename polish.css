@@ -877,16 +877,31 @@ body:has(:where(#content) .pl-startbar) :where(#app)>#toast{top:calc(env(safe-ar
    lines, and a sentence stood four lines tall over the page. A message now takes the width its words need, up to that
    max-width. The Settings dialog and the scanner give their message a width of their own, and keep it. */
 #toast { width: max-content; }
-/* A single word too long for the message (a card name of one 31-letter word, beside Undo, on a 344px phone) breaks
-   inside the box. It used to push the Undo button 7px out through the box's edge. The scanner's message already
-   does this. */
-#toast > span { min-width: 0; overflow-wrap: anywhere; }
+/* A single word too long for the message breaks inside the box, but only where the box cannot hold it: under 360
+   wide. The longest name in the game is one word of 31 letters (Asmoranomardicadaistinaculdacar); beside Undo it
+   pushed the button 7px out through the box's edge on a 344px phone. From 360 wide the box (336px) holds that word
+   whole on its own line with Undo beside it, 9px inside the box's edge (seen 16 Dec 2026), so there the word stays
+   whole: breaking it at every width split the name over three lines at 360, where the page's rule is that no label
+   breaks inside a word. The scanner's message already breaks such a word. */
+@media (max-width: 359.98px) { #toast > span { min-width: 0; overflow-wrap: anywhere; } }
+/* A message never rises under the finger (16 Dec 2026). Lifted off the bottom menu, it shows where a list's last rows
+   stand, and it takes taps: at 360 wide the second of two quick taps on a row's minus button landed on the message's
+   Undo button, which had risen under the finger, and the first tap was taken back (four copies stayed four). Where a
+   message would rise onto the spot just pressed, the page gives it this class and it shows under the header instead,
+   the place it already has on pages with a bar pinned at the foot. The scanner and a practice table keep their own
+   places, and a message inside a sheet or dialog is not moved. */
+html body:not([data-view="scan"]):not(.practice-table-open) #app > #toast.toast-top { bottom: auto; top: calc(env(safe-area-inset-top) + 76px); }
 /* A binder pocket's star stands on the picture's lower right corner and reaches down toward the card's name. Its foot
    stood 4.3px inside the name's line, and the tallest letters begin 2.3px down that line, so the star covered the
    tops of a name's last letters wherever the name reached under it ("The One Ring", "Lightning B…": 288 covered
    pixels over nine pockets at three pixels a point, measured on the live site at 360 wide). Four pixels higher, its
-   foot stops where the name's line begins, two pixels short of those letters. */
-.pocket-star { bottom: 35px; }
+   foot stops where the name's line begins, two pixels short of those letters.
+   Only up to 540 wide. There a pocket's picture is at most 182.5px tall (measured at each width), and the star at
+   its old height already hides the whole of a creature's power and toughness, so the lift costs nothing. On a wider
+   screen the picture grows to 261px, the old star only touches the foot of those numbers, and four pixels higher it
+   hid their lower third ("15/15", a planeswalker's loyalty: seen at 1280 wide). So from 541 wide the star keeps its
+   old place. */
+@media (max-width: 540px) { .pocket-star { bottom: 35px; } }
 /* A copy saved by name only shows the card's standard picture (owner's decision, 16 Dec 2026). Where the picture
    is large enough to carry words (Gallery) the mark sits on it, in the Wishlist mark's dress, at the lower left:
    over the borrowed card's own collector line, and clear of the power and toughness box a centred mark covers.

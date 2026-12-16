@@ -37,10 +37,15 @@ const sees = css => [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].some(([, sel, bod
 assert(sees('#toast { width: 50%; }') && sees('@media (max-width: 400px) { .x, #toast.show { color: red; max-width: 10px } }'), 'the check sees a rule that sizes the message');
 assert(!sees('#toast > span { min-width: 0; overflow-wrap: anywhere; }') && !sees('#toast { min-width: 0; }') && !sees('#toast .toast-undo { width: 60px; }'), 'and leaves a piece inside the message, and min-width, alone');
 
-// A word too long for the box breaks inside it. Seen at 344 wide: "−1 Asmoranomardicadaistinaculdacar" (a real card,
-// one word of 31 letters, 225px) beside Undo needs 329px and the box may be 320px, so the Undo button stood 7px out
-// through the box's edge. The words' piece may now be narrower than its longest word, which then breaks.
-assert(/(?:^|\n)#toast > span \{ min-width: 0; overflow-wrap: anywhere; \}/.test(polish), 'the words of a message may break inside a word that does not fit, so Undo stays inside the box');
+// A word too long for the box breaks inside it, under 360 wide only. Seen at 344 wide: "−1 Asmoranomardicadaistinaculdacar"
+// (a real card, one word of 31 letters) beside Undo did not fit the 320px box, so the Undo button stood 7px out through
+// the box's edge. Breaking the word at every width split it over three lines at 360, where no label may break inside a
+// word (studio/standards.md U1); from 360 the 336px box holds it whole on its own line, Undo 9px inside the box's edge
+// (both seen 16 Dec 2026 on this code).
+const breakRule = /(?:^|\n)@media \(max-width: (\d+(?:\.\d+)?)px\) \{ #toast > span \{ min-width: 0; overflow-wrap: anywhere; \} \}/.exec(polish);
+assert(breakRule, 'the words of a message may break inside a word that does not fit, so Undo stays inside the box');
+assert(+breakRule[1] < 360 && +breakRule[1] >= 359, 'only under 360 wide: from 360 no label breaks inside a word');
+assert(!/(?:^|\n)#toast > span \{[^}]*overflow-wrap/.test(polish), 'no rule breaks a message\'s words inside a word at every width');
 assert(/#toast>span \{flex:1;min-width:0;overflow-wrap:anywhere;/.test(style), 'premise: the scanner\'s message already breaks such a word');
 
 // The two places that give their message a width of their own keep it: their selectors outrank the plain "#toast".
