@@ -35,6 +35,13 @@ object BoosterPhotos {
     }
 
     /**
+     * The pack's photo addresses: the engine's own (pack-preview.js packArtSources, the pictures of the pack itself) for a
+     * Yu-Gi-Oh! or Pokémon pack, else the address built here. Every opener asks, the set page's Open Pack simulator too
+     * (Randall 16 Dec, 0.4.124: the simulator still tore the drawn pack, because the photo was asked for only outside it).
+     */
+    fun of(p: PackResult): List<String> = p.look?.sources?.filter { "/img/pack/" in it }?.takeIf { it.isNotEmpty() } ?: listOf(url(p.game.id, p.set, p.name))
+
+    /**
      * pack-preview.js trimPackArt: when all four corners share one studio colour, crop to the rows and columns where more than 2 %
      * of the pixels differ from it (the same thresholds); a crop under 30 % or over 94 % of the picture leaves it as it is.
      */
