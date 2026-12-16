@@ -26,11 +26,11 @@ const photoOf = n => one(n, isPhoto), listOf = n => JSON.parse(photoOf(n).attrs[
 // Home's pack, as the page draws it.
 const homePack = (game, set, cardImage = '') => { const html = todayPackMarkup(game, set, {cardImage}); return html ? one(tree(html), cls('today-pack')) : null; };
 // The sealed pack, as the real opener draws it: openPackPreview runs up to the moment it would show its dialog.
-const sealedPack = (game, set, card) => {
+const sealedPack = (game, set, card, more = {}) => {
   let html = ''; const made = Symbol('markup made'), before = globalThis.document;
   const dialog = {dataset: {}, classList: {add() {}, remove() {}}, setAttribute() {}, set innerHTML(v) { html = v; }, get innerHTML() { return html; }, showModal() { throw made; }};
   globalThis.document = {createElement: () => dialog, querySelector: () => null, querySelectorAll: () => [], body: {append() {}}};
-  try { openPackPreview({game, set, cards: [], variant: 'play', drawn: [card]}); } catch (e) { if (e !== made) throw e; } finally { globalThis.document = before; }
+  try { openPackPreview({game, set, cards: [], variant: 'play', drawn: [card], ...more}); } catch (e) { if (e !== made) throw e; } finally { globalThis.document = before; }
   return one(tree(html), cls('pack-wrapper'));
 };
 // Which pack a wrapper shows before anything has failed: the drawn one, or the picture its photo img starts with.
@@ -252,11 +252,28 @@ assert(opener.includes("img.src=`./assets/packs/real/${code}.webp`;") && read('p
 // 8d. A set with no pack picture at all (The Big Score, The List…: the live pack photo route has none for 23 Magic sets) shows
 // a stand-in built from a card. Home builds it from the Card of the Day, so today's pack does too (it took the pack's first
 // card, a different picture). The exact input: Ancient Cornucopia in The Big Score.
-assert(opener.includes('const fallback=setArtworkSources(game,set,featured||picks[0]),'), 'today\'s pack falls back to the Card of the Day');
+assert(opener.includes("const fallback=setArtworkSources(game,{...set,image:''},standIn||featured||picks[0]),"), 'today\'s pack falls back to the Card of the Day');
+assert(app.includes("const dayCard=want?.game===game?cards.find(c=>String(c.id)===String(want.id))||(game==='mtg'?cards.find(c=>c.name===want.name)||want.card||null:null):null;") && app.includes('const found=firstToday?dayCard:null,') && app.includes('openPackPreview({game,set,cards,featured,standIn:dayCard,booster,'), 'the Card of the Day is handed to the opener on every opening of today\'s pack');
 const big = {code: 'big', name: 'The Big Score', set_type: 'expansion', digital: false, released_at: '2024-04-19'};
 const cornucopia = {id: 'f977975d-0439-4731-b129-270cc4cdbb23', name: 'Ancient Cornucopia', image_uris: {normal: 'https://cards.scryfall.io/normal/front/f/9/f977975d-0439-4731-b129-270cc4cdbb23.jpg'}};
 const homeBig = listOf(homePack('mtg', big, cornucopia.image_uris.normal)), openerBig = listOf(sealedPack('mtg', big, cornucopia));
 assert.deepEqual(homeBig.map(u => u.replace(/^\//, '')), openerBig.map(u => safe(setImageUrl(u)).replace(/^\//, '')), 'Home and today\'s pack try the same pictures in the same order, ending with the Card of the Day');
 assert.deepEqual(openerBig, [packArtUrl('mtg', big), ...setArtworkSources('mtg', big, cornucopia)], 'the opener\'s list is the pack pictures, then the stand-ins');
 assert.deepEqual(packArtSources('mtg', big, packArtUrl('mtg', big)), [packArtUrl('mtg', big)]); assert.equal(homeBig.at(-1), cornucopia.image_uris.normal);
+// On a later opening the same day the pack holds other cards; its stand-in is still the Card of the Day, as on Home.
+{ const other = {id: 'a33703bb-51c0-4d57-9d06-1148507ddc4f', name: "Collector's Cage", image_uris: {normal: 'https://cards.scryfall.io/normal/front/a/3/a33703bb-51c0-4d57-9d06-1148507ddc4f.jpg'}};
+  assert.equal(listOf(sealedPack('mtg', big, other, {standIn: cornucopia})).at(-1), cornucopia.image_uris.normal, 'a later opening keeps the Card of the Day');
+  assert.equal(listOf(sealedPack('mtg', big, other)).at(-1), other.image_uris.normal, 'any other pack ends with its own first card'); }
+// The exact inputs of the browser check with every pack picture blocked (15 Dec): Dawn of Majesty and Base Set. Home showed
+// the Card of the Day and the opener the set's own picture (a set image, a cropped logo). The set page's set carries that
+// picture (image); Home's set does not. Both now end with the card and neither lists the set's own art.
+for (const [game, homeSet, pageImage, card] of [
+  ['ygo', {name: 'Dawn of Majesty', code: 'DAMA', count: null, logo: ''}, 'https://images.ygoprodeck.com/images/sets/DAMA.jpg', {id: '44508094', name: 'Stardust Dragon', image: 'img/ygo/44508094.jpg'}],
+  ['ptcg', {id: 'base1', name: 'Base Set', count: 102, logo: 'https://assets.tcgdex.net/en/base/base1/logo.webp'}, 'https://assets.tcgdex.net/en/base/base1/logo.webp', {id: 'base1-4', name: 'Charizard', image: 'https://assets.tcgdex.net/en/base/base1/4/high.webp'}]]) {
+  const norm = l => l.map(u => safe(setImageUrl(u)).replace(/^\//, ''));
+  const h = listOf(homePack(game, homeSet, card.image)), o = listOf(sealedPack(game, {...homeSet, image: pageImage}, card));
+  assert.deepEqual(norm(o), norm(h), `${homeSet.name}: Home and the opener try the same pictures in the same order`);
+  assert(!o.includes(pageImage), `${homeSet.name}: the set's own art is not a stand-in for its pack`);
+  assert.equal(norm(o).at(-1), norm([card.image])[0], `${homeSet.name}: the stand-in is the card`);
+}
 console.log(`PASS: one pack, one picture, the real booster first (${ygo} Yu-Gi-Oh!, ${ptcg} Pokémon and ${mtgWeb.length} Magic sets with a web photo before their drawn wrapper; ${mtgReal} Magic bundled photos).`);

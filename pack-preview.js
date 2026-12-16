@@ -292,7 +292,7 @@ const setEmblems=(game,set)=>game==='mtg'&&/^[a-z0-9]{2,8}$/i.test(set.code||'')
 // reverse holo can be drawn. booster: a Magic set's real booster sheets ({data, cards} from mtg-boosters.js).
 // variant 'play': a Play pack (play-progression.md). The server has already rolled it (drawn); no price is
 // read, shown or used for any feel, there is no wishlist or shop, and "again" asks onNext for the next banked pack.
-export function openPackPreview({game,set,cards,complete=false,featured=null,hydrate=null,booster=null,onDetails,onWishlist,onBuy,isCurrent=()=>true,variant='',drawn=null,onNext=null,note='',onLand=null}){
+export function openPackPreview({game,set,cards,complete=false,featured=null,standIn=null,hydrate=null,booster=null,onDetails,onWishlist,onBuy,isCurrent=()=>true,variant='',drawn=null,onNext=null,note='',onLand=null}){
  const play=variant==='play';if(play){featured=null;hydrate=null;}
  // A set page tags its cards with the release they were listed under; only a Yu-Gi-Oh! printing needs
  // it. Elsewhere that unverified tag would hide the pulled card's foil, so the pack goes without it.
@@ -311,9 +311,12 @@ export function openPackPreview({game,set,cards,complete=false,featured=null,hyd
  const reduce=()=>!!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
  const cardArt=c=>game==='mtg'?cardImage(c,'normal'):c.imageLarge||c.image||'';
  const tplArt=packTemplateArt(game,set);
- // The stand-in pictures for a set with no pack picture end with a card of the pack. Today's pack ends with the Card of the Day,
- // the card Home's stand-in pack shows (todayPackMarkup), so the two are one pack; any other pack ends with its first card.
- const fallback=setArtworkSources(game,set,featured||picks[0]),packPics=packArtSources(game,set,packArtUrl(game,set)).filter(Boolean),sources=[...packPics,...fallback].filter(Boolean);
+ // The stand-in pictures, for a set with no pack picture or when none loads, are the ones Home's stand-in pack is built from
+ // (todayPackMarkup): the set's product shot where the site serves one (Magic), then a card. Today's pack ends with the Card
+ // of the Day on every opening (standIn), the card Home shows, so the two are one pack; any other pack ends with its first
+ // card. The set's own art is not listed: Home does not have it, the photo route has already tried a Yu-Gi-Oh! set's image,
+ // and a Pokémon set's logo is no picture of a pack (it showed cropped where Home showed the card).
+ const fallback=setArtworkSources(game,{...set,image:''},standIn||featured||picks[0]),packPics=packArtSources(game,set,packArtUrl(game,set)).filter(Boolean),sources=[...packPics,...fallback].filter(Boolean);
  // The pack is the REAL booster wherever a photo of it loads (Randall 15 Dec: the photo is "the good one", the drawn wrapper
  // "a place holder"). The drawn wrapper waits behind the photos and shows only when none of them loads; its pictures load only
  // then. Home's pack (home-today.js todayPackMarkup) picks in this same order, so one pack wears one picture.
