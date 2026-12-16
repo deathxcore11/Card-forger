@@ -195,10 +195,10 @@ private fun CompareCard(c: JsonObject, colW: Dp, modifier: Modifier) {
             Spacer(Modifier.height(gap.dp))
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 facts.forEach { (dt, dd) ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(dt, Modifier.weight(1f, fill = false), style = cssType(12f, 400, 17.4f, SMute))
-                        Spacer(Modifier.weight(1f))
-                        Text(dd, style = cssType(12f, 600, 17.4f, SInk))
+                    // The label keeps its word whole ("Attribute", "Archetype" broke inside the word, 15 Dec hunt A9); a long value wraps.
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(dt, Modifier.padding(end = 8.dp), style = cssType(12f, 400, 17.4f, SMute), maxLines = 1, softWrap = false)
+                        Text(dd, Modifier.weight(1f, fill = false), style = cssType(12f, 600, 17.4f, SInk), textAlign = androidx.compose.ui.text.style.TextAlign.End)
                     }
                 }
             }

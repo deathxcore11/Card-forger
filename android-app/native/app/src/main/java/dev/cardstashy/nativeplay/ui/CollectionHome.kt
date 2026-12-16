@@ -571,8 +571,8 @@ internal fun Hoard(v: HomeValue, roomy: Boolean, act: CollectionHomeActions) {
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // The paper-card tracker's count, never the Trunk's game cards (Randall 11 Nov: "Paper cards").
-            Medal(v.copies, "paper cards", gold, roomy) { act.go("#collection") }
-            Medal(v.decks, "decks", gold, roomy) { act.go("#decks") }
+            Medal(v.copies, if (v.copies == "1") "paper card" else "paper cards", gold, roomy) { act.go("#collection") }
+            Medal(v.decks, if (v.decks == "1") "deck" else "decks", gold, roomy) { act.go("#decks") }
         }
     }
 }
@@ -652,7 +652,7 @@ private fun DeckBox(d: DeckBoxM, lead: Boolean, boxH: Dp, modifier: Modifier, ac
                     .background(Brush.verticalGradient(listOf(InkFFF7DE9C, InkFFD4A94C))).padding(horizontal = 7.dp, vertical = 2.dp))
             Column(Modifier.align(Alignment.BottomStart).padding(horizontal = if (big) 12.dp else 9.dp, vertical = if (big) 11.dp else 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(d.name, maxLines = if (big || !lead) 2 else 1, overflow = TextOverflow.Ellipsis, style = sans(if (big) 15f else 12f, FontWeight.Bold, Color(0xFFF5F6FA), lh = 1.2f).copy(shadow = tileShadow))
-                if (d.line.isNotEmpty()) Text(d.line, maxLines = 1, overflow = TextOverflow.Ellipsis, style = sans(if (big) 11f else 9.5f, color = Color(0xFFC9CED9)).copy(shadow = tileShadow))
+                if (d.line.isNotEmpty()) Text(d.line, maxLines = 2, overflow = TextOverflow.Ellipsis, style = sans(if (big) 11f else 9.5f, color = Color(0xFFC9CED9)).copy(shadow = tileShadow))
             }
         }
     }
@@ -941,8 +941,8 @@ internal fun ValueRow(v: HomeValue, screen: Dp, act: CollectionHomeActions) {
             if (v.movement.isNotEmpty()) Text(v.movement, style = sans(11f, FontWeight.SemiBold, if (v.direction == "flat") Site.Muted else Site.Text, lh = 1.55f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy((screen.value * .04f).coerceIn(14f, 44f).dp)) {
-            Count(v.copies, "paper cards", roomy, screen) { act.go("#collection") }
-            Count(v.decks, "decks", roomy, screen) { act.go("#decks") }
+            Count(v.copies, if (v.copies == "1") "paper card" else "paper cards", roomy, screen) { act.go("#collection") }
+            Count(v.decks, if (v.decks == "1") "deck" else "decks", roomy, screen) { act.go("#decks") }
         }
     }
 }

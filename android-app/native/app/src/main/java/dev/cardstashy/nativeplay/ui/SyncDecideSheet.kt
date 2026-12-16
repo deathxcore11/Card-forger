@@ -304,8 +304,8 @@ private fun Side(title: String, s: WorkspaceSync.Summary?, extra: String, modifi
     Column(modifier.fillMaxSize().clip(RoundedCornerShape(14.dp)).background(Color(0xFF171A20)).border(1.dp, Color(0xFF2A2F39), RoundedCornerShape(14.dp)).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(title.uppercase(), Modifier.padding(bottom = 4.dp), style = sans(11f, 700, 15.95f, MUTED, 1.32f))
-        Text(if (s == null) " " else "${nf.format(s.copies)} cards", style = sans(18f, 700, 26.1f))
-        Text(if (s == null) " " else "${nf.format(s.names)} different · ${s.decks} decks · ${s.wishlist} wishlist", style = sans(13f, 400, 18.85f))
+        Text(if (s == null) " " else "${nf.format(s.copies)} card${if (s.copies == 1.0) "" else "s"}", style = sans(18f, 700, 26.1f))
+        Text(if (s == null) " " else "${nf.format(s.names)} different · ${s.decks} deck${if (s.decks == 1) "" else "s"} · ${s.wishlist} wishlist", style = sans(13f, 400, 18.85f))
         Text(if (s == null) " " else extra, style = sans(13f, 400, 18.85f, MUTED))
     }
 }
