@@ -530,7 +530,7 @@ class CollectionWritesTest {
         println("PREVIEW $p")
         assertEquals("Import 7 cards", p["applyLabel"].asString)
         val d = p.getAsJsonObject("draft")
-        assertEquals(7, d["total"].asInt); assertEquals(3, d["rows"].asInt); assertEquals("1 lines skipped", d["skipped"].asString); assertEquals("text", d["source"].asString)
+        assertEquals(7, d["total"].asInt); assertEquals(3, d["rows"].asInt); assertEquals("1 line skipped", d["skipped"].asString); assertEquals("text", d["source"].asString)
         val lots = d.getAsJsonArray("lots").map { it.asJsonObject }
         assertEquals(listOf("4× Lightning Bolt", "1× Sol Ring", "2× Counterspell"), lots.map { it["line"].asString })
         assertEquals(listOf("Printing unspecified", "Printing needs verification", "Printing unspecified"), lots.map { it["review"].asString })

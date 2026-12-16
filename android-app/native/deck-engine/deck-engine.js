@@ -1,4 +1,4 @@
-/* CardStashy Deck Forge bundle, web 478cd6bee84c29f999678339ce8d9e5b02453f5d */
+/* CardStashy Deck Forge bundle, web 343947b917d233a1bf17071c44bbbeb2ac3d5cf1 */
 (() => {
   var __getOwnPropNames = Object.getOwnPropertyNames;
   var __esm = (fn, res) => function __init() {
@@ -548,8 +548,8 @@
   var init_mtg_foil_recipes = __esm({
     "../../mtg-foil-recipes.js"() {
       init_deck_engine_prelude();
-      MTG_PATTERN = { traditional: 1, oldborder: 2, ftv: 3, etched: 4, textured: 5, surge: 6, galaxy: 7, halo: 8, confetti: 9, doublerainbow: 10, fracture: 11, ripple: 12, mana: 13, dragonscale: 14, rainbow: 15, invisible: 16, raised: 17, silver: 18, ampersand: 19, scanline: 20 };
-      MTG_COVER = { whole: 0, frame: 1, gold: 2, neon: 3, paper: 4, lines: 5 };
+      MTG_PATTERN = { traditional: 1, oldborder: 2, ftv: 3, etched: 4, textured: 5, surge: 6, galaxy: 7, halo: 8, confetti: 9, doublerainbow: 10, fracture: 11, ripple: 12, mana: 13, dragonscale: 14, rainbow: 15, invisible: 16, raised: 17, silver: 18, gloss: 19, facet: 21, compleat: 22, silverscroll: 23, chocobo: 24, cosmic: 25, singularity: 26, dazzle: 27, gleaminggold: 28, emblem: 29 };
+      MTG_COVER = { whole: 0, frame: 1, gold: 2, neon: 3, paper: 4, lines: 5, stamped: 6, frameonly: 7 };
       MTG_TINT = { rainbow: 0, gold: 1, silver: 2 };
       P2 = MTG_PATTERN;
       C = MTG_COVER;
@@ -557,11 +557,13 @@
       r = (label, era, pat, o = {}) => ({ label, era, pat, tint: o.tint ?? T2.rainbow, cover: o.cover ?? C.whole, relief: o.relief ?? 0, film: o.film ?? 0, sparkle: o.sparkle ?? 0, stamp: o.stamp ?? 0, keep: o.keep ?? 0, note: o.note || "" });
       MTG_FOIL_RECIPES = {
         "mtg-traditional": r("Traditional foil", "2003\u2013today", P2.traditional, { note: "Foil under the whole card; inks tint it, dark ink absorbs it. A broad diagonal rainbow rolls across as you tilt." }),
-        "mtg-oldborder": r("Old-border foil", "1999\u20132003", P2.oldborder, { stamp: 1, note: "Wider, hazier, more saturated band, with the shooting-star foil mark in the rules box." }),
+        "mtg-oldborder": r("Old-border foil", "1999\u20132003", P2.oldborder, { cover: C.frameonly, stamp: 1, note: "Only the frame is foil: the picture and the rules box stay plain. A wide, hazy band, and the shooting-star mark at the corner of the rules box." }),
+        "mtg-retro": r("Retro frame foil", "2021\u2013today", P2.oldborder, { cover: C.frame, stamp: 1, note: "Modern reprints in the old frame: the frame and the rules box are foil, the picture stays plain, with the shooting-star mark." }),
         "mtg-ftv": r("From the Vault foil", "2008\u20132017", P2.ftv, { note: "Hyper-glossy laminate: a sharp vertical mirror bar sweeps left to right." }),
         "mtg-etched": r("Foil-etched", "2020\u2013today", P2.etched, { cover: C.frame, note: "Art printed on white; the frame is frosted metal grain that sparkles instead of mirroring." }),
         "mtg-etched-full": r("Foil-etched (borderless)", "2021\u2013today", P2.etched, { note: "Borderless etched cards have no frame: the frosted metal grain runs across the whole face, art included." }),
-        "mtg-textured": r("Textured foil", "2022\u2013today", P2.textured, { relief: 0.3, keep: 0.5, note: "Fine raised grooves follow the artwork's own contours, so light ripples around the drawing while the art and text stay clear." }),
+        "mtg-etched-archive": r("Foil-etched (Mystical Archive)", "2021", P2.etched, { cover: C.gold, note: "The gold ornaments and the name, type and rules panels are stamped gold metal; the picture stays print." }),
+        "mtg-textured": r("Textured foil", "2022\u2013today", P2.textured, { relief: 0.3, keep: 0.3, note: "Fine raised grooves follow the artwork's own contours, so light ripples around the drawing while the art and text stay clear." }),
         "mtg-surge": r("Surge foil", "2022\u2013today", P2.surge, { sparkle: 0.5, note: "Crossing wave fields and sparks; bands surge in different directions." }),
         "mtg-galaxy": r("Galaxy foil", "2022\u2013today", P2.galaxy, { sparkle: 1, note: "Traditional foil with a field of star points that twinkle on and off." }),
         "mtg-halo": r("Halo foil", "2023\u2013today", P2.halo, { note: "A swirling halo pattern: rainbow arcs wheel around the centre." }),
@@ -572,31 +574,31 @@
         "mtg-mana": r("Mana foil", "2024\u2013today", P2.mana, { note: "Mana-symbol rings pressed into the foil." }),
         "mtg-dragonscale": r("Dragonscale foil", "2025\u2013today", P2.dragonscale, { relief: 0.3, note: "Overlapping scales, each catching the light at its own angle." }),
         "mtg-rainbow": r("Rainbow foil", "Secret Lair", P2.rainbow, { note: "Fine, high-dispersion lines: saturated rainbow at almost every angle." }),
-        "mtg-invisible": r("Invisible ink", "2024", P2.invisible, { note: "A hidden pattern only appears in the reflection." }),
-        "mtg-raised": r("Raised foil", "2022\u2013today", P2.raised, { relief: 0.7, note: "Traditional foil with raised, glossy drawn lines." }),
-        "mtg-embossed": r("Embossed foil", "2021\u2013today", P2.raised, { relief: 0.8, note: "Embossed relief over traditional foil." }),
-        "mtg-oilslick": r("Oil slick foil", "2023", P2.traditional, { cover: C.lines, film: 1, relief: 0.6, note: "Black card; only the raised drawn lines are glossy, with thin-film oil colours." }),
-        "mtg-compleat": r("Step-and-compleat foil", "2023", P2.raised, { cover: C.paper, relief: 0.5, note: "Foil only where the sketch leaves bare paper; the ink lines stay matte." }),
-        "mtg-gilded": r("Gilded foil", "2022", P2.traditional, { tint: T2.gold, cover: C.gold, relief: 0.6, note: "Raised gold foil on the gold ink only; the rest is matte." }),
+        "mtg-invisible": r("Invisible ink", "2024", P2.traditional, { note: "In room light a plain foil: the hidden notes only show under ultraviolet light." }),
+        "mtg-raised": r("Raised foil", "2022\u2013today", P2.raised, { relief: 0.3, note: "Traditional foil with raised, glossy drawn lines." }),
+        "mtg-embossed": r("Jurassic World emblem foil", "2023", P2.emblem, { cover: C.gold, note: "Only the embossed Jurassic World emblem is foil, in prism chips; the rest of the card is plain." }),
+        "mtg-oilslick": r("Oil slick foil", "2023", P2.traditional, { relief: 0.6, film: 1, note: "Black card; only the raised drawn lines are glossy, with thin-film oil colours." }),
+        "mtg-compleat": r("Step-and-compleat foil", "2023", P2.compleat, { note: "Rows of the Phyrexian mark pressed into the foil across the whole card; each mark lights in one pure colour, even over black." }),
+        "mtg-gilded": r("Gilded foil", "2022", P2.traditional, { cover: C.stamped, relief: 0.6, note: "A traditional foil card with raised, hot-stamped gold on the gold parts of its frame." }),
         "mtg-neon": r("Neon ink foil", "2022\u2013today", P2.traditional, { cover: C.neon, note: "Fluorescent ink glows over the foil; neon parts stay vivid even unlit." }),
         "mtg-silver": r("Silver foil", "2024\u2013today", P2.silver, { tint: T2.silver, note: "Achromatic silver mirror with only a hint of colour." }),
         "mtg-firstplace": r("First-place foil", "2025", P2.silver, { tint: T2.gold, note: "A gold-plated mirror sheet across the whole card." }),
-        "mtg-masterpiece": r("Masterpiece foil", "2015\u20132017", P2.silver, { tint: T2.silver, note: "Zendikar Expeditions, Kaladesh Inventions, Amonkhet Invocations: a high-gloss mirror finish." }),
-        "mtg-ampersand": r("Ampersand foil", "2021", P2.ampersand, { note: "Traditional foil with a large glossy D&D ampersand stamped across the card (approximate shape)." }),
+        "mtg-masterpiece": r("Masterpiece foil", "2015\u20132017", P2.gloss, { keep: 0.3, note: "Zendikar Expeditions, Kaladesh Inventions, Amonkhet Invocations: deep printed colours under a high gloss and a quiet rainbow." }),
+        "mtg-ampersand": r("Ampersand foil", "2021", P2.gloss, { note: "Traditional foil with a large glossy D&D ampersand stamped across the card (approximate shape)." }),
         "mtg-silverscreen": r("Silver screen foil", "2022", P2.silver, { tint: T2.silver, note: "Black-and-white film look: a silver nitrate sheen over the monochrome art." }),
         "mtg-scroll": r("Scroll foil", "2023", P2.silver, { tint: T2.silver, cover: C.paper, note: "Parchment-matte ink; only the paper areas take a liquid-silver sheen." }),
-        "mtg-vaultboy": r("Vault Boy foil", "2024", P2.scanline, { note: "Fallout Pip-Boy screen: CRT scanlines rolling through the foil." }),
-        "mtg-pds": r("Premium Deck foil", "2009\u20132011", P2.ftv, { relief: 0, note: "Premium Deck Series: a softer version of the From the Vault mirror bar." }),
-        "mtg-emblem": r("Set emblem foil", "2025\u2013today", P2.mana, { note: "A set's own emblem pressed into the foil (approximate shape)." })
+        "mtg-vaultboy": r("Vault Boy foil", "2024", P2.traditional, { note: "Vault Boy is a card style, not a foil material: these draw as traditional foil (surge foil copies use the surge row)." }),
+        "mtg-pds": r("Premium Deck foil", "2009\u20132011", P2.traditional, { note: "Premium Deck Series: an ordinary foil of 2009 to 2011. No source shows the From the Vault mirror bar on these." }),
+        "mtg-emblem": r("Set emblem foil", "2025\u2013today", P2.mana, { note: "A set's own emblem pressed into the foil (approximate shape)." }),
+        "mtg-silverscroll": r("Silver scroll foil", "2021", P2.silverscroll, { tint: T2.silver, note: "Japanese Mystical Archive: the picture is printed on silver, the plates and borders are mirror silver, almost no rainbow." }),
+        "mtg-chocobo": r("Chocobo Track foil", "2025", P2.chocobo, { note: "Big three-toed chocobo prints flash pale silver-rainbow over the picture, dark ink included." }),
+        "mtg-cosmic": r("Cosmic foil", "2025", P2.cosmic, { cover: C.stamped, note: "Prism glitter in patches over the picture; the gold bars are dull bronze until the light catches them." }),
+        "mtg-singularity": r("Singularity foil", "2025", P2.singularity, { note: "The black core stays black; the purple and cyan ring around it shines." }),
+        "mtg-dazzle": r("Dazzle foil", "2025", P2.dazzle, { note: "Secret Lair dazzle foil (no footage yet: drawn from written sources)." }),
+        "mtg-gleaminggold": r("Gleaming gold foil", "2025", P2.gleaminggold, { cover: C.stamped, note: "A thick gold frame, dark bronze out of the light and bright gold with some rainbow in it; the picture is a vivid rainbow foil." }),
+        "mtg-facet": r("Facet foil", "2025\u2013today", P2.facet, { note: "Printed glass shards, each a flat mirror with its own tilt; the neon outlines are cut edges that throw the rainbow." })
       };
-      MTG_UNMODELLED = Object.freeze({
-        silverscroll: { name: "Silver scroll foil", as: "mtg-silver" },
-        gleaminggold: { name: "Gleaming gold foil", as: "mtg-firstplace" },
-        singularityfoil: { name: "Singularity foil", as: "mtg-traditional" },
-        cosmicfoil: { name: "Cosmic foil", as: "mtg-traditional" },
-        facetfoil: { name: "Facet foil", as: "mtg-traditional" },
-        chocobotrackfoil: { name: "Chocobo Track foil", as: "mtg-traditional" }
-      });
+      MTG_UNMODELLED = Object.freeze({});
     }
   });
 
@@ -965,13 +967,13 @@
       const job = (async () => {
         const { W, H, data } = read(), run = () => {
           const r3 = local(data, W, H, options);
-          return { W, H, mask: r3.mask, relief: r3.relief };
+          return { W, H, mask: r3.mask, relief: r3.relief, box: r3.box, star: r3.star };
         };
         const w = get();
         if (!w) return run();
         return new Promise((resolve, reject) => {
           const id = ++seq, copy2 = data.slice().buffer;
-          pending.set(id, { resolve: (m) => resolve({ W, H, mask: new Uint8ClampedArray(m.mask), relief: new Uint8ClampedArray(m.relief) }), reject, retry: () => {
+          pending.set(id, { resolve: (m) => resolve({ W, H, mask: new Uint8ClampedArray(m.mask), relief: new Uint8ClampedArray(m.relief), box: m.box, star: m.star }), reject, retry: () => {
             try {
               resolve(run());
             } catch (e) {
@@ -1307,7 +1309,510 @@
     }
     return { mask, relief };
   }
-  var ss2;
+  function findScanStar(rgba, W, H, text3) {
+    const wh = (x, y) => {
+      x = Math.round(x);
+      y = Math.round(y);
+      if (x < 0 || y < 0 || x >= W || y >= H) return 0;
+      const i = (y * W + x) * 4;
+      return Math.min(rgba[i], rgba[i + 1], rgba[i + 2]);
+    };
+    const near = (x, y) => {
+      let m = 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) m = Math.max(m, wh(x + dx, y + dy));
+      return m;
+    };
+    const R = 0.06 * W, T4 = [0.25, 0.45, 0.65, 0.85];
+    let best = null, top = 18;
+    for (let cy = Math.floor((text3[3] - 0.035) * H); cy < (text3[3] + 0.03) * H; cy++) for (let cx = Math.floor((text3[0] + 0.04) * W); cx < (text3[0] + 0.17) * W; cx++) {
+      if (wh(cx, cy) < 235) continue;
+      let off = 0, arm = 255;
+      for (let k = 0; k < 4; k++) {
+        const a = k * Math.PI / 2, o = a + Math.PI / 8;
+        let r1 = 0;
+        for (const t of T4) {
+          r1 += near(cx + R * t * Math.cos(a), cy + R * t * Math.sin(a));
+          off += wh(cx + R * t * Math.cos(o), cy + R * t * Math.sin(o));
+        }
+        arm = Math.min(arm, r1 / T4.length);
+      }
+      const sc = arm - off / (4 * T4.length);
+      if (sc > top) {
+        top = sc;
+        best = { x: (cx + 0.5) / W, y: (cy + 0.5) / H, score: sc };
+      }
+    }
+    return best;
+  }
+  function silverInk(rgba, W, H) {
+    const N = W * H, ss3 = (a, b, x) => Math.max(0, Math.min(1, (x - a) / (b - a))), lum = new Float32Array(N), neu = new Float32Array(N);
+    for (let i = 0; i < N; i++) {
+      const r3 = rgba[i * 4] / 255, g = rgba[i * 4 + 1] / 255, b = rgba[i * 4 + 2] / 255;
+      lum[i] = 0.2126 * r3 + 0.7152 * g + 0.0722 * b;
+      neu[i] = 1 - ss3(0.045, 0.09, Math.max(r3, g, b) - Math.min(r3, g, b));
+    }
+    const box = (src, r3, horiz) => {
+      const out = new Float32Array(N), n2 = horiz ? W : H, m = horiz ? H : W, st = horiz ? 1 : W, ln = horiz ? W : 1;
+      for (let j = 0; j < m; j++) {
+        const o = j * ln;
+        let acc = 0;
+        for (let t = -r3; t <= r3; t++) acc += src[o + Math.max(0, Math.min(n2 - 1, t)) * st];
+        for (let i = 0; i < n2; i++) {
+          out[o + i * st] = acc / (2 * r3 + 1);
+          acc += src[o + Math.min(n2 - 1, i + r3 + 1) * st] - src[o + Math.max(0, i - r3) * st];
+        }
+      }
+      return out;
+    };
+    const sq = new Float32Array(N);
+    for (let i = 0; i < N; i++) sq[i] = lum[i] * lum[i];
+    const sd = (h) => {
+      const m = box(lum, 3, h), m2 = box(sq, 3, h), o = new Float32Array(N);
+      for (let i = 0; i < N; i++) o[i] = Math.sqrt(Math.max(0, m2[i] - m[i] * m[i]));
+      return o;
+    };
+    const sh = sd(true), sv = sd(false);
+    const flat = new Uint8Array(N);
+    for (let i = 0; i < N; i++) flat[i] = lum[i] > 0.5 && Math.max(sh[i], sv[i]) < 0.05 ? 1 : 0;
+    const lab = new Int32Array(N), sizes = [0], cys = [0];
+    let n = 0;
+    for (let s0 = 0; s0 < N; s0++) {
+      if (!flat[s0] || lab[s0]) continue;
+      n++;
+      const q = [s0];
+      lab[s0] = n;
+      let cy = 0;
+      for (let h = 0; h < q.length; h++) {
+        const i = q[h], x = i % W;
+        cy += (i - x) / W;
+        if (x > 0 && flat[i - 1] && !lab[i - 1]) {
+          lab[i - 1] = n;
+          q.push(i - 1);
+        }
+        if (x < W - 1 && flat[i + 1] && !lab[i + 1]) {
+          lab[i + 1] = n;
+          q.push(i + 1);
+        }
+        if (i >= W && flat[i - W] && !lab[i - W]) {
+          lab[i - W] = n;
+          q.push(i - W);
+        }
+        if (i < N - W && flat[i + W] && !lab[i + W]) {
+          lab[i + W] = n;
+          q.push(i + W);
+        }
+      }
+      sizes.push(q.length);
+      cys.push(cy / q.length / H);
+    }
+    let P4 = new Float32Array(N), plate = new Float32Array(N);
+    for (let i = 0; i < N; i++) {
+      const c = lab[i];
+      if (!c) continue;
+      if (cys[c] > 0.605) {
+        if (sizes[c] > N * 1e-3 && cys[c] < 0.9) P4[i] = 1;
+      } else if (sizes[c] > N * 2e-3 && sizes[c] < N * 0.04) plate[i] = 1;
+    }
+    const fill = (m, r3) => {
+      let b = box(box(m, r3, true), r3, false);
+      for (let i = 0; i < N; i++) b[i] = ss3(0.3, 0.5, b[i]);
+      return b;
+    };
+    {
+      const out = new Uint8Array(N), st = [];
+      const push = (i) => {
+        if (!out[i] && P4[i] < 0.5) {
+          out[i] = 1;
+          st.push(i);
+        }
+      };
+      for (let x = 0; x < W; x++) {
+        push(x);
+        push(N - W + x);
+      }
+      for (let y = 0; y < H; y++) {
+        push(y * W);
+        push(y * W + W - 1);
+      }
+      while (st.length) {
+        const i = st.pop(), x = i % W;
+        if (x > 0) push(i - 1);
+        if (x < W - 1) push(i + 1);
+        if (i >= W) push(i - W);
+        if (i < N - W) push(i + W);
+      }
+      for (let i = 0; i < N; i++) if (!out[i]) P4[i] = 1;
+    }
+    {
+      const rf = new Uint8Array(N), cf = new Uint8Array(N);
+      const ra = new Int32Array(H).fill(-1), rb = new Int32Array(H).fill(-1);
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (P4[y * W + x] > 0.5) {
+        if (ra[y] < 0) ra[y] = x;
+        rb[y] = x;
+      }
+      for (let y = 0; y < H; y++) {
+        let a = ra[y] < 0 ? W : ra[y], b = rb[y];
+        for (let t = -14; t <= 14; t++) {
+          const yy = y + t;
+          if (yy >= 0 && yy < H && ra[yy] >= 0) {
+            a = Math.min(a, ra[yy]);
+            b = Math.max(b, rb[yy]);
+          }
+        }
+        for (let x = a; x <= b; x++) rf[y * W + x] = 1;
+      }
+      const ca = new Int32Array(W).fill(-1), cb = new Int32Array(W).fill(-1);
+      for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) if (P4[y * W + x] > 0.5) {
+        if (ca[x] < 0) ca[x] = y;
+        cb[x] = y;
+      }
+      for (let x = 0; x < W; x++) {
+        let a = ca[x] < 0 ? H : ca[x], b = cb[x];
+        for (let t = -14; t <= 14; t++) {
+          const xx = x + t;
+          if (xx >= 0 && xx < W && ca[xx] >= 0) {
+            a = Math.min(a, ca[xx]);
+            b = Math.max(b, cb[xx]);
+          }
+        }
+        for (let y = a; y <= b; y++) cf[y * W + x] = 1;
+      }
+      for (let i = 0; i < N; i++) if (rf[i] && cf[i]) P4[i] = 1;
+    }
+    P4 = fill(P4, 2);
+    plate = fill(fill(plate, 6), 2);
+    for (let i = 0; i < N; i++) plate[i] *= 1 - P4[i];
+    let k = new Float32Array(N);
+    for (let i = 0; i < N; i++) k[i] = neu[i] * (1 - ss3(0.014, 0.034, Math.min(sh[i], sv[i]))) * ss3(0.1, 0.2, lum[i]) * (1 - ss3(0.5, 0.9, P4[i]));
+    k = box(box(k, 1, true), 1, false);
+    for (let i = 0; i < N; i++) k[i] = Math.max(ss3(0.35, 0.75, k[i]), plate[i]);
+    const ink = box(box(k, 1, true), 1, false);
+    ink.paper = box(box(P4, 1, true), 1, false);
+    return ink;
+  }
+  function artWindow(rgba, W, H) {
+    const N = W * H, ch = (c) => {
+      const a = new Float32Array(N);
+      for (let i = 0; i < N; i++) a[i] = rgba[i * 4 + c] / 255;
+      return boxBlur2(a, W, H, 2);
+    };
+    const R = ch(0), G = ch(1), B = ch(2);
+    let gold = new Float32Array(N);
+    for (let i = 0; i < N; i++) {
+      const r3 = R[i], g = G[i], b = B[i];
+      gold[i] = r3 > g && g > b && r3 - b > 0.22 * r3 && g > 0.7 * r3 && g < 0.97 * r3 && r3 > 0.3 ? 1 : 0;
+    }
+    gold = boxBlur2(gold, W, H, 3);
+    const fr = new Uint8Array(N), st = [];
+    const push = (i) => {
+      if (!fr[i] && gold[i] > 0.45) {
+        fr[i] = 1;
+        st.push(i);
+      }
+    };
+    for (let x = 0; x < W; x++) {
+      push(x);
+      push((H - 1) * W + x);
+    }
+    for (let y = 0; y < H; y++) {
+      push(y * W);
+      push(y * W + W - 1);
+    }
+    while (st.length) {
+      const i = st.pop(), x = i % W, y = (i - x) / W;
+      if (x > 0) push(i - 1);
+      if (x < W - 1) push(i + 1);
+      if (y > 0) push(i - W);
+      if (y < H - 1) push(i + W);
+    }
+    const lab = new Int32Array(N), art = new Float32Array(N);
+    let n = 0;
+    for (let s0 = 0; s0 < N; s0++) {
+      if (fr[s0] || lab[s0]) continue;
+      n++;
+      const q = [s0];
+      lab[s0] = n;
+      for (let h = 0; h < q.length; h++) {
+        const i = q[h], x = i % W, y = (i - x) / W;
+        for (const j of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, y > 0 ? i - W : -1, y < H - 1 ? i + W : -1]) if (j >= 0 && !fr[j] && !lab[j]) {
+          lab[j] = n;
+          q.push(j);
+        }
+      }
+      if (q.length > N * 0.03) for (const i of q) art[i] = 1;
+    }
+    return boxBlur2(boxBlur2(art, W, H, 2), W, H, 1);
+  }
+  function cardBoxes(rgba, W, H, box) {
+    const lum = new Float32Array(W * H);
+    for (let i = 0; i < W * H; i++) lum[i] = (0.2126 * rgba[i * 4] + 0.7152 * rgba[i * 4 + 1] + 0.0722 * rgba[i * 4 + 2]) / 255;
+    const snap = (b, none) => {
+      if (b[2] - b[0] <= 0) return b.slice();
+      const o = b.slice();
+      let found = 0, tried = 0;
+      for (let e = 0; e < 4; e++) {
+        const vert = e % 2 === 0, n = vert ? W : H, pos = Math.round(b[e] * n);
+        if (b[e] <= 5e-3 || b[e] >= 0.995) continue;
+        tried++;
+        const lo0 = vert ? b[1] * H : b[0] * W, hi0 = vert ? b[3] * H : b[2] * W, lo = Math.round(lo0 + (hi0 - lo0) * 0.1), hi = Math.round(hi0 - (hi0 - lo0) * 0.1), rng2 = Math.round(n * 0.03);
+        let best = 0, bp = pos;
+        for (let p = Math.max(2, pos - rng2); p <= Math.min(n - 3, pos + rng2); p++) {
+          let acc = 0;
+          for (let t = lo; t < hi; t++) acc += vert ? lum[t * W + p + 1] - lum[t * W + p - 1] : lum[(p + 1) * W + t] - lum[(p - 1) * W + t];
+          const sc = Math.abs(acc / (hi - lo)) * (1 - 0.5 * Math.abs(p - pos) / rng2);
+          if (sc > best) {
+            best = sc;
+            bp = p;
+          }
+        }
+        if (best > 0.05) {
+          o[e] = bp / n;
+          found++;
+        }
+      }
+      if (tried >= 3 && found < 2) return none;
+      return o;
+    };
+    return { art: snap(box.art, [0, 0, 1, 1]), text: snap(box.text, [0, 0, 0, 0]) };
+  }
+  function mtgFacets(rgba, W, H, text3) {
+    const N = W * H, s = W / 244, line = new Uint8Array(N), wall = new Uint8Array(N), box = new Uint8Array(N), seed = new Uint8Array(N), grow = new Uint8Array(N);
+    let ink = new Float32Array(N);
+    for (let k = 0; k < N; k++) {
+      const u = (k % W + 0.5) / W, v = ((k / W | 0) + 0.5) / H, r3 = rgba[k * 4] / 255, g = rgba[k * 4 + 1] / 255, b = rgba[k * 4 + 2] / 255, mx = Math.max(r3, g, b), mn = Math.min(r3, g, b), sat = mx > 0 ? (mx - mn) / mx : 0, lum = 0.2126 * r3 + 0.7152 * g + 0.0722 * b;
+      const boxed = u >= text3[0] && u <= text3[2] && (v >= text3[1] - 0.065 && v <= text3[3] || v >= 0.035 && v <= 0.105);
+      line[k] = sat > 0.55 && mx > 0.6 ? 1 : 0;
+      ink[k] = sat > 0.35 && mx > 0.3 ? 1 : 0;
+      wall[k] = line[k];
+      if (wall[k]) continue;
+      box[k] = boxed ? 1 : 0;
+      seed[k] = (boxed ? b - r3 > 0.08 && b - g > 0.04 && b > 0.26 : sat < 0.3 && lum > 0.35 && b >= r3) ? 1 : 0;
+      grow[k] = (boxed ? b - r3 > 0.04 && b > 0.12 && b >= g - 0.02 : seed[k] || b - r3 > 0.04 && b > 0.12 || sat < 0.3 && lum > 0.3 && b >= r3 - 0.01) ? 1 : 0;
+    }
+    const label = new Int32Array(N), queue = new Int32Array(N), starts = [];
+    let count = 0;
+    const minArea = Math.max(8, Math.round(40 * s * s));
+    for (let k0 = 0; k0 < N; k0++) {
+      if (!seed[k0] || label[k0] !== 0) continue;
+      const id = count + 1;
+      let head2 = 0, tail = 0;
+      queue[tail++] = k0;
+      label[k0] = id;
+      while (head2 < tail) {
+        const k = queue[head2++], x = k % W;
+        if (x > 0 && seed[k - 1] && label[k - 1] === 0) {
+          label[k - 1] = id;
+          queue[tail++] = k - 1;
+        }
+        if (x < W - 1 && seed[k + 1] && label[k + 1] === 0) {
+          label[k + 1] = id;
+          queue[tail++] = k + 1;
+        }
+        if (k >= W && seed[k - W] && label[k - W] === 0) {
+          label[k - W] = id;
+          queue[tail++] = k - W;
+        }
+        if (k < N - W && seed[k + W] && label[k + W] === 0) {
+          label[k + W] = id;
+          queue[tail++] = k + W;
+        }
+      }
+      starts[count++] = k0;
+      if (tail < minArea) for (let i = 0; i < tail; i++) label[queue[i]] = -1;
+    }
+    let front4 = 0;
+    for (let k = 0; k < N; k++) if (label[k] > 0) queue[front4++] = k;
+    const ring = new Int32Array(N), artRings = Math.max(1, Math.round(10 * s)), boxRings = Math.max(artRings, Math.round(70 * s));
+    for (let r3 = 0; r3 < boxRings; r3++) {
+      if (front4 === 0) break;
+      let next = 0;
+      for (let f = 0; f < front4; f++) {
+        const k = queue[f], x = k % W, id = label[k];
+        for (let dir = 0; dir < 4; dir++) {
+          const n = dir === 0 ? x > 0 ? k - 1 : -1 : dir === 1 ? x < W - 1 ? k + 1 : -1 : dir === 2 ? k >= W ? k - W : -1 : k < N - W ? k + W : -1;
+          if (n >= 0 && grow[n] && label[n] === 0 && (r3 < artRings || box[n])) {
+            label[n] = id;
+            ring[next++] = n;
+          }
+        }
+      }
+      queue.set(ring.subarray(0, next));
+      front4 = next;
+    }
+    for (let rep = 0; rep < 2; rep++) {
+      ring.fill(0);
+      for (let k = 0; k < N; k++) {
+        if (label[k] > 0 || wall[k]) continue;
+        const x = k % W, a = x > 0 ? label[k - 1] : 0, b = x < W - 1 ? label[k + 1] : 0, c = k >= W ? label[k - W] : 0, d = k < N - W ? label[k + W] : 0;
+        const byA = a > 0 && 1 + (b === a) + (c === a) + (d === a) >= 3, byB = b > 0 && (a === b) + 1 + (c === b) + (d === b) >= 3;
+        ring[k] = byA ? a : byB ? b : 0;
+      }
+      for (let k = 0; k < N; k++) if (ring[k] > 0) label[k] = ring[k];
+    }
+    {
+      const pairs = /* @__PURE__ */ new Map();
+      for (let k = 0; k < N; k++) for (let dir = 0; dir < 2; dir++) {
+        const a = label[k], b = dir === 0 ? k % W < W - 1 ? label[k + 1] : 0 : k < N - W ? label[k + W] : 0;
+        if (a <= 0 || b <= 0 || a === b) continue;
+        const key2 = Math.min(a, b) * 65536 + Math.max(a, b);
+        pairs.set(key2, (pairs.get(key2) || 0) + 1);
+      }
+      const parent = new Int32Array(count + 1);
+      for (let i = 0; i <= count; i++) parent[i] = i;
+      const find = (i) => {
+        let r3 = i;
+        while (parent[r3] !== r3) r3 = parent[r3];
+        let j = i;
+        while (parent[j] !== r3) {
+          const n = parent[j];
+          parent[j] = r3;
+          j = n;
+        }
+        return r3;
+      };
+      const need = Math.max(3, Math.round(4 * s));
+      for (const key2 of [...pairs.keys()].sort((x, y) => x - y)) {
+        if (pairs.get(key2) < need) continue;
+        const a = find(Math.floor(key2 / 65536)), b = find(key2 % 65536);
+        if (a !== b) parent[Math.max(a, b)] = Math.min(a, b);
+      }
+      for (let k = 0; k < N; k++) if (label[k] > 0) label[k] = find(label[k]);
+    }
+    const dense = boxBlur2(ink, W, H, Math.max(1, Math.round(2 * s)), 1), near = new Float32Array(N);
+    for (let k = 0; k < N; k++) near[k] = line[k] ? 1 : 0;
+    for (let k = 0; k < N; k++) ink[k] = line[k] || ink[k] > 0 && dense[k] < 0.5 ? 1 : 0;
+    const along = Math.max(1, Math.round(2 * s)), reachLine = boxBlur2(near, W, H, along, 1), reachThin = boxBlur2(ink, W, H, along, 1);
+    const rim = new Int32Array(count + 1), drawn = new Int32Array(count + 1), neonRun = new Int32Array(count + 1);
+    for (let k = 0; k < N; k++) {
+      const id = label[k];
+      if (id <= 0) continue;
+      const x = k % W;
+      if (x === 0 || x === W - 1 || k < W || k >= N - W) {
+        rim[id]++;
+        drawn[id]++;
+        continue;
+      }
+      if (!(label[k - 1] !== id || label[k + 1] !== id || label[k - W] !== id || label[k + W] !== id)) continue;
+      rim[id]++;
+      if (reachThin[k] > 1e-3) drawn[id]++;
+      if (reachLine[k] > 1e-3) neonRun[id]++;
+    }
+    const keep = new Uint8Array(count + 1);
+    let pieces = 0;
+    const run = Math.max(4, Math.round(6 * s));
+    for (let id = 1; id <= count; id++) if (rim[id] > 0 && (drawn[id] >= 0.12 * rim[id] || neonRun[id] >= run)) {
+      keep[id] = 1;
+      pieces++;
+    }
+    for (let k = 0; k < N; k++) if (label[k] > 0 && !keep[label[k]]) label[k] = 0;
+    const INF = 1e6, dist = new Float32Array(N), D = 1.4142;
+    for (let k = 0; k < N; k++) {
+      const id = label[k];
+      if (id <= 0) {
+        dist[k] = 0;
+        continue;
+      }
+      const x = k % W;
+      dist[k] = x > 0 && label[k - 1] !== id || x < W - 1 && label[k + 1] !== id || k >= W && label[k - W] !== id || k < N - W && label[k + W] !== id ? 1 : INF;
+    }
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const k = y * W + x;
+      if (dist[k] <= 1) continue;
+      let d = dist[k];
+      if (x > 0) d = Math.min(d, dist[k - 1] + 1);
+      if (y > 0) {
+        d = Math.min(d, dist[k - W] + 1);
+        if (x > 0) d = Math.min(d, dist[k - W - 1] + D);
+        if (x < W - 1) d = Math.min(d, dist[k - W + 1] + D);
+      }
+      dist[k] = d;
+    }
+    for (let y = H - 1; y >= 0; y--) for (let x = W - 1; x >= 0; x--) {
+      const k = y * W + x;
+      if (dist[k] <= 1) continue;
+      let d = dist[k];
+      if (x < W - 1) d = Math.min(d, dist[k + 1] + 1);
+      if (y < H - 1) {
+        d = Math.min(d, dist[k + W] + 1);
+        if (x < W - 1) d = Math.min(d, dist[k + W + 1] + D);
+        if (x > 0) d = Math.min(d, dist[k + W - 1] + D);
+      }
+      dist[k] = d;
+    }
+    const deepest = new Float32Array(count + 1);
+    for (let k = 0; k < N; k++) {
+      const id = label[k];
+      if (id > 0 && dist[k] < INF) deepest[id] = Math.max(deepest[id], dist[k]);
+    }
+    const fr = (v) => v - Math.floor(v), hash = (x, y) => {
+      let px = fr(x * 234.34), py = fr(y * 435.345);
+      const d = px * (px + 34.23) + py * (py + 34.23);
+      px += d;
+      py += d;
+      return fr(px * py);
+    };
+    const ramp0 = 2.5 * s, shard = new Float32Array(N), depth = new Float32Array(N), seedOf = new Float32Array(count + 1);
+    for (let id = 1; id <= count; id++) if (keep[id]) {
+      const k0 = starts[id - 1];
+      seedOf[id] = hash(k0 % W / W * 97, (k0 / W | 0) / H * 97);
+    }
+    const seedPx = new Int32Array(N);
+    for (let k = 0; k < N; k++) seedPx[k] = label[k] > 0 ? label[k] : 0;
+    for (let rep = 0; rep < 2; rep++) {
+      ring.set(seedPx);
+      for (let k = 0; k < N; k++) {
+        if (ring[k] !== 0) continue;
+        const x = k % W;
+        seedPx[k] = x > 0 && ring[k - 1] !== 0 ? ring[k - 1] : x < W - 1 && ring[k + 1] !== 0 ? ring[k + 1] : k >= W && ring[k - W] !== 0 ? ring[k - W] : k < N - W && ring[k + W] !== 0 ? ring[k + W] : 0;
+      }
+    }
+    for (let k = 0; k < N; k++) {
+      const id = label[k];
+      if (id > 0) {
+        shard[k] = 1;
+        depth[k] = Math.min(1, dist[k] / Math.max(ramp0, 0.5 * deepest[id]));
+      }
+    }
+    const soft = boxBlur2(depth, W, H, 1, 2), seedOut = new Float32Array(N), depthOut = new Float32Array(N);
+    for (let k = 0; k < N; k++) {
+      seedOut[k] = seedPx[k] > 0 ? seedOf[seedPx[k]] : 0;
+      depthOut[k] = seedPx[k] > 0 ? soft[k] : 0;
+    }
+    const reach = boxBlur2(shard, W, H, Math.max(1, Math.round(3 * s)), 1);
+    for (let k = 0; k < N; k++) near[k] = line[k] && reach[k] > 1e-3 ? 1 : 0;
+    const rimEdge = boxBlur2(near, W, H, 1, 1), edge = new Float32Array(N);
+    for (let k = 0; k < N; k++) edge[k] = Math.max(near[k] * 0.85, Math.min(1, rimEdge[k] * 1.6));
+    return { seed: seedOut, depth: depthOut, edge, pieces };
+  }
+  function mtgCardMaps(rgba, W, H, { pat = 1, frame = MTG_FRAMES["2015"], emblem = null } = {}) {
+    const an = analyzeMtgCard(rgba, W, H), mask = an.mask;
+    if (pat === 23) {
+      const k = silverInk(rgba, W, H);
+      for (let i = 0; i < W * H; i++) {
+        mask[i * 4] = Math.round(k[i] * 255);
+        mask[i * 4 + 2] = Math.round(k.paper[i] * 255);
+        mask[i * 4 + 1] = Math.round((1 - k.paper[i]) * (1 - k[i]) * 255);
+      }
+    }
+    if (pat === 28) {
+      const a = artWindow(rgba, W, H);
+      for (let i = 0; i < W * H; i++) {
+        mask[i * 4 + 1] = Math.round(a[i] * 255);
+        mask[i * 4 + 2] = 0;
+      }
+    }
+    if (pat === 29 && emblem) for (let i = 0; i < W * H; i++) mask[i * 4] = emblem[i * 4];
+    if (pat === 21) {
+      const f = mtgFacets(rgba, W, H, frame.text);
+      for (let i = 0; i < W * H; i++) {
+        mask[i * 4] = Math.round(f.seed[i] * 255);
+        mask[i * 4 + 1] = Math.round(f.depth[i] * 255);
+        mask[i * 4 + 2] = Math.round(f.edge[i] * 255);
+      }
+    }
+    return { mask, relief: an.relief, box: cardBoxes(rgba, W, H, frame), star: findScanStar(rgba, W, H, frame.text) };
+  }
+  var ss2, MTG_FRAMES;
   var init_mtg_foil_analysis = __esm({
     "../../mtg-foil-analysis.js"() {
       init_deck_engine_prelude();
@@ -1315,6 +1820,28 @@
         const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
         return t * t * (3 - 2 * t);
       };
+      MTG_FRAMES = {
+        "1997": { art: [0.113, 0.096, 0.884, 0.545], text: [0.104, 0.594, 0.897, 0.887] },
+        "1993": { art: [0.113, 0.096, 0.884, 0.545], text: [0.104, 0.594, 0.897, 0.887] },
+        "2003": { art: [0.08, 0.117, 0.92, 0.56], text: [0.08, 0.62, 0.92, 0.908] },
+        "2015": { art: [0.075, 0.107, 0.925, 0.56], text: [0.075, 0.615, 0.925, 0.908] },
+        borderless: { art: [0, 0, 1, 1], text: [0.07, 0.62, 0.93, 0.92] },
+        // Layouts of their own (Foil Test Bench, 16 Nov 2026), measured on the named scans: Mystical Archive (Counterspell STA 15),
+        // Dominaria United schematic textured (Nemata DMU 349), cosmic foil (The Soul Stone SPM 242), gleaming gold (Smaug HOB 249),
+        // and full-picture cards with no rules box (singularity, dazzle).
+        sta: { art: [0, 0.118, 1, 0.548], text: [0.085, 0.625, 0.915, 0.93] },
+        dmusg: { art: [0.04, 0.105, 0.96, 0.555], text: [0.06, 0.62, 0.94, 0.9] },
+        cosmic: { art: [0, 0.12, 1, 0.8], text: [0, 0, 0, 0] },
+        smaug: { art: [0.05, 0.2, 0.86, 0.79], text: [0, 0, 0, 0] },
+        none: { art: [0, 0, 1, 1], text: [0, 0, 0, 0] }
+      };
+    }
+  });
+
+  // ../../mtg-foil-shader.js
+  var init_mtg_foil_shader = __esm({
+    "../../mtg-foil-shader.js"() {
+      init_deck_engine_prelude();
     }
   });
 
@@ -1325,8 +1852,9 @@
       init_deck_engine_prelude();
       init_mtg_foil_analysis();
       init_mtg_foil_recipes();
+      init_mtg_foil_shader();
       init_foil_gl();
-      analyze2 = foilAnalyzer(new URL("./mtg-foil-worker.js", "https://cardstashy.com/"), (data, W, H) => analyzeMtgCard(data, W, H));
+      analyze2 = foilAnalyzer(new URL("./mtg-foil-worker.js", "https://cardstashy.com/"), (data, W, H, o) => mtgCardMaps(data, W, H, o));
     }
   });
 
@@ -1349,6 +1877,13 @@
     }
   });
 
+  // ../../mtg-stamp.js
+  var init_mtg_stamp = __esm({
+    "../../mtg-stamp.js"() {
+      init_deck_engine_prelude();
+    }
+  });
+
   // ../../finish-preview.js
   var init_finish_preview = __esm({
     "../../finish-preview.js"() {
@@ -1365,6 +1900,8 @@
       init_pricing_presentation();
       init_foil_fx();
       init_mtg_foil_recipes();
+      init_mtg_stamp();
+      init_foil_gl();
       init_finish_effects();
     }
   });
@@ -4388,6 +4925,21 @@
         provides: (c) => c !== card && !isLand(c) && !isType(c, /\b(?:Instant|Sorcery)\b/) && mv2(c) <= limit && isType(c, kinds)
       });
     }
+    const blasts = [...text3.matchAll(/deals? (\d+|x|damage equal to [^.\n]*?) (?:damage )?to each (?:other )?(?:nontoken )?creature(?! (?:your opponents?|an opponent|that player|you don't) controls?)/gi)];
+    if (blasts.length) {
+      const most = Math.max(...blasts.map((m) => /^\d+$/.test(m[1]) ? Number(m[1]) : Infinity)), tough = (c) => {
+        const t = Number(c?.toughness ?? c?.card_faces?.[0]?.toughness);
+        return Number.isFinite(t) ? t : 0;
+      };
+      add({
+        id: "self-sweep",
+        kind: "conflict",
+        label: "your own creatures it would kill",
+        min: () => 0,
+        max: (size) => size >= 100 ? 11 : 7,
+        provides: (c) => c !== card && isType(c, /\bCreature\b/) && tough(c) <= most
+      });
+    }
     memo.set(card, { sig, needs });
     return needs;
   }
@@ -4717,8 +5269,27 @@
   };
   var fitsDeck = (c, colors, commander) => commander ? fitsColors(c, colors) : castableIn(c, colors);
   var STYLE_ROLES = { token: "Tokens", graveyard: "Graveyard", reanimator: "Graveyard", spells: "Spells", spellslinger: "Spells", artifact: "Artifacts", lifegain: "Lifegain", lifelink: "Lifelink", landfall: "Landfall", counter: "Counters", proliferate: "Counters" };
+  var PLAY_STYLES = Object.freeze({
+    ramp: { re: /\b(?:ramp|big mana|mana ramp)\b/i, label: "more ramp" },
+    control: { re: /\b(?:control|controlling)\b/i, label: "control: more answers and card draw" },
+    draw: { re: /\b(?:card draw|card advantage|draw cards|lots of draw)\b/i, label: "more card draw" },
+    removal: { re: /\b(?:removal|interaction|interactive|answers)\b/i, label: "more removal" }
+  });
+  var playStylesIn = (style = "") => Object.keys(PLAY_STYLES).filter((k) => PLAY_STYLES[k].re.test(String(style)));
+  function playStyleTargets(targets, style = "") {
+    const on = playStylesIn(style), t = { ...targets };
+    if (on.includes("ramp")) t.ramp = Math.ceil(t.ramp * 1.5);
+    if (on.includes("control")) {
+      t.interaction += 4;
+      t.wipe += 1;
+      t.draw += 2;
+    }
+    if (on.includes("draw")) t.draw += 4;
+    if (on.includes("removal")) t.interaction += 4;
+    return t;
+  }
   function requestedIntent(style = "") {
-    const positive2 = String(style).replace(/[‐‑‒–—]/g, "-").replace(/\b(?:no|without|avoid|don't use|do not use)\s+[^,.;]*(?=[,.;]|$)/gi, " ").replace(new RegExp("\\bnon[- ](?:" + CREATURE_THEMES.map(tribePattern).join("|") + ")s?\\b", "gi"), " "), concepts = readMtgConceptMentions(positive2).filter((c) => c.id === "bloodlust"), mechanics = requestedMechanics(positive2), thematic = concepts.flatMap((c) => c.aliases).sort((a, b) => b.length - a.length).reduce((s, alias) => s.replace(new RegExp("\\b" + alias.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "gi"), " "), positive2), abilities = requestedKeywords(positive2).filter((k) => !["Lifelink", "Landfall", "Proliferate"].includes(k)), matchedTribes = CREATURE_THEMES.filter((t) => new RegExp("\\b" + tribePattern(t) + "\\b", "i").test(thematic)), stripped = [...abilities, ...matchedTribes].reduce((s, k) => s.replace(new RegExp("\\b" + (matchedTribes.includes(k) ? tribePattern(k) : k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")) + "\\b", "gi"), " "), thematic), words = stripped.toLowerCase().replace(/life[- ]gain/g, "lifegain").replace(/\+1\/\+1/g, "counter").match(/[\p{L}\p{N}]+/gu) || [], noise = new Set("a an the and or with for of in mono white blue black red green colorless deck decks good budget tribal kindred commander build around focused focus theme themed strongest best optimized optimal strong powerful competitive fun casual silly janky jank chaos chaotic weak bad easy easier to play simple simpler beginner friendly prefer preferably only strictly creature creatures card cards infinite unlimited unbounded mana loop loops combo combos".split(" ")), terms = [...new Set(words.filter((w) => !noise.has(w)).map((w) => ({ elves: "elf", dwarves: "dwarf", spells: "spells" })[w] || (w.endsWith("s") ? w.slice(0, -1) : w)))].slice(0, 6), tribes = matchedTribes, roles2 = [...new Set(terms.map((w) => STYLE_ROLES[w]).filter(Boolean))], other = terms.filter((w) => !STYLE_ROLES[w] && !tribes.some((t) => t.toLowerCase() === w));
+    const positive2 = String(style).replace(/[‐‑‒–—]/g, "-").replace(/\b(?:no|without|avoid|don't use|do not use)\s+[^,.;]*(?=[,.;]|$)/gi, " ").replace(new RegExp("\\bnon[- ](?:" + CREATURE_THEMES.map(tribePattern).join("|") + ")s?\\b", "gi"), " "), concepts = readMtgConceptMentions(positive2).filter((c) => c.id === "bloodlust"), mechanics = requestedMechanics(positive2), thematic = concepts.flatMap((c) => c.aliases).sort((a, b) => b.length - a.length).reduce((s, alias) => s.replace(new RegExp("\\b" + alias.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "gi"), " "), positive2), abilities = requestedKeywords(positive2).filter((k) => !["Lifelink", "Landfall", "Proliferate"].includes(k)), matchedTribes = CREATURE_THEMES.filter((t) => new RegExp("\\b" + tribePattern(t) + "\\b", "i").test(thematic)), stripped = [...abilities, ...matchedTribes].reduce((s, k) => s.replace(new RegExp("\\b" + (matchedTribes.includes(k) ? tribePattern(k) : k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")) + "\\b", "gi"), " "), thematic), words = stripped.toLowerCase().replace(/life[- ]gain/g, "lifegain").replace(/\+1\/\+1/g, "counter").match(/[\p{L}\p{N}]+/gu) || [], noise = new Set("a an the and or with for of in mono white blue black red green colorless deck decks good budget tribal kindred commander build around focused focus theme themed ramp control controlling removal interaction interactive answers draw advantage lots big more strongest best optimized optimal strong powerful competitive fun casual silly janky jank chaos chaotic weak bad easy easier to play simple simpler beginner friendly prefer preferably only strictly creature creatures card cards infinite unlimited unbounded mana loop loops combo combos".split(" ")), terms = [...new Set(words.filter((w) => !noise.has(w)).map((w) => ({ elves: "elf", dwarves: "dwarf", spells: "spells" })[w] || (w.endsWith("s") ? w.slice(0, -1) : w)))].slice(0, 6), tribes = matchedTribes, roles2 = [...new Set(terms.map((w) => STYLE_ROLES[w]).filter(Boolean))], other = terms.filter((w) => !STYLE_ROLES[w] && !tribes.some((t) => t.toLowerCase() === w));
     return { style: String(style).trim(), tribes, roles: roles2, abilities, mechanics, other };
   }
   function seedIntent(seeds, style = "") {
@@ -4737,6 +5308,29 @@
       const output = Math.max(1, Number(e.netMana) || Number(e.netLands) || 0), setup = (p.castManaValue || 0) + (e.activationMana || 0) + (e.equipMana || 0);
       return Math.min(1, (1 + output) / Math.max(1, setup)) * (e.status === "conditional" ? 0.7 : 1);
     }));
+  }
+  var PLAN_SHAPES = Object.freeze({
+    aggro: { id: "aggro", board: true, threats: 24, removalMin: 6, removal: 8 },
+    midrange: { id: "midrange", board: true, threats: 20, removalMin: 6, removal: 10 },
+    control: { id: "control", board: false, threats: 8, removalMin: 12, removal: 16 }
+  });
+  var isCounterspell = (c) => !/\bCreature\b/.test(typeText(c).split(" // ")[0]) && /\bcounter target\b[^.]*\bspell\b/i.test(rulesText(c));
+  var givesItselfAway = (c) => {
+    const short = String(c?.name || "").split(" // ")[0].split(",")[0].replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp("\\b(?:that player|an opponent|target opponent|defending player) gains control of (?:this creature|this permanent|this artifact|" + short + ")\\b", "i").test(rulesText(c));
+  };
+  var CONTROL_CREATURES = 10;
+  var PRIOR_WEIGHT = (power2) => power2 === "max" ? 20 : power2 === "strong" ? 14 : power2 === "focused" ? 8 : 6;
+  var DECK_PLANS = Object.freeze(["auto", "aggro", "midrange", "control"]);
+  function planShape(plan, seeds = [], style = "") {
+    if (PLAN_SHAPES[plan]) return PLAN_SHAPES[plan];
+    const asked = playStylesIn(style);
+    if (asked.includes("control") || asked.includes("removal")) return PLAN_SHAPES.control;
+    const lead = seeds.find(Boolean);
+    if (!lead) return { id: "auto", board: false };
+    const front4 = typeText(lead).split(" // ")[0], roles2 = forgeRoles(lead);
+    if (/\bPlaneswalker\b/.test(front4) || /\b(?:Instant|Sorcery)\b/.test(front4) && (isCounterspell(lead) || roles2.some((r3) => r3 === "interaction" || r3 === "wipe" || r3 === "draw"))) return PLAN_SHAPES.control;
+    return { ...PLAN_SHAPES.midrange, id: "auto" };
   }
   function scoreCard(c, seedTags, seedSubs, { free = 0, size = 60, tokenKinds, goal = "strongest" } = {}) {
     const e = engineRoles(c), cmc = Number(c.cmc) || 0, rank = size >= 100 ? c.edhrec_rank || null : null;
@@ -4762,7 +5356,7 @@
     const second = buildDeckOnce({ ...opts, landCount: wanted });
     return second.open <= first.open ? second : first;
   }
-  function buildDeckOnce({ format, seeds = [], base = [], catalog, available = () => 0, price = (c) => null, budget = Infinity, colors = null, commander = null, completionFirst = false, easy = false, preferred = () => 0, requestedStyle = "", goal = "strongest", suggestedCards = [], excludedCards = [], creatureTypesOnly, excludedSubtypes, power: power2 = null, variation = "tight", forgeSeed = "", landCount = null, prior = null }) {
+  function buildDeckOnce({ format, seeds = [], base = [], catalog, available = () => 0, price = (c) => null, budget = Infinity, colors = null, commander = null, completionFirst = false, easy = false, preferred = () => 0, requestedStyle = "", goal = "strongest", suggestedCards = [], excludedCards = [], creatureTypesOnly, excludedSubtypes, power: power2 = null, variation = "tight", forgeSeed = "", landCount = null, prior = null, anchors = [], plan = "auto" }) {
     const f = formatOf(format);
     if (f.id === "limited") throw Error("Limited decks come from the cards you open \u2014 build those by hand.");
     if (!Number.isFinite(budget) && budget !== Infinity || budget < 0) throw Error("Enter a budget of $0 or more.");
@@ -4774,6 +5368,7 @@
     let deckColors = colors || (lead ? ident(lead) : [...new Set([...seeds, ...base.map((b) => catalog[cardKey(b.name)])].flatMap(ident))]);
     if (!deckColors.length) deckColors = ["C"];
     const intent = seedIntent([...seeds, ...lead && !seeds.includes(lead) ? [lead] : []], requestedStyle), seedTags = intent.tags, seedSubs = intent.subs, rows = /* @__PURE__ */ new Map(), warnings = [];
+    const shape = size < 100 ? planShape(plan, seeds, requestedStyle) : { id: "auto", board: false }, board = shape.board, control = shape.id === "control", BOARD = shape, removalSpell = (c) => forgeRoles(c).includes("interaction") && !isThreat(c);
     let spent = 0, unknown = 0;
     const qtyOf = (c) => rows.get(cardKey(c.name))?.qty || 0, unitCost = (c) => {
       const p = c && (c.type_line || c.card_faces?.length) ? price(c) : null;
@@ -4796,7 +5391,7 @@
       else if (buy) spent = Math.max(0, spent - buy * p);
       rows.delete(key2);
     }, count = () => [...rows.values()].reduce((a, r3) => a + r3.qty, 0), landsIn = () => [...rows.values()].filter((r3) => isLand(catalog[cardKey(r3.name)])).reduce((a, r3) => a + r3.qty, 0);
-    if (sumQty(base) > size) throw Error(`This list has ${sumQty(base)} cards. Review ${sumQty(base) - size} cuts before building to the ${size}-card target.`);
+    if (sumQty(base) > size) throw Error(`This list has ${sumQty(base)} cards. Review ${sumQty(base) - size} cut${sumQty(base) - size === 1 ? "" : "s"} before building to the ${size}-card target.`);
     for (const b of aggregateCards(base)) {
       const c = catalog[cardKey(b.name)];
       if (!fitsTypeRestrictions(c, restrictions)) throw Error(`${b.name} does not satisfy the requested creature-type restriction or its card types are unverified.`);
@@ -4830,11 +5425,11 @@
           break;
         }
       }
-      if (placed < needPolicy.minimum) warnings.push(`Only ${placed} ${need.subtype} lands could be added from the loaded, legal and affordable cards; ${lead?.name || seeds[0]?.name} needs ${need.subtype}s.`);
+      if (placed < needPolicy.minimum) warnings.push(`Only ${placed} ${need.subtype} land${placed === 1 ? "" : "s"} could be added from the loaded, legal and affordable cards; ${lead?.name || seeds[0]?.name} needs ${need.subtype}s.`);
     }
     const cardConditions = commanderCardConditions(lead || seeds[0]), primaryNeeds = primaryInputRequirements(lead || seeds[0]), conditionBoost = (c) => (cardConditions.some((condition) => condition.matches(c)) ? 8 : 0) + primaryNeeds.reduce((n, need) => n + (need.match(c) ? 8 * need.priority(c) : 0), 0);
     const needBoost = (c) => landNeeds.reduce((n, need) => n + landSubtypeRoles(c, need.subtype).reduce((s, r3) => s + ({ fetch: 8, grant: 8, tutor: 5, setup: 3, payoff: 4 }[r3.kind] || 0), 0), 0);
-    const pool = [...new Map(Object.values(catalog).filter((c) => c?.name && !isLand(c) && isLegal(c) && fitsDeck(c, deckColors, f.commander)).map((c) => [cardKey(c.name), c])).values()], supports = (c) => seedSubs.some((t) => tribalSupport(c, t)) || themeSupport(c, { roles: seedTags, tokenKinds: intent.tokenKinds }).length > 0, scored = pool.map((c) => ({ c, plan: supports(c), forge: forgeScore(c, hooks, { leader: forgeLead, power: power2 }), s: -(easy ? setupBurden("mtg", c) * 3 : 0) + scoreCard(c, seedTags, seedSubs, { free: available(c.name) || preferred(c), size, tokenKinds: intent.tokenKinds, goal }) + goalCardPreference(c, goal, { suggested: suggestedCards.some((name) => cardKey(name) === cardKey(c.name)) }) + (styleFit(c, intent.requested) ? goal === "theme" ? 16 : 8 : 0) - (mtgSelfConflicts([...seeds, ...lead ? [lead] : [], c]).length ? 24 : 0) + needBoost(c) + conditionBoost(c) + (prior && goal !== "weak" ? (Number(prior(c)) || 0) * (power2 === "strong" || power2 === "max" ? 8 : 6) : 0) }));
+    const pool = [...new Map(Object.values(catalog).filter((c) => c?.name && !isLand(c) && isLegal(c) && fitsDeck(c, deckColors, f.commander)).map((c) => [cardKey(c.name), c])).values()], supports = (c) => seedSubs.some((t) => tribalSupport(c, t)) || themeSupport(c, { roles: seedTags, tokenKinds: intent.tokenKinds }).length > 0, scored = pool.map((c) => ({ c, plan: supports(c), forge: forgeScore(c, hooks, { leader: forgeLead, power: power2 }), s: -(easy ? setupBurden("mtg", c) * 3 : 0) + scoreCard(c, seedTags, seedSubs, { free: available(c.name) || preferred(c), size, tokenKinds: intent.tokenKinds, goal }) + goalCardPreference(c, goal, { suggested: suggestedCards.some((name) => cardKey(name) === cardKey(c.name)) }) + (styleFit(c, intent.requested) ? goal === "theme" ? 16 : 8 : 0) - (mtgSelfConflicts([...seeds, ...lead ? [lead] : [], c]).length ? 24 : 0) + needBoost(c) + conditionBoost(c) + (prior && goal !== "weak" ? ((w) => w > 0 ? w * PRIOR_WEIGHT(power2) : -(power2 === "max" ? 12 : power2 === "strong" ? 6 : 0))(Number(prior(c)) || 0) : 0) }));
     for (const x of scored) {
       x.s += x.forge.score + forgeNoise(forgeSeed, x.c.name, variation);
       x.roles = forgeRoles(x.c);
@@ -4849,6 +5444,14 @@
       const x = scored[i], key2 = cardKey(x.c.name);
       x.needs = cardNeeds(x.c);
       if (keptKeys.has(key2)) continue;
+      if (board && (x.needs.some((need) => need.max) || x.roles.includes("wipe"))) {
+        scored.splice(i, 1);
+        continue;
+      }
+      if (board && isCounterspell(x.c) || givesItselfAway(x.c)) {
+        scored.splice(i, 1);
+        continue;
+      }
       if (idleFixer(x.c, deckColors)) {
         scored.splice(i, 1);
         continue;
@@ -4866,6 +5469,14 @@
       const hit = scored.find((x) => cardKey(x.c.name) === cardKey(s.name));
       if (hit) hit.s += 1e3;
     }
+    for (const name of anchors) {
+      const hit = scored.find((x) => cardKey(x.c.name) === cardKey(name));
+      if (hit && !keptKeys.has(cardKey(name))) hit.s += 400;
+    }
+    const removalIn = () => [...rows.values()].reduce((n, r3) => {
+      const c = catalog[cardKey(r3.name)];
+      return n + (c && !isLand(c) && removalSpell(c) ? r3.qty : 0);
+    }, 0), removalRoom = (c) => (board || control) && removalSpell(c) && !keptKeys.has(cardKey(c.name)) ? Math.max(0, BOARD.removal - removalIn()) : Infinity;
     scored.sort((a, b) => b.s - a.s || a.c.name.localeCompare(b.c.name));
     const cheapPrices = pool.map((c) => available(c.name) ? 0 : unitCost(c)).filter((p) => p !== null).sort((a, b) => a - b).slice(0, 24), fillerPrice = cheapPrices.length ? Math.max(0.02, cheapPrices.reduce((a, b) => a + b, 0) / cheapPrices.length) : 0.25, nonland = () => count() - landsIn(), heavy = () => [...rows.values()].filter((r3) => (Number(catalog[cardKey(r3.name)]?.cmc) || 0) >= 5 && !isLand(catalog[cardKey(r3.name)])).reduce((a, r3) => a + r3.qty, 0);
     for (const seed of seeds) {
@@ -4915,11 +5526,9 @@
     if (completionFirst) {
       for (const seed of seeds) {
         const c = pool.find((c2) => cardKey(c2.name) === cardKey(seed.name));
-        if (!c || qtyOf(c) || nonland() >= spellTarget) continue;
-        const extra = costFor(c, 0, 1);
-        if (canAfford(extra)) {
-          put(c, 1, "Your build-around card");
-        }
+        if (!c || nonland() >= spellTarget) continue;
+        const want = wantCopies(c, true);
+        while (qtyOf(c) < want && nonland() < spellTarget && canAfford(costFor(c, qtyOf(c), qtyOf(c) + 1))) put(c, 1, "Your build-around card");
       }
       while (nonland() < spellTarget) {
         const choices = scored.filter((x) => qtyOf(x.c) < wantCopies(x.c, keptKeys.has(cardKey(x.c.name)))).map((x) => ({ ...x, extra: costFor(x.c, qtyOf(x.c), qtyOf(x.c) + 1) })).filter((x) => canAfford(x.extra)).sort((a, b) => a.extra - b.extra || b.s - a.s);
@@ -4937,7 +5546,7 @@
         for (const role of forgeRoles(card)) bump(role, row.qty);
         for (const h of hooks) if (h.match(card)) bump("hook:" + h.id, row.qty);
       }
-      const targets = { ramp: size < 100 && topEnd >= 6 ? Math.max(forgeT.ramp, 8) : forgeT.ramp, draw: forgeT.draw, interaction: forgeT.interaction, wipe: forgeT.wipe.target, wincon: forgeT.wincon };
+      const targets = playStyleTargets({ ramp: size < 100 && topEnd >= 6 ? Math.max(forgeT.ramp, 8) : forgeT.ramp, draw: forgeT.draw, interaction: forgeT.interaction, wipe: board ? 0 : forgeT.wipe.target, wincon: forgeT.wincon }, requestedStyle + (control && !playStylesIn(requestedStyle).includes("control") ? " control" : ""));
       const supportCopies = [...rows.values()].filter((r3) => supports(catalog[cardKey(r3.name)] || {})).reduce((n, r3) => n + r3.qty, 0);
       const roleBonus = (r3) => {
         const have2 = counts.get(r3) || 0, t = targets[r3];
@@ -4952,7 +5561,9 @@
       const sweepAdj = (x) => -sweepers.reduce((n, o) => n + (provides(o.need, o.owner, x.c) ? 12 : 0), 0) - (x.needs?.some((need) => need.max && providersIn(need, cardKey(x.c.name)) > need.max(size)) ? 60 : 0);
       const needAdj = (x) => openNeeds.reduce((n, o) => n + (provides(o.need, o.owner, x.c) ? o.kept ? 10 : 5 : 0), 0) - (x.needs?.length && !keptKeys.has(cardKey(x.c.name)) && x.needs.some((need) => providersIn(need, cardKey(x.c.name)) < need.min(size)) ? 3 : 0);
       const threats = size < 100 ? deckRows().reduce((n, r3) => n + (isThreat(r3.card) ? r3.qty : 0), 0) : Infinity;
-      const adaptive = (x) => x.s + needAdj(x) + sweepAdj(x) + (threats < 12 && isThreat(x.c) ? 8 : 0) + (x.plan && supportCopies < Math.ceil(spellTarget * 0.35) ? 6 : 0) + x.roles.reduce((n, r3) => n + roleBonus(r3), 0) + hooks.reduce((n, h) => n + (h.min && x.hookIds.includes(h.id) && (counts.get("hook:" + h.id) || 0) < h.min ? 5 : 0), 0);
+      const removalNow = board || control ? removalIn() : 0, creaturesNow = control ? deckRows().reduce((n, r3) => n + (/\bCreature\b/.test(typeText(r3.card).split(" // ")[0]) ? r3.qty : 0), 0) : 0;
+      const roleSum = (b) => board ? Math.max(0, ...b) + Math.min(0, ...b) : b.reduce((n, v) => n + v, 0);
+      const adaptive = (x) => x.s + needAdj(x) + sweepAdj(x) + (threats < (board ? BOARD.threats : control ? 8 : 12) && isThreat(x.c) ? 8 : 0) - (shape.id === "aggro" ? Math.max(0, (Number(x.c.cmc) || 0) - 3) * 2 : 0) - (control && creaturesNow >= CONTROL_CREATURES && !keptKeys.has(cardKey(x.c.name)) && /\bCreature\b/.test(typeText(x.c).split(" // ")[0]) ? 20 : 0) + ((board || control) && removalNow < BOARD.removalMin && removalSpell(x.c) ? 6 + 8 * (prior ? Number(prior(x.c)) || 0 : 0) : 0) + (x.plan && supportCopies < Math.ceil(spellTarget * 0.35) ? 6 : 0) + roleSum(x.roles.map(roleBonus)) + hooks.reduce((n, h) => n + (h.min && x.hookIds.includes(h.id) && (counts.get("hook:" + h.id) || 0) < h.min ? 5 : 0), 0);
       remaining.sort((a, b) => adaptive(b) - adaptive(a) || a.c.name.localeCompare(b.c.name));
       const { c } = remaining.shift();
       const left = spellTarget - nonland();
@@ -4962,7 +5573,7 @@
       const isSeed = seeds.some((s) => cardKey(s.name) === cardKey(c.name));
       const wantedFuel = openNeeds.some((o) => provides(o.need, o.owner, c));
       if (!isSeed && !wantedFuel && (Number(c.cmc) || 0) >= forgeT.bigFrom && heavy() >= (f.commander && size >= 100 ? forgeT.bigCards + Math.floor(Math.max(0, (counts.get("ramp") || 0) - forgeT.ramp) / 3) : Math.ceil(spellTarget * 0.15))) continue;
-      const ideal = Math.min(wantCopies(c, isSeed) - have, left);
+      const ideal = Math.min(wantCopies(c, isSeed) - have, left, wantedFuel ? Infinity : removalRoom(c));
       if (ideal <= 0) continue;
       let take = 0;
       for (let n = ideal; n >= (f.copies === 1 || isSeed || have ? 1 : Math.min(2, ideal)); n--) {
@@ -4980,7 +5591,7 @@
       for (const { c } of [...inList, ...fresh]) {
         const left = spellTarget - nonland();
         if (left <= 0) break;
-        const have = qtyOf(c), room = Math.min(wantCopies(c, keptKeys.has(cardKey(c.name))) - have, left);
+        const have = qtyOf(c), room = Math.min(wantCopies(c, keptKeys.has(cardKey(c.name))) - have, left, removalRoom(c));
         for (let n = room; n >= 1; n--) {
           const extra = costFor(c, have, have + n);
           if (canAfford(extra)) {
@@ -5006,7 +5617,7 @@
         if (x.needs.some((need) => providersIn(need, key2) < need.min(size) || need.max && providersIn(need, key2) > need.max(size))) continue;
         if (deckRows().some((r3) => cardNeeds(r3.card).some((need) => need.max && provides(need, cardKey(r3.card.name), c) && providersIn(need, cardKey(r3.card.name)) >= need.max(size)))) continue;
         if ((Number(c.cmc) || 0) >= forgeT.bigFrom && heavy() >= (f.commander && size >= 100 ? forgeT.bigCards : Math.ceil(spellTarget * 0.15))) continue;
-        for (let n = Math.min(wantCopies(c) - have, left); n >= 1; n--) {
+        for (let n = Math.min(wantCopies(c) - have, left, removalRoom(c)); n >= 1; n--) {
           if (canAfford(costFor(c, have, have + n), Math.max(0, left - n) * fillerPrice)) {
             put(c, n, reasonFor(c, seedTags, seedSubs, available(c.name) >= have + n));
             break;
@@ -5016,7 +5627,7 @@
     }
     if (size < 100 && topEnd >= 6) {
       const ramp = deckRows().reduce((n, r3) => n + (forgeRoles(r3.card).includes("ramp") ? r3.qty : 0), 0);
-      if (ramp < 4) warnings.push(`${seeds.find((c) => (Number(c.cmc) || 0) === topEnd)?.name} costs ${topEnd} mana and only ${ramp} ramp cards were found for it in this format and these colours.`);
+      if (ramp < 4) warnings.push(`${seeds.find((c) => (Number(c.cmc) || 0) === topEnd)?.name} costs ${topEnd} mana and only ${ramp} ramp ${ramp === 1 ? "card was" : "cards were"} found for it in this format and these colours.`);
     }
     if (f.copies !== 1) for (const r3 of [...rows.values()]) {
       const c = catalog[cardKey(r3.name)];
@@ -5025,7 +5636,22 @@
         const have = qtyOf(x.c);
         return have > 0 && cardKey(x.c.name) !== cardKey(r3.name) && have < wantCopies(x.c, keptKeys.has(cardKey(x.c.name))) && !banned.has(cardKey(x.c.name));
       });
-      if (!host) continue;
+      if (!host) {
+        const donor = [...scored].reverse().find((x) => {
+          const k = cardKey(x.c.name);
+          return k !== cardKey(r3.name) && qtyOf(x.c) === 4 && !keptKeys.has(k) && !isLand(x.c);
+        });
+        if (donor && wantCopies(c) >= 2 && canAfford(costFor(c, 1, 2))) {
+          const d = rows.get(cardKey(donor.c.name)), p = unitCost(donor.c);
+          if (d.qty > stock(d.name)) {
+            if (p === null) unknown = Math.max(0, unknown - 1);
+            else spent = Math.max(0, spent - p);
+          }
+          d.qty -= 1;
+          put(c, 1, "tidy");
+        }
+        continue;
+      }
       const before = { spent, unknown };
       drop(cardKey(r3.name));
       if (canAfford(costFor(host.c, qtyOf(host.c), qtyOf(host.c) + 1))) put(host.c, 1, "tidy");
@@ -5071,18 +5697,18 @@
           break;
         }
         if (take) put(c, take, stock(c.name) >= qtyOf(c) + take ? "Basic land you own" : unitCost(c) === null ? "Unpriced basic land; cost unverified" : "Basic mana source");
-        if (take < wanted) warnings.push(`${wanted - take} ${name} copies could not be added within the verified purchase budget.`);
+        if (take < wanted) warnings.push(`${((n) => `${n} ${name} ${n === 1 ? "copy" : "copies"}`)(wanted - take)} could not be added within the verified purchase budget.`);
       }
     }
     const landsWanted = Math.max(size < 100 && topEnd >= 6 ? Math.round(size * 0.4) : 0, forgeLandCount([...rows.values()].filter((r3) => cardKey(r3.name) !== cardKey(lead?.name)).map((r3) => ({ card: catalog[cardKey(r3.name)], qty: r3.qty })), { size, commander: !!f.commander, hooks }), [...rows.values()].filter((r3) => r3.why === "Already in your list" && isLand(catalog[cardKey(r3.name)])).reduce((n, r3) => n + r3.qty, 0));
     const cards = [...rows.values()].filter((r3) => r3.qty > 0), total = sumQty(cards), open = Math.max(0, size - total);
     if (total > size) throw Error("Generated deck exceeds its target; no version was applied.");
     if (open && !completionFirst) {
-      const economical = buildDeck({ format, seeds, base, catalog, available, price, budget, colors, commander, completionFirst: true, easy, preferred, requestedStyle, goal, suggestedCards, excludedCards, ...restrictions, power: power2, variation, forgeSeed, landCount, prior });
+      const economical = buildDeck({ format, seeds, base, catalog, available, price, budget, colors, commander, completionFirst: true, easy, preferred, requestedStyle, goal, suggestedCards, excludedCards, ...restrictions, power: power2, variation, forgeSeed, landCount, prior, anchors, plan });
       const seedKept = seeds.every((seed) => isLand(seed) || economical.cards.some((r3) => cardKey(r3.name) === cardKey(seed.name)));
       if (seedKept && economical.open < open) return economical;
     }
-    if (open) warnings.push(`${open} slots still open \u2014 raise the budget or add more cards to your collection.`);
+    if (open) warnings.push(`${open} slot${open === 1 ? "" : "s"} still open \u2014 raise the budget or add more cards to your collection.`);
     if (spent > budget + 1e-6) warnings.push("Existing or required cards exceed the requested purchase budget; this is not an under-budget deck.");
     if (unknown) warnings.push(`${unknown} card${unknown > 1 ? "s have" : " has"} no current price.`);
     if (unknown) warnings.push("Purchase cost is unverified; unknown quotes are not free cards.");
@@ -5281,6 +5907,8 @@
       collLimit: 120,
       deckFilter: "all",
       deckSort: "type",
+      deckMana: [],
+      deckFiltersFor: null,
       deckGrid: false,
       db: {
         term: "",
@@ -7699,8 +8327,78 @@
   // ../../story-acts.js
   init_deck_engine_prelude();
 
+  // ../../bench-filter.js
+  init_deck_engine_prelude();
+  var BENCH = {
+    // W U B R G, then C (colourless, not a land) and M (two colours or more).
+    COLORS: ["W", "U", "B", "R", "G", "C", "M"],
+    COLOR_NAMES: { W: "White", U: "Blue", B: "Black", R: "Red", G: "Green", C: "Colourless", M: "Multicolour" },
+    // 0..6, then 7 for 7 and up.
+    MANA: [0, 1, 2, 3, 4, 5, 6, 7],
+    TYPES: ["Creature", "Planeswalker", "Instant", "Sorcery", "Enchantment", "Artifact", "Battle", "Land"],
+    // The builder's own role tags (deck-forge.js forgeTags) and the words the panel shows for them.
+    DOES: [["ramp", "Ramp"], ["draw", "Draw"], ["removal", "Removal"], ["wipe", "Sweeper"], ["protection", "Protection"], ["wincon", "Finisher"]],
+    RARITIES: [["common", "Common"], ["uncommon", "Uncommon"], ["rare", "Rare"], ["mythic", "Mythic"]],
+    // 1..3, then 4 for 4 and up.
+    COPIES: [1, 2, 3, 4],
+    SORTS: [["mv", "Mana value"], ["name", "Name"], ["rarity", "Rarity"], ["new", "Newest"], ["copies", "Most copies"]]
+  };
+  var BENCH_SORT_KEYS = new Set(BENCH.SORTS.map(([k]) => k));
+  var DOES_KEYS = new Set(BENCH.DOES.map(([k]) => k));
+
+  // ../../play-econ-ui.js
+  init_icons();
+
   // ../../play-secret-lair.js
   init_deck_engine_prelude();
+
+  // ../../pack3d.js
+  init_deck_engine_prelude();
+  var REAL = new Set("10e 2ed 2x2 2xm 3ed 4ed 5dn 5ed 6ed 7ed 8ed 9ed a25 acr aer afr akh ala all apc arb arn atq avr bbd blb bng bok bro chk chr clb clu cmm cmr cn2 cns con csp dbl dft dgm dis dka dmr dmu dom drk dsk dst ecl eld ema emn eoe eve exo fdn fem fin fra frf fut gpt grn gtc hml hob hou ice iko ima inr inv isd jou jud khm kld ktk lci lea leb leg lgn lrw ltr m10 m11 m12 m13 m14 m15 m19 m20 m21 mat mb2 mbc mbs mh1 mh2 mh3 mid mir mkm mm2 mm3 mma mmq mom mor mrd msh nem neo nph ody ogw one ons otj pcy plc pls rav ren rin rix rna roe rtr rvr scg shm snc soi sok som sos spm sth stx sum tdm thb ths tla tmp tmt tor tsp tsr uds ugl ulg uma unf unh usg ust vis vow war woe wth wwk xln zen znr".split(" "));
+  var SEAL = 0.085;
+  var FS = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 vt;varying vec3 vn;varying vec3 vp;uniform sampler2D tex;uniform float alpha,inside,camz;
+void main(){vec3 m=normalize(vn);bool facing=dot(m,vec3(0.,0.,camz)-vp)>0.;
+ vec3 L=vec3(.35,.55,.76);float g=min(1.,.62+.48*max(0.,dot(m,L)));
+ if(!facing){if(inside<.5)discard;float d=g*.42;gl_FragColor=vec4(vec3(d,d,d+.024)*alpha,alpha);return;}
+ bool seal=vt.y<${SEAL}||vt.y>1.-${SEAL};vec3 H=normalize(L+vec3(0.,0.,1.));float ndh=max(0.,dot(m,H));
+ float n2=ndh*ndh,n4=n2*n2,n8=n4*n4;float peak=seal?n8*n4*n2:n8*n8*n8*n4*n2;
+ float band=clamp(1.-abs(2.*m.z*m.y-.35)/.22,0.,1.);
+ float s=clamp((seal?.55:.22)*peak+(seal?.35:.12)*band*band,0.,1.);
+ vec4 c=texture2D(tex,vt);gl_FragColor=vec4((c.rgb*g+s*c.a)*alpha,c.a*alpha);}`;
+  var bez = (x1, y1, x2, y2) => (x) => {
+    let lo = 0, hi = 1, t = 0.5;
+    for (let i = 0; i < 24; i++) {
+      t = (lo + hi) / 2;
+      const bx = 3 * (1 - t) ** 2 * t * x1 + 3 * (1 - t) * t * t * x2 + t ** 3;
+      if (bx < x) lo = t;
+      else hi = t;
+    }
+    return 3 * (1 - t) ** 2 * t * y1 + 3 * (1 - t) * t * t * y2 + t ** 3;
+  };
+  var stripEase = bez(0.3, 0.6, 0.4, 1);
+
+  // ../../pack-wrappers.js
+  init_deck_engine_prelude();
+
+  // ../../pack-art-data.js
+  init_deck_engine_prelude();
+
+  // ../../pack-wrappers.js
+  var CODES = new Set("10e 2ed 2x2 2xm 3ed 4ed 5dn 5ed 6ed 7ed 8ed 9ed a25 acr aer afr akh ala all apc arb arn atq avr bbd blb bng bok bro chk chr clb clu cmm cmr cn2 cns con csp dbl dft dgm dis dka dmr dmu dom drk dsk dst ecl eld ema emn eoe eve exo fdn fem fin fra frf fut gpt grn gtc hml hob hou ice iko ima inr inv isd jou jud khm kld ktk lci lea leb leg lgn lrw ltr m10 m11 m12 m13 m14 m15 m19 m20 m21 mat mb2 mbc mbs mh1 mh2 mh3 mid mir mkm mm2 mm3 mma mmq mom mor mrd msh nem neo nph ody ogw one ons otj pcy plc pls rav ren rin rix rna roe rtr rvr scg shm snc soi sok som sos spm sth stx sum tdm thb ths tla tmp tmt tor tsp tsr uds ugl ulg uma unf unh usg ust vis vow war woe wth wwk xln zen znr".split(" "));
+
+  // ../../brand.js
+  init_deck_engine_prelude();
+
+  // ../../land-styles.js
+  init_deck_engine_prelude();
+  var LAND_TYPES = Object.freeze(["Plains", "Island", "Swamp", "Mountain", "Forest"]);
+  var LAND_KINDS = Object.freeze({ r: "Regular", f: "Full art", s: "Special" });
+  var LAND_SORTS = Object.freeze([["recent", "Recently got"], ["newest", "Newest set"], ["oldest", "Oldest set"]]);
 
   // ../../play-econ-ui.js
   var ART = "https://cards.scryfall.io/art_crop/front/";
@@ -7745,7 +8443,7 @@
       if (!d.open) break;
     }
     if (!best) return null;
-    return { key: "trunk:" + format, trunk: true, name: "Forged from your Trunk", source: "Deck Forge", detail: best.open ? `${best.open} slots to fill` : "Every card is yours", size: rules.size, format, commander: best.commander || "", cards: best.cards.map((r3) => ({ name: r3.name, qty: r3.qty })), open: best.open };
+    return { key: "trunk:" + format, trunk: true, name: "Forged from your Trunk", source: "Deck Forge", detail: best.open ? `${best.open} slot${best.open === 1 ? "" : "s"} to fill` : "Every card is yours", size: rules.size, format, commander: best.commander || "", cards: best.cards.map((r3) => ({ name: r3.name, qty: r3.qty })), open: best.open };
   }
 
   // build/deck-engine-entry.mjs

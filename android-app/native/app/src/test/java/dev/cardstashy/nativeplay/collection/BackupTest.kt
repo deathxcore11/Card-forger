@@ -50,13 +50,13 @@ class BackupTest {
 
         val check = CollectionEngine.backupCheck(file)
         println("CHECK $check")
-        assertTrue(check, check.startsWith("✓ Valid backup: 12 card copies, 1 decks across all games, exported "))
+        assertTrue(check, check.startsWith("✓ Valid backup: 12 card copies, 1 deck across all games, exported "))
         assertTrue(CollectionEngine.backupCheck("{not json").startsWith("✕ Not a valid backup: "))
 
         // A blank workspace on this device; the file brings everything back after the site's question.
         CollectionEngine.load("{}", null)
         var r = CollectionEngine.act("restoreBackup", data("text" to file))
-        assertEquals("Replace the workspace across all games with 12 card copies and 1 decks from this backup? The restored workspace will sync to your other devices. Your current data is saved as a recovery copy first.", r["ask"].asString)
+        assertEquals("Replace the workspace across all games with 12 card copies and 1 deck from this backup? The restored workspace will sync to your other devices. Your current data is saved as a recovery copy first.", r["ask"].asString)
         assertEquals(0, r["writes"].asInt)
         r = CollectionEngine.act("restoreBackup", data("text" to file, "confirmed" to true))
         println("RESTORE ${r.toString().take(300)}")

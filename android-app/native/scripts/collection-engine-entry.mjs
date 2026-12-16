@@ -457,9 +457,9 @@ function importModel() {
   if (!impDraft) return {draft: null, error: impError, applyLabel: 'Import', applyDisabled: true};
   const sel = impDraft.lots.filter((e) => e.include !== false);
   return {error: impError, applyLabel: `Import ${sumQty(sel)} cards`, applyDisabled: impBusy || !sel.length || sel.some((e) => !e.name),
-    draft: {total: impDraft.total, rows: impDraft.lots.length, skipped: impDraft.errors.length ? `${impDraft.errors.length} lines skipped` : '', source: impDraft.source,
+    draft: {total: impDraft.total, rows: impDraft.lots.length, skipped: impDraft.errors.length ? `${((n) => `${n} line${n === 1 ? "" : "s"}`)(impDraft.errors.length)} skipped` : '', source: impDraft.source,
       repeated: impDraft.repeated ? "You imported this exact file before. Importing again adds these cards a second time. Use “Replace earlier import” if they’re the same physical cards." : '',
-      overlapping: impDraft.overlappingLots ? `${impDraft.overlappingLots} rows match cards already in your collection — they may be the same physical cards.` : '',
+      overlapping: impDraft.overlappingLots ? `${((n) => n === 1 ? "1 row matches a card" : `${n} rows match cards`)(impDraft.overlappingLots)} already in your collection — ${impDraft.overlappingLots === 1 ? "it may be the same physical card" : "they may be the same physical cards"}.` : '',
       verify: impBusy ? "Checking…" : "Check names & printings", verifyDisabled: impBusy,
       lots: impDraft.lots.slice(0, 400).map((e, i) => ({i, include: e.include !== false, line: `${e.qty}× ${e.name || "Unknown"}`,
         meta: [e.set || "", e.collectorNumber || "", e.finish !== "nonfoil" ? e.finish || '' : ""].join(' ').replace(/\s+$/, ''), review: e.review || '',
@@ -2515,10 +2515,10 @@ function drawDeckImport(f) {
   const rows = rowsFor(d),
     t = rows.reduce((a, r) => ({ copies: a.copies + r.qty, covered: a.covered + r.covered, missing: a.missing + r.missing, gap: a.gap + (r.price ?? 0) * r.missing }), { copies: 0, covered: 0, missing: 0, gap: 0 }),
     unresolved = rows.filter((r) => !meta(r.name));
-  const html = `<div class="kpis small"><div class="kpi"><b>${t.copies}</b><span>cards</span></div><div class="kpi"><b>${t.covered}</b><span>you own</span></div><div class="kpi"><b>${usd(t.gap, 0)}</b><span>to finish</span></div></div>
+  const html = `<div class="kpis small"><div class="kpi"><b>${t.copies}</b><span>${t.copies === 1 ? "card" : "cards"}</span></div><div class="kpi"><b>${t.covered}</b><span>you own</span></div><div class="kpi"><b>${usd(t.gap, 0)}</b><span>to finish</span></div></div>
   ${dImp.side?.length ? `<p class="muted small">${hasCommander(d.format) ? `${sumQty(dImp.side)} sideboard cards left out (Commander has no sideboard).` : `+ ${sumQty(dImp.side)}-card sideboard, saved with the deck.`}</p>` : ""}
-  ${dImp.excluded ? `<p class="muted small">${dImp.excluded} maybeboard cards left out.</p>` : ""}
-  ${dImp.errors.length ? `<div class="note warn">${dImp.errors.length} lines skipped: ${dImp.errors.slice(0, 3).map((e) => esc("line " + e.line)).join(", ")}</div>` : ""}
+  ${dImp.excluded ? `<p class="muted small">${((n) => `${n} maybeboard card${n === 1 ? "" : "s"}`)(dImp.excluded)} left out.</p>` : ""}
+  ${dImp.errors.length ? `<div class="note warn">${((n) => `${n} line${n === 1 ? "" : "s"}`)(dImp.errors.length)} skipped: ${dImp.errors.slice(0, 3).map((e) => esc("line " + e.line)).join(", ")}</div>` : ""}
   ${unresolved.length ? `<div class="note warn">Not recognized: ${unresolved.slice(0, 8).map((r) => esc(r.name)).join(", ")}${unresolved.length > 8 ? "…" : ""}. You can save anyway and fix them later.</div>` : ""}
   <div class="list compact">${rows
     .sort((a, b) => a.name.localeCompare(b.name))
@@ -2533,7 +2533,7 @@ function drawDeckImport(f) {
 function deckMenuHtml(d) {
   const options = htmlOptions;
   const count=(d.cards||[]).reduce((n,r)=>n+(Number(r.qty)||0),0),images=(d.cards||[]).map(r=>cardImage(meta(r.name))).filter(Boolean);
-  return `<div class="context-menu context-deck">${contextHeader({kind:'Magic deck',name:d.name,meta:[formatOf(d.format).name,`${count} cards`].join(' · '),art:deckBoxMarkup(d,{images})})}
+  return `<div class="context-menu context-deck">${contextHeader({kind:'Magic deck',name:d.name,meta:[formatOf(d.format).name,`${count} card${count === 1 ? "" : "s"}`].join(' · '),art:deckBoxMarkup(d,{images})})}
     ${deckContextShortcuts(d.id)}
     <details class="context-edit"><summary>${ICON.settings}<span>Edit deck<small>Name, format, budget & appearance</small></span>${ICON.chevron}</summary><div class="context-edit-body">
     <div class="grid2"><label class="span2">Name<input id="dmName" maxlength="100" value="${esc(d.name)}"></label><label class="span2">Format${formatSelect("dmFormat", d.format)}</label><label>Budget $<input id="dmBudget" type="number" min="0" value="${d.budget ?? 25}"></label><label>Focus<select id="dmStrategy">${options(["Auto", "Tokens", "Dragons", "Graveyard", "Spells", "Artifacts", "Lifegain", "Landfall", "Creature"].map((x) => [x, x]), d.strategy || "Auto")}</select></label></div>
@@ -2820,7 +2820,7 @@ const writeActs = {
         const legends = dImp.cards.filter((c) => canLead(meta(c.name), formatOf(form.format)));
         if (legends.length === 1) form.commander = meta(legends[0].name).name;
       }
-      status = r.failed.length ? `${r.failed.length} names weren’t found.` : "Matched against your collection.";
+      status = r.failed.length ? `${((n) => `${n} name${n === 1 ? " wasn’t" : "s weren’t"}`)(r.failed.length)} found.` : "Matched against your collection.";
     } catch (e) {
       dImp = null;
       status = String(e?.message || e);
@@ -2902,7 +2902,7 @@ const writeActs = {
           }
           s.example = false;
         },
-        { msg: `${sumQty(picked)} cards added to your collection.` },
+        { msg: `${((n) => `${n} card${n === 1 ? "" : "s"}`)(sumQty(picked))} added to your collection.` },
       );
       if (commits > n) made = 'closed';
     } catch (e) { siteText['#acqError'] = String(e?.message || e); }
@@ -2926,7 +2926,7 @@ const writeActs = {
     if (!(await buyMtg(rows))) toasts.push({text: "You own every card in this version.", undo: false}); }, d); },
   async tierSaveAll(d) { mtgFocus(); const B = S.ui.build, tiers = B.results[B.format] || [];
     const ds = tiers.map((t) => generatedDeck(t, B.seed));
-    await commit((s) => s.decks.push(...ds), { msg: `Saved ${ds.length} decks to My decks.` }); },
+    await commit((s) => s.decks.push(...ds), { msg: `Saved ${((n) => `${n} deck${n === 1 ? "" : "s"}`)(ds.length)} to My decks.` }); },
   async tTierSave(d) { tcgFocus(d.game, S.ui.view || 'tdeck'); await siteRun(() => TA.tTierSave({dataset: {i: d.i}}), d); },
   async tTierSaveAll(d) { tcgFocus(d.game, S.ui.view || 'tdeck'); await siteRun(() => TA.tTierSaveAll({dataset: {}}), d); },
   async tTierSaveGo(d) { tcgFocus(d.game, S.ui.view || 'tdeck'); tcgWent = '';
@@ -3143,7 +3143,7 @@ const writeActs = {
     const x = deckOf(d.deck), edit = editDeckOf(x?.id); if (!x) return;
     const r = await resolveNames(x.cards.map((c) => c.name), (m) => toasts.push({text: String(m), undo: false}), true);
     await edit((y) => ({ ...y, cards: y.cards.map((c) => ({ ...c, name: r.matched.get(key(c.name)) || c.name })) }), { recordDeckWork: false });
-    toasts.push({text: r.failed.length ? `${r.failed.length} cards not found: ${r.failed.slice(0, 3).join(", ")}` : "Card data and prices refreshed.", undo: false});
+    toasts.push({text: r.failed.length ? `${((n) => `${n} card${n === 1 ? "" : "s"}`)(r.failed.length)} not found: ${r.failed.slice(0, 3).join(", ")}` : "Card data and prices refreshed.", undo: false});
   },
   // app.js saveLot: the add sheet's Add to collection / Save changes ([d]: the form; unverified: Save without lookup). Its words go
   // back as the error, shown under the form.
@@ -3209,7 +3209,7 @@ const writeActs = {
       if (r.cancelled) return;
       if (r.offline) return say("You’re offline. Saved prices have been kept.");
       if (!r.total) return say("No cards to refresh.");
-      if (r.refreshed) say(`Price data refreshed for ${r.refreshed} ${r.refreshed===1?'card':'cards'}.${r.failed?` ${r.failed} ${r.failed===1?'lookup':'lookups'} failed; saved prices were kept.`:''}${r.skipped?` ${r.skipped} cards were not checked.`:''}`);
+      if (r.refreshed) say(`Price data refreshed for ${r.refreshed} ${r.refreshed===1?'card':'cards'}.${r.failed?` ${r.failed} ${r.failed===1?'lookup':'lookups'} failed; saved prices were kept.`:''}${r.skipped?` ${r.skipped} ${r.skipped===1?'card was':'cards were'} not checked.`:''}`);
       else say("Couldn’t refresh prices. Saved prices have been kept.");
     } catch { say("Couldn’t finish refreshing prices. Please try again."); }
   },
@@ -3339,7 +3339,7 @@ const writeActs = {
         s.importHistory = [...(s.importHistory || []), { id: uid(), attemptId, hash: draft.hash, sourceKey, mode, date: new Date().toISOString(), qty: sumQty(rows) }].slice(-200);
         s.printings = { ...s.printings, ...(S.pendingPrintings || {}) };
         s.example = false;
-      }, { msg: `${sumQty(rows)} cards imported.`, guard: (s) => !applied(s) });
+      }, { msg: `${((n) => `${n} card${n === 1 ? "" : "s"}`)(sumQty(rows))} imported.`, guard: (s) => !applied(s) });
       S.pendingPrintings = null;
       made = 'imported';
     } catch (e) {
@@ -4063,7 +4063,7 @@ const MDECK_ACTS = {
         U.plans[b] = plan;
       }
       U.base = JSON.stringify(d.cards);
-      U.msg = `${c.loaded} candidates compared${r.failed.length || c.failed ? " (some lookups failed)" : ""}. Read each cut before applying.`;
+      U.msg = `${c.loaded} candidate${c.loaded === 1 ? "" : "s"} compared${r.failed.length || c.failed ? " (some lookups failed)" : ""}. Read each cut before applying.`;
     } catch (e) {
       U.msg = e.message;
     } finally {
@@ -4642,7 +4642,7 @@ Object.assign(DECKS_ACTS, {
       metaRender();
       await resolveNames(F.precons.flatMap((p) => p.cards.map((c) => c.name)));
       await writeRecord(PRECON_RECORD, { at: new Date().toISOString(), decks: F.precons }).catch(() => {});
-      F.msg = next.length ? `${F.precons.length} precons checked` : F.msg;
+      F.msg = next.length ? `${F.precons.length} precon${F.precons.length === 1 ? "" : "s"} checked` : F.msg;
     } catch (e) {
       F.msg = "Couldn’t reach MTGJSON (" + e.message + ")";
     } finally {
@@ -4682,7 +4682,7 @@ Object.assign(DECKS_ACTS, {
     try {
       const j = await fetchJSON("https://mtgjson.com/api/v5/DeckList.json");
       P.index = (j.data || []).filter((d) => typeof d.fileName === "string" && typeof d.name === "string");
-      P.msg = `${P.index.length} products. Search by the name on the box.`;
+      P.msg = `${P.index.length} product${P.index.length === 1 ? "" : "s"}. Search by the name on the box.`;
     } catch (e) {
       P.msg = "Couldn’t reach MTGJSON (" + e.message + "). You can still upload a precon’s .json or text list with “Save a deck idea”.";
     } finally {
@@ -4995,7 +4995,7 @@ async function runBuild() {
     }
     tiers=variantsFrom(budgetNotes(tiers.map(t=>t&&asShown(t)),budgets),budgets,d=>difficultyOf(d.cards.map(r=>{const c=meta(r.name);return {qty:r.qty,text:!c || /\bLand\b/.test(c.type_line || '')?null:c.oracle_text || (c.card_faces || []).map(x=>x.oracle_text || '').join(' ')};})));
     B.results[f.name]=tiers.filter(Boolean).map((winner,i)=>{const d=winner;return {...d,owned:d.cards.reduce((n,r)=>n+Math.min(r.qty,B.avail(r.name)),0)};});
-    B.msg = `${B.results[f.name].length} budget versions · compared ${candidates.length} decks using Power, legality and purchase cost. Prices are known eligible quotes from checked printings, not a complete market search.`;
+    B.msg = `${((n) => `${n} budget version${n === 1 ? "" : "s"}`)(B.results[f.name].length)} · compared ${((n) => `${n} deck${n === 1 ? "" : "s"}`)(candidates.length)} using Power, legality and purchase cost. Prices are known eligible quotes from checked printings, not a complete market search.`;
   } catch (e) {
     B.msg = e.message;
     B.error = true;
@@ -5101,7 +5101,7 @@ function mtgProven(t) {
     key: d.key,
     title: d.name,
     sub: `${esc(d.place)} · ${esc(d.event)} · ${d.players} players${d.player ? " · " + esc(d.player) : ""}${d.record ? " · " + esc(d.record) : ""}${d.date ? " · " + esc(d.date) : ""}`,
-    evidence: `Tournament-backed · ${esc(label)} · last ${data.days} days · compared with ${data.decks.length} lists from ${data.coverage?.events || 0} events · ${esc(data.source)}`,
+    evidence: `Tournament-backed · ${esc(label)} · last ${data.days} days · compared with ${((n) => `${n} list${n === 1 ? "" : "s"}`)(data.decks.length)} from ${((n) => `${n} event${n === 1 ? "" : "s"}`)(data.coverage?.events || 0)} · ${esc(data.source)}`,
     attribution: `${{ "Magic Online (official decklists)": `Decklist from <a href="https://www.mtgo.com/decklists" target="_blank" rel="noopener">Magic Online</a> (Wizards of the Coast).`, "MTGTop8 (competitive Commander)": `Decklist from <a href="https://www.mtgtop8.com/format?f=cEDH" target="_blank" rel="noopener">MTGTop8</a>; most events are reported through TopDeck.gg.` }[data.source] || `Data provided by <a href="https://topdeck.gg" target="_blank" rel="noopener">TopDeck.gg</a>.`} Prices are Scryfall’s TCGplayer estimates.`,
     sourceUrl: d.url || d.eventUrl,
     formatLabel: `Magic · ${label}`,
@@ -5364,7 +5364,7 @@ IA.ideaBudget = async (t) => {
     o.diagnostics = { ...plan.diagnostics, candidateLoads: loaded, warnings: plan.warnings.filter(w => !/heuristic|measured win rates/i.test(w)) };
     if (loaded.failed) o.diagnostics.warnings.push(`${loaded.failed} card-data lookups failed. Retry data before assuming the budget is the problem.`);
     o.custom = { ...idea.deck, budget: budget === Infinity ? null : budget, budgetBasis: "purchase", cards: plan.deck.cards, buildDiagnostics: o.diagnostics };
-    o.msg = `${plan.open ? "Incomplete draft" : "Complete 100-card list"}: ${plan.cost == null ? "purchase cost unverified" : `${usd(plan.cost)} for new copies currently listed`}${plan.open ? `; ${plan.open} slots still open` : ""}. Purchase budget: ${budget === Infinity ? "no cap" : usd(budget)}.`;
+    o.msg = `${plan.open ? "Incomplete draft" : "Complete 100-card list"}: ${plan.cost == null ? "purchase cost unverified" : `${usd(plan.cost)} for new copies currently listed`}${plan.open ? `; ${plan.open} slot${plan.open === 1 ? "" : "s"} still open` : ""}. Purchase budget: ${budget === Infinity ? "no cap" : usd(budget)}.`;
   } catch (e) {
     o.error = e.message || "The deck could not be built.";
     o.msg = `Build failed: ${o.error} No completed list is available to save.`;
@@ -5465,7 +5465,7 @@ Object.assign(writeActs, {
       let deck = withSnapshot(s.decks[i], "Before adding from an idea");
       for (const c of picked) if (!deck.cards.some((x) => key(x.name) === key(c.name))) deck = mergeDeckCard(deck, c.name, c.qty);
       s.decks[i] = deck;
-    }, { msg: `${picked.length} cards added to ${dk.name}.` });
+    }, { msg: `${((n) => `${n} card${n === 1 ? "" : "s"}`)(picked.length)} added to ${dk.name}.` });
   },
   async ideaWish() {
     const picked = ideaPicked();
@@ -5475,15 +5475,15 @@ Object.assign(writeActs, {
         const own = inventory(s.collection, c.name, s.decks).available;
         if (!s.wishlist.some((w) => key(w.name) === key(c.name))) s.wishlist.push({ id: uid(), name: c.name, qty: own + c.qty, finish: "nonfoil" });
       }
-    }, { msg: `${picked.length} cards added to your wishlist.` });
+    }, { msg: `${((n) => `${n} card${n === 1 ? "" : "s"}`)(picked.length)} added to your wishlist.` });
   },
   async ideaOwn(d) {
     const picked = ideaPicked();
     if (!picked.length) return void toasts.push({text: "Tick the cards you own.", undo: false});
-    if (!ask(`Add ${sumQty(picked)} cards to your collection as cards you own?`, d.confirmed)) return;
+    if (!ask(`Add ${((n) => `${n} ${n === 1 ? "card to your collection as a card" : "cards to your collection as cards"}`)(sumQty(picked))} you own?`, d.confirmed)) return;
     await commit((s) => {
       for (const c of picked) s.collection.push({ id: uid(), name: c.name, qty: c.qty, set: "", collectorNumber: "", finish: "nonfoil", language: "en", condition: "Near Mint", location: "", reserved: 0, printingId: null, printingVerified: false, nameVerified: !!meta(c.name), raw: { acquisition: "Added from deck idea" } });
-    }, { msg: `${sumQty(picked)} cards added to your collection.` });
+    }, { msg: `${((n) => `${n} card${n === 1 ? "" : "s"}`)(sumQty(picked))} added to your collection.` });
   },
   // app.js A.ideaBuy (6838) and buyMtg (4084): the shopping list copied, then TCGplayer's Mass Entry (buy.js asks first).
   async ideaBuy(d) {
@@ -5888,7 +5888,7 @@ function replaceWith(next) {
 function checkBackup(text) {
   try {
     const { next } = readBackup(text);
-    return `✓ Valid backup: ${recoverySummary(next).copies} card copies, ${recoverySummary(next).decks} decks across all games, exported ${next.exportedAt ? new Date(next.exportedAt).toLocaleString() : "date unknown"}.`;
+    return `✓ Valid backup: ${((s) => `${s.copies} card ${s.copies === 1 ? "copy" : "copies"}, ${s.decks} deck${s.decks === 1 ? "" : "s"}`)(recoverySummary(next))} across all games, exported ${next.exportedAt ? new Date(next.exportedAt).toLocaleString() : "date unknown"}.`;
   } catch (e) {
     return "✕ Not a valid backup: " + e.message;
   }
@@ -5898,7 +5898,7 @@ Object.assign(writeActs, {
   async restoreBackup(d) {
     try {
       const { next, cache } = readBackup(d.text);
-      if (!ask(`Replace the workspace across all games with ${recoverySummary(next).copies} card copies and ${recoverySummary(next).decks} decks from this backup? The restored workspace will sync to your other devices. Your current data is saved as a recovery copy first.`, d.confirmed)) return;
+      if (!ask(`Replace the workspace across all games with ${((s) => `${s.copies} card ${s.copies === 1 ? "copy" : "copies"} and ${s.decks} deck${s.decks === 1 ? "" : "s"}`)(recoverySummary(next))} from this backup? The restored workspace will sync to your other devices. Your current data is saved as a recovery copy first.`, d.confirmed)) return;
       for (const [k, c] of Object.entries(cache)) if (!S.catalog[k]) S.catalog[k] = slim(c);
       S.catalogDirty = true;
       await replaceWith(next);
@@ -5911,7 +5911,7 @@ Object.assign(writeActs, {
   async restoreRecovery(d) {
     try {
       const state = JSON.parse(d.text), summary = recoverySummary(state);
-      if (!ask(`Restore ${summary.copies} card copies, ${summary.decks} decks and ${summary.wishlist} wishlist entries across all games from ${new Date(d.at).toLocaleString()}? This replaces this account's current workspace and will sync to your other devices. Your current workspace will be saved as another recovery copy first.`, d.confirmed)) return;
+      if (!ask(`Restore ${summary.copies} card ${summary.copies === 1 ? "copy" : "copies"}, ${summary.decks} deck${summary.decks === 1 ? "" : "s"} and ${summary.wishlist} wishlist ${summary.wishlist === 1 ? "entry" : "entries"} across all games from ${new Date(d.at).toLocaleString()}? This replaces this account's current workspace and will sync to your other devices. Your current workspace will be saved as another recovery copy first.`, d.confirmed)) return;
       await replaceWith(state);
       toasts.push({text: 'Recovery copy restored. Your previous workspace remains in Recovery.', undo: false});
     } catch (error) {

@@ -96,7 +96,7 @@ class MtgDeckPowerShotTest {
         shot("unfinished")
         tap("Mana base and payment")
         scrollTo("Mana base and payment"); shot("mana")
-        tap("rules checks to fix", substring = true)
+        tap("rules check", substring = true)  // "1 rules check to fix" since the count-of-one wording (15 Dec)
         assertTrue(shows("Modern allows 4", substring = true))
         scrollTo("Modern allows 4"); shot("checks")
     }
