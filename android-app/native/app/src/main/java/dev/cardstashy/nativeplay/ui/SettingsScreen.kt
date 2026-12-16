@@ -701,6 +701,7 @@ private fun ConsoleNote(text: String, foot: Boolean = false) =
 /** This build's notes: short, plain, what a player would notice. */
 internal const val NEWEST_NOTES = 5
 internal val WHATS_NEW = listOf(
+    "Packs" to "Packs: the pack you open is the real booster wherever a photo of it exists, the same pack Home shows, in the opener, as it tears and on the Play tiles; the drawn wrapper only when there is no photo. Counts of one read 1 card, 1 deck.",
     "Collection" to "Collection: a Magic card you added by name only now shows the card\u2019s picture, marked Any printing, until you pick its exact printing; its price and set stay blank until then. Opening it says what to do instead of showing an empty page.",
     "Decks" to "Decks: the War Chest button shows its whole name, the price line under a deck stays on two lines, and Play says No deck ready (not No deck yet) when your saved decks are not ready for Quick Play.",
     "Play" to "Matches start again: the card rules were out of date. If that ever happens again the table says so in plain words instead of hanging on Preparing the table, and the app fetches fresh rules for your next match.",
