@@ -307,7 +307,9 @@ export function openPackPreview({game,set,cards,complete=false,featured=null,hyd
  const reduce=()=>!!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
  const cardArt=c=>game==='mtg'?cardImage(c,'normal'):c.imageLarge||c.image||'';
  const tplArt=packTemplateArt(game,set);
- const fallback=setArtworkSources(game,set,picks[0]),sources=[...packArtSources(game,set,packArtUrl(game,set)),...fallback].filter(Boolean);
+ // The stand-in pictures for a set with no pack picture end with a card of the pack. Today's pack ends with the Card of the Day,
+ // the card Home's stand-in pack shows (todayPackMarkup), so the two are one pack; any other pack ends with its first card.
+ const fallback=setArtworkSources(game,set,featured||picks[0]),sources=[...packArtSources(game,set,packArtUrl(game,set)),...fallback].filter(Boolean);
  let revealed=new Set(),focus=0,ctxs=packFinishes(game,picks),disposed=false,busy=false;
  // The featured hit comes out in its foil when it has one (a Pokémon set list carries no variants, so its
  // foil is picked again once the full card loads).

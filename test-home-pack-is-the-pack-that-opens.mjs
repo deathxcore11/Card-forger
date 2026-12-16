@@ -174,4 +174,15 @@ assert(opener.includes("for(const mark of ghost.querySelectorAll('.pack-wrap-bra
 assert(opener.includes("if(flat&&w&&!(code&&globalThis.WebGLRenderingContext))photo2d(w,flat);"), 'no 3D: the flat photo');
 assert(opener.includes("const back2d=()=>{p3d=null;w.classList.remove('pack-3d','pack-3d-wait');w.style.removeProperty('aspect-ratio');photo2d(w,code);};"), 'a 3D pack that fails or is lost: the flat photo');
 assert(opener.includes("img.src=`./assets/packs/real/${code}.webp`;") && read('pack3d.js').includes("loadImage(`./assets/packs/real/${code}.webp`)"), 'the same file the 3D pack wears');
+// 8d. A set with no pack picture at all (The Big Score, The List…: the live pack photo route has none for 23 Magic sets) shows
+// a stand-in built from a card. Home builds it from the Card of the Day, so today's pack does too (it took the pack's first
+// card, a different picture). The exact input: Ancient Cornucopia in The Big Score.
+assert(opener.includes('const fallback=setArtworkSources(game,set,featured||picks[0]),'), 'today\'s pack falls back to the Card of the Day');
+const {setArtworkSources, setImageUrl} = await import('./set-experience.js');
+const big = {code: 'big', name: 'The Big Score', set_type: 'expansion', digital: false, released_at: '2024-04-19'};
+const cornucopia = {id: 'f977975d-0439-4731-b129-270cc4cdbb23', name: 'Ancient Cornucopia', image_uris: {normal: 'https://cards.scryfall.io/normal/front/f/9/f977975d-0439-4731-b129-270cc4cdbb23.jpg'}};
+const homeBig = sourcesOf(pack(todayPackMarkup('mtg', big, {cardImage: cornucopia.image_uris.normal})));
+const openerBig = [packArtUrl('mtg', big), ...setArtworkSources('mtg', big, cornucopia)].map(u => safe(setImageUrl(u)));
+assert.deepEqual(homeBig.map(u => u.replace(/^\//, '')), openerBig.map(u => u.replace(/^\//, '')), 'Home and today\'s pack try the same pictures in the same order, ending with the Card of the Day');
+assert.equal(homeBig.at(-1), cornucopia.image_uris.normal);
 console.log(`PASS: Home's daily pack is the pack that opens (${ygo} Yu-Gi-Oh!, ${ptcg} Pokémon and ${mtgDrawn.length} Magic drawn packs; ${mtgReal} Magic real photos).`);
