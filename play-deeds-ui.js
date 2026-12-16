@@ -26,7 +26,7 @@ export function rewardIcons(r = {}) {
   if (r.packs) out.push(`<span class="pd-rw">${packIcon}<b>${r.packs}</b></span>`);
   if (r.collector) out.push(`<span class="pd-rw pd-rw-collector">${packIcon}<b>${r.collector}</b></span>`);
   if (r.xp) out.push(`<span class="pd-rw pd-rw-xp"><b>${n(r.xp)}</b> XP</span>`);
-  const label = [r.coins && `${n(r.coins)} coins`, ...Object.entries(r.seals || {}).filter(([, v]) => v).map(([k, v]) => `${v} ${({c: 'common', u: 'uncommon', r: 'rare', m: 'mythic'})[k]} seal${v === 1 ? '' : 's'}`), r.packs && `${r.packs} pack${r.packs === 1 ? '' : 's'}`, r.collector && `${r.collector} Collector pack${r.collector === 1 ? '' : 's'}`, r.xp && `${n(r.xp)} XP`].filter(Boolean).join(', ');
+  const label = [r.coins && `${n(r.coins)} ${r.coins === 1 ? 'coin' : 'coins'}`, ...Object.entries(r.seals || {}).filter(([, v]) => v).map(([k, v]) => `${v} ${({c: 'common', u: 'uncommon', r: 'rare', m: 'mythic'})[k]} seal${v === 1 ? '' : 's'}`), r.packs && `${r.packs} pack${r.packs === 1 ? '' : 's'}`, r.collector && `${r.collector} Collector pack${r.collector === 1 ? '' : 's'}`, r.xp && `${n(r.xp)} XP`].filter(Boolean).join(', ');
   return `<span class="pd-rws" role="img" aria-label="Reward: ${esc(label)}">${out.join('')}</span>`;
 }
 const ctxOf = (state, user) => ({counters: state?.counters || {}, claimed: state?.claimed || [], state, day: today(), user});
@@ -119,7 +119,7 @@ export function deedsScreenMarkup(snapshot, ui = {}, user = '') {
   const counts = new Map(DEED_TABS.map(([k]) => [k, rows.filter(r => r.tab === k && r.ready).length]));
   return `<section class="play-menu pe-screen pd-screen" aria-labelledby="playTitle">${head('Achievements', snapshot)}
     <div class="pd-top">
-      <section class="pe-import pd-summary" aria-labelledby="pdSumTitle"><h2 id="pdSumTitle">Hall of Deeds</h2><div class="pd-score">${shield}<span><b>${n(t.points.earned)}</b><small>achievement points of ${n(t.points.total)}</small></span></div>
+      <section class="pe-import pd-summary" aria-labelledby="pdSumTitle"><h2 id="pdSumTitle">Hall of Deeds</h2><div class="pd-score">${shield}<span><b>${n(t.points.earned)}</b><small>achievement ${t.points.earned === 1 ? 'point' : 'points'} of ${n(t.points.total)}</small></span></div>
         <div class="pd-total"><span class="pd-total-num"><b>${n(t.earned)}</b> / ${n(t.total)} earned</span>${bar(t.total ? t.earned / t.total : 0)}</div>
         <button class="pd-title-btn" data-act="playEconTitles" aria-haspopup="dialog"><span>Title</span><em>${esc(worn || 'None')}</em></button>
         <p class="pd-week">${t.ready ? `${t.ready} ready to claim` : ''}</p></section>

@@ -38,7 +38,7 @@ export function newlyEarned(before, after, config = {}) {
 export function rewardLines(r = {}) {
   const lines = [];
   if (r.xp) lines.push(`+${n(r.xp)} XP`);
-  if (r.coins) lines.push(`${n(r.coins)} coins`);
+  if (r.coins) lines.push(`${n(r.coins)} ${r.coins === 1 ? 'coin' : 'coins'}`);
   for (const [k, v] of Object.entries(r.seals || {})) if (v) lines.push(`${v} ${SEAL[k] || k} seal${v === 1 ? '' : 's'}`);
   if (r.collector) lines.push(`Collector pack`);
   if (r.packs) lines.push(`${r.packs} pack${r.packs === 1 ? '' : 's'}`);
@@ -55,7 +55,7 @@ export const TOAST_FEEL = {
 export const TOAST_TIMING = {inMs: 420, holdMs: 4200, outMs: 320};
 
 export function toastMarkup(t, more = 0) {
-  const a = achievementArt(t.art), lines = [...(t.points ? [`+${n(t.points)} points`] : []), ...rewardLines(t.reward)].slice(0, 2);
+  const a = achievementArt(t.art), lines = [...(t.points ? [`+${n(t.points)} ${t.points === 1 ? 'point' : 'points'}`] : []), ...rewardLines(t.reward)].slice(0, 2);
   return `<span class="ach-toast-art" aria-hidden="true">${a.trim ? `<i style="background-image:url('${esc(a.url)}')"></i>` : `<img src="${esc(a.url)}" alt="" decoding="async" referrerpolicy="no-referrer">`}</span>`
     + `<span class="ach-toast-copy"><span class="ach-toast-eyebrow">${esc(EYEBROW[t.tier] || 'Achievement')}</span><span class="ach-toast-title">${esc(t.title)}</span><span class="ach-toast-line">${esc(t.line)}</span></span>`
     + (lines.length ? `<span class="ach-toast-reward">${lines.map(esc).join('<br>')}</span>` : '')

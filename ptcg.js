@@ -395,7 +395,7 @@ export function validatePtcg(deck, cardOf, f) {
   }
   if (commonTypes?.size === 0) issues.push({level:'bad',text:'GLC Pokémon must all share one printed type; these Pokémon have no common type (dual-type cards may match either printed type).'});
   for (const [name, q] of byName) if (q > f.copies) issues.push({ level: "bad", text: `${q}× ${name}: ${f.name} allows ${f.copies} with the same name (basic Energy excepted).` });
-  if (ace > (f.noAceSpec ? 0 : 1)) issues.push({ level: "bad", text: f.noAceSpec ? `${ace} ACE SPEC cards; ${f.name} allows none.` : `${ace} ACE SPEC cards; only 1 is allowed.` });
+  if (ace > (f.noAceSpec ? 0 : 1)) issues.push({ level: "bad", text: f.noAceSpec ? `${ace} ACE SPEC card${ace === 1 ? "" : "s"}; ${f.name} allows none.` : `${ace} ACE SPEC cards; only 1 is allowed.` });
   if (radiant > 1 && !f.noRuleBox) issues.push({ level: "bad", text: `${radiant} Radiant Pokémon; only 1 is allowed.` });
   if (total && !basics) issues.push({ level: missingBasicData ? 'pending' : "bad", text: missingBasicData ? 'A Basic Pokémon has not been verified in the unresolved card data.' : "No Basic Pokémon — a deck needs at least one to start the game." });
   return issues;

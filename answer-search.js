@@ -297,7 +297,7 @@ function planOne(q,ctx={}){
   const up=TREND_UP.test(n),down=TREND_DOWN.test(n),past=TREND_PAST.test(n)&&/\b(?:best|top|most played|most popular|winning|strongest|number one|leading)\b/.test(n);
   if(up||down||past){
    const f=format(),trend=down?'falling':up?'rising':'then',back=/\bmonth\b/.test(n)?30:/\b(?:three|3) weeks\b/.test(n)?21:/\b(?:two|2) weeks\b/.test(n)?14:7;
-   read.push(chip('tournament decks','source'));read.push(chip(trend==='then'?(back===30?'a month ago':back+' days ago'):trend+' over '+(back===30?'a month':back+' days'),'ask'));
+   read.push(chip('tournament decks','source'));read.push(chip(trend==='then'?(back===30?'a month ago':back+(back===1?' day ago':' days ago')):trend+' over '+(back===30?'a month':back+(back===1?' day':' days')),'ask'));
    return plan('meta.trend',{tool:'meta_trend',args:{game,format:f,back,trend}});
   }
  }

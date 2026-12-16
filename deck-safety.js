@@ -17,7 +17,7 @@ export function cutToTarget(deck,catalog,target=formatOf(deck).size) {
   return {cards:rows.filter(r=>r.qty>0),cuts,total:sumQty(rows),target};
 }
 export function zoneCountLabel(game,n,format,zone='main') {
-  if(game==='ptcg')return `${n}/60 cards${n===60?'':' · '+(n<60?60-n+' open':n-60+' cuts needed')}`;
+  if(game==='ptcg')return `${n}/60 cards${n===60?'':' · '+(n<60?60-n+' open':n-60+(n-60===1?' cut needed':' cuts needed'))}`;
   const min=zone==='main'?format.main[0]:0,max=zone==='main'?format.main[1]:format[zone];
-  return n>=min&&n<=max?`${n} ${zone} · within ${min}–${max}`:n<min?`${n}/${min} ${zone} · ${min-n} open`:`${n}/${max} ${zone} · ${n-max} cuts needed`;
+  return n>=min&&n<=max?`${n} ${zone} · within ${min}–${max}`:n<min?`${n}/${min} ${zone} · ${min-n} open`:`${n}/${max} ${zone} · ${n-max} cut${n-max===1?'':'s'} needed`;
 }

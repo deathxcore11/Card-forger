@@ -331,7 +331,7 @@ function buildDeckOnce({ format, seeds = [], base = [], catalog, available = () 
     count = () => [...rows.values()].reduce((a, r) => a + r.qty, 0),
     landsIn = () => [...rows.values()].filter((r) => isLand(catalog[cardKey(r.name)])).reduce((a, r) => a + r.qty, 0);
 
-  if (sumQty(base)>size) throw Error(`This list has ${sumQty(base)} cards. Review ${sumQty(base)-size} cuts before building to the ${size}-card target.`);
+  if (sumQty(base)>size) throw Error(`This list has ${sumQty(base)} cards. Review ${sumQty(base)-size} cut${sumQty(base)-size === 1 ? "" : "s"} before building to the ${size}-card target.`);
   // Keep everything already in the list.
   for (const b of aggregateCards(base)) {
     const c = catalog[cardKey(b.name)];
@@ -579,7 +579,7 @@ function buildDeckOnce({ format, seeds = [], base = [], catalog, available = () 
   }
   if (size < 100 && topEnd >= 6) {
     const ramp = deckRows().reduce((n, r) => n + (forgeRoles(r.card).includes('ramp') ? r.qty : 0), 0);
-    if (ramp < 4) warnings.push(`${seeds.find(c => (Number(c.cmc) || 0) === topEnd)?.name} costs ${topEnd} mana and only ${ramp} ramp cards were found for it in this format and these colours.`);
+    if (ramp < 4) warnings.push(`${seeds.find(c => (Number(c.cmc) || 0) === topEnd)?.name} costs ${topEnd} mana and only ${ramp} ramp ${ramp === 1 ? "card was" : "cards were"} found for it in this format and these colours.`);
   }
   // Tidy: a stray single copy of a non-legend joins a row that still wants a copy (60-card formats).
   if (f.copies !== 1) for (const r of [...rows.values()]) {

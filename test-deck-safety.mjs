@@ -17,7 +17,7 @@ const opts={format:'Modern',catalog,seeds:[cards[4]],base,budget:25,price:()=>.2
 assert.equal(buildDeck(opts).total,60,'full base never gets four extra lands');
 assert.throws(()=>buildDeck({...opts,base:[...base,{name:'Command Tower',qty:4}]}),/Review 4 cuts/);
 const deck={format:'Modern',cards:[...base,{name:'Command Tower',qty:4}]},trim=cutToTarget(deck,catalog);assert.equal(trim.total,60);assert.deepEqual(trim.cuts.map(r=>r.name),['Command Tower']);assert.equal(sumQty(deck.cards),64);
-assert.equal(zoneCountLabel('ygo',60,{main:[40,60],extra:15}),'60 main · within 40–60');assert.match(zoneCountLabel('ygo',16,{main:[40,60],extra:15},'extra'),/1 cuts needed/);assert.match(zoneCountLabel('ptcg',64,{}),/4 cuts needed/);
+assert.equal(zoneCountLabel('ygo',60,{main:[40,60],extra:15}),'60 main · within 40–60');assert.match(zoneCountLabel('ygo',16,{main:[40,60],extra:15},'extra'),/1 cut needed/);assert.match(zoneCountLabel('ptcg',64,{}),/4 cuts needed/);
 const fast=c('Fast Aura','Enchantment — Aura',1,'Enchant creature');catalog[cardKey(fast.name)]=fast;
 const suggestions=formatUpgrades({format:'Modern',cards:base},catalog,{price:()=>.3});assert.ok(suggestions.length);const swapped=applyFormatSwap({format:'Modern',cards:base},suggestions[0],catalog);assert.equal(sumQty(swapped),60);assert.equal(sumQty(base),60);
 assert.ok(!suggestions.some(x=>['Command Tower','Arcane Signet'].includes(x.cardIn)));

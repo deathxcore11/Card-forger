@@ -128,7 +128,7 @@ export function attachRuleLearning(root=document){
  });
  root.addEventListener('input',event=>{
   const input=event.target,scope=input.closest?.('[data-learning-root]');if(!scope||handledEvents.has(event))return;handledEvents.add(event);
-  if(input.matches('[data-learn-search]')){let count=0;const q=input.value.toLowerCase().trim();for(const t of scope.querySelectorAll('[data-learn-topic],[data-learn-keyword]')){t.hidden=!q.split(/\s+/).every(w=>t.dataset.search.includes(w));if(!t.hidden&&t.matches('[data-learn-topic]'))count++;}scope.querySelector('[data-learn-count]').textContent=count+' topics';scope.querySelector('[data-learn-empty]').hidden=count>0;}
+  if(input.matches('[data-learn-search]')){let count=0;const q=input.value.toLowerCase().trim();for(const t of scope.querySelectorAll('[data-learn-topic],[data-learn-keyword]')){t.hidden=!q.split(/\s+/).every(w=>t.dataset.search.includes(w));if(!t.hidden&&t.matches('[data-learn-topic]'))count++;}scope.querySelector('[data-learn-count]').textContent=count+(count===1?' topic':' topics');scope.querySelector('[data-learn-empty]').hidden=count>0;}
   else if(input.matches('[data-rule-search]')){const state=stateFor(scope);if(state.pack){state.query=input.value;state.limit=25;renderBook(scope);}}
  });
  root.addEventListener('keydown',event=>{if(event.key!=='Escape')return;const scope=event.target.closest?.('[data-learning-root]');if(scope&&stateFor(scope).view==='source'&&!handledEvents.has(event)){handledEvents.add(event);event.preventDefault();event.stopPropagation();closeRuleReference(scope);}});

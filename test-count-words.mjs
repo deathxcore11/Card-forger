@@ -6,6 +6,9 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {syncDecideSheet} from './views.js';
 import {homeValueModel, homeValue} from './home-ui.js';
+import {zoneCountLabel} from './deck-safety.js';
+import {detailOwnedSummary} from './card-detail-extras.js';
+import {validateDeck} from './core.js';
 
 // Part A: the exact input that showed the fault (one card, one deck, one wishlist entry), run through the real sheet.
 const one = {collection: [{id: 'c1', name: 'Lightning Bolt', qty: 1}], decks: [{id: 'd1', name: 'Burn', format: 'Modern', cards: [{name: 'Lightning Bolt', qty: 1}]}], wishlist: [{name: 'Fireblast', qty: 1}], lastSavedAt: '2026-12-15T17:00:00.000Z'};
@@ -38,6 +41,18 @@ assert.equal(hv2.decksLabel, 'decks', 'Home value: no decks keeps "decks"');
 const hvHtml = homeValue({game: 'mtg', total: 0, copies: 1, decks: 1, unpriced: 1});
 assert(hvHtml.includes('<b data-value-copies>1</b><span data-value-copies-label>card</span>'), 'Home value markup: "1 card"');
 assert(hvHtml.includes('<b data-value-decks>1</b><span data-value-decks-label>deck</span>'), 'Home value markup: "1 deck"');
+
+// Part D: second sweep, called directly with a count of exactly 1 (and 2 to keep the plural).
+assert(zoneCountLabel('ptcg', 61).endsWith('1 cut needed'), 'zone label: one cut over 60 reads "1 cut needed"');
+assert(zoneCountLabel('ptcg', 62).endsWith('2 cuts needed'), 'zone label: two cuts keep the plural');
+assert(zoneCountLabel('mtg', 101, {main: [60, 100], side: 15}).endsWith('1 cut needed'), 'zone label: one cut over the main maximum reads "1 cut needed"');
+assert(detailOwnedSummary(1).includes('aria-label="1 total copy in your collection"'), 'owned summary: one copy reads "1 total copy"');
+assert(detailOwnedSummary(2).includes('aria-label="2 total copies in your collection"'), 'owned summary: two copies keep the plural');
+assert(detailOwnedSummary(0).includes('aria-label="0 total copies in your collection"'), 'owned summary: none keeps "0 total copies"');
+const sol = {'sol ring': {name: 'Sol Ring', type_line: 'Artifact', legalities: {commander: 'legal'}, color_identity: []}};
+const cmdIssues = validateDeck({format: 'commander', commander: 'Sol Ring', cards: [{name: 'Sol Ring', qty: 2}]}, sol, []).issues.map(i => i.text);
+assert(cmdIssues.includes('Sol Ring: more than 1 copy.'), 'Commander limit: "more than 1 copy", not "1 copies"');
+assert(!cmdIssues.some(t => /1 copies/.test(t)), 'Commander limit: no "1 copies" anywhere in the issues');
 
 // Part C: every place that was changed. GONE is a piece of the old code, HERE the piece that replaced it.
 const GONE = [
@@ -165,7 +180,109 @@ const GONE = [
   ["app.js","`${c.loaded} candidates checked. ${F.plan.open ? F.plan.open + \" slots still open — try"],
   ["app.js","`Filled ${sumQty(F.plan.additions)} slots ("],
   ["tcg.js","status(`Loading ${need.length} cards…`)"],
-  ["tcg.js","status(`Loading ${ids.length} cards…`)"]
+  ["tcg.js","status(`Loading ${ids.length} cards…`)"],
+// Second sweep: places the first sweep missed.
+  ["views.js", "`Fill ${fm.size - count} open slots`"],
+  ["views.js", "<h2>Fill ${open} open slots</h2>"],
+  ["views.js", "· ${t.lands} lands. ${esc(t.commanderReason"],
+  ["views.js", "+ ${t.unpricedCopies} unpriced copies`"],
+  ["views.js", "+ ${t.unpricedPurchaseCopies} unpriced copies`"],
+  ["views.js", "`${list.length} of ${all.length} decks`"],
+  ["views.js", "${landCount} lands are currently listed."],
+  ["views.js", "Make holo · ${holo.cost} ${esc(holo.seal)} seals<"],
+  ["views.js", "${t.unpriced} missing card copies have no purchase price."],
+  ["app.js", "for ${distinct.length} names: ${distinct.slice"],
+  ["app.js", "<p>${sumQty(parsed.cards)} main-deck cards · ${sumQty(parsed.side||[])} sideboard cards</p>"],
+  ["app.js", "${impDraft.overlappingLots} rows match cards already in your collection — they may be the same physical cards."],
+  ["app.js", "…and ${impDraft.lots.length - 400} more rows."],
+  ["app.js", "${dImp.errors.length} lines skipped:"],
+  ["app.js", "${dImp.excluded} maybeboard cards left out."],
+  ["tcg.js", "${buildCheck.missingEnergy} intended Energy copies are still missing. "],
+  ["tcg.js", "${buildCheck.unpricedPurchaseCopies} missing copies are unpriced."],
+  ["tcg.js", "${x.missingEnergy} intended Energy copies missing"],
+  ["tcg.js", "${x.unpricedPurchaseCopies} unpriced purchases, cost unverified"],
+  ["tcg.js", "${diagnostics.missingEnergy} intended Energy copies are still missing."],
+  ["tcg.js", "${diagnostics.unpricedPurchaseCopies} missing copies have no verified price."],
+  ["tcg.js", "This format allows ${limit} copies of ${card.name}."],
+  ["tcg.js", "compared with ${meta.decks.length} recent top lists"],
+  ["tcg.js", "compared with ${meta.decks.length} Top 8 lists from ${meta.events?.length || \"recent\"} events in the last 21 days"],
+  ["tcgbuild.js", "${pick.unknown} missing copies have no verified price;"],
+  ["deck-optimizer.js", "${winner.unknown} missing copies have no verified price;"],
+  ["core.js", "`: more than ${limit} copies.`"],
+  ["extras.js", "allows ${f.copies} copies except basic lands."],
+  ["extras.js", "and ${contributors.length - 4} other cards`"],
+  ["power.js", "and ${rows.length-6} more names`"],
+  ["builder.js", "Review ${sumQty(base)-size} cuts before building"],
+  ["card-detail-extras.js", "aria-label=\"${Number(total)||0} total copies in your collection\""],
+  ["deck-experience.js", "Compared ${result.compared} distinct lists."],
+  ["answer-run.js", "`has ${s.cards} cards.`"],
+  ["answer-run.js", "`is the biggest set with ${s.cards} cards.`"],
+  ["answer-run.js", "note:r.add.length>5?`${r.add.length-5} more cards to add are in that deck's list.`"],
+  ["answer-run.js", "`${b.total} cards · ${b.lands} lands${b.estimate"],
+  ["ai-matchup-core.js", "`This list has ${count} main-deck cards;"],
+  ["ai-matchup-core.js", "`${label}: ${main} main-deck cards;"],
+  ["ai-tools.js", "summary: `${main.reduce((n, r) => n + r.qty, 0)} cards · ${result.request.formatName}`"],
+  ["ai-tools.js", "summary:`${result.rows.reduce((n,r)=>n+r.qty,0)} cards · ${result.request.formatName}`"],
+  ["ai-tools.js", "cards · ${draft.lands} lands`"],
+  ["magic-matchups-controller.js", "${Math.round(Math.abs(by)*100)} points for how"],
+  ["matchups-ui.js", "${Math.round(Math.abs(shift) * 100)} points for how"],
+  ["trade.js", "${unpriced} unpriced entries excluded"],
+  ["workbench-ui.js", "(${covered} days so far)"],
+  ["play-menu.js", "${visible.length} of ${decks.length} ${esc(match.format)} decks<"],
+  ["set-list-ui.js", "${loaded.toLocaleString()} unique cards loaded"],
+  ["play-menu.js", "${visible.length} of ${decks.length} ${esc(match.format)} decks${quickOnly"],
+  ["play-econ-ui.js", "aria-label=\"${n(p.coins)} coins. Open the Merchant\""],
+  ["play-econ-ui.js", "aria-label=\"${n(have)} ${rar(from)} seals; ${ratio}"],
+  ["play-achievement-toasts.js", "lines.push(`${n(r.coins)} coins`)"],
+  ["play-achievement-toasts.js", "[`+${n(t.points)} points`]"],
+  ["play-deeds-ui.js", "r.coins && `${n(r.coins)} coins`"],
+  ["story-ui.js", " and ${rw.coins} coins`"],
+  ["ptcg.js", "`${ace} ACE SPEC cards; ${f.name} allows none.`"],
+  ["builder.js", "and only ${ramp} ramp cards were found for it"],
+  ["matchup.js", "`Their ${op.inter} answers cost you about"],
+  ["matchup.js", "`Your ${me.inter} answers cost them about"],
+  ["matchup.js", "`Only ${me.inter} answers: you"],
+  ["deckpower.js", "feed ${lin.payoffs} payoffs: dense enough that the payoffs work most games."],
+  ["deckpower.js", "the ${lin.payoffs} payoffs do little most games."],
+  ["deckpower.js", "`${q(switches)} ways to switch."],
+  ["deckpower.js", "(${q(starters)} candidates in ${N})"],
+  ["deckpower.js", "`${basics} Basics means"],
+  ["deckpower.js", "each of your ${q(starters)} starters shows"],
+  ["deck-safety.js", "n-60+' cuts needed'"],
+  ["deck-safety.js", "${n-max} cuts needed`"],
+  ["extras.js", "<span>${cards.length} cards · ${pages.length} page"],
+  ["mtg-land-requirements.js", "${finderCopies} ways to find them"],
+  ["news-pulse.js", "`${compact(score)} upvotes · ${compact(comments)} comments`"],
+  ["value-page.js", "latest ${points.length} snapshots;"],
+  ["views.js", "(${c.players.toLocaleString()} entries, ${c.challengeLists} ranked lists published)"],
+  ["views.js", "${c.leagueLists} League 5-0 lists from"],
+  ["views.js", "` · ${c.players.toLocaleString()} entries`"],
+  ["views.js", "in ${m.lists} of ${m.total} lists."],
+  ["tcg.js", "Saved ${complete} complete lists and ${ds.length - complete} drafts to My decks.${unpriced ? ` ${unpriced} have unverified purchase costs.` : \"\"}${coreReview ? ` ${coreReview} have an unverified core route.` : \"\"}${summonReview ? ` ${summonReview} need Extra Deck summoning review.` : \"\"}"],
+  ["tcg.js", "Compared ${candidates.length} candidates with Power"],
+  ["app.js", "`${F.precons.length} precons checked`"],
+  ["app.js", "`${P.index.length} products. Search"],
+  ["app.js", "`${c.loaded} candidates compared${"],
+  ["answer-run.js", "`plays ${top.cardCount} cards. Its most played:`"],
+  ["answer-run.js", "could not be finished.`:`: yes. All ${r.cards} cards are legal"],
+  ["answer-run.js", "any of the ${r.field.length} most played ${r.deck.format} decks"],
+  ["answer-run.js", "of the ${r.field.length} most played ${r.deck.format} decks in the app's simulation. Its hardest"],
+  ["app.js", "bits=[d.coins&&d.coins+' coins',"],
+  ["app.js", "'+'+out.duplicateCoins+' coins from extra copies'"],
+  ["app.js", "textContent=matches.size+' topics'"],
+  ["rule-learning.js", "textContent=count+' topics'"],
+  ["meta.js", "+ players + \" players\","],
+  ["answer-search.js", "back+' days ago'"],
+  ["answer-search.js", "back+' days'),'ask'"],
+  ["workbench-ui.js", "+' · '+s.points.filter(p=>range==='all'||Date.parse(p.date+'T00:00:00Z')>=cutoff).length+' quotes in range'"],
+  ["buy.js", "`${n} ${what} (${lines.length} line${lines.length === 1 ? \"\" : \"s\"}) are on your clipboard."],
+  ["facts.js", "${new Set(prints.map(p => p.id || `${p.set}:${p.collector_number}`)).size} printings loaded;"],
+  ["deckpower.js", "`${N} cards is under the"],
+  ["deckpower.js", "`${nLand} lands is close to the"],
+  ["deckpower.js", "`${nLand} lands for an average spell cost"],
+  ["deckpower.js", "`${nLand} lands against a rough"],
+  ["deckpower.js", ": `${N} cards: each of"],
+  ["facts.js", ".size} printings loaded;"]
 ];
 const HERE = [
   ["home-ui.js","<span data-value-copies-label>${model.copiesLabel}</span>"],
@@ -295,11 +412,134 @@ const HERE = [
   ["app.js","`${((n) => `${n} ${n === 1 ? \"candidate\" : \"candidates\"}`)(c.loaded)} checked. ${F.plan.open ? F.plan.open + (F.plan.open === 1 ? \" slot\" : \" slots\") + \" still open — try"],
   ["app.js","`Filled ${((n) => `${n} slot${n === 1 ? \"\" : \"s\"}`)(sumQty(F.plan.additions))} ("],
   ["tcg.js","status(`Loading ${need.length} card${need.length === 1 ? \"\" : \"s\"}…`)"],
-  ["tcg.js","status(`Loading ${ids.length} card${ids.length === 1 ? \"\" : \"s\"}…`)"]
+  ["tcg.js","status(`Loading ${ids.length} card${ids.length === 1 ? \"\" : \"s\"}…`)"],
+// Second sweep: places the first sweep missed.
+  ["views.js", "`Fill ${((n) => `${n} open slot${n === 1 ? \"\" : \"s\"}`)(fm.size - count)}`"],
+  ["views.js", "<h2>Fill ${open} open slot${open === 1 ? \"\" : \"s\"}</h2>"],
+  ["views.js", "· ${t.lands} land${t.lands === 1 ? \"\" : \"s\"}. ${esc(t.commanderReason"],
+  ["views.js", "+ ${t.unpricedCopies} unpriced ${t.unpricedCopies === 1 ? \"copy\" : \"copies\"}`"],
+  ["views.js", "+ ${t.unpricedPurchaseCopies} unpriced ${t.unpricedPurchaseCopies === 1 ? \"copy\" : \"copies\"}`"],
+  ["views.js", "`${list.length} of ${all.length} deck${all.length === 1 ? \"\" : \"s\"}`"],
+  ["views.js", "${landCount === 1 ? \"1 land is\" : `${landCount} lands are`} currently listed."],
+  ["views.js", "Make holo · ${holo.cost} ${esc(holo.seal)} seal${holo.cost === 1 ? \"\" : \"s\"}<"],
+  ["views.js", "${t.unpriced} missing card ${t.unpriced === 1 ? \"copy has\" : \"copies have\"} no purchase price."],
+  ["app.js", "for ${distinct.length} name${distinct.length === 1 ? \"\" : \"s\"}: ${distinct.slice"],
+  ["app.js", "<p>${((n) => `${n} main-deck card${n === 1 ? \"\" : \"s\"}`)(sumQty(parsed.cards))} · ${((n) => `${n} sideboard card${n === 1 ? \"\" : \"s\"}`)(sumQty(parsed.side||[]))}</p>"],
+  ["app.js", "${((n) => n === 1 ? \"1 row matches a card\" : `${n} rows match cards`)(impDraft.overlappingLots)} already in your collection — ${impDraft.overlappingLots === 1 ? \"it may be the same physical card\" : \"they may be the same physical cards\"}."],
+  ["app.js", "…and ${((n) => `${n} more row${n === 1 ? \"\" : \"s\"}`)(impDraft.lots.length - 400)}."],
+  ["app.js", "${((n) => `${n} line${n === 1 ? \"\" : \"s\"}`)(dImp.errors.length)} skipped:"],
+  ["app.js", "${((n) => `${n} maybeboard card${n === 1 ? \"\" : \"s\"}`)(dImp.excluded)} left out."],
+  ["tcg.js", "${((n) => n === 1 ? \"1 intended Energy copy is\" : `${n} intended Energy copies are`)(buildCheck.missingEnergy)} still missing. "],
+  ["tcg.js", "${((n) => n === 1 ? \"1 missing copy is\" : `${n} missing copies are`)(buildCheck.unpricedPurchaseCopies)} unpriced."],
+  ["tcg.js", "${x.missingEnergy} intended Energy ${x.missingEnergy === 1 ? \"copy\" : \"copies\"} missing"],
+  ["tcg.js", "${x.unpricedPurchaseCopies} unpriced ${x.unpricedPurchaseCopies === 1 ? \"purchase\" : \"purchases\"}, cost unverified"],
+  ["tcg.js", "${((n) => n === 1 ? \"1 intended Energy copy is\" : `${n} intended Energy copies are`)(diagnostics.missingEnergy)} still missing."],
+  ["tcg.js", "${((n) => n === 1 ? \"1 missing copy has\" : `${n} missing copies have`)(diagnostics.unpricedPurchaseCopies)} no verified price."],
+  ["tcg.js", "This format allows ${limit} ${limit === 1 ? \"copy\" : \"copies\"} of ${card.name}."],
+  ["tcg.js", "compared with ${((n) => `${n} recent top list${n === 1 ? \"\" : \"s\"}`)(meta.decks.length)}"],
+  ["tcg.js", "compared with ${((n) => `${n} Top 8 list${n === 1 ? \"\" : \"s\"}`)(meta.decks.length)} from ${meta.events?.length === 1 ? \"1 event\" : `${meta.events?.length || \"recent\"} events`} in the last 21 days"],
+  ["tcgbuild.js", "${((n) => n === 1 ? \"1 missing copy has\" : `${n} missing copies have`)(pick.unknown)} no verified price;"],
+  ["deck-optimizer.js", "${((n) => n === 1 ? \"1 missing copy has\" : `${n} missing copies have`)(winner.unknown)} no verified price;"],
+  ["core.js", "`: more than ${limit} ${limit === 1 ? \"copy\" : \"copies\"}.`"],
+  ["extras.js", "allows ${f.copies} ${f.copies === 1 ? \"copy\" : \"copies\"} except basic lands."],
+  ["extras.js", "and ${((n) => `${n} other card${n === 1 ? \"\" : \"s\"}`)(contributors.length - 4)}`"],
+  ["power.js", "and ${rows.length-6} more name${rows.length-6 === 1 ? \"\" : \"s\"}`"],
+  ["builder.js", "Review ${sumQty(base)-size} cut${sumQty(base)-size === 1 ? \"\" : \"s\"} before building"],
+  ["card-detail-extras.js", "aria-label=\"${Number(total)||0} total ${(Number(total)||0) === 1 ? \"copy\" : \"copies\"} in your collection\""],
+  ["deck-experience.js", "Compared ${result.compared} distinct ${result.compared === 1 ? \"list\" : \"lists\"}."],
+  ["answer-run.js", "`has ${s.cards} card${s.cards===1?'':'s'}.`"],
+  ["answer-run.js", "`is the biggest set with ${s.cards} card${s.cards===1?'':'s'}.`"],
+  ["answer-run.js", "(r.add.length-5===1?`1 more card to add is in that deck's list.`:`${r.add.length-5} more cards to add are in that deck's list.`)"],
+  ["answer-run.js", "`${b.total} card${b.total===1?'':'s'} · ${b.lands} land${b.lands===1?'':'s'}${b.estimate"],
+  ["ai-matchup-core.js", "`This list has ${count} main-deck card${count===1?'':'s'};"],
+  ["ai-matchup-core.js", "`${label}: ${main} main-deck card${main===1?'':'s'};"],
+  ["ai-tools.js", "summary: `${((n) => `${n} card${n === 1 ? \"\" : \"s\"}`)(main.reduce((n, r) => n + r.qty, 0))} · ${result.request.formatName}`"],
+  ["ai-tools.js", "summary:`${((n)=>n+(n===1?' card':' cards'))(result.rows.reduce((n,r)=>n+r.qty,0))} · ${result.request.formatName}`"],
+  ["ai-tools.js", "cards · ${draft.lands} land${draft.lands===1?'':'s'}`"],
+  ["magic-matchups-controller.js", "${((n)=>n+(n===1?' point':' points'))(Math.round(Math.abs(by)*100))} for how"],
+  ["matchups-ui.js", "${((n) => `${n} point${n === 1 ? \"\" : \"s\"}`)(Math.round(Math.abs(shift) * 100))} for how"],
+  ["trade.js", "${unpriced} unpriced ${unpriced===1?\"entry\":\"entries\"} excluded"],
+  ["workbench-ui.js", "(${covered} ${covered===1?'day':'days'} so far)"],
+  ["play-menu.js", "${visible.length} of ${decks.length} ${esc(match.format)} deck${decks.length===1?'':'s'}${quickOnly"],
+  ["set-list-ui.js", "${loaded.toLocaleString()} unique card${loaded===1?'':'s'} loaded"],
+  ["play-menu.js", "${visible.length} of ${decks.length} ${esc(match.format)} deck${decks.length===1?'':'s'}${quickOnly"],
+  ["play-econ-ui.js", "aria-label=\"${n(p.coins)} ${p.coins === 1 ? 'coin' : 'coins'}. Open the Merchant\""],
+  ["play-econ-ui.js", "aria-label=\"${n(have)} ${rar(from)} ${have === 1 ? 'seal' : 'seals'}; ${ratio}"],
+  ["play-achievement-toasts.js", "lines.push(`${n(r.coins)} ${r.coins === 1 ? 'coin' : 'coins'}`)"],
+  ["play-achievement-toasts.js", "[`+${n(t.points)} ${t.points === 1 ? 'point' : 'points'}`]"],
+  ["play-deeds-ui.js", "r.coins && `${n(r.coins)} ${r.coins === 1 ? 'coin' : 'coins'}`"],
+  ["story-ui.js", " and ${rw.coins} ${rw.coins === 1 ? 'coin' : 'coins'}`"],
+  ["ptcg.js", "`${ace} ACE SPEC card${ace === 1 ? \"\" : \"s\"}; ${f.name} allows none.`"],
+  ["builder.js", "and only ${ramp} ramp ${ramp === 1 ? \"card was\" : \"cards were\"} found for it"],
+  ["matchup.js", "`Their ${op.inter} ${op.inter === 1 ? \"answer costs\" : \"answers cost\"} you about"],
+  ["matchup.js", "`Your ${me.inter} ${me.inter === 1 ? \"answer costs\" : \"answers cost\"} them about"],
+  ["matchup.js", "`Only ${me.inter} ${me.inter === 1 ? \"answer\" : \"answers\"}: you"],
+  ["deckpower.js", "feed ${lin.payoffs} ${lin.payoffs === 1 ? \"payoff: dense enough that the payoff works\" : \"payoffs: dense enough that the payoffs work\"} most games."],
+  ["deckpower.js", "the ${lin.payoffs} ${lin.payoffs === 1 ? \"payoff does\" : \"payoffs do\"} little most games."],
+  ["deckpower.js", "`${q(switches)} ${q(switches) === 1 ? \"way\" : \"ways\"} to switch."],
+  ["deckpower.js", "(${q(starters)} ${q(starters) === 1 ? \"candidate\" : \"candidates\"} in ${N})"],
+  ["deckpower.js", "`${basics} ${basics === 1 ? \"Basic\" : \"Basics\"} means"],
+  ["deckpower.js", "each of your ${q(starters)} ${q(starters) === 1 ? \"starter\" : \"starters\"} shows"],
+  ["deck-safety.js", "n-60+(n-60===1?' cut needed':' cuts needed')"],
+  ["deck-safety.js", "${n-max} cut${n-max===1?'':'s'} needed`"],
+  ["extras.js", "<span>${cards.length} card${cards.length === 1 ? \"\" : \"s\"} · ${pages.length} page"],
+  ["mtg-land-requirements.js", "${finderCopies} ${finderCopies === 1 ? \"way\" : \"ways\"} to find them"],
+  ["news-pulse.js", "`${compact(score)} ${score === 1 ? 'upvote' : 'upvotes'} · ${compact(comments)} ${comments === 1 ? 'comment' : 'comments'}`"],
+  ["value-page.js", "latest ${points.length} snapshot${points.length===1?'':'s'};"],
+  ["views.js", "(${c.players.toLocaleString()} ${c.players === 1 ? \"entry\" : \"entries\"}, ${c.challengeLists} ranked list${c.challengeLists === 1 ? \"\" : \"s\"} published)"],
+  ["views.js", "${c.leagueLists} League 5-0 list${c.leagueLists === 1 ? \"\" : \"s\"} from"],
+  ["views.js", "` · ${c.players.toLocaleString()} ${c.players === 1 ? \"entry\" : \"entries\"}`"],
+  ["views.js", "in ${m.lists} of ${m.total} list${m.total === 1 ? \"\" : \"s\"}."],
+  ["tcg.js", "Saved ${complete} complete list${complete === 1 ? \"\" : \"s\"} and ${ds.length - complete} draft${ds.length - complete === 1 ? \"\" : \"s\"} to My decks.${unpriced ? ` ${unpriced} ${unpriced === 1 ? \"has an unverified purchase cost\" : \"have unverified purchase costs\"}.` : \"\"}${coreReview ? ` ${coreReview} ${coreReview === 1 ? \"has\" : \"have\"} an unverified core route.` : \"\"}${summonReview ? ` ${summonReview} ${summonReview === 1 ? \"needs\" : \"need\"} Extra Deck summoning review.` : \"\"}"],
+  ["tcg.js", "Compared ${candidates.length} candidate${candidates.length === 1 ? \"\" : \"s\"} with Power"],
+  ["app.js", "`${F.precons.length} precon${F.precons.length === 1 ? \"\" : \"s\"} checked`"],
+  ["app.js", "`${P.index.length} product${P.index.length === 1 ? \"\" : \"s\"}. Search"],
+  ["app.js", "`${c.loaded} candidate${c.loaded === 1 ? \"\" : \"s\"} compared${"],
+  ["answer-run.js", "`plays ${top.cardCount} card${top.cardCount===1?'':'s'}. Its most played:`"],
+  ["answer-run.js", "(r.cards===1?`: yes. The 1 card is legal in ${r.format}.`:`: yes. All ${r.cards} cards are legal in ${r.format}.`)"],
+  ["answer-run.js", "any of the ${r.field.length} most played ${r.deck.format} deck${r.field.length===1?'':'s'}"],
+  ["answer-run.js", "of the ${r.field.length} most played ${r.deck.format} deck${r.field.length===1?'':'s'} in the app's simulation. Its hardest"],
+  ["app.js", "bits=[d.coins&&d.coins+(d.coins===1?' coin':' coins'),"],
+  ["app.js", "'+'+out.duplicateCoins+(out.duplicateCoins===1?' coin':' coins')+' from extra copies'"],
+  ["app.js", "textContent=matches.size+(matches.size===1?' topic':' topics')"],
+  ["rule-learning.js", "textContent=count+(count===1?' topic':' topics')"],
+  ["meta.js", "+ players + (players === 1 ? \" player\" : \" players\"),"],
+  ["answer-search.js", "back+(back===1?' day ago':' days ago')"],
+  ["answer-search.js", "back+(back===1?' day':' days')),'ask'"],
+  ["workbench-ui.js", "+' · '+((n)=>n+(n===1?' quote':' quotes'))(s.points.filter(p=>range==='all'||Date.parse(p.date+'T00:00:00Z')>=cutoff).length)+' in range'"],
+  ["buy.js", "`${n} ${n === 1 ? what.replace(/\\bcards\\b/, \"card\") : what} (${lines.length} line${lines.length === 1 ? \"\" : \"s\"}) ${n === 1 ? \"is\" : \"are\"} on your clipboard."],
+  ["facts.js", "${((n) => `${n} printing${n === 1 ? \"\" : \"s\"}`)(new Set(prints.map(p => p.id || `${p.set}:${p.collector_number}`)).size)} loaded;"],
+  ["deckpower.js", "`${N} card${N === 1 ? \"\" : \"s\"} is under the"],
+  ["deckpower.js", "`${nLand} land${nLand === 1 ? \"\" : \"s\"} is close to the"],
+  ["deckpower.js", "`${nLand} land${nLand === 1 ? \"\" : \"s\"} for an average spell cost"],
+  ["deckpower.js", "`${nLand} land${nLand === 1 ? \"\" : \"s\"} against a rough"],
+  ["deckpower.js", ": `${N} card${N === 1 ? \"\" : \"s\"}: each of"],
+  ["facts.js", ".size)} loaded;"]
 ];
 const src = {};
 const text = file => src[file] ??= readFileSync(new URL('./' + file, import.meta.url), 'utf8');
 for (const [file, piece] of GONE) assert(!text(file).includes(piece), `${file}: the old wording is still there: ${piece.slice(0, 70)}`);
 for (const [file, piece] of HERE) assert(text(file).includes(piece), `${file}: the singular form is missing: ${piece.slice(0, 70)}`);
 
+// Part E: a number drawn over its own label reads as one too (15 Dec polish pass): the deck header's "1 / open slots",
+// the next-step card's "1 / missing copies", a Play deck's "1 / creatures" and "1 / lands", a shared deck's "1 / cards".
+for (const [file, gone, here] of [
+  ["views.js", "[`${t.missing}`, \"missing copies\"]", "[`${t.missing}`, t.missing === 1 ? \"missing copy\" : \"missing copies\"]"],
+  ["tcg.js", "[`${missing}`, \"missing copies\"]", "[`${missing}`, missing === 1 ? \"missing copy\" : \"missing copies\"]"],
+  ["views.js", "{value:`${target - mainCopies}`,label:\"open slots\",tone:\"warn\"}", "{value:`${target - mainCopies}`,label:target - mainCopies === 1 ? \"open slot\" : \"open slots\",tone:\"warn\"}"],
+  ["play-econ-ui.js", "{value: creatures, label: 'creatures'}, {value: lands, label: 'lands'}", "{value: creatures, label: creatures === 1 ? 'creature' : 'creatures'}, {value: lands, label: lands === 1 ? 'land' : 'lands'}"],
+  ["deck-experience.js", "{value:String(pricing.copies),label:'cards'}", "{value:String(pricing.copies),label:pricing.copies===1?'card':'cards'}"],
+  ["shared-deck-view.js", "stats:[{value:String(total),label:'cards'}", "stats:[{value:String(total),label:total===1?'card':'cards'}"],
+  ["play-deeds-ui.js", "<b>${n(t.points.earned)}</b><small>achievement points of ", "<b>${n(t.points.earned)}</b><small>achievement ${t.points.earned === 1 ? 'point' : 'points'} of "]
+]) {
+  const src = readFileSync(new URL('./' + file, import.meta.url), 'utf8');
+  assert(!src.includes(gone), `${file}: the old label is gone: ${gone}`);
+  assert(src.includes(here), `${file}: the label follows its number: ${here}`);
+}
+{
+  const {deckShell} = await import('./deck-viewer.js');
+  const label = (n) => deckShell({game: 'mtg', source: 'mine', title: 'x', stats: [{value: `${n}`, label: n === 1 ? 'open slot' : 'open slots', tone: 'warn'}]});
+  assert(label(1).includes('<b>1</b><span>open slot</span>'), 'deck header: one open slot reads "1 / open slot"');
+  assert(label(2).includes('<b>2</b><span>open slots</span>'), 'deck header: two open slots keep the plural');
+}
 console.log('count-words: ok');

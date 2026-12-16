@@ -75,7 +75,7 @@ export function bestBudgetDecks(candidates,budgets,{evaluate,cost,accept=()=>tru
   const next=stronger[0],same=previous && signature(previous)===signature(winner);
   const explanation=winner.assessment?.score==null?'Power is unavailable for this candidate. This is a reviewable budget-fit draft, not a verified strongest list.':same?'Same strongest assessed list as the lower budget. Extra spending did not improve the supported checks in this candidate pool.':winner.cost<budget-10 && budget!==Infinity?'The strongest assessed candidate costs less than this budget. Unspent money is kept; price alone does not improve the engine.':'';
   previous=winner;
-  return {...winner,budget,explanation,nextUpgrade:next?{...next,budget:next.cost,overBy:next.cost-budget,withinTolerance:budget>0 && next.cost-budget<=10,power:next.assessment.score}:null,warnings:[...(winner.warnings || []),...(winner.unknown?[`${winner.unknown} missing copies have no verified price; purchase total is incomplete.`]:[])],power:winner.assessment.score};
+  return {...winner,budget,explanation,nextUpgrade:next?{...next,budget:next.cost,overBy:next.cost-budget,withinTolerance:budget>0 && next.cost-budget<=10,power:next.assessment.score}:null,warnings:[...(winner.warnings || []),...(winner.unknown?[`${((n) => n === 1 ? "1 missing copy has" : `${n} missing copies have`)(winner.unknown)} no verified price; purchase total is incomplete.`]:[])],power:winner.assessment.score};
  });
 }
 export function swappedZones(deck,zone,outId,inCard){

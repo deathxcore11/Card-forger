@@ -188,8 +188,8 @@ function reasonsFor(game, me, op, log) {
     const a = median(L.map((g) => g.base)), b = median(L.map((g) => g.opBase)), sm = avg(L.map((g) => g.slowMe)), so = avg(L.map((g) => g.slowOp));
     return [
       a === b ? `Both decks close around turn ${a} on their own.` : a < b ? `You're faster: you close around turn ${a}, they need until turn ${b}.` : `They're faster: they close around turn ${b}, you need until turn ${a}.`,
-      sm >= 0.4 ? `Their ${op.inter} answers cost you about ${sm.toFixed(1)} turn${sm >= 1.5 ? "s" : ""} per game.` : `Their interaction (${op.inter} card${op.inter === 1 ? "" : "s"}) barely slows you.`,
-      so >= 0.4 ? `Your ${me.inter} answers cost them about ${so.toFixed(1)} turn${so >= 1.5 ? "s" : ""}.` : me.inter < 6 ? `You have little interaction (${me.inter}) to slow them down.` : `Your answers rarely slow their clock.`,
+      sm >= 0.4 ? `Their ${op.inter} ${op.inter === 1 ? "answer costs" : "answers cost"} you about ${sm.toFixed(1)} turn${sm >= 1.5 ? "s" : ""} per game.` : `Their interaction (${op.inter} card${op.inter === 1 ? "" : "s"}) barely slows you.`,
+      so >= 0.4 ? `Your ${me.inter} ${me.inter === 1 ? "answer costs" : "answers cost"} them about ${so.toFixed(1)} turn${so >= 1.5 ? "s" : ""}.` : me.inter < 6 ? `You have little interaction (${me.inter}) to slow them down.` : `Your answers rarely slow their clock.`,
     ];
   }
   if (game === "ptcg" && L.length) {
@@ -404,7 +404,7 @@ export function simulatePod(me, field, { runs = 3000, seed = 11, shift = 0, excl
     reasons: [
       mt <= ot ? `You close around turn ${Math.round(mt)}; the fastest other deck at the table around turn ${Math.round(ot)}.` : `The fastest other deck at the table closes around turn ${Math.round(ot)}; you around turn ${Math.round(mt)}.`,
       `You're the table's biggest threat in ${Math.round((archenemy / runs) * 100)}% of games, so three players aim their answers at you there.`,
-      me.inter >= 10 ? `Your ${me.inter} answers slow whoever is ahead.` : `Only ${me.inter} answers: you can't stop the fastest deck at the table on your own.`,
+      me.inter >= 10 ? `Your ${me.inter} answers slow whoever is ahead.` : `Only ${me.inter} ${me.inter === 1 ? "answer" : "answers"}: you can't stop the fastest deck at the table on your own.`,
     ],
   };
 }

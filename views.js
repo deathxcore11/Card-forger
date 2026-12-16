@@ -156,7 +156,7 @@ function mtgNext(d, copies) {
     eyebrow: "Continue your deck",
     title: esc(d.name),
     art: coverOf(d),
-    stats: [[`${main}/${f.size}`, f.name], [`${t.missing}`, "missing copies"], [`${usd(t.pricedGap, 0)}${t.unpriced ? "+" : ""}`, "to finish"], [r.length ? `${r.length}` : "✓", r.length ? "to review" : "reviewed"]],
+    stats: [[`${main}/${f.size}`, f.name], [`${t.missing}`, t.missing === 1 ? "missing copy" : "missing copies"], [`${usd(t.pricedGap, 0)}${t.unpriced ? "+" : ""}`, "to finish"], [r.length ? `${r.length}` : "✓", r.length ? "to review" : "reviewed"]],
     text: r.length ? `Next: ${esc(r[0].title)}` : t.missing ? "Nothing to review — get the missing copies to finish." : main < f.size ? `${((n) => `${n} slot${n === 1 ? "" : "s"}`)(f.size - main)} still open.` : "Complete. Playtest it or start another.",
     actions: `<button class="btn" data-act="go" data-to="#deck/${esc(d.id)}/cards">Open deck</button>${t.missing ? `<button class="btn ghost" data-act="go" data-to="#deck/${esc(d.id)}/shop">Shop missing</button>` : ""}`,
   });
@@ -372,7 +372,7 @@ function mtgCardMeta(c) {
 function playMetaStats(play, name) {
   const rows = (play.meta?.(name) || []).slice(0, 3);
   if (!rows.length) return "";
-  return `<div class="play-card-meta" role="group" aria-label="In current tournament lists">${rows.map((m) => `<button class="play-card-meta-row" data-act="playCardDecks" data-format="${esc(m.format)}" data-name="${esc(name)}" aria-label="${esc(m.format)}: in ${m.lists} of ${m.total} lists. Most played in ${esc(m.top)}. Find decks with it."><b>${Math.max(1, Math.round(m.share * 100))}%</b><span>${esc(m.format)}</span><small>${esc(m.top)}</small></button>`).join("")}</div>`;
+  return `<div class="play-card-meta" role="group" aria-label="In current tournament lists">${rows.map((m) => `<button class="play-card-meta-row" data-act="playCardDecks" data-format="${esc(m.format)}" data-name="${esc(name)}" aria-label="${esc(m.format)}: in ${m.lists} of ${m.total} list${m.total === 1 ? "" : "s"}. Most played in ${esc(m.top)}. Find decks with it."><b>${Math.max(1, Math.round(m.share * 100))}%</b><span>${esc(m.format)}</span><small>${esc(m.top)}</small></button>`).join("")}</div>`;
 }
 // Builder open: add or take out copies of this card; Craft 1 to 4 copies with seals.
 function playEditActions(play, name, shown, craftOnly = null) {
@@ -423,7 +423,7 @@ function playGetPanel(play, name, shown) {
   return `<section class="play-get" aria-label="Get this card in Play">
     ${playOwnLine(play, name, shown)}
     ${n < 4 ? `<div class="play-get-block"><h3>Craft with seals</h3>${play.craft?.(name, shown)?.room ? playEditActions(play, name, shown, true) : st ? stamp(1, "Stamp it", false) : `<p class="muted small">This printing can't be stamped. Try another printing on Overview.</p>`}</div>` : ""}
-    ${(st?.canFoil || holo?.can) ? `<div class="play-get-block"><h3>Holo</h3>${st?.canFoil ? stamp(st.holoCost, "Stamp holo", true) : `<button class="btn ghost" data-act="playCardHolo" data-oracle="${esc(holo.oracle)}" ${holo.afford ? "" : "disabled"}>Make holo · ${holo.cost} ${esc(holo.seal)} seals</button>`}</div>` : ""}
+    ${(st?.canFoil || holo?.can) ? `<div class="play-get-block"><h3>Holo</h3>${st?.canFoil ? stamp(st.holoCost, "Stamp holo", true) : `<button class="btn ghost" data-act="playCardHolo" data-oracle="${esc(holo.oracle)}" ${holo.afford ? "" : "disabled"}>Make holo · ${holo.cost} ${esc(holo.seal)} seal${holo.cost === 1 ? "" : "s"}</button>`}</div>` : ""}
     ${set ? `<div class="play-get-block"><h3>Packs and precons</h3><div class="ca-main"><button class="btn${n < 4 ? "" : " ghost"}" data-act="playCardGet" data-name="${esc(name)}" data-code="${esc(set)}">Its pack at the Merchant</button><button class="btn ghost" data-act="playLensSet" data-code="${esc(set)}">See the whole set</button>${n < 4 ? `<button class="btn ghost" data-act="playCardPrecon" data-name="${esc(name)}" data-code="${esc(set)}">Find it in a precon</button>` : ""}</div></div>` : ""}
     ${(() => { const m = playMetaStats(play, name); return m ? `<div class="play-get-block"><h3>Decks that run it</h3>${m}</div>` : ""; })()}
   </section>`;
@@ -681,7 +681,7 @@ function tierCard(t, i, mode, tierList = null) {
     cost: t.cost, unknown: t.unknown, difficulty: t.difficulty, power, powerUnavailable: power == null, powerKind: t.powerKind, engine: power == null ? null : t.engine, complete,
     sizeText: `${t.total}/${t.size} cards`, owned: t.total ? t.owned / t.total : 0,
     evidence: t.proven ? `Tournament candidate · ${t.label}` : "", warnings: t.warnings.filter((w) => !/slots? still open/.test(w)),
-    notes: (t.preparedByAsk ? `<p class="small muted">${esc(t.buildAround)}${t.commander ? ` · Commander: ${esc(t.commander)}` : ""} · ${t.lands} lands. ${esc(t.commanderReason || "")}. ${t.budgetBasis === "total" ? "Whole-deck budget" : t.budgetBasis === "owned" ? "Owned cards only" : "Purchase budget"}: ${t.budget===Infinity?"unlimited":usd(t.budget)}.</p><p class="small ${t.withinBudget?"muted":"warn-text"}">Whole-deck estimate: ${t.totalEstimate===null?`${usd(t.pricedSubtotal)} priced subtotal + ${t.unpricedCopies} unpriced copies`:usd(t.totalEstimate)}. To buy: ${t.purchaseEstimate===null?`${usd(t.pricedPurchaseSubtotal)} priced subtotal + ${t.unpricedPurchaseCopies} unpriced copies`:usd(t.purchaseEstimate)}. Includes basic lands; excludes tax and shipping. Estimates, not checkout totals. Prices and owned counts are a snapshot${t.preparedAt?` from ${esc(t.preparedAt.slice(0,16).replace("T"," "))} UTC`:""}; ask again to refresh.</p>` : "") + budgetComparisonHtml(t, i, "tierAlternative") + (tierList ? draftPath(tierList, i, tierLabel) : ""),
+    notes: (t.preparedByAsk ? `<p class="small muted">${esc(t.buildAround)}${t.commander ? ` · Commander: ${esc(t.commander)}` : ""} · ${t.lands} land${t.lands === 1 ? "" : "s"}. ${esc(t.commanderReason || "")}. ${t.budgetBasis === "total" ? "Whole-deck budget" : t.budgetBasis === "owned" ? "Owned cards only" : "Purchase budget"}: ${t.budget===Infinity?"unlimited":usd(t.budget)}.</p><p class="small ${t.withinBudget?"muted":"warn-text"}">Whole-deck estimate: ${t.totalEstimate===null?`${usd(t.pricedSubtotal)} priced subtotal + ${t.unpricedCopies} unpriced ${t.unpricedCopies === 1 ? "copy" : "copies"}`:usd(t.totalEstimate)}. To buy: ${t.purchaseEstimate===null?`${usd(t.pricedPurchaseSubtotal)} priced subtotal + ${t.unpricedPurchaseCopies} unpriced ${t.unpricedPurchaseCopies === 1 ? "copy" : "copies"}`:usd(t.purchaseEstimate)}. Includes basic lands; excludes tax and shipping. Estimates, not checkout totals. Prices and owned counts are a snapshot${t.preparedAt?` from ${esc(t.preparedAt.slice(0,16).replace("T"," "))} UTC`:""}; ask again to refresh.</p>` : "") + budgetComparisonHtml(t, i, "tierAlternative") + (tierList ? draftPath(tierList, i, tierLabel) : ""),
     open: shown,
     groups: ["Creatures", "Spells", "Lands", "Other"].map((name) => ({ name, rows: groups[name] })),
     toggle: `data-act="tierToggle" data-i="${i}"`,
@@ -716,7 +716,7 @@ export function buildSheet() {
 function fillAnyPanel(d, fm, count) {
   const B = S.ui.build,
     tiers = B.fillDeck === d.id ? B.results.__fill : null;
-  return `<section class="panel"><p class="eyebrow">${esc(fm.name)}</p><button class="btn ghost" data-act="optimizeMtgDeck">Compare budget builds</button><h2>${count < fm.size ? `Fill ${fm.size - count} open slots` : "Complete this list"}</h2>
+  return `<section class="panel"><p class="eyebrow">${esc(fm.name)}</p><button class="btn ghost" data-act="optimizeMtgDeck">Compare budget builds</button><h2>${count < fm.size ? `Fill ${((n) => `${n} open slot${n === 1 ? "" : "s"}`)(fm.size - count)}` : "Complete this list"}</h2>
   <p class="muted small">Keeps every card you chose, then completes the deck with ${esc(fm.name)}-legal cards in its colors — your cards first, then the best affordable ones. One version per budget.</p>
   ${count > fm.size ? `<div class="notice warn">${((n) => `${n} card${n === 1 ? "" : "s"}`)(count - fm.size)} above the ${fm.size}-card consistency target. <button class="btn ghost small" data-act="reviewTrim">Review cuts</button></div>` : ""}
   ${count === fm.size ? `<button class="btn" data-act="suggestFormatUpgrades" ${B.busy ? "disabled" : ""}>Find paired upgrades</button><p class="muted small">Same-role spell swaps within your $${esc(d.budget ?? 25)} purchase budget. Suggestions are heuristics, not measured win rates.</p>` : ""}
@@ -998,8 +998,8 @@ function tournamentPanel() {
       when = new Date(data.fetchedAt || M.at).toLocaleDateString([], { month: "short", day: "numeric" });
     const counts =
       c.challenges !== undefined
-        ? `${c.challenges} Challenge${c.challenges === 1 ? "" : "s"} (${c.players.toLocaleString()} entries, ${c.challengeLists} ranked lists published)${c.leagues ? ` + ${c.leagueLists} League 5-0 lists from ${c.leagues} League${c.leagues === 1 ? "" : "s"} (field size not published)` : ""}`
-        : `${c.events} event${c.events === 1 ? "" : "s"}${c.players ? ` · ${c.players.toLocaleString()} entries` : ""} · ${data.decks.length} published list${data.decks.length === 1 ? "" : "s"}`;
+        ? `${c.challenges} Challenge${c.challenges === 1 ? "" : "s"} (${c.players.toLocaleString()} ${c.players === 1 ? "entry" : "entries"}, ${c.challengeLists} ranked list${c.challengeLists === 1 ? "" : "s"} published)${c.leagues ? ` + ${c.leagueLists} League 5-0 list${c.leagueLists === 1 ? "" : "s"} from ${c.leagues} League${c.leagues === 1 ? "" : "s"} (field size not published)` : ""}`
+        : `${c.events} event${c.events === 1 ? "" : "s"}${c.players ? ` · ${c.players.toLocaleString()} ${c.players === 1 ? "entry" : "entries"}` : ""} · ${data.decks.length} published list${data.decks.length === 1 ? "" : "s"}`;
     body = `<details class="meta-source"><summary>${esc(label)} · last ${data.days} days · ${esc(String(data.source).replace(/\s*\(.*\)$/, ""))} · updated ${esc(when)}${data.stale ? " · <span class=\"warn-text\">last good data</span>" : ""}</summary><p>Tournament-backed: ${counts}. ${esc(data.shareNote || "Shares are of the published lists shown here — not overall popularity or win rate.")}${data.labelNote ? " " + esc(data.labelNote) : ""}</p></details>
       ${
         data.decks.length || data.archetypes.length
@@ -1090,7 +1090,7 @@ function finderPanel() {
     <label class="check span-all"><input type="checkbox" data-change="finderBasics" ${F.basics ? "checked" : ""}> Assume I have basic lands <span class="muted">(lands are listed separately)</span></label>
     <label class="span-all">Commander or deck<input type="search" value="${esc(F.q)}" placeholder="e.g. Atraxa, tokens" data-input="finderSearch" autocomplete="off"></label>
   </div>
-  <div class="row between wrap"><span class="muted small">${all.length ? `${list.length} of ${all.length} decks` : "No decks checked yet"}${F.msg ? " · " + esc(F.msg) : ""}</span><button class="btn ghost small" data-act="finderPrecons" ${F.busy ? "disabled" : ""}>${F.busy ? "Checking…" : F.precons.length ? "Check 10 more precons" : "Check the 10 newest precons"}</button></div>
+  <div class="row between wrap"><span class="muted small">${all.length ? `${list.length} of ${all.length} deck${all.length === 1 ? "" : "s"}` : "No decks checked yet"}${F.msg ? " · " + esc(F.msg) : ""}</span><button class="btn ghost small" data-act="finderPrecons" ${F.busy ? "disabled" : ""}>${F.busy ? "Checking…" : F.precons.length ? "Check 10 more precons" : "Check the 10 newest precons"}</button></div>
   <div class="finder-list">${list
     .slice(0, F.limit)
     .map((x) => {
@@ -1226,7 +1226,7 @@ export function deckPage() {
       {value:`${mainCopies}/${target}`,label:"cards"+(sideCopies ? ` · ${sideCopies} sideboard` : ""),tone:countOk ? "" : "warn"},
       {value:`${t.covered}/${t.copies}`,label:"owned"},
       // An incomplete draft has empty slots, so a purchase total would mislead.
-      mainCopies < target ? {value:`${target - mainCopies}`,label:"open slots",tone:"warn"} : {value:usd(t.pricedGap, 0)+(t.unpriced ? "+" : ""),label:t.unpriced ? "to finish · some unpriced" : "to finish"},
+      mainCopies < target ? {value:`${target - mainCopies}`,label:target - mainCopies === 1 ? "open slot" : "open slots",tone:"warn"} : {value:usd(t.pricedGap, 0)+(t.unpriced ? "+" : ""),label:t.unpriced ? "to finish · some unpriced" : "to finish"},
       {value:power ?? "—",label:power == null ? "power unavailable" : "power",attrs:`data-act="deckTab" data-id="engine"${deckBracket(d) != null ? ` data-bracket="${deckBracket(d)}"` : ""}`}],
     owned:t.copies ? t.covered / t.copies : 0,
     actions:[
@@ -1732,7 +1732,7 @@ function deckUpgrade(d) {
 function fillPanel(d, open) {
   const F = S.ui.fill,
     plan = F.deckId === d.id ? F.plan : null;
-  return `<section class="panel"><p class="eyebrow">Step 1</p><h2>Fill ${open} open slots</h2><p class="muted small">Keeps your picks and fills what the deck is short on, cards you own first. Budget covers what you'd buy.</p>
+  return `<section class="panel"><p class="eyebrow">Step 1</p><h2>Fill ${open} open slot${open === 1 ? "" : "s"}</h2><p class="muted small">Keeps your picks and fills what the deck is short on, cards you own first. Budget covers what you'd buy.</p>
   <div class="chips">${[0, 10, 25, 50, 100].map((n) => `<button class="chip pick ${F.budget === n ? "on" : ""}" data-act="fillBudget" data-v="${n}">${n ? "$" + n : "Owned only"}</button>`).join("")}</div>
   <label class="custom-budget">Custom purchase budget ($)<input type="number" min="0" max="100000" step="0.01" value="${F.budget}" data-change="fillCustom" aria-label="Custom slot-filling budget"></label>
   <div class="grid2"><label>Target lands<input type="number" min="30" max="42" value="${F.lands}" data-change="fill" data-field="lands"></label><label class="check"><input type="checkbox" data-change="fill" data-field="simple" ${F.simple ? "checked" : ""}> Prefer simpler cards</label></div>
@@ -2149,10 +2149,10 @@ export function ideaSheet(idea, deck, open, sel) {
   return `<div class="sheet-head"><h2>${esc(idea.commander.name)}</h2><button class="icon" data-act="closeSheet" aria-label="Close">✕</button></div>
   <div class="idea-hero">${img(art(idea.commander), idea.commander.name)}<span class="chip dark">${esc(idea.plan)}</span></div>
   <div class="impact"><div class="imp"><small>Cards</small><b>${t.copies}/100</b></div><div class="imp"><small>You own</small><b>${t.covered}</b></div><div class="imp"><small>${t.unpriced ? "Known purchase subtotal" : "Listed cards to buy"}</small><b>${usd(t.pricedGap, 0)}${t.unpriced ? "+" : ""}</b></div><div class="imp"><small>${shownPower(p) == null ? "Power unavailable" : "Power"}</small><b>${shownPower(p) ?? "—"}</b></div></div>
-  ${t.unpriced ? `<p class="small warn-text">${t.unpriced} missing card copies have no purchase price. Total purchase cost is unverified, not free.</p>` : ""}
+  ${t.unpriced ? `<p class="small warn-text">${t.unpriced} missing card ${t.unpriced === 1 ? "copy has" : "copies have"} no purchase price. Total purchase cost is unverified, not free.</p>` : ""}
   <p class="eyebrow">Build it with</p>
   <button class="btn block" data-act="ideaSaveAll" ${open.busy || open.error ? "disabled" : ""}>${saveLabel}</button>
-  ${!complete ? `<div class="note warn">${!sizeComplete ? t.copies < 100 ? `${((n) => `${n} slot${n === 1 ? " remains" : "s remain"}`)(100-t.copies)}` : `${((n) => `${n} card${n === 1 ? "" : "s"}`)(t.copies-100)} over the limit` : "Deck legality or card-data checks need review"}. This is ${sizeComplete ? "an unchecked" : "an incomplete"} draft, not a finished deck. Power is unavailable until the list is complete and checked. ${landCount} lands are currently listed.</div>` : ""}
+  ${!complete ? `<div class="note warn">${!sizeComplete ? t.copies < 100 ? `${((n) => `${n} slot${n === 1 ? " remains" : "s remain"}`)(100-t.copies)}` : `${((n) => `${n} card${n === 1 ? "" : "s"}`)(t.copies-100)} over the limit` : "Deck legality or card-data checks need review"}. This is ${sizeComplete ? "an unchecked" : "an incomplete"} draft, not a finished deck. Power is unavailable until the list is complete and checked. ${landCount === 1 ? "1 land is" : `${landCount} lands are`} currently listed.</div>` : ""}
   ${(open.diagnostics?.warnings || []).map(w => `<p class="small warn-text">${esc(w)}</p>`).join("")}
   <div class="chips">${[Infinity, 0, 25, 50, 100].map((n) => `<button class="chip pick ${open.budget === n ? "on" : ""}" data-act="ideaBudget" data-v="${n}" ${open.busy ? "disabled" : ""}>${n === Infinity ? "No purchase cap" : n ? "+ $" + n + " of new cards" : "Only my cards"}</button>`).join("")}</div>
   <div class="custom-budget-row"><label>Custom purchase budget ($)<input id="ideaCustomBudget" type="number" min="0" max="100000" step="0.01" value="${open.budget === Infinity ? "" : open.budget}" placeholder="Blank = no cap" ${open.busy?"disabled":""}></label><button class="btn ghost" data-act="ideaCustomBudget" ${open.busy?"disabled":""}>Build with this budget</button></div>

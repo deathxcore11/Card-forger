@@ -84,7 +84,7 @@ export function buildYgo({ f, seed, seeds = [], archetype = [], staples = [], li
       const next=choices[0];if(!next)break;add(main,next.c,pick.take(next.c,1),'Budget completion');
     }
     if(count(main)>=target)for(const c of pool.filter(c=>c.extra&&!extra.has(c.id))){if(count(extra)>=f.extra)break;add(extra,c,pick.take(c,1),'Affordable Extra Deck');}
-    const total=count(main);return {zones:{main:rowsOf(main),extra:rowsOf(extra),side:[]},cost:pick.spent,unknown:pick.unknown,total,size:target,warnings:[...(total<target?[`${target-total} Main Deck slots still open; no complete list fits this pool and budget.`]:[]),...(pick.unknown?[`${pick.unknown} missing copies have no verified price; purchase total is incomplete, not free.`]:[])]};
+    const total=count(main);return {zones:{main:rowsOf(main),extra:rowsOf(extra),side:[]},cost:pick.spent,unknown:pick.unknown,total,size:target,warnings:[...(total<target?[`${target-total} Main Deck slots still open; no complete list fits this pool and budget.`]:[]),...(pick.unknown?[`${((n) => n === 1 ? "1 missing copy has" : `${n} missing copies have`)(pick.unknown)} no verified price; purchase total is incomplete, not free.`]:[])]};
   }
   // Balanced core: archetype monsters first, then the archetype's own Spells and Traps, then staples.
   const core = archetype.filter((c) => ok(c) && !c.extra && !isSeed(c)).sort((a, b) => order(a) - order(b) || (b.atk || 0) - (a.atk || 0));
@@ -124,7 +124,7 @@ export function buildYgo({ f, seed, seeds = [], archetype = [], staples = [], li
   }
   if (total < target) warnings.push(`${target - total} Main Deck slots still open — raise the budget or add cards you own.`);
   if (monsters.length + support.length < 6) warnings.push("Small archetype: most of the deck is general-purpose cards. Add your own engine cards.");
-  if (pick.unknown) warnings.push(`${pick.unknown} missing copies have no verified price; purchase total is incomplete, not free.`);
+  if (pick.unknown) warnings.push(`${((n) => n === 1 ? "1 missing copy has" : `${n} missing copies have`)(pick.unknown)} no verified price; purchase total is incomplete, not free.`);
   return { zones: { main: rowsOf(main), extra: rowsOf(extra), side: [] }, cost: pick.spent, unknown: pick.unknown, total, size: target, warnings };
 }
 
@@ -148,7 +148,7 @@ export function buildPtcg({ line = [], trainers = [], energy = [], owned, price,
       const next=choices[0];if(!next)break;add(deck,next.card,pick.take(next.card,1),'Budget Trainer');
     }
     let left=Math.min(14,60-count());energy.forEach((e,i)=>{const n=Math.round(left/(energy.length-i));add(deck,e,pick.take(e,n),'Basic Energy');left-=n;});
-    const total=count();return {zones:{main:rowsOf(deck),extra:[],side:[]},cost:pick.spent,unknown:pick.unknown,total,size:60,energyTarget,warnings:[...(total<60?[`${60-total} slot${60-total === 1 ? "" : "s"} still open; no complete list fits this pool and verified purchase budget, including Basic Energy.`]:[]),...(pick.unknown?[`${pick.unknown} missing copies have no verified price; purchase total is incomplete, not free.`]:[])]};
+    const total=count();return {zones:{main:rowsOf(deck),extra:[],side:[]},cost:pick.spent,unknown:pick.unknown,total,size:60,energyTarget,warnings:[...(total<60?[`${60-total} slot${60-total === 1 ? "" : "s"} still open; no complete list fits this pool and verified purchase budget, including Basic Energy.`]:[]),...(pick.unknown?[`${((n) => n === 1 ? "1 missing copy has" : `${n} missing copies have`)(pick.unknown)} no verified price; purchase total is incomplete, not free.`]:[])]};
   }
   for (const { card, want } of line) add(deck, card, pick.take(card, want, 60 - count() - want), card.stage === "Basic" ? "Basic Pokémon" : "Evolution");
   for (const { card, want } of trainers) {
@@ -174,6 +174,6 @@ export function buildPtcg({ line = [], trainers = [], energy = [], owned, price,
   }
   if (total < 60) warnings.push(`${60 - total} slot${60 - total === 1 ? "" : "s"} still open; no complete list fits this pool and verified purchase budget, including Basic Energy.`);
   if (!line.length) warnings.push("No Pokémon line found for this card.");
-  if (pick.unknown) warnings.push(`${pick.unknown} missing copies have no verified price; purchase total is incomplete, not free.`);
+  if (pick.unknown) warnings.push(`${((n) => n === 1 ? "1 missing copy has" : `${n} missing copies have`)(pick.unknown)} no verified price; purchase total is incomplete, not free.`);
   return { zones: { main: rowsOf(deck), extra: [], side: [] }, cost: pick.spent, unknown: pick.unknown, total, size: 60, energyTarget, warnings };
 }

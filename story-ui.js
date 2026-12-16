@@ -353,8 +353,8 @@ export function archiveRecordMarkup(a) {
     <dl>${row('Format', a.format)}${row('Why it won', a.why)}${row('How to beat it', a.beat)}${row('What came next', a.after)}</dl></aside>`;
 }
 // What a battle pays, in words: era packs for your side, the villain's signature card for theirs.
-export const rewardText = (rw = {}, set = '') => rw.card ? `${esc(rw.card.name)}${rw.coins ? ` and ${rw.coins} coins` : ''}`
-  : `${rw.packs || 1} ${esc(SET_NAMES[set] || set.toUpperCase())} ${(rw.packs || 1) > 1 ? 'packs' : 'pack'}${rw.coins ? ` and ${rw.coins} coins` : ''}`;
+export const rewardText = (rw = {}, set = '') => rw.card ? `${esc(rw.card.name)}${rw.coins ? ` and ${rw.coins} ${rw.coins === 1 ? 'coin' : 'coins'}` : ''}`
+  : `${rw.packs || 1} ${esc(SET_NAMES[set] || set.toUpperCase())} ${(rw.packs || 1) > 1 ? 'packs' : 'pack'}${rw.coins ? ` and ${rw.coins} ${rw.coins === 1 ? 'coin' : 'coins'}` : ''}`;
 export function storyBattleMarkup({act, data, battle: b, progress, econ, ui = {}, ownDecks = [], avatarUrl = '', listHtml = ''}) {
   const rec = progress.battles?.[b.id] || {}, villainOpen = battleCleared(progress, b.id), seat = villainOpen && ui.seat === 'villain' ? 'villain' : 'hero';
   const mine = b[seat], theirs = b[seat === 'hero' ? 'villain' : 'hero'];

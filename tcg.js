@@ -612,7 +612,7 @@ function tcgNext(g) {
     title: esc(lead.name),
     art: cover && g === "ygo" ? cover.artDirect : "",
     artHtml: cover && g === "ptcg" ? pokemonArtCrop(cover, "nc-pk") : "",
-    stats: [[`${s.total}`, f.name], [`${missing}`, "missing copies"], [usd(s.buy, 0), "to finish"], [issues.length ? `${issues.length}` : "✓", issues.length ? "to fix" : "legal"]],
+    stats: [[`${s.total}`, f.name], [`${missing}`, missing === 1 ? "missing copy" : "missing copies"], [usd(s.buy, 0), "to finish"], [issues.length ? `${issues.length}` : "✓", issues.length ? "to fix" : "legal"]],
     text: issues.length ? `Next: ${esc(issues[0].text)}` : missing ? "Everything checks out — buy or add the missing copies to finish." : "Complete and legal. Playtest it or start another.",
     actions: `<button class="btn" data-act="go" data-to="#tdeck/${esc(lead.id)}">Open deck</button>`,
   });
@@ -1456,7 +1456,7 @@ export function tcgDeck(id) {
     actions:[
       {label:"War Chest",primary:true,attrs:`data-act="tDeckTab" data-deck="${esc(d.id)}" data-id="playtest"`},
       {label:`Export ${SOURCES[g].exportExt === "ydk" ? ".ydk" : "list"}`,attrs:`data-act="tDeckExport" data-id="${esc(d.id)}"`},{label:"Game Night",attrs:`data-act="gameNight"`}],
-    status:`${buildCheck && (!buildCheck.ready || !buildCheck.purchaseEstimateVerified || buildCheck.summoningReview.length) ? `<p class="small warn-text ds-status">${buildCheck.open ? `Incomplete draft: ${buildCheck.open} ${buildCheck.open === 1 ? "slot remains" : "slots remain"}. ` : !buildCheck.legalChecked ? "Draft: deck checks still need review. " : buildCheck.missingRequiredSeeds.length ? `Draft: required build-around card missing: ${esc(buildCheck.missingRequiredSeeds.map(s => s.name).join(", "))}. ` : buildCheck.missingEnergy ? `Draft: ${buildCheck.missingEnergy} intended Energy copies are still missing. ` : !buildCheck.ready ? "Draft: the requested purchase budget is not verified. " : ""}${buildCheck.summoningReview.length ? `${buildCheck.coreRouteUnverified ? `${buildCheck.ready ? "Complete list" : "Draft"}, core route unverified` : `${buildCheck.ready ? "Complete list" : "Draft"} · Extra Deck summoning needs review`}. ${esc(buildCheck.summoningReview.map(x => x.explanation).join(" "))} ` : ""}${buildCheck.unpricedPurchaseCopies ? `Known purchase subtotal only; ${buildCheck.unpricedPurchaseCopies} missing copies are unpriced. Total purchase cost is unverified, not free.` : ""}</p>` : ""}`})}
+    status:`${buildCheck && (!buildCheck.ready || !buildCheck.purchaseEstimateVerified || buildCheck.summoningReview.length) ? `<p class="small warn-text ds-status">${buildCheck.open ? `Incomplete draft: ${buildCheck.open} ${buildCheck.open === 1 ? "slot remains" : "slots remain"}. ` : !buildCheck.legalChecked ? "Draft: deck checks still need review. " : buildCheck.missingRequiredSeeds.length ? `Draft: required build-around card missing: ${esc(buildCheck.missingRequiredSeeds.map(s => s.name).join(", "))}. ` : buildCheck.missingEnergy ? `Draft: ${((n) => n === 1 ? "1 intended Energy copy is" : `${n} intended Energy copies are`)(buildCheck.missingEnergy)} still missing. ` : !buildCheck.ready ? "Draft: the requested purchase budget is not verified. " : ""}${buildCheck.summoningReview.length ? `${buildCheck.coreRouteUnverified ? `${buildCheck.ready ? "Complete list" : "Draft"}, core route unverified` : `${buildCheck.ready ? "Complete list" : "Draft"} · Extra Deck summoning needs review`}. ${esc(buildCheck.summoningReview.map(x => x.explanation).join(" "))} ` : ""}${buildCheck.unpricedPurchaseCopies ? `Known purchase subtotal only; ${((n) => n === 1 ? "1 missing copy is" : `${n} missing copies are`)(buildCheck.unpricedPurchaseCopies)} unpriced. Total purchase cost is unverified, not free.` : ""}</p>` : ""}`})}
   <nav class="tabs" role="tablist">${[["cards", "Cards", "cardStack"], ["rules", "Rules", "book"], ["insights", "Power", "trophy"], ["playtest", "War Chest", "random"]].map(([id, l, icon]) => `<button role="tab" aria-selected="${tab === id}" class="${tab === id ? "on" : ""}" data-act="tDeckTab" data-deck="${esc(d.id)}" data-id="${id}">${labelIcon(icon)}${l}</button>`).join("")}</nav>
   <div class="deck-body">${tab === "rules" ? interactiveRules(g, {format:d.format}) : tab === "insights" ? tcgPowerPage(g, d, f, s) : tab === "playtest" ? warChestMarkup({deck:{id:d.id,name:d.name},resume:chestResume(g)}) + `<section class="wc-draw" id="chestDraw"><h3>Draw a hand</h3>${deckPlaytest(g, d, f)}</section>` : tab === "versions" ? deckVersions(g, d) : deckCardsTab(g, d, f, s, issues)}</div>`;
 }
@@ -2120,7 +2120,7 @@ export function flowAssessment(g, deck) {
 }
 const buildSaveStatus = d => {
   const x = d.buildDiagnostics;
-  return `${x.ready ? "complete list" : "draft"}${x.coreRouteUnverified ? ", core route unverified" : x.summoningReview?.length ? " · Extra Deck summoning needs review" : ""} (${x.mainCopies}/${x.target} cards${!x.legalChecked ? "; deck checks need review" : ""}${x.missingRequiredSeeds?.length ? `; required build-around card missing: ${x.missingRequiredSeeds.map(s => s.name).join(", ")}` : ""}${x.missingEnergy ? `; ${x.missingEnergy} intended Energy copies missing` : ""}${x.unpricedPurchaseCopies ? `; ${x.unpricedPurchaseCopies} unpriced purchases, cost unverified` : ""})`;
+  return `${x.ready ? "complete list" : "draft"}${x.coreRouteUnverified ? ", core route unverified" : x.summoningReview?.length ? " · Extra Deck summoning needs review" : ""} (${x.mainCopies}/${x.target} cards${!x.legalChecked ? "; deck checks need review" : ""}${x.missingRequiredSeeds?.length ? `; required build-around card missing: ${x.missingRequiredSeeds.map(s => s.name).join(", ")}` : ""}${x.missingEnergy ? `; ${x.missingEnergy} intended Energy ${x.missingEnergy === 1 ? "copy" : "copies"} missing` : ""}${x.unpricedPurchaseCopies ? `; ${x.unpricedPurchaseCopies} unpriced ${x.unpricedPurchaseCopies === 1 ? "purchase" : "purchases"}, cost unverified` : ""})`;
 };
 
 export function tcgBuildSheet() {
@@ -2166,7 +2166,7 @@ export function tcgBuildSheet() {
       sizeText: zoneCountLabel(g, t.total, f), extraText: g === "ygo" ? `${(t.zones.extra || []).reduce((a, r) => a + r.qty, 0)} extra` : "",
       owned: all.length ? owned / all.reduce((a, r) => a + r.qty, 0) : 0,
       evidence: t.proven ? `Tournament candidate · ${t.label}` : "", warnings: t.warnings.filter((w) => !/slots? still open/.test(w)),
-      notes: `${diagnostics.summoningReview.length ? `<p class="small warn-text">${diagnostics.coreRouteUnverified ? `${diagnostics.ready ? "Complete list" : "Draft"}, core route unverified` : "Extra Deck summoning needs review"}. ${esc(diagnostics.summoningReview.map(x => x.explanation).join(" "))}</p>` : ""}${diagnostics.missingRequiredSeeds.length ? `<p class="small warn-text">Constraint shortfall: required build-around card missing: ${esc(diagnostics.missingRequiredSeeds.map(s => s.name).join(", "))}. Raise the purchase budget, use owned copies, or choose a different build-around card.</p>` : ""}${diagnostics.missingEnergy ? `<p class="small warn-text">${diagnostics.missingEnergy} intended Energy copies are still missing. Unaffordable or unpriced Energy cannot be replaced with unrelated Trainers to finish the list.</p>` : ""}${diagnostics.unpricedPurchaseCopies ? `<p class="small warn-text">Known purchase subtotal only: ${diagnostics.unpricedPurchaseCopies} missing copies have no verified price. Total purchase cost is unverified, not free.</p>` : ""}` + budgetComparisonHtml(t, i, "tTierAlternative") + draftPath(tiers, i, tierName),
+      notes: `${diagnostics.summoningReview.length ? `<p class="small warn-text">${diagnostics.coreRouteUnverified ? `${diagnostics.ready ? "Complete list" : "Draft"}, core route unverified` : "Extra Deck summoning needs review"}. ${esc(diagnostics.summoningReview.map(x => x.explanation).join(" "))}</p>` : ""}${diagnostics.missingRequiredSeeds.length ? `<p class="small warn-text">Constraint shortfall: required build-around card missing: ${esc(diagnostics.missingRequiredSeeds.map(s => s.name).join(", "))}. Raise the purchase budget, use owned copies, or choose a different build-around card.</p>` : ""}${diagnostics.missingEnergy ? `<p class="small warn-text">${((n) => n === 1 ? "1 intended Energy copy is" : `${n} intended Energy copies are`)(diagnostics.missingEnergy)} still missing. Unaffordable or unpriced Energy cannot be replaced with unrelated Trainers to finish the list.</p>` : ""}${diagnostics.unpricedPurchaseCopies ? `<p class="small warn-text">Known purchase subtotal only: ${((n) => n === 1 ? "1 missing copy has" : `${n} missing copies have`)(diagnostics.unpricedPurchaseCopies)} no verified price. Total purchase cost is unverified, not free.</p>` : ""}` + budgetComparisonHtml(t, i, "tTierAlternative") + draftPath(tiers, i, tierName),
       open: B.openTier === i,
       groups: order.map((name) => ({ name, rows: groups[name] })),
       toggle: `data-act="tTier" data-i="${i}"`, save: `data-act="tTierSave" data-i="${i}"`, saveLabel: complete ? diagnostics.coreRouteUnverified ? "Save list · core route unverified" : diagnostics.summoningReview.length ? "Save list · summoning review" : diagnostics.unpricedPurchaseCopies ? "Save deck · cost unverified" : "Save as deck" : "Save draft",
@@ -3016,7 +3016,7 @@ export function registerTcg(c) {
     if(G==="ygo" && zone==="main" && card.extra) throw Error("This monster belongs in the Extra Deck.");
     if(SOURCES[G].legality(card,f)==="not_legal")throw Error("This printing is not legal in the selected format.");
     if(limit===0)throw Error("This card is forbidden in the selected format.");
-    if(totalCopies+n>limit)throw Error(`This format allows ${limit} copies of ${card.name}.`);
+    if(totalCopies+n>limit)throw Error(`This format allows ${limit} ${limit === 1 ? "copy" : "copies"} of ${card.name}.`);
     if((d.zones[zone] || []).reduce((a,r)=>a+r.qty,0)+n>cap)throw Error(`${zone} deck is full (${cap} cards maximum). Make a cut before adding.`);
     const list = (d.zones[zone] ||= []),
       row = list.find((r) => r.cardId === card.id);
@@ -3737,7 +3737,7 @@ export function registerTcg(c) {
         }
       }
       results = variantsFrom(budgetNotes(results.map((t) => t && asShown({ ...t, requiredSeeds: seeds.map(s => ({ id: s.id, name: s.name, zone: G === "ygo" && s.extra ? "extra" : "main", exactPrinting: !!s.setContext })) })), budgets), budgets, (d) => difficultyOf((d.zones?.main || []).map((r) => { const card = cardOf(G, r.cardId); return { qty: r.qty, text: !card || card.basicEnergy ? null : card.text || card.effect || "" }; })));
-      B.evidence += ` Compared ${candidates.length} candidates with Power, legality, engine readiness and your purchase cost. Higher budgets retain the best affordable lower-budget candidate.`;
+      B.evidence += ` Compared ${candidates.length} candidate${candidates.length === 1 ? "" : "s"} with Power, legality, engine readiness and your purchase cost. Higher budgets retain the best affordable lower-budget candidate.`;
       const partialPrints = new Set(results.flatMap(t=>Object.values(t.zones||{}).flat()).filter(r=>cardOf(G,r.cardId)?.printingComparison?.partial).map(r=>r.name));
       if(partialPrints.size)B.evidence += ` Printing comparisons for ${partialPrints.size} card names were incomplete: prices use the lowest eligible checked option, not a guaranteed cheapest printing across every set.`;
       if(G === "ygo"){
@@ -3920,7 +3920,7 @@ export function registerTcg(c) {
       many = (B.seeds?.length || 1) > 1 ? ` + ${B.seeds.length - 1} more` : "",
       ds = tiers.map((tier) => ({ id: uid(), name: `${seed.name}${many} · ${formatOf(B.game, B.format).name} · ${tierName(tier).toLowerCase()}`, format: B.format, zones: structuredClone(tier.zones), buildDiagnostics: tcgBuildDiagnostics(B.game, tier, formatOf(B.game, B.format)), createdAt: new Date().toISOString(), source: tier.source || { kind: tier.meta || tier.proven ? "Tournament list" : "Generated" } }));
     const complete = ds.filter(d => d.buildDiagnostics.ready).length, unpriced = ds.filter(d => !d.buildDiagnostics.purchaseEstimateVerified).length, summonReview = ds.filter(d => d.buildDiagnostics.summoningReview.length).length, coreReview = ds.filter(d => d.buildDiagnostics.coreRouteUnverified).length;
-    await mutate((st) => st.decks.push(...ds), { msg: `Saved ${complete} complete lists and ${ds.length - complete} drafts to My decks.${unpriced ? ` ${unpriced} have unverified purchase costs.` : ""}${coreReview ? ` ${coreReview} have an unverified core route.` : ""}${summonReview ? ` ${summonReview} need Extra Deck summoning review.` : ""}` });
+    await mutate((st) => st.decks.push(...ds), { msg: `Saved ${complete} complete list${complete === 1 ? "" : "s"} and ${ds.length - complete} draft${ds.length - complete === 1 ? "" : "s"} to My decks.${unpriced ? ` ${unpriced} ${unpriced === 1 ? "has an unverified purchase cost" : "have unverified purchase costs"}.` : ""}${coreReview ? ` ${coreReview} ${coreReview === 1 ? "has" : "have"} an unverified core route.` : ""}${summonReview ? ` ${summonReview} ${summonReview === 1 ? "needs" : "need"} Extra Deck summoning review.` : ""}` });
   };
 
   // ----- meta decks & ideas -----
@@ -4066,7 +4066,7 @@ export function registerTcg(c) {
           go("#tdeck/" + deck.id);
         }
       };
-      evidence = `Tournament-backed · Advanced (TCG) · ${esc(d.place)} at ${esc(cleanName(d.event))}${d.players ? ` (${d.players} players)` : ""} · compared with ${meta.decks.length} recent top lists`;
+      evidence = `Tournament-backed · Advanced (TCG) · ${esc(d.place)} at ${esc(cleanName(d.event))}${d.players ? ` (${d.players} players)` : ""} · compared with ${((n) => `${n} recent top list${n === 1 ? "" : "s"}`)(meta.decks.length)}`;
       attribution = `Decklists from <a href="https://ygoprodeck.com/category/format/tournament%20meta%20decks" target="_blank" rel="noopener">YGOPRODeck Tournament Meta Decks</a>. Prices are TCGplayer market estimates.`;
     } else {
       const purchaseQuote = card => {
@@ -4141,7 +4141,7 @@ export function registerTcg(c) {
           go("#tdeck/" + deck.id);
         }
       };
-      evidence = `Tournament-backed · ${esc(meta.format||"Standard")} · ${esc(d.place)} at ${esc(cleanName(d.event))} (${d.players} players) · compared with ${meta.decks.length} Top 8 lists from ${meta.events?.length || "recent"} events in the last 21 days`;
+      evidence = `Tournament-backed · ${esc(meta.format||"Standard")} · ${esc(d.place)} at ${esc(cleanName(d.event))} (${d.players} players) · compared with ${((n) => `${n} Top 8 list${n === 1 ? "" : "s"}`)(meta.decks.length)} from ${meta.events?.length === 1 ? "1 event" : `${meta.events?.length || "recent"} events`} in the last 21 days`;
       attribution = `Decklists from <a href="https://play.limitlesstcg.com" target="_blank" rel="noopener">Limitless</a>. Prices are TCGplayer market estimates. Basic Energy uses your actual collection quantities and the selected printing’s verified price; missing quotes remain unpriced.`;
     }
     return {

@@ -32,7 +32,7 @@ export async function buyOnTcgplayer(game, lines, { what = "cards you need" } = 
   const copied = await copyPlain(lines.join("\n"));
   const go = await ask(
     copied
-      ? `${n} ${what} (${lines.length} line${lines.length === 1 ? "" : "s"}) are on your clipboard. On TCGplayer, paste them into Mass Entry and tap Add to cart.`
+      ? `${n} ${n === 1 ? what.replace(/\bcards\b/, "card") : what} (${lines.length} line${lines.length === 1 ? "" : "s"}) ${n === 1 ? "is" : "are"} on your clipboard. On TCGplayer, paste them into Mass Entry and tap Add to cart.`
       : `Your browser blocked the clipboard. On TCGplayer, open Mass Entry and type the list, or copy it from the deck page.`,
     { title: copied ? "Shopping list copied" : "Couldn't copy", tone: copied ? "ok" : "", ok: "Open TCGplayer", cancel: "Done", danger: false },
   );

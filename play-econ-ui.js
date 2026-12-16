@@ -47,7 +47,7 @@ export function purseMarkup(snapshot, {level = true} = {}) {
   const p = purse(snapshot?.state);
   if (!p) return '';
   return `<nav class="pe-purse" aria-label="Your Play rewards">${econDefs}
-    <button class="pe-purse-item pe-purse-coins" data-act="playEconView" data-econ-view="shop" aria-label="${n(p.coins)} coins. Open the Merchant">${coinIcon()}<b>${n(p.coins)}</b></button>
+    <button class="pe-purse-item pe-purse-coins" data-act="playEconView" data-econ-view="shop" aria-label="${n(p.coins)} ${p.coins === 1 ? 'coin' : 'coins'}. Open the Merchant">${coinIcon()}<b>${n(p.coins)}</b></button>
     <button class="pe-purse-item pe-purse-seals" data-act="playEconView" data-econ-view="shop" data-econ-focus="press" aria-label="Seals: ${SEALS.map(s => p.seals[s.key] + ' ' + s.rarity).join(', ')}. Open the seal press">${SEALS.map(s => `<span class="pe-seal-count">${sealIcon(s.key)}<b>${n(p.seals[s.key])}</b></span>`).join('')}</button>
     <button class="pe-purse-item pe-purse-packs${p.packs ? ' pe-glow' : ''}" data-act="playEconView" data-econ-view="packs" aria-label="${p.packs} unopened ${p.packs === 1 ? 'pack' : 'packs'}. Open packs">${packIcon}<b>${n(p.packs)}</b></button>
     ${level ? levelMarkup(snapshot) : ''}
@@ -100,7 +100,7 @@ export function forgeMarkup(snapshot, {compact = false} = {}) {
   const row = to => {
     const from = FORGE_STEPS[to], ratio = forgeRatio(s?.config, to), have = w['seal_' + from] | 0, can = Math.min(10, Math.floor(have / ratio)), lit = can ? ratio : have % ratio;
     return `<div class="pe-forge-row${can ? ' ready' : ''}">
-      <span class="pe-forge-in" role="img" aria-label="${n(have)} ${rar(from)} seals; ${ratio} make one ${rar(to)} seal">${Array.from({length: ratio}, (_, i) => sealIcon(from, i < lit ? 'on' : 'off')).join('')}</span>
+      <span class="pe-forge-in" role="img" aria-label="${n(have)} ${rar(from)} ${have === 1 ? 'seal' : 'seals'}; ${ratio} make one ${rar(to)} seal">${Array.from({length: ratio}, (_, i) => sealIcon(from, i < lit ? 'on' : 'off')).join('')}</span>
       <span class="pe-forge-arrow" aria-hidden="true"></span>
       <span class="pe-forge-out">${sealIcon(to)}</span>
       <span class="pe-forge-text"><b>${rar(to)} seal</b><small>${can ? `${can} ready to forge` : `${ratio - have} more ${rar(from)} needed`}</small></span>
@@ -404,7 +404,7 @@ export function deckBuilderMarkup(snapshot, ui = {}) {
     ${deckShell({game: 'mtg', source: 'play', art, title: edit.name || 'New Play deck',
       back: `<button class="icon light" data-act="playEconView" data-econ-view="decks" aria-label="Back to Play decks">←</button>`,
       badge: 'Play deck', format: `<span class="chip dark">Magic</span><span class="chip dark">${esc(edit.format || 'Standard')}</span>`,
-      stats: [{value: `${count}/${rules.size}`, label: 'cards', tone: ok ? '' : 'warn'}, ...(plan.missing ? [{value: plan.missing, label: 'to craft', tone: 'warn'}] : []), {value: creatures, label: 'creatures'}, {value: lands, label: 'lands'}, {value: avg, label: 'average mana value'}],
+      stats: [{value: `${count}/${rules.size}`, label: 'cards', tone: ok ? '' : 'warn'}, ...(plan.missing ? [{value: plan.missing, label: 'to craft', tone: 'warn'}] : []), {value: creatures, label: creatures === 1 ? 'creature' : 'creatures'}, {value: lands, label: lands === 1 ? 'land' : 'lands'}, {value: avg, label: 'average mana value'}],
       actions: [{label: edit.busy ? 'Saving…' : 'Save', primary: true, attrs: 'data-act="playEconSaveEdit"', disabled: !!edit.busy || !count},
         plan.missing ? {html: `<button type="button" class="btn ghost pe-craft-all" data-act="playCraftAll" ${!plan.craftable || snapshot.busy || ui.crafting ? 'disabled' : ''}>${craftLabel}</button>`} : null]}).replace('<h1>', '<h1 id="playDeckTitle" tabindex="-1">')}
     <div class="pe-builder">

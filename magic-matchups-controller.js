@@ -51,7 +51,7 @@ export function createMagicMatchups({getDeck,state,lookup,loadMeta,metaKey,resol
    let sim=simulateMatchup('mtg',me,them);
    // Opened from the Power page: use the same field-adjusted odds that page shows for this deck.
    const by=op.st.shift?.name===op.st.opponent.name?Number(op.st.shift.by)||0:0,cl=v=>Math.max(0,Math.min(1,v+by));
-   if(Math.abs(by)>0.005)sim={...sim,win:cl(sim.win),onPlay:cl(sim.onPlay),onDraw:cl(sim.onDraw),reasons:[...sim.reasons,`Adjusted ${by>0?'up':'down'} ${Math.round(Math.abs(by)*100)} points for how these decks really do against the field.`]};
+   if(Math.abs(by)>0.005)sim={...sim,win:cl(sim.win),onPlay:cl(sim.onPlay),onDraw:cl(sim.onDraw),reasons:[...sim.reasons,`Adjusted ${by>0?'up':'down'} ${((n)=>n+(n===1?' point':' points'))(Math.round(Math.abs(by)*100))} for how these decks really do against the field.`]};
    const rows=list=>(list||[]).map(r=>({qty:r.qty,name:r.name,c:lookup(r.name)})).filter(r=>r.c);
    const plan=op.st.mode==='bo3'?gamePlan('mtg',me,them,{main:rows(op.deck.cards),side:rows(op.deck.side),reprofile:list=>profile({...op.deck,cards:list.map(r=>({name:r.c.name,qty:r.qty})),side:[]}),sim:sim.win}):null;
    op.st.result=buildMatchupPlan({request,me,op:them,sim,plan,mode:op.st.mode});

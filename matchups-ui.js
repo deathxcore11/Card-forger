@@ -140,7 +140,7 @@ export function computeMatchups(sig, field, me, planFor, simulate, myBias = 0) {
     let sim = simulate(me, f.profile);
     const shift = (myBias - (f.bias || 0)) / 2;
     if (sim && Math.abs(shift) > 0.005)
-      sim = { ...sim, win: clamp01(sim.win + shift), onPlay: clamp01(sim.onPlay + shift), onDraw: clamp01(sim.onDraw + shift), reasons: [...sim.reasons, `Adjusted ${shift > 0 ? "up" : "down"} ${Math.round(Math.abs(shift) * 100)} points for how these archetypes actually do against the field (the model can't see every way a deck wins).`] };
+      sim = { ...sim, win: clamp01(sim.win + shift), onPlay: clamp01(sim.onPlay + shift), onDraw: clamp01(sim.onDraw + shift), reasons: [...sim.reasons, `Adjusted ${shift > 0 ? "up" : "down"} ${((n) => `${n} point${n === 1 ? "" : "s"}`)(Math.round(Math.abs(shift) * 100))} for how these archetypes actually do against the field (the model can't see every way a deck wins).`] };
     return { ...f, sim, plan: sim ? planFor(f.profile, sim.win) : null };
   }).filter((x) => x.sim);
   memo.set(sig, out);

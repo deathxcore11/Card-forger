@@ -217,7 +217,7 @@ export function validateDeck(deck, catalog, entries, decks = []) {
     const limit = effectiveCopyLimit(m, f);
     if (c.qty > limit) issues.push({
       kind: limit === 1 && legal !== "restricted" ? "singleton" : "copies",
-      text: c.name + (legal === "restricted" ? ": restricted in " + f.name + " — one copy only." : `: more than ${limit} copies.`),
+      text: c.name + (legal === "restricted" ? ": restricted in " + f.name + " — one copy only." : `: more than ${limit} ${limit === 1 ? "copy" : "copies"}.`),
     });
   }
   // Format-specific zone/declaration checks are identical on the deck and Power pages.

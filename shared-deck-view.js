@@ -11,6 +11,6 @@ export function sharedDeckSheet(spec){
   back:'<button class="icon light" data-act="closeSheet" aria-label="Back">←</button>',
   badge:reference?'Wiki deck':'Shared deck',format:`<span class="chip dark">${esc(item.format||(reference?'Source deck':'Shared deck'))}</span>`,
   line:item.commander?`Commander · ${esc(item.commander)}`:'',
-  stats:[{value:String(total),label:'cards'},...(priced.length?[{value:usd(value,0)+(priced.length<rows.length?'+':''),label:'reference value'}]:[])],
+  stats:[{value:String(total),label:total===1?'card':'cards'},...(priced.length?[{value:usd(value,0)+(priced.length<rows.length?'+':''),label:'reference value'}]:[])],
   actions})}${deckViewer(item.game,section('main','Main deck')+section('extra','Extra deck')+section('side','Sideboard'))}<p class="foot">${reference?'Exact source list · format checks have not been run.':item.deckSchema===1?'Save an independent copy to edit in My decks.':'The owner needs to update this shared copy with its format and card sections.'}</p></div>`;
 }

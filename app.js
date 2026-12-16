@@ -1826,7 +1826,7 @@ A.playEconTitles=()=>{econUi.titleOpen=true;refreshPlayMenu();};
 A.playEconTitlesClose=()=>{econUi.titleOpen=false;refreshPlayMenu();};
 A.playEconTitlePick=t=>{saveTitle(t.dataset.title||'');econUi.titleOpen=false;refreshPlayMenu();};
 // A claim lands like a reward: a jingle and haptic at the button, then the coins, seals and packs fly into the purse (reward-flight.js).
-A.playEconClaim=async t=>{const {econKind:kind,econId:id,econStep:step}=t.dataset;const from=t.getBoundingClientRect(),before=purse(playEcon.snapshot().state);try{const out=await playEcon.claim(kind,id,step===undefined?undefined:Number(step));slToast(out.style);t.closest('.pd-card,.pd-quest')?.classList.add('struck');rewardFlight({from,delta:out.delta||{},before,big:kind==='ach'||kind==='weekly-all'});const d=out.delta||{},bits=[d.coins&&d.coins+' coins',d.packs?.length&&d.packs.length+(d.packs.length===1?' pack':' packs'),...Object.entries(d.seals||{}).map(([k,v])=>v+' '+({c:'common',u:'uncommon',r:'rare',m:'mythic'})[k]+(v===1?' seal':' seals')),d.xp&&d.xp+' XP'].filter(Boolean);toast(bits.length?'Claimed: '+bits.join(', ')+'.':'Claimed.');}catch{}};
+A.playEconClaim=async t=>{const {econKind:kind,econId:id,econStep:step}=t.dataset;const from=t.getBoundingClientRect(),before=purse(playEcon.snapshot().state);try{const out=await playEcon.claim(kind,id,step===undefined?undefined:Number(step));slToast(out.style);t.closest('.pd-card,.pd-quest')?.classList.add('struck');rewardFlight({from,delta:out.delta||{},before,big:kind==='ach'||kind==='weekly-all'});const d=out.delta||{},bits=[d.coins&&d.coins+(d.coins===1?' coin':' coins'),d.packs?.length&&d.packs.length+(d.packs.length===1?' pack':' packs'),...Object.entries(d.seals||{}).map(([k,v])=>v+' '+({c:'common',u:'uncommon',r:'rare',m:'mythic'})[k]+(v===1?' seal':' seals')),d.xp&&d.xp+' XP'].filter(Boolean);toast(bits.length?'Claimed: '+bits.join(', ')+'.':'Claimed.');}catch{}};
 // The result banner's goals are the account's own server quests, with this match already counted:
 // today's two quests and the weekly closest to done. Practice moves no quest, so it shows none.
 function resultGoals(m){
@@ -1854,7 +1854,7 @@ const econPick=c=>({id:c.id,oracle_id:c.oracle_id,name:c.name,rarity:c.rarity,se
 // A Collector pack says so up front: a surprise one (an ordinary pack that turned) gets the bigger line.
 const econPicks=out=>{const picks=out.pack.contents.map(econPick);if(out.pack.collector){picks.collector=true;picks.surprise=!!out.pack.surprise;}if(out.pack.god)picks.godPack=true;return picks;};
 const econCollector=out=>out?.pack?.god?'God pack! Every card is a holo rare or mythic.':out?.pack?.surprise?'Collector pack surprise! Every card is holo.':out?.pack?.collector?'Collector pack: every card is holo.':'';
-const econOpened=out=>{const bits=[];const sb=out.sealBonus||{};for(const [k,label] of [['c','common'],['u','uncommon'],['r','rare'],['m','mythic']])if(sb[k])bits.push('+1 '+label+' seal');if(out.landStyles?.length)bits.push('+'+out.landStyles.length+' land style'+(out.landStyles.length>1?'s':''));if(out.duplicateCoins)bits.push('+'+out.duplicateCoins+' coins from extra copies');return bits.join(' · ');};
+const econOpened=out=>{const bits=[];const sb=out.sealBonus||{};for(const [k,label] of [['c','common'],['u','uncommon'],['r','rare'],['m','mythic']])if(sb[k])bits.push('+1 '+label+' seal');if(out.landStyles?.length)bits.push('+'+out.landStyles.length+' land style'+(out.landStyles.length>1?'s':''));if(out.duplicateCoins)bits.push('+'+out.duplicateCoins+(out.duplicateCoins===1?' coin':' coins')+' from extra copies');return bits.join(' · ');};
 // Opened cards fly into the Trunk one after another, each with a small tick (the app's add-to-collection flight).
 const econLand=list=>list.slice(0,15).forEach((f,i)=>setTimeout(()=>{flyToCollection(f);haptic('tick');},i*85));
 // The server rolls the pack before anything can show, so the pack shakes and glows right away while it does.
@@ -3676,11 +3676,11 @@ A.amImportPreview=async()=>{
   $('#amImportPreview').innerHTML=noticeHtml;
   const names=[...parsed.cards,...(parsed.side||[])].map(row=>row.name);if(parsed.commander)names.push(parsed.commander);
   $('#amImportStatus').textContent='Matching card names…';await resolveNames(names);if(!matchupImportCurrent(token)||(token.revision||0)!==inputRevision||$('#amImportText').value!==inputText||$('#amImportName').value!==inputName)return;
-  const missing=names.filter(name=>!meta(name)?.type_line);if(missing.length){const distinct=[...new Set(missing)];throw Error(`Could not verify complete card data for ${distinct.length} names: ${distinct.slice(0,12).join('; ')}${distinct.length>12?'; and '+(distinct.length-12)+' more':''}. Check the names or try Preview & match again. No opponent was selected.`);}
+  const missing=names.filter(name=>!meta(name)?.type_line);if(missing.length){const distinct=[...new Set(missing)];throw Error(`Could not verify complete card data for ${distinct.length} name${distinct.length === 1 ? "" : "s"}: ${distinct.slice(0,12).join('; ')}${distinct.length>12?'; and '+(distinct.length-12)+' more':''}. Check the names or try Preview & match again. No opponent was selected.`);}
   const opponent={...parsed,name:inputName.trim()||'Pasted opponent',format:token.format,provenance:{kind:'import',source:'Your pasted list'}};
   buildMatchupRequest({deck:currentDeck(),opponent,lookup:meta,mode:matchupState(currentDeck()).mode});
   token.opponent=opponent;
-  $('#amImportPreview').innerHTML=noticeHtml+`<p>${sumQty(parsed.cards)} main-deck cards · ${sumQty(parsed.side||[])} sideboard cards</p><div class="list compact">${parsed.cards.map(row=>`<div class="mini-row">${row.qty} × ${esc(row.name)}</div>`).join('')}</div>`;
+  $('#amImportPreview').innerHTML=noticeHtml+`<p>${((n) => `${n} main-deck card${n === 1 ? "" : "s"}`)(sumQty(parsed.cards))} · ${((n) => `${n} sideboard card${n === 1 ? "" : "s"}`)(sumQty(parsed.side||[]))}</p><div class="list compact">${parsed.cards.map(row=>`<div class="mini-row">${row.qty} × ${esc(row.name)}</div>`).join('')}</div>`;
   $('#amImportStatus').textContent='Names matched. Review the list and any format warnings before using it. Matching names does not verify format legality.';$('#amImportUse').disabled=false;
  }catch(error){if(matchupImportCurrent(token))$('#amImportStatus').textContent=error.message;}finally{token.busy=false;}
 };
@@ -4148,7 +4148,7 @@ A.helpOpen=t=>{const id=t?.dataset?.id||'start';if(!INFO_TOPICS.some(x=>x.id===i
 A.infoGo=t=>{const topic=INFO_TOPICS.find(x=>x.id===t.dataset.id);if(!topic)return;if(topic.id==='tabletop')return A.tabletop();if(topic.route==='#settings')return A.settingsTab({dataset:{id:'account'}});settingsPopup.close();go(topic.route);};
 document.addEventListener('compositionend',e=>{if(e.target?.id==='playDeckSearch')I.playDeckSearch(e.target);});
 document.addEventListener('input',e=>{if(e.target.matches?.('#signupPassword,#resetPassword'))syncPasswordRules(e.target,e.target.closest('.account')||document);});
-document.addEventListener('input',e=>{if(e.target.id!=='infoQuery')return;const matches=new Set(findInfo(e.target.value).map(t=>t.id)),root=e.target.closest('.info-centre');root.querySelectorAll('[data-info-topic]').forEach(n=>n.hidden=!matches.has(n.dataset.infoTopic));root.querySelector('#infoCount').textContent=matches.size+' topics';root.querySelector('.info-empty').hidden=matches.size>0;});
+document.addEventListener('input',e=>{if(e.target.id!=='infoQuery')return;const matches=new Set(findInfo(e.target.value).map(t=>t.id)),root=e.target.closest('.info-centre');root.querySelectorAll('[data-info-topic]').forEach(n=>n.hidden=!matches.has(n.dataset.infoTopic));root.querySelector('#infoCount').textContent=matches.size+(matches.size===1?' topic':' topics');root.querySelector('.info-empty').hidden=matches.size>0;});
 // Ask AI: the in-app assistant. Its tools are the app's own functions, run here on the device.
 let askTools = null;
 askNavigation=createAskNavigation({sheetKey,
@@ -4639,7 +4639,7 @@ A.finderPrecons = async (format) => {
     render();
     await resolveNames(F.precons.flatMap((p) => p.cards.map((c) => c.name)));
     await writeRecord(PRECON_RECORD, { at: new Date().toISOString(), decks: F.precons }).catch(() => {});
-    F.msg = next.length ? `${F.precons.length} precons checked` : F.msg;
+    F.msg = next.length ? `${F.precons.length} precon${F.precons.length === 1 ? "" : "s"} checked` : F.msg;
   } catch (e) {
     F.msg = "Couldn’t reach MTGJSON (" + e.message + ")";
   } finally {
@@ -6071,12 +6071,12 @@ function drawImport() {
   $("#impApply").textContent = `Import ${((n) => `${n} card${n === 1 ? "" : "s"}`)(sumQty(sel))}`;
   $("#impPreview").innerHTML = `<p class="small">${((n) => `<b>${n}</b> ${n === 1 ? "copy" : "copies"}`)(impDraft.total)} · ${((n) => `${n} row${n === 1 ? "" : "s"}`)(impDraft.lots.length)}${impDraft.errors.length ? ` · <span class="warn-text">${((n) => `${n} line${n === 1 ? "" : "s"}`)(impDraft.errors.length)} skipped</span> <button class="link small" data-act="impErrors">download</button>` : ""} · ${esc(impDraft.source)}</p>
   ${impDraft.repeated ? `<div class="note warn">You imported this exact file before. Importing again adds these cards a second time. Use “Replace earlier import” if they’re the same physical cards.</div>` : ""}
-  ${impDraft.overlappingLots ? `<div class="note warn">${impDraft.overlappingLots} rows match cards already in your collection — they may be the same physical cards.</div>` : ""}
+  ${impDraft.overlappingLots ? `<div class="note warn">${((n) => n === 1 ? "1 row matches a card" : `${n} rows match cards`)(impDraft.overlappingLots)} already in your collection — ${impDraft.overlappingLots === 1 ? "it may be the same physical card" : "they may be the same physical cards"}.</div>` : ""}
   <div class="actions"><button class="btn ghost small" data-act="impVerify" ${impBusy ? "disabled" : ""}>${impBusy ? "Checking…" : "Check names & printings"}</button></div>
   <div class="list compact">${impDraft.lots
     .slice(0, 400)
     .map((e, i) => `<label class="mini-row"><span class="row"><input type="checkbox" data-change="impUse" data-i="${i}" ${e.include !== false ? "checked" : ""}><span class="ellip">${e.qty}× ${esc(e.name || "Unknown")} <span class="muted small">${esc(e.set || "")} ${esc(e.collectorNumber || "")} ${e.finish !== "nonfoil" ? esc(e.finish) : ""}</span></span></span><span class="muted small">${esc(e.review || "")}</span>${e.candidates?.length ? `<select data-change="impPrinting" data-i="${i}"><option value="">Pick printing</option>${e.candidates.map((c, j) => `<option value="${j}">${esc(c.set.toUpperCase())} #${esc(c.collector_number)}</option>`).join("")}</select>` : ""}</label>`)
-    .join("")}${impDraft.lots.length > 400 ? `<p class="muted small">…and ${impDraft.lots.length - 400} more rows.</p>` : ""}</div>`;
+    .join("")}${impDraft.lots.length > 400 ? `<p class="muted small">…and ${((n) => `${n} more row${n === 1 ? "" : "s"}`)(impDraft.lots.length - 400)}.</p>` : ""}</div>`;
 }
 C.impUse = (t) => {
   impDraft.lots[Number(t.dataset.i)].include = t.checked;
@@ -6308,8 +6308,8 @@ function drawDeckImport() {
     unresolved = rows.filter((r) => !meta(r.name));
   $("#dImpResults").innerHTML = `<div class="kpis small"><div class="kpi"><b>${t.copies}</b><span>${t.copies === 1 ? "card" : "cards"}</span></div><div class="kpi"><b>${t.covered}</b><span>you own</span></div><div class="kpi"><b>${usd(t.gap, 0)}</b><span>to finish</span></div></div>
   ${dImp.side?.length ? `<p class="muted small">${hasCommander(d.format) ? `${sumQty(dImp.side)} sideboard cards left out (Commander has no sideboard).` : `+ ${sumQty(dImp.side)}-card sideboard, saved with the deck.`}</p>` : ""}
-  ${dImp.excluded ? `<p class="muted small">${dImp.excluded} maybeboard cards left out.</p>` : ""}
-  ${dImp.errors.length ? `<div class="note warn">${dImp.errors.length} lines skipped: ${dImp.errors.slice(0, 3).map((e) => esc("line " + e.line)).join(", ")}</div>` : ""}
+  ${dImp.excluded ? `<p class="muted small">${((n) => `${n} maybeboard card${n === 1 ? "" : "s"}`)(dImp.excluded)} left out.</p>` : ""}
+  ${dImp.errors.length ? `<div class="note warn">${((n) => `${n} line${n === 1 ? "" : "s"}`)(dImp.errors.length)} skipped: ${dImp.errors.slice(0, 3).map((e) => esc("line " + e.line)).join(", ")}</div>` : ""}
   ${unresolved.length ? `<div class="note warn">Not recognized: ${unresolved.slice(0, 8).map((r) => esc(r.name)).join(", ")}${unresolved.length > 8 ? "…" : ""}. You can save anyway and fix them later.</div>` : ""}
   <div class="list compact">${rows
     .sort((a, b) => a.name.localeCompare(b.name))
@@ -7294,7 +7294,7 @@ A.loadPrecons = async () => {
   try {
     const j = await fetchJSON("https://mtgjson.com/api/v5/DeckList.json");
     P.index = (j.data || []).filter((d) => typeof d.fileName === "string" && typeof d.name === "string");
-    P.msg = `${P.index.length} products. Search by the name on the box.`;
+    P.msg = `${P.index.length} product${P.index.length === 1 ? "" : "s"}. Search by the name on the box.`;
   } catch (e) {
     P.msg = "Couldn’t reach MTGJSON (" + e.message + "). You can still upload a precon’s .json or text list with “Save a deck idea”.";
   } finally {
@@ -7475,7 +7475,7 @@ A.upRun = async () => {
       U.plans[b] = plan;
     }
     U.base = JSON.stringify(d.cards);
-    U.msg = `${c.loaded} candidates compared${r.failed.length || c.failed ? " (some lookups failed)" : ""}. Read each cut before applying.`;
+    U.msg = `${c.loaded} candidate${c.loaded === 1 ? "" : "s"} compared${r.failed.length || c.failed ? " (some lookups failed)" : ""}. Read each cut before applying.`;
   } catch (e) {
     U.msg = e.message;
   } finally {
