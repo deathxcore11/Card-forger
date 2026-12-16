@@ -4,9 +4,15 @@
 import {esc,safeHref} from './ui.js';
 import {packArtUrl} from './pack-preview.js';
 import {realPhotoCode} from './pack3d.js';
-import {packArtSources} from './pack-wrappers.js';
+import {packArtSources,packTemplateArt} from './pack-wrappers.js';
+import {brandStaticMark} from './brand.js';
 import {packEligible,setArtworkSources,setImageUrl} from './set-experience.js';
 const resolved=new Map();
+// A Yu-Gi-Oh! set's code is read off the card's own printing ("MACR-EN042" is Maximum Crisis, MACR). YGOPRODeck lists a few
+// printings under a code that is not their set's: nine Dark Beginning 2 cards as "DB-…" and Battle of Chaos's Dark Magician as
+// "25TH-…" (all 10 such cards among the 13,122 with a booster set, counted 15 Dec 2026). The set page and the pack opener go
+// by the set's own code, so today's set does too; otherwise Home's pack and the pack that opens are two different packs.
+const YGO_OWN_SET_CODE={'Dark Beginning 2':'DB2','Battle of Chaos':'BACH'};
 // TCGdex gives an image base without an extension; a stored copy may already carry one.
 const json=async url=>{const r=await fetch(url,{headers:{Accept:'application/json'}});if(!r.ok)throw Error('Daily details unavailable');return r.json();};
 // The daily card's own printing and release. Nothing is guessed: a card without a release is shown alone.
@@ -24,7 +30,7 @@ export function dailyDetails(g,h,fetchJson=json){
    return {image:c.image_uris?.normal||c.card_faces?.[0]?.image_uris?.normal||'',rarity:c.rarity||'',card:c,set};}
   if(g==='ygo'){const d=await fetchJson('https://db.ygoprodeck.com/api/v7/cardinfo.php?id='+encodeURIComponent(h.id)),c=d?.data?.[0];if(String(c?.id)!==String(h.id))throw Error('Different card');
    // Prefer a booster release it was printed in (so today's pack is real), else its first printing.
-   const s=c.card_sets?.find(x=>packEligible('ygo',{name:x.set_name}))||c.card_sets?.[0];return {image:`img/ygo/${encodeURIComponent(h.id)}.jpg`,rarity:s?.set_rarity||'',printing:s?.set_code&&s?.set_rarity?`${s.set_code}::${s.set_rarity}`:'',set:s?{name:s.set_name,code:String(s.set_code||'').split('-')[0],count:null,logo:''}:null};}
+   const s=c.card_sets?.find(x=>packEligible('ygo',{name:x.set_name}))||c.card_sets?.[0];return {image:`img/ygo/${encodeURIComponent(h.id)}.jpg`,rarity:s?.set_rarity||'',printing:s?.set_code&&s?.set_rarity?`${s.set_code}::${s.set_rarity}`:'',set:s?{name:s.set_name,code:YGO_OWN_SET_CODE[s.set_name]||String(s.set_code||'').split('-')[0],count:null,logo:''}:null};}
   return null;
  })();
  job.catch(()=>resolved.delete(key));resolved.set(key,job);return job;
@@ -35,16 +41,22 @@ export function todaySetMarkup(g,set,{rarity=''}={}){
  if(!set)return '';
  return `<button class="today-set-name" ${setAction(g,set)}>${esc(set.name)}</button>${rarity?`<span class="today-rarity">${esc(rarity)}</span>`:''}`;
 }
-// The set's real booster pack as a tappable visual (opens today's pack); nothing when it has none.
-// Sources, best first: the real pack (the worker tries TCGplayer, then the set's own product shot), then
-// the set's provider art, then the Card of the Day itself wrapped as a foil pack. When even that fails the
-// wrapper stays as an empty foil pack in the game's colours, never a grey box with clipped text.
+// The set's booster pack as a tappable visual (opens today's pack); nothing when it has none.
+// It wears the pack that opens (Randall 15 Dec: Home showed the web photo of Maximum Crisis and the pack that opened was the
+// drawn one, "two diff packs"; the same went for every Yu-Gi-Oh! and Pokémon set and five Magic sets). So, as the opener
+// (pack-preview.js) picks: the bundled photo of the real wrapper where the site carries one (Randall 16 Nov: the home page's pack
+// was the old small photo); else the drawn wrapper with the set's own art, logo or set code where the opener draws it
+// (packTemplateArt); else the web pictures, best first: the real pack (the worker tries TCGplayer, then the set's own product
+// shot), then the set's provider art, then the Card of the Day itself wrapped as a foil pack. When even that fails the wrapper
+// stays as an empty foil pack in the game's colours, never a grey box with clipped text.
+// The app reads this markup (collection-engine-entry.mjs hero): the button's aria-label, and the data-sources of the FIRST img
+// in it. The photo img therefore stays first; the drawn wrapper's own pictures come after it.
 export function todayPackMarkup(g,set,{cardImage=''}={}){
  const from=set?.pack||set;
  if(!from||!packEligible(g,from))return '';
- // The bundled photo of the real wrapper (the one the opener and the shop tiles wear) comes first (Randall 16 Nov: the home
- // page's pack was the old small photo).
  const photo=realPhotoCode(g,from),real=packArtUrl(g,from),sources=[...new Set([...(photo?[`./assets/packs/real/${photo}.webp`]:[]),...[...packArtSources(g,from,real),...setArtworkSources(g,from),cardImage?setImageUrl(cardImage):''].map(x=>x&&safeHref(x))].filter(x=>x&&x!=='#'))];
- const generic=i=>i>0?' pack-generic':'';
- return `<span class="today-pack-actions"><button class="today-pack${sources.length?'':' pack-art-unavailable'}" data-act="homeTodayPack" data-game="${g}" aria-label="Open today’s ${esc(from.name)} pack"><span class="today-pack-wrap" aria-hidden="true"></span>${sources.length?`<img data-pack-art src="${esc(sources[0])}" data-sources="${esc(JSON.stringify(sources))}" data-real="${esc(photo||sources[0]===safeHref(real)?'1':'')}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="const s=JSON.parse(this.dataset.sources),i=(+this.dataset.i||0)+1;if(s[i]){this.dataset.i=i;this.src=s[i];this.parentElement?.classList.add('pack-generic')}else{this.hidden=true;this.parentElement?.classList.add('pack-art-unavailable')}">`:''}<span class="pack-crimp-band top" aria-hidden="true"></span><span class="pack-crimp-band bottom" aria-hidden="true"></span></button></span>`;
+ // The drawn wrapper. If its art cannot load, the web pictures show instead, exactly as in the opener.
+ const tplArt=photo?null:packTemplateArt(g,from),art=tplArt?(tplArt.art.startsWith('./assets/')?tplArt.art:safeHref(tplArt.art)):'',tpl=art&&art!=='#'?tplArt:null;
+ const drawn=tpl?`<span class="today-pack-tpl pack-wrap-art" aria-hidden="true"><span class="pack-tpl-win"><img class="pack-tpl-art" src="${esc(art)}" alt="" referrerpolicy="no-referrer" decoding="async" style="--fx:${tpl.x}%;--fy:${tpl.y}%" onerror="const w=this.closest('.today-pack');if(w){w.classList.remove('pack-tpl','pack-has-logo','pack-has-sub');const o=w.querySelector('img[data-pack-art]');if(o)o.hidden=false;else w.classList.add('pack-art-unavailable')}"></span><img class="pack-tpl-frame" src="./assets/packs/pack-template.webp" alt=""><span class="pack-wrap-brand">${tpl.logo?`<img class="pack-tpl-logo" src="${esc(safeHref(tpl.logo))}" alt="" referrerpolicy="no-referrer" decoding="async" onerror="this.closest('.today-pack')?.classList.remove('pack-has-logo');this.remove()">`:''}${brandStaticMark()}<b>${esc(from.name)}</b>${tpl.sub?`<small class="pack-tpl-sub">${esc(tpl.sub)}</small>`:''}</span></span>`:'';
+ return `<span class="today-pack-actions"><button class="today-pack${tpl?` pack-tpl${tpl.logo?' pack-has-logo':''}${tpl.sub?' pack-has-sub':''}`:sources.length?'':' pack-art-unavailable'}" data-act="homeTodayPack" data-game="${g}" aria-label="Open today’s ${esc(from.name)} pack"><span class="today-pack-wrap" aria-hidden="true"></span>${sources.length?`<img data-pack-art${tpl?' hidden':''} src="${esc(sources[0])}" data-sources="${esc(JSON.stringify(sources))}" data-real="${esc(photo||sources[0]===safeHref(real)?'1':'')}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="const s=JSON.parse(this.dataset.sources),i=(+this.dataset.i||0)+1;if(s[i]){this.dataset.i=i;this.src=s[i];this.parentElement?.classList.add('pack-generic')}else{this.hidden=true;this.parentElement?.classList.add('pack-art-unavailable')}">`:''}${drawn}<span class="pack-crimp-band top" aria-hidden="true"></span><span class="pack-crimp-band bottom" aria-hidden="true"></span></button></span>`;
 }

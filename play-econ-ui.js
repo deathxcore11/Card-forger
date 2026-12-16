@@ -5,7 +5,7 @@
 import {SEALS, FORGE_STEPS, forgeRatio, masteryLevel, deckShortfall, deckRules, copyCap, copiesLeft, isBasicLand, PLAY_FORMATS, ownedByName, preconQuote, scryfallImage, isCollectorPack} from './play-econ-rules.js';
 import {cardGroup, cardFact} from './play-econ-cards.js';
 import {setRowContent, setYearSections} from './set-list-ui.js';
-import {segmented, setIconUrl, img, manaCost, symbolUrl, bar} from './ui.js';
+import {segmented, setIconUrl, img, manaCost, symbolUrl, bar, safeHref} from './ui.js';
 import {rowEmblem} from './importance.js';
 import {finishAttrs} from './finish-preview.js';
 import {tileChrome} from './tiles.js';
@@ -16,6 +16,8 @@ import {BENCH, emptyBench, benchKeeps, benchSorted, benchChips, benchCount, benc
 import {labelIcon} from './icons.js';
 import {secretLairImage, secretLairOfferPrice} from './play-secret-lair.js';
 import {realPhotoCode} from './pack3d.js';
+import {packTemplateArt} from './pack-wrappers.js';
+import {brandStaticMark} from './brand.js';
 import {LAND_TYPES, LAND_KINDS, LAND_SORTS, landCraftSeal, landStyleImage, sortLandStyles, deckLandStyle, ownedLandStyles} from './land-styles.js';
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const n = v => Number(v || 0).toLocaleString('en-US');
@@ -89,7 +91,12 @@ export function boosterMarkup({code = '', name = '', facts = null, big = false, 
   // (Randall 16 Nov: "the pack grid doesn't follow the new packs"); the drawn wrapper below comes back if the photo fails.
   const real = realPhotoCode('mtg', {code});
   const photo = real ? `<img class="pe-booster-photo" src="./assets/packs/real/${esc(real)}.webp" alt="" loading="lazy" decoding="async" onerror="this.parentNode?.classList?.remove('pe-booster--real');this.remove()">` : '';
-  return `<span class="pe-booster${real ? ' pe-booster--real' : ''}${big ? ' pe-booster--big' : ''}${mini ? ' pe-booster--mini' : ''}${collector ? ' pe-booster--collector' : ''}" aria-hidden="true"${f.art ? ` style="--art:url('${esc(f.art)}')"` : ''}><span class="pe-booster-art"></span><span class="pe-booster-band"><span class="pe-booster-icon" style="--icon:url('${esc(icon)}')"></span><b>${esc(label)}</b><small>${collector ? 'Collector booster' : 'Play booster'}</small></span><span class="pe-booster-sheen"></span>${photo}</span>`;
+  // A set without a real photo opens as the wrapper drawn around the set's own art (packTemplateArt: Battle for Zendikar,
+  // Dragons of Tarkir, Magic Origins…). Its tile is that same wrapper, with the same art and name, so the pack on the page is
+  // the pack that opens (Randall 15 Dec: "two diff packs"). If the art cannot load, the tile's own drawn wrapper comes back.
+  const tplArt = real ? null : packTemplateArt('mtg', {code}), tplSrc = tplArt ? safeHref(tplArt.art) : '', tpl = tplSrc && tplSrc !== '#' ? tplArt : null;
+  const drawn = tpl ? `<span class="pe-booster-tpl pack-tpl"><span class="pack-wrap-art"><span class="pack-tpl-win"><img class="pack-tpl-art" src="${esc(tplSrc)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" style="--fx:${tpl.x}%;--fy:${tpl.y}%" onerror="this.closest('.pe-booster')?.classList.remove('pe-booster--tpl');this.closest('.pe-booster-tpl')?.remove()"></span><img class="pack-tpl-frame" src="./assets/packs/pack-template.webp" alt=""><span class="pack-wrap-brand">${brandStaticMark()}<b>${esc(label)}</b></span></span></span>` : '';
+  return `<span class="pe-booster${real ? ' pe-booster--real' : ''}${tpl ? ' pe-booster--tpl' : ''}${big ? ' pe-booster--big' : ''}${mini ? ' pe-booster--mini' : ''}${collector ? ' pe-booster--collector' : ''}" aria-hidden="true"${f.art ? ` style="--art:url('${esc(f.art)}')"` : ''}><span class="pe-booster-art"></span><span class="pe-booster-band"><span class="pe-booster-icon" style="--icon:url('${esc(icon)}')"></span><b>${esc(label)}</b><small>${collector ? 'Collector booster' : 'Play booster'}</small></span><span class="pe-booster-sheen"></span>${photo}${drawn}</span>`;
 }
 
 // The Forge (play-progression.md): seals climb one rarity at a time, common to mythic. Each step shows

@@ -5154,6 +5154,18 @@ body[data-view="home"] #content > #homeHero.home-art-header{background:none}
 .today-pack .pack-crimp-band.top{top:0}.today-pack .pack-crimp-band.bottom{bottom:0}
 .today-pack.pack-generic .pack-crimp-band,.today-pack.pack-art-unavailable .pack-crimp-band{display:block}
 .today-pack.pack-generic>img{inset:9% 0;height:82%;object-position:50% 18%;filter:saturate(1.1) contrast(1.05)}
+/* Home's daily pack wears the pack that opens (Randall 15 Dec: Home showed a web photo, the opener the drawn pack). Where the
+   opener draws the wrapper with the set's own art (sets-ui.css .pack-tpl), Home draws the same parts at its own size. That
+   wrapper is 2:3 with its own foil and outline, so the photo's backing, round corners and game-colour foil step aside and the
+   sheen keeps to the wrapper's outline. The words on its band scale with the pack, as a share of its width. */
+.today-pack{--today-pack-w:64px}
+@media(min-width:900px){.today-pack{--today-pack-w:76px}}
+.today-pack.pack-tpl{aspect-ratio:2/3;border-radius:0;background:none}
+.today-pack.pack-tpl>.today-pack-wrap,.today-pack:not(.pack-tpl)>.today-pack-tpl{display:none}
+.today-pack.pack-tpl::after{-webkit-mask:url(./assets/packs/pack-template.webp) center/100% 100% no-repeat,url(./assets/packs/pack-window.png) center/100% 100% no-repeat;mask:url(./assets/packs/pack-template.webp) center/100% 100% no-repeat,url(./assets/packs/pack-window.png) center/100% 100% no-repeat}
+.today-pack.pack-tpl .pack-wrap-brand{font-size:calc(var(--today-pack-w)*.053);gap:calc(var(--today-pack-w)*.015)}
+.today-pack.pack-has-sub .pack-wrap-brand{gap:calc(var(--today-pack-w)*.022)}
+.today-pack.pack-has-sub .pack-wrap-brand>b{font-size:calc(var(--today-pack-w)*.05)}
 
 .release-dot{display:inline-block;flex:none;width:8px;height:8px;border-radius:50%;background:#ef5261;box-shadow:0 0 0 2px var(--surface);margin-inline:5px}.profile-menu>.release-dot{position:absolute;top:4px;right:2px;width:10px;height:10px}.settings-release{margin:16px 0;padding:12px 0;border-block:1px solid var(--line)}.settings-release h3{font-size:1rem;margin:0}.settings-release summary{padding-block:12px;min-height:44px;cursor:pointer}.settings-release li{margin-block:8px}
 /* Brand actions stay consistent across game accents. Artwork supplies character. */
