@@ -96,4 +96,10 @@ assert(miss && !miss.includes('overflow-wrap: anywhere'), 'no mid-word wrap');
 assert(coll.includes('.lot-art .img-missing small { display: none; }'));
 // B7
 assert(polish.includes('.context-guide .link{white-space:nowrap}'));
+// B9: on a phone the deck's search box shares one line with the group menu and "+ Add" (deck-viewer.css, 700px and under).
+// At 360 wide that leaves it about 94px of text, and "Search this deck" showed as "Search this d". The box says what its
+// label already said.
+assert(views.includes('placeholder="Search deck" data-input="deckSearch" aria-label="Search deck"'), 'the deck search box fits its words on the smallest phones');
+assert(!views.includes('placeholder="Search this deck"'));
+assert(dvCss.includes('.deck-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;margin:10px 0 8px}'), 'the one-line phone toolbar this wording was measured in');
 console.log('PASS test-hunt-1215-layout');

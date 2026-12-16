@@ -1312,7 +1312,7 @@ function deckCards(d, t, curve = null) {
   const fill = short ? (d.format === "Commander" ? `<button class="btn ghost" data-act="deckTab" data-id="upgrade">Fill ${((n) => `${n} slot${n === 1 ? "" : "s"}`)(target - mainCopies)}</button>` : `<button class="btn ghost" data-act="formatSearch">Find ${esc(formatOf(d).name)} cards</button>`) : "";
   const need = t.missing ? `<b>${t.missing}</b> not in your collection yet` : "Every listed card is in your collection";
   return `${curve ? deckCurve(curve, S.ui.deckMana || []) : ""}<div class="deck-toolbar">
-    <input type="search" value="${esc(S.ui.q.deck)}" placeholder="Search this deck" data-input="deckSearch" aria-label="Search deck">
+    <input type="search" value="${esc(S.ui.q.deck)}" placeholder="Search deck" data-input="deckSearch" aria-label="Search deck">
     <div class="deck-chips" role="group" aria-label="Show">${chips}</div>
     <select class="deck-group" data-change="deckSort" aria-label="Group by">${options([["type", "By type"], ["mv", "By mana value"], ["role", "By role"], ["price", "By price"]], S.ui.deckSort)}</select>
     <button type="button" class="deck-add-toggle" data-act="deckAddToggle" aria-expanded="false" aria-controls="deckAddRow" title="Add a card">+ Add</button>
