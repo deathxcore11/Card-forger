@@ -17,6 +17,7 @@ import {labelIcon} from './icons.js';
 import {secretLairImage, secretLairOfferPrice} from './play-secret-lair.js';
 import {realPhotoCode} from './pack3d.js';
 import {packTemplateArt} from './pack-wrappers.js';
+import {packArtUrl} from './pack-preview.js';
 import {brandStaticMark} from './brand.js';
 import {LAND_TYPES, LAND_KINDS, LAND_SORTS, landCraftSeal, landStyleImage, sortLandStyles, deckLandStyle, ownedLandStyles} from './land-styles.js';
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -91,12 +92,17 @@ export function boosterMarkup({code = '', name = '', facts = null, big = false, 
   // (Randall 16 Nov: "the pack grid doesn't follow the new packs"); the drawn wrapper below comes back if the photo fails.
   const real = realPhotoCode('mtg', {code});
   const photo = real ? `<img class="pe-booster-photo" src="./assets/packs/real/${esc(real)}.webp" alt="" loading="lazy" decoding="async" onerror="this.parentNode?.classList?.remove('pe-booster--real');this.remove()">` : '';
-  // A set without a real photo opens as the wrapper drawn around the set's own art (packTemplateArt: Battle for Zendikar,
-  // Dragons of Tarkir, Magic Origins…). Its tile is that same wrapper, with the same art and name, so the pack on the page is
-  // the pack that opens (Randall 15 Dec: "two diff packs"). If the art cannot load, the tile's own drawn wrapper comes back.
+  // A set without a bundled photo opens, in this order, as the web photo of its real booster wherever the server has one, as
+  // the wrapper drawn around the set's own art (packTemplateArt: Battle for Zendikar, Dragons of Tarkir, Magic Origins…), or
+  // as a stand-in (pack-preview.js). Its tile follows the same order, so the pack on the page is the pack that opens
+  // (Randall 15 Dec: "two diff packs"; the real photo is "the good one", the drawn one "a place holder"). The web photo sits
+  // in the opener's own pack shape and is trimmed the same way (img[data-pack-art], app.js). If it cannot load the drawn
+  // wrapper takes its place, and if that art cannot load either, the tile's own drawn wrapper comes back.
+  const webSrc = real ? '' : safeHref(packArtUrl('mtg', {code, name: label})), web = webSrc && webSrc !== '#' ? webSrc : '';
   const tplArt = real ? null : packTemplateArt('mtg', {code}), tplSrc = tplArt ? safeHref(tplArt.art) : '', tpl = tplSrc && tplSrc !== '#' ? tplArt : null;
-  const drawn = tpl ? `<span class="pe-booster-tpl pack-tpl"><span class="pack-wrap-art"><span class="pack-tpl-win"><img class="pack-tpl-art" src="${esc(tplSrc)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" style="--fx:${tpl.x}%;--fy:${tpl.y}%" onerror="this.closest('.pe-booster')?.classList.remove('pe-booster--tpl');this.closest('.pe-booster-tpl')?.remove()"></span><img class="pack-tpl-frame" src="./assets/packs/pack-template.webp" alt=""><span class="pack-wrap-brand">${brandStaticMark()}<b>${esc(label)}</b></span></span></span>` : '';
-  return `<span class="pe-booster${real ? ' pe-booster--real' : ''}${tpl ? ' pe-booster--tpl' : ''}${big ? ' pe-booster--big' : ''}${mini ? ' pe-booster--mini' : ''}${collector ? ' pe-booster--collector' : ''}" aria-hidden="true"${f.art ? ` style="--art:url('${esc(f.art)}')"` : ''}><span class="pe-booster-art"></span><span class="pe-booster-band"><span class="pe-booster-icon" style="--icon:url('${esc(icon)}')"></span><b>${esc(label)}</b><small>${collector ? 'Collector booster' : 'Play booster'}</small></span><span class="pe-booster-sheen"></span>${photo}${drawn}</span>`;
+  const webPhoto = web ? `<span class="pe-booster-web"><span class="pack-wrap-art"><img data-pack-art src="${esc(web)}" data-sources="${esc(JSON.stringify([web]))}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="const b=this.closest('.pe-booster');this.closest('.pe-booster-web')?.remove();if(b){b.classList.remove('pe-booster--web');if(b.querySelector('.pe-booster-tpl'))b.classList.add('pe-booster--tpl')}"></span></span>` : '';
+  const drawn = tpl ? `<span class="pe-booster-tpl pack-tpl"><span class="pack-wrap-art"><span class="pack-tpl-win"><img class="pack-tpl-art" src="${esc(tplSrc)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" style="--fx:${tpl.x}%;--fy:${tpl.y}%" onerror="this.closest('.pe-booster')?.classList.remove('pe-booster--tpl');this.closest('.pe-booster-tpl')?.remove()"></span><img class="pack-tpl-frame" src="./assets/packs/pack-template.webp" alt="" loading="lazy"><span class="pack-wrap-brand">${brandStaticMark()}<b>${esc(label)}</b></span></span></span>` : '';
+  return `<span class="pe-booster${real ? ' pe-booster--real' : web ? ' pe-booster--web' : tpl ? ' pe-booster--tpl' : ''}${big ? ' pe-booster--big' : ''}${mini ? ' pe-booster--mini' : ''}${collector ? ' pe-booster--collector' : ''}" aria-hidden="true"${f.art ? ` style="--art:url('${esc(f.art)}')"` : ''}><span class="pe-booster-art"></span><span class="pe-booster-band"><span class="pe-booster-icon" style="--icon:url('${esc(icon)}')"></span><b>${esc(label)}</b><small>${collector ? 'Collector booster' : 'Play booster'}</small></span><span class="pe-booster-sheen"></span>${photo}${webPhoto}${drawn}</span>`;
 }
 
 // The Forge (play-progression.md): seals climb one rarity at a time, common to mythic. Each step shows

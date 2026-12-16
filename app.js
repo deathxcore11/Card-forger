@@ -11,7 +11,9 @@ import { configureAiAuth, invalidateAiAuth } from './ai-auth.js';
 import {openPackPreview,ptcgSetRarities,trimPackArt} from './pack-preview.js';
 import {loadMtgBooster,mtgBoosterCards} from './mtg-boosters.js';
 // Booster pack photos trim to the pack itself wherever they appear.
-document.addEventListener('load',e=>{if(e.target?.matches?.('img[data-pack-art]')&&!e.target.closest?.('.pack-generic,.pack-custom'))trimPackArt(e.target);},true);
+// A pack photo is trimmed of its studio background when it loads, and marked data-shown once the picture in place is final
+// (not about to be swapped for its trimmed copy): the styles keep it out of sight until then.
+document.addEventListener('load',e=>{const t=e.target;if(!t?.matches?.('img[data-pack-art]'))return;if(!t.closest?.('.pack-generic,.pack-custom'))trimPackArt(t);if(!t.dataset.trimming)t.dataset.shown='1';},true);
 import {dailyDetails,todaySetMarkup,todayPackMarkup} from './home-today.js';
 import {syncDesktopPlayEntries,playDeviceGate,watchPlayDeviceEligibility} from './desktop-play.js';
 import {createPlaySetup} from './play-setup.js';

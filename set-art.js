@@ -21,10 +21,21 @@ export function selectPackProduct(products,setName){
  const rank=p=>packKey(p.name)===key+'boosterpack'?0:/play booster pack/i.test(p.name)?1:/draft booster pack/i.test(p.name)?2:/1st edition/i.test(p.name)?3:/set booster pack/i.test(p.name)?4:/collector/i.test(p.name)?6:5;
  return packs.sort((a,b)=>rank(a)-rank(b)||a.name.length-b.name.length)[0]||null;
 }
+// TCGplayer's group names differ from the site's set names in a few regular ways: "and" for "&" ("Diamond and Pearl" for
+// Diamond & Pearl), no accents ("Pokemon GO"), and an era's first set named after the era ("XY Base Set" for XY, "SWSH01:
+// Sword & Shield Base Set", "SM Base Set" for Sun & Moon, whose abbreviation SM01 is the set's own code sm1; the other way
+// round for "Expedition"). Nine Pokémon sets had no booster photo for that reason alone (15 Dec 2026). The plain match
+// always wins, so a set it already finds keeps its group; only when it finds nothing are these tried, strictest first.
+const foldKey=s=>packKey(String(s||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/&/g,' and ')),baseKey=k=>k.length>7&&k.endsWith('baseset')?k.slice(0,-7):k;
+const codeKey=s=>packKey(s).replace(/(?<!\d)0+(?=\d)/g,'');
 export function selectPackGroup(groups,{code='',name=''}={},game=''){
  const key=packKey(name),abbr=String(code).toLowerCase();
  const hits=(groups||[]).filter(g=>game==='mtg'&&abbr&&String(g.abbreviation||'').toLowerCase()===abbr||key&&(packKey(g.name)===key||packKey(g.name).endsWith(key)));
- return hits.sort((a,b)=>(packKey(a.name)===key?0:1)-(packKey(b.name)===key?0:1)||a.name.length-b.name.length)[0]||null;
+ const plain=hits.sort((a,b)=>(packKey(a.name)===key?0:1)-(packKey(b.name)===key?0:1)||a.name.length-b.name.length)[0];
+ if(plain)return plain;
+ const want=baseKey(foldKey(name)),id=codeKey(code);
+ const rank=g=>{const k=baseKey(foldKey(g.name));return want&&k===want?0:want.length>5&&k.endsWith(want)?1:game==='ptcg'&&id.length>2&&/\d/.test(id)&&codeKey(g.abbreviation)===id?2:9;};
+ return (groups||[]).map(g=>[rank(g),g]).filter(([r])=>r<9).sort((a,b)=>a[0]-b[0]||a[1].name.length-b[1].name.length)[0]?.[1]||null;
 }
 const packGroups=new Map();
 export async function packArtwork(game,set,fetcher=fetch){

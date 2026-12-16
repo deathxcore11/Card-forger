@@ -5154,10 +5154,13 @@ body[data-view="home"] #content > #homeHero.home-art-header{background:none}
 .today-pack .pack-crimp-band.top{top:0}.today-pack .pack-crimp-band.bottom{bottom:0}
 .today-pack.pack-generic .pack-crimp-band,.today-pack.pack-art-unavailable .pack-crimp-band{display:block}
 .today-pack.pack-generic>img{inset:9% 0;height:82%;object-position:50% 18%;filter:saturate(1.1) contrast(1.05)}
-/* Home's daily pack wears the pack that opens (Randall 15 Dec: Home showed a web photo, the opener the drawn pack). Where the
-   opener draws the wrapper with the set's own art (sets-ui.css .pack-tpl), Home draws the same parts at its own size. That
-   wrapper is 2:3 with its own foil and outline, so the photo's backing, round corners and game-colour foil step aside and the
-   sheen keeps to the wrapper's outline. The words on its band scale with the pack, as a share of its width. */
+/* Home's daily pack and the pack that opens are one pack with one picture (Randall 15 Dec: Home showed the web photo of the real
+   booster, the opener a drawn pack; the photo is "the good one", the drawn pack "a place holder"). Both show the real photo
+   wherever one loads. Only when none does, Home draws the opener's wrapper around the set's own art (sets-ui.css .pack-tpl)
+   at its own size: that wrapper is 2:3 with its own foil and outline, so the photo's backing, round corners and game-colour
+   foil step aside and the sheen keeps to the wrapper's outline; the words on its band scale with the pack's width. A photo
+   shows once it is final (data-shown, app.js), so its untrimmed copy never shows first and jumps. */
+.today-pack>img[data-pack-art]:not([data-shown]){visibility:hidden}
 .today-pack{--today-pack-w:64px}
 @media(min-width:900px){.today-pack{--today-pack-w:76px}}
 .today-pack.pack-tpl{aspect-ratio:2/3;border-radius:0;background:none}
