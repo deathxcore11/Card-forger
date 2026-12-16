@@ -227,11 +227,23 @@ export function restoreDisclosures(root,state){
  for(const [key,node] of disclosureKeys(root))if(state.has(key))node.open=state.get(key);
 }
 
-// When this device last saved, short enough for one settings line: "Dec 15, 6:25 PM" this year, "Dec 15, 2025" for an older save.
+// When this device last saved, short enough for the value of one settings line on a 344-wide screen (146px in 14px bold):
+// "10:32 PM" for a save today, "Dec 15" for an earlier day this year, "Dec 15, 2025" for an older save. With the day and the
+// time together ("Dec 16, 10:32 PM") the line read "Saved Dec 16, 10:3…".
 export const savedStamp = (at, now = new Date(), locale) => {
   const d = new Date(at);
   if (Number.isNaN(d.getTime())) return "";
-  return d.getFullYear() === now.getFullYear()
-    ? d.toLocaleString(locale, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
-    : d.toLocaleDateString(locale, { year: "numeric", month: "short", day: "numeric" });
+  const sameYear = d.getFullYear() === now.getFullYear();
+  if (sameYear && d.getMonth() === now.getMonth() && d.getDate() === now.getDate()) return d.toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" });
+  return d.toLocaleDateString(locale, sameYear ? { month: "short", day: "numeric" } : { year: "numeric", month: "short", day: "numeric" });
 };
+
+// A size for the storage lines in Settings: megabytes under 1024, gigabytes from there. The browser's allowance is often
+// ten gigabytes or more, and "about 10240 MB allowed" read like a mistake; it now reads "about 10 GB allowed".
+export const storageSize = (bytes, digits = 1) => {
+  const mb = Math.max(0, Number(bytes) || 0) / 1048576;
+  if (+mb.toFixed(digits) < 1024) return `${mb.toFixed(digits)} MB`;
+  return `${(mb / 1024).toFixed(1).replace(/\.0$/, "")} GB`;
+};
+// Scan captures waiting to be read: their count, and their size only while there are some ("0 pending · ~0.0 MB" said nothing twice).
+export const pendingScans = (count, bytes) => `${count} pending${count > 0 ? ` · ~${storageSize(bytes)}` : ""}`;

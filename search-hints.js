@@ -13,6 +13,17 @@ const QUESTIONS = {
   ygo: ['Top Meta decks right now', 'How does a Synchro Summon work?', 'Build a Dark Magician deck', 'Best hand traps to run', 'What is the Forbidden list?', 'Budget Blue-Eyes deck ideas', 'How does chain resolution work?', 'Cards that support Spellcasters'],
 };
 const FIRST = 4000, EVERY = 4200, FADE = 260;
+// A hint must fit the field it is shown in. On a 360-wide phone the field has 282px for text and keeps about 15px of that for
+// its clear button, and "What are the top Standard Meta decks?" (295px) read "What are the top Standard Meta d…". A hint wider
+// than the room is passed over; when none fits, the plain prompt stays.
+export const CLEAR_ROOM = 20;
+// The room for a hint: the field's box less its padding, its border and the clear button's room.
+export const hintRoom = ({ width = 0, paddingLeft = 0, paddingRight = 0, borderLeft = 0, borderRight = 0 }) => width - paddingLeft - paddingRight - borderLeft - borderRight - CLEAR_ROOM;
+// The next hint that fits, drawn from the pool; '' when the pool has none that fits (it is asked at most `tries` times).
+export function pickHint(draw, fits, tries = 80) {
+  for (let i = 0; i < tries; i++) { const text = draw(); if (!text) return ''; if (fits(text)) return text; }
+  return '';
+}
 const shuffle = (list) => { const a = [...list]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
 // Alternate names and questions, mixing in up to a dozen of the player's own card names.
@@ -37,6 +48,17 @@ export function startSearchHints({ ownedNames = () => [], root = document } = {}
     if (!pool?.length) { pool = hintPool(game, ownedNames(game)); pools.set(game, pool); }
     return pool.shift();
   }
+  // The hint's width in the field's own font, against the field's room. A browser that cannot measure shows every hint, as before.
+  let ruler = null;
+  function fits(f, text) {
+    try {
+      const view = f.ownerDocument?.defaultView || globalThis, cs = view.getComputedStyle(f), px = (v) => parseFloat(v) || 0;
+      ruler ||= f.ownerDocument.createElement('canvas').getContext('2d');
+      ruler.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      const room = hintRoom({ width: f.getBoundingClientRect().width, paddingLeft: px(cs.paddingLeft), paddingRight: px(cs.paddingRight), borderLeft: px(cs.borderLeftWidth), borderRight: px(cs.borderRightWidth) });
+      return ruler.measureText(text).width <= room;
+    } catch { return true; }
+  }
   function swap(f, text) {
     if (reduced?.matches) { f.placeholder = text; return; }
     f.classList.add('hint-out');
@@ -47,7 +69,7 @@ export function startSearchHints({ ownedNames = () => [], root = document } = {}
     if (!f) { started = 0; return; }
     if (!started) started = performance.now();
     if (!idle(f) || performance.now() - started < FIRST) return;
-    swap(f, next(f) || SEARCH_PROMPT);
+    swap(f, pickHint(() => next(f), (text) => fits(f, text)) || SEARCH_PROMPT);
   }
   // Focusing the field always brings back the plain prompt, so the hint never reads as typed text.
   root.addEventListener('focusin', (e) => { if (e.target.matches?.('input[data-home-search]')) e.target.placeholder = SEARCH_PROMPT; });

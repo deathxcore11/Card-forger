@@ -843,3 +843,31 @@ body.choosing-compare :where(#app)>#toast{bottom:112px}
 body:has(:where(#content) :is(.pl-startbar,.sticky-summary,.sticky-bar)) :where(#app)>#toast{bottom:auto;top:calc(env(safe-area-inset-top) + 76px)}
 body:has(:where(#content) .pl-startbar) :where(#app)>#toast{top:calc(env(safe-area-inset-top) + 8px)}
 @media(min-width:900px) and (max-width:1199px){.sticky-bar,.sticky-summary{bottom:calc(var(--nav-h) + env(safe-area-inset-bottom) + 8px)}}
+/* A label on two lines where its neighbours sit on one (bug hunt, 15 Dec 2026; found by reading every tab, chip and
+   button in a browser at 344, 360 and 390 wide). The tabs of these two strips share their row in equal parts, and the
+   longest label did not fit its part although the row had room for all of them on one line: "Meta decks" broke at 344
+   and 360 wide (the three Decks tabs need 282px, the row has 308px at 344), "Create account" at 344 (the two need
+   201px, the row has 258px). Kept on one line, the long tab takes the few pixels it needs from its neighbours and the
+   row keeps its height. At 320 wide the Decks tabs still fit, by 2px (282px in a row of 284px); under that the row is
+   too narrow, so there a label may wrap as before. */
+@media (min-width: 320px) { .seg > button[data-act="decksTab"], .auth-tabs > button { white-space: nowrap; } }
+/* The line above the search results: the count is a sentence and may wrap; the link beside it is a label, and the
+   sentence squeezed it onto two lines on every phone in Yu-Gi-Oh! and Pokémon ("Save this" / "search"). */
+.row.between > .link:is([data-act="tSaveSearch"], [data-act="dbSave"]) { flex: none; white-space: nowrap; }
+/* "Try a turn" on a deck's Rules page: the six step buttons stood three in a row from 381px wide, but three in a row
+   hold their labels on one line only from 480 ("2. Upkeep & draw" needs 126px; at 390 wide a button was 101px, at 430
+   it was 115px). Up to there they stand two in a row, as they already did on the narrowest phones. */
+@media (max-width: 479px) { .rule-learning .learn-step-rail { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Two tab rows that ran off the right edge on a phone (bug hunt, 16 Dec 2026; read on the live site at 344 to 430 wide).
+   Settings: the five sections need 337px at their 8px side room and the row has 312px at 360 wide, so the last one read "HEL".
+   Up to 385 wide the tabs now share the row: each grows by the same amount from a 3px side room, which comes to about 6px a
+   side at 360 and to about the old 8px at 385. Under 331 wide the row is too narrow for the five words and scrolls as before.
+   The red dot for unread release notes keeps to its word, Data: with the tabs this close its 5px lead-in left it midway
+   between DATA and HELP at 344 wide, where it could be read as Help's. */
+@media (max-width: 385px) { .c-settings .settings-tabs button { flex: 1 0 auto; padding-inline: 3px; } .c-settings .settings-tabs .release-dot { margin-inline-start: 0; } }
+/* Sets: the four release families need 396px with their icons and the row has 300px at 360 wide, so "All sets" lay wholly
+   off the screen with nothing to show it was there (in Yu-Gi-Oh! and Pokémon not even a cut letter). On a phone these tabs
+   now go without their icons, as the card page's tabs do, and share the row from a 3px side room: all four are on screen
+   from 320 wide (7px a side at 344, 9px at 360). Only the Sets page's row: Play's Achievements and set Format rows are
+   built from the same strip, hold up to 13 tabs and scroll by design, so they keep their icons and their side room. */
+@media (max-width: 480px) { .set-browser-quick[aria-label="Release families"] > button .label-ico { display: none; } .set-browser-quick[aria-label="Release families"] > button { padding-inline: 3px; } }
