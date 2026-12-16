@@ -107,7 +107,7 @@ import {artworkHTML,artworkSources} from './artwork.js';
 import {bannerPin} from './collection-banner.js';
 import {attachAutomaticBrowse} from './auto-browse.js';
 import { createPrintingPicker } from "./printing-picker.js";
-import {magicOwnedDetail,magicOwnedCard,magicOwnedCurrent,magicOwnedContext,magicOwnedNotice} from './magic-owned-detail.js';
+import {magicOwnedDetail,magicOwnedCard,magicOwnedCurrent,magicOwnedContext,magicOwnedNotice,magicOwnedPicture} from './magic-owned-detail.js';
 import { createScannerPrintingPicker } from "./scanner-printing.js";
 import { createScannerLookup } from "./scanner-lookup.js";
 import {SheetHistory,BROWSE_TYPES,sheetKey} from "./sheet-history.js";
@@ -119,7 +119,7 @@ import { locationPicker, rememberLocation, chooseLocation } from "./collection-l
 import { captureAuthFields, restoreAuthFields, authFeedback, togglePassword, syncPasswordRules } from "./auth-form.js";
 import { formatUpgrades, applyFormatSwap } from "./format-upgrades.js";
 import { cutToTarget } from "./deck-safety.js";
-import { binderPage, binderMatches, BINDER_COLORS, attachBinderDrag, animateTurn, binderFavorites, binderCoverState, coverImages, MAX_FAVORITES } from "./binders.js";
+import { binderPage, binderMatches, BINDER_COLORS, attachBinderDrag, animateTurn, binderFavorites, binderCoverState, coverImages, starMessage, MAX_FAVORITES } from "./binders.js";
 // CardStashy controller: persistence, routing, sheets and every user action.
 // Screens live in views.js; deck/collection math in core.js, planner.js,
 // strategy.js, deck-flow.js and insights.js.
@@ -3518,7 +3518,8 @@ function binderRows(game, location = null) {
   return collection.filter(entry=>location === null || String(entry.location || "").trim()===location).map(entry=>{
     const c = game === "mtg" ? magicOwnedCard(entry,S.state.printings?.[entry.printingId]) : T.cardOf(game,entry.cardId);
     const variant = c?.variants?.find(v=>v.key===entry.variant);
-    return {entry,card:c,game,owned:true,image:game === "mtg" ? cardImage(c) : variant?.image || c?.image || "",version:variant?.label || entry.variantLabel || [entry.set || c?.set?.id,entry.finish,entry.edition].filter(Boolean).join(" · ")};
+    // standard: the catalog's card for the name. A pocket borrows its picture for a copy saved by name only (binders.js pocketPicture).
+    return {entry,card:c,game,owned:true,standard:game === "mtg" ? meta(entry.name) : null,image:game === "mtg" ? cardImage(c) : variant?.image || c?.image || "",version:variant?.label || entry.variantLabel || [entry.set || c?.set?.id,entry.finish,entry.edition].filter(Boolean).join(" · ")};
   });
 }
 const binderById = id => (S.state.settings.binders || []).find(b=>b.id===id);
@@ -3597,7 +3598,7 @@ A.featureBinderCard = async t => {
   }});
   if(!saved||!current())return;
   render();showBinder({...data},"next",true);
-  toast(remove?"Removed from the cover.":`On the cover · ${plan.count}/${MAX_FAVORITES}`);
+  toast(remove?"Removed from the cover.":starMessage(rows.find(r=>r.entry.id===id),plan.count));
 };
 A.clearUnavailableBinderFavorites = async t => {
   const commit=scopedCommit(),screen=navigationStamp(),data=S.ui.sheetCtx,b=binderById(data?.binder);
@@ -3792,7 +3793,8 @@ A.card = async (t) => {
   if(ctx.entryId){
     let owned=magicOwnedDetail(S.state,ctx.entryId,name);
     if(!owned.identity)return toast(owned.reason);
-    Object.assign(ctx,magicOwnedContext(owned));
+    // anyPrinting: this copy's tile wears the catalog's picture for its name, so the notice must not say no artwork is borrowed.
+    Object.assign(ctx,magicOwnedContext(owned),{anyPrinting:magicOwnedPicture(owned.entry,null,meta(owned.entry?.name)).anyPrinting});
     if(owned.status!=='ready'){
       openSheet(magicOwnedNotice(ctx),ctx);
       if(owned.status!=='loading')return;
@@ -4982,7 +4984,8 @@ attachDeckArtDrag({canDrop:()=>(S.ui.view==='deck'||S.ui.view==='tdeck')&&docume
  onDrop:el=>safely((async()=>{const ref=await resolveActionCard(el);if(!ref)return;const target=deckCoverTarget(ref),image=bannerImage(ref.game,ref.card);
   if(!target)return;if(!/^(https:\/\/|img\/)/.test(String(image||'')))return toast('This card has no artwork to use.');
   await saveDeckCover(ref,target,image,{undo:`${ref.card.name} is the deck art.`});haptic('success');})())});
-A.quickArtwork=()=>{if(!quickCard)return;const ref=quickCard,pinned=!ref.play&&S.state.settings.collectionBanner?.[ref.game],canPin=!ref.play&&!!bannerPin(ref.game,ref.card,bannerImage(ref.game,ref.card)),coverTarget=deckCoverTarget(ref),coverImage=bannerImage(ref.game,ref.card),canCover=!!coverTarget&&/^(https:\/\/|img\/)/.test(String(coverImage||''));openSheet(`<div class="sheet-head"><h2>Use artwork as…</h2><button class="icon" data-act="closeSheet">✕</button></div><div class="actions"><button class="btn" data-act="quickArtworkAvatar">Avatar</button><button class="btn ghost" data-act="quickArtworkHeader">Profile header</button>${canCover?'<button class="btn ghost" data-act="quickArtworkDeckCover">Deck cover</button>':''}${canPin?'<button class="btn ghost" data-act="quickArtworkBanner">Collection banner</button>':''}</div>${coverTarget?.set?'<p class="artwork-banner-reset"><button class="link" data-act="quickArtworkDeckCoverReset">Use the automatic deck cover again</button></p>':''}${pinned?'<p class="artwork-banner-reset"><button class="link" data-act="quickArtworkBannerRotate">Change the banner every hour again</button></p>':''}`,{type:"artwork-actions"});A.quickArtworkAvatar=()=>profilePicker.open({card:ref.card,game:ref.game});A.quickArtworkHeader=()=>headerPicker.open({card:ref.card,game:ref.game});
+// Up to four buttons share a wrapping row: side by side, three already reach 416px, past the edge of every phone.
+A.quickArtwork=()=>{if(!quickCard)return;const ref=quickCard,pinned=!ref.play&&S.state.settings.collectionBanner?.[ref.game],canPin=!ref.play&&!!bannerPin(ref.game,ref.card,bannerImage(ref.game,ref.card)),coverTarget=deckCoverTarget(ref),coverImage=bannerImage(ref.game,ref.card),canCover=!!coverTarget&&/^(https:\/\/|img\/)/.test(String(coverImage||''));openSheet(`<div class="sheet-head"><h2>Use artwork as…</h2><button class="icon" data-act="closeSheet">✕</button></div><div class="actions wrap"><button class="btn" data-act="quickArtworkAvatar">Avatar</button><button class="btn ghost" data-act="quickArtworkHeader">Profile header</button>${canCover?'<button class="btn ghost" data-act="quickArtworkDeckCover">Deck cover</button>':''}${canPin?'<button class="btn ghost" data-act="quickArtworkBanner">Collection banner</button>':''}</div>${coverTarget?.set?'<p class="artwork-banner-reset"><button class="link" data-act="quickArtworkDeckCoverReset">Use the automatic deck cover again</button></p>':''}${pinned?'<p class="artwork-banner-reset"><button class="link" data-act="quickArtworkBannerRotate">Change the banner every hour again</button></p>':''}`,{type:"artwork-actions"});A.quickArtworkAvatar=()=>profilePicker.open({card:ref.card,game:ref.game});A.quickArtworkHeader=()=>headerPicker.open({card:ref.card,game:ref.game});
  A.quickArtworkBanner=async()=>{const pin=bannerPin(ref.game,ref.card,bannerImage(ref.game,ref.card));if(!pin)return toast('This card has no artwork to use.');await commit(st=>{st.settings.collectionBanner={...(st.settings.collectionBanner||{}),[ref.game]:pin};},{enrich:false,recordDeckWork:false,observeValue:false});closeSheet();toast(`${ref.card.name} is your Collection banner.`);};
  A.quickArtworkDeckCover=async()=>{if(!canCover)return;await saveDeckCover(ref,coverTarget,coverImage);closeSheet();toast(`${ref.card.name} is the deck art.`);};
  A.quickArtworkDeckCoverReset=async()=>{if(!coverTarget)return;await saveDeckCover(ref,coverTarget,null);closeSheet();toast(`${coverTarget.name} uses its automatic cover again.`);};

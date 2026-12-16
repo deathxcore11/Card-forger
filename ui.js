@@ -42,8 +42,10 @@ const remember = (url, c) => {
   return url;
 };
 export const rememberPrice = (url, price) => (url && price != null && priceByUrl.set(url, Number(price)), url);
+// any-art: a picture borrowed for a copy saved by name only (magic-owned-detail.js). The ring follows a picture's
+// remembered price, and that price belongs to the borrowed printing, not to the copy.
 export const tierRing = (url, cls = "") => {
-  if (!url || /\b(?:cs-art|hero-art|hh-art|zoom|cover|nc-)/.test(cls)) return "";
+  if (!url || /\b(?:cs-art|hero-art|hh-art|zoom|cover|nc-|any-art)/.test(cls)) return "";
   const p = priceByUrl.get(url);
   if (p == null) return "";
   const t = tierOf("", "", p);

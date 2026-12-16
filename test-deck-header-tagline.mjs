@@ -19,18 +19,23 @@ const id = last(`${BOX} .deck-hero-id`);
 assert.equal(id.media, '@media(max-width:520px)', 'phone only');
 assert(decl(id.body, 'grid-template-columns:minmax(0,1fr)'), 'the name column cannot grow with its widest tag');
 
-// A line never starts with the separator: every tag carries it, is pulled left by its width, and the line clips that strip.
+// A line never starts with the separator: every tag carries it just outside its own box on the left, where the gap between two
+// things on one line is. At a line's start that place lies past the line's left edge, and the line clips it.
 const line = last(`${BOX} .deck-hero-eyebrow`);
 assert.equal(line.media, '@media(max-width:520px)', 'phone only');
 assert(decl(line.body, '--ds-sep:21px') && decl(line.body, 'column-gap:var(--ds-sep)') && decl(line.body, 'overflow-x:clip'), 'the line gives the width back and clips the strip');
 const gate = css.lastIndexOf('@supports (overflow-x:clip){@media(max-width:520px){');
 assert(gate >= 0 && gate < line.i && !css.slice(gate, line.i).includes('}}'), 'the clipped layout only where the browser can clip one axis');
 const tag = last(`${BOX} .deck-hero-eyebrow .chip`);
-assert(decl(tag.body, 'margin-left:calc(var(--ds-sep) * -1)'), 'each tag is pulled left by the separator width');
+assert(decl(tag.body, 'position:relative'), 'the separator is placed from its own tag');
+// 16 Dec 2026, real browser, 344 / 360 / 390 wide, the same 115 variants: while the separator sat inside the tag's box and the
+// tag was pulled left by its width, the first tag of every line reached 21px past the line's edge, and the dark backing the
+// glass theme gives a tag was cut square there (115 of 115 variants). A tag's box now holds only its words.
+assert(!/margin-left/.test(tag.body), 'no tag is pulled past the line\'s edge, so its backing keeps its round end');
 assert(decl(tag.body, 'white-space:normal'), 'a tag wider than the whole column wraps instead of running under the menu button');
 const sep = last(`${BOX} .deck-hero-eyebrow .chip+.chip::before`);
 assert(css.slice(0, sep.i).trimEnd().endsWith(`${BOX} .deck-hero-eyebrow .chip::before,`), 'the first tag carries a separator too, so every line start is cut the same way');
-for (const d of ['content:"·"', 'flex:none', 'width:calc(var(--ds-sep) - 4px)', 'margin:0', 'text-align:center']) assert(decl(sep.body, d), 'separator box: ' + d);
+for (const d of ['content:"·"', 'position:absolute', 'top:0', 'right:calc(100% + 4px)', 'width:calc(var(--ds-sep) - 4px)', 'margin:0', 'text-align:center']) assert(decl(sep.body, d), 'separator box: ' + d);
 assert(sep.i > gate, 'the separator box belongs to the clipped layout');
 // Wider screens keep the rule they had.
 assert(css.includes(`${BOX} .deck-hero-eyebrow .chip+.chip::before{content:"·";margin:0 7px;color:#aab0bd}`), 'the wide-screen separator is untouched');

@@ -1,5 +1,5 @@
 import {priceOriginBadge,priceSourcesHtml,priceSourceSummary} from './price-origin.js';
-import {magicOwnedCard} from './magic-owned-detail.js';
+import {magicOwnedCard,magicOwnedPicture,ANY_PRINTING,ANY_ART} from './magic-owned-detail.js';
 import {printedCardColors} from './magic-card-color.js';
 // Read-only Collection Value presentation shared by all three games. The caller
 // supplies resolved owned-lot prices; this module never fetches or records value.
@@ -129,9 +129,10 @@ export function valuePageOverview({ game='mtg', value, history=[], rows=[], now=
     <section class="panel value-panel value-composition"><div class="value-section-head"><h3>By ${by}</h3><span class="small muted">${value.unpriced?'Known subtotal':'Owned value'}</span></div>${composition.length?composition.map(group=>`<div class="value-meter" data-value-group="${esc(group.key)}"><span class="value-meter-name"><i style="background:${group.colors.length>1?`linear-gradient(135deg,${group.colors.join(',')})`:group.colors[0]}"></i>${esc(group.key)}</span><b>${usd(group.total)}</b><span class="value-meter-track"><i style="width:${max?Math.max(0,Math.min(100,group.total/max*100)).toFixed(3):0}%;background:${group.colors.length>1?`linear-gradient(90deg,${group.colors.join(',')})`:group.colors[0]}"></i></span><small>${copies(group.copies)}</small></div>`).join(''):'<p class="muted small">No priced copies yet. Refresh prices or add a custom value to an owned lot.</p>'}${game==='ptcg'?'<p class="value-chart-note">Dual-type cards stay together. Trainer and Energy cards have their own groups.</p>':game==='ygo'?'<p class="value-chart-note">Monsters use their attribute; Spell and Trap cards have their own groups.</p>':''}</section>`;
 }
 
-function lotDetails(game, entry, card) {
+// anyPrinting: the row wears the catalog's picture for a copy saved by name only, and says so where the set would stand.
+function lotDetails(game, entry, card, anyPrinting=false) {
   const condition=entry.condition||'Near Mint', variant=card?.variants?.find(v=>v.key===entry.variant)?.label||entry.variantLabel||entry.variant;
-  if(game==='mtg') return [card?.set_name||card?.set||entry.setName||entry.set, card?.collector_number||entry.collectorNumber, entry.finish||'nonfoil', condition, !card?'Exact printing unavailable':''].filter(Boolean).join(' · ');
+  if(game==='mtg') return [card?.set_name||card?.set||entry.setName||entry.set||(anyPrinting?ANY_PRINTING:''), card?.collector_number||entry.collectorNumber, entry.finish||'nonfoil', condition, !card&&!anyPrinting?'Exact printing unavailable':''].filter(Boolean).join(' · ');
   if(game==='ptcg') return [card?.set?.name||entry.setName,card?.set?.number?`#${card.set.number}`:'',variant,condition].filter(Boolean).join(' · ');
   return [entry.printing,entry.rarity,{'1st-edition':'First Edition',unlimited:'Unlimited',limited:'Limited Edition'}[entry.edition]||entry.edition,condition].filter(Boolean).join(' · ');
 }
@@ -145,11 +146,13 @@ function valueLotArtwork(game, card, entry, shown) {
 
 export function valueTopLots({ game='mtg', rows=[] }) {
   const top=rows.filter(r=>finiteValue(r.unit)&&Number(r.entry?.qty)>0).map(r=>({...r,total:r.unit*Number(r.entry.qty)})).sort((a,b)=>b.total-a.total||String(a.entry.name).localeCompare(String(b.entry.name))||String(a.entry.id).localeCompare(String(b.entry.id))).slice(0,12);
-  return `<section class="panel value-panel value-top"><div class="value-section-head"><h3>Most valuable</h3><span class="small muted">Owned lots</span></div><div class="value-lots">${top.map(({entry,card,unit,total,valuation})=>{
+  return `<section class="panel value-panel value-top"><div class="value-section-head"><h3>Most valuable</h3><span class="small muted">Owned lots</span></div><div class="value-lots">${top.map(({entry,card,standard,unit,total,valuation})=>{
     if(game==='mtg')card=magicOwnedCard(entry,card);
+    // A copy saved by name only: the catalog's picture for its name, alone. The row's price stays the lot's own (magic-owned-detail.js).
+    const any=game==='mtg'?magicOwnedPicture(entry,card,standard):null, anyPrinting=!!any?.anyPrinting;
     const action=game==='mtg'?`data-act="card" data-name="${esc(entry.name)}"`:`data-act="tCard" data-id="${esc(entry.cardId)}"`, ctx={priceFinish:game==='mtg'?entry.finish||'nonfoil':game==='ptcg'?entry.variant||'unresolved-owned-variant':entry.variant,priceEdition:entry.printing&&entry.rarity?entry.printing+'::'+entry.rarity:savedYgoPrintingKey(card,entry),priceYgoEdition:entry.edition},
       source=finishArtworkCard(game,card,ctx), shown=source?{...source,prices:{...source.prices,usd:unit},...(source.setContext?{setContext:{...source.setContext,price:unit}}:{})}:source;
-    return `<button type="button" class="value-lot" ${action} data-entry="${esc(entry.id)}" aria-label="Open ${esc(entry.name)}, ${esc(lotDetails(game,entry,card))}, ${copies(entry.qty)}"><span class="value-lot-art" ${finishAttrs(game,game==='mtg'&&!entry.printingVerified?null:card,ctx,'small')}>${valueLotArtwork(game,card,entry,shown)}</span><span class="value-lot-info"><strong>${esc(entry.name)}</strong><span class="value-lot-details">${esc(lotDetails(game,entry,card))}</span><span class="value-lot-copies">${copies(entry.qty)} · ${usd(unit)} each</span>${priceOriginBadge(valuation)}</span><span class="value-lot-total">${usd(total)}</span></button>`;
+    return `<button type="button" class="value-lot" ${action} data-entry="${esc(entry.id)}" aria-label="Open ${esc(entry.name)}, ${esc(lotDetails(game,entry,card,anyPrinting))}, ${copies(entry.qty)}"><span class="value-lot-art" ${finishAttrs(game,game==='mtg'&&!entry.printingVerified?null:card,ctx,'small')}>${anyPrinting?artworkHTML(any.card,'value-card-art '+ANY_ART):valueLotArtwork(game,card,entry,shown)}</span><span class="value-lot-info"><strong>${esc(entry.name)}</strong><span class="value-lot-details">${esc(lotDetails(game,entry,card,anyPrinting))}</span><span class="value-lot-copies">${copies(entry.qty)} · ${usd(unit)} each</span>${priceOriginBadge(valuation)}</span><span class="value-lot-total">${usd(total)}</span></button>`;
   }).join('')||'<p class="muted small">No priced owned lots yet. Unpriced copies are not ranked as $0 cards.</p>'}</div></section>`;
 }
 

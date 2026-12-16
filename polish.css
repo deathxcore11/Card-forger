@@ -871,3 +871,43 @@ body:has(:where(#content) .pl-startbar) :where(#app)>#toast{top:calc(env(safe-ar
    from 320 wide (7px a side at 344, 9px at 360). Only the Sets page's row: Play's Achievements and set Format rows are
    built from the same strip, hold up to 13 tabs and scroll by design, so they keep their icons and their side room. */
 @media (max-width: 480px) { .set-browser-quick[aria-label="Release families"] > button .label-ico { display: none; } .set-browser-quick[aria-label="Release families"] > button { padding-inline: 3px; } }
+/* A pop-up message is centred from the screen's middle (left: 50%), and a box placed that way sizes itself in the room
+   to the right of that point: half the screen. So on a phone no message could be wider than half the screen (179px at
+   360 wide), whatever its max-width allows (336px there): "−1 Counterspell" with its Undo button wrapped onto two
+   lines, and a sentence stood four lines tall over the page. A message now takes the width its words need, up to that
+   max-width. The Settings dialog and the scanner give their message a width of their own, and keep it. */
+#toast { width: max-content; }
+/* A single word too long for the message (a card name of one 31-letter word, beside Undo, on a 344px phone) breaks
+   inside the box. It used to push the Undo button 7px out through the box's edge. The scanner's message already
+   does this. */
+#toast > span { min-width: 0; overflow-wrap: anywhere; }
+/* A binder pocket's star stands on the picture's lower right corner and reaches down toward the card's name. Its foot
+   stood 4.3px inside the name's line, and the tallest letters begin 2.3px down that line, so the star covered the
+   tops of a name's last letters wherever the name reached under it ("The One Ring", "Lightning B…": 288 covered
+   pixels over nine pockets at three pixels a point, measured on the live site at 360 wide). Four pixels higher, its
+   foot stops where the name's line begins, two pixels short of those letters. */
+.pocket-star { bottom: 35px; }
+/* A copy saved by name only shows the card's standard picture (owner's decision, 16 Dec 2026). Where the picture
+   is large enough to carry words (Gallery) the mark sits on it, in the Wishlist mark's dress, at the lower left:
+   over the borrowed card's own collector line, and clear of the power and toughness box a centred mark covers.
+   The mark is sized from the picture it sits on (.any-mark is the picture's own box): at a fixed 10px it was 96px
+   wide and covered the whole foot of the 103px pictures of the Small card size, power box and all. Its type, its
+   side room and its place now keep their share of the picture's width up to their full sizes, which a picture
+   reaches at 148px wide, so the mark ends about 73% of the way across at the widest. The plain sizes written first
+   are for a browser without container units; there the mark may not pass the picture's edge either.
+   In Gallery the mark says what the row's "Exact printing unavailable" line says, so that line rests while the mark
+   shows. Beside a small thumbnail (Compact, List) the row's own line already reads "ANY PRINTING", so the mark is
+   not repeated there. */
+.any-mark { position: absolute; inset: 0; z-index: 3; container-type: inline-size; pointer-events: none; }
+.any-tag { position: absolute; left: 6px; left: clamp(3px, 4.1cqi, 6px); bottom: 4px; bottom: clamp(2px, 2.7cqi, 4px); max-width: calc(100% - 12px); overflow: hidden; text-overflow: ellipsis; padding: 1px 8px; padding-inline: clamp(4px, 5.4cqi, 8px); border-radius: 99px; font-size: 10px; font-size: clamp(6.8px, 7.3cqi, 10px); line-height: 1.3; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; background: rgba(10, 10, 16, .82); color: #e8e2d2; box-shadow: inset 0 0 0 1px rgba(232, 226, 210, .34); }
+.display-list:not(.view-gallery *) .any-mark { display: none; }
+#content.view-gallery .display-list .lot:has(.any-mark) .lot-info > .tag.muted { display: none; }
+/* A binder pocket's line under the name holds about sixteen letters on a phone. For a copy saved by name only it
+   reads "Any printing", then the finish of a foil or etched copy where the line has room for the whole of it
+   ("Any printing · foil" needs 71px of the 74px line at 360 wide). Where it has not (69px at 344 wide; "etched"
+   needs 87px, more than any phone's pocket) the finish wraps as one piece under the line, out of the one-line box,
+   and the line reads "Any printing": no word is cut. The box stays one line tall on purpose: a third caption line
+   makes the pocket taller, and the star is placed from the pocket's foot, so it would slide over the names of
+   that whole row. */
+.pocket-caption small.any-version { white-space: normal; line-height: 1.45; max-height: 1.45em; }
+.pocket-caption small.any-version > span { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: top; }
