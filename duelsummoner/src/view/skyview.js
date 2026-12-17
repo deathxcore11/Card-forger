@@ -7,7 +7,8 @@
 import { Builder } from './mapMesh.js';
 import { buildPlaceMesh, placePaint, fallbackPaint, placeSandSteps } from './placeView.js';
 import { evalLocal, MODE_VIEW } from '../gen/world/places.js';
-import { SKY_R, SKY_FLOOR, SKY_DAIS, SKY_COPE, SKY_FLOOR_R, SKY_PILLARS, SKY_CARD } from '../data/parks/desert-sky.js';
+import { SKY_R, SKY_FLOOR, SKY_DAIS, SKY_COPE, SKY_FLOOR_R, SKY_PILLARS, SKY_CARD, SKY_SEALS } from '../data/parks/desert-sky.js';
+import { SEE, seeMap } from './seethrough.js';
 import { BLOCKS, blockGroup, blockMats, animateBlocks, loadMapModels } from './models.js';
 import { skyPlace, skyTemplate, heightFn, SKY } from '../sim/sky.js';
 const T = window.THREE;
@@ -153,7 +154,19 @@ function kitMats(S) {
       sh.vertexShader = 'varying vec3 vSkyW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvSkyW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       sh.fragmentShader = 'varying vec3 vSkyW; uniform vec2 uSkyC; uniform float uSkyFall[8];\n' + OCT_GLSL + sh.fragmentShader.replace('void main() {', 'void main() {\n{ float u = vSkyW.x - uSkyC.x, v = vSkyW.z - uSkyC.y; if (u * u + v * v > 64.0) { int o = skyOct(u, v); for (int k = 0; k < 8; k++) if (k == o && uSkyFall[k] > 0.5) discard; } }'); };
     m.customProgramCacheKey = () => 'skycut' + fall.join(''); return m; };
-  return { solid: cut ? mk(B.solid) : B.solid, glow: mk(B.glow), free: { solid: B.solid, glow: mk(B.glow) } };       // free: the pieces off the disc (chains, blocks, tomb), never cut
+  // Ground architecture uses the map's full near clip. The global actor
+  // material only cuts a rider-sized opening, too small next to a pillar.
+  const column = (source, whole) => {
+    const m = seeMap(whole ? source.clone() : mk(source));
+    m.customProgramCacheKey = () => cut && !whole ? 'cut-column-78' : 'column-78';
+    return m;
+  };
+  // Lip airs carry the camera outside the bowl. Clip the 32 rim posts
+  // and their lamps like the rail pillars. Fracture still removes each
+  // whole eighth via its own pivot, never a sliced edge of a lamp.
+  const pillar = { solid:column(B.solid, false), glow:column(B.glow, false) };
+  const rim = cut ? { solid:column(B.solid, true), glow:column(B.glow, true) } : pillar;
+  return { pillar, rim, solid: cut ? mk(B.solid) : B.solid, glow: mk(B.glow), free: { solid: B.solid, glow: mk(B.glow) } };       // free: the pieces off the disc (chains, blocks, tomb), never cut
 }
 // a soft round glow for the tomb: one see-through gold sprite (an added one vanished against the bright sky), its texture drawn once
 let haloTex = null;
@@ -171,8 +184,209 @@ export function skyAltarSlabs(g, k, sec) { const A = g && g.userData.altar; if (
 function slabsTick(A) { const u = A.dur > 0 ? (clockS() - A.t0) / A.dur : 1, k = A.from + (A.to - A.from) * ease(u); if (k === A.now && u > 1) return; A.now = k;
   for (const [n, s] of [['slabL', -1], ['slabR', 1]]) { const q = A.p[n]; if (q) q.position.x = q.userData.rest.pos.x + s * 2.6 * k; } }
 // (steps: given a list, a step a piece instead, made ahead by the arena's job; the last one sets the group's tick)
+// The Fifth Seat is an astrolabe. Trace the real surface (including the
+// curved west lip) inside groundLit, before its shadows, attack tells and
+// atmospheric perspective. No coplanar disc and no extra full-screen pass.
+// Unbroken seals are jade. Each strike sends a gold wave across the deck.
+// Reuse this material for the prebuilt arena and all eight falling octants.
+const SEAT_UNIFORMS = `
+uniform highp vec3 uCam;
+uniform highp vec3 uDuelist;
+uniform vec4 uSeat;
+uniform vec4 uSigils;
+uniform vec4 uBell;
+float seatLine(float d, float w, float aa) {
+  return 1.0 - smoothstep(w, w + aa, abs(d));
+}
+`;
+const SEAT_INK = `
+{
+  vec2 uv5 = vWP.xz - uSeat.xy;
+  float h5 = vWP.y - uSeat.z;
+  float r5 = length(uv5);
+  float aa5 = clamp(fwidth(r5)*0.82,0.022,0.24);
+  // A rider can turn back into a vertical wall while the camera is
+  // still outside the deck. Cut only the foreground coping above the
+  // skates. Keep the contact point, far wall and falling sectors intact.
+  if (r5 > 52.0 && vWP.y > uDuelist.y-.96) {
+    vec2 toFeet = uDuelist.xz - uCam.xz;
+    vec2 toWall = vWP.xz - uCam.xz;
+    float along = dot(toFeet,toWall) / max(.0001,dot(toFeet,toFeet));
+    if (along >= 0. && along < .998) {
+      float flanks = length(toWall - toFeet*along);
+      float hull = 2.2 + 3.3*(1.-along);
+      if (flanks < hull) discard;
+    }
+  }
+  vec3 gold5 = vec3(1.0,0.718,0.32);
+  vec3 tide5 = vec3(0.27,0.98,0.89);
+  vec3 dusk5 = vec3(0.985,0.363,0.438);
+  vec3 c5 = gl_FragColor.rgb;
+  if (r5 < 62.92 && h5 >= -0.15 && (r5 > 52.0 || h5 < 0.13 || r5 < 9.0)) {
+    vec2 q5 = abs(uv5);
+    float a5 = max(q5.x,q5.y), b5 = min(q5.x,q5.y);
+    float sector5 = (a5-b5)*0.7071068;
+    float spoke5 = min(b5,sector5);
+    float diamond5 = max(a5,(a5+b5)*0.7071068);
+    // The eight compass points are facets of a single cut star.
+    float star5 = diamond5 + 0.82*spoke5;
+    float lum5 = clamp(dot(c5,vec3(0.21,0.63,0.16)),0.0,1.0);
+    float base5 = 0.82 + 0.24*lum5;
+    float v5 = 0.5+0.5*cos(r5*0.178-0.38*uSeat.w);
+    float l5 = smoothstep(8.0,36.0,r5);
+    vec3 jewel5 = mix(vec3(0.208,0.185,0.337),vec3(0.162,0.267,0.388),l5);
+    jewel5 = mix(jewel5,vec3(0.092,0.132,0.274),smoothstep(42.0,53.0,r5));
+    vec3 ground5 = mix(jewel5*base5,c5,0.135);
+    float inset5 = (1.0-smoothstep(33.4,33.8,star5))*smoothstep(9.0,10.0,r5);
+    ground5 += vec3(0.008,0.043,0.056)*inset5;
+    float gild5 = seatLine(star5-33.6,0.066,aa5)*0.44 + seatLine(star5-32.85,0.031,aa5)*0.26;
+    gild5 += seatLine(r5-8.8,0.12,aa5)*0.8 + seatLine(r5-10.1,0.044,aa5)*0.62;
+    gild5 += seatLine(r5-22.0,0.092,aa5)*0.61 + seatLine(r5-21.48,0.04,aa5)*0.24;
+    gild5 += seatLine(r5-46.0,0.05,aa5)*0.46 + seatLine(r5-46.55,0.11,aa5)*0.38;
+    gild5 += seatLine(diamond5-37.8,0.06,aa5)*0.34;
+    float dial5 = abs(fract(atan(uv5.y,uv5.x+0.0001)*10.1859164+0.5)-0.5);
+    float tick5 = (1.0-smoothstep(0.013,0.045,dial5))*seatLine(r5-45.1,0.45,aa5);
+    gild5 += 0.62*tick5;
+    ground5 = mix(ground5,gold5,clamp(gild5,0.0,0.84));
+    // Soft light falls at the pillars and leaks from rail supports.
+    float baseDist5 = length(vec2(a5-35.0,b5-14.5));
+    ground5 *= 0.72+0.28*smoothstep(1.4,5.7,baseDist5);
+    ground5 += tide5*(0.12*seatLine(baseDist5-2.9,0.08,aa5) + 0.026*v5);
+    ground5 += tide5*0.068*exp(-abs(r5-22.0)*0.86);
+    float orbit5 = 0.5+0.5*cos(atan(uv5.y,uv5.x+0.0001)*4.0 - 1.7*uSeat.w);
+    float inner5 = smoothstep(18.0,22.0,r5)*(1.0-smoothstep(22.0,24.0,r5));
+    ground5 += tide5*(0.08*orbit5*inner5);
+    // Ink the pipe in deep sapphire with gold coping, rising arrows and
+    // a travelling tide. Gaps in the Last Hand leave no floating paint.
+    if (r5 > 50.0) {
+      float high5 = smoothstep(0.0,5.94,h5);
+      float stripe5 = seatLine(h5-4.96,0.096,aa5) + 0.6*seatLine(h5-4.44,0.035,aa5);
+      float surf5 = 0.5+0.5*cos(r5*1.3+h5*1.2-uSeat.w*1.7);
+      vec3 pipe5 = mix(vec3(0.102,0.222,0.354),vec3(0.061,0.087,0.224),high5);
+      pipe5 += vec3(0.01,0.056,0.067)*surf5+vec3(0.032,0.105,0.123)*orbit5;
+      float wing5 = r5+h5*0.66+spoke5*0.65;
+      pipe5 += tide5*(seatLine(wing5-57.3,0.15,aa5)+seatLine(wing5-58.4,0.15,aa5))*(1.0-smoothstep(1.8,2.18,spoke5))*(0.39+0.23*surf5);
+      pipe5 = mix(pipe5,gold5,min(1.0,stripe5*0.91+smoothstep(5.5,5.8,h5)));
+      ground5 = mix(ground5,pipe5,smoothstep(50.0,54.0,r5));
+      ground5 += tide5*seatLine(r5-52.6,0.089,aa5)*0.57;
+    }
+    // Signed distances to the two rail discs and the pipe capsule.
+    float d0 = length(uv5-vec2(clamp(uv5.x,-60.0,-50.0),0.0));
+    float d1 = length(uv5-vec2(24.7));
+    float d2 = length(uv5+vec2(24.7));
+    float sealD = min(d0,min(d1,d2));
+    float charge5 = d0<=sealD ? uSigils.x : (d1<=sealD ? uSigils.y : uSigils.z);
+    if (sealD < 10.5 && charge5 >= 0.0) {
+      float live5 = 1.0-uSigils.w;
+      float beat5 = (0.5+0.5*cos(sealD*2.0+uSeat.w*3.1))*live5;
+      float ring5 = seatLine(sealD-5.0,0.127,aa5) + 0.75*seatLine(sealD-4.5,0.042,aa5);
+      float ringGlow5 = exp(-abs(sealD-4.94)*0.72);
+      float pulse5 = (1.0-smoothstep(4.2,5.0,sealD))*(0.1+0.1*beat5+0.18*charge5);
+      vec3 sigil5 = mix(tide5,vec3(1.0,0.913,0.524),charge5);
+      ground5 += sigil5*(pulse5+ringGlow5*0.28+0.84*ring5)*(0.25+0.75*live5);
+    }
+    // A seal opens a timed gold attack window. A soft front expands
+    // from the actual break instead of flashing the entire view.
+    float burstD = length(uv5-uBell.xy);
+    float wave5 = seatLine(burstD-uBell.z*61.0,0.24,aa5+1.25)*max(0.0,1.0-uBell.z*0.6);
+    ground5 += gold5*wave5*0.44;
+    ground5 += (0.045*gold5+0.025*dusk5)*uSigils.w;
+    ground5 += gold5*seatLine(r5-10.36,0.21,aa5)*uSigils.w*(0.6+0.34*v5);
+    gl_FragColor.rgb = ground5;
+  } else if (h5>0.62 && h5<1.14 && r5>19.0 && r5<39.0) {
+    float rail5 = r5<28.0 ? 0.0 : 1.0;
+    float factor5 = 0.71 + 0.29*cos(uv5.x*0.41 + uv5.y*0.31 - 3.4*uSeat.w);
+    vec3 brass5 = mix(gold5,tide5,rail5);
+    gl_FragColor.rgb = mix(c5,brass5,0.48+0.49*factor5);
+  }
+}
+`;
+// Cool light from the floor and a warm key keep ridden models legible
+// against the backlit court. Restore the exact land palette on departure.
+export function lightSeat(active, state, sun, hemi, theme) {
+  if (!theme || !theme.now) return;
+  const N = theme.now, open = active && (state.open > 0 || state.broken >= 3);
+  if (active) {
+    hemi.color.setHex(0xe3dfff); hemi.groundColor.setHex(0x8c98c9); hemi.intensity = 0.87;
+    sun.color.setHex(open ? 0xffd293 : 0xffebde); sun.intensity = open ? 0.82 : 0.66;
+  } else {
+    hemi.color.setHex(N.hemi[0]); hemi.groundColor.setHex(N.hemi[1]); hemi.intensity = N.hemi[2];
+    sun.color.setHex(N.sun.color); sun.intensity = N.sun.k;
+  }
+}
+
+// A wayfinder above each unbroken seal. Eight bevelled facets and a
+// suspended gold needle, one batch per seal. No texture or body collider.
+function seatMarks(g, S, y) {
+  const marks = [];
+  for (const anchor of SKY_SEALS) {
+    const b = new Builder(); b.plain = true;
+    const facet = (r, h, r2, h2, a, d) => {
+      const point = (i, rad, alt) => [Math.cos(i * Math.PI * 0.25) * rad, alt, Math.sin(i * Math.PI * 0.25) * rad];
+      for (let j = 0; j < 8; j++) b.quad(point(j,r,h),point(j+1,r,h),point(j+1,r2,h2),point(j,r2,h2),point(j+0.5,1,0),j % 2 ? a : d);
+    };
+    facet(0.015, 1.27, 0.74, 0.18, 0xe3fff7,0x8fffe7);
+    facet(0.74,0.18,0.74,0,0xffeaab,0xffb855);
+    facet(0.74,0,0.015,-1.08,0x2599a8,0x37d4c7);
+    facet(0.22,-1.32,0.012,-1.87,0xffce6b,0xfffaad);
+    const m = b.mesh(false);
+    m.material = new T.MeshBasicMaterial({ vertexColors:true, side:T.DoubleSide });
+    m.position.set(S.cx + anchor.u,y + 4.7,S.cz + anchor.v);
+    g.add(m); marks.push(m);
+  }
+  return (state,t) => {
+    for (let i = 0; i < marks.length; i++) {
+      const m = marks[i], q = state.seals && state.seals[i];
+      m.visible = !!(q && !q.done && state.state === 'fight');
+      if (!m.visible) continue;
+      const charge = Math.min(1, q.hold / SKY.sealHold);
+      m.position.y = y + 4.7 + 0.32*Math.sin(t*1.78 + i*2.1);
+      m.rotation.y = t*0.96 + 3*charge;
+      m.scale.setScalar(state.open>0 ? 0.34 : 0.94 + 0.34*charge);
+    }
+  };
+}
+
+function etchSeat(g, S, yF) {
+  const mat = g.children[0].material, prev = mat.onBeforeCompile;
+  const origin = new T.Vector4(S.cx, S.cz, yF, 0), charge = new T.Vector4(0,0,0,0);
+  const bell = new T.Vector4(0,0,3,0);
+  mat.onBeforeCompile = sh => {
+    prev(sh);
+    sh.uniforms.uCam = SEE.cam;
+    sh.uniforms.uDuelist = SEE.duelist;
+    sh.uniforms.uSeat = {value:origin};
+    sh.uniforms.uSigils = {value:charge};
+    sh.uniforms.uBell = {value:bell};
+    sh.fragmentShader = SEAT_UNIFORMS + sh.fragmentShader.replace(' { vec2 wxz = vWP.xz;', SEAT_INK + ' { vec2 wxz = vWP.xz;');
+  };
+  mat.customProgramCacheKey = () => 'fifth-seat-78b';
+  let last = -1, hit = -9, seen = [false,false,false];
+  return (state, t) => {
+    origin.w = t;
+    if (!state.seals) return;
+    if (state.broken !== last) {
+      for (let i = 0; i < 3; i++) {
+        const q = state.seals[i];
+        if (last >= 0 && q.done && !seen[i]) {
+          hit = t; bell.x = q.x-S.cx; bell.y = q.z-S.cz;
+        }
+        seen[i] = q.done;
+      }
+      last = state.broken;
+    }
+    const a = state.seals, fight = state.state === 'fight';
+    charge.set(fight && !a[0].done ? a[0].hold/SKY.sealHold : -1,
+      fight && !a[1].done ? a[1].hold/SKY.sealHold : -1,
+      fight && !a[2].done ? a[2].hold/SKY.sealHold : -1,
+      state.open > 0 || state.broken === 3 ? 1 : 0);
+    bell.z = Math.min(3,Math.max(0,t-hit));
+  };
+}
+
 function dressSky(S, g, steps) {
   const P = S.P, yF = P.hc + SKY_FLOOR, yD = P.hc, list = [], drift = [], MT = kitMats(S), run = steps ? f => steps.push(f) : f => f();
+  const updateDeck = etchSeat(g, S, yF), moveMarks = seatMarks(g, S, yF);
   const W = (u, v) => [P.x + u * P.c - v * P.s, P.z + u * P.s + v * P.c];
   // a model at (u, v) in the place's frame, its foot at y, its +x along (du, dv); sc a number or [x, y, z]
   const put = (id, u, v, y, du, dv, sc, mats, ph) => { const M = BLOCKS[id]; if (!M) return null; const bg = blockGroup(M, 0, mats || MT), r = bg.root, [x, z] = W(u, v), [ax, az] = [du * P.c - dv * P.s, du * P.s + dv * P.c];
@@ -181,16 +395,16 @@ function dressSky(S, g, steps) {
   // the underside: the slab the floor lies on (its top a hair under the floor), widened to the stone rim's inner course, the upside-down stepped pyramid hanging from it
   const KU = (SKY_R - 1.2) / 60.5; run(() => put('ds-a-underside', 0, 0, yF - 1.03, 1, 0, [KU, 1, KU]));
   // the rim: 32 gold-capped posts and their low kerb on the deck, just outside the coping (opened a hair so no post foot stands over the lip)
-  run(() => { const R = put('ds-a-rim', 0, 0, yD, 1, 0, 1.01, S.fallen && S.fallen.size ? MT.free : MT);       // the rim comes in eight closed sections (e1..e8, lamps l1..l8, pivots at their middles): a fallen eighth hides its whole section, no cut
+  run(() => { const R = put('ds-a-rim', 0, 0, yD, 1, 0, 1.01, MT.rim);       // the rim comes in eight closed sections (e1..e8, lamps l1..l8, pivots at their middles): a fallen eighth hides its whole section, no cut
     if (R && S.fallen && S.fallen.size && R.p.e1) { R.root.updateMatrixWorld(true); const v3 = new T.Vector3();
       for (let k = 1; k <= 8; k++) { const e = R.p['e' + k]; if (!e) continue; e.getWorldPosition(v3); const du = v3.x - P.x, dv = v3.z - P.z, u = du * P.c + dv * P.s, v = -du * P.s + dv * P.c;
         if (S.fallen.has(skyOctant(u, v))) { e.visible = false; if (R.p['l' + k]) R.p['l' + k].visible = false; } } } });
   // the pillars, in their four pairs, each turned so its rail bracket faces its partner; 1.175 times its size, so the sim's 2.4 m square, 9.4 m solid stands inside it
-  SKY_PILLARS.forEach(([u, v], i) => run(() => { const [bu, bv] = SKY_PILLARS[i ^ 1]; put('ds-a-pillar', u, v, yF, bu - u, bv - v, 1.175, null, i * 0.7); }));
+  SKY_PILLARS.forEach(([u, v], i) => run(() => { const [bu, bv] = SKY_PILLARS[i ^ 1]; put('ds-a-pillar', u, v, yF, bu - u, bv - v, 1.175, MT.pillar, i * 0.7); }));
   // the omega altar on the dais: the stone (5.75 m square in the file) brought to the sim's 3.2 x 2.2 m stone, 2 m tall; its omega kept round (lifted out to a holder
   // of its own, since a spinning part under an uneven scale would warp) and hung high enough that a rider stood on the stone passes under it
   run(() => { const sy = 2 / 2.75, A = put('ds-a-altar', 0, 0, yF + SKY_DAIS.H, 1, 0, [3.4 / 5.75, sy, 2.4 / 5.75]);
-    if (A) { const om = A.p.omega; if (om) { const hold = new T.Group(), k = 0.62; hold.position.copy(A.root.position); hold.position.y += 4.7 + 2 * k; hold.scale.setScalar(k); hold.rotation.y = A.root.rotation.y; om.parent.remove(om); om.position.set(0, 0, 0); om.userData.rest.pos.set(0, 0, 0); hold.add(om); g.add(hold); }
+    if (A) { const om = A.p.omega; if (om) { const hold = new T.Group(), k = 0.62; hold.position.copy(A.root.position); hold.position.y += 4.7 + 2 * k; hold.scale.setScalar(k); hold.rotation.y = A.root.rotation.y; om.parent.remove(om); om.position.set(0, 0, 0); om.userData.rest.pos.set(0, 0, 0); hold.add(om); g.add(hold); A.sigil=hold; A.sigilY=hold.position.y; }
       A.now = A.from = A.to = 0; A.t0 = 0; A.dur = 0; g.userData.altar = A; } });
   g.userData.slabs = (k, sec) => skyAltarSlabs(g, k, sec);
   // the arrival pad where the card waits (the way home), set so its face is flush with the floor
@@ -212,8 +426,10 @@ function dressSky(S, g, steps) {
   // every pulsing part of the disc's pieces (the underside's seams, the rim's lamps, the pillars' glyphs, the altar's and the pad's glow) pulses in light, held
   // at its size: a ring of seams 120 m across scaled by a quarter would stand off the pyramid, a glyph scaled by a third pokes out of its pillar
   const still = []; for (const L of list) if (L.id !== 'pp-floating-tomb') for (const pt of L.bg.model.parts) if (pt.motion && pt.motion.kind === 5 && L.bg.p[pt.name]) still.push(L.bg.p[pt.name]);
-  const glow = [MT.glow, MT.free.glow];
+  const glow = [MT.glow, MT.free.glow, MT.pillar.glow];
+  if (MT.rim !== MT.pillar) glow.push(MT.rim.glow);
   g.userData.tick = t => {
+    updateDeck(g.userData.sky || S, t); moveMarks(g.userData.sky || S,t);
     for (const L of list) animateBlocks(L.id, L.bg, t + L.ph);
     for (const p of still) p.scale.copy(p.userData.rest.scale);
     const k = 0.82 + 0.18 * Math.sin(t * 1.1); for (const m of glow) m.color.setScalar(k);       // the seams, lamps and glyphs breathe together
@@ -221,7 +437,17 @@ function dressSky(S, g, steps) {
       if (d.kind === 0) { d.r.rotation.x = R.rx + 0.018 * Math.sin(q * 0.5); d.r.rotation.z = R.rz + 0.015 * Math.sin(q * 0.37 + 1.3); }       // a chain: a slow swing about its top, two ways
       else if (d.kind === 1) { d.r.position.y = R.y + 0.6 * Math.sin(q * 0.3); d.r.rotation.y = R.ry + 0.12 * Math.sin(q * 0.11); d.r.rotation.z = R.rz + 0.04 * Math.sin(q * 0.23); }       // a block: drifting up and down and turning a little
       else { d.r.rotation.y = R.ry + 0.25 * Math.sin(t * 0.15); d.h.material.opacity = 0.62 + 0.14 * Math.sin(t * 1.3); } }       // the tomb: its own baked bob carries it (and the glow) up and down; here it only turns slowly and its glow breathes
-    const A = g.userData.altar; if (A) { if ((g.userData.sky || S).state === 'waves' && A.to < 1) skyAltarSlabs(g, 1, 2.4); slabsTick(A); }       // (the run's own sky state, set when the group is shown)
+    const A = g.userData.altar, play = g.userData.sky || S;
+    if (A && A.sigil) {
+      // The hovering omega used to sit exactly on the boss's face when
+      // skating in from the home card. It rises as the Last Hand opens.
+      const live=play.state==='fight', rise=live?0:play.state==='won'?Math.min(1,Math.max(0,(t-play.wonAt)/.96)):1;
+      const k=window.__dsCalm && !live ? 1 : rise*rise*(3-2*rise);
+      A.sigil.scale.setScalar(.14+.48*k);
+      A.sigil.position.y=A.sigilY-3.3*(1-k);
+      A.sigil.rotation.y=A.root.rotation.y+.45*Math.sin(t*1.7)*k;
+    }
+    if (A) { if (play.state === 'waves' && A.to < 1) skyAltarSlabs(g, 1, 2.4); slabsTick(A); }       // (the run's own sky state, set when the group is shown)
   };
   g.userData.kit = list.map(L => L.id); });
 }

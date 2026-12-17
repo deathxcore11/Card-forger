@@ -46,6 +46,27 @@ export function makeField(duelistId, rng, seed) {
   f.monsters[0] = newMonster(D.start, 1, rng); if (rng) { const r = rollSummon(rng, 0, (MONSTERS[D.start] || {}).job, null, { minute: 0, stage: 0 }); f.monsters[0].rar = r.rarity; f.monsters[0].rm = r.mods; }       // the starter is a rolled copy too
   return f;
 }
+// Later stages borrow a real hand. The player still has to ride, land the
+// seals, fight the live boss and choose their cards with normal game rules.
+export function equipPractice(g, stage) {
+  const f = g.field, m = f.monsters, rank = stage === 2 ? 4 : stage === 3 ? 7 : 10;
+  const extras = ['rune-apprentice', 'gale-ferret', 'burrow-mole'];
+  m[0].level = rank;
+  for (let i = 0; i < Math.min(3, stage); i++) {
+    const id = extras[i];
+    if (MONSTERS[id] && id !== m[0].id) m[i + 1] = newMonster(id, rank, g.rcos);
+  }
+  const tomes = ['tome-reach', 'tome-heart', 'tome-tempo', 'tome-might'];
+  const boosts = stage === 4 ? [5, 6, 6, 8] : stage === 3 ? [3, 3, 4, 0] : [2, 2, 0, 0];
+  for (let i = 0; i < 4; i++) if (boosts[i]) {
+    f.spells[i] = {id:tomes[i], level:boosts[i], sum:boosts[i], cd:0, rootFx:0, born:i};
+    g.spellsSet = i + 1;
+  }
+  g.level = stage === 2 ? 16 : stage === 3 ? 38 : 65;
+  g.xpNeed = xpNeeded(g.level);
+  recompute(g);
+  g.p.hp = g.p.maxHp;
+}
 function newMonster(id, level, rng) { return { id, level, cd: 0.1, ang: (rng ? rng() : 0) * 6.28, x: 0, y: 0, z: 0, px: 0, py: 0, pz: 0 }; }
 
 export const def = id => MONSTERS[id] || FUSIONS[id];

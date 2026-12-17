@@ -78,12 +78,12 @@ function heldT(clip, sec, holding, releasedAt, beatLen) {
 }
 
 // ---------- the beat. In the game, read the sound engine's clock every frame (never cache the tempo). Here: a free clock or an audio element.
-function Beat(bpm) { this.bpm = bpm || 84; this.pos = 0; this.audio = null; this.t0 = 0; this.offset = 0; }
-Beat.prototype.tick = function (dt) {
+function Beat(bpm) { this.bpm = bpm || 84; this.pos = 0; this.audio = null; this.t0 = 0; this.offset = 0; this.tick = tickBeat; }
+function tickBeat(dt) {
   if (this.audio && !this.audio.paused && isFinite(this.audio.currentTime)) this.pos = (this.audio.currentTime - this.offset) * this.bpm / 60;
   else this.pos += dt * this.bpm / 60;
   return this.pos;
-};
+}
 // the next grid line at or after the beat position b: '16' a sixteenth, 'beat', 'bar' (4 beats), 'now'
 function nextGrid(b, q) { const s = q === '16' ? .25 : q === 'beat' ? 1 : q === 'bar' ? 4 : q === '8' ? .5 : 0; return s ? Math.ceil(b / s - 1e-6) * s : b; }
 

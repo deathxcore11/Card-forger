@@ -1,4 +1,5 @@
 // The shared per-map palette (src/gen/world/palette.js, src/data/palettes/desert.js): a palette changes colours only. Day one nothing changes colour; the words of the record resolve; a palette edit repaints
+import { fileURLToPath } from 'node:url';
 // without touching the sim; Test Drop's paletteData is used for one load; trim, mats and cols reach the mesh pieces. (The model roles are in test/proplooks.test.js.)
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -128,7 +129,7 @@ test('new mats: metal and wood are MATs of their own that nothing misreads: no s
 });
 
 test('the palette file: written by tools/palette-gen.mjs from the seed JSON, valid, and the contract\'s names are all there', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'pal-')), out = join(dir, 'desert.js'); execFileSync('node', [new URL('../tools/palette-gen.mjs', import.meta.url).pathname, new URL('../tools/palette-seed/open-desert.json', import.meta.url).pathname, out], { stdio: 'pipe' });
+  const dir = mkdtempSync(join(tmpdir(), 'pal-')), out = join(dir, 'desert.js'); execFileSync('node', [fileURLToPath(new URL('../tools/palette-gen.mjs', import.meta.url)), fileURLToPath(new URL('../tools/palette-seed/open-desert.json', import.meta.url)), out], { stdio: 'pipe' });
   assert.equal(readFileSync(out, 'utf8'), readFileSync(new URL('../src/data/palettes/desert.js', import.meta.url), 'utf8'), 'desert.js is what the generator writes');
   const p = PALETTES['open-desert']; assert.equal(p.v, 1); assert.equal(p.name, 'Open Desert'); assert.equal(p.map, 'desert');
   assert.deepEqual(Object.keys(p.mats), ['sand', 'paving', 'worn-paving', 'terrace', 'steps', 'stone', 'ledge-stone', 'pool-tile', 'channel', 'dark-soil', 'metal', 'wood']); assert.deepEqual(Object.keys(p.cols), ['none', 'ember', 'bone', 'rust', 'teal', 'gold', 'night', 'black']);
@@ -146,7 +147,7 @@ test('the seed cols, trims and dangers are today\'s', () => {
 
 test('the editor bundle: parkstyle.js and placeView.js import with no window, the deprecated names still work, and a record written with both old and new keys reads the new ones', () => {
   const code = "const a = await import(process.argv[1] + 'src/gen/world/parkstyle.js'), b = await import(process.argv[1] + 'src/view/placeView.js'); if (typeof window !== 'undefined') throw new Error('window'); for (const k of ['resolveStyle', 'propTintC', 'PROP_LOOKS', 'styleKeys', 'isStyle', 'STYLE_MAPS', 'TINT_K', 'PROP_TINT_WHITE']) if (a[k] === undefined) throw new Error(k); for (const k of ['usePalette', 'applyLook', 'placePaint', 'buildPlaceMesh', 'setPlaceSand', 'setPlacePalette']) if (typeof b[k] !== 'function') throw new Error(k); console.log('ok');";
-  assert.equal(execFileSync('node', ['--input-type=module', '-e', code, new URL('../', import.meta.url).pathname], { stdio: 'pipe' }).toString().trim(), 'ok');
+  assert.equal(execFileSync('node', ['--input-type=module', '-e', code, new URL('../', import.meta.url).href], { stdio: 'pipe' }).toString().trim(), 'ok');
   const R = resolveStyle({ mat: 'wood', col: 'rust', trim: 'gold', surf: 'pool', tint: 'teal' }, 'desert'); assert.equal(R.pm, 'wood'); assert.equal(R.col, 'rust'); assert.equal(R.trim, 'gold');
   const N = resolveStyle({ mat: null, col: null, trim: null, surf: 'pool', tint: 'teal' }, 'desert'); assert.equal(N.mat, undefined, 'new mat null wins over the old surf'); assert.equal(N.col, undefined);
   const B = buildPark(lot({ ops: [['flat', -40, -40, 40, 40, 0, 8], ['flat', -10, -10, 10, 10, 0.5, 1]], style: { 1: { mat: 'wood', col: 'rust', trim: 'gold', surf: 'pool', tint: 'teal' } }, props: [{ id: 'pp-crate', u: 0, v: 0, col: 'rust', tint: 'teal' }] }));

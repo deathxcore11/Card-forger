@@ -4,7 +4,7 @@
 // The plan (timeline, clock, spot, camera numbers) is src/view/mouthplan.js; each mouth's own effects are src/view/mouthfx.js.
 import { blockGroup } from './models.js';
 import { MOUTH_FX } from './mouthfx.js';
-import { faceAt } from './mouthplan.js';
+import { faceAt, smooth } from './mouthplan.js';
 const T = window.THREE;
 
 const SINK = 190;       // blocks the face stands below the ground before it rises and after it sinks
@@ -13,13 +13,31 @@ export const vortexReady = () => !!(VORTEX && VORTEX.hole);       /* the opening
 export function loadVortex() { return vortexAsk || (vortexAsk = fetch('assets/models/mouths/mouth-vortex.json').then(r => (r.ok ? r.json() : null)).then(j => { VORTEX = j; return j; }).catch(() => null)); }
 
 const VS = 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
-// the vortex: one disc, a polar swirl in the face's five colours, cut into bands and dithered like the block art
-const FS = `uniform vec3 c0,c1,c2,c3,c4;uniform float uT,uO,uCut;varying vec2 vUv;
-float bay2(vec2 a){a=floor(a);return fract(dot(a,vec2(.5,a.y*.75)));}float bay4(vec2 a){return bay2(.5*a)*.25+bay2(a);}
-void main(){if(vUv.y<uCut)discard;vec2 cell=floor(vUv*vec2(40.,52.));vec2 p=(cell+.5)/vec2(40.,52.)*2.-1.;float r=length(p);if(r>1.)discard;
- float a=atan(p.y,p.x);float s=fract(a/6.2832*3.+log(r+.02)*1.6-uT*.55);float v=mix(s,1.-r,.45);v=clamp(v+(1.-r)*.35,0.,1.);
- v=v*4.;float i=floor(v);if(fract(v)>bay4(cell))i+=1.;vec3 c=i<1.?c0:i<2.?c1:i<3.?c2:i<4.?c3:c4;
- float e=smoothstep(1.,.86,r);gl_FragColor=vec4(c*e*uO,1.);}`;
+// The five colours belong to the selected rider and time of day. Flow from
+// the dark opening to the inner light, with a thin moving lip around the ring.
+const FS = `uniform vec3 c0,c1,c2,c3,c4;
+uniform float uT,uO,uCut;
+varying vec2 vUv;
+void main(){
+ if(vUv.y<uCut)discard;
+ vec2 p=vUv*2.-1.;
+ float r=length(p);
+ if(r>1.)discard;
+ float angle=atan(p.y,p.x);
+ float drift=angle*3.+log(0.18+r)*6.4-uT*1.85;
+ float wave=.5+.5*sin(drift+sin(angle*5.+uT)*.24);
+ float line=1.-smoothstep(.004,.14,abs(.52-wave));
+ float rim=smoothstep(.72,.89,r)*(1.-smoothstep(.89,.98,r));
+ float heart=1.-smoothstep(.01,.62,r);
+ vec3 night=c0*vec3(.38,.24,.61);
+ vec3 col=mix(night,c1*.73,(.27+wave*.42)*(1.-r*.81));
+ col=mix(col,c1,.42*wave*wave+.16*line);
+ col=mix(col,c2,.35*line+.23*heart);
+ col=mix(col,c3,.39*heart+.54*rim);
+ col=mix(col,c4,heart*heart*.74);
+ col+=c4*rim*pow(max(0.,cos(5.*angle+uT*.62)),10.)*.34;
+ gl_FragColor=vec4(mix(night,col,uO)*(1.-smoothstep(.95,1.,r)),1.);
+}`;
 let haloTex = null;
 function halo() { if (haloTex) return haloTex; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.4, 'rgba(255,255,255,.35)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return (haloTex = new T.CanvasTexture(c)); }
 const _cl = new T.Vector3();
@@ -110,12 +128,53 @@ function groundFX(parent, scale, c1, c2) {
     L.begin(); plume(t, 0, TM.part * 0.7, 90, 31); burst(t, TM.part * 0.25, TM.part, 150, 11); burst(t, TM.shut, TM.shut + 0.45 * (TM.sunk - TM.shut), 110, 23, 0.85); L.end(); }, dispose: () => L.dispose() };
 }
 
+// Light in gate space. The blocks are cut very finely at the brows and cheeks.
+// Soft light on the vertical facets keeps that detail when the stone is moving.
+// The original glazed blocks and the luminous eyes keep their own material.
+const RELIEF_VS = `uniform vec3 uSky;
+uniform vec3 uFire;
+uniform float uBreath;
+varying vec3 vStone;
+void main(){
+  vec3 n=normal;
+  float key=dot(n,vec3(-.31,.63,.42));
+  float rim=max(0.,-n.x)*.07 + max(0.,n.y)*.095;
+  float luma=dot(color,vec3(.28,.58,.14));
+  vec3 pigment=mix(vec3(luma),color,1.06);
+  vec3 bounce=vec3(.086,.061,.113)+vec3(.043,.03,.012)*max(0.,-n.y);
+  vStone=(pigment*(.695+.245*key)+bounce)*uSky+vec3(1.,.76,.56)*rim;
+  vec2 portal=(position.xy+vec2(0.,1.2))*vec2(.51,.38);
+  float d=dot(portal,portal);
+  vStone+=uFire*(.028+uBreath*.26)*(1.-smoothstep(.3,2.05,d));
+  gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+}`;
+const RELIEF_FS = `varying vec3 vStone;void main(){gl_FragColor=vec4(vStone,1.);}`;
+
+// Senna lifts her staff into the air stream. Let it trail behind her shoulder
+// during the close-up, then ease back into the authored cruise as we pass her.
+// Work on the freshly evaluated rig only. This does not touch the ride state.
+export function presentRider(I, actor) {
+  if (!I || !I.rider || !I.rider.on || I.duelist !== 'senna' || !actor._bRideOn) return;
+  const B = actor._bRide;
+  if (!B || B.id !== 'd2-senna' || !B.p.armL) return;
+  const TL = I.TL, t = I.t, a = B.p.armL.rotation;
+  const arc = (I.rm || I.mode === 'cut') ? 0 : Math.sin(Math.PI * smooth((t-TL.ride)/(TL.land-TL.ride)));
+  const mix = 1 - (I.tail ? smooth(I.tail.k*1.4) : smooth((t-TL.fall)/(TL.end-TL.fall)*1.42));
+  a.set(a.x + (-.14 - arc*.26 - a.x)*mix, a.y + (.45 - arc*.12 - a.y)*mix, a.z + (-.096 + arc*.068 - a.z)*mix);
+}
+
 // the mouth's meshes: the face with its hole, the two lips, the vortex disc behind the hole, a soft glow in front of it, its own effects and the ground breaking.
 // null when the model or the hole is missing. ground: the map's ground colours { lit, lee } for the dust and the stones.
 export function buildMouth(model, duelist, time, ground) {
   if (!model || !VORTEX || !VORTEX.hole) return null;
   const bg = blockGroup(model), p = bg.p; if (!p.face || !p.lipU || !p.lipL) return null;
   const v = model.voxel, H = VORTEX.hole, tod = String(time || 'evening').charAt(0), M = VORTEX.mouths && VORTEX.mouths[duelist], cols = (M && M.vortex && M.vortex[tod]) || [0x2a1050, 0x5a2a90, 0xa060e0, 0xf0b0ff, 0xffffff];
+  const relief = new T.ShaderMaterial({ vertexColors: true, vertexShader: RELIEF_VS, fragmentShader: RELIEF_FS,
+    uniforms: { uSky: { value: rgb(tod === 'n' ? 0x9f9acd : tod === 'e' ? 0xf8d4e6 : 0xfff1f4) },
+      uFire: { value: rgb(cols[2]) }, uBreath: { value: 0 } } });
+  for (const part of [p.face, p.lipU, p.lipL]) for (const mesh of part.children) {
+    if (mesh.material && mesh.material.type === 'MeshLambertMaterial') mesh.material = relief;
+  }
   const u = { uT: { value: 0 }, uO: { value: 0 }, uCut: { value: (0 - (H.MY - H.MH)) / (2 * H.MH) } }; cols.forEach((c, i) => { u['c' + i] = { value: rgb(c) }; });
   const disc = new T.Mesh(new T.PlaneGeometry(H.MW * 2 * v, H.MH * 2 * v), new T.ShaderMaterial({ uniforms: u, vertexShader: VS, fragmentShader: FS }));
   disc.position.set(0, (H.MY - H.pivot - 0.5) * v, 0); p.face.add(disc);
@@ -123,7 +182,7 @@ export function buildMouth(model, duelist, time, ground) {
   const group = new T.Group(); group.add(bg.root);
   const G = ground || {}, dark = tod === 'n' ? 0.5 : tod === 'm' ? 0 : 0.15, c1 = mixc(G.lit || 0xd8b878, 0, dark), c2 = mixc(mixc(G.lit || 0xd8b878, 0x6a4422, 0.38), 0, dark);       /* both sand: the map's lee colour is a cool shadow tone and read as grey-blue rubble */
   const fx = mouthFX(bg.root, duelist, { scale: H.P * v, vortex: cols }), dirt = groundFX(group, H.P * v, c1, c2);
-  return { group, bg, p, disc, glow, fx, dirt, v, H, tod, rest: { u: p.lipU.userData.rest.pos.clone(), l: p.lipL.userData.rest.pos.clone() } };
+  return { group, bg, p, disc, glow, relief, fx, dirt, v, H, tod, rest: { u: p.lipU.userData.rest.pos.clone(), l: p.lipL.userData.rest.pos.clone() } };
 }
 
 // poses the mouth at its timeline time t (TL from mouthplan.mouthTimeline); returns faceAt's numbers (open, up, ground shake)
@@ -132,8 +191,9 @@ export function poseMouth(m, t, TL, reduce, camWorld) {
   m.bg.root.position.set(F.shake * v, -SINK * v * (1 - F.up) - F.drop * v, 0);
   m.p.lipU.position.set(m.rest.u.x, m.rest.u.y + F.open * (H.MH + 5) * v, m.rest.u.z - F.open * 32 * v);
   m.p.lipL.position.set(m.rest.l.x, m.rest.l.y - F.open * (H.MY + 8) * v, m.rest.l.z);
-  m.disc.material.uniforms.uO.value = F.open; m.disc.material.uniforms.uT.value = t; m.glow.material.opacity = F.open * (m.tod === 'n' ? 1 : m.tod === 'm' ? 0.6 : 0.9);
+  m.relief.uniforms.uBreath.value = F.open;
+  m.disc.material.uniforms.uO.value = F.open; m.disc.material.uniforms.uT.value = t; m.glow.material.opacity = F.open * (m.tod === 'n' ? 0.48 : m.tod === 'm' ? 0.18 : 0.32);
   m.fx.update(t, TL); m.dirt.update(t, TL, camWorld ? m.group.worldToLocal(_cl.copy(camWorld)) : null);
   return F;
 }
-export function disposeMouth(m) { if (!m) return; m.fx.dispose(); m.dirt.dispose(); m.disc.geometry.dispose(); m.disc.material.dispose(); m.glow.material.dispose(); if (m.group.parent) m.group.parent.remove(m.group); }
+export function disposeMouth(m) { if (!m) return; m.fx.dispose(); m.dirt.dispose(); m.relief.dispose(); m.disc.geometry.dispose(); m.disc.material.dispose(); m.glow.material.dispose(); if (m.group.parent) m.group.parent.remove(m.group); }

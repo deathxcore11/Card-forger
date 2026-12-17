@@ -155,7 +155,7 @@ export function musicClock(t) {       // the band sounding at audio time t (defa
 // playing set's next bar line, and the old set fades out over two bars. The same set: gains and tempo move only on bar lines, so a layer never comes in off the beat.
 // Only the layers that sound are decoded and running (29 Nov, weak devices). A layer that comes in later starts on a bar line at the exact loop offset of the others (musicPos, from the
 // set's start and every key change since, so the stems stay sample-locked), and one that has been silent for 4 bars stops (its buffer stays while the cache has room).
-// st: { scene: 'stage' | 'boss' | 'gate' | 'overtime', map (key or code, e.g. 'MU03'), time, mods 0..4, speed 0..1, gear 1..5, overdrive, bossHp 0..1 }
+// st: { scene: 'stage' | 'boss' | 'gate' | 'arena' | 'overtime', seals, exposed, map (key or code, e.g. 'MU03'), time, mods 0..4, speed 0..1, gear 1..5, overdrive, bossHp 0..1 }
 const BAD_SETS = new Set(), MENU_SETS = new Set(['title', 'select', 'shop']);
 const AHEAD = 0.1;       // a bar line is handled up to 0.1 s ahead (a 20 fps frame still makes it); a key change or a new layer never goes in once it is under 10 ms away
 const posAt = (M, t) => { const a = t < M.ax.t ? M.ax0 : M.ax; return a.p + (t - a.t) * a.r; };       // seconds of music (buffer time) since the set started, at audio time t

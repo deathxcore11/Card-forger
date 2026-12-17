@@ -1,4 +1,5 @@
 // The six Spell leftovers (Randall's yes, 5 Dec 5:59 PM ET; plan doc "After Sleeves: six Spell leftovers"): Card Storm feeds Sleeves, Gust Spring, no Rewind row,
+import { fileURLToPath } from 'node:url';
 // Oren's Bound Pages and Bound Folio on Sleeves, the nine creatures say what their attacks do, and a Sleeve pick plays the rider's Sleeve on clip.
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
@@ -31,7 +32,7 @@ test('Gust Spring keeps its id and effect; no item, boon or stat says Spell rech
   assert.ok(!STAT_INFO.some(s => /Rewind|recharge/i.test(s.label) || s.mod === 'trapRecharge')); assert.equal(STAT_INFO.length, STAT_N); STAT_INFO.forEach((s, i) => assert.equal(s.id, i, s.label + ' sits at its id'));
   for (const [, ids] of STAT_GROUPS) for (const id of ids) assert.ok(STAT_INFO[id], 'group id ' + id);
   const walk = d => readdirSync(d).flatMap(f => { const p = d + '/' + f; return statSync(p).isDirectory() ? walk(p) : p.endsWith('.js') ? [p] : []; });
-  const hits = walk(new URL('../src', import.meta.url).pathname).filter(p => /trapRecharge/.test(readFileSync(p, 'utf8'))); assert.deepEqual(hits, [], 'no trapRecharge left');
+  const hits = walk(fileURLToPath(new URL('../src', import.meta.url))).filter(p => /trapRecharge/.test(readFileSync(p, 'utf8'))); assert.deepEqual(hits, [], 'no trapRecharge left');
   for (const [id, b] of Object.entries(BLESSINGS)) if (!b.cut) assert.ok(!/\bSpells?\b/.test(b.name + ' ' + (b.text || '')), id);
 });
 

@@ -39,7 +39,7 @@ let GROUND_RATE = 1;
 export function setGroundRate(k) { GROUND_RATE = Number.isFinite(k) && k > 0 ? k : 1; }
 export function mountainFog(mat) {
   const prev = mat.onBeforeCompile, key = mat.customProgramCacheKey ? mat.customProgramCacheKey.bind(mat) : () => '';
-  mat.onBeforeCompile = sh => { if (prev) prev(sh); if (!sh.fragmentShader.includes('0.0, 1.00);')) return; sh.fragmentShader = sh.fragmentShader.replace('0.0, 1.00);', '0.0, mix(1.0, mix(0.42, 0.74, smoothstep(500.0, 4200.0, fogDepth)), smoothstep(34.0, 46.0, vWP.y)));'); };       // layered: a near range keeps more of its colour than the peaks behind it
+  mat.onBeforeCompile = sh => { if (prev) prev(sh); if (!sh.fragmentShader.includes('0.0, 1.00);')) return; sh.fragmentShader = sh.fragmentShader.replace('0.0, 1.00);', '0.0, mix(1.0, mix(0.57, 0.79, smoothstep(500.0, 4200.0, fogDepth)), smoothstep(34.0, 46.0, vWP.y)));'); };       // layered: a near range keeps more of its colour than the peaks behind it
   mat.customProgramCacheKey = () => key() + 'mtnfog';
 }
 
@@ -81,7 +81,7 @@ export function buildOpen(map, look) {
   // the block look (?blocks=1), the mock's rule: square cells 24 cm wide (4 blocks), each cell's height snapped to whole 6 cm blocks, so every top is flat and level and every wall
   // a vertical rectangle. One sand tone (c09c66) with a slow soft drift of a few per cent, step sides at 88 per cent of the top, lit as the tops are (no dark wedges). Equal tops merge along a row,
   // equal walls along an edge. Under a park piece's ramp the columns are kept below its treads. The sim walks and rides the smooth unsnapped surface (unchanged).
-  const SAND_B = 0xc09c66, BQ = 0.06;
+  const SAND_B = 0xbe956b, BQ = 0.06;
   const sandBlock = (x, z, k) => plaza(x, z) ? dim(plaza(x, z), k) : (OWN_G ? dim(ownBlock(x, z), k) : dim(SAND_B, (0.97 + 0.06 * vnoise(91, x / 90, z / 90)) * k));
   setPlaceSand((x, z) => (OWN_G ? ownBlock(x, z) : dim(SAND_B, 0.97 + 0.06 * vnoise(91, x / 90, z / 90))));
   const pieceCaps = (x0, z0) => { const out = []; if (!map.dressCell) return out; const Q2 = 256; for (let qz = Math.floor((z0 - 20) / Q2); qz <= Math.floor((z0 + CHK + 20) / Q2); qz++) for (let qx = Math.floor((x0 - 20) / Q2); qx <= Math.floor((x0 + CHK + 20) / Q2); qx++) { const D = map.dressCell(qx, qz); for (const q of D.kickers || []) out.push(['k', q]); for (const q of D.quarters || []) out.push(['q', q]); } return out; };
@@ -110,11 +110,11 @@ export function buildOpen(map, look) {
       }
       else if (J.st === 2) { const i = J.r;
     for (let j = 0; j < M;) { const a = Hq[j * M + i], b = Hq[j * M + i + 1]; if (a === b || a !== a || b !== b) { j++; continue; } let e = j + 1; while (e < M && e - j < 32 && Hq[e * M + i] === a && Hq[e * M + i + 1] === b && (!PC || PC[e * M + i + (a > b ? 0 : 1)] === PC[j * M + i + (a > b ? 0 : 1)])) e++;
-      const x = x0 + (i + 1) * c, lo = Math.min(a, b), hi = Math.max(a, b); Bd.quadN([x, lo - 0.002, z0 + j * c - 0.002], [x, lo - 0.002, z0 + e * c + 0.002], [x, hi + 0.002, z0 + e * c + 0.002], [x, hi + 0.002, z0 + j * c - 0.002], [a > b ? 1 : -1, 0, 0], UP, pcol(i + (a > b ? 0 : 1), j, 0.88) || sandBlock(x, z0 + j * c, 0.88)); j = e; }       // walls facing x
+      const x = x0 + (i + 1) * c, lo = Math.min(a, b), hi = Math.max(a, b); Bd.quadN([x, lo - 0.002, z0 + j * c - 0.002], [x, lo - 0.002, z0 + e * c + 0.002], [x, hi + 0.002, z0 + e * c + 0.002], [x, hi + 0.002, z0 + j * c - 0.002], [a > b ? 1 : -1, 0, 0], UP, pcol(i + (a > b ? 0 : 1), j, 0.88) || sandBlock(x, z0 + j * c, OWN_G ? 0.88 : 0.96)); j = e; }       // walls facing x
       }
       else if (J.st === 3) { const j = J.r;
     for (let i = 0; i < M;) { const a = Hq[j * M + i], b = Hq[(j + 1) * M + i]; if (a === b || a !== a || b !== b) { i++; continue; } let e = i + 1; while (e < M && e - i < 32 && Hq[j * M + e] === a && Hq[(j + 1) * M + e] === b && (!PC || PC[(j + (a > b ? 0 : 1)) * M + e] === PC[(j + (a > b ? 0 : 1)) * M + i])) e++;
-      const z = z0 + (j + 1) * c, lo = Math.min(a, b), hi = Math.max(a, b); Bd.quadN([x0 + i * c - 0.002, lo - 0.002, z], [x0 + e * c + 0.002, lo - 0.002, z], [x0 + e * c + 0.002, hi + 0.002, z], [x0 + i * c - 0.002, hi + 0.002, z], [0, 0, a > b ? 1 : -1], UP, pcol(i, j + (a > b ? 0 : 1), 0.88) || sandBlock(x0 + i * c, z, 0.88)); i = e; }       // walls facing z
+      const z = z0 + (j + 1) * c, lo = Math.min(a, b), hi = Math.max(a, b); Bd.quadN([x0 + i * c - 0.002, lo - 0.002, z], [x0 + e * c + 0.002, lo - 0.002, z], [x0 + e * c + 0.002, hi + 0.002, z], [x0 + i * c - 0.002, hi + 0.002, z], [0, 0, a > b ? 1 : -1], UP, pcol(i, j + (a > b ? 0 : 1), 0.88) || sandBlock(x0 + i * c, z, OWN_G ? 0.88 : 0.96)); i = e; }       // walls facing z
       }
       else {
     { const edge = (len, H, P, out) => { for (let k = 0; k < len;) { const h = H(k); if (h !== h) { k++; continue; } let e = k + 1; while (e < len && e - k < 32 && H(e) === h) e++; const [p0, p1] = P(k, e); Bd.quadN([p0[0], h - 2.4, p0[1]], [p1[0], h - 2.4, p1[1]], [p1[0], h, p1[1]], [p0[0], h, p0[1]], out, UP, sandBlock(p0[0], p0[1], 0.88)); k = e; } };       // the chunk's own edge walls, 2.4 m down: where the next chunk steps lower there is sand, not a dark seam

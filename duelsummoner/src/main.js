@@ -5,8 +5,8 @@ import { setMissingKits } from './view/placeView.js';
 import { PARK_FILES } from './data/parks/index.js';
 import SKY_SPEC from './data/parks/desert-sky.js';
 import { skyArm, enterSky, skyFor } from './sim/sky.js';
-import { LAND_DROP, SKY_MODELS, skyModelsWanted, skyArena, skyAhead, skyReady, skyKeyOfRun, skySameArena, skyPrep } from './view/skyview.js';
-const placeKitIds = id => { const out = new Set(); if (id === 'desert') for (const sp of [SKY_SPEC]) { for (const m of sp.mesh || []) if (m.k === 'kit' && m.id) out.add(m.id); for (const op of sp.ops || []) if (op[0] === 'kit') out.add(op[1]); }       /* the sky arena's pieces too */ for (const sp of PARK_FILES[id] || []) { for (const m of sp.mesh || []) if (m.k === 'kit' && m.id) out.add(m.id); for (const op of sp.ops || []) if (op[0] === 'kit') out.add(op[1]); } return [...out]; };
+import { lightSeat, LAND_DROP, SKY_MODELS, skyModelsWanted, skyArena, skyAhead, skyReady, skyKeyOfRun, skySameArena, skyPrep } from './view/skyview.js';
+const placeKitIds = id => { const out = new Set(); if (id === 'desert') for (const sp of [SKY_SPEC]) { for (const m of sp.mesh || []) if (m.k === 'kit' && m.id) out.add(m.id); for (const op of sp.ops || []) if (op[0] === 'kit') out.add(op[1]); }       /* the sky arena's pieces too */ for (const sp of [...(PARK_FILES[id] || []), ...(id === 'desert' ? SQUARES_BAKED.specs : [])]) { for (const m of sp.mesh || []) if (m.k === 'kit' && m.id) out.add(m.id); for (const op of sp.ops || []) if (op[0] === 'kit') out.add(op[1]); } return [...out]; };
 import { setEnemyModels, setBossModel } from './view/actors.js';
 import { THEMES as THEMES_ALL, GYM_KIT } from './data/themes.js';
 import { audio, initAudio, setVolumes, play, musicPlan, musicSting, setAmbience, carve, stopCarve, preload, beat, musicClock, setRoom, loopStart, musicAccents, muffle } from './view/audio.js';
@@ -25,6 +25,7 @@ import { buildHorizon } from './view/horizon.js';
 import { loadFusionBodies, chimeraState } from './view/chimera.js';
 import { CFG } from './data/config.js';
 import { devParam, devQuery, devGlobal, exposeDev, pageWord, pageSearch, pageHash } from './core/devgate.js';
+import { PLAYER } from './core/build.js';
 import { benchHost, bootBench } from './core/bench.js';
 const DQ = devQuery();       // the dev words of the address ('' in a player build): every ?word test below reads this, never the address itself
 if (pageWord('thor') === '1' && window.top === window) location.replace('thor.html' + pageSearch().replace(/([?&])thor=1&?/, '$1').replace(/[?&]$/, ''));       // ?thor=1: the AYN Thor's two screens at their real sizes, the game on top and the ride panel below (thor.html)
@@ -38,7 +39,7 @@ import { buildMapMesh } from './view/mapMesh.js';
 import { chooseStartYaw } from './view/startview.js';
 import { frontState, frontStep, frontCam, frontEntryZoom, FRONT_POSE } from './view/frontCam.js';
 import { jumpToStage } from './sim/stages.js';
-import { loadVortex, vortexReady, buildMouth, poseMouth, disposeMouth } from './view/mouthintro.js';
+import { loadVortex, vortexReady, buildMouth, poseMouth, disposeMouth, presentRider } from './view/mouthintro.js';
 import { mouthId, seenKey, mouthTimeline, playLength, timeAt, mouthSpot, riderAt, camAt, smooth } from './view/mouthplan.js';
 import { prewarmStage } from './gen/v2/stagemap.js';
 import { buildGateSeal } from './view/gateseal.js';
@@ -53,7 +54,8 @@ import { viewH as openViewH } from './gen/open/terrain.js';
 import { solidAt as solidAtCol } from './sim/colliders.js';
 const bars = new Bars();
 import { buildScenery } from './view/scenery.js';
-import { buildGrass, detailLevel } from './view/grass.js';
+import { EDGES, LIGHT } from './view/finish.js';
+import { buildGrass, detailLevel, sceneScale } from './view/grass.js';
 import { Composite } from './view/composite.js';
 import { OWN as OWN_NS } from './view/ownfx.js';
 const OWN_UNI = OWN_NS.uni;
@@ -70,6 +72,9 @@ import { ownColour } from './view/fxcolour.js';
 import { LeyThreads } from './view/threads.js';
 import { Actors } from './view/actors.js';
 import { ChaseCamera } from './view/camera.js';
+import { fitSkyDisc } from './view/field-chart.js';
+import { showQuick, quickPad, quickKeys } from './view/quick-look.js';
+import { clearPin } from './ui/line-pin.js';
 import { Minimap, setMinimapTheme } from './view/minimap.js';
 import { createParkObjView, PARK_OBJ_MODELS } from './view/parkObjView.js';
 import { buildDoor } from './view/doorview.js';
@@ -82,7 +87,7 @@ import { parseTrickTest, mountTrickLine } from './view/tricktest.js';
 import { shrineCourse } from './gen/world/world.js';
 import { drawHud, showFlash, showBanner, dropBanner, clearBanners, drawStatPanel, inputMode, rideBanked } from './view/hud.js';
 import { keyWords } from './ui/prompts.js';
-import { renderPause, setTab as pauseTab, bindHolds, matHtml, statRows } from './view/pause.js';
+import { renderPause, setTab as pauseTab, bindHolds } from './view/pause.js';
 import { deviceClass } from './ui/device.js';
 import { defaultFor } from './ui/settings-schema.js';
 import { showOffer, offerKey, offerGuard } from './view/offer.js';
@@ -98,7 +103,9 @@ import { Props } from './view/props.js';
 import { quantise, emptyRecord } from './sim/input.js';
 import { loadSave, recordRun, writeSave, freshSave } from './core/save.js';
 import { createBrowserHost } from './core/host.js';
-import { simMeta, applyRun, unseal, diffUnlocked, mapRecord } from './core/meta.js';
+import { drawSeat } from './view/fifthSeat.js';
+import { seatAssets } from './data/fifthSeat.js';
+import { nextSeat, simMeta, applyRun, unseal, diffUnlocked, mapRecord } from './core/meta.js';
 import { showDeckBox, showLibrary } from './view/metaui.js';
 import { mountKit } from './ui/dsui-bridge.js';
 import { takeCode, MENU_REDRAW, MENU_PASS, MENU_LEAVE, MENU_BANISH } from './sim/input.js';
@@ -118,7 +125,7 @@ import { sealToasts } from './view/sealtoast.js';
 import { packReplay, deflateInBrowser } from './core/replay.js';
 import { boardUrl, sendAndFollow } from './core/board.js';
 import { KitTouch } from './core/kittouch.js';
-import { updateSee, SEE } from './view/seethrough.js';
+import { updateSee, SEE, clearSight } from './view/seethrough.js';
 import { tone } from './view/reveal.js';
 import { PadEdges, firstPad, move as padMove, press as padPressEl, adjust as padAdjust, back as padBack, hasBack as padHasBack, topRoot as padTopRoot, clearRing, ringEl } from './core/padnav.js';
 import { decideBack } from './core/backguard.js';
@@ -152,24 +159,23 @@ function fitFov() { const a = Math.max(0.3, camera.aspect || 1.78); baseV = vOf(
 const hemi = new T.HemisphereLight(0xdfe6f0, 0x6a5038, 0.74); scene.add(hemi);
 const sun = new T.DirectionalLight(0xffe2b0, 0.66); sun.position.set(60, 90, 30); scene.add(sun);
 
-// Low-res target and upscale (engine plan 0b). The scene is drawn into an internal render target and blitted to the canvas by one nearest-sampled quad at a whole-number scale:
-// s = max(2, round(screenHeight / 540)) device pixels per game pixel, internal size ceil(width / s) by ceil(height / s). Every game pixel is the same size; no CSS scaling. HUD and text stay at full resolution.
-const INTERNAL_TARGET = 540;
+// Render the world at the display's size up to the selected detail budget. HUD and input remain at full resolution.
 let lowRT = null, maskRT = null, blitScene = null, blitCam = null, blitQuad = null;
 const composite = new Composite(renderer); composite.on = detailLevel() !== 'low' && !/[?&]composite=0/.test(DQ);       // the composite path: on at Detail Medium and High, off at Low
 const blackTex = new T.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1, T.RGBAFormat); blackTex.needsUpdate = true;
 // the post material (engine plan 0c): nearest-sampled scene colour, then the palette snap: the colour is replaced by the nearest entry of the stage's palette (a 3D lookup), blended by `strength` (0 = off, 1 = full). Models, ground and walls get no dither; the strength starts at 0 until the owner has judged an A/B picture.
-const blitMat = new T.ShaderMaterial({ glslVersion: T.GLSL3, depthTest: false, depthWrite: false, uniforms: { tScene: { value: null }, tLut: { value: null }, strength: { value: 0 }, tGlow: { value: null }, uGlow: { value: 0 }, uDim: { value: 0 }, uDrain: { value: 0 }, uFlash: { value: new T.Vector4(0, 0, 0, 0) }, uTB: { value: new T.Vector3() }, uTBang: { value: new T.Vector3(0.4, 2.5, 4.6) }, uTBinfo: { value: new T.Vector4(1, 1, 1, 1) }, uDuel: { value: new T.Vector3(0.5, 0.5, 0) }, uTBh: { value: 0 }, uTBc: { value: new T.Color(0xf3e3c2) }, tMask: { value: null }, uImpact: { value: 0 }, uImpInv: { value: 0 }, uImpA: { value: new T.Color(0x141a40) }, uImpB: { value: new T.Color(0xf4f9ff) }, uVibeT: { value: 0 }, tDepth: { value: null }, uInvVP: { value: new T.Matrix4() }, uVis: { value: 0 }, uVisT: { value: 0 }, uVisP: { value: new T.Vector2(0, 0) }, uMist: { value: MIST.p }, uMistC: { value: MIST.c } },
+const blitMat = new T.ShaderMaterial({ glslVersion: T.GLSL3, depthTest: false, depthWrite: false, uniforms: { tScene: { value: null }, tLut: { value: null }, strength: { value: 0 }, tGlow: { value: null }, uGlow: { value: 0 }, uDim: { value: 0 }, uDrain: { value: 0 }, uFlash: { value: new T.Vector4(0, 0, 0, 0) }, uTB: { value: new T.Vector3() }, uTBang: { value: new T.Vector3(0.4, 2.5, 4.6) }, uTBinfo: { value: new T.Vector4(1, 1, 1, 1) }, uDuel: { value: new T.Vector3(0.5, 0.5, 0) }, uTBh: { value: 0 }, uTBc: { value: new T.Color(0xf3e3c2) }, tMask: { value: null }, uImpact: { value: 0 }, uImpInv: { value: 0 }, uImpA: { value: new T.Color(0x141a40) }, uImpB: { value: new T.Color(0xf4f9ff) }, uPortrait: { value: 0 }, uVibeT: { value: 0 }, tDepth: { value: null }, uInvVP: { value: new T.Matrix4() }, uVis: { value: 0 }, uVisT: { value: 0 }, uVisP: { value: new T.Vector2(0, 0) }, uMist: { value: MIST.p }, uMistC: { value: MIST.c } },
   vertexShader: 'out vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-  fragmentShader: 'precision highp float; precision highp sampler3D; uniform sampler2D tScene; uniform sampler2D tDepth; uniform mat4 uInvVP; uniform float uVis; uniform float uVisT; uniform vec2 uVisP; uniform vec4 uMist; uniform vec3 uMistC; uniform sampler2D tGlow; uniform sampler3D tLut; uniform float strength; uniform float uGlow; uniform float uDim; uniform float uDrain; uniform vec4 uFlash; uniform vec3 uTB; uniform vec3 uTBang; uniform vec4 uTBinfo; uniform vec3 uDuel; uniform float uTBh; uniform vec3 uTBc; uniform sampler2D tMask; uniform float uImpact; uniform float uImpInv; uniform vec3 uImpA; uniform vec3 uImpB; uniform float uVibeT; in vec2 vUv; layout(location = 0) out vec4 outColor; void main() { vec2 uvS = vUv; vec2 px = uTBinfo.xy; if (uTBh > 0.5) { vec2 p = (vUv - uDuel.xy) * px; float rr = length(p), ang = atan(p.y, p.x), t = mod(ang - uTBang.x, 6.2832), r1 = mod(uTBang.y - uTBang.x, 6.2832), r2 = mod(uTBang.z - uTBang.x, 6.2832); int k = t < r1 ? 0 : (t < r2 ? 1 : 2); float sh = k == 0 ? uTB.x : (k == 1 ? uTB.y : uTB.z), ra = k == 0 ? uTBang.x : (k == 1 ? uTBang.y : uTBang.z); if (rr > uDuel.z && sh > 0.0) uvS = vUv - vec2(cos(ra), sin(ra)) * sh / px; } vec4 sc = texture(tScene, uvS); if (uTBh > 0.5 && (texture(tMask, uvS).r > 0.5 || texture(tMask, vUv).r > 0.5)) sc = texture(tScene, vUv); vec3 c = sc.rgb; if (uTBh > 0.5) { vec2 p2 = (vUv - uDuel.xy) * px, q = vUv / uTBinfo.zw - 0.5; if (max(abs(q.x), abs(q.y)) > 0.3) { for (int j = 0; j < 3; j++) { float ra2 = j == 0 ? uTBang.x : (j == 1 ? uTBang.y : uTBang.z); vec2 dr = vec2(cos(ra2), sin(ra2)); float al = dot(p2, dr), pd = abs(p2.x * dr.y - p2.y * dr.x); if (al > 0.0 && pd < (uTB.x > 0.0 ? 1.5 : 0.6)) c = uTBc; } } } if (uGlow > 0.0) c += floor(texture(tGlow, vUv).rgb * 6.0 + 0.5) / 6.0 * uGlow; if (uDrain > 0.0) c = mix(c, vec3(dot(c, vec3(0.299, 0.587, 0.114))), uDrain * step(0.9, sc.a)); c *= 1.0 - uDim * step(0.9, sc.a); c = mix(c, uFlash.rgb, uFlash.a); if (uImpact > 0.5 && length((vUv - uDuel.xy) * uTBinfo.xy) > max(uDuel.z, 1.0)) { float lm = dot(c, vec3(0.299, 0.587, 0.114)); c = uImpInv > 0.5 ? ((sc.a < 0.5 || lm > 0.8) ? uImpB : uImpA) : (lm > 0.42 ? uImpB : uImpA); } ' + MIST_GLSL + 'if (uVis > 0.0) { float dz = texture(tDepth, vUv).x; vec4 w4 = uInvVP * vec4(vUv / uTBinfo.zw * 2.0 - 1.0, dz * 2.0 - 1.0, 1.0); vec3 wp = w4.xyz / w4.w; float dP = length(wp.xz - uVisP); if (dz < 0.99999) { float bd = sin(wp.y * 1.3 - uVisT * 0.7 + sin(wp.x * 0.06 + uVisT * 0.1) * 2.0 + wp.z * 0.07); float ln = smoothstep(0.9, 1.0, bd) * exp(-dP * 0.006); vec3 pal = mix(vec3(0.5), 0.5 + 0.5 * cos(6.2832 * (vec3(0.0, 0.33, 0.67) + wp.y * 0.024 + dP * 0.007 - uVisT * 0.03)), 1.0 - smoothstep(160.0, 640.0, dP)); float hot = 1.0 - 0.75 * smoothstep(0.45, 0.95, dot(c, vec3(0.299, 0.587, 0.114))); c = mix(c, c * (0.6 + 0.52 * pal), 0.5 * uVis); c += pal * ln * 0.2 * uVis * hot; } else { vec2 sd = vUv / uTBinfo.zw - 0.5; float ka = abs(mod(atan(sd.y, sd.x) + uVisT * 0.015, 0.7854) - 0.3927), f = sin(ka * 9.0 + length(sd) * 7.0 - uVisT * 0.14) + sin(length(sd) * 13.0 + uVisT * 0.11); vec3 v = 0.5 + 0.5 * cos(6.2832 * (vec3(0.02, 0.36, 0.62) + f * 0.16 - uVisT * 0.012)); c = mix(c, c * 0.62 + v * 0.5, uVis * (0.22 + 0.2 * smoothstep(0.25, 1.0, abs(sin(f * 1.4))))); } } { float lmv = dot(c, vec3(0.299, 0.587, 0.114)); c += (0.5 + 0.5 * cos(6.2832 * (vUv.y * 0.6 + vUv.x * 0.35 + uVibeT) + vec3(0.0, 2.1, 4.2))) * 0.07 * smoothstep(0.6, 0.98, lmv) * step(0.9, sc.a); } if (strength > 0.0) { vec3 q = texture(tLut, clamp(c, 0.0, 1.0) * (31.0 / 32.0) + 0.5 / 32.0).rgb; c = mix(c, q, strength); } outColor = vec4(c, 1.0); }' });       // (the vision look's colour wash by height and distance fades out between 160 and 640 m: on the far range 2 to 3 km out it ran through a full cycle every few pixels and drew the mountains as horizontal stripes, 9 Dec)
+  fragmentShader: 'precision highp float; precision highp sampler3D; uniform sampler2D tScene; uniform sampler2D tDepth; uniform mat4 uInvVP; uniform float uVis; uniform float uVisT; uniform vec2 uVisP; uniform vec4 uMist; uniform vec3 uMistC; uniform sampler2D tGlow; uniform sampler3D tLut; uniform float strength; uniform float uGlow; uniform float uDim; uniform float uDrain; uniform vec4 uFlash; uniform vec3 uTB; uniform vec3 uTBang; uniform vec4 uTBinfo; uniform vec3 uDuel; uniform float uTBh; uniform vec3 uTBc; uniform sampler2D tMask; uniform float uImpact; uniform float uImpInv; uniform vec3 uImpA; uniform vec3 uImpB; uniform float uVibeT; uniform float uPortrait; in vec2 vUv; layout(location = 0) out vec4 outColor; void main() { vec2 uvS = vUv; vec2 px = uTBinfo.xy; if (uTBh > 0.5) { vec2 p = (vUv - uDuel.xy) * px; float rr = length(p), ang = atan(p.y, p.x), t = mod(ang - uTBang.x, 6.2832), r1 = mod(uTBang.y - uTBang.x, 6.2832), r2 = mod(uTBang.z - uTBang.x, 6.2832); int k = t < r1 ? 0 : (t < r2 ? 1 : 2); float sh = k == 0 ? uTB.x : (k == 1 ? uTB.y : uTB.z), ra = k == 0 ? uTBang.x : (k == 1 ? uTBang.y : uTBang.z); if (rr > uDuel.z && sh > 0.0) uvS = vUv - vec2(cos(ra), sin(ra)) * sh / px; } vec4 sc = texture(tScene, uvS); if (uTBh > 0.5 && (texture(tMask, uvS).r > 0.5 || texture(tMask, vUv).r > 0.5)) sc = texture(tScene, vUv); vec3 c = sc.rgb; ' + EDGES + LIGHT + 'if (uTBh > 0.5) { vec2 p2 = (vUv - uDuel.xy) * px, q = vUv / uTBinfo.zw - 0.5; if (max(abs(q.x), abs(q.y)) > 0.3) { for (int j = 0; j < 3; j++) { float ra2 = j == 0 ? uTBang.x : (j == 1 ? uTBang.y : uTBang.z); vec2 dr = vec2(cos(ra2), sin(ra2)); float al = dot(p2, dr), pd = abs(p2.x * dr.y - p2.y * dr.x); if (al > 0.0 && pd < (uTB.x > 0.0 ? 1.5 : 0.6)) c = uTBc; } } } if (uGlow > 0.0) c += texture(tGlow, vUv).rgb * 0.73 * uGlow; if (uDrain > 0.0) c = mix(c, vec3(dot(c, vec3(0.299, 0.587, 0.114))), uDrain * step(0.9, sc.a)); c *= 1.0 - uDim * step(0.9, sc.a); c = mix(c, uFlash.rgb, uFlash.a); if (uImpact > 0.5 && length((vUv - uDuel.xy) * uTBinfo.xy) > max(uDuel.z, 1.0)) { float lm = dot(c, vec3(0.299, 0.587, 0.114)); c = uImpInv > 0.5 ? ((sc.a < 0.5 || lm > 0.8) ? uImpB : uImpA) : (lm > 0.42 ? uImpB : uImpA); } ' + MIST_GLSL + 'if (uVis > 0.0) { float dz = texture(tDepth, vUv).x; vec4 w4 = uInvVP * vec4(vUv / uTBinfo.zw * 2.0 - 1.0, dz * 2.0 - 1.0, 1.0); vec3 wp = w4.xyz / w4.w; float dP = length(wp.xz - uVisP); if (dz < 0.99999) { float bd = sin(wp.y * 1.3 - uVisT * 0.7 + sin(wp.x * 0.06 + uVisT * 0.1) * 2.0 + wp.z * 0.07); float ln = smoothstep(0.9, 1.0, bd) * exp(-dP * 0.006); vec3 pal = mix(vec3(0.5), 0.5 + 0.5 * cos(6.2832 * (vec3(0.0, 0.33, 0.67) + wp.y * 0.024 + dP * 0.007 - uVisT * 0.03)), 1.0 - smoothstep(160.0, 640.0, dP)); float hot = 1.0 - 0.75 * smoothstep(0.45, 0.95, dot(c, vec3(0.299, 0.587, 0.114))); c = mix(c, c * (0.6 + 0.52 * pal), 0.5 * uVis); c += pal * ln * 0.2 * uVis * hot; } else { vec2 sd = vUv / uTBinfo.zw - 0.5; float ka = abs(mod(atan(sd.y, sd.x) + uVisT * 0.015, 0.7854) - 0.3927), f = sin(ka * 9.0 + length(sd) * 7.0 - uVisT * 0.14) + sin(length(sd) * 13.0 + uVisT * 0.11); vec3 v = 0.5 + 0.5 * cos(6.2832 * (vec3(0.02, 0.36, 0.62) + f * 0.16 - uVisT * 0.012)); c = mix(c, c * 0.62 + v * 0.5, uVis * (0.22 + 0.2 * smoothstep(0.25, 1.0, abs(sin(f * 1.4))))); } } { float lmv = dot(c, vec3(0.299, 0.587, 0.114)); c += (0.5 + 0.5 * cos(6.2832 * (vUv.y * 0.6 + vUv.x * 0.35 + uVibeT) + vec3(0.0, 2.1, 4.2))) * 0.024 * smoothstep(0.6, 0.98, lmv) * step(0.9, sc.a); } if (strength > 0.0) { vec3 q = texture(tLut, clamp(c, 0.0, 1.0) * (31.0 / 32.0) + 0.5 / 32.0).rgb; c = mix(c, q, strength); } outColor = vec4(c, 1.0); }' });       // (the vision look's colour wash by height and distance fades out between 160 and 640 m: on the far range 2 to 3 km out it ran through a full cycle every few pixels and drew the mountains as horizontal stripes, 9 Dec)
 function setPaletteStage(stage) { if (!blitMat.uniforms.tLut.value) { const t = new T.DataTexture3D(buildPaletteLUT(stage), 32, 32, 32); t.format = T.RGBAFormat; t.type = T.UnsignedByteType; t.minFilter = t.magFilter = T.NearestFilter; t.wrapR = t.wrapS = t.wrapT = T.ClampToEdgeWrapping; t.unpackAlignment = 1; t.needsUpdate = true; blitMat.uniforms.tLut.value = t; } else { const t = blitMat.uniforms.tLut.value; t.image.data = buildPaletteLUT(stage); t.needsUpdate = true; } }
 function resize() {
-  const dpr = window.devicePixelRatio || 1, dw = Math.max(1, Math.round(window.innerWidth * dpr)), dh = Math.max(1, Math.round(window.innerHeight * dpr)), s = Math.max(2, Math.round(dh / INTERNAL_TARGET)), bw = Math.max(1, Math.ceil(dw / s)), bh = Math.max(1, Math.ceil(dh / s));
+  const dpr = window.devicePixelRatio || 1, dw = Math.max(1, Math.round(window.innerWidth * dpr)), dh = Math.max(1, Math.round(window.innerHeight * dpr)), s = sceneScale(dw, dh, matchMedia('(pointer:coarse)').matches), bw = Math.max(1, Math.ceil(dw / s)), bh = Math.max(1, Math.ceil(dh / s));
   renderer.setPixelRatio(1); renderer.setSize(dw, dh, false);
   canvas.style.width = (dw / dpr) + 'px'; canvas.style.height = (dh / dpr) + 'px'; canvas.dataset.block = s; canvas.dataset.internal = bw + 'x' + bh;
-  if (!lowRT || lowRT.width !== bw || lowRT.height !== bh) {
+  const filter = detailLevel() === 'low' ? T.NearestFilter : T.LinearFilter;
+  if (!lowRT || lowRT.width !== bw || lowRT.height !== bh || lowRT.texture.magFilter !== filter) {
     if (lowRT) lowRT.dispose(); if (maskRT) maskRT.dispose(); maskRT = new T.WebGLRenderTarget(bw, bh, { minFilter: T.NearestFilter, magFilter: T.NearestFilter, depthBuffer: true, stencilBuffer: false, generateMipmaps: false }); blitMat.uniforms.tMask.value = maskRT.texture;
-    lowRT = new T.WebGLRenderTarget(bw, bh, { minFilter: T.NearestFilter, magFilter: T.NearestFilter, depthBuffer: true, stencilBuffer: true, generateMipmaps: false }); lowRT.depthTexture = new T.DepthTexture(bw, bh, T.UnsignedInt248Type); lowRT.depthTexture.format = T.DepthStencilFormat; blitMat.uniforms.tDepth.value = lowRT.depthTexture;       // the depth is kept as a texture: the vision look reads it to find each pixel's place in the world
+    lowRT = new T.WebGLRenderTarget(bw, bh, { minFilter: filter, magFilter: filter, depthBuffer: true, stencilBuffer: true, generateMipmaps: false }); lowRT.depthTexture = new T.DepthTexture(bw, bh, T.UnsignedInt248Type); lowRT.depthTexture.format = T.DepthStencilFormat; blitMat.uniforms.tDepth.value = lowRT.depthTexture;       // the depth is kept as a texture: the vision look reads it to find each pixel's place in the world
     if (!blitScene) { blitScene = new T.Scene(); blitCam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); blitQuad = new T.Mesh(new T.PlaneGeometry(2, 2), blitMat); blitQuad.frustumCulled = false; blitScene.add(blitQuad); }
     blitMat.uniforms.tScene.value = lowRT.texture; composite.resize(bw, bh);
   }
@@ -216,7 +222,7 @@ let ENEMY_PRE = '';       // the map's model prefix when it has its own enemy bo
   await loadMapModels([...PKIT, ...(TH.id === 'desert' ? SKY_MODELS : []), ...TH.dressing.kit, ...TH.far, ...(TH.farRange ? [TH.farRange] : []), ...TH.setpieces, ...en, ...park, ...(GYM ? GYM_KIT : [])]); const pg = k => (BLOCKS_M[k] ? blockMergedM(BLOCKS_M[k]) : null);
   setParkKit({ quarter: pg(park[0]), kicker: pg(park[1]), ledge: pg(park[2]), rail: pg(park[3]) }); placeKitIds_ = PKIT.slice(); setPlaceKit(PKIT.filter(k => BLOCKS_M[k]).map(k => ({ id: k, geo: blockMergedM(BLOCKS_M[k]) }))); setDressKit(TH.dressing.kit.filter(k => BLOCKS_M[k]).map(k => ({ id: k, geo: blockMergedM(BLOCKS_M[k]) })), (GYM ? GYM_KIT : [TH.central, ...TH.setpieces.filter(k => k !== TH.central)]).map(k => (BLOCKS_M[k] ? { id: k, geo: blockMergedM(BLOCKS_M[k]) } : null)));
   if (TH.id !== 'desert') setDressPalette(TH.ground); if (pre) { setEnemyModels(pre, k => !!BLOCKS_M[k]); ENEMY_PRE = pre; } } }       // a map's own kits (structures, far silhouettes, dressing, park pieces, enemies) from the baked models, before the first chunk is built; the desert is the default map
-assets.puff = await loadPuffTexture('assets/models/puff.png.b64');                // falls back to a drawn puff if the file is missing
+assets.puff = await loadPuffTexture(PLAYER ? null : 'assets/models/puff.png.b64'); // the player ships the drawn puff
 
 document.addEventListener('contextmenu', e => { if (!/^(INPUT|TEXTAREA)$/.test((e.target || {}).tagName)) e.preventDefault(); });       // no browser menu over the game or its overlays
 let menuAirOn = false, stageFogFar;       // (the start screen's clear air: menuAir below)
@@ -251,15 +257,27 @@ function syncSky() {
   if (key !== skyKey && !(skyMesh && skySameArena(key, skyKey) && !skyReady(key))) { if (skyMesh) { scene.remove(skyMesh); skyMesh.traverse(o => { if (o.geometry && !o.userData.keepGeo) o.geometry.dispose(); }); skyMesh = null; } skyKey = key; if (up) { skyMesh = skyArena(S, key); scene.add(skyMesh); } }       // the kit's models share their geometry with BLOCKS: kept
   skyAhead(S, game.map.key, skyKey, 24000);       // (10 units are about a microsecond of a desktop browser)
   if (skyMesh && skyMesh.userData.tick) skyMesh.userData.tick(game.t || 0);
+  if (up || sun.userData.seat78) { lightSeat(up, S, sun, hemi, curTheme); sun.userData.seat78 = up; }
+  if (up) E.skyMode.value = 3;
   const dy = up ? -LAND_DROP : 0;
-  for (const m of [mapMesh, sceneryGroup, grassMesh, waterMesh, seaMesh, gateSeal, doorMesh, farSil && farSil.group]) if (m) m.position.y = m === seaMesh ? (game.map.waterY || 0) + dy : dy;
+  for (const m of [mapMesh, sceneryGroup, grassMesh, waterMesh, seaMesh, gateSeal, doorMesh, farSil && farSil.group]) if (m) {
+    // The arena looks out over the cloud tops. Keep the desert below
+    // the clouds and restore each layer's own visibility on the way out.
+    if (up && m.userData.seatVisible === undefined) m.userData.seatVisible = m.visible;
+    if (up) m.visible = false;
+    else if (m.userData.seatVisible !== undefined) {
+      m.visible = m.userData.seatVisible;
+      m.userData.seatVisible = undefined;
+    }
+    m.position.y = m === seaMesh ? (game.map.waterY || 0) + dy : dy;
+  }
   if (up) groundLife.mesh.visible = false;
 }
 let startYawDue = false;       // a new run turns the camera to the start view even when its map is the one already built (the menu backdrop with the same seed)
 let farSil = null, farKey = null, curTheme = null;
 function farTick() { if (!game.map || !game.map.big || farKey === game.map.key + '|' + game.stage) return; farKey = game.map.key + '|' + game.stage; if (farSil) scene.remove(farSil.group); if (!mapMesh || !mapMesh.userData.colour) { farKey = null; return; } farSil = { group: buildHorizon(game.map, mapMesh.userData.colour, heightAt(game.map.spawn.x, game.map.spawn.z), (game.seed | 0) + game.stage * 7919, curTheme) }; scene.add(farSil.group); window.__farSil = farSil.group.userData.list; }       // the horizon range with the map's far landmarks standing in it (the old floating far silhouettes are gone)
 function syncMap() {                                                       // the stage's map was generated by the sim; build its mesh and minimap once
-  if (startYawDue && game.map) { startYawDue = false; if (game.map.v2) input.yaw = chooseStartYaw(game.map); }
+  if (startYawDue && game.map) { startYawDue = false; if (game.sky && game.sky.rails) input.yaw = Math.PI; else if (game.map.v2) input.yaw = chooseStartYaw(game.map); }
   if (game.map.key === viewMapKey) return; viewMapKey = game.map.key;
   if (mapMesh) { scene.remove(mapMesh); mapMesh.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
   let look = lookFor(game.mode === 'classic' ? 0 : game.stage || 0);
@@ -351,7 +369,7 @@ function applySettings() {
   { const fr = s.frameRate !== undefined ? s.frameRate : defaultFor('frameRate', deviceClass()); fpsCap = [30, 60, 90, 120].includes(+fr) ? +fr : 0; }       /* Settings > Frame rate; 'match' (the PC default) runs at the display's own rate: 120 or 144 Hz screens are never held at 60 */ for (const el of document.querySelectorAll('.setFps')) el.value = fpsCap;
   fovSetting = Math.max(80, Math.min(115, +s.fov || 100)); fitFov(); for (const el of document.querySelectorAll('.setFov')) el.value = fovSetting; for (const el of document.querySelectorAll('.setFovV')) el.textContent = fovSetting;
   { const cls = deviceClass(), V = (id, d) => { const v = s[id]; if (v !== undefined) return v; const dv = defaultFor(id, cls); return dv === null || dv === undefined ? d : dv; }; window.__dsGlyphs = V('glyphs', 'auto'); fx.dmgMode = V('damageNumbers', 'all'); if (actors.own) actors.own.setOpacity(V('fxOpacity', 'auto'));       /* Options > Visual > Effects (5 Dec plan) */ fx.gentle = !!s.reduceMotion || (devParam('moments') || V('bigMoments', 'full')) !== 'full'; /* Big moments: Full by default; Reduce motion forces Gentle */ window.__dsMarker = V('duelistMarker', true) !== false; input.mult = { pad: V('lookSpeed', 5) / 5, drag: V('dragLook', 5) / 5, mouse: V('mouseLook', 5) / 5 }; const il = V('invertLook', 'none'); input.inv = { pad: { x: il === 'horizontal' || il === 'both', y: il === 'vertical' || il === 'both' }, drag: { x: il === 'horizontal' || il === 'both', y: il === 'vertical' || il === 'both' }, mouse: { x: false, y: !!V('invertMouse', false) } }; window.__dsVib = V('vibration', 70) / 100; window.__dsRideLayout = V('rideLayout', 'classic'); window.__dsRideHelpers = V('rideHelpers', 'on') !== 'off'; window.__dsRideCam = ({ off: 0, gentle: 1.4, strong: 3 })[V('camAssist', 'gentle')] || 0;       /* Camera assist: on the card the camera eases round behind the heading */ }
-  window.__dsDetail = s.detail === 'low' || s.detail === 'medium' || s.detail === 'high' ? s.detail : null; composite.on = detailLevel() !== 'low' && !/[?&]composite=0/.test(DQ); for (const el of document.querySelectorAll('.setDetail button')) el.classList.toggle('on', el.dataset.v === detailLevel());       // Detail: Low drops the composite pass and the blade grass; it applies live to the composite and to the next stage's grass
+  const oldDetail = detailLevel(); window.__dsDetail = s.detail === 'low' || s.detail === 'medium' || s.detail === 'high' ? s.detail : null; if (oldDetail !== detailLevel()) resize(); composite.on = detailLevel() !== 'low' && !/[?&]composite=0/.test(DQ); for (const el of document.querySelectorAll('.setDetail button')) el.classList.toggle('on', el.dataset.v === detailLevel());       // Detail: Low drops the composite pass and the blade grass; it applies live to the composite and to the next stage's grass
   for (const el of document.querySelectorAll('.setRM')) el.checked = !!s.reduceMotion;
   for (const el of document.querySelectorAll('.setShake')) { el.value = s.shake; el.disabled = !!s.reduceMotion; }
   for (const el of document.querySelectorAll('.setShakeV')) el.textContent = s.reduceMotion ? 'off' : s.shake;
@@ -377,7 +395,7 @@ function setMode(m) {
   MODE = m; if (m !== 'start') window.__dsHideRider = false; input.enabled = m === 'play'; clearRing(); document.body.dataset.mode = m; if (m !== 'play') clearBanners(); if (m === 'start' || m === 'dead') sealToast.clear();          // the run HUD hides under the menus (see the data-mode rules in index.html)
   for (const [id, mm] of [['startScreen', 'start'], ['pauseScreen', 'pause'], ['deadScreen', 'dead'], ['offerScreen', 'offer']]) $(id).classList.toggle('on', m === mm && !(mm === 'offer' && kit && kit.wants(game)));
   if (m !== 'play' && document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
-  $('hint').textContent = m === 'play' && !document.pointerLockElement && !(touch && touch.isTouch) && !firstPad() ? 'Click the map to look around' : ''; if (touch) touch.setEnabled(m === 'play');
+  $('hint').textContent = m === 'play' && !document.pointerLockElement && !(touch && touch.isTouch) && !firstPad() ? 'Click to look around' : ''; if (touch) touch.setEnabled(m === 'play');
   if (m === 'pause') renderPause(game);
   if (kit) kit.mode(m, game);
   last = 0;
@@ -395,7 +413,9 @@ function fuseShow(id) {
   el.classList.remove('fu'); void el.offsetWidth; el.classList.add('fu'); clearTimeout(fuseShow.t); fuseShow.t = setTimeout(() => el.classList.remove('fu'), 1900);
 }
 function beginNow(mode, sel) {
+  clearPin();
   sealToast.clear();
+  game.opts.practice78 = (sel && sel.practice78) | 0;
   sel = sel || {};
   { const M = MAPS_ALL.find(m => m.id === (sel.map || 'ruins')), want = (M && M.theme) || 'desert'; if (sel.map && want !== BOOT_THEME && !sel.resumed) { try { window.name = 'ds-start:' + JSON.stringify({ mode: typeof mode === 'string' ? mode : 'run', sel: Object.assign({}, sel, { resumed: true }) }); } catch (e) { /* no window name */ } writeSave(host, save); const s = pageSearch().replace(/[?&](map|theme|gym)=[^&]*/g, '').replace(/^&/, '?'); try { history.replaceState(GUARD, '', location.pathname + s + '#' + want); } catch (e) { location.hash = want; } loadingScreen.classList.add('on'); location.reload(); return; } }       // another map's world (its structures, enemies and ground) is loaded when the page starts, so picking it restarts the page on that map and the run begins as soon as it is up
   if (sel.duelist) pickDuelist(sel.duelist);
@@ -403,9 +423,11 @@ function beginNow(mode, sel) {
   game.opts.terrain = RUN_OPEN ? 'open' : undefined; game.opts.arch = RUN_ARCH;       // a run builds its own map; only the menu backdrop is always the open desert
   game.opts.mode = typeof mode === 'string' ? mode : 'run'; game.opts.world = 'regions'; game.opts.autoLoot = true; game.opts.itemArt = true; game.opts.difficulty = sel.difficulty || save.settings.difficulty; game.opts.oaths = sel.oaths || []; game.opts.map = sel.map || 'ruins';
   game.opts.rideAssist = inputMode() === 'touch' && window.__dsRideHelpers !== false; game.opts.autoGrind = !(inputMode() === 'touch' && window.__dsRideHelpers === false);       // Riding helpers (touch): landing assist and auto-grind, each off with the setting
-  save.last = { duelist, map: game.opts.map, diff: game.opts.difficulty, time: 0 }; writeSave(host, save);       // what the start screen and the menus show next time: this duelist in this map
+  if (!game.opts.practice78) { save.last = { duelist, map: game.opts.map, diff: game.opts.difficulty, time: 0 }; writeSave(host, save); }       // what the start screen and the menus show next time: this duelist in this map
   { const owned = save.meta.boards || ['plain-back', 'sun-back', 'tide-back']; game.opts.board = owned.includes(save.meta.board) ? save.meta.board : 'plain-back'; }       // the card back you ride       // Card Riding landing assist: on for touch (Flow x1 and x2 only)
-  if (!diffUnlocked(save.meta, game.opts.map, game.opts.difficulty)) { game.opts.difficulty = 'easy'; if (save.settings.difficulty !== 'easy' && !diffUnlocked(save.meta, game.opts.map, save.settings.difficulty)) save.settings.difficulty = 'easy'; }       // a locked difficulty can never be the one played (debug starts and old saves included)
+  if (!game.opts.practice78 && !diffUnlocked(save.meta, game.opts.map, game.opts.difficulty)) { game.opts.difficulty = 'easy'; if (save.settings.difficulty !== 'easy' && !diffUnlocked(save.meta, game.opts.map, save.settings.difficulty)) save.settings.difficulty = 'easy'; }       // a locked difficulty can never be the one played (debug starts and old saves included)
+  game.opts.seat78 = nextSeat(save.meta, game.opts, sel.trial78);
+  if (game.opts.difficulty==='hard' && game.opts.map==='ruins' && game.opts.practice78!==4 || game.opts.seat78) loadMapModels(seatAssets(game.opts.seat78));
   { const q = (/[?&]court=([a-z]+)/.exec(DQ) || [])[1];       // the Court: a god is met only in a Hard run where its own way in is done (src/sim/court-ways.js, UNLOCK-15; its summons load then, onEvent courtway). ?court=<god> meets one in any run
     game.opts.court = COURT_GODS.includes(q) ? q : null;
     if (game.opts.court) loadMapModels(godDeck(game.opts.court)); }       // its four Court God summons, loaded long before the fight
@@ -428,7 +450,7 @@ function pickDuelist(id) { duelist = id; }
 let mouthI = null; const mouthHold = 14;       // the sim's own cap on the wait, past any load and the longest opening
 function mouthWant() {
   if (mouthI) mouthEnd(true);
-  const m = game.opts.mode, ok = RUN_OPEN && (m === 'run' || m === 'quick') && !game.opts.test && !game.opts.gym && !PROOF && devParam('mouth') !== '0';       // (mouth=0: a dev visit without it)
+  const m = game.opts.mode, ok = RUN_OPEN && !(game.opts.practice78 > 1) && (m === 'run' || m === 'quick') && !game.opts.test && !game.opts.gym && !PROOF && devParam('mouth') !== '0';       // (mouth=0: a dev visit without it)
   game.opts.intro = ok ? mouthHold : 0; if (!ok) return;
   const time = themeFor(game.opts.theme, 0).time, id = mouthId(duelist, time), key = seenKey(game.opts.map, time), seen = save.meta.mouthsSeen || (save.meta.mouthsSeen = []), rm = !!save.settings.reduceMotion;
   const mode = seen.includes(key) ? 'cut' : rm ? 'reduce' : 'full'; if (!seen.includes(key)) { seen.push(key); writeSave(host, save); }       // seen once it has started: a skip still counts
@@ -479,7 +501,7 @@ function mouthCam() {
   if (I.tail) { const e = smooth(Math.min(1, I.tail.k)); camera.position.lerpVectors(I.tail.pos, camera.position, e); _mq.copy(camera.quaternion); camera.quaternion.copy(I.tail.q).slerp(_mq, e); return; }
   if (!I.pose) return;
   const S = I.spot, TL = I.TL, t = I.t, g = I.m.group.position, rx = -S.dz, rz = S.dx, C = camAt(t, TL, I.rm || I.mode === 'cut'), R = I.rider;       // (dx, dz): out of the mouth toward the spawn; (rx, rz) to its right
-  const n = I.rm || I.mode === 'cut' ? 0 : I.pose.ground, tt = performance.now() / 1000, j = n * 0.045;       // the soft ground shake: a slow, smooth wobble, never a jolt
+  const n = I.rm || I.mode === 'cut' ? 0 : I.pose.ground, tt = performance.now() / 1000, j = n * 0.021;       // the soft ground shake: a slow, smooth wobble, never a jolt
   _mo.position.set(I.sx + S.dx * C.d + rx * C.side + j * Math.sin(tt * 31), I.sy + C.h + j * Math.sin(tt * 37 + 1.3), I.sz + S.dz * C.d + rz * C.side + j * Math.sin(tt * 29 + 2.1));
   _mS.set(g.x, g.y + 4.2 + C.lift * 0.8, g.z); _mL.set(g.x + S.dx * R.z, I.sy + 1.2 + R.y * 0.5, g.z + S.dz * R.z); _mS.lerp(_mL, C.look); _mo.lookAt(_mS);
   if (C.fall <= 0) camera.position.copy(_mo.position);
@@ -521,7 +543,7 @@ function menuCamera(tc) {
   const pc = game.p; if (!pc) return; const rm = !!save.settings.reduceMotion, dt = menuT ? Math.min(0.1, tc - menuT) : 0; menuT = tc;
   frontStep(front, menuView, dt, rm, riderLoaded);
   if (front.shown && front.shown !== game.duelist) wearRider(front.shown);       // the new duelist goes on only once the old one has ridden out
-  window.__dsHideRider = (!!menuView.hide && front.shown === menuView.duelist) || front.gone;       // a duelist not yet won: its place holds the kit's dark ghost of its portrait; land select: ridden out of the frame
+  window.__dsHideRider = !!menuView.roster || (!!menuView.hide && front.shown === menuView.duelist) || front.gone;       // a duelist not yet won: its place holds the kit's dark ghost of its portrait; land select: ridden out of the frame
   const C = frontNow = frontCam(front, pc.x, pc.y, pc.z, menuHeading(), tc, rm), rd = pc.ride;
   if (rd && rd.on) { rd.heading = C.face; rd.speed = C.speed; } pc.face = C.face;
   camera.position.set(C.x, C.y, C.z); camera.lookAt(C.lx, C.ly, C.lz); menuFov = C.fov; frameRider(pc);
@@ -576,14 +598,26 @@ document.addEventListener('pointerlockchange', () => {
   else if (MODE === 'play') $('hint').textContent = '';
 });
 let qlCur = 'map';
-function qlTab(t) { qlCur = t; for (const b of document.querySelectorAll('#qlTabs [data-qt]')) b.classList.toggle('sel', b.dataset.qt === t); $('qlMap').style.display = t === 'map' ? 'flex' : 'none'; $('qlBuild').style.display = t === 'build' ? 'block' : 'none'; $('qlStats').style.display = t === 'stats' ? 'block' : 'none'; if (t === 'build') $('qlBuild').innerHTML = matHtml(game); if (t === 'stats') $('qlStats').innerHTML = statRows(game, false); }
+function qlTab(t) { qlCur=t; showQuick(game,t,() => minimap.drawFull($('fullmap'),game,input.yaw)); }
+quickKeys(()=>mapOpen && qlCur, qlTab);
 function toggleMap(force) { const want = force === undefined ? !mapOpen : force; if (want && MODE !== 'play' && MODE !== 'pause') return; mapOpen = want; $('mapOverlay').style.display = want ? 'flex' : 'none'; if (want) qlTab(qlCur); if (want) { if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock(); } else if (MODE === 'play' && !document.pointerLockElement) lock(); }       // a mouse gets its pointer back to use the overlay (the mode stays play: the overlay pauses the sim, and the lock's loss does not open the pause screen while it is open); closed in play, the view takes the pointer again (refused without a click or key: the next click on the view takes it)
 window.addEventListener('keydown', e => { if (e.code === 'KeyM' && !e.repeat && (MODE === 'play' || mapOpen)) { e.preventDefault(); toggleMap(); } else if (e.code === 'Escape' && mapOpen) { e.preventDefault(); toggleMap(false); } });
 $('minimap').addEventListener('click', () => { if (MODE === 'play') toggleMap(true); }); $('mapOverlay').addEventListener('click', e => { if (e.target === e.currentTarget) toggleMap(false); });       // a tap on the dim backdrop closes it; a tap inside the panel (a tab, the map, the legend) never does (its clicks bubble up to here)
 let statsOpen = false;
+// With the HUD focused, the kit consumes keys before the window's
+// bubbling handler. Catch pause once, and only at the root of a run.
+// An offer owns P, Quick Look owns Escape, and Options owns its Back key.
+window.addEventListener('keydown', e => {
+  if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || mapOpen || e.isComposing) return;
+  if (e.target && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))) return;
+  if (MODE === 'play' && (e.code === 'KeyP' || e.code === 'Escape')) {
+    e.preventDefault(); e.stopImmediatePropagation(); setMode('pause');
+  } else if (MODE === 'pause' && e.code === 'KeyP' && !(kit && kit.canBack()) && !$('menuScreen').classList.contains('on')) {
+    e.preventDefault(); e.stopImmediatePropagation(); $('resumeBtn').click();
+  }
+}, true);
 window.addEventListener('keydown', e => { if (e.code === 'Tab' && (MODE === 'play' || MODE === 'pause')) { e.preventDefault(); statsOpen = !statsOpen; drawStatPanel(game, statsOpen); } });
 window.addEventListener('keydown', e => {
-  if (e.code === 'Escape' && !e.defaultPrevented && MODE === 'play' && !document.pointerLockElement) setMode('pause');       // (not the Escape that just closed the map overlay)
   if (MODE === 'offer' && !e.repeat && !(kit && kit.on)) offerKey(game, e.code, menu);       // the kit's own offer screens read the keys themselves
 });
 // Pad in every mode: Start pauses and resumes, Select opens the map, B backs out, d-pad and stick move the gold ring, A presses, X redraws and Y passes in an offer.
@@ -644,9 +678,9 @@ function padPress(n) {
   if (TEST && MODE === 'play' && n === 'select') { testReset(); return; }       // a test drop: Select (View) puts the rider back at the drop point
   if (kit && kit.on && inAppPad()) { kit.press(n); return; }       // inside the app the kit cannot read the pad itself; in a browser it does
   if (MODE === 'offer' && kit && kit.on) return;       // the kit reads the pad itself in a browser
-  if (mapOpen) { if (n === 'select' || n === 'b') toggleMap(false); else if (n === 'start') { toggleMap(false); setMode('pause'); } else if (n === 'lb' || n === 'rb') { const T = ['map', 'build', 'stats']; qlTab(T[(T.indexOf(qlCur) + (n === 'rb' ? 1 : 2)) % 3]); } return; }
+  if (mapOpen) { if (n === 'select' || n === 'b') toggleMap(false); else if (n === 'start') { toggleMap(false); setMode('pause'); } else if (n === 'lb' || n === 'rb') { const T = ['map', 'build', 'stats']; qlTab(T[(T.indexOf(qlCur) + (n === 'rb' ? 1 : 2)) % 3]); } else quickPad(n,qlCur); return; }
   if (MODE === 'play') {
-    if (mapOpen) { if (n === 'select' || n === 'b') toggleMap(false); else if (n === 'start') { toggleMap(false); setMode('pause'); } else if (n === 'lb' || n === 'rb') { const T = ['map', 'build', 'stats']; qlTab(T[(T.indexOf(qlCur) + (n === 'rb' ? 1 : 2)) % 3]); } return; }
+    if (mapOpen) { if (n === 'select' || n === 'b') toggleMap(false); else if (n === 'start') { toggleMap(false); setMode('pause'); } else if (n === 'lb' || n === 'rb') { const T = ['map', 'build', 'stats']; qlTab(T[(T.indexOf(qlCur) + (n === 'rb' ? 1 : 2)) % 3]); } else quickPad(n,qlCur); return; }
     if (n === 'a' || n === 'b') skipIntro();       // the boss name card is skipped by A or B (no prompt is drawn for it)
     if (n === 'start') setMode('pause'); else if (n === 'select') toggleMap(true);
     return;
@@ -684,6 +718,7 @@ window.addEventListener('resize', fitHud);
 // goals box as before. The goals box hides while it has nothing to say (on touch it shows only the next event, and it was an empty glass strip).
 function placeTop() {
   const T = $('topright'), mm = $('minimap'); if (!T || !mm) return;
+  if (fitSkyDisc(mm,game,kit)) return;
   T.style.visibility = ''; T.style.visibility = (T.innerText || '').trim() ? '' : 'hidden';       // (shown first: a hidden box's innerText is empty, it would never come back)
   const hudUp = document.body.classList.contains('kit-hud');
   if (innerHeight < 520 && innerWidth > innerHeight && (hudUp || mm.dataset.right)) {
@@ -692,7 +727,7 @@ function placeTop() {
     const right = Math.round(innerWidth - edge + 8); let low = Infinity; for (const r of (kit && kit.touchRects ? kit.touchRects() : [])) if (r.right > innerWidth - right - 130 && r.left < innerWidth - right + 6) low = Math.min(low, r.top);       // (and it ends above the highest touch button under it, so touchFit never pushes it out into the view)
     const s = Math.round(Math.max(72, Math.min(124, innerHeight * 0.26, low - 22))), at = 'calc(8px + env(safe-area-inset-top, 0px))', tr = right + s + 8;
     mm.dataset.right = right; for (const [k, v] of [['width', s + 'px'], ['height', s + 'px'], ['top', at], ['right', right + 'px']]) mm.style.setProperty(k, v, 'important');
-    for (const [k, v] of [['right', tr + 'px'], ['top', at], ['max-width', Math.max(120, Math.round(innerWidth / 2 - tr - 92)) + 'px'], ['min-width', '0']]) T.style.setProperty(k, v, 'important');
+    for (const [k, v] of [['right', tr + 'px'], ['top', at], ['max-width', Math.max(72, Math.round(innerWidth / 2 - tr - Math.max(62, innerHeight * .18) - 8)) + 'px'], ['min-width', '0']]) T.style.setProperty(k, v, 'important');
     return;
   }
   if (mm.dataset.right) { delete mm.dataset.right; for (const k of ['width', 'height', 'right']) mm.style.removeProperty(k); for (const k of ['right', 'top', 'max-width', 'min-width']) T.style.removeProperty(k); }
@@ -711,6 +746,10 @@ function afterOfferChange() {
 }
 let ended = false, lastNewSummons = [];
 function results() {
+  if (game.opts.practice78 && kit) {
+    if (!ended && (game.won || game.p.hp <= 0)) musicSting(game.won ? 'victory' : 'defeat');
+    ended = true; setMode('dead'); kit.results(game, { chips:0 }); return;
+  }
   let info = { record: { bestTime: 0 }, newBest: false };
   let unlocked = [];
   if (!ended) {                                                          // saved once per run
@@ -788,6 +827,8 @@ function soundFor(type, a, b, c, data) {
   if (type === 'slide180') { play('SF010', { gain: -4 }); return; }
   if (type === 'placeEnter') { SD.event('placename', 0, 0, 0, data); return; }       /* UI-11: the sound director's Place chime (PL_PLACE), tuned to the band's chord and landed on the next beat */
   if (type === 'parkin' || type === 'objlit') return;       // (park objectives: the view sends the beacons and the card's figure; zonefill and parkpick go on to the director)       // the Powerslide 180: the pack's slide (the carve's spray loop goes on under it)
+  // Keep the recorded skymouth event stable. Only the mixer needs the visual downbeat.
+  if (type === 'skymouth') { const portal = game; if (portal && portal.sky) c = portal.sky.down78 || 0; }
   SD.event(type, a, b, c, data);
 }
 // ---- park rooms: what the map's parks are built of (the sound of a lip, a landing and a grind), the park the rider is in, and how far the bowl line has grown (the music's park layers follow it)
@@ -820,7 +861,7 @@ function onEvent(type, a, b, c, data) {
   if (type === 'courtway' && data) loadMapModels(godDeck(data));       // a Court way in was done (UNLOCK-15): the god's four summons load while the run goes on to the sky arena
   if (type === 'sleeve') actors.riderShot('sleeve_on');
   if (type === 'wire') actors.riderShot('wire_pin');       /* Rook lays a tripwire: he ducks and pins it, on top of the landing (animations thread, 5 Dec) */       /* a Sleeve picked: the rider slides it along the deck (animations thread, 5 Dec) */
-  if (type === 'bosscard') { const el = $('bosscard'); if (kit && kit.bossCard(data)) { /* the kit's boss bar slams the name */ } else if (el) { el.textContent = data; el.classList.add('on'); document.body.classList.add('cardon'); clearTimeout(el._t); el._t = setTimeout(() => { el.classList.remove('on'); document.body.classList.remove('cardon'); }, 2500); } }       // the stage boss's name, in the top third, 2.5 s
+  if (type === 'bosscard') { const el = $('bosscard'); if (kit && kit.bossCard(data, game)) { /* the kit's boss bar slams the name */ } else if (el) { el.textContent = data; el.classList.add('on'); document.body.classList.add('cardon'); clearTimeout(el._t); el._t = setTimeout(() => { el.classList.remove('on'); document.body.classList.remove('cardon'); }, 2500); } }       // the stage boss's name, in the top third, 2.5 s
   else if (type === 'bannerdrop') dropBanner(data);
   else if (type === 'banked') { rideBanked(data); schoolDid('banked'); }
   else if (type === 'flowup') { showBanner('FLOW x' + data); if (data >= 2) musicSting('gearUp', data); }
@@ -866,7 +907,7 @@ function onEvent(type, a, b, c, data) {
   else if (type === 'shrineride') { const y0 = groundY(a, b); fx.ring(a, y0 + 0.3, b, 8, 0xfff2c0, 0.6); for (let k = 0; k < 3; k++) fx.burst(a, y0 + 0.2, b, 26, k ? 0xffd56a : 0xfff2c0, 6 + k, 1.4 + k * 0.3, 0.26, 0.8, 9); fx.shake(0.3); }
   else if (type === 'loop') { const y0 = groundY(a, b); fx.burst(a, y0 + (c || 5) * 2, b, 24, 0xfff2c0, 5, 1.2, 0.24, 0.7, 8); }       // round the full pipe
   else if (type === 'flourish') { const y0 = groundY(a, b), el = (c || 0) % 10, fm = Math.floor((c || 0) / 10) % 10, fu = (c || 0) >= 100, col = el === 1 ? 0xff8a30 : el === 2 ? 0x7fe8ff : 0xffd56a, col2 = el === 1 ? 0xffd56a : el === 2 ? 0xeafcff : 0xfff2c0; fx.burst(a, y0 + 0.3, b, 10 + fm * 8 + (fu ? 20 : 0), col, 3 + fm * 1.5 + (fu ? 3 : 0), 1.4 + fm * 0.2, 0.24, 0.6, 8); }       // a summon's element on the slam: fire embers or lightning sparks, bigger with its form, a double ring for a Fusion
-  else if (type === 'volley') { const y0 = groundY(a, b), k = Math.min(1, Math.max(0, ((c || 600) - 600) / 4000)); if (k > 0.3) { fx.ring(a, y0 + 0.4, b, 6 + 10 * k, 0xffd56a, 0.5 + 0.3 * k); for (let q = 0; q < 2; q++) fx.burst(a, y0 + 0.3, b, 20 + Math.round(30 * k), q ? 0xffd56a : 0xfff2c0, 4 + 6 * k, 1.6, 0.26, 0.8, 8); fx.shake(0.15 + 0.35 * k); } }       // a small combo: a quick ring; a big one fills the screen       // the summons all strike with the landing
+  else if (type === 'volley') { const y0 = groundY(a, b), k = Math.min(1, Math.max(0, ((c || 600) - 600) / 4000)); if (k > 0.3 && !fx.rm_) { for (let q = 0; q < 2; q++) fx.burst(a, y0 + 0.3, b, 5 + Math.round(7 * k), q ? 0xffd56a : 0xfff2c0, 4 + 6 * k, 1.6, 0.26, 0.8, 8); fx.shake(0.09 + 0.23 * k); } }       // RideFx marks the chorus. Keep the landing and its threats visible.
   else if (type === 'trick') { if (FLIPS.includes(data)) schoolDid('flip'); if (TRICKTEST.line) TRICKTEST.line.hit(data); }
   else if (type === 'cardlit') { const y0 = (c || groundY(a, b)); fx.burst(a, y0 + 0.2, b, 26, 0xffd56a, 5, 1.6, 0.24, 0.7, 8); }       // a stone card lights for good
   else if (type === 'seal') { const y0 = groundY(a, b); fx.burst(a, y0 + 0.2, b, 10 + (c || 1) * 4, 0xffe08a, 3, 1.4, 0.22, 0.5, 8); }       // a seal stone lit (the ring grows with each stone of the set)
@@ -973,7 +1014,9 @@ function menuMusic() { if (!audio.ctx || !audio.ok || (MODE !== 'start' && MODE 
 function rideJuice(dt) {
   menuMusic(); if (audio.ctx) SD.quiet(MODE !== 'play'); if (audio.ctx && MODE !== 'play') parkQuiet();       // out of play (pause, offer, results) the director's loops stop (grinds, the shrine ring, the braziers) and come back with play
   if (audio.ctx && game.p && MODE === 'play') { if (curTheme) setAmbience(curTheme.ambience + '_' + curTheme.time.toUpperCase()); const r0 = game.p.ride; if (r0 && r0.on) carve(carveSurface(curTheme), Math.min(1, r0.speed / 30), r0.pslide ? 1 : 0, !game.p.grounded); else stopCarve(); if (curTheme) { let alive = 0; const en = game.en; if (en && en.alive) for (let i = 0; i < en.max; i++) if (en.alive[i]) alive++; const heat = alive >= 60 ? 3 : alive >= 25 ? 2 : game.t > 12 ? 1 : 0, sp = game.sp || [], gate = sp.find(q => q.alive && q.role === 'gate'), boss = gate || sp.find(q => q.alive && (q.role === 'bossA' || q.role === 'bossB'));
-      musicPlan({ scene: gate ? 'gate' : boss ? 'boss' : game.overtimeSeconds && game.overtimeSeconds() > 0 ? 'overtime' : 'stage', map: curTheme.music, time: curTheme.time, mods: runSignal.mods, heat, speed: runSignal.speed, gear: game.rflow ? game.rflow.step : 1, overdrive: false, park: parkJuice(), bossHp: boss && boss.maxHp ? boss.hp / boss.maxHp : 1, difficulty: (game.opts && game.opts.difficulty) || 'medium', herald: !!heraldOnField() }); if (introWant && audio.music && /^stage:/.test(audio.music.set || '')) { SD.event('mapintro', introWant); introWant = null; } } }       // the music grows with the fight, not only with Flow: the full band plays in a horde (owner, 27 Nov: "not even music")       // the card's hiss and the music's tier
+      const skyBand = game.sky, arena = skyBand && skyBand.state === 'fight';
+      musicPlan({ scene: arena ? 'arena' : skyBand && skyBand.state === 'waves' ? 'overtime' : gate ? 'gate' : boss ? 'boss' : game.overtimeSeconds && game.overtimeSeconds() > 0 ? 'overtime' : 'stage',
+        seals:arena ? skyBand.broken : 0, exposed:!!(arena && skyBand.open>0), map: curTheme.music, time: curTheme.time, mods: runSignal.mods, heat, speed: runSignal.speed, gear: game.rflow ? game.rflow.step : 1, overdrive: false, park: parkJuice(), bossHp: boss && boss.maxHp ? boss.hp / boss.maxHp : 1, difficulty: (game.opts && game.opts.difficulty) || 'medium', herald: !!heraldOnField() }); if (introWant && audio.music && /^stage:/.test(audio.music.set || '')) { SD.event('mapintro', introWant); introWant = null; } } }       // the music grows with the fight, not only with Flow: the full band plays in a horde (owner, 27 Nov: "not even music")       // the card's hiss and the music's tier
   const r = game.p && game.p.ride, p = game.p; if (!r || MODE !== 'play') return;
   if (curTheme && Math.random() < dt * 30) { const W = curTheme.wind, a = Math.random() * 6.283, d = 4 + Math.random() * 14, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d, y0 = groundY(x, z); if (W.drift === 'embers') fx.spark(x, y0 + 0.3 + Math.random() * 3, z, (Math.random() - 0.5) * 1.5, 1.2 + Math.random() * 1.5, (Math.random() - 0.5) * 1.5, Math.random() < 0.5 ? 0xff7a2a : 0xffc060, 0.07, 1.6); else fx.spark(x, y0 + 0.12, z, 3 * W.strength, 0.05, 1.5 * W.strength, curTheme.now.groundTint && curTheme.time === 'night' ? 0x8a9ad0 : 0xf2d9a8, 0.06, 0.9); }       // what the wind carries over the ground (the theme's drift): sand streams, or rising embers
   let turn = 0; if (r.on && rj.h !== null) { let d = r.heading - rj.h; d = Math.atan2(Math.sin(d), Math.cos(d)); turn = d / Math.max(dt, 1e-3); } rj.h = r.on ? r.heading : null;
@@ -1030,7 +1073,7 @@ const head = { x: 0, y: 0, z: 0 }, ip = { x: 0, y: 0, z: 0 }, prof = { sim: 0, v
 // the page's small map keeps clear of the touch buttons: it moves left of any button that shares its rows (the Boost and Special buttons sit up the right edge)
 let touchFitN = 0;
 function touchFit() {
-  if (touchFitN++ % 20) return; const mm = $('minimap'); if (!mm) return; const rs = kit && kit.touchRects ? kit.touchRects() : [], r = mm.getBoundingClientRect(); let left = Infinity;
+  if (touchFitN++ % 20 || game.sky?.seals) return; const mm = $('minimap'); if (!mm) return; const rs = kit && kit.touchRects ? kit.touchRects() : [], r = mm.getBoundingClientRect(); let left = Infinity;
   for (const b of rs) if (b.bottom > r.top - 6 && b.top < r.bottom + 6 && b.left > innerWidth * 0.5 && b.left < r.right + 6) left = Math.min(left, b.left);       // (a button wholly right of the map, in the corner under the coins, leaves it be)
   const base = +mm.dataset.right || 0;       // (placeTop's own place in the corner on a phone on its side)
   if (left < Infinity) mm.style.setProperty('right', Math.max(base, Math.round(innerWidth - left + 8)) + 'px', 'important'); else if (base) mm.style.setProperty('right', base + 'px', 'important'); else mm.style.removeProperty('right');
@@ -1083,7 +1126,7 @@ function tagBlocked(t) {
   return false;
 }
 function drawTags() {
-  { const mk = $('duelMarker'), r = actors.own && actors.own.readout, heavy = !!r && (r.areas + r.volumes >= 3 || r.keptSum > 0.08), nowM = performance.now(); if (heavy) mkUntil = nowM + 700; const on = window.__dsMarker !== false && MODE === 'play' && nowM < mkUntil; if (mk) { if (on) { mkV.set(game.p.x, game.p.y + 2.6, game.p.z).project(camera); if (mkV.z < 1) { mk.style.display = 'block'; mk.style.left = ((mkV.x + 1) / 2 * 100) + '%'; mk.style.top = ((1 - mkV.y) / 2 * 100) + '%'; } else mk.style.display = 'none'; } else mk.style.display = 'none'; } }       // the Duelist marker: a small gold chevron over the duelist while the effects are heavy
+  { const mk = $('duelMarker'), r = actors.own && actors.own.readout, heavy = !!r && (r.areas + r.volumes >= 3 || r.keptSum > 0.08), nowM = performance.now(); if (heavy) mkUntil = nowM + 700; const on = window.__dsMarker !== false && MODE === 'play' && nowM < mkUntil; if (mk) { if (on) { mkV.set(ip.x, ip.y + 3.55, ip.z).project(camera); if (mkV.z < 1) { mk.style.display = 'block'; mk.style.left = ((mkV.x + 1) / 2 * 100) + '%'; mk.style.top = ((1 - mkV.y) / 2 * 100) + '%'; } else mk.style.display = 'none'; } else mk.style.display = 'none'; } }       // the Duelist marker: a small gold chevron over the duelist while the effects are heavy
   { const bn = $('banner'); bannerUp = !!bn && bn.classList.contains('on'); }
   const list = MODE === 'play' && !mapOpen ? landmarkTags() : []; list.sort((a, b) => a.d2 - b.d2); const n = Math.min(6, list.length), host = $('tags'), w = innerWidth, h = innerHeight, placed = [];
   const hero = document.body.classList.contains('kit-hud') ? { l: w * 0.344, r: w * 0.656, t: h * 0.292, b: h * 0.827 } : null;       // the box round the rider that no label may draw in (look spec "Hero lane": x 330-630, y 120-340 at 960 x 411)
@@ -1160,12 +1203,12 @@ function frame(now) {
     const arm = Math.hypot(CFG.cam.back, CFG.cam.up), minShare = Math.min(innerWidth, innerHeight) < 600 ? 0.085 : 0.075, dMax = 1.8 / (2 * minShare * Math.tan(defV * Math.PI / 360)), cap = Math.max(1, dMax / (arm * fovK));
     const ownZoom = Math.max(1, Math.min(cap / Math.max(0.5, chase.spd), ownPeak.r / 5.4));
     chase.zoomCap = cap; chase.zoomRate = fx.rm_ ? 0.5 : 0;
-    chase.zoomTo = Math.max(bossZoom, ownZoom);
+    chase.zoomTo = game.sky && game.sky.rails ? Math.min(1.33, Math.max(bossZoom, ownZoom)) : Math.max(bossZoom, ownZoom);
   }
 
   if (MODE === 'play') { const dv = new T.Vector3(ip.x, ip.y + 1, ip.z).project(camera); window.__dealFrom = { x: (dv.x + 1) / 2 * innerWidth, y: (1 - dv.y) / 2 * innerHeight }; }       // where the level-up cards fan out from
   devTick(now); bars.tick(dtReal || 0.016, game, document.body.classList.contains('rm'), performance.now());
-  chase.cols = game.colliders; chase.fovK = fovK; chase.lagT = FEEL.cam.lag; chase.lookAhead = game.p.ride && game.p.ride.on ? FEEL.cam.lookAhead : 0; sky.position.copy(camera.position); if (gateSeal) gateSeal.userData.update(camera.position, performance.now() / 1000); teleGuard(); rideCam(dtReal || 0.016); pipeCam(dtReal || 0.016); if (arenaV && arenaV.on) arenaV.cam(camera, game, input, dtReal || 0.016); else chase.update(ip, input.yaw, input.pitch, dtReal || 0.016); rideJuice(dtReal || 0.016); braceTick();
+  chase.cols = game.colliders; chase.fovK = fovK; chase.lagT = FEEL.cam.lag; chase.lookAhead = game.p.ride && game.p.ride.on ? FEEL.cam.lookAhead : 0; sky.position.copy(camera.position); if (gateSeal) gateSeal.userData.update(camera.position, performance.now() / 1000); teleGuard(); rideCam(dtReal || 0.016); pipeCam(dtReal || 0.016); if (arenaV && arenaV.on) arenaV.cam(camera, game, input, dtReal || 0.016); else chase.update(ip, input.yaw, input.pitch, dtReal || 0.016, game.sky); rideJuice(dtReal || 0.016); braceTick();
   // the menu camera: lower and almost level, so the horizon sits about 47% down and the dunes, the mesa and the gate beam show behind the panels, while Kael stays where he was on screen
   if (MODE === 'start' && game.p && !(game.p.ride && game.p.ride.on)) { game.p.ride = Object.assign(makeRide(), { on: true, heading: game.p.face || 0, speed: 0 }); game.p.grounded = true; }       // the menu: the duelist stands on the hovering card (the ride pose's idle sway), never on foot
   if (MODE === 'start' && !(window.__ds && window.__ds.camHold)) menuCamera(performance.now() / 1000);       // the menu views (see menuCamera)
@@ -1202,12 +1245,13 @@ function frame(now) {
   head.x = ip.x; head.y = ip.y + 1.5; head.z = ip.z;
   window.__dsBeat = boardBeat(); window.__dsCalm = !!save.settings.reduceMotion;
   { const mc = musicClock(); if (mc && audio.ctx && mc.bpm) { window.__dsBeat = (mc.bar || 0) * 4 + (audio.ctx.currentTime - mc.startTime) * mc.bpm / 60; window.__dsBpm = mc.bpm; } else { window.__dsBeat = undefined; window.__dsBpm = 0; } }       // the band's beat, a smooth count, for everything that moves on it (the rider's pose, the board)
-  { const back = mouthRiderOn(), back2 = frontRiderOn(); actors.update(game, alpha, camera.position, head, dtReal); if (back2) back2(); if (back) back(); }
+  { const back = mouthRiderOn(), back2 = frontRiderOn(); actors.update(game, alpha, camera.position, head, dtReal); clearSight(actors); drawSeat(actors,game,dtReal); if (back) presentRider(mouthI, actors); if (back2) back2(); if (back) back(); }
+  rideFx.trail(game, actors.boardG, MODE === 'play' && !(arenaV && arenaV.on), dtReal || 0.016, !!save.settings.reduceMotion);
   if (window.__dsHideRider && MODE === 'start') { if (actors._bRide) actors._bRide.root.visible = false; if (actors.boardG) actors.boardG.visible = false; if (actors.player) actors.player.visible = false; if (actors._bFoot) for (const k in actors._bFoot) actors._bFoot[k].visible = false; }       // a duelist not yet won: the menu shows a silhouette in the rider's place
   ringMarks(); pov.update(game, dtReal, camera); pov.show(MODE !== 'start'); menuAir(MODE === 'start');       // the menus show the land and the mountain, not the parks' sky signs and beams (owner's review desk, 14 Dec: their beams ran up through the carved faces)
   { const S = updateSignal(game, Math.min(0.1, dtReal || 0.016), MODE === 'play', MODE === 'offer' || MODE === 'pause'), st = document.documentElement.style; st.setProperty('--speed', S.speed.toFixed(2)); st.setProperty('--mods', String(S.mods)); }       // the shared signal: the music, the enemies and the screen all read these two
   { const rm = save.settings.reduceMotion, A = MODE === 'play' && game.p && audio.ok && audio.ctx ? musicAccents() : null; actors.tune = A && !rm ? A.tune : 0; }       // the summons shed a few sparks on the tune's notes (the sky's lift on the music's hits, tied to the crowd's heat, is gone: owner, 2 Dec)
-  { const B = beat(), rm = save.settings.reduceMotion; blitMat.uniforms.uVibeT.value = (performance.now() / 1000 * 0.03) % 1; document.documentElement.style.setProperty('--beat', rm ? '0' : B.pulse.toFixed(2)); { const U = blitMat.uniforms, on = MODE === 'play' && game.p && save.settings.vision !== false && !(arenaV && arenaV.on); if (arenaV && arenaV.on) U.uVis.value = 0; U.uVis.value += ((on ? (rm ? 0.3 : 0.62) : (MODE !== 'play' && save.settings.vision !== false ? (rm ? 0.12 : 0.26) : 0)) - U.uVis.value) * 0.05; /* the menus keep a quiet share of the vision look behind them */ U.uVisT.value = (performance.now() / 1000) % 2000; if (MODE === 'play' && game.p) U.uVisP.value.set(game.p.x, game.p.z);       /* the vision's centre and the mist's (groundfx.js MIST_GLSL) */ juice.motes(on ? game.p.x : 0, on ? game.p.y : 0, on ? game.p.z : 0, U.uVisT.value, on ? U.uVis.value / 0.62 : 0, camera.position.x, camera.position.y, camera.position.z, MODE === 'play' && !!game.p); const pl = MODE === 'play' && game.p; WT.value = U.uVisT.value; setMist(curTheme, pl ? heightAt(game.p.x, game.p.z) : 0, U.uVisT.value, pl && game.map && game.map.big && !(arenaV && arenaV.on)); if (pl && detailLevel() !== 'low') groundLife.update(game.p.x, game.p.z, dtReal || 0.016); if (pl) skyLife.update(game.p.x, game.p.z, dtReal || 0.016, heightAt); if (pl) { const gy = heightAt(game.p.x, game.p.z); groundTrack(game.p.x, game.p.z, game.p.y - gy < 0.2, dtReal || 0.016); { const PK = game.map && game.map.world && game.map.world.parks; setGroundParks(PK ? PK.near(camera.position.x, camera.position.z, 260).sort((p1, p2) => ((p1.x - camera.position.x) ** 2 + (p1.z - camera.position.z) ** 2) - ((p2.x - camera.position.x) ** 2 + (p2.z - camera.position.z) ** 2)) : []); } } } }       // the vision look: flowing colour over the land, contour light bands and floating motes, none of it on the beat (owner, 2 Dec: no world-wide beat look); --beat stays for the UI's own glow
+  { const B = beat(), rm = save.settings.reduceMotion; blitMat.uniforms.uVibeT.value = (performance.now() / 1000 * 0.03) % 1; document.documentElement.style.setProperty('--beat', rm ? '0' : B.pulse.toFixed(2)); { const U = blitMat.uniforms, on = MODE === 'play' && game.p && save.settings.vision !== false && !(arenaV && arenaV.on); if (arenaV && arenaV.on) U.uVis.value = 0; U.uPortrait.value = MODE === 'start' && menuView.roster ? 1 : 0; U.uVis.value += ((on ? (rm ? 0.14 : 0.31) : (MODE !== 'play' && save.settings.vision !== false ? (rm ? 0.05 : 0.11) : 0)) - U.uVis.value) * 0.05; /* the menus keep a quiet share of the vision look behind them */ U.uVisT.value = (performance.now() / 1000) % 2000; if (MODE === 'play' && game.p) U.uVisP.value.set(game.p.x, game.p.z);       /* the vision's centre and the mist's (groundfx.js MIST_GLSL) */ juice.motes(on ? game.p.x : 0, on ? game.p.y : 0, on ? game.p.z : 0, U.uVisT.value, on ? U.uVis.value / 0.62 : 0, camera.position.x, camera.position.y, camera.position.z, MODE === 'play' && !!game.p); const pl = MODE === 'play' && game.p; WT.value = U.uVisT.value; setMist(curTheme, pl ? heightAt(game.p.x, game.p.z) : 0, U.uVisT.value, pl && game.map && game.map.big && !(arenaV && arenaV.on)); if (pl && detailLevel() !== 'low') groundLife.update(game.p.x, game.p.z, dtReal || 0.016); if (pl) skyLife.update(game.p.x, game.p.z, dtReal || 0.016, heightAt); if (pl) { const gy = heightAt(game.p.x, game.p.z); groundTrack(game.p.x, game.p.z, game.p.y - gy < 0.2, dtReal || 0.016); { const PK = game.map && game.map.world && game.map.world.parks; setGroundParks(PK ? PK.near(camera.position.x, camera.position.z, 260).sort((p1, p2) => ((p1.x - camera.position.x) ** 2 + (p1.z - camera.position.z) ** 2) - ((p2.x - camera.position.x) ** 2 + (p2.z - camera.position.z) ** 2)) : []); } } } }       // the vision look: flowing colour over the land, contour light bands and floating motes, none of it on the beat (owner, 2 Dec: no world-wide beat look); --beat stays for the UI's own glow
   sunBeat();       // the one beat left in the world: the sky's light swells a little on the beat, by Flow and speed (view/beatvis.js)
   muffle(muffleWanted(MODE)); offerBounce();       // a pick-3 offer or the pause screen: the music muffled, the offer cards bounce on the beat
   if (MODE === 'play') { kitFx.frame(game, Math.min(0.05, dtReal || 0.016)); fusionFx.frame(game, Math.min(0.05, dtReal || 0.016)); showStop.frame(game, Math.min(0.05, dtReal || 0.016)); } blitMat.uniforms.uDim.value = MODE === 'play' ? showStop.dim : 0;
@@ -1215,7 +1259,7 @@ function frame(now) {
   if (!(arenaV && arenaV.on)) rideFx.frame(game, Math.min(0.1, dtReal || 0.016));
   fx.update(dtReal, camera);
   props.cam = camera.position; props.update(game);
-  syncDoor(); syncSky(); sandDust(); drawTags(); minimap.draw(game, input.yaw); if (mapOpen) minimap.drawFull($('fullmap'), game, input.yaw);
+  syncDoor(); syncSky(); sandDust(); drawTags(); minimap.draw(game, input.yaw); if (mapOpen && qlCur==='map') minimap.drawFull($('fullmap'), game, input.yaw);
   if (arenaV) arenaV.frame(game, [mapMesh, sceneryGroup, grassMesh, farSil && farSil.group, gateSeal, waterMesh, seaMesh, doorMesh, skyMesh, groundLife.mesh, skyLife.m, props.group], actors);       // the bench arena (dev only): no world, no rider
   showFlash(game);
   const a1 = performance.now();

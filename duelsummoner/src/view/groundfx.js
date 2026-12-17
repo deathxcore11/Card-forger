@@ -10,9 +10,9 @@ const mixc = (a, b, t) => { const m = s => Math.round(((a >> s) & 255) * (1 - t)
 // fauna: flyers near the duelist (count, body and wing colours, size, height and loop radius ranges, speed, wing beat; glow = fireflies and moths that light at night too)
 // life: per 1.25 m cell chance, float (what drifts on open water: chance, colours, width, height, glow), and the kinds: [weight, base colour, tip colour, width, min height, max height, sway, glow]
 export const FEEL = {
-  desert: { fauna: { n: 7, c: [0x4a3424, 0x6a4a30, 0x3a2a20], size: 1.5, h: [14, 30], r: [14, 34], speed: 6, flap: 2.2 }, a: [0xb9803f, 15, 0.36], b: [0xdcc08a, 6, 0.2], crack: [0x7a4c24, 2.6, 0.85, 1], glow: [0xffe6a0, 1, 0.5], speck: 0.08, sweep: 0.7,
-    mist: [0xf2cf9a, 3.2, 0.3], weather: { kind: 'blow', c: [0xf6dfae, 0xe2b877], share: 0.7, speed: 9 },
-    life: { d: 0.3, kinds: [[5, 0x9a7a3a, 0xd9b45a, 1, 0.3, 0.7, 1, 0], [3, 0x8f6c44, 0xb08a5a, 2.4, 0.1, 0.2, 0, 0], [1, 0xd8cdb4, 0xf4ecd8, 1.6, 0.08, 0.16, 0, 0], [1, 0x6f7a3a, 0xff8a5a, 0.8, 0.3, 0.5, 0.8, 0]] } },
+  desert: { fauna: { n: 7, c: [0x4a3424, 0x6a4a30, 0x3a2a20], size: 1.5, h: [14, 30], r: [14, 34], speed: 6, flap: 2.2 }, a: [0xb98660, 23, 0.26], b: [0xd8ac80, 10, 0.17], crack: [0x9d6740, 3.8, 0.36, 1], glow: [0xffdda0, 1, 0.28], speck: 0.031, sweep: 0.43,
+    mist: [0xe1b195, 4.1, 0.29], weather: { kind: 'blow', c: [0xf6dfae, 0xe2b877], share: 0.7, speed: 9 },
+    life: { d: 0.117, kinds: [[5, 0xc58758, 0xffd681, 1.24, 0.28, 0.59, 1, 0], [3, 0xa46a55, 0xda995f, 2.2, 0.1, 0.2, 0, 0], [1, 0xd8cdb4, 0xf4ecd8, 1.6, 0.08, 0.16, 0, 0], [1, 0x777448, 0xf68766, 0.88, 0.3, 0.5, 0.8, 0]] } },
   'ashen-orchard': { fauna: { n: 8, c: [0x18121a, 0x241a22, 0xff6a1a], size: 1.1, h: [8, 22], r: [10, 26], speed: 7, flap: 5 }, a: [0x2a2024, 13, 0.42], b: [0x9a8f8a, 5, 0.22], crack: [0x140c10, 2.2, 0.9, 1], glow: [0xff5a20, 0, 1.25], speck: 0.09, sweep: 0.3,
     mist: [0x5c4654, 4, 0.42], weather: { kind: 'rise', c: [0xff7a3a, 0xffc060, 0x8a8284], share: 0.75, speed: 1.6 },
     life: { d: 0.26, kinds: [[4, 0x1c1418, 0x3a2c2c, 1, 0.25, 0.8, 0.3, 0], [3, 0x6e6460, 0x9a8f8a, 2.6, 0.08, 0.18, 0, 0], [2, 0x2a1c1c, 0xff6a1a, 0.8, 0.2, 0.45, 0.5, 0.9], [1, 0x3a3034, 0x57494c, 1.8, 0.2, 0.4, 0, 0]] } },
@@ -65,10 +65,13 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       .replace('#include <color_fragment>', `#include <color_fragment>
 { vec3 gn = normalize(cross(dFdx(vWP), dFdy(vWP))); float flt = step(0.6, abs(gn.y));
   vec2 cell = floor(vWP.xz / 0.24 + 0.001), cp = (cell + 0.5) * 0.24; float gd = length(vWP + viewMatrix[3].xyz * mat3(viewMatrix)), nearK = 1.0 - smoothstep(60.0, 150.0, gd), midK = 1.0 - smoothstep(110.0, 260.0, gd);
-  float h = gh21(cell);
+  // Fade individual grains as a fragment spans more than one sand block.
+  float resolveK = 1.0 - smoothstep(0.11,0.48,length(fwidth(vWP.xz)));
+  float h = mix(0.5,gh21(cell),resolveK);
   float nA = gvn(cp / uGP.x) * 0.7 + gvn(cp / (uGP.x * 0.31) + 17.0) * 0.3 + (h - 0.5) * 0.05 * nearK;
   float nB = gvn(cp / uGP.z + 41.0) * 0.7 + gvn(cp / (uGP.z * 0.37) + 7.0) * 0.3 + (h - 0.5) * 0.05 * nearK;
-  float inA = step(uGP.y, nA), inA2 = step(uGP.y + 0.035, nA), inB = step(uGP.w, nB) * (1.0 - inA), inB2 = step(uGP.w + 0.03, nB) * (1.0 - inA);
+  float inA = smoothstep(uGP.y-0.025, uGP.y+0.025, nA), inA2 = smoothstep(uGP.y + 0.018, uGP.y + 0.071, nA);
+  float inB = smoothstep(uGP.w-0.025, uGP.w+0.025, nB) * (1.0 - inA), inB2 = smoothstep(uGP.w+0.015,uGP.w+0.07,nB) * (1.0 - inA);
   float pk = 0.0; for (int pi = 0; pi < 4; pi++) { vec3 q = uPark[pi]; if (q.z > 0.0) pk = max(pk, 1.0 - step(q.z, length(cp - q.xy))); } inA *= 1.0 - pk; inA2 *= 1.0 - pk; inB *= 1.0 - pk; inB2 *= 1.0 - pk;       // a park room is built stone: no sand patches or cracks on it
   vec3 g = diffuseColor.rgb;
   g = mix(g, uGA * 1.12, inA * 0.6 * flt); g = mix(g, uGA, inA2 * 0.8 * flt);                 // a patch has a paler rim one step wide, so it reads as a layer set into the ground
@@ -79,7 +82,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     for (int yy = -1; yy <= 1; yy++) for (int xx = -1; xx <= 1; xx++) { vec2 o = vec2(float(xx), float(yy)), r = o + vec2(gh21(qi + o), gh21(qi + o + 57.0)) - qf; float d = dot(r, r); if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; }
     crack = (1.0 - step(0.2 / uGR.x, sqrt(d2) - sqrt(d1))) * mix(1.0, inA, uGR.w) * flt * midK * (1.0 - pk); g = mix(g, uGC, crack * uGQ.y); }
 #endif
-  g *= 1.0 + (h - 0.5) * 2.0 * uGQ.x * nearK; g *= 1.0 - 0.16 * step(0.975, h) * nearK + 0.14 * step(h, 0.02) * nearK;       // speckle, and a rare darker or paler block
+  g *= 1.0 + (h - 0.5) * 2.0 * uGQ.x * nearK; g *= 1.0 - 0.062 * step(0.98, h) * nearK + 0.055 * step(h, 0.015) * nearK;       // speckle, and a rare darker or paler block
   if (flt < 0.5) g *= 0.95 + 0.1 * gh21(vec2(floor(vWP.y / 0.24), 3.0)) * nearK;                // step sides show their layers
   float sw = gust(cp) * uGQ.w * flt; g = mix(g, min(g * 1.3 + 0.03, vec3(1.0)), clamp(sw * 0.55, 0.0, 0.6));       // the wind crosses the ground as a pale front (sand, spindrift, a wave in the grass)
 #ifndef GP_LITE
@@ -96,7 +99,7 @@ float gvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
 
 // ---- the low mist: read by the screen pass. x = the height it lies under (the duelist's ground + depth), y = depth, z = strength, w = time
 export const MIST = { p: new T.Vector4(0, 3, 0, 0), c: new T.Color(0xffffff) };
-export const MIST_GLSL = 'if (uMist.z > 0.0) { float mz = texture(tDepth, vUv).x; if (mz < 0.99999) { vec4 m4 = uInvVP * vec4(vUv / uTBinfo.zw * 2.0 - 1.0, mz * 2.0 - 1.0, 1.0); vec3 mp = m4.xyz / m4.w; float md = length(mp.xz - uVisP), mn = 0.5 + 0.5 * sin(mp.x * 0.07 + uMist.w * 0.23 + sin(mp.z * 0.05 - uMist.w * 0.14) * 2.2), mk = clamp((uMist.x + (mn - 0.5) * uMist.y - mp.y) / uMist.y, 0.0, 1.0) * uMist.z * (0.5 + 0.5 * mn) * smoothstep(7.0, 30.0, md); c = mix(c, uMistC, floor(mk * 6.0 + 0.5) / 6.0); } } ';
+export const MIST_GLSL = 'if (uMist.z > 0.0) { float mz = texture(tDepth, vUv).x; if (mz < 0.99999) { vec4 m4 = uInvVP * vec4(vUv / uTBinfo.zw * 2.0 - 1.0, mz * 2.0 - 1.0, 1.0); vec3 mp = m4.xyz / m4.w; float md = length(mp.xz - uVisP), mn = 0.5 + 0.5 * sin(mp.x * 0.07 + uMist.w * 0.23 + sin(mp.z * 0.05 - uMist.w * 0.14) * 2.2), mk = clamp((uMist.x + (mn - 0.5) * uMist.y - mp.y) / uMist.y, 0.0, 1.0) * uMist.z * (0.5 + 0.5 * mn) * smoothstep(7.0, 30.0, md); c = mix(c, uMistC, mk); } } ';
 export function setMist(th, groundY, t, on) { const F = feelFor(th), night = th && th.time === 'night'; MIST.c.setHex(night ? mixc(F.mist[0], 0x0c1030, 0.55) : F.mist[0]); MIST.p.set(groundY + F.mist[1] * 0.35, F.mist[1], on ? F.mist[2] : 0, t); }
 
 // ---- open water (the causeway's lagoon, the fen): the flat sheet gets a moving block pattern: slow bright swells, dark troughs, sparkles, all on a 48 cm grid so it stays in the block look

@@ -1,4 +1,5 @@
 // A check, not a scale: measures a baked model's door, its tallest walk-through gap, so a model made at rider scale can be checked next to the rider before it is handed over
+import { fileURLToPath } from 'node:url';
 // (the owner, 2 Dec 2026: every model is made at rider scale in its own file and checked in the ride; nothing is scaled at load). The rider is drawn 2.70 m (Kael), the board lifts
 // the soles 0.2 m, and a door is at least 1.3 riders, 3.51 m. test/park-fit.test.js runs it on his map's houses.
 // How: the model's merged solid is probed with upward rays on a 0.25 m grid. Where a ray from the ground first meets a downward face (a lintel, a ceiling), the gap under it is a
@@ -7,13 +8,13 @@
 import { readFileSync, existsSync } from 'node:fs';
 import vm from 'node:vm';
 
-const ROOT = new URL('..', import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 export const RIDER = 2.7, BOARD = 0.2, DOOR = Math.round(RIDER * 1.3 * 100) / 100;       // Kael as drawn (assets/models/maps/index.json d2-kael), the board under him, a door of 1.3 riders
 const EDGE = 1.25, STEP = 0.25, MIN_GAP = 1.2;       // a gap under 1.2 m (under a bench, a cart) is not a way through
 
 const ctx = { console }; ctx.window = ctx; ctx.self = ctx; vm.createContext(ctx); vm.runInContext(readFileSync(ROOT + 'vendor/three.min.js', 'utf8'), ctx); globalThis.window = { THREE: ctx.THREE };
 const T = ctx.THREE;
-const { decodeEwv3 } = await import(ROOT + 'src/view/models.js');
+const { decodeEwv3 } = await import('../src/view/models.js');
 
 function solidOf(m) {       // the model's level-0 solids placed at their part pivots (parts nest), one list of meshes
   const L = m.levels[0], meshes = [], world = [];

@@ -16,6 +16,18 @@ export const SKY_CARD = { u: 0, v: -43 };       // the card you came on waits he
 const ring = (n, R) => { const out = []; for (let i = 0; i < n; i++) { const a = (i + 0.5) / n * 2 * Math.PI; out.push([Math.round(R * Math.cos(a) * 100) / 100, Math.round(R * Math.sin(a) * 100) / 100]); } return out; };
 const PILLAR_H = 9.4, PILLAR_W = 1.2;
 const pairs = [[0, 1], [2, 3], [4, 5], [6, 7]];
+// Four low, open grind lines around the altar. Six-metre gaps at the
+// compass points leave straight approaches to the vert, card and gate.
+// The shared sweep generates the art, the supports AND the grind paths.
+// No wall or collision height is added to the arena's flat floor.
+export const SKY_CUTS = [0, 1, 2, 3].map(i => {
+  const points = [];
+  for (let k = 0; k <= 10; k++) {
+    const a = (i * 90 + 8 + 7.4 * k) * Math.PI / 180;
+    points.push([22 * Math.cos(a), 22 * Math.sin(a)]);
+  }
+  return points;
+});
 const railAlong = ([a, b]) => { const A = SKY_PILLARS[a], B = SKY_PILLARS[b], du = B[0] - A[0], dv = B[1] - A[1], L = Math.hypot(du, dv), k = (PILLAR_W + 1.6) / L; return [[A[0] + du * k, A[1] + dv * k], [B[0] - du * k, B[1] - dv * k]]; };
 export default {
   id: 'desert-sky-arena', name: 'The Fifth Seat', map: 'desert', room: 'sky', A: SKY_R + 1, B: SKY_R + 1,
@@ -28,6 +40,7 @@ export default {
     ['wall', -1.6, -1.1, 1.6, 1.1, SKY_FLOOR + SKY_DAIS.H + 2],       // the altar stone itself: solid
     // the pillars (solid) and the rail between each pair
     ...SKY_PILLARS.map(([u, v]) => ['wall', u - PILLAR_W, v - PILLAR_W, u + PILLAR_W, v + PILLAR_W, SKY_FLOOR + PILLAR_H]),
+    ...SKY_CUTS.map(arc => ['sweep', arc, 0, SKY_FLOOR, 0.85, 0, null, 0, 'inner', { profile: 'rail', r: 0.6 }]),
     ...pairs.map(pr => ['sweep', railAlong(pr), 0, SKY_FLOOR, 1.0, 0, null, 0, 'inner', { profile: 'rail' }]),
   ],
   // what only stands or hangs in the view

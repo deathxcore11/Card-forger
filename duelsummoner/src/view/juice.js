@@ -4,6 +4,7 @@
 // (fire columns and meteor streaks, ice spike rings, lightning pillars, poison bubbles, wind swirls, earth spikes and rubble, light rays, dark motes that fall inward).
 // A short indigo scorch under each blast keeps the neon readable on pale sand and snow.
 // Comfort: nothing fills the screen, nothing strobes; every piece is short and fades. Pools are fixed, so a horde costs no more than the pool.
+import { SEE } from './seethrough.js';
 const T = window.THREE;
 // per element: core colour, neon body colour, and how its bits move (up: start lift, g: gravity (negative rises), drag, spread speed (negative falls inward), life, size)
 export const EL = {
@@ -21,6 +22,40 @@ const NP = 3000, NB = 40, NR = 48, NS = 20, NK = 200, NF = 48, NM = 220, ST = 13
 let seed = 1; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
 const add = (geo, n, opts) => { const m = new T.InstancedMesh(geo, new T.MeshBasicMaterial(Object.assign({ color: 0xffffff, transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false }, opts || {})), n); m.instanceColor = new T.InstancedBufferAttribute(new Float32Array(n * 3), 3); m.frustumCulled = false; m.count = 0; m.renderOrder = 6; return m; };
 const free = (list, n) => list.find(q => !q.on) || list[(rnd() * n) | 0];
+// An ivory quill in its element's colour. Each instance still spans the
+// exact two ends of the simulated cast. Only the sleeve's profile changes.
+// Fade in lens space so a shot from behind the player never blooms over
+// the board, and never mask an incoming enemy or its warning.
+function inkBeam(mesh) {
+  const mat = mesh.material;
+  mat.onBeforeCompile = sh => {
+    sh.uniforms.uDuelist = SEE.duelist;
+    sh.vertexShader = `uniform highp vec3 uDuelist;
+varying highp vec4 vPen;
+varying highp float vPenRange;
+` + sh.vertexShader.replace('#include <project_vertex>', `
+  float nib = position.z + .5;
+  float shoulders = 1. - smoothstep(.0,.145,abs(nib-.8333));
+  transformed.xy *= .07 + .36*smoothstep(0.,.34,nib)*(1.-smoothstep(.855,1.,nib)) + .39*shoulders;
+  #include <project_vertex>
+  vec3 pointEye = (viewMatrix * vec4(uDuelist,1.0)).xyz;
+  vPenRange = max(.5,-pointEye.z);
+  vPen = vec4(mvPosition.xy - pointEye.xy*(-mvPosition.z/vPenRange), -mvPosition.z,nib);
+`);
+    sh.fragmentShader = `varying highp vec4 vPen;
+varying highp float vPenRange;
+` + sh.fragmentShader.replace('vec4 diffuseColor = vec4( diffuse, opacity );', `
+  float ahead = smoothstep(vPenRange-.36,vPenRange+.28,vPen.z);
+  float ray = length(vPen.xy*vec2(1.,.66))/clamp(vPen.z/vPenRange,.2,1.);
+  float veil = mix(smoothstep(.72,1.75,ray),1.,ahead);
+  float quillAlpha = smoothstep(3.5,8.75,vPen.z)*veil;
+  float stripe = 1.-smoothstep(.014,.032,abs(vPen.w-.78));
+  vec4 diffuseColor = vec4(diffuse, opacity*quillAlpha*(1.-.85*stripe));
+`);
+  };
+  mat.customProgramCacheKey = () => 'pen78';
+  return mesh;
+}
 export class Juice {
   constructor(scene, heightAt, shake) {
     this.h = heightAt || (() => 0); this.shake = shake || (() => {}); this.d = new T.Object3D(); this.c = new T.Color(); this.c2 = new T.Color(); this.seen = new WeakMap(); this.amount = 1;
@@ -30,7 +65,7 @@ export class Juice {
     this.hm = add(box, NP, { opacity: 0.32 }); scene.add(this.hm);
     this.p = new Float32Array(NP * ST); this.pcol = new Float32Array(NP * 6); this.ph = 0;       // x y z vx vy vz g drag life age size spin glow | colour a, colour b
     // beams: a white core in a coloured sleeve
-    this.bm = add(box, NB * 2, { blending: T.NormalBlending, opacity: 0.92 }); scene.add(this.bm); this.b = []; for (let i = 0; i < NB; i++) this.b.push({ on: false });
+    this.bm = inkBeam(add(new T.BoxGeometry(1,1,1,1,1,6), NB * 2, { blending: T.NormalBlending, opacity: 0.9 })); scene.add(this.bm); this.b = []; for (let i = 0; i < NB; i++) this.b.push({ on: false });
     // shock rings, ground glow discs, and the indigo scorch under them
     const rg = new T.RingGeometry(0.8, 1, 44); rg.rotateX(-Math.PI / 2); this.rm = add(rg, NR, { side: T.DoubleSide }); scene.add(this.rm);
     const dg = new T.CircleGeometry(1, 30); dg.rotateX(-Math.PI / 2); this.dm = add(dg, NR, { side: T.DoubleSide, opacity: 0.55 }); scene.add(this.dm);
@@ -67,10 +102,10 @@ export class Juice {
     this.flash(x2, y2, z2, hex, 3.4, 0.2); }
   beam(x, y, z, x2, y2, z2, el, color, w) { const S = this._style(el, color), thin = el === 'lightning' || (w && w < 0.3);
     if (thin) { this.zap(x, y, z, x2, y2, z2, S.b); this.zap(x, y + 0.2, z, x2, y2, z2, S.b); }
-    const o = free(this.b, NB); Object.assign(o, { on: true, t: 0, dur: thin ? 0.14 : 0.26, x, y, z, x2, y2, z2, a: 0xffffff, b: S.b, w: thin ? 0.22 : (w || (el === 'light' ? 0.9 : 0.6)) });
-    const dx = x2 - x, dy = y2 - y, dz = z2 - z, L = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1, n = this._n(Math.min(30, 4 + L * 1.5));
-    if (!thin) for (let i = 0; i < n; i++) { const f = rnd(), wv = rnd() < 0.3; this._p(x + dx * f, y + dy * f + rnd() * 0.4, z + dz * f, (rnd() - 0.5) * 3, 1.5 + rnd() * 3, (rnd() - 0.5) * 3, 7, S.drag, 0.25 + rnd() * 0.3, S.size * 0.8, wv ? 0xffffff : S.a, wv ? 0xffffff : S.b, 1); }
-    this.flash(x, y, z, S.b, 2.2, 0.14); this.flash(x2, y2, z2, S.b, thin ? 3 : 4.4, 0.22); this.burst(x2, y2, z2, el, thin ? 10 : 22, 1.3, color); this.ring(x2, this.h(x2, z2) + 0.12, z2, thin ? 1.2 : 1.8, el, color, 0.24); }
+    const o = free(this.b, NB); Object.assign(o, { on: true, t: 0, dur: thin ? 0.14 : 0.26, x, y, z, x2, y2, z2, a: S.a, b: el === 'light' ? 0xffac46 : S.b, w: thin ? 0.22 : (w || (el === 'light' ? 0.9 : 0.6)) });
+    const dx = x2 - x, dy = y2 - y, dz = z2 - z, L = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1, n = this._n(Math.min(15, 3 + L*.78));
+    if (!thin) for (let i = 0; i < n; i++) { const f = rnd(), wv = rnd() < 0.3; this._p(x + dx * f, y + dy * f + rnd() * 0.4, z + dz * f, (rnd() - 0.5) * 3, 1.5 + rnd() * 3, (rnd() - 0.5) * 3, 7, S.drag, 0.18 + rnd() * 0.19, S.size * 0.57, wv ? 0xffffff : S.a, wv ? 0xffffff : S.b, 1); }
+    this.flash(x, y, z, S.b, 2.2, 0.14); this.flash(x2, y2, z2, S.b, thin ? 2.6 : 3.3, 0.18); this.burst(x2, y2, z2, el, thin ? 9 : 15, 1.08, color); this.ring(x2, this.h(x2, z2) + 0.12, z2, thin ? 1.2 : 1.8, el, color, 0.24); }
   ring(x, y, z, r, el, color, dur, scorch) { const S = this._style(el, color), o = free(this.r, NR); Object.assign(o, { on: true, t: 0, dur: dur || 0.38, x, y, z, r, a: S.a, b: S.b, sc: scorch ? 1 : 0 }); }
   // melee: three layered arcs of bits fly through the fan, the middle one white, under a bright crescent
   swipe(x, y, z, r, dx, dz, arc, el, color) { const S = this._style(el, color), o = free(this.s, NS), half = Math.min(3.1, (arc || 90) * Math.PI / 360); Object.assign(o, { on: true, t: 0, dur: 0.22, x, y, z, r, yaw: Math.atan2(-dz, dx), arc: half, a: S.a, b: S.b });
@@ -113,9 +148,30 @@ export class Juice {
   hit(x, y, z, mask, crit) { let el = null; for (const b in BIT) if (mask & b) { el = BIT[b]; break; } this.burst(x, y, z, el, crit ? 12 : 5, crit ? 1.4 : 1, 0xffe6b0); if (crit) { const S = this._style(el, 0xffe6b0); this.flash(x, y + 0.3, z, S.b, 3, 0.16); this.ring(x, this.h(x, z) + 0.12, z, 1.4, el, 0xffe6b0, 0.2); } }
   kill(x, y, z, hex) { this.flash(x, y + 0.6, z, 0xfff0d0, 2.6, 0.18); this.debris(x, y, z, 5, hex, 4.5, 0.22); const n = this._n(5); for (let i = 0; i < n; i++) { const a = rnd() * 6.2832, s = 3 + rnd() * 4; this._p(x, y + 0.6, z, Math.cos(a) * s, 4 + rnd() * 4, Math.sin(a) * s, 16, 0.4, 0.4 + rnd() * 0.2, 0.22, 0xffffff, 0xffe6b0, 1); } this.ring(x, this.h(x, z) + 0.1, z, 1.5, null, hex, 0.24); }
   update(dt) { const d = this.d, c = this.c, c2 = this.c2, P = this.p, C = this.pcol, cam = this.cam && this.cam.position; let n = 0, nh = 0; this.selfT = (this.selfT || 0) - dt;       // this.cam: the view camera, set by main
+    // Project the eye-to-rider segment once. Sparks keep their bounce and
+    // colour at impact but skim past the face instead of hiding the skater.
+    const hero=cam && this.focus;
+    const ax=hero ? hero.x-cam.x : 0, ay=hero ? hero.y+1.18-cam.y : 0, az=hero ? hero.z-cam.z : 0;
+    const inv=1/Math.max(.01,ax*ax+ay*ay+az*az);
     for (let i = 0; i < NP; i++) { const o = i * ST, life = P[o + 8]; if (life <= 0) continue; const age = (P[o + 9] += dt); if (age < 0) continue; if (age >= life) { P[o + 8] = 0; continue; } const k = Math.max(0, 1 - P[o + 7] * dt); P[o + 3] *= k; P[o + 5] *= k; P[o + 4] = P[o + 4] * k - P[o + 6] * dt; P[o] += P[o + 3] * dt; P[o + 1] += P[o + 4] * dt; P[o + 2] += P[o + 5] * dt;
       const g = this.h(P[o], P[o + 2]) + 0.08; if (P[o + 1] < g) { P[o + 1] = g; P[o + 4] *= -0.45; P[o + 3] *= 0.7; P[o + 5] *= 0.7; }
-      const u = age / life; let s = P[o + 10] * Math.min(1, (1 - u) * 2.5); if (cam) { const ex = P[o] - cam.x, ey = P[o + 1] - cam.y, ez = P[o + 2] - cam.z, dd = Math.sqrt(ex * ex + ey * ey + ez * ez), nf = Math.min(1, Math.max(0, (dd - 1.5) / 3.5)); s = Math.min(s, 0.05 * dd) * nf * nf * (3 - 2 * nf); if (s < 0.01) continue; }       // a bit near the camera shrinks away and never fills the screen
+      const u=age/life;
+      let s=P[o+10]*Math.min(1,(1-u)*2.5);
+      if (cam) {
+        const ex=P[o]-cam.x,ey=P[o+1]-cam.y,ez=P[o+2]-cam.z;
+        const d2=ex*ex+ey*ey+ez*ez, dd=Math.sqrt(d2);
+        const lit=P[o+12]>0, nf=Math.min(1,Math.max(0,(dd-2.1)/4.6));
+        s=Math.min(s,(lit ? .017 : .03)*dd)*nf*nf*(3-2*nf);
+        if (hero) {
+          const q=(ex*ax+ey*ay+ez*az)*inv;
+          if (q>0 && q<1) {
+            const gap2=d2-q*q/inv;
+            const edge=Math.min(1,Math.max(0,(gap2-.36*q*q)/(2.3*q*q+.012)));
+            s*=1-(1-edge)*Math.min(1,(1-q)*12);
+          }
+        }
+        if (s<.01) continue;
+      }
       d.position.set(P[o], P[o + 1], P[o + 2]); d.rotation.set(age * 7 + P[o + 11], age * 5, 0); d.scale.set(s, s, s); d.updateMatrix(); this.pm.setMatrixAt(n, d.matrix);
       const q = i * 6; c.setRGB(C[q], C[q + 1], C[q + 2]); c2.setRGB(C[q + 3], C[q + 4], C[q + 5]); c.lerp(c2, Math.min(1, u * 2.2)); this.pm.setColorAt(n, c); n++;
       if (P[o + 12]) { d.scale.set(s * 2.1, s * 2.1, s * 2.1); d.updateMatrix(); this.hm.setMatrixAt(nh, d.matrix); this.hm.setColorAt(nh, c2); nh++; } }

@@ -24,7 +24,7 @@ export class ChaseCamera {
   constructor(camera) { this.camera = camera; this.t = 1; this.py = 0; this.ready = false; this.pos = { x: 0, y: 0, z: 0 }; this.sx = 0; this.sz = 0; this.lag = true; this.zoom = 1; this.zoomTo = 1; this.cols = null; this.fovK = 1; this.spd = 1; this.lx = 0; this.lz = 0; }
   reset() { this.ready = false; this.t = 1; this.ready0 = false; }
 
-  update(p, yaw, pitch, dt) {
+  update(p, yaw, pitch, dt, arena) {
     const fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = -fz, rz = fx;
     { const out = this.zoomTo > this.zoom, rate = this.zoomRate ? this.zoomRate : (out ? 1.6 : 0.7); if (Math.abs(this.zoomTo / this.zoom - 1) >= 0.05 || this.zoomTo === 1) this.zoom += (this.zoomTo - this.zoom) * Math.min(1, dt * rate); }       // out 1.6 a second, in 0.7 (0.5 both ways under Reduce motion); changes under 5% are ignored               // pulls back and up for big bosses so they fit
     const mvx = (p.x - this.lx) / Math.max(dt, 1e-3), mvz = (p.z - this.lz) / Math.max(dt, 1e-3), mv = Math.hypot(mvx, mvz); this.lx = p.x; this.lz = p.z;
@@ -114,6 +114,34 @@ export class ChaseCamera {
       if (this.cS === undefined || !this.ready0) { this.cS = c; this.cV = 0; }
       else { const w = 16, acc = w * w * (c - this.cS) - 2 * w * this.cV; this.cV += acc * dt; let step = this.cV * dt; const lim = 0.52 * dt; step = Math.max(-lim, Math.min(lim, step)); this.cS += step; if (step !== this.cV * dt) this.cV = step / dt; }
       const dp = ideal + this.cS - now; if (Math.abs(dp) > 1e-5) this.camera.rotateX(dp);
+    }
+    // The Fifth Seat has one continuous 60 m coping. Its fast vertical
+    // return can be much faster than the normal obstacle-pitch spring.
+    // Blend onto an arm anchored at the actual board for the last 11 m.
+    // Keep the stick's yaw, a clear view of the landing and a soft horizon.
+    if (arena && arena.rails) {
+      const bx = p.x - arena.cx, bz = p.z - arena.cz, r = Math.sqrt(bx * bx + bz * bz);
+      const u = clamp((r - 44) / 11, 0, 1);
+      if (u > 0) {
+        const w = u * u * (3 - 2 * u);
+        const wall = clamp((r - 51) / 9, 0, 1);
+        const lift = this.lag ? wall * wall * (3 - 2 * wall) : 0;
+        const angle = clamp(0.25 + pitch + 0.24 * lift, 0.1, 1.02);
+        const reach = ARM * this.fovK * this.zoom * (1.06 - 0.11 * lift);
+        const back = Math.cos(angle) * reach;
+        const ex = p.x + rx * 0.85 - fx * back, ez = p.z + rz * 0.85 - fz * back;
+        // The camera can be above the deck before the skater. Ease up to
+        // that height, including when its eye has moved past the edge.
+        const er = Math.sqrt((ex-arena.cx)*(ex-arena.cx) + (ez-arena.cz)*(ez-arena.cz));
+        const deck = arena.P.hc + 1.5 - Math.max(0, 60 - er) * 0.60;
+        const ey = Math.max(deck, p.y + C.headY + Math.sin(angle) * reach);
+        const look = this.camera.getWorldDirection(this._dv);
+        const ax = x + look.x * dist, ay = y + look.y * dist, az = z + look.z * dist;
+        x += (ex - x) * w; y += (ey - y) * w; z += (ez - z) * w;
+        this.camera.position.set(x, y, z);
+        this.camera.lookAt(ax + (p.x + rx * 0.3 - ax) * w,
+          ay + (p.y + 1.9 - ay) * w, az + (p.z + rz * 0.3 - az) * w);
+      }
     }
     this.pos.x = x; this.pos.y = y; this.pos.z = z;
   }

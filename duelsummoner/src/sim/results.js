@@ -27,6 +27,7 @@ export function runResults(g, ctx) {
   return {
     game: 'ds', schema: RESULTS_SCHEMA, runId: ctx.runId || ('ds-' + g.seed), seed: g.seed, version: ctx.version || BUILD_VERSION,
     timeSurvived: g.t, overtimeSeconds: g.overtimeSeconds(),
+    ...(g.sky && g.sky.duel78 && g.bossKilled && !g.opts.practice78 ? {seatWon78:g.sky.duel78.n} : {}),
     result: g.bossKilled ? 'win' : g.ended ? 'ended' : g.over ? 'loss' : 'running',
     heat: ctx.heat || 0, duelist: g.duelist, kills: g.kills, bossKills: g.bossKilled ? 1 : 0, levelUps: g.levelUps,
     fusions: g.fusions, godFusions: g.godFusions, secretFusions: g.secretFusions, reactionsByType: {},
