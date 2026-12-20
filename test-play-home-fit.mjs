@@ -9,7 +9,8 @@
 //    1024 (found by this test, the same on the live site). The hand is the markup play-menu.js draws, with each mode chosen
 //    and the longest lines its states can show ("Finding a CPU…", "All 8 battles won").
 // Each name and line must show whole, no word broken across lines (studio/standards.md U1), clear of the Play button and the
-// "In the app" tag, and the page must not scroll sideways. A desktop browser: this checks the layout, not a phone.
+// "In the app" tag, over the higher shade when it sits above Play, and the page must not scroll sideways. A desktop browser:
+// this checks the layout, not a phone.
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
@@ -46,7 +47,9 @@ const measure=()=>{
     for(const el of copy.querySelectorAll('b,small')){if(getComputedStyle(el).display==='none')continue;
       out.hand.push({card:cardEl.dataset.stageMode,text:el.textContent,cutX:el.scrollWidth-el.clientWidth,cutY:el.scrollHeight-el.clientHeight,broken:broken(el),
         underDisc:!!disc&&(()=>{const d=R(disc),e=R(el);return e.right>d.left&&e.left<d.right&&e.bottom>d.top&&e.top<d.bottom;})(),
-        underTag:!!tag&&R(el).top<R(tag).bottom,outside:pr.top<cr.top-0.5||pr.right>cr.right+0.5});}}
+        underTag:!!tag&&R(el).top<R(tag).bottom,outside:pr.top<cr.top-0.5||pr.right>cr.right+0.5,
+        // A name and line lifted above Play stand over the art, so they get the app's higher shade (PlayHome.kt HandCard).
+        lowShade:!!disc&&pr.bottom<=R(disc).top&&!/22%/.test(getComputedStyle(cardEl.querySelector('.pl-hand-shade')).backgroundImage)});}}
   return out;};
 
 const types={'.css':'text/css','.js':'text/javascript','.woff2':'font/woff2','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp'};
@@ -75,7 +78,7 @@ try{const pg=await browser.newPage();const errs=[];pg.on('pageerror',e=>errs.pus
         if(x.reward.right>x.cardRight+0.5)f('the reward runs past the card');}
       for(const h of o.hand){const f=m=>faults.push(`${at}: ${h.card} card, "${h.text}": ${m}`);
         if(h.cutX>0||h.cutY>1)f('cut');if(h.broken.length)f(`word broken across lines: ${h.broken.join(', ')}`);
-        if(h.underDisc)f('under the Play button');if(h.underTag)f('under the "In the app" tag');if(h.outside)f('outside its card');}}}
+        if(h.underDisc)f('under the Play button');if(h.lowShade)f('above Play without the higher shade');if(h.underTag)f('under the "In the app" tag');if(h.outside)f('outside its card');}}}
   assert.deepEqual(errs,[]);
 }finally{await browser.close();server.close();}
 assert.deepEqual(faults,[],`\n${faults.join('\n')}`);

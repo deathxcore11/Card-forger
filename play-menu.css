@@ -1960,10 +1960,14 @@ button.pl-bar-vs{cursor:pointer}
    "Card duelling roguelite" and "Summoner survival run" were cut at 344, 360 and 1024. */
 .pl-hand-groups .pl-hand-copy small{font-size:13px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;text-wrap:balance}
 .pl-hand-groups .pl-hand-play,.pl-hand-groups .pl-hand-card.is-on .pl-hand-play{width:44px;height:44px;right:10px;bottom:10px}
-/* On a narrow card the chosen mode's name and line sit above Play, as on the wide hand (20 Dec 2026): beside it, "Practice"
-   broke inside the word ("Practic" over "e") at 344, 360 and 1024 wide. 160px keeps the name beside Play wherever it fits. */
+/* On a narrow card the chosen mode's name and line sit above Play, as in the app's row of cards (PlayHome.kt HandCard), with the
+   app's higher shade behind them (its review: "Matched CPU" over busy art). Beside Play, "Practice" broke inside the word
+   ("Practic" over "e") at 344, 360 and 1024 wide (20 Dec 2026). 160px keeps the name beside Play wherever it fits. */
 .pl-hand-groups .pl-hand-card{container-type:inline-size}
-@container (max-width:160px){.pl-hand-groups .pl-hand-card.is-on .pl-hand-copy{right:12px;bottom:62px}}
+@container (max-width:160px){
+  .pl-hand-groups .pl-hand-card.is-on .pl-hand-copy{right:12px;bottom:62px}
+  .pl-hand-groups .pl-hand-card.is-on .pl-hand-shade{background:linear-gradient(180deg,transparent 22%,rgba(13,16,22,.75) 55%,rgba(13,16,22,.96))}
+}
 .pl-hand-groups .pl-hand-play svg{width:14px;height:16px;margin-left:3px}
 .pl-hand-card--app{display:block;text-decoration:none;color:inherit}
 /* With its name and line on two lines each (phones up to about 370 wide), an "In the app" card needs 166px to keep them below
