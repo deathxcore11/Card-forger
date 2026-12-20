@@ -37,3 +37,8 @@ test('a boss set from before the remake plays as it did', () => {
   const ctx = { ...contextFor('desert', 'morning'), boss: { prefix: 'MB09_x_', bpm: 99 } }, P = plan({ scene: 'gate', ctx });
   assert.deepEqual(P.files.map(f => f.file), ['MB09_x_A', 'MB09_x_B', 'MB09_x_C', 'MB09_x_E']); assert.equal(P.bpm, 99);
 });
+test('the Fifth Seat: a keeper with its own set plays it; without one the seat keeps its duel music by seals', () => {
+  const ctx = contextFor('desert', 'night');
+  for (const k of ['bellwether', 'blacksun', 'gravedigger', 'arbiter']) assert.ok(plan({ scene: 'arena', ctx, arenaBoss: k, seals: 1 }).set.startsWith('boss:MA03_'), k);
+  assert.equal(plan({ scene: 'arena', ctx, seals: 2 }).set, 'arena');
+});

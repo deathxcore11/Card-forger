@@ -12,7 +12,7 @@ const T = window.THREE;
 function farHaze(mat, base, glow) {
   mat.userData.hzB = { value: base }; if (glow) { GLOW.c.value.copy(glow.c); GLOW.k.value = glow.k; }
   const prev = mat.onBeforeCompile, key = mat.customProgramCacheKey ? mat.customProgramCacheKey.bind(mat) : () => '';
-  mat.onBeforeCompile = sh => { if (prev) prev(sh); sh.uniforms.uHzB = mat.userData.hzB; if (glow) { sh.uniforms.uGlowC = GLOW.c; sh.uniforms.uGlowK = GLOW.k; sh.uniforms.uFT = FT; sh.vertexShader = 'attribute float glow; varying float vGlow;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vGlow = glow;'); sh.fragmentShader = 'uniform vec3 uGlowC; uniform float uGlowK; uniform float uFT; varying float vGlow;\n' + sh.fragmentShader.replace(/}\s*$/, ' gl_FragColor.rgb += uGlowC * vGlow * uGlowK * (0.8 + 0.2 * sin(uFT * 0.9 + vWP.x * 0.004 + vWP.z * 0.003));\n}'); } sh.fragmentShader = 'uniform float uHzB;\n' + sh.fragmentShader.replace('0.0, 1.00);', '0.0, mix(0.4, 0.66, smoothstep(2000.0, 3400.0, fogDepth)) + 0.1 * (1.0 - smoothstep(uHzB, uHzB + 20.0, vWP.y)));').replace('float fd = smoothstep(fogNear, fogFar, fogDepth) * mix(1.3, 0.8, clamp(vWP.y / 30.0, 0.0, 1.0));', 'float fd = 1.0;'); };
+  mat.onBeforeCompile = sh => { if (prev) prev(sh); sh.uniforms.uHzB = mat.userData.hzB; if (glow) { sh.uniforms.uGlowC = GLOW.c; sh.uniforms.uGlowK = GLOW.k; sh.uniforms.uFT = FT; sh.vertexShader = 'attribute float glow; varying float vGlow;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vGlow = glow;'); sh.fragmentShader = 'uniform vec3 uGlowC; uniform float uGlowK; uniform float uFT; varying float vGlow;\n' + sh.fragmentShader.replace(/\}\s*$/, ' gl_FragColor.rgb += uGlowC * vGlow * uGlowK * (0.8 + 0.2 * sin(uFT * 0.9 + vWP.x * 0.004 + vWP.z * 0.003));\n}'); } sh.fragmentShader = 'uniform float uHzB;\n' + sh.fragmentShader.replace('0.0, 1.00);', '0.0, mix(0.46, 0.7, smoothstep(2000.0, 3400.0, fogDepth)) + 0.1 * (1.0 - smoothstep(uHzB, uHzB + 20.0, vWP.y)));').replace('float fd = smoothstep(fogNear, fogFar, fogDepth) * mix(1.3, 0.8, clamp(vWP.y / 30.0, 0.0, 1.0));', 'float fd = 1.0;'); };
   mat.customProgramCacheKey = () => key() + 'farhaze' + (glow ? 'g' : '');
 }
 const FT = { value: 0 }, GLOW = { c: { value: new T.Color() }, k: { value: 0 } };
@@ -27,6 +27,7 @@ export function buildHorizon(map, colour, baseY, seed, theme) {
   const LK = Object.assign({}, (theme && theme.edge && theme.edge.look) || {}, theme && theme.storm ? { mist: theme.storm.c, mistA: theme.storm.a, mistH: theme.storm.h, mistY: theme.storm.h * 0.42, mistV: theme.storm.v, mistR: -80 } : {}), night = theme && theme.time === 'night', dusk = theme && theme.time === 'evening';
   const group = new T.Group(); group.name = 'horizonRange';
   if (!map.rangeH) return group;
+  const desert = theme && theme.id === 'desert', stone = new T.Color();
   const H = new Float32Array((NA + 1) * (NR + 1)), P = (a, r) => { const t = a / NA * Math.PI * 2, rr = R0 + r / NR * DEPTH; return [Math.cos(t) * rr, Math.sin(t) * rr]; };
   const hs = (seed >>> 0) ^ 0x7f4a7c15, hh = (i, j) => { let k = Math.imul(i, 374761393) ^ Math.imul(j, 668265263) ^ hs; k = Math.imul(k ^ (k >>> 13), 1274126177); return ((k ^ (k >>> 16)) >>> 0) / 4294967296; };
   const vn = (x, z) => { const i = Math.floor(x), j = Math.floor(z), fx = x - i, fz = z - j, ux = fx * fx * (3 - 2 * fx), uz = fz * fz * (3 - 2 * fz), a0 = hh(i, j), a1 = hh(i + 1, j), b0 = hh(i, j + 1), b1 = hh(i + 1, j + 1); return (a0 + (a1 - a0) * ux) * (1 - uz) + (b0 + (b1 - b0) * ux) * uz; };
@@ -109,6 +110,16 @@ export function buildHorizon(map, colour, baseY, seed, theme) {
   if (FP) for (const K of kitPlan) { const hw = FP.half + FP.BL + 3 * D2R, d = wrap(K.t - FP.tc); if (Math.abs(d) < hw) K.t = FP.tc + (d < 0 ? -hw : hw); }
   for (let r = 0; r <= NR; r++) for (let a = 0; a <= NA; a++) { const [x, z] = P(a % NA, r), u = r / NR * DEPTH - 150, tr = r / NR; let v = u > 0 ? 1.35 * map.rangeH(x, z, u) : u * 0.3;
     if (u > 0) { const back = ss(0.4, 0.9, tr), n1 = 1 - Math.abs(2 * vn(x / 420, z / 420) - 1), n2 = 1 - Math.abs(2 * vn(x / 170 + 31.7, z / 170 - 12.3) - 1), pk = n1 * n1 * n1 * 0.75 + n2 * n2 * 0.25; v *= 1 - back * (0.55 - 1.25 * pk) - 0.5 * ss(0.88, 1, tr); }       /* the back of the range: summits and saddles, never a level plateau, and its far edge falls away behind the crest (from inside it read as flat grey slabs over the ridge) */
+    if (desert && u > 0) {
+      // Three planes of wind-cut sandstone. Keep the seeded relief along
+      // the brows and the existing sight lines to the carved mountain.
+      const bank = vn(x/680 + 7.1,z/680 + 9.2), shelf = vn(x/320 + 5.6,z/320 - 3.5);
+      const front = (72 + 58*bank + 46*ss(.36,.52,shelf))*ss(0,100,u);
+      const ridge = (46 + 98*ss(.31,.55,bank) + 35*ss(.55,.64,shelf))*ss(160,280,u);
+      const mesa = (46 + 106*ss(.39,.6,shelf) + 37*ss(.66,.71,bank))*ss(420,515,u);
+      const ledge = (front+ridge+mesa)*(1-.75*ss(.67,.94,tr));
+      v = v*.128 + ledge*.88;
+    }
     let y = baseY + v; /* a long rise of foothills out of the haze, then the range */
     if (FP) { if (r < FP.rB) { if (FP.inside(a)) y = FP.foot - 80; }       // under the carving the range's own coarse surface sinks out of sight (the sheet below is the mountain there)
       else { const ta = a / NA * TAU, w = FP.b(ta); if (w > 0) y += (Math.min(y, FP.capAt(ta, R0 + tr * DEPTH)) - y) * w; } }       // behind it the range stays under the line of sight over the ridge, so the heads are its tops
@@ -121,6 +132,14 @@ export function buildHorizon(map, colour, baseY, seed, theme) {
     const avg = (at(a - 2, r) + at(a + 2, r) + at(a, r - 1) + at(a, r + 1)) / 4, gully = Math.max(0, Math.min(1, (avg - y) / 14)), crest = Math.max(0, Math.min(1, (y - avg) / 14)), hi = Math.max(0, Math.min(1, (up - 60) / 260));
     if (LK.snow) { const k = Math.max(0, Math.min(1, (up - LK.snow) / 50)) * Math.max(0.25, Math.min(1, (n[1] - 0.35) / 0.4)); if (k > 0) { tmp.setHex(c).lerp(snowC, k); c = tmp.getHex(); } }       // snow lies on the high ground that is flat enough to hold it
     if (LK.glow) { const w = LK.glowAt === 'crest' ? crest * hi : LK.glowAt === 'peak' ? hi * hi : gully * (0.4 + 0.6 * hi); GV[r * (NA + 1) + a] = Math.min(1, w * 1.6); }       // the map's own light in the rock: ember seams, gold veins, glowing gullies, lit spire tips
+    if (desert) {
+      // Let the front range fall into cool shadow beneath sunlit ledges.
+      const layer = r < 5 ? 0x855065 : r < 7 ? 0xaa5962 : 0xd98563;
+      const lip = r === 3 || r === 5 || r === 8;
+      tmp.setHex(c).lerp(stone.setHex(layer), night ? .26 : .72);
+      if (lip) tmp.lerp(stone.setHex(0xffb477), night ? .08 : .19);
+      c = tmp.getHex();
+    }
     CV.push(c); }
   const V = (a, r) => { const [x, z] = P(a % NA, r); return [x, at(a, r), z]; }, I = (a, r) => r * (NA + 1) + a;
   for (let r = 0; r < NR; r++) for (let a = 0; a < NA; a++) { const A = [a, r], Bq = [a + 1, r], C = [a + 1, r + 1], D = [a, r + 1], tv = (p, q, s) => { B.triV([V(...p), V(...q), V(...s)], [NV[I(...p)], NV[I(...q)], NV[I(...s)]], [CV[I(...p)], CV[I(...q)], CV[I(...s)]]); GL.push(GV[I(...p)], GV[I(...q)], GV[I(...s)]); };

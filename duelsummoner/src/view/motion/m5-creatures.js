@@ -196,7 +196,7 @@ function bossSet(parts, F, info) {
 }
 // what a model is, from its definition and the Codex
 function info(id) {
-  const d = (typeof DEFS !== "undefined" ? DEFS : {})[id]; if (!d) return null; const B = (G.DSB && G.DSB.B) || G.BIBLE || {}; const nm = String(d.name || id).split(',')[0].split(':')[0].trim();
+  const d = (G.DSArenaBodies && G.DSArenaBodies[id]) || (typeof DEFS !== "undefined" ? DEFS : {})[id]; if (!d) return null; const B = (G.DSB && G.DSB.B) || G.BIBLE || {}; const nm = String(d.name || id).split(',')[0].split(':')[0].trim();
   const row = (B.codex || []).find(x => x.n === nm) || null; let el = row && row.el ? row.el : null, job = null, dl = row && row.a ? row.a[0] : null;
   const m = /^[enb]-([a-z]{2})-/.exec(id); if (m) el = MAPEL[m[1]] || el;
   if (/^[en]-[a-z]{2}-[a-z]+$/.test(id) && !/^[en]-ds-/.test(id)) job = id.split('-').pop(); else if (JOB[id]) job = JOB[id]; else if (row && /Swarm|Rusher|Shooter|Charger|Exploder|Flyer|Controller|Support|Shielded|Trickster/.test(row.sub || '')) job = /Swarm|Rusher|Shooter|Charger|Exploder|Flyer|Controller|Support|Shielded|Trickster/.exec(row.sub)[0].toLowerCase();

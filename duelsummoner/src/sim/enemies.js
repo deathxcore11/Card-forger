@@ -110,6 +110,12 @@ export function spawnEnemy(g, kindName, at) {
   if (at) { const h = heightAt(at.x, at.z); if (h >= 50) return false; spot.x = at.x; spot.z = at.z; spot.y = h; }
   else if (!ringSpot(g, spot)) return false;
   put(g, slot, spot.x, spot.y, spot.z, K.id);
+  // The two grave guards share the Husk's stats, collision and XP. Never
+  // let this optional skin leak to the next enemy that reuses the slot.
+  if (at && at.bearer && K===KINDS.husk) {
+    if (!e.bearer) e.bearer=new Uint8Array(e.max);
+    e.bearer[slot]=1;
+  } else if (e.bearer) e.bearer[slot]=0;
   e.alive[slot] = 1; e.kind[slot] = K.id; e.st[slot] = 0; e.stT[slot] = actOf(K) === SEER ? 1.2 : actOf(K) === GOLEM ? 2 : 0;
   const ot = K === KINDS.hunter ? Math.max(0, g.otStep || 0) : 0, O = RUN.overtime;
   e.mrg[slot] = 0; e.size[slot] = 1; e.ace[slot] = 0; e.slow[slot] = 0; e.slowK[slot] = 0; e.shy[slot] = 0; e.shyCd[slot] = 0; e.fresh[slot] = 1; e.wind[slot] = 0; e.icpt[slot] = (!at && g.spawnAhead) || K.id === RUNNER || (g.roleOf && g.roleOf[K.id] === 'interceptor') ? 1 : 0; e.brace[slot] = 0; e.out[slot] = 0; g.spawnAhead = false; g.lastSlot = slot;

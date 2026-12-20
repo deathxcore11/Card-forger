@@ -1,5 +1,6 @@
 ﻿// The minimap and the full map: a height-shaded picture of the stage (north up), under a fog of war. Unexplored ground is hidden; the Gate, chests, stones, the broker and enemies
 // show only on explored ground. The same drawing serves the small round disc in the corner and the big map screen.
+import { chartBounds, chartLines, skyMap, vellum } from './field-chart.js';
 import { MAP } from '../data/map.js';
 import { heightAt, WALL } from '../sim/terrain.js';
 import { exploredAt, FOG_CELL, FOG_TILE, tileKey } from '../sim/fog.js';
@@ -74,11 +75,16 @@ export class Minimap {
   }
   // a window of the world (north up): the small map shows 360 m round the duelist, the big one the whole explored area
   _renderBig(c, size, g, yaw, big) {
+    if (skyMap(c,size,g,yaw,big,big ? 1 : glassA())) return;
     this._syncTiles(g); const f = g.fog, b = f.bb; let cx = g.p.x, cz = g.p.z, win = 360;
-    if (big) { const x0 = Math.min(b[0], g.p.x - 150), x1 = Math.max(b[2], g.p.x + 150), z0 = Math.min(b[1], g.p.z - 150), z1 = Math.max(b[3], g.p.z + 150); win = Math.min(33000, Math.max(800, Math.max(x1 - x0, z1 - z0) * 1.15)); cx = (x0 + x1) / 2; cz = (z0 + z1) / 2; }
-    const s = size / win, A = big ? 1 : glassA(); c.clearRect(0, 0, size, size); c.globalAlpha = A < 1 ? A * 0.9 : 1; c.fillStyle = 'rgb(12,10,18)'; c.fillRect(0, 0, size, size); c.globalAlpha = 1; if (!big) this._dim(c, size, g, cx, cz, win, s, A); c.save(); c.translate(size / 2 - cx * s, size / 2 - cz * s); c.imageSmoothingEnabled = true; c.globalAlpha = A < 1 ? A * 0.7 + 0.3 : 1; const T = FOG_TILE * FOG_CELL;
+    if (big) ({cx,cz,win}=chartBounds(g.p,b));
+    const s = size / win, A = big ? 1 : glassA(); c.clearRect(0, 0, size, size); c.globalAlpha = A < 1 ? A * 0.9 : 1; c.fillStyle = 'rgb(12,10,18)'; c.fillRect(0, 0, size, size); c.globalAlpha = 1; if (big) vellum(c,size); else this._dim(c, size, g, cx, cz, win, s, A); c.save(); c.translate(size / 2 - cx * s, size / 2 - cz * s); c.imageSmoothingEnabled = true; c.globalAlpha = A < 1 ? A * 0.7 + 0.3 : 1; const T = FOG_TILE * FOG_CELL;
     for (const t of this.tiles.values()) { const x = t.tx * T, z = t.tz * T; if (x + T < cx - win / 2 || x > cx + win / 2 || z + T < cz - win / 2 || z > cz + win / 2) continue; c.drawImage(t.cv, x * s, z * s, T * s, T * s); }
-    c.globalAlpha = 1; c.imageSmoothingEnabled = false; this._icons(c, size, g, yaw, big, { s }); c.restore();
+    c.globalAlpha = 1; c.imageSmoothingEnabled = false; if (big) {
+      c.restore(); chartLines(c,size,g,cx,cz,s);
+      c.save(); c.translate(size/2-cx*s,size/2-cz*s);
+    }
+    this._icons(c, size, g, yaw, big, { s }); c.restore();
   }
   _fog(g) {
     const f = g.fog; if (!f) return null; if (this.tiny.width !== f.n) this.tiny.width = this.tiny.height = f.n;

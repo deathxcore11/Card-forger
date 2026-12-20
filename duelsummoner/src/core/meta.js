@@ -201,6 +201,15 @@ export function unseal(meta, ids) { const open = meta.oathsOpen || (meta.oathsOp
 export const mapKey = (map, difficulty, mode) => map + ':' + difficulty + (mode === 'quick' ? ':quick' : '');
 export const mapRecord = (meta, map, difficulty, mode) => meta.maps[mapKey(map, difficulty, mode)] || { bestScore: 0, bestTime: 0, cleared: [] };
 
+// BOSS-09 belongs to this map's existing Hard record. An old record with
+// no seat clears still owns every unlock and starts with the Bellwether.
+export function nextSeat(meta, opts, trial) {
+  if (opts.mode !== 'run' || opts.difficulty !== 'hard' || opts.map !== 'ruins') return 0;
+  if (opts.practice78) return trial > 0 && trial <= 4 && trial === (trial | 0) ? trial : 0;
+  const done = mapRecord(meta,'ruins','hard','run').seats78 | 0;
+  return 1 + Math.max(0, Math.min(4,done));
+}
+
 // results: the flat run report from the sim (src/sim/results.js). Returns the quests completed by this run.
 export function applyRun(meta, r) {
   const d = defaultMeta(); for (const k of Object.keys(d)) if (meta[k] === undefined) meta[k] = d[k];           // saves from older builds gain the new fields
@@ -233,6 +242,9 @@ export function applyRun(meta, r) {
   if (r.parks) applyParks(meta, r.parks);
   if (r.map) {
     const rec = meta.maps[mapKey(r.map, r.difficulty, r.mode)] || (meta.maps[mapKey(r.map, r.difficulty, r.mode)] = { bestScore: 0, bestTime: 0, cleared: [] });
+    if (win && r.mode === 'run' && r.map === 'ruins' && r.difficulty === 'hard' &&
+        r.seatWon78 >= 1 && r.seatWon78 <= 4 && r.seatWon78 === (rec.seats78 | 0) + 1)
+      rec.seats78 = r.seatWon78;
     if ((r.score || 0) > rec.bestScore) rec.bestScore = r.score;
     if ((r.stagesCleared | 0) > (rec.stages | 0)) rec.stages = r.stagesCleared | 0;       // the most stages cleared there: 1 means the evening began, 2 the night (duelist select reads it)
     if (win) { if (!rec.bestTime || r.timeSurvived < rec.bestTime) rec.bestTime = r.timeSurvived; if (r.duelist && !rec.cleared.includes(r.duelist)) rec.cleared.push(r.duelist); if (r.mode === 'run') unlockAfterClear(meta, r.map, r.difficulty); }

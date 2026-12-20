@@ -15,14 +15,15 @@
 // Simplest readings taken where the Bible is open: the arena is laid in the sky over the place the night's boss fell (the view lowers the land 400 m);
 // the arena's floor is a flat disc ringed by one closed half pipe, in the skate places' own pieces; the "piece of the great boss" every fifth wave is three elites.
 import SPEC, { SKY_FLOOR, SKY_R, SKY_FLOOR_R, SKY_SEALS, SKY_CARD } from '../data/parks/desert-sky.js';
-import { makePlaceFrom, setPlace, placeExact, placePieces, placeSurface, MODE_SIM } from '../gen/world/places.js';
+import { makePlaceFrom, setPlace, placeExact, placePieces, placeSurface, MODE_SIM, MODE_VIEW } from '../gen/world/places.js';
 import { cosA, sinA } from '../gen/open/terrain.js';
 import { MAP_SHAPES } from '../data/shapes/index.js';
 import { setSky, skyOn, heightAt } from './terrain.js';
-import { pow } from './dmath.js';
+import { pow, atan2, length2 } from './dmath.js';
 import { beatOf, BEAT } from './beat.js';
 import { spawnEnemy } from './enemies.js';
 import { pickKind } from './spawner.js';
+import { seatFace, seatStart, seatTick, seatEnd } from './fifthSeat.js';
 import { startBoss } from './specials.js';
 import { startGodFight } from './court-fight.js';
 import { emptyWorld } from './world.js';
@@ -38,7 +39,11 @@ export const skyFor = g => g.mode === 'run' && g.difficulty === 'hard';
 // the night's boss fell on Hard: the last Mouth opens beside it (it is ridden into, like every Mouth)
 export function skyArm(g, x, z) {
   if (g.sky) return false;
-  g.sky = { state: 'mouth', x, z };
+  // The reveal normally lasts four bars. Keep the downbeat in reach
+  // when the boss fell close to a fast rider. No delay on actual entry.
+  const m=length2(g.p.x-x,g.p.z-z), t=8*60/Math.max(60,beatOf(g).bpm);
+  const down=Math.min(t, Math.max(.28, (m-29)/Math.max(18,Math.abs(g.p.ride && g.p.ride.speed || 0))));
+  g.sky = { down78:down, state:'mouth', x, z, at78:g.t, y78:heightAt(x,z), yaw78:atan2(g.p.x-x,g.p.z-z) };
   g.event('banner', 'The last Mouth opens. Ride in. The great boss waits in the sky.'); g.emit('skymouth', x, z);
   return true;
 }
@@ -52,10 +57,13 @@ export const skyPlace = (cx, cz, T) => setPlace(T || skyTemplate(), cx, cz, 0, S
 function octant(u, v) { const au = u < 0 ? -u : u, av = v < 0 ? -v : v, half = au >= av ? 0 : 1; if (u >= 0 && v >= 0) return half; if (u < 0 && v >= 0) return 3 - half; if (u < 0) return 4 + half; return 7 - half; }
 export function heightFn(S) {
   const P = S.P, R2 = SKY_R * SKY_R, V = SKY.void;
-  return (x, z) => {
+  return (x, z, lens) => {
     const u = x - S.cx, v = z - S.cz, r2 = u * u + v * v; if (r2 > R2) return V;
     if (S.fallen && r2 > 64 && S.fallen.has(octant(u, v))) return V;       // the rim taken back, a section at a time
-    const h = placeExact(P, x, z, MODE_SIM); return h === h ? h : V;
+    // The coping has a 30 m return fence for the board. The camera sees
+    // the actual lip and deck there. Keep solid pillar collision in the core.
+    const rim = lens && r2 >= SKY_FLOOR_R * SKY_FLOOR_R;
+    const h = placeExact(P, x, z, rim ? MODE_VIEW : MODE_SIM); return h === h ? h : V;
   };
 }
 // the band's bar count: the beat clock's when it runs (opts.beat, sim/beat.js), else the same tempo counted from the run clock
@@ -78,7 +86,7 @@ export function enterSky(g) {
   for (const o of g.sp) o.alive = false; g.sp = g.sp.filter(o => o.alive); g.circle = null; g.altar = null; g.ot2 = null; if (g.horde) g.horde.on = false; g.door = null;
   const W = (u, v) => [S.cx + u, S.cz + v];
   [p.x, p.z] = W(SKY_CARD.u, SKY_CARD.v); p.y = heightAt(p.x, p.z); p.vx = p.vz = p.vy = 0; p.grounded = true; S.safe = { x: p.x, z: p.z }; S.card = { x: p.x, z: p.z };
-  S.seals = SKY_SEALS.map(q => { const [x, z] = W(q.u, q.v); return { x, z, y: heightAt(x, z), ask: q.ask, hold: 0, done: false }; });
+  S.seals = SKY_SEALS.map(q => { const [x, z] = W(q.u, q.v); return { x, z, y: heightAt(x, z), ask: q.ask, hold: 0, done: false, live: false, lastX: x, lastZ: z }; });
   S.gate = { x: S.cx, z: S.cz, hold: 0 }; S.state = 'fight'; S.t = 0; S.open = 0; S.broken = 0; S.falls = 0; S.cardArmed = false;
   // the boss: a Court god when the run carries one (a test's opts.court, or a way in done in this run, src/sim/court-ways.js UNLOCK-15), else the map's great boss whole (BOSS-06)
   const god = (g.opts && g.opts.court) || (g.courtWay && g.courtWay.god);
@@ -86,8 +94,12 @@ export function enterSky(g) {
     g.court = { god, state: 'gate', x: S.cx, z: S.cz + 14, y: heightAt(S.cx, S.cz + 14), act: 0 }; startGodFight(g); S.boss = g.court.sp;
   } else {
     const G = g.stageSpec.gate; g.boss = { state: 'idle', early: false, phase: 1 };
-    startBoss(g, false, Object.assign({}, G, { id: 'arbiter', name: 'The Stone Arbiter', hp: G.hp * SKY.bossHp }));
+    const k=seatFace(g);
+    // Full runs keep their established health curve. The fight sheet's
+    // tiered health is available on the opt-in fight cards.
+    startBoss(g, false, Object.assign({}, G, { id: 'arbiter', name: k ? k.name : 'The Stone Arbiter', hp: G.hp * (k && g.opts.practice78===4 ? k.hp : SKY.bossHp) }));
     const sp = g.sp[g.sp.length - 1]; sp.x = S.cx; sp.z = S.cz + 16; sp.y = heightAt(sp.x, sp.z); if (sp.px !== undefined) { sp.px = sp.x; sp.pz = sp.z; sp.py = sp.y; } S.boss = sp;
+    if (k) seatStart(g,S,k);
     g.event('bosscard', sp.name);
   }
   S.boss.sealK = SKY.sealK;
@@ -118,20 +130,36 @@ function catchFall(g, S) {
   if (p.ride) { p.ride.combo = newCombo(); p.ride.speed = 0; p.ride.grind = null; }       // it costs the open combo, nothing else
   g.event('banner', 'A card catches you.'); g.emit('skycatch', p.x, p.z);
 }
-const tricking = p => !p.grounded || !!(p.ride && (p.ride.grind || p.ride.manual));
+const tricking = p => !(p.ride && p.ride.bailT > 0) && (!p.grounded || !!(p.ride && (p.ride.grind || p.ride.manual)));
+// A fast card crosses the whole 10 m disc in less than the original 0.8 s
+// hold. Count an uninterrupted 8 m trick equally. Each step needs two
+// valid samples and a plausible speed, so a teleport cannot pop a seal.
+// The west inlay continues up the pipe to the 60 m coping and back.
+export function sealStep(s, p, dt, pipe) {
+  const x = pipe ? Math.max(s.x - 10, Math.min(p.x, s.x)) : s.x;
+  const inside = near(p, x, s.z, SKY.sealR) && tricking(p);
+  if (inside) {
+    const step = s.live ? length2(p.x - s.lastX, p.z - s.lastZ) : 0;
+    s.hold += step > dt * 64 ? dt : Math.max(dt, step * (SKY.sealHold / 8));
+    s.lastX = p.x; s.lastZ = p.z;
+  } else s.hold = Math.max(0, s.hold - dt);
+  s.live = inside;
+}
 function fightTick(g, S, dt) {
   const p = g.p, B = S.boss; S.t += dt;
   if (S.open > 0) { S.open -= dt; if (S.open <= 0) { S.open = 0; if (S.broken < S.seals.length && B.alive) { B.sealK = SKY.sealK; g.event('banner', B.name + ' seals again. ' + (S.seals.length - S.broken) + ' seals left.'); g.emit('skyseal', 1); } } }
   else for (const s of S.seals) {
     if (s.done) continue;
-    if (near(p, s.x, s.z, SKY.sealR) && tricking(p)) s.hold += dt; else s.hold = Math.max(0, s.hold - dt);
-    if (s.hold >= SKY.sealHold) { s.done = true; S.broken++; B.sealK = 1; S.open = S.broken >= S.seals.length ? 0 : SKY.openSec; g.event('banner', 'A seal breaks. ' + B.name + ' is open.'); g.emit('skyseal', 0, s.x, s.z); break; }
+    sealStep(s, p, dt, s === S.seals[0]);
+    if (s.hold >= SKY.sealHold) { s.done = true; S.broken++; B.sealK = 1; for (const t of S.seals) { t.live = false; if (!t.done) t.hold = 0; } S.open = S.broken >= S.seals.length ? 0 : SKY.openSec; g.event('banner', 'A seal breaks. ' + B.name + ' is open.'); g.emit('skyseal', 0, s.x, s.z); break; }
   }
+  if (S.duel78) seatTick(g,S,dt);
   if (!S.broken && !g.shadeOn && S.t >= SKY.shadesAt) startShades(g);       // it cannot be waited out
   const godWon = g.court && g.court.state === 'won';
   if ((g.gateDown && g.gateDown === B) || godWon || !B.alive) { g.gateDown = null; skyWon(g, S); }
 }
 function skyWon(g, S) {
+  if (S.duel78) seatEnd(g,S);
   S.state = 'won'; S.wonAt = g.t; g.won = true; g.bossKilled = true; g.bossAt = g.t; bossGold(g, true); g.roleKills.gate++;
   g.en.alive.fill(0); g.shades = []; g.shadeOn = false; for (const o of g.sp) o.alive = false;
   g.event('banner', 'The great boss falls. You win. Hold {use} on the middle gate to wake the Last Hand, or ride onto your card to go home.'); g.emit('gatedown', 9);

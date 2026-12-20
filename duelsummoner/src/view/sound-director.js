@@ -548,7 +548,7 @@ export function createDirector(o) {
   function bossEvent(type, a, b, c, data) {
     const t = now();
     switch (type) {
-      case 'skymouth': { if (S.map !== 'desert' || !has('PT_DESERT_RISE')) return false; const P = reach(a, b, 2), { tb, beat } = clipStart(t);       // the portal's open clip (16 beats from a bar line): it rises now,
+      case 'skymouth': { if (S.map !== 'desert' || !has('PT_DESERT_RISE')) return false; const P = reach(a, b, 2), { tb, beat } = c>0 ? {tb:t, beat:c/8} : clipStart(t);       // the portal's open clip (16 beats from a bar line): it rises now,
         kit('PT_DESERT_RISE', t, P, 0, { wet: P.wet + 0.25 }); kit('PT_DESERT_DAIS', t, P, 0, { hitAt: tb + 4 * beat }); kit('PT_DESERT_STONES', t, P, -2, { hitAt: tb + 7 * beat });       // the dais lands on beat 4, the monoliths lock on 7,
         kit('PT_DESERT_OPEN', t, P, 2, { hitAt: tb + 8 * beat, duck: 4, pri: 95, wet: P.wet + 0.25 }); S.portal = { x: a, z: b, h: null, openAt: tb + 8 * beat }; return true; }       // and on beat 8, the downbeat of bar 3, it opens (its hum starts then)
       case 'arenaboss': { const id = bossOf(data), B = BOSS[id]; if (!B) return false; S.boss = id; const P = reach(a, b, 2), { tb, beat } = clipStart(t);       // (x, z, 0, id) at the start of its arrival clip: it lands on beat 6, roars on 10
@@ -758,6 +758,15 @@ export function createDirector(o) {
     return false;
   }
   function event(type, a, b, c, data) {
+    if (type === 'seatcue' && typeof data === 'string' && /^BS_[A-Z_]+$/.test(data)) {
+      // Only the text slot survives the numeric event queue as text.
+      // Restore the director's (clip, boss) arguments at the audio edge.
+      const [,id,clip]=data.split('_');
+      if (clip==='CHUNK') return bossEvent('chunk',a,b,4,id);
+      if (clip==='DIE') return bossEvent('bossdeath',a,b,0,id);
+      if (bossEvent(c?'bosstell':'bossact',a,b,clip,id)) return;
+      return kit(data,now(),reach(a,b,0),0,{danger:1,pri:92});
+    }
     rideMark(type);
     if (worldEvent(type, a, b, c, data)) return;
     if (storyEvent(type, a, b, c, data)) return;

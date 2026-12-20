@@ -1,6 +1,10 @@
 // The UI kit (src/ui/kit, global DSUI) mounted over the game: the main menu, duelist and map select, the Deck Box, Options, the pause screen and the results.
 // The kit keeps its own state; this file fills it from the save and the run, and turns its 'act' events into the game's own actions.
+import { courseHud, coursePlate, chorusHud, arenaHud, seatPointer, inSeat, dial } from './ride-presentation.js';
+import { borrowRun, returnRun, inPractice } from './practice.js';
+import { installPresentation } from './presentation.js';
 import { collectionModel, collectionFooter } from './dsui-map.js';
+import { rosterView } from './roster.js';
 import { setSwitch, clearSwitches, restoreSwitches, snapshot } from '../core/switches.js';
 import { claim } from '../core/meta.js';
 import { BASICS } from '../data/roster.js';
@@ -41,6 +45,7 @@ const EL_OF = { fire: 'fire', lightning: 'lightning', ice: 'ice', earth: 'earth'
 
 export function mountKit(env) {
   const DSUI = window.DSUI; if (!DSUI) return null;
+  installPresentation(DSUI);
   const save = env.save, meta = () => save.meta, host = document.getElementById('dsui'), body = document.body;
   // the game's own prices (chapter 18) are the kit's: features, upgrades, boards and the Court; rows the game does not sell are taken off the shelves
   { const P = priceTable(), keep = new Set(Object.keys(P.sys)); const U = DSUI.unlocks;
@@ -76,12 +81,20 @@ export function mountKit(env) {
   const clock = () => { const A = env.audio(), mc = env.musicClock(); if (!mc || !A.ctx) return null; return { bpm: mc.bpm, beats: (mc.bar || 0) * 4 + (A.ctx.currentTime - mc.startTime) * mc.bpm / 60 }; };
 
   // the world behind the front screens: each names its view (start, menu, duelist, vista) and the duelist it shows; the game's camera and rider follow (src/main.js menuCamera)
-  const VIEW = { start: 'start', title: 'menu', duelist: 'duelist', board: 'duelist', outfit: 'duelist', map: 'vista', loadout: 'vista' }, SCREEN_FRONT = new Set(['start', 'title', 'duelist', 'board', 'outfit', 'map']);
+  const VIEW = { start: 'start', title: 'menu', duelist: 'duelist', board: 'duelist', outfit: 'duelist', map: 'vista', practice78: 'vista', arena78: 'vista', loadout: 'vista' }, SCREEN_FRONT = new Set(['start', 'title', 'duelist', 'board', 'outfit', 'map', 'practice78']);
   // focus: where the focused row or tile sits on the stage (0..1 each way), for the rider's head (src/view/frontCam.js). A front screen change names its view as it starts (navstart),
   // so the camera moves while the words are dealt out and in
   let focusAt = null;
+  const roster = rosterView(env, () => pushView());
   const pushView = to => { if (!ui || !env.view || ui.role !== 'primary') return; const cur = to || ui.cur; if (!cur) return; const S = ui.state, d = DSUI.data.duelists.find(x => x.id === (cur === 'duelist' ? S.dSelId || S.duelist : S.duelist));
-    env.view({ name: VIEW[cur] || 'menu', duelist: d ? d.id : null, hide: cur === 'start' || cur === 'title' || (cur === 'duelist' && !!d && (!own.duelist(S, d) || !!S.dDark)), focus: to ? null : focusAt }); };
+    const locked = cur === 'duelist' && !!d && !duelistOpen(meta(), d.id);
+    // Unknown duelists have a sealed card. Do not put one behind that
+    // card on either 3D stage, even while the locked silhouette is exiting.
+    const sealed = locked && d.group === 'secret';
+    const live = cur === 'duelist' && !!d && !sealed && !S.dDark && roster.show(ui, d.id, locked);
+    if (!live) roster.hide();
+    env.view({ name: VIEW[cur] || 'menu', duelist: sealed ? S.duelist : d ? d.id : null, roster: live || sealed,
+      hide: cur === 'start' || cur === 'title' || (cur === 'duelist' && !!d && (locked || !!S.dDark)), focus: to ? null : focusAt }); };
   ui = DSUI.mount(host, { shadow: true, game: true, art, bigArt: true, clock, state: {}, hero: (slot, spec, u) => { pushView();
     /* a screen with its own sky (Run results and the like) has no world behind it, so its one model is drawn as a picture in its slot, as the kit's gallery does */
     if (slot && spec && typeof spec === 'object' && !u.el.classList.contains('over')) slot.innerHTML = u.img(spec.board ? 'board:' + spec.board : spec.model, 'position:absolute;inset:0;width:100%;height:100%;object-fit:contain'); } });
@@ -140,6 +153,8 @@ export function mountKit(env) {
   function fromRun(g) {
     S.hand = handFromField(g.field.monsters, dressMon); S.spells = spellsFromField(g.field.spells, x => dressSpell(x, g));
     const items = {}; for (const id of g.items || []) if (itemArt(id)) items[itemArt(id)] = 1; S.items = Object.keys(items);       /* every item carried: Pause lists them all (no ride row since 10 Dec) */
+    S.act = g.stage | 0;
+    S.fifth = inSeat(g);
     S.sealCode = g.sealCode || '';       /* the map's code: off the stage banner, on Pause */
     Object.assign(S, { kills: g.kills | 0, level: g.level | 0, runGold: g.coins | 0, stakes: Math.round(g.stakes || 0) / 100 });
     const t = Math.floor(g.sc || g.t || 0); S.clock = Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
@@ -156,7 +171,7 @@ export function mountKit(env) {
   /* block-cut (the owner's approved look, 10 Dec): stepped plates with a flat face and a darker side. Life top left (its number, ten burn blocks, the level and its bar), the clock
      top centre (the sun, the time left, the stage's bar to the boss), coins top right; Flow the biggest plate at the bottom with the combo over it; the place name only on entry.
      The kill count and Stakes live in Pause */
-  const runEdge = (St, u) => `<div class="lowv" data-on="low:on"></div>
+  const runEdge = (St, u) => `${seatPointer}${coursePlate}<div class="lowv" data-on="low:on"></div>
    <div class="abs hb hlife" data-on="low:low" style="left:3q;top:3q"><div class="hl-a"><span class="hlab">LIFE</span><span class="hnum" data-t="lp">${St.lp}</span></div>
      <div class="hl-b"><span class="hlab dim">LEVEL <span data-t="level">${St.level}</span></span><div class="hseg"><b data-w="lpPct" style="width:${St.lpPct}%"></b></div><div class="hxp"><b data-w="xpPct" style="width:${St.xpPct}%"></b></div></div></div>
    <div class="abs harea" data-on="areaOn:on" style="left:3q;top:21q" data-t="area">${St.area || ''}</div>
@@ -166,7 +181,7 @@ export function mountKit(env) {
    <div class="abs kride" data-on="rideOff:off" style="left:50%;bottom:2.4q;transform:translateX(-50%)">
      <div class="hup"><div class="grind kbal" data-on="balOn:on"><div style="position:relative"><div class="trk"></div><div class="ndl" data-w="balPct" style="left:0;width:50%"></div></div></div>
        <div class="hcombo"><span data-t="rideTricks"></span> <b data-t="rideScore"></b> <em data-t="rideBank"></em></div></div>
-     <div class="hb hflow"><div class="hl-a"><span class="hlab">FLOW</span><span class="hnum" data-t="flowX">×1</span></div><span class="hf-p">${[0, 1, 2, 3, 4].map(i => `<i class="fpip" data-on="fp${i}:on"></i>`).join('')}</span><span class="hlab gold" data-t="rideLine"></span></div></div>
+     ${dial}</div>
    <div class="abs" data-part="hand" style="left:0;bottom:0;width:76q;height:24q"></div>
    <div class="abs hsl" style="right:3q;bottom:2.4q;display:flex;flex-direction:column;align-items:flex-end;gap:1q"><div style="display:flex;gap:.8q" data-part="spells"></div></div>`;       /* no item row (owner's tap 10 Dec 4:01 PM ET): each item shows once as a toast when picked up (run.show), the list lives in Pause */
   // the same id the pause screen and the offers return to: in a run it is the game's HUD, with no keys of its own (the sim reads the controls)
@@ -182,10 +197,50 @@ export function mountKit(env) {
   };
   let areaWas = '', areaT = 0, placeNm = '', placeT = -1e9, wasPlace = false;       // the place name shows for five seconds when it changes (a run's start, the next stage), then the plate is gone
   const PLACE_MS = () => Math.max(3200, Math.min(6000, 8 * ui.beatMs()));       /* UI-11: a Place's name holds for two bars of the band, then slides out */
+  let wasSeat = false, bearing = null, meter = -1, colour78 = -1, feathers = -1, tier = 0, flowAt = -10;
   const values = g => { const now = performance.now(), hold = PLACE_MS(), placeOn = !!placeNm && now - placeT < hold, placeText = !!placeNm && now - placeT < hold + 900, area = placeText ? placeNm : (g.stageSpec && g.stageSpec.name) || '' /* the name stays on the plate while it slides out */, clock = runClock(g), m = /^(STAGE \d+|DUEL ON)\s*(.*)$/.exec(clock), sp = g.stageSpec;
     if (area !== areaWas) { const back = wasPlace && !placeText; areaWas = area; wasPlace = placeText; areaT = placeText ? placeT : back ? -1e9 : now; }       /* back to the stage's name after a Place: it does not show again */
     const stagePct = g.duelOn ? 100 : sp && sp.clock > 0 ? Math.round(Math.min(100, Math.max(0, (g.sc || 0) / sp.clock * 100)) * 10) / 10 : 0;       /* the stage's clock run down so far: the bar ends at the boss */
-    return Object.assign(hudValues(g, { clock, area }), { clockL: m ? m[1] : '', clockN: m ? m[2] : clock, stagePct, areaOn: placeText ? placeOn : !!area && now - areaT < 5000 }, bossKit(g), rideKit(g)); };
+    const energy = Math.max(0,Math.min(100,Math.round((g.rflow && g.rflow.meter || 0)*1000)/10));
+    if (meter !== energy) {
+      ui.el.style.setProperty('--meter78',String(100-energy));
+      ui.el.classList.toggle('is-charged',energy >= 100);
+      ui.el.classList.toggle('is-draining',meter>=100 && energy===0);
+      meter = energy;
+    }
+    const crest=chorusHud(g);
+    if (crest.wings!==feathers) {
+      feathers=crest.wings;
+      ui.el.classList.toggle('has-wing',feathers>0);
+      for (let i=1;i<=6;i++) ui.el.classList.toggle('wing'+i,i<feathers);
+    }
+    const step=g.rflow && g.rflow.step || 1;
+    if(step!==tier) { flowAt=tier && step>tier ? g.t : -10; tier=step; }
+    if(!crest.chorus78 && g.t>=flowAt && g.t-flowAt<1.2) crest.chorus78='Flow';
+    const seat = arenaHud(g);
+    if (wasSeat !== !!seat) {
+      wasSeat = !!seat;
+      body.classList.toggle('at-seat',wasSeat);
+      ui.el.classList.toggle('at-seat',wasSeat);
+      bearing = null;
+    }
+    const route = courseHud(g);
+    const entering=!!(g.sky && g.sky.state==='mouth');
+    body.classList.toggle('last-mouth',entering);
+    ui.el.classList.toggle('last-mouth',entering);
+    if (route.lineOn && route.lineStyle !== colour78) {
+      colour78 = route.lineStyle;
+      ui.el.style.setProperty('--route78',['#7cfde0','#ffd389','#ffabca'][colour78]);
+    }
+    ui.el.classList.toggle('clear78',!!route.lineDone);
+    const angle = seat ? seat.angle : route.lineAngle;
+    if (angle != null && bearing !== angle) {
+      bearing = angle;
+      ui.el.style.setProperty('--bearing',bearing + 'deg');
+    }
+    ui.el.classList.toggle('danger78',!!(seat && seat.danger78));
+    ui.el.classList.toggle('open-seal',!!(seat && seat.shieldDown));
+    return Object.assign(hudValues(g, { clock, area }), { clockL: m ? m[1] : '', clockN: m ? m[2] : clock, stagePct, areaOn: placeText ? placeOn : !!area && now - areaT < 5000 }, bossKit(g), rideKit(g), seat, route, crest); };
   // the pieces the kit's own HUD has no style for (the boss bar's slam, the ride meter's Flow pips, a game banner's long line), in the kit's tokens and q units
   { const css = document.createElement('style'), q = n => `calc(var(--q)*${n})`;
     css.textContent = `.kboss{opacity:0;transition:opacity .3s}.kboss.on{opacity:1}.kbn.slam{animation:dsui-slam .42s cubic-bezier(.2,1.5,.3,1) both;color:var(--ember)}
@@ -199,6 +254,8 @@ export function mountKit(env) {
   let kb = null, kbKind = '', held = null;
   const kitBanner = (t, upd) => {       // the game's banners on the kit's own banner: one at a time, the game's queue keeps the timing
     if (t == null) { held = null; if (kb) kb.classList.remove('on'); kb = null; kbKind = ''; return; }
+    if (/^(FLOW x|The last Mouth opens|The Fifth Seat\.|A seal breaks\.|Signature line)/.test(t)) return;
+    if (inSeat(lastG) && / seals again\.|^The great boss falls/.test(t)) return;
     if (lastG && (lastG.items || []).some(id => ITEMS[id] && String(t).startsWith(ITEMS[id].name + ': '))) return;       /* an item's own banner (sim addItem): the item's toast says it once */
     if (!hudOn || ui.cur !== 'hud') return;
     if (ui._mom && ui._mom.kind === 'boss' && ui._mom.name && String(t).includes(ui._mom.name)) { ui._mom.line(t); return; }       /* a boss arriving: its banner is the line under its name */
@@ -214,7 +271,7 @@ export function mountKit(env) {
     show(g) {
       if (!g || !g.field) return; const fresh = lastG !== g; lastG = g; if (fresh) { areaWas = ''; placeNm = ''; placeT = -1e9; wasPlace = false; wakeLp = wakeFx = null; } setZones(g); fromRun(g);
       const h = hudState(g); if (fresh || ui.cur !== 'hud') { prevHand = h.hand; prevSpells = h.spells; lastHand = h.hk; lastSpells = h.sk; }
-      Object.assign(S, values(g), { act: 0 }); S.items = (S.items || []).slice(); if (fresh) S._fresh = true;
+      Object.assign(S, values(g), { act: g.stage | 0 }); S.items = (S.items || []).slice(); if (fresh) S._fresh = true;
       setHud(true); if (ui.cur !== 'hud') ui.show('hud', { instant: true, push: false }); else ui.stay();       /* a menu page still on its way in is dropped: the run has the HUD */
     },
     frame(g) {
@@ -289,13 +346,13 @@ export function mountKit(env) {
 
   // ---- showing and hiding
   let on = false;
-  const setOn = v => { on = v; body.classList.toggle('kit-on', v); if (!v) body.classList.remove('kit-pick'); if (v) { try { ui.el.focus({ preventScroll: true }); } catch (e) { /* no focus */ } } };
+  const setOn = v => { on = v; body.classList.toggle('kit-on', v); if (!v) { roster.hide(); body.classList.remove('kit-pick'); } if (v) { try { ui.el.focus({ preventScroll: true }); } catch (e) { /* no focus */ } } };
   // The one rule of the run: while the kit is not in front (on is false: the game is in play under its HUD) the kit draws its HUD and no other screen.
   // Every door of the bridge sets on before it shows a screen, so only a stray ask is refused here: a controller button read by the kit on the HUD, a menu page still on its way in when the run began.
   { const show0 = ui.show; ui.show = (id, o) => (!on && id !== 'hud' ? ui : show0(id, o)); }
   { const PICK = new Set(['levelup', 'shrine', 'witness', 'broker', 'altar', 'fusepick', 'finalpick', 'chest']), show1 = ui.show; ui.show = (id, o) => { const r = show1(id, o); body.classList.toggle('kit-pick', on && PICK.has(ui.cur)); return r; }; }       // a pick on the kit's cards: the page's own field chips (#zones) step away, they sat on the prompts (index.html)
-  const showTitle = () => { fromSave(); env.leaveLegacy(); setOn(true); ui.show('start', { instant: !ui.cur, push: false }); return true; };
-  const startRun = () => {       // the kit's Ride: begin the run the player picked
+  const showTitle = () => { returnRun(save); fromSave(); env.leaveLegacy(); setOn(true); ui.show('start', { instant: !ui.cur, push: false }); return true; };
+  const startRun = () => { returnRun(save);       // the kit's Ride: begin the run the player picked
     const duelist = duelistOpen(meta(), S.duelist) ? S.duelist : COURT_STARTERS[0], map = gameMapId(S.map), difficulty = DIFFS[S.diff] || 'easy';
     const oaths = (S.oaths || []).map(i => (typeof i === 'number' ? OATHS[i] : OATHS.find(o => o.id === i))).filter(o => o && oathOpen(meta(), o.id)).map(o => o.id);
     const go = entry => { setOn(false); env.begin('run', { duelist, difficulty, oaths, map, entry: !!entry }); };
@@ -303,6 +360,29 @@ export function mountKit(env) {
     const mi = DSUI.data.maps.findIndex(m => m.id === S.map), md = DSUI.data.maps[mi];
     if (ui.cur === 'map' && md && DSUI.frontEnter && DSUI.frontEnter(ui, { i: mi, name: md.name, cap: 'Morning · ' + (['Easy', 'Medium', 'Hard'][S.diff || 0]) }, () => go(true))) return;
     go(false);
+  };
+  DSUI.practicing = () => inPractice(save);
+  DSUI.practiceMenu = back => {
+    S.testRider = S.duelist === 'senna' ? 'senna' : 'wend';
+    S.testBack = back;
+    ui.show('practice78');
+  };
+  DSUI.ridePractice = (n,id,keeper=0) => {
+    if (!(n >= 1 && n <= 5) || !Number.isInteger(n)) return;
+    // Full practice begins at the Morning drop on Hard. The real difficulty
+    // determines the stage count. Later cards are earned in the run.
+    const stage = n === 5 ? 1 : n;
+    const rider = id === 'senna' ? id : 'wend';
+    borrowRun(save,stage,rider,n===5);
+    S.testStage = n; S.testRider = rider; S.testKeeper = n===4 && Number.isInteger(keeper) && keeper>=1 && keeper<=4 ? keeper : 0;
+    setOn(false);
+    env.begin('run', { duelist:rider, map:'ruins', oaths:[], difficulty:['easy','medium','hard','hard','hard'][n-1], practice78:stage, trial78:n===3 || n===5 ? 1 : S.testKeeper });
+  };
+  DSUI.leavePractice = page => {
+    returnRun(save);
+    env.toMenu();
+    fromSave(); S.testBack = 'title'; setOn(true);
+    ui.show(page, {push:false, instant:true});
   };
   DSUI.startRun = () => startRun();
 
@@ -370,7 +450,7 @@ export function mountKit(env) {
   ui.on('nav', e => { if (e.from === 'deckbox' || e.from === 'options') sync(); });
   ui.on('navstart', e => pushView(e.to));
   ui.on('navstart', e => { if (e.to !== 'map' && e.to !== 'duelist') return; const d = DUELISTS[ui.state.dSelId || ui.state.duelist] || DUELISTS.kael; if (d.start) art(summonArt(d.start, 1)); });       /* (the field's own rule: src/sim/field.js makeField) */       /* the run's first summon card is drawn while the player picks a map, so the hand never starts on a blank card (review desk item 6) */
-  ui.on('focus', n => { if (!SCREEN_FRONT.has(ui.cur)) return; const st = ui.dom.stage.getBoundingClientRect(), r = n.getBoundingClientRect(); if (!st.width) return; focusAt = [(r.left + r.width / 2 - st.left) / st.width, (r.top + r.height / 2 - st.top) / st.height]; if (env.view) env.view({ focus: focusAt }); });
+  ui.on('focus', n => { if (!SCREEN_FRONT.has(ui.cur)) return; const st = ui.dom.stage.getBoundingClientRect(), r = n.getBoundingClientRect(); if (!st.width) return; focusAt = [(r.left + r.width / 2 - st.left) / st.width, (r.top + r.height / 2 - st.top) / st.height]; if (ui.cur === 'duelist') pushView(); else if (env.view) env.view({ focus: focusAt }); });
   ui.on('nav', e => { pushView(); if (e.from === 'duelist' && e.to === 'board' && duelistOpen(meta(), S.duelist)) { save.last = Object.assign({}, save.last, { duelist: S.duelist }); env.persist(); } });       // the last duelist picked is the one the start screen shows next time
   // B on the pause screen resumes (the kit's own back); the title's back asks to leave, which a web page cannot do
   const api = {
@@ -389,7 +469,8 @@ export function mountKit(env) {
       else setHud(false);
     },
     frame(g) { if (on) setOn(false); if (!hudOn || ui.cur !== 'hud') run.show(g); run.frame(g); },       // called every frame of play: whatever came before, play has the HUD in front and no menu (checked here, not hoped for)
-    bossCard(name) { if (!hudOn) return false;
+    bossCard(name, live) { if (inSeat(live || lastG)) return true;
+      if (!hudOn) return false;
       const g = lastG, sp = g && (g.sp || []).find(x => x && x.alive && x.name === name), b = g ? bossKit(g) : {}, pic = sp ? sp.look || (sp.id ? 'b-ds-' + sp.id : '') : '';       /* the boss's own model, drawn once (a model with no picture draws nothing: no stand-in) */
       if (meetM && meetM.name === name) { meetM.end(); meetM = null; }       /* a duelist's duel starting right after their meeting: the meeting was the big moment, the name only slams on the boss bar */
       else if (name) DSUI.bigMoment(ui, { kind: 'boss', name, cap: b.bossName === name ? b.bossCap : 'Boss', art: pic });
@@ -406,6 +487,11 @@ export function mountKit(env) {
     wants: g => !!kitOfferScreen(g.offer),
     offer: g => run.offer(g),
     results(g, info) {       // the run is over: the kit's tally banks what the run picked up
+      if (inPractice(save)) {
+        S.kills = g.kills | 0; S.testTime = Math.floor(g.t / 60) + ':' + String(Math.floor(g.t % 60)).padStart(2,'0');
+        S.testFinish = g.won ? 'Victory' : g.p && g.p.hp <= 0 ? 'Defeated' : 'Practice complete';
+        setOn(true); ui.show('trialEnd', {push:false, instant:true}); return;
+      }
       fromRun(g); S.won = !!g.bossKilled; S.gold = Math.max(0, save.starChips - info.chips); S.runGold = info.chips; S.kills = g.kills | 0;
       S.tally = [['Defeated', g.kills | 0], ['Best combo', Math.round((g.rflow && g.rflow.best) || 0)], ['Park goals', g.pobj ? g.pobj.cleared.length : 0], ['Chests', g.chestsOpenedTotal | 0], ['Fusions', g.fusions | 0]];       // the run's own numbers (the kit's results drew sample ones)
       S.near = (DSUI.tasksNow ? DSUI.tasksNow() : []).slice(0, 3).map(t => [t.n, t.t, Math.max(0, Math.min(1, t.p || 0))]);       // the save's closest quests

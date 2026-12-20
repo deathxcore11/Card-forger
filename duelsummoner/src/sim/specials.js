@@ -93,6 +93,8 @@ export function damageSpecial(g, sp, dmg, fromX, fromZ, o) {
   if (!o.noCrit && g.rc() < FIELD_RULES.critChance + g.mods.crit) { d *= Math.min(K.critCap, K.critBase + g.mods.critDmg); crit = 1; }
   if (sp.kind === 'idol' && sp.guard && sp.twin && sp.twin.alive && !sp.twin.dead) { d *= SPECIALS.idol.guardTake; g.event('block', { x: sp.x, y: sp.y + 1.5, z: sp.z }); }       // the guarding twin turns most of a hit: strike the one that attacks
   if (sp.guardK !== undefined) d *= sp.guardK;       // a duelist takes a quarter less for each of its living summons (sim/duel.js, Guard)
+  if (sp.seat78===4 && g.sky && g.sky.duel78 && g.sky.duel78.guard>0 &&
+      g.sky.duel78.resist===g.srcNames[g.curSrc]) d*=.68;
   if (sp.sealK !== undefined) d *= sp.sealK;       // a sealed boss in the sky arena takes a tenth (sim/sky.js, BOSS-05)
   { const land = d < sp.hp ? d : sp.hp > 0 ? sp.hp : 0; g.logDealt(land, d - land); if (g.effTap) g.effTap(land); }       /* landed damage, overkill apart; effTap: measuring only (tools/balancesim.mjs) */ g.emit('hit', d, sp.x, sp.z, crit | ((o.elem || 0) << 1));
   if (el & ELEMENTS.fire.bit) { sp.burn = ELEMENTS.fire.burn.dur + g.mods.burnDur; sp.burnDps = ELEMENTS.fire.burn.dps + g.mods.burnDps; }
@@ -207,7 +209,9 @@ export function updateSpecials(g, dt) {
       chase(g, sp, spd, dt); sp.face = atan2(dx, dz);
       sp.atk -= dt;
       if (d < S.reach * kr && Math.abs(p.y - sp.y) < CFG.enemy.vReach && sp.atk <= 0 && g.grace <= 0 && !isDashing(p)) { sp.atk = CFG.enemy.attackCd; g.hurtPlayer(bite * mul, false, 'Twin Jackal Idol'); }
-    } else if (sp.kind === 'pharaoh') updatePharaoh(g, sp, dt, dx, dz, d);
+    } else if (sp.kind === 'pharaoh') {
+      if (!sp.seat78) updatePharaoh(g, sp, dt, dx, dz, d);
+    }
     else if (sp.kind === 'god' || sp.kind === 'godling') updateGod(g, sp, dt);
     else if (sp.kind === 'secret') updateSecret(g, sp, dt);
     else if (sp.kind === 'duelist' || sp.kind === 'dsummon') updateDuel(g, sp, dt);

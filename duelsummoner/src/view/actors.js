@@ -12,7 +12,7 @@ import { detailLevel } from './grass.js';
 import { MAP } from '../data/map.js';
 import { SCALE, FOE_K, summonSize } from '../data/scale.js';
 import { lightColumn } from './column.js';
-import { actorLit, setStains, setSkyTint, setTele } from './engine.js';
+import { facetedLambert, actorLit, setStains, setSkyTint, setTele } from './engine.js';
 import { Ribbon } from './ribbon.js';
 import { OwnEffects } from './ownfx.js';
 import { RAMP, ELEMENTS } from '../data/fxramp.js';
@@ -60,7 +60,7 @@ const bodyOf = p => { const L = MONSTERS[p] && MONSTERS[p].roster ? MONSTERS[p].
 export const summonReady = id => { const D = MONSTERS[id]; if (D && D.roster) return D.forms.every(f => BLOCKS[f.modelId]); const F = FUSIONS[id]; return !(F && F.from) || !!(F.baked && BLOCKS[F.baked]) || F.from.every(summonReady); };       // its body files are loaded (a Fusion: its parents')
 
 const T = window.THREE;
-const lambert = (color, extra, k) => actorLit(new T.MeshLambertMaterial(Object.assign({ color, flatShading: true }, extra || {})), k || 1);
+const lambert = (color, extra, k) => actorLit(facetedLambert(Object.assign({ color }, extra || {})), k || 1);
 const outlineMat = () => { const m = new T.MeshBasicMaterial({ color: 0x1b1008, side: T.BackSide }); m.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = position + normalize(normal) * 0.05;'); }; return m; };       // the dark hull (a block enemy gets its own, so it swings with the parts)
 const OUTLINE = new T.MeshBasicMaterial({ color: 0x1b1008, side: T.BackSide }); OUTLINE.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = position + normalize(normal) * 0.05;'); };
 const basic = (color, extra) => new T.MeshBasicMaterial(Object.assign({ color }, extra || {}));
@@ -145,19 +145,30 @@ export class Actors {
 
     // the swarm: one instanced mesh per kind (+ eyes for the ground swarmers)
     const fitBlock = (bg, ref) => { ref.computeBoundingBox(); bg.computeBoundingBox(); const a = ref.boundingBox, b = bg.boundingBox, s = (a.max.y - a.min.y) / (b.max.y - b.min.y), F = new T.Matrix4().makeRotationY(Math.PI).multiply(new T.Matrix4().makeTranslation((a.min.x + a.max.x) / 2, a.min.y, (a.min.z + a.max.z) / 2)).multiply(new T.Matrix4().makeScale(s, s, s)).multiply(new T.Matrix4().makeTranslation(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2)); bg.applyMatrix4(F); bg.userData.fit = F; return bg; };       // the block model's height and foot matched to the old creature's, facing the same way
-    const blockGeo = (id, lv) => { const k = BLK_ENEMY[id], cg0 = creatureGeometry(id); return k && BLOCKS[k] ? fitBlock(blockMerged(BLOCKS[k], lv, { indexed: true }), cg0 || (KIND_LIST[id].model ? new T.BoxGeometry(1, 1.25, 1).translate(0, 0.625, 0) : new T.BoxGeometry(1, 1.25, 1))) : null; };
-    const kindOf = (K, far) => {
-      const bgeo = blockGeo(K.id, far ? 1 : 0), cg = bgeo ? null : creatureGeometry(K.id), geo = bgeo || cg || (K.id === 3 ? new T.BoxGeometry(1.1, 1.1, 1.1) : K.id === 4 ? new T.IcosahedronGeometry(0.8, 0) : new T.OctahedronGeometry(0.75, 0));
-      geo.computeBoundingBox(); const bb = geo.boundingBox, mat = lambert(0xffffff, cg || bgeo ? { vertexColors: true, side: T.DoubleSide } : null, 0.3); if (cg) creatureLit(mat); statusLit(mat, bb.min.y, bb.max.y); if (bgeo) blockSwing(mat, BLOCKS[BLK_ENEMY[K.id]], BLK_ENEMY[K.id], bgeo.userData.fit, this._swT || (this._swT = { value: 0 }));       // a block enemy swings its parts in the shader
+    const blockGeo = (id, lv, skin) => { const k = skin || BLK_ENEMY[id], cg0 = creatureGeometry(id); return k && BLOCKS[k] ? fitBlock(blockMerged(BLOCKS[k], lv, { indexed: true }), cg0 || (KIND_LIST[id].model ? new T.BoxGeometry(1, 1.25, 1).translate(0, 0.625, 0) : new T.BoxGeometry(1, 1.25, 1))) : null; };
+    const kindOf = (K, far, skin) => {
+      const bodyId = skin || BLK_ENEMY[K.id];
+      const bgeo = blockGeo(K.id, far ? 1 : 0, bodyId), cg = bgeo ? null : creatureGeometry(K.id), geo = bgeo || cg || (K.id === 3 ? new T.BoxGeometry(1.1, 1.1, 1.1) : K.id === 4 ? new T.IcosahedronGeometry(0.8, 0) : new T.OctahedronGeometry(0.75, 0));
+      geo.computeBoundingBox(); const bb = geo.boundingBox, mat = lambert(0xffffff, cg || bgeo ? { vertexColors: true, side: T.DoubleSide } : null, 0.3); if (cg) creatureLit(mat); statusLit(mat, bb.min.y, bb.max.y); if (bgeo) blockSwing(mat, BLOCKS[bodyId], bodyId, bgeo.userData.fit, this._swT || (this._swT = { value: 0 }));       // a block enemy swings its parts in the shader
       const body = instanced(geo, mat, CFG.enemy.max); statusAttr(geo, CFG.enemy.max);
       body.instanceColor = new T.InstancedBufferAttribute(new Float32Array(CFG.enemy.max * 3), 3);
       const eye = !cg && !bgeo && K.eye ? instanced(new T.BoxGeometry(0.5, 0.12, 0.1), basic(0xe0a040), CFG.enemy.max) : null;
-      const out = new T.InstancedMesh(geo, bgeo ? blockSwing(outlineMat(), BLOCKS[BLK_ENEMY[K.id]], BLK_ENEMY[K.id], bgeo.userData.fit, this._swT) : OUTLINE, CFG.enemy.max); out.instanceMatrix = body.instanceMatrix; out.frustumCulled = false; out.count = 0; out.renderOrder = -1;       // a dark hull drawn behind each enemy, pushed out 5 cm: a clear outline against pale sand, one extra draw per kind
+      const out = new T.InstancedMesh(geo, bgeo ? blockSwing(outlineMat(), BLOCKS[bodyId], bodyId, bgeo.userData.fit, this._swT) : OUTLINE, CFG.enemy.max); out.instanceMatrix = body.instanceMatrix; out.frustumCulled = false; out.count = 0; out.renderOrder = -1;       // a dark hull drawn behind each enemy, pushed out 5 cm: a clear outline against pale sand, one extra draw per kind
       scene.add(body, out); if (eye) scene.add(eye);
       geo.computeBoundingSphere(); const bs = geo.boundingSphere;       // (the cull below: the body's own sphere in its unscaled frame)
       return { K, body, out, eye, base: cg || bgeo ? new T.Color(1, 1, 1) : new T.Color(K.color), boost: cg || bgeo ? 2.4 : 1, fxArr: geo.attributes.aFx.array, fxNow: false, fxPrev: false, block: !!bgeo, bsY: bs.center.y, bsR: bs.radius + Math.abs(bs.center.x) + Math.abs(bs.center.z) };
     };
-    const buildKinds = () => { this.kinds = KIND_LIST.map(K => kindOf(K, false));     for (const k of this.kinds.slice()) if (k.block) { k.farIdx = this.kinds.length; this.kinds.push(kindOf(k.K, true)); } };       // (a block kind also gets a half-detail far copy, its own instanced draw)
+    // Delay these two extra instanced draws until the first grave wave.
+    // The model may still be streaming when the arena starts.
+    this._fitBearers = () => {
+      const id = 'e-ds-coffin-bearer';
+      if (this._bearerKind < 0 && BLOCKS[id]) {
+        this._bearerKind = this.kinds.length;
+        this.kinds.push(kindOf(KIND_LIST[0], false, id));
+        this._counts = null;
+      }
+    };
+    const buildKinds = () => { this._bearerKind = -1; this.kinds = KIND_LIST.map(K => kindOf(K, false));     for (const k of this.kinds.slice()) if (k.block) { k.farIdx = this.kinds.length; this.kinds.push(kindOf(k.K, true)); } };       // (a block kind also gets a half-detail far copy, its own instanced draw)
     buildKinds();
     this.rebuildSwarm = () => { for (const k of this.kinds) { scene.remove(k.body, k.out); if (k.eye) scene.remove(k.eye); k.body.geometry.dispose(); k.body.material.dispose(); } this._counts = null; buildKinds(); };       // the swarm's bodies changed (a night stage): build the instanced draws again
     this.shadeBody = instanced(new T.ConeGeometry(0.9, 3.0, 7), seeActor(basic(0x1d1030)), 24); this.shadeHood = instanced(new T.ConeGeometry(0.5, 1.0, 6), seeActor(basic(0x0b0716)), 24);
@@ -685,6 +696,7 @@ export class Actors {
     // (300 husks behind the rider: about 0.9 million triangles for one on screen). The sphere is the body's own at its largest scale, swell and hit stretch, plus 1.5 m for the walk and the camera's shake.
     const camO = this.ownCtx && this.ownCtx.camera, cullF = camO && !window.__dsSky ? this._cullF || (this._cullF = new T.Frustum()) : null, cS = this._cullS || (this._cullS = new T.Sphere());
     if (cullF) { camO.updateMatrixWorld(); const m = this._cullM || (this._cullM = new T.Matrix4()); m.multiplyMatrices(camO.projectionMatrix, camO.matrixWorldInverse); cullF.setFromProjectionMatrix(m); }
+    if (e.bearer && this._bearerKind < 0) this._fitBearers();
     this.lastEn = e; let nearN = 0; this._dustBudget = 4; const counts = this._counts || (this._counts = this.kinds.map(() => 0)); counts.fill(0); for (const kk of this.kinds) { kk.fxNow = false; kk.cs = 0; kk.fs = 0; } const mc = this._mc || (this._mc = { n: 0 }); mc.n = 0; let cc = 0;
     for (let i = 0; i < e.max; i++) {
       if (!e.alive[i]) { this._wasSwarm[i] = 0; continue; }
@@ -692,7 +704,7 @@ export class Actors {
       if (!this._wasSwarm[i]) { this._wasSwarm[i] = 1; this.spawnAge[i] = 0; if (this._dustBudget > 0) { this._dustBudget--; const fd = (e.x[i] - px) * (e.x[i] - px) + (e.z[i] - pz) * (e.z[i] - pz) > 1600; fx.burst(e.x[i], e.y[i] + 0.15, e.z[i], fd ? 9 : 6, 0xc9a874, fd ? 2.6 : 1.8, fd ? 4.5 : 2.6, fd ? 0.55 : 0.28, 0.8, 5); } }       // the sand bursts where it climbs out: a taller, chunkier plume far away so the eye reads it as a spawn, not a pop
       this.spawnAge[i] += dt; const sage = this.spawnAge[i], rise = sage < 0.8 ? 1 - (sage / 0.8) * (2 - sage / 0.8) : 0;       // owner, 29 Nov: the 0.35 s rise read as things popping in. It now climbs out of the sand over 0.8 s, easing out
       const x = pl(e.px[i], e.x[i], a), y = pl(e.py[i], e.y[i], a), z = pl(e.pz[i], e.z[i], a);
-      let ki = e.kind[i]; { const k0 = this.kinds[ki]; if (k0.farIdx !== undefined) { const fs = this._farSt || (this._farSt = new Uint8Array(e.max)), d2 = (x - px) * (x - px) + (z - pz) * (z - pz); if (sage < 0.02) fs[i] = d2 > 1024 ? 1 : 0; else if (d2 > 1225) fs[i] = 1; else if (d2 < 841) fs[i] = 0; if (fs[i]) ki = k0.farIdx; } }       // block look: the half-detail copy beyond about 32 m, with a 29 to 35 m band so a body walking along the line never flickers between the two
+      let ki = e.bearer && e.bearer[i] && this._bearerKind >= 0 ? this._bearerKind : e.kind[i]; { const k0 = this.kinds[ki]; if (k0.farIdx !== undefined) { const fs = this._farSt || (this._farSt = new Uint8Array(e.max)), d2 = (x - px) * (x - px) + (z - pz) * (z - pz); if (sage < 0.02) fs[i] = d2 > 1024 ? 1 : 0; else if (d2 > 1225) fs[i] = 1; else if (d2 < 841) fs[i] = 0; if (fs[i]) ki = k0.farIdx; } }       // block look: the half-detail copy beyond about 32 m, with a 29 to 35 m band so a body walking along the line never flickers between the two
       const k = this.kinds[ki], K = k.K, n = counts[ki];
       { const ddx = x - px, ddz = z - pz; if (ddx * ddx + ddz * ddz < 20) nearN++; }
       if (blocked(x, y + 0.9, z, 2.4, 3 + (K.radius || 0.5) * 4 * (e.size[i] || 1))) continue;

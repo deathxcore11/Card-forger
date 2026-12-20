@@ -1,4 +1,5 @@
 // ITEM-09 / GOAL-19 / ENEMY-10 (11 Dec): the better Chest's richer palette, the Broker's hat by tier, the Elite's crown. Headless only (the look itself was seen in a cloud browser, not on a device).
+import { fileURLToPath } from 'node:url';
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 const THREE = {}; new Function('exports', 'module', readFileSync(new URL('../vendor/three.min.js', import.meta.url), 'utf8'))(THREE, {}); globalThis.window = globalThis; globalThis.THREE = THREE;
 const L = await import('../src/view/lookswap.js'); const { isBetterChest, rollItemTier } = await import('../src/sim/field.js');
@@ -31,5 +32,5 @@ test('the crown: one small coloured block mesh, built once', () => {
 test('one Chest: the better Chest\'s picture is the Chest model, and no Trophy or Sealed chest art is asked for anywhere', async () => {
   assert.equal(L.modelOf(L.RICH_CHEST), 'chestCard'); assert.equal(L.modelOf('chestCard'), 'chestCard');
   const { readFileSync, readdirSync } = await import('node:fs'); const walk = d => readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(d + '/' + e.name) : /\.m?js$/.test(e.name) ? [d + '/' + e.name] : []);
-  const bad = walk(new URL('../src', import.meta.url).pathname).filter(f => /chestTrophy|chestSealed/.test(readFileSync(f, 'utf8'))); assert.deepEqual(bad, []);
+  const bad = walk(fileURLToPath(new URL('../src', import.meta.url))).filter(f => /chestTrophy|chestSealed/.test(readFileSync(f, 'utf8'))); assert.deepEqual(bad, []);
 });

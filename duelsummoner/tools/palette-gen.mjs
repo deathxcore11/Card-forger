@@ -1,11 +1,12 @@
 // Writes src/data/palettes/<map>.js from a palette's JSON. The source is the level editor's saved file, duel-summoner-shared\Maps\palettes\open-desert.json on the owner's PC (give its path), or the seed (tools/palette-seed/open-desert.json, today's colours).
+import { fileURLToPath } from 'node:url';
 //   node tools/palette-gen.mjs <palette.json> [out file]      the id is the JSON's file name without .json; the out file defaults to src/data/palettes/<the palette's map>.js
 // The JSON is checked first (src/gen/world/palette.js compilePalette): a palette with a fault is not written.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { compilePalette } from '../src/gen/world/palette.js';
 
-const ROOT = new URL('..', import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const src = process.argv[2]; if (!src) { console.error('usage: node tools/palette-gen.mjs <palette.json> [out file]'); process.exit(2); }
 const raw = JSON.parse(readFileSync(src, 'utf8')), id = basename(src).replace(/\.json$/i, '');
 const c = compilePalette(raw); if (!c.ok) { console.error('not a valid palette:\n  ' + c.faults.join('\n  ')); process.exit(1); }

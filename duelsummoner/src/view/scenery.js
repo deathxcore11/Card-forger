@@ -3,7 +3,7 @@
 // Every kind is one InstancedMesh with its own chunky look; when a baked model for a kind is present (models.tree etc.) it replaces the stand-in.
 import { scatterStage, mulberry } from '../gen/scatter.js';
 import { seeInstanced } from './seethrough.js';
-import { windify } from './engine.js';
+import { facetedLambert, windify } from './engine.js';
 import { detailLevel } from './grass.js';
 
 // the top-down shadow mask (one 512 x 512 texture over the 464 m square, baked once per stage): a soft disc for every tree canopy, boulder and bush, pushed away from the sun by its height
@@ -87,7 +87,7 @@ export const THEMES = [
 export function buildScenery(map, stageIndex, models) {
   const theme = THEMES[Math.min(stageIndex || 0, THEMES.length - 1)], S = scatterStage(map, stageIndex, false), group = new T.Group();
   const kinds = [], add = (geo, list, mat, colored, canopy, v) => { if (list.length) kinds.push({ geo, list, mat, colored, canopy, v }); };
-  const mat0 = new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }), mat = mat0, matBoth = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });      // blades and petals are single triangles: seen from both sides
+  const mat0 = facetedLambert({ vertexColors: true }), mat = mat0, matBoth = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });      // blades and petals are single triangles: seen from both sides
   for (let v = 0; v < 4; v++) add(treeGeo(theme, v), S.trees[v], windify(seeInstanced(mat0.clone(), { c: [0, 7.5, 0], r: v < 2 ? 4.8 : 3.7, keep0: 0.25 }, { top: v < 2 ? 6.4 : 5.6 }), { h: 9, lean: 0.35, flut: 0.03 }), false, 3, v);       // trunk and canopy are one mesh per variant (aPart 0 and 1); each variant has its own material (its canopy radius), still 4 draws
   { const rg = rockGeo(theme, 0), all = [].concat(S.rocks[0], S.rocks[1], S.rocks[2]); rg.computeBoundingSphere(); const bs = rg.boundingSphere; add(rg, all, seeInstanced(mat.clone(), { c: [bs.center.x, bs.center.y, bs.center.z], r: bs.radius, keep0: 0.25 })); }       // one shared boulder shape; size, squash and turn make the variety
   const fadeOut = (m, nearD, farD) => { const c = m.clone(); c.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\n { float dd_ = distance((modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz, -(viewMatrix[3].xyz * mat3(viewMatrix))); if (dd_ < ' + nearD.toFixed(1) + ' || dd_ > ' + farD.toFixed(1) + ') transformed *= 0.0; }\n#endif'); }; return c; };       // small scatter collapses in the vertex shader: nothing within 4 m of the camera, and a far cut-off, with no per-frame upload

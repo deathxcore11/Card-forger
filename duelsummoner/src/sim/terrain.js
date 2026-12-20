@@ -49,7 +49,9 @@ export function loadMap(map) {
 }
 export const mapKey = () => currentKey;
 // view only: the ground under the camera. Past the boundary line of an open map the sim has wall, but the camera must not rise over it: it reads the sand that is drawn there.
-export function camGround(x, z) { const h = heightAt(x, z); return h >= 50 && farGround ? farGround(x, z) : h; }
+export function camGround(x, z) {
+  if (SKY) return SKY(x, z, true);
+  const h = heightAt(x, z); return h >= 50 && farGround ? farGround(x, z) : h; }
 loadMap({ key: 'classic', prims: PRIMS });
 
 // the sky arena (sim/sky.js): while it is set, it is the only ground; the land below is never reached. Setting or clearing it marks every streamed chunk stale, so the flow field re-reads its tiles

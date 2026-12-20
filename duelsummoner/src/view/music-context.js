@@ -2107,6 +2107,20 @@ export function plan(st) {
     for (const s of STEMS) files.push({ file: M.prefix + s, gain: g[s] });
     return { set: scene, sync: 'menu', files, rate: 1, bpm: M.bpm, key: M };   // sync 'menu': title, select and shop share key, tempo, length and chords: switch at the SAME loop offset and they meld
   }
+  // The Fifth Seat is a duel. Keep all four guardians on a single clock,
+  // the same seven stems from arrival to the last seal. Pulse follows speed,
+  // a new voice joins per seal, the high part answers the exposed boss.
+  // The player schedules gains on bars and key lifts on phrase boundaries.
+  if (scene === 'arena' && !ARENA_MUSIC[st.arenaBoss]) {       // (a keeper with a remade set of its own plays it: the boss block below)
+    const M=MENUS.duel, seals=clamp(st.seals|0,0,3);
+    const peak=seals===3 || bossHp<.3;
+    const pulse=pulseWeights(speed,gear,overdrive,seals);
+    const gains={ A:1, B1:pulse[0], B2:pulse[1], B3:pulse[2],
+      C:seals>=1 ? 1 : .26, D:seals>=2 ? 1 : 0,
+      E:peak ? 1 : st.exposed ? .68 : 0 };
+    for (const s of STEMS) files.push({file:M.prefix+s,gain:gains[s]});
+    return {set:'arena',files,rate:tempoRate({mods:peak ? 3 : mods,gear,overdrive}),bpm:M.bpm,key:M};
+  }
   if (scene === 'duel') {
     const M = MENUS.duel, lg = layerGains({ mods, gear, overdrive }), pw = pulseWeights(speed, gear, overdrive, mods);
     const g = { A: 1, B1: lg.pulse * pw[0], B2: lg.pulse * pw[1], B3: lg.pulse * pw[2], C: lg.C, D: lg.D, E: lg.E };

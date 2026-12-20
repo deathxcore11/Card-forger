@@ -46,7 +46,7 @@ export function riderAt(t, TL) {
 export function camAt(t, TL, reduce) {
   const dolly = sm(t / TL.open), lift = reduce ? 0 : 1.7 * Math.pow(Math.sin(Math.PI * Math.max(0, Math.min(1, (t - TL.part) / (TL.close + 0.4 - TL.part)))), 2);
   const o = sm((t - TL.gather) / (TL.land - TL.gather + 0.3));       // as the card rides out the camera swings out to the side and back: the rider crosses clear of the face, and the whole face stays in frame with headroom
-  return { d: 7.2 - 1.8 * dolly + 1.1 * o, h: 1.7 + lift + 0.6 * o, side: 2.1 - 0.5 * dolly + 3.8 * o, lift, look: 0.5 * o, fall: sm((t - TL.fall) / (TL.end - TL.fall)) };
+  return { d: 8.6 - 2.55 * dolly + 0.68 * o, h: 1.32 + lift + 0.44 * o, side: 2.1 - 1.3 * dolly + 3.86 * o, lift, look: 0.43 * o, fall: sm((t - TL.fall) / (TL.end - TL.fall)) };
 }
 
 // the face's own movement: rise and sink (0 to 1 up), lips open (0 to 1), and its shudder in blocks: on the way up and down, a judder on each of the four
@@ -57,8 +57,8 @@ export function faceAt(t, TL, reduce) {
   let shake = 0, drop = 0, ground = 0;
   if (!reduce) {
     const still = t >= TL.fifth && t < TL.fifth + 0.32, moving = t < TL.part || (t > TL.shut && t < TL.sunk);
-    if (moving && !still) { shake = Math.sin(t * 61) * 0.5; ground = t < TL.part ? 0.6 : 0.4; }
-    for (const k of TL.knocks || []) { const a = t - k; if (a >= 0 && a < 0.22) { shake += Math.sin(a * 95) * Math.exp(-a * 16) * 1.6; drop += Math.exp(-a * 22) * 1.2; ground += Math.exp(-a * 14); } }
+    if (moving && !still) { shake = Math.sin(t * 34) * 0.24; ground = t < TL.part ? 0.6 : 0.4; }
+    for (const k of TL.knocks || []) { const a = t - k; if (a >= 0 && a < 0.22) { shake += Math.sin(a * 47) * Math.exp(-a * 16) * 1.1; drop += Math.exp(-a * 22) * 1.2; ground += Math.exp(-a * 14); } }
   }
   return { rise, open, sink, up, shake, drop, ground: Math.min(1, ground) };
 }

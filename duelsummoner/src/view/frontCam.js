@@ -14,7 +14,7 @@ const D2R = Math.PI / 180;
 // three-quarter, the face turned toward the left of the screen, where the words are (the same face as the approved sideways front, a quarter turn less)
 export const FRONT_POSE = {
   start: { yaw: -30, dist: 8, eye: 1.5, ly: 2.6, side: -1.8, ahead: 0, fov: 46, turn: -0.52 },
-  menu: { yaw: -24, dist: 6.4, eye: 1.45, ly: 2.25, side: -1.2, ahead: 0, fov: 44, turn: -0.57 },
+  menu: { yaw: -22.3, dist: 6.4, eye: 1.45, ly: 2.21, side: -1.21, ahead: 0, fov: 45.8, turn: -0.57 },
   duelist: { yaw: -20, dist: 6.0, eye: 1.45, ly: 1.5, side: 0, ahead: 0, fov: 42, turn: -0.5 },       // character select: the runner stands whole between the two panels (main.js frameRider fits it to the screen; owner, 14 Dec)
   vista: { yaw: 0, dist: 2.5, eye: 8, ly: -0.8, side: 0, ahead: 40, fov: 64, turn: -0.52 },
 };

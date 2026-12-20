@@ -1,6 +1,7 @@
 // The stage machine: a run is Stage 1, 2 and 3 (or one Quick Duel stage). Each stage has a clock, an elite and two timed bosses on a
 // timeline, a gate that wakes, a gate boss, then a Descent Circle to the next stage (Stage 3: the Final Altar). Pure and deterministic.
 // Everything tunable lives in data/stages.js. See design/run-structure.md (draft v1).
+import { layLines } from './skateLines.js';
 import { teachStageStart, teachStageClear } from './teach.js';
 import { bossGold } from './econ.js';
 import { familyOf } from '../core/summonUnlocks.js';
@@ -35,7 +36,8 @@ import { THEMES, kitOrder, GYM_KIT } from '../data/themes.js';
 import { MAP_SHAPES } from '../data/shapes/index.js';
 import { KINDS } from '../data/enemies.js';
 import { courtArm, courtTick } from './court-fight.js';
-import { skyFor, skyArm, skyTick, skyTemplate } from './sky.js';
+import { equipPractice } from './field.js';
+import { skyFor, skyArm, skyTick, skyTemplate, enterSky } from './sky.js';
 import { healP, hordeMul, x4Stage } from './items4.js';
 import { dreadK, tf, tfBest } from './tomes.js';
 
@@ -59,17 +61,29 @@ export function loadStageMap(g, i) {
   g.roleOf = themeRoles(g.opts.theme);
   g.map = g.opts.terrain === 'open' ? bigMap(g.seed, i, g.opts.gym ? { gym: true, edgeForm: (THEMES.desert.edge || {}).form, setpieces: GYM_KIT.length, kits: GYM_KIT.length, shapes: GYM_KIT.map(k => MAP_SHAPES.desert[k] || null) } : { gym: !!g.opts.gym, tidy: g.opts.tidy, shapeById: MAP_SHAPES[g.opts.theme || 'desert'] || null, mapId: g.opts.theme || 'desert', places: g.opts.places, plan: !!g.opts.plan, planObj: g.opts.planObj, testPlace: g.opts.test ? g.opts.test.id : undefined, landform: g.opts.theme && THEMES[g.opts.theme] && THEMES[g.opts.theme].landform ? THEMES[g.opts.theme].landform.style : undefined, edgeForm: ((THEMES[g.opts.theme] || THEMES.desert).edge || {}).form, setpieces: g.opts.theme && THEMES[g.opts.theme] && THEMES[g.opts.theme].dressing && THEMES[g.opts.theme].dressing.kit ? Math.min(THEMES[g.opts.theme].setpieces.length, THEMES[g.opts.theme].sitesPerSeed || 15) : 0, kits: g.opts.theme && THEMES[g.opts.theme] ? THEMES[g.opts.theme].setpieces.length : 0, shapes: g.opts.theme && MAP_SHAPES[g.opts.theme] ? kitOrder(THEMES[g.opts.theme]).map(k => MAP_SHAPES[g.opts.theme][k] || null) : [] }) : g.opts.terrain === 'small' ? (openMap(g.seed, i, g.opts.arch) || generateStage(g.seed, i, g.stages[i].gen)) : g.opts.sample && i === 0 ? sampleMap() : generateStage(g.seed, i, g.opts.oldGen ? Object.assign({}, g.stages[i].gen, { old: true }) : g.stages[i].gen); loadMap(g.map); g.syncGrid(); g.colliders = buildColliders(g.map, i); g.streamed = new Set(); g._sq = -1; if (g.big) initDoor(g); if (g.big && g.stakesAdd === undefined) g.stakesAdd = 0; if (g.map.big) { g.fog = makeFogBig(); streamTo(g.map.spawn.x, g.map.spawn.z, 49, 3); g.colliders.ensure(g.map.spawn.x - 130, g.map.spawn.z - 130, g.map.spawn.x + 130, g.map.spawn.z + 130); } g.flow.col = g.colliders; g.flow.rebuild(); g.sealCode = g.map.sealCode;
   const p = g.p; p.x = g.map.spawn.x; p.z = g.map.spawn.z; p.y = heightAt(p.x, p.z); p.vx = p.vz = p.vy = 0; p.grounded = true;
+  layLines(g);
   g.openFlow = !!(g.map && g.map.open && g.mode !== 'classic'); g.gateSeen = false; g.sleepersMade = false; g.horde = { on: false, t: 0, why: '' };       // the open desert has its own stage flow: the gate wakes by choice, the elite and the mini bosses sleep, a horde rises after the boss or when the clock runs out
 }
 export function initRun(g) {
+  g.lines78 = null;
   g.mode = g.opts.mode || 'classic'; g.difficulty = DIFFICULTY[g.opts.difficulty] ? g.opts.difficulty : 'medium'; g.diff = DIFFICULTY[g.difficulty]; g.maxAlive = RUN.maxAlive;
 
   if (g.mode === 'classic') { g.stages = null; g.stageSpec = null; return; }
   g.big = g.opts.terrain === 'open'; g.paceK = g.big ? BIG_PACE : 1; g.stages = stagesFor(g.mode, g.big, g.difficulty, g.opts.acts);       /* the difficulty sets the acts, in every flow (GAME-05, RUN-23): the save's old stage ladder no longer cuts a run */ g.stage = 0; g.scTotal = 0; g.stagesCleared = 0; g.stageFacts = [];
+  if (g.sky) g.sky = undefined;       // a Game constructed directly in arena practice can also be reused
   g.skyT = skyFor(g) ? skyTemplate() : null;       // the sky arena's place made now, behind the run's opening, and laid when the run enters it (sim/sky.js)
   g.flow2 = g.big && g.opts.flow === 'v2'; g.swiftChips = 0; g.duelOn = false; g.otT = 0; g.desc = null; g.chestsOpenedTotal = 0; g.heat = 1;
-  initStage(g); loadStageMap(g, 0); g.world = buildWorld(g); if (g.map.big) streamWorld(g, 0);
-  g.event('banner', g.stageSpec.name + '. Run code ' + g.sealCode);
+  const trial = g.big && g.mode === 'run' && g.opts.map === 'ruins' ? (g.opts.practice78 | 0) : 0;
+  if (trial > 1 && trial <= 4) g.stage = Math.min(2, trial - 1, g.stages.length - 1);
+  initStage(g); loadStageMap(g, g.stage); g.world = buildWorld(g); if (g.map.big) streamWorld(g, 0);
+  if (trial > 1 && trial <= 4) {
+    g.skipIntro();
+    equipPractice(g, trial);
+    if (trial === 4 && skyFor(g)) {
+      g.sky = {state: 'mouth', x:g.p.x, z:g.p.z};
+      enterSky(g);
+    }
+  } else if (!trial) g.event('banner', g.stageSpec.name + '. Run code ' + g.sealCode);
 }
 // For tools, tests and golden scenes: restart the stage machine at stage i (the build and the clock total carry as they are).
 export function jumpToStage(g, i) { if (i >= g.stages.length) g.stages = stagesFor(g.mode, g.big, g.difficulty, i + 1);       /* a tool may jump past the difficulty's last act: the list is widened to reach it */ g.stage = i; initStage(g); loadStageMap(g, i); g.world = buildWorld(g); if (g.map.big) streamWorld(g, 0); }

@@ -19,11 +19,11 @@ export const THEMES = {
     music: 'MU03', ambience: 'AM_DESERT', sting: 'MP01',
     times: {
       // the Four Graves look (map design, 29 Nov, park-design/place-mockups-1129/v4/desert-look.json): a peach dawn that stops behind the blank fifth face, a long burning dusk, a bone moon over the graves
-      morning: { sun: { color: 0xffe2b8, k: 0.74, elev: 0.35 }, hemi: [0xffd9c4, 0x7a5a6a, 0.8], sky: [0x8a90c8, 0xffc6a2, 0xe8c49a], fog: [90, 300], eyes: 0,
-        dome: { top: 0x4a56b8, mid: 0x9c8ab0, hor: 0xffb08e, gnd: 0xe8d0b0, cldL: 0xfff2dc, cldS: 0xc0a2b8, cover: 0.35, sun: true, shade: 0.2 }, actor: null, groundTint: null },
-      evening: { sun: { color: 0xff8a5a, k: 0.62, elev: 0.12 }, hemi: [0xff9a86, 0x4a2a4a, 0.72], sky: [0x3a2a70, 0xff8a5a, 0xd87a58], fog: [80, 280], eyes: 0.6,
+      morning: { sun: { color: 0xffdfb6, k: 0.695, elev: 0.35 }, hemi: [0xffe4d7, 0x8c7085, 0.70], sky: [0x8898c7, 0xe5ac94, 0xd4b497], fog: [77, 720], eyes: 0,
+        dome: { top: 0x2e4681, mid: 0x957fa8, hor: 0xffbc8b, gnd: 0xe8d0b0, cldL: 0xffdabc, cldS: 0xbf92a1, cover: 0.32, sun: true, shade: 0.155 }, actor: { lift: [0.054, 0.043, 0.068], key: [0.09, 0.082, 0.076] }, groundTint: null },
+      evening: { sun: { color: 0xff8a5a, k: 0.62, elev: 0.12 }, hemi: [0xff9a86, 0x4a2a4a, 0.72], sky: [0x3a2a70, 0xff8a5a, 0xd87a58], fog: [80, 630], eyes: 0.6,
         dome: { top: 0x161a58, mid: 0x8a3a44, hor: 0xff6a3a, gnd: 0xd8805a, cldL: 0xffb070, cldS: 0x5a2a5a, cover: 0.4, sun: true, shade: 0.3 }, actor: { lift: [0.30, 0.18, 0.16], key: [0.22, 0.12, 0.14] }, groundTint: [0xf08a5a, 0.24] },
-      night: { sun: { color: 0xe4e8ff, k: 0.38, elev: 0.5 }, hemi: [0x6670d8, 0x2a1830, 0.64], sky: [0x0b0f3a, 0x3a2a6a, 0x141a30], fog: [60, 240], eyes: 1,
+      night: { sun: { color: 0xe4e8ff, k: 0.38, elev: 0.5 }, hemi: [0x6670d8, 0x2a1830, 0.64], sky: [0x0b0f3a, 0x3a2a6a, 0x141a30], fog: [60, 540], eyes: 1,
         dome: { top: 0x0b0f3a, mid: 0x1c1c52, hor: 0x3a2a6a, gnd: 0x0a0e1c, cldL: 0x2a3a5a, cldS: 0x101a30, cover: 0.12, sun: false, shade: 0, mode: 2 }, actor: { lift: [0.16, 0.20, 0.34], key: [0.10, 0.14, 0.28] }, groundTint: [0x3a4a8a, 0.55],
         swap: { swarm: 'night' } }
     }

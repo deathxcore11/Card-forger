@@ -1,6 +1,8 @@
 // Deterministic maths for the sim: only + - * / floor sqrt are used, so every platform (and the Kotlin port) gets the same bits.
 const PI = 3.141592653589793, TWO_PI = 6.283185307179586, HALF_PI = 1.5707963267948966, LN2 = 0.6931471805599453;
 
+// World distances are bounded. Avoid platform-specific hypot rounding in replays.
+export function length2(x, z) { return Math.sqrt(x * x + z * z); }
 export function sin(x) {
   x = x - TWO_PI * Math.floor((x + PI) / TWO_PI);                  // to [-pi, pi)
   if (x > HALF_PI) x = PI - x; else if (x < -HALF_PI) x = -PI - x;  // fold to [-pi/2, pi/2]

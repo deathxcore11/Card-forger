@@ -6,8 +6,8 @@ const T = window.THREE;
 export async function loadPuffTexture(url) {
   const make = img => { const t = new T.Texture(img); t.magFilter = T.NearestFilter; t.minFilter = T.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; return t; };
   try {
-    const r = await fetch(url, { cache: 'no-store' });
-    if (r.ok) {
+    const r = url && await fetch(url, { cache: 'no-store' });
+    if (r && r.ok) {
       const img = new Image(); img.src = 'data:image/png;base64,' + (await r.text()).replace(/\s+/g, '');
       await new Promise((res, rej) => { img.onload = res; img.onerror = rej; });
       return make(img);
@@ -109,12 +109,12 @@ export const BLOCKS = {};
 export const blocksOn = typeof location !== 'undefined' && !devOn('blocks', '0');
 // the map kits (structures, far silhouettes, dressing, enemies), baked by the asset tool and listed in assets/models/maps/index.json; loaded by id for the map being played, in every look
 export async function loadMapModels(ids) {
-  await Promise.all(ids.filter(id => !BLOCKS[id]).map(async id => { try { const r = await fetch('assets/models/maps/' + id + '.ewv3'); if (!r.ok) return; BLOCKS[id] = decodeEwv3(new Uint8Array(await r.arrayBuffer())); } catch (e) { console.warn('map model', id, e.message); } }));
+  await Promise.all(ids.filter((id, i) => !BLOCKS[id] && ids.indexOf(id) === i).map(async id => { try { const r = await fetch('assets/models/' + modelFolder(id) + '/' + id + '.ewv3'); if (!r.ok) return; BLOCKS[id] = decodeEwv3(new Uint8Array(await r.arrayBuffer())); } catch (e) { console.warn('map model', id, e.message); } }));
   return BLOCKS;
 }
 export async function loadBlocks(ids) {
   if (!blocksOn) return BLOCKS;
-  await Promise.all(ids.map(async id => { try { const r = await fetch('assets/models/blocks/' + id + '.ewv3', { cache: 'no-store' }); if (!r.ok) return; BLOCKS[id] = decodeEwv3(new Uint8Array(await r.arrayBuffer())); } catch (e) { console.warn('block model', id, e.message); } }));
+  await Promise.all(ids.filter((id, i) => ids.indexOf(id) === i).map(async id => { try { const r = await fetch('assets/models/blocks/' + id + '.ewv3', { cache: 'no-store' }); if (!r.ok) return; BLOCKS[id] = decodeEwv3(new Uint8Array(await r.arrayBuffer())); } catch (e) { console.warn('block model', id, e.message); } }));
   return BLOCKS;
 }
 
@@ -153,4 +153,10 @@ export function blockSwing(mat, model, id, fit, clock) {
   };
   mat.customProgramCacheKey = () => 'blockswing';
   return mat;
+}
+
+// PC, WebView and the native renderer share the same Senna paint pass. The
+// original EWV3 libraries remain usable for comparisons and regeneration.
+export function modelFolder(id) {
+  return id === 'd2-senna' || id.indexOf('d2-senna-') === 0 || id.indexOf('mouth-senna-') === 0 ? 'paint' : 'maps';
 }

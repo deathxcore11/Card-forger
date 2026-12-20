@@ -1,3 +1,4 @@
+import { facetedLambert } from './engine.js';
 // Map life: vases, Witness Stones, the Relic Broker, Shrines of Tribute and Card Chests. Each has its own silhouette (shape before colour).
 import { ENCOUNTERS as E } from '../data/encounters.js';
 import { seeMap } from './seethrough.js';
@@ -7,7 +8,7 @@ import { lightColumn } from './column.js';
 import { isBetterChest, richGroup, richHex, BETTER_CHEST_SCALE, brokerHat } from './lookswap.js';
 
 const T = window.THREE;
-const lambert = (c, x) => new T.MeshLambertMaterial(Object.assign({ color: c, flatShading: true }, x || {}));
+const lambert = (c, x) => facetedLambert(Object.assign({ color: c }, x || {}));
 const basic = (c, x) => new T.MeshBasicMaterial(Object.assign({ color: c }, x || {}));
 const RARITY = { common: 0xb9b2a2, rare: 0x5b9bd5, epic: 0xa974e0, legendary: 0xe8b84a };
 
@@ -23,7 +24,7 @@ function bake(g) {
     if (!list.length) return; const pos = [], nor = [], col = [];
     for (const [geo, c] of list) { const p = geo.attributes.position, n = geo.attributes.normal; for (let i = 0; i < p.count; i++) { pos.push(p.getX(i), p.getY(i), p.getZ(i)); if (n) nor.push(n.getX(i), n.getY(i), n.getZ(i)); col.push(c.r, c.g, c.b); } }
     const bg = new T.BufferGeometry(); bg.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); if (nor.length) bg.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); bg.setAttribute('color', new T.Float32BufferAttribute(col, 3));
-    g.add(new T.Mesh(bg, seeMap(basicMat ? new T.MeshBasicMaterial({ vertexColors: true }) : new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }))));
+    g.add(new T.Mesh(bg, seeMap(basicMat ? new T.MeshBasicMaterial({ vertexColors: true }) : facetedLambert({ vertexColors: true }))));
   };
   for (const m of kill) { g.remove(m); m.geometry.dispose(); }
   make(lit, false); make(unlit, true);
@@ -112,7 +113,7 @@ export class Props {
       this._column(c);
     });
     const hide = (mat) => { mat.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('void main() {', 'attribute float aHide;\nvoid main() {').replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed *= 1.0 - aHide;'); }; return mat; };
-    for (const [o, mat] of [[lit, hide(new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }))], [unlit, hide(new T.MeshBasicMaterial({ vertexColors: true }))]]) {
+    for (const [o, mat] of [[lit, hide(facetedLambert({ vertexColors: true }))], [unlit, hide(new T.MeshBasicMaterial({ vertexColors: true }))]]) {
       if (!o.pos.length) continue; const bg = new T.BufferGeometry(); bg.setAttribute('position', new T.Float32BufferAttribute(o.pos, 3)); if (o.nor.length) bg.setAttribute('normal', new T.Float32BufferAttribute(o.nor, 3)); bg.setAttribute('color', new T.Float32BufferAttribute(o.col, 3)); bg.setAttribute('aHide', new T.Float32BufferAttribute(o.hide, 1));
       const m = new T.Mesh(bg, mat); m.frustumCulled = false; m.userData.set = o === lit ? 0 : 1; this.G.add(m); this.chestMeshes.push(m);
     }

@@ -5,6 +5,7 @@
 //   the ground meter (how close): the zone is invisible; its ring shows on the ground only while the rider is inside, filling in the sign's colour, the sign's ground glyph lighting a quarter at a time.
 // The pickups are the map 1 models pp-pk-*, centred on their middle and turning slowly; a hoop stands square to its ride line. Everything here reads the sim (g.pobj, src/sim/parkobj.js) and
 // the park's own marks; nothing goes back. Sound: beacon (x, z, on, sign) only when a beacon lights or goes dark (the director pulses lit ones itself), parkcard when the card slides in.
+import { makeLineView } from './skateLines.js';
 import { BLOCKS, blockGroup } from './models.js';
 import { objectivesOf, parkKey, pobjLive, pickupsOf } from '../sim/parkobj.js';
 import { toWorld } from '../gen/world/places.js';
@@ -30,6 +31,7 @@ const RING_FS = `uniform vec3 uC; uniform float uFill; uniform float uA; uniform
 export function createParkObjView(o) {
   const { scene, groundY, sound, beat, fx } = o, calm = o.calm || (() => false), V = new Map();
   const root = new T.Group(); root.name = 'parkObjects'; scene.add(root);       // everything of the parks' in one group, so the menus can keep it out of their view (show)
+  const lines = makeLineView(root);
   const col = new T.Color();
   // ---- the page: the card and the tracker ----
   const st = document.createElement('style'); st.textContent = PARK_CSS; document.head.appendChild(st);
@@ -97,13 +99,14 @@ export function createParkObjView(o) {
   let tAcc = 0, uiT = 0;
   function update(game, dt, camera) {
     dt = Math.min(0.1, dt || 0.016); tAcc += dt; const live = game && game.p && pobjLive(game), W = game && game.map && game.map.world, PK = W && W.parks;
-    if (!live || !PK || !PK.near) { if (V.size) { for (const v of V.values()) drop(v); V.clear(); } hideUi(); return; }
+    if (!live || !PK || !PK.near) { lines.update(null,camera,0,true); if (V.size) { for (const v of V.values()) drop(v); V.clear(); } hideUi(); return; }
     const cx = camera.position.x, cz = camera.position.z, S = game.pobj;
     // parks in and out of range
     if ((uiT -= dt) <= 0 || !V.size) { uiT = 0.5; const seen = new Set();
       for (const P of PK.near(cx, cz, NEAR)) { if (P.type !== 'place' || !objectivesOf(P)) continue; const key = parkKey(P); seen.add(key); if (!V.has(key)) { const v = build(P, game); if (v) V.set(key, v); } }
       for (const [key, v] of V) if (!seen.has(key) && Math.hypot(v.P.x - cx, v.P.z - cz) > FAR + v.P.A) { drop(v); V.delete(key); } }
     const B = beat ? beat() : { pulse: 0 }, pulse = calm() ? 0 : B.pulse || 0;
+    lines.update(game,camera,pulse,calm());
     for (const v of V.values()) { const PS = S && S.parks[v.key];
       // beacons
       for (const b of v.beacons) { const Z = PS ? PS.zones[b.i] : null, done = !!(Z && Z.done);

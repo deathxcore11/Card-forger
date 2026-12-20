@@ -257,8 +257,8 @@ const mapName = S => D().maps[mapIx(S.map)].name.replace(/^The /, '');
 
 DSUI.define('start', { name: 'Start screen', group: 'Home', kind: 'menu', over: true, look: 'b', front: 'title', bpm: DBEAT,
   warm: S => [mouthOf(S, S.duelist)],
-  stage(S, ui) { return `<div class="ux"><div class="ux-shade"></div><div class="ux-in"><div class="ux-name" data-deal style="--d:0">Duel<br>Summoner</div><div class="ux-sub" data-deal style="--d:1">THE UNFINISHED DUEL</div>
-    <div class="ux-tap" data-f data-first data-id="press" data-act="go:title"><span data-deal style="--d:3"><b>A</b><i class="u-p">Press A to start</i><i class="u-t" style="font-style:normal">Tap to start</i></span></div></div></div>`; },
+  stage(S, ui) { return `<div class="ux"><div class="ux-shade"></div><div class="ux-in"><div class="ux-name" data-deal style="--d:0">Duel${DSUI.crest || ''}<br>Summoner</div><div class="ux-sub" data-deal style="--d:1">THE UNFINISHED DUEL</div>
+    <div class="ux-tap" data-f data-first data-id="press" data-act="go:title"><span data-deal style="--d:3"><b>A</b><i class="u-p">Press A to start</i><i class="u-t" style="font-style:normal"><i class="ux-pointer-start">Tap</i><i class="ux-key-start">Click</i> to start</i></span></div></div></div>`; },
   acts: { go(ui, to) { ui.show(to); } },
   back(ui) { ui.emit('act', { screen: 'title', name: 'leave-ask' }); } });
 
@@ -267,11 +267,12 @@ DSUI.define('title', { name: 'Main menu', group: 'Home', kind: 'menu', over: tru
   stage(S, ui) { const can = deckCan(S);
     const items = [['Play', mapName(S) + ' · ' + DIFF[S.diff || 0][0], 'play', 'm-play'], ['Collection', '', 'go:bestiary', 'door-bestiary'],
       ['Deck Box', can ? can + ' to buy' : '', 'go:deckbox', 'm-deck'], ['Options', '', 'go:options', 'm-opt']];
-    return `<div class="ux"><div class="ux-shade"></div><div class="ux-in"><div class="ux-name">Duel<br>Summoner</div><div class="ux-sub">THE UNFINISHED DUEL</div>
+    if (DSUI.screens.practice78) items.splice(1, 0, ['Practice', 'Open Desert', 'tryRide', 'm-practice']);
+    return `<div class="ux"><div class="ux-shade"></div><div class="ux-in"><div class="ux-name">Duel${DSUI.crest || ''}<br>Summoner</div><div class="ux-sub">THE UNFINISHED DUEL</div>
     <div class="ux-gold" data-deal style="--d:0">${gxGold(S)}</div>
-    <div class="ux-list">${items.map(([nm, sub, act, id], i) => `<div class="ux-pl${i === 0 ? ' pri' : ''}" data-f ${i === 0 ? 'data-first' : ''} data-id="${id}" data-act="${act}" data-deal style="--d:${i + 1}"><span>${nm}</span>${sub ? `<em>${esc(sub)}</em>` : ''}</div>`).join('')}</div></div></div>
+    <div class="ux-list">${items.map(([nm, sub, act, id], i) => `<div class="ux-pl${i === 0 ? ' pri' : ''}" data-f ${i === 0 ? 'data-first' : ''} data-id="${id}" data-act="${act}" data-deal style="--d:${i + 1}">${DSUI.menuIcon ? DSUI.menuIcon(id) : ''}<span>${nm}</span>${sub ? `<em>${esc(sub)}</em>` : ''}</div>`).join('')}</div></div></div>
     `; },
-  acts: { play(ui) { ui.state.mTab = 0; ui.state.dDark = false; ui.show('duelist'); }, go(ui, to) { ui.show(to); },
+  acts: { tryRide(ui) { DSUI.practiceMenu('title'); }, play(ui) { ui.state.mTab = 0; ui.state.dDark = false; ui.show('duelist'); }, go(ui, to) { ui.show(to); },
     door(ui, id) { const S = ui.state, x = MENU.find(y => y[0] === id); if (!x || !own.has(S, id)) return; if (S.fresh) delete S.fresh[id]; ui.show(x[2]); } },
   back(ui) { ui.show('start', { push: false }); } });
 
@@ -485,6 +486,7 @@ const SCSS = UQ(`
 .dsui .cs-g .ux-cap{position:absolute;left:0;right:0;bottom:3u;font:700 max(7px,8.5u)/1 var(--f-num);text-align:center;text-decoration:none;white-space:nowrap;overflow:hidden;color:#f2e6cb}.dsui .cs-g .gx-t:not(.fd) .ux-cap{color:#7d6d99}
 .dsui .cs-g img.gx-dim{filter:brightness(0) invert(15%) sepia(100%) saturate(200%) hue-rotate(210deg) brightness(120%)}
 .dsui .cs-seal{position:absolute;left:23u;top:17u;width:12u;height:12u;border:max(1px,2u) solid #4a4560;transform:rotate(45deg)}
+.dsui.roster-live .cs-big{display:none}
 .dsui .cs-big{position:absolute;left:330u;top:66u;width:260u;height:280u}.dsui .cs-big img{width:100%;height:100%;object-fit:contain;filter:brightness(0) drop-shadow(max(1px,1.5u) 0 0 var(--lbG)) drop-shadow(min(-1px,-1.5u) 0 0 var(--lbG)) drop-shadow(0 max(1px,1.5u) 0 var(--lbG)) drop-shadow(0 min(-1px,-1.5u) 0 var(--lbG));opacity:.92}
 .dsui .cs-plate{top:60u;bottom:59u;padding:14u 16u 16u;display:flex;flex-direction:column;gap:9u;overflow:hidden}
 .dsui .cs-hd{display:flex;justify-content:space-between;align-items:flex-start;gap:8u}.dsui .cs-nm{min-width:0}.dsui .cs-plate .ux-pname{margin:0}
@@ -942,8 +944,15 @@ const csLine = d => d.group === 'god' ? 'A Court god rides as your duelist and s
    tile with no face and no name; a Court god is not drawn until it is yours. No totals. The panel on the right: name, title, element; yours adds the main summon and the
    Outfit and Board rows as two-colour chips (the colours are read off each look's own picture), a rival adds its steps from the save, a secret only the game's hint */
 const csList = S => D().duelists.filter(d => d.group !== 'god' || own.duelist(S, d));
-const csCol = (S, ui) => { const sel = S.dSelId || S.duelist; return csList(S).map(d => { const o = own.duelist(S, d), sealed = !o && d.group === 'secret';
-  return `<div class="gx-t cs-t${o ? ' fd' : ''}${sealed ? ' seal' : ''}${d.id === sel ? ' sel' : ''}" data-f ${d.id === sel ? 'data-first' : ''} data-id="d-${d.id}" data-set="${J({ dSelId: d.id })}"${o ? ` data-act="pick:${d.id}"` : ''}><span class="w"></span>${sealed ? '<i class="cs-seal"></i>' : ui.img('d2-' + d.id, '', o ? '' : 'gx-dim')}<u class="ux-cap">${sealed ? '? ? ?' : esc(d.name)}</u></div>`; }).join(''); };
+const csCol = (S, ui) => {
+  const sel = S.dSelId || S.duelist, roster = csList(S);
+  const open = roster.some(d => d.group === 'secret' && own.duelist(S, d));
+  return roster.map(d => {
+    const o = own.duelist(S, d), sealed = !o && d.group === 'secret';
+    const art = sealed ? '<i class="cs-seal"></i>' : `<img src="assets/portraits/${esc(d.id)}.png" alt="" class="bust${o ? '' : ' gx-dim'}">`;
+    return `<div class="gx-t cs-t cs-${esc(d.group)}${o ? ' fd' : ''}${sealed ? ' cs-unseen' : ''}${!open && sealed ? ' cs-small' : ''}${d.id === sel ? ' sel' : ''}" data-f ${d.id === sel ? 'data-first' : ''} data-id="d-${d.id}" data-set="${J({ dSelId: d.id })}"${o ? ` data-act="pick:${d.id}"` : ''} aria-label="${sealed ? 'Secret duelist' : esc(d.name)}"><span class="w"></span>${art}<u class="ux-cap">${sealed ? '?' : esc(d.name)}</u></div>`;
+  }).join('');
+};
 /* a chip's two colours, read once from its picture when the picture has drawn (tick); until then the rarity colour */
 const CHIPC = new Map();
 function chipRead(img) { try { const c = chipRead.cv || (chipRead.cv = document.createElement('canvas')); c.width = c.height = 24; const x = c.getContext('2d', { willReadFrequently: true }); x.clearRect(0, 0, 24, 24); x.drawImage(img, 0, 0, 24, 24);
@@ -951,12 +960,15 @@ function chipRead(img) { try { const c = chipRead.cv || (chipRead.cv = document.
   const L = [...B.values()].map(b => { const r = b[1] / b[0], g = b[2] / b[0], u = b[3] / b[0], mx = Math.max(r, g, u), mn = Math.min(r, g, u); return { c: [r, g, u], w: b[0] * (.3 + (mx ? (mx - mn) / mx : 0) * mx / 255) }; }).sort((a, b) => b.w - a.w);
   if (!L.length) return null; const a = L[0].c, far = L.find(e => Math.hypot(e.c[0] - a[0], e.c[1] - a[1], e.c[2] - a[2]) > 70) || L[1] || L[0], hex = c => '#' + c.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
   return [hex(a), hex(far.c)]; } catch (e) { return null; } }
-/* the duelist wall fits its panel on every screen (owner, 14 Dec: "all these menus need to scale correctly for its screen"): the most columns and the biggest tiles that show
-   every row whole, never a row cut off at the panel's foot (a phone on its side: five across; a tablet or an open fold: four, larger) */
-function gridFit(ui) { const g = ui.el.querySelector('.stage .cs-g'); if (!g) return; const n = g.querySelectorAll('.gx-t').length, W = g.clientWidth, H = g.clientHeight, key = n + 'x' + W + 'x' + H; if (!n || !W || !H || g._fit === key) return; g._fit = key;
-  const cs = getComputedStyle(g), px = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight), py = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom), gap = parseFloat(cs.columnGap) || 0; let best = 0, bc = 4;
-  for (let c = 3; c <= 6; c++) { const rows = Math.ceil(n / c), t = Math.min((W - px - (c - 1) * gap) / c, (H - py - (rows - 1) * gap) / rows); if (t > best + 0.5) { best = t; bc = c; } }
-  g.style.setProperty('--gc', bc); g.style.setProperty('--gt', Math.floor(best) + 'px'); }
+// Two starters, sixteen rivals, an expandable row of secret seals and any
+// earned gods. Fit by roster state. Screen resizing is entirely CSS-driven.
+function gridFit(ui) {
+  const g = ui.el.querySelector('.stage .cs-g');
+  if (!g || g._cards===g.firstElementChild) return;
+  g._cards=g.firstElementChild;
+  g.classList.toggle('has-gods',!!g.querySelector('.cs-god'));
+  g.classList.toggle('has-secret',!g.querySelector('.cs-small'));
+}
 function chipTick(ui) { if (ui._csChips === 0) return; let left = 0; ui.el.querySelectorAll('.stage .cs-chip img').forEach(im => { const id = im.dataset.art, ch = im.parentNode; if (ch.dataset.c) return;
   const have = CHIPC.get(id); if (have) { ch.style.setProperty('--c1', have[0]); ch.style.setProperty('--c2', have[1]); ch.dataset.c = '1'; return; }
   if (!im.complete || im.naturalWidth < 8) { left++; return; } const c = chipRead(im); if (c) { CHIPC.set(id, c); ch.style.setProperty('--c1', c[0]); ch.style.setProperty('--c2', c[1]); } ch.dataset.c = '1'; }); ui._csChips = left; }
@@ -977,22 +989,29 @@ const csPlate = (S, ui) => { const d = duelist(S.dInfo || S.dSelId || S.duelist)
       : c.st === 'ready' ? `<div class="cs-step done"><b class="cs-box1"></b><div>${esc(c.where || (c.god ? 'Beaten in the Court.' : 'Beaten at their ring.'))}</div></div>`
       : `<div class="cs-step"><b class="cs-box1"></b><div><div>${esc(String(c.where || '').replace(new RegExp('^' + d.name + '\\. '), ''))}</div>${c.count ? `<div class="cs-prog">${bar(c.p)}<span>${esc(c.count)}</span></div>` : ''}</div></div>`;
     const wake = c.st === 'ready' ? `<div class="ux-b pri cs-wake" data-f data-id="ol-go" data-act="wake:${d.id}">Wake ${esc(d.name)} · ${GOLD} ${(c.price || 0).toLocaleString('en-US')}</div>` : `<div class="cs-step"><b class="cs-box1"></b><div>Wake ${esc(d.name)} with Tribute.</div></div>`;
-    return head + `<div class="cs-lab">To ride with ${esc(d.name)}</div>${step1}${wake}${d.passive ? `<p class="cs-say mut">${esc(d.passive)}</p>` : ''}`; }
+    return head + `<div class="cs-lab">To ride with ${esc(d.name)}</div>${step1}${wake}${d.line ? `<blockquote class="cs-voice">“${esc(d.line)}”</blockquote>` : ''}${d.passive ? `<p class="cs-say mut">${esc(d.passive)}</p>` : ''}`; }
   const m = hasMain(d) ? mainOf(d) : null, sm = m && summon(m.n), L = csLooks(S, d), f = String(S.csF || ''), fl = f[0] === 'b' ? L.boards : L.suits, fc = fl[+f.slice(1)] || L.suits.find(x => x.on) || L.suits[0];
   const ws = L.suits.find(x => x.on) || L.suits[0], wb = L.boards.find(x => x.on) || L.boards[0];
-  return head + (m ? `<div class="cs-box cs-main">${ui.img(m.ids[0], '', 'cs-mi')}<div><div class="cs-ml">MAIN SUMMON · <b>${esc(m.n)}</b></div><div class="cs-mt">${esc(sm ? (sm.job ? sm.job + '. ' : '') + sm.t + '.' : '')}</div></div></div>` : '')
+  const kit = DSUI.starterStyle && DSUI.starterStyle[d.id];
+  const move = line => {
+    const i = line.indexOf(': '), body = line.slice(i+2);
+    return `<div class="cs-skill"><strong>${esc(line.slice(0,i))}</strong><span>${esc(body.charAt(0).toUpperCase()+body.slice(1))}</span></div>`;
+  };
+  const attack = d.id === 'senna' ? 'Marks enemies for your summons.' : sm ? sm.t.replace(/[.]$/, '') + '.' : '';
+  return head + (m ? `<div class="cs-box cs-main"><div class="cs-flight">${ui.img(m.ids[0], '', 'cs-mi')}</div><div><div class="cs-ml">Main summon<b>${esc(m.n)}</b></div>${attack ? `<div class="cs-mt">${esc(attack)}</div>` : ''}</div></div>` : '')
+    + (kit ? `<div class="cs-skills">${move(kit.trait)}${move(kit.passive)}</div>` : '')
     + `<div class="cs-row"><div class="cs-lab"><span>Outfit</span><em style="color:${ws.col}">${esc(ws.n)}</em></div><div class="cs-chips">${L.suits.map(x => csChip(ui, x)).join('')}</div></div>`
     + `<div class="cs-row"><div class="cs-lab"><span>Board</span><em style="color:${wb.col}">${esc(wb.n)}</em></div><div class="cs-chips">${L.boards.map(x => csChip(ui, x)).join('')}</div></div>`
     + `<p class="cs-say"><b>${esc(fc.n)}</b> · ${fc.tier.toLowerCase() === fc.n.toLowerCase() ? '' : esc(fc.tier) + '. '}${esc(fc.say)}</p>`; };       /* a look named for its kind (the Base look) says it once */
 DSUI.define('duelist', { name: 'Duelist select', group: 'Before the run', kind: 'menu', over: true, look: 'b', front: 'duel', bpm: DBEAT,
   back(ui) { if (ui.state.dDark) { ui.state.dDark = false; ui.show('duelist', { push: false, instant: true }); } else ui.show('title'); },
   mouth: S => mouthOf(S, S.duelist),
-  warm: S => { const d = duelist(S.dSelId || S.duelist); return [mouthOf(S, d.id)].concat(own.duelist(S, d) ? d.suits.map(x => x.id).concat(d.boards.map(b => 'board:' + b.id)) : []); },
+  warm: S => { const d = duelist(S.dSelId || S.duelist); if (d.group === 'secret' && !own.duelist(S, d)) return []; return [mouthOf(S, d.id)].concat(own.duelist(S, d) ? d.suits.map(x => x.id).concat(d.boards.map(b => 'board:' + b.id)) : []); },
   tick(ui) { if (!ui.state.dDark) { chipTick(ui); gridFit(ui); } },
   enter(ui) { ui._csChips = -1; },
   stage(S, ui) { S.dInfo = S.dSelId || S.duelist;
     if (!S.dDark) { const d = duelist(S.dInfo), o = own.door(S, 'wardrobe');
-      return `<div class="ux"><div class="ux-shade"></div><div class="ux-in"><div data-part="head"></div><div class="cs-g" data-part="col" data-deal style="--d:1"></div>
+      return `<div class="ux cast"><div class="ux-shade"></div><div class="ux-in"><div data-part="head"></div><div class="cs-g" data-part="col" data-deal style="--d:1"></div>
         <div class="ux-plate cs-plate" data-part="info" data-deal style="--d:3"></div><div data-part="hero"></div>
         <div class="ux-ft" data-part="foot"></div></div></div>`; }
     return `<div class="ux"><div class="ux-shade" style="background:linear-gradient(rgba(23,19,42,.78),rgba(23,19,42,.45) 70%,rgba(23,19,42,.2))"></div></div><div class="abs" data-part="head" data-deal style="--d:0;left:6q;top:4.4q"></div>${olRow(S, ui)}
@@ -1004,7 +1023,7 @@ DSUI.define('duelist', { name: 'Duelist select', group: 'Before the run', kind: 
     if (!S.dDark) { const f = n && n.dataset && n.dataset.id || ''; if (/^cs-[sb]\d/.test(f)) { ui.refresh('info'); return; } }
     if (!S.dDark) ui.el.querySelectorAll('.cs-g .gx-t').forEach(t => t.classList.toggle('sel', t.dataset.id === 'd-' + (S.dSelId || S.duelist)));
     if (S.dInfo === (S.dSelId || S.duelist)) return; const d = duelist(S.dSelId || S.duelist), c = castOf(S, d);
-    if (!c || c.st !== 'own') { S.dInfo = d.id; ui.refresh('info'); ui.refresh('hero'); ui.refresh('foot'); return; }
+    if (ui.el.classList.contains('roster-live') || !c || c.st !== 'own') { S.dInfo = d.id; ui.refresh('info'); ui.refresh('hero'); ui.refresh('foot'); return; }
     ui.after(ui.el.classList.contains('reduce') ? 0 : 560, () => { const now = S.dSelId || S.duelist; if (S.dInfo === now) return; S.dInfo = now; ui.refresh('info'); ui.refresh('hero'); ui.refresh('foot'); }); },
   parts: {
     foot(S, ui) { const d = duelist(S.dInfo || S.dSelId || S.duelist), o = own.duelist(S, d); if (!S.dDark) return `<div class="ux-b" data-f data-id="cs-back" data-act="back">Back</div>${o ? `<div class="ux-b pri" data-f data-id="cs-go" data-act="ride">Ride as ${esc(d.name)}</div>` : ''}`; return dealt(foot(ui, [o ? ui.P('A', 'Ride') : '', o && own.door(S, 'wardrobe') ? ui.P('Y', 'Wardrobe') : '', ui.P('B', 'Back')], false), 5); },
@@ -1013,7 +1032,7 @@ DSUI.define('duelist', { name: 'Duelist select', group: 'Before the run', kind: 
       const C = D().duelists.map(d => castOf(S, d)).filter(Boolean), n = C.filter(c => c.st === 'own').length, r = C.filter(c => c.st === 'ready').length, c = C.filter(x => x.st === 'near').length;
       return `<div class="cap">Choose your duelist</div><div class="ol-count">${n} riding with you${r ? ' · ' + r + ' ready to join' : ''}${c ? ' · ' + c + ' close' : ''}</div>`; },
     /* the live rider of yours stands in the world; one not yet yours is its outline here, with the same light, a gold rim and a slow sway */
-    hero(S, ui) { if (!S.dDark) { const d = duelist(S.dInfo || S.dSelId || S.duelist); return own.duelist(S, d) || d.group === 'secret' || d.group === 'god' ? '' : `<div class="cs-big">${ui.imgBig('d2-' + d.id, '', 'gx-sil')}</div>`; } const d = duelist(S.dInfo || S.dSelId || S.duelist), c = castOf(S, d); return !c || c.st === 'own' ? '' : `<div class="ol-big${c.st === 'ready' ? ' ready' : ''}"><div class="ol-f big">${olFig(ui, d.id, 58, c.p)}</div></div>`; },
+    hero(S, ui) { if (!S.dDark) { const d = duelist(S.dInfo || S.dSelId || S.duelist); if (!own.duelist(S,d) && d.group === 'secret') return DSUI.sealedCard || ''; return own.duelist(S, d) || d.group === 'god' ? '' : `<div class="cs-big">${ui.imgBig('d2-' + d.id, '', 'gx-sil')}</div>`; } const d = duelist(S.dInfo || S.dSelId || S.duelist), c = castOf(S, d); return !c || c.st === 'own' ? '' : `<div class="ol-big${c.st === 'ready' ? ' ready' : ''}"><div class="ol-f big">${olFig(ui, d.id, 58, c.p)}</div></div>`; },
     info(S, ui) { if (!S.dDark) return csPlate(S, ui); const d = duelist(S.dInfo || S.dSelId || S.duelist), c = castOf(S, d); if (!c) return '';
       const said = d.line ? `<div class="line">“${esc(d.line)}”</div>` : '';
       if (c.st === 'own') { const m = hasMain(d) ? mainOf(d) : null, elc = EL[d.el] || 'var(--gold)';
@@ -1078,11 +1097,11 @@ const landPal = (m, t) => { const P = DSUI.getSky('map:' + m.id + ':' + t), c = 
 DSUI.define('map', { name: 'Map and difficulty', group: 'Before the run', kind: 'menu', over: true, look: 'b', front: 'land', back: backOr('duelist'), bpm: DBEAT,
   tab: S => (own.door(S, 'oaths') ? S.mTab || 0 : 0),
   stage(S, ui) { const oa = DSUI.screens.map.tab(S) === 1;
-    return `<div class="ux"><div class="ux-shade"></div><div class="ux-in">${csSteps(1)}<div class="ux-gold" data-deal style="--d:0;right:${own.door(S, 'oaths') ? 150 : 32}u">${gxGold(S)}</div>
+    return `<div class="ux journey"><div class="ux-shade"></div><div class="ux-in">${csSteps(1)}<div class="ux-gold" data-deal style="--d:0;right:${own.door(S, 'oaths') ? 150 : 32}u">${gxGold(S)}</div>
     ${own.door(S, 'oaths') ? `<div style="position:absolute;right:32u;top:16u;pointer-events:auto">${tabsRow(ui, ['Maps', 'Oaths'], this.tab(S), 'position:static')}</div>` : ''}
     ${oa ? '' : '<div class="ux-mapl"><div class="ux-lands" data-part="cards"></div><div class="ux-wait" data-part="wait"></div></div><div class="ux-det" data-part="lower"></div>'}
     ${oa ? '<div data-part="lower"></div>' : ''}
-    <div class="ux-ft mf" data-deal style="--d:5"><div class="ux-b" data-f data-id="m-back" data-act="back">Back</div><div class="ftm">${own.has(S, 'pool') ? '<div class="ux-b sec" data-f data-id="m-load" data-act="load">Loadout</div>' : ''}${own.door(S, 'wardrobe') ? '<div class="ux-b sec" data-f data-id="m-ward" data-act="ward">Wardrobe</div>' : ''}</div><div class="ux-b pri" data-f data-id="m-go" data-act="go">Ride here</div></div></div></div>`; },
+    <div class="ux-ft mf" data-deal style="--d:5"><div class="ux-b" data-f data-id="m-back" data-act="back">Back</div><div class="ftm">${DSUI.practiceMenu && S.map === 'open-desert' ? '<div class="ux-b sec" data-f data-id="try-map" data-act="tryRide">Practice</div>' : ''}${own.has(S, 'pool') ? '<div class="ux-b sec" data-f data-id="m-load" data-act="load">Loadout</div>' : ''}${own.door(S, 'wardrobe') ? '<div class="ux-b sec" data-f data-id="m-ward" data-act="ward">Wardrobe</div>' : ''}</div><div class="ux-b pri" data-f data-id="m-go" data-act="go">Ride here</div></div></div></div>`; },
   /* each frame: the reached lands' windows ripple (30 a second; still under Reduce motion) */
   tick(ui, now) { const still = DSUI.look.still(ui); ui.el.querySelectorAll('.stage .fl-w canvas').forEach((cv, i) => { if ((still || cv.classList.contains('still')) && cv._n > 1) return; if (now - (cv._t || 0) < 32 && cv._n > 1) return; cv._t = now; cv._n = (cv._n || 0) + 1;
     const o = DSUI.look.fxBuf(cv, 2600, ui); if (o) DSUI.look.drawDusk(o, still ? 0 : now / 1000, i + 3, cv._pal || (cv._pal = JSON.parse(cv.dataset.pal))); }); },
@@ -1090,22 +1109,22 @@ DSUI.define('map', { name: 'Map and difficulty', group: 'Before the run', kind: 
     /* the lands you can ride, then one shut window for the next (its sky dim behind the door, no name, number or element: what lies on stays a secret); nothing past it */
     cards(S) { const t = S.diff || 0, M = D().maps, nx = M.findIndex((m, i) => !own.map(S, i)), L = M.map((m, i) => i).filter(i => own.map(S, i) || i === nx);
       return L.map((i, j) => { const m = M[i], o = own.map(S, i), sel = m.id === S.map, P = landPal(m, t);
-        return `<div class="ux-lc${o ? ' won' : ' shut'}${sel ? ' sel' : ''}" data-f ${sel ? 'data-first' : ''} data-id="map${i}" ${o ? `data-set="${J({ map: m.id })}"` : ''} data-act="pick:${i}" data-deal style="--d:${j + 1}">
-         <div class="fl-w"><canvas${o ? '' : ' class="still"'} data-pal='${JSON.stringify(P.bands)}'></canvas><i class="fl-sun" style="background:${P.sun};box-shadow:0 0 0 7px ${P.rim}"></i><i class="fl-far" style="background:${P.ridge}"></i><i class="fl-near" style="background:${P.ground}"></i>${o ? '' : '<i class="fl-door"><i></i><i></i></i><i class="fl-lock"></i>'}</div>
+        return `<div class="ux-lc${L.length > 2 ? ' narrow' : ''}${o ? ' won' : ' shut'}${sel ? ' sel' : ''}" data-f ${sel ? 'data-first' : ''} data-id="map${i}" ${o ? `data-set="${J({ map: m.id })}"` : ''} data-act="pick:${i}" data-deal style="--d:${j + 1}">
+         <div class="fl-w"><canvas${o ? '' : ' class="still"'} data-pal='${JSON.stringify(P.bands)}'></canvas><i class="fl-sun" style="background:${P.sun};box-shadow:0 0 0 7px ${P.rim}"></i><i class="fl-far" style="background:${P.ridge}"></i><i class="fl-near" style="background:${P.ground}"></i>${o && DSUI.landCut ? DSUI.landCut(m.id,P.ridge) : ''}${o ? '' : '<i class="fl-door"><i></i><i></i></i><i class="fl-lock"></i>'}</div>
          ${o ? `<b data-fit>${esc(m.name.replace(/^The /, ''))}</b><small data-fit>Map ${i + 1} · ${esc(m.el)}</small>` : `<b data-fit>Further on</b><small data-fit>Clear ${esc(M[i - 1].name.replace(/^The /, ''))} to open it</small>`}</div>`; }).join(''); },
     lower(S, ui) { if (DSUI.screens.map.tab(S) === 1) return `<div class="abs" style="left:6q;right:6q;top:20q;display:grid;grid-template-columns:repeat(4,1fr);gap:1.4q">${D().oaths.map((o, i) => { const on = (S.oaths || []).includes(i);
         return `<div class="rq rel ${on ? 'pulse' : ''}" data-f data-id="oath${i}" data-act="oath:${i}" style="padding:1.6q 2q;min-height:20q;padding-right:9q">${ui.img('oa-' + slugN(o.n.split(' ')[0]), 'position:absolute;right:.8q;top:1q;width:8q;height:8q' + (on ? '' : ';filter:grayscale(.5) brightness(.7)'))}<div style="display:flex;justify-content:space-between"><span class="disp ${on ? 'gold' : ''}" style="font-size:3q">${esc(o.n)}</span><span class="num ${on ? 'ro' : 'mut'}" style="font-size:1.7q">${on ? 'SWORN' : ''}</span></div><div class="f2" style="font-size:1.9q;margin-top:.6q">${esc(o.t)}</div><div class="gold" style="font-size:1.7q;margin-top:.6q">${esc(o.reward)}</div></div>`; }).join('')}</div>`;
       const mi = mapIx(S.map), chal = own.chal(S, mi);
       return DIFF.map(([a, b, c], i) => { const o = own.diff(S, i), on = i === (S.diff || 0);
-        return `<div class="ux-df${o ? '' : ' off'}${on ? ' sel' : ''}" data-f data-id="diff${i}" ${o ? `data-set="${J({ diff: i })}"` : ''} data-act="dpick:${i}" data-deal style="--d:${9 + i}"><div class="hd"><b>${a}</b><small data-fit>${b}</small><span class="pips">${TCOL.slice(0, i + 1).map(c2 => `<i style="--c:${c2}"></i>`).join('')}</span></div><p data-fit>${o ? keepW(c) : 'Beat ' + DIFF[i - 1][0] + ' here to open it.'}</p></div>`; }).join('') +
-        `<div class="ux-df${chal ? '' : ' off pl'}" data-deal style="--d:12"><div class="hd"><b>Challenges</b><small data-fit>${chal ? 'Open' : 'Shut'}</small></div><p data-fit>${chal ? 'You beat this land and its boss on Hard. No challenge is set yet.' : 'Beat this land and its boss on Hard to open it.'}</p></div>`; },
+        return `<div class="ux-df${o ? '' : ' off'}${on ? ' sel' : ''}" data-f data-id="diff${i}" ${o ? `data-set="${J({ diff: i })}"` : ''} data-act="dpick:${i}" data-deal style="--d:${9 + i}">${DSUI.phase ? DSUI.phase(i) : ''}<div class="hd"><b>${a}</b><small data-fit>${b}</small><span class="pips">${TCOL.slice(0, i + 1).map(c2 => `<i style="--c:${c2}"></i>`).join('')}</span></div><p data-fit>${o ? keepW(c) : 'Beat ' + DIFF[i - 1][0] + ' here to open it.'}</p></div>`; }).join('') +
+        `<div class="ux-df${chal ? '' : ' off pl'}" data-deal style="--d:12">${DSUI.phase ? DSUI.phase(3) : ''}<div class="hd"><b>Challenges</b><small data-fit>${chal ? 'Open' : 'Shut'}</small></div><p data-fit>${chal ? 'You beat this land and its boss on Hard. No challenge is set yet.' : 'Beat this land and its boss on Hard to open it.'}</p></div>`; },
     wait(S, ui) { const m = D().maps[mapIx(S.map)]; if (DSUI.screens.map.tab(S) === 1) return '';
       return `<div class="ux-wi" data-deal style="--d:12"><div class="cap">Who waits in ${esc(m.name)}</div><div class="ux-wr">${m.rivals.map(n => { const d = D().duelists.find(x => x.name === n); if (!d) return ''; const k = own.known(S, d) && (own.duelist(S, d) || d.group !== 'secret');
-        return `<div><div class="ph">${ui.img('d2-' + d.id, '', k ? '' : 'lock')}</div><em>${k ? esc(d.name) : '?'}</em></div>`; }).join('')}</div><div class="ux-wl" data-fit>${keepW(m.what || '')}</div></div>`; } },
+        return `<div><div class="ph">${k ? `<img src="assets/portraits/${esc(d.id)}.png" alt="">` : '<i class="sealed-land"></i>'}</div><em>${k ? esc(d.name) : '?'}</em></div>`; }).join('')}</div><div class="ux-wl" data-fit>${keepW(m.what || '')}</div></div>`; } },
   acts: { pick(ui, i) { const S = ui.state; if (!own.map(S, +i)) { ui.emit('sfx', { name: 'no' }); ui.toast({ color: '#ff8a4c', cap: 'Land', title: 'Clear ' + D().maps[Math.max(0, i - 1)].name + ' first' }); } },
     dpick(ui, i) { if (!own.diff(ui.state, +i)) ui.emit('sfx', { name: 'no' }); },
     go(ui) { const S = ui.state, i = mapIx(S.map); if (!own.map(S, i) || !own.diff(S, S.diff || 0)) { ui.emit('sfx', { name: 'no' }); return; } S.act = 0; DSUI.startRun(ui); },
-    back(ui) { DSUI.screens.map.back(ui); }, load(ui) { if (own.has(ui.state, 'pool')) ui.show('loadout'); }, ward(ui) { if (own.door(ui.state, 'wardrobe')) ui.show('looks'); },
+    tryRide(ui) { DSUI.practiceMenu('map'); }, back(ui) { DSUI.screens.map.back(ui); }, load(ui) { if (own.has(ui.state, 'pool')) ui.show('loadout'); }, ward(ui) { if (own.door(ui.state, 'wardrobe')) ui.show('looks'); },
     ride(ui, i) { const S = ui.state; if (!own.map(S, +i)) { ui.emit('sfx', { name: 'no' }); ui.toast({ color: '#ff8a4c', cap: 'Land', title: 'Clear ' + D().maps[Math.max(0, i - 1)].name + ' first' }); return; } S.map = D().maps[i].id; S.act = 0; DSUI.startRun(ui); },
     diff(ui, i) { const S = ui.state; if (!own.diff(S, +i)) { ui.emit('sfx', { name: 'no' }); return; } S.diff = +i; S.act = 0; DSUI.startRun(ui); },
     oath(ui, i) { const S = ui.state; S.oaths = S.oaths || []; const k = S.oaths.indexOf(+i); if (k < 0) S.oaths.push(+i); else S.oaths.splice(k, 1); ui.refresh(); } },
@@ -1526,7 +1545,7 @@ function obCard(ui, o, i, n, sel, keep) { const lad = o.lad || [], tl = (o.t || 
     <i class="ob-sh"></i><div class="ob-tl"><div class="ob-p"><i><canvas class="ob-rg"></canvas></i></div><i class="ob-st"></i><div class="ob-w"><canvas></canvas><i class="ob-sun"></i><i class="ob-far"></i><i class="ob-near"></i></div>
     <div class="ob-a">${o.id ? ui.img(o.id, '', 'ob-sd') + ui.img(o.id) : ''}</div>
     <div class="ob-b"><div class="ob-k"><b>${esc(tag)}</b><em><i></i><i></i><i></i><i></i><i></i></em></div><div class="ob-n">${esc(o.n)}</div>${meta ? `<div class="ob-m">${esc(meta)}</div>` : ''}<div class="ob-t">${esc(o.t)}</div>${o.mods ? `<div class="mods">${o.mods.map(([k, v]) => `<span class="${v < 0 ? 'dn' : ''}">${v > 0 ? '+' : '−'}${Math.abs(v)}% ${k}</span>`).join('')}</div>` : ''}${o.chips ? `<div class="mods">${o.chips.map((c, k) => `<span class="${k ? 'dn' : ''}">${esc(c)}</span>`).join('')}</div>` : ''}</div>
-    ${o.price != null ? `<div class="oc-p num">${o.sold ? 'Sold' : o.price + ' coins'}</div>` : ''}<div class="fd"></div></div><i class="ob-mk"></i></div>`; }
+    ${o.price != null ? `<div class="oc-p num">${o.sold ? 'Sold' : o.price + ' coins'}</div>` : ''}<div class="fd">${DSUI.sealedCard || ''}</div></div><i class="ob-mk"></i></div>`; }
 /* the canvas drawings of the look, at a fraction of the screen's resolution: a canvas keeps its own buffer and redraws it each frame */
 const hex3 = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)], TAU = Math.PI * 2, BONE3 = [242, 230, 203];
 const OB_DUSK = ['#2a1c5a', '#5a2a86', '#a8327e', '#e2683a', '#f0a45c'].map(hex3);
@@ -1837,12 +1856,12 @@ function pzFit(ui) { const L = ui.el.querySelector('.stage .pzl'), mo = ui.el.qu
   L._pg = { n: pg + 1, at: 0, R }; pzPage(L, mo, 0); }
 function pzPage(L, mo, at) { const P = L._pg; if (!P) return; P.at = at; P.R.forEach(n => n.classList.toggle('pz-off', +n.dataset.pg !== at)); L.scrollTop = 0;
   const more = P.R.filter(n => n.classList.contains('pzr') && +n.dataset.pg > at).length; mo.innerHTML = at < P.n - 1 ? `<i></i>${more} more` : '<i class="up"></i>Back to the top'; }
-function pauseB(S, ui) { const rows = [['Resume', 'hud'], ['Options', 'options']].concat(own.door(S, 'bestiary') ? [['Collection', 'bestiary']] : [], [['Give up the run', 'results']]);
+function pauseB(S, ui) { const rows = [['Resume', 'hud'], ['Options', 'options']].concat(own.door(S, 'bestiary') ? [['Collection', 'bestiary']] : [], [[DSUI.practicing && DSUI.practicing() ? 'End practice' : 'Give up the run', 'results']]);
   const hand = [0, 1, 2, 3].filter(i => i < monsterZones(S)).map(i => { const h = zones(S)[i]; return h ? `<span class="pzc${h.main ? ' main' : ''}">${ui.img(hArt(h))}<b>${h.lv}</b></span>` : '<span class="pze"></span>'; }).join('');
   const sl = spells(S).filter(Boolean).map(t => { const c = spellOf(t.id); return `<div class="pzr">${ui.img(c.id)}<span>${esc(c.n)}</span><em>${spellAmt(t.id, spellTot(t))}</em><b>L${t.lv}</b></div>`; }).join('');
   const its = (S.items || []).map(id => { const it = D().items.find(x => x.id === id); return it ? `<div class="pzr">${ui.img(id)}<span>${esc(it.n)}</span></div>` : ''; }).join('');
   const parks = (S.parks || []).slice(0, 2).map(P => `<div class="pzr pzp"><span>${esc(P.name)}</span><em>${P.rows.filter(r => r.done).length} of ${P.rows.length} done</em></div>`).join('');
-  return `<div class="abs fr-cap" data-deal style="--d:0;left:6q;top:5q"><span data-t="clock">${S.clock}</span> · ${TIMES[S.act || 0]} · ${esc(D().maps[mapIx(S.map)].name)}</div>
+  return `<div class="abs fr-cap" data-deal style="--d:0;left:6q;top:5q"><span data-t="clock">${S.clock}</span> · ${S.fifth ? 'The Fifth Seat' : TIMES[S.act || 0] + ' · ' + esc(D().maps[mapIx(S.map)].name)}</div>
     <div class="abs fr-logo sm" data-deal style="--d:0;left:6q;top:9.6q">Paused</div>
     <div class="fr-rows" style="top:28q">${rows.map(([n, go], i) => `<div class="fr-row" data-f ${i === 0 ? 'data-first' : ''} data-id="p${i}" data-act="go:${go}" data-deal style="--d:${i + 1}"><i></i><span>${n}</span></div>`).join('')}</div>
     ${S.sealCode ? `<div class="abs fr-cap pz-seal" data-deal style="--d:5;left:6q;bottom:13q">Run code ${esc(S.sealCode)}</div>` : ''}
@@ -1854,7 +1873,7 @@ DSUI.define('pause', { name: 'Pause', group: 'The run', kind: 'pause', world: ()
   enter(ui) { if (this.look === 'b') ui._pzQ = null; },
   tick(ui) { if (this.look === 'b' && ui._pzQ !== ui.q) pzFit(ui); },
   stage(S, ui) { if (this.look === 'b') return pauseB(S, ui); return `<div class="abs" style="left:6q;top:6q" data-in><div class="cap"><span data-t="clock">${S.clock}</span> · ${TIMES[S.act || 0]} · ${esc(D().maps[mapIx(S.map)].name)}</div><div class="disp gold" style="font-size:8q">Paused</div></div>
-    <div class="menu" style="left:6q;top:27q;width:50q">${[['Resume', 'hud'], ['Options', 'options']].concat(own.door(S, 'bestiary') ? [['Collection', 'bestiary']] : [], [['Give up the run', 'results']]).map(([n, go], i) => `<div class="mi" data-f ${i === 0 ? 'data-first' : ''} data-id="p${i}" data-act="go:${go}" data-in>${n}</div>`).join('')}</div>
+    <div class="menu" style="left:6q;top:27q;width:50q">${[['Resume', 'hud'], ['Options', 'options']].concat(own.door(S, 'bestiary') ? [['Collection', 'bestiary']] : [], [[DSUI.practicing && DSUI.practicing() ? 'End practice' : 'Give up the run', 'results']]).map(([n, go], i) => `<div class="mi" data-f ${i === 0 ? 'data-first' : ''} data-id="p${i}" data-act="go:${go}" data-in>${n}</div>`).join('')}</div>
     <div class="rq" style="left:64q;right:6q;top:6q;bottom:12q" data-in></div>
     <div class="abs" style="left:68q;right:10q;top:9q"><div class="cap">Summon zones</div><div style="display:flex;gap:2q;margin-top:1.2q">${[0, 1, 2, 3].map(i => zoneHTML(S, ui, i, { rel: true })).join('')}
        <div style="flex:1;min-width:0;margin-left:1q"><div class="cap">Items · ${S.items.length} of 6</div><div style="display:flex;gap:.8q;margin-top:1q;flex-wrap:wrap">${S.items.map(id => ui.img(id, 'width:7.4q;height:7.4q;background:#140d20')).join('')}</div></div></div>
@@ -1863,7 +1882,7 @@ DSUI.define('pause', { name: 'Pause', group: 'The run', kind: 'pause', world: ()
     ${foot(ui, [ui.P('A', 'Choose', ''), ui.P('B', 'Resume')], true)}`; },
   comp(S, ui) { if (this.look === 'b') return S.parks && S.parks.length ? cb('Parks', parksBlock(S)) : '';       /* the run's plate holds the rest; the sample leads were the kit's own */
     return mapBlock(S) + cb('Leads', LEADS.map(([c, a, b, dd]) => `<div class="tl"><span><i style="display:inline-block;width:1.4q;height:1.4q;transform:rotate(45deg);background:${c};margin-right:1.2q"></i>${b}</span><span class="num">${dd}</span></div>`).join('')); },
-  acts: { go(ui, to) { if (to === 'hud') ui.show('hud', { push: false }); else if (to === 'results') { ui.state.won = false; ui.show('results', { push: false }); } else ui.show(to); },
+  acts: { go(ui, to) { if (to === 'hud') ui.show('hud', { push: false }); else if (to === 'results') { if (DSUI.practicing && DSUI.practicing()) return; ui.state.won = false; ui.show('results', { push: false }); } else ui.show(to); },
     more(ui) { const L = ui.el.querySelector('.stage .pzl'), mo = ui.el.querySelector('.stage .pz-more'); if (L && L._pg) { pzPage(L, mo, (L._pg.at + 1) % L._pg.n); ui.emit('sfx', { name: 'tab' }); } } }, back(ui) { ui.show('hud', { push: false }); } });
 
 /* ====================================================================== AFTER */

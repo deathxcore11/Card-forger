@@ -12,6 +12,18 @@ import { bakeTufts, grassRadius } from '../gen/tufts.js';
 import { GLSL, engineUniforms, E, MASK } from './engine.js';
 
 const BLADES = 7, CHUNK = 32;
+// Display budgets are in physical pixels. Preserve integer scaling in Low for
+// the battery-saving mode. Medium/High have a height and an area cap to keep
+// wide phones and open folds from allocating an oversized depth+colour target.
+export function sceneScale(w, h, handheld) {
+  const quality = detailLevel();
+  if (quality === 'low') return Math.max(2, Math.round(h / 540));
+  const high = quality === 'high';
+  const lines = handheld ? (high ? 1080 : 720) : (high ? 1440 : 900);
+  const pixels = handheld ? (high ? 2332800 : 1179648) : (high ? 4953600 : 1800000);
+  return Math.max(1, h / lines, Math.sqrt(w * h / pixels), w / (handheld ? 2560 : 4096));
+}
+
 export function detailLevel() { const q = devParam('detail'); if (q === 'low' || q === 'medium' || q === 'high') return q; const sv = typeof window !== 'undefined' && window.__dsDetail; if (sv === 'low' || sv === 'medium' || sv === 'high') return sv; const touch = ('ontouchstart' in window) || (navigator.maxTouchPoints || 0) > 0 || (typeof matchMedia === 'function' && matchMedia('(pointer:coarse)').matches); return touch ? 'medium' : 'high'; }       // touch devices default to Medium; ?detail=high overrides
 
 // Grass tufts (see gen/tufts.js for where they may stand): the whole stage is baked once into world-space instances and cut into 32 m chunks, so three culls the chunks off screen and nothing is uploaded while playing.

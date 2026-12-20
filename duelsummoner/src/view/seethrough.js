@@ -120,6 +120,91 @@ void main() {
   mat.needsUpdate = true;
   return mat;
 }
+// The block library is shared with the rider, enemies and menu previews.
+// Give the party its own two materials. The same screen ray is computed
+// for each attacking effect and passing wing, in metres, on both renderers.
+// The cut lives on the camera side of the rider. The back of a summon
+// attacking downrange and incoming hazards keep their full silhouette.
+// Preserve the authored world scale. A form three summon can be taller
+// than the rider's whole viewport on the pipe. Its entire rig, including
+// light parts, thins together as its centre passes behind the rider.
+// Share sixteen material pairs across the entire party. Depth-writing
+// silhouettes keep steep banks clean, with no per-frame material allocation.
+export function crewCoverage(range, depth, size) {
+  const limit = Math.min(1.95 * size, range - .25);
+  const span = Math.max(1.1, Math.min(.48 * size, .27 * range));
+  const t = Math.max(0,Math.min(1,1 + (depth-limit)/span));
+  return Math.round(16*t*t*(3-2*t));
+}
+const crewPaint = [];
+function crewLevel(pos, size) {
+  const c = SEE.cam.value, p = SEE.duelist.value;
+  const x=p.x-c.x, y=p.y-c.y, z=p.z-c.z;
+  const dist = Math.sqrt(x*x+y*y+z*z) || 1;
+  const depth = ((pos.x-c.x)*x+(pos.y+.5*size-c.y)*y+(pos.z-c.z)*z)/dist;
+  return crewCoverage(dist,depth,size);
+}
+function sightLine(mat) {
+  const prev = mat.onBeforeCompile;
+  mat.onBeforeCompile = sh => {
+    if (prev) prev(sh);
+    sh.uniforms.uDuelist = SEE.duelist;
+    sh.vertexShader = sh.vertexShader.replace('void main() {', `uniform highp vec3 uDuelist;
+varying highp vec3 vCrew;
+varying highp float vRange;
+void main() {`).replace('#include <project_vertex>', `#include <project_vertex>
+  vec3 dsEye = (viewMatrix * vec4(uDuelist, 1.0)).xyz;
+  float viewDepth = max(0.5, -dsEye.z);
+  vCrew.xy = mvPosition.xy - dsEye.xy * (-mvPosition.z / viewDepth);
+  vCrew.z = -mvPosition.z;
+  vRange = viewDepth;`);
+    sh.fragmentShader = sh.fragmentShader.replace('void main() {', `varying highp vec3 vCrew;
+varying highp float vRange;
+${DITHER_GLSL}
+void main() {
+  highp vec2 gap = vCrew.xy * vec2(1.0, 0.64);
+  float ratio = clamp(vCrew.z / vRange, 0.22, 1.0);
+  float spot = smoothstep(0.67, 1.36, length(gap) / ratio);
+  float front = 1.0 - smoothstep(-0.25, 0.75, vCrew.z - vRange);
+  float dsCover = smoothstep(1.0, 3.4, vCrew.z) * mix(1.0, spot, front);
+  DS_FADE(dsCover)`);
+  };
+  mat.customProgramCacheKey = () => 'rider-sight78';
+  mat.needsUpdate = true;
+  return mat;
+}
+export function clearSight(actors) {
+  if (!actors._glints78) {
+    actors._glints78 = true;
+    for (const shots of [actors.fire, actors.fireGlow, actors.lob, actors.lobGlow, actors.bolts, actors.cards]) {
+      if (!shots || !shots.material) continue;
+      if (shots === actors.fireGlow || shots === actors.lobGlow) shots.material.opacity = 0.14;
+      sightLine(shots.material);
+    }
+  }
+  for (const friend of actors.monsters.values()) {
+    const ud = friend.userData, rig = ud.blk;
+    if (!rig || !friend.visible) continue;
+    const level = crewLevel(friend.position,ud.size || 1);
+    if (level===0) {friend.visible=false; continue;}
+    if (ud.sight78 === level) continue;
+    ud.sight78 = level;
+    if (!crewPaint[level]) {
+      const mix = {vertexColors:true,transparent:level<16,opacity:level*level/256};
+      crewPaint[level] = {
+        stone:sightLine(new T.MeshLambertMaterial(mix)),
+        light:sightLine(new T.MeshBasicMaterial(mix))
+      };
+    }
+    const pair = crewPaint[level];
+    rig.bg.root.traverse(o => {
+      if (!o.isMesh || !o.material || !o.material.vertexColors) return;
+      if (o.material.isMeshLambertMaterial) o.material = pair.stone;
+      else if (o.material.isMeshBasicMaterial) o.material = pair.light;
+    });
+  }
+}
+
 const V = new T.Vector3(), V2 = new T.Vector3();
 // once a frame, after the camera has moved and before the shake: the corridor and porthole uniforms, from the unshaken camera and the smoothed duelist
 export function updateSee(camera, ip, renderer) {

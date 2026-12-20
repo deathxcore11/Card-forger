@@ -91,7 +91,7 @@ export async function prepareRig(buf, opts = {}) {
   for (let i = 0; i < J.nodes.length; i++) {
     if (J.nodes[i].mesh === undefined) continue;
     const p = J.meshes[J.nodes[i].mesh].primitives[0], at = p.attributes; let geo = new T.BufferGeometry();
-    if (opts.facecol && meshes.length === 0 && p.indices !== undefined && at.JOINTS_0 !== undefined) { const fm = faceColourMesh(glb, p, opts.facecol); if (fm) { meshes.push({ node: i, geo: fm, material: actorLit(new T.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: T.DoubleSide, skinning: true })) }); continue; } }       // a face colour list: no texture at all, one flat colour per triangle
+    if (opts.facecol && meshes.length === 0 && p.indices !== undefined && at.JOINTS_0 !== undefined) { const fm = faceColourMesh(glb, p, opts.facecol); if (fm) { meshes.push({ node: i, geo: fm, material: actorLit(facetedLambert({ vertexColors: true, side: T.DoubleSide, skinning: true })) }); continue; } }       // a face colour list: no texture at all, one flat colour per triangle
     geo.setAttribute('position', new T.BufferAttribute(accessor(glb, at.POSITION), 3)); if (at.NORMAL !== undefined) geo.setAttribute('normal', new T.BufferAttribute(accessor(glb, at.NORMAL), 3)); else geo.computeVertexNormals();
     if (at.TEXCOORD_0 !== undefined) geo.setAttribute('uv', new T.BufferAttribute(accessor(glb, at.TEXCOORD_0), 2));
     if (at.JOINTS_0 !== undefined) { geo.setAttribute('skinIndex', new T.BufferAttribute(new Uint16Array(accessor(glb, at.JOINTS_0)), 4)); geo.setAttribute('skinWeight', new T.BufferAttribute(accessor(glb, at.WEIGHTS_0), 4)); }
@@ -126,7 +126,7 @@ export function instantiateRig(prep, opts = {}) {
 }
 export async function buildRig(buf, opts = {}) { return instantiateRig(await prepareRig(buf, opts), opts); }
 
-import { actorLit } from './engine.js';
+import { facetedLambert, actorLit } from './engine.js';
 
 // the face colour list lives beside the model (model.glb -> model.facecol.json); a model without one keeps its texture
 export async function loadFaceColours(url) { try { const r = await fetch(url.replace(/\.glb$/, '.facecol.json'), { cache: 'no-store' }); return r.ok ? await r.json() : null; } catch (e) { return null; } }

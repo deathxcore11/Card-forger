@@ -106,7 +106,7 @@ export function windify(mat, k) {
 
 // ---- the shadow mask and the fog, on the ground and wall materials (engine plan step 8). The mask is baked once per stage (view/scenery.js) as tree, boulder and bush shadows on a top-down texture; the shader reads it at the pixel's own
 // spot, nudged by the gust so the shadows sway with the canopies, and darkens the ground by a stepped amount; cloud shadows come from the same noise as the sky clouds, drifting with the wind. Fog is one formula here: height-dense low, capped
-// (0.55 on far pieces so the rim keeps its silhouette) and quantised into 8 bands with the Bayer offset (dither is allowed on fog). Everything is view only and costs no extra draws.
+// (0.55 on far pieces so the rim keeps its silhouette) with continuous coverage to avoid crawling dots. Everything is view only and costs no extra draws.
 const blackTex = new T.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1, T.RGBAFormat); blackTex.needsUpdate = true;
 export const MASK = { tex: { value: blackTex }, box: { value: new T.Vector4(-232, -232, 464, 464) }, k: { value: 0 }, ck: { value: 0 } };
 // the stain map (spec 6.7, Tier 5): up to 6 stamped discs the ground shader recolours in an element's tone while the ground's own pattern stays visible (a mix, never a solid fill), ragged at the edge, 30% calmer inside 3 m of the duelist (the quiet eye)
@@ -128,20 +128,21 @@ export function groundLit(mat, cap = 1, sand = null) {
     sh.fragmentShader = GLSL + (sand ? 'uniform vec3 uS0; uniform vec3 uS1; uniform vec3 uS2;\n' : '') + 'uniform vec4 uStainA[6]; uniform vec3 uStainC[6]; uniform vec3 uStainK[6]; uniform int uStainN; uniform vec4 uTeleA[12]; uniform vec4 uTeleB[12]; uniform int uTeleN; bool inTele(vec2 p) { for (int k = 0; k < 12; k++) { if (k >= uTeleN) break; vec4 A = uTeleA[k], B = uTeleB[k]; vec2 d = p - A.xy; if (B.w < 0.5) { float a = dot(d, B.xy), c = -d.x * B.y + d.y * B.x; if (a > -0.3 && a < A.z + 0.3 && abs(c) < B.z * 0.5 + 0.3) return true; } else if (B.w < 1.5) { if (length(d) < A.z + 0.3) return true; } else { float l = length(d); if (l < A.z + 0.3 && (l < 0.5 || dot(d / l, B.xy) > B.z)) return true; } } return false; } uniform vec3 uPl; uniform sampler2D uMask; uniform vec4 uMaskB; uniform float uMaskK; uniform float uCloudK; uniform float uCover; varying vec3 vWP;\n' + (sand ? sh.fragmentShader.replace('#include <color_fragment>', TERRAIN) : sh.fragmentShader).replace('#include <fog_fragment>', `#ifdef USE_FOG
  { vec2 wxz = vWP.xz; float gg = gust(wxz); vec2 wd = normalize(uWind.xy), sp = wxz - wd * (0.12 + 0.88 * gg) * 0.6;
   float tm = smoothstep(0.42, 0.58, texture2D(uMask, (sp - uMaskB.xy) / uMaskB.zw).r);
-  float cn = N(wxz * 0.012 + uWind.xy * uT * 0.0012).r * 0.62 + N(wxz * 0.032 + 3.0).a * 0.38, cs = step(1.0 - uCover, cn);
+  float cn = N(wxz * 0.012 + uWind.xy * uT * 0.0012).r * 0.62 + N(wxz * 0.032 + 3.0).a * 0.38, cs = smoothstep(0.927 - uCover, 1.095 - uCover, cn);
   gl_FragColor.rgb *= 1.0 - uMaskK * tm - uCloudK * cs;
+  gl_FragColor.rgb += vec3(0.018,0.022,0.048)*cs*uCloudK;
   float quiet = 0.3 + 0.7 * smoothstep(1.5, 4.5, length(wxz - uPl.xz)); float luma = dot(gl_FragColor.rgb, vec3(0.299, 0.587, 0.114));
   for (int si = 0; si < 6; si++) { if (si >= uStainN) break; float sd = length(wxz - uStainA[si].xy) / uStainA[si].z + (N(wxz * 0.35).g - 0.5) * 0.14; if (sd < 1.0 && !inTele(wxz)) { float cd = N(wxz * 0.09).g, crack = smoothstep(0.80, 0.93, cd), pls = 0.5 + 0.5 * sin(uT * 1.1 + floor(wxz.x * 0.09) * 1.7 + floor(wxz.y * 0.09) * 2.3); vec3 plate = uStainC[si] * (0.45 + 0.7 * luma), ck = min(uStainK[si] * (1.0 + 0.35 * pls), vec3(1.0)); gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(plate, ck, crack), (0.3 + 0.5 * crack) * quiet * uStainA[si].w); } }
   float fd = smoothstep(fogNear, fogFar, fogDepth) * mix(1.3, 0.8, clamp(vWP.y / 30.0, 0.0, 1.0));
   fd = max(fd, smoothstep(fogFar, fogFar * 1.15, fogDepth));
-  fd = clamp(floor(fd * 8.0 + bayer()) / 8.0, 0.0, ${cap.toFixed(2)}); gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, fd); }
+  fd = clamp(fd, 0.0, ${cap.toFixed(2)}); gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, fd); }
 #endif`);
   };
   const key = mat.customProgramCacheKey ? mat.customProgramCacheKey.bind(mat) : null; mat.customProgramCacheKey = () => (key ? key() : '') + 'groundlit' + cap + (sand ? 's' : '');
   return mat;
 }
 
-// ---- the sky dome (engine plan step 2): a banded gradient in direction space (bands 12 with the dither, so a band edge is an ordered-dither pattern), a sun disc with a stepped glow, and clouds from the one noise texture
+// ---- the sky dome (engine plan step 2): a continuous gradient in direction space, a sun disc with a stepped glow, and clouds from the one noise texture
 // (two cover levels, a lit and a shade colour, scrolling with the wind, fading toward the horizon). The dither is allowed on sky only (amendment 1). Stage 2 and 3 have no sun and no clouds.
 export function makeSky() {
   const u = Object.assign({ uTintC: E.tintC, uTintA: E.tintA, uFlameC: E.flameC, uMode: E.skyMode, uMist: E.mist, uGlow: E.glow, uStar: E.star, uMoonL: E.moonL, uMoonD: E.moonD, uAsh: E.ash, uCover: E.cover, uSunOn: E.sunOn, uSunP: E.sunP, uDither: E.dither, uSkyM: E.skyM, uCldL: E.cldL, uCldS: E.cldS, uDisc: E.disc, uSunR: E.sunR, uSunH: E.sunH, uSunRays: E.sunRays, uSunBlack: E.sunBlack, uRingC: E.ringC, uRayC: E.rayC, uRingK: E.ringK, uVxK: E.vxK, uVxA: E.vxA, uVxB: E.vxB, uVxD: E.vxD, uVxArms: E.vxArms, uVxT: E.vxT, uBuK: E.buK, uBuC: E.buC, uMfK: E.mfK, uMfD: E.mfD, uMfR: E.mfR, uMfL: E.mfL, uMfS: E.mfS }, engineUniforms());
@@ -153,18 +154,78 @@ export function makeSky() {
     uniform float uVxK; uniform vec3 uVxA; uniform vec3 uVxB; uniform vec3 uVxD; uniform float uVxArms; uniform float uVxT; uniform float uBuK; uniform vec3 uBuC; uniform float uMfK; uniform vec3 uMfD; uniform float uMfR; uniform vec3 uMfL; uniform vec3 uMfS;
     vec2 gno(vec3 d, vec3 ax) { vec3 ex = normalize(cross(ax, vec3(0.0, 1.0, 0.0)) + vec3(1e-4, 0.0, 0.0)), ey = cross(ex, ax); float ca = max(dot(d, ax), 1e-3); return vec2(dot(d, ex), dot(d, ey)) / ca; }
     void main() {
-      vec3 d = normalize(vD); float th = bayer() - 0.5;
-      float k = floor(sqrt(max(d.y, 0.0)) * 64.0 + 0.5 + th * uDither * 0.5) / 64.0;       // UI polish 18: a smooth sky (64 fine steps, a light dither), no visible bands
+      vec3 d = normalize(vD); float th = (bayer() - 0.5) * 0.055;
+      float k = sqrt(max(d.y, 0.0));
       vec3 c = k < 0.4 ? mix(uSkyH, uSkyM, k / 0.4) : mix(uSkyM, uSkyT, (k - 0.4) / 0.6);
       float s = max(dot(d, uSunD), 0.0);
-      if (uSunOn > 0.5) { c += uSunK * (floor(pow(s, 6.0) * 4.0 + 0.5 + th * uDither) / 4.0) * 0.22 * (1.0 - 0.5 * k) * (1.0 + 2.0 * uSunP); float sr = acos(clamp(uSunR, -1.0, 1.0)) * (1.0 + uSunP), sa = acos(clamp(s, -1.0, 1.0)); float rays = 0.0; if (uSunRays > 0.5) { vec3 sx = normalize(cross(uSunD, vec3(0.0, 1.0, 0.0)) + vec3(0.0001, 0.0, 0.0)), sy = cross(sx, uSunD); float an = atan(dot(d, sy), dot(d, sx)) / 6.2832 + 0.5, q = an * uSunRays, f = fract(q) - 0.5, L = sr * (mod(floor(q), 2.0) < 0.5 ? 3.1 : 2.2), t = clamp((sa - sr) / (L - sr), 0.0, 1.0); rays = step(sr, sa) * step(sa, L) * step(abs(f), 0.2 * (1.0 - t)); }       // rays: long and short by turns, tapering, stepped like the rest of the sky
+      // The Fifth Seat. Lit vapour under the slate, long pennants of
+      // moonlight overhead. Unroll on a sphere so the sky has no seam.
+      bool highCourt = uMode > 2.5;
+      if (highCourt) {
+        float litSide = dot(d.xz,vec2(-.932,-.362));
+        float belt = 1.-smoothstep(.0,.36,d.y);
+        vec3 ink = mix(vec3(.052,.067,.205),vec3(.09,.168,.333),belt);
+        vec3 pearl = mix(vec3(.53,.37,.595),vec3(.973,.654,.5),.5+.5*litSide);
+        c = mix(ink,pearl,belt*belt);
+        if (d.y > .012 && d.y < .6) {
+          vec2 ripple = d.xz*.56+vec2(.0, .00093*uVxT);
+          vec4 wisp = N(ripple);
+          float sweep = d.y + d.z*.105 - .055*wisp.r;
+          float silk = (1.-smoothstep(.0,.038,abs(sweep-.194)))*.57;
+          silk += (1.-smoothstep(.003,.008,abs(sweep-.221)))*.4;
+          float sheet = smoothstep(.11,.23,sweep)*(1.-smoothstep(.23,.398,sweep));
+          float rim = smoothstep(.35,.77,wisp.a);
+          c += (.32*sheet+silk) * rim * vec3(.09,.288,.233);
+        }
+      }
+      // The Open Desert sunrise. High streamers use the wind clock which
+      // holds on Reduce motion. World-space arcs stay put through a pan.
+      bool dawn = uSunOn > .5 && uSunRays > .5 && uSunBlack < .5;
+      if (dawn) {
+        float low = 1.0 - smoothstep(.03,.41,d.y);
+        float sheen = smoothstep(.54,.992,s);
+        vec3 indigo = mix(vec3(.32,.27,.51),vec3(.18,.26,.5),smoothstep(.32,.95,d.y));
+        vec3 bank = mix(vec3(.93,.52,.53),vec3(1.,.715,.48),sheen);
+        c = mix(c,mix(indigo,bank,low),.56);
+        if (d.y > .06 && d.y < .81) {
+          float driftX = uVxT * .0018;
+          vec2 st = d.xz*.51 + d.y*vec2(.46,.23);
+          float billow = N(st + vec2(driftX, .09)).r;
+          float fold = d.y + billow*.103 - d.x*.056;
+          float ripple = N(vec2(d.z*.29+driftX,fold*1.44)).g;
+          float bank1 = fold + .035*ripple;
+          float band = smoothstep(.233,.242,bank1)*(1.-smoothstep(.258,.331,bank1));
+          float silk = smoothstep(.386,.391,bank1)*(1.-smoothstep(.398,.444,bank1));
+          float eddy = smoothstep(.16,.63,billow)*(1.-smoothstep(.86,.98,s));
+          c = mix(c,vec3(1.,.734,.602),(.31*band+.225*silk)*eddy);
+        }
+      }
+      if (uSunOn > 0.5) { c += uSunK * pow(s, 6.0) * 0.18 * (1.0 - 0.5 * k) * (1.0 + 2.0 * uSunP); float sr = acos(clamp(uSunR, -1.0, 1.0)) * (1.0 + uSunP), sa = acos(clamp(s, -1.0, 1.0)); float rays = 0.0; if (uSunRays > 0.5) { vec3 sx = normalize(cross(uSunD, vec3(0.0, 1.0, 0.0)) + vec3(0.0001, 0.0, 0.0)), sy = cross(sx, uSunD); float an = atan(dot(d, sy), dot(d, sx)) / 6.2832 + 0.5, q = an * uSunRays, f = fract(q) - 0.5, L = sr * (mod(floor(q), 2.0) < 0.5 ? 3.1 : 2.2), t = clamp((sa - sr) / (L - sr), 0.0, 1.0); rays = step(sr, sa) * step(sa, L) * step(abs(f), 0.2 * (1.0 - t)); }       // rays: long and short by turns, tapering, stepped like the rest of the sky
       if (uSunBlack > 0.5) { c += uRayC * uSunH * uRingK * (floor(smoothstep(sr * 3.6, sr * 1.05, sa) * 5.0 + 0.5 + th * uDither) / 5.0) * 0.5; c = mix(c, uRayC * (0.6 + 0.6 * uRingK), rays * (0.35 + 0.6 * uRingK)); c = mix(c, uRingC * (0.3 + 0.9 * uRingK), step(sa, sr * 1.12) * min(1.0, 0.25 + uRingK)); c = mix(c, uDisc, step(sa, sr * 0.88)); }       // the black sun: a dark disc, a thin burning ring and a corona of rays, all as bright as the bells have made them
-      else { c += uDisc * uSunH * (floor(smoothstep(sr * 3.2, sr * 1.05, sa) * 5.0 + 0.5 + th * uDither) / 5.0) * 0.55 * (1.0 + 2.0 * uSunP); c += uDisc * uSunH * rays * 0.3; c = mix(c, uDisc, step(sa, sr)); } }       // the disc, and a stepped halo round it when the map asks for one
+      else {
+        if(dawn) {
+          // Two lines of beaten gold around the disc of the missing sealer.
+          float rr = sa / max(sr,.001);
+          float etch = 1.-smoothstep(.012,.052,abs(rr-1.27));
+          etch += .52*(1.-smoothstep(.008,.043,abs(rr-1.52)));
+          float bloom = 1.-smoothstep(1.,4.1,rr);
+          c = mix(c,vec3(1.,.677,.344),bloom*.49);
+          c += vec3(.115,.083,.044)*bloom;
+          c = mix(c,vec3(1.,.854,.535),rays*.78);
+          c += vec3(.13,.153,.17)*etch;
+        } else {
+          c += uDisc * uSunH * (1.-smoothstep(sr*1.05,sr*3.8,sa))*.55*(1.+2.*uSunP);
+        }
+        c = mix(c, uDisc, 1.0 - smoothstep(sr * 0.977, sr * 1.025, sa));
+      } }       // the disc, and a stepped halo round it when the map asks for one
       if (uCover > 0.02 && d.y > 0.02) {
         vec2 p = d.xz / (d.y + 0.22) * 1.6 + uWind.xy * uT * 0.004;
-        float n = N(p * 0.07).r * 0.62 + N(p * 0.19 + 3.0).a * 0.38, cv = floor(smoothstep(1.0 - uCover, 1.0 - uCover + 0.22, n) * 3.0 + 0.5 + th * uDither * 0.8) / 3.0;
-        float lit = N(p * 0.07 + vec2(0.03, -0.02)).r; vec3 cc = mix(uCldS, uCldL, step(lit, n + 0.02));
-        c = mix(c, cc, cv * smoothstep(0.02, 0.2, d.y) * 0.95);
+        float n = N(p * 0.07).r * 0.62 + N(p * 0.19 + 3.0).a * 0.38, cv = smoothstep(0.948 - uCover, 1.25 - uCover, n);
+        // Long cloud banks, light on their upper edge. Keep the contrast below
+        // that of landmarks as a camera pans or flies through the gates.
+        cv *= 0.84 + 0.16 * smoothstep(1.0 - uCover, 1.18 - uCover, n);
+        float lit = N(p * 0.07 + vec2(0.03, -0.02)).r; vec3 cc = mix(uCldS, uCldL, smoothstep(-0.05, 0.18, n - lit));
+        c = mix(c, cc, cv * smoothstep(0.02, 0.2, d.y) * (dawn ? 0.39 * (1.-smoothstep(.94,.99,s)) : 0.65));
       }
       if (uMode > 0.5 && uMode < 1.5 && d.y > 0.0) {
         float az = atan(d.z, d.x) / 6.2832 * 3.0;
@@ -216,9 +277,41 @@ export function makeSky() {
         }
       }
       if (uTintA > 0.0 && d.y > 0.0) { c = mix(c, uTintC, uTintA); float az3 = atan(d.z, d.x) / 6.2832 * 42.0, cell3 = floor(az3), cf3 = fract(az3), nh3 = N(vec2(cell3 * 0.173, floor(uT * 8.0) / 64.0 * 3.0)).r, lim3 = 0.03 + 0.2 * (0.3 + 0.7 * nh3) * (1.0 - 1.5 * abs(cf3 - 0.5)); if (d.y < lim3) c = mix(c, uFlameC, d.y < lim3 * 0.45 ? 0.95 : (d.y < lim3 * 0.8 ? 0.8 : 0.62)); }
-      c = mix(c, uSkyG, smoothstep(0.0, -0.1, d.y));
+      if (highCourt) {
+        // The lower half of the dome is a slowly travelling sea of clouds.
+        // Camera displacement supplies parallax at takeoff, the wind stops
+        // in Reduce motion. The closest edge catches a thin line of gold.
+        if (d.y < .065) {
+          float pitch = max(-d.y,0.);
+          vec2 p = d.xz*(.42/(.225+pitch)) + cameraPosition.xz*.0021;
+          vec2 scroll = vec2(uVxT*.0021,uVxT*.00065);
+          vec4 loft = N(p+scroll);
+          vec4 trim = N(2.28*p-scroll*.4);
+          float crest = (1.-loft.g)*.225 + .515*loft.r + trim.a*.167 + .093*trim.r;
+          float fill = smoothstep(.395,.51,crest);
+          float shear = N(p+scroll+vec2(.014,.024)).r;
+          float lip = smoothstep(.044,.14,loft.r-shear)*smoothstep(.47,.62,crest);
+          vec3 shadow = mix(vec3(.316,.263,.518),vec3(.096,.132,.294),smoothstep(.0,.66,pitch));
+          vec3 billow = mix(vec3(.592,.472,.662),vec3(.213,.277,.538),smoothstep(.0,.62,pitch));
+          vec3 veil = mix(shadow,billow,.8*fill+.2*loft.a);
+          veil += vec3(.124,.1,.112)*smoothstep(.55,.585,crest);
+          veil += vec3(.253,.17,.096)*lip;
+          c = mix(c,veil,smoothstep(-.062,.193,-d.y+(crest-.5)*.12));
+        }
+      } else {
+        c = mix(c, uSkyG, 1.-smoothstep(-0.1,0.0,d.y));
+      }
       gl_FragColor = vec4(c, 1.0);
     }` });
   const m = new T.Mesh(new T.SphereGeometry(500, 24, 12), mat); m.frustumCulled = false; m.renderOrder = 100; return m;       // the sky is drawn LAST among the opaque draws, at depth 1 with LEQUAL, so it only shades the pixels nothing else covered (spec 2.12 d)
 }
 
+
+// Geometry already carries split face normals. The Godot mirror additionally
+// uses a flat-shading tag to choose a material. The bundled WebGL Lambert in
+// Three r128 has no such option and warns once per instance when given it.
+export function facetedLambert(parameters) {
+  const mat = new T.MeshLambertMaterial(parameters);
+  if (mat.flatShading !== undefined) mat.flatShading = true;
+  return mat;
+}

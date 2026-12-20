@@ -1,7 +1,7 @@
 // Builds one flat-shaded, vertex-coloured mesh from the same primitives the collision uses.
 import { MAP } from '../data/map.js';
 import { seeMap } from './seethrough.js';
-import { groundLit } from './engine.js';
+import { facetedLambert, groundLit } from './engine.js';
 import { STAGE_LOOK, rampColour } from '../data/look.js';
 import { addSampleProps } from './sampleKit.js';
 import { buildOpen } from './openMesh.js';
@@ -33,7 +33,7 @@ export class Builder {
     g.setAttribute('position', new T.Float32BufferAttribute(this.pos, 3));
     g.setAttribute('normal', new T.Float32BufferAttribute(this.nor, 3));
     g.setAttribute('color', new T.Float32BufferAttribute(this.col, 3)); if (this.uv) g.setAttribute('uv', new T.Float32BufferAttribute(this.uv, 2));
-    const mat = new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }); if (this.uv) mat.map = groundTex();
+    const mat = facetedLambert({ vertexColors: true }); if (this.uv) mat.map = groundTex();
     if (fade) seeMap(mat);                            // anything solid between the camera and the duelist opens a screen-space porthole round the duelist (walls, pylons, columns, ruins, the rim)
     groundLit(mat, far ? 0.55 : 1, sand);                   // shadow mask, cloud shadows and the one fog formula (far pieces never fog past 55%, so the rim and the landmarks stay readable silhouettes)
     return new T.Mesh(g, mat);
