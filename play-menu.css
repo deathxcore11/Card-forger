@@ -1858,9 +1858,13 @@ button.pl-bar-vs{cursor:pointer}
 .pl-quest-tab--daily[aria-pressed="true"]{color:#F2CF7E;border-bottom-color:#F2CF7E;font-weight:700}
 .pl-quest-tab--weekly[aria-pressed="true"]{color:#9FD0F0;border-bottom-color:#9FD0F0;font-weight:700}
 .pl-quest-slide{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;pointer-events:none}
-.pl-quest-slide[hidden]{display:none}
+/* A quest's goal takes a second line instead of ending in "…" (20 Dec 2026: "Win a match that lasts 10 of your turns" and "First
+   match of the day (3+ of your turns)" lost their goal at 344 to 412 wide). Every slide sits in the same place and the hidden ones
+   keep their room, so the card keeps one height while the slides turn every 5 s (style.css hides [hidden] with !important). */
+.pl-quest-card>.pl-quest-slide{grid-area:2/1}
+.pl-quest-card>.pl-quest-slide[hidden]{display:grid!important;visibility:hidden}
 .pl-quest-row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:16px;font-weight:600}
-.pl-quest-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl-quest-label{min-width:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;text-wrap:balance}
 .pl-quest-count{flex:none;font-size:14px;font-weight:400;color:#C8CCD6}
 .pl-quest-steps{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:6px}
 .pl-quest-steps i{height:6px;border-radius:999px;background:rgba(255,255,255,.14)}
@@ -1964,13 +1968,16 @@ button.pl-bar-vs{cursor:pointer}
 .pl-hand-groups .pl-hand-copy small{font-size:13px;white-space:normal;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;text-wrap:balance}
 .pl-hand-groups .pl-hand-play,.pl-hand-groups .pl-hand-card.is-on .pl-hand-play{width:44px;height:44px;right:10px;bottom:10px}
 /* A chosen mode keeps its name and line beside Play, as the app's phone tiles do (PlayHome.kt ModeTile and FitName): under 900
-   wide every mode's name steps down in size until "Practice", the longest word, fits beside Play (it broke "Practic" over "e" at
-   344 and 360 wide, 20 Dec 2026), and the chosen card takes the higher shade, held 110px up from its foot so its words stay over
-   dark art on short cards. From 900 wide, in the row of four, a narrow chosen card puts its words above Play, as the app's row does. */
+   wide every Magic mode's name steps down in size until "Practice", the longest word (4.84em), fits beside Play with 6% to spare
+   (it broke "Practic" over "e" at 344 and 360 wide, 20 Dec 2026); the "In the app" cards keep their 17px names. The chosen card
+   takes the higher shade, held 110px up from its foot so its words stay over dark art on short cards, and clear again from 135px,
+   so its art shows above the words as its neighbours' does. From 900 wide, in the row of four, a narrow chosen card puts its words
+   above Play, as the app's row does. */
 .pl-hand-groups .pl-hand-card{container-type:inline-size}
 @media(max-width:899px){
-  .pl-hand-groups .pl-hand-copy b,.pl-hand-groups .pl-hand-card.is-on .pl-hand-copy b,.pl-hand-groups .pl-hand-card:not(.is-on) .pl-hand-copy b{font-size:clamp(12px,calc((100cqi - 72px) / 4.95),17px);line-height:1.24}
-  .pl-hand-groups .pl-hand-card.is-on .pl-hand-shade{background:linear-gradient(0deg,rgba(13,16,22,.96),rgba(13,16,22,.75) max(110px,45%),transparent max(160px,78%))}
+  .pl-hand-groups .pl-hand-copy b,.pl-hand-groups .pl-hand-card.is-on .pl-hand-copy b,.pl-hand-groups .pl-hand-card:not(.is-on) .pl-hand-copy b{font-size:clamp(12px,calc((100cqi - 72px) / 5.15),17px);line-height:1.24}
+  .pl-hand-groups .pl-hand-card.pl-hand-card--app .pl-hand-copy b{font-size:17px;line-height:21px}
+  .pl-hand-groups .pl-hand-card.is-on .pl-hand-shade{background:linear-gradient(0deg,rgba(13,16,22,.96),rgba(13,16,22,.75) max(110px,45%),transparent 135px)}
 }
 @media(min-width:900px){@container (max-width:160px){.pl-hand-groups .pl-hand-card.is-on .pl-hand-copy{right:12px;bottom:62px}}}
 .pl-hand-groups .pl-hand-play svg{width:14px;height:16px;margin-left:3px}

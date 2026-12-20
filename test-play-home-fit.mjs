@@ -2,8 +2,10 @@
 // 20 Dec 2026, signed in):
 //  - the quest card: at 344 and 360 wide the count ("0 / 7") and the bar of steps ran past the card's edge and off the
 //    screen. The tabs ("Daily 0/3", "Weekly 0/3") keep 150px free for the reward, and a long quest's whole name
-//    ("Win a match that lasts 10 of your turns") set the width of the card's column, wider than the card. The card is the
-//    live page's own markup (test-fixtures/play-quest-card-1220.html); each of its six slides is shown in turn.
+//    ("Win a match that lasts 10 of your turns") set the width of the card's column, wider than the card. That name, and
+//    "First match of the day (3+ of your turns)", ended in "…" at 344 to 412 wide, so the goal was lost: a name must show
+//    whole, and the card must keep one height while its slides turn. The card is the live page's own markup
+//    (test-fixtures/play-quest-card-1220.html); each of its six slides is shown in turn.
 //  - a mode's short line was cut with "…": "Matched CPU" at 344 and 1024 wide, "Card duelling roguelite" and "Summoner survival
 //    run" at 344, 360 and 1024. And with Practice chosen its name broke inside the word ("Practic" over "e") at 344, 360 and
 //    1024, and "Quick Play" at 900 (found by this test, the same on the live site). The hand is the markup play-menu.js draws,
@@ -36,13 +38,13 @@ const page_html=hand=>{const home=playMenuMarkup(base,{view:'home',...hand}),end
 const measure=()=>{
   const R=e=>e.getBoundingClientRect(),out={overflow:document.documentElement.scrollWidth-innerWidth,quest:[],hand:[]};
   const card=document.querySelector('.pl-quest-card'),cs=getComputedStyle(card),slides=[...card.querySelectorAll('.pl-quest-slide')],tabs=[...card.querySelectorAll('.pl-quest-tab')];
-  slides.forEach((s,i)=>{slides.forEach((t,j)=>{t.hidden=j!==i;t.classList.toggle('is-on',j===i);});tabs.forEach(t=>t.setAttribute('aria-pressed',String(t.dataset.questKind===s.dataset.questKind)));
-    const c=R(card),inner=c.right-parseFloat(cs.borderRightWidth)-parseFloat(cs.paddingRight),q=k=>R(s.querySelector(k));
-    out.quest.push({label:s.querySelector('.pl-quest-label').textContent,inner,cardRight:c.right,row:q('.pl-quest-row').right,count:q('.pl-quest-count'),label_:q('.pl-quest-label'),steps:q('.pl-quest-steps').right,
-      tabsEnd:R(tabs[tabs.length-1]).right,reward:q('.pl-quest-reward')});});
   // A word whose letters sit on two lines is broken inside the word.
   const broken=el=>{const t=el.firstChild;if(!t||t.nodeType!==3)return [];const words=[],re=/\S+/g;let m;while((m=re.exec(t.data))){const r=document.createRange();r.setStart(t,m.index);r.setEnd(t,m.index+m[0].length);
     const tops=new Set([...r.getClientRects()].filter(x=>x.width>0).map(x=>Math.round(x.top)));if(tops.size>1)words.push(m[0]);}return words;};
+  slides.forEach((s,i)=>{slides.forEach((t,j)=>{t.hidden=j!==i;t.classList.toggle('is-on',j===i);});tabs.forEach(t=>t.setAttribute('aria-pressed',String(t.dataset.questKind===s.dataset.questKind)));
+    const c=R(card),inner=c.right-parseFloat(cs.borderRightWidth)-parseFloat(cs.paddingRight),q=k=>R(s.querySelector(k)),lab=s.querySelector('.pl-quest-label');
+    out.quest.push({label:lab.textContent,inner,cardRight:c.right,height:c.height,row:q('.pl-quest-row').right,count:q('.pl-quest-count'),label_:q('.pl-quest-label'),steps:q('.pl-quest-steps').right,
+      tabsEnd:R(tabs[tabs.length-1]).right,reward:q('.pl-quest-reward'),cut:lab.scrollWidth>lab.clientWidth+1||lab.scrollHeight>lab.clientHeight+1,brokenWords:broken(lab)});});
   for(const cardEl of document.querySelectorAll('.pl-hand-card')){const copy=cardEl.querySelector('.pl-hand-copy'),disc=cardEl.querySelector('.pl-hand-play'),tag=cardEl.querySelector('.pl-app-tag'),cr=R(cardEl),pr=R(copy);
     for(const el of copy.querySelectorAll('b,small')){if(getComputedStyle(el).display==='none')continue;
       out.hand.push({card:cardEl.dataset.stageMode,text:el.textContent,cutX:el.scrollWidth-el.clientWidth,cutY:el.scrollHeight-el.clientHeight,broken:broken(el),
@@ -77,11 +79,13 @@ try{const pg=await browser.newPage();const errs=[];pg.on('pageerror',e=>errs.pus
         if(x.row>x.inner+0.5)f('its row runs past the card');
         if(x.count.left<x.label_.right-0.5)f('its name runs under its count');
         if(x.tabsEnd>x.reward.left+0.5)f(`the tabs run ${(x.tabsEnd-x.reward.left).toFixed(1)}px under the reward`);
-        if(x.reward.right>x.cardRight+0.5)f('the reward runs past the card');}
+        if(x.reward.right>x.cardRight+0.5)f('the reward runs past the card');
+        if(x.cut)f('its name is cut (it ends in "…")');if(x.brokenWords.length)f(`its name breaks inside "${x.brokenWords.join('", "')}"`);}
+      const hs=o.quest.map(x=>x.height);if(Math.max(...hs)-Math.min(...hs)>0.5)faults.push(`${at}: the quest card changes height as its slides turn (${[...new Set(hs.map(h=>h.toFixed(1)))].join(', ')}px)`);
       for(const h of o.hand){const f=m=>faults.push(`${at}: ${h.card} card, "${h.text}": ${m}`);
         if(h.cutX>0||h.cutY>1)f('cut');if(h.broken.length)f(`word broken across lines: ${h.broken.join(', ')}`);
         if(h.underDisc)f('under the Play button');if(h.lowShade)f('without the higher shade behind it');if(h.underTag)f('under the "In the app" tag');if(h.outside)f('outside its card');}}}
   assert.deepEqual(errs,[]);
 }finally{await browser.close();server.close();}
 assert.deepEqual(faults,[],`\n${faults.join('\n')}`);
-console.log(`PASS: Play home fits at ${SIZES.map(s=>s.join(' x ')).join(', ')}: the live quest card's six slides stay inside the card with the tabs clear of the reward, and every mode's name and line (${Object.keys(HANDS).length} states) shows whole, no word broken, clear of the Play button and the "In the app" tag`);
+console.log(`PASS: Play home fits at ${SIZES.map(s=>s.join(' x ')).join(', ')}: the live quest card's six slides stay inside the card, each name whole, one card height, the tabs clear of the reward, and every mode's name and line (${Object.keys(HANDS).length} states) shows whole, no word broken, clear of the Play button and the "In the app" tag`);

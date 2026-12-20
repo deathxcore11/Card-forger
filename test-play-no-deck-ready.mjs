@@ -3,8 +3,9 @@
 // and the ten free Commander precons. The header said "No deck yet" and the strip "No deck yet. Pick one, or play a free
 // precon." with five decks saved. Randall called the same words untrue on the app on 12 Dec; the app says "No deck ready"
 // when decks are saved and none is ready (PlayHome.kt StageModes.noDeckTitle, HeroRowTest). The same untrue words showed in
-// Standard with five ready decks of the player's own and none chosen, and in Practice and Friends: there the header now says
-// "Pick a deck". The free precons are not the player's decks, and a free precon is offered only where the format has one.
+// Standard with five ready decks of the player's own and none chosen ("Pick a deck"), and in Practice and Friends, where the
+// header now says what the mode is in the app's words (PlayHome.kt HandHeader). The free precons are not the player's decks, a
+// free precon is offered only where the format has one, and where none is, the line points to Practice, which plays any deck.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -25,7 +26,7 @@ test('Quick Play: your own decks saved and none ready says "No deck ready", not 
   assert.equal(free.length,10,'the ten free Commander precons are listed');
   const h=home([...own,...free],own.map(d=>d.id));
   assert.equal(h.title,'No deck ready');
-  assert.equal(h.strip,'No deck ready: your decks have missing cards. Play a free precon.');
+  assert.equal(h.strip,'No deck ready: your decks have cards that aren\'t in your Trunk yet. Play a free precon.');
   assert.doesNotMatch(h.html,/No deck yet|Pick one/);
 });
 
@@ -38,7 +39,7 @@ test('Quick Play: ready decks of your own and none chosen says "Pick a deck" (St
 });
 
 test('a free precon is offered only where the format has one',()=>{
-  assert.equal(home(standard,standard.map(d=>d.id),'quick','Standard').strip,'No deck ready: your decks have missing cards.');
+  assert.equal(home(standard,standard.map(d=>d.id),'quick','Standard').strip,'No deck ready: your decks have cards that aren\'t in your Trunk yet. Practice can use them.');
   assert.equal(home([],[],'quick','Standard').strip,'No deck yet.');
 });
 
@@ -50,9 +51,10 @@ test('with only the free precons (no deck of your own) it still says "No deck ye
   assert.equal(home([...own,...free],own.map(d=>d.id),'quick','Standard').title,'No deck yet');
 });
 
-test('Practice and Friends do not need Trunk cards: with your decks saved they say "Pick a deck", never "No deck ready" or "No deck yet"',()=>{
-  for(const mode of ['practice','friends']){const h=home([...own,...free],own.map(d=>d.id),mode);
-    assert.equal(h.title,'Pick a deck',mode);assert.doesNotMatch(h.html,/No deck (?:ready|yet)/,mode);}
+test('Practice and Friends need no Trunk cards: with no deck chosen the header says the mode in the app\'s words, never "No deck ready" or "No deck yet"',()=>{
+  for(const [mode,eyebrow,title] of [['practice','Practice','You pick both decks'],['friends','Friends','Against a friend']])
+    for(const decks of [[...own,...free],[]]){const h=home(decks,own.map(d=>d.id),mode);
+      assert.equal(h.title,title,mode);assert.match(h.html,new RegExp(`<p class="eyebrow">${eyebrow}</p>`),mode);assert.doesNotMatch(h.html,/No deck (?:ready|yet)/,mode);}
 });
 
 test('a chosen deck still shows its own name',()=>{

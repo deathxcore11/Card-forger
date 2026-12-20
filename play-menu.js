@@ -135,13 +135,16 @@ export function playMenuMarkup(state, {avatarMarkup = '', deckTiles = new Map(),
   // With no deck chosen the header and the strip say what is true: "No deck yet" with decks saved was untrue (Randall 12 Dec, on
   // the app; the website said it too). Your own decks in this format (the free precons are not yours): none, "No deck yet"; in
   // Quick Play every one short of Trunk cards, "No deck ready" (the app's words, StageModes.noDeckTitle); else "Pick a deck".
-  // A free precon is offered only where this format has one (the website's are Commander decks).
+  // A free precon is offered only where this format has one (the website's are Commander decks); elsewhere the way on is Practice,
+  // which plays any deck (the site's own words when such a deck is picked: "Practice can use it"). Practice and Friends need no
+  // Trunk cards: with no deck chosen their header says what the mode is, in the app's words (PlayHome.kt HandHeader).
   const ownDecks=decks.filter(d=>!String(d.id??'').startsWith('free:')),freeHere=decks.length>ownDecks.length;
   const noDeck=!ownDecks.length?'No deck yet':pick[0]==='quick'&&ownDecks.every(d=>lockedDecks.has(d.id))?'No deck ready':'Pick a deck';
-  const noDeckLine=noDeck==='No deck ready'?`No deck ready: your decks have missing cards.${freeHere?' Play a free precon.':''}`
+  const noDeckLine=noDeck==='No deck ready'?`No deck ready: your decks have cards that aren't in your Trunk yet.${freeHere?' Play a free precon.':' Practice can use them.'}`
     :noDeck==='No deck yet'?(freeHere?'No deck yet. Pick one, or play a free precon.':'No deck yet.'):freeHere?'Pick one, or play a free precon.':'Pick one of your decks.';
   const [eyebrow,title]=pick[0]==='story'?[`Story · Act ${stageAct.act} · ${story?.done?`All ${stageBattles} won`:`${stageWon} of ${stageBattles} won`}`,stageAct.name,false]
-    :[stageDeck?['Your deck',stageDeck.format||match.format,deckCards||''].filter(Boolean).join(' · '):'Your deck',stageDeck?(stageDeck.name||'Your deck'):noDeck,true];
+    :stageDeck?[['Your deck',stageDeck.format||match.format,deckCards||''].filter(Boolean).join(' · '),stageDeck.name||'Your deck',true]
+    :pick[0]==='practice'?['Practice','You pick both decks',true]:pick[0]==='friends'?['Friends','Against a friend',true]:['Your deck',noDeck,true];
   const disc=([,name,attrs])=>`<button class="pl-hand-play" ${attrs} aria-label="Play, ${name}"><svg viewBox="0 0 14 16" aria-hidden="true"><path d="M1 1l12 7-12 7z"/></svg></button>`;
   const handCard=m=>{const [key,name,,art,focus,line]=m,on=key===pick[0],sealed=key==='friends'&&challengeCount;
     return `<div class="pl-hand-card${on?' is-on':''}" data-stage-mode="${key}"><span class="pl-hand-art" style="background-image:url(${art});background-position:${focus}" aria-hidden="true"></span><span class="pl-hand-shade" aria-hidden="true"></span><button class="pl-hand-pick" role="radio" aria-checked="${on}" aria-label="${name}" data-act="playStageMode" data-stage-mode="${key}"></button><span class="pl-hand-copy"><b>${name}</b>${on?`<small>${esc(line)}</small>`:''}</span>${sealed?`<span class="pe-badge" aria-label="${challengeCount} challenge${challengeCount===1?'':'s'}">${challengeCount}</span>`:''}${on?disc(m):''}</div>`;};
