@@ -15,6 +15,7 @@
 //   stem and its Medium and Hard layers. plan() then also takes difficulty ('easy' | 'medium' | 'hard') and herald (true while the Grave Herald is on the field:
 //   the music's bell goes quiet and the director rings his instead). MC.storyTimes(now, clock, ctx) gives the next bell and fifth times.
 
+import { BOSS_MUSIC, ARENA_MUSIC } from '../data/boss-music.js';
 export const CONTEXTS = {
  "desert": {
   "code": "MU03",
@@ -2112,11 +2113,19 @@ export function plan(st) {
     for (const s of STEMS) files.push({ file: M.prefix + s, gain: g[s] });
     return { set: 'duel', files, rate: tempoRate({ speed, mods, gear, overdrive }), bpm: M.bpm, key: M };
   }
-  if (scene === 'boss' || scene === 'gate') {
-    const low = bossHp < 0.3;
-    const g = { A: 1, B: 1, C: scene === 'gate' ? 1 : 0, E: low || overdrive ? 1 : 0 };
-    for (const s of ['A', 'B', 'C', 'E']) files.push({ file: ctx.boss.prefix + s, gain: g[s] });
-    return { set: 'boss:' + ctx.boss.prefix, files, rate: (gear | 0) >= 4 || overdrive ? SEMI : 1, bpm: ctx.boss.bpm, key: ctx };
+  if (scene === 'boss' || scene === 'gate' || scene === 'arena') {
+    const pre = scene === 'arena' && ARENA_MUSIC[st.arenaBoss] ? ARENA_MUSIC[st.arenaBoss] : ctx.boss.prefix, BM = BOSS_MUSIC[pre], low = bossHp < 0.3, rate = (gear | 0) >= 4 || overdrive || (BM && st.bossPhase2) ? SEMI : 1;       // gear, overdrive and phase two each lift one semitone, never stacked
+    if (!BM) {       // a boss set made before the five-stem remake (the other maps): as it was
+      const g = { A: 1, B: 1, C: scene === 'gate' ? 1 : 0, E: low || overdrive ? 1 : 0 };
+      for (const s of ['A', 'B', 'C', 'E']) files.push({ file: pre + s, gain: g[s] });
+      return { set: 'boss:' + pre, files, rate, bpm: ctx.boss.bpm, key: ctx };
+    }
+    // the remake (BOSS-MUSIC-GUIDE, 20 Dec): watch = the bed and the boss's tune; the fight brings the drive; half health the fury (and the key step); under 30% the climax.
+    // A signature hit's tell hushes drive, tune and fury at once (back on the hit's bar line). The rider in danger keeps bed and drive, drops the tune, and the band goes under a low-pass.
+    const fight = st.bossEngaged !== false, hush = !!st.bossHush, danger = !!st.riderDanger;
+    const g = { A: 1, B: fight && !hush ? 1 : 0, C: hush || danger ? 0 : fight ? 1 : 0.8, D: st.bossPhase2 && !hush ? 1 : 0, E: low || overdrive ? 1 : 0 };
+    for (const s of ['A', 'B', 'C', 'D', 'E']) files.push({ file: pre + s, gain: g[s], now: (hush || !!st.bossHushBack) && (s === 'B' || s === 'C' || s === 'D') });       // now: a hush drops them at once, and they come back whole on the hit's bar line (bossHushBack: the bar after)
+    return { set: 'boss:' + pre, files, rate, bpm: BM.bpm, key: { ...ctx, root: BM.root, scale: BM.scale, chords: BM.chords, bars: BM.bars, bpm: BM.bpm }, lowpass: danger ? 900 : 0 };
   }
   if (scene === 'overtime') {
     files.push({ file: ctx.overtime.file, gain: 1 });
@@ -2188,6 +2197,7 @@ export function sting(event, ctx, arg) {
     }
     case 'elite': return { file: ctx.shots.elite, hit: 0, at: land(0, 'beat') };
     case 'gateBoss': return { file: ctx.shots.intro, hit: 0, at: land(0, 'bar'), thenSet: 'gate', thenAfter: 16 * 60 / ctx.boss.bpm };   // 4 bars, then the gate boss set starts exactly at its end
+    case 'bossFall': { const pre = arg && BOSS_MUSIC[arg] ? arg : ctx.boss && ctx.boss.prefix, BM = BOSS_MUSIC[pre]; return BM ? { file: BM.fall, hit: 0, at: land(0, 'beat'), musicOut: 1 } : null; }       // a remade boss falls: its fall sting (a home chord, gong and bell) on the next beat, the set out under it over one beat
     case 'victory': return { file: ctx.shots.victory, hit: 0, at: land(0, 'beat'), musicOut: 1 };   // fade the set out over 1 beat
     case 'defeat': return { file: ctx.shots.defeat, hit: 0, at: land(0, 'now'), musicOut: 0.5 };
     case 'descent': return { file: ctx.shots.descent, hit: 0, at: land(0, 'now') };

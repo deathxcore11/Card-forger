@@ -35,7 +35,7 @@ function build(settings) {
   const fxd = audio.fxDuck = ctx.createGain(); fxd.connect(master);       // the effects' dip under the hurt (play's o.dip)
   for (const b of BUSES) { const g = ctx.createGain(); audio.bus[b] = g; const out = b === 'sfx' || b === 'pickup' || b === 'riding' ? fxd : master; if (b === 'sfx' || b === 'danger') { const c = ctx.createDynamicsCompressor(); c.threshold.value = -14; c.knee.value = 6; c.ratio.value = 3; c.attack.value = 0.005; c.release.value = 0.12; g.connect(c); c.connect(out); } else if (b === 'ambience' || b === 'riding') { const br = ctx.createGain(); g.connect(br); br.connect(out); (audio.breath || (audio.breath = [])).push(br); } else g.connect(out); }       // wind and the board pass a breath gain (see breathe)
   audio.duck = ctx.createGain(); audio.bus.music.disconnect(); audio.bus.music.connect(audio.duck);
-  { const f = audio.muffleF = ctx.createBiquadFilter(), g = audio.muffleG = ctx.createGain(), on = !!audio.muffleOn; f.type = 'lowpass'; f.Q.value = MUFFLE.q; f.frequency.value = muffleTarget(on).freq; g.gain.value = muffleTarget(on).gain; audio.duck.connect(f); f.connect(g); g.connect(master); }       // the muffle: music only (view/beatvis.js)
+  { const f = audio.muffleF = ctx.createBiquadFilter(), g = audio.muffleG = ctx.createGain(), on = !!audio.muffleOn; f.type = 'lowpass'; f.Q.value = MUFFLE.q; f.frequency.value = muffleTarget(on).freq; g.gain.value = muffleTarget(on).gain; const dF = audio.dangerF = ctx.createBiquadFilter(); dF.type = 'lowpass'; dF.Q.value = 0.7; dF.frequency.value = 20000; audio.duck.connect(dF); dF.connect(f); f.connect(g); g.connect(master); }       /* dangerF: the boss fight's low-pass while the rider is in danger (plan().lowpass) */       // the muffle: music only (view/beatvis.js)
   audio.verb = ctx.createConvolver(); audio.verbIn = ctx.createGain(); audio.verbOut = ctx.createGain(); audio.verbIn.connect(audio.verb); audio.verb.connect(audio.verbOut); audio.verbOut.connect(master);
   setRoom(audio.roomWant || { tail: 1.4, pre: 0.015, bright: 0.6, send: 0.16 });
   setVolumes(Object.keys(audio.vol).length ? audio.vol : settings || {});
@@ -168,6 +168,7 @@ export function musicPos(t) { if (!audio.ctx) return null; const t1 = t ?? audio
 export function musicPlan(st) {
   if (!audio.ctx) return; const C = contextFor(st.map, st.time), bar = audio.music ? audio.music.bars || 0 : 0, mk = b => { const Q = plan({ ...st, ctx: C, bar: b }); return BAD_SETS.has(Q.set) ? plan({ ...st, scene: 'stage', ctx: C, bar: b }) : Q; };       // a set whose files are not in this build: the stage music carries on
   const P = mk(bar); audio.musicKey = P.key || null; audio.musicCtx = C; audio.musicGate = P.gate || null;
+  { const lp = P.lowpass || 20000; if (audio.dangerF && audio.lowpassAt !== lp) { audio.lowpassAt = lp; audio.dangerF.frequency.setTargetAtTime(lp, audio.ctx.currentTime, lp < 20000 ? 0.15 : 0.4); } }       // the rider in danger in a boss fight: the music goes under, and opens again over about a second
   if (C && C.story && audio.storyWarm !== C.stage) { audio.storyWarm = C.stage; preload(['NT_TOLL', 'SF066', 'RD10', 'WP04', 'NT_CHOIR', 'SF067', 'SF002', 'SF062', 'GL_GOLD', 'NT_BELL', 'WP_BRAZIER', 'SF074', 'SF092', 'SF105']); }       // the story's one-shots are warm before their moment (the Arbiter's first footstep, the eclipse)
   const now = audio.ctx.currentTime, M = audio.music, held = audio.holdUntil && now < audio.holdUntil - 0.1;       // a story moment holds the set change (the Arbiter's footstep first)
   if (audio.musicPrev && M && now > M.t0 + 1) audio.musicPrev = null;       // the old band is out of musicClock's reach once the new set has played a second: let it go
@@ -176,7 +177,7 @@ export function musicPlan(st) {
   if (!M) return; const same = M.set === P.set;       // (while a change is held, the playing set keeps its own plan, its key above all, and only counts its bars)
   if (same && audio.holdUntil && now >= audio.holdUntil) audio.holdUntil = 0;       // a hold that nothing waited for (the eclipse with no boss) ends with its moment, so a later change still waits for a bar line
   if (same) { M.st = st; M.C = C; }
-  const S = same && C && C.story, LB = (C && C.bars) || 16, fifth = S && M.set.startsWith('stage:') ? S.fifth[0] : -1, bellBar = b => !S || !S.bells.some(q => q[1] === 0) || S.bells.some(q => q[0] === b % LB && q[1] === 0);
+  const S = same && C && C.story, LB = (C && C.bars) || 16, fifth = S && M.set.startsWith('stage:') ? S.fifth[0] : -1, bellBar = b => !S || !M.set.startsWith('stage:') || !S.bells.some(q => q[1] === 0) || S.bells.some(q => q[0] === b % LB && q[1] === 0);       /* (only the stage set carries the story's bell: a boss set's hushed layers come back on any bar line) */
   if (same) for (const f of P.files) if (f.now) { const L = M.layers[f.file]; if (L && f.gain < L.want) { L.g.gain.cancelScheduledValues(now); L.g.gain.setTargetAtTime(f.gain, now, 0.03); L.want = f.gain; L.off = f.gain > 0 ? null : M.bars; } }       // a layer that must go quiet at once (the music's bell, when the Grave Herald takes it)
   let moved = false;
   while (now >= M.barAt - AHEAD) { const T = M.barAt, late = now > T - 0.01, bar = 240 / M.bpm / M.rate; moved = true;       // the bar line T: this bar's targets, and the tempo for the bar that starts there
@@ -208,7 +209,7 @@ function prefetch(M) {
   const st = M.st, C = M.C; if (!st || !C || !audio.ctx) return; const now = tnow(), b = M.bars, L = new Map(), Q = { ...st, ctx: C, bar: b }, nx = (Math.floor(b / 16) + 1) * 16, m0 = st.mods | 0, up = Math.min(4, m0 + 1), dn = Math.max(0, m0 - 1), sp = st.speed || 0;
   const add = (P, r) => { if (P.set !== M.set) return; for (const f of P.files) if (!f.ambience && f.gain > 0 && !(L.get(f.file) <= r)) L.set(f.file, r); };
   add(plan(Q), 0); add(plan({ ...Q, bar: nx }), 1); add(plan({ ...Q, bar: nx + 16 }), 1);
-  for (const R of [{ mods: up }, { mods: up, bar: nx }, { speed: Math.min(1, sp + 0.3) }, { speed: Math.max(0, sp - 0.3) }, { mods: dn }, { speed: 1 }, { speed: 0 }, { bossHp: 0.1 }, { menuLevel: Math.min(3, (st.menuLevel | 0) + 1) }]) add(plan({ ...Q, ...R }), 2);
+  for (const R of [{ mods: up }, { mods: up, bar: nx }, { speed: Math.min(1, sp + 0.3) }, { speed: Math.max(0, sp - 0.3) }, { mods: dn }, { speed: 1 }, { speed: 0 }, { bossHp: 0.1 }, { bossEngaged: true }, { bossPhase2: true }, { menuLevel: Math.min(3, (st.menuLevel | 0) + 1) }]) add(plan({ ...Q, ...R }), 2);
   if (!(st.park > 0)) add(plan({ ...Q, park: 1 }), 3); if (!st.duel) add(plan({ ...Q, duel: true }), 3);
   if (C.shots) for (const f of [C.shots.fusion, C.shots.elite, 'GU01', 'GU02', 'GU03', 'GU04', 'GD01']) if (f && !L.has(f)) L.set(f, 3);
   const keepTo = now + 2 * 240 / M.bpm / M.rate + 1; for (const [f, r] of L) { const m = meta(f); if (r <= 1) m.keep = keepTo; else m.guess = keepTo; }
@@ -242,6 +243,7 @@ export async function musicSting(event, arg) {
   if (at - now > 6) { at = now; r = r0; sw = T > now ? T : 0; }
   const s = audio.ctx.createBufferSource(), sr = audio.ctx.sampleRate; s.buffer = b; s.playbackRate.value = r; if (sw) s.playbackRate.setValueAtTime(r1, (Math.ceil(sw * sr / 128 - 1e-6) * 128 - 0.25) / sr);       // playbackRate is k-rate: it moves on the same 128-frame block as the band's stems
   s.connect(audio.bus.music); s.start(at); hold(S.file, s);
+  if (event === 'bossFall') audio.holdUntil = Math.max(audio.holdUntil || 0, at + b.duration / r - 1.5);       // the boss's fall sting rings out before the stage music comes back
   if (S.musicOut) for (const X of new Set([audio.music ? sounding(at) : null, audio.music])) if (X) { const out = S.musicOut * 60 / X.bpm; for (const k in X.layers) { const G = X.layers[k].g.gain; if (X.t0 > at) G.cancelScheduledValues(at); G.setTargetAtTime(0, at, out); } for (const k in X.layers) { X.layers[k].want = 0; X.layers[k].off = X.bars; } }       // the band out under it, and a set planned ahead too (its own fade-in, still to come, is cancelled)
 }
 async function startSet(P, st, C) {
