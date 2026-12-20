@@ -1860,9 +1860,14 @@ button.pl-bar-vs{cursor:pointer}
 .pl-quest-slide{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;pointer-events:none}
 /* A quest's goal takes a second line instead of ending in "…" (20 Dec 2026: "Win a match that lasts 10 of your turns" and "First
    match of the day (3+ of your turns)" lost their goal at 344 to 412 wide). Every slide sits in the same place and the hidden ones
-   keep their room, so the card keeps one height while the slides turn every 5 s (style.css hides [hidden] with !important). */
+   keep their room, so the card keeps one height while the slides turn every 5 s (style.css hides [hidden] with !important).
+   A hidden slide lays out only what sets its height (its name beside its count, and a 6px bar): drawing its reward and
+   steps made a Play home redraw 2.5 ms slower with the CPU slowed 4x. */
 .pl-quest-card>.pl-quest-slide{grid-area:2/1}
 .pl-quest-card>.pl-quest-slide[hidden]{display:grid!important;visibility:hidden}
+.pl-quest-card>.pl-quest-slide[hidden] .pl-quest-reward,.pl-quest-card>.pl-quest-slide[hidden] .pl-quest-steps i{display:none}
+.pl-quest-card>.pl-quest-slide[hidden] .pl-quest-steps{height:6px}
+.pl-quest-card>.pl-quest-slide[hidden] .pl-quest-label{text-wrap:wrap}
 .pl-quest-row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:16px;font-weight:600}
 .pl-quest-label{min-width:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;text-wrap:balance}
 .pl-quest-count{flex:none;font-size:14px;font-weight:400;color:#C8CCD6}
