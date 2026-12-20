@@ -1849,13 +1849,15 @@ button.pl-bar-vs{cursor:pointer}
 .pl-hand-marks{display:flex;justify-content:center;gap:6px}
 .pl-hand-marks i{width:5px;height:5px;border-radius:999px;background:rgba(255,255,255,.4)}
 .pl-hand-marks i.on{width:18px;background:#F2CF7E}
-.pl-quest-card{position:relative;display:grid;gap:6px;width:100%;max-width:560px;margin-inline:auto;box-sizing:border-box;padding:2px 16px 14px;border-radius:22px;background:rgba(22,25,33,.92);border:1px solid rgba(255,255,255,.12);color:#F4EFE6}
+/* The card's column and each slide's stay the card's width (20 Dec 2026, 344 and 360 wide): left to size themselves, they took the
+   tabs' width with the reward's 150px kept free, or a long quest's whole name, and the count and the bar ran past the card's edge. */
+.pl-quest-card{position:relative;display:grid;grid-template-columns:minmax(0,1fr);gap:6px;width:100%;max-width:560px;margin-inline:auto;box-sizing:border-box;padding:2px 16px 14px;border-radius:22px;background:rgba(22,25,33,.92);border:1px solid rgba(255,255,255,.12);color:#F4EFE6}
 .pl-quest-open{position:absolute;inset:0;width:100%;border:0;background:none;border-radius:inherit;cursor:pointer}
 .pl-quest-tabs{position:relative;z-index:1;display:flex;gap:18px;padding-right:150px;pointer-events:none}
 .pl-quest-tab{pointer-events:auto;min-height:44px;padding:0;border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:#C8CCD6;font-family:inherit;font-size:13px;font-weight:600;line-height:1;letter-spacing:.06em;white-space:nowrap;cursor:pointer}
 .pl-quest-tab--daily[aria-pressed="true"]{color:#F2CF7E;border-bottom-color:#F2CF7E;font-weight:700}
 .pl-quest-tab--weekly[aria-pressed="true"]{color:#9FD0F0;border-bottom-color:#9FD0F0;font-weight:700}
-.pl-quest-slide{display:grid;gap:6px;pointer-events:none}
+.pl-quest-slide{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;pointer-events:none}
 .pl-quest-slide[hidden]{display:none}
 .pl-quest-row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:16px;font-weight:600}
 .pl-quest-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1954,10 +1956,19 @@ button.pl-bar-vs{cursor:pointer}
 .pl-hand-groups .pl-hand-card:not(.is-on) .pl-hand-copy,.pl-hand-groups .pl-hand-card--app .pl-hand-copy{right:12px}
 .pl-hand-groups .pl-hand-copy b,.pl-hand-groups .pl-hand-card.is-on .pl-hand-copy b,.pl-hand-groups .pl-hand-card:not(.is-on) .pl-hand-copy b{font-size:17px;line-height:21px}
 .pl-hand-groups .pl-hand-copy b,.pl-hand-groups .pl-hand-card.is-on .pl-hand-copy b{white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.pl-hand-groups .pl-hand-copy small{font-size:13px}
+/* A mode's line takes a second line before it is cut (20 Dec 2026): "Matched CPU" ended "Matched C…" at 344 and 1024 wide, and
+   "Card duelling roguelite" and "Summoner survival run" were cut at 344, 360 and 1024. */
+.pl-hand-groups .pl-hand-copy small{font-size:13px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;text-wrap:balance}
 .pl-hand-groups .pl-hand-play,.pl-hand-groups .pl-hand-card.is-on .pl-hand-play{width:44px;height:44px;right:10px;bottom:10px}
+/* On a narrow card the chosen mode's name and line sit above Play, as on the wide hand (20 Dec 2026): beside it, "Practice"
+   broke inside the word ("Practic" over "e") at 344, 360 and 1024 wide. 160px keeps the name beside Play wherever it fits. */
+.pl-hand-groups .pl-hand-card{container-type:inline-size}
+@container (max-width:160px){.pl-hand-groups .pl-hand-card.is-on .pl-hand-copy{right:12px;bottom:62px}}
 .pl-hand-groups .pl-hand-play svg{width:14px;height:16px;margin-left:3px}
 .pl-hand-card--app{display:block;text-decoration:none;color:inherit}
+/* With its name and line on two lines each (phones up to about 370 wide), an "In the app" card needs 166px to keep them below
+   its tag; the cards' 150px floor (screens under about 690px tall, 20 Dec 2026) put "Lost Memories" under "In the app". */
+.pl-hand-groups .pl-hand-card--app{min-height:166px}
 .pl-hand-card--app:hover,.pl-hand-card--app:focus-visible{border-color:#F2CF7E;outline:none}
 .pl-hand-card[data-stage-mode=lm]{background:radial-gradient(120% 90% at 30% 15%,rgba(217,164,65,.45),transparent 62%),linear-gradient(180deg,#4A3618,#161921 72%)}
 .pl-hand-card[data-stage-mode=ds]{background:radial-gradient(120% 90% at 50% 15%,rgba(63,168,154,.45),transparent 62%),linear-gradient(180deg,#1C3F3A,#161921 72%)}
