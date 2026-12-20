@@ -1,4 +1,4 @@
-const CACHE = "cardforge-shell-native-04125-43243-v615";
+const CACHE = "cardforge-shell-native-04125-43244-v616";
 const ASSETS = [
   "./assets/fonts/fonts.css",
   "./play-forge-feature.js",
