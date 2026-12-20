@@ -6,11 +6,11 @@
 //    live page's own markup (test-fixtures/play-quest-card-1220.html); each of its six slides is shown in turn.
 //  - a mode's short line was cut with "…": "Matched CPU" at 344 and 1024 wide, "Card duelling roguelite" and "Summoner survival
 //    run" at 344, 360 and 1024. And with Practice chosen its name broke inside the word ("Practic" over "e") at 344, 360 and
-//    1024 (found by this test, the same on the live site). The hand is the markup play-menu.js draws, with each mode chosen
-//    and the longest lines its states can show ("Finding a CPU…", "All 8 battles won").
+//    1024, and "Quick Play" at 900 (found by this test, the same on the live site). The hand is the markup play-menu.js draws,
+//    with each mode chosen and the longest lines its states can show ("Finding a CPU…", "All 8 battles won").
 // Each name and line must show whole, no word broken across lines (studio/standards.md U1), clear of the Play button and the
-// "In the app" tag, over the higher shade when it sits above Play, and the page must not scroll sideways. A desktop browser:
-// this checks the layout, not a phone.
+// "In the app" tag, the chosen card's words over the higher shade, and the page must not scroll sideways. A desktop browser:
+// this checks the layout, not a phone; how readable the words are over the real art is measured apart (it needs the art).
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
@@ -20,7 +20,7 @@ import {playMenuMarkup} from './play-menu.js';
 
 const root=process.cwd(),PROBE=!!process.env.PROBE;
 // Phones tall (a folded Fold is 344 x 882) and short (360 x 640 with the browser's bar: the cards stop at their 150px floor), tablets, desktops.
-const SIZES=(process.env.SIZES||'344x882,360x800,390x844,412x915,344x560,360x640,768x1024,900x900,1024x768,1280x800').split(',').map(s=>s.split('x').map(Number));
+const SIZES=(process.env.SIZES||'344x882,360x800,390x844,412x915,344x560,360x640,375x560,768x1024,900x900,1024x768,1280x800').split(',').map(s=>s.split('x').map(Number));
 const index=await readFile(resolve(root,'index.html'),'utf8');
 const sheets=[...index.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map(m=>m[1]);
 assert(sheets.includes('play-menu.css')&&sheets.length>10,'the page\'s stylesheets are read from index.html');
@@ -48,8 +48,10 @@ const measure=()=>{
       out.hand.push({card:cardEl.dataset.stageMode,text:el.textContent,cutX:el.scrollWidth-el.clientWidth,cutY:el.scrollHeight-el.clientHeight,broken:broken(el),
         underDisc:!!disc&&(()=>{const d=R(disc),e=R(el);return e.right>d.left&&e.left<d.right&&e.bottom>d.top&&e.top<d.bottom;})(),
         underTag:!!tag&&R(el).top<R(tag).bottom,outside:pr.top<cr.top-0.5||pr.right>cr.right+0.5,
-        // A name and line lifted above Play stand over the art, so they get the app's higher shade (PlayHome.kt HandCard).
-        lowShade:!!disc&&pr.bottom<=R(disc).top&&!/22%/.test(getComputedStyle(cardEl.querySelector('.pl-hand-shade')).backgroundImage)});}}
+        // The chosen card's words stand over the art: above Play (the row of four) on the app's row shade, beside Play on a phone
+        // on the shade held 110px up from the card's foot (its name and line reach four lines there).
+        lowShade:!!disc&&(()=>{const bg=getComputedStyle(cardEl.querySelector('.pl-hand-shade')).backgroundImage;
+          return pr.bottom<=R(disc).top?!/22%/.test(bg):innerWidth<900&&!/110px/.test(bg);})()});}}
   return out;};
 
 const types={'.css':'text/css','.js':'text/javascript','.woff2':'font/woff2','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp'};
@@ -78,7 +80,7 @@ try{const pg=await browser.newPage();const errs=[];pg.on('pageerror',e=>errs.pus
         if(x.reward.right>x.cardRight+0.5)f('the reward runs past the card');}
       for(const h of o.hand){const f=m=>faults.push(`${at}: ${h.card} card, "${h.text}": ${m}`);
         if(h.cutX>0||h.cutY>1)f('cut');if(h.broken.length)f(`word broken across lines: ${h.broken.join(', ')}`);
-        if(h.underDisc)f('under the Play button');if(h.lowShade)f('above Play without the higher shade');if(h.underTag)f('under the "In the app" tag');if(h.outside)f('outside its card');}}}
+        if(h.underDisc)f('under the Play button');if(h.lowShade)f('without the higher shade behind it');if(h.underTag)f('under the "In the app" tag');if(h.outside)f('outside its card');}}}
   assert.deepEqual(errs,[]);
 }finally{await browser.close();server.close();}
 assert.deepEqual(faults,[],`\n${faults.join('\n')}`);
