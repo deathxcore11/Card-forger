@@ -44,6 +44,8 @@ import java.util.concurrent.TimeUnit
  *
  * ENGINE_ROOT = the unpacked engine; SOAK_SEED = the first seed, SOAK_N = matches (default 1), SOAK_DECKS = "you|cpu" by precon key,
  * SOAK_TURNS = the last turn (default 14), SOAK_ART = a folder of card pictures by name (soak-art.py), SOAK_SHOTS = 1 keeps pictures.
+ * SOAK_FILM = "4-6:200" films turns 4 to 6, one picture each 200 ms of the table's clock, into shots/film-<shape>-<seed>.
+ * SOAK_REBUILDS = 1 prints what the table builds again each frame while nothing on it changes (Rebuilds): it should be nothing.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -84,10 +86,12 @@ class TableSoakTest {
             object : EngineSession { override fun call(method: String, path: String, body: String?): Reply { val t0 = System.nanoTime(); return s.call(method, path, body).also { t.slowest = maxOf(t.slowest, (System.nanoTime() - t0) / 1_000_000) } }; override fun close() = s.close() }
         }
         dev.cardstashy.nativeplay.match.TableLog.on = System.getenv("SOAK_LOG") == "1"
+        val rebuilds = System.getenv("SOAK_REBUILDS") == "1"; val built = sortedMapOf<String, HashMap<String, Int>>(); val frames = HashMap<String, Int>(); if (rebuilds) Rebuilds.start()
         rule.mainClock.autoAdvance = false
         rule.runOnUiThread { table.value = c }
         c.start()
         val tried = HashSet<String>(); var lastSeen = ""; var still = 0; var waited = 0; var shotTurn = -1; var n = 0; var end = ""
+        val film = System.getenv("SOAK_FILM")?.let { Regex("(\\d+)-(\\d+):(\\d+)").matchEntire(it)?.destructured?.let { (f, l, e) -> Triple(f.toInt(), l.toInt(), e.toLong()) } }
         val t0 = System.currentTimeMillis()
         // SOAK_REAL=1: the table's clock keeps to real time in 20 ms steps, so Forge's own time counts as it does on a device.
         val real = System.getenv("SOAK_REAL") == "1"; val step = if (real) 20L else 100L
@@ -105,8 +109,13 @@ class TableSoakTest {
             if (st.turn > turns) { end = "TURN LIMIT ${st.turn} life ${st.me.life}-${st.cpu.life}"; break }
             if (shots != null && c.stage.value == Stage.PLAYING && st.turn != shotTurn && st.turn > 1 && st.stack.isEmpty() && c.live.value) { shotTurn = st.turn
                 rule.onRoot().captureRoboImage(File(shots, "seed$seed-turn${st.turn}.png").path) }
+            film?.let { (f, l, every) -> if (st.turn in f..l && c.stage.value == Stage.PLAYING && (n * step) % every == 0L) {
+                val dir = File(System.getProperty("shotsDir"), "film-${if (shape0.isEmpty()) "table" else shape0}-$seed").apply { mkdirs() }
+                rule.onRoot().captureRoboImage(File(dir, "%06d-t%02d-%s-%s.png".format(n * step, st.turn, (st.phase ?: "").take(10).replace(' ', '_'), c.beat.value?.title?.take(18)?.replace(Regex("[^A-Za-z]"), "_") ?: "")).path) } }
             val sig = "${st.revision} ${c.stage.value} ${c.live.value} ${c.sending.value} ${c.beat.value?.title} ${c.banner.value?.text} ${c.travel.value?.key} ${c.trigger.value?.key}"
             if (sig == lastSeen) still++ else { still = 0; lastSeen = sig }
+            if (rebuilds) { val got = Rebuilds.take(); if (c.stage.value == Stage.PLAYING) { val at = when { still < 4 -> "something moves"; c.live.value -> "your move"; else -> "waiting" }
+                frames.merge(at, (step / 16).toInt(), Int::plus); built.getOrPut(at) { HashMap() }.let { m -> got.forEach { (k, v) -> m.merge(k, v, Int::plus) } } } }
             if (tapAt >= 0) {
                 if (!stirred && "${st.revision} ${c.travel.value?.key} ${c.trigger.value?.key} ${c.beat.value?.title}" != tapSig) { stirred = true; t.moved.getOrPut(tapKind) { ArrayList() } += (n - tapAt) * step.toInt() }
                 if (c.live.value && !c.sending.value && c.travel.value == null && c.trigger.value == null && c.beat.value == null) { t.open.getOrPut(tapKind) { ArrayList() } += (n - tapAt) * step.toInt(); tapAt = -1 }
@@ -125,6 +134,7 @@ class TableSoakTest {
                 tapKind = "${if (st.prompt != null) "answer" else st.inputType?.removePrefix("Input")} ${t.did} $yours" } else if (waited * step == 6_000L && st.revision == before) { t.idle++; t.notes += "waited: turn ${st.turn} ${st.phase} ${st.inputType} actionable=${st.selection.actionable.size}" }
         }
         t.freed = c.freed
+        if (rebuilds) { Rebuilds.stop(); built.forEach { (at, m) -> val f = frames[at]!!; println("SOAK   built again, $at ($f frames): ${"%.1f".format(m.values.sum() / f.toFloat())} a frame"); m.entries.sortedByDescending { it.value }.take(24).forEach { println("SOAK      %.2f  %s".format(it.value / f.toFloat(), it.key)) } } }
         if (shots != null) runCatching { rule.onRoot().captureRoboImage(File(shots, "seed$seed-end.png").path) }
         rule.runOnUiThread { table.value = null }
         rule.mainClock.advanceTimeBy(200); shadowOf(android.os.Looper.getMainLooper()).idleFor(200, TimeUnit.MILLISECONDS)
@@ -192,8 +202,10 @@ class TableSoakTest {
     }
 
     private val table = androidx.compose.runtime.mutableStateOf<MatchController?>(null)
+    private var shape0 = ""
 
     private fun run(shape: String) {
+        shape0 = shape
         val root = System.getProperty("engineRoot").orEmpty()
         assumeTrue("ENGINE_ROOT not set", root.isNotEmpty() && File(root).isDirectory)
         System.setProperty("user.home", Files.createTempDirectory("forge-home").toString()); System.setProperty("proof.rulesData", File(repo, "forge-rules/app").absolutePath)

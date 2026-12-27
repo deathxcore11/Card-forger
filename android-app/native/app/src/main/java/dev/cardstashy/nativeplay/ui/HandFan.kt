@@ -358,11 +358,11 @@ fun HandFan(
                     val rest = remember { FloatArray(3) }
                     if (!isLeaving) { rest[0] = with(density) { x.toPx() }; rest[1] = with(density) { (y - if (!isLift && canPlayCb(card)) cardW * (8f / 66f) else 0.dp).toPx() }; // site: a playable card sits 8 px up
                          rest[2] = if (isLift) 0f else t * tilt }
-                    val ax = rememberSpring(rest[0], fromX, delayMs)
-                    val ay = rememberSpring(rest[1], fromY, delayMs)
-                    val ar = rememberSpring(rest[2], if (newIndex >= 0) 20f else null, delayMs)
+                    val ax by rememberSpring(rest[0], fromX, delayMs)
+                    val ay by rememberSpring(rest[1], fromY, delayMs)
+                    val ar by rememberSpring(rest[2], if (newIndex >= 0) 20f else null, delayMs)
                     // P7, pick-up: the card grows to its lifted size with a bounce (140 ms); it settles back on the spring.
-                    val asc = rememberSpring(if (isLift) popScale else 1f, null, 0L, bounceUp = !calm)
+                    val asc by rememberSpring(if (isLift) popScale else 1f, null, 0L, bounceUp = !calm)
                     val isDrag = dragging == card.id
                     // A controller: the ring on the card; it stands up and pops as under a finger. A casts what can be cast, Y opens it.
                     val padSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
@@ -439,9 +439,12 @@ internal fun handMove(dx: Float, dy: Float, slop: Float, grabbed: Boolean, swept
 /** What is left of a dealt card's wait at [now] (ms): it starts at [startAt] however often its target moved before then. */
 internal fun dealWait(startAt: Long, now: Long): Long = (startAt - now).coerceAtLeast(0)
 
-/** A value that springs (stiffness 600, damping 0.8) to each new target; an arriving card starts at [from] after [delayMs]. */
+/**
+ * A value that springs (stiffness 600, damping 0.8) to each new target; an arriving card starts at [from] after [delayMs]. It is a
+ * State to be read while drawing: as a plain number it built the whole hand again on every frame of a deal, a draw or a slide.
+ */
 @Composable
-private fun rememberSpring(target: Float, from: Float?, delayMs: Long, bounceUp: Boolean = false): Float {
+private fun rememberSpring(target: Float, from: Float?, delayMs: Long, bounceUp: Boolean = false): androidx.compose.runtime.State<Float> {
     val a = remember { Animatable(from ?: target) }
     // Randall's 19 Nov recording (item 7): on the Keep screen card 4 landed before card 3. A new target while a card still waited
     // for its turn (the fan settling as the deal went on) restarted this wait and skipped what was left of it, so that card jumped
@@ -453,7 +456,7 @@ private fun rememberSpring(target: Float, from: Float?, delayMs: Long, bounceUp:
         if (bounceUp && target > a.value) a.animateTo(target, tween(HOLD_GROW_MS, easing = androidx.compose.animation.core.Easing { backOut(it) }))
         else a.animateTo(target, spring(dampingRatio = .8f, stiffness = 600f))
     }
-    return a.value
+    return a.asState()
 }
 
 /** Match punch P7, holding a card: grow with a bounce (140), the rest of the hand drops and dims (180), an early release springs back (280). */

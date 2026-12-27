@@ -286,8 +286,11 @@ private val ease = CubicBezierEasing(.2f, .9f, .25f, 1f)
 private val flyEase = CubicBezierEasing(.3f, .7f, .25f, 1f)
 
 /** A soft light in [color] around the box, drawn with a real blur (the site's filter: blur() glows; CSS blur(r) is a gaussian of sigma r, Android's radius ~1.73 sigma). */
-fun Modifier.glow(color: Color, alpha: Float, spreadX: Float, spreadY: Float, corner: Float, blur: Dp, scale: Float = 1f): Modifier = drawBehind {
-    if (alpha <= .01f) return@drawBehind
+fun Modifier.glow(color: Color, alpha: Float, spreadX: Float, spreadY: Float, corner: Float, blur: Dp, scale: Float = 1f): Modifier = drawBehind { drawGlow(color, alpha, spreadX, spreadY, corner, blur, scale) }
+
+/** The glow itself, for one that breathes: its moving numbers are read while drawing, so the light never builds its screen again. */
+internal fun DrawScope.drawGlow(color: Color, alpha: Float, spreadX: Float, spreadY: Float, corner: Float, blur: Dp, scale: Float = 1f) {
+    if (alpha <= .01f) return
     val w = size.width * (1 + 2 * spreadX) * scale; val h = size.height * (1 + 2 * spreadY) * scale
     val l = (size.width - w) / 2; val t = (size.height - h) / 2; val r = min(w, h) * corner
     drawIntoCanvas { c ->
@@ -588,8 +591,9 @@ private fun Modifier.packPad(acts: PadActs, onA: () -> Unit, step: ((Int) -> Uni
 
 @Composable
 private fun RoundTool(label: String, pressed: Boolean = false, hint: Boolean = false, onClick: () -> Unit, glyph: @Composable () -> Unit) {
-    val pulse = if (hint && !Motion.still) rememberInfiniteTransition(label = "hint").animateFloat(.35f, 1f, infiniteRepeatable(tween(1200), RepeatMode.Reverse), label = "h").value else 0f
-    Box(Modifier.size(44.dp).glow(packGold(), pulse * .6f, .1f, .1f, .5f, 10.dp).clip(CircleShape).background(Color(0x0AFFFFFF))
+    val pulse = if (hint && !Motion.still) rememberInfiniteTransition(label = "hint").animateFloat(.35f, 1f, infiniteRepeatable(tween(1200), RepeatMode.Reverse), label = "h") else null
+    val gold = packGold()
+    Box(Modifier.size(44.dp).drawBehind { drawGlow(gold, (pulse?.value ?: 0f) * .6f, .1f, .1f, .5f, 10.dp) }.clip(CircleShape).background(Color(0x0AFFFFFF))
         .border(1.dp, if (hint) Color(0x99E8B95B) else Color(0x24FFFFFF), CircleShape)
         .clickable(onClick = onClick).semantics { contentDescription = label }, contentAlignment = Alignment.Center) { glyph() }
 }
@@ -682,17 +686,20 @@ private fun Sealed(pack: PackResult, tearing: Boolean, onTear: () -> Unit, loadi
     }, contentAlignment = Alignment.Center) {
     val (w, h) = if (skin != null) pack3dSize(skin, maxWidth, maxHeight, pack.shop != null, vw, vh) else packSize(pack.set, maxWidth, maxHeight, template, pack.shop != null, vw, vh)
     // While the server rolls the pack: a gold aura breathes around it, embers rise and it trembles, harder once tapped.
-    val power = if (!loading) 0f else if (Motion.still) .6f else rememberInfiniteTransition(label = "power").animateFloat(0f, 1f, infiniteRepeatable(tween(if (eager) 420 else 900, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "p").value
-    val ember = if (!loading) 0f else if (Motion.still) .35f else rememberInfiniteTransition(label = "ember").animateFloat(0f, 1f, infiniteRepeatable(tween(1600, easing = LinearEasing)), label = "e").value
-    val spin = if (!loading || Motion.still) .1f else rememberInfiniteTransition(label = "spin").animateFloat(0f, 1f, infiniteRepeatable(tween(9000, easing = LinearEasing)), label = "r").value
-    val ring = if (!loading || Motion.still) .45f else rememberInfiniteTransition(label = "ring").animateFloat(0f, 1f, infiniteRepeatable(tween(if (eager) 520 else 1100, easing = LinearEasing)), label = "w").value
+    // All four are read only while drawing, so the pack is not built again on each frame of the wait.
+    val powerLoop = if (!loading || Motion.still) null else rememberInfiniteTransition(label = "power").animateFloat(0f, 1f, infiniteRepeatable(tween(if (eager) 420 else 900, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "p")
+    val emberLoop = if (!loading || Motion.still) null else rememberInfiniteTransition(label = "ember").animateFloat(0f, 1f, infiniteRepeatable(tween(1600, easing = LinearEasing)), label = "e")
+    val spinLoop = if (!loading || Motion.still) null else rememberInfiniteTransition(label = "spin").animateFloat(0f, 1f, infiniteRepeatable(tween(9000, easing = LinearEasing)), label = "r")
+    val ringLoop = if (!loading || Motion.still) null else rememberInfiniteTransition(label = "ring").animateFloat(0f, 1f, infiniteRepeatable(tween(if (eager) 520 else 1100, easing = LinearEasing)), label = "w")
+    fun power() = powerLoop?.value ?: if (loading) .6f else 0f
     // Lightning re-strikes every 70 ms, so the arcs crackle instead of sliding.
     var strike by remember { mutableIntStateOf(7) }
     if (loading && !Motion.still) LaunchedEffect(Unit) { while (true) { delay(70); strike++ } }
     if (loading) Canvas(Modifier.fillMaxSize()) {
         val c = center; val pw = w.toPx(); val ph = h.toPx(); val reach = max(size.width, size.height) * .75f
         val gold = Color(0xFFFFD27A); val hot = Color(0xFFFFF4D6)
-        val surge = power * (if (eager) 1.4f else 1f)
+        val ember = emberLoop?.value ?: .35f; val spin = spinLoop?.value ?: .1f; val ring = ringLoop?.value ?: .45f
+        val surge = power() * (if (eager) 1.4f else 1f)
         // God rays: sixteen gold wedges turning slowly behind the pack.
         rotate(spin * 360f, c) {
             for (i in 0 until 16) {
@@ -755,9 +762,9 @@ private fun Sealed(pack: PackResult, tearing: Boolean, onTear: () -> Unit, loadi
         translationY = -8.dp.toPx() * fl - 7.dp.toPx() * j
         // The 3D pack turns itself (below); the flat pack turns as a picture.
         if (skin == null) { rotationY = -6f * fl; rotationX = 3f * fl }
-        val k = 1f + .035f * j + .02f * power * (if (eager) 1.5f else 1f); scaleX = k; scaleY = k
+        val power = power(); val k = 1f + .035f * j + .02f * power * (if (eager) 1.5f else 1f); scaleX = k; scaleY = k
         if (loading && !Motion.still) rotationZ = (if (eager) 1.6f else .7f) * kotlin.math.sin(power * 6.283f * 3f)
-    }.glow(Color(0xFFE8B95B), if (loading) .25f + .4f * power * (if (eager) 1.4f else 1f) else 0f, .08f + .05f * power, .06f + .04f * power, .08f, 36.dp)
+    }.drawBehind { if (loading) { val power = power(); drawGlow(Color(0xFFE8B95B), .25f + .4f * power * (if (eager) 1.4f else 1f), .08f + .05f * power, .06f + .04f * power, .08f, 36.dp) } }
         .glow(Color.Black, .6f, .02f, .03f, .04f, 30.dp)
         // A controller's ring starts on the pack, so A tears it (not whatever sits behind the pack).
         .then(LocalPackCardFocus.current?.let { Modifier.focusRequester(it) } ?: Modifier)
@@ -770,9 +777,9 @@ private fun Sealed(pack: PackResult, tearing: Boolean, onTear: () -> Unit, loadi
         // .pack-tpl .pack-crimp, .pack-tpl .pack-sheen { display: none }: the template pack has neither.
         if (!tpl && !Motion.still && !tearing) {
             // pack-sheen-move: a soft rainbow band sweeping across every 3.2 s.
-            val sweep = rememberInfiniteTransition(label = "sheen").animateFloat(1.2f, -.2f, infiniteRepeatable(tween(3200, easing = FastOutSlowInEasing)), label = "s").value
+            val sweep = rememberInfiniteTransition(label = "sheen").animateFloat(1.2f, -.2f, infiniteRepeatable(tween(3200, easing = FastOutSlowInEasing)), label = "s")
             Box(Modifier.fillMaxSize().drawWithContent {
-                val cx = size.width * sweep; val half = size.width * .5f
+                val cx = size.width * sweep.value; val half = size.width * .5f
                 drawRect(Brush.linearGradient(listOf(Color.Transparent, Color(0x40FFFFFF), Color(0x339FE3FF), Color(0x33FFD0F2), Color.Transparent), Offset(cx - half, 0f), Offset(cx + half, size.height * .2f)), blendMode = BlendMode.Screen)
             })
         }
@@ -1089,17 +1096,22 @@ private fun Focus(pack: PackResult, focus: Int, open: Boolean, charging: Boolean
         }
     }
     val tease = !open && p.rank >= 2
-    val teaseGlow = if (Motion.still) .7f else rememberInfiniteTransition(label = "tease").animateFloat(.35f, .85f, infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "t").value
-    val tremble = if (charging && !Motion.still) rememberInfiniteTransition(label = "charge").animateFloat(-1f, 1f, infiniteRepeatable(tween(36, easing = LinearEasing), RepeatMode.Reverse), label = "c").value else 0f
+    // The light, the shiver and the phone's tilt are read only while drawing: read here they built the big card, its foil and its name
+    // again on every frame the opener stood open.
+    val teaseGlow = if (Motion.still) null else rememberInfiniteTransition(label = "tease").animateFloat(.35f, .85f, infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "t")
+    val tremble = if (charging && !Motion.still) rememberInfiniteTransition(label = "charge").animateFloat(-1f, 1f, infiniteRepeatable(tween(36, easing = LinearEasing), RepeatMode.Reverse), label = "c") else null
     var drag by remember { mutableFloatStateOf(0f) }
     val dragAnim by animateFloatAsState(drag, if (drag == 0f) spring(stiffness = 600f, dampingRatio = .8f) else tween(0), label = "drag")
-    val tilt by rememberTilt()
-    val live = tiltOn && tilt.live && open
+    val tilt = rememberTilt()
+    val live by remember(tiltOn, open) { androidx.compose.runtime.derivedStateOf { tiltOn && tilt.value.live && open } }
     // At rest the light drifts slowly over the card (the site's light(): 50 + 44 sin(t/1500), 42 + 30 sin(t/2100)).
-    val clock = if (Motion.still) 0f else rememberInfiniteTransition(label = "light").animateFloat(0f, 1f, infiniteRepeatable(tween(60000, easing = LinearEasing)), label = "l").value * 60000f
-    val sw = sway.value.let { if (it < 1f) sin(it * PI.toFloat() * 2.5f) * (1f - it) else 0f }
-    val lx = when { live -> .5f + tilt.x * .4f; sw != 0f -> .5f + sw * .46f; else -> .5f + .44f * sin(clock / 1500f) }
-    val ly = when { live -> .5f + tilt.y * .4f; sw != 0f -> .4f - sw * .12f; else -> .42f + .3f * sin(clock / 2100f) }
+    val clock = if (Motion.still) null else rememberInfiniteTransition(label = "light").animateFloat(0f, 1f, infiniteRepeatable(tween(60000, easing = LinearEasing)), label = "l")
+    fun sw() = sway.value.let { if (it < 1f) sin(it * PI.toFloat() * 2.5f) * (1f - it) else 0f }
+    val light = remember(clock, tilt) { androidx.compose.runtime.derivedStateOf {
+        val sw = sw(); val t = (clock?.value ?: 0f) * 60000f; val lean = tilt.value
+        val lx = when { live -> .5f + lean.x * .4f; sw != 0f -> .5f + sw * .46f; else -> .5f + .44f * sin(t / 1500f) }
+        val ly = when { live -> .5f + lean.y * .4f; sw != 0f -> .4f - sw * .12f; else -> .42f + .3f * sin(t / 2100f) }
+        Offset((lx - .5f) * 2f, (ly - .5f) * 2f) } }
     val L = momentLevel
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
         modifier = Modifier.graphicsLayer {
@@ -1120,9 +1132,9 @@ private fun Focus(pack: PackResult, focus: Int, open: Boolean, charging: Boolean
             }) { drawRays(TIER_COLORS[min(5, L)]) }
             // The backlight: the tier's light spilling far past the card, like a TV's light strip on the wall.
             val backColor = when { charging -> TIER_COLORS[min(5, p.level)]; tease -> Color(0xFFF0C75E); open -> tier; else -> null }
-            val backAlpha = when { charging -> .35f + .65f * charge.value; tease -> teaseGlow * .8f; open -> .48f; else -> 0f }
+            fun backAlpha() = when { charging -> .35f + .65f * charge.value; tease -> (teaseGlow?.value ?: .7f) * .8f; open -> .48f; else -> 0f }
             if (backColor != null) Box(Modifier.width(cardW).height(cardH).graphicsLayer { val s = if (charging) .9f + .22f * charge.value else 1f; scaleX = s; scaleY = s }
-                .glow(backColor, backAlpha, .16f, .14f, .22f, 42.dp))
+                .drawBehind { drawGlow(backColor, backAlpha(), .16f, .14f, .22f, 42.dp) })
             // Ring: a halo of the tier colour (glow only, no frame) that grows and fades from the card (a second, slower one for a grail).
             for ((a, big) in listOf(ring to false, ring2 to true)) if (a.value < 1f && L >= 1) Box(Modifier.width(cardW).height(cardH).graphicsLayer {
                 val k = if (big) .95f + 1.25f * a.value else .92f + (.43f + L * .12f) * a.value
@@ -1144,11 +1156,12 @@ private fun Focus(pack: PackResult, focus: Int, open: Boolean, charging: Boolean
                     val l = lift.value; val arc = if (l >= 1f) 0f else if (l < .42f) l / .42f else 1f - (l - .42f) / .58f
                     val big = if (open) intArrayOf(3, 5, 7, 10, 13, 17)[min(5, L)] else 2
                     val si = slideIn.value; val sIn = if (si < 1f) (1f - si) else 0f
-                    translationX = dragAnim * .6f + tremble * (1.2f + p.level * .9f).dp.toPx() * (.4f + charge.value) + sign(slide.toFloat()) * size.width * .38f * sIn
+                    val sw = sw(); val lean = tilt.value
+                    translationX = dragAnim * .6f + (tremble?.value ?: 0f) * (1.2f + p.level * .9f).dp.toPx() * (.4f + charge.value) + sign(slide.toFloat()) * size.width * .38f * sIn
                     translationY = -size.height * big / 100f * arc
                     rotationZ = (-1.5f - big * .12f) * arc
-                    rotationX = if (live) -tilt.y * 8f else sw * -4f
-                    rotationY = if (live) tilt.x * 8f else sw * 14f
+                    rotationX = if (live) -lean.y * 8f else sw * -4f
+                    rotationY = if (live) lean.x * 8f else sw * 14f
                     val s = pop.value * (if (sIn > 0f) 1f - .08f * sIn else 1f)
                     scaleX = s; scaleY = s; alpha = if (sIn > 0f) 1f - .8f * sIn else 1f
                 }) {
@@ -1163,7 +1176,7 @@ private fun Focus(pack: PackResult, focus: Int, open: Boolean, charging: Boolean
                     // The simulator is about real-world value: its pull wears the collection's price frame (.pack-frame, 5 px out, radius 5.4 % / 3.9 %).
                     if (p.sim != null) PackBand(p.sim.tier, 5.dp, { s -> CornerRadius(s.width * .054f, s.height * .039f) }, Modifier.fillMaxSize())
                     Box(Modifier.fillMaxSize().clip(CardCorner).background(Color(0xFF0B0C10))) {
-                        PullFace(p, Modifier.fillMaxSize(), lx, ly)
+                        PullFace(p, Modifier.fillMaxSize(), light)
                         if (catch.value < 1f) Box(Modifier.fillMaxSize().drawWithContent {
                             // fx-catch: a band of white light crossing the card once, skewed.
                             val x = size.width * (-1.7f + 3.4f * catch.value)
@@ -1208,9 +1221,12 @@ private fun FlungCard(p: Pull, step: Int, w: Dp, h: Dp, onDone: () -> Unit) {
     }.clip(RoundedCornerShape(w * .046f))) { PullFace(p, Modifier.fillMaxSize()) }
 }
 
-/** A pulled card's face; a holo pull wears the app's foil (a rainbow sweep and a soft light that follow the tilt). */
+/** Where the light rests on a card that does not move: straight on, a little above the middle. */
+private val PullLight: androidx.compose.runtime.State<Offset> = mutableStateOf(Offset(0f, -.2f))
+
+/** A pulled card's face; a holo pull wears the app's foil (a rainbow sweep and a soft light that follow the tilt), lit from [light] (-1..1 each way). */
 @Composable
-fun PullFace(p: Pull, modifier: Modifier, lx: Float = .5f, ly: Float = .4f) = Box(modifier) {
+fun PullFace(p: Pull, modifier: Modifier, light: androidx.compose.runtime.State<Offset> = PullLight) = Box(modifier) {
     val painter = heroPainter(p.image.ifBlank { null }?.let(homeArt))
     val sim = LocalPackResult.current?.takeIf { it.look != null }
     if (sim != null) {
@@ -1219,9 +1235,8 @@ fun PullFace(p: Pull, modifier: Modifier, lx: Float = .5f, ly: Float = .4f) = Bo
         val context = androidx.compose.ui.platform.LocalContext.current
         val tf = p.sim?.tcgFinish
         val finish = remember(tf, p.image) { if (p.foil && tf != null) tcgFinishOf(context, sim.game, tf, p.image) else null }
-        val tilt = androidx.compose.runtime.rememberUpdatedState(Offset((lx - .5f) * 2f, (ly - .5f) * 2f))
         Box(Modifier.fillMaxSize().background(Color(0xFF0B0C10))) {
-            if (painter != null) CardFace(painter, null, if (finish != null) tilt else null, Modifier.fillMaxSize(), RectangleShape, p.name, finish = finish)
+            if (painter != null) CardFace(painter, null, if (finish != null) light else null, Modifier.fillMaxSize(), RectangleShape, p.name, finish = finish)
         }
         return@Box
     }
@@ -1239,7 +1254,6 @@ fun PullFace(p: Pull, modifier: Modifier, lx: Float = .5f, ly: Float = .4f) = Bo
         LaunchedEffect(p.id) { if (p.id.isNotBlank()) dev.cardstashy.nativeplay.play.CardFacts.wantPrint(p.id) }
         data?.let { Foil.look(it, prints[p.id], "foil") }
     } else null
-    val light = androidx.compose.runtime.rememberUpdatedState(Offset((lx - .5f) * 2f, (ly - .5f) * 2f))
     if (painter != null) CardFace(painter, look, light, Modifier.fillMaxSize(), RectangleShape, p.name)
 }
 
@@ -1250,8 +1264,9 @@ fun PullFace(p: Pull, modifier: Modifier, lx: Float = .5f, ly: Float = .4f) = Bo
 @Composable
 private fun PackBand(tier: String, outset: Dp, corner: DrawScope.(Size) -> CornerRadius, modifier: Modifier) {
     val period = when (tier) { "t3" -> 6000; "t4" -> 3400; "t5" -> 2600; else -> 0 }
-    val ph = if (period > 0 && !Motion.still) rememberInfiniteTransition(label = "band").animateFloat(0f, 1f, infiniteRepeatable(tween(period, easing = LinearEasing)), label = "b").value else 0f
+    val loop = if (period > 0 && !Motion.still) rememberInfiniteTransition(label = "band").animateFloat(0f, 1f, infiniteRepeatable(tween(period, easing = LinearEasing)), label = "b") else null
     Box(modifier.drawBehind {
+        val ph = loop?.value ?: 0f
         val o = outset.toPx(); val w = size.width + 2 * o; val h = size.height + 2 * o
         fun linear(deg: Float, stops: List<Pair<Float, Color>>, x0: Float = 0f, bw: Float = w) {
             // CSS linear-gradient(<deg>): 0° points up, clockwise; the line runs through the box's middle, as long as the box needs.

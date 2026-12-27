@@ -221,10 +221,10 @@ data class MatchState(
                 players = players,
                 // The source first, so a flavor name it brings is known when its text is read.
                 stack = o.arr("stack").map { e -> val s = e.asJsonObject; val src = s.obj("source")?.let { parseCard(it) }
-                    StackItem(s.int("id") ?: 0, tidy(engineRefs((s.str("text") ?: "").replace(Regex("\\s*\\[Phase: [^\\]]*\\]"), "")).trim()), src, s.int("activatingPlayer") ?: -1, s.bool("ability") == true, s.bool("yielded") == true, refsOf(s, "targets"), noted = notedRefs(s.str("text") ?: "")) },
+                    StackItem(s.int("id") ?: 0, said(engineRefs((s.str("text") ?: "").replace(Regex("\\s*\\[Phase: [^\\]]*\\]"), "")).trim()), src, s.int("activatingPlayer") ?: -1, s.bool("ability") == true, s.bool("yielded") == true, refsOf(s, "targets"), noted = notedRefs(s.str("text") ?: "")) },
                 buttons = Buttons(b?.str("ok"), b?.str("cancel"), b?.bool("okEnabled") == true, b?.bool("cancelEnabled") == true),
-                inputType = o.str("inputType"), selection = selection, prompt = o.obj("prompt")?.let { parsePrompt(it) }?.let { p -> p.copy(message = tidy(p.message), options = p.options.map { it.copy(label = tidy(it.label)) }) },
-                busy = o.bool("busy") == true, message = tidy(o.str("message") ?: ""),
+                inputType = o.str("inputType"), selection = selection, prompt = o.obj("prompt")?.let { parsePrompt(it) }?.let { p -> p.copy(message = said(p.message), options = p.options.map { it.copy(label = said(it.label)) }) },
+                busy = o.bool("busy") == true, message = said(o.str("message") ?: ""),
                 events = o.obj("events")?.arr("items")?.map { parseEvent(it.asJsonObject) } ?: emptyList(),
                 winnerPlayerId = o.int("winnerPlayerId"), draw = o.bool("draw") == true,
                 priorityStop = pv?.str("stop"), hasPriorityView = pv != null, lastActionError = o.str("lastActionError"), controlMode = o.str("controlMode"),
@@ -253,6 +253,9 @@ data class MatchState(
         fun engineRefs(text: String): String = text
             .replace(Regex("\\s*\\((?:\\[{1,2}[^\\[\\]]*\\(\\d+\\)\\]{1,2}(?:,\\s*)?)+\\)"), "")
             .replace(Regex("\\[{1,2}([^\\[\\]]*?)\\s*\\(\\d+\\)\\]{1,2}"), "$1")
+
+        /** [tidy] for a sentence Forge wrote itself (a stack item, a question): with You's own grammar ("You draw two cards."). */
+        private fun said(text: String): String = EngineText.said(tidy(text))
 
         fun tidy(text: String): String = text
             .replace(Regex("Forge AI(\\s*[—–-]\\s*CPU)?"), "CPU")

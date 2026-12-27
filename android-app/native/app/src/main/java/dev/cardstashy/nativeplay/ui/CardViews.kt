@@ -113,10 +113,11 @@ fun CardFace(
         lastDamage = card.damage
     }
     val anchors = LocalAnchors.current
-    val pulse = if (mark == Mark.PICKABLE) rememberInfiniteTransition(label = "pick").animateFloat(.55f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "a").value else 1f
+    // Read only while the rim is drawn: twenty cards to choose from, each built again every frame, is what made a pick stutter.
+    val pulse = if (mark == Mark.PICKABLE && !Motion.still) rememberInfiniteTransition(label = "pick").animateFloat(.55f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "a") else null
     val edge = when {
         mark == Mark.PICKED -> Palette.GoldBright
-        mark == Mark.PICKABLE -> Palette.GoldBright.copy(alpha = pulse)
+        mark == Mark.PICKABLE -> Palette.GoldBright
         card.attacking -> Palette.Red
         card.blocking -> Color(0xFF6FA8DC)
         mark == Mark.PLAYABLE -> Color(0xFF8FDCFF) // site: border #8fdcff, 0 0 18px 2px #5cc8ffa6
@@ -172,7 +173,7 @@ fun CardFace(
             if (mark == Mark.PICKED) Box(Modifier.fillMaxSize().background(Palette.GoldBright.copy(alpha = .22f)))
             if (flash.value > 0f) Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = flash.value)))
         }
-        Box(Modifier.fillMaxSize().border(edgeW, edge, shape))
+        Box(Modifier.fillMaxSize().then(if (pulse != null) Modifier.graphicsLayer { alpha = pulse.value } else Modifier).border(edgeW, edge, shape))
         if (card.damage > 0) Badge("-${card.damage}", Palette.Red, Modifier.align(Alignment.TopEnd).offset(4.dp, (-4).dp))
         val plus = card.counters["P1P1"] ?: card.counters["+1/+1"] ?: 0
         if (card.isCreature && (card.damage > 0 || card.counters.isNotEmpty()) && card.power != null)

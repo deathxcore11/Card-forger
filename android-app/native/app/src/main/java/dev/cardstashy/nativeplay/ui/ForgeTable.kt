@@ -175,6 +175,8 @@ class TableIntents(
     val told: (String) -> Unit = {},
     /** A hand card let go over the table while it takes no taps: played as soon as it may be (true when it is one of yours). */
     val cardSoon: (Int) -> Boolean = { false },
+    /** Phyrexian mana paid with your life: as many 2s as the gold "Pay 4 life" says, then the rest from your lands. */
+    val payLife: () -> Unit = {},
 )
 
 /** The engine phase each light sets a stop on (native-panel.mjs STOP_PHASES). */
@@ -206,6 +208,7 @@ internal const val LET_IT_RESOLVE = "Let it resolve"
 /** native-panel.mjs nativeActionLabel with the hosted short step ("To combat"). */
 internal fun okLabel(st: MatchState): String {
     val raw = st.buttons.ok ?: "OK"
+    AskWords.confirm(st)?.yes?.let { return it }
     if (!Regex("^(ok|auto|cancel|end turn)$", RegexOption.IGNORE_CASE).matches(raw.trim())) return raw
     val mine = st.me.battlefield
     return when {
@@ -249,9 +252,16 @@ internal fun cancelLabel(st: MatchState): String? {
     val raw = st.buttons.cancel?.takeIf { st.buttons.cancelEnabled } ?: return null
     return when {
         st.inputType == "InputPassPriority" && raw.equals("end turn", true) -> "End turn"
+        // Forge's own two words while you declare attackers: every creature goes, and all of them come back.
+        raw.equals("alpha strike", true) -> TableActions.ALL_ATTACK
+        raw.equals("call back", true) -> "Cancel attacks"
         // Better table scene 2: your own trigger's "you may pay": its cancel declines the payment, so it reads Not now (a spell's
         // payment keeps Cancel: that takes the cast back).
+        raw.equals("cancel", true) && AskWords.fee(st) != null -> if (AskWords.fee(st)?.attacks == true) "Don't attack" else "Don't block"
+        raw.equals("cancel", true) && AskWords.tax(st) != null -> "Don't pay"
         raw.equals("cancel", true) && optionalTriggerPay(st) -> "Not now"
+        raw.equals("cancel", true) -> AskWords.turnDown(st) ?: raw
+        raw.equals("no", true) -> AskWords.confirm(st)?.no ?: raw
         else -> raw
     }
 }
@@ -718,7 +728,9 @@ fun ForgeBoard(
                     side = a, life = life, lit = lit, onOpen = commanderOf(cpu)?.let { c -> { onInspect(c) } }) { intents.player(cpu.id) } },
                 grave = { w, h, sp -> GravePile(cpu, w, h, sp, d, onInspect, onGrave = openGrave) })
             PlayerSquare(me, zones.mySquare, profile?.name?.takeIf { it.isNotBlank() } ?: me.name, st.activePlayer == me.id, d, handKey = null,
-                portrait = { a, m, life, lit -> Medallion(me, mine = true, live && me.id in st.selection.players, me.id in st.selection.chosenPlayers, m, d, side = a, life = life, lit = lit) { intents.player(me.id) } },
+                // Phyrexian mana is paid from your life total: while Forge takes that, your portrait takes the tap too.
+                portrait = { a, m, life, lit -> val pays = live && Affordability.lifePay(st) != null
+                    Medallion(me, mine = true, live && me.id in st.selection.players || pays, me.id in st.selection.chosenPlayers, m, d, side = a, life = life, lit = lit) { if (pays) intents.payLife() else intents.player(me.id) } },
                 grave = { w, h, sp -> GravePile(me, w, h, sp, d, onInspect, playable = { markOf(it) == Mark.PLAYABLE }, onCast = { intents.card(it.id) }, onGrave = openGrave) })
             // The CPU's thinking dots: in its square's top right corner, right of its name.
             if (!pod) ThinkDots(Modifier.offset(x = zones.cpuSquare.right.dp - 37.du, y = zones.cpuSquare.y.dp + 1.du).anchorRect("thinkdots"), d)
@@ -1124,6 +1136,7 @@ fun ForgeBoard(
                     TableActions.Press.PLAY -> ({ if (selected != null) { onSelectHand(null); intents.card(selected.id) } else intents.ok() })
                     TableActions.Press.ATTACK_ALL -> ({ intents.attackAll(offered.map { it.id }) })
                     TableActions.Press.NO_BLOCKS -> ({ intents.noBlocks() })
+                    TableActions.Press.LIFE -> ({ intents.payLife() })
                 }
                 // 0.4.60 Z1: the buttons stand in the right strip's bottom corner on every board (a big board's one row 180 above the
                 // bottom ran across your back row once the board took the full height): the gold step at the bottom, the quiet one above
@@ -1176,6 +1189,7 @@ fun ForgeBoard(
                     if (goldShown) TurnCount(d.u, Modifier.align(Alignment.TopEnd).offset(x = -(W - countX), y = countY))
                 }
                 padX = when {
+                    corner.gold?.press == TableActions.Press.LIFE -> if (live) PadAct(corner.gold.label) { intents.payLife() } else null
                     attackAll -> if (live && okOn) PadAct(ok) { intents.ok() } else null
                     oneTarget(st) || onePick(st) -> if (live && st.selection.min == 0 && st.buttons.okEnabled) PadAct("No target") { intents.ok() } else null
                     short && second != null -> if (live) PadAct(second) { intents.cancel() } else null
@@ -1306,7 +1320,8 @@ fun ForgeBoard(
                 if (!paying && st.inputType != null && st.inputType != "InputSelectTargets" && st.inputType != "InputLockUI") { TablePad.castAt = 0L; TablePad.castId = null }
                 if (!paying || autoPaid[0] == st.revision) return@LaunchedEffect
                 if (android.os.SystemClock.uptimeMillis() - TablePad.castAt > 8000 || st.autoPay == false) return@LaunchedEffect
-                if (st.buttons.okEnabled && st.buttons.ok.equals("auto", true)) {
+                // Phyrexian mana is asked first: your land or your life.
+                if (st.buttons.okEnabled && st.buttons.ok.equals("auto", true) && Affordability.lifePay(st) == null) {
                     autoPaid[0] = st.revision; TablePad.castAt = 0L; TablePad.castId = null
                     android.util.Log.i("PadA", "pad cast pays automatically (card ${TablePad.castId}, revision ${st.revision})")
                     intents.ok()
@@ -1359,7 +1374,8 @@ fun ForgeBoard(
             // that its 10 du drop shadow (AskLine) clears the chip too (U3).
             // "Respond to X?" follows M1 on one screen (design thread, 12 Nov): a plain line on the middle line, never a plate over
             // the hand cards you would answer with.
-            val parts = if (tucked) askParts(st) else askText?.takeIf { !dual && it.startsWith("Respond to ") }?.let { AskParts(null, it) }
+            // A yes or no (a shock land's 2 life) and a question your hand answers (a discard, a card to put back) stand there too.
+            val parts = if (tucked) askParts(st) else askText?.takeIf { !dual && (it.startsWith("Respond to ") || AskWords.onTheLine(st)) }?.let { if (it.startsWith("Respond to ")) AskParts(null, it) else askParts(st) ?: AskParts(null, it) }
             if (parts != null) {
                 // Mobile table M1: the question is one plain line on the middle of the table, between the rows and beside the targets
                 // (it was a pill in the hand's strip): centred on the board, ending left of the stack card at its full size.
@@ -2427,16 +2443,18 @@ private fun PlayerSquare(p: Player, box: ZoneLayout.Box, who: String, active: Bo
     val moving = !Motion.still && !calm
     // The two slow loops; in still mode (screenshots) and reduced motion no endless animation runs: one fixed phase instead.
     val loop = if (moving && (low || active)) rememberInfiniteTransition(label = "seat") else null
-    val breath = if (!low) 0f else loop?.animateFloat(0f, 1f, infiniteRepeatable(tween(LOW_BREATH_MS / 2, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "breath")?.value ?: .6f
-    val sweep = if (!active) -1f else loop?.animateFloat(0f, 1f, infiniteRepeatable(tween(TURN_SWEEP_MS, easing = LinearEasing)), label = "sweep")?.value ?: -1f
+    // Both are read only while drawing: one of the two squares is always the active one, so read here they built that whole square
+    // (its picture, its number, its chips) again on every frame of the match.
+    val breathLoop = if (!low) null else loop?.animateFloat(0f, 1f, infiniteRepeatable(tween(LOW_BREATH_MS / 2, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "breath")
+    val sweepLoop = if (!active) null else loop?.animateFloat(0f, 1f, infiniteRepeatable(tween(TURN_SWEEP_MS, easing = LinearEasing)), label = "sweep")
+    fun breath() = if (!low) 0f else breathLoop?.value ?: .6f
     val foe = Color(0xFFFF6A4A)
-    val edge = when { low -> CpuRed.copy(alpha = .7f + .3f * breath); active -> Palette.GoldBright; else -> Color(0x6BE3C070) }
     val sweepPath = remember { Path() }; val sweepMeasure = remember { androidx.compose.ui.graphics.PathMeasure() }; val sweepSeg = remember { Path() }
     Box(Modifier.offset(x = box.x.dp, y = box.y.dp).size(box.w.dp, box.h.dp).anchorRect("square${p.id}")
         .drawBehind {
             val c = SQUARE_CORNER.dp.toPx()
             // Outside the edge: the turn's soft gold halo, or the low red breathing out.
-            val halo = if (low) CpuRed.copy(alpha = .16f + .22f * breath) else if (active) Gold.copy(alpha = .22f) else Color.Transparent
+            val halo = if (low) CpuRed.copy(alpha = .16f + .22f * breath()) else if (active) Gold.copy(alpha = .22f) else Color.Transparent
             if (halo.alpha > 0f) for (i in 1..4) { val o = i * 2.dp.toPx()
                 drawRoundRect(halo.copy(alpha = halo.alpha * (1f - i / 5f)), Offset(-o, -o), Size(size.width + 2 * o, size.height + 2 * o), CornerRadius(c + o), style = Stroke(2.dp.toPx())) }
             // A drop shadow under the glass.
@@ -2452,7 +2470,7 @@ private fun PlayerSquare(p: Player, box: ZoneLayout.Box, who: String, active: Bo
             drawRect(Brush.verticalGradient(listOf(Color(0x14FFF4D8), Color.Transparent), 0f, size.height * .4f))
             // Low life: a red light breathing in from the edge.
             if (low) for (i in 1..5) { val o = i * 2.5f.dp.toPx()
-                drawRoundRect(CpuRed.copy(alpha = (.10f + .14f * breath) * (1f - i / 6f)), Offset(o - 2.5f.dp.toPx(), o - 2.5f.dp.toPx()), Size(size.width - 2 * (o - 2.5f.dp.toPx()), size.height - 2 * (o - 2.5f.dp.toPx())),
+                drawRoundRect(CpuRed.copy(alpha = (.10f + .14f * breath()) * (1f - i / 6f)), Offset(o - 2.5f.dp.toPx(), o - 2.5f.dp.toPx()), Size(size.width - 2 * (o - 2.5f.dp.toPx()), size.height - 2 * (o - 2.5f.dp.toPx())),
                     CornerRadius((c - o).coerceAtLeast(2f)), style = Stroke(2.5f.dp.toPx())) }
             // The turn: a gold bar across the top, fading down into the glass.
             if (active) {
@@ -2464,8 +2482,10 @@ private fun PlayerSquare(p: Player, box: ZoneLayout.Box, who: String, active: Bo
         .drawWithContent {
             drawContent()
             val c = SQUARE_CORNER.dp.toPx(); val w = (if (active || low) 2.dp else 1.dp).toPx()
+            val edge = when { low -> CpuRed.copy(alpha = .7f + .3f * breath()); active -> Palette.GoldBright; else -> Color(0x6BE3C070) }
             drawRoundRect(edge, Offset(w / 2, w / 2), Size(size.width - w, size.height - w), CornerRadius(c - w / 2), style = Stroke(w))
             // The turn's light: a short bright run going round the edge.
+            val sweep = sweepLoop?.value ?: -1f
             if (sweep >= 0f) {
                 sweepPath.reset(); sweepPath.addRoundRect(androidx.compose.ui.geometry.RoundRect(w / 2, w / 2, size.width - w / 2, size.height - w / 2, CornerRadius(c - w / 2)))
                 sweepMeasure.setPath(sweepPath, true); val len = sweepMeasure.length; val run = len * .14f
@@ -2523,7 +2543,7 @@ private fun PlayerSquare(p: Player, box: ZoneLayout.Box, who: String, active: Bo
             Box(Modifier.align(Alignment.BottomStart).padding(start = pad - m(1f), bottom = foot + chipH + v(2.5f)).height((heroSp * HERO_CAP).dp).anchorRect("lifepill${p.id}")
                 .drawBehind {
                     val r = size.maxDimension * .85f
-                    drawCircle(Brush.radialGradient(listOf(glow.copy(alpha = if (low) .26f + .14f * breath else .18f), Color.Transparent), center, r), r, center)
+                    drawCircle(Brush.radialGradient(listOf(glow.copy(alpha = if (low) .26f + .14f * breath() else .18f), Color.Transparent), center, r), r, center)
                     if (lt.beat.value > 0f) drawCircle(Brush.radialGradient(listOf(Color(0xFFE5383B).copy(alpha = .7f * lt.beat.value), Color.Transparent), center, r), r, center)
                 }) {
                 Text("$shown", style = sans(heroSp.sp, FontWeight.Black, tone).copy(fontFeatureSettings = "tnum", letterSpacing = (-.02).em, lineHeight = (heroSp * .86f).sp,
@@ -2624,12 +2644,12 @@ private fun ThinkDots(modifier: Modifier, d: Du) = with(d) {
     if (on <= 0f) return@with
     // Z4 review: still (screenshots, reduced motion) draws the dots at one fixed phase; an endless animation there never lets the
     // test clock go idle.
-    val phase = if (Motion.still) 1f else rememberInfiniteTransition(label = "think").animateFloat(0f, 3f, infiniteRepeatable(tween(1050, easing = LinearEasing)), label = "p").value
+    val phase = if (Motion.still) null else rememberInfiniteTransition(label = "think").animateFloat(0f, 3f, infiniteRepeatable(tween(1050, easing = LinearEasing)), label = "p")
     Row(modifier.graphicsLayer { alpha = on }.clip(RoundedCornerShape(999.dp)).background(Color(0xCC14120E)).border(1.dp, Gold.copy(alpha = .6f), RoundedCornerShape(999.dp))
         .padding(horizontal = 7.du, vertical = 5.du), horizontalArrangement = Arrangement.spacedBy(4.du)) {
         repeat(3) { i ->
-            val k = (1f - kotlin.math.abs(((phase - i + 3f) % 3f) - .5f).coerceAtMost(1f)).coerceIn(.35f, 1f)
-            Box(Modifier.size(5.du).graphicsLayer { alpha = k; translationY = -(k - .35f) * 3.du.toPx() }.clip(CircleShape).background(Color(0xFFFFE7B0)))
+            Box(Modifier.size(5.du).graphicsLayer { val k = (1f - kotlin.math.abs((((phase?.value ?: 1f) - i + 3f) % 3f) - .5f).coerceAtMost(1f)).coerceIn(.35f, 1f)
+                alpha = k; translationY = -(k - .35f) * 3.du.toPx() }.clip(CircleShape).background(Color(0xFFFFE7B0)))
         }
     }
 }
@@ -2714,7 +2734,7 @@ internal fun Medallion(p: Player, mine: Boolean, pickable: Boolean, picked: Bool
     val shown = lt.shown
     val anchors = LocalAnchors.current
     val feelFx = LocalBattlefield.current
-    val pulse = if (pickable && !Motion.still) rememberInfiniteTransition(label = "pick").animateFloat(.55f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "a").value else 1f
+    val pulse = if (pickable && !Motion.still) rememberInfiniteTransition(label = "pick").animateFloat(.55f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "a") else null
     Box(modifier.size(a).then(if (anchors != null) Modifier.onGloballyPositioned { anchors.putRect("orb${p.id}", it.boundsInRoot()) } else Modifier)
         .graphicsLayer { translationY = (if (mine) 1f else -1f) * 14.dp.toPx() * recoil.value; translationX = (if (mine) -1f else 1f) * 6.dp.toPx() * recoil.value
             // Living table F7: the loser's orb is broken off the table; in a draw both dim.
@@ -2724,15 +2744,15 @@ internal fun Medallion(p: Player, mine: Boolean, pickable: Boolean, picked: Bool
         .clickable(enabled = pickable || onOpen != null) { if (pickable) onPick() else onOpen?.invoke() }) {
         Box(Modifier.fillMaxSize().drawBehind {
             drawCircle(Color(0xFF0B0C10), radius = size.minDimension / 2 + 3.du.toPx())
-            if (pickable || picked) drawCircle(Palette.GoldBright.copy(alpha = .5f * pulse), radius = size.minDimension / 2 + 9.du.toPx())
+            if (pickable || picked) drawCircle(Palette.GoldBright.copy(alpha = .5f * (pulse?.value ?: 1f)), radius = size.minDimension / 2 + 9.du.toPx())
         }.clip(CircleShape).background(Color(0xFF1B1B20)).border(2.dp, if (pickable || picked || lit) Palette.GoldBright else if (mine) Color(0xFFFFD98A) else Gold.copy(alpha = .8f), CircleShape).padding(2.du).clip(CircleShape)) {
             if (mine) {
                 val profile by dev.cardstashy.nativeplay.account.Account.profile.collectAsState()
                 // play-player-mat.js practicePlayerPortrait: your profile picture, else the brand mark (brand-idle).
                 val url = profile?.avatarUrl?.takeIf { it.startsWith("http") }
-                if (url == null) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { BrandMark(a * (30f / 52f)) }
+                if (url == null) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { BrandMark(a * (30f / 52f), static = !lit) }
                 url?.let { coil3.compose.AsyncImage(model = it, contentDescription = null, imageLoader = dev.cardstashy.nativeplay.art.CardArt.loader, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-            } else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { BrandMark(a * (30f / 52f)) } // the CPU wears the brand mark
+            } else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { BrandMark(a * (30f / 52f), static = !lit) } // the CPU wears the brand mark; it lives on the side whose turn it is
             if (flash.value > 0f) Box(Modifier.fillMaxSize().background(CpuRed.copy(alpha = .55f * flash.value)))
             if (recoil.value > .3f) Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = .6f * (recoil.value - .3f) / .7f)))
         }
@@ -3817,7 +3837,7 @@ internal fun discardChipStep(lifted: Card?, selected: Int?, hand: List<Card>, pi
  * (null when Forge's line carries no id); [text] what it does; [pick] Forge's own words for what to pick.
  */
 internal data class Asker(val name: String, val cardId: Int?, val text: String, val pick: String)
-private val ASKER_HEAD = Regex("^(.{2,80}?)(?: \\((\\d+)\\))? - (.*)$")
+private val ASKER_HEAD = Regex("^(.{2,80}?)(?: \\((\\d+)\\))? -(?: (.*))?$")
 private val ASKER_FOR = Regex("^Select targets? for (.{2,80}?)(?: \\((\\d+)\\))?\\.?$", RegexOption.IGNORE_CASE)
 private val PICK_LINE = Regex("^(Select|Choose)\\b", RegexOption.IGNORE_CASE)
 internal fun asker(st: MatchState): Asker? {
@@ -3825,10 +3845,15 @@ internal fun asker(st: MatchState): Asker? {
     val lines = st.message.lines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("Targeted:") && !it.startsWith("Parent Targeted:") && !Regex("^\\(\\d+ more can be targeted\\)$").matches(it) }
     val head = lines.firstNotNullOfOrNull { ASKER_HEAD.find(it) } ?: lines.firstNotNullOfOrNull { ASKER_FOR.find(it) } ?: return null
     val name = head.groupValues[1].trim(); if (name.isEmpty()) return null
-    val said = head.groupValues.getOrElse(3) { "" }.trim()
+    // Forge left what it does out ("Victimize (57) - "): the one sentence about targets in the card's own text says it.
+    val said = head.groupValues.getOrElse(3) { "" }.trim().ifEmpty { cardText(st, head.groupValues[2].toIntOrNull(), name)?.split(Regex("(?<=[.])\\s+|\\n"))
+        ?.filter { Regex("\\btargets?\\b", RegexOption.IGNORE_CASE).containsMatchIn(it) }?.singleOrNull()?.trim().orEmpty() }
     val pick = lines.lastOrNull { it != head.value && PICK_LINE.containsMatchIn(it) } ?: said.takeIf { PICK_LINE.containsMatchIn(it) } ?: ""
     return Asker(name, head.groupValues[2].toIntOrNull(), if (PICK_LINE.containsMatchIn(said)) "" else said, pick)
 }
+/** The rules of the card that asks, wherever Forge shows it now (on the stack, in your hand or graveyard, on the table). */
+private fun cardText(st: MatchState, id: Int?, name: String): String? = id?.let { i ->
+    (st.stack.mapNotNull { it.source } + st.players.flatMap { it.hand + it.battlefield + it.graveyard + it.exile + it.command }).firstOrNull { it.id == i && it.name == name && !it.hidden }?.text?.takeIf { it.isNotBlank() } }
 /**
  * M1: the question with its asker's name first, "Optimistic Scavenger: put a +1/+1 counter on target creature." What it does,
  * in Forge's words, when that is one short sentence about a target (a trigger's "Whenever …," and the card's own name at its
@@ -3843,7 +3868,7 @@ internal fun askerBody(a: Asker, plain: String): String {
         .replace(Regex("^[A-Z][A-Za-z' ]{1,24} — "), "").trim()
     Regex("^(?:When|Whenever|At the beginning)\\b[^,]{0,90}, (.+)$", RegexOption.IGNORE_CASE).find(does)?.let { does = it.groupValues[1] }
     if (does.startsWith(a.name, ignoreCase = true)) does = does.drop(a.name.length).trim()
-    val body = if (does.length in 8..ASK_TEXT_MAX && Regex("\\btarget\\b", RegexOption.IGNORE_CASE).containsMatchIn(does) && does.count { it == '.' } <= 1) does
+    val body = if (does.length in 8..ASK_TEXT_MAX && Regex("\\btargets?\\b", RegexOption.IGNORE_CASE).containsMatchIn(does) && does.count { it == '.' } <= 1) does
         else plain.replace(Regex("\\s+for ${Regex.escape(a.name)}$", RegexOption.IGNORE_CASE), "")
     val low = body.trim().trimEnd('.').let { b -> if (b.length > 1 && b[0].isUpperCase() && !b[1].isUpperCase()) b[0].lowercase() + b.drop(1) else b }
     return "$low."
@@ -3861,7 +3886,9 @@ internal const val ASK_TEXT_MAX = 90
 internal fun askLine(st: MatchState): String? {
     if (st.prompt != null) return null
     val input = st.inputType ?: ""
-    val discard = st.selection.cards.isNotEmpty() && Regex("\\bdiscard\\b", RegexOption.IGNORE_CASE).containsMatchIn(st.message)
+    // A yes or no Forge asks with two bare buttons ("Do you want to pay 2 life?", "Use triggered ability of Pilgrim's Eye (40)?").
+    AskWords.confirm(st)?.let { return it.line }
+    val discard = dev.cardstashy.nativeplay.match.TurnClock.discardCount(st) != null
     val picks = st.selection.cards.size + st.selection.targetCards.size + st.selection.players.size + st.selection.stackTargets.size
     val asking = picks > 0 && input !in setOf("InputPassPriority", "InputAttack", "InputBlock", "InputConfirmMulligan", "InputLockUI") && !input.startsWith("InputPayMana") && !discard
     if (asking) {
@@ -3870,12 +3897,13 @@ internal fun askLine(st: MatchState): String? {
         // " - <its rules text>" and then what to do on its own line ("Select 1 creature …(s) to sacrifice."): that last line is the ask.
         val first = lines.drop(1).lastOrNull { Regex("^(Select|Choose)\\b", RegexOption.IGNORE_CASE).containsMatchIn(it) } ?: lines.firstOrNull() ?: ""
         var ask = first.replace(Regex("Forge AI(?:\\s+—[^·\\n]*·?)?"), "CPU").replace(Regex("\\s*\\[Phase: [^\\]]*\\]"), "").trim()
-        if (Regex("legend(ary)? rule|same name|choose .* to keep|keep one", RegexOption.IGNORE_CASE).containsMatchIn(ask)) ask = "Two legendary permanents share a name. Choose the one to keep."
+        // Cards to pick, not targets: AskWords says it, with the card that asks.
+        if (input != "InputSelectTargets" && input != "InputSelectStackItems") return AskWords.pick(st, ask)
         val named = Regex("^(.{2,60}?) - (.+)$").find(ask)
         // Forge picks stack items through two inputs; "Select target noncreature spell" becomes "Choose a noncreature spell on the stack".
         val stackOnly = st.selection.stackTargets.isNotEmpty() && st.selection.targetCards.isEmpty() && st.selection.players.none { it in st.selection.targetPlayers }
         when {
-            (input == "InputSelectTargets" || input == "InputSelectStackItems") && stackOnly -> {
+            stackOnly -> {
                 val src = named?.groupValues?.get(2) ?: ask
                 val what = Regex("\\btarget ([a-z -]{3,40}?(?:spell|ability)(?: or ability)?)\\b", RegexOption.IGNORE_CASE).find(src)?.groupValues?.get(1)
                 ask = if (Regex("\\bcounter target\\b", RegexOption.IGNORE_CASE).containsMatchIn(src)) "Choose a spell to counter"
@@ -3884,28 +3912,31 @@ internal fun askLine(st: MatchState): String? {
             input == "InputSelectTargets" && named != null -> ask = "Choose a target for ${named.groupValues[1]}"
             named != null -> ask = named.groupValues[2]
         }
-        // Forge's "Select 1 creature or planeswalker they control with the highest mana value …(s) to sacrifice." reads as
-        // "Tap a creature or planeswalker to sacrifice" (the table already lights the cards that qualify).
-        Regex("^(?:Select|Choose) (\\d+) (.+?)(?:\\(s\\))? to ([a-z][a-z ]*?)\\.?$", RegexOption.IGNORE_CASE).find(ask)?.let { m ->
-            val n = m.groupValues[1].toInt(); val action = m.groupValues[3].trim()
-            val what = m.groupValues[2].replace(Regex("\\s+(?:(?:they|you) control|with|among|that|from)\\b.*$", RegexOption.IGNORE_CASE), "").trim().ifEmpty { "card" }
-            val verb = if (!Pad.connected.value && onePick(st) && st.selection.cards.all { st.card(it)?.zone == "Battlefield" }) "Tap" else "Choose"
-            ask = if (n == 1) "$verb ${if (Regex("^[aeiou]", RegexOption.IGNORE_CASE).containsMatchIn(what)) "an" else "a"} $what to $action"
-                else "Choose $n ${what.split(" or ").joinToString(" or ") { if (it.endsWith("s")) it else it + "s" }} to $action"
-        }
-        if (ask.isEmpty()) ask = if (input == "InputSelectTargets") "Choose a target" else "Choose a card on the table"
+        if (ask.isEmpty()) ask = "Choose a target"
         ask = if (oneTarget(st) && !Pad.connected.value) ask.replace(Regex("^(Select|Choose) (a )?targets? for", RegexOption.IGNORE_CASE), "Tap a target for") else ask.replace(Regex("^Select\\b"), "Choose")
         // Mobile table M1: a target question always starts with the card that asks it, never a bare "Select target creature".
-        // Never Forge's object ids ("Choose a target for Goblin Guide (45)").
-        asker(st)?.let { a -> return dev.cardstashy.nativeplay.engine.EngineText.dropIds(askerLine(a, if (stackOnly) ask else a.pick.ifEmpty { ask }.replace(Regex("^Select\\b"), "Choose"))) }
-        return dev.cardstashy.nativeplay.engine.EngineText.dropIds(ask)
+        // Never Forge's object ids ("Choose a target for Goblin Guide (45)") or its own filters ("target Creature.YouCtrl").
+        val grave = st.selection.targetCards.let { t -> t.isNotEmpty() && t.all { id -> st.me.graveyard.any { it.id == id } } }
+        fun plain(t: String) = dev.cardstashy.nativeplay.engine.EngineText.plainKind(dev.cardstashy.nativeplay.engine.EngineText.dropIds(t), grave)
+        // Several targets are picked one by one: the line keeps count.
+        val got = st.selection.chosenCards.size + st.selection.chosenPlayers.size
+        val count = if (st.selection.max > 1 && got > 0) " · $got of ${st.selection.max}" else ""
+        asker(st)?.let { a -> return plain(askerLine(a, if (stackOnly) ask else a.pick.ifEmpty { ask }.replace(Regex("^Select\\b"), "Choose"))) + count }
+        return plain(ask) + count
     }
-    // A payment your mana can't finish says so above the hand; Cancel is the way out.
+    // The other side's card asks you to pay ("Counter X unless its controller pays {3}."): what it costs and what happens if you don't.
+    // With nothing to pay it with, it is turned down for you and the line says so.
+    Affordability.unpayableTax(st)?.let { return it }
     // Gaps list 2: your own trigger's optional payment with no mana is declined for you, so the line says that, not "Not enough mana".
-    Affordability.unpayableTrigger(st)?.let { return "$it: not paid, no mana open" }
+    Affordability.unpayableTrigger(st)?.let { return "$it: not paid, ${if (st.selection.actionable.isEmpty()) "no mana open" else "not enough mana"}" }
+    AskWords.taxLine(st)?.let { return it }
+    // Phyrexian mana your lands can't make: Forge takes 2 life in its place, from a tap on your own life total.
+    Affordability.lifePay(st)?.let { l -> return "${l.name?.let { "$it: pay" } ?: "Pay"} ${if (l.last) "your last " else ""}${l.life} life in place of ${l.colour} mana?" }
+    // A payment your mana can't finish says so above the hand; Cancel is the way out.
     Affordability.paying(st)?.takeIf { it.short }?.let { return "Not enough mana" + (it.name?.let { n -> " for $n" } ?: "") }
-    // The cleanup discard (U1): Forge asks it with no prompt and no input name, so this line is the only place that says so.
     if (discard) {
+        // A card that makes you discard says so by name; the cleanup discard (U1, which Forge asks with no prompt and no input name) says to what.
+        AskWords.discard(st)?.let { return it }
         val n = dev.cardstashy.nativeplay.match.TurnClock.discardCount(st) ?: 1
         val to = dev.cardstashy.nativeplay.match.TurnClock.discardTo(st)
         val verb = if (Pad.connected.value) "choose" else "tap"
@@ -4245,6 +4276,7 @@ internal fun askParts(st: MatchState): AskParts? {
     val ask = askLine(st) ?: return null
     // Mobile table M1: the asker Forge names, a trigger's as well as a spell's; its name is drawn once, in the aim colour.
     asker(st)?.let { a -> if (ask.startsWith(a.name + ": ")) return AskParts(a.name, ask.drop(a.name.length + 2).replaceFirstChar { it.uppercase() }) }
+    if (st.inputType != "InputSelectTargets") for (n in listOfNotNull(AskWords.who(st), st.payment?.forName)) { if (ask.startsWith("$n: ")) return AskParts(n, ask.drop(n.length + 2).replaceFirstChar { it.uppercase() }) }
     Regex("^((?:Choose|Tap|Select) (?:a |any )?targets?) for (.+)$").find(ask)?.let { m -> return AskParts(m.groupValues[2].trim(), m.groupValues[1] + ".") }
     val name = pendingCast(st)?.name?.takeIf { it.isNotBlank() }
         ?: if (st.inputType == "InputSelectTargets") Regex("targets? for ([^\n]+)", RegexOption.IGNORE_CASE).find(st.message)?.groupValues?.get(1)?.trim()?.replace(Regex("\\s*\\(\\d+\\)$"), "") else null

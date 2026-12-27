@@ -218,6 +218,7 @@ fun TableScreen(controller: MatchController, onHome: () -> Unit, onRematch: () -
         .onPreviewKeyEvent { if (Pad.connected.value && it.nativeKeyEvent.action == android.view.KeyEvent.ACTION_DOWN) controller.poke(); false }) {
       CompositionLocalProvider(LocalAnchors provides anchors, LocalTableCue provides cue, LocalTablePlan provides cuePlan) {
         PlaymatScene(matId, Modifier.fillMaxSize()) // this match's mat, its own shade, the table root see-through
+        val boardFx = remember(controller) { Battlefield().apply { drawnAbove = true } }
         BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             val k = if (maxHeight >= 600.dp) 1.45f else if (maxHeight >= 480.dp) 1.2f else 1f
             val sizes = Sizes(sidebar = if (maxWidth >= 1000.dp) 280.dp else 168.dp, field = 46.dp * k, land = 36.dp * k, hand = 60.dp * k, back = 20.dp * k)
@@ -237,7 +238,7 @@ fun TableScreen(controller: MatchController, onHome: () -> Unit, onRematch: () -
                     LaunchedEffect(Unit) { TableEmotes.start(this) }
                     DisposableEffect(Unit) { onDispose { TableEmotes.destroy() } }
                     CompositionLocalProvider(LocalMatchClock provides controller.clock.collectAsState().value, LocalTrigger provides trig, LocalTravel provides (travel ?: landing), LocalFlights provides listOfNotNull(landing, travel),
-                        LocalLastMoves provides controller.moves.collectAsState().value, LocalHeld provides controller.held.collectAsState().value) {
+                        LocalLastMoves provides controller.moves.collectAsState().value, LocalHeld provides controller.held.collectAsState().value, LocalBattlefield provides boardFx) {
                     ForgeBoard(st, live && beat == null && trig == null && travel == null, controller.intents, selectedHand, { selectedHand = it }, { inspect = it }, { menu = true },
                         handOrder, { handOrder = it }, menu = matchMenu, afk = if (DualScreen.active) afk else null, onAbility = onAbility,
                         abilityOpen = inspect?.id?.takeIf { abilityNow != null }) {
@@ -251,6 +252,8 @@ fun TableScreen(controller: MatchController, onHome: () -> Unit, onRematch: () -
             if (!tossGone && (stage == Stage.TOSS || stage == Stage.MULLIGAN)) toss?.let { t -> TossScreen(t, cpuPlate, onDone = { controller.tossFinished() }, you = youPlate, leaving = stage != Stage.TOSS) { tossGone = true } }
             // Better table scene 7: the turn banner waits for a hit still landing on a player, then plays its own time.
             WaitedBanner(banner)
+            // Your new card comes in over the banner, so you see what you drew.
+            if (stage == Stage.PLAYING || stage == Stage.FINISHED) DrawnLayer(boardFx)
         }
         ((if (DualScreen.active) null else afk) ?: note)?.let { Text(it, style = Type.Label.copy(color = Color(0xFFFFB4A8), fontSize = 14.sp), modifier = Modifier.align(Alignment.TopCenter).padding(top = 96.dp)
             .clip(RoundedCornerShape(999.dp)).background(Color(0xD90C0C0E)).border(1.dp, Palette.Red, RoundedCornerShape(999.dp)).padding(horizontal = 16.dp, vertical = 8.dp)) }

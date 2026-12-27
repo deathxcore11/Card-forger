@@ -12,7 +12,7 @@ class SacrificeAskTest {
 
     @Test fun saysWhatToDo() {
         assertEquals("InputSelectCardsFromList", st.inputType)
-        assertEquals("Tap a creature or planeswalker to sacrifice", askLine(st))
+        assertEquals("Break Under Pressure: tap a creature or planeswalker to sacrifice", askLine(st))
     }
 
     @Test fun theTapCommitsSoNoDeadOk() {

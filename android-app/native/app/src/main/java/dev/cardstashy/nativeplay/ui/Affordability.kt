@@ -11,6 +11,7 @@ object Affordability {
     private val COST_BENDERS = Regex("\\bcosts?\\b[^.]*\\bless\\b|\\breduc|without paying|rather than pay|alternative|convoke|delve|improvise|affinity|evoke|emerge|offering|assist|spectacle|surge|prowl|\\bdash\\b|blitz|madness|foretell|\\bplot\\b|bestow|mutate|overload|prototype|flashback|escape|unearth|cycling|channel|ninjutsu|morph|disguise|\\bwarp\\b|sneak|freerunning|impending|mayhem|from your hand|discard this card|exile this card|reveal this card", RegexOption.IGNORE_CASE)
     private val MANA_SYMBOL = Regex("^(?:\\d+|[WUBRGC])$")
     private val TABLE_BENDERS = Regex("\\bcosts?\\b[^.]*\\bless\\b|\\breduc|without paying|rather than pay|alternative cost|as though it were mana|spend mana as though|convoke|improvise|affinity|\\bdelve\\b", RegexOption.IGNORE_CASE)
+    private val MANA_BENDERS = Regex("as though it were mana|spend mana as though|convoke|improvise|\\bdelve\\b", RegexOption.IGNORE_CASE)
     private val WUBRGC = "WUBRGC".map { it.toString() }
     private fun Card.has(t: String) = Regex("\\b$t\\b").containsMatchIn(type)
 
@@ -64,6 +65,28 @@ object Affordability {
 
     private fun surface(st: MatchState): List<Card> = st.players.flatMap { it.battlefield + it.hand + it.graveyard + it.exile + it.command }
 
+    /** Every way your permanents (of those, [only]) can make mana now, one entry per source; null when one of them, or a rule on the [table], is past this reader. */
+    private fun sourcesOf(table: List<Card>, st: MatchState, only: Set<Int>? = null): List<List<List<List<String>>>>? {
+        // An open payment ([only]) has its price already: what makes a spell cheaper no longer matters, only what lets other mana pay it.
+        if (if (only != null) table.any { MANA_BENDERS.containsMatchIn(it.text) } else table.any { it.hidden || TABLE_BENDERS.containsMatchIn(it.text) }) return null
+        val sources = ArrayList<List<List<List<String>>>>()
+        for (c in table) { if (c.controller != st.viewer || c.zone != "Battlefield" || only != null && c.id !in only) continue; val o = manaSources(c, c.tapped) ?: landCeiling(c) ?: return null; if (o.isNotEmpty()) sources += o }
+        return sources.takeUnless { it.size > 14 || it.fold(1L) { a, o -> a * o.size } > 4096 }
+    }
+    private fun floating(pool: Map<String, Int>) = pool.flatMap { (c, n) -> List(maxOf(0, n)) { listOf(c.uppercase()) } }
+
+    /** Whether some way of tapping [sources], plus the [floating] mana, makes [generic] mana and one mana for each of [pips] (the colours each may be paid with). */
+    private fun canPay(generic: Int, pips: List<Set<String>>, floating: List<List<String>>, sources: List<List<List<List<String>>>>): Boolean {
+        fun pays(tokens: List<List<String>>): Boolean {
+            if (tokens.size < generic + pips.size) return false
+            val used = BooleanArray(tokens.size)
+            fun fit(i: Int): Boolean { if (i == pips.size) return true; for (k in tokens.indices) if (!used[k] && tokens[k].any { it in pips[i] }) { used[k] = true; if (fit(i + 1)) return true; used[k] = false }; return false }
+            return fit(0)
+        }
+        fun walk(i: Int, tokens: List<List<String>>): Boolean = if (i == sources.size) pays(tokens) else sources[i].any { opt -> walk(i + 1, tokens + opt) }
+        return walk(0, floating)
+    }
+
     /** provenUnaffordable(): true only when no way of tapping your sources (plus floating mana) can pay the card's printed cost. */
     fun provenUnaffordable(card: Card, st: MatchState, pool: Map<String, Int>): Boolean {
         if (card.hidden || card.zone != "Hand" || card.has("Land") || costBends(card)) return false
@@ -71,21 +94,9 @@ object Affordability {
         if (symbols.isEmpty() || !symbols.all { MANA_SYMBOL.matches(it) }) return false
         val generic = symbols.filter { Regex("\\d").containsMatchIn(it) }.sumOf { it.toInt() }; val colored = symbols.filter { !Regex("\\d").containsMatchIn(it) }
         val all = surface(st)
-        val table = all.filter { it.zone == "Battlefield" || it.zone == "Command" }
-        if (table.any { it.hidden || TABLE_BENDERS.containsMatchIn(it.text) }) return false
+        val sources = sourcesOf(all.filter { it.zone == "Battlefield" || it.zone == "Command" }, st) ?: return false
         if (all.any { it.zone == "Hand" && it.controller == st.viewer && it.id != card.id && Regex("from your hand[^.]*:\\s*add|:\\s*add[^.]*\\bfrom your hand", RegexOption.IGNORE_CASE).containsMatchIn(it.text) }) return false
-        val floating = pool.flatMap { (c, n) -> List(maxOf(0, n)) { listOf(c.uppercase()) } }
-        val sources = ArrayList<List<List<List<String>>>>()
-        for (c in table) { if (c.controller != st.viewer || c.zone != "Battlefield") continue; val o = manaSources(c, c.tapped) ?: landCeiling(c) ?: return false; if (o.isNotEmpty()) sources += o }
-        if (sources.size > 14 || sources.fold(1L) { a, o -> a * o.size } > 4096) return false
-        fun pays(tokens: List<List<String>>): Boolean {
-            if (tokens.size < generic + colored.size) return false
-            val used = BooleanArray(tokens.size)
-            fun fit(i: Int): Boolean { if (i == colored.size) return true; for (k in tokens.indices) if (!used[k] && colored[i] in tokens[k]) { used[k] = true; if (fit(i + 1)) return true; used[k] = false }; return false }
-            return fit(0)
-        }
-        fun walk(i: Int, tokens: List<List<String>>): Boolean = if (i == sources.size) pays(tokens) else sources[i].any { opt -> walk(i + 1, tokens + opt) }
-        return !walk(0, floating)
+        return !canPay(generic, colored.map { setOf(it) }, floating(pool), sources)
     }
 
     /** Explains itself E1: one mana of a cost as a pip: its colour ("W", "U", "B", "R", "G", "C") or "1" for one generic mana, and whether your open mana covers it. */
@@ -109,13 +120,8 @@ object Affordability {
         val generic = symbols.filter { Regex("\\d").containsMatchIn(it) }.sumOf { it.toInt() }; val colored = symbols.filter { !Regex("\\d").containsMatchIn(it) }
         if (generic + colored.size > 10) return null
         val all = surface(st)
-        val table = all.filter { it.zone == "Battlefield" || it.zone == "Command" }
-        if (table.any { it.hidden || TABLE_BENDERS.containsMatchIn(it.text) }) return null
+        val sources = sourcesOf(all.filter { it.zone == "Battlefield" || it.zone == "Command" }, st) ?: return null
         if (all.any { it.zone == "Hand" && it.controller == st.viewer && it.id != card.id && Regex("from your hand[^.]*:\\s*add|:\\s*add[^.]*\\bfrom your hand", RegexOption.IGNORE_CASE).containsMatchIn(it.text) }) return null
-        val floating = pool.flatMap { (c, n) -> List(maxOf(0, n)) { listOf(c.uppercase()) } }
-        val sources = ArrayList<List<List<List<String>>>>()
-        for (c in table) { if (c.controller != st.viewer || c.zone != "Battlefield") continue; val o = manaSources(c, c.tapped) ?: landCeiling(c) ?: return null; if (o.isNotEmpty()) sources += o }
-        if (sources.size > 14 || sources.fold(1L) { a, o -> a * o.size } > 4096) return null
         // The best cover over every way of tapping: most mana covered, and among those the most coloured pips.
         var best: Pair<BooleanArray, Int>? = null
         fun score(c: BooleanArray, g: Int) = (c.count { it } + g) * 100 + c.count { it }
@@ -131,7 +137,7 @@ object Affordability {
             fit(0)
         }
         fun walk(i: Int, tokens: List<List<String>>) { if (i == sources.size) cover(tokens) else sources[i].forEach { opt -> walk(i + 1, tokens + opt) } }
-        walk(0, floating)
+        walk(0, floating(pool))
         val (got, g) = best ?: return null
         // In the order the cost is printed: the plain part first, then the coloured pips.
         val pips = List(generic) { Pip("1", it < g) } + colored.mapIndexed { i, c -> Pip(c, got[i]) }
@@ -144,15 +150,92 @@ object Affordability {
     data class Paying(val short: Boolean, val name: String?, val forCard: Int?)
     fun paying(st: MatchState): Paying? {
         if (st.inputType?.startsWith("InputPayMana") != true) return null
-        val lines = st.message.split("\n").map { it.trim() }.filter { it.isNotEmpty() }
-        val owed = lines.firstOrNull { Regex("^pay mana cost:", RegexOption.IGNORE_CASE).containsMatchIn(it) }
-        val remaining = costText(st.payment?.remaining) ?: costText(owed?.replace(Regex("^pay mana cost:", RegexOption.IGNORE_CASE), ""))
+        val remaining = owed(st)
         val ref = st.payment?.forCard; val card = ref?.let { id -> surface(st).firstOrNull { it.id == id && !it.hidden } }
         val name = card?.name ?: st.payment?.forName?.trim()?.takeIf { it.isNotEmpty() }
-        val pool = st.me.mana.values.any { it > 0 }; val sources = st.selection.actionable.isNotEmpty()
-        val autoOff = (st.buttons.ok ?: "").equals("auto", true) && !st.buttons.okEnabled
-        return Paying(remaining != null && (autoOff || !pool && !sources), name, ref)
+        return Paying(remaining != null && manaStuck(st) && lifePay(st) == null, name, ref)
     }
+    /** What is still owed on the open payment, "{3}{G/P}"; null when Forge's line has none. */
+    private fun owed(st: MatchState): String? = costText(st.payment?.remaining) ?: costText(st.message.split("\n").map { it.trim() }
+        .firstOrNull { Regex("^pay mana cost:", RegexOption.IGNORE_CASE).containsMatchIn(it) }?.replace(Regex("^pay mana cost:", RegexOption.IGNORE_CASE), ""))
+    /**
+     * Mana alone can't finish the open payment: there is nothing to tap and nothing floating, or Forge's Auto is off. Forge decides Auto once,
+     * as the payment opens; what is still owed after life or a land has paid a part of it can be yours to finish, so the sources Forge lists
+     * for it are counted again.
+     */
+    private fun manaStuck(st: MatchState): Boolean = if ((st.buttons.ok ?: "").equals("auto", true)) !st.buttons.okEnabled && owed(st)?.let { covers(st, symbolsOf(it)) } != true
+        else st.me.mana.values.none { it > 0 } && st.selection.actionable.isEmpty()
+    /** A payment Forge has just opened and not yet worked out: Auto off or on, but nothing listed to pay it with. True for a few ms of every one (MatchController.poll). */
+    fun opening(st: MatchState): Boolean = st.prompt == null && !st.busy && st.inputType?.startsWith("InputPayMana") == true && st.selection.actionable.isEmpty() && st.selection.cards.isEmpty() && st.me.mana.values.none { it > 0 }
+    /** The symbols of a cost, "3", "G/P". */
+    private fun symbolsOf(cost: String) = Regex("\\{([^}]+)\\}").findAll(cost).map { it.groupValues[1].uppercase() }.toList()
+
+    /** A cost's symbols as this reader pays them: how many of any mana, and the colours each other one takes; null for one it can't read ({X}, {S}, {2/W}). */
+    private fun parts(symbols: List<String>): Pair<Int, List<Set<String>>>? {
+        var generic = 0; val pips = ArrayList<Set<String>>()
+        for (s in symbols) { val n = s.toIntOrNull(); if (n != null) { generic += n; continue }
+            val of = s.split("/"); if (of.any { it != "P" && it !in WUBRGC }) return null
+            pips += of.filter { it != "P" }.toSet().ifEmpty { return null } }
+        return generic to pips
+    }
+    /** Whether your floating mana and the sources Forge lists for the open payment (without [but]) can pay [symbols]; null when a symbol, a source or the table is past this reader. */
+    private fun covers(st: MatchState, symbols: List<String>, but: Int? = null): Boolean? {
+        val (generic, pips) = parts(symbols) ?: return null
+        val sources = sourcesOf(surface(st).filter { (it.zone == "Battlefield" || it.zone == "Command") && it.id != but }, st, st.selection.actionable) ?: return null
+        return canPay(generic, pips, floating(st.me.mana), sources)
+    }
+
+    /**
+     * The land (or rock, or creature) to tap next for what the open payment still owes, when Forge's Auto won't finish it: the one that can do
+     * least, as long as the others still pay the rest. Null when that is not certain.
+     */
+    fun tapNext(st: MatchState): Int? {
+        val symbols = symbolsOf(owed(st) ?: return null)
+        if (st.prompt != null || covers(st, symbols) != true) return null
+        val open = st.me.battlefield.filter { it.id in st.selection.actionable }.mapNotNull { c -> manaSources(c, c.tapped)?.takeIf { it.isNotEmpty() }?.let { c to it } }
+        return open.sortedWith(compareBy({ (_, o) -> o.flatten().flatten().distinct().size }, { (c, _) -> !c.has("Land") })).firstOrNull { (c, o) ->
+            o.any { made -> val rest = symbols.toMutableList()
+                made.all { m -> val i = rest.indexOfFirst { s -> s.toIntOrNull() == null && s.split("/").any { it in m } }.takeIf { it >= 0 } ?: rest.indexOfFirst { (it.toIntOrNull() ?: 0) > 0 }
+                    if (i < 0) false else { val n = rest[i].toIntOrNull(); if (n != null && n > 1) rest[i] = "${n - 1}" else rest.removeAt(i); true } } && covers(st, rest, but = c.id) == true }
+        }?.first?.id
+    }
+
+    /**
+     * Phyrexian mana: while a cost with a {U/P} in it is open, Forge takes 2 life in its place, from a tap on your own life total (with
+     * K'rrik, for a black mana too). [taps] is how many symbols life pays: the fewest that leave your open mana able to finish the cost, or
+     * one at a time while mana alone could ([need] false). Seen on the real engine 26 Dec: with one Swamp open, Gitaxian Probe glowed, then
+     * the table said "Not enough mana for Gitaxian Probe" and offered only Cancel. Null when even life can't finish it.
+     */
+    data class LifePay(val name: String?, val taps: Int, val colour: String, val need: Boolean, val last: Boolean) { val life get() = taps * 2 }
+    private val LIFE_ASK = Regex("your life total to pay life for ([a-z ]+? mana)", RegexOption.IGNORE_CASE)
+    private val COLOURS = mapOf("W" to "white", "U" to "blue", "B" to "black", "R" to "red", "G" to "green")
+    fun lifePay(st: MatchState): LifePay? {
+        if (st.prompt != null || st.inputType?.startsWith("InputPayMana") != true) return null
+        val asked = LIFE_ASK.find(st.message)?.groupValues?.get(1) ?: return null
+        val symbols = symbolsOf(owed(st) ?: return null)
+        val black = asked.contains("black", true)
+        val byLife = symbols.filter { "P" in it.split("/") }.ifEmpty { if (black) symbols.filter { it == "B" } else emptyList() } + if (black) symbols.filter { it == "B" && symbols.any { s -> "P" in s.split("/") } } else emptyList()
+        // Forge takes the life once the whole cost is paid, so what you have said yes to is not off your total yet: "(2 life paid for phyrexian mana)".
+        val left = st.me.life - (Regex("\\((\\d+) life paid").find(st.message)?.groupValues?.get(1)?.toIntOrNull() ?: 0)
+        val most = minOf(byLife.size, left / 2); if (most < 1) return null
+        val need = manaStuck(st)
+        val rest = symbols.toMutableList()
+        val taps = if (!need) 1 else (1..most).firstOrNull { k -> rest.remove(byLife[k - 1]); covers(st, rest) != false } ?: return null
+        val name = st.payment?.forCard?.let { id -> surface(st).firstOrNull { it.id == id && !it.hidden } }?.name ?: st.payment?.forName?.trim()?.takeIf { it.isNotEmpty() }
+        val colour = byLife.take(taps).flatMap { s -> s.split("/").mapNotNull { COLOURS[it] } }.distinct().joinToString(" or ").ifEmpty { "Phyrexian" }
+        return LifePay(name, taps, colour, need, last = left == taps * 2)
+    }
+
+    /**
+     * The other side's "unless its controller pays {3}", or their Propaganda's {2} for each creature you attack with, and nothing of yours can
+     * pay it: what the table says as it is turned down for you ("Mana Leak: not paid, not enough mana").
+     */
+    fun unpayableTax(st: MatchState): String? {
+        if (st.prompt != null || !st.buttons.cancelEnabled || paying(st)?.short != true || AskWords.fee(st) == null && AskWords.tax(st)?.mine != false) return null
+        return if (broke(st)) AskWords.notPaid(st) else null
+    }
+    /** Nothing Forge lists for the open payment, or not enough of it by this reader's own count. */
+    private fun broke(st: MatchState) = st.selection.actionable.isEmpty() && st.selection.cards.isEmpty() && st.me.mana.values.none { it > 0 } || owed(st)?.let { covers(st, symbolsOf(it)) } == false
 
     /**
      * specs/match-table-master.md OPTIONAL PAY TRIGGERS (Randall 10 Nov, Spellbook Vendor "you may pay {1}" with no mana): your own
@@ -163,7 +246,7 @@ object Affordability {
         if (st.prompt != null || !st.buttons.cancelEnabled || paying(st)?.short != true) return null
         val top = st.stack.firstOrNull() ?: return null
         val src = top.source ?: return null
-        return src.name.takeIf { top.ability && top.controller == st.viewer && src.id == st.payment?.forCard }
+        return src.name.takeIf { top.ability && top.controller == st.viewer && src.id == st.payment?.forCard && (AskWords.tax(st) == null || broke(st)) }
     }
 
     /** owesAttack(): only a must-attack creature that could attack now still owes one. */

@@ -86,7 +86,7 @@ internal fun TodayPack(pack: TodayPackArt, game: CardGame, screen: Dp, onOpen: (
     val still = Motion.still
     val enter = remember { Animatable(if (still) 1f else 0f) }
     LaunchedEffect(Unit) { if (!still) enter.animateTo(1f, tween(500, easing = CubicBezierEasing(.25f, .1f, .25f, 1f))) }
-    val sheen = if (still) 1.3f else rememberInfiniteTransition(label = "sheen").animateFloat(1.3f, -.3f, infiniteRepeatable(tween(4200, easing = CubicBezierEasing(.42f, 0f, .58f, 1f)), RepeatMode.Restart), label = "x").value
+    val sheen = if (still) null else rememberInfiniteTransition(label = "sheen").animateFloat(1.3f, -.3f, infiniteRepeatable(tween(4200, easing = CubicBezierEasing(.42f, 0f, .58f, 1f)), RepeatMode.Restart), label = "x")
     val shape = RoundedCornerShape(4.dp)
     Box(Modifier.width(if (screen >= 900.dp) 76.dp else 64.dp).aspectRatio(400f / 734f)
         .graphicsLayer { val e = enter.value; alpha = e; rotationZ = -14f + 8f * e; translationY = (1f - e) * 10.dp.toPx() }
@@ -100,7 +100,7 @@ internal fun TodayPack(pack: TodayPackArt, game: CardGame, screen: Dp, onOpen: (
         .drawWithContent {
             drawContent()
             // .today-pack::after: linear-gradient(105deg, transparent 30%, #fff5 46%, transparent 62%) at 260 % width, sliding 130 % → -30 %.
-            val w = size.width * 2.6f; val x0 = (size.width - w) * sheen
+            val w = size.width * 2.6f; val x0 = (size.width - w) * (sheen?.value ?: 1.3f)
             val rad = Math.toRadians(105.0 - 90.0); val dx = (Math.cos(rad) * w).toFloat(); val dy = (Math.sin(rad) * w).toFloat()
             drawRect(Brush.linearGradient(.30f to Color.Transparent, .46f to Color.White.copy(alpha = .33f), .62f to Color.Transparent,
                 start = Offset(x0, size.height / 2 - dy / 2), end = Offset(x0 + dx, size.height / 2 + dy / 2)))

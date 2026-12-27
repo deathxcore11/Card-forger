@@ -702,9 +702,9 @@ private fun ConsoleNote(text: String, foot: Boolean = false) =
 internal const val NEWEST_NOTES = 5
 internal val WHATS_NEW = listOf(
     "Play" to "Play has a new home: your deck up front with its own cards and one Play button, and the page turns through the decks you have. Lost Memories and Duel Summoner are no longer in the app; what you saved in them is kept on this phone.",
-    "Match start" to "Press Play and the match opens at once. Both decks slide in, the seal lands between them, and they close into the two faces of the coin that is tossed.",
-    "Match table" to "The table takes your next card while the last one is still landing. A card you drag up a moment early is played as soon as it can be, and a touch hurries your own spell.",
-    "Blocks" to "When the rules refuse your blocks the table says why, for example that a creature with menace needs two blockers. The free Sultai Arisen deck starts a match again.",
+    "Match start" to "Press Play and the match opens at once. Both decks slide in, the seal lands between them, and they close into the two faces of the coin that is tossed. The free Sultai Arisen deck starts a match again.",
+    "Match table" to "The table takes your next card while the last one is still landing. A card you drag up a moment early is played as soon as it can be, a touch hurries your own spell, and the table no longer builds itself again while nothing moves.",
+    "Questions" to "The table asks in plain words, with the card that asks and what happens if you don\u2019t: Rhystic Study: pay 1 or CPU may draw a card. You can pay 2 life for Phyrexian mana, an attacker you can\u2019t pay for stays back by itself, a deck search shows each card once, and refused blocks say why.",
     "Smoother" to "Every page slides or melts into the next while the menu stands still. The menu has plain new symbols, and the wallet shows your level as a thin gold ring.",
     "Packs" to "Packs: the pack you open is the real booster wherever a photo of it exists, the same pack Home shows, in the opener, as it tears and on the Play tiles; the drawn wrapper only when there is no photo. Counts of one read 1 card, 1 deck.",
     "Collection" to "Collection: a Magic card you added by name only now shows the card\u2019s picture, marked Any printing, until you pick its exact printing; its price and set stay blank until then. Opening it says what to do instead of showing an empty page.",

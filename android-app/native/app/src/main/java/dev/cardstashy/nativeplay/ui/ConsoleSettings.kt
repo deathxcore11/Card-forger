@@ -497,8 +497,9 @@ private fun ConsolePicBox(r: ConsoleRow?, icon: ImageVector, scale: Float, modif
 private fun ConsolePicture(r: ConsoleRow, icon: ImageVector) {
     val context = LocalContext.current
     val still = Motion.still || remember { Playmats.reduced(context) }
-    // One clock, 0..1 every 2.4 s, for whichever picture moves.
-    val t = if (still) .35f else rememberInfiniteTransition(label = "console").animateFloat(0f, 1f, infiniteRepeatable(tween(2400, easing = LinearEasing), RepeatMode.Restart), label = "t").value
+    // One clock, 0..1 every 2.4 s, for whichever picture moves; read only while that picture is drawn.
+    val clock = if (still || r.pic == ConsolePic.ICON || r.pic == ConsolePic.THEME || r.pic == ConsolePic.GRID) null else rememberInfiniteTransition(label = "console").animateFloat(0f, 1f, infiniteRepeatable(tween(2400, easing = LinearEasing), RepeatMode.Restart), label = "t")
+    fun t() = clock?.value ?: .35f
     val gold = Site.Gold
     when (r.pic) {
         ConsolePic.ICON -> Icon(icon, 42.dp, gold)
@@ -530,21 +531,22 @@ private fun ConsolePicture(r: ConsoleRow, icon: ImageVector) {
         }
         ConsolePic.GLOW -> {
             // Table and match effects: no glow, a glow, a glow that breathes.
-            val pulse = if (r.level >= 2) .55f + .2f * kotlin.math.sin(t * 2 * Math.PI).toFloat() else .5f
-            Box(Modifier.size(width = 41.dp, height = 58.dp).then(if (r.level >= 1) Modifier.glow(Rule.Console.CardRim, pulse, if (r.level >= 2) .22f else .1f, if (r.level >= 2) .16f else .07f, .2f, if (r.level >= 2) 16.dp else 9.dp) else Modifier)
-                .drawBehind { sampleCard(this) })
+            Box(Modifier.size(width = 41.dp, height = 58.dp).drawBehind {
+                val pulse = if (r.level >= 2) .55f + .2f * kotlin.math.sin(t() * 2 * Math.PI).toFloat() else .5f
+                if (r.level >= 1) drawGlow(Rule.Console.CardRim, pulse, if (r.level >= 2) .22f else .1f, if (r.level >= 2) .16f else .07f, .2f, if (r.level >= 2) 16.dp else 9.dp)
+                sampleCard(this) })
         }
         ConsolePic.FOIL -> Box(Modifier.size(width = 41.dp, height = 58.dp).drawWithContent {
             sampleCard(this)
             if (r.on) clipPath(Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, size.width, size.height, CornerRadius(6.dp.toPx()))) }) {
                 // The foil's sheen: three bands sliding across the face.
-                val x = size.width * (-1.2f + 2.4f * t)
+                val x = size.width * (-1.2f + 2.4f * t())
                 drawRect(Brush.linearGradient(0f to Color.Transparent, .4f to Rule.Console.SheenPink, .5f to Rule.Console.SheenBlue, .6f to Rule.Console.SheenGold, 1f to Color.Transparent,
                     start = Offset(x, 0f), end = Offset(x + size.width * 1.4f, size.height * .7f)))
             }
         })
         ConsolePic.DEPTH -> Box(Modifier.size(width = 41.dp, height = 58.dp).graphicsLayer {
-            if (r.on) { rotationY = -24f + (if (still) 0f else 8f * kotlin.math.sin(t * 2 * Math.PI).toFloat()); rotationX = 8f; cameraDistance = 10f * density }
+            if (r.on) { rotationY = -24f + (if (still) 0f else 8f * kotlin.math.sin(t() * 2 * Math.PI).toFloat()); rotationX = 8f; cameraDistance = 10f * density }
         }.drawBehind { if (r.on) drawRoundRect(Rule.Console.CardShade, Offset(10.dp.toPx(), 12.dp.toPx()), size, CornerRadius(6.dp.toPx())); sampleCard(this) })
         ConsolePic.VOLUME -> {
             // Five bars: as tall as the volume, moving while there is sound, flat when there is none.
@@ -553,14 +555,14 @@ private fun ConsolePicture(r: ConsoleRow, icon: ImageVector) {
                 val gap = size.width * .06f; val w = (size.width - gap * 4) / 5
                 val full = size.height * (r.level / 100f).coerceIn(.2f, 1f)
                 for (i in 0 until 5) {
-                    val k = if (!loud) .08f else if (still) listOf(.5f, .9f, .65f, 1f, .4f)[i] else .25f + .75f * kotlin.math.abs(kotlin.math.sin((t * 2.4f + listOf(0f, .2f, .45f, .1f, .3f)[i]) * Math.PI)).toFloat()
+                    val k = if (!loud) .08f else if (still) listOf(.5f, .9f, .65f, 1f, .4f)[i] else .25f + .75f * kotlin.math.abs(kotlin.math.sin((t() * 2.4f + listOf(0f, .2f, .45f, .1f, .3f)[i]) * Math.PI)).toFloat()
                     drawRoundRect(gold, Offset(i * (w + gap), size.height - full * k), Size(w, full * k), CornerRadius(2.dp.toPx()))
                 }
             }
         }
         ConsolePic.BUZZ -> {
-            val shake = if (r.on && !still) kotlin.math.sin(t * 2 * Math.PI * 5).toFloat() else 0f
-            Icon(SiteIcons.Vibrate, 46.dp, gold, Modifier.alpha(if (r.on) 1f else .45f).graphicsLayer { translationX = shake * 2.dp.toPx(); rotationZ = shake * 3f })
+            Icon(SiteIcons.Vibrate, 46.dp, gold, Modifier.alpha(if (r.on) 1f else .45f).graphicsLayer { val shake = if (r.on && !still) kotlin.math.sin(t() * 2 * Math.PI * 5).toFloat() else 0f
+                translationX = shake * 2.dp.toPx(); rotationZ = shake * 3f })
         }
     }
 }

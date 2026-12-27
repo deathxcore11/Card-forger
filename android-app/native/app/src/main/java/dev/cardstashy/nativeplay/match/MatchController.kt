@@ -116,7 +116,7 @@ class MatchController(private val scope: CoroutineScope, val input: String, priv
 
     /** forge-table.mjs switchMode: Smart or Full Control; auto-pay keeps your own setting (the engine resets it on a switch, so it is put back). */
     fun setMode(mode: String) {
-        val keep = latest?.autoPay
+        val keep = if (autoPayHeld != AutoPayHeld.NO) true else latest?.autoPay
         if (!setting("controlMode") { addProperty("value", mode) }) return
         if (keep == null) return
         scope.launch {
@@ -207,7 +207,7 @@ class MatchController(private val scope: CoroutineScope, val input: String, priv
     @Volatile private var declaredFrom: MatchState? = null
     private suspend fun awaitLive(): Boolean = withTimeoutOrNull(4000) { _live.first { it } } != null
     private suspend fun awaitSettled(from: Long): Boolean = withTimeoutOrNull(4000) { while (true) { val l = latest; if (l != null && l.revision > from && !l.busy && !_sending.value) break; delay(50) }; true } == true
-    fun setAutoPay(on: Boolean) { setting("autoPay") { addProperty("value", on) } }
+    fun setAutoPay(on: Boolean) { autoPayHeld = AutoPayHeld.NO; setting("autoPay") { addProperty("value", on) } }
     /** Forge's own yield on a triggered ability: passes while it is on top, until your next turn. */
     fun yieldSource(id: Int, on: Boolean) { setting("yieldSource") { addProperty("id", id); addProperty("value", on) } }
 
@@ -223,7 +223,7 @@ class MatchController(private val scope: CoroutineScope, val input: String, priv
         return true
     }
     val intents by lazy { dev.cardstashy.nativeplay.ui.TableIntents(card = { card(it) }, stack = { stackItem(it) }, player = { player(it) }, ok = { ok() }, cancel = { cancel() }, reply = { id, v, i, a -> reply(id, v, i, a) },
-        stop = { toggleStop(it) }, attackAll = { attackAll(it) }, unblock = { b, a -> unblock(b, a) }, noBlocks = { noBlocks() }, block = { b, a -> block(b, a) }, mode = { setMode(it) }, autoPay = { setAutoPay(it) }, yieldSource = { id, on -> yieldSource(id, on) }, note = { say(it) }, told = { tell(it) }, cardSoon = { cardSoon(it) }) }
+        stop = { toggleStop(it) }, attackAll = { attackAll(it) }, unblock = { b, a -> unblock(b, a) }, noBlocks = { noBlocks() }, block = { b, a -> block(b, a) }, mode = { setMode(it) }, autoPay = { setAutoPay(it) }, yieldSource = { id, on -> yieldSource(id, on) }, note = { say(it) }, told = { tell(it) }, cardSoon = { cardSoon(it) }, payLife = { payLife() }) }
     val timings = MutableStateFlow<Map<String, Long>>(emptyMap())
 
     /** match-facts.js for this match, and the finished-match hook (play:match-recorded). */
@@ -261,7 +261,7 @@ class MatchController(private val scope: CoroutineScope, val input: String, priv
 
     fun start() {
         // Better table review: no tile tag from an earlier match (Forge's card ids repeat) hangs on in this one.
-        dev.cardstashy.nativeplay.ui.TileTags.clearAll()
+        dev.cardstashy.nativeplay.ui.TileTags.clearAll(); dev.cardstashy.nativeplay.ui.AskWords.played = null
         poller = scope.launch(Dispatchers.IO) {
             val t0 = SystemClock.elapsedRealtime()
             val s: EngineSession = try { remote?.invoke() ?: LocalSession(ForgeService.start(input)) } catch (t: Throwable) {
@@ -275,6 +275,8 @@ class MatchController(private val scope: CoroutineScope, val input: String, priv
         startWatch()
     }
 
+    /** How long a payment with nothing listed to pay it with is read again before it is believed (it takes Forge 2 to 40 ms). */
+    private val OPENING_MS = 160L
     /** A tap has gone to Forge: read the board now, and quickly until [eagerUntil] or its answer (a revision past [eagerFrom]). */
     private val nudge = Channel<Unit>(Channel.CONFLATED)
     @Volatile private var eagerUntil = 0L
@@ -283,12 +285,17 @@ class MatchController(private val scope: CoroutineScope, val input: String, priv
     /** Forge's board, read every 50-120 ms; restarted by the stuck watch if a read never comes back. */
     private suspend fun poll(s: EngineSession, t0: Long, started: Long) {
             val job = kotlinx.coroutines.currentCoroutineContext()
-            var lastRev = latest?.revision ?: -1L; var firstState = if (latest != null) 0L else -1L
+            var lastRev = latest?.revision ?: -1L; var firstState = if (latest != null) 0L else -1L; var openedAt = 0L
             while (job.isActive) {
                 var body: String? = null
                 readAsked = SystemClock.elapsedRealtime()
                 val st = try { s.call("GET", "/state", null).body().also { body = it }.let { MatchState.parse(it) }?.let { paired(it) } } catch (t: Throwable) { Log.w(TAG, "state", t); null }
                 readAt = SystemClock.elapsedRealtime()
+                // A payment opens a few ms before Forge has worked out what can pay it: read again first. That board said "Not enough mana" for a blink.
+                if (st != null && dev.cardstashy.nativeplay.ui.Affordability.opening(st)) {
+                    if (openedAt == 0L) openedAt = readAt
+                    if (readAt - openedAt < OPENING_MS) { delay(if (remote == null) 12L else 50L); continue } // a friend's table is read over the net
+                } else openedAt = 0L
                 if (st != null) {
                     // What the table showed (match-facts.js), fed every new snapshot; the match is recorded once when Forge ends it.
                     if (st.revision != lastRev || st.finished) runCatching { facts.update(MatchFacts.surface(com.google.gson.JsonParser.parseString(body).asJsonObject)) }
@@ -367,7 +374,10 @@ class MatchController(private val scope: CoroutineScope, val input: String, priv
         val planned = if (l != null && l.revision == shown.revision && l.selection.tapPlans != shown.selection.tapPlans)
             shown.copy(selection = shown.selection.copy(tapPlans = l.selection.tapPlans)) else shown
         // Items Forge named as triggers read "Trigger" on the table; each item's first moment on screen starts its read time.
-        val st = if (planned.stack.any { it.id in triggerIds && !it.trigger }) planned.copy(stack = planned.stack.map { if (it.id in triggerIds) it.copy(trigger = true) else it }) else planned
+        val named = if (planned.stack.any { it.id in triggerIds && !it.trigger }) planned.copy(stack = planned.stack.map { if (it.id in triggerIds) it.copy(trigger = true) else it }) else planned
+        // Auto-pay only stood back for one cast: the table shows the setting you chose.
+        if (autoPayHeld == AutoPayHeld.GIVEN_BACK && named.autoPay == true) autoPayHeld = AutoPayHeld.NO
+        val st = if (autoPayHeld != AutoPayHeld.NO && named.autoPay == false) named.copy(autoPay = true) else named
         val seen = SystemClock.elapsedRealtime()
         for (s in st.stack) stackSeenAt.putIfAbsent(s.id, seen)
         if (_shown.value?.revision != st.revision) { TableLog.board("show", st, latest?.revision); TableLog.decision(st) }
@@ -708,7 +718,55 @@ class MatchController(private val scope: CoroutineScope, val input: String, priv
 
     fun ok() = send("ok")
     fun cancel() = send("cancel")
-    fun card(id: Int) { wanted = null; send("card") { addProperty("id", id) } }
+    fun card(id: Int) {
+        wanted = null
+        val st = latest?.takeIf { it.inputType == "InputPassPriority" && it.prompt == null }
+        if (st != null) dev.cardstashy.nativeplay.ui.AskWords.played = id
+        // Phyrexian mana is yours to pay with a land or with 2 life. The bridge's auto-pay would tap the land without a word, so it stands
+        // back for this one cast and pays what is left once you have said.
+        val asks = st != null && st.autoPay == true && st.me.life >= 2 && st.me.let { it.hand + it.command + it.graveyard + it.exile }.any { it.id == id && "/P}" in it.manaCost }
+        send("card", standBack = asks) { addProperty("id", id) }
+    }
+    /** Auto-pay stands back for one cast ([card]) and is put back when that cast is done; the table keeps showing the setting you chose. */
+    private enum class AutoPayHeld { NO, HELD, GIVEN_BACK }
+    @Volatile private var autoPayHeld = AutoPayHeld.NO
+    /** Whether the engine itself pays by itself right now (tests: [autoPayHeld] is given back). */
+    internal val enginePays: Boolean? get() = latest?.autoPay
+
+    /**
+     * Phyrexian mana paid with your life ("Pay 4 life"): Forge takes 2 at a time, from taps on your own life total, while the cost is open.
+     * The taps after the first, and Forge's Auto for what your lands still owe, follow by themselves (scheduleAutoPass), so it is one press.
+     */
+    fun payLife() {
+        val st = latest ?: return
+        val l = dev.cardstashy.nativeplay.ui.Affordability.lifePay(st) ?: return
+        byLife = ByLife(st.payment?.forCard, l.taps - 1, l.need)
+        player(st.viewer)
+    }
+    /** [taps] still to make on your life total; [rest]: your lands then finish the cost (they could not have paid it alone). */
+    private class ByLife(val card: Int?, var taps: Int, val rest: Boolean)
+    private var byLife: ByLife? = null
+    /** The rest of a payment you have said how to make; true while it is still being made. */
+    private fun payOn(st: MatchState): Boolean {
+        if (st.prompt != null || st.inputType?.startsWith("InputPayMana") != true) {
+            byLife = null
+            if (autoPayHeld == AutoPayHeld.HELD && st.inputType == "InputPassPriority" && setting("autoPay") { addProperty("value", true) }) autoPayHeld = AutoPayHeld.GIVEN_BACK
+            return false
+        }
+        val w = byLife?.takeIf { it.card == st.payment?.forCard }
+        val more = (w?.taps ?: 0) > 0
+        val auto = st.buttons.okEnabled && st.autoPay != false && (w?.rest == true || (w != null || autoPayHeld == AutoPayHeld.HELD) && dev.cardstashy.nativeplay.ui.Affordability.lifePay(st) == null)
+        // Forge's Auto stays off when it was off as the payment opened, though a land can pay what is left ({1} of a Dismember): it is tapped for you.
+        val land = if (!more && !auto && w?.rest == true && st.autoPay != false) dev.cardstashy.nativeplay.ui.Affordability.tapNext(st) else null
+        if (!more && !auto && land == null) return false
+        autoJob = scope.launch(Dispatchers.Main) {
+            delay(60)
+            if (!_live.value || latest?.revision != st.revision) return@launch
+            autoAnswering = true
+            try { if (more && w != null) { w.taps--; player(st.viewer) } else if (land != null) send("card") { addProperty("id", land) } else { byLife = null; ok() } } finally { autoAnswering = false }
+        }
+        return true
+    }
 
     /**
      * Your hand card let go over the table a moment before it takes taps again (your last card is still being told). It is played as
@@ -768,7 +826,7 @@ class MatchController(private val scope: CoroutineScope, val input: String, priv
     fun replySkip(promptId: Int) = send("reply") { addProperty("promptId", promptId); addProperty("skip", true) }
     val dockReplies by lazy { dev.cardstashy.nativeplay.ui.DockReplies(leave = if (remote == null) ({ leaveNoResult() }) else null, text = { id, v -> replyText(id, v) }, order = { id, i, r -> replyOrder(id, i, r) }, skipAmounts = { replySkip(it) }) }
 
-    private fun send(op: String, force: Boolean = false, fill: JsonObject.() -> Unit = {}) {
+    private fun send(op: String, force: Boolean = false, standBack: Boolean = false, fill: JsonObject.() -> Unit = {}) {
         val st = latest ?: return
         if (!force && (!_live.value || _sending.value)) return
         autoJob?.cancel()
@@ -783,6 +841,10 @@ class MatchController(private val scope: CoroutineScope, val input: String, priv
         scope.launch(Dispatchers.IO) {
             val body = JsonObject().apply { addProperty("revision", st.revision); addProperty("op", op); fill() }
             try {
+                if (standBack) {
+                    val off = session?.call("POST", "/action", JsonObject().apply { addProperty("revision", st.revision); addProperty("op", "autoPay"); addProperty("value", false) }.toString())
+                    if (off?.status() == 202) { autoPayHeld = AutoPayHeld.HELD; session?.call("GET", "/state", null)?.body()?.let { MatchState.parse(it) }?.let { body.addProperty("revision", it.revision) } }
+                }
                 var r = session?.call("POST", "/action", body.toString())
                 // The board moved on under the tap: if it is still the same decision, send it once more on the new revision.
                 if (r != null && r.status() == 409 && r.body().contains("stale_revision")) {
@@ -896,6 +958,7 @@ class MatchController(private val scope: CoroutineScope, val input: String, priv
     private val shortCasts = dev.cardstashy.nativeplay.ui.ShortCasts()
     private fun scheduleAutoPass(st: MatchState) {
         autoJob?.cancel()
+        if (payOn(st)) return
         // The CPU showing you its cards (an opening-hand reveal, a tutor): shown as its own beat, then
         // acknowledged for you. Its choice stays its own; nothing about it waits on a button.
         val p = st.prompt
@@ -945,6 +1008,20 @@ class MatchController(private val scope: CoroutineScope, val input: String, priv
             }
             return
         }
+        // The other side's "unless its controller pays {3}" with nothing of yours that can pay it: turned down for you, and the table says so.
+        dev.cardstashy.nativeplay.ui.Affordability.unpayableTax(st)?.let { said ->
+            Log.i(TableLog.TAG, "decide ${st.phase} turn ${st.turn} input=${st.inputType} -> cancel (a cost you can't pay: $said)")
+            if (declinedAt != st.revision) { declinedAt = st.revision; say(said) }
+            // Its card and its words are there to be read before they do what they say; the attackers after the first one go quickly.
+            val step = "${st.turn}:${st.phase}"; val again = dev.cardstashy.nativeplay.ui.AskWords.fee(st) != null && feeStep == step; feeStep = step
+            autoJob = scope.launch(Dispatchers.Main) {
+                delay(if (again) TAX_AGAIN_MS else TAX_READ_MS)
+                val now = latest
+                if (_live.value && now != null && !now.busy && dev.cardstashy.nativeplay.ui.Affordability.unpayableTax(now) == said) {
+                    autoAnswering = true; try { cancel() } finally { autoAnswering = false } }
+            }
+            return
+        }
         // Finding B: decide on Forge's state, not on a replayed board (a resolved trigger held on the stack read as "your own on top").
         val forge = AutoPass.basis(st, latest) ?: run { Log.i(TableLog.TAG, "decide: board mid-replay (stack ${st.stack.map { it.id }}), waits for Forge's own state"); return }
         val d = decide(forge)
@@ -971,6 +1048,10 @@ class MatchController(private val scope: CoroutineScope, val input: String, priv
     private class Decision(val op: String?, val why: String, val delayMs: Long = 0)
     /** M11: the one legal target is taken after this long, so the question and its asking card are read first. */
     private val ONLY_TARGET_MS = 650L
+    /** A tax you can't pay is on screen this long before it is turned down for you. */
+    private val TAX_READ_MS = 900L
+    private val TAX_AGAIN_MS = 350L
+    private var feeStep = ""
 
     /** A permanent whose only abilities make mana (a land, a mana rock): tapping it is never a reason to stop for you (W7, W8). */
     private fun manaOnly(c: dev.cardstashy.nativeplay.engine.Card): Boolean = dev.cardstashy.nativeplay.ui.Glow.manaOnly(c)

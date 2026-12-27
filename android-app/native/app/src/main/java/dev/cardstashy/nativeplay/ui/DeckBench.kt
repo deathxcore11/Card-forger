@@ -632,11 +632,11 @@ private fun Hero(m: BenchModel, a: BenchActions, compact: Boolean, ui: BenchUi, 
     val can = drag != null && a.cover != null && drag.name != null
     val over = can && drag?.zone == "hero"
     val art = heroPainter(m.heroArt?.let(homeArt))
-    val breathe = if (Motion.still) 1f else rememberInfiniteTransition(label = "breathe").animateFloat(1f, 1.035f, infiniteRepeatable(tween(20_000), RepeatMode.Reverse), label = "b").value
+    val breathe = if (Motion.still) null else rememberInfiniteTransition(label = "breathe").animateFloat(1f, 1.035f, infiniteRepeatable(tween(20_000), RepeatMode.Reverse), label = "b")
     Box(Modifier.padding(start = if (compact) 8.dp else 10.dp, end = if (compact) 8.dp else 10.dp, top = 6.dp).fillMaxWidth()
         .then(if (drag != null) Modifier.onGloballyPositioned { drag.hero = it.boundsInRoot().translate(-drag.origin) } else Modifier)
         .shadow(14.dp, shape, spotColor = Color.Black).clip(shape).background(B.Panel).border(if (over) 2.dp else 1.dp, if (over) B.Gold else Color(0x47E5C47E), shape)) {
-        if (art != null) Image(art, null, Modifier.matchParentSize().scale(1.08f * breathe), contentScale = ContentScale.Crop, alignment = BiasAlignment(0f, -.4f))
+        if (art != null) Image(art, null, Modifier.matchParentSize().graphicsLayer { val k = 1.08f * (breathe?.value ?: 1f); scaleX = k; scaleY = k }, contentScale = ContentScale.Crop, alignment = BiasAlignment(0f, -.4f))
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color(if (compact) 0x260A0B0F else 0x660A0B0F), .78f to Color(0xE00A0B0F))))
         Column(Modifier.fillMaxWidth().padding(start = if (compact) 10.dp else 12.dp, end = if (compact) 10.dp else 12.dp, top = if (compact) 6.dp else 8.dp, bottom = if (compact) 8.dp else 10.dp),
             verticalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 5.dp)) {

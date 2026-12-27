@@ -48,10 +48,18 @@ object TurnClock {
      * your hand down to the maximum of 7 cards". How many cards are still to go, or null when no discard is asked.
      */
     fun discardCount(s: MatchState?): Int? {
-        if (s == null || s.prompt != null || s.selection.cards.isEmpty() || !Regex("\\bdiscard\\b", RegexOption.IGNORE_CASE).containsMatchIn(s.message)) return null
-        val asked = Regex("select (\\d+) cards?", RegexOption.IGNORE_CASE).find(s.message)?.groupValues?.get(1)?.toIntOrNull()
-            ?: s.selection.max.takeIf { it > 0 } ?: 1
-        return maxOf(1, asked - s.selection.chosenCards.size)
+        if (s == null || s.prompt != null || s.selection.cards.isEmpty()) return null
+        // The question alone, never the rules above it: a cost that sacrifices first and then discards said "Discard down to 7" for both.
+        val q = question(s)
+        if (!Regex("\\bdiscard\\b", RegexOption.IGNORE_CASE).containsMatchIn(q)) return null
+        // Forge counts down as you pick ("Discard 2 card(s)", then "Discard 1 card(s)"): its number is what is still to go.
+        return maxOf(1, Regex("^(?:select|choose|discard) (\\d+)(?: more)? cards?", RegexOption.IGNORE_CASE).find(q)?.groupValues?.get(1)?.toIntOrNull()
+            ?: ((s.selection.max.takeIf { it > 0 } ?: 1) - s.selection.chosenCards.size))
+    }
+    /** What Forge asks, apart from who asks and why: its last line that tells you to do something ("Mind Rot (104)", " - Target player discards two cards.", "Discard 2 card(s)"). */
+    fun question(s: MatchState): String {
+        val lines = s.message.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        return lines.lastOrNull { Regex("^(?:Select|Choose|Discard)\\b", RegexOption.IGNORE_CASE).containsMatchIn(it) } ?: lines.lastOrNull().orEmpty()
     }
     /** "bring your hand down to the maximum of 7 cards": the hand size the discard brings you to (7 when Forge does not say). */
     fun discardTo(s: MatchState): Int = Regex("maximum of (\\d+)", RegexOption.IGNORE_CASE).find(s.message)?.groupValues?.get(1)?.toIntOrNull() ?: 7

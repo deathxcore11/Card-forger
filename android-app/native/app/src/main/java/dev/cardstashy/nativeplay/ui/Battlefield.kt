@@ -236,6 +236,8 @@ internal class FxItem(
 }
 
 class Battlefield {
+    /** The match screen draws your drawn card itself, over its turn banner ([DrawnLayer]); a board on its own keeps it in [FxLayer]. */
+    var drawnAbove = false
     internal val items = mutableStateListOf<FxItem>()
     /** Reduce motion (system animations off): only the numbers and the BLOCKED stamp, no movement, flash, shake or shards. */
     internal var reduced = false
@@ -1302,6 +1304,21 @@ private fun DrawnCard(it: FxItem, fx: Battlefield, anchors: Anchors, self: Offse
     }
 }
 
+/**
+ * P4: your drawn card over everything the table shows. It is drawn as your turn comes in, so on the 26 Dec film it flew and held behind
+ * "Turn 6 · Your turn", where its face could not be read: the match screen lays this over the banner ([Battlefield.drawnAbove]).
+ */
+@Composable
+internal fun DrawnLayer(fx: Battlefield) {
+    if (Motion.still || fx.reduced) return
+    val anchors = LocalAnchors.current ?: return
+    var self by remember { mutableStateOf(Offset.Zero) }
+    val density = LocalDensity.current
+    Box(Modifier.fillMaxSize().onGloballyPositioned { self = it.boundsInRoot().topLeft }) {
+        for (it in fx.items) if (it.kind == Fx.DRAW && it.ghost != null) key(it) { DrawnCard(it, fx, anchors, self, density) }
+    }
+}
+
 /** The preview's E.elastic: 0 at 0, overshooting and ringing down to 1 (a squash springing back). */
 internal fun elasticOut(x: Float): Float = if (x <= 0f) 0f else if (x >= 1f) 1f else Math.pow(2.0, -10.0 * x).toFloat() * sin((x * 10f - .75f) * (2f * PI.toFloat() / 3f)) + 1f
 /** P3: a landing's impact as a whole (the neighbours' 620 ms spring is its longest part). */
@@ -1446,7 +1463,7 @@ internal fun FxLayer(force: Boolean = false) {
         // Dying cards: the last picture of the card, breaking into holo bands as it drifts to its graveyard.
         for (it in fx.items.sortedBy { !it.under }) if ((it.kind == Fx.DEATH || (it.kind == Fx.SPENT && !fx.reduced)) && it.ghost != null && it.from != null) key(it) { Ghost(it, fx, anchors, self, density) }
         // P4: your drawn card itself, on its way from your deck to its place in your hand.
-        if (!fx.reduced) for (it in fx.items) if (it.kind == Fx.DRAW && it.ghost != null) key(it) { DrawnCard(it, fx, anchors, self, density) }
+        if (!fx.reduced && !fx.drawnAbove) for (it in fx.items) if (it.kind == Fx.DRAW && it.ghost != null) key(it) { DrawnCard(it, fx, anchors, self, density) }
         // Every Result Names Its Cause: the plates, over the streaks and the dying cards.
         CausePlates(fx.items.filter { it.kind == Fx.PLATE }, fx, anchors, self)
         Canvas(Modifier.fillMaxSize()) {

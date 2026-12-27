@@ -221,6 +221,23 @@ internal fun cpuName(msg: String): String = seatWords(msg)
     .replaceFirst(Regex("Forge AI\\b.*?\\s(?=(?:revealed|reveals|picked|picks|chose|chooses|named|names|casts?|plays?|looked|looks)\\b)"), "CPU ")
     .replaceFirst(Regex("Forge AI(?:\\s+—[^·\\n]*·?)?"), "CPU")
 
+/**
+ * Forge's question on a pop-up in a person's words: its first line, the seats by name, "Select" as "Choose", the count behind a "card(s)", and
+ * without what the title says already ("CardStashy activated Azorius Charm - Choose a mode" is "Choose a mode"). Seen in real matches 26 Dec.
+ */
+internal fun promptAsk(p: Prompt): String = promptWords(p.rawMessage.ifEmpty { p.message }.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: "", p.min, p.max)
+internal fun promptWords(line: String, min: Int, max: Int): String {
+    val said = dev.cardstashy.nativeplay.engine.EngineText.said(MatchState.tidy(cpuName(plainText(line)))).replace(Regex("^.{1,80}? activated .{2,80}? - (?=Choose\\b)"), "")
+    // "Choose card(s) to put into hand" says neither how many nor whose hand.
+    Regex("^(?:Select|Choose) (?:card\\(s\\)|cards) to put (?:in|into|onto) (hand|graveyard|exile|library|battlefield)\\.?$", RegexOption.IGNORE_CASE).find(said)?.let { m ->
+        val to = m.groupValues[1].lowercase()
+        return "Choose ${howMany(min, max)} to " + when (to) { "exile" -> "exile"; "battlefield" -> "put onto the battlefield"; else -> "put into your $to" }
+    }
+    return dev.cardstashy.nativeplay.engine.EngineText.ask(said).replace(Regex("^Select\\b"), "Choose")
+}
+/** "a card", "2 cards", "up to 1 card", "1 to 3 cards". */
+internal fun howMany(min: Int, max: Int): String = when { max < 1 -> "cards"; min == max -> if (max == 1) "a card" else "$max cards"; min <= 0 -> "up to " + if (max == 1) "1 card" else "$max cards"; else -> "$min to $max cards" }
+
 /** orderRemainder (native-panel.mjs:78-84): Forge reports an unbounded side as -1. */
 internal fun orderRemainder(p: Prompt): String {
     val lo = p.remainingMin?.takeIf { it >= 0 }; val hi = p.remainingMax?.takeIf { it >= 0 }
@@ -310,14 +327,33 @@ internal fun searchSource(st: MatchState): String {
     return ""
 }
 
-/** searchAsk (native-panel.mjs:26-27): "Choose 1 card from your library", "Choose up to 2 cards", "Choose 1 to 3 cards". */
+/** searchAsk (native-panel.mjs:26-27): "Choose a card from your library", "Choose up to 2 cards", "Choose 1 to 3 cards". */
 internal fun searchAsk(z: ZoneSearch): String {
-    val min = z.min; val max = z.max
-    if (max < 1) return ""
-    val n = if (max == 1) "1 card" else "$max cards"
-    val count = if (min == max) n else if (min == 0) "up to $n" else "$min to $n"
+    if (z.max < 1) return ""
     val from = if (z.zones.size == 1) mapOf("Library" to " from your library", "Graveyard" to " from a graveyard", "Exile" to " from exile")[z.zones[0]] ?: "" else ""
-    return "Choose $count$from"
+    return "Choose ${howMany(z.min, z.max)}$from"
+}
+
+/** What the card that searches says it is looking for, in its own words: "Search your library for a basic land card, reveal it, put it into your hand, then shuffle." */
+internal fun searchWords(st: MatchState): String? {
+    val said = dev.cardstashy.nativeplay.engine.EngineText.dropIds(st.stack.firstOrNull()?.text ?: return null)
+    val one = said.split(Regex("(?<=[.])\\s+|\\n")).filter { SEARCHES.containsMatchIn(it) }.singleOrNull() ?: return null
+    return SEARCHES.find(one)!!.value.trim().replaceFirstChar { it.uppercase() }.takeIf { it.length <= 200 }
+}
+private val SEARCHES = Regex("\\bsearch your library\\b.*", RegexOption.IGNORE_CASE)
+
+/** The same card found more than once is one pile with its count (26 Dec film: a search showed 26 basic lands side by side). Only in a library, where one copy is as good as the next. */
+internal data class SearchPile(val copies: List<SearchChoice>) { val first get() = copies.first() }
+internal fun searchPiles(z: ZoneSearch): List<SearchPile> =
+    if (z.zones != listOf("Library")) z.choices.map { SearchPile(listOf(it)) }
+    else z.choices.groupBy { if (it.visible) it.name + "\n" + it.artName else "#${it.index}" }.values.map { SearchPile(it) }
+
+/** A tap on a pile: one pick swaps to it (or lets it go); with more to pick each tap takes one more copy, and when no more can be taken it lets the pile go. */
+internal fun pickPile(pile: SearchPile, picked: List<Int>, max: Int): List<Int> {
+    val here = pile.copies.map { it.index }; val mine = picked.filter { it in here }
+    if (max <= 1) return if (mine.isNotEmpty()) emptyList() else here.take(1)
+    val next = here.firstOrNull { it !in picked }
+    return if (next != null && picked.size < max) picked + next else if (mine.isNotEmpty()) picked - mine.toSet() else picked
 }
 
 /** modeBackOutOffered (native-panel.mjs:147-150): Cancel on a spell's mode choice, for a spell cast from your hand whose every mode targets. */
@@ -596,8 +632,8 @@ private fun OptionalCosts(ctx: DockCtx, draft: MutableList<Int>) = with(ctx.d) {
 private fun ConfirmChoice(ctx: DockCtx) = with(ctx.d) {
     val p = ctx.p
     // Randall 28 Nov audit: a yes/no stood as two bare buttons, its question nowhere on screen. Forge's own question leads it now.
-    val ask = plainText(p.rawMessage.ifEmpty { p.message }.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: "")
-    if (ask.isNotEmpty()) Text(MatchState.tidy(cpuName(ask)), style = ts(13f, 17.5f, FontWeight.SemiBold, Color(0xFFF4EDDD)))
+    val ask = promptAsk(p)
+    if (ask.isNotEmpty()) Text(ask, style = ts(13f, 17.5f, FontWeight.SemiBold, Color(0xFFF4EDDD)))
     // The card a yes/no question names, when it says one (forge-native-card: min(132 px, 52 %) wide, 4 px above, 10 px below).
     promptNamedCard(p, ctx.st.message)?.let { name ->
         val w = minOf(132f, 168f * .52f)
@@ -623,7 +659,7 @@ private fun InputDialog(ctx: DockCtx) = with(ctx.d) {
     val field = Modifier.fillMaxWidth().heightIn(min = 44.du).clip(RoundedCornerShape(6.du)).background(Color(0x851F232B))
         .border(1.dp, Color(0x31EDC980), RoundedCornerShape(6.du))
     Column {
-        Text(MatchState.tidy(cpuName(plainText(p.message))).ifBlank { if (p.options.isNotEmpty()) "Choose one" else if (p.numeric) "Choose a number" else "" }, style = ts(12.5f, 17.5f, FontWeight.SemiBold, Color(0xFF9AA2B1)))
+        Text(promptAsk(p).trimEnd(':').ifBlank { if (p.options.isNotEmpty()) "Choose one" else if (p.numeric) "Choose a number" else "" }, style = ts(12.5f, 17.5f, FontWeight.SemiBold, Color(0xFF9AA2B1)))
         Spacer(Modifier.height(6.du))
         if (p.options.isNotEmpty()) {
             // <select>: "Select an offered value", then each option.
@@ -864,8 +900,9 @@ private fun Reveal(ctx: DockCtx) = with(ctx.d) {
 internal data class LookWords(val title: String, val line: String)
 
 internal fun lookWords(p: Prompt, st: MatchState): LookWords {
-    val said = MatchState.tidy(cpuName(plainText(p.rawMessage.ifEmpty { p.message }.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: "")))
     val source = searchSource(st)
+    // The card stands in the title: "Fact or Fiction - Revealing cards from your library", "Revealed for Explore -  your library".
+    val said = promptAsk(p).removePrefix("$source - ").replace(Regex("^Revealed for (.+?) -\\s+(your .+)$"), "$1: revealed from $2")
     val line = said.ifEmpty { if (p.options.size == 1) "Revealed" else "Revealed cards" }
     return if (source.isNotEmpty()) LookWords(source, line) else LookWords(line, "")
 }
@@ -893,8 +930,7 @@ private fun ChoiceList(ctx: DockCtx, draft: MutableList<Int>) = with(ctx.d) {
     val confirmOn = !ctx.busy && draft.size >= p.min && draft.size <= p.max
     PadScreen(PadActs(x = if (confirmOn) PadAct(confirmLabel) { ctx.intents.reply(p.id, null, draft.toList(), null) } else null))
     // Forge's own question is the line (fix list B2); a count only when Forge said nothing.
-    val ask = plainText(p.rawMessage.ifEmpty { p.message }.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: "")
-    DockLine(MatchState.tidy(cpuName(ask.ifEmpty { if (p.max == 1) "Choose one" else "Choose up to ${p.max}" })), this)
+    DockLine(promptAsk(p).ifEmpty { if (p.max == 1) "Choose one" else "Choose up to ${p.max}" }, this)
     val firstOn = p.options.firstOrNull { it.described }?.index
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.du)) {
         for (o in p.options) DockButton(plainText(o.label), !ctx.busy && o.described, this@with, Modifier.fillMaxWidth().then(if (o.index == firstOn) Modifier.padFirst(ctx) else Modifier).semantics { selected = o.index in draft },
@@ -1053,7 +1089,7 @@ private fun AssignDialog(ctx: DockCtx) = with(ctx.d) {
     val spec = amountSpec(p) ?: return@with
     val amounts = remember(st.revision, p.id) { mutableStateListOf<Int>().apply { addAll(amountsDefault(p) ?: emptyList()) } }
     val left = spec.amount - amounts.sum()
-    val title = plainText(p.message.lines().firstOrNull { it.isNotBlank() } ?: "")
+    val title = promptAsk(p)
     fun bump(i: Int, by: Int) { val next = amounts.toMutableList(); next[i] = maxOf(0, next[i] + by); if (next.sum() > spec.amount) return; amounts[i] = next[i] }
     CardDialog(ctx, title) {
         val w = (ctx.hu * .27f).coerceIn(70f, 120f)
@@ -1106,9 +1142,10 @@ private fun AssignDialog(ctx: DockCtx) = with(ctx.d) {
 private fun ZoneSearchDialog(ctx: DockCtx, z: ZoneSearch, draft: MutableList<Int>) = with(ctx.d) {
     val p = ctx.p; val st = ctx.st
     // Forge's own words for a search are often bare ("Choose card(s)"): name the spell doing it and how many to take.
-    val lines = p.rawMessage.ifEmpty { p.message }.split("\n").map { plainText(it) }.filter { it.isNotEmpty() }.toMutableList()
-    val source = searchSource(st); val ask = searchAsk(z)
-    val bare = { line: String? -> line != null && Regex("^(choose|select)\\s+(an?\\s+)?(card|cards|card\\(s\\))\\.?$", RegexOption.IGNORE_CASE).matches(line) }
+    val lines = p.rawMessage.ifEmpty { p.message }.split("\n").map { promptWords(it, p.min, p.max) }.filter { it.isNotEmpty() }.toMutableList()
+    val source = searchSource(st); val ask = searchWords(st)?.takeIf { z.zones == listOf("Library") } ?: searchAsk(z)
+    // Forge's own words for a search name neither the card nor what it looks for: "Select a card from your library", "Select up to 2 cards from your library".
+    val bare = { line: String? -> line != null && Regex("^(?:choose|select)\\s+(?:an?\\s+|(?:up to\\s+)?\\d+\\s+)?(?:cards?|card\\(s\\))(?:\\s+from\\s+your\\s+(?:library|graveyard))?\\.?$", RegexOption.IGNORE_CASE).matches(line) }
     if (bare(lines.firstOrNull()) || lines.isEmpty()) {
         if (lines.isNotEmpty()) lines.removeAt(0)
         lines.addAll(0, listOf(source, ask).filter { it.isNotEmpty() })
@@ -1132,15 +1169,22 @@ private fun ZoneSearchDialog(ctx: DockCtx, z: ZoneSearch, draft: MutableList<Int
             if (body.isNotEmpty()) Text(body.joinToString("\n") { MatchState.tidy(cpuName(it)) }, style = ts(13f, 19.5f, color = Color(0xFFF4EDDD)))
             // One zone for every tile: say it once here, not under each name (reviewer follow-up to B3).
             val oneZone = z.choices.mapNotNull { it.zone }.distinct().singleOrNull()?.takeIf { z.choices.all { c -> c.zone == it } }
-            if (oneZone != null) Text("From your ${oneZone.lowercase()}", style = ts(13f, 19.5f, color = Color(0xFFAEBACA)))
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 4.du, vertical = 6.du), horizontalArrangement = Arrangement.spacedBy(15.du)) {
-                val firstOn = z.choices.firstOrNull { it.visible }?.index
-                for (c in z.choices) SearchCard(ctx, c, c.index in draft, if (c.index == firstOn) Modifier.padFirst(ctx) else Modifier, showZone = oneZone == null) { select(p, draft, c.index) }
+            if (oneZone != null && body.none { it.contains(oneZone, ignoreCase = true) }) Text("From your ${oneZone.lowercase()}", style = ts(13f, 19.5f, color = Color(0xFFAEBACA)))
+            val piles = remember(st.revision, p.id) { searchPiles(z) }
+            // A few cards stand in the middle; more run on sideways.
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                Row(Modifier.horizontalScroll(rememberScrollState()).widthIn(min = maxWidth).padding(horizontal = 4.du, vertical = 6.du), horizontalArrangement = Arrangement.spacedBy(15.du, Alignment.CenterHorizontally)) {
+                    val firstOn = piles.firstOrNull { it.first.visible }
+                    for (pile in piles) SearchCard(ctx, pile.first, pile.copies.count { it.index in draft }, if (pile === firstOn) Modifier.padFirst(ctx) else Modifier, showZone = oneZone == null, copies = pile.copies.size) {
+                        val next = pickPile(pile, draft.toList(), p.max); draft.clear(); draft.addAll(next) }
+                }
             }
-            Text(if (draft.isNotEmpty()) "${draft.size} selected" else "No card selected", style = ts(13f, 19.5f, color = Color(0xFFE9D5AA)), modifier = Modifier.heightIn(min = 20.du))
+            if (draft.isNotEmpty()) Text(if (p.max > 1) "${draft.size} of ${p.max} chosen" else "1 card chosen", style = ts(13f, 19.5f, color = Color(0xFFE9D5AA)), modifier = Modifier.heightIn(min = 20.du))
+            else Text(if (Pad.connected.value) "Nothing chosen yet" else "Tap a card to choose it", style = ts(13f, 19.5f, color = Color(0xFFAEBACA)), modifier = Modifier.heightIn(min = 20.du))
             if (st.busy) Text("One moment…", style = ts(13f, 19.5f, color = Color(0xFFAEBACA)))
             // Actions: a 17 % gold rule above, right-aligned, 8 apart. A controller's X is the gold Confirm while it can be pressed.
-            val confirmOn = !ctx.busy && draft.size >= p.min && draft.size <= p.max
+            // With nothing chosen Confirm would throw the search away: that is what "Choose none" is for, in its own words.
+            val confirmOn = !ctx.busy && draft.isNotEmpty() && draft.size >= p.min && draft.size <= p.max
             PadScreen(PadActs(x = if (confirmOn) PadAct("Confirm") { ctx.intents.reply(p.id, null, draft.toList(), null) } else null))
             Row(Modifier.fillMaxWidth().drawBehind { drawRect(Color(0x2CD6AD64), size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx())) }.padding(top = 12.du), horizontalArrangement = Arrangement.spacedBy(8.du, Alignment.End)) {
                 DockButton("Confirm", confirmOn, this@with, Modifier.widthIn(min = 112.du), look = Look.SEARCH_GOLD,
@@ -1156,8 +1200,8 @@ private fun ZoneSearchDialog(ctx: DockCtx, z: ZoneSearch, draft: MutableList<Int
 
 /** .forge-zone-search-card (2 px edge, 11 px corners; the picture; name and zone at the foot). */
 @Composable
-private fun SearchCard(ctx: DockCtx, c: SearchChoice, chosen: Boolean, modifier: Modifier = Modifier, showZone: Boolean = true, onPick: () -> Unit) = with(ctx.d) {
-    val shape = RoundedCornerShape(11.du)
+private fun SearchCard(ctx: DockCtx, c: SearchChoice, picked: Int, modifier: Modifier = Modifier, showZone: Boolean = true, copies: Int = 1, onPick: () -> Unit) = with(ctx.d) {
+    val shape = RoundedCornerShape(11.du); val chosen = picked > 0
     val art = c.artName
     // Wider than the site's 84 × 124 so a name gets two lines (fix list B4).
     Box(Modifier.offset(y = if (chosen) (-5).du else 0.dp).width(104.du).height(150.du)
@@ -1165,16 +1209,19 @@ private fun SearchCard(ctx: DockCtx, c: SearchChoice, chosen: Boolean, modifier:
         .clip(shape)
         .then(if (art == null) Modifier.background(Brush.radialGradient(listOf(Color(0xFF3A4B4C), Color(0xFF111924)))) else Modifier.background(Color(0xFF111924)))
         .border(2.du, if (chosen) Color(0xFFF4CD6B) else Color(0x44B1BFD2), shape)
-        .semantics { selected = chosen; contentDescription = "${c.name} · ${c.zone}${if (chosen) " · selected" else ""}" }
+        .semantics { selected = chosen; contentDescription = "${c.name}${if (copies > 1) " · $copies copies" else ""} · ${c.zone}${if (picked > 1) " · $picked selected" else if (chosen) " · selected" else ""}" }
         .then(modifier).tap(!ctx.busy && c.visible, onPick).padding(2.du)) {
         if (art != null) CardImage(art, Modifier.fillMaxWidth().height(138.du).align(Alignment.TopCenter), contentScale = ContentScale.Crop)
         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth()) {
             Text(c.name, style = ts(if (art == null) 16f else 12f, 15f, FontWeight.Bold, Color(0xFFF6F0E3)), maxLines = 2, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth().background(Brush.verticalGradient(0f to Color.Transparent, .3f to Color(0xF50C121D)))
                     .padding(start = 7.du, end = 7.du, top = if (art == null) 72.du else 24.du, bottom = 5.du))
-            if (chosen || showZone) Text(if (chosen) "Selected" else c.zone ?: "", style = ts(11f, 14.3f, if (chosen) FontWeight.Bold else FontWeight.Normal, if (chosen) Color(0xFFF4CD6B) else Color(0xFFACBDD2)),
+            if (chosen || showZone) Text(if (picked > 1) "$picked selected" else if (chosen) "Selected" else c.zone ?: "", style = ts(11f, 14.3f, if (chosen) FontWeight.Bold else FontWeight.Normal, if (chosen) Color(0xFFF4CD6B) else Color(0xFFACBDD2)),
                 maxLines = 1, modifier = Modifier.fillMaxWidth().background(Color(0xF50C121D)).padding(start = 7.du, end = 7.du, bottom = 7.du))
         }
+        // How many of it there are, as the table counts a pile.
+        if (copies > 1) Text("×$copies", style = ts(13f, 16f, FontWeight.Bold, Color(0xFFF6F0E3)), maxLines = 1,
+            modifier = Modifier.align(Alignment.TopEnd).padding(5.du).clip(RoundedCornerShape(8.du)).background(Color(0xE60C121D)).border(1.dp, Color(0x66D6AD64), RoundedCornerShape(8.du)).padding(horizontal = 6.du, vertical = 1.du))
     }
 }
 

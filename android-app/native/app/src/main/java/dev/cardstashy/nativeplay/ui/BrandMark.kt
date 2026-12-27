@@ -63,30 +63,28 @@ fun BrandMark(markSize: Dp, modifier: Modifier = Modifier, onClick: (() -> Unit)
         produceState<ImageBitmap?>(AssetImages.cached("play/brand-$name.webp@384")) { value = AssetImages.load(context, "play/brand-$name.webp", maxWidth = 384) }
     }
     val still = Motion.still || static
-    var breathe = if (static) .444f else Motion.breathe; var cycle = if (static) .42f else Motion.cycle; var drift = if (static) 0f else Motion.light
-    if (!still) {
-        // stashy-breathe: 4.8 s, up 1 px and 2.5 % larger at the middle. (Menu loops: they hold while the menus are idle.)
-        breathe = menuLoop(2400, BreatheEase, reverse = true).value
-        // brand-lift: 6 s cycle; each card lifts 10 units and straightens to 55 % of its angle from 14 % to 22 %, back by 36 %.
-        cycle = menuLoop(6000).value
-        // brand-sheen: 7.5 s; the light rests off the card, then crosses it between 55 % and 85 % of the loop.
-        drift = menuLoop(7500).value
-    }
+    // Read only while drawing: the mark moves in its own layers and never builds what it stands on again.
+    // stashy-breathe: 4.8 s, up 1 px and 2.5 % larger at the middle. (Menu loops: they hold while the menus are idle.)
+    val breatheLoop = if (still) null else menuLoop(2400, BreatheEase, reverse = true)
+    // brand-lift: 6 s cycle; each card lifts 10 units and straightens to 55 % of its angle from 14 % to 22 %, back by 36 %.
+    val cycleLoop = if (still) null else menuLoop(6000)
+    // brand-sheen: 7.5 s; the light rests off the card, then crosses it between 55 % and 85 % of the loop.
+    val driftLoop = if (still) null else menuLoop(7500)
+    fun breathe() = breatheLoop?.value ?: if (static) .444f else Motion.breathe
+    fun cycle() = cycleLoop?.value ?: if (static) .42f else Motion.cycle
+    fun drift() = driftLoop?.value ?: if (static) 0f else Motion.light
     val press = remember { MutableInteractionSource() }
     val pressed by press.collectIsPressedAsState()
     Box(modifier.size(markSize).graphicsLayer {
-        val k = (.98f + .045f * breathe) * (if (pressed) .92f else 1f)
-        scaleX = k; scaleY = k; translationY = -breathe * markSize.toPx() / 128f
+        val b = breathe(); val k = (.98f + .045f * b) * (if (pressed) .92f else 1f)
+        scaleX = k; scaleY = k; translationY = -b * markSize.toPx() / 128f
     }.let { if (onClick != null) it.clickable(press, dev.cardstashy.nativeplay.ui.PadFocus.Ring, onClick = onClick) else it }.semantics { contentDescription = "CardStashy" }) {
         // Paint order as in icon.svg: right, centre, left on top.
         for ((name, rest) in listOf("right" to (3f to 14f), "center" to (0f to 0f), "left" to (-3f to -14f))) {
             val img = layers.getValue(name).value ?: continue
             val delay = when (name) { "left" -> 0f; "center" -> 4f / 6f; else -> 2f / 6f }
-            val lift = lift((cycle + delay) % 1f)
-            // The site's cascade: right card a half second ahead, centre a quarter, left last.
-            val sheen = sheenAt(((drift + when (name) { "left" -> 0f; "center" -> .25f / 7.5f; else -> .5f / 7.5f }) % 1f))
             Image(img, null, Modifier.fillMaxSize().graphicsLayer {
-                val u = this.size.width / 128f
+                val u = this.size.width / 128f; val lift = lift((cycle() + delay) % 1f)
                 transformOrigin = TransformOrigin(.5f, 102f / 128f)
                 translationX = rest.first * (1f - .2f * lift) * u
                 translationY = -10f * lift * u
@@ -97,6 +95,8 @@ fun BrandMark(markSize: Dp, modifier: Modifier = Modifier, onClick: (() -> Unit)
                 // Foil exactly as the site's brand-sheen: a thin upright band of white, .5 at its centre,
                 // 11 units wide, travelling 78 units from where icon.svg starts it on each card.
                 val u = size.width / 128f
+                // The site's cascade: right card a half second ahead, centre a quarter, left last.
+                val sheen = sheenAt(((drift() + when (name) { "left" -> 0f; "center" -> .25f / 7.5f; else -> .5f / 7.5f }) % 1f))
                 val cx = ((if (name == "right") 56f else 24f) + 78f * sheen) * u; val half = 5.6f * u
                 drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color(0x80FFFFFF), Color(0x00FFF6DC)), startX = cx - half, endX = cx + half),
                     topLeft = Offset(cx - half, 0f), size = androidx.compose.ui.geometry.Size(half * 2, size.height), blendMode = BlendMode.SrcAtop)

@@ -13,7 +13,7 @@ import dev.cardstashy.nativeplay.engine.MatchState
  */
 internal object TableActions {
     /** What a press does: Forge's ok, Forge's cancel, play or cast the lifted hand card, or Attack all. */
-    enum class Press { OK, CANCEL, PLAY, ATTACK_ALL, NO_BLOCKS }
+    enum class Press { OK, CANCEL, PLAY, ATTACK_ALL, NO_BLOCKS, LIFE }
 
     /** Which of the old layouts the corner takes (each draws its buttons in its own places). */
     enum class Kind { TUCKED, ATTACK_ALL, PICK_ONE, SHORT, END_TURN, PLAIN }
@@ -26,6 +26,9 @@ internal object TableActions {
 
     /** Better table scene 4: the dark button above the gold "Block with N" that takes every block back and declares none. */
     const val NO_BLOCKS = "No blocks"
+
+    /** "Pay 2 life": Phyrexian mana paid with your life. */
+    fun payLife(l: Affordability.LifePay) = "Pay ${l.life} life"
 
     /** One line of the three-dot menu: its key, its words, whether it is switched on now, whether it can be pressed now. */
     data class Item(val key: String, val label: String, val on: Boolean, val enabled: Boolean, val about: String)
@@ -73,19 +76,24 @@ internal object TableActions {
         // A declaration Forge would refuse (a must-attack creature left out) is not offered as a live button.
         val mustLeft = st.inputType == "InputAttack" && st.me.battlefield.any { Affordability.owesAttack(it) }
         val okOn = st.buttons.okEnabled && !mustLeft
-        val short = Affordability.paying(st)?.short == true
+        val short = Affordability.paying(st)?.short == true; val life = Affordability.lifePay(st)
         val offered = if (st.inputType == "InputAttack") st.selection.cards.mapNotNull { st.card(it) }.filter { it.zone == "Battlefield" && it.controller == st.viewer && !it.attacking } else emptyList()
         val attackAll = offered.isNotEmpty() && st.selection.cards.size >= 2
         val pickOne = oneTarget(st) || onePick(st)
         return when {
             // Gaps list 2 (15 Nov): your own trigger's optional payment you have no mana for is declined for you at once, so the
             // corner offers no Cancel or "Pay automatically" for it, only the quiet Resolving step.
-            Affordability.unpayableTrigger(st) != null -> Corner(Kind.PLAIN, Action(RESOLVING, Press.OK, false), null, null, null, null, menu)
+            // The other side's tax you can't pay goes the same way.
+            Affordability.unpayableTrigger(st) != null || Affordability.unpayableTax(st) != null -> Corner(Kind.PLAIN, Action(RESOLVING, Press.OK, false), null, null, null, null, menu)
             tucked -> Corner(Kind.TUCKED, null, second?.let { Action(it, Press.CANCEL, live) }, null, null,
                 tuckLabels(st).getOrNull(1)?.let { Action(it, Press.OK, live && okOn) }, menu)
             attackAll -> Corner(Kind.ATTACK_ALL, Action(ok, Press.OK, live && okOn, sub), null, null, Action(ALL_ATTACK, Press.ATTACK_ALL, live), null, menu)
             pickOne -> Corner(Kind.PICK_ONE, if (st.selection.min == 0 && st.buttons.okEnabled) Action("No target", Press.OK, live) else null,
                 second?.let { Action(it, Press.CANCEL, live) }, null, null, null, menu)
+            // Phyrexian mana: life can pay where your lands can't, so that is the gold press. Where they can too it is the choice beside
+            // "Pay 1", and Cancel stands in Undo's own slot.
+            life != null && life.need -> Corner(Kind.SHORT, Action(payLife(life), Press.LIFE, live), second?.let { Action(it, Press.CANCEL, live) }, null, null, null, menu)
+            life != null -> Corner(Kind.PLAIN, Action(ok, Press.OK, live && okOn), Action(payLife(life), Press.LIFE, live), second?.let { Action(it, Press.CANCEL, live) }, null, null, menu)
             // A payment your mana can't finish: Cancel is the gold one, and Pay automatically steps aside.
             short && second != null -> Corner(Kind.SHORT, Action(second, Press.CANCEL, live), if (st.buttons.okEnabled) Action(ok, Press.OK, live) else null, null, null, null, menu)
             endTurnGold -> Corner(Kind.END_TURN, Action(ok, Press.CANCEL, live, sub), second?.let { Action(it, Press.OK, live && okOn) }, null, null, null, menu)
