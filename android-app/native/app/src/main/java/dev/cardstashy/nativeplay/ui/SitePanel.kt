@@ -404,6 +404,9 @@ private fun Element(n: SiteNode, ui: SiteUi, ctx: Ctx) {
     when {
         n.tag == "svg" -> n.icon?.let { SiteIcon(it, 20.dp, ctx.style.color, mark) }
         n.has("ask-orb") -> Box(mark.size(48.dp)) { BrandMark(48.dp) }
+        // .judge-mark: 38 square, 12 corners, gold, the J in its ink (19 / 800).
+        n.has("judge-mark") -> Box(mark.size(38.dp).clip(RoundedCornerShape(12.dp)).background(Site.Gold), contentAlignment = Alignment.Center) {
+            androidx.compose.material3.Text("J", style = TextStyle(fontFamily = Site.Manrope, fontWeight = FontWeight.ExtraBold, fontSize = 19.sp, color = Site.GoldInk)) }
         n.tag == "details" -> Details(n, ui, ctx, mark)
         n.tag == "img" -> SitePic(n, mark)
         n.has("ban-grid") -> BanGrid(n, ui, mark)
@@ -785,7 +788,7 @@ private fun Container(n: SiteNode, ui: SiteUi, ctx: Ctx, mark: Modifier) {
         }
         // .rules-ask-intro: the orb (48) beside its words, 14 apart.
         n.has("rules-ask-intro") -> Row(mark.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            shown.filterIsInstance<SiteNode>().forEach { k -> if (k.has("ask-orb")) Element(k, ui, inner) else Column(Modifier.weight(1f)) { Blocks(k.kids, ui, inner.under(k), padded = false) } }
+            shown.filterIsInstance<SiteNode>().forEach { k -> if (k.has("ask-orb") || k.has("judge-mark")) Element(k, ui, inner) else Column(Modifier.weight(1f)) { Blocks(k.kids, ui, inner.under(k), padded = false) } }
         }
         n.has("rule-passages") -> Column(mark.fillMaxWidth()) {
             shown.filterIsInstance<SiteNode>().forEachIndexed { i, s ->

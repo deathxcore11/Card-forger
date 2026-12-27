@@ -2,6 +2,9 @@ package dev.cardstashy.nativeplay.shots
 
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
@@ -93,4 +96,20 @@ class DeckStageShotTest {
     @Config(qualifiers = "w844dp-h390dp-xhdpi") @Test fun phoneSideways() { show(); shot("phone-sideways") }
     @Config(qualifiers = "w960dp-h540dp-xhdpi") @Test fun handheld() { show(); shot("handheld") }
     @Config(qualifiers = "w640dp-h360dp-xxhdpi") @Test fun handheldSmall() { show(); shot("handheld-small") }
+
+    /** Collection's menu, dark and Light, and as the rail down the side. */
+    @Config(qualifiers = "w500dp-h460dp-xhdpi") @Test fun collectionMenu() {
+        dev.cardstashy.nativeplay.ui.Motion.still = true
+        val was = dev.cardstashy.nativeplay.ui.AppSettings.theme
+        rule.setContent {
+            androidx.compose.foundation.layout.Row(Modifier.background(dev.cardstashy.nativeplay.ui.Site.Bg)) {
+                dev.cardstashy.nativeplay.ui.CollectionNav(dev.cardstashy.nativeplay.ui.CollectionTab.DECKS, vertical = true, scan = false) {}
+                androidx.compose.foundation.layout.Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceEvenly) {
+                    for (tab in listOf(dev.cardstashy.nativeplay.ui.CollectionTab.HOME, dev.cardstashy.nativeplay.ui.CollectionTab.SEARCH, null)) Box(Modifier.width(390.dp)) { dev.cardstashy.nativeplay.ui.CollectionNav(tab, vertical = false, scan = true) {} }
+                }
+            }
+        }
+        try { for (theme in listOf("dark", "light")) { rule.runOnIdle { dev.cardstashy.nativeplay.ui.AppSettings.applyTheme(theme) }; rule.waitForIdle(); shot("collection-menu-$theme") } }
+        finally { dev.cardstashy.nativeplay.ui.AppSettings.applyTheme(was) }
+    }
 }

@@ -547,6 +547,8 @@ object Director {
         ms <= POP_GROW_MS + POP_HOLD_MS -> 1f
         else -> ((POP_MS - ms).toFloat() / POP_SHRINK_MS).let { it * it * (3f - 2f * it) }
     }
+    /** Where a touched pop is at [ms]: it still grows, its hold is passed over, then it shrinks. */
+    fun popHurried(ms: Long): Long = if (ms in POP_GROW_MS until POP_GROW_MS + POP_HOLD_MS) POP_GROW_MS + POP_HOLD_MS else ms
     /** T5 items 4 to 6: stack to its slot, stack to its host, a land from the hand to its group. */
     /**
      * Match punch P4, the turn banner: 280 in (from half size with a bounce over a widening streak), held to 950, 240 out. The
@@ -927,8 +929,11 @@ data class TriggerMoment(val phase: Phase, val sourceId: Int?, val sourceName: S
     enum class Phase { SOURCE, STACK, RESULT }
 }
 
-/** 0.4.59 T5: the leg of a card's travel the table is drawing now, from [startedAt] (elapsedRealtime); [key] is new per leg. */
-data class TravelMoment(val travel: Director.Travel, val startedAt: Long, val key: Long)
+/**
+ * 0.4.59 T5: the leg of a card's travel the table is drawing now, from [startedAt] (elapsedRealtime); [key] is new per leg.
+ * [hurried]: your own spell, held up large to be read, was touched: it goes down to the stack from where it is.
+ */
+data class TravelMoment(val travel: Director.Travel, val startedAt: Long, val key: Long, val hurried: Boolean = false)
 
 /** The CPU thinking right now (the dots by its portrait, the lifted card back in its hand), read by the table. */
 object CpuThink {

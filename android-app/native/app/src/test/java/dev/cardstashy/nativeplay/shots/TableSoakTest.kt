@@ -70,7 +70,9 @@ class TableSoakTest {
         }
     }
 
-    private class Tally { var taps = 0; var idle = 0; var freed = 0; val asked = sortedMapOf<String, Int>(); val stalls = ArrayList<String>(); val notes = sortedSetOf<String>(); var slowest = 0L }
+    private class Tally { var did = ""; var taps = 0; var idle = 0; var freed = 0; val asked = sortedMapOf<String, Int>(); val stalls = ArrayList<String>(); val notes = sortedSetOf<String>(); var slowest = 0L
+        /** By kind of tap, in the table's own ms: until something on the table moves, and until it takes the next tap. */
+        val moved = sortedMapOf<String, ArrayList<Int>>(); val open = sortedMapOf<String, ArrayList<Int>>() }
 
     private fun play(seed: Long, you: String, cpu: String, turns: Int, shots: File?): String {
         val a = deck(you); val b = deck(cpu); val format = a["format"].asString
@@ -87,10 +89,13 @@ class TableSoakTest {
         c.start()
         val tried = HashSet<String>(); var lastSeen = ""; var still = 0; var waited = 0; var shotTurn = -1; var n = 0; var end = ""
         val t0 = System.currentTimeMillis()
+        // SOAK_REAL=1: the table's clock keeps to real time in 20 ms steps, so Forge's own time counts as it does on a device.
+        val real = System.getenv("SOAK_REAL") == "1"; val step = if (real) 20L else 100L
+        var tapAt = -1; var tapKind = ""; var tapSig = ""; var stirred = false
         while (System.currentTimeMillis() - t0 < 600_000) {
-            rule.mainClock.advanceTimeBy(100); shadowOf(android.os.Looper.getMainLooper()).idleFor(100, TimeUnit.MILLISECONDS); n++
+            rule.mainClock.advanceTimeBy(step); shadowOf(android.os.Looper.getMainLooper()).idleFor(step, TimeUnit.MILLISECONDS); n++
             // Forge thinks in real time and the table in this clock: give it a moment each step so the two stay near each other.
-            Thread.sleep(if (c.shown.value?.busy == false) 2 else 12)
+            if (real) { val ahead = n * step - (System.currentTimeMillis() - t0); if (ahead > 0) Thread.sleep(ahead) } else Thread.sleep(if (c.shown.value?.busy == false) 2 else 12)
             val st = c.shown.value
             if (c.stage.value == Stage.FAILED) { end = "FAILED ${c.failure.value}"; break }
             if (c.noResult.value != null) { end = "DEAD END ${st?.prompt?.method} \"${st?.prompt?.rawMessage?.take(160)}\""; break }
@@ -102,28 +107,36 @@ class TableSoakTest {
                 rule.onRoot().captureRoboImage(File(shots, "seed$seed-turn${st.turn}.png").path) }
             val sig = "${st.revision} ${c.stage.value} ${c.live.value} ${c.sending.value} ${c.beat.value?.title} ${c.banner.value?.text} ${c.travel.value?.key} ${c.trigger.value?.key}"
             if (sig == lastSeen) still++ else { still = 0; lastSeen = sig }
+            if (tapAt >= 0) {
+                if (!stirred && "${st.revision} ${c.travel.value?.key} ${c.trigger.value?.key} ${c.beat.value?.title}" != tapSig) { stirred = true; t.moved.getOrPut(tapKind) { ArrayList() } += (n - tapAt) * step.toInt() }
+                if (c.live.value && !c.sending.value && c.travel.value == null && c.trigger.value == null && c.beat.value == null) { t.open.getOrPut(tapKind) { ArrayList() } += (n - tapAt) * step.toInt(); tapAt = -1 }
+            }
             // Nothing on the table has changed for 25 s of its own clock.
-            if (still == 250) t.stalls += "turn ${st.turn} ${st.phase} input=${st.inputType} prompt=${st.prompt?.method} live=${c.live.value} sending=${c.sending.value} busy=${st.busy} stack=${st.stack.size}"
-            if (still >= 900) { end = "STUCK turn ${st.turn} ${st.phase} input=${st.inputType} prompt=${st.prompt?.method} msg=\"${st.message.take(140)}\" buttons=${st.buttons} live=${c.live.value} err=${st.lastActionError}"; break }
+            if (still * step == 25_000L) t.stalls += "turn ${st.turn} ${st.phase} input=${st.inputType} prompt=${st.prompt?.method} live=${c.live.value} sending=${c.sending.value} busy=${st.busy} stack=${st.stack.size}"
+            if (still * step >= 90_000) { end = "STUCK turn ${st.turn} ${st.phase} input=${st.inputType} prompt=${st.prompt?.method} msg=\"${st.message.take(140)}\" buttons=${st.buttons} live=${c.live.value} err=${st.lastActionError}"; break }
             if (!c.live.value || c.sending.value) { waited = 0; continue }
             // A person looks first: five steps, and longer when the table should be moving on by itself.
-            if (++waited < 5) continue
+            if (++waited * step < 500) continue
             val before = st.revision
-            act(c, st, tried, rnd, t, waited)
-            if (c.sending.value) { t.taps++; waited = 0 } else if (waited == 60 && st.revision == before) { t.idle++; t.notes += "waited: turn ${st.turn} ${st.phase} ${st.inputType} actionable=${st.selection.actionable.size}" }
+            act(c, st, tried, rnd, t, (waited * step / 100).toInt())
+            if (c.sending.value) { t.taps++; waited = 0
+                tapAt = n; stirred = false; tapSig = "${st.revision} ${c.travel.value?.key} ${c.trigger.value?.key} ${c.beat.value?.title}"
+                val yours = if (st.activePlayer == st.viewer) "yours" else "theirs"
+                tapKind = "${if (st.prompt != null) "answer" else st.inputType?.removePrefix("Input")} ${t.did} $yours" } else if (waited * step == 6_000L && st.revision == before) { t.idle++; t.notes += "waited: turn ${st.turn} ${st.phase} ${st.inputType} actionable=${st.selection.actionable.size}" }
         }
         t.freed = c.freed
         if (shots != null) runCatching { rule.onRoot().captureRoboImage(File(shots, "seed$seed-end.png").path) }
         rule.runOnUiThread { table.value = null }
         rule.mainClock.advanceTimeBy(200); shadowOf(android.os.Looper.getMainLooper()).idleFor(200, TimeUnit.MILLISECONDS)
         c.close(); scope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
-        val line = "SOAK seed=$seed $you vs $cpu | ${end.ifEmpty { "OUT OF TIME" }} | table ${n / 10}s real ${(System.currentTimeMillis() - t0) / 1000}s taps=${t.taps} freed=${t.freed} slowestCall=${t.slowest}ms"
-        println(line); println("SOAK   asked ${t.asked}"); t.stalls.forEach { println("SOAK   still: $it") }; t.notes.forEach { println("SOAK   note: $it") }
+        val line = "SOAK seed=$seed $you vs $cpu | ${end.ifEmpty { "OUT OF TIME" }} | table ${n * step / 1000}s real ${(System.currentTimeMillis() - t0) / 1000}s taps=${t.taps} freed=${t.freed} slowestCall=${t.slowest}ms"
+        println(line); println("SOAK   asked ${t.asked}"); t.open.forEach { (k, v) -> val s = v.sorted(); val m = t.moved[k].orEmpty().sorted(); println("SOAK   tap $k n=${v.size}: moves after ${m.getOrNull(m.size / 2)} ms, open again after ${s[s.size / 2]} ms (longest ${s.last()})") }; t.stalls.forEach { println("SOAK   still: $it") }; t.notes.forEach { println("SOAK   note: $it") }
         return line
     }
 
     /** One tap of a person who plays what glows. Never answers what the table is about to answer by itself. */
     private fun act(c: MatchController, st: MatchState, tried: HashSet<String>, rnd: Random, t: Tally, waited: Int) {
+        t.did = ""
         st.prompt?.let { p ->
             val kind = "${p.method}${if (p.nameCount != null) " name" else if (p.assignAmount != null) " amounts" else if (p.ordered) " order" else if (p.deadEnd) " DEAD" else ""}"
             t.asked.merge(kind, 1, Int::plus)
@@ -149,7 +162,7 @@ class TableSoakTest {
                 val land = glow.firstOrNull { mine[it]?.isLand == true && mine[it]?.zone == "Hand" && fresh(it) }
                 val spell = glow.filter { mine[it]?.isLand != true && fresh(it) }.let { if (it.isEmpty()) null else it[rnd.nextInt(it.size)] }
                 val pick = land ?: spell
-                if (pick != null) { tried += "${st.turn}:${st.phase}:$pick"; c.card(pick) }
+                if (pick != null) { t.did = if (pick == land) "land" else if (mine[pick]?.zone == "Hand") "cast" else "ability"; tried += "${st.turn}:${st.phase}:$pick"; c.card(pick) }
                 // Nothing left to do: the gold button, once the table has had time to move on by itself.
                 else if (glow.isNotEmpty() || waited > 60) c.ok()
             }

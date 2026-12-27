@@ -173,6 +173,8 @@ class TableIntents(
     val note: (String) -> Unit = {},
     /** Better table scene 1: what a choice did, as a bubble on the table for TABLE_BUBBLE_MS ("Scry: 0 top, 1 bottom"). */
     val told: (String) -> Unit = {},
+    /** A hand card let go over the table while it takes no taps: played as soon as it may be (true when it is one of yours). */
+    val cardSoon: (Int) -> Boolean = { false },
 )
 
 /** The engine phase each light sets a stop on (native-panel.mjs STOP_PHASES). */
@@ -929,6 +931,7 @@ fun ForgeBoard(
                         }
                     },
                     onPlay = { card -> onSelectHand(null); intents.card(card.id) },
+                    onPlaySoon = { card -> !live && intents.cardSoon(card.id) },
                     // The player's hand patch: when a slide along the hand ends, the hand settles with nothing lifted (Arena). 0.4.103 lifted
                     // the card the slide ended on when it could be cast, and Randall's 21 Nov 7:19 PM recording shows it then stayed up after his
                     // finger had left (Unsummon, 0:32-0:38). A discard keeps its pick.

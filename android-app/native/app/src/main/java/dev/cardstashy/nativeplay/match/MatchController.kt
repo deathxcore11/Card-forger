@@ -59,6 +59,10 @@ class MatchController(private val scope: CoroutineScope, val input: String, priv
         const val LAST_MOVES = 12
         const val INTO_HAND_MS = 600L; const val QUIET_MS = 1000L; const val FIRST_BANNER_MS = 1600L; const val BANNER_MS = 1400L
         private const val TAG = "MatchController"
+        /** How long a hand card let go over the closed table is still wanted. */
+        private const val WANTED_MS = 1_500L
+        /** How long your spell still needs in its close look once touched, [at] ms into it: up first, then its shrink. */
+        internal fun popLeft(at: Long): Long = (Director.POP_GROW_MS - at).coerceAtLeast(0L) + minOf(Director.POP_SHRINK_MS, (Director.POP_MS - at).coerceAtLeast(0L))
         /** T5: the legs that end on the board (the card shows there once its leg starts). */
         private val LANDING = setOf(Director.Leg.TO_SLOT, Director.Leg.TO_HOST, Director.Leg.TO_GROUP)
     }
@@ -69,6 +73,9 @@ class MatchController(private val scope: CoroutineScope, val input: String, priv
     private val _trigger = MutableStateFlow<TriggerMoment?>(null); val trigger: StateFlow<TriggerMoment?> = _trigger
     /** 0.4.59 T5, the cast travels: the leg the table draws now (taps, to the stack, the rest, to its slot, host or group). */
     private val _travel = MutableStateFlow<TravelMoment?>(null); val travel: StateFlow<TravelMoment?> = _travel
+    /** Your own card on its last leg to the table while Forge already waits for your next move: it finishes its flight and the table takes the next tap. */
+    private val _landing = MutableStateFlow<TravelMoment?>(null); val landing: StateFlow<TravelMoment?> = _landing
+    private var landingJob: Job? = null
     private var momentKey = 0L
     /** Stack ids Forge reported as triggers ("trigger" events), so the table can call them "Trigger" and hold them to read. */
     private val triggerIds = HashSet<Int>()
@@ -216,7 +223,7 @@ class MatchController(private val scope: CoroutineScope, val input: String, priv
         return true
     }
     val intents by lazy { dev.cardstashy.nativeplay.ui.TableIntents(card = { card(it) }, stack = { stackItem(it) }, player = { player(it) }, ok = { ok() }, cancel = { cancel() }, reply = { id, v, i, a -> reply(id, v, i, a) },
-        stop = { toggleStop(it) }, attackAll = { attackAll(it) }, unblock = { b, a -> unblock(b, a) }, noBlocks = { noBlocks() }, block = { b, a -> block(b, a) }, mode = { setMode(it) }, autoPay = { setAutoPay(it) }, yieldSource = { id, on -> yieldSource(id, on) }, note = { say(it) }, told = { tell(it) }) }
+        stop = { toggleStop(it) }, attackAll = { attackAll(it) }, unblock = { b, a -> unblock(b, a) }, noBlocks = { noBlocks() }, block = { b, a -> block(b, a) }, mode = { setMode(it) }, autoPay = { setAutoPay(it) }, yieldSource = { id, on -> yieldSource(id, on) }, note = { say(it) }, told = { tell(it) }, cardSoon = { cardSoon(it) }) }
     val timings = MutableStateFlow<Map<String, Long>>(emptyMap())
 
     /** match-facts.js for this match, and the finished-match hook (play:match-recorded). */
@@ -322,7 +329,7 @@ class MatchController(private val scope: CoroutineScope, val input: String, priv
     }
 
     fun close() {
-        poller?.cancel(); player?.cancel(); autoJob?.cancel(); ticker?.cancel(); watch?.cancel(); timer.stop(); CombatPace.release()
+        poller?.cancel(); player?.cancel(); autoJob?.cancel(); ticker?.cancel(); watch?.cancel(); landingJob?.cancel(); timer.stop(); CombatPace.release()
         session?.close(); session = null
     }
 
@@ -370,7 +377,7 @@ class MatchController(private val scope: CoroutineScope, val input: String, priv
         if (st.notice != noticeSaid || refused) { noticeSaid = st.notice; st.notice?.let { say(Notices.line(it, st)) } }
         if (_afkNote.value == NAG && dev.cardstashy.nativeplay.match.TurnClock.discardCount(st) == null) _afkNote.value = null
         _live.value = l != null && st.revision == l.revision && st.waitingOnMe && !_sending.value
-        if (_live.value) scheduleAutoPass(st)
+        if (_live.value && !playWanted(st)) scheduleAutoPass(st)
         startTicker()
     }
 
@@ -421,8 +428,21 @@ class MatchController(private val scope: CoroutineScope, val input: String, priv
     private var hostRev = -1L
     private var ticker: Job? = null
     private fun startTicker() { if (ticker == null) ticker = scope.launch(Dispatchers.Main) { while (true) { timer.tick(); delay(250) } } }
-    /** Any touch of the table says you are here. */
-    fun poke() = timer.poke()
+    /** Any touch of the table says you are here, and takes your own spell down from its close look. */
+    fun poke() { timer.poke(); hurry() }
+
+    /**
+     * Your own spell stands large on the table for a moment as you cast it. A touch then means you have seen it: once it is up it goes
+     * down to the stack at once (its shrink still plays). The CPU's spells keep their time to be read.
+     */
+    private fun hurry() {
+        val m = _travel.value ?: return
+        if (!m.travel.mine || m.travel.leg != Director.Leg.POP || m.hurried) return
+        val left = popLeft(SystemClock.elapsedRealtime() - m.startedAt)
+        val at = skip ?: return
+        _travel.value = m.copy(hurried = true)
+        scope.launch(Dispatchers.Main) { delay(left); at.complete(Unit) }
+    }
 
     // The pacing loop's place, kept outside it so the stuck watch can restart a loop that stopped without replaying the intro.
     private var gatePassed = false
@@ -548,6 +568,7 @@ class MatchController(private val scope: CoroutineScope, val input: String, priv
                 show(board())
                 // Butter pass B4: how long the CPU's moves in this batch are told for (adb logcat -s TableStep).
                 if (steps.any { it.cpu }) TableLog.line("cpu told ${steps.filter { it.cpu }.sumOf { Director.lengthOf(it, Director.waitingFor(latest), 0) }}ms in ${steps.count { it.cpu }} steps")
+                var landed = false
                 steps.forEachIndexed { i, step ->
                     val waiting = Director.waitingFor(latest)
                     val ms = Director.lengthOf(step, waiting, steps.drop(i).sumOf { it.ms })
@@ -614,9 +635,10 @@ class MatchController(private val scope: CoroutineScope, val input: String, priv
                             if (steps.getOrNull(i + 1)?.result == null) _trigger.value = null
                             delay(STEP_GAP_MS)
                         }
-                        step.travel != null -> hold(ms)
+                        // Your own card is on its last leg and Forge already waits for your next move: the table takes it now.
+                        step.travel != null -> if (i == steps.lastIndex && opensEarly(step.travel, st)) { land(ms); landed = true } else hold(ms)
                     }
-                    step.travel?.let { endLeg(it, i) }
+                    if (!landed) step.travel?.let { endLeg(it, i) }
                 }
                 _travel.value = null
                 _trigger.value = null
@@ -637,6 +659,19 @@ class MatchController(private val scope: CoroutineScope, val input: String, priv
         _beat.value = b
         try { hold(ms); answer() } finally { if (_beat.value === b) _beat.value = null }
     }
+
+    /** Whether the table is open for your next move while [t] still flies: your own card on its way to its place, nothing newer to show, and a plain choice of what to do. */
+    private fun opensEarly(t: Director.Travel, st: MatchState): Boolean =
+        t.mine && t.leg in LANDING && st.inputType == "InputPassPriority" && st.prompt == null && st.stack.isEmpty() &&
+            st.waitingOnMe && !st.busy && st.revision == latest?.revision && queue.get() <= 0
+
+    /** The card in flight finishes on its own: the table goes on without waiting for it. */
+    private fun land(ms: Long) {
+        val m = _travel.value ?: return
+        _landing.value = m; _travel.value = null
+        landingJob?.cancel(); landingJob = scope.launch(Dispatchers.Main) { delay(ms); if (_landing.value?.key == m.key) _landing.value = null }
+    }
+    private fun landingLeft(): Long = _landing.value?.let { (it.startedAt + it.travel.ms - SystemClock.elapsedRealtime()).coerceIn(0L, 1000L) } ?: 0L
 
     private suspend fun beat(b: Beat, ms: Long) {
         _beat.value = b.copy(durationMs = ms)
@@ -673,7 +708,30 @@ class MatchController(private val scope: CoroutineScope, val input: String, priv
 
     fun ok() = send("ok")
     fun cancel() = send("cancel")
-    fun card(id: Int) = send("card") { addProperty("id", id) }
+    fun card(id: Int) { wanted = null; send("card") { addProperty("id", id) } }
+
+    /**
+     * Your hand card let go over the table a moment before it takes taps again (your last card is still being told). It is played as
+     * soon as it may be, if that comes within [WANTED_MS] in the same turn. One that costs life or a sacrifice still asks first.
+     */
+    fun cardSoon(id: Int): Boolean {
+        val l = latest ?: return false
+        if (l.finished || l.me.hand.none { it.id == id }) return false
+        wanted = Wanted(id, l.turn, SystemClock.elapsedRealtime())
+        if (_live.value) _shown.value?.let(::playWanted)
+        return true
+    }
+    private class Wanted(val id: Int, val turn: Int, val at: Long)
+    private var wanted: Wanted? = null
+    private fun playWanted(st: MatchState): Boolean {
+        val w = wanted ?: return false
+        if (st.turn != w.turn || SystemClock.elapsedRealtime() - w.at > WANTED_MS) { wanted = null; return false }
+        // Something is still being told on the table: it waits for that to end, as a tap does.
+        if (_travel.value != null || _beat.value != null || _trigger.value != null) return false
+        if (st.inputType != "InputPassPriority" || st.prompt != null || st.selection.tapPlans[w.id]?.warning != null) return false
+        if (w.id !in dev.cardstashy.nativeplay.ui.Glow.stopsFor(st, shortCasts)) return false
+        card(w.id); return true
+    }
     fun stackItem(id: Int) = send("stack") { addProperty("id", id) }
     fun player(id: Int) = send("player") { addProperty("id", id) }
     /** The player conceded this match (play-forge-player-mat.js conceding): a loss that way stays off the Quick Play streak. */
@@ -900,7 +958,8 @@ class MatchController(private val scope: CoroutineScope, val input: String, priv
         // 0.4.59 T5: every item, spells too: a cast rests on the stack at least 900 ms even when nobody can respond.
         val w = Director.passWaitFor(top?.id, stackSeenAt, st.stack.map { it.id }, SystemClock.elapsedRealtime(), wait)
         if (w == null) { Log.i(TableLog.TAG, "decide: stack item ${top?.id} not on screen yet, pass waits"); return }
-        wait = w
+        // A card of yours still landing is on the table before the next step starts.
+        wait = maxOf(w, landingLeft() + if (_landing.value != null) 200L else 0L)
         autoJob = scope.launch(Dispatchers.Main) {
             delay(wait)
             // Explains itself E3: a stack item open for reading is not passed away under the reader (the clock holds too).

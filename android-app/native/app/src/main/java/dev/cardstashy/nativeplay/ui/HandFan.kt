@@ -108,6 +108,8 @@ fun HandFan(
     tiltRoom: Dp = Dp.Infinity,
     /** The player's hand patch: a slide along the hand ended on [Card] (not a tap, not a carry). The table lifts that card, so no old lift is left behind. */
     onSweepEnd: (Card) -> Unit = {},
+    /** A card let go over the table while it could not be played yet: true when the table takes it as soon as it can (it is not refused then). */
+    onPlaySoon: (Card) -> Boolean = { false },
 ) {
     val cardH = cardW * 1.4f
     val haptic = LocalHapticFeedback.current
@@ -121,6 +123,9 @@ fun HandFan(
     var leaving by remember { mutableStateOf<Int?>(null) }      // card id flying out after a play
     var putBack by remember { mutableStateOf<Int?>(null) }      // card id springing back into the hand after a drag let go
     val drag = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
+    /** What is left between a card that was held back and the finger, once it may be played: it closes in 130 ms. */
+    val slack = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
+    var dragAt by remember { mutableStateOf(Offset.Zero) }
     // Match punch P7, holding a card. [over]: the carried card is past the play line (over the table) and can be played: its ring
     // turns from ice blue to gold with one pulse. [leanTo]: it leans into its travel (up to 18 degrees) and settles when still.
     // [heldOut]: it was let go over the table, so it casts from where it is (its place there is the cast's starting point).
@@ -149,6 +154,7 @@ fun HandFan(
     val dealCb by rememberUpdatedState(onDeal); val reorderCb by rememberUpdatedState(onReorder)
     val padEmptyCb by rememberUpdatedState(padEmpty)
     val sweepEndCb by rememberUpdatedState(onSweepEnd); val raisedNow by rememberUpdatedState(raised)
+    val soonCb by rememberUpdatedState(onPlaySoon)
     // Each hand card's FocusRequester, so the controller's ring can step to the neighbour of a card A just played.
     val padFocusers = remember { HashMap<Int, FocusRequester>() }
     // Sideways drag (Randall 3 Nov, approved): the card lifts and follows the finger; its neighbours slide to open a gap.
@@ -258,13 +264,18 @@ fun HandFan(
                 if (moved == false) { focus = null; hand.getOrNull(idx)?.let(tapCb); return@awaitEachGesture }
                 var anchor = down.position
                 var stretching = false
+                scope.launch { slack.snapTo(Offset.Zero) }
                 while (true) {
                     val ev = awaitPointerEvent(); val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
                     ch.consume()
                     if (!ch.pressed) break
                     val d = ch.position - anchor
                     if (dragging != null) {
-                        val v = if (stretching) Offset(0f, -stretch * (1f - exp(minOf(0f, d.y) / (stretch * 2f)))) else d
+                        // Taken up a moment before the table opened again: the card comes free in the hand, it is not refused.
+                        if (stretching && hand.firstOrNull { it.id == dragging }?.let { canPlayCb(it) } == true) { stretching = false
+                            val gap = drag.value - d; scope.launch { slack.snapTo(gap); slack.animateTo(Offset.Zero, tween(130, easing = FastOutSlowInEasing)) { if (dragging != null) scope.launch { drag.snapTo(dragAt + value) } } } }
+                        dragAt = d
+                        val v = if (stretching) Offset(0f, -stretch * (1f - exp(minOf(0f, d.y) / (stretch * 2f)))) else d + slack.value
                         // P7: the lean follows how fast the card is moving sideways; the ring turns as it crosses the play line.
                         val dt = (ch.uptimeMillis - ch.previousUptimeMillis).coerceAtLeast(1L)
                         leanTo = holdLean(leanTo, (ch.position.x - ch.previousPosition.x) / dt / density.density); movedAt = android.os.SystemClock.uptimeMillis()
@@ -275,7 +286,7 @@ fun HandFan(
                     val card = hand.getOrNull(idx)
                     val move = handMove(d.x, d.y, slop, grabbed, swept, reorderCb != null)
                     if (card != null && move == HandMove.CARRY) {
-                        stretching = !canPlayCb(card); scope.launch { drag.snapTo(Offset.Zero) }; dragging = card.id; putBack = null; anchor = ch.position
+                        stretching = !canPlayCb(card); dragAt = Offset.Zero; scope.launch { drag.snapTo(Offset.Zero) }; dragging = card.id; putBack = null; anchor = ch.position
                         cueCb?.invoke("card_lift", 1f, 1f); continue
                     }
                     if (card != null && (moving != null || move == HandMove.REORDER)) {
@@ -309,7 +320,7 @@ fun HandFan(
                 } else if (lifted != null) {
                     putBack = lifted
                     // S1: a card that cannot be played was pulled up and let go: it is refused with its sound and one shake.
-                    val no = stretching
+                    val no = stretching && !(card != null && dragAt.y < -playLine && soonCb(card))
                     if (no) cueCb?.invoke("card_refuse", 1f, 1f)
                     // P7: released early, it springs back to its place (280 ms, a small overshoot).
                     scope.launch { if (no && !calm) { refused = lifted; shake.snapTo(0f); shake.animateTo(1f, tween(REFUSE_MS, easing = androidx.compose.animation.core.LinearEasing)); refused = null }

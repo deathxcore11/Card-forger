@@ -1061,7 +1061,7 @@ private fun LibraryHead(m: LobbyModel, source: String, signedIn: Boolean, onOpen
         else TabsRow(SOURCES.size, Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(TabsFill).border(1.dp, Line, RoundedCornerShape(14.dp)).padding(3.dp)) { tab ->
             SOURCES.forEach { (k, label) -> val on = source == k
                 Box(tab.height(44.dp).clip(RoundedCornerShape(10.dp)).then(if (on) Modifier.background(Picked).border(1.dp, Color(0x66D8B76C), RoundedCornerShape(10.dp)) else Modifier)
-                    .clickable { m.source = k; m.query = "" }.padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
+                    .clickable { m.source = k; m.query = "" }.padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
                     Text(if (k == "yours") "Mine" else label, style = sans(13f, color = if (on) Site.Text else Muted), maxLines = 1, softWrap = false) }
             }
         }

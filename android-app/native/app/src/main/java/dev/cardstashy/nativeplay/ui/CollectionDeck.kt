@@ -652,8 +652,8 @@ internal fun DsHero(art: String?, artSources: List<String>, artCrop: String, eye
                     .clickable(onClick = back.onClick).semantics { contentDescription = back.label; role = Role.Button }, contentAlignment = Alignment.Center) {
                     if (back.text.isNotEmpty()) Text(back.text, style = sans(20f, 400, Color.White, lh = 1f)) else SiteIcon(back.icon, 20.dp, Color.White)
                 } else Spacer(Modifier.size(44.dp))
-                if (compact) Row(Modifier.weight(1f).padding(horizontal = 8.dp).height(44.dp).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) { eyebrow.filter { it.kind != "review" }.forEach { chip(it) } }
+                if (compact) FlowRow(Modifier.weight(1f).padding(horizontal = 8.dp).heightIn(min = 44.dp).testTag("heroTags"), verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), itemVerticalAlignment = Alignment.CenterVertically) { eyebrow.filter { it.kind != "review" }.forEach { chip(it) } }
                 if (more != null) Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xC70B0E15)).border(1.dp, GoldC.copy(alpha = .42f), RoundedCornerShape(12.dp))
                     .clickable(onClick = more.onClick).semantics { contentDescription = more.label; role = Role.Button }.padding(bottom = 4.dp), contentAlignment = Alignment.Center) {
                     SiteIcon(more.icon, 20.dp, GoldC)
@@ -716,7 +716,7 @@ private fun HeroChip(e: DeckEyebrow) {
     // .deck-hero-eyebrow .chip and .ds-badge ("My deck") measure the same: white on black .55 with a white 15% line.
     Box(Modifier.clip(shape).background(Color(0x8C000000)).border(1.dp, Color(0x26FFFFFF), shape)
         .semantics { if (e.title.isNotBlank()) contentDescription = e.label + " · " + e.title }.padding(horizontal = 9.dp, vertical = 3.dp)) {
-        Text(e.label, maxLines = 1, softWrap = false, style = sans(12f, 700, Color.White).copy(shadow = HeroShadow))
+        Text(e.label, style = sans(12f, 700, Color.White, lh = 1.35f).copy(shadow = HeroShadow))
     }
 }
 

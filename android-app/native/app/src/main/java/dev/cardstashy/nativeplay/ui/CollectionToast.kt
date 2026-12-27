@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -57,6 +58,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -169,6 +172,22 @@ fun CollectionWritesHost(backdrop: androidx.compose.ui.graphics.layer.GraphicsLa
     asking?.let { a -> key(a) { AskDialog(a.question, backdrop, input = a.value, onText = { a.reply.complete(it) }, onAnswer = {}) } }
 }
 
+/** What a message keeps clear of: the menu at the foot of the page (each page draws its own; its height with the system bar, px) and any open sheet. */
+internal object ToastRoom {
+    val sheets = androidx.compose.runtime.mutableIntStateOf(0)
+    private val menus = androidx.compose.runtime.mutableStateMapOf<Any, Float>()
+    val menu: Float get() = menus.values.maxOrNull() ?: 0f
+    fun menu(key: Any, height: Float?) { if (height == null) menus.remove(key) else menus[key] = height }
+}
+
+/** The menu at the foot of a page, for [ToastRoom]. */
+@Composable
+internal fun Modifier.toastMenu(): Modifier {
+    val key = remember { Any() }
+    androidx.compose.runtime.DisposableEffect(key) { onDispose { ToastRoom.menu(key, null) } }
+    return onSizeChanged { ToastRoom.menu(key, it.height.toFloat()) }
+}
+
 /**
  * app.js toast(): style.css #toast as the live page computes it (fixed, centred, 18 px from the bottom, at most half the screen
  * wide on a phone because its left edge sits at 50 %), the ok tone with its drawn tick for "Added…" and the like, Undo for 7 s.
@@ -192,11 +211,17 @@ private fun SiteToast(t: CollectionWrites.Toast, onUndo: () -> Unit, onGone: () 
     // On the Scanner the toast never sits on the Add button, the tray or the nav (CollectionWrites.toastLift).
     val lift by CollectionWrites.toastLift.collectAsState()
     val bottom = maxOf(18.dp, WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()) + lift.dp
-    BoxWithConstraints(Modifier.fillMaxSize().padding(bottom = bottom), contentAlignment = Alignment.BottomCenter) {
+    // Its place is chosen as it arrives and kept: at the head of the screen over an open sheet (a sheet's buttons are at its foot), else
+    // clear above the menu, so it never comes up under a finger.
+    val over = remember { ToastRoom.sheets.intValue > 0 }; val menu = remember { ToastRoom.menu }
+    val head = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 10.dp
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = if (over) Alignment.TopCenter else Alignment.BottomCenter) {
         val w = maxWidth
+        val foot = if (lift > 0 || menu <= 0f) bottom else maxOf(bottom, with(density) { menu.toDp() } + 12.dp)
         val shape = RoundedCornerShape(18.dp)
-        Row(Modifier.widthIn(max = minOf(520.dp, w - 24.dp, w / 2))
-            .graphicsLayer { alpha = a.value; translationY = y.value * density }
+        Row(Modifier.padding(top = if (over) head else 0.dp, bottom = if (over) 0.dp else foot).widthIn(max = minOf(520.dp, w - 24.dp, if (w < 480.dp) w * .78f else w / 2)).testTag("siteToast")
+            .graphicsLayer { alpha = a.value; translationY = (if (over) -y.value else y.value) * this.density }
             .cssShadow(Color(0x66000000), 38.dp, 12.dp, 0.dp, 18.dp)
             .clip(shape).background(if (ok) Color(0xF520352F) else Color(0xF5222834)).border(1.dp, Color(0x30FFFFFF), shape)
             .padding(horizontal = 16.dp, vertical = 12.dp),

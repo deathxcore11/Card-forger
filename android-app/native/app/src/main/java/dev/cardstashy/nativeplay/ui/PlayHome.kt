@@ -2089,6 +2089,9 @@ internal val QUICK_FORMATS = listOf("Standard", "Modern", "Commander")
 internal val CPU_LEVELS = listOf("Easy", "Medium", "Hard")
 
 /** Find match on the Thor: the shown deck when it is in the chosen format, else the Quick Play lobby set to that format. */
+/** The deck the two-screen setup starts with: the last one when it is in [fmt], else the first of your decks, then the free ones, that can play it now. */
+internal fun quickDeckIn(d: PlayHomeData, fmt: String) = d.deck?.takeIf { it.format.equals(fmt, true) } ?: d.decks.firstOrNull { it.missing == 0 && it.format.equals(fmt, true) }
+
 internal fun findMatch(fmt: String, deck: HomeDeck?, act: PlayHomeActions) = if (deck != null && deck.format.equals(fmt, true)) act.play(deck.id) else act.quickFormat(fmt)
 
 /**
@@ -2098,7 +2101,7 @@ internal fun findMatch(fmt: String, deck: HomeDeck?, act: PlayHomeActions) = if 
 internal fun thorPads(mode: String, d: PlayHomeData, act: PlayHomeActions, fmt: String, onFmt: (String) -> Unit, step: (Int) -> Unit): PadActs {
     fun cycle(list: List<String>, cur: String, k: Int) = list[(list.indexOf(cur).coerceAtLeast(0) + k).coerceIn(0, list.lastIndex)]
     return when (mode) {
-        "quick" -> PadActs(x = PadAct("Find match") { findMatch(fmt, d.deck, act) }, y = PadAct("Pick a deck") { act.quickFormat(fmt) },
+        "quick" -> PadActs(x = PadAct("Find match") { findMatch(fmt, quickDeckIn(d, fmt), act) }, y = PadAct("Pick a deck") { act.quickFormat(fmt) },
             tabs = { k -> onFmt(cycle(QUICK_FORMATS, fmt, k)) }, tabsLabel = "Format", page = step, pageLabel = "Mode", root = true)
         "practice" -> PadActs(x = PadAct("Start") { act.mode("practice") }, y = PadAct("Pick decks") { act.mode("practice") },
             tabs = step, tabsLabel = "Mode", page = { k -> CpuLevel.set(cycle(CPU_LEVELS, CpuLevel.level.value, k)) }, pageLabel = "CPU level", root = true)
@@ -2162,11 +2165,11 @@ private fun Slot(label: String, title: String, line: String, modifier: Modifier,
 
 @Composable
 private fun QuickSetupCase(d: PlayHomeData, act: PlayHomeActions, fmt: String, onFmt: (String) -> Unit) {
-    val deck = d.deck?.takeIf { it.format.equals(fmt, true) }
+    val deck = quickDeckIn(d, fmt)
     ShowcaseCase("Quick Play · matched CPU", "Find a match", buttons = listOf(
-        CaseButton("X", "Find match", gold = true) { findMatch(fmt, d.deck, act) }, CaseButton("Y", "Pick a deck") { act.quickFormat(fmt) })) {
+        CaseButton("X", "Find match", gold = true) { findMatch(fmt, deck, act) }, CaseButton("Y", "Pick a deck") { act.quickFormat(fmt) })) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) { CaseLabel("Format"); Chips("LB", "RB", QUICK_FORMATS, fmt, onFmt) }
-        Slot("Your deck", deck?.name ?: "No deck yet", if (deck != null) "${deck.format} · ${deck.count} cards" else "Pick one, or play a free precon", Modifier.fillMaxWidth()) { act.quickFormat(fmt) }
+        Slot("Your deck", deck?.name ?: StageModes.noDeckTitle(d.lastDeck != null), if (deck != null) "${deck.format} · ${deck.count} cards" else "Pick one, or play a free precon", Modifier.fillMaxWidth()) { act.quickFormat(fmt) }
     }
 }
 

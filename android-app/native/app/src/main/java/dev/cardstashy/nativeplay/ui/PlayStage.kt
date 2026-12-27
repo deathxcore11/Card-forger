@@ -300,8 +300,8 @@ private fun DeckHero(decks: List<HomeDeck>, pager: PagerState, on: Boolean, deal
             DeckPage(decks.getOrNull(StageTurn.deck(i, n)), { (pager.currentPage - i) + pager.currentPageOffsetFraction }, deal, lean, tight, five, beside, words,
                 head = if (tight) 30.dp else 40.dp, foot = pad + foot + if (tight) 8.dp else 14.dp, start = pad) { act.mode("quick") }
         }
-        Row(Modifier.fillMaxWidth(if (beside) words else 1f).padding(start = maxOf(if (low) 14.dp else 18.dp, pad), end = if (low) 4.dp else 18.dp, top = if (tight) 12.dp else if (beside) 22.dp else 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(if (short) "PRACTICE" else "QUICK PLAY", style = StageLook.sans(12, FontWeight.Bold, StageLook.Gold).copy(letterSpacing = .16.em), maxLines = 1, softWrap = false, modifier = Modifier.weight(1f))
+        Row(Modifier.fillMaxWidth(if (beside) words else 1f).padding(start = maxOf(if (low) 14.dp else 18.dp, pad), end = if (low) 4.dp else 18.dp, top = if (tight) 12.dp else if (beside) 22.dp else 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(if (short) "PRACTICE" else "QUICK PLAY", style = StageLook.sans(12, FontWeight.Bold, StageLook.Gold).copy(letterSpacing = .16.em), maxLines = 1, softWrap = false, modifier = if (beside && !low) Modifier else Modifier.weight(1f))
             if (!low || short) Text(if (short) "${deck!!.missing} card${if (deck.missing == 1) "" else "s"} missing" else StageModes.line("quick", 0, 0, false), style = StageLook.sans(12, FontWeight.SemiBold, StageLook.Soft), maxLines = 1, softWrap = false)
         }
         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth(if (beside) words else 1f).padding(start = pad, end = if (beside) 8.dp else pad, bottom = pad)) {
@@ -403,8 +403,8 @@ private fun DeckFan(cards: List<String>, five: Boolean, away: () -> Float, deal:
     val n = if (five && cards.size >= 5) 5 else minOf(3, maxOf(cards.size, 1))
     // Whole cards, always: as large as the room allows with the outermost ones still inside it. A narrow stage closes the fan before it shrinks the cards.
     val half = maxWidth / 2 - 8.dp
-    val w = minOf(maxHeight * .93f * (488f / 680f), half / (if (n == 5) 1.84f else if (n == 1) .5f else 1.05f)); val h = w * (680f / 488f)
-    val spread = if (n == 5) .5f else if (n == 1) 0f else ((half / w) - .68f).coerceIn(.26f, .52f)
+    val w = minOf(maxHeight * .93f * (488f / 680f), half / (if (n == 5) 1.45f else if (n == 1) .5f else 1.05f)); val h = w * (680f / 488f)
+    val spread = if (n == 5) (((half / w) - .845f) / 2f).coerceIn(.30f, .5f) else if (n == 1) 0f else ((half / w) - .68f).coerceIn(.26f, .52f)
     val round = RoundedCornerShape(w * .047f)
     // Back to front: the outer cards, then the pair beside the middle, then the middle one.
     val slots = when (n) { 5 -> listOf(3 to -2, 4 to 2, 1 to -1, 2 to 1, 0 to 0); 3 -> listOf(1 to -1, 2 to 1, 0 to 0); 2 -> listOf(1 to -1, 0 to 0); else -> listOf(0 to 0) }
@@ -441,12 +441,20 @@ private fun StageTile(key: String, name: String, art: String?, line: String, on:
         Box(Modifier.matchParentSize().background(if (across) Brush.horizontalGradient(0f to Color(0xE60B0D12), .55f to Color(0x8C0B0D12), 1f to Color(0x1A0B0D12)) else Brush.verticalGradient(.3f to Color(0x000B0D12), .62f to Color(0xA60B0D12), 1f to Color(0xF50B0D12))))
         Column((if (across) Modifier.align(Alignment.CenterStart).padding(start = if (small) 14.dp else 18.dp, end = 18.dp) else Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = 10.dp, bottom = 11.dp)), verticalArrangement = Arrangement.spacedBy(if (small) 1.dp else 3.dp)) {
             FitName(name, StageLook.name.copy(fontSize = if (small) 17.sp else if (across) 21.sp else 16.sp, lineHeight = if (small) 20.sp else if (across) 25.sp else 19.sp))
-            Text(line, style = StageLook.sans(if (across && !small) 14 else 12, FontWeight.Medium, StageLook.Soft).copy(lineHeight = if (across && !small) 18.sp else 15.sp), maxLines = if (small) 1 else 2, overflow = TextOverflow.Ellipsis)
+            TileLine(line, StageLook.sans(if (across && !small) 14 else 12, FontWeight.Medium, StageLook.Soft).copy(lineHeight = if (across && !small) 18.sp else 15.sp))
             if (pips != null) Row(Modifier.padding(top = if (small) 2.dp else 3.dp).widthIn(max = 180.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 repeat(pips.second) { i -> Box(Modifier.weight(1f).height(4.dp).clip(CircleShape).background(if (i < pips.first) StageLook.Gold else Color(0x3DFFFFFF))) }
             }
         }
     }
+}
+
+/** A tile's one line, a little smaller when the tile is too narrow for it, so the three names beside each other stay level. */
+@Composable
+private fun TileLine(line: String, style: TextStyle) = BoxWithConstraints {
+    val tm = androidx.compose.ui.text.rememberTextMeasurer(); val room = constraints.maxWidth
+    val k = remember(line, style, room) { val w = tm.measure(line, style, softWrap = false, maxLines = 1).size.width; if (w <= room || w == 0) 1f else (room / w.toFloat() * .985f).coerceAtLeast(.8f) }
+    Text(line, style = if (k == 1f) style else style.copy(fontSize = style.fontSize * k), maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
 /** The play mark, in the gold button's ink. */

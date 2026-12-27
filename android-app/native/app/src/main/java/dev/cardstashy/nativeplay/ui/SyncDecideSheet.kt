@@ -155,6 +155,7 @@ internal fun SiteSheet(title: String, backdrop: GraphicsLayer?, onClose: () -> U
                         action: (@Composable () -> Unit)? = null,
                         content: @Composable ColumnScope.(vw: androidx.compose.ui.unit.Dp) -> Unit) {
     val still = Motion.still
+    androidx.compose.runtime.DisposableEffect(Unit) { ToastRoom.sheets.intValue++; onDispose { ToastRoom.sheets.intValue-- } }
     val fade = remember { Animatable(if (still) 1f else 0f) }
     val y = remember { Animatable(if (still) 0f else 46f) }; val k = remember { Animatable(if (still) 1f else .985f) }; val a = remember { Animatable(if (still) 1f else .2f) }
     LaunchedEffect(Unit) {

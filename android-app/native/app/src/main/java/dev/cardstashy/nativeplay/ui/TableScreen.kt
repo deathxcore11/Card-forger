@@ -128,6 +128,7 @@ fun TableScreen(controller: MatchController, onHome: () -> Unit, onRematch: () -
     // A TRIGGER SHOWS ITSELF: the trigger beat now playing (the board draws it; on two screens it stays on the top screen with the board).
     val trig by controller.trigger.collectAsState()
     val travel by controller.travel.collectAsState()
+    val landing by controller.landing.collectAsState()
     // The CPU's last action stays in the feed, quieter, until the next turn's banner.
     var lastBeat by remember { mutableStateOf<Beat?>(null) }
     LaunchedEffect(beat) { beat?.let { lastBeat = it } }
@@ -234,7 +235,7 @@ fun TableScreen(controller: MatchController, onHome: () -> Unit, onRematch: () -
                     // table-emotes.mjs mount(): the CPU's hello once the match is on; everything goes with the table.
                     LaunchedEffect(Unit) { TableEmotes.start(this) }
                     DisposableEffect(Unit) { onDispose { TableEmotes.destroy() } }
-                    CompositionLocalProvider(LocalMatchClock provides controller.clock.collectAsState().value, LocalTrigger provides trig, LocalTravel provides travel,
+                    CompositionLocalProvider(LocalMatchClock provides controller.clock.collectAsState().value, LocalTrigger provides trig, LocalTravel provides (travel ?: landing), LocalFlights provides listOfNotNull(landing, travel),
                         LocalLastMoves provides controller.moves.collectAsState().value, LocalHeld provides controller.held.collectAsState().value) {
                     ForgeBoard(st, live && beat == null && trig == null && travel == null, controller.intents, selectedHand, { selectedHand = it }, { inspect = it }, { menu = true },
                         handOrder, { handOrder = it }, menu = matchMenu, afk = if (DualScreen.active) afk else null, onAbility = onAbility,

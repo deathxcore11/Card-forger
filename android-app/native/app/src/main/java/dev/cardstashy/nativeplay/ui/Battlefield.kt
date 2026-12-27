@@ -446,7 +446,9 @@ class Battlefield {
         bits.clear(); jolts.clear(); frozenTo = -1L
         if (items.isEmpty()) return
         // A cause plate is words to read, not motion: it stays for its beat (the controller holds the table that long anyway).
-        items.removeAll { it.kind != Fx.PLATE }; focalEnd = now.longValue; reindex()
+        // Nor is a card's own arrival cut while the card is still in the air: its tile would stand there before it lands.
+        val air = travel?.travel?.takeIf { it.leg in TRAVEL_LANDS }?.cardId
+        items.removeAll { it.kind != Fx.PLATE && (air == null || it.card != air) }; focalEnd = now.longValue; reindex()
     }
 
     /** Staged combat's pairs in flight, so every card can dim while one pair plays out. */
@@ -1204,6 +1206,8 @@ internal fun strikePull(dist: Float, density: Float) = minOf(dist * .1f, 30f * d
 val LocalBattlefield = staticCompositionLocalOf<Battlefield?> { null }
 /** 0.4.59 T5: the cast's travel leg right now (TableScreen provides the controller's), read by TravelCard, the stack and the aura strips. */
 val LocalTravel = androidx.compose.runtime.compositionLocalOf<dev.cardstashy.nativeplay.match.TravelMoment?> { null }
+/** Every card in the air: the one still landing while you already play the next, and the one on its way now ([LocalTravel] alone where nobody says). */
+val LocalFlights = androidx.compose.runtime.compositionLocalOf<List<dev.cardstashy.nativeplay.match.TravelMoment>?> { null }
 internal val TRAVEL_LANDS = setOf(dev.cardstashy.nativeplay.match.Director.Leg.TO_SLOT, dev.cardstashy.nativeplay.match.Director.Leg.TO_HOST, dev.cardstashy.nativeplay.match.Director.Leg.TO_GROUP)
 /** Screenshots and tests: where in its leg the travelling card is drawn (0..1); null runs on the frame clock. */
 internal object TravelClock { var fixed: Float? = null }
@@ -2517,7 +2521,11 @@ internal fun tableObstacles(anchors: Anchors, chrome: Boolean = true): List<Rect
  */
 @Composable
 internal fun TravelCard() {
-    val m = LocalTravel.current ?: return
+    for (m in LocalFlights.current ?: listOfNotNull(LocalTravel.current)) androidx.compose.runtime.key(m.key) { TravelCard(m) }
+}
+
+@Composable
+private fun TravelCard(m: dev.cardstashy.nativeplay.match.TravelMoment) {
     val t = m.travel
     if (t.leg == dev.cardstashy.nativeplay.match.Director.Leg.TAPS || t.leg == dev.cardstashy.nativeplay.match.Director.Leg.REST || t.leg == dev.cardstashy.nativeplay.match.Director.Leg.TO_POOL || t.leg == dev.cardstashy.nativeplay.match.Director.Leg.UNTAP) return
     if (LocalBattlefield.current?.reduced == true) return
@@ -2533,11 +2541,15 @@ internal fun TravelCard() {
     val p = remember(m.key) { androidx.compose.runtime.mutableFloatStateOf(TravelClock.fixed ?: 0f) }
     val fxB = LocalBattlefield.current
     val density = LocalDensity.current
+    val hurried = androidx.compose.runtime.rememberUpdatedState(m.hurried)
     LaunchedEffect(m.key) {
         if (TravelClock.fixed != null) return@LaunchedEffect
         val start = withFrameMillis { it }
-        var shed = start
-        while (p.floatValue < 1f) withFrameMillis { p.floatValue = ((it - start).toFloat() / t.ms.coerceAtLeast(1)).coerceIn(0f, 1f)
+        var shed = start; var ahead = 0L
+        while (p.floatValue < 1f) withFrameMillis { var el = it - start + ahead
+            // Touched while it stands large: past the rest of its hold, straight into its shrink.
+            if (pop && hurried.value) dev.cardstashy.nativeplay.match.Director.popHurried(el).let { h -> ahead += h - el; el = h }
+            p.floatValue = (el.toFloat() / t.ms.coerceAtLeast(1)).coerceIn(0f, 1f)
             // P2, Lift: the flying card sheds gold embers (two every 45 ms) from where it is.
             if (toStack && fxB != null && !fxB.low && it - start > dev.cardstashy.nativeplay.match.Director.LIFT_MS && it - shed >= 45) { shed = it
                 anchors.rects["travelcard"]?.let { r -> fxB.bits.embers(r.center - fxB.origin, 2, Color(0xFFF3D27E), fxB.now.longValue, 34f * density.density, lifeMs = 520, sizePx = 1.2f * density.density, seed = (it % 997).toInt()) } }
