@@ -25,7 +25,7 @@ cp "$REPO"/forge-rules/app/{manifest.json,cards.json,official-format-facts.json}
 cp "$HERE/data/card-types.json" "$A/forge-rules-seed/"
 for f in playmat-charcoal-table.webp playmat-charcoal-table-glow.webp turn-you.webp turn-cpu.webp result-win.webp result-loss.webp result-draw.webp; do cp "$REPO/assets/play/$f" "$A/play/"; done
 # The sound ids play-table-audio.js uses at the table.
-for id in CARD-001 CARD-002 CARD-005 CARD-006 CARD-008 CARD-010 CARD-014 CARD-018 CARD-019 CARD-020 CARD-025 CARD-027 CMB-002 CMB-003 CMB-004 CMB-005 CMB-007 CMB-009 CMB-018 CMB-019 TT-001 TT-002 TT-003 QP-012 QP-017 QP-018 QP-019 PACK-003 PACK-004 PACK-005 PACK-006 PACK-014 PACK-015 PACK-016 PACK-017 PACK-018 PACK-019 PACK-020 COL-005 RWD-001 RWD-006 CMB-001 CMB-006 CMB-010 CMB-016 QP-010 QP-011 QP-013 QP-014 QP-015 TT-007 TT-008; do
+for id in CARD-001 CARD-002 CARD-005 CARD-006 CARD-008 CARD-010 CARD-014 CARD-018 CARD-019 CARD-020 CARD-025 CARD-027 CMB-002 CMB-003 CMB-004 CMB-005 CMB-007 CMB-009 CMB-018 CMB-019 TT-001 TT-002 TT-003 QP-012 QP-017 QP-018 QP-019 PACK-003 PACK-004 PACK-005 PACK-006 PACK-014 PACK-015 PACK-016 PACK-017 PACK-018 PACK-019 PACK-020 COL-005 RWD-001 RWD-006 CMB-001 CMB-006 CMB-010 CMB-016 QP-007 QP-010 QP-011 QP-013 QP-014 QP-015 TT-007 TT-008; do
   cp "$REPO/assets/audio/sfx/$id.ogg" "$A/sfx/"
 done
 # The table-feel cues made for the app (sounds thread, 4 Nov): block slam, clash with its hit-stop, face-hit boom, life tick.
@@ -58,10 +58,11 @@ node "$HERE/scripts/export-card-data.mjs" "$REPO" "$A/card-data.json"
 # The Jurassic World emblem foil's one measured shape (FoilMaps.mtgCard, the site's mtg-foil.js emblemPixels).
 mkdir -p "$A/finishes" && cp "$REPO/assets/finishes/mtg-emblem-rex.png" "$A/finishes/"
 # Lost Memories, the real game as built for the web (page, console-art pack, card sheets, fonts, sound), answered from the app at its own
-# address (ui/LostMemoriesPack.kt). The art is never in the repository: it comes from the project's files. A build without it has no game
-# and the hub shows Lost Memories as coming soon. LM_WEB overrides the folder.
-LM_WEB=${LM_WEB:-/mnt/project-files/lost-memories/web}
-if [ -f "$LM_WEB/index.html" ]; then
+# address (ui/LostMemoriesPack.kt). The art is never in the repository: it comes from the project's files.
+# Out of the app since 0.4.126 (Randall, 26 Dec: "Take the 2 games on the bottom out"): it is packed only when LM_WEB names its folder,
+# and a build without it has no way in to it. What players saved in it stays in the app's web storage.
+LM_WEB=${LM_WEB:-}
+if [ -n "$LM_WEB" ] && [ -f "$LM_WEB/index.html" ]; then
   mkdir -p "$A/lm" && cp -r "$LM_WEB"/. "$A/lm/"
   find "$A/lm" -name '*.mp3' -delete   # the page plays .ogg first; the web view decodes it
   # The page carries the web preview's ONE SCREEN / TWO SCREENS switch (a separate script tagged lostmemories.preview.dual). The
@@ -82,11 +83,11 @@ PY
   fi
 fi
 # Duel Summoner, the real web game as its builder finished it (page, code, models, boards, the sounds it plays), answered from the
-# app at its own address (ui/DuelSummonerPack.kt). Like Lost Memories it comes from the project's files, never the repository; a
-# build without it shows Duel Summoner as coming soon. DS_WEB overrides the folder.
-DS_WEB=${DS_WEB:-/mnt/project-files/duel-summoner/app-web}
+# app at its own address (ui/DuelSummonerPack.kt). Like Lost Memories it comes from the project's files, never the repository, and
+# like it, it is out of the app since 0.4.126: packed only when DS_WEB names its folder.
+DS_WEB=${DS_WEB:-}
 rm -rf "$A/ds"
-if [ -f "$DS_WEB/index.html" ]; then mkdir -p "$A/ds" && cp -r "$DS_WEB"/. "$A/ds/"; echo "duel summoner bundled: $(du -sh "$A/ds" | cut -f1)"; fi
+if [ -n "$DS_WEB" ] && [ -f "$DS_WEB/index.html" ]; then mkdir -p "$A/ds" && cp -r "$DS_WEB"/. "$A/ds/"; echo "duel summoner bundled: $(du -sh "$A/ds" | cut -f1)"; fi
 # The site's own random deck builder for QuickJS (Lobby > Random, play/RandomBuild.kt), bundled from the web modules with the
 # esbuild pinned in scripts/js-tools. Until 5 Nov this step was missing, so no APK carried it and Random always stopped.
 (cd "$HERE/scripts/js-tools" && npm ci --no-audit --no-fund --silent) && mkdir -p "$HERE/build"

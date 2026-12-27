@@ -8,7 +8,9 @@ package dev.cardstashy.nativeplay.ui
 internal object Licences {
     class Entry(val name: String, val what: String, val licence: String, val files: List<String>, val before: String? = null)
     private const val APACHE = "Apache-2.0.txt"
-    val ALL = listOf(
+    /** What this build ships: three.js only where Duel Summoner is packed. */
+    val ALL: List<Entry> get() = SHIPPED.filter { it.name != "three.js" || DuelSummoner.ready }
+    private val SHIPPED = listOf(
         Entry("Forge", "Rules engine", "GPL 3.0", listOf("GPL-3.0-only.txt")),
         Entry("Jetpack Compose and AndroidX", "The app’s screens", "Apache 2.0", listOf(APACHE)),
         Entry("CameraX", "The scanner’s camera", "Apache 2.0", listOf(APACHE)),

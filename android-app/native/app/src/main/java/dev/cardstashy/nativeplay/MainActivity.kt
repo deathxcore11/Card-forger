@@ -639,14 +639,18 @@ private fun MatchFlow(activity: MainActivity, asked: Pick, onHome: () -> Unit, o
     var scene by remember { mutableStateOf(story?.let { c -> (if (c.firstVisit) c.intro else emptyList()) + (c.battle.get("scene")?.takeIf { it.isJsonArray }?.asJsonArray?.map { it.asJsonObject } ?: emptyList()) +
         (if (c.seat == "villain") c.battle.get("villainScene")?.takeIf { it.isJsonArray }?.asJsonArray?.map { it.asJsonObject } ?: emptyList() else emptyList()) }?.takeIf { it.isNotEmpty() }) }
     val sceneOn = scene != null && setup !is QuickPlay.Setup.Unknown && setup !is QuickPlay.Setup.Failed
+    val beat = remember { dev.cardstashy.nativeplay.ui.VersusBeat(Plate(asked.name, "You", asked.face, cover = (asked as? Pick.Table)?.cover ?: (asked as? Pick.Soon)?.cover)) }
+    androidx.compose.runtime.SideEffect { beat.covered = sceneOn }
+    LaunchedEffect(setup) { when (val s = setup) { null -> {}; is QuickPlay.Setup.Ready -> beat.meet(s.you, s.cpu); else -> beat.drop() } }
     Box {
     when (val s = setup) {
-        null -> VersusScreen(Plate(pick.name, "You", pick.face, cover = (pick as? Pick.Table)?.cover ?: (pick as? Pick.Soon)?.cover), null)
+        null -> {}
         is QuickPlay.Setup.Unknown -> { LaunchedEffect(Unit) { activity.inGame(false) }; Problem("Forge doesn’t know ${if (s.names.size == 1) "this card" else "these ${s.names.size} cards"} yet",
             s.names.joinToString("\n") + "\n\nThis deck can’t be played until they’re added to the rules. Pick another deck for now.", onDecks) }
         is QuickPlay.Setup.Failed -> { LaunchedEffect(Unit) { activity.inGame(false) }; Problem("Couldn’t start the match", s.reason, onDecks) }
-        is QuickPlay.Setup.Ready -> Table(activity, s, t0, onHome, pick, holdForScene = sceneOn, outcome = outcome)
+        is QuickPlay.Setup.Ready -> Table(activity, s, t0, onHome, pick, beat, holdForScene = sceneOn, outcome = outcome)
     }
+    VersusScreen(beat)
     if (story != null) {
         val c = story
         dev.cardstashy.nativeplay.ui.StoryBubbleLayer(outcome.bubbles, c.cast, c.avatarUrl)
@@ -658,7 +662,7 @@ private fun MatchFlow(activity: MainActivity, asked: Pick, onHome: () -> Unit, o
 }
 
 @Composable
-private fun Table(activity: MainActivity, s: QuickPlay.Setup.Ready, t0: Long, onHome: () -> Unit, pick: Pick, holdForScene: Boolean = false, outcome: dev.cardstashy.nativeplay.ui.StoryOutcome? = null) {
+private fun Table(activity: MainActivity, s: QuickPlay.Setup.Ready, t0: Long, onHome: () -> Unit, pick: Pick, beat: dev.cardstashy.nativeplay.ui.VersusBeat, holdForScene: Boolean = false, outcome: dev.cardstashy.nativeplay.ui.StoryOutcome? = null) {
     var round by remember { mutableIntStateOf(0) }
     key(round) {
         val context = LocalContext.current
@@ -708,9 +712,12 @@ private fun Table(activity: MainActivity, s: QuickPlay.Setup.Ready, t0: Long, on
         BackHandler(!holdForScene) { /* the table's menu has Leave; Back never drops a match by accident. Off under a Story scene so B skips it (U14a). */ }
         // E3c: a choice the app cannot play ended this match as no result; nothing was recorded.
         val noResult by controller.noResult.collectAsState()
-        if (noResult != null) { LaunchedEffect(Unit) { activity.inGame(false) }; NoResult(noResult!!, onHome) }
-        else if (versus || holdForScene) VersusScreen(s.you, s.cpu, intro = false, preparing = versus) else Box {
-          androidx.compose.runtime.CompositionLocalProvider(dev.cardstashy.nativeplay.ui.LocalLessonGlow provides (lessons?.glow ?: emptySet())) {
+        androidx.compose.runtime.SideEffect { beat.preparing = versus }
+        if (noResult != null) { LaunchedEffect(Unit) { activity.inGame(false); beat.drop() }; NoResult(noResult!!, onHome) }
+        // Until then the versus beat covers this; once the table is built under it, the beat opens onto it.
+        else if (!versus && !holdForScene) Box {
+          LaunchedEffect(Unit) { beat.open() }
+          androidx.compose.runtime.CompositionLocalProvider(dev.cardstashy.nativeplay.ui.LocalLessonGlow provides (lessons?.glow ?: emptySet()), dev.cardstashy.nativeplay.ui.LocalVersusBeat provides beat) {
           TableScreen(controller, onHome = onHome, onRematch = { round++ }, resultNote = outcome?.note, cpuPlate = s.cpu, youPlate = s.you,
             mat = (pick as? Pick.Table)?.story?.let { c -> remember { dev.cardstashy.nativeplay.ui.StoryMats.forBattle(context, c.act, c.battle.get("slot")?.takeIf { it.isJsonPrimitive }?.asInt, c.battle.get("kind")?.takeIf { it.isJsonPrimitive }?.asString) } },
             storyMusic = (pick as? Pick.Table)?.story?.let { dev.cardstashy.nativeplay.audio.TableMusic.StoryMusic(it.act, it.battle.get("mood")?.takeIf { m -> m.isJsonPrimitive }?.asString, it.battle.get("kind")?.takeIf { m -> m.isJsonPrimitive }?.asString) })

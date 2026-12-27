@@ -74,6 +74,12 @@ internal object PageMoves {
     const val STEP_MS = 34f
 }
 
+/** Takes [on] from 0 to 1 over [ms] of drawn frames: a slow frame makes the move longer, never a jump. */
+internal suspend fun steady(ms: Int, on: (Float) -> Unit) {
+    var last = withFrameNanos { it }; var t = 0f
+    while (t < ms) { val now = withFrameNanos { it }; t += ((now - last) / 1_000_000f).coerceIn(0f, PageMoves.STEP_MS); last = now; on((t / ms).coerceIn(0f, 1f)) }
+}
+
 /** How far the arriving page is shifted sideways right now, in px: what both pages share (the menu, the wallet) takes it back out. */
 internal object PageShift { val x = mutableFloatStateOf(0f) }
 
@@ -138,10 +144,7 @@ internal class PageStageState(private val gc: GraphicsContext) {
     suspend fun run() {
         val m = move; val mine = turn; if (m == PageMove.CUT) return
         try {
-            var last = withFrameNanos { it }; var ms = 0f
-            while (ms < m.ms) { val now = withFrameNanos { it }
-                ms += ((now - last) / 1_000_000f).coerceIn(0f, PageMoves.STEP_MS); last = now
-                p.floatValue = (ms / m.ms).coerceIn(0f, 1f); shift() }
+            steady(m.ms) { p.floatValue = it; shift() }
         } finally { if (turn == mine) { p.floatValue = 1f; drop() } } // a newer page has its own drawing to let go
     }
 

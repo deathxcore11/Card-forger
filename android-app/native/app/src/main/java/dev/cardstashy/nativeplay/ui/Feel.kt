@@ -42,6 +42,8 @@ object Feel {
                 }
                 // Living table F9. The winning hit: one heavy thud, then a long fade of low ticks. A piece off a loyalty shield: one soft pulse.
                 "table-win" -> if (supports(v, THUD, LOW)) return c().addPrimitive(THUD, 1f).addPrimitive(LOW, .8f, 90).addPrimitive(LOW, .6f, 90).addPrimitive(LOW, .45f, 100).addPrimitive(LOW, .3f, 110).addPrimitive(LOW, .18f, 120).compose()
+                // The versus seal lands between the two decks (the site's haptic(18) under its slam).
+                "versus" -> if (supports(v, THUD)) return c().addPrimitive(THUD, .6f).compose()
                 "table-soft" -> { if (supports(v, LOW)) return c().addPrimitive(LOW, .35f).compose(); if (supports(v, TICK)) return c().addPrimitive(TICK, .25f).compose() }
                 "reward-claim" -> if (supports(v, CLICK)) return c().addPrimitive(CLICK, .7f).addPrimitive(CLICK, 1f, 50).compose()
                 "reward-big" -> if (supports(v, RISE, CLICK, TICK)) return c().addPrimitive(RISE, .6f).addPrimitive(CLICK, 1f, 30).addPrimitive(TICK, .7f, 70).addPrimitive(TICK, .5f, 60).compose()

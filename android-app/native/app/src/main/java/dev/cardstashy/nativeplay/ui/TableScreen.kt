@@ -222,8 +222,9 @@ fun TableScreen(controller: MatchController, onHome: () -> Unit, onRematch: () -
             val k = if (maxHeight >= 600.dp) 1.45f else if (maxHeight >= 480.dp) 1.2f else 1f
             val sizes = Sizes(sidebar = if (maxWidth >= 1000.dp) 280.dp else 168.dp, field = 46.dp * k, land = 36.dp * k, hand = 60.dp * k, back = 20.dp * k)
             val st = shown
+            val toss by controller.toss.collectAsState()
             when {
-                stage == Stage.TOSS -> { val t = controller.toss.collectAsState().value; if (t != null) TossScreen(t, cpuPlate, onDone = { controller.tossFinished() }, you = youPlate) else Loading() }
+                stage == Stage.TOSS -> if (toss == null) Loading()
                 st == null || stage == Stage.STARTING -> Loading()
                 // The keep is a decision with the same clock as the table's: the ring on Keep (the site's ok key), from LocalMatchClock.
                 stage == Stage.MULLIGAN -> CompositionLocalProvider(LocalMatchClock provides controller.clock.collectAsState().value) {
@@ -245,6 +246,9 @@ fun TableScreen(controller: MatchController, onHome: () -> Unit, onRematch: () -
                     }
                 }
             }
+            // The toss stands over everything until it is done, then lifts off the opening hand that is being dealt under it.
+            var tossGone by remember { mutableStateOf(false) }
+            if (!tossGone && (stage == Stage.TOSS || stage == Stage.MULLIGAN)) toss?.let { t -> TossScreen(t, cpuPlate, onDone = { controller.tossFinished() }, you = youPlate, leaving = stage != Stage.TOSS) { tossGone = true } }
             // Better table scene 7: the turn banner waits for a hit still landing on a player, then plays its own time.
             WaitedBanner(banner)
         }
