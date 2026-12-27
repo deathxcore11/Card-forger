@@ -40,7 +40,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 /**
- * Films Play home as it moves, a picture every 1/30 s of its own clock: the cards dealt, the phone tilted, coins arriving, the stage turning
+ * Films Play home as it moves, a picture every 32 ms of its own clock (join them at 31.25 a second): the cards dealt, the phone tilted, coins arriving, the stage turning
  * to the next deck and the menu's pieces playing. Only when HOME_FILM names a folder for the pictures (HOME_SHOT_ART: the card pictures).
  * The pictures are the app's real drawing; how fast a phone draws them is not something this can show.
  */
@@ -72,13 +72,13 @@ class HomeFilmTest {
         var now by mutableStateOf(data(1700)); var tab by mutableStateOf(PlayTab.HOME)
         rule.mainClock.autoAdvance = false
         rule.setContent { Box(Modifier) { PlayHome(now, top = { TopBarItems(Mode.PLAY, null, "Randall", unread = false, onSwitch = {}, onProfile = {}) }, act = PlayHomeActions(), nav = { PlayNav(tab, { tab = it }) }) } }
-        val acts = mapOf(100 to { now = data(1950) }, 150 to { rule.onNodeWithContentDescription("Next deck").performClick(); Unit }, 195 to { rule.onNodeWithContentDescription("Next deck").performClick(); Unit },
-            245 to { tab = PlayTab.TRUNK }, 275 to { tab = PlayTab.DECKS }, 305 to { tab = PlayTab.SHOP }, 335 to { tab = PlayTab.TROPHIES }, 370 to { tab = PlayTab.HOME })
-        val from = System.getenv("HOME_FILM_FROM")?.toIntOrNull() ?: 0; val to = System.getenv("HOME_FILM_TO")?.toIntOrNull() ?: 400; val step = System.getenv("HOME_FILM_STEP")?.toIntOrNull() ?: 1
+        val acts = mapOf(110 to { now = data(1950) }, 290 to { rule.onNodeWithContentDescription("Next deck").performClick(); Unit },
+            350 to { tab = PlayTab.TRUNK }, 380 to { tab = PlayTab.DECKS }, 410 to { tab = PlayTab.SHOP }, 440 to { tab = PlayTab.TROPHIES }, 470 to { tab = PlayTab.HOME })
+        val from = System.getenv("HOME_FILM_FROM")?.toIntOrNull() ?: 0; val to = System.getenv("HOME_FILM_TO")?.toIntOrNull() ?: 510; val step = System.getenv("HOME_FILM_STEP")?.toIntOrNull() ?: 1
         for (f in 0 until to) {
             acts[f]?.invoke()
             if (f in 38..100) GlassLight.held.value = Offset(kotlin.math.sin((f - 38) / 62f * 2f * Math.PI.toFloat()) * .75f, kotlin.math.sin((f - 38) / 62f * 4f * Math.PI.toFloat()) * .25f) else GlassLight.held.value = Offset.Zero
-            rule.mainClock.advanceTimeBy(33)
+            rule.mainClock.advanceTimeBy(32) // two whole frames of its clock: it rounds anything else up, and the film would run fast
             if (f >= from && (f - from) % step == 0) rule.onRoot().captureRoboImage(File(out, "f%04d.png".format(f)).path)
         }
     }

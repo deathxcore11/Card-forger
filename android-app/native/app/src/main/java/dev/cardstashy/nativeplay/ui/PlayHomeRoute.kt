@@ -31,7 +31,7 @@ internal const val SITE_PLAY = "https://cardstashy.com/#play"
  * them. Signed out, the old home with its sign-in panel. Pages not ported yet open the site's own.
  */
 @Composable
-fun PlayHomeRoute(onQuickPlay: () -> Unit, onLobby: (String) -> Unit = { onQuickPlay() }, onCollection: () -> Unit, onSignIn: () -> Unit, onWeb: (String) -> Unit, onTrunk: () -> Unit = {}, onDecks: () -> Unit = {}, onStory: () -> Unit = {}, onAdventures: () -> Unit = {}, onAchievements: (String?) -> Unit = {}, onShop: (tab: String, set: String?) -> Unit = { _, _ -> }, onQuickWith: (String) -> Unit = { onLobby("quick") }, onQuickFormat: (String) -> Unit = { onLobby("quick") }, onPracticeWith: (id: String, format: String) -> Unit = { _, _ -> onLobby("practice") }, host: AdventureHost? = null) {
+fun PlayHomeRoute(onQuickPlay: () -> Unit, onLobby: (String) -> Unit = { onQuickPlay() }, onCollection: () -> Unit, onSignIn: () -> Unit, onWeb: (String) -> Unit, onTrunk: () -> Unit = {}, onDecks: () -> Unit = {}, onStory: () -> Unit = {}, onAdventures: () -> Unit = {}, onAchievements: (String?) -> Unit = {}, onShop: (tab: String, set: String?) -> Unit = { _, _ -> }, onQuickWith: (String) -> Unit = { onLobby("quick") }, onQuickNow: (() -> dev.cardstashy.nativeplay.match.Pick.Soon) -> Boolean = { false }, onQuickFormat: (String) -> Unit = { onLobby("quick") }, onPracticeWith: (id: String, format: String) -> Unit = { _, _ -> onLobby("practice") }, host: AdventureHost? = null) {
     val session by Account.session.collectAsState()
     val profile by Account.profile.collectAsState()
     val state by Progress.state.collectAsState()
@@ -140,7 +140,10 @@ fun PlayHomeRoute(onQuickPlay: () -> Unit, onLobby: (String) -> Unit = { onQuick
         // A deck tile (and the Thor's Open deck) opens that deck on Play Decks.
         deck = { id -> DecksOpen.ask.value = DecksAsk.Deck(id); onDecks() },
         set = { onShop("sets", it) },
-        play = { onQuickWith(it) },
+        // The match opens on the press, with the opponent chosen while the deck was on the stage; the lobby takes over when it can't (no signal).
+        play = { id -> val d = stage?.raw?.firstOrNull { it.id == id && it.unlocked }
+            if (d == null || !onQuickNow { QuickAhead.take(context, d, session?.userId) }) onQuickWith(id) },
+        ready = { id, chosen -> stage?.raw?.firstOrNull { it.id == id && it.unlocked }?.let { QuickAhead.prepare(context, it, session?.userId, chosen) } },
         quickFormat = { onQuickFormat(it) },
         practice = { onPracticeWith(it.id, it.format) },
     )

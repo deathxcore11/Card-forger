@@ -131,7 +131,18 @@ object ForgeService {
                     "names=" + rows.joinToString("|") { "${q(it)}x${it.get("name")?.asString}" })
             }
         }
-        return engine.submit(Callable { LocalEngine.start(inputJson, seed) }).get()
+        return engine.submit(Callable { open(inputJson, seed) }).get()
+    }
+
+    /** One match on the loaded engine. A deck refused only for a printing that is not out yet is started again without it ([ReleasedPrints]). */
+    internal fun open(inputJson: String, seed: Long): LocalEngine.Session {
+        var input = inputJson; var s = LocalEngine.start(input, seed)
+        repeat(ReleasedPrints.TRIES) {
+            input = ReleasedPrints.without(input, runCatching { s.call("GET", "/state", null).body() }.getOrDefault("")) ?: return s
+            dev.cardstashy.nativeplay.match.TableLog.line("started again without printings that are not out yet")
+            s = LocalEngine.start(input, seed)
+        }
+        return s
     }
 
     /** Names the loaded card database does not know (Forge would refuse the match). Engine thread, after loading. */

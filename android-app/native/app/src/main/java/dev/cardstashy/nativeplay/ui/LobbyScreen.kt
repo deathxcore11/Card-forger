@@ -291,7 +291,7 @@ private val BASIC = setOf("Forest", "Plains", "Island", "Mountain", "Swamp")
 private fun rowNames(raw: JsonObject) = raw.getAsJsonArray("cards")?.mapNotNull { (it as? JsonObject)?.get("name")?.takeIf { n -> n.isJsonPrimitive }?.asString } ?: emptyList()
 
 /** views.js coverOf: the commander's art, else the best-ranked card (creature or planeswalker, then spells, then lands) in list order. */
-private fun coverOf(raw: JsonObject): String? {
+internal fun coverOf(raw: JsonObject): String? {
     // views.js coverOf: the art the player picked as this deck's cover wins (PR #110).
     raw.getAsJsonObject("coverCard")?.get("image")?.takeIf { it.isJsonPrimitive }?.asString?.takeIf { it.startsWith("https://") }?.let { return it }
     val commander = raw.get("commander")?.takeIf { it.isJsonPrimitive }?.asString
@@ -365,7 +365,8 @@ fun LobbyScreen(model: LobbyModel, onBack: () -> Unit, onStart: (Pick) -> Unit, 
     fun chosen(d: TableDecks.Deck) = browserSelected?.source == "saved" && browserSelected.id == d.id
 
     // Sources: precons, meta and community lists for the format, loaded on first open (A.playDeckSource).
-    val sources = remember { LobbySources() }
+    // Shared with Play home (QuickAhead), so a list read there is here at once; the decks shared with you are asked for afresh on every visit.
+    val sources = remember(session?.userId) { QuickAhead.sources(session?.userId).also { it.forget("community") } }
     LaunchedEffect(source, m.format, m.pickFormat, quickOnly) {
         if (!online || source !in setOf("precons", "meta", "community")) return@LaunchedEffect
         // Quick Play under All reads every live format's lists, one after another; a chip reads its own.
@@ -380,40 +381,10 @@ fun LobbyScreen(model: LobbyModel, onBack: () -> Unit, onStart: (Pick) -> Unit, 
     /** A Precons or Meta list Quick Play can deal: every card of it in your Trunk (the rule your own decks follow). */
     fun sourceReady(raw: JsonObject) = dev.cardstashy.nativeplay.play.Decks.shortfall(dev.cardstashy.nativeplay.play.Decks.rows(raw).filter { it.board == null || it.board == "main" }, owned).complete
     remember { CpuLevel.init(context); QuickPower.init(context) }
-    // A.playFindOpponent's pool: your decks, every source the lobby has in the format, the tournament lists, and Deck Forge's finished builds.
-    // Off the main thread: every deck in it is copied.
-    suspend fun quickPool(format: String): List<JsonObject> = withContext(Dispatchers.Default) {
-        workspace.orEmpty().map { it.raw.deepCopy().apply { addProperty("format", it.format) } } +
-            // The free Commander precons are always there (no network wait), so a Commander CPU is never only tournament lists.
-            (if (format == "Commander") dev.cardstashy.nativeplay.play.TableDecks.free.value.orEmpty().map { it.raw.deepCopy() } else emptyList()) +
-            listOf("precons", "community", "meta").flatMap { sources.entries(it, format).map { e -> e.deck } } +
-            MetaDecks.lists(context, format).map { it.deepCopy().apply { addProperty("format", format) } } + RandomBuild.ready(format)
-    }
-    // Random means every source: the format's tournament lists and precons too if there are none yet (the site waits 4 s for them).
-    suspend fun quickSources(format: String) {
-        val jobs = listOf(scope.launch { MetaDecks.lists(context, format) }) +
-            (if (sources.entries("precons", format).isEmpty()) listOf(scope.launch { sources.load(context, "precons", format, signedIn) }) else emptyList())
-        withTimeoutOrNull(4000) { jobs.joinAll() }
-    }
-    /** A.playFindOpponent: the CPU deck for [you] in [format] at [level] (Power-matched, streak-aware). Throws NoOpponent. */
-    suspend fun chooseQuick(you: SeatDeck, format: String, level: String): QuickOpponent.Result {
-        quickSources(format)
-        val candidates = quickPool(format)
-        val streak = MatchRecord.quickStreak(context, session?.userId, format)
-        // The decks are copied and the engine is asked once for every name in every deck, never on the main thread:
-        // right after an update Forge can still be loading, and Commander has hundreds of lists to check (the 0.4.12 freeze).
-        return withContext(Dispatchers.Default) {
-            val names = java.util.IdentityHashMap<JsonObject, List<String>>()
-            (listOf(you.raw) + candidates).forEach { d -> names[d] = EngineNames.names(EngineNames.deck(d)).toList() }
-            val unknown = ForgeService.unknownNames(names.values.flatten().toSet()).toSet()
-            val mine = names.getValue(you.raw).filter { it in unknown }
-            if (mine.isNotEmpty()) throw QuickOpponent.NoOpponent(engineMissingText("Your deck", mine.distinct().sorted()))
-            // Power reads the lobby hasn't finished get ten seconds; any still out are unrated (the site's random fallback).
-            val deadline = System.currentTimeMillis() + 10_000
-            QuickOpponent.choose(you.raw, candidates, eligible = { d -> forgeCpuDeckComplete(d) && names[d].orEmpty().none { it in unknown } },
-                difficulty = level, streak = streak, rate = { d -> QuickPower.rate(format, d, deadline) })
-        }
-    }
+    // A.playFindOpponent: the pool, its lists and the choice are QuickAhead's, one way for the lobby and Play home.
+    suspend fun quickPool(format: String): List<JsonObject> = QuickAhead.pool(context, format, session?.userId)
+    suspend fun quickSources(format: String) = QuickAhead.read(context, format, session?.userId)
+    suspend fun chooseQuick(you: SeatDeck, format: String, level: String): QuickOpponent.Result = QuickAhead.choose(context, you.raw, format, level, session?.userId)
 
     // Quick Play reads the pool's Power while you choose (the site has it in its catalog already), so Play finds a matched deck at once.
     LaunchedEffect(m.quick, m.format, m.player, signedIn, workspace, m.difficulty) {
@@ -818,13 +789,13 @@ private fun Modifier.outset(by: Dp) = layout { m, c -> val px = by.roundToPx()
 private fun LazyGridScope.full(content: @Composable () -> Unit) = item(span = { GridItemSpan(maxLineSpan) }) { content() }
 
 /** The card name the versus plate and table art use for the deck's face (its cover card, in Forge's spelling). */
-private fun factName(raw: JsonObject): String? {
+internal fun factName(raw: JsonObject): String? {
     val commander = raw.get("commander")?.takeIf { it.isJsonPrimitive }?.asString?.takeIf { it.isNotBlank() }
     return (commander ?: rowNames(raw).firstOrNull { it !in BASIC })?.let(EngineNames::name)
 }
 
 /** app.js engineMissingText. */
-private fun engineMissingText(label: String, names: List<String>) = label + " has " + (if (names.size == 1) "a card the rules engine can’t load yet: " else "${names.size} cards the rules engine can’t load yet, including ") + names[0] + "."
+internal fun engineMissingText(label: String, names: List<String>) = label + " has " + (if (names.size == 1) "a card the rules engine can’t load yet: " else "${names.size} cards the rules engine can’t load yet, including ") + names[0] + "."
 
 /** play-forge-setup-review.js forgeCpuDeckComplete. */
 fun forgeCpuDeckComplete(deck: JsonObject): Boolean {
@@ -1359,6 +1330,7 @@ class LobbySources {
             val src = d.getAsJsonObject("source")
             Entry("reference:" + (d.get("id")?.asString ?: ""), "community", src?.get("author")?.asString?.ifBlank { null } ?: src?.get("website")?.asString?.ifBlank { null } ?: "Saved online list", d.deepCopy()) }
     fun entries(source: String, format: String) = lists["$source:$format"] ?: emptyList()
+    fun forget(source: String) { lists.keys.filter { it.startsWith("$source:") }.forEach { lists.remove(it); statuses.remove(it) } }
 
     suspend fun load(context: android.content.Context, source: String, format: String, signedIn: Boolean) {
         val key = "$source:$format"; if (statuses[key]?.busy == true) return

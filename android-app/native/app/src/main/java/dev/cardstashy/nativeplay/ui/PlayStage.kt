@@ -79,6 +79,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import dev.cardstashy.nativeplay.play.PlayMath
 import dev.cardstashy.nativeplay.play.PlayRules
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
@@ -128,6 +129,8 @@ internal object StageTurn {
     const val DWELL_MS = 7_000L
     const val REST_MS = 180_000L
     const val AUTO_MS = 980
+    /** How long the stage rests on a deck before its match is made ready: longer than a flick through several. */
+    const val READY_MS = 900L
     const val TAP_MS = 640
     /** The row of pages is so long that both ends are out of reach: the decks go round either way. */
     const val PAGES = 100_000
@@ -181,6 +184,11 @@ internal fun DeckStage(d: PlayHomeData, act: PlayHomeActions, purse: PlayMath.Pu
     // Turned by hand: that deck stays, now and the next time the app opens.
     LaunchedEffect(pager) { pager.interactionSource.interactions.collect { if (it is androidx.compose.foundation.interaction.DragInteraction.Start) { hold.moved = true; hold.chosen = true } } }
     LaunchedEffect(pager) { snapshotFlow { pager.settledPage }.collect { p -> if (hold.chosen) list.value.let { l -> l.getOrNull(StageTurn.deck(p, l.size)) }?.let { StagePick.keep(ctx, it.id) } } }
+    // The deck the stage rests on gets its opponent while the player looks at it, so Play opens the match on the press.
+    val hands = rememberUpdatedState(act)
+    LaunchedEffect(pager, decks, d.quiet) { if (!d.quiet) snapshotFlow { pager.settledPage }.collectLatest { p ->
+        val deck = decks.getOrNull(StageTurn.deck(p, n)) ?: return@collectLatest
+        kotlinx.coroutines.delay(StageTurn.READY_MS); if (deck.missing == 0) hands.value.ready(deck.id, hold.chosen || !hold.moved) } }
     // Turning by itself.
     if (n > 1 && !still && !d.quiet) LaunchedEffect(decks) {
         var waited = 0L

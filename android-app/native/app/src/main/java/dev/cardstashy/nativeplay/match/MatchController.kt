@@ -979,4 +979,16 @@ class MatchController(private val scope: CoroutineScope, val input: String, priv
 internal const val RULES_OUT_OF_DATE = "The card rules on this device are out of date, so the match can't start.\nConnect to the internet, then close CardStashy fully and open it again."
 internal fun failureText(failure: String?, errors: List<String>): String =
     if ((listOfNotNull(failure) + errors).any { it.contains("rules_data_stale") || it.contains("rules_data_unavailable") }) RULES_OUT_OF_DATE
-    else (listOf(failure ?: "native_failed") + errors).joinToString("\n")
+    else errors.mapNotNull(::refusedCard).distinct().takeIf { it.isNotEmpty() && it.size == errors.distinct().size }?.joinToString("\n") ?: (listOf(failure ?: "native_failed") + errors).joinToString("\n")
+
+/** Forge's own reason one card stops a match ("human:rules_data_card_not_legal:Black Lotus"), in plain words; null for anything else. */
+private val CARD_REFUSED = Regex("^(human|opponent|[^:]*):rules_data_(card_not_legal|card_restricted|card_unmapped|print_unreleased_as_of|print_release_unverified):(.+)$")
+private fun refusedCard(error: String): String? = CARD_REFUSED.find(error)?.destructured?.let { (seat, why, card) ->
+    val whose = if (seat == "human") "Your deck" else "The CPU’s deck"
+    when (why) {
+        "card_not_legal" -> "$whose can’t play this format: $card isn’t legal in it."
+        "card_restricted" -> "$whose has more than one $card, and this format allows only one."
+        "card_unmapped" -> "$whose has a card the rules engine can’t play yet: $card."
+        else -> "$whose has a card that isn’t out yet: $card."
+    }
+}

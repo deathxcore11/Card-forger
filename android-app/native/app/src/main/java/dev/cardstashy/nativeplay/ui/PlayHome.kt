@@ -165,6 +165,8 @@ class PlayHomeActions(
     val set: (code: String) -> Unit = {},
     /** The upright home's Play in Quick Play: that deck straight into Quick Play (the lobby opens instead if it can't play). */
     val play: (deckId: String) -> Unit = {},
+    /** The stage rests on a deck Quick Play can take: its match is made ready. [chosen]: the player opened on it or turned to it, so its pictures load too. */
+    val ready: (deckId: String, chosen: Boolean) -> Unit = { _, _ -> },
     /** A deck of yours Quick Play can't take yet (cards missing from the Trunk): that deck into Practice, which can. */
     val practice: (HomeDeck) -> Unit = { mode("practice") },
     /** The Thor's Quick Play case: the Quick Play lobby set to this format. */

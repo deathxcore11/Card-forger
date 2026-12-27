@@ -35,6 +35,13 @@ sealed interface Pick {
                      val cover: String? = null) : Pick {
         override val id get() = you.get("id")?.takeIf { it.isJsonPrimitive }?.asString ?: name; override val raw get() = you
     }
+    /**
+     * Quick Play pressed on Play home: your deck is known, and [table] is the match with its opponent, chosen while you looked at the deck
+     * or still being chosen. The versus screen opens on the press and waits for it there.
+     */
+    data class Soon(val you: JsonObject, override val name: String, override val format: String, override val face: String?, val cover: String?, val table: kotlinx.coroutines.Deferred<Table>) : Pick {
+        override val id get() = you.get("id")?.takeIf { it.isJsonPrimitive }?.asString ?: name; override val raw get() = you
+    }
     /** A friend match: the server already started it, so both seats just open it (play-forge-host-client.js attach). The friend's cards arrive as they are played. */
     data class Friend(val you: JsonObject, override val name: String, override val format: String, override val face: String?, val matchId: String, val friendName: String?) : Pick {
         override val id get() = you.get("id")?.takeIf { it.isJsonPrimitive }?.asString ?: name; override val raw get() = you

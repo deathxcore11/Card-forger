@@ -428,6 +428,7 @@ private fun App(activity: MainActivity) {
                 onQuickPlay = { go(Screen.Decks) }, onLobby = { if (LOBBY_LIVE) go(Screen.Lobby(it)) else go(Screen.Decks) }, onCollection = { go(Screen.Collection) },
                 onSignIn = { go(Screen.SignIn) }, onWeb = { go(Screen.Web(it)) }, onTrunk = { go(Screen.Trunk) }, onDecks = { go(Screen.PlayDecks) }, onAchievements = { go(Screen.Achievements(it)) }, onStory = { go(Screen.Story()) }, onShop = { t, set -> go(Screen.Shop(t, set)) },
                 onQuickWith = { id -> if (LOBBY_LIVE) { lobbies.getOrPut("quick") { dev.cardstashy.nativeplay.ui.LobbyModel("quick") }.quickWith(id); go(Screen.Lobby("quick")) } else go(Screen.Decks) },
+                onQuickNow = { pick -> LOBBY_LIVE && online(activity) && run { go(Screen.Match(pick())); true } },
                 onQuickFormat = { f -> if (LOBBY_LIVE) { lobbies.getOrPut("quick") { dev.cardstashy.nativeplay.ui.LobbyModel("quick") }.configureFormat(f); go(Screen.Lobby("quick")) } else go(Screen.Decks) },
                 onPracticeWith = { id, f -> if (LOBBY_LIVE) { lobbies.getOrPut("practice") { dev.cardstashy.nativeplay.ui.LobbyModel("practice") }.practiceWith(id, f); go(Screen.Lobby("practice")) } else go(Screen.Decks) },
                 host = dev.cardstashy.nativeplay.ui.AdventureHost(web = { go(Screen.Web(it)) }, lostMemories = { go(Screen.LostMemories) }, duelSummoner = { go(Screen.DuelSummoner) }))
@@ -612,13 +613,20 @@ private fun App(activity: MainActivity) {
  * spent) and the beat has had a moment; the time from pick to a ready table is logged.
  */
 @Composable
-private fun MatchFlow(activity: MainActivity, pick: Pick, onHome: () -> Unit, onDecks: () -> Unit) {
+private fun MatchFlow(activity: MainActivity, asked: Pick, onHome: () -> Unit, onDecks: () -> Unit) {
     val context = LocalContext.current
     val t0 = remember { SystemClock.elapsedRealtime() }
     var setup by remember { mutableStateOf<QuickPlay.Setup?>(null) }
+    // Pressed on Play home: the versus screen is up at once and the opponent joins it, chosen ahead or in a moment.
+    var pick by remember { mutableStateOf(asked) }
     LaunchedEffect(Unit) {
         activity.inGame(true)
         QuickPlay.pauseBackground()
+        (asked as? Pick.Soon)?.let { soon ->
+            pick = try { soon.table.await() } catch (e: kotlinx.coroutines.CancellationException) { if (soon.table.isCancelled) { setup = QuickPlay.Setup.Failed("Couldn’t find a CPU deck. Try again."); return@LaunchedEffect }; throw e }
+                catch (e: Exception) { setup = QuickPlay.Setup.Failed(e.message ?: "Couldn’t find a CPU deck."); return@LaunchedEffect }
+            android.util.Log.i("Speed", "opponent in at ${SystemClock.elapsedRealtime() - t0} ms")
+        }
         setup = QuickPlay.setup(context, pick, DemoDecks.load(context))
     }
     BackHandler { if (setup !is QuickPlay.Setup.Ready) onDecks() }
@@ -631,7 +639,7 @@ private fun MatchFlow(activity: MainActivity, pick: Pick, onHome: () -> Unit, on
     val sceneOn = scene != null && setup !is QuickPlay.Setup.Unknown && setup !is QuickPlay.Setup.Failed
     Box {
     when (val s = setup) {
-        null -> VersusScreen(Plate(pick.name, "You", pick.face, cover = (pick as? dev.cardstashy.nativeplay.match.Pick.Table)?.cover), null)
+        null -> VersusScreen(Plate(pick.name, "You", pick.face, cover = (pick as? Pick.Table)?.cover ?: (pick as? Pick.Soon)?.cover), null)
         is QuickPlay.Setup.Unknown -> { LaunchedEffect(Unit) { activity.inGame(false) }; Problem("Forge doesn’t know ${if (s.names.size == 1) "this card" else "these ${s.names.size} cards"} yet",
             s.names.joinToString("\n") + "\n\nThis deck can’t be played until they’re added to the rules. Pick another deck for now.", onDecks) }
         is QuickPlay.Setup.Failed -> { LaunchedEffect(Unit) { activity.inGame(false) }; Problem("Couldn’t start the match", s.reason, onDecks) }
