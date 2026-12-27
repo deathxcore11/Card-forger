@@ -128,6 +128,26 @@ Proof is in the project Library, folder `bug-hunt-1215`. Still open:
 | H39 | From 541 wide, a binder pocket's star still touches about 2px of the tops of a long name's last letters (where it was drawn). Lifting it there hides part of a creature's power and toughness (seen at 1280), so this needs a look choice: a smaller star, or the name stopping short of it | Art | Measured in a browser at 13 widths (s-stargeo.js) | yes | `qa/regression-log.md` 2026-12-16, binder star |
 | H40 | Not walked in a browser: two quick taps inside a sheet or dialog and in the scanner (their messages stay where they were), and Pokémon lists after a tap on plus or minus (same code as Yu-Gi-Oh!) | QA | Read in code only | no | `qa/regression-log.md` 2026-12-16 |
 
+## App 0.4.128: what the polish pass left (27 Dec 2026)
+
+Art and UX returned Concerns, game feel and audio Approve, performance was not assessed: no device was in reach.
+Evidence was one match filmed on the rules engine (desktop), test pictures and the code. The whole pass with its
+move table: Library `release/0.4.128/polish-pass.md`.
+
+| Rank | Brief | Department | Evidence | Needs preview | Owning spec |
+|---|---|---|---|---|---|
+| R1 | Device walk of 0.4.128 on a phone, a Fold and the Thor: open, let the decks turn, Collection and back, Play, two of your turns, one CPU turn, open and close a card and the menu. Record at 60 fps and take the first frame-time reading (row 12) | QA, Performance | Not assessed on a device | no | `qa/smoke-check.md` A, B |
+| R2 | The "pay to attack" question (Propaganda) lies over the names of raised attackers | UX | Seen in a test picture | no (fix) | `studio/standards.md` U4 |
+| R3 | A sheet that closes fades for 0.14 to 0.2 s, so the page shows through it. Standard A4 says it stays solid | Art | Seen in test pictures | owner's call | `ui/Leaving.kt`, `studio/standards.md` A4 |
+| R4 | Play / Collection switch: the words change colour before the gold has slid over, so "Play" is dark on dark for a moment | UX | Seen in a test picture | no (fix) | `ui/Skin.kt` ModePill |
+| R5 | Match entrance: a deck whose picture can't be loaded in about 4 s shows the stand-in card's name behind the deck's name | Art | Seen in test pictures | no (fix) | `ui/VersusScreen.kt` |
+| R6 | "CPU's spell" under a stack card covers the top edge of the card behind it on a phone held sideways (older than this build) | Art | Seen on the film | no (fix) | `ui/ForgeTable.kt` |
+| R7 | Play home while signed out is still the older page, not "Your deck up front" | Art, UX | Seen in a test picture | no (the look was picked on 26 Dec) | `ui/PlayStage.kt` |
+| R8 | A companion cannot be used in a match: it stays in the sideboard and the table says so. The rules engine's match setup has to take it first | UX | Seen on the rules engine | yes | `match/Companions.kt` |
+| R9 | Fact or Fiction's two piles are two text buttons, not cards | UX | Seen on the rules engine | yes | `ui/DecisionDock.kt` |
+| R10 | New files carry 71 colours of their own instead of the rulebook's. RulebookTest was already over its budget on the live app (42 files, now 49) | Art | Read | no | `ui/Theme.kt`, `RulebookTest` |
+| R11 | Tests that compare with live data of the day fail when that data moves: CollectionEngineTest (todayPack, shotFixture, wikiPage), DecksBuildTest yugiohCompareBudgetBuilds, RandomBuildTest quickContext. They fail the same way on the code before this work. Keep a saved copy of the data for them, and for ShotTest finder and deckView. Also: the second two-screen picture in one ShotTest run comes out empty (`settled` returns before the page has drawn), so take them one per run | QA | Seen in the test runs | no | the tests |
+
 ## The parity programme (owner, 14 Nov 2026: "a task force to transform this into an Arena clone, 1 to 1")
 
 Arena's behaviour, flow, timing and feedback, screen by screen, in our own art, layout
