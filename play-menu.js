@@ -126,10 +126,7 @@ export function playMenuMarkup(state, {avatarMarkup = '', deckTiles = new Map(),
     ['practice','Practice','data-act="playOpenMode" data-play-style="practice"',MODE_ART.practice,MODE_FOCUS.practice,'Any two decks'],
     ['friends','Friends','data-act="playOpenMode" data-play-style="social"',MODE_ART.friends,MODE_FOCUS.friends,'Against a friend'],
     ['story','Story','data-act="storyHome"',stageAct.art,'50% 30%',story?.done?`All ${stageBattles} battles won`:`Battle ${Math.min(stageWon+1,stageBattles)} of ${stageBattles}`]];
-  // 7 Dec Play menu (play-menu-no-planeswalk-1207.md, Website board): Planeswalk is gone; Lost Memories and Duel Summoner sit beside
-  // the Magic modes as "In the app" cards that link to the app download. Their pictures stay out of this public site, so each
-  // card is its game's colour wash.
-  const APP_GAMES=[['lm','Lost Memories','Card duelling roguelite'],['ds','Duel Summoner','Summoner survival run']];
+  // Lost Memories and Duel Summoner left the app with 0.4.126 (Randall, 26 Dec), so the page no longer offers them "In the app".
   const pick=STAGE_MODES.find(m=>m[0]===stageMode)||STAGE_MODES[0];
   const deckCards=stageDeck&&Array.isArray(stageDeck.cards)?stageDeck.cards.reduce((t,c)=>t+(c.qty|0),0):0;
   const [eyebrow,title]=pick[0]==='story'?[`Story · Act ${stageAct.act} · ${story?.done?`All ${stageBattles} won`:`${stageWon} of ${stageBattles} won`}`,stageAct.name,false]
@@ -137,7 +134,6 @@ export function playMenuMarkup(state, {avatarMarkup = '', deckTiles = new Map(),
   const disc=([,name,attrs])=>`<button class="pl-hand-play" ${attrs} aria-label="Play, ${name}"><svg viewBox="0 0 14 16" aria-hidden="true"><path d="M1 1l12 7-12 7z"/></svg></button>`;
   const handCard=m=>{const [key,name,,art,focus,line]=m,on=key===pick[0],sealed=key==='friends'&&challengeCount;
     return `<div class="pl-hand-card${on?' is-on':''}" data-stage-mode="${key}"><span class="pl-hand-art" style="background-image:url(${art});background-position:${focus}" aria-hidden="true"></span><span class="pl-hand-shade" aria-hidden="true"></span><button class="pl-hand-pick" role="radio" aria-checked="${on}" aria-label="${name}" data-act="playStageMode" data-stage-mode="${key}"></button><span class="pl-hand-copy"><b>${name}</b>${on?`<small>${esc(line)}</small>`:''}</span>${sealed?`<span class="pe-badge" aria-label="${challengeCount} challenge${challengeCount===1?'':'s'}">${challengeCount}</span>`:''}${on?disc(m):''}</div>`;};
-  const appCard=([key,name,line])=>`<a class="pl-hand-card pl-hand-card--app" data-stage-mode="${key}" href="/downloads/" aria-label="${name}, ${line}. Get the app"><span class="pl-hand-shade" aria-hidden="true"></span><span class="pl-app-tag">In the app</span><span class="pl-hand-copy"><b>${name}</b><small>${line}</small><em>Get the app</em></span></a>`;
   const quickFormats=live.filter(f=>f!=='Standard Brawl');
   const stripPlay=(attrs,label)=>`<button class="btn pl-strip-go" ${attrs}>${label}</button>`;
   const stripBody=pick[0]==='quick'?`<label class="pl-strip-field">Format<select data-change="playMatchOption" data-play-option="format">${(quickFormats.includes(match.format)?quickFormats:[match.format,...quickFormats]).map(f=>`<option value="${esc(f)}"${f===match.format?' selected':''}>${esc(f)}</option>`).join('')}</select></label>${!native&&cpuDifficulties.length?`<label class="pl-strip-field">CPU<select data-change="playMatchOption" data-play-option="difficulty">${['Easy','Medium','Hard'].filter(l=>cpuDifficulties.includes(l)).map(l=>`<option value="${l}"${match.difficulty===l?' selected':''}>${l}</option>`).join('')}</select></label>`:''}<p class="pl-strip-line">${stageDeck?esc(stageDeck.name||'Your deck'):'No deck yet. Pick one, or play a free precon.'}</p><button class="btn ghost pl-strip-pick" data-act="playChangeDeck" data-play-style="quick">${stageDeck?'Change':'Pick a deck'}</button>${stripPlay(pick[2],quickStatus.busy?'Finding a CPU…':'Play')}`
@@ -148,8 +144,6 @@ export function playMenuMarkup(state, {avatarMarkup = '', deckTiles = new Map(),
     <header class="pl-hand-head"><div class="pl-hand-title"><p class="eyebrow">${esc(eyebrow)}</p><h2>${esc(title)}</h2></div></header>
     <div class="pl-hand-groups">
       <div class="pl-hand-group"><p class="pl-hand-label" id="plMagicLabel">Magic</p><div class="pl-hand" role="radiogroup" aria-labelledby="plMagicLabel">${STAGE_MODES.map(handCard).join('')}</div></div>
-      <span class="pl-hand-divider" aria-hidden="true"></span>
-      <div class="pl-hand-group pl-hand-group--app"><p class="pl-hand-label">Adventures · in the app</p><div class="pl-hand pl-hand--app">${APP_GAMES.map(appCard).join('')}</div></div>
     </div>
     <div class="pl-strip" data-stage-strip="${pick[0]}"><p class="pl-strip-name">${esc(pick[1])}</p>${stripBody}</div>
 `;

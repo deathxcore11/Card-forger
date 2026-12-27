@@ -1,0 +1,4 @@
+# The app's own screens, compiled ahead with Compose's (which bring their own rules): the first time a page or the table is drawn after
+# an update, its code is ready instead of being worked out on the frame that needs it. Forge's rules engine is left to the phone's own profile.
+HSPLdev/cardstashy/nativeplay/**;->**(**)**
+Ldev/cardstashy/nativeplay/**;
