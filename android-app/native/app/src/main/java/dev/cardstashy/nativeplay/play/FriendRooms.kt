@@ -37,7 +37,7 @@ class FriendRooms(private val site: String = "https://cardstashy.com", private v
          * card data on every row; the host reads at most 128 KB of JSON, so a 100-card deck must not send them.
          */
         fun roomDeck(format: String, deck: JsonObject): JsonObject {
-            val e = dev.cardstashy.nativeplay.match.EngineNames.deck(deck)
+            val e = dev.cardstashy.nativeplay.match.Companions.without(dev.cardstashy.nativeplay.match.EngineNames.deck(deck))
             return JsonObject().apply {
                 addProperty("format", format)
                 e.get("name")?.takeIf { it.isJsonPrimitive }?.let { add("name", it) }

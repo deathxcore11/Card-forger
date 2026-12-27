@@ -71,7 +71,13 @@ object StoryLogic {
         35 to listOf("a35-resistance", "a35-wrenn", "a35-norn"),
         36 to listOf("a36-quintorius", "a36-kutzil", "a36-ezrim"),
         37 to listOf("a37-warren", "a37-tyvar", "a37-oko"),
-        38 to listOf("a38-mardu", "a38-skyfarers", "a38-clans")
+        38 to listOf("a38-mardu", "a38-skyfarers", "a38-clans"),
+        39 to listOf("a39-clive", "a39-returners", "a39-sephiroth"),
+        40 to listOf("a40-uthros", "a40-codecracker", "a40-sothera"),
+        41 to listOf("a41-mayhem", "a41-spider-ham", "a41-suki"),
+        42 to listOf("a42-sewer", "a42-mutanimals", "a42-avengers"),
+        43 to listOf("a43-party", "a43-beorn", "a43-bard"),
+        44 to listOf("a44-court", "a44-strixhaven", "a44-empower")
     )
     fun keyFeats(n: Int): List<String> = KEY_FEATS[n].orEmpty()
     fun keyFeatsMissing(n: Int, counters: Map<String, Double>): List<String> = keyFeats(n).filter { (counters["sd:$it"] ?: 0.0) <= 0.0 }

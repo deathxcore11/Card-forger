@@ -10,6 +10,7 @@ import dev.cardstashy.nativeplay.match.Pick
 import dev.cardstashy.nativeplay.match.QuickOpponent
 import dev.cardstashy.nativeplay.match.QuickPlay
 import dev.cardstashy.nativeplay.match.QuickPower
+import dev.cardstashy.nativeplay.match.quickInput
 import dev.cardstashy.nativeplay.play.MatchRecord
 import dev.cardstashy.nativeplay.play.RandomBuild
 import dev.cardstashy.nativeplay.play.TableDecks
@@ -72,9 +73,28 @@ internal object QuickAhead {
             if (mine.isNotEmpty()) throw QuickOpponent.NoOpponent(engineMissingText("Your deck", mine.distinct().sorted()))
             // Power reads the lobby hasn't finished get ten seconds; any still out are unrated (the site's random fallback).
             val deadline = System.currentTimeMillis() + 10_000
-            QuickOpponent.choose(you, candidates, eligible = { d -> forgeCpuDeckComplete(d) && names[d].orEmpty().none { it in unknown } },
-                difficulty = level, streak = streak, rate = { d -> QuickPower.rate(format, d, deadline) })
+            accepted(you, format, candidates, ForgeService::refusals) { from ->
+                QuickOpponent.choose(you, from, eligible = { d -> forgeCpuDeckComplete(d) && names[d].orEmpty().none { it in unknown } },
+                    difficulty = level, streak = streak, rate = { d -> QuickPower.rate(format, d, deadline) }) }
         }
+    }
+
+    /** How many CPU decks Forge may turn down before the last one is played as it is. */
+    private const val TURNED_DOWN = 5
+    /**
+     * A chosen CPU deck is shown to Forge before it is anyone's opponent: one it would refuse (a card that has since left the format) used to
+     * end in "The match stopped" after Play. It is left out and another is chosen. What Forge has against your own deck is for the table to say.
+     */
+    internal suspend fun accepted(you: JsonObject, format: String, candidates: List<JsonObject>, refusals: (String) -> List<String>, choose: suspend (List<JsonObject>) -> QuickOpponent.Result): QuickOpponent.Result {
+        var from = candidates; var r = choose(from)
+        repeat(TURNED_DOWN) {
+            val said = refusals(quickInput(format, you, r.deck))
+            if (said.isEmpty() || said.any { !it.startsWith("opponent:") }) return r
+            android.util.Log.i("QuickWait", "opponent turned down by Forge: ${said.first().take(160)}")
+            from = from.filter { it != r.deck }
+            r = try { choose(from) } catch (_: QuickOpponent.NoOpponent) { return r }
+        }
+        return r
     }
 
     /** The match a chosen opponent makes, as the lobby starts it. */

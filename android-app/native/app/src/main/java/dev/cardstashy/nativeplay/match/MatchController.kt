@@ -231,6 +231,8 @@ class MatchController(private val scope: CoroutineScope, val input: String, priv
     @Volatile private var playedFrom: Long? = null
     @Volatile private var recorded = false
     var onFinished: ((MatchState, MatchFacts, Long?) -> Unit)? = null
+    /** One line the table says as play begins (a companion that has to stay in the sideboard). */
+    var opening: String? = null
 
     @Volatile private var session: EngineSession? = null
     @Volatile private var latest: MatchState? = null
@@ -508,6 +510,7 @@ class MatchController(private val scope: CoroutineScope, val input: String, priv
                 hold(FIRST_BANNER_MS); _banner.value = null
                 if (first != null) lastSeq = first.seq
                 _stage.value = Stage.PLAYING
+                opening?.let { tell(it); opening = null }
                 beat(Beat(Beat.Kind.LAND, "CPU kept $cpuHandAtKeep", null, null, null), LAND_MS)
             }
             // 3. Each new event in order: turn banners and CPU actions, one at a time.
@@ -1123,12 +1126,23 @@ internal fun failureText(failure: String?, errors: List<String>): String =
 
 /** Forge's own reason one card stops a match ("human:rules_data_card_not_legal:Black Lotus"), in plain words; null for anything else. */
 private val CARD_REFUSED = Regex("^(human|opponent|[^:]*):rules_data_(card_not_legal|card_restricted|card_unmapped|print_unreleased_as_of|print_release_unverified):(.+)$")
-private fun refusedCard(error: String): String? = CARD_REFUSED.find(error)?.destructured?.let { (seat, why, card) ->
-    val whose = if (seat == "human") "Your deck" else "The CPU’s deck"
-    when (why) {
-        "card_not_legal" -> "$whose can’t play this format: $card isn’t legal in it."
-        "card_restricted" -> "$whose has more than one $card, and this format allows only one."
-        "card_unmapped" -> "$whose has a card the rules engine can’t play yet: $card."
-        else -> "$whose has a card that isn’t out yet: $card."
+private val COMPANION_REFUSED = Regex("^(human|opponent|[^:]*):companion_(?:sideboard_setup|designation)_not_supported$")
+/** Forge's deck check: a card the format's list doesn't hold, cards in other colors than the commander's, and its own rules about a deck ("should have at least 60 cards"). */
+private val NOT_IN_FORMAT = Regex("^(human|opponent|[^:]*):Cards not admitted by pinned native (.+?) card pool: (.+)$", RegexOption.DOT_MATCHES_ALL)
+private val OFF_COLOR = Regex("^(human|opponent|[^:]*):contains one or more cards that do not match the commanders color identity:\\s*(.+)$", RegexOption.DOT_MATCHES_ALL)
+private val DECK_RULE = Regex("^(human|opponent|[^:]*):((?:contains|has|must|should)\\b.+)$", RegexOption.DOT_MATCHES_ALL)
+private fun whose(seat: String) = if (seat == "human") "Your deck" else "The CPU’s deck"
+private fun refusedCard(error: String): String? {
+    COMPANION_REFUSED.find(error)?.let { return "${whose(it.groupValues[1])} has a companion, and companions can’t be used yet." }
+    NOT_IN_FORMAT.find(error)?.destructured?.let { (seat, format, cards) -> return "${whose(seat)} can’t play $format. Not legal in it: $cards." }
+    OFF_COLOR.find(error)?.destructured?.let { (seat, list) -> val cards = list.split("\n").map { it.trim() }.filter { it.isNotEmpty() }
+        return "${whose(seat)} has cards outside its commander’s colors: ${cards.take(4).joinToString("; ")}" + (if (cards.size > 4) " and ${cards.size - 4} more." else ".") }
+    DECK_RULE.find(error)?.destructured?.let { (seat, rule) -> return "${whose(seat)} ${rule.trim().replace(Regex("\\s+"), " ").trimEnd('.')}." }
+    val (seat, why, card) = CARD_REFUSED.find(error)?.destructured ?: return null
+    return when (why) {
+        "card_not_legal" -> "${whose(seat)} can’t play this format: $card isn’t legal in it."
+        "card_restricted" -> "${whose(seat)} has more than one $card, and this format allows only one."
+        "card_unmapped" -> "${whose(seat)} has a card the rules engine can’t play yet: $card."
+        else -> "${whose(seat)} has a card that isn’t out yet: $card."
     }
 }

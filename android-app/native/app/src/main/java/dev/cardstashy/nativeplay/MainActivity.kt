@@ -669,7 +669,7 @@ private fun Table(activity: MainActivity, s: QuickPlay.Setup.Ready, t0: Long, on
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
         val bubbles = remember { (pick as? Pick.Table)?.story?.let { dev.cardstashy.nativeplay.play.StoryBubbles(it.battle, it.seat) } }
-        val controller = remember { MatchController(scope, s.input, (pick as? Pick.Friend)?.let { f -> { dev.cardstashy.nativeplay.match.RemoteSession(f.matchId) } }).apply { onFinished = { st, f, ms -> reportMatch(context, pick, st, f, ms, conceded); (pick as? Pick.Table)?.story?.let { c -> outcome?.let { o -> storyFinished(scope, context, c, st, f, o, bubbles) } } } } }
+        val controller = remember { MatchController(scope, s.input, (pick as? Pick.Friend)?.let { f -> { dev.cardstashy.nativeplay.match.RemoteSession(f.matchId) } }).apply { onFinished = { st, f, ms -> reportMatch(context, pick, st, f, ms, conceded); (pick as? Pick.Table)?.story?.let { c -> outcome?.let { o -> storyFinished(scope, context, c, st, f, o, bubbles) } } }; if (round == 0) opening = s.opening } }
         var versus by remember { mutableStateOf(round == 0) }
         DisposableEffect(Unit) { activity.inGame(true); controller.start(); onDispose { controller.close() } }
         if (round == 0) LaunchedEffect(Unit) {

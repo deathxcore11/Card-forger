@@ -34,6 +34,8 @@ object MetaDecks {
             // The lobby's detail line (play-deck-sources.js): place · event · date.
             for (k in listOf("place", "event", "date", "player")) d.get(k)?.takeIf { it.isJsonPrimitive }?.let { add(k, it) }
             commanders.firstOrNull()?.let { c -> (c as? JsonObject)?.get("name")?.asString?.let { addProperty("commander", it) } }
+            // Two commanders (partners): the site hands Forge both. With only the first, every card in the other's colors is illegal and the match is refused.
+            if (commanders.size() > 1) add("commanders", commanders)
             add("cards", JsonArray().apply { commanders.forEach { add(it) }; main.forEach { add(it) } })
             add("side", d.getAsJsonArray("side") ?: JsonArray())
         }

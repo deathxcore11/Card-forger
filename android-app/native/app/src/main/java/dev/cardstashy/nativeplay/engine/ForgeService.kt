@@ -134,6 +134,21 @@ object ForgeService {
         return engine.submit(Callable { open(inputJson, seed) }).get()
     }
 
+    /**
+     * What Forge itself has against a match's two decks, asked before anything is opened ("opponent:Cards not admitted by pinned native Pioneer
+     * card pool: …"); empty when both can play. A printing that is not out yet is no reason: [open] starts without it. Blocks: never on Main.
+     */
+    fun refusals(inputJson: String): List<String> {
+        loading?.get()
+        if (status.value !is Status.Ready) return emptyList()
+        return runCatching { engine.submit(Callable { said(inputJson) }).get(10, java.util.concurrent.TimeUnit.SECONDS) }.getOrDefault(emptyList())
+    }
+    /** [refusals], on the engine's own thread. */
+    internal fun said(inputJson: String): List<String> {
+        val a = cardstashy.forge.NativeDeckAdmission.admit(com.google.gson.JsonParser.parseString(inputJson).asJsonObject.getAsJsonObject("input"))
+        return if (a.admitted()) emptyList() else (a.receipt()["errors"] as? Iterable<*>)?.map { it.toString() }?.filter { "rules_data_print_" !in it }.orEmpty()
+    }
+
     /** One match on the loaded engine. A deck refused only for a printing that is not out yet is started again without it ([ReleasedPrints]). */
     internal fun open(inputJson: String, seed: Long): LocalEngine.Session {
         var input = inputJson; var s = LocalEngine.start(input, seed)

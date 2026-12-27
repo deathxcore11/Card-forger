@@ -39,7 +39,7 @@ fun forgeInput(format: String, you: JsonObject, cpu: JsonObject, level: String =
     // A lesson's match setup (host PR #121's setup.stack + noMulligan): CPU matches only, never a pod, with a chosen first player.
     require(setup == null || (extras.isEmpty() && !quick)) { "A match setup is for a Story lesson against one CPU." }
     val f = if (format == "Standard Brawl") "Brawl" else format
-    fun seat(d: JsonObject, name: String) = EngineNames.deck(d).apply { addProperty("format", f); addProperty("name", name) }
+    fun seat(d: JsonObject, name: String) = Companions.without(EngineNames.deck(d)).apply { addProperty("format", f); addProperty("name", name) }
     val pod = extras.isNotEmpty()
     val input = JsonObject().apply {
         addProperty("format", f)

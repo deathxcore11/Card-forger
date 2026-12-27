@@ -88,7 +88,9 @@ object QuickPlay {
     sealed interface Setup {
         data class Ready(val input: String, val you: Plate, val cpu: Plate, val rows: List<Pair<String, JsonObject>>, val faces: List<String>, val known: Boolean,
             /** L4: the CPU deck's card names, so the gate can wait for the ones it plays first. */
-            val cpuNames: List<String> = emptyList()) : Setup
+            val cpuNames: List<String> = emptyList(),
+            /** What the table says once as this match opens ([Companions.line]). */
+            val opening: String? = null) : Setup
         data class Unknown(val names: List<String>) : Setup
         data class Failed(val reason: String) : Setup
     }
@@ -113,7 +115,7 @@ object QuickPlay {
             // The host's engine has the whole card list and checked both decks when the room opened; nothing to load here but your pictures.
             val youRows = rows(pick.raw)
             BoardFoil.arm(youRows) // 0.4.59 T10: your foil rows, for the board's light foil.
-            return@withContext Setup.Ready("", Plate(pick.name, "You", pick.face), Plate(pick.friendName ?: "Friend", "Friend · ${pick.format}", null), youRows, listOfNotNull(pick.face), CardArt.knows(youRows.map { it.first }))
+            return@withContext Setup.Ready("", Plate(pick.name, "You", pick.face), Plate(pick.friendName ?: "Friend", "Friend · ${pick.format}", null), youRows, listOfNotNull(pick.face), CardArt.knows(youRows.map { it.first }), opening = Companions.line(pick.raw))
         }
         // The engine is usually ready long before a deck is picked; this only waits on a cold start.
         val tWait = SystemClock.elapsedRealtime()
@@ -145,7 +147,7 @@ object QuickPlay {
             forgeInput(format, you, cpuDeck, it.level, startingPlayer = if (lesson != null) "first" else "random", quick = it.quick, setup = lesson) } ?: quickInput(format, you, cpuDeck),
             Plate(pick.name, "You", pick.face, cover = (pick as? Pick.Table)?.cover), Plate(cpuName, "CPU · $format", faceOf(cpuDeck), (pick as? Pick.Table)?.takeIf { it.quick }?.matchup ?: ""),
             // A deck played before (V5): your rows only; the CPU's list is a fresh pick each match.
-            youRows + cpuRows, faces, CardArt.knowsRows(youRows), cpuRows.map { it.first })
+            youRows + cpuRows, faces, CardArt.knowsRows(youRows), cpuRows.map { it.first }, opening = Companions.line(you))
     }
 
     /** Finds and decodes both decks' pictures; returns when done or when [budgetMs] runs out (the table then fills in as they land). */
