@@ -19,6 +19,7 @@ internal object Licences {
         Entry("Tesseract and tesseract.js", "Reads card text when scanning", "Apache 2.0", listOf(APACHE)),
         Entry("Depth Anything V2 Small", "3D card depth", "Apache 2.0", listOf("MODEL-LICENSE.txt")),
         Entry("ONNX Runtime", "Runs the depth model", "MIT", listOf("MIT.txt")),
+        Entry("Phosphor Icons", "The menu’s symbols", "MIT", listOf("MIT.txt"), before = "Copyright (c) 2023 Phosphor Icons"),
         Entry("three.js", "Duel Summoner’s 3D", "MIT", listOf("MIT.txt")),
         Entry("Guava, Apache Commons, tinylog, JHeaps, LZ4 Java, Error Prone, J2ObjC, JSR 305", "Libraries Forge uses", "Apache 2.0", listOf(APACHE)),
         Entry("SLF4J, Checker Framework, Sentry, RSSReader, apfloat", "Libraries Forge uses", "MIT", listOf("MIT.txt")),

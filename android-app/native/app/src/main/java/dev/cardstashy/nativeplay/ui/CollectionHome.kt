@@ -1301,8 +1301,6 @@ private fun manrope(size: Float, weight: FontWeight, color: Color, lh: Float = 1
  *  to scan with, never in game mode (Randall 4 Nov: handhelds have no cameras). */
 @Composable
 fun CollectionNav(active: CollectionTab?, vertical: Boolean = false, scan: Boolean = !vertical && hasCamera(), onSelect: (CollectionTab) -> Unit) {
-    val icons = mapOf(CollectionTab.HOME to SiteIcons.House, CollectionTab.CARDS to SiteIcons.CardStack, CollectionTab.SEARCH to SiteIcons.Search,
-        CollectionTab.DECKS to SiteIcons.Decks, CollectionTab.SCAN to SiteIcons.Scan)
     val tabs = CollectionTab.entries.filter { it != CollectionTab.SCAN || scan }
     // The controller's LB / RB step along these tabs (the same onSelect a tap runs), stopping at either end. A page with no tab lit
     // (Rules) starts from the first or the last.
@@ -1311,27 +1309,14 @@ fun CollectionNav(active: CollectionTab?, vertical: Boolean = false, scan: Boole
         val i = tabs.indexOf(active); val j = if (i < 0) (if (d > 0) 0 else tabs.lastIndex) else i + d
         tabs.getOrNull(j)?.let { onSelectNow(it) }
     }, nav = true) })
-    @Composable fun item(t: CollectionTab, modifier: Modifier) {
-        val on = t == active
-        Column(modifier.clickable { onSelect(t) }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)) {
-            // .bottom-nav button.on span: the open game's --gold at 20 % behind its icon in --gold (Magic's gold in the app's own themes).
-            val gold = LocalGameGold.current.takeIf { it != InkFFE8B95B } ?: Site.Gold
-            Box(Modifier.size(56.dp, 30.dp).clip(RoundedCornerShape(15.dp)).background(if (on) gold.copy(alpha = .2f) else Color.Transparent), contentAlignment = Alignment.Center) {
-                Icon(icons.getValue(t), 22.dp, if (on) gold else Site.Muted)
-            }
-            // style.css 1490: .bottom-nav button { font-size: 11px; letter-spacing: .01em } in a minmax(0,1fr) cell whose
-            // overflow stays visible, so a long label at large text ("Collection" at 360 wide, 130 %) spills past its cell
-            // rather than being cut to "Collectio".
-            Text(t.label, Modifier.wrapContentWidth(unbounded = true), style = Site.Label.copy(color = if (on) Site.Text else Site.Muted, fontSize = 11.sp, letterSpacing = .01.em),
-                maxLines = 1, softWrap = false)
-        }
-    }
-    if (vertical) Column(Modifier.fillMaxHeight().width(76.dp).background(Site.Bg).windowInsetsPadding(WindowInsets.statusBars).padding(vertical = 6.dp)) {
-        tabs.forEach { t -> item(t, Modifier.fillMaxWidth().weight(1f)) }
-    } else Row(Modifier.fillMaxWidth().background(Rule.Color.Bar).navigationBarsPadding().height(72.dp)) {
-        tabs.forEach { t -> item(t, Modifier.weight(1f).fillMaxHeight()) }
-    }
+    // The open game's own gold (Magic's in the app's themes), on the page's own ground.
+    val dark = AppSettings.theme != "light"; val gold = LocalGameGold.current.takeIf { it != InkFFE8B95B }
+    val items = remember(tabs) { tabs.map { BarItem(it.label, COLLECTION_GLYPHS.getValue(it)) } }
+    if (gold != null) GlassBar("collection", items, tabs.indexOf(active), { onSelectNow(tabs[it]) }, upright = vertical, dark = dark, gold = gold, ground = Site.Bg)
+    else GlassBar("collection", items, tabs.indexOf(active), { onSelectNow(tabs[it]) }, upright = vertical, dark = dark, ground = Site.Bg)
 }
+
+private val COLLECTION_GLYPHS = mapOf(CollectionTab.HOME to Glyphs.Home, CollectionTab.CARDS to Glyphs.Library, CollectionTab.SEARCH to Glyphs.Search, CollectionTab.DECKS to Glyphs.Cards, CollectionTab.SCAN to Glyphs.Scan)
 
 @Composable
 private fun hasCamera(): Boolean {

@@ -36,6 +36,8 @@ object HomeTest {
     /** Screenshots only: the Hand home's first chosen mode, and its quest card starting on the weekly quest. */
     var startMode: String? = null
     var weeklyFirst = false
+    /** Screenshots only: the upright home as the grid of modes it was before the deck stage. */
+    var grid = false
     val variants = listOf("C1", "C2")
     /** Highest group allowed in this build; raise by one per proven step. */
     private const val PROVEN = 1

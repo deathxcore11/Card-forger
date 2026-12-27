@@ -37,6 +37,12 @@ object TableDecks {
      * (Practice, Quick Play, Multiplayer), never in Decks or the Trunk, and always play (Randall 4 Nov 00:40Z).
      */
     val free = kotlinx.coroutines.flow.MutableStateFlow<List<Deck>?>(null)
+    /** The app's own copy of the free decks, so there is always a deck to play: at once, and with no signal. The site's list replaces it when it answers. */
+    suspend fun bundledFree(context: android.content.Context) {
+        if (free.value != null) return
+        val body = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { context.assets.open("play/free-decks.json").bufferedReader().use { com.google.gson.JsonParser.parseReader(it).asJsonObject } }.getOrNull() } ?: return
+        if (free.value == null) free.value = freeFrom(body)
+    }
     @Volatile private var freeAsked = false
     suspend fun loadFree() {
         if (freeAsked) return; freeAsked = true

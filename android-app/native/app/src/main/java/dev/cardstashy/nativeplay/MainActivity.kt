@@ -429,6 +429,7 @@ private fun App(activity: MainActivity) {
                 onSignIn = { go(Screen.SignIn) }, onWeb = { go(Screen.Web(it)) }, onTrunk = { go(Screen.Trunk) }, onDecks = { go(Screen.PlayDecks) }, onAchievements = { go(Screen.Achievements(it)) }, onStory = { go(Screen.Story()) }, onShop = { t, set -> go(Screen.Shop(t, set)) },
                 onQuickWith = { id -> if (LOBBY_LIVE) { lobbies.getOrPut("quick") { dev.cardstashy.nativeplay.ui.LobbyModel("quick") }.quickWith(id); go(Screen.Lobby("quick")) } else go(Screen.Decks) },
                 onQuickFormat = { f -> if (LOBBY_LIVE) { lobbies.getOrPut("quick") { dev.cardstashy.nativeplay.ui.LobbyModel("quick") }.configureFormat(f); go(Screen.Lobby("quick")) } else go(Screen.Decks) },
+                onPracticeWith = { id, f -> if (LOBBY_LIVE) { lobbies.getOrPut("practice") { dev.cardstashy.nativeplay.ui.LobbyModel("practice") }.practiceWith(id, f); go(Screen.Lobby("practice")) } else go(Screen.Decks) },
                 host = dev.cardstashy.nativeplay.ui.AdventureHost(web = { go(Screen.Web(it)) }, lostMemories = { go(Screen.LostMemories) }, duelSummoner = { go(Screen.DuelSummoner) }))
         }
         Screen.Trunk -> {

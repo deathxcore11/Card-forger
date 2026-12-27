@@ -150,7 +150,7 @@ class MatchController(private val scope: CoroutineScope, val input: String, priv
         if (me.blocking && was == attacker) return@launch
         if (me.blocking && was != null) { if (!clickPair(was, blocker) || latest?.card(blocker)?.blocking == true) { say("Block not assigned. Try again."); return@launch }; pairs.remove(blocker) }
         // A block Forge refuses says why when the cards show it (flying, tapped, can't block), else the site's line.
-        fun refused() = say(s.card(attacker)?.let { dev.cardstashy.nativeplay.ui.blockRefusal(it, me) } ?: "Block not assigned. Try again.")
+        fun refused() = say(s.card(attacker)?.let { dev.cardstashy.nativeplay.ui.blockRefusal(it, me) ?: "${me.name} can’t block ${it.name}." } ?: "Block not assigned. Try again.")
         if (!clickPair(attacker, blocker)) { refused(); return@launch }
         val now = latest ?: return@launch
         if (now.card(blocker)?.blocking == true) { pairs[blocker] = attacker; latest = paired(now); _shown.value?.let { if (it.revision == now.revision) show(latest!!) } }
@@ -194,6 +194,10 @@ class MatchController(private val scope: CoroutineScope, val input: String, priv
     /** Better table scene 1: a choice's result on the table ("Scry: 0 top, 1 bottom") for TABLE_BUBBLE_MS. */
     fun tell(text: String) { scope.launch(Dispatchers.Main) { _told.value = text; delay(dev.cardstashy.nativeplay.ui.TABLE_BUBBLE_MS); if (_told.value == text) _told.value = null } }
     private fun say(text: String) { scope.launch(Dispatchers.Main) { _note.value = text; delay(3500); if (_note.value == text) _note.value = null } }
+    /** The last line of Forge's the table has said: Forge keeps it in every later state, and it is said once. */
+    private var noticeSaid: dev.cardstashy.nativeplay.engine.Notice? = null
+    /** The board you sent your blocks or attacks from. Forge still asking for them on its next board means it refused: it says why every time. */
+    @Volatile private var declaredFrom: MatchState? = null
     private suspend fun awaitLive(): Boolean = withTimeoutOrNull(4000) { _live.first { it } } != null
     private suspend fun awaitSettled(from: Long): Boolean = withTimeoutOrNull(4000) { while (true) { val l = latest; if (l != null && l.revision > from && !l.busy && !_sending.value) break; delay(50) }; true } == true
     fun setAutoPay(on: Boolean) { setting("autoPay") { addProperty("value", on) } }
@@ -264,6 +268,11 @@ class MatchController(private val scope: CoroutineScope, val input: String, priv
         startWatch()
     }
 
+    /** A tap has gone to Forge: read the board now, and quickly until [eagerUntil] or its answer (a revision past [eagerFrom]). */
+    private val nudge = Channel<Unit>(Channel.CONFLATED)
+    @Volatile private var eagerUntil = 0L
+    @Volatile private var eagerFrom = 0L
+
     /** Forge's board, read every 50-120 ms; restarted by the stuck watch if a read never comes back. */
     private suspend fun poll(s: EngineSession, t0: Long, started: Long) {
             val job = kotlinx.coroutines.currentCoroutineContext()
@@ -304,7 +313,11 @@ class MatchController(private val scope: CoroutineScope, val input: String, priv
                     // A refused or ended match says nothing new: reading it every 50 ms only kept the engine busy (Randall 7 Dec).
                     if (st.status == "failed" || st.finished) break
                 }
-                delay(if (st?.busy != false) 50 else 120)
+                // Right after a tap the board is read again at once and then every 16 ms until Forge has answered it, so the table
+                // moves with the finger; otherwise it is only watched. A friend's host is asked once, then at its usual pace.
+                val eager = remote == null && SystemClock.elapsedRealtime() < eagerUntil
+                if (eager && st != null && !st.busy && st.revision > eagerFrom) eagerUntil = 0
+                withTimeoutOrNull(if (eager) 16L else if (st?.busy != false) 50L else 120L) { nudge.receive() }
             }
     }
 
@@ -352,6 +365,9 @@ class MatchController(private val scope: CoroutineScope, val input: String, priv
         for (s in st.stack) stackSeenAt.putIfAbsent(s.id, seen)
         if (_shown.value?.revision != st.revision) { TableLog.board("show", st, latest?.revision); TableLog.decision(st) }
         _shown.value = st
+        val from = declaredFrom?.takeIf { st.revision > it.revision && !st.busy }; if (from != null) declaredFrom = null
+        val refused = from != null && st.inputType == from.inputType && st.turn == from.turn && st.prompt == null
+        if (st.notice != noticeSaid || refused) { noticeSaid = st.notice; st.notice?.let { say(Notices.line(it, st)) } }
         if (_afkNote.value == NAG && dev.cardstashy.nativeplay.match.TurnClock.discardCount(st) == null) _afkNote.value = null
         _live.value = l != null && st.revision == l.revision && st.waitingOnMe && !_sending.value
         if (_live.value) scheduleAutoPass(st)
@@ -703,6 +719,7 @@ class MatchController(private val scope: CoroutineScope, val input: String, priv
         // same turn with nothing new (no stack, no question), it is passed again for you. Anything else you press clears it.
         if (!autoAnswering) { carries = 0; passSeq = st.events.maxOfOrNull { it.seq } ?: 0L }
         if (!autoAnswering) passFrom = if (op == "ok" && st.inputType == "InputPassPriority" && st.prompt == null && st.stack.isEmpty() && st.activePlayer == st.viewer) st.turn to st.phase else null
+        declaredFrom = st.takeIf { op == "ok" && it.prompt == null && (it.inputType == "InputBlock" || it.inputType == "InputAttack") }
         if (st.isMulligan) { answeredMulligan = true; keepInFlight = true; TableLog.line("keep answered op=$op input=${st.inputType} rev=${st.revision}") }
         _sending.value = true; _live.value = false; sendingAt = SystemClock.elapsedRealtime()
         scope.launch(Dispatchers.IO) {
@@ -720,12 +737,13 @@ class MatchController(private val scope: CoroutineScope, val input: String, priv
                 TableLog.line("send ${body} prompt=${st.prompt?.id} input=${st.inputType} auto=$autoAnswering -> ${r?.status()}")
                 if (r != null && r.status() != 202) Log.i(TAG, "action $op -> ${r.status()} ${r.body()}")
             } catch (t: Throwable) { Log.w(TAG, "action", t) }
+            eagerFrom = st.revision; eagerUntil = SystemClock.elapsedRealtime() + 400; nudge.trySend(Unit)
             // Wait for Forge to move on (a newer revision or a finished command), never forever.
             val until = SystemClock.elapsedRealtime() + 4000
             while (SystemClock.elapsedRealtime() < until) {
                 val l = latest
                 if (l != null && (l.revision > st.revision || (!l.busy && l.revision == st.revision && SystemClock.elapsedRealtime() > until - 3500))) break
-                delay(30)
+                delay(8)
             }
             withContext(Dispatchers.Main) { _sending.value = false; _shown.value?.let { if (queued <= 0 && !keepInFlight) show(latest ?: it) } }
         }

@@ -104,6 +104,12 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.ui.graphics.toArgb
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
@@ -131,10 +137,20 @@ data class PlayHomeData(
     val deck: HomeDeck? = null,
     /** The deck last worked on, shown in the header for Practice and Friends, which take any deck; Quick Play shows [deck], one it accepts. */
     val lastDeck: HomeDeck? = deck,
+    /** The decks the stage turns through (StageDecks): your own, the ones Quick Play can start first, then the free Commander decks. */
+    val decks: List<HomeDeck> = listOfNotNull(deck),
+    /** Something is open over the page (a pack, the day's reward): the stage stands still under it. */
+    val quiet: Boolean = false,
 )
 
 /** The upright home's deck (polish brief 1, Randall 17 Nov): its id, name, format, card count and cover art. */
-data class HomeDeck(val id: String, val name: String, val format: String, val count: Int, val cover: String?)
+data class HomeDeck(val id: String, val name: String, val format: String, val count: Int, val cover: String?,
+    /** The whole cards its fan shows on the stage (card pictures): the commander or cover first, then the ones beside it. */
+    val fan: List<String> = emptyList(),
+    /** One of the free Commander decks, always playable. */
+    val free: Boolean = false,
+    /** Cards of it not in your Trunk yet: Quick Play needs none missing, Practice takes it as it is. */
+    val missing: Int = 0)
 
 class PlayHomeActions(
     val mode: (String) -> Unit = {},          // social / quick / practice / lost-memories / duel-summoner
@@ -149,6 +165,8 @@ class PlayHomeActions(
     val set: (code: String) -> Unit = {},
     /** The upright home's Play in Quick Play: that deck straight into Quick Play (the lobby opens instead if it can't play). */
     val play: (deckId: String) -> Unit = {},
+    /** A deck of yours Quick Play can't take yet (cards missing from the Trunk): that deck into Practice, which can. */
+    val practice: (HomeDeck) -> Unit = { mode("practice") },
     /** The Thor's Quick Play case: the Quick Play lobby set to this format. */
     val quickFormat: (format: String) -> Unit = { mode("quick") },
 )
@@ -217,21 +235,31 @@ fun PlayHome(d: PlayHomeData, top: @Composable () -> Unit, act: PlayHomeActions 
     // what the bottom case shows. A saved choice no longer on Play becomes Quick Play.
     var mode by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(HomeTest.startMode ?: "quick") }
     val cur = StageModes.known(mode)
+    // The deck on the stage now (PlayStage.kt), which X plays.
+    var shown by remember { mutableStateOf(d.deck) }
     // Quick Play's format on the Thor's case (LB/RB), kept for this visit.
     var quickFormat by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(d.deck?.format?.takeIf { it in QUICK_FORMATS } ?: QUICK_FORMATS.first()) }
     // Two screens (Randall 7 Dec, "thor is redundant and lazy"): the top is the hand alone; the bottom is the purse, the chosen mode's case
     // and the tabs, and nothing on it repeats the top.
     BottomScreen { if (handTwo) ThorBottom(d, act, cur, purse, level, quickFormat, { quickFormat = it }, nav) else PlayHomeBottom(d, act, lens, purse, level) }
+    val stage = !HomeTest.classic && !DualScreen.active && !HomeTest.grid
+    // Held sideways (a phone, a handheld): the stage on one low, wide screen. Asked of the window, never of the room the menu leaves, or the two chase each other.
+    val low = stage && sidewaysScreen()
+    val barred = stage && androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 640
+    val remote = remember { StageRemote() }
     Box(Modifier.fillMaxSize().background(Site.Bg)) {
-        if (!HomeTest.noPictures) { if (AppSettings.glass || AppSettings.theme == "aura") Ambient(d.ambient); LaunchedEffect(d.ambient) { Aura.remember(d.ambient) } }
+        // The stage's own deck lights the whole page, the menu's glass included (PlayStage.kt); two screens and the old list keep the day's art.
+        if (stage) StageBleed(shown?.cover ?: modeArt("quick")) else if (!HomeTest.noPictures && (AppSettings.glass || AppSettings.theme == "aura")) Ambient(d.ambient)
+        if (!HomeTest.noPictures) LaunchedEffect(d.ambient) { Aura.remember(d.ambient) }
         Column(Modifier.fillMaxSize()) {
             var dash by remember { mutableStateOf(false) }
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 val wide = maxWidth >= 600.dp; val duo = maxWidth >= 840.dp // pe-home-duo pairs at 960 css px; the Fold's inner screen (884 dp) pairs too, as on the site
-                // Held sideways (a phone or a handheld): the game dashboard.
-                val short = HomeTest.forceShort ?: (wide && maxHeight < 500.dp && !handTwo)
+                val short = !stage && (HomeTest.forceShort ?: (wide && maxHeight < 500.dp && !handTwo))
                 androidx.compose.runtime.SideEffect { dash = short }
-                if (short) Dashboard(d, act, purse, level, 64.dp + statusTop(), maxHeight, lens) else if (!HomeTest.classic) Stage(d, act, purse, level, cur, { mode = it }, 64.dp + statusTop()) else
+                if (stage) DeckStage(d, act, purse, level, "quick", { shown = it }, (if (low) 56.dp else 64.dp) + statusTop(), low, barred, remote)
+                else if (short) Dashboard(d, act, purse, level, 64.dp + statusTop(), maxHeight, lens)
+                else if (!HomeTest.classic) Stage(d, act, purse, level, cur, { mode = it }, 64.dp + statusTop()) else
                 LazyColumn(Modifier.fillMaxSize().testTag("playHome"), contentPadding = PaddingValues(top = (if (short) 64.dp else 72.dp) + statusTop(), bottom = 28.dp, start = 16.dp, end = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(if (short) 18.dp else 26.dp)) {
                     if (short) item("head") {
@@ -271,8 +299,9 @@ fun PlayHome(d: PlayHomeData, top: @Composable () -> Unit, act: PlayHomeActions 
                     drawLine(Brush.horizontalGradient(listOf(Color.Transparent, Color(0x80D6AD64), Color.Transparent)), Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
                 }).statusBarsPadding()) {
                     top()
-                    // The dashboard's purse rides in the bar between the brand and the avatar.
-                    if (dash && !DualScreen.active) Box(Modifier.align(Alignment.Center).padding(start = 248.dp, end = 64.dp).widthIn(max = 560.dp).fillMaxWidth()) { PurseRow(purse, onCoins = { act.view("shop") }, onSeals = { act.view("forge") }, onPacks = { act.view("packs") }) }
+                    // With the room for it, the purse rides in the bar between the brand and the avatar.
+                    if ((dash || barred) && !DualScreen.active) Box(Modifier.align(Alignment.Center).padding(start = 226.dp, end = 66.dp).widthIn(max = 600.dp).fillMaxWidth()) {
+                        PurseRow(purse, onCoins = { act.view("shop") }, onSeals = { act.view("forge") }, onPacks = { act.view("packs") }, level = if (barred) level else null, slim = true) }
                 }
             }
             if (!dash && !handTwo) nav()
@@ -281,10 +310,10 @@ fun PlayHome(d: PlayHomeData, top: @Composable () -> Unit, act: PlayHomeActions 
             val step = { k: Int -> mode = StageModes.step(cur, k) }
             val hand = !dash && !HomeTest.classic
             if (hand && handTwo) PadScreen(thorPads(cur, d, act, quickFormat, { quickFormat = it }, step))
-            // Hand brief 4: X presses the chosen card's Play, Y is Pick a deck (the Magic deck modes).
-            else PadScreen(PadActs(x = if (hand) PadAct("Play") { StageModes.play(cur, d.deck, act) } else PadAct("Quick Play") { act.mode("quick") },
-                y = if (hand && cur in DECK_MODES) PadAct("Pick a deck") { act.mode(cur) } else null, tabs = if (dash) ({ k: Int -> if (k > 0) act.view("collection") }) else if (!HomeTest.classic) step else null,
-                tabsLabel = if (dash || HomeTest.classic) "Tabs" else "Mode", root = true))
+            // The stage: X plays its deck, Y picks another, LB/RB turn it.
+            else if (stage) PadScreen(PadActs(x = PadAct(if ((shown ?: d.deck)?.let { it.missing > 0 } == true) "Practice" else "Play") { remote.play() }, y = PadAct("Change deck") { act.mode("quick") },
+                tabs = { k: Int -> remote.turn(k) }, tabsLabel = "Deck", root = true))
+            else PadScreen(PadActs(x = PadAct("Quick Play") { act.mode("quick") }, tabs = if (dash) ({ k: Int -> if (k > 0) act.view("collection") }) else null, tabsLabel = "Tabs", root = true))
         }
     }
 }
@@ -376,7 +405,7 @@ private val ambientFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToS
  * The ambient art at 96 px wide, box-blurred three times (close to a Gaussian): the site's 42 px blur on a
  * ~400 px viewport is about a tenth of the width, so radius 5 at 96 px matches it. Scaled up it reads the same.
  */
-private suspend fun softArt(ctx: android.content.Context, art: String): ImageBitmap? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+internal suspend fun softArt(ctx: android.content.Context, art: String): ImageBitmap? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
     val src: android.graphics.Bitmap = when (val a = homeArt(art)) {
         is ImageBitmap -> a.asAndroidBitmap()
         null -> return@withContext null
@@ -390,7 +419,7 @@ private suspend fun softArt(ctx: android.content.Context, art: String): ImageBit
 }
 
 /** The small blurred copy itself (96 px wide, three box passes): cheap enough to make on the spot for art already in memory. */
-private fun softOf(src: android.graphics.Bitmap): ImageBitmap {
+internal fun softOf(src: android.graphics.Bitmap): ImageBitmap {
     val w = 96; val h = maxOf(1, (src.height * w / maxOf(1, src.width)))
     val small = android.graphics.Bitmap.createScaledBitmap(src.copy(android.graphics.Bitmap.Config.ARGB_8888, false), w, h, true)
     val px = IntArray(w * h); small.getPixels(px, 0, w, 0, 0, w, h)
@@ -427,42 +456,6 @@ private fun Duo(two: Boolean, a: @Composable () -> Unit, b: @Composable () -> Un
 val LocalShopNav = androidx.compose.runtime.staticCompositionLocalOf<(String) -> Unit> { {} }
 /** A set's page in the Shop (where Play's set pages live), for a card view whose host has no set link of its own. */
 val LocalShopSetNav = androidx.compose.runtime.staticCompositionLocalOf<((String) -> Unit)?> { null }
-
-/** The wallet pill with the app's own routes (screens other than Play home and the Shop). */
-@Composable
-internal fun PurseRow(p: PlayMath.Purse, level: PlayMath.Level? = null) {
-    val nav = LocalShopNav.current
-    PurseRow(p, { nav("sets") }, { nav("forge") }, { nav("packs") }, level)
-}
-
-@Composable
-internal fun PurseRow(p: PlayMath.Purse, onCoins: () -> Unit, onSeals: () -> Unit, onPacks: () -> Unit, level: PlayMath.Level? = null) {
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        // One line always (the site's pill never wraps): measure what the numbers need at full size and,
-        // on a narrow screen or with large text, tighten the whole pill evenly instead of squeezing one cell.
-        val fs = androidx.compose.ui.platform.LocalDensity.current.fontScale
-        fun digits(n: Int) = "%,d".format(n).length
-        val sealDigits = listOf("c", "u", "r", "m").sumOf { digits(p.seals[it] ?: 0) }
-        val text = (digits(p.coins) + sealDigits + digits(p.packs)) * 9.4f * fs
-        val need = 8f + 3 * 16f + (18 + 6) + 4 * (18 + 4) + 3 * 6f + (18 + 6) + text + (if (level != null) 50f else 0f)
-        val k = (maxWidth.value / need).coerceIn(.6f, 1f)
-        val icon = 18.dp * k; val gap = 6.dp * k; val pad = 8.dp * k; val num = 14f * maxOf(k, .8f)
-        Row(Modifier.fillMaxWidth().testShadow(10.dp, CircleShape).clip(CircleShape).background(Color(0xB80D0F14))
-            .border(1.dp, Color(0xFF6A5838), CircleShape).padding(4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
-            PurseCell(onCoins, "${p.coins} coins", pad, gap) { Icon(SiteIcons.Coin, icon); Num(p.coins, num) }
-            PurseCell(onSeals, "Seals", pad, gap) {
-                for (k2 in listOf("c", "u", "r", "m")) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap * .66f)) { Icon(SiteIcons.Seals.getValue(k2), icon); Num(p.seals[k2] ?: 0, num) }
-            }
-            PurseCell(onPacks, "${p.packs} packs", pad, gap) { Icon(SiteIcons.Pack, icon); Num(p.packs, num) }
-            // purseMarkup's levelMarkup: on head() screens the mastery ring closes the pill.
-            if (level != null) LevelRing(level)
-        }
-    }
-}
-
-@Composable private fun PurseCell(onClick: () -> Unit, label: String, pad: Dp, gap: Dp, content: @Composable () -> Unit) =
-    Row(Modifier.height(44.dp).clip(CircleShape).clickable(onClick = onClick).semantics { contentDescription = label }.padding(horizontal = pad),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap)) { content() }
 
 @Composable private fun Num(n: Int, size: Int, color: Color = P.Ink) = Num(n, size.toFloat(), color)
 @Composable private fun Num(n: Int, size: Float = 14f, color: Color = P.Ink) = Text("%,d".format(n), style = TextStyle(fontFamily = P.Sans, fontWeight = FontWeight.ExtraBold, fontSize = size.sp, color = color, fontFeatureSettings = "tnum"), maxLines = 1, softWrap = false)
@@ -1569,8 +1562,7 @@ private fun StoryBanner(d: PlayHomeData, act: PlayHomeActions) {
  */
 @Composable
 private fun QuickTiles(act: PlayHomeActions) {
-    val tiles = listOf(Triple(SiteIcons.Trunk, "Trunk", "collection"), Triple(SiteIcons.Decks, "Decks", "decks"),
-        Triple(SiteIcons.Bag, "Shop", "shop"), Triple(SiteIcons.Trophy, "Trophies", "deeds"))
+    val tiles = remember { listOf(Glyphs.Chest to ("Trunk" to "collection"), Glyphs.Cards to ("Decks" to "decks"), Glyphs.Shop to ("Shop" to "shop"), Glyphs.Cup to ("Trophies" to "deeds")).map { (g, l) -> Triple(g.vector(Color.White), l.first, l.second) } }
     Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
         tiles.forEach { (icon, label, to) ->
             Column(Modifier.weight(1f).height(64.dp).dashGlass().clickable { act.view(to) }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically)) {
@@ -1715,7 +1707,7 @@ internal object StageModes {
 
     /** Quick Play plays the shown deck (or opens the lobby with none); the others open their screens (a game launches). */
     fun play(mode: String, deck: HomeDeck?, act: PlayHomeActions) = when (mode) {
-        "quick" -> if (deck != null) act.play(deck.id) else act.mode("quick")
+        "quick" -> if (deck == null) act.mode("quick") else if (deck.missing > 0) act.practice(deck) else act.play(deck.id)
         "story" -> act.story()
         else -> act.mode(mode)
     }
@@ -1770,7 +1762,7 @@ private fun Stage(d: PlayHomeData, act: PlayHomeActions, purse: PlayMath.Purse, 
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(vertical = if (wide) 10.dp else 8.dp)) {
                 // A tall screen (phone, Fold open) takes the grid; a wide one (tablet, Thor top) the row.
                 if (wide && (dual || maxHeight < maxWidth * .75f)) HandRow(d, story, mode, onMode, art, play, maxWidth, maxHeight, dual)
-                else ModeGrid(d, story, mode, onMode, art, play, maxHeight, if (wide) 720.dp else 560.dp, if (wide) 220.dp else 170.dp)
+                else ModeGrid(d, story, mode, onMode, art, play, maxHeight, if (wide) 720.dp else 560.dp, if (StageModes.GAMES.isEmpty()) 300.dp else if (wide) 220.dp else 170.dp)
             }
             if (!dual && wide) QuestCard(d, act, Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(horizontal = 16.dp))
         }
@@ -1952,7 +1944,7 @@ private fun HandCard(key: String, name: String, art: String?, line: String, on: 
  * card it steps down in size until that word fits ("PLANESWAL / K" on a narrow card in the row).
  */
 @Composable
-private fun FitName(name: String, style: TextStyle) = BoxWithConstraints {
+internal fun FitName(name: String, style: TextStyle) = BoxWithConstraints {
     val tm = androidx.compose.ui.text.rememberTextMeasurer()
     val room = constraints.maxWidth
     val word = remember(name, style, room) { name.split(' ').maxOf { tm.measure(it, style, softWrap = false, maxLines = 1).size.width } }
@@ -1976,24 +1968,45 @@ private fun PlayDisc(name: String, disc: Dp, modifier: Modifier, onClick: () -> 
 
 /**
  * The quest card (Hand brief 5): "Daily x/3" and "Weekly x/n" tabs, the quest, a bar cut into its steps and the count; the daily reward
- * or its Claim as today. It turns on its own through the unfinished daily quests, then the weekly ones. A tab jumps to it; the card opens
- * Quests. [only]: one kind, held still (the two-screen den shows the daily and the weekly side by side).
+ * or its Claim as today. It turns on its own through the unfinished daily quests, then the weekly ones: the old goal lifts away and the next
+ * rises into its place. A tab jumps to it; the card opens Quests. A long goal takes two lines, and then every goal does, so the card
+ * never changes height. [only]: one kind, held still (the two-screen den shows the daily and the weekly side by side). [line]: one row, for a
+ * screen held sideways.
  */
 @Composable
-private fun QuestCard(d: PlayHomeData, act: PlayHomeActions, modifier: Modifier, only: Boolean? = null) {
+internal fun QuestCard(d: PlayHomeData, act: PlayHomeActions, modifier: Modifier, only: Boolean? = null, line: Boolean = false) {
     val s = d.state
     val q = remember(d.rules, s, d.day, d.user) { PlayMath.quests(d.rules, s, d.day, d.user) }
     val items = remember(q, only) { QuestTurn.items(q, only) }
     var at by remember(items) { androidx.compose.runtime.mutableIntStateOf(if (HomeTest.weeklyFirst) QuestTurn.first(items, true).coerceAtLeast(0) else 0) }
     val ctx = LocalContext.current
     val still = Motion.still || remember { Playmats.reduced(ctx) }
-    if (!still && only == null && items.size > 1) LaunchedEffect(items) { while (true) { kotlinx.coroutines.delay(5000); at = (at + 1) % items.size } }
+    if (!still && only == null && items.size > 1 && !d.quiet) LaunchedEffect(items) { while (true) { kotlinx.coroutines.delay(5000); at = (at + 1) % items.size } }
     val item = items.getOrNull(at.coerceIn(0, maxOf(0, items.lastIndex)))
     val weekly = item?.weekly ?: (only == true)
     val gold = Color(0xFFF2CF7E); val blue = Color(0xFF9FD0F0)
-    val accent = if (weekly) blue else gold
     val sh = RoundedCornerShape(22.dp)
-    Column(modifier.clip(sh).background(Color(0xEB161921)).border(1.dp, if (only != null) accent.copy(alpha = .3f) else Color(0x1FFFFFFF), sh)
+    val none = if (only == true) "Every weekly quest claimed" else "All done for today"
+    val reward = @Composable { i: QuestTurn.Item -> if (i.row.done) GoldCta("Claim") { act.claim(if (i.weekly) "weekly" else "daily", i.row.quest.id) } else Rewards(PlayMath.questReward(i.row.quest, s.get("config") as? JsonObject), ink = P.Ink) }
+    val rise = { if (still) (androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None) else
+        ((fadeIn(tween(280, 110)) + slideInVertically(tween(420, easing = androidx.compose.animation.core.LinearOutSlowInEasing)) { it / 2 }) togetherWith (fadeOut(tween(150)) + slideOutVertically(tween(260)) { -it / 2 })) }
+    if (line) {
+        AnimatedContent(item, modifier.height(54.dp).liquidGlass(20.dp, ink = .70f).clip(RoundedCornerShape(20.dp)).clickable(MutableInteractionSource(), dev.cardstashy.nativeplay.ui.PadFocus.Ring) { act.view("quests") }.testTag("questCard"),
+            transitionSpec = { rise() }, contentKey = { it?.row?.quest?.id }, label = "quest") { i ->
+            Row(Modifier.fillMaxSize().padding(start = 14.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (i == null) Text(none, style = TextStyle(fontFamily = P.Sans, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = P.Ink), maxLines = 1)
+                else {
+                    Column(Modifier.weight(1f)) {
+                        Text((if (i.weekly) "Weekly" else "Daily") + "  ${i.row.have} / ${i.row.quest.need}", style = TextStyle(fontFamily = P.Sans, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = .04.em, color = if (i.weekly) blue else gold), maxLines = 1)
+                        Text(i.row.quest.label, style = TextStyle(fontFamily = P.Sans, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, lineHeight = 15.sp, color = P.Ink), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                    reward(i)
+                }
+            }
+        }
+        return
+    }
+    Column(modifier.liquidGlass(22.dp, ink = .70f).clip(sh)
         .clickable(MutableInteractionSource(), dev.cardstashy.nativeplay.ui.PadFocus.Ring) { act.view("quests") }.testTag("questCard")
         .padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2003,19 +2016,22 @@ private fun QuestCard(d: PlayHomeData, act: PlayHomeActions, modifier: Modifier,
                 if (only != false && q.weekly.isNotEmpty()) QuestTab(wTab, weekly, blue, only == null) { QuestTurn.first(items, true).takeIf { it >= 0 }?.let { at = it } }
             }
             // The reward the rules give for this quest (dailies and weeklies alike), or its Claim once done.
-            if (item != null) {
-                if (item.row.done) GoldCta("Claim") { act.claim(if (item.weekly) "weekly" else "daily", item.row.quest.id) } else Rewards(PlayMath.questReward(item.row.quest, s.get("config") as? JsonObject), ink = P.Ink)
+            if (item != null) reward(item)
+        }
+        BoxWithConstraints {
+            val goal = TextStyle(fontFamily = P.Sans, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 19.sp, color = P.Ink)
+            val tm = androidx.compose.ui.text.rememberTextMeasurer(); val room = constraints.maxWidth - with(LocalDensity.current) { 64.dp.roundToPx() }
+            val lines = remember(items, room) { if (items.any { tm.measure(it.row.quest.label, goal, softWrap = false, maxLines = 1).size.width > room }) 2 else 1 }
+            AnimatedContent(item, Modifier.fillMaxWidth(), transitionSpec = { rise() }, contentKey = { it?.row?.quest?.id }, label = "quest") { i ->
+                if (i != null) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(i.row.quest.label, style = goal, modifier = Modifier.weight(1f).padding(end = 8.dp), minLines = lines, maxLines = lines, overflow = TextOverflow.Ellipsis)
+                        Text("${i.row.have} / ${i.row.quest.need}", style = TextStyle(fontFamily = P.Sans, fontSize = 14.sp, color = Color(0xFFC8CCD6)))
+                    }
+                    Steps(i.row.have, i.row.quest.need, if (i.weekly) blue else gold, gold = !i.weekly)
+                } else Text(none, style = goal, modifier = Modifier.padding(vertical = 6.dp))
             }
         }
-        if (item != null) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(item.row.quest.label, style = TextStyle(fontFamily = P.Sans, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = P.Ink), modifier = Modifier.weight(1f).padding(end = 8.dp),
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("${item.row.have} / ${item.row.quest.need}", style = TextStyle(fontFamily = P.Sans, fontSize = 14.sp, color = Color(0xFFC8CCD6)))
-            }
-            Steps(item.row.have, item.row.quest.need, accent, gold = !item.weekly)
-        } else Text(if (only == true) "Every weekly quest claimed" else "All done for today", style = TextStyle(fontFamily = P.Sans, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = P.Ink),
-            modifier = Modifier.padding(vertical = 6.dp))
     }
 }
 

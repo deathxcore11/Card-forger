@@ -41,7 +41,7 @@ import androidx.compose.ui.unit.sp
 
 /** .btn.cs-cta: the gold gradient button. [muted]: a disabled one that still reads on a light picture. */
 @Composable
-fun GoldCta(label: String, modifier: Modifier = Modifier, enabled: Boolean = true, muted: Boolean = false, radius: Dp = Rule.Radius.Button, leading: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
+fun GoldCta(label: String, modifier: Modifier = Modifier, enabled: Boolean = true, muted: Boolean = false, radius: Dp = Rule.Radius.Button, pad: Dp = 22.dp, leading: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
     val press = remember { MutableInteractionSource() }
     val pressed by press.collectIsPressedAsState()
     val k by animateFloatAsState(if (pressed) .96f else 1f, Site.spring(), label = "cta")
@@ -50,7 +50,7 @@ fun GoldCta(label: String, modifier: Modifier = Modifier, enabled: Boolean = tru
         .then(if (enabled && !HomeTest.noPictures) Modifier.shadow(10.dp, shape, spotColor = Rule.Color.CtaBottom) else Modifier).clip(shape)
         .background(if (enabled) Brush.verticalGradient(listOf(Rule.Color.CtaTop, Rule.Color.CtaBottom)) else if (muted) Brush.verticalGradient(listOf(Rule.Color.CtaMutedTop, Rule.Color.CtaMutedBottom)) else Brush.verticalGradient(listOf(Rule.Color.CtaOffTop, Rule.Color.CtaOffBottom)))
         .border(1.dp, if (enabled) Rule.Color.CtaEdge else if (muted) Rule.Color.CtaMutedEdge else Rule.Color.CtaOffEdge, shape)
-        .let { if (enabled) it.clickable(press, PadFocus.Ring, onClick = onClick) else it }.semantics { role = Role.Button }.padding(horizontal = 22.dp),
+        .let { if (enabled) it.clickable(press, PadFocus.Ring, onClick = onClick) else it }.semantics { role = Role.Button }.padding(horizontal = pad),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
         leading?.invoke()
         Text(label, style = Rule.Type.sans(15, FontWeight.ExtraBold, if (enabled) Rule.Color.CtaInk else if (muted) Rule.Color.CtaMutedInk else Rule.Color.CtaOffInk).copy(letterSpacing = .03.em), maxLines = 1, softWrap = false)

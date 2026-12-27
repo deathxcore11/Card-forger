@@ -31,7 +31,7 @@ internal const val SITE_PLAY = "https://cardstashy.com/#play"
  * them. Signed out, the old home with its sign-in panel. Pages not ported yet open the site's own.
  */
 @Composable
-fun PlayHomeRoute(onQuickPlay: () -> Unit, onLobby: (String) -> Unit = { onQuickPlay() }, onCollection: () -> Unit, onSignIn: () -> Unit, onWeb: (String) -> Unit, onTrunk: () -> Unit = {}, onDecks: () -> Unit = {}, onStory: () -> Unit = {}, onAdventures: () -> Unit = {}, onAchievements: (String?) -> Unit = {}, onShop: (tab: String, set: String?) -> Unit = { _, _ -> }, onQuickWith: (String) -> Unit = { onLobby("quick") }, onQuickFormat: (String) -> Unit = { onLobby("quick") }, host: AdventureHost? = null) {
+fun PlayHomeRoute(onQuickPlay: () -> Unit, onLobby: (String) -> Unit = { onQuickPlay() }, onCollection: () -> Unit, onSignIn: () -> Unit, onWeb: (String) -> Unit, onTrunk: () -> Unit = {}, onDecks: () -> Unit = {}, onStory: () -> Unit = {}, onAdventures: () -> Unit = {}, onAchievements: (String?) -> Unit = {}, onShop: (tab: String, set: String?) -> Unit = { _, _ -> }, onQuickWith: (String) -> Unit = { onLobby("quick") }, onQuickFormat: (String) -> Unit = { onLobby("quick") }, onPracticeWith: (id: String, format: String) -> Unit = { _, _ -> onLobby("practice") }, host: AdventureHost? = null) {
     val session by Account.session.collectAsState()
     val profile by Account.profile.collectAsState()
     val state by Progress.state.collectAsState()
@@ -81,11 +81,21 @@ fun PlayHomeRoute(onQuickPlay: () -> Unit, onLobby: (String) -> Unit = { onQuick
             runCatching { dev.cardstashy.nativeplay.account.Decks.fullCopy(context)?.let { com.google.gson.JsonParser.parseString(it).asJsonObject } }.getOrNull() }
     }
     val lastDeck = androidx.compose.runtime.remember(workspace) { Opening.lastDeck(workspace) }
-    LaunchedEffect(lastDeck) { lastDeck?.let { d -> dev.cardstashy.nativeplay.play.CardFacts.wantNames(listOfNotNull(d.get("commander")?.takeIf { it.isJsonPrimitive }?.asString) +
-        ((d.get("cards") as? JsonArray)?.take(12)?.mapNotNull { (it as? JsonObject)?.get("name")?.takeIf { n -> n.isJsonPrimitive }?.asString }.orEmpty())) } }
     val homeDeck = androidx.compose.runtime.remember(lastDeck, facts) { lastDeck?.let { homeDeckOf(it) } }
-    // Quick Play's deck on Play home: one the lobby accepts (Randall's recording 18 Nov), so one press of Play starts the match.
-    val quickDeck = androidx.compose.runtime.remember(workspace, state, facts) { Opening.quickDeck(workspace, state)?.let { homeDeckOf(it) } }
+    // The stage's decks: yours, then the free Commander decks (the app's own copy at once, the site's when it answers). Built off the main
+    // thread, and a moment after the last change, so a burst of card facts is one rebuild.
+    val free by dev.cardstashy.nativeplay.play.TableDecks.free.collectAsState()
+    LaunchedEffect(Unit) { dev.cardstashy.nativeplay.play.TableDecks.bundledFree(context); dev.cardstashy.nativeplay.play.TableDecks.loadFree() }
+    var stage by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<StageDecks.Built?>(null) }
+    LaunchedEffect(workspace, state, facts, free) {
+        if (state == null) return@LaunchedEffect
+        if (stage != null) kotlinx.coroutines.delay(250)
+        val b = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { StageDecks.build(context, state, workspace, free.orEmpty()) }.getOrNull() } ?: return@LaunchedEffect
+        if (b.decks != stage?.decks) stage = b
+        dev.cardstashy.nativeplay.play.CardFacts.wantNames(StageDecks.names(b.raw))
+    }
+    // Quick Play's deck on the home: one the lobby accepts, so one press of Play starts the match (Randall's recording 18 Nov). There is always one: a free deck when none of yours is complete.
+    val quickDeck = stage?.decks?.firstOrNull { it.missing == 0 }
     var opener by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<PackResult?>(null) }
     val s = state
     // E6a: how long Play Home took from opening to its first drawn frame with the binder in hand (one log line per open).
@@ -132,11 +142,12 @@ fun PlayHomeRoute(onQuickPlay: () -> Unit, onLobby: (String) -> Unit = { onQuick
         set = { onShop("sets", it) },
         play = { onQuickWith(it) },
         quickFormat = { onQuickFormat(it) },
+        practice = { onPracticeWith(it.id, it.format) },
     )
     androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
     // .pack-dialog::backdrop: #05060be6 over a 16 px blur of the page.
     androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().then(if (opener != null) Modifier.blur(16.dp) else Modifier)) {
-    PlayHome(PlayHomeData(s, rules, story, PlayMath.playDay(tz), session?.userId ?: "", ambient, deeds, quickDeck, lastDeck = homeDeck),
+    PlayHome(PlayHomeData(s, rules, story, PlayMath.playDay(tz), session?.userId ?: "", ambient, deeds, quickDeck, lastDeck = homeDeck, decks = stage?.decks.orEmpty(), quiet = opener != null || daily != null),
         top = { TopBarItems(Mode.PLAY, profile?.avatarUrl, profile?.name, unread = false, onSwitch = onCollection, onProfile = onSignIn) },
         act = act,
         nav = { PlayNav(PlayTab.HOME, { t -> when (t) { PlayTab.HOME -> {}; PlayTab.TRUNK -> onTrunk(); PlayTab.DECKS -> onDecks(); PlayTab.TROPHIES -> onAchievements(null); PlayTab.SHOP -> onShop("sets", null) } }) })

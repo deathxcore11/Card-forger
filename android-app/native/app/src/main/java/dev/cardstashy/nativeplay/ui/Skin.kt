@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -200,25 +201,13 @@ object SiteIcons {
     val ViewSymbols = line(circle(5f, 6f, 1.4f), circle(5f, 12f, 1.4f), circle(5f, 18f, 1.4f), "M9 6h11.5M9 12h11.5M9 18h11.5")
     val ViewCompact = line(rrect(3.5f, 4f, 5f, 6f, 1f), rrect(3.5f, 14f, 5f, 6f, 1f), "M12 5.5h8M12 8.5h5M12 15.5h8M12 18.5h5")
 
-    // play-econ-ui.js: the stamped gold (#peGold radial), coin, seals and pack.
-    private val peGold = Brush.radialGradient(0f to Color(0xFFFFF3C9), .45f to Color(0xFFF0C66D), 1f to Color(0xFFA8761F), center = Offset(11.2f, 9.6f), radius = 24f)
-    val Coin = svg(32f,
-        VPath(circle(16f, 16f, 14f), fill = peGold, stroke = SolidColor(Color(0xFF6B4612)), width = 1.6f),
-        VPath(circle(16f, 16f, 10.5f), stroke = SolidColor(Color(0xFF6B4612)), width = 1.5f),
-        VPath("M16 8.5l2.2 4.6 5 .6-3.7 3.4 1 5-4.5-2.5-4.5 2.5 1-5-3.7-3.4 5-.6z", fill = SolidColor(Color(0xFF5C3C0C))))
-    private val sealInk = mapOf("c" to (0xFF9AA1A9 to 0xFF5D636B), "u" to (0xFFD9E3EA to 0xFF7E8D99), "r" to (0xFFF1CF7C to 0xFFA77A23), "m" to (0xFFF28A4B to 0xFFA8381B))
-    val Seals: Map<String, ImageVector> = sealInk.mapValues { (_, ink) ->
-        val (a, b) = ink
-        svg(32f,
-            VPath("M16 2.5c2 0 2.6 1.9 4.4 2.5s3.6-.6 5 .8.1 3.2.8 5 2.5 2.4 2.5 4.4-1.9 2.6-2.5 4.4.6 3.6-.8 5-3.2.1-5 .8-2.4 2.5-4.4 2.5-2.6-1.9-4.4-2.5-3.6.6-5-.8-.1-3.2-.8-5S2.5 18 2.5 16s1.9-2.6 2.5-4.4-.6-3.6.8-5 3.2-.1 5-.8S14 2.5 16 2.5z", fill = SolidColor(Color(a))),
-            VPath(circle(16f, 16f, 8.4f), stroke = SolidColor(Color(b)), width = 1.6f),
-            VPath("M16 10.5l1.6 3.4 3.7.4-2.8 2.5.8 3.7-3.3-1.9-3.3 1.9.8-3.7-2.8-2.5 3.7-.4z", fill = SolidColor(Color(b))))
-    }
-    val Pack = svg(32f,
-        VPath("M8 4h16l-1 3 1 3v15l-1 3 1 3H8l1-3-1-3V10l1-3z", fill = peGold, stroke = SolidColor(Color(0xFF7A5418)), width = 1f),
-        VPath("M12 14h8M12 18h8", stroke = SolidColor(Color(0xFF7A5418)), width = 1.4f, alpha = .6f))
+    // The coin, the seals and the pack: flat symbols in their own colours, the same shapes as the wallet's.
+    val Coin = Glyphs.Coin.vector(COIN_INK)
+    val Seals: Map<String, ImageVector> = SEAL_INK.mapValues { (_, ink) -> Glyphs.Seal.vector(ink) }
+    val Pack = Glyphs.Pack.vector(PACK_INK)
 }
 
+/** An icon. With a [tint] it is drawn in that one colour. */
 @Composable
 fun Icon(v: ImageVector, size: Dp, tint: Color? = null, modifier: Modifier = Modifier) =
     Image(rememberVectorPainter(v), null, modifier.size(size), colorFilter = tint?.let { androidx.compose.ui.graphics.ColorFilter.tint(it) })
@@ -307,15 +296,26 @@ fun TopBarItems(mode: Mode, avatarUrl: String?, name: String?, unread: Boolean, 
  */
 @Composable
 fun ModePill(mode: Mode, onSwitch: () -> Unit) {
-    val shape = RoundedCornerShape(24.dp)
-    Row(Modifier.height(44.dp).clip(shape).background(Color(0xB3101318)).border(1.dp, Site.GlassLine, shape).padding(4.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val still = Motion.still || remember { Playmats.reduced(ctx) }
+    // Each half's left edge and width; the gold lies between them and slides over when the other half is chosen (the page changes under it).
+    val halves = remember { Array(Mode.entries.size) { mutableStateOf(Offset.Zero) } }
+    val from = remember { (BarMemory.at["mode"] ?: mode.ordinal).coerceIn(0, Mode.entries.lastIndex) }
+    val at = remember { androidx.compose.animation.core.Animatable(from.toFloat()) }
+    androidx.compose.runtime.LaunchedEffect(mode) { BarMemory.at["mode"] = mode.ordinal
+        if (still) at.snapTo(mode.ordinal.toFloat()) else at.animateTo(mode.ordinal.toFloat(), androidx.compose.animation.core.spring(.78f, 460f)) }
+    Row(Modifier.height(44.dp).liquidGlass(22.dp, bevel = 9.dp, ink = .70f).drawBehind {
+        val a = halves[0].value; val b = halves[halves.lastIndex].value; if (a.y <= 0f || b.y <= 0f) return@drawBehind
+        val k = at.value; val x = 4.dp.toPx() + a.x + (b.x - a.x) * k; val w = a.y + (b.y - a.y) * k; val top = 4.dp.toPx(); val h = size.height - 2 * top
+        drawRoundRect(Brush.verticalGradient(listOf(Color(0xFFF7DC98), Color(0xFFD9A84C), Color(0xFFBF8B34)), top, top + h), Offset(x, top), androidx.compose.ui.geometry.Size(w, h), androidx.compose.ui.geometry.CornerRadius(h / 2))
+        drawRoundRect(Brush.verticalGradient(listOf(Color(0xCCFFF6DA), Color(0x00FFF6DA)), top, top + h * .6f), Offset(x + .5.dp.toPx(), top + .5.dp.toPx()), androidx.compose.ui.geometry.Size(w - 1.dp.toPx(), h - 1.dp.toPx()),
+            androidx.compose.ui.geometry.CornerRadius(h / 2), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+    }.padding(4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         BrandMark(30.dp, modifier = Modifier.padding(horizontal = 3.dp))
         for (m in Mode.entries) {
             val on = m == mode
             val label = if (m == Mode.PLAY) "Play" else "Collection"
-            Box(Modifier.fillMaxHeight().clip(RoundedCornerShape(20.dp))
-                .then(if (on) Modifier.background(Brush.verticalGradient(listOf(Color(0xFFF2CF7E), Color(0xFFC9963A)))) else Modifier)
+            Box(Modifier.fillMaxHeight().onGloballyPositioned { halves[m.ordinal].value = Offset(it.positionInParent().x, it.size.width.toFloat()) }.clip(RoundedCornerShape(20.dp))
                 .clickable(enabled = !on, onClick = onSwitch).semantics { contentDescription = label }.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
                 Text(label, style = TextStyle(fontFamily = Site.Manrope, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = if (on) Color(0xFF1B1406) else Color(0xE6F1F3F6)))
             }
@@ -415,20 +415,9 @@ fun PageHeader(title: String, eyebrow: String? = null, onBack: (() -> Unit)? = n
     }
 }
 
-/** .pe-level: the mastery ring, 3 dp track, gold fill from 12 o'clock (earned), level in the middle; fills on the spring. */
+/** Your mastery level as the wallet's glass orb. [framed] is kept for the pages that show it on its own, a little larger. */
 @Composable
-fun LevelRing(level: PlayMath.Level, modifier: Modifier = Modifier, framed: Boolean = false) {
-    val pct by animateFloatAsState(level.into.toFloat() / level.need.coerceAtLeast(1), Site.spring(), label = "ring")
-    Box(modifier.size(44.dp).then(if (framed) Modifier.shadow(8.dp, CircleShape).clip(CircleShape).background(Color(0xB80D0F14)).border(1.dp, Color(0xFF6A5838), CircleShape) else Modifier)
-        .semantics { contentDescription = "Mastery level ${level.level}, ${level.into} of ${level.need} XP" }, contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(34.dp)) {
-            val w = 3.dp.toPx()
-            drawCircle(Color(0x24FFFFFF), radius = size.minDimension / 2 - w / 2, style = Stroke(w))
-            drawArc(Site.Gold, -90f, 360f * pct, false, topLeft = Offset(w / 2, w / 2), size = androidx.compose.ui.geometry.Size(size.width - w, size.height - w), style = Stroke(w, cap = StrokeCap.Round))
-        }
-        Text("${level.level}", style = Site.Count)
-    }
-}
+fun LevelRing(level: PlayMath.Level, modifier: Modifier = Modifier, framed: Boolean = false) = LevelDial(level, if (framed) 48.dp else 44.dp, modifier = modifier)
 
 // ---------------------------------------------------------------- 0.3 purse pill
 
@@ -482,52 +471,6 @@ private fun Count(n: Int) {
 // ---------------------------------------------------------------- 0.4 bottom nav
 
 enum class PlayTab(val label: String) { HOME("Home"), TRUNK("Trunk"), DECKS("Decks"), SHOP("Shop"), TROPHIES("Trophies") }
-
-/**
- * .play-nav: five items on the site's 1.2/1/1/1/1.1 grid, 56x32 icon pills; the active one on the
- * gold pill (gold 20 %, gold 30 % inner line) that springs between items. Collection switches mode.
- * 80 dp plus the gesture inset; centred in 640 dp on wide screens like the site.
- */
-@Composable
-fun PlayNav(active: PlayTab?, onSelect: (PlayTab) -> Unit, modifier: Modifier = Modifier) {
-    val weights = listOf(1.2f, 1f, 1f, 1f, 1.1f)
-    val icons = listOf(SiteIcons.House, SiteIcons.Trunk, SiteIcons.Decks, SiteIcons.Bag, SiteIcons.Trophy)
-    // Controller: LB/RB step through these tabs, the same as tapping them. A screen's own tabs (Decks' My decks/Precons/Meta)
-    // call PadScreen after composing the nav, so theirs win while that screen is shown.
-    val select = androidx.compose.runtime.rememberUpdatedState(onSelect)
-    if (active != null) PadScreen(remember(active) { PadActs(tabs = { d ->
-        val to = (active.ordinal + d).coerceIn(0, PlayTab.entries.size - 1); if (to != active.ordinal) select.value(PlayTab.entries[to]) }, nav = true) })
-    BoxWithConstraints(modifier.fillMaxWidth().background(Rule.Color.Bar).drawBehind { // light: settings-theme.css .bottom-nav rgba(246,249,253,.94)
-        drawLine(Site.Line, Offset(0f, 0f), Offset(size.width, 0f), 1.dp.toPx())
-    }.navigationBarsPadding()) {
-        val inner = minOf(maxWidth, 640.dp)
-        Box(Modifier.align(Alignment.TopCenter).width(inner).height(80.dp)) {
-            val i = active?.ordinal ?: -1
-            if (i >= 0) {
-                val centre = inner * ((weights.take(i).sum() + weights[i] / 2) / weights.sum())
-                val x by animateDpAsState(centre - 28.dp, Site.spring(), label = "pill")
-                Box(Modifier.offset(x = x, y = 14.dp).size(56.dp, 32.dp).clip(RoundedCornerShape(16.dp))
-                    .background(Site.Gold.copy(alpha = .2f)).border(1.dp, Site.Gold.copy(alpha = .3f), RoundedCornerShape(16.dp)))
-            }
-            Row(Modifier.fillMaxSize()) {
-                PlayTab.entries.forEachIndexed { k, tab ->
-                    val on = tab == active
-                    val press = remember { MutableInteractionSource() }
-                    val pressed by press.collectIsPressedAsState()
-                    val s by animateFloatAsState(if (pressed) .92f else 1f, Site.spring(), label = "press")
-                    Column(Modifier.weight(weights[k]).fillMaxSize().clickable(press, dev.cardstashy.nativeplay.ui.PadFocus.Ring) { onSelect(tab) }.semantics { contentDescription = tab.label }.padding(top = 14.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(Modifier.size(56.dp, 32.dp).then(if (tab == PlayTab.TRUNK) Modifier.flyTarget("trunk") else Modifier).scale(s), contentAlignment = Alignment.Center) {
-                            Icon(icons[k], 24.dp, if (on) Site.Gold else Site.Muted)
-                        }
-                        Spacer(Modifier.height(4.dp))
-                        Text(tab.label, style = Site.Label.copy(color = if (on) Site.Text else Site.Muted), maxLines = 1, softWrap = false)
-                    }
-                }
-            }
-        }
-    }
-}
 
 // ---------------------------------------------------------------- 0.5 section card
 
@@ -617,7 +560,7 @@ fun androidx.compose.foundation.layout.BoxWithConstraintsScope.sideways(): Boole
 
 /** The same test from anywhere (lazy list items have no height of their own): the screen is wide but short. */
 @androidx.compose.runtime.Composable
-fun sidewaysScreen(): Boolean = HomeTest.forceShort ?: androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenWidthDp >= 600 && it.screenHeightDp < 500 }
+fun sidewaysScreen(): Boolean = HomeTest.forceShort ?: androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenWidthDp >= 600 && it.screenHeightDp < 560 }
 
 /** A Play page head: the title, then the purse under it; held sideways, both on one line so the page keeps its height. */
 @androidx.compose.runtime.Composable

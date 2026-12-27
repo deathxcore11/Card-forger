@@ -138,6 +138,9 @@ data class GameEvent(
 /** The host's turn window as sent: whose it is, why, its length, the time left when the host wrote it, and the strikes. */
 data class Afk(val own: Boolean, val reason: String, val total: Long, val remainingMs: Long, val strikes: Int, val strikeLimit: Int)
 
+/** A line Forge says to you: [title] is the card it is about (or empty), [text] its words without engine ids. */
+data class Notice(val title: String, val text: String)
+
 data class MatchState(
     val revision: Long, val status: String, val failure: String?, val errors: List<String>,
     val viewer: Int, val turn: Int, val phase: String?, val activePlayer: Int?, val priorityPlayer: Int?,
@@ -152,6 +155,8 @@ data class MatchState(
     val firstPlayerId: Int? = null, val startSelection: String? = null,
     /** A friend match host's turn clock (afk): absent on hosts without one ([hasAfk] false), null when no window is open. */
     val hasAfk: Boolean = false, val afk: Afk? = null,
+    /** What Forge last said in words outside any question: why a move was refused, what the CPU named. Forge keeps it in every later state. */
+    val notice: Notice? = null,
 ) {
     val me get() = players.first { it.id == viewer }
     val cpu get() = players.first { it.id != viewer }
@@ -228,6 +233,7 @@ data class MatchState(
                 hasAfk = o.has("afk"), afk = o.obj("afk")?.let { a -> Afk(a.bool("own") == true, a.str("reason") ?: "turn", a.get("total")?.takeIf { it.isJsonPrimitive }?.asLong ?: 90_000,
                     a.get("remainingMs")?.takeIf { it.isJsonPrimitive }?.asLong ?: 0, a.int("strikes") ?: 0, a.int("strikeLimit") ?: 3) },
                 firstPlayerId = o.obj("pregame")?.int("firstPlayerId"), startSelection = o.obj("pregame")?.str("selection"),
+                notice = o.obj("notification")?.let { n -> n.str("message")?.takeIf { it.isNotBlank() }?.let { Notice(EngineText.dropIds(tidy(n.str("title") ?: "")).trim(), EngineText.dropIds(tidy(it)).trim()) } },
                 autoPay = o.bool("autoPay"), phaseStops = o.obj("phaseStops")?.entrySet()?.mapNotNull { (k, v) -> if (v.isJsonPrimitive && v.asJsonPrimitive.isBoolean) k to v.asBoolean else null }?.toMap(),
             )
         }

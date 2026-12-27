@@ -40,6 +40,9 @@ node "$HERE/scripts/export-board-icons.mjs" "$REPO" "$A/board-icons.json"
 node "$HERE/scripts/export-story-deeds.mjs" "$REPO" "$A/story-deeds.json"
 # Story lessons: the duel page's lesson lines and the Rift's in-match whispers with the lesson battles' stacked draws.
 node "$HERE/scripts/export-story-lessons.mjs" "$REPO" "$A/story-lessons.json"
+# The free Commander decks, so Play always has a deck at once and with no signal (TableDecks.bundledFree), and the four cards of each that
+# stand beside its commander on Play home (StageDecks.kt). Every name in the second file is a card of that deck.
+cp "$REPO/data/play-starters/precons.json" "$A/play/free-decks.json" && cp "$HERE/data/free-deck-fans.json" "$A/play/"
 # The pack opener's template (pack-preview.js): the empty-window frame, its window mask and one art per Magic set.
 cp "$REPO/assets/packs/pack-template.webp" "$REPO/assets/packs/pack-window.png" "$A/play/"
 # The 3D pack (ui/Pack3D.kt): Randall's pack model, lightened (scripts/pack3d/export_mesh.py), and every Magic set's real wrapper photo.

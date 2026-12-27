@@ -120,12 +120,13 @@ object Opening {
             .filter { it.unlocked && it.format in LIVE_FORMATS }.map { it.id }.toSet()
         val decks = (workspace?.get("decks") as? com.google.gson.JsonArray)?.mapNotNull { it as? JsonObject }.orEmpty()
         fun id(d: JsonObject) = d.get("id")?.takeIf { it.isJsonPrimitive }?.asString
-        val history = ((workspace?.get("homeDeckActivity") as? JsonObject)?.get("mtg") as? com.google.gson.JsonArray)
-            ?.mapNotNull { it as? JsonObject }?.mapNotNull { r -> val i = r.get("id")?.takeIf { it.isJsonPrimitive }?.asString; val at = r.get("at")?.takeIf { it.isJsonPrimitive }?.asString
-                if (i != null && at != null) i to at else null }?.sortedByDescending { it.second }?.map { it.first }.orEmpty()
-        val order = (history.mapNotNull { i -> decks.firstOrNull { id(it) == i } } + decks).distinct()
+        val order = (worked(workspace).mapNotNull { i -> decks.firstOrNull { id(it) == i } } + decks).distinct()
         return order.firstOrNull { id(it) in ok }
     }
+    /** The ids of the Magic decks last worked on, newest first (home-deck-activity.js). */
+    fun worked(workspace: JsonObject?): List<String> = ((workspace?.get("homeDeckActivity") as? JsonObject)?.get("mtg") as? com.google.gson.JsonArray)
+        ?.mapNotNull { it as? JsonObject }?.mapNotNull { r -> val i = r.get("id")?.takeIf { it.isJsonPrimitive }?.asString; val at = r.get("at")?.takeIf { it.isJsonPrimitive }?.asString
+            if (i != null && at != null) i to at else null }?.sortedByDescending { it.second }?.map { it.first }.orEmpty()
     private fun names(d: JsonObject) = (d.get("cards") as? com.google.gson.JsonArray)?.mapNotNull { (it as? JsonObject)?.get("name")?.takeIf { n -> n.isJsonPrimitive }?.asString }
         ?.filter { it.isNotBlank() && it !in BASICS }?.distinct().orEmpty()
     fun lastDeckNames(workspace: JsonObject?, max: Int = 5): List<String> = lastDeck(workspace)?.let { names(it).take(max) }.orEmpty()
