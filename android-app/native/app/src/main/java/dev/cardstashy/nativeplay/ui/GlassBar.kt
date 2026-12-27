@@ -91,8 +91,8 @@ internal fun GlassBar(key: String, items: List<BarItem>, active: Int, onSelect: 
         if (upright) drawRoundRect(gold, Offset(size.width - thick, s), Size(thick, span), r) else drawRoundRect(gold, Offset(s, 0f), Size(span, thick), r)
     }
     val cell = @Composable { i: Int, m: Modifier -> BarCell(items[i], i == active, slim, dark, gold, { lit[i].value }, m) { onSelect(i) } }
-    if (upright) Column(modifier.fillMaxHeight().width(76.dp).background(ground).windowInsetsPadding(WindowInsets.statusBars).padding(vertical = 6.dp).then(line).testTag("glassBar")) { items.indices.forEach { i -> cell(i, Modifier.weight(1f).fillMaxWidth()) } }
-    else Box(modifier.fillMaxWidth().toastMenu().drawBehind {
+    if (upright) Column(modifier.pageStill().fillMaxHeight().width(76.dp).background(ground).windowInsetsPadding(WindowInsets.statusBars).padding(vertical = 6.dp).then(line).testTag("glassBar")) { items.indices.forEach { i -> cell(i, Modifier.weight(1f).fillMaxWidth()) } }
+    else Box(modifier.fillMaxWidth().pageStill().toastMenu().drawBehind {
         val up = if (fade) 26.dp.toPx() else 0f;
         drawRect(Brush.verticalGradient(0f to ground.copy(alpha = 0f), .34f to ground.copy(alpha = if (fade) .72f else .30f), 1f to ground.copy(alpha = if (fade) .94f else .62f), startY = -up, endY = size.height), Offset(0f, -up), Size(size.width, size.height + up))
     }.navigationBarsPadding(), contentAlignment = Alignment.TopCenter) {

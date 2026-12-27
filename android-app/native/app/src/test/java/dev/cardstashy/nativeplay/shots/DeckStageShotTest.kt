@@ -4,9 +4,13 @@ import android.graphics.BitmapFactory
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -70,15 +74,19 @@ class DeckStageShotTest {
         dev.cardstashy.nativeplay.ui.StageDecks.build(app, JsonParser.parseString(dev.cardstashy.nativeplay.progressStateText()).asJsonObject, null, free).decks
     }
 
-    private fun show(still: Boolean = true) {
-        dev.cardstashy.nativeplay.ui.Motion.still = still
-        dev.cardstashy.nativeplay.ui.homeArt = ::art
+    private fun homeData(): PlayHomeData {
         val state = JsonParser.parseString(dev.cardstashy.nativeplay.progressStateText()).asJsonObject.apply {
             add("wallet", JsonObject().apply { addProperty("coins", 1700); addProperty("seal_c", 31); addProperty("seal_u", 115); addProperty("seal_r", 37); addProperty("seal_m", 15); addProperty("xp", 4600); addProperty("packs_opened", 40) })
             add("packs", JsonArray().apply { repeat(1580) { i -> add(JsonObject().apply { addProperty("id", "p$i"); addProperty("set", "fin") }) } })
         }
         val rules = PlayRules(JsonParser.parseString(javaClass.classLoader!!.getResource("play-rules.json")!!.readText()).asJsonObject)
-        val data = PlayHomeData(state, rules, PlayMath.StoryHome(1, 5, false), "2026-12-26", ambient = null, deck = decks.firstOrNull { it.missing == 0 }, decks = decks)
+        return PlayHomeData(state, rules, PlayMath.StoryHome(1, 5, false), "2026-12-26", ambient = null, deck = decks.firstOrNull { it.missing == 0 }, decks = decks)
+    }
+
+    private fun show(still: Boolean = true) {
+        dev.cardstashy.nativeplay.ui.Motion.still = still
+        dev.cardstashy.nativeplay.ui.homeArt = ::art
+        val data = homeData()
         rule.setContent {
             Box(Modifier) {
                 PlayHome(data, top = { TopBarItems(Mode.PLAY, null, "Randall", unread = false, onSwitch = {}, onProfile = {}) }, act = PlayHomeActions(), nav = { PlayNav(PlayTab.HOME, {}) })
@@ -111,5 +119,25 @@ class DeckStageShotTest {
         }
         try { for (theme in listOf("dark", "light")) { rule.runOnIdle { dev.cardstashy.nativeplay.ui.AppSettings.applyTheme(theme) }; rule.waitForIdle(); shot("collection-menu-$theme") } }
         finally { dev.cardstashy.nativeplay.ui.AppSettings.applyTheme(was) }
+    }
+
+    /** One page giving way to the next, as frames side by side: Play home to Decks on the menu, then into a deck and back. */
+    @Config(qualifiers = "w411dp-h820dp-xhdpi") @Test fun pageTurns() {
+        dev.cardstashy.nativeplay.ui.Motion.still = false; dev.cardstashy.nativeplay.ui.homeArt = ::art
+        var page by mutableStateOf("home"); var move = dev.cardstashy.nativeplay.ui.PageMove.RIGHT
+        val data = homeData()
+        rule.setContent { dev.cardstashy.nativeplay.ui.PageStage(page, { _, _ -> move }, Modifier.background(androidx.compose.ui.graphics.Color.Black)) {
+            if (page == "home") PlayHome(data, top = { TopBarItems(Mode.PLAY, null, "Randall", unread = false, onSwitch = {}, onProfile = {}) }, act = PlayHomeActions(), nav = { PlayNav(PlayTab.HOME, {}) })
+            else Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF14161C))) {
+                androidx.compose.foundation.layout.Column(Modifier.padding(24.dp)) { repeat(5) { i -> androidx.compose.material3.Text("${page} ${i + 1}", Modifier.padding(vertical = 22.dp), style = dev.cardstashy.nativeplay.ui.Type.Title) } }
+                if (page == "decks") Box(Modifier.align(androidx.compose.ui.Alignment.BottomCenter)) { PlayNav(PlayTab.DECKS, {}) }
+            }
+        } }
+        rule.waitForIdle(); rule.mainClock.autoAdvance = false; rule.mainClock.advanceTimeBy(1500)
+        for ((to, m) in listOf("decks" to dev.cardstashy.nativeplay.ui.PageMove.RIGHT, "a deck" to dev.cardstashy.nativeplay.ui.PageMove.DEEPER, "decks" to dev.cardstashy.nativeplay.ui.PageMove.BACK, "home" to dev.cardstashy.nativeplay.ui.PageMove.LEFT, "match" to dev.cardstashy.nativeplay.ui.PageMove.DIVE)) {
+            move = m; page = to; rule.mainClock.advanceTimeByFrame(); rule.mainClock.advanceTimeByFrame()
+            for (k in 0..3) { rule.mainClock.advanceTimeBy(48); shot("turn-${m.name.lowercase()}-$k") }
+            rule.mainClock.advanceTimeBy(600)
+        }
     }
 }

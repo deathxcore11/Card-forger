@@ -418,6 +418,7 @@ private fun App(activity: MainActivity) {
         dev.cardstashy.nativeplay.ui.LocalCollectionSearch provides searchOpen) {
     // The Play theme root: every Play screen draws dark whatever the theme setting says; Collection and the shell follow it.
     remember { dev.cardstashy.nativeplay.ui.AppSettings.playSide = { presenceWhere(trail.last()).view == "play" } }
+    dev.cardstashy.nativeplay.ui.PageStage(PageSpot(screen, trail.size), { from, to -> pageMove(from as PageSpot, to as PageSpot) }) {
     when (val s = screen) {
         Screen.Home -> {
             LaunchedEffect(Unit) { activity.inGame(false) }
@@ -593,6 +594,7 @@ private fun App(activity: MainActivity) {
         is Screen.Match -> MatchFlow(activity, s.pick, onHome = { if ((s.pick as? Pick.Table)?.story != null) back() else go(Screen.Home) }, onDecks = { back() })
     }
     }
+    }
     // Live achievement toasts (drawn over the app in setContent): at the table they sit just under the status bar; a tap opens the deed's tab.
     // Rich presence (play-presence.js): what the app shows now, beats only while the app is in front.
     androidx.compose.runtime.SideEffect { dev.cardstashy.nativeplay.play.Presence.where = presenceWhere(screen) }
@@ -754,6 +756,32 @@ private fun storyFinished(scope: kotlinx.coroutines.CoroutineScope, context: and
 
 /** play-forge-player-mat.js matchRow + the play:match-recorded detail: one finished match for quests and achievements. */
 /** app.js presence read(): {view, playView, match} for the screen on show. Collection and the web pages are "In CardStashy". */
+/** A page and how deep it stands on the app's trail. */
+private data class PageSpot(val screen: Screen, val depth: Int)
+
+/** Where a page stands on Play's menu and on Collection's, left to right (null: it is on neither). */
+private fun playPlace(s: Screen): Int? = when (s) {
+    Screen.Home -> 0; Screen.Trunk -> 1; Screen.PlayDecks -> 2; is Screen.Shop -> if (s.set == null) 3 else null; is Screen.Achievements -> 4; else -> null }
+private fun shelfPlace(s: Screen): Int? = when (s) {
+    Screen.Collection -> 0; Screen.CollectionCards -> 1; is Screen.CollectionSearch -> 2; Screen.CollectionDecks -> 3; else -> null }
+
+/** How the app goes from one page to the next (ui/PageStage.kt). */
+private fun pageMove(a: PageSpot, b: PageSpot): dev.cardstashy.nativeplay.ui.PageMove {
+    val from = a.screen; val to = b.screen
+    fun live(s: Screen) = s is Screen.Web || s is Screen.CollectionScan || s == Screen.LostMemories || s == Screen.DuelSummoner
+    fun side(x: Int?, y: Int?) = if (x == null || y == null) null else if (y > x) dev.cardstashy.nativeplay.ui.PageMove.RIGHT else if (y < x) dev.cardstashy.nativeplay.ui.PageMove.LEFT else dev.cardstashy.nativeplay.ui.PageMove.MELT
+    return when {
+        live(from) || live(to) -> dev.cardstashy.nativeplay.ui.PageMove.CUT
+        to is Screen.Match -> dev.cardstashy.nativeplay.ui.PageMove.DIVE
+        from is Screen.Match -> dev.cardstashy.nativeplay.ui.PageMove.SURFACE
+        else -> side(playPlace(from), playPlace(to)) ?: side(shelfPlace(from), shelfPlace(to)) ?: when {
+            (playPlace(from) != null && shelfPlace(to) != null) || (shelfPlace(from) != null && playPlace(to) != null) || a.depth == b.depth -> dev.cardstashy.nativeplay.ui.PageMove.MELT
+            b.depth > a.depth -> dev.cardstashy.nativeplay.ui.PageMove.DEEPER
+            else -> dev.cardstashy.nativeplay.ui.PageMove.BACK
+        }
+    }
+}
+
 private fun presenceWhere(s: Screen): dev.cardstashy.nativeplay.play.Presence.Where = when (s) {
     is Screen.Match -> dev.cardstashy.nativeplay.play.Presence.Where("play", "", dev.cardstashy.nativeplay.play.Presence.Match(if (s.pick is Pick.Friend) "friend" else if ((s.pick as? Pick.Table)?.quick == false) "practice" else "quick", s.pick.format))
     Screen.Home -> dev.cardstashy.nativeplay.play.Presence.Where("play", "home")
