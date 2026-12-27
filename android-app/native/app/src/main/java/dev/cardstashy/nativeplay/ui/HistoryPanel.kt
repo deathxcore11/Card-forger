@@ -238,7 +238,7 @@ fun HistoryPanel(st: MatchState, story: Story, onInspect: (Card) -> Unit, onClos
         var buttonW by remember { mutableIntStateOf(0) }
         val floatW = with(density) { buttonW.toDp() } + du(7f)
         Box(
-            Modifier.align(Alignment.TopEnd).padding(top = du(8f), end = du(8f)).width(du(192f)).heightIn(max = maxH)
+            Modifier.align(Alignment.TopEnd).padding(top = du(8f), end = du(8f)).width(du(192f)).heightIn(max = maxH).leaves(Leave.BACK).comes(Leave.BACK)
                 .drawBehind {
                     drawIntoCanvas { c ->
                         val blur = du(44f).toPx() / 2f

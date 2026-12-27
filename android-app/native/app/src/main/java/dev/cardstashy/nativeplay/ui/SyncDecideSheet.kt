@@ -200,7 +200,7 @@ internal fun SiteSheet(title: String, backdrop: GraphicsLayer?, onClose: () -> U
         val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         Box(Modifier.align(if (big) Alignment.Center else Alignment.BottomCenter)
             .width(if (big) minOf(720.dp, maxWidth - 32.dp) else minOf(640.dp, maxWidth))
-            .heightIn(max = maxHeight * .92f)
+            .heightIn(max = maxHeight * .92f).leaves(if (big) Leave.BACK else Leave.SINK, Color(0x73040508))
             .graphicsLayer { translationY = y.value * density; scaleX = k.value; scaleY = k.value; alpha = a.value }
             .onGloballyPositioned { sheetBox[0] = it.boundsInRoot() }
             // 0 -20px 60px rgba(0, 0, 0, .45) under the glass.

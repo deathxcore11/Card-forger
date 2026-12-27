@@ -421,7 +421,7 @@ fun CardInspect(card: Card, viewer: Int?, start: PadAct? = null,
     val padHere = remember(act != null) { PadActs(a = if (act != null) "Activate" else "Close") }
     // The whole dimmed page is the target, so it carries no ring of its own; the prompt bar says what A does.
     BoxWithConstraints(Modifier.fillMaxSize().padCover().onGloballyPositioned { outerAt = it.boundsInRoot().topLeft }
-        .drawBehind { when (lit) { false -> drawRect(Color(0xB3000000)); true -> tile?.let { litScrim(InspectNear.untilt(it, card.tapped).translate(-outerAt), card.tapped, enter.value) }; null -> {} } }
+        .leaves(Leave.FADE).drawBehind { when (lit) { false -> drawRect(Color(0xB3000000)); true -> tile?.let { litScrim(InspectNear.untilt(it, card.tapped).translate(-outerAt), card.tapped, enter.value) }; null -> {} } }
         .then(if (beside) Modifier else Modifier.padActs(padHere).focusRequester(padFocus).onFocusChanged { if (it.isFocused) TablePad.held = true })
         // 0.4.60 G6: with a usable ability, a controller's A activates it (MainActivity sends A as DPAD_CENTER); a tap still closes.
         .then(if (act == null || beside) Modifier else Modifier.onPreviewKeyEvent { e ->

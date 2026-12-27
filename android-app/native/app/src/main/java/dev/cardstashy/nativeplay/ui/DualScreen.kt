@@ -157,7 +157,7 @@ object DualScreen {
             super.onCreate(savedInstanceState)
             // The keys stay with the app's main window: the pad drives both screens from there. Touch still works here.
             window?.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
-            val view = ComposeView(context).apply { setContent { BottomRoot() } }
+            val view = ComposeView(context).apply { setContent { LeavingHost { BottomRoot() } } }
             window?.decorView?.let { v ->
                 (owner as? LifecycleOwner)?.let { v.setViewTreeLifecycleOwner(it) }
                 (owner as? SavedStateRegistryOwner)?.let { v.setViewTreeSavedStateRegistryOwner(it) }

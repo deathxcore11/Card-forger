@@ -1951,7 +1951,7 @@ internal fun FitName(name: String, style: TextStyle) = BoxWithConstraints {
     val room = constraints.maxWidth
     val word = remember(name, style, room) { name.split(' ').maxOf { tm.measure(it, style, softWrap = false, maxLines = 1).size.width } }
     val fit = if (word <= room || word == 0) style else { val k = room / word.toFloat() * .96f
-        style.copy(fontSize = style.fontSize * k, lineHeight = style.lineHeight * k) }
+        style.copy(fontSize = style.fontSize * k, lineHeight = if (style.lineHeight.isSp) style.lineHeight * k else style.lineHeight) }
     Text(name, style = fit, maxLines = 2, overflow = TextOverflow.Ellipsis)
 }
 

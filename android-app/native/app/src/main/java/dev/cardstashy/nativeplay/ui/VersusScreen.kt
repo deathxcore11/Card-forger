@@ -316,7 +316,7 @@ private fun PlateView(p: Plate, modifier: Modifier, side: Int, come: () -> Float
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (coin() != null) 1f - VersusMoves.part(out(), 0f, .35f) else 1f }) {
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Transparent, 1f to Color(0xEE0A0A0C))))
             Column(Modifier.align(Alignment.BottomStart).padding(14.dp)) {
-                Text(p.who, style = Type.Label.copy(color = Palette.Gold)); Text(p.name, style = Type.Title, maxLines = 2)
+                Text(p.who, style = Type.Label.copy(color = Palette.Gold)); FitName(p.name, Type.Title)
                 // .forge-intro-power: 12 px, bold, .04em, #f0c27a.
                 if (p.line.isNotEmpty()) Text(p.line, style = Type.Label.copy(color = Color(0xFFF0C27A), fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = .48.sp), modifier = Modifier.padding(top = 2.dp))
             }

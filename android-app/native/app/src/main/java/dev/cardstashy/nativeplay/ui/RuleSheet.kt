@@ -73,11 +73,12 @@ fun RuleSheet(title: String?, onClose: () -> Unit, pad: PadActs = PadActs(b = "C
     PadScreen(pad)
     val shape = RoundedCornerShape(Rule.Radius.Sheet)
     // A phone: the sheet sits on the bottom edge, above the nav bar. A wide screen or the Thor's top screen: centred.
-    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = .7f)).focusProperties { canFocus = false }
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().scrimIn(RULE_SCRIM).focusProperties { canFocus = false }
         .clickable(remember { MutableInteractionSource() }, null, onClick = onClose).padLayer(), contentAlignment = Alignment.Center) {
         val low = !DualScreen.active && this.maxWidth < 600.dp
+        val way = if (low) Leave.SINK else Leave.BACK
         Column(Modifier.align(if (low) Alignment.BottomCenter else Alignment.Center).windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 16.dp, vertical = if (low) 8.dp else 16.dp).widthIn(max = maxWidth).fillMaxWidth().testTag("ruleSheet")
-            .clip(shape).background(Rule.Color.Surface).border(1.dp, Rule.Color.Edge, shape)
+            .leaves(way, RULE_SCRIM).comes(way).clip(shape).background(Rule.Color.Surface).border(1.dp, Rule.Color.Edge, shape)
             .focusProperties { canFocus = false }.clickable(remember { MutableInteractionSource() }, null) {}
             .verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -87,6 +88,8 @@ fun RuleSheet(title: String?, onClose: () -> Unit, pad: PadActs = PadActs(b = "C
         }
     }
 }
+
+private val RULE_SCRIM = androidx.compose.ui.graphics.Color.Black.copy(alpha = .7f)
 
 /** One row of a Menu. */
 /** [on]: the choice in force (gold). [group]: a small heading drawn over this row (a select's option group). */

@@ -197,7 +197,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             // The app is recorded into a layer as it draws, so the toast pill can blur what is under it (backdrop-filter).
             val page = androidx.compose.ui.graphics.rememberGraphicsLayer()
-            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+            // A sheet, a menu or a card held up goes away as smoothly as it came: its last drawing stays over everything until it is gone (ui/Leaving.kt).
+            dev.cardstashy.nativeplay.ui.LeavingHost { androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
                 androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().padRoot().drawWithContent { dev.cardstashy.nativeplay.ui.RootDraws.tick(); page.record { this@drawWithContent.drawContent() }; drawLayer(page) }) {
                     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.LocalIndication provides dev.cardstashy.nativeplay.ui.PadFocus) {
                         App(this@MainActivity); dev.cardstashy.nativeplay.ui.ProfileArtPickerHost()
@@ -217,7 +218,7 @@ class MainActivity : ComponentActivity() {
                 androidx.compose.runtime.LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(1000); dev.cardstashy.nativeplay.ui.MenuIdle.tick(android.os.SystemClock.uptimeMillis()) } }
                 // Loading brief L1: the opening screen over everything until Play home's own waits are over (once per launch).
                 if (!TestHooks.skipOpening) dev.cardstashy.nativeplay.ui.OpeningHost()
-            }
+            } }
         }
         Updater.check(this)
         // Deck Forge's WebView (Random deck) lives in this window, out of sight, so its builds run at full speed.

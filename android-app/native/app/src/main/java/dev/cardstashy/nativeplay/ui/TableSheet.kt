@@ -135,7 +135,7 @@ internal fun TableSheetView(sheet: Sheet, onTab: (Int) -> Unit, onPick: (Card) -
         Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null, onClick = onClose))
         val h = maxHeight * (if (bottom) .51f else .56f)
         val k = (h / 300.dp).coerceIn(.62f, 1.6f)
-        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(h).anchorRect("tableSheet")
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(h).anchorRect("tableSheet").leaves(Leave.DROP).comes(Leave.DROP)
             .background(Color(0xED090C14)).border(1.dp, Color(0x33E8D3A0), RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp))
             .clickable(remember { MutableInteractionSource() }, null) {}
             .padding(horizontal = (19 * k).dp, vertical = (10 * k).dp), verticalArrangement = Arrangement.spacedBy((8 * k).dp)) {

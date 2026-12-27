@@ -173,7 +173,7 @@ internal fun MenuPanel(menu: MatchMenu, stackCount: Int, @Suppress("UNUSED_PARAM
             val shape = RoundedCornerShape(Rule.Radius.Sheet)
             val wide = maxWidth >= 560.dp; val short = maxHeight < 440.dp; val tall = maxHeight
             Box(Modifier.padLayer().onFocusChanged { if (it.hasFocus) TablePad.held = true }.graphicsLayer { val k = .96f + .04f * pop.value; scaleX = k; scaleY = k }
-                .widthIn(max = 780.dp).fillMaxWidth().heightIn(max = tall).clip(shape).background(Brush.verticalGradient(listOf(Site.Surface, Site.Bg))).border(1.dp, Site.Line, shape)
+                .widthIn(max = 780.dp).fillMaxWidth().heightIn(max = tall).then(if (dual) Modifier else Modifier.leaves(Leave.BACK, veil)).clip(shape).background(Brush.verticalGradient(listOf(Site.Surface, Site.Bg))).border(1.dp, Site.Line, shape)
                 .clickable(remember { MutableInteractionSource() }, null) {}) {
                 MatchMenuBody(actions, settings, focus, { focus = it }, ConsoleRing.TAKE, wide = wide, short = short)
             }
