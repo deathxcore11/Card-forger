@@ -16,6 +16,11 @@ import {createTableAudio} from '../../play-table-audio.js';
 import {createTableEmotes} from './table-emotes.mjs';
 import {cHead,cLevel,initConsoleSettings} from '../../console-settings.js';
 import {audioSettings} from '../../audio.js';
+// Italicize reminder text before rendering symbols so parentheses in the
+// generated image fallback handlers remain intact.
+export function forgeRuleLine(line){
+ return line.split(/(\([^)]*\))/g).map((part,i)=>i%2?'<i>'+symbolText(part)+'</i>':symbolText(part)).join('');
+}
 // Outline icons from the CardStashy UI packet (24-unit grid, currentColor).
 const ZONE_ICONS={Library:'M6 3h14v16H6zM3 6v16h14M10 7h6M10 11h6',Graveyard:'M6 20V9a6 6 0 0 1 12 0v11M3 20h18M9 10h6M12 7v7',Exile:'m12 2 10 10-10 10L2 12zM8 12h14M17 7l5 5-5 5',Command:'M3 6l5 5 4-8 4 8 5-5-2 14H5zM5 16h14'};
 // Short enough to read in full on a phone; the button's label still names the whole zone.
@@ -684,7 +689,7 @@ const name=String(card.name);if(Math.max(...name.split(/\s+/).map(word=>word.len
    intent=[what,aims.length?`Targeting <b>${esc(list(aims))}</b>`:''].filter(Boolean).join(' · ');
   }
   const text=beat.tone==='attack'?'':String(beat.text||c.text||'').trim();
-  const rules=text?`<div class="forge-cpu-rules">${text.split(/\n+/).map(l=>l.trim()).filter(Boolean).slice(0,6).map(l=>`<p>${symbolText(l).replace(/\(([^)]*)\)/g,'<i>($1)</i>')}</p>`).join('')}</div>`:'';
+  const rules=text?`<div class="forge-cpu-rules">${text.split(/\n+/).map(l=>l.trim()).filter(Boolean).slice(0,6).map(l=>`<p>${forgeRuleLine(l)}</p>`).join('')}</div>`:'';
   const kw=beat.tone==='attack'?[]:[...new Set(currentKeywords(c).map(k=>k.text))].slice(0,3),ref=keywordReference&&typeof keywordReference.then!=='function'?keywordReference:null;
   const keywords=kw.length?`<ul class="forge-cpu-keywords">${kw.map(k=>{const hint=keywordHint(k,ref);return `<li><b>${symbolText(k.replace(/([a-z])([A-Z])/g,'$1 $2').replace(/:/g,' '))}</b>${hint?` ${symbolText(hint)}`:''}</li>`;}).join('')}</ul>`:'';
   return `<figure>${art?.imageUrl?`<img src="${esc(art.imageUrl)}" alt="" referrerpolicy="no-referrer" decoding="async">`:''}</figure>
@@ -1289,7 +1294,6 @@ const name=String(card.name);if(Math.max(...name.split(/\s+/).map(word=>word.len
   // Hotfix (Randall, 2 Nov): the glass always says what the card does in readable type, even when the
   // printed card shows it too (a foil or a small screen makes the printed text hard to read).
   void printedSame;const lines=String(c.text||'').split(/\n+/).map(x=>x.trim()).filter(Boolean).filter(line=>!line.replace(/\([^)]*\)/g,'').trim().split(/,\s*|\s+and\s+/).every(part=>explained.has(keywordKey(part.replace(/\.$/,'')))));
-  const rule=line=>symbolText(line).replace(/\(([^)]*)\)/g,'<i>($1)</i>');
   const image=art?.imageUrl?`<img src="${esc(art.imageUrl)}" alt="" referrerpolicy="no-referrer" decoding="async">`:'';
   // Over the printed card its own power and toughness only repeat what it shows; a changed one still says so.
   const showPT=creature&&c.power!==null&&c.power!==undefined;
@@ -1298,7 +1302,7 @@ const name=String(card.name);if(Math.max(...name.split(/\s+/).map(word=>word.len
  <header><h3>${esc(c.name)}</h3>${c.manaCost?manaCost({mana_cost:c.manaCost}):''}</header>
  ${c.type?`<p class="forge-peek-type">${esc(c.type)}</p>`:''}
  ${showPT||chips.length?`<div class="forge-peek-state">${showPT?`<span class="forge-peek-pt">${stat(c.power,face.power)}<i>/</i>${stat(c.toughness,face.toughness)}</span>`:''}${chips.map(([k,t,icon])=>`<span class="forge-peek-chip" data-kind="${k}">${boardIcon(icon||chipIcon[k],'cs-icon forge-peek-icon')}${t}</span>`).join('')}</div>`:''}
- ${lines.length?`<div class="forge-peek-rules">${lines.map(l=>`<p>${rule(l)}</p>`).join('')}</div>`:''}
+ ${lines.length?`<div class="forge-peek-rules">${lines.map(l=>`<p>${forgeRuleLine(l)}</p>`).join('')}</div>`:''}
  ${keywords.length?`<ul class="forge-peek-keywords">${keywords.map(k=>{const hint=keywordHint(k,reference);return `<li><b>${boardIcon(kwIcon.get(k),'cs-icon forge-peek-icon')}${symbolText(k.replace(/([a-z])([A-Z])/g,'$1 $2').replace(/:/g,' '))}</b>${hint?`<span>${symbolText(hint)}</span>`:''}</li>`;}).join('')}</ul>`:''}
  ${c.commander?commanderFacts(c):''}
  ${attached.length||withCards.length?`<p class="forge-peek-attached">${[...attached,withCards.length?`With ${withCards.join(', ')}`:''].filter(Boolean).join(' \u00b7 ')}</p>`:''}
