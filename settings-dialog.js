@@ -21,6 +21,9 @@ export function createSettingsDialog({dialog,markup,beforeOpen=()=>{},afterPaint
   token=push?String(Date.now())+Math.random():history.state?.[marker];
   if(push)history.pushState({...history.state,[marker]:token},'',location.href);
   dialog.showModal();document.documentElement.classList.add('settings-open');
+  // Chrome can retain a previous tab’s scroll position while the dialog is
+  // hidden. Reset after showing it, preserving the position on live refreshes.
+  dialog.scrollTop=0;
   dialog.querySelector('[data-act="closeSettings"]')?.focus({preventScroll:true});
  };
  const close=(back=true)=>{

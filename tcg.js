@@ -76,7 +76,7 @@ import { buildYgo, buildPtcg, YGO_STAPLES, PTCG_STAPLES, PTCG_SUPPORT_BASICS, en
 import { ygoSource, ygoZoneRange, ygoImageDirect, YGO_SET_CACHE_KEY, YGO_SET_LEGACY_CACHE_KEY, normalizeYgoSets, migrateYgoSetCache, resolveYgoSet, ygoSetPrintings, normalizeYgoSearch, ygoSearchFormatLabel, ygoSearchFormatSupported, ygoSearchEligibility, YGO_TYPES, YGO_ATTRIBUTES, YGO_RACES, YGO_SPELL_KINDS, YGO_TRAP_KINDS } from "./ygo.js";
 import { ptcgSource, ptcgImage, ptcgPrintingMatches, SET_SUBSETS, normalizePtcgSearch, PTCG_TYPES, PTCG_RARITIES, PTCG_STAGES, plainText } from "./ptcg.js";
 import { loadMeta, metaState, ptcgIcon, allCachedMeta, cleanName, PTCG_META_FORMATS } from "./meta.js";
-import { tcgPower, powerPanel, powerChip, shownPower, asShown, powerReadiness, powerPageHtml } from "./power.js";
+import { tcgPower, powerPanel, powerChip, powerEligibility, shownPower, asShown, powerReadiness, powerPageHtml } from "./power.js";
 import { playGuide, playedAlongside, guideHtml, cardRules } from "./guide.js";
 import { rankPairs, ygoTags, ptcgTags } from "./pairing.js";
 import { scanLookupNames, nameCandidates, scanCandidateMatches, parseYgoSetCode, ygoSetCodes, ygoPasscodes, ptcgNumbers, similarity, scanNameKey, textPhrases, attackNames } from "./scan.js";
@@ -1583,7 +1583,7 @@ function tcgPowerPage(g, d, f, s) {
   const up = `<section class="pwp-card" id="pwpUpgrades"><div class="pwp-row"><h3>Upgrades</h3><small>from cards you own</small></div>${coachSwaps}${U ? U.adds.slice(0, 4).map((x) => `<div class="pwp-sw"><span class="n" style="grid-column:1/-1;text-align:left">+ ${esc(x.name)}</span><small>${Math.round(x.share * 100)}% of ${esc(m.archetype)} lists play it · they run ${x.typical}, you run ${x.have}</small></div>`).join("") + (U.cuts.length ? `<small>Few placing lists play: ${U.cuts.slice(0, 4).map((x) => esc(x.name)).join(", ")}</small>` : "") : ""}${pw.metaLoaded ? "" : `<small>Load recent tournament decks to see what lists like yours play.</small><button class="btn pwp-btn" data-act="tMetaRefresh">Load tournament decks</button>`}<details class="pwp-more"><summary>Staples and budget builds</summary>${deckUpgradeTab(g, d, f, s)}</details></section>`;
   const foot = `Estimates from this list${gf?.runs ? `: ${gf.runs.toLocaleString()} solitaire trials` : ""}, tournament lists. Not match results.`;
   const tcgMore = `<details class="pwp-more"><summary>Card odds, roles and Extra Deck</summary><div class="pwp-cols">${deckInsights(g, d, f, s, true)}</div></details>`;
-  return powerPageHtml({ score, tier, plan: pw.plan || pw.lens || "", sub: score == null ? "Power unavailable until the checks pass" : comp == null ? "from the deck's own cards" : "against what is winning now", chips: [], drivers, tempo, wins: { sources, chains, text: sources.length ? "" : gf?.winCon || "" }, meta, risks, upgrades: up, foot, coach: C, fieldCard, game: g }) + tcgMore;
+  return powerPageHtml({ score, tier, plan: pw.plan || pw.lens || "", sub: score == null ? powerEligibility(pw).reason : comp == null ? "from the deck's own cards" : "against what is winning now", chips: [], drivers, tempo, wins: { sources, chains, text: sources.length ? "" : gf?.winCon || "" }, meta, risks, upgrades: up, foot, coach: C, fieldCard, game: g }) + tcgMore;
 }
 
 function deckMatchupsT(g, d, f) {

@@ -289,7 +289,7 @@ export function tcgPower(g, d, f, cardOf) {
 
 export function powerEligibility(p) {
  if(p?.readiness?.provisional || p?.readiness?.eligible===false)return {eligible:false,reason:p?.readiness?.incomplete?`Incomplete deck: ${((n) => `${n} card${n === 1 ? "" : "s"}`)(p.readiness.missingCards)} missing`:"Resolve legality, format and card-data checks first"};
- if(p?.strategic && p.strategic.score==null && competitiveScore(p)==null)return {eligible:false,reason:p.strategic.primaryRouteCoverage?.label || "Strategic route is not mapped by this model"};
+ if(p?.strategic && p.strategic.score==null && competitiveScore(p)==null)return {eligible:false,reason:p.strategic.primaryRouteCoverage?.label || "This strategy has no Power rating yet"};
  return {eligible:p?.score!=null,reason:p?.score==null?"Power estimate unavailable":""};
 }
 export const powerChip = (p, { tier = false, bracket = null } = {}) => {

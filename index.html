@@ -53,7 +53,14 @@
     <span id="headerPlayStatus" class="home-sr-only">Magic CPU matches with your decks in eight formats, from Standard to Commander.</span>
     <button class="icon" data-act="menu" aria-label="Settings">⚙</button>
   </header>
-  <main id="content" role="tabpanel" aria-labelledby="game-tab-mtg"><p class="muted center pad">Loading your cards…</p></main>
+  <main id="content" role="tabpanel" aria-labelledby="game-tab-mtg">
+    <div id="opening" role="status" aria-label="Opening CardStashy">
+      <div class="opening-brand" aria-hidden="true"><img width="40" height="40" src="icon.svg?v=3.91.2" alt="">Card<span>Stashy</span></div>
+      <div class="opening-fan" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+      <div class="opening-status">Loading your cards…</div>
+    </div>
+  </main>
+  <script async src="opening.js"></script>
   <div id="toast" role="status" aria-live="polite"></div>
   <nav class="bottom-nav" aria-label="Main">
     <button id="bottomPlay" data-desktop-play-entry="practice" data-act="go" data-to="#play" data-nav="play" hidden disabled aria-describedby="headerPlayStatus"><span aria-hidden="true">▷</span>Play</button>

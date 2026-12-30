@@ -6,7 +6,7 @@ import { progressRoute } from './play-econ-route.js';
 import { checkNativeBackendRequest, withNativeResponseHeaders, createSupabaseBearerVerifier, isNativeAdmitted, releaseNativeAdmission } from './native-backend-contract.js';
 import { NATIVE_ORIGIN } from './native-service-policy.js';
 import { SUPABASE } from './config.js';
-import { ANDROID_BETA, ANDROID_BETA_OLD_APK, ANDROID_NATIVE_TEST, androidBetaDownload, nativeTestInfo } from './android-beta.js';
+import { ANDROID_BETA, ANDROID_BETA_OLD_APK, ANDROID_NATIVE_TEST, PREVIOUS_NATIVE_TEST, androidBetaDownload, nativeTestInfo } from './android-beta.js';
 export {DailyCards} from './daily-card-route.js';
 import {dailyCardRoute} from './daily-card-route.js';
 export {ConditionPriceCache} from './condition-cache.js';
@@ -489,6 +489,8 @@ export default {
     if (callback) return callback;
     if (url.pathname === ANDROID_BETA.href) { const apk = await androidBetaDownload(request, env); if (apk) return apk; }
     if (url.pathname === ANDROID_NATIVE_TEST.href) { const apk = await androidBetaDownload(request, env, ANDROID_NATIVE_TEST); if (apk) return apk; }
+    // A client that cached the previous release verifies that build's original hash.
+    if (url.pathname === PREVIOUS_NATIVE_TEST.href) { const apk = await androidBetaDownload(request, env, PREVIOUS_NATIVE_TEST); if (apk) return apk; }
     // Only a file that no longer exists reaches the Worker: an older APK link goes to the current one.
     if ((request.method === 'GET' || request.method === 'HEAD') && ANDROID_BETA_OLD_APK.test(url.pathname) && url.pathname !== ANDROID_BETA.href)
       return new Response(null, { status: 302, headers: { Location: ANDROID_BETA.href, 'Cache-Control': 'no-store' } });

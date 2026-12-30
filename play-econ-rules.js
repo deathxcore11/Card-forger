@@ -213,7 +213,7 @@ export function legalFormats(rows = [], legal = new Map()) {
   const copies = new Map();
   for (const r of rows) copies.set(r.name, (copies.get(r.name) || 0) + (r.qty | 0));
   return PLAY_FORMATS.filter(f => {
-    const key = f.toLowerCase(), rule = deckRules(f);
+    const rule = deckRules(f), key = rule.legality;
     if (rule.exact ? size !== rule.size : size < rule.size) return false;
     for (const [name, n] of copies) {
       const l = legal.get(name)?.[key];

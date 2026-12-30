@@ -66,7 +66,7 @@ const CASES=[
  ['mono black cards under $5','cards.filter','card_search',x=>x.call.args.q==='c=b usd<5'],
  ['most expensive elves','cards.filter','card_search',x=>x.call.args.q==='t:elf'&&x.call.args.dir==='desc'],
  ['mythic goblins in modern','cards.filter','card_search',x=>x.call.args.q==='t:goblin r:mythic f:modern'],
- ['white 2 mana or less creatures','cards.filter','card_search',x=>/mv<=2/.test(x.call.args.q)],
+ ['white 2 mana or less creatures','cards.filter','card_search',x=>x.call.args.q==='c:w t:creature mv<=2'],
  // Actions the app can do.
  ['scan a card','go','go',x=>x.call.args.route==='#scan'],
  ['start a match','go','go',x=>x.call.args.route==='#play'],
@@ -83,6 +83,12 @@ for(const [q,intent,tool,check,extra] of CASES){
  assert.equal(x.answerable,true,`"${q}" can be answered`);
  if(check)assert.ok(check(x),`"${q}" fills its blanks: ${JSON.stringify(x.call)}`);
  assert.ok(x.read.length>=1&&x.read[0].kind==='game','the game leads the "Read as" chips');
+}
+// A range must not add a second exact-value filter or a duplicate mana chip.
+for(const [words,op] of [['2 mana or less','<='],['2 mana or more','>='],['under 2 mana','<'],['less than 2 mana','<'],['below 2 mana','<'],['over 2 mana','>'],['more than 2 mana','>'],['above 2 mana','>'],['2 mana','=']]){
+ const x=p('white '+words+' creatures');
+ assert.equal(x.call?.args.q,'c:w t:creature mv'+op+'2',words);
+ assert.deepEqual(x.read.filter(c=>c.kind==='filter'&&c.label.endsWith(' mana')).map(c=>c.label),[(op==='='?'':op)+'2 mana'],words);
 }
 // A blank it cannot fill is asked for, never guessed.
 {const x=p('most expensive card in this set');assert.equal(x.intent,'set.rank');assert.equal(x.answerable,false);assert.equal(x.call,null);assert.deepEqual(x.missing,[{slot:'set',ask:'Which set?'}]);}

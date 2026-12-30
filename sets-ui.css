@@ -198,6 +198,23 @@ body:not(.glass) .set-atmosphere{display:none}
 .pack-header-tools>.pack-mute:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 .pack-header-tools>[data-pack="close"]{font-size:17px;background:#ffffff0a;border:1px solid #ffffff24}
 .pack-header-tools>:is(.pack-tilt,[data-pack="close"]):hover{background:#ffffff16}
+/* Keep the three header controls at thumb size. Two title lines fit beside them. */
+@media(max-width:480px){
+ .pack-header{gap:8px;margin-right:-2px}
+ .pack-title{gap:6px}
+ .pack-title>.pack-emblem{width:24px;height:24px}
+ .pack-title>h2{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow-wrap:anywhere;line-height:1.18}
+}
+/* The light pack dialog needs dark glyphs, including the masked sound and tilt buttons. */
+:root[data-theme="light"] .pack-header-tools>button{border-color:var(--line);background-color:var(--surface)}
+:root[data-theme="light"] .pack-header-tools>.pack-mute::before,
+:root[data-theme="light"] .pack-header-tools>.pack-tilt:not([aria-pressed="true"])::before{background-color:var(--muted)}
+:root[data-theme="light"] .pack-header-tools>.pack-tilt[aria-pressed="true"]{border-color:var(--gold)}
+:root[data-theme="light"] .pack-emblem[data-game="mtg"]{filter:none}
+:root[data-theme="light"] .pack-done .pack-tools{border-color:var(--line);background:var(--surface);box-shadow:none}
+:root[data-theme="light"] .pack-tool+.pack-tool{box-shadow:-1px 0 var(--line)}
+:root[data-theme="light"] .pack-tool:is(:hover,:focus-visible):not(:disabled),
+:root[data-theme="light"] .pack-header-tools>button:is(:hover,:focus-visible){background-color:var(--surface-2);color:var(--text)}
 @media(min-width:700px){.pack-header{margin-right:-12px}}
 
 /* Pulled cards wear the collection's price frame: a lit strip of the tier colour around the edge that

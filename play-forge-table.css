@@ -2679,3 +2679,49 @@ body:has(dialog.play-match-exit[data-answer-first]) .play-match-table[data-forge
 :where(body.practice-table-open) .play-match-table[data-stage=match][data-forge-native] .play-match-header .forge-menu-panel :is(>button,.forge-tracker-toggles>button):is(:hover,:focus-visible){background:linear-gradient(90deg,#e8b95b33,#e8b95b0a 72%,transparent)!important}
 :where(body.practice-table-open) .play-match-table[data-stage=match][data-forge-native] .play-match-header:has(>.play-match-menu[open]){z-index:3300!important}
 body:has(.play-match-table .play-match-menu[open]) :is(.forge-emote-bubble,.forge-emote-menu){visibility:hidden}
+
+/* When art is unavailable the family emblem alone cannot distinguish two lands.
+   Keep the name in the exposed corner of the fan. Printed card faces stay clear. */
+.play-match-table[data-forge-native] .play-match-hand :is(.play-drawn-full,.img-missing) ~ .play-match-card-name {
+  display: block;
+  inset: 3px auto auto 3px;
+  width: var(--fallback-title, 58%);
+  max-height: calc(100% - 6px);
+  padding: 3px 2px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: #0a0e16e8;
+  color: #fff7e3;
+  font: 650 clamp(11px, 1vw, 14px)/1.12 'DM Sans', sans-serif;
+  letter-spacing: -.02em;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.play-match-table[data-forge-native] .play-match-hand .img-missing { visibility: hidden; }
+.play-match-table[data-forge-native] .play-match-hand .play-match-card-wrap:is(:last-child, :focus-within, [data-hand-focus]) { --fallback-title: calc(100% - 6px); }
+@media (orientation: portrait), (max-height: 599px) {
+  .play-match-table[data-forge-native][data-stage=opening] .play-match-hand { --fallback-title: calc(100% - 6px); }
+}
+/* In a short landscape opening fan the card backs overlap most of the name. */
+@media (orientation: landscape) and (max-height: 599px) {
+  .play-match-table[data-forge-native][data-stage=opening] .play-match-hand .play-match-card-row:has(.play-drawn-full, .img-missing) .play-match-card-wrap {
+    max-width: calc((100vw - 88px) / 7);
+    margin-left: 0;
+  }
+}
+@media (max-width: 375px) {
+  .play-match-table[data-stage=opening][data-forge-native] .play-match-decisions .forge-native-panel .forge-native-actions > button {
+    font-size: 15px !important;
+    padding-inline: 5px;
+    white-space: nowrap;
+  }
+  .play-match-table[data-stage=opening][data-forge-native] .play-match-hand :is(.play-drawn-full,.img-missing) ~ .play-match-card-name {
+    inset: 2px 2px auto;
+    width: auto;
+    padding-inline: 1px;
+    font: 600 10.5px/1.14 Arial, sans-serif;
+    letter-spacing: -.03em;
+  }
+}

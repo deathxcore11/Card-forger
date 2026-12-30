@@ -221,9 +221,8 @@ input[data-home-search].hint-out::placeholder { opacity: 0; }
   background: #fff; border-color: color-mix(in srgb, var(--gold) 28%, var(--line)); box-shadow: 0 10px 28px -16px #24364b47;
 }
 
-/* Search shortcuts: small chips in one row under the field, each with its icon. */
-.search-tools { display: flex; gap: 8px; margin: 0 0 14px; padding: 1px 0; overflow-x: auto; scrollbar-width: none; }
-.search-tools::-webkit-scrollbar { display: none; }
+/* Keep all four shortcuts visible, including Random on a narrow phone. */
+.search-tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; padding: 1px 0; }
 .search-tools > .tool-chip {
   flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px;
   padding: 0 14px 0 11px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--line) 90%, transparent);
@@ -232,10 +231,14 @@ input[data-home-search].hint-out::placeholder { opacity: 0; }
 }
 .search-tools > .tool-chip > .ico { width: 16px; height: 16px; color: var(--gold); }
 @media (hover: hover) { .search-tools > .tool-chip:hover { border-color: color-mix(in srgb, var(--gold) 45%, var(--line)); } }
-@media (max-width: 420px) {
+@media (max-width: 450px) {
   .search-tools { gap: 6px; }
-  .search-tools > .tool-chip { flex: 1 1 auto; padding: 0 9px; gap: 5px; }
+  .search-tools > .tool-chip { flex: 1 1 auto; min-height: 44px; padding: 0 clamp(5px, 10vw - 30px, 9px); gap: 4px; }
   .search-tools > .tool-chip > .ico { width: 15px; height: 15px; }
+}
+@media (max-width: 359px) {
+  .search-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .search-tools > .tool-chip { white-space: normal; overflow-wrap: anywhere; }
 }
 :root[data-theme="light"] .search-tools > .tool-chip { background: #fff; box-shadow: 0 1px 2px #24364b14; }
 
@@ -675,10 +678,13 @@ body .topbar .home-search-pill>input { padding-left:18px; }
 body.glass :is(.guide-along-row, .guide-link) { background: linear-gradient(160deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0) 45%), var(--glass); border-color: var(--glass-line); box-shadow: var(--glass-hi), 0 10px 30px rgba(0, 0, 0, 0.22); }
 /* Phones: card tabs are text-only so Overview · Meta · Play guide · Prices all fit in one row,
    the same on every card whether or not it has a Meta tab. */
+.cs-tabs[aria-label="Card details"] { touch-action: manipulation; }
 @media (max-width: 480px) {
-  .cs-tabs[aria-label="Card details"] > button { padding-inline: clamp(8px, 2.6vw, 16px); gap: 0; }
+  .cs-tabs[aria-label="Card details"] > button { padding-inline: clamp(4px, 10vw - 28px, 12px); gap: 0; }
   .cs-tabs[aria-label="Card details"] > button .label-ico { display: none; }
 }
+/* Once the art scrolls away the close button sits on the sheet's own surface. */
+:root[data-theme="light"] #sheetBody .sheet-head.overlay.scrolled .icon { color: var(--text); border-color: var(--line); }
 
 /* Card detail art: the frame hugs the printed card on every game.
    Pokémon (600×825 and 734×1024) and Yu-Gi-Oh! (421×614) scans are not Magic's 488×680, so the
@@ -865,6 +871,14 @@ body:has(:where(#content) .pl-startbar) :where(#app)>#toast{top:calc(env(safe-ar
    The red dot for unread release notes keeps to its word, Data: with the tabs this close its 5px lead-in left it midway
    between DATA and HELP at 344 wide, where it could be read as Help's. */
 @media (max-width: 385px) { .c-settings .settings-tabs button { flex: 1 0 auto; padding-inline: 3px; } .c-settings .settings-tabs .release-dot { margin-inline-start: 0; } }
+/* The dialog frame leaves less room than the Settings page. Keep all five tabs and the Data dot visible. */
+@media (max-width: 400px) {
+  .settings-dialog .c-settings .settings-tabs { padding-inline: 0; }
+}
+@media (max-width: 345px) {
+  .settings-dialog .c-settings .settings-tabs button { gap: 3px; letter-spacing: .04em; }
+  .settings-dialog .c-settings .settings-tabs .release-dot { margin-inline-end: 3px; }
+}
 /* Sets: the four release families need 396px with their icons and the row has 300px at 360 wide, so "All sets" lay wholly
    off the screen with nothing to show it was there (in Yu-Gi-Oh! and Pokémon not even a cut letter). On a phone these tabs
    now go without their icons, as the card page's tabs do, and share the row from a 3px side room: all four are on screen
@@ -926,3 +940,45 @@ html body:not([data-view="scan"]):not(.practice-table-open) #app > #toast.toast-
    that whole row. */
 .pocket-caption small.any-version { white-space: normal; line-height: 1.45; max-height: 1.45em; }
 .pocket-caption small.any-version > span { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: top; }
+
+/* The initial placeholder is removed by the app's first render, including on a fast launch. */
+#app:has(> #content > #opening) { opacity: 1; transition: none; }
+#app:has(> #content > #opening) > :is(.topbar,.bottom-nav) { visibility: hidden; }
+#opening {
+  --face: min(26vw, 32vh, 120px);
+  position: fixed; inset: 0; z-index: 30; overflow: auto; display: grid; place-items: center;
+  grid-template: "brand" 1fr "fan" auto "status" 1fr / 1fr;
+  padding: max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));
+  background: radial-gradient(circle 55vmax at 72% 48%, #dca54021, transparent),
+    radial-gradient(circle 50vmax at 15% 110%, #507cc126, transparent), linear-gradient(160deg, #141924, #0a0c11 70%);
+  color: #eef0f4;
+}
+.opening-brand { grid-area: brand; display: flex; align-items: center; font: 700 clamp(19px, 7vw, 28px)/1.2 Cinzel, serif; letter-spacing: .5px; }
+.opening-brand img { margin-right: 12px; }
+.opening-brand span { color: #e8b95b; }
+.opening-status { grid-area: status; width: min(80vw, 340px); color: #b6bdcb; font-weight: 600; font-size: 14px; }
+.opening-status::after { content: ""; display: block; height: 3px; margin-top: 12px; border-radius: 3px; background: linear-gradient(90deg, #ac7833, #e8b95b, #ffe4a4); }
+.opening-fan { grid-area: fan; display: grid; place-items: end center; width: calc(2.6 * var(--face)); height: calc(1.742 * var(--face)); }
+.opening-fan > span {
+  grid-area: 1/1; position: relative; width: var(--face); aspect-ratio: 300 / 418; border-radius: 10px;
+  transform-origin: 50% 150%; box-shadow: 0 5px 12px #0008, inset 0 0 0 1px #bd954d80;
+  background: #202736 url("icon.svg?v=3.91.2") center / 28% no-repeat;
+}
+.opening-fan > :first-child { transform: rotate(-24deg); }
+.opening-fan > :nth-child(2) { transform: rotate(-12deg); }
+.opening-fan > :nth-child(4) { transform: rotate(12deg); }
+.opening-fan > :last-child { transform: rotate(24deg); }
+.opening-fan[data-hand] > span::before, .opening-fan[data-hand] > span::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit;
+  background: url("assets/opening-faces-v1.webp") center / 1700% 100% no-repeat;
+  background-position-x: var(--a, 0%);
+}
+.opening-fan[data-hand] > span::after { background-position-x: var(--b, 0%); opacity: 0; }
+.opening-fan[data-hand="b"] > span::after { opacity: 1; }
+@media (prefers-reduced-motion: no-preference) { .opening-fan > span::after { transition: opacity 180ms; } }
+@media (min-width: 600px), (orientation: landscape) {
+  #opening { --face: min(16vw, 30vh, 140px); grid-template: "brand fan" 1fr "status fan" 1fr / 46% 54%; padding-inline: 6vw; row-gap: 14px; }
+  .opening-brand { align-self: end; justify-self: start; font-size: min(3.8vw, 28px); }
+  .opening-brand img { width: min(6vw, 40px); height: auto; margin-right: min(2vw, 12px); }
+  .opening-status { align-self: start; justify-self: start; width: 34vw; }
+}

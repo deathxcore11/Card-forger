@@ -163,7 +163,7 @@ export function shopMarkup(snapshot, {query = '', press = null, facts = null, sh
   const s = snapshot.state, price = s.config?.packPrice || 500, coins = s.wallet?.coins | 0, shop = s.shop || [], reward = s.rewardSet;
   const q = query.trim().toLowerCase(), list = (q ? shop.filter(x => x.name.toLowerCase().includes(q) || x.code === q) : shop).slice(0, q ? 60 : 24);
   const buy = (set, big = false) => `<article class="pe-pack pe-pack--shop${big ? ' pe-pack--feature' : ''}${shopFocus && set.code === shopFocus ? ' pe-pack--focus' : ''}" data-shop-set="${esc(set.code)}" data-pack-code="${esc(set.code)}" aria-label="${esc(set.name)}, ${esc(String(set.released || '').slice(0, 4))}">${boosterMarkup({code: set.code, name: set.name, facts, big})}<span class="pe-pack-year">${esc(String(set.released || '').slice(0, 4))}</span><button class="pe-buy" data-act="playEconBuy" data-econ-set="${esc(set.code)}" ${coins < price || snapshot.busy ? 'disabled' : ''} aria-label="Buy a ${esc(set.name)} pack for ${n(price)} coins">${coinIcon('pe-coin--sm')}<b>${n(price)}</b></button></article>`;
-  const pressCard = press?.card ? (() => { const c = press.card, key = {common: 'c', uncommon: 'u', rare: 'r', mythic: 'm'}[c.rarity] || 'r', have = (s.cards || []).find(x => x.o === c.oracle_id)?.c || 0, seals = s.wallet?.['seal_' + key] | 0;
+  const pressCard = press?.card ? (() => { const c = press.card, key = {common: 'c', uncommon: 'u', rare: 'r', mythic: 'm', bonus: 'm'}[c.rarity] || 'r', have = (s.cards || []).find(x => x.o === c.oracle_id)?.c || 0, seals = s.wallet?.['seal_' + key] | 0;
     return `<div class="pe-press-result"><img src="${esc(c.image_uris?.normal || c.card_faces?.[0]?.image_uris?.normal || cardImageByName(c.name))}" alt="${esc(c.name)}" loading="lazy" referrerpolicy="no-referrer"><div class="pe-press-copy"><strong>${esc(c.name)}</strong><span>${have} of 4 owned</span><button class="pe-stamp" data-act="playEconCraft" data-econ-card="${esc(c.id)}" ${have >= 4 || seals < 1 || snapshot.busy ? 'disabled' : ''}>${sealIcon(key)}<b>${have >= 4 ? 'All 4 owned' : 'Stamp it'}</b></button></div></div>`; })() : press?.error ? `<p class="pe-press-empty">${esc(press.error)}</p>` : '';
   return `<section class="play-menu pe-screen pe-shop" aria-labelledby="playTitle">${head('Merchant', snapshot)}
     <div class="pe-table">
@@ -176,7 +176,7 @@ export function shopMarkup(snapshot, {query = '', press = null, facts = null, sh
       </section>
       ${forgeMarkup(snapshot)}
       <section class="pe-press" aria-labelledby="pePressTitle"><h2 id="pePressTitle">Seal press</h2>
-        <form class="pe-press-find" data-submit="playEconFind"><input name="card" type="search" maxlength="160" autocomplete="off" placeholder="Card name" aria-label="Card to stamp" value="${esc(press?.query || '')}"><button class="btn" ${press?.busy ? 'disabled' : ''}>${press?.busy ? 'Finding…' : 'Find'}</button></form>
+        <form class="pe-press-find" data-submit="playEconFind"><input data-input="playEconFindText" name="card" type="search" maxlength="160" autocomplete="off" placeholder="Card name" aria-label="Card to stamp" value="${esc(press?.query || '')}"><button class="btn" ${press?.busy ? 'disabled' : ''}>${press?.busy ? 'Finding…' : 'Find'}</button></form>
         ${pressCard}
       </section>
     </div>${statusLine(snapshot)}</section>`;
@@ -321,7 +321,7 @@ export function collectionMarkup(snapshot, ui = {}) {
   const body = tab === 'sets' ? playSetsTab(state, facts, ui)
     : (() => { const shown = sortPlayCards(filterPlayCards(cards, facts, {query: ui.cardQuery, rarity: ui.rarity, color: ui.color, type: ui.type, set: ui.set}), facts, ui.sort, sets);
       return `${filterBar(ui, {sets, shown: shown.length})}<p class="pe-count" role="status">${n(shown.length)} of ${n(cards.length)} cards</p>
-      ${shown.length ? `<div class="view-gallery pe-coll-view"><div class="list display-list deal pe-coll-list">${holoSplit(shown).slice(0, 300).map((c, i) => playCardTile(c, facts, i)).join('')}</div></div>`
+      ${shown.length ? `<div class="view-gallery pe-coll-view"><div class="list display-list deal pe-coll-list">${holoSplit(shown).map((c, i) => playCardTile(c, facts, i)).join('')}</div></div>`
         : `<div class="pe-empty"><h2>${cards.length ? 'No cards match' : 'Your binder is empty'}</h2><p>${cards.length ? 'Try another name, colour or type.' : 'Open a pack to start your Play collection.'}</p></div>`}`; })();
   return `<section class="play-menu pe-screen pe-collection" aria-labelledby="playTitle">${head('Trunk', snapshot)}
     ${segmented('playEconCollTab', tab, [['cards', 'Cards', 'cardStack'], ['sets', 'Sets', 'binder']])}
@@ -337,7 +337,9 @@ export function collectionMarkup(snapshot, ui = {}) {
 // capOf(name): copies the format lets the deck play (copyCap), so extra copies never bill.
 export function craftPlan(deck = [], owned = new Map(), rarityOf = () => '', wallet = {}, capOf = () => Infinity) {
   const rows = [], need = {c: 0, u: 0, r: 0, m: 0};
-  for (const c of deck) { if (isBasicLand(c.name)) continue; const miss = Math.max(0, Math.min(c.qty | 0, capOf(c.name) ?? Infinity) - (owned.get(c.name) || 0)); if (!miss) continue;
+  const counts = new Map();
+  for (const {name,qty} of deck) counts.set(name, (counts.get(name) || 0) + (qty | 0));
+  for (const [name,qty] of counts) { const c = {name,qty}; if (isBasicLand(c.name)) continue; const miss = Math.max(0, Math.min(c.qty | 0, capOf(c.name) ?? Infinity) - (owned.get(c.name) || 0)); if (!miss) continue;
     const seal = {common: 'c', uncommon: 'u', rare: 'r', mythic: 'm', special: 'r', bonus: 'm'}[rarityOf(c.name)] || ''; rows.push({name: c.name, miss, seal}); if (seal) need[seal] += miss; }
   const have = {c: wallet.seal_c | 0, u: wallet.seal_u | 0, r: wallet.seal_r | 0, m: wallet.seal_m | 0}, left = {...have};
   let craftable = 0; for (const r of rows) if (r.seal) { const k = Math.min(r.miss, left[r.seal]); left[r.seal] -= k; r.now = k; craftable += k; }
@@ -401,7 +403,7 @@ export function deckBuilderMarkup(snapshot, ui = {}) {
   // Each shelf in the Sort's order too (Mana value keeps the shelf's own order, as native BenchFilter.sorted).
   const shelfOrder = list => bf.sort === 'mv' ? list : benchSorted(list.map(x => ({...poolTile(x), card: x})), bf.sort).map(t => t.card);
   const poolBody = shelfMode ? shelvesMarkup(ui.shelves, edit, poolTile, tile, name => deck.some(c => c.name === name), t => keeps(t), shelfOrder) : mode === 'all' && ui.pool?.busy && !tiles.length ? '<div class="pe-grid pe-grid--pool" aria-busy="true">' + '<span class="pe-pool-skeleton" aria-hidden="true"></span>'.repeat(8) + '</div>'
-    : tiles.length ? `<div class="pe-grid pe-grid--pool">${tiles.slice(0, 300).map(tile).join('')}</div>`
+    : tiles.length ? `<div class="pe-grid pe-grid--pool">${tiles.map(tile).join('')}</div>`
     : `<div class="pe-empty"><h2>${mode === 'all' ? (ui.pool?.error ? 'Cards could not load' : 'No cards match') : ownedCards.length ? 'No cards match' : 'No cards yet'}</h2><p>${mode === 'all' ? esc(ui.pool?.error || 'Try another name, colour or type.') : ownedCards.length ? 'Try another name, colour or type, or look through all cards.' : 'Open packs, or look through all cards and craft them with seals.'}</p></div>`;
   // The panel's sets: Your cards, the sets your cards come from; All cards, the shelves' sets (newest first).
   const benchSets = mode === 'mine' ? playSetRows(state, facts) : (ui.shelves?.sets || []);
@@ -639,8 +641,8 @@ function importPanel(snapshot, check) {
   const owned = ownedByName(snapshot.state.cards || []), short = check?.rows ? deckShortfall(check.rows, owned, check.rarity || new Map()) : null;
   const formats = check?.formats || [], pick = check?.format;
   const sealsLine = sh => SEALS.filter(x => sh.seals[x.key]).map(x => `<span class="pe-cost">${sealIcon(x.key)}<b>${sh.seals[x.key]}</b></span>`).join('');
-  return `<form class="pe-import-form" data-submit="playEconCheckDeck"><textarea name="list" rows="6" maxlength="20000" aria-label="Deck list" placeholder="Paste a list: 4 Lightning Bolt, one card per line. A Sideboard line starts the sideboard.">${esc(check?.text || '')}</textarea><button class="btn" ${check?.busy ? 'disabled' : ''}>${check?.busy ? 'Checking…' : 'Check the list'}</button></form>
-    ${check?.error ? `<p class="note warn">${esc(check.error)}</p>` : ''}
+  return `<form class="pe-import-form" data-submit="playEconCheckDeck"><textarea data-input="playEconImportText" name="list" rows="6" maxlength="20000" aria-label="Deck list" placeholder="Paste a list: 4 Lightning Bolt, one card per line. A Sideboard line starts the sideboard.">${esc(check?.text || '')}</textarea><button class="btn" ${check?.busy ? 'disabled' : ''}>${check?.busy ? 'Checking…' : 'Check the list'}</button></form>
+    ${check?.error ? `<p data-import-error role="alert" class="note warn">${esc(check.error)}</p>` : ''}
     ${short ? `<div class="pe-shortfall">
       <p>${formats.length === 1 ? `Legal in <b>${esc(formats[0])}</b>.` : formats.length ? 'Legal in more than one format. Which is it for?' : 'Not legal in any format as listed, so it is saved as Casual.'}</p>
       ${formats.length > 1 ? `<div class="pe-format-pick" role="group" aria-label="Format">${formats.map(f => `<button data-act="playEconImportFormat" data-econ-format="${esc(f)}" aria-pressed="${pick === f}">${esc(f)}</button>`).join('')}</div>` : ''}

@@ -795,9 +795,9 @@ async function loadPreconCache() {
    Toast, sheet, download
    ========================================================= */
 
-let toastTimer,toastNode;
+let toastTimer,toastNode,toastOwner;
 const TOAST_OK = `<svg class="toast-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m7.5 12.5 3 3 6-6.5"/></svg>`;
-function toast(text, { undo = false } = {}) {
+function toast(text, { undo = false, owner = null } = {}) {
   const t = mountFeedback(toastNode||=( $("#toast") || Object.assign(document.createElement("div"),{id:"toast"}))),
     ok = /^(Added|Saved|On the list|Alert saved|Copied|List copied|Switched|Moved|Updated|\+)/.test(text);
   t.setAttribute("role","status");t.setAttribute("aria-live","polite");
@@ -811,7 +811,8 @@ function toast(text, { undo = false } = {}) {
   // Never under the finger: where the message would rise onto the spot just pressed, it shows at the top instead.
   t.classList.toggle("toast-top", messageAtTop(t, { wasTop }));
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove("show", "has-action"), undo || /^Backup prepared/.test(text) ? 7000 : 3800);
+  toastOwner = owner;
+  toastTimer = setTimeout(() => { toastOwner = null; t.classList.remove("show", "has-action"); }, undo || /^Backup prepared/.test(text) ? 7000 : 3800);
 }
 
 let binderDragCleanup = null, lastSheetStep = "";
@@ -1825,7 +1826,7 @@ function presenceMatch(){try{if(!playerMatRoot)return null;const s=playerMatHost
  return {kind:setup?.playStyle==='practice'?'practice':'quick',format:setup?.match?.format||'',turn};}catch{return null;}}
 const presence=createPresence({read:()=>({view:S.ui.view,playView,match:presenceMatch()}),send:(action,payload)=>presenceRequest(action,payload),enabled:()=>!!cloudInfo()?.user?.id&&presenceShared()});
 C.setPresence=t=>{if(!rememberPresence(t.checked)){t.checked=!t.checked;return toast('Could not save that setting.');}void presence.setShare(t.checked);toast(t.checked?'Friends can see what you’re playing.':'Friends no longer see what you’re playing.');};
-const econWake=()=>{const id=cloudInfo()?.user?.id||null;if(id===econSeen)return;if(id){presence.start();if(!presenceShared())void presenceRequest('hide');}if(econSeen!==null)playEcon.clear();econSeen=id;econUi={query:'',cardQuery:'',rarity:'',press:null,check:null,sort:savedEconSort(),bench:freshBench()};playView=ECON_VIEWS.has(playView)?'home':playView;if(id)setTimeout(()=>playEcon.refresh().then(()=>playEcon.login()).then(l=>{if(l?.fresh)void showDailyLogin(l,{sound:()=>{haptic('success');appSound('PACK-005',{volume:.5,gap:0});}});}),0);};
+const econWake=()=>{const id=cloudInfo()?.user?.id||null;if(id===econSeen)return;if(id){presence.start();if(!presenceShared())void presenceRequest('hide');}if(econSeen!==null)playEcon.clear();econSeen=id;econUi={query:'',cardQuery:'',rarity:'',press:null,check:null,sort:savedEconSort(),bench:freshBench()};playView=ECON_VIEWS.has(playView)?'home':playView;if(id)setTimeout(()=>{if(econSeen!==id)return;playEcon.refresh().then(()=>econSeen===id&&playEcon.login()).then(l=>{if(econSeen===id&&l?.fresh)void showDailyLogin(l,{sound:()=>{haptic('success');appSound('PACK-005',{volume:.5,gap:0});}});}).catch(()=>{});},0);};
 const econFocus=()=>requestAnimationFrame(()=>document.getElementById('playTitle')?.focus?.({preventScroll:true}));
 A.playEconView=t=>{const v=t.dataset.econView;if(!ECON_VIEWS.has(v))return;playView=v;if(t.dataset.econTab)econUi.deedTab=t.dataset.econTab;if(v==='decks')loadPreconIndex();playInspectOpen=false;refreshPlayMenu();scrollTo({top:0});if(v==='shop'&&t.dataset.econFocus==='press')requestAnimationFrame(()=>document.querySelector('.pe-forge')?.scrollIntoView({block:'center',behavior:'smooth'}));else econFocus();};
 // Secret Lair (play-secret-lair.js): this week's bundle, and the rare art styles rewards unlock.
@@ -1886,22 +1887,87 @@ A.playEconOpen=async t=>{let out;const btn=t.closest?.('.pe-pack')||t;btn.classL
  try{openPackPreview({game:'mtg',set:{code:out.pack.set,name:name(out.pack.set)},cards:[],variant:'play',drawn:econPicks(out),note:[econCollector(out),'Added to your Play collection.',econOpened(out)].filter(Boolean).join(' '),onCopy:copyPlain,isCurrent:()=>true,onLand:econLand,
   onNext:async()=>{const left=playEcon.snapshot().state?.packs||[],next=left.find(p=>p.set===out.pack.set)||left[0];if(!next)return null;out=await playEcon.open(next.id);return {picks:econPicks(out),set:{code:out.pack.set,name:name(out.pack.set)}};}});}catch(e){toast(e.message||'Could not show this pack.');}};
 // Seal press: find a card by name on Scryfall, then stamp it with a seal of its rarity.
-A.playEconFind=async form=>{const q=String(new FormData(form).get('card')||'').trim();if(!q)return;econUi.press={query:q,busy:true};refreshPlayMenu();
- try{const r=await fetch('https://api.scryfall.com/cards/named?fuzzy='+encodeURIComponent(q));const c=r.ok?await r.json():null;econUi.press=c?.oracle_id?{query:q,card:c}:{query:q,error:'No card by that name.'};}catch{econUi.press={query:q,error:'Could not search right now.'};}refreshPlayMenu();};
-// Decks: check a list against the Play collection, then save it as a Play deck.
-// Paste a list: parse it (a "Sideboard" line starts the sideboard), look up rarity and legality on
-// Scryfall, then offer the formats it is legal in (one is picked for you; several, you choose).
-A.playEconCheckDeck=async form=>{const text=String(new FormData(form).get('list')||''),rows=[];let board='';
- for(const raw of text.split(/\r?\n/)){const line=raw.trim();if(/^(?:\/\/\s*)?side\s*board:?$/i.test(line)){board='side';continue;}if(/^(?:deck|main\s*deck|mainboard|companion|commander):?$/i.test(line))continue;
-  const m=line.match(/^(\d+)x?\s+(.+?)(?:\s+\([A-Za-z0-9]{2,8}\)\s*\S*)?$/);if(m)rows.push({name:m[2].trim(),qty:Math.min(250,+m[1]),...(board?{board}:{})});}
- const name=econUi.check?.name||'';econUi.check={name,text,busy:true};refreshPlayMenu();
- if(!rows.length){econUi.check={...econUi.check,busy:false,error:'Paste a list like "4 Lightning Bolt", one card per line.'};return refreshPlayMenu();}
- try{const names=[...new Set(rows.map(r=>r.name))],rarity=new Map(),legal=new Map();for(let i=0;i<names.length;i+=75){const r=await fetch('https://api.scryfall.com/cards/collection',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({identifiers:names.slice(i,i+75).map(name=>({name}))})});const b=r.ok?await r.json():null;for(const c of b?.data||[]){for(const n of new Set([c.name,c.name.split(' // ')[0]])){rarity.set(n,c.rarity);legal.set(n,c.legalities||{});}}}
-  for(const r of rows){const hit=[...legal.keys()].find(k=>k.toLowerCase()===r.name.toLowerCase());if(hit&&hit!==r.name){r.name=hit;}}
-  const formats=legalFormats(rows,legal);econUi.check={...econUi.check,busy:false,rows,rarity,formats,format:formats.length===1?formats[0]:formats.length?null:'Casual'};}catch{econUi.check={...econUi.check,busy:false,error:'Could not check the cards right now.'};}refreshPlayMenu();};
+// Editing a field invalidates the result immediately, including responses still in flight.
+// Keep the live textarea in place so typing and paste don't move the caret.
+function invalidatePlayForm(t, selector, label){
+ const form=t.form;if(!form)return;
+ form.parentElement?.querySelectorAll(selector).forEach(el=>el.remove());
+ const button=form.querySelector('button');if(button){button.disabled=false;button.textContent=label;}
+}
+I.playEconFindText=t=>{
+ econUi.press={query:t.value};invalidatePlayForm(t,'.pe-press-result,.pe-press-empty','Find');
+};
+A.playEconFind=async form=>{
+ const q=String(new FormData(form).get('card')||'').trim();if(!q)return;
+ const pending=econUi.press={query:q,busy:true};refreshPlayMenu();
+ try{
+  const r=await fetch('https://api.scryfall.com/cards/named?fuzzy='+encodeURIComponent(q));
+  if(!r.ok&&r.status!==404)throw Error();
+  const c=r.ok?await r.json():null;if(pending!==econUi.press)return;
+  econUi.press=!c?.oracle_id||!c.id?{query:q,error:'No card by that name.'}
+   :String(c.set).toLowerCase()==='sld'?{query:q,error:'Choose a printing outside Secret Lair to stamp this card.'}
+   :{query:q,card:c};
+ }catch{if(pending!==econUi.press)return;econUi.press={query:q,error:'Could not search right now. Try again.'};}
+ refreshPlayMenu();
+};
+I.playEconImportText=t=>{
+ econUi.check={name:econUi.check?.name||'',text:t.value};
+ invalidatePlayForm(t,'.pe-shortfall,[data-import-error]','Check the list');
+};
+A.playEconCheckDeck=async form=>{
+ const text=String(new FormData(form).get('list')||''),rows=[];let board='';
+ // Rechecking the same paste keeps the saved deck id, even if a lookup fails and is retried.
+ const previous=econUi.check?.text===text?econUi.check:null;
+ if(previous?.saving||previous?.busy)return;
+ const pending=econUi.check={name:econUi.check?.name||'',text,busy:true,id:previous?.id,format:previous?.format};
+ const fail=error=>{if(econUi.check===pending){econUi.check={...pending,busy:false,error};refreshPlayMenu();}};
+ for(const raw of text.split(/\r?\n/)){
+  const line=raw.trim();
+  if(/^(?:\/\/\s*)?side\s*board:?$/i.test(line)){board='side';continue;}
+  if(/^(?:\/\/\s*)?(?:deck|main\s*deck|main\s*board):?$/i.test(line)){board='';continue;}
+  if(!line||line.startsWith('//')||/^(?:companion|commander):?$/i.test(line))continue;
+  const m=line.match(/^(\d+)x?\s+(.+?)(?:\s+\([A-Za-z0-9]{2,8}\)\s*\S*)?$/i);
+  if(!m)return fail('Check this line before saving: '+line.slice(0,80));
+  if(rows.length>=250||+m[1]<1||+m[1]>250||m[2].trim().length>160)return fail('Use up to 250 rows, 1–250 copies per row and card names up to 160 characters.');
+  rows.push({name:m[2].trim(),qty:+m[1],...(board?{board}:{})});
+ }
+ if(!rows.length)return fail('Paste a list like "4 Lightning Bolt", one card per line.');
+ refreshPlayMenu();
+ try{
+  const names=[...new Set(rows.map(r=>r.name))],rarity=new Map(),legal=new Map(),canonical=new Map();
+  for(let i=0;i<names.length;i+=75){
+   if(i)await new Promise(resolve=>setTimeout(resolve,150));
+   if(econUi.check!==pending)return;
+   const r=await fetch('https://api.scryfall.com/cards/collection',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({identifiers:names.slice(i,i+75).map(name=>({name}))})});
+   if(!r.ok)throw Error();
+   const b=await r.json();if(econUi.check!==pending)return;
+   if(!Array.isArray(b?.data))throw Error();
+   // A front face and its full name share one copy limit and seal bill. Exact names win over aliases.
+   for(const c of b.data){
+    const full=c.name.toLowerCase(),front=full.split(' // ')[0];
+    canonical.set(full,c.name);if(!canonical.has(front))canonical.set(front,c.name);
+    rarity.set(c.name,c.rarity);legal.set(c.name,c.legalities||{});
+   }
+  }
+  for(const r of rows){const hit=canonical.get(r.name.toLowerCase());if(!hit)return fail('Could not find '+r.name+'. Check its spelling and try again.');r.name=hit;}
+  const formats=legalFormats(rows,legal);
+  const format=formats.includes(pending.format)?pending.format:formats.length===1?formats[0]:formats.length?null:'Casual';
+  econUi.check={...pending,busy:false,rows,rarity,formats,format};
+  refreshPlayMenu();
+ }catch{fail('Could not check the cards right now. Try again.');}
+};
 A.playEconImportFormat=t=>{if(econUi.check){econUi.check.format=t.dataset.econFormat;refreshPlayMenu();}};
 I.playEconImportName=t=>{if(econUi.check)econUi.check.name=t.value;};
-A.playEconSaveDeck=async()=>{const c=econUi.check;if(!c?.rows||!c.format)return;try{await playEcon.saveDeck({name:c.name||'Play deck',format:c.format,cards:c.rows});econUi.check=null;toast('Saved to your Play decks.');}catch{}};
+A.playEconSaveDeck=async()=>{
+ const c=econUi.check;if(!c?.rows||!c.format||c.saving)return;
+ const {name,format,id}=c;c.saving=true;
+ try{
+  const saved=await playEcon.saveDeck({...(id?{id}:{}),name:name||'Play deck',format,cards:c.rows});
+  if(c!==econUi.check)return;
+  if(c.name===name&&c.format===format){econUi.check=null;toast('Saved to your Play decks.');}
+  else {c.id=saved.id;toast('Saved. Save again to include your latest changes.');}
+ }catch{}finally{c.saving=false;refreshPlayMenu();}
+};
 // Precons: MTGJSON's published 60-card products, newest first. Opening one shows its exact printings.
 const preconUi=()=>econUi.precon||(econUi.precon={});
 async function loadPreconIndex(){const pc=preconUi();if(pc.index||pc.busy)return;pc.busy=true;pc.error='';refreshPlayMenu();
@@ -2087,14 +2153,48 @@ A.playFillSlots=async()=>{const e=econUi.edit;if(!e||econUi.filling)return;const
 const craftIdOf=name=>craftRarity.id(name)||finderFacts.get(name)?.id||econFacts.card((playEcon.snapshot().state?.cards||[]).find(c=>c.n===name||c.n.split(' // ')[0]===name)?.o)?.card?.id||'';
 // A crafted row stamps in gold once (play-menu.css .pe-build-row--crafted).
 let craftedTimer=0;const markCrafted=names=>{econUi.justCrafted=new Set(names);clearTimeout(craftedTimer);craftedTimer=setTimeout(()=>{econUi.justCrafted=null;},1400);};
-async function craftCopies(id,n,name=''){let made=0;for(let i=0;i<n;i++){try{await playEcon.craft(id);made++;}catch{break;}}if(made&&name)markCrafted([...(econUi.justCrafted||[]),name]);return made;}
-A.playCraftCopies=async t=>{const id=t.dataset.cardId||craftIdOf(t.dataset.name),n=Math.max(1,Math.min(4,Number(t.dataset.n)||1));if(!id)return toast('That card is still loading. Try again in a moment.');
- t.closest('details')?.removeAttribute('open');const made=await craftCopies(id,n,t.dataset.name);if(made)haptic('success');if(made)toast(`${made} ${t.dataset.name} crafted into your Play collection.`);refreshPlayMenu();refreshSheet?.();};
-A.playCraftAll=async()=>{const e=econUi.edit;if(!e||econUi.crafting)return;if(!econUi.craftArmed){econUi.craftArmed=true;refreshPlayMenu();setTimeout(()=>{if(econUi.craftArmed){econUi.craftArmed=false;refreshPlayMenu();}},5000);return;}
- econUi.craftArmed=false;econUi.crafting=true;refreshPlayMenu();const st=playEcon.snapshot().state||{};
- const plan=craftPlan(e.cards||[],ownedByName(st.cards||[]),billRarity,st.wallet||{},n=>copyCap(n,e.format,finderFacts.get(n)?.legalities));let made=0;
- try{for(const r of plan.rows){const id=craftIdOf(r.name);if(id&&r.now)made+=await craftCopies(id,r.now,r.name);}}finally{econUi.crafting=false;refreshPlayMenu();}
- toast(made?`${made} card${made>1?'s':''} crafted.${made<plan.missing?' Open packs or forge seals for the rest.':''}`:'Not enough seals for these cards yet.');};
+async function craftCopies(id,n,name='',owner=econUi){
+ let made=0;
+ for(let i=0;i<n&&owner===econUi;i++){try{await playEcon.craft(id);made++;}catch{break;}}
+ if(owner===econUi&&made&&name)markCrafted([...(econUi.justCrafted||[]),name]);
+ return made;
+}
+A.playCraftCopies=async t=>{
+ const owner=econUi,id=t.dataset.cardId||craftIdOf(t.dataset.name),n=Math.max(1,Math.min(4,Number(t.dataset.n)||1));
+ if(owner.crafting)return;
+ if(!id)return toast('That card is still loading. Try again in a moment.');
+ owner.crafting=true;t.closest('details')?.removeAttribute('open');
+ try{
+  const made=await craftCopies(id,n,t.dataset.name,owner);if(!made||owner!==econUi)return;
+  haptic('success');toast(made+' '+t.dataset.name+' crafted into your Play collection.'+(made<n?' Check your Trunk before trying again.':''));
+ }finally{owner.crafting=false;refreshPlayMenu();refreshSheet?.();}
+};
+async function confirmCraft(ui,target,rows){
+ const owner=econUi;if(ui.crafting||owner.crafting)return;
+ if(!rows.length)return toast('No copies to craft right now.');
+ if(rows.some(r=>!r.id))return toast('Wait for the cards to finish loading.');
+ const signature=JSON.stringify([target,rows]),armed=ui.craftArmed;
+ if(!armed||armed.owner!==owner||armed.signature!==signature||armed.until<=Date.now()){
+  const token=ui.craftArmed={owner,signature,until:Date.now()+5000};refreshPlayMenu();
+  setTimeout(()=>{if(ui.craftArmed===token){ui.craftArmed=false;refreshPlayMenu();}},5000);return;
+ }
+ ui.craftArmed=false;ui.crafting=owner.crafting=true;refreshPlayMenu();
+ let made=0,stopped=false;
+ try{for(const r of rows){
+  if(owner!==econUi)return;
+  const count=await craftCopies(r.id,r.n,r.name,owner);made+=count;
+  if(count!==r.n){stopped=true;break;}
+ }}finally{ui.crafting=owner.crafting=false;refreshPlayMenu();}
+ if(owner!==econUi||!made)return;
+ haptic('success');toast(made+' card'+(made===1?'':'s')+' crafted.'+(stopped?' Crafting stopped. Check your Trunk before trying again.':''));
+}
+const playDeckSignature=e=>JSON.stringify([e.id,e.name,e.format,e.cards,e.side,e.lands]);
+A.playCraftAll=async()=>{
+ const e=econUi.edit;if(!e||econUi.crafting)return;
+ const st=playEcon.snapshot().state||{};
+ const plan=craftPlan(e.cards||[],ownedByName(st.cards||[]),billRarity,st.wallet||{},n=>copyCap(n,e.format,finderFacts.get(n)?.legalities));
+ await confirmCraft(econUi,playDeckSignature(e),plan.rows.filter(r=>r.now>0).map(r=>({id:craftIdOf(r.name),name:r.name,n:r.now})));
+};
 // Drag a card from the pool (or the list) onto the decklist to add one, or onto the header for the deck art
 // (deck-art-drag.js). Touch: hold a moment (LIFT_MS) and the card lifts and goes any way; a quick swipe scrolls.
 (()=>{let drag=null;const zone=()=>document.querySelector('[data-drop-deck]');const edge=edgeScroller((x,y)=>{if(drag?.ghost)heroCue(document,true,!!heroAt(x,y));});
@@ -2174,11 +2274,7 @@ A.playFinderCopy=async t=>{const hit=finderRowFor(t.dataset.finderKey);if(!hit)r
  try{await navigator.clipboard.writeText([...rows].map(([n,q])=>q+' '+n).join('\n'));toast('List copied.');}catch{toast('Copying is blocked here.');}};
 // Craft all from the deck page: one tap arms it (5 s), the second spends seals at each card's cheapest rarity.
 A.playFinderCraftAll=async t=>{const key=t.dataset.finderKey,hit=finderRowFor(key);if(!hit||finderUi.crafting)return;
- if(!finderUi.craftArmed){finderUi.craftArmed=true;refreshPlayMenu();setTimeout(()=>{if(finderUi.craftArmed){finderUi.craftArmed=false;refreshPlayMenu();}},5000);return;}
- finderUi.craftArmed=false;finderUi.crafting=true;refreshPlayMenu();let made=0;
- try{for(const m of hit.row.shortfall.missing){const id=craftIdOf(m.name);if(id)made+=await craftCopies(id,m.need,m.name);}}finally{finderUi.crafting=false;refreshPlayMenu();}
- if(made){haptic('success');document.querySelectorAll('.pf-deck-row').forEach(el=>{if(econUi.justCrafted?.has(el.dataset.deckName))el.classList.add('pe-build-row--crafted');});}
- toast(made?`${made} card${made>1?'s':''} crafted into your Trunk.`:'Not enough seals for these cards yet.');};
+ await confirmCraft(finderUi,key,hit.row.shortfall.missing.filter(m=>m.need>0).map(m=>({id:craftIdOf(m.name),name:m.name,n:m.need})));};
 C.playFinderSort=t=>{finderUi.sort=FINDER_SORTS.some(([k])=>k===t.value)?t.value:'owned';finderUi.limit=8;finderRefresh();};
 A.playFinderFilter=t=>{const f=t.dataset.finderFilter;if(!FINDER_FILTERS.some(([k])=>k===f)||f===finderUi.filter)return;finderUi.filter=f;finderUi.limit=8;finderRefresh();};
 let finderQueryTimer=0;I.playFinderQuery=t=>{finderUi.query=t.value;clearTimeout(finderQueryTimer);finderQueryTimer=setTimeout(()=>{finderUi.limit=8;finderRefresh();const f=document.querySelector('[data-input="playFinderQuery"]');f?.focus({preventScroll:true});try{f.setSelectionRange(f.value.length,f.value.length);}catch{}},250);};
@@ -2259,7 +2355,17 @@ function cardMetaStats(name){const out=[];for(const fmt of FINDER_FORMATS){const
  out.push({format:fmt,share:hit.length/decks.length,lists:hit.length,total:decks.length,top:top?.[0]||'',topLists:top?.[1]||0});}
  return out.sort((a,b)=>b.share-a.share);}
 A.playCardDecks=t=>{closeSheet();finderUi.format=FINDER_FORMATS.includes(t.dataset.format)?t.dataset.format:'Standard';finderUi.query=t.dataset.name||'';finderUi.sort='owned';finderUi.limit=8;finderUi.rows=null;playView='finder';go('#play');};
-A.playEconSaveEdit=async()=>{const e=econUi.edit;if(!e?.cards?.length||e.busy)return;e.busy=true;refreshPlayMenu();try{const main=Object.entries(e.lands||{}).reduce((rows,[t,id])=>mainLandFirst(rows,t,id),e.cards);const d=await playEcon.saveDeck({id:e.id,name:e.name||'Play deck',format:e.format,cards:landRows([...main,...(e.side||[])],e)});if(d?.id)e.id=d.id;e.dirty=false;toast('Saved to your Play decks.');}catch{}finally{e.busy=false;refreshPlayMenu();}};
+A.playEconSaveEdit=async()=>{
+ const e=econUi.edit;if(!e?.cards?.length||e.busy)return;
+ const sent=playDeckSignature(e);e.busy=true;refreshPlayMenu();
+ try{
+  const main=Object.entries(e.lands||{}).reduce((rows,[t,id])=>mainLandFirst(rows,t,id),e.cards);
+  const d=await playEcon.saveDeck({id:e.id,name:e.name||'Play deck',format:e.format,cards:landRows([...main,...(e.side||[])],e)});
+  if(econUi.edit!==e)return;
+  e.dirty=sent!==playDeckSignature(e);e.id=d.id;
+  toast(e.dirty?'Saved. Your latest edits still need saving.':'Saved to your Play decks.');
+ }catch{}finally{e.busy=false;refreshPlayMenu();}
+};
 document.addEventListener('submit',e=>{const form=e.target.closest?.('form[data-submit]');if(!form||!A[form.dataset.submit])return;e.preventDefault();safely(A[form.dataset.submit](form));});
 // The empty Quick Play seat takes you straight to your decks.
 A.playFocusDecks=()=>{const list=document.getElementById('playDecksTitle');list?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'});document.getElementById('playDeckSearch')?.focus?.({preventScroll:true});};
@@ -2919,8 +3025,14 @@ document.addEventListener("click", (e) => {
   safely(fn(t, e));
 });
 const comparison = new CompareSelection();
-let quickCard = null, compareBusy = false;
+let quickCard = null, compareBusy = null;
 function updateCompareTray() {
+  // A new step retires only the previous comparison hint. Preserve newer feedback such as Undo.
+  if (toastOwner === comparison) {
+    clearTimeout(toastTimer);
+    toastOwner = null;
+    toastNode.classList.remove("show");
+  }
   let tray = document.querySelector("#compareTray");
   if (!comparison.active) { tray?.remove(); document.body.classList.remove("choosing-compare"); return; }
   if (!tray) { tray = document.createElement("aside"); tray.id = "compareTray"; tray.className = "compare-tray"; tray.setAttribute("aria-label", "Choose cards to compare"); document.body.append(tray); }
@@ -2974,20 +3086,24 @@ function quickCardLots(ref,entries) {
 function startCardCompare(game, first = null) {
   comparison.start(game,first); closeSheet(false); updateCompareTray();
   if (!["search","set","collection","deck","tdeck"].includes(S.ui.view)) go("#search");
-  toast(first ? "Tap the second card. Scroll normally to find it." : "Tap two cards to compare. You can browse or search.");
+  toast(first ? "Tap the second card. Scroll normally to find it." : "Tap two cards to compare. You can browse or search.", {owner:comparison});
 }
 async function pickCompareCard(t) {
-  if (compareBusy) return; compareBusy = true;
+  // Cancel and restart both replace the cards array, even on the same search page.
+  const cards = comparison.cards;
+  if (!comparison.active || compareBusy === cards) return;
+  compareBusy = cards;
   try {
-    const ref = await resolveActionCard(t); if (!ref) return;
+    const ref = await resolveActionCard(t); if (!ref || comparison.cards !== cards) return;
     const result = comparison.pick(ref.game,ref.card);
-    if (result === "duplicate") return toast("Choose a different card for the second slot.");
+    if (result === "ignored") return;
+    if (result === "duplicate") return toast("Choose a different card for the second slot.", {owner:comparison});
     updateCompareTray();
     if (result === "ready") {
       if (ref.game === "mtg") { S.ui.compare = [...comparison.cards]; openSheet(V.compareSheet(),{type:"compare"}); }
       else { T.ui(ref.game).compare = [...comparison.cards]; openSheet(tcgCompareSheet(ref.game,comparison.cards),{type:"tcompare"}); }
     }
-  } finally { compareBusy = false; }
+  } finally { if (compareBusy === cards) compareBusy = null; }
 }
 // Play deck builder: hold, right-click or the menu key on a small card tile (deck row or pool card) opens
 // Play's card actions, the same look as Collection's: open the card, or make its art the deck cover.
@@ -7846,7 +7962,7 @@ function backupPayload() {
   for (const w of S.state.wishlist) names.add(key(w.name));
   const cache = {};
   for (const n of names) if (S.catalog[n]) cache[n] = S.catalog[n];
-  return JSON.stringify({ ...backupEnvelope(stripCache(S.state)), cache });
+  return backupFileText(S.state, cache);
 }
 A.exportBackup = () => {
   const status=document.getElementById('backupExportStatus');
@@ -7855,8 +7971,8 @@ A.exportBackup = () => {
     const message='Backup prepared. Check your downloads to confirm the file was saved.';
     if(status){status.textContent='✓ '+message;status.classList.add('success');}
     toast(message);
-  } catch {
-    const message='Backup could not be prepared. Your saved data is unchanged. Try again.';
+  } catch (e) {
+    const message = e?.code === 'BACKUP_TOO_LARGE' ? e.message : 'Backup could not be prepared. Your saved data is unchanged. Try again.';
     if(status){status.textContent=message;status.classList.remove('success');}
     toast(message);
   }
@@ -7867,6 +7983,20 @@ async function recoverySnapshot(id) {
   const raw=await readRecord(recoveryKey(owner));
   if(accountLocked||generation!==accountGeneration||(cloudInfo().user?.id||null)!==owner)return null;
   return readRecoverySnapshots(raw,owner).find(item=>item.id===id)||null;
+}
+// The picker checks UTF-8 bytes. A UTF-16 code unit takes at most three
+// encoded bytes, so small files need no extra Blob just to measure them.
+function backupFileText(state, cache = null, limit = 60e6) {
+  const envelope = backupEnvelope(stripCache(state));
+  const fits = text => text.length <= limit && (text.length * 3 <= limit || new Blob([text]).size <= limit);
+  if (cache) {
+    const full = JSON.stringify({...envelope, cache});
+    if (fits(full)) return full;
+  }
+  // Card metadata downloads again on demand. Never trim player records.
+  const required = JSON.stringify(envelope);
+  if (fits(required)) return required;
+  throw Object.assign(Error("Backup exceeds the 60 MB restore limit. No file was downloaded."), {code: "BACKUP_TOO_LARGE"});
 }
 async function renderRecoverySnapshots(){
   const owner=cloudInfo().user?.id||null,generation=accountGeneration;
@@ -7884,9 +8014,17 @@ async function renderRecoverySnapshots(){
 }
 A.recoveryRefresh=()=>renderRecoverySnapshots();
 A.downloadRecovery=async t=>{
-  const item=await recoverySnapshot(t.dataset.id);if(!item)return toast('That recovery copy is not available in this account.');
-  download(`CardStashy_Recovery_${fileSafe(item.label)}.json`,JSON.stringify(backupEnvelope(item.state)),'application/json');
-  toast('Backup prepared. Check your downloads to confirm the file was saved.');
+  const scope = mutationScope(), owner = cloudInfo().user?.id;
+  const current = () => mutationCurrent(scope) && cloudInfo().user?.id === owner;
+  try {
+    const item = await recoverySnapshot(t.dataset.id);
+    if (!current()) return;
+    if (!item) return toast('That recovery copy is not available in this account.');
+    download(`CardStashy_Recovery_${fileSafe(item.label)}.json`, backupFileText(item.state), 'application/json');
+    toast('Backup prepared. Check your downloads to confirm the file was saved.');
+  } catch (e) {
+    if (current()) toast(e?.code === 'BACKUP_TOO_LARGE' ? e.message : 'Couldn’t download this recovery copy. Please try again.');
+  }
 };
 A.restoreRecovery=async t=>{
   const owner=cloudInfo().user?.id||null,generation=accountGeneration;
@@ -7903,31 +8041,76 @@ A.restoreRecovery=async t=>{
 async function readBackup(file) {
   if (file.size > 60e6) throw Error("Backup is larger than 60 MB.");
   const raw = JSON.parse(await file.text());
-  return { next: normalize(raw), cache: raw.cache && typeof raw.cache === "object" ? raw.cache : {} };
+  // Ordinary migration can silently discard malformed records. Check and Restore
+  // must agree on what can be recovered before offering to replace a workspace.
+  if (!Array.isArray(raw?.collection)) throw Error("Missing or invalid card collection.");
+  if (raw.tcg !== undefined && (!raw.tcg || typeof raw.tcg !== "object" || Array.isArray(raw.tcg)))
+    throw Error("Invalid game collections.");
+  const next = normalize(raw);
+  for (const game of ["ygo", "ptcg"]) {
+    const records = raw.tcg?.[game];
+    if (records === undefined) continue; // Old backups may contain Magic alone.
+    const label = game === "ygo" ? "Yu-Gi-Oh!" : "Pokémon";
+    if (!records || typeof records !== "object" || Array.isArray(records)) throw Error("Invalid " + label + " collection.");
+    for (const list of ["collection", "decks", "wishlist"]) {
+      const rows = records[list];
+      if (rows === undefined) continue;
+      // Matching card lots can legitimately stack. Check their input fields
+      // against migrateWorkspace instead of comparing the number of rows.
+      if (!Array.isArray(rows) || (list === "collection"
+        ? rows.some(e => !e || typeof e.cardId !== "string" || !Number.isInteger(e.qty) || e.qty < 1)
+        : rows.length !== next.tcg[game][list].length))
+        throw Error("Invalid " + label + " " + list + ". Check the backup and try again.");
+    }
+  }
+  return { next, cache: raw.cache && typeof raw.cache === "object" && !Array.isArray(raw.cache) ? raw.cache : {} };
 }
 C.checkBackup = async (t) => {
+  const file = t.files?.[0], status = $("#backupCheck");
+  if (!file || !status || accountLocked) return;
+  const owner = cloudInfo().user?.id, scope = mutationScope();
+  const current = () => mutationCurrent(scope) && cloudInfo().user?.id === owner &&
+    t.files?.[0] === file && $("#backupCheck") === status;
+  status.textContent = "";
   try {
-    const { next } = await readBackup(t.files[0]);
-    $("#backupCheck").textContent = `✓ Valid backup: ${((s) => `${s.copies} card ${s.copies === 1 ? "copy" : "copies"}, ${s.decks} deck${s.decks === 1 ? "" : "s"}`)(recoverySummary(next))} across all games, exported ${next.exportedAt ? new Date(next.exportedAt).toLocaleString() : "date unknown"}.`;
+    const { next } = await readBackup(file);
+    if (!current()) return;
+    status.textContent = `✓ Valid backup: ${((s) => `${s.copies} card ${s.copies === 1 ? "copy" : "copies"}, ${s.decks} deck${s.decks === 1 ? "" : "s"}`)(recoverySummary(next))} across all games, exported ${next.exportedAt ? new Date(next.exportedAt).toLocaleString() : "date unknown"}.`;
   } catch (e) {
-    $("#backupCheck").textContent = "✕ Not a valid backup: " + e.message;
+    if (current()) status.textContent = "✕ Not a valid backup: " + e.message;
+  } finally {
+    if (t.files?.[0] === file) t.value = "";
   }
 };
 C.restoreBackup = async (t) => {
-  const owner=cloudInfo().user?.id,generation=accountGeneration;
-  const current=()=>!accountLocked&&cloudInfo().user?.id===owner&&accountGeneration===generation;
+  const file = t.files?.[0];
+  if (!file || accountLocked || t.isConnected === false) return;
+  const owner = cloudInfo().user?.id, scope = mutationScope();
+  const current = () => !accountLocked && accountGeneration === scope.account && cloudInfo().user?.id === owner;
+  const pending = () => current() && mutationCurrent(scope) && t.files?.[0] === file;
+  let restored = false;
   try {
-    const { next, cache } = await readBackup(t.files[0]);
+    const { next, cache } = await readBackup(file);
+    if (!pending() || t.isConnected === false) return;
     if (!await ask(`Replace the workspace across all games with ${((s) => `${s.copies} card ${s.copies === 1 ? "copy" : "copies"} and ${s.decks} deck${s.decks === 1 ? "" : "s"}`)(recoverySummary(next))} from this backup? ${owner?"The restored workspace will sync to your other devices.":"This changes guest data on this device only."} Your current data is saved as a recovery copy first.`)) return;
-    if(!current())return;
-    for (const [k, c] of Object.entries(cache)) if (!S.catalog[k]) S.catalog[k] = slim(c);
-    S.catalogDirty = true;
-    if(await replaceWorkspace(next, { recovery: true, guard:current, notify:true, stamp:true, kind:"restore" })===false)return;
-    saveCatalogSoon();
+    if (!pending()) return;
+    if (await replaceWorkspace(next, { recovery: true, guard: pending, notify: true, stamp: true, kind: "restore" }) === false) return;
+    if (!current()) return;
+    restored = true;
+    // Catalog entries are optional. Keep the old catalog untouched if the
+    // replacement failed and skip damaged pictures or metadata after success.
+    for (const [k, c] of Object.entries(cache)) {
+      if (S.catalog[k] || !c || typeof c !== "object" || Array.isArray(c)) continue;
+      try { S.catalog[k] = slim(c); S.catalogDirty = true; } catch { /* downloaded again on demand */ }
+    }
+    if (S.catalogDirty) saveCatalogSoon();
     render();
     toast("Backup restored.");
   } catch (e) {
-    toast("Restore failed — nothing changed. " + e.message);
+    if (restored && current()) toast("Backup restored. Reload this page to see it.");
+    else if (pending()) toast("Restore failed — nothing changed. " + e.message);
+  } finally {
+    if (t.files?.[0] === file) t.value = "";
   }
 };
 A.undoRestore = async () => {

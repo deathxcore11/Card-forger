@@ -160,14 +160,17 @@
 .deck-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 0 12px}
 .deck-toolbar>input[type=search]{flex:1 1 260px;min-width:0;height:42px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--surface) 70%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:var(--text);font:inherit}
 .deck-chips{display:flex;gap:6px;flex-wrap:wrap}
-.deck-chip{height:36px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:color-mix(in srgb,var(--surface) 60%,transparent);color:var(--muted);font:600 13.5px/1 inherit;cursor:pointer;transition:background .12s ease,color .12s ease,border-color .12s ease}
+.deck-chip{height:36px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:color-mix(in srgb,var(--surface) 60%,transparent);color:var(--muted);font-size:13.5px;font-weight:600;cursor:pointer;transition:background .12s ease,color .12s ease,border-color .12s ease}
 .deck-chip b{margin-left:4px;color:#e8b95b;font-weight:700}
 .deck-chip:hover{color:var(--text);border-color:color-mix(in srgb,#e8b95b 40%,var(--line))}
 .deck-chip.on{background:linear-gradient(180deg,#2a2418,#1d1912);border-color:#e8b95b99;color:#fff1cf;box-shadow:inset 0 1px 0 #ffffff14,0 0 0 1px #e8b95b33}
 .deck-chip:focus-visible,.deck-add-toggle:focus-visible,.deck-group:focus-visible{outline:2px solid #e8b95b;outline-offset:2px}
-.deck-group{height:36px;padding:0 30px 0 12px;border:1px solid var(--line);border-radius:999px;background-color:color-mix(in srgb,var(--surface) 60%,transparent);color:var(--muted);font:600 13.5px/1 inherit}
-.deck-add-toggle{height:36px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:none;color:var(--text);font:700 13.5px/1 inherit;cursor:pointer}
+.deck-group{height:36px;padding:0 30px 0 12px;border:1px solid var(--line);border-radius:999px;background-color:color-mix(in srgb,var(--surface) 60%,transparent);color:var(--muted);font-size:13.5px;font-weight:600}
+.deck-add-toggle{height:36px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:none;color:var(--text);font-size:13.5px;font-weight:700;cursor:pointer}
 .deck-add-toggle[aria-expanded=true]{border-color:#e8b95b99;color:#fff1cf}
+:root[data-theme="light"] .deck-chip:not(.on) b{color:var(--gold)}
+:root[data-theme="light"] .deck-add-toggle[aria-expanded=true]{border-color:var(--gold);color:var(--gold);background:var(--surface)}
+:root[data-theme="light"] .deck-toolbar :is(.deck-chip:not(.on),.deck-add-toggle,.deck-group):focus-visible{outline-color:var(--gold)}
 .deck-toolbar>.view-switch{margin-left:auto}
 .deck-add-row[hidden]{display:none}
 .deck-table-footer{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:28px 0 12px;padding-top:20px;border-top:1px solid var(--line)}
@@ -240,8 +243,10 @@ button.ds-stat b{display:inline-grid;place-items:center;min-width:30px;padding:1
 .ds-rebuild>summary{list-style:none}
 .ds-rebuild>summary::-webkit-details-marker{display:none}
 .ds-rebuild[open]>.deck-budget-rebuild{flex:1 0 100%;order:9}
-.ds-actions>.deck-budget-inline{flex:1 0 100%;padding:12px 0 0;border:0}
-@media(max-width:420px){.ds-actions>.deck-budget-inline{grid-template-columns:minmax(0,1fr) auto}.ds-actions>.deck-budget-inline>.btn{width:auto}}
+/* Keep Budget on its own row and let the shared phone layout stack Rebuild below the input. */
+.ds-actions:has(>.deck-budget-inline){flex-wrap:wrap}
+.ds-actions>.deck-budget-inline{flex:1 0 100%;min-width:0;padding:12px 0 0;border:0}
+.ds-actions>.deck-budget-inline>.field{min-width:0;grid-template-columns:minmax(0,1fr)}
 .ds-versions .seg{width:100%}
 .ds-versions .seg>button{flex:1 1 0}
 @media(max-width:699px){
@@ -426,10 +431,13 @@ details.ds-note-tag{border-radius:14px}details.ds-note-tag>summary{cursor:pointe
  /* The browser keeps room for the clear button even while the box is empty; on a folded Fold (320 to 344 wide) that room
     cut the box's own word. The button comes back with the first letter typed. */
  .deck-toolbar>input[type=search]:placeholder-shown::-webkit-search-cancel-button{display:none}
- .deck-toolbar>.deck-group{grid-column:2;max-width:120px;min-height:44px}
- .deck-toolbar>.deck-add-toggle{grid-column:3;min-height:44px;padding-inline:12px;white-space:nowrap}
+ /* Leave room for “By mana value” and the picker arrow alongside Search and Add. */
+ .deck-toolbar>select.deck-group{grid-column:2;max-width:clamp(132px,39vw,150px);min-height:44px;padding-inline:8px;gap:4px}
+ .deck-toolbar>.deck-add-toggle{grid-column:3;min-height:44px;padding-inline:8px;white-space:nowrap}
+ .deck-toolbar>input[type=search]{padding-inline:8px}
  .deck-toolbar>.deck-chips{grid-column:1/3;display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:6px;min-width:0}
  .deck-toolbar>.deck-chips .deck-chip{flex:none;min-height:40px;padding-inline:12px}
+ .deck-toolbar>.deck-chips .deck-chip:focus-visible{outline-offset:-3px}
  .deck-toolbar>.deck-view-toolbar{grid-column:3;justify-self:end;margin:0}
  .deck-toolbar>.deck-view-toolbar>.small{display:none}
  .deck-toolbar .deck-view-switch button{width:38px;min-height:40px;padding:0}

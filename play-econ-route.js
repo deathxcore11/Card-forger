@@ -412,7 +412,8 @@ export async function progressRoute(request, env, {verifyBearer, fetcher = fetch
       if (!c) return fail('bad_match');
       if (!Object.keys(c).length) return json({counted: false, counters: now});
       const out = await counters.bump('match:' + id, 'match', c);
-      return json({counted: !out?.duplicate, counters: out?.counters || now});
+      if (!out || typeof out.duplicate !== 'boolean' || !out.counters || typeof out.counters !== 'object' || Array.isArray(out.counters)) return fail('not_ready', 503);
+      return json({counted: !out.duplicate, counters: out.counters});
     }
     if (path === 'deeds') {
       // Story deeds the app saw in a won Story battle (story-deeds.js). A battle deed needs that battle
@@ -632,9 +633,19 @@ export async function progressRoute(request, env, {verifyBearer, fetcher = fetch
       return json({paid, rewardSet: set, ...(style ? {style} : {}), refs: await storyRefs(), state: await state()});
     }
     if (path === 'deck') {
-      const cards = Array.isArray(body.cards) ? body.cards.slice(0, 250).map(c => ({name: String(c?.name || '').slice(0, 160), qty: Math.max(1, Math.min(250, Number(c?.qty) || 1)), ...(c?.board === 'side' ? {board: 'side'} : {}), ...(/^[0-9a-f-]{36}$/.test(c?.id || '') ? {id: c.id} : {})})).filter(c => c.name) : [];
-      const id = /^[0-9a-f-]{36}$/i.test(body.id || '') ? body.id : null;
-      const deck = await rpc(env, 'play_save_deck', {p_user: uid, p_id: id, p_name: String(body.name || ''), p_format: String(body.format || ''), p_cards: cards, p_delete: body.delete === true && !!id}, fetcher);
+      // A malformed edit or delete must never turn into an insert. Reject the whole list before any write.
+      const id = typeof body?.id === 'string' && /^[0-9a-f-]{36}$/i.test(body.id) ? body.id : null;
+      if (!id && (body?.id || body?.delete === true)) return fail('bad_deck');
+      const rows = body?.delete === true ? [] : body?.cards;
+      if (!Array.isArray(rows) || rows.length > 250 || rows.some(c =>
+        typeof c?.name !== 'string' || !c.name.trim() || c.name.length > 160 ||
+        !Number.isInteger(c.qty) || c.qty < 1 || c.qty > 250)) return fail('deck_size');
+      const cards = rows.map(c => ({name: c.name, qty: c.qty,
+        ...(c.board === 'side' || c.board === 'commander' ? {board: c.board} : {}),
+        ...(/^[0-9a-f-]{36}$/i.test(c.id || '') ? {id: c.id} : {}),
+        ...(typeof c.set === 'string' && c.set.length <= 12 && typeof c.number === 'string' && c.number.length <= 40
+          ? {set: c.set, number: c.number} : {})}));
+      const deck = await rpc(env, 'play_save_deck', {p_user: uid, p_id: id, p_name: String(body.name || ''), p_format: String(body.format || ''), p_cards: cards, p_delete: body.delete === true}, fetcher);
       return json({deck});
     }
     return fail('unknown', 404);
