@@ -280,7 +280,9 @@ object FoilMaps {
     }
 
     /** A measured map as a shader input: clamped at the edges, bilinear like the site's textures. */
-    fun input(b: Bitmap): Shader = BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { filterMode = BitmapShader.FILTER_MODE_LINEAR }
+    fun input(b: Bitmap): Shader = BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
+        if (android.os.Build.VERSION.SDK_INT >= 33) filterMode = BitmapShader.FILTER_MODE_LINEAR
+    }
     /** Stand-in inputs before a card's maps land (the shader ignores them while u_maps is 0). */
     val blank: Pair<Shader, Shader> by lazy { val b = Bitmap.createBitmap(intArrayOf(-16777216), 1, 1, Bitmap.Config.ARGB_8888); input(b) to input(b) }
 

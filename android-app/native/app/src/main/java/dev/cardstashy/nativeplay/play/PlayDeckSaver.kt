@@ -74,6 +74,6 @@ object PlayDeckSaver {
             scope(); if (scopeKey != start) throw IllegalStateException("The account changed while saving. Review Your decks in the original account.")
             saved[k] = s(copy, "id")!!; job.complete(s(copy, "id")!!); return s(copy, "id")!!
         } catch (e: Exception) { job.completeExceptionally(e); throw e }
-        finally { pending.remove(k); _version.value++ }
+        finally { if (pending[k] === job) pending.remove(k); _version.value++ }
     }
 }

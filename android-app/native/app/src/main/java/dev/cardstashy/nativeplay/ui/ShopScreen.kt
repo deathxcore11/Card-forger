@@ -75,6 +75,7 @@ import com.google.gson.JsonElement
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import dev.cardstashy.nativeplay.account.Http
+import dev.cardstashy.nativeplay.play.CardFacts
 import dev.cardstashy.nativeplay.play.Progress
 import dev.cardstashy.nativeplay.play.SetFacts
 import dev.cardstashy.nativeplay.play.Trunk
@@ -102,6 +103,11 @@ private val bold = TextStyle(fontFamily = Site.Manrope, fontWeight = FontWeight.
 private val h2: TextStyle get() = TextStyle(fontFamily = Type.Cinzel, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = if (AppSettings.theme == "light") Site.Text else Color(0xFFF3E3BD))
 /** isCollectorPack (play-econ-rules.js): the source ends in "collector". */
 private fun collector(p: JsonObject) = Regex("(?:^|:)collector$").containsMatchIn(p.get("source").s() ?: "")
+/** A Collector pack and an ordinary pack of the same set occupy separate shelves. */
+internal fun waitingForPack(s: JsonObject, code: String, collectorOnly: Boolean? = null) = s.objs("packs").filter {
+    it.get("set").s() == code && !it.get("id").s().isNullOrBlank() && (collectorOnly == null || collector(it) == collectorOnly)
+}
+
 private fun price(s: JsonObject) = (s.get("config") as? JsonObject)?.get("packPrice").i().takeIf { it > 0 } ?: 500
 private fun coins(s: JsonObject) = (s.get("wallet") as? JsonObject)?.get("coins").i()
 private fun scryfallImage(id: String, size: String = "normal") =
@@ -122,28 +128,47 @@ fun ShopRoute(onBack: () -> Unit, nav: @Composable () -> Unit, startTab: String 
     preconCacheDir = context.cacheDir; PreconStore.dir = context.cacheDir
     LaunchedEffect(Unit) { Progress.loadCached(); Progress.refresh() }
     LaunchedEffect(Unit) { loadPreconIndex(precon) }
-    val s = state ?: run { Box(Modifier.fillMaxSize().background(Site.Bg), contentAlignment = Alignment.Center) { Text("Opening the Shop…", style = Site.Body) }; return }
+    val s = state ?: run { Box(Modifier.fillMaxSize().background(Site.Bg), contentAlignment = Alignment.Center) { BinderOpening("Opening the Shop…") }; return }
     LaunchedEffect(s) { SetFacts.ensure(Trunk.allSets(s).map { it.code }) }
     val toast = { m: String -> android.widget.Toast.makeText(context, m, android.widget.Toast.LENGTH_SHORT).show() }
     fun setName(code: String) = Trunk.allSets(s).firstOrNull { it.code == code }?.name ?: SetFacts.set(code)?.name ?: code.uppercase()
-    var why: String? = null
-    suspend fun openOne(id: String): PackResult? = runCatching { Progress.open(id) }.onFailure { why = it.message }.getOrNull()?.let { out ->
-        runCatching { packResult(out, setName((out.get("pack") as? JsonObject)?.get("set").s() ?: "")) }.onFailure { why = "Your pack opened. Find the cards in Trunk." }.getOrNull() }
-    fun act(label: String, done: String? = null, block: suspend () -> Unit) {
+    fun act(done: String, block: suspend () -> Unit) {
         if (busy.isNotEmpty()) return
-        scope.launch { runCatching { block() }.onSuccess { done?.let(toast); Feel.perform(view, "success") }.onFailure { toast(it.message ?: "Try again in a moment.") }; Progress.refreshDeeds() }
+        scope.launch {
+            try {
+                block()
+                toast(done)
+                Feel.perform(view, "success")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                toast(e.message ?: "Try again in a moment.")
+            }
+            Progress.refreshDeeds()
+        }
     }
-    val buy = { code: String -> act("buy", "Pack bought. It is waiting in Your packs.") { Progress.buy(code) } }
-    val buySl = { c: JsonObject -> act("sloffer", "${c.get("n").s() ?: "The card"} is yours, in its Secret Lair art.") {
+    val buy = { code: String -> act("Pack bought. It is waiting in Your packs.") { Progress.buy(code) } }
+    val buySl = { c: JsonObject -> act("${c.get("n").s() ?: "The card"} is yours, in its Secret Lair art.") {
         Progress.secretLairCard(c.get("id").s() ?: "", (s.get("secretLairStore") as? JsonObject)?.get("week").s()) } }
     // The pack is on screen the instant it is tapped and gathers power while the server rolls it.
     val openPack = { id: String ->
         if (busy.isEmpty() && opener == null) {
             val code = (s.get("packs") as? JsonArray)?.firstNotNullOfOrNull { (it as? JsonObject)?.takeIf { o -> o["id"].s() == id }?.get("set").s() } ?: ""
-            opener = loadingPack(code, setName(code))
-            scope.launch { val r = openOne(id); if (opener?.note == LOADING) { opener = r; if (r == null) toast(why ?: "That pack didn't open. Try again in a moment.") } }
+            val waiting = loadingPack(code, setName(code))
+            opener = waiting
+            scope.launch {
+                val opened = try {
+                    openPlayPack(id, ::setName)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (opener === waiting) toast(e.message ?: "That pack didn't open. Try again in a moment.")
+                    null
+                }
+                if (opener === waiting) opener = opened
+            }
         }; Unit }
-    val actions = PlayHomeActions(forge = { to, times -> act("forge", "Forged $times ${mapOf("u" to "uncommon", "r" to "rare", "m" to "mythic")[to]} seal${if (times > 1) "s" else ""}.") { Progress.forge(to, times) } })
+    val actions = PlayHomeActions(forge = { to, times -> act("Forged $times ${mapOf("u" to "uncommon", "r" to "rare", "m" to "mythic")[to]} seal${if (times > 1) "s" else ""}.") { Progress.forge(to, times) } })
     // This week's store precons (state.preconStore.files) as the precon list knows them, and what each still needs.
     val owned = remember(s) { Decks.ownedByName(s) }
     val weekly = remember(s) { weeklyPrecons(s) }
@@ -157,7 +182,10 @@ fun ShopRoute(onBack: () -> Unit, nav: @Composable () -> Unit, startTab: String 
         val k = lens.key
         val offer = k?.takeIf { set == null && it.startsWith("sl:") }?.removePrefix("sl:")?.let { id -> (s.get("secretLairStore") as? JsonObject)?.objs("offers")?.firstOrNull { it.get("id").s() == id } }
         if (offer != null) SlOfferCase(s, offer, busy.isNotEmpty(), onBuy = { buySl(offer) })
-        else ShopBottom(s, set ?: k?.takeIf { !it.startsWith("sl:") }?.removePrefix("pack:"), busy.isNotEmpty(), onBuy = buy, onOpen = openPack, onSet = if (set == null) ({ c -> set = c }) else null, onPage = { page = it; set = null })
+        else {
+            val selection = set ?: k?.takeUnless { it.startsWith("sl:") }?.let { if (page == "packs") it else it.removePrefix("pack:") }
+            ShopBottom(s, selection, busy.isNotEmpty(), onBuy = buy, onOpen = openPack, onSet = if (set == null) ({ c -> set = c }) else null, onPage = { page = it; set = null })
+        }
     }
 
     BackHandler(enabled = set != null && calm) { set = null }
@@ -174,13 +202,13 @@ fun ShopRoute(onBack: () -> Unit, nav: @Composable () -> Unit, startTab: String 
             page == "sets" -> EverySet(s, busy.isNotEmpty(), onBack = { page = "shop" }, onSet = { set = it }, onBuy = buy, lens = lens)
             else -> Storefront(s, busy.isNotEmpty(), startTab, weekly, storePrecons, ::needOf, onBack = onBack, onPage = { page = it }, onSet = { set = it }, onBuy = buy, actions = actions, lens = lens,
                 onSecretLair = buySl,
-                onStamp = { id, name -> act("craft", "$name added to your Play collection.") { Progress.craft(id) } }, onCard = { open = it },
+                onStamp = { id, name -> act("$name added to your Play collection.") { Progress.craft(id) } }, onCard = { open = it },
                 onPrecon = { e -> openPrecon(scope, precon, e, toast) })
         }
         Box(Modifier.align(Alignment.BottomCenter)) { nav() }
         }
         // A store precon opens as the Decks tab's precon page, over the Shop, bought with coins only.
-        PreconLayer(precon) { o, back -> PreconPage(s, o, owned, precon, onBack = back, onCard = { n -> open = CardPick(n, "", null, "nonfoil") }, toast = toast, nav = nav, shop = true) }
+        PreconLayer(precon) { o, back -> PreconPage(s, o, owned, precon, onBack = back, onCard = { n -> open = CardPick(n, "", o.rows.firstOrNull { it.name == n && it.id.isNotBlank() }?.id, "nonfoil") }, toast = toast, nav = nav, shop = true) }
         if (precon.opening) Box(Modifier.fillMaxSize().background(Color(0x66000000)), contentAlignment = Alignment.Center) { BrandMark(52.dp) }
         open?.let { pick ->
             CardSheet(pick, s, act = CardSheetActions(merchant = { c, _ -> open = null; set = c }, set = { c -> open = null; set = c }, toast = toast), onClose = { open = null })
@@ -188,11 +216,8 @@ fun ShopRoute(onBack: () -> Unit, nav: @Composable () -> Unit, startTab: String 
         opener?.let { first ->
             val close = { opener = null; scope.launch { Progress.refresh(); Progress.refreshDeeds() }; Unit }
             BackHandler(onBack = close)
-            PackOpening(first, onNext = {
-                val left = (Progress.state.value?.get("packs") as? JsonArray)?.mapNotNull { it as? JsonObject }.orEmpty()
-                val nx = left.firstOrNull { it["set"].s() == first.set } ?: left.firstOrNull()
-                nx?.get("id").s()?.let { openOne(it) }
-            }, onClose = close, onSet = { c -> open = null; set = c })
+            val next = nextWaitingPack(s, first.set)
+            PackOpening(first, onNext = next?.let { id -> suspend { openPlayPack(id, ::setName) } }, onClose = close, onSet = { c -> open = null; set = c })
         }
     }
 }
@@ -431,7 +456,7 @@ private fun FeaturedPack(code: String, name: String, released: String, row: Trun
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Booster(code, name, Modifier.width(118.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("FEATURED", style = TextStyle(fontFamily = Site.Manrope, fontWeight = FontWeight.ExtraBold, fontSize = 11.5.sp, letterSpacing = 2.sp, color = Site.Gold))
+            Text("FEATURED", style = TextStyle(fontFamily = Site.Manrope, fontWeight = FontWeight.ExtraBold, fontSize = 11.5.sp, letterSpacing = 2.sp, color = Color(0xFFE8B95B)))
             Text(name, style = TextStyle(fontFamily = Type.Cinzel, fontWeight = FontWeight.Bold, fontSize = 20.sp, lineHeight = 24.sp, color = Cream), maxLines = 3, overflow = TextOverflow.Ellipsis)
             Text(listOfNotNull(code.uppercase(), released.take(4).ifBlank { null }).joinToString(" · "), style = small.copy(fontSize = 12.5.sp, color = Color(0xFFC9CED6)))
             if (row?.total != null) { ProgressBar(pct)
@@ -560,7 +585,7 @@ private fun YearPlate(year: String) = Row(Modifier.fillMaxWidth().padding(top = 
 /** Your packs (packsMarkup): one tile per set, Collector packs on their own tile in front of the set's ordinary packs. */
 @Composable
 private fun PacksPage(s: JsonObject, busy: Boolean, onBack: () -> Unit, onOpen: (String) -> Unit, lens: LensHost? = null) {
-    val packs = s.objs("packs")
+    val packs = s.objs("packs").filter { !it.get("id").s().isNullOrBlank() }
     val groups = packs.sortedByDescending { collector(it) }.groupBy { (if (collector(it)) "*" else "") + (it.get("set").s() ?: "") }.toList()
     // With a controller in hand the ring starts on the first pack, so the d-pad walks the packs at once (Randall 9 Nov:
     // opened from the bottom screen's Your packs, the d-pad couldn't reach them).
@@ -580,11 +605,16 @@ private fun PacksPage(s: JsonObject, busy: Boolean, onBack: () -> Unit, onOpen: 
         }
         items(groups, key = { it.first }) { (key, list) ->
             val code = list.first().get("set").s() ?: ""
-            Box((if (key == groups.first().first) Modifier.focusRequester(first) else Modifier).then(lens?.let { Modifier.dualLens(it, "pack:$code") } ?: Modifier).padActs(PadActs(a = "Open")).clickable(enabled = !busy) { onOpen(list.first().get("id").s() ?: "") }) {
+            val name = SetFacts.set(code)?.name ?: code.uppercase()
+            val kind = if (key.startsWith("*")) "Collector booster" else "booster"
+            Box((if (key == groups.first().first) Modifier.focusRequester(first) else Modifier)
+                .then(lens?.let { Modifier.dualLens(it, "pack:$key") } ?: Modifier).padActs(PadActs(a = "Open"))
+                .semantics { role = Role.Button; contentDescription = "Open $name $kind, ${list.size} waiting" }
+                .clickable(enabled = !busy) { onOpen(list.first().get("id").s() ?: "") }) {
                 // Collector packs (every card holo): the band says Collector booster and a rainbow sheen runs across (boosterMarkup collector).
                 Booster(code, null, collector = key.startsWith("*"))
                 Box(Modifier.align(Alignment.TopEnd).offset(6.dp, (-6).dp).size(30.dp).clip(CircleShape).background(Site.Gold), contentAlignment = Alignment.Center) {
-                    Text("${list.size}", style = TextStyle(fontFamily = Site.Manrope, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = Color(0xFF2A1C06))) }
+                    Text("${list.size}", style = TextStyle(fontFamily = Site.Manrope, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = Site.GoldInk)) }
             }
         }
     }
@@ -613,37 +643,63 @@ private fun ShopSetRow(r: Trunk.SetRow, waiting: Int, price: Int, canBuy: Boolea
 @Composable
 private fun SealPress(s: JsonObject, busy: Boolean, onStamp: (String, String) -> Unit, onCard: (CardPick) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
-    var finding by remember { mutableStateOf(false) }
+    var submitted by remember { mutableStateOf<String?>(null) }
+    val finding = submitted != null
     var card by remember { mutableStateOf<JsonObject?>(null) }
     var error by remember { mutableStateOf("") }
-    val scope = rememberCoroutineScope()
+    LaunchedEffect(submitted) {
+        val text = submitted ?: return@LaunchedEffect
+        val found = withContext(Dispatchers.IO) {
+            runCatching { Http.call("GET", "https://api.scryfall.com/cards/named?fuzzy=" + java.net.URLEncoder.encode(text, "UTF-8")) as? JsonObject }
+        }
+        if (text != submitted) return@LaunchedEffect
+        card = found.getOrNull()?.takeIf { it.get("object").s() == "card" }
+        error = when {
+            card != null -> ""
+            !found.isFailure || (found.exceptionOrNull() as? Http.Failure)?.status == 404 -> "No card by that name."
+            else -> "Could not search right now. Try again."
+        }
+        submitted = null
+    }
     val shape = RoundedCornerShape(22.dp)
     Column(Modifier.fillMaxWidth().clip(shape).background(if (AppSettings.theme == "light") Color(0x94FFFFFF) else Color(0xCC0D0F14)).border(1.dp, if (AppSettings.theme == "light") Site.GlassLine else Color(0x33D6AD64), shape).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Seal press", style = h2)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Box(Modifier.weight(1f)) { SearchField(query, "Card name") { query = it.take(160) } }
+            Box(Modifier.weight(1f)) { SearchField(query, "Card name") {
+                query = it.take(160)
+                submitted = null
+                card = null
+                error = ""
+            } }
             GoldCta(if (finding) "Finding…" else "Find", enabled = !finding && query.isNotBlank(), radius = 12.dp) {
-                finding = true; error = ""
-                scope.launch {
-                    val got = withContext(Dispatchers.IO) { runCatching { Http.call("GET", "https://api.scryfall.com/cards/named?fuzzy=" + java.net.URLEncoder.encode(query.trim(), "UTF-8")) as? JsonObject } }
-                    card = got.getOrNull()?.takeIf { it.get("object").s() == "card" }
-                    error = when { card != null -> ""; got.isFailure -> "Could not search right now."; else -> "No card by that name." }
-                    finding = false
-                }
+                card = null
+                error = ""
+                submitted = query.trim()
             }
         }
         card?.let { c ->
-            val key = mapOf("common" to "c", "uncommon" to "u", "rare" to "r", "mythic" to "m")[c.get("rarity").s()] ?: "r"
-            val have = s.objs("cards").firstOrNull { it.get("o").s() == c.get("oracle_id").s() }?.get("c").i()
-            val seals = (s.get("wallet") as? JsonObject)?.get("seal_$key").i()
+            val name = c.get("name").s().orEmpty()
+            val oracle = c.get("oracle_id").s()
+            val have = Trunk.owned(s, name, oracle)
+            val craft = Trunk.craft(s, name, c)
             val img = (c.get("image_uris") as? JsonObject)?.get("normal").s() ?: (c.objs("card_faces").firstOrNull()?.get("image_uris") as? JsonObject)?.get("normal").s()
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                CardPicture(img, null, null, Modifier.width(110.dp).aspectRatio(.716f).clickable { onCard(CardPick(c.get("name").s() ?: "", c.get("oracle_id").s() ?: "", c.get("id").s(), "nonfoil")) })
+                CardPicture(img, null, null, Modifier.width(110.dp).aspectRatio(.716f)
+                    .semantics { role = Role.Button; contentDescription = "Open $name" }
+                    .clickable { CardFacts.add(listOf(c)); onCard(CardPick(name, oracle.orEmpty(), c.get("id").s(), "nonfoil")) })
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(c.get("name").s() ?: "", style = bold)
+                    Text(name, style = bold)
                     Text("$have of 4 owned", style = small)
-                    GoldCta(if (have >= 4) "All 4 owned" else "Stamp it", enabled = have < 4 && seals > 0 && !busy, radius = 12.dp, leading = { Icon(SiteIcons.Seals.getValue(key), 18.dp) }) {
-                        onStamp(c.get("id").s() ?: "", c.get("name").s() ?: "") }
+                    when {
+                        have >= 4 -> Text("All 4 owned", style = small)
+                        craft == null -> Text("This printing can't be stamped.", style = small)
+                        else -> {
+                            if (craft.seals < 1) Text("You need 1 ${craft.label} seal.", style = small)
+                            GoldCta("Stamp it", enabled = craft.seals > 0 && !busy, radius = 12.dp, leading = { Icon(SiteIcons.Seals.getValue(craft.seal), 18.dp) }) {
+                                if (card === c) onStamp(craft.id, name)
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -653,12 +709,19 @@ private fun SealPress(s: JsonObject, busy: Boolean, onStamp: (String, String) ->
 
 // ---------------------------------------------------------------- the Play set lens (views.js setPage, lens = play)
 
-private data class LensCard(val id: String, val oracle: String, val name: String, val number: String, val rarity: String, val image: String)
+private data class LensCard(val id: String, val oracle: String, val name: String, val number: String, val rarity: String, val image: String,
+                            val saved: JsonObject? = null) {
+    fun pick(): CardPick {
+        // Reuse the downloaded printing for the sheet without another network request.
+        if (saved != null && CardFacts.print(id) == null) CardFacts.add(listOf(saved))
+        return CardPick(name, oracle, id, "nonfoil")
+    }
+}
 
 private val gray = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
 /** A set's printings as they arrive: [total] from the first page, [name] the set's own (Scryfall set_name), [done] when the last page is in. */
 private class LensLoad(val cards: List<LensCard>, val total: Int, val name: String?, val done: Boolean, val partial: Boolean = false)
-private val setCache = HashMap<String, LensLoad>()
+private val setCache = java.util.concurrent.ConcurrentHashMap<String, LensLoad>()
 
 /** One search page; Scryfall's 429 (too many requests), a 5xx or a dropped connection is tried again with a growing wait. */
 private suspend fun page(url: String): JsonObject? {
@@ -680,9 +743,12 @@ private suspend fun page(url: String): JsonObject? {
 private suspend fun setCards(code: String, each: suspend (LensLoad) -> Unit = {}): LensLoad = setCache[code] ?: withContext(Dispatchers.IO) {
     val out = ArrayList<LensCard>()
     val start = "https://api.scryfall.com/cards/search?order=set&unique=prints&q=" + java.net.URLEncoder.encode("e:$code game:paper", "UTF-8")
-    // Offline, a set this phone already saved (art/ThumbStore) still opens, from its saved printings.
-    val first = runCatching { page(start) }.getOrNull() ?: return@withContext dev.cardstashy.nativeplay.art.ThumbStore.savedSet(code).map { lens(it) }
-        .let { LensLoad(it, it.size, null, true) }.also { if (it.cards.isNotEmpty()) setCache[code] = it }
+    // Show a completed download immediately, even when the network is slow or unavailable.
+    val saved = dev.cardstashy.nativeplay.art.ThumbStore.savedSet(code).takeIf { it.isNotEmpty() }?.let { prints ->
+        LensLoad(prints.map { lens(it).copy(saved = it) }, prints.size, prints.first().get("set_name").s(), true)
+    }
+    if (saved != null) each(saved)
+    val first = runCatching { page(start) }.getOrNull() ?: return@withContext saved ?: LensLoad(emptyList(), 0, null, true)
     val total = first.get("total_cards").i(); val name = first.objs("data").firstOrNull()?.get("set_name").s()
     var next: JsonObject? = first; var partial = false
     while (true) {
@@ -690,11 +756,12 @@ private suspend fun setCards(code: String, each: suspend (LensLoad) -> Unit = {}
         pg.objs("data").forEach { c -> out += lens(c) }
         val url = if (pg.get("has_more").b()) pg.get("next_page").s() else null
         if (url == null) break
-        each(LensLoad(out.toList(), maxOf(total, out.size), name, false))
+        if (saved == null) each(LensLoad(out.toList(), maxOf(total, out.size), name, false))
         kotlinx.coroutines.delay(100) // Scryfall asks for 50-100 ms between requests
         next = runCatching { page(url) }.getOrNull()
         if (next == null) partial = true
     }
+    if (saved != null && (partial || out.isEmpty())) return@withContext saved
     LensLoad(out.toList(), if (partial) maxOf(total, out.size) else out.size, name, true, partial).also { if (!partial && it.cards.isNotEmpty()) setCache[code] = it }
 }
 
@@ -715,10 +782,11 @@ private fun SetLens(s: JsonObject, code: String, busy: Boolean, onBack: () -> Un
     val owned = remember(s) { s.objs("cards").associate { (it.get("o").s() ?: "") to it.get("c").i() } }
     // Offline art plan: the first visit saves the whole set's thumbnails quietly, so the grid is instant from then on.
     LaunchedEffect(code) { dev.cardstashy.nativeplay.art.ThumbStore.ensureSet(code) }
-    val waiting = s.objs("packs").filter { it.get("set").s() == code }
+    val waiting = waitingForPack(s, code)
     val sold = s.objs("shop").any { it.get("code").s() == code } || (s.get("rewardSet") as? JsonObject)?.get("code").s() == code
     // A controller: X buys this set's pack from anywhere on the page.
-    PadScreen(remember(sold, busy, code) { PadActs(x = if (sold && !busy) PadAct("Buy a pack") { onBuy() } else null) })
+    val canBuy = sold && !busy && coins(s) >= price(s)
+    PadScreen(remember(canBuy, code) { PadActs(x = if (canBuy) PadAct("Buy a pack") { onBuy() } else null) })
     // Two screens: the bottom follows the ring. On a card it shows that card (how many you have, its rarity, what crafting it
     // takes); anywhere else the set's pack case (your progress, price, packs waiting), so the top drops its own copy of those.
     val dual = DualScreen.active
@@ -728,7 +796,7 @@ private fun SetLens(s: JsonObject, code: String, busy: Boolean, onBack: () -> Un
         val wallet: (@Composable () -> Unit)? = purse?.let { p -> { PurseRow(p, { }, { }, { }) } }
         ShowcaseLens(lens.key) { k ->
             val c = k?.removePrefix("card:")?.let { id -> cards?.firstOrNull { it.id == id } }
-            if (c != null) ShopCardCase(s, c, owned[c.oracle] ?: 0, wallet) { onCard(CardPick(c.name, c.oracle, c.id, "nonfoil")) }
+            if (c != null) ShopCardCase(s, c, owned[c.oracle] ?: 0, wallet) { onCard(c.pick()) }
             else ShopPackCase(s, code, busy, wallet, { onBuy() }, onOpen, null)
         }
     }
@@ -736,10 +804,12 @@ private fun SetLens(s: JsonObject, code: String, busy: Boolean, onBack: () -> Un
     var filter by rememberSaveable(code) { mutableStateOf("all") }
     var rarity by rememberSaveable(code) { mutableStateOf("") }
     // Until the list arrives (or if it can't), the numbers come from the set row, never "0 of 0".
-    val distinct = cards?.takeIf { it.isNotEmpty() }?.map { it.oracle }?.toSet()
+    val distinct = remember(load) {
+        load?.takeIf { it.done && !it.partial }?.cards?.mapNotNull { it.oracle.ifBlank { null } }?.toSet()?.takeIf { it.isNotEmpty() }
+    }
     val have = distinct?.count { (owned[it] ?: 0) > 0 } ?: (row?.owned ?: 0)
-    val total = distinct?.size ?: row?.total ?: 0
-    val pct = if (total > 0) have.toFloat() / total else 0f
+    val total = distinct?.size ?: row?.total?.takeIf { it > 0 && it >= have }
+    val pct = if (total != null) have.toFloat() / total else 0f
     val q = query.trim().lowercase()
     val shown = cards.orEmpty().filter { c -> val n = owned[c.oracle] ?: 0
         (q.isEmpty() || c.name.lowercase().contains(q)) && (rarity.isEmpty() || c.rarity == rarity) && when (filter) { "owned" -> n > 0; "missing" -> n == 0; else -> true } }
@@ -755,15 +825,18 @@ private fun SetLens(s: JsonObject, code: String, busy: Boolean, onBack: () -> Un
                         if (sold || waiting.isNotEmpty()) Booster(code, name, Modifier.width(120.dp))
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("YOUR COLLECTION", style = Site.Eyebrow)
-                            Text("${"%,d".format(have)} of ${"%,d".format(total)} unique cards", style = bold)
-                            ProgressBar(pct)
-                            Text("${(pct * 100).toInt()}%", style = h2.copy(fontSize = 22.sp, color = Site.Gold))
+                            if (total == null) Text("${"%,d".format(have)} owned", style = bold)
+                            else {
+                                Text("${"%,d".format(have)} of ${"%,d".format(total)} unique cards", style = bold)
+                                ProgressBar(pct)
+                                Text("${(pct * 100).toInt()}%", style = h2.copy(fontSize = 22.sp, color = Site.Gold))
+                            }
                         }
                     }
                     // Stacked full width so neither label is ever cut on a narrow phone.
                     if (!dual) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         if (waiting.isNotEmpty()) GoldCta(if (waiting.size == 1) "Open your pack" else "Open a pack · ${waiting.size} waiting", Modifier.fillMaxWidth(), enabled = !busy) { onOpen(waiting.first().get("id").s() ?: "") }
-                        if (sold) GoldCta("Buy a pack · %,d".format(price(s)), Modifier.fillMaxWidth(), enabled = !busy && coins(s) >= price(s), muted = waiting.isNotEmpty(),
+                        if (sold) GoldCta("Buy a pack · %,d".format(price(s)), Modifier.fillMaxWidth(), enabled = canBuy, muted = waiting.isNotEmpty(),
                             leading = { Icon(SiteIcons.Coin, 16.dp) }, onClick = onBuy)
                     }
                     SearchField(query, "Search this set") { query = it }
@@ -788,12 +861,12 @@ private fun SetLens(s: JsonObject, code: String, busy: Boolean, onBack: () -> Un
             }
             items(shown, key = { it.id }) { c ->
                 val n = owned[c.oracle] ?: 0
-                Column(Modifier.dualLens(lens, "card:" + c.id).padActs(PadActs(a = "Open", y = PlayInspect.act(c.image))).clickable { onCard(CardPick(c.name, c.oracle, c.id, "nonfoil")) }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(Modifier.dualLens(lens, "card:" + c.id).padActs(PadActs(a = "Open", y = PlayInspect.act(c.image))).clickable { onCard(c.pick()) }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Box {
                         coil3.compose.AsyncImage(c.image, c.name, imageLoader = dev.cardstashy.nativeplay.art.CardArt.loader, contentScale = ContentScale.Crop,
                             colorFilter = if (n == 0) gray else null, alpha = if (n == 0) .72f else 1f,
                             modifier = Modifier.fillMaxWidth().aspectRatio(.716f).clip(RoundedCornerShape(7.dp)).background(Color(0xFF1F232B)))
-                        if (n > 0) Text("×$n", style = small.copy(fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF2A1C06)),
+                        if (n > 0) Text("×$n", style = small.copy(fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Site.GoldInk),
                             modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).clip(RoundedCornerShape(8.dp)).background(Site.Gold).padding(horizontal = 6.dp, vertical = 1.dp))
                     }
                     Text("#${c.number} ${c.name}", style = small.copy(fontSize = 11.sp, color = if (n > 0) Ink else Site.Muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -815,23 +888,29 @@ private fun SetLens(s: JsonObject, code: String, busy: Boolean, onBack: () -> Un
 internal fun ShopBottom(s: JsonObject, code: String?, busy: Boolean, onBuy: (String) -> Unit, onOpen: (String) -> Unit, onSet: ((String) -> Unit)?, onPage: (String) -> Unit) {
     val purse = dev.cardstashy.nativeplay.play.PlayMath.purse(s)
     val wallet: (@Composable () -> Unit)? = purse?.let { p -> { PurseRow(p, { }, { }, { onPage("packs") }) } }
-    ShowcaseLens(code) { c -> if (c != null) ShopPackCase(s, c, busy, wallet, onBuy, onOpen, onSet) else ShopStoreCase(s, wallet, onPage) }
+    ShowcaseLens(code) { key ->
+        if (key == null) ShopStoreCase(s, wallet, onPage)
+        else {
+            val group = key.takeIf { it.startsWith("pack:") }?.removePrefix("pack:")
+            ShopPackCase(s, group?.removePrefix("*") ?: key, busy, wallet, onBuy, onOpen, onSet, collectorOnly = group?.startsWith("*"))
+        }
+    }
 }
 
 @Composable
-private fun ShopPackCase(s: JsonObject, code: String, busy: Boolean, wallet: (@Composable () -> Unit)?, onBuy: (String) -> Unit, onOpen: (String) -> Unit, onSet: ((String) -> Unit)?) {
+private fun ShopPackCase(s: JsonObject, code: String, busy: Boolean, wallet: (@Composable () -> Unit)?, onBuy: (String) -> Unit, onOpen: (String) -> Unit, onSet: ((String) -> Unit)?, collectorOnly: Boolean? = null) {
     val row = remember(s, code) { Trunk.allSets(s).firstOrNull { it.code == code } }
     val name = row?.name?.takeIf { it != code.uppercase() } ?: SetFacts.set(code)?.name ?: code.uppercase()
-    val waiting = s.objs("packs").filter { it.get("set").s() == code }
-    val sold = s.objs("shop").any { it.get("code").s() == code } || (s.get("rewardSet") as? JsonObject)?.get("code").s() == code
+    val waiting = waitingForPack(s, code, collectorOnly)
+    val sold = collectorOnly != true && (s.objs("shop").any { it.get("code").s() == code } || (s.get("rewardSet") as? JsonObject)?.get("code").s() == code)
     val price = price(s); val coins = coins(s)
     val buttons = buildList {
         if (waiting.isNotEmpty()) add(CaseButton("A", if (waiting.size == 1) "Open your pack" else "Open a pack", gold = true, enabled = !busy, weight = 1.3f) { onOpen(waiting.first().get("id").s() ?: "") })
         if (sold) add(CaseButton("X", "Buy · %,d".format(price), gold = waiting.isEmpty(), enabled = !busy && coins >= price) { onBuy(code) })
         if (onSet != null) add(CaseButton(if (waiting.isEmpty()) "A" else null, "The set") { onSet(code) })
     }
-    ShowcaseCase(listOfNotNull("Pack", code.uppercase(), row?.released?.take(4)?.ifBlank { null }).joinToString(" · "), name, trailing = wallet, heroWeight = .3f, buttons = buttons,
-        hero = { if (sold || waiting.isNotEmpty()) Booster(code, name, Modifier.align(Alignment.Center).padding(14.dp).fillMaxWidth()) }) {
+    ShowcaseCase(listOfNotNull(if (collectorOnly == true) "Collector pack" else "Pack", code.uppercase(), row?.released?.take(4)?.ifBlank { null }).joinToString(" · "), name, trailing = wallet, heroWeight = .3f, buttons = buttons,
+        hero = { if (sold || waiting.isNotEmpty()) Booster(code, name, Modifier.align(Alignment.Center).padding(14.dp).fillMaxWidth(), collector = collectorOnly == true) }) {
         val total = row?.total
         if (total != null && total > 0) {
             val pct = row.owned.toFloat() / total
@@ -841,7 +920,8 @@ private fun ShopPackCase(s: JsonObject, code: String, busy: Boolean, wallet: (@C
         if (sold) Row(horizontalArrangement = Arrangement.spacedBy(26.dp)) {
             CaseFact("Price", "%,d coins".format(price))
             CaseFact(if (coins >= price) "After buying" else "You need", if (coins >= price) "%,d left".format(coins - price) else "%,d more".format(price - coins))
-        } else CaseFact("At the Merchant", "Not on the shelf this week")
+        } else if (collectorOnly == true) CaseFact("Collector pack", "Every card is holo")
+        else CaseFact("At the Merchant", "Not on the shelf this week")
         if (waiting.isNotEmpty()) CaseFact("Waiting to open", if (waiting.size == 1) "1 pack of this set" else "${waiting.size} packs of this set")
     }
 }
@@ -852,15 +932,16 @@ private fun SlOfferCase(s: JsonObject, c: JsonObject, busy: Boolean, onBuy: () -
     val (was, price) = slPrice(c, s.get("config") as? JsonObject)
     val coins = coins(s)
     val have = s.objs("cards").any { it.get("o").s() == c.get("o").s() }
+    val owned = s.objs("styles").any { it.get("id").s() == c.get("id").s() }
     val purse = dev.cardstashy.nativeplay.play.PlayMath.purse(s)
     ShowcaseCase("Secret Lair" + if (c.get("off").i() > 0) " · On sale" else "", c.get("n").s() ?: "", trailing = purse?.let { p -> { PurseRow(p, { }, { }, { }) } }, heroWeight = .42f,
-        buttons = listOf(CaseButton("X", "Buy · %,d".format(price), gold = true, enabled = !busy && coins >= price, run = onBuy)),
+        buttons = if (owned) emptyList() else listOf(CaseButton("X", "Buy · %,d".format(price), gold = true, enabled = !busy && coins >= price, run = onBuy)),
         hero = { CardPicture(scryfallImage(c.get("id").s() ?: ""), null, null, Modifier.align(Alignment.Center).padding(10.dp).fillMaxHeight().aspectRatio(.716f), RoundedCornerShape(10.dp), ContentScale.Crop) }) {
-        Row(horizontalArrangement = Arrangement.spacedBy(26.dp)) {
+        if (!owned) Row(horizontalArrangement = Arrangement.spacedBy(26.dp)) {
             CaseFact("Price", if (was > price) "%,d coins (was %,d)".format(price, was) else "%,d coins".format(price))
             CaseFact(if (coins >= price) "After buying" else "You need", if (coins >= price) "%,d left".format(coins - price) else "%,d more".format(price - coins))
         }
-        CaseFact("In your Trunk", if (have) "You have this card in another art" else "Not yet")
+        CaseFact("In your Trunk", when { owned -> "Yours in this art"; have -> "You have this card in another art"; else -> "Not yet" })
     }
 }
 

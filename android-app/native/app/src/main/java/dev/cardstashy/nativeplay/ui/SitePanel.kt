@@ -218,7 +218,7 @@ fun SiteGlass(m: SitePanelModel, ui: SiteUi, backdrop: androidx.compose.ui.graph
     androidx.compose.ui.layout.Layout(content = {
         Column(Modifier
             .graphicsLayer { alpha = rise.value; val s = .98f + .02f * rise.value; scaleX = s; scaleY = s; translationY = (1f - rise.value) * 6.dp.toPx() }
-            .then(if (lightNow) Modifier.cssShadow(Color(0x1A24364B), 38.dp, 12.dp, 0.dp, 20.dp) else Modifier.cssShadow(Color(0x99000000), 70.dp, 16.dp, 0.dp, 20.dp))
+            .then(if (lightNow) Modifier.cssShadow(Color(0x1A24364B), 38.dp, 12.dp, 0.dp, 20.dp) else Modifier.cssShadow(Color.Black.copy(alpha = .6f), 70.dp, 16.dp, 0.dp, 20.dp))
             .onGloballyPositioned { at = it.positionInRoot() }
             .clip(shape)
             .drawBehind {
@@ -578,7 +578,7 @@ private fun textCtx(n: SiteNode, ctx: Ctx): Ctx {
     if (n.has("pwp-lead")) c = c.size(14.72f, 1.45f)
     if (n.has("pwp-foot")) c = c.size(11.2f).color(Site.Muted)
     if (n.tag == "b" && ctx.parentHas("pwp-match")) c = c.size(15.2f)
-    if (n.tag == "h4" && ctx.inside("pwp-pc")) c = c.copy(style = c.style.copy(fontSize = 10.88.sp, lineHeight = (10.88f * c.line).sp, letterSpacing = 1.306.sp,
+    if (n.tag == "h4" && ctx.inside("pwp-pc")) c = c.copy(style = c.style.copy(fontSize = 11.sp, lineHeight = (10.88f * c.line).sp, letterSpacing = 1.306.sp,
         color = if (ctx.parentHas("pwp-pro")) Good else Bad), upper = true)
     if (n.has("foot")) c = c.size(12f).color(Site.Faint)
     // .scout-row h3: .78rem, .08em, upper case, muted; its p 1.55. .pw-cap p, .pw-issue p, .pw-field p 1.45. .pw-cards .82rem / 1.6 muted.
@@ -1170,7 +1170,7 @@ private fun fold(b: AnnotatedString.Builder, kids: List<Any>, ui: SiteUi, ctx: C
             n.tag == "em" || n.tag == "i" -> b.withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { kids(upper) }
             n.has("eyebrow") -> b.withStyle(SpanStyle(fontSize = 11.sp, letterSpacing = 1.32.sp, color = Site.Muted, fontWeight = FontWeight(700))) { kids(true) }
             // .pwp-card small: .76rem muted, anywhere in a Power card.
-            n.tag == "small" && ctx.inside("pwp-card") -> b.withStyle(SpanStyle(fontSize = 12.16.sp, color = Site.Muted)) { kids(upper) }
+            n.tag == "small" && ctx.inside("pwp-card") -> b.withStyle(SpanStyle(fontSize = 12.sp, color = Site.Muted)) { kids(upper) }
             n.tag == "small" -> b.withStyle(SpanStyle(fontSize = (ctx.px * .833f).sp, color = if (n.has("muted")) Site.Muted else Color.Unspecified)) { kids(upper) }
             // .ingredient .muted.small: a block of its own, 12 (a score row's "0 / 22" under its name).
             n.has("muted") && n.has("small") && ctx.inside("ingredient") -> { b.append("\n"); lastSpace = true; b.withStyle(SpanStyle(fontSize = 12.sp, color = Site.Muted)) { kids(upper) } }
@@ -1302,7 +1302,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.chestOrb(hero: Bool
             maskFilter = android.graphics.BlurMaskFilter(blur.dp.toPx() / 2f, android.graphics.BlurMaskFilter.Blur.NORMAL) }
         cv.nativeCanvas.drawCircle(c.x, c.y + dy.dp.toPx(), r, paint)
     }
-    if (hero) soft(Color(0x55E8CE87), 26f, 0f) else soft(Color(0xAA000000), 18f, 8f)
+    if (hero) soft(Color(0x55E8CE87), 26f, 0f) else soft(Color.Black.copy(alpha = .667f), 18f, 8f)
     drawCircle(ChestNight, r + (if (hero) 5f else 4f).dp.toPx(), c)
     drawCircle(if (hero) ChestGold else Color(0xFFB8913F), r + (if (hero) 2f else 1.5f).dp.toPx(), c)
     val far = kotlin.math.hypot(size.width * .65f, size.height * .72f)
@@ -1581,7 +1581,7 @@ private fun PwpPill(n: SiteNode) {
 @Composable
 private fun PwpTrack(mark: Modifier, height: Dp, pct: Float, round: Boolean, fill: (Float) -> Brush) {
     val track = Site.Surface2
-    androidx.compose.foundation.Canvas(mark.fillMaxWidth().height(height).clip(RoundedCornerShape(9.dp))) {
+    androidx.compose.foundation.Canvas(mark.fillMaxWidth().height(height).clip(RoundedCornerShape(Rule.Radius.Card))) {
         drawRect(track)
         val w = size.width * pct.coerceIn(0f, 100f) / 100f
         if (w <= 0f) return@Canvas
@@ -1662,7 +1662,7 @@ private fun PwpTiles(n: SiteNode, ui: SiteUi, mark: Modifier) {
 @Composable
 private fun PwpSplit(n: SiteNode, mark: Modifier) {
     val parts = n.elements.filter { it.tag == "i" }.map { (styleNum(it["style"], "width") ?: 0f) to (styleInk(it["style"]) ?: Site.Gold) }
-    androidx.compose.foundation.Canvas(mark.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(9.dp))) {
+    androidx.compose.foundation.Canvas(mark.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(Rule.Radius.Card))) {
         val g = 2.dp.toPx(); val base = parts.map { it.first / 100f * size.width }
         val sum = base.sum(); val over = sum + g * maxOf(0, parts.size - 1) - size.width
         var x = 0f
@@ -2328,31 +2328,40 @@ private fun MetricsTable(n: SiteNode, ui: SiteUi, ctx: Ctx, mark: Modifier) {
         val texts = listOf(head.getOrNull(i)?.text()?.uppercase() to th) + rows.map { r -> r.elements.filter { it.tag == "td" }.getOrNull(i).let { c -> c?.text() to (c?.let { cell(it) } ?: td) } }
         with(density) { (texts.maxOf { (t, st) -> if (t == null) 0 else measure.measure(t, st, maxLines = 1).size.width }.toDp() + 8.dp) }
     }
+    // Preserve a readable label column (e.g. "Power" beside two "Unavailable" figures).
+    // On narrow screens scroll all rows together so headings stay above their figures.
+    val firstLabel = rows.mapNotNull { row ->
+        row.elements.firstOrNull { it.tag == "td" }?.takeIf { it.elements.isEmpty() }?.text()
+    }.flatMap { it.split(' ') }.maxOfOrNull { measure.measure(it, td, maxLines = 1).size.width } ?: 0
+    val firstHeader = measure.measure(head.firstOrNull()?.text().orEmpty().uppercase(), th, maxLines = 1).size.width
+    val minimum = with(density) { maxOf(firstLabel, firstHeader).toDp() + 10.dp } + widths.fold(0.dp, Dp::plus)
     val line = Site.Line
-    Column(mark.fillMaxWidth()) {
-        if (head.isNotEmpty()) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-            head.forEachIndexed { i, h ->
-                val m = if (i == 0) Modifier.weight(1f) else Modifier.width(widths[i - 1])
-                Text(h.text().uppercase(), m.padding(horizontal = 4.dp, vertical = 6.dp), style = th, textAlign = if (h.has("num")) TextAlign.End else TextAlign.Start, maxLines = 1)
+    BoxWithConstraints(mark.fillMaxWidth()) {
+        Column(if (minimum > maxWidth) Modifier.horizontalScroll(rememberScrollState()).width(minimum) else Modifier.fillMaxWidth()) {
+            if (head.isNotEmpty()) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                head.forEachIndexed { i, h ->
+                    val m = if (i == 0) Modifier.weight(1f) else Modifier.width(widths[i - 1])
+                    Text(h.text().uppercase(), m.padding(horizontal = 4.dp, vertical = 6.dp), style = th, textAlign = if (h.has("num")) TextAlign.End else TextAlign.Start, maxLines = 1)
+                }
             }
-        }
-        rows.forEach { r ->
-            Row(Modifier.fillMaxWidth().drawBehind { drawLine(line, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) }, verticalAlignment = Alignment.CenterVertically) {
-                r.elements.filter { it.tag == "td" }.forEachIndexed { i, c ->
-                    val m = (if (i == 0) Modifier.weight(1f) else Modifier.width(widths.getOrElse(i - 1) { 48.dp })).padding(horizontal = 4.dp, vertical = 8.dp)
-                    if (c.has("num")) Text(c.text(), m, style = cell(c), textAlign = TextAlign.End, maxLines = 1, softWrap = false)
-                    else Column(m) {
-                        c.elements.filter { it.tag == "button" || it.tag == "a" }.forEach { b ->
-                            Text(b.text(), Modifier.clickable { ui.tap(b.id) }.semantics { role = Role.Button }, style = cssType(13.5f, 600, 19.6f, Site.Gold)) }
-                        c.elements.firstOrNull { it.has("role-chips") }?.elements?.takeIf { it.isNotEmpty() }?.let { chips ->
-                            FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                chips.forEach { rc ->
-                                    Box(Modifier.clip(RoundedCornerShape(99.dp)).then(accent?.let { Modifier.background(it.copy(alpha = .16f)) } ?: Modifier).padding(horizontal = 7.dp, vertical = 2.dp)) {
-                                        Text(rc.text(), style = cssType(10.88f, 400, 15.8f, Site.Text), maxLines = 1) }
+            rows.forEach { r ->
+                Row(Modifier.fillMaxWidth().drawBehind { drawLine(line, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) }, verticalAlignment = Alignment.CenterVertically) {
+                    r.elements.filter { it.tag == "td" }.forEachIndexed { i, c ->
+                        val m = (if (i == 0) Modifier.weight(1f) else Modifier.width(widths.getOrElse(i - 1) { 48.dp })).padding(horizontal = 4.dp, vertical = 8.dp)
+                        if (c.has("num")) Text(c.text(), m, style = cell(c), textAlign = TextAlign.End, maxLines = 1, softWrap = false)
+                        else Column(m) {
+                            c.elements.filter { it.tag == "button" || it.tag == "a" }.forEach { b ->
+                                Text(b.text(), Modifier.clickable { ui.tap(b.id) }.semantics { role = Role.Button }, style = cssType(13.5f, 600, 19.6f, Site.Gold)) }
+                            c.elements.firstOrNull { it.has("role-chips") }?.elements?.takeIf { it.isNotEmpty() }?.let { chips ->
+                                FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    chips.forEach { rc ->
+                                        Box(Modifier.clip(RoundedCornerShape(99.dp)).then(accent?.let { Modifier.background(it.copy(alpha = .16f)) } ?: Modifier).padding(horizontal = 7.dp, vertical = 2.dp)) {
+                                            Text(rc.text(), style = cssType(10.88f, 400, 15.8f, Site.Text), maxLines = 1) }
+                                    }
                                 }
                             }
+                            c.kids.filterIsInstance<String>().joinToString("").trim().takeIf { it.isNotEmpty() }?.let { Text(it, style = td) }
                         }
-                        c.kids.filterIsInstance<String>().joinToString("").trim().takeIf { it.isNotEmpty() }?.let { Text(it, style = td) }
                     }
                 }
             }
@@ -2431,7 +2440,7 @@ private fun WikiSearchPill(n: SiteNode, ui: SiteUi, mark: Modifier) {
     // The line is the game's accent (Yu-Gi-Oh!'s violet, Pokémon's), as the site's --gold is per game.
     val gold = LocalGameGold.current
     val style = cssType(16f, 400, 23.2f, Site.Text)
-    Box(mark.fillMaxWidth().heightIn(min = 76.dp).cssShadow(Color(0x44000000), 32.dp, 10.dp, 0.dp, 25.dp).clip(shape)
+    Box(mark.fillMaxWidth().heightIn(min = 76.dp).cssShadow(Color.Black.copy(alpha = .267f), 32.dp, 10.dp, 0.dp, 25.dp).clip(shape)
         .background(if (light) androidx.compose.ui.graphics.SolidColor(Site.Surface) else Brush.linearGradient(listOf(Color(0xE81B202D), Color(0xEF131720)), start = Offset.Zero, end = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY)))
         .border(1.dp, gold.copy(alpha = .7f), shape), contentAlignment = Alignment.CenterStart) {
         androidx.compose.foundation.text.BasicTextField(text, { text = it; ui.type(f.id, it) }, Modifier.fillMaxWidth().heightIn(min = 48.dp)
@@ -2455,7 +2464,7 @@ private fun WikiSearchPill(n: SiteNode, ui: SiteUi, mark: Modifier) {
 @Composable
 private fun WikiSuggestions(n: SiteNode, ui: SiteUi, ctx: Ctx, mark: Modifier) {
     val shape = RoundedCornerShape(20.dp)
-    Column(mark.fillMaxWidth().padding(top = 8.dp).cssShadow(Color(0xEE000000), 50.dp, 24.dp, (-18).dp, 20.dp).clip(shape)
+    Column(mark.fillMaxWidth().padding(top = 8.dp).cssShadow(Color.Black.copy(alpha = .933f), 50.dp, 24.dp, (-18).dp, 20.dp).clip(shape)
         .background(if (light) androidx.compose.ui.graphics.SolidColor(Site.Surface) else Brush.verticalGradient(listOf(Color(0xFF1D1F29), Color(0xFF12141B))))
         .border(1.dp, LocalGameGold.current.copy(alpha = .32f), shape).padding(8.dp)) {
         Blocks(n.kids, ui, ctx.under(n), padded = false)

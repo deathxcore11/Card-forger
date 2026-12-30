@@ -76,6 +76,127 @@ class WorkspaceSyncTest {
     private fun lot(o: JsonObject, id: String) = o.getAsJsonArray("collection").map { it.asJsonObject }.firstOrNull { it["id"].asString == id }
     private fun plus(id: String) = JsonObject().apply { addProperty("game", "mtg"); addProperty("lot", id); addProperty("delta", "1") }
 
+    @Test fun aLateReceiptDoesNotRollBackANewerMerge() = runBlocking {
+        val acct = Account(5, fx("qty-plus.json")["before"].toString())
+        WorkspaceSync.fromAccount(c, u, acct.revision, acct.data)
+        tap("cardOwnedQty", plus("l1"))
+        WorkspaceSync.rows = object : WorkspaceSync.Rows by acct {
+            override suspend fun write(userId: String, revision: Long, data: String): Long? {
+                val ack = acct.write(userId, revision, data)
+                acct.edit { lot(it, "l2")!!.addProperty("qty", 13) }
+                WorkspaceSync.fromAccount(c, userId, acct.revision, acct.data)
+                return ack
+            }
+        }
+        WorkspaceSync.pushNow(c)
+        assertEquals(7, WorkspaceSync.readMeta(c, u)!!.revision)
+        assertEquals(acct.data, File(c.filesDir, "sync-baseline-$u.json").readText())
+        assertEquals(13, lot(JsonParser.parseString(Decks.deviceFile(c, u).readText()).asJsonObject, "l2")!!["qty"].asInt)
+    }
+
+    @Test fun tapWhileAPatchIsInFlightStaysDirtyUntilTheNextReceipt() = runBlocking {
+        val acct = Account(5, fx("qty-plus.json")["before"].toString())
+        WorkspaceSync.fromAccount(c, u, acct.revision, acct.data)
+        tap("cardOwnedQty", plus("l1"))
+        WorkspaceSync.rows = object : WorkspaceSync.Rows by acct {
+            override suspend fun write(userId: String, revision: Long, data: String): Long? {
+                tap("cardOwnedQty", plus("l1"))
+                return acct.write(userId, revision, data)
+            }
+        }
+        WorkspaceSync.pushNow(c)
+        assertTrue(WorkspaceSync.readMeta(c, u)!!.dirty)
+        assertEquals(WorkspaceSync.State.WAITING, WorkspaceSync.status.value.state)
+        assertEquals(3, lot(acct.json(), "l1")!!["qty"].asInt)
+        WorkspaceSync.rows = acct
+        WorkspaceSync.pushNow(c)
+        assertEquals(false, WorkspaceSync.readMeta(c, u)!!.dirty)
+        assertEquals(4, lot(acct.json(), "l1")!!["qty"].asInt)
+        assertEquals(2, acct.writes)
+    }
+
+    @Test fun deferredChoiceSurvivesReadAndPush() = runBlocking {
+        val acct = Account(5, fx("qty-plus.json")["before"].toString()); WorkspaceSync.rows = acct
+        WorkspaceSync.fromAccount(c, u, acct.revision, acct.data)
+        tap("cardOwnedQty", plus("l1"))
+        WorkspaceSync.fromAccount(c, u, 3, acct.data)
+        WorkspaceSync.resolve(c, "later")
+        WorkspaceSync.fromAccount(c, u, acct.revision, acct.data)
+        WorkspaceSync.pushNow(c)
+        assertNotNull(WorkspaceSync.pending.value)
+        assertEquals(0, acct.writes)
+        assertTrue(WorkspaceSync.readMeta(c, u)!!.dirty)
+    }
+
+    @Test fun restoredAccountDoesNotOverwriteACleanNewerCopy() = runBlocking {
+        val acct = Account(5, fx("qty-plus.json")["before"].toString())
+        WorkspaceSync.fromAccount(c, u, acct.revision, acct.data)
+        val before = acct.data
+        acct.edit { lot(it, "l2")!!.addProperty("qty", 1) }
+        WorkspaceSync.fromAccount(c, u, 3, acct.data)
+        assertEquals(before, Decks.deviceFile(c, u).readText())
+        assertEquals(WorkspaceSync.State.DECIDE, WorkspaceSync.status.value.state)
+    }
+
+    @Test fun damagedMetadataRequiresAChoiceAndDeviceCanStillBeKept() = runBlocking {
+        val acct = Account(5, fx("qty-plus.json")["before"].toString()); WorkspaceSync.rows = acct
+        WorkspaceSync.fromAccount(c, u, acct.revision, acct.data)
+        tap("cardOwnedQty", plus("l1"))
+        val local = Decks.deviceFile(c, u).readText()
+        File(c.filesDir, "sync-meta-$u.json").writeText("{")
+        WorkspaceSync.fromAccount(c, u, acct.revision, acct.data)
+        assertEquals(local, Decks.deviceFile(c, u).readText())
+        assertEquals(WorkspaceSync.State.DECIDE, WorkspaceSync.status.value.state)
+        WorkspaceSync.resolve(c, "device")
+        assertEquals(1, acct.writes)
+        assertEquals(3, lot(acct.json(), "l1")!!["qty"].asInt)
+        assertEquals(false, WorkspaceSync.readMeta(c, u)!!.dirty)
+    }
+
+    @Test fun failedRecoveryStopsReplacementAndKeepsTheChoice() = runBlocking {
+        val acct = Account(5, fx("qty-plus.json")["before"].toString())
+        WorkspaceSync.fromAccount(c, u, acct.revision, acct.data)
+        tap("cardOwnedQty", plus("l1"))
+        val local = Decks.deviceFile(c, u).readText()
+        WorkspaceSync.fromAccount(c, u, 3, acct.data)
+        val blocked = listOf(WorkspaceSync.recoveryFile(c, u), RecoveryJournal.file(c, u)).map { File(it.path + ".tmp") }
+        blocked.forEach { assertTrue(it.mkdir()) }
+        try {
+            WorkspaceSync.resolve(c, "account")
+            assertEquals(local, Decks.deviceFile(c, u).readText())
+            assertNotNull(WorkspaceSync.pending.value)
+            assertEquals(WorkspaceSync.State.ERROR, WorkspaceSync.status.value.state)
+        } finally { blocked.forEach { it.delete() } }
+        WorkspaceSync.resolve(c, "account")
+        assertEquals(acct.data, Decks.deviceFile(c, u).readText())
+        assertNull(WorkspaceSync.pending.value)
+    }
+
+    @Test fun switchWhileEngineIsLoadingDoesNotMergeOrPublish() = runBlocking {
+        val acct = Account(5, fx("qty-plus.json")["before"].toString())
+        WorkspaceSync.fromAccount(c, u, acct.revision, acct.data)
+        tap("cardOwnedQty", plus("l1"))
+        val local = Decks.deviceFile(c, u).readText()
+        acct.edit { lot(it, "l2")!!.addProperty("qty", 1) }
+        WorkspaceSync.ensureEngine = { _, _ -> WorkspaceSync.user = { "other" }; true }
+        WorkspaceSync.fromAccount(c, u, acct.revision, acct.data)
+        assertEquals(local, Decks.deviceFile(c, u).readText())
+        assertEquals(5, WorkspaceSync.readMeta(c, u)!!.revision)
+        assertTrue(!WorkspaceSync.recoveryFile(c, u).exists())
+    }
+
+    @Test fun wrongAcknowledgementCannotMarkAnEditSynced() = runBlocking {
+        val acct = Account(5, fx("qty-plus.json")["before"].toString())
+        WorkspaceSync.fromAccount(c, u, acct.revision, acct.data)
+        tap("cardOwnedQty", plus("l1"))
+        WorkspaceSync.rows = object : WorkspaceSync.Rows by acct {
+            override suspend fun write(userId: String, revision: Long, data: String) = revision
+        }
+        WorkspaceSync.pushNow(c)
+        assertTrue(WorkspaceSync.readMeta(c, u)!!.dirty)
+        assertEquals(WorkspaceSync.State.ERROR, WorkspaceSync.status.value.state)
+    }
+
     @Test fun writeThenPush() = runBlocking {
         val acct = Account(5, fx("qty-plus.json")["before"].toString()); WorkspaceSync.rows = acct
         // The first read links this device to the account's copy.

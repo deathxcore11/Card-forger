@@ -68,7 +68,7 @@ class ScanPageShotTest {
     @Test fun settings() = shot("scan-settings.json", "scan-settings", listOf("Scanner settings", "Capture automatically"))
     @Test fun grid() = shot("scan-grid.json", "scan-grid", listOf("Your scans"))
     // The site's scanner itself in a real browser (scratchpad e2e: camera frames of Murktide Regent read by its text reader), each step's page.
-    @Test fun webLive() = shot("scanweb-live.json", "scanweb-live", listOf("Saved. Hold steady"))
+    @Test fun webLive() = shot("scanweb-live.json", "scanweb-live", listOf("Saved · Next card"))
     @Test fun webGrid() = shot("scanweb-grid.json", "scanweb-grid", listOf("Your scans", "Murktide Regent", "Fix 1"))
     @Test fun webFix() = shot("scanweb-review.json", "scanweb-fix", listOf("Fix card", "7 matching printings", "1 / 7", "Remove"))
     @Test fun webFixPicked() = shot("scanweb-review2.json", "scanweb-fix2", listOf("Fix card", "Save"))

@@ -17,12 +17,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.google.gson.JsonParser
+import dev.cardstashy.nativeplay.SavedInputs
+import dev.cardstashy.nativeplay.collection.CollectionEngine
 import dev.cardstashy.nativeplay.play.PlayMath
 import dev.cardstashy.nativeplay.ui.pageColumn
 import dev.cardstashy.nativeplay.ui.AssetImages
@@ -54,6 +58,7 @@ import java.io.File
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35])
 class ShotTest {
+    init { dev.cardstashy.nativeplay.art.CardArt.init(RuntimeEnvironment.getApplication()) }
     private val artDir = File(System.getProperty("shotsDir")!!).parentFile.resolve("app/build/shot-art")
     private fun art(name: String) = artDir.resolve(name).takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path)?.asImageBitmap() }
 
@@ -110,13 +115,45 @@ class ShotTest {
      * A shot taken a few frames after the content first draws: a page hands its bottom view over in an effect, so the bottom
      * screen only has it from the second frame (fix list A1: the one-frame shot showed the empty default).
      */
-    private fun settled(path: String, content: @Composable () -> Unit) {
+    private fun settled(path: String, expected: String? = null, top: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) {
         val app = RuntimeEnvironment.getApplication()
         org.robolectric.Shadows.shadowOf(app.packageManager).addActivityIfNotPresent(android.content.ComponentName(app, androidx.activity.ComponentActivity::class.java))
         androidx.test.core.app.ActivityScenario.launch(androidx.activity.ComponentActivity::class.java).use { sc ->
-            sc.onActivity { a -> a.setContentView(androidx.compose.ui.platform.ComposeView(a).apply { setContent { content() } }) }
-            repeat(8) { org.robolectric.shadows.ShadowLooper.idleMainLooper(50, java.util.concurrent.TimeUnit.MILLISECONDS) }
-            sc.onActivity { a -> a.findViewById<android.view.View>(android.R.id.content).captureRoboImage(path) }
+            // A second display has its own composition. Let the top register its content before
+            // mounting the second view, just as the real presentation does.
+            if (top != null) {
+                sc.onActivity { a -> a.setContentView(androidx.compose.ui.platform.ComposeView(a).apply {
+                    setContent { androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().padRoot()) { top() } }
+                }) }
+                org.robolectric.shadows.ShadowLooper.idleMainLooper(100, java.util.concurrent.TimeUnit.MILLISECONDS)
+            }
+            sc.onActivity { a ->
+                val panel = androidx.compose.ui.platform.ComposeView(a).apply { setContent { content() } }
+                if (top == null) a.setContentView(panel)
+                else a.addContentView(panel, android.view.ViewGroup.LayoutParams(-1, -1))
+            }
+            // After another ActivityScenario, advancing the looper alone can leave the composition
+            // on the logo. Publish the bottom screen's registration before advancing each frame.
+            repeat(8) {
+                androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+                org.robolectric.shadows.ShadowLooper.idleMainLooper(50, java.util.concurrent.TimeUnit.MILLISECONDS)
+            }
+            sc.onActivity { a ->
+                val host = a.findViewById<android.view.ViewGroup>(android.R.id.content)
+                val root = host.getChildAt(host.childCount - 1)
+                if (expected != null) {
+                    fun present(n: androidx.compose.ui.semantics.SemanticsNode): Boolean =
+                        (n.boundsInWindow.width > 5 && n.config.getOrNull(SemanticsProperties.Text)?.any { it.text.contains(expected, true) } == true) ||
+                            n.children.any(::present)
+                    fun rendered(v: android.view.View): Boolean = when (v) {
+                        is androidx.compose.ui.node.RootForTest -> present(v.semanticsOwner.unmergedRootSemanticsNode)
+                        is android.view.ViewGroup -> (0 until v.childCount).any { rendered(v.getChildAt(it)) }
+                        else -> false
+                    }
+                    check(rendered(root)) { "Missing '$expected' on the bottom screen in $path" }
+                }
+                root.captureRoboImage(path)
+            }
         }
     }
 
@@ -131,9 +168,7 @@ class ShotTest {
 
     @Composable private fun Home() {
         val ctx = RuntimeEnvironment.getApplication()
-        val fixture = File("/mnt/project-files/design/native/parity/fixtures/progress-state.json").takeIf { it.exists() }
-            ?: home.resolve("progress-state.json")
-        val state = JsonParser.parseString(fixture.readText()).asJsonObject
+        val state = dev.cardstashy.nativeplay.SavedInputs.progress()
         val rules = dev.cardstashy.nativeplay.play.PlayRules(JsonParser.parseString(javaClass.classLoader!!.getResource("play-rules.json")!!.readText()).asJsonObject)
         val top = @Composable { TopBarItems(Mode.PLAY, null, "Randall", unread = true, onSwitch = {}, onProfile = {}) }
         dev.cardstashy.nativeplay.ui.PlayHome(dev.cardstashy.nativeplay.ui.PlayHomeData(state, rules, dev.cardstashy.nativeplay.play.PlayMath.StoryHome(1, 0, false), "2026-11-03", ambient = AMBIENT,
@@ -542,16 +577,41 @@ class ShotTest {
         home.mkdirs(); home.resolve("missing.txt").writeText(missing.joinToString("\n"))
     }
 
-    /** The simulator's Yu-Gi-Oh! and Pokémon packs (fixtures from scratchpad cardpage/tpick2.cjs: Beyond the Brave, Surging Sparks). */
+
+    /** Open the app's own pack simulator from saved set responses. It still rolls its own packs. */
+    private fun simulatedPack(game: String, set: String) = kotlinx.coroutines.runBlocking {
+        val bundle = File(System.getProperty("repoRoot"), "android-app/native/app/src/main/assets/collection-engine.js")
+        CollectionEngine.restart()
+        val input = if (game == "mtg") SavedInputs.dailyPack {} else SavedInputs.packSets()
+        CollectionEngine.initFrom(bundle, input)
+        try {
+            CollectionEngine.load(com.google.gson.JsonObject(), null)
+            CollectionEngine.set(game, set)
+            CollectionEngine.setLoad()
+            CollectionEngine.settle(20_000)
+            CollectionEngine.packOpen(game)
+            CollectionEngine.settle(20_000)
+            val model = CollectionEngine.packModel()
+            check(model["error"].asString.isEmpty()) { "$game $set " + model.toString().take(320) }
+            dev.cardstashy.nativeplay.ui.simPack(model).also {
+                check(it.pulls.size >= 4) { "Expected a full pack for $game $set" }
+                check(it.pulls.all { pull -> pull.name.isNotBlank() })
+            }
+        } finally {
+            CollectionEngine.packClose()
+            CollectionEngine.restart()
+            CollectionEngine.initFrom(bundle)
+        }
+    }
+
+    /** Beyond the Brave and Surging Sparks through the app's set pages. */
     @Test fun simTcgPackOpen() {
         dev.cardstashy.nativeplay.ui.Motion.still = true
         dev.cardstashy.nativeplay.ui.homeArt = ::homeArt
         kotlinx.coroutines.runBlocking { for (l in listOf("left", "center", "right")) AssetImages.load(RuntimeEnvironment.getApplication(), "play/brand-$l.webp", maxWidth = 384)
             AssetImages.load(RuntimeEnvironment.getApplication(), "play/pack-template.webp", maxWidth = 600); AssetImages.load(RuntimeEnvironment.getApplication(), "play/pack-window.png") }
         for (g in listOf("ygo", "ptcg")) {
-            val f = home.resolve("collection-pack-$g.json")
-            if (!f.exists()) continue
-            val pack = dev.cardstashy.nativeplay.ui.simPack(JsonParser.parseString(f.readText()).asJsonObject)
+            val pack = simulatedPack(g, if (g == "ygo") "ygo:BETB:2026-10-08:Beyond%20the%20Brave" else "sv08")
             val n = pack.pulls.size
             val hit = pack.pulls.indices.maxBy { pack.pulls[it].level * 1000 + (pack.pulls[it].sim?.rank ?: 0) * 10 + (pack.pulls[it].sim?.worth ?: 0.0) }
             val foil = pack.pulls.indices.firstOrNull { pack.pulls[it].foil && it != hit } ?: hit
@@ -572,13 +632,11 @@ class ShotTest {
         if (missing.isNotEmpty()) println("MISSING ART ${missing.joinToString()}")
     }
 
-    /** The set page's Open Pack simulator: a pack the engine drew from Duskmourn's real booster sheets (scratchpad tpick.cjs). */
+    /** The set page’s Open Pack simulator, using Bloomburrow’s own booster sheets. */
     @Test fun simPackOpen() {
         dev.cardstashy.nativeplay.ui.Motion.still = true
         dev.cardstashy.nativeplay.ui.homeArt = ::homeArt
-        val f = home.resolve("collection-pack-mtg.json")
-        org.junit.Assume.assumeTrue(f.exists())
-        val pack = dev.cardstashy.nativeplay.ui.simPack(JsonParser.parseString(f.readText()).asJsonObject)
+        val pack = simulatedPack("mtg", "blb")
         val n = pack.pulls.size
         val hit = pack.pulls.indices.maxBy { pack.pulls[it].level * 1000 + (pack.pulls[it].sim?.worth ?: 0.0) }
         val foil = pack.pulls.indexOfFirst { it.foil }
@@ -729,11 +787,15 @@ class ShotTest {
         home.mkdirs(); home.resolve("missing.txt").writeText(missing.joinToString("\n"))
     }
 
-    @Test fun finder() {
+    private fun modernSetup() {
         trunkSetup()
-        val art = File(System.getProperty("shotsDir")!!).parentFile.resolve("app/build/shot-art")
-        dev.cardstashy.nativeplay.play.CardFacts.seed(JsonParser.parseString(art.resolve("finder-cards.json").readText()).asJsonArray.map { it.asJsonObject })
-        dev.cardstashy.nativeplay.play.MetaLists.seed("Modern", JsonParser.parseString(art.resolve("meta-Modern.json").readText()).asJsonObject)
+        val saved = dev.cardstashy.nativeplay.SavedInputs.read("play-decks/finder-modern").asJsonObject
+        dev.cardstashy.nativeplay.play.CardFacts.seed(saved.getAsJsonArray("cards").map { it.asJsonObject })
+        dev.cardstashy.nativeplay.play.MetaLists.seed("Modern", saved)
+    }
+
+    @Test fun finder() {
+        modernSetup()
         dev.cardstashy.nativeplay.play.DeckEngine.initFrom(File("../deck-engine/deck-engine.js"))
         for ((w, h) in listOf(412 to 915, 840 to 1000)) {
             RuntimeEnvironment.setQualifiers("w${w}dp-h${if (w < 600) h * 4 else h * 3}dp-xxhdpi")
@@ -749,10 +811,7 @@ class ShotTest {
     }
 
     @Test fun deckView() {
-        trunkSetup()
-        val art = File(System.getProperty("shotsDir")!!).parentFile.resolve("app/build/shot-art")
-        dev.cardstashy.nativeplay.play.CardFacts.seed(JsonParser.parseString(art.resolve("finder-cards.json").readText()).asJsonArray.map { it.asJsonObject })
-        dev.cardstashy.nativeplay.play.MetaLists.seed("Modern", JsonParser.parseString(art.resolve("meta-Modern.json").readText()).asJsonObject)
+        modernSetup()
         val lists = kotlinx.coroutines.runBlocking { dev.cardstashy.nativeplay.play.MetaLists.load("Modern")!! }
         val pick = lists.first { "Broodscale" in it.name }
         for ((w, h) in listOf(412 to 915, 840 to 1000)) for (mode in listOf("gallery", "stacks", "symbols", "compact")) {
@@ -768,10 +827,7 @@ class ShotTest {
 
     /** W3: the Play deck page on the Thor's two screens: top, then the bottom with no card under the ring and with one. */
     @Test fun deckViewDual() {
-        trunkSetup()
-        val art = File(System.getProperty("shotsDir")!!).parentFile.resolve("app/build/shot-art")
-        dev.cardstashy.nativeplay.play.CardFacts.seed(JsonParser.parseString(art.resolve("finder-cards.json").readText()).asJsonArray.map { it.asJsonObject })
-        dev.cardstashy.nativeplay.play.MetaLists.seed("Modern", JsonParser.parseString(art.resolve("meta-Modern.json").readText()).asJsonObject)
+        modernSetup()
         val lists = kotlinx.coroutines.runBlocking { dev.cardstashy.nativeplay.play.MetaLists.load("Modern")!! }
         val pick = lists.first { "Broodscale" in it.name }
         val card = pick.cards.first { !dev.cardstashy.nativeplay.play.Decks.isBasicLand(it.name) }.name
@@ -787,9 +843,8 @@ class ShotTest {
             RuntimeEnvironment.setQualifiers("w620dp-h540dp-xhdpi")
             for ((tag, lens) in listOf("summary" to null, "card" to "card:$card")) {
                 dev.cardstashy.nativeplay.ui.LensHost.preset = lens
-                settled(File(System.getProperty("shotsDir"), "w3/play-deck-bottom-$tag-1240x1080.png").path) {
+                settled(File(System.getProperty("shotsDir"), "w3/play-deck-bottom-$tag-1240x1080.png").path, if (lens == null) "Mana curve" else "In this deck", top = page) {
                     androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().padRoot()) {
-                        androidx.compose.foundation.layout.Box(Modifier.size(1.dp)) { page() }
                         dev.cardstashy.nativeplay.ui.BottomRoot()
                     }
                 }
@@ -799,10 +854,7 @@ class ShotTest {
 
     /** W3: the deck Finder on the Thor's two screens: top, then the bottom with no row under the ring and with one. */
     @Test fun finderDual() {
-        trunkSetup()
-        val art = File(System.getProperty("shotsDir")!!).parentFile.resolve("app/build/shot-art")
-        dev.cardstashy.nativeplay.play.CardFacts.seed(JsonParser.parseString(art.resolve("finder-cards.json").readText()).asJsonArray.map { it.asJsonObject })
-        dev.cardstashy.nativeplay.play.MetaLists.seed("Modern", JsonParser.parseString(art.resolve("meta-Modern.json").readText()).asJsonObject)
+        modernSetup()
         dev.cardstashy.nativeplay.play.DeckEngine.initFrom(File("../deck-engine/deck-engine.js"))
         val trunk = dev.cardstashy.nativeplay.play.Trunk.cards(trunkState)
         val lists = kotlinx.coroutines.runBlocking { listOfNotNull(dev.cardstashy.nativeplay.play.DeckEngine.forgeTrunk("Modern", trunk, dev.cardstashy.nativeplay.play.CardFacts.cards.value)) +
@@ -819,9 +871,8 @@ class ShotTest {
             RuntimeEnvironment.setQualifiers("w620dp-h540dp-xhdpi")
             for ((tag, lens) in listOf("summary" to null, "deck" to "deck:$key")) {
                 dev.cardstashy.nativeplay.ui.LensHost.preset = lens
-                settled(File(System.getProperty("shotsDir"), "w3/play-finder-bottom-$tag-1240x1080.png").path) {
+                settled(File(System.getProperty("shotsDir"), "w3/play-finder-bottom-$tag-1240x1080.png").path, if (lens == null) "Your purse" else "See the cards", top = page) {
                     androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().padRoot()) {
-                        androidx.compose.foundation.layout.Box(Modifier.size(1.dp)) { page() }
                         dev.cardstashy.nativeplay.ui.BottomRoot()
                     }
                 }

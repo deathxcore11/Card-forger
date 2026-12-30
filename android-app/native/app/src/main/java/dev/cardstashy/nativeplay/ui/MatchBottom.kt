@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -162,13 +163,13 @@ private fun AnswerList(answers: List<Answer>, onAnswer: (Answer) -> Unit, onCanc
                 .clickable { onAnswer(a) }.anchorRect("b.answer$i").padding(end = 10.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(Modifier.width(44.dp).fillMaxHeight().background(Color(0xFF1B2230))) { a.card?.let { CardImage(it.name, Modifier.fillMaxSize(), crop = true) } }
-                Text(a.label, Modifier.weight(1f), style = TextStyle(fontFamily = Type.Cinzel, fontWeight = FontWeight.Bold, fontSize = 12.5f.sp, color = Site.Text), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(a.label, Modifier.weight(1f), style = TextStyle(fontFamily = Type.Cinzel, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Site.Text), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 a.pt?.let { Text(it, style = small(12f, Site.Muted, FontWeight.ExtraBold)) }
             }
         }
         if (onCancel != null) {
             val shape = RoundedCornerShape(10.dp)
-            Box(Modifier.fillMaxWidth().height(30.dp).clip(shape).border(1.dp, Color(0x66FFFFFF), shape).clickable { onCancel() }.anchorRect("b.cancel"), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().height(30.dp).clip(shape).border(1.dp, Color.White.copy(alpha = .4f), shape).clickable { onCancel() }.anchorRect("b.cancel"), contentAlignment = Alignment.Center) {
                 Text("Cancel", style = small(13f, Site.Text, FontWeight.ExtraBold))
             }
         }
@@ -234,7 +235,9 @@ internal fun bottomReading(st: MatchState, live: Boolean, hand: List<Card>, lift
 internal fun ReadingPanel(r: Reading, modifier: Modifier, boxes: List<KeywordBox> = emptyList()) {
     val shape = RoundedCornerShape(12.dp)
     val c = r.card
-    Column(modifier.clip(shape).background(Color(0xC7121620)).border(1.dp, Color(0x61E3C070), shape).verticalScroll(rememberScrollState())
+    // A newly focused card starts at its name even when the last card was scrolled to its final keyword.
+    val readingScroll = androidx.compose.runtime.key(c.id, c.name) { rememberScrollState() }
+    Column(modifier.clip(shape).background(Color(0xC7121620)).border(1.dp, Color(0x61E3C070), shape).verticalScroll(readingScroll)
         .padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(r.tag.uppercase(), style = small(10f, Site.Gold, FontWeight.ExtraBold).copy(letterSpacing = 1.6.sp))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -247,7 +250,7 @@ internal fun ReadingPanel(r: Reading, modifier: Modifier, boxes: List<KeywordBox
         // One ribbon says whether you can play it (gold), cannot yet (steel) or what it waits for; the table's own words.
         r.status?.let { line -> DeskRibbon(line, r.tone, Modifier.padding(top = 2.dp).anchorRect("b.status")) }
         // 0.4.60 G5: the card's keyword boxes (G4's: the tile's icon, Forge's name, the KEYWORD_HINTS sentence), two to a row.
-        if (boxes.isNotEmpty()) KeywordBoxes(c, boxes, Modifier.fillMaxWidth().padding(top = 4.dp), prefix = "b.read", columns = 2, fill = Color(0x0DFFFFFF))
+        if (boxes.isNotEmpty()) KeywordBoxes(c, boxes, Modifier.fillMaxWidth().padding(top = 4.dp), prefix = "b.read", columns = 2, fill = Color.White.copy(alpha = .05f))
     }
 }
 
@@ -296,7 +299,7 @@ private fun StackGold(label: String, run: () -> Unit) {
 @Composable
 private fun ZoneChip(label: String, on: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(999.dp)
-    Box(Modifier.heightIn(min = 36.dp).clip(shape).background(if (on) Color(0x26E8B95B) else Color(0x0DFFFFFF)).border(1.dp, if (on) Color(0x99E8B95B) else Color(0x1FFFFFFF), shape)
+    Box(Modifier.heightIn(min = 36.dp).clip(shape).background(if (on) Color(0x26E8B95B) else Color.White.copy(alpha = .05f)).border(1.dp, if (on) Color(0x99E8B95B) else Felt.Track, shape)
         .clickable(onClick = onClick).semantics { role = Role.Tab; selected = on }.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
         Text(label, style = small(13f, if (on) Site.Gold else Site.Muted, FontWeight.Bold))
     }
@@ -308,7 +311,7 @@ private fun GoldButton(label: String, run: () -> Unit) {
     Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape).background(Brush.verticalGradient(listOf(Color(0xFFF2D48F), Color(0xFFC99C4F)))).clickable(onClick = run)
         .semantics { role = Role.Button }, contentAlignment = Alignment.Center) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (Pad.connected.value) PadKey("X", "")
+            if (Pad.connected.collectAsState().value) PadKey("X", "")
             Text(label, style = small(15f, Color(0xFF2A1D0C), FontWeight.ExtraBold))
         }
     }
@@ -317,7 +320,7 @@ private fun GoldButton(label: String, run: () -> Unit) {
 @Composable
 private fun GlassButton(label: String, enabled: Boolean, run: () -> Unit) {
     val shape = RoundedCornerShape(14.dp)
-    Box(Modifier.fillMaxWidth().heightIn(min = 44.dp).alpha(if (enabled) 1f else .5f).clip(shape).background(Color(0x14FFFFFF)).border(1.dp, Color(0x33FFFFFF), shape)
+    Box(Modifier.fillMaxWidth().heightIn(min = 44.dp).alpha(if (enabled) 1f else .5f).clip(shape).background(Color.White.copy(alpha = .08f)).border(1.dp, Color.White.copy(alpha = .2f), shape)
         .clickable(enabled = enabled, onClick = run).semantics { role = Role.Button }, contentAlignment = Alignment.Center) {
         Text(label, style = small(14f, Site.Text, FontWeight.Bold))
     }

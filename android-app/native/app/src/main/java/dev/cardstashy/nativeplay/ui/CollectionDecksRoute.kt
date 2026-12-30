@@ -65,7 +65,10 @@ fun nativeDecksTab(url: String, press: String?): String? {
     CollectionGame.set(CardGame.of(g)); return tab
 }
 
-internal fun decksCacheClear() { DecksCache.models.clear(); DecksCache.raw.clear() }
+internal fun decksCacheClear() {
+    DecksCache.models.clear(); DecksCache.raw.clear()
+    DecksCache.q = ""; DecksCache.tab = "mine"; DecksCache.asked.value = 0 to ""
+}
 /** My decks drawn by the launch warm-up (no search typed): shown at once on the first open, and kept for the next launch. */
 internal suspend fun warmDecks(user: String, game: String) {
     val k = "$user|$game|mine"
@@ -99,13 +102,13 @@ fun CollectionDecksRoute(onPlay: () -> Unit, onProfile: () -> Unit, onHome: () -
     val revision by Decks.fullRevision.collectAsState()
     val profile by Account.profile.collectAsState()
     // The game the header's tabs chose (tcg.js A.setGame): Home, Cards and Decks follow it.
-    remember { CollectionGame.init(context) }
+    CollectionGame.init(context)
     val game by CollectionGame.current.collectAsState()
     var tab by remember { mutableStateOf(DecksCache.tab) }
     // The pages drawn here, by game and tab: one state for the route's life, so a paint started before a tab or game switch (the
     // refresh's repaint) lands under its own key, never in a state the screen no longer reads.
     val painted = remember { androidx.compose.runtime.mutableStateMapOf<String, CollectionDecksModel>() }
-    remember { LastSeen.init(context) }
+    LastSeen.init(context)
     val pageKey = "${session?.userId}|${game.id}|$tab"
     val model = painted[pageKey] ?: DecksCache.models[pageKey]
     var query by remember { mutableStateOf(DecksCache.q) }

@@ -75,6 +75,7 @@ import dev.cardstashy.nativeplay.account.Http
 import dev.cardstashy.nativeplay.play.Decks
 import dev.cardstashy.nativeplay.play.MetaLists
 import dev.cardstashy.nativeplay.play.Progress
+import dev.cardstashy.nativeplay.play.Trunk
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -476,9 +477,7 @@ fun PreconPage(state: JsonObject, o: OpenPrecon, owned: Map<String, Int>, pc: Pr
     val coins = (state.get("wallet") as? JsonObject)?.get("coins")?.takeIf { it.isJsonPrimitive }?.asInt ?: 0
     val have = remember(state) { SEAL_KEYS.associateWith { k -> (state.get("wallet") as? JsonObject)?.get("seal_$k")?.takeIf { it.isJsonPrimitive }?.asInt ?: 0 } }
     var busy by remember { mutableStateOf(false) }
-    var armed by remember { mutableStateOf("") }
-    LaunchedEffect(armed) { if (armed.isNotEmpty()) { delay(5000); armed = "" } }
-    var missingOnly by remember(o.file) { mutableStateOf(false) }
+    var missingOnly by remember(o.file, sh.complete) { mutableStateOf(false) }
     // Meta lists of the format you filtered by, else the precon's first format with a meta feed.
     val metaFormat = (pc.filters.format.takeIf { it in o.formats } ?: o.formats.firstOrNull { MetaLists.hasMeta(it) })?.takeIf { MetaLists.hasMeta(it) }
     var meta by remember(metaFormat) { mutableStateOf(metaFormat?.let { MetaLists.cached(it) }) }
@@ -493,13 +492,18 @@ fun PreconPage(state: JsonObject, o: OpenPrecon, owned: Map<String, Int>, pc: Pr
     val plan = remember(sh, have, shared) { val left = HashMap(have); val order = shared + sh.missing.filter { m -> shared.none { it.name == m.name } }
         order.mapNotNull { m -> val n = minOf(m.need, left[m.seal] ?: 0); if (n <= 0) null else { left[m.seal] = (left[m.seal] ?: 0) - n; m.name to n } } }
     val canNow = plan.sumOf { it.second }
-    fun craft(list: List<Pair<String, Int>>, label: String) {
-        if (busy) return; busy = true; armed = ""
+    var armed by remember(o, sh, plan) { mutableStateOf("") }
+    LaunchedEffect(armed, o, sh, plan) { if (armed.isNotEmpty()) { delay(5000); armed = "" } }
+    fun craft(list: List<Pair<String, Int>>) {
+        if (busy) return
+        val prints = list.map { (name, n) -> idOf[name].orEmpty() to n }
+        busy = true
+        armed = ""
         scope.launch {
-            var made = 0
-            try { for ((name, n) in list) { val id = idOf[name] ?: continue; repeat(n) { if (runCatching { Progress.craft(id) }.isSuccess) made++ } } }
-            finally { busy = false }
-            toast(if (made > 0) "$made card${if (made > 1) "s" else ""} crafted into your Trunk." else "Not enough seals for $label yet.")
+            try {
+                val (made, problem) = Trunk.craftBatch(prints)
+                toast(problem ?: "$made card${if (made == 1) "" else "s"} crafted into your Trunk.")
+            } finally { busy = false }
         }
     }
     fun arm(key: String, go: () -> Unit) { if (armed == key) go() else armed = key }
@@ -551,11 +555,11 @@ fun PreconPage(state: JsonObject, o: OpenPrecon, owned: Map<String, Int>, pc: Pr
                         val shortBy = need.short.values.sum()
                         if (shortBy > 0) Text(buildAnnotatedString { append("You need "); pushStyle(SpanStyle(color = Warn, fontWeight = FontWeight.Bold)); append("$shortBy more seal${if (shortBy == 1) "" else "s"}"); pop(); append(" for all of it.") }, style = t(12f, color = Site.Muted, line = 16f))
                         if (need.craftable) GoldCta(if (busy) "Crafting…" else if (armed == "all") "${again()} to craft ${sh.total}" else "Craft all ${sh.total}", Modifier.fillMaxWidth(), enabled = !busy) {
-                            arm("all") { craft(sh.missing.map { it.name to it.need }, "these cards") } }
+                            arm("all") { craft(sh.missing.map { it.name to it.need }) } }
                         else {
                             // Short of seals: craft what they cover now; Craft all stays in view, greyed, until they cover it.
                             if (canNow > 0) GhostButton(if (busy) "Crafting…" else if (armed == "now") "${again()} to craft $canNow" else "Craft $canNow now", Modifier.fillMaxWidth(), enabled = !busy, gold = true) {
-                                arm("now") { craft(plan, "these cards") } }
+                                arm("now") { craft(plan) } }
                             GhostButton("Craft all ${sh.total}", Modifier.fillMaxWidth(), enabled = false) {}
                         }
                     } }
@@ -580,7 +584,7 @@ fun PreconPage(state: JsonObject, o: OpenPrecon, owned: Map<String, Int>, pc: Pr
                         Column(Modifier.weight(1f)) { Text(m.name, style = t(14f, FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             val why = listOfNotNull(if (metaN > 0) "In $metaN $metaFormat meta list${if (metaN == 1) "" else "s"}" else null, if (mine.isNotEmpty()) "In ${if (mine.size == 1) mine[0] else "${mine.size} of your decks"}" else null)
                             Text((why + "${m.need} to add").joinToString(" · "), style = t(12f, color = Site.Gold), maxLines = 2) }
-                        CraftChip(m.seal, m.need, armed == "c:" + m.name, enabled = !busy && (have[m.seal] ?: 0) >= m.need) { arm("c:" + m.name) { craft(listOf(m.name to m.need), m.name) } }
+                        CraftChip(m.name, m.seal, m.need, armed == "c:" + m.name, enabled = !busy && (have[m.seal] ?: 0) >= m.need) { arm("c:" + m.name) { craft(listOf(m.name to m.need)) } }
                     } }
             } }
             item(key = "listHead") { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -588,15 +592,16 @@ fun PreconPage(state: JsonObject, o: OpenPrecon, owned: Map<String, Int>, pc: Pr
                 val all = o.rows.filter { it.board != "side" }.sumOf { it.qty }
                 ChipOn("All", !missingOnly, all) { missingOnly = false }; if (!sh.complete) ChipOn("Missing", missingOnly, sh.total) { missingOnly = true } } }
             val cmd = o.rows.filter { it.board == "commander" }; val main = o.rows.filter { it.board != "side" && it.board != "commander" }; val side = o.rows.filter { it.board == "side" }
+            val left = HashMap(owned) // A copy shown in the main deck cannot also cover a sideboard slot.
             if (cmd.isNotEmpty()) {
                 item(key = "cmdHead") { Text("Commander", style = t(15f, FontWeight.Bold)) }
-                preconCardRows(cmd, owned, missingOnly, "c", metaCount, deckUse, armed, busy, have, onCard, { k, go -> arm(k, go) }, !shop) { name, n -> craft(listOf(name to n), name) }
+                preconCardRows(cmd, left, missingOnly, "c", metaCount, deckUse, armed, busy, have, onCard, { k, go -> arm(k, go) }, !shop) { name, n -> craft(listOf(name to n)) }
                 item(key = "mainHead") { Text("The 99", style = t(15f, FontWeight.Bold)) }
             }
-            preconCardRows(main, owned, missingOnly, "m", metaCount, deckUse, armed, busy, have, onCard, { k, go -> arm(k, go) }, !shop) { name, n -> craft(listOf(name to n), name) }
+            preconCardRows(main, left, missingOnly, "m", metaCount, deckUse, armed, busy, have, onCard, { k, go -> arm(k, go) }, !shop) { name, n -> craft(listOf(name to n)) }
             if (side.isNotEmpty()) {
                 item(key = "sideHead") { Text("Sideboard", style = t(15f, FontWeight.Bold)) }
-                preconCardRows(side, owned, missingOnly, "s", metaCount, deckUse, armed, busy, have, onCard, { k, go -> arm(k, go) }, !shop) { name, n -> craft(listOf(name to n), name) }
+                preconCardRows(side, left, missingOnly, "s", metaCount, deckUse, armed, busy, have, onCard, { k, go -> arm(k, go) }, !shop) { name, n -> craft(listOf(name to n)) }
             }
         }
         }
@@ -610,16 +615,15 @@ private fun buy(scope: CoroutineScope, o: OpenPrecon, pc: PreconUi, toast: (Stri
         runCatching { Progress.precon(o.file, o.formats.firstOrNull() ?: "Casual") }.onSuccess { out -> pc.open = null
             val g = out.get("granted")?.takeIf { it.isJsonPrimitive }?.asInt ?: 0
             toast(if (g > 0) "${o.name} is yours. $g new card${if (g == 1) "" else "s"} in your Trunk." else "${o.name} is in your decks.") }
-            .onFailure { toast(it.message ?: "Could not buy the deck right now.") }
+            .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; toast(it.message ?: "Could not buy the deck right now.") }
         busy(false); Progress.refresh()
     }
 }
 
 /** The list three across: each card dimmed while you lack copies, its count and "N new", the shared badge, and its craft. */
-private fun androidx.compose.foundation.lazy.LazyListScope.preconCardRows(rows: List<Decks.Row>, owned: Map<String, Int>, missingOnly: Boolean, tag: String,
+private fun androidx.compose.foundation.lazy.LazyListScope.preconCardRows(rows: List<Decks.Row>, left: MutableMap<String, Int>, missingOnly: Boolean, tag: String,
     metaCount: Map<String, Int>, deckUse: Map<String, List<String>>, armed: String, busy: Boolean, have: Map<String, Int>, onCard: (String) -> Unit,
     arm: (String, () -> Unit) -> Unit, crafts: Boolean, craft: (String, Int) -> Unit) {
-    val left = HashMap(owned)
     val cells = rows.map { r -> val got = if (Decks.isBasicLand(r.name)) r.qty else minOf(r.qty, left[r.name] ?: 0); left[r.name] = maxOf(0, (left[r.name] ?: 0) - got); r to got }
         .filter { (r, got) -> !missingOnly || got < r.qty }
     cells.chunked(3).forEachIndexed { i, row -> item(key = "$tag:$i:" + row.joinToString("|") { it.first.name }) {
@@ -627,15 +631,19 @@ private fun androidx.compose.foundation.lazy.LazyListScope.preconCardRows(rows: 
             row.forEach { (r, got) -> Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Box {
                     val pic = Decks.scryfallImage(r.id).ifBlank { "https://api.scryfall.com/cards/named?format=image&version=normal&exact=" + java.net.URLEncoder.encode(r.name, "UTF-8") }
-                    CardPicture(pic, null, null,
-                        Modifier.fillMaxWidth().aspectRatio(63f / 88f).alpha(if (got < r.qty) .55f else 1f).padActs(PadActs(a = "Open", y = PlayInspect.act(pic))).clickable { onCard(r.name) }, RoundedCornerShape(6.dp))
+                    Box(Modifier.fillMaxWidth().aspectRatio(63f / 88f).clip(RoundedCornerShape(6.dp))
+                        .padActs(PadActs(a = "Open", y = PlayInspect.act(pic))).clickable { onCard(r.name) }
+                        .semantics { role = Role.Button; contentDescription = r.name }) {
+                        BenchFace("mtg", r.name, pic, faceAlpha = if (got < r.qty) .55f else 1f)
+                    }
                     val m = metaCount[r.name] ?: 0; val d = deckUse[r.name]?.size ?: 0
                     if (!Decks.isBasicLand(r.name) && (m > 0 || d > 0)) Text(if (m > 0) "$m meta" else "$d deck${if (d == 1) "" else "s"}", style = t(10.5f, FontWeight.ExtraBold, Color(0xFFF0C66D)),
                         modifier = Modifier.align(Alignment.TopEnd).padding(5.dp).clip(RoundedCornerShape(999.dp)).background(Color(0xD90C0E13)).border(1.dp, Color(0x99F0C66D), RoundedCornerShape(999.dp)).padding(horizontal = 6.dp, vertical = 1.dp))
                 }
                 Text(buildAnnotatedString { append("${r.qty}×"); if (got < r.qty) { append(" "); pushStyle(SpanStyle(color = Site.Gold, fontWeight = FontWeight.Bold)); append("${r.qty - got} new"); pop() } else if (!Decks.isBasicLand(r.name)) append(" owned") }, style = t(12f, color = Site.Muted))
                 if (crafts && got < r.qty) { val seal = Decks.RARITY_SEAL[r.rarity] ?: "c"; val n = r.qty - got
-                    CraftChip(seal, n, armed == "c:" + r.name, enabled = !busy && (have[seal] ?: 0) >= n) { arm("c:" + r.name) { craft(r.name, n) } } }
+                    val key = "$tag:$i:${r.name}:$n"
+                    CraftChip(r.name, seal, n, armed == key, enabled = !busy && (have[seal] ?: 0) >= n) { arm(key) { craft(r.name, n) } } }
             } }
             repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
         }
@@ -644,10 +652,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.preconCardRows(rows: 
 
 /** One card's craft: the seal it costs and how many; the first tap arms it (5 s), the second crafts. */
 @Composable
-private fun CraftChip(seal: String, n: Int, armed: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    Row(Modifier.alpha(if (enabled) 1f else .45f).heightIn(min = 30.dp).clip(RoundedCornerShape(999.dp))
+private fun CraftChip(name: String, seal: String, n: Int, armed: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    Row(Modifier.alpha(if (enabled) 1f else .55f).heightIn(min = 44.dp).clip(RoundedCornerShape(999.dp))
         .then(if (armed) Modifier.background(Brush.verticalGradient(listOf(Color(0xFFF6D58F), Color(0xFFD9A94F)))) else Modifier.background(Color(0x14E2B866)).border(1.dp, Color(0x77E2B866), RoundedCornerShape(999.dp)))
-        .clickable(enabled = enabled, onClick = onClick).semantics { contentDescription = if (armed) "Press again to craft" else "Craft $n" }.padding(horizontal = 9.dp, vertical = 4.dp),
+        .clickable(enabled = enabled, onClick = onClick).semantics { role = Role.Button; contentDescription = if (armed) "Press again to craft $n × $name" else "Craft $n × $name" }.padding(horizontal = 9.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         if (armed) Text("${again()} to craft", style = t(11.5f, FontWeight.ExtraBold, Color(0xFF1B1407)))
         else { SealMini(seal, 15.dp); Text(if (n > 1) "Craft ×$n" else "Craft", style = t(11.5f, FontWeight.ExtraBold, Cream)) }

@@ -44,7 +44,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -104,7 +103,6 @@ internal fun siteWhen(iso: String?): String = siteWhen(iso?.let { runCatching { 
 @Composable
 fun SyncDecideSheet(backdrop: GraphicsLayer?, onClose: () -> Unit) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val p0 = WorkspaceSync.pending.value ?: run { LaunchedEffect(Unit) { onClose() }; return }
     // The account's side gains its updated_at and device once read; this device's copy is the file the engine runs on.
     val p by produceState(p0) { WorkspaceSync.pendingDetails()?.let { value = it } }
@@ -113,14 +111,16 @@ fun SyncDecideSheet(backdrop: GraphicsLayer?, onClose: () -> Unit) {
     }
     val cloud = remember(p0) { WorkspaceSync.summarize(p0.cloud.data) }
     fun choose(c: String) {
-        val pending = WorkspaceSync.pending.value
-        suspend fun run() { if (pending !== WorkspaceSync.pending.value) return; onClose(); WorkspaceSync.resolve(context.applicationContext, c, pending)
-            if (c == "account") CollectionWrites.show("Loaded your account copy. This device’s previous data was downloaded as a backup.") }
-        if (c == "device") CollectionWrites.confirm("Replace your account copy with this device’s? The account copy is downloaded as a backup first.") { run() }
-        else scope.launch { run() }
+        fun applyChoice() {
+            if (WorkspaceSync.pending.value !== p0) return
+            CollectionWrites.chooseCopy(context.applicationContext, c, p0)
+            onClose()
+        }
+        if (c == "device") CollectionWrites.confirm("Replace your account copy with this device’s? The previous account copy will be saved in Earlier saves.") { applyChoice() }
+        else applyChoice()
     }
     SiteSheet("Which copy should we keep?", backdrop, onClose) {
-        Text("This device and your account both have cards, and they’re different. The other copy is downloaded as a backup file. Keep that file before continuing. CardStashy doesn’t merge copies automatically, so cards are never counted twice.",
+        Text("We couldn’t confirm which copy is newer. Choose the one you want to keep. The other copy will be saved in Earlier saves, and CardStashy will try to download a backup.",
             Modifier.padding(top = 6.dp), style = sans(13f, 400, 18.85f, MUTED))
         // .sync-compare: two columns, 8 apart, 12 above and below.
         Row(Modifier.fillMaxWidth().padding(vertical = 12.dp).height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -139,8 +139,8 @@ fun SyncDecideSheet(backdrop: GraphicsLayer?, onClose: () -> Unit) {
 }
 
 /**
- * The site's #sheet (dialog.sheet): a bottom sheet on a phone, a centred 720 card from 700 wide, glass over the blurred app
- * (solid where there is no backdrop-filter), springing in. #sheetBody scrolls under its sticky .sheet-head: 8 down at rest,
+ * The site's #sheet (dialog.sheet): a bottom sheet on a phone, a centred 720 card from 700 wide,
+ * springing in over the dimmed page. #sheetBody scrolls under its sticky .sheet-head: 8 down at rest,
  * pinned to the top once scrolled. [content] is the body's, inside its side padding (16, or 22 from 700); its argument is
  * the screen's width.
  */
@@ -154,26 +154,25 @@ internal fun SiteSheet(title: String, backdrop: GraphicsLayer?, onClose: () -> U
                         /** Drawn before the close button (ai-ask.js .ask-new). */
                         action: (@Composable () -> Unit)? = null,
                         content: @Composable ColumnScope.(vw: androidx.compose.ui.unit.Dp) -> Unit) {
-    val still = Motion.still
+    val context = LocalContext.current
+    val still = Motion.still || remember(context) { Playmats.reduced(context) }
     androidx.compose.runtime.DisposableEffect(Unit) { ToastRoom.sheets.intValue++; onDispose { ToastRoom.sheets.intValue-- } }
     val fade = remember { Animatable(if (still) 1f else 0f) }
-    val y = remember { Animatable(if (still) 0f else 46f) }; val k = remember { Animatable(if (still) 1f else .985f) }; val a = remember { Animatable(if (still) 1f else .2f) }
+    val y = remember { Animatable(if (still) 0f else 46f) }; val k = remember { Animatable(if (still) 1f else .985f) }
     LaunchedEffect(Unit) {
-        // dialog.sheet[open]: sheet-spring .42 s cubic-bezier(.2, .9, .25, 1.1) (0 %: 46 px down, .985, .2; 60 %: 4 px up, 1.002, 1);
-        // ::backdrop fade .3 s ease-out.
+        if (still) return@LaunchedEffect
+        // The sheet springs into place over .42 s. Only the backdrop changes opacity.
         val e = CubicBezierEasing(.2f, .9f, .25f, 1.1f)
         launch { fade.animateTo(1f, tween(300, easing = CubicBezierEasing(0f, 0f, .58f, 1f))) }
         launch { y.animateTo(0f, keyframes { durationMillis = 420; 46f at 0 using e; -4f at 252 using e }) }
         launch { k.animateTo(1f, keyframes { durationMillis = 420; .985f at 0 using e; 1.002f at 252 using e }) }
-        a.animateTo(1f, keyframes { durationMillis = 420; .2f at 0 using e; 1f at 252 using e })
     }
     BackHandler { (onBack ?: onClose)() }
     // A controller: B closes the sheet (or goes back to the sheet it came from); the screen under it lends nothing. A sheet's own
     // buttons (tabs, its main action) are set by a PadScreen inside [content], which is composed after this one and so wins.
     PadScreen(remember(onBack != null, foot != null) { PadActs(b = if (onBack != null) null else "Close", opaque = true, lift = if (foot != null) 72.dp else 0.dp) })
-    val dim = androidx.compose.ui.graphics.rememberGraphicsLayer(); val frost = androidx.compose.ui.graphics.rememberGraphicsLayer()
+    val dim = androidx.compose.ui.graphics.rememberGraphicsLayer()
     val body = androidx.compose.ui.graphics.rememberGraphicsLayer(); val headBlur = androidx.compose.ui.graphics.rememberGraphicsLayer()
-    val sheetBox = remember { arrayOf(androidx.compose.ui.geometry.Rect.Zero) }
     val glass = backdrop != null && android.os.Build.VERSION.SDK_INT >= 31; val bg = Site.Bg
     val scroll = rememberScrollState()
     var headH by remember { mutableIntStateOf(0) }
@@ -201,27 +200,18 @@ internal fun SiteSheet(title: String, backdrop: GraphicsLayer?, onClose: () -> U
         Box(Modifier.align(if (big) Alignment.Center else Alignment.BottomCenter)
             .width(if (big) minOf(720.dp, maxWidth - 32.dp) else minOf(640.dp, maxWidth))
             .heightIn(max = maxHeight * .92f).leaves(if (big) Leave.BACK else Leave.SINK, Color(0x73040508))
-            .graphicsLayer { translationY = y.value * density; scaleX = k.value; scaleY = k.value; alpha = a.value }
-            .onGloballyPositioned { sheetBox[0] = it.boundsInRoot() }
+            .graphicsLayer { translationY = y.value * density; scaleX = k.value; scaleY = k.value }
             // 0 -20px 60px rgba(0, 0, 0, .45) under the glass.
             .drawBehind {
                 drawIntoShadow(this, Color(0x73000000), 60.dp.toPx(), (-20).dp.toPx(), 22.dp.toPx())
             }
             .clip(shape)
             .drawBehind {
-                // background: linear-gradient(180deg, rgba(255,255,255,.05), transparent 120px), rgba(18, 20, 26, .6);
-                // backdrop-filter: blur(28px) saturate(1.4) — the app behind, blurred and saturated, where the sheet is.
-                // Where there is no backdrop-filter (before Android 12), the site's own no-glass sheet: var(--bg), solid.
-                if (glass) {
-                    frost.renderEffect = frostEffect(28.dp.toPx())
-                    frost.record(backdrop!!.size) { drawLayer(backdrop) }
-                    val r = sheetBox[0]
-                    translate(-r.left, -r.top) { drawLayer(frost) }
-                    drawRect(Color(0x9912141A))
-                    drawRect(Brush.verticalGradient(0f to Color(0x0DFFFFFF), 1f to Color.Transparent, endY = 120.dp.toPx()))
-                } else drawRect(bg)
+                // A4: the sheet itself stays opaque. Glass belongs to the header and the scrim behind the sheet.
+                drawRect(bg)
+                if (glass) drawRect(Brush.verticalGradient(0f to Color.White.copy(alpha = .05f), 1f to Color.Transparent, endY = 120.dp.toPx()))
                 // inset 0 1px 0 rgba(255, 255, 255, .1)
-                drawRect(Color(0x1AFFFFFF), size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx()))
+                drawRect(Color.White.copy(alpha = .1f), size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx()))
             }
             .border(1.dp, Color(0x31EDC980), shape)
             // Taps on the sheet stay on it.
@@ -260,7 +250,7 @@ internal fun SiteSheet(title: String, backdrop: GraphicsLayer?, onClose: () -> U
                     }
                 } else Modifier)
                 .background(if (glass) Color(0xCC12141A) else bg)
-                .drawBehind { drawRect(Color(0x0FFFFFFF), topLeft = Offset(0f, size.height - 1.dp.toPx()), size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx())) }
+                .drawBehind { drawRect(Rule.Color.Glass, topLeft = Offset(0f, size.height - 1.dp.toPx()), size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx())) }
                 .padding(start = gutter, end = gutter, top = 12.dp, bottom = 11.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 // A sheet opened from another (app.js sheet history): the back button, and the title between the two (space-between).
@@ -317,7 +307,7 @@ private fun SheetButton(label: String, ghost: Boolean, onClick: () -> Unit) {
     val r = RoundedCornerShape(11.dp)
     Box(Modifier.defaultMinSize(minHeight = 44.dp).clip(r)
         .then(if (ghost) Modifier.background(Color(0x851F232B)).border(1.dp, Color(0x31EDC980), r)
-            .drawBehind { drawLine(Color(0x12FFFFFF), Offset(11.dp.toPx(), 1.5f), Offset(size.width - 11.dp.toPx(), 1.5f), 1f) }
+            .drawBehind { drawLine(Color.White.copy(alpha = .07f), Offset(11.dp.toPx(), 1.5f), Offset(size.width - 11.dp.toPx(), 1.5f), 1f) }
         else Modifier.background(Color(0xFFE8B95B)))
         .clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
         Text(label, style = sans(15f, 700, 21.75f, if (ghost) INK else Color(0xFF1B1406)))

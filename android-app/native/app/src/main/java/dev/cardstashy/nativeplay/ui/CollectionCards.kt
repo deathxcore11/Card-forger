@@ -551,7 +551,7 @@ private fun PhoneValueLine(m: CollectionCardsModel, act: CollectionCardsActions,
     Box(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 0.dp).then(if (art != null) Modifier.clip(sh).border(1.dp, GlassLine, sh) else Modifier)) {
     if (art != null) {
         Image(art, null, Modifier.matchParentSize(), contentScale = ContentScale.Crop, alignment = androidx.compose.ui.BiasAlignment(0f, -.4f))
-        Box(Modifier.matchParentSize().background(Brush.horizontalGradient(0f to Color(0xF007080B), .55f to Color(0xC707080B), 1f to Color(0x8C07080B))))
+        Box(Modifier.matchParentSize().background(Brush.horizontalGradient(0f to Rule.Console.NightSolid.copy(alpha = .94f), .55f to Rule.Console.NightSolid.copy(alpha = .78f), 1f to Rule.Console.NightSolid.copy(alpha = .55f))))
     }
     val money = m.summary.firstOrNull { it.bold && it.t.trimStart().startsWith('$') } ?: m.summary.firstOrNull { it.bold }
     val rest = m.summary.filter { it !== money }.joinToString("") { it.t }.replace(Regex("\\s+"), " ").replace(Regex("(\\s*·\\s*)+"), " · ").trim().removePrefix("·").removeSuffix("·").trim()
@@ -609,7 +609,7 @@ internal fun PieceItems(pieces: List<CollPiece>) {
 /** .tset: 1 × 6 padding, 6 corners on surface-2 with its line; set symbol (16) and rarity mark (11 tall), the code bold 11 px, the number 10 px muted (or its rarity's tint). */
 @Composable
 private fun SetBadge(head: CollPiece, parts: List<CollPiece>) {
-    Row(Modifier.clip(RoundedCornerShape(6.dp)).background(Color(0xFF171A20)).border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 1.dp)
+    Row(Modifier.clip(RoundedCornerShape(6.dp)).background(Color(0xFF171A20)).border(1.dp, Felt.Track, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 1.dp)
         .semantics { contentDescription = head.title }, horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
         val tint = when (head.tone) { "super" -> Color(0xFF9AD0FF); "ultra" -> Color(0xFFFFD166); "secret" -> Color(0xFFFF8FD8); "rare" -> Color(0xFFCFD6E0); else -> Mute }
         for (p in parts) when (p.k) {
@@ -645,8 +645,8 @@ private fun Hero(m: CollectionCardsModel, act: CollectionCardsActions, wide: Boo
         val p = heroPainter(m.banner?.let(homeArt))
         if (p != null) Image(p, null, Modifier.matchParentSize().graphicsLayer { scaleX = 1.02f; scaleY = 1.02f }, contentScale = ContentScale.Crop,
             alignment = androidx.compose.ui.BiasAlignment(0f, -.4f))
-        Box(Modifier.matchParentSize().background(Brush.horizontalGradient(0.12f to Color(0xF007080B), .48f to Color(0x8007080B), 1f to Color(0x1F07080B))))
-        Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color.Transparent, .35f to Color.Transparent, 1f to Color(0xC707080B))))
+        Box(Modifier.matchParentSize().background(Brush.horizontalGradient(0.12f to Rule.Console.NightSolid.copy(alpha = .94f), .48f to Rule.Console.NightSolid.copy(alpha = .502f), 1f to Rule.Console.NightSolid.copy(alpha = .12f))))
+        Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color.Transparent, .35f to Color.Transparent, 1f to Rule.Console.NightSolid.copy(alpha = .78f))))
         Box(Modifier.matchParentSize().border(1.dp, GlassLine, shape))
         val title = @Composable { mod: Modifier ->
             Text(m.title, mod, style = TextStyle(fontFamily = Type.Cinzel, fontWeight = FontWeight.Bold, fontSize = 30.sp, lineHeight = 34.5.sp, letterSpacing = .6.sp, color = Color(0xFFF6EEDB),
@@ -871,7 +871,7 @@ private fun tierColor(css: String): Color? = cssColor(css, Color.Transparent)
 /** color-mix(in srgb, var(--tier) 70%, var(--text)). */
 private fun mixed(tier: Color?, p: Float = .7f) = tier?.let { Color(it.red * p + Ink.red * (1 - p), it.green * p + Ink.green * (1 - p), it.blue * p + Ink.blue * (1 - p)) } ?: Ink
 
-private val LOT_BG = Brush.linearGradient(listOf(Color(0x0BFFFFFF), Color(0x00FFFFFF)), Offset.Zero, Offset(300f, 520f))
+private val LOT_BG = Brush.linearGradient(listOf(Color.White.copy(alpha = .043f), Color.White.copy(alpha = 0f)), Offset.Zero, Offset(300f, 520f))
 
 /**
  * A CSS outer box-shadow: drawn only outside the rounded box (box-shadow never shows through a see-through background, which
@@ -923,7 +923,7 @@ internal fun Modifier.lotFrame(r: CollRow, reduced: Boolean): Modifier {
             drawContent()
             val px = 1.dp.toPx()
             // inset 0 1px 0 rgba(255,255,255,.07), inset 0 0 0 1px rgba(255,255,255,.024)
-            if (!r.wanted) drawRect(Color(0x12FFFFFF), Offset(0f, 0f), Size(size.width, px))
+            if (!r.wanted) drawRect(Color.White.copy(alpha = .07f), Offset(0f, 0f), Size(size.width, px))
             if (ring == null) {
                 drawRoundRect(LineC, cornerRadius = CornerRadius(12.dp.toPx()), topLeft = Offset(px / 2, px / 2), size = Size(size.width - px, size.height - px),
                     style = Stroke(px, pathEffect = if (r.wanted) androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx())) else null))
@@ -1081,7 +1081,7 @@ internal fun LotArt(r: CollRow, modifier: Modifier, w: Dp, h: Dp, grey: Boolean 
             Box(Modifier.matchParentSize().drawBehind {
                     // linear-gradient(160deg, rgba(255,255,255,.16), transparent 42%)
                     val dx = .342f; val dy = .940f; val half = (size.width * dx + size.height * dy) / 2
-                    drawRect(Brush.linearGradient(0f to Color(0x29FFFFFF), .42f to Color.Transparent, start = center - Offset(dx * half, dy * half), end = center + Offset(dx * half, dy * half)))
+                    drawRect(Brush.linearGradient(0f to Rule.Color.Edge, .42f to Color.Transparent, start = center - Offset(dx * half, dy * half), end = center + Offset(dx * half, dy * half)))
                     val px = 1.5.dp.toPx()
                     drawRoundRect(Ink.copy(alpha = .4f), topLeft = Offset(px / 2, px / 2), size = Size(size.width - px, size.height - px), cornerRadius = CornerRadius(9.dp.toPx()),
                         style = Stroke(px, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))))
@@ -1117,7 +1117,7 @@ private fun NameLine(r: CollRow, act: CollectionCardsActions, wide: Boolean, siz
 internal fun LotSetBadge(s: CollSet, wide: Boolean, onClick: () -> Unit) {
     // .set-badge (style.css): #d9d3bc, .r-uncommon #bbced1, .r-rare #d2b271, .r-mythic #ef9674, .unknown #929a90.
     val ink = when (s.rarity) { "mythic" -> Color(0xFFEF9674); "rare" -> Color(0xFFD2B271); "uncommon" -> Color(0xFFBBCED1); else -> Color(0xFFD9D3BC) }
-    Row(Modifier.clip(RoundedCornerShape(5.dp)).background(Color(0xFF252B25)).border(1.dp, LineC, RoundedCornerShape(5.dp)).clickable(onClick = onClick)
+    Row(Modifier.clip(RoundedCornerShape(Rule.Radius.Tag)).background(Color(0xFF252B25)).border(1.dp, LineC, RoundedCornerShape(Rule.Radius.Tag)).clickable(onClick = onClick)
         .semantics { contentDescription = s.title }.padding(horizontal = if (wide) 5.dp else 4.dp, vertical = if (wide) 2.dp else 1.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         if (!s.unknown && s.code.isNotBlank()) RaritySetIcon(s.code.lowercase(), s.rarity, if (wide) 12.dp else 10.dp)
@@ -1149,7 +1149,7 @@ internal fun Mana(src: String, alt: String) {
 
 @Composable
 private fun Tag(text: String, warn: Boolean, onClick: () -> Unit) {
-    Box(Modifier.clip(RoundedCornerShape(6.dp)).background(if (warn) Color(0x33E0A040) else Color(0x14FFFFFF)).clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = 2.dp)) {
+    Box(Modifier.clip(RoundedCornerShape(6.dp)).background(if (warn) Color(0x33E0A040) else Color.White.copy(alpha = .08f)).clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = 2.dp)) {
         Text(text, style = sans(12f, 700, if (warn) Color(0xFFF0C070) else Mute))
     }
 }
@@ -1282,7 +1282,7 @@ private fun GalleryWanted(r: CollRow, act: CollectionCardsActions, wide: Boolean
             .drawBehind {
                 // outline: 1.5px dashed rgba(255,255,255,.28), 3 out; the corners 4.6 % / 3.3 % of the box, plus the offset.
                 val o = 3.dp.toPx(); val px = 1.dp.toPx()
-                drawRoundRect(Color(0x47FFFFFF), topLeft = Offset(-o - px / 2, -o - px / 2), size = Size(size.width + 2 * o + px, size.height + 2 * o + px),
+                drawRoundRect(Color.White.copy(alpha = .28f), topLeft = Offset(-o - px / 2, -o - px / 2), size = Size(size.width + 2 * o + px, size.height + 2 * o + px),
                     cornerRadius = CornerRadius(size.width * .046f + o, size.height * .033f + o), style = Stroke(px, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(3 * px, 3 * px))))
             }
             .clip(RoundedCornerShape(percent = 4)).background(Surface2).lotPad(r, act).clickable { act.open(r) }.semantics { contentDescription = "Open ${r.name} (on your wishlist, not owned)" }) {
@@ -1294,7 +1294,7 @@ private fun GalleryWanted(r: CollRow, act: CollectionCardsActions, wide: Boolean
             // ::after: 1px dashed text at .4 inside, and linear-gradient(160deg, rgba(255,255,255,.16), transparent 42%).
             Box(Modifier.matchParentSize().drawBehind {
                 val dx = .342f; val dy = .940f; val half = (size.width * dx + size.height * dy) / 2
-                drawRect(Brush.linearGradient(0f to Color(0x29FFFFFF), .42f to Color.Transparent, start = center - Offset(dx * half, dy * half), end = center + Offset(dx * half, dy * half)))
+                drawRect(Brush.linearGradient(0f to Rule.Color.Edge, .42f to Color.Transparent, start = center - Offset(dx * half, dy * half), end = center + Offset(dx * half, dy * half)))
                 val px = 1.dp.toPx()
                 drawRoundRect(Ink.copy(alpha = .4f), topLeft = Offset(px / 2, px / 2), size = Size(size.width - px, size.height - px), cornerRadius = CornerRadius(size.width * .046f, size.height * .033f),
                     style = Stroke(px, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(3 * px, 3 * px))))

@@ -61,6 +61,7 @@ import java.io.File
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w390dp-h844dp-xxhdpi")
 class CollectionImportShotTest {
+    private val originalDownload = dev.cardstashy.nativeplay.ui.CollectionWrites.download
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
     init { dev.cardstashy.nativeplay.art.CardArt.init(RuntimeEnvironment.getApplication()) }
     private val app get() = RuntimeEnvironment.getApplication()
@@ -75,6 +76,9 @@ class CollectionImportShotTest {
             .getOrNull()?.also { f.writeBytes(it) } }
     /** The sheets are app-wide (CollectionWrites' flows outlive a test): none is left open for the next test class. */
     @org.junit.After fun closeSheets() {
+        Account.setForTest(null, null)
+        dev.cardstashy.nativeplay.account.Decks.clear()
+        dev.cardstashy.nativeplay.ui.CollectionWrites.download = originalDownload
         dev.cardstashy.nativeplay.ui.CollectionWrites.batch.value = null
         dev.cardstashy.nativeplay.ui.CollectionWrites.collMenu.value = null
         dev.cardstashy.nativeplay.ui.CollectionWrites.importing.value = null
@@ -155,6 +159,7 @@ class CollectionImportShotTest {
                 Box(Modifier.fillMaxSize()) {
                     CollectionCardsRoute(onPlay = {}, onProfile = {}, onHome = {}, web = { u, p -> opened += "$u $p\n" }, nativeCard = true, onSet = { opened += "set $it\n" })
                     CollectionWritesHost(null)
+                    dev.cardstashy.nativeplay.ui.RuleSheetHost()
                 }
             }
         }
@@ -190,7 +195,7 @@ class CollectionImportShotTest {
             settle(3)
             tap("Preview")
             wait("Import 7 cards"); settle(10)
-            assertTrue("the preview's rows", shows("4× Lightning Bolt") && shows("1× Sol Ring") && shows("Printing needs verification") && shows("1 lines skipped"))
+            assertTrue("the preview's rows", shows("4× Lightning Bolt") && shows("1× Sol Ring") && shows("Printing needs verification") && shows("1 line skipped"))
             audit(found); shot("${g.id}-$tag-preview")
             if (steps) {
                 val before = kotlinx.coroutines.runBlocking { JsonParser.parseString(CollectionEngine.saved()).asJsonObject.getAsJsonArray("collection").size() }

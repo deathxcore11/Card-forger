@@ -216,7 +216,7 @@ private fun Pill(t: AchievementToasts.Toast, more: Int, overTable: Boolean, back
                         translate(-at.value.x, -at.value.y) { drawLayer(blurLayer) }
                     }
                 }.background(Color(0xD6101218)).border(1.dp, Color(0x17FFFFFF), shape)
-                .clickable { close(true) }.padding(start = 10.dp, end = 18.dp, top = 8.dp, bottom = 8.dp),
+                .clickable(onClickLabel = if (overTable) "Dismiss achievement" else "View achievement") { close(!overTable) }.padding(start = 10.dp, end = 18.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 // .ach-toast-art: 48 px round art, a 2 px ring and an 18 px glow in the tier colour (achGlow swells it to 30 px once).
                 val g = glow.value; val spread = if (g <= 1f) g * 8f else 8f * (2f - g); val blur = if (g <= 1f) g * 30f else 30f - (g - 1f) * 12f

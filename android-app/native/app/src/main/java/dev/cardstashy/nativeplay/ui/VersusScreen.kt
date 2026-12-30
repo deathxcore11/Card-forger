@@ -61,6 +61,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
@@ -168,9 +169,9 @@ fun VersusScreen(beat: VersusBeat) {
     val drift = remember { Animatable(0f) }
     if (!still) LaunchedEffect(Unit) { drift.animateTo(1f, tween(9000, easing = LinearOutSlowInEasing)) }
 
-    if (!still) LaunchedEffect(Unit) {
+    val stays = Build.VERSION.SDK_INT >= 36 && LocalConfiguration.current.smallestScreenWidthDp >= 600
+    if (!still) LaunchedEffect(stays) {
         // A phone held upright turns for the match: nothing comes in until it has. A large screen that keeps its shape is not waited for.
-        val stays = Build.VERSION.SDK_INT >= 36 && context.resources.configuration.smallestScreenWidthDp >= 600
         if (!stays) withTimeoutOrNull(900) { snapshotFlow { box }.first { it.width > it.height } }
         delay(120); go = true
     }
@@ -215,7 +216,7 @@ fun VersusScreen(beat: VersusBeat) {
             Column(Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = 22.dp).graphicsLayer { alpha = gate }, horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Preparing the table", style = Type.Label.copy(color = Palette.InkSoft))
-                Box(Modifier.width(220.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(Color(0x33FFFFFF))) {
+                Box(Modifier.width(220.dp).height(3.dp).clip(RoundedCornerShape(Rule.Radius.Tag)).background(Color.White.copy(alpha = .2f))) {
                     Box(Modifier.fillMaxWidth(shown).fillMaxHeight().background(Brush.horizontalGradient(listOf(Palette.GoldDeep, Palette.GoldBright))))
                 }
             }
@@ -254,8 +255,8 @@ private fun Seal(modifier: Modifier, come: () -> Float, hit: () -> Float, out: (
             val s = VersusMoves.sealScale(p) * (if (c != null) lerp(1f, c.width / rest.width, g) else 1f - .3f * o)
             scaleX = s; scaleY = s; alpha = VersusMoves.part(p, 0f, .5f) * (1f - VersusMoves.part(o, .1f, .45f))
             if (c != null) { translationX = (c.center.x - rest.center.x) * g; translationY = (c.center.y - rest.center.y) * g }
-        }.clip(CircleShape).background(Brush.radialGradient(listOf(Palette.GoldBright, Palette.GoldDeep))).border(2.dp, Color(0xFF3A2A10), CircleShape), contentAlignment = Alignment.Center) {
-            Text("VS", style = Type.Title.copy(color = Color(0xFF1B140A), fontSize = 24.sp))
+        }.clip(CircleShape).background(Brush.radialGradient(listOf(Palette.GoldBright, Palette.GoldDeep))).border(2.dp, PlayColors.SealRim, CircleShape), contentAlignment = Alignment.Center) {
+            Text("VS", style = Type.Title.copy(color = PlayColors.SealInk, fontSize = 24.sp))
         }
     }
 }
@@ -270,8 +271,12 @@ private fun PlateView(p: Plate, modifier: Modifier, side: Int, come: () -> Float
     var fetched by remember(p.face, p.cover) { mutableStateOf(p.face == null || p.cover != null || dev.cardstashy.nativeplay.art.CardImageTest.art != null) }
     var painted by remember(p.face, p.cover) { mutableStateOf(p.face == null && p.cover == null) }
     var timedOut by remember(p.face, p.cover) { mutableStateOf(false) }
+    // The four seconds include both lookup and decode. A slow lookup must not hold up the entrance.
+    LaunchedEffect(p.face, p.cover, painted) {
+        if (!painted) { delay(4000); timedOut = true }
+    }
     LaunchedEffect(p.face, p.cover) {
-        if (p.cover != null) { delay(4000); timedOut = true; return@LaunchedEffect }
+        if (fetched) return@LaunchedEffect
         val face = p.face ?: return@LaunchedEffect
         withTimeoutOrNull(4000) {
             var url = dev.cardstashy.nativeplay.art.CardArt.url(face, crop = true)
@@ -279,7 +284,6 @@ private fun PlateView(p: Plate, modifier: Modifier, side: Int, come: () -> Float
             if (url != null) dev.cardstashy.nativeplay.art.CardArt.loader.execute(dev.cardstashy.nativeplay.art.CardArt.request(context, url, true))
         }
         fetched = true
-        delay(1500); timedOut = true
     }
     val ready = (p.face == null && p.cover == null) || (fetched && painted) || timedOut
     val whenReady by rememberUpdatedState(onReady)
@@ -307,18 +311,19 @@ private fun PlateView(p: Plate, modifier: Modifier, side: Int, come: () -> Float
             val w = VersusMoves.away(come()); val g = if (coin() != null) VersusMoves.gathered(out()) else 0f
             val z = lerp(1.02f + .05f * drift() + .1f * w, 1f, g); scaleX = z; scaleY = z; translationX = -side * w * size.width * .05f
         }) {
-            // Drawn only once its lookup is done, so the picture it reports is the real one, not the stand-in plate.
+            // The caption below already names the deck. A missing face or a failed custom cover needs a wordless back.
+            AssetImage("play/card-back.webp", Modifier.fillMaxSize().graphicsLayer { alpha = .62f }, maxWidth = 372)
             if (p.cover != null) coil3.compose.AsyncImage(model = p.cover, contentDescription = null, imageLoader = dev.cardstashy.nativeplay.art.CardArt.loader,
                 modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                 onState = { if (it is coil3.compose.AsyncImagePainter.State.Success || it is coil3.compose.AsyncImagePainter.State.Error) painted = true })
-            else if (fetched) CardImage(p.face, Modifier.fillMaxSize(), crop = true, onShown = { painted = true })
+            else if (fetched && p.face != null) CardImage(p.face, Modifier.fillMaxSize(), crop = true, onShown = { painted = true }, fallback = {})
         }
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (coin() != null) 1f - VersusMoves.part(out(), 0f, .35f) else 1f }) {
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Transparent, 1f to Color(0xEE0A0A0C))))
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Transparent, 1f to PlayColors.PlateShade.copy(alpha = .933f))))
             Column(Modifier.align(Alignment.BottomStart).padding(14.dp)) {
                 Text(p.who, style = Type.Label.copy(color = Palette.Gold)); FitName(p.name, Type.Title)
                 // .forge-intro-power: 12 px, bold, .04em, #f0c27a.
-                if (p.line.isNotEmpty()) Text(p.line, style = Type.Label.copy(color = Color(0xFFF0C27A), fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = .48.sp), modifier = Modifier.padding(top = 2.dp))
+                if (p.line.isNotEmpty()) Text(p.line, style = Type.Label.copy(color = PlayColors.PlatePower, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = .48.sp), modifier = Modifier.padding(top = 2.dp))
             }
         }
     }

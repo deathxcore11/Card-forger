@@ -3,6 +3,9 @@ package dev.cardstashy.nativeplay.shots
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -60,25 +63,17 @@ class PlayDecksTabsShotTest {
     private fun shot(name: String) = rule.onRoot().captureRoboImage(File(System.getProperty("shotsDir"), "play-decks-$name.png").path)
     private val ua = "CardStashyTests/1.0"
 
-    private fun post(url: String, body: String): JsonObject { val c = java.net.URI(url).toURL().openConnection() as java.net.HttpURLConnection
-        c.requestMethod = "POST"; c.doOutput = true; c.setRequestProperty("Content-Type", "application/json"); c.setRequestProperty("User-Agent", ua)
-        c.outputStream.use { it.write(body.toByteArray()) }; return JsonParser.parseString(c.inputStream.bufferedReader().readText()).asJsonObject }
-
     private class Fx(val all: List<JsonObject>, val rows: (JsonObject) -> List<Decks.Row>, val state: JsonObject, val index: List<Decks.PreconEntry>)
 
     /** Standard starter precons (data/play-starters/precons.json) with Scryfall's cards, a Trunk, seals c6 u3 r2 m1 and 1,250 coins. */
     private fun fixture(): Fx {
+        dev.cardstashy.nativeplay.ui.Pad.forget()
         dev.cardstashy.nativeplay.ui.Motion.still = true
         dev.cardstashy.nativeplay.ui.homeArt = { url -> runCatching { java.net.URI(url).toURL().openConnection().apply { setRequestProperty("User-Agent", ua) }
             .getInputStream().use { android.graphics.BitmapFactory.decodeStream(it) }?.asImageBitmap() }.getOrNull() ?: url }
         val all = JsonParser.parseString(File(System.getProperty("repoRoot"), "data/play-starters/precons.json").readText()).asJsonObject["decks"].asJsonArray.map { it.asJsonObject }
             .filter { it["format"].asString == "Standard" }
-        // Scryfall's card for every row: the printing the precon names, else the card by name.
-        val ids = LinkedHashMap<String, JsonObject>()
-        for (p in all) for (r in p["rows"].asJsonArray.map { it.asJsonObject }) { val k = r["name"].asString + "|" + (r["number"]?.asString ?: "")
-            ids.putIfAbsent(k, JsonObject().apply { if (r.has("number")) { addProperty("set", r["set"].asString); addProperty("collector_number", r["number"].asString) } else addProperty("name", r["name"].asString) }) }
-        val cards = ids.entries.chunked(75).flatMap { chunk -> Thread.sleep(120)
-            post("https://api.scryfall.com/cards/collection", JsonObject().apply { add("identifiers", JsonArray().apply { chunk.forEach { add(it.value) } }) }.toString())["data"].asJsonArray.map { it.asJsonObject } }
+        val cards = dev.cardstashy.nativeplay.SavedInputs.starterPrintings(all)
         CardFacts.seed(cards)
         fun cardFor(r: JsonObject) = cards.firstOrNull { r.has("number") && it["collector_number"].asString == r["number"].asString && it["set"].asString == r["set"].asString }
             ?: cards.firstOrNull { it["name"].asString == r["name"].asString || it["name"].asString.split(" // ")[0] == r["name"].asString }
@@ -139,6 +134,7 @@ class PlayDecksTabsShotTest {
         page.performScrollToNode(hasText("The list")); page.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 1300f) }; settle(20)
         rule.onAllNodesWithText("Craft ×2")[0].performClick(); settle(5)
         assertTrue("one tap arms a card's craft", rule.onAllNodesWithText("Tap to craft").fetchSemanticsNodes().isNotEmpty())
+        rule.onAllNodes(hasContentDescription("Press again to craft 2 × ", substring = true))[0].assertHeightIsAtLeast(44.dp)
         shot("precon-list")
         rule.onNodeWithContentDescription("Back to the precons").performClick(); settle(20)
         assertEquals("back returns to the same tab", 1, tabs.tab)

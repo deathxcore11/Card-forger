@@ -81,13 +81,7 @@ class ShopShotTest {
         val all = every.filter { it["format"].asString == "Standard" }
         // The app's Commander precons stand in for the store's Commander decks (the commander as its own row, board "commander").
         val cmd = every.filter { it["format"].asString == "Commander" }
-        val ids = LinkedHashMap<String, JsonObject>()
-        for (p in all + cmd) for (r in p["rows"].asJsonArray.map { it.asJsonObject }) ids.putIfAbsent(r["name"].asString, JsonObject().apply { addProperty("name", r["name"].asString) })
-        val cards = ids.values.chunked(75).flatMap { chunk -> Thread.sleep(120)
-            val c = java.net.URI("https://api.scryfall.com/cards/collection").toURL().openConnection() as java.net.HttpURLConnection
-            c.requestMethod = "POST"; c.doOutput = true; c.setRequestProperty("Content-Type", "application/json"); c.setRequestProperty("User-Agent", "CardStashyNativeTest/1.0")
-            c.outputStream.use { it.write(JsonObject().apply { add("identifiers", JsonArray().apply { chunk.forEach { add(it) } }) }.toString().toByteArray()) }
-            JsonParser.parseString(c.inputStream.bufferedReader().readText()).asJsonObject["data"].asJsonArray.map { it.asJsonObject } }
+        val cards = dev.cardstashy.nativeplay.SavedInputs.starterPrintings(all + cmd)
         dev.cardstashy.nativeplay.ui.PreconStore.clearForTest()
         val formats = mapOf(0 to listOf("Standard", "Pioneer", "Modern"), 1 to listOf("Standard", "Pioneer"), 2 to listOf("Pioneer", "Modern"), 3 to listOf("Standard"), 4 to listOf("Modern", "Pauper"))
         val index = all.mapIndexed { i, p -> val face = cards.firstOrNull { it["name"].asString == p["face"].asString }

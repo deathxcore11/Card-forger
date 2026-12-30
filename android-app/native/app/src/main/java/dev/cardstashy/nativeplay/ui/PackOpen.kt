@@ -126,7 +126,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import com.google.gson.JsonArray
 import com.google.gson.JsonObject
+import dev.cardstashy.nativeplay.play.Progress
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
@@ -230,6 +232,34 @@ fun simPack(j: JsonObject): PackResult {
 const val LOADING = "\u0000loading"
 fun loadingPack(set: String, name: String, game: CardGame = CardGame.MTG) =
     PackResult(set, name, emptyList(), LOADING, "", game = game, look = if (game == CardGame.MTG) null else PackLook(emptyList(), null, emptyList(), ""))
+
+/** Only offer a follow-up when another unopened pack has a usable id. */
+internal fun nextWaitingPack(state: JsonObject?, preferredSet: String): String? {
+    val waiting = state?.get("packs") as? JsonArray ?: return null
+    var first: String? = null
+    for (entry in waiting) {
+        val pack = entry as? JsonObject ?: continue
+        val id = pack.get("id")?.takeIf { it.isJsonPrimitive }?.asString?.takeIf { it.isNotBlank() } ?: continue
+        if (first == null) first = id
+        if (pack.get("set")?.takeIf { it.isJsonPrimitive }?.asString == preferredSet) return id
+    }
+    return first
+}
+
+/** Keep a rejected purchase separate from an opened pack whose contents cannot be displayed. */
+internal fun openedPlayPack(out: JsonObject, setName: (String) -> String): PackResult {
+    return try {
+        val code = out.getAsJsonObject("pack")?.get("set")?.takeIf { it.isJsonPrimitive }?.asString.orEmpty()
+        packResult(out, setName(code)).also { check(it.pulls.isNotEmpty()) }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        throw IllegalStateException("Your pack opened. Find the cards in Trunk.", e)
+    }
+}
+
+internal suspend fun openPlayPack(id: String, setName: (String) -> String): PackResult =
+    openedPlayPack(Progress.open(id), setName)
 
 /** The open route's answer, read the way app.js econPicks / econCollector / econOpened read it. */
 fun packResult(out: JsonObject, name: String): PackResult {
@@ -410,19 +440,31 @@ fun PackOpening(first: PackResult, onNext: (suspend () -> PackResult?)?, onClose
         if (at >= 0) { focus = at; feel(FEELS[best]); PackSfx.play(REVEAL_SOUND[best]); momentLevel = best; moment++; flipping++ } else focus = n / 2
     }
 
+    val currentNext by androidx.compose.runtime.rememberUpdatedState(onNext)
     fun next() {
-        val ask = onNext ?: return
+        val ask = currentNext ?: return
         if (busy) return
         busy = true
-        // The row flies into the finish bar's Trunk mark, one card every 85 ms, while the next pack loads (it does not wait).
-        if (allOpen && pack.shop == null) {
-            barPack = pack; badgeFrom = Fly.landed(PACK_MARK)
-            pack.pulls.zip(slots.rects).take(Fly.MAX).forEachIndexed { i, (p, r) -> Fly.send(r, PACK_MARK, i * Fly.GAP_MS) { m -> PullFace(p, m) } }
-        }
         scope.launch {
-            val nx = runCatching { ask() }.getOrElse { status = it.message ?: "Could not open the next pack."; null }
-            busy = false
-            if (nx == null || nx.pulls.isEmpty()) { if (status.isBlank() || status.contains("revealed")) status = "No more packs to open."; return@launch }
+            val nx = try {
+                ask()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                status = e.message?.takeIf { it.isNotBlank() } ?: "Could not open the next pack."
+                if (DualScreen.active) android.widget.Toast.makeText(context, status, android.widget.Toast.LENGTH_LONG).show()
+                return@launch
+            } finally { busy = false }
+            if (nx == null || nx.pulls.isEmpty()) {
+                status = "No more packs to open."
+                if (DualScreen.active) android.widget.Toast.makeText(context, status, android.widget.Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            // Keep the current hand intact if opening the next pack fails.
+            if (allOpen && pack.shop == null && !Motion.still) {
+                barPack = pack; badgeFrom = Fly.landed(PACK_MARK)
+                pack.pulls.zip(slots.rects).take(Fly.MAX).forEachIndexed { i, (p, r) -> Fly.send(r, PACK_MARK, i * Fly.GAP_MS) { m -> PullFace(p, m) } }
+            }
             Feel.cancel(context)
             pack = nx; revealed.clear(); focus = 0; charging = null; status = ""; stage = PackStage.SEALED; tiltHint = false
         }
@@ -431,7 +473,7 @@ fun PackOpening(first: PackResult, onNext: (suspend () -> PackResult?)?, onClose
     // Close (X, B, back): a real pack's cards fly into the Trunk tab once the pack screen has gone (app.js econLand); no tab, no flight.
     fun close() {
         Feel.cancel(context)
-        if (stage == PackStage.DEALT && pack.shop == null) pack.pulls.zip(slots.rects).take(Fly.MAX).forEachIndexed { i, (p, r) -> Fly.send(r, "trunk", 160 + i * Fly.GAP_MS) { m -> PullFace(p, m) } }
+        if (stage == PackStage.DEALT && pack.shop == null && !Motion.still) pack.pulls.zip(slots.rects).take(Fly.MAX).forEachIndexed { i, (p, r) -> Fly.send(r, "trunk", 160 + i * Fly.GAP_MS) { m -> PullFace(p, m) } }
         onClose()
     }
 
@@ -593,8 +635,8 @@ private fun Modifier.packPad(acts: PadActs, onA: () -> Unit, step: ((Int) -> Uni
 private fun RoundTool(label: String, pressed: Boolean = false, hint: Boolean = false, onClick: () -> Unit, glyph: @Composable () -> Unit) {
     val pulse = if (hint && !Motion.still) rememberInfiniteTransition(label = "hint").animateFloat(.35f, 1f, infiniteRepeatable(tween(1200), RepeatMode.Reverse), label = "h") else null
     val gold = packGold()
-    Box(Modifier.size(44.dp).drawBehind { drawGlow(gold, (pulse?.value ?: 0f) * .6f, .1f, .1f, .5f, 10.dp) }.clip(CircleShape).background(Color(0x0AFFFFFF))
-        .border(1.dp, if (hint) Color(0x99E8B95B) else Color(0x24FFFFFF), CircleShape)
+    Box(Modifier.size(44.dp).drawBehind { drawGlow(gold, (pulse?.value ?: 0f) * .6f, .1f, .1f, .5f, 10.dp) }.clip(CircleShape).background(Color.White.copy(alpha = .04f))
+        .border(1.dp, if (hint) Color(0x99E8B95B) else Color.White.copy(alpha = .14f), CircleShape)
         .clickable(onClick = onClick).semantics { contentDescription = label }, contentAlignment = Alignment.Center) { glyph() }
 }
 
@@ -780,7 +822,7 @@ private fun Sealed(pack: PackResult, tearing: Boolean, onTear: () -> Unit, loadi
             val sweep = rememberInfiniteTransition(label = "sheen").animateFloat(1.2f, -.2f, infiniteRepeatable(tween(3200, easing = FastOutSlowInEasing)), label = "s")
             Box(Modifier.fillMaxSize().drawWithContent {
                 val cx = size.width * sweep.value; val half = size.width * .5f
-                drawRect(Brush.linearGradient(listOf(Color.Transparent, Color(0x40FFFFFF), Color(0x339FE3FF), Color(0x33FFD0F2), Color.Transparent), Offset(cx - half, 0f), Offset(cx + half, size.height * .2f)), blendMode = BlendMode.Screen)
+                drawRect(Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = .25f), Color(0x339FE3FF), Color(0x33FFD0F2), Color.Transparent), Offset(cx - half, 0f), Offset(cx + half, size.height * .2f)), blendMode = BlendMode.Screen)
             })
         }
         // .pack-crimp.top: the 9 % crimp band (fine white ribs), which tears off: translate(30 %, -180 %) rotate(-14°) and fades.
@@ -788,14 +830,14 @@ private fun Sealed(pack: PackResult, tearing: Boolean, onTear: () -> Unit, loadi
             val s = strip.value; translationX = size.width * .3f * s; translationY = -size.height * 1.8f * s; rotationZ = -14f * s; alpha = 1f - s
         }) {
             val step = 5.dp.toPx(); val rib = 2.dp.toPx(); var x = 0f
-            while (x < size.width) { drawRect(Color(0x1FFFFFFF), Offset(x, 0f), Size(rib, size.height), blendMode = BlendMode.Overlay); x += step }
+            while (x < size.width) { drawRect(Felt.Track, Offset(x, 0f), Size(rib, size.height), blendMode = BlendMode.Overlay); x += step }
         }
         // .pack-slice: a glowing pink-white-cyan seam at 8.5 %, growing from the left, held once across.
         if (tearing && slice.value > 0f) Canvas(Modifier.fillMaxSize()) {
             val y = size.height * .085f; val t = 3.dp.toPx(); val wv = size.width * slice.value
             val seam = Brush.horizontalGradient(0f to Color(0xFFFF5FD2), .55f to Color.White, 1f to Color(0xFF9FF0FF), startX = 0f, endX = size.width)
             // box-shadow 0 0 10px 2px #ff7ad9, 0 0 22px 6px #ffffff88 (blur radius r ≈ sigma 2·r/2, as glow() does).
-            drawIntoCanvas { c -> for ((col, blur, spread) in listOf(Triple(Color(0x88FFFFFF), 22.dp.toPx(), 6.dp.toPx()), Triple(Color(0xFFFF7AD9), 10.dp.toPx(), 2.dp.toPx()))) {
+            drawIntoCanvas { c -> for ((col, blur, spread) in listOf(Triple(Color.White.copy(alpha = .533f), 22.dp.toPx(), 6.dp.toPx()), Triple(Color(0xFFFF7AD9), 10.dp.toPx(), 2.dp.toPx()))) {
                 val pt = Paint().asFrameworkPaint().apply { isAntiAlias = true; color = col.toArgb(); maskFilter = BlurMaskFilter(blur / 2f, BlurMaskFilter.Blur.NORMAL) }
                 c.nativeCanvas.drawRoundRect(-spread, y - spread, wv + spread, y + t + spread, t + spread, t + spread, pt) } }
             drawRoundRect(seam, Offset(0f, y), Size(wv, t), CornerRadius(t))
@@ -805,7 +847,7 @@ private fun Sealed(pack: PackResult, tearing: Boolean, onTear: () -> Unit, loadi
         val fa = if (f < .3f) f / .3f else 1f - (f - .3f) / .7f
         if (fa > 0f) Canvas(Modifier.fillMaxSize().graphicsLayer { scaleX = 1.6f; scaleY = 1.6f; alpha = fa }) {
             // Sized by the pack's width, so the light is gone before the box's sides (a tall pack showed it as a hard-edged grey slab).
-            drawRect(Brush.radialGradient(0f to Color.White, .22f to Color(0x88FFFFFF), .6f to Color.Transparent, center = Offset(size.width / 2, size.height * .2f), radius = size.width * .8f))
+            drawRect(Brush.radialGradient(0f to Color.White, .22f to Color.White.copy(alpha = .533f), .6f to Color.Transparent, center = Offset(size.width / 2, size.height * .2f), radius = size.width * .8f))
         }
     }
 }
@@ -832,7 +874,7 @@ private fun Dealt(pack: PackResult, stage: PackStage, revealed: List<Int>, focus
     val gap = min(85, 1100 / max(1, n)); val fly = 640
     val total = (n - 1) * gap + fly
     val deal = remember(pack) { Animatable(if (stage == PackStage.DEALT || Motion.still) 1f else 0f) }
-    val rise = remember(pack) { Animatable(if (stage == PackStage.DEALT) 1f else 0f) }
+    val rise = remember(pack) { Animatable(if (stage == PackStage.DEALT || Motion.still) 1f else 0f) }
     // The pack's three best cards (by the feel their flip will have) land with a low rumble and a glow.
     // (by the same feel the flip will have, then price: the simulator's worth; Play reads no price)
     val best = remember(pack) { pack.pulls.indices.sortedWith(compareByDescending<Int> { pack.pulls[it].level }.thenByDescending { pack.pulls[it].sim?.worth ?: 0.0 }).take(min(3, n)).toSet() }
@@ -840,6 +882,7 @@ private fun Dealt(pack: PackResult, stage: PackStage, revealed: List<Int>, focus
     val scope = rememberCoroutineScope()
     LaunchedEffect(pack, stage) {
         if (stage != PackStage.DEALING) return@LaunchedEffect
+        if (Motion.still) { deal.snapTo(1f); rise.snapTo(1f); onLanded(); return@LaunchedEffect }
         launch { for (i in 0 until n) { delay((if (i == 0) fly - 40 else gap).toLong()); if (deal.value < 1f) { onDealt(i, i in best); landedAt += i } } }
         deal.animateTo(1f, tween(total, easing = LinearEasing))
         // The rise runs in the screen's scope: onLanded() moves the stage to DEALT, which ends this effect,
@@ -993,13 +1036,13 @@ internal fun PackFinishBar(count: Int, bits: String, badge: Int) {
     LaunchedEffect(Unit) { a.animateTo(1f, tween(350, easing = Fly.OUT)) }
     val gold = packGold()
     Row(Modifier.widthIn(max = 420.dp).fillMaxWidth().graphicsLayer { alpha = a.value; translationY = (1f - a.value) * 16.dp.toPx() }
-        .clip(shape).background(Color(0x12FFFFFF)).border(1.dp, gold.copy(alpha = .22f), shape).padding(horizontal = 12.dp, vertical = 8.dp)
+        .clip(shape).background(Color.White.copy(alpha = .07f)).border(1.dp, gold.copy(alpha = .22f), shape).padding(horizontal = 12.dp, vertical = 8.dp)
         .semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         // The landing spot: a 40 dp rounded box edged in gold (the preview), so the pop, glow and ring have somewhere to land.
         Box(Modifier.size(40.dp)) {
-            Box(Modifier.fillMaxSize().flyTarget(PACK_MARK, gold).clip(RoundedCornerShape(12.dp)).background(gold.copy(alpha = .12f))
-                .border(1.dp, gold.copy(alpha = .6f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) { Icon(SiteIcons.Trunk, 24.dp, gold) }
-            if (badge > 0) Text("$badge", Modifier.align(Alignment.TopEnd).offset(x = 8.dp, y = (-8).dp).clip(RoundedCornerShape(9.dp)).background(gold).padding(horizontal = 5.dp),
+            Box(Modifier.fillMaxSize().flyTarget(PACK_MARK, gold).clip(RoundedCornerShape(Rule.Radius.Button)).background(gold.copy(alpha = .12f))
+                .border(1.dp, gold.copy(alpha = .6f), RoundedCornerShape(Rule.Radius.Button)), contentAlignment = Alignment.Center) { Icon(SiteIcons.Trunk, 24.dp, gold) }
+            if (badge > 0) Text("$badge", Modifier.align(Alignment.TopEnd).offset(x = 8.dp, y = (-8).dp).clip(RoundedCornerShape(Rule.Radius.Card)).background(gold).padding(horizontal = 5.dp),
                 style = TextStyle(fontFamily = Site.Manrope, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp, lineHeight = 16.sp, color = Color(0xFF14110A)))
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -1015,8 +1058,8 @@ internal fun PackFinishBar(count: Int, bits: String, badge: Int) {
 private fun PackTools(onShop: () -> Unit, onWish: (() -> Unit)? = null, wished: Boolean = false, wishing: Boolean = false) {
     val shape = RoundedCornerShape(16.dp)
     Row(Modifier.widthIn(max = 420.dp).fillMaxWidth().glow(Color.Black, .27f, 0f, .1f, .1f, 12.dp).clip(shape)
-        .background(Brush.verticalGradient(listOf(Color(0x0DFFFFFF), Color(0x05FFFFFF)))).border(1.dp, Color(0x17FFFFFF), shape).padding(4.dp)) {
-        if (onWish != null) Column(Modifier.weight(1f).heightIn(min = 50.dp).clip(RoundedCornerShape(12.dp)).clickable(enabled = !wishing && !wished, onClick = onWish)
+        .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = .05f), Color.White.copy(alpha = .02f)))).border(1.dp, Color.White.copy(alpha = .09f), shape).padding(4.dp)) {
+        if (onWish != null) Column(Modifier.weight(1f).heightIn(min = 50.dp).clip(RoundedCornerShape(Rule.Radius.Button)).clickable(enabled = !wishing && !wished, onClick = onWish)
             .semantics { contentDescription = if (wished) "On wishlist" else "Wishlist all" }.padding(horizontal = 4.dp, vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)) {
             Canvas(Modifier.size(19.dp)) {
@@ -1031,7 +1074,7 @@ private fun PackTools(onShop: () -> Unit, onWish: (() -> Unit)? = null, wished: 
             Text(if (wishing) "Saving…" else if (wished) "On wishlist" else "Wishlist all", maxLines = 1, overflow = TextOverflow.Ellipsis,
                 style = TextStyle(fontFamily = Site.Body.fontFamily, fontWeight = FontWeight.SemiBold, fontSize = 11.5.sp, color = Site.Text))
         }
-        Column(Modifier.weight(1f).heightIn(min = 50.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onShop).padding(horizontal = 4.dp, vertical = 6.dp),
+        Column(Modifier.weight(1f).heightIn(min = 50.dp).clip(RoundedCornerShape(Rule.Radius.Button)).clickable(onClick = onShop).padding(horizontal = 4.dp, vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)) {
             Canvas(Modifier.size(19.dp)) {
                 // <path d="M5 7h14l-1.4 9.2a2 2 0 0 1-2 1.8H8.4a2 2 0 0 1-2-1.8z"/><path d="M9 7a3 3 0 0 1 6 0"/>, stroke 1.7, opacity .85.
@@ -1050,7 +1093,7 @@ private fun PillButton(label: String, ghost: Boolean, wide: Boolean = false, onC
     Box((if (wide) Modifier.widthIn(max = 420.dp).fillMaxWidth() else Modifier).heightIn(min = 44.dp)
         .then(if (!ghost) Modifier.glow(packGold(), .3f, .02f, .1f, .5f, 18.dp) else Modifier).clip(shape)
         // style.css .btn: Yu-Gi-Oh!'s and Pokémon's simulators wear their game's --gold, flat, with its --gold-ink.
-        .then(if (ghost) Modifier.background(Color(0x0FFFFFFF)).border(1.dp, Color(0x2EFFFFFF), shape) else LocalPackGold.current?.let { Modifier.background(it) } ?: Modifier.background(Brush.verticalGradient(listOf(Color(0xFFF2D488), Color(0xFFD6AD64)))))
+        .then(if (ghost) Modifier.background(Rule.Color.Glass).border(1.dp, Color.White.copy(alpha = .18f), shape) else LocalPackGold.current?.let { Modifier.background(it) } ?: Modifier.background(Brush.verticalGradient(listOf(Color(0xFFF2D488), Color(0xFFD6AD64)))))
         .clickable(onClick = onClick).padding(horizontal = 26.dp), contentAlignment = Alignment.Center) {
         Text(label, style = TextStyle(fontFamily = Site.Body.fontFamily, fontWeight = FontWeight.Bold, fontSize = 14.sp, letterSpacing = .01.em, color = if (ghost) Site.Text else when (LocalPackResult.current?.takeIf { it.look != null }?.game) { CardGame.YGO -> Color(0xFF150A2C); CardGame.PTCG -> Color(0xFF2A0D09); else -> Color(0xFF1B1507) }))
     }
@@ -1180,7 +1223,7 @@ private fun Focus(pack: PackResult, focus: Int, open: Boolean, charging: Boolean
                         if (catch.value < 1f) Box(Modifier.fillMaxSize().drawWithContent {
                             // fx-catch: a band of white light crossing the card once, skewed.
                             val x = size.width * (-1.7f + 3.4f * catch.value)
-                            drawRect(Brush.linearGradient(listOf(Color.Transparent, Color(0x99FFFFFF), Color.Transparent), Offset(x, 0f), Offset(x + size.width * .5f, size.height * .1f)), blendMode = BlendMode.Screen)
+                            drawRect(Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = .6f), Color.Transparent), Offset(x, 0f), Offset(x + size.width * .5f, size.height * .1f)), blendMode = BlendMode.Screen)
                         })
                     }
                 }
@@ -1314,14 +1357,14 @@ fun RarityPill(rarity: String, finish: String, rx: PackRx? = null, game: CardGam
         "rare" in r -> Color(0xFFD8B45A) to Color(0xFFECCA73)
         else -> Color(0xFF1D1D1F) to Site.Text
     }
-    Row(Modifier.clip(RoundedCornerShape(99.dp)).background(Color(0x0CFFFFFF)).border(1.dp, Color(0x1CFFFFFF), RoundedCornerShape(99.dp)).padding(start = 9.dp, end = 12.dp, top = 3.dp, bottom = 3.dp),
+    Row(Modifier.clip(RoundedCornerShape(99.dp)).background(Color.White.copy(alpha = .047f)).border(1.dp, Color.White.copy(alpha = .11f), RoundedCornerShape(99.dp)).padding(start = 9.dp, end = 12.dp, top = 3.dp, bottom = 3.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Canvas(Modifier.size(15.dp)) {
             val u = size.width / 20f
             val body = Path().apply { moveTo(10 * u, 1.5f * u); lineTo(18 * u, 7.2f * u); lineTo(15 * u, 18 * u); lineTo(5 * u, 18 * u); lineTo(2 * u, 7.2f * u); close() }
             drawPath(body, gem)
             val facet = Path().apply { moveTo(10 * u, 1.5f * u); lineTo(13 * u, 7.2f * u); lineTo(10 * u, 18 * u); lineTo(7 * u, 7.2f * u); close(); moveTo(2 * u, 7.2f * u); lineTo(18 * u, 7.2f * u) }
-            drawPath(facet, Color(0x70FFFFFF), style = Stroke(.7f * u))
+            drawPath(facet, Color.White.copy(alpha = .44f), style = Stroke(.7f * u))
         }
         val label = rarity.replaceFirstChar { it.uppercase() }
         Text(if (finish.isNotBlank()) "$finish · $label" else label, style = TextStyle(fontFamily = Site.Body.fontFamily, fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = .03.em, color = ink))
@@ -1464,9 +1507,9 @@ private fun TcgRarityPill(rarity: String, finish: String, rx: PackRx, game: Card
         else -> Color(0xFFE4E7EC)
     }
     val shape = RoundedCornerShape(99.dp)
-    Row(Modifier.clip(shape).background(Color(0x0CFFFFFF))
+    Row(Modifier.clip(shape).background(Color.White.copy(alpha = .047f))
         .then(if (game == CardGame.YGO && k == "super") Modifier.background(Brush.linearGradient(listOf(Color(0x227FF6FF), Color(0x22FFC6F0), Color(0x22FFF3A8)))) else Modifier)
-        .border(1.dp, if (game == CardGame.PTCG && k == "gold") Color(0x55FFD54A) else Color(0x1CFFFFFF), shape).padding(start = 9.dp, end = 12.dp, top = 3.dp, bottom = 3.dp),
+        .border(1.dp, if (game == CardGame.PTCG && k == "gold") Color(0x55FFD54A) else Color.White.copy(alpha = .11f), shape).padding(start = 9.dp, end = 12.dp, top = 3.dp, bottom = 3.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         when {
             rx.markSrc.isNotEmpty() -> PkSymbol(rx.markSrc, 34.dp, ink = rx.markInk, glow = k == "gold", height = 13.dp)
@@ -1541,7 +1584,7 @@ private fun PackSpread(pack: PackResult, revealed: List<Int>, focus: Int, onShow
             val up by androidx.compose.animation.core.animateFloatAsState(if (on) 1f else 0f, label = "lift")
             val f = ((dropT - i * gapMs) / fallMs).coerceIn(0f, 1f)
             val fall = 1f - androidx.compose.animation.core.FastOutSlowInEasing.transform(f)
-            val shape = RoundedCornerShape(7.dp)
+            val shape = RoundedCornerShape(Rule.Radius.Tag)
             Box(Modifier.offset(x = x0 + step * i, y = y0 + lift * (1f - up)).width(w).aspectRatio(63f / 88f)
                 .zIndex(if (on) n + 1f else if (i < focus) i.toFloat() else (n - i).toFloat())
                 .graphicsLayer { scaleX = 1f + .06f * up; scaleY = 1f + .06f * up; shadowElevation = 10.dp.toPx() * up; this.shape = shape; clip = true

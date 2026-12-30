@@ -23,6 +23,45 @@ class TurnClockTest {
         fun last() = changes.last()!!
     }
 
+    @Test fun aHoldAtTheDeadlineCannotSpendThePlayersTurn() {
+        val r = Rig(snap())
+        r.timer.tick()
+        r.t += TurnClock.TURN_MS
+        r.held = true
+        r.timer.tick()
+        assertTrue(r.acts.isEmpty())
+        assertTrue(r.strikes.isEmpty())
+        r.held = false
+        r.timer.tick()
+        assertEquals(1, r.acts.size)
+    }
+
+    @Test fun promptTimeoutRespectsTheBridgeReplyType() {
+        val p = MatchState.parse(javaClass.classLoader!!.getResource("table/snap-dock-choice.json")!!.readText())!!.prompt!!
+        fun answer(q: dev.cardstashy.nativeplay.engine.Prompt): TurnClock.Answer {
+            val board = snap().copy(prompt = q)
+            return TurnClock.answer(TurnClock.waitingOn(board)!!, board)
+        }
+        assertEquals(TurnClock.Answer.Decline(p.id), answer(p.copy(method = "confirm")))
+        assertEquals(TurnClock.Answer.Manual, answer(p.copy(method = "showInputDialog")))
+        assertEquals(TurnClock.Answer.Manual, answer(p.copy(nameCount = 120)))
+        val choices = listOf(dev.cardstashy.nativeplay.engine.PromptOption(4, "First", null),
+            dev.cardstashy.nativeplay.engine.PromptOption(7, "Second", null))
+        val split = p.copy(method = "assignGenericAmount", options = choices, assignAmount = 3,
+            assignMaxima = listOf(3, 2), hasMaxima = true, assignAtLeastOne = true)
+        assertEquals(TurnClock.Answer.Amounts(p.id, listOf(2, 1)), answer(split))
+        assertEquals(TurnClock.Answer.Leave, answer(split.copy(assignAmount = 9, maySkip = false)))
+        val pick = p.copy(method = "getChoices", min = 1, max = 1,
+            options = listOf(choices[0].copy(described = false), choices[1]))
+        assertEquals(TurnClock.Answer.Prompt(p.id, listOf(7)), answer(pick))
+        assertEquals(TurnClock.Answer.Leave, answer(pick.copy(options = pick.options.take(1))))
+        val manual = Rig(snap().copy(prompt = p.copy(method = "showInputDialog")))
+        manual.run(TurnClock.PROMPT_MS + 20_000)
+        assertTrue(manual.acts.isEmpty())
+        assertTrue(manual.strikes.isEmpty())
+        assertTrue(manual.last().paused)
+    }
+
     @Test fun windows() {
         assertEquals(Kind.TURN to TurnClock.TURN_MS, TurnClock.waitingOn(snap())!!.let { it.kind to it.total })
         assertEquals(Kind.PROMPT to TurnClock.PROMPT_MS, TurnClock.waitingOn(snap(input = "InputAttack"))!!.let { it.kind to it.total })

@@ -50,7 +50,7 @@ internal object TableFeel {
     const val SWEEP_ABOVE = 90f / 390f
     const val SWEEP_BELOW = 30f / 390f
     const val SWEEP_PEAK = .5f
-    val SWEEP_TONE = Color(0xFFFFF0C8)
+    val SWEEP_TONE = MatColors.Sweep
     /** The untap wave: a readied land flashes in its own colour at 70 % for 240 ms (on P4's ripple, which keeps its timing). */
     const val UNTAP_FLASH = .7f
     const val UNTAP_FLASH_MS = 240L
@@ -59,35 +59,35 @@ internal object TableFeel {
     data class Profile(val id: String, val lightYours: Color, val lightCpu: Color, val air: String, val mark: String, val win: Color, val winHi: Color)
     /** The four mats drawn in the showpiece, their exact colours. */
     private val DRAWN_PROFILES = listOf(
-        Profile("ashen-forge", Color(0xFFFFB46A), Color(0xFFFF5A2A), "ember", "lava", Color(0xFFFF8A3A), Color(0xFFFFE2B0)),
-        Profile("drowned-archive", Color(0xFFCFDCFF), Color(0xFF6F9CFF), "mist", "ripple", Color(0xFF8FD0FF), Color(0xFFEEF8FF)),
-        Profile("forest-temple", Color(0xFFD8F08A), Color(0xFF6FD0A0), "firefly", "leaf", Color(0xFFB9F07A), Color(0xFFFFF6C8)),
-        Profile("star-observatory", Color(0xFFF3E2B8), Color(0xFF9C8CFF), "star", "star", Color(0xFFB9A8FF), Color(0xFFFFFFFF)),
+        Profile("ashen-forge", MatColors.Forge, MatColors.ForgeEnemy, "ember", "lava", MatColors.ForgeWin, MatColors.ForgeFlash),
+        Profile("drowned-archive", MatColors.Archive, MatColors.ArchiveEnemy, "mist", "ripple", MatColors.ArchiveWin, MatColors.ArchiveFlash),
+        Profile("forest-temple", MatColors.Temple, MatColors.TempleEnemy, "firefly", "leaf", MatColors.TempleWin, MatColors.TempleFlash),
+        Profile("star-observatory", MatColors.Stars, MatColors.StarsEnemy, "star", "star", MatColors.StarsWin, Color.White),
     )
     /** The mats Fable has drawn in the showpiece. The other ten are built from the feel brief's table and are listed as "not drawn" on the Release card. */
     val DRAWN = DRAWN_PROFILES.map { it.id }.toSet()
     /** The air kinds F8 knows. */
     val AIRS = setOf("ember", "mist", "firefly", "star", "dust")
-    private val GOLD = Color(0xFFF3D27E); private val GOLD_HI = Color(0xFFFFF0C8)
+    private val GOLD = TableColors.Gold; private val GOLD_HI = MatColors.Sweep
     /**
      * The other ten (feel brief, F10 table): the light in the two colours the table names, the nearest air kind, the plain crack and
      * the default gold win. What the table says about the painting itself (candles flare, lanterns flicker, hedrons jolt) is not built.
      */
     private val TABLE_PROFILES = listOf(
-        Profile("moonlit-courtyard", Color(0xFFDCE4F2), Color(0xFF7FA8E0), "dust", "crack", GOLD, GOLD_HI),      // moon silver / cold blue, candle motes
-        Profile("white-sanctuary", Color(0xFFFFE08A), Color(0xFFBFD8FF), "dust", "crack", GOLD, GOLD_HI),        // sun gold / pale blue, petals and gold dust
-        Profile("black-ossuary", Color(0xFFFFC27A), Color(0xFFD8324A), "dust", "crack", GOLD, GOLD_HI),          // candle amber / crimson, ash
-        Profile("keldon-battlefield", Color(0xFFFFC870), Color(0xFFFF5038), "dust", "crack", GOLD, GOLD_HI),     // sun gold / red (design, 12 Nov: orange is lost on the orange dirt), blowing dust
-        Profile("wild-hedrons", Color(0xFFEEF6FF), Color(0xFF6FD08A), "mist", "crack", GOLD, GOLD_HI),           // sky white / green, mist
-        Profile("artifact-vault", Color(0xFFDCE4F2), Color(0xFFC9A24A), "dust", "crack", GOLD, GOLD_HI),         // moon silver / brass, dust
-        Profile("innistrad-graveyard", Color(0xFFFFC98A), Color(0xFF9FB8E8), "mist", "crack", GOLD, GOLD_HI),    // candle / moon cold, ground mist
-        Profile("ravnica-guild-city", Color(0xFFFFB860), Color(0xFF5F8FE0), "dust", "crack", GOLD, GOLD_HI),     // lantern amber / city blue, dust
-        Profile("zendikar-expedition", Color(0xFFFFE08A), Color(0xFF6FC0F0), "mist", "crack", GOLD, GOLD_HI),    // sun gold / waterfall blue, waterfall mist
-        Profile("charcoal-table", Color(0xFFFFC98A), Color(0xFFD8D8D8), "dust", "crack", GOLD, GOLD_HI),         // candle / neutral, dust
+        Profile("moonlit-courtyard", MatColors.Moon, MatColors.Cold, "dust", "crack", GOLD, GOLD_HI),      // moon silver / cold blue, candle motes
+        Profile("white-sanctuary", MatColors.Sun, MatColors.Sky, "dust", "crack", GOLD, GOLD_HI),        // sun gold / pale blue, petals and gold dust
+        Profile("black-ossuary", MatColors.Amber, MatColors.Crimson, "dust", "crack", GOLD, GOLD_HI),          // candle amber / crimson, ash
+        Profile("keldon-battlefield", MatColors.KeldonSun, MatColors.KeldonRed, "dust", "crack", GOLD, GOLD_HI),     // sun gold / red (design, 12 Nov: orange is lost on the orange dirt), blowing dust
+        Profile("wild-hedrons", MatColors.SkyWhite, MatColors.WildGreen, "mist", "crack", GOLD, GOLD_HI),           // sky white / green, mist
+        Profile("artifact-vault", MatColors.Moon, MatColors.Brass, "dust", "crack", GOLD, GOLD_HI),         // moon silver / brass, dust
+        Profile("innistrad-graveyard", MatColors.Candle, MatColors.MoonBlue, "mist", "crack", GOLD, GOLD_HI),    // candle / moon cold, ground mist
+        Profile("ravnica-guild-city", MatColors.Lantern, MatColors.CityBlue, "dust", "crack", GOLD, GOLD_HI),     // lantern amber / city blue, dust
+        Profile("zendikar-expedition", MatColors.Sun, MatColors.Water, "mist", "crack", GOLD, GOLD_HI),    // sun gold / waterfall blue, waterfall mist
+        Profile("charcoal-table", MatColors.Candle, MatColors.Charcoal, "dust", "crack", GOLD, GOLD_HI),         // candle / neutral, dust
     )
     val PROFILES = (DRAWN_PROFILES + TABLE_PROFILES).associateBy { it.id }
     /** A mat with no profile (a Story act's mat): the table's own warm light on both sides, plain dust and crack. */
-    val PLAIN = Profile("", Color(0xFFFFE4B8), Color(0xFFFFE4B8), "dust", "crack", GOLD, GOLD_HI)
+    val PLAIN = Profile("", MatColors.Plain, MatColors.Plain, "dust", "crack", GOLD, GOLD_HI)
     fun profile(mat: String?): Profile = PROFILES[mat] ?: PLAIN
 
     /** The mat on the table now (PlaymatScene says which), so the feel follows the painting. */
@@ -177,7 +177,7 @@ internal object TableFeel {
     /** Whether the charge is drawn (and its number and reach used): Match effects on, on a device that draws particles ([low] is false). */
     fun charged(low: Boolean): Boolean = !low && mode() != Mode.OFF
     /** Better table scene 7: a hit to a player lights that player's square, not the screen. The red (the design's --foe). */
-    val SEAT_HIT = Color(0xFFF0564E)
+    val SEAT_HIT = MatColors.Hit
     /** The ring on the struck square's border, and how far its glow reaches out (yours only). */
     const val SEAT_RING_DP = 3f
     const val SEAT_GLOW_DP = 18f
@@ -202,9 +202,9 @@ internal object TableFeel {
     fun hitWait(nowMs: Long = android.os.SystemClock.uptimeMillis()): Long = if (Motion.still) 0L else (hitUntil - nowMs).coerceIn(0L, HIT_WAIT_MAX_MS)
     /** A colour run [by] of the way to white (45 % unless said): the hot middle of a streak, a spark, a ring. */
     fun hot(c: Color, by: Float = .45f): Color = Color(1f - (1f - c.red) * (1f - by), 1f - (1f - c.green) * (1f - by), 1f - (1f - c.blue) * (1f - by))
-    val DECLARE_GOLD = Color(0xFFF3D27E)
+    val DECLARE_GOLD = TableColors.Gold
     /** As it was before F6 (and with Match effects off): the coral of P5's declare ring. */
-    val CORAL = Color(0xFFFF6A4A)
+    val CORAL = MatColors.Coral
 
     /** One beat of a charge: its name, when it starts (ms from the attacker's first move) and how long it lasts. */
     data class Beat(val name: String, val at: Float, val ms: Float)
@@ -308,7 +308,7 @@ internal object TableFeel {
     /** The orb breaks into shards 4 to 9 dp long: two in three in the mat's highlight colour, one in three in the orb's gold rim. */
     const val SHARD_MIN = 4f
     const val SHARD_MAX = 9f
-    val ORB_RIM = Color(0xFFD6AD64)
+    val ORB_RIM = Palette.Gold
     /** The flood: the mat's win colour from the orb, full in 160 ms, down to 28 % over 1100 ms, where it stays. */
     const val FLOOD_IN_MS = 160f
     const val FLOOD_OUT_MS = 1100f
@@ -364,7 +364,7 @@ internal object TableFeel {
     /** Grey over everything: 88 % of the colour taken out and a 25 % dark blue wash, in over 320 ms. */
     const val CLOCK_GREY = .88f
     const val CLOCK_WASH = .25f
-    val CLOCK_WASH_TONE = Color(0xFF0A1430)
+    val CLOCK_WASH_TONE = MatColors.Clock
     const val CLOCK_IN_MS = 320L
     /** The card lifts 16 dp and grows to 1.14. */
     const val CLOCK_LIFT = 16f
@@ -442,7 +442,7 @@ internal object TableFeel {
         val twinkle = when (air) { "firefly" -> maxOf(0f, sin(t / 520f + s.ph * 3f)); "star" -> .35f + .65f * kotlin.math.abs(sin(t / 900f + s.ph * 5f)); else -> .6f + .4f * sin(t / (if (air == "ember") 160f else 700f) + s.ph) }
         return (when (air) { "mist" -> .06f + .16f * lit; "firefly" -> .75f; "ember" -> .3f + .5f * lit; else -> .1f + .35f * lit }) * twinkle
     }
-    fun speckTone(s: Speck, air: String): Color = when (air) { "ember" -> Color(0xFFFFA040); "firefly" -> Color(0xFFE6FF7A); "star" -> if (s.ph > 3f) Color(0xFFD8CCFF) else Color.White; "mist" -> Color(0xFFCFE4FF); else -> Color(0xFFFFF3D0) }
+    fun speckTone(s: Speck, air: String): Color = when (air) { "ember" -> MatColors.Ember; "firefly" -> MatColors.Firefly; "star" -> if (s.ph > 3f) MatColors.Star else Color.White; "mist" -> MatColors.Mist; else -> MatColors.Dust }
     /** A creature tile's size [t] ms in: 1 give or take .7 %, each card out of step with the others. */
     fun breath(card: Int, t: Float): Float = 1f + BREATH * sin(2f * PI.toFloat() * t / BREATH_MS + airRand(card) * 2f * PI.toFloat())
     /** A rim's strength [t] ms in: between 75 % and 100 %. */
@@ -611,12 +611,12 @@ internal fun LandMarks() {
                 "ripple" -> {
                     // A wet patch that stays, and four rings that run out once.
                     val wet = calm * out; val ww = m.halfW + (reach - m.halfH) * .8f; val wh = m.halfH + (reach - m.halfH) * .8f
-                    drawOval(Color(0xFF0A1830).copy(alpha = .35f * wet), Offset(c.x - ww, c.y - wh), Size(ww * 2, wh * 2))
-                    drawOval(Color(0xFFCFE8FF).copy(alpha = .45f * wet), Offset(c.x - ww, c.y - wh), Size(ww * 2, wh * 2), style = androidx.compose.ui.graphics.drawscope.Stroke(1.4f * u), blendMode = BlendMode.Plus)
+                    drawOval(MatColors.Pool.copy(alpha = .35f * wet), Offset(c.x - ww, c.y - wh), Size(ww * 2, wh * 2))
+                    drawOval(MatColors.Ripple.copy(alpha = .45f * wet), Offset(c.x - ww, c.y - wh), Size(ww * 2, wh * 2), style = androidx.compose.ui.graphics.drawscope.Stroke(1.4f * u), blendMode = BlendMode.Plus)
                     for (i in 0 until 4) { val a0 = age - i * 230f; if (a0 <= 0f || a0 >= 1500f) continue
                         val g = 1f - (1f - a0 / 1500f).let { it * it * it }; val rad = m.size * (.2f + (1.4f + i * .5f) * g)
                         val al = if (a0 < 120f) .9f * a0 / 120f else .9f * (1f - ((a0 - 120f) / 1300f).coerceAtMost(1f)).let { it * it }
-                        drawOval(Color(0xFFCFE8FF).copy(alpha = al * out), Offset(c.x - rad, c.y - rad * .42f), Size(rad * 2, rad * .84f), style = androidx.compose.ui.graphics.drawscope.Stroke(1.6f * u), blendMode = BlendMode.Plus) }
+                        drawOval(MatColors.Ripple.copy(alpha = al * out), Offset(c.x - rad, c.y - rad * .42f), Size(rad * 2, rad * .84f), style = androidx.compose.ui.graphics.drawscope.Stroke(1.6f * u), blendMode = BlendMode.Plus) }
                 }
                 "star" -> {
                     // Eight points joined in the order they light (900 ms); it settles to half strength over three seconds.
@@ -624,7 +624,7 @@ internal fun LandMarks() {
                     val shown = (1f - (1f - (age / 900f).coerceAtMost(1f)).let { it * it * it }) * 8f
                     val pts = (0 until 8).map { i -> val ang = i / 8f * 6.283f + (markRand(seed + i) - .5f) * .6f; val from = rim(ang)
                         on(ang, from + (reach - from).coerceAtLeast(0f) * (.35f + .65f * markRand(seed + i * 7 + 3))) }
-                    val tone = Color(0xFFB9A8FF)
+                    val tone = MatColors.StarsWin
                     for (i in 1 until 8) if (i <= shown) { drawLine(tone.copy(alpha = .3f * a), pts[i - 1], pts[i], 5f * u, blendMode = BlendMode.Plus); drawLine(tone.copy(alpha = a), pts[i - 1], pts[i], 1.2f * u, blendMode = BlendMode.Plus) }
                     pts.forEachIndexed { i, p -> if (i <= shown) drawCircle(Color.White.copy(alpha = a), (2.2f + 1.2f * sin(t / 300f + i)) * u, p, blendMode = BlendMode.Plus) }
                 }
@@ -641,8 +641,8 @@ internal fun LandMarks() {
                     for (ray in rays) drawPath(ray, Color.Black.copy(alpha = .8f * a), style = androidx.compose.ui.graphics.drawscope.Stroke(2.6f * u, cap = round))
                     translateBy(u) { for (ray in rays) drawPath(ray, Color.White.copy(alpha = .13f * a), style = androidx.compose.ui.graphics.drawscope.Stroke(1f * u, cap = round)) }
                     if (m.kind == "lava") { val heat = (1f - .6f * (age / 6000f).coerceAtMost(1f)) * (.75f + .25f * sin(t / 240f)) * (age / 80f).coerceAtMost(1f) * out
-                        for (ray in rays) { drawPath(ray, Color(0xFFFF5A1A).copy(alpha = .35f * heat), style = androidx.compose.ui.graphics.drawscope.Stroke(7f * u, cap = round), blendMode = BlendMode.Plus)
-                            drawPath(ray, Color(0xFFFFB060).copy(alpha = heat), style = androidx.compose.ui.graphics.drawscope.Stroke(1.6f * u, cap = round), blendMode = BlendMode.Plus) } }
+                        for (ray in rays) { drawPath(ray, MatColors.Crack.copy(alpha = .35f * heat), style = androidx.compose.ui.graphics.drawscope.Stroke(7f * u, cap = round), blendMode = BlendMode.Plus)
+                            drawPath(ray, MatColors.Lava.copy(alpha = heat), style = androidx.compose.ui.graphics.drawscope.Stroke(1.6f * u, cap = round), blendMode = BlendMode.Plus) } }
                 }
             }
         }

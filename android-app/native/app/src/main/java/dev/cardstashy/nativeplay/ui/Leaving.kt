@@ -3,6 +3,7 @@ package dev.cardstashy.nativeplay.ui
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -40,9 +41,9 @@ import kotlin.math.roundToInt
 enum class Leave(val ms: Int) {
     /** A page of its own over everything (a card held up to read): it fades. */
     FADE(140),
-    /** A card in the middle of the screen: it falls back a little as it fades. */
+    /** A centred card recedes, keeping its surface solid. */
     BACK(160),
-    /** A sheet on the bottom edge: it sinks and fades. */
+    /** A sheet on the bottom edge slides down, past the navigation inset. */
     SINK(200),
     /** A tray as wide as the screen: down over the edge it came from. */
     DROP(200),
@@ -52,11 +53,10 @@ enum class Leave(val ms: Int) {
 internal object LeaveMoves {
     class At(val y: Float, val scale: Float, val alpha: Float)
     private val out = CubicBezierEasing(.4f, 0f, 1f, 1f)
-    fun at(how: Leave, p: Float, h: Float, density: Float): At { val e = out.transform(p); return when (how) {
+    fun at(how: Leave, p: Float, h: Float): At { val e = out.transform(p); return when (how) {
         Leave.FADE -> At(0f, 1f, 1f - p)
-        Leave.BACK -> At(0f, 1f - .03f * e, 1f - p)
-        Leave.SINK -> At(e * minOf(h * .3f, 140f * density), 1f, 1f - p * p)
-        Leave.DROP -> At(e * h, 1f, 1f)
+        Leave.BACK -> At(0f, 1f - e, 1f)
+        Leave.SINK, Leave.DROP -> At(e * h, 1f, 1f)
     } }
 }
 
@@ -75,7 +75,9 @@ internal class Leaving(private val gc: GraphicsContext) {
     fun drop(g: Ghost) { if (ghosts.remove(g)) release(g.layer) }
     fun close() { closed = true; ghosts.toList().forEach(::drop) }
     fun draw(scope: DrawScope) = with(scope) { ghosts.forEach { g ->
-        val p = g.p.floatValue; val l = g.layer; val at = LeaveMoves.at(g.how, p, l.size.height.toFloat(), 1.dp.toPx())
+        val p = g.p.floatValue; val l = g.layer
+        val travel = if (g.how == Leave.SINK) size.height - g.at.y else l.size.height.toFloat()
+        val at = LeaveMoves.at(g.how, p, travel.coerceAtLeast(0f))
         if (g.scrim.alpha > 0f) drawRect(g.scrim, alpha = (1f - p) * g.shade)
         l.topLeft = IntOffset(g.at.x.roundToInt(), g.at.y.roundToInt()); l.pivotOffset = Offset(l.size.width / 2f, l.size.height / 2f)
         l.translationY = at.y; l.scaleX = at.scale; l.scaleY = at.scale; l.alpha = at.alpha
@@ -138,16 +140,16 @@ internal fun Modifier.comes(how: Leave): Modifier = composed {
     val ctx = LocalContext.current
     if (Motion.still || remember { Playmats.reduced(ctx) }) return@composed this
     val p = remember { mutableFloatStateOf(0f) }
+    val bottom = if (how == Leave.SINK) androidx.compose.foundation.layout.WindowInsets.safeDrawing else null
     LaunchedEffect(Unit) { steady(if (how == Leave.DROP || how == Leave.SINK) 240 else 180) { p.floatValue = it } }
     graphicsLayer {
         val left = 1f - ARRIVE.transform(p.floatValue)
         when (how) {
             Leave.DROP -> translationY = left * size.height
-            Leave.SINK -> translationY = left * minOf(size.height * .3f, 140 * density)
-            Leave.BACK -> { scaleX = 1f - .03f * left; scaleY = scaleX }
-            Leave.FADE -> {}
+            Leave.SINK -> translationY = left * (size.height + 8.dp.toPx() + (bottom?.getBottom(this) ?: 0))
+            Leave.BACK -> { scaleX = 1f - left; scaleY = scaleX }
+            Leave.FADE -> alpha = minOf(1f, p.floatValue * 2.2f)
         }
-        if (how != Leave.DROP) alpha = minOf(1f, p.floatValue * 2.2f)
     }
 }
 private val ARRIVE = CubicBezierEasing(.16f, .9f, .24f, 1f)

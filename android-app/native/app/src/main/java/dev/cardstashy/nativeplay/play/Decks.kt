@@ -111,7 +111,7 @@ object Decks {
         val main = rows.filter { it.board != "side" }; val size = main.sumOf { it.qty }
         val copies = LinkedHashMap<String, Int>(); for (r in rows) copies[r.name] = (copies[r.name] ?: 0) + r.qty
         return PLAY_FORMATS.filter { f ->
-            val key = f.lowercase(); val rule = deckRules(f)
+            val rule = Finder.deckRules(f); val key = rule.legality
             if (if (rule.exact) size != rule.size else size < rule.size) return@filter false
             for ((name, n) in copies) {
                 val l = legal[name]?.get(key) ?: return@filter false
@@ -123,17 +123,21 @@ object Decks {
     }
 
     /** playEconCheckDeck's reader: "4 Lightning Bolt (SET) 123" lines; a Sideboard line starts the sideboard. */
-    fun parsePaste(text: String): List<Row> {
+    fun parsePaste(text: String, strict: Boolean = false): List<Row> {
         val rows = ArrayList<Row>(); var board: String? = null
         val side = Regex("^(?:(?://)\\s*)?side\\s*board:?$", RegexOption.IGNORE_CASE)
-        val skip = Regex("^(?:deck|main\\s*deck|mainboard|companion|commander):?$", RegexOption.IGNORE_CASE)
+        val main = Regex("^(?:(?://)\\s*)?(?:deck|main\\s*deck|mainboard):?$", RegexOption.IGNORE_CASE)
+        val skip = Regex("^(?:companion|commander):?$", RegexOption.IGNORE_CASE)
         val card = Regex("^(\\d+)x?\\s+(.+?)(?:\\s+\\([A-Za-z0-9]{2,8}\\)\\s*\\S*)?$")
         for (raw in text.split(Regex("\\r?\\n"))) {
             val line = raw.trim()
             if (side.matches(line)) { board = "side"; continue }
-            if (skip.matches(line)) continue
-            card.find(line)?.takeIf { it.range.first == 0 && it.range.last == line.length - 1 }?.let { m ->
-                rows += Row(m.groupValues[2].trim(), minOf(250, m.groupValues[1].toInt()), board) }
+            if (main.matches(line)) { board = null; continue }
+            if (skip.matches(line) || line.isEmpty() || line.startsWith("//")) continue
+            val m = card.matchEntire(line)
+            val quantity = m?.groupValues?.get(1)?.toIntOrNull()
+            if (strict) require(m != null && quantity in 1..250 && m.groupValues[2].trim().length in 1..160) { "Check this line before saving: " + line.take(80) }
+            if (m != null) rows += Row(m.groupValues[2].trim(), (quantity ?: 250).coerceIn(1, 250), board)
         }
         return rows
     }

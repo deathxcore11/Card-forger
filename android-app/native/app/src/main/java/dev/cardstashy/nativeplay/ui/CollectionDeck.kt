@@ -64,6 +64,8 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -275,7 +277,7 @@ private fun sans(size: Float, weight: Int = 400, color: Color = Ink, lh: Float =
 private fun manrope(size: Float, weight: Int, color: Color = Ink, lh: Float = 1.2f, ls: Float = 0f) =
     TextStyle(fontFamily = Site.Manrope, fontWeight = FontWeight(weight), fontSize = size.sp, lineHeight = (size * lh).sp, letterSpacing = ls.sp, color = color)
 /** .hero-body text-shadow: 0 1px 2px #000b, 0 0 12px #0008 (Compose keeps one: the near one). */
-private val HeroShadow = Shadow(Color(0xBB000000), Offset(0f, 1.5f), 4f)
+private val HeroShadow = Shadow(Color.Black.copy(alpha = .733f), Offset(0f, 1.5f), 4f)
 
 // ---------------------------------------------------------------- the page
 
@@ -321,8 +323,10 @@ private fun DeckPage(m: CollectionDeckModel, top: @Composable (tabs: (@Composabl
     }
     LazyColumn(modifier, contentPadding = PaddingValues(bottom = 28.dp)) {
         item(key = "top") {
-            Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars)) {
-                top { GameTabs(m.game, act.game, compact = !wide, Modifier.widthIn(max = if (wide) 560.dp else 240.dp)) }
+            Column(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars)) {
+                top(if (wide) ({ GameTabs(m.game, act.game, compact = false, Modifier.widthIn(max = 560.dp)) }) else null)
+                if (!wide) GameTabs(m.game, act.game, compact = true,
+                    Modifier.align(Alignment.CenterHorizontally).padding(horizontal = gutter).widthIn(max = 320.dp).padding(bottom = 4.dp))
             }
         }
         if (m.missingTitle != null) {
@@ -533,7 +537,7 @@ private fun FoundList(rows: List<DeckFound>, close: String, act: CollectionDeckA
                 Text(buildAnnotatedString { append(r.name); if (r.sub.isNotBlank()) withStyle(SpanStyle(color = Mute, fontSize = 13.sp)) { append(" " + r.sub) } },
                     Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = sans(14f, 400, Ink))
                 Box(Modifier.heightIn(min = 34.dp).clip(RoundedCornerShape(11.dp)).background(GoldC).clickable { act.foundAdd(r.id) }.semantics { role = Role.Button; contentDescription = "Add ${r.name}" }
-                    .padding(horizontal = 12.dp), contentAlignment = Alignment.Center) { Text("＋", style = sans(13.5f, 700, BtnInk)) }
+                    .padding(horizontal = 12.dp), contentAlignment = Alignment.Center) { Text("＋", style = sans(14f, 700, BtnInk)) }
             }
         }
         if (close.isNotBlank()) Text(close, Modifier.heightIn(min = 44.dp).clickable(onClick = act.findClose).semantics { role = Role.Button }.padding(horizontal = 2.dp, vertical = 12.dp),
@@ -572,7 +576,7 @@ private fun DeckPanelBox(p: DeckPanel, act: CollectionDeckActions) {
                     horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     val ink = if (b.ghost) Ink else BtnInk
                     if (b.icon != null) SiteIcon(b.icon, 16.dp, ink)
-                    Text(b.label.removePrefix("↓ "), maxLines = 1, style = sans(13.5f, 700, ink, lh = 1.45f))
+                    Text(b.label.removePrefix("↓ "), maxLines = 1, style = sans(14f, 700, ink, lh = 1.45f))
                 }
             }
         }
@@ -618,8 +622,8 @@ internal fun DsHero(art: String?, artSources: List<String>, artCrop: String, eye
     } }
     Box(Modifier.fillMaxWidth().heightIn(min = h)
         .drawBehind {
-            outerShadow(Color(0xEE000000), 40f, 22f, -22f, 18f)
-            outerShadow(Color(0x99000000), 10f, 3f, -4f, 18f)
+            outerShadow(Color.Black.copy(alpha = .933f), 40f, 22f, -22f, 18f)
+            outerShadow(Color.Black.copy(alpha = .6f), 10f, 3f, -4f, 18f)
         }
         .clip(shape).background(Brush.linearGradient(listOf(Color(0xFF252936), Color(0xFF141720)), Offset.Zero, Offset.Infinite))) {
         // .hero-art: cover, 50% 28%.
@@ -639,16 +643,16 @@ internal fun DsHero(art: String?, artSources: List<String>, artCrop: String, eye
             drawRect(Brush.horizontalGradient(0f to Color(0xB30B0E15), .55f to Color.Transparent))
             drawRect(Color(0x1FFFFFFF), size = Size(size.width, 1.dp.toPx()))
             val v = 34.dp.toPx()
-            drawRect(Brush.verticalGradient(0f to Color(0x66000000), v / size.height to Color.Transparent))
-            drawRect(Brush.verticalGradient((1f - v / size.height) to Color.Transparent, 1f to Color(0x66000000)))
-            drawRect(Brush.horizontalGradient(0f to Color(0x66000000), v / size.width to Color.Transparent))
-            drawRect(Brush.horizontalGradient((1f - v / size.width) to Color.Transparent, 1f to Color(0x66000000)))
+            drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = .4f), v / size.height to Color.Transparent))
+            drawRect(Brush.verticalGradient((1f - v / size.height) to Color.Transparent, 1f to Color.Black.copy(alpha = .4f)))
+            drawRect(Brush.horizontalGradient(0f to Color.Black.copy(alpha = .4f), v / size.width to Color.Transparent))
+            drawRect(Brush.horizontalGradient((1f - v / size.width) to Color.Transparent, 1f to Color.Black.copy(alpha = .4f)))
         })
         // The hero grows with what it holds (min-height --ds-h): ← and ⋯ at the top, the name and the stats at the foot.
         Column(Modifier.fillMaxWidth().heightIn(min = h), verticalArrangement = Arrangement.SpaceBetween) {
             // .ds-nav: ← and ⋯, 44 square, 12 corners.
             Row(Modifier.fillMaxWidth().padding(start = if (wide) 18.dp else 14.dp, end = if (wide) 18.dp else 14.dp, top = if (wide) 14.dp else 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                if (back != null) Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(Color(0x73000000)).border(1.dp, Color(0x2EFFFFFF), RoundedCornerShape(12.dp))
+                if (back != null) Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(Color.Black.copy(alpha = .45f)).border(1.dp, Color(0x2EFFFFFF), RoundedCornerShape(12.dp))
                     .clickable(onClick = back.onClick).semantics { contentDescription = back.label; role = Role.Button }, contentAlignment = Alignment.Center) {
                     if (back.text.isNotEmpty()) Text(back.text, style = sans(20f, 400, Color.White, lh = 1f)) else SiteIcon(back.icon, 20.dp, Color.White)
                 } else Spacer(Modifier.size(44.dp))
@@ -668,7 +672,7 @@ internal fun DsHero(art: String?, artSources: List<String>, artCrop: String, eye
                 }
                 val size = if (wide) (screen.value * .036f).coerceIn(26f, 40f) else 26f
                 Text(title, style = TextStyle(fontFamily = Type.Cinzel, fontWeight = FontWeight.Bold, fontSize = size.sp, lineHeight = (size * 1.08f).sp, letterSpacing = (size * .02f).sp,
-                    color = Color.White, shadow = Shadow(Color(0x99000000), Offset(0f, 2f), 12f)))
+                    color = Color.White, shadow = Shadow(Color.Black.copy(alpha = .6f), Offset(0f, 2f), 12f)))
                 if (line.isNotBlank()) Text(line, style = sans(13f, 400, Color(0xFFE0E3EB), lh = 1.4f).copy(shadow = HeroShadow))
             }
             Spacer(Modifier.height(if (compact) 4.dp else 10.dp))
@@ -714,7 +718,7 @@ internal fun DsHero(art: String?, artSources: List<String>, artCrop: String, eye
 private fun HeroChip(e: DeckEyebrow) {
     val shape = RoundedCornerShape(999.dp)
     // .deck-hero-eyebrow .chip and .ds-badge ("My deck") measure the same: white on black .55 with a white 15% line.
-    Box(Modifier.clip(shape).background(Color(0x8C000000)).border(1.dp, Color(0x26FFFFFF), shape)
+    Box(Modifier.clip(shape).background(Color.Black.copy(alpha = .55f)).border(1.dp, Color(0x26FFFFFF), shape)
         .semantics { if (e.title.isNotBlank()) contentDescription = e.label + " · " + e.title }.padding(horizontal = 9.dp, vertical = 3.dp)) {
         Text(e.label, style = sans(12f, 700, Color.White, lh = 1.35f).copy(shadow = HeroShadow))
     }
@@ -726,7 +730,7 @@ private fun ReviewBadge(e: DeckEyebrow, onClick: () -> Unit) {
     val ink = when (e.level) { "bad" -> Bad; "ok" -> Good; else -> Warn }
     val line = when (e.level) { "bad" -> Color(0x8CF08A7E); "ok" -> Color(0x2EFFFFFF); else -> Color(0x80F2C66D) }
     val shape = RoundedCornerShape(999.dp)
-    Row(Modifier.heightIn(min = 34.dp).clip(shape).background(Color(0x80000000)).border(1.dp, line, shape).clickable(onClick = onClick).semantics { role = Role.Button }
+    Row(Modifier.heightIn(min = 34.dp).clip(shape).background(Color.Black.copy(alpha = .502f)).border(1.dp, line, shape).clickable(onClick = onClick).semantics { role = Role.Button }
         .padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         SiteIcon(e.icon, 15.6.dp, ink)
         Text(e.label, style = sans(13f, 700, ink))
@@ -758,18 +762,42 @@ private fun Actions(m: CollectionDeckModel, act: CollectionDeckActions, wide: Bo
             primary.forEach { if (it.plate) PracticePlate(it.label, Modifier.widthIn(min = 180.dp).fillMaxHeight()) { tap(it) } else DeckGold(it.label, Modifier.widthIn(min = 180.dp).fillMaxHeight(), minHeight = 46.dp) { tap(it) } }
             ghosts.forEach { DeckGhost(it.label, Modifier.fillMaxHeight(), minHeight = 50.dp, pad = 16.dp) { tap(it) } }
         } else {
-            // A phone (polish brief 4): Practice, War Chest and Share share one row; the plate takes what the others leave.
-            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                primary.forEach { if (it.plate) PracticePlate(it.label, Modifier.weight(1f).fillMaxHeight(), pad = 10.dp) { tap(it) } else DeckGold(it.label, Modifier.weight(1f).fillMaxHeight(), minHeight = 50.dp, pad = 10.dp) { tap(it) } }
-                ghosts.forEach { DeckGhost(it.label, Modifier.fillMaxHeight(), minHeight = 50.dp, pad = 12.dp) { tap(it) } }
+            // The primary action takes the space left by the two ghost buttons. Give it its own row
+            // when the three labels no longer fit, e.g. with larger system text on a small phone.
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val measure = rememberTextMeasurer()
+                val density = LocalDensity.current
+                val room = with(density) {
+                    maxWidth - ghosts.fold(0.dp) { w, a -> w + measure.measure(a.label, Rule.Type.Button).size.width.toDp() + 32.dp }
+                }
+                val needed = with(density) {
+                    primary.fold(0.dp) { w, a -> w + measure.measure(a.label, if (a.plate) plateStyle() else sans(15f, 700)).size.width.toDp() + 22.dp }
+                }
+                val split = needed > room
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        primary.forEach {
+                            val button = Modifier.weight(1f).fillMaxHeight()
+                            if (it.plate) PracticePlate(it.label, button, pad = 10.dp, decorated = split || room >= needed + 36.dp) { tap(it) }
+                            else DeckGold(it.label, button, minHeight = 50.dp, pad = 10.dp) { tap(it) }
+                        }
+                        if (!split) ghosts.forEach { DeckGhost(it.label, Modifier.fillMaxHeight(), minHeight = 50.dp, pad = 12.dp) { tap(it) } }
+                    }
+                    if (split) FlexWrap(Modifier.fillMaxWidth(), gap = 8.dp, grow = true) {
+                        ghosts.forEach { DeckGhost(it.label, minHeight = 50.dp, pad = 12.dp) { tap(it) } }
+                    }
+                }
             }
         }
     }
 }
 
+private fun plateStyle() = TextStyle(fontFamily = Type.Cinzel, fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 21.sp, letterSpacing = 1.5.sp, color = Plate,
+    shadow = Shadow(Color(0x99FBE9BD), Offset(0f, 1f), 0f))
+
 /** .btn.ds-primary.cs-plate: the gold plate, an inner keyline 4 in, Cinzel 15 tracked 1.5 between two small diamonds. */
 @Composable
-private fun PracticePlate(label: String, modifier: Modifier, pad: Dp = 30.dp, onClick: () -> Unit) {
+private fun PracticePlate(label: String, modifier: Modifier, pad: Dp = 30.dp, decorated: Boolean = true, onClick: () -> Unit) {
     val shape = RoundedCornerShape(10.dp)
     Row(modifier.heightIn(min = 50.dp)
         .drawBehind { outerShadow(Color(0x3DC99A4B), 26f, 10f, 0f, 10f) }
@@ -785,8 +813,9 @@ private fun PracticePlate(label: String, modifier: Modifier, pad: Dp = 30.dp, on
         }
         .clickable(onClick = onClick).semantics { role = Role.Button }.padding(horizontal = pad),
         horizontalArrangement = Arrangement.spacedBy(if (pad < 30.dp) 8.dp else 12.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
-        Diamond(); Text(label, style = TextStyle(fontFamily = Type.Cinzel, fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 15.sp, letterSpacing = 1.5.sp, color = Plate,
-            shadow = Shadow(Color(0x99FBE9BD), Offset(0f, 1f), 0f)), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis); Diamond()
+        if (decorated) Diamond()
+        Text(label, style = plateStyle(), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+        if (decorated) Diamond()
     }
 }
 
@@ -819,7 +848,7 @@ internal fun DeckGold(label: String, modifier: Modifier = Modifier, minHeight: D
 internal fun NoteWarn(text: String, lines: List<String>, modifier: Modifier = Modifier) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0x1AF2C66D)).then(modifier).padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(text, style = sans(13.5f, 400, Color(0xFFF6DBA2)))
+        Text(text, style = sans(14f, 400, Color(0xFFF6DBA2)))
         lines.forEach { Text(it, style = sans(13f, 400, Color(0xFFF6DBA2))) }
     }
 }
@@ -843,7 +872,7 @@ private fun DeckTabs(tabs: List<CollTab>, screen: Dp, onTab: (String) -> Unit) {
                     drawRect(Brush.radialGradient(listOf(gold.copy(alpha = .24f), Color.Transparent), Offset(size.width / 2, size.height), size.width * .6f * .7f), size = size)
                     drawRect(Brush.horizontalGradient(.18f to Color.Transparent, .5f to gold, .82f to Color.Transparent), Offset(0f, size.height - 2.dp.toPx()), Size(size.width, 2.dp.toPx()))
                 }
-            }.clickable { if (!on) onTab(t.key) }.semantics { role = Role.Tab }.padding(horizontal = 14.dp, vertical = 8.dp),
+            }.clickable { if (!on) onTab(t.key) }.semantics { role = Role.Tab; selected = on }.padding(horizontal = 14.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
                 SiteIcon(t.icon, 16.dp, if (on) Ink else Mute.copy(alpha = .75f))
                 // white-space: nowrap, so a row breaks on the whole label ("Upgrade lab"), as the site's flex wrap does.
@@ -858,13 +887,16 @@ private fun DeckTabs(tabs: List<CollTab>, screen: Dp, onTab: (String) -> Unit) {
  * ([grow]). FlowRow's weights break on the shortest width instead, which splits "Upgrade lab" where the site wraps it whole.
  */
 @Composable
-internal fun FlexWrap(modifier: Modifier, gap: Dp, grow: Boolean, content: @Composable () -> Unit) {
+internal fun FlexWrap(modifier: Modifier, gap: Dp, grow: Boolean, balancePairs: Boolean = false, content: @Composable () -> Unit) {
     androidx.compose.ui.layout.Layout(content, modifier) { ms, c ->
         val g = gap.roundToPx(); val maxW = c.maxWidth
         val natural = ms.map { it.maxIntrinsicWidth(c.maxHeight).coerceAtMost(maxW) }
         val lines = mutableListOf<MutableList<Int>>(); var used = 0
         natural.forEachIndexed { i, w ->
             if (lines.isEmpty() || (used + g + w > maxW && lines.last().isNotEmpty())) { lines += mutableListOf(i); used = w } else { lines.last() += i; used += g + w }
+        }
+        if (balancePairs && lines.size == 2 && lines[0].size == 3 && lines[1].size == 1 && natural[2] + g + natural[3] <= maxW) {
+            lines[1].add(0, lines[0].removeAt(2))
         }
         val placed = lines.map { line ->
             val free = (maxW - line.sumOf { natural[it] } - g * (line.size - 1)).coerceAtLeast(0)
@@ -927,19 +959,32 @@ private fun NoteChip(text: String, open: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** Polish brief 4, a phone: the tabs on one row, words only, the open one underlined in gold; more than five scroll sideways. */
+/** Share the row when labels fit. At larger type sizes, wrap whole tabs so every action stays within reach. */
 @Composable
 private fun PhoneTabs(tabs: List<CollTab>, onTab: (String) -> Unit) {
+    if (tabs.isEmpty()) return
     val gold = GoldC
-    val fit = tabs.size <= 5
-    Row(Modifier.fillMaxWidth().drawBehind { drawLine(GlassLine, Offset(0f, size.height - .5f), Offset(size.width, size.height - .5f), 1.dp.toPx()) }
-        .then(if (fit) Modifier else Modifier.horizontalScroll(rememberScrollState()))) {
-        for (t in tabs) {
-            val on = t.on
-            Box(Modifier.then(if (fit) Modifier.weight(if (t.label.length > 8) 1.3f else 1f) else Modifier).heightIn(min = 44.dp).drawBehind {
-                if (on) drawRect(gold, Offset(0f, size.height - 2.dp.toPx()), Size(size.width, 2.dp.toPx()))
-            }.clickable { if (!on) onTab(t.key) }.semantics { role = Role.Tab; selected = on }.padding(horizontal = if (fit) 2.dp else 12.dp), contentAlignment = Alignment.Center) {
-                Text(t.label, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = sans(13f, if (on) 750 else 600, if (on) Ink else Mute))
+    val measure = rememberTextMeasurer()
+    val density = LocalDensity.current
+    BoxWithConstraints(Modifier.fillMaxWidth().drawBehind {
+        drawLine(GlassLine, Offset(0f, size.height - .5f), Offset(size.width, size.height - .5f), 1.dp.toPx())
+    }) {
+        // Measure the bold state for every tab so selection never moves its neighbours.
+        val labels = with(density) { tabs.map { it to maxOf(44.dp, measure.measure(it.label, sans(13f, 750)).size.width.toDp() + 8.dp) } }
+        val fits = labels.fold(0.dp) { w, tab -> w + tab.second } <= maxWidth
+        val rows = if (fits) listOf(labels) else labels.chunked((labels.size + 1) / 2)
+        Column {
+            rows.forEach { row ->
+                FlexWrap(Modifier.fillMaxWidth(), gap = 0.dp, grow = true) {
+                    for ((t, width) in row) {
+                        val on = t.on
+                        Box(Modifier.widthIn(min = width).heightIn(min = 44.dp).drawBehind {
+                            if (on) drawRect(gold, Offset(0f, size.height - 2.dp.toPx()), Size(size.width, 2.dp.toPx()))
+                        }.clickable { if (!on) onTab(t.key) }.semantics { role = Role.Tab; selected = on }, contentAlignment = Alignment.Center) {
+                            Text(t.label, maxLines = 1, softWrap = false, style = sans(13f, if (on) 750 else 600, if (on) Ink else Mute))
+                        }
+                    }
+                }
             }
         }
     }
@@ -1098,7 +1143,7 @@ private val BadgeType = sans(11f, 600, lh = 1.2f, ls = .385f)
 @Composable
 private fun DeckSetBadge(s: CollSet, onClick: () -> Unit) {
     val ink = when (s.rarity) { "mythic" -> Color(0xFFEF9674); "rare" -> Color(0xFFD2B271); "uncommon" -> Color(0xFFBBCED1); else -> Color(0xFFD9D3BC) }
-    Row(Modifier.height(17.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xFF252B25)).border(1.dp, LineC, RoundedCornerShape(5.dp)).clickable(onClick = onClick)
+    Row(Modifier.height(17.dp).clip(RoundedCornerShape(Rule.Radius.Tag)).background(Color(0xFF252B25)).border(1.dp, LineC, RoundedCornerShape(Rule.Radius.Tag)).clickable(onClick = onClick)
         .semantics { contentDescription = s.title }.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         if (!s.unknown && s.code.isNotBlank()) RaritySetIcon(s.code.lowercase(), s.rarity, 10.dp)
         Text(s.label, maxLines = 1, softWrap = false, style = BadgeType.copy(color = if (s.unknown) Color(0xFF929A90) else ink))
@@ -1157,7 +1202,7 @@ private fun TileChrome(c: DeckCard, modifier: Modifier) = TileDock(c.chromeEmb, 
 internal fun TileDock(emb: List<Pair<String, String>>, set: String?, rarity: String, title: String, imp: SiteSvg?, modifier: Modifier, h: Dp = 17.dp) {
     if (emb.isEmpty() && set == null && imp == null) return
     val pill = Modifier.drawBehind {
-        drawRect(Color(0x30000000), topLeft = Offset(0f, 2.dp.toPx()), size = size)
+        drawRect(Color.Black.copy(alpha = .19f), topLeft = Offset(0f, 2.dp.toPx()), size = size)
     }
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         val both = emb.isNotEmpty() && set != null
@@ -1229,7 +1274,7 @@ private val AURAS = mapOf(
  */
 @Composable
 private fun FramedArt(c: DeckCard, reduced: Boolean, modifier: Modifier) = TierFrame(c.r.tier, reduced, modifier) {
-    BoxWithConstraints(Modifier.fillMaxSize().padding(if (it) 3.75.dp else 0.dp)) {
+    Box(Modifier.fillMaxSize().padding(if (it) 3.75.dp else 0.dp)) {
         val shape = RoundedCornerShape(percent = 4)
         DeckPicture(c, Modifier.fillMaxSize(), shape)
     }
@@ -1266,7 +1311,7 @@ internal fun TierFrame(tier: String, reduced: Boolean, modifier: Modifier, fw: D
             auraShadow(aura.a.copy(alpha = aura.mix), blur, p1, -6f, rx, ry)
             auraShadow(aura.b.copy(alpha = aura.mix), blur, p2, -6f, rx, ry)
             auraShadow(halo.copy(alpha = .4f), blur * 1.5f, Offset.Zero, -5f, rx, ry)
-            auraShadow(Color(0xCC000000), 24f, Offset(0f, 10f), -14f, rx, ry)
+            auraShadow(Color.Black.copy(alpha = .8f), 24f, Offset(0f, 10f), -14f, rx, ry)
         }
         .drawWithContent {
             val (rx, ry) = radii()
@@ -1432,7 +1477,7 @@ private fun Pile(pile: List<Int>, width: Dp, small: Boolean, foot: Dp, card: @Co
 @Composable
 private fun StackCard(c: DeckCard, glyphs: Map<String, SiteSvg>, last: Boolean, small: Boolean, act: CollectionDeckActions, modifier: Modifier) {
     Box(modifier) {
-        Box(Modifier.fillMaxWidth().aspectRatio(63f / 88f).drawBehind { outerShadow(Color(0xBB000000), 16f, 7f, -10f, 8f) }
+        Box(Modifier.fillMaxWidth().aspectRatio(63f / 88f).drawBehind { outerShadow(Color.Black.copy(alpha = .733f), 16f, 7f, -10f, 8f) }
             .clip(RoundedCornerShape(percent = 4)).background(Surface46).padActs(act.pad(c)).clickable { act.open(c) }.semantics { contentDescription = "${c.qty}× ${c.r.name}" }) {
             DeckPicture(c, Modifier.fillMaxSize(), RoundedCornerShape(percent = 4))
             TierOutline(c.r.tier, c.r.tierColor)
@@ -1556,7 +1601,7 @@ private fun MiniArt(r: DeckMini, modifier: Modifier, shape: androidx.compose.ui.
 
 @Composable
 private fun MiniStack(r: DeckMini, act: CollectionDeckActions, modifier: Modifier) {
-    Box(modifier.aspectRatio(63f / 88f).drawBehind { outerShadow(Color(0xBB000000), 16f, 7f, -10f, 8f) }.clickable { act.card(r.name) }) {
+    Box(modifier.aspectRatio(63f / 88f).drawBehind { outerShadow(Color.Black.copy(alpha = .733f), 16f, 7f, -10f, 8f) }.clickable { act.card(r.name) }) {
         MiniArt(r, Modifier.fillMaxSize(), RoundedCornerShape(percent = 4))
         if (r.qty > 1) CountTab("${r.qty}×", Modifier.align(Alignment.TopEnd).padding(5.dp))
         if (r.roles.isNotEmpty()) RolesTab(r.roles.joinToString(" · "), Modifier.align(Alignment.BottomEnd).padding(end = 4.dp, bottom = 3.dp).fillMaxWidth(.5f))
@@ -1570,7 +1615,7 @@ private fun EmblemPanel(e: DeckEmblems, act: CollectionDeckActions) {
     val shape = RoundedCornerShape(14.dp)
     // Yu-Gi-Oh! and Pokémon swap and open by card id (data-out / data-in); Magic by name.
     val tcg = LocalDeckGame.current != CardGame.MTG
-    Column(Modifier.fillMaxWidth().padding(vertical = 12.dp).drawBehind { outerShadow(Color(0x38000000), 30f, 10f, 0f, 14f) }
+    Column(Modifier.fillMaxWidth().padding(vertical = 12.dp).drawBehind { outerShadow(Color.Black.copy(alpha = .22f), 30f, 10f, 0f, 14f) }
         .clip(shape).background(Surface46).background(Brush.linearGradient(listOf(Color(0x0BFFFFFF), Color(0x00FFFFFF)), Offset.Zero, Offset(300f, 520f)))
         .border(1.dp, GlassLine, shape).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1608,7 +1653,7 @@ private fun TableFooter(t: DeckTable, act: CollectionDeckActions) {
         Column {
             Text(t.title, Modifier.padding(bottom = 4.dp), style = manrope(18f, 700, Ink, lh = 1.15f, ls = -.36f))
             Text(buildAnnotatedString { for (r in t.line) if (r.bold) withStyle(SpanStyle(color = Ink, fontWeight = FontWeight.Bold)) { append(r.t) } else append(r.t) },
-                Modifier.padding(bottom = 8.dp), style = sans(13.5f, 400, Mute))
+                Modifier.padding(bottom = 8.dp), style = sans(14f, 400, Mute))
             Box(Modifier.padding(vertical = 6.dp).widthIn(max = 360.dp).fillMaxWidth().height(7.dp).clip(RoundedCornerShape(99.dp)).background(Surface2)) {
                 Box(Modifier.fillMaxWidth(t.bar.coerceIn(0f, 1f)).fillMaxHeight().clip(RoundedCornerShape(99.dp)).background(GoldC))
             }

@@ -3,6 +3,9 @@ package dev.cardstashy.nativeplay.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +33,9 @@ import java.io.File
 class LeavingTest {
     init { System.setProperty("robolectric.pixelCopyRenderMode", "hardware") }
     @get:Rule val rule = createComposeRule()
+    private val wasStill = Motion.still
+    @org.junit.Before fun runMotion() { Motion.still = false }
+    @org.junit.After fun restoreMotion() { Motion.still = wasStill }
     private var kind by mutableStateOf("")
     private var under: Leaving? = null
 
@@ -74,6 +80,38 @@ class LeavingTest {
         assertEquals("$k left something behind", 0, differs(bare, frame("$k-gone")))
         assertTrue(under!!.ghosts.isEmpty())
     }
+    /** A4: only the scrim may fade. Sample the solid interior during both motions, over a contrasting page. */
+    @Test fun movingDialogsNeverShowThePageThroughTheirSurface() {
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            LeavingHost {
+                Box(Modifier.fillMaxSize().background(Color.Blue)) {
+                    if (kind.isNotEmpty()) {
+                        val way = Leave.valueOf(kind)
+                        val edge = if (way == Leave.SINK) Alignment.BottomCenter else Alignment.Center
+                        Box(Modifier.align(edge).size(180.dp, 120.dp).leaves(way).comes(way).background(Color.Red))
+                    }
+                }
+            }
+        }
+        rule.mainClock.advanceTimeBy(64)
+        fun opaque(name: String) {
+            val image = frame(name)
+            val reds = (0 until image.height).map { y -> android.graphics.Color.red(image.getPixel(image.width / 2, y)) }
+            assertTrue(name + " must keep an opaque surface, max red " + reds.max(), reds.count { it == 255 } > 16)
+        }
+        for (way in listOf(Leave.BACK, Leave.SINK)) {
+            set(way.name)
+            rule.mainClock.advanceTimeBy(64)
+            opaque(way.name + "-enter")
+            rule.mainClock.advanceTimeBy(480)
+            set("")
+            rule.mainClock.advanceTimeBy(96)
+            opaque(way.name + "-exit")
+            rule.mainClock.advanceTimeBy(300)
+        }
+    }
+
     @Test fun menu() = closes("menu")
     @Test fun ask() = closes("ask")
     @Test fun hold() = closes("hold")

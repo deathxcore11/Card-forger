@@ -94,11 +94,11 @@ internal fun CardCompareSheet(o: CollectionWrites.CompareOpen, backdrop: Graphic
 /** The verdict panel (the site's own sentence), its Swap button, the error line and Clear. */
 @Composable
 internal fun ColumnScope.CompareVerdict(m: JsonObject, error: String, busy: Boolean, swap: () -> Unit, clear: () -> Unit) {
-    if (error.isNotEmpty()) { Spacer(Modifier.height(10.dp)); Text(error, style = cssType(13f, 600, 18.85f, Color(0xFFFFB86B))) }
+    if (error.isNotEmpty()) { Spacer(Modifier.height(10.dp)); Text(error, style = cssType(13f, 600, 18.85f, SheetColors.Warning)) }
     val verdict = m.s("verdict").ifBlank { m.s("foot") }
     if (verdict.isNotEmpty()) {
         Spacer(Modifier.height(12.dp))
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFF151821)).border(1.dp, Color(0xFF2B3040), RoundedCornerShape(14.dp)).padding(12.dp)) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Rule.Radius.Button)).background(SheetColors.Raised).border(1.dp, SheetColors.Hairline, RoundedCornerShape(Rule.Radius.Button)).padding(12.dp)) {
             Text(verdict, style = cssType(14f, 400, 21f))
             if (m.s("swap").isNotEmpty()) { Spacer(Modifier.height(10.dp)); FormGold(m.s("swap"), enabled = !busy, modifier = Modifier.fillMaxWidth()) { swap() } }
         }
@@ -119,22 +119,22 @@ internal fun CompareSide(c: JsonObject, game: String, typed: String, onType: (St
     val name = c.s("name")
     val ygo = c.getAsJsonObject("picture")?.s("src")?.contains("/ygo/") == true
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Box(Modifier.fillMaxWidth().aspectRatio(if (ygo) 421f / 614f else 488f / 680f).clip(RoundedCornerShape(9.dp))
+        Box(Modifier.fillMaxWidth().aspectRatio(if (ygo) 421f / 614f else 488f / 680f).clip(RoundedCornerShape(Rule.Radius.Card))
             .clickable { openCard(name, c.s("id")) }.semantics { role = Role.Button; contentDescription = "Open $name" }) {
-            CardPicture(c.getAsJsonObject("picture")?.s("src"), null, null, Modifier.fillMaxWidth(), RoundedCornerShape(9.dp))
+            CardPicture(c.getAsJsonObject("picture")?.s("src"), null, null, Modifier.fillMaxWidth(), RoundedCornerShape(Rule.Radius.Card))
         }
         Text(name, style = cssType(13.5f, 700, 17f))
         val facts = compareFacts(game, c)
         if (facts.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             facts.forEach { (k, v) -> Row(Modifier.fillMaxWidth()) {
-                Text(k, Modifier.weight(1f), style = cssType(12f, 400, 16f, Color(0xFF9B9CA8)))
+                Text(k, Modifier.weight(1f), style = cssType(12f, 400, 16f, SheetColors.Muted))
                 Text(v, style = cssType(12f, 600, 16f))
             } }
         }
-        compareNotes(game, c).forEach { Text(it, style = cssType(12f, 400, 16f, Color(0xFF9B9CA8))) }
+        compareNotes(game, c).forEach { Text(it, style = cssType(12f, 400, 16f, SheetColors.Muted)) }
         val chips = c.getAsJsonArray("chips")?.map { it.asString }.orEmpty()
         if (chips.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            chips.forEach { Text(it, Modifier.border(1.dp, Color(0xFF2B3040), RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 5.dp), style = cssType(11f, 700, 12f)) }
+            chips.forEach { Text(it, Modifier.border(1.dp, SheetColors.Hairline, RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 5.dp), style = cssType(11f, 700, 12f)) }
         }
     }
 }

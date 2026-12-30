@@ -79,12 +79,20 @@ class ScryfallGateTest {
         assertTrue("B went out ${bAt - busyAt} ms after the busy answer (log $log)", bAt - busyAt >= 1500 - 5)
     }
 
-    @Test fun aLongRetryAfterIsCappedSoTheMatchStillOpens() = runBlocking {
+    @Test fun aLongRetryAfterIsHonoredWithoutHoldingUpAMatch() = runBlocking {
         var n = 0
         ScryfallGate.send = { b, _ -> starts += clock.get(); if (n++ == 0) ScryfallGate.Reply(429, null, 60_000) else answer(b) }
-        assertNotNull(ScryfallGate.collection("""{"identifiers":[{"name":"Forest"}]}"""))
+        val body = """{"identifiers":[{"name":"Forest"}]}"""
+        val t0 = clock.get()
+        assertNull(ScryfallGate.collection(body))
+        assertTrue("A long pause must not block the match", clock.get() - t0 <= ScryfallGate.MAX_WAIT_MS)
+        clock.set(t0 + 45_000)
+        assertNull(ScryfallGate.collection(body))
+        assertEquals("No early retry", 1, starts.size)
+        clock.set(t0 + 60_000)
+        assertNotNull(ScryfallGate.collection(body))
         assertEquals(2, starts.size)
-        assertTrue("waited ${starts[1] - starts[0]} ms", starts[1] - starts[0] <= ScryfallGate.MAX_WAIT_MS)
+        assertTrue(starts[1] - starts[0] >= 60_000)
     }
 
     @Test fun aStalledNetworkGivesUpWithinTheBudgetAndTheRestGoQuiet() = runBlocking {

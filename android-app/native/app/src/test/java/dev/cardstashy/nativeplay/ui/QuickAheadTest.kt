@@ -38,6 +38,13 @@ class QuickAheadTest {
     private val status = ForgeService::class.java.getDeclaredField("_status").apply { isAccessible = true }.get(ForgeService) as MutableStateFlow<ForgeService.Status>
     private val before = status.value
 
+    @Test fun aBusyRandomBuilderCannotHoldUpThePicker() = runBlocking {
+        val cached = listOf(JsonObject())
+        assertEquals(cached, QuickAhead.readyBuilds { cached })
+        val skipped = withTimeout(1500) { QuickAhead.readyBuilds { kotlinx.coroutines.delay(20_000); cached } }
+        assertTrue(skipped.isEmpty())
+    }
+
     @Before fun set() {
         QuickAhead.reset(); QuickPower.reset()
         QuickPower.engine = { _, l -> JsonArray().apply { l.forEach { d -> add(JsonObject().apply { addProperty("power", 40 + Math.floorMod(d.toString().hashCode(), 20)); addProperty("bracket", 2) }) } } }

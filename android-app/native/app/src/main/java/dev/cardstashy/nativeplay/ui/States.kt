@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -14,6 +17,8 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import dev.cardstashy.nativeplay.play.Progress
+import kotlinx.coroutines.launch
 
 /*
  * The three waiting states (rulebook R6), one look everywhere: a line of the screen's own words in muted 15, and for an
@@ -45,3 +50,15 @@ fun StateError(text: String, modifier: Modifier = Modifier, retry: String = "Try
 @Composable
 fun StateScreen(text: String, modifier: Modifier = Modifier) =
     Box(modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) { StateLoading(text) }
+
+/** Shown only without a cached binder. A failed first load must leave a way to retry. */
+@Composable
+internal fun BinderOpening(text: String, retry: (suspend () -> Unit)? = null) {
+    val failure by Progress.error.collectAsState()
+    val scope = rememberCoroutineScope()
+    val error = failure
+    if (error == null) StateLoading(text)
+    else StateError(error.message ?: "Couldn’t open your Play collection.", Modifier.padding(24.dp)) {
+        scope.launch { if (retry != null) retry() else Progress.refresh() }
+    }
+}

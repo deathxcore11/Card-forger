@@ -4,10 +4,19 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import dev.cardstashy.nativeplay.play.Decks
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Play deck rules against the web's own answers (scripts/export-deck-golden.mjs). */
 class DecksTest {
+    @Test fun checkedPasteRejectsLossyRowsAndReturnsToMain() {
+        for (line in listOf("1 Fog\nNot a card", "0 Fog", "251 Island")) {
+            assertTrue(runCatching { Decks.parsePaste(line, strict = true) }.isFailure)
+        }
+        val rows = Decks.parsePaste("Sideboard\n1 Fog\nDeck\n60 Island", strict = true)
+        assertEquals(null, rows.last().board)
+        assertTrue("Standard Brawl" in Decks.legalFormats(rows, rows.associate { it.name to mapOf("standardbrawl" to "legal") }))
+    }
     private val g = JsonParser.parseString(javaClass.classLoader!!.getResource("deck-golden.json")!!.readText()).asJsonObject
     private fun rows(a: com.google.gson.JsonArray) = a.map { val o = it.asJsonObject; Decks.Row(o["name"].asString, o["qty"].asInt, o["board"]?.asString) }
     private fun map(o: JsonObject) = o.entrySet().associate { it.key to it.value.asString }
@@ -78,7 +87,14 @@ class DecksTest {
         }
     }
 
+    @Test fun retypingACheckedListDropsTheOldCards() {
+        val previous = dev.cardstashy.nativeplay.ui.Check(text = "4 Island", rows = Decks.parsePaste("4 Island"), name = "Blue", format = "Modern")
+        val next = previous.typed("4 Swamp")
+        assertEquals(dev.cardstashy.nativeplay.ui.Check(text = "4 Swamp", name = "Blue"), next)
+    }
+
     @Test fun paste() {
+        assertEquals(listOf(Decks.Row("Island", 250)), Decks.parsePaste("999999999999 Island"))
         val rows = Decks.parsePaste("Deck\n4 Lightning Bolt\n2x Counterspell (MH2) 267\n\nSideboard\n3 Pyroblast\nnot a card\n300 Island")
         assertEquals(listOf(Decks.Row("Lightning Bolt", 4), Decks.Row("Counterspell", 2), Decks.Row("Pyroblast", 3, "side"), Decks.Row("Island", 250, "side")), rows)
     }

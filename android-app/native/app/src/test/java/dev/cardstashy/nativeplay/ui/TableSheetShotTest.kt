@@ -121,6 +121,29 @@ class TableSheetShotTest {
         assertEquals(listOf(opt.id), picked)
     }
 
+    @Test fun automaticDismissalOfTheGraveyardReleasesControllerFocus() {
+        val plain = state("crowded")
+        val opt = plain.cpu.graveyard.first { it.name == "Opt" }
+        val board = androidx.compose.runtime.mutableStateOf(plain.copy(selection = plain.selection.copy(targetCards = setOf(opt.id))))
+        Motion.still = true
+        rule.setContent {
+            CompositionLocalProvider(LocalAnchors provides anchors) {
+                Box(Modifier.fillMaxSize()) {
+                    ForgeBoard(board.value, live = true, intents = TableIntents(), selectedHand = null,
+                        onSelectHand = {}, onInspect = {}, onMenu = {}, handOrder = emptyList(), onHandOrder = {})
+                }
+            }
+        }
+        rule.waitForIdle()
+        assertTrue(has("CPU's graveyard"))
+        try {
+            rule.runOnIdle { TablePad.held = true; board.value = plain }
+            rule.waitForIdle()
+            assertTrue(!has("CPU's graveyard"))
+            assertTrue(!TablePad.held)
+        } finally { TablePad.held = false }
+    }
+
     @Test fun onTwoScreensTheSheetIsOnTheBottomScreen() {
         val st = state("crowded")
         show(st, dual = true)

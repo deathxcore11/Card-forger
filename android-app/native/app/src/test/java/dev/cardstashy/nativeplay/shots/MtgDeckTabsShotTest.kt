@@ -71,7 +71,7 @@ class MtgDeckTabsShotTest {
     private fun deck() = kotlinx.coroutines.runBlocking { JsonParser.parseString(CollectionEngine.saved()).asJsonObject }
     private fun d5() = deck().getAsJsonArray("decks").map { it.asJsonObject }.first { it["id"].asString == "d5" }
 
-    @After fun closeAsks() { CollectionWrites.askingText.value?.reply?.complete(null); CollectionWrites.askForTest(null) }
+    @After fun closeAsks() { CollectionWrites.clear() }
 
     private class Found(val ellipsized: MutableSet<String> = sortedSetOf(), val small: MutableSet<String> = sortedSetOf(), val tight: MutableSet<String> = sortedSetOf())
     private fun audit(into: Found) {
@@ -82,6 +82,12 @@ class MtgDeckTabsShotTest {
                 val out = ArrayList<TextLayoutResult>()
                 if (act(out)) out.forEach { r ->
                     if (r.lineCount > 0 && r.isLineEllipsized(r.lineCount - 1)) into.ellipsized += r.layoutInput.text.text
+                    if (r.layoutInput.text.text in listOf("Versions", "War Chest", "Practice", "Magic", "Yu-Gi-Oh!", "Pokémon")) {
+                        assertTrue("Clipped label: " + r.layoutInput.text.text,
+                            !r.didOverflowHeight && !r.isLineEllipsized(0) && r.getLineRight(0) <= r.size.width + 1f &&
+                                r.getLineEnd(0, visibleEnd = true) == r.layoutInput.text.length)
+                    }
+                    if (r.layoutInput.text.text == "Power") assertEquals("Power should fit on one line", 1, r.lineCount)
                     val sp = r.layoutInput.style.fontSize
                     if (sp.isSp && sp.value < 11f) into.small += "${r.layoutInput.text.text} (${sp.value} sp)"
                 }
@@ -119,12 +125,23 @@ class MtgDeckTabsShotTest {
                     CollectionDeckRoute("d5", onPlay = {}, onProfile = {}, onBack = {}, onHome = {}, onCards = {}, onPractice = { _, _ -> },
                         web = { u, p -> webs += u to p }, game = CardGame.MTG, bench = false)
                     CollectionWritesHost(null)
+                    dev.cardstashy.nativeplay.ui.RuleSheetHost()
                 }
             }
         }
         rule.waitUntil(60_000) { shows("Sheoldred Black", substring = false) }
         settle()
         val found = Found()
+        val density = rule.activity.resources.displayMetrics.density
+        for (game in CardGame.entries) {
+            val button = rule.onNode(hasContentDescription(game.label) and hasClickAction()).fetchSemanticsNode()
+            assertTrue("Small game target: " + game.label, button.size.width >= 43.5f * density && button.size.height >= 43.5f * density)
+        }
+        audit(found)
+        for (label in listOf("Cards", "Rules", "Power", "Versions", "War Chest")) {
+            val tab = rule.onAllNodes(hasText(label) and hasClickAction()).onFirst().fetchSemanticsNode()
+            if (tab.boundsInRoot.height > 0) assertTrue("Tab needs a sideways swipe: $label", tab.boundsInRoot.width >= tab.size.width - 1f)
+        }
         // Versions: Version 1 against the current list.
         tap("Versions")
         wait("Side by side"); settle()
@@ -187,6 +204,8 @@ class MtgDeckTabsShotTest {
     @Test fun phoneBigText() = run("390x844-130", 1.3f, steps = false)
     @Config(qualifiers = "w360dp-h780dp-xxhdpi")
     @Test fun small() = run("360x780", 1f, steps = false)
+    @Config(qualifiers = "w320dp-h720dp-xxhdpi")
+    @Test fun smallestBigText() = run("320x720-130", 1.3f, steps = false)
     @Config(qualifiers = "w954dp-h860dp-xxhdpi")
     @Test fun unfolded() = run("954x860", 1f, steps = false)
     @Config(qualifiers = "w954dp-h860dp-xxhdpi")

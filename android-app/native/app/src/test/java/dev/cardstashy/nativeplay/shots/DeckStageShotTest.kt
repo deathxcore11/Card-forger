@@ -19,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.google.gson.JsonArray
@@ -97,7 +98,15 @@ class DeckStageShotTest {
     private fun shot(name: String) = rule.onRoot().captureRoboImage(File(System.getProperty("shotsDir"), "deck-stage/$name.png").path)
 
     @Config(qualifiers = "w411dp-h960dp-420dpi") @Test fun phone() { show(); shot("phone") }
-    @Config(qualifiers = "w360dp-h640dp-xhdpi") @Test fun small() { show(); shot("small") }
+    @Config(qualifiers = "w360dp-h640dp-xhdpi") @Test fun small() {
+        show()
+        shot("small")
+        val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        rule.onNodeWithText(decks.first { it.missing == 0 }.name, useUnmergedTree = true)
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        org.junit.Assert.assertTrue("a small phone shows the whole title",
+            layouts.isNotEmpty() && layouts.none { it.hasVisualOverflow || it.isLineEllipsized(0) })
+    }
     @Config(qualifiers = "w750dp-h833dp-xhdpi") @Test fun foldOpen() { show(); shot("fold-open") }
     @Config(qualifiers = "w1280dp-h800dp-hdpi") @Test fun tablet() { show(); shot("tablet") }
     @Config(qualifiers = "w800dp-h1280dp-hdpi") @Test fun tabletUpright() { show(); shot("tablet-upright") }

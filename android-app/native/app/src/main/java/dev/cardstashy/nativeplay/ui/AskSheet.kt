@@ -54,14 +54,14 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-private val AskPanel = Color(0x0DFFFFFF)
-private val AskLineC = Color(0x17FFFFFF)
-private val AskMute = Color(0xFF9B9CA8)
+private val AskPanel = Color.White.copy(alpha = .05f)
+private val AskLineC = Color.White.copy(alpha = .09f)
+private val AskMute = SheetColors.Muted
 
 /** .ask-new: "＋ New". */
 @Composable
 internal fun AskNew(enabled: Boolean, onClick: () -> Unit) {
-    Text("＋ New", Modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xFF1F232B)).border(1.dp, Color(0xFF2A2F39), RoundedCornerShape(12.dp))
+    Text("＋ New", Modifier.clip(RoundedCornerShape(Rule.Radius.Button)).background(SheetColors.Ghost).border(1.dp, SheetColors.GhostEdge, RoundedCornerShape(Rule.Radius.Button))
         .clickable(enabled = enabled, onClick = onClick).semantics { role = Role.Button; contentDescription = "New chat" }
         .padding(horizontal = 11.dp, vertical = 12.dp).alpha(if (enabled) 1f else .5f), style = cssType(13f, 700, 16f))
 }
@@ -74,17 +74,17 @@ internal fun AskBar(value: String, onValue: (String) -> Unit, placeholder: Strin
             FormInput(value, onValue, cssType(14f, 400, 20f), placeholder = placeholder.ifBlank { "Ask about cards, prices, sets, decks…" }, desc = "Your question",
                 ime = ImeAction.Send, onGo = onSend)
         }
-        Box(Modifier.size(44.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFFF2D496), Color(0xFFA67C34))))
+        Box(Modifier.size(44.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(SheetColors.GoldTop, SheetColors.GoldBottom)))
             .alpha(if (enabled && value.isNotBlank()) 1f else .55f)
             .clickable(enabled = enabled, onClick = onSend).semantics { role = Role.Button; contentDescription = "Ask" }, contentAlignment = Alignment.Center) {
-            Text("↑", style = cssType(18f, 800, 20f, Color(0xFF1A1408)))
+            Text("↑", style = cssType(18f, 800, 20f, PlayColors.ButtonInk))
         }
     }
 }
 
 @Composable
 internal fun AskPill(q: String, enabled: Boolean, modifier: Modifier = Modifier, small: Boolean = false, onClick: () -> Unit) {
-    Text(q, modifier.clip(RoundedCornerShape(if (small) 999.dp else 14.dp)).background(Color(0x0CFFFFFF)).border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(if (small) 999.dp else 14.dp))
+    Text(q, modifier.clip(RoundedCornerShape(if (small) 999.dp else 14.dp)).background(Color.White.copy(alpha = .047f)).border(1.dp, Felt.Track, RoundedCornerShape(if (small) 999.dp else 14.dp))
         .clickable(enabled = enabled, onClick = onClick).semantics { role = Role.Button }
         .padding(horizontal = if (small) 11.dp else 14.dp, vertical = if (small) 7.dp else 11.dp), style = cssType(if (small) 13f else 14f, 600, if (small) 17f else 19f))
 }
@@ -102,7 +102,7 @@ internal fun AiBubble(border: Color = AskLineC, content: @Composable ColumnScope
 internal fun AskTile(t: JsonObject, open: (JsonObject) -> Unit) {
     val show = t.getAsJsonObject("show") ?: return
     val title = t.s("title").ifBlank { show.s("label").ifBlank { show.s("ref") } }
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0x2A000000)).border(1.dp, Color(0x1CFFFFFF), RoundedCornerShape(14.dp))
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(Rule.Radius.Button)).background(Color.Black.copy(alpha = .165f)).border(1.dp, Color.White.copy(alpha = .11f), RoundedCornerShape(Rule.Radius.Button))
         .clickable { open(show) }.semantics { role = Role.Button; contentDescription = t.s("label").ifBlank { "Open $title" } }.padding(8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         if (t.s("art").isNotEmpty()) CardPicture(t.s("art"), null, null, Modifier.width(if (t.get("build")?.asBoolean == true || show.s("kind") != "card") 64.dp else 34.dp).height(46.dp), RoundedCornerShape(6.dp),

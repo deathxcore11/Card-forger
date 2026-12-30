@@ -122,7 +122,7 @@ fun ProfileArtPickerHost() {
 fun ProfileArtPicker(kind: String, start: ArtPick.Card? = null, onClose: () -> Unit) {
     BackHandler(onBack = onClose)
     val header = kind == "header"
-    val profile = Account.profile.value
+    val profile = Account.profile.collectAsState().value
     val saved = if (header) profile?.header else profile?.avatar
     var game by remember { mutableStateOf(saved?.game ?: start?.game ?: "mtg") }
     var draft by remember { mutableStateOf<Account.Art?>(start?.let { Account.Art(it.game, it.id, it.name, it.image, 1.0, 1.0, .5, .4) } ?: saved) }

@@ -65,8 +65,9 @@ object QuickPower {
     /** Each deck's read: a kept one at once, one already asked for shared, the rest asked of the bundle. */
     private fun start(format: String, decks: List<JsonObject>, urgent: Boolean): List<Deferred<QuickOpponent.Ctx?>> {
         val now = System.currentTimeMillis(); val ask = ArrayList<Pair<String, JsonObject>>()
+        val keys = decks.map { key(format, it) }
         val out = synchronized(lock) {
-            decks.map { d -> val k = key(format, d)
+            decks.mapIndexed { index, d -> val k = keys[index]
                 known[k]?.takeIf { now - it.first < TTL }?.let { CompletableDeferred(it.second) }
                     ?: pending[k] ?: CompletableDeferred<QuickOpponent.Ctx?>().also { pending[k] = it; ask += k to d } }
         }
@@ -100,7 +101,14 @@ object QuickPower {
 
     /** Reads for [decks] in [format], waiting until [deadline] (System.currentTimeMillis()); a read not in by then is null (unrated). */
     suspend fun rate(format: String, decks: List<JsonObject>, deadline: Long): List<QuickOpponent.Ctx?> =
-        start(format, decks, urgent = true).map { d -> withTimeoutOrNull((deadline - System.currentTimeMillis()).coerceAtLeast(1)) { d.await() } }
+        start(format, decks, urgent = true).map { d ->
+            val left = deadline - System.currentTimeMillis()
+            when {
+                d.isCompleted -> d.await()
+                left <= 0 -> null
+                else -> withTimeoutOrNull(left) { d.await() }
+            }
+        }
 
     /** Bumps when new reads are kept, so a screen showing [peek]s draws them as they arrive (0.4.59 T8 deck tiles). */
     val version = kotlinx.coroutines.flow.MutableStateFlow(0)

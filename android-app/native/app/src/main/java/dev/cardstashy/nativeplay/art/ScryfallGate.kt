@@ -29,7 +29,7 @@ object ScryfallGate {
     /** One answer: its status, its body when it was JSON, and Retry-After in ms when Scryfall sent one. */
     class Reply(val status: Int, val body: JsonObject?, val retryAfterMs: Long? = null)
 
-    private val client by lazy { OkHttpClient.Builder().retryOnConnectionFailure(true).build() }
+    private val client by lazy { OkHttpClient.Builder().addInterceptor(ScryfallTraffic.shared).retryOnConnectionFailure(true).build() }
 
     private fun post(body: String, timeoutMs: Int): Reply {
         val req = Request.Builder().url(URL).header("User-Agent", CardArt.UA).header("Accept", "application/json")
@@ -48,7 +48,7 @@ object ScryfallGate {
     @Volatile internal var pause: suspend (Long) -> Unit = { delay(it) }
     internal fun reset() { generation++; send = ::post; now = System::currentTimeMillis; pause = { delay(it) }; nextStart.set(0L); quietUntil = 0L }
 
-    /** Longest wait the gate takes for one busy answer, whatever Retry-After says, so a match never waits on Scryfall for long. */
+    /** Longest pause a match will wait through. Longer pauses keep requests quiet and let the match open. */
     const val MAX_WAIT_MS = 4_000L
     /** One collection call gives up once this long has passed since it began (a stalled network: the match must still open). */
     const val BUDGET_MS = 25_000L
@@ -76,7 +76,12 @@ object ScryfallGate {
             if (attempt > 0 && now() - began + timeoutMs > BUDGET_MS) { if (silent) quietUntil = now() + QUIET_MS; return null }
             lock.withLock {
                 // Wait for the slot, and again if a busy answer moved it while this caller slept.
-                while (true) { val wait = nextStart.get() - now(); if (wait <= 0) break; pause(wait) }
+                while (true) {
+                    val wait = nextStart.get() - now()
+                    if (wait <= 0) break
+                    if (wait > MAX_WAIT_MS || now() - began + wait >= BUDGET_MS) return null
+                    pause(wait)
+                }
                 nextStart.accumulateAndGet(now() + GAP_MS, ::maxOf)
             }
             val r = withContext(Dispatchers.IO) { runCatching { send(body, timeoutMs) }.getOrNull() }
@@ -87,10 +92,10 @@ object ScryfallGate {
             silent = r == null
             if (silent && last) { quietUntil = now() + QUIET_MS; return null }
             // Busy (429), a server error or no answer: everyone waits, then this call is asked again. Busy says how long (at least
-            // 1 s, at most MAX_WAIT_MS); a call that is giving up moves nobody's start, except a busy one, which Scryfall asked for.
+            // 1 s). Keep the full Retry-After even when it is too long for a match to wait.
             val busy = r?.status == 429
-            val back = if (busy) (r!!.retryAfterMs ?: 1000L).coerceIn(1000L, MAX_WAIT_MS) else minOf(600L shl attempt, MAX_WAIT_MS)
-            val giveUp = last || now() - began + back >= BUDGET_MS
+            val back = if (busy) (r!!.retryAfterMs ?: 60_000L).coerceAtLeast(1000L) else minOf(600L shl attempt, MAX_WAIT_MS)
+            val giveUp = last || back > MAX_WAIT_MS || now() - began + back >= BUDGET_MS
             if (!giveUp || busy) nextStart.accumulateAndGet(now() + back, ::maxOf)
             if (giveUp) return null
         }

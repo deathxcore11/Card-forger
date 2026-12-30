@@ -6,6 +6,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -86,8 +88,11 @@ class MatchMenu(input: String?, val onConcede: () -> Unit, val onLeave: () -> Un
     val story = Story()
     /** "deck" or "opponent" while the tracker shows (cardstashy.tracker), else null. */
     // On two screens the tracker is a bottom case you open when you want it: never brought back open from an earlier match (U7).
-    var tracker by mutableStateOf(if (DualScreen.active) null else saved())
+    var tracker by mutableStateOf(if (DualScreen.active || deck.isEmpty()) null else saved())
         private set
+
+    internal fun trackerVisible(st: MatchState): Boolean =
+        tracker != null && deck.isNotEmpty() && !history && st.status == "running" && st.prompt == null
 
     fun showTracker(side: String?) {
         tracker = side
@@ -178,6 +183,8 @@ internal fun MenuPanel(menu: MatchMenu, stackCount: Int, @Suppress("UNUSED_PARAM
                 MatchMenuBody(actions, settings, focus, { focus = it }, ConsoleRing.TAKE, wide = wide, short = short)
             }
         }
+        // The invisible rows on top only exist for controller focus. A touch may dismiss, never select one.
+        if (dual && padOn) Box(Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures { menu.open = false } })
     }
 }
 
@@ -223,7 +230,6 @@ internal fun DeckTracker(st: MatchState, menu: MatchMenu, H: Dp, d: Du, x: Dp, t
     // W9: the deck's lands are counted by their type lines; names the app has no type for yet are looked up once (Scryfall).
     dev.cardstashy.nativeplay.art.CardArt.version.collectAsState().value
     androidx.compose.runtime.LaunchedEffect(menu.deck) { dev.cardstashy.nativeplay.art.CardArt.fetchTypes(menu.deck.map { it.name }) }
-    menu.see(st)
     val me = st.me; val lib = me.libraryCount.coerceAtLeast(0)
     // Your library: the deck list minus every copy you can see anywhere else.
     val listed = LinkedHashMap<String, String>().apply { for (r in menu.deck) for (n in listOf(r.name) + r.name.split(" // ")) if (n !in this) put(n, r.name) }
@@ -306,7 +312,7 @@ internal fun DeckTracker(st: MatchState, menu: MatchMenu, H: Dp, d: Du, x: Dp, t
 fun MatchLeaveConfirm(menu: MatchMenu) {
     val k = menu.ask ?: return
     val concede = k == "concede"
-    RuleConfirm(text = if (concede) "The CPU wins this match." else "The match ends here and you go back to Play setup.",
+    RuleConfirm(text = if (concede) "Your opponent wins this match." else "The match ends here and you go back to Play setup.",
         action = if (concede) "Concede" else "Leave", title = if (concede) "Concede the match?" else "Leave the match?", danger = true,
         onAction = { menu.ask = null; if (concede) menu.onConcede() else menu.onLeave() }, onCancel = { menu.ask = null })
 }

@@ -15,6 +15,7 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import dev.cardstashy.nativeplay.account.Account
 import dev.cardstashy.nativeplay.account.Decks
+import dev.cardstashy.nativeplay.SavedInputs
 import dev.cardstashy.nativeplay.collection.CollectionEngine
 import dev.cardstashy.nativeplay.ui.CollectionWrites
 import dev.cardstashy.nativeplay.ui.CollectionWritesHost
@@ -46,6 +47,8 @@ class TcgAddShotTest {
 
     private fun run(w: Int) {
         dev.cardstashy.nativeplay.ui.Motion.still = true
+        val bundle = File(System.getProperty("repoRoot"), "android-app/native/app/src/main/assets/collection-engine.js")
+        CollectionEngine.initFrom(bundle, SavedInputs.packSets())
         // The card's picture, fetched here as the app's image loader would.
         dev.cardstashy.nativeplay.ui.homeArt = { url -> runCatching { java.net.URI(url).toURL().openStream().use { android.graphics.BitmapFactory.decodeStream(it) }?.asImageBitmap() }.getOrNull() ?: url }
         Account.setForTest(Account.Session("t", "r", Long.MAX_VALUE, "u", "randall@example.com"), null)
@@ -66,6 +69,7 @@ class TcgAddShotTest {
                 CollectionEngine.tcardLoad(); CollectionEngine.settle(120_000)
                 tile["id"].asString
             }
+            check(id == if (g == "ygo") "77482666" else "sv08-001")
             try {
                 CollectionWrites.tAdding.value = CollectionWrites.TcgAddOpen(JsonObject().apply { addProperty("game", g); addProperty("id", id) })
                 settle(60)

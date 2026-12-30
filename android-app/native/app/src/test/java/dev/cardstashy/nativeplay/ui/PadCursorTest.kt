@@ -30,6 +30,45 @@ import java.time.Duration
 class PadCursorTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
+    @org.junit.After fun releaseWindow() {
+        rule.runOnUiThread {
+            PadCursor.detach(rule.activity.window.decorView)
+            PadCursor.manual = false
+        }
+    }
+
+    @Test fun aLateStopCannotDismissTheNewWindowsCursor() {
+        rule.runOnUiThread {
+            val old = android.view.View(rule.activity)
+            val current = rule.activity.window.decorView
+            PadCursor.manual = true
+            PadCursor.attach(old)
+            PadCursor.left(1f, 0f)
+            assertTrue(PadCursor.shown)
+            PadCursor.attach(current)
+            assertTrue(!PadCursor.shown && PadCursor.pos == null)
+            PadCursor.left(-1f, 0f)
+            PadCursor.detach(old)
+            assertTrue(PadCursor.shown)
+            PadCursor.detach(current)
+            assertTrue(!PadCursor.shown && PadCursor.pos == null)
+            assertTrue(!PadCursor.pressA())
+            assertTrue(!PadCursor.step(1 / 60f))
+        }
+    }
+
+    @Test fun stoppingAndRestartingDoesNotAccumulateInputWorkers() {
+        fun workers() = Thread.getAllStackTraces().keys.filter { it.name == "pad-watch" && it.isAlive }
+        val before = workers().toSet()
+        repeat(4) {
+            val watch = requireNotNull(Pad.watch(rule.activity))
+            val started = try { workers().filterNot { it in before } } finally { watch.close() }
+            assertEquals(1, started.size)
+            started.single().join(2_000)
+            assertTrue("Input thread outlived its screen", !started.single().isAlive)
+        }
+    }
+
     private fun frames(ms: Long) { repeat((ms / 16).toInt()) { rule.runOnUiThread { PadCursor.step(1 / 60f) } } }
     /** Frames with the clock moving, as on a device (touch velocity reads event times). */
     private fun timedFrames(ms: Long) { repeat((ms / 16).toInt()) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16)); rule.runOnUiThread { PadCursor.step(1 / 60f) } } }

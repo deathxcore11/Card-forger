@@ -40,6 +40,20 @@ class AbilityPickTest {
     private val text = labels.joinToString("\n")
     private val rows = abilityRows(base.me.battlefield.first().copy(id = port, name = "Fountainport", type = "Land", text = text, hidden = false))
 
+    @Test fun reusedPromptIdsDoNotCarryAnOldAnswerIntoAnotherDecisionOrMatch() {
+        AbilityPick.want(port, rows[0], now = 1000)
+        assertEquals(1, AbilityPick.decide(ask(7), live = true, now = 1100))
+        assertNull(AbilityPick.decide(ask(7, method = "getChoices"), live = true, now = 1200))
+        AbilityPick.want(port, rows[0], now = 2000)
+        assertEquals(1, AbilityPick.decide(ask(8), live = true, now = 2100))
+        TablePad.held = true
+        TablePad.castId = port
+        resetMatchDecisions()
+        assertNull(AbilityPick.decide(ask(8), live = true, now = 2200))
+        assertTrue(!TablePad.held)
+        assertNull(TablePad.castId)
+    }
+
     @Test fun theRowIsTheOptionWithTheSameWords() {
         // The inspect view leaves the mana ability out, so its rows are Forge's options 1, 2 and 3.
         assertEquals(3, rows.size)

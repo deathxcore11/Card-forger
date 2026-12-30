@@ -5882,7 +5882,23 @@ function backupPayload() {
 function readBackup(text) {
   if (String(text).length > 60e6) throw Error("Backup is larger than 60 MB.");
   const raw = JSON.parse(text);
-  return { next: normalize(raw), cache: raw.cache && typeof raw.cache === "object" ? raw.cache : {} };
+  // Normal migration can discard bad records. A destructive restore must report them before confirmation.
+  if (!Array.isArray(raw?.collection)) throw Error("Missing or invalid card collection.");
+  if (raw.tcg !== undefined && (!raw.tcg || typeof raw.tcg !== "object" || Array.isArray(raw.tcg)))
+    throw Error("Invalid game collections.");
+  const next = normalize(raw);
+  for (const game of ["ygo", "ptcg"]) {
+    const records = raw.tcg?.[game];
+    if (records === undefined) continue; // Older backups may contain Magic alone.
+    const label = game === "ygo" ? "Yu-Gi-Oh!" : "Pokémon";
+    if (!records || typeof records !== "object" || Array.isArray(records)) throw Error("Invalid " + label + " collection.");
+    for (const list of ["collection", "decks", "wishlist"]) {
+      if (records[list] === undefined) continue;
+      if (!Array.isArray(records[list]) || (list === "collection" ? records[list].some(e => !e || typeof e.cardId !== "string" || !Number.isInteger(e.qty) || e.qty < 1) : records[list].length !== next.tcg[game][list].length))
+        throw Error("Invalid " + label + " " + list + ". Check the backup and try again.");
+    }
+  }
+  return { next, cache: raw.cache && typeof raw.cache === "object" ? raw.cache : {} };
 }
 // app.js replaceWorkspace (391) with recovery, notify and stamp: the copy it replaces is the recovery copy (siteRecovery, which the
 // app keeps in this device's Earlier saves before writing the new one).

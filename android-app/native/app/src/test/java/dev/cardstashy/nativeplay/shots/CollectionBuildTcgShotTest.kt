@@ -8,6 +8,10 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -84,6 +88,9 @@ class CollectionBuildTcgShotTest {
         assertTrue("the result", seen("Save deck") && seen("Main deck"))
         if (game == "ygo") assertTrue("Extra Deck", seen("Extra Deck"))
         rule.onRoot().captureRoboImage(File(System.getProperty("shotsDir"), "collection-build-tcg-result-$tag.png").path)
+        val budget = rule.onNodeWithContentDescription(fake.result.getAsJsonObject("rebuild")["label"].asString)
+        budget.performScrollTo().assertWidthIsAtLeast(96.dp).performTextInput("15.50")
+        rule.onNodeWithText("15.50").assertExists()
     }
 
     @Config(sdk = [35], qualifiers = "w390dp-h844dp-xxhdpi") @Test fun ygo390() = run("ygo", 390, 844, 1f)

@@ -155,6 +155,7 @@ object ForgeService {
         repeat(ReleasedPrints.TRIES) {
             input = ReleasedPrints.without(input, runCatching { s.call("GET", "/state", null).body() }.getOrDefault("")) ?: return s
             dev.cardstashy.nativeplay.match.TableLog.line("started again without printings that are not out yet")
+            runCatching { s.close() }.onFailure { Log.w(TAG, "closing refused match", it) }
             s = LocalEngine.start(input, seed)
         }
         return s

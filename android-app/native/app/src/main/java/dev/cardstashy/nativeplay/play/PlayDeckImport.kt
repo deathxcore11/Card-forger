@@ -183,7 +183,7 @@ object PlayDeckImport {
     fun parse(text: String): Result {
         val result = Result()
         if (text.length > INPUT_CHARS) { result.errors += problem(0, "input_limit", "Input exceeds $INPUT_CHARS characters", "", true); return result }
-        val raw = text.removePrefix("﻿").replace(Regex("\r\n?"), "\n").replace(' ', ' ')
+        val raw = text.removePrefix("\uFEFF").replace(Regex("\r\n?"), "\n").replace(' ', ' ')
         val lines = raw.split("\n")
         if (lines.size > ROWS || lines.any { it.length > LINE_CHARS }) {
             result.errors += problem(0, "row_limit", "Input exceeds $ROWS lines or $LINE_CHARS characters per line", "", true); return result }

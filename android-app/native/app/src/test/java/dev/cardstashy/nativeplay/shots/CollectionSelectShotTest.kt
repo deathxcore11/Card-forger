@@ -75,6 +75,8 @@ class CollectionSelectShotTest {
             .getOrNull()?.also { f.writeBytes(it) } }
     /** The sheets are app-wide (CollectionWrites' flows outlive a test): none is left open for the next test class. */
     @org.junit.After fun closeSheets() {
+        Account.setForTest(null, null)
+        dev.cardstashy.nativeplay.account.Decks.clear()
         dev.cardstashy.nativeplay.ui.CollectionWrites.batch.value = null
         dev.cardstashy.nativeplay.ui.CollectionWrites.collMenu.value = null
         dev.cardstashy.nativeplay.ui.CollectionWrites.importing.value = null
@@ -165,6 +167,7 @@ class CollectionSelectShotTest {
                 Box(Modifier.fillMaxSize()) {
                     CollectionCardsRoute(onPlay = {}, onProfile = {}, onHome = {}, web = { u, p -> opened += "$u $p\n" }, nativeCard = true, onSet = { opened += "set $it\n" })
                     CollectionWritesHost(null)
+                    dev.cardstashy.nativeplay.ui.RuleSheetHost()
                 }
             }
         }

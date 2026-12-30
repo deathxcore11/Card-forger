@@ -221,7 +221,7 @@ internal fun DrawScope.drawCastPunch(fx: Battlefield, m: dev.cardstashy.nativepl
     if (t.leg != dev.cardstashy.nativeplay.match.Director.Leg.TAPS && t.leg != dev.cardstashy.nativeplay.match.Director.Leg.REST) return
     val stack = rect("stackcard") ?: return
     val el = fx.travelMs(m); val now = fx.now.longValue
-    val gold = Color(0xFFF3D27E)
+    val gold = TableColors.Gold
     fun toneOf(id: Int?): Color = id?.let { fx.board?.card(it) }?.let { frameTone(cardColors(it)).first } ?: gold
     val tone = toneOf(t.cardId)
     val dp = density; val still = fx.reduced; val half = if (still) .5f else 1f
@@ -296,7 +296,7 @@ internal fun DrawScope.drawCastPunch(fx: Battlefield, m: dev.cardstashy.nativepl
 private fun DrawScope.drawHandMana(fx: Battlefield, m: dev.cardstashy.nativeplay.match.TravelMoment, rect: (String?) -> androidx.compose.ui.geometry.Rect?) {
     val D = dev.cardstashy.nativeplay.match.Director
     val t = m.travel; val el = fx.travelMs(m); val now = fx.now.longValue
-    val gold = Color(0xFFF3D27E); val dp = density; val still = fx.reduced; val half = if (still) .5f else 1f
+    val gold = TableColors.Gold; val dp = density; val still = fx.reduced; val half = if (still) .5f else 1f
     val pool = rect("manapool") ?: fx.board?.let { rect("orb${it.viewer}") }
     val corner = androidx.compose.ui.geometry.CornerRadius(10f * dp)
     if (t.leg == dev.cardstashy.nativeplay.match.Director.Leg.UNTAP) {
@@ -332,14 +332,14 @@ private fun DrawScope.drawHandMana(fx: Battlefield, m: dev.cardstashy.nativeplay
  */
 internal fun DrawScope.drawImpact(fx: Battlefield, it: FxItem, p: Float, r: androidx.compose.ui.geometry.Rect) {
     val ms = p * it.dur; val now = fx.now.longValue; val dp = density
-    val gold = Color(0xFFF3D27E); val k = it.power.coerceAtLeast(.3f)
+    val gold = TableColors.Gold; val k = it.power.coerceAtLeast(.3f)
     val bare = fx.reduced || it.entrance < 0
     if (!fx.reduced && it.once(1)) fx.freeze(45L)
     if (!bare && it.once(2)) {
         val bit = it.card ?: 0
         fx.jolt(7f * it.power, 220L, .012f)
         val foot = Offset(r.center.x, r.bottom - r.height * .08f)
-        fx.bits.smoke(foot, (12 * k).toInt().coerceAtLeast(5), Color(0xFF8A8478), now, 46f * dp, lifeMs = 900, sizePx = r.height * .13f, seed = bit and 0xff)
+        fx.bits.smoke(foot, (12 * k).toInt().coerceAtLeast(5), MatColors.Smoke, now, 46f * dp, lifeMs = 900, sizePx = r.height * .13f, seed = bit and 0xff)
         fx.bits.sparks(Offset(r.center.x, r.bottom - r.height * .2f), (16 * k).toInt().coerceAtLeast(6), gold, now, 190f * dp, dir = -(PI / 2).toFloat(), spread = 1.3f, lifeMs = 560, sizePx = 1.6f * dp, seed = bit and 0xff)
     }
     // White flash on the tile.
@@ -383,13 +383,13 @@ internal fun DrawScope.drawHeavy(fx: Battlefield, it: FxItem, p: Float, r: andro
                 else fx.bits.sparks(at0, n / rim.size + 1, tone, now, speed, lifeMs = life, sizePx = sizePx, seed = seed + k * 13) }
             // The mat's own answer (the showpiece's landMark): embers and smoke, spray, leaves, star points; a plain mat throws dust.
             when (it.note) {
-                "lava" -> { fx.bits.smoke(Offset(at.x, at.y + r.height * .2f), 14, Color(0xFF8A8478), now, 46f * dp, sizePx = r.height * .13f, seed = seed)
-                    burst(26, Color(0xFFFF9A3A), 300f * dp, 1.3f, 900, 1.8f * dp) }
-                "ripple" -> burst(24, Color(0xFFDFF1FF), 280f * dp, 1.2f, 700, 1.8f * dp)
-                "leaf" -> { fx.bits.smoke(Offset(at.x, at.y + r.height * .2f), 8, Color(0xFF8A8478), now, 46f * dp, sizePx = r.height * .13f, seed = seed)
-                    burst(30, Color(0xFF8FD45A), 250f * dp, 1.5f, 1300, 2.4f * dp) }
+                "lava" -> { fx.bits.smoke(Offset(at.x, at.y + r.height * .2f), 14, MatColors.Smoke, now, 46f * dp, sizePx = r.height * .13f, seed = seed)
+                    burst(26, MatColors.Spark, 300f * dp, 1.3f, 900, 1.8f * dp) }
+                "ripple" -> burst(24, MatColors.Spray, 280f * dp, 1.2f, 700, 1.8f * dp)
+                "leaf" -> { fx.bits.smoke(Offset(at.x, at.y + r.height * .2f), 8, MatColors.Smoke, now, 46f * dp, sizePx = r.height * .13f, seed = seed)
+                    burst(30, MatColors.Leaf, 250f * dp, 1.5f, 1300, 2.4f * dp) }
                 "star" -> { burst(18, Color.White, 250f * dp, 0f, 800, 1.8f * dp, dir = null) }
-                else -> fx.bits.smoke(Offset(at.x, at.y + r.height * .2f), 12, Color(0xFF8A8478), now, 46f * dp, sizePx = r.height * .13f, seed = seed)
+                else -> fx.bits.smoke(Offset(at.x, at.y + r.height * .2f), 12, MatColors.Smoke, now, 46f * dp, sizePx = r.height * .13f, seed = seed)
             }
         }
     }
@@ -460,8 +460,8 @@ internal fun DrawScope.drawGrey(e: Float, card: androidx.compose.ui.geometry.Rec
             shieldPath(androidx.compose.ui.geometry.Rect(clockLifted(card, shield.topLeft, e, dp), clockLifted(card, shield.bottomRight, e, dp)).inflate(1.2f * dp))) }
     clipPath(keep, clipOp = androidx.compose.ui.graphics.ClipOp.Difference) {
         // Taking colour out needs the saturation blend (Android 10 and up); older phones get a deeper wash in its place.
-        if (android.os.Build.VERSION.SDK_INT >= 29) drawRect(Color(0xFF808080).copy(alpha = TableFeel.CLOCK_GREY * e), blendMode = androidx.compose.ui.graphics.BlendMode.Saturation)
-        else drawRect(Color(0xFF30333A).copy(alpha = .45f * e))
+        if (android.os.Build.VERSION.SDK_INT >= 29) drawRect(MatColors.Neutral.copy(alpha = TableFeel.CLOCK_GREY * e), blendMode = androidx.compose.ui.graphics.BlendMode.Saturation)
+        else drawRect(MatColors.Dim.copy(alpha = .45f * e))
         drawRect(TableFeel.CLOCK_WASH_TONE.copy(alpha = TableFeel.CLOCK_WASH * e))
     }
 }
@@ -472,7 +472,7 @@ internal fun DrawScope.drawGrey(e: Float, card: androidx.compose.ui.geometry.Rec
  * starts to return the pieces fly out and fade.
  */
 internal fun DrawScope.drawClock(tm: androidx.compose.ui.text.TextMeasurer, it: FxItem, p: Float, card: androidx.compose.ui.geometry.Rect, shield: androidx.compose.ui.geometry.Rect?) {
-    val ms = p * it.dur; val n = it.points; val dp = density; val ice = Color(0xFF5CC8FF)
+    val ms = p * it.dur; val n = it.points; val dp = density; val ice = TableColors.Ice
     val e = TableFeel.clockIn(ms, it.dur); val back = it.dur - TableFeel.CLOCK_OUT_MS
     val c = Offset(card.center.x, card.center.y - TableFeel.CLOCK_LIFT * dp * e)
     fun lifted(o: Offset) = clockLifted(card, o, e, dp)
@@ -493,14 +493,14 @@ internal fun DrawScope.drawClock(tm: androidx.compose.ui.text.TextMeasurer, it: 
         fun pt(x: Float, y: Float) = Offset(at.x + x * cs - y * sn, at.y + x * sn + y * cs)
         val path = androidx.compose.ui.graphics.Path().apply { val a0 = pt(0f, -r); val b0 = pt(r * .7f, 0f); val c0 = pt(0f, r * 1.3f); val d0 = pt(-r * .7f, 0f)
             moveTo(a0.x, a0.y); lineTo(b0.x, b0.y); lineTo(c0.x, c0.y); lineTo(d0.x, d0.y); close() }
-        drawPath(path, Color(0xFF0B0E15).copy(alpha = a)); drawPath(path, ice.copy(alpha = a), style = Stroke(1.2f * dp))
+        drawPath(path, DeskColors.Base.copy(alpha = a)); drawPath(path, ice.copy(alpha = a), style = Stroke(1.2f * dp))
     }
     // The number on the shield counts down with the pieces (the tile's own shield already shows what is left).
     val off = TableFeel.clockPieces(ms, n, it.dur); val left = it.label.toIntOrNull()
     if (shield != null && left != null && off < n && ms < back) {
         val s = androidx.compose.ui.geometry.Rect(lifted(shield.topLeft), lifted(shield.bottomRight))
         val path = shieldPath(s)
-        drawPath(path, Color(0xFF0B0E15)); drawPath(path, ice, style = Stroke(1.6f * dp, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+        drawPath(path, DeskColors.Base); drawPath(path, ice, style = Stroke(1.6f * dp, join = androidx.compose.ui.graphics.StrokeJoin.Round))
         val lay = tm.measure("${left + n - off}", androidx.compose.ui.text.TextStyle(fontFamily = Type.Sans, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold, fontSize = (s.height * .58f / dp / fontScale).sp, color = ice))
         drawText(lay, topLeft = Offset(s.center.x - lay.size.width / 2f, s.top + s.height * .29f - lay.size.height / 2f))
     }

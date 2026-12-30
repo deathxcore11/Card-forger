@@ -1,5 +1,6 @@
 package dev.cardstashy.nativeplay.collection
 
+import dev.cardstashy.nativeplay.SavedInputs
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
@@ -13,7 +14,6 @@ import org.junit.Test
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
-import java.net.URLEncoder
 import java.security.MessageDigest
 
 /** The site's Collection Home in QuickJS against the live card service: a small workspace's value, decks and rails. */
@@ -50,7 +50,7 @@ class CollectionEngineTest {
     private fun sha1(s: String) = MessageDigest.getInstance("SHA-1").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
 
     /**
-     * ShotTest.collectionHome's page: a sample collection with real Scryfall printings (so the value and its change since
+     * ShotTest.collectionHome's page: a sample collection with saved Scryfall printings (so the value and its change since
      * yesterday show), three decks with one last worked on, and today's live Card of the Day, Meta and News. Saves the
      * model and every picture Home would show (each picture's fallback too) into app/build/shot-art/home.
      */
@@ -61,14 +61,12 @@ class CollectionEngineTest {
         val owned = listOf("Krenko, Mob Boss" to 1, "Goblin Instigator" to 4, "Sol Ring" to 2, "Arcane Signet" to 2, "Talrand, Sky Summoner" to 1, "Counterspell" to 4,
             "Lightning Bolt" to 4, "Ragavan, Nimble Pilferer" to 1, "Mountain" to 24, "Island" to 20)
         val printings = JsonObject(); val lots = JsonArray()
+        val savedPrints = SavedInputs.read("collection/home-printings").asJsonArray.associateBy { it.asJsonObject["name"].asString }
         owned.forEachIndexed { i, (name, qty) ->
-            // The cheapest paper printing that has a price, so every copy counts in the value.
-            val q = URLEncoder.encode("!\"$name\" usd>0 -is:digital", "UTF-8")
-            val card = JsonParser.parseString(get("https://api.scryfall.com/cards/search?q=$q&order=usd&dir=asc&unique=prints").decodeToString()).asJsonObject.getAsJsonArray("data")[0].asJsonObject
+            val card = savedPrints.getValue(name).asJsonObject
             val id = card["id"].asString
             printings.add(id, card)
             lots.add(JsonParser.parseString("""{"id":"l$i","name":${JsonPrimitive(card["name"].asString)},"qty":$qty,"printingId":"$id","set":"${card["set"].asString}","collectorNumber":"${card["collector_number"].asString}","finish":"nonfoil","condition":"Near Mint","language":"en","location":"Binder","reserved":0,"printingVerified":true,"raw":{}}"""))
-            Thread.sleep(120) // Scryfall asks for a pause between calls
         }
         val decks = """[{"id":"d1","name":"Krenko Goblins","format":"commander","commander":"Krenko, Mob Boss","cards":[{"name":"Krenko, Mob Boss","qty":1},{"name":"Goblin Instigator","qty":1},{"name":"Sol Ring","qty":1},{"name":"Arcane Signet","qty":1},{"name":"Mountain","qty":30}]},
             {"id":"d2","name":"Talrand Spells","format":"commander","commander":"Talrand, Sky Summoner","cards":[{"name":"Talrand, Sky Summoner","qty":1},{"name":"Counterspell","qty":1},{"name":"Sol Ring","qty":1},{"name":"Arcane Signet","qty":1},{"name":"Island","qty":30}]},
@@ -527,7 +525,8 @@ class CollectionEngineTest {
     /** tcg.js tcgSets / tcgSet → Yu-Gi-Oh! and Pokémon sets through the engine (the site's own loaders), then Magic's again. */
     @Test fun tcgSetsModel() = runBlocking {
         assumeTrue(bundle.isFile)
-        CollectionEngine.initFrom(bundle)
+        CollectionEngine.restart()
+        CollectionEngine.initFrom(bundle, SavedInputs.packSets(fullIndex = true))
         fourDecks()
         for ((g, title, kind) in listOf(Triple("ygo", "Yu-Gi-Oh! sets", "ygo"), Triple("ptcg", "Pokémon sets", "pokemon"))) {
             CollectionEngine.sets(g)
@@ -695,7 +694,9 @@ class CollectionEngineTest {
     /** app.js A.homeTodayPack: Home's pack (todayPackMarkup's pictures), today's set, and its first pack holding the Card of the Day; the next one doesn't. */
     @Test fun todayPack() = runBlocking {
         assumeTrue(bundle.isFile)
-        CollectionEngine.initFrom(bundle)
+        CollectionEngine.restart()
+        val collections = java.util.concurrent.atomic.AtomicInteger()
+        CollectionEngine.initFrom(bundle, SavedInputs.dailyPack { collections.incrementAndGet() })
         fourDecks()
         for (g in listOf("mtg", "ptcg", "ygo")) {
             CollectionEngine.refresh(g, maxMs = 90_000)
@@ -720,6 +721,7 @@ class CollectionEngineTest {
             assertEquals(card["name"].asString, picks.last()["name"].asString)
             CollectionEngine.packClose()
         }
+        assertTrue("The bonus sheet must load its card details", collections.get() > 0)
     }
 
     /** app.js A.buyCard (data-lot): "Buy this card" for a saved copy with its exact printing, over the copy's page; ← back to the page. */
@@ -751,10 +753,11 @@ class CollectionEngineTest {
         Unit
     }
 
-    /** The Rules page (rules.js rulesPage) for each game, Load the current list (A.rulesList, live), and How to play · keywords (learnSheet). */
+    /** The Rules page (rules.js rulesPage) for each game, Load the current list (A.rulesList, saved response), and How to play · keywords (learnSheet). */
     @Test fun rulesPage() = runBlocking {
         assumeTrue(bundle.isFile)
-        CollectionEngine.initFrom(bundle)
+        CollectionEngine.restart()
+        CollectionEngine.initFrom(bundle, SavedInputs.magicLookups())
         fun nodes(e: com.google.gson.JsonElement?): List<JsonObject> = if (e == null || !e.isJsonObject) emptyList() else e.asJsonObject.let { o -> listOf(o) + (o.getAsJsonArray("k")?.flatMap { nodes(it) } ?: emptyList()) }
         fun txt(o: JsonObject): String = (o.getAsJsonArray("k")?.joinToString("") { if (it.isJsonPrimitive) it.asString else txt(it.asJsonObject) }).orEmpty()
         for ((g, head) in listOf("mtg" to "Magic rules", "ygo" to "Yu-Gi-Oh! rules", "ptcg" to "Pokémon rules")) {
@@ -821,7 +824,11 @@ class CollectionEngineTest {
      *  the app as routes (wikiRoute), a glossary entry and an article at their routes, for all three games. */
     @Test fun wikiPage() = runBlocking {
         assumeTrue(bundle.isFile)
-        CollectionEngine.initFrom(bundle)
+        val articles = java.util.concurrent.atomic.AtomicInteger()
+        CollectionEngine.restart()
+        CollectionEngine.initFrom(bundle, SavedInputs.wiki("Bruvac") {
+            if (articles.incrementAndGet() == 1) SavedInputs.UNAVAILABLE else SavedInputs.BRUVAC
+        })
         fun nodes(e: com.google.gson.JsonElement?): List<JsonObject> = if (e == null || !e.isJsonObject) emptyList() else e.asJsonObject.let { o -> listOf(o) + (o.getAsJsonArray("k")?.flatMap { nodes(it) } ?: emptyList()) }
         fun txt(o: JsonObject): String = (o.getAsJsonArray("k")?.joinToString("") { if (it.isJsonPrimitive) it.asString else txt(it.asJsonObject) }).orEmpty()
         fun attr(o: JsonObject, k: String) = o.getAsJsonObject("a")?.get(k)?.asString
@@ -860,7 +867,14 @@ class CollectionEngineTest {
         // A wiki article at its route (the daily one's topic), loaded from the site's /api/reference/wiki.
         m = CollectionEngine.wikiPage("mtg", "Bruvac", false)
         CollectionEngine.settle(30_000, CollectionEngine.PANEL_MODEL) { if (it.has("key")) m = it }
+        val error = txt(m["body"].asJsonObject)
+        assertTrue(error.take(500), error.contains("couldn’t load") && error.contains("Read on MTG Wiki"))
+        val retry = nodes(m["body"]).first { attr(it, "data-act") == "mtgWikiRetry" }
+        m = CollectionEngine.panelTap(retry["i"].asInt)
+        CollectionEngine.settle(30_000, CollectionEngine.PANEL_MODEL) { if (it.has("key")) m = it }
         val art = txt(m["body"].asJsonObject)
+        assertEquals(2, articles.get())
+        assertTrue(art.take(500), art.contains("Bruvac the Grandiloquent"))
         println("ARTICLE ${art.take(800)}")
         assertTrue(art.take(400), !art.contains("Opening article") && !art.contains("couldn’t load"))
         File(out, "wiki-article-mtg.json").writeText(m.toString())
@@ -872,7 +886,8 @@ class CollectionEngineTest {
     /** A rule word on a card's page (A.ruleHint → rule-dex.js showRuleHint): its glass as a panel, the card in it, ✕ closes it. */
     @Test fun ruleGlass() = runBlocking {
         assumeTrue(bundle.isFile)
-        CollectionEngine.initFrom(bundle)
+        CollectionEngine.restart()
+        CollectionEngine.initFrom(bundle, SavedInputs.magicLookups())
         CollectionEngine.card("mtg", JsonObject().apply { addProperty("name", "Serra Angel") })
         CollectionEngine.cardLoad(); CollectionEngine.settle(30_000)
         val g = CollectionEngine.ruleGlass("mtg", "flying")
@@ -917,7 +932,15 @@ class CollectionEngineTest {
 
     @Test fun playPower() = runBlocking {
         assumeTrue(bundle.isFile)
-        CollectionEngine.initFrom(bundle)
+        CollectionEngine.restart()
+        CollectionEngine.initFrom(bundle, SavedInputs.magicLookups())
+        val catalog = JsonObject().apply {
+            for (card in SavedInputs.read("collection/power-red").asJsonArray) {
+                val key = card.asJsonObject["name"].asString.lowercase()
+                add(key, card); add(key.substringBefore(" // "), card)
+            }
+        }
+        CollectionEngine.load(JsonObject(), catalog.toString())
         val list = listOf("Monastery Swiftspear" to 4, "Lightning Bolt" to 4, "Play with Fire" to 4, "Kumano Faces Kakkazan" to 4, "Slickshot Show-Off" to 4,
             "Heartfire Hero" to 4, "Emberheart Challenger" to 4, "Burst Lightning" to 4, "Shock" to 4, "Mountain" to 20, "Ghitu Lavarunner" to 4)
         val deck = JsonObject().apply { addProperty("name", "Red Deck Wins"); addProperty("format", "Pioneer")
@@ -929,9 +952,10 @@ class CollectionEngineTest {
         println("PLAYPOWER ${text.take(600)}")
         assertTrue(m["key"].asString.startsWith("playpower|"))
         assertTrue(text.contains("Deck Power"))
+        assertTrue(text.contains("Lightning Bolt is not legal in Pioneer"))
         assertFalse(text.contains("Upgrades"))
         assertFalse(text.contains("$"))
-        File(System.getProperty("repoRoot"), "android-app/native/app/build/shot-art/home/play-power.json").writeText(text)
+        File(System.getProperty("repoRoot"), "android-app/native/app/build/shot-art/home/play-power.json").apply { parentFile.mkdirs(); writeText(text) }
         val ws = CollectionEngine.saved()
         assertFalse(ws.contains("play-power"))
     }

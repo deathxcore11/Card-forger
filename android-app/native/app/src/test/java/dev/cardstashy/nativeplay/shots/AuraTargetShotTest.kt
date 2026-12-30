@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -104,6 +106,9 @@ class AuraTargetShotTest {
             assertTrue("$n hit area ${b.height / dp()} dp tall", b.height / dp() >= 44f - .5f)
             assertTrue("$n hit area keeps off the tile: $b vs $tile", b.right <= tile.left + 1f) }
         hitAreasApart(tile)
+        edge("Weakness").performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(listOf(WEAK), picked)
+        picked.clear()
         // One tap on the Weakness edge picks Weakness (Forge's card pick, as the real engine took it in AuraTargetProbe).
         edge("Weakness").performClick(); rule.waitForIdle()
         assertEquals(listOf(WEAK), picked)

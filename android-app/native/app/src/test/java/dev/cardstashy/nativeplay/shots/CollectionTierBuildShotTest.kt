@@ -52,7 +52,10 @@ class CollectionTierBuildShotTest {
         rule.setContent {
             val d = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(d.density, font), LocalSheetPal provides sheetPal(g), LocalGameGold provides g.gold) {
-                TierBuildSheet(m, g, null, TierBuildActions(tap = { taps += it }, type = { _, _ -> }, close = {}, card = {}))
+                androidx.compose.foundation.layout.Box {
+                    TierBuildSheet(m, g, null, TierBuildActions(tap = { taps += it }, type = { _, _ -> }, close = {}, card = {}))
+                    dev.cardstashy.nativeplay.ui.RuleSheetHost()
+                }
             }
         }
         settle(30)

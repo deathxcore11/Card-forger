@@ -83,29 +83,32 @@ object CardFacts {
     }
 
     /** wantCards: oracle ids, each with the exact printing pulled when there is one. Asked once a visit. */
-    suspend fun want(list: List<Pair<String, String?>>) = withContext(Dispatchers.IO) {
+    suspend fun want(list: List<Pair<String, String?>>, retry: Boolean = false) = withContext(Dispatchers.IO) {
         lock.withLock {
-            val need = list.distinctBy { it.first }.filter { (o, id) -> o.isNotBlank() && (cards.value[o] == null || (id != null && prints.value[id] == null)) && tried.add(o + ":" + (id ?: "")) }
+            val need = list.distinctBy { it.first }.filter { (o, id) -> o.isNotBlank() && (cards.value[o] == null || (id != null && prints.value[id] == null)) && (retry || (o + ":" + (id ?: "")) !in tried) }
             if (need.isEmpty()) return@withLock
             for (chunk in need.chunked(75)) {
                 val ids = JsonArray().apply { chunk.forEach { (o, id) -> add(JsonObject().apply { if (id != null && Regex("^[0-9a-f-]{36}$", RegexOption.IGNORE_CASE).matches(id)) addProperty("id", id) else addProperty("oracle_id", o) }) } }
                 // Paced with every other collection call in the app (ScryfallGate), so this never crowds a match's art lookup.
                 val data = dev.cardstashy.nativeplay.art.ScryfallGate.collection(JsonObject().apply { add("identifiers", ids) }.toString(), 15_000) ?: continue
                 add(data.mapNotNull { it as? JsonObject })
+                // Mark a chunk only after a response. A network failure or cancellation must remain retryable.
+                chunk.forEach { (o, id) -> tried.add(o + ":" + (id ?: "")) }
             }
             save()
         }
     }
 
     /** Cards known only by name (a pasted list, the All cards pool): Scryfall's collection by name, once a visit. */
-    suspend fun wantNames(names: List<String>) = withContext(Dispatchers.IO) {
+    suspend fun wantNames(names: List<String>, retry: Boolean = false) = withContext(Dispatchers.IO) {
         lock.withLock {
-            val need = names.distinct().filter { it.isNotBlank() && byName(it) == null && tried.add("name:$it") }
+            val need = names.distinct().filter { it.isNotBlank() && byName(it) == null && (retry || "name:$it" !in tried) }
             for (chunk in need.chunked(75)) {
                 val ids = JsonArray().apply { chunk.forEach { n -> add(JsonObject().apply { addProperty("name", n) }) } }
                 // Paced with every other collection call in the app (ScryfallGate), so this never crowds a match's art lookup.
                 val data = dev.cardstashy.nativeplay.art.ScryfallGate.collection(JsonObject().apply { add("identifiers", ids) }.toString(), 15_000) ?: continue
                 add(data.mapNotNull { it as? JsonObject })
+                chunk.forEach { tried.add("name:$it") }
             }
             if (need.isNotEmpty()) save()
         }

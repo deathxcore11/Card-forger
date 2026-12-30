@@ -35,6 +35,8 @@ class TcgHomeShotTest {
 
     private fun run(g: CardGame, deck: String) {
         dev.cardstashy.nativeplay.ui.Motion.still = true
+        val bundle = File(System.getProperty("repoRoot"), "android-app/native/app/src/main/assets/collection-engine.js")
+        dev.cardstashy.nativeplay.collection.CollectionEngine.initFrom(bundle, dev.cardstashy.nativeplay.SavedInputs.dailyPack {})
         dev.cardstashy.nativeplay.ui.homeArt = { url -> runCatching { java.net.URI(url).toURL().openConnection().apply { setRequestProperty("User-Agent", "CardStashyTests/1.0") }
             .getInputStream().use { android.graphics.BitmapFactory.decodeStream(it) }?.asImageBitmap() }.getOrNull() ?: url }
         val fx = JsonParser.parseString(javaClass.getResource("/tcg-collection/fixture.json")!!.readText()).asJsonObject

@@ -107,9 +107,9 @@ private val BMute = Color(0xFF9AA2B1)
 private val BFoot = Color(0xFF8B93A3)
 private val BLine = Color(0xFF2A2F39)
 private val BSurface = Color(0xFF171A20)
-private val BSurface2 = Color(0xFF1F232B)
+private val BSurface2 = SheetColors.Ghost
 private val BWarn = Color(0xFFF2C66D)
-private val BGlass = Color(0x851F232B)
+private val BGlass = SheetColors.Ghost.copy(alpha = .52f)
 private val BGlassLine = Color(0x31EDC980)
 
 private fun JsonObject.s(k: String) = get(k)?.takeIf { it.isJsonPrimitive }?.asString.orEmpty()
@@ -594,10 +594,17 @@ private fun FlowResult(m: JsonObject, vw: Dp, saving: Boolean, rebuildText: Stri
         } }
         // .deck-budget-inline: Budget ($), the amount, Rebuild; its message under it.
         if (rb.s("button").isNotEmpty()) {
-            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                FlowLabel(rb.s("label"), Modifier.width(FLOW_LABEL_W))
-                Box(Modifier.weight(1f)) { FormInput(rebuildText, onRebuildText, SHEET_IN_LABEL, rb.s("placeholder"), desc = rb.s("label"), keyboard = KeyboardType.Decimal, onGo = onRebuild) }
-                DeckGhost(rb.s("button"), minHeight = 44.dp, pad = 16.dp, onClick = onRebuild)
+            BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                // Leave room for the amount even with the longer TCG label and enlarged text.
+                val stack = maxWidth < 400.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        FlowLabel(rb.s("label"), Modifier.width(FLOW_LABEL_W))
+                        FormInput(rebuildText, onRebuildText, SHEET_IN_LABEL, rb.s("placeholder"), Modifier.weight(1f), desc = rb.s("label"), keyboard = KeyboardType.Decimal, onGo = onRebuild)
+                        if (!stack) DeckGhost(rb.s("button"), onClick = onRebuild)
+                    }
+                    if (stack) DeckGhost(rb.s("button"), Modifier.fillMaxWidth(), onClick = onRebuild)
+                }
             }
             if (rebuildStatus.isNotEmpty()) Text(rebuildStatus, Modifier.padding(top = 6.dp, start = FLOW_LABEL_W + 10.dp).semantics { contentDescription = rebuildStatus }, style = cssType(13f, 400, 18.85f, BWarn))
         }
@@ -690,7 +697,7 @@ private fun FlowViewSwitch(mode: String, onView: (String) -> Unit) {
     Row(Modifier.clip(shape).background(BGlass).border(1.dp, BGlassLine, shape).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         for ((k, label) in VIEWS) {
             val sel = k == mode
-            Box(Modifier.size(44.dp).clip(RoundedCornerShape(9.dp)).then(if (sel) Modifier.background(on).border(1.dp, gold.copy(alpha = .35f), RoundedCornerShape(9.dp)) else Modifier)
+            Box(Modifier.size(44.dp).clip(RoundedCornerShape(Rule.Radius.Card)).then(if (sel) Modifier.background(on).border(1.dp, gold.copy(alpha = .35f), RoundedCornerShape(Rule.Radius.Card)) else Modifier)
                 .clickable { if (!sel) onView(k) }.semantics { contentDescription = label; role = Role.RadioButton; stateDescription = if (sel) "Selected" else "" }, contentAlignment = Alignment.Center) {
                 Icon(when (k) { "stacks" -> SiteIcons.ViewStacks; "gallery" -> SiteIcons.ViewGallery; "symbols" -> SiteIcons.ViewSymbols; else -> SiteIcons.ViewCompact }, 20.dp, if (sel) gold else BMute)
             }
@@ -710,7 +717,7 @@ private fun CardPic(r: DeckLine, modifier: Modifier) {
 /** The quantity on the art's corner ([data-deck-card]::after: "1×", 12 / 800 on dark glass). */
 @Composable
 private fun QtyBadge(qty: Int, modifier: Modifier) =
-    Text("$qty×", modifier.clip(RoundedCornerShape(7.dp)).background(Color(0xE8141820)).border(1.dp, Color(0x60FFFFFF), RoundedCornerShape(7.dp)).padding(horizontal = 7.dp, vertical = 1.dp),
+    Text("$qty×", modifier.clip(RoundedCornerShape(Rule.Radius.Tag)).background(Color(0xE8141820)).border(1.dp, Color(0x60FFFFFF), RoundedCornerShape(Rule.Radius.Tag)).padding(horizontal = 7.dp, vertical = 1.dp),
         style = cssType(12f, 800, 16.8f, Color.White))
 
 /** .deck-compact-copy's pills (set · number, rarity, Commander): small muted tags. */
@@ -807,8 +814,8 @@ private fun FlowSeg(items: List<JsonObject>, label: String, onPick: (String) -> 
         horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         items.forEach { i ->
             val on = i.b("on")
-            Box(Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(9.dp))
-                .then(if (on) Modifier.background(Color(0x24FFFFFF)).border(1.dp, Site.Gold.copy(alpha = .35f), RoundedCornerShape(9.dp)) else Modifier)
+            Box(Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(Rule.Radius.Card))
+                .then(if (on) Modifier.background(Color(0x24FFFFFF)).border(1.dp, Site.Gold.copy(alpha = .35f), RoundedCornerShape(Rule.Radius.Card)) else Modifier)
                 .clickable { if (!on) onPick(i.s("value")) }
                 .semantics { role = Role.RadioButton; stateDescription = if (on) "Selected" else ""; contentDescription = i.s("aria").ifBlank { i.s("label") } },
                 contentAlignment = Alignment.Center) {
@@ -866,7 +873,7 @@ private fun FlowSwap(sw: JsonObject, onTake: (Int) -> Unit, onKeep: () -> Unit) 
         options.forEach { o ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 val p = heroPainter(homeArt(o.s("thumb")))
-                Box(Modifier.width(48.dp).aspectRatio(63f / 88f).clip(RoundedCornerShape(5.dp)).background(BSurface2)) {
+                Box(Modifier.width(48.dp).aspectRatio(63f / 88f).clip(RoundedCornerShape(Rule.Radius.Tag)).background(BSurface2)) {
                     if (p != null) Image(p, o.s("name"), Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {

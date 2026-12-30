@@ -189,7 +189,7 @@ private fun IdeaBody(m: IdeaSheetModel, vw: Dp, ui: IdeaUi) {
             }
             // .impact: four tiles (two under 380), 6 apart; small 11 muted over Manrope 16 / 800.
             "impact" -> {
-                val tiles = j.objs("tiles"); val cols = if (vw <= 380.dp) 2 else 4
+                val tiles = j.objs("tiles"); val cols = if (vw <= 380.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)) 2 else 4
                 Column(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     tiles.chunked(cols).forEach { line -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         line.forEach { t -> Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(Site.Surface2).padding(horizontal = 8.dp, vertical = 7.dp)) {

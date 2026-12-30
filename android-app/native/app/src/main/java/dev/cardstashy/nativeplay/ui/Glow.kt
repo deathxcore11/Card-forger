@@ -166,8 +166,8 @@ object Glow {
 /** M2: the offered targets that say whose they are ([Glow.sideTags]): card id to "yours". */
 val LocalSideTags = compositionLocalOf<Map<Int, Boolean>> { emptyMap() }
 /** M2: your side's ring and tag, and the CPU's. */
-val SideYours = Color(0xFF5CC8FF)
-val SideCpu = Color(0xFFFF5A4A)
+val SideYours = TableColors.Ice
+val SideCpu = TableColors.Flame
 /** The sources lit as payment for the carried hand card (mana gold over the card). */
 val LocalPayLight = compositionLocalOf<Set<Int>> { emptySet() }
 /** A payment light is showing (a hand card carried with a plan): the usable ring steps back so the payment light reads alone. */

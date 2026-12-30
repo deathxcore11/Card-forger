@@ -54,7 +54,7 @@ import androidx.compose.ui.unit.dp
  */
 
 /** The one dimmer over the table (the preview's `.dimmer`, rgba(6, 7, 13, .8)): the board shows faintly through. */
-internal val TableDimmer = Color(0xCC06070D)
+internal val TableDimmer = TableColors.Peek.copy(alpha = .8f)
 
 /** How long a result bubble stays on the table (ms): the preview's "for three seconds". */
 internal const val TABLE_BUBBLE_MS = 3000L
@@ -87,14 +87,14 @@ internal fun Modifier.peekHides(peek: TablePeek): Modifier {
  */
 @Composable
 internal fun PeekTablePill(peek: TablePeek, d: Du, modifier: Modifier = Modifier) = with(d) {
-    val ink = Color(0xFFEEE6D4)
-    val gold = Color(0xFFE8B95B)
+    val ink = TableColors.Parchment
+    val gold = Palette.GoldBright
     Row(modifier.anchorRect("peektable").height(36.du)
         .drawBehind { if (peek.held) drawRoundRect(gold.copy(alpha = .22f), topLeft = Offset(-4.du.toPx(), -4.du.toPx()),
             size = androidx.compose.ui.geometry.Size(size.width + 8.du.toPx(), size.height + 8.du.toPx()), cornerRadius = CornerRadius(size.height)) }
         .clip(RoundedCornerShape(999.dp))
-        .background(Brush.verticalGradient(listOf(Color(0xE61A1E2B), Color(0xE60E1017))))
-        .border(1.dp, if (peek.held) gold else Color(0xFF3A4260), RoundedCornerShape(999.dp))
+        .background(Brush.verticalGradient(listOf(TableColors.PeekTop.copy(alpha = .902f), TableColors.PeekBottom.copy(alpha = .902f))))
+        .border(1.dp, if (peek.held) gold else TableColors.PeekEdge, RoundedCornerShape(999.dp))
         .semantics { contentDescription = "View table"; role = Role.Button }
         .pointerInput(peek) { awaitEachGesture { awaitFirstDown(); peek.held = true; try { waitForUpOrCancellation() } finally { peek.held = false } } }
         .padding(horizontal = 14.du), horizontalArrangement = Arrangement.spacedBy(7.du), verticalAlignment = Alignment.CenterVertically) {
@@ -114,7 +114,7 @@ internal fun TableBubble(text: String, d: Du, modifier: Modifier = Modifier) = w
     val rise = remember(text) { Animatable(if (Motion.still) 1f else 0f) }
     LaunchedEffect(text) { if (!Motion.still) rise.animateTo(1f, spring(dampingRatio = .72f, stiffness = 420f)) }
     val head = text.substringBefore(":", "").takeIf { it.isNotEmpty() && it.length < text.length }
-    val gold = Color(0xFFE8B95B)
+    val gold = Palette.GoldBright
     // Review (scene 1): the bubble sits in free felt. From its top-centre place it moves to the nearest band where it covers no
     // tile name, square or control (TableScreen's freeBandDy), the least-covering one on a crowded phone.
     val anchors = LocalAnchors.current
@@ -122,7 +122,7 @@ internal fun TableBubble(text: String, d: Du, modifier: Modifier = Modifier) = w
     var rootH by remember { mutableStateOf(0f) }
     Text(buildAnnotatedString {
             if (head != null) { withStyle(SpanStyle(color = gold, fontWeight = FontWeight.ExtraBold)) { append("$head:") }; append(text.substringAfter(":")) } else append(text)
-        }, style = sans(sp(14f), FontWeight.SemiBold, Color(0xFFEEE6D4)), maxLines = 1,
+        }, style = sans(sp(14f), FontWeight.SemiBold, TableColors.Parchment), maxLines = 1,
         modifier = modifier.onGloballyPositioned { at = it.boundsInRoot(); rootH = it.findRootCoordinates().size.height.toFloat() }
             .graphicsLayer {
                 anchors?.version?.intValue
@@ -131,8 +131,8 @@ internal fun TableBubble(text: String, d: Du, modifier: Modifier = Modifier) = w
             }
             .anchorRect("tablebubble")
             .graphicsLayer { val q = rise.value; alpha = q.coerceIn(0f, 1f); translationY = (1f - q) * 14.du.toPx(); val s = .94f + .06f * q; scaleX = s; scaleY = s }
-            .drawBehind { drawRoundRect(Color(0x66000000), topLeft = Offset(0f, 6.du.toPx()), size = size, cornerRadius = CornerRadius(12.du.toPx())) }
-            .clip(RoundedCornerShape(12.du)).background(Brush.verticalGradient(listOf(Color(0xF5151926), Color(0xF50A0B12))))
-            .border(1.dp, Brush.verticalGradient(listOf(gold.copy(alpha = .7f), Color(0xFF3A4260))), RoundedCornerShape(12.du))
+            .drawBehind { drawRoundRect(Color.Black.copy(alpha = .4f), topLeft = Offset(0f, 6.du.toPx()), size = size, cornerRadius = CornerRadius(12.du.toPx())) }
+            .clip(RoundedCornerShape(12.du)).background(Brush.verticalGradient(listOf(TableColors.PeekRaised.copy(alpha = .96f), TableColors.PeekInset.copy(alpha = .96f))))
+            .border(1.dp, Brush.verticalGradient(listOf(gold.copy(alpha = .7f), TableColors.PeekEdge)), RoundedCornerShape(12.du))
             .padding(horizontal = 16.du, vertical = 8.du))
 }

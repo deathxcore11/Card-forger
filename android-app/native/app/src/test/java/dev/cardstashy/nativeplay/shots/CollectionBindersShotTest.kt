@@ -62,6 +62,15 @@ import java.io.File
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w390dp-h844dp-xxhdpi")
 class CollectionBindersShotTest {
+    @org.junit.After fun closeSheets() {
+        with(dev.cardstashy.nativeplay.ui.CollectionWrites) {
+            binder.value = null
+            binderEditing.value = null
+            binderHold.value = null
+        }
+        Account.setForTest(null, null)
+        dev.cardstashy.nativeplay.account.Decks.clear()
+    }
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
     init { dev.cardstashy.nativeplay.art.CardArt.init(RuntimeEnvironment.getApplication()) }
     private val app get() = RuntimeEnvironment.getApplication()
@@ -150,6 +159,7 @@ class CollectionBindersShotTest {
                 Box(Modifier.fillMaxSize()) {
                     CollectionCardsRoute(onPlay = {}, onProfile = {}, onHome = {}, web = { u, p -> opened += "$u $p\n" }, nativeCard = true, onSet = { opened += "set $it\n" })
                     CollectionWritesHost(null)
+                    dev.cardstashy.nativeplay.ui.RuleSheetHost()
                 }
             }
         }

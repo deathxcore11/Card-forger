@@ -58,20 +58,32 @@ object Pad {
     /** A pad key or stick arrived: it is here, whatever the device list said. */
     fun used() { if (!_connected.value) _connected.value = true }
 
-    fun watch(context: Context) {
-        val im = context.getSystemService(InputManager::class.java) ?: return
+    /** One listener per visible activity. Its worker must end when that activity stops. */
+    fun watch(context: Context): AutoCloseable? {
+        val im = context.applicationContext.getSystemService(InputManager::class.java) ?: return null
         // Off the main thread, and once per burst: a Fold waking or folding sends a run of device changes (0.4.40's stall report caught
         // main inside scan() on a resume), each scan asking the system about every input device.
         val ht = android.os.HandlerThread("pad-watch", android.os.Process.THREAD_PRIORITY_BACKGROUND).apply { start() }
         val h = android.os.Handler(ht.looper)
         val again = Runnable { scan() }
         fun soon() { h.removeCallbacks(again); h.postDelayed(again, 250) }
-        h.post(again)
-        im.registerInputDeviceListener(object : InputManager.InputDeviceListener {
+        val listener = object : InputManager.InputDeviceListener {
             override fun onInputDeviceAdded(id: Int) = soon()
             override fun onInputDeviceRemoved(id: Int) = soon()
             override fun onInputDeviceChanged(id: Int) = soon()
-        }, h)
+        }
+        try {
+            im.registerInputDeviceListener(listener, h)
+        } catch (_: RuntimeException) {
+            ht.quitSafely()
+            return null
+        }
+        h.post(again)
+        return AutoCloseable {
+            runCatching { im.unregisterInputDeviceListener(listener) }
+            h.removeCallbacksAndMessages(null)
+            ht.quitSafely()
+        }
     }
 }
 

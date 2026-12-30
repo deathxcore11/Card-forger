@@ -127,7 +127,7 @@ object StackRead {
     fun step(st: MatchState, by: Int) { val i = st.stack.indexOfFirst { it.id == open }; if (i >= 0) open = st.stack[(i + by).coerceIn(0, st.stack.lastIndex)].id }
 }
 
-private val ReadGold = Color(0xFFE8B95B)
+private val ReadGold = Palette.GoldBright
 
 /** The dim over the board and the open item at reading size, left of the stack card. Draws nothing while no item is open. */
 @Composable
@@ -156,7 +156,7 @@ internal fun StackReader(st: MatchState, d: Du, onInspect: (Card) -> Unit) = wit
     Box(Modifier.fillMaxSize().onSizeChanged { root = it }.onGloballyPositioned { self = it.boundsInRoot().topLeft }
         // I1 c: the rest of the board steps back 30 %; a tap anywhere on it puts the item back.
         // A tap on another stack card (or its row in the folded list) goes straight to that item: one tap each to walk the stack.
-        .drawBehind { drawRect(Color(0x4D000000), alpha = grow.value) }
+        .drawBehind { drawRect(Color.Black.copy(alpha = .3f), alpha = grow.value) }
         .pointerInput(st.stack.map { it.id }) { detectTapGestures { at ->
             val p = at + self
             StackRead.open = st.stack.firstOrNull { i -> i.id != s.id && (anchors?.rects?.get("stack${i.id}")?.contains(p) == true || anchors?.rects?.get("stackrow${i.id}")?.contains(p) == true) }?.id
@@ -173,7 +173,7 @@ internal fun StackReader(st: MatchState, d: Du, onInspect: (Card) -> Unit) = wit
             // U4: it does not lie on its own source, the card the arc points at, when there is room beside or past it.
             val source = src?.let { anchors?.rects?.get("c${it.id}") }?.translate(-self.x, -self.y)
             StackRead.place(at, panel, root, source, gap, edge)
-        }.graphicsLayer { alpha = grow.value; val k = .94f + .06f * grow.value; scaleX = k; scaleY = k; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, .2f) }.width(206.du).onSizeChanged { panel = it }.anchorRect("stackread").clip(shape).background(Color(0xFF141210)).border(2.dp, tone, shape)
+        }.graphicsLayer { alpha = grow.value; val k = .94f + .06f * grow.value; scaleX = k; scaleY = k; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, .2f) }.width(206.du).onSizeChanged { panel = it }.anchorRect("stackread").clip(shape).background(TableColors.Reader).border(2.dp, tone, shape)
             .focusRequester(focus).focusable()
             .onPreviewKeyEvent { e ->
                 if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
@@ -190,24 +190,24 @@ internal fun StackReader(st: MatchState, d: Du, onInspect: (Card) -> Unit) = wit
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.du)) {
                 Box(Modifier.size(7.du).clip(CircleShape).background(tone))
                 Text(StackRead.whose(s, st), style = sans(sp(11.5f), FontWeight.Bold, tone), maxLines = 1, modifier = Modifier.weight(1f))
-                StackRead.order(s, st)?.let { Text(it, style = sans(sp(11.5f), FontWeight.SemiBold, Color(0xFFD8C9A6)), maxLines = 1) }
+                StackRead.order(s, st)?.let { Text(it, style = sans(sp(11.5f), FontWeight.SemiBold, TableColors.ReaderSoft), maxLines = 1) }
             }
-            Text(name, style = TextStyle(fontFamily = Type.Cinzel, fontWeight = FontWeight.Bold, fontSize = sp(15f), color = Color(0xFFF3E7C6)), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(name, style = TextStyle(fontFamily = Type.Cinzel, fontWeight = FontWeight.Bold, fontSize = sp(15f), color = TableColors.ReaderTitle), maxLines = 2, overflow = TextOverflow.Ellipsis)
             // The source's art: one more tap opens the whole card, as a tap on the stack card did before.
             if (src != null) Box(Modifier.fillMaxWidth().height(64.du).clip(RoundedCornerShape(5.du)).clickable { StackRead.open = null; onInspect(src) }.anchorRect("stackreadart")
                 .semantics { contentDescription = "Open ${src.name}" }) { CardImage(src.name, Modifier.fillMaxSize(), crop = true) }
             Box(Modifier.fillMaxWidth().height(1.dp).background(tone.copy(alpha = .5f)))
-            Text(StackRead.words(s), style = sans(sp(13f), FontWeight.Normal, Color(0xFFEEE6D4)).copy(lineHeight = sp(17.5f)),
+            Text(StackRead.words(s), style = sans(sp(13f), FontWeight.Normal, TableColors.Parchment).copy(lineHeight = sp(17.5f)),
                 modifier = Modifier.heightIn(max = 132.du).verticalScroll(rememberScrollState()).anchorRect("stackreadwords"))
             val about = StackRead.about(s, st)
             if (about.isNotEmpty()) {
-                Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x24FFFFFF)))
+                Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = .14f)))
                 for (a in about) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(5.du)).clickable { StackRead.open = null; onInspect(a.card) }.anchorRect("stackreadabout${a.card.id}"),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.du)) {
                     Box(Modifier.size(44.du, 32.du).clip(RoundedCornerShape(4.du))) { CardImage(a.card.name, Modifier.fillMaxSize(), crop = true) }
                     Column(Modifier.weight(1f)) {
-                        Text(a.card.name, style = sans(sp(12f), FontWeight.Bold, Color(0xFFF3E7C6)), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (a.where.isNotEmpty()) Text(a.where, style = sans(sp(11f), FontWeight.Normal, Color(0xFFD8C9A6)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(a.card.name, style = sans(sp(12f), FontWeight.Bold, TableColors.ReaderTitle), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (a.where.isNotEmpty()) Text(a.where, style = sans(sp(11f), FontWeight.Normal, TableColors.ReaderSoft), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }

@@ -103,7 +103,7 @@ internal fun PriceAlertSheet(a: CollectionWrites.AlertOpen, backdrop: GraphicsLa
         // The preview's line: the daily check (the same switch as Settings › Price alert notifications).
         Row(Modifier.fillMaxWidth().clickable { AppSettings.set("priceAlertDaily", !AppSettings.priceAlertDaily) }, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             androidx.compose.material3.Checkbox(AppSettings.priceAlertDaily, { AppSettings.set("priceAlertDaily", it) },
-                colors = androidx.compose.material3.CheckboxDefaults.colors(checkedColor = Site.Gold, checkmarkColor = Color(0xFF1A1408)))
+                colors = androidx.compose.material3.CheckboxDefaults.colors(checkedColor = Site.Gold, checkmarkColor = PlayColors.ButtonInk))
             Text("Send a phone notification, even when the app is closed", Modifier.weight(1f), style = cssType(12.5f, 400, 18f, AlertMute))
         }
         Spacer(Modifier.height(8.dp))
@@ -118,7 +118,7 @@ internal fun PriceAlertSheet(a: CollectionWrites.AlertOpen, backdrop: GraphicsLa
 internal fun PriceAlertBody(m: JsonObject, below: String, above: String, error: String, exists: Boolean, onBelow: (String) -> Unit, onAbove: (String) -> Unit) {
     val price = m.get("price")?.takeIf { it.isJsonPrimitive }?.asDouble
     val series = m.getAsJsonArray("series")?.mapNotNull { p -> p.takeIf { it.isJsonArray }?.asJsonArray?.let { it[1].asFloat } }.orEmpty()
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0xFF151821)).border(1.dp, Color(0xFF2B3040), RoundedCornerShape(14.dp)).padding(12.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Rule.Radius.Button)).background(SheetColors.Raised).border(1.dp, SheetColors.Hairline, RoundedCornerShape(Rule.Radius.Button)).padding(12.dp)) {
         Row(Modifier.fillMaxWidth()) {
             Text(m.str("name"), Modifier.weight(1f), style = cssType(15f, 700, 21.75f))
             if (price != null) Text("$" + "%.2f".format(price), style = cssType(15f, 700, 21.75f, Site.Gold))
@@ -139,10 +139,10 @@ internal fun PriceAlertBody(m: JsonObject, below: String, above: String, error: 
     Spacer(Modifier.height(10.dp))
     FormLabeled("or rises above", Modifier.fillMaxWidth()) {
         FormInput(above, onAbove, cssType(18f, 700, 24f), placeholder = m.str("hintAbove"), desc = "or rises above", keyboard = KeyboardType.Decimal) }
-    if (error.isNotEmpty()) { Spacer(Modifier.height(8.dp)); Text(error, style = cssType(13f, 600, 18.85f, Color(0xFFFFB86B))) }
+    if (error.isNotEmpty()) { Spacer(Modifier.height(8.dp)); Text(error, style = cssType(13f, 600, 18.85f, SheetColors.Warning)) }
     if (exists) {
         Spacer(Modifier.height(10.dp))
-        Column(Modifier.fillMaxWidth().border(1.dp, Site.Gold, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 10.dp)) {
+        Column(Modifier.fillMaxWidth().border(1.dp, Site.Gold, RoundedCornerShape(Rule.Radius.Button)).padding(horizontal = 12.dp, vertical = 10.dp)) {
             Text("Price alert active", style = cssType(14f, 700, 20f))
             Text(PriceAlerts.summary(m.str("below"), m.str("above")), style = cssType(12.5f, 400, 18f, AlertMute))
         }
@@ -164,13 +164,13 @@ private fun AlertLine(values: List<Float>, low: Float?, high: Float?) {
         drawPath(fill, Brush.verticalGradient(listOf(gold.copy(alpha = .22f), gold.copy(alpha = 0f))))
         drawPath(line, gold, style = Stroke(2.dp.toPx()))
         val dash = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))
-        low?.let { drawLine(Color(0xFF6FD3A0), Offset(0f, y(it)), Offset(size.width, y(it)), 1.dp.toPx(), pathEffect = dash) }
-        high?.let { drawLine(Color(0xFFFFB86B), Offset(0f, y(it)), Offset(size.width, y(it)), 1.dp.toPx(), pathEffect = dash) }
-        drawCircle(Color(0xFFF2D496), 4.dp.toPx(), Offset(size.width, y(values.last())))
+        low?.let { drawLine(SheetColors.PriceDown, Offset(0f, y(it)), Offset(size.width, y(it)), 1.dp.toPx(), pathEffect = dash) }
+        high?.let { drawLine(SheetColors.Warning, Offset(0f, y(it)), Offset(size.width, y(it)), 1.dp.toPx(), pathEffect = dash) }
+        drawCircle(SheetColors.GoldTop, 4.dp.toPx(), Offset(size.width, y(values.last())))
     }
 }
 
-private val AlertMute = Color(0xFF9AA2B1)
+private val AlertMute = Felt.Dim
 
 private fun JsonObject.str(k: String) = get(k)?.takeIf { it.isJsonPrimitive }?.asString.orEmpty()
 

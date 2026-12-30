@@ -95,6 +95,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -455,7 +456,7 @@ private fun Page(m: CollectionHomeModel, hints: SearchHints?, top: @Composable (
 
 // ---------------------------------------------------------------- the stage: the Card of the Day's art as the top of the screen
 
-private data class StageArt(val art: String?, val sources: List<String>, val pokemon: Boolean, val daily: Boolean)
+private data class StageArt(val art: String?, val sources: List<String>, val pokemon: Boolean, val daily: Boolean, val fallback: String? = null)
 
 /**
  * Game-feel home G4 (Randall 12 Nov: the "card of the day art bleed into the background ... I like that the most, it livens up
@@ -466,7 +467,7 @@ private data class StageArt(val art: String?, val sources: List<String>, val pok
 @Composable
 private fun HomeStage(game: CardGame, daily: DailyCard?, over: DeckBoxM?, height: Dp, panes: Boolean, dim: Boolean) {
     val shown = if (over != null) StageArt(over.art, over.sources, over.crop == "pokemon", false)
-        else StageArt(daily?.art, daily?.sources.orEmpty(), daily?.crop == "pokemon", true)
+        else StageArt(daily?.art, daily?.sources.orEmpty(), daily?.crop == "pokemon", true, game.tabArt)
     val still = Motion.still
     val lean = rememberCardLean()
     val drift = if (still) null else menuLoop(26_000, reverse = true)
@@ -513,7 +514,9 @@ private fun StagePicture(a: StageArt, panes: Boolean, move: androidx.compose.ui.
     val p = if (a.pokemon && raw != null) remember(raw) { PkArtCrop(raw) } else raw
     // C3: the Card of the Day waits for the deck covers; a deck's cover shown from the ring does not.
     val seen = revealAlpha(if (a.daily) url?.let { "daily|$it" } else null, raw)
-    if (p == null) return
+    // The same local art as the game selector keeps the stage visible on a first offline visit.
+    val fallback = a.fallback?.takeIf { p == null || p is coil3.compose.AsyncImagePainter && p.state.collectAsState().value is coil3.compose.AsyncImagePainter.State.Error }
+    if (p == null && fallback == null) return
     Box(Modifier.fillMaxSize().graphicsLayer { alpha = seen.value; compositingStrategy = CompositingStrategy.Offscreen }
         .drawWithContent {
             drawContent()
@@ -521,7 +524,8 @@ private fun StagePicture(a: StageArt, panes: Boolean, move: androidx.compose.ui.
             drawRect(if (panes) Brush.verticalGradient(.66f to Color.Black, 1f to Color.Black.copy(alpha = .28f))
                 else Brush.verticalGradient(.46f to Color.Black, .8f to Color.Black.copy(alpha = .45f), 1f to Color.Transparent), blendMode = BlendMode.DstIn)
         }) {
-        Image(p, null, Modifier.matchParentSize().then(fit).graphicsLayer { move(density) }, contentScale = ContentScale.Crop, alignment = BiasAlignment(0f, -.36f))
+        if (fallback != null) AssetImage(fallback, Modifier.matchParentSize().graphicsLayer { move(density); alpha = .42f }, maxWidth = 480)
+        else if (p != null) Image(p, null, Modifier.matchParentSize().then(fit).graphicsLayer { move(density) }, contentScale = ContentScale.Crop, alignment = BiasAlignment(0f, -.36f))
     }
 }
 
@@ -668,8 +672,8 @@ private fun revealAlpha(key: String?, painter: androidx.compose.ui.graphics.pain
     if (gate != null && key != null && async != null) {
         val st = async.state.collectAsState().value
         // Said while the page is first built (not a frame later), so no picture is ever drawn and then hidden again.
-        remember(gate, key) { gate.expect(key) }
-        androidx.compose.runtime.DisposableEffect(gate, key) { onDispose { gate.dropped(key) } }
+        val picture = remember(gate, key) { key.also(gate::expect) }
+        androidx.compose.runtime.DisposableEffect(gate, picture) { onDispose { gate.dropped(picture) } }
         // A picture that cannot be loaded holds nothing up either.
         if (st is coil3.compose.AsyncImagePainter.State.Success || st is coil3.compose.AsyncImagePainter.State.Error) SideEffect { gate.landed(key) }
     }
@@ -729,24 +733,29 @@ internal fun GameTabs(game: CardGame, onGame: (CardGame) -> Unit, compact: Boole
         horizontalArrangement = Arrangement.spacedBy(gap)) {
         for (g in games) {
             val on = g == game
-            GameTab(g, on, showName = true, compact, Modifier.weight(1f).height(44.dp)) { if (!on) onGame(g) }
+            GameTab(g, on, compact, Modifier.weight(1f).height(44.dp)) { if (!on) onGame(g) }
         }
     }
 }
 
 @Composable
-private fun GameTab(g: CardGame, on: Boolean, showName: Boolean, compact: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun GameTab(g: CardGame, on: Boolean, compact: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(13.dp)
     val context = LocalContext.current
     val art by produceState(AssetImages.cached("${g.tabArt}@480"), g) { value = AssetImages.load(context, g.tabArt, maxWidth = 480) }
-    Box(modifier.clip(shape).background(Color(0xFF151A23)).drawBehind { art?.let { tabArt(it, g, on) } }
-        .border(1.dp, Ink20FFFFFF, shape).clickable(onClick = onClick).semantics { contentDescription = g.label; role = Role.Tab },
+    BoxWithConstraints(modifier.clip(shape).background(Color(0xFF151A23)).drawBehind { art?.let { tabArt(it, g, on) } }
+        .border(1.dp, Ink20FFFFFF, shape).clickable(onClick = onClick).semantics { contentDescription = g.label; role = Role.Tab; selected = on },
         contentAlignment = Alignment.Center) {
-        Row(Modifier.padding(horizontal = if (compact) 3.dp else 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 7.dp)) {
-            GameMark(g, if (compact) 18.dp else 23.dp, g.tab.copy(alpha = if (on) 1f else .9f))
-            if (showName) Text(g.label, maxLines = 1, softWrap = false, style = TextStyle(fontFamily = if (g == CardGame.MTG) Type.Sans else Site.Manrope, fontWeight = FontWeight.ExtraBold,
-                fontSize = if (compact) 11.5.sp else 14.sp, letterSpacing = when (g) { CardGame.YGO -> (-.045).em; CardGame.PTCG -> (-.04).em; else -> 0.em },
-                color = if (on) Color.White else Color(0xFFF1F3F7), shadow = Shadow(Color.Black, Offset(0f, 1f), 3f)))
+        val size = if (compact) 11.5.sp else 14.sp
+        val showMark = maxWidth >= with(LocalDensity.current) { size.toDp() * 5 } + if (compact) 28.dp else 48.dp
+        Row(Modifier.padding(horizontal = if (compact || !showMark) 3.dp else 9.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 7.dp)) {
+            if (showMark) GameMark(g, if (compact) 18.dp else 23.dp, g.tab.copy(alpha = if (on) 1f else .9f))
+            androidx.compose.foundation.text.BasicText(g.label, maxLines = 1, softWrap = false,
+                autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = size, stepSize = .5.sp),
+                style = TextStyle(fontFamily = if (g == CardGame.MTG) Type.Sans else Site.Manrope, fontWeight = FontWeight.ExtraBold,
+                    fontSize = size, letterSpacing = when (g) { CardGame.YGO -> (-.045).em; CardGame.PTCG -> (-.04).em; else -> 0.em },
+                    color = if (on) Color.White else Color(0xFFF1F3F7), shadow = Shadow(Color.Black, Offset(0f, 1f), 3f)))
         }
     }
 }

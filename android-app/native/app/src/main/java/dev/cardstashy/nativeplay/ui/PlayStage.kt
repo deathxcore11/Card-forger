@@ -92,14 +92,14 @@ import kotlin.math.abs
  * Every move here is drawn in graphics layers that read their state while drawing: a swipe never lays the page out again.
  */
 private object StageLook {
-    val Ink = Color(0xFFFBF3DF)
-    val Soft = Color(0xFFD9CFBB)
-    val Gold = Color(0xFFF2CF7E)
-    val Deep = Color(0xFF12141B)
+    val Ink = PlayColors.Ink
+    val Soft = PlayColors.Soft
+    val Gold = PlayColors.Gold
+    val Deep = PlayColors.Deep
     val shape: Shape = RoundedCornerShape(24.dp)
-    val edge = Brush.verticalGradient(0f to Color(0xD9F2CF7E), .45f to Color(0x59E8B95B), 1f to Color(0xA6E8B95B))
-    val edgeQuiet = Brush.verticalGradient(0f to Color(0x80F2CF7E), .5f to Color(0x2EE8B95B), 1f to Color(0x59E8B95B))
-    val shadow = Shadow(Color(0xE6000000), Offset(0f, 3f), 14f)
+    val edge = Brush.verticalGradient(0f to PlayColors.Gold.copy(alpha = .85f), .45f to Palette.GoldBright.copy(alpha = .35f), 1f to Palette.GoldBright.copy(alpha = .65f))
+    val edgeQuiet = Brush.verticalGradient(0f to PlayColors.Gold.copy(alpha = .502f), .5f to Palette.GoldBright.copy(alpha = .18f), 1f to Palette.GoldBright.copy(alpha = .35f))
+    val shadow = Shadow(Rule.Cause.Shade, Offset(0f, 3f), 14f)
     val name get() = TextStyle(fontFamily = Type.Cinzel, fontWeight = FontWeight.Bold, color = Ink, shadow = shadow)
     fun sans(size: Int, weight: FontWeight, color: Color) = TextStyle(fontFamily = Type.Sans, fontWeight = weight, fontSize = size.sp, color = color, shadow = shadow)
     /** The art behind the cards: a little richer, never washed out. */
@@ -114,8 +114,9 @@ internal object StagePick {
     private const val KEY = "home-stage-deck"
     @Volatile var dealt = false
     private fun prefs(c: android.content.Context) = c.applicationContext.getSharedPreferences("play", android.content.Context.MODE_PRIVATE)
-    fun last(c: android.content.Context): String? = runCatching { prefs(c).getString(KEY, null) }.getOrNull()
-    fun keep(c: android.content.Context, id: String) { runCatching { prefs(c).edit().putString(KEY, id).apply() } }
+    private fun key(guest: Boolean) = if (guest) "$KEY-starter" else KEY
+    fun last(c: android.content.Context, guest: Boolean = false): String? = runCatching { prefs(c).getString(key(guest), null) }.getOrNull()
+    fun keep(c: android.content.Context, id: String, guest: Boolean = false) { runCatching { prefs(c).edit().putString(key(guest), id).apply() } }
     /** Where the stage opens: the deck it was left on, else the first one Quick Play can start. */
     fun start(decks: List<HomeDeck>, last: String?): Int = decks.indexOfFirst { it.id == last }.takeIf { it >= 0 } ?: decks.indexOfFirst { it.missing == 0 }.coerceAtLeast(0)
 }
@@ -164,93 +165,102 @@ internal data class StageRoom(val tiles: Int, val quest: Boolean, val scroll: Bo
  * other ways to play and today's quest beside it. [barred]: the top bar has the room and carries the wallet, so the stage has its height.
  */
 @Composable
-internal fun DeckStage(d: PlayHomeData, act: PlayHomeActions, purse: PlayMath.Purse, level: PlayMath.Level, mode: String, onShown: (HomeDeck?) -> Unit, top: Dp, low: Boolean = false, barred: Boolean = low, remote: StageRemote = StageRemote()) {
+internal fun DeckStage(d: PlayHomeData, act: PlayHomeActions, purse: PlayMath.Purse?, level: PlayMath.Level?, mode: String,
+                       onShown: (HomeDeck?) -> Unit, top: Dp, low: Boolean = false, barred: Boolean = low,
+                       remote: StageRemote = StageRemote(), onSignIn: (() -> Unit)? = null) {
     val ctx = LocalContext.current
+    val guest = onSignIn != null
     val story = d.rules.acts.firstOrNull { it.act == d.story.act } ?: d.rules.acts.firstOrNull()
     val decks = remember(d.decks, d.deck) { d.decks.ifEmpty { listOfNotNull(d.deck) } }
     val n = decks.size
-    val list = rememberUpdatedState(decks); val shownNow = rememberUpdatedState(onShown)
-    val pager = rememberPagerState(initialPage = remember { StageTurn.page(n, StagePick.start(decks, StagePick.last(ctx))) }) { StageTurn.pages(list.value.size) }
-    val still = Motion.still || remember { Playmats.reduced(ctx) }
-    val hold = remember { StageHold() }
-    // Decks arrive after the page does (your saved decks are read off the device, the free ones from the app): until the stage has turned,
-    // it goes to the deck it was left on; after that it keeps the deck it is on.
-    LaunchedEffect(decks) {
-        val keep = hold.shown?.takeIf { id -> hold.moved && decks.any { it.id == id } } ?: StagePick.last(ctx)
-        val page = StageTurn.page(n, StagePick.start(decks, keep))
-        if (n > 0 && (pager.currentPage >= StageTurn.pages(n) || (n > 1 && pager.currentPage < n) || StageTurn.deck(pager.currentPage, n) != StageTurn.deck(page, n))) pager.scrollToPage(page)
-    }
-    LaunchedEffect(pager) { snapshotFlow { list.value.let { l -> l.getOrNull(StageTurn.deck(pager.currentPage, l.size)) } }.collect { hold.shown = it?.id; shownNow.value(it) } }
-    // Turned by hand: that deck stays, now and the next time the app opens.
-    LaunchedEffect(pager) { pager.interactionSource.interactions.collect { if (it is androidx.compose.foundation.interaction.DragInteraction.Start) { hold.moved = true; hold.chosen = true } } }
-    LaunchedEffect(pager) { snapshotFlow { pager.settledPage }.collect { p -> if (hold.chosen) list.value.let { l -> l.getOrNull(StageTurn.deck(p, l.size)) }?.let { StagePick.keep(ctx, it.id) } } }
-    // The deck the stage rests on gets its opponent while the player looks at it, so Play opens the match on the press.
-    val hands = rememberUpdatedState(act)
-    LaunchedEffect(pager, decks, d.quiet) { if (!d.quiet) snapshotFlow { pager.settledPage }.collectLatest { p ->
-        val deck = decks.getOrNull(StageTurn.deck(p, n)) ?: return@collectLatest
-        kotlinx.coroutines.delay(StageTurn.READY_MS); if (deck.missing == 0) hands.value.ready(deck.id, hold.chosen || !hold.moved) } }
-    // Turning by itself.
-    if (n > 1 && !still && !d.quiet) LaunchedEffect(decks) {
-        var waited = 0L
-        while (!hold.chosen) {
-            kotlinx.coroutines.delay(250)
-            if (hold.down || pager.isScrollInProgress) { waited = 0; continue }
-            waited += 250; if (waited < StageTurn.DWELL_MS || android.os.SystemClock.uptimeMillis() - hold.touched > StageTurn.REST_MS) continue
-            waited = 0; hold.moved = true; hold.from = pager.currentPage; hold.turnedAt = android.os.SystemClock.uptimeMillis()
-            launch { GlassGround.glint() }
-            pager.animateScrollToPage(pager.currentPage + 1, animationSpec = tween(StageTurn.AUTO_MS, easing = StageTurn.ease))
+    // A placeholder cannot become a distant lazy page while Compose is retiring it.
+    // Start the real carousel on its chosen deck as soon as multiple decks arrive.
+    androidx.compose.runtime.key(guest, n > 1) {
+        val list = rememberUpdatedState(decks); val shownNow = rememberUpdatedState(onShown)
+        val pager = rememberPagerState(initialPage = remember { StageTurn.page(n, StagePick.start(decks, StagePick.last(ctx, guest))) }) { StageTurn.pages(list.value.size) }
+        val still = Motion.still || remember { Playmats.reduced(ctx) }
+        val hold = remember { StageHold() }
+        // Decks arrive after the page does (your saved decks are read off the device, the free ones from the app): until the stage has turned,
+        // it goes to the deck it was left on; after that it keeps the deck it is on.
+        LaunchedEffect(decks) {
+            val keep = hold.shown?.takeIf { id -> hold.moved && decks.any { it.id == id } } ?: StagePick.last(ctx, guest)
+            val page = StageTurn.page(n, StagePick.start(decks, keep))
+            if (n > 0 && (pager.currentPage >= StageTurn.pages(n) || (n > 1 && pager.currentPage < n) || StageTurn.deck(pager.currentPage, n) != StageTurn.deck(page, n))) pager.requestScrollToPage(page)
         }
-    }
-    val scope = rememberCoroutineScope()
-    val turn = { by: Int -> hold.moved = true; hold.chosen = true
-        // Pressed just as the stage turned by itself: one deck from the one the finger was aimed at, never two.
-        val to = StageTurn.meant(android.os.SystemClock.uptimeMillis(), hold.turnedAt, hold.from, pager.targetPage) + by; hold.turnedAt = 0L
-        scope.launch { if (still) pager.scrollToPage(to) else { launch { GlassGround.glint() }; pager.animateScrollToPage(to, animationSpec = tween(StageTurn.TAP_MS, easing = StageTurn.ease)) } }; Unit }
-    val play = {
-        val deck = decks.getOrNull(StageTurn.deck(StageTurn.meant(android.os.SystemClock.uptimeMillis(), hold.turnedAt, hold.from, pager.currentPage), n))
-        if (deck != null) StagePick.keep(ctx, deck.id); StageModes.play("quick", deck, act) }
-    androidx.compose.runtime.SideEffect { remote.play = play; remote.turn = turn }
-    // The page deals itself in once per launch: the fan opens and the tiles rise into place. Reduced motion shows it at rest.
-    val deal = remember { Animatable(if (still || StagePick.dealt) 1f else 0f) }
-    LaunchedEffect(Unit) { if (deal.value < 1f) deal.animateTo(1f, spring(dampingRatio = .82f, stiffness = 130f)); StagePick.dealt = true }
-    val lean = rememberLean()
+        LaunchedEffect(pager) { snapshotFlow { list.value.let { l -> l.getOrNull(StageTurn.deck(pager.currentPage, l.size)) } }.collect { hold.shown = it?.id; shownNow.value(it) } }
+        // Turned by hand: that deck stays, now and the next time the app opens.
+        LaunchedEffect(pager) { pager.interactionSource.interactions.collect { if (it is androidx.compose.foundation.interaction.DragInteraction.Start) { hold.moved = true; hold.chosen = true } } }
+        LaunchedEffect(pager) { snapshotFlow { pager.settledPage }.collect { p -> if (hold.chosen) list.value.let { l -> l.getOrNull(StageTurn.deck(p, l.size)) }?.let { StagePick.keep(ctx, it.id, guest) } } }
+        // The deck the stage rests on gets its opponent while the player looks at it, so Play opens the match on the press.
+        val hands = rememberUpdatedState(act)
+        LaunchedEffect(pager, decks, d.quiet) { if (!d.quiet) snapshotFlow { pager.settledPage }.collectLatest { p ->
+            val deck = decks.getOrNull(StageTurn.deck(p, n)) ?: return@collectLatest
+            kotlinx.coroutines.delay(StageTurn.READY_MS); if (deck.missing == 0) hands.value.ready(deck.id, hold.chosen || !hold.moved) } }
+        // Turning by itself.
+        if (n > 1 && !still && !d.quiet) LaunchedEffect(decks) {
+            var waited = 0L
+            while (!hold.chosen) {
+                kotlinx.coroutines.delay(250)
+                if (hold.down || pager.isScrollInProgress) { waited = 0; continue }
+                waited += 250; if (waited < StageTurn.DWELL_MS || android.os.SystemClock.uptimeMillis() - hold.touched > StageTurn.REST_MS) continue
+                waited = 0; hold.moved = true; hold.from = pager.currentPage; hold.turnedAt = android.os.SystemClock.uptimeMillis()
+                launch { GlassGround.glint() }
+                pager.animateScrollToPage(pager.currentPage + 1, animationSpec = tween(StageTurn.AUTO_MS, easing = StageTurn.ease))
+            }
+        }
+        val scope = rememberCoroutineScope()
+        val turn = { by: Int -> hold.moved = true; hold.chosen = true
+            // Pressed just as the stage turned by itself: one deck from the one the finger was aimed at, never two.
+            val to = StageTurn.meant(android.os.SystemClock.uptimeMillis(), hold.turnedAt, hold.from, pager.targetPage) + by; hold.turnedAt = 0L
+            scope.launch { if (still) pager.scrollToPage(to) else { launch { GlassGround.glint() }; pager.animateScrollToPage(to, animationSpec = tween(StageTurn.TAP_MS, easing = StageTurn.ease)) } }; Unit }
+        val play = {
+            val deck = decks.getOrNull(StageTurn.deck(StageTurn.meant(android.os.SystemClock.uptimeMillis(), hold.turnedAt, hold.from, pager.currentPage), n))
+            if (deck != null) StagePick.keep(ctx, deck.id, guest)
+            StageModes.play("quick", deck, act) }
+        androidx.compose.runtime.SideEffect { remote.play = play; remote.turn = if (n > 1) turn else { _ -> } }
+        // The page deals itself in once per launch: the fan opens and the tiles rise into place. Reduced motion shows it at rest.
+        val deal = remember { Animatable(if (still || StagePick.dealt) 1f else 0f) }
+        LaunchedEffect(Unit) { if (deal.value < 1f) deal.animateTo(1f, spring(dampingRatio = .82f, stiffness = 130f)); StagePick.dealt = true }
+        val lean = rememberLean()
 
-    BoxWithConstraints(Modifier.fillMaxSize().stageHold(hold).testTag("playStage")) {
-        val wide = maxWidth >= 600.dp
-        val side = low || wide && maxHeight < maxWidth * .75f
-        val room = (maxHeight - top - 6.dp - 12.dp - (if (barred) 0.dp else 56.dp + 12.dp)).value.toInt()
-        val plan = StageRoom.of(room, wide)
-        val hero = @Composable { m: Modifier -> DeckHero(decks, pager, mode == "quick", { deal.value }, lean, act, play, turn, low, m) }
-        val battles = story?.battles ?: 0
-        val tile = @Composable { key: String, i: Int, m: Modifier ->
-            StageTile(key, StageModes.name(key), if (key == "story") story?.art else modeArt(key), StageModes.line(key, d.story.won, battles, d.story.done),
-                on = mode == key, across = side, small = low, pips = if (key == "story" && battles in 2..12) minOf(d.story.won, battles).let { if (d.story.done) battles else it } to battles else null,
-                modifier = m.graphicsLayer { val p = ((deal.value - .12f * i) / (1f - .12f * i)).coerceIn(0f, 1.1f); alpha = p.coerceIn(0f, 1f); translationY = (1f - p) * 22.dp.toPx() }) { StageModes.play(key, d.deck, act) }
-        }
-        if (low) Row(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = top + 2.dp, bottom = 8.dp).widthIn(max = 1180.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            hero(Modifier.weight(1.62f).fillMaxHeight())
-            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SIDE_MODES.forEachIndexed { i, key -> tile(key, i, Modifier.fillMaxWidth().weight(1f)) }
-                QuestCard(d, act, Modifier.fillMaxWidth(), line = true)
+        BoxWithConstraints(Modifier.fillMaxSize().stageHold(hold).testTag("playStage")) {
+            val wide = maxWidth >= 600.dp
+            val side = low || wide && maxHeight < maxWidth * .75f
+            val room = (maxHeight - top - 6.dp - 12.dp - (if (barred) 0.dp else 56.dp + 12.dp)).value.toInt()
+            val plan = StageRoom.of(if (guest) room - 60 else room, wide)
+            val hero = @Composable { m: Modifier -> DeckHero(decks, pager, mode == "quick", { deal.value }, lean, act, play, turn, low, m) }
+            val battles = story?.battles ?: 0
+            val tile = @Composable { key: String, i: Int, m: Modifier ->
+                val line = if (guest && key == "story") "Solo campaign" else StageModes.line(key, d.story.won, battles, d.story.done)
+                StageTile(key, StageModes.name(key), if (key == "story") story?.art else modeArt(key), line,
+                    on = mode == key, across = side, small = low, pips = if (!guest && key == "story" && battles in 2..12) minOf(d.story.won, battles).let { if (d.story.done) battles else it } to battles else null,
+                    modifier = m.graphicsLayer { val p = ((deal.value - .12f * i) / (1f - .12f * i)).coerceIn(0f, 1.1f); alpha = p.coerceIn(0f, 1f); translationY = (1f - p) * 22.dp.toPx() }) { StageModes.play(key, d.deck, act) }
             }
-        } else Column(Modifier.fillMaxSize().padding(top = if (barred) (top - 6.dp).coerceAtLeast(0.dp) else top + 6.dp, bottom = 12.dp).let { if (plan.scroll) it.verticalScroll(rememberScrollState()) else it },
-            horizontalAlignment = Alignment.CenterHorizontally) {
-            if (!barred) Box(Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(horizontal = 16.dp)) {
-                PurseRow(purse, onCoins = { act.view("shop") }, onSeals = { act.view("forge") }, onPacks = { act.view("packs") }, level = level)
-            }
-            val page = Modifier.padding(start = 16.dp, end = 16.dp, top = if (barred) 0.dp else 12.dp)
-            if (side) Row(Modifier.weight(1f).widthIn(max = 1180.dp).fillMaxWidth().then(page), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                hero(Modifier.weight(1.5f).fillMaxHeight())
-                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (low) Row(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = top + 2.dp, bottom = 8.dp).widthIn(max = 1180.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                hero(Modifier.weight(1.62f).fillMaxHeight())
+                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SIDE_MODES.forEachIndexed { i, key -> tile(key, i, Modifier.fillMaxWidth().weight(1f)) }
-                    if (room >= 440) QuestCard(d, act, Modifier.fillMaxWidth())
+                    if (onSignIn != null) StageSignIn(onSignIn) else QuestCard(d, act, Modifier.fillMaxWidth(), line = true)
                 }
-            } else Column((if (plan.scroll) Modifier else Modifier.weight(1f)).widthIn(max = 720.dp).fillMaxWidth().then(page), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                hero((if (plan.scroll) Modifier.height(StageRoom.HERO_MIN.dp) else Modifier.weight(1f)).fillMaxWidth())
-                Row(Modifier.fillMaxWidth().height(plan.tiles.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SIDE_MODES.forEachIndexed { i, key -> tile(key, i, Modifier.weight(1f).fillMaxHeight()) }
+            } else Column(Modifier.fillMaxSize().padding(top = if (barred) (top - 6.dp).coerceAtLeast(0.dp) else top + 6.dp, bottom = 12.dp).let { if (plan.scroll) it.verticalScroll(rememberScrollState()) else it },
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                if (!barred && purse != null) Box(Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(horizontal = 16.dp)) {
+                    PurseRow(purse, onCoins = { act.view("shop") }, onSeals = { act.view("forge") }, onPacks = { act.view("packs") }, level = level)
                 }
-                if (plan.quest) QuestCard(d, act, Modifier.fillMaxWidth())
+                val page = Modifier.padding(start = 16.dp, end = 16.dp, top = if (barred) 0.dp else 12.dp)
+                if (side) Row(Modifier.weight(1f).widthIn(max = 1180.dp).fillMaxWidth().then(page), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    hero(Modifier.weight(1.5f).fillMaxHeight())
+                    Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        SIDE_MODES.forEachIndexed { i, key -> tile(key, i, Modifier.fillMaxWidth().weight(1f)) }
+                        if (onSignIn != null) StageSignIn(onSignIn) else if (room >= 440) QuestCard(d, act, Modifier.fillMaxWidth())
+                    }
+                } else Column((if (plan.scroll) Modifier else Modifier.weight(1f)).widthIn(max = 720.dp).fillMaxWidth().then(page), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    hero((if (plan.scroll) Modifier.height(StageRoom.HERO_MIN.dp) else Modifier.weight(1f)).fillMaxWidth())
+                    Row(Modifier.fillMaxWidth().height(plan.tiles.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        SIDE_MODES.forEachIndexed { i, key -> tile(key, i, Modifier.weight(1f).fillMaxHeight()) }
+                    }
+                    if (onSignIn != null) StageSignIn(onSignIn) else if (plan.quest) QuestCard(d, act, Modifier.fillMaxWidth())
+                }
             }
         }
     }
@@ -258,6 +268,20 @@ internal fun DeckStage(d: PlayHomeData, act: PlayHomeActions, purse: PlayMath.Pu
 
 /** The controller's hands on the stage: X plays, LB and RB turn it. */
 internal class StageRemote { var play: () -> Unit = {}; var turn: (Int) -> Unit = {} }
+
+@Composable
+private fun StageSignIn(onSignIn: () -> Unit) {
+    val shape = RoundedCornerShape(16.dp)
+    Row(Modifier.fillMaxWidth().height(50.dp).dips("Sign in", shape, onClick = onSignIn)
+        .background(StageLook.Deep.copy(alpha = .86f)).border(1.dp, StageLook.edgeQuiet, shape)
+        .padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Sign in", style = StageLook.sans(15, FontWeight.Bold, StageLook.Gold), maxLines = 1)
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            TileLine("Use your decks and earn rewards", StageLook.sans(13, FontWeight.Medium, StageLook.Soft), "Play your decks")
+        }
+        Icon(SiteIcons.ChevronRight, 18.dp, StageLook.Gold)
+    }
+}
 
 /** What the stage remembers while the page is open. [chosen]: the player turned it themselves, so it stays. */
 internal class StageHold {
@@ -281,7 +305,7 @@ private fun DeckHero(decks: List<HomeDeck>, pager: PagerState, on: Boolean, deal
     val n = decks.size
     val deck = decks.getOrNull(StageTurn.deck(pager.currentPage, n))
     val short = deck != null && deck.missing > 0
-    BoxWithConstraints(modifier.testShadow(20.dp, StageLook.shape, spotColor = Color(0x73E8B95B)).clip(StageLook.shape).background(StageLook.Deep).border(1.5.dp, if (on) StageLook.edge else StageLook.edgeQuiet, StageLook.shape).testTag("deckHero")) {
+    BoxWithConstraints(modifier.testShadow(20.dp, StageLook.shape, spotColor = Palette.GoldBright.copy(alpha = .45f)).clip(StageLook.shape).background(StageLook.Deep).border(1.5.dp, if (on) StageLook.edge else StageLook.edgeQuiet, StageLook.shape).testTag("deckHero")) {
         val tight = maxHeight < 300.dp
         val five = maxWidth >= 540.dp && !low
         // A low, wide stage (the Fold open, a handheld) has its cards beside the words, so they can be twice the size.
@@ -294,9 +318,12 @@ private fun DeckHero(decks: List<HomeDeck>, pager: PagerState, on: Boolean, deal
             StageArt(decks.getOrNull(StageTurn.deck(i, n))?.cover, { (pager.currentPage - i) + pager.currentPageOffsetFraction }, lean)
         } else StageArt(null, { 0f }, lean)
         // Dark at the head for the labels, open behind the cards, and solid under the name and the buttons.
-        Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color(0xB80A0C11), .2f to Color(0x4D0A0C11), .5f to Color(0x590A0C11), .72f to Color(0xD90B0D12), 1f to Color(0xFA0B0D12))))
-        if (beside) Box(Modifier.matchParentSize().background(Brush.horizontalGradient(0f to Color(0x990A0C11), .5f to Color(0x000A0C11))))
-        HorizontalPager(pager, Modifier.matchParentSize(), beyondViewportPageCount = if (n > 1) 1 else 0) { i ->
+        Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Felt.Bottom.copy(alpha = .72f), .2f to Felt.Bottom.copy(alpha = .3f), .5f to Felt.Bottom.copy(alpha = .35f), .72f to PlayColors.Bleed.copy(alpha = .85f), 1f to PlayColors.Bleed.copy(alpha = .98f))))
+        if (beside) Box(Modifier.matchParentSize().background(Brush.horizontalGradient(0f to Felt.Bottom.copy(alpha = .6f), .5f to Felt.Bottom.copy(alpha = 0f))))
+        if (n < 2) Box(Modifier.matchParentSize()) {
+            DeckPage(deck, { 0f }, deal, lean, tight, five, beside, words,
+                head = if (tight) 30.dp else 40.dp, foot = pad + foot + if (tight) 8.dp else 14.dp, start = pad) { act.mode("quick") }
+        } else HorizontalPager(pager, Modifier.matchParentSize(), beyondViewportPageCount = 1) { i ->
             DeckPage(decks.getOrNull(StageTurn.deck(i, n)), { (pager.currentPage - i) + pager.currentPageOffsetFraction }, deal, lean, tight, five, beside, words,
                 head = if (tight) 30.dp else 40.dp, foot = pad + foot + if (tight) 8.dp else 14.dp, start = pad) { act.mode("quick") }
         }
@@ -314,8 +341,8 @@ private fun DeckHero(decks: List<HomeDeck>, pager: PagerState, on: Boolean, deal
                 val word = if (short) "Practice" else "Play"
                 GoldCta(word, Modifier.weight(1.35f).fillMaxHeight().semantics { contentDescription = if (short) "Practice" else "Play, Quick Play" }, radius = 16.dp, pad = if (low) 10.dp else 22.dp, leading = if (low && short) null else ({ PlayGlyph(14.dp) }), onClick = onPlay)
                 val change = if (deck != null) "Change deck" else "Pick a deck"
-                if (low) Box(Modifier.size(foot).dips(change, RoundedCornerShape(16.dp)) { act.mode("quick") }.background(Color(0x9E0D1016)).border(1.dp, Color(0x40FFFFFF), RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) { GlyphMark(Glyphs.Cards, Color(0xFFF7F0E0), 22.dp) }
-                else Box(Modifier.weight(1f).fillMaxHeight().dips(change, RoundedCornerShape(16.dp)) { act.mode("quick") }.background(Color(0x9E0D1016)).border(1.dp, Color(0x40FFFFFF), RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
+                if (low) Box(Modifier.size(foot).dips(change, RoundedCornerShape(16.dp)) { act.mode("quick") }.background(PlayColors.Backdrop.copy(alpha = .62f)).border(1.dp, Color.White.copy(alpha = .25f), RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) { GlyphMark(Glyphs.Cards, PlayColors.Cream, 22.dp) }
+                else Box(Modifier.weight(1f).fillMaxHeight().dips(change, RoundedCornerShape(16.dp)) { act.mode("quick") }.background(PlayColors.Backdrop.copy(alpha = .62f)).border(1.dp, Color.White.copy(alpha = .25f), RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
                     Text(change, style = StageLook.sans(14, FontWeight.Bold, StageLook.Ink), maxLines = 1, softWrap = false)
                 }
             }
@@ -380,7 +407,10 @@ private fun DeckPage(deck: HomeDeck?, away: () -> Float, deal: () -> Float, lean
             DeckFan(deck?.fan.orEmpty(), false, away, deal, lean, Modifier.weight(1f).fillMaxHeight().padding(top = 8.dp, bottom = 8.dp, end = 6.dp).then(swing))
         } else Column(Modifier.fillMaxSize().padding(top = head, bottom = foot).then(open), horizontalAlignment = Alignment.CenterHorizontally) {
             DeckFan(deck?.fan.orEmpty(), five, away, deal, lean, Modifier.weight(1f).fillMaxWidth().then(swing))
-            Text(name, style = title.copy(textAlign = TextAlign.Center), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 48.dp).padding(top = if (tight) 4.dp else 8.dp, bottom = if (tight) 2.dp else 4.dp).then(text))
+            androidx.compose.foundation.text.BasicText(name, style = title.copy(textAlign = TextAlign.Center),
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = size.coerceAtLeast(15).sp, stepSize = 1.sp),
+                modifier = Modifier.padding(horizontal = 48.dp).padding(top = if (tight) 4.dp else 8.dp, bottom = if (tight) 2.dp else 4.dp).then(text))
             Box(Modifier.padding(horizontal = 16.dp).then(text)) { Facts(facts, meta) }
         }
     }
@@ -422,7 +452,7 @@ private fun DeckFan(cards: List<String>, five: Boolean, away: () -> Float, deal:
         // The sheen: a band of light lying across the card, off its edge at rest.
         val p = -.35f + (abs(away()) * 1.9f).coerceAtMost(1.7f) + abs(lean.value.x) * 1.5f + k * .05f; if (p <= -.3f || p >= 1.3f) return@drawWithContent
         val x = p * (size.width + size.height * .45f); val band = size.width * .34f
-        drawRect(Brush.linearGradient(0f to Color(0x00FFFFFF), .5f to Color(0x3DFFF6E0), 1f to Color(0x00FFFFFF), start = Offset(x - band, 0f), end = Offset(x, band * .45f)))
+        drawRect(Brush.linearGradient(0f to Color.White.copy(alpha = 0f), .5f to PlayColors.ButtonLight.copy(alpha = .24f), 1f to Color.White.copy(alpha = 0f), start = Offset(x - band, 0f), end = Offset(x, band * .45f)))
     }) {
         CardBack(Modifier.fillMaxSize())
         val p = boxArt(cards.getOrNull(i)?.let(homeArt))
@@ -430,20 +460,37 @@ private fun DeckFan(cards: List<String>, five: Boolean, away: () -> Float, deal:
     }
 }
 
-/** A way to play beside Quick Play: its art, its name and one live line; Story shows its battles as pips. One tap opens it. */
+// Crops shipped with the starter decks. Remote art, when available, paints over these.
+private val modeFallback = mapOf("practice" to "Ajani's Pridemate", "social" to "Urza, Lord High Artificer", "story" to "Chandra, Torch of Defiance")
+
+/** A way to play beside Quick Play: its art, its name and one live line. Story shows its battles as pips. */
 @Composable
 private fun StageTile(key: String, name: String, art: String?, line: String, on: Boolean, across: Boolean, small: Boolean, pips: Pair<Int, Int>?, modifier: Modifier, onClick: () -> Unit) {
-    val sh = RoundedCornerShape(18.dp)
-    Box(modifier.dips(name, sh, onClick = onClick).background(Brush.verticalGradient(0f to modeTint(key), .7f to Color(0xFF161921), 1f to Color(0xFF101218)))
+    val sh = RoundedCornerShape(Rule.Radius.Panel)
+    Box(modifier.dips(name, sh, onClick = onClick).background(Brush.verticalGradient(0f to modeTint(key), .7f to PlayColors.TileTop, 1f to PlayColors.TileBottom))
         .border(if (on) 1.5.dp else 1.dp, if (on) StageLook.edge else StageLook.edgeQuiet, sh)) {
+        val context = LocalContext.current
+        if (!HomeTest.noPictures) {
+            val fallback = remember(context, key) {
+                modeFallback[key]?.let { dev.cardstashy.nativeplay.match.DemoDecks.load(context).image(it, crop = true) }
+            }
+            AssetImage(fallback, Modifier.fillMaxSize(), maxWidth = 560)
+        }
         val p = boxArt(art?.let(homeArt))
         p.painter?.let { Image(it, null, Modifier.fillMaxSize().then(p.fit), alignment = modeFocus(key), contentScale = ContentScale.Crop, colorFilter = StageLook.art) }
-        Box(Modifier.matchParentSize().background(if (across) Brush.horizontalGradient(0f to Color(0xE60B0D12), .55f to Color(0x8C0B0D12), 1f to Color(0x1A0B0D12)) else Brush.verticalGradient(.3f to Color(0x000B0D12), .62f to Color(0xA60B0D12), 1f to Color(0xF50B0D12))))
+        Box(Modifier.matchParentSize().background(if (across) Brush.horizontalGradient(0f to PlayColors.Bleed.copy(alpha = .902f), .55f to PlayColors.Bleed.copy(alpha = .55f), 1f to PlayColors.Bleed.copy(alpha = .1f)) else Brush.verticalGradient(.3f to PlayColors.Bleed.copy(alpha = 0f), .62f to PlayColors.Bleed.copy(alpha = .65f), 1f to PlayColors.Bleed.copy(alpha = .96f))))
         Column((if (across) Modifier.align(Alignment.CenterStart).padding(start = if (small) 14.dp else 18.dp, end = 18.dp) else Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = 10.dp, bottom = 11.dp)), verticalArrangement = Arrangement.spacedBy(if (small) 1.dp else 3.dp)) {
-            FitName(name, StageLook.name.copy(fontSize = if (small) 17.sp else if (across) 21.sp else 16.sp, lineHeight = if (small) 20.sp else if (across) 25.sp else 19.sp))
-            TileLine(line, StageLook.sans(if (across && !small) 14 else 12, FontWeight.Medium, StageLook.Soft).copy(lineHeight = if (across && !small) 18.sp else 15.sp))
+            TileLine(name, StageLook.name.copy(fontSize = if (small) 17.sp else if (across) 21.sp else 16.sp, lineHeight = if (small) 20.sp else if (across) 25.sp else 19.sp), name)
+            val short = when (key) {
+                "social" -> "Play a friend"
+                "practice" -> "Two decks"
+                "story" -> if (pips == null) "Campaign" else if (pips.first == pips.second) "Complete" else "Battle ${pips.first + 1}"
+                else -> line
+            }
+            TileLine(line, StageLook.sans(if (across && !small) 14 else 12, FontWeight.Medium, StageLook.Soft)
+                .copy(lineHeight = if (across && !small) 18.sp else 15.sp), short)
             if (pips != null) Row(Modifier.padding(top = if (small) 2.dp else 3.dp).widthIn(max = 180.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                repeat(pips.second) { i -> Box(Modifier.weight(1f).height(4.dp).clip(CircleShape).background(if (i < pips.first) StageLook.Gold else Color(0x3DFFFFFF))) }
+                repeat(pips.second) { i -> Box(Modifier.weight(1f).height(4.dp).clip(CircleShape).background(if (i < pips.first) StageLook.Gold else Color.White.copy(alpha = .24f))) }
             }
         }
     }
@@ -451,16 +498,20 @@ private fun StageTile(key: String, name: String, art: String?, line: String, on:
 
 /** A tile's one line, a little smaller when the tile is too narrow for it, so the three names beside each other stay level. */
 @Composable
-private fun TileLine(line: String, style: TextStyle) = BoxWithConstraints {
-    val tm = androidx.compose.ui.text.rememberTextMeasurer(); val room = constraints.maxWidth
-    val k = remember(line, style, room) { val w = tm.measure(line, style, softWrap = false, maxLines = 1).size.width; if (w <= room || w == 0) 1f else (room / w.toFloat() * .985f).coerceAtLeast(.8f) }
-    Text(line, style = if (k == 1f) style else style.copy(fontSize = style.fontSize * k), maxLines = 1, overflow = TextOverflow.Ellipsis)
+private fun TileLine(line: String, style: TextStyle, compact: String) = BoxWithConstraints {
+    val tm = androidx.compose.ui.text.rememberTextMeasurer()
+    val room = constraints.maxWidth
+    val fits = remember(tm, line, style, room) {
+        tm.measure(line, style.copy(fontSize = 11.sp), softWrap = false, maxLines = 1).size.width <= room
+    }
+    androidx.compose.foundation.text.BasicText(if (fits) line else compact, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = style.fontSize, stepSize = .5.sp))
 }
 
 /** The play mark, in the gold button's ink. */
 @Composable
 private fun PlayGlyph(size: Dp) = androidx.compose.foundation.Canvas(Modifier.padding(end = 4.dp).size(size)) {
-    drawPath(Path().apply { moveTo(this@Canvas.size.width * .1f, 0f); lineTo(this@Canvas.size.width, this@Canvas.size.height / 2); lineTo(this@Canvas.size.width * .1f, this@Canvas.size.height); close() }, Color(0xFF1A1408))
+    drawPath(Path().apply { moveTo(this@Canvas.size.width * .1f, 0f); lineTo(this@Canvas.size.width, this@Canvas.size.height / 2); lineTo(this@Canvas.size.width * .1f, this@Canvas.size.height); close() }, PlayColors.ButtonInk)
 }
 
 /**
@@ -486,10 +537,10 @@ internal fun StageBleed(url: String?) {
     val soft = if (url == null || HomeTest.noPictures) null
         else produceState(ready, url) { value = ready ?: Aura.cachedSoft(url) ?: softArt(ctx, url)?.also { Aura.keepSoft(url, it) } }.value
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.matchParentSize().background(Brush.radialGradient(listOf(Color(0xFF2A2318), Site.Bg), radius = 1400f)))
+        Box(Modifier.matchParentSize().background(Brush.radialGradient(listOf(PlayColors.ButtonMuted, Site.Bg), radius = 1400f)))
         GlassOver(soft)
         androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) { ground(GlassGround.was, 1f); ground(GlassGround.now, GlassGround.turn) }
-        Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color(0x8C080A0E), .3f to Color(0x260D1016), .75f to Color(0x990D1016), 1f to Site.Bg)))
+        Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to PlayColors.Foot.copy(alpha = .55f), .3f to PlayColors.Backdrop.copy(alpha = .15f), .75f to PlayColors.Backdrop.copy(alpha = .6f), 1f to Site.Bg)))
     }
 }
 

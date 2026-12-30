@@ -9,7 +9,7 @@ import org.junit.Test
 import java.io.File
 
 /**
- * The site's random builder in QuickJS against the live card service: Standard 60 and Commander 100, with the site's status lines;
+ * The site’s random builder in QuickJS. The 100-card Commander check uses a reproducible pool by default.
  * a Strong Modern deck (all 8 formats build now); and the background queue (play-random-queue.js), whose finished deck Build random
  * deck hands over at once.
  */
@@ -27,25 +27,49 @@ class RandomBuildTest {
         assertEquals(size, s.deck!!.getAsJsonArray("cards").sumOf { it.asJsonObject.get("qty").asInt })
     }
     @Test fun standard() = build("Standard", 60)
-    @Test fun commander() = build("Commander", 100)
+    @Test fun commander() = runBlocking {
+        if (System.getenv("CARDSTASHY_LIVE_TESTS") == "1") return@runBlocking build("Commander", 100)
+        assumeTrue(bundle.isFile)
+        RandomBuild.restartForTest()
+        RandomBuild.initFrom(bundle, SavedInputs.commander())
+        try {
+            RandomBuild.start("Commander")
+            val result = kotlinx.coroutines.withTimeout(180_000) { RandomBuild.awaitDone() }
+            assertEquals(result.trace, null, result.error)
+            val deck = requireNotNull(result.deck)
+            val cards = deck.getAsJsonArray("cards").map { it.asJsonObject }
+            assertEquals(100, cards.sumOf { it["qty"].asInt })
+            assertEquals("Balmor, Battlemage Captain", deck["commander"].asString)
+            assertEquals(true, deck["complete"].asBoolean)
+            assertEquals(true, deck["legalChecked"].asBoolean)
+            assertEquals(1, cards.single { it["name"] == deck["commander"] }["qty"].asInt)
+        } finally {
+            RandomBuild.restartForTest()
+            RandomBuild.initFrom(bundle)
+        }
+    }
     @Test fun modernStrong() = build("Modern", 60, "strong")
 
     /**
      * Quick Play's Power reads (quickContext: the format's tournament data, the decks' card data, mtg-tags, then the site's
      * capturePracticeDeckContext) in QuickJS give the numbers the WebView's bundle gave in Chromium for the same ten Story lists as
-     * Vintage decks (6 Nov).
+     * Vintage decks with the same saved 29 Dec tournament and card data.
      */
     @Test fun quickContext() = runBlocking {
         assumeTrue(bundle.isFile)
-        RandomBuild.initFrom(bundle)
+        RandomBuild.restartForTest()
+        RandomBuild.initFrom(bundle, SavedInputs.vintage())
         val story = File(System.getProperty("repoRoot"), "data/story").listFiles { f -> f.name.matches(Regex("act-\\d+\\.json")) }!!.sortedBy { it.name }
         val decks = story.flatMap { f -> com.google.gson.JsonParser.parseString(f.readText()).asJsonObject.getAsJsonArray("battles").flatMap { b ->
             listOf("hero", "villain").mapNotNull { side -> b.asJsonObject.getAsJsonObject(side)?.get("deck")?.takeIf { it.isJsonObject }?.asJsonObject?.takeIf { it.get("cards")?.isJsonArray == true } } } }
             .take(10).mapIndexed { i, d -> d.deepCopy().apply { addProperty("id", "s$i"); addProperty("format", "Vintage") } }
         val t0 = System.currentTimeMillis()
-        val r = RandomBuild.quickContext("Vintage", decks).await()!!
+        val r = try { RandomBuild.quickContext("Vintage", decks).await()!! } finally {
+            RandomBuild.restartForTest()
+            RandomBuild.initFrom(bundle)
+        }
         println("[quickContext] ${(System.currentTimeMillis() - t0) / 1000.0}s $r")
-        assertEquals(listOf(52, 39, 46, 45, 53, 48, 59, 54, 51, 61), r.map { it.asJsonObject["power"].asInt })
+        assertEquals(listOf(55, 46, 51, 49, 56, 52, 60, 55, 53, 60), r.map { it.asJsonObject["power"].asInt })
     }
 
     /** A deck the queue finished in the background is handed over at once, and the queue starts the next one. */

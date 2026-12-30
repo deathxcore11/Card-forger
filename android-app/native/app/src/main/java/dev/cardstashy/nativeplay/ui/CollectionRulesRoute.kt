@@ -160,7 +160,7 @@ fun CollectionRulesRoute(onPlay: () -> Unit, onProfile: () -> Unit, onHome: () -
 /** A judge's cited rule the Rules page could not open: its title and the quoted words, in its place. */
 @Composable
 private fun JudgeRuleInPlace(title: String, quote: String) {
-    Column(Modifier.fillMaxWidth().padding(bottom = 14.dp).background(Site.Surface, androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).padding(14.dp)) {
+    Column(Modifier.fillMaxWidth().padding(bottom = 14.dp).background(Site.Surface, androidx.compose.foundation.shape.RoundedCornerShape(Rule.Radius.Button)).padding(14.dp)) {
         Text("CITED BY THE JUDGE", style = Site.Meta)
         Text(title, Modifier.padding(top = 4.dp), style = Site.Meta.copy(color = Site.Text, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold))
         if (quote.isNotBlank()) Text(quote, Modifier.padding(top = 6.dp), style = Site.Meta.copy(color = Site.Text))

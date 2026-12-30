@@ -105,6 +105,29 @@ class FriendRoomsTest {
         assertEquals(5, JsonParser.parseString(s.call("GET", "/state", null).body()).asJsonObject["revision"].asInt)
     }
 
+    @Test fun aSeatRejectedBeforeTheFirstBoardStopsCleanly() {
+        for (code in listOf(401, 403, 404, 410)) {
+            val s = RemoteSession("m1", { "tok" }, "https://x.test") { _, _, _, _ -> throw Http.Failure(code, "{}") }
+            val end = JsonParser.parseString(s.call("GET", "/state", null).body()).asJsonObject
+            assertEquals("failed", end["status"].asString)
+            assertTrue(end["failure"].asString.startsWith("host_"))
+            assertEquals(end, JsonParser.parseString(s.call("GET", "/state", null).body()))
+        }
+        val signedOut = RemoteSession("m1", { null }, "https://x.test") { _, _, _, _ -> error("no request") }
+        assertEquals("host_sign_in", JsonParser.parseString(signedOut.call("GET", "/state", null).body()).asJsonObject["failure"].asString)
+    }
+
+    @Test fun aTerminalHostResponseNeverCreatesAnEmptyWinningBoard() {
+        for (status in listOf("finished", "closed", "failed", "expired")) {
+            val s = RemoteSession("m1", { "tok" }, "https://x.test") { _, _, _, _ ->
+                JsonParser.parseString("""{"status":"$status"}""")
+            }
+            assertEquals("failed", JsonParser.parseString(s.call("GET", "/state", null).body()).asJsonObject["status"].asString)
+        }
+        val unavailable = RemoteSession("m1", { "tok" }, "https://x.test") { _, _, _, _ -> throw Http.Failure(503, "{}") }
+        assertEquals(503, unavailable.call("GET", "/state", null).status())
+    }
+
     @Test fun aTableTheHostEndedComesBackAsAFailedBoardOnce() {
         var gone = false
         val s = RemoteSession("m1", { "tok" }, "https://x.test", { m, _, _, _ ->

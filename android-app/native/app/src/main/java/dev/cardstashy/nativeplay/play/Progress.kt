@@ -7,6 +7,7 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import dev.cardstashy.nativeplay.account.Account
 import dev.cardstashy.nativeplay.account.Http
+import dev.cardstashy.nativeplay.account.replaceTextAtomically
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,7 +31,7 @@ import java.time.ZoneOffset
 object Progress {
     private const val SITE = "https://cardstashy.com"
 
-    class Failure(val code: String, message: String) : Exception(message)
+    class Failure(val code: String, message: String, val retryable: Boolean = false) : Exception(message)
 
     private val _state = MutableStateFlow<JsonObject?>(null); val state: StateFlow<JsonObject?> = _state
     private val _error = MutableStateFlow<Failure?>(null); val error: StateFlow<Failure?> = _error
@@ -41,6 +42,9 @@ object Progress {
     suspend fun refreshDeeds() { try { _deeds.value = call("achievements?tz=$tz").also { dev.cardstashy.nativeplay.ui.AchievementToasts.seen(it) } } catch (_: Failure) {} }
     private val _story = MutableStateFlow<List<String>?>(null); val storyRefs: StateFlow<List<String>?> = _story
     private val lock = Mutex()
+    // Distinct actions may queue. Repeating a pending tap must never spend twice.
+    private class Action(val label: String, val user: String, val body: JsonObject)
+    private val actions = mutableListOf<Action>()
     private var cacheDir: File? = null
 
     fun init(context: Context) { cacheDir = context.applicationContext.filesDir }
@@ -52,8 +56,12 @@ object Progress {
         val u = Account.session.value?.userId ?: return
         if (_state.value != null) return
         // Read and parse off the main thread: the state carries the whole Trunk.
-        val cached = withContext(Dispatchers.IO) { try { file(u)?.takeIf { it.isFile }?.let { JsonParser.parseString(it.readText()).asJsonObject } } catch (_: Exception) { null } }
-        if (_state.value == null && cached != null) _state.value = cached
+        val cached = withContext(Dispatchers.IO) {
+            runCatching { file(u)?.takeIf { it.isFile }?.let { JsonParser.parseString(it.readText()) as? JsonObject } }.getOrNull()
+        }
+        synchronized(this) {
+            if (cached?.get("wallet") is JsonObject && Account.session.value?.userId == u) _state.compareAndSet(null, cached)
+        }
     }
 
     /** The device copy is written on one background thread, newest state only. */
@@ -62,54 +70,91 @@ object Progress {
 
     private val deedsScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
 
-    private fun set(next: JsonObject) {
+    /** Each file has one writer. A failed replacement must stop the sender, never resend the same head in a loop. */
+    private fun save(file: File, data: JsonElement): Boolean = try {
+        file.replaceTextAtomically(data.toString())
+        true
+    } catch (_: java.io.IOException) { false }
+
+    @Synchronized private fun set(next: JsonObject, user: String?) {
+        if (user == null || Account.session.value?.userId != user) return
+        // A login stamp or counters alone cannot render a Play home.
+        if (next.get("wallet") !is JsonObject) return
         // E6a: an answer equal to what is already shown changes nothing, so the pages do not recompose and the file is not rewritten.
         if (_state.value == next) return
         val before = _state.value?.get("counters")
         _state.value = next
         // Live toasts (app.js: every new server state is diffed): a Play answer that moved the counters refetches the deeds.
         if (Account.session.value != null && (!dev.cardstashy.nativeplay.ui.AchievementToasts.hasBaseline || before != next.get("counters"))) deedsScope.launch { refreshDeeds() }
-        Account.session.value?.userId?.let { u -> pending?.cancel(); pending = writer.launch { try { file(u)?.writeText(next.toString()) } catch (_: Exception) {} } }
+        pending?.cancel()
+        pending = writer.launch { file(user)?.let { save(it, next) } }
     }
 
-    private suspend fun call(path: String, body: JsonObject? = null, timeoutMs: Int = 15000): JsonObject = withContext(Dispatchers.IO) {
-        val token = Account.token() ?: throw Failure("sign_in", MESSAGES.getValue("sign_in"))
+    private suspend fun call(path: String, body: JsonObject? = null, timeoutMs: Int = 15000,
+                             user: String? = Account.session.value?.userId): JsonObject = withContext(Dispatchers.IO) {
+        val token = user?.let { Account.tokenFor(it) }
+        if (user == null || Account.session.value?.userId != user) throw Failure("sign_in", MESSAGES.getValue("sign_in"), true)
+        if (token == null) throw offline()
         try {
-            Http.call(if (body == null) "GET" else "POST", "$SITE/api/progress/$path", mapOf("Authorization" to "Bearer $token"), body?.toString(), timeoutMs = timeoutMs)?.asJsonObject ?: JsonObject()
+            val result = Http.call(if (body == null) "GET" else "POST", "$SITE/api/progress/$path", mapOf("Authorization" to "Bearer $token"), body?.toString(), timeoutMs = timeoutMs)
+            if (Account.session.value?.userId != user) throw Failure("sign_in", MESSAGES.getValue("sign_in"), true)
+            result?.asJsonObject ?: JsonObject()
         } catch (e: Http.Failure) {
             val code = Regex("\"error\"\\s*:\\s*\"([^\"]+)\"").find(e.body)?.groupValues?.get(1) ?: "http_${e.status}"
             // An answer with no words of its own still names itself (E5a), so a report or a screenshot says what the server said.
-            throw Failure(code, MESSAGES[code] ?: "Play rewards are unavailable right now. Try again in a moment. ($code)")
-        } catch (e: Failure) { throw e } catch (e: Exception) {
-            throw Failure("offline", "Couldn’t reach CardStashy. Check your connection.")
-        }
+            throw Failure(code, MESSAGES[code] ?: "Play rewards are unavailable right now. Try again in a moment. ($code)",
+                e.status in setOf(401, 403, 408, 425, 429) || e.status >= 500)
+        } catch (e: Failure) { throw e }
+        catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (_: Exception) { throw offline() }
+    }.also {
+        // The account can change while the caller waits to resume on the main thread.
+        if (Account.session.value?.userId != user) throw Failure("sign_in", MESSAGES.getValue("sign_in"), true)
     }
+
+    private fun offline() = Failure("offline", "Couldn’t reach CardStashy. Check your connection.", true)
 
     private val tz get() = java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 60000
 
     /** Server answers carry the wallet; the shop, reward set, counters and claims ride along (keep()). */
     private fun keep(next: JsonObject, extra: JsonObject? = null): JsonObject = next.deepCopy().apply {
         val s = _state.value
-        for (k in listOf("rewardSet", "shop", "styles", "secretLair", "secretLairStore", "preconStore")) if (!has(k)) s?.get(k)?.let { add(k, it) }
-        add("counters", s?.get("counters") ?: JsonObject()); add("claimed", s?.get("claimed") ?: JsonArray())
+        for (k in listOf("rewardSet", "shop", "story", "styles", "secretLair", "secretLairStore", "preconStore")) if (!has(k)) s?.get(k)?.let { add(k, it) }
+        if (get("counters") !is JsonObject) add("counters", s?.get("counters") ?: JsonObject())
+        if (get("claimed") !is JsonArray) add("claimed", s?.get("claimed") ?: JsonArray())
         add("login", s?.get("login") ?: com.google.gson.JsonNull.INSTANCE)
         extra?.entrySet()?.forEach { (k, v) -> add(k, v) }
     }
 
     /** The state, and the starter gift on a first visit (the web asks for it the same way). */
-    suspend fun refresh() = lock.withLock {
+    suspend fun refresh() {
+        val user = Account.session.value?.userId ?: return
+        lock.withLock { if (Account.session.value?.userId == user) refreshFor(user) }
+    }
+
+    private suspend fun refreshFor(user: String, reconcileOnly: Boolean = false) {
         _error.value = null
         try {
-            var s = call("state")
-            if ((s.get("wallet") as? JsonObject)?.get("starter_at")?.takeIf { !it.isJsonNull } == null) {
+            var s = call("state", user = user)
+            // A new account can have its shop before its first wallet. Never request a grant for a malformed reply.
+            val wallet = s.get("wallet")?.takeUnless { it.isJsonNull }
+            if (wallet != null && wallet !is JsonObject || wallet == null && s.get("shop") !is JsonArray) throw invalidBinder()
+            if (!reconcileOnly && (wallet as? JsonObject)?.get("starter_at")?.takeIf { !it.isJsonNull } == null) {
                 val shop = s.get("shop")
-                s = call("starter", JsonObject()).apply { shop?.let { add("shop", it) } }
+                s = call("starter", JsonObject(), user = user).apply { shop?.let { add("shop", it) } }
             }
+            if (s.get("wallet") !is JsonObject) throw invalidBinder()
+            if (Account.session.value?.userId != user) return
             s.add("login", _state.value?.get("login") ?: com.google.gson.JsonNull.INSTANCE)
-            set(s)
-            if (waiting() > 0) deedsScope.launch { flushQueue() } // back online: matches played offline go up now
-        } catch (e: Failure) { _error.value = e } catch (_: Exception) {} // a malformed answer keeps the last state
+            set(s, user)
+            if (!reconcileOnly) deedsScope.launch { flushQueue() }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (e: Exception) {
+            if (Account.session.value?.userId == user) _error.value = e as? Failure ?: invalidBinder()
+        }
     }
+
+    private fun invalidBinder() = Failure("invalid_state", "Couldn’t read your Play collection. Please try again.")
 
     suspend fun refreshStory() {
         try { _story.value = (call("story").get("refs") as? JsonArray)?.mapNotNull { it.takeIf { e -> e.isJsonPrimitive }?.asString } } catch (_: Exception) {}
@@ -134,16 +179,22 @@ object Progress {
     }
 
     /** The day's log-in stamp; {day, stamp, reward, monthReward, fresh} or null. Quiet on failure, like the web. */
-    suspend fun login(): JsonObject? = try {
-        val out = call("login", JsonObject().apply { addProperty("tz", tz) })
-        val login = out.get("login") as? JsonObject
-        if (login != null) {
-            val base = (out.get("state") as? JsonObject)?.let { keep(it) } ?: _state.value?.deepCopy() ?: JsonObject()
-            out.get("counters")?.let { base.add("counters", it) }
-            base.add("login", login); set(base)
+    suspend fun login(): JsonObject? {
+        val user = Account.session.value?.userId ?: return null
+        return lock.withLock {
+            try {
+                val out = call("login", JsonObject().apply { addProperty("tz", tz) }, user = user)
+                val login = out.get("login") as? JsonObject
+                if (login != null) {
+                    val base = (out.get("state") as? JsonObject)?.let { keep(it) } ?: _state.value?.deepCopy() ?: JsonObject()
+                    out.get("counters")?.let { base.add("counters", it) }
+                    base.add("login", login); set(base, user)
+                }
+                login
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Failure) { null }
         }
-        login
-    } catch (_: Exception) { null }
+    }
 
     /**
      * The app.js 'play:match-recorded' listener and play-econ-client reportMatch: one finished match to /api/progress/match
@@ -151,8 +202,9 @@ object Progress {
      * numbers plus maxTribe, as the web sends them.
      */
     suspend fun reportMatch(mode: String, outcome: String, format: String, turns: Int?, life: Int?, opponentLife: Int?, onPlay: Boolean?, durationMs: Long?,
-                            colors: String, seats: Int?, difficulty: String?, facts: JsonObject?): JsonObject? = try {
-        if (Account.session.value == null) null else {
+                            colors: String, seats: Int?, difficulty: String?, facts: JsonObject?,
+                            user: String? = Account.session.value?.userId): JsonObject? = try {
+        if (user == null) null else {
             val id = java.util.UUID.randomUUID().toString().replace(Regex("[^A-Za-z0-9_-]"), "")
             val f = JsonObject()
             if (facts != null) {
@@ -167,53 +219,122 @@ object Progress {
                 if (facts != null) add("facts", f); addProperty("tz", tz)
             }
             // Only Practice waits for a signal (approved plan); Quick Play, Story and friends stay online-only.
-            try { send(body) } catch (e: Failure) { if (e.code == "offline" && mode == "practice") enqueue(body); null }
+            try { send(body, user) } catch (e: Failure) {
+                if (e.retryable && mode == "practice") withContext(Dispatchers.IO) { enqueue(user, body) }
+                null
+            }
         }
     } catch (_: Failure) { null }
 
-    private suspend fun send(body: JsonObject): JsonObject {
-        val out = call("match", body)
-        out.get("counters")?.takeIf { it.isJsonObject }?.let { c -> _state.value?.deepCopy()?.let { st -> st.add("counters", c); set(st) } }
-        return out
+    private suspend fun send(body: JsonObject, user: String): JsonObject = lock.withLock {
+        val out = call("match", body, user = user)
+        val counters = out["counters"] as? JsonObject
+        // A duplicate is a receipt too. An empty HTTP 200 cannot retire an offline match.
+        if (counters == null || (out["counted"] as? com.google.gson.JsonPrimitive)?.isBoolean != true)
+            throw Failure("unconfirmed", "Couldn’t confirm the match result.", true)
+        updateCounters(counters, user)
+        out
+    }
+
+    private fun updateCounters(counters: JsonObject, user: String?) {
+        _state.value?.deepCopy()?.let { st -> st.add("counters", counters); set(st, user) }
     }
 
     // ---- Offline play (offline art plan, approved 4 Nov): a match finished with no signal waits on the phone and is sent,
     // with its original id, as soon as the app is back online. The server still decides every reward and quest. ----
+    // The legacy match-queue.json has no owner. Leave it intact rather than crediting an unknown player's wins.
     private val queueLock = Any()
-    private fun queueFile() = cacheDir?.let { File(it, "match-queue.json") }
-    private fun queued(): JsonArray = synchronized(queueLock) { runCatching { JsonParser.parseString(queueFile()!!.readText()).asJsonArray }.getOrNull() ?: JsonArray() }
-    private fun enqueue(body: JsonObject) = synchronized(queueLock) {
-        val q = queued(); if (q.size() < 200) q.add(body.deepCopy().apply { addProperty("queuedAt", System.currentTimeMillis()) })
-        runCatching { queueFile()?.writeText(q.toString()) }
+    private val flushLock = Mutex()
+    private fun queueFile(user: String) = cacheDir?.let { File(it, "match-queue-$user.json") }
+    private fun queued(file: File): JsonArray? = try {
+        if (file.exists()) JsonParser.parseString(file.readText()) as? JsonArray else JsonArray()
+    } catch (_: Exception) { null } // Never overwrite an unreadable queue with an empty one.
+
+    private fun enqueue(user: String, body: JsonObject) = synchronized(queueLock) {
+        val file = queueFile(user) ?: return@synchronized
+        val q = queued(file) ?: return@synchronized
+        if (q.size() < 200) {
+            q.add(body.deepCopy().apply { addProperty("queuedAt", System.currentTimeMillis()) })
+            save(file, q)
+        }
     }
-    /** Matches waiting to be sent. */
-    fun waiting(): Int = queued().size()
-    /** Sends queued matches oldest first; stops at the first one that still cannot reach the server. A refused one is dropped. */
+
+    fun waiting(): Int = synchronized(queueLock) {
+        Account.session.value?.userId?.let(::queueFile)?.let(::queued)?.size() ?: 0
+    }
+
+    /** A reconnect and refresh may both wake us. Only one sender can advance the queue, but new matches can still join it. */
     suspend fun flushQueue() = withContext(Dispatchers.IO) {
-        if (Account.session.value == null) return@withContext
-        while (true) {
-            val next = queued().firstOrNull() as? JsonObject ?: break
-            val body = next.deepCopy().apply { remove("queuedAt") }
-            val sent = try { send(body); true } catch (e: Failure) { if (e.code == "offline") break; true }
-            if (sent) synchronized(queueLock) { val q = queued(); if (q.size() > 0) q.remove(0); runCatching { queueFile()?.writeText(q.toString()) } }
+        val user = Account.session.value?.userId ?: return@withContext
+        val file = queueFile(user) ?: return@withContext
+        flushLock.withLock {
+            while (Account.session.value?.userId == user) {
+                val next = synchronized(queueLock) { queued(file)?.firstOrNull() as? JsonObject } ?: break
+                val body = next.deepCopy().apply { remove("queuedAt") }
+                try { send(body, user) } catch (e: Failure) { if (e.retryable) break }
+                val removed = synchronized(queueLock) {
+                    val q = queued(file) ?: return@synchronized false
+                    if (q.firstOrNull() != next) return@synchronized false
+                    q.remove(0)
+                    save(file, q)
+                }
+                if (!removed) break
+            }
         }
     }
     private val REPORTED_FACTS = listOf("myTurns", "minLife", "startLife", "maxLife", "lifeGained", "oppBigTurn", "oppPoison", "oppLibraryMin", "oppHandMin", "maxHand", "maxCreatures",
         "maxTokens", "maxLands", "maxPower", "maxAttackers", "maxFlyers", "maxCounters", "maxAttach", "oppMaxCreatures", "oppWipes", "kills", "losses", "turnedUp")
 
-    private suspend fun run(label: String, path: String, body: JsonObject, timeoutMs: Int = 15000, extra: (JsonObject) -> JsonObject? = { null }): JsonObject {
-        _busy.value = label; _error.value = null
+    private suspend fun run(label: String, path: String, body: JsonObject, timeoutMs: Int = 15000,
+                            user: String? = Account.session.value?.userId, extra: (JsonObject) -> JsonObject? = { null }): JsonObject {
+        val action = synchronized(this) {
+            if (user == null || Account.session.value?.userId != user) throw Failure("sign_in", MESSAGES.getValue("sign_in"))
+            if (actions.any { it.user == user && it.label == label && it.body == body })
+                throw Failure("busy", "That request is already in progress.")
+            Action(label, user, body.deepCopy()).also { actions.add(it); _busy.value = actions.first().label }
+        }
         try {
-            val out = call(path, body, timeoutMs)
-            (out.get("state") as? JsonObject)?.let { set(keep(it, extra(out))) }
-            return out
-        } catch (e: Failure) { _error.value = e; throw e } finally { _busy.value = "" }
+            // A previous state read must finish before a newer purchase can update the same wallet.
+            return lock.withLock {
+                synchronized(this) {
+                    if (action !in actions || Account.session.value?.userId != user) throw Failure("sign_in", MESSAGES.getValue("sign_in"))
+                    _error.value = null
+                }
+                val out = try { call(path, action.body, timeoutMs, user) } catch (e: Failure) {
+                    if (path != "open" || e.code !in RETRY_OPEN) throw e
+                    kotlinx.coroutines.delay(1500)
+                    call(path, action.body, timeoutMs, user)
+                }
+                val state = out.get("state") as? JsonObject
+                if (path == "deck" && !deckConfirmed(action.body, out["deck"] as? JsonObject))
+                    throw Failure("unconfirmed", "Couldn’t confirm the save. Check your Play decks before trying again.")
+                // A deck edit is followed by refresh(). A quest swap returns only counters.
+                if (path != "deck" && path != "reroll" && state?.get("wallet") !is JsonObject ||
+                    path == "reroll" && out.get("counters") !is JsonObject || path == "open" && out.get("pack") !is JsonObject)
+                    throw Failure("unconfirmed", "Couldn’t confirm the result. Refresh your collection before trying again.")
+                if (path == "reroll") updateCounters(out["counters"].asJsonObject, user)
+                state?.let {
+                    val next = keep(it, extra(out))
+                    (out.get("counters") as? JsonObject)?.let { counters -> next.add("counters", counters) }
+                    set(next, user)
+                }
+                out
+            }
+        } catch (e: Failure) {
+            if (e.code in setOf("unconfirmed", "pack_not_found") || e.retryable && e.code != "sign_in") {
+                // A lost response can still mean a debit. Reconcile with GET only, keeping the action busy.
+                lock.withLock { if (Account.session.value?.userId == action.user) refreshFor(action.user, reconcileOnly = true) }
+            }
+            synchronized(this) { if (action in actions && Account.session.value?.userId == user) _error.value = e }
+            throw e
+        } finally {
+            synchronized(this) { if (actions.remove(action)) _busy.value = actions.firstOrNull()?.label.orEmpty() }
+        }
     }
 
     /** The day's one free quest swap (route reroll): an unfinished easy or hard daily is replaced. Answers {counters}. [scope]/[id] are for the weekly swap once the server has it. */
     suspend fun reroll(level: String, scope: String? = null, id: String? = null) {
-        val out = run("reroll", "reroll", JsonObject().apply { if (scope == null) addProperty("level", level); scope?.let { addProperty("scope", it) }; id?.let { addProperty("id", it) }; addProperty("tz", tz) })
-        out.get("counters")?.let { c -> val base = _state.value?.deepCopy() ?: JsonObject(); base.add("counters", c); set(base) }
+        run("reroll", "reroll", JsonObject().apply { if (scope == null) addProperty("level", level); scope?.let { addProperty("scope", it) }; id?.let { addProperty("id", it) }; addProperty("tz", tz) })
     }
 
     /**
@@ -222,12 +343,13 @@ object Progress {
      * pack that came back unopened for a passing reason is tried once more by itself; the server never spends a pack on
      * a failed roll.
      */
+    private val RETRY_OPEN = setOf("offline", "cards_unavailable", "http_502", "http_503", "http_504", "http_500")
     suspend fun open(id: String): JsonObject {
+        val user = Account.session.value?.userId
         val body = JsonObject().apply { addProperty("id", id); addProperty("tz", tz) }
-        return try { run("open:$id", "open", body, timeoutMs = 60000, extra = ::landsFrom) } catch (e: Failure) {
-            if (e.code !in setOf("offline", "cards_unavailable", "http_502", "http_503", "http_504", "http_500")) { reportOpen(id, e); throw e }
-            kotlinx.coroutines.delay(1500)
-            try { run("open:$id", "open", body, timeoutMs = 60000, extra = ::landsFrom) } catch (again: Failure) { reportOpen(id, again); throw again }
+        return try { run("open:$id", "open", body, timeoutMs = 60000, user = user, extra = ::landsFrom) } catch (e: Failure) {
+            if (e.code != "busy" && Account.session.value?.userId == user) reportOpen(id, e)
+            throw e
         }
     }
     /** Land styles a pack unlocked (out.landStyles) join the styles, newest first, as play_styles lists them (play-econ-client.js open). */
@@ -261,7 +383,7 @@ object Progress {
         JsonObject().apply { out.get("styles")?.let { add("styles", it) }; out.get("secretLairStore")?.let { add("secretLairStore", it) } } }
     suspend fun precon(file: String, format: String) = run("precon", "precon", JsonObject().apply { addProperty("file", file); addProperty("format", format) })
     /** Land styles (LandStyles.kt): craft one for its seal; pick one as the account's default for its land ([all]: every saved deck too). */
-    suspend fun landCraft(id: String) = run("landcraft:$id", "landcraft", JsonObject().apply { addProperty("id", id) }) { out ->
+    suspend fun landCraft(id: String) = run("landcraft:$id", "landcraft", JsonObject().apply { addProperty("id", id); addProperty("tz", tz) }) { out ->
         JsonObject().apply { out.get("styles")?.let { add("styles", it) } } }
     suspend fun landStyle(id: String, all: Boolean) = run("landstyle:$id", "landstyle", JsonObject().apply { addProperty("id", id); addProperty("all", all) }) { out ->
         JsonObject().apply { out.get("styles")?.let { add("styles", it) } } }
@@ -271,10 +393,43 @@ object Progress {
         JsonObject().apply { addProperty("kind", kind); addProperty("id", id); step?.let { addProperty("step", it) }; addProperty("tz", tz) },
         extra = { out -> JsonObject().apply { out.get("claimed")?.let { add("claimed", it) } } })
     /** Saves a Play deck on the server, then reloads the state (the web's saveDeck). */
-    suspend fun saveDeck(deck: JsonObject): JsonElement? { val out = run("deck", "deck", deck); refresh(); return out.get("deck") }
+    suspend fun saveDeck(deck: JsonObject): JsonObject {
+        val rows = deck["cards"] as? JsonArray
+        if (rows != null && (rows.size() > 250 || rows.any { r ->
+                val row = r as? JsonObject
+                row == null || (row["qty"] as? com.google.gson.JsonPrimitive)?.asString?.toIntOrNull() !in 1..250 ||
+                    (row["name"] as? com.google.gson.JsonPrimitive)?.asString?.length !in 1..160
+            })) throw Failure("deck_size", "Check the deck before saving. Play supports up to 250 rows and 250 copies per row.")
+        val user = Account.session.value?.userId
+        val out = run("deck", "deck", deck, user = user)
+        lock.withLock { if (user != null && Account.session.value?.userId == user) refreshFor(user, reconcileOnly = true) }
+        if (user != Account.session.value?.userId) throw Failure("sign_in", MESSAGES.getValue("sign_in"))
+        return out["deck"].asJsonObject
+    }
+
+    /** play_save_deck returns the saved row, or {deleted: id} on deletion. */
+    private fun deckConfirmed(sent: JsonObject, reply: JsonObject?): Boolean {
+        reply ?: return false
+        val id = sent["id"]?.takeIf { it.isJsonPrimitive }?.asString?.takeIf { it.isNotBlank() }
+        if (sent["delete"]?.asBoolean == true) return id != null && reply["deleted"] == sent["id"]
+        val saved = (reply["id"] as? com.google.gson.JsonPrimitive)?.asString?.takeIf { it.isNotBlank() } ?: return false
+        if (id != null && saved != id) return false
+        val original = sent["cards"] as? JsonArray ?: return false
+        val accepted = reply["cards"] as? JsonArray ?: return false
+        return original.size() == accepted.size() && (0 until original.size()).all { i ->
+            val a = original[i].asJsonObject
+            val b = accepted[i] as? JsonObject ?: return@all false
+            a["name"] == b["name"] && a["qty"] == b["qty"] && (a["board"]?.asString == "side") == (b["board"]?.asString == "side") &&
+                (a["id"]?.takeIf { it.isJsonPrimitive }?.asString?.length != 36 || a["id"] == b["id"])
+        }
+    }
 
     internal fun setForTest(state: JsonObject?, deeds: JsonObject?) { _state.value = state; _deeds.value = deeds }
-    fun clear() { dev.cardstashy.nativeplay.ui.AchievementToasts.reset(); _deeds.value = null; _state.value = null; _story.value = null; _error.value = null }
+    @Synchronized fun clear() {
+        dev.cardstashy.nativeplay.ui.AchievementToasts.reset()
+        actions.clear()
+        _deeds.value = null; _state.value = null; _story.value = null; _error.value = null; _busy.value = ""
+    }
 
     val MESSAGES = mapOf(
         "sign_in" to "Sign in to use your Play collection.",
@@ -313,7 +468,7 @@ object PlayMath {
     data class Totals(val total: Int, val earned: Int, val ready: Int)
     data class StoryHome(val act: Int, val won: Int, val done: Boolean)
 
-    private fun JsonObject.int(k: String) = get(k)?.takeIf { it.isJsonPrimitive }?.asDouble?.toInt() ?: 0
+    private fun JsonObject.int(k: String) = get(k)?.takeIf { it.isJsonPrimitive }?.asString?.toDoubleOrNull()?.takeIf { it.isFinite() }?.toInt() ?: 0
 
     fun purse(state: JsonObject?): Purse? {
         val w = state?.get("wallet") as? JsonObject ?: return null

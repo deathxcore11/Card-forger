@@ -40,7 +40,8 @@ object PadCursor {
     internal var shown by mutableStateOf(false)
     internal var lastMove by mutableStateOf(0L)
 
-    private var root: View? = null
+    private var rootRef: java.lang.ref.WeakReference<View>? = null
+    private val root: View? get() = rootRef?.get()
     private var lx = 0f; private var ly = 0f; private var rx = 0f; private var ry = 0f
     private var running = false
     private var lastFrame = 0L
@@ -48,7 +49,26 @@ object PadCursor {
     private var target: SemanticsNode? = null
     private var targetBounds: Rect? = null
 
-    fun attach(decor: View) { root = decor }
+    fun attach(decor: View) {
+        if (root === decor) return
+        root?.let(::detach)
+        rootRef = java.lang.ref.WeakReference(decor)
+    }
+
+    /** An old window can finish stopping after the replacement has already attached. */
+    fun detach(decor: View) {
+        if (root !== decor) return
+        if (running) Choreographer.getInstance().removeFrameCallback(tick)
+        main.removeCallbacksAndMessages(SETTLE)
+        cancelHold()
+        drag?.let { touch(android.view.MotionEvent.ACTION_CANCEL, it) }
+        rootRef = null
+        drag = null; dragging = false; speed = 0f; axisX = false
+        lx = 0f; ly = 0f; rx = 0f; ry = 0f
+        running = false; lastFrame = 0L; frame = 0
+        target = null; targetBounds = null; snapArmed = false; snapAt = 0L; stepAt = 0L
+        pos = null; shown = false; lastMove = 0L
+    }
 
     private const val DEAD = .18f
 
@@ -63,6 +83,13 @@ object PadCursor {
      * answer that way (the same list the d-pad walks), again every [SNAP_REPEAT_MS] while it is held, and once more on each new push.
      */
     var snap: ((Offset) -> Boolean)? = null
+        set(value) {
+            if ((field == null) != (value == null)) {
+                lx = 0f; ly = 0f; shown = false
+                target = null; targetBounds = null; snapArmed = false; snapAt = 0L
+            }
+            field = value
+        }
     private var snapArmed = false; private var snapAt = 0L
     internal const val SNAP_PUSH = .5f
     internal const val SNAP_REPEAT_MS = 220L
@@ -180,7 +207,14 @@ object PadCursor {
         if (!shown || SystemClock.uptimeMillis() - lastMove > 3500) return false
         val id = target?.id ?: return false
         // Read it fresh: the one kept from aim() was taken before the ring moved onto it, so it never read as focused.
-        val t = nodes()?.firstOrNull { it.id == id } ?: return false
+        val p = pos ?: return false
+        val all = nodes() ?: return false
+        val top = all.indexOfLast { it.config.getOrNull(PadCover) == true && it.boundsInWindow.contains(p) }
+        val t = all.firstOrNull { it.id == id }
+        if (t == null || !t.boundsInWindow.contains(p) || (top >= 0 && all.indexOf(t) <= top)) {
+            target = null; targetBounds = null
+            return true
+        }
         if (t.config.getOrNull(SemanticsProperties.Focused) == true || t.config.getOrNull(SemanticsActions.RequestFocus) != null) return false
         val click = t.config.getOrNull(SemanticsActions.OnClick)?.action ?: return false
         lastMove = SystemClock.uptimeMillis()
@@ -336,15 +370,30 @@ object PadCursor {
         return if (dir > 0) v >= m - .5f else v <= .5f
     }
 
+    private var held: Drag? = null
+    private fun cancelHold() {
+        val d = held ?: return
+        held = null
+        main.removeCallbacksAndMessages(d)
+        touch(android.view.MotionEvent.ACTION_CANCEL, d)
+    }
+
     /** Select: a long press on the middle of what the ring is on, so its hold-down quick menu opens as it does under a finger. */
     fun holdFocused() {
         val all = nodes() ?: return
         val f = all.lastOrNull { it.config.getOrNull(SemanticsProperties.Focused) == true } ?: return
         val b = f.boundsInRoot; if (b.width <= 0f || b.height <= 0f) return
+        cancelHold()
         val d = Drag(SystemClock.uptimeMillis(), b.center.x, b.center.y, horizontal = false, scroller = -1)
+        held = d
         touch(android.view.MotionEvent.ACTION_DOWN, d)
         val hold = android.view.ViewConfiguration.getLongPressTimeout().toLong() + 120
-        main.postDelayed({ touch(android.view.MotionEvent.ACTION_UP, d) }, hold)
+        main.postAtTime({
+            if (held === d) {
+                held = null
+                touch(android.view.MotionEvent.ACTION_UP, d)
+            }
+        }, d, d.down + hold)
     }
 
     private fun nodes(): List<SemanticsNode>? {

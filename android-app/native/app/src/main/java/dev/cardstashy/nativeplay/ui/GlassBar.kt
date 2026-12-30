@@ -68,7 +68,7 @@ internal class BarItem(val label: String, val glyph: Glyph, val fly: String? = n
  * [fade]: the page above it scrolls, so its end goes dark under the bar instead of being cut by it.
  */
 @Composable
-internal fun GlassBar(key: String, items: List<BarItem>, active: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, slim: Boolean = false, upright: Boolean = false, fade: Boolean = true, dark: Boolean = true, gold: Color = if (dark) BarGold else Site.Gold, ground: Color = Color(0xFF0B0D12)) {
+internal fun GlassBar(key: String, items: List<BarItem>, active: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, slim: Boolean = false, upright: Boolean = false, fade: Boolean = true, dark: Boolean = true, gold: Color = if (dark) BarGold else Site.Gold, ground: Color = PlayColors.Bleed) {
     val ctx = LocalContext.current
     val still = Motion.still || remember { Playmats.reduced(ctx) }
     val from = remember { (BarMemory.at[key] ?: active).takeIf { it in items.indices } ?: active }
@@ -102,8 +102,8 @@ internal fun GlassBar(key: String, items: List<BarItem>, active: Int, onSelect: 
     }
 }
 
-private val BarGold = Color(0xFFEFC775)
-private val BarRest = Color(0xFFA9A599)
+private val BarGold = PlayColors.Coin
+private val BarRest = PlayColors.NavMuted
 
 /** Where each bar's line was last seen, for the next page's copy of the same bar. */
 internal object BarMemory { val at = java.util.concurrent.ConcurrentHashMap<String, Int>() }
@@ -127,7 +127,7 @@ private fun BarCell(item: BarItem, on: Boolean, slim: Boolean, dark: Boolean, go
         }
     }
     val word = @Composable {
-        Text(item.label, Modifier.wrapContentWidth(unbounded = true), maxLines = 1, softWrap = false, style = TextStyle(fontFamily = Site.Manrope, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, fontSize = if (slim) 13.sp else 11.sp, letterSpacing = .2.sp, color = if (on) (if (dark) Color(0xFFF7F0E0) else Site.Text) else rest))
+        Text(item.label, Modifier.wrapContentWidth(unbounded = true), maxLines = 1, softWrap = false, style = TextStyle(fontFamily = Site.Manrope, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, fontSize = if (slim) 13.sp else 11.sp, letterSpacing = .2.sp, color = if (on) (if (dark) PlayColors.Cream else Site.Text) else rest))
     }
     val tap = modifier.clickable(press, PadFocus.Ring, onClick = onClick).semantics { contentDescription = item.label; selected = on; role = Role.Tab }
     if (slim) Row(tap, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) { symbol(20.dp); word() }

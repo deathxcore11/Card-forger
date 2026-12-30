@@ -3,6 +3,7 @@ package dev.cardstashy.nativeplay.ui
 import android.content.Context
 import com.google.gson.JsonObject
 import dev.cardstashy.nativeplay.account.Account
+import dev.cardstashy.nativeplay.account.replaceTextAtomically
 import dev.cardstashy.nativeplay.account.Decks
 import dev.cardstashy.nativeplay.collection.CollectionEngine
 import dev.cardstashy.nativeplay.collection.WorkspaceSync
@@ -32,26 +33,36 @@ internal object CollectionWrites {
 
     /** dialog.js ask: a question the player answers before the write runs; yes taps again with confirmed (or runs [then]). */
     data class Ask(val question: String, val kind: String, val data: JsonObject, val then: (suspend () -> Unit)? = null, val after: ((JsonObject) -> Unit)? = null,
-                   val site: SiteAsk? = null)
+                   val site: SiteAsk? = null, val owner: String? = Account.session.value?.userId)
     /** dialog.js open's own title, buttons and danger, when a site handler asked (the engine's siteRun). */
     data class SiteAsk(val title: String, val ok: String, val cancel: String, val danger: Boolean)
     private val _ask = MutableStateFlow<Ask?>(null); val ask: StateFlow<Ask?> = _ask
     fun answer(yes: Boolean, context: Context, scope: kotlinx.coroutines.CoroutineScope) {
-        val a = _ask.value ?: return; _ask.value = null
-        if (yes) scope.launch { a.then?.invoke() ?: act(context, a.kind, a.data.deepCopy().apply { addProperty("confirmed", true) }, a.after) }
+        val a = _ask.value ?: return
+        if (!_ask.compareAndSet(a, null) || !yes) return
+        scope.launch {
+            if (a.owner != Account.session.value?.userId) return@launch
+            a.then?.invoke() ?: act(context, a.kind, a.data.deepCopy().apply { addProperty("confirmed", true) }, a.after)
+        }
     }
     /** dialog.js askText(question, value): the words typed (trimmed), or null for Cancel. One at a time. */
     data class AskText(val question: String, val value: String, val reply: kotlinx.coroutines.CompletableDeferred<String?> = kotlinx.coroutines.CompletableDeferred())
     val askingText = MutableStateFlow<AskText?>(null)
     suspend fun askText(question: String, value: String): String? {
-        val a = AskText(question, value); askingText.value = a
-        return try { a.reply.await() } finally { if (askingText.value === a) askingText.value = null }
+        val a = AskText(question, value)
+        if (!askingText.compareAndSet(null, a)) return null
+        return try { a.reply.await() } finally { askingText.compareAndSet(a, null) }
     }
     /** dialog.js ask(question) for anything else: [then] runs on yes. */
     fun confirm(question: String, then: suspend () -> Unit) { _ask.value = Ask(question, "", JsonObject(), then) }
 
     /** The account panel's "Choose which copy to keep" (app.js A.syncDecide): the sheet is open. */
     val deciding = MutableStateFlow(false)
+
+    /** The choice must survive dismissal of its sheet, and applies only to the exact copy shown. */
+    fun chooseCopy(app: Context, choice: String, expected: WorkspaceSync.Pending) {
+        bg.launch { WorkspaceSync.resolve(app, choice, expected) }
+    }
 
     internal fun askForTest(a: Ask?) { _ask.value = a }
 
@@ -63,7 +74,7 @@ internal object CollectionWrites {
 
     /** The sync's way into the engine: this device's copy, loaded when the engine doesn't hold it. */
     fun init() {
-        WorkspaceSync.ensureEngine = { c, u -> Account.session.value?.userId == u && ensureCollection(c, u, true, Decks.fullRevision.value) }
+        WorkspaceSync.ensureEngine = { c, u -> Account.session.value?.userId == u && ensureCollectionLocked(c, u, true, Decks.fullRevision.value) }
         WorkspaceSync.engineHolds = { u, rev -> HomeCache.loaded = "$u|$rev" }
     }
 
@@ -76,7 +87,7 @@ internal object CollectionWrites {
     suspend fun act(context: Context, kind: String, data: JsonObject, after: ((JsonObject) -> Unit)? = null): Boolean = actSaying(context, kind, data, {}, after)
     /** [act] for a tap whose handler says how it is going ([onStep]: "Checking 2/9…", a status line it writes). */
     suspend fun actSaying(context: Context, kind: String, data: JsonObject, onStep: (String) -> Unit, after: ((JsonObject) -> Unit)? = null): Boolean {
-        pendingAsk = Ask("", kind, data, after = after)
+        val request = Ask("", kind, data, after = after)
         val r = commitAct(context, kind, data, when (kind) { in CHECK_ACTS -> 600_000; in LONG_ACTS -> 120_000; else -> 15_000 }, onStep) ?: return false
         // The words the handler left on the page last (tcg.js's #tImpStatus: "Paste a list first.", what wasn't found).
         r["texts"]?.takeIf { it.isJsonObject }?.asJsonObject?.entrySet()?.lastOrNull()?.value?.takeIf { it.isJsonPrimitive }?.asString?.let(onStep)
@@ -88,7 +99,7 @@ internal object CollectionWrites {
             runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(u)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }
         // A file it downloaded (tcg.js A.tExportColl): saved to Downloads, as the browser saves it.
         r["downloaded"]?.takeIf { it.isJsonObject }?.asJsonObject?.let { f -> saveFile(context, f) }
-        val saved = done(r)
+        val saved = done(r, request)
         if (kind == "addDelete" && saved) adding.value = null
         if (saved) { settleLater(context); after?.invoke(r) }
         return saved
@@ -99,10 +110,10 @@ internal object CollectionWrites {
      * button) instead of a toast on top of that button. Saved, or not with the reason when the engine gave one.
      */
     suspend fun actTelling(context: Context, kind: String, data: JsonObject, after: ((JsonObject) -> Unit)? = null): Pair<Boolean, String?> {
-        pendingAsk = Ask("", kind, data, after = after)
+        val request = Ask("", kind, data, after = after)
         val r = commitAct(context, kind, data, 30_000) ?: return false to null
         r["error"]?.takeIf { it.isJsonPrimitive }?.asString?.takeIf { it.isNotBlank() }?.let { return false to it }
-        val saved = done(r)
+        val saved = done(r, request)
         if (saved) { settleLater(context); after?.invoke(r) }
         return saved to null
     }
@@ -118,21 +129,65 @@ internal object CollectionWrites {
     private suspend fun commitAct(context: Context, kind: String, data: JsonObject, ms: Long = 15_000, onStep: (String) -> Unit = {}): JsonObject? {
         val s = Account.session.value ?: run { show("Sign in to save cards to your collection."); return null }
         val app = context.applicationContext
+        // Review prices use the collection engine, independently of the camera's own AI token.
+        val token = if (kind == "scanCondition") Account.tokenFor(s.userId) else null
         return WorkspaceSync.lock.withLock {
-            if (!ensureCollection(app, s.userId, true, Decks.fullRevision.value)) return null.also { show("Your collection is still loading. Try again in a moment.") }
+            if (!ensureCollectionLocked(app, s.userId, true, Decks.fullRevision.value)) return null.also { show("Your collection is still loading. Try again in a moment.") }
+            if (kind == "scanCondition") {
+                if (Account.session.value?.userId != s.userId) return null
+                CollectionEngine.auth(token)
+            }
             val r = CollectionEngine.act(kind, data, ms, onStep)
+            if (Account.session.value?.userId != s.userId) return null
             // The recovery copy a whole-workspace replacement keeps first, before the new copy is written (app.js replaceWorkspace:
             // RECOVERY and the Recovery journal, Settings > Backup's Earlier saves).
-            r["recovery"]?.takeIf { it.isJsonPrimitive }?.asString?.let { t -> withContext(Dispatchers.IO) { keepRecovery(app, s.userId, t, kind) } }
-            if ((r["writes"]?.asInt ?: 0) > 0 || CollectionEngine.bg() > 0) { val text = CollectionEngine.saved(); withContext(Dispatchers.IO) { WorkspaceSync.wroteLocally(app, s.userId, text) } }
-            r
+            r["recovery"]?.takeIf { it.isJsonPrimitive }?.asString?.let { t ->
+                val kept = withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) { keepRecovery(app, s.userId, t, kind) }
+                if (!kept) {
+                    discardEdit(app, s.userId)
+                    return JsonObject().apply { addProperty("error", "Couldn’t save a recovery copy. Your collection hasn’t changed. Check available storage and try again.") }
+                }
+            }
+            committed(app, s.userId, r).takeIf { Account.session.value?.userId == s.userId }
         }
     }
 
+    /** No UI action, follow-up or success feedback should see an edit the device could not keep. */
+    private suspend fun persist(context: Context, user: String): String? = withContext(kotlinx.coroutines.NonCancellable) {
+        val app = context.applicationContext
+        val text = CollectionEngine.saved()
+        try {
+            withContext(Dispatchers.IO) {
+                if (Account.session.value?.userId == user) WorkspaceSync.wroteLocally(app, user, text)
+            }
+            null
+        } catch (_: java.io.IOException) {
+            // The script has already mutated its working copy. Discard that edit before a retry or background push.
+            discardEdit(app, user)
+            "Couldn’t save on this device. Check available storage and try again."
+        }
+    }
+
+    private suspend fun discardEdit(app: Context, user: String) = withContext(kotlinx.coroutines.NonCancellable) {
+        if (Account.session.value?.userId == user) {
+            HomeCache.loaded = null
+            runCatching { ensureCollectionLocked(app, user, true, Decks.fullRevision.value) }
+        }
+    }
+
+    private suspend fun committed(app: Context, user: String, result: JsonObject): JsonObject {
+        if ((result["writes"]?.asInt ?: 0) > 0 || CollectionEngine.bg() > 0) {
+            persist(app, user)?.let { error -> return JsonObject().apply { addProperty("error", error) } }
+        }
+        return result
+    }
+
     /** [text] (the workspace a write replaced) as RECOVERY (recovery-<user>.json) and in the Recovery journal. */
-    internal fun keepRecovery(app: Context, u: String, text: String, kind: String) {
-        runCatching { java.io.File(Decks.deviceFile(app, u).parentFile, "recovery-$u.json").writeText(text) }
-        runCatching { dev.cardstashy.nativeplay.collection.RecoveryJournal.append(app, u, text, "Before workspace replacement", kind) }
+    internal fun keepRecovery(app: Context, u: String, text: String, kind: String): Boolean {
+        val file = java.io.File(app.filesDir, "recovery-$u.json")
+        val single = runCatching { file.replaceTextAtomically(text) }.isSuccess
+        val journal = runCatching { dev.cardstashy.nativeplay.collection.RecoveryJournal.append(app, u, text, "Before workspace replacement", kind) }.isSuccess
+        return single || journal
     }
 
     /**
@@ -142,10 +197,11 @@ internal object CollectionWrites {
     fun settleLater(context: Context) {
         val app = context.applicationContext
         settling?.cancel()
-        settling = bg.launch { CollectionEngine.settle(20_000); keepBackground(app) }
+        val user = Account.session.value?.userId ?: return
+        settling = bg.launch { CollectionEngine.settle(20_000); keepBackground(app, user) }
     }
     private val bg = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
-    private var settling: kotlinx.coroutines.Job? = null
+    @Volatile private var settling: kotlinx.coroutines.Job? = null
     /**
      * app.js refreshMagicCollectionPrices, as the Magic Collection view runs it: a day-old card's data read again (today's prices and its
      * TCGplayer number, which the condition prices and "Find this condition on TCGplayer" need). The catalog and the printings saved
@@ -153,9 +209,11 @@ internal object CollectionWrites {
      */
     suspend fun refreshMagicPrices(context: Context) {
         val app = context.applicationContext
+        val user = Account.session.value?.userId ?: return
         val r = runCatching { CollectionEngine.pricesRefresh(false) }.getOrNull()
+        if (Account.session.value?.userId != user) return
         keepCatalog(app)
-        keepBackground(app)
+        keepBackground(app, user)
         if (r?.getAsJsonObject("result")?.get("refreshed")?.asInt ?: 0 > 0) _written.value++
     }
     /**
@@ -165,14 +223,23 @@ internal object CollectionWrites {
      */
     fun keepThen(context: Context, then: () -> Unit) {
         val app = context.applicationContext
-        bg.launch { runCatching { keepBackground(app) }; withContext(Dispatchers.Main) { then() } }
+        val user = Account.session.value?.userId
+        bg.launch {
+            if (!keepBackground(app, user)) return@launch
+            withContext(Dispatchers.Main) { if (Account.session.value?.userId == user) then() }
+        }
     }
     /** Saves the engine made outside a tap (condition quotes on lots) go to this device's copy and the account. */
-    suspend fun keepBackground(context: Context) {
-        val s = Account.session.value ?: return
+    suspend fun keepBackground(context: Context, user: String? = Account.session.value?.userId): Boolean {
+        user ?: return true
+        fun current() = Account.session.value?.userId == user && HomeCache.loaded?.substringBefore('|') == user
         WorkspaceSync.lock.withLock {
-            // The file write off Main: refreshMagicPrices runs this from the page.
-            if (CollectionEngine.bg() > 0) { val text = CollectionEngine.saved(); withContext(Dispatchers.IO) { WorkspaceSync.wroteLocally(context.applicationContext, s.userId, text) }; _written.value++ }
+            if (!current()) return false
+            if (CollectionEngine.bg() <= 0) return true
+            persist(context, user)?.let { error -> if (current()) show(error); return false }
+            if (!current()) return false
+            _written.value++
+            return true
         }
     }
 
@@ -232,7 +299,7 @@ internal object CollectionWrites {
     suspend fun deckPickModel(context: Context, game: String): JsonObject? {
         val s = Account.session.value ?: return null.also { show("Sign in to save cards to your collection.") }
         return WorkspaceSync.lock.withLock {
-            if (!ensureCollection(context.applicationContext, s.userId, true, Decks.fullRevision.value)) return null.also { show("Your collection is still loading. Try again in a moment.") }
+            if (!ensureCollectionLocked(context.applicationContext, s.userId, true, Decks.fullRevision.value)) return null.also { show("Your collection is still loading. Try again in a moment.") }
             CollectionEngine.deckPick(game)
         }
     }
@@ -260,8 +327,8 @@ internal object CollectionWrites {
     private suspend fun withCollection(context: Context, run: suspend () -> JsonObject): JsonObject? {
         val s = Account.session.value ?: return null.also { show("Sign in to save cards to your collection.") }
         return WorkspaceSync.lock.withLock {
-            if (!ensureCollection(context.applicationContext, s.userId, true, Decks.fullRevision.value)) return null.also { show("Your collection is still loading. Try again in a moment.") }
-            run()
+            if (!ensureCollectionLocked(context.applicationContext, s.userId, true, Decks.fullRevision.value)) return null.also { show("Your collection is still loading. Try again in a moment.") }
+            run().takeIf { Account.session.value?.userId == s.userId }
         }
     }
     /**
@@ -275,7 +342,7 @@ internal object CollectionWrites {
     suspend fun flowWorkspace(context: Context): String? {
         val s = Account.session.value ?: return null.also { show("Sign in to save cards to your collection.") }
         return WorkspaceSync.lock.withLock {
-            if (!ensureCollection(context.applicationContext, s.userId, true, Decks.fullRevision.value)) return null.also { show("Your collection is still loading. Try again in a moment.") }
+            if (!ensureCollectionLocked(context.applicationContext, s.userId, true, Decks.fullRevision.value)) return null.also { show("Your collection is still loading. Try again in a moment.") }
             CollectionEngine.flowWorkspace()
         }
     }
@@ -288,26 +355,16 @@ internal object CollectionWrites {
         runCatching { withContext(Dispatchers.IO) { download(context.applicationContext, name, text) } }
             .onSuccess { show("Saved $name to Downloads.") }.onFailure { show("Couldn’t save $name.") }
     }
-    private fun saveText(c: Context, name: String, text: String) {
-        val bytes = text.toByteArray()
-        if (android.os.Build.VERSION.SDK_INT >= 29) {
-            val r = c.contentResolver
-            val v = android.content.ContentValues().apply {
-                put(android.provider.MediaStore.Downloads.DISPLAY_NAME, name); put(android.provider.MediaStore.Downloads.MIME_TYPE, if (name.endsWith(".csv", true)) "text/csv" else if (name.endsWith(".json", true)) "application/json" else "text/plain")
-                put(android.provider.MediaStore.Downloads.IS_PENDING, 1)
-            }
-            val uri = r.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v) ?: error("Couldn’t save the file.")
-            r.openOutputStream(uri)!!.use { it.write(bytes) }
-            r.update(uri, android.content.ContentValues().apply { put(android.provider.MediaStore.Downloads.IS_PENDING, 0) }, null, null)
-        } else java.io.File(c.getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS) ?: c.filesDir, name).writeBytes(bytes)
-    }
+    private fun saveText(c: Context, name: String, text: String) = WorkspaceSync.saveDownload(c, name, text)
 
     /** A Yu-Gi-Oh! or Pokémon card's Add to collection (tcg.js A.tOwn): the button's dataset and its game; [saved] repaints what opened it, [closeAll] is the ✕ (the card page goes too). */
     data class TcgAddOpen(val req: JsonObject, val saved: () -> Unit = {}, val closeAll: () -> Unit = {}, val id: Long = System.nanoTime())
     val tAdding = MutableStateFlow<TcgAddOpen?>(null)
     /** tcgAddSheet's model from this device's collection, the condition feed signed in. Null (with a toast) when it can't open. */
     suspend fun tAddModel(context: Context, req: JsonObject): JsonObject? {
-        val token = Account.token()
+        val user = Account.session.value?.userId ?: return null.also { show("Sign in to save cards to your collection.") }
+        val token = Account.tokenFor(user)
+        if (Account.session.value?.userId != user) return null
         return withCollection(context) { CollectionEngine.auth(token); CollectionEngine.tAddOpen(req) }
     }
     fun tAddClosed(ctx: Int) { bg.launch { CollectionEngine.tAddClose(ctx) } }
@@ -342,7 +399,7 @@ internal object CollectionWrites {
     suspend fun showcaseRepair(context: Context, items: com.google.gson.JsonArray): com.google.gson.JsonArray {
         val s = Account.session.value ?: return com.google.gson.JsonArray()
         return runCatching { WorkspaceSync.lock.withLock {
-            if (!ensureCollection(context.applicationContext, s.userId, true, Decks.fullRevision.value)) null else CollectionEngine.showcaseRepair(items)
+            if (!ensureCollectionLocked(context.applicationContext, s.userId, true, Decks.fullRevision.value)) null else CollectionEngine.showcaseRepair(items)
         } }.getOrNull() ?: com.google.gson.JsonArray()
     }
     suspend fun sharedBinderModel(context: Context, item: JsonObject, page: Int): JsonObject? =
@@ -459,9 +516,9 @@ internal object CollectionWrites {
     suspend fun addModel(context: Context, req: JsonObject): JsonObject? {
         val s = Account.session.value ?: return null.also { show("Sign in to save cards to your collection.") }
         val app = context.applicationContext
-        val token = Account.token()
+        val token = Account.tokenFor(s.userId)
         return WorkspaceSync.lock.withLock {
-            if (!ensureCollection(app, s.userId, true, Decks.fullRevision.value)) return null.also { show("Your collection is still loading. Try again in a moment.") }
+            if (!ensureCollectionLocked(app, s.userId, true, Decks.fullRevision.value)) return null.also { show("Your collection is still loading. Try again in a moment.") }
             CollectionEngine.auth(token)
             CollectionEngine.addOpen(req)
         }
@@ -481,21 +538,21 @@ internal object CollectionWrites {
         val s = Account.session.value ?: return
         val app = context.applicationContext
         val r = WorkspaceSync.lock.withLock {
-            if (!ensureCollection(app, s.userId, true, Decks.fullRevision.value)) return
+            if (!ensureCollectionLocked(app, s.userId, true, Decks.fullRevision.value)) return
             val r = CollectionEngine.undo()
-            if ((r["writes"]?.asInt ?: 0) > 0 || CollectionEngine.bg() > 0) { val text = CollectionEngine.saved(); withContext(Dispatchers.IO) { WorkspaceSync.wroteLocally(app, s.userId, text) } }
-            r
+            if (Account.session.value?.userId != s.userId) return
+            committed(app, s.userId, r)
         }
-        done(r)
+        if (Account.session.value?.userId == s.userId) done(r)
     }
 
-    private fun done(r: JsonObject): Boolean {
+    private fun done(r: JsonObject, request: Ask? = null): Boolean {
         r["error"]?.takeIf { it.isJsonPrimitive }?.asString?.takeIf { it.isNotBlank() }?.let { show(it); return false }
         val writes = r["writes"]?.asInt ?: 0
         r["ask"]?.takeIf { it.isJsonPrimitive }?.asString?.takeIf { it.isNotBlank() }?.let { q ->
             val site = (r["asking"] as? JsonObject)?.let { o -> fun str(k: String) = o[k]?.takeIf { it.isJsonPrimitive }?.asString.orEmpty()
                 SiteAsk(str("title"), str("ok"), str("cancel"), o["danger"]?.takeIf { it.isJsonPrimitive }?.asBoolean == true) }
-            pendingAsk?.let { _ask.value = it.copy(question = q, site = site) }; return false }
+            request?.takeIf { it.owner == Account.session.value?.userId }?.let { _ask.value = it.copy(question = q, site = site) }; return false }
         val toasts = r.getAsJsonArray("toasts")?.mapNotNull { it as? JsonObject }.orEmpty()
         toasts.lastOrNull()?.let { t ->
             val text = t["text"].asString
@@ -509,8 +566,19 @@ internal object CollectionWrites {
         if (writes > 0) _written.value++
         return writes > 0
     }
-    /** The tap a question belongs to, set by [act] just before it runs. */
-    private var pendingAsk: Ask? = null
+    /** Close every account-owned sheet, including callbacks and an unfinished text prompt. Keep device files intact. */
+    fun clear() {
+        settling?.cancel(); settling = null
+        askingText.value?.reply?.complete(null); askingText.value = null
+        _ask.value = null; _toast.value = null; feel.value = null; toastLift.value = 0; deciding.value = false
+        adding.value = null; tAdding.value = null; picking.value = null; alerting.value = null
+        comparing.value = null; judging.value = null; metaDeck.value = null; menu.value = null; building.value = null
+        binder.value = null; binderEditing.value = null; binderHold.value = null
+        batch.value = null; collMenu.value = null; importing.value = null; newDeck.value = null
+        deckImport.value = null; tDeckImport.value = null; tNewDeck.value = null
+        acquiring.value = null; proxySheet.value = null; share.value = null
+        WorkspaceSync.reset()
+    }
 }
 
 /** Gap audit L1 / L2: each control a native page still hands to the website, logged (adb logcat -s SiteHandoff) to list what is left. */

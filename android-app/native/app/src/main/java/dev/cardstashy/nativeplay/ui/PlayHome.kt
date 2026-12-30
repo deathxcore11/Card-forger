@@ -177,7 +177,7 @@ class PlayHomeActions(
 private object P {
     val Ink = Color(0xFFF6EEDB)
     val Copy = Color(0xFFD6DBE2)
-    val Gold = Color(0xFFE8B95B)
+    val Gold = Palette.GoldBright
     val GoldSoft = Color(0xFFE9CF93)
     val CtaEdge = Color(0xFFF6DFA8); val CtaTop = Color(0xFFF2D18E); val CtaBottom = Color(0xFFC99A4B); val CtaInk = Color(0xFF1B1408)
     // settings-theme.css light: page-surface rows, ink and links follow the tokens; text over art keeps Ink.
@@ -186,7 +186,7 @@ private object P {
     val PageSoft: Color get() = if (light) Site.Muted else Color(0xFFC9CED6)
     val PageFaint: Color get() = if (light) Site.Muted else Color(0xFFB9BFC9)
     val Track: Color get() = if (light) Site.Surface2 else Color(0xFF1F2430)
-    val RowBg: Color get() = if (light) Color(0x94FFFFFF) else Color(0x0DFFFFFF); val RowLine: Color get() = if (light) Site.GlassLine else Color(0x1AFFFFFF)
+    val RowBg: Color get() = if (light) Color.White.copy(alpha = .58f) else Color.White.copy(alpha = .05f); val RowLine: Color get() = if (light) Site.GlassLine else Color.White.copy(alpha = .1f)
     val CardLine = Color(0xFF5B4D33)          // color-mix(gold 22-26%, line)
     val Muted: Color get() = Site.Muted
     val Sans = Type.Sans
@@ -251,7 +251,11 @@ fun PlayHome(d: PlayHomeData, top: @Composable () -> Unit, act: PlayHomeActions 
     val remote = remember { StageRemote() }
     Box(Modifier.fillMaxSize().background(Site.Bg)) {
         // The stage's own deck lights the whole page, the menu's glass included (PlayStage.kt); two screens and the old list keep the day's art.
-        if (stage) StageBleed(shown?.cover ?: modeArt("quick")) else if (!HomeTest.noPictures && (AppSettings.glass || AppSettings.theme == "aura")) Ambient(d.ambient)
+        if (stage) {
+            StageBleed(shown?.cover ?: modeArt("quick"))
+            // This page uses the selected deck and its local backdrop, not the daily picture used by Ambient.
+            androidx.compose.runtime.SideEffect { HomeStart.picture.value = true }
+        } else if (!HomeTest.noPictures && (AppSettings.glass || AppSettings.theme == "aura")) Ambient(d.ambient)
         if (!HomeTest.noPictures) LaunchedEffect(d.ambient) { Aura.remember(d.ambient) }
         Column(Modifier.fillMaxSize()) {
             var dash by remember { mutableStateOf(false) }
@@ -298,7 +302,7 @@ fun PlayHome(d: PlayHomeData, top: @Composable () -> Unit, act: PlayHomeActions 
                 val bleed = !dash && !HomeTest.classic && AppSettings.theme != "light"
                 Box(Modifier.fillMaxWidth().then(if (bleed) Modifier.background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .45f), Color.Transparent)))
                     else Modifier.background(Rule.Color.Bar).drawBehind { // light: settings-theme.css .topbar
-                    drawLine(Brush.horizontalGradient(listOf(Color.Transparent, Color(0x80D6AD64), Color.Transparent)), Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
+                    drawLine(Brush.horizontalGradient(listOf(Color.Transparent, Palette.Gold.copy(alpha = .502f), Color.Transparent)), Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
                 }).statusBarsPadding()) {
                     top()
                     // With the room for it, the purse rides in the bar between the brand and the avatar.
@@ -500,7 +504,7 @@ private fun ModeCard(key: String, name: String, copy: String, cta: String, wide:
         Art(modeArt(key), Modifier.matchParentSize(), modeFocus(key))
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color(0x000C0C0E), .34f to Color(0x000C0C0E), .66f to Color(0xB80C0C0E), 1f to Color(0xF20C0C0E))))
         Box(Modifier.matchParentSize().background(Brush.radialGradient(.55f to Color.Transparent, 1f to Color(0x8C0C0C0E))))
-        Box(Modifier.matchParentSize().border(if (key == "quick") 1.5.dp else 1.dp, if (key == "quick") Brush.linearGradient(listOf(Color(0x40E8B95B), P.Gold, Color(0xFFFFF3D0), P.Gold, Color(0x40E8B95B))) else Brush.linearGradient(listOf(P.CardLine, P.CardLine)), shape))
+        Box(Modifier.matchParentSize().border(if (key == "quick") 1.5.dp else 1.dp, if (key == "quick") Brush.linearGradient(listOf(Palette.GoldBright.copy(alpha = .25f), P.Gold, Color(0xFFFFF3D0), P.Gold, Palette.GoldBright.copy(alpha = .25f))) else Brush.linearGradient(listOf(P.CardLine, P.CardLine)), shape))
         if (short != null) Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(name, style = TextStyle(fontFamily = Type.Cinzel, fontWeight = FontWeight.Bold, fontSize = 14.sp, letterSpacing = 0.em, color = P.Ink, shadow = P.shadow), maxLines = 1, softWrap = false)
             GoldCta(cta, Modifier.fillMaxWidth(), radius = 11.dp, onClick = onClick)
@@ -531,8 +535,8 @@ private fun StoryCard(d: PlayHomeData, wide: Boolean, act: PlayHomeActions, shor
                 Text("${a.years}. ${a.line}", style = TextStyle(fontFamily = P.Sans, fontSize = 15.sp, lineHeight = 22.sp, color = Color(0xFFDFE3EA)))
                 Row(Modifier.padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     for (i in 0 until a.battles) { val boss = i == a.battles - 1; val on = i < d.story.won
-                        Box(Modifier.size(if (boss) 30.dp else 22.dp, 8.dp).clip(CircleShape).background(if (on) P.Gold else Color(0x26FFFFFF))
-                            .border(1.dp, if (on) P.Gold else if (boss) Color(0x88D6AD64) else Color(0x22FFFFFF), CircleShape)) }
+                        Box(Modifier.size(if (boss) 30.dp else 22.dp, 8.dp).clip(CircleShape).background(if (on) P.Gold else Color.White.copy(alpha = .15f))
+                            .border(1.dp, if (on) P.Gold else if (boss) Palette.Gold.copy(alpha = .533f) else Color.White.copy(alpha = .133f), CircleShape)) }
                 }
                 // The dots alone read as decoration (Randall 4 Nov): say it in words too.
                 Text(if (d.story.done) "All ${a.battles} battles won" else "${d.story.won} of ${a.battles} battles won",
@@ -651,12 +655,12 @@ private fun FoilBooster(code: String, label: String, f: SetFacts.Set?, modifier:
             }
             // The band: set icon in gold, Cinzel name, PLAY BOOSTER.
             Column(Modifier.align(Alignment.BottomCenter).padding(bottom = h * .055f).fillMaxWidth().heightIn(min = h * (if (mini) .2f else .25f))
-                .background(Brush.verticalGradient(listOf(Color(0xFF0C0E13), Color(0xFF1B1F28)))).drawBehind { drawLine(Color(0x66D6AD64), Offset(0f, 0f), Offset(size.width, 0f), 1.dp.toPx()) }
+                .background(Brush.verticalGradient(listOf(Color(0xFF0C0E13), Color(0xFF1B1F28)))).drawBehind { drawLine(Palette.Gold.copy(alpha = .4f), Offset(0f, 0f), Offset(size.width, 0f), 1.dp.toPx()) }
                 .padding(horizontal = 8.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)) {
                 SetIcon(code, Modifier.size(minOf(w * .22f, 30.dp)))
                 if (!mini) {
                     BandName(label, w, .07f, .082f, w - 16.dp)
-                    Text(if (collector) "COLLECTOR BOOSTER" else "PLAY BOOSTER", style = TextStyle(fontFamily = P.Sans, fontWeight = FontWeight.Bold, fontSize = sp(.05f), letterSpacing = .14.em, color = if (collector) Color(0xFFF3D58C) else Color(0xFFD6AD64)), maxLines = 1)
+                    Text(if (collector) "COLLECTOR BOOSTER" else "PLAY BOOSTER", style = TextStyle(fontFamily = P.Sans, fontWeight = FontWeight.Bold, fontSize = sp(.05f), letterSpacing = .14.em, color = if (collector) Color(0xFFF3D58C) else Palette.Gold), maxLines = 1)
                 }
             }
             // Crimped foil edges top and bottom.
@@ -665,8 +669,8 @@ private fun FoilBooster(code: String, label: String, f: SetFacts.Set?, modifier:
         }
         // Sheen.
         if (collector) CollectorSheen(Modifier.matchParentSize())
-        else Box(Modifier.matchParentSize().background(Brush.linearGradient(.3f to Color.Transparent, .45f to Color(0x26FFFFFF), .6f to Color.Transparent)))
-        Box(Modifier.matchParentSize().border(1.dp, if (collector) Color(0xCCE9C77A) else Color(0x1FFFFFFF), shape))
+        else Box(Modifier.matchParentSize().background(Brush.linearGradient(.3f to Color.Transparent, .45f to Color.White.copy(alpha = .15f), .6f to Color.Transparent)))
+        Box(Modifier.matchParentSize().border(1.dp, if (collector) Color(0xCCE9C77A) else Felt.Track, shape))
     }
 }
 
@@ -676,7 +680,7 @@ private fun ArtShimmer(modifier: Modifier) {
     val t = if (Motion.still) 0.3f else menuLoop(1400).value
     Box(modifier.background(Brush.radialGradient(listOf(Color(0xFF3B4152), Color(0xFF15181F)))).drawBehind {
         val x = (t * 1.6f - .3f) * size.width
-        drawRect(Brush.linearGradient(listOf(Color.Transparent, Color(0x22FFFFFF), Color.Transparent), start = Offset(x - size.width * .3f, 0f), end = Offset(x + size.width * .3f, size.height)))
+        drawRect(Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = .133f), Color.Transparent), start = Offset(x - size.width * .3f, 0f), end = Offset(x + size.width * .3f, size.height)))
     })
 }
 
@@ -747,7 +751,7 @@ internal fun WrappedBooster(code: String, label: String, wrap: Wrap, img: ImageB
                         val nf = if (sub.isBlank()) fs else (vw.value * .034f).coerceIn(11f, 15f)
                         Text(label, style = TextStyle(fontFamily = Site.Body.fontFamily, fontWeight = FontWeight.Bold, fontSize = nf.sp, lineHeight = (nf * 1.15f).sp,
                             letterSpacing = if (sub.isBlank()) TextUnit.Unspecified else .02.em, color = Color(0xFFF5EAD0), textAlign = TextAlign.Center))
-                        if (sub.isNotBlank()) Text(sub, style = TextStyle(fontFamily = Site.Body.fontFamily, fontSize = (fs * .8f).sp, lineHeight = (fs * .8f * 1.15f).sp, letterSpacing = .14.em, color = Color(0xFFD6AD64), textAlign = TextAlign.Center))
+                        if (sub.isNotBlank()) Text(sub, style = TextStyle(fontFamily = Site.Body.fontFamily, fontSize = (fs * .8f).sp, lineHeight = (fs * .8f * 1.15f).sp, letterSpacing = .14.em, color = Palette.Gold, textAlign = TextAlign.Center))
                     }
                 }
                 return@BoxWithConstraints
@@ -760,12 +764,12 @@ internal fun WrappedBooster(code: String, label: String, wrap: Wrap, img: ImageB
                 if (!wrap.iconInNotch) SetIcon(code, Modifier.size(w * (if (mini) .2f else .1f)))
                 if (!mini) {
                     BandName(label, w, .062f, .072f, w * .73f)
-                    Text(if (collector) "COLLECTOR BOOSTER" else "PLAY BOOSTER", style = TextStyle(fontFamily = P.Sans, fontWeight = FontWeight.Bold, fontSize = sp(.046f), letterSpacing = .14.em, color = if (collector) Color(0xFFF3D58C) else Color(0xFFD6AD64)), maxLines = 1)
+                    Text(if (collector) "COLLECTOR BOOSTER" else "PLAY BOOSTER", style = TextStyle(fontFamily = P.Sans, fontWeight = FontWeight.Bold, fontSize = sp(.046f), letterSpacing = .14.em, color = if (collector) Color(0xFFF3D58C) else Palette.Gold), maxLines = 1)
                 }
             }
             // Sheen across wrapper and lettering alike.
             if (collector) { CollectorSheen(Modifier.matchParentSize()); Box(Modifier.matchParentSize().border(1.dp, Color(0xCCE9C77A), RoundedCornerShape(4.dp))) }
-            else Box(Modifier.matchParentSize().background(Brush.linearGradient(.32f to Color.Transparent, .45f to Color(0x1AFFFFFF), .58f to Color.Transparent)))
+            else Box(Modifier.matchParentSize().background(Brush.linearGradient(.32f to Color.Transparent, .45f to Color.White.copy(alpha = .1f), .58f to Color.Transparent)))
         }
     }
 }
@@ -920,10 +924,10 @@ private fun PlainCalendar(d: PlayHomeData) {
         val h = 8.dp + 15.dp + 6.dp + 36.dp * lines + 4.dp * (lines - 1) + 8.dp
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             d.rules.loginWeek.forEachIndexed { i, r ->
-                val on = i < stamp; val sh = RoundedCornerShape(12.dp)
+                val on = i < stamp; val sh = RoundedCornerShape(Rule.Radius.Button)
                 Column(Modifier.weight(1f).height(maxOf(h, 72.dp)).clip(sh)
-                    .background(if (on) Brush.verticalGradient(listOf(Color(0xFF2A2116), Color(0xFF17120D))) else Brush.verticalGradient(listOf(Color(0x05FFFFFF), Color(0x05FFFFFF))))
-                    .border(1.dp, if (on) Color(0x66D6AD64) else Color(0x12FFFFFF), sh).padding(vertical = 8.dp, horizontal = 2.dp),
+                    .background(if (on) Brush.verticalGradient(listOf(Color(0xFF2A2116), Color(0xFF17120D))) else Brush.verticalGradient(listOf(Color.White.copy(alpha = .02f), Color.White.copy(alpha = .02f))))
+                    .border(1.dp, if (on) Palette.Gold.copy(alpha = .4f) else Color.White.copy(alpha = .07f), sh).padding(vertical = 8.dp, horizontal = 2.dp),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("${i + 1}", style = TextStyle(fontFamily = P.Sans, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp, letterSpacing = .04.em, color = if (on) Color(0xFFF3DFB4) else P.Muted))
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -943,10 +947,10 @@ private fun Calendar(d: PlayHomeData) {
     run {
         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp).height(androidx.compose.foundation.layout.IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             d.rules.loginWeek.forEachIndexed { i, r ->
-                val on = i < stamp; val sh = RoundedCornerShape(12.dp)
+                val on = i < stamp; val sh = RoundedCornerShape(Rule.Radius.Button)
                 Column(Modifier.weight(1f).fillMaxHeight().heightIn(min = 72.dp).clip(sh)
-                    .background(if (on) Brush.verticalGradient(listOf(Color(0xFF2A2116), Color(0xFF17120D))) else Brush.verticalGradient(listOf(Color(0x05FFFFFF), Color(0x05FFFFFF))))
-                    .border(1.dp, if (on) Color(0x66D6AD64) else Color(0x12FFFFFF), sh).padding(vertical = 8.dp, horizontal = 2.dp),
+                    .background(if (on) Brush.verticalGradient(listOf(Color(0xFF2A2116), Color(0xFF17120D))) else Brush.verticalGradient(listOf(Color.White.copy(alpha = .02f), Color.White.copy(alpha = .02f))))
+                    .border(1.dp, if (on) Palette.Gold.copy(alpha = .4f) else Color.White.copy(alpha = .07f), sh).padding(vertical = 8.dp, horizontal = 2.dp),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("${i + 1}", style = TextStyle(fontFamily = P.Sans, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp, letterSpacing = .04.em, color = if (on) Color(0xFFF3DFB4) else P.Muted))
                     Rewards(r.copy(xp = 0), column = true, ink = if (on) P.Ink else P.PageInk)
@@ -958,7 +962,7 @@ private fun Calendar(d: PlayHomeData) {
 
 @Composable
 private fun QuestRow(r: PlayMath.QuestRow, reward: PlayRules.Reward, claim: () -> Unit) {
-    Column(Modifier.fillMaxWidth().rowGlass().border(1.dp, if (r.done) Color(0x55D6AD64) else Color.Transparent, rowShape).let { if (r.claimed) it.then(Modifier) else it }
+    Column(Modifier.fillMaxWidth().rowGlass().border(1.dp, if (r.done) Palette.Gold.copy(alpha = .333f) else Color.Transparent, rowShape).let { if (r.claimed) it.then(Modifier) else it }
         .padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(r.quest.label, style = TextStyle(fontFamily = P.Sans, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 21.sp, color = P.PageInk.copy(alpha = if (r.claimed) .6f else 1f)), modifier = Modifier.weight(1f).padding(end = 12.dp))
@@ -1070,34 +1074,47 @@ private fun <T> PackGrid(items: List<T>, cell: @Composable (T) -> Unit) = BoxWit
 private val SEAL_NAME = mapOf("c" to "Common", "u" to "Uncommon", "r" to "Rare", "m" to "Mythic")
 private val FORGE_FROM = mapOf("u" to "c", "r" to "u", "m" to "r")
 
+/** Matches play-econ-rules: zero falls back to the legacy mythic rate or three, with a two-seal minimum. */
+internal fun forgeRatio(config: JsonObject?, to: String): Int {
+    fun rate(value: com.google.gson.JsonElement?) = value?.takeIf { it.isJsonPrimitive }?.asString?.toIntOrNull()?.takeIf { it != 0 }
+    val configured = rate((config?.get("forge") as? JsonObject)?.get(to))
+    val legacy = if (to == "m") rate(config?.get("meltRareToMythic")) else null
+    return maxOf(2, configured ?: legacy ?: 3)
+}
+
 @Composable
 internal fun Forge(s: JsonObject, act: PlayHomeActions) {
     val w = s.get("wallet") as? JsonObject ?: JsonObject()
     fun have(k: String) = w.get("seal_$k").int() ?: 0
-    fun ratio(to: String) = ((s.get("config") as? JsonObject)?.get("forge") as? JsonObject)?.get(to)?.takeIf { it.isJsonPrimitive }?.asInt ?: 3
+    val busy by dev.cardstashy.nativeplay.play.Progress.busy.collectAsState()
+    fun ratio(to: String) = forgeRatio(s.get("config") as? JsonObject, to)
     val shape = RoundedCornerShape(22.dp)
-    Box(Modifier.fillMaxWidth().testShadow(24.dp, shape).clip(shape).background(Brush.verticalGradient(listOf(Color(0xFF1B1611), Color(0xFF120E0B), Color(0xFF2A1A10)))).border(1.dp, Color(0x55D6AD64), shape)) {
+    Box(Modifier.fillMaxWidth().testShadow(24.dp, shape).clip(shape).background(Brush.verticalGradient(listOf(Color(0xFF1B1611), Color(0xFF120E0B), Color(0xFF2A1A10)))).border(1.dp, Palette.Gold.copy(alpha = .333f), shape)) {
         Art("https://api.scryfall.com/cards/named?format=image&version=art_crop&exact=Great+Furnace", Modifier.matchParentSize().let { it }, Alignment.Center)
         Box(Modifier.matchParentSize().background(Color(0xE6140F0B)))
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(.6f to Color.Transparent, 1f to Color(0x55B4501E))))
-        BoxWithConstraints { val narrow = maxWidth < 520.dp
+        BoxWithConstraints {
+        val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+        val narrow = maxWidth < 520.dp * scale
+        val stackActions = maxWidth < 360.dp * scale
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             val purse = @Composable {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for (k in listOf("c", "u", "r", "m")) Column(Modifier.widthIn(min = 44.dp).clip(RoundedCornerShape(12.dp)).background(Color(0x66000000)).border(1.dp, Color(0x14FFFFFF), RoundedCornerShape(12.dp)).padding(horizontal = 8.dp, vertical = 8.dp),
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (k in listOf("c", "u", "r", "m")) Column(Modifier.widthIn(min = 44.dp).clip(RoundedCornerShape(Rule.Radius.Button)).background(Color(0x66000000)).border(1.dp, Color.White.copy(alpha = .08f), RoundedCornerShape(Rule.Radius.Button)).padding(horizontal = 8.dp, vertical = 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) { Icon(SiteIcons.Seals.getValue(k), 22.dp); Num(have(k)) }
                 }
             }
             val headText = @Composable { m: Modifier -> Column(m, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("The Forge", style = P.h2.copy(fontSize = 24.sp, color = Color(0xFFF3DFB4)))
-                Text("Three seals strike one of the next rarity.", style = TextStyle(fontFamily = P.Sans, fontSize = 15.sp, lineHeight = 21.sp, color = Color(0xFFDFD6C6)))
+                Text(if (FORGE_FROM.keys.all { ratio(it) == 3 }) "Three seals strike one of the next rarity." else "Trade seals for one of the next rarity.", style = TextStyle(fontFamily = P.Sans, fontSize = 15.sp, lineHeight = 21.sp, color = Color(0xFFDFD6C6)))
             } }
             if (narrow) { headText(Modifier); purse() } else Row(verticalAlignment = Alignment.Top) { headText(Modifier.weight(1f).padding(end = 12.dp)); purse() }
             for (to in listOf("u", "r", "m")) {
                 val from = FORGE_FROM.getValue(to); val r = ratio(to); val h = have(from); val can = minOf(10, h / r); val lit = if (can > 0) r else h % r
                 val sh = RoundedCornerShape(16.dp)
                 val seals = @Composable {
-                    Row(horizontalArrangement = Arrangement.spacedBy((-4).dp)) { repeat(r) { i -> Icon(SiteIcons.Seals.getValue(from), 18.dp, if (i < lit) null else Color(0xFF3A3632)) } }
+                    if (r <= 4) Row(horizontalArrangement = Arrangement.spacedBy((-4).dp)) { repeat(r) { i -> Icon(SiteIcons.Seals.getValue(from), 18.dp, if (i < lit) null else Color(0xFF3A3632)) } }
+                    else Row(verticalAlignment = Alignment.CenterVertically) { Num(r); Icon(SiteIcons.Seals.getValue(from), 18.dp) }
                     Text("→", style = TextStyle(fontSize = 18.sp, color = if (can > 0) P.Gold else Color(0xFF55504A)))
                     Icon(SiteIcons.Seals.getValue(to), 30.dp, if (can > 0) null else Color(0xFF8A8A8A))
                 }
@@ -1106,12 +1123,16 @@ internal fun Forge(s: JsonObject, act: PlayHomeActions) {
                     Text(if (can > 0) "$can ready to forge" else "${r - h} more ${SEAL_NAME[from]!!.lowercase()} needed", style = TextStyle(fontFamily = P.Sans, fontSize = 13.sp, color = Color(0xFFC9C2B6)))
                 } }
                 val acts = @Composable {
-                    GoldCta("Forge", enabled = can > 0, radius = 22.dp) { act.forge(to, 1) }
-                    if (can > 1) Box(Modifier.heightIn(min = 44.dp).clickable { act.forge(to, can) }.padding(start = 12.dp), contentAlignment = Alignment.Center) { Text("All $can", style = P.link) }
+                    GoldCta("Forge", enabled = can > 0 && busy.isEmpty(), radius = 22.dp) { act.forge(to, 1) }
+                    if (can > 1) Box(Modifier.heightIn(min = 44.dp).clickable(enabled = busy.isEmpty()) { act.forge(to, can) }.padding(start = 12.dp), contentAlignment = Alignment.Center) { Text("All $can", style = P.link.copy(color = P.Gold)) }
                 }
                 val box = Modifier.fillMaxWidth().clip(sh).background(if (can > 0) Brush.horizontalGradient(listOf(Color(0xFF2A1D10), Color(0xFF1A120B))) else Brush.horizontalGradient(listOf(Color(0xCC0E0B09), Color(0xCC0E0B09))))
-                    .border(1.dp, if (can > 0) Color(0x88D6AD64) else Color(0x14FFFFFF), sh).padding(horizontal = 14.dp, vertical = 12.dp)
-                if (narrow) Column(box, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    .border(1.dp, if (can > 0) Palette.Gold.copy(alpha = .533f) else Color.White.copy(alpha = .08f), sh).padding(horizontal = 14.dp, vertical = 12.dp)
+                if (stackActions) Column(box, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) { seals() }
+                    text(Modifier)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { acts() }
+                } else if (narrow) Column(box, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) { seals(); Spacer(Modifier.weight(1f)); acts() }
                     text(Modifier)
                 } else Row(box, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) { seals(); text(Modifier.weight(1f)); acts() }
@@ -1150,7 +1171,7 @@ private fun Decks(s: JsonObject, wide: Boolean, act: PlayHomeActions, lens: Lens
 @Composable
 private fun DeckTile(art: String?, name: String, meta: String, modifier: Modifier, cinzel: Boolean = false, onClick: () -> Unit) {
     val shape = RoundedCornerShape(16.dp)
-    Box(modifier.height(136.dp).testShadow(14.dp, shape).clip(shape).background(Color(0xFF15171C)).border(1.dp, Color(0x1FFFFFFF), shape).clickable(onClick = onClick)) {
+    Box(modifier.height(136.dp).testShadow(14.dp, shape).clip(shape).background(Color(0xFF15171C)).border(1.dp, Felt.Track, shape).clickable(onClick = onClick)) {
         Art(art, Modifier.matchParentSize(), BiasAlignment(0f, -.4f))
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(.35f to Color.Transparent, 1f to Color(0xE60B0C10))))
         Column(Modifier.align(Alignment.BottomStart).padding(16.dp)) {
@@ -1180,12 +1201,12 @@ internal fun Collection(s: JsonObject, act: PlayHomeActions) {
                 val pct = f?.total?.takeIf { it > 0 }?.let { have.toFloat() / it } ?: 0f
                 Column(Modifier.fillMaxWidth().rowGlass().clickable { act.set(code) }.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Box(Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)).background(Color(0x0FFFFFFF)), contentAlignment = Alignment.Center) { SetIcon(code, Modifier.size(34.dp), Color(0xFFE6E8EC)) }
+                        Box(Modifier.size(56.dp).clip(RoundedCornerShape(Rule.Radius.Button)).background(Rule.Color.Glass), contentAlignment = Alignment.Center) { SetIcon(code, Modifier.size(34.dp), Color(0xFFE6E8EC)) }
                         Column(Modifier.weight(1f)) {
                             Text(f?.name ?: code.uppercase(), style = TextStyle(fontFamily = P.Sans, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = P.PageInk))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(code.uppercase(), style = TextStyle(fontFamily = P.Sans, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = P.Gold),
-                                    modifier = Modifier.border(1.dp, Color(0x44D6AD64), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
+                                    modifier = Modifier.border(1.dp, Palette.Gold.copy(alpha = .267f), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
                                 Text(f?.released?.take(4) ?: "", style = TextStyle(fontFamily = P.Sans, fontSize = 12.sp, color = P.Muted))
                             }
                         }
@@ -1326,14 +1347,14 @@ private fun DenCase(d: PlayHomeData, act: PlayHomeActions, level: PlayMath.Level
                         Box(Modifier.width(22.dp).clickable { act.openPack(list.first()["id"].str() ?: "") }) {
                             Booster(code, null, Modifier.fillMaxWidth(), mini = true)
                             Box(Modifier.align(Alignment.TopEnd).offset(6.dp, (-6).dp).size(18.dp).clip(CircleShape).background(P.Gold), contentAlignment = Alignment.Center) {
-                                Text("${list.size}", style = TextStyle(fontFamily = P.Sans, fontWeight = FontWeight.ExtraBold, fontSize = 10.sp, color = P.CtaInk)) }
+                                Text("${list.size}", style = TextStyle(fontFamily = P.Sans, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp, color = P.CtaInk)) }
                         }
                     }
                 }
             } else Spacer(Modifier.weight(1f))
             CaseLabel("Seals")
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (k2 in listOf("c", "u", "r", "m")) Row(Modifier.clip(RoundedCornerShape(12.dp)).background(Color(0x66000000)).border(1.dp, Color(0x14FFFFFF), RoundedCornerShape(12.dp))
+                for (k2 in listOf("c", "u", "r", "m")) Row(Modifier.clip(RoundedCornerShape(Rule.Radius.Button)).background(Color(0x66000000)).border(1.dp, Color.White.copy(alpha = .08f), RoundedCornerShape(Rule.Radius.Button))
                     .padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     Icon(SiteIcons.Seals.getValue(k2), 18.dp); Num(w.get("seal_$k2").int() ?: 0, 14)
                 }
@@ -1452,7 +1473,7 @@ private fun QuickCase(rows: List<JsonObject>, act: PlayHomeActions, wallet: @Com
     ShowcaseCase("Quick Play · $wins–$losses", "Your last ${last.size} matches", trailing = wallet, buttons = listOf(CaseButton("A", "Play", gold = true) { act.mode("quick") })) {
         last.forEach { r ->
             val o = r["outcome"].str() ?: ""
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0x12FFFFFF)).padding(horizontal = 14.dp, vertical = 10.dp),
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = .07f)).padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(Modifier.size(30.dp).clip(CircleShape).background(when (o) { "win" -> P.Gold; "loss" -> Color(0xFF6B3A36); else -> Color(0xFF3A3D46) }), contentAlignment = Alignment.Center) {
                     Text(o.take(1).uppercase(), style = TextStyle(fontFamily = P.Sans, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = if (o == "win") P.CtaInk else P.Ink)) }
@@ -1528,7 +1549,7 @@ private fun OfferCase(s: JsonObject, o: JsonObject, act: PlayHomeActions, wallet
 private val glassShape = RoundedCornerShape(20.dp)
 /** The dashboard's glass: a dark pane with a soft gold edge over the ambient art. */
 private fun Modifier.dashGlass() = this.clip(glassShape).background(Brush.verticalGradient(listOf(Color(0xCC171A22), Color(0xE00D0F14))))
-    .border(1.dp, Brush.linearGradient(listOf(Color(0x66D6AD64), Color(0x22D6AD64), Color(0x55D6AD64))), glassShape)
+    .border(1.dp, Brush.linearGradient(listOf(Palette.Gold.copy(alpha = .4f), Palette.Gold.copy(alpha = .133f), Palette.Gold.copy(alpha = .333f))), glassShape)
 
 /** pe-story in one band: the act's art, title, progress and button, its three era packs at the right. */
 @Composable
@@ -1547,7 +1568,7 @@ private fun StoryBanner(d: PlayHomeData, act: PlayHomeActions) {
                     GoldCta(if (d.story.done) "Replay" else if (d.story.won > 0) "Continue" else "Begin", onClick = act.story)
                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         for (i in 0 until a.battles) { val boss = i == a.battles - 1; val on = i < d.story.won
-                            Box(Modifier.size(if (boss) 22.dp else 14.dp, 6.dp).clip(CircleShape).background(if (on) P.Gold else Color(0x26FFFFFF))) }
+                            Box(Modifier.size(if (boss) 22.dp else 14.dp, 6.dp).clip(CircleShape).background(if (on) P.Gold else Color.White.copy(alpha = .15f))) }
                     }
                 }
             }
@@ -1619,73 +1640,41 @@ fun RulesMissing(onBack: (() -> Unit)?) {
     }
 }
 
-/**
- * Play before sign-in, in the dashboard's own look (Randall 4 Nov, Portal 2: "old ugly place holder"): the act 1 band,
- * the four modes and a glass sign-in card. Quick Play runs the demo decks; everything else asks for the account.
- * No purse, no level and no made-up numbers: those belong to an account.
- */
+/** The same stage before sign-in, with the starter decks and their bundled art. No account figures are shown. */
 @Composable
-fun SignedOutHome(rules: PlayRules, top: @Composable () -> Unit, onQuickPlay: () -> Unit, onSignIn: () -> Unit) {
+fun SignedOutHome(rules: PlayRules, top: @Composable () -> Unit, onQuickPlay: () -> Unit, onSignIn: () -> Unit,
+                  onDemo: (dev.cardstashy.nativeplay.match.Pick.Demo) -> Unit = { onQuickPlay() }) {
     if (rules.acts.isEmpty()) { RulesMissing(null); return }
-    val a1 = rules.acts.first()
-    val act = PlayHomeActions(mode = { if (it == "quick") onQuickPlay() else onSignIn() }, story = onSignIn, view = { onSignIn() })
-    Box(Modifier.fillMaxSize().background(Site.Bg)) {
-        if (!HomeTest.noPictures && (AppSettings.glass || AppSettings.theme == "aura")) Ambient(a1.art)
-        BoxWithConstraints(Modifier.fillMaxSize()) {
-            val short = HomeTest.forceShort ?: (maxWidth >= 600.dp && maxHeight < 500.dp)
-            val wide = maxWidth >= 600.dp
-            val topPad = (if (short) 64.dp else 72.dp) + statusTop()
-            val modeH = (maxHeight - topPad - 160.dp).coerceIn(150.dp, 220.dp)
-            if (short) Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                LazyColumn(Modifier.weight(1f).fillMaxHeight().testTag("playHome"), contentPadding = PaddingValues(top = topPad, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    item("story") { WelcomeBanner(a1, onSignIn) }
-                    item("modes") { Modes(true, act, modeH) }
-                }
-                Column(Modifier.width(248.dp).fillMaxHeight().padding(top = topPad, bottom = 24.dp)) { SignInCard(onSignIn) }
-            } else LazyColumn(Modifier.fillMaxSize().testTag("playHome"), contentPadding = PaddingValues(top = topPad, bottom = 28.dp, start = 16.dp, end = 16.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
-                item("story") { WelcomeBanner(a1, onSignIn) }
-                item("me") { SignInCard(onSignIn) }
-                item("modes") { Modes(wide, act) }
-            }
-            Box(Modifier.fillMaxWidth().background(Rule.Color.Bar).drawBehind {
-                drawLine(Brush.horizontalGradient(listOf(Color.Transparent, Color(0x80D6AD64), Color.Transparent)), Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
-            }.statusBarsPadding()) { top() }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val demos = remember(context) { dev.cardstashy.nativeplay.match.DemoDecks.load(context) }
+    val data = remember(demos, rules) {
+        val decks = demos.decks.map { deck ->
+            fun art(name: String, crop: Boolean = false) = demos.image(name, crop)?.let { "file:///android_asset/$it" }
+            val names = (listOf(deck.face) + deck.cards.map { it.first }).distinct()
+            val fan = names.filterNot { it in dev.cardstashy.nativeplay.account.UserDeck.BASICS }.mapNotNull { art(it) }.take(5)
+            HomeDeck(deck.id, deck.name, demos.format, deck.count, art(deck.face, crop = true), fan = fan)
         }
-        // Controller: X = Quick Play, the one mode that runs before sign-in.
-        PadScreen(PadActs(x = PadAct("Quick Play", onQuickPlay), root = true))
+        PlayHomeData(JsonObject(), rules, PlayMath.storyHome(emptyList(), rules.acts.size), day = "", deck = decks.firstOrNull(), decks = decks)
     }
-}
-
-/** The Story band for someone who has not started: act 1's art, its name and years, and the way in. */
-@Composable
-private fun WelcomeBanner(a: PlayRules.Act, onSignIn: () -> Unit) {
-    val shape = RoundedCornerShape(22.dp)
-    Box(Modifier.fillMaxWidth().height(140.dp).testShadow(18.dp, shape).clip(shape).background(Color(0xFF101218)).border(1.dp, P.CardLine, shape).clickable(onClick = onSignIn)) {
-        Art(a.art, Modifier.matchParentSize(), BiasAlignment(0f, -.4f))
-        Box(Modifier.matchParentSize().background(Brush.horizontalGradient(0f to Color(0xF2090B10), .45f to Color(0xB0090B10), .8f to Color(0x30090B10))))
-        Column(Modifier.matchParentSize().padding(horizontal = 22.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)) {
-            Text("STORY · ACT ${a.act}", style = TextStyle(fontFamily = P.Sans, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = .16.em, color = P.GoldSoft))
-            Text(a.name, style = TextStyle(fontFamily = Type.Cinzel, fontWeight = FontWeight.Bold, fontSize = 22.sp, lineHeight = 25.sp, color = Color(0xFFFBF3DF), shadow = P.shadow), maxLines = 1)
-            Text(a.years, style = TextStyle(fontFamily = P.Sans, fontSize = 13.sp, lineHeight = 18.sp, color = Color(0xFFDFE3EA)), maxLines = 1)
-            GoldCta("Sign in to begin", Modifier.padding(top = 2.dp), onClick = onSignIn)
+    val act = PlayHomeActions(
+        mode = { if (it == "quick") onQuickPlay() else onSignIn() }, story = onSignIn, view = { onSignIn() },
+        play = { id ->
+            val deck = demos.decks.firstOrNull { it.id == id }
+            if (deck != null) onDemo(dev.cardstashy.nativeplay.match.Pick.Demo(deck, demos)) else onQuickPlay()
         }
-    }
-}
-
-/** Where the level card sits once signed in: the brand, one line on what the account keeps, and the gold Sign in. */
-@Composable
-private fun SignInCard(onSignIn: () -> Unit) {
-    Column(Modifier.fillMaxWidth().dashGlass().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            BrandMark(44.dp)
-            Column {
-                Text("WELCOME", style = TextStyle(fontFamily = P.Sans, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = .16.em, color = P.GoldSoft))
-                Text("CardStashy", style = TextStyle(fontFamily = Type.Cinzel, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = P.Ink))
-            }
-        }
-        Text("Sign in to play your own decks, open packs, climb the Story and earn trophies. Quick Play works now with the starter decks.",
-            style = TextStyle(fontFamily = P.Sans, fontSize = 13.sp, lineHeight = 18.sp, color = P.Muted))
-        GoldCta("Sign in", Modifier.fillMaxWidth(), radius = 12.dp, onClick = onSignIn)
+    )
+    val low = sidewaysScreen()
+    val remote = remember { StageRemote() }
+    var shown by remember { mutableStateOf(data.deck) }
+    Box(Modifier.fillMaxSize().background(Site.Bg).testTag("playHome")) {
+        StageBleed(shown?.cover)
+        androidx.compose.runtime.SideEffect { HomeStart.picture.value = true }
+        DeckStage(data, act, null, null, "quick", { shown = it }, (if (low) 56.dp else 64.dp) + statusTop(),
+            low = low, barred = true, remote = remote, onSignIn = onSignIn)
+        Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .45f), Color.Transparent)))
+            .statusBarsPadding()) { top() }
+        PadScreen(PadActs(x = PadAct("Play") { remote.play() }, y = PadAct("Change deck", onQuickPlay),
+            tabs = { remote.turn(it) }, tabsLabel = "Deck", root = true))
     }
 }
 
@@ -1791,7 +1780,7 @@ private fun PageBleed(url: String?) {
             if (b != null) androidx.compose.foundation.Image(b, null, Modifier.fillMaxSize().graphicsLayer { scaleX = 1.12f; scaleY = 1.12f },
                 contentScale = ContentScale.Crop, colorFilter = bleedDim, filterQuality = androidx.compose.ui.graphics.FilterQuality.High)
         }
-        Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color(0x73080A0E), .32f to Color(0x0D0D1016), .7f to Color(0x8C0D1016), .92f to Site.Bg, 1f to Site.Bg)))
+        Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color(0x73080A0E), .32f to PlayColors.Backdrop.copy(alpha = .05f), .7f to PlayColors.Backdrop.copy(alpha = .55f), .92f to Site.Bg, 1f to Site.Bg)))
     }
 }
 
@@ -1828,8 +1817,8 @@ private fun HandHeader(d: PlayHomeData, story: PlayRules.Act?, mode: String, wid
         if (pick) {
             val sh = RoundedCornerShape(20.dp)
             Text("Pick a deck", style = TextStyle(fontFamily = P.Sans, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = P.Ink), maxLines = 1,
-                modifier = Modifier.heightIn(min = 40.dp).clip(sh).background(Color(0x14FFFFFF)).border(1.dp, Color(0x29FFFFFF), sh)
-                    .clickable(MutableInteractionSource(), dev.cardstashy.nativeplay.ui.PadFocus.Ring) { act.mode(mode) }.padding(horizontal = 14.dp, vertical = 11.dp))
+                modifier = Modifier.heightIn(min = 40.dp).clip(sh).background(Color.White.copy(alpha = .08f)).border(1.dp, Rule.Color.Edge, sh)
+                    .clickable(remember { MutableInteractionSource() }, dev.cardstashy.nativeplay.ui.PadFocus.Ring) { act.mode(mode) }.padding(horizontal = 14.dp, vertical = 11.dp))
         }
     }
 }
@@ -1866,9 +1855,9 @@ private fun ModeGrid(d: PlayHomeData, story: PlayRules.Act?, mode: String, onMod
 @Composable
 private fun ModeTile(key: String, name: String, art: String?, line: String, on: Boolean, modifier: Modifier, onChoose: () -> Unit, onPlay: () -> Unit) {
     val sh = RoundedCornerShape(14.dp)
-    Box(modifier.then(if (on) Modifier.testShadow(14.dp, sh, spotColor = Color(0x52E8B95B)) else Modifier).clip(sh)
+    Box(modifier.then(if (on) Modifier.testShadow(14.dp, sh, spotColor = Palette.GoldBright.copy(alpha = .32f)) else Modifier).clip(sh)
         .background(Brush.linearGradient(0f to modeTint(key), .7f to Color(0xFF161921), 1f to Color(0xFF101218), start = androidx.compose.ui.geometry.Offset.Zero, end = androidx.compose.ui.geometry.Offset(0f, Float.POSITIVE_INFINITY)))
-        .border(if (on) 2.dp else 1.dp, if (on) P.Gold else Color(0x38E8B95B), sh)
+        .border(if (on) 2.dp else 1.dp, if (on) P.Gold else Palette.GoldBright.copy(alpha = .22f), sh)
         .selectableTile(on, onChoose).semantics { contentDescription = name }) {
         Art(art, Modifier.matchParentSize(), modeFocus(key), placeholder = false)
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(.35f to Color(0x00000000), 1f to Color(0xEB08080C))))
@@ -1898,7 +1887,7 @@ private fun HandRow(d: PlayHomeData, story: PlayRules.Act?, mode: String, onMode
     Row(Modifier.fillMaxSize().padding(horizontal = 24.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.Bottom) {
         groups.forEachIndexed { gi, (label, list) ->
             if (gi > 0) Box(Modifier.padding(horizontal = 22.dp).width(1.dp).height(ch * .8f).align(Alignment.CenterVertically)
-                .background(Brush.verticalGradient(listOf(Color(0x00E8B95B), Color(0x73E8B95B), Color(0x00E8B95B)))))
+                .background(Brush.verticalGradient(listOf(Palette.GoldBright.copy(alpha = 0f), Palette.GoldBright.copy(alpha = .45f), Palette.GoldBright.copy(alpha = 0f)))))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(label.uppercase(), style = TextStyle(fontFamily = P.Sans, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = .14.em, color = Color(0xFFB8AD97)))
                 Row(horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.Bottom) {
@@ -1915,7 +1904,7 @@ private fun HandRow(d: PlayHomeData, story: PlayRules.Act?, mode: String, onMode
 
 @Composable
 private fun PadKey(k: String, modifier: Modifier) = Text(k, style = TextStyle(fontFamily = P.Sans, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = P.Ink),
-    modifier = modifier.clip(RoundedCornerShape(6.dp)).background(Color(0x990D1016)).border(1.dp, Color(0x66FFFFFF), RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 3.dp))
+    modifier = modifier.clip(RoundedCornerShape(6.dp)).background(PlayColors.Backdrop.copy(alpha = .6f)).border(1.dp, Color.White.copy(alpha = .4f), RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 3.dp))
 
 /** One mode as a tall art card. The chosen one is ringed gold and carries the live line and the round gold Play (Hand brief 4). */
 @Composable
@@ -1923,14 +1912,14 @@ private fun HandCard(key: String, name: String, art: String?, line: String, on: 
     val sh = RoundedCornerShape(if (big) 24.dp else 18.dp)
     // No art yet (offline or loading): the mode's own tint, not a flat black card.
     val tint = modeTint(key)
-    Box(modifier.then(if (on) Modifier.testShadow(24.dp, sh, spotColor = Color(0x52E8B95B)) else Modifier).clip(sh)
+    Box(modifier.then(if (on) Modifier.testShadow(24.dp, sh, spotColor = Palette.GoldBright.copy(alpha = .32f)) else Modifier).clip(sh)
         .background(Brush.linearGradient(0f to tint, .65f to Color(0xFF161921), 1f to Color(0xFF101218), start = androidx.compose.ui.geometry.Offset.Zero, end = androidx.compose.ui.geometry.Offset(0f, Float.POSITIVE_INFINITY)))
-        .border(if (on) 1.5.dp else 1.dp, if (on) Color(0xFFF2CF7E) else Color(0x33FFFFFF), sh)
+        .border(if (on) 1.5.dp else 1.dp, if (on) Color(0xFFF2CF7E) else Color.White.copy(alpha = .2f), sh)
         .selectableTile(on, onChoose).semantics { contentDescription = name }) {
         Art(art, Modifier.matchParentSize(), modeFocus(key), placeholder = false)
         // The scrim reaches higher on cards in the row, where the name and line sit above Play (review: "Matched CPU" over busy art).
-        Box(Modifier.matchParentSize().background(if (row) Brush.verticalGradient(.22f to Color(0x000D1016), .55f to Color(0xC00D1016), 1f to Color(0xF50D1016))
-            else Brush.verticalGradient(.40f to Color(0x000D1016), .70f to Color(0xB00D1016), 1f to Color(0xF20D1016))))
+        Box(Modifier.matchParentSize().background(if (row) Brush.verticalGradient(.22f to PlayColors.Backdrop.copy(alpha = 0f), .55f to PlayColors.Backdrop.copy(alpha = .753f), 1f to PlayColors.Backdrop.copy(alpha = .96f))
+            else Brush.verticalGradient(.40f to PlayColors.Backdrop.copy(alpha = 0f), .70f to PlayColors.Backdrop.copy(alpha = .69f), 1f to PlayColors.Backdrop.copy(alpha = .95f))))
         // The big card keeps its name beside the disc; a card in the row puts it above the disc, so "Quick Play" stays whole.
         Column(Modifier.align(Alignment.BottomStart).padding(start = if (big) 16.dp else 12.dp, bottom = if (on && row && disc) 78.dp else 18.dp, end = if (on && !row) 84.dp else 10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             // The name is never cut (Fold open, 18 Nov): smaller on the chosen card in the row, and a second line before an ellipsis.
@@ -1960,7 +1949,7 @@ internal fun FitName(name: String, style: TextStyle) = BoxWithConstraints {
 private fun PlayDisc(name: String, disc: Dp, modifier: Modifier, onClick: () -> Unit) {
     Box(modifier.size(disc).testShadow(10.dp, CircleShape).clip(CircleShape)
         .background(Brush.verticalGradient(0f to Color(0xFFF6D88C), .6f to Color(0xFFD9A94E), 1f to Color(0xFFB8893A)))
-        .clickable(MutableInteractionSource(), dev.cardstashy.nativeplay.ui.PadFocus.Ring, onClick = onClick).semantics { contentDescription = "Play, $name" },
+        .clickable(remember { MutableInteractionSource() }, dev.cardstashy.nativeplay.ui.PadFocus.Ring, onClick = onClick).semantics { contentDescription = "Play, $name" },
         contentAlignment = Alignment.Center) {
         androidx.compose.foundation.Canvas(Modifier.size(disc * .36f).offset(x = disc * .03f)) {
             drawPath(androidx.compose.ui.graphics.Path().apply { moveTo(size.width * .08f, 0f); lineTo(size.width, size.height / 2); lineTo(size.width * .08f, size.height); close() }, Color(0xFF1A1408))
@@ -1993,7 +1982,7 @@ internal fun QuestCard(d: PlayHomeData, act: PlayHomeActions, modifier: Modifier
     val rise = { if (still) (androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None) else
         ((fadeIn(tween(280, 110)) + slideInVertically(tween(420, easing = androidx.compose.animation.core.LinearOutSlowInEasing)) { it / 2 }) togetherWith (fadeOut(tween(150)) + slideOutVertically(tween(260)) { -it / 2 })) }
     if (line) {
-        AnimatedContent(item, modifier.height(54.dp).liquidGlass(20.dp, ink = .70f).clip(RoundedCornerShape(20.dp)).clickable(MutableInteractionSource(), dev.cardstashy.nativeplay.ui.PadFocus.Ring) { act.view("quests") }.testTag("questCard"),
+        AnimatedContent(item, modifier.height(54.dp).liquidGlass(20.dp, ink = .70f).clip(RoundedCornerShape(20.dp)).clickable(remember { MutableInteractionSource() }, dev.cardstashy.nativeplay.ui.PadFocus.Ring) { act.view("quests") }.testTag("questCard"),
             transitionSpec = { rise() }, contentKey = { it?.row?.quest?.id }, label = "quest") { i ->
             Row(Modifier.fillMaxSize().padding(start = 14.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (i == null) Text(none, style = TextStyle(fontFamily = P.Sans, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = P.Ink), maxLines = 1)
@@ -2009,7 +1998,7 @@ internal fun QuestCard(d: PlayHomeData, act: PlayHomeActions, modifier: Modifier
         return
     }
     Column(modifier.liquidGlass(22.dp, ink = .70f).clip(sh)
-        .clickable(MutableInteractionSource(), dev.cardstashy.nativeplay.ui.PadFocus.Ring) { act.view("quests") }.testTag("questCard")
+        .clickable(remember { MutableInteractionSource() }, dev.cardstashy.nativeplay.ui.PadFocus.Ring) { act.view("quests") }.testTag("questCard")
         .padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -2040,7 +2029,7 @@ internal fun QuestCard(d: PlayHomeData, act: PlayHomeActions, modifier: Modifier
 @Composable
 private fun QuestTab(label: String, on: Boolean, accent: Color, tappable: Boolean, onClick: () -> Unit) {
     Text(label, style = TextStyle(fontFamily = P.Sans, fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold, fontSize = 13.sp, letterSpacing = .06.em, color = if (on) accent else Color(0xFFC8CCD6)),
-        modifier = Modifier.heightIn(min = 44.dp).then(if (tappable) Modifier.clickable(MutableInteractionSource(), dev.cardstashy.nativeplay.ui.PadFocus.Ring, onClick = onClick) else Modifier)
+        modifier = Modifier.heightIn(min = 44.dp).then(if (tappable) Modifier.clickable(remember { MutableInteractionSource() }, dev.cardstashy.nativeplay.ui.PadFocus.Ring, onClick = onClick) else Modifier)
             .semantics { selected = on }
             .drawBehind { if (on && tappable) drawLine(accent, Offset(0f, size.height - 1.dp.toPx()), Offset(size.width, size.height - 1.dp.toPx()), 2.dp.toPx()) }
             .wrapContentHeight(Alignment.CenterVertically))
@@ -2051,8 +2040,8 @@ private fun QuestTab(label: String, on: Boolean, accent: Color, tappable: Boolea
 private fun Steps(have: Int, need: Int, accent: Color, gold: Boolean) {
     val fill = if (gold) Brush.horizontalGradient(listOf(Color(0xFFC99A45), Color(0xFFF2CF7E))) else androidx.compose.ui.graphics.SolidColor(accent)
     if (need in 1..12) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (need > 5) 5.dp else 6.dp)) {
-        repeat(need) { i -> Box(Modifier.weight(1f).height(6.dp).clip(CircleShape).then(if (i < have) Modifier.background(fill) else Modifier.background(Color(0x24FFFFFF)))) }
-    } else Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Color(0x24FFFFFF))) {
+        repeat(need) { i -> Box(Modifier.weight(1f).height(6.dp).clip(CircleShape).then(if (i < have) Modifier.background(fill) else Modifier.background(Color.White.copy(alpha = .14f)))) }
+    } else Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Color.White.copy(alpha = .14f))) {
         Box(Modifier.fillMaxWidth((have.toFloat() / need.coerceAtLeast(1)).coerceIn(0f, 1f)).fillMaxHeight().background(fill))
     }
 }
@@ -2065,8 +2054,8 @@ private fun DenQuests(d: PlayHomeData, act: PlayHomeActions) {
         QuestCard(d, act, Modifier.weight(1f), only = true)
     }
     val deck = d.deck; val sh = RoundedCornerShape(18.dp)
-    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(sh).background(Color(0xFF161921)).border(1.dp, Color(0x24FFFFFF), sh)
-        .clickable(MutableInteractionSource(), dev.cardstashy.nativeplay.ui.PadFocus.Ring) { act.mode("quick") }.padding(start = 8.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(sh).background(Color(0xFF161921)).border(1.dp, Color.White.copy(alpha = .14f), sh)
+        .clickable(remember { MutableInteractionSource() }, dev.cardstashy.nativeplay.ui.PadFocus.Ring) { act.mode("quick") }.padding(start = 8.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Box(Modifier.size(width = 56.dp, height = 40.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF121318))) {
             if (deck?.cover != null) Art(deck.cover, Modifier.matchParentSize(), BiasAlignment(0f, -.4f)) }
@@ -2078,8 +2067,9 @@ private fun DenQuests(d: PlayHomeData, act: PlayHomeActions) {
     }
 }
 
+@Composable
 private fun Modifier.selectableTile(on: Boolean, onClick: () -> Unit) =
-    this.semantics { selected = on }.clickable(MutableInteractionSource(), dev.cardstashy.nativeplay.ui.PadFocus.Ring, onClick = onClick)
+    this.semantics { selected = on }.clickable(remember { MutableInteractionSource() }, dev.cardstashy.nativeplay.ui.PadFocus.Ring, onClick = onClick)
 
 // ---------------------------------------------------------------- the Thor's bottom screen (Randall 7 Dec, ThorDual board)
 
@@ -2143,8 +2133,8 @@ private fun Chips(left: String, right: String, items: List<String>, on: String, 
         PadKey(left, Modifier)
         items.forEach { f -> val sel = f == on; val sh = RoundedCornerShape(16.dp)
             Text(f, style = TextStyle(fontFamily = P.Sans, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = if (sel) Color(0xFF1A1206) else P.Ink), maxLines = 1,
-                modifier = Modifier.clip(sh).background(if (sel) Brush.verticalGradient(listOf(Color(0xFFF0CF8A), Color(0xFFC9963F))) else Brush.verticalGradient(listOf(Color(0x14FFFFFF), Color(0x14FFFFFF))))
-                    .border(1.dp, if (sel) Color(0xCCF3D494) else Color(0x29FFFFFF), sh).selectableTile(sel) { pick(f) }.padding(horizontal = 12.dp, vertical = 7.dp))
+                modifier = Modifier.clip(sh).background(if (sel) Brush.verticalGradient(listOf(Color(0xFFF0CF8A), Color(0xFFC9963F))) else Brush.verticalGradient(listOf(Color.White.copy(alpha = .08f), Color.White.copy(alpha = .08f))))
+                    .border(1.dp, if (sel) Color(0xCCF3D494) else Rule.Color.Edge, sh).selectableTile(sel) { pick(f) }.padding(horizontal = 12.dp, vertical = 7.dp))
         }
         PadKey(right, Modifier)
     }
@@ -2152,11 +2142,11 @@ private fun Chips(left: String, right: String, items: List<String>, on: String, 
 /** A deck or role slot in a case: a dashed gold box with a small label, a title and a line. */
 @Composable
 private fun Slot(label: String, title: String, line: String, modifier: Modifier, onClick: () -> Unit) {
-    val sh = RoundedCornerShape(12.dp)
+    val sh = RoundedCornerShape(Rule.Radius.Button)
     Column(modifier.clip(sh).drawBehind {
-        drawRoundRect(Color(0x73E8B95B), cornerRadius = androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()),
+        drawRoundRect(Palette.GoldBright.copy(alpha = .45f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()),
             style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))))
-    }.clickable(MutableInteractionSource(), dev.cardstashy.nativeplay.ui.PadFocus.Ring, onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+    }.clickable(remember { MutableInteractionSource() }, dev.cardstashy.nativeplay.ui.PadFocus.Ring, onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
         CaseLabel(label)
         Text(title, style = TextStyle(fontFamily = P.Sans, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = P.Ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(line, style = TextStyle(fontFamily = P.Sans, fontSize = 12.sp, color = CaseMuted), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -2209,8 +2199,8 @@ private fun GameStrip() {
     if (shown.isEmpty()) return
     Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp).padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            shown.forEach { (g, p) -> val sh = RoundedCornerShape(12.dp)
-                Column(Modifier.weight(1f).clip(sh).background(Color(0x47000000)).border(1.dp, Color(0x14FFFFFF), sh).padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            shown.forEach { (g, p) -> val sh = RoundedCornerShape(Rule.Radius.Button)
+                Column(Modifier.weight(1f).clip(sh).background(Color(0x47000000)).border(1.dp, Color.White.copy(alpha = .08f), sh).padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(g.name.uppercase(), style = TextStyle(fontFamily = P.Sans, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = .1.em, color = P.Gold), maxLines = 1)
                         Text("${p.earned}", style = TextStyle(fontFamily = P.Sans, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = P.Ink))

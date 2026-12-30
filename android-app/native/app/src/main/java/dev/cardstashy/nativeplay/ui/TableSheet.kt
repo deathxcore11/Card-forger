@@ -136,15 +136,15 @@ internal fun TableSheetView(sheet: Sheet, onTab: (Int) -> Unit, onPick: (Card) -
         val h = maxHeight * (if (bottom) .51f else .56f)
         val k = (h / 300.dp).coerceIn(.62f, 1.6f)
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(h).anchorRect("tableSheet").leaves(Leave.DROP).comes(Leave.DROP)
-            .background(Color(0xED090C14)).border(1.dp, Color(0x33E8D3A0), RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp))
+            .background(TableColors.Zone.copy(alpha = .93f)).border(1.dp, TableColors.ZoneTitle.copy(alpha = .2f), RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp))
             .clickable(remember { MutableInteractionSource() }, null) {}
             .padding(horizontal = (19 * k).dp, vertical = (10 * k).dp), verticalArrangement = Arrangement.spacedBy((8 * k).dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy((12 * k).dp)) {
                 if (sheet.tabs.size > 1) Row(horizontalArrangement = Arrangement.spacedBy((8 * k).dp)) {
                     sheet.tabs.forEach { t -> SheetButton(t.label, k, on = t.on) { onTab(t.player) } }
-                } else Text(sheet.title, style = TextStyle(fontFamily = Type.Cinzel, fontWeight = FontWeight.Bold, fontSize = (18 * k).sp, letterSpacing = (1.4 * k).sp, color = Color(0xFFE8C77A)),
+                } else Text(sheet.title, style = TextStyle(fontFamily = Type.Cinzel, fontWeight = FontWeight.Bold, fontSize = (18 * k).sp, letterSpacing = (1.4 * k).sp, color = TableColors.ZoneRim),
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                Text(sheet.sub, style = sans((12.5f * k).sp, FontWeight.Bold, Color(0xFF9A96A8)), maxLines = 1, modifier = Modifier.weight(1f))
+                Text(sheet.sub, style = sans((12.5f * k).sp, FontWeight.Bold, TableColors.ZoneDetail), maxLines = 1, modifier = Modifier.weight(1f))
                 SheetButton("Close", k, onClick = onClose)
             }
             BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
@@ -158,7 +158,7 @@ internal fun TableSheetView(sheet: Sheet, onTab: (Int) -> Unit, onPick: (Card) -
                 if (cw > fit) { cw = maxOf(fit, (64 * k).dp); ch = cw * 1.396f }
                 Row(Modifier.align(Alignment.Center).then(if (cw * n + gap * (n - 1) > maxWidth) Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()) else Modifier),
                     horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
-                    if (sheet.cards.isEmpty()) Text("Nothing here yet", style = sans((14 * k).sp, FontWeight.Bold, Color(0xFF9A96A8)))
+                    if (sheet.cards.isEmpty()) Text("Nothing here yet", style = sans((14 * k).sp, FontWeight.Bold, TableColors.ZoneDetail))
                     sheet.cards.forEachIndexed { i, s ->
                         SheetFigure(s, cw, ch, capH, k, if (i == 0) first else null, padOn, { if (s.legal) onPick(s.card) else onInspect(s.card) }) { onInspect(s.card) }
                     }
@@ -171,10 +171,10 @@ internal fun TableSheetView(sheet: Sheet, onTab: (Int) -> Unit, onPick: (Card) -
 @Composable
 private fun SheetButton(label: String, k: Float, on: Boolean = false, onClick: () -> Unit) {
     val src = remember { MutableInteractionSource() }
-    val edge = if (on) Color(0xFFE8C77A) else Color(0x40E8D3A0)
+    val edge = if (on) TableColors.ZoneRim else TableColors.ZoneTitle.copy(alpha = .25f)
     Box(Modifier.clip(RoundedCornerShape(999.dp)).border(1.dp, edge, RoundedCornerShape(999.dp)).matchPadTap(src) { onClick() }
         .clickable(src, null, onClick = onClick).padding(horizontal = (14 * k).dp, vertical = (7 * k).dp)) {
-        Text(label, style = sans((12.5f * k).sp, FontWeight.Bold, if (on) Color(0xFFE8C77A) else Color(0xFFEEE6D4)), maxLines = 1)
+        Text(label, style = sans((12.5f * k).sp, FontWeight.Bold, if (on) TableColors.ZoneRim else TableColors.Parchment), maxLines = 1)
     }
 }
 
@@ -182,7 +182,7 @@ private fun SheetButton(label: String, k: Float, on: Boolean = false, onClick: (
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 private fun SheetFigure(s: SheetCard, cw: Dp, ch: Dp, capH: Dp, k: Float, focus: FocusRequester?, padOn: Boolean, onTap: () -> Unit, onHold: () -> Unit) {
     val src = remember { MutableInteractionSource() }
-    val ring = when { s.chosen -> Color(0xFFF3D27E); s.legal -> Color(0xFFFF9D5C); else -> null }
+    val ring = when { s.chosen -> TableColors.Gold; s.legal -> TableColors.Target; else -> null }
     val shape = RoundedCornerShape(cw * .046f)
     // The whole figure (card and caption) takes the tap: A or a tap picks a card the question asks for, else opens it big.
     Column(Modifier.width(cw + 8.dp).semantics { contentDescription = "${s.card.name}, ${s.note}" }
@@ -191,13 +191,13 @@ private fun SheetFigure(s: SheetCard, cw: Dp, ch: Dp, capH: Dp, k: Float, focus:
             .then(if (focus != null) Modifier.focusRequester(focus) else Modifier)
             .padActs(remember(s.legal) { PadActs(a = if (s.legal) "Choose" else "Inspect") }).matchPadTap(src) { onTap() }
             .then(if (ring != null) Modifier.border(2.5.dp, ring, shape) else Modifier)
-            .clip(shape).background(Color(0xFF141418))) {
+            .clip(shape).background(Rule.Cause.Ink)) {
             if (!s.card.hidden) CardImage(s.card.name, Modifier.fillMaxSize().padding(1.dp), contentScale = ContentScale.Fit, shape = shape)
             // Tapped: darkened (about 60 %), as in the brief's preview.
-            if (s.tapped) Box(Modifier.fillMaxSize().background(Color(0x66000000)))
+            if (s.tapped) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .4f)))
         }
         Spacer(Modifier.height(4.dp))
-        Text(s.note, style = sans((10.5f * k).sp, FontWeight.ExtraBold, if (s.tapped) Color(0xFF7FD3FF) else if (s.legal) Color(0xFFFF9D5C) else Color(0xFF9A96A8)),
+        Text(s.note, style = sans((10.5f * k).sp, FontWeight.ExtraBold, if (s.tapped) TableColors.ZoneIce else if (s.legal) TableColors.Target else TableColors.ZoneDetail),
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.height(capH))
     }
 }

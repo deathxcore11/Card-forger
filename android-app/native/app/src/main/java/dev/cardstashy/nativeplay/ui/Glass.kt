@@ -169,16 +169,16 @@ internal class GlassPane {
     private fun shade(s: DrawScope, now: ImageBitmap, was: ImageBitmap, radius: Float, ink: Float, light: Offset, area: Size, topLeft: Offset, on: Offset, pageW: Float, pageH: Float) = with(s) {
         val r = CornerRadius(minOf(radius, area.minDimension / 2)); val body = Path().apply { addRoundRect(RoundRect(topLeft.x, topLeft.y, topLeft.x + area.width, topLeft.y + area.height, r)) }
         clipPath(body) {
-            drawRect(Color(0xFF0B0D12), topLeft, area)
+            drawRect(PlayColors.Bleed, topLeft, area)
             if (AppSettings.glass) for ((img, a) in listOf(was to 1f, now to GlassGround.turn)) {
                 val k = maxOf(pageW / img.width, pageH / img.height) * 1.12f; val w = img.width * k; val h = img.height * k
                 drawImage(img, dstOffset = IntOffset((topLeft.x - on.x + (pageW - w) / 2).roundToInt(), (topLeft.y - on.y + (pageH - h) / 2).roundToInt()), dstSize = IntSize(w.roundToInt(), h.roundToInt()), alpha = a, colorFilter = GlassLight.lifted)
             }
-            drawRect(Color(0xFF0B0D12).copy(alpha = if (AppSettings.glass) (ink + .08f).coerceAtMost(1f) else .9f), topLeft, area)
-            drawRect(Brush.verticalGradient(0f to Color(0x17FFFFFF), .5f to Color(0x00FFFFFF), startY = topLeft.y, endY = topLeft.y + area.height), topLeft, area)
+            drawRect(PlayColors.Bleed.copy(alpha = if (AppSettings.glass) (ink + .08f).coerceAtMost(1f) else .9f), topLeft, area)
+            drawRect(Brush.verticalGradient(0f to Color.White.copy(alpha = .09f), .5f to Color.White.copy(alpha = 0f), startY = topLeft.y, endY = topLeft.y + area.height), topLeft, area)
         }
         val c = topLeft + Offset(area.width / 2, area.height / 2); val reach = Offset(light.x * area.width / 2, light.y * area.height / 2)
-        drawRoundRect(Brush.linearGradient(0f to Color(0x54F2E2BE), .4f to Color(0x24F2E2BE), 1f to Color(0x24F2E2BE), start = c + reach, end = c - reach), topLeft + Offset(density / 2, density / 2),
+        drawRoundRect(Brush.linearGradient(0f to PlayColors.NavWarm.copy(alpha = .33f), .4f to PlayColors.NavWarm.copy(alpha = .14f), 1f to PlayColors.NavWarm.copy(alpha = .14f), start = c + reach, end = c - reach), topLeft + Offset(density / 2, density / 2),
             Size(area.width - density, area.height - density), r, style = Stroke(density))
     }
 }

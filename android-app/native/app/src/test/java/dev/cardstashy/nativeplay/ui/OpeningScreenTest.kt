@@ -22,6 +22,17 @@ import java.io.File
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w390dp-h844dp-xhdpi")
 class OpeningScreenTest {
+    @Test fun eachLaunchHasThreeGamesAndFreshArtWithoutNetwork() {
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        repeat(120) { turn ->
+            val hand = Opening.hand(turn)
+            assertEquals(5, hand.distinct().size)
+            assertEquals(setOf("mtg", "ptcg", "ygo"), hand.take(3).map { it.game }.toSet())
+            assertTrue(hand.none { it in Opening.hand((turn + 1) % 120) })
+        }
+        (0..8).flatMap(Opening::hand).distinct().forEach { assertTrue("Missing opening art $it", Opening.picture(context, it) != null) }
+    }
+
     @get:Rule val rule = createComposeRule()
 
     @Test fun itLiftsAfterTheLastStepButNeverBeforeSixTenthsOfASecond() {

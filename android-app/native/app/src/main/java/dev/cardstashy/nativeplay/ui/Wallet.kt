@@ -80,12 +80,12 @@ internal fun PurseRow(p: PlayMath.Purse, level: PlayMath.Level? = null) {
 }
 
 private val SEAL_KEYS = listOf("c", "u", "r", "m")
-private val Cream = Color(0xFFF7F0E0)
+private val Cream = PlayColors.Cream
 
 /** The coin, the four seals in Magic's rarity colours, and the pack. */
-internal val COIN_INK = Color(0xFFEFC775)
-internal val SEAL_INK = mapOf("c" to Color(0xFF8F959E), "u" to Color(0xFFD3DDE5), "r" to Color(0xFFE5BE66), "m" to Color(0xFFE8793F))
-internal val PACK_INK = Color(0xFFF7F0E0)
+internal val COIN_INK = PlayColors.Coin
+internal val SEAL_INK = mapOf("c" to PlayColors.Common, "u" to PlayColors.Uncommon, "r" to PlayColors.Rare, "m" to PlayColors.Mythic)
+internal val PACK_INK = PlayColors.Cream
 
 @Composable
 internal fun PurseRow(p: PlayMath.Purse, onCoins: () -> Unit, onSeals: () -> Unit, onPacks: () -> Unit, level: PlayMath.Level? = null, slim: Boolean = false) {
@@ -135,7 +135,7 @@ private fun RowScope.Cell(onClick: () -> Unit, label: String, pad: Dp, onDown: (
 
 /** A hair of light between two parts of the wallet. */
 @Composable
-private fun Hair() = Box(Modifier.size(1.dp, 26.dp).drawBehind { drawRect(Brush.verticalGradient(listOf(Color(0x00F2E2BE), Color(0x33F2E2BE), Color(0x00F2E2BE)))) })
+private fun Hair() = Box(Modifier.size(1.dp, 26.dp).drawBehind { drawRect(Brush.verticalGradient(listOf(PlayColors.NavWarm.copy(alpha = 0f), PlayColors.NavWarm.copy(alpha = .2f), PlayColors.NavWarm.copy(alpha = 0f)))) })
 
 /** Turns the coin over: [value] is how many turns it has made, 0 at rest. Read it while drawing. */
 private class Spin { private val a = Animatable(0f); val value: Float get() = a.value
@@ -160,7 +160,7 @@ private fun Roll(n: Int, size: Float, spin: Spin? = null, rise: Boolean = false)
         if (by > 0 && rise) { gain = by; up.snapTo(0f); up.animateTo(1f, tween(1300, easing = FastOutSlowInEasing)) } }
     Box(contentAlignment = Alignment.CenterStart) {
         Text("%,d".format(shown), style = TextStyle(fontFamily = Site.Manrope, fontWeight = FontWeight.Bold, fontSize = size.sp, lineHeight = (size * 1.14f).sp, color = Cream, fontFeatureSettings = "tnum"), maxLines = 1, softWrap = false)
-        if (rise && gain > 0 && up.value < 1f) Text("+%,d".format(gain), maxLines = 1, softWrap = false, style = TextStyle(fontFamily = Site.Manrope, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = Color(0xFFFFD98A), shadow = Shadow(Color(0xCC000000), Offset(0f, 1f), 4f)),
+        if (rise && gain > 0 && up.value < 1f) Text("+%,d".format(gain), maxLines = 1, softWrap = false, style = TextStyle(fontFamily = Site.Manrope, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp, color = TableColors.Pay, shadow = Shadow(Color.Black.copy(alpha = .8f), Offset(0f, 1f), 4f)),
             modifier = Modifier.graphicsLayer { val t = up.value; translationY = -(10f + 24f * t) * density; alpha = if (t < .15f) t / .15f else (1f - (t - .15f) / .85f) })
     }
 }
@@ -173,8 +173,8 @@ internal fun LevelDial(level: PlayMath.Level, size: Dp, modifier: Modifier = Mod
     Box(modifier.size(size).semantics { contentDescription = "Mastery level ${level.level}, ${level.into} of ${level.need} XP" }, contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(size)) {
             val w = 2.dp.toPx(); val inset = w / 2 + 2.dp.toPx(); val box = Size(this.size.width - 2 * inset, this.size.height - 2 * inset)
-            drawArc(Color(0x24FBF3DF), 0f, 360f, false, Offset(inset, inset), box, style = Stroke(w))
-            if (fill.value > 0f) drawArc(Color(0xFFEFC775), -90f, 360f * fill.value, false, Offset(inset, inset), box, style = Stroke(w, cap = StrokeCap.Round))
+            drawArc(PlayColors.Ink.copy(alpha = .14f), 0f, 360f, false, Offset(inset, inset), box, style = Stroke(w))
+            if (fill.value > 0f) drawArc(PlayColors.Coin, -90f, 360f * fill.value, false, Offset(inset, inset), box, style = Stroke(w, cap = StrokeCap.Round))
         }
         Text("${level.level}", style = TextStyle(fontFamily = Site.Manrope, fontWeight = FontWeight.Bold, fontSize = (size.value * (if (level.level > 99) .29f else .36f)).sp, color = Cream, fontFeatureSettings = "tnum"), maxLines = 1, softWrap = false)
     }

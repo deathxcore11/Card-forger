@@ -49,6 +49,7 @@ object Account {
 
     private lateinit var prefs: SharedPreferences
     private val lock = Mutex()
+    private val artLock = Mutex()
     private val _session = MutableStateFlow<Session?>(null); val session: StateFlow<Session?> = _session
     private val _profile = MutableStateFlow<Profile?>(null); val profile: StateFlow<Profile?> = _profile
 
@@ -56,8 +57,8 @@ object Account {
         if (::prefs.isInitialized) return
         prefs = context.applicationContext.getSharedPreferences("account", Context.MODE_PRIVATE)
         val access = prefs.getString("access", null); val refresh = prefs.getString("refresh", null); val user = prefs.getString("user", null)
-        if (access != null && refresh != null && user != null)
-            _session.value = Session(access, refresh, prefs.getLong("expiresAt", 0), user, prefs.getString("email", "") ?: "")
+        if (access.isNullOrBlank() || refresh.isNullOrBlank() || user.isNullOrBlank()) return
+        _session.value = Session(access, refresh, prefs.getLong("expiresAt", 0), user, prefs.getString("email", "") ?: "")
         prefs.getString("profileName", null).let { n -> if (n != null || prefs.contains("profileAvatar")) _profile.value = Profile(n, prefs.getString("profileAvatar", null),
             prefs.getString("profileUser", null), prefs.getString("profileBio", null),
             prefs.getString("artAvatar", null)?.let { runCatching { Art.from(com.google.gson.JsonParser.parseString(it).asJsonObject) }.getOrNull() },
@@ -71,11 +72,16 @@ object Account {
 
     private fun headers(token: String? = null) = buildMap { put("apikey", KEY); if (token != null) put("Authorization", "Bearer $token") }
 
-    private fun store(o: JsonObject): Session {
+    private fun store(o: JsonObject, refreshFor: String? = null): Session {
         val user = o.getAsJsonObject("user")
         val expiresAt = o.get("expires_at")?.takeIf { !it.isJsonNull }?.asLong
             ?: (System.currentTimeMillis() / 1000 + (o.get("expires_in")?.asLong ?: 3600))
         val s = Session(o.get("access_token").asString, o.get("refresh_token").asString, expiresAt, user.get("id").asString, user.get("email")?.takeIf { !it.isJsonNull }?.asString ?: "")
+        require(s.access.isNotBlank() && s.refresh.isNotBlank() && s.userId.isNotBlank())
+        require(refreshFor == null || refreshFor == s.userId)
+        // No old profile, open sheets or play data should survive a switch, even if fetching the new profile fails.
+        val previous = _session.value
+        if (previous?.userId != s.userId) clear()
         prefs.edit().putString("access", s.access).putString("refresh", s.refresh).putLong("expiresAt", s.expiresAt).putString("user", s.userId).putString("email", s.email).apply()
         _session.value = s
         return s
@@ -117,15 +123,27 @@ object Account {
             if (s.expiresAt - System.currentTimeMillis() / 1000 > 60) return@withLock s.access
             try {
                 val body = JsonObject().apply { addProperty("refresh_token", s.refresh) }.toString()
-                Http.call("POST", "$URL/auth/v1/token?grant_type=refresh_token", headers(), body)?.asJsonObject?.let { store(it).access }
-            } catch (e: Http.Failure) { if (e.status in 400..499) clear(); null } catch (_: Exception) { null }
+                Http.call("POST", "$URL/auth/v1/token?grant_type=refresh_token", headers(), body)?.asJsonObject?.let { store(it, s.userId).access }
+            } catch (e: Http.Failure) {
+                // A rate limit or timeout says nothing about whether the refresh token is still valid.
+                if (e.status in setOf(400, 401, 403)) clear()
+                null
+            } catch (_: Exception) { null }
         }
     }
 
-    suspend fun signOut() = withContext(Dispatchers.IO) {
-        val s = _session.value
-        try { if (s != null) Http.call("POST", "$URL/auth/v1/logout", headers(s.access)) } catch (_: Exception) {}
-        lock.withLock { clear() }
+    /** A request started for one player cannot borrow the next player's token while waiting for refresh. */
+    internal suspend fun tokenFor(user: String): String? {
+        if (_session.value?.userId != user) return null
+        return token()?.takeIf { _session.value?.userId == user }
+    }
+
+    suspend fun signOut() {
+        // Finish the local sign-out before waiting on the network. A late reply owns no state.
+        val s = lock.withLock { _session.value?.also { clear() } } ?: return
+        withContext(Dispatchers.IO) {
+            try { Http.call("POST", "$URL/auth/v1/logout", headers(s.access)) } catch (_: Exception) {}
+        }
     }
 
     /** Runs after the account is cleared (sign-out, or a refresh the server refused): the in-app website forgets it too (WebSession). */
@@ -140,19 +158,21 @@ object Account {
     /** cloud.js loadProfile: profiles row (username, display_name, avatar_url, bio) and the card-art avatar/header. */
     suspend fun refreshProfile() = withContext(Dispatchers.IO) {
         val s = _session.value ?: return@withContext
-        val t = token() ?: return@withContext
+        val before = _profile.value
+        val t = tokenFor(s.userId) ?: return@withContext
         try {
             val rows = Http.call("GET", "$URL/rest/v1/profiles?select=username,display_name,avatar_url,bio&id=eq.${s.userId}", headers(t))?.asJsonArray
             val o = rows?.firstOrNull() as? JsonObject
             val art = runCatching { (Http.call("POST", "$URL/rest/v1/rpc/community_action", headers(t),
                 JsonObject().apply { addProperty("action", "overview"); add("payload", JsonObject()) }.toString()) as? JsonObject)?.get("art") as? JsonObject }.getOrNull()
             if (_session.value?.userId != s.userId) return@withContext
-            val was = _profile.value
             val user = o?.str("username")
             val p = Profile(user ?: o?.str("display_name") ?: s.email.substringBefore('@'), o?.str("avatar_url"), user, o?.str("bio"),
-                if (art != null) Art.from(art.get("avatar") as? JsonObject) else was?.avatar,
-                if (art != null) Art.from(art.get("header") as? JsonObject) else was?.header)
-            remember(p)
+                if (art != null) Art.from(art.get("avatar") as? JsonObject) else before?.avatar,
+                if (art != null) Art.from(art.get("header") as? JsonObject) else before?.header)
+            lock.withLock {
+                if (_session.value?.userId == s.userId && _profile.value === before) remember(p)
+            }
         } catch (_: Exception) {}
     }
 
@@ -167,7 +187,7 @@ object Account {
         val s = _session.value ?: return@withContext "Sign in first."
         val u = username.trim()
         if (u.isNotEmpty() && !Regex("^[A-Za-z0-9_]{3,30}$").matches(u)) return@withContext "Usernames are 3–30 letters, numbers or underscores."
-        val t = token() ?: return@withContext "Sign in first."
+        val t = tokenFor(s.userId) ?: return@withContext "Sign in first."
         try {
             val body = JsonObject().apply { addProperty("id", s.userId)
                 if (u.isEmpty()) add("display_name", com.google.gson.JsonNull.INSTANCE) else addProperty("display_name", u.take(60))
@@ -175,10 +195,13 @@ object Account {
                 bio.trim().take(500).let { if (it.isEmpty()) add("bio", com.google.gson.JsonNull.INSTANCE) else addProperty("bio", it) } }.toString()
             val row = (Http.call("POST", "$URL/rest/v1/profiles?on_conflict=id&select=username,display_name,avatar_url,bio",
                 headers(t) + mapOf("Prefer" to "resolution=merge-duplicates,return=representation"), body)?.asJsonArray?.firstOrNull() as? JsonObject)
-            if (_session.value?.userId != s.userId) return@withContext "Your account changed. Please try again."
-            val was = _profile.value
-            val user = row?.str("username")
-            remember(Profile(user ?: row?.str("display_name") ?: s.email.substringBefore('@'), row?.str("avatar_url"), user, row?.str("bio"), was?.avatar, was?.header))
+                ?: return@withContext "Couldn’t save your profile. Try again."
+            lock.withLock {
+                if (_session.value?.userId != s.userId) return@withContext "Your account changed. Please try again."
+                val was = _profile.value
+                val user = row.str("username")
+                remember(Profile(user ?: row.str("display_name") ?: s.email.substringBefore('@'), row.str("avatar_url"), user, row.str("bio"), was?.avatar, was?.header))
+            }
             null
         } catch (e: Http.Failure) { if (Regex("duplicate|unique", RegexOption.IGNORE_CASE).containsMatchIn(e.body)) "That username is taken." else Regex("\"message\"\\s*:\\s*\"([^\"]+)\"").find(e.body)?.groupValues?.get(1) ?: "Couldn’t save your profile. Try again." }
         catch (e: Exception) { unreachable(e) }
@@ -187,7 +210,7 @@ object Account {
     /** cloud.js communityRequest: one community_action call; the server's error text, or the site's update notice. */
     suspend fun community(action: String, payload: JsonObject = JsonObject()): JsonObject = withContext(Dispatchers.IO) {
         val s = _session.value ?: throw IllegalStateException("Sign in to use friends.")
-        val t = token() ?: throw IllegalStateException("Sign in to use friends.")
+        val t = tokenFor(s.userId) ?: throw IllegalStateException("Sign in to use friends.")
         val out = try { Http.call("POST", "$URL/rest/v1/rpc/community_action", headers(t),
             JsonObject().apply { addProperty("action", action); add("payload", payload) }.toString(), 15000) as? JsonObject }
             catch (e: Exception) { val m = e.message ?: ""; throw IllegalStateException(if (Regex("PGRST202|does not exist").containsMatchIn(m)) "Community is updating. Please try again shortly." else m) }
@@ -200,7 +223,7 @@ object Account {
     /** owner_reports (PR 162, c2c47f8e): the owner's errors and player reports; any other account gets {error}, thrown as its sentence. */
     suspend fun ownerReports(action: String, payload: JsonObject = JsonObject()): JsonObject = withContext(Dispatchers.IO) {
         val s = _session.value ?: throw IllegalStateException("Sign in first.")
-        val t = token() ?: throw IllegalStateException("Sign in first.")
+        val t = tokenFor(s.userId) ?: throw IllegalStateException("Sign in first.")
         val out = Http.call("POST", "$URL/rest/v1/rpc/owner_reports", headers(t),
             JsonObject().apply { addProperty("action", action); add("payload", payload) }.toString(), 15000) as? JsonObject
         if (_session.value?.userId != s.userId) throw IllegalStateException("Your account changed. Please try again.")
@@ -212,7 +235,7 @@ object Account {
     /** cloud.js presenceRequest: one community_presence call; quiet on failure (presence is never worth an error on screen). */
     suspend fun presence(action: String, payload: JsonObject = JsonObject()): JsonObject? = withContext(Dispatchers.IO) {
         val s = _session.value ?: return@withContext null
-        val t = token() ?: return@withContext null
+        val t = tokenFor(s.userId) ?: return@withContext null
         val out = try { Http.call("POST", "$URL/rest/v1/rpc/community_presence", headers(t),
             JsonObject().apply { addProperty("action", action); add("payload", payload) }.toString(), 15000) as? JsonObject } catch (_: Exception) { null }
         if (_session.value?.userId != s.userId) null else out
@@ -221,24 +244,36 @@ object Account {
     /** app.js saveProfileArtwork via community_action save_art (keeps the other of avatar/header). */
     suspend fun saveArt(kind: String, art: Art): Boolean = withContext(Dispatchers.IO) {
         val s = _session.value ?: return@withContext false
-        val t = token() ?: return@withContext false
-        val was = _profile.value
-        val avatar = if (kind == "avatar") art else was?.avatar; val header = if (kind == "header") art else was?.header
-        try {
-            val payload = JsonObject().apply { add("avatar", avatar?.json() ?: com.google.gson.JsonNull.INSTANCE); add("header", header?.json() ?: com.google.gson.JsonNull.INSTANCE) }
-            val res = Http.call("POST", "$URL/rest/v1/rpc/community_action", headers(t), JsonObject().apply { addProperty("action", "save_art"); add("payload", payload) }.toString())
-            if ((res as? JsonObject)?.get("error")?.takeIf { it.isJsonPrimitive } != null) return@withContext false
-            if (_session.value?.userId != s.userId) return@withContext false
-            remember((was ?: Profile(s.email.substringBefore('@'), null)).copy(avatar = avatar, header = header)); true
-        } catch (_: Exception) { false }
+        if (kind != "avatar" && kind != "header") return@withContext false
+        // Each request sends both pieces of art. Read the other one after any earlier change has landed.
+        artLock.withLock {
+            val t = tokenFor(s.userId) ?: return@withContext false
+            val was = _profile.value
+            val avatar = if (kind == "avatar") art else was?.avatar; val header = if (kind == "header") art else was?.header
+            try {
+                val payload = JsonObject().apply { add("avatar", avatar?.json() ?: com.google.gson.JsonNull.INSTANCE); add("header", header?.json() ?: com.google.gson.JsonNull.INSTANCE) }
+                val res = Http.call("POST", "$URL/rest/v1/rpc/community_action", headers(t), JsonObject().apply { addProperty("action", "save_art"); add("payload", payload) }.toString())
+                if ((res as? JsonObject)?.get("error")?.takeIf { it.isJsonPrimitive } != null) return@withContext false
+                lock.withLock {
+                    if (_session.value?.userId != s.userId) return@withContext false
+                    val current = _profile.value ?: Profile(s.email.substringBefore('@'), null)
+                    remember(current.copy(avatar = avatar, header = header))
+                }
+                true
+            } catch (_: Exception) { false }
+        }
     }
 
     /** cloud.js deleteAccount: rpc delete_my_account with this session's token, then the session goes. */
     suspend fun deleteAccount(): String? = withContext(Dispatchers.IO) {
         val s = _session.value ?: return@withContext "Sign in first to delete your account."
-        val t = token() ?: return@withContext "Your sign-in changed. Account deletion was cancelled."
+        val t = tokenFor(s.userId) ?: return@withContext "Your sign-in changed. Account deletion was cancelled."
         if (_session.value?.userId != s.userId) return@withContext "Your account changed. Account deletion was cancelled."
-        try { Http.call("POST", "$URL/rest/v1/rpc/delete_my_account", headers(t), "{}"); lock.withLock { clear() }; null }
+        try {
+            Http.call("POST", "$URL/rest/v1/rpc/delete_my_account", headers(t), "{}")
+            lock.withLock { if (_session.value?.userId == s.userId) clear() }
+            null
+        }
         catch (e: Http.Failure) { if (Regex("does not exist|PGRST202", RegexOption.IGNORE_CASE).containsMatchIn(e.body)) "Account deletion isn't set up on the server yet. Please try again later." else authError(e.body) }
         catch (_: Exception) { "Couldn't delete the account. Try again." }
     }

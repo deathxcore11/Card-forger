@@ -118,7 +118,7 @@ private data class Sizes(val sidebar: Dp, val field: Dp, val land: Dp, val hand:
 }
 
 @Composable
-fun TableScreen(controller: MatchController, onHome: () -> Unit, onRematch: () -> Unit, resultNote: String? = null, cpuPlate: dev.cardstashy.nativeplay.match.Plate? = null,
+fun TableScreen(controller: MatchController, onHome: () -> Unit, onRematch: (() -> Unit)?, resultNote: String? = null, cpuPlate: dev.cardstashy.nativeplay.match.Plate? = null,
     youPlate: dev.cardstashy.nativeplay.match.Plate? = null,
     storyMusic: dev.cardstashy.nativeplay.audio.TableMusic.StoryMusic? = null, mat: String? = null) {
     val context = LocalContext.current
@@ -137,6 +137,10 @@ fun TableScreen(controller: MatchController, onHome: () -> Unit, onRematch: () -
     val stage by controller.stage.collectAsState()
     val live by controller.live.collectAsState()
     val failure by controller.failure.collectAsState()
+    if (stage == Stage.FAILED) {
+        Failed(failure ?: "The match stopped.", onHome)
+        return
+    }
     val audio = remember { TableAudio(context) }
     val musicScope = rememberCoroutineScope()
     // The map on this table, chosen once here (a Story battle's own act mat, else play-playmats.js nextPlaymat): the scene draws it
@@ -181,7 +185,7 @@ fun TableScreen(controller: MatchController, onHome: () -> Unit, onRematch: () -
     LaunchedEffect(StackRead.open != null) { controller.hold(dev.cardstashy.nativeplay.match.MatchController.STACK_READ, StackRead.open != null) }
 
     // On two screens the card shows below while play goes on above: the clock keeps running (test4: it froze at 90 and 30).
-    LaunchedEffect(inspect != null) { controller.hold("inspect", inspect != null && !DualScreen.active) }
+    LaunchedEffect(inspect != null, DualScreen.active) { controller.hold("inspect", inspect != null && !DualScreen.active) }
     // ...and the next decision or step puts the bottom screen back to your hand.
     LaunchedEffect(shown?.turn, shown?.phase, shown?.waitingOnMe) { if (DualScreen.active) inspect = null }
     LaunchedEffect(menu) { controller.hold("menu", menu) }
@@ -195,7 +199,12 @@ fun TableScreen(controller: MatchController, onHome: () -> Unit, onRematch: () -
     // one: it puts the card down and runs Forge's own activation path (the tap that used to fire at once).
     val boardLive = live && beat == null && trig == null && travel == null
     val abilityNow = remember(inspect, shown, boardLive) { inspect?.let { c -> shown?.let { abilityView(c, it, boardLive) } } }
-    val activate: (() -> Unit)? = inspect?.takeIf { abilityNow?.usable == true }?.let { c -> { inspect = null; controller.intents.card(c.id) } }
+    fun selectInspected(id: Int) {
+        inspect = null
+        if (!DualScreen.active) TablePad.restore()
+        controller.intents.card(id)
+    }
+    val activate: (() -> Unit)? = inspect?.takeIf { abilityNow?.usable == true }?.let { c -> { selectInspected(c.id) } }
     // A tap or A on a ringed permanent opens it with its rows. On two screens the table stays in view above while it is open, so a
     // second press on the same card is the tag's own: A activates, a tap puts it down.
     val onAbility: (Card) -> Unit = { c ->
@@ -268,7 +277,7 @@ fun TableScreen(controller: MatchController, onHome: () -> Unit, onRematch: () -
         // Randall 15 Nov (Disenchant on Weakness): an attached card the question offers is picked from the row, and the page closes.
         inspect?.let { c -> val att = attachedOf(shown, shown?.card(c.id)?.takeIf { it.zone == c.zone } ?: c)
             val picks = attachedPicks(shown, boardLive, att)
-            val openAtt: (Card) -> Unit = { a -> if (a.id in picks) { inspect = null; controller.intents.card(a.id) } else inspect = a }
+            val openAtt: (Card) -> Unit = { a -> if (a.id in picks) selectInspected(a.id) else inspect = a }
             if (DualScreen.active) BottomScreen { CardInspect(c, shown?.viewer, inspectStart, beside = true, attached = att, onAttached = openAtt, picks = picks, ability = abilityNow, onActivate = activate) { inspect = null } }
             else {
                 // Better table scene 13: a card on the battlefield opens beside its tile (its anchor, read once as it opens; an Aura
@@ -280,7 +289,6 @@ fun TableScreen(controller: MatchController, onHome: () -> Unit, onRematch: () -
         MatchLeaveConfirm(matchMenu)
         // Living table F7: the result card waits for the winning hit to be seen (not after a concession).
         if (stage == Stage.FINISHED) shown?.let { Result(it, audio, onHome, onRematch, resultNote, endReason(it, controller.conceded), holdMs = { if (controller.conceded) 0L else TableFeel.resultWaitFor(it) }) }
-        if (stage == Stage.FAILED) Failed(failure ?: "The match stopped.", onHome)
     }
 }
 
@@ -442,9 +450,9 @@ private fun MullGlass(label: String, sub: String?, modifier: Modifier, d: Du, on
     val k by animateFloatAsState(if (down && !Motion.still) .96f else 1f, tween(90), label = "mullDip")
     val shape = RoundedCornerShape(999.dp)
     Box(modifier.graphicsLayer { scaleX = k; scaleY = k }
-        .drawBehind { drawRoundRect(Color(0x73000000), topLeft = Offset(0f, 6.du.toPx()), size = size, cornerRadius = CornerRadius(size.height / 2)) }
+        .drawBehind { drawRoundRect(Color.Black.copy(alpha = .45f), topLeft = Offset(0f, 6.du.toPx()), size = size, cornerRadius = CornerRadius(size.height / 2)) }
         .clip(shape).background(Brush.verticalGradient(listOf(Color(0xFF1E2333), Color(0xFF161A27), Color(0xFF11141E))))
-        .drawWithContent { drawContent(); drawLine(Color(0x26FFFFFF), Offset(size.height / 2, 1.dp.toPx()), Offset(size.width - size.height / 2, 1.dp.toPx()), 1.dp.toPx()) }
+        .drawWithContent { drawContent(); drawLine(Color.White.copy(alpha = .15f), Offset(size.height / 2, 1.dp.toPx()), Offset(size.width - size.height / 2, 1.dp.toPx()), 1.dp.toPx()) }
         .border(1.dp, Color(0xFF3A4260), shape)
         .clickable(interactionSource = src, indication = null, onClick = onClick).padding(horizontal = 22.du), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -479,7 +487,8 @@ private fun Board(st: MatchState, c: MatchController, live: Boolean, sizes: Size
     Column(Modifier.fillMaxSize().padding(start = 6.dp, end = 6.dp, top = 4.dp)) {
         // CPU strip: menu, CPU hand backs, library and graveyard.
         Row(Modifier.fillMaxWidth().height(sizes.h(sizes.back) + 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(44.dp).clip(CircleShape).clickable(onClick = onMenu), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(44.dp).clip(CircleShape).semantics { contentDescription = "Match menu" }
+                .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onMenu), contentAlignment = Alignment.Center) {
                 Text("≡", style = Type.Title.copy(fontSize = 22.sp, color = Palette.Gold))
             }
             CardRow(sizes.back, 3.dp, Modifier.weight(1f)) { repeat(cpu.handCount) { CardBack(Modifier.size(sizes.back, sizes.h(sizes.back)).clip(RoundedCornerShape(3.dp))) } }
@@ -586,11 +595,11 @@ private fun Piles(library: Int, topNow: Card?, graveNow: Int, modifier: Modifier
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(18.dp, 25.dp), contentAlignment = Alignment.Center) {
             CardBack(Modifier.fillMaxSize().clip(RoundedCornerShape(3.dp)))
-            Text("$library", style = Type.Label.copy(fontSize = 10.sp, color = Color.White), modifier = Modifier.graphicsLayer { scaleX = libTick.value; scaleY = libTick.value }.background(Color(0xAA000000), RoundedCornerShape(3.dp)).padding(horizontal = 2.dp))
+            Text("$library", style = Type.Label.copy(fontSize = 10.sp, color = Color.White), modifier = Modifier.graphicsLayer { scaleX = libTick.value; scaleY = libTick.value }.background(Color.Black.copy(alpha = .667f), RoundedCornerShape(3.dp)).padding(horizontal = 2.dp))
         }
         top?.let { t -> Box(Modifier.size(18.dp, 25.dp).alpha(.85f).graphicsLayer { scaleX = graveTick.value; scaleY = graveTick.value }, contentAlignment = Alignment.Center) {
             CardImage(t.name, Modifier.fillMaxSize().clickable { onInspect(t) }, contentScale = ContentScale.Crop, shape = RoundedCornerShape(3.dp)) { CardBack(Modifier.fillMaxSize()) }
-            if (grave > 1) Text("$grave", style = Type.Label.copy(fontSize = 10.sp, color = Color.White), modifier = Modifier.background(Color(0xAA000000), RoundedCornerShape(3.dp)).padding(horizontal = 2.dp))
+            if (grave > 1) Text("$grave", style = Type.Label.copy(fontSize = 10.sp, color = Color.White), modifier = Modifier.background(Color.Black.copy(alpha = .667f), RoundedCornerShape(3.dp)).padding(horizontal = 2.dp))
         } }
     }
 }
@@ -752,7 +761,7 @@ internal fun BeatCaption(b: Beat, modifier: Modifier, onTap: () -> Unit) {
     Column(modifier.widthIn(max = 460.dp).clip(RoundedCornerShape(999.dp)).background(Color(0xB30C0C0E)).border(1.dp, if (red) Palette.Red else Color(0x55F2D496), RoundedCornerShape(999.dp))
         .clickable(onClick = onTap).padding(horizontal = 16.dp, vertical = 7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(text, style = Type.Label.copy(fontSize = 13.sp, color = tone), textAlign = TextAlign.Center, maxLines = 2)
-        if (b.kind != Beat.Kind.LAND) Box(Modifier.padding(top = 4.dp).fillMaxWidth().height(2.dp).clip(RoundedCornerShape(2.dp)).background(Color(0x22FFFFFF))) {
+        if (b.kind != Beat.Kind.LAND) Box(Modifier.padding(top = 4.dp).fillMaxWidth().height(2.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = .133f))) {
             Box(Modifier.fillMaxWidth(timer.value).height(2.dp).background(if (red) Palette.Red else Palette.Gold))
         }
     }
@@ -849,7 +858,7 @@ private fun BeatView(b: Beat, st: MatchState, modifier: Modifier, settled: Boole
     LaunchedEffect(b) { if (!settled) timer.animateTo(0f, tween(b.durationMs.toInt(), easing = LinearEasing)) }
     val red = b.kind == Beat.Kind.AFFECTS_YOU
     Column(modifier.clip(RoundedCornerShape(10.dp)).border(if (red) 2.dp else 1.dp, if (red) Palette.Red else Palette.Hairline, RoundedCornerShape(10.dp))
-        .background(if (red) Color(0x33E0533F) else Color(0x22000000)).clickable(onClick = onTap).padding(6.dp),
+        .background(if (red) Color(0x33E0533F) else Color.Black.copy(alpha = .133f)).clickable(onClick = onTap).padding(6.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(b.title, style = Type.Label.copy(fontSize = 12.sp), textAlign = TextAlign.Center, maxLines = 3)
         if (b.kind != Beat.Kind.LAND && b.cardName != null) {
@@ -859,7 +868,7 @@ private fun BeatView(b: Beat, st: MatchState, modifier: Modifier, settled: Boole
         } else Spacer(Modifier.weight(1f))
         b.detail?.let { Text(it, style = Type.Body.copy(color = if (red) Color(0xFFFFB4A8) else Palette.InkSoft), textAlign = TextAlign.Center) }
         if (b.lifeFrom != null && b.lifeTo != null) Text("${b.lifeFrom} → ${b.lifeTo}", style = Type.Title.copy(fontSize = 18.sp, color = Color(0xFFFFB4A8)))
-        if (b.kind != Beat.Kind.LAND && !settled) Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(Color(0x22FFFFFF))) {
+        if (b.kind != Beat.Kind.LAND && !settled) Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = .133f))) {
             Box(Modifier.fillMaxWidth(timer.value).height(3.dp).background(if (red) Palette.Red else Palette.Gold))
         }
     }
@@ -914,7 +923,7 @@ private fun PhaseDots(st: MatchState) {
         steps.forEach { (_, phases) ->
             val on = st.phase in phases
             val d by androidx.compose.animation.core.animateDpAsState(if (on) 10.dp else 7.dp, tween(140), label = "dot")
-            Box(Modifier.size(d).clip(CircleShape).background(if (on) (if (yours) Palette.GoldBright else Color(0xFF8FB3E8)) else Color(0x44FFFFFF)))
+            Box(Modifier.size(d).clip(CircleShape).background(if (on) (if (yours) Palette.GoldBright else Color(0xFF8FB3E8)) else Color.White.copy(alpha = .267f)))
         }
     }
 }
@@ -960,7 +969,7 @@ fun GoldButton(text: String, enabled: Boolean, modifier: Modifier = Modifier, pr
     val shape = RoundedCornerShape(22.dp)
     Box(modifier.heightIn(min = 44.dp).clip(shape)
         .background(if (primary) goldButtonBrush(enabled) else Brush.verticalGradient(listOf(Color(0xCC26262C), Color(0xCC16161A))))
-        .border(1.dp, if (primary) Color(0x66000000) else Palette.Hairline, shape)
+        .border(1.dp, if (primary) Color.Black.copy(alpha = .4f) else Palette.Hairline, shape)
         .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 12.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
         Text(text, style = Type.Label.copy(fontSize = 14.sp, fontWeight = FontWeight.Bold, color = if (primary && enabled) Color(0xFF1B140A) else if (enabled) Palette.Ink else Palette.InkSoft), textAlign = TextAlign.Center, maxLines = 1)
     }
@@ -970,7 +979,7 @@ fun GoldButton(text: String, enabled: Boolean, modifier: Modifier = Modifier, pr
 @Composable
 private fun PromptPanel(p: Prompt, st: MatchState, c: MatchController, live: Boolean, modifier: Modifier) {
     val picked = remember(p.id) { mutableStateListOf<Int>() }
-    Column(modifier.clip(RoundedCornerShape(10.dp)).border(2.dp, Palette.Red, RoundedCornerShape(10.dp)).background(Color(0x22000000)).padding(6.dp),
+    Column(modifier.clip(RoundedCornerShape(10.dp)).border(2.dp, Palette.Red, RoundedCornerShape(10.dp)).background(Color.Black.copy(alpha = .133f)).padding(6.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(p.message.lineSequence().firstOrNull { it.isNotBlank() } ?: "Choose", style = Type.Label, maxLines = 4)
         when {
@@ -986,7 +995,7 @@ private fun PromptPanel(p: Prompt, st: MatchState, c: MatchController, live: Boo
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     p.options.forEach { o ->
                         val on = o.index in picked
-                        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(if (on) Palette.Gold.copy(alpha = .35f) else Color(0x22FFFFFF))
+                        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(if (on) Palette.Gold.copy(alpha = .35f) else Color.White.copy(alpha = .133f))
                             .border(1.dp, if (on) Palette.GoldBright else Palette.Hairline, RoundedCornerShape(8.dp))
                             .clickable(enabled = live) {
                                 if (p.max <= 1) { c.reply(p.id, indexes = listOf(o.index)) }
@@ -1066,7 +1075,7 @@ private fun BannerView(text: String, yours: Boolean, modifier: Modifier) {
 
 @Composable
 private fun Menu(onConcede: () -> Unit, onLeave: () -> Unit, onClose: () -> Unit) {
-    Box(Modifier.fillMaxSize().background(Color(0x99000000)).clickable(onClick = onClose), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .6f)).clickable(onClick = onClose), contentAlignment = Alignment.Center) {
         Column(Modifier.width(240.dp).glass().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             GoldButton("Resume", true, Modifier.fillMaxWidth(), onClick = onClose)
             GoldButton("Concede", true, Modifier.fillMaxWidth(), primary = false, onClick = onConcede)
@@ -1085,7 +1094,7 @@ private fun Menu(onConcede: () -> Unit, onLeave: () -> Unit, onClose: () -> Unit
  * does nothing. Anchors: result.band, result.word, result.stats, result.stat:<label>, result.home, result.rematch, result.reason.
  */
 @Composable
-internal fun Result(st: MatchState, audio: TableAudio, onHome: () -> Unit, onRematch: () -> Unit, note: String? = null, reason: String? = null, holdMs: () -> Long = { 0L }) {
+internal fun Result(st: MatchState, audio: TableAudio, onHome: () -> Unit, onRematch: (() -> Unit)?, note: String? = null, reason: String? = null, holdMs: () -> Long = { 0L }) {
     val won = !st.draw && st.winnerPlayerId == st.viewer
     val draw = st.draw || st.winnerPlayerId == null
     val ctx = LocalContext.current.applicationContext
@@ -1171,7 +1180,7 @@ internal fun Result(st: MatchState, audio: TableAudio, onHome: () -> Unit, onRem
                     horizontalArrangement = Arrangement.spacedBy(16.du), verticalAlignment = Alignment.CenterVertically) {
                     val minW = maxOf(W * .17f, 132.du)
                     MullGlass("Home", null, Modifier.height(48.du).widthIn(min = minW).anchorRect("result.home").focusRequester(homeFocus), d, onClick = onHome)
-                    GoldPill("Rematch", true, Modifier.widthIn(min = minW).anchorRect("result.rematch"), d, height = 48.du, onClick = onRematch)
+                    if (onRematch != null) GoldPill("Rematch", true, Modifier.widthIn(min = minW).anchorRect("result.rematch"), d, height = 48.du, onClick = onRematch)
                 }
                 if (note != null) Text(note, Modifier.layoutId("note").graphicsLayer { alpha = ResultMotion.buttons(t.value) },
                     style = sans(sp(13f), FontWeight.SemiBold, MULL_GOLD), textAlign = TextAlign.Center, maxLines = 2)
@@ -1200,7 +1209,7 @@ private fun ResultStat(label: String, n: Int, low: Boolean, d: Du, modifier: Mod
     val shape = RoundedCornerShape(10.du)
     val glow = if (low) CpuRed else MULL_GOLD
     Column(modifier.anchorRect("result.stat:$label").widthIn(min = 88.du)
-        .drawBehind { drawRoundRect(Color(0x66000000), topLeft = Offset(0f, 5.du.toPx()), size = size, cornerRadius = CornerRadius(10.du.toPx())) }
+        .drawBehind { drawRoundRect(Color.Black.copy(alpha = .4f), topLeft = Offset(0f, 5.du.toPx()), size = size, cornerRadius = CornerRadius(10.du.toPx())) }
         .clip(shape).background(Brush.verticalGradient(listOf(Color(0xF5151926), Color(0xF20C0E16))))
         .drawWithContent { drawContent()
             drawLine(Brush.horizontalGradient(listOf(Color.Transparent, MULL_GOLD.copy(alpha = .7f), Color.Transparent)), Offset(size.width * .12f, .5.dp.toPx()), Offset(size.width * .88f, .5.dp.toPx()), 1.dp.toPx()) }
@@ -1286,11 +1295,14 @@ internal fun endReason(st: MatchState, conceded: Boolean): String? {
 
 @Composable
 private fun Failed(reason: String, onHome: () -> Unit) {
-    PadScreen(PadActs(x = PadAct("Home") { onHome() }, opaque = true))
-    Box(Modifier.fillMaxSize().background(Color(0xCC000000)), contentAlignment = Alignment.Center) {
-        Column(Modifier.width(420.dp).glass().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    androidx.activity.compose.BackHandler { onHome() }
+    PadScreen(PadActs(x = PadAct("Home") { onHome() }, b = "Home", opaque = true))
+    Box(Modifier.fillMaxSize().background(Palette.Night).windowInsetsPadding(WindowInsets.safeDrawing).padding(12.dp),
+        contentAlignment = Alignment.Center) {
+        Column(Modifier.widthIn(max = 420.dp).fillMaxWidth().glass().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("The match stopped", style = Type.Title)
-            Text(reason.take(600), style = Type.Body.copy(color = Palette.Ink))
+            Text(reason.take(600), modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                style = Type.Body.copy(color = Palette.Ink))
             GoldButton("Home", true, Modifier.fillMaxWidth(), onClick = onHome)
         }
     }

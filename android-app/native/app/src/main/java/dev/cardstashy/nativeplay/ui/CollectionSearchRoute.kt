@@ -43,7 +43,7 @@ import kotlinx.coroutines.withContext
 val LocalCollectionSearch = androidx.compose.runtime.staticCompositionLocalOf<(() -> Unit)?> { null }
 
 /** Each game's last search page, so coming back paints at once. */
-private object SearchCache { val models = mutableMapOf<String, CollectionSearchModel>(); @Volatile var asked = false
+internal class SearchCache { val models = mutableMapOf<String, CollectionSearchModel>(); @Volatile var asked = false
     /** The deck whose Deck review sheet stays open over Search (app.js A.formatSearch has no closeSheet). */
     @Volatile var review: String? = null }
 
@@ -63,7 +63,12 @@ fun searchDiscover(game: String, kind: String, value: String) { discovered[game]
 private val answered = java.util.concurrent.ConcurrentHashMap<String, Pair<String, String>>()
 fun searchAnswered(game: String, q: String, sort: String) { answered[game] = q to sort; handedTick.value++ }
 
-fun searchAsked(review: String? = null) { SearchCache.models.remove("mtg"); SearchCache.asked = true; SearchCache.review = review }
+fun searchAsked(review: String? = null) {
+    val cache = CollectionCaches.pages(Account.session.value?.userId).search
+    cache.models.remove("mtg"); cache.asked = true; cache.review = review
+}
+
+internal fun clearSearchHandoffs() { handed.clear(); discovered.clear(); answered.clear() }
 
 private const val SITE = "https://cardstashy.com/"
 private fun css(v: String) = v.replace("\\", "\\\\").replace("\"", "\\\"")
@@ -83,10 +88,11 @@ fun CollectionSearchRoute(onPlay: () -> Unit, onProfile: () -> Unit, onHome: () 
                           onWiki: ((game: String, topic: String) -> Unit)? = null) {
     val context = LocalContext.current
     val session by Account.session.collectAsState()
+    val cache = CollectionCaches.pages(session?.userId).search
     val revision by Decks.fullRevision.collectAsState()
     val profile by Account.profile.collectAsState()
-    var model by remember(game) { mutableStateOf(SearchCache.models[game]) }
-    var query by remember(game) { mutableStateOf(SearchCache.models[game]?.field?.value ?: "") }
+    var model by remember(game) { mutableStateOf(cache.models[game]) }
+    var query by remember(game) { mutableStateOf(cache.models[game]?.field?.value ?: "") }
     var failed by remember(game) { mutableStateOf<String?>(null) }
     var cards by remember(game) { mutableStateOf(listOf<CardOpen>()) }
     var focused by remember(game) { mutableStateOf(false) }
@@ -97,27 +103,30 @@ fun CollectionSearchRoute(onPlay: () -> Unit, onProfile: () -> Unit, onHome: () 
     val fix = if (fixFor.first == query) fixFor.second else emptyMap()
     val scope = rememberCoroutineScope()
     /** Magic's Deck review sheet left open over Search (A.formatSearch: go("#search") with the sheet still up), by its deck. */
-    var review by remember { mutableStateOf(SearchCache.review.also { SearchCache.review = null }) }
+    var review by remember { mutableStateOf(cache.review.also { cache.review = null }) }
     /** One control at a time, in the order pressed (a search runs on while the next waits). */
     val turn = remember { Mutex() }
     val prefs = remember { context.getSharedPreferences("collection", android.content.Context.MODE_PRIVATE) }
     /** Saved searches are the site's localStorage; the app keeps them per account. */
     val savedKey = "searchSaved:" + (session?.userId ?: "guest")
-    fun show(j: JsonObject) { if (j.size() > 0) CollectionSearchModel.parse(j).takeIf { it.game.id == game }?.let { model = it; SearchCache.models[game] = it } }
-    LaunchedEffect(session?.userId) { if (session != null) Decks.load(context) }
-    LaunchedEffect(session?.userId, revision, game) { try {
+    fun show(j: JsonObject) { if (j.size() > 0) CollectionSearchModel.parse(j).takeIf { it.game.id == game }?.let { model = it; cache.models[game] = it } }
+    var openingAttempt by remember(session?.userId) { mutableStateOf(0) }
+    LoadCollectionCopy(session?.userId, openingAttempt) { failed = it }
+    LaunchedEffect(session?.userId, revision, game, openingAttempt) { try {
         if (!ensureCollection(context, session?.userId, session != null, revision)) return@LaunchedEffect
         turn.withLock {
             val first = model == null
+            val before = query
             CollectionEngine.searchSavedSet(prefs.getString(savedKey, null) ?: "")
             show(withContext(Dispatchers.Default) { CollectionEngine.search(game) })
             // The view last chosen (the site keeps it in the account's settings; the app keeps it here).
             prefs.getString("searchView:$game", null)?.let { v -> if (model?.mode != v) show(CollectionEngine.searchDo("viewSave", JsonObject().apply {
                 add("dataset", JsonObject().apply { addProperty("mode", v); addProperty("area", "search") }) })) }
             show(CollectionEngine.searchModel())
-            if (SearchCache.asked && game == "mtg") { SearchCache.asked = false; CollectionEngine.settle(60_000, CollectionEngine.SEARCH_MODEL, ::show); show(CollectionEngine.searchModel()) }
+            if (cache.asked && game == "mtg") { cache.asked = false; CollectionEngine.settle(60_000, CollectionEngine.SEARCH_MODEL, ::show); show(CollectionEngine.searchModel()) }
             // The box takes the engine's words only on the first paint (a reload of the account's copy never changes them).
-            if (first) query = model?.field?.value ?: query
+            // Home can hand over a question as soon as show() publishes the first model.
+            if (first && query == before) query = model?.field?.value ?: query
         }
         failed = null
     } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
@@ -212,9 +221,14 @@ fun CollectionSearchRoute(onPlay: () -> Unit, onProfile: () -> Unit, onHome: () 
         val words = handed.remove(game) ?: return@LaunchedEffect
         query = words
         turn.withLock { runCatching { CollectionEngine.searchRemember(game, words); CollectionEngine.searchFresh(game) } }
-        // A question handed over from Home: its answer card shows; the card search is not run on those words.
-        if (runCatching { CollectionEngine.searchAsks(game, words) }.getOrNull() == "answer") return@LaunchedEffect
-        model?.field?.let { f -> if (f.input.isNotBlank()) run(f.input, emptyMap(), words); if (f.enter.isNotBlank()) run(f.enter, emptyMap(), words) }
+        val question = runCatching { CollectionEngine.searchAsks(game, words) }.getOrNull() == "answer"
+        if (query != words) return@LaunchedEffect
+        // Mirror typing for a question too, clearing old results and showing the freshly reset filters.
+        // The answer effect handles the question. Only a card lookup needs the Enter action.
+        model?.field?.let { f ->
+            if (f.input.isNotBlank()) run(f.input, emptyMap(), words)
+            if (!question && f.enter.isNotBlank()) run(f.enter, emptyMap(), words)
+        }
     }
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val focusClear: (() -> Unit)? = { focusManager.clearFocus() }
@@ -291,7 +305,7 @@ fun CollectionSearchRoute(onPlay: () -> Unit, onProfile: () -> Unit, onHome: () 
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().drawWithContent { pageLayer.record { this@drawWithContent.drawContent() }; drawLayer(pageLayer) }) {
             if (m != null) CollectionSearch(m, top, act, nav, query, suggest, answer)
-            else SearchWaiting(top, nav, failed)
+            else SearchWaiting(top, nav, failed) { CollectionRecovery({ failed = null; openingAttempt += 1 }, web) }
         }
         review?.takeIf { game == "mtg" }?.let { deck ->
             val deckPage = SITE + "#deck/" + android.net.Uri.encode(deck)
@@ -332,12 +346,13 @@ fun CollectionSearchRoute(onPlay: () -> Unit, onProfile: () -> Unit, onHome: () 
 
 /** The holding page while the account's copy arrives (as the set list has it). */
 @Composable
-private fun SearchWaiting(top: @Composable (tabs: (@Composable () -> Unit)?) -> Unit, nav: @Composable (Boolean) -> Unit, failed: String?) {
+private fun SearchWaiting(top: @Composable (tabs: (@Composable () -> Unit)?) -> Unit, nav: @Composable (Boolean) -> Unit, failed: String?, recover: @Composable () -> Unit) {
     Column(Modifier.fillMaxSize().background(Site.Bg)) {
         Box(Modifier.windowInsetsPadding(WindowInsets.statusBars)) { top(null) }
         Column(Modifier.weight(1f).fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(if (failed != null) "Your saved data is protected" else "Opening search…", style = Site.CardTitle.copy(fontWeight = FontWeight.ExtraBold, fontSize = 18.sp), textAlign = TextAlign.Center)
             if (failed != null) Text(failed, style = Site.Meta.copy(color = Site.Muted), textAlign = TextAlign.Center)
+            if (failed != null) recover()
         }
         nav(false)
     }

@@ -31,8 +31,8 @@ object CollectionEngine {
     private val thread = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(null, r, "collection-engine", 8L shl 20).apply { isDaemon = true } }.asCoroutineDispatcher()
     private var qjs: QuickJs? = null
     private var source: () -> String = { "" }
-    private val answers = ConcurrentLinkedQueue<Triple<Int, Int, Pair<String, String>>>()
-    private val client by lazy { OkHttpClient.Builder().callTimeout(20, TimeUnit.SECONDS).build() }
+    private var answers = ConcurrentLinkedQueue<Triple<Int, Int, Pair<String, String>>>()
+    private val client by lazy { OkHttpClient.Builder().addInterceptor(dev.cardstashy.nativeplay.art.ScryfallTraffic.shared).callTimeout(20, TimeUnit.SECONDS).build() }
 
     fun init(context: Context) { val app = context.applicationContext; filesDir = app.filesDir; shipped = { name -> runCatching { app.assets.open(name).use { it.readBytes() } }.getOrNull() }; source = { app.assets.open("collection-engine.js").bufferedReader().readText() }
         if (store !is FileStore) store = FileStore(File(app.filesDir, "collection-store"), app.getSharedPreferences("collection-engine-storage", Context.MODE_PRIVATE)) }
@@ -83,9 +83,17 @@ object CollectionEngine {
     /** A file shipped inside the app (assets), or null: the rulebooks and the card-name list, so Ask a Judge works with no network. */
     @Volatile internal var shipped: ((String) -> ByteArray?)? = null
     /** For tests: the bundle from a file. */
-    fun initFrom(file: File) { source = { file.readText() } }
-    /** For tests: a fresh engine (the bundle read again on the next call), so one test's pages don't carry into the next. */
-    suspend fun restart() = withContext(thread) { qjs?.close(); qjs = null; answers.clear() }
+    fun initFrom(file: File, transport: okhttp3.Call.Factory? = null) {
+        source = { file.readText() }
+        testTransport = transport
+    }
+    @Volatile private var testTransport: okhttp3.Call.Factory? = null
+    /** A fresh engine for a new account or test. Request IDs start at one again, so retire the whole inbox. */
+    suspend fun restart() = withContext(thread) {
+        qjs?.close(); qjs = null
+        answers = ConcurrentLinkedQueue()
+        heldForTest.clear()
+    }
 
     private fun js(): QuickJs = qjs ?: QuickJs.create().also { q ->
         q.maxStackSize = 6L shl 20
@@ -526,24 +534,46 @@ object CollectionEngine {
      * {q, game, read: [{label, kind, choices}], answer: {ok, say, strong, fact, quote, note, source, miss, ask, items, more, buttons, others}}.
      */
     suspend fun searchAnswer(game: String, text: String, opts: JsonObject = JsonObject(), maxMs: Long = 30_000, buildMs: Long = 120_000, onModel: (JsonObject) -> Unit = {}): JsonObject? {
-        fun read(raw: Any?) = JsonParser.parseString(raw as String).takeIf { it.isJsonObject }?.asJsonObject
-        var j = on { q -> read(q.evaluate("Collection.searchAnswer(${str(game)}, ${str(text)}, ${str(opts.toString())})")) }
-        var until = System.currentTimeMillis() + maxMs
-        /** The answer as it stands while the deck builder is still making its deck: shown at once, and kept if the build runs out of time. */
-        var partial: JsonObject? = null
-        while (System.currentTimeMillis() < until) {
-            val state = j?.get("state")?.asString
-            if (state == "done" && j?.get("q")?.asString == text) return j
-            if (state == "none") return null
-            if (state == "loading") {
-                j?.let(onModel)
-                if (partial == null && j?.get("answer")?.isJsonObject == true && j.get("q")?.asString == text) { partial = j; until = System.currentTimeMillis() + buildMs }
-                else if (partial != null && j?.get("answer")?.isJsonObject == true) partial = j
-            }
-            settle(400)
-            j = on { q -> read(q.evaluate("Collection.searchAnswerModel()")) }
+        val first = on { q -> q.evaluate("Collection.searchAnswer(${str(game)}, ${str(text)}, ${str(opts.toString())})") as String }
+        return awaitAnswer(text, first, maxMs, buildMs, onModel) { budget ->
+            settle(budget)
+            on { q -> q.evaluate("Collection.searchAnswerModel()") as String }
         }
-        return partial
+    }
+
+    /** The builder runs separately. With no pending network or timer, settle can return immediately.
+     * Limit idle polls and decode each change once, including the partial answer before the deck is ready. */
+    internal suspend fun awaitAnswer(text: String, first: String, maxMs: Long, buildMs: Long,
+                                     onModel: (JsonObject) -> Unit, poll: suspend (Long) -> String): JsonObject? {
+        fun now() = System.nanoTime() / 1_000_000
+        var until = now() + maxMs
+        var raw = first
+        var previous: String? = null
+        var partial: JsonObject? = null
+        while (true) {
+            if (raw != previous) {
+                previous = raw
+                val j = JsonParser.parseString(raw) as? JsonObject
+                // The engine has one answer slot. A faster second search can replace the first.
+                if (j != null && j.get("q")?.asString != text) return null
+                when (j?.get("state")?.asString) {
+                    "none" -> return null
+                    "done" -> return j
+                    "loading" -> if (j != null) {
+                        onModel(j)
+                        if (j.get("answer") is JsonObject) {
+                            if (partial == null) until = now() + buildMs
+                            partial = j
+                        }
+                    }
+                }
+            }
+            val left = until - now()
+            if (left <= 0) return partial
+            val start = now()
+            raw = poll(minOf(400L, left))
+            if (raw == previous) delay(minOf(80L - (now() - start), until - now()).coerceAtLeast(0L))
+        }
     }
     /** Whether [text] is a question the app answers ("answer"), one it can't ("miss") or a plain search ("none"). */
     suspend fun searchAsks(game: String, text: String): String = on { q -> q.evaluate("Collection.searchAsks(${str(game)}, ${str(text)})") as String }
@@ -765,16 +795,29 @@ object CollectionEngine {
         // The site's own routes are relative ("api/meta/mtg?…", "/api/…"): they resolve against the site.
         val url = if (raw.startsWith("http")) raw else "https://cardstashy.com/" + raw.removePrefix("/")
         // The rulebooks and the card-name list ship inside the app: read there first, so the Judge never waits on the network.
-        SHIPPED.find(url.substringBefore('?'))?.let { m -> shipped?.invoke("rulebooks/" + m.groupValues[1])?.let { b -> answers.add(Triple(id, 200, "{}" to body(b))); return } }
+        SHIPPED.find(url.substringBefore('?'))?.let { m ->
+            // AAPT can store a .json.gz source as an expanded .json entry. The manifest keeps the source name.
+            val asset = "rulebooks/" + m.groupValues[1]
+            val read = shipped ?: return@let
+            val bytes = read(asset) ?: if (asset.endsWith(".gz")) read(asset.removeSuffix(".gz")) else null
+            if (bytes != null) {
+                answers.add(Triple(id, 200, "{}" to body(bytes)))
+                return
+            }
+        }
         answerForTest?.invoke(url)?.let { (code, text) -> if (code == 0) heldForTest.add(r) else answers.add(Triple(id, code, "{}" to text)); return }
         val method = r.get("method")?.asString ?: "GET"
         val body = r.get("body")?.takeIf { it.isJsonPrimitive }?.asString
+        val transport = testTransport ?: client
+        val inbox = answers
         CoroutineScope(Dispatchers.IO).launch {
             val ans = try {
+                // Card lookups require a named client and an explicit format, including POST /cards/collection.
                 val b = Request.Builder().url(url).header("User-Agent", dev.cardstashy.nativeplay.art.CardArt.UA)
+                    .header("Accept", "application/json")
                 r.getAsJsonObject("headers")?.entrySet()?.forEach { (k, v) -> if (v.isJsonPrimitive) b.header(k, v.asString) }
                 b.method(method, body?.toRequestBody(JSON) ?: if (method == "GET" || method == "HEAD") null else ByteArray(0).toRequestBody(JSON))
-                client.newCall(b.build()).execute().use { res ->
+                transport.newCall(b.build()).execute().use { res ->
                     val h = JsonObject(); res.headers.forEach { (k, v) -> h.addProperty(k.lowercase(), v) }
                     val text = body(res.body?.bytes() ?: ByteArray(0))
                     if (res.isSuccessful) kept(url)?.let { f -> runCatching { f.parentFile?.mkdirs(); f.writeText(text) } }
@@ -782,9 +825,10 @@ object CollectionEngine {
                 }
             } catch (_: Exception) {
                 // Offline: the rulebook files saved when they last came in (the site keeps them in the browser's storage).
-                kept(url)?.takeIf { it.exists() }?.let { f -> Triple(id, 200, "{}" to body(f.readBytes())) } ?: Triple(id, -1, "{}" to "")
+                runCatching { kept(url)?.takeIf { it.isFile }?.let { f -> Triple(id, 200, "{}" to body(f.readBytes())) } }
+                    .getOrNull() ?: Triple(id, -1, "{}" to "")
             }
-            answers.add(ans)
+            inbox.add(ans)
         }
     }
 }

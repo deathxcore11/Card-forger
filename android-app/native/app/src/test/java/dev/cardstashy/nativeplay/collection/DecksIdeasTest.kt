@@ -46,6 +46,9 @@ class DecksIdeasTest {
             val ws = fx["workspace"].asJsonObject.deepCopy(); val cache = fx["cache"].asJsonObject.deepCopy()
             val ygo = cache["ygo"].asJsonObject
             ygo.add("38033121", ygo["46986414"].asJsonObject.deepCopy().apply { addProperty("id", "38033121"); addProperty("name", "Dark Magician Girl") })
+            // Keep these saved archetypes while exercising the real optimizer, even after the price TTL.
+            val fetched = java.time.Instant.now().toString()
+            ygo.entrySet().forEach { (_, card) -> card.asJsonObject.addProperty("fetchedAt", fetched) }
             val lots = ws["tcg"].asJsonObject["ygo"].asJsonObject["collection"].asJsonArray
             lots.add(lots.map { it.asJsonObject }.first { it["cardId"].asString == "46986414" }.deepCopy().apply { addProperty("id", "dmg"); addProperty("cardId", "38033121"); addProperty("name", "Dark Magician Girl") })
             CollectionEngine.load(ws, null)

@@ -36,7 +36,12 @@ class PlaymatShotTest {
         RuntimeEnvironment.setQualifiers("w390dp-h844dp-xhdpi")
         Playmats.setChoice(app, choice)
         kotlinx.coroutines.runBlocking { Playmats.list(app).forEach { dev.cardstashy.nativeplay.ui.AssetImages.load(app, "play/playmat-${it.first}-thumb.webp") } }
-        compose.setContent { LobbyScreen(LobbyModel("practice").apply { format = "Standard" }, {}, {}, {}, {}, {}, online = false) }
+        compose.setContent {
+            androidx.compose.foundation.layout.Box {
+                LobbyScreen(LobbyModel("practice").apply { format = "Standard" }, {}, {}, {}, {}, {}, online = false)
+                dev.cardstashy.nativeplay.ui.RuleSheetHost()
+            }
+        }
         if (open) compose.onNode(androidx.compose.ui.test.SemanticsMatcher("click label") { (if (androidx.compose.ui.semantics.SemanticsActions.OnClick in it.config) it.config[androidx.compose.ui.semantics.SemanticsActions.OnClick].label else null) == "Change playmat" }).performClick()
         compose.waitForIdle()
         captureScreenRoboImage(File(dir, "app-lobby-$choice-${if (open) "open" else "closed"}-390.png").path)

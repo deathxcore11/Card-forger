@@ -50,7 +50,9 @@ class SettingsShotTest {
     }
     private fun signedOutShots() {
         rule.setContent { SettingsScreen(onBack = {}, onWeb = {}) }
-        rule.waitForIdle(); settle(); shot("signed-out-login")
+        rule.waitForIdle()
+        rule.waitUntil(10_000) { rule.onAllNodesWithText("Continue with Google").fetchSemanticsNodes().isNotEmpty() }
+        shot("signed-out-login")
         rule.onNodeWithText("Continue with Google").assertExists(); rule.onNodeWithText("Email me a sign-in link instead").assertExists()
         rule.onNodeWithText("Create account").performClick(); rule.waitForIdle(); shot("signed-out-signup")
     }

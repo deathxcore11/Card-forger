@@ -115,7 +115,7 @@ internal fun abilityPress(dual: Boolean, openId: Int?, card: Int, byPad: Boolean
     else -> AbilityPress.CLOSE
 }
 
-private val AbilityViolet = Color(0xFFB79CFF)
+private val AbilityViolet = TableColors.Violet
 
 /**
  * 0.4.60 G6: the ability rows in the inspect view (the preview's .abrow): a dashed violet row per ability with its cost and text
@@ -145,17 +145,17 @@ internal fun AbilityRows(host: Card, view: AbilityView, onActivate: (() -> Unit)
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 val inline = HashMap<String, InlineTextContent>()
                 val words = buildAnnotatedString { if (r.cost.isNotEmpty()) { symbols(r.cost, inline); append(": ") }; symbols(r.text, inline) }
-                if (words.isNotEmpty()) Text(words, style = TextStyle(fontFamily = Spectral, fontSize = 14.sp, lineHeight = 18.sp, color = Color(0xFFEDE6D6)),
+                if (words.isNotEmpty()) Text(words, style = TextStyle(fontFamily = Spectral, fontSize = 14.sp, lineHeight = 18.sp, color = TableColors.Parchment),
                     inlineContent = inline, modifier = Modifier.weight(1f))
                 else Box(Modifier.weight(1f))
                 if (act != null) Box(Modifier.anchorRect("inspectActivate${host.id}.$i").heightIn(min = 30.dp).clip(RoundedCornerShape(999.dp))
-                    .background(Brush.verticalGradient(listOf(Color(0xFFF0D48A), Color(0xFFC79A3E))))
+                    .background(Brush.verticalGradient(listOf(TableColors.ActivateTop, TableColors.ActivateBottom)))
                     .semantics { contentDescription = "Activate ${host.name}" }
                     .clickable { AbilityPick.want(host.id, r); act() }.padding(horizontal = 13.dp), contentAlignment = Alignment.Center) {
-                    Text("Activate", style = sans(12.sp, FontWeight.ExtraBold, Color(0xFF1B1405)))
+                    Text("Activate", style = sans(12.sp, FontWeight.ExtraBold, TableColors.GoldInk))
                 }
                 else if (view.reason != null) Text(view.reason, modifier = Modifier.anchorRect("inspectAbilityWhy${host.id}.$i"),
-                    style = sans(12.sp, FontWeight.Bold, Color(0xFFFFB4A8)))
+                    style = sans(12.sp, FontWeight.Bold, TableColors.Warning))
             }
         }
     }

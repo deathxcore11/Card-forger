@@ -54,14 +54,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.google.gson.JsonObject
+import dev.cardstashy.nativeplay.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 /**
  * Loading brief L1, the opening screen (specs/loading-screens-brief.md, "L1 corrections"; approved by Randall 12 Nov 14:30Z):
- * the app's own dark felt with a soft gold light (never playmat or battleground art), the deck you last worked on fanning out one
- * card per finished step, one thin gold line, the step's words and one tip. It covers Play home, which loads underneath, and
+ * the app's own dark felt with a soft gold light (never playmat or battleground art), a rotating fan from all three games, one thin gold line, the step's words and one tip. It covers Play home, which loads underneath, and
  * lifts when Play home's own waits are over: at least [Opening.MIN_MS], at most [Opening.CAP_MS]. A step that does not apply
  * (signed out) never holds it. Shown once per launch.
  */
@@ -135,13 +135,33 @@ object Opening {
     private val BASICS = setOf("Plains", "Island", "Swamp", "Mountain", "Forest", "Wastes",
         "Snow-Covered Plains", "Snow-Covered Island", "Snow-Covered Swamp", "Snow-Covered Mountain", "Snow-Covered Forest")
 
-    /** A card's picture only if it is already on this device (memory or disk cache): no download, ever. */
-    suspend fun cachedFace(context: android.content.Context, name: String): ImageBitmap? = withContext(Dispatchers.IO) {
-        val url = dev.cardstashy.nativeplay.art.CardArt.url(name) ?: return@withContext null
-        val r = coil3.request.ImageRequest.Builder(context).data(url).size(240, 334)
-            .networkCachePolicy(coil3.request.CachePolicy.DISABLED).build()
-        val img = (runCatching { dev.cardstashy.nativeplay.art.CardArt.loader.execute(r) }.getOrNull() as? coil3.request.SuccessResult)?.image
-        (img as? coil3.BitmapImage)?.bitmap?.asImageBitmap()
+    // Reference art ships in the APK. Changing decks or signing out never removes the opening cards.
+    internal data class Face(val game: String, val raw: Int = 0, val asset: String = "")
+    private val library = listOf(
+        listOf("chandra-torch-of-defiance", "tarmogoyf", "urza-lord-high-artificer", "ghalta-primal-hunger",
+            "lightning-bolt", "monastery-swiftspear", "ajani-s-pridemate", "llanowar-elves").map { Face("mtg", asset = "cards/$it.jpg") },
+        listOf(R.raw.opening_ptcg_4, R.raw.opening_ptcg_2, R.raw.opening_ptcg_15, R.raw.opening_ptcg_6, R.raw.opening_ptcg_10).map { Face("ptcg", it) },
+        listOf(R.raw.opening_ygo_dracotail_lukias, R.raw.opening_ygo_hot_red_dragon_abyss,
+            R.raw.opening_ygo_psy_framegear_gamma, R.raw.opening_ygo_psy_framelord_omega).map { Face("ygo", it) }
+    )
+    internal fun hand(turn: Int): List<Face> = List(5) { i ->
+        val group = library[(turn + i) % library.size]
+        group[(turn + (if (i >= 3) 2 else 0)) % group.size]
+    }
+
+    internal fun picture(context: android.content.Context, face: Face): ImageBitmap? = runCatching {
+        val stream = if (face.raw != 0) context.resources.openRawResource(face.raw) else context.assets.open(face.asset)
+        stream.use {
+            android.graphics.BitmapFactory.decodeStream(it, null, android.graphics.BitmapFactory.Options().apply { inSampleSize = 2 })?.asImageBitmap()
+        }
+    }.getOrNull()
+
+    // Persist just the rotation position. Reading and decoding never hold the launch gate.
+    internal fun next(context: android.content.Context): Int {
+        val prefs = context.getSharedPreferences("opening", android.content.Context.MODE_PRIVATE)
+        val start = prefs.getInt("rotation", 0).coerceIn(0, 119)
+        prefs.edit().putInt("rotation", (start + 1) % 120).apply()
+        return start
     }
 }
 
@@ -173,11 +193,17 @@ fun OpeningHost(signals: () -> Set<Opening.Step> = ::openingSignals, now: () -> 
         Opening.shown = true
         gone = true
     }
-    LaunchedEffect(Unit) {
-        val names = withContext(Dispatchers.IO) {
-            runCatching { dev.cardstashy.nativeplay.account.Decks.fullCopy(context)?.let { com.google.gson.JsonParser.parseString(it).asJsonObject } }.getOrNull()
-        }.let { Opening.lastDeckNames(it) }
-        if (names.isNotEmpty()) faces = names.map { Opening.cachedFace(context, it) } + List(5 - names.size) { null }
+    LaunchedEffect(context, gone) {
+        if (gone) return@LaunchedEffect
+        var turn = withContext(Dispatchers.IO) { Opening.next(context) }
+        while (!lifting) {
+            val next = withContext(Dispatchers.IO) { Opening.hand(turn).map { Opening.picture(context, it) } }
+            if (lifting) break
+            faces = next
+            if (Motion.still) break
+            delay(1050)
+            turn++
+        }
     }
     if (gone) return
     val alpha by animateFloatAsState(if (lifting) 0f else 1f, tween(if (Motion.still) 0 else Opening.FADE_MS), label = "opening")
@@ -192,8 +218,9 @@ internal fun openingSignals(): Set<Opening.Step> = buildSet {
     // Account.init ran before the first frame: the saved session (or none) is read.
     add(Opening.Step.ACCOUNT)
     // Signed out, Play home has no binder or picture to wait for.
-    if (!signedIn || dev.cardstashy.nativeplay.play.Progress.state.value != null) add(Opening.Step.BINDER)
-    if (!signedIn || HomeStart.picture.value) add(Opening.Step.PICTURE)
+    val failed = dev.cardstashy.nativeplay.play.Progress.error.value != null
+    if (!signedIn || failed || dev.cardstashy.nativeplay.play.Progress.state.value != null) add(Opening.Step.BINDER)
+    if (!signedIn || failed || HomeStart.picture.value) add(Opening.Step.PICTURE)
 }
 
 /**
@@ -296,8 +323,8 @@ private fun Fan(done: Int, faces: List<ImageBitmap?>, cardW: Dp, modifier: Modif
     val cardH = cardW * (418f / 300f)
     Box(modifier.size(cardW * 2.6f, cardH * 1.25f), contentAlignment = Alignment.BottomCenter) {
         for (i in 0 until 5) {
-            val shown = i < done || (i == 4 && done >= Opening.Step.entries.size)
-            val k by animateFloatAsState(if (shown) 1f else 0f, tween(if (Motion.still) 0 else 550), label = "fan $i")
+            val shown = i < (done + 1).coerceIn(3, 5)
+            val k by animateFloatAsState(if (shown) 1f else 0f, tween(if (Motion.still) 0 else 320), label = "fan $i")
             val shape = RoundedCornerShape(10.dp)
             Box(Modifier.size(cardW, cardH).graphicsLayer {
                 alpha = k
@@ -305,9 +332,10 @@ private fun Fan(done: Int, faces: List<ImageBitmap?>, cardW: Dp, modifier: Modif
                 rotationZ = (-24f + i * 12f) * k
                 translationY = (1f - k) * 12.dp.toPx()
             }.shadow(12.dp, shape, ambientColor = Felt.Shadow, spotColor = Felt.Shadow).clip(shape)) {
-                val face = faces.getOrNull(i)
-                if (face != null) Image(face, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                else CardBack()
+                androidx.compose.animation.Crossfade(faces.getOrNull(i), animationSpec = tween(if (Motion.still) 0 else 180), label = "opening card") { face ->
+                    if (face != null) Image(face, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    else CardBack()
+                }
             }
         }
     }

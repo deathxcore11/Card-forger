@@ -185,7 +185,7 @@ class LobbyModel(style: String) {
     sealed interface Room {
         data object Idle : Room
         data object Busy : Room
-        data class Waiting(val roomId: String, val invite: String) : Room
+        data class Waiting(val roomId: String, val invite: String, val deck: SeatDeck? = null, val format: String? = null) : Room
         data class Guest(val invite: String, val format: String, val from: String? = null, val roomId: String? = null) : Room
     }
     var room by mutableStateOf<Room>(Room.Idle)
@@ -218,6 +218,7 @@ class LobbyModel(style: String) {
     var autoStart by mutableStateOf(false)
     fun quickWith(deckId: String) {
         style = "quick"; quickBusy = false; quickError = null; quickMatch = null
+        player = null; opponent = null
         inspectOpen = false; pendingDeck = deckId; autoStart = true
     }
     /** updateDraft: any change retires the previous preview. */
@@ -338,7 +339,7 @@ fun LobbyScreen(model: LobbyModel, onBack: () -> Unit, onStart: (Pick) -> Unit, 
     fun lookOf(e: LobbySources.Entry) = looks.of("s:" + e.key, e.deck, facts, e.deck.get("commander")?.takeIf { it.isJsonPrimitive }?.asString ?: "") { e.deck }
     val locked = remember(decks) { TableDecks.locked(decks) }
     /** The CPU deck the lobby is choosing ahead for (your deck, format to level). */
-    var quickPre by remember { mutableStateOf<Triple<SeatDeck, Pair<String, String>, kotlinx.coroutines.Deferred<QuickOpponent.Result?>>?>(null) }
+    var quickPre by remember(session?.userId) { mutableStateOf<Triple<SeatDeck, Pair<String, String>, kotlinx.coroutines.Deferred<Result<QuickOpponent.Result>>>?>(null) }
     // A deck page's Practice: seat that deck as yours (selectDeck(id,'player') leaves your seat inspected).
     LaunchedEffect(model.pendingDeck, decks) {
         val id = model.pendingDeck ?: return@LaunchedEffect
@@ -380,39 +381,45 @@ fun LobbyScreen(model: LobbyModel, onBack: () -> Unit, onStart: (Pick) -> Unit, 
     val owned = remember(state) { dev.cardstashy.nativeplay.play.Decks.ownedByName(state) }
     /** A Precons or Meta list Quick Play can deal: every card of it in your Trunk (the rule your own decks follow). */
     fun sourceReady(raw: JsonObject) = dev.cardstashy.nativeplay.play.Decks.shortfall(dev.cardstashy.nativeplay.play.Decks.rows(raw).filter { it.board == null || it.board == "main" }, owned).complete
-    remember { CpuLevel.init(context); QuickPower.init(context) }
+    CpuLevel.init(context)
+    QuickPower.init(context)
     // A.playFindOpponent: the pool, its lists and the choice are QuickAhead's, one way for the lobby and Play home.
     suspend fun quickPool(format: String): List<JsonObject> = QuickAhead.pool(context, format, session?.userId)
     suspend fun quickSources(format: String) = QuickAhead.read(context, format, session?.userId)
-    suspend fun chooseQuick(you: SeatDeck, format: String, level: String): QuickOpponent.Result = QuickAhead.choose(context, you.raw, format, level, session?.userId)
+    suspend fun chooseQuick(you: SeatDeck, format: String, level: String): QuickOpponent.Result {
+        val key = format to level
+        val pre = quickPre?.takeIf { it.first === you && it.second == key && !it.third.isCancelled }
+        val job = pre?.third ?: scope.async {
+            runCatching { QuickAhead.choose(context, you.raw, format, level, session?.userId) }
+        }.also { quickPre = Triple(you, key, it) }
+        val result = job.await()
+        if (result.isFailure && quickPre?.third === job) quickPre = null
+        return result.getOrThrow()
+    }
 
-    // Quick Play reads the pool's Power while you choose (the site has it in its catalog already), so Play finds a matched deck at once.
-    LaunchedEffect(m.quick, m.format, m.player, signedIn, workspace, m.difficulty) {
+    // Deck selection and the Play button share one opponent request. An unrated pool may
+    // continue warming for later games but never sits in front of the player's choice.
+    LaunchedEffect(m.quick, m.format, m.player, signedIn, online, workspace, m.difficulty) {
         if (!m.quick || !signedIn || !online) return@LaunchedEffect
-        delay(600)
+        val you = m.player
         val format = m.format
-        // Randall's 19 Nov recording (item 1): "Finding a CPU deck…" for 7.9 s or more. Which step is the wait is not known yet;
-        // these lines time each one (adb logcat -s QuickWait) before anything is changed.
-        val t0 = android.os.SystemClock.elapsedRealtime()
-        quickSources(format)
-        val t1 = android.os.SystemClock.elapsedRealtime()
-        val pool = listOfNotNull(m.player?.raw) + quickPool(format).filter { it.get("format")?.takeIf { f -> f.isJsonPrimitive }?.asString == format }
-        // Each deck is serialized and hashed for its key: not on the main thread.
-        withContext(Dispatchers.Default) { QuickPower.warm(format, pool) }
-        val t2 = android.os.SystemClock.elapsedRealtime()
-        runCatching { android.util.Log.i("QuickWait", "sources ${t1 - t0}ms, power for ${pool.size} decks ${t2 - t1}ms") }
-        // T1 (Thor run 10 Nov: "Finding a CPU deck…" 15 s, then 15 s of art): the CPU deck is chosen as soon as yours is, and its
-        // pictures start loading here, so Play opens the matchup at once. Kept hidden until the match, as before.
-        val you = m.player ?: return@LaunchedEffect
-        if (m.quickMatch != null || !TableDecks.quickReady(you.id, you.source == "saved" || (you.source in setOf("precons", "meta") && sourceReady(you.raw)), locked)) return@LaunchedEffect
         val level = m.difficulty
-        val job = scope.async { runCatching { chooseQuick(you, format, level) }.getOrNull() }
-        quickPre = Triple(you, format to level, job)
-        val r = job.await()
-        runCatching { android.util.Log.i("QuickWait", "CPU deck chosen ${android.os.SystemClock.elapsedRealtime() - t2}ms after power (found=${r != null})") }
-        if (r == null) return@LaunchedEffect
+        if (you == null) {
+            delay(600)
+            quickSources(format)
+            val pool = quickPool(format).filter { it.get("format")?.takeIf { f -> f.isJsonPrimitive }?.asString == format }
+            withContext(Dispatchers.Default) { QuickPower.warm(format, pool) }
+            return@LaunchedEffect
+        }
+        if (m.quickMatch != null || !TableDecks.quickReady(you.id, you.source == "saved" || (you.source in setOf("precons", "meta") && sourceReady(you.raw)), locked)) return@LaunchedEffect
+        val start = android.os.SystemClock.elapsedRealtime()
+        val r = try { chooseQuick(you, format, level) }
+            catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+            catch (_: Exception) { return@LaunchedEffect }
+        android.util.Log.i("QuickWait", "CPU selected in ${android.os.SystemClock.elapsedRealtime() - start} ms")
         if (m.player === you && m.format == format && m.difficulty == level && m.quickMatch == null) {
-            m.quickMatch = r; dev.cardstashy.nativeplay.match.QuickPlay.warmDeck(context, r.deck, 1)
+            m.quickMatch = r
+            dev.cardstashy.nativeplay.match.QuickPlay.warmDeck(context, r.deck, 1)
         }
     }
 
@@ -453,15 +460,21 @@ fun LobbyScreen(model: LobbyModel, onBack: () -> Unit, onStart: (Pick) -> Unit, 
         m.candidate = null; m.importStatus = "selected"; m.error = null
     }
     // A finished random build lands in the seat it was built for.
-    var buildSeat by remember { mutableStateOf("player") }
-    LaunchedEffect(build.deck) { build.deck?.let { d -> d.addProperty("format", m.format); m.put(buildSeat, SeatDeck(d.deepCopy(), "random")); if (!m.quick && !m.social && buildSeat == "player" && m.opponent == null) m.inspected = "opponent" } }
+    var buildSeat by remember(m, m.format, session?.userId) { mutableStateOf<String?>(null) }
+    LaunchedEffect(build.deck) {
+        val seat = buildSeat ?: return@LaunchedEffect
+        val deck = build.deck ?: return@LaunchedEffect
+        buildSeat = null
+        m.put(seat, SeatDeck(deck.deepCopy().apply { addProperty("format", m.format) }, "random"))
+        if (!m.quick && !m.social && seat == "player" && m.opponent == null) m.inspected = "opponent"
+    }
 
     // ---- Friends (app.js playFriendCreate / playFriendJoin / playFriendLaunch)
     val rooms = remember { FriendRooms() }
     val profile by Account.profile.collectAsState()
     val card = remember(profile) { FriendRooms.playerCard(profile?.name ?: profile?.username, profile?.avatarUrl) }
-    fun roomFailure(e: Throwable) { m.room = LobbyModel.Room.Idle; m.roomNote = (e as? FriendRooms.Failure)?.message ?: e.message ?: "The room could not be reached. Try again." }
-    fun launch(you: SeatDeck, matchId: String, friendName: String?) { m.room = LobbyModel.Room.Idle; m.roomNote = null; onStart(Pick.Friend(you.raw, you.name, m.format, factName(you.raw), matchId, friendName)) }
+    fun roomFailure(e: Throwable) { if (e is kotlinx.coroutines.CancellationException) throw e; m.room = LobbyModel.Room.Idle; m.roomNote = (e as? FriendRooms.Failure)?.message ?: e.message ?: "The room could not be reached. Try again." }
+    fun launch(you: SeatDeck, matchId: String, friendName: String?, format: String = m.format) { m.room = LobbyModel.Room.Idle; m.roomNote = null; onStart(Pick.Friend(you.raw, you.name, format, factName(you.raw), matchId, friendName)) }
     fun cancelRoom() { (m.room as? LobbyModel.Room.Waiting)?.let { r -> scope.launch { runCatching { rooms.cancel(r.roomId) } } }; m.room = LobbyModel.Room.Idle; m.roomNote = null }
     LaunchedEffect(m.staleRoom) { m.staleRoom?.let { id -> m.staleRoom = null; runCatching { rooms.cancel(id) } } }
     // app.js playStyle: leaving the Friends lobby forgets a challenge that was never sent.
@@ -483,12 +496,20 @@ fun LobbyScreen(model: LobbyModel, onBack: () -> Unit, onStart: (Pick) -> Unit, 
     val room = m.room
     LaunchedEffect(room) {
         if (room !is LobbyModel.Room.Waiting) return@LaunchedEffect
-        while (true) {
+        var misses = 0
+        while (m.room === room) {
             delay(2000)
-            val d = try { rooms.read(room.roomId) } catch (e: Exception) { roomFailure(e); break }
+            val d = try { rooms.read(room.roomId) } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                if (m.room !== room) break
+                if (++misses < 4 && (e !is FriendRooms.Failure || e.status == 0 || e.status >= 500 || e.status == 429)) continue
+                roomFailure(e); break
+            }
+            if (m.room !== room) break
+            misses = 0
             val status = d.get("status")?.takeIf { it.isJsonPrimitive }?.asString
             val matchId = d.get("matchId")?.takeIf { it.isJsonPrimitive }?.asString
-            if (status == "started" && matchId != null) { m.player?.let { launch(it, matchId, d.getAsJsonObject("opponent")?.get("name")?.takeIf { n -> n.isJsonPrimitive }?.asString) }; break }
+            if (status == "started" && matchId != null) { (room.deck ?: m.player)?.let { launch(it, matchId, (d.get("opponent") as? JsonObject)?.get("name")?.takeIf { n -> n.isJsonPrimitive }?.asString, room.format ?: m.format) }; break }
             if (status != null && status != "open") { m.room = LobbyModel.Room.Idle
                 // pollFriendRoom: a challenge says who didn't come.
                 m.roomNote = if (m.target != null) { val who = m.targetName
@@ -503,14 +524,16 @@ fun LobbyScreen(model: LobbyModel, onBack: () -> Unit, onStart: (Pick) -> Unit, 
     }
 
     fun start() {
+        if (m.quickBusy) return
         if (!signedIn) { onSignIn(); return }
         val you = m.player ?: return
         if (m.social) {
             when (val r = m.room) {
                 is LobbyModel.Room.Idle -> { m.roomNote = null; m.room = LobbyModel.Room.Busy
-                    scope.launch { try { val o = rooms.open(m.format, you.raw, card, m.target?.get("id")?.takeIf { it.isJsonPrimitive }?.asString); m.room = LobbyModel.Room.Waiting(o["roomId"].asString, o["invite"].asString) } catch (e: Exception) { roomFailure(e) } } }
+                    val format = m.format
+                    scope.launch { try { val o = rooms.open(format, you.raw, card, m.target?.get("id")?.takeIf { it.isJsonPrimitive }?.asString); if (m.room == LobbyModel.Room.Busy) m.room = LobbyModel.Room.Waiting(o["roomId"].asString, o["invite"].asString, you, format) } catch (e: Exception) { roomFailure(e) } } }
                 is LobbyModel.Room.Guest -> { m.roomNote = null; m.room = LobbyModel.Room.Busy
-                    scope.launch { try { val o = rooms.join(r.invite, r.format, you.raw, card); launch(you, o["matchId"].asString, o.getAsJsonObject("opponent")?.get("name")?.takeIf { it.isJsonPrimitive }?.asString ?: r.from) } catch (e: Exception) { roomFailure(e) } } }
+                    scope.launch { try { val o = rooms.join(r.invite, r.format, you.raw, card); launch(you, o["matchId"].asString, (o.get("opponent") as? JsonObject)?.get("name")?.takeIf { it.isJsonPrimitive }?.asString ?: r.from) } catch (e: Exception) { roomFailure(e) } } }
                 else -> {}
             }
             return
@@ -520,14 +543,15 @@ fun LobbyScreen(model: LobbyModel, onBack: () -> Unit, onStart: (Pick) -> Unit, 
                 m.player = null; toast(TableDecks.QUICK_NEEDS); return }
             if (m.quickMatch == null) {
                 m.quickBusy = true; m.quickError = null
+                val format = m.format; val difficulty = m.difficulty
                 scope.launch {
                     try {
                         // The lobby usually chose the CPU deck already (T1, below); a choice still running is awaited, not started twice.
-                        val pre = quickPre?.takeIf { it.first === you && it.second == m.format to m.difficulty }?.third
-                        val r = pre?.await() ?: chooseQuick(you, m.format, m.difficulty)
+                        val r = chooseQuick(you, format, difficulty)
+                        if (!m.quick || m.player !== you || m.format != format || m.difficulty != difficulty) return@launch
                         m.quickMatch = r; m.opponent = SeatDeck(r.deck, "quick")
                         onStart(Pick.Table(you.raw, you.name, m.format, factName(you.raw), r.deck, "Medium", quick = true, matchup = r.line, cover = coverOf(you.raw)))
-                    } catch (e: QuickOpponent.NoOpponent) { m.quickError = e.message } catch (e: Exception) { m.quickError = e.message ?: "Couldn’t find a CPU deck." }
+                    } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: QuickOpponent.NoOpponent) { m.quickError = e.message } catch (e: Exception) { m.quickError = e.message ?: "Couldn’t find a CPU deck." }
                     finally { m.quickBusy = false }
                 }
                 return
@@ -665,7 +689,7 @@ fun LobbyScreen(model: LobbyModel, onBack: () -> Unit, onStart: (Pick) -> Unit, 
                     when (e.key) {
                         // The pad's A reaches the screen as the d-pad centre: A plays the ringed deck (on the chips, it goes back to the decks).
                         androidx.compose.ui.input.key.Key.ButtonA, androidx.compose.ui.input.key.Key.DirectionCenter -> {
-                            if (dualOnChips) dualOnChips = false else quickDecks.getOrNull(ringAt)?.play(); true }
+                            if (e.nativeKeyEvent.repeatCount == 0) { if (dualOnChips) dualOnChips = false else quickDecks.getOrNull(ringAt)?.play() }; true }
                         else -> false
                     } }.focusable()) { StartBar(m, signedIn, statusText(m), friend) { start() } }
             }
@@ -834,7 +858,7 @@ private fun Head(m: LobbyModel, onBack: () -> Unit, onFriends: () -> Unit, onSea
                 androidx.compose.foundation.Image(SiteIcons.Back, "Back to Play", Modifier.size(22.dp), colorFilter = ColorFilter.tint(Site.Text)) }
             Column(Modifier.weight(1f)) {
                 Text("PLAY", style = sans(11f, FontWeight.Bold, Gold, 3.3f, 16f))
-                Text(if (m.quick) "Quick Play" else if (m.social) "Friends" else "Practice", style = if (lightMode) cinzel(24f, Site.Text, .48f, 25.2f) else cinzel(24f, spacing = .48f, line = 25.2f).copy(brush = Brush.verticalGradient(0.3f to Color(0xFFF8F0DC), 1f to Color(0xFFD6AD64))))
+                Text(if (m.quick) "Quick Play" else if (m.social) "Friends" else "Practice", style = if (lightMode) cinzel(24f, Site.Text, .48f, 25.2f) else cinzel(24f, spacing = .48f, line = 25.2f).copy(brush = Brush.verticalGradient(0.3f to Color(0xFFF8F0DC), 1f to Palette.Gold)))
             }
             Box(Modifier.size(44.dp).clip(CircleShape).background(Site.Surface.copy(alpha = .7f)).border(1.dp, Line, CircleShape).clickable(onClick = onSearch), contentAlignment = Alignment.Center) {
                 androidx.compose.foundation.Image(SiteIcons.Search, "Search decks", Modifier.size(20.dp), colorFilter = ColorFilter.tint(Site.Text)) }
@@ -854,7 +878,7 @@ private fun Head(m: LobbyModel, onBack: () -> Unit, onFriends: () -> Unit, onSea
 @Composable
 private fun FormatSheet(m: LobbyModel) {
     PadScreen(PadActs(b = "Close", opaque = true))
-    Box(Modifier.fillMaxSize().background(Color(0x99000000)).tap { m.formatOpen = false }, contentAlignment = Alignment.BottomCenter) {
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .6f)).tap { m.formatOpen = false }, contentAlignment = Alignment.BottomCenter) {
         Column(Modifier.fillMaxWidth().widthIn(max = 560.dp).clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)).background(Site.Surface).border(1.dp, Line, RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
             .tap { }.windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             FORMAT_GROUPS.map { (l, r) -> l to (if (m.social) r.filter { it.first in FriendRooms.FORMATS } else r) }.filter { it.second.isNotEmpty() }.forEach { (label, rows) ->
@@ -862,12 +886,12 @@ private fun FormatSheet(m: LobbyModel) {
                 rows.chunked(2).forEach { pair -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     pair.forEach { (f, note) ->
                         val live = f in LIVE_FORMATS; val on = m.format == f
-                        Column(Modifier.weight(1f).heightIn(min = 64.dp).clip(RoundedCornerShape(12.dp))
-                            .background(if (on) Picked else SolidColor(Site.Surface2)).border(1.dp, if (on) Color(0x66D8B76C) else Line, RoundedCornerShape(12.dp))
+                        Column(Modifier.weight(1f).heightIn(min = 64.dp).clip(RoundedCornerShape(Rule.Radius.Button))
+                            .background(if (on) Picked else SolidColor(Site.Surface2)).border(1.dp, if (on) Color(0x66D8B76C) else Line, RoundedCornerShape(Rule.Radius.Button))
                             .alpha(if (live) 1f else .55f).clickable(enabled = live) { m.configureFormat(f); m.formatOpen = false }.padding(12.dp)) {
                             Text(f, style = sans(14f, FontWeight.Bold, if (on) Gold else Site.Text))
                             Text(note, style = sans(12f, color = Muted))
-                            if (!live) Text("Next engine update", style = sans(11.5f, FontWeight.SemiBold, Color(0xFFD6AD64)))
+                            if (!live) Text("Next engine update", style = sans(11.5f, FontWeight.SemiBold, Palette.Gold))
                         }
                     }
                     if (pair.size == 1) Spacer(Modifier.weight(1f))
@@ -910,9 +934,9 @@ private fun Seat(m: LobbyModel, key: String, practice: Boolean, onFocusDecks: ()
     val shape = if (cpu) RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp) else RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)
     val seam = active || (!practice && !cpu)
     val art = deck?.raw?.let(::coverOf)
-    Box(Modifier.fillMaxWidth().heightIn(min = 175.dp).shadow(22.dp, shape, ambientColor = Color(0x77000000), spotColor = Color(0x77000000)).clip(shape)
+    Box(Modifier.fillMaxWidth().heightIn(min = 175.dp).shadow(22.dp, shape, ambientColor = Color.Black.copy(alpha = .467f), spotColor = Color.Black.copy(alpha = .467f)).clip(shape)
         .background(if (cpu) Brush.radialGradient(listOf(Color(0xFF1B2130), Color(0xFF0E1016)), center = Offset(.3f, .5f)) else SeatFill)
-        .border(1.dp, if (seam) StageGold.copy(alpha = .75f) else Color(0x40D6AD64), shape)
+        .border(1.dp, if (seam) StageGold.copy(alpha = .75f) else Palette.Gold.copy(alpha = .25f), shape)
         .then(if (practice) Modifier.clickable { m.inspected = key } else if (deck == null && !cpu) Modifier.clickable(onClick = onFocusDecks) else Modifier)) {
         if (art != null) {
             Pic(art, Modifier.matchParentSize(), contentScale = ContentScale.Crop, alpha = .55f)
@@ -932,7 +956,7 @@ private fun Seat(m: LobbyModel, key: String, practice: Boolean, onFocusDecks: ()
             Text(title, style = cinzel(21f, line = 23.5f), textAlign = if (cpu) TextAlign.End else TextAlign.Start)
             if (detail.isNotEmpty()) Text(detail, style = sans(13f, color = Color(0xFFD3D9DF)), textAlign = if (cpu) TextAlign.End else TextAlign.Start)
             if (deck != null) Box(Modifier.padding(top = 4.dp).height(44.dp).pill(Color(0xB30C0E13), Color(0x33FFFFFF)).clickable { m.inspected = key; m.inspectOpen = true }.padding(horizontal = 12.dp),
-                contentAlignment = Alignment.Center) { Text("Inspect", style = sans(13.5f, FontWeight.Bold, Color(0xFFF1E9D8))) }
+                contentAlignment = Alignment.Center) { Text("Inspect", style = sans(14f, FontWeight.Bold, Color(0xFFF1E9D8))) }
         }
     }
 }
@@ -941,7 +965,7 @@ private fun Seat(m: LobbyModel, key: String, practice: Boolean, onFocusDecks: ()
 private fun Slot(modifier: Modifier) {
     Box(modifier.size(66.dp, 92.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xB30C0E14))
         .background(Brush.radialGradient(listOf(Color(0x22E8B95B), Color.Transparent)))
-        .drawBehind { drawRoundRect(Color(0x88D6AD64), style = Stroke(1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))), cornerRadius = androidx.compose.ui.geometry.CornerRadius(10.dp.toPx())) },
+        .drawBehind { drawRoundRect(Palette.Gold.copy(alpha = .533f), style = Stroke(1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))), cornerRadius = androidx.compose.ui.geometry.CornerRadius(10.dp.toPx())) },
         contentAlignment = Alignment.Center) {
         Text("+", style = sans(30f, FontWeight.Normal, StageGold, 0f, 30f))
     }
@@ -956,7 +980,7 @@ private fun Backs(modifier: Modifier) {
                 val stripe = 6.dp.toPx(); var i = -size.height
                 drawRect(Color(0xFF1A2A44))
                 while (i < size.width + size.height) { drawLine(Color(0xFF22365A), Offset(i, 0f), Offset(i + size.height, size.height), stripe); i += stripe * 2 }
-                drawCircle(Color(0x66D6AD64), 25.dp.toPx(), center, style = Stroke(1.dp.toPx())); drawCircle(Color(0x55E8B95B), 16.dp.toPx(), center)
+                drawCircle(Palette.Gold.copy(alpha = .4f), 25.dp.toPx(), center, style = Stroke(1.dp.toPx())); drawCircle(Color(0x55E8B95B), 16.dp.toPx(), center)
             }
         }
     }
@@ -980,7 +1004,7 @@ private fun StartBar(m: LobbyModel, signedIn: Boolean, status: String, friend: F
         val label = if (m.social) (if (!signedIn) "Sign in to play" else if (room is LobbyModel.Room.Busy) (if (m.target != null) "Sending…" else "Opening the room…") else if (m.player == null) "Pick your deck"
             else if (room is LobbyModel.Room.Waiting) (if (m.target != null) "Waiting for ${m.targetName}…" else "Waiting for your friend…")
             else if (room is LobbyModel.Room.Guest) "Join room" else if (m.target != null) "Send challenge" else "Create room")
-            else if (!signedIn) "Sign in to play" else if (m.quickBusy) "Finding a CPU deck…" else if (m.player == null) "Pick your deck" else if (!m.quick && m.opponent == null) "Pick the CPU deck" else "Play vs CPU"
+            else if (!signedIn) "Sign in to play" else if (m.quickBusy) "Finding CPU…" else if (m.player == null) "Pick your deck" else if (!m.quick && m.opponent == null) "Pick the CPU deck" else "Play vs CPU"
         val ready = if (m.social) (!signedIn || (m.player != null && room is LobbyModel.Room.Idle || m.player != null && room is LobbyModel.Room.Guest)) else (!signedIn || (!m.quickBusy && m.player != null && (m.quick || m.opponent != null)))
         val shape = RoundedCornerShape(10.dp)
         // Controller: X = this Play button, in its own words, while it can be pressed.
@@ -1016,45 +1040,57 @@ private fun LibraryHead(m: LobbyModel, source: String, signedIn: Boolean, onOpen
                             moveTo(9 * k, 12 * k); lineTo(15 * k, 12 * k); moveTo(9 * k, 16 * k); lineTo(13 * k, 16 * k) }
                         drawPath(path, Gold, style = Stroke(1.8f * k, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
                     }
-                    Text("Paste list", style = sans(13.5f, FontWeight.Bold, Site.Text), maxLines = 1)
+                    Text("Paste list", style = sans(14f, FontWeight.Bold, Site.Text), maxLines = 1)
                 }
             }
             Box(Modifier.height(44.dp).pill(Site.Surface2, Line).clickable(onClick = onOpenDecks).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-                Text("Open Decks", style = sans(13.5f, FontWeight.Bold, Site.Text), maxLines = 1) }
+                Text("Open Decks", style = sans(14f, FontWeight.Bold, Site.Text), maxLines = 1) }
             // Practice: Invite a friend joins Paste and Open Decks on one row (0.4.95), so the decks start higher.
             if (onFriends != null) Row(Modifier.height(44.dp).pill(Color(0xB30D0F14), Color(0xFF766647)).clickable(onClick = onFriends)
                 .semantics { contentDescription = "Invite a friend" }.padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 androidx.compose.foundation.Image(SiteIcons.Friends, null, Modifier.size(16.dp), colorFilter = ColorFilter.tint(Color(0xFFF6E4BB)))
-                Text("Invite", style = sans(13.5f, FontWeight.Bold, Color(0xFFF6E4BB)), maxLines = 1)
+                Text("Invite", style = sans(14f, FontWeight.Bold, Color(0xFFF6E4BB)), maxLines = 1)
             }
         }
         if (m.quick) {
             // Polish brief 2: one filter line, the source tabs (with their counts) and ONE format picker.
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TabsRow(QUICK_SOURCES.size, Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(TabsFill).border(1.dp, Line, RoundedCornerShape(14.dp)).padding(3.dp)) { tab ->
-                    QUICK_SOURCES.forEach { (k, label) -> val on = source == k
-                        Box(tab.height(44.dp).clip(RoundedCornerShape(10.dp)).then(if (on) Modifier.background(Picked).border(1.dp, Color(0x66D8B76C), RoundedCornerShape(10.dp)) else Modifier)
-                            .clickable { m.source = k; m.query = "" }.testTag("qsrc:$k").padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
-                            Text(label + (quickCounts[k]?.let { " $it" } ?: ""), style = sans(13f, color = if (on) Site.Text else Muted), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val formatWidth = (maxWidth * .32f).coerceIn(78.dp, 120.dp)
+                val compact = maxWidth < 436.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.1f
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 8.dp)) {
+                    Row(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(TabsFill).border(1.dp, Line, RoundedCornerShape(14.dp)).padding(3.dp)) {
+                        QUICK_SOURCES.forEach { (k, label) ->
+                            val on = source == k
+                            val count = quickCounts[k]
+                            val ink = if (on) Site.Text else Muted
+                            Column(Modifier.weight(if (k == "precons") 1.35f else 1f).height(46.dp).clip(RoundedCornerShape(10.dp))
+                                .then(if (on) Modifier.background(Picked).border(1.dp, Color(0x66D8B76C), RoundedCornerShape(10.dp)) else Modifier)
+                                .clickable { m.source = k; m.query = "" }.testTag("qsrc:$k").padding(horizontal = 2.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                                androidx.compose.foundation.text.BasicText(if (compact || count == null) label else "$label $count", style = sans(13f, FontWeight.SemiBold, ink, line = 16f),
+                                    maxLines = 1, autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(9.sp, 13.sp, 0.5.sp))
+                                if (compact && count != null) Text("$count", style = sans(11f, color = ink, line = 13f), maxLines = 1)
+                            }
+                        }
                     }
-                }
-                // The pad reaches it with Up from the top row of decks; Left and Right step the format, Down goes back to the decks, A opens the list.
-                val chips = QuickPick.chips(LIVE_FORMATS); val at = chips.indexOf(m.pickFormat).coerceAtLeast(0)
-                Row(Modifier.height(52.dp).clip(RoundedCornerShape(14.dp)).background(Site.Surface2).border(1.dp, if (m.pickFormat != null) Gold else Line, RoundedCornerShape(14.dp))
-                    .then(chipFocus.firstOrNull()?.let { Modifier.focusRequester(it) } ?: Modifier).onFocusChanged { onChipFocus(at, it.isFocused) }
-                    .onPreviewKeyEvent { e ->
-                        if (e.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                        when (e.key) {
-                            androidx.compose.ui.input.key.Key.DirectionDown -> { onChipDown(at); true }
-                            androidx.compose.ui.input.key.Key.DirectionLeft -> { QuickPick.chipStep(chips.size, at, QuickPick.Dir.LEFT)?.let { m.pickFormat = chips[it] }; true }
-                            androidx.compose.ui.input.key.Key.DirectionRight -> { QuickPick.chipStep(chips.size, at, QuickPick.Dir.RIGHT)?.let { m.pickFormat = chips[it] }; true }
-                            else -> false
-                        } }
-                    .clickable(onClick = onFormat).semantics { contentDescription = "Format, ${QuickPick.chipLabel(m.pickFormat)}" }.testTag("qfmt:${QuickPick.chipLabel(m.pickFormat)}")
-                    .padding(start = 12.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(m.pickFormat ?: "All formats", style = sans(13.5f, FontWeight.Bold, Site.Text), maxLines = 1, softWrap = false)
-                    androidx.compose.foundation.Image(SiteIcons.Chevron, null, Modifier.size(16.dp), colorFilter = ColorFilter.tint(Gold))
+                    // The pad reaches it with Up from the top row of decks; Left and Right step the format, Down goes back to the decks, A opens the list.
+                    val chips = QuickPick.chips(LIVE_FORMATS); val at = chips.indexOf(m.pickFormat).coerceAtLeast(0)
+                    Row(Modifier.then(if (compact) Modifier.width(formatWidth) else Modifier).height(52.dp).clip(RoundedCornerShape(14.dp)).background(Site.Surface2).border(1.dp, if (m.pickFormat != null) Gold else Line, RoundedCornerShape(14.dp))
+                        .then(chipFocus.firstOrNull()?.let { Modifier.focusRequester(it) } ?: Modifier).onFocusChanged { onChipFocus(at, it.isFocused) }
+                        .onPreviewKeyEvent { e ->
+                            if (e.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                            when (e.key) {
+                                androidx.compose.ui.input.key.Key.DirectionDown -> { onChipDown(at); true }
+                                androidx.compose.ui.input.key.Key.DirectionLeft -> { QuickPick.chipStep(chips.size, at, QuickPick.Dir.LEFT)?.let { m.pickFormat = chips[it] }; true }
+                                androidx.compose.ui.input.key.Key.DirectionRight -> { QuickPick.chipStep(chips.size, at, QuickPick.Dir.RIGHT)?.let { m.pickFormat = chips[it] }; true }
+                                else -> false
+                            } }
+                        .clickable(onClick = onFormat).semantics { contentDescription = "Format, ${QuickPick.chipLabel(m.pickFormat)}" }.testTag("qfmt:${QuickPick.chipLabel(m.pickFormat)}")
+                        .padding(start = 12.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        androidx.compose.foundation.text.BasicText(m.pickFormat ?: if (compact) "All" else "All formats", Modifier.weight(1f, fill = false), style = sans(14f, FontWeight.Bold, Site.Text), maxLines = 2, autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(9.sp, 14.sp, .5.sp))
+                        androidx.compose.foundation.Image(SiteIcons.Chevron, null, Modifier.size(16.dp), colorFilter = ColorFilter.tint(Gold))
+                    }
                 }
             }
         }
@@ -1066,7 +1102,7 @@ private fun LibraryHead(m: LobbyModel, source: String, signedIn: Boolean, onOpen
             }
         }
         if (source != "random" && searchShown) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Box(Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(11.dp)).background(Site.Surface).border(1.dp, Line, RoundedCornerShape(11.dp)).padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) {
+            Box(Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(Rule.Radius.Card)).background(Site.Surface).border(1.dp, Line, RoundedCornerShape(Rule.Radius.Card)).padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) {
                 if (m.query.isEmpty()) Text("Deck name or commander", style = sans(15f, color = Muted.copy(alpha = .7f)))
                 BasicTextField(m.query, { if (it.length <= 160) m.query = it }, singleLine = true, textStyle = sans(15f), cursorBrush = SolidColor(Gold),
                     modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Search ${SOURCES.first { it.first == source }.second.lowercase()}" }
@@ -1082,7 +1118,7 @@ private fun CountLine(text: String, onOpenDecks: (() -> Unit)?) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 3.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(text, style = sans(13f, color = Muted), modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (onOpenDecks != null) Box(Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(999.dp)).clickable(onClick = onOpenDecks).padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
-            Text("Open Decks", style = sans(13.5f, FontWeight.Bold, Gold)) }
+            Text("Open Decks", style = sans(14f, FontWeight.Bold, Gold)) }
     }
 }
 
@@ -1090,14 +1126,14 @@ private fun CountLine(text: String, onOpenDecks: (() -> Unit)?) {
 @Composable
 private fun QuickFormatSheet(m: LobbyModel, onClose: () -> Unit) {
     PadScreen(PadActs(b = "Close", opaque = true))
-    Box(Modifier.fillMaxSize().background(Color(0x99000000)).tap(onClose), contentAlignment = Alignment.BottomCenter) {
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .6f)).tap(onClose), contentAlignment = Alignment.BottomCenter) {
         Column(Modifier.fillMaxWidth().widthIn(max = 560.dp).clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)).background(Site.Surface).border(1.dp, Line, RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
             .tap { }.windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Format", style = sans(12f, FontWeight.Bold, Muted, 1f))
             QuickPick.chips(LIVE_FORMATS).chunked(2).forEach { pair -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 pair.forEach { f -> val on = m.pickFormat == f
-                    Box(Modifier.weight(1f).height(52.dp).clip(RoundedCornerShape(12.dp)).background(if (on) Picked else SolidColor(Site.Surface2))
-                        .border(1.dp, if (on) Color(0x66D8B76C) else Line, RoundedCornerShape(12.dp)).clickable { m.pickFormat = f; onClose() }.padding(horizontal = 12.dp),
+                    Box(Modifier.weight(1f).height(52.dp).clip(RoundedCornerShape(Rule.Radius.Button)).background(if (on) Picked else SolidColor(Site.Surface2))
+                        .border(1.dp, if (on) Color(0x66D8B76C) else Line, RoundedCornerShape(Rule.Radius.Button)).clickable { m.pickFormat = f; onClose() }.padding(horizontal = 12.dp),
                         contentAlignment = Alignment.CenterStart) { Text(f ?: "All formats", style = sans(14f, FontWeight.Bold, if (on) Gold else Site.Text)) }
                 }
                 if (pair.size == 1) Spacer(Modifier.weight(1f))
@@ -1114,7 +1150,7 @@ private fun QuickFormatSheet(m: LobbyModel, onClose: () -> Unit) {
 @Composable
 private fun DeckBar(m: LobbyModel, signedIn: Boolean, status: String, wide: Boolean, onStart: () -> Unit) {
     val you = m.player; val cpu = m.opponent; val practice = !m.quick
-    val label = if (!signedIn) "Sign in to play" else if (m.quickBusy) "Finding a CPU deck…" else if (you == null) "Pick your deck" else if (practice && cpu == null) "Pick the CPU deck" else "Play vs CPU"
+    val label = if (!signedIn) "Sign in to play" else if (m.quickBusy) "Finding CPU…" else if (you == null) "Pick your deck" else if (practice && cpu == null) "Pick the CPU deck" else "Play vs CPU"
     val ready = !signedIn || (!m.quickBusy && you != null && (m.quick || cpu != null))
     PadScreen(PadActs(x = if (ready) PadAct(label, onStart) else null))
     val inspectSeat = if (practice) m.inspected else "player"
@@ -1150,7 +1186,7 @@ private fun DeckBar(m: LobbyModel, signedIn: Boolean, status: String, wide: Bool
         }
     }
     val inspect = @Composable { mod: Modifier ->
-        Box(mod.height(56.dp).then(if (canInspect) Modifier else Modifier.alpha(.5f)).clip(RoundedCornerShape(14.dp)).border(1.dp, Color(0x80D6AD64), RoundedCornerShape(14.dp))
+        Box(mod.height(56.dp).then(if (canInspect) Modifier else Modifier.alpha(.5f)).clip(RoundedCornerShape(14.dp)).border(1.dp, Palette.Gold.copy(alpha = .502f), RoundedCornerShape(14.dp))
             .clickable(enabled = canInspect) { m.inspected = inspectSeat; m.inspectOpen = true }, contentAlignment = Alignment.Center) {
             Text("Inspect", style = sans(15f, FontWeight.Bold, Site.Text)) }
     }
@@ -1163,7 +1199,7 @@ private fun DeckBar(m: LobbyModel, signedIn: Boolean, status: String, wide: Bool
                 autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = 17.sp, stepSize = 0.5.sp))
         }
     }
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Rule.Color.Bar).border(1.dp, Color(0x59D6AD64), RoundedCornerShape(18.dp))
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Rule.Color.Bar).border(1.dp, Palette.Gold.copy(alpha = .35f), RoundedCornerShape(18.dp))
         .padding(horizontal = 12.dp, vertical = 10.dp).testTag("deckBar"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (status.isNotEmpty()) Text(status, style = sans(13f, color = SoftInk), modifier = Modifier.padding(horizontal = 4.dp))
         if (wide) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1230,7 +1266,7 @@ private fun QuickTile(id: String, name: String, format: String, count: Int, colo
                 androidx.compose.ui.input.key.Key.DirectionLeft -> onSteer(QuickPick.Dir.LEFT)
                 androidx.compose.ui.input.key.Key.DirectionRight -> onSteer(QuickPick.Dir.RIGHT)
                 // The pad's A reaches the screen as the d-pad centre (MainActivity): A plays the deck under the ring.
-                androidx.compose.ui.input.key.Key.ButtonA, androidx.compose.ui.input.key.Key.DirectionCenter -> { onPlay(); true }
+                androidx.compose.ui.input.key.Key.ButtonA, androidx.compose.ui.input.key.Key.DirectionCenter -> { if (e.nativeKeyEvent.repeatCount == 0) onPlay(); true }
                 else -> false
             } }
         .testTag("deck:" + id).clickable(onClick = onClick)) {
@@ -1240,7 +1276,7 @@ private fun QuickTile(id: String, name: String, format: String, count: Int, colo
             if (selected) Text("✓ Selected", style = sans(11f, FontWeight.Bold, Color(0xFF1B1406)), modifier = Modifier.align(Alignment.BottomStart).padding(6.dp)
                 .clip(RoundedCornerShape(999.dp)).background(Gold).padding(horizontal = 8.dp, vertical = 2.dp))
             else if (locked) Text("Missing cards", style = sans(11f, FontWeight.SemiBold, Color(0xFFF3E6C4)), modifier = Modifier.align(Alignment.BottomStart).padding(6.dp)
-                .clip(RoundedCornerShape(999.dp)).background(Color(0xA8000000)).padding(horizontal = 8.dp, vertical = 2.dp))
+                .clip(RoundedCornerShape(999.dp)).background(Color.Black.copy(alpha = .66f)).padding(horizontal = 8.dp, vertical = 2.dp))
         }
         Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             // Two lines, never cut: the largest size from 13.5 sp down whose two lines hold the whole name.
@@ -1279,7 +1315,7 @@ private fun DeckChoice(d: TableDecks.Deck, selected: Boolean, locked: Boolean, f
         if (selected) Text("✓ Selected", style = sans(12f, FontWeight.Bold, Color(0xFF1B1406)), modifier = Modifier.align(Alignment.BottomStart).padding(12.dp)
             .shadow(14.dp, RoundedCornerShape(999.dp)).clip(RoundedCornerShape(999.dp)).background(Gold).padding(horizontal = 10.dp, vertical = 4.dp))
         else if (locked) Text("Missing cards", style = sans(12f, FontWeight.SemiBold, Color(0xFFF3E6C4)), modifier = Modifier.align(Alignment.BottomStart).padding(8.dp)
-            .clip(RoundedCornerShape(999.dp)).background(Color(0xA8000000)).padding(horizontal = 8.dp, vertical = 2.dp))
+            .clip(RoundedCornerShape(999.dp)).background(Color.Black.copy(alpha = .66f)).padding(horizontal = 8.dp, vertical = 2.dp))
     }
 }
 
@@ -1289,9 +1325,9 @@ private fun DeckBox(names: List<String>, modifier: Modifier, filter: ColorFilter
     val imgs = names.map { factByName(it)?.i }
     Box(modifier.size(42.dp, 46.dp), contentAlignment = Alignment.Center) {
         imgs.drop(1).forEachIndexed { i, u -> if (u != null) Pic(u, Modifier.size(33.dp, 46.dp).graphicsLayer { translationX = (if (i == 0) -3 else 3).dp.toPx(); rotationZ = if (i == 0) -5f else 5f }
-            .clip(RoundedCornerShape(5.dp)).border(1.dp, Color(0x26FFFFFF), RoundedCornerShape(5.dp)), contentScale = ContentScale.Crop, colorFilter = filter) }
-        Box(Modifier.size(33.dp, 46.dp).shadow(8.dp, RoundedCornerShape(5.dp)).clip(RoundedCornerShape(5.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF9A8BBB), Color(0xFF7664A0), Color(0xFF5C4E7D)))).border(1.dp, Color(0x30FFFFFF), RoundedCornerShape(5.dp))) {
+            .clip(RoundedCornerShape(Rule.Radius.Tag)).border(1.dp, Color(0x26FFFFFF), RoundedCornerShape(Rule.Radius.Tag)), contentScale = ContentScale.Crop, colorFilter = filter) }
+        Box(Modifier.size(33.dp, 46.dp).shadow(8.dp, RoundedCornerShape(Rule.Radius.Tag)).clip(RoundedCornerShape(Rule.Radius.Tag))
+            .background(Brush.linearGradient(listOf(Color(0xFF9A8BBB), Color(0xFF7664A0), Color(0xFF5C4E7D)))).border(1.dp, Color(0x30FFFFFF), RoundedCornerShape(Rule.Radius.Tag))) {
             imgs.firstOrNull()?.let { Pic(it, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = androidx.compose.ui.BiasAlignment(0f, -.56f), colorFilter = filter) }
                 ?: Text("▱", style = sans(18f, color = Color.White), modifier = Modifier.align(Alignment.Center))
             Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0x30FFFFFF), Color.Transparent), end = Offset(40f, 60f))))
@@ -1311,7 +1347,7 @@ private fun Empty(title: String, text: String) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Site.Surface2.copy(alpha = .6f)).border(1.dp, Line, RoundedCornerShape(16.dp)).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(title, style = TextStyle(fontFamily = Site.Manrope, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = Site.Text))
-        Text(text, style = sans(13.5f, color = Muted))
+        Text(text, style = sans(14f, color = Muted))
     }
 }
 
@@ -1378,7 +1414,7 @@ private fun SourceIntroAndTools(m: LobbyModel, source: String, sources: LobbySou
         }, style = sans(13f, color = Muted, line = 19.5f))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Box(Modifier.height(40.dp).pill(Site.Surface2, Line).clickable(enabled = !st.busy) { scope.launch { sources.load(context, source, m.format, session != null) } }.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-                Text(if (st.busy) "Loading…" else when (source) { "precons" -> "Load more precons"; "community" -> "Load shared decks"; else -> "Refresh Meta decks" }, style = sans(13.5f, FontWeight.Bold, Site.Text)) }
+                Text(if (st.busy) "Loading…" else when (source) { "precons" -> "Load more precons"; "community" -> "Load shared decks"; else -> "Refresh Meta decks" }, style = sans(14f, FontWeight.Bold, Site.Text)) }
             Text(st.message, style = sans(12.5f, color = Muted), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         }
         if (st.error.isNotEmpty()) Text(st.error, style = sans(13f, color = Color(0xFFFFB86B)))
@@ -1418,16 +1454,16 @@ private fun RandomPanel(m: LobbyModel, build: RandomBuild.State, signedIn: Boole
         verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         if (m.format !in RANDOM_FORMATS) {
             Text("${m.format} random decks are not available yet", style = TextStyle(fontFamily = Site.Manrope, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = Site.Text))
-            Text("Choose a saved ${m.format} deck, paste a list, or browse ${m.format} Meta and Community lists. Your selected format and exact decks stay unchanged.", style = sans(13.5f, color = Muted))
+            Text("Choose a saved ${m.format} deck, paste a list, or browse ${m.format} Meta and Community lists. Your selected format and exact decks stay unchanged.", style = sans(14f, color = Muted))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.height(44.dp).pill(Site.Surface2, Line).clickable { m.source = "yours" }.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) { Text("Your ${m.format} decks", style = sans(13.5f, FontWeight.Bold)) }
-                Box(Modifier.height(44.dp).pill(Site.Surface2, Line).clickable { m.source = "meta" }.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) { Text("Browse ${m.format} Meta", style = sans(13.5f, FontWeight.Bold)) }
+                Box(Modifier.height(44.dp).pill(Site.Surface2, Line).clickable { m.source = "yours" }.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) { Text("Your ${m.format} decks", style = sans(14f, FontWeight.Bold)) }
+                Box(Modifier.height(44.dp).pill(Site.Surface2, Line).clickable { m.source = "meta" }.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) { Text("Browse ${m.format} Meta", style = sans(14f, FontWeight.Bold)) }
             }
             return@Column
         }
         Text("✦", style = sans(28f, color = Gold))
         Text("A new game plan", style = TextStyle(fontFamily = Site.Manrope, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp, color = Site.Text))
-        Text("Build a ${m.format} deck for $seatLabel. Inspect the complete list before playing. It stays temporary until you choose Save deck.", style = sans(13.5f, color = Muted), textAlign = TextAlign.Center)
+        Text("Build a ${m.format} deck for $seatLabel. Inspect the complete list before playing. It stays temporary until you choose Save deck.", style = sans(14f, color = Muted), textAlign = TextAlign.Center)
         Text("Build preferences", style = sans(13f, FontWeight.Bold, Site.Text))
         if (m.format == "Commander") Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Aim for bracket", style = sans(12.5f, color = Muted))
@@ -1447,10 +1483,10 @@ private fun RandomPanel(m: LobbyModel, build: RandomBuild.State, signedIn: Boole
             BrandMark(44.dp)
             Text("Building your deck", style = sans(14f, FontWeight.Bold))
             Text(build.status.ifBlank { "Preparing your cards…" }, style = sans(13f, color = Muted), textAlign = TextAlign.Center)
-            Box(Modifier.height(40.dp).pill(Site.Surface2, Line).clickable { RandomBuild.cancel() }.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) { Text("Cancel build", style = sans(13.5f, FontWeight.Bold)) }
+            Box(Modifier.height(40.dp).pill(Site.Surface2, Line).clickable { RandomBuild.cancel() }.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) { Text("Cancel build", style = sans(14f, FontWeight.Bold)) }
         }
         Text(build.error ?: build.status.ifBlank { "Construction checks and play support are checked separately." }, style = sans(12.5f, color = Muted), textAlign = TextAlign.Center)
-        if (!signedIn) Box(Modifier.height(44.dp).pill(Site.Surface2, Line).clickable(onClick = onSignIn).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) { Text("Sign in to build", style = sans(13.5f, FontWeight.Bold)) }
+        if (!signedIn) Box(Modifier.height(44.dp).pill(Site.Surface2, Line).clickable(onClick = onSignIn).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) { Text("Sign in to build", style = sans(14f, FontWeight.Bold)) }
     }
 }
 
@@ -1507,13 +1543,13 @@ private fun PasteImport(m: LobbyModel, onPreview: () -> Unit, onUse: () -> Unit,
         Field("Deck name", m.draftName, "Imported deck", 160, singleLine = true, size = 12.5f) { m.updateDraft(name = it) }
         Field("Deck list", m.draftText, (if (m.format == "Commander") "Commander\n1 Your commander\n\n" else "") + "Deck\n1 Card name", 100000, singleLine = false, size = 13.5f) { m.updateDraft(text = it) }
         Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.height(44.dp).clip(RoundedCornerShape(11.dp)).background(Gold.copy(alpha = if (m.importBusy) .55f else 1f)).clickable(enabled = !m.importBusy, onClick = onPreview).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.height(44.dp).clip(RoundedCornerShape(Rule.Radius.Card)).background(Gold.copy(alpha = if (m.importBusy) .55f else 1f)).clickable(enabled = !m.importBusy, onClick = onPreview).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
                 Text(if (m.importBusy) "Matching cards…" else "Preview & match", style = sans(15f, FontWeight.Bold, Site.GoldInk)) }
-            if (m.importReady) Box(Modifier.height(44.dp).clip(RoundedCornerShape(11.dp)).background(Site.Surface2).border(1.dp, Line, RoundedCornerShape(11.dp)).clickable(onClick = onUse).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+            if (m.importReady) Box(Modifier.height(44.dp).clip(RoundedCornerShape(Rule.Radius.Card)).background(Site.Surface2).border(1.dp, Line, RoundedCornerShape(Rule.Radius.Card)).clickable(onClick = onUse).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
                 Text("Use this list", style = sans(15f, FontWeight.Bold)) }
         }
         val status = when { m.importBusy -> "Matching card names…"; m.importStatus == "selected" -> "List selected. Review it in Your deck."; else -> null }
-        m.error?.let { Text(it, style = sans(13.5f, color = WarnText, line = 19.575f), modifier = Modifier.padding(top = 6.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(WarnFill).padding(horizontal = 12.dp, vertical = 10.dp)) }
+        m.error?.let { Text(it, style = sans(14f, color = WarnText, line = 19.575f), modifier = Modifier.padding(top = 6.dp).fillMaxWidth().clip(RoundedCornerShape(Rule.Radius.Button)).background(WarnFill).padding(horizontal = 12.dp, vertical = 10.dp)) }
         status?.let { Text(it, style = sans(15f, color = Muted, line = 21.75f), modifier = Modifier.padding(top = 6.dp)) }
         Notices(m.warnings, "Import notes"); Notices(m.unresolved, "Unmatched cards")
         val c = m.candidate
@@ -1531,7 +1567,7 @@ private fun PasteImport(m: LobbyModel, onPreview: () -> Unit, onUse: () -> Unit,
 private fun Field(label: String, value: String, placeholder: String, max: Int, singleLine: Boolean, size: Float, onChange: (String) -> Unit) {
     Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
         Text(label, style = sans(12.5f, FontWeight.SemiBold, Muted, line = 18.125f))
-        val shape = RoundedCornerShape(11.dp)
+        val shape = RoundedCornerShape(Rule.Radius.Card)
         Box(Modifier.fillMaxWidth().then(if (singleLine) Modifier.height(44.dp) else Modifier.height(137.dp)).clip(shape).background(Site.Surface).border(1.dp, Line, shape).padding(horizontal = 12.dp, vertical = 9.dp),
             contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart) {
             val style = sans(size, FontWeight.SemiBold, Site.Text, line = size * 1.45f)
@@ -1547,9 +1583,9 @@ private fun Field(label: String, value: String, placeholder: String, max: Int, s
 private fun Notices(items: List<String>, title: String) {
     if (items.isEmpty()) return
     var open by remember { mutableStateOf(false) }
-    Column(Modifier.padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(WarnFill).clickable { open = !open }.padding(horizontal = 12.dp, vertical = 10.dp)) {
-        Box(Modifier.heightIn(min = 44.dp), contentAlignment = Alignment.CenterStart) { Text("$title (${items.size})", style = sans(13.5f, color = WarnText, line = 19.575f)) }
-        if (open) items.forEach { Text("•  $it", style = sans(13.5f, color = WarnText, line = 19.575f)) }
+    Column(Modifier.padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(Rule.Radius.Button)).background(WarnFill).clickable { open = !open }.padding(horizontal = 12.dp, vertical = 10.dp)) {
+        Box(Modifier.heightIn(min = 44.dp), contentAlignment = Alignment.CenterStart) { Text("$title (${items.size})", style = sans(14f, color = WarnText, line = 19.575f)) }
+        if (open) items.forEach { Text("•  $it", style = sans(14f, color = WarnText, line = 19.575f)) }
     }
 }
 
@@ -1560,13 +1596,13 @@ private fun Inspector(m: LobbyModel, onRemove: () -> Unit, onSave: (JsonObject) 
     val deck = m.seat(m.inspected)
     val seatName = if (m.inspected == "player") "Your deck" else "CPU deck"
     PadScreen(PadActs(b = "Close", opaque = true))
-    Box(Modifier.fillMaxSize().background(Color(0x99000000)).tap { m.inspectOpen = false }, contentAlignment = Alignment.BottomCenter) {
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .6f)).tap { m.inspectOpen = false }, contentAlignment = Alignment.BottomCenter) {
         Column(Modifier.fillMaxWidth().widthIn(max = 640.dp).fillMaxHeight().clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)).background(Site.Surface)
             .border(1.dp, Line, RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)).tap { }.windowInsetsPadding(WindowInsets.safeDrawing)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(seatName, style = TextStyle(fontFamily = Site.Manrope, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp, color = Site.Text), modifier = Modifier.weight(1f))
                 if (deck != null) Box(Modifier.height(44.dp).pill(Site.Surface2, Line).clickable(onClick = onRemove).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-                    Text("Remove from seat", style = sans(13.5f, FontWeight.Bold)) }
+                    Text("Remove from seat", style = sans(14f, FontWeight.Bold)) }
                 Box(Modifier.size(44.dp).clip(CircleShape).background(Site.Surface2).border(1.dp, Line, CircleShape).clickable { m.inspectOpen = false }, contentAlignment = Alignment.Center) {
                     androidx.compose.foundation.Image(SiteIcons.Close, "Close deck details", Modifier.size(20.dp), colorFilter = ColorFilter.tint(Site.Text)) }
             }
@@ -1581,7 +1617,7 @@ private fun Inspector(m: LobbyModel, onRemove: () -> Unit, onSave: (JsonObject) 
                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Transparent, .45f to Color.Transparent, 1f to Color(0xE607080B))))
                     Column(Modifier.align(Alignment.BottomStart).padding(16.dp)) {
                         Text(deck.name, style = cinzel(19f, Color.White))
-                        Text("${deck.format} · ${deck.count} cards" + if (deck.side > 0) " · ${deck.side} sideboard" else "", style = sans(13.5f, color = Color(0xFFE6E8EC)))
+                        Text("${deck.format} · ${deck.count} cards" + if (deck.side > 0) " · ${deck.side} sideboard" else "", style = sans(14f, color = Color(0xFFE6E8EC)))
                     }
                 }
                 val ok = forgeCpuDeckComplete(deck.raw) || (deck.raw.getAsJsonArray("cards")?.size() ?: 0) > 0
@@ -1595,10 +1631,10 @@ private fun Inspector(m: LobbyModel, onRemove: () -> Unit, onSave: (JsonObject) 
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         if (savedCopy != null) {
                             Text("Saved to Your decks", style = sans(12.5f, color = Muted))
-                            Box(Modifier.height(44.dp).clip(RoundedCornerShape(11.dp)).background(Site.Surface2).border(1.dp, Line, RoundedCornerShape(11.dp)).clickable { onOpenSaved(savedCopy) }.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-                                Text("Open saved deck", style = sans(13.5f, FontWeight.Bold)) }
+                            Box(Modifier.height(44.dp).clip(RoundedCornerShape(Rule.Radius.Card)).background(Site.Surface2).border(1.dp, Line, RoundedCornerShape(Rule.Radius.Card)).clickable { onOpenSaved(savedCopy) }.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+                                Text("Open saved deck", style = sans(14f, FontWeight.Bold)) }
                         } else {
-                            Box(Modifier.height(44.dp).alpha(if (pending) .55f else 1f).clip(RoundedCornerShape(11.dp)).background(Site.Surface2).border(1.dp, Line, RoundedCornerShape(11.dp)).clickable(enabled = !pending) { onSave(deck.raw) }.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+                            Box(Modifier.height(44.dp).alpha(if (pending) .55f else 1f).clip(RoundedCornerShape(Rule.Radius.Card)).background(Site.Surface2).border(1.dp, Line, RoundedCornerShape(Rule.Radius.Card)).clickable(enabled = !pending) { onSave(deck.raw) }.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
                                 Text(if (pending) "Saving deck…" else "Save deck", style = sans(15f, FontWeight.Bold)) }
                             Text("Temporary for this match", style = sans(12.5f, color = Muted))
                         }
@@ -1642,8 +1678,8 @@ private fun FriendSeat(m: LobbyModel, f: FriendActions) {
         LobbyModel.Room.Busy -> Triple("FRIEND", "Opening the room…", "")
         else -> Triple("FRIEND", "Invite a friend", "Create a room and send the link, or paste one you were sent.")
     }
-    Box(Modifier.fillMaxWidth().heightIn(min = 175.dp).shadow(22.dp, shape, ambientColor = Color(0x77000000), spotColor = Color(0x77000000)).clip(shape)
-        .background(Brush.radialGradient(listOf(Color(0xFF1B2130), Color(0xFF0E1016)), center = Offset(.3f, .5f))).border(1.dp, Color(0x40D6AD64), shape)) {
+    Box(Modifier.fillMaxWidth().heightIn(min = 175.dp).shadow(22.dp, shape, ambientColor = Color.Black.copy(alpha = .467f), spotColor = Color.Black.copy(alpha = .467f)).clip(shape)
+        .background(Brush.radialGradient(listOf(Color(0xFF1B2130), Color(0xFF0E1016)), center = Offset(.3f, .5f))).border(1.dp, Palette.Gold.copy(alpha = .25f), shape)) {
         if (room is LobbyModel.Room.Guest) Backs(Modifier.align(Alignment.CenterStart).padding(start = 10.dp)) else Slot(Modifier.align(Alignment.CenterStart).padding(horizontal = 40.dp))
         Column(Modifier.align(Alignment.CenterEnd).padding(top = 18.dp, bottom = 18.dp, start = 112.dp, end = 18.dp).fillMaxWidth(), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1655,14 +1691,14 @@ private fun FriendSeat(m: LobbyModel, f: FriendActions) {
             // Y8: the link itself, readable and selectable, not only behind Copy and Share.
             if (room is LobbyModel.Room.Waiting && target == null) androidx.compose.foundation.text.selection.SelectionContainer {
                 Text(FriendRooms.link(room.invite), style = sans(12f, FontWeight.SemiBold, FriendBlue), textAlign = TextAlign.End, maxLines = 2) }
-            if (room is LobbyModel.Room.Waiting && target != null) Box(Modifier.padding(top = 4.dp).height(44.dp).pill(Color(0xB30C0E13), Color(0x66D6AD64)).clickable { f.cancel() }.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
-                Text("Cancel challenge", style = sans(13.5f, FontWeight.Bold, Color(0xFFF1E9D8))) }
+            if (room is LobbyModel.Room.Waiting && target != null) Box(Modifier.padding(top = 4.dp).height(44.dp).pill(Color(0xB30C0E13), Palette.Gold.copy(alpha = .4f)).clickable { f.cancel() }.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+                Text("Cancel challenge", style = sans(14f, FontWeight.Bold, Color(0xFFF1E9D8))) }
             else if (room is LobbyModel.Room.Waiting) FlowRow(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf<Pair<String, () -> Unit>>("Copy link" to { f.copy(room.invite) }, "Share" to { f.share(room.invite) }, "Cancel" to { f.cancel() }).forEach { (l, a) ->
-                    Box(Modifier.height(44.dp).pill(Color(0xB30C0E13), Color(0x66D6AD64)).clickable(onClick = a).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) { Text(l, style = sans(13.5f, FontWeight.Bold, Color(0xFFF1E9D8))) }
+                    Box(Modifier.height(44.dp).pill(Color(0xB30C0E13), Palette.Gold.copy(alpha = .4f)).clickable(onClick = a).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) { Text(l, style = sans(14f, FontWeight.Bold, Color(0xFFF1E9D8))) }
                 }
             }
-            if (room is LobbyModel.Room.Guest) Box(Modifier.height(44.dp).pill(Color(0xB30C0E13), Color(0x33FFFFFF)).clickable { f.cancel(); m.room = LobbyModel.Room.Idle }.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) { Text("Leave room", style = sans(13.5f, FontWeight.Bold, Color(0xFFF1E9D8))) }
+            if (room is LobbyModel.Room.Guest) Box(Modifier.height(44.dp).pill(Color(0xB30C0E13), Color(0x33FFFFFF)).clickable { f.cancel(); m.room = LobbyModel.Room.Idle }.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) { Text("Leave room", style = sans(14f, FontWeight.Bold, Color(0xFFF1E9D8))) }
         }
     }
 }
@@ -1703,10 +1739,10 @@ private fun FriendInvite(m: LobbyModel, f: FriendActions) {
     if (m.room !is LobbyModel.Room.Idle) return
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         m.challenges.forEach { c ->
-            Row(Modifier.fillMaxWidth().pill(TabsFill, Color(0x66D6AD64)).padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("${c.fromName ?: "A friend"} challenges you · ${c.format}", style = sans(13.5f, FontWeight.SemiBold, Site.Text), modifier = Modifier.weight(1f))
-                Box(Modifier.height(40.dp).pill(Color(0x33E8B95B), Color(0x99D6AD64)).clickable { f.accept(c) }.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) { Text("Accept", style = sans(13.5f, FontWeight.Bold, Gold)) }
-                Box(Modifier.height(40.dp).clickable { f.decline(c) }.padding(horizontal = 10.dp), contentAlignment = Alignment.Center) { Text("Not now", style = sans(13.5f, color = Muted)) }
+            Row(Modifier.fillMaxWidth().pill(TabsFill, Palette.Gold.copy(alpha = .4f)).padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("${c.fromName ?: "A friend"} challenges you · ${c.format}", style = sans(14f, FontWeight.SemiBold, Site.Text), modifier = Modifier.weight(1f))
+                Box(Modifier.height(40.dp).pill(Color(0x33E8B95B), Palette.Gold.copy(alpha = .6f)).clickable { f.accept(c) }.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) { Text("Accept", style = sans(14f, FontWeight.Bold, Gold)) }
+                Box(Modifier.height(40.dp).clickable { f.decline(c) }.padding(horizontal = 10.dp), contentAlignment = Alignment.Center) { Text("Not now", style = sans(14f, color = Muted)) }
             }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1714,7 +1750,7 @@ private fun FriendInvite(m: LobbyModel, f: FriendActions) {
                 androidx.compose.foundation.text.BasicTextField(m.inviteText, { m.inviteText = it.take(400) }, singleLine = true, textStyle = sans(14f, color = Site.Text), cursorBrush = SolidColor(Gold), modifier = Modifier.fillMaxWidth(),
                     decorationBox = { inner -> if (m.inviteText.isEmpty()) Text("Paste a friend’s invite link", style = sans(14f, color = Muted)); inner() })
             }
-            Box(Modifier.height(44.dp).pill(Color(0x33E8B95B), Color(0x99D6AD64)).clickable(onClick = f.useInvite).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) { Text("Join", style = sans(14f, FontWeight.Bold, Gold)) }
+            Box(Modifier.height(44.dp).pill(Color(0x33E8B95B), Palette.Gold.copy(alpha = .6f)).clickable(onClick = f.useInvite).padding(horizontal = 16.dp), contentAlignment = Alignment.Center) { Text("Join", style = sans(14f, FontWeight.Bold, Gold)) }
         }
     }
 }
@@ -1733,14 +1769,14 @@ private fun LobbyBottom(m: LobbyModel) {
             else {
                 Text(p.name, style = sans(17f, FontWeight.ExtraBold, Color(0xFFF3E7C9)), maxLines = 2)
                 Text("${p.count} cards" + if (p.commander.isNotBlank()) " · ${p.commander}" else "", style = sans(13f, color = Muted))
-                keyCards(p).forEach { (n, q) -> Text("${q}×  $n", style = sans(13.5f, color = Site.Text), maxLines = 1) }
+                keyCards(p).forEach { (n, q) -> Text("${q}×  $n", style = sans(14f, color = Site.Text), maxLines = 1) }
             }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(if (m.quick) "CPU · MATCHED" else "CPU DECK · ${m.difficulty.uppercase()}", style = sans(11f, FontWeight.ExtraBold, Gold))
             val o = m.opponent
             if (o != null) { Text(o.name, style = sans(16f, FontWeight.ExtraBold, Color(0xFFF3E7C9)), maxLines = 2); Text("${o.count} cards", style = sans(13f, color = Muted)) }
-            else Text(if (m.quick) "Any ${m.format} deck, drawn when you press Play." else "Pick the CPU deck on the top screen.", style = sans(13.5f, color = Muted))
+            else Text(if (m.quick) "Any ${m.format} deck, drawn when you press Play." else "Pick the CPU deck on the top screen.", style = sans(14f, color = Muted))
             m.quickMatch?.line?.let { Text(it, style = sans(13f, color = Site.Text)) }
         }
     }
@@ -1789,9 +1825,9 @@ private fun QuickPickBottom(m: LobbyModel, source: String, decks: List<QuickDeck
     val page = QuickPick.pageOf(ring); val pages = QuickPick.pages(decks.size)
     Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF15171D), Color(0xFF0B0C10)))).padding(horizontal = 10.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        TabsRow(QUICK_SOURCES.size, Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(TabsFill).border(1.dp, Line, RoundedCornerShape(12.dp)).padding(3.dp)) { tab ->
+        TabsRow(QUICK_SOURCES.size, Modifier.fillMaxWidth().clip(RoundedCornerShape(Rule.Radius.Button)).background(TabsFill).border(1.dp, Line, RoundedCornerShape(Rule.Radius.Button)).padding(3.dp)) { tab ->
             QUICK_SOURCES.forEach { (k, label) -> val on = source == k
-                Box(tab.height(32.dp).clip(RoundedCornerShape(9.dp)).then(if (on) Modifier.background(Picked).border(1.dp, Color(0x66D8B76C), RoundedCornerShape(9.dp)) else Modifier)
+                Box(tab.height(32.dp).clip(RoundedCornerShape(Rule.Radius.Card)).then(if (on) Modifier.background(Picked).border(1.dp, Color(0x66D8B76C), RoundedCornerShape(Rule.Radius.Card)) else Modifier)
                     .clickable { m.source = k; m.query = "" }.testTag("bsrc:$k").padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
                     Text(label + (counts[k]?.let { " $it" } ?: ""), style = sans(12.5f, color = if (on) Site.Text else Muted), maxLines = 1, softWrap = false) }
             }
@@ -1827,7 +1863,7 @@ private fun QuickPickBottom(m: LobbyModel, source: String, decks: List<QuickDeck
 @Composable
 private fun DualTile(d: QuickDeck, ringed: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(10.dp)
-    Column(Modifier.fillMaxSize().then(if (ringed) Modifier.border(2.dp, Gold, RoundedCornerShape(12.dp)).padding(2.dp) else Modifier)
+    Column(Modifier.fillMaxSize().then(if (ringed) Modifier.border(2.dp, Gold, RoundedCornerShape(Rule.Radius.Button)).padding(2.dp) else Modifier)
         .alpha(if (d.locked) .6f else 1f).clip(shape).background(Site.Surface2).border(1.dp, if (d.selected) Gold else Line, shape).testTag("bdeck:" + d.key).clickable(onClick = onClick)) {
         Box(Modifier.fillMaxWidth().weight(1f)) {
             if (d.cover != null) Pic(d.cover, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, colorFilter = if (d.locked) Greyed else null)
@@ -1861,7 +1897,7 @@ private fun QuickPickTop(d: QuickDeck?, modifier: Modifier, onCard: (String) -> 
                 Box(Modifier.fillMaxWidth().aspectRatio(1.35f).clip(RoundedCornerShape(14.dp)).background(Site.Surface2).border(1.dp, Line, RoundedCornerShape(14.dp))) {
                     if (d.cover != null) Pic(d.cover, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, colorFilter = if (d.locked) Greyed else null)
                     if (d.locked) Text("Missing cards", style = sans(11f, FontWeight.SemiBold, Color(0xFFF3E6C4)), modifier = Modifier.align(Alignment.BottomStart).padding(6.dp)
-                        .clip(RoundedCornerShape(999.dp)).background(Color(0xA8000000)).padding(horizontal = 8.dp, vertical = 2.dp))
+                        .clip(RoundedCornerShape(999.dp)).background(Color.Black.copy(alpha = .66f)).padding(horizontal = 8.dp, vertical = 2.dp))
                 }
                 FitCinzel(d.name, 19f, 10f, 2, Modifier, Color(0xFFF6EEDB), tag = "qtop.name")
                 Text("${d.format.ifBlank { "Casual" }} · ${d.count} cards", style = sans(13f, FontWeight.SemiBold, Muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1903,7 +1939,7 @@ private fun QuickPickTop(d: QuickDeck?, modifier: Modifier, onCard: (String) -> 
 
 @Composable
 private fun TopTile(label: String, modifier: Modifier, content: @Composable () -> Unit) {
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(Rule.Radius.Button)
     Column(modifier.clip(shape).background(Color(0xC7121620)).border(1.dp, Color(0x61E3C070), shape).padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(label.uppercase(), style = sans(10f, FontWeight.ExtraBold, Gold, spacing = 1.4f)); content()
     }

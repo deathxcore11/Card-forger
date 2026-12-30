@@ -10,6 +10,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.google.gson.JsonParser
+import dev.cardstashy.nativeplay.SavedInputs
+import dev.cardstashy.nativeplay.collection.CollectionEngine
 import dev.cardstashy.nativeplay.account.Account
 import dev.cardstashy.nativeplay.account.Decks
 import dev.cardstashy.nativeplay.ui.CardGame
@@ -52,6 +54,10 @@ class MtgDeckPowerShotTest {
         Account.setForTest(Account.Session("t", "r", Long.MAX_VALUE, "u", "randall@example.com"), null)
         dev.cardstashy.nativeplay.ui.HomeCache.loaded = null; dev.cardstashy.nativeplay.ui.HomeCache.warm = false; dev.cardstashy.nativeplay.ui.HomeCache.models.clear()
         edit(fx["workspace"].asJsonObject)
+        val bench = SavedInputs.powerBench()
+        val catalog = fx.getAsJsonObject("catalog")
+        for ((name, card) in bench.getAsJsonObject("cards").entrySet()) if (!catalog.has(name)) catalog.add(name, card)
+        CollectionEngine.initFrom(File(System.getProperty("repoRoot"), "android-app/native/app/src/main/assets/collection-engine.js"), SavedInputs.standardField(bench))
         Decks.deviceFile(app, "u").apply { parentFile?.mkdirs() }.writeText(fx["workspace"].toString())
         dev.cardstashy.nativeplay.ui.catalogFile(app).writeText(fx["catalog"].toString())
         CollectionGame.init(app); CollectionGame.set(CardGame.MTG)

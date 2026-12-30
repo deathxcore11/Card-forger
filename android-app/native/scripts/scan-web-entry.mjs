@@ -178,6 +178,7 @@ const scanCtx = {
 // the frame's own size so it can crop it as the preview is cropped.
 scanCtx.outline = o => native.outline?.(o ? JSON.stringify({...o, w: frameCanvas?.width || 0, h: frameCanvas?.height || 0}) : '');
 let account = '';
+let scannerRegistered = false;
 scanCtx.rememberLocation = (g, name, {createBinder = false} = {}) => ask('rememberLocation', {game: g, name, createBinder});
 scanCtx.lookupCandidates = createScannerLookup({requestMagic: api, sources: tcgSources, candById: scanCtx.candById, match: scanCtx.match});
 
@@ -248,11 +249,23 @@ globalThis.ScanWeb = {
   // camera (the phone has one), torch (it has a flashlight), preview {w, h}}.
   open(o) {
     const d = typeof o === 'string' ? JSON.parse(o) : o;
+    // Native creates a new page for each account. Never reuse photo drafts or binder data across owners.
+    if (scannerRegistered && account !== (d.user || '')) throw Error('Reopen the scanner for this account.');
+    const nextGame = d.game || 'mtg', changing = scannerRegistered && G !== nextGame;
+    if (changing && !scanCtx.beforeGameChange(G, nextGame)) return 'busy';
+    account = d.user || '';
+    setAccountScope(account || null);
     if (d.state) S.state = {...S.state, ...d.state};
-    account = d.user || ''; setAccountScope(account || null); configureAiAuth(async () => d.token || '');
+    configureAiAuth(async () => d.token || '');
     hasCamera = d.camera !== false; torchCap = !!d.torch; if (d.preview) preview = d.preview;
-    G = d.game || 'mtg';
+    G = nextGame;
     (S.state.settings ||= {}).game = G;
+    // registerScanner repairs interrupted captures. Its first loadBatch() must see the scoped key.
+    if (!scannerRegistered) {
+      registerScanner(scanCtx);
+      scannerRegistered = true;
+    }
+    if (changing) scanCtx.afterGameChange(G);
     S.ui.view = 'scan';
     S.ui.scan ||= {mode: 'live', cands: []};
     if (!host) { host = document.createElement('div'); document.body.prepend(host); }
@@ -303,5 +316,4 @@ document.addEventListener('change', e => { const t = e.target.closest('[data-cha
 document.addEventListener('input', e => { const t = e.target.closest('[data-input]'); if (t && I[t.dataset.input]) I[t.dataset.input](t, e); });
 
 registerTcg(tcgCtx);
-registerScanner(scanCtx);
 native.ready?.();

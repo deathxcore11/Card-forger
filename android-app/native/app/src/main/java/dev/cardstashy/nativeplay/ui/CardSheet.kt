@@ -103,7 +103,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import com.google.gson.JsonArray
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.google.gson.JsonObject
 import dev.cardstashy.nativeplay.account.Http
 import dev.cardstashy.nativeplay.play.CardData
@@ -142,12 +143,46 @@ private fun deckLinks(act: CardSheetActions): Pair<((String) -> Unit)?, ((String
 class DeckEditCtx(val name: String, val qty: (String) -> Int, val copies: Int, val step: (String, Int) -> Unit)
 
 private val Ink get() = Site.Text
+private val light get() = AppSettings.theme == "light"
 private fun t(size: Float, weight: FontWeight = FontWeight.Medium, color: Color = Ink, line: Float = size * 1.4f) =
     TextStyle(fontFamily = Site.Manrope, fontWeight = weight, fontSize = size.sp, lineHeight = line.sp, color = color)
 private val RARITY = mapOf("common" to "Common", "uncommon" to "Uncommon", "rare" to "Rare", "mythic" to "Mythic", "special" to "Special", "bonus" to "Bonus")
 private val FINISH_ORDER = listOf("nonfoil", "foil", "etched")
 private val FINISH_NAME = mapOf("nonfoil" to "Nonfoil", "foil" to "Traditional foil", "etched" to "Etched foil")
 private fun JsonObject?.s(k: String) = this?.get(k)?.takeIf { it.isJsonPrimitive }?.asString ?: ""
+
+/** A deck can supply only a name. Never silently replace a selected printing with a different one. */
+internal fun cachedSheetCard(pick: CardPick): JsonObject? = when {
+    !pick.printId.isNullOrBlank() -> CardFacts.print(pick.printId)
+    pick.oracle.isNotBlank() -> CardFacts.card(pick.oracle)?.card
+    else -> CardFacts.byName(pick.name)?.card
+}
+
+private data class SheetLookup(val shown: JsonObject?, val retry: (() -> Unit)?)
+
+@Composable
+private fun rememberSheetCard(pick: CardPick): SheetLookup {
+    val prints by CardFacts.prints.collectAsState()
+    val facts by CardFacts.cards.collectAsState()
+    val shown = remember(pick, prints, facts) { cachedSheetCard(pick) }
+    var attempt by remember(pick) { mutableStateOf(0) }
+    var loading by remember(pick, attempt) { mutableStateOf(true) }
+    LaunchedEffect(pick, attempt) {
+        if (shown != null) return@LaunchedEffect
+        try {
+            when {
+                !pick.printId.isNullOrBlank() -> CardFacts.wantPrint(pick.printId)
+                pick.oracle.isNotBlank() -> CardFacts.want(listOf(pick.oracle to null), retry = attempt > 0)
+                else -> CardFacts.wantNames(listOf(pick.name), retry = attempt > 0)
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // An unavailable card and an interrupted connection both leave the sheet retryable.
+        } finally { loading = false }
+    }
+    return SheetLookup(shown, if (loading) null else ({ attempt++ }))
+}
 
 /**
  * The card view in Play (views.js cardSheet with the Play lens): it slides up over the screen, art on
@@ -166,10 +201,7 @@ fun CardSheet(pick: CardPick, state: JsonObject?, act: CardSheetActions, onClose
     val span = part?.second; val slice = part?.first
     val context = LocalContext.current
     val data = CardData.ready.collectAsState().value.also { if (it == null) CardData.warm(context) }
-    val prints by CardFacts.prints.collectAsState()
-    val facts by CardFacts.cards.collectAsState()
-    LaunchedEffect(pick) { pick.printId?.let { CardFacts.wantPrint(it) } ?: CardFacts.want(listOf(pick.oracle to null)) }
-    val shown: JsonObject? = pick.printId?.let { prints[it] } ?: facts[pick.oracle]?.card
+    val (shown, retry) = rememberSheetCard(pick)
     // On two screens both slices share the tab, the finish and the face, so the strip reads as one page.
     val ownTab = remember(pick) { mutableStateOf(startTab) }; val ownAsked = remember(pick) { mutableStateOf(pick.finish) }; val ownFace = remember(pick) { mutableStateOf(0) }
     val tabState: androidx.compose.runtime.MutableState<String> = span?.tab ?: ownTab
@@ -203,9 +235,9 @@ fun CardSheet(pick: CardPick, state: JsonObject?, act: CardSheetActions, onClose
         val sheetShape = if (span != null) RoundedCornerShape(0.dp) else RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)
         Column((if (span != null) Modifier.align(Alignment.TopCenter).width(if (span.w > 0.dp) span.w else maxWidth * .62f).fillMaxHeight()
             else Modifier.align(Alignment.BottomCenter).widthIn(max = 720.dp).fillMaxWidth().fillMaxHeight(.94f).offset { IntOffset(0, (y.value * h).roundToInt()) })
-            .clip(sheetShape).background(Color(0xFF12151B))
+            .clip(sheetShape).background(if (light) Site.Bg else Color(0xFF12151B))
             .border(1.dp, Color(0x17FFFFFF), sheetShape)) {
-            if (shown == null) { Loading(pick.name) { close() }; return@Column }
+            if (shown == null) { Loading(pick.name, retry) { close() }; return@Column }
             val name = shown.s("name").ifBlank { pick.name }
             val faces = shown.getAsJsonArray("card_faces")?.mapNotNull { it as? JsonObject }?.takeIf { it.isNotEmpty() } ?: listOf(shown)
             val imgFaces = faces.filter { it.getAsJsonObject("image_uris") != null }
@@ -222,6 +254,7 @@ fun CardSheet(pick: CardPick, state: JsonObject?, act: CardSheetActions, onClose
             val frost = remember(frostLayer) { Frost(frostLayer) }
             Box(Modifier.fillMaxSize()) {
             GlassBackdrop(heroArt, frost)
+            if (light) Box(Modifier.fillMaxSize().background(Site.Bg.copy(alpha = .88f)))
             androidx.compose.runtime.CompositionLocalProvider(LocalFrost provides frost) {
             if (span != null && slice != null) SpanStrip(span, slice) {
                 run {
@@ -373,6 +406,7 @@ internal fun GlassBackdrop(art: String?, frost: Frost, layers: (@Composable (and
  */
 @Composable
 internal fun Modifier.glass(shape: androidx.compose.ui.graphics.Shape): Modifier {
+    if (light) return clip(shape).background(Site.Surface.copy(alpha = .9f)).border(1.dp, Site.GlassLine, shape)
     val frost = LocalFrost.current
     val at = remember { mutableStateOf(Offset.Zero) }
     val blurred = androidx.compose.ui.graphics.rememberGraphicsLayer()
@@ -399,14 +433,19 @@ internal fun Modifier.glass(shape: androidx.compose.ui.graphics.Shape): Modifier
 }
 
 @Composable
-private fun Loading(name: String, onClose: () -> Unit) = Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+private fun Loading(name: String, retry: (() -> Unit)?, onClose: () -> Unit) = Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { CloseButton(onClose) }
-    Text(name, style = t(22f, FontWeight.Bold)); Text("Loading flavor text and printings…", style = t(13f, color = Site.Muted))
+    Text(name, style = t(22f, FontWeight.Bold))
+    if (retry == null) Text("Loading flavor text and printings…", style = t(13f, color = Site.Muted))
+    else {
+        Text("Couldn't load this card. Check your connection and try again.", style = t(14f, color = Site.Muted))
+        GoldCta("Try again", onClick = retry)
+    }
 }
 
 @Composable
 private fun CloseButton(onClick: () -> Unit) = Box(Modifier.size(40.dp).clip(CircleShape).background(Color(0x99101318)).border(1.dp, Color(0x22FFFFFF), CircleShape)
-    .clickable(onClick = onClick), contentAlignment = Alignment.Center) { Text("✕", style = t(16f, FontWeight.Bold)) }
+    .clickable(onClick = onClick).semantics { contentDescription = "Close" }, contentAlignment = Alignment.Center) { Text("✕", style = t(16f, FontWeight.Bold, Color.White)) }
 
 /** .cs-banner: the art crop with its shade, the blurred bleed behind, title and type over the foot of the art. */
 @Composable
@@ -428,9 +467,9 @@ private fun Header(name: String, type: String, cost: String, owned: Int, art: St
             Row(Modifier.fillMaxWidth().layout { m, c -> val pl = m.measure(c); val lift = 34.dp.roundToPx(); layout(pl.width, pl.height - lift + 8.dp.roundToPx()) { pl.place(0, -lift) } }.padding(horizontal = 18.dp), verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(name, style = TextStyle(fontFamily = Type.Cinzel, fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = 28.sp, color = Ink,
-                        shadow = androidx.compose.ui.graphics.Shadow(Color(0xCC000000), Offset(0f, 2f), 12f)))
+                        shadow = if (light) null else androidx.compose.ui.graphics.Shadow(Color(0xCC000000), Offset(0f, 2f), 12f)))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(type, style = t(14f, color = Color(0xFFCDD3DC)).copy(shadow = androidx.compose.ui.graphics.Shadow(Color(0xB3000000), Offset(0f, 1f), 10f)))
+                        Text(type, style = t(14f, color = if (light) Site.Muted else Color(0xFFCDD3DC)).copy(shadow = if (light) null else androidx.compose.ui.graphics.Shadow(Color(0xB3000000), Offset(0f, 1f), 10f)))
                         Text("Play · $owned of 4", style = t(12f, FontWeight.Bold, Site.Gold), modifier = Modifier.clip(RoundedCornerShape(999.dp))
                             .background(Color(0x1FE8B95B)).border(1.dp, Color(0x4DE8B95B), RoundedCornerShape(999.dp)).padding(horizontal = 9.dp, vertical = 2.dp))
                     }
@@ -515,7 +554,7 @@ private fun SetLine(shown: JsonObject, state: JsonObject?, act: CardSheetActions
         val size = total?.takeIf { it > 0 }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(if (size == null) "$have in your Trunk" else "$have / $size in your Trunk", style = t(12f, color = Site.Muted), modifier = Modifier.weight(1f))
-            if (size != null) Text("${have * 100 / size}%", style = t(12f, FontWeight.Bold, Color(0xFFC9CED6)))
+            if (size != null) Text("${(have * 100 / size).coerceIn(0, 100)}%", style = t(12f, FontWeight.Bold, if (light) Ink else Color(0xFFC9CED6)))
         }
         if (size != null) ProgressBar(have.toFloat() / size)
     }
@@ -553,7 +592,7 @@ private fun RulesBox(f: JsonObject, shown: JsonObject, multi: Boolean, i: Int, d
         f.s("oracle_text").split("\n").filter { it.isNotBlank() }.forEach { line -> RuleLine(line, data, onRule) }
         f.s("flavor_text").takeIf { it.isNotBlank() }?.let {
             Column(Modifier.fillMaxWidth().border(width = 0.dp, color = Color.Transparent).padding(start = 10.dp)) {
-                Text("FLAVOUR", style = Site.Eyebrow.copy(fontSize = 10.sp, color = Site.Muted)); Text(flavourText(it), style = t(14f, color = Color(0xFFC7CCD4)).copy(fontStyle = FontStyle.Italic))
+                Text("FLAVOUR", style = Site.Eyebrow.copy(fontSize = 10.sp, color = Site.Muted)); Text(flavourText(it), style = t(14f, color = if (light) Site.Muted else Color(0xFFC7CCD4)).copy(fontStyle = FontStyle.Italic))
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -648,7 +687,7 @@ private fun EditActions(e: DeckEditCtx, name: String) {
 @Composable
 private fun StepBtn(label: String, enabled: Boolean, gold: Boolean, onClick: () -> Unit) = Box(Modifier.size(44.dp).alpha(if (enabled) 1f else .4f).clip(RoundedCornerShape(11.dp))
     .then(if (gold) Modifier.background(Site.Gold) else Modifier.background(Color(0x0FFFFFFF)).border(1.dp, Color(0x24FFFFFF), RoundedCornerShape(11.dp)))
-    .clickable(enabled = enabled, onClick = onClick), contentAlignment = Alignment.Center) { Text(label, style = t(18f, FontWeight.Bold, if (gold) Color(0xFF1B1406) else Ink)) }
+    .clickable(enabled = enabled, onClick = onClick), contentAlignment = Alignment.Center) { Text(label, style = t(18f, FontWeight.Bold, if (gold) Site.GoldInk else Ink)) }
 
 @Composable
 private fun PlayActions(name: String, shown: JsonObject, state: JsonObject?, n: Int, act: CardSheetActions, onGet: () -> Unit) {
@@ -676,14 +715,11 @@ private fun PlayActions(name: String, shown: JsonObject, state: JsonObject?, n: 
 
 /** playCardToDeck: one more copy into a Play deck (owned forced to 4, the format's cap), saved on the server. */
 private suspend fun addToDeck(d: JsonObject, name: String, state: JsonObject?, act: CardSheetActions) {
-    val all = d.getAsJsonArray("cards")?.mapNotNull { it as? JsonObject } ?: emptyList()
-    val main = all.filter { it.get("board") == null || it.get("board").isJsonNull || it.s("board").isBlank() }
-    val next = Trunk.addOne(main.map { it.s("name") to (it.get("qty")?.asInt ?: 0) }, name, d.s("format"))
+    val next = Trunk.addOne(d, name)
     if (next == null) { act.toast("No more copies of that card can go in ${d.s("name").ifBlank { "that deck" }}."); return }
-    val cards = JsonArray().apply { next.forEach { (n, q) -> add(JsonObject().apply { addProperty("name", n); addProperty("qty", q) }) }; (all - main.toSet()).forEach { add(it) } }
-    runCatching { Progress.saveDeck(JsonObject().apply { addProperty("id", d.s("id")); addProperty("name", d.s("name")); addProperty("format", d.s("format")); add("cards", cards) }) }
+    runCatching { Progress.saveDeck(next) }
         .onSuccess { act.toast("Added to ${d.s("name").ifBlank { "your deck" }}" + if (Trunk.byName(Trunk.cards(state)).containsKey(name)) "." else ". It stays greyed until it is in your Trunk.") }
-        .onFailure { act.toast(it.message ?: "Could not save the deck.") }
+        .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; act.toast(it.message ?: "Could not save the deck.") }
 }
 
 @Composable
@@ -695,14 +731,29 @@ private fun GetIt(name: String, shown: JsonObject, state: JsonObject?, n: Int, a
     val craft = Trunk.craft(state, name, shown)
     val holo = Trunk.holo(state, name, shown)
     val set = shown.s("set")
-    fun run(block: suspend () -> Unit) = scope.launch { runCatching { block() }.onFailure { act.toast(it.message ?: "Something went wrong.") }; Progress.refresh() }
+    var submitting by remember(shown) { mutableStateOf(false) }
+    fun run(block: suspend () -> Unit) {
+        if (submitting) return
+        submitting = true
+        scope.launch {
+            try {
+                block()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                act.toast(e.message ?: "Something went wrong.")
+            } finally { submitting = false }
+            Progress.refresh()
+        }
+    }
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         OwnLine(n)
         if (n < 4) Block("Craft with seals") {
-            if (craft != null && craft.room > 0) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (k in 1..craft.room) CraftN(k, craft.seal, k <= craft.seals) { run {
-                    var made = 0; repeat(k) { Progress.craft(craft.id); made++ }
-                    Feel.perform(view, "reward-claim"); act.toast("$made $name crafted into your Trunk.") } }
+            if (craft != null && craft.room > 0) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (k in 1..craft.room) CraftN(k, craft.seal, !submitting && k <= craft.seals) { run {
+                    val (made, problem) = Trunk.craftBatch(listOf(craft.id to k))
+                    if (problem == null) Feel.perform(view, "reward-claim")
+                    act.toast(problem ?: "$made $name crafted into your Trunk.") } }
             } else if (st != null) StampButton("Stamp it", 1, st, false) { run { Progress.craft(st.id, false); Feel.perform(view, "reward-claim"); act.toast("$name is in your Trunk.") } }
             else Text("This printing can't be stamped. Try another printing on Overview.", style = t(13f, color = Site.Muted))
         }
@@ -735,7 +786,7 @@ private fun StampButton(label: String, cost: Int, st: Trunk.Stamp, ghost: Boolea
 /** .pe-craft-n: a seal of the card's rarity and the number of copies. */
 @Composable
 private fun CraftN(k: Int, seal: String, enabled: Boolean, onClick: () -> Unit) {
-    Row(Modifier.alpha(if (enabled) 1f else .4f).clip(RoundedCornerShape(12.dp)).background(Site.Surface).border(1.dp, Site.Line, RoundedCornerShape(12.dp))
+    Row(Modifier.semantics { contentDescription = "Craft $k for $k ${Trunk.SEAL_NAME[seal]} seal${if (k == 1) "" else "s"}" }.alpha(if (enabled) 1f else .4f).clip(RoundedCornerShape(12.dp)).background(Site.Surface).border(1.dp, Site.Line, RoundedCornerShape(12.dp))
         .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         SealMini(seal); Text("$k", style = t(15f, FontWeight.Bold))
     }
@@ -792,8 +843,8 @@ private fun RuleCard(r: CardData.Rule, onClose: () -> Unit) {
     BackHandler(onBack = onClose)
     PadScreen(remember { PadActs(b = "Close", opaque = true) })
     Box(Modifier.fillMaxSize().padCover().background(Color(0x66000000)).pointerInput(Unit) { detectTapGestures { onClose() } }, contentAlignment = Alignment.BottomCenter) {
-        Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(12.dp).navigationBarsPadding().clip(RoundedCornerShape(20.dp)).background(Color(0xF21A1E26))
-            .border(1.dp, Color(0x33E8B95B), RoundedCornerShape(20.dp)).pointerInput(Unit) { detectTapGestures { } }.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(12.dp).navigationBarsPadding().clip(RoundedCornerShape(20.dp)).background(if (light) Site.Surface else Color(0xF21A1E26))
+            .border(1.dp, Color(0x33E8B95B), RoundedCornerShape(20.dp)).pointerInput(Unit) { detectTapGestures { } }.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("RULE DEX", style = Site.Eyebrow.copy(fontSize = 11.sp, color = Site.Gold))
             Text(r.label, style = t(20f, FontWeight.Bold))
             Text(r.definition, style = t(15f, line = 22f))
@@ -837,10 +888,7 @@ private fun DualCardSheet(pick: CardPick, state: JsonObject?, act: CardSheetActi
     val context = LocalContext.current
     val view = LocalView.current
     val data = CardData.ready.collectAsState().value.also { if (it == null) CardData.warm(context) }
-    val prints by CardFacts.prints.collectAsState()
-    val facts by CardFacts.cards.collectAsState()
-    LaunchedEffect(pick) { pick.printId?.let { CardFacts.wantPrint(it) } ?: CardFacts.want(listOf(pick.oracle to null)) }
-    val shown: JsonObject? = pick.printId?.let { prints[it] } ?: facts[pick.oracle]?.card
+    val (shown, retry) = rememberSheetCard(pick)
     var asked by remember(pick) { mutableStateOf(pick.finish) }
     var face by remember(pick) { mutableStateOf(0) }
     var rule by remember { mutableStateOf<CardData.Rule?>(null) }
@@ -866,7 +914,21 @@ private fun DualCardSheet(pick: CardPick, state: JsonObject?, act: CardSheetActi
     val shopSet = LocalShopSetNav.current
     val set = shown.s("set")
     val toMerchant = act.merchant ?: shopSet?.let { g -> { code: String, _: String -> g(code) } }
-    fun run(block: suspend () -> Unit) = scope.launch { runCatching { block() }.onFailure { act.toast(it.message ?: "Something went wrong.") }; Progress.refresh() }
+    var submitting by remember(shown) { mutableStateOf(false) }
+    fun run(block: suspend () -> Unit) {
+        if (submitting) return
+        submitting = true
+        scope.launch {
+            try {
+                block()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                act.toast(e.message ?: "Something went wrong.")
+            } finally { submitting = false }
+            Progress.refresh()
+        }
+    }
     val getNow: (() -> Unit)? = when {
         owned >= 4 || shown == null -> null
         craft != null && craft.room > 0 && craft.seals >= 1 -> ({ run { Progress.craft(craft.id); Feel.perform(view, "reward-claim"); act.toast("1 $name crafted into your Trunk.") } })
@@ -899,7 +961,7 @@ private fun DualCardSheet(pick: CardPick, state: JsonObject?, act: CardSheetActi
 
     TopScreen {
         Box(Modifier.fillMaxSize().background(Rule.Color.Bg)) {
-            if (shown == null) { Loading(pick.name) { onClose() }; return@Box }
+            if (shown == null) { Loading(pick.name, retry) { onClose() }; return@Box }
             val f = faces.getOrElse(face) { faces[0] }
             val formats = legalFormats(shown)
             val artist = f.s("artist").ifBlank { shown.s("artist") }
@@ -991,7 +1053,7 @@ private fun DualCardSheet(pick: CardPick, state: JsonObject?, act: CardSheetActi
             DualSection("Get more", 1.25f, listOfNotNull(
                 if (getLinks.isEmpty()) null else DualTile { GlassTile(Modifier.fillMaxSize(), "Where to find it") {
                     // Rows are top-anchored under the label at a fixed touch height, so the first line sits where the rulings tile's first line does.
-                    BoxWithConstraints(Modifier.fillMaxSize()) {
+                    Box(Modifier.fillMaxSize()) {
                         val rowH = 40.dp
                         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                             getLinks.forEach { (l, go) ->

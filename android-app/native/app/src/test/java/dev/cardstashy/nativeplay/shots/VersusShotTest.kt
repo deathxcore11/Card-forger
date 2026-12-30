@@ -58,6 +58,18 @@ class VersusShotTest {
         shot("versus-quick-matchup.png")
     }
 
+    @Test fun missingArtDoesNotPrintTheCardNameBehindTheDeckName() {
+        Motion.still = true
+        dev.cardstashy.nativeplay.art.CardImageTest.art = { _, _ -> null }
+        val mine = Plate("Elder Owyn Lyons", "You", "Cloud, Ex-SOLDIER")
+        val beat = VersusBeat(mine).apply { meet(mine, cpu()) }
+        rule.setContent { VersusScreen(beat) }
+        rule.waitForIdle()
+        shot("versus-missing-cover.png")
+        assertTrue(rule.onAllNodesWithText(mine.name).fetchSemanticsNodes().isNotEmpty())
+        assertTrue(rule.onAllNodesWithText("Cloud, Ex-SOLDIER").fetchSemanticsNodes().isEmpty())
+    }
+
     /** The whole way: both decks in, the seal, the pictures loading, then into the coin and the coin up. */
     @Test @Config(qualifiers = "w844dp-h390dp-xhdpi") fun strip() {
         val beat = VersusBeat(you()); var table by mutableStateOf(false)

@@ -1,7 +1,10 @@
 package dev.cardstashy.nativeplay.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -485,9 +488,11 @@ private fun ConsolePicBox(r: ConsoleRow?, icon: ImageVector, scale: Float, modif
     val shape = RoundedCornerShape(Rule.Radius.Button)
     Box(modifier.clip(shape).background(Site.Bg).border(1.dp, Site.Line, shape), contentAlignment = Alignment.Center) {
         // Only a picture that changes fades (polish pass, art): two lines that both show the section's icon do not blink between them.
-        val moving = r?.pic in setOf(ConsolePic.GLOW, ConsolePic.FOIL, ConsolePic.DEPTH, ConsolePic.VOLUME, ConsolePic.BUZZ)
-        Crossfade(if (moving) r?.id to r?.pic else null to r?.pic, animationSpec = tween(if (Motion.still) 0 else 140), label = "console-pic") { _ ->
-            Box(Modifier.size(94.dp).graphicsLayer { scaleX = scale; scaleY = scale }, contentAlignment = Alignment.Center) { if (r != null) ConsolePicture(r, icon) else Icon(icon, 42.dp, Site.Gold) }
+        val moving = remember { setOf(ConsolePic.GLOW, ConsolePic.FOIL, ConsolePic.DEPTH, ConsolePic.VOLUME, ConsolePic.BUZZ) }
+        val duration = if (Motion.still) 0 else 140
+        AnimatedContent(r, contentKey = { row -> if (row?.pic in moving) row?.id to row?.pic else null to row?.pic },
+            transitionSpec = { fadeIn(tween(duration)) togetherWith fadeOut(tween(duration)) }, label = "console-pic") { shown ->
+            Box(Modifier.size(94.dp).graphicsLayer { scaleX = scale; scaleY = scale }, contentAlignment = Alignment.Center) { if (shown != null) ConsolePicture(shown, icon) else Icon(icon, 42.dp, Site.Gold) }
         }
     }
 }

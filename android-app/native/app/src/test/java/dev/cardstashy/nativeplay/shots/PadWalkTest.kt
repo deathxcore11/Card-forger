@@ -39,6 +39,7 @@ import java.io.File
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w853dp-h480dp-xhdpi")
 class PadWalkTest {
+    @org.junit.After fun unplug() { Pad.forget() }
     @get:Rule val rule = createComposeRule()
     init { dev.cardstashy.nativeplay.art.CardArt.init(org.robolectric.RuntimeEnvironment.getApplication()) }
     private fun settle(n: Int = 20) = repeat(n) { Thread.sleep(100); rule.mainClock.advanceTimeBy(100); rule.waitForIdle() }
@@ -78,9 +79,7 @@ class PadWalkTest {
 
     @Test fun playHome() {
         dev.cardstashy.nativeplay.ui.Motion.still = true
-        val f = File("/mnt/project-files/design/native/parity/fixtures/progress-state.json")
-        assumeTrue(f.exists())
-        val state = com.google.gson.JsonParser.parseString(f.readText()).asJsonObject
+        val state = dev.cardstashy.nativeplay.SavedInputs.progress()
         val rules = dev.cardstashy.nativeplay.play.PlayRules(com.google.gson.JsonParser.parseString(javaClass.classLoader!!.getResource("play-rules.json")!!.readText()).asJsonObject)
         walk("play-home") {
             dev.cardstashy.nativeplay.ui.PlayHome(dev.cardstashy.nativeplay.ui.PlayHomeData(state, rules, dev.cardstashy.nativeplay.play.PlayMath.StoryHome(1, 0, false), "2026-11-03"),

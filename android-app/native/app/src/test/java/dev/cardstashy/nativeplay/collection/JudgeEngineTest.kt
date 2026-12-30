@@ -19,13 +19,27 @@ class JudgeEngineTest {
     private fun lines(m: JsonObject) = m["lines"].asJsonArray.map { it.asJsonObject }
     private fun rules(l: JsonObject) = l["rules"].asJsonArray.map { it.asJsonObject }
 
-    @Test fun answersFromTheShippedRulebookWithNoNetwork() { runBlocking {
+    @Test fun answersFromTheShippedRulebookWithNoNetwork() = verifyRulebook(packaged = false)
+    @Test fun readsTheUnpackedJsonNamesUsedInTheApk() = verifyRulebook(packaged = true)
+
+    private fun verifyRulebook(packaged: Boolean) { runBlocking {
         assumeTrue(bundle.isFile)
         CollectionEngine.store = CollectionEngine.MemoryStore()
         CollectionEngine.initFrom(bundle); CollectionEngine.restart()
         CollectionEngine.load(JsonObject(), null)
         // What prepare-assets.sh ships under assets/rulebooks: the repo's rulebooks and the card-name list.
-        CollectionEngine.shipped = { name -> name.removePrefix("rulebooks/").let { f -> listOf(File(repo, "rulebooks/$f"), File(repo, f)).firstOrNull { it.isFile }?.readBytes() } }
+        CollectionEngine.shipped = { name ->
+            // Android asset packaging expands the .json.gz sources and drops the final .gz from the entry name.
+            val f = name.removePrefix("rulebooks/")
+            when {
+                packaged && f.endsWith(".gz") -> null
+                packaged && f.endsWith(".json") && f != "manifest.json" ->
+                    File(repo, "rulebooks/$f.gz").takeIf { it.isFile }?.inputStream()?.use { raw ->
+                        java.util.zip.GZIPInputStream(raw).use { it.readBytes() }
+                    }
+                else -> listOf(File(repo, "rulebooks/$f"), File(repo, f)).firstOrNull { it.isFile }?.readBytes()
+            }
+        }
         val asked = mutableListOf<String>()
         CollectionEngine.answerForTest = { url -> asked += url; 503 to "" }
         try {
@@ -76,6 +90,6 @@ class JudgeEngineTest {
 
             assertTrue("no AI service is asked: $asked", asked.none { it.contains("/api/ai") })
             assertTrue("the rulebook and names come from inside the app: $asked", asked.none { it.contains("/rulebooks/") || it.contains("forge-card-names") })
-        } finally { CollectionEngine.answerForTest = null; CollectionEngine.shipped = null }
+        } finally { CollectionEngine.answerForTest = null; CollectionEngine.shipped = null; CollectionEngine.restart() }
     } }
 }

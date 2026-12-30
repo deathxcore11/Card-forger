@@ -77,6 +77,8 @@ import dev.cardstashy.nativeplay.collection.CollectionEngine
 import dev.cardstashy.nativeplay.account.Decks
 import dev.cardstashy.nativeplay.art.CardArt
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
+import okio.utf8Size
 
 
 /*
@@ -419,7 +421,7 @@ private fun signedInSection(page: String?, open: (String?) -> Unit, onWeb: (Stri
         else -> null
     }
     if (confirmOut) RuleConfirm("Your account’s cards and profile will be hidden. They’ll be here when you sign back in.", "Sign out", title = "Sign out?", onCancel = { confirmOut = false },
-        onAction = { confirmOut = false; scope.launch { Account.signOut(); Decks.clear(); dev.cardstashy.nativeplay.play.Progress.clear(); toast("Signed out. Your account data is saved.") } })
+        onAction = { confirmOut = false; scope.launch { Account.signOut(); if (Account.session.value == null) toast("Signed out. Your account data is saved.") } })
     if (confirmDelete) {
         var typed by remember { mutableStateOf("") }
         RuleConfirm("This permanently deletes ${session?.email ?: "your account"} and the collection, decks and profile synced to it. It can't be undone. Type DELETE to confirm.",
@@ -428,7 +430,7 @@ private fun signedInSection(page: String?, open: (String?) -> Unit, onWeb: (Stri
             onAction = {
                 confirmDelete = false
                 if (typed.trim() != "DELETE") toast("Account not deleted. Type DELETE in capitals to confirm.")
-                else { busy = "delete"; scope.launch { val e = Account.deleteAccount(); busy = null; if (e == null) { Decks.clear(); dev.cardstashy.nativeplay.play.Progress.clear() }; toast(e ?: "Your account and its synced data were deleted.") } }
+                else { busy = "delete"; scope.launch { val e = Account.deleteAccount(); busy = null; if (e != null || Account.session.value == null) toast(e ?: "Your account and its synced data were deleted.") } }
             })
     }
     return ConsoleSection(items, opened)
@@ -453,7 +455,13 @@ fun SignedOut(onSignedIn: () -> Unit = {}) {
         Text("Keep your collection and decks with you across devices.", style = S.Small)
         // Gap audit S3: Continue with Google (shown when the account service has it on, as views.js does), then "or".
         var google by remember { mutableStateOf<Boolean?>(null) }
-        androidx.compose.runtime.LaunchedEffect(Unit) { google = Account.googleEnabled() }
+        var checkingGoogle by remember { mutableStateOf(true) }
+        androidx.compose.runtime.LaunchedEffect(checkingGoogle) {
+            if (checkingGoogle) { google = Account.googleEnabled(); checkingGoogle = false }
+        }
+        if (!checkingGoogle && google == null && mode != "reset") {
+            SiteButton("Retry Google sign-in", Modifier.fillMaxWidth(), ghost = true, enabled = !busy) { checkingGoogle = true }
+        }
         if (google == true && mode != "reset") {
             SiteButton(if (busy) "Opening Google…" else "Continue with Google", Modifier.fillMaxWidth(), ghost = true, enabled = !busy) {
                 runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(Account.googleUrl()))) }
@@ -476,7 +484,7 @@ fun SignedOut(onSignedIn: () -> Unit = {}) {
             "login" -> {
                 fun go() = run {
                     val e = Account.signIn(email, password)
-                    if (e != null) feedback = e to false else { password = ""; Decks.clear(); Decks.load(context); dev.cardstashy.nativeplay.play.Progress.clear(); onSignedIn() }
+                    if (e != null) feedback = e to false else { password = ""; Decks.load(context); onSignedIn() }
                 }
                 Field("Email address", email, { email = it }, "you@example.com", keyboard = KeyboardType.Email)
                 Field("Password", password, { password = it }, "Your password", password = true, keyboard = KeyboardType.Password, ime = ImeAction.Go, onGo = { go() })
@@ -492,7 +500,7 @@ fun SignedOut(onSignedIn: () -> Unit = {}) {
             "signup" -> {
                 fun go() = run {
                     val (e, signedIn) = Account.signUp(email, password, confirm)
-                    when { e != null -> feedback = e to false; signedIn -> { password = ""; confirm = ""; Decks.clear(); Decks.load(context); onSignedIn() }
+                    when { e != null -> feedback = e to false; signedIn -> { password = ""; confirm = ""; Decks.load(context); onSignedIn() }
                         else -> { password = ""; confirm = ""; feedback = "Check your email to finish creating your account." to true } }
                 }
                 Field("Email address", email, { email = it }, "you@example.com", keyboard = KeyboardType.Email)
@@ -516,7 +524,7 @@ fun SignedOut(onSignedIn: () -> Unit = {}) {
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(SiteIcons.Sync, 14.dp, Site.Muted); Spacer(Modifier.width(8.dp))
-            Text("Your collection stays private. Device saving works without an account.", style = S.Foot)
+            Text("You can play as a guest. Sign in to save cards and decks.", style = S.Foot)
         }
         Disclosure("Help with email links") { Text("Check spam and open the newest link on the device where you requested it. If a link has expired, request a new one.", style = S.Foot) }
     }
@@ -551,6 +559,33 @@ private fun EditProfile(profile: Account.Profile?, onPick: (String) -> Unit) {
 
 // ---------------------------------------------------------------- Data
 
+private const val BACKUP_LIMIT = 60_000_000L
+
+/** A catalog can be downloaded again. Never trim the player's records to fit the import limit. */
+internal suspend fun restorableBackup(payload: String, limit: Long = BACKUP_LIMIT, withoutCatalog: suspend () -> String): String? {
+    if (payload.utf8Size() <= limit) return payload
+    return withoutCatalog().takeIf { it.utf8Size() <= limit }
+}
+
+/** A null payload is a backup that even the importer could not read. A stale request never starts a download. */
+private suspend fun saveSettingsBackup(context: android.content.Context, owner: String, name: String, payload: suspend () -> String?): Pair<String, ConsoleTone>? {
+    fun current() = Account.session.value?.userId == owner
+    if (!current()) return null
+    val result = try {
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val text = payload() ?: return@withContext "Backup exceeds the 60 MB restore limit. No file was saved." to ConsoleTone.BAD
+            if (!current()) return@withContext null
+            CollectionWrites.download(context.applicationContext, name, text)
+            val message = if (android.os.Build.VERSION.SDK_INT >= 29) "Backup saved to Downloads." else "Backup saved in CardStashy’s files on this device."
+            message to ConsoleTone.GOOD
+        }
+    } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+    catch (_: Exception) { "Couldn’t save the backup. Check the available storage and try again." to ConsoleTone.BAD }
+    if (!current() || result == null) return null
+    CollectionWrites.show(result.first)
+    return result
+}
+
 /**
  * views.js settings' Backup pane ("Backups & offline storage", gap audit S1) as lines: Download backup (app.js A.exportBackup: the
  * site's file in Downloads), Restore backup and Check a backup file (C.restoreBackup, C.checkBackup, through Android's file picker),
@@ -563,47 +598,68 @@ internal fun dataSection(page: String?, open: (String?) -> Unit): ConsoleSection
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val user = Account.session.collectAsState().value?.userId
-    var exported by remember { mutableStateOf<Pair<String, ConsoleTone>?>(null) }
-    var checked by remember { mutableStateOf<Pair<String, ConsoleTone>?>(null) }
+    var exported by remember(user) { mutableStateOf<Pair<String, ConsoleTone>?>(null) }
+    var checked by remember(user) { mutableStateOf<Pair<String, ConsoleTone>?>(null) }
     var cleared by remember { mutableStateOf<Pair<String, ConsoleTone>?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
     var stamp by remember { mutableStateOf(0) }
     val written by CollectionWrites.written.collectAsState()
     val saves = remember(user, stamp, written) { mutableStateOf<List<dev.cardstashy.nativeplay.collection.RecoveryJournal.Snapshot>?>(null) }
-    var savesSize by remember { mutableStateOf(0L) }
-    var savedAt by remember { mutableStateOf<String?>(null) }
+    var savesSize by remember(user) { mutableStateOf(0L) }
+    var savedAt by remember(user) { mutableStateOf<String?>(null) }
     androidx.compose.runtime.LaunchedEffect(user, stamp, written) {
         val u = user ?: return@LaunchedEffect
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             saves.value = runCatching { dev.cardstashy.nativeplay.collection.RecoveryJournal.list(context, u) }.getOrDefault(emptyList())
             savesSize = dev.cardstashy.nativeplay.collection.RecoveryJournal.estimate(context, u)
-            savedAt = WorkspaceSync.summarize(Decks.deviceFile(context, u).takeIf { it.isFile }?.readText()).saved
+            savedAt = runCatching { WorkspaceSync.summarize(Decks.deviceFile(context, u).takeIf { it.isFile }?.readText()).saved }.getOrNull()
         }
     }
-    // The picked file's words, or null with the site's "Backup is larger than 60 MB." (readBackup's file.size check) in [fail].
-    suspend fun read(uri: android.net.Uri, fail: (String) -> Unit): String? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-        runCatching {
-            context.contentResolver.openInputStream(uri)!!.use { input ->
-                val bytes = input.readNBytes(60_000_001)
-                if (bytes.size > 60_000_000) { fail("Backup is larger than 60 MB."); null } else String(bytes, Charsets.UTF_8)
+    // Keep the launching account across rotation. A late picker callback belongs only to that account.
+    var restoreOwner by rememberSaveable(user) { mutableStateOf<String?>(null) }
+    var checkOwner by rememberSaveable(user) { mutableStateOf<String?>(null) }
+    suspend fun read(uri: android.net.Uri, owner: String, fail: (String) -> Unit): String? {
+        if (Account.session.value?.userId != owner) return null
+        val text = try {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val input = context.contentResolver.openInputStream(uri) ?: throw java.io.IOException()
+                input.use { dev.cardstashy.nativeplay.collection.readBackupText(it, BACKUP_LIMIT) }
             }
-        }.getOrElse { fail(it.message ?: "The file could not be read."); null }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (_: Exception) {
+            if (Account.session.value?.userId == owner) fail("The file could not be read.")
+            return null
+        }
+        if (Account.session.value?.userId != owner) return null
+        if (text == null) fail("Backup is larger than 60 MB.")
+        return text
     }
     val restorePick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        val owner = restoreOwner ?: return@rememberLauncherForActivityResult
+        restoreOwner = null
         uri ?: return@rememberLauncherForActivityResult
         scope.launch {
-            val text = read(uri) { CollectionWrites.show("Restore failed — nothing changed. $it") } ?: return@launch
+            val text = read(uri, owner) { CollectionWrites.show("Restore failed — nothing changed. $it") } ?: return@launch
             CollectionWrites.act(context, "restoreBackup", com.google.gson.JsonObject().apply { addProperty("text", text) }) { _ ->
-                scope.launch { keepCatalog(context); stamp++ }
+                scope.launch { if (Account.session.value?.userId == owner) { keepCatalog(context); stamp++ } }
             }
         }
     }
     val checkPick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        val owner = checkOwner ?: return@rememberLauncherForActivityResult
+        checkOwner = null
         uri ?: return@rememberLauncherForActivityResult
         scope.launch {
-            val text = read(uri) { checked = "✕ Not a valid backup: $it" to ConsoleTone.BAD } ?: return@launch
-            if (!CollectionReady.ready(context)) return@launch
-            checked = CollectionEngine.backupCheck(text).let { it to if (it.startsWith("✓")) ConsoleTone.GOOD else ConsoleTone.BAD }
+            val text = read(uri, owner) { checked = it to ConsoleTone.BAD } ?: return@launch
+            val result = try {
+                WorkspaceSync.lock.withLock {
+                    if (Account.session.value?.userId != owner) return@launch
+                    CollectionEngine.init(context.applicationContext)
+                    CollectionEngine.backupCheck(text)
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) { "Couldn’t check this backup. Please try again." }
+            if (Account.session.value?.userId == owner) checked = result to if (result.startsWith("✓")) ConsoleTone.GOOD else ConsoleTone.BAD
         }
     }
     val types = arrayOf("application/json", "text/plain", "application/octet-stream")
@@ -624,23 +680,19 @@ internal fun dataSection(page: String?, open: (String?) -> Unit): ConsoleSection
             add(line("export", "Download backup", savedAt?.let { "Last saved ${siteWhen(it)}." } ?: "",
                 ConsoleCtl.Go(verb = "Download") {
                     scope.launch {
-                        if (!CollectionReady.ready(context)) return@launch
-                        // app.js A.exportBackup: download(...) then the status line and the same words as a toast.
-                        val ok = runCatching {
-                            val text = CollectionEngine.backupPayload()
-                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                CollectionWrites.download(context.applicationContext, "CardStashy_Backup_" + java.time.LocalDate.now(java.time.ZoneOffset.UTC) + ".json", text)
+                        val name = "CardStashy_Backup_" + java.time.LocalDate.now(java.time.ZoneOffset.UTC) + ".json"
+                        exported = saveSettingsBackup(context, user, name) {
+                            WorkspaceSync.lock.withLock {
+                                check(ensureCollectionLocked(context.applicationContext, user, true, Decks.fullRevision.value))
+                                restorableBackup(CollectionEngine.backupPayload()) { WorkspaceSync.backupEnvelope(CollectionEngine.saved()) }
                             }
-                        }.isSuccess
-                        val message = if (ok) "Backup prepared. Check your downloads to confirm the file was saved." else "Backup could not be prepared. Your saved data is unchanged. Try again."
-                        exported = (if (ok) "✓ $message" else message) to if (ok) ConsoleTone.GOOD else ConsoleTone.BAD
-                        CollectionWrites.show(message)
+                        }
                     }
                 }, status = exported))
             add(line("restore", "Restore backup", "",
-                ConsoleCtl.Go(verb = "Choose file") { restorePick.launch(types) }))
+                ConsoleCtl.Go(verb = "Choose file") { restoreOwner = user; restorePick.launch(types) }))
             add(line("check", "Check a backup file", "",
-                ConsoleCtl.Go(verb = "Choose file") { checkPick.launch(types) }, status = checked))
+                ConsoleCtl.Go(verb = "Choose file") { checked = null; checkOwner = user; checkPick.launch(types) }, status = checked))
             add(ConsoleItem.Head("Earlier saves"))
             add(line("saves", "Saved on this device", "",
                 ConsoleCtl.Go(value = if (list == null) "Loading…" else if (list.isEmpty()) "None yet" else "${list.size} ${if (list.size == 1) "copy" else "copies"} · ~${"%.1f".format(savesSize / 1048576.0)} MB", verb = "Refresh") { stamp++ }))
@@ -673,10 +725,12 @@ internal fun dataSection(page: String?, open: (String?) -> Unit): ConsoleSection
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
                 SiteButton("Download", ghost = true, small = true) { scope.launch {
                     val name = "CardStashy_Recovery_" + it.label.replace(Regex("[^a-z0-9]+", RegexOption.IGNORE_CASE), "_").trim('_').ifEmpty { "deck" } + ".json"
-                    val ok = runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { CollectionWrites.download(context.applicationContext, name, WorkspaceSync.backupEnvelope(it.state)) } }.isSuccess
-                    CollectionWrites.show(if (ok) "Backup prepared. Check your downloads to confirm the file was saved." else "Couldn’t save $name.")
+                    saveSettingsBackup(context, user ?: return@launch, name) {
+                        WorkspaceSync.backupEnvelope(it.state).takeIf { text -> text.utf8Size() <= BACKUP_LIMIT }
+                    }
                 } }
                 SiteButton("Restore…", small = true) { scope.launch {
+                    if (user == null || Account.session.value?.userId != user) return@launch
                     CollectionWrites.act(context, "restoreRecovery", com.google.gson.JsonObject().apply { addProperty("text", it.state); addProperty("at", it.createdAt) }) { _ -> stamp++; open(null) }
                 } }
             }
@@ -699,8 +753,12 @@ private fun ConsoleNote(text: String, foot: Boolean = false) =
 // ---------------------------------------------------------------- Help (app-info.js infoPanel + views.js sources/about/legal)
 
 /** This build's notes: short, plain, what a player would notice. */
-internal const val NEWEST_NOTES = 5
+internal const val NEWEST_NOTES = 4
 internal val WHATS_NEW = listOf(
+    "Home" to "The opening fan rotates through Magic, Pokémon and Yu-Gi-Oh! cards. Saved decks load into Quick Play without the jump that could freeze Home.",
+    "Matches" to "Controller targets, timed decisions and friend matches handle interruptions more reliably.",
+    "Decks" to "Play shows your full Trunk. Editing a deck while it saves keeps newer changes marked as unsaved.",
+    "Collection" to "Scans and saves stay with the right account. Backups are checked before restore, and interrupted purchases are easier to verify.",
     "Play" to "Play has a new home: your deck up front with its own cards and one Play button, and the page turns through the decks you have. Lost Memories and Duel Summoner are no longer in the app; what you saved in them is kept on this phone.",
     "Match start" to "Press Play and the match opens at once. Both decks slide in, the seal lands between them, and they close into the two faces of the coin that is tossed. Matches that used to stop at the start now begin: the free Sultai Arisen deck, a CPU deck with two commanders, and any deck with a companion in its sideboard (the companion itself can\u2019t be used yet).",
     "Match table" to "The table takes your next card while the last one is still landing. A card you drag up a moment early is played as soon as it can be, a touch hurries your own spell, and the table no longer builds itself again while nothing moves.",
@@ -953,7 +1011,7 @@ private val TOPICS = listOf(
         "Each player has their own Undo. A new session needs confirmation. Session counters stay on this device through a reload; they never change a collection or a deck.",
         "Coin flips, dice and counters work locally. Keep awake is optional where your browser supports it. The Judge is separate and needs card and situation details. Check an event’s policy before using any electronic aid.")),
     Topic("privacy", "Your workspace", "Account, backup & sharing", "Your account copy and a deliberately shared deck are different things.", "#settings", "Open Account", listOf(
-        "Cards and decks are saved on this device first. Signing in adds a private account copy; check Account for sync progress or errors.",
+        "Sign in to save your collection. Changes are saved on this device first and sync to your private account when you’re online. Check Account for sync progress or errors.",
         "Download a backup before changing devices or clearing storage. Restoring a backup changes saved data; checking one only inspects it. Reset onboarding clears guide history only.",
         "A shared deck requires an explicit sharing action. Public profiles, comments, voting and live collaboration are future work; private collections are not automatically public.")),
 )

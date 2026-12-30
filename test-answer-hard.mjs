@@ -2,6 +2,7 @@
 // or that hold several asks about the same deck. The rule from test-answer-words.mjs still holds for every one of them:
 // each word is used, shown as not used, or the question is not answered. Nothing here calls a model.
 import assert from 'node:assert/strict';
+import {mock} from 'node:test';
 import {planQuery,respell,buildLeftover,readPod} from './answer-search.js';
 import {answerFor,buildRequest,readPower,answerMarkup} from './answer-run.js';
 import {makeAskTools} from './ai-tools.js';
@@ -14,10 +15,18 @@ const P=(q,game='mtg',ctx={})=>planQuery(q,{game,formatLast:{},sets:SETS[game],s
 const chips=p=>p.read.map(c=>c.label).join(' | ');
 const B=(q,game='mtg',ctx={})=>{const p=P(q,game,ctx);assert.equal(p.intent,'build',q+' goes to the deck builder, got '+p.intent);return {p,...buildRequest(p.call.args.request,p.game,p.call.args.format,{seed:p.call.args.seed})};};
 
+// Read the fixture's year and relative dates on its own day. Restore the real clock
+// immediately after planning, before any asynchronous lookup or timeout check.
+const fixtureDay=new Date('2026-11-13T12:00:00Z');
+function atFixtureDate(plan){
+ mock.timers.enable({apis:['Date'],now:fixtureDay.getTime()});
+ try{return plan();}finally{mock.timers.reset();}
+}
+
 // ---- 1. Randall's own questions, word for word.
-let p=P('what is the 2026 best blue and red deck?');
+let p=atFixtureDate(()=>P('what is the 2026 best blue and red deck?'));
 assert.equal(p.call.tool,'meta_decks');assert.deepEqual(p.call.args.colors,['u','r']);assert.equal(p.call.args.exact,true,'blue and red is exactly those two colours');
-p=P('what is the 2019 best blue and red deck?');
+p=atFixtureDate(()=>P('what is the 2019 best blue and red deck?'));
 assert.equal(p.answerable,false,'another year is not answered with this year\'s decks');assert.match(p.why,/only covers recent events/);
 
 let b=B('I have this commander, can you make me a tier 2 deck?','mtg',{screen:{card:{name:"Atraxa, Praetors' Voice"}}});
@@ -295,16 +304,17 @@ console.log(`answer-hard: Randall's six questions, ${typos} generated misspellin
 // ---- 6e. Price memory (idea 5): how prices moved, from the prices this device has saved. Nothing is estimated.
 {
  const {readSpan}=await import('./answer-search.js'),{cardKey}=await import('./core.js');
- const now=new Date('2026-11-13T12:00:00Z');
+ const now=fixtureDay,pricePlan=q=>atFixtureDate(()=>planQuery(q,{game:'mtg'}));
  assert.deepEqual(readSpan('what went up in my collection this week',now),{since:'2026-11-06',label:'past week',used:'this week'});
  assert.equal(readSpan('is sheoldred cheaper than last month',now).since,'2026-10-14');
  assert.deepEqual(readSpan('what did my collection gain since october',now),{since:'2026-10-01',label:'since October',used:'since october'});
  assert.equal(readSpan('since december',now).since,'2025-12-01','a month still to come this year means last year\'s');
  assert.equal(readSpan('in the last 3 days',now).since,'2026-11-10');
- let p=planQuery('what went up in my collection this week',{game:'mtg'});
+ let p=pricePlan('what went up in my collection this week');
+ assert.equal(p.call.args.since,'2026-11-06');
  assert.equal(p.intent,'prices.moved');assert.equal(p.call.args.dir,'up');assert.deepEqual(p.read.map(c=>c.label),['Magic','your collection','saved prices','past week']);
- p=planQuery('is sheoldred cheaper than last month',{game:'mtg'});assert.equal(p.intent,'card.moved');assert.equal(p.call.args.name,'sheoldred');assert.equal(p.call.args.dir,'down');
- p=planQuery('did the one ring go up in price',{game:'mtg'});assert.equal(p.call.args.name,'one ring');
+ p=pricePlan('is sheoldred cheaper than last month');assert.equal(p.intent,'card.moved');assert.equal(p.call.args.name,'sheoldred');assert.equal(p.call.args.dir,'down');
+ p=pricePlan('did the one ring go up in price');assert.equal(p.call.args.name,'one ring');
  assert.equal(planQuery('what deck is getting more popular in standard',{game:'mtg'}).intent==='prices.moved',false,'decks over time are not prices');
  assert.equal(planQuery('how much is my collection worth',{game:'mtg'}).intent,'collection.value');
  const card=(id,name,usd)=>({id,name,prices:{usd:String(usd)}}),cat=Object.fromEntries([card('a','The One Ring',80),card('b','Ragavan, Nimble Pilferer',50),card('c','Sheoldred, the Apocalypse',64),card('d','Opt',0.25)].map(c=>[cardKey(c.name),c]));
@@ -314,15 +324,15 @@ console.log(`answer-hard: Randall's six questions, ${typos} generated misspellin
  let r=await t.price_moves({game:'mtg',since:'2026-11-06',dir:'both'});
  assert.deepEqual([r.total,r.counted,r.missing,r.up,r.down,r.late],[30,4,4,2,1,true],'+18 on the Ring, +9 twice on Ragavan, −6 on Sheoldred; Opt has no saved price');
  assert.deepEqual(r.movers.map(m=>[m.name,m.delta,m.from,m.to]),[['The One Ring',18,62,80],['Ragavan, Nimble Pilferer',9,41,50],['Sheoldred, the Apocalypse',-6,70,64]]);
- let a=await answerFor(planQuery('what went up in my collection this week',{game:'mtg'}),t,{});
+ let a=await answerFor(pricePlan('what went up in my collection this week'),t,{});
  assert.match(a.say,/^Your collection is up \$30\.00 over the past week\. 2 cards went up and 1 went down\.$/);
  assert.deepEqual(a.rows.map(x=>x.label+' '+x.value),['The One Ring +$18.00 · $62.00 to $80.00','Ragavan, Nimble Pilferer ×2 +$9.00 · $41.00 to $50.00']);
  assert.match(a.note,/4 of your cards have no saved price that far back/);assert.match(a.note,/start later, the latest on 9 Nov/);
- a=await answerFor(planQuery('is sheoldred cheaper than last month',{game:'mtg'}),t,{});
+ a=await answerFor(pricePlan('is sheoldred cheaper than last month'),t,{});
  assert.equal(a.strong,'Sheoldred, the Apocalypse');assert.equal(a.say,'is down $6.00 since 20 Sep: $70.00 then, $64.00 now.');
- a=await answerFor(planQuery('did opt go up in price',{game:'mtg'}),t,{});assert.equal(a.ok,false);assert.match(a.miss,/no saved price for Opt from before today/);
+ a=await answerFor(pricePlan('did opt go up in price'),t,{});assert.equal(a.ok,false);assert.match(a.miss,/no saved price for Opt from before today/);
  const none=makeAskTools({S:{state:{settings:{},decks:[],collection:[{name:'Opt',qty:4}]},ui:{},catalog:cat},T:{game:()=>'mtg',cache:{},gs:()=>({decks:[],collection:[]})},esc,meta:n=>cat[cardKey(n)]||null,MTG_META_FORMATS:[],priceSeries:()=>[]});
- a=await answerFor(planQuery('what went up in my collection this week',{game:'mtg'}),none,{});assert.match(a.miss,/no saved prices for your cards going back that far/);
+ a=await answerFor(pricePlan('what went up in my collection this week'),none,{});assert.match(a.miss,/no saved prices for your cards going back that far/);
 }
 
 // ---- 6f. What is rising (idea 6): today's shares against a day the server saved. A day that was not saved is never made up.

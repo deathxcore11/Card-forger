@@ -788,7 +788,7 @@ private fun UnderPocket(p: JsonObject, modifier: Modifier) {
 
 /**
  * A pocket (button.pocket-open): the card (5:7 on #101319, its own finish on a Magic printing), a faint glint, the name (11, bold) and
- * version (9, muted) under it, ×qty at the top right; the ★ (28, 6 from the right, 31 from the bottom) puts it on the cover.
+ * version (11, muted) under it, ×qty at the top right; the ★ (28, 6 from the right, 31 from the bottom) puts it on the cover.
  */
 @Composable
 private fun Pocket(p: JsonObject, game: String, modifier: Modifier, interactive: Boolean, onPocket: (JsonObject) -> Unit, onStar: (JsonObject) -> Unit) {
@@ -810,17 +810,17 @@ private fun Pocket(p: JsonObject, game: String, modifier: Modifier, interactive:
                 // .pocket-glint: linear-gradient(115deg, transparent 48 %, #ffffff08 50 %, transparent 52 %).
                 Box(Modifier.matchParentSize().drawBehind { drawRect(cssLinear(115f, .48f to Color.Transparent, .5f to Color(0x08FFFFFF), .52f to Color.Transparent)) })
             }
-            // .pocket-caption: 6 / 1 / 2 in, the name and version 2 apart, one line each.
+            // Reserve two lines for long names so printing details line up across the row.
             Column(Modifier.fillMaxWidth().padding(start = 1.dp, end = 1.dp, top = 6.dp, bottom = 2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(p.s("name"), style = bt(11f, 700, BInk, 1.3f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(p.s("name"), style = bt(11f, 700, BInk, 1.3f), minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 // An empty <small> is a grid row of no height on the site.
-                if (p.s("version").isNotEmpty()) Text(p.s("version"), style = bt(9f, 400, BMute), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (p.s("version").isNotEmpty()) Text(p.s("version"), style = bt(11f, 400, BMute, 1.2f), maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
-        // .pocket-qty: 10 / 1.45, 3 / 5 in, 5 corners, #0b111ee6; 6 from the top and right.
+        // .pocket-qty: 11 / 1.3, 3 / 5 in, 5 corners, #0b111ee6; 6 from the top and right.
         if (p.s("qty").isNotEmpty()) Box(Modifier.align(Alignment.TopEnd).padding(top = 7.dp, end = 7.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xE60B111E))
             .padding(horizontal = 5.dp, vertical = 3.dp).clearAndSetSemantics { }) {
-            Text(p.s("qty"), style = bt(10f, 400, BInk, 1.45f))
+            Text(p.s("qty"), style = bt(11f, 400, BInk, 1.3f))
         }
         p.o("star")?.let { st ->
             val on = st.b("on")

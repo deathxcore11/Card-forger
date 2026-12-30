@@ -41,6 +41,11 @@ object MetaDecks {
         }
     }
 
+    /** Quick Play has just requested these lists. Never repeat an unavailable network call on its critical path. */
+    internal fun cached(context: Context, format: String): List<JsonObject> = try {
+        parse(JsonParser.parseString(file(context, format).readText()).asJsonObject, format)
+    } catch (_: Exception) { emptyList() }
+
     suspend fun lists(context: Context, format: String): List<JsonObject> = withContext(Dispatchers.IO) {
         val f = file(context, format)
         fun fromDisk() = try { parse(JsonParser.parseString(f.readText()).asJsonObject, format) } catch (_: Exception) { emptyList() }

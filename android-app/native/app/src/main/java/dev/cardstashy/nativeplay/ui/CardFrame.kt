@@ -25,6 +25,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import dev.cardstashy.nativeplay.engine.Card
 
+private fun frameGround(tone: Pair<Color, Color>) =
+    Brush.verticalGradient(listOf(tone.first.copy(alpha = .9f), tone.second.copy(alpha = .9f), Color(0xFF15151A)))
+
+/** A battlefield tile already carries its name, mana and stats outside the picture. */
+@Composable
+internal fun TileGround(card: Card) {
+    Box(Modifier.fillMaxSize().background(frameGround(frameTone(cardColors(card)))))
+}
+
 /**
  * The art contract's last resort (overhaul plan, 10 Nov): a card whose picture never loads still reads as that card. A frame in
  * its colours with its name and cost, type line, rules text and P/T, sized to the slot. [crop]: an art-crop slot (a battlefield
@@ -33,7 +42,7 @@ import dev.cardstashy.nativeplay.engine.Card
 @Composable
 fun CardFrame(name: String?, card: Card?, modifier: Modifier = Modifier, crop: Boolean = false) {
     val tone = card?.let { frameTone(cardColors(it)) } ?: (Color(0xFF8A8F96) to Color(0xFF4E545B))
-    BoxWithConstraints(modifier.background(Brush.verticalGradient(listOf(tone.first.copy(alpha = .9f), tone.second.copy(alpha = .9f), Color(0xFF15151A))))) {
+    BoxWithConstraints(modifier.background(frameGround(tone))) {
         val w = maxWidth.value
         fun fs(f: Float) = (w * f).coerceIn(7f, 22f).sp
         val ink = Color(0xFFF4EEDD); val soft = Color(0xFFD7CFBC)

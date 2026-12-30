@@ -10,6 +10,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
@@ -37,6 +41,20 @@ class EarlyDragTest {
     private val played = mutableListOf<Int>(); private val soon = mutableListOf<Int>(); private val cues = mutableListOf<String>()
     private var open by mutableStateOf(false)
     private var at = Offset.Zero
+
+    @Test fun handCardsSupportInspectAndPlayWithoutAGesture() {
+        val card = hand.first()
+        val inspected = mutableListOf<Int>()
+        rule.setContent {
+            HandFan(listOf(card), 80.dp, canPlay = { true }, onPlay = { played += it.id }, onHold = { inspected += it.id })
+        }
+        val node = rule.onNodeWithContentDescription(card.name).assertHasClickAction()
+        node.performSemanticsAction(SemanticsActions.OnLongClick)
+        assertEquals(listOf(card.id), inspected)
+        assertTrue(played.isEmpty())
+        node.performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(listOf(card.id), played)
+    }
 
     private fun lift() {
         rule.setContent {

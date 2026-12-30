@@ -14,6 +14,9 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -48,7 +51,13 @@ enum class Stage { STARTING, TOSS, MULLIGAN, INTRO, PLAYING, FINISHED, FAILED }
  */
 const val NO_RESULT = "This match hit a choice the app cannot play yet. It will not count."
 
-class MatchController(private val scope: CoroutineScope, val input: String, private val remote: (() -> EngineSession)? = null) {
+class MatchController(scope: CoroutineScope, val input: String, private val remote: (() -> EngineSession)? = null) {
+    // A rematch reuses the screen's scope. Its predecessor must take every pending action with it.
+    private val scope = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]))
+    private val sessionLock = Any()
+    @Volatile private var closed = false
+    @Volatile private var hostWaitingSince = -1L
+
     companion object {
         /** The hold a stack item open for reading puts on the clock and the auto-pass (ui/StackReader.kt). */
         const val STACK_READ = "stackread"
@@ -59,6 +68,12 @@ class MatchController(private val scope: CoroutineScope, val input: String, priv
         const val LAST_MOVES = 12
         const val INTO_HAND_MS = 600L; const val QUIET_MS = 1000L; const val FIRST_BANNER_MS = 1600L; const val BANNER_MS = 1400L
         private const val TAG = "MatchController"
+        internal const val HOST_WAIT_MS = 30_000L
+
+        /** A revision can advance while the host updates its clock. Never repeat a tap on a new decision. */
+        internal fun sameDecision(before: MatchState, now: MatchState): Boolean =
+            now.waitingOnMe && now.revision >= before.revision &&
+                now.copy(revision = before.revision, afk = before.afk) == before
         /** How long a hand card let go over the closed table is still wanted. */
         private const val WANTED_MS = 1_500L
         /** How long your spell still needs in its close look once touched, [at] ms into it: up first, then its shrink. */
@@ -262,14 +277,24 @@ class MatchController(private val scope: CoroutineScope, val input: String, priv
     private val queued get() = queue.get()
 
     fun start() {
+        if (closed || poller != null) return
+        dev.cardstashy.nativeplay.ui.resetMatchDecisions()
         // Better table review: no tile tag from an earlier match (Forge's card ids repeat) hangs on in this one.
         dev.cardstashy.nativeplay.ui.TileTags.clearAll(); dev.cardstashy.nativeplay.ui.AskWords.played = null
         poller = scope.launch(Dispatchers.IO) {
             val t0 = SystemClock.elapsedRealtime()
             val s: EngineSession = try { remote?.invoke() ?: LocalSession(ForgeService.start(input)) } catch (t: Throwable) {
-                Log.e(TAG, "start failed", t); _failure.value = t.message ?: "engine_start_failed"; _stage.value = Stage.FAILED; return@launch
+                if (!isActive || closed) return@launch
+                Log.e(TAG, "start failed", t)
+                _failure.value = if (remote != null) HOST_UNAVAILABLE else t.message ?: "The match couldn’t start."
+                _stage.value = Stage.FAILED
+                return@launch
             }
-            session = s
+            // start() can finish after the owner left. Either close() takes this session or we do.
+            val attached = synchronized(sessionLock) {
+                if (closed || !isActive) false else { session = s; true }
+            }
+            if (!attached) { s.close(); return@launch }
             val started = SystemClock.elapsedRealtime() - t0
             poll(s, t0, started)
         }
@@ -291,8 +316,32 @@ class MatchController(private val scope: CoroutineScope, val input: String, priv
             while (job.isActive) {
                 var body: String? = null
                 readAsked = SystemClock.elapsedRealtime()
-                val st = try { s.call("GET", "/state", null).body().also { body = it }.let { MatchState.parse(it) }?.let { paired(it) } } catch (t: Throwable) { Log.w(TAG, "state", t); null }
+                if (remote != null && hostWaitingSince < 0L) hostWaitingSince = readAsked
+                val reply = try { s.call("GET", "/state", null) } catch (t: Exception) {
+                    job.ensureActive()
+                    Log.w(TAG, "state", t)
+                    null
+                }
+                // A blocked read can finish after exit, or after the watch replaced this poller.
+                job.ensureActive()
+                if (closed || session !== s) return
                 readAt = SystemClock.elapsedRealtime()
+                val st = try {
+                    reply?.body()?.also { body = it }?.let { MatchState.parse(it) }?.takeIf {
+                        remote == null || it.status == "failed" || ((it.status == "running" || it.finished) &&
+                            it.players.any { p -> p.id == it.viewer } && it.players.any { p -> p.id != it.viewer })
+                    }?.let { paired(it) }
+                } catch (t: Exception) { Log.w(TAG, "invalid board", t); null }
+                job.ensureActive()
+                if (remote != null) {
+                    if (st == null) {
+                        // Back off across transient failures and initialization. The watch bounds even a blocked first read.
+                        delay(if (reply?.status() == 202) 250L else 1000L)
+                        continue
+                    }
+                    hostWaitingSince = -1L
+                    if (st.revision < lastRev && st.status == "running") { delay(120L); continue }
+                }
                 // A payment opens a few ms before Forge has worked out what can pay it: read again first. That board said "Not enough mana" for a blink.
                 if (st != null && dev.cardstashy.nativeplay.ui.Affordability.opening(st)) {
                     if (openedAt == 0L) openedAt = readAt
@@ -304,7 +353,7 @@ class MatchController(private val scope: CoroutineScope, val input: String, priv
                     if (st.revision != lastRev) runCatching { dev.cardstashy.nativeplay.art.TableFacts.note(st) }.onFailure { Log.w(TAG, "table facts", it) }
                     if (playedFrom == null && st.turn > 0) playedFrom = SystemClock.elapsedRealtime()
                     dev.cardstashy.nativeplay.play.Presence.matchTurn = st.turn
-                    if (st.finished && !recorded) { recorded = true; runCatching { onFinished?.invoke(st, facts, playedFrom?.let { SystemClock.elapsedRealtime() - it }) } }
+                    if (st.finished && !recorded && job.isActive && !closed) { recorded = true; runCatching { onFinished?.invoke(st, facts, playedFrom?.let { SystemClock.elapsedRealtime() - it }) } }
                     if (firstState < 0) { firstState = SystemClock.elapsedRealtime() - t0; timings.value = mapOf("startMs" to started, "firstStateMs" to firstState)
                         Log.i("Speed", "engine started in $started ms, first state read at $firstState ms (from controller.start)") }
                     if (remote != null && st.revision >= hostRev) { hostRev = st.revision
@@ -313,13 +362,13 @@ class MatchController(private val scope: CoroutineScope, val input: String, priv
                     val prev = latest
                     // The bridge plans each card's taps a beat later and writes them into the same revision (planTapsLater):
                     // carry the plan into what is shown without replaying the snapshot.
-                    if (st.revision == lastRev && prev != null && prev.revision == st.revision && prev.selection.tapPlans != st.selection.tapPlans &&
+                    if (st.revision == lastRev && prev != null && prev.status == st.status && prev.revision == st.revision && prev.selection.tapPlans != st.selection.tapPlans &&
                         prev.busy == st.busy && prev.inputType == st.inputType && prev.prompt?.id == st.prompt?.id) {
                         val plans = st.selection.tapPlans
                         latest = prev.copy(selection = prev.selection.copy(tapPlans = plans))
                         _shown.update { s -> if (s != null && s.revision == st.revision) s.copy(selection = s.selection.copy(tapPlans = plans)) else s }
                     }
-                    else if (st.revision != lastRev || prev == null || prev.busy != st.busy || prev.inputType != st.inputType || prev.prompt?.id != st.prompt?.id) {
+                    else if (st.revision != lastRev || prev == null || prev.status != st.status || prev.busy != st.busy || prev.inputType != st.inputType || prev.prompt?.id != st.prompt?.id) {
                         if (st.revision != lastRev) revisionAt = SystemClock.elapsedRealtime()
                         TableLog.board("read", st, latest?.revision)
                         TableLog.raw(st, body)
@@ -338,8 +387,16 @@ class MatchController(private val scope: CoroutineScope, val input: String, priv
     }
 
     fun close() {
-        poller?.cancel(); player?.cancel(); autoJob?.cancel(); ticker?.cancel(); watch?.cancel(); landingJob?.cancel(); timer.stop(); CombatPace.release()
-        session?.close(); session = null
+        val owned = synchronized(sessionLock) {
+            if (closed) return
+            closed = true
+            session.also { session = null }
+        }
+        scope.cancel()
+        _live.value = false
+        timer.stop()
+        CombatPace.release()
+        owned?.close()
     }
 
     /** Tap on the feed: the current action ends now (only that one, never the whole turn). */
@@ -415,8 +472,11 @@ class MatchController(private val scope: CoroutineScope, val input: String, priv
             autoAnswering = true
             try {
                 when (val a = TurnClock.answer(w, st)) {
-                    // A dead-end prompt: against the CPU the match ends as no result; with a friend the old reply still goes out (the host decides).
-                    TurnClock.Answer.Leave -> if (remote == null) leaveNoResult() else st.prompt?.let { p -> reply(p.id, indexes = p.options.take(maxOf(0, p.min)).map { it.index }) }
+                    TurnClock.Answer.Leave -> if (remote == null) leaveNoResult()
+                    TurnClock.Answer.Manual -> Unit
+                    is TurnClock.Answer.Decline -> reply(a.id, value = false)
+                    is TurnClock.Answer.Amounts -> reply(a.id, amounts = a.amounts)
+                    is TurnClock.Answer.SkipAmounts -> replySkip(a.id)
                     is TurnClock.Answer.Prompt -> reply(a.id, indexes = a.indexes)
                     TurnClock.Answer.Cancel -> cancel()
                     TurnClock.Answer.Ok -> ok()
@@ -432,6 +492,7 @@ class MatchController(private val scope: CoroutineScope, val input: String, priv
         onStrike = { n, limit -> if (limit != null && n == limit - 1) scope.launch { _afkNote.value = "One more missed turn and you concede."; delay(7000); _afkNote.value = null } },
         friend = remote != null,
         onNag = { noteJob?.cancel(); _afkNote.value = NAG },
+        onManual = { note("Time’s up. Enter your answer to continue.") },
         now = { SystemClock.elapsedRealtime() },
         host = { hostClock },
     )
@@ -469,7 +530,17 @@ class MatchController(private val scope: CoroutineScope, val input: String, priv
                 _failure.value = failureText(st.failure, st.errors); _stage.value = Stage.FAILED
                 if (failureText(st.failure, st.errors) == RULES_OUT_OF_DATE) ForgeService.refreshRules()
                 // Randall 7 Dec (every match stuck on Preparing the table): a match Forge refused has no seats; drawing it as a board threw on the main thread.
-                if (st.players.isNotEmpty()) show(st)
+                if (st.players.any { it.id == st.viewer } && st.players.any { it.id != st.viewer }) show(st)
+                continue
+            }
+            // A returning seat may join after both players kept. No earlier snapshots will arrive.
+            if (!gatePassed && remote != null && (st.finished || (!mulliganSeen && st.turn > 0))) {
+                gatePassed = true
+                answeredMulligan = true
+                keepInFlight = false
+                lastSeq = st.events.maxOfOrNull { it.seq } ?: lastSeq
+                _stage.value = if (st.finished) Stage.FINISHED else Stage.PLAYING
+                show(st)
                 continue
             }
             // 1. Before the keep: only the mulligan screen. The CPU's own mulligan is silent.
@@ -831,7 +902,10 @@ class MatchController(private val scope: CoroutineScope, val input: String, priv
 
     private fun send(op: String, force: Boolean = false, standBack: Boolean = false, fill: JsonObject.() -> Unit = {}) {
         val st = latest ?: return
-        if (!force && (!_live.value || _sending.value)) return
+        if (closed || !scope.isActive || _noResult.value != null) return
+        val visible = _shown.value
+        if (!force && (!_live.value || _sending.value || !st.waitingOnMe ||
+                visible == null || visible.revision != st.revision || visible.inputType != st.inputType || visible.prompt?.id != st.prompt?.id)) return
         autoJob?.cancel()
         if (!autoAnswering && op != "concede") timer.poke()
         // W1: your own "To <step>" press on an empty stack carries the whole way: if Forge hands priority back in the same step of the
@@ -844,22 +918,38 @@ class MatchController(private val scope: CoroutineScope, val input: String, priv
         scope.launch(Dispatchers.IO) {
             val body = JsonObject().apply { addProperty("revision", st.revision); addProperty("op", op); fill() }
             try {
+                fun read(): MatchState? {
+                    ensureActive()
+                    return session?.call("GET", "/state", null)?.takeIf { it.status() == 200 }?.let { MatchState.parse(it.body()) }
+                }
+                fun submit(): Reply? {
+                    ensureActive()
+                    return session?.call("POST", "/action", body.toString())
+                }
+                var decision: MatchState? = st
                 if (standBack) {
                     val off = session?.call("POST", "/action", JsonObject().apply { addProperty("revision", st.revision); addProperty("op", "autoPay"); addProperty("value", false) }.toString())
-                    if (off?.status() == 202) { autoPayHeld = AutoPayHeld.HELD; session?.call("GET", "/state", null)?.body()?.let { MatchState.parse(it) }?.let { body.addProperty("revision", it.revision) } }
+                    if (off?.status() == 202) {
+                        autoPayHeld = AutoPayHeld.HELD
+                        decision = read()?.takeIf { now ->
+                            sameDecision(st, now.copy(autoPay = st.autoPay,
+                                selection = now.selection.copy(tapPlans = st.selection.tapPlans)))
+                        }
+                    }
                 }
-                var r = session?.call("POST", "/action", body.toString())
-                // The board moved on under the tap: if it is still the same decision, send it once more on the new revision.
-                if (r != null && r.status() == 409 && r.body().contains("stale_revision")) {
-                    val now = session?.call("GET", "/state", null)?.body()?.let { MatchState.parse(it) }
-                    if (now != null && now.inputType == st.inputType && now.prompt?.id == st.prompt?.id && !now.busy) {
+                var r = decision?.let { body.addProperty("revision", it.revision); submit() }
+                // The host can move to another turn with exactly the same input name and no prompt.
+                if (decision != null && r != null && r.status() == 409 && r.body().contains("stale_revision")) {
+                    val now = read()
+                    if (now != null && now.revision > decision.revision && sameDecision(decision, now)) {
                         body.addProperty("revision", now.revision)
-                        r = session?.call("POST", "/action", body.toString())
+                        r = submit()
                     }
                 }
                 TableLog.line("send ${body} prompt=${st.prompt?.id} input=${st.inputType} auto=$autoAnswering -> ${r?.status()}")
                 if (r != null && r.status() != 202) Log.i(TAG, "action $op -> ${r.status()} ${r.body()}")
-            } catch (t: Throwable) { Log.w(TAG, "action", t) }
+            } catch (t: Exception) { ensureActive(); Log.w(TAG, "action", t) }
+            ensureActive()
             eagerFrom = st.revision; eagerUntil = SystemClock.elapsedRealtime() + 400; nudge.trySend(Unit)
             // Wait for Forge to move on (a newer revision or a finished command), never forever.
             val until = SystemClock.elapsedRealtime() + 4000
@@ -890,6 +980,17 @@ class MatchController(private val scope: CoroutineScope, val input: String, priv
 
     internal fun watchOnce(now: Long = SystemClock.elapsedRealtime()) {
         val stage = _stage.value
+        val since = hostWaitingSince
+        if (remote != null && !closed && !paused.value && stage != Stage.FINISHED && stage != Stage.FAILED &&
+            since >= 0L && now - since >= HOST_WAIT_MS) {
+            // Stop the director as well. An old toss or intro must not replace the failure screen.
+            scope.cancel()
+            timer.stop()
+            _live.value = false
+            _failure.value = HOST_UNAVAILABLE
+            _stage.value = Stage.FAILED
+            return
+        }
         if ((stage != Stage.PLAYING && stage != Stage.MULLIGAN) || paused.value || session == null) { stuckSince.clear(); return }
         val l = latest ?: return
         val on = _shown.value ?: return
@@ -909,7 +1010,7 @@ class MatchController(private val scope: CoroutineScope, val input: String, priv
             if (queued <= 0) show(l)
         }
         // 4. A board read that never came back: start reading again.
-        if (held("read", readAsked > readAt && now - readAsked > 15000, 0)) free("read", l) {
+        if (remote == null && held("read", readAsked > readAt && now - readAsked > 15000, 0)) free("read", l) {
             val s = session ?: return@free
             poller?.cancel(); poller = scope.launch(Dispatchers.IO) { poll(s, 0, 0) }; readAt = now
         }
@@ -1120,8 +1221,12 @@ class MatchController(private val scope: CoroutineScope, val input: String, priv
 
 /** What the table says when Forge refused the match: an out-of-date rules bundle in plain words, anything else as Forge said it. */
 internal const val RULES_OUT_OF_DATE = "The card rules on this device are out of date, so the match can't start.\nConnect to the internet, then close CardStashy fully and open it again."
+internal const val HOST_UNAVAILABLE = "The match server isn’t responding. Check your connection and try again."
 internal fun failureText(failure: String?, errors: List<String>): String =
-    if ((listOfNotNull(failure) + errors).any { it.contains("rules_data_stale") || it.contains("rules_data_unavailable") }) RULES_OUT_OF_DATE
+    if (failure == "host_sign_in") "Sign in again to play with a friend."
+    else if (failure == "host_access_denied") "This account doesn’t have a seat in that match."
+    else if (failure?.startsWith("host_") == true) "This match has ended. Start a new match with your friend."
+    else if ((listOfNotNull(failure) + errors).any { it.contains("rules_data_stale") || it.contains("rules_data_unavailable") }) RULES_OUT_OF_DATE
     else errors.mapNotNull(::refusedCard).distinct().takeIf { it.isNotEmpty() && it.size == errors.distinct().size }?.joinToString("\n") ?: (listOf(failure ?: "native_failed") + errors).joinToString("\n")
 
 /** Forge's own reason one card stops a match ("human:rules_data_card_not_legal:Black Lotus"), in plain words; null for anything else. */

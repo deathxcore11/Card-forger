@@ -114,7 +114,7 @@ fun TrunkScreen(state: JsonObject, onBack: () -> Unit, onCard: (CardPick) -> Uni
     val allSets = remember(state, setsVersion, tab == "sets") { if (tab == "sets") Trunk.allSets(state) else emptyList() }
     val setRowsShown = remember(allSets, setQuery, setFormat) { Trunk.setTabRows(allSets, setQuery, setFormat) }
     val matched = remember(all, facts, filter, sort, sets) { Trunk.sort(Trunk.filter(all, { facts[it] }, filter), { facts[it] }, sort, sets) }
-    val shown = remember(matched) { Trunk.holoSplit(matched).take(300) }
+    val shown = remember(matched) { Trunk.holoSplit(matched) }
     val data = CardData.ready.collectAsState().value.also { if (it == null) CardData.warm(context) }
     // Bottom screen (wave 2): the card under the ring in its case; otherwise the binder plaque with the purse and Keep collecting.
     val lens = rememberLens()
@@ -262,7 +262,7 @@ fun Segmented(options: List<Pair<String, String>>, on: String, modifier: Modifie
     Row(modifier.fillMaxWidth().then(if (glass) Modifier.glass(RoundedCornerShape(12.dp)) else Modifier.clip(RoundedCornerShape(12.dp)).background(Site.Surface).border(1.dp, Site.Line, RoundedCornerShape(12.dp))).padding(3.dp)) {
         options.forEach { (k, label) ->
             val sel = k == on
-            Box(Modifier.weight(1f).clip(RoundedCornerShape(9.dp)).background(if (sel) Color(0x14FFFFFF) else Color.Transparent).clickable { pick(k) }.padding(horizontal = 6.dp, vertical = 9.dp),
+            Box(Modifier.weight(1f).clip(RoundedCornerShape(9.dp)).background(if (sel) Color.White.copy(alpha = .08f) else Color.Transparent).clickable { pick(k) }.padding(horizontal = 6.dp, vertical = 9.dp),
                 contentAlignment = Alignment.Center) {
                 // One line always (Randall 5 Nov: "Your packs · 1730" wrapped on a phone): the words shrink to fit, to 10 at least.
                 androidx.compose.foundation.text.BasicText(label, style = TextStyle(fontFamily = Site.Manrope, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = if (sel) Ink else Site.Muted,
@@ -457,7 +457,7 @@ private fun SetsHead(all: List<Trunk.SetRow>, shown: Int, query: String, format:
 private fun RingTile(x: Trunk.SetRow, onClick: () -> Unit) {
     val pct = x.total?.takeIf { it > 0 }?.let { (x.owned.toFloat() / it).coerceIn(0f, 1f) } ?: 0f
     val shape = RoundedCornerShape(16.dp)
-    Box(Modifier.size(150.dp, 118.dp).clip(shape).background(Brush.linearGradient(listOf(Color(0x1FD6AD64), Color(0x0AFFFFFF)))).border(1.dp, Color(0x40D6AD64), shape)
+    Box(Modifier.size(150.dp, 118.dp).clip(shape).background(Brush.linearGradient(listOf(Color(0x1FD6AD64), Color.White.copy(alpha = .04f)))).border(1.dp, Color(0x40D6AD64), shape)
         .padActs(PadActs(a = "Open")).clickable(onClick = onClick).semantics { contentDescription = "${x.name}, ${(pct * 100).toInt()} percent" }) {
         SetIcon(x.code, Modifier.size(78.dp).align(Alignment.CenterStart).offset(x = (-10).dp).alpha(.14f), Color.White)
         Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(44.dp), contentAlignment = Alignment.Center) {
@@ -478,10 +478,10 @@ private fun RingTile(x: Trunk.SetRow, onClick: () -> Unit) {
 @Composable
 private fun SetTile(x: Trunk.SetRow, onClick: () -> Unit) {
     val pct = x.total?.takeIf { it > 0 }?.let { x.owned.toFloat() / it } ?: 0f
-    Column(Modifier.fillMaxWidth().alpha(if (x.owned > 0) 1f else .55f).clip(RoundedCornerShape(14.dp)).background(Color(0x0DFFFFFF)).border(1.dp, Color(0x1AFFFFFF), RoundedCornerShape(14.dp))
+    Column(Modifier.fillMaxWidth().alpha(if (x.owned > 0) 1f else .55f).clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = .05f)).border(1.dp, Color.White.copy(alpha = .1f), RoundedCornerShape(14.dp))
         .clickable(onClick = onClick).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Box(Modifier.size(52.dp).clip(RoundedCornerShape(12.dp)).background(Color(0x0FFFFFFF)), contentAlignment = Alignment.Center) { SetIcon(x.code, Modifier.size(32.dp), Color(0xFFE6E8EC)) }
+            Box(Modifier.size(52.dp).clip(RoundedCornerShape(12.dp)).background(Rule.Color.Glass), contentAlignment = Alignment.Center) { SetIcon(x.code, Modifier.size(32.dp), Color(0xFFE6E8EC)) }
             Column(Modifier.weight(1f)) {
                 Text(x.name, style = TextStyle(fontFamily = Site.Manrope, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Ink))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -521,7 +521,7 @@ fun TrunkRoute(onBack: () -> Unit, onWeb: (String) -> Unit, onNav: (PlayTab) -> 
     var hold by remember { mutableStateOf<CardHold?>(null) }
     var artFor by remember { mutableStateOf<ArtPick.Card?>(null) }
     LaunchedEffect(Unit) { dev.cardstashy.nativeplay.play.Progress.loadCached(); dev.cardstashy.nativeplay.play.Progress.refresh() }
-    val s = state ?: run { Box(Modifier.fillMaxSize().background(Site.Bg), contentAlignment = Alignment.Center) { Text("Opening your binder…", style = Site.Body) }; return }
+    val s = state ?: run { Box(Modifier.fillMaxSize().background(Site.Bg), contentAlignment = Alignment.Center) { BinderOpening("Opening your binder…") }; return }
     LaunchedEffect(s) { dev.cardstashy.nativeplay.play.SetFacts.ensure(Trunk.allSets(s).map { it.code }) }
     val toast = { m: String -> android.widget.Toast.makeText(context, m, android.widget.Toast.LENGTH_SHORT).show() }
     Box(Modifier.fillMaxSize()) {

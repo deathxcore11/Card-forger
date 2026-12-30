@@ -39,6 +39,8 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import dev.cardstashy.nativeplay.SavedInputs
+import dev.cardstashy.nativeplay.account.Http
 import dev.cardstashy.nativeplay.play.CardFacts
 import dev.cardstashy.nativeplay.play.DeckEdit
 import dev.cardstashy.nativeplay.play.RandomBuild
@@ -82,23 +84,32 @@ class DeckBenchShotTest {
         JsonObject().apply { addProperty("id", "play-precon-fin-ub"); addProperty("name", p["name"].asString); addProperty("format", p["format"].asString); add("cards", p["rows"]) }
     }
 
-    /** Scryfall's cards for the list (each printing the precon names, the rest by name) plus a few more for the Trunk, cached. */
-    private fun scryfall(rows: List<JsonObject>, extra: List<String>): List<JsonObject> {
-        val f = cache.resolve("cards-fin-ub.json")
-        if (f.exists()) return JsonParser.parseString(f.readText()).asJsonArray.map { it.asJsonObject }
-        val ids = JsonArray().apply {
-            rows.distinctBy { it["name"].asString + (it["number"]?.asString ?: "") }.forEach { r -> add(JsonObject().apply {
-                if (r.has("number")) { addProperty("set", r["set"].asString); addProperty("collector_number", r["number"].asString) } else addProperty("name", r["name"].asString) }) }
-            extra.forEach { n -> add(JsonObject().apply { addProperty("name", n) }) } }
-        val c = java.net.URI("https://api.scryfall.com/cards/collection").toURL().openConnection() as java.net.HttpURLConnection
-        c.requestMethod = "POST"; c.doOutput = true
-        c.setRequestProperty("Content-Type", "application/json"); c.setRequestProperty("Accept", "application/json"); c.setRequestProperty("User-Agent", "CardStashyTests/1.0")
-        c.outputStream.use { it.write(JsonObject().apply { add("identifiers", ids) }.toString().toByteArray()) }
-        val text = c.inputStream.bufferedReader().readText()
-        val data = JsonParser.parseString(text).asJsonObject["data"].asJsonArray
-        f.writeText(data.toString())
-        return data.map { it.asJsonObject }
+    private val sample by lazy { SavedInputs.read("collection/editor-sample").asJsonObject }
+
+    /** Replay the set index and search from saved public facts. The app still loads and filters the shelves. */
+    private fun savedShelves() {
+        val pool = SavedInputs.fixture("random-build-pools-2026-11-17").getAsJsonArray("cards")
+            .map { it.asJsonObject }.filter { it["legalities"].asJsonObject["standard"].asString == "legal" }
+        Http.fake = { method, url, _ ->
+            when {
+                method != "GET" -> null
+                url == "https://api.scryfall.com/sets" -> sample["sets"]
+                url.startsWith("https://api.scryfall.com/cards/search?") -> {
+                    val query = java.net.URLDecoder.decode(url.substringAfter("?q=").substringBefore('&'), "UTF-8")
+                    val code = query.substringAfter(" e:", "").substringBefore(' ')
+                    val rows = pool.filter { card ->
+                        if (code.isNotEmpty()) card["set"].asString == code
+                        else !card["type_line"].asString.contains("Land") && card["color_identity"].asJsonArray.all { it.asString in listOf("U", "B") }
+                    }.sortedBy { it["edhrec_rank"]?.takeIf { v -> v.isJsonPrimitive }?.asInt ?: Int.MAX_VALUE }
+                    JsonObject().apply { add("data", JsonArray().apply { rows.take(32).forEach { add(it) } }); addProperty("has_more", false) }
+                }
+                else -> null
+            }
+        }
     }
+
+    private val liveBench = RandomBuild.benchEngine
+    @org.junit.After fun resetCalls() { Http.fake = null; RandomBuild.benchEngine = liveBench }
 
     private class Found(val ellipsized: MutableSet<String> = sortedSetOf(), val small: MutableSet<String> = sortedSetOf(), val tight: MutableSet<String> = sortedSetOf())
 
@@ -133,8 +144,9 @@ class DeckBenchShotTest {
         dev.cardstashy.nativeplay.ui.Foil.testFallback = true
         dev.cardstashy.nativeplay.ui.homeArt = { url -> get(url)?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() } ?: url }
         val rows = deck["cards"].asJsonArray.map { it.asJsonObject }
-        val extra = listOf("Brazen Borrower", "Counterspell", "Go for the Throat", "Polluted Delta", "Thoughtseize", "Fatal Push")
-        val cards = scryfall(rows, extra); CardFacts.seed(cards)
+        val cards = sample["cards"].asJsonArray.map { it.asJsonObject }
+        check(rows.all { r -> cards.any { c -> c["name"].asString.substringBefore(" // ") == r["name"].asString.substringBefore(" // ") } })
+        CardFacts.seed(cards)
         // The deck's cards in the Trunk, but Sephiroth not yet and only one Il Mheg Pixie of three; a few more cards besides.
         val trunk = JsonArray().apply { cards.distinctBy { it["name"].asString }.forEach { c -> val n = c["name"].asString
             val inDeck = rows.filter { it["name"].asString == n }.sumOf { it["qty"].asInt }
@@ -180,7 +192,8 @@ class DeckBenchShotTest {
         assertTrue("the engine's read reached the hero", rule.onAllNodesWithText("58").fetchSemanticsNodes().isNotEmpty())
 
         if (shelves) {
-            // All cards, shelf by shelf (AllShelves.kt): "For this deck" and the newest sets from Scryfall, each loaded as it shows.
+            savedShelves()
+            // All cards, shelf by shelf (AllShelves.kt): "For this deck" and the saved set list, each shelf loaded as it shows.
             rule.runOnUiThread { ui.mode = "all" }; settle(90)
             shot("$tag-all"); audit(found)
             assertTrue("For this deck shelf", rule.onAllNodesWithText("For this deck").fetchSemanticsNodes().isNotEmpty())
@@ -190,7 +203,9 @@ class DeckBenchShotTest {
             rule.onNode(hasContentDescription("Pick a set")).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); settle(10)
             shot("$tag-set-pick"); audit(found)
             rule.onAllNodes(hasClickAction() and hasText("Every set")).fetchSemanticsNodes().let { assertTrue("Every set option", it.isNotEmpty()) }
-            rule.onNode(hasContentDescription("Find a set")).performTextInput("Edge")
+            val search = rule.onNode(hasContentDescription("Find a set"))
+            assertEquals("the 44 dp set search leaves room for results", 44f, search.fetchSemanticsNode().boundsInRoot.height / rule.activity.resources.displayMetrics.density, .5f)
+            search.performTextInput("Edge")
             settle(4)
             rule.onAllNodes(hasClickAction() and hasText("Edge of Eternities")).onLast().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); settle(80)
             shot("$tag-set-full"); audit(found)

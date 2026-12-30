@@ -59,7 +59,7 @@ import kotlinx.coroutines.launch
  */
 
 /** Whose thing it is: yours ice, a trigger of yours gold, the other side's coral. */
-internal val DESK_ICE = Color(0xFF5CC8FF); internal val DESK_GOLD = Color(0xFFE3C070); internal val DESK_CORAL = Color(0xFFFF7A6B)
+internal val DESK_ICE = TableColors.Ice; internal val DESK_GOLD = TableColors.GoldSoft; internal val DESK_CORAL = TableColors.Danger
 
 /** The tag on what arrived: who did it and whether it is a spell or an ability ("CPU CASTS", "YOUR TRIGGER"). [me]/[them] are the seats' names. */
 internal fun deskTag(item: StackItem, viewer: Int, them: String): String {
@@ -138,11 +138,11 @@ internal fun DeskCard(name: String, id: Any, h: Dp, glow: Color, modifier: Modif
 @Composable
 private fun DeskPlate(art: String?, owner: String, mine: Boolean, name: String, hit: Color, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(10.dp)
-    Column(modifier.clip(shape).background(Color(0xFF0B0E15)).border(2.dp, hit, shape)) {
-        Box(Modifier.fillMaxWidth().weight(1f).background(Color(0xFF1B2230))) { if (art != null) CardImage(art, Modifier.fillMaxSize(), crop = true) }
+    Column(modifier.clip(shape).background(DeskColors.Base).border(2.dp, hit, shape)) {
+        Box(Modifier.fillMaxWidth().weight(1f).background(DeskColors.Card)) { if (art != null) CardImage(art, Modifier.fillMaxSize(), crop = true) }
         Column(Modifier.padding(horizontal = 8.dp, vertical = 5.dp)) {
             Text(owner, style = small(9.5f, if (mine) DESK_ICE else DESK_CORAL, FontWeight.ExtraBold).copy(letterSpacing = 1.2.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(name, style = TextStyle(fontFamily = Type.Cinzel, fontWeight = FontWeight.Bold, fontSize = 12.5f.sp, lineHeight = 14.sp, color = Site.Text), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(name, style = TextStyle(fontFamily = Type.Cinzel, fontWeight = FontWeight.Bold, fontSize = 13.sp, lineHeight = 14.sp, color = Site.Text), maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -201,15 +201,15 @@ internal fun DeskStack(st: MatchState, hand: List<Card>, canPlay: (Card) -> Bool
             }
             Column(Modifier.weight(1f).fillMaxHeight().padding(top = 2.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(deskTag(top, st.viewer, them), Modifier.clip(RoundedCornerShape(6.dp)).background(col).padding(horizontal = 7.dp, vertical = 2.dp).anchorRect("b.stacktag"),
-                    style = small(9.5f, Color(0xFF14090A), FontWeight.ExtraBold).copy(letterSpacing = 1.4.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (top.source != null) Text(name, style = TextStyle(fontFamily = Type.Cinzel, fontWeight = FontWeight.Bold, fontSize = 17.sp, lineHeight = 19.sp, color = Site.Text), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    style = small(9.5f, DeskColors.AlertInk, FontWeight.ExtraBold).copy(letterSpacing = 1.4.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (top.source != null) Text(name, style = TextStyle(fontFamily = Type.Cinzel, fontWeight = FontWeight.Bold, fontSize = 16.sp, lineHeight = 19.sp, color = Site.Text), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     effects.forEachIndexed { i, line ->
-                        val shape = RoundedCornerShape(9.dp)
-                        Row(Modifier.fillMaxWidth().clip(shape).background(Color(0xC7121620)).border(1.dp, Color(0x33FFFFFF), shape).padding(horizontal = 8.dp, vertical = 5.dp).anchorRect("b.effect$i"),
+                        val shape = RoundedCornerShape(Rule.Radius.Card)
+                        Row(Modifier.fillMaxWidth().clip(shape).background(DeskColors.Note.copy(alpha = .78f)).border(1.dp, Color.White.copy(alpha = .2f), shape).padding(horizontal = 8.dp, vertical = 5.dp).anchorRect("b.effect$i"),
                             horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.width(4.dp).height(16.dp).clip(RoundedCornerShape(2.dp)).background(col))
-                            SymText(line, small(12f, Color(0xFFE4E7EA), FontWeight.Bold))
+                            Box(Modifier.width(4.dp).height(16.dp).clip(RoundedCornerShape(Rule.Radius.Tag)).background(col))
+                            SymText(line, small(12f, DeskColors.Text, FontWeight.Bold))
                         }
                     }
                     if (items.size > 1) Text(deskThen(items.drop(1).map { it.source?.name }), style = small(11f, Site.Muted, FontWeight.Bold), maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -231,16 +231,16 @@ internal fun DeskStack(st: MatchState, hand: List<Card>, canPlay: (Card) -> Bool
 @Composable
 internal fun DeskRibbon(text: String, tone: Reading.Tone, modifier: Modifier = Modifier) {
     val (fill, line, ink) = when (tone) {
-        Reading.Tone.OK -> Triple(Color(0x33C79A2E), Color(0xFFE3C070), Color(0xFFFFE9B0))
-        Reading.Tone.NO -> Triple(Color(0x12FFFFFF), Color(0x55C9D2D6), Color(0xFFD5DCDF))
-        Reading.Tone.ASK -> Triple(Color(0x22FF9D4D), Color(0x88FF9D4D), Color(0xFFFFD9B8))
-        Reading.Tone.STACK -> Triple(Color(0x1F7FD4FF), Color(0x667FD4FF), Color(0xFFCFEEFF))
-        Reading.Tone.NONE -> Triple(Color(0x12FFFFFF), Color(0x24FFFFFF), Color(0xFFB9C4C6))
+        Reading.Tone.OK -> Triple(DeskColors.Ok.copy(alpha = .2f), TableColors.GoldSoft, DeskColors.OkText)
+        Reading.Tone.NO -> Triple(Color.White.copy(alpha = .07f), DeskColors.No.copy(alpha = .333f), DeskColors.NoText)
+        Reading.Tone.ASK -> Triple(DeskColors.Ask.copy(alpha = .133f), DeskColors.Ask.copy(alpha = .533f), DeskColors.AskText)
+        Reading.Tone.STACK -> Triple(DeskColors.Stack.copy(alpha = .12f), DeskColors.Stack.copy(alpha = .4f), DeskColors.StackText)
+        Reading.Tone.NONE -> Triple(Color.White.copy(alpha = .07f), Color.White.copy(alpha = .14f), DeskColors.Quiet)
     }
     val shape = RoundedCornerShape(999.dp)
     Row(modifier.fillMaxWidth().clip(shape).background(fill).border(1.dp, line, shape).padding(horizontal = 12.dp, vertical = 7.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.width(8.dp).height(8.dp).clip(RoundedCornerShape(4.dp)).background(line))
+        Box(Modifier.width(8.dp).height(8.dp).clip(RoundedCornerShape(Rule.Radius.Tag)).background(line))
         Text(text, style = small(12.5f, ink, FontWeight.ExtraBold), maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }

@@ -19,8 +19,6 @@ object Feel {
         if (Build.VERSION.SDK_INT >= 31) (context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)?.defaultVibrator
         else @Suppress("DEPRECATION") (context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator)
 
-    private fun supports(v: Vibrator, vararg p: Int) = Build.VERSION.SDK_INT >= 30 && v.areAllPrimitivesSupported(*p)
-
     private fun effectFor(kind: String, v: Vibrator): VibrationEffect? {
         if (Build.VERSION.SDK_INT >= 30) {
             val CLICK = VibrationEffect.Composition.PRIMITIVE_CLICK; val TICK = VibrationEffect.Composition.PRIMITIVE_TICK
@@ -28,33 +26,33 @@ object Feel {
             val SLOW = VibrationEffect.Composition.PRIMITIVE_SLOW_RISE; val THUD = VibrationEffect.Composition.PRIMITIVE_THUD
             fun c() = VibrationEffect.startComposition()
             when (kind) {
-                "pack-tear" -> if (supports(v, LOW, CLICK)) return c().addPrimitive(LOW, .5f).addPrimitive(LOW, .6f, 28).addPrimitive(LOW, .7f, 28).addPrimitive(CLICK, .55f, 40).compose()
-                "pack-land" -> if (supports(v, TICK)) return c().addPrimitive(TICK, .35f).compose()
-                "pack-reveal" -> if (supports(v, CLICK)) return c().addPrimitive(CLICK, .6f).compose()
-                "pack-deal" -> if (supports(v, CLICK)) return c().addPrimitive(CLICK, .45f).compose()
+                "pack-tear" -> if (v.areAllPrimitivesSupported(LOW, CLICK)) return c().addPrimitive(LOW, .5f).addPrimitive(LOW, .6f, 28).addPrimitive(LOW, .7f, 28).addPrimitive(CLICK, .55f, 40).compose()
+                "pack-land" -> if (v.areAllPrimitivesSupported(TICK)) return c().addPrimitive(TICK, .35f).compose()
+                "pack-reveal" -> if (v.areAllPrimitivesSupported(CLICK)) return c().addPrimitive(CLICK, .6f).compose()
+                "pack-deal" -> if (v.areAllPrimitivesSupported(CLICK)) return c().addPrimitive(CLICK, .45f).compose()
                 "pack-rumble" -> {
-                    if (supports(v, LOW, THUD)) return c().addPrimitive(LOW, .6f).addPrimitive(LOW, .8f, 18).addPrimitive(THUD, .55f, 18).compose()
-                    if (supports(v, LOW)) return c().addPrimitive(LOW, .6f).addPrimitive(LOW, .8f, 18).addPrimitive(LOW, 1f, 18).compose()
+                    if (v.areAllPrimitivesSupported(LOW, THUD)) return c().addPrimitive(LOW, .6f).addPrimitive(LOW, .8f, 18).addPrimitive(THUD, .55f, 18).compose()
+                    if (v.areAllPrimitivesSupported(LOW)) return c().addPrimitive(LOW, .6f).addPrimitive(LOW, .8f, 18).addPrimitive(LOW, 1f, 18).compose()
                 }
                 "pack-charge" -> {
-                    if (supports(v, SLOW)) return c().addPrimitive(SLOW, .55f).compose()
-                    if (supports(v, TICK)) return c().addPrimitive(TICK, .3f).addPrimitive(TICK, .5f, 40).addPrimitive(TICK, .7f, 30).compose()
+                    if (v.areAllPrimitivesSupported(SLOW)) return c().addPrimitive(SLOW, .55f).compose()
+                    if (v.areAllPrimitivesSupported(TICK)) return c().addPrimitive(TICK, .3f).addPrimitive(TICK, .5f, 40).addPrimitive(TICK, .7f, 30).compose()
                 }
                 // Living table F9. The winning hit: one heavy thud, then a long fade of low ticks. A piece off a loyalty shield: one soft pulse.
-                "table-win" -> if (supports(v, THUD, LOW)) return c().addPrimitive(THUD, 1f).addPrimitive(LOW, .8f, 90).addPrimitive(LOW, .6f, 90).addPrimitive(LOW, .45f, 100).addPrimitive(LOW, .3f, 110).addPrimitive(LOW, .18f, 120).compose()
+                "table-win" -> if (v.areAllPrimitivesSupported(THUD, LOW)) return c().addPrimitive(THUD, 1f).addPrimitive(LOW, .8f, 90).addPrimitive(LOW, .6f, 90).addPrimitive(LOW, .45f, 100).addPrimitive(LOW, .3f, 110).addPrimitive(LOW, .18f, 120).compose()
                 // The versus seal lands between the two decks (the site's haptic(18) under its slam).
-                "versus" -> if (supports(v, THUD)) return c().addPrimitive(THUD, .6f).compose()
-                "table-soft" -> { if (supports(v, LOW)) return c().addPrimitive(LOW, .35f).compose(); if (supports(v, TICK)) return c().addPrimitive(TICK, .25f).compose() }
-                "reward-claim" -> if (supports(v, CLICK)) return c().addPrimitive(CLICK, .7f).addPrimitive(CLICK, 1f, 50).compose()
-                "reward-big" -> if (supports(v, RISE, CLICK, TICK)) return c().addPrimitive(RISE, .6f).addPrimitive(CLICK, 1f, 30).addPrimitive(TICK, .7f, 70).addPrimitive(TICK, .5f, 60).compose()
-                "reward-land" -> if (supports(v, TICK)) return c().addPrimitive(TICK, .5f).compose()
-                "pack-tier-1" -> if (supports(v, CLICK)) return c().addPrimitive(CLICK, .7f).compose()
-                "pack-tier-2" -> if (supports(v, CLICK)) return c().addPrimitive(CLICK, .6f).addPrimitive(CLICK, .9f, 60).compose()
-                "pack-tier-3" -> if (supports(v, TICK, CLICK)) return c().addPrimitive(TICK, .6f).addPrimitive(CLICK, .75f, 40).addPrimitive(CLICK, 1f, 50).compose()
-                "pack-tier-4" -> if (supports(v, RISE, CLICK, TICK)) return c().addPrimitive(RISE, .6f).addPrimitive(CLICK, 1f, 30).addPrimitive(TICK, .8f, 80).addPrimitive(TICK, .55f, 60).compose()
+                "versus" -> if (v.areAllPrimitivesSupported(THUD)) return c().addPrimitive(THUD, .6f).compose()
+                "table-soft" -> { if (v.areAllPrimitivesSupported(LOW)) return c().addPrimitive(LOW, .35f).compose(); if (v.areAllPrimitivesSupported(TICK)) return c().addPrimitive(TICK, .25f).compose() }
+                "reward-claim" -> if (v.areAllPrimitivesSupported(CLICK)) return c().addPrimitive(CLICK, .7f).addPrimitive(CLICK, 1f, 50).compose()
+                "reward-big" -> if (v.areAllPrimitivesSupported(RISE, CLICK, TICK)) return c().addPrimitive(RISE, .6f).addPrimitive(CLICK, 1f, 30).addPrimitive(TICK, .7f, 70).addPrimitive(TICK, .5f, 60).compose()
+                "reward-land" -> if (v.areAllPrimitivesSupported(TICK)) return c().addPrimitive(TICK, .5f).compose()
+                "pack-tier-1" -> if (v.areAllPrimitivesSupported(CLICK)) return c().addPrimitive(CLICK, .7f).compose()
+                "pack-tier-2" -> if (v.areAllPrimitivesSupported(CLICK)) return c().addPrimitive(CLICK, .6f).addPrimitive(CLICK, .9f, 60).compose()
+                "pack-tier-3" -> if (v.areAllPrimitivesSupported(TICK, CLICK)) return c().addPrimitive(TICK, .6f).addPrimitive(CLICK, .75f, 40).addPrimitive(CLICK, 1f, 50).compose()
+                "pack-tier-4" -> if (v.areAllPrimitivesSupported(RISE, CLICK, TICK)) return c().addPrimitive(RISE, .6f).addPrimitive(CLICK, 1f, 30).addPrimitive(TICK, .8f, 80).addPrimitive(TICK, .55f, 60).compose()
                 "pack-tier-5" -> {
-                    if (supports(v, RISE, CLICK, THUD, TICK)) return c().addPrimitive(RISE, .75f).addPrimitive(CLICK, 1f, 20).addPrimitive(THUD, 1f, 50).addPrimitive(TICK, .8f, 70).addPrimitive(TICK, .6f, 60).addPrimitive(TICK, .4f, 60).compose()
-                    if (supports(v, RISE, CLICK, TICK)) return c().addPrimitive(RISE, .75f).addPrimitive(CLICK, 1f, 20).addPrimitive(CLICK, 1f, 60).addPrimitive(TICK, .7f, 70).addPrimitive(TICK, .45f, 60).compose()
+                    if (v.areAllPrimitivesSupported(RISE, CLICK, THUD, TICK)) return c().addPrimitive(RISE, .75f).addPrimitive(CLICK, 1f, 20).addPrimitive(THUD, 1f, 50).addPrimitive(TICK, .8f, 70).addPrimitive(TICK, .6f, 60).addPrimitive(TICK, .4f, 60).compose()
+                    if (v.areAllPrimitivesSupported(RISE, CLICK, TICK)) return c().addPrimitive(RISE, .75f).addPrimitive(CLICK, 1f, 20).addPrimitive(CLICK, 1f, 60).addPrimitive(TICK, .7f, 70).addPrimitive(TICK, .45f, 60).compose()
                 }
             }
         }

@@ -27,7 +27,9 @@ object FreezeReport {
     private lateinit var file: File
     private lateinit var prefs: android.content.SharedPreferences
 
-    fun init(context: Context) {
+    /** These workers belong to the process, even when Android recreates the activity. */
+    @Synchronized fun init(context: Context) {
+        if (::file.isInitialized) return
         val app = context.applicationContext
         file = File(app.filesDir, "freeze-report.txt")
         version = try { app.packageManager.getPackageInfo(app.packageName, 0).versionName ?: "?" } catch (_: Throwable) { "?" }

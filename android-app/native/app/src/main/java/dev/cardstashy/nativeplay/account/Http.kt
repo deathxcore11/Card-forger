@@ -13,7 +13,7 @@ import java.util.concurrent.TimeUnit
 object Http {
     class Failure(val status: Int, val body: String) : IOException("http_$status")
 
-    private val client by lazy { OkHttpClient.Builder().retryOnConnectionFailure(true).build() }
+    private val client by lazy { OkHttpClient.Builder().addInterceptor(dev.cardstashy.nativeplay.art.ScryfallTraffic.shared).retryOnConnectionFailure(true).build() }
     private val JSON = "application/json".toMediaType()
 
     /** Any method, PATCH included (PostgREST's revision-checked update needs it). OkHttp handles gzip. */

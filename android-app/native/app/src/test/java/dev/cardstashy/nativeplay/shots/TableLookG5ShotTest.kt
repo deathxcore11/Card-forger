@@ -19,6 +19,11 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
@@ -72,7 +77,10 @@ class TableLookG5ShotTest {
     private fun key(name: String, crop: Boolean) = java.security.MessageDigest.getInstance("SHA-1").digest("$name|$crop".toByteArray()).joinToString("") { "%02x".format(it) }
     private fun state(s: String) = MatchState.parse(javaClass.classLoader!!.getResource("table/snap-$s.json")!!.readText())!!
 
-    @After fun off() { DualScreen.pretend(null); Pad.forget(); TableZones.at = 0 }
+    @After fun off() {
+        DualScreen.pretend(null); Pad.forget(); TableZones.at = 0
+        dev.cardstashy.nativeplay.art.TableFacts.clear(); CardImageTest.art = null
+    }
 
     private val dragonText = "Flying, haste\nWhenever Mordant Dragon deals combat damage to a player, you may have it deal that much damage to target creature that player controls."
     private val akromaText = "Flying, first strike, vigilance, trample, haste, protection from black and from red"
@@ -99,6 +107,7 @@ class TableLookG5ShotTest {
 
     private fun show(st: MatchState) {
         dev.cardstashy.nativeplay.ui.Motion.still = true; rule.mainClock.autoAdvance = false
+        dev.cardstashy.nativeplay.art.TableFacts.note(st)
         CardImageTest.art = { name, crop -> art.resolve(key(name, crop) + ".jpg").takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path)?.asImageBitmap() } }
         DualScreen.pretend(DualScreen.Panel(2, "Built-in Screen", 1240, 1080, 60f))
         dev.cardstashy.nativeplay.ui.TableEmotes.destroy()
@@ -169,23 +178,39 @@ class TableLookG5ShotTest {
             val boxes = keys.indices.map { i -> r["b.readKw${c.id}.$i"] ?: error("$who: no box $i in the panel") }
             assertTrue("$who: no box past the last keyword", r["b.readKw${c.id}.${keys.size}"] == null)
             keys.indices.forEach { i -> assertNotNull("$who: box $i with the tile's icon", r["b.readKwIcon${c.id}.$i"]) }
-            // Every box is there in the tile's order; the Dragon's two show whole, Akroma's first two rows show whole and the rest of
-            // her six scroll in the panel (the opened view, one press of A away, lists them too).
+            // Two per row in the tile’s order. Check every row after scrolling it fully into view.
             val whole = if (label == "akroma") 4 else keys.size
-            boxes.take(whole).forEachIndexed { i, b ->
-                assertTrue("$who: box $i $b whole", b.height > 40 * dp)
-                assertTrue("$who: box $i $b inside the panel $read", inside(b, read))
-                assertTrue("$who: box $i $b off the hand $hand", !b.overlaps(hand))
-                // Two to a row, in the tile's order.
-                if (i % 2 == 1) assertTrue("$who: box $i beside box ${i - 1}", abs(b.top - boxes[i - 1].top) < 1f && b.left > boxes[i - 1].right)
-                if (i >= 2) assertTrue("$who: box $i under box ${i - 2}", b.top >= boxes[i - 2].bottom - .5f)
+            keys.indices.step(2).forEach { i ->
+                // Move in bounded steps. The test clock is paused while the top screen is compared.
+                for (move in 1..12) {
+                    val current = r.getValue("b.readKw${c.id}.$i")
+                    if (current.height > 40 * dp && current.bottom <= read.bottom - 4 * dp) break
+                    rule.onNode(hasScrollAction() and hasAnyAncestor(hasTestTag("bottom")))
+                        .performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 36f * dp) }
+                    step(); step()
+                }
+                val pair = listOf(i, i + 1).map { r.getValue("b.readKw${c.id}.$it") }
+                pair.forEach { b ->
+                    assertTrue("$who: row $i $b whole", b.height > 40 * dp)
+                    assertTrue("$who: row $i $b inside the panel $read", inside(b, read))
+                    assertTrue("$who: row $i $b off the hand $hand", !b.overlaps(hand))
+                }
+                assertTrue("$who: aligned keyword boxes", abs(pair[1].top - pair[0].top) < 1f && pair[1].left > pair[0].right)
+                if (i >= 2) assertTrue("$who: keyword order", pair.first().top >= r.getValue("b.readKw${c.id}.${i - 2}").bottom - .5f)
             }
-            // Walk line 32 and no dead space: the hand fills the top of the bottom screen and the panel runs down to the controller's bar,
-            // the hand and the panel closing up on each other.
-            assertTrue("$who: the panel $read reads under the hand $hand", read.top >= hand.bottom - 1f)
-            assertTrue("$who: no gap between hand $hand and panel $read", read.top - hand.bottom <= 40 * dp)
-            assertTrue("$who: the panel $read runs to the foot of the screen", bottom.bottom - read.bottom <= 64 * dp)
-            assertTrue("$who: box ${whole - 1} whole in the panel ${boxes[whole - 1]} $read", boxes[whole - 1].bottom <= read.bottom - 4 * dp)
+            // The approved Thor layout keeps the reading stage above a fixed hand band. Check the actual raised cards too.
+            assertTrue("$who: the panel $read sits above the hand $hand", read.bottom <= hand.top + 1f)
+            assertTrue("$who: no gap between hand $hand and panel $read", hand.top - read.bottom <= 40 * dp)
+            assertTrue("$who: the hand $hand reaches the controller bar", bottom.bottom - hand.bottom <= 80 * dp)
+            st.me.hand.forEach { card ->
+                val shown = r["hand${card.id}"] ?: error("No hand card for ${card.name}")
+                assertTrue("$who: ${card.name} at $shown should stay below $read", shown.top >= read.bottom)
+            }
+            // The final row is reachable, including long keyword lists on the smaller screen.
+            rule.onNode(hasScrollAction() and hasAnyAncestor(hasTestTag("bottom"))).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 2000f) }
+            step(); step()
+            val last = r.getValue("b.readKw${c.id}.${keys.lastIndex}")
+            assertTrue("$who: the final keyword $last is readable inside $read", last.height > 40 * dp && inside(last, read) && last.bottom <= read.bottom - 4 * dp)
             // Pressing A on the tile: CardInspect on the bottom screen with the same boxes.
             rule.onRoot().performKeyInput { pressKey(androidx.compose.ui.input.key.Key.DirectionCenter) }
             step()

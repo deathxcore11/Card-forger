@@ -1,5 +1,6 @@
 package dev.cardstashy.nativeplay.ui
 
+import app.cash.zipline.QuickJs
 import com.google.gson.JsonParser
 import dev.cardstashy.nativeplay.account.Account
 import org.junit.Assert.assertEquals
@@ -30,14 +31,66 @@ class WebSessionTest {
         assertEquals("user-1", e["user"].asJsonObject["id"].asString)
     }
 
-    @Test fun pageWritesThenMovesOn() {
-        val target = "https://cardstashy.com/#decks</script><script>alert(1)"
-        val html = WebSession.page(WebSession.entry(s), target)
-        assertTrue(html.contains("localStorage.setItem(\"sb-noxfmbwuytnbvfgukpiv-auth-token\""))
-        assertTrue(html.contains("location.replace("))
-        // Nothing in the strings can close the script early.
+    /** Run the actual bootstrap script and complete IndexedDB callbacks in a controlled order. */
+    private fun bootstrap(entry: String?, check: (QuickJs) -> Unit) {
+        val html = WebSession.page(entry)
         assertEquals(1, Regex("</script>").findAll(html).count())
-        assertFalse(WebSession.page(null, "https://cardstashy.com/").contains("localStorage"))
+        val js = QuickJs.create()
+        try {
+            js.evaluate("""
+                const key = "${WebSession.KEY}", batch = "cardstashy-scan-batch-v1::account:";
+                const safe = {
+                    [batch + 'guest']: 'guest scans', [batch + 'a']: 'a scans', [batch + 'b']: 'b scans',
+                    'cardstashy-personal-record-owner-v1': 'a',
+                    'cardstashy-scan-prefs-v1::account:a': 'prefs',
+                    'cardstashy-scan-session-v1-mtg::account:a': 'session'
+                };
+                const records = {...safe, [key]: 'previous', [key + '-code-verifier']: 'old', [key + '-user']: 'old'};
+                const localStorage = {removeItem: k => delete records[k], setItem: (k,v) => { records[k] = v; }};
+                const document = {title: ''}, request = {};
+                let removed = '';
+                globalThis.indexedDB = {deleteDatabase: name => { removed = name; return request; }};
+            """.trimIndent())
+            js.evaluate(html.substringAfter("<script>").substringBefore("</script>"))
+            assertEquals("cardstashy-auth", js.evaluate("removed"))
+            assertEquals("", js.evaluate("document.title"))
+            assertTrue(js.evaluate("JSON.stringify(records) === JSON.stringify(safe)") as Boolean)
+            check(js)
+            assertTrue(js.evaluate("Object.keys(safe).every(k => safe[k] === records[k])") as Boolean)
+        } finally { js.close() }
+    }
+
+    @Test fun signInWaitsForBothStoresAndPreservesScans() {
+        val session = WebSession.entry(s.copy(email = "a</script><script>b"))
+        bootstrap(session) { js ->
+            js.evaluate("request.onsuccess()")
+            assertEquals("session-ready", js.evaluate("document.title"))
+            assertEquals(session, js.evaluate("records[key]"))
+        }
+    }
+
+    @Test fun signedOutPageRemovesPreviousCredentialsOnly() {
+        bootstrap(null) { js ->
+            js.evaluate("request.onsuccess()")
+            assertEquals("session-ready", js.evaluate("document.title"))
+            assertTrue(js.evaluate("JSON.stringify(records) === JSON.stringify(safe)") as Boolean)
+        }
+    }
+
+    @Test fun blockedCleanupNeverInstallsCredentialsFromALateCallback() {
+        bootstrap(WebSession.entry(s)) { js ->
+            js.evaluate("request.onblocked(); request.onsuccess()")
+            assertEquals("session-failed", js.evaluate("document.title"))
+            assertFalse(js.evaluate("key in records") as Boolean)
+        }
+    }
+
+    @Test fun aFullStoreDoesNotOpenTheWrongAccount() {
+        bootstrap(WebSession.entry(s)) { js ->
+            js.evaluate("localStorage.setItem = () => { throw Error('full') }; request.onsuccess()")
+            assertEquals("session-failed", js.evaluate("document.title"))
+            assertFalse(js.evaluate("key in records") as Boolean)
+        }
     }
 
     @Test fun onlyOurSite() {

@@ -109,6 +109,9 @@ class StoryActPagesShotTest {
         shot("phone-390x844-130", "w390dp-h844dp-xxhdpi") {
             androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(androidx.compose.ui.platform.LocalDensity.current.density, 1.3f)) {
                 StoryActPage(r.acts[0], d, three, {}, {}, setNames = r.setNames) } }
+        shot("phone-390x844-130-new", "w390dp-h844dp-xxhdpi") {
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(androidx.compose.ui.platform.LocalDensity.current.density, 1.3f)) {
+                StoryActPage(r.acts[0], d, fresh, {}, {}, setNames = r.setNames) } }
         shot("foldshut-374x832-new", "w374dp-h832dp-xxhdpi") { StoryActPage(r.acts[0], d, fresh, {}, {}, setNames = r.setNames) }
         shot("foldopen-841x701", "w841dp-h701dp-xhdpi") { StoryActPage(r.acts[0], d, three, {}, {}, setNames = r.setNames) }
         shot("tablet-1280x800-late", "w1280dp-h800dp-mdpi") { StoryActPage(r.acts[0], d, late, {}, {}, setNames = r.setNames) }

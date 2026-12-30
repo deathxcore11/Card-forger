@@ -116,10 +116,13 @@ object Updater {
             }
             available = rel; upToDate = false
             val snoozed = p.getString("later", null) == rel.version && now - p.getLong("laterAt", 0) < LATER_FOR
-            if (force || !snoozed) withContext(Dispatchers.Main) {
+            if (force || !snoozed) {
                 // Already downloaded and checked earlier: go straight to install.
                 val done = File(dir(app), "cardstashy-${rel.version}.apk").takeIf { it.exists() && verify(app, it, rel) == null }
-                if (done != null) { ready = done; ui = UpdateUi.Ready(rel.version) } else ui = UpdateUi.Offer(rel.version, rel.bytes, rel.notes)
+                withContext(Dispatchers.Main) {
+                    if (available != rel || download?.isActive == true || ui is UpdateUi.Allow) return@withContext
+                    if (done != null) { ready = done; ui = UpdateUi.Ready(rel.version) } else ui = UpdateUi.Offer(rel.version, rel.bytes, rel.notes)
+                }
             }
         }
     }
@@ -134,10 +137,18 @@ object Updater {
             cleanup(app, keep = rel.version)
             val why = runCatching {
                 var have = part.length()
+                if (rel.bytes > 0 && have == rel.bytes && verify(app, part, rel) == null) {
+                    if (!part.renameTo(apk)) error("Could not save the update.")
+                    return@runCatching null
+                }
+                if (rel.bytes > 0 && have >= rel.bytes) have = 0
                 val req = Request.Builder().url(rel.url).header("User-Agent", dev.cardstashy.nativeplay.art.CardArt.UA)
                     .apply { if (have > 0) header("Range", "bytes=$have-") }.build()
                 client.newCall(req).execute().use { r ->
                     if (!r.isSuccessful) error("The site answered ${r.code}.")
+                    if (r.code == 206 && !r.header("Content-Range").orEmpty().startsWith("bytes $have-")) {
+                        part.delete(); error("The download changed. Please retry.")
+                    }
                     if (r.code != 206) have = 0   // the server sent the whole file: start over
                     val total = (r.body?.contentLength() ?: -1).let { if (it > 0) it + have else rel.bytes }
                     val src = r.body?.byteStream() ?: error("Empty download.")

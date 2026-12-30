@@ -3,6 +3,7 @@ package dev.cardstashy.nativeplay.ui
 import android.content.Context
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import dev.cardstashy.nativeplay.account.Account
 import dev.cardstashy.nativeplay.collection.CollectionEngine
 import java.io.File
 import kotlinx.coroutines.launch
@@ -65,7 +66,26 @@ internal object LastSeen {
  * with the account's decks (sign out, account switch) along with the pages kept on the device.
  */
 internal object CollectionCaches {
-    fun clear() {
+    /** A page captures its own cache. A late result can only update that same player’s pages. */
+    class Pages(val owner: String?) {
+        // An opaque identity lets the engine detect sign-out and sign-in without retaining old pages.
+        val session = Any()
+        val cards = CardsCache()
+        val deck = DeckCache()
+        val search = SearchCache()
+        val sets = SetsCache()
+    }
+    private var current: Pages? = null
+    @Synchronized fun pages(user: String?): Pages {
+        current?.takeIf { it.owner == user }?.let { return it }
+        return Pages(user).also { if (Account.session.value?.userId == user) current = it }
+    }
+
+    @Synchronized fun clear() {
+        current = null
+        clearSearchHandoffs()
+        CollectionWrites.clear()
+        Community.clear()
         HomeCache.models.clear(); HomeCache.raw.clear(); HomeCache.loaded = null; HomeCache.hints = null; HomeCache.hintsGame = null
         decksCacheClear()
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch { LastSeen.clear() }

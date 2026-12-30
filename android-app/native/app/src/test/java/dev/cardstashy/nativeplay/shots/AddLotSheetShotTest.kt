@@ -44,6 +44,11 @@ import java.io.File
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w390dp-h844dp-xxhdpi")
 class AddLotSheetShotTest {
+    @org.junit.After fun closeSheet() {
+        CollectionWrites.adding.value = null
+        Account.setForTest(null, null)
+        dev.cardstashy.nativeplay.account.Decks.clear()
+    }
     @get:Rule val rule = createComposeRule()
     private val app get() = RuntimeEnvironment.getApplication()
     private val home = File(System.getProperty("shotsDir")!!).parentFile.resolve("app/build/shot-art/home")
@@ -64,7 +69,7 @@ class AddLotSheetShotTest {
             .apply { add("collection", JsonParser.parseString(lots)) }
         Decks.deviceFile(app, "u").apply { parentFile?.mkdirs() }.writeText(ws.toString())
         dev.cardstashy.nativeplay.ui.catalogFile(app).writeText(JsonObject().apply { add("sol ring", card) }.toString())
-        rule.setContent { Box(Modifier.fillMaxSize().background(Site.Bg)) { CollectionWritesHost() } }
+        rule.setContent { Box(Modifier.fillMaxSize().background(Site.Bg)) { CollectionWritesHost(); dev.cardstashy.nativeplay.ui.RuleSheetHost() } }
     }
     private fun open(req: JsonObject) { CollectionWrites.openAdd(req) { }; rule.waitForIdle(); settle() }
     /** #sheetBody scrolled to its end (addsheet.cjs: scrollTop = 9999). */
@@ -91,6 +96,7 @@ class AddLotSheetShotTest {
                 Box(Modifier.fillMaxSize().drawWithContent { page.record { this@drawWithContent.drawContent() }; drawLayer(page) }
                     .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(0xFF3A2410), Site.Bg, androidx.compose.ui.graphics.Color(0xFF14304A)))))
                 CollectionWritesHost(page)
+                dev.cardstashy.nativeplay.ui.RuleSheetHost()
             }
         }
         try {

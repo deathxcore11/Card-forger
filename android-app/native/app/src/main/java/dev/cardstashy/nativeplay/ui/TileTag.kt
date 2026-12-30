@@ -86,7 +86,7 @@ internal fun TimedTileTag(cardId: Int, tag: TileTags.Tag, d: Du, modifier: Modif
         if (!Motion.still) k.animateTo(0f, tween(TAG_OUT_MS))
         TileTags.clear(cardId, tag.seq)
     }
-    TagPill(tag.text, Color(0xF20C0E16), Color(0xFFE8C36F), Color(0xFFF0CF85), d, modifier.graphicsLayer {
+    TagPill(tag.text, TableColors.TagBase.copy(alpha = .95f), TableColors.Tag, TableColors.TagLight, d, modifier.graphicsLayer {
         val q = k.value; alpha = q; translationY = (1f - q) * -6.du.toPx() }.anchorRect("tiletag$cardId"),
         maxW = maxW, size = 11f, weight = FontWeight.SemiBold, track = .02f, padH = 9f, padV = 2.5f)
 }

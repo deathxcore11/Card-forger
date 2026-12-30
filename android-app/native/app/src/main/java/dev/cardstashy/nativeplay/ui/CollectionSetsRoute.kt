@@ -37,7 +37,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Each game's set browser and the last set page drawn, so coming back paints at once. */
-private object SetsCache {
+internal class SetsCache {
     val models = mutableMapOf<String, CollectionSetsModel>()
     val qs = mutableMapOf<String, String>()
     var code: String? = null
@@ -55,12 +55,13 @@ private fun css(v: String) = v.replace("\\", "\\\\").replace("\"", "\\\"")
 
 /** The holding page while the account's copy arrives (as the deck page has it). */
 @Composable
-private fun Waiting(top: @Composable (tabs: (@Composable () -> Unit)?) -> Unit, nav: @Composable (Boolean) -> Unit, failed: String?, title: String, text: String) {
+private fun Waiting(top: @Composable (tabs: (@Composable () -> Unit)?) -> Unit, nav: @Composable (Boolean) -> Unit, failed: String?, title: String, text: String, recover: @Composable () -> Unit) {
     Column(Modifier.fillMaxSize().background(Site.Bg)) {
         Box(Modifier.windowInsetsPadding(WindowInsets.statusBars)) { top(null) }
         Column(Modifier.weight(1f).fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(if (failed != null) "Your saved data is protected" else title, style = Site.CardTitle.copy(fontWeight = FontWeight.ExtraBold, fontSize = 18.sp), textAlign = TextAlign.Center)
             Text(failed ?: text, style = Site.Meta.copy(color = Site.Muted), textAlign = TextAlign.Center)
+            if (failed != null) recover()
         }
         nav(false)
     }
@@ -77,18 +78,20 @@ fun CollectionSetsRoute(onPlay: () -> Unit, onProfile: () -> Unit, onHome: () ->
                         web: (url: String, press: String?) -> Unit, game: String = "mtg", tcg: Boolean = false, onGame: (String) -> Unit = {}) {
     val context = LocalContext.current
     val session by Account.session.collectAsState()
+    val cache = CollectionCaches.pages(session?.userId).sets
     val revision by Decks.fullRevision.collectAsState()
     val profile by Account.profile.collectAsState()
-    var model by remember(game) { mutableStateOf(SetsCache.models[game]) }
-    var query by remember(game) { mutableStateOf(SetsCache.qs[game] ?: "") }
+    var model by remember(game) { mutableStateOf(cache.models[game]) }
+    var query by remember(game) { mutableStateOf(cache.qs[game] ?: "") }
     var failed by remember(game) { mutableStateOf<String?>(null) }
     var asked by remember(game) { mutableStateOf<Pair<String, String>?>(null) }
     // A model only counts for the game this screen shows (the engine's last answer may still be another game's).
-    fun show(j: JsonObject) { if (j.size() > 0) CollectionSetsModel.parse(j).takeIf { it.game.id == game }?.let { model = it; SetsCache.models[game] = it } }
-    LaunchedEffect(session?.userId) { if (session != null) Decks.load(context) }
-    LaunchedEffect(session?.userId, revision, game) { try {
+    fun show(j: JsonObject) { if (j.size() > 0) CollectionSetsModel.parse(j).takeIf { it.game.id == game }?.let { model = it; cache.models[game] = it } }
+    var openingAttempt by remember(session?.userId) { mutableStateOf(0) }
+    LoadCollectionCopy(session?.userId, openingAttempt) { failed = it }
+    LaunchedEffect(session?.userId, revision, game, openingAttempt) { try {
         if (!ensureCollection(context, session?.userId, session != null, revision)) return@LaunchedEffect
-        show(withContext(Dispatchers.Default) { CollectionEngine.sets(game, JsonObject().apply { addProperty("q", SetsCache.qs[game] ?: "") }) })
+        show(withContext(Dispatchers.Default) { CollectionEngine.sets(game, JsonObject().apply { addProperty("q", cache.qs[game] ?: "") }) })
         // app.js loadSetIndex (Scryfall, or its day-old copy) / tcg.js loadSets (YGOPRODeck, TCGdex): drawn as it lands.
         CollectionEngine.setsLoad()
         CollectionEngine.settle(30_000, CollectionEngine.SETS_MODEL, ::show)
@@ -100,8 +103,8 @@ fun CollectionSetsRoute(onPlay: () -> Unit, onProfile: () -> Unit, onHome: () ->
     } }
     // Typing waits a beat before it searches (app.js setsSearch).
     LaunchedEffect(query) {
-        if (query == (SetsCache.qs[game] ?: "")) return@LaunchedEffect
-        delay(180); SetsCache.qs[game] = query; asked = "search" to query
+        if (query == (cache.qs[game] ?: "")) return@LaunchedEffect
+        delay(180); cache.qs[game] = query; asked = "search" to query
     }
     LaunchedEffect(asked) {
         val (kind, value) = asked ?: return@LaunchedEffect
@@ -118,7 +121,7 @@ fun CollectionSetsRoute(onPlay: () -> Unit, onProfile: () -> Unit, onHome: () ->
             family = { v -> asked = "family" to v },
             facet = { name, v -> when (plain(name)) { "setsType" -> asked = "type" to v; "setsRelease" -> asked = "release" to v; "setsYear" -> asked = "year" to v; "setsSort" -> asked = "sort" to v } },
             press = { p -> when (plain(p.act)) {
-                "setsReset" -> { query = ""; SetsCache.qs[game] = ""; asked = "reset" to "" }
+                "setsReset" -> { query = ""; cache.qs[game] = ""; asked = "reset" to "" }
                 "setsReload" -> asked = "reload" to ""
                 else -> if (p.act.isNotBlank()) web(SITE + "#sets", listOfNotNull(siteSets(game), "[data-act=\"${css(p.act)}\"]").joinToString("\n"))
             } },
@@ -143,7 +146,7 @@ fun CollectionSetsRoute(onPlay: () -> Unit, onProfile: () -> Unit, onHome: () ->
     }
     val m = model
     if (m != null) CollectionSets(m, top, act, nav, query)
-    else Waiting(top, nav, failed, "Opening every set…", "Every release will appear here.")
+    else Waiting(top, nav, failed, "Opening every set…", "Every release will appear here.") { CollectionRecovery({ failed = null; openingAttempt += 1 }, web) }
 }
 
 /**
@@ -162,11 +165,12 @@ fun CollectionSetRoute(code: String, onPlay: () -> Unit, onProfile: () -> Unit, 
                        nativeTcgCards: Boolean = false) {
     val context = LocalContext.current
     val session by Account.session.collectAsState()
+    val cache = CollectionCaches.pages(session?.userId).sets
     val revision by Decks.fullRevision.collectAsState()
     val profile by Account.profile.collectAsState()
-    if (SetsCache.code != "$game|$code") { SetsCache.code = "$game|$code"; SetsCache.set = null; SetsCache.setQ = "" }
-    var model by remember(code) { mutableStateOf(SetsCache.set) }
-    var query by remember(code) { mutableStateOf(SetsCache.setQ) }
+    if (cache.code != "$game|$code") { cache.code = "$game|$code"; cache.set = null; cache.setQ = "" }
+    var model by remember(code) { mutableStateOf(cache.set) }
+    var query by remember(code) { mutableStateOf(cache.setQ) }
     var failed by remember(code) { mutableStateOf<String?>(null) }
     var asked by remember(code) { mutableStateOf<Pair<String, String>?>(null) }
     var cards by remember(code) { mutableStateOf(listOf<CardOpen>()) }
@@ -176,14 +180,15 @@ fun CollectionSetRoute(code: String, onPlay: () -> Unit, onProfile: () -> Unit, 
     var loaded by remember(code) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val prefs = remember { context.getSharedPreferences("collection", android.content.Context.MODE_PRIVATE) }
-    fun show(j: JsonObject) { if (j.size() > 0) CollectionSetModel.parse(j).takeIf { it.game.id == game }?.let { model = it; SetsCache.set = it } }
-    LaunchedEffect(session?.userId) { if (session != null) Decks.load(context) }
-    LaunchedEffect(code, session?.userId, revision) { try {
+    fun show(j: JsonObject) { if (j.size() > 0) CollectionSetModel.parse(j).takeIf { it.game.id == game }?.let { model = it; cache.set = it } }
+    var openingAttempt by remember(session?.userId) { mutableStateOf(0) }
+    LoadCollectionCopy(session?.userId, openingAttempt) { failed = it }
+    LaunchedEffect(code, session?.userId, revision, openingAttempt) { try {
         if (!ensureCollection(context, session?.userId, session != null, revision)) return@LaunchedEffect
         show(withContext(Dispatchers.Default) { CollectionEngine.set(game, code) })
         // The view last chosen (the site keeps it in the account's settings; the app keeps it here) and the search as typed.
         prefs.getString("setView", null)?.let { show(CollectionEngine.setDo("view", it)) }
-        if (SetsCache.setQ.isNotBlank()) show(CollectionEngine.setDo("search", SetsCache.setQ))
+        if (cache.setQ.isNotBlank()) show(CollectionEngine.setDo("search", cache.setQ))
         // app.js loadSet / tcg.js openSet: every page of the set's cards, drawn as each lands (and the set index for its name and symbol).
         CollectionEngine.setLoad()
         CollectionEngine.settle(60_000, CollectionEngine.SET_MODEL, ::show)
@@ -195,8 +200,8 @@ fun CollectionSetRoute(code: String, onPlay: () -> Unit, onProfile: () -> Unit, 
         if (model == null) failed = e.message?.takeIf { it.isNotBlank() } ?: "This set couldn’t be opened here."
     } }
     LaunchedEffect(query) {
-        if (query == SetsCache.setQ) return@LaunchedEffect
-        delay(180); SetsCache.setQ = query; asked = "search" to query
+        if (query == cache.setQ) return@LaunchedEffect
+        delay(180); cache.setQ = query; asked = "search" to query
     }
     LaunchedEffect(asked) {
         val (kind, value) = asked ?: return@LaunchedEffect
@@ -280,7 +285,7 @@ fun CollectionSetRoute(code: String, onPlay: () -> Unit, onProfile: () -> Unit, 
     val m = model
     Box(Modifier.fillMaxSize()) {
         if (m != null) CollectionSet(m, top, act, nav, query)
-        else Waiting(top, nav, failed, "Opening this set…", "Its cards will appear here.")
+        else Waiting(top, nav, failed, "Opening this set…", "Its cards will appear here.") { CollectionRecovery({ failed = null; openingAttempt += 1 }, web) }
         pack?.let { first ->
             androidx.compose.runtime.key(packAsk) {
                 PackOpening(first, onNext = { withContext(Dispatchers.Default) { simPack(CollectionEngine.packAgain()) }.takeIf { it.pulls.isNotEmpty() } },

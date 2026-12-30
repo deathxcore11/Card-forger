@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import dev.cardstashy.nativeplay.account.Account
 import dev.cardstashy.nativeplay.account.Decks
 import dev.cardstashy.nativeplay.collection.CollectionEngine
+import dev.cardstashy.nativeplay.collection.WorkspaceSync
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -60,7 +61,7 @@ internal object HomeCache {
     val raw = java.util.concurrent.ConcurrentHashMap<String, String>()
     var hints: SearchHints? = null
     /** account id + workspace revision the engine holds. */
-    var loaded: String? = null
+    @Volatile var loaded: String? = null
     /** The engine holds a catalog (card names already looked up): a reload carries it over instead of the saved file. */
     var warm = false
     /** The game [hints] were drawn for. */
@@ -76,17 +77,28 @@ internal object HomeCache {
  * Puts this device's copy of the account's workspace into the engine (once per account and revision; Home and the Cards tab
  * share it). False while signed in but the account's copy has never been read here: show nothing rather than an empty collection.
  */
-internal suspend fun ensureCollection(context: android.content.Context, userId: String?, signedIn: Boolean, revision: Long, warming: Boolean = false): Boolean {
+internal suspend fun ensureCollection(context: android.content.Context, userId: String?, signedIn: Boolean, revision: Long, warming: Boolean = false): Boolean =
+    WorkspaceSync.lock.withLock { ensureCollectionLocked(context, userId, signedIn, revision, warming) }
+
+/** Caller holds WorkspaceSync.lock, including across a merge or a failed write and reload. */
+internal suspend fun ensureCollectionLocked(context: android.content.Context, userId: String?, signedIn: Boolean, revision: Long, warming: Boolean = false): Boolean {
+    if (Account.session.value?.userId != userId || signedIn != (userId != null)) return false
     // A screen wants the engine: the launch warm-up (if still running) steps aside and the engine's thread is back at normal priority.
     if (!warming && !dev.cardstashy.nativeplay.collection.CollectionWarm.wanted) { dev.cardstashy.nativeplay.collection.CollectionWarm.wanted = true; CollectionEngine.nice(false) }
-    return ensureLoaded(context, userId, signedIn, revision)
-}
-private suspend fun ensureLoaded(context: android.content.Context, userId: String?, signedIn: Boolean, revision: Long): Boolean = loadLock.withLock {
     CollectionEngine.init(context)
+    val session = CollectionCaches.pages(userId).session
+    if (loadedSession !== session) {
+        // load() replaces the workspace but leaves active searches, panels and comparison slots in the script.
+        // A new account needs a clean engine. Ordinary revisions of the same workspace keep their UI state.
+        if (loadedSession != null) CollectionEngine.restart()
+        HomeCache.loaded = null
+        HomeCache.warm = false
+        loadedSession = session
+    }
     val key = "$userId|$revision"
-    if (HomeCache.loaded == key) return@withLock true
-    val raw = withContext(Dispatchers.IO) { Decks.fullCopy(context) }
-    if (signedIn && raw == null) return false
+    if (HomeCache.loaded == key) return true
+    val raw = userId?.let { u -> withContext(Dispatchers.IO) { Decks.deviceFile(context, u).takeIf { it.isFile }?.readText() } }
+    if (Account.session.value?.userId != userId || (signedIn && raw == null)) return false
     run {
         // Deck covers come from the catalog: starting a reload from less than the engine already knows would blank them.
         val catalog = if (HomeCache.warm) CollectionEngine.catalog() else withContext(Dispatchers.IO) { catalogFile(context).takeIf { it.isFile }?.readText() }
@@ -94,18 +106,48 @@ private suspend fun ensureLoaded(context: android.content.Context, userId: Strin
         if (!HomeCache.warm) CollectionEngine.tcgCacheLoad(withContext(Dispatchers.IO) { tcgCacheFile(context).takeIf { it.isFile }?.readText() })
         // Every deck's Power from the last visit (the site's own signature decides what is still current).
         if (!HomeCache.warm) CollectionEngine.powerLoad(withContext(Dispatchers.IO) { powerFile(context).takeIf { it.isFile }?.readText() })
+        if (Account.session.value?.userId != userId) return false
         CollectionEngine.alertOwner(userId.takeIf { signedIn })
         // The daily price check runs while this account has alerts (and the setting is on).
         runCatching { dev.cardstashy.nativeplay.collection.PriceAlertDaily.sync(context, if (signedIn) CollectionEngine.alertList().size() else 0) }
         CollectionEngine.load(raw ?: "", catalog)
-        HomeCache.loaded = key; HomeCache.warm = true
+        HomeCache.warm = true
+        if (Account.session.value?.userId != userId || CollectionCaches.pages(userId).session !== session) {
+            HomeCache.loaded = null; return false
+        }
+        HomeCache.loaded = key
         // Card art saved once: each picture these cards draw is downloaded once and drawn from the phone after that (ArtKeep).
         runCatching { dev.cardstashy.nativeplay.art.ArtKeep.keep(CollectionEngine.artKeep()) }
     }
-    true
+    return Account.session.value?.userId == userId && CollectionCaches.pages(userId).session === session
 }
-/** One check-and-load at a time: a page's load can never land between a save's load and its write (CollectionWrites). */
-private val loadLock = kotlinx.coroutines.sync.Mutex()
+/** All collection tabs can be the first page opened on a new device. Keep any local page usable during refresh. */
+@Composable
+internal fun LoadCollectionCopy(owner: String?, attempt: Int, problem: (String?) -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(owner, attempt) {
+        if (owner == null || Account.session.value?.userId != owner) return@LaunchedEffect
+        val loaded = try {
+            Decks.load(context, rethrow = true)
+            true
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) { false }
+        val local = withContext(Dispatchers.IO) { Decks.deviceFile(context, owner).isFile }
+        if (!local && Account.session.value?.userId == owner) {
+            problem(if (loaded) "No collection is available on this device yet. Open the website to finish setup, then try again."
+                else "Couldn’t download your collection. Check your connection and try again.")
+        }
+    }
+}
+
+@Composable
+internal fun CollectionRecovery(retry: () -> Unit, web: (String, String?) -> Unit) {
+    SiteButton("Try again", onClick = retry)
+    SiteButton("Open website", ghost = true) { web("https://cardstashy.com/#home", null) }
+}
+
+private var loadedSession: Any? = null // accessed only under WorkspaceSync.lock
 internal fun catalogFile(context: android.content.Context) = File(context.filesDir, "collection-catalog.json")
 internal fun tcgCacheFile(context: android.content.Context) = File(context.filesDir, "collection-tcg-cache.json")
 internal fun powerFile(context: android.content.Context) = File(context.filesDir, "collection-power.json")
@@ -154,9 +196,9 @@ fun CollectionHomeRoute(onPlay: () -> Unit, onProfile: () -> Unit, web: (url: St
     val session by Account.session.collectAsState()
     val revision by Decks.fullRevision.collectAsState()
     val profile by Account.profile.collectAsState()
-    remember { CollectionGame.init(context) }
+    CollectionGame.init(context)
     val game by CollectionGame.current.collectAsState()
-    remember { LastSeen.init(context) }
+    LastSeen.init(context)
     val user = session?.userId
     val homeKey = "$user|${game.id}"
     // Home as drawn this run (by account and game), else as kept from the last launch (read below), until the engine's paint lands.

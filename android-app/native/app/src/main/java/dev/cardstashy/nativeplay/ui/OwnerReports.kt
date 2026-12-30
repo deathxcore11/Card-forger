@@ -111,7 +111,7 @@ internal object OwnerReports {
     } }
 }
 
-private val GoldInk = Color(0xFFE8B95B)
+private val GoldInk = Palette.GoldBright
 
 /** The OWNER section's one row (shown only when [OwnerReports.summary] answered). */
 internal fun ownerItems(sum: OwnerReports.Summary, open: () -> Unit): List<ConsoleItem> = listOf(
@@ -157,15 +157,15 @@ internal fun OwnerReportsScreen(onBack: () -> Unit, toast: (String) -> Unit) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp).widthIn(max = 900.dp)) {
             if (!dual && picked != null) { detail(); return@Column }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(Modifier.size(44.dp).clip(CircleShape).clickable(onClick = onBack), contentAlignment = Alignment.Center) { Text("‹", style = Site.CardTitle.copy(color = GoldInk, fontSize = 26.sp)) }
+                Box(Modifier.size(44.dp).clip(CircleShape).clickable(onClick = onBack), contentAlignment = Alignment.Center) { Text("‹", style = Site.CardTitle.copy(color = GoldInk, fontSize = 24.sp)) }
                 Text("REPORTS", style = Site.CardTitle.copy(fontWeight = FontWeight.Bold, letterSpacing = 2.sp), modifier = Modifier.weight(1f))
                 Text("Owner only", style = Site.Label.copy(color = GoldInk), modifier = Modifier.clip(RoundedCornerShape(20.dp)).border(1.dp, GoldInk.copy(alpha = .5f), RoundedCornerShape(20.dp)).padding(horizontal = 10.dp, vertical = 4.dp))
             }
             Text("Since yesterday at this time. New means first seen today.", style = Site.Meta.copy(fontSize = 13.sp), modifier = Modifier.padding(vertical = 10.dp))
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Site.Surface2).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(Rule.Radius.Button)).background(Site.Surface2).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 for ((k, label) in listOf("errors" to "Errors · ${errors?.size ?: 0}", "reports" to "Player reports · ${reports?.size ?: 0}")) {
                     val on = k == tab
-                    Box(Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(9.dp)).background(if (on) Site.Surface else Color.Transparent)
+                    Box(Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(Rule.Radius.Card)).background(if (on) Site.Surface else Color.Transparent)
                         .clickable { if (tab != k) { tab = k; picked = null } }, contentAlignment = Alignment.Center) {
                         Text(label, style = Site.Meta.copy(color = if (on) Site.Text else Site.Muted, fontWeight = FontWeight.SemiBold)) }
                 }
@@ -177,8 +177,8 @@ internal fun OwnerReportsScreen(onBack: () -> Unit, toast: (String) -> Unit) {
                 list.isEmpty() -> StateEmpty(if (tab == "errors") "No errors since yesterday." else "No open player reports.")
                 else -> for (it in list) {
                     val on = dual && it === picked
-                    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (on) Site.Surface2 else Color.Transparent)
-                        .border(if (on) 1.dp else 0.dp, if (on) GoldInk else Color.Transparent, RoundedCornerShape(14.dp)).clickable { picked = it }.padding(10.dp)) {
+                    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(Rule.Radius.Button)).background(if (on) Site.Surface2 else Color.Transparent)
+                        .border(if (on) 1.dp else 0.dp, if (on) GoldInk else Color.Transparent, RoundedCornerShape(Rule.Radius.Button)).clickable { picked = it }.padding(10.dp)) {
                         if (tab == "errors") ErrorRow(it) else ReportRow(it) }
                     Box(Modifier.fillMaxWidth().height(1.dp).background(Site.Line))
                 }
@@ -196,7 +196,7 @@ private fun ErrorRow(g: JsonObject) = with(OwnerReports) {
     Row(Modifier.fillMaxWidth().alpha(if (b(g, "seen")) .6f else 1f), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (b(g, "isNew")) Text("NEW", style = Site.Label.copy(color = Color(0xFF1B1406), fontWeight = FontWeight.Bold), modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(GoldInk).padding(horizontal = 6.dp, vertical = 2.dp))
+                if (b(g, "isNew")) Text("NEW", style = Site.Label.copy(color = TableColors.GoldInk, fontWeight = FontWeight.Bold), modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(GoldInk).padding(horizontal = 6.dp, vertical = 2.dp))
                 Text(where(g), style = Site.Label)
             }
             Text(s(g, "message"), style = Site.Body.copy(fontWeight = FontWeight.Bold))
@@ -209,7 +209,7 @@ private fun ErrorRow(g: JsonObject) = with(OwnerReports) {
 @Composable
 private fun Avatar(snap: JsonObject?, name: String, size: Int) {
     val url = OwnerReports.s(snap, "avatar_url").takeIf { it.startsWith("https://") }
-    Box(Modifier.size(size.dp).clip(CircleShape).background(Color(0xFF3A3150)), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(size.dp).clip(CircleShape).background(SheetColors.Report), contentAlignment = Alignment.Center) {
         if (url != null) coil3.compose.AsyncImage(url, null, modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
         else Text(name.take(1).uppercase(), style = Site.Body.copy(fontWeight = FontWeight.Bold))
     }
@@ -233,7 +233,7 @@ private fun ReportRow(r: JsonObject) = with(OwnerReports) {
 private fun BackTo(label: String, onClick: () -> Unit) = Text("‹ $label", style = Site.Button.copy(fontSize = 14.sp, color = GoldInk), modifier = Modifier.heightIn(min = 44.dp).clickable(onClick = onClick).padding(vertical = 12.dp))
 
 @Composable
-private fun Tile(label: String, value: String, modifier: Modifier) = Column(modifier.clip(RoundedCornerShape(12.dp)).background(Site.Surface2).padding(12.dp)) {
+private fun Tile(label: String, value: String, modifier: Modifier) = Column(modifier.clip(RoundedCornerShape(Rule.Radius.Button)).background(Site.Surface2).padding(12.dp)) {
     Text(label, style = Site.Label); Text(value, style = Site.Body.copy(fontWeight = FontWeight.Bold)) }
 
 @Composable
@@ -244,11 +244,11 @@ private fun ErrorDetail(g: JsonObject, back: (() -> Unit)?, onCopy: () -> Unit, 
         Text(s(g, "message"), style = Site.CardTitle.copy(fontWeight = FontWeight.Bold))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Tile("TIMES", "${n(g, "count")}", Modifier.weight(1f)); Tile("FIRST SEEN", ago(s(g, "firstSeen")), Modifier.weight(1f)) }
         Text(split(g), style = Site.Meta)
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).border(1.dp, Site.Line, RoundedCornerShape(14.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Rule.Radius.Button)).border(1.dp, Site.Line, RoundedCornerShape(Rule.Radius.Button)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("NEWEST, ${ago(s(g, "lastSeen"))}", style = Site.Label.copy(color = GoldInk))
             for ((k, v) in listOf("Device" to s(nw, "device"), "Screen" to s(nw, "screen"), "Last taps" to trail(nw))) if (v.isNotBlank())
                 Text(androidx.compose.ui.text.buildAnnotatedString { pushStyle(androidx.compose.ui.text.SpanStyle(color = Site.Muted)); append("$k  "); pop(); append(v) }, style = Site.Meta.copy(color = Site.Text))
-            Box(Modifier.fillMaxWidth().heightIn(max = 120.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF0B0C10)).verticalScroll(rememberScrollState()).horizontalScroll(rememberScrollState()).padding(10.dp)) {
+            Box(Modifier.fillMaxWidth().heightIn(max = 120.dp).clip(RoundedCornerShape(10.dp)).background(TableColors.MulliganBase).verticalScroll(rememberScrollState()).horizontalScroll(rememberScrollState()).padding(10.dp)) {
                 Text(s(nw, "stack"), style = Site.Label.copy(fontFamily = FontFamily.Monospace, color = Site.Text, fontSize = 11.sp)) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -268,8 +268,8 @@ private fun ReportDetail(r: JsonObject, back: (() -> Unit)?, onCopy: () -> Unit,
         Text("Reported by ${who(s(r, "reporterUsername"))} ${if (s(r, "source") == "request") "from a friend request" else "from their profile"}, ${ago(s(r, "at"))}." +
             if (b(r, "reporterBlocked")) " They also blocked $target." else "", style = Site.Body)
         if (s(r, "note").isNotBlank()) Text("“${s(r, "note")}”", style = Site.Body.copy(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic),
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Site.Surface2).padding(12.dp))
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).border(1.dp, Site.Line, RoundedCornerShape(14.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(Rule.Radius.Button)).background(Site.Surface2).padding(12.dp))
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Rule.Radius.Button)).border(1.dp, Site.Line, RoundedCornerShape(Rule.Radius.Button)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("THEIR PROFILE WHEN REPORTED", style = Site.Label.copy(color = GoldInk))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Avatar(snap, s(snap, "username").ifBlank { target }, 48)

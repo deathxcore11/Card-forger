@@ -10,7 +10,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -351,26 +350,9 @@ private fun Tools(items: List<CardPress>, act: CollectionSearchActions, screen: 
             Text(p.label, maxLines = 1, style = sans(13f, 650))
         }
     }
-    // Under 420 the four share the row; wider they keep their own width and the row scrolls if it must.
-    // Too wide for the row at a large text size: they keep their own width and the row scrolls, as the site's overflow-x does.
-    if (narrow) BoxWithConstraints(modifier.fillMaxWidth()) {
-        val room = maxWidth - gutter * 2
-        Box(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = gutter)) { GrowRow(6.dp, room, Modifier) { for (p in items) chip(p, Modifier) } }
-    }
-    else Row(modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = gutter), horizontalArrangement = Arrangement.spacedBy(8.dp)) { for (p in items) chip(p, Modifier) }
-}
-
-/** flex: 1 1 auto in one row: each child at its own width, the room left shared out evenly (and taken back evenly when short). */
-@Composable
-private fun GrowRow(gap: Dp, width: Dp, modifier: Modifier, content: @Composable () -> Unit) {
-    androidx.compose.ui.layout.Layout(content, modifier) { ms, c ->
-        val g = gap.roundToPx()
-        val natural = ms.map { it.maxIntrinsicWidth(c.maxHeight) }
-        val room = width.roundToPx() - g * (ms.size - 1).coerceAtLeast(0)
-        val extra = ((room - natural.sum()) / ms.size.coerceAtLeast(1)).coerceAtLeast(0)
-        val ps = ms.mapIndexed { i, m -> val w = (natural[i] + extra).coerceAtLeast(0); m.measure(androidx.compose.ui.unit.Constraints.fixedWidth(w).copy(minHeight = 0, maxHeight = c.maxHeight)) }
-        val h = ps.maxOfOrNull { it.height } ?: 0
-        layout(ps.sumOf { it.width } + g * (ps.size - 1).coerceAtLeast(0), h) { var x = 0; for (p in ps) { p.place(x, (h - p.height) / 2); x += p.width + g } }
+    // Keep all four actions reachable without a sideways swipe at larger text sizes.
+    FlexWrap(modifier.fillMaxWidth().padding(horizontal = gutter), if (narrow) 6.dp else 8.dp, grow = narrow, balancePairs = true) {
+        for (p in items) chip(p, Modifier)
     }
 }
 

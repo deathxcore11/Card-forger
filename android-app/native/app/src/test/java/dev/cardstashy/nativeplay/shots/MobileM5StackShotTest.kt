@@ -10,8 +10,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.longClick
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.cardstashy.nativeplay.art.CardImageTest
+import dev.cardstashy.nativeplay.engine.Card
 import dev.cardstashy.nativeplay.engine.MatchState
 import dev.cardstashy.nativeplay.engine.StackItem
 import dev.cardstashy.nativeplay.ui.Anchors
@@ -52,15 +57,106 @@ class MobileM5StackShotTest {
     private fun shot(name: String) { rule.waitForIdle(); rule.onRoot().captureRoboImage(File(System.getProperty("shotsDir"), "table-look/m5-stack-$name.png").path) }
     private fun tiles(of: MatchState) = of.players.flatMap { it.battlefield }.associate { it.id to anchors.rects.getValue("c${it.id}") }
 
-    @Test fun theStackCardIsBigMovesNoTileAndStepsAsideForATarget() {
+    @org.junit.After fun reset() {
+        dev.cardstashy.nativeplay.ui.Motion.still = false
+        CardImageTest.art = null
+    }
+
+    private fun board(inspect: (Card) -> Unit = {}, pick: (Int) -> Unit = {}) {
         dev.cardstashy.nativeplay.ui.Motion.still = true
         rule.setContent {
             CompositionLocalProvider(LocalAnchors provides anchors) {
                 Box(Modifier.fillMaxSize().background(Palette.Night)) {
-                    ForgeBoard(st, live = true, intents = TableIntents(), selectedHand = null, onSelectHand = {}, onInspect = {}, onMenu = {}, handOrder = emptyList(), onHandOrder = {})
+                    ForgeBoard(st, live = true, intents = TableIntents(stack = pick), selectedHand = null, onSelectHand = {}, onInspect = inspect, onMenu = {}, handOrder = emptyList(), onHandOrder = {})
                 }
             }
         }
+    }
+
+    @Test fun propagandaKeepsTheAttackersNamesClear() {
+        val boards = com.google.gson.JsonParser.parseString(javaClass.getResource("/forge/ask-boards.json")!!.readText()).asJsonObject
+        val payment = MatchState.parse(boards.get("propaganda").toString())!!
+        st = payment
+        board()
+        shot("propaganda")
+        val ask = anchors.rects.getValue("askline")
+        val attacking = payment.me.battlefield.filter { it.attacking }
+        assertEquals(4, attacking.size)
+        for (card in attacking) {
+            val bounds = anchors.rects.getValue("c${card.id}")
+            assertTrue("${card.name} at $bounds is covered by $ask", !ask.overlaps(bounds))
+        }
+        assertTrue("the question must fit", "askline.cut" !in anchors.rects)
+        val enchantments = payment.cpu.battlefield.filter { it.name in setOf("Propaganda", "Smothering Tithe") }
+        assertEquals(2, enchantments.size)
+        for (card in enchantments) assertTrue("${card.name} must keep its label on the back row", "name${card.id}" in anchors.rects)
+        assertEquals("one title per permanent when art is missing", 1, rule.onAllNodesWithText("Grizzly Bears", useUnmergedTree = true).fetchSemanticsNodes().size)
+        val hand = cast.me.hand.mapIndexed { i, c -> c.copy(id = 6000 + i) }
+        rule.runOnUiThread { st = payment.copy(players = payment.players.map { p -> if (p.id == payment.viewer) p.copy(hand = hand) else p }) }
+        shot("propaganda-hand")
+        val question = anchors.rects.getValue("askline")
+        for (key in hand.map { "hand${it.id}" } + payment.me.battlefield.map { "c${it.id}" } + listOf("gold", "quiet")) {
+            assertTrue("fee covers $key", !question.overlaps(anchors.rects.getValue(key)))
+        }
+    }
+
+    @Test fun inspectingAPermanentShowsItsCurrentStats() {
+        val original = base.me.battlefield.first { it.isCreature }
+        val buffed = original.copy(power = 7, toughness = 8)
+        var opened: Card? = null
+        board(inspect = { opened = it })
+        rule.waitForIdle()
+        val first = anchors.rects.getValue("c${original.id}")
+        rule.onRoot().performTouchInput { longClick(first.center) }
+        rule.waitForIdle()
+        assertEquals(original.power, opened?.power)
+        rule.runOnUiThread {
+            st = base.copy(players = base.players.map { p ->
+                p.copy(battlefield = p.battlefield.map { if (it.id == original.id) buffed else it })
+            })
+        }
+        rule.waitForIdle()
+        val tile = anchors.rects.getValue("c${original.id}")
+        rule.onRoot().performTouchInput { longClick(tile.center) }
+        rule.waitForIdle()
+        assertEquals(buffed.power, opened?.power)
+        assertEquals(buffed.toughness, opened?.toughness)
+    }
+
+    @Test fun spellLabelClearsTheHandAtEveryStackDepth() {
+        st = cast
+        board()
+        for (n in listOf(1, 2, 4, 6)) {
+            val spells = (1..n).map { i -> cast.stack.first().copy(id = 700 + i, text = "Spell $i", controller = cast.players.first { it.id != me }.id) }
+            rule.runOnUiThread { st = cast.copy(stack = spells) }
+            shot("cpu-$n")
+            val label = anchors.rects.getValue("stacklabel")
+            for (card in cast.me.hand) {
+                val handCard = anchors.rects.getValue("hand${card.id}")
+                assertTrue("depth $n, $label overlaps ${card.name} at $handCard", !label.overlaps(handCard))
+            }
+            if (n > 4) assertTrue("older cards must still be accessible", "stackmore" in anchors.rects)
+        }
+    }
+
+    @Test fun anOlderCopyOfATriggerCanStillBeTargeted() {
+        val spells = (1..6).map { i -> cast.stack.first().copy(id = 800 + i, ability = true, trigger = true) }
+        val pick = spells.last().id
+        st = cast.copy(stack = spells, inputType = "InputSelectTargets", selection = cast.selection.copy(stackTargets = setOf(pick)))
+        val picked = mutableListOf<Int>()
+        board { picked += it }
+        shot("same-target")
+        assertTrue("the prompt must leave the target list clear",
+            !anchors.rects.getValue("askline").overlaps(anchors.rects.getValue("stacklist")))
+        val item = anchors.rects["stackrow$pick"] ?: anchors.rects["stack$pick"]
+        assertTrue("the actual target must be shown even when the text is identical", item != null)
+        rule.onRoot().performTouchInput { click(item!!.center) }
+        rule.waitForIdle()
+        assertEquals(listOf(pick), picked)
+    }
+
+    @Test fun theStackCardIsBigMovesNoTileAndStepsAsideForATarget() {
+        board()
         shot("shut")
         val before = tiles(base)
         val z = ZoneLayout.of(844f, 390f)

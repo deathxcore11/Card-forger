@@ -111,7 +111,7 @@ internal fun MulliganBottom(st: MatchState, lines: MullLines, ringed: Card?, dec
                             peek: TablePeek? = null, kept: String? = null,
                             onKeep: () -> Unit, onMull: () -> Unit) {
     val hand = st.me.hand
-    Row(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF15171D), Color(0xFF0B0C10)))).padding(14.dp),
+    Row(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(TableColors.MulliganTop, TableColors.MulliganBase))).padding(14.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(Modifier.weight(1.1f).fillMaxHeight()) {
             ringed?.let { ReadingPanel(Reading("In your opening hand", it, null, Reading.Tone.NONE), Modifier.fillMaxSize().anchorRect("m.read")) }
@@ -122,19 +122,19 @@ internal fun MulliganBottom(st: MatchState, lines: MullLines, ringed: Card?, dec
             Tile("This hand", "${hand.size} cards", "$lands ${if (lands == 1) "land" else "lands"} · ${hand.size - lands} ${if (hand.size - lands == 1) "spell" else "spells"}", Modifier.anchorRect("m.hand"))
             deck?.let { Tile("Your deck", it.name, "${it.format} · ${it.count} cards", Modifier.anchorRect("m.deck")) }
             Box(Modifier.weight(1f))
-            Text(lines.caption, Modifier.fillMaxWidth(), style = small(12.5f, Color(0xFFE6DCC6), FontWeight.Medium), textAlign = TextAlign.Center, maxLines = 2)
+            Text(lines.caption, Modifier.fillMaxWidth(), style = small(12.5f, TableColors.MulliganText, FontWeight.Medium), textAlign = TextAlign.Center, maxLines = 2)
             if (peek != null && !choosing) PeekTablePill(peek, Du(1f), Modifier.align(Alignment.CenterHorizontally))
             if (yours) {
                 val shape = RoundedCornerShape(999.dp)
-                Box(Modifier.fillMaxWidth().height(46.dp).clip(shape).background(if (st.buttons.okEnabled) Brush.verticalGradient(listOf(Color(0xFFF3D27E), Color(0xFFC4903A)))
-                    else Brush.verticalGradient(listOf(Color(0x33FFFFFF), Color(0x22FFFFFF)))).clickable(enabled = st.buttons.okEnabled, onClick = onKeep).anchorRect("m.keep"),
+                Box(Modifier.fillMaxWidth().height(46.dp).clip(shape).background(if (st.buttons.okEnabled) Brush.verticalGradient(listOf(TableColors.Gold, TableColors.MulliganGold))
+                    else Brush.verticalGradient(listOf(Color.White.copy(alpha = .2f), Color.White.copy(alpha = .133f)))).clickable(enabled = st.buttons.okEnabled, onClick = onKeep).anchorRect("m.keep"),
                     contentAlignment = Alignment.Center) {
-                    Text(keepLabel(st), style = small(16f, Color(0xFF1B1408), FontWeight.ExtraBold))
+                    Text(keepLabel(st), style = small(16f, Rule.Color.CtaInk, FontWeight.ExtraBold))
                 }
                 if (!choosing) st.buttons.cancel?.takeIf { st.buttons.cancelEnabled }?.let { label ->
-                    Box(Modifier.fillMaxWidth().height(42.dp).clip(shape).background(Color(0xE60C0D12)).border(1.dp, Color(0x26FFFFFF), shape).clickable(onClick = onMull).anchorRect("m.mull"),
-                        contentAlignment = Alignment.Center) { Text(label, style = small(15f, Color(0xFFF3E9D2), FontWeight.Bold)) }
-                    lines.mullLine?.let { Text(it, Modifier.fillMaxWidth().anchorRect("m.line"), style = small(11.5f, Color(0xFFCFC6B2), FontWeight.Medium), textAlign = TextAlign.Center, maxLines = 2) }
+                    Box(Modifier.fillMaxWidth().height(42.dp).clip(shape).background(TableColors.Shade.copy(alpha = .902f)).border(1.dp, Color.White.copy(alpha = .15f), shape).clickable(onClick = onMull).anchorRect("m.mull"),
+                        contentAlignment = Alignment.Center) { Text(label, style = small(15f, TableColors.Light, FontWeight.Bold)) }
+                    lines.mullLine?.let { Text(it, Modifier.fillMaxWidth().anchorRect("m.line"), style = small(11.5f, TableColors.Subtle, FontWeight.Medium), textAlign = TextAlign.Center, maxLines = 2) }
                 }
             }
         }
@@ -143,8 +143,8 @@ internal fun MulliganBottom(st: MatchState, lines: MullLines, ringed: Card?, dec
 
 @Composable
 private fun Tile(tag: String, value: String, sub: String?, modifier: Modifier) {
-    val shape = RoundedCornerShape(12.dp)
-    Column(modifier.fillMaxWidth().clip(shape).background(Color(0xC7121620)).border(1.dp, Color(0x61E3C070), shape).padding(horizontal = 12.dp, vertical = 8.dp),
+    val shape = RoundedCornerShape(Rule.Radius.Button)
+    Column(modifier.fillMaxWidth().clip(shape).background(DeskColors.Note.copy(alpha = .78f)).border(1.dp, TableColors.GoldSoft.copy(alpha = .38f), shape).padding(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(tag.uppercase(), style = small(10f, Site.Gold, FontWeight.ExtraBold).copy(letterSpacing = 1.4.sp))
         Text(value, style = TextStyle(fontFamily = Type.Cinzel, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Site.Text), maxLines = 1, overflow = TextOverflow.Ellipsis)

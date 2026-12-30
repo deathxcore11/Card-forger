@@ -31,6 +31,13 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -356,8 +363,13 @@ fun HandFan(
                     if (newIndex >= 0) LaunchedEffect(card.id) { delay(delayMs); dealCb(); seen.add(card.id) }
                     // A card flying out keeps the slot it left from; only the others close the gap.
                     val rest = remember { FloatArray(3) }
-                    if (!isLeaving) { rest[0] = with(density) { x.toPx() }; rest[1] = with(density) { (y - if (!isLift && canPlayCb(card)) cardW * (8f / 66f) else 0.dp).toPx() }; // site: a playable card sits 8 px up
-                         rest[2] = if (isLift) 0f else t * tilt }
+                    if (!isLeaving) {
+                        // On the bottom display a playable card must stay below the reading panel and below a lifted card.
+                        val ready = if (flatLift) BOTTOM_LIFT / 2 else cardW * (8f / 66f)
+                        rest[0] = with(density) { x.toPx() }
+                        rest[1] = with(density) { (y - if (!isLift && canPlayCb(card)) ready else 0.dp).toPx() }
+                        rest[2] = if (isLift) 0f else t * tilt
+                    }
                     val ax by rememberSpring(rest[0], fromX, delayMs)
                     val ay by rememberSpring(rest[1], fromY, delayMs)
                     val ar by rememberSpring(rest[2], if (newIndex >= 0) 20f else null, delayMs)
@@ -390,7 +402,19 @@ fun HandFan(
                         alpha = if (card.id == backId || drawFx?.drawHides(card.id) == true) 0f else if (isLeaving) 1f - f * f else 1f - (1f - HOLD_DIM) * down
                     }.then(if (handAnchors != null && !isLeaving) Modifier.onGloballyPositioned { places[card.id] = it; handAnchors.putRect("hand${card.id}", it.boundsInRoot()) } else Modifier.onGloballyPositioned { places[card.id] = it })
                         .onFocusChanged { if (it.isFocused) focus = card.id else if (focus == card.id && dragging == null) focus = null }
-                        .padActs(padHere).matchPadTap(padSource, padFocus) { current.firstOrNull { it.id == card.id }?.let { padPress(it) } }) {
+                        .then(if (isLeaving) Modifier else Modifier.padActs(padHere)
+                            .matchPadTap(padSource, padFocus) { current.firstOrNull { it.id == card.id }?.let { padPress(it) } }
+                            .semantics(mergeDescendants = true) {
+                                role = Role.Button
+                                contentDescription = card.name
+                                selected = card.id == raised
+                                onClick(label = padWord) {
+                                    current.firstOrNull { it.id == card.id && it.id != leaving }?.let { padPress(it); true } ?: false
+                                }
+                                onLongClick(label = "Inspect") {
+                                    current.firstOrNull { it.id == card.id && it.id != leaving }?.let { holdCb(it); true } ?: false
+                                }
+                            })) {
                         CardFace(card, cardW, cardH, mark = markOf(card))
                         val shade by androidx.compose.animation.core.animateFloatAsState(if (!isDrag && !isLift && shaded(card)) 1f else 0f, if (Motion.still) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(160), label = "shade")
                         if (shade > 0f) Box(Modifier.matchParentSize().graphicsLayer { alpha = shade }.clip(RoundedCornerShape(cardW * (5f / 66f))).background(RESPONSE_SHADE))
@@ -401,7 +425,7 @@ fun HandFan(
                                 val q = overPulse.value; if (q < 1f) { val g = 10.dp.toPx() * q
                                     drawRoundRect(HOLD_GOLD.copy(alpha = .9f * (1f - q)), Offset(-g, -g), androidx.compose.ui.geometry.Size(size.width + 2 * g, size.height + 2 * g), androidx.compose.ui.geometry.CornerRadius(rad.x + g), style = androidx.compose.ui.graphics.drawscope.Stroke(3.dp.toPx() * (1f - q) + 1f)) } }.anchorRect("holdring")) }
                         // T7: the bottom screen's lift is a thicker ring (ice, with a white edge), not a bigger card.
-                        if (isLift && flatLift) Box(Modifier.matchParentSize().border(3.dp, Color(0xFF5CC8FF), RoundedCornerShape(cardW * (6f / 66f)))
+                        if (isLift && flatLift) Box(Modifier.matchParentSize().border(3.dp, TableColors.Ice, RoundedCornerShape(cardW * (6f / 66f)))
                             .padding(3.dp).border(1.5.dp, Color.White.copy(alpha = .85f), RoundedCornerShape(cardW * (5f / 66f))).anchorRect("b.lift"))
                         // .play-match-card[data-forge-blocked]::after: bottom 8, #140d0be8, #ff9a7a77 hairline, #ffd4c6 700 11px.
                         // Explains itself E1: one plate on the lifted card, the cost as single pips (the part your open mana covers lit)
@@ -470,7 +494,7 @@ internal const val REFUSE_MS = 160; internal const val REFUSE_DP = 7f
 /** The shake at [q] (0..1) of its time: -1..1, two full swings, back at rest at the end. */
 internal fun refuseShake(q: Float): Float = if (q <= 0f || q >= 1f) 0f else sin(q * 4f * PI.toFloat()) * (1f - q)
 internal const val HOLD_LEAN_MAX = 18f
-internal val HOLD_ICE = Color(0xFF5CC8FF); internal val HOLD_GOLD = Color(0xFFF3D27E)
+internal val HOLD_ICE = TableColors.Ice; internal val HOLD_GOLD = TableColors.Gold
 /**
  * The carried card's lean (degrees) after one more move: it leans the way it travels, 18 degrees at 1.2 dp a millisecond or more,
  * eased toward that so a jitter of the finger does not flick it. [was] is the lean before; [dpPerMs] the sideways speed.
@@ -481,13 +505,13 @@ internal fun holdLean(was: Float, dpPerMs: Float): Float = (was * .6f + (dpPerMs
 @Composable
 internal fun WhyPlate(why: String, short: Affordability.ManaShort?, cardW: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(cardW * (9f / 66f))
-    androidx.compose.foundation.layout.Column(modifier.widthIn(max = cardW * .9f).clip(shape).background(Color(0xE8140D0B)).border(1.dp, Color(0x77FF9A7A), shape)
+    androidx.compose.foundation.layout.Column(modifier.widthIn(max = cardW * .9f).clip(shape).background(TableColors.HoldShade.copy(alpha = .91f)).border(1.dp, TableColors.Ember.copy(alpha = .467f), shape)
         .padding(horizontal = cardW * (5f / 66f), vertical = cardW * (3f / 66f)), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(cardW * (2.5f / 66f))) {
         short?.let { ManaShortPips(it, cardW) }
         val size = cardW.value * 8f / 66f
         androidx.compose.material3.Text(why, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            style = androidx.compose.ui.text.TextStyle(fontFamily = Type.Sans, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = size.sp, lineHeight = (size * 1.15f).sp, color = Color(0xFFFFD4C6)))
+            style = androidx.compose.ui.text.TextStyle(fontFamily = Type.Sans, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = size.sp, lineHeight = (size * 1.15f).sp, color = TableColors.HoldText))
     }
 }
 
@@ -500,11 +524,11 @@ internal fun ManaShortPips(short: Affordability.ManaShort, cardW: androidx.compo
         short.pips.forEachIndexed { i, p ->
             val c = Offset(step * i + d / 2, d / 2)
             if (p.paid) drawCircle(pipColor(p.symbol), d / 2, c)
-            else drawCircle(Color(0xFFFF9A7A), d / 2 - d / 12, c, style = androidx.compose.ui.graphics.drawscope.Stroke(d / 8, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(d / 3.2f, d / 5))))
+            else drawCircle(TableColors.Ember, d / 2 - d / 12, c, style = androidx.compose.ui.graphics.drawscope.Stroke(d / 8, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(d / 3.2f, d / 5))))
         }
     }
 }
 
 internal fun pipColor(symbol: String): Color = when (symbol.uppercase()) {
-    "W" -> Color(0xFFF3ECD0); "U" -> Color(0xFF9FD3F2); "B" -> Color(0xFFB7ADB4); "R" -> Color(0xFFF2A58C); "G" -> Color(0xFFA9D6B0); else -> Color(0xFFC9C4BC)
+    "W" -> TableColors.ManaWhite; "U" -> TableColors.ManaBlue; "B" -> TableColors.ManaBlack; "R" -> TableColors.ManaRed; "G" -> Color(0xFFA9D6B0); else -> Color(0xFFC9C4BC)
 }

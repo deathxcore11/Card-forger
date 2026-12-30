@@ -40,10 +40,11 @@ import kotlinx.coroutines.withContext
 /** The deck page drawn last, so coming back to the same deck paints at once. */
 /** The next page of Magic deck [deckId] (of [game]) opens on [tab] (app.js go(`#deck/<id>/<tab>`); Matchups and Upgrade lab are Power). */
 internal fun deckOpensOn(game: String, deckId: String, tab: String) {
-    DeckCache.id = "$game:$deckId"; DeckCache.model = null; DeckCache.q = ""; DeckCache.bench = null
-    DeckCache.tab = if (tab == "upgrade" || tab == "matchups") "engine" else tab.ifBlank { "cards" }
+    val cache = CollectionCaches.pages(Account.session.value?.userId).deck
+    cache.id = "$game:$deckId"; cache.model = null; cache.q = ""; cache.bench = null
+    cache.tab = if (tab == "upgrade" || tab == "matchups") "engine" else tab.ifBlank { "cards" }
 }
-private object DeckCache {
+internal class DeckCache {
     var id: String? = null
     var model: CollectionDeckModel? = null
     var q = ""
@@ -80,16 +81,17 @@ fun CollectionDeckRoute(deckId: String, onPlay: () -> Unit, onProfile: () -> Uni
     val context = LocalContext.current
     val searchTab = LocalCollectionSearch.current
     val session by Account.session.collectAsState()
+    val cache = CollectionCaches.pages(session?.userId).deck
     val revision by Decks.fullRevision.collectAsState()
     val profile by Account.profile.collectAsState()
-    if (DeckCache.id != game.id + ":" + deckId) { DeckCache.id = game.id + ":" + deckId; DeckCache.model = null; DeckCache.q = ""; DeckCache.tab = "cards"; DeckCache.bench = null }
+    if (cache.id != game.id + ":" + deckId) { cache.id = game.id + ":" + deckId; cache.model = null; cache.q = ""; cache.tab = "cards"; cache.bench = null }
     // A deck of yours is edited in Deck Bench (specs/deck-editor-native.md), in all three games.
     val benched = bench
-    val bench = remember(deckId) { DeckCache.bench ?: BenchUi().also { it.tab = DeckCache.tab; DeckCache.bench = it } }
+    val bench = remember(deckId) { cache.bench ?: BenchUi().also { it.tab = cache.tab; cache.bench = it } }
     /** The Bench's browser: the collection's cards (CollectionEngine.benchPool). */
     var pool by remember(deckId) { mutableStateOf<com.google.gson.JsonArray?>(null) }
-    var model by remember(deckId) { mutableStateOf(DeckCache.model) }
-    var deckTab by remember(deckId) { mutableStateOf(DeckCache.tab) }
+    var model by remember(deckId) { mutableStateOf(cache.model) }
+    var deckTab by remember(deckId) { mutableStateOf(cache.tab) }
     /** Magic's Deck review sheet (app.js A.deckReview) open over the page. */
     var review by remember(deckId) { mutableStateOf(false) }
     /** The open tab's body when it is the site's markup (CollectionEngine.deckPanel), as its listeners leave it. */
@@ -98,13 +100,14 @@ fun CollectionDeckRoute(deckId: String, onPlay: () -> Unit, onProfile: () -> Uni
     var tbuild by remember(deckId) { mutableStateOf<TierBuildModel?>(null) }
     /** The collection is loaded in the engine (ensureCollection) and the page drawn once: a tab's body can be asked for. */
     var ready by remember(deckId) { mutableStateOf(false) }
-    var query by remember(deckId) { mutableStateOf(DeckCache.q) }
+    var query by remember(deckId) { mutableStateOf(cache.q) }
     var failed by remember(deckId) { mutableStateOf<String?>(null) }
     /** A control waiting for the site's handler (kind to value), applied on the engine's thread. */
     var asked by remember(deckId) { mutableStateOf<Pair<String, String>?>(null) }
     /** The card pages open over the deck, the last on top (a card opened from a card goes back to it). */
     var cards by remember(deckId) { mutableStateOf(listOf<CardOpen>()) }
-    LaunchedEffect(session?.userId) { if (session != null) Decks.load(context) }
+    var openingAttempt by remember(session?.userId) { mutableStateOf(0) }
+    LoadCollectionCopy(session?.userId, openingAttempt) { failed = it }
     val prefs = remember { context.getSharedPreferences("collection", android.content.Context.MODE_PRIVATE) }
     // The site keeps each game's deck view (settings.displayModes[game].deck); the app keeps them here.
     val viewPref = if (game == CardGame.MTG) "deckView" else "deckView-" + game.id
@@ -112,16 +115,16 @@ fun CollectionDeckRoute(deckId: String, onPlay: () -> Unit, onProfile: () -> Uni
     val painted = remember(deckId) { java.util.concurrent.atomic.AtomicReference<String?>(null) }
     suspend fun paint() {
         // The search as typed and the view last chosen (the site keeps the view in the account's settings; the app keeps it here).
-        val o = com.google.gson.JsonObject().apply { addProperty("search", DeckCache.q); prefs.getString(viewPref, null)?.let { addProperty("view", it) }; addProperty("tab", deckTab) }
+        val o = com.google.gson.JsonObject().apply { addProperty("search", cache.q); prefs.getString(viewPref, null)?.let { addProperty("view", it) }; addProperty("tab", deckTab) }
         // The page as the engine drew it: unchanged (the 1.2 s repaint mostly is), the model and the Bench stay as they are.
         // The text is kept only once its model is on screen: a paint cancelled on the way back would otherwise leave it skipped.
         val (m, raw) = withContext(Dispatchers.Default) {
             val j = CollectionEngine.deck(game.id, deckId, o); val raw = j.toString()
             if (raw == painted.get() && model != null) null else CollectionDeckModel.parse(j) to raw
         } ?: return
-        model = m; DeckCache.model = m; painted.set(raw)
+        model = m; cache.model = m; painted.set(raw)
     }
-    LaunchedEffect(deckId, session?.userId, revision) { try {
+    LaunchedEffect(deckId, session?.userId, revision, openingAttempt) { try {
         if (!ensureCollection(context, session?.userId, session != null, revision)) return@LaunchedEffect
         paint(); ready = true
         coroutineScope {
@@ -136,8 +139,8 @@ fun CollectionDeckRoute(deckId: String, onPlay: () -> Unit, onProfile: () -> Uni
     } }
     // Typing waits a beat before it searches (I.deckSearch).
     LaunchedEffect(query) {
-        if (query == DeckCache.q) return@LaunchedEffect
-        delay(180); DeckCache.q = query
+        if (query == cache.q) return@LaunchedEffect
+        delay(180); cache.q = query
         if (HomeCache.loaded != null) runCatching { paint() }
     }
     // A save (here, from a card page over this one, or its Undo): the page is read again, as app.js commit draws it again.
@@ -153,10 +156,10 @@ fun CollectionDeckRoute(deckId: String, onPlay: () -> Unit, onProfile: () -> Uni
         val (kind, value) = asked ?: return@LaunchedEffect
         if (HomeCache.loaded != null) runCatching {
             val m = withContext(Dispatchers.Default) { CollectionDeckModel.parse(CollectionEngine.deckDo(game.id, deckId, kind, value)) }
-            model = m; DeckCache.model = m; painted.set(null)
+            model = m; cache.model = m; painted.set(null)
             // A.tDeckFind: the results land when the card source answers; the page draws again as they come in.
             if (m.find?.busy == true) CollectionEngine.settle(15_000, "Collection.tdeckModel()") { j ->
-                if (j.has("id")) CollectionDeckModel.parse(j).let { n -> model = n; DeckCache.model = n; painted.set(null) }
+                if (j.has("id")) CollectionDeckModel.parse(j).let { n -> model = n; cache.model = n; painted.set(null) }
             }
         }
         asked = null
@@ -209,8 +212,8 @@ fun CollectionDeckRoute(deckId: String, onPlay: () -> Unit, onProfile: () -> Uni
                     val made = r.get("made")?.takeIf { it.isJsonPrimitive }?.asString?.takeIf { it.startsWith("{") }?.let { com.google.gson.JsonParser.parseString(it).asJsonObject } ?: return@act
                     val id = made.get("deck")?.asString ?: return@act; val to = made.get("tab")?.asString.orEmpty()
                     tbuild = null
-                    DeckCache.id = "${game.id}:$id"; DeckCache.model = null; DeckCache.q = ""; DeckCache.bench = null
-                    DeckCache.tab = if (to == "matchups" || to == "upgrade") (if (tcg) "insights" else "engine") else to.ifBlank { "cards" }
+                    cache.id = "${game.id}:$id"; cache.model = null; cache.q = ""; cache.bench = null
+                    cache.tab = if (to == "matchups" || to == "upgrade") (if (tcg) "insights" else "engine") else to.ifBlank { "cards" }
                     onDeck?.invoke(id) ?: web(site + (if (tcg) "#tdeck/" else "#deck/") + android.net.Uri.encode(id), null)
                 } }
                 // A.tRandomDeck: a random card's Build a deck (openDeckFlow), in place of this sheet.
@@ -289,7 +292,7 @@ fun CollectionDeckRoute(deckId: String, onPlay: () -> Unit, onProfile: () -> Uni
     }
     // A tab (tcg.js A.tDeckTab): the page again with it open, and its body from the site's markup; the rest open the website's tab.
     LaunchedEffect(deckTab, ready) {
-        DeckCache.tab = deckTab; bench.tab = deckTab
+        cache.tab = deckTab; bench.tab = deckTab
         if (!ready || HomeCache.loaded == null) return@LaunchedEffect
         runCatching { paint() }
         if (deckTab == "cards") { panel = null; return@LaunchedEffect }
@@ -400,6 +403,7 @@ fun CollectionDeckRoute(deckId: String, onPlay: () -> Unit, onProfile: () -> Uni
         Column(Modifier.weight(1f).fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(if (failed != null) "Your saved data is protected" else "Opening your deck…", style = Site.CardTitle.copy(fontWeight = FontWeight.ExtraBold, fontSize = 18.sp), textAlign = TextAlign.Center)
             Text(failed ?: "Its cards will appear here.", style = Site.Meta.copy(color = Site.Muted), textAlign = TextAlign.Center)
+            if (failed != null) CollectionRecovery({ failed = null; openingAttempt += 1 }, web)
         }
         nav(false)
     }

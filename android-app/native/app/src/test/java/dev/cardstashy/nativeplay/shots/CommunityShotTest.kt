@@ -28,6 +28,8 @@ import java.io.File
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w390dp-h844dp-xxhdpi")
 class CommunityShotTest {
+    @org.junit.After fun reset() { Community.clear(); dev.cardstashy.nativeplay.ui.Motion.still = false }
+    @org.junit.Before fun start() { dev.cardstashy.nativeplay.account.Account.setForTest(null, null); Community.clear() }
     @get:Rule val rule = createComposeRule()
 
     private val overview = """{"people":[

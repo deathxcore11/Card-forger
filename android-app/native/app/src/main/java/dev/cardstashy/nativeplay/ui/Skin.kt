@@ -72,10 +72,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
@@ -87,6 +91,8 @@ import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -302,11 +308,19 @@ fun ModePill(mode: Mode, onSwitch: () -> Unit) {
     val halves = remember { Array(Mode.entries.size) { mutableStateOf(Offset.Zero) } }
     val from = remember { (BarMemory.at["mode"] ?: mode.ordinal).coerceIn(0, Mode.entries.lastIndex) }
     val at = remember { androidx.compose.animation.core.Animatable(from.toFloat()) }
-    androidx.compose.runtime.LaunchedEffect(mode) { BarMemory.at["mode"] = mode.ordinal
+    androidx.compose.runtime.LaunchedEffect(mode, still) { BarMemory.at["mode"] = mode.ordinal
         if (still) at.snapTo(mode.ordinal.toFloat()) else at.animateTo(mode.ordinal.toFloat(), androidx.compose.animation.core.spring(.78f, 460f)) }
+    // Draw the background and the text mask from the same two measured edges. No recomposition on animation frames.
+    fun highlight(): Offset {
+        val a = halves.first().value
+        val b = halves.last().value
+        if (a.y <= 0f || b.y <= 0f) return Offset.Zero
+        return a + (b - a) * at.value.coerceIn(0f, 1f)
+    }
     Row(Modifier.height(44.dp).liquidGlass(22.dp, bevel = 9.dp, ink = .70f).drawBehind {
-        val a = halves[0].value; val b = halves[halves.lastIndex].value; if (a.y <= 0f || b.y <= 0f) return@drawBehind
-        val k = at.value; val x = 4.dp.toPx() + a.x + (b.x - a.x) * k; val w = a.y + (b.y - a.y) * k; val top = 4.dp.toPx(); val h = size.height - 2 * top
+        val gold = highlight()
+        if (gold.y <= 0f) return@drawBehind
+        val x = 4.dp.toPx() + gold.x; val w = gold.y; val top = 4.dp.toPx(); val h = size.height - 2 * top
         drawRoundRect(Brush.verticalGradient(listOf(Color(0xFFF7DC98), Color(0xFFD9A84C), Color(0xFFBF8B34)), top, top + h), Offset(x, top), androidx.compose.ui.geometry.Size(w, h), androidx.compose.ui.geometry.CornerRadius(h / 2))
         drawRoundRect(Brush.verticalGradient(listOf(Color(0xCCFFF6DA), Color(0x00FFF6DA)), top, top + h * .6f), Offset(x + .5.dp.toPx(), top + .5.dp.toPx()), androidx.compose.ui.geometry.Size(w - 1.dp.toPx(), h - 1.dp.toPx()),
             androidx.compose.ui.geometry.CornerRadius(h / 2), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
@@ -316,8 +330,20 @@ fun ModePill(mode: Mode, onSwitch: () -> Unit) {
             val on = m == mode
             val label = if (m == Mode.PLAY) "Play" else "Collection"
             Box(Modifier.fillMaxHeight().onGloballyPositioned { halves[m.ordinal].value = Offset(it.positionInParent().x, it.size.width.toFloat()) }.clip(RoundedCornerShape(20.dp))
-                .clickable(enabled = !on, onClick = onSwitch).semantics { contentDescription = label }.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
-                Text(label, style = TextStyle(fontFamily = Site.Manrope, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = if (on) Color(0xFF1B1406) else Color(0xE6F1F3F6)))
+                .clickable(enabled = !on, role = Role.Tab, onClick = onSwitch).semantics { contentDescription = label; selected = on }
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    val gold = highlight()
+                    if (gold.y > 0f) drawRoundRect(
+                        color = Color(0xFF1B1406),
+                        topLeft = Offset(gold.x - halves[m.ordinal].value.x, 0f),
+                        size = androidx.compose.ui.geometry.Size(gold.y, size.height),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2),
+                        blendMode = BlendMode.SrcAtop
+                    )
+                }.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+                Text(label, maxLines = 1, softWrap = false, style = TextStyle(fontFamily = Site.Manrope, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = Color(0xE6F1F3F6)))
             }
         }
     }

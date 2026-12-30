@@ -1,5 +1,6 @@
 package dev.cardstashy.nativeplay.collection
 
+import dev.cardstashy.nativeplay.SavedInputs
 import com.google.gson.JsonObject
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -23,7 +24,7 @@ class AnswerEngineTest {
     @Test fun questionsAreAnsweredFromTheAppsOwnData() = runBlocking {
         assumeTrue(bundle.isFile)
         CollectionEngine.store = CollectionEngine.MemoryStore()
-        CollectionEngine.initFrom(bundle); CollectionEngine.restart()
+        CollectionEngine.initFrom(bundle, SavedInputs.wiki("1999 World Championships") { SavedInputs.WORLDS }); CollectionEngine.restart()
         CollectionEngine.load(JsonObject(), null)
         var ai = 0
         CollectionEngine.answerForTest = { url -> if (url.contains("/api/ai/")) { ai++; 500 to "{}" } else null }
@@ -110,7 +111,7 @@ class AnswerEngineTest {
             assertEquals("answer", CollectionEngine.searchAsks("mtg", "can a creature attack the turn it enters"))
             assertNull(ask("lightning bolt")); assertNull(ask(""))
             assertEquals("no AI was asked", 0, ai)
-        } finally { CollectionEngine.answerForTest = null }
+        } finally { CollectionEngine.answerForTest = null; CollectionEngine.initFrom(bundle) }
     }
     /**
      * Seen on a phone in 0.4.72: "best red deck" answered with a blue deck, the word "red" dropped. Every word is now used or the
@@ -240,8 +241,10 @@ class AnswerEngineTest {
 
         // "white mono standard deck": either a mono-white list is in today's feed and is named, or the answer says none is, shows the
         // closest lists, and builds one. Which of the two depends on the day's feed; both are checked by what the card shows.
-        val seen = mutableListOf<JsonObject>()
-        m = CollectionEngine.searchAnswer("mtg", "white mono standard deck", JsonObject(), 60_000, 150_000) { seen += it }!!
+        var sawBuilder = false
+        m = CollectionEngine.searchAnswer("mtg", "white mono standard deck", JsonObject(), 60_000, 150_000) {
+            if (it.o("answer")?.list("rows")?.any { r -> r.s("label") == "Building" } == true) sawBuilder = true
+        }!!
         println("PLAIN[white mono standard deck] ${m.toString().take(3000)}")
         a = m.o("answer")!!
         assertTrue(a.toString(), a["ok"].asBoolean)
@@ -249,7 +252,7 @@ class AnswerEngineTest {
         if (a.s("strong").startsWith("No mono-white Standard deck")) {
             assertTrue(a.s("strong"), Regex("among the \\d+ tournament lists").containsMatchIn(a.s("strong")))
             // While the builder worked, the card already said so (never a bare "Looking…" for the whole build).
-            assertTrue(seen.any { it.o("answer")?.list("rows")?.any { r -> r.s("label") == "Building" } == true })
+            assertTrue(sawBuilder)
             val rows = a.list("rows")
             assertTrue("the built deck's rows: $rows", rows.size >= 6 && Regex("^\\d+ cards · \\d+ lands").containsMatchIn(rows[0].s("value")))
             assertTrue(rows[0].s("label"), rows[0].s("label").startsWith("Mono-white Standard"))

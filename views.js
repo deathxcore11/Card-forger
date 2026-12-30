@@ -64,7 +64,7 @@ import { binderShelf } from "./binders.js";
 // Screen renderers. Each returns HTML for #content; interaction is wired by
 // data-act / data-change / data-input attributes handled centrally in app.js.
 import { metaState, MTG_META_FORMATS, DEFAULT_MTG_META_FORMAT, allCachedMeta } from "./meta.js";
-import { mtgPower, powerPanel, powerChip, shownPower, powerReadiness, powerPageHtml } from "./power.js";
+import { mtgPower, powerPanel, powerChip, powerEligibility, shownPower, powerReadiness, powerPageHtml } from "./power.js";
 import { factBox, overviewFacts } from "./facts.js";
 import { ensureTcgPrices } from "./mtg-tcgprice.js";
 import { S, meta, inv, deckById, currentDeck, priceOf } from "./store.js";
@@ -199,12 +199,13 @@ export function deckTile(d, wide = false, {playSelection = null} = {}) {
   // on a deck tile. The size line counts the main deck against the format, like the deck page.
   const rows = rowsFor(d), t = comparisonTotals(rows), main = sumQty(d.cards), side = sumQty(d.side || []),
     cover = coverOf(d),
+    commander = d.commander ? meta(d.commander) : null,
     target = formatOf(d).size,
     owned = t.copies ? t.covered / t.copies : 0;
   return `<button class="deck-tile ${wide ? "wide" : ""}" ${typeof playSelection==='boolean' ? `data-act="playSelectDeck" data-play-deck="${esc(d.id)}" aria-pressed="${playSelection}" aria-label="Select ${esc(d.name)}"` : `data-act="go" data-to="#deck/${esc(d.id)}"`}>
     <span class="tile-art">${img(cover, d.name)}</span>
     <span class="tile-shade"></span>
-    <span class="tile-top"><span class="deck-format-stack"><span class="chip dark deck-format-emblem">${formatEmblem(formatOf(d))}${esc(formatOf(d).name)}</span>${deckBoxMarkup(d,{images:d.cards.slice(0,3).map(r=>cardImage(meta(r.name)))})}</span>${colorDots(meta(d.commander))}</span>
+    <span class="tile-top"><span class="deck-format-stack"><span class="chip dark deck-format-emblem">${formatEmblem(formatOf(d))}${esc(formatOf(d).name)}</span>${deckBoxMarkup(d,{images:d.cards.slice(0,3).map(r=>cardImage(meta(r.name)))})}</span>${Array.isArray(commander?.color_identity) ? colorDots(commander) : ""}</span>
     <span class="tile-body">
       <b>${esc(d.name)}</b>
       <small>${esc(formatOf(d).commander ? d.commander || "No commander yet" : mtgPower(d).plan)} · ${main}/${target}${side ? ` · ${side} sideboard` : ""}</small>
@@ -1625,7 +1626,7 @@ function powerHub(d, pw, p, issues) {
     up = `<section class="pwp-card" id="pwpUpgrades">${ownHead}${swaps.map((s, i) => `<div class="pwp-sw"><span class="o">${esc(s.cardOut)}</span><i>→</i><span class="n">${esc(s.cardIn)}</span><small>${esc(s.reason)}</small><button class="btn ghost pwp-btn" data-act="applyFormatUpgrade" data-i="${i}">Swap 1 copy</button></div>`).join("")}${count === fm.size ? `<button class="btn pwp-btn" data-act="suggestFormatUpgrades" ${B.busy ? "disabled" : ""}>${swaps.length ? "↻ Refresh" : "Find paired upgrades"}</button>` : ""}<details class="pwp-more"><summary>${count < fm.size ? "Fill open slots and compare budgets" : "Complete this list and compare budgets"}</summary>${fillAnyPanel(d, fm, count)}</details></section>`;
   }
   const foot = `Estimates from this list: ${g ? g.runs.toLocaleString() + " solitaire trials, " : ""}${pw.sims?.length ? "3,000 shuffles, " : ""}tournament lists. Not match results. Rules checks: <b class="${issues.length ? "warn-text" : "ok-text"}">${issues.length ? issues.length + " to fix" : "pass"}</b>`;
-  return powerPageHtml({ score, tier: tier.word, plan: pw.plan || pw.lens || "", sub: score == null ? "Power unavailable until the checks pass" : tier.sub, chips, drivers, tempo, wins, meta: metaInfo, risks, curve, upgrades: up, foot, coach: C, fieldCard, game: "mtg" });
+  return powerPageHtml({ score, tier: tier.word, plan: pw.plan || pw.lens || "", sub: score == null ? powerEligibility(pw).reason : tier.sub, chips, drivers, tempo, wins, meta: metaInfo, risks, curve, upgrades: up, foot, coach: C, fieldCard, game: "mtg" });
 }
 
 function deckEngine(d) {

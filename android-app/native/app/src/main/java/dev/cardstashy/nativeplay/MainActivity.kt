@@ -103,27 +103,28 @@ private sealed interface Screen {
     /** The Quick Play or Practice lobby (style "quick" or "practice"). */
     data class Lobby(val style: String) : Screen
     data object SignIn : Screen
-    data object Collection : Screen
+    sealed interface CollectionPage : Screen
+    data object Collection : CollectionPage
     /** Collection's Cards tab (its card list; the rest of its pages are still the website's). */
-    data object CollectionCards : Screen
+    data object CollectionCards : CollectionPage
     /** Collection's Decks tab (My decks; a deck page and the other tabs are still the website's). */
-    data object CollectionDecks : Screen
+    data object CollectionDecks : CollectionPage
     /** A deck's page, its Cards tab (its other tabs are still the website's). */
     /** A deck's page; [game] "ygo" / "ptcg" for a Yu-Gi-Oh! or Pokémon deck (tcg.js #tdeck). */
-    data class CollectionDeck(val id: String, val game: String = "mtg") : Screen
+    data class CollectionDeck(val id: String, val game: String = "mtg") : CollectionPage
     /** Every set of a game (the site's #sets). */
-    data class CollectionSets(val game: String = "mtg") : Screen
+    data class CollectionSets(val game: String = "mtg") : CollectionPage
     /** The Search tab for a game (the site's #search). */
-    data class CollectionSearch(val game: String = "mtg") : Screen
+    data class CollectionSearch(val game: String = "mtg") : CollectionPage
     /** The Rules page (#rules) for a game. */
     /** [ref]: a judge's citation to open on the page (its title and quoted words shown in its place if the page can't open it). */
-    data class CollectionRules(val game: String = "mtg", val learn: Boolean = false, val ref: com.google.gson.JsonObject? = null, val refTitle: String = "", val refQuote: String = "") : Screen
+    data class CollectionRules(val game: String = "mtg", val learn: Boolean = false, val ref: com.google.gson.JsonObject? = null, val refTitle: String = "", val refQuote: String = "") : CollectionPage
     /** The Wiki page (#wiki, #wiki/<topic>) for a game. */
-    data class CollectionWiki(val game: String = "mtg", val topic: String = "") : Screen
+    data class CollectionWiki(val game: String = "mtg", val topic: String = "") : CollectionPage
     /** The Scan tab (the site's #scan) for a game. */
-    data class CollectionScan(val game: String = "mtg") : Screen
+    data class CollectionScan(val game: String = "mtg") : CollectionPage
     /** One set's page (the site's #set/<code or id>). */
-    data class CollectionSet(val code: String, val game: String = "mtg") : Screen
+    data class CollectionSet(val code: String, val game: String = "mtg") : CollectionPage
     /** Play's own collection (the Trunk) with its card view. */
     data object Trunk : Screen
     /** Play decks: the list, precons and Paste a list. */
@@ -146,6 +147,9 @@ private sealed interface Screen {
 }
 
 class MainActivity : ComponentActivity() {
+    private var networkCallback: android.net.ConnectivityManager.NetworkCallback? = null
+    private var padWatch: AutoCloseable? = null
+
     /** Run at the screen's top refresh rate (120 Hz on the AYN Thor and most flagships) at its current resolution: foil, card
      *  lean and the table animate every frame the panel can show. Android still drops it for battery saver on its own. */
     private fun fastestRefresh() = runCatching {
@@ -170,8 +174,22 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         fastestRefresh()
         // The card database starts loading as the app opens, so it is ready before Quick Play is.
+        // Forge installs a process-wide reporter that returns after a fatal exception. Keep Android's
+        // original handling on the UI thread so a dead main loop cannot leave a frozen window.
+        val uiThread = android.os.Looper.getMainLooper().thread
+        if (uiThread.uncaughtExceptionHandler === uiThread.threadGroup) {
+            Thread.getDefaultUncaughtExceptionHandler()?.let { uiThread.uncaughtExceptionHandler = it }
+        }
         ForgeService.prepare(this)
-        Account.init(this); Account.onCleared = { dev.cardstashy.nativeplay.ui.WebSession.clear() }; dev.cardstashy.nativeplay.ui.AppSettings.init(this); dev.cardstashy.nativeplay.ui.Aura.init(this); dev.cardstashy.nativeplay.ui.TableEmotes.init(this); dev.cardstashy.nativeplay.ui.MatchMenu.init(this); Thread { dev.cardstashy.nativeplay.ui.BoardIcons.get(applicationContext, "tapped") }.start(); CardArt.init(this); CardArt.oracleOf = { dev.cardstashy.nativeplay.engine.ForgeService.oracleName(it) }; dev.cardstashy.nativeplay.engine.MatchState.shownName = CardArt::shown; dev.cardstashy.nativeplay.engine.MatchState.shownIn = CardArt::shownIn; Speed.init(this)
+        Account.init(this)
+        val app = applicationContext
+        Account.onCleared = {
+            dev.cardstashy.nativeplay.play.Progress.clear()
+            dev.cardstashy.nativeplay.account.Decks.clear()
+            dev.cardstashy.nativeplay.collection.ScanWeb.reset()
+            dev.cardstashy.nativeplay.ui.WebSession.clear(app)
+        }
+        dev.cardstashy.nativeplay.ui.AppSettings.init(this); dev.cardstashy.nativeplay.ui.Aura.init(this); dev.cardstashy.nativeplay.ui.TableEmotes.init(this); dev.cardstashy.nativeplay.ui.MatchMenu.init(this); Thread { dev.cardstashy.nativeplay.ui.BoardIcons.get(applicationContext, "tapped") }.start(); CardArt.init(this); CardArt.oracleOf = { dev.cardstashy.nativeplay.engine.ForgeService.oracleName(it) }; dev.cardstashy.nativeplay.engine.MatchState.shownName = CardArt::shown; dev.cardstashy.nativeplay.engine.MatchState.shownIn = CardArt::shownIn; Speed.init(this)
         // Gap audit S3: the return link finishes the Google or email-link sign-in waiting for it (never logged); signed in, as Log in does.
         lifecycleScope.launch {
             dev.cardstashy.nativeplay.account.AuthReturn.pending.collect { r ->
@@ -179,18 +197,22 @@ class MainActivity : ComponentActivity() {
                 dev.cardstashy.nativeplay.account.AuthReturn.pending.value = null
                 val e = Account.finishReturn(r)
                 if (e != null) dev.cardstashy.nativeplay.ui.CollectionWrites.show(e)
-                else { dev.cardstashy.nativeplay.account.Decks.clear(); dev.cardstashy.nativeplay.account.Decks.load(this@MainActivity); dev.cardstashy.nativeplay.play.Progress.clear() }
+                else dev.cardstashy.nativeplay.account.Decks.load(this@MainActivity)
             }
         }
         dev.cardstashy.nativeplay.play.Progress.init(this); dev.cardstashy.nativeplay.play.SetFacts.init(this); dev.cardstashy.nativeplay.play.CardFacts.init(this); dev.cardstashy.nativeplay.play.DeckEngine.init(this); dev.cardstashy.nativeplay.play.RandomBuild.init(this); dev.cardstashy.nativeplay.collection.ScanWeb.init(this); dev.cardstashy.nativeplay.play.CraftRarity.init(this)
         dev.cardstashy.nativeplay.play.CardData.warm(this); dev.cardstashy.nativeplay.ui.PackSfx.warm(this)
         // Offline play: when a network comes back, matches finished without signal are sent (the server still decides rewards).
-        runCatching { (getSystemService(CONNECTIVITY_SERVICE) as android.net.ConnectivityManager).registerDefaultNetworkCallback(object : android.net.ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: android.net.Network) { kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch { dev.cardstashy.nativeplay.play.Progress.flushQueue() }
+        val callback = object : android.net.ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: android.net.Network) { lifecycleScope.launch { dev.cardstashy.nativeplay.play.Progress.flushQueue() }
                 // Collection saves made without signal go to the account now (cloud.js: the online event starts a sync).
                 dev.cardstashy.nativeplay.collection.WorkspaceSync.kick(applicationContext) }
-        }) }
-        dev.cardstashy.nativeplay.ui.Pad.watch(this); dev.cardstashy.nativeplay.ui.PadCursor.attach(window.decorView); dev.cardstashy.nativeplay.ui.DualScreen.init(this)
+        }
+        runCatching {
+            getSystemService(android.net.ConnectivityManager::class.java)?.registerDefaultNetworkCallback(callback)
+            networkCallback = callback
+        }
+        dev.cardstashy.nativeplay.ui.DualScreen.init(this)
         dev.cardstashy.nativeplay.ui.CollectionWrites.init()
         // Collection's engine starts a moment after the first frame (not while Play's Home is drawing), so Collection opens at once.
         window.decorView.post { dev.cardstashy.nativeplay.collection.CollectionWarm.start(this) }
@@ -226,12 +248,31 @@ class MainActivity : ComponentActivity() {
         dev.cardstashy.nativeplay.collection.ScanWeb.attach(this)
     }
 
-    override fun onDestroy() { dev.cardstashy.nativeplay.play.RandomBuild.detach(this); dev.cardstashy.nativeplay.collection.ScanWeb.detach(this); super.onDestroy() }
+    override fun onDestroy() {
+        networkCallback?.let { callback -> runCatching { getSystemService(android.net.ConnectivityManager::class.java)?.unregisterNetworkCallback(callback) } }
+        networkCallback = null
+        dev.cardstashy.nativeplay.play.RandomBuild.detach(this)
+        dev.cardstashy.nativeplay.collection.ScanWeb.detach(this)
+        super.onDestroy()
+    }
     override fun onNewIntent(intent: android.content.Intent) { super.onNewIntent(intent); setIntent(intent); TestHooks.read(intent); dev.cardstashy.nativeplay.account.AuthReturn.take(intent) }
 
     override fun onResume() { super.onResume(); Updater.resumed(this); dev.cardstashy.nativeplay.collection.WorkspaceSync.kick(this) }
-    override fun onStart() { super.onStart(); dev.cardstashy.nativeplay.play.RandomBuild.hidden = false; dev.cardstashy.nativeplay.ui.DualScreen.attach(this) }
-    override fun onStop() { super.onStop(); dev.cardstashy.nativeplay.play.RandomBuild.hidden = true; dev.cardstashy.nativeplay.ui.DualScreen.detach(this) }
+    override fun onStart() {
+        super.onStart()
+        padWatch = dev.cardstashy.nativeplay.ui.Pad.watch(this)
+        dev.cardstashy.nativeplay.ui.PadCursor.attach(window.decorView)
+        dev.cardstashy.nativeplay.play.RandomBuild.hidden = false
+        dev.cardstashy.nativeplay.ui.DualScreen.attach(this)
+    }
+    override fun onStop() {
+        padWatch?.close()
+        padWatch = null
+        dev.cardstashy.nativeplay.ui.PadCursor.detach(window.decorView)
+        dev.cardstashy.nativeplay.play.RandomBuild.hidden = true
+        dev.cardstashy.nativeplay.ui.DualScreen.detach(this)
+        super.onStop()
+    }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); dev.cardstashy.nativeplay.ui.PadPrompts.windowFocused = hasFocus }
 
@@ -242,6 +283,9 @@ class MainActivity : ComponentActivity() {
      * (sent on as d-pad centre, which every clickable answers), B goes back. Not every pad's key map
      * gives these fallbacks, so the app maps them itself. The left stick moves focus like the d-pad.
      */
+    // This is Activity's public override. AndroidX Core restricts its implementation on
+    // ComponentActivity, but unhandled keys still have to reach the superclass.
+    @android.annotation.SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
         dev.cardstashy.nativeplay.ui.MenuIdle.input(android.os.SystemClock.uptimeMillis())
         if (dev.cardstashy.nativeplay.ui.LmPad.key(event) || dev.cardstashy.nativeplay.ui.DsPad.key(event)) return true // Lost Memories open: the pad plays the game (ui/LmPad.kt)
@@ -371,7 +415,8 @@ private fun App(activity: MainActivity) {
     // One Back for the whole app, like the site's appBack(): the topmost layer closes first (a pack, a card,
     // each screen's own handler), then screens return along the app's own trail; Home is the root, where Back leaves.
     val trail = remember { androidx.compose.runtime.mutableStateListOf<Screen>(Screen.Home) }
-    val lobbies = remember { HashMap<String, dev.cardstashy.nativeplay.ui.LobbyModel>() }
+    val presenceUser = Account.session.collectAsState().value?.userId
+    val lobbies = remember(presenceUser) { HashMap<String, dev.cardstashy.nativeplay.ui.LobbyModel>() }
     val screen = trail.last()
     fun go(s: Screen) { if (s == Screen.Home) { trail.clear(); trail += Screen.Home } else if (trail.last() != s) trail += s }
     fun back() { if (trail.size > 1) trail.removeAt(trail.lastIndex) }
@@ -418,16 +463,24 @@ private fun App(activity: MainActivity) {
     androidx.compose.runtime.CompositionLocalProvider(dev.cardstashy.nativeplay.ui.LocalShopNav provides { tab -> go(Screen.Shop(tab)) }, dev.cardstashy.nativeplay.ui.LocalShopSetNav provides { code -> go(Screen.Shop("sets", code)) }, dev.cardstashy.nativeplay.ui.LocalPlayDecksNav provides { if (screen != Screen.PlayDecks) go(Screen.PlayDecks) },
         dev.cardstashy.nativeplay.ui.LocalCollectionSearch provides searchOpen) {
     // The Play theme root: every Play screen draws dark whatever the theme setting says; Collection and the shell follow it.
-    remember { dev.cardstashy.nativeplay.ui.AppSettings.playSide = { presenceWhere(trail.last()).view == "play" } }
+    DisposableEffect(trail) {
+        val settings = dev.cardstashy.nativeplay.ui.AppSettings
+        val playSide = { presenceWhere(trail.last()).view == "play" }
+        settings.playSide = playSide
+        onDispose { if (settings.playSide === playSide) settings.playSide = { false } }
+    }
     dev.cardstashy.nativeplay.ui.PageStage(PageSpot(screen, trail.size), { from, to -> pageMove(from as PageSpot, to as PageSpot) }) {
+    // Forget remembered collection forms on an account change without restarting a match or the sign-in form.
+    androidx.compose.runtime.key(if (screen is Screen.Match || screen == Screen.SignIn) null else presenceUser) {
     when (val s = screen) {
         Screen.Home -> {
             LaunchedEffect(Unit) { activity.inGame(false) }
             // app.js renderPlayPage → warmPlayRandom: random decks start building in the background while Play is open.
-            val warmUser = dev.cardstashy.nativeplay.account.Account.session.collectAsState().value?.userId
+            val warmUser = presenceUser
             LaunchedEffect(warmUser) { dev.cardstashy.nativeplay.play.RandomBuild.warm(lobbies.values.firstOrNull()?.format ?: "Commander", warmUser) }
             dev.cardstashy.nativeplay.ui.PlayHomeRoute(
-                onQuickPlay = { go(Screen.Decks) }, onLobby = { if (LOBBY_LIVE) go(Screen.Lobby(it)) else go(Screen.Decks) }, onCollection = { go(Screen.Collection) },
+                onDemo = { go(Screen.Match(it)) }, onQuickPlay = { go(Screen.Decks) },
+                onLobby = { if (LOBBY_LIVE) go(Screen.Lobby(it)) else go(Screen.Decks) }, onCollection = { go(Screen.Collection) },
                 onSignIn = { go(Screen.SignIn) }, onWeb = { go(Screen.Web(it)) }, onTrunk = { go(Screen.Trunk) }, onDecks = { go(Screen.PlayDecks) }, onAchievements = { go(Screen.Achievements(it)) }, onStory = { go(Screen.Story()) }, onShop = { t, set -> go(Screen.Shop(t, set)) },
                 onQuickWith = { id -> if (LOBBY_LIVE) { lobbies.getOrPut("quick") { dev.cardstashy.nativeplay.ui.LobbyModel("quick") }.quickWith(id); go(Screen.Lobby("quick")) } else go(Screen.Decks) },
                 onQuickNow = { pick -> LOBBY_LIVE && online(activity) && run { go(Screen.Match(pick())); true } },
@@ -596,14 +649,19 @@ private fun App(activity: MainActivity) {
     }
     }
     }
-    // Live achievement toasts (drawn over the app in setContent): at the table they sit just under the status bar; a tap opens the deed's tab.
+    }
+    // Opening a page would dispose the table, including its running engine. At the table the pill only dismisses.
     // Rich presence (play-presence.js): what the app shows now, beats only while the app is in front.
     androidx.compose.runtime.SideEffect { dev.cardstashy.nativeplay.play.Presence.where = presenceWhere(screen) }
-    val presenceUser = dev.cardstashy.nativeplay.account.Account.session.collectAsState().value?.userId
     LaunchedEffect(presenceUser) { if (presenceUser != null) dev.cardstashy.nativeplay.play.Presence.start() else dev.cardstashy.nativeplay.play.Presence.stop() }
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_START) { dev.cardstashy.nativeplay.play.Presence.shown(true) }
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { dev.cardstashy.nativeplay.play.Presence.visible = false }
-    androidx.compose.runtime.SideEffect { dev.cardstashy.nativeplay.ui.AchievementToasts.overTable = screen is Screen.Match; dev.cardstashy.nativeplay.ui.AchievementToasts.open = { tab -> go(Screen.Achievements(tab)) } }
+    androidx.compose.runtime.SideEffect {
+        dev.cardstashy.nativeplay.ui.AchievementToasts.overTable = screen is Screen.Match
+        dev.cardstashy.nativeplay.ui.AchievementToasts.open = { tab ->
+            if (trail.lastOrNull() !is Screen.Match) go(Screen.Achievements(tab))
+        }
+    }
     // System bar icons follow the theme the page draws in (enableEdgeToEdge's default follows the system's night mode, not ours):
     // dark icons on Light; Play is always dark (U12: a white clock on the Light rail).
     val lightBars = dev.cardstashy.nativeplay.ui.AppSettings.theme == "light"
@@ -620,6 +678,7 @@ private fun MatchFlow(activity: MainActivity, asked: Pick, onHome: () -> Unit, o
     val context = LocalContext.current
     val t0 = remember { SystemClock.elapsedRealtime() }
     var setup by remember { mutableStateOf<QuickPlay.Setup?>(null) }
+    val matchOwner = remember { Account.session.value?.userId }
     // Pressed on Play home: the versus screen is up at once and the opponent joins it, chosen ahead or in a moment.
     var pick by remember { mutableStateOf(asked) }
     LaunchedEffect(Unit) {
@@ -636,7 +695,8 @@ private fun MatchFlow(activity: MainActivity, asked: Pick, onHome: () -> Unit, o
     // Story: the intro scene plays over the match as it loads (a rematch has none). The table stays behind the scene, so
     // nothing of the match shows and the CPU cannot act (Forge waits on your keep) until the scene ends or is skipped.
     val story = (pick as? Pick.Table)?.story
-    val outcome = remember { dev.cardstashy.nativeplay.ui.StoryOutcome() }
+    var round by remember { mutableIntStateOf(0) }
+    val outcome = remember(round) { dev.cardstashy.nativeplay.ui.StoryOutcome() }
     var scene by remember { mutableStateOf(story?.let { c -> (if (c.firstVisit) c.intro else emptyList()) + (c.battle.get("scene")?.takeIf { it.isJsonArray }?.asJsonArray?.map { it.asJsonObject } ?: emptyList()) +
         (if (c.seat == "villain") c.battle.get("villainScene")?.takeIf { it.isJsonArray }?.asJsonArray?.map { it.asJsonObject } ?: emptyList() else emptyList()) }?.takeIf { it.isNotEmpty() }) }
     val sceneOn = scene != null && setup !is QuickPlay.Setup.Unknown && setup !is QuickPlay.Setup.Failed
@@ -649,7 +709,7 @@ private fun MatchFlow(activity: MainActivity, asked: Pick, onHome: () -> Unit, o
         is QuickPlay.Setup.Unknown -> { LaunchedEffect(Unit) { activity.inGame(false) }; Problem("Forge doesn’t know ${if (s.names.size == 1) "this card" else "these ${s.names.size} cards"} yet",
             s.names.joinToString("\n") + "\n\nThis deck can’t be played until they’re added to the rules. Pick another deck for now.", onDecks) }
         is QuickPlay.Setup.Failed -> { LaunchedEffect(Unit) { activity.inGame(false) }; Problem("Couldn’t start the match", s.reason, onDecks) }
-        is QuickPlay.Setup.Ready -> Table(activity, s, t0, onHome, pick, beat, holdForScene = sceneOn, outcome = outcome)
+        is QuickPlay.Setup.Ready -> Table(activity, s, t0, onHome, pick, beat, matchOwner, round, { round++ }, holdForScene = sceneOn, outcome = outcome)
     }
     VersusScreen(beat)
     if (story != null) {
@@ -663,13 +723,12 @@ private fun MatchFlow(activity: MainActivity, asked: Pick, onHome: () -> Unit, o
 }
 
 @Composable
-private fun Table(activity: MainActivity, s: QuickPlay.Setup.Ready, t0: Long, onHome: () -> Unit, pick: Pick, beat: dev.cardstashy.nativeplay.ui.VersusBeat, holdForScene: Boolean = false, outcome: dev.cardstashy.nativeplay.ui.StoryOutcome? = null) {
-    var round by remember { mutableIntStateOf(0) }
+private fun Table(activity: MainActivity, s: QuickPlay.Setup.Ready, t0: Long, onHome: () -> Unit, pick: Pick, beat: dev.cardstashy.nativeplay.ui.VersusBeat, matchOwner: String?, round: Int, rematch: () -> Unit, holdForScene: Boolean = false, outcome: dev.cardstashy.nativeplay.ui.StoryOutcome? = null) {
     key(round) {
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
         val bubbles = remember { (pick as? Pick.Table)?.story?.let { dev.cardstashy.nativeplay.play.StoryBubbles(it.battle, it.seat) } }
-        val controller = remember { MatchController(scope, s.input, (pick as? Pick.Friend)?.let { f -> { dev.cardstashy.nativeplay.match.RemoteSession(f.matchId) } }).apply { onFinished = { st, f, ms -> reportMatch(context, pick, st, f, ms, conceded); (pick as? Pick.Table)?.story?.let { c -> outcome?.let { o -> storyFinished(scope, context, c, st, f, o, bubbles) } } }; if (round == 0) opening = s.opening } }
+        val controller = remember { MatchController(scope, s.input, (pick as? Pick.Friend)?.let { f -> { dev.cardstashy.nativeplay.match.RemoteSession(f.matchId, token = { matchOwner?.let { Account.tokenFor(it) } }) } }).apply { onFinished = { st, f, ms -> reportMatch(context, pick, st, f, ms, conceded, matchOwner); if (matchOwner == Account.session.value?.userId) (pick as? Pick.Table)?.story?.let { c -> outcome?.let { o -> storyFinished(scope, context, c, st, f, o, bubbles) } } }; if (round == 0) opening = s.opening } }
         var versus by remember { mutableStateOf(round == 0) }
         DisposableEffect(Unit) { activity.inGame(true); controller.start(); onDispose { controller.close() } }
         if (round == 0) LaunchedEffect(Unit) {
@@ -719,7 +778,7 @@ private fun Table(activity: MainActivity, s: QuickPlay.Setup.Ready, t0: Long, on
         else if (!versus && !holdForScene) Box {
           LaunchedEffect(Unit) { beat.open() }
           androidx.compose.runtime.CompositionLocalProvider(dev.cardstashy.nativeplay.ui.LocalLessonGlow provides (lessons?.glow ?: emptySet()), dev.cardstashy.nativeplay.ui.LocalVersusBeat provides beat) {
-          TableScreen(controller, onHome = onHome, onRematch = { round++ }, resultNote = outcome?.note, cpuPlate = s.cpu, youPlate = s.you,
+          TableScreen(controller, onHome = onHome, onRematch = if (pick is Pick.Friend) null else rematch, resultNote = outcome?.note, cpuPlate = s.cpu, youPlate = s.you,
             mat = (pick as? Pick.Table)?.story?.let { c -> remember { dev.cardstashy.nativeplay.ui.StoryMats.forBattle(context, c.act, c.battle.get("slot")?.takeIf { it.isJsonPrimitive }?.asInt, c.battle.get("kind")?.takeIf { it.isJsonPrimitive }?.asString) } },
             storyMusic = (pick as? Pick.Table)?.story?.let { dev.cardstashy.nativeplay.audio.TableMusic.StoryMusic(it.act, it.battle.get("mood")?.takeIf { m -> m.isJsonPrimitive }?.asString, it.battle.get("kind")?.takeIf { m -> m.isJsonPrimitive }?.asString) })
           }
@@ -809,21 +868,22 @@ private fun online(context: android.content.Context): Boolean = runCatching {
     cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
 }.getOrDefault(true)
 
-private fun reportMatch(context: android.content.Context, pick: Pick, st: dev.cardstashy.nativeplay.engine.MatchState, f: dev.cardstashy.nativeplay.play.MatchFacts, durationMs: Long?, conceded: Boolean) {
+private fun reportMatch(context: android.content.Context, pick: Pick, st: dev.cardstashy.nativeplay.engine.MatchState, f: dev.cardstashy.nativeplay.play.MatchFacts, durationMs: Long?, conceded: Boolean, user: String?) {
     val outcome = when { st.draw -> "draw"; st.winnerPlayerId == null -> return; st.winnerPlayerId == st.viewer -> "win"; else -> "loss" }
     val table = pick as? Pick.Table
     val me = st.players.firstOrNull { it.id == st.viewer }; val them = st.players.firstOrNull { it.id != st.viewer }
     // play-match-record.js recordMatch (matchRow): this device's record. Quick Play, Story and friend matches are the site's 'quick'.
-    runCatching { dev.cardstashy.nativeplay.play.MatchRecord.record(context, dev.cardstashy.nativeplay.account.Account.session.value?.userId, outcome, pick.raw,
+    val mode = if (table == null || table.quick || table.story != null) "quick" else "practice"
+    runCatching { dev.cardstashy.nativeplay.play.MatchRecord.record(context, user, outcome, pick.raw,
         table?.cpu ?: com.google.gson.JsonObject().apply { addProperty("name", "Friend's deck") }, pick.format,
-        if (table == null || table.quick || table.story != null) "quick" else "practice", f.ownFirst, st.turn.takeIf { it > 0 }, me?.life, them?.life, durationMs, conceded && outcome == "loss") }
+        mode, f.ownFirst, st.turn.takeIf { it > 0 }, me?.life, them?.life, durationMs, conceded && outcome == "loss") }
     // basicColours: the basic lands in your main deck.
     val map = mapOf("plains" to "W", "island" to "U", "swamp" to "B", "mountain" to "R", "forest" to "G")
     val got = (pick.raw.getAsJsonArray("cards") ?: com.google.gson.JsonArray()).mapNotNull { e -> val o = e as? com.google.gson.JsonObject ?: return@mapNotNull null
         if (o.get("board")?.takeIf { it.isJsonPrimitive }?.asString == "side") null else map[(o.get("name")?.asString ?: "").lowercase().removePrefix("snow-covered ")] }.toSet()
     val facts = f.snapshot(f.ownFirst)
     kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
-        dev.cardstashy.nativeplay.play.Progress.reportMatch(mode = if (table == null || table.quick) "quick" else "practice", outcome = outcome, format = pick.format,
+        dev.cardstashy.nativeplay.play.Progress.reportMatch(mode = mode, user = user, outcome = outcome, format = pick.format,
             turns = st.turn.takeIf { it > 0 }, life = me?.life, opponentLife = them?.life, onPlay = f.ownFirst, durationMs = durationMs,
             colors = "WUBRG".filter { it.toString() in got }, seats = st.players.size.takeIf { it > 0 }, difficulty = table?.level ?: "Medium", facts = facts)
     }

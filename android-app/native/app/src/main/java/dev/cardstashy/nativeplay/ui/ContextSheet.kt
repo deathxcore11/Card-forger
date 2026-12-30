@@ -56,9 +56,9 @@ fun ContextSheet(kind: String, name: String, meta: String?, art: String?, groups
     androidx.compose.runtime.LaunchedEffect(Unit) { Feel.perform(view, "tap") }
     PadScreen(remember { PadActs(b = "Close", opaque = true) })
     // The scrim and the card's tap-catcher are touch-only: the d-pad skips them (no ring, nothing to press).
-    Box(Modifier.fillMaxSize().scrimIn(Color(0xB3000000)).focusProperties { canFocus = false }.clickable(remember { MutableInteractionSource() }, null, onClick = onClose), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().scrimIn(Color.Black.copy(alpha = .7f)).focusProperties { canFocus = false }.clickable(remember { MutableInteractionSource() }, null, onClick = onClose), contentAlignment = Alignment.Center) {
         Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp).widthIn(max = 460.dp).fillMaxWidth()
-            .leaves(Leave.BACK, Color(0xB3000000)).comes(Leave.BACK).clip(RoundedCornerShape(24.dp)).background(Site.Surface).border(1.dp, Site.Line, RoundedCornerShape(24.dp))
+            .leaves(Leave.BACK, Color.Black.copy(alpha = .7f)).comes(Leave.BACK).clip(RoundedCornerShape(24.dp)).background(Site.Surface).border(1.dp, Site.Line, RoundedCornerShape(24.dp))
             .focusProperties { canFocus = false }.clickable(remember { MutableInteractionSource() }, null) {}.verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (art != null) heroPainter(homeArt(art))?.let { p -> androidx.compose.foundation.Image(p, null, contentScale = ContentScale.Crop,

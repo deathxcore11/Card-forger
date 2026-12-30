@@ -95,6 +95,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -357,7 +358,7 @@ const val SPLIT_MAX = .80f
 
 private object B {
     val Bg = Color(0xFF0D0F14); val Panel = Color(0xFF151821); val Glass = Color(0xC7161922); val Line = Color(0x17FFFFFF)
-    val Fg = Color(0xFFECEAE4); val Mute = Color(0xFF9B9CA8); val Gold = Color(0xFFE5C47E); val Gold2 = Color(0xFFB8924A); val Coral = Color(0xFFFF7A6A)
+    val Fg = PlayColors.CardFace; val Mute = Color(0xFF9B9CA8); val Gold = PlayColors.DeckEdge; val Gold2 = Color(0xFFB8924A); val Coral = Color(0xFFFF7A6A)
     val GoldBtn = Brush.verticalGradient(listOf(Color(0xFFF0D9A0), Color(0xFFB8924A)))
     val GoldInk = Color(0xFF1A1405)
 }
@@ -577,7 +578,7 @@ fun DeckBench(m: BenchModel, ui: BenchUi, a: BenchActions, actionRow: (@Composab
             val img = heroPainter(drag.image.let(homeArt))
             val d = LocalDensity.current
             Box(Modifier.offset { IntOffset((drag.pos.x - with(d) { 48.dp.toPx() }).roundToInt(), (drag.pos.y - with(d) { 100.dp.toPx() }).roundToInt()) }
-                .size(96.dp, 134.dp).rotate(-4f).scale(1.06f).shadow(26.dp, CARD, ambientColor = Color(0xFFE5C47E), spotColor = Color(0xB3000000)).clip(CARD).background(B.Panel)) {
+                .size(96.dp, 134.dp).rotate(-4f).scale(1.06f).shadow(26.dp, CARD, ambientColor = PlayColors.DeckEdge, spotColor = Color(0xB3000000)).clip(CARD).background(B.Panel)) {
                 if (img != null) Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             }
         }
@@ -635,7 +636,7 @@ private fun Hero(m: BenchModel, a: BenchActions, compact: Boolean, ui: BenchUi, 
     val breathe = if (Motion.still) null else rememberInfiniteTransition(label = "breathe").animateFloat(1f, 1.035f, infiniteRepeatable(tween(20_000), RepeatMode.Reverse), label = "b")
     Box(Modifier.padding(start = if (compact) 8.dp else 10.dp, end = if (compact) 8.dp else 10.dp, top = 6.dp).fillMaxWidth()
         .then(if (drag != null) Modifier.onGloballyPositioned { drag.hero = it.boundsInRoot().translate(-drag.origin) } else Modifier)
-        .shadow(14.dp, shape, spotColor = Color.Black).clip(shape).background(B.Panel).border(if (over) 2.dp else 1.dp, if (over) B.Gold else Color(0x47E5C47E), shape)) {
+        .shadow(14.dp, shape, spotColor = Color.Black).clip(shape).background(B.Panel).border(if (over) 2.dp else 1.dp, if (over) B.Gold else PlayColors.DeckEdge.copy(alpha = .28f), shape)) {
         if (art != null) Image(art, null, Modifier.matchParentSize().graphicsLayer { val k = 1.08f * (breathe?.value ?: 1f); scaleX = k; scaleY = k }, contentScale = ContentScale.Crop, alignment = BiasAlignment(0f, -.4f))
         Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color(if (compact) 0x260A0B0F else 0x660A0B0F), .78f to Color(0xE00A0B0F))))
         Column(Modifier.fillMaxWidth().padding(start = if (compact) 10.dp else 12.dp, end = if (compact) 10.dp else 12.dp, top = if (compact) 6.dp else 8.dp, bottom = if (compact) 8.dp else 10.dp),
@@ -697,7 +698,7 @@ private fun Hero(m: BenchModel, a: BenchActions, compact: Boolean, ui: BenchUi, 
         }
         if (can) Box(Modifier.matchParentSize().background(Color(0x99000000)).drawBehind {
             if (!over) drawRoundRect(B.Gold.copy(alpha = .6f), style = Stroke(2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx()))), cornerRadius = CornerRadius(18.dp.toPx()))
-            else drawRect(Brush.radialGradient(listOf(Color(0x40E5C47E), Color.Transparent), radius = size.maxDimension * .7f))
+            else drawRect(Brush.radialGradient(listOf(PlayColors.DeckEdge.copy(alpha = .25f), Color.Transparent), radius = size.maxDimension * .7f))
         }, contentAlignment = Alignment.BottomCenter) {
             Text("Deck art", style = f(14f, 800, B.Gold), modifier = Modifier.padding(bottom = 12.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xD90A0B0F)).padding(horizontal = 14.dp, vertical = 6.dp))
         }
@@ -772,8 +773,8 @@ private fun RowScope.StatCell(value: String, label: String, color: Color, divide
 @Composable
 private fun SaveButton(m: BenchModel, save: () -> Unit, label: String, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(99.dp)
-    Box(modifier.heightIn(min = 44.dp).shadow(if (m.canSave) 8.dp else 0.dp, shape, spotColor = Color(0xB3E5C47E)).clip(shape)
-        .background(if (m.canSave) B.GoldBtn else SolidColor(Color(0x33E5C47E))).clickable(enabled = m.canSave && !m.busy, onClick = save)
+    Box(modifier.heightIn(min = 44.dp).shadow(if (m.canSave) 8.dp else 0.dp, shape, spotColor = PlayColors.DeckEdge.copy(alpha = .7f)).clip(shape)
+        .background(if (m.canSave) B.GoldBtn else SolidColor(PlayColors.DeckEdge.copy(alpha = .2f))).clickable(enabled = m.canSave && !m.busy, onClick = save)
         .semantics { role = Role.Button }.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
         Text(if (m.busy) "Saving…" else label, style = f(15f, 800, if (m.canSave) B.GoldInk else B.Mute), maxLines = 1, softWrap = false)
     }
@@ -783,7 +784,7 @@ private fun SaveButton(m: BenchModel, save: () -> Unit, label: String, modifier:
 @Composable
 private fun HeroGhost(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, gold: Boolean = false, enabled: Boolean = true) {
     val shape = RoundedCornerShape(99.dp)
-    Box(modifier.heightIn(min = 44.dp).clip(shape).background(Color(0x8C08090C)).border(1.dp, Color(0x59E5C47E), shape).clickable(enabled = enabled, onClick = onClick)
+    Box(modifier.heightIn(min = 44.dp).clip(shape).background(Color(0x8C08090C)).border(1.dp, PlayColors.DeckEdge.copy(alpha = .35f), shape).clickable(enabled = enabled, onClick = onClick)
         .semantics { role = Role.Button }.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
         Text(label, style = f(15f, 700, if (!enabled) B.Mute else if (gold) B.Gold else B.Fg), maxLines = 1, softWrap = false)
     }
@@ -804,8 +805,8 @@ private fun PowerBadge(m: BenchModel, open: (() -> Unit)? = null) = PowerChip(m.
 /** The deck's Power chip (the number in its gold box, then its label and tier or bracket); the deck page and the Quick Play tiles draw this one. */
 @Composable
 internal fun PowerChip(power: String?, label: String, tier: String, modifier: Modifier = Modifier) = Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-    Text(power ?: "—", style = f(15f, 800, B.Gold), maxLines = 1, softWrap = false, modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0x1FE5C47E))
-        .border(1.dp, Color(0x8CE5C47E), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 1.dp))
+    Text(power ?: "—", style = f(15f, 800, B.Gold), maxLines = 1, softWrap = false, modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(PlayColors.DeckEdge.copy(alpha = .12f))
+        .border(1.dp, PlayColors.DeckEdge.copy(alpha = .55f), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 1.dp))
     Column {
         Text(label, style = f(11f, 600, Color(0xFFDDDDDD), line = 12f))
         if (tier.isNotEmpty()) Text(tier, style = f(11f, 700, B.Gold, line = 12f), maxLines = 1, softWrap = false)
@@ -858,7 +859,7 @@ private fun Dock(m: BenchModel, ui: BenchUi, a: BenchActions, drag: Drag, action
         .shadow(if (glow) 0.dp else 12.dp, shape, spotColor = Color.Black).clip(shape)
         .background(B.Glass).background(Brush.verticalGradient(listOf(Color(0x0FFFFFFF), Color(0x04FFFFFF))))
         .border(if (glow) 2.dp else 1.dp, if (glow) B.Gold else B.Line, shape)
-        .drawBehind { if (glow) drawRect(Brush.radialGradient(listOf(Color(0x2EE5C47E), Color.Transparent), radius = size.maxDimension * .7f)) }) {
+        .drawBehind { if (glow) drawRect(Brush.radialGradient(listOf(PlayColors.DeckEdge.copy(alpha = .18f), Color.Transparent), radius = size.maxDimension * .7f)) }) {
         // The deck header's curve on every size (Magic): a tap on a bar filters the browser to that mana value; the list's Type / Mana
         // order beside it. Beside the browser it stays put; on a phone it is the list's first row, so it scrolls away and the cards get the room.
         val curveRow: (@Composable () -> Unit)? = if (!m.colorFilter) null else ({
@@ -928,10 +929,10 @@ private fun FoldedDock(m: BenchModel, ui: BenchUi, a: BenchActions, onFilter: ()
 
 @Composable
 private fun ViewSwitch(ui: BenchUi, bare: Boolean = false) {
-    Row(Modifier.then(if (bare) Modifier else Modifier.clip(RoundedCornerShape(12.dp)).background(Color(0x40000000)).border(1.dp, B.Line, RoundedCornerShape(12.dp))).padding(2.dp)) {
+    Row(Modifier.then(if (bare) Modifier else Modifier.clip(RoundedCornerShape(Rule.Radius.Button)).background(Color(0x40000000)).border(1.dp, B.Line, RoundedCornerShape(Rule.Radius.Button))).padding(2.dp)) {
         for ((k, label) in VIEWS) {
             val on = ui.view == k
-            Box(Modifier.size(44.dp).clip(RoundedCornerShape(9.dp)).then(if (on) Modifier.background(Color(0x29E5C47E)) else Modifier)
+            Box(Modifier.size(44.dp).clip(RoundedCornerShape(Rule.Radius.Card)).then(if (on) Modifier.background(PlayColors.DeckEdge.copy(alpha = .16f)) else Modifier)
                 .clickable { ui.view = k }.semantics { contentDescription = label; role = Role.RadioButton; selected = on }, contentAlignment = Alignment.Center) {
                 SiteIcon(BENCH_ICONS[k], 17.dp, if (on) B.Gold else B.Mute)
             }
@@ -1035,7 +1036,7 @@ private fun Strip(m: BenchModel, r: BenchRow, ui: BenchUi, a: BenchActions, drag
     val held = m.landHeld != null && m.landHeld == r.key
     // The held row eases in (.16 s), as on the site; still motion snaps.
     val lit by animateFloatAsState(if (held) 1f else 0f, if (Motion.still) snap() else tween(160), label = "held")
-    DeckStripRow(r, Modifier.scale(popScale(ui, r.key)).alpha(if (dragging) .35f else 1f).then(if (lit > 0f) Modifier.clip(RoundedCornerShape(10.dp)).background(Color(0x29E5C47E).copy(alpha = .16f * lit)).border(2.dp, B.Gold.copy(alpha = lit), RoundedCornerShape(10.dp)) else Modifier),
+    DeckStripRow(r, Modifier.scale(popScale(ui, r.key)).alpha(if (dragging) .35f else 1f).then(if (lit > 0f) Modifier.clip(RoundedCornerShape(10.dp)).background(PlayColors.DeckEdge.copy(alpha = .16f).copy(alpha = .16f * lit)).border(2.dp, B.Gold.copy(alpha = lit), RoundedCornerShape(10.dp)) else Modifier),
         Modifier.benchCard(drag, r.key, r.image, "deck", lift, lifts = !r.fixed) { if (r.fixed) a.open(r.key) else ui.peek = r.key }.rowPad(m, r, ui, a),
         endFlush = chip) { if (chip) SealChip(r) { a.craft(r.key, r.short) } else if (r.emb.isNotEmpty()) EmbRow(r.emb)
             else if (r.key.startsWith("land:") && r.set.isNotEmpty()) LandSetChip("${r.set.uppercase()} ${r.number}") else ManaCost(r.cost, 15.dp) }
@@ -1064,12 +1065,12 @@ internal fun DeckStripRow(r: BenchRow, outer: Modifier = Modifier, inner: Modifi
             Row(Modifier.fillMaxWidth().heightIn(min = tall).padding(start = if (big) 6.dp else 3.dp, end = if (endFlush) 0.dp else if (big) 12.dp else 7.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(if (big) 12.dp else 7.dp)) {
                 Box(Modifier.widthIn(min = if (big) 40.dp else 30.dp).height(if (big) 40.dp else 34.dp).clip(RoundedCornerShape(8.dp)).background(Color(0x73000000))
-                    .border(1.dp, if (short) Color(0x80FF7A6A) else Color(0x4DE5C47E), RoundedCornerShape(8.dp)).padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
+                    .border(1.dp, if (short) Color(0x80FF7A6A) else PlayColors.DeckEdge.copy(alpha = .3f), RoundedCornerShape(8.dp)).padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
                     Text(qty ?: "${r.qty}×", style = f(if (big) 15f else 13f, 800, if (short) B.Coral else B.Gold), maxLines = 1, softWrap = false)
                 }
                 FitName(r.name, Modifier.weight(1f).padding(vertical = 3.dp), if (big) 17f else 12f)
                 if (r.pinned) Text("PIN", style = f(9f, 800, B.Gold), maxLines = 1, softWrap = false,
-                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Color(0x73000000)).border(1.dp, Color(0x80E5C47E), RoundedCornerShape(6.dp)).padding(horizontal = 5.dp, vertical = 1.dp))
+                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Color(0x73000000)).border(1.dp, PlayColors.DeckEdge.copy(alpha = .502f), RoundedCornerShape(6.dp)).padding(horizontal = 5.dp, vertical = 1.dp))
                 end()
             }
         }
@@ -1083,9 +1084,9 @@ private val StripCrop = object : ContentScale {
 
 /** .strip .cr: the rarity's seal and the copies to craft; a tap crafts them (site playCraftCopies). */
 @Composable
-private fun SealChip(r: BenchRow, onCraft: () -> Unit) = Box(Modifier.sizeIn(minWidth = 44.dp, minHeight = 44.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onCraft)
+private fun SealChip(r: BenchRow, onCraft: () -> Unit) = Box(Modifier.sizeIn(minWidth = 44.dp, minHeight = 44.dp).clip(RoundedCornerShape(Rule.Radius.Button)).clickable(onClick = onCraft)
     .semantics { contentDescription = "Craft ${r.short} ${r.name}"; role = Role.Button }.padding(end = 5.dp), contentAlignment = Alignment.Center) {
-    Row(Modifier.height(30.dp).clip(RoundedCornerShape(99.dp)).background(Color(0x8C000000)).border(1.dp, Color(0x80E5C47E), RoundedCornerShape(99.dp)).padding(horizontal = 6.dp),
+    Row(Modifier.height(30.dp).clip(RoundedCornerShape(99.dp)).background(Color(0x8C000000)).border(1.dp, PlayColors.DeckEdge.copy(alpha = .502f), RoundedCornerShape(99.dp)).padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         SealMini(r.seal, 16.dp); Text("${r.short}", style = f(12f, 800, B.Gold))
     }
@@ -1109,17 +1110,34 @@ private fun FitName(name: String, modifier: Modifier, top: Float = 12f) = BoxWit
     Text(name, style = base.copy(fontSize = size.sp, lineHeight = (size * 1.18f).sp))
 }
 
+/** Loading or offline, the card must be identifiable before a tap on Add or Craft. */
+@Composable
+internal fun BenchFace(game: String, name: String, image: String, locked: Boolean = false, tag: Boolean = false, faceAlpha: Float = 1f) {
+    val art = boxArt(image.takeIf { it.isNotBlank() }?.let(homeArt))
+    val painter = art.painter
+    if (painter == null || (painter is coil3.compose.AsyncImagePainter && painter.state.collectAsState().value !is coil3.compose.AsyncImagePainter.State.Success)) {
+        CardBack(game, waiting = false)
+        Box(Modifier.fillMaxSize().background(B.Panel.copy(alpha = .80f))
+            .border(1.dp, B.Line, CARD).padding(horizontal = 5.dp)) {
+            Text(name, style = f(11f, 800, B.Fg, line = 13f), textAlign = TextAlign.Center,
+                maxLines = if (tag) 3 else 5, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.align(if (tag) BiasAlignment(0f, -.72f) else Alignment.Center).clearAndSetSemantics {})
+        }
+    }
+    if (painter != null) Image(painter, null, Modifier.fillMaxSize().then(art.fit), contentScale = ContentScale.Crop, alpha = faceAlpha,
+        colorFilter = if (locked) ColorFilter.colorMatrix(GREY) else null)
+}
+
 /** A deck card as a picture (Stacks, Gallery): the card and its "4×". */
 @Composable
 private fun DeckCard(m: BenchModel, r: BenchRow, ui: BenchUi, a: BenchActions, drag: Drag, width: Dp, lift: () -> Unit) {
-    val img = heroPainter(r.image.let(homeArt))
     val dragging = !r.fixed && drag.name == r.key && drag.from == "deck"
     Box(Modifier.width(width).aspectRatio(63f / 88f).scale(popScale(ui, r.key)).alpha(if (dragging) .35f else 1f).shadow(7.dp, CARD, spotColor = Color(0xBB000000)).clip(CARD).background(B.Panel)
         .benchCard(drag, r.key, r.image, "deck", lift, lifts = !r.fixed) { if (r.fixed) a.open(r.key) else ui.peek = r.key }.rowPad(m, r, ui, a).semantics { contentDescription = "${r.qty} ${r.name}" }) {
-        if (img != null) Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        BenchFace(m.cardBack, r.name, r.image)
         if (r.short > 0) Box(Modifier.fillMaxSize().background(Color(0x66000000)))
-        Text("${r.qty}×", style = f(11f, 800, Color.White, line = 15.4f), modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).clip(RoundedCornerShape(7.dp))
-            .background(Color(0xE8141820)).border(1.dp, Color(0x60FFFFFF), RoundedCornerShape(7.dp)).padding(horizontal = 6.dp, vertical = 1.dp))
+        Text("${r.qty}×", style = f(11f, 800, Color.White, line = 15.4f), modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).clip(RoundedCornerShape(Rule.Radius.Tag))
+            .background(Color(0xE8141820)).border(1.dp, Color(0x60FFFFFF), RoundedCornerShape(Rule.Radius.Tag)).padding(horizontal = 6.dp, vertical = 1.dp))
     }
 }
 
@@ -1128,15 +1146,15 @@ private fun DeckCard(m: BenchModel, r: BenchRow, ui: BenchUi, a: BenchActions, d
 private fun DetailRow(m: BenchModel, r: BenchRow, ui: BenchUi, a: BenchActions, drag: Drag, lift: () -> Unit) {
     val img = heroPainter(r.image.let(homeArt))
     val dragging = !r.fixed && drag.name == r.key && drag.from == "deck"
-    Row(Modifier.fillMaxWidth().scale(popScale(ui, r.key)).alpha(if (dragging) .35f else 1f).clip(RoundedCornerShape(12.dp)).background(Color(0xFF161A24))
-        .border(1.dp, B.Line, RoundedCornerShape(12.dp)).benchCard(drag, r.key, r.image, "deck", lift, lifts = !r.fixed) { if (r.fixed) a.open(r.key) else ui.peek = r.key }.rowPad(m, r, ui, a).padding(5.dp),
+    Row(Modifier.fillMaxWidth().scale(popScale(ui, r.key)).alpha(if (dragging) .35f else 1f).clip(RoundedCornerShape(Rule.Radius.Button)).background(Color(0xFF161A24))
+        .border(1.dp, B.Line, RoundedCornerShape(Rule.Radius.Button)).benchCard(drag, r.key, r.image, "deck", lift, lifts = !r.fixed) { if (r.fixed) a.open(r.key) else ui.peek = r.key }.rowPad(m, r, ui, a).padding(5.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
         Box(Modifier.width(40.dp).aspectRatio(63f / 88f).clip(RoundedCornerShape(4.dp)).background(B.Panel)) { if (img != null) Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text("${r.qty}× ${r.name}", style = f(12f, 700, line = 15f))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 @Composable fun tag(s: String, c: Color = B.Mute) = Text(s, style = f(11f, 700, c), maxLines = 1, softWrap = false,
-                    modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(Color(0x12FFFFFF)).padding(horizontal = 5.dp))
+                    modifier = Modifier.clip(RoundedCornerShape(Rule.Radius.Tag)).background(Color(0x12FFFFFF)).padding(horizontal = 5.dp))
                 if (r.set.isNotEmpty()) tag(r.set.uppercase() + if (r.number.isNotEmpty()) " · #${r.number}" else "")
                 if (r.rarity.isNotEmpty()) tag(r.rarity.replaceFirstChar { it.uppercase() }, B.Gold)
                 for (role in r.roles) tag(role)
@@ -1156,7 +1174,7 @@ private fun Basics(basics: List<Pair<String, String>>, ui: BenchUi, a: BenchActi
         val p = heroPainter(art.let(homeArt))
         val add = { a.step(name, 1); ui.pop = name; ui.popAt = System.nanoTime() }
         val hold = a.landHold
-        Box(Modifier.weight(1f).height(44.dp).scale(popScale(ui, name)).clip(RoundedCornerShape(9.dp)).border(1.dp, B.Line, RoundedCornerShape(9.dp)).background(B.Panel)
+        Box(Modifier.weight(1f).height(44.dp).scale(popScale(ui, name)).clip(RoundedCornerShape(Rule.Radius.Card)).border(1.dp, B.Line, RoundedCornerShape(Rule.Radius.Card)).background(B.Panel)
             .then(if (hold == null) Modifier.clickable { add() } else Modifier.combinedClickable(onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); hold(name) }, onClick = add))
             // Controller: A adds one, Y opens its styles.
             .then(if (hold != null) Modifier.padActs(PadActs(a = "Add one", y = PadAct("Styles") { hold(name) })) else Modifier)
@@ -1201,8 +1219,8 @@ private fun Browser(m: BenchModel, ui: BenchUi, a: BenchActions, drag: Drag, swi
             if (m.shelves != null && ui.find.isBlank() && m.shelves.count { it.code.isNotEmpty() } > 1) {
                 val open = m.shelves.firstOrNull { it.key == ui.openSet }
                 val on = open != null || ui.setPick
-                Row(Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp)).background(if (on) Color(0x1AE5C47E) else Color(0x0DFFFFFF))
-                    .border(1.dp, if (on) Color(0x99E5C47E) else Color(0x66E5C47E), RoundedCornerShape(12.dp)).clickable { ui.setPick = !ui.setPick }
+                Row(Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(Rule.Radius.Button)).background(if (on) PlayColors.DeckEdge.copy(alpha = .1f) else Color(0x0DFFFFFF))
+                    .border(1.dp, if (on) PlayColors.DeckEdge.copy(alpha = .6f) else PlayColors.DeckEdge.copy(alpha = .4f), RoundedCornerShape(Rule.Radius.Button)).clickable { ui.setPick = !ui.setPick }
                     .semantics { role = Role.Button; contentDescription = if (open != null) "Set: ${open.title}. Pick a set" else "Pick a set" }.padding(horizontal = 11.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text(open?.code?.ifBlank { null } ?: "Set", style = f(12f, 700, if (on) B.Gold else B.Fg), maxLines = 1, softWrap = false)
@@ -1212,8 +1230,11 @@ private fun Browser(m: BenchModel, ui: BenchUi, a: BenchActions, drag: Drag, swi
         }
         val pips: @Composable () -> Unit = { for (k in BenchFilters.COLORS) { val on = k in ui.colors; PipButton(k, on) { ui.colors = if (on) ui.colors - k else ui.colors + k; onFilter() } } }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val twoRows = m.colorFilter && cols != 3 && maxWidth < 940.dp
-            val phoneBar = m.colorFilter && cols == 3 && maxWidth < 600.dp
+            // A narrow pane beside the deck needs the same compact controls as a phone.
+            val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+            val phoneBar = m.colorFilter && maxWidth < (600 * scale).dp
+            val inlineSet = maxWidth >= (370 + 48 * scale).dp
+            val twoRows = m.colorFilter && !phoneBar && maxWidth < (940 * scale).dp
             // Magic on a phone held upright (the approved phone board): Find and Filters, then the seven colours across, then the switch.
             // Once the cards are scrolled, the colours and the switch fold away (as the hero does) so the cards get the room; back at
             // the top they open again. Find and Filters stay.
@@ -1231,11 +1252,12 @@ private fun Browser(m: BenchModel, ui: BenchUi, a: BenchActions, drag: Drag, swi
                         BarSquare("find", "", "Find a card") { finding = true }
                         Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { switch?.invoke() }
                     }
+                    if (inlineSet) setButton()
                     FiltersPill(ui.filter.count, ui.filters, short = true) { ui.peek = null; ui.setPick = false; ui.filters = !ui.filters }
                 }
-                if (!folded) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { pips() }
+                if (!folded || cols != 3) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { pips() }
                 // The Set button stays when the colours fold: scrolled down the shelves is where a set gets picked.
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { setButton() }
+                if (!inlineSet) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { setButton() }
             }
             // Wider (and Yu-Gi-Oh!, Pokémon): one scrolling row, fading out at the right edge; Magic's Filters stays pinned at its end
             // so it never scrolls out of reach (the Thor's and the Portal's 960-wide screens).
@@ -1249,8 +1271,8 @@ private fun Browser(m: BenchModel, ui: BenchUi, a: BenchActions, drag: Drag, swi
                 if (m.colorFilter && !twoRows) Row { pips() }
                 else if (!m.colorFilter) for (t in m.types) {
                     val on = ui.type == t
-                    Box(Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp)).background(if (on) Color(0x1AE5C47E) else Color(0x0DFFFFFF))
-                        .border(1.dp, if (on) Color(0x99E5C47E) else B.Line, RoundedCornerShape(12.dp)).clickable { ui.type = t; onFilter() }
+                    Box(Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(Rule.Radius.Button)).background(if (on) PlayColors.DeckEdge.copy(alpha = .1f) else Color(0x0DFFFFFF))
+                        .border(1.dp, if (on) PlayColors.DeckEdge.copy(alpha = .6f) else B.Line, RoundedCornerShape(Rule.Radius.Button)).clickable { ui.type = t; onFilter() }
                         .semantics { role = Role.RadioButton; selected = on }.padding(horizontal = 11.dp), contentAlignment = Alignment.Center) {
                         Text(t, style = f(12f, 700, if (on) B.Gold else B.Mute), maxLines = 1, softWrap = false)
                     }
@@ -1288,8 +1310,8 @@ private fun Browser(m: BenchModel, ui: BenchUi, a: BenchActions, drag: Drag, swi
                 }
                 // The deck page's own add by name, for a card the collection doesn't have (app.js deckAdd; tcg.js A.tDeckFind).
                 if (m.findMore != null && ui.find.isNotBlank()) item(key = "findMore", span = { GridItemSpan(maxLineSpan) }) {
-                    Box(Modifier.padding(top = 6.dp).heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp)).background(Color(0x1AE5C47E))
-                        .border(1.dp, Color(0x99E5C47E), RoundedCornerShape(12.dp)).clickable { a.findMore(ui.find.trim()) }.semantics { role = Role.Button }
+                    Box(Modifier.padding(top = 6.dp).heightIn(min = 44.dp).clip(RoundedCornerShape(Rule.Radius.Button)).background(PlayColors.DeckEdge.copy(alpha = .1f))
+                        .border(1.dp, PlayColors.DeckEdge.copy(alpha = .6f), RoundedCornerShape(Rule.Radius.Button)).clickable { a.findMore(ui.find.trim()) }.semantics { role = Role.Button }
                         .padding(horizontal = 14.dp), contentAlignment = Alignment.CenterStart) {
                         Text("${m.findMore} “${ui.find.trim()}”", style = f(13f, 700, B.Gold))
                     }
@@ -1319,7 +1341,7 @@ private fun ColourPip(k: String, size: Dp) {
 internal fun PipButton(k: String, on: Boolean, onClick: () -> Unit) = Box(Modifier.size(44.dp).clip(CircleShape).clickable(onClick = onClick)
     .semantics { contentDescription = "Show ${BenchFilters.COLOR_NAMES[k]?.lowercase()}"; role = Role.Checkbox; selected = on }, contentAlignment = Alignment.Center) {
     Box(Modifier.size(24.dp).then(if (on) Modifier.shadow(6.dp, CircleShape, ambientColor = Color.White, spotColor = Color.White).border(2.dp, Color.White, CircleShape) else Modifier)
-        .alpha(if (on) 1f else .38f)) { ColourPip(k, 24.dp) }
+        .alpha(if (on) 1f else .72f)) { ColourPip(k, 24.dp) }
 }
 
 /** The bar's Filters button: the sliders, the word, and how many panel picks are on. */
@@ -1330,8 +1352,8 @@ private fun FiltersButton(ui: BenchUi) = FiltersPill(ui.filter.count, ui.filters
 @Composable
 internal fun FiltersPill(n: Int, open: Boolean, modifier: Modifier = Modifier, short: Boolean = false, onClick: () -> Unit) {
     val on = open || n > 0
-    Row(modifier.heightIn(min = 44.dp).widthIn(min = 44.dp).clip(RoundedCornerShape(12.dp)).background(if (on) Color(0x1AE5C47E) else Color(0x0DFFFFFF))
-        .border(1.dp, if (on) Color(0x99E5C47E) else B.Line, RoundedCornerShape(12.dp)).clickable(onClick = onClick)
+    Row(modifier.heightIn(min = 44.dp).widthIn(min = 44.dp).clip(RoundedCornerShape(Rule.Radius.Button)).background(if (on) PlayColors.DeckEdge.copy(alpha = .1f) else Color(0x0DFFFFFF))
+        .border(1.dp, if (on) PlayColors.DeckEdge.copy(alpha = .6f) else B.Line, RoundedCornerShape(Rule.Radius.Button)).clickable(onClick = onClick)
         .semantics { role = Role.Button; contentDescription = if (n > 0) "Filters, $n on" else "Filters" }.padding(horizontal = 11.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
         SiteIcon(BENCH_ICONS["filters"], 17.dp, if (on) B.Gold else B.Fg)
@@ -1359,7 +1381,7 @@ internal fun TakeOffChips(chips: List<Pair<String, () -> Unit>>, modifier: Modif
         horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         for ((label, off) in chips) Box(Modifier.heightIn(min = 44.dp).clickable(onClick = off).semantics { role = Role.Button; contentDescription = "Take off $label" },
             contentAlignment = Alignment.Center) {
-            Row(Modifier.height(30.dp).clip(RoundedCornerShape(99.dp)).background(Color(0x1FE5C47E)).border(1.dp, Color(0x80E5C47E), RoundedCornerShape(99.dp)).padding(start = 11.dp, end = 8.dp),
+            Row(Modifier.height(30.dp).clip(RoundedCornerShape(99.dp)).background(PlayColors.DeckEdge.copy(alpha = .12f)).border(1.dp, PlayColors.DeckEdge.copy(alpha = .502f), RoundedCornerShape(99.dp)).padding(start = 11.dp, end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(label, style = f(12f, 700, B.Gold), maxLines = 1, softWrap = false)
                 Text("×", style = f(14f, 800, B.Gold, line = 15f))
@@ -1373,9 +1395,9 @@ internal fun TakeOffChips(chips: List<Pair<String, () -> Unit>>, modifier: Modif
 /** One option in the panel: a pill (words) or a round button (a number, a colour). Gold when on. */
 @Composable
 internal fun Opt(on: Boolean, desc: String? = null, round: Boolean = false, radio: Boolean = false, onClick: () -> Unit, content: @Composable () -> Unit) {
-    val shape = if (round) CircleShape else RoundedCornerShape(12.dp)
-    Box(Modifier.heightIn(min = 44.dp).then(if (round) Modifier.width(44.dp) else Modifier.widthIn(min = 44.dp)).clip(shape).background(if (on) Color(0x24E5C47E) else Color(0x0DFFFFFF))
-        .border(1.dp, if (on) Color(0xB3E5C47E) else B.Line, shape).clickable(onClick = onClick)
+    val shape = if (round) CircleShape else RoundedCornerShape(Rule.Radius.Button)
+    Box(Modifier.heightIn(min = 44.dp).then(if (round) Modifier.width(44.dp) else Modifier.widthIn(min = 44.dp)).clip(shape).background(if (on) PlayColors.DeckEdge.copy(alpha = .14f) else Color(0x0DFFFFFF))
+        .border(1.dp, if (on) PlayColors.DeckEdge.copy(alpha = .7f) else B.Line, shape).clickable(onClick = onClick)
         .semantics { if (desc != null) contentDescription = desc; role = if (radio) Role.RadioButton else Role.Checkbox; selected = on }
         .padding(horizontal = if (round) 0.dp else 13.dp), contentAlignment = Alignment.Center) { content() }
 }
@@ -1448,7 +1470,7 @@ private fun FilterPanel(m: BenchModel, ui: BenchUi, shown: Int?, sets: List<Pair
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 HeroGhost("Reset", { ui.colors = emptySet(); put(BenchFilter(sort = fl.sort)) })
                 val shape = RoundedCornerShape(13.dp)
-                Box(Modifier.weight(1f).heightIn(min = 48.dp).shadow(8.dp, shape, spotColor = Color(0xB3E5C47E)).clip(shape).background(B.GoldBtn).clickable { ui.filters = false }
+                Box(Modifier.weight(1f).heightIn(min = 48.dp).shadow(8.dp, shape, spotColor = PlayColors.DeckEdge.copy(alpha = .7f)).clip(shape).background(B.GoldBtn).clickable { ui.filters = false }
                     .semantics { role = Role.Button }, contentAlignment = Alignment.Center) {
                     Text(if (shown == null) "Show cards" else if (shown == 1) "Show 1 card" else "Show $shown cards", style = f(15f, 800, B.GoldInk), maxLines = 1, softWrap = false)
                 }
@@ -1463,7 +1485,7 @@ private fun FilterSheet(m: BenchModel, ui: BenchUi, shown: Int?, sets: List<Pair
     Box(Modifier.fillMaxSize().background(Color(0x99000000)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { ui.filters = false }) {
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(.86f).windowInsetsPadding(WindowInsets.navigationBars)
             .shadow(24.dp, RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)).clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
-            .border(1.dp, Color(0x33E5C47E), RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
+            .border(1.dp, PlayColors.DeckEdge.copy(alpha = .2f), RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}) {
             FilterPanel(m, ui, shown, sets, "sheet", onFilter)
         }
@@ -1478,16 +1500,20 @@ private fun FilterSheet(m: BenchModel, ui: BenchUi, shown: Int?, sets: List<Pair
 private fun CurveBar(m: BenchModel, ui: BenchUi, height: Dp, modifier: Modifier = Modifier, lit: Int? = null, onFilter: () -> Unit = {}, toCards: () -> Unit = {}) {
     val curve = remember(m.groups) { benchCurve(m.groups) }
     val top = maxOf(1, curve.max())
-    val room = (height - 30.dp).coerceAtLeast(8.dp)
-    Row(modifier.height(height).semantics { contentDescription = "Mana curve" }, horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
+    // Both number lines keep their measured height at larger text scales. Bars share the space left between them.
+    val chartHeight = maxOf(height, with(LocalDensity.current) { 13.sp.toDp() * 2f } + 16.dp)
+    Row(modifier.height(chartHeight).semantics { contentDescription = "Mana curve" }, horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
         curve.forEachIndexed { i, n -> val on = i in ui.filter.mana; val glow = on || i == lit; val label = BenchFilters.manaLabel(i)
-            Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(7.dp)).background(if (on) Color(0x14E5C47E) else Color.Transparent)
+            Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(Rule.Radius.Tag)).background(if (on) PlayColors.DeckEdge.copy(alpha = .08f) else Color.Transparent)
                 .clickable { ui.peek = null; if (ui.tab != "cards") toCards(); ui.filter = ui.filter.copy(mana = if (on) ui.filter.mana - i else ui.filter.mana + i); onFilter() }
                 .semantics { contentDescription = "Mana value $label, $n ${if (n == 1) "card" else "cards"}"; role = Role.Checkbox; selected = on },
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
                 Text(if (n > 0) "$n" else "", style = f(11f, 800, if (glow) B.Gold else B.Fg, line = 13f), maxLines = 1, softWrap = false)
-                Box(Modifier.padding(top = 2.dp).fillMaxWidth(.7f).height(if (n == 0) 3.dp else room * (n.toFloat() / top)).clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
-                    .background(if (glow) B.GoldBtn else SolidColor(Color(if (n == 0) 0x26E5C47E else 0x66E5C47E))))
+                Box(Modifier.weight(1f).fillMaxWidth(.7f).padding(vertical = 2.dp), contentAlignment = Alignment.BottomCenter) {
+                    Box(Modifier.fillMaxWidth().then(if (n == 0) Modifier.height(3.dp) else Modifier.fillMaxHeight(n.toFloat() / top))
+                        .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
+                        .background(if (glow) B.GoldBtn else SolidColor(if (n == 0) B.Gold.copy(alpha = .15f) else B.Gold.copy(alpha = .4f))))
+                }
                 Text(label, style = f(11f, 700, if (glow) B.Gold else B.Mute, line = 13f), maxLines = 1, softWrap = false)
             }
         }
@@ -1496,9 +1522,9 @@ private fun CurveBar(m: BenchModel, ui: BenchUi, height: Dp, modifier: Modifier 
 
 /** The deck list's order: by Type (the deck's groups) or by Mana value. */
 @Composable
-private fun DeckSortSeg(ui: BenchUi) = Row(Modifier.clip(RoundedCornerShape(12.dp)).background(Color(0x40000000)).border(1.dp, B.Line, RoundedCornerShape(12.dp)).padding(2.dp)) {
+private fun DeckSortSeg(ui: BenchUi) = Row(Modifier.clip(RoundedCornerShape(Rule.Radius.Button)).background(Color(0x40000000)).border(1.dp, B.Line, RoundedCornerShape(Rule.Radius.Button)).padding(2.dp)) {
     for ((k, w) in listOf("type" to "Type", "mana" to "Mana")) { val on = ui.deckSort == k
-        Box(Modifier.heightIn(min = 44.dp).widthIn(min = 44.dp).clip(RoundedCornerShape(9.dp)).then(if (on) Modifier.background(Color(0x29E5C47E)) else Modifier).clickable { ui.deckSort = k }
+        Box(Modifier.heightIn(min = 44.dp).widthIn(min = 44.dp).clip(RoundedCornerShape(Rule.Radius.Card)).then(if (on) Modifier.background(PlayColors.DeckEdge.copy(alpha = .16f)) else Modifier).clickable { ui.deckSort = k }
             .semantics { role = Role.RadioButton; selected = on; contentDescription = "Sort the deck by ${w.lowercase()}" }.padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
             Text(w, style = f(12f, 700, if (on) B.Gold else B.Mute), maxLines = 1, softWrap = false)
         }
@@ -1533,7 +1559,7 @@ private fun Shelf(m: BenchModel, s: BenchShelf, back: String, ui: BenchUi, a: Be
     // Nothing in the set for this deck at all; a shelf whose cards the filters hide still shows and opens.
     val none = s.tiles != null && (s.raw ?: s.tiles.size) == 0 && s.note.isEmpty()
     Column(Modifier.fillMaxWidth().padding(horizontal = if (s.gold) 6.dp else 0.dp).then(if (s.gold) Modifier.clip(shape)
-        .background(Brush.verticalGradient(listOf(Color(0x24E5C47E), Color(0x08E5C47E)))).border(1.dp, Color(0x59E5C47E), shape) else Modifier)
+        .background(Brush.verticalGradient(listOf(PlayColors.DeckEdge.copy(alpha = .14f), PlayColors.DeckEdge.copy(alpha = .03f)))).border(1.dp, PlayColors.DeckEdge.copy(alpha = .35f), shape) else Modifier)
         .padding(top = if (none) 4.dp else 8.dp, bottom = 4.dp).semantics(mergeDescendants = false) { contentDescription = s.title + if (s.code.isNotEmpty()) ", ${s.code}" else "" }) {
         ShelfHead(s, none, open = false) { ui.openSet = s.key }
         if (none) Unit
@@ -1567,7 +1593,7 @@ private fun ShelfHead(s: BenchShelf, none: Boolean, open: Boolean, onClick: () -
     val opens = s.code.isNotEmpty() && !none
     Row(Modifier.fillMaxWidth().then(if (opens) Modifier.clip(RoundedCornerShape(8.dp)).padActs(PadActs(a = if (open) "Every set" else "Open set"))
         .clickable(onClickLabel = if (open) "Back to every set" else "Open the whole set", onClick = onClick) else Modifier)
-        .padding(horizontal = 12.dp, vertical = if (opens) 4.dp else 0.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        .then(if (opens) Modifier.heightIn(min = 44.dp) else Modifier).padding(horizontal = 12.dp, vertical = if (opens) 4.dp else 0.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (open) Text("‹", style = f(18f, 700, B.Gold, line = 18f))
         // The name keeps its room (up to most of the row); the date and count give way first.
         Text(s.title, style = f(if (open) 15f else 13f, if (none) 600 else 800, if (none) B.Mute else if (s.gold) B.Gold else B.Fg), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, softWrap = false,
@@ -1576,7 +1602,8 @@ private fun ShelfHead(s: BenchShelf, none: Boolean, open: Boolean, onClick: () -
             modifier = Modifier.border(1.dp, Color(0x24FFFFFF), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 1.dp))
         if (opens && !open) Text("›", style = f(16f, 700, B.Gold, line = 16f))
         val right = if (none) listOf("No cards here for this deck") else listOfNotNull(s.meta.ifBlank { null }, s.tiles?.takeIf { it.isNotEmpty() }?.let { if (s.count > it.size) "${it.size}+ cards" else "${it.size} card${if (it.size == 1) "" else "s"}" })
-        Text(right.joinToString(" · "), style = f(11f, 600, B.Mute), maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        val details = if (right.size == 2 && LocalDensity.current.fontScale >= 1.2f) right.joinToString("\n") else right.joinToString(" · ")
+        Text(details, style = f(11f, 600, B.Mute), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             textAlign = TextAlign.End, modifier = Modifier.weight(1f))
     }
 }
@@ -1623,10 +1650,10 @@ private fun SetPicker(shelves: List<BenchShelf>, ui: BenchUi) {
         awaitEachGesture { val d = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial); if (!panel.contains(d.position)) ui.setPick = false } }) {
         Column(Modifier.align(Alignment.TopEnd).padding(top = 4.dp, end = 10.dp, start = 10.dp).widthIn(max = 320.dp).fillMaxWidth().fillMaxHeight(.94f)
             .shadow(24.dp, shape, spotColor = Color.Black).clip(shape).background(Brush.verticalGradient(listOf(Color(0xF22A2530), Color(0xF21C1920))))
-            .border(1.dp, Color(0x66E5C47E), shape).onGloballyPositioned { c -> panel = Rect(c.positionInParent(), c.size.toSize()) }
+            .border(1.dp, PlayColors.DeckEdge.copy(alpha = .4f), shape).onGloballyPositioned { c -> panel = Rect(c.positionInParent(), c.size.toSize()) }
             .padLayer().padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             BasicTextField(q, { q = it.take(40) }, singleLine = true, textStyle = f(13f, 600), cursorBrush = SolidColor(B.Gold),
-                modifier = Modifier.fillMaxWidth().height(42.dp).clip(RoundedCornerShape(10.dp)).background(Color(0x0FFFFFFF)).border(1.dp, B.Line, RoundedCornerShape(10.dp))
+                modifier = Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(10.dp)).background(Color(0x0FFFFFFF)).border(1.dp, B.Line, RoundedCornerShape(10.dp))
                     .semantics { contentDescription = "Find a set" },
                 decorationBox = { field -> Box(Modifier.fillMaxSize().padding(horizontal = 10.dp), contentAlignment = Alignment.CenterStart) {
                     if (q.isEmpty()) Text("Find a set…", style = f(13f, 600, B.Mute), maxLines = 1, softWrap = false)
@@ -1648,7 +1675,7 @@ private fun SetPicker(shelves: List<BenchShelf>, ui: BenchUi) {
 
 @Composable
 private fun SetOption(title: String, code: String, on: Boolean, gold: Boolean = false, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(10.dp)).background(if (on) Color(0x24E5C47E) else Color.Transparent)
+    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(10.dp)).background(if (on) PlayColors.DeckEdge.copy(alpha = .14f) else Color.Transparent)
         .clickable(onClick = onClick).semantics { selected = on }.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(title, style = f(13f, if (gold) 800 else 600, if (gold || on) B.Gold else B.Fg), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, softWrap = false, modifier = Modifier.weight(1f))
         if (code.isNotEmpty()) Text(code, style = f(11f, 800, B.Mute, track = .06f), maxLines = 1, softWrap = false,
@@ -1723,8 +1750,8 @@ private fun Modifier.drawWithFade() = this.drawWithContent {
 }
 
 @Composable
-private fun BarSquare(icon: String?, label: String, desc: String, onClick: () -> Unit) = Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(Color(0x0FFFFFFF))
-    .border(1.dp, B.Line, RoundedCornerShape(12.dp)).clickable(onClick = onClick).semantics { contentDescription = desc; role = Role.Button }, contentAlignment = Alignment.Center) {
+private fun BarSquare(icon: String?, label: String, desc: String, onClick: () -> Unit) = Box(Modifier.size(44.dp).clip(RoundedCornerShape(Rule.Radius.Button)).background(Color(0x0FFFFFFF))
+    .border(1.dp, B.Line, RoundedCornerShape(Rule.Radius.Button)).clickable(onClick = onClick).semantics { contentDescription = desc; role = Role.Button }, contentAlignment = Alignment.Center) {
     if (icon != null) SiteIcon(BENCH_ICONS[icon], 18.dp, B.Fg) else Text(label, style = f(16f, 800, B.Fg))
 }
 
@@ -1735,8 +1762,8 @@ private fun FindBox(ui: BenchUi, onFilter: () -> Unit, fill: Boolean = false, au
     LaunchedEffect(auto) { if (auto) runCatching { ask.requestFocus() } }
     val w by animateFloatAsState(if (focused || ui.find.isNotEmpty()) 170f else 118f, tween(200), label = "find")
     BasicTextField(ui.find, { ui.find = it.take(60); onFilter() }, singleLine = true, textStyle = f(13f, 600), cursorBrush = SolidColor(B.Gold),
-        modifier = (if (fill) Modifier.fillMaxWidth() else Modifier.width(w.dp)).height(44.dp).clip(RoundedCornerShape(12.dp)).background(Color(0x0FFFFFFF))
-            .border(1.dp, if (focused) B.Gold else B.Line, RoundedCornerShape(12.dp)).focusRequester(ask).onFocusChanged { focused = it.isFocused }.semantics { contentDescription = "Find a card" },
+        modifier = (if (fill) Modifier.fillMaxWidth() else Modifier.width(w.dp)).height(44.dp).clip(RoundedCornerShape(Rule.Radius.Button)).background(Color(0x0FFFFFFF))
+            .border(1.dp, if (focused) B.Gold else B.Line, RoundedCornerShape(Rule.Radius.Button)).focusRequester(ask).onFocusChanged { focused = it.isFocused }.semantics { contentDescription = "Find a card" },
         decorationBox = { field -> Box(Modifier.fillMaxSize().padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) {
             if (ui.find.isEmpty()) Text("Find a card", style = f(13f, 600, B.Mute), maxLines = 1, softWrap = false)
             field()
@@ -1758,10 +1785,9 @@ private fun SectionHead(label: String, trailing: String? = null) = Row(Modifier.
  */
 @Composable
 private fun Tile(m: BenchModel, t: BenchTile, ui: BenchUi, a: BenchActions, drag: Drag, lift: () -> Unit) {
-    val img = heroPainter(t.image.let(homeArt))
     val dragging = drag.name == t.key && drag.from == "coll"
     Column(Modifier.fillMaxWidth().scale(popScale(ui, t.key)).alpha(if (dragging) .35f else 1f)) {
-        Row(Modifier.fillMaxWidth().height(12.dp).padding(bottom = 0.dp), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
             if (t.basic) Text("${t.inDeck} in deck", style = f(11f, 800, B.Gold, line = 12f), maxLines = 1, softWrap = false)
             else for (i in 0 until t.cap) Diamond(if (i < minOf(t.inDeck, t.own)) "d" else if (i < t.inDeck) "c" else if (i < t.own) "o" else "")
         }
@@ -1771,12 +1797,11 @@ private fun Tile(m: BenchModel, t: BenchTile, ui: BenchUi, a: BenchActions, drag
                 .dualFocus(FocusCard(t.name, t.image, owned = if (t.inDeck > 0) "${t.inDeck} in the deck" else null))
                 .benchCard(drag, t.key, t.image, "coll", lift) { ui.peek = t.key }.then(cardPad(m, t.key, t.key, t.name, t.inDeck, ui, a, known = t.room).let { (acts, onA) -> Modifier.benchRing(ui, caseOf(t.name, t.image, t.inDeck, acts, onA)).padTap(acts, onA) })
                 .semantics { contentDescription = t.name }) {
-                if (img != null) Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
-                    colorFilter = if (t.locked) ColorFilter.colorMatrix(GREY) else null)
+                BenchFace(m.cardBack, t.name, t.image, t.locked, t.locked || t.tag.isNotEmpty())
             }
             if (t.locked || t.tag.isNotEmpty()) Text(if (t.locked) t.lockWord else t.tag, style = f(11f, 800, if (t.tagBad) B.Coral else B.Gold), maxLines = 1, softWrap = false,
                 modifier = Modifier.align(BiasAlignment(0f, .1f)).clip(RoundedCornerShape(99.dp)).background(Color(0xD90A0B0F))
-                    .border(1.dp, if (t.tagBad) Color(0x99FF7A6A) else Color(0x80E5C47E), RoundedCornerShape(99.dp)).padding(horizontal = 8.dp, vertical = 3.dp))
+                    .border(1.dp, if (t.tagBad) Color(0x99FF7A6A) else PlayColors.DeckEdge.copy(alpha = .502f), RoundedCornerShape(99.dp)).padding(horizontal = 8.dp, vertical = 3.dp))
             // .tile .add: 44 dp, scaled to .82 from the bottom right corner.
             val can = t.room > 0
             // The whole 44 dp takes the tap; the button draws at .82 of it, from the bottom right corner.
@@ -1871,7 +1896,6 @@ private fun Peek(m: BenchModel, ui: BenchUi, a: BenchActions, key: String, split
     val short = row?.short ?: 0
     val basic = tile?.basic == true || m.basics.any { it.first == name }
     val room = tile?.room ?: if (basic) Int.MAX_VALUE else (4 - qty)
-    val img = heroPainter(image.let(homeArt))
     // Controller: B closes the big view (the Bench's BackHandler); the Bench's tabs and Save stay out of it while it is up. Opened by a
     // tap while a pad is here, the ring moves onto the card so the d-pad starts inside it.
     PadScreen(PadActs(b = "Close", opaque = true))
@@ -1885,7 +1909,7 @@ private fun Peek(m: BenchModel, ui: BenchUi, a: BenchActions, key: String, split
                 val w = if (split) minOf(maxHeight * .9f * 63f / 88f, maxWidth) else minOf(260.dp, maxWidth * .62f, maxHeight * 63f / 88f)
                 Box(Modifier.width(w).aspectRatio(63f / 88f).shadow(30.dp, CARD, spotColor = Color.Black).clip(CARD).background(B.Panel).focusRequester(first).padActs(PadActs(a = "Card page")).clickable { ui.peek = null; a.open(key) }
                     .semantics { contentDescription = "$name, open the card" }) {
-                    if (img != null) Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    BenchFace(m.cardBack, name, image)
                 }
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -1958,7 +1982,7 @@ private fun BenchBottom(m: BenchModel, ui: BenchUi, onFilter: () -> Unit = {}, t
 }
 
 @Composable
-private fun BottomRow(qty: String, name: String, lit: Boolean) = Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(10.dp)).background(if (lit) Color(0x29E5C47E) else Color.Transparent)
+private fun BottomRow(qty: String, name: String, lit: Boolean) = Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(10.dp)).background(if (lit) PlayColors.DeckEdge.copy(alpha = .16f) else Color.Transparent)
     .border(1.dp, if (lit) B.Gold else B.Line, RoundedCornerShape(10.dp)).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
     Text(qty, style = f(15f, 800, if (lit) B.Gold else B.Mute), maxLines = 1, softWrap = false)
     Text(name, style = f(17f, if (lit) 800 else 600, if (lit) B.Gold else B.Fg))

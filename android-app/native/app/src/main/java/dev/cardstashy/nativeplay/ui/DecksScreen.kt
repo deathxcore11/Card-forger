@@ -88,7 +88,9 @@ class PreconUi { var index by mutableStateOf<List<Decks.PreconEntry>?>(null); va
 data class OpenPrecon(val file: String, val name: String, val product: String, val released: String, val formats: List<String>, val rows: List<Decks.Row>)
 /** Paste a list (app.js econUi.check). */
 data class Check(val text: String = "", val name: String = "", val busy: Boolean = false, val error: String = "", val rows: List<Decks.Row>? = null,
-                 val rarity: Map<String, String> = emptyMap(), val formats: List<String> = emptyList(), val format: String? = null)
+                 val rarity: Map<String, String> = emptyMap(), val formats: List<String> = emptyList(), val format: String? = null, val savedId: String? = null) {
+    fun typed(value: String) = if (value == text) this else Check(text = value.take(20000), name = name)
+}
 
 /**
  * The Play Decks page (decksMarkup in play-econ-ui.js) as three tabs you swipe between (Randall 5 Nov 17:03Z): My decks
@@ -151,9 +153,38 @@ fun DecksScreen(state: JsonObject, onBack: () -> Unit, onDeck: (String) -> Unit,
                         }
                     }
                     if (decks.isEmpty()) StateEmpty("No Play decks yet. Build one, roll a random one, or pick a precon.")
-                    Panel("Paste a list", null) { ImportPanel(check, owned, { check = it }) { c -> scope.launch { check = checkList(c) } } ; SaveRow(check, { check = it }) { c ->
-                        scope.launch { runCatching { Progress.saveDeck(JsonObject().apply { addProperty("name", c.name.ifBlank { "Play deck" }); addProperty("format", c.format); add("cards", rowsJson(c.rows!!)) }) }
-                            .onSuccess { check = Check(); toast("Saved to your Play decks.") }.onFailure { toast(it.message ?: "Could not save the deck.") } } } }
+                    Panel("Paste a list", null) {
+                        ImportPanel(check, owned, { check = it }) { submitted ->
+                            scope.launch {
+                                val checked = checkList(submitted)
+                                if (check === submitted) check = checked
+                            }
+                        }
+                        SaveRow(check, { check = it }) { c ->
+                            val submitted = c.copy(busy = true)
+                            check = submitted
+                            scope.launch {
+                                try {
+                                    val saved = Progress.saveDeck(JsonObject().apply {
+                                        c.savedId?.let { addProperty("id", it) }
+                                        addProperty("name", c.name.ifBlank { "Play deck" })
+                                        addProperty("format", c.format)
+                                        add("cards", rowsJson(c.rows!!))
+                                    })
+                                    when {
+                                        check === submitted -> { check = Check(); toast("Saved to your Play decks.") }
+                                        check.text == submitted.text -> {
+                                            check = check.copy(busy = false, savedId = saved["id"].asString)
+                                            toast("Saved. Save again to include your latest changes.")
+                                        }
+                                        else -> toast("Saved the previous list. Your new list is still here.")
+                                    }
+                                } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                                catch (e: Exception) { toast(e.message ?: "Could not save the deck.") }
+                                finally { if (check === submitted) check = c else if (check.text == submitted.text && check.rows === submitted.rows) check = check.copy(busy = false) }
+                            }
+                        }
+                    }
                 }
                 1 -> PreconsTab(state, precon, owned, onOpen = onOpenPrecon, onLoad = ::loadIndex)
                 // The Finder ranks every meta list when it composes, so it waits for the swipe to land on Meta and the
@@ -185,7 +216,7 @@ fun DecksScreen(state: JsonObject, onBack: () -> Unit, onDeck: (String) -> Unit,
     }
     deleting?.let { d ->
         RuleConfirm("", "Delete", title = "Delete this Play deck?", onCancel = { deleting = null }, danger = true,
-            onAction = { deleting = null; scope.launch { runCatching { Progress.saveDeck(JsonObject().apply { addProperty("id", d.s("id")); addProperty("delete", true) }) } } })
+            onAction = { deleting = null; scope.launch { runCatching { Progress.saveDeck(JsonObject().apply { addProperty("id", d.s("id")); addProperty("delete", true) }) }.onFailure { if (it !is kotlinx.coroutines.CancellationException) toast(it.message ?: "Couldn’t delete the deck.") } } })
     }
 }
 
@@ -363,28 +394,34 @@ internal fun Field(value: String, hint: String, lines: Int = 1, onChange: (Strin
 
 /** playEconCheckDeck: read the list, ask Scryfall for each card's rarity and legality, then the formats it fits. */
 private suspend fun checkList(c: Check): Check {
-    val rows = Decks.parsePaste(c.text).toMutableList()
+    val rows = try { Decks.parsePaste(c.text, strict = true).toMutableList() }
+    catch (e: IllegalArgumentException) { return c.copy(busy = false, error = e.message.orEmpty()) }
+    if (rows.size > 250) return c.copy(busy = false, error = "Play decks support up to 250 rows. Shorten the list and check again.")
     if (rows.isEmpty()) return c.copy(busy = false, error = "Paste a list like \"4 Lightning Bolt\", one card per line.")
     return withContext(Dispatchers.IO) {
         try {
-            val names = rows.map { it.name }.distinct(); val rarity = HashMap<String, String>(); val legal = HashMap<String, Map<String, String>>()
+            val names = rows.map { it.name }.distinct(); val rarity = HashMap<String, String>(); val legal = HashMap<String, Map<String, String>>(); val canonical = HashMap<String, String>()
             for (chunk in names.chunked(75)) {
                 val body = JsonObject().apply { add("identifiers", JsonArray().apply { chunk.forEach { n -> add(JsonObject().apply { addProperty("name", n) }) } }) }
                 val b = Http.call("POST", "https://api.scryfall.com/cards/collection", mapOf("Content-Type" to "application/json"), body.toString(), 20_000) as? JsonObject
-                b?.getAsJsonArray("data")?.forEach { e -> val card = e.asJsonObject; val nm = card.s("name")
-                    for (n in setOf(nm, nm.split(" // ")[0])) { rarity[n] = card.s("rarity"); legal[n] = card.getAsJsonObject("legalities")?.entrySet()?.associate { it.key to it.value.asString } ?: emptyMap() } }
+                (b?.getAsJsonArray("data") ?: error("Missing cards")).forEach { e -> val card = e.asJsonObject; val nm = card.s("name")
+                    for (n in setOf(nm, nm.split(" // ")[0])) { canonical[n.lowercase()] = nm; rarity[n] = card.s("rarity"); legal[n] = card.getAsJsonObject("legalities")?.entrySet()?.associate { it.key to it.value.asString } ?: emptyMap() } }
             }
-            for (i in rows.indices) { val hit = legal.keys.firstOrNull { it.equals(rows[i].name, ignoreCase = true) }; if (hit != null && hit != rows[i].name) rows[i] = rows[i].copy(name = hit) }
+            for (i in rows.indices) { val hit = canonical[rows[i].name.lowercase()]
+                if (hit == null) return@withContext c.copy(busy = false, error = "Could not find " + rows[i].name + ". Check the spelling and try again.")
+                if (hit != rows[i].name) rows[i] = rows[i].copy(name = hit)
+            }
             val formats = Decks.legalFormats(rows, legal)
             c.copy(busy = false, error = "", rows = rows, rarity = rarity, formats = formats, format = if (formats.size == 1) formats[0] else if (formats.isNotEmpty()) null else "Casual")
-        } catch (_: Exception) { c.copy(busy = false, error = "Could not check the cards right now.") }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (_: Exception) { c.copy(busy = false, error = "Could not check the cards right now.") }
     }
 }
 
 @Composable
 private fun ImportPanel(c: Check, owned: Map<String, Int>, onChange: (Check) -> Unit, onCheck: (Check) -> Unit) {
-    Field(c.text, "Paste a list: 4 Lightning Bolt, one card per line. A Sideboard line starts the sideboard.", lines = 6) { onChange(c.copy(text = it.take(20000))) }
-    GoldCta(if (c.busy) "Checking…" else "Check the list", Modifier.fillMaxWidth(), enabled = !c.busy) { val next = c.copy(busy = true); onChange(next); onCheck(next) }
+    Field(c.text, "Paste a list: 4 Lightning Bolt, one card per line. A Sideboard line starts the sideboard.", lines = 6) { onChange(c.typed(it)) }
+    GoldCta(if (c.busy) "Checking…" else "Check the list", Modifier.fillMaxWidth(), enabled = !c.busy) { val next = Check(text = c.text, name = c.name, busy = true, savedId = c.savedId); onChange(next); onCheck(next) }
     if (c.error.isNotEmpty()) Text(c.error, style = t(14f, color = Color(0xFFFFB86B)))
     val rows = c.rows ?: return
     val short = Decks.shortfall(rows, owned, c.rarity)
@@ -407,7 +444,7 @@ private fun SaveRow(c: Check, onChange: (Check) -> Unit, onSave: (Check) -> Unit
     if (c.rows == null) return
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) { Field(c.name, "Deck name") { onChange(c.copy(name = it.take(80))) } }
-        GoldCta("Save deck", enabled = !(c.formats.size > 1 && c.format == null)) { if (c.format != null) onSave(c) }
+        GoldCta(if (c.busy) "Saving…" else "Save deck", enabled = !c.busy && c.format != null) { if (!c.busy && c.format != null) onSave(c) }
     }
 }
 
@@ -442,7 +479,7 @@ fun DecksRoute(onBack: () -> Unit, onWeb: (String) -> Unit, onNav: (PlayTab) -> 
     val context = androidx.compose.ui.platform.LocalContext.current
     preconCacheDir = context.cacheDir; PreconStore.dir = context.cacheDir
     LaunchedEffect(Unit) { dev.cardstashy.nativeplay.play.Progress.loadCached(); dev.cardstashy.nativeplay.play.Progress.refresh() }
-    val s = state ?: run { Box(Modifier.fillMaxSize().background(Site.Bg), contentAlignment = Alignment.Center) { StateLoading("Opening your decks…") }; return }
+    val s = state ?: run { Box(Modifier.fillMaxSize().background(Site.Bg), contentAlignment = Alignment.Center) { BinderOpening("Opening your decks…") }; return }
     val toast = { m: String -> android.widget.Toast.makeText(context, m, android.widget.Toast.LENGTH_SHORT).show() }
     val scope = rememberCoroutineScope()
     var editor by remember { mutableStateOf<EditorUi?>(null) }
@@ -496,7 +533,7 @@ fun DecksRoute(onBack: () -> Unit, onWeb: (String) -> Unit, onNav: (PlayTab) -> 
             if (meta.open != null) FinderScreen(s, meta, onBack = { meta.open = null }, onUse = use, onCard = onCard, toast = toast, onPack = { meta.open = null; onTrunkSet(it) }, nav = { PlayNav(PlayTab.DECKS, onNav) })
             PreconLayer(precon) { o, back -> PreconPage(s, o, owned, precon, onBack = back, onCard = onCard, toast = toast, nav = { PlayNav(PlayTab.DECKS, onNav) }) }
             if (precon.opening) Box(Modifier.fillMaxSize().background(Color(0x66000000)), contentAlignment = Alignment.Center) { BrandMark(52.dp) }
-            if (tabs.randomOpen) RandomDeckSheet(onClose = { tabs.randomOpen = false }, user = dev.cardstashy.nativeplay.account.Account.session.value?.userId) { d, format ->
+            if (tabs.randomOpen) RandomDeckSheet(onClose = { tabs.randomOpen = false }, user = dev.cardstashy.nativeplay.account.Account.session.collectAsState().value?.userId) { d, format ->
                 tabs.randomOpen = false
                 d.addProperty("format", format)
                 editor = EditorUi().apply { adding = false; mode = "all"; edit = dev.cardstashy.nativeplay.play.DeckEdit.open(d).copy(id = null, dirty = true) } }

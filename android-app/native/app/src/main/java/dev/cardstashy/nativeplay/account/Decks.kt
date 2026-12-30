@@ -4,10 +4,12 @@ import android.content.Context
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import dev.cardstashy.nativeplay.collection.WorkspaceSync
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 
 /** One of your saved Magic decks, as the web saves it (workspace data.decks); the row objects are kept whole for Forge. */
@@ -60,7 +62,10 @@ object Decks {
     /** The account's row arrived: cloud.js's sync decides what the device copy becomes (unchanged on a re-read: no write, no reload). */
     private suspend fun keepFull(context: Context, user: String, revision: Long?, data: JsonObject?) {
         if (data == null || revision == null) return
-        try { dev.cardstashy.nativeplay.collection.WorkspaceSync.fromAccount(context, user, revision, data.toString()) } catch (_: Exception) {}
+        try { WorkspaceSync.fromAccount(context, user, revision, data.toString()) }
+        catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (_: java.io.IOException) { if (active(user)) WorkspaceSync.storageError() }
+        catch (e: Exception) { if (active(user)) WorkspaceSync.fail(e) }
     }
 
     fun parse(workspace: JsonObject?): List<UserDeck> {
@@ -74,33 +79,75 @@ object Decks {
         }
     }
 
-    /** Shows the disk copy at once (if any), then the account copy. [rethrow]: Sync now hears why the account couldn't be read. */
-    suspend fun load(context: Context, rethrow: Boolean = false) = withContext(Dispatchers.IO) {
-        val s = Account.session.value ?: run { _decks.value = null; return@withContext }
-        val t0 = System.currentTimeMillis()
-        val file = cacheFile(context, s.userId)
-        if (_decks.value == null && file.isFile) try {
-            val disk = JsonParser.parseString(file.readText()).asJsonObject
-            _decks.value = parse(disk); _references.value = refs(disk); _covers.value = covers(disk)
-            timings.value = timings.value + ("decksFromDisk" to System.currentTimeMillis() - t0)
-        } catch (_: Exception) {}
+    private fun revisionOf(row: JsonObject): Long = row["revision"]?.takeIf { it.isJsonPrimitive }?.asString?.toLongOrNull()?.takeIf { it in 1 until Long.MAX_VALUE }
+        ?: throw IllegalStateException(LOAD_ERROR)
+
+    private fun active(user: String) = Account.session.value?.userId == user
+    private const val ACCOUNT_CHANGED = "Your account changed. Reopen your decks and try again."
+    private const val LOAD_ERROR = "Couldn’t load your decks. Check your connection and try again."
+
+    private fun slim(data: JsonObject?) = JsonObject().apply {
+        add("decks", data?.getAsJsonArray("decks") ?: JsonArray())
+        add("references", data?.getAsJsonArray("references") ?: JsonArray())
+        data?.getAsJsonObject("settings")?.getAsJsonObject("playDeckCovers")?.let { covers ->
+            add("settings", JsonObject().apply { add("playDeckCovers", covers) })
+        }
+    }
+
+    private fun show(user: String, data: JsonObject, fromDisk: Boolean = false) {
+        val decks = parse(data)
+        val references = refs(data)
+        val covers = covers(data)
+        synchronized(this) {
+            if (!active(user) || (fromDisk && _decks.value != null)) return
+            _decks.value = decks
+            _references.value = references
+            _covers.value = covers
+            _error.value = null
+        }
+    }
+
+    private suspend fun receive(context: Context, user: String, revision: Long?, data: JsonObject?) {
+        if (!active(user)) return
+        val lists = slim(data)
+        keepFull(context, user, revision, data)
+        show(user, lists)
         try {
-            val token = Account.token() ?: run { _error.value = "Sign in again to load your decks."
-                if (rethrow) throw IllegalStateException("Your sign-in expired. Sign in again to resume syncing."); return@withContext }
-            val rows = Http.call("GET", "${Account.URL}/rest/v1/workspaces?select=data,revision&user_id=eq.${s.userId}",
-                mapOf("apikey" to Account.KEY, "Authorization" to "Bearer $token"), timeoutMs = 15000)?.asJsonArray
-            val data = rows?.firstOrNull()?.asJsonObject?.getAsJsonObject("data")
-            val revision = rows?.firstOrNull()?.asJsonObject?.get("revision")?.takeIf { it.isJsonPrimitive }?.asLong
-            // Only the decks and saved online lists are kept on this device.
-            val slim = JsonObject().apply { add("decks", data?.getAsJsonArray("decks") ?: JsonArray()); add("references", data?.getAsJsonArray("references") ?: JsonArray())
-                data?.getAsJsonObject("settings")?.getAsJsonObject("playDeckCovers")?.let { c -> add("settings", JsonObject().apply { add("playDeckCovers", c) }) } }
-            file.writeText(slim.toString())
-            keepFull(context, s.userId, revision, data)
-            _decks.value = parse(slim); _references.value = refs(slim); _covers.value = covers(slim); _error.value = null
-            timings.value = timings.value + ("decksFromAccount" to System.currentTimeMillis() - t0)
-        } catch (e: Exception) {
-            if (_decks.value == null) _error.value = "Couldn’t load your decks. Check your connection."
-            if (rethrow) throw e
+            cacheFile(context, user).replaceTextAtomically(lists.toString())
+        } catch (_: java.io.IOException) {
+            // An unavailable disk cache must not turn a successful account write into a second write.
+        }
+    }
+
+    /** Shows the disk copy first, then the account copy. [rethrow] lets Sync now report a read failure. */
+    suspend fun load(context: Context, rethrow: Boolean = false) {
+        val user = Account.session.value?.userId ?: return
+        withContext(Dispatchers.IO) {
+            val t0 = System.currentTimeMillis()
+            val file = cacheFile(context, user)
+            if (_decks.value == null && file.isFile) try {
+                show(user, JsonParser.parseString(file.readText()).asJsonObject, fromDisk = true)
+                timings.value = timings.value + ("decksFromDisk" to System.currentTimeMillis() - t0)
+            } catch (_: Exception) { /* Refresh the damaged cache from the account. */ }
+            try {
+                WorkspaceSync.exchange.withLock {
+                    if (!active(user)) return@withLock
+                    val token = Account.tokenFor(user) ?: throw IllegalStateException(LOAD_ERROR)
+                    val rows = Http.call("GET", "${Account.URL}/rest/v1/workspaces?select=data,revision&user_id=eq.$user",
+                        mapOf("apikey" to Account.KEY, "Authorization" to "Bearer $token"), timeoutMs = 15000) as? JsonArray
+                        ?: throw IllegalStateException(LOAD_ERROR)
+                    // An empty array is a new workspace. An empty response or an incomplete row is not.
+                    val row = rows.firstOrNull()?.asJsonObject
+                    val data = row?.let { it["data"] as? JsonObject ?: throw IllegalStateException(LOAD_ERROR) }
+                    val revision = row?.let(::revisionOf)
+                    receive(context, user, revision, data)
+                    timings.value = timings.value + ("decksFromAccount" to System.currentTimeMillis() - t0)
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) {
+                if (active(user) && _decks.value == null) _error.value = LOAD_ERROR
+                if (rethrow) throw e
+            }
         }
     }
 
@@ -121,32 +168,52 @@ object Decks {
         settings.add("playDeckCovers", next)
     }
 
-    private suspend fun updateData(context: Context, change: (JsonObject) -> Unit): String? = withContext(Dispatchers.IO) {
-        val s = Account.session.value ?: return@withContext "Sign in to save decks."
-        repeat(2) {
-            val token = Account.token() ?: return@withContext "Sign in again to save decks."
-            val auth = mapOf("apikey" to Account.KEY, "Authorization" to "Bearer $token")
-            val row = Http.call("GET", "${Account.URL}/rest/v1/workspaces?select=data,revision&user_id=eq.${s.userId}", auth)?.asJsonArray?.firstOrNull()?.asJsonObject
-                ?: return@withContext "Your account copy isn’t set up yet. Open CardStashy on the web once, then try again."
-            val revision = row.get("revision").asLong
-            val data = row.getAsJsonObject("data") ?: JsonObject()
-            change(data)
-            val body = JsonObject().apply { add("data", data); addProperty("revision", revision + 1); addProperty("device", ("Android · " + java.text.DateFormat.getDateInstance(java.text.DateFormat.SHORT).format(java.util.Date())).take(120)) }
-            val out = Http.call("PATCH", "${Account.URL}/rest/v1/workspaces?user_id=eq.${s.userId}&revision=eq.$revision&select=revision",
-                auth + ("Prefer" to "return=representation"), body.toString())?.asJsonArray
-            if (out != null && out.size() > 0) {
-                _decks.value = parse(data)
-                _references.value = refs(data); _covers.value = covers(data)
-                keepFull(context, s.userId, revision + 1, data)
-                try { cacheFile(context, s.userId).writeText(JsonObject().apply { add("decks", data.getAsJsonArray("decks") ?: JsonArray()); add("references", data.getAsJsonArray("references") ?: JsonArray())
-                    data.getAsJsonObject("settings")?.getAsJsonObject("playDeckCovers")?.let { c -> add("settings", JsonObject().apply { add("playDeckCovers", c) }) } }.toString()) } catch (_: Exception) {}
-                return@withContext null
-            }
+    private suspend fun updateData(context: Context, change: (JsonObject) -> Unit): String? {
+        val user = Account.session.value?.userId ?: return "Sign in to save decks."
+        return WorkspaceSync.exchange.withLock {
+            if (!active(user)) return@withLock ACCOUNT_CHANGED
+            saveChanges(context, user, change)
         }
-        "Your decks changed on another device. Reload and try again."
     }
 
-    fun clear() { _decks.value = null; _error.value = null; _references.value = emptyList(); _covers.value = emptyMap()
+    private suspend fun saveChanges(context: Context, user: String, change: (JsonObject) -> Unit): String? {
+        return try {
+            withContext(Dispatchers.IO) {
+                repeat(2) {
+                    val token = Account.tokenFor(user) ?: return@withContext if (active(user))
+                        "Couldn’t confirm your account. Check your connection and try again." else ACCOUNT_CHANGED
+                    val auth = mapOf("apikey" to Account.KEY, "Authorization" to "Bearer $token")
+                    val url = "${Account.URL}/rest/v1/workspaces"
+                    val row = Http.call("GET", "$url?select=data,revision&user_id=eq.$user", auth)?.asJsonArray?.firstOrNull()?.asJsonObject
+                        ?: return@withContext "Your account copy isn’t set up yet. Open CardStashy on the web once, then try again."
+                    if (!active(user)) return@withContext ACCOUNT_CHANGED
+                    val revision = revisionOf(row)
+                    val data = row["data"] as? JsonObject ?: return@withContext "Couldn’t read your decks. Reload and try again."
+                    change(data)
+                    val body = JsonObject().apply {
+                        add("data", data)
+                        addProperty("revision", revision + 1)
+                        addProperty("device", dev.cardstashy.nativeplay.collection.WorkspaceSync.device())
+                    }
+                    if (!active(user)) return@withContext ACCOUNT_CHANGED
+                    val out = Http.call("PATCH", "$url?user_id=eq.$user&revision=eq.$revision&select=revision",
+                        auth + ("Prefer" to "return=representation"), body.toString()) as? JsonArray
+                        ?: return@withContext "Couldn’t confirm the save. Reload your decks to check."
+                    if (!active(user)) return@withContext ACCOUNT_CHANGED
+                    if (out.size() > 0) {
+                        val confirmed = (out.first() as? JsonObject)?.let(::revisionOf)
+                        if (confirmed != revision + 1) return@withContext "Couldn’t confirm the save. Reload your decks to check."
+                        receive(context, user, confirmed, data)
+                        return@withContext null
+                    }
+                }
+                "Your decks changed on another device. Reload and try again."
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (_: Exception) { "Couldn’t confirm the save. Check your connection and reload your decks." }
+    }
+
+    @Synchronized fun clear() { _decks.value = null; _error.value = null; _references.value = emptyList(); _covers.value = emptyMap()
         // The Collection pages drawn for this account (this run and kept on the device) go with it.
         dev.cardstashy.nativeplay.ui.CollectionCaches.clear() }
     internal fun setForTest(list: List<UserDeck>?) { _decks.value = list }

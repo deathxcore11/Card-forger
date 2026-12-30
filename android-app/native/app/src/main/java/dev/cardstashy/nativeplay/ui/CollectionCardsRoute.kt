@@ -35,7 +35,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** What the Cards tab showed last, so coming back paints at once. How it is sorted and filtered lives in the engine (S.ui), as on the site. */
-private object CardsCache {
+internal class CardsCache {
     /** Each game's page as last drawn (Magic, Yu-Gi-Oh!, Pokémon). */
     val models = HashMap<CardGame, CollectionCardsModel>()
     val q = HashMap<CardGame, String>()
@@ -55,13 +55,14 @@ fun CollectionCardsRoute(onPlay: () -> Unit, onProfile: () -> Unit, onHome: () -
                          onSet: ((String) -> Unit)? = null) {
     val context = LocalContext.current
     val session by Account.session.collectAsState()
+    val cache = CollectionCaches.pages(session?.userId).cards
     val revision by Decks.fullRevision.collectAsState()
     val profile by Account.profile.collectAsState()
     // The game the header's tabs chose (tcg.js A.setGame): Home, Cards and Decks all follow it.
-    remember { CollectionGame.init(context) }
+    CollectionGame.init(context)
     val game by CollectionGame.current.collectAsState()
-    var model by remember(game) { mutableStateOf(CardsCache.models[game]) }
-    var query by remember(game) { mutableStateOf(CardsCache.q[game] ?: "") }
+    var model by remember(game) { mutableStateOf(cache.models[game]) }
+    var query by remember(game) { mutableStateOf(cache.q[game] ?: "") }
     var asked by remember { mutableStateOf<Pair<String, String>?>(null) }
     /** The card pages open over the list, the last on top (a card opened from a card goes back to it). */
     var cards by remember { mutableStateOf(listOf<CardOpen>()) }
@@ -69,15 +70,16 @@ fun CollectionCardsRoute(onPlay: () -> Unit, onProfile: () -> Unit, onHome: () -
     var peeking by remember { mutableStateOf<CollRow?>(null) }
     var failed by remember { mutableStateOf<String?>(null) }
     // Cards, Binders or Value (views.js collection's segmented collTab; tcg.js tCollTab), and Value's page once read.
-    var tab by remember(game) { mutableStateOf(CardsCache.tab[game] ?: "cards") }
-    var value by remember(game) { mutableStateOf(CardsCache.value[game]) }
+    var tab by remember(game) { mutableStateOf(cache.tab[game] ?: "cards") }
+    var value by remember(game) { mutableStateOf(cache.value[game]) }
     var refreshing by remember(game) { mutableStateOf(false) }
-    var shelf by remember(game) { mutableStateOf(CardsCache.binders[game]) }
+    var shelf by remember(game) { mutableStateOf(cache.binders[game]) }
     /** A binder whose pocket opened a card: it opens again, at its page, once that card page closes (app.js sheet history). */
     var parked by remember { mutableStateOf<CollectionWrites.BinderOpen?>(null) }
     /** The ⋯ menu's Retry lookups (app.js A.retryLookups): the names the catalog lacks are looked up again. */
     var lookups by remember { mutableStateOf(0) }
-    LaunchedEffect(session?.userId) { if (session != null) Decks.load(context) }
+    var openingAttempt by remember(session?.userId) { mutableStateOf(0) }
+    LoadCollectionCopy(session?.userId, openingAttempt) { failed = it }
     // The view last chosen here (the site keeps it in the account's settings.displayModes; the app keeps it too, as the set page does).
     val prefs = remember { context.getSharedPreferences("collection", android.content.Context.MODE_PRIVATE) }
     val viewKey = if (game == CardGame.MTG) "cardsView" else "cardsView-" + game.id
@@ -87,11 +89,11 @@ fun CollectionCardsRoute(onPlay: () -> Unit, onProfile: () -> Unit, onHome: () -
             prefs.getString(viewKey, null)?.let { v -> if (control?.first != "view") runCatching { CollectionEngine.cardsDo(g.id, "view", v) } }
             CollectionCardsModel.parse(if (control != null) CollectionEngine.cardsDo(g.id, control.first, control.second) else CollectionEngine.cards(g.id))
         }
-        if (g == CollectionGame.current.value) { model = m; CardsCache.models[g] = m }
+        if (g == CollectionGame.current.value) { model = m; cache.models[g] = m }
     }
     // The account's copy, then the names the catalog lacks (prices and pictures fill in as they arrive); for Yu-Gi-Oh! and Pokémon the
     // shown cards' data (app.js route's tcgEnsureMany), kept for the next visit.
-    LaunchedEffect(session?.userId, revision, game, lookups) { try {
+    LaunchedEffect(session?.userId, revision, game, lookups, openingAttempt) { try {
         if (!ensureCollection(context, session?.userId, session != null, revision)) return@LaunchedEffect
         paint()
         coroutineScope {
@@ -115,23 +117,23 @@ fun CollectionCardsRoute(onPlay: () -> Unit, onProfile: () -> Unit, onHome: () -
     // Value: the site's page read again when it opens, after a save, and as the collection's prices arrive (paint's model changes).
     val alertsChanged by CollectionWrites.alertsChanged.collectAsState()
     LaunchedEffect(tab, game, written, model, alertsChanged) {
-        CardsCache.tab[game] = tab
+        cache.tab[game] = tab
         // Binders: the shelf as binders.js draws it, read again after a save.
         if (tab == "binders" && HomeCache.loaded != null) {
             val g = game
             runCatching { withContext(Dispatchers.Default) { CollectionEngine.binders(g.id) } }.getOrNull()
-                ?.let { b -> if (g == CollectionGame.current.value) { shelf = b; CardsCache.binders[g] = b } }
+                ?.let { b -> if (g == CollectionGame.current.value) { shelf = b; cache.binders[g] = b } }
             return@LaunchedEffect
         }
         if (tab != "value" || HomeCache.loaded == null) return@LaunchedEffect
         val g = game
         runCatching { withContext(Dispatchers.Default) { CollectionValueModel.parse(CollectionEngine.value(g.id)) } }.getOrNull()
-            ?.let { v -> if (g == CollectionGame.current.value) { value = v; CardsCache.value[g] = v } }
+            ?.let { v -> if (g == CollectionGame.current.value) { value = v; cache.value[g] = v } }
     }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     LaunchedEffect(query, game) {
-        if (query == (CardsCache.q[game] ?: "")) return@LaunchedEffect
-        delay(180); CardsCache.q[game] = query
+        if (query == (cache.q[game] ?: "")) return@LaunchedEffect
+        delay(180); cache.q[game] = query
         if (HomeCache.loaded != null) runCatching { paint("search" to query) }
     }
     val site = "https://cardstashy.com/"
@@ -251,7 +253,7 @@ fun CollectionCardsRoute(onPlay: () -> Unit, onProfile: () -> Unit, onHome: () -
         BinderShelfActions(
             add = { CollectionWrites.binderEditing.value = CollectionWrites.BinderEditOpen(game.id, "", open = openBinder) },
             open = { id -> openBinder(id, 0) },
-            hold = { id -> CardsCache.binders[game]?.get("hold")?.takeIf { it.isJsonObject }?.asJsonObject?.let { h ->
+            hold = { id -> cache.binders[game]?.get("hold")?.takeIf { it.isJsonObject }?.asJsonObject?.let { h ->
                 CollectionWrites.binderHold.value = CollectionWrites.BinderHoldOpen(game.id, id, h, openBinder) } },
         )
     }
@@ -269,6 +271,7 @@ fun CollectionCardsRoute(onPlay: () -> Unit, onProfile: () -> Unit, onHome: () -
         Column(Modifier.weight(1f).fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(if (failed != null) "Your saved data is protected" else "Opening your account…", style = Site.CardTitle.copy(fontWeight = FontWeight.ExtraBold, fontSize = 18.sp), textAlign = TextAlign.Center)
             Text(failed ?: "Your cards and profile will appear here.", style = Site.Meta.copy(color = Site.Muted), textAlign = TextAlign.Center)
+            if (failed != null) CollectionRecovery({ failed = null; openingAttempt += 1 }, web)
         }
         nav(false)
     }

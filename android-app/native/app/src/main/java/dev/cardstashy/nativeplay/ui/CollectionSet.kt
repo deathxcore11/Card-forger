@@ -525,7 +525,7 @@ internal fun RxCode(text: String, kind: String, size: Float, reduced: Boolean) {
         cols.isEmpty() -> Text(text, style = base.copy(color = Mute))
         else -> {
             // background-size 250% 100%: the gradient runs across 2.5 × the code; the rainbow ones slide it one full length left every 3.2 s.
-            val sweep = kind in setOf("starlight", "collector", "quarter") && !reduced
+            val sweep = kind in setOf("starlight", "collector", "quarter") && !reduced && !Motion.still
             val shift = if (sweep) androidx.compose.animation.core.rememberInfiniteTransition("rx").animateFloat(0f, 1f,
                 androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(3200, easing = androidx.compose.animation.core.LinearEasing)), "rx").value else 0f
             val brush = remember(kind, shift) { object : androidx.compose.ui.graphics.ShaderBrush() {

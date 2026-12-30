@@ -56,8 +56,8 @@ class AnswerActs(
     val ask: (q: String) -> Unit = {},
 )
 
-private val AnsInk = Color(0xFFEEF0F4)
-private val AnsMute = Color(0xFF9AA2B1)
+private val AnsInk = Rule.Cause.Words
+private val AnsMute = Felt.Dim
 private fun JsonObject.s(k: String) = get(k)?.takeIf { it.isJsonPrimitive }?.asString.orEmpty()
 private fun JsonObject.o(k: String) = get(k)?.takeIf { it.isJsonObject }?.asJsonObject
 private fun JsonObject.list(k: String) = get(k)?.takeIf { it.isJsonArray }?.asJsonArray?.filter { it.isJsonObject }?.map { it.asJsonObject }.orEmpty()
@@ -71,15 +71,15 @@ internal fun AnswerCard(m: JsonObject, act: AnswerActs, modifier: Modifier = Mod
     var fixing by remember(m.s("q")) { mutableStateOf<String?>(null) }
     val shape = RoundedCornerShape(20.dp)
     val pill = RoundedCornerShape(999.dp)
-    Column(modifier.fillMaxWidth().clip(shape).background(Brush.linearGradient(listOf(Color(0xFF1D1F29), Color(0xFF12141B))))
+    Column(modifier.fillMaxWidth().clip(shape).background(Brush.linearGradient(listOf(SheetColors.Panel, PlayColors.Deep)))
         .border(1.dp, gold.copy(alpha = .45f), shape).padding(14.dp).semantics { contentDescription = "Answer" }, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         val read = m.list("read")
         if (read.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), itemVerticalAlignment = Alignment.CenterVertically) {
             Text("READ AS", style = cssType(10.5f, 800, 14f, AnsMute, .8f))
             read.forEach { c ->
                 val can = c.strs("choices").isNotEmpty(); val kind = c.s("kind")
-                Text(c.s("label") + if (can) " ▾" else "", Modifier.clip(pill).background(if (can) gold.copy(alpha = .12f) else Color(0x0FFFFFFF))
-                    .border(1.dp, if (can) gold.copy(alpha = .5f) else Color(0x1FFFFFFF), pill)
+                Text(c.s("label") + if (can) " ▾" else "", Modifier.clip(pill).background(if (can) gold.copy(alpha = .12f) else Rule.Color.Glass)
+                    .border(1.dp, if (can) gold.copy(alpha = .5f) else Felt.Track, pill)
                     .then(if (can) Modifier.clickable { fixing = if (fixing == kind) null else kind }.semantics { role = Role.Button; contentDescription = "Change ${c.s("label")}" } else Modifier)
                     .padding(horizontal = 10.dp, vertical = 5.dp), style = cssType(12.5f, 700, 16f, if (can) gold else AnsInk))
             }
@@ -111,15 +111,15 @@ internal fun AnswerCard(m: JsonObject, act: AnswerActs, modifier: Modifier = Mod
             else { if (a.s("strong").isNotEmpty()) { withStyle(bold) { append(a.s("strong")) }; if (!a.s("say").startsWith(":")) append(" ") }; append(a.s("say")) }
         }, style = cssType(16f, 500, 23f, AnsInk))
         a.o("fact")?.let { f ->
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(gold.copy(alpha = .10f)).border(1.dp, gold.copy(alpha = .35f), RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 9.dp)) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Rule.Radius.Button)).background(gold.copy(alpha = .10f)).border(1.dp, gold.copy(alpha = .35f), RoundedCornerShape(Rule.Radius.Button)).padding(horizontal = 12.dp, vertical = 9.dp)) {
                 Text(f.s("label").uppercase(), style = cssType(10.5f, 800, 14f, gold, .8f))
                 Text(f.s("value"), style = cssType(18f, 800, 24f, Color.White))
             }
         }
-        if (a.s("quote").isNotEmpty()) Text(a.s("quote"), Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0x0DFFFFFF)).padding(horizontal = 12.dp, vertical = 9.dp),
+        if (a.s("quote").isNotEmpty()) Text(a.s("quote"), Modifier.fillMaxWidth().clip(RoundedCornerShape(Rule.Radius.Button)).background(Color.White.copy(alpha = .05f)).padding(horizontal = 12.dp, vertical = 9.dp),
             style = cssType(13.5f, 400, 20f, AnsInk))
         a.o("meter")?.let { mt ->
-            Box(Modifier.fillMaxWidth().height(8.dp).clip(pill).background(Color(0x14FFFFFF)).semantics { contentDescription = mt.s("label") }) {
+            Box(Modifier.fillMaxWidth().height(8.dp).clip(pill).background(Color.White.copy(alpha = .08f)).semantics { contentDescription = mt.s("label") }) {
                 Box(Modifier.fillMaxWidth((mt.get("pct")?.asFloat ?: 0f).coerceIn(0f, 100f) / 100f).height(8.dp).clip(pill).background(gold))
             }
         }
@@ -127,10 +127,10 @@ internal fun AnswerCard(m: JsonObject, act: AnswerActs, modifier: Modifier = Mod
         // .answer-rows: a deck's cards, the cards that break a format, price moves. The name on the left, its fact on the right.
         a.list("rows").forEach { r ->
             val rs = RoundedCornerShape(10.dp)
-            Row(Modifier.fillMaxWidth().clip(rs).background(Color(0x0AFFFFFF)).border(1.dp, Color(0x1FFFFFFF), rs).padding(horizontal = 10.dp, vertical = 7.dp),
+            Row(Modifier.fillMaxWidth().clip(rs).background(Color.White.copy(alpha = .04f)).border(1.dp, Felt.Track, rs).padding(horizontal = 10.dp, vertical = 7.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(r.s("label"), Modifier.weight(1f), style = cssType(13.5f, 700, 18f, AnsInk))
-                Text(r.s("value"), style = cssType(13f, 400, 18f, when (r.s("tone")) { "bad" -> Color(0xFFF0A261); "good" -> Color(0xFF7FD1A0); "warn" -> Color(0xFFE6C873); else -> AnsMute }),
+                Text(r.s("value"), style = cssType(13f, 400, 18f, when (r.s("tone")) { "bad" -> SheetColors.Caution; "good" -> SheetColors.Success; "warn" -> SheetColors.Reward; else -> AnsMute }),
                     textAlign = androidx.compose.ui.text.style.TextAlign.End)
             }
         }
@@ -138,11 +138,11 @@ internal fun AnswerCard(m: JsonObject, act: AnswerActs, modifier: Modifier = Mod
         val buttons = a.list("buttons")
         if (buttons.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             buttons.forEachIndexed { i, b ->
-                val first = i == 0; val r = RoundedCornerShape(12.dp)
+                val first = i == 0; val r = RoundedCornerShape(Rule.Radius.Button)
                 Text(b.s("label"), Modifier.heightIn(min = 44.dp).clip(r)
-                    .then(if (first) Modifier.background(Brush.verticalGradient(listOf(Color(0xFFF2D496), Color(0xFFA67C34)))) else Modifier.background(Color(0xFF1F232B)).border(1.dp, Color(0xFF2A2F39), r))
+                    .then(if (first) Modifier.background(Brush.verticalGradient(listOf(SheetColors.GoldTop, SheetColors.GoldBottom))) else Modifier.background(SheetColors.Ghost).border(1.dp, SheetColors.GhostEdge, r))
                     .clickable { b.o("dest")?.let(act.go) }.semantics { role = Role.Button }.padding(horizontal = 14.dp, vertical = 12.dp),
-                    style = cssType(14f, 800, 20f, if (first) Color(0xFF1A1408) else AnsInk))
+                    style = cssType(14f, 800, 20f, if (first) PlayColors.ButtonInk else AnsInk))
             }
         }
         // .answer-follow: what people ask next about this deck or card, each one tap away.

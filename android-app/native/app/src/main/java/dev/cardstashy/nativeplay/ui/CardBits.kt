@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.State
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.aspectRatio
@@ -32,6 +33,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -45,7 +48,19 @@ fun symbolUrl(sym: String) = "https://svgs.scryfall.io/card-symbols/" + sym.repl
 @Composable
 fun Symbol(sym: String, size: Dp, modifier: Modifier = Modifier) {
     val p = heroPainter(symbolUrl(sym).let(homeArt))
-    if (p != null) Image(p, sym, modifier.size(size)) else Box(modifier.size(size).clip(CircleShape).background(Color(0xFFCAC5C0)))
+    Box(modifier.size(size).clearAndSetSemantics { contentDescription = sym }, contentAlignment = Alignment.Center) {
+        // Network SVGs may arrive late or fail. Keep the same colour code and symbol in the same space.
+        if (p == null || (p is coil3.compose.AsyncImagePainter && p.state.collectAsState().value !is coil3.compose.AsyncImagePainter.State.Success)) {
+            val label = sym.uppercase()
+            val scale = when (label.length) { 1 -> .62f; 2 -> .5f; else -> .36f }
+            val glyph = with(androidx.compose.ui.platform.LocalDensity.current) { (size * scale).toSp() }
+            Box(Modifier.fillMaxSize().clip(CircleShape).background(pipColor(label)), contentAlignment = Alignment.Center) {
+                Text(label, style = TextStyle(fontFamily = Site.Manrope, fontWeight = FontWeight.ExtraBold,
+                    fontSize = glyph, lineHeight = glyph, color = Color.Black), maxLines = 1, softWrap = false)
+            }
+        }
+        if (p != null) Image(p, null, Modifier.fillMaxSize())
+    }
 }
 
 /** manaCost(): each {X} symbol in a row. */
@@ -102,6 +117,15 @@ fun SetBadge(code: String, rarity: String) = Row(Modifier.clip(RoundedCornerShap
 @Composable
 fun CardPicture(url: String?, look: Foil.Look?, tilt: State<Offset>?, modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(10.dp), contentScale: ContentScale = ContentScale.Fit) {
     val p = heroPainter(url?.let(homeArt))
+    // Keep the card's footprint when the service is offline. A crop can also be a banner
+    // or a set icon, so only use the painted back in a full card slot.
+    if (contentScale == ContentScale.Fit && !url.isNullOrBlank() &&
+        (p == null || p is coil3.compose.AsyncImagePainter && p.state.collectAsState().value is coil3.compose.AsyncImagePainter.State.Error)) {
+        Box(modifier.clip(shape), contentAlignment = Alignment.Center) {
+            CardBack(Modifier.aspectRatio(63f / 88f).clip(shape))
+        }
+        return
+    }
     if (p != null && (contentScale == ContentScale.Fit || contentScale == ContentScale.Crop)) { CardFace(p, look, tilt, modifier, shape, crop = contentScale == ContentScale.Crop); return }
     Box(modifier.clip(shape).background(Color(0xFF1F232B))) {
         if (p != null) {

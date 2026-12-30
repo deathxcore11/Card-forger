@@ -3,6 +3,7 @@ package dev.cardstashy.nativeplay.collection
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import dev.cardstashy.nativeplay.SavedInputs
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -13,7 +14,7 @@ import org.junit.Test
 import java.io.File
 
 /**
- * The Search tab through the site's own code in the engine, against the live card services: views.js search() with app.js's
+ * The Search tab through the site's own code in the engine, with recorded Magic searches and live TCG services: views.js search() with app.js's
  * dbSearch and its controls for Magic, tcg.js tcgSearch() with its own handlers for Yu-Gi-Oh! and Pokémon.
  */
 class SearchTest {
@@ -44,7 +45,7 @@ class SearchTest {
 
     @Test fun magicSearch() = runBlocking {
         assumeTrue(bundle.isFile)
-        CollectionEngine.initFrom(bundle); CollectionEngine.restart(); workspace()
+        CollectionEngine.initFrom(bundle, SavedInputs.magicLookups()); CollectionEngine.restart(); workspace()
         val m = CollectionEngine.search("mtg")
         println("SEARCH0 ${m.s("title")} blocks=${blocks(m).map { it.s("kind") }} fan=${block(m, "fan")}".take(1200))
         assertEquals("Search cards", m.s("title"))
@@ -186,7 +187,7 @@ class SearchTest {
      */
     @Test fun homeWordsStartAFreshSearch() = runBlocking {
         assumeTrue(bundle.isFile)
-        CollectionEngine.initFrom(bundle); CollectionEngine.restart(); workspace()
+        CollectionEngine.initFrom(bundle, SavedInputs.magicLookups()); CollectionEngine.restart(); workspace()
         CollectionEngine.search("mtg")
         var m = CollectionEngine.searchDo("dbFilter", data("commander", "field" to "format"))
         assertTrue(block(m, "chips").toString(), block(m, "chips").toString().contains("Legal in Commander"))

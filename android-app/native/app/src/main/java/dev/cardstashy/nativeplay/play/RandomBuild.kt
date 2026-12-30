@@ -11,12 +11,12 @@ import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
-import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import app.cash.zipline.QuickJs
 import com.google.gson.JsonArray
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
+import dev.cardstashy.nativeplay.art.CardWebClient
 import com.google.gson.JsonParser
 import com.google.gson.JsonPrimitive
 import kotlinx.coroutines.CompletableDeferred
@@ -60,13 +60,18 @@ object RandomBuild {
     private var qjs: QuickJs? = null
     private var source: () -> String = { "" }
     private val _state = MutableStateFlow(State()); val state: StateFlow<State> = _state
-    private val answers = ConcurrentLinkedQueue<Triple<Int, Int, Pair<String, String>>>()
-    private val client by lazy { OkHttpClient.Builder().callTimeout(20, TimeUnit.SECONDS).build() }
+    private var answers = ConcurrentLinkedQueue<Triple<Int, Int, Pair<String, String>>>()
+    private val client by lazy { OkHttpClient.Builder().addInterceptor(dev.cardstashy.nativeplay.art.ScryfallTraffic.shared).callTimeout(20, TimeUnit.SECONDS).build() }
 
     private var app: Context? = null
     fun init(context: Context) { val a = context.applicationContext; app = a; source = { a.assets.open("random-build.js").bufferedReader().readText() }; keptDir = File(a.filesDir, "random-queue") }
     /** For tests: the bundle from a file, in QuickJS. */
-    fun initFrom(file: File) { source = { file.readText() }; app = null }
+    fun initFrom(file: File, transport: okhttp3.Call.Factory? = null) {
+        source = { file.readText() }
+        testTransport = transport
+        app = null
+    }
+    @Volatile private var testTransport: okhttp3.Call.Factory? = null
 
     /**
      * Gap audit G1: the background queue's finished decks are kept on the device (one file per account, with the bundle's version), so a
@@ -98,7 +103,7 @@ object RandomBuild {
     /** What the last restore found: on file, and still to build for the asks it came with (tests read it; the log says it). */
     @Volatile var lastRestore: Pair<Int, Int>? = null; private set
     /** Tests: a fresh engine, as a cold start has (the kept file stays). */
-    internal suspend fun restartForTest() = withContext(thread) { pump?.cancel(); pump = null; runCatching { qjs?.close() }; qjs = null; restoredFor = null; lastRestore = null }
+    internal suspend fun restartForTest() = withContext(thread) { pump?.cancel(); pump = null; runCatching { qjs?.close() }; qjs = null; answers = ConcurrentLinkedQueue(); restoredFor = null; lastRestore = null }
     private fun log(m: String) { runCatching { android.util.Log.i("RandomBuild", m) }.onFailure { println("RandomBuild: $m") } }
 
     private fun js(): QuickJs = qjs ?: QuickJs.create().also { q ->
@@ -372,9 +377,9 @@ object RandomBuild {
             w.isFocusable = false; w.isFocusableInTouchMode = false; w.alpha = 0f
             w.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
             w.addJavascriptInterface(Bridge(ready), "NativeRandom")
-            w.webViewClient = object : WebViewClient() {
-                override fun shouldInterceptRequest(view: WebView, req: WebResourceRequest): WebResourceResponse? =
-                    if (req.url.host == "cardstashy.com" && req.url.path == "/__native/random-build-web.js")
+            w.webViewClient = object : CardWebClient() {
+                override fun bundled(path: String): WebResourceResponse? =
+                    if (path == "/__native/random-build-web.js")
                         WebResourceResponse("application/javascript", "utf-8", a.assets.open("random-build-web.js")) else null
                 override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest) = true
                 override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean { gone(view); return true }
@@ -433,17 +438,21 @@ object RandomBuild {
         val url = SITE.resolve(r.get("url").asString)?.toString() ?: r.get("url").asString
         val method = r.get("method")?.asString ?: "GET"
         val body = r.get("body")?.takeIf { it.isJsonPrimitive }?.asString
+        val transport = testTransport ?: client
+        val inbox = answers
         CoroutineScope(Dispatchers.IO).launch {
             val ans = try {
+                // Card lookups require a named client and an explicit format, including POST /cards/collection.
                 val b = Request.Builder().url(url).header("User-Agent", dev.cardstashy.nativeplay.art.CardArt.UA)
+                    .header("Accept", "application/json")
                 r.getAsJsonObject("headers")?.entrySet()?.forEach { (k, v) -> if (v.isJsonPrimitive) b.header(k, v.asString) }
                 b.method(method, body?.toRequestBody(JSON) ?: if (method == "GET" || method == "HEAD") null else ByteArray(0).toRequestBody(JSON))
-                client.newCall(b.build()).execute().use { res ->
+                transport.newCall(b.build()).execute().use { res ->
                     val h = JsonObject(); res.headers.forEach { (k, v) -> h.addProperty(k.lowercase(), v) }
                     Triple(id, res.code, h.toString() to (res.body?.string() ?: ""))
                 }
             } catch (_: Exception) { Triple(id, -1, "{}" to "") }
-            answers.add(ans); wake.trySend(Unit)
+            inbox.add(ans); wake.trySend(Unit)
         }
     }
 

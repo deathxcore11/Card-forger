@@ -101,10 +101,13 @@ object DualScreen {
     private var host: Activity? = null
     private val main = Handler(Looper.getMainLooper())
 
-    fun init(context: Context) {
-        val p = context.applicationContext.getSharedPreferences("play", Context.MODE_PRIVATE); prefs = p
+    @Synchronized fun init(context: Context) {
+        // The display listener lasts for the process. Only the presentation attaches to an activity.
+        if (prefs != null) return
+        val app = context.applicationContext
+        val p = app.getSharedPreferences("play", Context.MODE_PRIVATE); prefs = p
         choice = when (p.getString("dual-screen", null)) { "on" -> true; "off" -> false; else -> null }
-        val dm = context.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager ?: return
+        val dm = app.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager ?: return
         scan(dm)
         dm.registerDisplayListener(object : DisplayManager.DisplayListener {
             override fun onDisplayAdded(id: Int) = scan(dm)

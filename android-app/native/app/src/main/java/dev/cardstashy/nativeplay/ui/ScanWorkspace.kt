@@ -108,7 +108,7 @@ internal fun ScanWorkspace(n: SiteNode, ui: SiteUi, mark: Modifier, rest: @Compo
 @Composable
 private fun ScanToolbar(n: SiteNode, ui: SiteUi, live: Boolean, modifier: Modifier) {
     val shape = RoundedCornerShape(20.dp)
-    val box = if (live) modifier.fillMaxWidth().clip(shape).background(Color(0xBF15181F)).border(1.dp, Color(0x20FFFFFF), shape).padding(start = 14.dp, end = 8.dp, top = 6.dp, bottom = 6.dp)
+    val box = if (live) modifier.fillMaxWidth().clip(shape).background(Color(0xBF15181F)).border(1.dp, Color.White.copy(alpha = .125f), shape).padding(start = 14.dp, end = 8.dp, top = 6.dp, bottom = 6.dp)
         else modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
     Row(box.heightIn(min = 44.dp), horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
         n.elements.forEach { k ->
@@ -148,7 +148,7 @@ private fun ScanPanel(n: SiteNode, ui: SiteUi, live: Boolean, trayEmpty: Boolean
     val shape = RoundedCornerShape(if (cam != null) 18.dp else 14.dp)
     Column(modifier.fillMaxWidth().clip(shape)
         .then(if (cam != null) Modifier.background(Site.Surface).border(1.dp, Site.Line, shape)
-            else Modifier.background(Site.Surface.copy(alpha = .46f)).background(Brush.linearGradient(0f to Color(0x0BFFFFFF), .45f to Color.Transparent)).border(1.dp, GlassLine, shape))) {
+            else Modifier.background(Site.Surface.copy(alpha = .46f)).background(Brush.linearGradient(0f to Color.White.copy(alpha = .043f), .45f to Color.Transparent)).border(1.dp, GlassLine, shape))) {
         if (cam != null) IdleFrame(cam, ui, workspaceCamera)
         n.elements.firstOrNull { it.has("actions") }?.let { PhotoActions(it, Modifier.padding(top = 10.dp)) }
         status?.takeIf { it.text().isNotEmpty() }?.let { Text(it.text(), Modifier.fillMaxWidth().heightIn(min = 30.dp).padding(horizontal = 12.dp, vertical = 7.dp), style = cssType(11f, 400, 15.4f, Site.Muted)) }
@@ -181,9 +181,9 @@ private fun IdleFrame(cam: SiteNode, ui: SiteUi, camera: Boolean) {
                     // .scan-ghost: inset 22% 26% 30%, corners 6% / 4.5%, a 1.5 white line at 8 %, tilted 4° back.
                     val gx = size.width * .26f; val gy = size.height * .22f; val gw = size.width * .48f; val gh = size.height * .48f
                     turn(-4f, Offset(gx + gw / 2, gy + gh / 2)) {
-                        drawRoundRect(Brush.linearGradient(listOf(Color(0x0DFFFFFF), Color.Transparent), Offset(gx, gy), Offset(gx + gw * .6f, gy + gh * .6f)), Offset(gx, gy),
+                        drawRoundRect(Brush.linearGradient(listOf(Color.White.copy(alpha = .05f), Color.Transparent), Offset(gx, gy), Offset(gx + gw * .6f, gy + gh * .6f)), Offset(gx, gy),
                             androidx.compose.ui.geometry.Size(gw, gh), CornerRadius(gw * .06f, gh * .045f))
-                        drawRoundRect(Color(0x14FFFFFF), Offset(gx, gy), androidx.compose.ui.geometry.Size(gw, gh), CornerRadius(gw * .06f, gh * .045f), style = Stroke(1.5.dp.toPx()))
+                        drawRoundRect(Color.White.copy(alpha = .08f), Offset(gx, gy), androidx.compose.ui.geometry.Size(gw, gh), CornerRadius(gw * .06f, gh * .045f), style = Stroke(1.5.dp.toPx()))
                     }
                 }.then(if (camera) Modifier.padding(horizontal = 12.dp, vertical = 20.dp) else Modifier.padding(horizontal = 22.dp, vertical = 28.dp)),
                 verticalArrangement = Arrangement.spacedBy(if (camera) 18.dp else 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -303,7 +303,7 @@ private fun LiveCamera(cam: SiteNode, ui: SiteUi, trayEmpty: Boolean, modifier: 
         }
         cam.elements.firstOrNull { it.has("cam-rail") }?.let { r ->
             Row(Modifier.align(Alignment.TopEnd).padding(top = 80.dp, end = 14.dp).clip(RoundedCornerShape(14.dp)).background(Color(0x8C0A0C10))
-                .border(1.dp, Color(0x1AFFFFFF), RoundedCornerShape(14.dp)).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                .border(1.dp, Color.White.copy(alpha = .1f), RoundedCornerShape(14.dp)).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 r.elements.filter { it.tag == "button" && !it.hidden }.forEach { b ->
                     val on = b.has("on")
                     Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(if (on) Site.Gold.copy(alpha = .85f) else Color.Transparent).clickable { ui.tap(b.id) }
@@ -329,7 +329,7 @@ private fun LiveCamera(cam: SiteNode, ui: SiteUi, trayEmpty: Boolean, modifier: 
 private fun ScanTray(n: SiteNode, ui: SiteUi, live: Boolean, modifier: Modifier) {
     val host = LocalScanHost.current
     val shape = RoundedCornerShape(22.dp)
-    Column(modifier.fillMaxWidth().clip(shape).background(if (live) Color(0xBD0A0C10) else Site.Surface2).border(1.dp, if (live) Color(0x1FFFFFFF) else Site.Line, shape)
+    Column(modifier.fillMaxWidth().clip(shape).background(if (live) Color(0xBD0A0C10) else Site.Surface2).border(1.dp, if (live) Felt.Track else Site.Line, shape)
         .padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (!n.has("is-empty")) n.elements.firstOrNull { it.has("scan-tray-top") }?.let { top ->
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -344,7 +344,7 @@ private fun ScanTray(n: SiteNode, ui: SiteUi, live: Boolean, modifier: Modifier)
                         val wide = k.has("scan-tray-pick-wide"); val s = RoundedCornerShape(16.dp)
                         val input = k.find { it.tag == "input" }
                         Row((if (wide) Modifier.weight(1f) else Modifier).heightIn(min = 52.dp).widthIn(min = 52.dp).clip(s)
-                            .background(if (live) Color(0x17FFFFFF) else Site.Surface).border(1.dp, if (live) Color(0x22FFFFFF) else Site.Line, s)
+                            .background(if (live) Color.White.copy(alpha = .09f) else Site.Surface).border(1.dp, if (live) Color.White.copy(alpha = .133f) else Site.Line, s)
                             .clickable { input?.let(host.pick) }.semantics(mergeDescendants = true) { role = Role.Button; k["aria-label"]?.let { contentDescription = it } }
                             .padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
                             val ink = if (live) Color.White else Site.Text
@@ -353,7 +353,7 @@ private fun ScanTray(n: SiteNode, ui: SiteUi, live: Boolean, modifier: Modifier)
                         }
                     }
                     k.has("scan-shutter") -> {
-                        Box(Modifier.size(74.dp).border(1.dp, Color(0x65FFFFFF), CircleShape).padding(5.dp).clip(CircleShape).background(Color(0xEDFFFFFF))
+                        Box(Modifier.size(74.dp).border(1.dp, Color.White.copy(alpha = .396f), CircleShape).padding(5.dp).clip(CircleShape).background(Color.White.copy(alpha = .93f))
                             .border(4.dp, Color.White, CircleShape).clickable { ui.tap(k.id) }
                             .semantics { role = Role.Button; k["aria-label"]?.let { contentDescription = it } }, contentAlignment = Alignment.Center) {
                             k.elements.firstOrNull { it.tag == "svg" }?.icon?.let { SiteIcon(it, 26.dp, Color(0xFF15181F)) }
@@ -384,7 +384,7 @@ private fun ScanPile(n: SiteNode, ui: SiteUi) {
         Box(Modifier.size(30.dp, 40.dp)) {
             val card = Modifier.size(30.dp, 40.dp).clip(RoundedCornerShape(4.dp))
                 .background(Brush.linearGradient(listOf(androidx.compose.ui.graphics.lerp(Color(0xFF262C39), GameColor, .3f), Color(0xFF151923))))
-                .border(1.dp, Color(0xC8FFFFFF), RoundedCornerShape(4.dp))
+                .border(1.dp, Color.White.copy(alpha = .784f), RoundedCornerShape(4.dp))
             Box(Modifier.offset((-5).dp, 0.dp).rotate(-12f).then(card))
             Box(card)
             if (count.isNotEmpty()) Box(Modifier.align(Alignment.TopEnd).offset(10.dp, (-8).dp).heightIn(min = 20.dp).widthIn(min = 20.dp).clip(RoundedCornerShape(99.dp))
@@ -620,7 +620,7 @@ private fun FixBody(n: SiteNode, ui: SiteUi, rest: @Composable (SiteNode) -> Uni
                 k.has("scan-fix-photo-row") -> { val sh = RoundedCornerShape(14.dp)
                     Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp).clip(sh).background(Site.Surface).border(1.dp, Site.Line, sh).padding(horizontal = 10.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(52.dp, 72.dp).clip(RoundedCornerShape(7.dp)).background(Site.Surface2)) {
+                        Box(Modifier.size(52.dp, 72.dp).clip(RoundedCornerShape(Rule.Radius.Tag)).background(Site.Surface2)) {
                             scanPic(k.find { it.tag == "img" })?.let { androidx.compose.foundation.Image(it, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop) }
                         }
                         Text(k.find { it.tag == "figcaption" }?.text().orEmpty(), style = cssType(13f, 400, 17.55f, Site.Muted))

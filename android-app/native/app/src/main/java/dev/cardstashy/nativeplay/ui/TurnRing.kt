@@ -53,11 +53,11 @@ import kotlinx.coroutines.delay
 /** The clock a match screen is showing; the gold button and the phase track read it. */
 internal val LocalMatchClock = androidx.compose.runtime.compositionLocalOf<MatchController.Clock?> { null }
 
-private val TtGold = Color(0xFFF2C46F)
-private val TtRival = Color(0xFF9DB4D8)
-private val TtCoral = Color(0xFFFF6A4A)
-private val TtTrackRing = Color(0x24FFFFFF)
-private val TtTrackLine = Color(0x1FFFFFFF)
+private val TtGold = TableColors.TimerGold
+private val TtRival = TableColors.TimerBlue
+private val TtCoral = MatColors.Coral
+private val TtTrackRing = Color.White.copy(alpha = .14f)
+private val TtTrackLine = Felt.Track
 /** @keyframes forge-tt-pulse { 50% { opacity: .55 } }, ease-in-out, 1 s. */
 private val EaseInOut = CubicBezierEasing(.42f, 0f, .58f, 1f)
 
@@ -118,14 +118,14 @@ private fun DrawScope.drawTurnCount(laid: androidx.compose.ui.text.TextLayoutRes
     val d = 32f * u * density
     val top = cy - d / 2
     val box = Path().apply { addOval(androidx.compose.ui.geometry.Rect(right - d, top, right, top + d)) }
-    glow(box, androidx.compose.ui.graphics.SolidColor(Color(0x88FF6A4A)), null, 14f * u * density, a)
-    drawPath(box, Color(0xE6120E08), alpha = a)
+    glow(box, androidx.compose.ui.graphics.SolidColor(MatColors.Coral.copy(alpha = .533f)), null, 14f * u * density, a)
+    drawPath(box, TableColors.TimerDark.copy(alpha = .902f), alpha = a)
     val rim = 2f * u * density
     drawCircle(TtCoral, (d - rim) / 2, Offset(right - d / 2, cy), alpha = a, style = Stroke(rim))
     drawText(laid, topLeft = Offset(right - d / 2 - laid.size.width / 2f, cy - laid.size.height / 2f), alpha = a)
 }
 
-private fun countStyle(u: Float) = sans((16f * u).sp, FontWeight.ExtraBold, Color(0xFFFFD9CF))
+private fun countStyle(u: Float) = sans((16f * u).sp, FontWeight.ExtraBold, TableColors.TimerWarning)
 
 /** Where the last-10 count stands beside a ringed button: the site's spot (its right edge 12 px left of the button), right of it (a
  *  button with others to its left in a dialog row), above its right end (a full-width dock button with the hand to its left and

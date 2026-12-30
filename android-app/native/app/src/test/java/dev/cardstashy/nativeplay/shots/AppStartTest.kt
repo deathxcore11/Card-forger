@@ -38,6 +38,7 @@ import java.util.concurrent.TimeUnit
 @LooperMode(LooperMode.Mode.PAUSED)
 class AppStartTest {
     init {
+        dev.cardstashy.nativeplay.account.Account.setForTest(null, null)
         System.setProperty("robolectric.pixelCopyRenderMode", "hardware")
         System.setProperty("user.home", Files.createTempDirectory("forge-home").toString())
         val art = System.getenv("SOAK_ART")?.let(::File)
@@ -71,7 +72,7 @@ class AppStartTest {
         val root = System.getProperty("engineRoot").orEmpty(); assumeTrue(root.isNotEmpty() && File(root).isDirectory)
         rule.mainClock.autoAdvance = false
         step(400); shot("$name-0-opening")
-        until("home", 90_000) { node("Play") != null && has("Practice") }
+        until("home", 90_000) { node("Play, Quick Play") != null && has("Change deck") && has("Sign in") }
         step(2500)
         // An update waiting on the server shows its card over the first page: put it off, as a player would.
         if (node("Later") != null) { shot("$name-1-update"); tap("Later"); step(60); shot("$name-1-update-leaving"); step(600) }
@@ -82,9 +83,9 @@ class AppStartTest {
         }
         shot("$name-3-home-again"); println("APP words ${words()}")
         if (!match) return
-        tap("Play"); step(900)
-        // Signed out, Quick Play asks which of the starter decks to play.
-        if (has("Demo decks")) { shot("$name-4-pick"); tap("Ember Rush") }
+        // The gold button starts the displayed starter deck. The mode switch also says Play.
+        tap("Play, Quick Play"); step(900)
+        check(!has("Demo decks")) { "Play unexpectedly reopened the starter-deck picker" }
         for (i in 0..15) { step(150); shot("$name-5-start-${"%02d".format(i)}") }
         println("APP words ${words()}")
         until("the opening hand", 120_000) { words().any { it.startsWith("Keep") } }
@@ -93,9 +94,33 @@ class AppStartTest {
         for (i in 0..5) { step(1500); shot("$name-7-table-$i") }
         println("APP words ${words()}")
         // The match's own menu, in and out.
-        node("Match menu")?.let { tap("Match menu"); step(400); shot("$name-8-menu"); tap("Resume"); step(60); shot("$name-8-menu-leaving"); step(400); shot("$name-8-menu-gone") }
-        back(); step(600); shot("$name-9-leave"); println("APP words ${words()}")
-        if (node("Leave") != null) { tap("Leave"); step(150); shot("$name-9-leaving"); step(2500); shot("$name-9-home"); println("APP words ${words()}") }
+        until("match menu button") { node("Match menu") != null }
+        // A deed can arrive while playing. Opening another destination would replace the running table.
+        fun deed() {
+            val toast = dev.cardstashy.nativeplay.ui.AchievementToasts.Toast(
+                "qa-deed", 1, "journey", "Test deed", null, false, "bronze", "Match check", com.google.gson.JsonObject())
+            rule.runOnUiThread { dev.cardstashy.nativeplay.ui.AchievementToasts.push(listOf(toast)) }
+            step(600)
+            tap("Test deed"); step(600)
+            check(!has("Test deed")) { "The achievement did not close" }
+        }
+        deed()
+        check(node("Match menu") != null && !has("Keep 7")) { "The achievement took the player out of the match" }
+        tap("Match menu"); step(400); shot("$name-8-menu")
+        tap("Resume"); step(60); shot("$name-8-menu-leaving"); step(400); shot("$name-8-menu-gone")
+        // Android back cannot accidentally leave the table. Use the explicit confirmation.
+        back(); step(600)
+        tap("Match menu"); step(400)
+        tap("Return to Play setup"); step(400); shot("$name-9-leave")
+        tap("Leave"); step(150); shot("$name-9-leaving")
+        until("Play after leaving") { node("Play, Quick Play") != null && has("Change deck") }
+        step(1000); shot("$name-9-home"); println("APP words ${words()}")
+        deed()
+        until("achievements from Home") { has("Achievements") }
+        until("retry and back on the offline Hall of Deeds") { node("Back") != null && node("Try again") != null }
+        shot("$name-10-deeds"); tap("Try again"); step(500)
+        check(node("Back") != null && has("Achievements"))
+        tap("Back"); until("Play after the deed") { node("Play, Quick Play") != null }
     }
 
     @Config(sdk = [35], qualifiers = "w411dp-h891dp-port-xxhdpi") @Test fun phone() = walk("phone", true)

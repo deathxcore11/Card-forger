@@ -1,6 +1,10 @@
 package dev.cardstashy.nativeplay.match
 
 import dev.cardstashy.nativeplay.engine.MatchState
+import dev.cardstashy.nativeplay.ui.AMOUNT_METHODS
+import dev.cardstashy.nativeplay.ui.amountsDefault
+import dev.cardstashy.nativeplay.ui.amountsLegal
+import dev.cardstashy.nativeplay.ui.promptUnanswerable
 
 /**
  * The turn clock, a line-by-line port of the site's turn-timer.mjs (Randall, 4 Nov: every match mode shows a countdown while the
@@ -74,6 +78,11 @@ object TurnClock {
     sealed interface Answer {
         /** Clear the prompt, pick its first [indexes] (its minimum), confirm. */
         data class Prompt(val id: Int, val indexes: List<Int>) : Answer
+        data class Decline(val id: Int) : Answer
+        data class Amounts(val id: Int, val amounts: List<Int>) : Answer
+        data class SkipAmounts(val id: Int) : Answer
+        /** A name or typed answer belongs to the player. Never submit made-up text. */
+        object Manual : Answer
         object Cancel : Answer
         object Ok : Answer
         /** The prompt cannot be answered (Prompt.deadEnd): leave the match as no result instead of retrying a reply the bridge refuses. */
@@ -82,7 +91,21 @@ object TurnClock {
         data class Discard(val id: Int, val name: String) : Answer
     }
     fun answer(w: Window, s: MatchState): Answer {
-        s.prompt?.let { p -> return if (p.deadEnd) Answer.Leave else Answer.Prompt(p.id, p.options.take(maxOf(0, p.min)).map { it.index }) }
+        s.prompt?.let { p ->
+            if (p.deadEnd) return Answer.Leave
+            if (p.nameCount != null || p.method == "showInputDialog") return Answer.Manual
+            if (p.method == "confirm" || p.method == "showConfirmDialog") return Answer.Decline(p.id)
+            if (p.method in AMOUNT_METHODS) {
+                val split = amountsDefault(p)
+                if (split != null && amountsLegal(p, split)) return Answer.Amounts(p.id, split)
+                return if (p.maySkip) Answer.SkipAmounts(p.id) else Answer.Leave
+            }
+            if (promptUnanswerable(p)) return Answer.Leave
+            if (p.acknowledgeOnly) return Answer.Prompt(p.id, emptyList())
+            val available = p.options.filter { it.described }.map { it.index }
+            val initial = p.destinationIndexes.takeIf { p.ordered && it.size in p.min..p.max && available.containsAll(it) }
+            return Answer.Prompt(p.id, initial ?: available.take(p.min.coerceAtLeast(0)))
+        }
         if (discardCount(s) != null) {
             // The simplest fair rule: the newest card in your hand (the one drawn last) that Forge lets you discard.
             val me = s.players.firstOrNull { it.id == s.viewer }
@@ -107,6 +130,7 @@ object TurnClock {
         private val friend: Boolean = false,
         /** Against the CPU a cleanup discard is never made for you: when its time runs out the clock holds and this says so. */
         private val onNag: () -> Unit = {},
+        private val onManual: () -> Unit = {},
         private val now: () -> Long,
         /** A friend match host that sends its own clock: (present, the window with the time it arrived). The host acts, never this phone. */
         private val host: () -> Pair<Boolean, Pair<dev.cardstashy.nativeplay.engine.Afk, Long>?> = { false to null },
@@ -136,6 +160,12 @@ object TurnClock {
             // Against the CPU nothing is waiting on you but the game: a discard is your choice, so the clock holds and asks again
             // (no missed turn). With a friend the standing rule holds: the time runs out, a card goes, and it counts as missed.
             if (!friend && (w.id.startsWith("discard:") || discardCount(s) != null)) { c.left = INF; c.since = null; runCatching(onNag); return }
+            if (s.prompt != null && answer(w, s) == Answer.Manual) {
+                c.left = INF
+                c.since = null
+                runCatching(onManual)
+                return
+            }
             val turn = s.turn
             if (turn != lastStrikeTurn) { lastStrikeTurn = turn; strikes++; runCatching { onStrike(strikes, if (friend) STRIKE_LIMIT else null) } }
             c.attempts++
@@ -183,7 +213,7 @@ object TurnClock {
             if (hold && c.since != null) { c.left -= now() - c.since!!; c.since = null }
             else if (!hold && c.since == null) c.since = now()
             if (c.w.kind == Kind.TURN) banks[c.w.id] = left()
-            if (c.left != INF && left() <= 0 && !acting) expire(w, s)
+            if (!hold && left() <= 0) expire(w, s)
             emit()
         }
         /** Any touch of the table: you are here. The count of missed turns clears, and a prompt's window starts over (never the turn's 90 s). */

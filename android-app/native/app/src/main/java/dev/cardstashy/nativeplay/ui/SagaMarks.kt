@@ -100,10 +100,10 @@ internal object SagaMarks {
     fun reach(h: Float, u: Float) = (PIP + PIP_OUT) * scale(h, u) * u
 }
 
-private val PipInk = Color(0xFF1C1405)
-private val PipDim = Color(0xFF8E8A80)
-private val PipGlass = Color(0xFF10131D)
-private val PipRing = Color(0xFFFFF3CF)
+private val PipInk = TableColors.SagaInk
+private val PipDim = TableColors.SagaMuted
+private val PipGlass = TableColors.SagaBase
+private val PipRing = Felt.GoldHigh
 
 /**
  * The chapter marks, a column of circles off the card's left edge, centred on its height. A reached chapter is gold; the current
@@ -142,13 +142,13 @@ internal fun ChapterPips(card: Card, h: Dp, d: Du, calm: Boolean, modifier: Modi
                     .graphicsLayer { if (landing) { val s = 1.45f - .45f * pop.value; scaleX = s; scaleY = s } }
                     .drawBehind {
                         val r = size.minDimension / 2
-                        drawCircle(Color(0xB3000000), radius = r, center = center + Offset(0f, 1.5.dp.toPx()))
+                        drawCircle(Color.Black.copy(alpha = .7f), radius = r, center = center + Offset(0f, 1.5.dp.toPx()))
                         if (now) drawIntoCanvas { c ->
                             val p = Paint().asFrameworkPaint().apply { isAntiAlias = true; color = Palette.GoldBright.copy(alpha = .45f + .45f * (1f - pop.value)).toArgb()
                                 maskFilter = android.graphics.BlurMaskFilter(6.dp.toPx(), android.graphics.BlurMaskFilter.Blur.NORMAL) }
                             c.nativeCanvas.drawCircle(center.x, center.y, r + 1.dp.toPx(), p)
                         }
-                        if (on) drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF2C6), Palette.GoldBright, Color(0xFFA9822F)), center = center - Offset(r * .3f, r * .35f), radius = r * 1.5f), radius = r)
+                        if (on) drawCircle(Brush.radialGradient(listOf(TableColors.SagaGlow, Palette.GoldBright, TableColors.SagaGold), center = center - Offset(r * .3f, r * .35f), radius = r * 1.5f), radius = r)
                         else {
                             drawCircle(PipGlass, radius = r)
                             drawCircle(Palette.GoldDeep, radius = r - .75.dp.toPx(), style = Stroke(1.5.dp.toPx()))

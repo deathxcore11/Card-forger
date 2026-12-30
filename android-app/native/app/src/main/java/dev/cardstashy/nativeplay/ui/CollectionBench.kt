@@ -231,7 +231,7 @@ private fun heroModel(m: CollectionDeckModel, powerStat: DeckStat?) = Hero(
     powerStat?.takeIf { it.button }?.id?.ifBlank { null })
 
 private fun missingLine(n: Int) = buildAnnotatedString {
-    withStyle(SpanStyle(color = Site.Text, fontWeight = FontWeight.Bold)) { append("$n") }; append(if (n == 1) " card missing" else " cards missing") }
+    withStyle(SpanStyle(color = PlayColors.CardFace, fontWeight = FontWeight.Bold)) { append("$n") }; append(if (n == 1) " card missing" else " cards missing") }
 
 /** The action row: the page's tools, then its staple swaps ("Out → In", the site's Swap). Null when there are none. */
 private fun toolRow(tools: List<Tool>, swaps: List<DeckSwap>, tap: (Tool) -> Unit, swap: (DeckSwap) -> Unit): (@Composable RowScope.() -> Unit)? =

@@ -80,7 +80,9 @@ internal object Community {
     val data = MutableStateFlow<JsonObject?>(null)
     val busy = MutableStateFlow(false)
     val error = MutableStateFlow("")
-    private var owner: String? = null
+    @Volatile private var owner: String? = null
+
+    fun clear() { owner = null; data.value = null; error.value = ""; busy.value = false }
 
     private fun sync() { val id = Account.session.value?.userId; if (id != owner) { owner = id; data.value = null; error.value = "" } }
     /** createCommunity's refresh: overview and presence together; a late answer for another account is dropped. */
@@ -97,13 +99,14 @@ internal object Community {
             // Your shared snapshots repaired where their cards still match this device's, each shared again before it shows.
             next.ja("items")?.takeIf { it.size() > 0 }?.let { items -> repair?.invoke(items)?.forEach { r ->
                 val o = r as? JsonObject ?: return@forEach; val i = o.get("i")?.takeIf { it.isJsonPrimitive }?.asInt ?: return@forEach; val item = o.jo("item") ?: return@forEach
+                if (who != Account.session.value?.userId) return
                 Account.community("share", JsonObject().apply { add("item", item) })
                 if (who != Account.session.value?.userId) return
                 items.set(i, item)
             } }
-            data.value = next
+            if (who == Account.session.value?.userId) data.value = next
         } catch (e: Exception) { if (who == Account.session.value?.userId) error.value = e.message?.ifBlank { null } ?: "Could not load your friends." }
-        finally { busy.value = false }
+        finally { if (who == owner) busy.value = false }
     }
     suspend fun presence() { val live = runCatching { Account.presence("friends") }.getOrNull() ?: return; val d = data.value ?: return
         data.value = d.deepCopy().apply { add("presence", live.get("presence")?.takeIf { it.isJsonObject } ?: live) } }
@@ -282,10 +285,10 @@ internal fun CommunitySheet(start: CommunityView, onClose: () -> Unit, onEditPro
 /** friendsNav: Friends / Requests (with the incoming count) / Add friend, the one open pressed. */
 @Composable
 private fun FriendsNav(on: String, requests: Int, pick: (String) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(bottom = 16.dp).clip(RoundedCornerShape(12.dp)).background(Site.Surface2).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Row(Modifier.fillMaxWidth().padding(bottom = 16.dp).clip(RoundedCornerShape(Rule.Radius.Button)).background(Site.Surface2).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         for ((k, label) in listOf("friends" to "Friends", "requests" to "Requests", "add" to "Add friend")) {
             val sel = k == on
-            Row(Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(9.dp)).background(if (sel) Site.Surface else Color.Transparent)
+            Row(Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(Rule.Radius.Card)).background(if (sel) Site.Surface else Color.Transparent)
                 .drawWithContent { drawContent(); if (sel) drawRect(Site.Gold, topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - 2.dp.toPx()), size = androidx.compose.ui.geometry.Size(size.width, 2.dp.toPx())) }
                 .clickable { pick(k) }.semantics { contentDescription = if (k == "requests" && requests > 0) "Requests, $requests waiting" else label },
                 horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
@@ -398,7 +401,7 @@ private fun AddFriend(data: JsonObject?, working: Boolean, onMessage: (String) -
             Text("Username", style = Site.Label)
             BasicTextField(q, { q = it.take(30) }, singleLine = true, textStyle = Site.Body, cursorBrush = SolidColor(Site.Gold),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { search() }),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp).clip(RoundedCornerShape(12.dp)).background(Site.Surface2).border(1.dp, Site.Line, RoundedCornerShape(12.dp))
+                modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp).clip(RoundedCornerShape(Rule.Radius.Button)).background(Site.Surface2).border(1.dp, Site.Line, RoundedCornerShape(Rule.Radius.Button))
                     .padding(horizontal = 12.dp, vertical = 12.dp).semantics { contentDescription = "Username" })
         }
         SiteButton(if (searching) "Searching…" else "Search", enabled = q.trim().length >= 3 && !searching && !working) { search() }
@@ -472,7 +475,7 @@ private fun ReportView(v: CommunityView.Report, onCancel: () -> Unit, onDone: ()
     Text("What’s wrong? Pick the closest one.", style = Site.Body.copy(fontWeight = FontWeight.SemiBold))
     Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for ((key, label) in PlayerReport.REASONS) {
-            val on = reason == key; val shape = RoundedCornerShape(12.dp)
+            val on = reason == key; val shape = RoundedCornerShape(Rule.Radius.Button)
             Row(Modifier.fillMaxWidth().heightIn(min = 46.dp).clip(shape).background(Site.Surface2).border(if (on) 2.dp else 1.dp, if (on) Site.Gold else Site.Line, shape)
                 .radioRow(on) { reason = key }.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(Modifier.size(20.dp).clip(CircleShape).border(2.dp, if (on) Site.Gold else Site.Muted, CircleShape), contentAlignment = Alignment.Center) {
@@ -483,10 +486,10 @@ private fun ReportView(v: CommunityView.Report, onCancel: () -> Unit, onDone: ()
     }
     Text("Add details (optional)", style = Site.Label)
     BasicTextField(note, { note = it.take(PlayerReport.NOTE_MAX) }, textStyle = Site.Body, cursorBrush = SolidColor(Site.Gold), minLines = 3,
-        modifier = Modifier.padding(top = 6.dp).fillMaxWidth().heightIn(min = 88.dp).clip(RoundedCornerShape(12.dp)).background(Site.Surface2).border(1.dp, Site.Line, RoundedCornerShape(12.dp))
+        modifier = Modifier.padding(top = 6.dp).fillMaxWidth().heightIn(min = 88.dp).clip(RoundedCornerShape(Rule.Radius.Button)).background(Site.Surface2).border(1.dp, Site.Line, RoundedCornerShape(Rule.Radius.Button))
             .padding(12.dp).semantics { contentDescription = "Add details (optional)" })
     Text("${note.length}/${PlayerReport.NOTE_MAX}", style = Site.Label, modifier = Modifier.padding(top = 4.dp).fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.End)
-    Row(Modifier.fillMaxWidth().padding(top = 10.dp).heightIn(min = 46.dp).clip(RoundedCornerShape(12.dp))
+    Row(Modifier.fillMaxWidth().padding(top = 10.dp).heightIn(min = 46.dp).clip(RoundedCornerShape(Rule.Radius.Button))
         .switchRow(block) { block = it }.padding(vertical = 8.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text("Also block ${v.name}", style = Site.Body.copy(fontWeight = FontWeight.SemiBold))
@@ -526,7 +529,7 @@ private fun ProfileCard(p: Account.Profile, items: JsonArray?, owner: Boolean, o
         Column(Modifier.fillMaxWidth().clip(shape).background(Site.Surface).border(1.dp, Site.Line, shape)) {
             Box(Modifier.fillMaxWidth().height((w * .25f).coerceIn(160.dp, 280.dp)).background(Brush.linearGradient(listOf(Site.Gold.copy(alpha = .16f).compositeOver(Site.Surface), Site.Surface2)))
                 .drawWithContent { drawContent()
-                    drawRect(Brush.horizontalGradient(0f to Color(0x4D000000), .18f to Color.Transparent, .82f to Color.Transparent, 1f to Color(0x4D000000)))
+                    drawRect(Brush.horizontalGradient(0f to Color.Black.copy(alpha = .3f), .18f to Color.Transparent, .82f to Color.Transparent, 1f to Color.Black.copy(alpha = .3f)))
                     drawRect(Brush.verticalGradient(.15f to Color.Transparent, 1f to Site.Surface)) }) {
                 val header = p.header ?: p.avatar
                 if (header != null) coil3.compose.AsyncImage(header.image, null, imageLoader = CardArt.loader, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
@@ -538,7 +541,7 @@ private fun ProfileCard(p: Account.Profile, items: JsonArray?, owner: Boolean, o
                     Box(Modifier.clip(CircleShape).background(Site.Surface).padding(4.dp)) { ProfileAvatar(p, if (phone) 74.dp else 92.dp, ring = false) }
                     Column(Modifier.weight(1f).widthIn(min = 120.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(p.username ?: p.name ?: "Collector", style = Site.CardTitle.copy(fontSize = if (phone) 22.sp else 28.sp, fontWeight = FontWeight.Bold))
-                        Text("Accepted friends only", style = Site.Label.copy(fontSize = 10.sp, fontWeight = FontWeight.Medium),
+                        Text("Accepted friends only", style = Site.Label.copy(fontSize = 11.sp, fontWeight = FontWeight.Medium),
                             modifier = Modifier.clip(RoundedCornerShape(20.dp)).border(1.dp, Site.Line, RoundedCornerShape(20.dp)).padding(horizontal = 9.dp, vertical = 5.dp))
                     }
                     if (owner) SiteButton("Edit profile", ghost = true, small = true, onClick = onEdit)
@@ -604,17 +607,17 @@ private fun ChooseShare(kind: String, choices: List<JsonObject>?, onLoad: () -> 
     var query by remember { mutableStateOf("") }
     Text("Choose an existing binder or deck, then preview before sharing. Public reference totals are shown for binders. Purchase costs and private notes stay private.",
         style = Site.Meta.copy(fontSize = 13.sp))
-    Row(Modifier.fillMaxWidth().padding(vertical = 14.dp).clip(RoundedCornerShape(12.dp)).background(Site.Surface2).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 14.dp).clip(RoundedCornerShape(Rule.Radius.Button)).background(Site.Surface2).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         for (k in listOf("binder", "deck")) {
             val sel = k == kind
-            Box(Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(9.dp)).background(if (sel) Site.Surface else Color.Transparent).clickable { onKind(k) }
+            Box(Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(Rule.Radius.Card)).background(if (sel) Site.Surface else Color.Transparent).clickable { onKind(k) }
                 .semantics { contentDescription = if (k == "binder") "Binders" else "Decks" }, contentAlignment = Alignment.Center) {
                 Text(if (k == "binder") "Binders" else "Decks", style = Site.Meta.copy(color = if (sel) Site.Text else Site.Muted, fontWeight = FontWeight.SemiBold))
             }
         }
     }
     Text("Search your binders or decks", style = Site.Label.copy(color = Site.Text, fontWeight = FontWeight.SemiBold))
-    Box(Modifier.padding(top = 6.dp, bottom = 16.dp).fillMaxWidth().heightIn(min = 46.dp).clip(RoundedCornerShape(12.dp)).background(Site.Surface2).border(1.dp, Site.Line, RoundedCornerShape(12.dp)).padding(horizontal = 14.dp),
+    Box(Modifier.padding(top = 6.dp, bottom = 16.dp).fillMaxWidth().heightIn(min = 46.dp).clip(RoundedCornerShape(Rule.Radius.Button)).background(Site.Surface2).border(1.dp, Site.Line, RoundedCornerShape(Rule.Radius.Button)).padding(horizontal = 14.dp),
         contentAlignment = Alignment.CenterStart) {
         androidx.compose.foundation.text.BasicTextField(query, { query = it.take(120) }, singleLine = true, textStyle = Site.Body.copy(color = Site.Text),
             cursorBrush = androidx.compose.ui.graphics.SolidColor(Site.Gold), modifier = Modifier.fillMaxWidth(),
@@ -652,7 +655,7 @@ private fun ShowcaseTile(item: JsonObject, onClick: () -> Unit) = with(Community
     Box(Modifier.fillMaxWidth().height(if (item.s("kind") == "binder") 200.dp else 180.dp).clip(shape).background(Brush.verticalGradient(listOf(color.copy(alpha = .55f), Site.Surface2)))
         .border(1.dp, Site.GlassLine, shape).clickable(onClick = onClick).semantics { contentDescription = "Open ${item.s("title")}" }) {
         if (image != null) coil3.compose.AsyncImage(image, null, imageLoader = CardArt.loader, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = androidx.compose.ui.BiasAlignment(0f, -.5f))
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(.35f to Color.Transparent, 1f to Color(0xE6101218))))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(.35f to Color.Transparent, 1f to PlayColors.TileBottom.copy(alpha = .902f))))
         Text(item.s("format").ifBlank { GAME_SHORT[item.s("game")] ?: "" }, style = Site.Label.copy(color = Color(0xFFF4F6FB)),
             modifier = Modifier.padding(10.dp).clip(RoundedCornerShape(999.dp)).background(Color(0x99101318)).padding(horizontal = 9.dp, vertical = 4.dp))
         Column(Modifier.align(Alignment.BottomStart).padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {

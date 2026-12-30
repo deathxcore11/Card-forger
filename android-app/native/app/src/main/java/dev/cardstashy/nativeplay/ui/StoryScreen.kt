@@ -69,7 +69,7 @@ import dev.cardstashy.nativeplay.play.StoryLogic
  * (parity checklist SY-06 to SY-10). Progress comes from the server's story refs; the act's battles from /data/story/act-n.json.
  */
 private val storyGold: Color get() = Site.Gold
-private val ink: Color get() = if (AppSettings.theme == "light") Site.Text else Color(0xFFF6EEDB)
+private val ink: Color get() = if (AppSettings.theme == "light") Site.Text else PlayColors.Quest
 internal fun storyText(size: Float, weight: FontWeight = FontWeight.Bold, color: Color = Site.Text, ls: Float = 0f) =
     TextStyle(fontFamily = Site.Manrope, fontWeight = weight, fontSize = size.sp, lineHeight = (size * 1.35f).sp, color = color, letterSpacing = ls.sp)
 internal fun storyCinzel(size: Float, color: Color = ink) = TextStyle(fontFamily = Type.Cinzel, fontWeight = FontWeight.Bold, fontSize = size.sp, lineHeight = (size * 1.2f).sp, color = color, letterSpacing = .03.sp)
@@ -95,8 +95,8 @@ private fun StarIcon(on: Boolean, size: Dp = 17.dp) {
     Box(Modifier.size(size).drawBehind {
         val k = this.size.width / 24f
         val p = Path().apply { moveTo(12f * k, 2.8f * k); lineTo(14.7f * k, 8.4f * k); lineTo(20.8f * k, 9.2f * k); lineTo(16.3f * k, 13.4f * k); lineTo(17.4f * k, 19.4f * k); lineTo(12f * k, 16.5f * k); lineTo(6.6f * k, 19.4f * k); lineTo(7.7f * k, 13.4f * k); lineTo(3.2f * k, 9.2f * k); lineTo(9.3f * k, 8.4f * k); close() }
-        drawPath(p, if (on) storyGold else Color(0x1CFFFFFF))
-        drawPath(p, if (on) Color(0xFFF6DFA8) else Color(0x33FFFFFF), style = Stroke(1f * k))
+        drawPath(p, if (on) storyGold else Color.White.copy(alpha = .11f))
+        drawPath(p, if (on) Color(0xFFF6DFA8) else Color.White.copy(alpha = .2f), style = Stroke(1f * k))
     })
 }
 
@@ -116,10 +116,10 @@ private fun Ring(done: Int, total: Int, ring: Dp = 52.dp) {
     Box(Modifier.size(ring).semantics { contentDescription = "$done of $total battles won" }, contentAlignment = Alignment.Center) {
         Box(Modifier.size(ring).drawBehind {
             val s = 3.dp.toPx(); val r = Size(size.width - s, size.height - s)
-            drawArc(Color(0x24FFFFFF), 0f, 360f, false, Offset(s / 2, s / 2), r, style = Stroke(s))
+            drawArc(Color.White.copy(alpha = .14f), 0f, 360f, false, Offset(s / 2, s / 2), r, style = Stroke(s))
             drawArc(storyGold, -90f, 360f * done / total, false, Offset(s / 2, s / 2), r, style = Stroke(s, cap = StrokeCap.Round))
         })
-        Row(verticalAlignment = Alignment.Bottom) { Text("$done", style = storyText(15f, color = Color(0xFFF6EEDB))); Text("/$total", style = storyText(11f, FontWeight.SemiBold, Color(0xFFAAB3BD)), modifier = Modifier.padding(bottom = 1.dp)) }
+        Row(verticalAlignment = Alignment.Bottom) { Text("$done", style = storyText(15f, color = PlayColors.Quest)); Text("/$total", style = storyText(11f, FontWeight.SemiBold, Color(0xFFAAB3BD)), modifier = Modifier.padding(bottom = 1.dp)) }
     }
 }
 
@@ -196,7 +196,7 @@ fun StoryRoad(acts: List<PlayRules.Act>, age: String, p: StoryLogic.Progress, on
 private fun Cover(a: PlayRules.Act, won: Int, done: Boolean, here: Boolean, tease: Boolean, stars: Int, size: Modifier = Modifier.fillMaxWidth().heightIn(min = 300.dp).aspectRatio(1.05f), onClick: () -> Unit) {
     val shape = RoundedCornerShape(24.dp)
     Box(size.clip(shape)
-        .border(1.dp, if (here) Color(0xAAD6AD64) else Color(0x38D6AD64), shape)
+        .border(1.dp, if (here) Palette.Gold.copy(alpha = .667f) else Palette.Gold.copy(alpha = .22f), shape)
         .then(if (tease) Modifier else Modifier.clickable(onClick = onClick))
         .semantics { contentDescription = "Act ${a.act}, ${a.name}. " + if (done) "Cleared" else "$won of 8 battles won" }) {
         StoryPic(a.art, Modifier.fillMaxSize().then(if (tease) Modifier.blur(8.dp) else Modifier), BiasAlignment(0f, -.4f))
@@ -204,12 +204,12 @@ private fun Cover(a: PlayRules.Act, won: Int, done: Boolean, here: Boolean, teas
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Transparent, .3f to Color.Transparent, .64f to Color(0xC40C0C0E), 1f to Color(0xF40C0C0E))))
         Column(Modifier.align(Alignment.BottomStart).padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Symbols(a.sets)
-            Text("ACT ${a.act}", style = storyText(11f, FontWeight.ExtraBold, Color(0xFFE8B95B), 2.6f))
-            Text(a.name, style = storyCinzel(26f, Color(0xFFF6EEDB)))
+            Text("ACT ${a.act}", style = storyText(11f, FontWeight.ExtraBold, Palette.GoldBright, 2.6f))
+            Text(a.name, style = storyCinzel(26f, PlayColors.Quest))
             if (!tease) Text(a.years, style = storyText(13f, FontWeight.Medium, Color(0xFFC9D0D8)))
             if (!tease) Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 if (here) { Ring(won, 8); Cta(if (won > 0) "Continue" else "Begin") }
-                else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) { StarIcon(true, 18.dp); Text("$stars", style = storyText(14f, color = Color(0xFFF6EEDB))); Text("/40", style = storyText(12f, FontWeight.Medium, Color(0xFFAAB3BD))) }
+                else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) { StarIcon(true, 18.dp); Text("$stars", style = storyText(14f, color = PlayColors.Quest)); Text("/40", style = storyText(12f, FontWeight.Medium, Color(0xFFAAB3BD))) }
             }
         }
     }
@@ -218,10 +218,10 @@ private fun Cover(a: PlayRules.Act, won: Int, done: Boolean, here: Boolean, teas
 @Composable
 private fun Book() {
     val shape = RoundedCornerShape(24.dp)
-    Box(Modifier.fillMaxWidth().aspectRatio(1.4f).clip(shape).border(1.dp, Color(0x38D6AD64), shape).background(Brush.radialGradient(listOf(Color(0xFF2A2416), Color(0xFF0E0D0A))))) {
-        Box(Modifier.align(Alignment.Center).size(96.dp, 128.dp).clip(RoundedCornerShape(4.dp, 10.dp, 10.dp, 4.dp)).border(2.dp, Color(0xFFD6AD64), RoundedCornerShape(4.dp, 10.dp, 10.dp, 4.dp)).background(Color(0xFF5A3F1C)))
+    Box(Modifier.fillMaxWidth().aspectRatio(1.4f).clip(shape).border(1.dp, Palette.Gold.copy(alpha = .22f), shape).background(Brush.radialGradient(listOf(Color(0xFF2A2416), Color(0xFF0E0D0A))))) {
+        Box(Modifier.align(Alignment.Center).size(96.dp, 128.dp).clip(RoundedCornerShape(4.dp, 10.dp, 10.dp, 4.dp)).border(2.dp, Palette.Gold, RoundedCornerShape(4.dp, 10.dp, 10.dp, 4.dp)).background(Color(0xFF5A3F1C)))
         Column(Modifier.align(Alignment.BottomStart).padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("THE NEXT AGE", style = storyText(11f, FontWeight.ExtraBold, Color(0xFFE8B95B), 2.6f)); Text("The Weatherlight Saga", style = storyCinzel(26f, Color(0xFFF6EEDB))) }
+            Text("THE NEXT AGE", style = storyText(11f, FontWeight.ExtraBold, Palette.GoldBright, 2.6f)); Text("The Weatherlight Saga", style = storyCinzel(26f, PlayColors.Quest)) }
     }
 }
 
@@ -313,8 +313,8 @@ fun StoryActPage(a: PlayRules.Act, data: JsonObject?, p: StoryLogic.Progress, on
     if (wide) Row(Modifier.fillMaxSize()) {
         Box(Modifier.weight(.42f).fillMaxHeight()) {
             StoryPic(a.art, Modifier.matchParentSize(), BiasAlignment(0f, -.36f))
-            Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color(0xB8080A0E), .35f to Color(0x4D0D1016), .78f to Color(0xCC0D1016), 1f to Color(0xFF0D1016))))
-            Box(Modifier.matchParentSize().background(Brush.horizontalGradient(.7f to Color(0x000D1016), 1f to Site.Bg)))
+            Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color(0xB8080A0E), .35f to PlayColors.Backdrop.copy(alpha = .3f), .78f to PlayColors.Backdrop.copy(alpha = .8f), 1f to PlayColors.Backdrop)))
+            Box(Modifier.matchParentSize().background(Brush.horizontalGradient(.7f to PlayColors.Backdrop.copy(alpha = 0f), 1f to Site.Bg)))
             ActHead(a, won, stars, theirWins, onBack, Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = top + 12.dp, bottom = 16.dp), wide = true)
         }
         // The top gap is outside the list (not content padding), so the row above the first one never peeks in above it (review of c694f37e).
@@ -330,10 +330,10 @@ fun StoryActPage(a: PlayRules.Act, data: JsonObject?, p: StoryLogic.Progress, on
         val bleed = top + 160.dp
         LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 120.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             item("head") {
-                Box(Modifier.fillMaxWidth().height(bleed)) {
+                Box(Modifier.fillMaxWidth().heightIn(min = bleed)) {
                     StoryPic(a.art, Modifier.matchParentSize(), BiasAlignment(0f, -.4f))
-                    Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color(0xB8080A0E), .42f to Color(0x4D0D1016), .8f to Color(0xCC0D1016), 1f to Color(0xFF0D1016))))
-                    ActHead(a, won, stars, theirWins, onBack, Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = top + 14.dp, bottom = 10.dp), wide = false)
+                    Box(Modifier.matchParentSize().background(Brush.verticalGradient(0f to Color(0xB8080A0E), .42f to PlayColors.Backdrop.copy(alpha = .3f), .8f to PlayColors.Backdrop.copy(alpha = .8f), 1f to PlayColors.Backdrop)))
+                    ActHead(a, won, stars, theirWins, onBack, Modifier.fillMaxWidth().heightIn(min = bleed).padding(start = 16.dp, end = 16.dp, top = top + 14.dp, bottom = 10.dp), wide = false)
                 }
             }
             if (data == null) item("loading") { Text("Opening the act…", style = Site.Body, modifier = Modifier.fillMaxWidth().padding(vertical = 40.dp, horizontal = 16.dp)) }
@@ -351,21 +351,21 @@ fun StoryActPage(a: PlayRules.Act, data: JsonObject?, p: StoryLogic.Progress, on
 private fun ActHead(a: PlayRules.Act, won: Int, stars: Int, theirs: Int, onBack: () -> Unit, modifier: Modifier, wide: Boolean) {
     Column(modifier, verticalArrangement = Arrangement.SpaceBetween) {
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Top) {
-            Box(Modifier.size(44.dp).clip(CircleShape).background(Color(0x9E0D1016)).border(1.dp, Color(0x4DD6AD64), CircleShape)
-                .clickable(onClick = onBack).semantics { contentDescription = "Back" }, contentAlignment = Alignment.Center) { Icon(SiteIcons.Back, 20.dp, Color(0xFFF4EFE6)) }
+            Box(Modifier.size(44.dp).clip(CircleShape).background(PlayColors.Backdrop.copy(alpha = .62f)).border(1.dp, Palette.Gold.copy(alpha = .3f), CircleShape)
+                .clickable(onClick = onBack).semantics { contentDescription = "Back" }, contentAlignment = Alignment.Center) { Icon(SiteIcons.Back, 20.dp, PlayColors.StoryText) }
             Column(Modifier.weight(1f).padding(top = 2.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("STORY · ACT ${a.act}", style = storyText(11f, FontWeight.ExtraBold, Color(0xFFF2CF7E), 2.4f))
-                Text(a.name, style = storyCinzel(if (wide) 26f else 24f, Color(0xFFF6EEDB)).copy(shadow = androidx.compose.ui.graphics.Shadow(Color(0xB3000000), Offset(0f, 2f), 10f)))
+                Text("STORY · ACT ${a.act}", style = storyText(11f, FontWeight.ExtraBold, PlayColors.Gold, 2.4f))
+                Text(a.name, style = storyCinzel(if (wide) 26f else 24f, PlayColors.Quest).copy(shadow = androidx.compose.ui.graphics.Shadow(Color(0xB3000000), Offset(0f, 2f), 10f)))
             }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(a.years, style = storyText(14f, FontWeight.SemiBold, Color(0xFFF4EFE6)))
+                    Text(a.years, style = storyText(14f, FontWeight.SemiBold, PlayColors.StoryText))
                     Symbols(a.sets)
                 }
                 Text(androidx.compose.ui.text.buildAnnotatedString {
-                    pushStyle(androidx.compose.ui.text.SpanStyle(color = Color(0xFFE8B95B))); append("★ "); pop()
+                    pushStyle(androidx.compose.ui.text.SpanStyle(color = Palette.GoldBright)); append("★ "); pop()
                     append("$stars of ${StoryLogic.MAX_STARS * 8} · their side won $theirs of 8")
                 }, style = storyText(13f, FontWeight.SemiBold, Color(0xFFDDD8CC)))
             }
@@ -390,16 +390,16 @@ private fun JsonObject.s(k: String): String? = get(k)?.takeIf { it.isJsonPrimiti
 private fun Pill(text: String, gold: Boolean, desc: String = text, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val sh = RoundedCornerShape(999.dp)
     Box(modifier.heightIn(min = 44.dp).then(Modifier.widthIn(max = 120.dp)).clip(sh)
-        .then(if (gold) Modifier.background(Brush.verticalGradient(0f to Color(0xFFF6D88C), .6f to Color(0xFFD9A94E), 1f to Color(0xFFB8893A))) else Modifier.border(1.dp, Color(0x8CD6AD64), sh))
+        .then(if (gold) Modifier.background(Brush.verticalGradient(0f to Color(0xFFF6D88C), .6f to Color(0xFFD9A94E), 1f to Color(0xFFB8893A))) else Modifier.border(1.dp, Palette.Gold.copy(alpha = .55f), sh))
         .clickable(onClick = onClick).semantics { contentDescription = desc }.padding(horizontal = 12.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
-        Text(text, style = storyText(12.5f, FontWeight.Bold, if (gold) Color(0xFF1A1408) else Color(0xFFF2CF7E)).copy(lineHeight = 14.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center), maxLines = 3)
+        Text(text, style = storyText(12.5f, FontWeight.Bold, if (gold) Color(0xFF1A1408) else PlayColors.Gold).copy(lineHeight = 14.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center), maxLines = 3)
     }
 }
 
 @Composable
 private fun KindLine(b: JsonObject, big: Boolean, modifier: Modifier = Modifier) = Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-    Text((if (b["slot"].asInt == 8) "Boss" else b.s("kind").orEmpty()).uppercase(), style = storyText(if (big) 11f else 10.5f, FontWeight.ExtraBold, Color(0xFFF2CF7E), 1.6f), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-    Text(b.s("difficulty").orEmpty().uppercase(), style = storyText(if (big) 11f else 10.5f, FontWeight.Bold, Color(0xFFAEB3BE), .8f), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+    Text((if (b["slot"].asInt == 8) "Boss" else b.s("kind").orEmpty()).uppercase(), style = storyText(if (big) 11f else 10.5f, FontWeight.ExtraBold, PlayColors.Gold, 1.6f), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+    Text(b.s("difficulty").orEmpty().uppercase(), style = storyText(if (big) 11f else 10.5f, FontWeight.Bold, PlayColors.StoryDetail, .8f), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
 }
 
 /** A won battle, one short row: face, kind, stars, title (never cut), then their side's prize and "Play as", or "Both sides won" and Replay. */
@@ -411,20 +411,20 @@ private fun WonRow(b: JsonObject, cast: JsonObject?, p: StoryLogic.Progress, set
     val villain = cast?.o(b.o("villain")?.s("who") ?: "")
     val face = villain?.o("portrait")
     val shape = RoundedCornerShape(16.dp)
-    Row(Modifier.fillMaxWidth().heightIn(min = if (compact) 60.dp else 72.dp).clip(shape).background(Color(0xE6161921)).border(1.dp, Color(0x14FFFFFF), shape)
+    Row(Modifier.fillMaxWidth().heightIn(min = if (compact) 60.dp else 72.dp).clip(shape).background(Color(0xE6161921)).border(1.dp, Color.White.copy(alpha = .08f), shape)
         .clickable(onClick = onOpen).padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         val fs = RoundedCornerShape(10.dp)
-        StoryPic(face?.s("crop"), Modifier.size(if (compact) 44.dp else 48.dp).clip(fs).border(1.dp, Color(0x80D6AD64), fs), storyFocus(face?.s("focus")))
+        StoryPic(face?.s("crop"), Modifier.size(if (compact) 44.dp else 48.dp).clip(fs).border(1.dp, Palette.Gold.copy(alpha = .502f), fs), storyFocus(face?.s("focus")))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 3.dp)) {
             // The kind and difficulty get the whole line; the stars sit over the button (review: "NOR…" at 100 %).
             KindLine(b, false)
-            Text(b.s("title").orEmpty(), style = storyCinzel(14f, Color(0xFFF6EEDB)).copy(lineHeight = 18.sp))
+            Text(b.s("title").orEmpty(), style = storyCinzel(14f, PlayColors.Quest).copy(lineHeight = 18.sp))
             Text(androidx.compose.ui.text.buildAnnotatedString {
                 if (theirsWon) append("Both sides won")
-                else if (vCard) { pushStyle(androidx.compose.ui.text.SpanStyle(color = Color(0xFFF2CF7E), fontWeight = FontWeight.Bold)); append("Their side: "); pop()
+                else if (vCard) { pushStyle(androidx.compose.ui.text.SpanStyle(color = PlayColors.Gold, fontWeight = FontWeight.Bold)); append("Their side: "); pop()
                     append(StoryLogic.rewardText(rw?.o("villain"), b.s("rewardSet").orEmpty(), setNames)) }
                 else append("Won")
-            }, style = storyText(12f, FontWeight.SemiBold, Color(0xFFAEB3BE)).copy(lineHeight = 16.sp))
+            }, style = storyText(12f, FontWeight.SemiBold, PlayColors.StoryDetail).copy(lineHeight = 16.sp))
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             StarsRow(rec, 12.dp)
@@ -446,23 +446,23 @@ private fun NowCard(b: JsonObject, cast: JsonObject?, p: StoryLogic.Progress, se
     val collector = if (slot >= 8) " + a Collector pack" else ""
     val shape = RoundedCornerShape(18.dp)
     Column(Modifier.fillMaxWidth().testShadow(14.dp, shape).clip(shape).background(Brush.verticalGradient(0f to Color(0xEB2A2212), .55f to Color(0xF0161921)))
-        .border(1.5.dp, Color(0xFFD6AD64), shape).clickable(onClick = onOpen).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        .border(1.5.dp, Palette.Gold, shape).clickable(onClick = onOpen).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val duel = @Composable { Box(Modifier.size(width = if (strip > 0) 112.dp else 92.dp, height = 48.dp).clip(RoundedCornerShape(999.dp)).background(Brush.verticalGradient(0f to Color(0xFFF6D88C), .6f to Color(0xFFD9A94E), 1f to Color(0xFFB8893A)))
             .clickable(onClick = onOpen).semantics { contentDescription = "Duel" }, contentAlignment = Alignment.Center) { Text("Duel", style = storyText(16f, FontWeight.Bold, Color(0xFF1A1408))) } }
         val you = if (heroName != null) "YOU PLAY AS ${heroName.uppercase()}" else "YOU PLAY"
         val winText = StoryLogic.rewardText(rw?.o("hero"), set, setNames) + collector
         val then = if (rw?.o("villain")?.o("card") != null) "Then their side: " + StoryLogic.rewardText(rw.o("villain"), set, setNames) else null
         val chips = @Composable { if (teaches.isNotEmpty()) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("NEW", style = storyText(10f, FontWeight.ExtraBold, Color(0xFF9FD0F0), 1.6f), modifier = Modifier.align(Alignment.CenterVertically))
-            teaches.forEach { t -> Text(t, style = storyText(12f, FontWeight.SemiBold, Color(0xFFCFE6F7)), modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(Color(0x1F9FD0F0))
-                .border(1.dp, Color(0x669FD0F0), RoundedCornerShape(999.dp)).padding(horizontal = 9.dp, vertical = 4.dp)) }
+            Text("NEW", style = storyText(10f, FontWeight.ExtraBold, PlayColors.StoryIce, 1.6f), modifier = Modifier.align(Alignment.CenterVertically))
+            teaches.forEach { t -> Text(t, style = storyText(12f, FontWeight.SemiBold, Color(0xFFCFE6F7)), modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(PlayColors.StoryIce.copy(alpha = .12f))
+                .border(1.dp, PlayColors.StoryIce.copy(alpha = .4f), RoundedCornerShape(999.dp)).padding(horizontal = 9.dp, vertical = 4.dp)) }
         } }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            val fs = RoundedCornerShape(14.dp)
-            StoryPic(face?.s("crop"), Modifier.size(if (strip > 0) 56.dp else 64.dp).clip(fs).border(1.5.dp, Color(0xFFD6AD64), fs), storyFocus(face?.s("focus")))
+            val fs = RoundedCornerShape(Rule.Radius.Button)
+            StoryPic(face?.s("crop"), Modifier.size(if (strip > 0) 56.dp else 64.dp).clip(fs).border(1.5.dp, Palette.Gold, fs), storyFocus(face?.s("focus")))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 if (strip > 0) KindLine(b, true) else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { KindLine(b, true, Modifier.weight(1f)); StarsRow(rec, 13.dp) }
-                Text(b.s("title").orEmpty(), style = storyCinzel(18f, Color(0xFFF6EEDB)).copy(lineHeight = 22.sp))
+                Text(b.s("title").orEmpty(), style = storyCinzel(18f, PlayColors.Quest).copy(lineHeight = 22.sp))
             }
             // Wide: Duel in the card's first row, the stars over it.
             if (strip > 0) Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) { StarsRow(rec, 13.dp); duel() }
@@ -472,8 +472,8 @@ private fun NowCard(b: JsonObject, cast: JsonObject?, p: StoryLogic.Progress, se
             Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Side(you, hero?.o("deck")?.s("name").orEmpty(), hero?.o("deck")?.s("colors"), Modifier.weight(1f).fillMaxHeight())
                 Side("AGAINST", vil?.o("deck")?.s("name").orEmpty(), vil?.o("deck")?.s("colors"), Modifier.weight(1f).fillMaxHeight())
-                if (strip == 2 && teaches.isNotEmpty()) Box(Modifier.weight(1f).fillMaxHeight()) { Box3("NEW", teaches.joinToString(" · "), null, Color(0xFF9FD0F0)) }
-                Box(Modifier.weight(1.2f).fillMaxHeight()) { Box3("WIN", winText, then, Color(0xFFF2CF7E)) }
+                if (strip == 2 && teaches.isNotEmpty()) Box(Modifier.weight(1f).fillMaxHeight()) { Box3("NEW", teaches.joinToString(" · "), null, PlayColors.StoryIce) }
+                Box(Modifier.weight(1.2f).fillMaxHeight()) { Box3("WIN", winText, then, PlayColors.Gold) }
             }
             if (strip == 1) chips()
         } else {
@@ -484,9 +484,9 @@ private fun NowCard(b: JsonObject, cast: JsonObject?, p: StoryLogic.Progress, se
             chips()
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("WIN", style = storyText(10f, FontWeight.ExtraBold, Color(0xFFF2CF7E), 1.6f))
-                    Text(winText, style = storyText(13f, FontWeight.SemiBold, Color(0xFFF4EFE6)).copy(lineHeight = 17.sp))
-                    then?.let { Text(it, style = storyText(12f, FontWeight.SemiBold, Color(0xFFAEB3BE)).copy(lineHeight = 16.sp)) }
+                    Text("WIN", style = storyText(10f, FontWeight.ExtraBold, PlayColors.Gold, 1.6f))
+                    Text(winText, style = storyText(13f, FontWeight.SemiBold, PlayColors.StoryText).copy(lineHeight = 17.sp))
+                    then?.let { Text(it, style = storyText(12f, FontWeight.SemiBold, PlayColors.StoryDetail).copy(lineHeight = 16.sp)) }
                 }
                 duel()
             }
@@ -497,20 +497,20 @@ private fun NowCard(b: JsonObject, cast: JsonObject?, p: StoryLogic.Progress, se
 /** One box of the wide strip: its label, its words, an optional second line. */
 @Composable
 private fun Box3(label: String, text: String, sub: String?, tint: Color) {
-    val sh = RoundedCornerShape(12.dp)
-    Column(Modifier.fillMaxSize().clip(sh).background(Color(0x990D1016)).border(1.dp, Color(0x14FFFFFF), sh).padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    val sh = RoundedCornerShape(Rule.Radius.Button)
+    Column(Modifier.fillMaxSize().clip(sh).background(PlayColors.Backdrop.copy(alpha = .6f)).border(1.dp, Color.White.copy(alpha = .08f), sh).padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(label, style = storyText(10f, FontWeight.ExtraBold, tint, 1.6f))
-        Text(text, style = storyText(13f, FontWeight.SemiBold, Color(0xFFF4EFE6)).copy(lineHeight = 17.sp))
-        sub?.let { Text(it, style = storyText(11.5f, FontWeight.SemiBold, Color(0xFFAEB3BE)).copy(lineHeight = 15.sp)) }
+        Text(text, style = storyText(13f, FontWeight.SemiBold, PlayColors.StoryText).copy(lineHeight = 17.sp))
+        sub?.let { Text(it, style = storyText(11.5f, FontWeight.SemiBold, PlayColors.StoryDetail).copy(lineHeight = 15.sp)) }
     }
 }
 
 @Composable
 private fun Side(label: String, deck: String, colors: String?, modifier: Modifier) {
-    val sh = RoundedCornerShape(12.dp)
-    Column(modifier.clip(sh).background(Color(0x990D1016)).border(1.dp, Color(0x14FFFFFF), sh).padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(label, style = storyText(10f, FontWeight.ExtraBold, Color(0xFFF2CF7E), 1.6f))
-        Text(deck, style = storyText(13f, FontWeight.SemiBold, Color(0xFFF4EFE6)).copy(lineHeight = 17.sp))
+    val sh = RoundedCornerShape(Rule.Radius.Button)
+    Column(modifier.clip(sh).background(PlayColors.Backdrop.copy(alpha = .6f)).border(1.dp, Color.White.copy(alpha = .08f), sh).padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(label, style = storyText(10f, FontWeight.ExtraBold, PlayColors.Gold, 1.6f))
+        Text(deck, style = storyText(13f, FontWeight.SemiBold, PlayColors.StoryText).copy(lineHeight = 17.sp))
         ColourPips(colors)
     }
 }
@@ -519,7 +519,7 @@ private fun Side(label: String, deck: String, colors: String?, modifier: Modifie
 @Composable
 private fun SecretTease(text: String) {
     Text(text, style = storyText(13f, FontWeight.Normal, Site.Muted).copy(lineHeight = 19.sp),
-        modifier = Modifier.fillMaxWidth().padding(top = 12.dp).drawBehind { drawRoundRect(Color(0x55D6AD64), cornerRadius = androidx.compose.ui.geometry.CornerRadius(14.dp.toPx()), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())))) }.padding(horizontal = 14.dp, vertical = 12.dp)
+        modifier = Modifier.fillMaxWidth().padding(top = 12.dp).drawBehind { drawRoundRect(Palette.Gold.copy(alpha = .333f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(14.dp.toPx()), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())))) }.padding(horizontal = 14.dp, vertical = 12.dp)
             .semantics { contentDescription = text })
 }
 
@@ -530,19 +530,19 @@ private fun BattleRow(b: JsonObject, cast: JsonObject?, p: StoryLogic.Progress, 
     val boss = slot >= 8; val secret = b["secret"]?.asBoolean == true
     val face = cast?.getAsJsonObject(b.getAsJsonObject("villain")["who"].asString)?.getAsJsonObject("portrait")
     val shape = RoundedCornerShape(18.dp)
-    val edge = when { secret -> Color(0x558FA6FF); here || boss -> Color(0xAAD6AD64); else -> Site.Line }
+    val edge = when { secret -> Color(0x558FA6FF); here || boss -> Palette.Gold.copy(alpha = .667f); else -> Site.Line }
     val tint = when { secret -> Brush.horizontalGradient(listOf(Color(0x263B5BDB), Color.Transparent)); boss -> Brush.horizontalGradient(listOf(Color(0x1FA8402A), Color.Transparent)); else -> null }
     Row(Modifier.fillMaxWidth().heightIn(min = 96.dp).clip(shape).background(Site.Surface.copy(alpha = if (tease) .55f else .9f)).then(if (tint != null) Modifier.background(tint) else Modifier)
         .border(1.dp, edge, shape).then(if (tease) Modifier else Modifier.clickable(onClick = onClick)).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        val fs = RoundedCornerShape(14.dp)
-        StoryPic(face?.get("crop")?.asString, Modifier.size(72.dp).clip(fs).border(1.5.dp, if (boss) Color(0xFFE8B95B) else Color(0x88D6AD64), fs).then(if (tease) Modifier.blur(4.dp) else Modifier), storyFocus(face?.get("focus")?.asString))
+        val fs = RoundedCornerShape(Rule.Radius.Button)
+        StoryPic(face?.get("crop")?.asString, Modifier.size(72.dp).clip(fs).border(1.5.dp, if (boss) Palette.GoldBright else Palette.Gold.copy(alpha = .533f), fs).then(if (tease) Modifier.blur(4.dp) else Modifier), storyFocus(face?.get("focus")?.asString))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text((if (slot == 8) "Boss" else b["kind"].asString).uppercase(), style = storyText(11f, FontWeight.ExtraBold, storyGold, 2f))
                 if (!tease) Text(b["difficulty"].asString.uppercase(), style = storyText(11f, FontWeight.Bold, Site.Muted, 1f))
             }
-            Text(b["title"].asString, style = storyCinzel(17f, if (AppSettings.theme == "light") Site.Text else Color(0xFFF6EEDB)), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(b["title"].asString, style = storyCinzel(17f, if (AppSettings.theme == "light") Site.Text else PlayColors.Quest), maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (!tease) Text(b["blurb"].asString, style = storyText(13f, FontWeight.Medium, Site.Muted), maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
         if (!tease) Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) { StarsRow(rec); Cta(if (done) "Replay" else "Duel") }

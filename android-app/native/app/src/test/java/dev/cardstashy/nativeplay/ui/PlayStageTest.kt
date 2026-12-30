@@ -55,6 +55,24 @@ class PlayStageTest {
     private fun tap(what: String) { rule.onNodeWithContentDescription(what).performClick(); rule.waitForIdle() }
     private fun taken() = log.filterNot { it.startsWith("ready:") }
 
+    @Test fun lateDecksAndReplacementsKeepTheSelectedDeckPlayable() {
+        Motion.still = false
+        StagePick.keep(RuntimeEnvironment.getApplication(), "d2")
+        var available by mutableStateOf(emptyList<HomeDeck>())
+        rule.mainClock.autoAdvance = false
+        rule.setContent { PlayHome(home(available), top = {}, act = act, nav = {}) }
+        rule.mainClock.advanceTimeBy(48)
+        for (next in listOf(listOf(auras, burn), listOf(auras), listOf(auras, burn, short))) {
+            rule.runOnUiThread { available = next }
+            rule.mainClock.advanceTimeBy(48)
+        }
+        rule.mainClock.advanceTimeBy(800)
+        rule.onNodeWithText("Boros Burn").assertIsDisplayed()
+        tap("Play, Quick Play")
+        assertEquals(listOf("play:d2"), taken())
+        rule.mainClock.autoAdvance = true
+    }
+
     @Test fun `Play starts the deck on the stage`() {
         show(auras, burn)
         rule.onNodeWithText("Mono-White Auras").assertIsDisplayed()

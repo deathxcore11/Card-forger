@@ -93,6 +93,8 @@ class TcgBenchShotTest {
 
     private fun run(g: CardGame, tag: String, status: Int, nav: Int, scale: Float, steps: Boolean, shelves: Boolean = false) {
         dev.cardstashy.nativeplay.ui.Motion.still = true
+        val bundle = File(System.getProperty("repoRoot"), "android-app/native/app/src/main/assets/collection-engine.js")
+        dev.cardstashy.nativeplay.collection.CollectionEngine.initFrom(bundle, dev.cardstashy.nativeplay.SavedInputs.packSets())
         dev.cardstashy.nativeplay.ui.Foil.testFallback = true
         dev.cardstashy.nativeplay.ui.homeArt = { url -> get(url)?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() } ?: url }
         val fx = JsonParser.parseString(javaClass.getResource("/tcg-collection/fixture.json")!!.readText()).asJsonObject
@@ -132,6 +134,7 @@ class TcgBenchShotTest {
             rule.waitUntil(90_000) { rule.onAllNodesWithText("For this deck").fetchSemanticsNodes().isNotEmpty() }
             settle(80); shot("${g.id}-$tag-all"); audit(found)
             rule.onNode(hasContentDescription("Cards to add, a shelf at a time")).performScrollToIndex(2); settle(60)
+            assertTrue("the second recorded set is visible", shows(if (g == CardGame.YGO) "Ultimate Tournament Pack 1" else "Stellar Crown"))
             shot("${g.id}-$tag-all-sets"); audit(found)
             File(shots, "tbench-${g.id}-$tag-all.txt").writeText(buildString {
                 appendLine("Cut with …: " + found.ellipsized.joinToString(" | ").ifEmpty { "none" })

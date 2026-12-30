@@ -819,7 +819,7 @@ class Battlefield {
         // The living table F1: a readied land flashes in its own colour (70 %, 240 ms) on the same ripple; Off keeps P4's gold glint.
         val landFlash = if (TableFeel.mode() == TableFeel.Mode.OFF) emptyMap() else TableFeel.turnChange(a, b)?.flashes.orEmpty().associateBy { it.card }
         if (newTurn) untapOrder(a, b).forEachIndexed { i, id -> val f = landFlash[id]
-            draws += FxItem(Fx.GLINT, 1, f?.let { TableFeel.UNTAP_FLASH_MS } ?: 260, card = id, tone = f?.tone ?: Color(0xFFF3D27E), delay = UNTAP_AT_MS + i * UNTAP_GAP_MS, power = if (f != null) TableFeel.UNTAP_FLASH else 0f)
+            draws += FxItem(Fx.GLINT, 1, f?.let { TableFeel.UNTAP_FLASH_MS } ?: 260, card = id, tone = f?.tone ?: TableColors.Gold, delay = UNTAP_AT_MS + i * UNTAP_GAP_MS, power = if (f != null) TableFeel.UNTAP_FLASH else 0f)
             .also { if (i == 0) it.sounds("untap") } }
         for (p in b.players) if (!p.isViewer && p.id != viewer) {
             val q = a.players.firstOrNull { it.id == p.id } ?: continue
@@ -839,7 +839,7 @@ class Battlefield {
             }
             // 0.4.59 T5: a spell, yours or the CPU's, is the card itself flying to the stack (TravelCard); only abilities keep the light thread.
             if (!s.ability) continue
-            casts += FxItem(Fx.CAST, 2, 450, card = null, mine = mine, fromKey = from, toKey = "stackcard", tone = if (mine) Color(0xFFF3D27E) else Color(0xFFFF8A5C))
+            casts += FxItem(Fx.CAST, 2, 450, card = null, mine = mine, fromKey = from, toKey = "stackcard", tone = if (mine) TableColors.Gold else Color(0xFFFF8A5C))
         }
         // Resolve (level 2, 300 ms): the stack card ripples; a spell with targets sends its light to them.
         val idsB = b.stack.map { it.id }.toSet()
@@ -872,7 +872,7 @@ class Battlefield {
             if (aimed.isNotEmpty()) continue
             val target = s.targets.firstOrNull()?.let { r -> if (r.kind == "player") "orb${r.id}" else "c${r.id}" }
             resolves += FxItem(Fx.RESOLVE, if (becomesPermanent) 1 else 2, if (becomesPermanent) 220 else 320, mine = s.controller == viewer, from = stackRect,
-                toKey = if (becomesPermanent) null else target, tone = if (s.controller == viewer) Color(0xFFF3D27E) else Color(0xFFFF8A5C))
+                toKey = if (becomesPermanent) null else target, tone = if (s.controller == viewer) TableColors.Gold else Color(0xFFFF8A5C))
                 // A spell with no landing leaves the stack with its own sound (abilities and triggers have theirs on their beats).
                 .also { if (!becomesPermanent && !s.ability && !s.trigger) it.sounds("resolve") }
         }
@@ -988,7 +988,7 @@ class Battlefield {
         // Damage (level 2, 350 ms): 70 ms hit-stop, the number pops, a 3 px shake. Life totals move with it.
         for ((id, c) in bfB) {
             val o = bfA[id] ?: continue
-            if (c.damage > o.damage) hits += FxItem(Fx.DAMAGE, 2, 1100, card = id, tone = Color(0xFFFF5A4A), label = "−${c.damage - o.damage}", delay = hitAt(id),
+            if (c.damage > o.damage) hits += FxItem(Fx.DAMAGE, 2, 1100, card = id, tone = TableColors.Flame, label = "−${c.damage - o.damage}", delay = hitAt(id),
                 side = if (o.attacking) -1 else if (o.blocking) 1 else 0)
             val gained = c.counters.values.sum() - o.counters.values.sum()
             if (gained != 0 && id !in claimedNow) {
@@ -1007,7 +1007,7 @@ class Battlefield {
         if (lunged) for ((id, o) in bfA) if (id !in bfB && o.isCreature && (o.attacking || o.blocking)) {
             val foes = if (o.attacking) bfA.values.filter { it.blocking && id in it.blockingIds } else bfA.values.filter { it.attacking && it.id in o.blockingIds }
             val n = foes.sumOf { (it.power ?: 0).coerceAtLeast(0) }
-            if (n > 0) hits += FxItem(Fx.DAMAGE, 2, 1100, card = id, tone = Color(0xFFFF5A4A), label = "−$n", delay = hitAt(id), side = if (o.attacking) -1 else 1)
+            if (n > 0) hits += FxItem(Fx.DAMAGE, 2, 1100, card = id, tone = TableColors.Flame, label = "−$n", delay = hitAt(id), side = if (o.attacking) -1 else 1)
         }
         for (p in b.players) {
             val q = a.players.firstOrNull { it.id == p.id } ?: continue
@@ -1020,11 +1020,11 @@ class Battlefield {
                 var left = loss
                 faces.forEachIndexed { i, (lands, power) ->
                     val n = if (i == faces.lastIndex) left else minOf(power, left); left -= n
-                    if (n > 0) hits += FxItem(Fx.LIFE, 3, 950, player = p.id, toKey = "orb${p.id}", delay = lands, power = (n / 6f).coerceIn(.35f, 1f), tone = Color(0xFFFF5A4A)).also { it.label = "−$n"; it.points = n }
+                    if (n > 0) hits += FxItem(Fx.LIFE, 3, 950, player = p.id, toKey = "orb${p.id}", delay = lands, power = (n / 6f).coerceIn(.35f, 1f), tone = TableColors.Flame).also { it.label = "−$n"; it.points = n }
                 }
                 continue
             }
-            hits += FxItem(Fx.LIFE, if (p.life < q.life) 3 else 1, if (p.life < q.life) 950 else 700, player = p.id, toKey = "orb${p.id}", delay = if (p.life < q.life) lag else 0L, power = ((q.life - p.life) / 6f).coerceIn(.35f, 1f), tone = if (p.life < q.life) Color(0xFFFF5A4A) else Color(0xFF7BE08A))
+            hits += FxItem(Fx.LIFE, if (p.life < q.life) 3 else 1, if (p.life < q.life) 950 else 700, player = p.id, toKey = "orb${p.id}", delay = if (p.life < q.life) lag else 0L, power = ((q.life - p.life) / 6f).coerceIn(.35f, 1f), tone = if (p.life < q.life) TableColors.Flame else Color(0xFF7BE08A))
                 .also { it.label = if (p.life < q.life) "−${q.life - p.life}" else "+${p.life - q.life}"; it.points = (q.life - p.life).coerceAtLeast(0) }
         }
 
@@ -1254,7 +1254,7 @@ private fun DrawScope.drawMyDraw(fx: Battlefield, it: FxItem, p: Float, hand: Re
     val ms = p * it.dur
     if (ms < 410f || fx.low || hand == null) return
     val at = Offset(hand.center.x, hand.top - hand.height * .55f)
-    if (it.once(1)) fx.bits.sparks(at, 8, Color(0xFF5CC8FF), fx.now.longValue, 110f * density, lifeMs = 420, sizePx = 1.5f * density, seed = it.card ?: 0)
+    if (it.once(1)) fx.bits.sparks(at, 8, TableColors.Ice, fx.now.longValue, 110f * density, lifeMs = 420, sizePx = 1.5f * density, seed = it.card ?: 0)
 }
 
 /** P4: where your drawn card is at [ms] into its draw: centre (root px), scale against its hand size, how far it has flipped (0 back, 1 face), alpha. */
@@ -1292,12 +1292,12 @@ private fun DrawnCard(it: FxItem, fx: Battlefield, anchors: Anchors, self: Offse
             scaleX = k * abs(cos(PI.toFloat() * at[3])).coerceAtLeast(.02f); scaleY = k
             alpha = if (p >= 1f) 0f else 1f
         }.semantics { contentDescription = "${card.name} drawn" }
-        .clip(RoundedCornerShape(5.dp)).background(Color(0xFF141418))
+        .clip(RoundedCornerShape(Rule.Radius.Tag)).background(Rule.Cause.Ink)
         .drawWithContent {
             drawContent()
             // The ice ring while it holds above the hand.
             val ms = it.p(fx.now.longValue) * it.dur
-            if (ms in 410f..790f) drawRoundRect(Color(0xFF5CC8FF).copy(alpha = .9f * (1f - (ms - 410f) / 380f * .5f)), Offset.Zero, size, CornerRadius(5f * density.density), style = Stroke(width = 2.5f * density.density))
+            if (ms in 410f..790f) drawRoundRect(TableColors.Ice.copy(alpha = .9f * (1f - (ms - 410f) / 380f * .5f)), Offset.Zero, size, CornerRadius(5f * density.density), style = Stroke(width = 2.5f * density.density))
         }) {
         CardImage(card.name, Modifier.fillMaxSize().graphicsLayer { alpha = if (it.p(fx.now.longValue) * it.dur >= 250f) 1f else 0f }, crop = false)
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (it.p(fx.now.longValue) * it.dur >= 250f) 0f else 1f }) { CardBack(Modifier.fillMaxSize()) }
@@ -1394,8 +1394,8 @@ internal fun FxMat(st: MatchState, mid: Dp) {
         val m = mid.toPx()
         // Turn warmth: +6 % on the active player's half.
         val wy = warm.value
-        if (wy > 0f) drawRect(Color(0xFFFFE4B8).copy(alpha = .06f * wy), topLeft = Offset(0f, m), size = Size(size.width, size.height - m))
-        if (wy < 1f) drawRect(Color(0xFFFFE4B8).copy(alpha = .06f * (1f - wy)), size = Size(size.width, m))
+        if (wy > 0f) drawRect(MatColors.Plain.copy(alpha = .06f * wy), topLeft = Offset(0f, m), size = Size(size.width, size.height - m))
+        if (wy < 1f) drawRect(MatColors.Plain.copy(alpha = .06f * (1f - wy)), size = Size(size.width, m))
         // Combat grain across the centre.
         val g = grain.value
         if (g > 0f) {
@@ -1425,7 +1425,7 @@ internal fun FxMat(st: MatchState, mid: Dp) {
             val path = Path().apply { addRoundRect(RoundRect(r, CornerRadius(14.dp.toPx()))) }
             val pm = PathMeasure().apply { setPath(path, false) }
             val len = pm.length
-            val col = if (mine) Color(0xFFF3D27E) else Color(0xFF8FB4FF)
+            val col = if (mine) TableColors.Gold else Color(0xFF8FB4FF)
             val a = abs(e) * (if (mine) 1f else .7f)
             drawPath(path, col.copy(alpha = .07f * a), style = Stroke(1.dp.toPx()))
             val head = ((t % 3000L) / 3000f) * len
@@ -1484,7 +1484,7 @@ internal fun FxLayer(force: Boolean = false) {
                         Fx.LIFE -> rect(it.toKey)?.let { r -> val side = lifeFloatAt(rect("square" + it.toKey!!.removePrefix("orb")), 8.dp.toPx())
                             if (side != null) pop(tm, it.label, p, side, it.tone, if (it.level == 3) 34f + 8f * it.power else 20f, fromLeft = true)
                             else pop(tm, it.label, p, Offset(r.center.x, if (r.center.y < size.height / 2) r.bottom + 16.dp.toPx() else r.top - 6.dp.toPx()), it.tone, if (it.level == 3) 34f + 8f * it.power else 20f, down = r.center.y < size.height / 2) }
-                        Fx.COUNTER -> rect("c${it.card}")?.let { r -> pop(tm, it.label, p, Offset(r.center.x, r.top + 4.dp.toPx()), Color(0xFFF3D27E), 15f) }
+                        Fx.COUNTER -> rect("c${it.card}")?.let { r -> pop(tm, it.label, p, Offset(r.center.x, r.top + 4.dp.toPx()), TableColors.Gold, 15f) }
                         Fx.STAGE -> drawStage(tm, it, p, rect(it.fromKey), rect(it.toKey))
                         // Reduce motion: the source keeps one still rim; the landing keeps its words (the change, the chip, the line), unmoving.
                         Fx.TRIG_SOURCE -> rect("c${it.card}")?.let { r -> glowRing(r, it.tone, .9f * (1f - smooth(.8f, 1f, p)), 8.dp.toPx()) }
@@ -1500,7 +1500,7 @@ internal fun FxLayer(force: Boolean = false) {
                     Fx.FIRE -> drawFire(it, p, it.from?.translate(-self.x, -self.y), rect(it.toKey))
                     Fx.BOLT -> (rect("c${it.card}") ?: it.from?.translate(-self.x, -self.y))?.let { r -> drawBolt(fx, it, p, r, rect(it.fromKey)) }
                     Fx.SPENT -> rect(it.toKey)?.let { g -> val k = (p * SPENT_MS - 320f) / 300f
-                        if (k in 0f..1f) drawCircle(Color(0xFFF3D27E).copy(alpha = .9f * (1f - k)), radius = 15.dp.toPx() + 25.dp.toPx() * (1f - (1f - k) * (1f - k)), center = g.center, style = Stroke((2f * (1f - k) + .6f) * density.density)) }
+                        if (k in 0f..1f) drawCircle(TableColors.Gold.copy(alpha = .9f * (1f - k)), radius = 15.dp.toPx() + 25.dp.toPx() * (1f - (1f - k) * (1f - k)), center = g.center, style = Stroke((2f * (1f - k) + .6f) * density.density)) }
                     Fx.GLINT -> rect("c${it.card}")?.let { r -> drawRoundRect(it.tone.copy(alpha = (if (it.power > 0f) it.power else .4f) * (1f - p)), r.topLeft, r.size, CornerRadius(10.dp.toPx())) }
                     Fx.DRAW -> if (it.ghost != null) drawMyDraw(fx, it, p, rect("handTray") ?: rect("hand")) else drawDraw(it, p, rect(it.fromKey), rect(it.toKey) ?: Rect(size.width / 2 - 20f, size.height - 60f, size.width / 2 + 20f, size.height))
                     Fx.CAST -> drawCast(it, p, rect(it.fromKey) ?: (if (it.mine) Rect(size.width / 2, size.height - 40f, size.width / 2, size.height) else Rect(size.width / 2, 0f, size.width / 2, 20f)), rect(it.toKey))
@@ -1533,7 +1533,7 @@ internal fun FxLayer(force: Boolean = false) {
                         if (side != null) pop(tm, it.label, p, side, it.tone, if (it.charged) TableFeel.CHARGE_NUMBER_SP else if (it.level == 3) 34f + 8f * it.power else 20f, fromLeft = true)
                         else if (it.charged) pop(tm, it.label, p, r.center - Offset(0f, 2.dp.toPx()), it.tone, TableFeel.CHARGE_NUMBER_SP)
                         else pop(tm, it.label, p, Offset(r.center.x, if (r.center.y < size.height / 2) r.bottom + 16.dp.toPx() else r.top - 6.dp.toPx()), it.tone, if (it.level == 3) 34f + 8f * it.power else 20f, down = r.center.y < size.height / 2) }
-                    Fx.COUNTER -> rect("c${it.card}")?.let { r -> drawPour(p, r); pop(tm, it.label, p, Offset(r.center.x, r.top + 4.dp.toPx()), Color(0xFFF3D27E), 15f) }
+                    Fx.COUNTER -> rect("c${it.card}")?.let { r -> drawPour(p, r); pop(tm, it.label, p, Offset(r.center.x, r.top + 4.dp.toPx()), TableColors.Gold, 15f) }
                     Fx.DEATH -> if (!fx.low && it.toKey == null) it.from?.translate(-self.x, -self.y)?.let { r -> drawShards(it, p, r, rect(it.toKey)) }
                         else if (!fx.low && !it.under) it.from?.translate(-self.x, -self.y)?.let { r -> rect(it.toKey)?.let { g -> drawKillTrail(p * it.dur, it.dur.toFloat(), r.center, g.center) } }
                     Fx.EMBERS -> if (!fx.low) it.from?.translate(-self.x, -self.y)?.let { r -> drawEmbers(fx, it, p, r, rect(it.toKey)) }
@@ -1561,7 +1561,7 @@ private fun DrawScope.drawStage(tm: androidx.compose.ui.text.TextMeasurer, it: F
     val ms = p * it.dur
     val alpha = minOf(1f, ms / 120f, (it.dur - ms) / 120f).coerceIn(0f, 1f)
     if (alpha <= 0f) return
-    val gold = Color(0xFFF3D27E)
+    val gold = TableColors.Gold
     drawLine(gold.copy(alpha = .28f * alpha), a.center, b.center, strokeWidth = 8.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
     drawLine(gold.copy(alpha = .95f * alpha), a.center, b.center, strokeWidth = 2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
     val style = TextStyle(fontFamily = Type.Sans, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color(0xFFF7EEDA).copy(alpha = alpha))
@@ -2042,7 +2042,7 @@ internal const val E2_SLAM = 1570f
 /** Level 1 and 2 entrances' light (table additions 3): gold rings and flash at the landing, the sweep and the name for level 2. */
 private fun DrawScope.drawEntrance(tm: androidx.compose.ui.text.TextMeasurer, it: FxItem, p: Float, r: Rect, centre: Offset?) {
     val ms = p * it.dur
-    val gold = Color(0xFFF3D27E)
+    val gold = TableColors.Gold
     fun ring(at: Float, radiusPx: Float, len: Float = 520f) {
         val q = (ms - at) / len; if (q !in 0f..1f) return
         drawCircle(gold.copy(alpha = .9f * (1f - q)), radius = radiusPx / 2f * (.35f + .65f * q) * density, center = r.center, style = Stroke((4f - 3f * q) * density))
@@ -2082,7 +2082,7 @@ private fun DrawScope.drawEntrance(tm: androidx.compose.ui.text.TextMeasurer, it
 private fun DrawScope.drawToken(p: Float, r: Rect) {
     // Form from light: motes gather into the card while a bloom fades.
     val bloom = 1f - smooth(.2f, .8f, p)
-    drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = .75f * bloom), Color(0xFFF3D27E).copy(alpha = .3f * bloom), Color.Transparent), center = r.center, radius = r.maxDimension), radius = r.maxDimension, center = r.center)
+    drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = .75f * bloom), TableColors.Gold.copy(alpha = .3f * bloom), Color.Transparent), center = r.center, radius = r.maxDimension), radius = r.maxDimension, center = r.center)
     val gather = smooth(0f, .7f, p)
     for (i in 0 until 14) {
         val ang = i / 14f * 2f * PI.toFloat() + .4f
@@ -2220,10 +2220,10 @@ private fun DrawScope.drawStrike(fx: Battlefield, it: FxItem, a: Rect, b: Rect, 
     // P5: sparks thrown on past the hit, away from the attacker, with a quick white ring and a soft blob; once, when the freeze ends.
     if (!low && !face && it.once(1)) {
         val now = fx.now.longValue; val seed = (it.card ?: 0) and 0xff; val away = kotlin.math.atan2(uy, ux)
-        fx.bits.sparks(at, 24, Color(0xFFFFF3D0), now, 330f * density, dir = away, spread = 1.25f, lifeMs = 520, sizePx = 1.6f * density, seed = seed)
-        fx.bits.sparks(at, 10, Color(0xFFF3D27E), now, 170f * density, lifeMs = 480, sizePx = 1.4f * density, seed = seed + 7)
+        fx.bits.sparks(at, 24, MatColors.Dust, now, 330f * density, dir = away, spread = 1.25f, lifeMs = 520, sizePx = 1.6f * density, seed = seed)
+        fx.bits.sparks(at, 10, TableColors.Gold, now, 170f * density, lifeMs = 480, sizePx = 1.4f * density, seed = seed + 7)
         fx.bits.ring(at, 65.dp.toPx(), Color.White, now, lifeMs = 260)
-        fx.bits.blob(at, 60.dp.toPx(), Color(0xFFFFF3D0), now, lifeMs = 160)
+        fx.bits.blob(at, 60.dp.toPx(), MatColors.Dust, now, lifeMs = 160)
     }
     // Flash: 150 dp of white-gold growing to 1.7x and gone; and a white flash on both tiles of a clash (240 and 280 ms).
     val fq = (t / 260f).coerceIn(0f, 1f)
@@ -2263,7 +2263,7 @@ private fun DrawScope.drawBolt(fx: Battlefield, it: FxItem, p: Float, r: Rect, s
             fx.bits.sparks(r.center, 30, it.tone, now, 300f * density, lifeMs = 640, sizePx = 1.7f * density, seed = seed)
             fx.bits.ring(r.center, 90.dp.toPx(), it.tone, now, lifeMs = 340)
             fx.bits.blob(r.center, 75.dp.toPx(), it.tone, now, lifeMs = 220)
-            fx.bits.smoke(Offset(r.center.x, r.center.y + r.height * .2f), 7, Color(0xFF8A8478), now, 34f * density, lifeMs = 850, sizePx = r.height * .14f, seed = seed)
+            fx.bits.smoke(Offset(r.center.x, r.center.y + r.height * .2f), 7, MatColors.Smoke, now, 34f * density, lifeMs = 850, sizePx = r.height * .14f, seed = seed)
         } else {
             fx.bits.ring(r.center, r.maxDimension * .9f, it.tone, now, lifeMs = 420)
             fx.bits.embers(Offset(r.center.x, r.bottom - r.height * .2f), 10, it.tone, now, 60f * density, lifeMs = 800, sizePx = 1.6f * density, seed = seed)
@@ -2300,11 +2300,11 @@ private fun DrawScope.drawEmbers(fx: Battlefield, it: FxItem, p: Float, r: Rect,
         fx.bits.ring(r.center, r.maxDimension * 1.1f, Color(0xFFFFD9A8), now, lifeMs = 360)
         fx.bits.sparks(r.center, 18, Color(0xFFE9DFC8), now, 130f * density, lifeMs = 600, sizePx = 1.5f * density, seed = seed and 0xff)
         fx.bits.smoke(r.center, 7, Color(0xFF262632), now, 30f * density, lifeMs = 1300, sizePx = r.width * .3f, seed = seed and 0xff)
-        fx.bits.smoke(r.center, 6, Color(0xFF8A8478), now, 30f * density, lifeMs = 900, sizePx = r.height * .16f, seed = (seed + 5) and 0xff) }
+        fx.bits.smoke(r.center, 6, MatColors.Smoke, now, 30f * density, lifeMs = 900, sizePx = r.height * .16f, seed = (seed + 5) and 0xff) }
     val to = grave?.center ?: return
     // The pile answers with a gold ring when the card lands there (the kill's end, this effect having started on its break).
     val k = (ms - (KILL_MS - KILL_BREAK_MS)) / 300f
-    if (k in 0f..1f) drawCircle(Color(0xFFF3D27E).copy(alpha = .9f * (1f - k)), radius = 15.dp.toPx() + 25.dp.toPx() * (1f - (1f - k) * (1f - k)), center = to, style = Stroke((2f * (1f - k) + .6f) * density))
+    if (k in 0f..1f) drawCircle(TableColors.Gold.copy(alpha = .9f * (1f - k)), radius = 15.dp.toPx() + 25.dp.toPx() * (1f - (1f - k) * (1f - k)), center = to, style = Stroke((2f * (1f - k) + .6f) * density))
 }
 
 /**
@@ -2417,7 +2417,7 @@ private fun DrawScope.drawPour(p: Float, r: Rect) {
     val shape = Path().apply { addRoundRect(RoundRect(r, CornerRadius(10f * density))) }
     val fill = smooth(0f, .7f, p); val a = .45f * (1f - smooth(.6f, 1f, p))
     clipPath(shape) {
-        drawRect(Brush.verticalGradient(listOf(Color(0xFFF3D27E).copy(alpha = a), Color.Transparent), r.top, r.top + r.height * fill + 1f), r.topLeft, Size(r.width, r.height * fill + 1f))
+        drawRect(Brush.verticalGradient(listOf(TableColors.Gold.copy(alpha = a), Color.Transparent), r.top, r.top + r.height * fill + 1f), r.topLeft, Size(r.width, r.height * fill + 1f))
     }
 }
 
@@ -2481,10 +2481,11 @@ internal fun lifeFloatAt(square: Rect?, gap: Float): Offset? = square?.let { Off
  * All [gap] clear of the targets and of the table's edges. When nothing clears, the place covering least. The card keeps the stack
  * card's shape.
  */
-internal fun popRect(stack: Rect, self: Rect, share: Float, minShare: Float, avoid: List<Rect>, edge: Float, gap: Float, furniture: List<Rect> = emptyList()): Rect {
+internal fun popRect(stack: Rect, self: Rect, share: Float, minShare: Float, avoid: List<Rect>, edge: Float, gap: Float, furniture: List<Rect> = emptyList(), caption: Float = 0f): Rect {
     val aspect = stack.width / stack.height.coerceAtLeast(1f)
     fun at(h: Float, right: Float, cy: Float): Rect {
-        val w = h * aspect; val lo = self.top + gap + h / 2; val hi = self.bottom - gap - h / 2
+        val w = h * aspect; val lo = self.top + gap + h / 2
+        val hi = self.bottom - h / 2 - if (caption > 0f) caption + gap / 2 else gap
         val y = if (lo <= hi) cy.coerceIn(lo, hi) else self.center.y
         return Rect(right - w, y - h / 2, right, y + h / 2)
     }
@@ -2495,11 +2496,28 @@ internal fun popRect(stack: Rect, self: Rect, share: Float, minShare: Float, avo
     val right = self.right - edge
     val tried = mutableListOf<Rect>()
     val steps = 12
+    // The phase track and buttons occupy the far right. Slide just inside them, staying over the stack.
+    // A player’s real hand, the targets and any other controls still take priority over a larger picture.
+    fun fit(r: Rect): Rect? {
+        if (r.bottom + caption > self.bottom || r.top < self.top) return null
+        val bottom = r.bottom + caption
+        var x = r.right
+        while (x >= stack.center.x && x - r.width >= self.left + gap) {
+            val blocked = all.firstOrNull { it.top < bottom && it.bottom > r.top && it.left < x && it.right > x - r.width }
+                ?: return if (x == r.right) r else r.translate(x - r.right, 0f)
+            x = blocked.left
+        }
+        return null
+    }
     // Centred or raised first, a step smaller each time (the preview holds it high at the right edge); lowered only after that,
     // since the bottom right is where your buttons are.
     for (spots in listOf(listOf(self.center.y, self.top), listOf(self.bottom))) for (i in 0..steps) {
         val h = self.height * (share + (minShare - share) * i / steps)
-        for (cy in spots) at(h, right, cy).let { tried += it; if (covered(it) == 0.0) return it }
+        for (cy in spots) at(h, right, cy).let { tried += it; fit(it)?.let { clear -> return clear } }
+        if (i == 0 && spots.size > 1 && caption > 0f) {
+            // The last few pixels below a tucked CPU hand can be just enough for the full preview.
+            fit(at(h, right, self.bottom))?.let { return it }
+        }
     }
     // Review: no larger place is clear, so the card stays the stack card as it stands, in its own place at the right edge, as long
     // as that covers none of the targets (the stack card is placed off the board's tiles already).
@@ -2537,12 +2555,12 @@ internal fun tableObstacles(anchors: Anchors, chrome: Boolean = true): List<Rect
  * nothing moves (the card is simply where it ends) while the same pauses still play.
  */
 @Composable
-internal fun TravelCard() {
-    for (m in LocalFlights.current ?: listOfNotNull(LocalTravel.current)) androidx.compose.runtime.key(m.key) { TravelCard(m) }
+internal fun TravelCard(handVisible: Boolean, single: Boolean) {
+    for (m in LocalFlights.current ?: listOfNotNull(LocalTravel.current)) androidx.compose.runtime.key(m.key) { TravelCard(m, handVisible, single) }
 }
 
 @Composable
-private fun TravelCard(m: dev.cardstashy.nativeplay.match.TravelMoment) {
+private fun TravelCard(m: dev.cardstashy.nativeplay.match.TravelMoment, handVisible: Boolean, single: Boolean) {
     val t = m.travel
     if (t.leg == dev.cardstashy.nativeplay.match.Director.Leg.TAPS || t.leg == dev.cardstashy.nativeplay.match.Director.Leg.REST || t.leg == dev.cardstashy.nativeplay.match.Director.Leg.TO_POOL || t.leg == dev.cardstashy.nativeplay.match.Director.Leg.UNTAP) return
     if (LocalBattlefield.current?.reduced == true) return
@@ -2569,7 +2587,7 @@ private fun TravelCard(m: dev.cardstashy.nativeplay.match.TravelMoment) {
             p.floatValue = (el.toFloat() / t.ms.coerceAtLeast(1)).coerceIn(0f, 1f)
             // P2, Lift: the flying card sheds gold embers (two every 45 ms) from where it is.
             if (toStack && fxB != null && !fxB.low && it - start > dev.cardstashy.nativeplay.match.Director.LIFT_MS && it - shed >= 45) { shed = it
-                anchors.rects["travelcard"]?.let { r -> fxB.bits.embers(r.center - fxB.origin, 2, Color(0xFFF3D27E), fxB.now.longValue, 34f * density.density, lifeMs = 520, sizePx = 1.2f * density.density, seed = (it % 997).toInt()) } }
+                anchors.rects["travelcard"]?.let { r -> fxB.bits.embers(r.center - fxB.origin, 2, TableColors.Gold, fxB.now.longValue, 34f * density.density, lifeMs = 520, sizePx = 1.2f * density.density, seed = (it % 997).toInt()) } }
         }
     }
     var self by remember { mutableStateOf(Rect.Zero) }
@@ -2594,8 +2612,13 @@ private fun TravelCard(m: dev.cardstashy.nativeplay.match.TravelMoment) {
             // Review: and never covers the rest of the table either (other creatures, lands, the squares, the menu, the phase and
             // the buttons). While it pops the stack card itself is hidden (StackColumn), so the player reads one card, not two.
             val avoid = t.targets.mapNotNull { r -> anchors.rects[if (r.kind == "player") "orb${r.id}" else "c${r.id}"] }
+            // A single card carries its caption. The empty hand still has an anchor for draws, but no picture to cover.
+            val caption = if (single) anchors.rects["stacklabel"]?.let { it.height + a.height * (2f / 145f) } ?: 0f else 0f
+            val furniture = tableObstacles(anchors, chrome = false) + TABLE_CHROME.mapNotNull { key ->
+                if (key == "stacklabel" && single || key == "hand" && !handVisible) null else anchors.rects[key]
+            }
             val big = popRect(a, self, if (phone) ZoneLayout.POP_PHONE else ZoneLayout.POP_BIG, minOf(if (phone) ZoneLayout.STACK_PHONE else ZoneLayout.STACK_BIG, a.height / self.height.coerceAtLeast(1f)), avoid, 10f * dp, 8f * dp,
-                furniture = tableObstacles(anchors))
+                furniture = furniture, caption = caption)
             val w = big.width; val h = big.height; val to = big.center
             val e = dev.cardstashy.nativeplay.match.Director.popAt((p.floatValue * t.ms).toLong())
             val c = lerpO(a.center, to, e); val cw = a.width + (w - a.width) * e; val ch = a.height + (h - a.height) * e
@@ -2625,7 +2648,7 @@ private fun TravelCard(m: dev.cardstashy.nativeplay.match.TravelMoment) {
         return Rect(c.x - w / 2, c.y - h / 2 + arc, c.x + w / 2, c.y + h / 2 + arc)
     }
     val rim = if (t.mine) Color(0xFFE8B95B) else CpuRed
-    val shape = RoundedCornerShape(8.dp)
+    val shape = RoundedCornerShape(Rule.Radius.Card)
     Box(Modifier.fillMaxSize().onGloballyPositioned { self = it.boundsInRoot() }) {
         Box(Modifier
             .layout { measurable, c ->
@@ -2640,7 +2663,7 @@ private fun TravelCard(m: dev.cardstashy.nativeplay.match.TravelMoment) {
             }
             .anchorRect("travelcard")
             .semantics { contentDescription = "$name on its way" }
-            .clip(shape).background(Color(0xFF141418)).border(2.dp, rim, shape)) {
+            .clip(shape).background(Rule.Cause.Ink).border(2.dp, rim, shape)) {
             // Into a tile the whole card gives way to its art as it shrinks. A land played from the hand too (Randall's 19 Nov
             // recording, item 12: it flew as a tiny whole card and snapped into its tile); a cast going up to the stack stays whole.
             val crop = flightCrops(t.leg)

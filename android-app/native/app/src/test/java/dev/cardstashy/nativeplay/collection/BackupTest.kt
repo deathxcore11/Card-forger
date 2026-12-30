@@ -83,6 +83,28 @@ class BackupTest {
         assertTrue(r.getAsJsonArray("toasts").single().asJsonObject["text"].asString.startsWith("Restore failed — nothing changed. "))
     }
 
+    @Test fun checkAndRestoreRefuseToDropRecordsDuringMigration() = runBlocking {
+        assumeTrue(bundle.isFile)
+        CollectionEngine.initFrom(bundle)
+        CollectionEngine.load(workspace().toString(), null)
+        val before = saved()
+        val invalid = listOf(
+            workspace().apply { remove("collection") },
+            workspace().apply { add("tcg", JsonParser.parseString("""{"ygo":{"collection":[{"cardId":"x","qty":"2"}]}}""")) },
+            workspace().apply { add("tcg", JsonParser.parseString("""{"ptcg":{"decks":[{"zones":{}}]}}""")) },
+            workspace().apply { add("tcg", JsonParser.parseString("""{"ptcg":{"wishlist":{}}}""")) }
+        )
+        for (candidate in invalid) {
+            val text = candidate.toString()
+            assertTrue(CollectionEngine.backupCheck(text).startsWith("✕"))
+            val r = CollectionEngine.act("restoreBackup", data("text" to text, "confirmed" to true))
+            assertEquals(0, r["writes"].asInt)
+            assertEquals(before, saved())
+        }
+        val legacy = workspace().apply { addProperty("version", 2); remove("tcg") }
+        assertTrue(CollectionEngine.backupCheck(legacy.toString()).startsWith("✓"))
+    }
+
     @Test fun earlierSavesJournal() {
         val c: Context = RuntimeEnvironment.getApplication()
         c.filesDir.listFiles()?.forEach { it.delete() }

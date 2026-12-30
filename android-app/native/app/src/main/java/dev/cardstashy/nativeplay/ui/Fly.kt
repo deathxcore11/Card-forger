@@ -52,7 +52,7 @@ import kotlinx.coroutines.launch
  */
 object Fly {
     /** style.css :root --game-color. */
-    val GameColor = Color(0xFFF08A5D)
+    val GameColor = TableColors.Flight
     /** feel.js: { duration: 650, easing: "cubic-bezier(.45,.05,.35,1)" }, applied to the whole flight (Web Animations). */
     const val FLIGHT_MS = 650
     val FLIGHT_EASE = CubicBezierEasing(.45f, .05f, .35f, 1f)
@@ -170,7 +170,7 @@ fun Modifier.flyTarget(key: String, glow: Color = Fly.GameColor): Modifier = com
             if (r < 1f) {
                 // The ring: from the target's edge to 1.9x, 2 dp gold at about 80 %, fading.
                 val base = maxOf(size.width, size.height) / 2f
-                drawCircle(Color(0xFFF2CF7E).copy(alpha = .8f * (1f - r)), base * (1f + .9f * r), center, style = Stroke(2.dp.toPx()))
+                drawCircle(PlayColors.Gold.copy(alpha = .8f * (1f - r)), base * (1f + .9f * r), center, style = Stroke(2.dp.toPx()))
             }
         }
         .graphicsLayer { val (s, up) = Fly.pop(pop.value); scaleX = s; scaleY = s; translationY = -up * density }
@@ -209,7 +209,7 @@ private fun FlightCopy(f: Fly.Flight, origin: Offset) {
         val w = minOf(f.from.width, 140.dp.toPx()); val h = w * (f.from.height / f.from.width).let { if (it > 0f) it else 1.4f }
         val left = f.from.left + (f.from.width - w) / 2 - origin.x; val top = f.from.top + (f.from.height - h) / 2 - origin.y
         val dx = b.center.x - f.from.center.x; val dy = b.center.y - f.from.center.y
-        val shape = RoundedCornerShape(8.dp)
+        val shape = RoundedCornerShape(Rule.Radius.Card)
         Box(Modifier.offset(left.toDp(), top.toDp()).size(w.toDp(), h.toDp()).graphicsLayer {
             val p = Fly.pose(t.value, dx, dy, 80.dp.toPx())
             translationX = p.x; translationY = p.y; scaleX = p.scale; scaleY = p.scale; rotationZ = p.rot; alpha = p.alpha
@@ -218,8 +218,8 @@ private fun FlightCopy(f: Fly.Flight, origin: Offset) {
             // box-shadow 0 0 0 2px game colour at 60 %; a scan of several copies carries its count (.scan-saved-fly).
             Box(Modifier.fillMaxSize().drawBehind { drawRoundRect(Fly.GameColor.copy(alpha = .6f), cornerRadius = CornerRadius(8.dp.toPx()), style = Stroke(4.dp.toPx())) })
             if (f.count > 1) androidx.compose.material3.Text("×${f.count}", Modifier.align(androidx.compose.ui.Alignment.BottomEnd).clip(RoundedCornerShape(10.dp))
-                .drawBehind { drawRect(Color(0xE60D1016)) }.padding(horizontal = 8.dp, vertical = 3.dp),
-                style = androidx.compose.ui.text.TextStyle(fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold, fontSize = androidx.compose.ui.unit.TextUnit(14f, androidx.compose.ui.unit.TextUnitType.Sp), color = Color(0xFFF2CF7E)))
+                .drawBehind { drawRect(PlayColors.Backdrop.copy(alpha = .902f)) }.padding(horizontal = 8.dp, vertical = 3.dp),
+                style = androidx.compose.ui.text.TextStyle(fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold, fontSize = androidx.compose.ui.unit.TextUnit(14f, androidx.compose.ui.unit.TextUnitType.Sp), color = PlayColors.Gold))
         }
     }
 }
@@ -237,5 +237,5 @@ fun Modifier.flySource(face: @Composable (Modifier) -> Unit): Modifier = compose
 fun FlyPicture(url: String?, modifier: Modifier) {
     val p = heroPainter(url?.takeIf { it.isNotBlank() }?.let(homeArt))
     if (p != null) androidx.compose.foundation.Image(p, null, modifier, contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-    else Box(modifier.drawBehind { drawRect(Color(0xFF2A2F3A)) })
+    else Box(modifier.drawBehind { drawRect(TableColors.FlightEdge) })
 }

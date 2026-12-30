@@ -1,6 +1,8 @@
 package dev.cardstashy.nativeplay.ui
 
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import dev.cardstashy.nativeplay.match.BoardFoil
 import androidx.compose.runtime.SideEffect
 import dev.cardstashy.nativeplay.engine.Ref
@@ -55,6 +57,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -332,7 +335,7 @@ internal fun frameTone(colors: List<Char>?): Pair<Color, Color> = when {
     else -> PALETTE.getValue(colors.first()) to PALETTE.getValue(colors.last())
 }
 
-private val Gold = Color(0xFFE8B95B)
+private val Gold = Palette.GoldBright
 private val Ice = Color(0xFF5CC8FF)
 /** glow-rules.md: the usable ring (dashed) and the payment light (soft fill). */
 private val UsableViolet = Color(0xFFB79CFF)
@@ -342,7 +345,7 @@ private val Sky = Color(0xFF8FDCFF)
 internal val CpuRed = Color(0xFFE0533F)
 private val StopOrange = Color(0xFFFF8A3D)
 
-internal fun sans(size: TextUnit, weight: FontWeight = FontWeight.Bold, color: Color = Color(0xFFEEE6D4)) =
+internal fun sans(size: TextUnit, weight: FontWeight = FontWeight.Bold, color: Color = TableColors.Parchment) =
     TextStyle(fontFamily = Type.Sans, fontWeight = weight, fontSize = size, color = color)
 
 /** One design unit as Dp: the site's CSS px at 844 × 390, scaled to fit. */
@@ -560,11 +563,16 @@ fun ForgeBoard(
             // A question that asks for a graveyard card opens that graveyard as the chooser (legal cards ringed); it closes again
             // when the question is answered, unless you opened it yourself.
             var openedForAsk by remember { mutableStateOf(false) }
+            fun closeSheet() {
+                open = null
+                openedForAsk = false
+                TablePad.restore()
+            }
             val graveAsk = graveChoices(st, live).map { it.id }
             LaunchedEffect(graveAsk) {
                 val c = graveAsk.firstOrNull()?.let { st.card(it) }
                 if (c != null) { if (open == null) { open = Open.Grave(c.owner); openedForAsk = true } }
-                else if (openedForAsk) { open = null; openedForAsk = false }
+                else if (openedForAsk) closeSheet()
             }
             // 0.4.60 G3: a lone permanent opens the one inspect view (CardInspect, with its attachments); a pile opens the group sheet.
             val openPile: (List<Card>) -> Unit = { pile -> when (val t = pileTap(pile)) { is PileTap.Inspect -> onInspect(t.card); is PileTap.Sheet -> { open = t.open; openedForAsk = false } } }
@@ -810,18 +818,18 @@ fun ForgeBoard(
             // 0.4.60 Z1: the menu with the turn beside it, then the phase box, top right in the right strip (nothing in the top middle).
             val menuX = zones.menu.right.dp - 44.du; val menuY = zones.menu.y.dp
             val menuFocus = remember { FocusRequester() }
-            Box(Modifier.offset(x = menuX, y = menuY).size(44.du).then(coverM).anchorRect("menu").clip(CircleShape).background(Color(0x6612141A)).border(1.dp, Color(0x24FFFFFF), CircleShape)
-                .focusRequester(menuFocus).onFocusChanged { if (it.isFocused) { TablePad.last = menuFocus
-                    android.util.Log.i("PadA", "ring on menu button mode=${PadPrompts.inputModes?.inputMode}", Throwable()) } }
+            Box(Modifier.offset(x = menuX, y = menuY).size(44.du).then(coverM).anchorRect("menu").clip(CircleShape).background(Color(0x6612141A)).border(1.dp, Color.White.copy(alpha = .14f), CircleShape)
+                .focusRequester(menuFocus).onFocusChanged { if (it.isFocused) TablePad.last = menuFocus }
                 .padActs(PadActs(a = "Menu"))
-                .clickable { if (menu != null) menu.open = !menu.open else onMenu() }, contentAlignment = Alignment.Center) { MenuGlyph(d) }
+                .semantics { contentDescription = "Match menu" }
+                .clickable(role = Role.Button) { if (menu != null) menu.open = !menu.open else onMenu() }, contentAlignment = Alignment.Center) { MenuGlyph(d) }
             // The controller's ring comes back to where it was once the menu closes (it went into the menu's first row).
             LaunchedEffect(menu?.open) { if (menu?.open == false) {
                 // On two screens the ring goes back to the hand, never to the menu button it may have come from (or A reopens the menu).
                 if (DualScreen.active && TablePad.last === menuFocus) TableZones.hand?.let { TablePad.last = it }
                 TablePad.restore() } }
             // The menu carries the stack size as a badge (summary[data-count]::after: 18 px gold pill at -4, -4).
-            if (st.stack.isNotEmpty()) Box(Modifier.offset(x = menuX + (44 - 18 + 4).du, y = menuY - 4.du).then(coverM).heightIn(min = 18.du).widthIn(min = 18.du).clip(RoundedCornerShape(9.du)).background(Color(0xFFE8B95B)).padding(horizontal = 5.du),
+            if (st.stack.isNotEmpty()) Box(Modifier.offset(x = menuX + (44 - 18 + 4).du, y = menuY - 4.du).then(coverM).heightIn(min = 18.du).widthIn(min = 18.du).clip(RoundedCornerShape(9.du)).background(Palette.GoldBright).padding(horizontal = 5.du),
                 contentAlignment = Alignment.Center) { Text("${st.stack.size}", style = sans(sp(11f), FontWeight.ExtraBold, Color(0xFF1B1406))) }
             Box(Modifier.offset(x = zones.menu.x.dp, y = menuY).width((menuX - 6.du - zones.menu.x.dp).coerceAtLeast(0.dp)).height(44.du).then(coverM).anchorRect("turn"), contentAlignment = Alignment.CenterEnd) {
                 Text("Turn ${st.turn}", style = sans(sp(12f), FontWeight.Bold, if (st.activePlayer == st.viewer) Sky else Ember).copy(letterSpacing = .48.sp), maxLines = 1, softWrap = false)
@@ -834,7 +842,7 @@ fun ForgeBoard(
             Box(Modifier.fillMaxSize().then(coverM)) {
             if (lane.isNotEmpty()) {
                 // 0.4.60 Z1: the stack card stands in the right strip between the phase box and the buttons and never takes board width.
-                // The card (104 × 145 du) and the words under it (8 + 22 du) shrink together to fit the strip; the height the strip has
+                // The card (104 × 145 du) and the caption below it shrink together to fit the strip. The height the strip has
                 // to spare above them is where older cards fan up (BB10: their titles show whole), else they fold into "+N". With an
                 // older card under the top one the strip keeps at least one 22 du step for it (T6: the Counterspell under your Bolt shows).
                 // Z1 review: while Undo shows in its slot at the foot of the stack slot, the stack card stands above it.
@@ -846,19 +854,26 @@ fun ForgeBoard(
                 // of the height on a phone, 43 % on a big screen) against the right strip, over the right end of the board; the board
                 // does not move or shrink (walk line 27). Step aside: while a question is open and a legal target lies under it, it
                 // drops to the size that fits the strip until the question is answered, so every target stays pickable.
-                val fullH = H * ZoneLayout.stackShare(zones)
-                val sFull = fullH / 145.du
-                val fullX = stackFullX(zones, H, d)
                 // Better table scene 5: on the Fold and a tablet the full card stands at the right edge, over the right strip's stack
                 // slot, so older cards fan up only as far as the phase box (a phone keeps the whole height above it).
                 val fullTop = if (zones.phone) zones.window.y.dp + 8.du else zones.stack.y.dp
-                val fullY = (mid - fullH / 2).coerceIn(fullTop + (if (lane.size > 1) 22.du * sFull else 0.dp), ((zones.handTray?.y?.dp ?: (zones.window.bottom.dp - 8.du)) - (145.du + 30.du) * sFull).coerceAtLeast(fullTop + (if (lane.size > 1) 22.du * sFull else 0.dp)))
+                // Leave room for a tilted hand card, the caption and one complete older title. Scale the
+                // whole group down together if they cannot all fit. A long stack always has the +N list.
+                val fullBottom = (zones.handTray?.y?.dp ?: zones.window.bottom.dp) - 8.du
+                val caption = if (lane.size == 1) 21.du else 27.du
+                val step = if (lane.size in 2..4) 23.du else 0.dp
+                val desired = H * ZoneLayout.stackShare(zones) / 145.du
+                val sFull = minOf(desired, (fullBottom - fullTop) / (145.du + caption + step)).coerceAtLeast(fit)
+                val fullH = 145.du * sFull
+                val fullX = stackFullX(zones, H, d) + 104.du * (desired - sFull)
+                val firstY = fullTop + step * sFull
+                val fullY = (mid - fullH / 2).coerceIn(firstY, (fullBottom - fullH - caption * sFull).coerceAtLeast(firstY))
                 val stackDensity = LocalDensity.current
                 // Phone conflicts, 3: the card never rests on a creature tile either, question or not (the cast pop is its own card
                 // and still shows full size).
                 val asked = remember(st.revision, st, live) { (st.players.flatMap { p -> p.battlefield.filter { (it.isCreature || it.type.contains("Planeswalker")) && it.attachedTo == null }.map { it.id } } +
                     (if (live && st.prompt == null) st.selection.cards + st.selection.targetCards else emptySet())).toSet() }
-                val fullBox = with(stackDensity) { androidx.compose.ui.geometry.Rect(fullX.toPx(), fullY.toPx(), (fullX + 104.du * sFull).toPx(), (fullY + (145.du + 30.du) * sFull).toPx()) }
+                val fullBox = with(stackDensity) { androidx.compose.ui.geometry.Rect(fullX.toPx(), (fullY - step * sFull).toPx(), (fullX + 104.du * sFull).toPx(), (fullY + fullH + caption * sFull).toPx()) }
                 val stackAnchors = LocalAnchors.current
                 val askedNow by androidx.compose.runtime.rememberUpdatedState(asked); val boxNow by androidx.compose.runtime.rememberUpdatedState(fullBox)
                 // Where the tiles are comes from their anchors (written at layout): read through a derived state, so the board is
@@ -885,7 +900,7 @@ fun ForgeBoard(
                 androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalViewConfiguration provides fanVc) {
                     StackFan(if (lane === st.stack) st else st.copy(stack = lane), Modifier.offset(x = cardX - 44.du * s, y = cardY - 34.du * s)
                         .graphicsLayer { scaleX = s; scaleY = s; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f) }, d, onInspect, live, intents.stack,
-                        room = spare / s, labelMax = (W - 16.dp - cardX) / s, stepX = 0.dp)
+                        room = spare / s, labelMax = (W - 16.dp - cardX) / s, stepX = 0.dp, overBoard = full)
                 }
                 StackArc(st, d)
             }
@@ -968,6 +983,14 @@ fun ForgeBoard(
                 tuckLabels(st).maxOfOrNull { tuckMeasurer.measure(it, style, maxLines = 1).size.width.toDp() + 28.du + 2.dp } ?: 0.dp }
             // Two screens: a question the bottom asks is not said on the top too (live 0.4.57, fault list 4 and 14; table-info I5.1).
             val askText = if (dual && bottomAsk(st, live, askAll) != null) null else askAll
+            // A raised, tapped attacker can cross the centre line. Reserve the top of the hand for its
+            // fee instead. Keep the hand interactive for cards with mana abilities during payment.
+            val askTray = trayHand?.fan?.takeIf {
+                (askText != null && AskWords.fee(st) != null) || (tucked && st.selection.stackTargets.isNotEmpty())
+            }
+            val feeHeight = if (zones.phone) 24.du else 30.du
+            val feeDrop by animateFloatAsState(if (askTray != null && !tucked) 1f else 0f,
+                if (Motion.still) androidx.compose.animation.core.snap() else tween(220, easing = FastOutSlowInEasing), label = "feeRoom")
             var askRight by remember { mutableStateOf(Dp.Unspecified) }
             LaunchedEffect(askText == null) { if (askText == null) askRight = Dp.Unspecified }
             // Z1 review: a button keeps off every zone box beside it at its height (the board where it runs down beside the buttons, as
@@ -997,7 +1020,7 @@ fun ForgeBoard(
                 val sunk by animateFloatAsState(if (st.activePlayer != st.viewer && !live && !st.finished) 1f else 0f,
                     if (Motion.still) androidx.compose.animation.core.snap() else tween(260, easing = FastOutSlowInEasing), label = "handSunk")
                 val tuckDip: androidx.compose.ui.graphics.GraphicsLayerScope.() -> Unit = {
-                    translationY = maxOf(sunk * trayHand.sunk.dp.toPx(), tuck * AskTuck.DIP * t.h.dp.toPx())
+                    translationY = maxOf(sunk * trayHand.sunk.dp.toPx(), tuck * AskTuck.DIP * t.h.dp.toPx(), feeDrop * (feeHeight + 14.du).toPx())
                     if (tuck > 0f) alpha = 1f - tuck * (1f - AskTuck.SHADE) }
                 // Nothing is drawn behind the hand (M5: no tray, no glass, no shade; each card has only its own shadow). The box is
                 // the cards' reach: "hand" is where drawn cards fly to.
@@ -1081,13 +1104,13 @@ fun ForgeBoard(
                                 android.view.KeyEvent.KEYCODE_DPAD_LEFT -> { if (targeting) TableZones.toAsk("left on the hand chip") else step(-1); true }
                                 android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> { if (targeting) TableZones.toAsk("right on the hand chip") else step(1); true }; else -> false } }
                         .padActs(PadActs(a = if (targeting) "To target" else if (discardAsk && live) (if (lifted != null && lifted.id == selectedHand) "Discard" else "Pick") else (lifted?.let { if (playable(it)) (if (it.isLand) "Play land" else "Cast") else "Inspect" } ?: "Lift"), y = lifted?.let { c -> PadAct("Inspect") { onInspect(c) } }))
-                        .clip(shape).background(if (chipOn) Color(0x33E8C36F) else Color(0xCC101216)).border(if (chipOn) 2.dp else 1.dp, if (chipOn) Color(0xFFF3D494) else Color(0x40D6AD64), shape)
+                        .clip(shape).background(if (chipOn) TableColors.Tag.copy(alpha = .2f) else Color(0xCC101216)).border(if (chipOn) 2.dp else 1.dp, if (chipOn) Color(0xFFF3D494) else Palette.Gold.copy(alpha = .25f), shape)
                         .clickable { chipA() }
                         .padding(horizontal = 12.du, vertical = 5.du), verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (chipOn) "\u25C0  " else "", style = sans(sp(11f), FontWeight.Bold, Color(0xFFE8C36F)))
-                        Text(lifted?.let { "${if (discardAsk && it.id == selectedHand) "Discard " else ""}${it.name} · ${hand.indexOf(it) + 1} of ${hand.size}" } ?: (if (discardAsk) "Hand ${hand.size} · pick a card" else "Hand ${hand.size} · bottom screen"), style = sans(sp(12f), FontWeight.Bold, Color(0xFFE8C36F)), maxLines = 1,
+                        Text(if (chipOn) "\u25C0  " else "", style = sans(sp(11f), FontWeight.Bold, TableColors.Tag))
+                        Text(lifted?.let { "${if (discardAsk && it.id == selectedHand) "Discard " else ""}${it.name} · ${hand.indexOf(it) + 1} of ${hand.size}" } ?: (if (discardAsk) "Hand ${hand.size} · pick a card" else "Hand ${hand.size} · bottom screen"), style = sans(sp(12f), FontWeight.Bold, TableColors.Tag), maxLines = 1,
                             overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                        Text(if (chipOn) "  \u25B6" else "", style = sans(sp(11f), FontWeight.Bold, Color(0xFFE8C36F)))
+                        Text(if (chipOn) "  \u25B6" else "", style = sans(sp(11f), FontWeight.Bold, TableColors.Tag))
                     }
                 }
             }
@@ -1207,7 +1230,7 @@ fun ForgeBoard(
                     when (corner.kind) {
                         TableActions.Kind.TUCKED -> {
                             corner.quiet?.let { GlassPill(it.label, it.enabled, lowerM.then(tuckW).focusRequester(cancelFocus).anchorRect("quiet").anchorRect("cancel"), d, maxW = goldClear, height = btnH, onClick = press(it)) }
-                            corner.confirm?.let { GlassPill(it.label, it.enabled, upperM.then(tuckW).focusRequester(goldFocus).anchorRect("confirm"), d, tone = Color(0xFFF3D27E), edge = Color(0x66F3D27E), maxW = quietMax, height = btnH, onClick = press(it)) }
+                            corner.confirm?.let { GlassPill(it.label, it.enabled, upperM.then(tuckW).focusRequester(goldFocus).anchorRect("confirm"), d, tone = TableColors.Gold, edge = TableColors.Gold.copy(alpha = .4f), maxW = quietMax, height = btnH, onClick = press(it)) }
                         }
                         TableActions.Kind.ATTACK_ALL -> {
                             // Better table scene 2: the gold "No attacks" keeps its own spot (and its way on, "to second main"); the
@@ -1329,14 +1352,15 @@ fun ForgeBoard(
             }
             // The d-pad on a target prompt (live 0.4.57: a spatial walk reached the menu and the emblems): the legal targets in
             // padAsk's order, then the visible Cancel pill, round again. One stop refusing the ring is passed over.
-            androidx.compose.runtime.DisposableEffect(targeting) {
+            val targetSelection by androidx.compose.runtime.rememberUpdatedState(st.selection)
+            androidx.compose.runtime.DisposableEffect(targeting, handAnchors) {
                 val s: (Int) -> Boolean = { k -> steerTargets(k) }
                 if (targeting) PadPrompts.steer = s
                 // 0.4.59 T6: the left stick snaps the ring to the nearest legal target the way it is pushed (the d-pad's list, no free cursor).
                 val snap: (Offset) -> Boolean = snap@{ dir ->
                     if (TablePad.held || (PadPrompts.anyFocus && !TableZones.ringIn)) return@snap false
                     val a = handAnchors ?: return@snap false
-                    val sel = st.selection
+                    val sel = targetSelection
                     val stops = targetWalk(sel).mapNotNull { id -> (TableZones.theirs[id] ?: TableZones.mine[id])?.let { r -> cardRect(a.rects, "c$id")?.let { r to it } } } +
                         sel.players.filter { it in sel.targetPlayers }.mapNotNull { id -> TableZones.orbs[id]?.let { r -> a.rects["orb$id"]?.let { r to it } } }
                     val from = stops.firstOrNull { it.first === TablePad.last }?.second?.center ?: a.rects["hand"]?.center ?: return@snap false
@@ -1357,11 +1381,11 @@ fun ForgeBoard(
                 else if (TableZones.jumped) { TableZones.jumped = false; TableZones.toHand() }
             }
             // 0.4.59 T3: the open sheet, kept as a key and read from the table as it is now; it closes when what was opened is gone.
-            open?.let { o -> if (sheetOf(st, o, live) == null) LaunchedEffect(o) { open = null } }
+            open?.let { o -> if (sheetOf(st, o, live) == null) LaunchedEffect(o) { closeSheet() } }
             // The view reads the open key itself, so the bottom screen (its own composition) redraws when it changes.
             val sheetView: @Composable () -> Unit = {
                 open?.let { o -> sheetOf(st, o, live) }?.let { sheet ->
-                    TableSheetView(sheet, { id -> open = Open.Grave(id) }, { c -> tapOf(c)?.invoke() }, onInspect, { open = null; openedForAsk = false; TablePad.restore() }, bottom = dual) }
+                    TableSheetView(sheet, { id -> open = Open.Grave(id) }, { c -> tapOf(c)?.invoke() }, onInspect, { closeSheet() }, bottom = dual) }
             }
             // Two screens: the sheet lies over the bottom screen's lower half, under the hand; the top screen does not change.
             if (dual) { val goldAct = padX; BottomScreen { Box(Modifier.fillMaxSize()) { MatchBottom(st, hand, (selectedHand ?: discardWalk.takeIf { discardAsk })?.let { id -> hand.firstOrNull { it.id == id } }, goldAct, fan, onInspect, afk,
@@ -1381,7 +1405,9 @@ fun ForgeBoard(
                 // (it was a pill in the hand's strip): centred on the board, ending left of the stack card at its full size.
                 val left = zones.board.x.dp + 8.du
                 val right = if (lane.isNotEmpty()) stackFullX(zones, H, d) - 10.du else zones.board.right.dp - 8.du
-                TuckedAskLine(parts, left, right, mid, d, big = !zones.phone)
+                if (askTray != null) {
+                    TuckedAskLine(parts, askTray.x.dp, askTray.right.dp, askTray.y.dp + 4.du + feeHeight / 2, d, big = !zones.phone)
+                } else TuckedAskLine(parts, left, right, mid, d, big = !zones.phone)
             } else askText?.let { val askBottom = if (dual && hand.isNotEmpty()) H - handW / 66f * 37f - 16.du else null
                 AskLine(it, W, H, d, bottom = askBottom, goldInset = goldInset, leftLimit = if (askBottom != null) trayRight + 12.du else null) { r -> askRight = r } }
             // The line between the halves turns into the combat line while you declare (gold attacking, blue blocking).
@@ -1389,7 +1415,7 @@ fun ForgeBoard(
             // Arrivals, casts, hits, deaths and numbers over the cards, under the threads.
             FxLayer()
             // 0.4.59 T5: the card itself on its way to the stack, its slot, its host or its group.
-            TravelCard()
+            TravelCard(handVisible = hand.isNotEmpty() && !dual, single = st.stack.size == 1)
             // Arrows: attackers to what they attack, blockers to their attacker, your spell to its targets, the top of the stack to its own.
             Arrows(st, live, intents, d)
             // Explains itself E3: a stack item open for reading, over the board and the hand.
@@ -1401,13 +1427,15 @@ fun ForgeBoard(
             // The order dialog, a damage split and the zone picker sit over the table; the CPU's line waits under them.
             val covered = live && dev.cardstashy.nativeplay.match.AutoPass.triggerOrder(st, AppSettings.askTriggerOrder) == null && st.prompt?.let { p -> p.method == "order" || p.method.startsWith("assign") || p.options.any { it.zone in setOf("Library", "Graveyard", "Exile") } } == true
             if (!covered) EmoteLayer(W, H, d)
-            // The deck tracker under the table controls on the left; the menu over everything.
+            // Remember previously revealed cards even when another panel temporarily covers the tracker.
             if (menu != null) {
                 // History & stack: the story is kept on every state, the panel shows while it is open.
                 LaunchedEffect(st) { menu.story.take(st) }
+                menu.see(st)
                 if (menu.history) HistoryPanel(st, menu.story, onInspect, { menu.history = false }, u)
+                if (menu.trackerVisible(st)) DeckTracker(st, menu, H, d, menuX + 44.du - 210.du, menuY + 44.du + 10.du)
+                if (menu.open) MenuPanel(menu, st.stack.size, d, menuX + 44.du - 220.du, menuY + 44.du + 8.du)
             }
-            if (menu != null) { DeckTracker(st, menu, H, d, menuX + 44.du - 210.du, menuY + 44.du + 10.du); if (menu.open) MenuPanel(menu, st.stack.size, d, menuX + 44.du - 220.du, menuY + 44.du + 8.du) }
             }
         }
     }
@@ -1782,7 +1810,7 @@ private fun AuraEdges(card: Card, auras: List<Card>, w: Dp, h: Dp, advance: Dp?,
                         }
                         .drawBehind {
                             // A soft drop shadow, so the edge lies on the mat and under the tile.
-                            drawRoundRect(Color(0xA6000000), topLeft = Offset(-1.dp.toPx(), 4.dp.toPx()), size = size, cornerRadius = CornerRadius(7.du.toPx()))
+                            drawRoundRect(Felt.Shadow, topLeft = Offset(-1.dp.toPx(), 4.dp.toPx()), size = size, cornerRadius = CornerRadius(7.du.toPx()))
                             // An offered edge: the ring and glow its tile would wear (Tile's role ring).
                             if (role != null) {
                                 val r = 7.du.toPx()
@@ -1797,7 +1825,7 @@ private fun AuraEdges(card: Card, auras: List<Card>, w: Dp, h: Dp, advance: Dp?,
                         .clip(shape).background(Color(0xFF141418))) {
                         CardImage(a.name, Modifier.fillMaxSize(), crop = true)
                         // Light along the outer side, shade where it runs under the tile: the edge reads as a card, not a sticker.
-                        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0x30FFF1D0), .1f to Color(0x00000000), .5f to Color(0x00000000), 1f to Color(0xA6000000))))
+                        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to Color(0x30FFF1D0), .1f to Color.Black.copy(alpha = 0f), .5f to Color.Black.copy(alpha = 0f), 1f to Felt.Shadow)))
                         if (role == null) Box(Modifier.fillMaxSize().border(1.dp, Brush.verticalGradient(listOf(Gold.copy(alpha = .9f), Gold.copy(alpha = .35f))), shape))
                     }
                 }
@@ -1852,7 +1880,13 @@ private fun EdgeHit(a: Card, host: Card, mark: Mark, offered: Boolean, at: Tripl
         onDispose { if (zone[a.id] === padFocus) zone.remove(a.id) }
     }
     Box(Modifier.offset(x = x, y = y + (eh - hitH) / 2).size(maxOf(until - x, 1.dp), hitH)
-        .semantics { contentDescription = "${a.name} on ${host.name}"; if (word != null) stateDescription = word }
+        .semantics {
+            role = Role.Button
+            contentDescription = "${a.name} on ${host.name}"
+            if (word != null) stateDescription = word
+            onClick(label = word ?: "Inspect") { tap(); true }
+            onLongClick(label = "Inspect") { inspect(aNow); true }
+        }
         .then(if (reach) Modifier.aimOn("c${a.id}").padActs(padHere).matchPadTap(padSource, padFocus) { tap() } else Modifier)
         .pointerInput(a.id) { detectTapGestures(onTap = { tap() }, onLongPress = { inspect(aNow) }) })
 }
@@ -1883,7 +1917,7 @@ internal fun pilesOf(cards: List<Card>, split: Int, markOf: (Card) -> Mark, tapO
  * null for the others. A tile and an aura's card edge (AuraEdges) wear the same one.
  */
 internal fun markRing(mark: Mark): Triple<Color, Float, Color>? = when (mark) {
-    Mark.PICKED -> Triple(Color(0xFFF3D27E), 2.5f, Color(0x8CF3D27E))
+    Mark.PICKED -> Triple(TableColors.Gold, 2.5f, TableColors.Gold.copy(alpha = .55f))
     Mark.TARGET -> Triple(Color(0xFFFF9D5C), 2f, Color(0x8CFF9D5C))
     Mark.DISCARD -> Triple(Color(0xFFFF7A6B), 2f, Color(0x8CFF6A5A))
     Mark.PLAYABLE, Mark.PICKABLE -> Triple(Ice, 2f, Color(0x8C5CC8FF))
@@ -1910,7 +1944,7 @@ private fun Tile(card: Card, w: Dp, h: Dp, land: Boolean, mark: Mark, mineSide: 
         side != null && mark != Mark.PICKED -> if (side) Triple(SideYours, 2.5f, Color(0x8C5CC8FF)) else Triple(SideCpu, 2.5f, Color(0x8CFF5A4A))
         card.attacking -> Triple(Color(0xFFFF6A4A), 2f, Color(0x99FF5A3A))
         // Better table scene 4: your blocker and its line are gold (the preview's ring-gold and gold join).
-        card.blocking -> Triple(Gold, 2.5f, Color(0x99E8B95B))
+        card.blocking -> Triple(Gold, 2.5f, Palette.GoldBright.copy(alpha = .6f))
         markRing(mark) != null -> markRing(mark)
         // M14: a planeswalker Forge offers an ability for wears the blue rim.
         whole && mark == Mark.USABLE -> Triple(Ice, 2f, Color(0x8C5CC8FF))
@@ -1986,8 +2020,8 @@ private fun Tile(card: Card, w: Dp, h: Dp, land: Boolean, mark: Mark, mineSide: 
         .drawBehind {
             // box-shadow: 0 0 0 1.5px ring, 0 0 0 2.5px #000d, 0 10px 22px #000b
             val r = 10.du.toPx()
-            drawRoundRect(Color(0xBB000000), topLeft = Offset(0f, 6.du.toPx()), size = size, cornerRadius = CornerRadius(r))
-            drawRoundRect(Color(0xDD000000), topLeft = Offset(-2.5f.du.toPx(), -2.5f.du.toPx()), size = Size(size.width + 5f.du.toPx(), size.height + 5f.du.toPx()), cornerRadius = CornerRadius(r + 2.5f.du.toPx()))
+            drawRoundRect(Color.Black.copy(alpha = .733f), topLeft = Offset(0f, 6.du.toPx()), size = size, cornerRadius = CornerRadius(r))
+            drawRoundRect(Color.Black.copy(alpha = .867f), topLeft = Offset(-2.5f.du.toPx(), -2.5f.du.toPx()), size = Size(size.width + 5f.du.toPx(), size.height + 5f.du.toPx()), cornerRadius = CornerRadius(r + 2.5f.du.toPx()))
             if (role != null) drawIntoCanvas { c ->
                 // 0 0 ~20px 4px glow
                 // F8: the rim's glow pulses between 75 % and 100 %.
@@ -2022,9 +2056,15 @@ private fun Tile(card: Card, w: Dp, h: Dp, land: Boolean, mark: Mark, mineSide: 
         .then(if (foil) Modifier.onFocusChanged { if (it.isFocused) foilKick.longValue = fx?.now?.longValue ?: 0L } else Modifier)
         .then(if (pileTop) Modifier.onFocusChanged { if (it.isFocused) { ringedTile?.on(card.id); if (mineSide) { TableZones.lastMine = card.id; TableZones.at = 1 } else { TableZones.lastTheirs = card.id; TableZones.at = 2 } }
                 else ringedTile?.off(card.id) }
-            .padActs(padHere).matchPadTap(padSource, padFocus) { tap?.invoke() ?: inspect(card) } else Modifier)
+            .padActs(padHere).matchPadTap(padSource, padFocus) { tap?.invoke() ?: inspect(cardNow) }
+            .semantics(mergeDescendants = true) {
+                this.role = Role.Button
+                contentDescription = card.name
+                onClick(label = padA) { tap?.invoke() ?: inspect(cardNow); true }
+                onLongClick(label = "Inspect") { inspect(cardNow); true }
+            } else Modifier)
         .clip(shape).background(Color(0xFF141418))
-        .pointerInput(card.id) { detectTapGestures(onTap = { tap?.invoke() ?: inspect(card) }, onLongPress = { inspect(card) }) }
+        .pointerInput(card.id) { detectTapGestures(onTap = { tap?.invoke() ?: inspect(cardNow) }, onLongPress = { inspect(cardNow) }) }
         .then(if (draggable && drag != null) Modifier.pointerInput(card.id, drag) { blockDragGestures(card.id, drag, anchors, 22.dp.toPx()) { p -> place[0]?.takeIf { it.isAttached }?.localToRoot(p) } } else Modifier)) {
         // A big board (play-forge-table.css: --nh clamp(15, piece·.15, 22), --nf clamp(11, piece·.083, 13)): the name strip over a dark fade, the art below it.
         // 0.4.59 T1: tiles are sized from the screen, so the strip follows the tile (17 % of it) and a small tile shows art only.
@@ -2038,10 +2078,12 @@ private fun Tile(card: Card, w: Dp, h: Dp, land: Boolean, mark: Mark, mineSide: 
         }
         else Box(Modifier.fillMaxSize().padding(start = 2.du, end = 2.du, bottom = 2.du, top = nh?.let { it + 3.dp } ?: 2.du).clip(RoundedCornerShape(9.du))
             .then(if (foil) Modifier.boardFoil(fx, card.id, card.tapped) { foilKick.longValue } else Modifier)) {
-            CardImage(card.name, Modifier.fillMaxSize(), crop = true) { CardFrame(card.name, card, Modifier.fillMaxSize(), crop = true) }
+            CardImage(card.name, Modifier.fillMaxSize(), crop = true) {
+                if (nh != null && pileTop) TileGround(card) else CardFrame(card.name, card, Modifier.fillMaxSize(), crop = true)
+            }
         }
         // A card under the top of its pile: art at brightness .78, no name.
-        if (!pileTop) Box(Modifier.fillMaxSize().background(Color(0x38000000)))
+        if (!pileTop) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .22f)))
         // The payment light over the whole card: a soft mana-gold wash.
         if (paid) Box(Modifier.fillMaxSize().background(PayGold.copy(alpha = .22f * payIn)))
         // 0.4.60 Z2: the name is never cut: it wraps to two lines (three on a squeezed tile) and keeps to the part of the tile that shows.
@@ -2060,7 +2102,9 @@ private fun Tile(card: Card, w: Dp, h: Dp, land: Boolean, mark: Mark, mineSide: 
                 color = Color(0xFFF6EFDF), lineHeight = maxOf(sz * 1.15f, minOf(nh.value, sz * 1.5f)).sp, letterSpacing = if (tight) (-.03f).em else androidx.compose.ui.unit.TextUnit.Unspecified,
                 shadow = androidx.compose.ui.graphics.Shadow(Color.Black, Offset(0f, 1f), 2f))
             val nameMeasurer = androidx.compose.ui.text.rememberTextMeasurer()
-            val fit = remember(card.name, nameSp, floor, room, tight, nh) {
+            // Artifacts and enchantments share this row with lands. They have no mana pip to identify them.
+            val isLand = land && card.isLand
+            val fit = remember(card.name, nameSp, floor, room, tight, nh, isLand, nameMeasurer) {
                 val t = card.name
                 val roomPx = (room.value * dens).toInt().coerceAtLeast(1)
                 // Cut: a lost line, or a line that ends inside a word (as bad as a lost line).
@@ -2076,7 +2120,7 @@ private fun Tile(card: Card, w: Dp, h: Dp, land: Boolean, mark: Mark, mineSide: 
                     !cut(sz, 3) -> NameFit(sz, 3, false, t)
                     // Phone review, 6: a name is never wrapped inside a word. A word too long for the tile steps down to 9.5 sp; if it
                     // still does not fit, the name stops at that word, which ends in an ellipsis ("Llanowar…").
-                    land -> NameFit(sz, 3, true, t) // a land drops its name instead (below)
+                    isLand -> NameFit(sz, 3, true, t) // a land drops its name instead (below)
                     !cut(minOf(sz, TextFloors.NAME_WORD), 3) -> NameFit(minOf(sz, TextFloors.NAME_WORD), 3, false, t)
                     else -> {
                         val small = minOf(sz, TextFloors.NAME_WORD)
@@ -2094,7 +2138,7 @@ private fun Tile(card: Card, w: Dp, h: Dp, land: Boolean, mark: Mark, mineSide: 
             val size = fit.size; val lines = fit.lines; val cut = fit.cut
             // M5 (phone conflicts, 2): a land's name is never broken letter by letter. Where it cannot be whole, or less than a
             // finger's width of the pile shows, the land keeps its mana symbol and its count and drops the name.
-            val noName = land && (cut || (visibleW != null && visibleW < TextFloors.TOUCH.dp))
+            val noName = isLand && (cut || (visibleW != null && visibleW < TextFloors.TOUCH.dp))
             if (noName) androidx.compose.runtime.SideEffect { anchors?.let { it.rects.remove("name${card.id}"); it.rects.remove("namecut${card.id}"); it.sizes["namelines${card.id}"] = 0f } }
             else Box((if (visibleW != null) Modifier.width(visibleW) else Modifier.fillMaxWidth()).heightIn(min = nh + 10.dp)
                 .background(Brush.verticalGradient(0f to Color(0xF007070B), .55f to Color(0xB807070B), 1f to Color(0x0007070B)))
@@ -2117,7 +2161,7 @@ private fun Tile(card: Card, w: Dp, h: Dp, land: Boolean, mark: Mark, mineSide: 
             }
         }
         landPip(card, land)?.let { c ->
-            Box(Modifier.align(Alignment.BottomStart).offset(x = 4.du, y = (-3).du).size(10.du).clip(CircleShape).background(LAND_DOT.getValue(c)).border(1.dp, Color(0xAAFFFFFF), CircleShape),
+            Box(Modifier.align(Alignment.BottomStart).offset(x = 4.du, y = (-3).du).size(10.du).clip(CircleShape).background(LAND_DOT.getValue(c)).border(1.dp, Color.White.copy(alpha = .667f), CircleShape),
                 contentAlignment = Alignment.Center) { Text("$c", style = sans(sp(7f), FontWeight.Bold, if (c == 'W') Color(0xFF111111) else Color.White)) }
         }
         // P/T: clamp(15, piece·.16, 23) in the creature lane, clamp(11, piece·.12, 17) elsewhere, on a big board.
@@ -2159,7 +2203,7 @@ private fun Tile(card: Card, w: Dp, h: Dp, land: Boolean, mark: Mark, mineSide: 
             Row(Modifier.align(if (left) Alignment.BottomStart else Alignment.BottomEnd).offset(x = if (left) 3.du else (-6).du, y = (-2).du)
                 .then(if (anchors != null) Modifier.onGloballyPositioned { anchors.putRect("pt${card.id}", it.boundsInRoot()) } else Modifier)
                 .clip(RoundedCornerShape(7.du)).background(tone?.copy(alpha = .28f)?.compositeOver(Color(0xF2111114)) ?: Color(0xF2111114))
-                .border(if (tone != null) 1.5.dp else 1.dp, tone ?: Color(0xC0D6AD64), RoundedCornerShape(7.du))
+                .border(if (tone != null) 1.5.dp else 1.dp, tone ?: Palette.Gold.copy(alpha = .753f), RoundedCornerShape(7.du))
                 .padding(horizontal = ptPad, vertical = 1.du)) {
                 Text("${card.power}$ptSep", style = sans(fsFit, FontWeight.Bold, tone ?: Color.White))
                 Text("${card.toughness ?: 0}", style = sans(fsFit, FontWeight.Bold, tone ?: if (card.damage > 0) Color(0xFFFF8F84) else Color.White))
@@ -2182,7 +2226,7 @@ private fun Tile(card: Card, w: Dp, h: Dp, land: Boolean, mark: Mark, mineSide: 
         Box(modifier.size(w, h).zIndex(22f)) {
             // The owner's name (your user name, CPU, a friend's name), cut with … so the tag is never wider than the tile.
             val names = LocalSideNames.current
-            TagPill(if (side) names.first else names.second, if (side) SideYours else SideCpu, Color(0xCC0B0D12), Color(0xFF0B0D12), d,
+            TagPill(if (side) names.first else names.second, if (side) SideYours else SideCpu, PlayColors.Bleed.copy(alpha = .8f), PlayColors.Bleed, d,
                 Modifier.align(Alignment.TopCenter).offset(y = (-9).du).anchorRect("sidetag${card.id}"), maxW = w)
         }
     }
@@ -2231,7 +2275,7 @@ private fun Tile(card: Card, w: Dp, h: Dp, land: Boolean, mark: Mark, mineSide: 
                 .graphicsLayer { val k = .6f + .4f * pop.value; scaleX = k; scaleY = k }
                 .drawBehind {
                     // A dark drop under it, then a glow in its tone that flares as a new count lands.
-                    drawCircle(Color(0xB3000000), radius = size.minDimension / 2, center = center + Offset(0f, 1.5.dp.toPx()))
+                    drawCircle(Color.Black.copy(alpha = .7f), radius = size.minDimension / 2, center = center + Offset(0f, 1.5.dp.toPx()))
                     drawIntoCanvas { c ->
                         val p = Paint().asFrameworkPaint().apply { isAntiAlias = true; color = ink.copy(alpha = .38f + .5f * (1f - pop.value)).toArgb(); maskFilter = android.graphics.BlurMaskFilter(5.dp.toPx(), android.graphics.BlurMaskFilter.Blur.NORMAL) }
                         c.nativeCanvas.drawCircle(center.x, center.y, size.minDimension / 2 + 1.dp.toPx(), p)
@@ -2259,7 +2303,7 @@ private fun Tile(card: Card, w: Dp, h: Dp, land: Boolean, mark: Mark, mineSide: 
         // 0.4.60 Z2: on an overlapped pile it sits on the part that shows, over the next pile's edge.
         Box(modifier.offset(x = (visibleW?.coerceAtMost(w) ?: w) - 22.du, y = -bh / 2).zIndex(if (visibleW != null) 35f else 20f).height(bh).widthIn(min = 28.du)
             .clip(RoundedCornerShape(999.dp)).background(Color(0xEB0C0D12)).border(1.dp, Palette.Gold, RoundedCornerShape(999.dp))
-            .pointerInput(card.id) { detectTapGestures(onTap = { tap?.invoke() ?: inspect(card) }) }
+            .pointerInput(card.id) { detectTapGestures(onTap = { tap?.invoke() ?: inspect(cardNow) }) }
             .padding(horizontal = 5.du), contentAlignment = Alignment.Center) {
             Text("×$count", style = sans(sp(11f), FontWeight.ExtraBold, Palette.Gold).copy(fontFeatureSettings = "tnum"))
         }
@@ -2328,7 +2372,7 @@ private fun DragLine(drag: BlockDrag, d: Du) = with(d) {
         val a = anchors.rects["c$from"] ?: return@Canvas
         val to = drag.over?.let { anchors.rects["c$it"]?.center } ?: drag.at
         val s0 = a.center - self; val e = to - self
-        drawLine(Color(0x66E8B95B), s0, e, strokeWidth = 9.du.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        drawLine(Palette.GoldBright.copy(alpha = .4f), s0, e, strokeWidth = 9.du.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
         drawLine(Gold, s0, e, strokeWidth = 3.du.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
         drawCircle(Gold, 7.du.toPx(), e, style = Stroke(2.du.toPx()))
     }
@@ -2377,7 +2421,7 @@ private fun CpuHandFan(n: Int, zones: ZoneLayout.Zones, d: Du) = with(d) {
         for (i in 0 until n) {
             val k = i - (n - 1) / 2f
             Box(Modifier.offset(x = (step * i).du, y = (k * k * CpuFan.ARC).du).size(w.du, h.du).graphicsLayer { rotationZ = -k * CpuFan.TILT }
-                .drawBehind { drawRoundRect(Color(0x99000000), topLeft = Offset(0f, 3.dp.toPx()), size = size, cornerRadius = CornerRadius(4.dp.toPx())) }
+                .drawBehind { drawRoundRect(Color.Black.copy(alpha = .6f), topLeft = Offset(0f, 3.dp.toPx()), size = size, cornerRadius = CornerRadius(4.dp.toPx())) }
                 .clip(RoundedCornerShape(4.du)).anchorRect("cpuback$i")) { CardBack(Modifier.fillMaxSize()) }
         }
     }
@@ -2458,7 +2502,7 @@ private fun PlayerSquare(p: Player, box: ZoneLayout.Box, who: String, active: Bo
             if (halo.alpha > 0f) for (i in 1..4) { val o = i * 2.dp.toPx()
                 drawRoundRect(halo.copy(alpha = halo.alpha * (1f - i / 5f)), Offset(-o, -o), Size(size.width + 2 * o, size.height + 2 * o), CornerRadius(c + o), style = Stroke(2.dp.toPx())) }
             // A drop shadow under the glass.
-            drawRoundRect(Color(0x99000000), Offset(0f, 3.dp.toPx()), size, CornerRadius(c))
+            drawRoundRect(Color.Black.copy(alpha = .6f), Offset(0f, 3.dp.toPx()), size, CornerRadius(c))
         }
         // No clip on the square itself: a small portrait near its corner keeps its 44 dp touch target past the square's edge.
         .background(Brush.verticalGradient(listOf(Color(0xF5161B29), Color(0xF20B0E17), Color(0xF5080A11))), shape)
@@ -2511,7 +2555,7 @@ private fun PlayerSquare(p: Player, box: ZoneLayout.Box, who: String, active: Bo
                     maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.widthIn(max = box.w.dp - m(6f) - pic - m(5f) - pad - (if (handKey != null) 34.du else 0.dp)))
                 // A square squeezed by Commander damage lines on a phone has no room for it: its gold bar and edge say the turn.
-                if (active && inner >= SQUARE_H * .9f) Text(turnTag(p.isViewer), style = sans(8f.sp, FontWeight.ExtraBold, Palette.GoldBright).copy(letterSpacing = .03.em),
+                if (active && inner >= SQUARE_H * .9f) Text(turnTag(p.isViewer), style = sans(11f.sp, FontWeight.ExtraBold, Palette.GoldBright).copy(letterSpacing = .03.em),
                     maxLines = 1, softWrap = false, overflow = TextOverflow.Clip,
                     modifier = Modifier.widthIn(max = box.w.dp - m(6f) - pic - m(5f) - 3.dp).anchorRect("turntag${p.id}"))
                 else anchors?.rects?.remove("turntag${p.id}")
@@ -2629,7 +2673,7 @@ private fun Pile(count: Int, top: Card?, d: Du, anchor: String? = null, lit: Boo
             if (count > 0) {
                 if (top != null) CardImage(top.name, Modifier.fillMaxSize(), crop = true, shape = r) { CardBack(Modifier.fillMaxSize()) }
                 else CardBack(Modifier.fillMaxSize().clip(r))
-            } else Box(Modifier.fillMaxSize().border(1.dp, Color(0x38FFFFFF), r))
+            } else Box(Modifier.fillMaxSize().border(1.dp, Color.White.copy(alpha = .22f), r))
         }
         Text("$count", style = sans(countSp.sp, FontWeight.ExtraBold, Color.White).copy(fontFeatureSettings = "tnum"), maxLines = 1, softWrap = false)
     }
@@ -2759,7 +2803,7 @@ internal fun Medallion(p: Player, mine: Boolean, pickable: Boolean, picked: Bool
         // .play-match-life (0.4.60 Z3: 19 sp, never less, was 15 px): 800 #fff4d8 on a dark pill with a gold hairline, 39 du below the portrait's top
         // (Z4: three quarters of the way down a portrait of any size; the mockup's square puts its middle 9 above the portrait's foot).
         if (life == null) Box(Modifier.align(Alignment.TopCenter).offset(y = a * .75f).wrapContentSize(unbounded = true).anchorRect("lifepill${p.id}")
-            .drawBehind { drawRoundRect(Color(0xCC000000), topLeft = Offset(0f, 3.du.toPx()), size = size, cornerRadius = CornerRadius(size.height / 2)) }
+            .drawBehind { drawRoundRect(Color.Black.copy(alpha = .8f), topLeft = Offset(0f, 3.du.toPx()), size = size, cornerRadius = CornerRadius(size.height / 2)) }
             .clip(RoundedCornerShape(999.dp)).background(Brush.verticalGradient(listOf(Color(0xFF26221A), Color(0xFF14120E))))
             .drawBehind { if (beat.value > 0f) drawRect(Color(0xFFE5383B).copy(alpha = .85f * beat.value)) }.border(1.dp, Gold, RoundedCornerShape(999.dp))
             .padding(horizontal = 8.du, vertical = 2.du)) {
@@ -2806,7 +2850,7 @@ private fun Crest(sh: CommanderMarks.Shield?, owner: Int, modifier: Modifier, d:
         if (sh.inPlay) {
             // .czs u: #62e39a 800 8 px uppercase; here 9 sp on a dark pill over the shield's lower half, so it reads on any art.
             Box(Modifier.align(Alignment.BottomCenter).offset(y = (-18).du).anchorRect("cmdinplay$owner")
-                .clip(RoundedCornerShape(999.dp)).background(Color(0xE60B0D12)).border(1.dp, Color(0x8062E39A), RoundedCornerShape(999.dp)).padding(horizontal = 5.du, vertical = 1.du)) {
+                .clip(RoundedCornerShape(999.dp)).background(PlayColors.Bleed.copy(alpha = .902f)).border(1.dp, Color(0x8062E39A), RoundedCornerShape(999.dp)).padding(horizontal = 5.du, vertical = 1.du)) {
                 Text("IN PLAY", style = sans((9f * maxOf(1f, u)).sp, FontWeight.ExtraBold, Color(0xFF62E39A)).copy(letterSpacing = .04.em), maxLines = 1, softWrap = false)
             }
         } else anchors?.rects?.remove("cmdinplay$owner")
@@ -2824,14 +2868,14 @@ private fun EffectChip(sh: CommanderMarks.Shield, owner: Int, modifier: Modifier
     val label = CommanderMarks.effectLabel(c)
     val shape = RoundedCornerShape(7.du)
     Box(modifier.size(58.du, 70.du).anchorRect("effect$owner"), contentAlignment = Alignment.Center) {
-        Box(Modifier.size(46.du, 60.du).clip(shape).background(Color(0xFF141418)).border(1.5.dp, Color(0x99D6AD64), shape)
+        Box(Modifier.size(46.du, 60.du).clip(shape).background(Color(0xFF141418)).border(1.5.dp, Palette.Gold.copy(alpha = .6f), shape)
             .clickable { onInspect(c) }
             .semantics { contentDescription = "${c.name}, ${c.type.lowercase()}" + if (sh.more > 0) ", and ${sh.more} more" else ""; role = Role.Button }) {
             CardImage(c.name, Modifier.fillMaxSize(), crop = true)
         }
-        Box(Modifier.align(Alignment.BottomCenter).offset(y = (-6).du).clip(RoundedCornerShape(999.dp)).background(Color(0xE60B0D12))
-            .border(1.dp, Color(0x80D6AD64), RoundedCornerShape(999.dp)).padding(horizontal = 5.du, vertical = 1.du)) {
-            Text(label, style = sans((9f * maxOf(1f, u)).sp, FontWeight.ExtraBold, Color(0xFFE8C36F)).copy(letterSpacing = .04.em), maxLines = 1, softWrap = false)
+        Box(Modifier.align(Alignment.BottomCenter).offset(y = (-6).du).clip(RoundedCornerShape(999.dp)).background(PlayColors.Bleed.copy(alpha = .902f))
+            .border(1.dp, Palette.Gold.copy(alpha = .502f), RoundedCornerShape(999.dp)).padding(horizontal = 5.du, vertical = 1.du)) {
+            Text(label, style = sans((9f * maxOf(1f, u)).sp, FontWeight.ExtraBold, TableColors.Tag).copy(letterSpacing = .04.em), maxLines = 1, softWrap = false)
         }
         if (sh.more > 0) Box(Modifier.align(Alignment.TopStart).offset(x = 2.du, y = 1.du).heightIn(min = 18.du).widthIn(min = 22.du)
             .clip(RoundedCornerShape(999.dp)).background(Color(0xFFE3C070)).border(1.dp, Color(0xFF1B1405), RoundedCornerShape(999.dp)).padding(horizontal = 5.du),
@@ -2847,13 +2891,13 @@ private fun ManaPool(mana: Map<String, Int>, modifier: Modifier, d: Du, maxW: Dp
     // 0.4.60 Z4: in the left strip the pool wraps to as many symbols a row as fit [maxW] (24 du each, 4 apart, 6 padding a side).
     val perRow = if (maxW == Dp.Infinity) floating.size else (((maxW - 12.du + 4.du) / 28.du).toInt()).coerceAtLeast(1)
     val shape = RoundedCornerShape(if (floating.size > perRow) 14.du else 999.dp)
-    Column(modifier.anchorRect("manapool").heightIn(min = 34.du).clip(shape).background(Color(0xE60B0D12)).border(1.dp, Gold.copy(alpha = .33f), shape)
+    Column(modifier.anchorRect("manapool").heightIn(min = 34.du).clip(shape).background(PlayColors.Bleed.copy(alpha = .902f)).border(1.dp, Gold.copy(alpha = .33f), shape)
         .padding(horizontal = 6.du, vertical = 4.du), verticalArrangement = Arrangement.spacedBy(4.du)) {
       for (row in floating.chunked(perRow)) Row(horizontalArrangement = Arrangement.spacedBy(4.du)) {
         row.forEach { (k, n) ->
             Box(Modifier.size(24.du)) {
                 Symbol(k, 22.du, Modifier.align(Alignment.Center))
-                Box(Modifier.align(Alignment.BottomEnd).offset(4.du, 2.du).clip(CircleShape).background(Gold).border(1.dp, Color(0xFF0B0D12), CircleShape).padding(horizontal = 3.du)) {
+                Box(Modifier.align(Alignment.BottomEnd).offset(4.du, 2.du).clip(CircleShape).background(Gold).border(1.dp, PlayColors.Bleed, CircleShape).padding(horizontal = 3.du)) {
                     Text("$n", style = sans(sp(10f), FontWeight.Bold, Color(0xFF1B1408)))
                 }
             }
@@ -2868,7 +2912,7 @@ private fun ManaPool(mana: Map<String, Int>, modifier: Modifier, d: Du, maxW: Dp
 private fun MenuGlyph(d: Du) = with(d) {
     Canvas(Modifier.size(18.du, 14.du)) {
         val w = 2.du.toPx()
-        for (i in 0..2) { val y = size.height * i / 2f; drawLine(Color(0xFFEEE6D4), Offset(0f, y.coerceIn(w / 2, size.height - w / 2)), Offset(size.width, y.coerceIn(w / 2, size.height - w / 2)), w, StrokeCap.Round) }
+        for (i in 0..2) { val y = size.height * i / 2f; drawLine(TableColors.Parchment, Offset(0f, y.coerceIn(w / 2, size.height - w / 2)), Offset(size.width, y.coerceIn(w / 2, size.height - w / 2)), w, StrokeCap.Round) }
     }
 }
 
@@ -2892,12 +2936,12 @@ private fun PhaseTrack(st: MatchState, stops: Set<String>?, onStop: (String) -> 
             val now = i == at
             Box(Modifier.size(if (now) maxOf(9.5f.du, 9.5f.dp) else maxOf(TextFloors.DOT.du, TextFloors.DOT.dp))
                 .then(if (anchors != null) Modifier.onGloballyPositioned { anchors.putRect("phasedot$i", it.boundsInRoot()) } else Modifier).drawBehind { if (now) drawCircle(track.copy(alpha = .45f), radius = size.minDimension) }
-                .clip(CircleShape).background(if (now) track else if (i < at) Color(0x70FFFFFF) else Color(0x33FFFFFF)))
+                .clip(CircleShape).background(if (now) track else if (i < at) Color.White.copy(alpha = .44f) else Color.White.copy(alpha = .2f)))
             if (stop) Box(Modifier.size(14.du).border(1.5.dp, StopOrange, CircleShape))
         }
     }
     if (width != null) {
-        Column(modifier.size(width, height ?: 40.du).turnLine(u).clip(RoundedCornerShape(12.du)).background(Color(0xA60F1218)).border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(12.du))
+        Column(modifier.size(width, height ?: 40.du).turnLine(u).clip(RoundedCornerShape(12.du)).background(Color(0xA60F1218)).border(1.dp, Felt.Track, RoundedCornerShape(12.du))
             .padding(horizontal = 2.du, vertical = 2.du), verticalArrangement = Arrangement.SpaceEvenly, horizontalAlignment = Alignment.CenterHorizontally) {
             Text(PHASE_STEPS.getOrNull(at)?.first ?: "", style = sans(sp(12f), FontWeight.Bold, Color.White), maxLines = 1, softWrap = false)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
@@ -2906,7 +2950,7 @@ private fun PhaseTrack(st: MatchState, stops: Set<String>?, onStop: (String) -> 
         }
         return@with
     }
-    Row(modifier.height(26.du).turnLine(u).clip(RoundedCornerShape(999.dp)).background(Color(0xA60F1218)).border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(999.dp))
+    Row(modifier.height(26.du).turnLine(u).clip(RoundedCornerShape(999.dp)).background(Color(0xA60F1218)).border(1.dp, Felt.Track, RoundedCornerShape(999.dp))
         .padding(horizontal = 10.du), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.du)) {
         Text("Turn ${st.turn}", style = sans(sp(12f), FontWeight.Bold, track).copy(letterSpacing = .48.sp))
         PHASE_STEPS.forEachIndexed { i, (label, _) ->
@@ -2924,18 +2968,24 @@ private fun PhaseTrack(st: MatchState, stops: Set<String>?, onStop: (String) -> 
 private fun StackFan(st: MatchState, modifier: Modifier, d: Du, onInspect: (Card) -> Unit, live: Boolean = false, onPick: (Int) -> Unit = {},
                      room: Dp = 66.dp, labelMax: Dp = 150.dp,
                      /** How far left each older card steps (0.4.60 Z1: none in the right strip, so they stay off the board). */
-                     stepX: Dp? = null) = with(d) {
+                     stepX: Dp? = null, overBoard: Boolean = false) = with(d) {
     val pick: ((Int) -> Unit)? = if (live && st.selection.stackTargets.isNotEmpty()) onPick else null
-    // Identical items in a row (the same trigger from the same controller) show once with ×N.
+    // Never group items while choosing a target. Forge accepts a particular stack id, even for two identical triggers.
     val groups = mutableListOf<Pair<StackItem, Int>>()
-    for (s in st.stack) { val last = groups.lastOrNull(); if (last != null && last.first.text == s.text && last.first.controller == s.controller && last.first.source?.name == s.source?.name) groups[groups.lastIndex] = last.first to last.second + 1 else groups += s to 1 }
+    for (s in st.stack) {
+        val last = groups.lastOrNull()
+        if (pick == null && last != null && last.first.text == s.text && last.first.controller == s.controller &&
+            last.first.source?.name == s.source?.name && last.first.targets == s.targets) {
+            groups[groups.lastIndex] = last.first to last.second + 1
+        } else groups += s to 1
+    }
     val shown = groups.take(4)
     val spin = if (Motion.still) remember { mutableFloatStateOf(0f) } else rememberInfiniteTransition(label = "portal").animateFloat(0f, 360f, infiniteRepeatable(tween(9000, easing = LinearEasing)), label = "spin")
     val anchors = LocalAnchors.current
     Box(modifier.size(150.du, 211.du)) {
         // The portal: a slow violet-gold swirl behind the top card.
         Canvas(Modifier.offset(x = 30.du, y = 20.du).size(150.du).graphicsLayer { rotationZ = spin.value }) {
-            drawCircle(Brush.sweepGradient(listOf(Color(0x008A6BFF), Color(0x668A6BFF), Color(0x55E8B95B), Color(0x008A6BFF))), radius = size.minDimension / 2)
+            drawCircle(Brush.sweepGradient(listOf(Color(0x008A6BFF), Color(0x668A6BFF), Palette.GoldBright.copy(alpha = .333f), Color(0x008A6BFF))), radius = size.minDimension / 2)
             drawCircle(Brush.radialGradient(listOf(Color(0x88241A4A), Color(0x00241A4A))), radius = size.minDimension / 2)
         }
         // Older items fan up and behind, dimmed. Each steps 22 du up (BB10: its title's first line shows whole above the card in
@@ -2945,19 +2995,19 @@ private fun StackFan(st: MatchState, modifier: Modifier, d: Du, onInspect: (Card
         // BB10 on a phone: with less than 22 du a step the older titles show only their first letters, so the older items fold into
         // a "+N" chip beside the words under the top card; a tap on it lists them (each named in full, a tap opens it or, while it is
         // a target, picks it). The list opens by itself while one of them is a target.
-        val folded = olderN > 0 && stepY < 22.du
+        val folded = groups.size > shown.size || (olderN > 0 && stepY < 22.du)
         val olderAll = groups.drop(1)
         if (!folded && anchors != null) androidx.compose.runtime.SideEffect { anchors.rects.remove("stackmore") }
         // Folded: the older cards are no longer drawn, so their places are forgotten (the card may have been fanned a frame ago, at full size).
         if (folded && anchors != null) androidx.compose.runtime.SideEffect { olderAll.forEach { g -> anchors.rects.remove("stack${g.first.id}") } }
-        var listOpen by remember { mutableStateOf(false) }
+        var listOpen by remember(st.stack.first().id, folded) { mutableStateOf(false) }
         val olderTarget = pick != null && olderAll.any { it.first.id in st.selection.stackTargets }
-        LaunchedEffect(olderTarget) { if (olderTarget) listOpen = true }
+        LaunchedEffect(st.stack.first().id, folded, olderTarget) { if (folded && olderTarget) listOpen = true }
         if (!folded) shown.drop(1).reversed().forEachIndexed { k, (s, _) ->
             val depth = shown.size - 1 - k
             StackCard(st, s, 1, Modifier.offset(x = 44.du - (stepX ?: 12.du) * depth, y = 34.du - stepY * depth)
                 // Dimmed with a shade, not see-through (BB10: at 60 % alpha the words of the cards behind showed through each title).
-                .then(if (pick != null && s.id in st.selection.stackTargets) Modifier else Modifier.drawWithContent { drawContent(); drawRoundRect(Color(0x66000000), cornerRadius = CornerRadius(7.du.toPx())) })
+                .then(if (pick != null && s.id in st.selection.stackTargets) Modifier else Modifier.drawWithContent { drawContent(); drawRoundRect(Color.Black.copy(alpha = .4f), cornerRadius = CornerRadius(7.du.toPx())) })
                 .then(if (anchors != null) Modifier.onGloballyPositioned { anchors.putRect("stack${s.id}", it.boundsInRoot()) } else Modifier), d, onInspect, small = true, pick = pick, onRead = { StackRead.open = it })
         }
         val (top, n) = shown.first()
@@ -3013,20 +3063,33 @@ private fun StackFan(st: MatchState, modifier: Modifier, d: Du, onInspect: (Card
         // End turn (TableActions.menu). It starts at the top card's left edge and ends at most 16 dp inside the screen (W3: "CPU's
         // ability" cut at the edge), the words cut with … first.
         val yours = top.controller == st.viewer
-        Row(Modifier.offset(x = 44.du, y = 34.du + 145.du + 8.du).widthIn(max = labelMax).anchorRect("stacklabel"),
+        val footer = if (overBoard) Modifier.background(Felt.Bottom, RoundedCornerShape(5.du))
+            .padding(horizontal = 5.du, vertical = if (folded) 0.dp else 1.du) else Modifier
+        Row(Modifier.offset(x = 44.du, y = 34.du + 145.du + if (overBoard) 2.du else 8.du)
+            .widthIn(max = labelMax).then(if (popped && st.stack.size == 1 && anchors != null) Modifier.graphicsLayer {
+                anchors.version.intValue
+                val rest = anchors.rects["stackcard"] ?: return@graphicsLayer
+                val preview = anchors.rects["travelcard"] ?: return@graphicsLayer
+                val scale = rest.height / 145.du.toPx()
+                if (scale > 0f) {
+                    translationX = (preview.left - rest.left) / scale
+                    translationY = (preview.bottom - rest.bottom) / scale
+                }
+            } else Modifier).anchorRect("stacklabel").then(footer),
             horizontalArrangement = Arrangement.spacedBy(6.du), verticalAlignment = Alignment.CenterVertically) {
             Text("${if (yours) "Your" else "CPU's"} ${if (top.trigger) "trigger" else if (top.ability) "ability" else "spell"}", style = sans(sp(11f), FontWeight.Bold, if (yours) Gold else CpuRed), maxLines = 1,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-            if (folded) Box(Modifier.anchorRect("stackmore").clip(RoundedCornerShape(999.dp)).background(if (listOpen) Color(0x33E8C36F) else Color(0x0DFFFFFF))
-                .border(1.dp, Color(0x55E8C36F), RoundedCornerShape(999.dp))
+            if (folded) Box(Modifier.anchorRect("stackmore").clip(RoundedCornerShape(999.dp)).background(if (listOpen) TableColors.Tag.copy(alpha = .2f) else Color.White.copy(alpha = .05f))
+                .border(1.dp, TableColors.Tag.copy(alpha = .333f), RoundedCornerShape(999.dp))
                 .semantics { contentDescription = "${olderAll.size} more on the stack"; role = Role.Button; stateDescription = if (listOpen) "Open" else "Closed" }
                 .clickable { listOpen = !listOpen }.padding(horizontal = 8.du, vertical = 4.du)) {
-                Text("+${olderAll.size}", style = sans(sp(11f), FontWeight.Bold, Color(0xFFE8C36F)), maxLines = 1)
+                Text("+${olderAll.size}", style = sans(sp(11f), FontWeight.Bold, TableColors.Tag), maxLines = 1)
             }
         }
         // The folded items, listed left of the top card (next to resolve first), each one line with whose it is.
-        if (folded && listOpen) Column(Modifier.offset(x = 44.du - 8.du - 168.du, y = 34.du).width(168.du).anchorRect("stacklist")
-            .clip(RoundedCornerShape(10.du)).background(Color(0xF00C0D12)).border(1.dp, Color(0x40D6AD64), RoundedCornerShape(10.du)).padding(4.du),
+        if (folded && listOpen) Column(Modifier.offset(x = 44.du - 8.du - 168.du, y = 34.du).width(168.du).heightIn(max = 145.du).anchorRect("stacklist")
+            .clip(RoundedCornerShape(10.du)).background(Color(0xF00C0D12)).border(1.dp, Palette.Gold.copy(alpha = .25f), RoundedCornerShape(10.du))
+            .verticalScroll(rememberScrollState()).padding(4.du),
             verticalArrangement = Arrangement.spacedBy(3.du)) {
             for ((s, n) in olderAll) {
                 val target = pick != null && s.id in st.selection.stackTargets
@@ -3112,7 +3175,7 @@ internal fun StackCard(st: MatchState, s: StackItem, n: Int, modifier: Modifier,
                     style = sans(sp(9f), FontWeight.SemiBold, Color(0xFFD8C9A6)).copy(fontStyle = FontStyle.Italic), modifier = Modifier.padding(top = 3.du))
                 Box(Modifier.padding(top = 3.du).fillMaxWidth().height(1.dp).background(rim.copy(alpha = .5f)))
                 // X13: the ability's words wrap over as many lines as the card has room for, stepping the size down before cutting ("shares a cr…").
-                androidx.compose.foundation.text.BasicText(words, style = sans(sp(8.5f), FontWeight.Normal, Color(0xFFEEE6D4)),
+                androidx.compose.foundation.text.BasicText(words, style = sans(sp(8.5f), FontWeight.Normal, TableColors.Parchment),
                     modifier = Modifier.weight(1f).padding(top = 3.du, bottom = if (chapter != null) 20.du else 0.dp),
                     overflow = TextOverflow.Ellipsis, autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = sp(6.5f), maxFontSize = sp(8.5f), stepSize = sp(.25f)))
             }
@@ -3296,7 +3359,7 @@ internal fun GoldPill(text: String, enabled: Boolean, modifier: Modifier, d: Du,
     // The turn clock's ring (and, for the last 10 s, its seconds) sits on this button, wherever the table puts it (TurnRing.kt).
     // Z1 review: 138 du at the least, unless its zone is narrower (the dual top's right strip): then it takes [maxW] and cuts its words.
     Box(modifier.widthIn(min = minOf(138.du, maxW), max = maxW).height(height ?: 44.du).graphicsLayer { val k = goldDip(dip.value); scaleX = k; scaleY = k }.turnRing(u).drawBehind { drawRoundRect(Color(0x3DC99A4B), topLeft = Offset(0f, 8.du.toPx()), size = size, cornerRadius = CornerRadius(size.height / 2)) }
-        .clip(RoundedCornerShape(999.dp)).background(if (enabled) Brush.verticalGradient(listOf(Color(0xFFF7DA97), Color(0xFFE8B95B), Color(0xFFC4903A))) else Brush.verticalGradient(listOf(Color(0xFF6B5A3A), Color(0xFF4A3E28))))
+        .clip(RoundedCornerShape(999.dp)).background(if (enabled) Brush.verticalGradient(listOf(Color(0xFFF7DA97), Palette.GoldBright, Color(0xFFC4903A))) else Brush.verticalGradient(listOf(Color(0xFF6B5A3A), Color(0xFF4A3E28))))
         .drawWithContent { drawContent()
             // The gleam: a soft white band crossing left to right, brightest half way.
             val q = dip.value; if (q < 1f) { val bw = size.width * .35f; val x = -bw + q * (size.width + bw)
@@ -3359,7 +3422,7 @@ internal fun goldDip(q: Float): Float = if (q <= 0f || q >= 1f) 1f else 1f - GOL
 internal const val LOW_LIFE = 5; internal const val LOW_BEAT_MS = 220
 
 @Composable
-internal fun GlassPill(text: String, enabled: Boolean, modifier: Modifier, d: Du, tone: Color = Color(0xFFEEE6D4), edge: Color = Color(0x26FFFFFF),
+internal fun GlassPill(text: String, enabled: Boolean, modifier: Modifier, d: Du, tone: Color = TableColors.Parchment, edge: Color = Color.White.copy(alpha = .15f),
                        /** Z1 review: the widest it may be (its zone's width); longer words are cut with …. */
                        maxW: Dp = Dp.Infinity,
                        /** 0.4.60 Z6: the quiet button above the gold one passes its 44 dp floor; 36 du otherwise. */
@@ -3376,10 +3439,10 @@ internal fun GlassPill(text: String, enabled: Boolean, modifier: Modifier, d: Du
 @Composable
 internal fun DotsButton(open: Boolean, modifier: Modifier, side: Dp, d: Du, onClick: () -> Unit) = with(d) {
     Box(modifier.size(side).clip(CircleShape).background(if (open) Color(0xE61A160E) else Color(0xB30C0D12))
-        .border(1.dp, if (open) Color(0x99E8C36F) else Color(0x26FFFFFF), CircleShape)
+        .border(1.dp, if (open) TableColors.Tag.copy(alpha = .6f) else Color.White.copy(alpha = .15f), CircleShape)
         .semantics { contentDescription = "More: Yield"; role = Role.Button; stateDescription = if (open) "Open" else "Closed" }
         .clickable(onClick = onClick), contentAlignment = Alignment.Center) {
-        Text("\u00B7\u00B7\u00B7", style = sans(sp(15f), FontWeight.Bold, Color(0xFFEEE6D4)).copy(letterSpacing = sp(1f)), maxLines = 1)
+        Text("\u00B7\u00B7\u00B7", style = sans(sp(15f), FontWeight.Bold, TableColors.Parchment).copy(letterSpacing = sp(1f)), maxLines = 1)
     }
 }
 
@@ -3390,17 +3453,17 @@ internal fun DotsButton(open: Boolean, modifier: Modifier, side: Dp, d: Du, onCl
 @Composable
 internal fun DotsMenu(items: List<TableActions.Item>, modifier: Modifier, first: FocusRequester, d: Du, onPick: (TableActions.Item) -> Unit) = with(d) {
     Column(modifier.widthIn(min = 150.du, max = 240.du).clip(RoundedCornerShape(14.du)).background(Color(0xF0101319))
-        .border(1.dp, Color(0x44D6AD64), RoundedCornerShape(14.du)).padding(6.du), verticalArrangement = Arrangement.spacedBy(4.du)) {
+        .border(1.dp, Palette.Gold.copy(alpha = .267f), RoundedCornerShape(14.du)).padding(6.du), verticalArrangement = Arrangement.spacedBy(4.du)) {
         items.forEachIndexed { i, item ->
             val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
             val tap = { if (item.enabled) onPick(item) }
             Row(Modifier.fillMaxWidth().heightIn(min = maxOf(44.du, ZoneLayout.BUTTON.dp)).anchorRect(item.key).clip(RoundedCornerShape(10.du))
-                .background(if (item.on) Brush.verticalGradient(listOf(Color(0xFFF6DC9A), Color(0xFFD9A64A))) else Brush.verticalGradient(listOf(Color(0x0DFFFFFF), Color(0x0DFFFFFF))))
+                .background(if (item.on) Brush.verticalGradient(listOf(Color(0xFFF6DC9A), Color(0xFFD9A64A))) else Brush.verticalGradient(listOf(Color.White.copy(alpha = .05f), Color.White.copy(alpha = .05f))))
                 .semantics { contentDescription = item.about; role = Role.Button; stateDescription = if (item.on) "On" else "Off"; onClick { tap(); true } }
                 .then(if (i == 0) Modifier.focusRequester(first) else Modifier).matchPadTap(source) { tap() }
                 .pointerInput(item) { detectTapGestures { tap() } }
                 .alpha(if (item.enabled) 1f else .5f).padding(horizontal = 14.du), verticalAlignment = Alignment.CenterVertically) {
-                Text(item.label, style = sans(sp(13f), FontWeight.Bold, if (item.on) Color(0xFF1B1406) else Color(0xFFEEE6D4)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(item.label, style = sans(sp(13f), FontWeight.Bold, if (item.on) Color(0xFF1B1406) else TableColors.Parchment), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -3438,7 +3501,7 @@ private fun Emblem(on: Boolean, enabled: Boolean, label: String, d: Du, onClick:
         .drawBehind { if (on) drawCircle(Brush.radialGradient(listOf(Gold.copy(alpha = .33f), Color.Transparent), radius = size.width * .9f), radius = size.width * .9f) }
         .clip(CircleShape)
         .background(if (on) Brush.radialGradient(listOf(Color(0xFF4A3C1F), Color(0xFF1B160C)), center = Offset.Unspecified) else Brush.linearGradient(listOf(Color(0xCC0F1117), Color(0xCC0F1117))))
-        .border(1.dp, if (on) Gold else Color(0x2AFFFFFF), CircleShape)
+        .border(1.dp, if (on) Gold else Color.White.copy(alpha = .165f), CircleShape)
         .semantics { contentDescription = label; role = Role.Button; stateDescription = if (on) "On" else "Off" }
         // It draws its own press (a scale); PadFocus.Ring adds only the controller's focus ring.
         .clickable(enabled = enabled, interactionSource = press, indication = PadFocus.Ring) { if (AppSettings.haptics) hf.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove); onClick() },
@@ -3473,8 +3536,8 @@ private fun ControlEmblems(st: MatchState, intents: TableIntents, modifier: Modi
 private fun EmoteButton(modifier: Modifier, d: Du, side: Dp? = null) = with(d) {
     val hf = androidx.compose.ui.platform.LocalHapticFeedback.current
     val open = TableEmotes.menuOpen
-    Box(modifier.size(side ?: 34.du).drawBehind { drawCircle(Color(0x99000000), radius = size.width / 2 + 2.du.toPx(), center = center + Offset(0f, 4.du.toPx())) }
-        .clip(CircleShape).background(Color(0xD914161D)).border(1.dp, if (open) Color(0xFFF0C27A) else Color(0x66D6AD64), CircleShape)
+    Box(modifier.size(side ?: 34.du).drawBehind { drawCircle(Color.Black.copy(alpha = .6f), radius = size.width / 2 + 2.du.toPx(), center = center + Offset(0f, 4.du.toPx())) }
+        .clip(CircleShape).background(Color(0xD914161D)).border(1.dp, if (open) Color(0xFFF0C27A) else Palette.Gold.copy(alpha = .4f), CircleShape)
         .semantics { contentDescription = "Emotes"; role = Role.Button }
         .clickable { if (AppSettings.haptics) hf.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove); TableEmotes.menuOpen = !open }, contentAlignment = Alignment.Center) {
         StrokeIcon(EMOTE_ICON, if (open) Color(0xFFF2D18E) else Color(0xFFE9DFCB), 17.du, stroke = 1.8f, dots = true)
@@ -3498,9 +3561,9 @@ private fun EmoteLayer(W: Dp, H: Dp, d: Du) = with(d) {
         val top = if (mine) (H - 78.du - h - 10.du).coerceAtLeast(8.du) else 88.du
         Box(Modifier.offset(x = left, y = top).widthIn(max = 220.du).onSizeChanged { size = it }
             .graphicsLayer { alpha = (1f - leave) * shown.value.coerceIn(0f, 1f); val s = .85f + .15f * shown.value; scaleX = s; scaleY = s; translationY = -4.du.toPx() * leave }
-            .drawBehind { drawRoundRect(Color(0xAA000000), topLeft = Offset(0f, 10.du.toPx()), size = this.size, cornerRadius = CornerRadius(16.du.toPx())) }
+            .drawBehind { drawRoundRect(Color.Black.copy(alpha = .667f), topLeft = Offset(0f, 10.du.toPx()), size = this.size, cornerRadius = CornerRadius(16.du.toPx())) }
             .clip(RoundedCornerShape(16.du)).background(if (mine) Color(0xFFF4EAD6) else Color(0xFF1A1D26))
-            .border(1.dp, if (mine) Color(0x55D6AD64) else Color(0x668FB6E8), RoundedCornerShape(16.du))
+            .border(1.dp, if (mine) Palette.Gold.copy(alpha = .333f) else Color(0x668FB6E8), RoundedCornerShape(16.du))
             .semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite; contentDescription = (if (mine) "You: " else "CPU: ") + b.text }
             .padding(horizontal = 14.du, vertical = 8.du)) {
             Text(b.text, style = sans(sp(14f), FontWeight.Bold, if (mine) Color(0xFF1B1408) else Color(0xFFEFE7D6)).copy(lineHeight = sp(17.5f)))
@@ -3516,14 +3579,14 @@ private fun EmoteLayer(W: Dp, H: Dp, d: Du) = with(d) {
         var mh by remember { mutableStateOf(0) }
         val hDp = with(density) { mh.toDp() }
         Column(Modifier.padLayer().offset(x = 117.du, y = (H - 93.du - hDp - 8.du).coerceAtLeast(8.du)).widthIn(min = 150.du).onSizeChanged { mh = it.height }
-            .drawBehind { drawRoundRect(Color(0xBB000000), topLeft = Offset(0f, 14.du.toPx()), size = size, cornerRadius = CornerRadius(14.du.toPx())) }
-            .clip(RoundedCornerShape(14.du)).background(Color(0xF0101319)).border(1.dp, Color(0x44D6AD64), RoundedCornerShape(14.du)).padding(6.du)
+            .drawBehind { drawRoundRect(Color.Black.copy(alpha = .733f), topLeft = Offset(0f, 14.du.toPx()), size = size, cornerRadius = CornerRadius(14.du.toPx())) }
+            .clip(RoundedCornerShape(14.du)).background(Color(0xF0101319)).border(1.dp, Palette.Gold.copy(alpha = .267f), RoundedCornerShape(14.du)).padding(6.du)
             .width(IntrinsicSize.Max), verticalArrangement = Arrangement.spacedBy(4.du)) {
             for ((id, label) in TableEmotes.EMOTES)
                 Box(Modifier.fillMaxWidth().heightIn(min = 40.du).clip(RoundedCornerShape(10.du)).clickable { if (AppSettings.haptics) hf.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove); TableEmotes.pick(id, label) }.padding(horizontal = 14.du), contentAlignment = Alignment.CenterStart) {
                     Text(label, style = sans(sp(14f), FontWeight.SemiBold, Color(0xFFEFE7D6)))
                 }
-            Box(Modifier.padding(top = 2.du).fillMaxWidth().height(1.dp).background(Color(0x14FFFFFF)))
+            Box(Modifier.padding(top = 2.du).fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = .08f)))
             Box(Modifier.fillMaxWidth().heightIn(min = 40.du).clip(RoundedCornerShape(bottomStart = 10.du, bottomEnd = 10.du)).clickable { TableEmotes.toggleMute() }.padding(horizontal = 14.du), contentAlignment = Alignment.CenterStart) {
                 Text(if (TableEmotes.muted) "Unmute CPU" else "Mute CPU", style = sans(sp(12f), FontWeight.SemiBold, Color(0xFFA99D86)))
             }
@@ -3699,7 +3762,7 @@ private fun Arrows(st: MatchState, live: Boolean, intents: TableIntents, d: Du) 
     LaunchedEffect(aimed.keys) {
         for ((key, r) in aimed) { val w = whips[key] ?: continue; if (w.value >= 1f) continue
             launch { w.animateTo(1f, tween(200, easing = androidx.compose.animation.core.Easing { 1f - (1f - it) * (1f - it) * (1f - it) }))
-                fx?.aimLock(r.to, if (r.caster != null && r.caster != st.viewer) CpuRed else Color(0xFFF3D27E)) } }
+                fx?.aimLock(r.to, if (r.caster != null && r.caster != st.viewer) CpuRed else TableColors.Gold) } }
     }
     if (rels.isEmpty()) return@with
     val flowing = !Motion.still && rels.any { it.kind != "target" }
@@ -3712,8 +3775,8 @@ private fun Arrows(st: MatchState, live: Boolean, intents: TableIntents, d: Du) 
     val popping = travel != null && travel.leg == dev.cardstashy.nativeplay.match.Director.Leg.POP && fx?.reduced != true && top != null &&
         ((travel.stackId != null && travel.stackId == top.id) || (travel.cardId != null && travel.cardId == top.source?.id))
     val blocking = st.inputType == "InputBlock" && st.prompt == null
-    val colors = mapOf("attack" to Color(0xFFFF6A4A), "block" to Gold, "target" to Color(0xFFF3D27E))
-    val glows = mapOf("attack" to Color(0xAAFF5A3A), "block" to Color(0xAAE8B95B), "target" to Color(0xAAF3D27E))
+    val colors = mapOf("attack" to Color(0xFFFF6A4A), "block" to Gold, "target" to TableColors.Gold)
+    val glows = mapOf("attack" to Color(0xAAFF5A3A), "block" to Palette.GoldBright.copy(alpha = .667f), "target" to TableColors.Gold.copy(alpha = .667f))
     // The x on your own block line takes that block back (forge-table.mjs unblock). Each x is its own small button over the
     // line: a tap layer over the whole board took every tap during blocks, so no card could be picked (Randall, 6 Nov).
     val hits = remember { mutableStateListOf<Pair<Offset, Rel>>() }
@@ -3763,7 +3826,7 @@ private fun Arrows(st: MatchState, live: Boolean, intents: TableIntents, d: Du) 
                 if (flowing) {
                     val f = (flow.value / 13f).coerceIn(0f, 1f); val q = 1f - f
                     val gx = q * q * sx + 2 * q * f * cx + f * f * ex; val gy = q * q * sy + 2 * q * f * cy + f * f * ey
-                    drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF4D6), Color(0x00E8B95B)), center = Offset(gx, gy), radius = 9f * k), radius = 9f * k, center = Offset(gx, gy))
+                    drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF4D6), Palette.GoldBright.copy(alpha = 0f)), center = Offset(gx, gy), radius = 9f * k), radius = 9f * k, center = Offset(gx, gy))
                 }
             }
             // Arrowhead (marker 10×10 at 4.5 × stroke, refX 7), along the curve's end tangent.
@@ -3986,9 +4049,9 @@ private fun AskLine(text: String, W: Dp, H: Dp, d: Du, bottom: Dp? = null, goldI
                 val p = Paint().asFrameworkPaint().apply { isAntiAlias = true; color = Color(0x40F2D18E).toArgb(); maskFilter = android.graphics.BlurMaskFilter(11.du.toPx(), android.graphics.BlurMaskFilter.Blur.NORMAL) }
                 c.nativeCanvas.drawRoundRect(0f, 0f, size.width, size.height, size.height / 2, size.height / 2, p)
             }
-            drawRoundRect(Color(0xBB000000), topLeft = Offset(0f, 10.du.toPx()), size = size, cornerRadius = CornerRadius(size.height / 2))
+            drawRoundRect(Color.Black.copy(alpha = .733f), topLeft = Offset(0f, 10.du.toPx()), size = size, cornerRadius = CornerRadius(size.height / 2))
         }.clip(RoundedCornerShape(999.dp)).background(Color(0xF010131B))
-            .background(Brush.linearGradient(listOf(Color(0x14FFFFFF), Color(0x03FFFFFF), Color.Transparent)))
+            .background(Brush.linearGradient(listOf(Color.White.copy(alpha = .08f), Color.White.copy(alpha = .01f), Color.Transparent)))
             .border(1.dp, Color(0xAAF2D18E), RoundedCornerShape(999.dp)).padding(horizontal = 16.du, vertical = 8.du)) {
             Text(text, style = sans(sp(14f), FontWeight.Bold, Color(0xFFFBF3DF)), maxLines = if (bottom == null) 1 else 2, overflow = TextOverflow.Ellipsis,
                 onTextLayout = { if (it.hasVisualOverflow) anchors?.putRect("askline.cut", androidx.compose.ui.geometry.Rect.Zero) })
@@ -3999,7 +4062,7 @@ private fun AskLine(text: String, W: Dp, H: Dp, d: Du, bottom: Dp? = null, goldI
 
 // ---- The tile's decoration layer (play-board-badges.js tileLayerHtml, play-forge-table.css .cs-*) ----
 
-private val BadgeEdge = Color(0xB8D6AD64)
+private val BadgeEdge = Palette.Gold.copy(alpha = .72f)
 private val BadgeInk = Color(0xFFF2D496)
 
 @Composable
@@ -4016,7 +4079,7 @@ private fun TileLayer(card: Card, actionable: Boolean, lookup: (Int) -> Card?, d
     @Composable fun badge(icon: String?, edge: Color = BadgeEdge, ink: Color = BadgeInk, fill: Color = Color(0xEB101114), glow: Color? = null, text: String? = null, dashed: Boolean = false) {
         Row(Modifier.heightIn(min = bsz).widthIn(min = bsz)
             .drawBehind { glow?.let { g -> drawIntoCanvas { c -> val p = Paint().asFrameworkPaint().apply { isAntiAlias = true; color = g.toArgb(); maskFilter = android.graphics.BlurMaskFilter(4.du.toPx(), android.graphics.BlurMaskFilter.Blur.NORMAL) }; c.nativeCanvas.drawRoundRect(0f, 0f, this.size.width, this.size.height, this.size.height / 2, this.size.height / 2, p) } }
-                drawRoundRect(Color(0xCC000000), topLeft = Offset(0f, 1.du.toPx()), size = this.size, cornerRadius = CornerRadius(this.size.height / 2)) }
+                drawRoundRect(Color.Black.copy(alpha = .8f), topLeft = Offset(0f, 1.du.toPx()), size = this.size, cornerRadius = CornerRadius(this.size.height / 2)) }
             .clip(RoundedCornerShape(999.dp)).background(fill)
             .drawWithContent { drawContent(); drawRoundRect(edge, cornerRadius = CornerRadius(bsz.toPx() / 2), style = Stroke(1.dp.toPx(), pathEffect = if (dashed) PathEffect.dashPathEffect(floatArrayOf(2f, 2f)) else null)) }
             .padding(horizontal = (bsz.value * .12f).dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(1.du, Alignment.CenterHorizontally)) {
@@ -4041,7 +4104,7 @@ private fun TileLayer(card: Card, actionable: Boolean, lookup: (Int) -> Card?, d
         b.combat?.let { cb ->
             Box(Modifier.align(Alignment.TopCenter).offset(y = 13.du)) {
                 if (cb == "attacking") badge("attacking", edge = Color(0xFFFF9D5C), ink = Color(0xFFFFB27A), glow = Color(0x99FF8A3D))
-                else badge("blocking", edge = Gold, ink = Color(0xFFF6DFA8), glow = Color(0x99E8B95B))
+                else badge("blocking", edge = Gold, ink = Color(0xFFF6DFA8), glow = Palette.GoldBright.copy(alpha = .6f))
             }
         }
         // 0.4.60 G1 (glance-marks-brief.md): a creature's keywords are a strip along the bottom edge, left of the P/T plate, big enough
@@ -4126,9 +4189,9 @@ private fun TileLayer(card: Card, actionable: Boolean, lookup: (Int) -> Card?, d
             @Composable fun mark(k: TileBadges.Keyword?, i: Int, text: String? = null) {
                 val word = k != null && k.key == null
                 Box(Modifier.height(kh).width(if (word) markW[i].dp else kh).then(if (anchors != null) Modifier.onGloballyPositioned { anchors.putRect(if (k != null) "kw${card.id}.$i" else "kwplus${card.id}", it.boundsInRoot()) } else Modifier)
-                    .drawBehind { drawRoundRect(Color(0xB3000000), topLeft = Offset(0f, 1.dp.toPx()), size = this.size, cornerRadius = CornerRadius(this.size.height / 2)) }
+                    .drawBehind { drawRoundRect(Color.Black.copy(alpha = .7f), topLeft = Offset(0f, 1.dp.toPx()), size = this.size, cornerRadius = CornerRadius(this.size.height / 2)) }
                     .clip(RoundedCornerShape(50)).background(Color(0xF0101114))
-                    .border(1.dp, if (k != null) Color(0xFFD6AD64) else Color(0x8CFFFFFF), RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
+                    .border(1.dp, if (k != null) Palette.Gold else Color.White.copy(alpha = .55f), RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
                     if (k?.key != null) BoardIcon(k.key, BadgeInk, kh * .74f)
                     else Text(if (word) k!!.label else text ?: "", maxLines = 1, softWrap = false, style = kStyle)
                 }
@@ -4161,7 +4224,7 @@ private fun TileLayer(card: Card, actionable: Boolean, lookup: (Int) -> Card?, d
                 if (b.damage > 0) badge("marked-damage", edge = Color(0xFFFF8A7D), ink = Color.White, fill = Color(0xF2A8322A), text = "${b.damage}")
             }
         if (plaque) b.plaque?.let { (kind, value) ->
-            Row(Modifier.align(Alignment.BottomEnd).offset(x = (-4).du, y = (-4).du).clip(RoundedCornerShape(5.du)).background(Color(0xF2111114)).border(1.dp, Color(0xC0D6AD64), RoundedCornerShape(5.du))
+            Row(Modifier.align(Alignment.BottomEnd).offset(x = (-4).du, y = (-4).du).clip(RoundedCornerShape(5.du)).background(Color(0xF2111114)).border(1.dp, Palette.Gold.copy(alpha = .753f), RoundedCornerShape(5.du))
                 .padding(start = 3.du, end = 5.du, top = 1.du, bottom = 1.du), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.du)) {
                 BoardIcon(if (kind == "loyalty") "loyalty" else "defense", BadgeInk, bsz * .8f)
                 Text("$value", style = sans(sp(9f), FontWeight.Bold, Color.White))

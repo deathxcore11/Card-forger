@@ -1,6 +1,7 @@
 package dev.cardstashy.nativeplay.collection
 
 import android.content.Context
+import dev.cardstashy.nativeplay.account.replaceTextAtomically
 import com.google.gson.JsonArray
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
@@ -26,10 +27,13 @@ object RecoveryJournal {
     /** recovery-store.js appendRecoverySnapshot(raw, createRecoverySnapshot(state, {owner, label, reason})). */
     @Synchronized fun append(c: Context, u: String, state: String, label: String, reason: String, now: java.time.Instant = java.time.Instant.now()) {
         val f = file(c, u)
-        val parsed = parseState(state) ?: return
+        val parsed = parseState(state) ?: throw java.io.IOException("Invalid recovery copy")
         val raw = if (f.isFile) runCatching { JsonParser.parseString(f.readText()).asJsonObject }.getOrNull() else null
         // An unreadable journal is never overwritten (the site refuses to replace one it can't verify): it is set aside whole.
-        if (f.isFile && (raw == null || !valid(raw, u))) f.renameTo(File(f.path + ".unreadable-" + now.toEpochMilli()))
+        if (f.isFile && (raw == null || !valid(raw, u))) {
+            val aside = File(f.path + ".unreadable-" + now.toEpochMilli())
+            if (aside.exists() || !f.renameTo(aside)) throw java.io.IOException("Couldn’t preserve earlier saves")
+        }
         val snaps = raw?.takeIf { valid(it, u) }?.getAsJsonArray("snapshots") ?: JsonArray()
         val sig = signature(parsed)
         if (snaps.any { s -> (s as? JsonObject)?.get("state")?.let { signature(it) } == sig }) return
@@ -45,7 +49,7 @@ object RecoveryJournal {
         }
         val out = JsonArray().apply { add(snap); snaps.forEach { add(it) } }
         val text = JsonObject().apply { addProperty("version", 1); addProperty("owner", u); add("snapshots", out) }.toString()
-        val tmp = File(f.path + ".tmp"); tmp.writeText(text); if (!tmp.renameTo(f)) { f.delete(); tmp.renameTo(f) }
+        f.replaceTextAtomically(text)
     }
 
     /** recovery-store.js readRecoverySnapshots, then the older single copies the journal lacks; newest first. */

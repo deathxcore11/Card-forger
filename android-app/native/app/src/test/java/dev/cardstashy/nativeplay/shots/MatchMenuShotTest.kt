@@ -100,6 +100,22 @@ class MatchMenuShotTest {
     }
 
     /** The menu's lines: what each does when pressed, and that the settings are Settings' own lines. */
+    @Test fun aPinnedTrackerYieldsToAQuestionAndToHistoryWithoutLosingItsPin() {
+        val menu = MatchMenu(input, {}, {})
+        val table = state("main").copy(prompt = null)
+        menu.showTracker("deck")
+        try {
+            assertTrue(menu.trackerVisible(table))
+            assertFalse(menu.trackerVisible(state("dock-choice")))
+            menu.history = true
+            assertFalse(menu.trackerVisible(table))
+            menu.history = false
+            assertEquals("deck", menu.tracker)
+            assertTrue(menu.trackerVisible(table))
+            assertEquals(null, MatchMenu(null, {}, {}).tracker)
+        } finally { menu.showTracker(null) }
+    }
+
     @Test fun lines() {
         var conceded = 0; var left = 0
         val menu = MatchMenu(input, { conceded++ }, { left++ }).apply { open = true }

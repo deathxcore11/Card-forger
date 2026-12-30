@@ -37,7 +37,7 @@ class RemoteSession(private val matchId: String, private val token: suspend () -
     @Volatile private var last: JsonObject? = null
     private val base get() = "$site/api/play/matches/$matchId"
     // The host refuses any non-GET without the site's Origin (session-authority verifyHostUser); a browser adds it, OkHttp does not.
-    private fun auth(): Map<String, String> = mapOf("Authorization" to "Bearer " + (runBlocking { token() } ?: throw java.io.IOException("sign_in")), "Origin" to dev.cardstashy.nativeplay.play.FriendRooms.ORIGIN)
+    private fun auth(): Map<String, String> = mapOf("Authorization" to "Bearer " + (runBlocking { token() }?.takeIf { it.isNotBlank() } ?: throw Http.Failure(401, "{}")), "Origin" to dev.cardstashy.nativeplay.play.FriendRooms.ORIGIN)
 
     override fun call(method: String, path: String, body: String?): Reply = try {
         when {
@@ -46,14 +46,22 @@ class RemoteSession(private val matchId: String, private val token: suspend () -
             else -> Reply(404, "{\"error\":\"not_found\"}")
         }
     } catch (f: Http.Failure) {
-        // The host ended this seat's table (the other player left, the match expired or was interrupted): 410 match_<status>. Without a
-        // board the table polled forever; it now gets the last board marked failed with the host's reason, never a guessed winner.
-        val prev = last
-        if (method == "GET" && path == "/state" && f.status == 410 && prev != null && prev.get("status")?.asString.let { it == "finished" || it == "failed" })
-            Reply(200, prev.toString())
-        else if (method == "GET" && path == "/state" && f.status == 410 && prev != null)
-            Reply(200, terminal(prev, "failed").apply { addProperty("failure", "host_" + (runCatching { JsonParser.parseString(f.body).asJsonObject.get("error")?.asString }.getOrNull() ?: "match_ended")) }.toString())
-        else Reply(f.status, f.body.ifBlank { "{\"error\":\"http_${f.status}\"}" })
+        if (method == "GET" && path == "/state" && f.status in setOf(401, 403, 404, 410)) {
+            val reason = when (f.status) {
+                401 -> "sign_in"
+                403 -> "access_denied"
+                else -> runCatching { JsonParser.parseString(f.body).asJsonObject.get("error")?.asString }.getOrNull() ?: "match_ended"
+            }
+            failed(reason)
+        } else Reply(f.status, f.body.ifBlank { "{\"error\":\"http_${f.status}\"}" })
+    }
+
+    /** A seat can disappear before the first board arrives. Keep a terminal reply stable on later reads. */
+    private fun failed(reason: String): Reply {
+        val prev = last ?: JsonObject()
+        val status = prev.get("status")?.asString
+        if (status == "finished" || status == "failed") return Reply(200, prev.toString())
+        return Reply(200, terminal(prev, "failed").apply { addProperty("failure", "host_$reason") }.toString())
     }
 
     /**
@@ -71,10 +79,18 @@ class RemoteSession(private val matchId: String, private val token: suspend () -
         val d = http("GET", base, auth(), null)?.asJsonObject ?: return Reply(502, "{}")
         d.get("generation")?.takeIf { it.isJsonPrimitive }?.asString?.let { generation = it }
         return when (d.get("status")?.asString) {
-            "running" -> { val s = d.getAsJsonObject("snapshot"); last = s; Reply(200, s.toString()) }
+            "running" -> {
+                val s = d.getAsJsonObject("snapshot") ?: return Reply(502, "{}")
+                last = s
+                Reply(200, s.toString())
+            }
+            "failed", "closed", "expired", "interrupted", "cancelled", "canceled" -> failed("match_ended")
             "finished" -> {
+                // A result without a board has no seats. It cannot be drawn or recorded as our own game.
+                val prev = last ?: return failed("match_ended")
+                if (prev.get("status")?.asString in setOf("failed", "finished")) return Reply(200, prev.toString())
                 val r = d.getAsJsonObject("result")
-                val s = (last?.takeIf { it.get("status")?.asString != "finished" }?.let { terminal(it, "finished") } ?: last?.deepCopy() ?: JsonObject()).apply {
+                val s = terminal(prev, "finished").apply {
                     addProperty("status", "finished")
                     r?.get("winnerPlayerId")?.takeIf { it.isJsonPrimitive }?.let { add("winnerPlayerId", it) }
                     addProperty("draw", r?.get("draw")?.asBoolean == true)

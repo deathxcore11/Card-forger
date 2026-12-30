@@ -2,6 +2,10 @@ package dev.cardstashy.nativeplay.play
 
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
+import dev.cardstashy.nativeplay.account.Account
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 /**
  * The Trunk's logic, from play-econ-ui.js: state.cards rows, holoSplit, filterPlayCards, sortPlayCards,
@@ -123,7 +127,7 @@ object Trunk {
 
     // ---------------------------------------------------------------- the Play lens (app.js setPlayLensSource)
 
-    private val SEAL = mapOf("common" to "c", "uncommon" to "u", "rare" to "r", "mythic" to "m")
+    private val SEAL = Decks.RARITY_SEAL
     val SEAL_NAME = mapOf("c" to "common", "u" to "uncommon", "r" to "rare", "m" to "mythic")
 
     /** ownedByName (play-econ-rules.js): each name's count, and the front face's name when it is free. */
@@ -150,13 +154,35 @@ object Trunk {
         return buildSet { if (c.c - h > 0) add("nonfoil"); if (h > 0) add("foil") }
     }
 
-    private fun basic(name: String) = name in setOf("Plains", "Island", "Swamp", "Mountain", "Forest", "Wastes") || name.startsWith("Snow-Covered ")
-    /** stepDeckCard +1 with owned forced to 4 (the card view's Add to deck): null when no more copies fit. */
-    fun addOne(rows: List<Pair<String, Int>>, name: String, format: String): List<Pair<String, Int>>? {
-        val copies = if (format == "Commander") 1 else 4
-        val inDeck = rows.filter { it.first == name }.sumOf { it.second }
-        if (!basic(name) && minOf(4, copies) - inDeck < 1) return null
-        return if (rows.any { it.first == name }) rows.map { if (it.first == name) it.first to it.second + 1 else it } else rows + (name to 1)
+    /** Use the same format limits and row metadata as the editor, including split printings and sideboards. */
+    fun addOne(deck: JsonObject, name: String): JsonObject? {
+        val edit = DeckEdit.open(deck)
+        val next = DeckEdit.step(edit.cards, name, 1, edit.format)
+        return if (next == edit.cards) null else DeckEdit.saveBody(edit.copy(cards = next))
+    }
+
+    data class CraftReceipt(val made: Int, val problem: String? = null)
+
+    /** Each stamp is a separate purchase. Count only confirmed copies and stop at the first interruption. */
+    suspend fun craftBatch(plan: List<Pair<String, Int>>, stamp: suspend (String) -> Unit = { Progress.craft(it) }): CraftReceipt {
+        if (plan.any { (id, count) -> count > 0 && id.isBlank() })
+            return CraftReceipt(0, "Some card details are missing. Try again when they load.")
+        val owner = Account.session.value?.userId
+        var made = 0
+        try {
+            for ((id, count) in plan) repeat(count.coerceAtLeast(0)) {
+                currentCoroutineContext().ensureActive()
+                check(Account.session.value?.userId == owner) { "Account changed. Check your Trunk before crafting again." }
+                stamp(id)
+                made++
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            val confirmed = if (made == 0) "" else "$made card${if (made == 1) "" else "s"} crafted. "
+            return CraftReceipt(made, confirmed + (e.message?.takeIf { it.isNotBlank() } ?: "Crafting stopped. Check your Trunk before trying again."))
+        }
+        return CraftReceipt(made)
     }
 
     private fun wallet(state: JsonObject?, key: String) = (state?.get("wallet") as? JsonObject)?.i("seal_$key") ?: 0
@@ -164,6 +190,7 @@ object Trunk {
 
     data class Stamp(val id: String, val have: Int, val seals: Int, val rarity: String, val key: String, val holoCost: Int, val canFoil: Boolean, val sold: Boolean)
     fun stamp(state: JsonObject?, card: JsonObject?): Stamp? {
+        if (card.s("set").equals("sld", ignoreCase = true)) return null
         val id = card.s("id"); val o = card.s("oracle_id"); if (id.isBlank() || o.isBlank()) return null
         val key = SEAL[card.s("rarity")] ?: return null
         val have = cards(state).firstOrNull { it.o == o }?.c ?: 0
@@ -182,7 +209,8 @@ object Trunk {
 
     data class Craft(val id: String, val seal: String, val room: Int, val seals: Int, val label: String)
     fun craft(state: JsonObject?, name: String, card: JsonObject?): Craft? {
-        val seal = mapOf("common" to "c", "uncommon" to "u", "rare" to "r", "mythic" to "m", "special" to "r", "bonus" to "m")[card.s("rarity")] ?: return null
+        if (card.s("set").equals("sld", ignoreCase = true)) return null
+        val seal = SEAL[card.s("rarity")] ?: return null
         val id = card.s("id").ifBlank { return null }
         return Craft(id, seal, maxOf(0, 4 - owned(state, name, card.s("oracle_id").ifBlank { null })), wallet(state, seal), SEAL_NAME.getValue(seal))
     }

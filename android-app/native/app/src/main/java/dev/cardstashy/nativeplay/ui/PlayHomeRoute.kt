@@ -2,6 +2,7 @@ package dev.cardstashy.nativeplay.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -28,10 +29,11 @@ internal const val SITE_PLAY = "https://cardstashy.com/#play"
 /**
  * Play mode's root: the native Play home on the account's /api/progress state (the device copy
  * first, then the server's), with the day's log-in stamp and Story progress like the web asks for
- * them. Signed out, the old home with its sign-in panel. Pages not ported yet open the site's own.
+ * them. Signed out, the same deck stage uses the bundled starter decks. Pages not ported yet open the site's own.
  */
 @Composable
-fun PlayHomeRoute(onQuickPlay: () -> Unit, onLobby: (String) -> Unit = { onQuickPlay() }, onCollection: () -> Unit, onSignIn: () -> Unit, onWeb: (String) -> Unit, onTrunk: () -> Unit = {}, onDecks: () -> Unit = {}, onStory: () -> Unit = {}, onAdventures: () -> Unit = {}, onAchievements: (String?) -> Unit = {}, onShop: (tab: String, set: String?) -> Unit = { _, _ -> }, onQuickWith: (String) -> Unit = { onLobby("quick") }, onQuickNow: (() -> dev.cardstashy.nativeplay.match.Pick.Soon) -> Boolean = { false }, onQuickFormat: (String) -> Unit = { onLobby("quick") }, onPracticeWith: (id: String, format: String) -> Unit = { _, _ -> onLobby("practice") }, host: AdventureHost? = null) {
+fun PlayHomeRoute(onQuickPlay: () -> Unit, onLobby: (String) -> Unit = { onQuickPlay() }, onCollection: () -> Unit, onSignIn: () -> Unit, onWeb: (String) -> Unit, onTrunk: () -> Unit = {}, onDecks: () -> Unit = {}, onStory: () -> Unit = {}, onAdventures: () -> Unit = {}, onAchievements: (String?) -> Unit = {}, onShop: (tab: String, set: String?) -> Unit = { _, _ -> }, onQuickWith: (String) -> Unit = { onLobby("quick") }, onQuickNow: (() -> dev.cardstashy.nativeplay.match.Pick.Soon) -> Boolean = { false }, onQuickFormat: (String) -> Unit = { onLobby("quick") }, onPracticeWith: (id: String, format: String) -> Unit = { _, _ -> onLobby("practice") }, host: AdventureHost? = null,
+                  onDemo: (dev.cardstashy.nativeplay.match.Pick.Demo) -> Unit = { onQuickPlay() }) {
     val session by Account.session.collectAsState()
     val profile by Account.profile.collectAsState()
     val state by Progress.state.collectAsState()
@@ -40,14 +42,17 @@ fun PlayHomeRoute(onQuickPlay: () -> Unit, onLobby: (String) -> Unit = { onQuick
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     if (session == null) {
-        SignedOutHome(PlayRules.load(context), top = { TopBarItems(Mode.PLAY, null, null, unread = false, onSwitch = onCollection, onProfile = onSignIn) }, onQuickPlay = onQuickPlay, onSignIn = onSignIn)
+        SignedOutHome(PlayRules.load(context), top = { TopBarItems(Mode.PLAY, null, null, unread = false, onSwitch = onCollection, onProfile = onSignIn) },
+            onQuickPlay = onQuickPlay, onSignIn = onSignIn, onDemo = onDemo)
         return
     }
     // The day's log-in reward shows once, as a pop-up, on the first visit of the day (fresh from the server).
-    var daily by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<JsonObject?>(null) }
-    LaunchedEffect(session?.userId) {
+    var daily by androidx.compose.runtime.remember(session?.userId) { androidx.compose.runtime.mutableStateOf<JsonObject?>(null) }
+    var attempt by androidx.compose.runtime.remember(session?.userId) { androidx.compose.runtime.mutableIntStateOf(0) }
+    LaunchedEffect(session?.userId, attempt) {
         Progress.loadCached()
         Progress.refresh()
+        if (Progress.state.value == null) return@LaunchedEffect
         Progress.login()?.takeIf { it.get("fresh")?.let { f -> f.isJsonPrimitive && f.asBoolean } == true }?.let { daily = it }
         Progress.refreshStory(); Progress.refreshDeeds()
     }
@@ -76,7 +81,8 @@ fun PlayHomeRoute(onQuickPlay: () -> Unit, onLobby: (String) -> Unit = { onQuick
     }
     // The upright home's stage (polish brief 1): the deck last worked on, as the opening screen's fan picks it.
     val facts by dev.cardstashy.nativeplay.play.CardFacts.cards.collectAsState()
-    val workspace by androidx.compose.runtime.produceState<JsonObject?>(null, session?.userId) {
+    val revision by dev.cardstashy.nativeplay.account.Decks.fullRevision.collectAsState()
+    val workspace by androidx.compose.runtime.produceState<JsonObject?>(null, session?.userId, revision) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             runCatching { dev.cardstashy.nativeplay.account.Decks.fullCopy(context)?.let { com.google.gson.JsonParser.parseString(it).asJsonObject } }.getOrNull() }
     }
@@ -86,23 +92,29 @@ fun PlayHomeRoute(onQuickPlay: () -> Unit, onLobby: (String) -> Unit = { onQuick
     // thread, and a moment after the last change, so a burst of card facts is one rebuild.
     val free by dev.cardstashy.nativeplay.play.TableDecks.free.collectAsState()
     LaunchedEffect(Unit) { dev.cardstashy.nativeplay.play.TableDecks.bundledFree(context); dev.cardstashy.nativeplay.play.TableDecks.loadFree() }
-    var stage by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<StageDecks.Built?>(null) }
+    var stage by androidx.compose.runtime.remember(session?.userId) { androidx.compose.runtime.mutableStateOf<StageDecks.Built?>(null) }
     LaunchedEffect(workspace, state, facts, free) {
         if (state == null) return@LaunchedEffect
         if (stage != null) kotlinx.coroutines.delay(250)
         val b = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { StageDecks.build(context, state, workspace, free.orEmpty()) }.getOrNull() } ?: return@LaunchedEffect
-        if (b.decks != stage?.decks) stage = b
+        // Swapping a card can leave the name, count and cover unchanged. Play still needs the current list.
+        stage = b
         dev.cardstashy.nativeplay.play.CardFacts.wantNames(StageDecks.names(b.raw))
     }
     // Quick Play's deck on the home: one the lobby accepts, so one press of Play starts the match (Randall's recording 18 Nov). There is always one: a free deck when none of yours is complete.
     val quickDeck = stage?.decks?.firstOrNull { it.missing == 0 }
-    var opener by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<PackResult?>(null) }
+    var opener by androidx.compose.runtime.remember(session?.userId) { androidx.compose.runtime.mutableStateOf<PackResult?>(null) }
     val s = state
     // E6a: how long Play Home took from opening to its first drawn frame with the binder in hand (one log line per open).
     val openedAt = androidx.compose.runtime.remember { android.os.SystemClock.elapsedRealtime() }
     if (s != null) LaunchedEffect(Unit) { androidx.compose.runtime.withFrameNanos { }; val ms = android.os.SystemClock.elapsedRealtime() - openedAt; if (HomeStart.ms == null) HomeStart.ms = ms; android.util.Log.i("CardStashy", "home first frame $ms ms") }
     if (s == null) {
-        Box(Modifier.fillMaxSize().playBackdrop(), contentAlignment = Alignment.Center) { StateLoading("Opening your binder…") }
+        Box(Modifier.fillMaxSize().playBackdrop(), contentAlignment = Alignment.Center) {
+            BinderOpening("Opening your binder…") { attempt++ }
+            Box(Modifier.align(Alignment.TopCenter).statusBarsPadding()) {
+                TopBarItems(Mode.PLAY, profile?.avatarUrl, profile?.name, unread = false, onSwitch = onCollection, onProfile = onSignIn)
+            }
+        }
         return
     }
     val tz = java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 60000
@@ -110,9 +122,6 @@ fun PlayHomeRoute(onQuickPlay: () -> Unit, onLobby: (String) -> Unit = { onQuick
     fun setName(code: String) = (s.get("shop") as? JsonArray)?.firstNotNullOfOrNull { (it as? JsonObject)?.takeIf { o -> o["code"]?.asString == code }?.get("name")?.asString }
         ?: SetFacts.set(code)?.name ?: code.uppercase()
     // Opening: the server rolls the pack, then the opener plays it (app.js playEconOpen).
-    var why: String? = null
-    suspend fun openOne(id: String): PackResult? = runCatching { Progress.open(id) }.onFailure { why = it.message }.getOrNull()?.let { out ->
-        runCatching { packResult(out, setName((out.get("pack") as? JsonObject)?.get("set")?.asString ?: "")) }.onFailure { why = "Your pack opened. Find the cards in Trunk." }.getOrNull() }
     // Progress rethrows a refused claim or buy; say why, as the Shop does, instead of letting it end the app.
     fun run(block: suspend () -> Unit) { scope.launch {
         try { block() } catch (e: kotlinx.coroutines.CancellationException) { throw e }
@@ -133,8 +142,19 @@ fun PlayHomeRoute(onQuickPlay: () -> Unit, onLobby: (String) -> Unit = { onQuick
             // The pack is on screen the instant it is tapped and gathers power while the server rolls it.
             if (opener == null) {
                 val code = (s.get("packs") as? JsonArray)?.firstNotNullOfOrNull { (it as? JsonObject)?.takeIf { o -> o["id"]?.asString == id }?.get("set")?.asString } ?: ""
-                opener = loadingPack(code, setName(code))
-                scope.launch { val r = openOne(id); if (opener?.note == LOADING) { opener = r; if (r == null) android.widget.Toast.makeText(context, why ?: "That pack didn't open. Try again in a moment.", android.widget.Toast.LENGTH_LONG).show() } }
+                val waiting = loadingPack(code, setName(code))
+                opener = waiting
+                scope.launch {
+                    val opened = try {
+                        openPlayPack(id, ::setName)
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        if (opener === waiting) android.widget.Toast.makeText(context, e.message ?: "That pack didn't open. Try again in a moment.", android.widget.Toast.LENGTH_LONG).show()
+                        null
+                    }
+                    if (opener === waiting) opener = opened
+                }
             } },
         buy = { code -> run { Progress.buy(code) } },
         // A deck tile (and the Thor's Open deck) opens that deck on Play Decks.
@@ -159,11 +179,8 @@ fun PlayHomeRoute(onQuickPlay: () -> Unit, onLobby: (String) -> Unit = { onQuick
     opener?.let { first ->
         val close = { opener = null; scope.launch { Progress.refresh(); Progress.refreshDeeds() }; Unit }
         androidx.activity.compose.BackHandler(onBack = close)
-        PackOpening(first, onNext = {
-            val left = (Progress.state.value?.get("packs") as? JsonArray)?.mapNotNull { it as? JsonObject }.orEmpty()
-            val nx = left.firstOrNull { it["set"]?.asString == first.set } ?: left.firstOrNull()
-            nx?.get("id")?.asString?.let { openOne(it) }
-        }, onClose = close)
+        val next = nextWaitingPack(s, first.set)
+        PackOpening(first, onNext = next?.let { id -> suspend { openPlayPack(id, ::setName) }}, onClose = close)
     }
     }
 }

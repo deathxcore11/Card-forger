@@ -47,8 +47,12 @@ internal object QuickAhead {
             // The free Commander precons are always there (no network wait), so a Commander CPU is never only tournament lists.
             (if (format == "Commander") TableDecks.free.value.orEmpty().map { it.raw.deepCopy() } else emptyList()) +
             listOf("precons", "community", "meta").flatMap { sources.entries(it, format).map { e -> e.deck } } +
-            MetaDecks.lists(context, format).map { it.deepCopy().apply { addProperty("format", format) } } + RandomBuild.ready(format)
+            MetaDecks.cached(context, format) + readyBuilds { RandomBuild.ready(format) }
     }
+
+    // Finished random builds are optional. The background engine may be booting or scoring another deck.
+    internal suspend fun readyBuilds(fetch: suspend () -> List<JsonObject>): List<JsonObject> =
+        withTimeoutOrNull(200L) { fetch() }.orEmpty()
 
     /** Random means every source: the format's tournament lists and precons too if there are none yet (the site waits 4 s for them). */
     suspend fun read(context: Context, format: String, userId: String?) {
@@ -71,8 +75,8 @@ internal object QuickAhead {
             val unknown = ForgeService.unknownNames(names.values.flatten().toSet()).toSet()
             val mine = names.getValue(you).filter { it in unknown }
             if (mine.isNotEmpty()) throw QuickOpponent.NoOpponent(engineMissingText("Your deck", mine.distinct().sorted()))
-            // Power reads the lobby hasn't finished get ten seconds; any still out are unrated (the site's random fallback).
-            val deadline = System.currentTimeMillis() + 10_000
+            // Use available Power reads, then the same random fallback as the site. Apply one budget across all candidates.
+            val deadline = System.currentTimeMillis() + 1_500
             accepted(you, format, candidates, ForgeService::refusals) { from ->
                 QuickOpponent.choose(you, from, eligible = { d -> forgeCpuDeckComplete(d) && names[d].orEmpty().none { it in unknown } },
                     difficulty = level, streak = streak, rate = { d -> QuickPower.rate(format, d, deadline) }) }

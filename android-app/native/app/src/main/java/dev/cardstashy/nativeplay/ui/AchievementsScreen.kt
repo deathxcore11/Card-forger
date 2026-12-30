@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -130,7 +131,13 @@ fun AchievementsRoute(onBack: () -> Unit, startTab: String? = null, nav: @Compos
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
     var tab by rememberSaveable { mutableStateOf(startTab?.takeIf { it != "quests" } ?: "journey") }
-    LaunchedEffect(Unit) { Progress.refreshDeeds() }
+    var attempt by remember { mutableStateOf(0) }
+    var failed by remember { mutableStateOf(false) }
+    LaunchedEffect(attempt) {
+        failed = false
+        Progress.refreshDeeds()
+        failed = Progress.deeds.value == null
+    }
     // playEconClaim: one claim at a time, then the toast in the web's join order and fresh rows.
     fun claim(kind: String, id: String, step: Int?, reward: JsonObject?) {
         if (busy) return; busy = true; status = ""
@@ -157,7 +164,22 @@ fun AchievementsRoute(onBack: () -> Unit, startTab: String? = null, nav: @Compos
         Backdrop() // #ambient: the shared art (glass on, or Aura)
         val d = deeds
         val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-        if (d == null) { StateLoading("Opening your Hall of Deeds…", Modifier.align(Alignment.Center)); return@Box }
+        val header: @Composable () -> Unit = {
+            PlayHead("Achievements", "Play", onBack) { if (!DualScreen.active) PlayMath.purse(state)?.let { PurseRow(it, level = PlayMath.mastery(state, it.xp)) } }
+        }
+        if (d == null) {
+            Column(Modifier.fillMaxSize()) {
+                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = top + 12.dp)) {
+                    header()
+                    Box(Modifier.fillMaxWidth().padding(vertical = 32.dp), contentAlignment = Alignment.Center) {
+                        if (failed) StateError("Couldn’t open your Hall of Deeds.") { attempt++ }
+                        else StateLoading("Opening your Hall of Deeds…")
+                    }
+                }
+                Box(Modifier.align(Alignment.CenterHorizontally)) { nav() }
+            }
+            return@Box
+        }
         val rows = remember(d) { d.arr("achievements") }
         val tabs = remember(d) { d.arr("tabs").map { (it.get("id").str() ?: "") to (it.get("label").str() ?: "") }.filter { it.first.isNotEmpty() } }
         // A controller: LB/RB step through the deed tabs, as a tap on one does, stopping at the ends.
@@ -177,9 +199,7 @@ fun AchievementsRoute(onBack: () -> Unit, startTab: String? = null, nav: @Compos
             }
         }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = top + 12.dp, bottom = 120.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            item("head") {
-                PlayHead("Achievements", "Play", onBack) { if (!DualScreen.active) PlayMath.purse(state)?.let { PurseRow(it, level = PlayMath.mastery(state, it.xp)) } }
-            }
+            item("head") { header() }
             if (!DualScreen.active) item("sum") {
                 Section("Hall of Deeds") {
                     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {

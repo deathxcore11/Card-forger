@@ -106,7 +106,7 @@ internal fun JudgeSheet(o: CollectionWrites.JudgeOpen, backdrop: GraphicsLayer?,
         AskBar(typed, { typed = it.take(400) }, m.s("placeholder").ifBlank { "Ask about a rule, keyword or card…" }, enabled = !busy) { send(typed) }
     }
     SiteSheet(m.s("title").ifBlank { "Ask a Judge" }, backdrop, onClose = onClose, eyebrow = m.s("eyebrow"),
-        lead = { Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(Site.Gold), contentAlignment = Alignment.Center) { Text("J", style = cssType(19f, 800, 22f, Color(0xFF1B1406))) } },
+        lead = { Box(Modifier.size(38.dp).clip(RoundedCornerShape(Rule.Radius.Button)).background(Site.Gold), contentAlignment = Alignment.Center) { Text("J", style = cssType(19f, 800, 22f, TableColors.GoldInk)) } },
         action = { AskNew(enabled = !busy) { restart() } },
         foot = if (two) null else bar) { _ ->
         if (two) JudgeCited(lines, ::cite) else chat()
@@ -120,8 +120,8 @@ internal fun JudgeSheet(o: CollectionWrites.JudgeOpen, backdrop: GraphicsLayer?,
     PadScreen(PadActs(y = if (!busy && lines.isNotEmpty()) PadAct("New") { restart() } else null))
 }
 
-private val JudgeMute = Color(0xFF9B9CA8)
-private val JudgeLineC = Color(0x1FFFFFFF)
+private val JudgeMute = SheetColors.Muted
+private val JudgeLineC = Felt.Track
 
 /** The empty chat: the greeting, the card it was opened on, and the starter questions (a tap asks it, as the site does). */
 @Composable
@@ -131,8 +131,8 @@ private fun ColumnScope.JudgeEmpty(m: JsonObject, enabled: Boolean, ask: (String
     Spacer(Modifier.height(8.dp))
     Text(m.s("blurb"), Modifier.fillMaxWidth(), style = cssType(13f, 400, 19f, JudgeMute), textAlign = TextAlign.Center)
     val cards = m.getAsJsonArray("cards")?.map { it.asJsonObject }.orEmpty()
-    if (cards.isNotEmpty()) Column(Modifier.padding(top = 14.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0x0CFFFFFF))
-        .border(1.dp, JudgeLineC, RoundedCornerShape(14.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    if (cards.isNotEmpty()) Column(Modifier.padding(top = 14.dp).fillMaxWidth().clip(RoundedCornerShape(Rule.Radius.Button)).background(Color.White.copy(alpha = .047f))
+        .border(1.dp, JudgeLineC, RoundedCornerShape(Rule.Radius.Button)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text("ASKING ABOUT", style = cssType(11f, 800, 14f, JudgeMute, .66f))
         cards.forEach { c -> Text(c.s("name"), style = cssType(14f, 700, 19f)) }
         AskPill("Ask without this card", enabled, small = true) { dropCards() }
@@ -150,10 +150,10 @@ internal fun JudgeLine(l: JsonObject, busy: Boolean, cite: (JsonObject) -> Unit,
     when (l.s("who")) {
         "me" -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
             Text(l.s("text"), Modifier.clip(RoundedCornerShape(20.dp, 20.dp, 6.dp, 20.dp)).background(gold).padding(horizontal = 15.dp, vertical = 12.dp),
-                style = cssType(14f, 600, 21f, Color(0xFF0D0F14)))
+                style = cssType(14f, 600, 21f, SheetColors.Base))
         }
-        "error" -> AiBubble(border = Color(0x55F07C7C)) { Text(l.s("text"), style = cssType(14f, 400, 21f, Color(0xFFF6B3B3))) }
-        else -> if (l.s("status") == "none") Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0x0CFFFFFF)).border(1.dp, JudgeLineC, RoundedCornerShape(16.dp)).padding(16.dp),
+        "error" -> AiBubble(border = SheetColors.Error.copy(alpha = .333f)) { Text(l.s("text"), style = cssType(14f, 400, 21f, SheetColors.ErrorText)) }
+        else -> if (l.s("status") == "none") Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = .047f)).border(1.dp, JudgeLineC, RoundedCornerShape(16.dp)).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(l.s("missTitle"), style = cssType(18f, 750, 24f))
             Text(l.s("missText"), style = cssType(14f, 400, 20f, JudgeMute))
@@ -162,7 +162,7 @@ internal fun JudgeLine(l: JsonObject, busy: Boolean, cite: (JsonObject) -> Unit,
             val read = l.strings("read")
             if (read.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Read as", style = cssType(12f, 400, 16f, JudgeMute))
-                read.forEach { Text(it, Modifier.clip(RoundedCornerShape(999.dp)).background(Color(0x14FFFFFF)).border(1.dp, JudgeLineC, RoundedCornerShape(999.dp)).padding(horizontal = 9.dp, vertical = 3.dp), style = cssType(12f, 700, 16f)) }
+                read.forEach { Text(it, Modifier.clip(RoundedCornerShape(999.dp)).background(Color.White.copy(alpha = .08f)).border(1.dp, JudgeLineC, RoundedCornerShape(999.dp)).padding(horizontal = 9.dp, vertical = 3.dp), style = cssType(12f, 700, 16f)) }
             }
             val cards = l.getAsJsonArray("cards")?.map { it.asJsonObject }.orEmpty()
             if (cards.isNotEmpty()) { JudgeLabel("Cards you named"); cards.forEach { JudgeCard(it) } }
@@ -184,7 +184,7 @@ internal fun JudgeLine(l: JsonObject, busy: Boolean, cite: (JsonObject) -> Unit,
     }
 }
 
-private val JudgeGood = Color(0xFF6FD29A)
+private val JudgeGood = SheetColors.Good
 
 @Composable
 private fun JudgeLabel(text: String) = Text(text.uppercase(), Modifier.padding(top = 4.dp, start = 2.dp), style = cssType(11f, 800, 14f, JudgeMute, .99f))
@@ -210,7 +210,7 @@ private fun JudgeRule(r: JsonObject, cite: (JsonObject) -> Unit) {
 /** A card named in the question: its printed text and the official rulings that match the words asked. */
 @Composable
 private fun JudgeCard(c: JsonObject) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).border(1.dp, JudgeLineC, RoundedCornerShape(14.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Rule.Radius.Button)).border(1.dp, JudgeLineC, RoundedCornerShape(Rule.Radius.Button)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(c.s("name"), style = cssType(14f, 750, 19f))
         if (c.s("text").isNotEmpty()) Text(c.s("text"), style = cssType(13.5f, 400, 20f, JudgeMute))
         c.getAsJsonArray("rulings")?.map { it.asJsonObject }.orEmpty().forEach { r ->

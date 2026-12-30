@@ -39,7 +39,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.cardstashy.nativeplay.engine.ForgeService
 import dev.cardstashy.nativeplay.account.Account
-import dev.cardstashy.nativeplay.account.Decks
 import dev.cardstashy.nativeplay.art.CardArt
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
@@ -166,7 +165,7 @@ private fun ProfilePanel(onSignIn: () -> Unit) {
             Text(if (session == null) "Use your CardStashy account to play your decks." else session!!.email, style = Type.Body)
         }
         if (session != null) Text("Sign out", style = Type.Label.copy(color = Palette.Gold), modifier = Modifier.clip(RoundedCornerShape(12.dp))
-            .clickable { scope.launch { Account.signOut(); Decks.clear() } }.padding(8.dp))
+            .clickable { scope.launch { Account.signOut() } }.padding(8.dp))
     }
 }
 

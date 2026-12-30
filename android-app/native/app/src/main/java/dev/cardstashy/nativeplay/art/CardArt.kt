@@ -52,8 +52,11 @@ object CardArt {
     val client: OkHttpClient by lazy {
         // OkHttp lets 5 calls per host run at once by default: a match's 300 pictures all come from one host, so the art
         // gate's 12 slots were really 5 (T1, Thor run 10 Nov: 15 s of art). One HTTP/2 connection carries them all.
-        OkHttpClient.Builder().dispatcher(okhttp3.Dispatcher().apply { maxRequests = 64; maxRequestsPerHost = 16 }).addInterceptor(TcgdexFallback).addNetworkInterceptor { chain ->
-            chain.proceed(chain.request().newBuilder().header("User-Agent", UA).header("Accept", "image/avif,image/webp,image/*,*/*;q=0.8").build())
+        OkHttpClient.Builder().addInterceptor(ScryfallTraffic.shared).dispatcher(okhttp3.Dispatcher().apply { maxRequests = 64; maxRequestsPerHost = 16 }).addInterceptor(TcgdexFallback).addNetworkInterceptor { chain ->
+            val request = chain.request()
+            // ThumbStore and the card gate use this client for metadata as well as pictures.
+            chain.proceed(request.newBuilder().header("User-Agent", UA)
+                .header("Accept", request.header("Accept") ?: "image/avif,image/webp,image/*,*/*;q=0.8").build())
         }.build()
     }
     /**

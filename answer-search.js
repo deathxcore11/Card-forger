@@ -107,8 +107,9 @@ export function cardFilters(n,format){
  for(const w of words){const t=singular(w);if(t&&!TYPES.includes(t)&&!COLORS[w]){parts.push('t:'+t);labels.push(TRIBES.get(t));used.push(w);}}
  for(const [k,label] of KEYWORDS)if(k.length>3&&(m=n.match(new RegExp('\\b(?:with|has|have|having) '+k.replace(/[-]/g,'[- ]')+'\\b')))){parts.push('keyword:"'+k+'"');labels.push(label);used.push(m[0]);}
  for(const w of words)if(RARITY[w]){parts.push('r:'+RARITY[w]);labels.push(RARITY[w]);used.push(w);}
- if((m=n.match(/\b(\d{1,2}) (?:mana|drops?|cmc|mv)\b|\b(?:costs?|mana value|cmc|mv)(?: of)? (\d{1,2})\b/))){const v=m[1]||m[2];parts.push('mv='+v);labels.push(v+' mana');used.push(m[0]);}
- if((m=n.match(/\b(?:(\d{1,2}) (?:mana )?or (less|more)|(?:under|less than|below) (\d{1,2}) mana|(?:over|more than|above) (\d{1,2}) mana)\b/))){const v=m[1]||m[3]||m[4],op=m[2]==='more'||m[4]?'>=':m[3]?'<':'<=';parts.push('mv'+op+v);labels.push(op+v+' mana');used.push(m[0]);}
+ // A range already includes the mana value. Adding an exact match would exclude the other values.
+ if((m=n.match(/\b(?:(\d{1,2}) (?:mana )?or (less|more)|(?:under|less than|below) (\d{1,2}) mana|(?:over|more than|above) (\d{1,2}) mana)\b/))){const v=m[1]||m[3]||m[4],op=m[4]?'>':m[3]?'<':m[2]==='more'?'>=':'<=';parts.push('mv'+op+v);labels.push(op+v+' mana');used.push(m[0]);}
+ else if((m=n.match(/\b(\d{1,2}) (?:mana|drops?|cmc|mv)\b|\b(?:costs?|mana value|cmc|mv)(?: of)? (\d{1,2})\b/))){const v=m[1]||m[2];parts.push('mv='+v);labels.push(v+' mana');used.push(m[0]);}
  if((m=n.match(/\b(?:under|below|less than|cheaper than) \$? ?(\d+(?:\.\d+)?)(?! mana)\b|\b(?:for|at) \$ ?(\d+(?:\.\d+)?) or less\b/))){const v=m[1]||m[2];parts.push('usd<'+v);labels.push('under $'+v);used.push(m[0]);}
  if((m=n.match(/\b(?:over|above|more than) \$? ?(\d+(?:\.\d+)?)(?! mana)\b/))){parts.push('usd>'+m[1]);labels.push('over $'+m[1]);used.push(m[0]);}
  if((m=n.match(/\b(\d{1,2}) ?\/ ?(\d{1,2})\b/))){parts.push('pow='+m[1],'tou='+m[2]);labels.push(m[1]+'/'+m[2]);used.push(m[0]);}

@@ -65,7 +65,7 @@ fun SignInScreen(onDone: () -> Unit, onBack: () -> Unit) {
         scope.launch {
             val e = Account.signIn(email, password)
             if (e != null) { error = e; busy = false; return@launch }
-            Decks.clear(); Decks.load(context)
+            Decks.load(context)
             Speed.record(Speed.SIGN_IN, SystemClock.elapsedRealtime() - t0)
             busy = false; onDone()
         }

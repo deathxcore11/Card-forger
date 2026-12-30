@@ -83,7 +83,18 @@ class EditorUi {
     /** Deck art dropped on an unsaved deck's header: kept (name, art) and saved with the deck. */
     var pendingCover by mutableStateOf<Pair<String, String>?>(null)
     var crafting by mutableStateOf(false)
-    var armed by mutableStateOf(false)
+    internal data class Submitted(val deck: DeckEdit.Edit, val styles: Map<String, String>, val cover: Pair<String, String>?)
+    internal fun snapshot() = Submitted(edit, lands, pendingCover)
+    internal fun completeSave(sent: Submitted, id: String, coverSaved: Boolean): Boolean {
+        if (edit.id != sent.deck.id) return false
+        val current = snapshot() == sent
+        if (coverSaved && pendingCover == sent.cover) pendingCover = null
+        edit = edit.copy(id = id, dirty = !current || !coverSaved)
+        return !edit.dirty
+    }
+    internal data class Confirmation(val owner: String?, val sent: Submitted, val rows: List<Pair<String, Int>>, val expires: Long)
+    internal var confirmation by mutableStateOf<Confirmation?>(null)
+    val armed get() = confirmation != null
     var filling by mutableStateOf(false)
     /** Commander: the commander picked from the slot (null: read off the list) and the picker's search, results and highlighted card. */
     var cmdr by mutableStateOf<String?>(null)
@@ -160,12 +171,14 @@ fun DeckEditor(state: JsonObject, ui: EditorUi, onBack: () -> Unit, onCard: (Car
         CardFacts.wantNames(e.cards.map { it.name }.filter { byName[it] == null && !Decks.isBasicLand(it) })
     }
     val rarityOf = { n: String -> fact(n)?.card?.get("rarity")?.asString ?: byName[n]?.r ?: "" }
-    val plan = DeckEdit.craftPlan(e.cards, owned, rarityOf, state.get("wallet") as? JsonObject)
+    val plan = DeckEdit.craftPlan(e.cards, owned, rarityOf, state.get("wallet") as? JsonObject) { name ->
+        dev.cardstashy.nativeplay.play.Finder.copyCap(name, e.format, fact(name)?.card?.get("legalities") as? JsonObject)
+    }
     val planOf = plan.rows.associateBy { it.name }
     val nums = DeckEdit.numbers(e) { fact(it) }
     val sets by SetFacts.sets.collectAsState()
     val goals = DeckEdit.packGoals(plan) { n -> fact(n)?.card?.let { c -> val code = c.get("set")?.asString ?: ""; code to (sets[code]?.name ?: c.get("set_name")?.asString ?: code.uppercase()) } }
-    fun setEdit(cards: List<DeckEdit.Line>) { ui.edit = e.copy(cards = cards, dirty = true) }
+    fun setEdit(cards: List<DeckEdit.Line>) { ui.edit = ui.edit.copy(cards = cards, dirty = true) }
     /** The commander slot: the card goes first on the list as the one copy, and the deck takes its colours. */
     fun setCommander(name: String) {
         val rest = ui.edit.cards.filter { it.name != name }
@@ -173,7 +186,23 @@ fun DeckEditor(state: JsonObject, ui: EditorUi, onBack: () -> Unit, onCard: (Car
     }
     fun stepCard(name: String, step: Int) = setEdit(DeckEdit.step(ui.edit.cards, name, step, ui.edit.format))
     fun idOf(name: String) = fact(name)?.card?.get("id")?.asString ?: ""
-    suspend fun craftCopies(id: String, n: Int): Int { var made = 0; repeat(n) { if (runCatching { Progress.craft(id) }.isSuccess) made++ else return made }; return made }
+    val craftRows = plan.rows.filter { it.now > 0 }.map { idOf(it.name) to it.now }
+    LaunchedEffect(e, ui.lands, craftRows) {
+        val armed = ui.confirmation
+        if (armed != null && (armed.sent != ui.snapshot() || armed.rows != craftRows)) ui.confirmation = null
+    }
+    fun craftBatch(rows: List<Pair<String, Int>>) {
+        ui.confirmation = null
+        ui.crafting = true
+        scope.launch {
+            try {
+                val receipt = Trunk.craftBatch(rows)
+                val made = receipt.made
+                val summary = if (made == 0) "" else "$made card${if (made == 1) "" else "s"} crafted."
+                toast(receipt.problem ?: summary.ifBlank { "No cards crafted." })
+            } finally { ui.crafting = false }
+        }
+    }
 
     // Commander: the commander the slot holds, else the first legendary creature on the list (as before); null: none yet.
     val leader: String? = if (e.format != "Commander") null
@@ -313,28 +342,54 @@ fun DeckEditor(state: JsonObject, ui: EditorUi, onBack: () -> Unit, onCard: (Car
 
     val actions = Actions(
         save = {
-            if (ui.edit.cards.isNotEmpty() && !ui.busy) { ui.busy = true
-                scope.launch { runCatching { Progress.saveDeck(DeckEdit.saveBody(landRows(ui.edit.copy(cards = ui.lands.entries.fold(ui.edit.cards) { c, (t, id) -> LandStyles.mainFirst(c, t, id) })))) }.onSuccess { d -> (d as? JsonObject)?.get("id")?.asString?.let { ui.edit = ui.edit.copy(id = it) }
-                    ui.edit = ui.edit.copy(dirty = false)
-                    val pend = ui.pendingCover; val sid = ui.edit.id
-                    if (pend != null && sid != null) { val err = Workspace.setPlayDeckCover(context, sid, JsonObject().apply { addProperty("name", pend.first.take(200)); addProperty("image", pend.second.take(500)) })
-                        if (err == null) ui.pendingCover = null }
-                    toast("Saved to your Play decks.") }; ui.busy = false } }
+            if (ui.edit.cards.isNotEmpty() && !ui.busy) {
+                val sent = ui.snapshot()
+                val owner = dev.cardstashy.nativeplay.account.Account.session.value?.userId
+                val ordered = sent.styles.entries.fold(sent.deck.cards) { c, (t, id) -> LandStyles.mainFirst(c, t, id) }
+                val body = DeckEdit.saveBody(landRows(sent.deck.copy(cards = ordered)))
+                ui.busy = true
+                scope.launch {
+                    try {
+                        if (owner != dev.cardstashy.nativeplay.account.Account.session.value?.userId) return@launch
+                        val sid = Progress.saveDeck(body)["id"].asString
+                        val cover = sent.cover
+                        val error = if (cover != null && ui.pendingCover == cover) Workspace.setPlayDeckCover(context, sid, JsonObject().apply {
+                            addProperty("name", cover.first.take(200)); addProperty("image", cover.second.take(500))
+                        }) else null
+                        if (owner != dev.cardstashy.nativeplay.account.Account.session.value?.userId) return@launch
+                        val clean = ui.completeSave(sent, sid, error == null)
+                        toast(when {
+                            error != null -> "Deck saved. Save again to retry the cover."
+                            clean -> "Saved to your Play decks."
+                            else -> "Saved. Your latest edits still need saving."
+                        })
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        toast((error as? Progress.Failure)?.message ?: "Could not save this deck. Your edits are still here.")
+                    } finally { ui.busy = false }
+                }
+            }
         },
         craftAll = {
             if (!ui.crafting) {
-                if (!ui.armed) { ui.armed = true; scope.launch { delay(5000); ui.armed = false } }
-                else { ui.armed = false; ui.crafting = true
-                    scope.launch {
-                        val p = DeckEdit.craftPlan(ui.edit.cards, owned, rarityOf, state.get("wallet") as? JsonObject); var made = 0
-                        try { for (r in p.rows) { val id = idOf(r.name); if (id.isNotEmpty() && r.now > 0) made += craftCopies(id, r.now) } } finally { ui.crafting = false }
-                        toast(if (made > 0) "$made card${if (made > 1) "s" else ""} crafted.${if (made < p.missing) " Open packs or forge seals for the rest." else ""}" else "Not enough seals for these cards yet.")
-                    } }
+                val now = android.os.SystemClock.elapsedRealtime()
+                val armed = ui.confirmation
+                val current = EditorUi.Confirmation(dev.cardstashy.nativeplay.account.Account.session.value?.userId, ui.snapshot(), craftRows, now + 5000)
+                when {
+                    e != ui.edit || craftRows.any { it.first.isBlank() } -> { ui.confirmation = null; toast("Wait for the cards to finish loading.") }
+                    craftRows.isEmpty() -> { ui.confirmation = null; toast("No copies to craft right now.") }
+                    armed == null || now >= armed.expires || armed.copy(expires = current.expires) != current -> {
+                        ui.confirmation = current
+                        scope.launch { delay(5000); if (ui.confirmation === current) ui.confirmation = null }
+                    }
+                    else -> craftBatch(craftRows)
+                }
             }
         },
         craftCopies = { name, n -> val id = idOf(name)
             if (id.isEmpty()) toast("That card is still loading. Try again in a moment.")
-            else scope.launch { val made = craftCopies(id, n); if (made > 0) toast("$made $name crafted into your Play collection.") else toast("Not enough seals for $name yet.") } },
+            else if (!ui.crafting) craftBatch(listOf(id to n)) },
         fill = {
             val size = Decks.deckRules(ui.edit.format).size; val need = size - ui.edit.cards.sumOf { it.qty }
             if (ui.edit.format == "Commander" && leader == null) { ui.cmdrPick = null; ui.sheet = "commander"; toast("Pick a commander first.") }
@@ -457,15 +512,15 @@ fun DeckEditor(state: JsonObject, ui: EditorUi, onBack: () -> Unit, onCard: (Car
     val wallet = plan.have
     val model = BenchModel(
         play = true, modeChip = "Play deck", formatChip = "Magic · ${e.format}", title = e.name.ifBlank { "New Play deck" },
-        heroArt = ui.pendingCover?.second?.takeIf { e.id == null } ?: Workspace.playDeckCovers.collectAsState().value.let { Workspace.pickedCover(e.id) } ?: fact(e.cards.firstOrNull { !Decks.isBasicLand(it.name) }?.name ?: "")?.a,
+        heroArt = ui.pendingCover?.second ?: Workspace.playDeckCovers.collectAsState().value.let { Workspace.pickedCover(e.id) } ?: fact(e.cards.firstOrNull { !Decks.isBasicLand(it.name) }?.name ?: "")?.a,
         stats = listOf(BenchStat("${nums.count}/${nums.size}", "cards", warn = !nums.ok), BenchStat("${nums.count - plan.missing}/${nums.count}", "unlocked")),
         power = power?.let { "${it.roundToInt()}" }, tier = if (e.format == "Commander" && bracket != null) PowerTier.bracketLabel(bracket) else PowerTier.powerTier(power),
         roles = (read?.get("roles") as? JsonArray)?.mapNotNull { (it as? JsonArray)?.takeIf { r -> r.size() >= 2 && r[0].isJsonPrimitive && r[1].isJsonPrimitive }?.let { r -> r[0].asString to r[1].asInt } } ?: emptyList(),
         groups = groups, basics = BASICS.map { t -> t to (landInUse(t).ifEmpty { null }?.let { LandStyles.image(it, "art_crop") } ?: named(t, "art_crop")) }, browserTitle = "Trunk", tiles = tiles,
         browserNote = if (ui.mode == "all") (if (ui.poolBusy) "Looking through every card…" else if (ui.poolError.isNotEmpty()) ui.poolError else null)
             else if (trunk.isEmpty()) "No cards yet. Open packs, or look through All cards and craft them with seals." else null,
-        footLead = buildAnnotatedString { if (plan.missing > 0) { withStyle(SpanStyle(color = Site.Text, fontWeight = FontWeight.Bold)) { append("${plan.missing}") }; append(" to craft") }
-            else withStyle(SpanStyle(color = Site.Text, fontWeight = FontWeight.Bold)) { append(if (nums.count > 0) "Ready to play" else "Empty deck") } },
+        footLead = buildAnnotatedString { if (plan.missing > 0) { withStyle(SpanStyle(color = PlayColors.CardFace, fontWeight = FontWeight.Bold)) { append("${plan.missing}") }; append(" to craft") }
+            else withStyle(SpanStyle(color = PlayColors.CardFace, fontWeight = FontWeight.Bold)) { append(if (nums.count > 0) "Ready to play" else "Empty deck") } },
         wallet = wallet, footRight = null, busy = ui.busy, canSave = nums.count > 0, need = plan.need.takeIf { plan.missing > 0 },
         // Play's tabs: Cards, Power and Rules. Power is Play-safe (Randall's card 6 Nov 18:53Z): no Upgrades, no prices. War Chest reads
         // the Collection, and Play never does.
@@ -545,11 +600,11 @@ private fun craftWord(plan: DeckEdit.Plan, ui: EditorUi) = if (ui.crafting) "Cra
 /** .fill / .goal: a glass pill in the action row (a gold count when it has one). */
 @Composable
 internal fun BenchPill(label: String, enabled: Boolean = true, count: Int? = null, desc: String? = null, gold: Boolean = false, onClick: () -> Unit) {
-    Row(Modifier.heightIn(min = 44.dp).alpha(if (enabled) 1f else .6f).clip(RoundedCornerShape(12.dp)).background(if (gold) Color(0x33E5C47E) else Color(0x59000000)).border(1.dp, if (gold) Color(0xFFE5C47E) else Color(0x17FFFFFF), RoundedCornerShape(12.dp))
+    Row(Modifier.heightIn(min = 44.dp).alpha(if (enabled) 1f else .6f).clip(RoundedCornerShape(12.dp)).background(if (gold) PlayColors.DeckEdge.copy(alpha = .2f) else Color(0x59000000)).border(1.dp, if (gold) PlayColors.DeckEdge else Color(0x17FFFFFF), RoundedCornerShape(12.dp))
         .clickable(enabled = enabled, onClick = onClick).semantics { role = Role.Button; if (desc != null) contentDescription = desc }.padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(label, style = t(12.5f, FontWeight.Bold), maxLines = 1, softWrap = false)
-        count?.let { Text("$it", style = t(12.5f, FontWeight.ExtraBold, Site.Gold), maxLines = 1, softWrap = false) }
+        Text(label, style = t(12.5f, FontWeight.Bold, PlayColors.CardFace), maxLines = 1, softWrap = false)
+        count?.let { Text("$it", style = t(12.5f, FontWeight.ExtraBold, PlayColors.DeckEdge), maxLines = 1, softWrap = false) }
     }
 }
 
@@ -558,9 +613,9 @@ internal fun BenchPill(label: String, enabled: Boolean = true, count: Int? = nul
 internal fun BenchSwitch(options: List<Pair<String, String>>, on: String, pick: (String) -> Unit) {
     Row(Modifier.clip(RoundedCornerShape(12.dp)).background(Color(0x4D000000)).border(1.dp, Color(0x17FFFFFF), RoundedCornerShape(12.dp)).padding(2.dp)) {
         for ((k, label) in options) { val sel = k == on
-            Box(Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(9.dp)).then(if (sel) Modifier.background(Color(0x29E5C47E)) else Modifier).clickable { pick(k) }
+            Box(Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(9.dp)).then(if (sel) Modifier.background(PlayColors.DeckEdge.copy(alpha = .16f)) else Modifier).clickable { pick(k) }
                 .semantics { role = Role.RadioButton; selected = sel }.padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
-                Text(label, style = t(12f, FontWeight.Bold, if (sel) Color(0xFFE5C47E) else Color(0xFF9B9CA8)), maxLines = 1, softWrap = false)
+                Text(label, style = t(12f, FontWeight.Bold, if (sel) PlayColors.DeckEdge else Color(0xFF9B9CA8)), maxLines = 1, softWrap = false)
             }
         }
     }
@@ -575,7 +630,7 @@ private fun EditSheet(title: String, onClose: () -> Unit, content: @Composable C
     Box(Modifier.fillMaxSize().scrimIn(Color(0xB8050609)).focusProperties { canFocus = false }.clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null, onClick = onClose), contentAlignment = Alignment.Center) {
         Column(Modifier.padding(24.dp).widthIn(max = 420.dp).fillMaxWidth().leaves(Leave.BACK, Color(0xB8050609)).comes(Leave.BACK).clip(RoundedCornerShape(18.dp)).background(Color(0xF714161D)).border(1.dp, Color(0xFFB8924A), RoundedCornerShape(18.dp))
             .focusProperties { canFocus = false }.clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) {}.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(title, style = TextStyle(fontFamily = Type.Cinzel, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color(0xFFE5C47E)))
+            Text(title, style = TextStyle(fontFamily = Type.Cinzel, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = PlayColors.DeckEdge))
             content()
         }
     }
@@ -624,8 +679,8 @@ private class Actions(val save: () -> Unit, val craftAll: () -> Unit, val craftC
 internal fun PackGoals(goals: List<DeckEdit.Goal>, onPack: (String) -> Unit) = Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
     for (g in goals) Row(Modifier.height(44.dp).softPill(RoundedCornerShape(22.dp)).clickable { onPack(g.code) }.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        SetIcon(g.code, Modifier.size(20.dp)); Text(g.name, style = t(13.5f, FontWeight.SemiBold), softWrap = false)
-        Text("${g.miss}", style = t(13.5f, FontWeight.ExtraBold, Site.Gold))
+        SetIcon(g.code, Modifier.size(20.dp)); Text(g.name, style = t(14f, FontWeight.SemiBold), softWrap = false)
+        Text("${g.miss}", style = t(14f, FontWeight.ExtraBold, Site.Gold))
     }
 }
 
@@ -694,12 +749,12 @@ private fun CommanderSheet(ui: EditorUi, yours: List<String>, owned: (String) ->
     @Composable fun LegendRow(name: String, card: JsonObject?) {
         val sel = ui.cmdrPick == name
         val p = heroPainter(homeArt(named(name, "art_crop")))
-        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(10.dp)).background(if (sel) Color(0x33E5C47E) else Color(0x0DFFFFFF))
+        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(10.dp)).background(if (sel) PlayColors.DeckEdge.copy(alpha = .2f) else Color(0x0DFFFFFF))
             .then(if (sel) Modifier.border(1.5.dp, Site.Gold, RoundedCornerShape(10.dp)) else Modifier).clickable { ui.cmdrPick = name }
             .semantics { role = Role.RadioButton; selected = sel; contentDescription = name }.padding(6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Box(Modifier.size(width = 64.dp, height = 44.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF1B1F2B))) { if (p != null) Image(p, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
             Column(Modifier.weight(1f)) {
-                Text(name, style = t(13.5f, FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(name, style = t(14f, FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(colours(name, card), style = t(11.5f, FontWeight.Medium, Color(0xFF9B9CA8)))
             }
             Text(if (owned(name)) "owned" else "craft", style = t(11.5f, FontWeight.Bold, if (owned(name)) Color(0xFF4EC27A) else Color(0xFFE69A3A)))

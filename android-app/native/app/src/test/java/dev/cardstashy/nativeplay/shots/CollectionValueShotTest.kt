@@ -51,6 +51,7 @@ import java.io.File
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35])
 class CollectionValueShotTest {
+    @org.junit.After fun reset() { Account.setForTest(null, null); Decks.clear() }
     @get:Rule val rule = createComposeRule()
     private val home = File(System.getProperty("shotsDir")!!).parentFile.resolve("app/build/shot-art/home")
     private fun key(url: String) = java.security.MessageDigest.getInstance("SHA-1").digest(url.toByteArray()).joinToString("") { "%02x".format(it) }

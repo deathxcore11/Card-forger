@@ -14,8 +14,8 @@ android {
         applicationId 'com.cardstashy.app.nativetest'
         minSdk 26 // Forge's own Android minimum (java.nio.file)
         targetSdk 36
-        versionCode 148
-        versionName '0.4.119'
+        versionCode 158
+        versionName '0.4.129'
     }
     buildTypes {
         release {
@@ -53,6 +53,11 @@ tasks.withType(Test).configureEach {
     dependsOn 'robolectricJars'
     systemProperty 'robolectric.offline', 'true'
     systemProperty 'robolectric.dependency.dir', robolectricDir.get().asFile.absolutePath
+    // On Windows with JDK 21 the Robolectric provider throws during HTTPS initialization
+    // (ECFieldF2m). Use the test JVM's standard TLS provider and certificate verification.
+    if (System.getProperty('os.name').startsWith('Windows') && JavaVersion.current().isCompatibleWith(JavaVersion.VERSION_21)) {
+        systemProperty 'robolectric.conscryptMode', 'OFF'
+    }
 }
 
 // Forge brings full Guava, which already holds AndroidX's ListenableFuture.
@@ -102,11 +107,13 @@ dependencies {
 // than 255 registers (past that, 8-bit instructions like and-int/lit8 cannot reach the arguments and D8 has to shuffle them).
 def dexRegisterLimit = 255
 def checkDexRegisters = { File apk ->
-    def tools = new File(android.sdkDirectory, 'build-tools').listFiles()?.findAll { new File(it, 'dexdump').exists() }?.sort { it.name }
+    def executable = System.getProperty('os.name').startsWith('Windows') ? 'dexdump.exe' : 'dexdump'
+    def tools = new File(android.sdkDirectory, 'build-tools').listFiles()?.findAll { new File(it, executable).isFile() }?.sort { it.name }
     if (!tools) throw new GradleException("dexdump not found under ${android.sdkDirectory}/build-tools: the dex register check cannot run")
-    def dexdump = new File(tools.last(), 'dexdump')
+    def dexdump = new File(tools.last(), executable)
     def tmp = new File(buildDir, 'dex-register-check'); project.delete(tmp); tmp.mkdirs()
     def over = []
+    def checked = 0
     def zip = new java.util.zip.ZipFile(apk)
     try {
         zip.entries().findAll { it.name ==~ /classes\d*\.dex/ }.each { e ->
@@ -118,11 +125,15 @@ def checkDexRegisters = { File apk ->
                 def c = line =~ /Class descriptor\s*:\s*'(.*)'/; if (c.find()) cls = c.group(1)
                 def n = line =~ /^\s+name\s*:\s*'(.*)'/; if (n.find()) name = n.group(1)
                 def r = line =~ /^\s+registers\s*:\s*(\d+)/
-                if (r.find() && cls?.startsWith('Ldev/cardstashy/') && (r.group(1) as int) > dexRegisterLimit) over << "${r.group(1)} registers: $cls $name"
+                if (r.find() && cls?.startsWith('Ldev/cardstashy/')) {
+                    checked++
+                    if ((r.group(1) as int) > dexRegisterLimit) over << "${r.group(1)} registers: $cls $name"
+                }
             }
         }
     } finally { zip.close() }
     project.delete(tmp)
+    if (!checked) throw new GradleException("dexdump returned no CardStashy methods for ${apk.name}")
     if (over) throw new GradleException("Methods past $dexRegisterLimit registers (split them, see ForgeBoard's TablePart):\n" + over.join('\n'))
     logger.lifecycle("Dex register check: every dev.cardstashy method is at most $dexRegisterLimit registers (${apk.name})")
 }

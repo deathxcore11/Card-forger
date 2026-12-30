@@ -40,6 +40,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -163,6 +164,7 @@ fun DecisionDock(st: MatchState, live: Boolean, intents: TableIntents, onInspect
             !p.supportedExact || (p.method == "order" && !p.ordered) -> SideDock(ctx) { DeadEnd(ctx) }  // :309
             // Randall 17 Nov (Petrified Hamlet): the name box sat under the hand, unreadable. It is a framed panel above the hand now.
             p.nameCount != null && ctx.replies.text != null -> NamePanel(ctx) { NameDialog(ctx) }
+            promptUnanswerable(p) -> SideDock(ctx) { DeadEnd(ctx) }
             optionalCosts -> SideDock(ctx) { OptionalCosts(ctx, draft) }                                             // :310-326
             p.method in AMOUNT_METHODS && amountSpec(p) != null -> AssignDialog(ctx)                                 // :318-341
             p.method in setOf("confirm", "showConfirmDialog") -> SideDock(ctx) { ConfirmChoice(ctx) }                // :342-346
@@ -259,7 +261,7 @@ internal fun amountSpec(p: Prompt?): AmountSpec? {
     val size = p.options.size
     if (amount < 0 || size == 0) return null
     if (p.method == "assignCombatDamage") {
-        if (!p.hasLethal || p.assignLethal.size != size) return null
+        if (!p.hasLethal || p.assignLethal.size != size || (p.defenderIndex != null && p.defenderIndex !in p.options.indices)) return null
         return AmountSpec(true, amount, p.assignLethal, p.defenderIndex, p.assignFree, p.maySkip, emptyList(), false, "")
     }
     if (!p.hasMaxima || p.assignMaxima.size != size) return null
@@ -297,7 +299,7 @@ internal fun promptUnanswerable(p: Prompt?): Boolean {
     if (p == null) return false
     if (!p.supportedExact || (p.method == "order" && !p.ordered)) return true
     if (p.method in AMOUNT_METHODS) { val start = amountsDefault(p); return !((start != null && amountsLegal(p, start)) || amountSpec(p)?.maySkip == true) }
-    if (p.method in setOf("confirm", "showConfirmDialog", "showInputDialog") || (p.acknowledgeOnly && p.method == "getChoices")) return false
+    if (p.nameCount != null || p.method in setOf("confirm", "showConfirmDialog", "showInputDialog") || (p.acknowledgeOnly && p.method == "getChoices")) return false
     if (p.method in OPTION_METHODS) return p.options.count { it.described } < p.min
     return true
 }
@@ -376,18 +378,22 @@ internal object AbilityPick {
     var card = -1; var row: AbilityRow? = null; var until = 0L
     /** The prompt this pick answers and with which option: its box stays shut while the reply is on its way. */
     var answered = -1; var index = -1
+    private var answeredPrompt: Prompt? = null
     fun want(card: Int, row: AbilityRow, now: Long = System.currentTimeMillis()) { if (row.cost.isEmpty() && row.text.isEmpty()) clear() else { this.card = card; this.row = row; until = now + HOLD_MS } }
-    fun clear() { card = -1; row = null; until = 0L }
+    fun clear() {
+        card = -1; row = null; until = 0L
+        answered = -1; index = -1; answeredPrompt = null
+    }
     /** The option of [p] to send for the pressed row, or null. A question that is asked uses the pick up, whatever it is. */
     fun decide(p: Prompt?, live: Boolean, now: Long = System.currentTimeMillis()): Int? {
         if (p == null) { if (now > until) clear(); return null }
-        if (answered == p.id) return index
+        if (answered == p.id && answeredPrompt == p) return index
         if (!live) return null
         val r = row; val id = card; val fresh = now <= until
         clear()
         if (r == null || !fresh || p.method != "getAbilityToPlay") return null
         if (p.options.any { (it.rawCardId ?: it.cardId)?.let { c -> c != id } == true }) return null
-        return abilityOption(r, p.options)?.also { answered = p.id; index = it }
+        return abilityOption(r, p.options)?.also { answeredPrompt = p; answered = p.id; index = it }
     }
 }
 
@@ -407,7 +413,7 @@ internal const val ABILITY_PICK_WAIT_MS = 1500L
 @Composable
 private fun abilityPickStep(st: MatchState, live: Boolean, intents: TableIntents): Boolean {
     val p = st.prompt
-    val index = remember(p?.id, live) { AbilityPick.decide(p, live) }
+    val index = remember(p, live) { AbilityPick.decide(p, live) }
     val late = remember(p?.id) { androidx.compose.runtime.mutableStateOf(false) }
     LaunchedEffect(p?.id, index) {
         if (p == null || index == null) return@LaunchedEffect
@@ -419,6 +425,24 @@ private fun abilityPickStep(st: MatchState, live: Boolean, intents: TableIntents
 
 /** The back-out in flight (native-panel.mjs:145 backOut): module state, so it outlives the dock between decisions. */
 private object BackOut { var until = 0L; var key = "" }
+
+/** Forge starts prompt and card IDs over for each match, including a rematch. */
+internal fun resetMatchDecisions() {
+    AbilityPick.clear()
+    BackOut.until = 0L
+    BackOut.key = ""
+    DockFocus.took = false
+    TablePad.held = false
+    TablePad.last = null
+    TablePad.castAt = 0L
+    TablePad.castId = null
+    TablePad.handAt = -1
+    TableZones.lastMine = null
+    TableZones.lastTheirs = null
+    TableZones.at = 0
+    TableZones.jumped = false
+    TableZones.ringIn = false
+}
 
 /** native-panel.mjs:152-158: after Cancel on a mode, pick the first mode, then cancel at its target step. */
 @Composable
@@ -504,7 +528,7 @@ private fun DockButton(text: String, enabled: Boolean, d: DockU, modifier: Modif
     val ringM = if (ring != null) Modifier.promptRing(radius, ring) else Modifier
     val gold = look == Look.GOLD && enabled
     val bg = when {
-        gold -> Modifier.background(Brush.verticalGradient(0f to Color(0xFFF7DA97), .55f to Color(0xFFE8B95B), 1f to Color(0xFFC4903A)), shape)
+        gold -> Modifier.background(Brush.verticalGradient(0f to Color(0xFFF7DA97), .55f to Palette.GoldBright, 1f to Color(0xFFC4903A)), shape)
         look == Look.SEARCH_GOLD -> Modifier.background(Brush.linearGradient(listOf(Color(0xFFE3BB68), Color(0xFFC99C48)), Offset.Zero, Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY)), shape)
         look == Look.PRESSED -> Modifier.background(Color(0xFF766344), shape)
         else -> Modifier.background(Color(0xFF203A40), shape)
@@ -512,7 +536,7 @@ private fun DockButton(text: String, enabled: Boolean, d: DockU, modifier: Modif
     val edge = when { gold -> Color(0xFFFFE2A0); look == Look.SEARCH_GOLD -> Color(0xFFF0D695); look == Look.PRESSED -> Color(0xFFE3CE9D); else -> Color(0x70DFC58E) }
     val ink = when { gold -> Color(0xFF241605); look == Look.SEARCH_GOLD -> Color(0xFF14171A); else -> Color(0xFFEDF0E8) }
     Box(modifier.then(ringM).alpha(if (enabled) 1f else disabledAlpha)
-        .then(if (gold) Modifier.boxShadow(Color(0x66E8B95B), 18.du, radius = radius.du) else Modifier)
+        .then(if (gold) Modifier.boxShadow(Palette.GoldBright.copy(alpha = .4f), 18.du, radius = radius.du) else Modifier)
         .heightIn(min = height.du).then(bg).border(1.dp, edge, shape).clip(shape).tap(enabled, onClick)
         .padding(horizontal = padH.du, vertical = 8.du),
         contentAlignment = if (align == TextAlign.Start || align == TextAlign.Left) Alignment.CenterStart else Alignment.Center) {
@@ -537,9 +561,9 @@ private fun SideDock(ctx: DockCtx, content: @Composable () -> Unit) = with(ctx.d
 
 /** The search picker's frame (gradient, gold hairline, deep shadow), shared by the search dialog and the titled dock. */
 private fun Modifier.dockFrame(d: DockU, shape: androidx.compose.ui.graphics.Shape, blur: Float, spread: Float): Modifier = with(d) {
-    this@dockFrame.boxShadow(Color(0xBB000000), blur.du, spread.du, radius = 18.du).clip(shape)
+    this@dockFrame.boxShadow(Color.Black.copy(alpha = .733f), blur.du, spread.du, radius = 18.du).clip(shape)
         .background(Brush.linearGradient(listOf(Color(0xF5202630), Color(0xFC10151E)), Offset.Zero, Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY)))
-        .border(1.dp, Color(0x8AD6AD64), shape)
+        .border(1.dp, Palette.Gold.copy(alpha = .54f), shape)
 }
 
 /** The dock's column in the search picker's frame (fix list B2/B3, U4): the card's name in Cinzel on top, then the question. */
@@ -638,8 +662,8 @@ private fun ConfirmChoice(ctx: DockCtx) = with(ctx.d) {
     promptNamedCard(p, ctx.st.message)?.let { name ->
         val w = minOf(132f, 168f * .52f)
         Box(Modifier.fillMaxWidth().padding(top = 4.du, bottom = 5.du), contentAlignment = Alignment.Center) {
-            CardImage(name, Modifier.width(w.du).height((w * 680f / 488f).du).boxShadow(Color(0xCC000000), 30.du, 14.du, radius = 6.du)
-                .clip(RoundedCornerShape(6.du)).border(1.dp, Color(0x66D6AD64), RoundedCornerShape(6.du)), contentScale = ContentScale.Crop)
+            CardImage(name, Modifier.width(w.du).height((w * 680f / 488f).du).boxShadow(Color.Black.copy(alpha = .8f), 30.du, 14.du, radius = 6.du)
+                .clip(RoundedCornerShape(6.du)).border(1.dp, Palette.Gold.copy(alpha = .4f), RoundedCornerShape(6.du)), contentScale = ContentScale.Crop)
         }
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.du)) {
@@ -656,7 +680,7 @@ private fun InputDialog(ctx: DockCtx) = with(ctx.d) {
     val p = ctx.p
     var value by remember(ctx.st.revision, p.id) { mutableStateOf("") }
     var open by remember { mutableStateOf(false) }
-    val field = Modifier.fillMaxWidth().heightIn(min = 44.du).clip(RoundedCornerShape(6.du)).background(Color(0x851F232B))
+    val field = Modifier.fillMaxWidth().heightIn(min = 44.du).clip(RoundedCornerShape(6.du)).background(SheetColors.Ghost.copy(alpha = .52f))
         .border(1.dp, Color(0x31EDC980), RoundedCornerShape(6.du))
     Column {
         Text(promptAsk(p).trimEnd(':').ifBlank { if (p.options.isNotEmpty()) "Choose one" else if (p.numeric) "Choose a number" else "" }, style = ts(12.5f, 17.5f, FontWeight.SemiBold, Color(0xFF9AA2B1)))
@@ -785,7 +809,7 @@ private fun NameDialog(ctx: DockCtx) = with(ctx.d) {
     val exact = remember(groups, names, types, want, q) { groups.flatMap { it.tiles }.firstOrNull { it.name.equals(q, ignoreCase = true) }?.name
         ?: names.firstOrNull { it.equals(q, ignoreCase = true) }?.takeIf(fits) }
     val confirm: () -> Unit = { exact?.let { ctx.replies.text?.invoke(p.id, it) } }
-    val field = Modifier.heightIn(min = 44.du).clip(RoundedCornerShape(8.du)).background(Color(0xCC1F232B))
+    val field = Modifier.heightIn(min = 44.du).clip(RoundedCornerShape(8.du)).background(SheetColors.Ghost.copy(alpha = .8f))
         .border(1.dp, Color(0x59EDC980), RoundedCornerShape(8.du))
     Text(nameAsk(p.message), style = ts(13f, 18f, FontWeight.SemiBold, Color(0xFFDCD3BF)))
     // The cards on the table that fit, as whole cards: one tap names it.
@@ -825,8 +849,8 @@ private fun NameTileView(t: NameTile, on: Boolean, enabled: Boolean, d: DockU, s
     Box(modifier.padding(top = 6.du, end = 4.du).semantics { contentDescription = t.name + (if (t.count > 1) ", ${t.count}" else ""); selected = on }) {
         CardImage(t.name, Modifier.width((58f * scale).du).height((81f * scale).du)
             .graphicsLayer { translationY = if (on) -2f * d.u * density else 0f }
-            .boxShadow(if (on) Color(0x8CE8B95B) else Color(0x80000000), if (on) 14.du else 6.du, 0.du, radius = 5.du)
-            .clip(shape).border(if (on) 2.dp else 1.dp, if (on) Color(0xFFF2D18E) else Color(0x66D6AD64), shape).tap(enabled, onClick), contentScale = ContentScale.Crop)
+            .boxShadow(if (on) Palette.GoldBright.copy(alpha = .55f) else Color.Black.copy(alpha = .502f), if (on) 14.du else 6.du, 0.du, radius = 5.du)
+            .clip(shape).border(if (on) 2.dp else 1.dp, if (on) Color(0xFFF2D18E) else Palette.Gold.copy(alpha = .4f), shape).tap(enabled, onClick), contentScale = ContentScale.Crop)
         if (t.ability) Text("Ability", style = ts(8.5f, 11f, FontWeight.Bold, Color(0xFF241605)), modifier = Modifier.align(Alignment.TopEnd).offset(x = 4.du, y = (-6).du)
             .clip(RoundedCornerShape(999.dp)).background(Brush.verticalGradient(listOf(Color(0xFFF7DA97), Color(0xFFC4903A)))).padding(horizontal = 6.du, vertical = 1.du))
         if (t.count > 1) Text("×${t.count}", style = ts(9f, 12f, FontWeight.Bold, Color(0xFFF2D18E)), modifier = Modifier.align(Alignment.BottomEnd).padding(end = 3.du, bottom = 4.du)
@@ -878,7 +902,7 @@ private fun Reveal(ctx: DockCtx) = with(ctx.d) {
                     horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally)) {
                     for (o in p.options) {
                         val name = lookName(o)
-                        Box(Modifier.size(cardW, cardH).anchorRect("look${o.index}").boxShadow(Color(0xAA000000), 18.du, 8.du, radius = 8.du)
+                        Box(Modifier.size(cardW, cardH).anchorRect("look${o.index}").boxShadow(Color.Black.copy(alpha = .667f), 18.du, 8.du, radius = 8.du)
                             .clip(RoundedCornerShape(8.du)).background(Color(0xFF141418)).semantics { contentDescription = name }) {
                             Pop { CardImage(name, Modifier.fillMaxSize(), contentScale = ContentScale.Fit, fallback = { NoArt(name, this@with, Modifier.fillMaxSize()) }) }
                         }
@@ -888,7 +912,7 @@ private fun Reveal(ctx: DockCtx) = with(ctx.d) {
             Row(Modifier.fillMaxWidth().padding(top = 4.du), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.du)) {
                 // How long until it moves on; gone once a touch holds it.
                 Box(Modifier.weight(1f).height(3.du).clip(RoundedCornerShape(2.du)).background(if (held) Color.Transparent else Color(0x1FFFFFFF))) {
-                    if (!held) Box(Modifier.fillMaxWidth(left.value).height(3.du).background(Brush.horizontalGradient(listOf(Color(0xFFF7DA97), Color(0xFFE8B95B)))))
+                    if (!held) Box(Modifier.fillMaxWidth(left.value).height(3.du).background(Brush.horizontalGradient(listOf(Color(0xFFF7DA97), Palette.GoldBright))))
                 }
                 DockButton("OK", !ctx.busy, this@with, Modifier.widthIn(min = 112.du).padFirst(ctx), look = Look.SEARCH_GOLD, weight = FontWeight.Bold) { ok() }
             }
@@ -960,8 +984,8 @@ private fun CardDialog(ctx: DockCtx, title: String, content: @Composable ColumnS
         val shape = RoundedCornerShape(20.du)
         Column(Modifier.align(Alignment.Center).dockFocus(ctx).width(minOf(760.du, ctx.W - 16.du)).heightIn(max = ctx.H - 16.du)
             .graphicsLayer { alpha = a.value; translationY = (1 - a.value) * -6.du.toPx(); val s = .98f + .02f * a.value; scaleX = s; scaleY = s }
-            .boxShadow(Color(0xDD000000), 70.du, 30.du, radius = 20.du)
-            .clip(shape).background(Color(0xF60D1016)).border(1.dp, Color(0x44D6AD64), shape)
+            .boxShadow(Color.Black.copy(alpha = .867f), 70.du, 30.du, radius = 20.du)
+            .clip(shape).background(Color(0xF60D1016)).border(1.dp, Palette.Gold.copy(alpha = .267f), shape)
             .padding(horizontal = 24.du, vertical = 12.du), horizontalAlignment = Alignment.CenterHorizontally) {
             // h2: Cinzel 700 14 px / 1.2, .28 px tracking, #F5EBD3, centred; 6 px below the context.
             Text(title, style = ts(14f, 16.8f, FontWeight.Bold, Color(0xFFF5EBD3), Type.Cinzel, .28f).copy(textAlign = TextAlign.Center),
@@ -982,7 +1006,7 @@ private fun OrderNum(at: Int, d: DockU, modifier: Modifier) = with(d) {
               else Modifier.background(Color(0xE60F1117)).drawBehind {
                   val w = 1.dp.toPx(); drawCircle(Color(0x55FFFFFF), radius = size.minDimension / 2 - w / 2, style = Stroke(w, pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.du.toPx(), 3.du.toPx()))))
               }), contentAlignment = Alignment.Center) {
-        if (at >= 0) Text("${at + 1}", style = ts(16f, 16f, FontWeight.Bold, Color(0xFF1B1406)))
+        if (at >= 0) Text("${at + 1}", style = ts(16f, 16f, FontWeight.Bold, TableColors.GoldInk))
     }
 }
 
@@ -1007,7 +1031,7 @@ private fun OrderDialog(ctx: DockCtx, draft: MutableList<Int>) = with(ctx.d) {
         // "Leave 0 in the source" only says every one must be ordered, which the Done button already shows.
         val rest = if ((p.remainingMax ?: 0) > 0 && p.min < p.options.size) orderRemainder(p) else ""
         val top = p.topLabel
-        Text("${if (Pad.connected.value) "Choose" else "Tap"} them in order. 1 ${if (top != null && Regex("resolve", RegexOption.IGNORE_CASE).containsMatchIn(top)) "resolves first" else "is ${(top ?: "first").lowercase()}"}.$rest",
+        Text("${if (Pad.connected.collectAsState().value) "Choose" else "Tap"} them in order. 1 ${if (top != null && Regex("resolve", RegexOption.IGNORE_CASE).containsMatchIn(top)) "resolves first" else "is ${(top ?: "first").lowercase()}"}.$rest",
             style = ts(14f, 19.6f, color = Color(0xFFCFD4DC)).copy(textAlign = TextAlign.Center))
         Spacer(Modifier.height(6.du))
         BoxWithConstraints(Modifier.fillMaxWidth().weight(1f, fill = false)) {
@@ -1025,8 +1049,8 @@ private fun OrderDialog(ctx: DockCtx, draft: MutableList<Int>) = with(ctx.d) {
                         .tap(!ctx.busy && o.described) { select(p, draft, o.index) }) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.du)) {
                             val artMod = Modifier.width(artW.du).height((artW * 680f / 488f).du)
-                                .then(if (at >= 0) Modifier.boxShadow(Color(0x77E8B95B), 26.du, radius = 3.2f.du).boxShadow(Color(0xFFE8B95B), 0.dp, spread = 2.du, radius = 3.2f.du) else Modifier)
-                                .boxShadow(Color(0xCC000000), 40.du, 18.du, radius = 3.2f.du).clip(RoundedCornerShape(3.2f.du))
+                                .then(if (at >= 0) Modifier.boxShadow(Palette.GoldBright.copy(alpha = .467f), 26.du, radius = 3.2f.du).boxShadow(Palette.GoldBright, 0.dp, spread = 2.du, radius = 3.2f.du) else Modifier)
+                                .boxShadow(Color.Black.copy(alpha = .8f), 40.du, 18.du, radius = 3.2f.du).clip(RoundedCornerShape(3.2f.du))
                             if (source != null) CardImage(source.name, artMod, contentScale = ContentScale.Crop, fallback = { NoArt(source.name, this@with, Modifier.fillMaxSize()) })
                             else NoArt("?", this@with, artMod)
                             Column(verticalArrangement = Arrangement.spacedBy(2.du)) {
@@ -1043,8 +1067,8 @@ private fun OrderDialog(ctx: DockCtx, draft: MutableList<Int>) = with(ctx.d) {
         if (p.rememberAllowed) {
             // "Remember this order" (native-panel.mjs:391): a checkbox before its words, 13 px #CFD4DC.
             Row(Modifier.tap(!ctx.busy) { keep = !keep }.padding(vertical = 2.du), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(13.du).clip(RoundedCornerShape(2.du)).background(if (keep) Color(0xFFE8B95B) else Color(0xFF1F232B)).border(1.dp, Color(0xFF8C93A0), RoundedCornerShape(2.du)),
-                    contentAlignment = Alignment.Center) { if (keep) Text("✓", style = ts(10f, 10f, FontWeight.Bold, Color(0xFF1B1406))) }
+                Box(Modifier.size(13.du).clip(RoundedCornerShape(2.du)).background(if (keep) Palette.GoldBright else SheetColors.Ghost).border(1.dp, Color(0xFF8C93A0), RoundedCornerShape(2.du)),
+                    contentAlignment = Alignment.Center) { if (keep) Text("✓", style = ts(10f, 10f, FontWeight.Bold, TableColors.GoldInk)) }
                 Spacer(Modifier.width(4.du))
                 Text("Remember this order", style = ts(13f, 18.2f, color = Color(0xFFCFD4DC)))
             }
@@ -1106,7 +1130,7 @@ private fun AssignDialog(ctx: DockCtx) = with(ctx.d) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.du)) {
                         val artMod = Modifier.width(w.du).height((w * 680f / 488f).du)
                             .then(if (isLethal) Modifier.boxShadow(Color(0x88E0533F), 26.du, radius = 5.du).boxShadow(Color(0xFFE0533F), 0.dp, spread = 2.du, radius = 5.du) else Modifier)
-                            .boxShadow(Color(0xCC000000), 40.du, 18.du, radius = 5.du).clip(RoundedCornerShape(5.du)).tap(canAdd) { bump(i, 1) }
+                            .boxShadow(Color.Black.copy(alpha = .8f), 40.du, 18.du, radius = 5.du).clip(RoundedCornerShape(5.du)).tap(canAdd) { bump(i, 1) }
                         val noArt = who ?: card?.takeIf { !it.hidden }?.name ?: plainText(o.label)
                         if (who == null && card != null && !card.hidden) CardImage(card.name, artMod, contentScale = ContentScale.Crop, fallback = { NoArt(noArt, this@with, Modifier.fillMaxSize()) })
                         else NoArt(noArt, this@with, artMod)
@@ -1117,7 +1141,7 @@ private fun AssignDialog(ctx: DockCtx) = with(ctx.d) {
                     }
                     Box(Modifier.offset((-10).du, (-10).du).size(32.du).clip(CircleShape).background(Brush.verticalGradient(listOf(Color(0xFFF6DC9A), Color(0xFFD9A64A))))
                         .semantics { contentDescription = "${amounts[i]} to ${who ?: card?.name ?: "this"}" }, contentAlignment = Alignment.Center) {
-                        Text("${amounts[i]}", style = ts(16f, 16f, FontWeight.Bold, Color(0xFF1B1406)))
+                        Text("${amounts[i]}", style = ts(16f, 16f, FontWeight.Bold, TableColors.GoldInk))
                     }
                 }
             }
@@ -1180,13 +1204,13 @@ private fun ZoneSearchDialog(ctx: DockCtx, z: ZoneSearch, draft: MutableList<Int
                 }
             }
             if (draft.isNotEmpty()) Text(if (p.max > 1) "${draft.size} of ${p.max} chosen" else "1 card chosen", style = ts(13f, 19.5f, color = Color(0xFFE9D5AA)), modifier = Modifier.heightIn(min = 20.du))
-            else Text(if (Pad.connected.value) "Nothing chosen yet" else "Tap a card to choose it", style = ts(13f, 19.5f, color = Color(0xFFAEBACA)), modifier = Modifier.heightIn(min = 20.du))
+            else Text(if (Pad.connected.collectAsState().value) "Nothing chosen yet" else "Tap a card to choose it", style = ts(13f, 19.5f, color = Color(0xFFAEBACA)), modifier = Modifier.heightIn(min = 20.du))
             if (st.busy) Text("One moment…", style = ts(13f, 19.5f, color = Color(0xFFAEBACA)))
             // Actions: a 17 % gold rule above, right-aligned, 8 apart. A controller's X is the gold Confirm while it can be pressed.
             // With nothing chosen Confirm would throw the search away: that is what "Choose none" is for, in its own words.
             val confirmOn = !ctx.busy && draft.isNotEmpty() && draft.size >= p.min && draft.size <= p.max
             PadScreen(PadActs(x = if (confirmOn) PadAct("Confirm") { ctx.intents.reply(p.id, null, draft.toList(), null) } else null))
-            Row(Modifier.fillMaxWidth().drawBehind { drawRect(Color(0x2CD6AD64), size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx())) }.padding(top = 12.du), horizontalArrangement = Arrangement.spacedBy(8.du, Alignment.End)) {
+            Row(Modifier.fillMaxWidth().drawBehind { drawRect(Palette.Gold.copy(alpha = .173f), size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx())) }.padding(top = 12.du), horizontalArrangement = Arrangement.spacedBy(8.du, Alignment.End)) {
                 DockButton("Confirm", confirmOn, this@with, Modifier.widthIn(min = 112.du), look = Look.SEARCH_GOLD,
                     weight = FontWeight.Bold, disabledAlpha = .42f, ring = CountAt.LEFT) { ctx.intents.reply(p.id, null, draft.toList(), null) }
                 if (p.min == 0) DockButton(if (p.cancelable) "Cancel" else "Choose none", !ctx.busy, this@with, Modifier.widthIn(min = 112.du), disabledAlpha = .42f) {
@@ -1205,7 +1229,7 @@ private fun SearchCard(ctx: DockCtx, c: SearchChoice, picked: Int, modifier: Mod
     val art = c.artName
     // Wider than the site's 84 × 124 so a name gets two lines (fix list B4).
     Box(Modifier.offset(y = if (chosen) (-5).du else 0.dp).width(104.du).height(150.du)
-        .then(if (chosen) Modifier.boxShadow(Color(0x38E5B84B), 24.du, 7.du, radius = 11.du).boxShadow(Color(0x44F4CD6B), 0.dp, spread = 2.du, radius = 11.du) else Modifier.boxShadow(Color(0x77000000), 14.du, 5.du, radius = 11.du))
+        .then(if (chosen) Modifier.boxShadow(Color(0x38E5B84B), 24.du, 7.du, radius = 11.du).boxShadow(Color(0x44F4CD6B), 0.dp, spread = 2.du, radius = 11.du) else Modifier.boxShadow(Color.Black.copy(alpha = .467f), 14.du, 5.du, radius = 11.du))
         .clip(shape)
         .then(if (art == null) Modifier.background(Brush.radialGradient(listOf(Color(0xFF3A4B4C), Color(0xFF111924)))) else Modifier.background(Color(0xFF111924)))
         .border(2.du, if (chosen) Color(0xFFF4CD6B) else Color(0x44B1BFD2), shape)
@@ -1221,7 +1245,7 @@ private fun SearchCard(ctx: DockCtx, c: SearchChoice, picked: Int, modifier: Mod
         }
         // How many of it there are, as the table counts a pile.
         if (copies > 1) Text("×$copies", style = ts(13f, 16f, FontWeight.Bold, Color(0xFFF6F0E3)), maxLines = 1,
-            modifier = Modifier.align(Alignment.TopEnd).padding(5.du).clip(RoundedCornerShape(8.du)).background(Color(0xE60C121D)).border(1.dp, Color(0x66D6AD64), RoundedCornerShape(8.du)).padding(horizontal = 6.du, vertical = 1.du))
+            modifier = Modifier.align(Alignment.TopEnd).padding(5.du).clip(RoundedCornerShape(8.du)).background(Color(0xE60C121D)).border(1.dp, Palette.Gold.copy(alpha = .4f), RoundedCornerShape(8.du)).padding(horizontal = 6.du, vertical = 1.du))
     }
 }
 
@@ -1240,7 +1264,7 @@ private object WalkerExit {
 /** One plate's face: the ability's words, whole ([sp] and the plate's size are fitted to them), and its loyalty cost in a shield at the right end. */
 @Composable
 private fun PlateFace(plate: WalkerPlate, big: Boolean, focused: Boolean, chosen: Boolean, sp: Float, modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(Rule.Radius.Button)
     val rim = if (chosen) PLATE_GOLD else if (focused) PLATE_ICE else Color(0x66A8C8FF)
     Row(modifier.drawBehind { if (focused || chosen) drawIntoCanvas { c ->
             val paint = Paint().asFrameworkPaint().apply { color = rim.copy(alpha = .55f).toArgb(); maskFilter = BlurMaskFilter(12.dp.toPx(), BlurMaskFilter.Blur.NORMAL) }

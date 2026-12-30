@@ -21,14 +21,15 @@ import java.io.File
 @Config(sdk = [35])
 class GalleryShotTest {
     init { dev.cardstashy.nativeplay.art.CardArt.init(RuntimeEnvironment.getApplication()) }
-    private val art = File(System.getProperty("shotsDir")!!).parentFile.resolve("app/build/shot-art/table")
+    private val art = File(System.getProperty("repoRoot"), "android-app/native/app/src/main/assets/cards")
     private fun shot(name: String) = File(System.getProperty("shotsDir"), "dual/$name.png").path
 
     @Test fun wallAndLabel() {
         dev.cardstashy.nativeplay.ui.Motion.still = true
-        // Three art crops already on disk for the table shots (626 × 457), stood in for the pieces' art.
-        val crops = art.listFiles { f -> f.extension == "jpg" }!!.sortedBy { it.name }.filter { f ->
+        // Use three landscape crops from the bundled starter decks. This also works on a clean checkout.
+        val crops = art.listFiles { f -> f.name.endsWith(".art.jpg") }.orEmpty().sortedBy { it.name }.filter { f ->
             val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }; BitmapFactory.decodeFile(f.path, o); o.outWidth > o.outHeight }.take(3)
+        check(crops.size == 3) { "Stage the app’s starter artwork before capturing the gallery" }
         dev.cardstashy.nativeplay.ui.homeArt = { u -> crops.firstOrNull { it.name == u }?.let { BitmapFactory.decodeFile(it.path)?.asImageBitmap() } ?: u }
         // The labels are test words, not these pictures' real records: the shot shows the layout only.
         val pieces = listOf(

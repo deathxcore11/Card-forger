@@ -163,7 +163,7 @@ internal fun spotlightIntent(s: Spotlight): String {
     return listOf(what, if (aims.isNotEmpty()) "Targeting ${list(aims)}" else "").filter { it.isNotEmpty() }.joinToString(" \u00B7 ")
 }
 
-private val GOLD = Color(0xFFE9C98A)
+private val GOLD = TableColors.CastGold
 /** The ice ring a pickable tile wears on the table (ForgeTable's Ice). */
 private val PICK_ICE = Color(0xFF5CC8FF)
 private val GLOW_CPU = Color(0xFFFF5A3C)
@@ -201,8 +201,8 @@ fun CastSpotlight(s: Spotlight, modifier: Modifier = Modifier, onTap: () -> Unit
                 drawIntoCanvas { cv -> val p = Paint().apply { color = glow.copy(alpha = .55f) }
                     p.asFrameworkPaint().apply { maskFilter = BlurMaskFilter(26.dp.toPx(), BlurMaskFilter.Blur.NORMAL); color = glow.copy(alpha = .55f).toArgb() }
                     cv.drawRoundRect(0f, 0f, size.width, size.height, 18.dp.toPx(), 18.dp.toPx(), p) }
-            }.clip(RoundedCornerShape(16.dp)).border(3.dp, glow, RoundedCornerShape(16.dp)).background(Color(0xFF141418))) {
-                if (!s.card.hidden) CardImage(s.card.name, Modifier.fillMaxSize().padding(3.dp), contentScale = ContentScale.Fit, shape = RoundedCornerShape(12.dp))
+            }.clip(RoundedCornerShape(16.dp)).border(3.dp, glow, RoundedCornerShape(16.dp)).background(Rule.Cause.Ink)) {
+                if (!s.card.hidden) CardImage(s.card.name, Modifier.fillMaxSize().padding(3.dp), contentScale = ContentScale.Fit, shape = RoundedCornerShape(Rule.Radius.Button))
             }
         }
     }
@@ -224,32 +224,32 @@ private fun GlassBox(s: Spotlight, w: Dp, h: Dp, timer: Float, attached: List<Ca
             drawIntoCanvas { cv -> val p = Paint(); p.asFrameworkPaint().apply { maskFilter = BlurMaskFilter(24.dp.toPx(), BlurMaskFilter.Blur.NORMAL); color = Color(0x99000000).toArgb() }
                 cv.drawRoundRect(0f, 10.dp.toPx(), size.width, size.height + 10.dp.toPx(), 18.dp.toPx(), 18.dp.toPx(), p) }
         }.clip(shape).background(Color(if (short) 0xF20D1016 else 0xD60D1016)) // beside the card, over the live table: near solid
-        .background(Brush.linearGradient(listOf(Color(0x17FFFFFF), Color(0x04FFFFFF), Color.Transparent), start = androidx.compose.ui.geometry.Offset.Zero, end = androidx.compose.ui.geometry.Offset(w.value * 2f, w.value * 3f)))
-        .border(1.dp, Color(0x66E9C98A), shape).padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 12.dp),
+        .background(Brush.linearGradient(listOf(Color.White.copy(alpha = .09f), Color.White.copy(alpha = .016f), Color.Transparent), start = androidx.compose.ui.geometry.Offset.Zero, end = androidx.compose.ui.geometry.Offset(w.value * 2f, w.value * 3f)))
+        .border(1.dp, TableColors.CastGold.copy(alpha = .4f), shape).padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // Kicker: CPU / You chip, then the verb.
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(s.actor.uppercase(), style = sans(11.sp, FontWeight.Bold, Color(0xFFF3E9D2)).copy(letterSpacing = .14.em),
-                modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(Color(0x1FFFFFFF)).padding(horizontal = 9.dp, vertical = 3.dp))
+                modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(Felt.Track).padding(horizontal = 9.dp, vertical = 3.dp))
             Text(s.verb.uppercase(), style = sans(11.sp, FontWeight.Bold, GOLD).copy(letterSpacing = .16.em))
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(c.name, style = TextStyle(fontFamily = Spectral, fontWeight = FontWeight.Bold, fontSize = 22.sp, color = Color(0xFFFBF3DF)), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Text(c.name, style = TextStyle(fontFamily = Spectral, fontWeight = FontWeight.Bold, fontSize = 22.sp, color = PlayColors.Ink), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             if (c.manaCost.isNotBlank()) ManaCost(c.manaCost, 18.dp, Modifier.padding(start = 8.dp))
         }
         if (c.type.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
             Text(c.type, style = sans(14.sp, FontWeight.Medium, Color(0xFFC9C2B2)), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            if (creature) Text("${c.power}/${c.toughness}", style = sans(14.sp, FontWeight.Bold, Color(0xFFFBF3DF)),
-                modifier = Modifier.clip(RoundedCornerShape(8.dp)).border(1.dp, Color(0x99E9C98A), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 2.dp))
+            if (creature) Text("${c.power}/${c.toughness}", style = sans(14.sp, FontWeight.Bold, PlayColors.Ink),
+                modifier = Modifier.clip(RoundedCornerShape(8.dp)).border(1.dp, TableColors.CastGold.copy(alpha = .6f), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 2.dp))
         }
         val intent = spotlightIntent(s)
         if (intent.isNotEmpty()) Text(intent, style = sans(14.sp, FontWeight.SemiBold, Color(0xFFF3E9D2)), maxLines = 2,
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0x14FFFFFF)).border(1.dp, Color(0x33E9C98A), RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 8.dp))
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(Rule.Radius.Button)).background(Color.White.copy(alpha = .08f)).border(1.dp, TableColors.CastGold.copy(alpha = .2f), RoundedCornerShape(Rule.Radius.Button)).padding(horizontal = 12.dp, vertical = 8.dp))
         // Review (scene 13): Forge's rules lines show in the short box too. Card.text is the card as it stands now (a granted
         // "scry 1 on attack", "loses all abilities", changed text), which the printed art beside it cannot say.
         val lines = c.text.split(Regex("\n+")).map { it.trim() }.filter { it.isNotEmpty() }.take(6)
         if (lines.isNotEmpty()) {
-            Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x1FFFFFFF)))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Felt.Track))
             // 0.4.60 G4: with the keyword boxes under them the rules keep their full height; the boxes give way (they scroll).
             Column(if (boxes != null && boxesInside && boxes.isNotEmpty()) Modifier else Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 lines.forEach { l -> SymbolLine(l) }
@@ -268,7 +268,7 @@ private fun GlassBox(s: Spotlight, w: Dp, h: Dp, timer: Float, attached: List<Ca
                 style = sans(12.sp, FontWeight.Normal, Color(0xFFB9B2A4)), inlineContent = inline, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.height(2.dp))
-        if (s.durationMs > 0) Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(Color(0x1FFFFFFF))) {
+        if (s.durationMs > 0) Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(Felt.Track)) {
             Box(Modifier.fillMaxWidth(timer).height(3.dp).background(Brush.horizontalGradient(listOf(Color(0xFFF7DA97), Color(0xFFE8B95B)))))
         }
     }
@@ -286,7 +286,7 @@ internal fun KeywordBoxes(host: Card, boxes: List<KeywordBox>, modifier: Modifie
     // [tight]: under the rules in the glass box, a little closer together so the rules keep their room.
     val gap = if (tight) 5.dp else 7.dp
     @Composable fun One(i: Int, b: KeywordBox, m: Modifier) {
-        val shape = RoundedCornerShape(12.dp)
+        val shape = RoundedCornerShape(Rule.Radius.Button)
         Row(m.anchorRect("${prefix}Kw${host.id}.$i")
             .clip(shape).background(fill).border(1.dp, Color(0x6BE3C070), shape).padding(horizontal = 11.dp, vertical = if (tight) 6.dp else 9.dp),
             horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.Top) {
@@ -295,7 +295,7 @@ internal fun KeywordBoxes(host: Card, boxes: List<KeywordBox>, modifier: Modifie
                 BoardIcon(b.key, Color(0xFFF2D496), 24.dp * .74f)
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(b.name, style = sans(13.sp, FontWeight.ExtraBold, Color(0xFFFBF3DF)), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(b.name, style = sans(13.sp, FontWeight.ExtraBold, PlayColors.Ink), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (b.hint != null) {
                     val inline = HashMap<String, InlineTextContent>()
                     Text(buildAnnotatedString { symbols(b.hint, inline) }, style = sans(12.sp, FontWeight.Medium, Color(0xFFB8C0CD)).copy(lineHeight = 16.sp), inlineContent = inline)
@@ -322,18 +322,18 @@ internal fun KeywordBoxes(host: Card, boxes: List<KeywordBox>, modifier: Modifie
  */
 @Composable
 private fun AttachedRow(host: Card, attached: List<Card>, onAttached: (Card) -> Unit, rule: Boolean = true, picks: Set<Int> = emptySet()) {
-    if (rule) Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x1FFFFFFF)))
+    if (rule) Box(Modifier.fillMaxWidth().height(1.dp).background(Felt.Track))
     Text("ATTACHED", style = sans(11.sp, FontWeight.Bold, GOLD).copy(letterSpacing = .16.em))
     Row(Modifier.fillMaxWidth().anchorRect("inspectAttached${host.id}"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         attached.take(4).forEach { a ->
-            val shape = RoundedCornerShape(5.dp)
+            val shape = RoundedCornerShape(Rule.Radius.Tag)
             val pick = a.id in picks
             Column(Modifier.width(58.dp).anchorRect("inspectAtt${a.id}").semantics { contentDescription = "${a.name}, attached to ${host.name}"; if (pick) stateDescription = "Choose" }
                 .clickable(remember { MutableInteractionSource() }, null) { onAttached(a) }, horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.size(52.dp, 72.dp).then(if (pick) Modifier.drawBehind {
                         val o = 2.dp.toPx(); drawRoundRect(PICK_ICE, topLeft = androidx.compose.ui.geometry.Offset(-o, -o), size = androidx.compose.ui.geometry.Size(size.width + 2 * o, size.height + 2 * o),
                             cornerRadius = androidx.compose.ui.geometry.CornerRadius(5.dp.toPx() + o)) } else Modifier)
-                    .clip(shape).border(1.dp, if (pick) PICK_ICE else Color(0x66E9C98A), shape).background(Color(0xFF141418))) {
+                    .clip(shape).border(1.dp, if (pick) PICK_ICE else TableColors.CastGold.copy(alpha = .4f), shape).background(Rule.Cause.Ink)) {
                     if (!a.hidden) CardImage(a.name, Modifier.fillMaxSize().padding(1.dp), contentScale = ContentScale.Fit, shape = shape)
                 }
                 Spacer(Modifier.height(3.dp))
@@ -466,7 +466,7 @@ fun CardInspect(card: Card, viewer: Int?, start: PadAct? = null,
             Column(Modifier.align(Alignment.Center).width(underW).graphicsLayer { alpha = enter.value }.semantics { contentDescription = card.name },
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(Modifier.size(smallW, smallH).anchorRect("inspectCard${card.id}").clip(RoundedCornerShape(16.dp)).border(2.dp, glow.copy(alpha = .8f), RoundedCornerShape(16.dp))
-                    .background(Color(0xFF141418))) {
+                    .background(Rule.Cause.Ink)) {
                     if (!card.hidden) CardImage(card.name, Modifier.fillMaxSize().padding(2.dp), contentScale = ContentScale.Fit, shape = RoundedCornerShape(13.dp))
                 }
                 Column(Modifier.fillMaxWidth().heightIn(max = fullH - smallH - 12.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -484,7 +484,7 @@ fun CardInspect(card: Card, viewer: Int?, start: PadAct? = null,
             Box(Modifier.size(cardW, cardH).anchorRect("inspectCard${card.id}").drawBehind {
                 drawIntoCanvas { cv -> val p = Paint(); p.asFrameworkPaint().apply { maskFilter = BlurMaskFilter(26.dp.toPx(), BlurMaskFilter.Blur.NORMAL); color = glow.copy(alpha = .45f).toArgb() }
                     cv.drawRoundRect(0f, 0f, size.width, size.height, 18.dp.toPx(), 18.dp.toPx(), p) }
-            }.clip(RoundedCornerShape(16.dp)).border(2.dp, glow.copy(alpha = .8f), RoundedCornerShape(16.dp)).background(Color(0xFF141418))) {
+            }.clip(RoundedCornerShape(16.dp)).border(2.dp, glow.copy(alpha = .8f), RoundedCornerShape(16.dp)).background(Rule.Cause.Ink)) {
                 if (!card.hidden) CardImage(card.name, Modifier.fillMaxSize().padding(2.dp), contentScale = ContentScale.Fit, shape = RoundedCornerShape(13.dp))
             }
             if ((kwBeside || abBeside) && kwW > 0.dp) androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(dens.density * k, dens.fontScale)) {
@@ -544,9 +544,9 @@ private fun InspectBeside(card: Card, s: Spotlight, place: InspectNear.Place, ti
                 cv.drawRoundRect(0f, 12.dp.toPx(), size.width, size.height + 12.dp.toPx(), 18.dp.toPx(), 18.dp.toPx(), p) }
             drawIntoCanvas { cv -> val p = Paint(); p.asFrameworkPaint().apply { maskFilter = BlurMaskFilter(22.dp.toPx(), BlurMaskFilter.Blur.NORMAL); color = glow.copy(alpha = .38f).toArgb() }
                 cv.drawRoundRect(0f, 0f, size.width, size.height, 18.dp.toPx(), 18.dp.toPx(), p) }
-        }.clip(RoundedCornerShape(14.dp)).border(2.dp, glow.copy(alpha = .85f), RoundedCornerShape(14.dp)).background(Color(0xFF141418))) {
+        }.clip(RoundedCornerShape(Rule.Radius.Button)).border(2.dp, glow.copy(alpha = .85f), RoundedCornerShape(Rule.Radius.Button)).background(Rule.Cause.Ink)) {
         // No art (not cached, offline): the card is drawn as its words, so the rules the short glass box leaves out are still read.
-        if (!card.hidden) CardImage(card.name, Modifier.fillMaxSize().padding(2.dp), contentScale = ContentScale.Fit, shape = RoundedCornerShape(12.dp),
+        if (!card.hidden) CardImage(card.name, Modifier.fillMaxSize().padding(2.dp), contentScale = ContentScale.Fit, shape = RoundedCornerShape(Rule.Radius.Button),
             fallback = { WordsCard(card) })
     }
     val cardMid = c.center.y
@@ -561,7 +561,7 @@ private fun InspectBeside(card: Card, s: Spotlight, place: InspectNear.Place, ti
                 GlassBox(s, w, maxH / k, 0f, boxes = boxes, boxesInside = false, ability = ability, onActivate = act, short = !card.hidden)
                 if (boxes.isNotEmpty()) KeywordBoxes(card, boxes, Modifier.fillMaxWidth())
                 if (attached.isNotEmpty()) {
-                    val shape = RoundedCornerShape(12.dp)
+                    val shape = RoundedCornerShape(Rule.Radius.Button)
                     Column(Modifier.fillMaxWidth().clip(shape).background(Color(0xF00E121C)).border(1.dp, Color(0x6BE3C070), shape).padding(horizontal = 11.dp, vertical = 9.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)) { AttachedRow(card, attached, onAttached, rule = false, picks = picks) }
                 }
@@ -586,18 +586,18 @@ private fun WordsCard(c: Card) = BoxWithConstraints(Modifier.fillMaxSize()) {
 @Composable
 private fun WordsCardBody(c: Card) {
     val creature = "Creature" in c.type && c.power != null && c.toughness != null
-    Column(Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)).background(Brush.verticalGradient(listOf(Color(0xFF1A1D28), Color(0xFF0E1018))))
+    Column(Modifier.fillMaxSize().clip(RoundedCornerShape(Rule.Radius.Button)).background(Brush.verticalGradient(listOf(Color(0xFF1A1D28), Color(0xFF0E1018))))
         .padding(horizontal = 12.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(c.name, style = TextStyle(fontFamily = Spectral, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = Color(0xFFFBF3DF)), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Text(c.name, style = TextStyle(fontFamily = Spectral, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = PlayColors.Ink), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             if (c.manaCost.isNotBlank()) ManaCost(c.manaCost, 14.dp, Modifier.padding(start = 6.dp))
         }
         if (c.type.isNotBlank()) Text(c.type, style = sans(12.sp, FontWeight.Medium, Color(0xFFC9C2B2)), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x66E9C98A)))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(TableColors.CastGold.copy(alpha = .4f)))
         Column(Modifier.weight(1f, fill = true).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             c.text.split(Regex("\n+")).map { it.trim() }.filter { it.isNotEmpty() }.forEach { SymbolLine(it) }
         }
-        if (creature) Text("${c.power}/${c.toughness}", style = sans(14.sp, FontWeight.Bold, Color(0xFFFBF3DF)),
-            modifier = Modifier.align(Alignment.End).clip(RoundedCornerShape(8.dp)).border(1.dp, Color(0x99E9C98A), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 2.dp))
+        if (creature) Text("${c.power}/${c.toughness}", style = sans(14.sp, FontWeight.Bold, PlayColors.Ink),
+            modifier = Modifier.align(Alignment.End).clip(RoundedCornerShape(8.dp)).border(1.dp, TableColors.CastGold.copy(alpha = .6f), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 2.dp))
     }
 }

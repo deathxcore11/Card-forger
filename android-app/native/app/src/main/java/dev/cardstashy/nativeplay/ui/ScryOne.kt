@@ -117,10 +117,10 @@ object ScryOne {
     fun result(place: Int, kind: ScryKind = ScryKind.SCRY) = if (keepsOnTop(place)) ScryArrange.resultFor(kind, 1, 0) else ScryArrange.resultFor(kind, 0, 1)
 }
 
-private val ScryGold = Color(0xFFE8B95B)
-private val ScryIce = Color(0xFF5CC8FF)
-private val ScryCream = Color(0xFFEEE6D4)
-private val ScryDim = Color(0xFF9AA2B1)
+private val ScryGold = Palette.GoldBright
+private val ScryIce = TableColors.Ice
+private val ScryCream = TableColors.Parchment
+private val ScryDim = Felt.Dim
 
 /**
  * The one-card scry over the dimmed table (Better table scene 1): "Scry 1" and "Top or bottom of your deck" at the top, the Bottom
@@ -173,7 +173,7 @@ internal fun ScryOneView(st: MatchState, name: String, live: Boolean, d: Du, onT
             // Title block.
             Column(Modifier.align(Alignment.TopCenter).padding(top = H * .04f).graphicsLayer { alpha = enter.value }, horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("${kind.word} 1", style = TextStyle(fontFamily = Type.Cinzel, fontWeight = FontWeight.Bold, fontSize = sp(28f), letterSpacing = .1.em,
-                    brush = Brush.verticalGradient(listOf(Color(0xFFFFF0C8), Color(0xFFE8B95B), Color(0xFFB98D3A))), shadow = Shadow(Color(0x99000000), Offset(0f, 3f), 10f)), maxLines = 1)
+                    brush = Brush.verticalGradient(listOf(MatColors.Sweep, Palette.GoldBright, Felt.GoldLow)), shadow = Shadow(Color.Black.copy(alpha = .6f), Offset(0f, 3f), 10f)), maxLines = 1)
                 Box(Modifier.padding(top = 3.du).width(150.du).height(1.dp).background(Brush.horizontalGradient(listOf(Color.Transparent, ScryGold.copy(alpha = .7f), Color.Transparent))))
                 Text(ScryOne.subtitle(kind), style = sans(sp(13f), FontWeight.SemiBold, ScryDim), maxLines = 1, modifier = Modifier.padding(top = 4.du))
             }
@@ -188,7 +188,7 @@ internal fun ScryOneView(st: MatchState, name: String, live: Boolean, d: Du, onT
                     .pointerInput(live) { detectTapGestures { if (live) place = side } }
                     .drawBehind {
                         val r = CornerRadius(16.du.toPx())
-                        drawRoundRect(Brush.verticalGradient(listOf(ScryGold.copy(alpha = .03f + .11f * lit), Color(0x14000000))), cornerRadius = r)
+                        drawRoundRect(Brush.verticalGradient(listOf(ScryGold.copy(alpha = .03f + .11f * lit), Color.Black.copy(alpha = .08f))), cornerRadius = r)
                         if (lit > 0f) drawRoundRect(ScryGold.copy(alpha = .16f * lit), topLeft = Offset(-5.du.toPx(), -5.du.toPx()),
                             size = Size(size.width + 10.du.toPx(), size.height + 10.du.toPx()), cornerRadius = CornerRadius(20.du.toPx()), style = Stroke(6.du.toPx()))
                         val w = (1.6f + .6f * lit).dp.toPx()
@@ -203,7 +203,7 @@ internal fun ScryOneView(st: MatchState, name: String, live: Boolean, d: Du, onT
             // Your deck under the card: its back, a few degrees off, with a deep shadow.
             Box(Modifier.align(Alignment.Center).offset(x = -cardW * .05f, y = cy + cardH * .05f).size(cardW * .94f, cardH)
                 .graphicsLayer { rotationZ = -5f; alpha = enter.value }
-                .drawBehind { drawRoundRect(Color(0x99000000), topLeft = Offset(0f, 10.du.toPx()), size = size, cornerRadius = CornerRadius(10.du.toPx())) }
+                .drawBehind { drawRoundRect(Color.Black.copy(alpha = .6f), topLeft = Offset(0f, 10.du.toPx()), size = size, cornerRadius = CornerRadius(10.du.toPx())) }
                 .clip(RoundedCornerShape(9.du))) { CardBack(Modifier.fillMaxSize()) }
             // The card, face up, with the ice ring: drag it to a zone (a tap on it changes nothing).
             val p = pos.value
@@ -227,7 +227,7 @@ internal fun ScryOneView(st: MatchState, name: String, live: Boolean, d: Du, onT
                 }
                 .drawBehind {
                     val r = 11.du.toPx()
-                    drawRoundRect(Color(0xAA000000), topLeft = Offset(0f, 16.du.toPx()), size = size, cornerRadius = CornerRadius(r))
+                    drawRoundRect(Color.Black.copy(alpha = .667f), topLeft = Offset(0f, 16.du.toPx()), size = size, cornerRadius = CornerRadius(r))
                     // The ice glow: three soft rings outward, then the ring itself.
                     for (i in 3 downTo 1) { val g = i * 5.du.toPx()
                         drawRoundRect(ScryIce.copy(alpha = .10f + (if (dragging) .04f else 0f)), topLeft = Offset(-g, -g), size = Size(size.width + 2 * g, size.height + 2 * g), cornerRadius = CornerRadius(r + g)) }

@@ -50,9 +50,12 @@ object DeckEdit {
     data class Plan(val rows: List<PlanRow>, val need: Map<String, Int>, val have: Map<String, Int>, val craftable: Int, val missing: Int)
     private val SEAL = mapOf("common" to "c", "uncommon" to "u", "rare" to "r", "mythic" to "m", "special" to "r", "bonus" to "m")
 
-    fun craftPlan(deck: List<Line>, owned: Map<String, Int>, rarityOf: (String) -> String, wallet: JsonObject?): Plan {
+    fun craftPlan(deck: List<Line>, owned: Map<String, Int>, rarityOf: (String) -> String, wallet: JsonObject?, cap: (String) -> Int = { Int.MAX_VALUE }): Plan {
         val pre = ArrayList<Triple<String, Int, String>>(); val need = linkedMapOf("c" to 0, "u" to 0, "r" to 0, "m" to 0)
-        for (c in deck) { if (Decks.isBasicLand(c.name)) continue; val miss = maxOf(0, c.qty - (owned[c.name] ?: 0)); if (miss == 0) continue
+        for ((name, lines) in deck.groupBy { it.name }) {
+            if (Decks.isBasicLand(name)) continue
+            val c = lines.first()
+            val miss = maxOf(0, minOf(lines.sumOf { it.qty }, cap(name)) - (owned[name] ?: 0)); if (miss == 0) continue
             val seal = SEAL[rarityOf(c.name)] ?: ""; pre += Triple(c.name, miss, seal); if (seal.isNotEmpty()) need[seal] = need.getValue(seal) + miss }
         fun w(k: String) = wallet?.get("seal_$k")?.takeIf { it.isJsonPrimitive }?.asInt ?: 0
         val have = linkedMapOf("c" to w("c"), "u" to w("u"), "r" to w("r"), "m" to w("m")); val left = LinkedHashMap(have)

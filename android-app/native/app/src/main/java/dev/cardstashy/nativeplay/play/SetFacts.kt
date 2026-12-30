@@ -50,17 +50,20 @@ object SetFacts {
         val need = synchronized(inFlight) { codes.distinct().filter { Regex("^[a-z0-9]{2,8}$").matches(it) && sets.value[it]?.art.isNullOrBlank() && inFlight.add(it) } }
         if (need.isEmpty()) return@withContext
         val missed = ArrayList<String>()
-        lock.withLock {
-            for (chunk in need.chunked(2)) {
-                for (code in chunk) { runCatching { fetch(code) }; if (sets.value[code]?.art.isNullOrBlank()) missed += code }
-                save(); delay(600)
+        try {
+            lock.withLock {
+                for (chunk in need.chunked(2)) {
+                    for (code in chunk) { runCatching { fetch(code) }; if (sets.value[code]?.art.isNullOrBlank()) missed += code }
+                    save(); delay(600)
+                }
             }
+        } finally {
+            // Navigation can cancel the delay or a queued lock before the remaining sets are fetched.
+            synchronized(inFlight) { inFlight.removeAll(need.toSet()) }
         }
-        synchronized(inFlight) { inFlight.removeAll(need.toSet() - missed.toSet()) }
         if (missed.isEmpty()) return@withContext
         // Backoff: 1 s, 3 s, 9 s; after that the next screen that asks tries again.
         val n = synchronized(inFlight) { missed.maxOf { misses[it] ?: 0 }.also { missed.forEach { c -> misses[c] = (misses[c] ?: 0) + 1 } } }
-        synchronized(inFlight) { inFlight.removeAll(missed.toSet()) }
         if (n < 3) { delay(listOf(1000L, 3000L, 9000L)[n]); ensure(missed) }
     }
 
